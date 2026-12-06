@@ -1,0 +1,554 @@
+# خطة مِجهَر (Mijhar)، أداة التحليل واستعراض الجداول: الإصدار 2.5
+
+> **الغرض:** هذه الوثيقة مصدر الحقيقة الوحيد (SSOT) للمشروع، ومكتوبة لتوجيه وكلاء AI. احفظها باسم `PROJECT_PLAN.md` في جذر المشروع.
+> **الإصدار 2.5 (2026-12-06):** الاسم مِجهَر والملف التنفيذي `mijhar`، وSQLPage مصدر مفتوح معتمد للاقتباس.
+
+---
+
+## 0. ما تغيّر
+
+### في الإصدار 2.5
+| البند | الإصدار 2.4 | الإصدار 2.5 |
+| --- | --- | --- |
+| اسم المنتج | سؤال مفتوح | مِجهَر (Mijhar)، والملف التنفيذي `mijhar` |
+| الاقتباس من مشاريع مفتوحة | غير مكتوب | SQLPage (رخصة MIT) مرجع لتحويل أنواع MySQL (القسم 3) |
+
+### في الإصدار 2.4
+| البند | الإصدار 2.3 | الإصدار 2.4 |
+| --- | --- | --- |
+| تحويل الصفوف | `serde_json::Value` لكل خلية | كل خلية تُكتب مباشرة في مخزن الإخراج (JSON أو CSV) |
+| `max_bytes` | ما يُقاس غير مكتوب | حجم مخزن الإخراج، فيساوي الحدُّ الذاكرةَ الفعلية |
+| خيوط التشغيل | افتراضي `tokio` (خيط لكل نواة) | خيطا عمل و4 خيوط blocking، و`MALLOC_ARENA_MAX=2` على glibc |
+| فحص الذاكرة | المرحلة 8 فقط، ونظام القياس غير مكتوب | `just mem` من المرحلة 0، وفحص الحمل واختيار المخصص آخر المرحلة 3 على Linux |
+| اتصال `sqlx` بـMySQL | افتراضيات `sqlx` | تعطيل `PIPES_AS_CONCAT` وتوقيت UTC المفروض، وكاش الجمل 16 بدل 100 |
+| قاعدة التطبيق (SQLite) | pool افتراضي (10 اتصالات) | 4 اتصالات، و`cache_size` بحد 1 MB للاتصال |
+| React Query | `refetchOnWindowFocus` و`staleTime` | يضاف `retry: false` |
+| Clippy في الاختبارات | قواعد الإنتاج نفسها | `unwrap` و`expect` و`panic` مسموحة داخل الاختبارات (`clippy.toml`) |
+| `tokio` | مستعملة وغير مكتوبة في القسم 3 | مكتوبة |
+
+### في الإصدار 2.3
+| البند | الإصدار 2.2 | الإصدار 2.3 |
+| --- | --- | --- |
+| `template.rs` | يُبنى في المرحلة 3 ويُستعمل في المرحلة 1 | يُبنى فعلياً في المرحلة 1 (يومان بدل يوم) |
+| تعديل المشروع | الاتصالات المفتوحة تبقى بالإعدادات القديمة | الـpool يُغلق ويُزال فوراً |
+| OIDC | المكتبة فقط | PKCE وstate وnonce، وقاعدة ربط الحساب، ورفض بريد مرتبط بحساب آخر |
+| التنظيف | الجلسات فقط | والسجلات الأقدم من 90 يوماً، وصلاحيات المجلدات مع صلاحية المشروع |
+| CSV المقطوع | سطر أخير في الملف | ترويسة `X-Truncated` وتنبيه في الواجهة؛ الملف نظيف |
+| مجلد المحرك | – | `match` مباشر، بلا `trait Engine` |
+
+### في الإصدار 2.2
+| البند | الإصدار 2.1 | الإصدار 2.2 |
+| --- | --- | --- |
+| المحركات | MySQL، وPostgreSQL "لاحقاً" | ثلاثة معتمدة: MySQL وMariaDB في v1، ثم PostgreSQL، ثم SQLite |
+| كود المحرك | موزّع (`mapper.rs` وغيره) | مجلد لكل محرك (`mysql/`)، والباقي عام |
+| MySQL أم MariaDB | قرار قبل المرحلة 0 | يُكشف تلقائياً عند الاتصال، والاثنان مدعومان |
+| `projects.kind` | `mysql` فقط | يقبل المحركات الثلاثة، حتى لا يُعاد بناء الجدول لاحقاً |
+| ترتيب ما بعد v1 | GA4 وClarity قبل PostgreSQL | PostgreSQL ثم SQLite ثم GA4 وClarity |
+
+### في الإصدار 2.1
+| البند | الإصدار 2 | الإصدار 2.1 |
+| --- | --- | --- |
+| رابط MySQL | في جدول `sources` تشترك فيه المشاريع | في `projects`: لكل مشروع مستخدم MySQL وpool خاص |
+| الصلاحيات | جدول واحد فيه `folder_id` قابل لـ`NULL` | `project_permissions` و`folder_permissions` |
+| الفلاتر والحارس | الترتيب غير مكتوب | `params` بمحلل نصي ثم `guard`، بلا Regex |
+| الحذف | `CASCADE` على المجلدات واللوحات | `RESTRICT`: المجلد يُفرَّغ قبل حذفه |
+| البريد | حساس لحالة الأحرف | `COLLATE NOCASE` ويُحفظ بأحرف صغيرة |
+| الدخول | `google_sub` و`/auth/google/*` | OIDC عام، وGoogle الإعداد الافتراضي |
+| تصدير البطاقة | `GET` | `POST`، مع حماية CSV من المعادلات |
+| الذاكرة | قياس خمول بلا طلبات | قياس بعد حمل حقيقي، وحد للاستعلامات المتزامنة |
+| نقل Metabase | داخل `bi-server` | أداة مستقلة `tools/metabase-import` |
+| الإنجليزية | في v1 | البنية جاهزة في v1، والترجمة بعد أسبوع التشغيل |
+| قرارات معلّقة | MySQL أم MariaDB، وreplica: في آخر الوثيقة | قبل المرحلة 0 (القسم 1) |
+
+### في الإصدار 2 (عن الإصدار 1)
+الدخول بحسابات بدل كلمات المرور، ومنتج عام، واختبار خطر لنقل Metabase، وحدود القراءة بدل حقن `LIMIT`، وصيغة فلاتر Metabase، ومستعرض واقعي، ونسخة أولى أصغر، ونسخ احتياطي ونشر وقياس ذاكرة.
+
+---
+
+## 1. الرؤية والنطاق
+
+**مِجهَر (Mijhar)** منصة تعمل كملف تنفيذي واحد (**Single Binary**) بذاكرة أقل من `50 MB` بعد الحمل والهدوء (RSS على Linux؛ طريقة القياس في القسم 7، البند 12). كل جهة تشغّل نسختها على خادمها. لا SaaS ولا multi-tenancy.
+
+### المحركات المعتمدة
+| المحرك | متى | لماذا |
+| --- | --- | --- |
+| MySQL وMariaDB | v1 | قواعدنا عليه |
+| PostgreSQL | أول مرحلة بعد v1 | الأكثر استعمالاً بين المطورين (55.6% في استطلاع Stack Overflow 2025) |
+| SQLite | بعده | شائع في المشاريع الصغيرة وتطبيقات Laravel |
+
+الثلاثة يدعمها `sqlx`، فلا مكتبة اتصال أخرى. أي محرك غيرها (SQL Server، وOracle، وClickHouse) خارج النطاق حتى يطلبه عميل فعلي، لأنه يحتاج مكتبة غير `sqlx`.
+
+### قرار مطلوب قبل المرحلة 0
+**هل توجد نسخة قراءة (replica)؟** إن وُجدت، يتصل بها المحرك. وإن لم توجد، يدخل كاش الخلفية القصير إلى v1 (القسم 7، البند 9).
+
+**يُحسم معه إن لم توجد replica:** كاش بحد 32 MB يأخذ وحده ثلثي هدف 50 MB. فإما كاش بحد 8 MB، أو يُرفع الهدف إلى 80 MB.
+
+MySQL أم MariaDB لم يعد قراراً: المحرك يكشفه عند الاتصال (القسم 7، البند 2).
+
+### النسخة الأولى (v1)
+1. **الدخول:** OIDC، وGoogle هو الإعداد الافتراضي. المدير يضيف المستخدم ببريده قبل أن يدخل.
+2. **المشاريع:** كل مشروع يرتبط بقاعدة MySQL أو MariaDB واحدة، بمستخدم قراءة خاص به ورابط اتصال خاص. فيه مجلدات (مستوى واحد) تحوي اللوحات. خوادم MySQL متعددة ممكنة لأن الرابط لكل مشروع.
+3. **لوحات SQL للقراءة فقط:** بطاقات KPI وline وbar وarea وpie وجدول، مع فلاتر بصيغة Metabase.
+4. **مستعرض الجداول:** تصفح، وفرز، وبحث في عمود، وقفز عبر العلاقات (FK Jump)، وتصدير CSV.
+5. **الصلاحيات:** `admin` و`viewer`. صلاحية على المشروع (كل المجلدات أو بعضها، ومفتاح المستعرض)، وصلاحية على مجلدات بعينها.
+6. **الواجهة بالعربية (RTL).** كل نص يمر عبر مفاتيح i18n من اليوم الأول، والإنجليزية بعد أسبوع التشغيل.
+7. **نقل Metabase:** أداة مستقلة خارج `bi-server` (المرحلة 7).
+
+**قاعدة الموعد:** إن لم تعمل v1 على بياناتنا خلال 3 أسابيع من بدء المرحلة 2، نتوقف ونقيّم الرجوع إلى SQLPage.
+
+### بعد v1 (بالترتيب في القسم 10)
+الإنجليزية ووثائقها، ثم PostgreSQL، ثم SQLite، ثم GA4 وMicrosoft Clarity، ثم سحب البطاقات والتقارير المجدولة.
+
+### ممنوع دائماً
+* منشئ استعلامات بلا SQL (No-Code Query Builder).
+* أي كتابة على قواعد المشاريع (`INSERT / UPDATE / DELETE / DDL`).
+* صلاحيات على مستوى الصف (Row-Level Security) وmulti-tenancy.
+
+---
+
+## 2. التوسع: مفتوح بالتصميم، مغلق بالنطاق
+
+1. **نقاط التوسع قوائم مغلقة (`enum`)، لا plugins:** `SourceKind { MySql }` و`ChartType`. إضافة نوع = variant جديد مع اختباراته، و`match` يجبر المترجم على تغطيته في كل مكان. الـvariant يُضاف حين يُبنى محركه، لا قبل.
+2. **كود كل محرك في مجلده:** إعداد الجلسة، وتحويل الأنواع، ولهجة SQL وعلامة المتغير والاقتباس، والدوال الممنوعة، واستعلامات الفهرس، كلها في `bi-engine/src/<engine>/`. لا `if mysql` خارج هذا المجلد وخارج `match` في `source.rs`. إضافة محرك = مجلد جديد وvariant جديد.
+3. **الدخول عبر OIDC القياسي:** أي مزود (Google، وMicrosoft Entra، وKeycloak، وAuthentik) يعمل بالإعدادات وحدها، بلا كود لكل مزود.
+4. **لا trait له تطبيق واحد، ولا إعداد لم يُطلب.**
+5. **لا شيء خاص بجهة معينة في الكود:** الأسماء ونطاقات البريد والروابط كلها من الإعدادات.
+6. **عقود مرقّمة:** المسارات تحت `/api/v1`، وملفات migrations مرقمة ولا تُعدَّل بعد دمجها.
+7. **النصوص:** كل نص ظاهر في ملف ترجمة (`ar.json` في v1). كل خطأ له رمز ثابت (`code`) تترجمه الواجهة، ولا يُبنى الرمز من أجزاء وقت التشغيل.
+
+---
+
+## 3. المكدس التقني المثبّت
+
+> **قاعدة للـAI:** يُمنع إضافة أي مكتبة (crate أو حزمة npm) خارج هذه القائمة دون سطر موافقة مكتوب في هذا الملف.
+
+### الخلفية (Rust)
+* **التشغيل:** `tokio` (runtime يُبنى يدوياً في `main.rs` بخيطي عمل؛ القسم 7، البند 12).
+* **الويب:** `axum` (HTTP/1 فقط، لأن الخادم خلف reverse proxy) + `tower` + `tower-http`.
+* **قواعد البيانات:** `sqlx` (ميزات `mysql`, `sqlite`, `runtime-tokio`, `tls-rustls`, `chrono`, `rust_decimal`, `json`). ميزة `postgres` تُضاف في مرحلة PostgreSQL. `sqlite` موجودة أصلاً لقاعدة التطبيق، وتخدم مصادر SQLite لاحقاً.
+* **تحليل SQL:** `sqlparser` (لهجة `MySqlDialect`).
+* **الدخول:** `openidconnect`، مع `reqwest` (rustls فقط، بلا OpenSSL).
+* **أخرى:** `rust-embed`، و`clap`، و`tracing` + `tracing-subscriber`، و`thiserror`، و`serde` + `serde_json`.
+* **مشروط:** `moka` فقط إن لم توجد replica (القسم 7، البند 9).
+
+### مصادر مفتوحة نقتبس منها
+* **SQLPage** (`github.com/sqlpage/SQLPage`، رخصة MIT، الإصدار 0.48): الملف `src/webserver/database/sql_to_json.rs` مرجع لجدول تحويل أنواع MySQL في `mysql/types.rs` (`DECIMAL` و`BIT` والأنواع `UNSIGNED` و`JSON` والتواريخ) ولاختباراته. يُنقل المنطق لا الملف، لأنه مكتوب على نسخة أخرى من `sqlx` ويُخرج `serde_json::Value`. كل ملف فيه كود منقول يذكر المصدر والرخصة في أوله.
+* **لا نبني فوق SQLPage نفسه:** يتصل بقاعدة واحدة لكل نسخة، ودخوله OIDC بلا PKCE وبلا فحص `email_verified`.
+* لا يُنسخ كود من مشروع آخر دون سطر هنا. ومشاريع AGPL (مثل Metabase) لا يُنسخ منها شيء، لأن رخصتها تنتقل إلى مِجهَر.
+
+### الواجهة (TypeScript Strict)
+* `Vite` + `React 19` + `TypeScript` (`strict: true`).
+* `Tailwind CSS` بالخصائص المنطقية فقط (`ms-`, `me-`, `ps-`, `pe-`, `start`, `end`)، لا `left` ولا `right`.
+* `Apache ECharts`، و`CodeMirror 6` (`@codemirror/lang-sql`)، و`@tanstack/react-table` + `@tanstack/react-virtual`، و`@tanstack/react-query`.
+* **إعداد React Query الإلزامي:** `refetchOnWindowFocus: false` و`staleTime` بين 3 و5 دقائق، حتى لا يتضاعف الحمل على MySQL مع كل تنقل. و`retry: false`، لأن الافتراضي يعيد الاستعلام الفاشل 3 مرات، فيصير الاستعلام المنتهية مهلته أربعة؛ زر الإعادة في الواجهة يكفي.
+
+**لماذا React:** المنتج لجهات غير فريقنا، والمحرر والمستعرض يحتاجان تفاعلاً غنياً.
+
+---
+
+## 4. دستور منع AI Slop
+
+### أ. الكود والمعمارية
+1. لا كود استباقي، ولا trait أو interface له تطبيق واحد، ولا خيار لم يُطلب.
+2. ملف فوق ~350 سطراً أو دالة فوق ~60 سطراً تُقسَّم حسب المسؤولية.
+3. تحويل صفوف MySQL، وفحص الصلاحيات، وبناء استجابات الخطأ، كل منها في مكان واحد. ابحث عن helper موجود قبل كتابة جديد.
+4. التعليقات تشرح "لماذا" لا "ماذا"، وبلا أرقام مهام.
+
+### ب. Rust (Zero Panic)
+```toml
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+dbg_macro = "deny"
+```
+* القواعد أعلاه لكود الإنتاج. داخل الاختبارات يُسمح بـ`unwrap` و`expect` و`panic` (`clippy.toml`)، لأن الاختبار يفشل بالـpanic أصلاً.
+* `AppError` في الويب و`EngineError` في المحرك (`thiserror`)، مع رموز HTTP واضحة، وبلا تفاصيل داخلية للمستخدم.
+* لا `clone()` لإسكات المترجم، ولا `#[allow(...)]` بلا تعليق يبرره.
+* اختبار صريح لكل أنواع MySQL الشائعة: `INT`, `BIGINT UNSIGNED`, `DECIMAL`, `DOUBLE`, `TINYINT(1)`, `VARCHAR`, `TEXT`, `DATE`, `DATETIME`, `TIMESTAMP`, `JSON`, `BIT`, `NULL`.
+* لا يُسجَّل في السجل سر أو رابط اتصال أو token أبداً.
+* **حقول JSON في SQLite** (`filters_json` و`visual_config_json`) تُقرأ وتُكتب عبر `struct` بـ`serde` مع `deny_unknown_fields`، ويُرفض الحفظ إن لم تتطابق.
+
+### ج. الواجهة
+1. لا `any` ولا `@ts-ignore`. أنواع الـAPI مطابقة لهياكل Rust.
+2. الألوان والمسافات والخطوط في ملف tokens واحد.
+3. كل شاشة وبطاقة تعالج 4 حالات: التحميل (Skeleton)، والفارغ، والخطأ مع زر إعادة، والبيانات.
+4. لا بيانات وهمية بعد ربط الـAPI.
+5. الخصائص المنطقية يفرضها ESLint: صنف مثل `ml-2` أو `text-left` داخل `className` يُفشل `npm run lint`.
+
+### د. بوابة الجودة قبل إغلاق أي مهمة
+* `cargo fmt --all -- --check`
+* `cargo clippy --workspace --all-targets -- -D warnings`
+* `cargo test --workspace`
+* `npm run typecheck` و`npm run lint` و`npm run build`
+* الأمر `just check` يشغّلها كلها.
+
+### هـ. الذاكرة
+1. لا `fetch_all` على قواعد المشاريع. الصفوف تُقرأ واحداً واحداً (`fetch`) وتُكتب مباشرة في مخزن الإخراج. لا `serde_json::Value` لكل خلية، ولا `Vec` من الصفوف.
+2. كل مخزن أو كاش أو قائمة انتظار له حد مكتوب، بالبايت أو بالعدد.
+3. لا خيوط ولا runtime إضافي. خيطا العمل في `main.rs` يكفيان.
+4. أي مهمة تمس مسار الاستعلام تمرّ بـ`just mem` قبل إغلاقها.
+
+---
+
+## 5. هيكل المشروع
+
+```text
+mijhar/
+├── Cargo.toml                  # Workspace + strict Clippy lints
+├── clippy.toml                 # يسمح بـunwrap وexpect وpanic داخل الاختبارات فقط
+├── AGENTS.md                   # القسم 4 من هذه الوثيقة
+├── CLAUDE.md                   # سطر واحد يستورد AGENTS.md
+├── PROJECT_PLAN.md             # هذه الوثيقة
+├── .env.example                # كل متغير موثّق، بلا أسرار
+├── justfile                    # أمر check يجمع بوابة الجودة، وأمر mem لفحص الذاكرة
+├── scripts/mem-check.sh        # حمل ثم هدوء ثم قراءة RSS
+├── crates/
+│   ├── bi-engine/              # المحرك: لا يعرف HTTP
+│   │   └── src/
+│   │       ├── lib.rs
+│   │       ├── error.rs        # EngineError
+│   │       ├── source.rs       # SourceKind + pool لكل مشروع (Lazy + max_connections)؛ يوجّه إلى مجلد المحرك
+│   │       ├── template.rs     # محلل قالب الفلاتر: {{param}} و[[ ... ]] والقوائم (علامة المتغير من المحرك)
+│   │       ├── guard.rs        # فحص AST عبر sqlparser (بعد template)؛ القواعد الخاصة من المحرك
+│   │       ├── limits.rs       # حد الصفوف والحجم وقت القراءة + حد التزامن
+│   │       ├── executor.rs     # التنفيذ + المهلة + إغلاق الاتصال المقطوع + السجل
+│   │       ├── csv.rs          # التصدير + حماية المعادلات
+│   │       ├── explorer.rs     # المنطق العام: Whitelist + FK + Pagination
+│   │       └── mysql/          # كل ما يخص MySQL وMariaDB، ولا شيء منه خارج هذا المجلد
+│   │           ├── session.rs  # كشف MariaDB، والقراءة فقط، ومتغير قتل الاستعلام
+│   │           ├── types.rs    # كتابة كل خلية مباشرة في مخزن الإخراج (JSON أو CSV)، بلا serde_json::Value
+│   │           ├── dialect.rs  # لهجة sqlparser، وعلامة المتغير `?`، والاقتباس، والدوال الممنوعة
+│   │           └── catalog.rs  # استعلامات INFORMATION_SCHEMA والعدد التقريبي
+│   ├── bi-store/               # SQLite والمستودعات
+│   │   ├── migrations/001_init.sql
+│   │   └── src/{lib.rs, db.rs, models.rs, repos/}
+│   └── bi-server/              # Axum + CLI + الواجهة المدمجة
+│       └── src/
+│           ├── main.rs         # الإقلاع + أوامر CLI
+│           ├── config.rs
+│           ├── error.rs        # AppError إلى HTTP
+│           ├── auth/           # OIDC + جلسة الكوكي + فحص Origin + dev-login (ميزة تطوير فقط)
+│           ├── rbac.rs
+│           ├── routes/
+│           └── assets.rs       # rust-embed + SPA fallback
+├── tools/
+│   └── metabase-import/        # أداة نقل مستقلة؛ تكتب عبر bi-store كمكتبة، لا تدخل bi-server
+└── frontend/
+    └── src/
+        ├── api/                # عميل HTTP + الأنواع
+        ├── i18n/               # ar.json (en.json بعد v1)
+        ├── components/
+        ├── features/{auth, dashboards, editor, explorer, admin}/
+        └── styles/             # tokens
+```
+
+**أوامر `mijhar`** (الملف التنفيذي الذي يبنيه `bi-server`): `create-admin --email`، و`backup <path>`.
+
+**لا `trait Engine`:** `source.rs` يستدعي دوال `mysql::*` عبر `match` مباشر على `SourceKind`. وجود مجلد `mysql/` ليس سبباً لتجريد؛ يُعاد النظر حين يوجد محركان فعلاً وتتكرر الفروع.
+
+---
+
+## 6. مخطط SQLite (`001_init.sql`)
+
+> عند فتح كل اتصال: `PRAGMA foreign_keys = ON;` و`PRAGMA journal_mode = WAL;` و`PRAGMA cache_size = -1024;` (1 MB بدل 2 MB الافتراضية).
+> الـpool: 4 اتصالات كحد أقصى (افتراضي `sqlx` هو 10، ولكل اتصال كاش صفحاته).
+> **مهمة التنظيف الدورية** (عند الإقلاع ثم كل ساعة): حذف الجلسات المنتهية، وحذف `query_logs` الأقدم من 90 يوماً.
+
+```sql
+CREATE TABLE users (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    -- يُحفظ بأحرف صغيرة، ويُقارَن بلا حساسية لحالة الأحرف
+    email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    name TEXT NOT NULL DEFAULT '',
+    -- يُملآن عند أول دخول ناجح؛ sub فريد داخل مزود واحد فقط
+    oidc_issuer TEXT,
+    oidc_sub TEXT,
+    role TEXT NOT NULL CHECK (role IN ('admin', 'viewer')),
+    is_active INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE (oidc_issuer, oidc_sub)
+);
+
+CREATE TABLE sessions (
+    id TEXT PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    expires_at TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX idx_sessions_user ON sessions(user_id);
+CREATE INDEX idx_sessions_expires ON sessions(expires_at);
+
+CREATE TABLE projects (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    slug TEXT NOT NULL UNIQUE,
+    -- المحركات الثلاثة المعتمدة؛ تغيير CHECK في SQLite يتطلب إعادة بناء الجدول، فتُكتب كلها الآن.
+    -- التطبيق يرفض نوعاً لم يُبنَ محركه بعد (رمز source_kind_unsupported).
+    kind TEXT NOT NULL DEFAULT 'mysql' CHECK (kind IN ('mysql', 'postgres', 'sqlite')),
+    -- اسم متغير البيئة الذي يحوي رابط مستخدم القراءة الخاص بهذا المشروع؛ لا كلمات مرور هنا
+    env_url_key TEXT NOT NULL UNIQUE,
+    -- اسم القاعدة في MySQL وPostgreSQL؛ 'main' في SQLite
+    db_name TEXT NOT NULL,
+    max_connections INTEGER NOT NULL DEFAULT 3,
+    max_rows INTEGER NOT NULL DEFAULT 5000,
+    max_bytes INTEGER NOT NULL DEFAULT 8388608,
+    query_timeout_ms INTEGER NOT NULL DEFAULT 10000,
+    is_active INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE folders (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE RESTRICT,
+    name TEXT NOT NULL,
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX idx_folders_project ON folders(project_id);
+
+CREATE TABLE dashboards (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    folder_id INTEGER NOT NULL REFERENCES folders(id) ON DELETE RESTRICT,
+    title TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    -- JSON يطابق struct DashboardFilters: الاسم، النوع text|number|date، القيم المسموحة، متعدد أم لا
+    filters_json TEXT NOT NULL DEFAULT '[]',
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX idx_dashboards_folder ON dashboards(folder_id);
+
+CREATE TABLE widgets (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    -- حذف لوحة بعد تأكيد المدير يحذف بطاقاتها
+    dashboard_id INTEGER NOT NULL REFERENCES dashboards(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    chart_type TEXT NOT NULL CHECK (chart_type IN ('kpi', 'line', 'bar', 'area', 'pie', 'table')),
+    sql_query TEXT NOT NULL,
+    -- JSON يطابق struct VisualConfig: المحاور والألوان والتنسيق
+    visual_config_json TEXT NOT NULL DEFAULT '{}',
+    -- الشبكة ثابتة من 4 أعمدة في v1
+    position INTEGER NOT NULL DEFAULT 0,
+    width INTEGER NOT NULL DEFAULT 2 CHECK (width BETWEEN 1 AND 4),
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX idx_widgets_dashboard ON widgets(dashboard_id);
+
+CREATE TABLE project_permissions (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    -- 1 = كل مجلدات المشروع؛ 0 = المجلدات في folder_permissions فقط
+    all_folders INTEGER NOT NULL DEFAULT 0,
+    can_browse_tables INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (user_id, project_id)
+);
+
+CREATE TABLE folder_permissions (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    folder_id INTEGER NOT NULL REFERENCES folders(id) ON DELETE CASCADE,
+    PRIMARY KEY (user_id, folder_id)
+);
+
+CREATE TABLE query_logs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    widget_id INTEGER REFERENCES widgets(id) ON DELETE SET NULL,
+    source TEXT NOT NULL CHECK (source IN ('dashboard', 'explorer', 'editor', 'export')),
+    duration_ms INTEGER NOT NULL,
+    row_count INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL CHECK (status IN ('ok', 'error', 'timeout', 'blocked', 'truncated')),
+    error_code TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX idx_query_logs_created ON query_logs(created_at DESC);
+```
+
+**قاعدة الصلاحية:** المستخدم يرى مجلداً إن كان له صف في `project_permissions` بـ`all_folders = 1`، أو صف في `folder_permissions` لذلك المجلد مع صف في `project_permissions` لمشروعه. المستعرض يتبع `can_browse_tables` فقط. هذه القاعدة في `rbac.rs` وحده.
+
+**حذف صلاحية المشروع:** حذف صف من `project_permissions` يحذف صفوف المستخدم نفسه في `folder_permissions` لمجلدات ذلك المشروع، في المعاملة (transaction) نفسها. هكذا لا تعود صلاحيات قديمة حين يُضاف المستخدم للمشروع من جديد.
+
+---
+
+## 7. نموذج الأمان
+
+1. **المحرك هو الحد الحقيقي:** لكل مشروع مستخدم قراءة خاص ورابطه في `.env` تحت `env_url_key`. مشروعان لا يشتركان في مستخدم ولا في pool.
+
+   | المحرك | مستخدم القراءة | الجلسة | قتل الاستعلام البطيء |
+   | --- | --- | --- | --- |
+   | MySQL | `GRANT SELECT ON db_x.*` | `SET SESSION TRANSACTION READ ONLY` | `max_execution_time` (بالميلي ثانية) |
+   | MariaDB | مثل MySQL | مثل MySQL | `max_statement_time` (بالثواني) |
+   | PostgreSQL (بعد v1) | `GRANT CONNECT` و`USAGE` على المخطط و`SELECT` على جداوله | `default_transaction_read_only = on` | `statement_timeout` |
+   | SQLite (بعد v1) | الملف يُفتح `mode=ro` | `PRAGMA query_only = ON` | لا خادم يقتله؛ يُحسم في مرحلته (القسم 10) |
+
+2. **الجلسة:** عند فتح كل اتصال: إعداد القراءة فقط ومتغير قتل الاستعلام من الجدول أعلاه. MySQL أم MariaDB يُكشف من `SELECT VERSION()` (يحوي `MariaDB`). `tokio::time::timeout` فوقهما يوقف الانتظار في Rust فقط، والخادم هو من يقتل الاستعلام.
+   * **إبطال الـpool:** أي تعديل أو تعطيل للمشروع من `/admin/projects/:id` يُغلق الـpool الخاص به ويزيله من الذاكرة فوراً، فيُفتح من جديد بالإعدادات الجديدة عند الطلب التالي. الاستعلامات الجارية تكمل حتى مهلتها.
+   * **خيارات `sqlx` (`MySqlConnectOptions`):** `sqlx` يضيف افتراضياً `PIPES_AS_CONCAT` إلى `sql_mode` ويفرض `time_zone = '+00:00'`. الأول يغيّر معنى `||` من OR إلى دمج نصوص، والثاني يغيّر نتيجة `NOW()` و`CURDATE()` وقيم `TIMESTAMP`. نعطلهما (`pipes_as_concat(false)` و`timezone(None)`) حتى يعمل الاستعلام كما يعمل في عميل MySQL عادي، ومنه Metabase بإعداده الافتراضي. لذلك تُقرأ `DATETIME` و`TIMESTAMP` بلا تحويل (`NaiveDateTime`).
+   * `statement_cache_capacity(16)` بدل 100 الافتراضية، لأن كل اتصال يحتفظ بكاشه.
+3. **الحدود وقت القراءة:** القراءة تتوقف عند `max_rows` أو `max_bytes`، ثم يُغلق الاتصال صراحةً (`close().await` على اتصال الـpool) ولا يعود إليه. لا يُعدَّل نص الاستعلام. النتيجة المقطوعة تُعلَّم `truncated` في الواجهة والسجل.
+   * **`max_bytes` هو حجم مخزن الإخراج** (JSON أو CSV) الذي تُكتب فيه الخلايا مباشرة، لا حجم الصفوف الخام. هكذا يساوي الحدُّ الذاكرةَ المحجوزة فعلاً.
+   * المخزن قطع ثابتة الحجم (64 KB) تُرسل كما هي في جسم الاستجابة، لا `Vec` واحد يتضاعف حجمه وينسخ محتواه عند كل توسعة.
+   * شكل استجابة التنفيذ: `{"columns": [...], "rows": [[...], ...], "truncated": false}`. اسم العمود يُكتب مرة واحدة، لا في كل صف.
+4. **حد التزامن:** `MAX_CONCURRENT_QUERIES` (افتراضياً 4) بـ`tokio::sync::Semaphore` على مستوى الخادم. ذروة الذاكرة تقارب `4 × max_bytes` (32 MB بالافتراضيات)، لأن المخزن هو الإخراج نفسه وليس نسخة وسيطة. فالحد يمنع 100 طلب متزامن من استهلاك مئات الـMB.
+5. **مسار الاستعلام بترتيب ثابت:** `template.rs` ثم `guard.rs` ثم `executor.rs`.
+   * **`template.rs`:** محلل نصي (lexer) يعرف السلاسل النصية (`'...'` و`"..."`)، وأسماء Backticks، والتعليقات (`--` و`#` و`/* */`). يحذف كتلة `[[ ... ]]` كاملة إن كانت أي قيمة فيها فارغة، ويستبدل `{{name}}` بـ`?`، والقائمة متعددة القيم بـ`?, ?, ?` (100 قيمة كحد أقصى). يرفض الكتل المتداخلة وغير المغلقة والمتغير غير المعرّف. لا Regex.
+   * الأنواع: `text` و`number` و`date`. Field Filters الخاصة بـMetabase غير مدعومة وتُحوَّل يدوياً.
+6. **الحارس (`guard.rs`) خط أول، لا الحد:** يعمل على SQL الناتج من `template.rs`:
+   1. جملة واحدة فقط.
+   2. `Statement::Query` فقط (`SELECT` أو `WITH`).
+   3. لا قاعدة غير قاعدة المشروع (`other_db.table` مرفوض).
+   4. رفض `INTO OUTFILE` و`INTO DUMPFILE` و`LOAD_FILE` و`SLEEP` و`BENCHMARK` و`GET_LOCK`.
+   5. ما لا يحلله `sqlparser` يُرفض برمز `sql_unsupported` ويُسجَّل.
+   * يُمنع استخدام Regex لفحص أمان SQL.
+7. **المستعرض:**
+   * أسماء الجداول والأعمدة تُفحص مقابل نسخة من `INFORMATION_SCHEMA` (Strict Whitelist)، ثم تُحاط بـBackticks. قيم البحث تُربط (`bind`).
+   * البحث في عمود واحد يختاره المستخدم.
+   * التصفح بـ`LIMIT n+1` لمعرفة وجود صفحة تالية، والعدد الكلي تقريبي من `TABLE_ROWS`. حد الصفحة 200 صف.
+8. **التصدير CSV:**
+   * تصدير البطاقة `POST` (الفلاتر في الجسم، ويمر بفحص `Origin`). تصدير جدول المستعرض `GET` لأن معاملاته قصيرة.
+   * **التصديران يُطلبان من JavaScript (`fetch`) ويُنزَّلان كـBlob،** لا برابط مباشر، حتى تقرأ الواجهة الترويسة أدناه.
+   * الحد نفسه: `max_rows` و`max_bytes`. النتيجة المقطوعة ترسل ترويسة `X-Truncated: true` مع `X-Row-Count`، والواجهة تعرض: "تم تصدير أول 5,000 صف فقط". **الملف نفسه لا يحوي أي سطر غير البيانات.**
+   * **حماية المعادلات:** خلية **نصية** تبدأ بـ`=` أو `+` أو `-` أو `@` أو Tab أو CR تُسبق بعلامة `'`. الأعمدة الرقمية لا تُمس، حتى لا تفسد الأرقام السالبة.
+   * `UTF-8 BOM` لـExcel العربي.
+9. **كاش الخلفية (فقط إن لم توجد replica):** نتيجة كل بطاقة تُحفظ 60 ثانية بمفتاح (البطاقة + قيم الفلاتر)، بحد حجم كلي 32 MB. فحص الصلاحية يسبق قراءة الكاش دائماً.
+10. **الويب:**
+    * الكوكي `HttpOnly` و`Secure` و`SameSite=Lax`.
+    * كل طلب يغيّر شيئاً يُرفض إن كان `Origin` غير الرابط المضبوط.
+    * الدخول يقبل فقط `email_verified = true` وبريداً موجوداً ونشطاً في `users`. اختيارياً: `ALLOWED_EMAIL_DOMAINS`.
+    * **تدفق OIDC:** PKCE وstate وnonce إلزامية. تُحفظ في كوكي مؤقتة `HttpOnly` عمرها 10 دقائق، وتُحذف في `/callback` بعد التحقق، نجح أم فشل.
+    * **ربط الحساب:**
+      1. الدخول الأول: يُربط `(oidc_issuer, oidc_sub)` بصف البريد المطابق الذي `oidc_sub` فيه فارغ.
+      2. كل دخول بعده: يُبحث المستخدم بـ`(oidc_issuer, oidc_sub)` وحده، لا بالبريد.
+      3. بريد صفه مربوط بـ`sub` آخر يُرفض برمز `account_linked_elsewhere`، ولا يُعاد ربطه إلا من المدير.
+11. **الدخول في التطوير والاختبار:**
+    * الاختبارات تنشئ الجلسات مباشرة عبر `bi-store`، بلا مزود OIDC.
+    * التطوير المحلي: مسار `/auth/dev-login` داخل ميزة Cargo اسمها `dev-login`. بناء release مع هذه الميزة يفشل عمداً (`compile_error!` عند `not(debug_assertions)`).
+12. **الذاكرة:**
+    * **الهدف:** RSS أقل من 50 MB على Linux بعد 100 طلب متزامن ثم 60 ثانية هدوء (`just mem`). القياس على macOS يبيّن الاتجاه فقط، لأن مخصص الذاكرة هناك مختلف.
+    * **الخيوط:** خيطا عمل (`worker_threads = 2`) و4 خيوط blocking. على glibc يفتح كل خيط arena خاصة به في المخصص، وتبقى محجوزة بعد الذروة؛ فعدد الخيوط جزء من ميزانية الذاكرة. ملفا النشر (systemd وDocker) يضبطان `MALLOC_ARENA_MAX=2`.
+    * **المخصص:** مخصص النظام حتى يثبت القياس غير ذلك. آخر المرحلة 3 يُقارَن على Linux: glibc مع `MALLOC_ARENA_MAX=2`، و`mimalloc`، و`jemalloc` مع `background_thread` (بدونه ينتظر التنظيف نشاط تخصيص جديداً، فلا يحدث في الهدوء). يُعتمد الأقل RSS بعد الهدوء، ويُكتب سطر موافقته في القسم 3.
+
+---
+
+## 8. عقود الـAPI
+
+كل المسارات تحت `/api/v1`، وتتطلب جلسة صالحة إلا مسارات الدخول.
+
+| المجموعة | المسار | الصلاحية | الوظيفة |
+| :--- | :--- | :--- | :--- |
+| **Auth** | `GET /auth/oidc/start`, `GET /auth/oidc/callback`, `POST /auth/logout`, `GET /auth/me` | عام / مستخدم | الدخول والخروج والمستخدم الحالي |
+| **Workspace** | `GET /workspace/tree` | مستخدم | المشاريع والمجلدات واللوحات المسموحة فقط، و`can_browse_tables` |
+| **Dashboards** | `GET /dashboards/:id` | المجلد | اللوحة وبطاقاتها |
+| **Execution** | `POST /widgets/:id/run` | المجلد | تنفيذ البطاقة مع الفلاتر |
+| **Export** | `POST /widgets/:id/export.csv` | المجلد | تصدير البطاقة مع الفلاتر |
+| **Editor** | `POST /projects/:id/preview-sql` | `admin` | معاينة SQL قبل حفظه |
+| **Explorer** | `GET /projects/:id/schema` | المستعرض | الجداول والأعمدة والعلاقات (وللإكمال التلقائي) |
+| **Explorer** | `GET /projects/:id/tables/:table/rows` | المستعرض | `page`, `per_page`, `sort_by`, `sort_dir`, `search_col`, `search`, `filter_col`, `filter_val` |
+| **Explorer** | `GET /projects/:id/tables/:table/export.csv` | المستعرض | تصدير الجدول بالمعاملات نفسها |
+| **Admin** | `/admin/projects`, `/admin/folders`, `/admin/dashboards`, `/admin/widgets`, `/admin/users`, `/admin/permissions` | `admin` | إدارة الكيانات، و`POST /admin/projects/:id/test` لاختبار الاتصال |
+
+حذف مشروع أو مجلد غير فارغ يرد `409` برمز `not_empty`.
+
+---
+
+## 9. الواجهة والتجربة
+
+* **الاتجاه:** `dir="rtl"` في v1. الخصائص المنطقية وحدها، حتى يعمل `ltr` حين تُضاف الإنجليزية. محرر SQL دائماً `ltr`. الأرقام والمعرّفات والتواريخ بـ`tabular-nums`.
+* **الشبكة:** 4 أعمدة ثابتة، والبطاقات مرتبة بـ`position` وعرضها `width`.
+* **بطاقة KPI:** عمود واحد = القيمة. عمودان (`current_value`, `previous_value`) = نسبة التغير بسهم ولون أخضر أو أحمر.
+* **FK Jump:** خلية عمودها مرتبط بجدول آخر تصير رابطاً لذلك الجدول مفلتراً على قيمتها، مع زر رجوع.
+* **الفلاتر في الرابط:** قيم الفلاتر تُكتب في URL لمشاركة اللوحة كما هي.
+* **حداثة البيانات:** كل بطاقة تعرض وقت آخر تنفيذ وزر تحديث وزر CSV.
+* **الحذف:** حذف لوحة يطلب تأكيداً. المجلد والمشروع لا يُحذفان قبل تفريغهما.
+
+---
+
+## 10. خارطة التنفيذ
+
+> **قاعدة:** مرحلة واحدة في كل مرة، ولا انتقال قبل بوابة الجودة ومراجعة `git diff` وcommit نظيف.
+
+### المرحلة 0: التأسيس
+* حسم قرار القسم 1 (replica).
+* Workspace وقواعد Clippy، و`AGENTS.md`، و`justfile`.
+* الواجهة: Vite + React + TS strict + Tailwind + i18n (`ar.json`) + tokens + إعداد React Query.
+* `scripts/mem-check.sh` وأمر `just mem`: خط أساس الذاكرة قبل أي قاعدة بيانات.
+* **القبول:** `/api/v1/health` يرد، والبناء ينجح، وكل الفحوص بلا تحذير، و`just mem` يمر.
+
+### المرحلة 1: اختبار الخطر (يومان)
+* بناء `template.rs` الفعلي باختباراته (القسم 7، البند 5): نصوص فيها `[[` و`{{`، وتعليقات، وكتل متداخلة وغير مغلقة. لا نسخة مؤقتة تُرمى.
+* تصدير Metabase: `GET /api/card`، و`GET /api/dashboard`، و`GET /api/dashboard/:id` لكل لوحة.
+* تمرير SQL كل سؤال على `template.rs` ثم `sqlparser`، وقياس نسبة الرفض.
+* عدّ الأسئلة المبنية بالواجهة بلا SQL، والأسئلة التي تستعمل Field Filters، والفلاتر المربوطة باللوحات.
+* **القرار:** إن رُفض أكثر من 5% من أسئلة SQL، نقرر قبل المتابعة: تحسين الحارس، أو تخفيفه والاعتماد على صلاحيات MySQL.
+
+### المرحلة 2: SQLite والدخول والصلاحيات
+* Migrations تلقائية، و`create-admin --email`، وتنظيف الجلسات.
+* OIDC (Google افتراضياً) والجلسات وفحص `Origin` و`dev-login`.
+* مستودعات المشاريع والمجلدات والمستخدمين والصلاحيات، وقاعدة الصلاحية في `rbac.rs`.
+* **اختبارات تكامل تثبت:** `viewer` لا يرى مشروعاً أو مجلداً غير مسموح، ولا يفتح المستعرض إن كان `can_browse_tables = 0`، ولا يصل إلى `/admin/*`، وبريد غير مضاف يُرفض، و`Omar@x.com` و`omar@x.com` مستخدم واحد، وstate أو nonce خاطئ يُرفض، وبريد مربوط بـ`sub` آخر يُرفض، وحذف صلاحية المشروع يحذف صلاحيات مجلداته، وتعديل المشروع يبطل الـpool، وبناء release مع `dev-login` يفشل.
+
+### المرحلة 3: المحرك
+* `guard.rs` أولاً بالاختبارات (TDD)، فوق `template.rs` المبني في المرحلة 1: جمل متعددة، و`DELETE/UPDATE/DROP`، و`other_db.tbl`، والدوال الممنوعة، وCTEs، وكل أسئلة Metabase من المرحلة 1.
+* `mysql/types.rs` مع اختبار كل نوع، و`mysql/session.rs` مع اختبار MySQL وMariaDB كليهما، و`limits.rs` مع حد التزامن، و`executor.rs` مع الإغلاق الصريح والسجل، و`csv.rs` مع اختبارات المعادلات والأرقام السالبة.
+* **فحص الذاكرة على Linux (داخل Docker):** `mem-check.sh` يُوسَّع إلى 100 طلب متزامن ومتنوع، بعضها يُقطع عند `max_bytes`، ثم 60 ثانية هدوء. إن تجاوز RSS حد 50 MB، يُقارَن المخصص (القسم 7، البند 12) ويُحسم قبل المرحلة 4.
+
+### المرحلة 4: محرك المستعرض والـAPIs
+* قراءة `TABLES` و`COLUMNS` و`KEY_COLUMN_USAGE` في نسخة قصيرة العمر.
+* التصفح والفرز والبحث في عمود والفلترة للقفز، والتصدير.
+
+### المرحلة 5: الواجهة الأساسية والمستعرض
+* الدخول، والهيكل (شجرة المشاريع)، وشاشات الإدارة، والمستعرض.
+* **القبول:** `viewer` يدخل بحساب Google، ويتصفح جداول مشروعه فقط، ويقفز بين الجداول، ويصدّر CSV يفتح في Excel بالعربية سليماً.
+
+### المرحلة 6: المحرر واللوحات
+* CodeMirror مع الإكمال التلقائي من `/schema`.
+* شاشة البطاقة: المعاينة، ونوع الرسم، والمحاور، والعرض والترتيب.
+* صفحة اللوحة بـECharts، والفلاتر ومزامنتها مع الرابط.
+
+### المرحلة 7: نقل Metabase (`tools/metabase-import`)
+* أداة مستقلة تقرأ ملفات تصدير Metabase وتكتب عبر `bi-store` كمكتبة: أسئلة SQL تصير بطاقات، ولوحات Metabase تصير لوحات بالترتيب نفسه، وفلاترها المربوطة تصير فلاتر اللوحة.
+* الأسئلة المبنية بالواجهة وField Filters تُدرج في تقرير للتحويل اليدوي.
+* **القبول:** كل لوحة منقولة تعرض الأرقام نفسها التي في Metabase.
+
+### المرحلة 8: التغليف والنشر
+* الواجهة داخل الملف التنفيذي (`rust-embed`)، وDockerfile متعدد المراحل، ومثال ملف `systemd`، وHTTPS خلف reverse proxy موثّق بالعربية.
+* أمر `backup <path>` بـ`VACUUM INTO`، وتوثيق نسخ احتياطي يومي.
+* **فحص الذاكرة النهائي:** فحص المرحلة 3 نفسه على صورة Docker النهائية. المخصص محسوم منذ المرحلة 3؛ فالفشل هنا تراجع يُبحث عنه في ما أُضيف بعدها.
+* **قبول v1:** فريقنا يستعمله بدل Metabase أسبوعاً كاملاً.
+
+### بعد v1
+1. **الإنجليزية:** `en.json`، واختبار كل الشاشات بـ`ltr`، ووثائق التثبيت بالإنجليزية.
+2. **PostgreSQL:** مجلد `postgres/` وvariant جديد، وميزة `postgres` في `sqlx`.
+   * **الأنواع:** `uuid` و`jsonb` والمصفوفات و`timestamptz` و`interval` و`numeric`.
+   * **المحلل:** علامة المتغير `$1, $2` بدل `?`، والأسماء بين `"..."`، والنصوص `$$...$$` و`E'...'`.
+   * **الحارس:** رفض `pg_sleep` و`pg_read_file` و`pg_ls_dir` و`lo_import` و`dblink`، والسماح بالمخططات (schemas) المضبوطة للمشروع فقط.
+   * **المستعرض:** العدد التقريبي من `pg_class.reltuples`.
+3. **SQLite:** مجلد `sqlite/` وvariant جديد.
+   * الملف يُفتح للقراءة فقط، ومساره يجب أن يكون داخل مجلد مسموح (`SQLITE_ALLOWED_DIR`).
+   * **مشكلة معروفة:** لا خادم يقتل الاستعلام البطيء، وانتهاء المهلة في Rust لا يوقفه. تُحسم طريقة الإيقاف (مثل `sqlite3_interrupt`) أول هذه المرحلة.
+4. **GA4 وMicrosoft Clarity (كل البيانات في مكان واحد):** crate جديد `bi-sync` بمهمة سحب يومية إلى قاعدة `analytics` منفصلة يكتب فيها السحب وحده، بمستخدم MySQL خاص بالكتابة. مستخدم القراءة لكل مشروع يُعطى `SELECT` عليها، والحارس يسمح لكل مشروع بقائمة قواعد إضافية. يضيف `SyncSource { Ga4, Clarity }`.
+   * **Clarity:** 10 طلبات يومياً لكل مشروع، وآخر 1 إلى 3 أيام فقط. ما قبل أول سحب يضيع ولا يُسترجع.
+   * **GA4:** Data API بحساب خدمة (service account)، ويمكن سحب البيانات القديمة.
+5. سحب البطاقات وترتيبها، وتصدير اللوحات بـYAML، وشاشة سجل الاستعلامات، والتقارير المجدولة.
+
+---
+
+## 11. بروتوكول توجيه الـAI
+
+1. **التخطيط قبل التنفيذ:** قبل كل مرحلة، يقرأ الوكيل `PROJECT_PLAN.md` ويقدم خطة بالملفات التي سيعدلها فقط، ويُوافق عليها قبل الكود.
+2. **شرائح صغيرة:** كل مهمة من 3 إلى 6 ملفات كحد أقصى.
+3. **المحلل (المرحلة 1) والحارس (المرحلة 3) بالاختبارات أولاً**، مع أسئلة Metabase الحقيقية.
+4. **مراجعة `git diff`** بين المهام: دالة تطول بلا سبب، أو مكتبة خارج القسم 3، أو تجريد لا يخدم طلباً حالياً.
+5. **حدّث هذه الوثيقة فقط عند تغيّر قرار حقيقي.**
+
+---
+
+## 12. أسئلة مفتوحة (لا تمنع البدء)
+
+1. **الرخصة** إن نُشر للعموم: MIT أو Apache-2.0 (استعمال حر)، أو AGPL-3.0 (من يعدّله وينشره خدمةً يفتح كوده).
+2. **مكتبات تلزم وليست في القسم 3** (هذا البند يمنع المرحلة 2، لا المرحلة 0 و1): `futures-util` لقراءة صفوف `sqlx` واحداً واحداً، ومكتبة كوكي (`axum-extra` أو `cookie`)، ومولّد عشوائي آمن لمعرّف الجلسة (`rand` أو `getrandom`)، وموجّه للواجهة (`react-router`).

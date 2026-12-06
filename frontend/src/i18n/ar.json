@@ -1,0 +1,7 @@
+{
+  "app.name": "مِجهَر",
+  "server.checking": "جارٍ فحص الخادم",
+  "server.ok": "الخادم يعمل",
+  "server.unreachable": "تعذّر الاتصال بالخادم",
+  "action.retry": "إعادة المحاولة"
+}
