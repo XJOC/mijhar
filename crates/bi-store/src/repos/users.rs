@@ -1,0 +1,100 @@
+use sqlx::SqlitePool;
+
+use crate::error::StoreError;
+use crate::models::{Role, User};
+
+/// Creates a user. The email is stored lowercased; the column is also
+/// `COLLATE NOCASE`, so a different case of an existing email is a `Conflict`.
+pub async fn create(
+    pool: &SqlitePool,
+    email: &str,
+    name: &str,
+    role: Role,
+) -> Result<User, StoreError> {
+    let user = sqlx::query_as("INSERT INTO users (email, name, role) VALUES (?, ?, ?) RETURNING *")
+        .bind(email.to_lowercase())
+        .bind(name)
+        .bind(role)
+        .fetch_one(pool)
+        .await?;
+    Ok(user)
+}
+
+pub async fn find_by_email(pool: &SqlitePool, email: &str) -> Result<Option<User>, StoreError> {
+    let user = sqlx::query_as("SELECT * FROM users WHERE email = ?")
+        .bind(email.to_lowercase())
+        .fetch_optional(pool)
+        .await?;
+    Ok(user)
+}
+
+pub async fn find_by_oidc(
+    pool: &SqlitePool,
+    issuer: &str,
+    sub: &str,
+) -> Result<Option<User>, StoreError> {
+    let user = sqlx::query_as("SELECT * FROM users WHERE oidc_issuer = ? AND oidc_sub = ?")
+        .bind(issuer)
+        .bind(sub)
+        .fetch_optional(pool)
+        .await?;
+    Ok(user)
+}
+
+/// Binds an OIDC identity to a user that has none yet. A user already bound
+/// (to any `sub`), or an identity already bound to another user, is a
+/// `Conflict`: an email must never move silently to a second account.
+pub async fn link_oidc(
+    pool: &SqlitePool,
+    id: i64,
+    issuer: &str,
+    sub: &str,
+) -> Result<User, StoreError> {
+    let linked: Option<User> = sqlx::query_as(
+        "UPDATE users SET oidc_issuer = ?, oidc_sub = ?, updated_at = datetime('now') \
+         WHERE id = ? AND oidc_sub IS NULL RETURNING *",
+    )
+    .bind(issuer)
+    .bind(sub)
+    .bind(id)
+    .fetch_optional(pool)
+    .await?;
+    match linked {
+        Some(user) => Ok(user),
+        None if exists(pool, id).await? => Err(StoreError::Conflict),
+        None => Err(StoreError::NotFound),
+    }
+}
+
+pub async fn list(pool: &SqlitePool) -> Result<Vec<User>, StoreError> {
+    let users = sqlx::query_as("SELECT * FROM users ORDER BY email")
+        .fetch_all(pool)
+        .await?;
+    Ok(users)
+}
+
+pub async fn update(
+    pool: &SqlitePool,
+    id: i64,
+    role: Role,
+    is_active: bool,
+) -> Result<User, StoreError> {
+    sqlx::query_as(
+        "UPDATE users SET role = ?, is_active = ?, updated_at = datetime('now') \
+         WHERE id = ? RETURNING *",
+    )
+    .bind(role)
+    .bind(is_active)
+    .bind(id)
+    .fetch_optional(pool)
+    .await?
+    .ok_or(StoreError::NotFound)
+}
+
+async fn exists(pool: &SqlitePool, id: i64) -> Result<bool, StoreError> {
+    let found = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM users WHERE id = ?)")
+        .bind(id)
+        .fetch_one(pool)
+        .await?;
+    Ok(found)
+}
