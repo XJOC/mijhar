@@ -1,0 +1,3 @@
+{"id": 2, "name": "old format",
+ "parameters": [{"id": "p3", "slug": "id"}],
+ "ordered_cards": [{"card_id": 2, "parameter_mappings": [{"parameter_id": "p3", "card_id": 2}]}]}

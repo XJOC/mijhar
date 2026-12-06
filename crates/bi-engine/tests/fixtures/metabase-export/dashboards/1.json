@@ -1,0 +1,4 @@
+{"id": 1, "name": "sales",
+ "parameters": [{"id": "p1", "slug": "status"}, {"id": "p2", "slug": "unused"}],
+ "dashcards": [{"card_id": 1, "parameter_mappings": [{"parameter_id": "p1", "card_id": 1}]},
+               {"card_id": 2, "parameter_mappings": []}]}
