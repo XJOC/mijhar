@@ -2,7 +2,7 @@ mod common;
 
 #[tokio::test]
 async fn creates_schema_in_empty_file() {
-    let (_dir, pool) = common::fresh_db().await;
+    let (_dir, pool) = common::fresh_db().await.unwrap();
     let tables: Vec<String> = sqlx::query_scalar(
         "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE '\\_%' ESCAPE '\\' \
          AND name != 'sqlite_sequence' ORDER BY name",
@@ -28,7 +28,7 @@ async fn creates_schema_in_empty_file() {
 
 #[tokio::test]
 async fn pragmas_apply_to_every_connection() {
-    let (_dir, pool) = common::fresh_db().await;
+    let (_dir, pool) = common::fresh_db().await.unwrap();
     // Hold several connections at once so the check is not only the first one.
     let mut conns = Vec::new();
     for _ in 0..4 {
@@ -55,7 +55,7 @@ async fn pragmas_apply_to_every_connection() {
 
 #[tokio::test]
 async fn foreign_keys_are_enforced() {
-    let (_dir, pool) = common::fresh_db().await;
+    let (_dir, pool) = common::fresh_db().await.unwrap();
     let result = sqlx::query("INSERT INTO folders (project_id, name) VALUES (999, 'orphan')")
         .execute(&pool)
         .await;
