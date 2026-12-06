@@ -2,5 +2,6 @@
 //! project databases. This crate knows nothing about HTTP.
 
 pub mod error;
+pub mod template;
 
 pub use error::EngineError;
