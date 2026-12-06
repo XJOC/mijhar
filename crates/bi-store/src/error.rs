@@ -34,10 +34,28 @@ impl From<sqlx::Error> for StoreError {
             sqlx::Error::Database(db) => match db.kind() {
                 ErrorKind::UniqueViolation => Self::Conflict,
                 // On insert or update this means the parent row does not exist.
+                // Deletes blocked by `ON DELETE RESTRICT` go through `restricted`.
                 ErrorKind::ForeignKeyViolation => Self::NotFound,
                 _ => Self::Database(err),
             },
             _ => Self::Database(err),
         }
     }
+}
+
+// SQLite enforces `ON DELETE RESTRICT` through an internal trigger, so the
+// failure carries SQLITE_CONSTRAINT_TRIGGER (1811), which sqlx does not map
+// to `ForeignKeyViolation`.
+const SQLITE_CONSTRAINT_TRIGGER: &str = "1811";
+
+/// Maps a failed delete: there a foreign key failure means child rows still
+/// point at the record (`ON DELETE RESTRICT`).
+pub(crate) fn restricted(err: sqlx::Error) -> StoreError {
+    if let sqlx::Error::Database(db) = &err
+        && (db.kind() == ErrorKind::ForeignKeyViolation
+            || db.code().as_deref() == Some(SQLITE_CONSTRAINT_TRIGGER))
+    {
+        return StoreError::NotEmpty;
+    }
+    StoreError::from(err)
 }

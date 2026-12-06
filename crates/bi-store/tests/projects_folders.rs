@@ -1,0 +1,112 @@
+mod common;
+
+use bi_store::StoreError;
+use bi_store::repos::{folders, projects};
+
+#[tokio::test]
+async fn project_create_update_list() {
+    let (_dir, pool) = common::fresh_db().await.unwrap();
+    let created = common::project(&pool, "sales").await.unwrap();
+    assert_eq!(created.slug, "sales");
+    assert_eq!(created.kind, "mysql");
+
+    let mut input = common::project_input("sales");
+    input.name = "Sales DB".to_owned();
+    input.max_rows = 100;
+    input.is_active = false;
+    let updated = projects::update(&pool, created.id, &input).await.unwrap();
+    assert_eq!(updated.name, "Sales DB");
+    assert_eq!(updated.max_rows, 100);
+    assert!(!updated.is_active);
+
+    assert_eq!(projects::list(&pool).await.unwrap(), vec![updated]);
+    let missing = projects::update(&pool, 999, &input).await;
+    assert!(matches!(missing, Err(StoreError::NotFound)));
+}
+
+#[tokio::test]
+async fn duplicate_slug_or_env_key_is_conflict() {
+    let (_dir, pool) = common::fresh_db().await.unwrap();
+    common::project(&pool, "sales").await.unwrap();
+    let other = common::project(&pool, "hr").await.unwrap();
+
+    let mut same_slug = common::project_input("sales");
+    same_slug.env_url_key = "DB_URL_OTHER".to_owned();
+    let err = projects::create(&pool, &same_slug).await.unwrap_err();
+    assert!(matches!(err, StoreError::Conflict));
+    assert_eq!(err.code(), "conflict");
+
+    let mut same_key = common::project_input("finance");
+    same_key.env_url_key = "DB_URL_SALES".to_owned();
+    let err = projects::create(&pool, &same_key).await.unwrap_err();
+    assert!(matches!(err, StoreError::Conflict));
+
+    // Renaming onto an existing slug is a conflict too.
+    let err = projects::update(&pool, other.id, &common::project_input("sales"))
+        .await
+        .unwrap_err();
+    assert!(matches!(err, StoreError::Conflict));
+}
+
+#[tokio::test]
+async fn folder_create_update_list() {
+    let (_dir, pool) = common::fresh_db().await.unwrap();
+    let project = common::project(&pool, "sales").await.unwrap();
+    let b = folders::create(&pool, project.id, "B", 2).await.unwrap();
+    let a = folders::create(&pool, project.id, "A", 1).await.unwrap();
+
+    let names: Vec<String> = folders::list(&pool, project.id)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|f| f.name)
+        .collect();
+    assert_eq!(names, ["A", "B"]);
+
+    let renamed = folders::update(&pool, b.id, "B2", 0).await.unwrap();
+    assert_eq!(renamed.name, "B2");
+    assert_eq!(folders::list(&pool, project.id).await.unwrap()[0].id, b.id);
+    assert_ne!(a.id, b.id);
+
+    let orphan = folders::create(&pool, 999, "X", 0).await;
+    assert!(matches!(orphan, Err(StoreError::NotFound)));
+    let missing = folders::update(&pool, 999, "X", 0).await;
+    assert!(matches!(missing, Err(StoreError::NotFound)));
+}
+
+#[tokio::test]
+async fn folder_with_dashboard_is_not_empty() {
+    let (_dir, pool) = common::fresh_db().await.unwrap();
+    let project = common::project(&pool, "sales").await.unwrap();
+    let folder = common::folder(&pool, project.id, "F").await.unwrap();
+    let dashboard = common::dashboard(&pool, folder.id).await.unwrap();
+
+    let err = folders::delete(&pool, folder.id).await.unwrap_err();
+    assert!(matches!(err, StoreError::NotEmpty));
+    assert_eq!(err.code(), "not_empty");
+
+    sqlx::query("DELETE FROM dashboards WHERE id = ?")
+        .bind(dashboard)
+        .execute(&pool)
+        .await
+        .unwrap();
+    folders::delete(&pool, folder.id).await.unwrap();
+    let again = folders::delete(&pool, folder.id).await;
+    assert!(matches!(again, Err(StoreError::NotFound)));
+}
+
+#[tokio::test]
+async fn project_with_folder_is_not_empty() {
+    let (_dir, pool) = common::fresh_db().await.unwrap();
+    let project = common::project(&pool, "sales").await.unwrap();
+    let folder = common::folder(&pool, project.id, "F").await.unwrap();
+
+    let err = projects::delete(&pool, project.id).await.unwrap_err();
+    assert!(matches!(err, StoreError::NotEmpty));
+
+    folders::delete(&pool, folder.id).await.unwrap();
+    projects::delete(&pool, project.id).await.unwrap();
+    assert!(projects::list(&pool).await.unwrap().is_empty());
+    let again = projects::delete(&pool, project.id).await;
+    assert!(matches!(again, Err(StoreError::NotFound)));
+}

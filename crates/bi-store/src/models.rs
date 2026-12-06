@@ -33,3 +33,53 @@ pub struct ActiveSession {
     #[sqlx(flatten)]
     pub user: User,
 }
+
+#[derive(Debug, Clone, PartialEq, Eq, FromRow)]
+pub struct Project {
+    pub id: i64,
+    pub name: String,
+    pub slug: String,
+    /// Kept as text: the engine decides which kinds it supports.
+    pub kind: String,
+    pub env_url_key: String,
+    pub db_name: String,
+    pub max_connections: i64,
+    pub max_rows: i64,
+    pub max_bytes: i64,
+    pub query_timeout_ms: i64,
+    pub is_active: bool,
+    pub created_at: NaiveDateTime,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, FromRow)]
+pub struct Folder {
+    pub id: i64,
+    pub project_id: i64,
+    pub name: String,
+    pub sort_order: i64,
+    pub created_at: NaiveDateTime,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, FromRow)]
+pub struct ProjectPermission {
+    pub user_id: i64,
+    pub project_id: i64,
+    pub all_folders: bool,
+    pub can_browse_tables: bool,
+}
+
+/// A `folder_permissions` row with its folder's project, which the
+/// visibility rule needs to match it against `project_permissions`.
+#[derive(Debug, Clone, PartialEq, Eq, FromRow)]
+pub struct FolderPermission {
+    pub user_id: i64,
+    pub folder_id: i64,
+    pub project_id: i64,
+}
+
+/// Everything granted to one user, as stored.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UserPermissions {
+    pub projects: Vec<ProjectPermission>,
+    pub folders: Vec<FolderPermission>,
+}
