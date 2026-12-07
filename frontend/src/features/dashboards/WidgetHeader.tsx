@@ -1,11 +1,12 @@
 import type { UseQueryResult } from '@tanstack/react-query';
+import type { ReactNode } from 'react';
 
 import type { QueryResult } from '../../api/types';
 import { IconButton } from '../../components/Button';
 import { Icon } from '../../components/icons';
 import { t } from '../../i18n';
 import { CardMenu } from './CardMenu';
-import { cardTools } from './cardTools';
+import { cardTools, type CardTool } from './cardTools';
 import { formatRunTime } from './runTime';
 
 interface WidgetHeaderProps {
@@ -49,7 +50,80 @@ const FLOATING =
 const ROW_HIDDEN = '[@media(hover:none)]:hidden max-phone:hidden';
 const MENU_SHOWN = 'ms-auto hidden [@media(hover:none)]:flex max-phone:flex';
 
-function Tools({ run, onExport, exporting, onShowSql, compact, selected }: Omit<WidgetHeaderProps, 'title' | 'headingId'>) {
+interface ToolsProps {
+  tools: CardTool[];
+  compact: boolean;
+  selected: boolean;
+  /** The editor's preview draws the tools as the board would, but they do nothing there. */
+  inert: boolean;
+}
+
+function Tools({ tools, compact, selected, inert }: ToolsProps) {
+  const floating = compact && !selected ? FLOATING : 'ms-auto';
+  return (
+    <>
+      <div role="group" aria-label={t('widget.actions')} inert={inert} className={`flex items-center gap-px ${floating} ${ROW_HIDDEN}`}>
+        {tools.map((tool) => (
+          <IconButton
+            key={tool.id}
+            size="card"
+            label={tool.label}
+            aria-pressed={tool.pressed}
+            onClick={tool.onSelect}
+            disabled={tool.disabled || inert}
+            className={tool.pressed === true ? 'bg-accent-wash text-accent-text' : ''}
+          >
+            <Icon name={tool.icon} size={15} className={tool.spinning ? 'animate-spin' : ''} />
+          </IconButton>
+        ))}
+      </div>
+      <div inert={inert} className={MENU_SHOWN}>
+        <CardMenu tools={tools} />
+      </div>
+    </>
+  );
+}
+
+interface CardHeaderProps {
+  title: string;
+  headingId: string;
+  truncated: boolean;
+  /** KPI and bar cells: the figure leads, so the time moves to the foot and the tools show on hover. */
+  compact: boolean;
+  selected: boolean;
+  /** How fresh the result is, shown in the header unless the cell is compact. */
+  stamp: ReactNode;
+  tools: CardTool[];
+  inert?: boolean;
+}
+
+/** The title, how fresh and complete the result is, and the card's actions. */
+export function CardHeader({ title, headingId, truncated, compact, selected, stamp, tools, inert = false }: CardHeaderProps) {
+  return (
+    <header className="flex min-h-7 items-center gap-2">
+      <h2
+        id={headingId}
+        title={title}
+        className={`min-w-0 shrink truncate text-title-card ${compact ? 'font-medium text-ink-2' : 'font-semibold'}`}
+      >
+        {title}
+      </h2>
+      {truncated && (
+        <span
+          title={t('table.truncated')}
+          className="inline-flex h-5.5 shrink-0 items-center rounded-sm border border-seam-strong px-2 text-label-small text-muted"
+        >
+          {t('widget.truncated')}
+        </span>
+      )}
+      {!compact && stamp}
+      <Tools tools={tools} compact={compact} selected={selected} inert={inert} />
+    </header>
+  );
+}
+
+/** The board's header for a card that runs on its own. */
+export function WidgetHeader({ title, headingId, run, onExport, exporting, onShowSql, compact, selected }: WidgetHeaderProps) {
   const tools = cardTools({
     onShowSql,
     selected,
@@ -59,52 +133,15 @@ function Tools({ run, onExport, exporting, onShowSql, compact, selected }: Omit<
     onExport,
     exporting,
   });
-  const floating = compact && !selected ? FLOATING : 'ms-auto';
   return (
-    <>
-      <div role="group" aria-label={t('widget.actions')} className={`flex items-center gap-px ${floating} ${ROW_HIDDEN}`}>
-        {tools.map((tool) => (
-          <IconButton
-            key={tool.id}
-            size="card"
-            label={tool.label}
-            aria-pressed={tool.pressed}
-            onClick={tool.onSelect}
-            disabled={tool.disabled}
-            className={tool.pressed === true ? 'bg-accent-wash text-accent-text' : ''}
-          >
-            <Icon name={tool.icon} size={15} className={tool.spinning ? 'animate-spin' : ''} />
-          </IconButton>
-        ))}
-      </div>
-      <div className={MENU_SHOWN}>
-        <CardMenu tools={tools} />
-      </div>
-    </>
-  );
-}
-
-/** The title, how fresh and complete the result is, and the card's actions. */
-export function WidgetHeader({ title, headingId, ...tools }: WidgetHeaderProps) {
-  return (
-    <header className="flex min-h-7 items-center gap-2">
-      <h2
-        id={headingId}
-        title={title}
-        className={`min-w-0 shrink truncate text-title-card ${tools.compact ? 'font-medium text-ink-2' : 'font-semibold'}`}
-      >
-        {title}
-      </h2>
-      {tools.run.data?.truncated === true && (
-        <span
-          title={t('table.truncated')}
-          className="inline-flex h-5.5 shrink-0 items-center rounded-sm border border-seam-strong px-2 text-label-small text-muted"
-        >
-          {t('widget.truncated')}
-        </span>
-      )}
-      {!tools.compact && <Freshness run={tools.run} inHeader />}
-      <Tools {...tools} />
-    </header>
+    <CardHeader
+      title={title}
+      headingId={headingId}
+      truncated={run.data?.truncated === true}
+      compact={compact}
+      selected={selected}
+      stamp={<Freshness run={run} inHeader />}
+      tools={tools}
+    />
   );
 }

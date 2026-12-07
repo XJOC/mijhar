@@ -4,7 +4,8 @@ import { KpiCard } from './charts/KpiCard';
 import { ResultChart } from './charts/ResultChart';
 
 interface WidgetBodyProps {
-  widget: Widget;
+  /** What the drawing reads; the editor's preview passes its unsaved card. */
+  widget: Pick<Widget, 'title' | 'chart_type' | 'visual_config'>;
   result: QueryResult;
 }
 

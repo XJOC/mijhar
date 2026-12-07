@@ -361,5 +361,16 @@
   "editor.size": "الحجم في اللوحة",
   "editor.filter_values": "قيم الفلاتر للمعاينة",
   "editor.filter_values_hint": "للمعاينة فقط، لا تُحفظ مع البطاقة.",
-  "editor.width_of": "{count} من 4 أعمدة"
+  "editor.width_of": "{count} من 4 أعمدة",
+  "editor.where": "في اللوحة:",
+  "editor.beside": "بجانب",
+  "editor.full_width": "بعرض اللوحة كلها",
+  "editor.alone": "وحدها في صفها",
+  "editor.phone_full": "وعلى الجوال بعرض الشاشة",
+  "editor.phone_half": "وعلى الجوال نصف العرض",
+  "editor.stamp": "معاينة",
+  "editor.card_not_run": "اكتب استعلاماً واضغط تشغيل، فتظهر البطاقة هنا بمقاسها في اللوحة.",
+  "editor.card_failed": "تعذّر تشغيل الاستعلام، والسبب مكتوب تحت الاستعلام.",
+  "editor.rerun": "إعادة التشغيل",
+  "editor.empty_values": "الاستعلام لم يُرجع صفوفاً لهذه القيم. جرّب قيماً أخرى في قيم الفلاتر للمعاينة."
 }

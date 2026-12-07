@@ -28,7 +28,7 @@ interface WidgetCardProps {
  * their own frame and turn it to the accent. Below 1240px the inspector is a
  * sheet, so no cell shows as selected.
  */
-function cellFrame(layout: Layout, selected: boolean): string {
+export function cellFrame(layout: Layout, selected: boolean): string {
   if (layout === 'spaced') {
     return `rounded-md border ${selected ? 'border-accent max-sheet:border-seam' : 'border-seam'}`;
   }

@@ -1,41 +1,19 @@
 import type { ReactNode } from 'react';
 
 import type { DashboardView, Widget } from '../../api/types';
-import { DataTable } from '../../components/DataTable';
-import { Skeleton } from '../../components/Skeleton';
 import { t } from '../../i18n';
 import { useSchema } from '../explorer/schema';
 import { EditorHeader } from './EditorHeader';
-import { PreviewResult } from './PreviewResult';
-import { PreviewTabs } from './PreviewTabs';
+import { PreviewArea } from './PreviewArea';
 import { QueryPanel } from './QueryPanel';
 import { SettingsColumn } from './SettingsColumn';
 import { useCardDraft } from './useCardDraft';
-import type { Preview } from './usePreview';
-import type { WidgetForm } from './widgetInput';
 
 interface WidgetEditorProps {
   dashboard: DashboardView;
   /** null for a new widget. */
   widget: Widget | null;
   projectId: number;
-}
-
-function CardPane({ preview, form }: { preview: Preview; form: WidgetForm }) {
-  if (preview.pending) {
-    return <Skeleton lines={4} />;
-  }
-  if (preview.result === null) {
-    return <p className="text-control text-muted">{t('preview.not_run')}</p>;
-  }
-  return <PreviewResult result={preview.result} form={form} />;
-}
-
-function RowsPane({ preview, money }: { preview: Preview; money: readonly string[] }) {
-  if (preview.result === null) {
-    return <p className="text-control text-muted">{t('editor.rows_not_run')}</p>;
-  }
-  return <DataTable result={preview.result} money={money} />;
 }
 
 interface WorkbenchProps {
@@ -115,11 +93,7 @@ export function WidgetEditor({ dashboard, widget, projectId }: WidgetEditorProps
         onRun={draft.run}
         runPrimary={false}
       />
-      <PreviewTabs
-        rowCount={preview.result?.rows.length ?? null}
-        card={<CardPane preview={preview} form={form} />}
-        rows={<RowsPane preview={preview} money={form.visual_config.money} />}
-      />
+      <PreviewArea dashboard={dashboard} widgetId={widget?.id ?? null} draft={draft} runPrimary={false} />
     </Workbench>
   );
 }

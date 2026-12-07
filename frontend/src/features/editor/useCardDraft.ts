@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 
 import { apiSend } from '../../api/client';
@@ -33,6 +33,18 @@ export function useCardDraft(dashboard: DashboardView, widget: Widget | null, pr
   const save = useSaveWidget(dashboard, widget);
   const backTo = `/admin/dashboards/${String(dashboard.id)}`;
   const blank = hasErrors(validateWidget(form));
+  const run = () => preview.run(toPreviewBody(form.sql_query, dashboard.filters, values));
+
+  // A saved card opens showing itself in its row, as the board would run it
+  // with no filter values. Once: the ref keeps a second mount in development
+  // from running it again.
+  const opened = useRef(false);
+  useEffect(() => {
+    if (!opened.current && widget !== null && saved.sql_query.trim() !== '') {
+      opened.current = true;
+      preview.run(toPreviewBody(saved.sql_query, dashboard.filters, {}));
+    }
+  }, [widget, saved, dashboard.filters, preview]);
 
   return {
     form,
@@ -41,8 +53,10 @@ export function useCardDraft(dashboard: DashboardView, widget: Widget | null, pr
     saved,
     values,
     setValues,
+    /** Some trial filter value is set. */
+    filtered: Object.values(values).some((list) => list.some((value) => value.trim() !== '')),
     preview,
-    run: () => preview.run(toPreviewBody(form.sql_query, dashboard.filters, values)),
+    run,
     save,
     /** A blank title or SQL: the server would refuse it, so the save button is off. */
     blank,
@@ -54,3 +68,5 @@ export function useCardDraft(dashboard: DashboardView, widget: Widget | null, pr
     },
   };
 }
+
+export type CardDraft = ReturnType<typeof useCardDraft>;
