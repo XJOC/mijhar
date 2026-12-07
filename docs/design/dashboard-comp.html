@@ -1,0 +1,491 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-theme="dark" data-font="alyamama">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مجهر: مبيعات الشهر</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alyamama:wght@400;500;600;700&family=Noto+Kufi+Arabic:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Fustat:wght@400..700&family=Alexandria:wght@400..700&family=Beiruti:wght@400..700&family=Readex+Pro:wght@400..600&display=swap" rel="stylesheet">
+<style>
+:root, [data-theme="dark"] {
+  --bg: #101216; --panel: #16191e; --panel-2: #1c2026; --seam: #262a31; --seam-strong: #343943;
+  --ink: #e8eaed; --ink-2: #b9bfc8; --muted: #8d949e;
+  --accent: #4cb5d5; --accent-text: #6cc6e2; --on-accent: #08161b;
+  --up: #6cc48a; --down: #f08a7c; --warn: #e3b341; --prev: #6b727d; --grid: #21252c; --skel: #22262d;
+  --kw: #6cc6e2; --var: #e3b341; --fn: #c8a2f0; --cm: #858c96;
+  color-scheme: dark;
+}
+[data-theme="light"] {
+  --bg: #f3f4f6; --panel: #ffffff; --panel-2: #f6f7f9; --seam: #e2e5e9; --seam-strong: #cfd4da;
+  --ink: #15181d; --ink-2: #3a414b; --muted: #5f6672;
+  --accent: #0e7799; --accent-text: #0b6f8f; --on-accent: #ffffff;
+  --up: #1c7a45; --down: #c0392b; --warn: #946200; --prev: #878e98; --grid: #eceef1; --skel: #eceef1;
+  --kw: #0b6f8f; --var: #946200; --fn: #7b4bb3; --cm: #646b76;
+  color-scheme: light;
+}
+[data-font="alyamama"] { --font-ui: "Alyamama"; --fs: 1.1; }
+[data-font="kufi"] { --font-ui: "Noto Kufi Arabic"; --fs: 0.94; }
+[data-font="plex"] { --font-ui: "IBM Plex Sans Arabic"; }
+[data-font="fustat"] { --font-ui: "Fustat"; }
+[data-font="alexandria"] { --font-ui: "Alexandria"; }
+[data-font="beiruti"] { --font-ui: "Beiruti"; }
+[data-font="readex"] { --font-ui: "Readex Pro"; }
+:root { --fs: 1; --font-mono: "JetBrains Mono", ui-monospace, monospace; --accent-soft: color-mix(in oklab, var(--accent) 15%, transparent); --ease: cubic-bezier(.22,1,.36,1); --r: 4px; --r-m: 6px; }
+
+* { box-sizing: border-box; }
+html { scrollbar-color: var(--seam-strong) transparent; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 calc(15px * var(--fs))/1.6 var(--font-ui), "IBM Plex Sans Arabic", system-ui, sans-serif; font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; caret-color: var(--accent); }
+::selection { background: color-mix(in oklab, var(--accent) 35%, transparent); color: var(--ink); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+a { color: var(--accent-text); text-underline-offset: 3px; text-decoration-thickness: 1px; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+h1, h2, h3, p { margin: 0; }
+svg { flex: none; }
+.num { font-family: var(--font-mono); font-feature-settings: "tnum" 1; }
+.ic { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+
+.app { display: grid; grid-template-columns: 240px minmax(0, 1fr) 360px; grid-template-rows: 48px minmax(0, 1fr); height: 100vh; }
+.top { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; padding-inline: 12px 16px; border-bottom: 1px solid var(--seam); background: var(--bg); }
+.brand { display: flex; align-items: center; gap: 8px; padding-inline: 6px 10px; color: var(--ink); text-decoration: none; font-weight: 600; font-size: calc(16px * var(--fs)); }
+.proj { display: flex; align-items: center; gap: 8px; height: 32px; padding-inline: 6px 8px; border-radius: var(--r); font-size: calc(14px * var(--fs)); font-weight: 500; }
+.proj:hover, .icon-btn:hover, .c-act:hover { background: var(--panel-2); }
+.mark { display: grid; place-items: center; width: 22px; height: 22px; border-radius: var(--r); background: var(--accent-soft); color: var(--accent-text); font-size: calc(12px * var(--fs)); font-weight: 600; }
+.search { display: flex; align-items: center; gap: 10px; width: min(380px, 40vw); height: 32px; margin-inline: auto; padding-inline: 10px 6px; border: 1px solid var(--seam); border-radius: var(--r); background: var(--panel); color: var(--muted); font-size: calc(14px * var(--fs)); text-align: start; }
+.search span { flex: 1; }
+kbd { font: 500 12px var(--font-mono); padding: 1px 6px; border: 1px solid var(--seam); border-radius: var(--r); color: var(--muted); }
+.top-end { display: flex; align-items: center; gap: 6px; }
+.avatar { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--panel-2); border: 1px solid var(--seam); font-size: calc(13px * var(--fs)); font-weight: 600; }
+.menu-btn { display: none; }
+
+.btn { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding-inline: 11px; border: 1px solid var(--seam-strong); border-radius: var(--r); font-size: calc(14px * var(--fs)); font-weight: 500; white-space: nowrap; transition: background-color .16s var(--ease), border-color .16s var(--ease); }
+.btn:hover { background: var(--panel-2); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.btn.primary:hover { background: color-mix(in oklab, var(--accent) 86%, var(--ink)); }
+.btn.danger { border-style: dashed; border-color: color-mix(in oklab, var(--down) 60%, transparent); color: var(--down); }
+.btn.danger:hover { background: color-mix(in oklab, var(--down) 12%, transparent); border-style: solid; }
+.icon-btn { display: grid; place-items: center; width: 32px; height: 32px; border-radius: var(--r); color: var(--ink-2); }
+
+.side { overflow: auto; border-inline-end: 1px solid var(--seam); padding: 12px 10px; display: flex; flex-direction: column; gap: 18px; font-size: calc(14px * var(--fs)); background: var(--bg); }
+.nav, .tree, .tree ul { list-style: none; margin: 0; padding: 0; }
+.nav a, .tree a, .tree button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 32px; padding-inline: 10px; border-radius: var(--r); color: var(--ink-2); text-decoration: none; text-align: start; }
+.nav a:hover, .tree a:hover, .tree button:hover { background: var(--panel-2); color: var(--ink); }
+.nav a[aria-current] { background: var(--panel-2); color: var(--ink); font-weight: 500; }
+.nav a[aria-current] .ic { color: var(--accent-text); }
+.side-h { padding-inline: 10px; margin-bottom: 4px; font-size: calc(13px * var(--fs)); color: var(--muted); }
+.tree button { gap: 8px; color: var(--ink); font-weight: 500; }
+.tree .count { margin-inline-start: auto; font: 12px var(--font-mono); color: var(--muted); }
+.tree ul { padding-inline-start: 22px; }
+.tree a[aria-current] { background: var(--accent-soft); color: var(--ink); font-weight: 500; }
+.side-close { display: none; }
+.side-foot { margin-top: auto; padding-inline: 10px; font-size: calc(13px * var(--fs)); color: var(--muted); }
+
+.main { overflow: auto; padding: 18px 24px 24px; }
+.crumbs { display: flex; align-items: center; gap: 6px; font-size: calc(13px * var(--fs)); color: var(--muted); }
+.crumbs a { color: var(--muted); text-decoration: none; }
+.crumbs a:hover { color: var(--ink); }
+.title-row { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 20px; margin-top: 8px; }
+.h1-row { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; }
+.tag { display: inline-flex; align-items: center; height: 22px; padding-inline: 8px; border: 1px solid var(--seam-strong); border-radius: var(--r); font-size: calc(12px * var(--fs)); color: var(--muted); }
+h1 { font-size: calc(22px * var(--fs)); font-weight: 600; line-height: 1.35; text-wrap: balance; }
+.desc { margin-top: 2px; font-size: calc(14px * var(--fs)); color: var(--muted); text-wrap: pretty; }
+.actions { display: flex; gap: 8px; }
+
+.filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-block: 18px 14px; }
+.seg { display: flex; padding: 3px; border: 1px solid var(--seam); border-radius: var(--r-m); background: var(--panel); }
+.seg button { height: 28px; padding-inline: 11px; border-radius: var(--r); font-size: calc(14px * var(--fs)); color: var(--muted); white-space: nowrap; }
+.seg button[aria-pressed="true"] { background: var(--panel-2); color: var(--ink); box-shadow: inset 0 0 0 1px var(--seam-strong); font-weight: 500; }
+.filter { display: flex; align-items: center; gap: 6px; height: 36px; padding-inline: 11px 9px; border: 1px solid var(--seam); border-radius: var(--r-m); background: var(--panel); font-size: calc(14px * var(--fs)); white-space: nowrap; }
+.filter .f-l { color: var(--muted); }
+.fresh { display: flex; align-items: center; gap: 6px; margin-inline-start: auto; font-size: calc(13px * var(--fs)); color: var(--muted); white-space: nowrap; }
+
+.board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; background: var(--seam); border: 1px solid var(--seam); border-radius: var(--r-m); overflow: hidden; }
+.cell { background: var(--panel); padding: 12px 14px 14px; min-width: 0; position: relative; cursor: pointer; transition: background-color .16s var(--ease); }
+.cell:hover { background: color-mix(in oklab, var(--panel) 70%, var(--panel-2)); }
+.cell.selected { box-shadow: inset 0 0 0 1px var(--accent); }
+.span-3 { grid-column: span 3; } .span-4 { grid-column: span 4; }
+.c-head { display: flex; align-items: center; gap: 8px; min-height: 28px; }
+.c-head h2 { flex: 0 1 auto; min-width: 0; font-size: calc(14px * var(--fs)); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.c-meta { font-size: calc(13px * var(--fs)); color: var(--muted); white-space: nowrap; }
+.c-tools { display: flex; align-items: center; gap: 1px; margin-inline-start: auto; }
+.c-act { display: grid; place-items: center; width: 26px; height: 26px; border-radius: var(--r); color: var(--muted); }
+.c-act .ic { width: 15px; height: 15px; }
+.cell.selected .c-sql { color: var(--accent-text); background: var(--accent-soft); }
+.kpi .c-tools, .bars-cell .c-tools { position: absolute; top: 12px; inset-inline-end: 10px; padding-inline-start: 6px; background: inherit; opacity: 0; transition: opacity .16s var(--ease); }
+.cell:hover .c-tools, .cell:focus-within .c-tools, .cell.selected .c-tools { opacity: 1; }
+@media (hover: none) { .kpi .c-tools, .bars-cell .c-tools { opacity: 1; } }
+
+.kpi .c-head h2 { font-weight: 500; color: var(--ink-2); }
+.kpi-v { display: flex; align-items: baseline; gap: 6px; margin-top: 4px; }
+.kpi-v .num { font-size: 26px; font-weight: 500; letter-spacing: -0.02em; line-height: 1.2; }
+.unit { font-size: calc(13px * var(--fs)); color: var(--muted); }
+.kpi-d { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; margin-top: 6px; font-size: calc(13px * var(--fs)); color: var(--muted); }
+.kpi-f { margin-top: 8px; font-size: calc(13px * var(--fs)); color: var(--muted); }
+.delta { display: inline-flex; align-items: center; gap: 3px; font: 500 13px var(--font-mono); }
+.delta.up { color: var(--up); } .delta.down { color: var(--down); }
+
+.legend { display: flex; gap: 14px; font-size: calc(13px * var(--fs)); color: var(--ink-2); }
+.legend span { display: flex; align-items: center; gap: 6px; }
+.sw { width: 10px; height: 3px; border-radius: 2px; }
+.chart { display: flex; gap: 10px; margin-top: 12px; direction: ltr; }
+.y { display: flex; flex-direction: column; justify-content: space-between; width: 46px; height: 248px; margin-block: -8px; font-size: calc(12px * var(--fs)); color: var(--muted); text-align: right; direction: rtl; }
+.plot { position: relative; flex: 1; min-width: 0; height: 232px; }
+.plot svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.x { display: flex; justify-content: space-between; margin-top: 8px; padding-left: 56px; font-size: calc(12px * var(--fs)); color: var(--muted); direction: ltr; }
+.cross { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--seam-strong); pointer-events: none; transition: left .08s linear; }
+.dot { position: absolute; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--panel); pointer-events: none; }
+.tip { position: absolute; top: 4px; min-width: 190px; padding: 9px 11px; border: 1px solid var(--seam-strong); border-radius: var(--r-m); background: var(--panel-2); font-size: calc(13px * var(--fs)); direction: rtl; pointer-events: none; }
+.tip .t-d { color: var(--muted); margin-bottom: 4px; }
+.tip div:not(.t-d) { display: flex; justify-content: space-between; gap: 16px; white-space: nowrap; }
+
+.bar-list { display: flex; flex-direction: column; gap: 11px; margin-top: 12px; }
+.bar { display: grid; grid-template-columns: 56px minmax(0, 1fr); align-items: center; gap: 10px; font-size: calc(14px * var(--fs)); }
+.bar-track { display: flex; align-items: center; gap: 8px; }
+.bar-fill { height: 16px; background: var(--accent); border-start-end-radius: 3px; border-end-end-radius: 3px; }
+.bar-val { font: 13px var(--font-mono); color: var(--ink-2); white-space: nowrap; }
+.bars-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--seam); font-size: calc(13px * var(--fs)); color: var(--muted); }
+
+.tbl-wrap { overflow-x: auto; margin: 10px -14px -14px; }
+table { width: 100%; min-width: 620px; border-collapse: collapse; font-size: calc(14px * var(--fs)); }
+th { padding: 8px 14px; text-align: start; font-weight: 500; font-size: calc(13px * var(--fs)); color: var(--muted); border-bottom: 1px solid var(--seam); white-space: nowrap; }
+td { padding: 10px 14px; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+tr:last-child td { border-bottom: 0; }
+tbody tr:hover { background: var(--panel-2); }
+.end { text-align: end; }
+th button { display: inline-flex; align-items: center; gap: 4px; color: var(--ink-2); font-weight: 500; }
+td .num.muted { color: var(--muted); }
+.fk { text-decoration: none; }
+.fk:hover { text-decoration: underline; }
+.st { display: inline-flex; align-items: center; gap: 7px; color: var(--ink-2); }
+.st i { width: 7px; height: 7px; border-radius: 50%; }
+
+.state { display: none; }
+.cell[data-state="loading"] .data, .cell[data-state="empty"] .data, .cell[data-state="error"] .data { display: none; }
+.cell[data-state="loading"] .state, .cell[data-state="empty"] .state, .cell[data-state="error"] .state { display: block; }
+.cell:not([data-kind="kpi"])[data-state="loading"] .state, .cell:not([data-kind="kpi"])[data-state="empty"] .state, .cell:not([data-kind="kpi"])[data-state="error"] .state { display: flex; flex-direction: column; justify-content: center; min-height: 290px; }
+.sk { display: block; height: 12px; border-radius: var(--r); background: var(--skel); margin-top: 10px; animation: pulse 1.4s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: .55; } }
+.msg { margin-top: 10px; font-size: calc(14px * var(--fs)); color: var(--ink-2); text-wrap: pretty; }
+.msg .code { display: block; margin-top: 4px; font-size: calc(12px * var(--fs)); color: var(--muted); }
+.msg .code span { font-family: var(--font-mono); }
+.msg-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+
+.page-foot { display: flex; justify-content: space-between; gap: 12px; margin-top: 14px; font-size: calc(13px * var(--fs)); color: var(--muted); }
+
+.inspector { overflow: auto; background: var(--panel); border-inline-start: 1px solid var(--seam); display: flex; flex-direction: column; }
+.grab { display: none; }
+.i-body { display: flex; flex-direction: column; flex: 1; }
+.i-body.swap { animation: swap .2s var(--ease); }
+@keyframes swap { from { opacity: 0; transform: translateY(6px); } }
+.i-head { display: flex; align-items: flex-start; gap: 8px; padding: 14px 16px 0; }
+.i-head h2 { font-size: calc(16px * var(--fs)); font-weight: 600; }
+.i-sub { margin-top: 2px; font-size: calc(13px * var(--fs)); color: var(--muted); }
+.tabs { display: flex; gap: 2px; margin: 12px 16px 0; border-bottom: 1px solid var(--seam); }
+.tabs button { padding: 8px 10px; font-size: calc(14px * var(--fs)); color: var(--muted); border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); font-weight: 500; }
+.sql { margin: 14px 16px 0; padding: 10px 0; border: 1px solid var(--seam); border-radius: var(--r-m); background: var(--bg); font: 13px/1.75 var(--font-mono); direction: ltr; text-align: left; overflow-x: auto; }
+.sql div { white-space: pre; padding-inline: 0 14px; }
+.sql i { display: inline-block; font-style: normal; width: 30px; margin-right: 12px; text-align: right; color: var(--cm); user-select: none; }
+.k { color: var(--kw); } .v { color: var(--var); } .f { color: var(--fn); } .o { color: var(--cm); }
+.meta { margin: 14px 16px 0; display: grid; grid-template-columns: auto 1fr; gap: 7px 16px; font-size: calc(13px * var(--fs)); }
+.meta dt { color: var(--muted); } .meta dd { margin: 0; text-align: end; color: var(--ink-2); }
+.res { margin: 16px 16px 0; }
+.res h3 { font-size: calc(13px * var(--fs)); font-weight: 500; color: var(--muted); margin-bottom: 6px; }
+.res table { min-width: 0; font: 13px var(--font-mono); border: 1px solid var(--seam); border-radius: var(--r-m); border-collapse: separate; border-spacing: 0; overflow: hidden; }
+.res th { font: 500 12px var(--font-mono); padding: 6px 10px; background: var(--panel-2); direction: ltr; text-align: left; }
+.res td { padding: 5px 10px; direction: ltr; text-align: left; color: var(--ink-2); }
+.res p { margin-top: 6px; font-size: calc(13px * var(--fs)); color: var(--muted); }
+.i-actions { display: flex; gap: 8px; margin: 16px 16px 0; }
+.i-actions .btn { flex: 1; justify-content: center; }
+.i-spacer { flex: 1; }
+.danger-zone { margin-top: 24px; padding: 16px; border-top: 1px solid var(--seam); display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.danger-zone p { font-size: calc(13px * var(--fs)); color: var(--muted); }
+.scrim { position: fixed; inset: 0; z-index: 15; background: rgb(0 0 0 / .5); opacity: 0; pointer-events: none; transition: opacity .2s var(--ease); }
+.scrim.on { opacity: 1; pointer-events: auto; }
+
+.review { position: fixed; inset-inline-end: 16px; bottom: 16px; z-index: 30; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--seam-strong); border-radius: var(--r-m); background: var(--panel-2); font-size: calc(13px * var(--fs)); color: var(--muted); }
+.review select { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--seam); border-radius: var(--r); height: 28px; }
+.review .swatch { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--panel); box-shadow: 0 0 0 1px var(--seam-strong); }
+.clean .review { display: none; }
+
+@media (max-width: 1240px) {
+  .app { grid-template-columns: 228px minmax(0, 1fr); }
+  .inspector { position: fixed; z-index: 20; inset-inline: 0; bottom: 0; margin-inline: auto; width: min(640px, 100%); height: min(82vh, 720px); border: 1px solid var(--seam-strong); border-bottom: 0; border-radius: 10px 10px 0 0; transform: translateY(102%); transition: transform .24s var(--ease); }
+  .grab { display: block; width: 36px; height: 4px; margin: 8px auto 0; border-radius: 2px; background: var(--seam-strong); flex: none; }
+  .sheet-open .inspector { transform: none; }
+  .cell.selected { box-shadow: none; }
+}
+@media (max-width: 760px) {
+  .app { display: block; height: auto; }
+  .top { position: sticky; top: 0; z-index: 10; height: 52px; padding-inline: 6px 10px; gap: 4px; }
+  .menu-btn { display: grid; }
+  .search span, .search kbd, .top-end .btn, .proj .ic { display: none; }
+  .search { width: 36px; height: 36px; margin-inline-start: auto; margin-inline-end: 0; padding: 0; justify-content: center; border: 0; background: none; color: var(--ink-2); }
+  .side { position: fixed; z-index: 20; inset-block: 0; inset-inline-start: 0; width: min(300px, 86vw); transform: translateX(102%); transition: transform .24s var(--ease); border-inline-end: 1px solid var(--seam-strong); }
+  .side-close { display: grid; align-self: flex-start; }
+  .drawer-open .side { transform: none; }
+  .main { padding: 14px 14px 24px; }
+  .actions .edit { display: none; }
+  .filters { gap: 6px; }
+  .seg { width: 100%; } .seg button { flex: 1; padding-inline: 4px; }
+  .filter { flex: 1; justify-content: space-between; }
+  .board { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .span-3, .span-4, .bars-cell { grid-column: span 2; }
+  .kpi-v .num { font-size: 22px; }
+  .fresh, .legend { display: none; }
+  .y { height: 196px; } .plot { height: 180px; }
+  .review { inset-inline: 10px; bottom: 10px; justify-content: center; }
+  .kpi .c-tools, .bars-cell .c-tools { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <header class="top">
+    <button class="icon-btn menu-btn" id="menuBtn" aria-label="القائمة" aria-controls="side"><svg class="ic" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    <a class="brand" href="#"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="10.5" cy="10.5" r="2.2" fill="var(--accent)"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>مِجهَر</a>
+    <button class="proj"><span class="mark">م</span>المتجر الإلكتروني<svg class="ic" viewBox="0 0 24 24" style="color:var(--muted)"><path d="M8 9l4-4 4 4M8 15l4 4 4-4"/></svg></button>
+    <button class="search" aria-label="بحث"><svg class="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg><span>ابحث عن لوحة أو جدول</span><kbd dir="ltr">⌘K</kbd></button>
+    <div class="top-end">
+      <button class="btn"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>جديد</button>
+      <button class="avatar" aria-label="حسابك">م</button>
+    </div>
+  </header>
+
+  <nav class="side" id="side" aria-label="التنقل">
+    <button class="icon-btn side-close" id="sideClose" aria-label="إغلاق القائمة"><svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <ul class="nav">
+      <li><a href="#" aria-current="page"><svg class="ic" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>اللوحات</a></li>
+      <li><a href="#"><svg class="ic" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="1.5"/><path d="M4 10h16M10 10v9"/></svg>مستعرض الجداول</a></li>
+      <li><a href="#"><svg class="ic" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c1-3.2 3.3-5 6-5s5 1.8 6 5M16 4.5a3.5 3.5 0 0 1 0 7M18 15c1.6.6 2.6 2.4 3 5"/></svg>المستخدمون والصلاحيات</a></li>
+    </ul>
+    <div>
+      <div class="side-h">المجلدات</div>
+      <ul class="tree">
+        <li><button aria-expanded="true"><svg class="ic" viewBox="0 0 24 24" style="color:var(--muted)"><path d="M6 9l6 6 6-6"/></svg>المبيعات<span class="count">4</span></button>
+          <ul><li><a href="#" aria-current="page">مبيعات الشهر</a></li><li><a href="#">أداء المدن</a></li><li><a href="#">المرتجعات</a></li><li><a href="#">العملاء الجدد</a></li></ul></li>
+        <li><button aria-expanded="false"><svg class="ic" viewBox="0 0 24 24" style="color:var(--muted)"><path d="M15 6l-6 6 6 6"/></svg>التسويق<span class="count">3</span></button></li>
+        <li><button aria-expanded="false"><svg class="ic" viewBox="0 0 24 24" style="color:var(--muted)"><path d="M15 6l-6 6 6 6"/></svg>العمليات<span class="count">2</span></button></li>
+      </ul>
+    </div>
+    <div class="side-foot"><span>بواسطة مجهر</span></div>
+  </nav>
+
+  <main class="main">
+    <nav class="crumbs" aria-label="المسار"><a href="#">المتجر الإلكتروني</a><svg class="ic" viewBox="0 0 24 24" style="width:12px;height:12px"><path d="M15 6l-6 6 6 6"/></svg><a href="#">المبيعات</a></nav>
+    <div class="title-row">
+      <div><div class="h1-row"><h1>مبيعات الشهر</h1><span class="tag">بيانات تجريبية</span></div><p class="desc">الإيرادات والطلبات في كل المدن، من قاعدة المتجر مباشرة.</p></div>
+      <div class="actions">
+        <button class="btn"><svg class="ic" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>نسخ الرابط مع الفلاتر</button>
+        <button class="btn edit"><svg class="ic" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/></svg>تعديل</button>
+        <button class="icon-btn" aria-label="تحديث كل البطاقات"><svg class="ic" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></button>
+      </div>
+    </div>
+
+    <div class="filters" role="toolbar" aria-label="الفلاتر">
+      <div class="seg" role="group" aria-label="الفترة">
+        <button aria-pressed="false">7 أيام</button><button aria-pressed="true">30 يوماً</button><button aria-pressed="false">90 يوماً</button><button aria-pressed="false">مخصصة</button>
+      </div>
+      <button class="filter"><span><span class="f-l">المدينة</span> كل المدن</span><svg class="ic" viewBox="0 0 24 24" style="width:14px;color:var(--muted)"><path d="M6 9l6 6 6-6"/></svg></button>
+      <button class="filter"><span><span class="f-l">القناة</span> الكل</span><svg class="ic" viewBox="0 0 24 24" style="width:14px;color:var(--muted)"><path d="M6 9l6 6 6-6"/></svg></button>
+      <span class="fresh"><svg class="ic" viewBox="0 0 24 24" style="width:14px"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l2.5 2"/></svg>آخر تحديث قبل 3 دقائق</span>
+    </div>
+
+    <div class="board" id="board"></div>
+    <div class="page-foot"><span>البيانات المعروضة تجريبية</span><span>بواسطة مجهر</span></div>
+  </main>
+
+  <aside class="inspector" id="inspector" aria-label="البطاقة المحددة">
+    <div class="grab" aria-hidden="true"></div>
+    <div class="i-body" id="iBody"></div>
+  </aside>
+</div>
+<div class="scrim" id="scrim"></div>
+
+<div class="review" aria-label="أدوات المعاينة">
+  <span>معاينة</span>
+  <select id="rTheme" aria-label="الوضع"><option value="dark">داكن</option><option value="light">فاتح</option></select>
+  <select id="rFont" aria-label="الخط"><option value="alyamama">اليمامة (Alyamama)</option><option value="kufi">نوتو كوفي (باب نجدي)</option><option value="plex">IBM Plex Sans Arabic</option><option value="fustat">Fustat</option><option value="alexandria">Alexandria</option><option value="beiruti">Beiruti</option><option value="readex">Readex Pro</option></select>
+  <select id="rState" aria-label="حالة البطاقات"><option value="data">بيانات</option><option value="loading">تحميل</option><option value="empty">فارغة</option><option value="error">خطأ</option><option value="mixed">حالات مختلطة</option></select>
+  <button class="swatch" data-a="#4cb5d5" data-lf="#0e7799" data-lt="#0b6f8f" style="background:#4cb5d5" aria-label="سماوي"></button>
+  <button class="swatch" data-a="#7fb069" data-lf="#3d7a2b" data-lt="#346a24" style="background:#7fb069" aria-label="أخضر"></button>
+  <button class="swatch" data-a="#e8a25c" data-lf="#a3560f" data-lt="#8f4b0c" style="background:#e8a25c" aria-label="برتقالي"></button>
+  <button class="swatch" data-a="#e77f9e" data-lf="#b03861" data-lt="#9c3156" style="background:#e77f9e" aria-label="وردي"></button>
+</div>
+
+<script>
+const fmt = (n) => n.toLocaleString('en-US');
+const cur = [37900,40100,41300,38300,37000,40600,43100,41800,39300,38600,42100,44400,42900,41000,40300,43600,46100,44500,41900,41400,44900,47500,45800,43400,43100,46600,49000,47300,44600,46100];
+const prev = [33700,35700,36700,34100,32900,36100,38300,37200,35000,34300,37500,39500,38200,36500,35900,38800,41000,39600,37300,36800,39900,42300,40700,38600,38300,41500,43600,42100,39700,40900];
+const day = (i) => (7 + i <= 30 ? (7 + i) + ' نوفمبر' : (7 + i - 30) + ' ديسمبر');
+const iso = (i) => (7 + i <= 30 ? '2026-11-' + String(7 + i).padStart(2, '0') : '2026-12-' + String(7 + i - 30).padStart(2, '0'));
+const ic = {
+  sql: '<svg class="ic" viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/></svg>',
+  ref: '<svg class="ic" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>',
+  csv: '<svg class="ic" viewBox="0 0 24 24"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 20h14"/></svg>',
+  up: '<svg width="8" height="8" viewBox="0 0 8 8"><path d="M4 1 7.5 7h-7z" fill="currentColor"/></svg>',
+  down: '<svg width="8" height="8" viewBox="0 0 8 8"><path d="M4 7 .5 1h7z" fill="currentColor"/></svg>'
+};
+const tools = (id) => `<div class="c-tools"><button class="c-act c-sql" data-open="${id}" aria-label="عرض الاستعلام">${ic.sql}</button><button class="c-act" aria-label="تحديث البطاقة">${ic.ref}</button><button class="c-act" aria-label="تنزيل CSV">${ic.csv}</button></div>`;
+const kpiSql = (agg, col) => `SELECT ${agg}(CASE WHEN created_at >= {{start}} THEN ${col} END) AS current_value,\n       ${agg}(CASE WHEN created_at <  {{start}} THEN ${col} END) AS previous_value\nFROM orders\nWHERE created_at >= {{prev_start}} AND created_at < {{end}}\n  [[AND city = {{city}}]];`;
+
+const cards = [
+  { id: 'rev', kind: 'kpi', title: 'الإيرادات', value: '1,284,500', unit: 'ر.س', delta: '+12.4%', up: true, vs: '1,142,700', type: 'مؤشر بقيمتين، عرض عمود واحد', rows: 1, ms: '0.31', sql: kpiSql('SUM', 'total'), res: [['current_value', 'previous_value'], ['1284500.00', '1142700.00']] },
+  { id: 'ord', kind: 'kpi', title: 'الطلبات', value: '8,392', unit: '', delta: '+5.1%', up: true, vs: '7,985', type: 'مؤشر بقيمتين، عرض عمود واحد', rows: 1, ms: '0.22', sql: kpiSql('COUNT', '1'), res: [['current_value', 'previous_value'], ['8392', '7985']] },
+  { id: 'avg', kind: 'kpi', title: 'متوسط السلة', value: '153', unit: 'ر.س', delta: '−2.3%', up: false, vs: '157', type: 'مؤشر بقيمتين، عرض عمود واحد', rows: 1, ms: '0.24', sql: kpiSql('AVG', 'total'), res: [['current_value', 'previous_value'], ['153.06', '156.65']] },
+  { id: 'new', kind: 'kpi', title: 'العملاء الجدد', value: '1,207', unit: '', delta: '+8.9%', up: true, vs: '1,108', type: 'مؤشر بقيمتين، عرض عمود واحد', rows: 1, ms: '0.47',
+    sql: "SELECT COUNT(CASE WHEN first_order >= {{start}} THEN 1 END) AS current_value,\n       COUNT(CASE WHEN first_order <  {{start}} THEN 1 END) AS previous_value\nFROM (SELECT customer_id, MIN(created_at) AS first_order\n      FROM orders GROUP BY customer_id) f\nWHERE first_order >= {{prev_start}} AND first_order < {{end}};", res: [['current_value', 'previous_value'], ['1207', '1108']] },
+  { id: 'line', kind: 'line', title: 'الإيرادات اليومية', type: 'رسم خطي، عرض 3 أعمدة', rows: 30, ms: '0.42',
+    sql: "SELECT DATE(o.created_at) AS day,\n       SUM(o.total) AS revenue\nFROM orders o\nWHERE o.created_at >= {{start}}\n  AND o.created_at <  {{end}}\n  [[AND o.city = {{city}}]]\nGROUP BY day\nORDER BY day;",
+    res: [['day', 'revenue']].concat(cur.slice(0, 6).map((v, i) => [iso(i), v + '.00'])) },
+  { id: 'cities', kind: 'bars', title: 'الطلبات حسب المدينة', type: 'أعمدة أفقية، عرض عمود واحد', rows: 5, ms: '0.18',
+    sql: "SELECT city, COUNT(*) AS orders\nFROM orders\nWHERE created_at >= {{start}} AND created_at < {{end}}\nGROUP BY city\nORDER BY orders DESC;",
+    res: [['city', 'orders'], ['الرياض', '3120'], ['جدة', '2240'], ['الدمام', '1180'], ['مكة', '960'], ['المدينة', '892']] },
+  { id: 'orders', kind: 'table', title: 'آخر الطلبات', type: 'جدول، عرض 4 أعمدة', rows: 5, ms: '0.09',
+    sql: "SELECT o.id, c.name AS customer, o.city, o.total, o.status,\n       TIME(o.created_at) AS at\nFROM orders o\nJOIN customers c ON c.id = o.customer_id\nORDER BY o.created_at DESC\nLIMIT 5;",
+    res: [['id', 'total', 'status'], ['10482', '1240.00', 'done'], ['10481', '386.50', 'shipping'], ['10480', '2015.00', 'done'], ['10479', '92.00', 'void'], ['10478', '640.00', 'done']] }
+];
+
+const states = {
+  loading: (k) => k === 'kpi' ? '<span class="sk" style="width:55%"></span><span class="sk" style="width:80%;height:24px"></span><span class="sk" style="width:65%"></span>'
+    : k === 'bars' ? '<div>' + [76, 55, 30, 25, 23].map((w) => `<div style="display:grid;grid-template-columns:56px 1fr;gap:10px;align-items:center;margin-top:12px"><span class="sk" style="margin:0"></span><span class="sk" style="margin:0;height:16px;width:${w}%"></span></div>`).join('') + '</div>'
+    : '<div><span class="sk" style="width:40%"></span><span class="sk" style="height:170px;margin-top:16px"></span><span class="sk" style="width:70%"></span></div>',
+  empty: (k) => `<p class="msg">لا توجد نتائج لهذه الفلاتر.${k === 'kpi' ? '' : ' جرّب فترة أطول أو مدينة أخرى.'}</p><div class="msg-actions"><button class="btn">مسح الفلاتر</button>${k === 'kpi' ? '' : '<button class="btn">آخر 90 يوماً</button>'}</div>`,
+  error: (k) => `<p class="msg">تعذّر تشغيل الاستعلام: انتهت المهلة بعد 30 ثانية.<span class="code">رمز الخطأ: <span dir="ltr">query_timeout</span></span></p><div class="msg-actions"><button class="btn">إعادة المحاولة</button>${k === 'kpi' ? '' : '<button class="btn">عرض الاستعلام</button>'}</div>`
+};
+
+const cellHTML = (c) => {
+  const head = `<div class="c-head"><h2>${c.title}</h2>${c.kind === 'line' || c.kind === 'table' ? '<span class="c-meta">قبل 3 دقائق</span>' : ''}${tools(c.id)}</div>`;
+  let body = '';
+  if (c.kind === 'kpi') {
+    body = `<div class="kpi-v"><span class="num">${c.value}</span>${c.unit ? `<span class="unit">${c.unit}</span>` : ''}</div>
+      <div class="kpi-d"><span class="delta ${c.up ? 'up' : 'down'}" dir="ltr">${c.up ? ic.up : ic.down}${c.delta}</span><span>مقابل <span class="num">${c.vs}</span></span></div>
+      <div class="kpi-f">حُدّث قبل 3 دقائق</div>`;
+  } else if (c.kind === 'line') {
+    body = `<div class="legend" style="margin-top:4px"><span><i class="sw" style="background:var(--accent)"></i>آخر 30 يوماً</span><span><i class="sw" style="background:var(--prev)"></i>الفترة السابقة</span></div>
+      <div class="chart"><div class="y"><span>50 ألف</span><span>45 ألف</span><span>40 ألف</span><span>35 ألف</span><span>30 ألف</span></div>
+      <div class="plot" id="plot"><svg viewBox="0 0 600 200" preserveAspectRatio="none" role="img" aria-label="الإيرادات اليومية لآخر 30 يوماً مقارنة بالفترة السابقة"><g id="grid"></g><polyline id="prev" fill="none" stroke="var(--prev)" stroke-width="1.5" vector-effect="non-scaling-stroke" stroke-linejoin="round"/><polyline id="cur" fill="none" stroke="var(--accent)" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>
+      <div class="cross" id="cross"></div><div class="dot" id="dot"></div>
+      <div class="tip" id="tip"><div class="t-d" id="tipD"></div><div><span>آخر 30 يوماً</span><span><span class="num" id="tipC"></span> ر.س</span></div><div><span>الفترة السابقة</span><span style="color:var(--muted)"><span class="num" id="tipP"></span> ر.س</span></div></div></div></div>
+      <div class="x"><span>7 نوفمبر</span><span>14 نوفمبر</span><span>21 نوفمبر</span><span>28 نوفمبر</span><span>6 ديسمبر</span></div>`;
+  } else if (c.kind === 'bars') {
+    body = `<div class="bar-list">${c.res.slice(1).map(([n, v]) => `<div class="bar"><span>${n}</span><div class="bar-track"><div class="bar-fill" style="width:${(v / 3120 * 76).toFixed(1)}%"></div><span class="bar-val">${fmt(+v)}</span></div></div>`).join('')}</div>
+      <div class="bars-foot"><span>المجموع <span class="num">8,392</span> طلباً</span><span>حُدّث قبل 3 دقائق</span></div>`;
+  } else {
+    const st = { done: ['مكتمل', 'var(--up)'], shipping: ['قيد الشحن', 'var(--warn)'], void: ['ملغى', 'var(--down)'] };
+    const rows = [['10482', 'نورة القحطاني', 'الرياض', '1,240.00', 'done', '09:14'], ['10481', 'فهد العتيبي', 'جدة', '386.50', 'shipping', '09:02'], ['10480', 'سارة الزهراني', 'الدمام', '2,015.00', 'done', '08:47'], ['10479', 'عبدالله الشمري', 'مكة', '92.00', 'void', '08:31'], ['10478', 'ريم الدوسري', 'الرياض', '640.00', 'done', '08:12']];
+    body = `<div class="tbl-wrap"><table><thead><tr><th>رقم الطلب</th><th>العميل</th><th>المدينة</th><th class="end"><button>المبلغ (ر.س)<svg class="ic" viewBox="0 0 24 24" style="width:12px"><path d="M6 9l6 6 6-6"/></svg></button></th><th>الحالة</th><th class="end">الوقت</th></tr></thead><tbody>
+      ${rows.map((r) => `<tr><td><span class="num muted">${r[0]}</span></td><td><a class="fk" href="#">${r[1]}</a></td><td>${r[2]}</td><td class="end num">${r[3]}</td><td><span class="st"><i style="background:${st[r[4]][1]}"></i>${st[r[4]][0]}</span></td><td class="end num muted">${r[5]}</td></tr>`).join('')}
+      </tbody></table></div>`;
+  }
+  const span = c.kind === 'line' ? ' span-3' : c.kind === 'table' ? ' span-4' : c.kind === 'bars' ? ' bars-cell' : '';
+  return `<section class="cell ${c.kind}${span}" data-card="${c.id}" data-kind="${c.kind}" data-state="data" aria-label="${c.title}">${head}<div class="data">${body}</div><div class="state"></div></section>`;
+};
+
+const board = document.getElementById('board');
+board.innerHTML = cards.map(cellHTML).join('');
+
+const y = (v) => 200 - (v - 30000) / 100;
+const pts = (a) => a.map((v, i) => (i * 600 / 29).toFixed(1) + ',' + y(v).toFixed(1)).join(' ');
+document.getElementById('cur').setAttribute('points', pts(cur));
+document.getElementById('prev').setAttribute('points', pts(prev));
+document.getElementById('grid').innerHTML = [0, 50, 100, 150, 200].map((g) => `<line x1="0" x2="600" y1="${g}" y2="${g}" stroke="${g === 200 ? 'var(--seam-strong)' : 'var(--grid)'}" vector-effect="non-scaling-stroke"/>`).join('');
+const plot = document.getElementById('plot');
+const show = (i) => {
+  const x = i * 100 / 29;
+  document.getElementById('cross').style.left = x + '%';
+  const dot = document.getElementById('dot');
+  dot.style.left = x + '%'; dot.style.top = (y(cur[i]) / 2) + '%';
+  const tip = document.getElementById('tip');
+  tip.style.left = x + '%';
+  tip.style.transform = x > 55 ? 'translateX(calc(-100% - 14px))' : 'translateX(14px)';
+  document.getElementById('tipD').textContent = day(i);
+  document.getElementById('tipC').textContent = fmt(cur[i]);
+  document.getElementById('tipP').textContent = fmt(prev[i]);
+};
+plot.addEventListener('mousemove', (e) => {
+  const r = plot.getBoundingClientRect();
+  show(Math.max(0, Math.min(29, Math.round((e.clientX - r.left) / r.width * 29))));
+});
+show(24);
+
+const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const KW = /\b(SELECT|FROM|WHERE|AND|OR|AS|GROUP BY|ORDER BY|LIMIT|JOIN|ON|CASE|WHEN|THEN|END|DESC|ASC)\b/g;
+const FN = /\b(SUM|COUNT|AVG|MIN|MAX|DATE|TIME)\b(?=\()/g;
+const hl = (line) => esc(line)
+  .replace(/\{\{(\w+)\}\}/g, '\u0001$1\u0002')
+  .replace(KW, '<span class="k">$1</span>')
+  .replace(FN, '<span class="f">$1</span>')
+  .replace(/\[\[|\]\]/g, (m) => `<span class="o">${m}</span>`)
+  .replace(/\u0001(\w+)\u0002/g, '<span class="v">{{$1}}</span>');
+
+const app = document.getElementById('app');
+const scrim = document.getElementById('scrim');
+const syncScrim = () => scrim.classList.toggle('on', app.classList.contains('drawer-open') || app.classList.contains('sheet-open'));
+new MutationObserver(syncScrim).observe(app, { attributes: true, attributeFilter: ['class'] });
+scrim.onclick = () => app.classList.remove('drawer-open', 'sheet-open');
+document.getElementById('menuBtn').onclick = () => app.classList.add('drawer-open');
+document.getElementById('sideClose').onclick = () => app.classList.remove('drawer-open');
+
+const iBody = document.getElementById('iBody');
+const select = (id, open) => {
+  const c = cards.find((x) => x.id === id);
+  board.querySelectorAll('.cell').forEach((el) => el.classList.toggle('selected', el.dataset.card === id));
+  const res = c.res;
+  iBody.innerHTML = `<div class="i-head"><div style="flex:1"><h2>${c.title}</h2><div class="i-sub">${c.type}</div></div><button class="icon-btn" id="iClose" aria-label="إغلاق"><svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="tabs" role="tablist"><button role="tab" aria-selected="true">الاستعلام</button><button role="tab" aria-selected="false">النتيجة</button><button role="tab" aria-selected="false">العرض</button></div>
+    <pre class="sql">${c.sql.split('\n').map((l, i) => `<div><i>${i + 1}</i>${hl(l)}</div>`).join('')}</pre>
+    <dl class="meta"><dt>المصدر</dt><dd>قاعدة المتجر، MySQL 8.0</dd><dt>وقت التنفيذ</dt><dd><span class="num">${c.ms}</span> ث</dd><dt>الصفوف</dt><dd class="num">${c.rows}</dd><dt>آخر تشغيل</dt><dd class="num">09:14</dd></dl>
+    <div class="res"><h3>معاينة النتيجة</h3><table><thead><tr>${res[0].map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${res.slice(1).map((r) => `<tr>${r.map((v) => `<td>${v}</td>`).join('')}</tr>`).join('')}</tbody></table>${c.rows > res.length - 1 ? `<p>يظهر ${res.length - 1} من ${c.rows} صفاً</p>` : ''}</div>
+    <div class="i-actions"><button class="btn primary">${ic.sql}فتح في المحرر</button><button class="btn"><svg class="ic" viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg>تشغيل</button></div>
+    <div class="i-spacer"></div>
+    <div class="danger-zone"><p>يطلب تأكيداً، ولا يمس القاعدة.</p><button class="btn danger">حذف البطاقة</button></div>`;
+  iBody.classList.remove('swap'); void iBody.offsetWidth; iBody.classList.add('swap');
+  document.getElementById('iClose').onclick = () => app.classList.remove('sheet-open');
+  if (open) app.classList.add('sheet-open');
+};
+board.addEventListener('click', (e) => {
+  const opener = e.target.closest('[data-open]');
+  const cell = e.target.closest('.cell');
+  if (opener) { select(opener.dataset.open, true); return; }
+  if (cell && !e.target.closest('a, button')) select(cell.dataset.card, false);
+});
+select('line', false);
+
+const setState = (s) => {
+  const mix = { rev: 'data', ord: 'loading', avg: 'empty', new: 'error', line: 'error', cities: 'loading', orders: 'data' };
+  board.querySelectorAll('.cell').forEach((el) => {
+    const st = s === 'mixed' ? mix[el.dataset.card] : s;
+    el.dataset.state = st;
+    el.querySelector('.state').innerHTML = st === 'data' ? '' : states[st](el.dataset.kind === 'kpi' ? 'kpi' : el.dataset.kind === 'bars' ? 'bars' : 'chart');
+  });
+  document.getElementById('rState').value = s;
+};
+
+const root = document.documentElement;
+const params = new URLSearchParams(location.search);
+let accent = { a: '#4cb5d5', lf: '#0e7799', lt: '#0b6f8f' };
+const lum = (hex) => { const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+const applyAccent = () => {
+  const dark = root.dataset.theme === 'dark';
+  const fill = dark ? accent.a : accent.lf;
+  root.style.setProperty('--accent', fill);
+  root.style.setProperty('--accent-text', dark ? accent.a : accent.lt);
+  root.style.setProperty('--on-accent', lum(fill) > 0.18 ? '#0b0d10' : '#ffffff');
+};
+const setTheme = (t) => { root.dataset.theme = t; document.getElementById('rTheme').value = t; applyAccent(); };
+const setFont = (f) => { root.dataset.font = f; document.getElementById('rFont').value = f; };
+document.getElementById('rTheme').onchange = (e) => setTheme(e.target.value);
+document.getElementById('rFont').onchange = (e) => setFont(e.target.value);
+document.getElementById('rState').onchange = (e) => setState(e.target.value);
+document.querySelectorAll('.swatch').forEach((b) => b.onclick = () => { accent = { a: b.dataset.a, lf: b.dataset.lf, lt: b.dataset.lt }; applyAccent(); });
+setTheme(params.get('theme') || 'dark');
+setFont(params.get('font') || 'alyamama');
+setState(params.get('state') || 'data');
+if (params.has('clean')) document.body.classList.add('clean');
+if (params.has('sheet')) select('line', true);
+if (params.has('drawer')) app.classList.add('drawer-open');
+</script>
+</body>
+</html>
