@@ -1,0 +1,22 @@
+{"id": 1, "name": "Sales", "description": "Daily numbers", "collection_id": 5,
+ "parameters": [
+   {"id": "p1", "name": "Status", "slug": "status", "type": "category"},
+   {"id": "p2", "name": "Since", "slug": "since", "type": "date/single"},
+   {"id": "p3", "name": "Region", "slug": "region", "type": "category"}],
+ "dashcards": [
+   {"id": 100, "card_id": null, "row": 0, "col": 0, "size_x": 24, "size_y": 1,
+    "visualization_settings": {"text": "# Sales"}},
+   {"id": 101, "card_id": 1, "row": 1, "col": 6, "size_x": 18, "size_y": 4,
+    "parameter_mappings": [
+      {"parameter_id": "p1", "card_id": 1, "target": ["variable", ["template-tag", "status"]]},
+      {"parameter_id": "p2", "card_id": 1, "target": ["variable", ["template-tag", "since"]]}]},
+   {"id": 102, "card_id": 2, "row": 1, "col": 0, "size_x": 6, "size_y": 4,
+    "parameter_mappings": [
+      {"parameter_id": "p1", "card_id": 2, "target": ["variable", ["template-tag", "status"]]}]},
+   {"id": 103, "card_id": 5, "row": 5, "col": 0, "size_x": 12, "size_y": 4},
+   {"id": 104, "card_id": 9, "row": 5, "col": 12, "size_x": 12, "size_y": 4},
+   {"id": 105, "card_id": 3, "row": 9, "col": 0, "size_x": 12, "size_y": 4},
+   {"id": 106, "card_id": 4, "row": 9, "col": 12, "size_x": 12, "size_y": 4,
+    "parameter_mappings": [
+      {"parameter_id": "p3", "card_id": 4, "target": ["dimension", ["template-tag", "created"]]}]},
+   {"id": 107, "card_id": 8, "row": 13, "col": 0, "size_x": 24, "size_y": 4}]}

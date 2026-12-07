@@ -1,0 +1,268 @@
+//! The Arabic report: totals first, then the lists behind them.
+
+use std::fmt::{self, Display, Formatter};
+
+use crate::classify::Skip;
+use crate::plan::{DashboardSkip, Plan, PlannedDashboard};
+
+pub(crate) struct Report<'a> {
+    pub(crate) plan: &'a Plan,
+    /// Whether the plan was written (`--apply`) or only tried.
+    pub(crate) applied: bool,
+}
+
+impl Display for Report<'_> {
+    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        writeln!(f, "# تقرير نقل Metabase\n")?;
+        if self.applied {
+            writeln!(f, "الوضع: كتابة. كُتب كل ما في قسم اللوحات الجديدة.\n")?;
+        } else {
+            writeln!(
+                f,
+                "الوضع: تجربة بلا كتابة. لم يُكتب شيء؛ أعد التشغيل بخيار --apply للكتابة.\n"
+            )?;
+        }
+        self.totals(f)?;
+        self.new_dashboards(f)?;
+        self.skipped_dashboards(f, true)?;
+        self.skipped_dashboards(f, false)?;
+        self.skipped_cards(f)
+    }
+}
+
+impl Report<'_> {
+    fn totals(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        let plan = self.plan;
+        let existing = plan
+            .skipped_dashboards
+            .iter()
+            .filter(|d| is_existing(&d.reason))
+            .count();
+        let widgets: usize = plan.dashboards.iter().map(|d| d.widgets.len()).sum();
+        let filters: usize = plan.dashboards.iter().map(|d| d.input.filters.len()).sum();
+        let retyped: usize = plan.dashboards.iter().map(|d| d.retyped.len()).sum();
+        writeln!(f, "## الأرقام\n")?;
+        writeln!(f, "* لوحات جديدة: {}", plan.dashboards.len())?;
+        writeln!(f, "* لوحات موجودة من قبل (تُخطّيت): {existing}")?;
+        writeln!(
+            f,
+            "* لوحات لم تُنقل: {}",
+            plan.skipped_dashboards.len() - existing
+        )?;
+        writeln!(f, "* بطاقات جديدة: {widgets}")?;
+        writeln!(f, "* بطاقات لم تُنقل: {}", plan.skipped_cards.len())?;
+        writeln!(f, "* بطاقات صارت جدولاً لأن نوع رسمها غير مدعوم: {retyped}")?;
+        writeln!(f, "* فلاتر: {filters}")?;
+        writeln!(f, "* مجلدات جديدة: {}", plan.new_folders.len())?;
+        for (slug, folder) in &plan.new_folders {
+            writeln!(f, "  * «{folder}» في المشروع {slug}")?;
+        }
+        Ok(())
+    }
+
+    fn new_dashboards(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        writeln!(f, "\n## اللوحات الجديدة\n")?;
+        if self.plan.dashboards.is_empty() {
+            writeln!(f, "لا شيء.")?;
+        }
+        for planned in &self.plan.dashboards {
+            dashboard(f, planned)?;
+        }
+        Ok(())
+    }
+
+    fn skipped_dashboards(&self, f: &mut Formatter<'_>, existing: bool) -> fmt::Result {
+        let heading = if existing {
+            "اللوحات الموجودة من قبل (تُخطّيت)"
+        } else {
+            "اللوحات التي لم تُنقل"
+        };
+        writeln!(f, "\n## {heading}\n")?;
+        let mut any = false;
+        for skipped in &self.plan.skipped_dashboards {
+            if is_existing(&skipped.reason) == existing {
+                any = true;
+                let reason = dashboard_reason(&skipped.reason);
+                writeln!(f, "* «{}» (رقم {}): {reason}", skipped.title, skipped.id)?;
+            }
+        }
+        if !any {
+            writeln!(f, "لا شيء.")?;
+        }
+        Ok(())
+    }
+
+    fn skipped_cards(&self, f: &mut Formatter<'_>) -> fmt::Result {
+        writeln!(f, "\n## البطاقات التي لم تُنقل\n")?;
+        if self.plan.skipped_cards.is_empty() {
+            writeln!(f, "لا شيء.")?;
+        }
+        for card in &self.plan.skipped_cards {
+            write!(f, "* بطاقة رقم {}", card.id)?;
+            if !card.name.is_empty() {
+                write!(f, " «{}»", card.name)?;
+            }
+            if let Some(dashboard) = &card.dashboard {
+                write!(f, " في لوحة «{dashboard}»")?;
+            }
+            writeln!(f, ": {}", card_reason(&card.reason))?;
+        }
+        Ok(())
+    }
+}
+
+fn dashboard(f: &mut Formatter<'_>, planned: &PlannedDashboard) -> fmt::Result {
+    writeln!(
+        f,
+        "* «{}» (رقم {}) إلى المشروع {}، المجلد «{}». البطاقات: {}، والفلاتر: {}",
+        planned.input.title,
+        planned.metabase_id,
+        planned.target.slug,
+        planned.folder,
+        planned.widgets.len(),
+        planned.input.filters.len()
+    )?;
+    for (title, display) in &planned.retyped {
+        writeln!(
+            f,
+            "  * «{title}» صارت جدولاً، ونوعها في Metabase هو {display}"
+        )?;
+    }
+    if !planned.unmapped.is_empty() {
+        let names = planned.unmapped.join("، ");
+        writeln!(
+            f,
+            "  * فلاتر أُضيفت لمتغيرات لا يملؤها فلتر في Metabase: {names}"
+        )?;
+    }
+    if !planned.conflicts.is_empty() {
+        let names = planned.conflicts.join("، ");
+        writeln!(
+            f,
+            "  * متغيرات بالاسم نفسه وبنوع مختلف بين البطاقات، وأُخذ نوع أولها: {names}"
+        )?;
+    }
+    if !planned.dropped.is_empty() {
+        let names = planned.dropped.join("، ");
+        writeln!(
+            f,
+            "  * فلاتر Metabase غير مربوطة بمتغير SQL ولم تُنقل: {names}"
+        )?;
+    }
+    Ok(())
+}
+
+fn is_existing(reason: &DashboardSkip) -> bool {
+    matches!(reason, DashboardSkip::Exists { .. })
+}
+
+fn dashboard_reason(reason: &DashboardSkip) -> String {
+    match reason {
+        DashboardSkip::Exists { slug, folder } => {
+            format!("لوحة بالعنوان نفسه في المشروع {slug}، المجلد «{folder}»")
+        }
+        DashboardSkip::NoCards => "لا بطاقة فيها قابلة للنقل".to_owned(),
+        DashboardSkip::SeveralProjects(slugs) => {
+            format!("بطاقاتها من أكثر من مشروع: {}", slugs.join("، "))
+        }
+    }
+}
+
+fn card_reason(reason: &Skip) -> String {
+    match reason {
+        Skip::GuiQuestion => "سؤال مبني بالواجهة، بلا SQL".to_owned(),
+        Skip::Unrecognized => "شكل استعلام لا تعرفه الأداة".to_owned(),
+        Skip::FieldFilter => "يستعمل Field Filter".to_owned(),
+        Skip::Snippet => "يستعمل snippet".to_owned(),
+        Skip::CardReference => "يشير إلى سؤال آخر".to_owned(),
+        Skip::UnsupportedVariable(kind) => format!("متغير من نوع غير مدعوم: {kind}"),
+        Skip::UnmappedDatabase(Some(id)) => {
+            format!("قاعدتها في Metabase رقم {id}، ولا خيار --map لها")
+        }
+        Skip::UnmappedDatabase(None) => "لا قاعدة لها في التصدير".to_owned(),
+        Skip::Rejected(code) => format!("رفضها فحص SQL برمز {code}"),
+        Skip::NoDashboard => "ليست في أي لوحة".to_owned(),
+        Skip::MissingCard => "اللوحة تشير إليها، وليست في ملف البطاقات".to_owned(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use bi_store::repos::dashboards::DashboardInput;
+
+    use super::*;
+    use crate::classify::Target;
+    use crate::plan::{SkippedCard, SkippedDashboard};
+
+    fn plan() -> Plan {
+        let planned = PlannedDashboard {
+            metabase_id: 1,
+            target: Target {
+                project_id: 1,
+                slug: "shop".to_owned(),
+                db_name: "shop".to_owned(),
+            },
+            folder: "Sales".to_owned(),
+            input: DashboardInput {
+                title: "Sales".to_owned(),
+                description: String::new(),
+                filters: Vec::new(),
+            },
+            widgets: Vec::new(),
+            retyped: vec![("Funnel".to_owned(), "funnel".to_owned())],
+            unmapped: Vec::new(),
+            conflicts: Vec::new(),
+            dropped: vec!["Unused".to_owned()],
+        };
+        Plan {
+            dashboards: vec![planned],
+            skipped_dashboards: vec![SkippedDashboard {
+                id: 2,
+                title: "Ops".to_owned(),
+                reason: DashboardSkip::Exists {
+                    slug: "shop".to_owned(),
+                    folder: "Ops".to_owned(),
+                },
+            }],
+            skipped_cards: vec![SkippedCard {
+                id: 3,
+                name: "Builder".to_owned(),
+                dashboard: Some("Sales".to_owned()),
+                reason: Skip::GuiQuestion,
+            }],
+            new_folders: vec![("shop".to_owned(), "Sales".to_owned())],
+        }
+    }
+
+    #[test]
+    fn totals_come_before_the_lists() {
+        let plan = plan();
+        let text = Report {
+            plan: &plan,
+            applied: false,
+        }
+        .to_string();
+        let totals = text.find("## الأرقام").unwrap();
+        let lists = text.find("## اللوحات الجديدة").unwrap();
+        assert!(totals < lists);
+        assert!(text.contains("* لوحات جديدة: 1"));
+        assert!(text.contains("* لوحات موجودة من قبل (تُخطّيت): 1"));
+        assert!(text.contains("* لوحات لم تُنقل: 0"));
+        assert!(text.contains("تجربة بلا كتابة"));
+    }
+
+    #[test]
+    fn lists_name_each_item_and_its_reason() {
+        let plan = plan();
+        let text = Report {
+            plan: &plan,
+            applied: true,
+        }
+        .to_string();
+        assert!(text.contains("الوضع: كتابة"));
+        assert!(text.contains("«Funnel» صارت جدولاً، ونوعها في Metabase هو funnel"));
+        assert!(text.contains("لم تُنقل: Unused"));
+        assert!(text.contains("* بطاقة رقم 3 «Builder» في لوحة «Sales»: سؤال مبني بالواجهة"));
+        assert!(text.contains("«Ops» (رقم 2): لوحة بالعنوان نفسه"));
+    }
+}

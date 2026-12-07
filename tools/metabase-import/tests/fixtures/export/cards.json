@@ -1,0 +1,36 @@
+[
+  {"id": 1, "name": "Daily sales", "display": "line", "database_id": 2, "collection_id": 5,
+   "collection": {"id": 5, "name": "Sales"},
+   "visualization_settings": {"graph.dimensions": ["day"], "graph.metrics": ["total"]},
+   "dataset_query": {"type": "native", "database": 2, "native": {
+     "query": "SELECT DATE(created_at) AS day, SUM(total) AS total FROM orders WHERE status = {{status}} [[AND created_at >= {{since}}]] GROUP BY day",
+     "template-tags": {
+       "status": {"name": "status", "display-name": "Status", "type": "text"},
+       "since": {"name": "since", "display-name": "Since", "type": "date"}}}}},
+  {"id": 2, "name": "Order count", "display": "scalar", "database_id": 2, "collection_id": 5,
+   "visualization_settings": {"scalar.field": "orders"},
+   "dataset_query": {"type": "native", "database": 2, "native": {
+     "query": "SELECT COUNT(*) AS orders FROM orders WHERE status = {{status}}",
+     "template-tags": {"status": {"name": "status", "display-name": "Status", "type": "text"}}}}},
+  {"id": 3, "name": "Builder question", "display": "bar", "database_id": 2, "collection_id": 5,
+   "dataset_query": {"type": "query", "database": 2, "query": {"source-table": 10}}},
+  {"id": 4, "name": "Orders in range", "display": "scalar", "database_id": 2, "collection_id": 5,
+   "dataset_query": {"type": "native", "database": 2, "native": {
+     "query": "SELECT COUNT(*) FROM orders WHERE {{created}}",
+     "template-tags": {"created": {"name": "created", "type": "dimension", "dimension": ["field", 31, null]}}}}},
+  {"id": 5, "name": "Status funnel", "display": "funnel", "database_id": 2, "collection_id": 5,
+   "dataset_query": {"type": "native", "database": 2, "native": {
+     "query": "SELECT status, COUNT(*) AS n FROM orders GROUP BY status"}}},
+  {"id": 6, "name": "Scratch query", "display": "table", "database_id": 2, "collection_id": null,
+   "dataset_query": {"type": "native", "database": 2, "native": {"query": "SELECT 1"}}},
+  {"id": 7, "name": "Stock levels", "display": "table", "database_id": 9, "collection_id": null,
+   "dataset_query": {"type": "native", "database": 9, "native": {"query": "SELECT sku, qty FROM stock"}}},
+  {"id": 8, "name": "Cleanup", "display": "table", "database_id": 2, "collection_id": 5,
+   "dataset_query": {"type": "native", "database": 2, "native": {"query": "DELETE FROM orders WHERE total = 0"}}},
+  {"id": 9, "name": "Big orders by status", "display": "pie", "database_id": 2, "collection_id": 5,
+   "visualization_settings": {"pie.dimension": ["status"], "pie.metric": "n"},
+   "dataset_query": {"lib/type": "mbql/query", "database": 2, "stages": [
+     {"lib/type": "mbql.stage/native",
+      "native": "SELECT status, COUNT(*) AS n FROM orders WHERE total > {{min}} GROUP BY status",
+      "template-tags": {"min": {"name": "min", "display-name": "Minimum", "type": "number"}}}]}}
+]
