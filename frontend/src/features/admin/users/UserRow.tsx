@@ -67,7 +67,7 @@ export function UserRow({ user, isSelf }: UserRowProps) {
             {t(user.is_active ? 'users.deactivate' : 'users.activate')}
           </Button>
           <RequestError error={update.error} />
-          <UnlinkAction userId={user.id} isSelf={isSelf} />
+          <UnlinkAction userId={user.id} isLinked={user.is_linked} isSelf={isSelf} />
           {isSelf && <span className="text-xs text-text-muted">{t('users.self_locked')}</span>}
         </div>
       </td>
