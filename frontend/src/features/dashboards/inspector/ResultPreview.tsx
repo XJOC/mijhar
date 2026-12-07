@@ -1,5 +1,5 @@
 import type { QueryResult } from '../../../api/types';
-import { CellText } from '../../../components/DataTable';
+import { CellText, columnAlign, numericColumns } from '../../../components/DataTable';
 import { plural, t } from '../../../i18n';
 import { formatNumber, isIdColumn } from '../charts/format';
 
@@ -9,6 +9,7 @@ const PREVIEW_ROWS = 5;
 /** The first rows in mono, left to right, with numbers formatted as on the board. */
 export function ResultPreview({ result }: { result: QueryResult }) {
   const shown = result.rows.slice(0, PREVIEW_ROWS);
+  const align = numericColumns(result).map((numeric) => columnAlign(numeric).text);
   return (
     <section>
       <h3 className="mb-1.5 text-label font-medium text-muted">{t('inspector.preview')}</h3>
@@ -17,7 +18,7 @@ export function ResultPreview({ result }: { result: QueryResult }) {
           <thead>
             <tr>
               {result.columns.map((column, index) => (
-                <th key={index} className="bg-panel-2 px-2.5 py-1.5 text-start text-mono-small font-medium whitespace-nowrap text-muted">
+                <th key={index} className={`bg-panel-2 px-2.5 py-1.5 text-mono-small font-medium whitespace-nowrap text-muted ${align[index] ?? ''}`}>
                   {column}
                 </th>
               ))}
@@ -27,7 +28,7 @@ export function ResultPreview({ result }: { result: QueryResult }) {
             {shown.map((row, rowIndex) => (
               <tr key={rowIndex}>
                 {result.columns.map((column, index) => (
-                  <td key={index} className="border-t border-grid px-2.5 py-1.25 whitespace-nowrap text-ink-2">
+                  <td key={index} className={`border-t border-grid px-2.5 py-1.25 whitespace-nowrap text-ink-2 ${align[index] ?? ''}`}>
                     <CellText cell={row[index] ?? null} raw={isIdColumn(column)} />
                   </td>
                 ))}

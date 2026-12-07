@@ -1,5 +1,5 @@
 import { renderToStaticMarkup } from 'react-dom/server';
-import { expect, test } from 'vitest';
+import { describe, expect, test } from 'vitest';
 
 import { t } from '../i18n';
 import { DataTable } from './DataTable';
@@ -53,4 +53,27 @@ test('numbers are grouped, and an identifier column or a key column stays as sto
   const figures = [...html.matchAll(/<span dir="ltr" class="font-mono text-figure">([^<]*)<\/span>/g)].map(([, text]) => text);
   expect(figures).toEqual(['1234567', '7654321', '1234567', '1,234,567.50']);
   expect(html).toContain('a 1234567');
+});
+
+describe('a number column puts its header at end, over its values; any other column at start', () => {
+  const result = { columns: ['total', 'note'], rows: [['1500.50', 'Tabuk'], [null, 'Abha']], truncated: false };
+
+  function heads(html: string) {
+    return [...html.matchAll(/<th [^>]*class="([^"]*)"[^>]*>(.*?)<\/th>/g)].map(([, cls = '', inner = '']) => ({
+      cls: cls.split(' '),
+      button: /<button [^>]*class="([^"]*)"/.exec(inner)?.[1]?.split(' ') ?? null,
+    }));
+  }
+
+  test('in a plain table', () => {
+    const [total, note] = heads(renderToStaticMarkup(<DataTable result={result} />));
+    expect(total?.cls).toContain('text-end');
+    expect(note?.cls).toContain('text-start');
+  });
+
+  test('in a sortable table, where the header is a button', () => {
+    const [total, note] = heads(renderToStaticMarkup(<DataTable result={result} sort={null} onSort={() => undefined} />));
+    expect(total?.button).toContain('justify-end');
+    expect(note?.button).toContain('justify-start');
+  });
 });

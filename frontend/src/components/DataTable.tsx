@@ -56,13 +56,22 @@ function ariaSort(sort: ColumnSort | null, column: string): 'ascending' | 'desce
   return sort.dir === 'asc' ? 'ascending' : 'descending';
 }
 
-function SortButton({ name, sort, onSort }: { name: string } & SortProps) {
+/**
+ * Where a column sits in every table (DESIGN.md, Data table): a number
+ * column's header and values at end, so the header stands over its digits;
+ * anything else at start. `flex` places a header that is a sort button.
+ */
+export function columnAlign(numeric: boolean) {
+  return numeric ? { text: 'text-end', flex: 'justify-end' } : { text: 'text-start', flex: 'justify-start' };
+}
+
+function SortButton({ name, numeric, sort, onSort }: { name: string; numeric: boolean } & SortProps) {
   const order = ariaSort(sort, name);
   return (
     <button
       type="button"
       onClick={() => onSort(name)}
-      className="flex w-full items-center gap-1 text-start font-medium text-ink-2 hover:text-ink"
+      className={`flex w-full items-center gap-1 font-medium text-ink-2 hover:text-ink ${columnAlign(numeric).flex}`}
     >
       <span className="truncate">{name}</span>
       {order !== 'none' && (
@@ -107,7 +116,7 @@ function columnKinds(columns: string[], keyColumns?: ReadonlySet<string>, money?
  * NULL. Deciding per column keeps a column of codes from zigzagging when only
  * some of them look like numbers.
  */
-function numericColumns({ columns, rows }: QueryResult): boolean[] {
+export function numericColumns({ columns, rows }: QueryResult): boolean[] {
   return columns.map(
     (_, index) =>
       rows.some((row) => (row[index] ?? null) !== null) &&
@@ -145,9 +154,9 @@ function TableHead({ columns, numeric = [], rowRef, sorting }: TableHeadProps) {
             scope="col"
             title={name}
             aria-sort={sorting === null ? undefined : ariaSort(sorting.sort, name)}
-            className={`h-9 w-40 truncate border-b border-seam px-3.5 text-label font-medium text-muted ${numeric[index] === true ? 'text-end' : 'text-start'}`}
+            className={`h-9 w-40 truncate border-b border-seam px-3.5 text-label font-medium text-muted ${columnAlign(numeric[index] === true).text}`}
           >
-            {sorting === null ? name : <SortButton name={name} {...sorting} />}
+            {sorting === null ? name : <SortButton name={name} numeric={numeric[index] === true} {...sorting} />}
           </th>
         ))}
       </tr>
@@ -196,7 +205,7 @@ function TableRows({ result, numeric, kinds, first, last, rowRef, renderCell }: 
       {result.columns.map((name, index) => (
         <td
           key={index}
-          className={`h-11 truncate border-b border-grid px-3.5 ${numeric[index] === true ? 'text-end' : ''}`}
+          className={`h-11 truncate border-b border-grid px-3.5 ${columnAlign(numeric[index] === true).text}`}
         >
           {/* A value such as a DATETIME reads left to right inside a right-to-left cell, which
               would cut its start (the year). Its own box in its own direction cuts its end,
