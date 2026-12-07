@@ -31,9 +31,7 @@ pub async fn get(
     let folder = folders::get(pool, dashboard.folder_id).await?;
     let project = projects::get(pool, folder.project_id).await?;
     let perms = permissions::for_user(pool, user.id).await?;
-    if !(rbac::can_see_project(user.role, &perms, &project)
-        && rbac::can_see_folder(user.role, &perms, &folder))
-    {
+    if !rbac::can_open_folder(user.role, &perms, &project, &folder) {
         return Err(AppError::Forbidden);
     }
     let show_sql = rbac::is_admin(user.role);

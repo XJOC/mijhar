@@ -110,6 +110,7 @@ pub async fn update(
     JsonBody(body): JsonBody<WidgetUpdate>,
 ) -> Result<Json<WidgetBody>, AppError> {
     let widget = widgets::update(&state.pool, id, &body.validate()?).await?;
+    state.cache.forget_widget(id);
     Ok(Json(WidgetBody::new(widget, true)))
 }
 
@@ -119,6 +120,7 @@ pub async fn delete(
     PathParams(id): PathParams<i64>,
 ) -> Result<StatusCode, AppError> {
     widgets::delete(&state.pool, id).await?;
+    state.cache.forget_widget(id);
     Ok(StatusCode::NO_CONTENT)
 }
 

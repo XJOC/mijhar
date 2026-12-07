@@ -62,6 +62,18 @@ pub struct Identity {
     pub subject: String,
     pub email: Option<String>,
     pub email_verified: Option<bool>,
+    pub name: Option<String>,
+}
+
+/// Every rule in order: the identity, then the account, then the name.
+pub async fn sign_in(
+    pool: &SqlitePool,
+    identity: &Identity,
+    allowed_domains: &[String],
+) -> Result<User, LoginError> {
+    let email = check_identity(identity, allowed_domains)?;
+    let user = resolve_user(pool, identity, email).await?;
+    refresh_name(pool, user, identity.name.as_deref()).await
 }
 
 pub fn check_state(expected: &str, received: Option<&str>) -> Result<(), LoginError> {
@@ -82,7 +94,7 @@ pub fn check_nonce(expected: &Nonce, received: Option<&Nonce>) -> Result<(), Log
 
 /// Returns the email the rules accept: present, verified by the provider,
 /// and inside `ALLOWED_EMAIL_DOMAINS` when that list is set.
-pub fn check_identity<'a>(
+fn check_identity<'a>(
     identity: &'a Identity,
     allowed_domains: &[String],
 ) -> Result<&'a str, LoginError> {
@@ -113,7 +125,7 @@ pub fn check_identity<'a>(
 ///    if that user is not linked yet.
 /// 3. A user already linked to another identity is refused; only an admin
 ///    can relink it.
-pub async fn resolve_user(
+async fn resolve_user(
     pool: &SqlitePool,
     identity: &Identity,
     email: &str,
@@ -133,6 +145,21 @@ pub async fn resolve_user(
         // Another sign-in linked the row between our read and this write.
         Err(StoreError::Conflict) => Err(LoginError::AccountLinkedElsewhere),
         Err(err) => Err(err.into()),
+    }
+}
+
+/// The provider owns the display name, so each sign-in copies it over when
+/// it changed. A missing or empty claim keeps the stored name.
+async fn refresh_name(
+    pool: &SqlitePool,
+    user: User,
+    name: Option<&str>,
+) -> Result<User, LoginError> {
+    match name {
+        Some(name) if !name.is_empty() && name != user.name => {
+            Ok(users::update_name(pool, user.id, name).await?)
+        }
+        _ => Ok(user),
     }
 }
 
@@ -159,12 +186,8 @@ mod tests {
             subject: sub.to_owned(),
             email: Some(email.to_owned()),
             email_verified: Some(true),
+            name: None,
         }
-    }
-
-    async fn sign_in(pool: &SqlitePool, identity: &Identity) -> Result<User, LoginError> {
-        let email = check_identity(identity, &[])?;
-        resolve_user(pool, identity, email).await
     }
 
     #[test]
@@ -228,7 +251,7 @@ mod tests {
     #[tokio::test]
     async fn unknown_email_is_rejected() {
         let (_dir, state) = test_support::state().await.unwrap();
-        let result = sign_in(&state.pool, &identity("s", "nobody@x.com")).await;
+        let result = sign_in(&state.pool, &identity("s", "nobody@x.com"), &[]).await;
         assert!(matches!(result, Err(LoginError::UserNotAllowed)));
     }
 
@@ -241,7 +264,7 @@ mod tests {
         users::update(&state.pool, user.id, Role::Viewer, false)
             .await
             .unwrap();
-        let result = sign_in(&state.pool, &identity("s", "a@x.com")).await;
+        let result = sign_in(&state.pool, &identity("s", "a@x.com"), &[]).await;
         assert!(matches!(result, Err(LoginError::UserNotAllowed)));
     }
 
@@ -251,7 +274,7 @@ mod tests {
         let user = users::create(&state.pool, "a@x.com", "", Role::Viewer)
             .await
             .unwrap();
-        let signed_in = sign_in(&state.pool, &identity("sub-1", "A@X.com"))
+        let signed_in = sign_in(&state.pool, &identity("sub-1", "A@X.com"), &[])
             .await
             .unwrap();
         assert_eq!(signed_in.id, user.id);
@@ -265,10 +288,10 @@ mod tests {
         users::create(&state.pool, "a@x.com", "", Role::Viewer)
             .await
             .unwrap();
-        sign_in(&state.pool, &identity("sub-1", "a@x.com"))
+        sign_in(&state.pool, &identity("sub-1", "a@x.com"), &[])
             .await
             .unwrap();
-        let result = sign_in(&state.pool, &identity("sub-2", "a@x.com")).await;
+        let result = sign_in(&state.pool, &identity("sub-2", "a@x.com"), &[]).await;
         assert!(matches!(result, Err(LoginError::AccountLinkedElsewhere)));
         assert_eq!(
             LoginError::AccountLinkedElsewhere.code(),
@@ -282,13 +305,29 @@ mod tests {
         let user = users::create(&state.pool, "a@x.com", "", Role::Viewer)
             .await
             .unwrap();
-        sign_in(&state.pool, &identity("sub-1", "a@x.com"))
+        sign_in(&state.pool, &identity("sub-1", "a@x.com"), &[])
             .await
             .unwrap();
-        let again = sign_in(&state.pool, &identity("sub-1", "renamed@x.com"))
+        let again = sign_in(&state.pool, &identity("sub-1", "renamed@x.com"), &[])
             .await
             .unwrap();
         assert_eq!(again.id, user.id);
+    }
+
+    #[tokio::test]
+    async fn a_missing_or_empty_name_claim_keeps_the_stored_name() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        users::create(&state.pool, "a@x.com", "Kept", Role::Viewer)
+            .await
+            .unwrap();
+        for name in [None, Some(String::new())] {
+            let claims = Identity {
+                name,
+                ..identity("sub-1", "a@x.com")
+            };
+            let user = sign_in(&state.pool, &claims, &[]).await.unwrap();
+            assert_eq!(user.name, "Kept");
+        }
     }
 
     #[tokio::test]
@@ -297,13 +336,13 @@ mod tests {
         let user = users::create(&state.pool, "a@x.com", "", Role::Viewer)
             .await
             .unwrap();
-        sign_in(&state.pool, &identity("sub-1", "a@x.com"))
+        sign_in(&state.pool, &identity("sub-1", "a@x.com"), &[])
             .await
             .unwrap();
         users::update(&state.pool, user.id, Role::Viewer, false)
             .await
             .unwrap();
-        let result = sign_in(&state.pool, &identity("sub-1", "a@x.com")).await;
+        let result = sign_in(&state.pool, &identity("sub-1", "a@x.com"), &[]).await;
         assert!(matches!(result, Err(LoginError::UserNotAllowed)));
     }
 }

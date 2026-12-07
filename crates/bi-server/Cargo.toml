@@ -12,16 +12,24 @@ path = "src/main.rs"
 # `/auth/dev-login`: a session for any existing user without OIDC. Debug
 # builds only; a release build with it fails to compile.
 dev-login = []
+# Tests against a real MySQL or MariaDB server; `just test-db` starts one and
+# sets MIJHAR_TEST_URL. Off by default, so `just check` needs no network.
+live-db = []
 
 [dependencies]
 axum.workspace = true
 axum-extra.workspace = true
+bi-engine = { path = "../bi-engine" }
 bi-store = { path = "../bi-store" }
+# Sends a result's chunks as body frames without joining them.
+futures-util.workspace = true
 clap.workspace = true
 getrandom.workspace = true
+moka.workspace = true
 openidconnect.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+sha2.workspace = true
 sqlx.workspace = true
 thiserror.workspace = true
 tokio.workspace = true

@@ -12,12 +12,16 @@ const OIDC_ISSUER_VAR: &str = "OIDC_ISSUER_URL";
 const OIDC_CLIENT_ID_VAR: &str = "OIDC_CLIENT_ID";
 const OIDC_CLIENT_SECRET_VAR: &str = "OIDC_CLIENT_SECRET";
 const ALLOWED_DOMAINS_VAR: &str = "ALLOWED_EMAIL_DOMAINS";
+const MAX_QUERIES_VAR: &str = "MAX_CONCURRENT_QUERIES";
 
 /// Loopback by default: the server is meant to sit behind a reverse proxy.
 const DEFAULT_BIND_ADDR: &str = "127.0.0.1:8080";
 const DEFAULT_DATABASE_PATH: &str = "mijhar.db";
 const DEFAULT_PUBLIC_URL: &str = "http://localhost:8080";
 const DEFAULT_OIDC_ISSUER: &str = "https://accounts.google.com";
+/// Each running query holds up to its project's `max_bytes` of output, so
+/// this times 8 MB is the peak the default settings allow.
+const DEFAULT_MAX_QUERIES: usize = 4;
 
 #[derive(Debug, thiserror::Error)]
 pub enum ConfigError {
@@ -43,6 +47,8 @@ pub struct Config {
     pub oidc: Option<OidcConfig>,
     /// Lowercase domains without `@`. Empty means every domain is allowed.
     pub allowed_email_domains: Vec<String>,
+    /// Queries on project databases running at once, server-wide.
+    pub max_concurrent_queries: usize,
 }
 
 /// `ClientSecret` redacts itself in `Debug`, so the config can be logged.
@@ -77,12 +83,20 @@ impl Config {
             var(OIDC_CLIENT_SECRET_VAR)?,
         )?;
         let allowed_email_domains = parse_domains(var(ALLOWED_DOMAINS_VAR)?.as_deref());
+        let max_concurrent_queries =
+            match var(MAX_QUERIES_VAR)? {
+                None => DEFAULT_MAX_QUERIES,
+                Some(raw) => raw.parse().ok().filter(|slots| *slots > 0).ok_or_else(|| {
+                    invalid(MAX_QUERIES_VAR, "expected a whole number above zero")
+                })?,
+            };
         Ok(Self {
             bind_addr,
             database_path,
             public_url,
             oidc,
             allowed_email_domains,
+            max_concurrent_queries,
         })
     }
 
@@ -177,6 +191,17 @@ mod tests {
         assert_eq!(config.public_origin(), "http://localhost:8080");
         assert!(config.oidc.is_none());
         assert!(config.allowed_email_domains.is_empty());
+        assert_eq!(config.max_concurrent_queries, DEFAULT_MAX_QUERIES);
+    }
+
+    #[test]
+    fn concurrent_queries_must_be_above_zero() {
+        for raw in ["0", "-1", "four"] {
+            let err = config_from(&[(MAX_QUERIES_VAR, raw)]).unwrap_err();
+            assert!(matches!(err, ConfigError::Invalid { name, .. } if name == MAX_QUERIES_VAR));
+        }
+        let config = config_from(&[(MAX_QUERIES_VAR, "8")]).unwrap();
+        assert_eq!(config.max_concurrent_queries, 8);
     }
 
     #[test]

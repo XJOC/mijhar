@@ -5,20 +5,16 @@
 use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
+use bi_engine::source::SourceKind;
 use bi_store::models::Project;
 use bi_store::repos::projects::{self, ProjectInput};
 use serde::{Deserialize, Serialize};
 
 use crate::auth::AdminUser;
 use crate::error::AppError;
+use crate::query;
 use crate::routes::input::{JsonBody, PathParams, not_blank, require};
 use crate::state::AppState;
-
-/// Kinds whose engine is built. The schema already accepts every planned kind
-/// (section 6 of the plan), so the application is what refuses the rest.
-/// `bi-server` does not link `bi-engine` yet; when it does, this list gives
-/// way to parsing its `SourceKind`.
-const SUPPORTED_KINDS: &[&str] = &["mysql"];
 
 #[derive(Debug, Serialize)]
 pub struct ProjectBody {
@@ -71,9 +67,9 @@ pub struct ProjectFields {
 
 impl ProjectFields {
     fn validate(self) -> Result<ProjectInput, AppError> {
-        if !SUPPORTED_KINDS.contains(&self.kind.as_str()) {
-            return Err(AppError::SourceKindUnsupported);
-        }
+        // The schema accepts every planned kind (section 6 of the plan), so
+        // the engine is what refuses those it cannot run yet.
+        SourceKind::from_name(&self.kind)?;
         let limits = [
             self.max_connections,
             self.max_rows,
@@ -126,6 +122,7 @@ pub async fn update(
     JsonBody(fields): JsonBody<ProjectFields>,
 ) -> Result<Json<ProjectBody>, AppError> {
     let project = projects::update(&state.pool, id, &fields.validate()?).await?;
+    query::forget_project(&state, id);
     Ok(Json(project.into()))
 }
 
@@ -135,7 +132,25 @@ pub async fn delete(
     PathParams(id): PathParams<i64>,
 ) -> Result<StatusCode, AppError> {
     projects::delete(&state.pool, id).await?;
+    query::forget_project(&state, id);
     Ok(StatusCode::NO_CONTENT)
+}
+
+#[derive(Debug, Serialize)]
+pub struct TestResult {
+    ok: bool,
+}
+
+/// `POST /admin/projects/:id/test`. Runs on an inactive project too, so the
+/// admin can check it before turning it on. A failure is its code only.
+pub async fn test(
+    _admin: AdminUser,
+    State(state): State<AppState>,
+    PathParams(id): PathParams<i64>,
+) -> Result<Json<TestResult>, AppError> {
+    let project = projects::get(&state.pool, id).await?;
+    query::test_connection(&state, &project).await?;
+    Ok(Json(TestResult { ok: true }))
 }
 
 fn is_slug(text: &str) -> bool {

@@ -17,11 +17,13 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .route("/users", get(users::list).post(users::create))
         .route("/users/{id}", put(users::update))
+        .route("/users/{id}/unlink", post(users::unlink))
         .route("/projects", get(projects::list).post(projects::create))
         .route(
             "/projects/{id}",
             put(projects::update).delete(projects::delete),
         )
+        .route("/projects/{id}/test", post(projects::test))
         .route("/folders", get(folders::list).post(folders::create))
         .route(
             "/folders/{id}",
@@ -68,6 +70,7 @@ mod tests {
         (Method::POST, "/api/v1/admin/projects"),
         (Method::PUT, "/api/v1/admin/projects/1"),
         (Method::DELETE, "/api/v1/admin/projects/1"),
+        (Method::POST, "/api/v1/admin/projects/1/test"),
         (Method::GET, "/api/v1/admin/folders?project_id=1"),
         (Method::POST, "/api/v1/admin/folders"),
         (Method::PUT, "/api/v1/admin/folders/1"),

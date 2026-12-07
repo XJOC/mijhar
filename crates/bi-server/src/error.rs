@@ -1,6 +1,7 @@
 use axum::Json;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
+use bi_engine::EngineError;
 use bi_store::StoreError;
 use serde::Serialize;
 
@@ -16,17 +17,19 @@ pub enum AppError {
     /// The body, query or path does not match what the route accepts.
     #[error("invalid input")]
     InvalidInput,
-    /// A project kind whose engine is not built yet.
-    #[error("source kind not supported")]
-    SourceKindUnsupported,
     /// A change the rules forbid even though every value is well formed.
     #[error("change conflicts with the current state")]
     Conflict,
     /// A folder grant needs a grant on the folder's project first.
     #[error("folder grant without a project grant")]
     ProjectPermissionRequired,
+    /// A query on a project whose `is_active` is off.
+    #[error("project is inactive")]
+    ProjectInactive,
     #[error(transparent)]
     Store(#[from] StoreError),
+    #[error(transparent)]
+    Engine(#[from] EngineError),
     /// A failure that is ours, not the client's. The text goes to the log.
     #[error("{0}")]
     Internal(&'static str),
@@ -43,13 +46,12 @@ impl AppError {
             Self::Unauthenticated => (StatusCode::UNAUTHORIZED, "unauthenticated"),
             Self::Forbidden => (StatusCode::FORBIDDEN, "forbidden"),
             Self::InvalidInput => (StatusCode::UNPROCESSABLE_ENTITY, "invalid_input"),
-            Self::SourceKindUnsupported => {
-                (StatusCode::UNPROCESSABLE_ENTITY, "source_kind_unsupported")
-            }
             Self::Conflict => (StatusCode::CONFLICT, "conflict"),
             Self::ProjectPermissionRequired => {
                 (StatusCode::CONFLICT, "project_permission_required")
             }
+            Self::ProjectInactive => (StatusCode::CONFLICT, "project_inactive"),
+            Self::Engine(err) => (engine_status(err), err.code()),
             Self::Store(err) => {
                 let status = match err {
                     StoreError::NotFound => StatusCode::NOT_FOUND,
@@ -62,6 +64,43 @@ impl AppError {
             }
             Self::Internal(_) => (StatusCode::INTERNAL_SERVER_ERROR, "internal"),
         }
+    }
+}
+
+/// The query or its filters are the client's to fix (422); the project
+/// database being out of reach is not (503).
+fn engine_status(err: &EngineError) -> StatusCode {
+    use EngineError::*;
+    match err {
+        SourceNotConfigured | SourceUnavailable | Unavailable => StatusCode::SERVICE_UNAVAILABLE,
+        QueryTimeout => StatusCode::GATEWAY_TIMEOUT,
+        TemplateNestedBlock
+        | TemplateUnclosedBlock
+        | TemplateUnclosedVariable
+        | TemplateUndefinedVariable
+        | TemplateMissingValue
+        | TemplateNotMultiple
+        | TemplateTooManyValues
+        | TemplateInvalidNumber
+        | TemplateInvalidDate
+        | TemplateVariableInString
+        | OutputTooSmall
+        | SqlEmpty
+        | SqlUnsupported
+        | SqlMultipleStatements
+        | SqlNotSelect
+        | SqlForeignDatabase
+        | SqlForbiddenFunction
+        | SqlInto
+        | SqlLocking
+        | SqlExecutableComment
+        | SourceKindUnsupported
+        | QueryFailed
+        | ColumnUnreadable
+        | CatalogTooLarge
+        | ExplorerUnknownTable
+        | ExplorerUnknownColumn
+        | ExplorerInvalidPage => StatusCode::UNPROCESSABLE_ENTITY,
     }
 }
 
@@ -116,7 +155,7 @@ mod tests {
                 "invalid_input",
             ),
             (
-                AppError::SourceKindUnsupported,
+                EngineError::SourceKindUnsupported.into(),
                 StatusCode::UNPROCESSABLE_ENTITY,
                 "source_kind_unsupported",
             ),
@@ -133,6 +172,41 @@ mod tests {
                 (status, serde_json::json!({ "code": code }))
             );
         }
+    }
+
+    #[tokio::test]
+    async fn engine_errors_keep_their_code() {
+        let cases = [
+            (EngineError::SqlNotSelect, StatusCode::UNPROCESSABLE_ENTITY),
+            (
+                EngineError::TemplateMissingValue,
+                StatusCode::UNPROCESSABLE_ENTITY,
+            ),
+            (EngineError::QueryFailed, StatusCode::UNPROCESSABLE_ENTITY),
+            (
+                EngineError::SourceNotConfigured,
+                StatusCode::SERVICE_UNAVAILABLE,
+            ),
+            (
+                EngineError::SourceUnavailable,
+                StatusCode::SERVICE_UNAVAILABLE,
+            ),
+            (EngineError::QueryTimeout, StatusCode::GATEWAY_TIMEOUT),
+        ];
+        for (err, status) in cases {
+            let code = err.code();
+            assert_eq!(
+                render(err.into()).await,
+                (status, serde_json::json!({ "code": code }))
+            );
+        }
+        assert_eq!(
+            render(AppError::ProjectInactive).await,
+            (
+                StatusCode::CONFLICT,
+                serde_json::json!({ "code": "project_inactive" })
+            )
+        );
     }
 
     #[tokio::test]

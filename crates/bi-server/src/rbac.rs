@@ -30,6 +30,17 @@ pub fn can_see_project(role: Role, perms: &UserPermissions, project: &Project) -
     is_admin(role) || (project.is_active && has_project_grant(perms, project.id))
 }
 
+/// What every folder-scoped route asks: the project shows, and so does the
+/// folder inside it.
+pub fn can_open_folder(
+    role: Role,
+    perms: &UserPermissions,
+    project: &Project,
+    folder: &Folder,
+) -> bool {
+    can_see_project(role, perms, project) && can_see_folder(role, perms, folder)
+}
+
 pub fn can_see_folder(role: Role, perms: &UserPermissions, folder: &Folder) -> bool {
     if is_admin(role) {
         return true;

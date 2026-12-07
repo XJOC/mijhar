@@ -525,6 +525,9 @@ CREATE INDEX idx_query_logs_created ON query_logs(created_at DESC);
 // المدير على نفسه: role غير "admin" أو is_active = false يرد 409 conflict.
 { "role": "viewer", "is_active": false }
 // لا DELETE للمستخدم: يُعطَّل بـis_active، فتسقط جلساته.
+// POST /admin/users/:id/unlink بلا جسم: يفرّغ oidc_issuer وoidc_sub ويحذف كل جلسات المستخدم،
+// فيُربط من جديد بأول دخول بعده (القسم 7، البند 10). يرد 200 مع User. مستخدم غير مربوط يرد 200 بلا تغيير.
+// مستخدم غير موجود: 404 not_found. المدير على نفسه: 409 conflict، حتى لا يُخرج نفسه دون طريق عودة مضمون.
 
 // Project. GET /admin/projects يعيد [Project] مرتبة بالاسم. env_url_key اسم المتغير لا قيمته.
 { "id": 1, "name": "…", "slug": "sales", "kind": "mysql", "env_url_key": "SALES_DB_URL", "db_name": "sales",
@@ -570,6 +573,37 @@ CREATE INDEX idx_query_logs_created ON query_logs(created_at DESC);
 // PUT /admin/widgets/:id يرد 200. الجسم نفسه بلا dashboard_id: البطاقة لا تنتقل إلى لوحة أخرى.
 // title وsql_query غير فارغين، وwidth من 1 إلى 4، وchart_type من القائمة أعلاه، وإلا 422 invalid_input.
 // DELETE /admin/widgets/:id
+```
+
+**التنفيذ والتصدير والمعاينة واختبار الاتصال:**
+
+```jsonc
+// POST /widgets/:id/run و POST /widgets/:id/export.csv. الصلاحية: المجلد (كما في GET /dashboards/:id).
+// filters: قيم فلاتر لوحة البطاقة بالاسم، والقيم نصوص دائماً. فلتر غائب أو قائمة فارغة = بلا قيمة.
+// اسم ليس من فلاتر اللوحة، أو قيمة خارج allowed_values حين لا تكون فارغة: 422 invalid_input.
+{ "filters": { "city": ["الرياض"], "from": ["2024-01-01"] } }
+
+// رد run و preview-sql (200): ناتج المحرك كما هو، يُرسل قطعاً.
+// truncated = true حين تُقطع النتيجة عند max_rows أو max_bytes. رقم أكبر من 2^53 - 1 يُكتب نصاً.
+{ "columns": ["day", "total"], "rows": [["2024-01-01", 12]], "truncated": false }
+
+// رد export.csv (200): Content-Type: text/csv; charset=utf-8. الملف: UTF-8 BOM، ثم سطر الأعمدة، ثم البيانات فقط.
+// Content-Disposition: attachment; filename="widget-<id>.csv"
+// X-Row-Count: عدد الصفوف في الملف، دائماً. X-Truncated: true عند القطع فقط، ويغيب في غيره.
+
+// POST /projects/:id/preview-sql. للمدير فقط، بحدود المشروع نفسها، ولا يمر بالكاش.
+// filters بشكل filters في GET /dashboards/:id، وvalues بشكل filters في run.
+{ "sql": "SELECT … [[WHERE city = {{city}}]]", "filters": [ … ], "values": { "city": ["الرياض"] } }
+
+// POST /admin/projects/:id/test، بلا جسم. يعمل على المشروع المعطّل أيضاً، ليُختبر قبل تفعيله.
+// نجاح (200):
+{ "ok": true }
+// فشل: رمز الخطأ وحده، بلا نص الخادم وبلا الرابط، مثل 503 { "code": "source_unavailable" }.
+
+// رموز حالة أخطاء التنفيذ (run وexport.csv وpreview-sql وtest):
+//   422: template_* و sql_* و query_failed و column_unreadable و output_too_small و source_kind_unsupported
+//   503: source_not_configured و source_unavailable و unavailable.   504: query_timeout
+//   409 project_inactive: تنفيذ على مشروع معطّل (المدير؛ غيره يرى 403 forbidden كما في اللوحة).
 ```
 
 بلا جلسة صالحة: `401` برمز `unauthenticated`. بلا صلاحية: `403` برمز `forbidden`.

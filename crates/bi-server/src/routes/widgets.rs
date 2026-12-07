@@ -1,0 +1,534 @@
+//! `POST /widgets/:id/run` and `POST /widgets/:id/export.csv`: a widget's
+//! query with the dashboard's filter values. The checks run in a fixed order:
+//! the session (the extractor), the folder through `rbac`, the result cache
+//! (run only), then the engine.
+
+use axum::body::Bytes;
+use axum::extract::State;
+use axum::http::{HeaderMap, HeaderName, HeaderValue, header};
+use axum::response::{IntoResponse, Response};
+use bi_engine::executor::{Format, Query};
+use bi_engine::limits::Output;
+use bi_engine::source::ProjectSource;
+use bi_store::json_fields::DashboardFilter;
+use bi_store::models::{Project, QuerySource, User, Widget};
+use bi_store::repos::{dashboards, folders, permissions, projects, widgets};
+use serde::Deserialize;
+
+use crate::auth::CurrentUser;
+use crate::error::AppError;
+use crate::query::cache::Owner;
+use crate::query::filters::{self, FilterValues};
+use crate::query::log::RunContext;
+use crate::query::{self, chunked_body, json_response};
+use crate::rbac;
+use crate::routes::input::{JsonBody, PathParams};
+use crate::state::AppState;
+
+const ROW_COUNT: HeaderName = HeaderName::from_static("x-row-count");
+const TRUNCATED: HeaderName = HeaderName::from_static("x-truncated");
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RunBody {
+    filters: FilterValues,
+}
+
+pub async fn run(
+    CurrentUser(user): CurrentUser,
+    State(state): State<AppState>,
+    PathParams(id): PathParams<i64>,
+    JsonBody(body): JsonBody<RunBody>,
+) -> Result<Response, AppError> {
+    let target = Target::open(&state, &user, id).await?;
+    if let Some(chunks) = state.cache.get(id, &body.filters) {
+        return Ok(json_response(chunks));
+    }
+    let output = target
+        .execute(&state, &user, &body.filters, Format::Json)
+        .await?;
+    let chunks = state.cache.keep(target.owner(), body.filters, output);
+    Ok(json_response(chunks))
+}
+
+/// Never cached: an export is a deliberate fresh read.
+pub async fn export(
+    CurrentUser(user): CurrentUser,
+    State(state): State<AppState>,
+    PathParams(id): PathParams<i64>,
+    JsonBody(body): JsonBody<RunBody>,
+) -> Result<Response, AppError> {
+    let target = Target::open(&state, &user, id).await?;
+    let output = target
+        .execute(&state, &user, &body.filters, Format::Csv)
+        .await?;
+    csv_response(id, output)
+}
+
+/// A widget the user may run, with what running it needs.
+struct Target {
+    widget: Widget,
+    project: Project,
+    source: ProjectSource,
+    filters: Vec<DashboardFilter>,
+}
+
+impl Target {
+    /// A folder the user may not open is `403` whether or not its project is
+    /// active; an admin running an inactive project gets `project_inactive`.
+    async fn open(state: &AppState, user: &User, id: i64) -> Result<Self, AppError> {
+        let pool = &state.pool;
+        let found = widgets::get(pool, id).await?;
+        let folder = folders::get(pool, found.folder_id).await?;
+        let project = projects::get(pool, found.project_id).await?;
+        let perms = permissions::for_user(pool, user.id).await?;
+        if !rbac::can_open_folder(user.role, &perms, &project, &folder) {
+            return Err(AppError::Forbidden);
+        }
+        let source = query::runnable_source(&project)?;
+        let dashboard = dashboards::get(pool, found.widget.dashboard_id).await?;
+        Ok(Self {
+            widget: found.widget,
+            project,
+            source,
+            filters: dashboard.filters,
+        })
+    }
+
+    fn owner(&self) -> Owner {
+        Owner {
+            widget_id: self.widget.id,
+            dashboard_id: self.widget.dashboard_id,
+            project_id: self.project.id,
+        }
+    }
+
+    /// Runs the widget's query and writes its `query_logs` row.
+    async fn execute(
+        &self,
+        state: &AppState,
+        user: &User,
+        values: &FilterValues,
+        format: Format,
+    ) -> Result<Output, AppError> {
+        let vars = filters::variables(&self.filters, values)?;
+        let query = Query {
+            sql: &self.widget.sql_query,
+            vars: &vars,
+            format,
+        };
+        let run = RunContext {
+            user_id: user.id,
+            project_id: self.project.id,
+            widget_id: Some(self.widget.id),
+            source: match format {
+                Format::Json => QuerySource::Dashboard,
+                Format::Csv => QuerySource::Export,
+            },
+        };
+        query::run_logged(state, &self.source, &query, run).await
+    }
+}
+
+/// The file holds the data only; a cut export says so in `X-Truncated`,
+/// which the page reads because it downloads through `fetch`.
+fn csv_response(widget_id: i64, output: Output) -> Result<Response, AppError> {
+    let disposition = format!("attachment; filename=\"widget-{widget_id}.csv\"");
+    let disposition = HeaderValue::try_from(disposition)
+        .map_err(|_| AppError::Internal("export file name is not a header value"))?;
+    let mut headers = HeaderMap::new();
+    headers.insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_static("text/csv; charset=utf-8"),
+    );
+    headers.insert(header::CONTENT_DISPOSITION, disposition);
+    headers.insert(ROW_COUNT, HeaderValue::from(output.rows));
+    if output.truncated {
+        headers.insert(TRUNCATED, HeaderValue::from_static("true"));
+    }
+    let chunks = output.chunks.into_iter().map(Bytes::from).collect();
+    Ok((headers, chunked_body(chunks)).into_response())
+}
+
+#[cfg(test)]
+mod tests {
+    use axum::http::{Method, StatusCode};
+    use bi_store::models::{ProjectPermission, Role};
+    use serde_json::{Value, json};
+    use sqlx::SqlitePool;
+
+    #[cfg(feature = "live-db")]
+    use tower::ServiceExt;
+
+    use super::{FilterValues, Owner};
+    use crate::test_support::{self, Sent, call, fixtures, signed_in};
+
+    /// A widget running `sql` on a dashboard with a `city` text filter, in
+    /// folder "A" of project "alpha". Returns (project id, folder id, widget id).
+    async fn seed(pool: &SqlitePool, sql: &str, active: bool) -> (i64, i64, i64) {
+        let project = fixtures::project(pool, "alpha", active).await;
+        let folder = fixtures::folder(pool, project.id, "A", 0).await;
+        let filters = vec![fixtures::text_filter("city")];
+        let dashboard = fixtures::dashboard_with_filters(pool, folder.id, filters).await;
+        let widget = fixtures::sql_widget(pool, dashboard.id, sql).await;
+        (project.id, folder.id, widget.id)
+    }
+
+    async fn grant_all_folders(pool: &SqlitePool, user_id: i64, project_id: i64) {
+        let perm = ProjectPermission {
+            user_id,
+            project_id,
+            all_folders: true,
+            can_browse_tables: false,
+        };
+        bi_store::repos::permissions::grant_project(pool, &perm)
+            .await
+            .unwrap();
+    }
+
+    async fn run(state: &crate::state::AppState, cookie: &str, widget: i64, body: Value) -> Sent {
+        let uri = format!("/api/v1/widgets/{widget}/run");
+        call(state, Method::POST, &uri, cookie, Some(body))
+            .await
+            .unwrap()
+    }
+
+    fn no_filters() -> Value {
+        json!({ "filters": {} })
+    }
+
+    #[tokio::test]
+    async fn a_viewer_without_the_folder_is_forbidden_and_nothing_runs() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        let (_viewer, cookie) = signed_in(&state.pool, "v@x.com", Role::Viewer, 3600)
+            .await
+            .unwrap();
+        let (_project, _folder, widget) = seed(&state.pool, "SELECT 1", true).await;
+        let sent = run(&state, &cookie, widget, no_filters()).await;
+        assert_eq!(sent.status, StatusCode::FORBIDDEN);
+        assert_eq!(sent.body, json!({ "code": "forbidden" }));
+        assert!(fixtures::query_logs(&state.pool).await.is_empty());
+
+        let sent = run(&state, &cookie, 999, no_filters()).await;
+        assert_eq!(sent.status, StatusCode::NOT_FOUND);
+    }
+
+    #[tokio::test]
+    async fn a_filter_the_dashboard_does_not_define_is_refused() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        let (_me, cookie) = signed_in(&state.pool, "a@x.com", Role::Admin, 3600)
+            .await
+            .unwrap();
+        let (_project, _folder, widget) = seed(&state.pool, "SELECT 1", true).await;
+        for body in [
+            json!({ "filters": { "country": ["SA"] } }),
+            json!({ "filters": {}, "extra": 1 }),
+            json!({}),
+        ] {
+            let sent = run(&state, &cookie, widget, body).await;
+            assert_eq!(sent.status, StatusCode::UNPROCESSABLE_ENTITY);
+            assert_eq!(sent.body, json!({ "code": "invalid_input" }));
+        }
+        assert!(fixtures::query_logs(&state.pool).await.is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_write_is_blocked_and_logged() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        let (viewer, cookie) = signed_in(&state.pool, "v@x.com", Role::Viewer, 3600)
+            .await
+            .unwrap();
+        let (project, _folder, widget) = seed(&state.pool, "DELETE FROM orders", true).await;
+        grant_all_folders(&state.pool, viewer.id, project).await;
+        let sent = run(&state, &cookie, widget, no_filters()).await;
+        assert_eq!(sent.status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(sent.body, json!({ "code": "sql_not_select" }));
+        let logs = fixtures::query_logs(&state.pool).await;
+        assert_eq!(
+            logs,
+            [fixtures::LogRow {
+                user_id: Some(viewer.id),
+                project_id: project,
+                widget_id: Some(widget),
+                source: "dashboard".to_owned(),
+                status: "blocked".to_owned(),
+                error_code: Some("sql_not_select".to_owned()),
+                row_count: 0,
+            }]
+        );
+    }
+
+    #[tokio::test]
+    async fn an_engine_error_is_logged_with_its_code() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        let (_me, cookie) = signed_in(&state.pool, "a@x.com", Role::Admin, 3600)
+            .await
+            .unwrap();
+        let sql = "SELECT 1 [[WHERE city = {{city}}]]";
+        let (_project, _folder, widget) = seed(&state.pool, sql, true).await;
+        let sent = run(
+            &state,
+            &cookie,
+            widget,
+            json!({ "filters": { "city": ["x"] } }),
+        )
+        .await;
+        assert_eq!(sent.status, StatusCode::SERVICE_UNAVAILABLE);
+        assert_eq!(sent.body, json!({ "code": "source_not_configured" }));
+        let logs = fixtures::query_logs(&state.pool).await;
+        assert_eq!(logs.len(), 1);
+        assert_eq!(
+            (logs[0].status.as_str(), logs[0].error_code.as_deref()),
+            ("error", Some("source_not_configured"))
+        );
+    }
+
+    #[tokio::test]
+    async fn an_inactive_project_runs_nothing() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        let (viewer, viewer_cookie) = signed_in(&state.pool, "v@x.com", Role::Viewer, 3600)
+            .await
+            .unwrap();
+        let (_admin, admin_cookie) = signed_in(&state.pool, "a@x.com", Role::Admin, 3600)
+            .await
+            .unwrap();
+        let (project, _folder, widget) = seed(&state.pool, "SELECT 1", false).await;
+        grant_all_folders(&state.pool, viewer.id, project).await;
+
+        let sent = run(&state, &viewer_cookie, widget, no_filters()).await;
+        assert_eq!(sent.status, StatusCode::FORBIDDEN);
+        let sent = run(&state, &admin_cookie, widget, no_filters()).await;
+        assert_eq!(sent.status, StatusCode::CONFLICT);
+        assert_eq!(sent.body, json!({ "code": "project_inactive" }));
+        assert!(fixtures::query_logs(&state.pool).await.is_empty());
+    }
+
+    #[test]
+    fn a_cut_export_says_so_in_its_headers_and_the_file_starts_with_a_bom() {
+        let limits = bi_engine::limits::Limits {
+            max_rows: 1,
+            max_bytes: 1024,
+        };
+        let mut writer = bi_engine::csv::CsvWriter::new(limits, ["n"]).unwrap();
+        for n in [1, 2] {
+            if writer.begin_row() {
+                writer.cell(bi_engine::limits::Cell::Int(n));
+                writer.end_row();
+            }
+        }
+        let response = super::csv_response(7, writer.finish()).unwrap();
+        let headers = response.headers();
+        assert_eq!(headers["content-type"], "text/csv; charset=utf-8");
+        assert_eq!(
+            headers["content-disposition"],
+            r#"attachment; filename="widget-7.csv""#
+        );
+        assert_eq!(headers["x-row-count"], "1");
+        assert_eq!(headers["x-truncated"], "true");
+
+        let whole = bi_engine::limits::Output {
+            chunks: vec![b"\xEF\xBB\xBFn\r\n".to_vec()],
+            rows: 0,
+            truncated: false,
+        };
+        let response = super::csv_response(7, whole).unwrap();
+        assert_eq!(response.headers()["x-row-count"], "0");
+        assert!(response.headers().get("x-truncated").is_none());
+    }
+
+    #[tokio::test]
+    async fn a_cut_export_body_is_data_only() {
+        let limits = bi_engine::limits::Limits {
+            max_rows: 1,
+            max_bytes: 1024,
+        };
+        let mut writer = bi_engine::csv::CsvWriter::new(limits, ["name"]).unwrap();
+        for name in ["أ", "ب"] {
+            if writer.begin_row() {
+                writer.cell(bi_engine::limits::Cell::Text(name));
+                writer.end_row();
+            }
+        }
+        let response = super::csv_response(7, writer.finish()).unwrap();
+        let body = axum::body::to_bytes(response.into_body(), 1024)
+            .await
+            .unwrap();
+        assert_eq!(&body[..], "\u{feff}name\r\nأ\r\n".as_bytes());
+    }
+
+    #[tokio::test]
+    async fn an_export_checks_the_folder_and_is_logged_as_export() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        let (viewer, cookie) = signed_in(&state.pool, "v@x.com", Role::Viewer, 3600)
+            .await
+            .unwrap();
+        let (project, _folder, widget) = seed(&state.pool, "SELECT 1", true).await;
+        let uri = format!("/api/v1/widgets/{widget}/export.csv");
+        let sent = call(&state, Method::POST, &uri, &cookie, Some(no_filters()))
+            .await
+            .unwrap();
+        assert_eq!(sent.status, StatusCode::FORBIDDEN);
+
+        grant_all_folders(&state.pool, viewer.id, project).await;
+        let sent = call(&state, Method::POST, &uri, &cookie, Some(no_filters()))
+            .await
+            .unwrap();
+        assert_eq!(sent.body, json!({ "code": "source_not_configured" }));
+        let logs = fixtures::query_logs(&state.pool).await;
+        assert_eq!((logs.len(), logs[0].source.as_str()), (1, "export"));
+    }
+
+    /// Puts a result in the cache as if `widget` had run with `city`. The
+    /// project's URL is never set, so a request that reaches the engine
+    /// answers `source_not_configured` instead.
+    fn prefill(state: &crate::state::AppState, project: i64, widget: i64, city: &str) {
+        let owner = Owner {
+            widget_id: widget,
+            dashboard_id: 1,
+            project_id: project,
+        };
+        let output = bi_engine::limits::Output {
+            chunks: vec![br#"{"columns":["c"],"rows":[["cached"]],"truncated":false}"#.to_vec()],
+            rows: 1,
+            truncated: false,
+        };
+        let filters = FilterValues::from([("city".to_owned(), vec![city.to_owned()])]);
+        state.cache.keep(owner, filters, output);
+    }
+
+    fn city(value: &str) -> Value {
+        json!({ "filters": { "city": [value] } })
+    }
+
+    #[tokio::test]
+    async fn a_cached_result_does_not_reach_the_engine_and_is_not_logged() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        let (_me, cookie) = signed_in(&state.pool, "a@x.com", Role::Admin, 3600)
+            .await
+            .unwrap();
+        let (project, _folder, widget) = seed(&state.pool, "SELECT 1", true).await;
+        prefill(&state, project, widget, "a");
+        let sent = run(&state, &cookie, widget, city("a")).await;
+        assert_eq!(sent.status, StatusCode::OK);
+        assert_eq!(sent.body["rows"], json!([["cached"]]));
+        assert!(fixtures::query_logs(&state.pool).await.is_empty());
+
+        // Other values are another key, so this one reaches the engine.
+        let sent = run(&state, &cookie, widget, city("b")).await;
+        assert_eq!(sent.body, json!({ "code": "source_not_configured" }));
+    }
+
+    #[tokio::test]
+    async fn the_folder_check_comes_before_the_cache() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        let (_viewer, cookie) = signed_in(&state.pool, "v@x.com", Role::Viewer, 3600)
+            .await
+            .unwrap();
+        let (project, _folder, widget) = seed(&state.pool, "SELECT 1", true).await;
+        prefill(&state, project, widget, "a");
+        let sent = run(&state, &cookie, widget, city("a")).await;
+        assert_eq!(sent.status, StatusCode::FORBIDDEN);
+    }
+
+    #[tokio::test]
+    async fn editing_the_widget_drops_its_cached_result() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        let (_me, cookie) = signed_in(&state.pool, "a@x.com", Role::Admin, 3600)
+            .await
+            .unwrap();
+        let (project, _folder, widget) = seed(&state.pool, "SELECT 1", true).await;
+        prefill(&state, project, widget, "a");
+        let edit = json!({
+            "title": "Query", "chart_type": "table", "sql_query": "SELECT 2",
+            "visual_config": { "x": null, "y": [] }, "position": 0, "width": 2
+        });
+        let uri = format!("/api/v1/admin/widgets/{widget}");
+        let sent = call(&state, Method::PUT, &uri, &cookie, Some(edit))
+            .await
+            .unwrap();
+        assert_eq!(sent.status, StatusCode::OK);
+        let sent = run(&state, &cookie, widget, city("a")).await;
+        assert_eq!(sent.body, json!({ "code": "source_not_configured" }));
+    }
+
+    /// Needs `just test-db`: the result is the engine's output as is, and
+    /// its run is logged `ok` with the row count.
+    #[cfg(feature = "live-db")]
+    #[tokio::test]
+    async fn a_live_run_returns_the_rows_and_logs_them() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        let (_me, cookie) = signed_in(&state.pool, "a@x.com", Role::Admin, 3600)
+            .await
+            .unwrap();
+        let project = fixtures::live_project(&state.pool, 5000).await;
+        let folder = fixtures::folder(&state.pool, project.id, "A", 0).await;
+        let mut filter = fixtures::text_filter("max");
+        filter.kind = bi_store::json_fields::FilterKind::Number;
+        let dashboard =
+            fixtures::dashboard_with_filters(&state.pool, folder.id, vec![filter]).await;
+        let sql = "SELECT n FROM numbers WHERE n <= {{max}} ORDER BY n";
+        let widget = fixtures::sql_widget(&state.pool, dashboard.id, sql).await;
+
+        let sent = run(
+            &state,
+            &cookie,
+            widget.id,
+            json!({ "filters": { "max": ["3"] } }),
+        )
+        .await;
+        assert_eq!(sent.status, StatusCode::OK);
+        assert_eq!(
+            sent.body,
+            json!({ "columns": ["n"], "rows": [[1], [2], [3]], "truncated": false })
+        );
+        let logs = fixtures::query_logs(&state.pool).await;
+        assert_eq!((logs[0].status.as_str(), logs[0].row_count), ("ok", 3));
+
+        // The same values again come from the cache: same body, no new row.
+        let again = run(
+            &state,
+            &cookie,
+            widget.id,
+            json!({ "filters": { "max": ["3"] } }),
+        )
+        .await;
+        assert_eq!(again.body, sent.body);
+        assert_eq!(fixtures::query_logs(&state.pool).await.len(), 1);
+    }
+
+    /// Needs `just test-db`: an export past `max_rows` is cut, says so in its
+    /// headers, and the file holds the BOM, the header line and the rows only.
+    #[cfg(feature = "live-db")]
+    #[tokio::test]
+    async fn a_live_export_past_max_rows_is_cut() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        let (_me, cookie) = signed_in(&state.pool, "a@x.com", Role::Admin, 3600)
+            .await
+            .unwrap();
+        let project = fixtures::live_project(&state.pool, 2).await;
+        let folder = fixtures::folder(&state.pool, project.id, "A", 0).await;
+        let dashboard = fixtures::dashboard(&state.pool, folder.id, "D").await;
+        let sql = "SELECT n FROM numbers ORDER BY n";
+        let widget = fixtures::sql_widget(&state.pool, dashboard.id, sql).await;
+
+        let uri = format!("/api/v1/widgets/{}/export.csv", widget.id);
+        let request =
+            test_support::api_request(Method::POST, &uri, Some(&cookie), Some(no_filters()));
+        let response = crate::routes::router(state.clone())
+            .oneshot(request)
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(response.headers()["x-truncated"], "true");
+        assert_eq!(response.headers()["x-row-count"], "2");
+        let body = axum::body::to_bytes(response.into_body(), 1024)
+            .await
+            .unwrap();
+        assert_eq!(&body[..], b"\xEF\xBB\xBFn\r\n1\r\n2\r\n");
+        let logs = fixtures::query_logs(&state.pool).await;
+        assert_eq!(
+            (logs[0].source.as_str(), logs[0].status.as_str()),
+            ("export", "truncated")
+        );
+    }
+}

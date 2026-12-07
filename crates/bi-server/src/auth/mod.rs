@@ -3,6 +3,8 @@
 mod cookie;
 #[cfg(feature = "dev-login")]
 mod dev_login;
+mod flow;
+mod hex;
 mod identity;
 mod oidc;
 mod origin;
@@ -17,6 +19,8 @@ use bi_store::models::Role;
 use serde::{Deserialize, Serialize};
 
 pub use origin::require_same_origin;
+#[cfg(test)]
+pub(crate) use session::stored_id;
 pub use session::{AdminUser, CurrentUser};
 
 use crate::error::AppError;
@@ -90,9 +94,11 @@ mod tests {
     use axum::body::Body;
     use axum::http::{Method, Request, StatusCode, header};
     use bi_store::models::Role;
-    use bi_store::repos::sessions;
+    use bi_store::repos::{sessions, users};
 
-    use crate::test_support::{self, PUBLIC_URL, send, signed_in};
+    use super::identity::{Identity, sign_in};
+    use super::session;
+    use crate::test_support::{self, PUBLIC_URL, call, send, signed_in};
 
     fn me_request(cookie: Option<&str>) -> Request<Body> {
         let mut request = Request::builder().uri("/api/v1/auth/me");
@@ -165,6 +171,56 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_new_name_at_the_provider_shows_in_me() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        users::create(&state.pool, "a@x.com", "Old Name", Role::Viewer)
+            .await
+            .unwrap();
+        let claims = Identity {
+            issuer: "https://accounts.google.com".to_owned(),
+            subject: "sub-1".to_owned(),
+            email: Some("a@x.com".to_owned()),
+            email_verified: Some(true),
+            name: Some("New Name".to_owned()),
+        };
+        let user = sign_in(&state.pool, &claims, &[]).await.unwrap();
+        let cookie = session::start(&state.pool, user.id).await.unwrap();
+        let header = format!("{}={}", cookie.name(), cookie.value());
+        let sent = send(&state, me_request(Some(&header))).await.unwrap();
+        assert_eq!(sent.status, StatusCode::OK);
+        assert_eq!(sent.body["name"], "New Name");
+    }
+
+    #[tokio::test]
+    async fn after_an_unlink_a_new_sub_signs_in() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        let (_admin, cookie) = signed_in(&state.pool, "admin@x.com", Role::Admin, 3600)
+            .await
+            .unwrap();
+        let user = users::create(&state.pool, "a@x.com", "", Role::Viewer)
+            .await
+            .unwrap();
+        let claims = |sub: &str| Identity {
+            issuer: "https://accounts.google.com".to_owned(),
+            subject: sub.to_owned(),
+            email: Some("a@x.com".to_owned()),
+            email_verified: Some(true),
+            name: None,
+        };
+        sign_in(&state.pool, &claims("sub-1"), &[]).await.unwrap();
+        assert!(sign_in(&state.pool, &claims("sub-2"), &[]).await.is_err());
+
+        let uri = format!("/api/v1/admin/users/{}/unlink", user.id);
+        let sent = call(&state, Method::POST, &uri, &cookie, None)
+            .await
+            .unwrap();
+        assert_eq!(sent.status, StatusCode::OK);
+        let relinked = sign_in(&state.pool, &claims("sub-2"), &[]).await.unwrap();
+        assert_eq!(relinked.id, user.id);
+        assert_eq!(relinked.oidc_sub.as_deref(), Some("sub-2"));
+    }
+
+    #[tokio::test]
     async fn post_without_origin_is_forbidden() {
         let (_dir, state) = test_support::state().await.unwrap();
         let (_user, cookie) = signed_in(&state.pool, "a@x.com", Role::Viewer, 3600)
@@ -174,7 +230,7 @@ mod tests {
         assert_eq!(sent.status, StatusCode::FORBIDDEN);
         assert_eq!(sent.body, serde_json::json!({ "code": "forbidden" }));
         assert!(
-            sessions::find_active(&state.pool, "test-session-1")
+            sessions::find_active(&state.pool, &super::stored_id("test-session-1"))
                 .await
                 .unwrap()
                 .is_some()
