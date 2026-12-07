@@ -14,6 +14,7 @@ mod test_support;
 
 use std::net::SocketAddr;
 use std::process::ExitCode;
+use std::time::Duration;
 
 use bi_store::StoreError;
 use clap::Parser;
@@ -31,6 +32,10 @@ const WORKER_THREADS: usize = 2;
 /// Tokio allows 512 blocking threads by default; only DNS lookups and file
 /// reads run there.
 const MAX_BLOCKING_THREADS: usize = 4;
+/// `close` waits for connections still checked out. A request that outlived
+/// graceful shutdown must not hold the process; SQLite merges the WAL at the
+/// next start anyway.
+const CLOSE_TIMEOUT: Duration = Duration::from_secs(5);
 
 #[derive(Debug, thiserror::Error)]
 enum StartupError {
@@ -112,16 +117,28 @@ async fn serve(config: Config) -> Result<(), StartupError> {
     if !assets::is_embedded() {
         tracing::warn!("built without frontend/dist: only /api is served");
     }
-    let state = AppState::new(pool, config);
+    let state = AppState::new(pool.clone(), config);
     let listener = TcpListener::bind(addr)
         .await
         .map_err(|source| StartupError::Bind { addr, source })?;
     tracing::info!(%addr, "listening");
 
-    axum::serve(listener, routes::router(state))
+    let served = axum::serve(listener, routes::router(state))
         .with_graceful_shutdown(shutdown_signal())
+        .await;
+    close_database(pool).await;
+    served.map_err(StartupError::Serve)
+}
+
+/// Closing the last connection checkpoints the WAL into the main file and
+/// deletes it, so a stopped server leaves one file to copy or restore.
+async fn close_database(pool: sqlx::SqlitePool) {
+    if tokio::time::timeout(CLOSE_TIMEOUT, pool.close())
         .await
-        .map_err(StartupError::Serve)
+        .is_err()
+    {
+        tracing::warn!("database still busy at shutdown; its WAL is merged at the next start");
+    }
 }
 
 /// Resolves on Ctrl-C or SIGTERM. Without a SIGTERM handler a container's

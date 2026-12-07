@@ -1,13 +1,24 @@
-# خطة مِجهَر (Mijhar)، أداة التحليل واستعراض الجداول: الإصدار 2.6
+# خطة مِجهَر (Mijhar)، أداة التحليل واستعراض الجداول: الإصدار 2.7
 
 > **الغرض:** هذه الوثيقة مصدر الحقيقة الوحيد (SSOT) للمشروع، ومكتوبة لتوجيه وكلاء AI. احفظها باسم `PROJECT_PLAN.md` في جذر المشروع.
 > **الإصدار 2.5 (2026-12-06):** الاسم مِجهَر والملف التنفيذي `mijhar`، وSQLPage مصدر مفتوح معتمد للاقتباس.
 
 > **الإصدار 2.6 (2026-12-06):** Chart.js بدل ECharts، وكاش 8 MB بلا افتراض replica، واعتماد مكتبات القسم 12، والعمل بمسارات متوازية (القسم 4-و).
 
+> **الإصدار 2.7 (2026-12-07):** هوية بصرية جديدة في `DESIGN.md`، وشكل لكل لوحة (متلاصقة أو منفصلة) وارتفاع لكل بطاقة في v1، والسحب بالفأرة في الإصدار الثاني.
+
 ---
 
 ## 0. ما تغيّر
+
+### في الإصدار 2.7
+| البند | الإصدار 2.6 | الإصدار 2.7 |
+| --- | --- | --- |
+| التصميم البصري | ألوان فاتحة وخط النظام في `tokens.css` | `DESIGN.md` مرجع واحد: داكن أولاً مع وضع فاتح مشتق، وخط اليمامة للواجهة، وJetBrains Mono للأرقام والاستعلامات. الصفحة المرجعية `docs/design/dashboard-comp.html`، ووصف المنتج في `PRODUCT.md` |
+| شكل اللوحة | البطاقات بلا شكل محدد | حقل `layout` لكل لوحة: `seamed` (متلاصقة) أو `spaced` (منفصلة) |
+| ارتفاع البطاقة | تلقائي | حقل `height` لكل بطاقة: 1 أو 2 أو 3 صفوف |
+| السحب وتغيير الحجم بالفأرة | بعد v1 | الإصدار الثاني (القسم 10) |
+| أداة التصميم لوكلاء AI | لا شيء | skill اسمها Impeccable في `.claude/skills/impeccable`، ومسارات الواجهة تلتزم بـ`DESIGN.md` |
 
 ### في الإصدار 2.6
 | البند | الإصدار 2.5 | الإصدار 2.6 |
@@ -106,7 +117,7 @@ MySQL أم MariaDB ليس قراراً: المحرك يكشفه عند الات�
 **قاعدة الموعد:** إن لم تعمل v1 على بياناتنا خلال 3 أسابيع من بدء المرحلة 2، نتوقف ونقيّم الرجوع إلى SQLPage.
 
 ### بعد v1 (بالترتيب في القسم 10)
-الإنجليزية ووثائقها، ثم PostgreSQL، ثم SQLite، ثم GA4 وMicrosoft Clarity، ثم سحب البطاقات والتقارير المجدولة.
+الإنجليزية ووثائقها، ثم PostgreSQL، ثم SQLite، ثم GA4 وMicrosoft Clarity، ثم الإصدار الثاني: سحب البطاقات وتغيير حجمها بالفأرة، والتقارير المجدولة.
 
 ### ممنوع دائماً
 * منشئ استعلامات بلا SQL (No-Code Query Builder).
@@ -401,6 +412,20 @@ CREATE TABLE query_logs (
 CREATE INDEX idx_query_logs_created ON query_logs(created_at DESC);
 ```
 
+### `002_layout.sql`
+`001_init.sql` مدموج ولا يُعدَّل، فالحقلان الجديدان في ملف ثانٍ:
+
+```sql
+-- شكل اللوحة: seamed = البطاقات يفصلها خط رفيع، spaced = مسافة وإطار لكل بطاقة
+ALTER TABLE dashboards ADD COLUMN layout TEXT NOT NULL DEFAULT 'seamed'
+    CHECK (layout IN ('seamed', 'spaced'));
+-- ارتفاع البطاقة بعدد صفوف الشبكة
+ALTER TABLE widgets ADD COLUMN height INTEGER NOT NULL DEFAULT 2
+    CHECK (height BETWEEN 1 AND 3);
+-- بطاقة المؤشر يكفيها صف واحد
+UPDATE widgets SET height = 1 WHERE chart_type = 'kpi';
+```
+
 **قاعدة الصلاحية:** المستخدم يرى مجلداً إن كان له صف في `project_permissions` بـ`all_folders = 1`، أو صف في `folder_permissions` لذلك المجلد مع صف في `project_permissions` لمشروعه. المستعرض يتبع `can_browse_tables` فقط. هذه القاعدة في `rbac.rs` وحده.
 
 **حذف صلاحية المشروع:** حذف صف من `project_permissions` يحذف صفوف المستخدم نفسه في `folder_permissions` لمجلدات ذلك المشروع، في المعاملة (transaction) نفسها. هكذا لا تعود صلاحيات قديمة حين يُضاف المستخدم للمشروع من جديد.
@@ -506,11 +531,12 @@ CREATE INDEX idx_query_logs_created ON query_logs(created_at DESC);
 // GET /dashboards/:id: اللوحة وبطاقاتها مرتبة بـposition.
 // sql_query للمدير فقط؛ الحقل يغيب كلياً لغيره.
 // مجلد غير مسموح، أو مشروع معطّل لغير المدير: 403 forbidden. لوحة غير موجودة: 404 not_found.
-{ "id": 1, "folder_id": 1, "title": "…", "description": "…",
+{ "id": 1, "folder_id": 1, "title": "…", "description": "…", "layout": "seamed",
   "filters": [ { "name": "city", "label": "…", "kind": "text", "multiple": false, "allowed_values": [] } ],
   "widgets": [ { "id": 1, "dashboard_id": 1, "title": "…", "chart_type": "bar", "sql_query": "SELECT …",
-                 "visual_config": { "x": "day", "y": ["total"] }, "position": 0, "width": 2 } ] }
+                 "visual_config": { "x": "day", "y": ["total"] }, "position": 0, "width": 2, "height": 2 } ] }
 // filters[].kind: "text" | "number" | "date"
+// layout: "seamed" | "spaced"
 // chart_type: "kpi" | "line" | "bar" | "area" | "pie" | "table"
 ```
 
@@ -564,19 +590,19 @@ CREATE INDEX idx_query_logs_created ON query_logs(created_at DESC);
 // DELETE /admin/permissions/folders/:user_id/:folder_id
 
 // Dashboard. القائمة من GET /workspace/tree، والقراءة من GET /dashboards/:id.
-// POST /admin/dashboards يرد 201 مع اللوحة بلا widgets: { "id", "folder_id", "title", "description", "filters" }
-{ "folder_id": 1, "title": "…", "description": "", "filters": [ … ] }   // filters بشكل GET /dashboards/:id
+// POST /admin/dashboards يرد 201 مع اللوحة بلا widgets: { "id", "folder_id", "title", "description", "layout", "filters" }
+{ "folder_id": 1, "title": "…", "description": "", "layout": "seamed", "filters": [ … ] }   // filters بشكل GET /dashboards/:id
 // PUT /admin/dashboards/:id يرد 200. اللوحة لا تنتقل إلى مجلد آخر.
-{ "title": "…", "description": "", "filters": [ … ] }
-// title غير فارغ. كل filters[].name غير فارغ وفريد داخل اللوحة، وإلا 422 invalid_input.
+{ "title": "…", "description": "", "layout": "seamed", "filters": [ … ] }
+// title غير فارغ، وlayout من "seamed" و"spaced". كل filters[].name غير فارغ وفريد داخل اللوحة، وإلا 422 invalid_input.
 // DELETE /admin/dashboards/:id يحذف بطاقاتها معها.
 
 // Widget. القائمة من GET /dashboards/:id.
 // POST /admin/widgets يرد 201 مع البطاقة بشكل widgets[] في GET /dashboards/:id، ومعها sql_query.
 { "dashboard_id": 1, "title": "…", "chart_type": "bar", "sql_query": "SELECT …",
-  "visual_config": { "x": "day", "y": ["total"] }, "position": 0, "width": 2 }
+  "visual_config": { "x": "day", "y": ["total"] }, "position": 0, "width": 2, "height": 2 }
 // PUT /admin/widgets/:id يرد 200. الجسم نفسه بلا dashboard_id: البطاقة لا تنتقل إلى لوحة أخرى.
-// title وsql_query غير فارغين، وwidth من 1 إلى 4، وchart_type من القائمة أعلاه، وإلا 422 invalid_input.
+// title وsql_query غير فارغين، وwidth من 1 إلى 4، وheight من 1 إلى 3، وchart_type من القائمة أعلاه، وإلا 422 invalid_input.
 // DELETE /admin/widgets/:id
 ```
 
@@ -659,7 +685,9 @@ CREATE INDEX idx_query_logs_created ON query_logs(created_at DESC);
 ## 9. الواجهة والتجربة
 
 * **الاتجاه:** `dir="rtl"` في v1. الخصائص المنطقية وحدها، حتى يعمل `ltr` حين تُضاف الإنجليزية. محرر SQL دائماً `ltr`. الأرقام والمعرّفات والتواريخ بـ`tabular-nums`.
-* **الشبكة:** 4 أعمدة ثابتة، والبطاقات مرتبة بـ`position` وعرضها `width`.
+* **التصميم البصري:** `DESIGN.md` هو المرجع الوحيد للألوان والخطوط والمسافات والمكوّنات، والصفحة المرجعية `docs/design/dashboard-comp.html`. ما لا يرد فيه يُسأل عنه ولا يُخترع.
+* **الشبكة:** 4 أعمدة ثابتة (عمودان في الجوال)، وصفوف بارتفاع ثابت. البطاقات مرتبة بـ`position`، وتمتد `width` عموداً و`height` صفاً. البطاقة التي يزيد محتواها على ارتفاعها تمرّر داخلها.
+* **شكل اللوحة:** `layout` يختاره صاحب اللوحة من المحرر: متلاصقة (خط رفيع بين البطاقات) أو منفصلة (مسافة وإطار لكل بطاقة). العرض والارتفاع يُضبطان من المحرر بقوائم، لا بالسحب.
 * **بطاقة KPI:** عمود واحد = القيمة. عمودان (`current_value`, `previous_value`) = نسبة التغير بسهم ولون أخضر أو أحمر.
 * **FK Jump:** خلية عمودها مرتبط بجدول آخر تصير رابطاً لذلك الجدول مفلتراً على قيمتها، مع زر رجوع.
 * **الفلاتر في الرابط:** قيم الفلاتر تُكتب في URL لمشاركة اللوحة كما هي.
@@ -734,7 +762,7 @@ CREATE INDEX idx_query_logs_created ON query_logs(created_at DESC);
 4. **GA4 وMicrosoft Clarity (كل البيانات في مكان واحد):** crate جديد `bi-sync` بمهمة سحب يومية إلى قاعدة `analytics` منفصلة يكتب فيها السحب وحده، بمستخدم MySQL خاص بالكتابة. مستخدم القراءة لكل مشروع يُعطى `SELECT` عليها، والحارس يسمح لكل مشروع بقائمة قواعد إضافية. يضيف `SyncSource { Ga4, Clarity }`.
    * **Clarity:** 10 طلبات يومياً لكل مشروع، وآخر 1 إلى 3 أيام فقط. ما قبل أول سحب يضيع ولا يُسترجع.
    * **GA4:** Data API بحساب خدمة (service account)، ويمكن سحب البيانات القديمة.
-5. سحب البطاقات وترتيبها، وتصدير اللوحات بـYAML، وشاشة سجل الاستعلامات، والتقارير المجدولة.
+5. **الإصدار الثاني:** سحب البطاقات وتغيير حجمها بالفأرة (على الجوال أيضاً؛ المكتبة إن لزمت تُضاف إلى القسم 3 حينها)، وتصدير اللوحات بـYAML، وشاشة سجل الاستعلامات، والتقارير المجدولة.
 
 ---
 

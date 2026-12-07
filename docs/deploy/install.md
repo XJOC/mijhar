@@ -38,6 +38,8 @@ built without frontend/dist: only /api is served
 SALES_DB_URL=mysql://reader:كلمة-المرور@db.internal:3306/sales
 ```
 
+**اسم القاعدة في آخر الرابط إلزامي** (`/sales` أعلاه)، وهو نفسه الذي تكتبه في حقل "اسم قاعدة البيانات" للمشروع. الاستعلامات تذكر الجداول بلا اسم قاعدة (`SELECT * FROM orders`)، فتُقرأ من قاعدة الرابط. أما الحقل فيحدد الجداول التي يعرضها المستعرض، والقاعدة الوحيدة التي يقبل الخادم أن يذكرها استعلام باسمها. بلا اسم في الرابط ترد MySQL بالخطأ 1046 (`No database selected`).
+
 المستخدم `reader` له `SELECT` على قاعدة المشروع وحدها. أي تعديل على ملف البيئة يلزمه إعادة تشغيل الخادم.
 
 الملف يحوي أسراراً: لا يقرؤه إلا root ومجموعة `mijhar`.
@@ -82,6 +84,8 @@ docker run -d --name mijhar --restart unless-stopped \
 * القاعدة في الـvolume `mijhar-data`، فتبقى بعد حذف الحاوية أو تحديث الصورة.
 
 للتحقق: `curl http://127.0.0.1:8080/api/v1/health`، والسجل في `docker logs mijhar`.
+
+النسخ الاحتياطي والاستعادة في Docker: `docs/deploy/backup.md` قسم "في Docker".
 
 ## 5. أول مدير
 
