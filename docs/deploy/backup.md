@@ -89,7 +89,7 @@ DATABASE_PATH=/var/lib/mijhar/mijhar.db
    ```sh
    sudo systemctl stop mijhar
    ```
-4. انقل القاعدة الحالية جانباً مع ملفيها `-wal` و`-shm`. الخادم المتوقف قد يترك فيهما بيانات، وإن بقيا بجانب النسخة المستعادة طبّقهما SQLite عليها فتتلف:
+4. انقل القاعدة الحالية جانباً مع ملفيها `-wal` و`-shm`. الإيقاف العادي يدمجهما في القاعدة ويحذفهما، لكن توقفاً مفاجئاً (انقطاع الكهرباء أو `kill -9`) قد يتركهما وفيهما بيانات، وإن بقيا بجانب النسخة المستعادة طبّقهما SQLite عليها فتتلف:
    ```sh
    sudo install -d -o mijhar -g mijhar -m 0700 /var/lib/mijhar/old
    sudo sh -c 'mv /var/lib/mijhar/mijhar.db* /var/lib/mijhar/old/'
@@ -107,4 +107,42 @@ DATABASE_PATH=/var/lib/mijhar/mijhar.db
 8. بعد التأكد احذف القاعدة القديمة:
    ```sh
    sudo rm -r /var/lib/mijhar/old
+   ```
+
+## في Docker
+الأوامر تفترض التثبيت في `install.md` القسم 4: الحاوية `mijhar`، والصورة `mijhar`، والقاعدة في الـvolume `mijhar-data`. تعمل من أي مجلد على الجهاز المضيف، والنسخة تُحفظ فيه.
+
+### نسخة
+والحاوية تعمل:
+```sh
+docker exec mijhar mijhar backup /var/lib/mijhar/manual.db
+docker cp mijhar:/var/lib/mijhar/manual.db ./mijhar-manual.db
+docker exec mijhar rm /var/lib/mijhar/manual.db
+```
+* الأول يكتب النسخة داخل الـvolume، فهو المجلد الوحيد الذي يكتب فيه مستخدم الحاوية. يطبع المسار والحجم.
+* الثاني ينقلها إلى المجلد الحالي على المضيف بصلاحيات `0600`.
+* الثالث يحذفها من الـvolume، فلا تبقى نسخ على قرص القاعدة نفسه، ولا يرفض الأمر الأول النسخة التالية لأن الملف موجود.
+
+### الاستعادة
+1. أوقف الحاوية:
+   ```sh
+   docker stop mijhar
+   ```
+2. انسخ النسخة إلى الـvolume. `docker cp` يعمل والحاوية متوقفة:
+   ```sh
+   docker cp ./mijhar-manual.db mijhar:/var/lib/mijhar/restore.db
+   ```
+3. انقل القاعدة الحالية مع `-wal` و`-shm` إلى `old/`، وضع النسخة مكانها بمالكها وصلاحياتها، بحاوية مؤقتة من الصورة نفسها (السبب في الخطوة 4 من استعادة systemd أعلاه):
+   ```sh
+   docker run --rm --user root -v mijhar-data:/var/lib/mijhar --entrypoint sh mijhar -c \
+     'install -d -o mijhar -g mijhar -m 0700 old && mv mijhar.db* old/ && mv restore.db mijhar.db && chown mijhar:mijhar mijhar.db && chmod 0600 mijhar.db'
+   ```
+4. شغّل الحاوية وتأكد أنها ترد. آخر ما يطبعه الأمر الثاني `{"status":"ok"}`:
+   ```sh
+   docker start mijhar
+   curl -sS --retry 5 --retry-connrefused http://127.0.0.1:8080/api/v1/health
+   ```
+5. ادخل من المتصفح، ثم احذف القاعدة القديمة:
+   ```sh
+   docker run --rm --user root -v mijhar-data:/var/lib/mijhar --entrypoint rm mijhar -r /var/lib/mijhar/old
    ```

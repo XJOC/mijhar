@@ -85,6 +85,8 @@ docker run -d --name mijhar --restart unless-stopped \
 
 للتحقق: `curl http://127.0.0.1:8080/api/v1/health`، والسجل في `docker logs mijhar`.
 
+النسخ الاحتياطي والاستعادة في Docker: `docs/deploy/backup.md` قسم "في Docker".
+
 ## 5. أول مدير
 
 لا أحد يدخل حتى يضيف المدير بريده. أضف أول مدير من سطر الأوامر، بالبريد الذي سيدخل به من مزود OIDC:
