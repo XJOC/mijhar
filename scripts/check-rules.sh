@@ -11,7 +11,7 @@
 set -u
 
 # The one file allowed to print with println!: CLI output the user asked for.
-CLI_OUTPUT_FILE="crates/bi-engine/examples/metabase_risk/main.rs"
+CLI_OUTPUT_FILE="crates/bi-server/src/cli.rs"
 MAX_RUST_LINES=350
 APPROVED_DEPS="scripts/approved-deps.txt"
 
@@ -83,7 +83,8 @@ check_approved_deps() {
 }
 
 # A crate that names its own version would bypass the approved list, which is
-# checked only against [workspace.dependencies].
+# checked only against [workspace.dependencies]. A path-only dependency is a
+# crate of this repository, not an outside library.
 check_workspace_deps() {
   tracked_files 'crates/*/Cargo.toml' | while IFS= read -r f; do
     awk -v f="$f" '
@@ -103,6 +104,7 @@ check_workspace_deps() {
       in_deps && /^[[:space:]]*[A-Za-z0-9_-]+[[:space:]]*[.=]/ {
         if ($0 ~ /^[[:space:]]*[A-Za-z0-9_-]+\.workspace[[:space:]]*=[[:space:]]*true/) next
         if ($0 ~ /\{.*workspace[[:space:]]*=[[:space:]]*true.*\}/) next
+        if ($0 ~ /\{.*path[[:space:]]*=/ && $0 !~ /(version|git|registry)[[:space:]]*=/) next
         name = $0; sub(/^[[:space:]]*/, "", name); sub(/[[:space:]]*[.=].*/, "", name)
         report(FNR, name)
       }
@@ -141,10 +143,11 @@ check_engine_memory() {
 }
 
 # dbg! is left to clippy (dbg_macro = "deny"), which already covers it.
+# Examples are developer tools that print their report, like tests.
 check_print_macros() {
   tracked_files '*.rs' | while IFS= read -r f; do
     if [ "$f" = "$CLI_OUTPUT_FILE" ]; then continue; fi
-    case "/$f" in */tests/*) continue ;; esac
+    if is_test_or_example "$f"; then continue; fi
     rust_prod_lines "$f" | awk -F '\t' -v f="$f" -v cli="$CLI_OUTPUT_FILE" '
       $2 ~ /(^|[^A-Za-z0-9_])e?print(ln)?!/ {
         printf "%s:%s: print-macro: log with tracing; only %s prints CLI output\n", f, $1, cli
@@ -202,16 +205,19 @@ run_checks() {
 # A repository that passes every rule, including the cases each rule allows.
 make_fixture() {
   d=$1
-  mkdir -p "$d/scripts" "$d/frontend/src" "$d/crates/app/src" "$d/crates/bi-engine/src" "$d/docs"
+  mkdir -p "$d/scripts" "$d/frontend/src" "$d/crates/app/src" "$d/crates/app/examples" "$d/crates/bi-engine/src" \
+    "$d/docs" "$d/${CLI_OUTPUT_FILE%/*}"
   git init -q "$d"
   printf '[workspace.dependencies]\nserde = "1"\n' >"$d/Cargo.toml"
   printf '# approved\ncargo serde\nnpm react\n' >"$d/$APPROVED_DEPS"
   printf '{\n  "dependencies": {\n    "react": "^19"\n  },\n  "devDependencies": {}\n}\n' >"$d/frontend/package.json"
-  printf '[dependencies]\nserde.workspace = true\n[dev-dependencies]\nserde = { workspace = true, features = ["derive"] }\n' \
+  printf '[dependencies]\nserde.workspace = true\nbi-engine = { path = "../bi-engine" }\n[dev-dependencies]\nserde = { workspace = true, features = ["derive"] }\n' \
     >"$d/crates/app/Cargo.toml"
   printf '// Kept for the plugin API.\n#[allow(dead_code)]\nfn unused() {}\n\n#[cfg(test)]\nmod tests {\n    #[test]\n    fn prints() {\n        println!("tests may print");\n    }\n}\n' \
     >"$d/crates/app/src/lib.rs"
   printf 'pub fn run() {}\n' >"$d/crates/bi-engine/src/lib.rs"
+  printf 'fn main() {\n    println!("report");\n}\n' >"$d/crates/app/examples/report.rs"
+  printf 'pub fn done() {\n    println!("admin created");\n}\n' >"$d/$CLI_OUTPUT_FILE"
   printf '// eslint-disable-next-line no-console -- dev server output\nconsole.log(1);\n' >"$d/frontend/src/main.ts"
   printf 'KEY=\n' >"$d/.env.example"
   printf 'ملاحظات بالعربية مع English\n' >"$d/docs/notes.md"
@@ -229,7 +235,7 @@ break_rule() {
     rust-file-size) awk 'BEGIN { for (i = 0; i <= 350; i++) print "fn f" i "() {}" }' >"$d/crates/app/src/big.rs" ;;
     approved-deps-cargo) printf 'left-pad = "1"\n' >>"$d/Cargo.toml" ;;
     approved-deps-npm) printf '{\n  "devDependencies": {\n    "left-pad": "^1"\n  }\n}\n' >"$d/frontend/package.json" ;;
-    workspace-deps) printf 'rand = "0.8"\n' >>"$d/crates/app/Cargo.toml" ;;
+    workspace-deps) printf 'rand = { path = "../rand", version = "0.8" }\n' >>"$d/crates/app/Cargo.toml" ;;
     allow-reason-rust) printf 'fn a() {}\n#[allow(dead_code)]\nfn b() {}\n' >"$d/crates/app/src/other.rs" ;;
     allow-reason-eslint) printf '// eslint-disable-next-line no-console\nconsole.log(2);\n' >"$d/frontend/src/other.ts" ;;
     engine-memory-fetch) printf 'pub async fn rows() { q.fetch_all(&pool).await; }\n' >>"$d/crates/bi-engine/src/lib.rs" ;;
