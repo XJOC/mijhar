@@ -1,7 +1,8 @@
 import type { UseQueryResult } from '@tanstack/react-query';
 
 import type { QueryResult } from '../../api/types';
-import { Button } from '../../components/Button';
+import { IconButton } from '../../components/Button';
+import { Icon } from '../../components/icons';
 import { t } from '../../i18n';
 import { formatRunTime } from './runTime';
 
@@ -11,36 +12,83 @@ interface WidgetHeaderProps {
   run: UseQueryResult<QueryResult>;
   onExport: () => void;
   exporting: boolean;
+  /** Set for admins; opens the card's query beside the board. */
+  onShowSql?: (() => void) | undefined;
+  /** KPI and bar cells: the figure leads, so the time moves to the foot and the tools show on hover. */
+  compact: boolean;
+  selected: boolean;
 }
 
-/** The title, then how fresh and how complete the result is, and the buttons that run and export it. */
-export function WidgetHeader({ title, headingId, run, onExport, exporting }: WidgetHeaderProps) {
+/** When the card's result arrived, as hh:mm:ss. */
+export function Freshness({ run }: { run: UseQueryResult<QueryResult> }) {
+  if (!run.isSuccess) {
+    return null;
+  }
   return (
-    <header className="flex flex-wrap items-center justify-between gap-2">
-      <h2 id={headingId} className="font-semibold">
+    <span className="text-label whitespace-nowrap text-muted max-phone:hidden">
+      {t('widget.last_run')}{' '}
+      <time dateTime={new Date(run.dataUpdatedAt).toISOString()} dir="ltr" className="font-mono text-mono-small">
+        {formatRunTime(run.dataUpdatedAt)}
+      </time>
+    </span>
+  );
+}
+
+function Tools({ run, onExport, exporting, onShowSql, compact, selected }: Omit<WidgetHeaderProps, 'title' | 'headingId'>) {
+  // On KPI and bar cells the tools float over the title's end and fade in on
+  // hover, focus or selection; without hover, and on phones, they always show.
+  const floating = compact
+    ? `absolute end-2.5 top-3 bg-inherit ps-1.5 transition-opacity duration-150 ease-standard group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100 max-phone:opacity-100 ${selected ? 'opacity-100' : 'opacity-0'}`
+    : 'ms-auto';
+  return (
+    <div role="group" aria-label={t('widget.actions')} className={`flex items-center gap-px ${floating}`}>
+      {onShowSql !== undefined && (
+        <IconButton
+          size="card"
+          label={t('widget.show_sql')}
+          aria-pressed={selected}
+          onClick={onShowSql}
+          className={selected ? 'bg-accent-wash text-accent-text' : ''}
+        >
+          <Icon name="sql" size={15} />
+        </IconButton>
+      )}
+      <IconButton
+        size="card"
+        label={run.isRefetching ? t('widget.refreshing') : t('widget.refresh')}
+        onClick={() => void run.refetch()}
+        disabled={run.isFetching}
+      >
+        <Icon name="refresh" size={15} className={run.isRefetching ? 'animate-spin' : ''} />
+      </IconButton>
+      <IconButton size="card" label={exporting ? t('widget.exporting') : t('widget.export_csv')} onClick={onExport} disabled={exporting}>
+        <Icon name="download" size={15} />
+      </IconButton>
+    </div>
+  );
+}
+
+/** The title, how fresh and complete the result is, and the card's actions. */
+export function WidgetHeader({ title, headingId, ...tools }: WidgetHeaderProps) {
+  return (
+    <header className="flex min-h-7 items-center gap-2">
+      <h2
+        id={headingId}
+        title={title}
+        className={`min-w-0 shrink truncate text-title-card ${tools.compact ? 'font-medium text-ink-2' : 'font-semibold'}`}
+      >
         {title}
       </h2>
-      <div className="flex flex-wrap items-center gap-2 text-label-small text-muted">
-        {run.data?.truncated === true && (
-          <span title={t('table.truncated')} className="rounded border border-down px-1 text-down">
-            {t('widget.truncated')}
-          </span>
-        )}
-        {run.isSuccess && (
-          <span>
-            {t('widget.last_run')}{' '}
-            <time dateTime={new Date(run.dataUpdatedAt).toISOString()} dir="ltr" className="tabular-nums">
-              {formatRunTime(run.dataUpdatedAt)}
-            </time>
-          </span>
-        )}
-        <Button onClick={() => void run.refetch()} disabled={run.isFetching}>
-          {run.isRefetching ? t('widget.refreshing') : t('widget.refresh')}
-        </Button>
-        <Button onClick={onExport} disabled={exporting}>
-          {exporting ? t('widget.exporting') : t('widget.export_csv')}
-        </Button>
-      </div>
+      {tools.run.data?.truncated === true && (
+        <span
+          title={t('table.truncated')}
+          className="inline-flex h-5.5 shrink-0 items-center rounded-sm border border-seam-strong px-2 text-label-small text-muted"
+        >
+          {t('widget.truncated')}
+        </span>
+      )}
+      {!tools.compact && <Freshness run={tools.run} />}
+      <Tools {...tools} />
     </header>
   );
 }

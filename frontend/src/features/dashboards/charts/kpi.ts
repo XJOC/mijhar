@@ -4,6 +4,8 @@ import type { ChartProblem } from './problem';
 
 export interface Kpi {
   value: Cell;
+  /** The value compared against, when the query returns two columns. */
+  previous: Cell;
   /** Change from the previous value as a ratio (0.25 = +25%), or null when there is nothing to compare. */
   change: number | null;
 }
@@ -49,8 +51,8 @@ export function computeKpi(result: QueryResult): KpiResult {
   }
   const value = row[columns.current] ?? null;
   if (columns.previous === null) {
-    return { ok: true, kpi: { value, change: null } };
+    return { ok: true, kpi: { value, previous: null, change: null } };
   }
   const previous = row[columns.previous] ?? null;
-  return { ok: true, kpi: { value, change: changeRatio(toNumber(value), toNumber(previous)) } };
+  return { ok: true, kpi: { value, previous, change: changeRatio(toNumber(value), toNumber(previous)) } };
 }

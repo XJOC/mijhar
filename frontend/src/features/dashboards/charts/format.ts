@@ -62,9 +62,29 @@ export function formatNumber(value: number | `${number}`): string {
   return `${sign}${whole.replace(THOUSANDS, ',')}${fraction}`;
 }
 
-/** A ratio such as 0.125 as "+12.5%". */
+/** A ratio such as 0.125 as "+12.5%", and a drop with a true minus sign ("−2.3%"). */
 export function formatPercent(ratio: number): string {
-  return percentFormat.format(ratio);
+  return percentFormat.format(ratio).replace('-', '\u2212');
+}
+
+const compactFormat = new Intl.NumberFormat(NUMBER_LOCALE, { maximumFractionDigits: 1 });
+
+/**
+ * A chart axis value in Arabic units, as DESIGN.md writes them ("45 ألف"),
+ * so a tick label stays short beside the plot.
+ */
+export function formatAxisValue(value: number): string {
+  const size = Math.abs(value);
+  if (size >= 1e9) {
+    return `${compactFormat.format(value / 1e9)} ${t('unit.billion')}`;
+  }
+  if (size >= 1e6) {
+    return `${compactFormat.format(value / 1e6)} ${t('unit.million')}`;
+  }
+  if (size >= 1e3) {
+    return `${compactFormat.format(value / 1e3)} ${t('unit.thousand')}`;
+  }
+  return compactFormat.format(value);
 }
 
 /** A cell as a person reads it: numbers grouped, text as sent, NULL marked. */

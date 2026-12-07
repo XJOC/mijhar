@@ -3,5 +3,5 @@ interface EmptyStateProps {
 }
 
 export function EmptyState({ message }: EmptyStateProps) {
-  return <p className="py-6 text-center text-muted">{message}</p>;
+  return <p className="py-6 text-control text-ink-2 text-pretty">{message}</p>;
 }

@@ -29,17 +29,22 @@ describe('orderWidgets', () => {
 });
 
 describe('spanClass', () => {
-  it('spans as many columns as the width', () => {
-    expect([1, 2, 3, 4].map(spanClass)).toEqual([
-      'md:col-span-1',
-      'md:col-span-2',
-      'md:col-span-3',
-      'md:col-span-4',
+  it('spans as many of four columns as the width', () => {
+    expect([1, 2, 3, 4].map((width) => spanClass(width, 'line'))).toEqual([
+      'col-span-1 max-phone:col-span-2',
+      'col-span-2 max-phone:col-span-2',
+      'col-span-3 max-phone:col-span-2',
+      'col-span-4 max-phone:col-span-2',
     ]);
   });
 
+  it('keeps a one-wide KPI at one of two columns on phones', () => {
+    expect(spanClass(1, 'kpi')).toBe('col-span-1 max-phone:col-span-1');
+    expect(spanClass(2, 'kpi')).toBe('col-span-2 max-phone:col-span-2');
+  });
+
   it('clamps a width outside 1..4', () => {
-    expect(spanClass(0)).toBe('md:col-span-1');
-    expect(spanClass(9)).toBe('md:col-span-4');
+    expect(spanClass(0, 'table')).toBe('col-span-1 max-phone:col-span-2');
+    expect(spanClass(9, 'table')).toBe('col-span-4 max-phone:col-span-2');
   });
 });

@@ -1,8 +1,11 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 
 import type { DashboardFilter } from '../../api/types';
-import { Checkbox, Field, inputClass } from '../../components/form';
-import { t } from '../../i18n';
+import { Checkbox } from '../../components/form';
+import { Icon } from '../../components/icons';
+import { Popover } from '../../components/Popover';
+import { plural, t } from '../../i18n';
+import { formatNumber } from './charts/format';
 import { splitValues } from './filters';
 
 interface FilterFieldProps {
@@ -11,9 +14,30 @@ interface FilterFieldProps {
   onChange: (value: string[]) => void;
 }
 
+// DESIGN.md, Filter select: a 36px panel chip, the muted field name, then the value.
+const CHIP =
+  'relative flex h-9 min-w-0 items-center gap-1.5 rounded-md border border-seam bg-panel ps-2.75 pe-2.25 text-control whitespace-nowrap max-phone:flex-1';
+const BARE_CONTROL = 'min-w-0 flex-1 bg-transparent text-ink outline-none placeholder:text-muted';
+
 // Numbers and dates read left to right even on an Arabic page.
 function inputDir(filter: DashboardFilter): 'ltr' | undefined {
   return filter.kind === 'text' ? undefined : 'ltr';
+}
+
+function Chip({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <label className={`${CHIP} focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent`}>
+      <span className="text-muted">{label}</span>
+      {children}
+    </label>
+  );
+}
+
+function choiceSummary(value: string[]): string {
+  if (value.length === 0) {
+    return t('filters.all');
+  }
+  return value.length === 1 ? (value[0] ?? '') : plural('filters.picked', value.length, formatNumber(value.length));
 }
 
 function ChoiceList({ filter, value, onChange }: FilterFieldProps) {
@@ -28,41 +52,45 @@ function ChoiceList({ filter, value, onChange }: FilterFieldProps) {
     onChange(filter.allowed_values.filter((allowed) => picked.has(allowed)));
   }
   return (
-    <fieldset className="flex flex-col gap-1">
-      <legend className="mb-1 text-control font-medium">{filter.label}</legend>
-      <div className="flex flex-wrap gap-x-4 gap-y-1">
-        {filter.allowed_values.map((choice) => (
-          <Checkbox
-            key={choice}
-            label={choice}
-            checked={value.includes(choice)}
-            onChange={(checked) => toggle(choice, checked)}
-          />
-        ))}
-      </div>
-    </fieldset>
+    <Popover
+      triggerClassName={`${CHIP} hover:bg-panel-2`}
+      trigger={
+        <>
+          <span className="text-muted">{filter.label}</span>
+          <span className="truncate">{choiceSummary(value)}</span>
+          <Icon name="chevronDown" size={14} className="ms-auto text-muted" />
+        </>
+      }
+    >
+      {() => (
+        <fieldset className="flex flex-col gap-1 px-2 py-1.5">
+          <legend className="sr-only">{filter.label}</legend>
+          {filter.allowed_values.map((choice) => (
+            <Checkbox key={choice} label={choice} checked={value.includes(choice)} onChange={(checked) => toggle(choice, checked)} />
+          ))}
+        </fieldset>
+      )}
+    </Popover>
   );
 }
 
 function ChoiceSelect({ filter, value, onChange }: FilterFieldProps) {
   return (
-    <Field label={filter.label}>
-      {(props) => (
-        <select
-          {...props}
-          value={value[0] ?? ''}
-          onChange={(event) => onChange(event.target.value === '' ? [] : [event.target.value])}
-          className={inputClass}
-        >
-          <option value="">{t('filters.no_value')}</option>
-          {filter.allowed_values.map((choice) => (
-            <option key={choice} value={choice}>
-              {choice}
-            </option>
-          ))}
-        </select>
-      )}
-    </Field>
+    <Chip label={filter.label}>
+      <select
+        value={value[0] ?? ''}
+        onChange={(event) => onChange(event.target.value === '' ? [] : [event.target.value])}
+        className={`${BARE_CONTROL} cursor-pointer appearance-none pe-5`}
+      >
+        <option value="">{t('filters.all')}</option>
+        {filter.allowed_values.map((choice) => (
+          <option key={choice} value={choice}>
+            {choice}
+          </option>
+        ))}
+      </select>
+      <Icon name="chevronDown" size={14} className="pointer-events-none absolute end-2.25 text-muted" />
+    </Chip>
   );
 }
 
@@ -71,37 +99,32 @@ function ListInput({ filter, value, onChange }: FilterFieldProps) {
   // The raw text is kept so a trailing comma survives while the user types.
   const [text, setText] = useState(value.join(', '));
   return (
-    <Field label={filter.label} hint={t('filters.list_hint')}>
-      {(props) => (
-        <input
-          {...props}
-          dir={inputDir(filter)}
-          value={text}
-          onChange={(event) => {
-            setText(event.target.value);
-            onChange(splitValues(event.target.value));
-          }}
-          className={inputClass}
-        />
-      )}
-    </Field>
+    <Chip label={filter.label}>
+      <input
+        dir={inputDir(filter)}
+        value={text}
+        placeholder={t('filters.list_hint')}
+        onChange={(event) => {
+          setText(event.target.value);
+          onChange(splitValues(event.target.value));
+        }}
+        className={`${BARE_CONTROL} w-40`}
+      />
+    </Chip>
   );
 }
 
 function SingleInput({ filter, value, onChange }: FilterFieldProps) {
   return (
-    <Field label={filter.label}>
-      {(props) => (
-        <input
-          {...props}
-          type={filter.kind}
-          dir={inputDir(filter)}
-          value={value[0] ?? ''}
-          onChange={(event) => onChange([event.target.value])}
-          className={inputClass}
-        />
-      )}
-    </Field>
+    <Chip label={filter.label}>
+      <input
+        type={filter.kind}
+        dir={inputDir(filter)}
+        value={value[0] ?? ''}
+        onChange={(event) => onChange([event.target.value])}
+        className={`${BARE_CONTROL} w-36 ${filter.kind === 'text' ? '' : 'font-mono text-figure'}`}
+      />
+    </Chip>
   );
 }
 

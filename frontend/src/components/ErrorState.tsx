@@ -1,23 +1,36 @@
+import { ApiError } from '../api/client';
 import { canRetry, errorMessage } from '../api/errors';
 import { t } from '../i18n';
+import { Button } from './Button';
 
 interface ErrorStateProps {
   error: unknown;
   onRetry: () => void;
 }
 
+/** The machine code of a failed request, shown beside the Arabic cause so support can trace it. */
+export function ErrorCode({ error }: { error: unknown }) {
+  if (!(error instanceof ApiError) || error.code === null) {
+    return null;
+  }
+  return (
+    <span className="mt-1 block text-label-small text-muted">
+      {t('state.error_code')} <span dir="ltr" className="font-mono">{error.code}</span>
+    </span>
+  );
+}
+
 export function ErrorState({ error, onRetry }: ErrorStateProps) {
   return (
-    <div role="alert" className="flex flex-wrap items-center gap-3 py-4">
-      <span className="text-down">{errorMessage(error)}</span>
+    <div role="alert" className="flex flex-col gap-3 py-4">
+      <p className="text-control text-ink-2 text-pretty">
+        {errorMessage(error)}
+        <ErrorCode error={error} />
+      </p>
       {canRetry(error) && (
-        <button
-          type="button"
-          onClick={onRetry}
-          className="rounded border border-seam bg-panel px-3 py-1 text-control"
-        >
-          {t('action.retry')}
-        </button>
+        <div>
+          <Button onClick={onRetry}>{t('action.retry')}</Button>
+        </div>
       )}
     </div>
   );

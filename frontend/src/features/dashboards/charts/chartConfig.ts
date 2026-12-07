@@ -1,29 +1,33 @@
-import type { ChartConfiguration, ChartDataset } from 'chart.js';
+import type { ChartConfiguration, ChartDataset, Plugin } from 'chart.js';
 
 import type { ChartData, PlotType, Series } from './chartData';
-import { NUMBER_LOCALE } from './format';
+import { formatAxisValue, NUMBER_LOCALE } from './format';
 import { seriesColors, sliceColors, type Palette } from './palette';
 
-/** Colors and font read from tokens.css by the component, so this module stays free of the DOM. */
+/** Colors and fonts read from tokens.css by the component, so this module stays free of the DOM. */
 export interface ChartTheme extends Palette {
-  /** Axis labels and legend text. */
+  /** Axis labels and the tooltip title: the muted text colour. */
   text: string;
+  /** Tooltip values. */
+  ink: string;
   grid: string;
+  /** The x axis line, the crosshair and the tooltip border: the strong seam. */
+  baseline: string;
+  /** The tooltip fill: the raised panel. */
+  tooltip: string;
   font: string;
+  mono: string;
+  /** The label-small size in pixels, with the face's optical factor applied. */
+  fontSize: number;
 }
 
+/** The direction of the page's text. Plots always run left to right; only their text follows this. */
 export type Direction = 'rtl' | 'ltr';
 
 type AxisType = 'line' | 'bar';
 
 // Area fill is the series color at 20% opacity, as #rrggbbaa.
 const AREA_ALPHA = '33';
-
-/**
- * Past this many points a line's dots merge into a thick band, so only the
- * line is drawn and the tooltip follows the pointer's position instead.
- */
-export const MAX_POINTS_WITH_DOTS = 50;
 
 // Room between x labels once Chart.js starts skipping them, in pixels.
 const LINE_LABEL_GAP = 16;
@@ -39,91 +43,117 @@ export function withAlpha(color: string, alpha: string): string {
   return /^#[0-9a-f]{6}$/i.test(color) ? `${color}${alpha}` : color;
 }
 
-function axisDataset(series: Series, color: string, type: PlotType): ChartDataset<AxisType> {
-  if (type === 'bar') {
-    return { type: 'bar', label: series.name, data: series.values, backgroundColor: color };
-  }
+/** The 1px vertical line under the pointer on line and area charts (DESIGN.md, Line chart). */
+function crosshair(color: string): Plugin<AxisType> {
+  return {
+    id: 'crosshair',
+    afterDatasetsDraw(chart) {
+      const active = chart.tooltip?.getActiveElements()[0];
+      if (active === undefined) {
+        return;
+      }
+      const { ctx, chartArea } = chart;
+      const x = Math.round(active.element.x) + 0.5;
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(x, chartArea.top);
+      ctx.lineTo(x, chartArea.bottom);
+      ctx.stroke();
+      ctx.restore();
+    },
+  };
+}
+
+function lineDataset(series: Series, color: string, primary: boolean, type: PlotType, theme: ChartTheme): ChartDataset<'line'> {
   return {
     type: 'line',
     label: series.name,
     data: series.values,
     borderColor: color,
+    borderWidth: primary ? 2 : 1.5,
     backgroundColor: type === 'area' ? withAlpha(color, AREA_ALPHA) : color,
     fill: type === 'area' ? 'origin' : false,
+    pointRadius: 0,
+    pointHoverRadius: 4.5,
+    pointHoverBorderWidth: 2,
+    pointHoverBackgroundColor: color,
+    pointHoverBorderColor: theme.panel,
   };
 }
 
-function sharedPlugins(theme: ChartTheme, dir: Direction, showLegend: boolean) {
-  const font = { family: theme.font };
+function barDataset(series: Series, color: string): ChartDataset<'bar'> {
   return {
-    legend: {
-      display: showLegend,
-      position: 'bottom' as const,
-      rtl: dir === 'rtl',
-      textDirection: dir,
-      labels: { color: theme.text, font },
-    },
-    tooltip: { rtl: dir === 'rtl', textDirection: dir, titleFont: font, bodyFont: font },
+    type: 'bar',
+    label: series.name,
+    data: series.values,
+    backgroundColor: color,
+    // Square at the baseline, 3px round at the value end.
+    borderRadius: 3,
+    borderSkipped: 'start',
+    maxBarThickness: 28,
   };
 }
 
-// A line's x axis reads as one run, so its labels are thinned instead of tilted.
-function lineOptions(pointCount: number) {
-  const xTicks = { maxRotation: 0, autoSkipPadding: LINE_LABEL_GAP };
-  if (pointCount <= MAX_POINTS_WITH_DOTS) {
-    return { xTicks, dense: {} };
-  }
+function tooltip(theme: ChartTheme, dir: Direction) {
   return {
-    xTicks,
-    dense: { elements: { point: { radius: 0 } }, interaction: { mode: 'index' as const, intersect: false } },
-  };
-}
-
-/**
- * The first category sits where reading starts: on the right in rtl. The data
- * is reversed rather than the axis, because Chart.js sizes the room for edge
- * labels from the first tick's side, and on a reversed axis it left none on
- * the left, which cut the label there.
- */
-function inReadingOrder(data: ChartData, dir: Direction): ChartData {
-  if (dir === 'ltr') {
-    return data;
-  }
-  return {
-    labels: [...data.labels].reverse(),
-    series: data.series.map((series) => ({ ...series, values: [...series.values].reverse() })),
+    rtl: dir === 'rtl',
+    textDirection: dir,
+    backgroundColor: theme.tooltip,
+    borderColor: theme.baseline,
+    borderWidth: 1,
+    cornerRadius: 6,
+    padding: { x: 11, y: 9 },
+    caretSize: 0,
+    titleColor: theme.text,
+    bodyColor: theme.ink,
+    titleFont: { family: theme.font, size: theme.fontSize, weight: 'normal' as const },
+    bodyFont: { family: theme.mono, size: 13 },
+    boxWidth: 10,
+    boxHeight: 3,
+    boxPadding: 6,
   };
 }
 
 function axisConfig(data: ChartData, type: PlotType, theme: ChartTheme, dir: Direction): ChartConfiguration<AxisType> {
-  const ticks = { color: theme.text, font: { family: theme.font } };
-  const grid = { color: theme.grid };
-  const line = type === 'bar' ? { xTicks: {}, dense: {} } : lineOptions(data.labels.length);
-  const ordered = inReadingOrder(data, dir);
+  const font = { family: theme.font, size: theme.fontSize };
   const colors = seriesColors(theme, data.series.length);
+  const xTicks = type === 'bar' ? {} : { maxRotation: 0, autoSkipPadding: LINE_LABEL_GAP };
+  const datasets = data.series.map((series, index): ChartDataset<AxisType> => {
+    const color = colors[index] ?? theme.accent;
+    return type === 'bar' ? barDataset(series, color) : lineDataset(series, color, index === 0, type, theme);
+  });
   return {
     type: type === 'bar' ? 'bar' : 'line',
-    data: {
-      labels: ordered.labels,
-      datasets: ordered.series.map((series, index) => axisDataset(series, colors[index] ?? theme.accent, type)),
-    },
+    data: { labels: data.labels, datasets },
     options: {
       responsive: true,
       maintainAspectRatio: false,
       locale: NUMBER_LOCALE,
-      plugins: sharedPlugins(theme, dir, data.series.length > 1),
-      ...line.dense,
+      // The tooltip picks the point under the pointer's x, so a thin line is easy to read.
+      interaction: { mode: 'index', intersect: false },
+      // The legend is drawn above the plot by the card, in the page's own text.
+      plugins: { legend: { display: false }, tooltip: tooltip(theme, dir) },
       scales: {
-        x: { ticks: { ...ticks, ...line.xTicks }, grid },
+        x: { ticks: { color: theme.text, font, ...xTicks }, grid: { display: false }, border: { color: theme.baseline } },
         // Bars and filled areas are read against zero; a line is read by its shape.
-        y: { position: dir === 'rtl' ? 'right' : 'left', beginAtZero: type !== 'line', ticks, grid },
+        y: {
+          position: 'left',
+          beginAtZero: type !== 'line',
+          ticks: { color: theme.text, font, callback: (value) => formatAxisValue(Number(value)) },
+          grid: { color: theme.grid },
+          border: { display: false },
+        },
       },
     },
+    plugins: type === 'bar' ? [] : [crosshair(theme.baseline)],
   };
 }
 
 function pieConfig(data: ChartData, theme: ChartTheme, dir: Direction): ChartConfiguration<'pie'> {
   const series = data.series[0];
+  const font = { family: theme.font, size: theme.fontSize };
   return {
     type: 'pie',
     data: {
@@ -135,6 +165,7 @@ function pieConfig(data: ChartData, theme: ChartTheme, dir: Direction): ChartCon
           data: (series?.values ?? []).map((value) => value ?? 0),
           backgroundColor: sliceColors(theme, data.labels.length),
           borderColor: theme.panel,
+          borderWidth: 2,
         },
       ],
     },
@@ -142,7 +173,15 @@ function pieConfig(data: ChartData, theme: ChartTheme, dir: Direction): ChartCon
       responsive: true,
       maintainAspectRatio: false,
       locale: NUMBER_LOCALE,
-      plugins: sharedPlugins(theme, dir, true),
+      plugins: {
+        legend: {
+          position: 'bottom',
+          rtl: dir === 'rtl',
+          textDirection: dir,
+          labels: { color: theme.text, font, boxWidth: 10, boxHeight: 10, useBorderRadius: true, borderRadius: 2 },
+        },
+        tooltip: tooltip(theme, dir),
+      },
     },
   };
 }

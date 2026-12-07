@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 
 import { t } from '../../../i18n';
-import { formatCell, formatNumber, formatPercent, isDecimalText, isNumericCell, toNumber } from './format';
+import { formatAxisValue, formatCell, formatNumber, formatPercent, isDecimalText, isNumericCell, toNumber } from './format';
 
 test('toNumber keeps numbers and reads numbers sent as text', () => {
   expect(toNumber(42)).toBe(42);
@@ -64,7 +64,7 @@ test('formatNumber keeps every digit of decimal text, trailing zeros included', 
 
 test('formatPercent signs the change', () => {
   expect(formatPercent(0.125)).toBe('+12.5%');
-  expect(formatPercent(-0.2)).toBe('-20%');
+  expect(formatPercent(-0.2)).toBe('\u221220%');
   expect(formatPercent(0)).toBe('0%');
 });
 
@@ -75,4 +75,17 @@ test('formatCell marks NULL and leaves text that is not a number as sent', () =>
   expect(formatCell('47.10')).toBe('47.10');
   expect(formatCell('0501234567')).toBe('0501234567');
   expect(formatCell(false)).toBe('false');
+});
+
+test('a drop takes a true minus sign', () => {
+  expect(formatPercent(-0.023)).toBe('\u22122.3%');
+  expect(formatPercent(0.124)).toBe('+12.4%');
+});
+
+test('axis values shorten to Arabic units', () => {
+  expect(formatAxisValue(45000)).toBe(`45 ${t('unit.thousand')}`);
+  expect(formatAxisValue(1250000)).toBe(`1.3 ${t('unit.million')}`);
+  expect(formatAxisValue(-2000)).toBe(`-2 ${t('unit.thousand')}`);
+  expect(formatAxisValue(800)).toBe('800');
+  expect(formatAxisValue(0.25)).toBe('0.3');
 });

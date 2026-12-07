@@ -2,49 +2,53 @@ import { useMemo } from 'react';
 import { useParams, useSearchParams } from 'react-router';
 
 import type { DashboardView, FilterValues } from '../../api/types';
-import { Breadcrumbs } from '../../components/Breadcrumbs';
 import { EmptyState } from '../../components/EmptyState';
 import { QueryView } from '../../components/QueryView';
 import { Skeleton } from '../../components/Skeleton';
 import { t } from '../../i18n';
-import { useDashboardCrumbs } from '../workspace/useDashboardCrumbs';
+import { DashboardHeader } from './DashboardHeader';
 import { FilterBar } from './FilterBar';
 import { readFilterValues, writeFilterValues } from './filters';
-import { GRID_CLASS, orderWidgets } from './grid';
+import { BOARD_CLASS, orderWidgets } from './grid';
 import { useDashboard } from './useDashboard';
 import { WidgetCard } from './WidgetCard';
+
+function hasValues(values: FilterValues): boolean {
+  return Object.values(values).some((list) => list.length > 0);
+}
 
 function DashboardContent({ dashboard }: { dashboard: DashboardView }) {
   const widgets = useMemo(() => orderWidgets(dashboard.widgets), [dashboard.widgets]);
   // The URL holds the applied values, so a copied link opens the dashboard as it was seen.
   const [params, setParams] = useSearchParams();
   const applied = useMemo(() => readFilterValues(dashboard.filters, params), [dashboard.filters, params]);
-  const crumbs = useDashboardCrumbs(dashboard.id);
+  // The server sends each card's SQL to admins only, so its presence says who may edit.
+  const canEdit = dashboard.widgets.some((widget) => widget.sql_query !== undefined);
 
   function apply(values: FilterValues) {
     setParams(writeFilterValues(dashboard.filters, values, params));
   }
+  const actions = { onClearFilters: hasValues(applied) ? () => apply({}) : undefined };
 
   return (
-    <div className="flex flex-col gap-4">
-      <header className="flex flex-col gap-1">
-        <Breadcrumbs items={crumbs} />
-        <h1 className="text-headline font-semibold">{dashboard.title}</h1>
-        {dashboard.description !== '' && <p className="text-muted">{dashboard.description}</p>}
-      </header>
-      {dashboard.filters.length > 0 && (
+    <div className="h-full overflow-auto px-6 pt-4.5 pb-6 max-phone:h-auto max-phone:overflow-visible max-phone:px-3.5 max-phone:pt-3.5">
+      <DashboardHeader dashboard={dashboard} canEdit={canEdit} />
+      {dashboard.filters.length > 0 ? (
         // Keyed by the URL, so going back or forward restarts the draft from the values in it.
         <FilterBar key={params.toString()} filters={dashboard.filters} applied={applied} onApply={apply} />
+      ) : (
+        <div className="h-4.5" />
       )}
       {widgets.length === 0 ? (
         <EmptyState message={t('dashboard.no_widgets')} />
       ) : (
-        <div className={GRID_CLASS}>
+        <div className={`${BOARD_CLASS} gap-px overflow-hidden rounded-md border border-seam bg-panel`}>
           {widgets.map((widget) => (
-            <WidgetCard key={widget.id} widget={widget} filters={applied} />
+            <WidgetCard key={widget.id} widget={widget} filters={applied} actions={actions} selected={false} />
           ))}
         </div>
       )}
+      <p className="mt-3.5 text-end text-label text-muted">{t('workspace.credit')}</p>
     </div>
   );
 }

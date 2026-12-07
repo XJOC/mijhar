@@ -5,10 +5,12 @@ import { formatNumber, isNumericCell } from '../features/dashboards/charts/forma
 import { plural, t, type MessageKey } from '../i18n';
 import { rowWindow, type Viewport } from './DataTableWindow';
 import { EmptyState } from './EmptyState';
+import { Icon } from './icons';
 
-// A row with h-9 at the default font size, and the max-h-96 view. Used until
-// the first scroll measures the real ones; the overscan covers a wrong guess.
-const FIRST_GUESS: Viewport = { offset: 0, height: 384, rowHeight: 36 };
+// A row with h-11, a header with h-9, and the max-h-96 view. Used until the
+// first scroll measures the real ones; the overscan covers a wrong guess.
+const FIRST_GUESS: Viewport = { offset: 0, height: 384, rowHeight: 44 };
+const FIRST_GUESS_HEAD = 36;
 // Rows drawn beyond each edge of the view, so fast scrolling shows no blank rows.
 const OVERSCAN_ROWS = 10;
 // Every column gets the width of w-40, so widths stay put as rows scroll in and out.
@@ -23,7 +25,11 @@ interface DataTableProps {
   renderCell?: (column: string, cell: Cell) => ReactNode;
   /** Shown under the header when there are no rows. */
   emptyMessage?: MessageKey;
+  /** `card` bleeds to a board cell's edges with no frame of its own; `framed` stands alone on a page. */
+  variant?: 'card' | 'framed';
 }
+
+const FRAME = { card: '', framed: 'rounded-md border border-seam bg-panel' } as const;
 
 export interface ColumnSort {
   column: string;
@@ -45,9 +51,15 @@ function ariaSort(sort: ColumnSort | null, column: string): 'ascending' | 'desce
 function SortButton({ name, sort, onSort }: { name: string } & SortProps) {
   const order = ariaSort(sort, name);
   return (
-    <button type="button" onClick={() => onSort(name)} className="flex w-full items-center gap-1 text-start">
+    <button
+      type="button"
+      onClick={() => onSort(name)}
+      className="flex w-full items-center gap-1 text-start font-medium text-ink-2 hover:text-ink"
+    >
       <span className="truncate">{name}</span>
-      {order !== 'none' && <span aria-hidden="true">{order === 'ascending' ? '▲' : '▼'}</span>}
+      {order !== 'none' && (
+        <Icon name="chevronDown" size={12} className={order === 'ascending' ? 'rotate-180' : ''} />
+      )}
     </button>
   );
 }
@@ -59,11 +71,17 @@ function SortButton({ name, sort, onSort }: { name: string } & SortProps) {
 export function CellText({ cell }: { cell: Cell }) {
   if (cell === null) {
     return (
-      <span className="rounded bg-panel-2 px-1 font-mono text-label-small text-muted">{t('value.null')}</span>
+      <span className="rounded-sm bg-panel-2 px-1 font-mono text-mono-small text-muted">{t('value.null')}</span>
     );
   }
   // In a right-to-left page a leading minus would otherwise land after the digits.
-  return isNumericCell(cell) ? <span dir="ltr">{String(cell)}</span> : <>{String(cell)}</>;
+  return isNumericCell(cell) ? (
+    <span dir="ltr" className="font-mono text-figure">
+      {String(cell)}
+    </span>
+  ) : (
+    <>{String(cell)}</>
+  );
 }
 
 /**
@@ -82,10 +100,10 @@ function numericColumns({ columns, rows }: QueryResult): boolean[] {
   );
 }
 
-function TableFooter({ result }: DataTableProps) {
+function TableFooter({ result, variant }: Pick<DataTableProps, 'result' | 'variant'>) {
   return (
-    <p className="flex flex-wrap gap-x-3 text-label-small text-muted">
-      <span className="tabular-nums">{plural('table.rows', result.rows.length, formatNumber(result.rows.length))}</span>
+    <p className={`flex flex-wrap gap-x-3 text-label-small text-muted ${variant === 'card' ? 'px-3.5 pb-2.5' : ''}`}>
+      <span>{plural('table.rows', result.rows.length, formatNumber(result.rows.length))}</span>
       {result.truncated && <span className="text-down">{t('table.truncated')}</span>}
     </p>
   );
@@ -93,13 +111,15 @@ function TableFooter({ result }: DataTableProps) {
 
 interface TableHeadProps {
   columns: string[];
+  /** Number columns put their header at the end, over their values. */
+  numeric?: boolean[];
   rowRef: Ref<HTMLTableRowElement>;
   sorting: SortProps | null;
 }
 
-function TableHead({ columns, rowRef, sorting }: TableHeadProps) {
+function TableHead({ columns, numeric = [], rowRef, sorting }: TableHeadProps) {
   return (
-    <thead className="sticky top-0 bg-panel">
+    <thead className="sticky top-0 z-1 bg-panel">
       <tr ref={rowRef}>
         {columns.map((name, index) => (
           <th
@@ -107,7 +127,7 @@ function TableHead({ columns, rowRef, sorting }: TableHeadProps) {
             scope="col"
             title={name}
             aria-sort={sorting === null ? undefined : ariaSort(sorting.sort, name)}
-            className="h-9 w-40 truncate border-b border-seam px-3 text-start font-semibold"
+            className={`h-9 w-40 truncate border-b border-seam px-3.5 text-label font-medium text-muted ${numeric[index] === true ? 'text-end' : 'text-start'}`}
           >
             {sorting === null ? name : <SortButton name={name} {...sorting} />}
           </th>
@@ -122,16 +142,17 @@ interface EmptyTableProps {
   width: string;
   sorting: SortProps | null;
   message: MessageKey;
+  frame: string;
 }
 
 /** The header stays when there are columns, so a search with no match keeps its sort in view and undoable. */
-function EmptyTable({ columns, width, sorting, message }: EmptyTableProps) {
+function EmptyTable({ columns, width, sorting, message, frame }: EmptyTableProps) {
   if (columns.length === 0) {
     return <EmptyState message={t(message)} />;
   }
   return (
     <div className="flex flex-col gap-2">
-      <div className="overflow-auto rounded border border-seam bg-panel">
+      <div className={`overflow-auto ${frame}`}>
         <table className="min-w-full table-fixed border-separate border-spacing-0 text-control" style={{ width }}>
           <TableHead columns={columns} rowRef={null} sorting={sorting} />
         </table>
@@ -141,59 +162,66 @@ function EmptyTable({ columns, width, sorting, message }: EmptyTableProps) {
   );
 }
 
+interface TableRowsProps {
+  result: QueryResult;
+  numeric: boolean[];
+  first: number;
+  last: number;
+  rowRef: Ref<HTMLTableRowElement>;
+  renderCell: DataTableProps['renderCell'];
+}
+
+function TableRows({ result, numeric, first, last, rowRef, renderCell }: TableRowsProps) {
+  return result.rows.slice(first, last).map((row, offset) => (
+    <tr key={first + offset} ref={offset === 0 ? rowRef : undefined} className="hover:bg-panel-2">
+      {result.columns.map((name, index) => (
+        <td
+          key={index}
+          className={`h-11 truncate border-b border-grid px-3.5 ${numeric[index] === true ? 'text-end' : ''}`}
+        >
+          {renderCell === undefined ? <CellText cell={row[index] ?? null} /> : renderCell(name, row[index] ?? null)}
+        </td>
+      ))}
+    </tr>
+  ));
+}
+
 /** A query result as a table that draws only the rows in view, so 5,000 rows cost what 30 do. */
-export function DataTable({ result, sort = null, onSort, renderCell, emptyMessage = 'result.empty' }: DataTableProps) {
+export function DataTable({ result, sort = null, onSort, renderCell, emptyMessage = 'result.empty', variant = 'framed' }: DataTableProps) {
   const headRef = useRef<HTMLTableRowElement>(null);
+  const rowRef = useRef<HTMLTableRowElement>(null);
   const [viewport, setViewport] = useState(FIRST_GUESS);
   const numeric = useMemo(() => numericColumns(result), [result]);
   const sorting = onSort === undefined ? null : { sort, onSort };
   const tableWidth = `calc(var(--spacing) * ${COLUMN_SPACING * result.columns.length})`;
 
   if (result.rows.length === 0) {
-    return <EmptyTable columns={result.columns} width={tableWidth} sorting={sorting} message={emptyMessage} />;
+    return <EmptyTable columns={result.columns} width={tableWidth} sorting={sorting} message={emptyMessage} frame={FRAME[variant]} />;
   }
 
-  // Header cells have the same classes as body cells, so the header row gives
-  // the real row height at the current font size.
+  // The sticky header covers the top of the scroll area, so rows start below it.
   function onScroll(event: UIEvent<HTMLDivElement>) {
-    const rowHeight = headRef.current?.offsetHeight ?? FIRST_GUESS.rowHeight;
+    const headHeight = headRef.current?.offsetHeight ?? FIRST_GUESS_HEAD;
+    const rowHeight = rowRef.current?.offsetHeight ?? FIRST_GUESS.rowHeight;
     const view = event.currentTarget;
-    setViewport({ offset: view.scrollTop - rowHeight, height: view.clientHeight, rowHeight });
+    setViewport({ offset: view.scrollTop - headHeight, height: view.clientHeight, rowHeight });
   }
 
   const visible = rowWindow(viewport, result.rows.length, OVERSCAN_ROWS);
 
   return (
-    <div className="flex flex-col gap-2">
-      <div onScroll={onScroll} className="max-h-96 overflow-auto rounded border border-seam bg-panel">
-        <table
-          className="min-w-full table-fixed border-separate border-spacing-0 text-control tabular-nums"
-          style={{ width: tableWidth }}
-        >
-          <TableHead columns={result.columns} rowRef={headRef} sorting={sorting} />
+    <div className="flex min-h-0 flex-col gap-2">
+      <div onScroll={onScroll} className={`max-h-96 overflow-auto ${FRAME[variant]}`}>
+        <table className="min-w-full table-fixed border-separate border-spacing-0 text-control" style={{ width: tableWidth }}>
+          <TableHead columns={result.columns} numeric={numeric} rowRef={headRef} sorting={sorting} />
           <tbody>
             {visible.before > 0 && <tr aria-hidden="true" style={{ height: visible.before }} />}
-            {result.rows.slice(visible.first, visible.last).map((row, offset) => (
-              <tr key={visible.first + offset}>
-                {result.columns.map((name, index) => (
-                  <td
-                    key={index}
-                    className={`h-9 truncate border-b border-seam px-3 ${numeric[index] === true ? 'text-end' : ''}`}
-                  >
-                    {renderCell === undefined ? (
-                      <CellText cell={row[index] ?? null} />
-                    ) : (
-                      renderCell(name, row[index] ?? null)
-                    )}
-                  </td>
-                ))}
-              </tr>
-            ))}
+            <TableRows result={result} numeric={numeric} first={visible.first} last={visible.last} rowRef={rowRef} renderCell={renderCell} />
             {visible.after > 0 && <tr aria-hidden="true" style={{ height: visible.after }} />}
           </tbody>
         </table>
       </div>
-      <TableFooter result={result} />
+      <TableFooter result={result} variant={variant} />
     </div>
   );
 }

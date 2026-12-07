@@ -23,6 +23,8 @@
   --text-headline--line-height: 1.35;
   --text-title: calc(16px * var(--fs));
   --text-title--line-height: 1.6;
+  --text-title-card: calc(14px * var(--fs));
+  --text-title-card--line-height: 1.6;
   --text-body: calc(15px * var(--fs));
   --text-body--line-height: 1.6;
   --text-control: calc(14px * var(--fs));
@@ -89,6 +91,10 @@
   --color-syntax-comment: #858c96;
   /* Derived from the accent, so a client accent carries them along. */
   --color-accent-wash: color-mix(in oklab, var(--color-accent) 15%, transparent);
+  --color-accent-hover: color-mix(in oklab, var(--color-accent) 86%, var(--color-ink));
+  --color-cell-hover: color-mix(in oklab, var(--color-panel) 70%, var(--color-panel-2));
+  --color-down-line: color-mix(in oklab, var(--color-down) 60%, transparent);
+  --color-down-wash: color-mix(in oklab, var(--color-down) 12%, transparent);
   --color-scrim: rgb(0 0 0 / 0.5);
 }
 

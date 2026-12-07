@@ -37,7 +37,7 @@ interface FailureNoticeProps {
 export function FailureNotice({ message, onRetry }: FailureNoticeProps) {
   return (
     <div role="alert" className="flex flex-wrap items-center gap-3 py-4">
-      <span className="text-down">{message}</span>
+      <span className="text-control text-ink-2">{message}</span>
       <Button onClick={onRetry}>{t('action.retry')}</Button>
     </div>
   );

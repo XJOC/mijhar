@@ -1,0 +1,43 @@
+import { t } from '../../../i18n';
+import type { ChartData } from './chartData';
+import { formatNumber } from './format';
+
+// The longest bar leaves room at its end for the value (DESIGN.md, Bar list).
+const LONGEST_BAR = 76;
+
+/** One bar per row: label, accent bar, value in mono at its end, and the total below. */
+export function BarList({ data }: { data: ChartData }) {
+  const values = data.series[0]?.values ?? [];
+  const largest = Math.max(0, ...values.map((value) => value ?? 0));
+  const total = values.reduce<number>((sum, value) => sum + (value ?? 0), 0);
+  return (
+    <div className="flex flex-col">
+      <ul className="grid grid-cols-[minmax(56px,max-content)_minmax(0,1fr)] items-center gap-x-2.5 gap-y-2.75 pt-1 text-control">
+        {data.labels.map((label, index) => {
+          const value = values[index] ?? null;
+          const width = value === null || largest === 0 ? 0 : (Math.max(value, 0) / largest) * LONGEST_BAR;
+          return (
+            <li key={`${String(index)}-${label}`} className="contents">
+              <span className="max-w-40 truncate" title={label}>
+                {label}
+              </span>
+              <span className="flex items-center gap-2">
+                <span
+                  aria-hidden="true"
+                  className="h-4 shrink-0 rounded-e-[3px] bg-accent"
+                  style={{ width: `${width.toFixed(1)}%` }}
+                />
+                <span dir="ltr" className="font-mono text-figure whitespace-nowrap text-ink-2">
+                  {value === null ? t('value.null') : formatNumber(value)}
+                </span>
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="mt-3.5 border-t border-seam pt-2.5 text-label text-muted">
+        {t('chart.total')} <span className="font-mono text-figure">{formatNumber(total)}</span>
+      </p>
+    </div>
+  );
+}

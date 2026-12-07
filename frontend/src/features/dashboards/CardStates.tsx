@@ -1,0 +1,116 @@
+import type { ReactNode } from 'react';
+
+import { canRetry, errorMessage } from '../../api/errors';
+import type { ChartType } from '../../api/types';
+import { Button } from '../../components/Button';
+import { ErrorCode } from '../../components/ErrorState';
+import { SkeletonBar } from '../../components/Skeleton';
+import { t } from '../../i18n';
+
+/** What the four states need from the dashboard: how to clear the filters and how to show the SQL. */
+export interface CardActions {
+  /** Set when filters are applied; empty results then suggest clearing them. */
+  onClearFilters?: (() => void) | undefined;
+  /** Set for admins, who can see the card's query. */
+  onShowSql?: (() => void) | undefined;
+}
+
+// Non-KPI cells keep this height in the first three states, so the board does not jump.
+const STATE_BOX = 'flex min-h-72.5 flex-col justify-center';
+
+function stateBox(kind: ChartType): string {
+  return kind === 'kpi' ? 'flex flex-col' : STATE_BOX;
+}
+
+const BAR_WIDTHS = ['76%', '55%', '30%', '25%', '23%'];
+
+/** Pulsing bars in the card's own shape: a figure, a plot, or bar rows. */
+export function CardSkeleton({ kind, bars }: { kind: ChartType; bars: boolean }) {
+  let shape: ReactNode;
+  if (kind === 'kpi') {
+    shape = (
+      <>
+        <SkeletonBar className="mt-1 h-6 w-4/5" />
+        <SkeletonBar className="mt-2.5 w-2/3" />
+      </>
+    );
+  } else if (bars) {
+    shape = BAR_WIDTHS.map((width) => (
+      <span key={width} className="mt-3 grid grid-cols-[56px_1fr] items-center gap-2.5">
+        <SkeletonBar />
+        <span className="block h-4 animate-pulse rounded-sm bg-skel" style={{ width }} />
+      </span>
+    ));
+  } else {
+    shape = (
+      <>
+        <SkeletonBar className="w-2/5" />
+        <SkeletonBar className="mt-4 h-42.5" />
+        <SkeletonBar className="mt-2.5 w-7/10" />
+      </>
+    );
+  }
+  return (
+    <div role="status" aria-label={t('state.loading')} aria-busy="true" className={stateBox(kind)}>
+      {shape}
+    </div>
+  );
+}
+
+function StateMessage({ kind, children, actions }: { kind: ChartType; children: ReactNode; actions: ReactNode }) {
+  return (
+    <div className={stateBox(kind)}>
+      <p className="mt-2.5 text-control text-ink-2 text-pretty">{children}</p>
+      <div className="mt-3 flex flex-wrap gap-2">{actions}</div>
+    </div>
+  );
+}
+
+/** Why there is nothing to show, and the next step (DESIGN.md: an empty state teaches). */
+export function CardEmpty({ kind, actions }: { kind: ChartType; actions: CardActions }) {
+  const filtered = actions.onClearFilters !== undefined;
+  return (
+    <StateMessage
+      kind={kind}
+      actions={
+        <>
+          {filtered && <Button onClick={actions.onClearFilters}>{t('filters.clear')}</Button>}
+          {!filtered && kind !== 'kpi' && actions.onShowSql !== undefined && (
+            <Button onClick={actions.onShowSql}>{t('widget.show_sql')}</Button>
+          )}
+        </>
+      }
+    >
+      {filtered ? t('widget.empty_filtered') : t('widget.empty')}
+    </StateMessage>
+  );
+}
+
+/** The cause in Arabic, the machine code beside it, and a retry. */
+export function CardError({ kind, error, onRetry, actions }: { kind: ChartType; error: unknown; onRetry: () => void; actions: CardActions }) {
+  return (
+    <StateMessage
+      kind={kind}
+      actions={
+        <>
+          {canRetry(error) && <Button onClick={onRetry}>{t('action.retry')}</Button>}
+          {kind !== 'kpi' && actions.onShowSql !== undefined && (
+            <Button onClick={actions.onShowSql}>{t('widget.show_sql')}</Button>
+          )}
+        </>
+      }
+    >
+      <span role="alert">{errorMessage(error)}</span>
+      <ErrorCode error={error} />
+    </StateMessage>
+  );
+}
+
+/** A card that threw while drawing; `reset` draws it again. */
+export function CardRenderFailed({ kind, onRetry }: { kind: ChartType; onRetry: () => void }) {
+  return (
+    <StateMessage kind={kind} actions={<Button onClick={onRetry}>{t('action.retry')}</Button>}>
+      <span role="alert">{t('widget.render_failed')}</span>
+    </StateMessage>
+  );
+}

@@ -12,12 +12,17 @@ interface FilterBarProps {
   onApply: (values: FilterValues) => void;
 }
 
+function sameValues(a: FilterValues, b: FilterValues, filters: DashboardFilter[]): boolean {
+  return filters.every((filter) => (a[filter.name] ?? []).join('\u0000') === (b[filter.name] ?? []).join('\u0000'));
+}
+
 /**
  * Edits a draft of the filter values; only "apply" hands them on, so typing
  * does not run every widget on each key press.
  */
 export function FilterBar({ filters, applied, onApply }: FilterBarProps) {
   const [draft, setDraft] = useState(applied);
+  const changed = !sameValues(draft, applied, filters);
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -29,18 +34,17 @@ export function FilterBar({ filters, applied, onApply }: FilterBarProps) {
       onSubmit={handleSubmit}
       aria-label={t('filters.title')}
       noValidate
-      className="flex flex-wrap items-end gap-4 rounded border border-seam bg-panel p-4"
+      className="mt-4.5 mb-3.5 flex flex-wrap items-center gap-2 max-phone:gap-1.5"
     >
       {filters.map((filter) => (
-        <div key={filter.name} className="min-w-48">
-          <FilterField
-            filter={filter}
-            value={draft[filter.name] ?? []}
-            onChange={(value) => setDraft((current) => ({ ...current, [filter.name]: value }))}
-          />
-        </div>
+        <FilterField
+          key={filter.name}
+          filter={filter}
+          value={draft[filter.name] ?? []}
+          onChange={(value) => setDraft((current) => ({ ...current, [filter.name]: value }))}
+        />
       ))}
-      <Button type="submit" variant="primary">
+      <Button type="submit" variant={changed ? 'primary' : 'secondary'} disabled={!changed}>
         {t('filters.apply')}
       </Button>
     </form>

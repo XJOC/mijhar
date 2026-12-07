@@ -12,12 +12,12 @@ export function ChartProblemView({ problem }: ChartProblemViewProps) {
     return <EmptyState message={t('result.empty')} />;
   }
   return (
-    <p role="alert" className="py-6 text-center text-down">
+    <p role="alert" className="py-4 text-control text-ink-2 text-pretty">
       {t(problemMessage(problem))}
       {problem.kind === 'missing_column' && (
         <>
           {' '}
-          <code dir="ltr" className="font-mono">
+          <code dir="ltr" className="font-mono text-figure text-muted">
             {problem.column}
           </code>
         </>
