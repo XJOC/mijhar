@@ -2,11 +2,11 @@ import { expect, test } from 'vitest';
 
 import type { ChartData } from './chartData';
 import { chartConfig, withAlpha, type ChartTheme } from './chartConfig';
-import { sliceColors } from './palette';
 
 const theme: ChartTheme = {
   accent: '#111111',
   prev: '#222222',
+  slots: ['#a1a1a1', '#a2a2a2', '#a3a3a3', '#a4a4a4', '#a5a5a5'],
   panel: '#ffffff',
   text: '#333333',
   grid: '#444444',
@@ -25,20 +25,21 @@ const data: ChartData = {
     { name: 'y', values: [4, 5, 6], money: false },
     { name: 'z', values: [7, 8, 9], money: false },
   ],
+  other: false,
 };
 
-test('two series are the accent and the previous period', () => {
-  const two = { labels: data.labels, series: data.series.slice(0, 2) };
+test('two series take the first two palette slots', () => {
+  const two = { ...data, series: data.series.slice(0, 2) };
   const config = chartConfig(two, 'bar', theme, 'ltr', noTip);
   expect(config.type).toBe('bar');
-  expect(config.data.datasets.map((dataset) => dataset.backgroundColor)).toEqual(['#111111', '#222222']);
+  expect(config.data.datasets.map((dataset) => dataset.backgroundColor)).toEqual(['#a1a1a1', '#a2a2a2']);
   expect(config.data.datasets[0]?.data).toEqual([1, null, 3]);
 });
 
 test('area is a filled line and line is not filled', () => {
   const area = chartConfig(data, 'area', theme, 'ltr', noTip);
   expect(area.type).toBe('line');
-  expect(area.data.datasets[0]).toMatchObject({ fill: 'origin', borderColor: '#111111', backgroundColor: '#11111133' });
+  expect(area.data.datasets[0]).toMatchObject({ fill: 'origin', borderColor: '#a1a1a1', backgroundColor: '#a1a1a133' });
   expect(chartConfig(data, 'line', theme, 'ltr', noTip).data.datasets[0]).toMatchObject({ fill: false });
 });
 
@@ -57,18 +58,21 @@ test('axis charts leave the legend to the card', () => {
   expect(chartConfig(data, 'bar', theme, 'rtl', noTip).options?.plugins?.legend?.display).toBe(false);
 });
 
-test('the first line is the 2px primary series and the rest are 1.5px', () => {
-  const two = chartConfig({ labels: data.labels, series: data.series.slice(0, 2) }, 'line', theme, 'ltr', noTip);
-  expect(two.data.datasets.map((dataset) => dataset.borderWidth)).toEqual([2, 1.5]);
+test('a value line is 2px and the previous period is a 1.5px prev line', () => {
+  const series = [data.series[0], { name: 'previous_value', values: [1, 2, 3], money: false }].filter((one) => one !== undefined);
+  const config = chartConfig({ ...data, series }, 'line', theme, 'ltr', noTip);
+  expect(config.data.datasets.map((dataset) => dataset.borderWidth)).toEqual([2, 1.5]);
+  expect(config.data.datasets.map((dataset) => dataset.borderColor)).toEqual(['#111111', '#222222']);
 });
 
 test('pie colors each slice and turns NULL into an empty slice', () => {
-  const pie = chartConfig({ labels: ['a', 'b', 'c'], series: [{ name: 'x', values: [1, null, 3], money: false }] }, 'pie', theme, 'rtl', noTip);
+  const slices = { labels: ['a', 'b', 'c'], series: [{ name: 'x', values: [1, null, 3], money: false }], other: false };
+  const pie = chartConfig(slices, 'pie', theme, 'rtl', noTip);
   expect(pie.type).toBe('pie');
   expect(pie.data.datasets).toHaveLength(1);
   expect(pie.data.datasets[0]).toMatchObject({
     data: [1, 0, 3],
-    backgroundColor: sliceColors(theme, 3),
+    backgroundColor: ['#a1a1a1', '#a2a2a2', '#a3a3a3'],
     borderColor: '#ffffff',
   });
 });
@@ -83,6 +87,7 @@ function points(count: number): ChartData {
   return {
     labels: Array.from({ length: count }, (_, index) => String(index)),
     series: [{ name: 'x', values: Array.from({ length: count }, (_, index) => index), money: false }],
+    other: false,
   };
 }
 

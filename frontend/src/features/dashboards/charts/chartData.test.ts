@@ -19,7 +19,7 @@ const sales = result(
 test('one series', () => {
   expect(toChartData(sales, { x: 'month', y: ['orders'], money: [] }, 'bar')).toEqual({
     ok: true,
-    data: { labels: ['2024-01', '2024-02'], series: [{ name: 'orders', values: [10, 12], money: false }] },
+    data: { labels: ['2024-01', '2024-02'], series: [{ name: 'orders', values: [10, 12], money: false }], other: false },
   });
 });
 
@@ -32,6 +32,7 @@ test('several series in the order of y, numbers sent as text converted', () => {
         { name: 'revenue', values: [1500.5, 1800], money: false },
         { name: 'orders', values: [10, 12], money: false },
       ],
+      other: false,
     },
   });
 });
@@ -47,7 +48,7 @@ test('NULL values leave gaps and a NULL label is marked', () => {
   );
   expect(toChartData(withNulls, { x: 'day', y: ['n'], money: [] }, 'area')).toEqual({
     ok: true,
-    data: { labels: [t('value.null'), '2024-01-02', '2024-01-03'], series: [{ name: 'n', values: [3, null, null], money: false }] },
+    data: { labels: [t('value.null'), '2024-01-02', '2024-01-03'], series: [{ name: 'n', values: [3, null, null], money: false }], other: false },
   });
 });
 
@@ -91,7 +92,7 @@ test('an empty result is empty once the configuration is valid', () => {
 test('pie takes one value column', () => {
   expect(toChartData(sales, { x: 'month', y: ['orders'], money: [] }, 'pie')).toEqual({
     ok: true,
-    data: { labels: ['2024-01', '2024-02'], series: [{ name: 'orders', values: [10, 12], money: false }] },
+    data: { labels: ['2024-01', '2024-02'], series: [{ name: 'orders', values: [10, 12], money: false }], other: false },
   });
   expect(toChartData(sales, { x: 'month', y: ['orders', 'revenue'], money: [] }, 'pie')).toEqual({
     ok: false,
@@ -106,11 +107,49 @@ test('DECIMAL values sent as text draw the same values as numbers', () => {
   expect(toChartData(asText, visual, 'bar')).toEqual(toChartData(asNumbers, visual, 'bar'));
   expect(toChartData(asText, visual, 'line')).toEqual({
     ok: true,
-    data: { labels: ['a', 'b', 'c', 'd'], series: [{ name: 'price', values: [47.1, 0, -0.5, 1234567.89], money: false }] },
+    data: { labels: ['a', 'b', 'c', 'd'], series: [{ name: 'price', values: [47.1, 0, -0.5, 1234567.89], money: false }], other: false },
   });
 });
 
 test('a value column listed in money is a series of amounts', () => {
   const built = toChartData(sales, { x: 'month', y: ['orders', 'revenue'], money: ['revenue'] }, 'line');
   expect(built.ok && built.data.series.map((series) => series.money)).toEqual([false, true]);
+});
+
+test('a sixth value series and beyond fold into one "other" series with their sum', () => {
+  const wide = result(
+    ['day', 's1', 's2', 's3', 's4', 's5', 's6', 's7', 'previous_value'],
+    [
+      ['d1', 1, 2, 3, 4, 5, 6, 7, 9],
+      ['d2', 1, 2, 3, 4, 5, null, null, 9],
+    ],
+  );
+  const y = ['s1', 's2', 's3', 's4', 's5', 's6', 's7', 'previous_value'];
+  const built = toChartData(wide, { x: 'day', y, money: ['s6', 's7'] }, 'line');
+  expect(built.ok).toBe(true);
+  if (built.ok) {
+    expect(built.data.other).toBe(true);
+    expect(built.data.series.map((series) => series.name)).toEqual(['s1', 's2', 's3', 's4', 's5', 'previous_value', t('chart.other')]);
+    expect(built.data.series.at(-1)).toEqual({ name: t('chart.other'), values: [13, null], money: true });
+  }
+});
+
+test('five series stay as they are', () => {
+  const five = result(['day', 'a', 'b', 'c', 'd', 'e'], [['d1', 1, 2, 3, 4, 5]]);
+  const built = toChartData(five, { x: 'day', y: ['a', 'b', 'c', 'd', 'e'], money: [] }, 'bar');
+  expect(built.ok && built.data).toMatchObject({ other: false });
+  expect(built.ok && built.data.series).toHaveLength(5);
+});
+
+test('a pie with more than five slices folds the rest into one "other" slice', () => {
+  const cities = result(
+    ['city', 'n'],
+    ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((city, index) => [city, index + 1]),
+  );
+  const built = toChartData(cities, { x: 'city', y: ['n'], money: [] }, 'pie');
+  expect(built.ok && built.data).toEqual({
+    labels: ['a', 'b', 'c', 'd', 'e', t('chart.other')],
+    series: [{ name: 'n', values: [1, 2, 3, 4, 5, 13], money: false }],
+    other: true,
+  });
 });

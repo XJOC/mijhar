@@ -1,6 +1,7 @@
 import type { Cell, ChartType, QueryResult, VisualConfig } from '../../../api/types';
 import { t } from '../../../i18n';
 import { toNumber } from './format';
+import { isComparison } from './palette';
 import type { ChartProblem } from './problem';
 
 /** The chart types drawn on a canvas; KPI and table have their own components. */
@@ -17,7 +18,12 @@ export interface Series {
 export interface ChartData {
   labels: string[];
   series: Series[];
+  /** The last series (the last slice in a pie) is "أخرى", the sum of those past the palette. */
+  other: boolean;
 }
+
+// DESIGN.md, Chart Palette: five slots; a sixth series and beyond fold into one.
+const PALETTE_SLOTS = 5;
 
 export type ChartDataResult = { ok: true; data: ChartData } | { ok: false; problem: ChartProblem };
 
@@ -58,5 +64,43 @@ export function toChartData(result: QueryResult, visual: VisualConfig, type: Plo
     values: columnValues(result, result.columns.indexOf(name)).map(toNumber),
     money: visual.money.includes(name),
   }));
-  return { ok: true, data: { labels, series } };
+  const data = { labels, series, other: false };
+  return { ok: true, data: type === 'pie' ? foldSlices(data) : foldSeries(data) };
+}
+
+/** Adds up a row across series; NULL where every one is NULL, as a gap stays a gap. */
+function sumAcross(series: Series[], index: number): number | null {
+  const present = series.map((one) => one.values[index] ?? null).filter((value) => value !== null);
+  return present.length === 0 ? null : present.reduce((sum, value) => sum + value, 0);
+}
+
+/** Value series past the fifth become one "أخرى"; a comparison series stays apart and keeps prev. */
+function foldSeries(data: ChartData): ChartData {
+  const values = data.series.filter((series) => !isComparison(series.name));
+  if (values.length <= PALETTE_SLOTS) {
+    return data;
+  }
+  const rest = values.slice(PALETTE_SLOTS);
+  const kept = data.series.filter((series) => !rest.includes(series));
+  const other: Series = {
+    name: t('chart.other'),
+    values: data.labels.map((_, index) => sumAcross(rest, index)),
+    money: rest.every((series) => series.money),
+  };
+  return { labels: data.labels, series: [...kept, other], other: true };
+}
+
+/** Slices past the fifth become one "أخرى" slice with their total. */
+function foldSlices(data: ChartData): ChartData {
+  const [series] = data.series;
+  if (series === undefined || data.labels.length <= PALETTE_SLOTS) {
+    return data;
+  }
+  const rest = series.values.slice(PALETTE_SLOTS).filter((value) => value !== null);
+  const total = rest.length === 0 ? null : rest.reduce((sum, value) => sum + value, 0);
+  return {
+    labels: [...data.labels.slice(0, PALETTE_SLOTS), t('chart.other')],
+    series: [{ ...series, values: [...series.values.slice(0, PALETTE_SLOTS), total] }],
+    other: true,
+  };
 }

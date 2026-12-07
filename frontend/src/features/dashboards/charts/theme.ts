@@ -22,6 +22,7 @@ function readChartLook(mode: Theme): ChartLook {
     theme: {
       accent: read('--color-accent'),
       prev: read('--color-prev'),
+      slots: [1, 2, 3, 4, 5].map((slot) => read(`--color-chart-${String(slot)}`)),
       panel: read('--color-panel'),
       text: read('--color-muted'),
       grid: read('--color-grid'),

@@ -1,55 +1,61 @@
+import type { ChartData, PlotType } from './chartData';
+
 /**
- * Chart colors from the theme's roles (DESIGN.md): the primary series is the
- * accent and a second series is the previous period in `prev`. DESIGN.md
- * defines no palette past two series, so further series and pie slices step
- * the accent toward the panel, keeping the one-accent rule.
+ * Chart colours from tokens.css (DESIGN.md, Chart Palette): one series is the
+ * accent; more take the fixed slots in order, never cycled. The previous
+ * period and the folded "أخرى" take `prev`.
  */
 export interface Palette {
   accent: string;
   prev: string;
-  panel: string;
+  /** `--color-chart-1` to `--color-chart-5`. */
+  slots: readonly string[];
 }
 
-// How far each further color moves from the accent toward the panel.
-const RAMP = [0, 0.3, 0.5, 0.65, 0.78] as const;
+// A series compared against, as the KPI names it (`previous_value`): the
+// previous period is drawn in prev and takes no slot.
+const COMPARISON = /^previous_/i;
 
-function channels(hex: string): [number, number, number] | null {
-  const long = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex);
-  const short = /^#([0-9a-f])([0-9a-f])([0-9a-f])$/i.exec(hex);
-  const parts = long?.slice(1) ?? short?.slice(1).map((digit) => digit + digit);
-  if (parts === undefined) {
-    return null;
+export function isComparison(name: string): boolean {
+  return COMPARISON.test(name);
+}
+
+/**
+ * One colour per entry. `fixed` entries (comparison or "أخرى") are prev; a
+ * single other entry is the accent; several take the slots in order.
+ */
+function colorsFor(palette: Palette, fixed: readonly boolean[]): string[] {
+  const plotted = fixed.filter((isFixed) => !isFixed).length;
+  let slot = 0;
+  return fixed.map((isFixed) => {
+    if (isFixed) {
+      return palette.prev;
+    }
+    if (plotted === 1) {
+      return palette.accent;
+    }
+    const color = palette.slots[slot] ?? palette.prev;
+    slot += 1;
+    return color;
+  });
+}
+
+/** The previous period or "أخرى": drawn in prev, and as a thinner line. */
+export function isQuietSeries(data: ChartData, index: number): boolean {
+  const series = data.series[index];
+  return series !== undefined && (isComparison(series.name) || (data.other && index === data.series.length - 1));
+}
+
+/** Colours per series for a line, area or bar chart, or per slice for a pie. */
+export function plotColors(palette: Palette, data: ChartData, type: PlotType): string[] {
+  if (type === 'pie') {
+    return colorsFor(
+      palette,
+      data.labels.map((_, index) => data.other && index === data.labels.length - 1),
+    );
   }
-  const [r = '0', g = '0', b = '0'] = parts;
-  return [parseInt(r, 16), parseInt(g, 16), parseInt(b, 16)];
-}
-
-/** `from` moved `amount` (0..1) of the way to `to`; a color that is not hex comes back unchanged. */
-export function mixHex(from: string, to: string, amount: number): string {
-  const a = channels(from);
-  const b = channels(to);
-  if (a === null || b === null) {
-    return from;
-  }
-  const mixed = a.map((value, index) => Math.round(value + ((b[index] ?? value) - value) * amount));
-  return `#${mixed.map((value) => value.toString(16).padStart(2, '0')).join('')}`;
-}
-
-function ramp(palette: Palette, count: number): string[] {
-  return Array.from({ length: count }, (_, index) =>
-    mixHex(palette.accent, palette.panel, RAMP[index % RAMP.length] ?? 0),
+  return colorsFor(
+    palette,
+    data.series.map((_, index) => isQuietSeries(data, index)),
   );
-}
-
-/** Colors for the series of a line, area or bar chart. */
-export function seriesColors(palette: Palette, count: number): string[] {
-  if (count === 2) {
-    return [palette.accent, palette.prev];
-  }
-  return ramp(palette, count);
-}
-
-/** Colors for the slices of a pie. */
-export function sliceColors(palette: Palette, count: number): string[] {
-  return ramp(palette, count);
 }

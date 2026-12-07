@@ -93,6 +93,12 @@
   --color-down: #f08a7c;
   --color-warn: #e3b341;
   --color-prev: #6b727d;
+  /* Chart Palette (DESIGN.md): series 1 to 5 of a chart with more than one, in this order. */
+  --color-chart-1: #3fa9c9;
+  --color-chart-2: #dd7b2e;
+  --color-chart-3: #7b93f0;
+  --color-chart-4: #c49117;
+  --color-chart-5: #e2689a;
   --color-grid: #21252c;
   --color-skel: #22262d;
   --color-syntax-keyword: #6cc6e2;
@@ -125,6 +131,11 @@
   --color-down: #c0392b;
   --color-warn: #946200;
   --color-prev: #878e98;
+  --color-chart-1: #0479a3;
+  --color-chart-2: #c95f14;
+  --color-chart-3: #3f5fd6;
+  --color-chart-4: #a77800;
+  --color-chart-5: #c2336f;
   --color-grid: #eceef1;
   --color-skel: #eceef1;
   --color-syntax-keyword: #0b6f8f;

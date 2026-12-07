@@ -10,7 +10,7 @@ import { toChartData, type ChartData, type PlotType } from './chartData';
 import { ChartLegend } from './ChartLegend';
 import { ChartProblemView } from './ChartProblemView';
 import { ChartTooltip } from './ChartTooltip';
-import { seriesColors, sliceColors } from './palette';
+import { plotColors } from './palette';
 import { useChartLook } from './theme';
 import { sameTip, type ChartTip } from './tooltip';
 
@@ -54,12 +54,12 @@ export function ResultChart({ result, visual, type, label }: ResultChartProps) {
   }
   const { data } = built;
   const pie = type === 'pie';
-  const colors = pie ? sliceColors(look.theme, data.labels.length) : seriesColors(look.theme, data.series.length);
+  const colors = plotColors(look.theme, data, type);
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
       {!pie && (
         <div className="flex items-end justify-between gap-3">
-          <ChartLegend names={data.series.map((series) => series.name)} palette={look.theme} />
+          <ChartLegend names={data.series.map((series) => series.name)} colors={colors} />
           {/* Above the y axis, which sits at the plot's left in either direction. */}
           {axisInRiyals(data, type) && (
             <span className="ms-auto text-label text-muted">

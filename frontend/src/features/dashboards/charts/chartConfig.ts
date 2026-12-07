@@ -2,11 +2,13 @@ import type { ChartConfiguration, ChartDataset, Plugin } from 'chart.js';
 
 import type { ChartData, PlotType, Series } from './chartData';
 import { formatAxisValue, NUMBER_LOCALE } from './format';
-import { seriesColors, sliceColors, type Palette } from './palette';
+import { isQuietSeries, plotColors, type Palette } from './palette';
 import { htmlTooltip, type OnTip } from './tooltip';
 
 /** Colors and fonts read from tokens.css by the component, so this module stays free of the DOM. */
 export interface ChartTheme extends Palette {
+  /** The cell fill: pie slice borders and the ring around a hovered point. */
+  panel: string;
   /** Axis labels: the muted text colour. */
   text: string;
   grid: string;
@@ -94,11 +96,11 @@ function barDataset(series: Series, color: string): ChartDataset<'bar'> {
 
 function axisConfig(data: ChartData, type: PlotType, theme: ChartTheme, onTip: OnTip): ChartConfiguration<AxisType> {
   const font = { family: theme.font, size: theme.fontSize };
-  const colors = seriesColors(theme, data.series.length);
+  const colors = plotColors(theme, data, type);
   const xTicks = type === 'bar' ? {} : { maxRotation: 0, autoSkipPadding: LINE_LABEL_GAP };
   const datasets = data.series.map((series, index): ChartDataset<AxisType> => {
     const color = colors[index] ?? theme.accent;
-    return type === 'bar' ? barDataset(series, color) : lineDataset(series, color, index === 0, type, theme);
+    return type === 'bar' ? barDataset(series, color) : lineDataset(series, color, !isQuietSeries(data, index), type, theme);
   });
   return {
     type: type === 'bar' ? 'bar' : 'line',
@@ -139,7 +141,7 @@ function pieConfig(data: ChartData, theme: ChartTheme, dir: Direction, onTip: On
           label: series?.name,
           // A pie has no gaps: a NULL slice has no size, and its label stays in the legend.
           data: (series?.values ?? []).map((value) => value ?? 0),
-          backgroundColor: sliceColors(theme, data.labels.length),
+          backgroundColor: plotColors(theme, data, 'pie'),
           borderColor: theme.panel,
           borderWidth: 2,
         },
