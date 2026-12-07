@@ -128,3 +128,16 @@ async fn project_and_folder_get_by_id() {
         Err(StoreError::NotFound)
     ));
 }
+
+#[tokio::test]
+async fn project_get_by_slug() {
+    let (_dir, pool) = common::fresh_db().await.unwrap();
+    let sales = common::project(&pool, "sales").await.unwrap();
+    common::project(&pool, "crm").await.unwrap();
+
+    assert_eq!(projects::get_by_slug(&pool, "sales").await.unwrap(), sales);
+    assert!(matches!(
+        projects::get_by_slug(&pool, "nope").await,
+        Err(StoreError::NotFound)
+    ));
+}

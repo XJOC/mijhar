@@ -1,10 +1,11 @@
 use std::collections::HashSet;
 
-use sqlx::SqlitePool;
+use sqlx::{SqliteExecutor, SqlitePool};
 
 use crate::error::StoreError;
 use crate::json_fields::{self, DashboardFilter};
 use crate::models::{Dashboard, DashboardRow, DashboardSummary};
+use crate::repos::widgets::WidgetInput;
 
 /// The editable fields of a dashboard, for both create and update.
 #[derive(Debug, Clone)]
@@ -20,8 +21,47 @@ pub async fn create(
     folder_id: i64,
     input: &DashboardInput,
 ) -> Result<Dashboard, StoreError> {
+    insert(pool, folder_id, input).await?.try_into()
+}
+
+/// Writes a dashboard and all its widgets in one transaction, so a failing
+/// widget leaves neither behind. Fails as `create` and `widgets::create` do.
+pub async fn create_with_widgets(
+    pool: &SqlitePool,
+    folder_id: i64,
+    input: &DashboardInput,
+    widgets: &[WidgetInput],
+) -> Result<Dashboard, StoreError> {
+    let mut tx = pool.begin().await?;
+    let dashboard: Dashboard = insert(&mut *tx, folder_id, input).await?.try_into()?;
+    // `widgets::create` takes the pool and cannot join this transaction, so
+    // the insert is repeated here; keep its columns in step with it.
+    for widget in widgets {
+        sqlx::query(
+            "INSERT INTO widgets (dashboard_id, title, chart_type, sql_query, \
+             visual_config_json, position, width) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        )
+        .bind(dashboard.id)
+        .bind(&widget.title)
+        .bind(widget.chart_type)
+        .bind(&widget.sql_query)
+        .bind(json_fields::encode(&widget.visual_config)?)
+        .bind(widget.position)
+        .bind(widget.width)
+        .execute(&mut *tx)
+        .await?;
+    }
+    tx.commit().await?;
+    Ok(dashboard)
+}
+
+async fn insert<'e>(
+    executor: impl SqliteExecutor<'e>,
+    folder_id: i64,
+    input: &DashboardInput,
+) -> Result<DashboardRow, StoreError> {
     let filters = filters_json(&input.filters)?;
-    let row: DashboardRow = sqlx::query_as(
+    let row = sqlx::query_as(
         "INSERT INTO dashboards (folder_id, title, description, filters_json) \
          VALUES (?, ?, ?, ?) RETURNING *",
     )
@@ -29,9 +69,9 @@ pub async fn create(
     .bind(&input.title)
     .bind(&input.description)
     .bind(filters)
-    .fetch_one(pool)
+    .fetch_one(executor)
     .await?;
-    row.try_into()
+    Ok(row)
 }
 
 /// A repeated filter name is `Conflict`.

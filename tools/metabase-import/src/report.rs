@@ -176,6 +176,9 @@ fn card_reason(reason: &Skip) -> String {
         Skip::Snippet => "يستعمل snippet".to_owned(),
         Skip::CardReference => "يشير إلى سؤال آخر".to_owned(),
         Skip::UnsupportedVariable(kind) => format!("متغير من نوع غير مدعوم: {kind}"),
+        Skip::VariableInString => "متغير داخل علامات اقتباس، مثل '%{{x}}%'، لا يُستبدل. \
+            أخرجه منها، مثل CONCAT('%', {{x}}, '%')، ثم أنشئ البطاقة يدوياً"
+            .to_owned(),
         Skip::UnmappedDatabase(Some(id)) => {
             format!("قاعدتها في Metabase رقم {id}، ولا خيار --map لها")
         }
@@ -264,5 +267,13 @@ mod tests {
         assert!(text.contains("لم تُنقل: Unused"));
         assert!(text.contains("* بطاقة رقم 3 «Builder» في لوحة «Sales»: سؤال مبني بالواجهة"));
         assert!(text.contains("«Ops» (رقم 2): لوحة بالعنوان نفسه"));
+    }
+
+    #[test]
+    fn a_variable_inside_a_string_has_its_own_reason() {
+        let reason = card_reason(&Skip::VariableInString);
+        assert!(reason.contains("داخل علامات اقتباس"), "{reason}");
+        assert!(reason.contains("CONCAT('%', {{x}}, '%')"), "{reason}");
+        assert!(!reason.contains("template_variable_in_string"), "{reason}");
     }
 }
