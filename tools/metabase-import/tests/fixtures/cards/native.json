@@ -1,0 +1,6 @@
+{"id": 1, "name": "Orders by status", "display": "table", "database_id": 2,
+ "dataset_query": {"type": "native", "database": 2, "native": {
+   "query": "SELECT id, total FROM orders WHERE status = {{status}} [[AND created_at >= {{since}}]]",
+   "template-tags": {
+     "status": {"name": "status", "display-name": "Order status", "type": "text"},
+     "since": {"name": "since", "display-name": "Since", "type": "date"}}}}}

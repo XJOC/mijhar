@@ -1,0 +1,4 @@
+{"id": 6, "name": "Field filter", "display": "scalar", "database_id": 2,
+ "dataset_query": {"type": "native", "database": 2, "native": {
+   "query": "SELECT COUNT(*) FROM orders WHERE {{created}}",
+   "template-tags": {"created": {"name": "created", "type": "dimension", "dimension": ["field", 31, null]}}}}}

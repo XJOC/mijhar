@@ -1,0 +1,4 @@
+{"id": 13, "name": "Nested block", "display": "table", "database_id": 2,
+ "dataset_query": {"type": "native", "database": 2, "native": {
+   "query": "SELECT 1 FROM orders WHERE 1 [[AND id = {{id}} [[AND 2]] ]]",
+   "template-tags": {"id": {"name": "id", "type": "number"}}}}}

@@ -1,0 +1,5 @@
+{"id": 2, "name": "Big orders", "display": "bar", "database_id": 2,
+ "dataset_query": {"lib/type": "mbql/query", "database": 2, "stages": [
+   {"lib/type": "mbql.stage/native",
+    "native": "SELECT day, SUM(total) AS total FROM orders WHERE total > {{min}} GROUP BY day",
+    "template-tags": {"min": {"name": "min", "display-name": "Minimum", "type": "number"}}}]}}

@@ -1,0 +1,4 @@
+{"id": 8, "name": "Built on another question", "display": "table", "database_id": 2,
+ "dataset_query": {"type": "native", "database": 2, "native": {
+   "query": "SELECT * FROM {{#12-paid-orders}} AS paid",
+   "template-tags": {"#12-paid-orders": {"name": "#12-paid-orders", "type": "card", "card-id": 12}}}}}

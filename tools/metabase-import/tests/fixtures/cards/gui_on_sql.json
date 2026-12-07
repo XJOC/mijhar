@@ -1,0 +1,4 @@
+{"id": 5, "name": "Builder steps on SQL", "display": "table", "database_id": 2,
+ "dataset_query": {"lib/type": "mbql/query", "database": 2, "stages": [
+   {"lib/type": "mbql.stage/native", "native": "SELECT id, total FROM orders"},
+   {"lib/type": "mbql.stage/mbql", "limit": 10}]}}

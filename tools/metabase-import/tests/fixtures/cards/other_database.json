@@ -1,0 +1,2 @@
+{"id": 10, "name": "Warehouse stock", "display": "table", "database_id": 9,
+ "dataset_query": {"type": "native", "database": 9, "native": {"query": "SELECT sku, qty FROM stock"}}}
