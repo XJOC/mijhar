@@ -13,9 +13,9 @@ use sqlx::mysql::MySqlPool;
 use tokio::time::Instant;
 
 use crate::EngineError;
-use crate::executor::Format;
+use crate::executor::{Fetched, Format};
 use crate::explorer::Catalog;
-use crate::limits::{Limits, Output};
+use crate::limits::Limits;
 use crate::mysql::{self, session};
 use crate::template::Rendered;
 
@@ -59,16 +59,20 @@ pub(crate) enum Pool {
 
 impl Pool {
     /// Runs the rendered query and writes its rows in `format`. Stops at
-    /// `deadline` even if the server has not stopped the query.
+    /// `deadline` even if the server has not stopped the query. `page_rows`
+    /// is set for an explorer page, whose query asks for one extra row.
     pub(crate) async fn read(
         &self,
         rendered: &Rendered,
         limits: Limits,
         format: Format,
+        page_rows: Option<u64>,
         deadline: Instant,
-    ) -> Result<Output, EngineError> {
+    ) -> Result<Fetched, EngineError> {
         match self {
-            Self::MySql(pool) => mysql::read::read(pool, rendered, limits, format, deadline).await,
+            Self::MySql(pool) => {
+                mysql::read::read(pool, rendered, limits, format, page_rows, deadline).await
+            }
         }
     }
 

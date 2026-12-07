@@ -3,9 +3,10 @@
 //! only after it matches the catalog exactly; values are always bound.
 
 use std::sync::Arc;
+use std::time::Instant;
 
 use crate::EngineError;
-use crate::executor;
+use crate::executor::{self, Execution, Fetched, Format};
 use crate::limits::QueryLimiter;
 use crate::source::{ProjectSource, Sources};
 use crate::template::{BindValue, Rendered};
@@ -78,6 +79,72 @@ pub async fn schema(
 ) -> Result<Arc<Catalog>, EngineError> {
     let _slot = limiter.acquire().await?;
     sources.catalog(project, executor::deadline(project)).await
+}
+
+/// One page of a table, as JSON.
+#[derive(Debug)]
+pub struct Page {
+    pub execution: Execution,
+    /// Another page follows. False when the page was cut by `max_rows` or
+    /// `max_bytes` first, since the read stopped before it could tell.
+    pub has_next: bool,
+}
+
+/// One page of the table, through the same concurrency slot, limits and
+/// timeout as any query.
+pub async fn browse(
+    sources: &Sources,
+    limiter: &QueryLimiter,
+    project: &ProjectSource,
+    query: &TableQuery<'_>,
+    page: PageRequest,
+) -> Page {
+    let started = Instant::now();
+    let build = |catalog: &Catalog| page_sql(catalog, query, page);
+    let result = run(
+        sources,
+        limiter,
+        project,
+        build,
+        Format::Json,
+        Some(page.size),
+    )
+    .await;
+    let has_next = result.as_ref().is_ok_and(|fetched| fetched.has_next);
+    Page {
+        execution: executor::finish(project, started, result.map(|f| f.output)),
+        has_next,
+    }
+}
+
+/// The whole table as CSV with the same sort, search and filter as a page,
+/// cut at the project's `max_rows` and `max_bytes`.
+pub async fn export(
+    sources: &Sources,
+    limiter: &QueryLimiter,
+    project: &ProjectSource,
+    query: &TableQuery<'_>,
+) -> Execution {
+    let started = Instant::now();
+    let build = |catalog: &Catalog| export_sql(catalog, query, project.limits.max_rows);
+    let result = run(sources, limiter, project, build, Format::Csv, None).await;
+    executor::finish(project, started, result.map(|f| f.output))
+}
+
+async fn run(
+    sources: &Sources,
+    limiter: &QueryLimiter,
+    project: &ProjectSource,
+    build: impl FnOnce(&Catalog) -> Result<Rendered, EngineError>,
+    format: Format,
+    page_rows: Option<u64>,
+) -> Result<Fetched, EngineError> {
+    let _slot = limiter.acquire().await?;
+    let deadline = executor::deadline(project);
+    let rendered = build(&*sources.catalog(project, deadline).await?)?;
+    let pool = sources.pool(project)?;
+    pool.read(&rendered, project.limits, format, page_rows, deadline)
+        .await
 }
 
 /// Largest page the explorer serves.

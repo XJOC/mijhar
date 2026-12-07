@@ -12,8 +12,8 @@ use sqlx::{Arguments, AssertSqlSafe, Column, Executor, MySql, Row, SqlSafeStr, S
 use tokio::time::{Instant, timeout, timeout_at};
 
 use crate::EngineError;
-use crate::executor::{Format, Writer};
-use crate::limits::{Limits, Output};
+use crate::executor::{Fetched, Format, Writer};
+use crate::limits::Limits;
 use crate::mysql::{session, types};
 use crate::template::{BindValue, Rendered};
 
@@ -21,18 +21,22 @@ use crate::template::{BindValue, Rendered};
 /// network cannot hold the request.
 const CLOSE_WAIT: Duration = Duration::from_secs(1);
 
+/// `page_rows` is set for an explorer page, whose query asks for one row
+/// more than the page holds.
 pub(crate) async fn read(
     pool: &MySqlPool,
     rendered: &Rendered,
     limits: Limits,
     format: Format,
+    page_rows: Option<u64>,
     deadline: Instant,
-) -> Result<Output, EngineError> {
+) -> Result<Fetched, EngineError> {
     let mut conn = acquire(pool, deadline).await?;
-    let result = timeout_at(deadline, read_rows(&mut conn, rendered, limits, format))
+    let reading = read_rows(&mut conn, rendered, limits, format, page_rows);
+    let result = timeout_at(deadline, reading)
         .await
         .unwrap_or(Err(EngineError::QueryTimeout));
-    if !matches!(&result, Ok(output) if !output.truncated) {
+    if !matches!(&result, Ok(fetched) if !fetched.output.truncated) {
         discard(conn).await;
     }
     result
@@ -62,7 +66,8 @@ async fn read_rows(
     rendered: &Rendered,
     limits: Limits,
     format: Format,
-) -> Result<Output, EngineError> {
+    page_rows: Option<u64>,
+) -> Result<Fetched, EngineError> {
     // Preparing first gives the column names even when no row comes back.
     // The statement stays in the connection's cache, so running it does not
     // prepare it again.
@@ -73,7 +78,16 @@ async fn read_rows(
     let mut rows = statement
         .query_with(arguments(&rendered.binds)?)
         .fetch(&mut **conn);
+    let mut written = 0;
+    let mut has_next = false;
     while let Some(row) = rows.try_next().await.map_err(|e| query_error(&e))? {
+        // The row past a full page is read, so the connection ends clean and
+        // goes back to the pool, but not written.
+        if page_rows == Some(written) {
+            has_next = true;
+            continue;
+        }
+        written += 1;
         if !writer.begin_row() {
             break;
         }
@@ -87,7 +101,10 @@ async fn read_rows(
             break;
         }
     }
-    Ok(writer.finish())
+    Ok(Fetched {
+        output: writer.finish(),
+        has_next,
+    })
 }
 
 fn arguments(binds: &[BindValue]) -> Result<MySqlArguments, EngineError> {
