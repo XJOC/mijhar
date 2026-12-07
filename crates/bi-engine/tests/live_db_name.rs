@@ -16,20 +16,6 @@ use bi_engine::source::{ProjectSource, SourceKind, Sources};
 const NO_DB_KEY: &str = "MIJHAR_TEST_URL_NO_DB";
 const OTHER_DB_KEY: &str = "MIJHAR_TEST_URL_OTHER_DB";
 
-/// Sets the two URL variants from MIJHAR_TEST_URL: one without a database,
-/// and one that names `other_db`, which has none of the project's tables.
-fn set_url_variants() {
-    let url = std::env::var("MIJHAR_TEST_URL").expect("MIJHAR_TEST_URL");
-    let (server, db) = url.rsplit_once('/').expect("a URL with a path");
-    assert_eq!(db, "mijhar_test", "MIJHAR_TEST_URL must name mijhar_test");
-    // SAFETY: this is the only test in the binary and it runs this before any
-    // connection opens, so no other thread reads the environment meanwhile.
-    unsafe {
-        std::env::set_var(NO_DB_KEY, server);
-        std::env::set_var(OTHER_DB_KEY, format!("{server}/other_db"));
-    }
-}
-
 fn project(id: i64, env_url_key: &str) -> ProjectSource {
     ProjectSource {
         id,
@@ -53,13 +39,27 @@ async fn query_body(sources: &Sources, project: &ProjectSource, sql: &str) -> St
     };
     let execution = execute(sources, &QueryLimiter::new(4), project, &query).await;
     assert_eq!(execution.status, Status::Ok, "{:?}", execution.error);
-    let bytes = execution.output.expect("output").chunks.concat();
-    String::from_utf8(bytes).expect("UTF-8")
+    // Empty when there is no output, so the caller's assertion reports it.
+    let bytes = execution
+        .output
+        .map(|output| output.chunks.concat())
+        .unwrap_or_default();
+    String::from_utf8_lossy(&bytes).into_owned()
 }
 
 #[tokio::test]
 async fn db_name_picks_the_database_whatever_the_url_names() {
-    set_url_variants();
+    // Two variants of MIJHAR_TEST_URL: one without a database, and one that
+    // names `other_db`, which has none of the project's tables.
+    let url = std::env::var("MIJHAR_TEST_URL").expect("MIJHAR_TEST_URL");
+    let (server, db) = url.rsplit_once('/').expect("a URL with a path");
+    assert_eq!(db, "mijhar_test", "MIJHAR_TEST_URL must name mijhar_test");
+    // SAFETY: this is the only test in the binary and no connection is open
+    // yet, so no other thread reads the environment meanwhile.
+    unsafe {
+        std::env::set_var(NO_DB_KEY, server);
+        std::env::set_var(OTHER_DB_KEY, format!("{server}/other_db"));
+    }
     let sources = Sources::new();
     let limiter = QueryLimiter::new(4);
 
