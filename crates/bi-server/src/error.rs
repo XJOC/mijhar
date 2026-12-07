@@ -22,6 +22,9 @@ pub enum AppError {
     /// A change the rules forbid even though every value is well formed.
     #[error("change conflicts with the current state")]
     Conflict,
+    /// A folder grant needs a grant on the folder's project first.
+    #[error("folder grant without a project grant")]
+    ProjectPermissionRequired,
     #[error(transparent)]
     Store(#[from] StoreError),
     /// A failure that is ours, not the client's. The text goes to the log.
@@ -44,6 +47,9 @@ impl AppError {
                 (StatusCode::UNPROCESSABLE_ENTITY, "source_kind_unsupported")
             }
             Self::Conflict => (StatusCode::CONFLICT, "conflict"),
+            Self::ProjectPermissionRequired => {
+                (StatusCode::CONFLICT, "project_permission_required")
+            }
             Self::Store(err) => {
                 let status = match err {
                     StoreError::NotFound => StatusCode::NOT_FOUND,
@@ -115,6 +121,11 @@ mod tests {
                 "source_kind_unsupported",
             ),
             (AppError::Conflict, StatusCode::CONFLICT, "conflict"),
+            (
+                AppError::ProjectPermissionRequired,
+                StatusCode::CONFLICT,
+                "project_permission_required",
+            ),
         ];
         for (err, status, code) in cases {
             assert_eq!(

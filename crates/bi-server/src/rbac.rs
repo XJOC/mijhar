@@ -47,6 +47,12 @@ pub fn can_see_folder(role: Role, perms: &UserPermissions, folder: &Folder) -> b
             .any(|f| f.folder_id == folder.id && f.project_id == folder.project_id)
 }
 
+/// A folder grant only counts next to a grant on the folder's project, so one
+/// is refused without the other.
+pub fn has_project_grant(perms: &UserPermissions, project_id: i64) -> bool {
+    project_grant(perms, project_id).is_some()
+}
+
 pub fn can_browse_tables(role: Role, perms: &UserPermissions, project_id: i64) -> bool {
     is_admin(role) || project_grant(perms, project_id).is_some_and(|grant| grant.can_browse_tables)
 }
