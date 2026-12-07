@@ -207,6 +207,14 @@ export interface DashboardUpdate {
   filters: DashboardFilter[];
 }
 
+/** Filter values by name, always strings. An absent filter or an empty list means "no value". */
+export type FilterValues = Record<string, string[]>;
+
+/** The body of POST /widgets/:id/run and POST /widgets/:id/export.csv. `filters` is required, even empty. */
+export interface RunRequest {
+  filters: FilterValues;
+}
+
 /** POST /admin/projects/:id/test. A failure is an error code instead, like any other. */
 export interface ConnectionTestResult {
   ok: boolean;

@@ -57,3 +57,24 @@ export async function apiSend<T>(method: MutationMethod, path: string, body?: un
   const text = await response.text();
   return text === '' ? null : (JSON.parse(text) as T);
 }
+
+/** A POST that reads data and replies with JSON, cancelled through `signal` like `apiGet`. */
+export async function apiPost<T>(path: string, body: unknown, signal?: AbortSignal): Promise<T> {
+  const response = await request(path, {
+    method: 'POST',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+    signal: signal ?? null,
+  });
+  return (await response.json()) as T;
+}
+
+/** A POST whose reply is a file: the body as a Blob, and the headers that describe it. */
+export async function apiDownload(path: string, body: unknown): Promise<{ blob: Blob; headers: Headers }> {
+  const response = await request(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  return { blob: await response.blob(), headers: response.headers };
+}
