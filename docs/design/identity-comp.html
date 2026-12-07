@@ -42,6 +42,9 @@ a { color: var(--accent-text); text-underline-offset: 3px; text-decoration-thick
 .brand { display: flex; align-items: center; gap: 8px; padding-inline: 6px 10px; font-weight: 600; font-size: calc(16px * var(--fs)); color: var(--ink); text-decoration: none; }
 .brand svg, .brand img { height: 28px; width: auto; max-width: 180px; display: block; }
 .brand .glyph { width: 20px; height: 20px; }
+.brand.arrive { animation: arrive .36s var(--ease); }
+@keyframes arrive { from { opacity: 0; filter: blur(3px); transform: translateY(4px); } }
+.top, .nav, .btn, .n { transition: background-color .24s var(--ease), border-color .24s var(--ease), color .24s var(--ease); }
 .av { margin-inline-start: auto; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--panel-2); border: 1px solid var(--seam); font-size: calc(13px * var(--fs)); font-weight: 600; }
 .ib { width: 32px; height: 32px; display: grid; place-items: center; border: 0; border-radius: var(--r); background: none; color: var(--ink-2); }
 .ib:hover { background: var(--panel-2); color: var(--ink); }
@@ -58,7 +61,6 @@ a { color: var(--accent-text); text-underline-offset: 3px; text-decoration-thick
 
 .main { display: grid; grid-template-rows: auto auto minmax(0, 1fr); min-width: 0; min-height: 0; }
 .head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; padding: 16px 24px 14px; border-bottom: 1px solid var(--seam); }
-.crumbs { font-size: calc(13px * var(--fs)); color: var(--muted); }
 h1 { margin-top: 2px; font-size: calc(22px * var(--fs)); font-weight: 600; line-height: 1.35; text-wrap: balance; }
 .desc { margin-top: 2px; font-size: calc(14px * var(--fs)); color: var(--muted); text-wrap: pretty; }
 .acts { display: flex; align-items: center; gap: 8px; }
@@ -85,6 +87,8 @@ h1 { margin-top: 2px; font-size: calc(22px * var(--fs)); font-weight: 600; line-
 .step-h:hover { background: color-mix(in oklab, var(--panel) 60%, var(--panel-2)); }
 .n { width: 24px; height: 24px; display: grid; place-items: center; border: 1px solid var(--seam-strong); border-radius: 50%; font: 500 12px var(--font-mono); color: var(--muted); transition: background-color .2s var(--ease), border-color .2s var(--ease), color .2s var(--ease); }
 .step.open .n { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.step.done .n { color: var(--ink-2); }
+.n .ic { width: 12px; height: 12px; stroke-width: 2.25; }
 .step.bad .n { background: none; border-color: var(--down); color: var(--down); }
 .tt { display: flex; flex-direction: column; min-width: 0; }
 .tt b { font-weight: 600; font-size: calc(14px * var(--fs)); }
@@ -127,7 +131,6 @@ h1 { margin-top: 2px; font-size: calc(22px * var(--fs)); font-weight: 600; line-
 .slot-meta { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: calc(13px * var(--fs)); }
 .slot-meta b { font-weight: 500; }
 .slot-meta .file { font: 400 12px var(--font-mono); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; direction: ltr; text-align: end; }
-.slot-meta .err { font-size: calc(12px * var(--fs)); color: var(--down); }
 .slot-acts { display: flex; flex-direction: column; align-items: stretch; gap: 2px; }
 
 table.tok { width: 100%; border-collapse: collapse; font-size: calc(12px * var(--fs)); }
@@ -154,7 +157,7 @@ table.tok { width: 100%; border-collapse: collapse; font-size: calc(12px * var(-
 .opt svg { display: block; width: 100%; height: 40px; }
 .sec[hidden] { display: none; }
 
-.col-foot { margin-top: auto; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 16px; border-top: 1px solid var(--seam); }
+.col-foot { position: sticky; bottom: 0; margin-top: auto; display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-top: 1px solid var(--seam); background: var(--panel); }
 
 .stage { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 14px 24px 24px; overflow: auto; }
 .stage-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; }
@@ -163,7 +166,7 @@ table.tok { width: 100%; border-collapse: collapse; font-size: calc(12px * var(-
 .seg button { height: 28px; padding-inline: 11px; border: 0; border-radius: var(--r); background: none; color: var(--muted); font-size: calc(13px * var(--fs)); white-space: nowrap; }
 .seg button:hover { color: var(--ink); }
 .seg button[aria-pressed="true"] { background: var(--panel-2); color: var(--ink); font-weight: 500; box-shadow: inset 0 0 0 1px var(--seam-strong); }
-.frames { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.frames { flex: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
 .frames.one { grid-template-columns: minmax(0, 620px); justify-content: center; }
 .fig { display: flex; flex-direction: column; gap: 6px; min-width: 0; margin: 0; }
 .fig figcaption { display: flex; align-items: center; gap: 8px; font-size: calc(12px * var(--fs)); color: var(--muted); }
@@ -183,8 +186,7 @@ table.tok { width: 100%; border-collapse: collapse; font-size: calc(12px * var(-
 .f-top { display: flex; align-items: center; gap: 10px; height: 48px; padding-inline: 12px; border-bottom: 1px solid var(--seam); }
 .f-top .brand { padding-inline: 0; }
 .f-page { padding: 12px 14px 0; }
-.f-crumb { font-size: calc(12px * var(--fs)); color: var(--muted); }
-.f-h { display: flex; align-items: center; gap: 8px; margin: 2px 0 10px; }
+.f-h { display: flex; align-items: center; gap: 8px; margin: 2px 0 12px; }
 .f-h b { font-size: calc(16px * var(--fs)); font-weight: 600; }
 .tag { display: inline-flex; align-items: center; height: 22px; padding-inline: 8px; border: 1px solid var(--seam-strong); border-radius: var(--r); font-size: calc(12px * var(--fs)); color: var(--muted); white-space: nowrap; }
 .f-board { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--seam); border: 1px solid var(--seam); border-radius: var(--r-m); overflow: hidden; }
@@ -225,7 +227,7 @@ table.tok { width: 100%; border-collapse: collapse; font-size: calc(12px * var(-
 .state p { font-size: calc(14px * var(--fs)); color: var(--ink-2); }
 .state .code { font-size: calc(12px * var(--fs)); color: var(--muted); }
 
-.sheet-h, .scrim, .peek { display: none; }
+.sheet-h, .scrim, .peek, .swipe { display: none; }
 .review { position: fixed; inset-inline-end: 16px; bottom: 16px; z-index: 40; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--seam-strong); border-radius: var(--r-m); background: var(--panel-2); font-size: calc(12px * var(--fs)); color: var(--muted); }
 .review select { height: 28px; border: 1px solid var(--seam); border-radius: var(--r); background: var(--panel); color: var(--ink); font: inherit; }
 .clean .review { display: none; }
@@ -238,21 +240,22 @@ table.tok { width: 100%; border-collapse: collapse; font-size: calc(12px * var(-
   .stage-bar .note { flex-basis: 100%; }
 }
 @media (max-width: 760px) {
-  .app { display: block; height: auto; padding-bottom: 64px; }
+  .app { display: block; height: auto; padding-bottom: 100px; }
   .top { position: sticky; top: 0; z-index: 20; height: 52px; padding-inline: 8px 12px; }
   .top .menu-btn { display: grid; }
   .side { position: fixed; z-index: 31; inset-block: 0; inset-inline-start: 0; width: min(300px, 86vw); border-inline-end: 1px solid var(--seam-strong); transform: translateX(100%); visibility: hidden; transition: transform .24s var(--ease), visibility .24s; }
   .drawer .side { transform: none; visibility: visible; }
   .side-close { display: grid; align-self: flex-end; }
   .head { padding: 14px; }
-  .head .acts { position: fixed; z-index: 22; inset-inline: 0; bottom: 0; padding: 10px 14px; background: var(--panel); border-top: 1px solid var(--seam-strong); }
-  .head .acts .note { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .head .acts .btn { height: 40px; }
-  .acts #cancel { display: none; }
+  .head .acts { position: fixed; z-index: 22; inset-inline: 0; bottom: 0; flex-wrap: wrap; gap: 6px 8px; padding: 8px 14px 10px; background: var(--panel); border-top: 1px solid var(--seam-strong); }
+  .head .acts .note { flex-basis: 100%; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .head .acts .btn { flex: 1; height: 40px; }
+  .head .acts #save { flex: 1.6; }
   .peek { display: inline-flex; }
   .alert { padding-inline: 14px; flex-wrap: wrap; }
   .work { display: block; }
   .col { border-inline-end: 0; overflow: visible; }
+  .col-foot { position: static; }
   .stage { position: fixed; z-index: 30; inset-inline: 0; bottom: 0; max-height: 82vh; padding: 0 14px 18px; border-top: 1px solid var(--seam-strong); border-start-start-radius: 10px; border-start-end-radius: 10px; background: var(--panel); transform: translateY(100%); visibility: hidden; transition: transform .24s var(--ease), visibility .24s; }
   .sheet-open .stage { transform: none; visibility: visible; }
   .sheet-h { display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 1; padding: 6px 0 8px; background: var(--panel); }
@@ -262,10 +265,13 @@ table.tok { width: 100%; border-collapse: collapse; font-size: calc(12px * var(-
   .scrim { position: fixed; inset: 0; z-index: 29; backdrop-filter: brightness(.5); }
   .sheet-open .scrim, .drawer .scrim { display: block; }
   .drawer .scrim { z-index: 30; }
-  #modeSeg [data-mode="both"] { display: none; }
   .stage-bar .note { display: none; }
-  .frames, .frames.one { grid-template-columns: minmax(0, 1fr); }
-  .review { inset-inline: 10px; bottom: 74px; justify-content: center; }
+  .frames { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 100%; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; }
+  .frames > .fig { scroll-snap-align: start; }
+  .frames.one { grid-auto-flow: row; grid-template-columns: minmax(0, 1fr); overflow: visible; }
+  .swipe { display: block; }
+  .stage:has(.frames.one) .swipe { display: none; }
+  .review { inset-inline: 10px; bottom: 104px; justify-content: center; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before { transition: none !important; animation: none !important; } }
 </style>
@@ -292,7 +298,6 @@ table.tok { width: 100%; border-collapse: collapse; font-size: calc(12px * var(-
   <main class="main">
     <div class="head">
       <div>
-        <div class="crumbs">الإدارة</div>
         <h1>الهوية</h1>
         <p class="desc">اسم المنتج وشعاره وألوانه كما يراها كل مستخدم.</p>
       </div>
@@ -325,8 +330,10 @@ table.tok { width: 100%; border-collapse: collapse; font-size: calc(12px * var(-
           <div class="step-b" id="sb1">
             <span class="lbl">الشعار</span>
             <div class="slot" id="slotLight" data-slot="light"></div>
+            <p class="line bad" id="errLight" role="alert"></p>
             <span class="lbl">نسخة للوضع الداكن <span class="hint">(اختياري)</span></span>
             <div class="slot" id="slotDark" data-slot="dark"></div>
+            <p class="line bad" id="errDark" role="alert"></p>
             <p class="line warn" id="darkWarn" role="status"></p>
             <p class="line" id="shapeLine"></p>
             <p class="line" id="favLine"></p>
@@ -373,7 +380,7 @@ table.tok { width: 100%; border-collapse: collapse; font-size: calc(12px * var(-
 
         <div class="col-foot">
           <button class="btn" id="reset">استعادة هوية مِجهَر</button>
-          <p class="hint">يضع اسم مِجهَر وشعاره ولونه في المعاينة. لا يتغير شيء حتى تحفظ.</p>
+          <p class="hint">يضعها في المعاينة فقط، ولا يتغير شيء حتى تحفظ.</p>
         </div>
       </div>
 
@@ -384,6 +391,7 @@ table.tok { width: 100%; border-collapse: collapse; font-size: calc(12px * var(-
           <div class="seg" id="viewSeg" aria-label="الصفحة"><button data-view="board">لوحة</button><button data-view="login">صفحة الدخول</button></div>
           <div class="seg" id="modeSeg" aria-label="الوضع"><button data-mode="both">الوضعان</button><button data-mode="dark">داكن</button><button data-mode="light">فاتح</button></div>
         </div>
+        <p class="hint swipe" id="swipe">اسحب أفقياً لترى الوضع الآخر.</p>
         <div class="frames" id="frames"></div>
       </section>
     </div>
@@ -516,7 +524,7 @@ const OLD = { ...SAMPLE, primary: '#1F6FB2' };
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
-const ui = { step: 2, view: 'board', mode: 'both', phase: 'ready', slotErr: { light: '', dark: '' }, hex1: '', hex2: '' };
+const ui = { step: 2, view: 'board', mode: 'both', phase: 'ready', slotErr: { light: '', dark: '' }, hex1: '', hex2: '', handOff: false };
 let saved = { ...DEFAULT };
 let draft = { ...SAMPLE };
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -557,17 +565,17 @@ const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>'
 
 /* ---------- step column ---------- */
 function slotHtml(which) {
-  const l = draft[which], err = ui.slotErr[which];
+  const l = draft[which];
   const label = which === 'light' ? 'الشعار' : 'نسخة الوضع الداكن';
   const bg = which === 'light' ? 'on-light' : 'on-dark';
   if (!l) {
     const fallback = which === 'dark' && draft.light ? 'يُستعمل الشعار الأساسي في الداكن' : which === 'light' ? 'بلا شعار يظهر الاسم وحده' : 'ارفع الشعار الأساسي أولاً';
     return `<span class="thumb empty ${bg}"><svg class="ic" viewBox="0 0 24 24"><path d="M12 15V4m0 0-4 4m4-4 4 4M5 20h14"/></svg></span>
-      <span class="slot-meta"><b>اسحب الملف هنا</b>${err ? `<span class="err">${err}</span>` : `<span class="hint">${fallback}</span>`}</span>
+      <span class="slot-meta"><b>اسحب الملف هنا</b><span class="hint">${fallback}</span></span>
       <span class="slot-acts"><button class="btn quiet" data-pick="${which}" aria-label="اختيار ملف ${label}">اختر ملفاً</button></span>`;
   }
   return `<span class="thumb ${bg}">${logoMarkup(l)}</span>
-    <span class="slot-meta"><span class="file">${esc(l.file)}</span><span class="mono ltr" style="font-size:12px;color:var(--muted);text-align:end">${l.w} × ${l.h} px, ${l.kb} KB</span>${err ? `<span class="err">${err}</span>` : ''}</span>
+    <span class="slot-meta"><span class="file">${esc(l.file)}</span><span class="mono ltr" style="font-size:12px;color:var(--muted);text-align:end">${l.w} × ${l.h} px, ${l.kb} KB</span></span>
     <span class="slot-acts"><button class="btn quiet" data-pick="${which}" aria-label="استبدال ${label}">استبدال</button><button class="btn quiet" data-drop="${which}" aria-label="${which === 'light' && draft.dark ? 'حذف الشعار ونسخته الداكنة' : 'حذف ' + label}">حذف</button></span>`;
 }
 const ICON_INFO = '<svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>';
@@ -589,7 +597,11 @@ function renderSteps(D, S) {
   $('sum0').textContent = nameOk() ? draft.name : 'بلا اسم';
   $('st0').classList.toggle('bad', !nameOk());
   // 2. logo
-  for (const w of ['light', 'dark']) { const el = w === 'light' ? $('slotLight') : $('slotDark'); el.className = 'slot' + (draft[w] ? ' has' : '') + (ui.slotErr[w] ? ' bad' : ''); el.innerHTML = slotHtml(w); }
+  for (const w of ['light', 'dark']) {
+    const el = w === 'light' ? $('slotLight') : $('slotDark'), err = ui.slotErr[w];
+    el.className = 'slot' + (draft[w] ? ' has' : '') + (err ? ' bad' : ''); el.innerHTML = slotHtml(w);
+    $(w === 'light' ? 'errLight' : 'errDark').innerHTML = err ? `${ICON_BAD}<span>${err}${draft[w] ? ' بقي الملف السابق.' : ''}</span>` : '';
+  }
   const wide = logoIsWide(draft.light);
   $('darkWarn').innerHTML = draft.light && !draft.dark && draft.light.dark ? `${ICON_WARN}<span>الشعار غامق ويكاد يختفي على الخلفية الداكنة، كما في المعاينة. ارفع نسخة فاتحة للوضع الداكن.</span>` : '';
   $('shapeLine').innerHTML = draft.light ? `${ICON_INFO}<span>${wide ? 'شعار عريض: يظهر وحده في الشريط العلوي، لأن الاسم مكتوب فيه.' : 'رمز مربع: يظهر بجانبه الاسم في الشريط العلوي وصفحة الدخول.'}</span>` : '';
@@ -643,6 +655,12 @@ function renderSteps(D, S) {
   const changed = [draft.name !== saved.name, draft.light !== saved.light || draft.dark !== saved.dark, draft.primary !== saved.primary, draft.chart !== saved.chart || draft.second !== saved.second];
   changed.forEach((c, i) => { $('dy' + i).textContent = c ? 'لم يُحفظ' : ''; });
   $('reset').setAttribute('aria-disabled', String(same(draft, DEFAULT)));
+  const set = [nameOk() && draft.name !== DEFAULT.name, !!draft.light, !!draft.primary && !D.error, draft.chart === 'fixed' || (!!draft.second && !(S && S.error))];
+  set.forEach((on, i) => {
+    const st = $('st' + i), done = on && !st.classList.contains('bad') && ui.step !== i;
+    st.classList.toggle('done', done);
+    st.querySelector('.n').innerHTML = done ? '<svg class="ic" viewBox="0 0 24 24" aria-label="مضبوط"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' : String(i + 1);
+  });
 }
 function exampleBars([a, b]) {
   const h = [18, 26, 22, 32, 28, 36];
@@ -671,7 +689,6 @@ function frameHtml(tk, D, S) {
   const cities = [['الرياض', 482300], ['جدة', 351900], ['الدمام', 214600]];
   return `${tab}<div class="f-top">${brand}<span class="av" style="width:26px;height:26px">ع</span></div>
     <div class="f-page">
-      <div class="f-crumb">المبيعات</div>
       <div class="f-h"><b>مبيعات الشهر</b><span class="tag">بيانات تجريبية</span></div>
       <div class="f-board">
         <div class="f-cell f-kpi sel"><h4>الإيرادات</h4><div class="f-v"><span class="mono ltr">1,284,500</span><small>ر.س</small></div><div class="f-d up ltr">${TRI_UP}+8.4%</div></div>
@@ -687,9 +704,7 @@ function frameHtml(tk, D, S) {
 function renderStage(D, S) {
   $('viewSeg').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === ui.view)));
   $('modeSeg').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.mode === ui.mode)));
-  const phone = matchMedia('(max-width: 760px)').matches;
-  const mode = phone && ui.mode === 'both' ? 'dark' : ui.mode;
-  const list = mode === 'both' ? ['dark', 'light'] : [mode];
+  const list = ui.mode === 'both' ? ['dark', 'light'] : [ui.mode];
   $('frames').className = 'frames' + (list.length === 1 ? ' one' : '');
   $('frames').innerHTML = list.map((tk) => {
     const fade = tk === 'dark' && draft.light && !draft.dark && draft.light.dark;
@@ -710,19 +725,21 @@ function renderHead(D, S) {
   note.className = 'note' + (block && dirty ? ' bad' : dirty ? ' pending' : '');
   note.textContent = busy ? 'يُحفظ لكل المستخدمين' : block && dirty ? block : dirty ? 'تغييرات غير محفوظة' : ui.phase === 'saved' ? 'حُفظت. يراها كل مستخدم عند فتح صفحته التالية' : same(saved, DEFAULT) ? 'الهوية الافتراضية' : 'محفوظة';
 }
-function renderShell() {
+function renderShell(handOff) {
   const tk = document.documentElement.dataset.theme, root = document.documentElement.style;
   const D = derive(saved.primary);
   if (D.isDefault) ['--accent', '--accent-text', '--on-accent'].forEach((p) => root.removeProperty(p));
   else { root.setProperty('--accent', D[tk].fill); root.setProperty('--accent-text', D[tk].text); root.setProperty('--on-accent', D[tk].on); }
-  $('shellBrand').innerHTML = brandHtml(saved, tk);
+  const html = brandHtml(saved, tk), brand = $('shellBrand');
+  if (handOff && brand.innerHTML !== html) { brand.classList.remove('arrive'); void brand.offsetWidth; brand.classList.add('arrive'); }
+  brand.innerHTML = html;
   $('shellBrand').setAttribute('aria-label', `${saved.name}، الصفحة الرئيسية`);
   document.title = `${saved.name}: الهوية`;
 }
 function render() {
   if (ui.phase === 'loading' || ui.phase === 'loaderror') return renderPage();
   const D = primaryState(), S = secondState(D);
-  renderSteps(D, S); renderStage(D, S); renderHead(D, S); renderShell();
+  renderSteps(D, S); renderStage(D, S); renderHead(D, S); renderShell(ui.handOff); ui.handOff = false;
 }
 let workHtml = null;
 function renderPage() {
@@ -806,7 +823,7 @@ function save(fails) {
   ui.phase = 'saving'; render();
   setTimeout(() => {
     if (fails) { ui.phase = 'saveerror'; render(); return; }
-    saved = { ...draft }; ui.phase = 'saved'; ui.hex1 = ''; ui.hex2 = ''; render();
+    saved = { ...draft }; ui.phase = 'saved'; ui.hex1 = ''; ui.hex2 = ''; ui.handOff = true; render();
   }, 800);
 }
 $('rTheme').addEventListener('change', (e) => { document.documentElement.dataset.theme = e.target.value; render(); });

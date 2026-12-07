@@ -48,10 +48,10 @@ Add a **Tab icon** entry: the square logo, or for a wide logo or no logo, the fi
 
 The owner approved this screen in `docs/design/identity-comp.html`. It is a stepper beside a live preview, not a long form.
 
-- **Header:** crumb الإدارة, the headline الهوية, and a muted description. At inline-end: the status note, "إلغاء", and "حفظ الهوية".
+- **Header:** the headline الهوية and a muted description, with no label above the headline (the sidebar already names الإدارة). At inline-end: the status note, "إلغاء", and "حفظ الهوية".
 - **Step column:** 400px on the panel at inline-start, 360px at 1240px and below. It holds four steps as a vertical stepper. Any step opens directly, one at a time; it is not a locked wizard.
   - *Step header:* a 24px numbered circle, the step title (14px, 600), and a muted 12px summary of the current value. At inline-end sit an unsaved marker (a warn dot and "لم يُحفظ") and a chevron.
-  - *Circle:* a strong-seam ring by default; the accent fill with an on-accent number while open; a coral ring and coral summary while the step holds a refused value.
+  - *Circle:* a strong-seam ring with the step number by default; a drawn ink-2 check once the step holds a set, valid value; the accent fill with an on-accent number while open; a coral ring and coral summary while the step holds a refused value.
   - *Step end:* each open step ends with a secondary "التالي: <next step>" button.
 - **The four steps:**
   1. *اسم المنتج:* one input, 40 characters at most, with a mono counter at inline-end.
@@ -64,7 +64,7 @@ The owner approved this screen in `docs/design/identity-comp.html`. It is a step
   - The file name in mono LTR, the pixel size and file size, and quiet "استبدال" and "حذف" buttons. Deleting the main logo also deletes the dark variant.
 - **Logo files:**
   - SVG, PNG, or WebP with a transparent background, 512 KB at most. A PNG or WebP must be at least 112px tall, twice the largest display height.
-  - A rejected file keeps the slot's previous logo, and the slot says why in coral: "الصيغة غير مدعومة. ارفع SVG أو PNG أو WebP." or "الملف 1,840 كيلوبايت، والحد 512." or "ارتفاع الصورة 40 بكسل، والمطلوب 112 على الأقل."
+  - A rejected file keeps the slot's previous logo. The slot's border turns coral, and a full-width coral line under the slot says why: "الصيغة غير مدعومة. ارفع SVG أو PNG أو WebP." or "الملف 1,840 كيلوبايت، والحد 512." or "ارتفاع الصورة 40 بكسل، والمطلوب 112 على الأقل."
 - **Dark-logo warning:** when only the main logo exists and its opaque pixels average below 3:1 against the dark ground, an amber line with a warning glyph asks for a dark variant. The dark preview's caption repeats it.
 - **Colour verdicts:**
   - Passes in both themes: "يصلح كما هو في الوضعين."
@@ -74,20 +74,20 @@ The owner approved this screen in `docs/design/identity-comp.html`. It is a step
 - **Preview stage:** fills the rest of the width.
   - *Toolbar:* the muted note "معاينة، لا يراها أحد قبل الحفظ" at start, then two segmented controls: لوحة or صفحة الدخول, and الوضعان, داكن, or فاتح.
   - *Frames:* one per theme, side by side above 1240px and stacked below. Each frame re-declares the console tokens for its theme with the derived accent, inside a 1px strong-seam border and a 6px radius.
-  - *Board view:* a browser-tab strip (tab icon and product name), the 48px top bar at real size, and a sample board: two KPIs (one selected with the inset accent ring, with up and down deltas that keep the state colours), a two-series line chart, and a single-series bar list. Below the board sit the primary "فتح في المحرر" and a link, then a foot with "البيانات المعروضة تجريبية" and the credit. The board title carries the "بيانات تجريبية" tag.
+  - *Board view:* a browser-tab strip (tab icon and product name), the 48px top bar at real size, the board title with its tag, and a sample board: two KPIs (one selected with the inset accent ring, with up and down deltas that keep the state colours), a two-series line chart, and a single-series bar list. Below the board sit the primary "فتح في المحرر" and a link, then a foot with "البيانات المعروضة تجريبية" and the credit. The board title carries the "بيانات تجريبية" tag.
   - *Login view:* the login page as described under Navigation.
   - *Caption:* above each frame, it names the theme and says when the colour was moved there.
 - **One primary:**
   - "حفظ الهوية" is primary only when there are unsaved changes and no step holds a refused value. While a step does, save is disabled and the note names the cause in coral ("صحّح لون العلامة قبل الحفظ").
   - While saving, the button reads "جارٍ الحفظ".
-  - After saving, the note reads "حُفظت. يراها كل مستخدم عند فتح صفحته التالية", and the console's own top bar, tab title, and accent switch to the saved identity.
+  - After saving, the note reads "حُفظت. يراها كل مستخدم عند فتح صفحته التالية", and the console's own top bar, tab title, and accent switch to the saved identity. This hand-off is the screen's one authored motion: the new brand mark rises 4px out of a 3px blur over 360ms, and accent fills cross-fade over 240ms.
 - **Save failure:** a strip under the header on a 8% coral mix of the ground. It holds the cause ("تعذّر حفظ الهوية، ولم يتغير شيء عند المستخدمين."), the "رمز الخطأ:" line with the code in an LTR span, and "إعادة المحاولة".
-- **Reset:** a secondary "استعادة هوية مِجهَر" at the column's foot, with a muted line saying that nothing changes until saved. It loads Mijhar's name, logo, and colour into the draft, and it is disabled when the draft is already the default. No confirmation is needed, because nothing is lost until the admin saves.
+- **Reset:** a secondary "استعادة هوية مِجهَر" in a foot that sticks to the bottom of the step column, beside a muted line saying that nothing changes until saved. It loads Mijhar's name, logo, and colour into the draft, and it is disabled when the draft is already the default. No confirmation is needed, because nothing is lost until the admin saves.
 - **Loading:** skeleton circles and bars in the column and two skeleton frames. A load error shows the cause, the code, and a retry in the work area.
 - **Phone (760px and below):**
   - The steps fill the width.
-  - A sticky bottom bar holds the note, "معاينة", and "حفظ الهوية"; cancel is reached by leaving the page.
-  - "معاينة" opens the preview as the bottom sheet (82vh, a grab handle, the scrim) with one theme at a time, "داكن" or "فاتح".
+  - A fixed bottom bar holds the note on its own line, then "معاينة", "إلغاء", and "حفظ الهوية" (40px tall).
+  - "معاينة" opens the preview as the bottom sheet (82vh, a grab handle, the scrim). With الوضعان, the two frames sit side by side in a horizontal scroll-snap row, one frame per screen width, under the hint "اسحب أفقياً لترى الوضع الآخر."; داكن or فاتح shows one frame.
 - **The credit** "بواسطة مجهر" is never editable and appears in the sidebar foot, the preview foot, and the login page.
 
 ## API and database needs (proposal)
