@@ -1,4 +1,12 @@
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
+import {
+  createBrowserRouter,
+  createRoutesFromElements,
+  Navigate,
+  Outlet,
+  Route,
+  RouterProvider,
+  ScrollRestoration,
+} from 'react-router';
 
 import { EmptyState } from './components/EmptyState';
 import { AdminGuard } from './features/admin/AdminGuard';
@@ -15,30 +23,43 @@ import { TablesPage } from './features/explorer/TablesPage';
 import { TablePage } from './features/explorer/TablePage';
 import { t } from './i18n';
 
-export function App() {
+// ScrollRestoration needs a data router; it starts each new page at the top
+// and puts the old position back on "back".
+function Root() {
   return (
-    <BrowserRouter>
-      <Routes>
-        <Route path="/login" element={<LoginPage />} />
-        <Route element={<AuthGuard />}>
-          <Route index element={<EmptyState message={t('page.home')} />} />
-          <Route path="dashboards/:id" element={<DashboardPage />} />
-          <Route path="projects/:id/tables" element={<TablesPage />} />
-          <Route path="projects/:id/tables/:table" element={<TablePage />} />
-          <Route path="admin" element={<AdminGuard />}>
-            <Route index element={<Navigate to="users" replace />} />
-            <Route path="users" element={<UsersPage />} />
-            <Route path="projects" element={<ProjectsPage />} />
-            <Route path="projects/:id" element={<ProjectPage />} />
-            <Route path="permissions" element={<PermissionsPage />} />
-            <Route path="dashboards" element={<DashboardsAdminPage />} />
-            <Route path="dashboards/:id" element={<LazyDashboardEditorPage />} />
-            <Route path="dashboards/:id/widgets/new" element={<LazyNewWidgetPage />} />
-            <Route path="widgets/:id" element={<LazyEditWidgetPage />} />
-          </Route>
-          <Route path="*" element={<EmptyState message={t('page.not_found')} />} />
-        </Route>
-      </Routes>
-    </BrowserRouter>
+    <>
+      <Outlet />
+      <ScrollRestoration />
+    </>
   );
+}
+
+const router = createBrowserRouter(
+  createRoutesFromElements(
+    <Route element={<Root />}>
+      <Route path="/login" element={<LoginPage />} />
+      <Route element={<AuthGuard />}>
+        <Route index element={<EmptyState message={t('page.home')} />} />
+        <Route path="dashboards/:id" element={<DashboardPage />} />
+        <Route path="projects/:id/tables" element={<TablesPage />} />
+        <Route path="projects/:id/tables/:table" element={<TablePage />} />
+        <Route path="admin" element={<AdminGuard />}>
+          <Route index element={<Navigate to="users" replace />} />
+          <Route path="users" element={<UsersPage />} />
+          <Route path="projects" element={<ProjectsPage />} />
+          <Route path="projects/:id" element={<ProjectPage />} />
+          <Route path="permissions" element={<PermissionsPage />} />
+          <Route path="dashboards" element={<DashboardsAdminPage />} />
+          <Route path="dashboards/:id" element={<LazyDashboardEditorPage />} />
+          <Route path="dashboards/:id/widgets/new" element={<LazyNewWidgetPage />} />
+          <Route path="widgets/:id" element={<LazyEditWidgetPage />} />
+        </Route>
+        <Route path="*" element={<EmptyState message={t('page.not_found')} />} />
+      </Route>
+    </Route>,
+  ),
+);
+
+export function App() {
+  return <RouterProvider router={router} />;
 }
