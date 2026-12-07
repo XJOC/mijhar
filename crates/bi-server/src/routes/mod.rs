@@ -11,12 +11,15 @@ use axum::Router;
 use axum::middleware;
 use axum::routing::{get, post};
 
-use crate::auth;
 use crate::state::AppState;
+use crate::{assets, auth};
 
 pub fn router(state: AppState) -> Router {
     Router::new()
         .nest("/api/v1", api_v1(&state))
+        // The nested API router has no fallback of its own, so an unknown
+        // `/api/v1/*` path lands here too; `assets::serve` answers it as API.
+        .fallback(assets::serve)
         .with_state(state)
 }
 
@@ -45,25 +48,36 @@ fn api_v1(state: &AppState) -> Router<AppState> {
 #[cfg(test)]
 mod tests {
     use axum::body::Body;
-    use axum::http::{Request, StatusCode};
+    use axum::http::{Request, StatusCode, header};
     use tower::ServiceExt;
 
     use super::router;
     use crate::test_support;
 
-    async fn status_of(path: &str) -> StatusCode {
+    async fn get(path: &str) -> (StatusCode, Option<String>) {
         let (_dir, state) = test_support::state().await.unwrap();
         let request = Request::builder().uri(path).body(Body::empty()).unwrap();
-        router(state).oneshot(request).await.unwrap().status()
+        let response = router(state).oneshot(request).await.unwrap();
+        let content_type = response
+            .headers()
+            .get(header::CONTENT_TYPE)
+            .map(|value| value.to_str().unwrap().to_owned());
+        (response.status(), content_type)
     }
 
     #[tokio::test]
     async fn health_is_served_under_api_v1() {
-        assert_eq!(status_of("/api/v1/health").await, StatusCode::OK);
+        let (status, content_type) = get("/api/v1/health").await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(content_type.as_deref(), Some("application/json"));
     }
 
+    /// Outside `/api` every GET path is a page of the UI, so the health check
+    /// exists under `/api/v1` only.
     #[tokio::test]
-    async fn unversioned_health_is_not_found() {
-        assert_eq!(status_of("/health").await, StatusCode::NOT_FOUND);
+    async fn unversioned_health_is_the_page_not_the_check() {
+        let (status, content_type) = get("/health").await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(content_type.as_deref(), Some("text/html; charset=utf-8"));
     }
 }

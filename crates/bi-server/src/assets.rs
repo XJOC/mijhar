@@ -1,0 +1,251 @@
+//! The built web UI, served by the binary itself. `/api/*` belongs to the
+//! API alone: an unknown API path gets the JSON 404, never the page.
+
+use std::fmt::Write as _;
+
+use axum::body::Body;
+use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, Uri, header};
+use axum::response::{IntoResponse, Response};
+use bi_store::StoreError;
+use rust_embed::{EmbeddedFile, RustEmbed};
+
+use crate::error::AppError;
+
+/// Release builds embed the folder at compile time; debug builds read it from
+/// disk on each request. `allow_missing` lets clippy and the tests compile on
+/// a checkout where the UI was never built: such a binary answers UI paths
+/// with 404.
+#[derive(RustEmbed)]
+#[cfg_attr(not(test), folder = "../../frontend/dist/")]
+#[cfg_attr(test, folder = "tests/fixtures/dist/")]
+#[allow_missing = true]
+struct Dist;
+
+const INDEX: &str = "index.html";
+/// Vite writes every bundled file here with a content hash in its name, so a
+/// changed file gets a new URL and the old one can be cached for good.
+const HASHED_DIR: &str = "assets/";
+const CACHE_HASHED: &str = "public, max-age=31536000, immutable";
+/// The page itself is revalidated on every load, so a new release reaches the
+/// browser at once and pulls in the new hashed files.
+const CACHE_PAGE: &str = "no-cache";
+
+/// Whether this binary carries the UI, so startup can say when it does not.
+pub(crate) fn is_embedded() -> bool {
+    Dist::get(INDEX).is_some()
+}
+
+/// The router's fallback: every path no API route matched.
+pub(crate) async fn serve(method: Method, uri: Uri, request: HeaderMap) -> Response {
+    let path = uri.path();
+    let is_api = path == "/api" || path.starts_with("/api/");
+    if is_api || !(method == Method::GET || method == Method::HEAD) {
+        return not_found();
+    }
+    match lookup(path) {
+        Some((name, file)) => respond(name, file, &request),
+        None => not_found(),
+    }
+}
+
+/// The embedded file a page path names. A path that names no file is a route
+/// of the single-page app and gets `index.html`. A missing hashed file does
+/// not: a page left open across an upgrade asks for its old chunks, and
+/// should see a 404 rather than HTML it would try to run as a script.
+fn lookup(path: &str) -> Option<(&str, EmbeddedFile)> {
+    let name = path.trim_start_matches('/');
+    if !name.is_empty() {
+        if let Some(file) = Dist::get(name) {
+            return Some((name, file));
+        }
+        if name.starts_with(HASHED_DIR) {
+            return None;
+        }
+    }
+    Dist::get(INDEX).map(|file| (INDEX, file))
+}
+
+fn respond(name: &str, file: EmbeddedFile, request: &HeaderMap) -> Response {
+    let etag = etag(&file.metadata.sha256_hash());
+    let mut response = if matches_etag(request, &etag) {
+        StatusCode::NOT_MODIFIED.into_response()
+    } else {
+        // In a release build `data` borrows the bytes inside the binary, so
+        // the body is sent from there with no copy per request.
+        let mut response = Response::new(Body::from(file.data));
+        response.headers_mut().insert(
+            header::CONTENT_TYPE,
+            HeaderValue::from_static(content_type(name)),
+        );
+        response
+    };
+    let headers = response.headers_mut();
+    if let Ok(value) = HeaderValue::try_from(etag) {
+        headers.insert(header::ETAG, value);
+    }
+    let cache = if name.starts_with(HASHED_DIR) {
+        CACHE_HASHED
+    } else {
+        CACHE_PAGE
+    };
+    headers.insert(header::CACHE_CONTROL, HeaderValue::from_static(cache));
+    response
+}
+
+/// The first half of the SHA-256 that `rust-embed` computes at build time:
+/// enough to tell two versions of a file apart.
+fn etag(hash: &[u8; 32]) -> String {
+    let mut tag = String::with_capacity(34);
+    tag.push('"');
+    for byte in &hash[..16] {
+        // Writing to a `String` cannot fail.
+        let _ = write!(tag, "{byte:02x}");
+    }
+    tag.push('"');
+    tag
+}
+
+fn matches_etag(request: &HeaderMap, etag: &str) -> bool {
+    request
+        .get(header::IF_NONE_MATCH)
+        .and_then(|value| value.to_str().ok())
+        .is_some_and(|tags| tags.split(',').any(|tag| tag.trim() == etag))
+}
+
+/// The types of the files Vite emits. `rust-embed` can guess types, but only
+/// through a crate outside the approved list.
+fn content_type(name: &str) -> &'static str {
+    match name.rsplit_once('.').map(|(_, ext)| ext) {
+        Some("html") => "text/html; charset=utf-8",
+        Some("js") => "text/javascript; charset=utf-8",
+        Some("css") => "text/css; charset=utf-8",
+        Some("json" | "map") => "application/json",
+        Some("svg") => "image/svg+xml",
+        Some("png") => "image/png",
+        Some("ico") => "image/x-icon",
+        Some("woff2") => "font/woff2",
+        Some("txt") => "text/plain; charset=utf-8",
+        _ => "application/octet-stream",
+    }
+}
+
+fn not_found() -> Response {
+    AppError::Store(StoreError::NotFound).into_response()
+}
+
+#[cfg(test)]
+mod tests {
+    use axum::body::{Body, Bytes, to_bytes};
+    use axum::http::{HeaderMap, Method, Request, StatusCode, header};
+    use tower::ServiceExt;
+
+    use crate::routes::router;
+    use crate::test_support;
+
+    const ASSET: &str = "/assets/app-0a1b2c3d.js";
+
+    struct Reply {
+        status: StatusCode,
+        headers: HeaderMap,
+        body: Bytes,
+    }
+
+    impl Reply {
+        fn header(&self, name: header::HeaderName) -> Option<&str> {
+            self.headers.get(name).and_then(|value| value.to_str().ok())
+        }
+
+        fn is_index(&self) -> bool {
+            self.body.starts_with(b"<!doctype html>")
+        }
+    }
+
+    async fn send(method: Method, path: &str, if_none_match: Option<&str>) -> Reply {
+        let (_dir, state) = test_support::state().await.unwrap();
+        let mut request = Request::builder().method(method).uri(path);
+        if let Some(tag) = if_none_match {
+            request = request.header(header::IF_NONE_MATCH, tag);
+        }
+        let response = router(state)
+            .oneshot(request.body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        Reply {
+            status: response.status(),
+            headers: response.headers().clone(),
+            body: to_bytes(response.into_body(), 64 * 1024).await.unwrap(),
+        }
+    }
+
+    async fn get(path: &str) -> Reply {
+        send(Method::GET, path, None).await
+    }
+
+    fn assert_index(reply: &Reply) {
+        assert_eq!(reply.status, StatusCode::OK);
+        assert!(reply.is_index());
+        assert_eq!(
+            reply.header(header::CONTENT_TYPE),
+            Some("text/html; charset=utf-8")
+        );
+        assert_eq!(reply.header(header::CACHE_CONTROL), Some("no-cache"));
+    }
+
+    fn assert_not_found_json(reply: &Reply) {
+        assert_eq!(reply.status, StatusCode::NOT_FOUND);
+        let body: serde_json::Value = serde_json::from_slice(&reply.body).unwrap();
+        assert_eq!(body, serde_json::json!({ "code": "not_found" }));
+    }
+
+    #[tokio::test]
+    async fn root_serves_the_index() {
+        assert_index(&get("/").await);
+    }
+
+    #[tokio::test]
+    async fn a_deep_link_serves_the_index() {
+        assert_index(&get("/dashboards/3").await);
+    }
+
+    #[tokio::test]
+    async fn an_unknown_api_path_is_the_json_404() {
+        assert_not_found_json(&get("/api/v1/nope").await);
+        assert_not_found_json(&get("/api/v2/health").await);
+        assert_not_found_json(&get("/api").await);
+    }
+
+    #[tokio::test]
+    async fn a_hashed_asset_has_its_type_and_a_long_cache() {
+        let reply = get(ASSET).await;
+        assert_eq!(reply.status, StatusCode::OK);
+        assert_eq!(&reply.body[..], b"export const fixture = true;\n");
+        assert_eq!(
+            reply.header(header::CONTENT_TYPE),
+            Some("text/javascript; charset=utf-8")
+        );
+        assert_eq!(
+            reply.header(header::CACHE_CONTROL),
+            Some("public, max-age=31536000, immutable")
+        );
+    }
+
+    #[tokio::test]
+    async fn a_missing_hashed_asset_is_not_the_page() {
+        assert_not_found_json(&get("/assets/app-gone.js").await);
+    }
+
+    #[tokio::test]
+    async fn a_post_on_a_page_path_is_not_the_page() {
+        assert_not_found_json(&send(Method::POST, "/dashboards/3", None).await);
+    }
+
+    #[tokio::test]
+    async fn a_matching_etag_is_not_modified() {
+        let first = get(ASSET).await;
+        let tag = first.header(header::ETAG).unwrap();
+        let again = send(Method::GET, ASSET, Some(tag)).await;
+        assert_eq!(again.status, StatusCode::NOT_MODIFIED);
+        assert!(again.body.is_empty());
+        assert_eq!(again.header(header::ETAG), Some(tag));
+    }
+}

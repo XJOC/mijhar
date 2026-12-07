@@ -1,3 +1,4 @@
+mod assets;
 mod auth;
 mod cleanup;
 mod cli;
@@ -99,6 +100,9 @@ async fn serve(config: Config) -> Result<(), StartupError> {
         allowed_email_domains = ?config.allowed_email_domains,
         "configured"
     );
+    if !assets::is_embedded() {
+        tracing::warn!("built without frontend/dist: only /api is served");
+    }
     let state = AppState::new(pool, config);
     let listener = TcpListener::bind(addr)
         .await

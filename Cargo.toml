@@ -22,6 +22,9 @@ moka = { version = "0.12", default-features = false, features = ["sync"] }
 # rustls only: no OpenSSL to build or ship. Its `reqwest` re-export is the
 # HTTP client, so the versions cannot drift apart.
 openidconnect = { version = "4.1", default-features = false, features = ["reqwest", "rustls-tls"] }
+# No default features: `mime-guess` would bring a crate outside the approved
+# list, so the server maps the few extensions it ships itself.
+rust-embed = { version = "8", default-features = false }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # 0.10 is already in the tree through `openidconnect`; no second copy.
