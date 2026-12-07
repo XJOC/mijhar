@@ -44,14 +44,25 @@ pub struct ResultCache(Cache<Key, Entry>);
 
 impl ResultCache {
     pub fn new() -> Self {
+        Self::with_ttl(TTL)
+    }
+
+    fn with_ttl(ttl: Duration) -> Self {
         Self(
             Cache::builder()
                 .max_capacity(MAX_BYTES)
                 .weigher(|key: &Key, entry: &Entry| weight(key, entry))
-                .time_to_live(TTL)
+                .time_to_live(ttl)
                 .support_invalidation_closures()
                 .build(),
         )
+    }
+
+    /// Frees expired and forgotten entries now. `moka` does this only while
+    /// the cache is in use, so without a sweep the last results of a busy
+    /// minute stay in memory through a quiet hour.
+    pub fn sweep(&self) {
+        self.0.run_pending_tasks();
     }
 
     pub fn get(&self, widget_id: i64, filters: &FilterValues) -> Option<Vec<Bytes>> {
@@ -205,6 +216,19 @@ mod tests {
         cache.forget_project(100);
         assert!(cache.get(1, &filters("a")).is_none());
         assert!(cache.get(2, &filters("a")).is_none());
+    }
+
+    #[test]
+    fn an_expired_entry_is_freed_by_a_sweep_without_any_request() {
+        let cache = ResultCache::with_ttl(Duration::from_millis(50));
+        cache.keep(OWNER, filters("a"), output(1000, false));
+        cache.0.run_pending_tasks();
+        assert!(cache.0.weighted_size() >= 1000);
+
+        std::thread::sleep(Duration::from_millis(150));
+        cache.sweep();
+        assert_eq!(cache.0.weighted_size(), 0);
+        assert_eq!(cache.0.entry_count(), 0);
     }
 
     #[test]
