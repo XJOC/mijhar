@@ -1,0 +1,1282 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مجهر: التقارير المجدولة</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alyamama:wght@400;500;600&family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root, [data-theme="dark"] {
+  --bg: #101216; --panel: #16191e; --panel-2: #1c2026; --seam: #262a31; --seam-strong: #343943;
+  --ink: #e8eaed; --ink-2: #b9bfc8; --muted: #8d949e;
+  --accent: #4cb5d5; --accent-text: #6cc6e2; --on-accent: #08161b;
+  --up: #6cc48a; --down: #f08a7c; --warn: #e3b341; --prev: #6b727d; --grid: #21252c; --skel: #22262d;
+  --kw: #6cc6e2; --var: #e3b341; --cm: #858c96;
+  color-scheme: dark;
+}
+[data-theme="light"] {
+  --bg: #f3f4f6; --panel: #ffffff; --panel-2: #f6f7f9; --seam: #e2e5e9; --seam-strong: #cfd4da;
+  --ink: #15181d; --ink-2: #3a414b; --muted: #5f6672;
+  --accent: #0e7799; --accent-text: #0b6f8f; --on-accent: #ffffff;
+  --up: #1c7a45; --down: #c0392b; --warn: #946200; --prev: #878e98; --grid: #eceef1; --skel: #eceef1;
+  --kw: #0b6f8f; --var: #946200; --cm: #646b76;
+  color-scheme: light;
+}
+:root { --fs: 1.1; --font-ui: "Alyamama", "IBM Plex Sans Arabic", system-ui, sans-serif; --font-mono: "JetBrains Mono", ui-monospace, monospace; --soft: color-mix(in oklab, var(--accent) 15%, transparent); --ease: cubic-bezier(.22,1,.36,1); --r: 4px; --r-m: 6px; }
+* { box-sizing: border-box; }
+html { scrollbar-color: var(--seam-strong) transparent; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 calc(15px * var(--fs))/1.6 var(--font-ui); font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; caret-color: var(--accent); }
+::selection { background: color-mix(in oklab, var(--accent) 35%, transparent); color: var(--ink); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button, input, select { font: inherit; color: inherit; }
+button { background: none; border: 0; cursor: pointer; padding: 0; }
+h1, h2, h3, p, ol, ul { margin: 0; }
+ol, ul { padding: 0; list-style: none; }
+a { color: var(--accent-text); text-underline-offset: 3px; }
+.num, .mono { font-family: var(--font-mono); font-feature-settings: "tnum" 1; }
+.ltr { direction: ltr; unicode-bidi: isolate; }
+.ic { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+[hidden] { display: none !important; }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 32px; padding-inline: 11px; border: 1px solid var(--seam-strong); border-radius: var(--r); font-size: calc(14px * var(--fs)); font-weight: 500; white-space: nowrap; text-decoration: none; color: var(--ink); transition: background-color .15s var(--ease), border-color .15s var(--ease); }
+.btn:hover, .btn[aria-expanded="true"] { background: var(--panel-2); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.btn.primary:hover { background: color-mix(in oklab, var(--accent) 86%, var(--ink)); }
+.btn.danger { border: 1px dashed color-mix(in oklab, var(--down) 60%, transparent); color: var(--down); }
+.btn.danger:hover { border-style: solid; background: color-mix(in oklab, var(--down) 12%, transparent); }
+.btn:disabled { color: var(--muted); background: none; border-color: var(--seam); cursor: default; }
+.ib { display: grid; place-items: center; width: 32px; height: 32px; border-radius: var(--r); color: var(--ink-2); }
+.ib:hover { background: var(--panel-2); color: var(--ink); }
+.tag { display: inline-flex; align-items: center; height: 22px; padding-inline: 8px; border: 1px solid var(--seam-strong); border-radius: var(--r); font-size: calc(12px * var(--fs)); color: var(--muted); white-space: nowrap; }
+.hint { margin-top: 6px; font-size: calc(13px * var(--fs)); color: var(--muted); text-wrap: pretty; }
+
+/* status: a dot and a word, never colour alone */
+.st { display: inline-flex; align-items: center; gap: 6px; font-size: calc(13px * var(--fs)); color: var(--ink-2); white-space: nowrap; }
+.st i { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); flex: none; }
+.st.ok i { background: var(--up); }
+.st.part i, .st.sending i { background: var(--warn); }
+.st.part { color: var(--warn); font-weight: 500; }
+.st.fail i { background: var(--down); }
+.st.fail { color: var(--down); font-weight: 500; }
+.st.sending i { animation: pulse 1.1s ease-in-out infinite; }
+.st.none { color: var(--muted); }
+@keyframes pulse { 50% { opacity: .35; } }
+
+/* the schedule sentence */
+.sentence { font-size: calc(14px * var(--fs)); line-height: 1.75; color: var(--muted); text-wrap: pretty; }
+.sentence b { font-weight: 600; color: var(--ink); }
+
+/* segmented */
+.seg { display: inline-flex; gap: 2px; padding: 3px; border: 1px solid var(--seam); border-radius: var(--r-m); background: var(--panel); }
+.seg button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 28px; padding-inline: 11px; border-radius: var(--r); color: var(--muted); font-size: calc(14px * var(--fs)); white-space: nowrap; }
+.seg button:hover { color: var(--ink); }
+.seg button[aria-pressed="true"], .seg button[aria-checked="true"], .seg button[aria-selected="true"] { background: var(--panel-2); color: var(--ink); font-weight: 500; box-shadow: inset 0 0 0 1px var(--seam-strong); }
+.seg .num { font-size: 12px; }
+
+/* shell */
+.app { display: grid; grid-template-columns: 240px minmax(0, 1fr); grid-template-rows: 48px minmax(0, 1fr); height: 100vh; }
+.app[data-view="list"] { grid-template-columns: 240px minmax(0, 1fr) 360px; }
+.app[data-view="edit"] { grid-template-columns: minmax(0, 1fr); }
+.app[data-view="edit"] .side { display: none; }
+.app:not([data-view="list"]) .insp, .app.no-insp .insp { display: none; }
+.app[data-view="list"].no-insp { grid-template-columns: 240px minmax(0, 1fr); }
+.top { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; padding-inline: 12px 16px; border-bottom: 1px solid var(--seam); background: var(--bg); }
+.brand { display: flex; align-items: center; gap: 8px; padding-inline: 6px 10px; font-weight: 600; font-size: calc(16px * var(--fs)); }
+.proj { display: flex; align-items: center; gap: 8px; height: 32px; padding-inline: 6px 8px; border-radius: var(--r); font-size: calc(14px * var(--fs)); font-weight: 500; }
+.proj:hover { background: var(--panel-2); }
+.mark { display: grid; place-items: center; width: 22px; height: 22px; border-radius: var(--r); background: var(--soft); color: var(--accent-text); font-size: calc(12px * var(--fs)); font-weight: 600; }
+.trigger { display: flex; align-items: center; gap: 10px; width: min(380px, 40vw); height: 32px; margin-inline: auto; padding-inline: 10px 6px; border: 1px solid var(--seam); border-radius: var(--r); background: var(--panel); color: var(--muted); font-size: calc(14px * var(--fs)); text-align: start; }
+.trigger span { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+kbd { font: 500 12px/1.4 var(--font-mono); padding: 0 6px; border: 1px solid var(--seam-strong); border-radius: var(--r); color: var(--muted); direction: ltr; unicode-bidi: isolate; }
+.avatar { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--panel-2); border: 1px solid var(--seam); font-size: calc(13px * var(--fs)); font-weight: 600; }
+.menu-btn { display: none; }
+
+.side { overflow: auto; border-inline-end: 1px solid var(--seam); padding: 12px 10px; display: flex; flex-direction: column; gap: 18px; font-size: calc(14px * var(--fs)); background: var(--bg); }
+.side a, .side .fold { display: flex; align-items: center; gap: 10px; min-height: 32px; padding-inline: 10px; border-radius: var(--r); color: var(--ink-2); text-decoration: none; }
+.side a:hover { background: var(--panel-2); color: var(--ink); }
+.side .cur { background: var(--panel-2); color: var(--ink); font-weight: 500; }
+.side .cur .ic { color: var(--accent-text); }
+.side .fold { color: var(--ink); font-weight: 500; gap: 8px; }
+.side .count { margin-inline-start: auto; font: 12px var(--font-mono); color: var(--muted); }
+.side .kids { padding-inline-start: 22px; }
+.side .here { background: var(--soft); color: var(--ink); font-weight: 500; }
+.alarm { display: inline-flex; align-items: center; gap: 5px; margin-inline-start: auto; font: 500 12px var(--font-mono); color: var(--down); }
+.alarm i { width: 6px; height: 6px; border-radius: 50%; background: var(--down); }
+.side-h { padding-inline: 10px; margin-bottom: 4px; font-size: calc(13px * var(--fs)); color: var(--muted); }
+.side-foot { margin-top: auto; padding-inline: 10px; font-size: calc(13px * var(--fs)); color: var(--muted); }
+.side-close { display: none; }
+
+.main { overflow: auto; padding: 18px 24px 24px; min-width: 0; }
+.crumbs { font-size: calc(13px * var(--fs)); color: var(--muted); }
+.crumbs a { color: var(--muted); text-decoration: none; }
+.crumbs a:hover { color: var(--ink); text-decoration: underline; }
+.title-row { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 20px; margin-top: 8px; }
+.h1-row { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; }
+h1 { font-size: calc(22px * var(--fs)); font-weight: 600; line-height: 1.35; text-wrap: balance; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.sub { margin-top: 6px; font-size: calc(13px * var(--fs)); color: var(--muted); }
+.sub .mono { font-size: 12px; color: var(--ink-2); }
+.page-foot { display: flex; justify-content: space-between; gap: 12px; margin-top: 14px; font-size: calc(13px * var(--fs)); color: var(--muted); }
+
+/* list */
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-block: 18px 14px; }
+.toolbar .count-line { font-size: calc(13px * var(--fs)); color: var(--muted); }
+.sheet { border: 1px solid var(--seam); border-radius: var(--r-m); background: var(--panel); overflow: hidden; }
+table { width: 100%; border-collapse: collapse; font-size: calc(14px * var(--fs)); }
+th { padding: 8px 14px; text-align: start; font-weight: 500; font-size: calc(13px * var(--fs)); color: var(--muted); border-bottom: 1px solid var(--seam); white-space: nowrap; }
+td { padding: 10px 14px; border-bottom: 1px solid var(--grid); }
+tr:last-child td { border-bottom: 0; }
+.end { text-align: end; }
+.sched tbody tr { cursor: pointer; transition: background-color .15s var(--ease); }
+.sched tbody tr:hover { background: var(--panel-2); }
+.sched tbody tr.on { background: var(--panel-2); outline: 1px solid var(--accent); outline-offset: -1px; }
+.sched .rowbtn { display: block; max-width: 280px; text-align: start; font-weight: 600; color: var(--ink); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.sched .rowbtn:focus-visible { outline-offset: 4px; }
+.sched .path { display: block; max-width: 280px; font-size: calc(13px * var(--fs)); color: var(--muted); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.sched .c-name { width: 34%; }
+.sched .c-cad { color: var(--ink-2); }
+.sched .when { display: block; margin-top: 2px; font-size: calc(13px * var(--fs)); color: var(--muted); white-space: nowrap; }
+.sched .next { white-space: nowrap; color: var(--ink-2); }
+.sched .m-line { display: none; }
+.sched .m-line b { font-weight: 500; color: var(--ink-2); }
+.sk { display: block; height: 12px; border-radius: var(--r); background: var(--skel); animation: pulse 1.4s ease-in-out infinite; }
+.state-note { padding: 28px 24px 30px; max-width: 620px; }
+.state-note h2 { font-size: calc(16px * var(--fs)); font-weight: 600; }
+.state-note p { margin-top: 6px; font-size: calc(14px * var(--fs)); color: var(--ink-2); text-wrap: pretty; }
+.state-note .code { display: block; margin-top: 6px; font-size: calc(12px * var(--fs)); color: var(--muted); }
+.state-note .row-b { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.env { margin-top: 14px; padding: 10px 14px; border: 1px solid var(--seam); border-radius: var(--r-m); background: var(--bg); font: 12px/1.9 var(--font-mono); color: var(--ink); direction: ltr; text-align: start; white-space: pre; overflow-x: auto; font-variant-ligatures: none; }
+.env i { font-style: normal; color: var(--kw); }
+.env .cm { color: var(--cm); }
+
+/* inspector */
+.insp { grid-row: 2; grid-column: 3; display: flex; flex-direction: column; min-height: 0; overflow: auto; border-inline-start: 1px solid var(--seam); background: var(--panel); }
+.insp .grab, .i-close { display: none; }
+.i-body { display: flex; flex-direction: column; flex: 1; }
+.ready .i-body.swap { animation: rise .2s var(--ease); }
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } }
+.i-head { padding: 16px 16px 12px; }
+.i-title { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.i-title h2 { font-size: calc(16px * var(--fs)); font-weight: 600; line-height: 1.45; }
+.i-path { display: block; margin-top: 2px; font-size: calc(13px * var(--fs)); color: var(--muted); text-decoration: none; }
+.i-path:hover { color: var(--ink); text-decoration: underline; }
+.i-head .sentence { margin-top: 10px; }
+.ftags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.i-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 0 16px 14px; }
+.i-actions .btn { padding-inline: 6px; }
+.confirm { margin: 0 16px 14px; padding: 12px; border: 1px solid var(--seam-strong); border-radius: var(--r-m); background: var(--bg); font-size: calc(13px * var(--fs)); color: var(--ink-2); }
+.confirm .row-b { display: flex; gap: 8px; margin-top: 10px; }
+.alert { margin: 0 16px 14px; padding: 12px; border: 1px solid color-mix(in oklab, var(--down) 45%, var(--seam)); border-radius: var(--r-m); background: color-mix(in oklab, var(--down) 7%, var(--panel)); }
+.alert.warn { border-color: color-mix(in oklab, var(--warn) 45%, var(--seam)); background: color-mix(in oklab, var(--warn) 7%, var(--panel)); }
+.alert h3 { display: flex; align-items: center; gap: 8px; font-size: calc(14px * var(--fs)); font-weight: 600; }
+.alert h3 .ic { color: var(--down); }
+.alert.warn h3 .ic { color: var(--warn); }
+.alert p { margin-top: 6px; font-size: calc(13px * var(--fs)); color: var(--ink-2); text-wrap: pretty; }
+.alert p b { font-weight: 500; color: var(--ink); }
+.alert .code { display: block; margin-top: 6px; font-size: calc(12px * var(--fs)); color: var(--muted); }
+.alert .do { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.alert .done { margin-top: 8px; }
+.meta { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; padding: 12px 16px 14px; border-top: 1px solid var(--seam); font-size: calc(13px * var(--fs)); }
+.meta dt { color: var(--muted); }
+.meta dd { margin: 0; text-align: end; color: var(--ink); }
+.i-sec { padding: 12px 16px 14px; border-top: 1px solid var(--seam); }
+.i-sec h3 { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 6px; font-size: calc(13px * var(--fs)); font-weight: 500; color: var(--ink-2); }
+.i-sec h3 .num { font-size: 12px; font-weight: 400; color: var(--muted); }
+.hist li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 10px; padding-block: 7px; border-bottom: 1px solid var(--grid); font-size: calc(13px * var(--fs)); }
+.hist li:last-child { border-bottom: 0; }
+.hist .h-t { color: var(--ink-2); }
+.hist .h-d { grid-column: 1 / -1; color: var(--muted); }
+.i-foot { font-size: calc(12px * var(--fs)); color: var(--muted); margin-top: 4px; }
+.people li { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding-block: 5px; font-size: calc(13px * var(--fs)); }
+.people .em { font: 12px var(--font-mono); color: var(--muted); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.people .gone { color: var(--muted); }
+.people .gone .em { text-decoration: line-through; }
+.danger-zone { margin-top: auto; padding: 14px 16px 16px; border-top: 1px solid var(--seam); }
+.danger-zone p { margin-top: 8px; font-size: calc(13px * var(--fs)); color: var(--muted); }
+.i-empty { padding: 24px 16px; font-size: calc(14px * var(--fs)); color: var(--muted); }
+
+/* dashboard entry */
+.filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-block: 18px 14px; }
+.chip { display: flex; align-items: center; gap: 8px; height: 36px; padding-inline: 11px 9px; border: 1px solid var(--seam); border-radius: var(--r-m); background: var(--panel); font-size: calc(14px * var(--fs)); white-space: nowrap; text-align: start; transition: border-color .15s var(--ease); }
+.chip:hover { border-color: var(--seam-strong); }
+.chip[aria-expanded="true"] { border-color: var(--accent); }
+.chip .f-l, .chip .f-d { color: var(--muted); }
+.chip .chev { width: 14px; color: var(--muted); }
+.chip.sel select { flex: 1; min-width: 0; appearance: none; border: 0; padding: 0; background: none; color: var(--ink); cursor: pointer; }
+.chip.sel select:focus-visible { outline: none; }
+.chip.sel:has(select:focus-visible) { border-color: var(--accent); outline: 2px solid var(--accent); outline-offset: 2px; }
+.chip.sel .chev { pointer-events: none; }
+.fresh { display: flex; align-items: center; gap: 6px; margin-inline-start: auto; font-size: calc(13px * var(--fs)); color: var(--muted); }
+.sched-wrap { position: relative; }
+.cnt { min-width: 20px; height: 20px; padding-inline: 5px; border-radius: 9999px; background: var(--panel-2); border: 1px solid var(--seam); font-size: 12px; line-height: 18px; color: var(--ink-2); }
+.menu { position: absolute; top: 38px; inset-inline-end: 0; z-index: 25; width: 340px; padding: 4px; border: 1px solid var(--seam-strong); border-radius: var(--r-m); background: var(--panel); }
+.menu-h { padding: 8px 10px 4px; font-size: calc(13px * var(--fs)); color: var(--muted); }
+.mi { display: flex; align-items: flex-start; gap: 12px; width: 100%; padding: 9px 10px; border-radius: var(--r); text-align: start; font-size: calc(14px * var(--fs)); color: var(--ink); text-decoration: none; }
+.mi .ic { margin-top: 4px; color: var(--ink-2); }
+.mi small { display: block; font-size: calc(12px * var(--fs)); color: var(--muted); }
+.mi .st { margin-top: 2px; font-size: calc(12px * var(--fs)); }
+.mi:hover, .mi:focus-visible { background: var(--panel-2); outline: none; }
+.menu hr { margin: 4px 6px; border: 0; border-top: 1px solid var(--seam); }
+.grab { display: none; }
+.board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; background: var(--seam); border: 1px solid var(--seam); border-radius: var(--r-m); overflow: hidden; }
+.cell { min-width: 0; padding: 12px 14px 14px; background: var(--panel); }
+.span-3 { grid-column: span 3; }
+.c-head { display: flex; align-items: center; gap: 8px; min-height: 26px; }
+.c-head h2 { min-width: 0; font-size: calc(14px * var(--fs)); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kpi .c-head h2 { font-weight: 500; color: var(--ink-2); }
+.c-meta { font-size: calc(13px * var(--fs)); color: var(--muted); white-space: nowrap; }
+.kpi-v { display: flex; align-items: baseline; gap: 6px; margin-top: 4px; }
+.kpi-v .num { font-size: 26px; font-weight: 500; letter-spacing: -0.02em; line-height: 1.2; }
+.unit { font-size: calc(13px * var(--fs)); color: var(--muted); }
+.kpi-d { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; margin-top: 6px; font-size: calc(13px * var(--fs)); color: var(--muted); }
+.delta { display: inline-flex; align-items: center; gap: 3px; font: 500 13px var(--font-mono); }
+.delta.up { color: var(--up); } .delta.down { color: var(--down); }
+.riyal { display: inline-block; height: .73em; width: auto; fill: currentColor; vertical-align: baseline; }
+.chart { display: flex; gap: 10px; margin-top: 12px; direction: ltr; }
+.y { display: flex; flex-direction: column-reverse; justify-content: space-between; width: 46px; height: 176px; margin-block: -8px; font-size: calc(12px * var(--fs)); color: var(--muted); direction: rtl; text-align: start; }
+.plot { position: relative; flex: 1; min-width: 0; height: 160px; }
+.plot svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.x { display: flex; justify-content: space-between; margin-top: 8px; padding-inline-start: 56px; font-size: calc(12px * var(--fs)); color: var(--muted); direction: ltr; }
+.legend { display: flex; gap: 14px; margin-top: 4px; font-size: calc(13px * var(--fs)); color: var(--ink-2); }
+.legend span { display: flex; align-items: center; gap: 6px; }
+.sw { width: 10px; height: 3px; border-radius: 2px; }
+.bar-list { display: flex; flex-direction: column; gap: 11px; margin-top: 12px; }
+.bar { display: grid; grid-template-columns: 56px minmax(0, 1fr); align-items: center; gap: 10px; font-size: calc(14px * var(--fs)); }
+.bar-track { display: flex; align-items: center; gap: 8px; }
+.bar-fill { height: 16px; background: var(--accent); border-start-end-radius: 3px; border-end-end-radius: 3px; }
+.bar-val { font: 13px var(--font-mono); color: var(--ink-2); }
+
+/* period popover, unchanged from find-comp.html */
+.pop { position: fixed; z-index: 35; width: 520px; border: 1px solid var(--seam-strong); border-radius: var(--r-m); background: var(--panel); }
+.pop-grid { display: grid; grid-template-columns: 200px minmax(0, 1fr); }
+.presets { display: flex; flex-direction: column; gap: 2px; padding: 6px; border-inline-end: 1px solid var(--seam); }
+.preset { display: flex; flex-direction: column; align-items: flex-start; padding: 7px 10px; border-radius: var(--r); text-align: start; font-size: calc(14px * var(--fs)); color: var(--ink-2); }
+.preset small { font-size: calc(12px * var(--fs)); color: var(--muted); }
+.preset:hover { background: var(--panel-2); color: var(--ink); }
+.preset[aria-checked="true"] { background: var(--soft); color: var(--ink); font-weight: 500; }
+.custom { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; font-size: calc(13px * var(--fs)); }
+.custom label { color: var(--muted); }
+.custom .pair > div { display: flex; flex-direction: column; gap: 6px; }
+.date { height: 36px; padding-inline: 10px; border: 1px solid var(--seam); border-radius: var(--r-m); background: var(--bg); font: 13px var(--font-mono); color: var(--ink); text-align: end; }
+.date:focus { outline: none; border-color: var(--accent); }
+.custom .bad { min-height: 20px; color: var(--down); }
+.custom .btn { align-self: flex-start; margin-top: 2px; }
+.pop-foot { display: flex; flex-direction: column; gap: 4px; padding: 10px 14px 12px; border-top: 1px solid var(--seam); font-size: calc(13px * var(--fs)); color: var(--muted); }
+.pop-foot b { font-weight: 500; color: var(--ink-2); }
+.vars { padding: 10px 14px 12px; border-top: 1px solid var(--seam); background: var(--bg); border-end-start-radius: var(--r-m); border-end-end-radius: var(--r-m); font-size: calc(13px * var(--fs)); color: var(--muted); }
+.vars div { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 4px; font: 12px var(--font-mono); color: var(--ink-2); direction: ltr; justify-content: flex-end; font-variant-ligatures: none; }
+.vars i { font-style: normal; color: var(--var); }
+
+/* editor */
+.edit { grid-row: 2; display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; }
+.e-head { padding: 14px 24px; border-bottom: 1px solid var(--seam); }
+.e-title-row { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px 24px; margin-top: 6px; }
+.e-title-row .sentence { margin-top: 4px; max-width: 760px; }
+.e-actions { display: flex; align-items: center; gap: 8px; }
+.e-note { max-width: 320px; font-size: calc(13px * var(--fs)); color: var(--muted); text-align: end; }
+.e-note.ok { color: var(--ink-2); }
+.e-tabs { display: none; }
+.e-body { display: grid; grid-template-columns: 400px minmax(0, 1fr); min-height: 0; }
+.settings { overflow: auto; background: var(--panel); border-inline-end: 1px solid var(--seam); }
+.grp { padding: 14px 18px 16px; border-bottom: 1px solid var(--seam); }
+.grp:last-child { border-bottom: 0; }
+.grp > h2 { display: flex; align-items: baseline; gap: 8px; margin-bottom: 2px; font-size: calc(13px * var(--fs)); font-weight: 500; color: var(--ink-2); }
+.grp > h2 .num { font-size: 12px; font-weight: 400; color: var(--muted); }
+.lbl { display: block; margin: 10px 0 6px; font-size: calc(13px * var(--fs)); color: var(--muted); }
+.field { width: 100%; height: 36px; padding-inline: 11px; border: 1px solid var(--seam); border-radius: var(--r-m); background: var(--bg); font-size: calc(14px * var(--fs)); color: var(--ink); }
+.field:focus { outline: none; border-color: var(--accent); }
+.field:disabled { color: var(--ink-2); }
+.settings .seg { margin-top: 8px; background: var(--bg); }
+.settings .seg button { font-size: calc(13px * var(--fs)); }
+.pair2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.pair2:has(> [hidden]) { grid-template-columns: 1fr; }
+.days { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+.day { height: 32px; padding-inline: 4px; border: 1px solid var(--seam); border-radius: var(--r); background: var(--bg); font-size: calc(13px * var(--fs)); color: var(--ink-2); }
+.day:hover { border-color: var(--seam-strong); color: var(--ink); }
+.day[aria-pressed="true"], .day[aria-checked="true"] { background: var(--soft); border-color: transparent; box-shadow: inset 0 0 0 1px var(--accent); color: var(--ink); font-weight: 500; }
+.nexts { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 4px; font-size: calc(13px * var(--fs)); color: var(--ink-2); }
+.combo { position: relative; margin-top: 8px; }
+.opts { position: absolute; top: 40px; inset-inline: 0; z-index: 5; max-height: 248px; overflow: auto; padding: 4px; border: 1px solid var(--seam-strong); border-radius: var(--r-m); background: var(--panel); }
+.opt { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 7px 10px; border-radius: var(--r); font-size: calc(14px * var(--fs)); cursor: pointer; }
+.opt .em { font: 12px var(--font-mono); color: var(--muted); }
+.opt[aria-selected="true"] { background: var(--panel-2); box-shadow: inset 0 0 0 1px var(--accent); }
+.opt[aria-disabled="true"] { cursor: default; color: var(--muted); }
+.opt[aria-disabled="true"] small { color: var(--muted); font-size: calc(12px * var(--fs)); }
+.opt-note { padding: 8px 10px; font-size: calc(13px * var(--fs)); color: var(--ink-2); text-wrap: pretty; }
+.recs { margin-top: 8px; }
+.recs li { display: flex; align-items: center; gap: 10px; min-height: 36px; padding-block: 3px; border-bottom: 1px solid var(--grid); font-size: calc(14px * var(--fs)); }
+.recs li:last-child { border-bottom: 0; }
+.recs .nm { flex: none; }
+.recs .em { flex: 1; min-width: 0; font: 12px var(--font-mono); color: var(--muted); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: end; }
+.recs .ib { width: 28px; height: 28px; color: var(--muted); }
+.recs-empty { margin-top: 8px; padding: 10px 12px; border: 1px dashed var(--seam-strong); border-radius: var(--r-m); font-size: calc(13px * var(--fs)); color: var(--ink-2); }
+.f-e { margin-block: 8px 0; }
+.f-e .chip { width: 100%; justify-content: space-between; }
+.check { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: calc(14px * var(--fs)); cursor: pointer; }
+.check input, .crow input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); flex: none; }
+.cards { margin-top: 6px; }
+.crow { display: flex; align-items: center; gap: 10px; min-height: 44px; padding-block: 4px; border-bottom: 1px solid var(--grid); cursor: pointer; font-size: calc(14px * var(--fs)); }
+.cards li:last-child .crow { border-bottom: 0; }
+.crow .ic { color: var(--muted); }
+.crow .ct { display: flex; flex-direction: column; min-width: 0; }
+.crow small { font-size: calc(12px * var(--fs)); color: var(--muted); }
+.crow.off .ct > span { color: var(--muted); }
+.preview { display: flex; flex-direction: column; min-width: 0; overflow: auto; background: var(--bg); }
+.pv-bar { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 24px; border-bottom: 1px solid var(--seam); background: var(--bg); font-size: calc(13px * var(--fs)); color: var(--muted); }
+.pv-bar .pv-test { margin-inline-start: auto; }
+.pv-stage { display: flex; justify-content: center; padding: 24px 24px 72px; }
+.e-bar { display: none; }
+
+/* the email: always the light palette, because the mail client and not Mijhar picks the reader's theme */
+.frame { width: 600px; max-width: 100%; border: 1px solid var(--seam-strong); border-radius: var(--r-m); overflow: hidden; background: var(--bg); color: var(--ink); transition: width .24s var(--ease); }
+.frame.phone { width: 375px; }
+.inbox { padding: 10px 16px 12px; border-bottom: 1px solid var(--seam-strong); background: var(--panel-2); font-size: calc(13px * var(--fs)); }
+.inbox .lab { font-size: calc(12px * var(--fs)); color: var(--muted); }
+.inbox .r1 { display: flex; justify-content: space-between; gap: 10px; margin-top: 4px; }
+.inbox .from { font-weight: 600; }
+.inbox .t { color: var(--muted); white-space: nowrap; }
+.inbox .subj { font-weight: 500; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.inbox .pre { color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.mailwrap { padding: 16px; }
+.frame.phone .mailwrap { padding: 0; }
+.m-card { border: 1px solid var(--seam); border-radius: var(--r-m); background: var(--panel); overflow: hidden; }
+.frame.phone .m-card { border: 0; border-radius: 0; }
+.m-head { padding: 18px 18px 16px; }
+.m-brand { display: flex; align-items: center; gap: 6px; font-size: calc(13px * var(--fs)); color: var(--muted); }
+.m-brand b { font-weight: 600; color: var(--ink); }
+.m-title { margin-top: 10px; font-size: calc(22px * var(--fs)); font-weight: 600; line-height: 1.35; }
+.m-range { margin-top: 4px; font-size: calc(14px * var(--fs)); color: var(--ink-2); }
+.m-filt { margin-top: 2px; font-size: calc(13px * var(--fs)); color: var(--muted); }
+.m-open { display: inline-flex; align-items: center; height: 38px; margin-top: 14px; padding-inline: 16px; border-radius: var(--r); background: var(--accent); color: var(--on-accent); font-size: calc(14px * var(--fs)); font-weight: 500; text-decoration: none; }
+.m-kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--seam); border-top: 1px solid var(--seam); }
+.m-kpi { padding: 12px 18px 14px; background: var(--panel); }
+.m-kpi.wide { grid-column: span 2; }
+.m-kpi .t { font-size: calc(13px * var(--fs)); font-weight: 500; color: var(--ink-2); }
+.m-kpi .v { display: flex; align-items: baseline; gap: 5px; margin-top: 2px; }
+.m-kpi .v .num { font-size: 22px; font-weight: 500; letter-spacing: -0.02em; line-height: 1.25; }
+.m-kpi .d { display: flex; flex-wrap: wrap; gap: 0 8px; margin-top: 4px; font-size: calc(12px * var(--fs)); color: var(--muted); }
+.m-kpi .d .delta { font-size: 12px; }
+.m-sec { padding: 14px 18px 16px; border-top: 1px solid var(--seam); }
+.m-sec h2 { font-size: calc(14px * var(--fs)); font-weight: 600; }
+.m-bars { margin-top: 10px; }
+.m-bar { padding-block: 5px; }
+.m-bar .l { display: flex; justify-content: space-between; gap: 12px; font-size: calc(13px * var(--fs)); color: var(--ink-2); }
+.m-bar .l .num { font-size: 13px; color: var(--ink); }
+.m-bar .tr { height: 8px; margin-top: 4px; background: var(--grid); border-radius: 2px; }
+.m-bar .fl { height: 8px; background: var(--accent); border-radius: 2px; }
+.m-bar.other .fl { background: var(--prev); }
+.m-more { margin-top: 8px; font-size: calc(12px * var(--fs)); color: var(--muted); }
+.m-more a { white-space: nowrap; }
+.m-tbl { margin: 8px -18px 0; overflow-x: auto; }
+.m-tbl table { font-size: calc(13px * var(--fs)); min-width: 320px; }
+.m-tbl th { padding: 6px 18px; font-size: calc(12px * var(--fs)); }
+.m-tbl td { padding: 7px 18px; white-space: nowrap; }
+.m-tbl td.num, .m-tbl .id { font-size: 12px; }
+.m-tbl .id { color: var(--muted); }
+.m-fail { margin-top: 6px; font-size: calc(13px * var(--fs)); color: var(--ink-2); text-wrap: pretty; }
+.m-fail .x { display: inline-flex; align-items: center; gap: 6px; color: var(--down); font-weight: 500; }
+.m-fail .x i { width: 7px; height: 7px; border-radius: 50%; background: var(--down); }
+.m-kpi .m-fail { margin-top: 6px; font-size: calc(12px * var(--fs)); }
+.m-foot { padding: 14px 18px 18px; border-top: 1px solid var(--seam); font-size: calc(13px * var(--fs)); color: var(--muted); text-wrap: pretty; }
+.m-foot .sentence { font-size: calc(13px * var(--fs)); color: var(--ink-2); }
+.m-foot .sentence b { color: var(--ink); }
+.m-foot p + p { margin-top: 8px; }
+.flash { animation: flash .7s var(--ease); }
+@keyframes flash { from { background-color: color-mix(in oklab, var(--accent) 18%, var(--panel)); } }
+
+/* the email on its own, as it arrives */
+.mailview { min-height: 100vh; }
+.mv-top { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: 10px; height: 52px; padding-inline: 12px 16px; border-bottom: 1px solid var(--seam); background: var(--bg); }
+.mv-top h1 { min-width: 0; font-size: calc(15px * var(--fs)); font-weight: 600; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.mv-stage { display: flex; justify-content: center; padding: 24px 16px 72px; }
+
+/* dialog */
+dialog { padding: 0; color: var(--ink); }
+dialog::backdrop { background: none; backdrop-filter: brightness(.5); }
+.dlg { width: min(420px, calc(100vw - 32px)); border: 1px solid var(--seam-strong); border-radius: var(--r-m); background: var(--panel); }
+.dlg form { display: flex; flex-direction: column; gap: 8px; padding: 16px; }
+.dlg h2 { font-size: calc(16px * var(--fs)); font-weight: 600; }
+.dlg p { font-size: calc(14px * var(--fs)); color: var(--ink-2); text-wrap: pretty; }
+.dlg .row-b { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
+
+.scrim { position: fixed; inset: 0; z-index: 20; backdrop-filter: brightness(.5); opacity: 0; pointer-events: none; }
+.ready .scrim { transition: opacity .2s var(--ease); }
+.scrim.on { opacity: 1; pointer-events: auto; }
+
+.review { position: fixed; inset-inline-end: 16px; bottom: 16px; z-index: 40; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; max-width: calc(100vw - 32px); padding: 8px 10px; border: 1px solid var(--seam-strong); border-radius: var(--r-m); background: var(--panel-2); font-size: calc(12px * var(--fs)); color: var(--muted); }
+.review select { height: 28px; border: 1px solid var(--seam); border-radius: var(--r); background: var(--panel); color: var(--ink); }
+.review output { max-width: 320px; color: var(--ink-2); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.clean .review, .sheet-up .review { display: none; }
+
+@media (max-width: 1240px) {
+  .app, .app[data-view="list"] { grid-template-columns: 228px minmax(0, 1fr); }
+  .app[data-view="edit"] { grid-template-columns: minmax(0, 1fr); }
+  .insp { position: fixed; z-index: 30; inset-block-end: 0; inset-inline: 0; width: min(640px, 100%); max-height: 82vh; margin-inline: auto; border: 1px solid var(--seam-strong); border-bottom: 0; border-radius: 10px 10px 0 0; transform: translateY(102%); }
+  .ready .insp { transition: transform .24s var(--ease); }
+  .insp-open .insp { transform: none; }
+  .insp .grab { display: block; flex: none; width: 36px; height: 4px; margin: 8px auto 0; border-radius: 2px; background: var(--seam-strong); }
+  .i-close { display: grid; margin-block: -4px; }
+  .e-body { grid-template-columns: 340px minmax(0, 1fr); }
+}
+@media (max-width: 760px) {
+  .app, .app[data-view="list"], .app[data-view="edit"] { display: block; height: auto; }
+  .top { position: sticky; top: 0; z-index: 10; height: 52px; padding-inline: 6px 10px; gap: 4px; }
+  .menu-btn { display: grid; }
+  .proj { display: none; }
+  .trigger { width: 36px; height: 36px; margin-inline: auto 0; padding: 0; justify-content: center; border: 0; background: none; color: var(--ink-2); }
+  .trigger span, .trigger kbd { display: none; }
+  .app[data-view="edit"] .side { display: flex; }
+  .side { position: fixed; z-index: 30; inset-block: 0; inset-inline-start: 0; width: min(300px, 86vw); transform: translateX(102%); border-inline-end: 1px solid var(--seam-strong); }
+  .ready .side { transition: transform .24s var(--ease); }
+  .drawer-open .side { transform: none; }
+  .side-close { display: grid; align-self: flex-start; }
+  .main { padding: 14px 14px 96px; }
+  .title-row { align-items: center; }
+  .sched thead { display: none; }
+  .sched, .sched tbody { display: block; }
+  .sched tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 12px 14px; border-bottom: 1px solid var(--grid); }
+  .sched tbody tr:last-child { border-bottom: 0; }
+  .sched td { display: block; padding: 0; border: 0; }
+  .sched .c-name { grid-column: 1; grid-row: 1; width: auto; max-width: none; }
+  .sched .c-last { grid-column: 2; grid-row: 1; text-align: end; }
+  .sched .c-cad, .sched .c-next { display: none; }
+  .sched .m-line { display: block; grid-column: 1 / -1; font-size: calc(13px * var(--fs)); }
+  .sched .when { font-size: calc(12px * var(--fs)); }
+  .sched .path { display: none; }
+  .insp { width: 100%; max-height: 86vh; }
+  .toolbar .count-line { display: none; }
+  .toolbar .seg { width: 100%; } .toolbar .seg button { flex: 1; padding-inline: 6px; }
+  .filters { gap: 6px; }
+  .filters .chip { flex: 1 1 100%; justify-content: space-between; height: auto; min-height: 36px; padding-block: 6px; white-space: normal; }
+  .fresh, .legend { display: none; }
+  .board { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .span-3, .bars { grid-column: span 2; }
+  .kpi-v .num { font-size: 22px; }
+  .menu, .pop { position: fixed; top: auto !important; bottom: 0; inset-inline: 0 !important; z-index: 35; width: auto; max-height: 86vh; overflow-y: auto; border-radius: 10px 10px 0 0; border-bottom: 0; padding-bottom: 12px; }
+  .grab { display: block; width: 36px; height: 4px; margin: 8px auto 6px; border-radius: 2px; background: var(--seam-strong); }
+  .pop-grid { grid-template-columns: 1fr; }
+  .presets { border-inline-end: 0; border-bottom: 1px solid var(--seam); }
+  .preset, .mi { min-height: 48px; }
+  .custom .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .custom .btn { align-self: stretch; height: 40px; }
+  .edit { display: block; }
+  .e-head { padding: 12px 14px 0; border-bottom: 0; }
+  .e-actions { display: none; }
+  .e-title-row h1 { font-size: calc(19px * var(--fs)); }
+  .e-tabs { display: flex; margin-top: 12px; border-bottom: 1px solid var(--seam); }
+  .e-tabs button { flex: 1; height: 40px; margin-bottom: -1px; border-bottom: 2px solid transparent; font-size: calc(14px * var(--fs)); color: var(--muted); }
+  .e-tabs button[aria-selected="true"] { color: var(--ink); font-weight: 500; border-bottom-color: var(--accent); }
+  .e-body { display: block; }
+  .e-body[data-tab="set"] .preview, .e-body[data-tab="pv"] .settings { display: none; }
+  .settings { border: 0; padding-bottom: 80px; }
+  .grp { padding-inline: 14px; }
+  .day { height: 40px; }
+  .recs li { min-height: 44px; }
+  .pv-bar { position: static; padding: 10px 14px; }
+  .pv-bar .seg { display: none; }
+  .pv-stage { padding: 0 0 96px; }
+  .frame, .frame.phone { width: 100%; border-inline: 0; border-radius: 0; }
+  .e-bar { position: fixed; z-index: 12; inset-inline: 0; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--seam); background: var(--bg); }
+  .e-bar .e-note { flex: 1 1 100%; max-width: none; text-align: start; }
+  .e-bar .e-note:empty { display: none; }
+  .e-bar .btn { flex: 1; height: 40px; }
+  .mv-stage { padding: 0 0 72px; }
+  .review { inset-inline: 10px; bottom: 10px; justify-content: center; }
+  .app[data-view="edit"] ~ .review { bottom: 74px; }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<div class="app" id="app" data-view="list">
+  <header class="top">
+    <button class="ib menu-btn" id="menuBtn" aria-label="القائمة"><svg class="ic" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    <span class="brand"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="10.5" cy="10.5" r="2.2" fill="var(--accent)"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>مِجهَر</span>
+    <button class="proj"><span class="mark">م</span>المتجر الإلكتروني</button>
+    <button class="trigger" aria-label="بحث"><svg class="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg><span>ابحث عن لوحة أو بطاقة أو جدول أو مجلد</span><kbd id="trigKey">⌘K</kbd></button>
+    <button class="avatar" aria-label="حسابك">ع</button>
+  </header>
+
+  <nav class="side" id="side" aria-label="التنقل">
+    <button class="ib side-close" id="sideClose" aria-label="إغلاق القائمة"><svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <ul>
+      <li><a href="#" id="navDash"><svg class="ic" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>اللوحات</a></li>
+      <li class="admin"><a href="#"><svg class="ic" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="1.5"/><path d="M4 10h16M10 10v9"/></svg>مستعرض الجداول</a></li>
+      <li class="admin"><a href="#" id="navSched"><svg class="ic" viewBox="0 0 24 24"><rect x="3.5" y="5.5" width="17" height="13" rx="1.5"/><path d="M4 7l8 6 8-6"/></svg>التقارير المجدولة<span class="alarm" id="navAlarm"></span></a></li>
+    </ul>
+    <div>
+      <div class="side-h">المجلدات</div>
+      <ul>
+        <li><span class="fold"><svg class="ic" viewBox="0 0 24 24" style="color:var(--muted)"><path d="M6 9l6 6 6-6"/></svg>المبيعات<span class="count">4</span></span>
+          <ul class="kids"><li><a href="#" id="navMonth">مبيعات الشهر</a></li><li><a href="#">أداء المدن</a></li><li><a href="#">المرتجعات</a></li><li><a href="#">العملاء الجدد</a></li></ul></li>
+        <li><span class="fold"><svg class="ic" viewBox="0 0 24 24" style="color:var(--muted)"><path d="M15 6l-6 6 6 6"/></svg>التسويق<span class="count">3</span></span></li>
+        <li><span class="fold"><svg class="ic" viewBox="0 0 24 24" style="color:var(--muted)"><path d="M15 6l-6 6 6 6"/></svg>العمليات<span class="count">2</span></span></li>
+      </ul>
+    </div>
+    <div class="side-foot">بواسطة مجهر</div>
+  </nav>
+
+  <!-- the list of schedules -->
+  <main class="main" id="vList">
+    <div class="title-row">
+      <div class="h1-row"><h1>التقارير المجدولة</h1><span class="tag">بيانات تجريبية</span></div>
+      <div class="actions"><button class="btn primary" id="newBtn"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>تقرير جديد</button></div>
+    </div>
+    <p class="sub" id="mailFrom">تصل بالبريد من <span class="mono ltr">reports@almatjar.example</span>، بتوقيت الرياض <span class="num ltr">(+03:00)</span>.</p>
+    <div class="toolbar" id="toolbar">
+      <div class="seg" id="lFilter" role="group" aria-label="عرض"></div>
+      <span class="count-line" id="countLine"></span>
+    </div>
+    <div class="sheet" id="sheet"></div>
+    <div class="page-foot"><span>البيانات المعروضة تجريبية</span><span>بواسطة مجهر</span></div>
+  </main>
+
+  <!-- the selected schedule -->
+  <aside class="insp" id="insp" aria-label="التقرير المحدد">
+    <div class="grab" aria-hidden="true"></div>
+    <div class="i-body" id="iBody"></div>
+  </aside>
+
+  <!-- the dashboard, where scheduling starts -->
+  <main class="main" id="vDash" hidden>
+    <div class="crumbs">المتجر الإلكتروني › المبيعات</div>
+    <div class="title-row">
+      <div class="h1-row"><h1>مبيعات الشهر</h1><span class="tag">بيانات تجريبية</span></div>
+      <div class="actions">
+        <button class="btn" id="copyLink"><svg class="ic" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg><span>نسخ الرابط مع الفلاتر</span></button>
+        <div class="sched-wrap admin">
+          <button class="btn" id="schedBtn" aria-haspopup="dialog" aria-expanded="false" aria-controls="schedMenu"><svg class="ic" viewBox="0 0 24 24"><rect x="3.5" y="5.5" width="17" height="13" rx="1.5"/><path d="M4 7l8 6 8-6"/></svg>جدولة<span class="cnt num" id="schedCnt"></span></button>
+          <div class="menu" id="schedMenu" role="dialog" aria-label="تقارير هذه اللوحة" hidden></div>
+        </div>
+      </div>
+    </div>
+    <div class="filters" id="dFilters" role="toolbar" aria-label="الفلاتر">
+      <button class="chip" id="dPer" aria-haspopup="dialog" aria-expanded="false"><span><span class="f-l">الفترة</span> <span class="pn"></span> <span class="f-d pd"></span></span><svg class="ic chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+      <span class="chip sel"><label class="f-l" for="dCity">المدينة</label><select id="dCity"></select><svg class="ic chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span>
+      <span class="fresh"><svg class="ic" viewBox="0 0 24 24" style="width:14px"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l2.5 2"/></svg><span>آخر تحديث قبل 3 دقائق</span></span>
+    </div>
+    <div class="board" id="board"></div>
+    <div class="page-foot"><span>البيانات المعروضة تجريبية</span><span>بواسطة مجهر</span></div>
+  </main>
+
+  <!-- the editor -->
+  <section class="edit" id="vEdit" hidden>
+    <header class="e-head">
+      <div class="crumbs"><a href="#" id="eBack">التقارير المجدولة</a> › <span id="eCrumb"></span></div>
+      <div class="e-title-row">
+        <div>
+          <div class="h1-row"><h1 id="eH1"></h1><span class="tag">بيانات تجريبية</span></div>
+          <p class="sentence" id="eSentence" aria-live="polite"></p>
+        </div>
+        <div class="e-actions"><span class="e-note" id="eNote" role="status"></span><button class="btn" id="eCancel">إلغاء</button><button class="btn primary" id="eSave">حفظ الجدولة</button></div>
+      </div>
+      <div class="e-tabs" role="tablist" aria-label="المحرر"><button role="tab" id="tSet" aria-selected="true" aria-controls="settings">الإعداد</button><button role="tab" id="tPv" aria-selected="false" aria-controls="preview">معاينة البريد</button></div>
+    </header>
+    <div class="e-body" id="eBody" data-tab="set">
+      <form class="settings" id="settings" role="tabpanel" aria-labelledby="tSet">
+        <section class="grp"><h2>التقرير</h2>
+          <label class="lbl" for="eDash">اللوحة</label><select class="field" id="eDash"></select>
+          <label class="lbl" for="eName">الاسم</label><input class="field" id="eName" autocomplete="off">
+          <p class="hint">يبدأ به عنوان البريد، ويليه تاريخا الفترة.</p>
+        </section>
+        <section class="grp"><h2>الموعد</h2>
+          <div class="seg" id="eCad" role="radiogroup" aria-label="التكرار"><button type="button" role="radio" data-cad="daily">يومي</button><button type="button" role="radio" data-cad="weekly">أسبوعي</button><button type="button" role="radio" data-cad="monthly">شهري</button></div>
+          <div id="eDaysWrap"><span class="lbl" id="eDaysL"></span><div class="days" id="eDays" aria-labelledby="eDaysL"></div></div>
+          <div class="pair2">
+            <div id="eMdayWrap"><label class="lbl" for="eMday">اليوم من الشهر</label><select class="field" id="eMday"></select></div>
+            <div><label class="lbl" for="eHour">الساعة</label><select class="field" id="eHour"></select></div>
+          </div>
+          <p class="hint">بتوقيت الرياض <span class="num ltr">(+03:00)</span>، توقيت هذه النسخة.</p>
+          <span class="lbl">المواعيد القادمة</span><ol class="nexts" id="eNext"></ol>
+        </section>
+        <section class="grp"><h2>المستلمون <span class="num" id="eRecN"></span></h2>
+          <div class="combo"><input class="field" id="recIn" role="combobox" aria-expanded="false" aria-controls="recList" aria-autocomplete="list" autocomplete="off" placeholder="أضف باسم أو بريد"><div class="opts" id="recList" role="listbox" aria-label="المستخدمون" hidden></div></div>
+          <ul class="recs" id="recs"></ul>
+          <p class="hint" id="recHint"></p>
+        </section>
+        <section class="grp"><h2>قيم الفلاتر</h2>
+          <div class="filters f-e" id="eFilters">
+            <button type="button" class="chip" id="ePer" aria-haspopup="dialog" aria-expanded="false"><span><span class="f-l">الفترة</span> <span class="pn"></span> <span class="f-d pd"></span></span><svg class="ic chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+            <span class="chip sel" id="eCityChip"><label class="f-l" for="eCity">المدينة</label><select id="eCity"></select><svg class="ic chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span>
+          </div>
+          <label class="check" id="eExWrap"><input type="checkbox" id="eEx">استبعد يوم الإرسال</label>
+          <p class="hint" id="eExHint"></p>
+        </section>
+        <section class="grp"><h2>البطاقات <span class="num" id="eCardsN"></span></h2>
+          <ul class="cards" id="eCards"></ul>
+        </section>
+      </form>
+      <section class="preview" id="preview" role="tabpanel" aria-labelledby="tPv">
+        <div class="pv-bar">
+          <span>معاينة بأرقام اليوم، كما لو أُرسل الآن</span>
+          <div class="seg" id="pvW" role="group" aria-label="عرض المعاينة"><button type="button" data-w="phone">الجوال</button><button type="button" data-w="desktop">الحاسوب</button></div>
+          <button type="button" class="btn pv-test" id="eTest"><svg class="ic" viewBox="0 0 24 24"><path d="M4 12l16-7-6 16-3-7z"/></svg><span>أرسله إليّ تجريبياً</span></button>
+        </div>
+        <div class="pv-stage"><div class="frame phone" id="eFrame" data-theme="light"></div></div>
+      </section>
+    </div>
+    <div class="e-bar"><span class="e-note" id="eNote2" role="status"></span><button class="btn" id="eCancel2">إلغاء</button><button class="btn primary" id="eSave2">حفظ الجدولة</button></div>
+  </section>
+</div>
+
+<!-- the email on its own -->
+<div class="mailview" id="vMail" hidden>
+  <div class="mv-top">
+    <button class="ib" id="mvBack" aria-label="رجوع إلى التقارير المجدولة"><svg class="ic" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+    <h1 id="mvTitle"></h1><span class="tag">بيانات تجريبية</span>
+  </div>
+  <div class="mv-stage"><div class="frame" id="mvFrame" data-theme="light"></div></div>
+</div>
+
+<div class="pop" id="perPop" role="dialog" aria-label="الفترة" hidden>
+  <div class="grab" aria-hidden="true"></div>
+  <div class="pop-grid">
+    <div class="presets" role="radiogroup" aria-label="فترات جاهزة" id="presets"></div>
+    <div class="custom">
+      <div class="pair"><div><label for="dFrom">من</label><input class="date" id="dFrom" type="date" dir="ltr"></div>
+      <div><label for="dTo">إلى</label><input class="date" id="dTo" type="date" dir="ltr"></div></div>
+      <span class="bad" id="dBad" role="status"></span>
+      <button type="button" class="btn primary" id="dApply">تطبيق التاريخين</button>
+    </div>
+  </div>
+  <div class="pop-foot"><span>تُقارن بـ <b id="perPrev"></b></span><span id="perLink"></span></div>
+  <div class="vars"><span>في الاستعلام، والنهاية هي اليوم الذي بعد آخر يوم:</span><div id="perVars"></div></div>
+</div>
+<div class="scrim" id="scrim"></div>
+
+<dialog class="dlg" id="delDlg" aria-labelledby="delT">
+  <form method="dialog"><h2 id="delT"></h2><p id="delP"></p>
+    <div class="row-b"><button class="btn" value="cancel">إلغاء</button><button class="btn danger" value="go" id="delGo">حذف التقرير</button></div></form>
+</dialog>
+
+<div class="review" aria-label="أدوات المعاينة">
+  <span>معاينة</span>
+  <select id="rTheme" aria-label="الوضع"><option value="dark">داكن</option><option value="light">فاتح</option></select>
+  <select id="rState" aria-label="الحالة">
+    <optgroup label="القائمة">
+      <option value="list">تقرير سليم محدد</option>
+      <option value="failed">لم يُرسل: القاعدة لا تستجيب</option>
+      <option value="partial">أُرسل ناقصاً: بطاقة فشلت</option>
+      <option value="rejected">أُرسل ناقصاً: عنوان مرفوض</option>
+      <option value="paused">تقرير موقوف</option>
+      <option value="sending">أرسل الآن: جارٍ الإرسال</option>
+      <option value="delete">تأكيد الحذف</option>
+      <option value="loading">جارٍ التحميل</option>
+      <option value="error">تعذّر التحميل</option>
+      <option value="empty">لا تقارير بعد</option>
+      <option value="nomail">البريد غير مُعدّ</option>
+    </optgroup>
+    <optgroup label="الإنشاء">
+      <option value="dash">اللوحة: زر «جدولة»</option>
+      <option value="new">جدولة جديدة من اللوحة</option>
+      <option value="edit">تعديل تقرير</option>
+      <option value="invalid">بلا مستلمين</option>
+    </optgroup>
+    <optgroup label="البريد">
+      <option value="mail">كما وصل</option>
+      <option value="mailpart">كما وصل، وفيه بطاقة فشلت</option>
+    </optgroup>
+  </select>
+  <output id="rNote" class="mono" dir="ltr"></output>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const app = $('app'), root = document.documentElement, params = new URLSearchParams(location.search);
+const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const fmt = (n, dp = 0) => n.toLocaleString('en-US', { minimumFractionDigits: dp, maximumFractionDigits: dp });
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const phone = () => matchMedia('(max-width: 760px)').matches;
+const narrow = () => matchMedia('(max-width: 1240px)').matches;
+const note = (t) => { $('rNote').textContent = t; };
+const RIYAL = '<svg class="riyal" viewBox="0 0 1124.14 1256.39" role="img" aria-label="ريال سعودي"><path d="M699.62,1113.02h0c-20.06,44.48-33.32,92.75-38.4,143.37l424.51-90.24c20.06-44.47,33.31-92.75,38.4-143.37l-424.51,90.24Z"/><path d="M1085.73,895.8c20.06-44.47,33.32-92.75,38.4-143.37l-330.68,70.33v-135.2l292.27-62.11c20.06-44.47,33.32-92.75,38.4-143.37l-330.68,70.27V66.13c-50.67,28.45-95.67,66.32-132.25,110.99v403.35l-132.25,28.11V0c-50.67,28.44-95.67,66.32-132.25,110.99v525.69l-295.91,62.88c-20.06,44.47-33.33,92.75-38.42,143.37l334.33-71.05v170.26l-358.3,76.14c-20.06,44.47-33.32,92.75-38.4,143.37l375.04-79.7c30.53-6.35,56.77-24.4,73.83-49.24l68.78-101.97v-.02c7.14-10.55,11.3-23.27,11.3-36.97v-149.98l132.25-28.11v270.4l424.53-90.28Z"/></svg>';
+const I = {
+  kpi: '<path d="M5 16a7 7 0 0 1 14 0M12 16l3-4"/>', line: '<path d="M4 17l5-5 4 3 7-8"/>', bar: '<path d="M6 19v-8M12 19V5M18 19v-5"/>', table: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+  alert: '<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17v.5"/>', x: '<path d="M7 7l10 10M17 7L7 17"/>', send: '<path d="M4 12l16-7-6 16-3-7z"/>', pause: '<path d="M9 6v12M15 6v12"/>', play: '<path d="M8 5l11 7-11 7z"/>', edit: '<path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/>', plus: '<path d="M12 5v14M5 12h14"/>', eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.5"/>', plug: '<path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/>'
+};
+const ic = (k, extra = '') => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"${extra}>${I[k]}</svg>`;
+
+/* ---------- time: the instance's own clock, Riyadh (+03:00) ---------- */
+const DAY = 864e5, HOUR = 36e5, MIN = 6e4;
+const NOW = Date.UTC(2026, 11, 6, 9, 34); // Sunday 6 December 2026, 9:34 in the morning
+const at = (m, d, h = 0, mi = 0, y = 2026) => Date.UTC(y, m - 1, d, h, mi);
+const sod = (t) => t - (t % DAY);
+const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+const WD = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+const WDN = ['أحد', 'اثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت'];
+const dm = (t) => { const d = new Date(t); return [d.getUTCDate(), MONTHS[d.getUTCMonth()], d.getUTCFullYear()]; };
+const iso = (t) => new Date(t).toISOString().slice(0, 10);
+const fromIso = (s) => { const [y, m, d] = s.split('-').map(Number); return Date.UTC(y, m - 1, d); };
+const span = (a, b) => { const [da, ma, ya] = dm(a), [db, mb, yb] = dm(b); return ya !== yb ? `${da} ${ma} ${ya} – ${db} ${mb} ${yb}` : ma === mb ? (da === db ? `${da} ${ma}` : `${da} – ${db} ${mb}`) : `${da} ${ma} – ${db} ${mb}`; };
+const clock = (t) => { const d = new Date(t), h = d.getUTCHours(), m = d.getUTCMinutes(); return `<span class="num">${h % 12 || 12}:${String(m).padStart(2, '0')}</span> ${h < 12 ? 'ص' : 'م'}`; };
+const hourLong = (h) => h === 0 ? '<span class="num">12:00</span> منتصف الليل' : h === 12 ? '<span class="num">12:00</span> ظهراً' : `<span class="num">${h % 12}:00</span> ${h < 12 ? 'صباحاً' : 'مساءً'}`;
+const hourShort = (h) => `<span class="num">${h % 12 || 12}:00</span> ${h < 12 ? 'ص' : 'م'}`;
+const dayName = (t) => { const d0 = sod(NOW), d = sod(t); if (d === d0) return 'اليوم'; if (d === d0 - DAY) return 'أمس'; if (d === d0 + DAY) return 'غداً'; const [dd, mm, yy] = dm(t); return `${WD[new Date(t).getUTCDay()]} ${dd} ${mm}${yy !== 2026 ? ' ' + yy : ''}`; };
+const when = (t) => `${dayName(t)} ${clock(t)}`;
+// the list's short form: a relative word near today, otherwise the date alone
+const dayShort = (t) => { const d0 = sod(NOW), d = sod(t); if (d === d0) return 'اليوم'; if (d === d0 - DAY) return 'أمس'; if (d === d0 + DAY) return 'غداً'; const [dd, mm, yy] = dm(t); return `${dd} ${mm}${yy !== 2026 ? ' ' + yy : ''}`; };
+
+/* ---------- period, as find.md defines it ---------- */
+const PRESETS = [['7d', 7, 'آخر 7 أيام'], ['30d', 30, 'آخر 30 يوماً'], ['90d', 90, 'آخر 90 يوماً']];
+// base: the last day the period may include
+const resolve = (code, base) => {
+  const p = PRESETS.find((x) => x[0] === code);
+  if (p) return { code, name: p[2], start: base - (p[1] - 1) * DAY, end: base, days: p[1] };
+  const m = /^(\d{4}-\d{2}-\d{2})\.\.(\d{4}-\d{2}-\d{2})$/.exec(code || '');
+  if (m && fromIso(m[1]) <= fromIso(m[2])) { const s = fromIso(m[1]), e = fromIso(m[2]); return { code, name: '', start: s, end: e, days: Math.round((e - s) / DAY) + 1 }; }
+  return resolve('7d', base);
+};
+const prevOf = (r) => ({ start: r.start - r.days * DAY, end: r.start - DAY });
+const baseFor = (t, ex) => sod(t) - (ex ? DAY : 0);
+
+/* ---------- Arabic counts: one, two, 3-10, 11-99, hundreds ---------- */
+const plural = (n, w) => { const m = n % 100; const word = n === 1 ? w[0] : n === 2 ? w[1] : m >= 3 && m <= 10 ? w[2] : m >= 11 ? w[3] : w[4]; return n <= 2 ? word : `<span class="num">${fmt(n)}</span> ${word}`; };
+const W = { people: ['شخص واحد', 'شخصين', 'أشخاص', 'شخصاً', 'شخص'], peopleN: ['شخص واحد', 'شخصان', 'أشخاص', 'شخصاً', 'شخص'], card: ['بطاقة واحدة', 'بطاقتان', 'بطاقات', 'بطاقة', 'بطاقة'], row: ['صف واحد', 'صفان', 'صفوف', 'صفاً', 'صف'], report: ['تقرير واحد', 'تقريران', 'تقارير', 'تقريراً', 'تقرير'], try: ['محاولة واحدة', 'محاولتان', 'محاولات', 'محاولة', 'محاولة'] };
+
+/* ---------- sample data: a wave per day, so every period has its own numbers ---------- */
+const wave = (t, k) => { const i = (t - Date.UTC(2026, 0, 1)) / DAY, wd = new Date(t).getUTCDay(); return 1 + 0.085 * Math.sin(i / 2.3 + k) + 0.052 * Math.sin(i / 9.7 + 2 * k) + 0.0004 * i + (wd === 4 ? 0.09 : wd === 5 ? 0.055 : 0); };
+const sumOver = (r, base, k) => { let s = 0; for (let t = r.start; t <= r.end; t += DAY) s += base * wave(t, k); return s; };
+const CITIES = [['الرياض', 0.372], ['جدة', 0.267], ['الدمام', 0.141], ['مكة', 0.114], ['المدينة', 0.106]];
+const share = (city) => city && city !== 'all' ? CITIES.find((c) => c[0] === city)[1] : 1;
+const DASH = {
+  11: { t: 'مبيعات الشهر', p: 'المتجر الإلكتروني', f: 'المبيعات', city: true, cards: [
+    { id: 'rev', t: 'الإيرادات', ty: 'kpi', u: 'sar', v: (r, c) => sumOver(r, 40200, 0) * share(c.city) },
+    { id: 'ord', t: 'الطلبات', ty: 'kpi', v: (r, c) => sumOver(r, 262, 0.4) * share(c.city) },
+    { id: 'avg', t: 'متوسط السلة', ty: 'kpi', u: 'sar', v: (r) => sumOver(r, 40200, 0) / sumOver(r, 262, 0.4) },
+    { id: 'new', t: 'العملاء الجدد', ty: 'kpi', v: (r, c) => sumOver(r, 37.7, 1.3) * share(c.city) },
+    { id: 'line', t: 'الإيرادات اليومية', ty: 'line', u: 'sar', day: (t, c) => Math.round(40200 * wave(t, 0) * share(c.city) / 100) * 100 },
+    { id: 'cities', t: 'الطلبات حسب المدينة', ty: 'bar', cats: (r, c) => CITIES.filter((x) => !c.city || c.city === 'all' || x[0] === c.city).map(([n, s]) => [n, sumOver(r, 262, 0.4) * s]) },
+    { id: 'orders', t: 'آخر الطلبات', ty: 'table', cols: ['رقم الطلب', 'العميل', 'المدينة', 'المبلغ', 'الوقت'], numCols: [3], total: 50,
+      rows: [['10482', 'نورة القحطاني', 'الرياض', '1,240.00', '09:14'], ['10481', 'فهد العتيبي', 'جدة', '386.50', '09:02'], ['10480', 'سارة الزهراني', 'الدمام', '2,015.00', '08:47'], ['10479', 'عبدالله الشمري', 'مكة', '92.00', '08:31'], ['10478', 'ريم الدوسري', 'الرياض', '640.00', '08:12'], ['10477', 'ماجد السبيعي', 'جدة', '1,105.75', '07:58']] }] },
+  13: { t: 'المرتجعات', p: 'المتجر الإلكتروني', f: 'المبيعات', cards: [
+    { id: 'rval', t: 'قيمة المرتجعات', ty: 'kpi', u: 'sar', v: (r) => sumOver(r, 2650, 2) },
+    { id: 'rcnt', t: 'طلبات الإرجاع', ty: 'kpi', v: (r) => sumOver(r, 14.2, 2.4) },
+    { id: 'reasons', t: 'المرتجعات حسب السبب', ty: 'bar', cats: (r) => [['مقاس غير مناسب', 0.34], ['تلف في الشحن', 0.22], ['اختلاف عن الوصف', 0.19], ['تأخر التوصيل', 0.13], ['تغيّر رأي العميل', 0.07], ['غير ذلك', 0.05]].map(([n, s]) => [n, sumOver(r, 14.2, 2.4) * s]) },
+    { id: 'rlast', t: 'آخر طلبات الإرجاع', ty: 'table', cols: ['رقم الطلب', 'العميل', 'السبب', 'المبلغ'], numCols: [3], total: 18,
+      rows: [['10471', 'هند الغامدي', 'مقاس غير مناسب', '320.00'], ['10466', 'يوسف المالكي', 'تلف في الشحن', '1,480.00'], ['10458', 'ريم الدوسري', 'اختلاف عن الوصف', '215.50'], ['10431', 'تركي القرني', 'مقاس غير مناسب', '410.00'], ['10422', 'لمى العنزي', 'تأخر التوصيل', '96.00']] }] },
+  51: { t: 'أداء الموردين', p: 'متجر الجملة', f: 'الموردون', cards: [
+    { id: 'ontime', t: 'التسليم في الموعد', ty: 'kpi', u: 'pct', dp: 1, v: (r) => 91.4 + 1.6 * Math.sin(r.start / DAY / 5) },
+    { id: 'delay', t: 'متوسط التأخير', ty: 'kpi', u: 'day', dp: 1, v: (r) => 2.3 + 0.4 * Math.sin(r.start / DAY / 3) },
+    { id: 'bysup', t: 'التأخير حسب المورد', ty: 'bar', u: 'day', dp: 1, cats: () => [['مؤسسة الندى', 4.1], ['شركة الوفرة', 3.2], ['مصنع الصفا', 2.6], ['الريادة للتوريد', 1.4], ['دار الخليج', 0.9]] }] },
+  21: { t: 'الحملات', p: 'المتجر الإلكتروني', f: 'التسويق', cards: [
+    { id: 'visits', t: 'زيارات الحملات', ty: 'line', day: (t) => Math.round(5400 * wave(t, 3)) },
+    { id: 'conv', t: 'التحويل حسب القناة', ty: 'bar', u: 'pct', dp: 1, cats: () => [['البريد', 4.8], ['سناب شات', 3.1], ['إنستغرام', 2.7], ['جوجل', 2.2], ['إكس', 1.1]] },
+    { id: 'cac', t: 'تكلفة اكتساب العميل', ty: 'kpi', u: 'sar', dp: 1, v: (r) => 38.6 + 2.2 * Math.sin(r.start / DAY / 4) }] },
+  31: { t: 'الشحن', p: 'المتجر الإلكتروني', f: 'العمليات', cards: [
+    { id: 'dur', t: 'متوسط مدة التوصيل', ty: 'kpi', u: 'day', dp: 1, v: (r) => 2.6 + 0.3 * Math.sin(r.start / DAY / 6) },
+    { id: 'latecount', t: 'شحنات متأخرة', ty: 'kpi', v: (r) => sumOver(r, 11.4, 5) },
+    { id: 'lates', t: 'الشحنات المتأخرة', ty: 'table', cols: ['رقم الشحنة', 'المدينة', 'شركة النقل', 'التأخير'], numCols: [], total: 74,
+      rows: [['S-88412', 'أبها', 'سمسا', '3 أيام'], ['S-88397', 'تبوك', 'أرامكس', 'يومان'], ['S-88380', 'حائل', 'البريد السعودي', 'يومان'], ['S-88361', 'جازان', 'سمسا', 'يوم واحد'], ['S-88344', 'نجران', 'ناقل', 'يوم واحد']] },
+    { id: 'carrier', t: 'الشحن حسب شركة النقل', ty: 'bar', cats: (r) => [['سمسا', 0.41], ['أرامكس', 0.27], ['البريد السعودي', 0.18], ['ناقل', 0.14]].map(([n, s]) => [n, sumOver(r, 410, 5) * s]) }] }
+};
+const DASH_ORDER = [11, 13, 21, 31, 51];
+const pathOf = (d) => `${DASH[d].p} › ${DASH[d].f} › ${DASH[d].t}`;
+
+/* ---------- users: recipients are Mijhar users who may open the dashboard's folder ---------- */
+const USERS = [
+  [1, 'نورة القحطاني', 'noura'], [2, 'فهد العتيبي', 'fahad'], [3, 'سارة الزهراني', 'sara'], [4, 'عبدالله الشمري', 'abdullah'], [5, 'ريم الدوسري', 'reem'],
+  [6, 'ماجد السبيعي', 'majed'], [7, 'خالد الحربي', 'k.harbi'], [8, 'هند الغامدي', 'hind'], [9, 'يوسف المالكي', 'yousef'], [10, 'لمى العنزي', 'lama'],
+  [11, 'تركي القرني', 'turki'], [12, 'منى الشهري', 'mona'], [13, 'عمر الأحمد', 'omar']
+].map(([id, name, em]) => ({ id, name, email: `${em}@almatjar.example` }));
+const user = (id) => USERS.find((u) => u.id === id);
+const ME = 13;
+// who may open each folder; the server checks this again at every send
+const ACCESS = { 'المبيعات': [1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 13], 'التسويق': [4, 5, 6, 11, 13], 'العمليات': [7, 12, 13], 'الموردون': [2, 10, 13] };
+const mayOpen = (uid, dash) => ACCESS[DASH[dash].f].includes(uid);
+
+/* ---------- schedules (what GET /admin/schedules would return) ---------- */
+const SEED = [
+  { id: 1, name: 'مبيعات الشهر', dash: 11, cad: 'weekly', days: [0], hour: 8, rec: [1, 2, 3, 4, 5, 6], quit: [11], period: '7d', ex: true, city: 'all', off: [], by: 'عمر الأحمد', since: at(11, 2),
+    runs: [{ t: at(12, 6, 8), st: 'ok', n: 6 }, { t: at(11, 29, 8), st: 'ok', n: 7 }, { t: at(11, 22, 8), st: 'ok', n: 7 }, { t: at(11, 15, 8), st: 'ok', n: 7 }] },
+  { id: 2, name: 'مبيعات الرياض اليومية', dash: 11, cad: 'daily', days: [0, 1, 2, 3, 4], hour: 7, rec: [1, 8, 9], period: '7d', ex: true, city: 'الرياض', off: ['orders'], by: 'عمر الأحمد', since: at(11, 10),
+    runs: [{ t: at(12, 6, 7), st: 'part', n: 3, failed: [['line', 'query_timeout']] }, { t: at(12, 3, 7), st: 'ok', n: 3 }, { t: at(12, 2, 7), st: 'ok', n: 3 }, { t: at(12, 1, 7), st: 'ok', n: 3 }, { t: at(11, 30, 7), st: 'ok', n: 3 }] },
+  { id: 3, name: 'ملخص المرتجعات الشهري', dash: 13, cad: 'monthly', days: [], mday: 1, hour: 9, rec: [1, 3, 9], period: '30d', ex: true, off: [], by: 'عمر الأحمد', since: at(9, 20),
+    runs: [{ t: at(12, 1, 9), st: 'ok', n: 3 }, { t: at(11, 1, 9), st: 'ok', n: 3 }, { t: at(10, 1, 9), st: 'ok', n: 3 }] },
+  { id: 4, name: 'أداء الموردين', dash: 51, cad: 'weekly', days: [0], hour: 9, rec: [2, 10], period: '7d', ex: true, off: [], by: 'عمر الأحمد', since: at(10, 12),
+    runs: [{ t: at(12, 6, 9), st: 'fail', code: 'source_unavailable', tries: [at(12, 6, 9), at(12, 6, 9, 10), at(12, 6, 9, 20)] }, { t: at(11, 29, 9), st: 'ok', n: 2 }, { t: at(11, 22, 9), st: 'ok', n: 2 }] },
+  { id: 5, name: 'الحملات', dash: 21, cad: 'weekly', days: [1], hour: 9, rec: [4, 5, 6, 11], period: '7d', ex: true, off: [], paused: at(11, 26, 14, 5), by: 'عمر الأحمد', since: at(10, 4),
+    runs: [{ t: at(11, 23, 9), st: 'ok', n: 4 }, { t: at(11, 16, 9), st: 'ok', n: 4 }] },
+  { id: 6, name: 'الشحنات المتأخرة', dash: 31, cad: 'daily', days: [0, 1, 2, 3, 4, 5, 6], hour: 6, rec: [7, 12, 13], period: '7d', ex: true, off: [], by: 'عمر الأحمد', since: at(11, 18),
+    runs: [{ t: at(12, 6, 6), st: 'part', n: 2, rejected: [7] }, { t: at(12, 5, 6), st: 'part', n: 2, rejected: [7] }, { t: at(12, 4, 6), st: 'ok', n: 3 }, { t: at(12, 3, 6), st: 'ok', n: 3 }] }
+];
+let S = [], U = {};
+const reset = () => {
+  S = SEED.map((s) => ({ ...s, rec: [...s.rec], quit: [...(s.quit || [])], off: [...s.off], days: [...s.days], runs: s.runs.map((r) => ({ ...r })) }));
+  U = { view: 'list', sel: 1, filter: 'all', mode: 'data', confirm: false, sending: 0, fixed: {}, tested: {}, pv: params.get('pv') || 'phone', role: params.get('role') || 'admin', dPer: '30d', dCity: 'all' };
+};
+const sched = (id) => S.find((s) => s.id === id);
+const last = (s) => s.runs[0];
+const attention = (s) => !s.paused && last(s) && last(s).st !== 'ok';
+
+/* ---------- the schedule in words ---------- */
+const order = (days) => [...days].sort((a, b) => a - b);
+const daysText = (days) => {
+  const d = order(days);
+  if (d.length === 7) return 'كل يوم';
+  const run = d.every((x, i) => i === 0 || x === d[i - 1] + 1);
+  if (run && d.length > 2) return `من ${WD[d[0]]} إلى ${WD[d[d.length - 1]]}`;
+  return `أيام ${d.map((x) => WD[x]).join(d.length === 2 ? ' و' : '، ').replace(/، ([^،]+)$/, ' و$1')}`;
+};
+const cadLong = (s) => s.cad === 'daily' ? daysText(s.days) : s.cad === 'weekly' ? `كل يوم ${WDN[s.days[0]]}` : s.mday === -1 ? 'آخر يوم من كل شهر' : `يوم <span class="num">${s.mday}</span> من كل شهر`;
+const cadShort = (s) => {
+  const d = order(s.days);
+  const run = d.every((x, i) => i === 0 || x === d[i - 1] + 1);
+  const which = s.cad === 'daily' ? (d.length === 7 ? 'يومياً' : `يومياً، ${run && d.length > 2 ? `${WD[d[0]]} – ${WD[d[d.length - 1]]}` : d.map((x) => WD[x]).join('، ')}`) : s.cad === 'weekly' ? `أسبوعياً، ${WD[d[0]]}` : `شهرياً، ${s.mday === -1 ? 'آخر يوم' : `يوم <span class="num">${s.mday}</span>`}`;
+  return `${which}، ${hourShort(s.hour)}`;
+};
+const cadCell = (s) => { const t = cadShort(s), i = t.lastIndexOf('، '); return `${t.slice(0, i)}<span class="when">${t.slice(i + 2)}، إلى ${plural(s.rec.length, W.people)}</span>`; };
+const perPhrase = (s) => { const p = PRESETS.find((x) => x[0] === s.period); return p ? `${p[2]}${s.ex ? ' حتى أمس' : ''}` : span(resolve(s.period, 0).start, resolve(s.period, 0).end); };
+const sentence = (s, you) => {
+  const n = s.rec.length, who = you || !n ? '' : ` إلى <b>${plural(n, W.people)}</b>`;
+  return `${s.paused ? '<b>موقوف.</b> كان ' : ''}${you ? 'يصلك' : 'يصل'} <b>${cadLong(s)}</b> الساعة <b>${hourLong(s.hour)}</b>${who}، بأرقام <b>${perPhrase(s)}</b>.${!you && !n ? ' لم يُضف إليه أحد بعد.' : ''}`;
+};
+const nextRuns = (s, n = 1, from = NOW) => {
+  const out = [];
+  for (let d = 0; d < 800 && out.length < n; d++) {
+    const day = sod(from) + d * DAY, t = day + s.hour * HOUR, x = new Date(day);
+    if (t <= from) continue;
+    if (s.cad === 'monthly') { const lastDay = new Date(Date.UTC(x.getUTCFullYear(), x.getUTCMonth() + 1, 0)).getUTCDate(); if (x.getUTCDate() === (s.mday === -1 ? lastDay : s.mday)) out.push(t); }
+    else if (s.days.includes(x.getUTCDay())) out.push(t);
+  }
+  return out;
+};
+
+/* ---------- the email ---------- */
+const val = (v, c, unit = true) => {
+  const n = c.u === 'pct' ? `${fmt(v, c.dp || 1)}%` : fmt(v, c.dp || 0);
+  const u = c.u === 'sar' ? '<span class="unit">ر.س</span>' : c.u === 'day' ? `<span class="unit">${v === 1 ? 'يوم' : v <= 10 ? 'أيام' : 'يوماً'}</span>` : '';
+  return `<span class="num">${n}</span>${unit && u ? ' ' + u : ''}`;
+};
+const DELTA = (cur, prev) => { const d = (cur - prev) / prev * 100, up = d >= 0; if (Math.abs(d) < 0.05) return '<span class="delta" dir="ltr">0.0%</span>'; return `<span class="delta ${up ? 'up' : 'down'}" dir="ltr"><svg width="8" height="8" viewBox="0 0 8 8" aria-hidden="true"><path d="${up ? 'M4 1 7.5 7h-7z' : 'M4 7 .5 1h7z'}" fill="currentColor"/></svg>${up ? '+' : '−'}${Math.abs(d).toFixed(1)}%</span>`; };
+const FAILTXT = { query_timeout: 'انتهت مهلة الاستعلام', source_unavailable: 'قاعدة المشروع لم تستجب' };
+const mailParts = (s, t, failed = []) => {
+  const D = DASH[s.dash], r = resolve(s.period, baseFor(t, s.ex)), pv = prevOf(r), ctx = { city: s.city };
+  const cards = D.cards.filter((c) => !s.off.includes(c.id)), bad = Object.fromEntries(failed);
+  const kpis = cards.filter((c) => c.ty === 'kpi'), rest = cards.filter((c) => c.ty !== 'kpi');
+  const link = `?period=${iso(r.start)}..${iso(r.end)}`;
+  const failLine = (c) => `<p class="m-fail"><span class="x"><i></i>تعذّرت وقت الإرسال</span><br>${FAILTXT[bad[c.id]] || ''}، فلم تُضمَّن أرقامها. <a href="#">افتحها في اللوحة</a></p>`;
+  const parts = {};
+  const prevTxt = r.name ? `مقابل ${span(pv.start, pv.end)}` : `مقابل ${span(pv.start, pv.end)}`;
+  parts.head = `<div class="m-head" data-k="head"><div class="m-brand"><b>مِجهَر</b><span>·</span><span>${esc(D.p)}</span></div>
+    <h2 class="m-title">${esc(s.name || D.t)}</h2>
+    <p class="m-range">${r.name ? `${r.name}${s.ex ? ' حتى أمس' : ''}: ` : ''}${span(r.start, r.end)}</p>
+    <p class="m-filt">${prevTxt}${D.city ? `، المدينة: ${s.city === 'all' ? 'كل المدن' : esc(s.city)}` : ''}</p>
+    <a class="m-open" href="#" title="${esc(link)}">افتح اللوحة بهذه الأرقام</a></div>`;
+  let pre = '';
+  if (kpis.length) {
+    parts.kpi = `<div class="m-kpis" data-k="kpi">${kpis.map((c, i) => {
+      const wide = kpis.length % 2 && i === kpis.length - 1 ? ' wide' : '';
+      if (bad[c.id]) return `<div class="m-kpi${wide}"><div class="t">${c.t}</div>${failLine(c)}</div>`;
+      const cur = c.v(r, ctx), old = c.v(pv, ctx);
+      if (!pre) pre = `${c.t} ${c.u === 'pct' ? fmt(cur, 1) + '%' : fmt(cur, c.dp || 0)}${c.u === 'sar' ? ' ر.س' : ''}، ${(cur >= old ? '+' : '−') + Math.abs((cur - old) / old * 100).toFixed(1)}% عن ${span(pv.start, pv.end)}`;
+      return `<div class="m-kpi${wide}"><div class="t">${c.t}</div><div class="v">${val(cur, c)}</div><div class="d">${DELTA(cur, old)}<span>مقابل ${val(old, c, false)}</span></div></div>`;
+    }).join('')}</div>`;
+  }
+  rest.forEach((c) => {
+    let body = '';
+    if (bad[c.id]) body = failLine(c);
+    else if (c.ty === 'bar' || c.ty === 'line') {
+      let rows;
+      if (c.ty === 'line') { const pts = []; for (let d = r.start; d <= r.end; d += DAY) pts.push(d); rows = pts.slice(-7).map((d) => [span(d, d), c.day(d, ctx)]); }
+      else { const all = c.cats(r, ctx).sort((a, b) => b[1] - a[1]); rows = all.slice(0, all.length > 5 ? 4 : 5); if (all.length > 5) rows.push(['أخرى', all.slice(4).reduce((x, y) => x + y[1], 0), 1]); }
+      const max = Math.max(...rows.map((x) => x[1]));
+      body = `<div class="m-bars">${rows.map(([n, v, other]) => `<div class="m-bar${other ? ' other' : ''}"><div class="l"><span>${esc(n)}</span><span>${val(v, c)}</span></div><div class="tr"><div class="fl" style="width:${(v / max * 100).toFixed(1)}%"></div></div></div>`).join('')}</div>`;
+      if (c.ty === 'line' && r.days > 7) body += `<p class="m-more">آخر 7 أيام من <span class="num">${r.days}</span>. <a href="#">الرسم كاملاً في اللوحة</a></p>`;
+    } else if (c.ty === 'table') {
+      const cols = c.cols.slice(0, 4), more = c.total - 5, hidden = c.cols.length - 4;
+      body = `<div class="m-tbl"><table><thead><tr>${cols.map((h, i) => `<th${c.numCols.includes(i) ? ' class="end"' : ''}>${h}</th>`).join('')}</tr></thead><tbody>${c.rows.slice(0, 5).map((row) => `<tr>${row.slice(0, 4).map((v, i) => i === 0 ? `<td class="id mono">${v}</td>` : c.numCols.includes(i) ? `<td class="end num">${v}${c.u !== 'x' && c.cols[i] === 'المبلغ' ? ' <span class="unit">ر.س</span>' : ''}</td>` : `<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+        <p class="m-more">أول 5 صفوف من <span class="num">${c.total}</span>${hidden > 0 ? `، وفي اللوحة ${hidden === 1 ? 'عمود آخر' : plural(hidden, ['عمود', 'عمودان', 'أعمدة', 'عموداً', 'عمود']) + ' أخرى'}` : ''}. <a href="#">الجدول كاملاً في اللوحة</a></p>`;
+    }
+    parts['c-' + c.id] = `<div class="m-sec" data-k="c-${c.id}"><h2>${c.t}</h2>${body}</div>`;
+  });
+  parts.foot = `<div class="m-foot" data-k="foot"><p class="sentence">${sentence(s, true)}</p>
+    <p>أضافك إليه ${esc(s.by)}. <a href="#">أوقف وصوله إليّ</a></p>
+    <p>أُعدّ ${dayName(t) === 'اليوم' ? 'اليوم' : dayName(t)} الساعة ${clock(t)} من مشروع «${esc(D.p)}». بواسطة مجهر</p></div>`;
+  return { parts, subject: `${s.name || D.t}: ${span(r.start, r.end)}`, pre: pre || `${D.t}: ${span(r.start, r.end)}` };
+};
+const frameHTML = (s, t, failed, to) => {
+  const m = mailParts(s, t, failed);
+  return `<div class="inbox"><div class="lab">في صندوق الوارد${to ? ` لدى ${esc(to)}` : ''}</div><div class="r1"><span class="from">مِجهَر</span><span class="t">${dayName(t)} ${clock(t)}</span></div><div class="subj">${esc(m.subject)}</div><div class="pre">${esc(m.pre)}</div></div>
+    <div class="mailwrap"><article class="m-card" aria-label="البريد">${Object.values(m.parts).join('')}</article></div>`;
+};
+
+/* ---------- the list ---------- */
+const STATUS = {
+  ok: ['ok', 'أُرسل'], part: ['part', 'أُرسل ناقصاً'], fail: ['fail', 'لم يُرسل'], sending: ['sending', 'جارٍ الإرسال'], none: ['none', 'لم يُرسل بعد'], paused: ['none', 'موقوف']
+};
+const st = (k) => `<span class="st ${STATUS[k][0]}"><i></i>${STATUS[k][1]}</span>`;
+const stateOf = (s) => U.sending === s.id ? 'sending' : last(s) ? last(s).st : 'none';
+const renderNav = () => { const n = U.mode !== 'data' ? 0 : S.filter((s) => !s.paused && last(s) && last(s).st === 'fail').length; $('navAlarm').innerHTML = n ? `<i></i>${n}` : ''; $('navAlarm').setAttribute('aria-label', n ? `${n === 1 ? 'تقرير واحد' : n + ' تقارير'} لم يُرسل` : ''); };
+const renderList = () => {
+  renderNav();
+  const sheet = $('sheet'), tb = $('toolbar'), busy = U.mode !== 'data';
+  tb.hidden = busy;
+  app.classList.toggle('no-insp', busy && U.mode !== 'loading');
+  $('newBtn').disabled = U.mode === 'nomail';
+  $('mailFrom').hidden = U.mode === 'nomail';
+  const counts = { all: S.length, att: S.filter(attention).length, paused: S.filter((s) => s.paused).length };
+  $('lFilter').innerHTML = [['all', 'الكل'], ['att', 'تحتاج انتباهاً'], ['paused', 'موقوفة']].map(([k, l]) => `<button aria-pressed="${U.filter === k}" data-f="${k}">${l} <span class="num">${counts[k]}</span></button>`).join('');
+  $('countLine').innerHTML = `مرتبة بموعد الإرسال التالي`;
+  if (U.mode === 'loading') { sheet.innerHTML = `<table class="sched"><thead><tr><th>التقرير</th><th>الموعد والمستلمون</th><th>آخر إرسال</th><th>التالي</th></tr></thead><tbody>${[64, 48, 72, 40, 56].map((w) => `<tr><td><span class="sk" style="width:${w}%"></span><span class="sk" style="width:${w - 22}%;margin-top:8px;height:10px"></span></td><td><span class="sk" style="width:70%"></span><span class="sk" style="width:50%;margin-top:8px;height:10px"></span></td><td><span class="sk" style="width:60%"></span></td><td><span class="sk" style="width:64%"></span></td></tr>`).join('')}</tbody></table>`; return; }
+  if (U.mode === 'error') { sheet.innerHTML = `<div class="state-note"><h2>تعذّر تحميل التقارير المجدولة.</h2><p>لم يرد الخادم. التقارير نفسها تُرسل في مواعيدها، فهذا لا يوقفها.</p><span class="code">رمز الخطأ: <span class="mono ltr">unavailable</span></span><div class="row-b"><button class="btn" id="retry">إعادة المحاولة</button></div></div>`; $('retry').onclick = () => { U.mode = 'loading'; renderAll(); setTimeout(() => { U.mode = 'data'; renderAll(); }, 700); }; return; }
+  if (U.mode === 'empty') { sheet.innerHTML = `<div class="state-note"><h2>لا تقارير مجدولة بعد.</h2><p>التقرير المجدول يرسل أرقام لوحة بالبريد في موعد ثابت، مثل «مبيعات الشهر» كل يوم أحد الساعة 8:00 صباحاً، إلى من تختار من مستخدمي مجهر.</p><p>أسهل طريق: افتح اللوحة، واضبط فلاترها كما تريدها في التقرير، ثم اضغط «جدولة».</p><div class="row-b"><button class="btn" id="toDash">فتح «مبيعات الشهر»</button></div></div>`; $('toDash').onclick = () => go('dash'); return; }
+  if (U.mode === 'nomail') { sheet.innerHTML = `<div class="state-note"><h2>البريد غير مُعدّ في هذه النسخة.</h2><p>التقارير المجدولة تصل بالبريد، ومجهر يرسلها عبر خادم البريد الذي تختاره مؤسستك (SMTP)، لا عبر خدمة خارجية.</p><p>أضف هذه المتغيرات إلى ملف البيئة على الخادم، ثم أعد تشغيل مجهر:</p>
+    <pre class="env"><span class="cm"># .env</span>
+<i>SMTP_URL</i>=smtps://mail.almatjar.example:465
+<i>SMTP_USER</i>=reports@almatjar.example
+<i>SMTP_PASSWORD</i>=…
+<i>REPORTS_FROM</i>=reports@almatjar.example</pre>
+    <p>بعدها يعمل زر «تقرير جديد». كلمة المرور تبقى في ملف البيئة وحده، ولا تظهر في الواجهة.</p></div>`; return; }
+  const rows = S.filter((s) => U.filter === 'all' || (U.filter === 'att' ? attention(s) : s.paused))
+    .sort((a, b) => (a.paused ? 1 : 0) - (b.paused ? 1 : 0) || (nextRuns(a)[0] || 0) - (nextRuns(b)[0] || 0));
+  if (!rows.length) { sheet.innerHTML = `<div class="state-note"><h2>${U.filter === 'att' ? 'كل التقارير وصلت في آخر موعد لها.' : 'لا تقارير موقوفة.'}</h2><div class="row-b"><button class="btn" id="showAll">عرض الكل</button></div></div>`; $('showAll').onclick = () => { U.filter = 'all'; renderList(); }; return; }
+  sheet.innerHTML = `<table class="sched"><thead><tr><th>التقرير</th><th>الموعد والمستلمون</th><th>آخر إرسال</th><th>التالي</th></tr></thead><tbody>${rows.map((s) => {
+    const k = stateOf(s), l = last(s), nx = nextRuns(s)[0];
+    const lastCell = k === 'sending' ? st('sending') : l ? `${st(l.st)}<span class="when">${dayShort(l.t)} ${clock(l.t)}</span>` : st('none');
+    const next = s.paused ? st('paused') : `${dayShort(nx)} <span class="when">${clock(nx)}</span>`;
+    return `<tr class="${s.id === U.sel ? 'on' : ''}" data-id="${s.id}"><td class="c-name"><button class="rowbtn" aria-current="${s.id === U.sel}">${esc(s.name)}</button><span class="path">${esc(DASH[s.dash].f)} › ${esc(DASH[s.dash].t)}</span></td>
+      <td class="c-cad">${cadCell(s)}</td><td class="c-last">${lastCell}</td><td class="c-next next">${next}</td>
+      <td class="m-line sentence">${s.paused ? 'موقوف' : `<b>${cadShort(s)}</b>`} · <b>${plural(s.rec.length, W.peopleN)}</b></td></tr>`;
+  }).join('')}</tbody></table>`;
+};
+
+/* ---------- the inspector ---------- */
+const WHY = {
+  source_unavailable: (s) => ({ cls: '', h: 'لم يُرسل التقرير', p: `قاعدة مشروع «${esc(DASH[s.dash].p)}» لم تستجب في المحاولات الثلاث، ففشلت كل بطاقات اللوحة. مجهر لا يرسل بريداً بلا أرقام، فلم يصل شيء إلى المستلمين.`, todo: 'تأكد أن خادم القاعدة يعمل، ثم اختبر اتصال المشروع وأعد الإرسال.', code: 'source_unavailable', acts: [['test', 'اختبار اتصال المشروع'], ['resend', 'أعد الإرسال الآن']] }),
+  query_timeout: (s, r) => { const c = DASH[s.dash].cards.find((x) => x.id === r.failed[0][0]); return { cls: 'warn', h: 'أُرسل ناقصاً', p: `استعلام «${c.t}» تجاوز مهلة المشروع (<span class="num">10</span> ثوانٍ). وصل التقرير ببقية البطاقات، وفي مكانها سطر يقول إنها تعذّرت.`, todo: 'افتح البطاقة في المحرر وخفّف استعلامها، أو ارفع مهلة المشروع. التقرير التالي يحاول من جديد.', code: 'query_timeout', acts: [['editor', 'فتح البطاقة في المحرر'], ['mail', 'كيف وصل']] }; },
+  smtp_recipient_rejected: (s, r) => { const u = user(r.rejected[0]); return { cls: 'warn', h: 'أُرسل ناقصاً', p: `رفض خادم البريد عنوان <b>${esc(u.name)}</b> (<span class="mono ltr">${u.email}</span>) مرتين متتاليتين، ووصل التقرير إلى الآخرين.`, todo: `صحّح بريده من «المستخدمون»، أو أزله من المستلمين.`, code: 'smtp_recipient_rejected', acts: [['remove', `إزالة ${esc(u.name.split(' ')[0])} من المستلمين`]] }; }
+};
+const whyOf = (s) => { const r = last(s); if (!r || r.st === 'ok') return null; if (r.st === 'fail') return WHY[r.code](s, r); if (r.failed) return WHY[r.failed[0][1]](s, r); if (r.rejected) return WHY.smtp_recipient_rejected(s, r); return null; };
+const histLine = (s, r) => {
+  const d = r.st === 'ok' ? `وصل إلى ${r.n} من ${r.n}` : r.st === 'fail' ? `${plural(r.tries.length, W.try)}: ${r.tries.map((t) => clock(t)).join('، ')}` : r.failed ? `فشلت «${DASH[s.dash].cards.find((c) => c.id === r.failed[0][0]).t}»، ووصل إلى ${r.n} من ${r.n}` : `رُفض عنوان واحد، ووصل إلى ${r.n} من ${r.n + r.rejected.length}`;
+  return `<li><span class="h-t">${when(r.t)}${r.manual ? ' · يدوياً' : ''}</span>${st(r.st)}<span class="h-d">${d}</span></li>`;
+};
+const renderInsp = (swap) => {
+  const body = $('iBody'), s = sched(U.sel);
+  if (U.mode === 'loading') { body.innerHTML = `<div class="i-head"><span class="sk" style="width:55%;height:16px"></span><span class="sk" style="width:90%;margin-top:14px"></span><span class="sk" style="width:70%;margin-top:8px"></span></div>`; return; }
+  if (U.mode !== 'data' || !s) { body.innerHTML = `<p class="i-empty">${U.mode === 'data' ? 'اختر تقريراً لترى سجله وتتحكم فيه.' : ''}</p>`; return; }
+  const D = DASH[s.dash], why = U.fixed[s.id] ? null : whyOf(s), nx = nextRuns(s)[0], k = stateOf(s), busy = k === 'sending';
+  const tags = D.city ? `<div class="ftags"><span class="tag">المدينة: ${s.city === 'all' ? 'كل المدن' : esc(s.city)}</span></div>` : '';
+  const shown = D.cards.length - s.off.length;
+  body.innerHTML = `<div class="i-head"><div class="i-title"><h2>${esc(s.name)}</h2><button class="ib i-close" id="iClose" aria-label="إغلاق">${ic('x')}</button></div>
+      <a class="i-path" href="#" id="iPath">${esc(pathOf(s.dash))}</a><p class="sentence">${sentence(s)}</p>${tags}</div>
+    <div class="i-actions"><button class="btn" id="iSend"${busy || s.paused ? ' disabled' : ''}>أرسل الآن</button><button class="btn" id="iEdit">تعديل</button><button class="btn" id="iPause"${busy ? ' disabled' : ''}>${s.paused ? 'استئناف' : 'إيقاف مؤقت'}</button></div>
+    ${U.confirm === s.id ? `<div class="confirm" role="group" aria-label="تأكيد الإرسال">سيصل الآن إلى <b>${plural(s.rec.length, W.peopleN)}</b> بأرقام ${span(resolve(s.period, baseFor(NOW, s.ex)).start, resolve(s.period, baseFor(NOW, s.ex)).end)}. لا يتغير موعده التالي.<div class="row-b"><button class="btn primary" id="cGo">إرسال الآن</button><button class="btn" id="cNo">إلغاء</button></div></div>` : ''}
+    ${why ? `<div class="alert ${why.cls}" role="status"><h3>${ic('alert')}${why.h}</h3><p>${why.p}</p><p><b>ماذا تفعل:</b> ${why.todo}</p><span class="code">رمز الخطأ: <span class="mono ltr">${why.code}</span></span>
+      <div class="do">${why.acts.map(([a, l]) => a === 'editor' ? `<a class="btn" href="editor-comp.html">${l}</a>` : `<button class="btn" data-act="${a}"${busy ? ' disabled' : ''}>${l}</button>`).join('')}</div>${U.tested[s.id] ? `<p class="done">${st('ok').replace('أُرسل', 'الاتصال يعمل الآن')}</p>` : ''}</div>` : ''}
+    <dl class="meta"><dt>الإرسال التالي</dt><dd>${s.paused ? `موقوف منذ ${dayName(s.paused)}` : when(nx)}</dd><dt>البطاقات</dt><dd><span class="num">${shown}</span> من <span class="num">${D.cards.length}</span></dd><dt>أنشأه</dt><dd>${esc(s.by)}، ${span(s.since, s.since)}</dd></dl>
+    <section class="i-sec"><h3>آخر الإرسالات</h3><ol class="hist">${k === 'sending' ? `<li><span class="h-t">${when(NOW)} · يدوياً</span>${st('sending')}<span class="h-d">إلى ${plural(s.rec.length, W.peopleN)}</span></li>` : ''}${s.runs.slice(0, 5).map((r) => histLine(s, r)).join('')}${!s.runs.length && k !== 'sending' ? `<li><span class="h-d">لم يُرسل بعد. أول إرسال ${s.paused ? 'بعد الاستئناف' : when(nx)}.</span></li>` : ''}</ol><p class="i-foot">يبقى السجل 90 يوماً.</p></section>
+    <section class="i-sec"><h3>المستلمون <span class="num">${s.rec.length}</span></h3><ul class="people">${s.rec.map((id) => { const u = user(id), rej = last(s) && last(s).rejected && last(s).rejected.includes(id); return `<li><span>${esc(u.name)}${rej ? ` <span class="st part"><i></i>عنوانه مرفوض</span>` : ''}</span><span class="em ltr">${u.email}</span></li>`; }).join('')}${s.quit.map((id) => `<li class="gone"><span>${esc(user(id).name)}، أوقف وصوله إليه</span><span class="em ltr">${user(id).email}</span></li>`).join('')}</ul></section>
+    <section class="i-sec"><button class="btn" id="iMail">${ic('eye')}معاينة البريد</button></section>
+    <div class="danger-zone"><button class="btn danger" id="iDel">حذف التقرير المجدول</button><p>يتوقف وصوله إلى ${plural(s.rec.length, W.peopleN)}، ويُحذف سجل إرساله.</p></div>`;
+  if (swap && !reduced) { body.classList.remove('swap'); void body.offsetWidth; body.classList.add('swap'); }
+  $('iSend').onclick = () => { U.confirm = s.id; renderInsp(); $('cGo').focus(); };
+  if ($('cGo')) { $('cGo').onclick = () => sendNow(s.id); $('cNo').onclick = () => { U.confirm = false; renderInsp(); $('iSend').focus(); }; }
+  $('iEdit').onclick = () => openEditor(draftOf(s));
+  $('iPause').onclick = () => { s.paused = s.paused ? 0 : NOW; note(`PUT /admin/schedules/${s.id} paused=${!!s.paused}`); renderAll(); };
+  $('iDel').onclick = () => openDelete(s);
+  $('iMail').onclick = () => openMail(s.id, last(s) && last(s).st !== 'fail' ? 'last' : 'now', true);
+  $('iPath').onclick = (e) => { e.preventDefault(); if (s.dash === 11) go('dash'); };
+  $('iClose').onclick = closeSheet;
+  body.querySelectorAll('[data-act]').forEach((b) => b.onclick = () => act(s, b.dataset.act, b));
+};
+const act = (s, a, b) => {
+  if (a === 'resend') sendNow(s.id);
+  if (a === 'mail') openMail(s.id, 'last', true);
+  if (a === 'test') { b.disabled = true; b.textContent = 'جارٍ الاختبار'; setTimeout(() => { U.tested[s.id] = true; note('POST /admin/projects/2/test → 200 { ok: true }'); renderInsp(); }, 700); }
+  if (a === 'remove') { s.rec = s.rec.filter((id) => !last(s).rejected.includes(id)); U.fixed[s.id] = true; note(`PUT /admin/schedules/${s.id}`); renderAll(); }
+};
+const sendNow = (id, hold) => {
+  const s = sched(id); U.confirm = false; U.sending = id; renderAll(); note(`POST /admin/schedules/${id}/send`);
+  if (hold) return;
+  setTimeout(() => { U.sending = 0; s.runs.unshift({ t: NOW + 2 * MIN, st: 'ok', n: s.rec.length, manual: true }); delete U.tested[id]; renderAll(); }, reduced ? 50 : 1400);
+};
+
+/* ---------- views ---------- */
+const syncScrim = () => {
+  const sheet = narrow() && app.dataset.view === 'list' && app.classList.contains('insp-open');
+  const pop = phone() && (!$('perPop').hidden || !$('schedMenu').hidden);
+  $('scrim').classList.toggle('on', sheet || pop || app.classList.contains('drawer-open'));
+  document.body.classList.toggle('sheet-up', (sheet && phone()) || pop);
+};
+const closeSheet = () => { app.classList.remove('insp-open'); syncScrim(); };
+const renderAll = () => { renderList(); renderInsp(); syncScrim(); };
+const go = (view) => {
+  closePop(); closeSchedMenu();
+  app.hidden = view === 'mail'; $('vMail').hidden = view !== 'mail';
+  if (view !== 'mail') app.dataset.view = view;
+  $('vList').hidden = view !== 'list'; $('vDash').hidden = view !== 'dash'; $('vEdit').hidden = view !== 'edit';
+  $('navSched').classList.toggle('cur', view === 'list'); $('navDash').classList.toggle('cur', view === 'dash');
+  $('navMonth').classList.toggle('here', view === 'dash');
+  if (view !== 'list') app.classList.remove('insp-open');
+  if (view === 'list') renderAll();
+  if (view === 'dash') renderDash();
+  syncScrim(); window.scrollTo(0, 0);
+};
+$('sheet').addEventListener('click', (e) => { const tr = e.target.closest('tr[data-id]'); if (!tr) return; select(+tr.dataset.id); });
+$('sheet').addEventListener('keydown', (e) => {
+  if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+  const btns = [...$('sheet').querySelectorAll('.rowbtn')], i = btns.indexOf(document.activeElement); if (i < 0) return;
+  e.preventDefault(); btns[(i + (e.key === 'ArrowDown' ? 1 : -1) + btns.length) % btns.length].focus();
+});
+const select = (id) => { const changed = U.sel !== id; U.sel = id; U.confirm = false; renderList(); renderInsp(changed); if (narrow()) { app.classList.add('insp-open'); syncScrim(); } const b = $('sheet').querySelector(`tr[data-id="${id}"] .rowbtn`); if (b && !narrow()) b.focus({ preventScroll: true }); };
+$('lFilter').addEventListener('click', (e) => { const b = e.target.closest('[data-f]'); if (b) { U.filter = b.dataset.f; renderList(); } });
+$('newBtn').onclick = () => openEditor(newDraft(11));
+$('navSched').onclick = (e) => { e.preventDefault(); app.classList.remove('drawer-open'); go('list'); };
+$('navDash').onclick = $('navMonth').onclick = (e) => { e.preventDefault(); app.classList.remove('drawer-open'); go('dash'); };
+$('scrim').onclick = () => { closePop(); closeSchedMenu(); closeSheet(); app.classList.remove('drawer-open'); syncScrim(); };
+$('menuBtn').onclick = () => { app.classList.add('drawer-open'); syncScrim(); };
+$('sideClose').onclick = () => { app.classList.remove('drawer-open'); syncScrim(); };
+
+/* ---------- delete ---------- */
+const delDlg = $('delDlg');
+const openDelete = (s) => { $('delT').textContent = `حذف «${s.name}»؟`; $('delP').innerHTML = `يتوقف وصوله إلى ${plural(s.rec.length, W.peopleN)}، ويُحذف سجل إرساله. لا تُحذف اللوحة ولا بطاقاتها. لا يمكن التراجع.`; delDlg.dataset.id = s.id; delDlg.showModal(); delDlg.querySelector('[value="cancel"]').focus(); };
+delDlg.addEventListener('close', () => {
+  const id = +delDlg.dataset.id;
+  if (delDlg.returnValue === 'go') { S = S.filter((x) => x.id !== id); U.sel = S[0] ? S[0].id : 0; note(`DELETE /admin/schedules/${id} → 204`); closeSheet(); renderAll(); if (!S.length) { U.mode = 'empty'; renderAll(); } }
+  delDlg.returnValue = '';
+});
+
+/* ---------- the dashboard ---------- */
+const kpiCell = (c, r, pv, ctx) => { const cur = c.v(r, ctx), old = c.v(pv, ctx); return `<section class="cell kpi"><div class="c-head"><h2>${c.t}</h2></div><div class="kpi-v"><span class="num">${fmt(cur, c.dp || 0)}</span>${c.u === 'sar' ? `<span style="font-size:20px">${RIYAL}</span>` : ''}</div><div class="kpi-d">${DELTA(cur, old)}<span>مقابل <span class="num">${fmt(old, c.dp || 0)}</span></span></div></section>`; };
+const yTicks = (lo, hi) => { const step = [1000, 2000, 2500, 5000, 10000, 20000].find((s) => (Math.ceil(hi / s) - Math.floor(lo / s)) <= 5) || 50000; const a = Math.floor(lo / step) * step, b = Math.ceil(hi / step) * step, t = []; for (let v = a; v <= b; v += step) t.push(v); return t; };
+const renderDash = () => {
+  const D = DASH[11], r = resolve(U.dPer, sod(NOW)), pv = prevOf(r), ctx = { city: U.dCity };
+  chipText($('dPer'), r);
+  $('dCity').innerHTML = [['all', 'كل المدن'], ...CITIES.map((c) => [c[0], c[0]])].map(([v, l]) => `<option value="${v}"${v === U.dCity ? ' selected' : ''}>${l}</option>`).join('');
+  const mine = S.filter((s) => s.dash === 11);
+  $('schedCnt').textContent = mine.length; $('schedCnt').hidden = !mine.length;
+  $('schedBtn').parentElement.hidden = U.role !== 'admin';
+  const line = D.cards.find((c) => c.id === 'line'), cur = [], old = [];
+  for (let t = r.start; t <= r.end; t += DAY) cur.push(line.day(t, ctx));
+  for (let t = pv.start; t <= pv.end; t += DAY) old.push(line.day(t, ctx));
+  const all = cur.concat(old), tk = yTicks(Math.min(...all), Math.max(...all)), lo = tk[0], hi = tk[tk.length - 1], n = cur.length;
+  const y = (v) => (160 - (v - lo) / (hi - lo) * 160).toFixed(1), pts = (s) => s.map((v, i) => (i * 600 / Math.max(n - 1, 1)).toFixed(1) + ',' + y(v)).join(' ');
+  const xl = [0, 1, 2, 3, 4].map((k) => { const [d, m] = dm(r.start + Math.round(k * (n - 1) / 4) * DAY); return `<span>${d} ${m}</span>`; }).join('');
+  const cities = D.cards.find((c) => c.id === 'cities').cats(r, ctx), mx = Math.max(...cities.map((c) => c[1]));
+  $('board').innerHTML = D.cards.filter((c) => c.ty === 'kpi').map((c) => kpiCell(c, r, pv, ctx)).join('')
+    + `<section class="cell span-3"><div class="c-head"><h2>${line.t}</h2><span class="c-meta">قبل 3 دقائق</span></div><div class="legend"><span><i class="sw" style="background:var(--accent)"></i>${r.name || span(r.start, r.end)}</span><span><i class="sw" style="background:var(--prev)"></i>الفترة السابقة</span></div>
+      <div class="chart"><div class="y">${tk.map((v) => `<span>${hi >= 10000 ? `${+(v / 1000).toFixed(1)} ألف` : fmt(v)}</span>`).join('')}</div><div class="plot"><svg viewBox="0 0 600 160" preserveAspectRatio="none" role="img" aria-label="${line.t}">${tk.map((v) => `<line x1="0" x2="600" y1="${y(v)}" y2="${y(v)}" stroke="${v === lo ? 'var(--seam-strong)' : 'var(--grid)'}" vector-effect="non-scaling-stroke"/>`).join('')}<polyline points="${pts(old)}" fill="none" stroke="var(--prev)" stroke-width="1.5" vector-effect="non-scaling-stroke" stroke-linejoin="round"/><polyline points="${pts(cur)}" fill="none" stroke="var(--accent)" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg></div></div><div class="x">${xl}</div></section>`
+    + `<section class="cell bars"><div class="c-head"><h2>الطلبات حسب المدينة</h2></div><div class="bar-list">${cities.map(([nm, v]) => `<div class="bar"><span>${nm}</span><div class="bar-track"><div class="bar-fill" style="width:${(v / mx * 74).toFixed(1)}%"></div><span class="bar-val">${fmt(v)}</span></div></div>`).join('')}</div></section>`;
+  const city = U.dCity === 'all' ? 'كل المدن' : U.dCity;
+  $('schedMenu').innerHTML = `<div class="grab" aria-hidden="true"></div><div class="menu-h">تقارير هذه اللوحة</div>
+    ${mine.map((s) => `<button class="mi" data-open="${s.id}">${ic('send')}<span>${esc(s.name)}<small>${cadShort(s)}، إلى ${plural(s.rec.length, W.peopleN)}</small>${s.paused ? st('paused') : last(s) ? st(last(s).st) : ''}</span></button>`).join('')}
+    <hr><button class="mi" id="smNew">${ic('plus')}<span>جدولة جديدة بهذه الفلاتر<small>الفترة ${r.name || span(r.start, r.end)}، المدينة ${esc(city)}</small></span></button>`;
+  $('schedMenu').querySelectorAll('[data-open]').forEach((b) => b.onclick = () => { go('list'); select(+b.dataset.open); });
+  $('smNew').onclick = () => { const d = newDraft(11); d.period = U.dPer; d.city = U.dCity; d.from = 'dash'; openEditor(d); };
+};
+const openSchedMenu = () => { const m = $('schedMenu'); m.hidden = false; $('schedBtn').setAttribute('aria-expanded', 'true'); syncScrim(); const f = m.querySelector('.mi'); if (f) f.focus(); };
+const closeSchedMenu = () => { $('schedMenu').hidden = true; $('schedBtn').setAttribute('aria-expanded', 'false'); syncScrim(); };
+$('schedBtn').onclick = () => ($('schedMenu').hidden ? openSchedMenu() : closeSchedMenu());
+$('schedMenu').addEventListener('keydown', (e) => { const items = [...$('schedMenu').querySelectorAll('.mi')], i = items.indexOf(document.activeElement); if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length].focus(); } if (e.key === 'Tab') closeSchedMenu(); });
+$('dCity').onchange = (e) => { U.dCity = e.target.value; renderDash(); };
+$('copyLink').onclick = () => { const s = $('copyLink').lastElementChild; s.textContent = 'نُسخ الرابط'; setTimeout(() => { s.textContent = 'نسخ الرابط مع الفلاتر'; }, 1600); };
+document.addEventListener('click', (e) => {
+  if (!$('schedMenu').hidden && !e.target.closest('.sched-wrap')) closeSchedMenu();
+  if (!$('perPop').hidden && !e.target.closest('#perPop, #dPer, #ePer')) closePop();
+  if (!$('recList').hidden && !e.target.closest('.combo')) closeRec();
+});
+
+/* ---------- period popover: find-comp.html's, opened from either chip ---------- */
+let perCtx = null;
+const chipText = (chip, r) => { chip.querySelector('.pn').textContent = r.name || span(r.start, r.end); chip.querySelector('.pd').textContent = r.name ? span(r.start, r.end) : ''; };
+const openPop = (chip, code, base, onApply, sched) => {
+  closeSchedMenu(); closeRec();
+  perCtx = { chip, base, onApply, sched };
+  const r = resolve(code, base), pv = prevOf(r);
+  $('presets').innerHTML = PRESETS.map(([k, n, l]) => `<button type="button" class="preset" role="radio" aria-checked="${k === r.code && !!r.name}" data-p="${k}">${l}<small>${span(base - (n - 1) * DAY, base)}</small></button>`).join('');
+  $('perPrev').textContent = span(pv.start, pv.end);
+  $('perLink').textContent = sched ? (r.name ? `تتقدم «${r.name}» مع كل إرسال. للتاريخين ثابتين اختر «من» و«إلى».` : 'التاريخان ثابتان، فكل تقرير يحمل الأرقام نفسها.') : (r.name ? `الرابط يحمل «${r.name}»، فيتقدم مع الأيام. للتاريخين ثابتين اختر «من» و«إلى».` : 'الرابط يحمل التاريخين كما هما.');
+  $('perVars').innerHTML = `<span><i>{{period.start}}</i> ${iso(r.start)}</span><span><i>{{period.end}}</i> ${iso(r.end + DAY)}</span><span><i>{{period.prev_start}}</i> ${iso(pv.start)}</span>`;
+  $('dFrom').value = iso(r.start); $('dTo').value = iso(r.end); $('dFrom').max = $('dTo').max = iso(sod(NOW)); validate();
+  const pop = $('perPop'); pop.hidden = false; chip.setAttribute('aria-expanded', 'true');
+  if (!phone()) {
+    const rc = chip.getBoundingClientRect(), vw = root.clientWidth, h = pop.offsetHeight, below = rc.bottom + 6 + h <= innerHeight - 8;
+    pop.style.top = `${below ? rc.bottom + 6 : Math.max(8, rc.top - 6 - h)}px`;
+    pop.style.insetInlineStart = `${Math.max(8, Math.min(vw - rc.right, vw - 528))}px`;
+  }
+  syncScrim(); (pop.querySelector('[aria-checked="true"]') || $('dFrom')).focus();
+};
+function closePop() { if (!perCtx) return; $('perPop').hidden = true; perCtx.chip.setAttribute('aria-expanded', 'false'); perCtx = null; syncScrim(); }
+const validate = () => { const a = $('dFrom').value, b = $('dTo').value, bad = !a || !b ? 'اختر التاريخين.' : a > b ? 'تاريخ البداية بعد تاريخ النهاية.' : ''; $('dBad').textContent = bad; $('dApply').disabled = !!bad; };
+['dFrom', 'dTo'].forEach((id) => $(id).addEventListener('input', validate));
+const applyPer = (code) => { const c = perCtx; closePop(); c.onApply(code); c.chip.focus(); };
+$('presets').addEventListener('click', (e) => { const b = e.target.closest('[data-p]'); if (b) applyPer(b.dataset.p); });
+$('presets').addEventListener('keydown', (e) => { if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return; e.preventDefault(); const b = [...$('presets').children], i = b.indexOf(document.activeElement); b[(i + (e.key === 'ArrowDown' ? 1 : -1) + b.length) % b.length].focus(); });
+$('dApply').onclick = () => applyPer(`${$('dFrom').value}..${$('dTo').value}`);
+$('perPop').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.classList.contains('date') && !$('dApply').disabled) $('dApply').click(); });
+$('dPer').onclick = () => (perCtx ? closePop() : openPop($('dPer'), U.dPer, sod(NOW), (code) => { U.dPer = code; renderDash(); note('?period=' + code); }));
+
+/* ---------- the editor ---------- */
+let E = null;
+const newDraft = (dash) => ({ id: 0, name: DASH[dash].t, dash, cad: 'weekly', days: [0], mday: 1, hour: 8, rec: [ME], quit: [], period: '7d', ex: true, city: 'all', off: [], dirty: false });
+const draftOf = (s) => ({ ...s, rec: [...s.rec], quit: [...s.quit], off: [...s.off], days: [...s.days], mday: s.mday || 1, dirty: false });
+const CARD_NOTE = { kpi: 'الرقم والمقارنة', line: 'آخر 7 قيم، أشرطة أفقية', bar: 'أعلى 5، أشرطة أفقية', table: 'أول 5 صفوف وأول 4 أعمدة' };
+const openEditor = (d) => {
+  E = d; go('edit');
+  $('eCrumb').textContent = d.id ? d.name : 'جدولة جديدة';
+  $('eDash').innerHTML = DASH_ORDER.map((id) => `<option value="${id}"${id === d.dash ? ' selected' : ''}>${esc(pathOf(id))}</option>`).join('');
+  $('eDash').disabled = !!d.id || d.from === 'dash';
+  $('eName').value = d.name;
+  $('eHour').innerHTML = Array.from({ length: 24 }, (_, h) => `<option value="${h}"${h === d.hour ? ' selected' : ''}>${hourShort(h).replace(/<[^>]+>/g, '')}</option>`).join('');
+  $('eMday').innerHTML = Array.from({ length: 28 }, (_, i) => `<option value="${i + 1}">${i + 1}</option>`).join('') + '<option value="-1">آخر يوم</option>';
+  $('eMday').value = d.mday;
+  $('eNote').className = $('eNote2').className = 'e-note';
+  setTab(params.get('tab') || 'set'); setPv(U.pv);
+  renderEditor(true);
+};
+const renderEditor = (first) => {
+  const D = DASH[E.dash];
+  $('eH1').textContent = E.id ? E.name || 'تقرير بلا اسم' : `جدولة «${D.t}»`;
+  $('eSentence').innerHTML = sentence(E);
+  $('eCad').querySelectorAll('[data-cad]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.cad === E.cad)));
+  $('eDaysWrap').hidden = E.cad === 'monthly'; $('eMdayWrap').hidden = E.cad !== 'monthly';
+  $('eDaysL').textContent = E.cad === 'daily' ? 'الأيام' : 'اليوم';
+  $('eDays').setAttribute('role', E.cad === 'daily' ? 'group' : 'radiogroup');
+  $('eDays').innerHTML = WD.map((n, i) => `<button type="button" class="day" ${E.cad === 'daily' ? 'aria-pressed' : 'role="radio" aria-checked'}="${E.days.includes(i)}" data-d="${i}">${n}</button>`).join('');
+  $('eNext').innerHTML = nextRuns(E, 3).map((t) => `<li>${dayName(t)} ${clock(t)}</li>`).join('') || '<li>اختر يوماً واحداً على الأقل.</li>';
+  $('eRecN').textContent = E.rec.length;
+  $('recs').innerHTML = E.rec.map((id) => { const u = user(id); return `<li><span class="nm">${esc(u.name)}${id === ME ? ' (أنت)' : ''}</span><span class="em ltr">${u.email}</span><button type="button" class="ib" data-rm="${id}" aria-label="إزالة ${esc(u.name)}">${ic('x')}</button></li>`; }).join('');
+  if (!E.rec.length) $('recs').innerHTML = `<li class="recs-empty">لا مستلمين بعد. أضف شخصاً واحداً على الأقل ليُحفظ التقرير.</li>`;
+  $('recHint').textContent = `يصل لمستخدمي مجهر الذين يملكون صلاحية مجلد «${D.f}». من تُسحب صلاحيته لاحقاً لا يصله.`;
+  const r = resolve(E.period, baseFor(NOW, E.ex));
+  chipText($('ePer'), r);
+  $('eCityChip').hidden = !D.city;
+  $('eCity').innerHTML = [['all', 'كل المدن'], ...CITIES.map((c) => [c[0], c[0]])].map(([v, l]) => `<option value="${v}"${v === E.city ? ' selected' : ''}>${l}</option>`).join('');
+  const preset = !!r.name, nx = nextRuns(E)[0];
+  $('eExWrap').hidden = !preset; $('eEx').checked = E.ex;
+  if (preset && nx) { const rn = resolve(E.period, baseFor(nx, E.ex)); $('eExHint').innerHTML = `${E.ex ? 'التقرير يصل قبل اكتمال يومه، فلا يُحسب.' : 'يُحسب يوم الإرسال حتى ساعة الإرسال.'} تقرير ${dayName(nx)} سيغطي ${span(rn.start, rn.end)}.`; }
+  else $('eExHint').textContent = preset ? '' : 'تاريخان ثابتان: كل تقرير يحمل الأرقام نفسها.';
+  $('eCardsN').innerHTML = `<span class="num">${D.cards.length - E.off.length}</span> من <span class="num">${D.cards.length}</span>`;
+  $('eCards').innerHTML = D.cards.map((c) => `<li><label class="crow${E.off.includes(c.id) ? ' off' : ''}"><input type="checkbox" data-c="${c.id}"${E.off.includes(c.id) ? '' : ' checked'}>${ic(c.ty === 'kpi' ? 'kpi' : c.ty)}<span class="ct"><span>${c.t}</span><small>في البريد: ${CARD_NOTE[c.ty]}</small></span></label></li>`).join('');
+  renderPreview(first);
+  validateE();
+};
+const renderPreview = (first) => {
+  const frame = $('eFrame'), old = {};
+  frame.querySelectorAll('[data-k]').forEach((el) => { old[el.dataset.k] = el.innerHTML; });
+  frame.innerHTML = frameHTML(E, NOW, []);
+  if (first || reduced) return;
+  frame.querySelectorAll('[data-k]').forEach((el) => { if (old[el.dataset.k] !== undefined && old[el.dataset.k] !== el.innerHTML) { el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); } });
+};
+const validateE = () => {
+  const why = !E.name.trim() ? 'اكتب اسماً للتقرير.' : !E.rec.length ? 'أضف مستلماً واحداً على الأقل.' : E.off.length === DASH[E.dash].cards.length ? 'اختر بطاقة واحدة على الأقل.' : !E.days.length && E.cad !== 'monthly' ? 'اختر يوماً واحداً على الأقل.' : '';
+  [$('eSave'), $('eSave2')].forEach((b) => { b.disabled = !!why; });
+  const msg = why || (E.dirty ? 'تغييرات غير محفوظة.' : E.id ? '' : 'لن يُرسل شيء قبل الحفظ.');
+  if (!$('eNote').classList.contains('ok') || why) { $('eNote').className = $('eNote2').className = 'e-note'; $('eNote').textContent = $('eNote2').textContent = msg; }
+};
+const touch = () => { E.dirty = true; $('eNote').classList.remove('ok'); renderEditor(); };
+$('eName').addEventListener('input', (e) => { E.name = e.target.value; E.dirty = true; $('eNote').classList.remove('ok'); $('eH1').textContent = E.id ? E.name || 'تقرير بلا اسم' : `جدولة «${DASH[E.dash].t}»`; renderPreview(); validateE(); });
+$('eDash').onchange = (e) => { const d = newDraft(+e.target.value); d.rec = E.rec.filter((id) => mayOpen(id, d.dash)); Object.assign(E, { dash: d.dash, name: d.name, off: [], city: 'all' }); E.rec = d.rec; $('eName').value = E.name; touch(); };
+$('eCad').addEventListener('click', (e) => { const b = e.target.closest('[data-cad]'); if (!b) return; E.cad = b.dataset.cad; if (E.cad === 'weekly') E.days = [E.days[0] ?? 0]; if (E.cad === 'daily' && E.days.length < 2) E.days = [0, 1, 2, 3, 4]; touch(); });
+$('eDays').addEventListener('click', (e) => { const b = e.target.closest('[data-d]'); if (!b) return; const d = +b.dataset.d; if (E.cad === 'daily') E.days = E.days.includes(d) ? E.days.filter((x) => x !== d) : [...E.days, d]; else E.days = [d]; touch(); $('eDays').querySelector(`[data-d="${d}"]`).focus(); });
+$('eHour').onchange = (e) => { E.hour = +e.target.value; touch(); };
+$('eMday').onchange = (e) => { E.mday = +e.target.value; touch(); };
+$('eEx').onchange = (e) => { E.ex = e.target.checked; touch(); };
+$('eCity').onchange = (e) => { E.city = e.target.value; touch(); };
+$('eCards').addEventListener('change', (e) => { const c = e.target.dataset.c; if (!c) return; E.off = e.target.checked ? E.off.filter((x) => x !== c) : [...E.off, c]; touch(); });
+$('ePer').onclick = () => (perCtx ? closePop() : openPop($('ePer'), E.period, baseFor(NOW, E.ex), (code) => { E.period = code; touch(); }, true));
+$('recs').addEventListener('click', (e) => { const b = e.target.closest('[data-rm]'); if (!b) return; E.rec = E.rec.filter((id) => id !== +b.dataset.rm); touch(); $('recIn').focus(); });
+// recipients combobox
+let recSel = 0, recOpts = [];
+const recIn = $('recIn'), recList = $('recList');
+const closeRec = () => { recList.hidden = true; recIn.setAttribute('aria-expanded', 'false'); recIn.removeAttribute('aria-activedescendant'); };
+const renderRec = () => {
+  const q = recIn.value.trim().toLowerCase();
+  recOpts = USERS.filter((u) => !E.rec.includes(u.id) && (!q || u.name.includes(recIn.value.trim()) || u.email.includes(q)));
+  recOpts.sort((a, b) => mayOpen(b.id, E.dash) - mayOpen(a.id, E.dash));
+  recSel = Math.max(0, recOpts.findIndex((u) => mayOpen(u.id, E.dash)));
+  recList.innerHTML = recOpts.length ? recOpts.map((u, i) => { const ok = mayOpen(u.id, E.dash); return `<div class="opt" role="option" id="ro-${i}" data-i="${i}" aria-selected="${i === recSel && ok}" aria-disabled="${!ok}"><span>${esc(u.name)}${ok ? '' : `<small> · لا يملك صلاحية «${DASH[E.dash].f}»</small>`}</span><span class="em ltr">${u.email}</span></div>`; }).join('')
+    : `<p class="opt-note">${/@/.test(q) ? 'لا يوجد مستخدم بهذا البريد. التقارير تصل لمستخدمي مجهر وحدهم، فأضفه من «المستخدمون» أولاً.' : 'لا مستخدم بهذا الاسم.'}</p>`;
+  recList.hidden = false; recIn.setAttribute('aria-expanded', 'true');
+  if (recOpts[recSel] && mayOpen(recOpts[recSel].id, E.dash)) recIn.setAttribute('aria-activedescendant', 'ro-' + recSel); else recIn.removeAttribute('aria-activedescendant');
+};
+const pick = (i) => { const u = recOpts[i]; if (!u || !mayOpen(u.id, E.dash)) return; E.rec.push(u.id); recIn.value = ''; touch(); renderRec(); recIn.focus(); };
+recIn.addEventListener('focus', renderRec);
+recIn.addEventListener('input', renderRec);
+recIn.addEventListener('keydown', (e) => {
+  const ok = recOpts.map((u, i) => [i, mayOpen(u.id, E.dash)]).filter((x) => x[1]).map((x) => x[0]);
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (recList.hidden) renderRec(); if (!ok.length) return; const j = ok.indexOf(recSel); recSel = ok[(j + (e.key === 'ArrowDown' ? 1 : -1) + ok.length) % ok.length]; recList.querySelectorAll('.opt').forEach((el) => el.setAttribute('aria-selected', String(+el.dataset.i === recSel))); recIn.setAttribute('aria-activedescendant', 'ro-' + recSel); $('ro-' + recSel).scrollIntoView({ block: 'nearest' }); }
+  else if (e.key === 'Enter') { e.preventDefault(); pick(recSel); }
+  else if (e.key === 'Escape') { closeRec(); }
+});
+recList.addEventListener('mousedown', (e) => { const o = e.target.closest('.opt'); if (o) { e.preventDefault(); pick(+o.dataset.i); } });
+// tabs and width on phones
+const setTab = (t) => { $('eBody').dataset.tab = t; $('tSet').setAttribute('aria-selected', String(t === 'set')); $('tPv').setAttribute('aria-selected', String(t === 'pv')); };
+$('tSet').onclick = () => setTab('set'); $('tPv').onclick = () => setTab('pv');
+const setPv = (w) => { U.pv = w; $('eFrame').classList.toggle('phone', w === 'phone'); $('pvW').querySelectorAll('[data-w]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.w === w))); };
+$('pvW').addEventListener('click', (e) => { const b = e.target.closest('[data-w]'); if (b) setPv(b.dataset.w); });
+$('eTest').onclick = () => { const b = $('eTest'), l = b.lastElementChild; b.disabled = true; l.textContent = 'جارٍ الإرسال'; note(`POST /admin/schedules/test → ${user(ME).email}`); setTimeout(() => { b.disabled = false; l.textContent = 'أرسله إليّ تجريبياً'; $('eNote').className = $('eNote2').className = 'e-note ok'; $('eNote').innerHTML = $('eNote2').innerHTML = `أُرسلت نسخة إلى <span class="mono ltr">${user(ME).email}</span> الساعة ${clock(NOW + MIN)}. لم تصل لغيرك.`; }, reduced ? 50 : 900); };
+const leave = () => { closeRec(); go('list'); if (E.id) select(E.id); };
+$('eCancel').onclick = $('eCancel2').onclick = leave;
+$('eBack').onclick = (e) => { e.preventDefault(); leave(); };
+const save = () => {
+  const d = { ...E }; delete d.dirty; delete d.from;
+  if (d.id) { const s = sched(d.id); Object.assign(s, d); note(`PUT /admin/schedules/${d.id} → 200`); }
+  else { d.id = Math.max(...S.map((s) => s.id), 0) + 1; d.runs = []; d.by = 'عمر الأحمد'; d.since = NOW; S.push(d); note('POST /admin/schedules → 201'); }
+  closeRec(); U.mode = 'data'; U.filter = 'all'; go('list'); select(d.id);
+};
+$('eSave').onclick = $('eSave2').onclick = save;
+
+/* ---------- the email on its own ---------- */
+const openMail = (id, which, focus) => {
+  const s = sched(id), r = which === 'last' ? last(s) : null, t = r ? r.t : NOW, to = user(s.rec[0]).name;
+  // while the project's database is down, today's preview fails the same way the send did
+  const down = !r && last(s) && last(s).st === 'fail' && !U.tested[s.id];
+  $('mvTitle').innerHTML = r ? `«${esc(s.name)}» كما وصل إلى ${esc(to)}، ${dayName(t)} ${clock(t)}` : down ? `«${esc(s.name)}» بأرقام اليوم: كل بطاقاته تتعذّر الآن، فلن يُرسل هكذا` : `«${esc(s.name)}» بأرقام اليوم، كما سيصل`;
+  $('mvFrame').innerHTML = frameHTML(s, t, r && r.failed ? r.failed : down ? DASH[s.dash].cards.map((c) => [c.id, 'source_unavailable']) : [], to);
+  $('mvFrame').classList.toggle('phone', phone());
+  go('mail'); U.mailFrom = id; if (focus) $('mvBack').focus({ preventScroll: true });
+};
+$('mvBack').onclick = () => { go('list'); select(U.mailFrom || U.sel); };
+
+/* ---------- keyboard ---------- */
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  if (perCtx) { const c = perCtx.chip; closePop(); c.focus(); return; }
+  if (!$('schedMenu').hidden) { closeSchedMenu(); $('schedBtn').focus(); return; }
+  if (app.classList.contains('insp-open')) { closeSheet(); return; }
+  if (app.classList.contains('drawer-open')) { app.classList.remove('drawer-open'); syncScrim(); }
+});
+$('trigKey').textContent = params.get('os') !== 'win' && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘K' : 'Ctrl K';
+
+/* ---------- review bar + URL ---------- */
+const setTheme = (t) => { root.dataset.theme = t; $('rTheme').value = t; };
+const STATES = {
+  list: () => { U.sel = 1; go('list'); },
+  failed: () => { U.sel = 4; go('list'); },
+  partial: () => { U.sel = 2; go('list'); },
+  rejected: () => { U.sel = 6; go('list'); },
+  paused: () => { U.sel = 5; go('list'); },
+  sending: () => { U.sel = 1; go('list'); sendNow(1, true); },
+  delete: () => { U.sel = 5; go('list'); openDelete(sched(5)); },
+  loading: () => { U.mode = 'loading'; go('list'); },
+  error: () => { U.mode = 'error'; go('list'); },
+  empty: () => { S = []; U.mode = 'empty'; go('list'); },
+  nomail: () => { S = []; U.mode = 'nomail'; go('list'); },
+  dash: () => { go('dash'); openSchedMenu(); },
+  new: () => { const d = newDraft(11); d.period = '30d'; d.from = 'dash'; d.rec = [ME, 1, 2]; openEditor(d); },
+  edit: () => openEditor(draftOf(sched(1))),
+  invalid: () => { const d = newDraft(11); d.rec = []; d.from = 'dash'; openEditor(d); },
+  mail: () => openMail(1, 'last'),
+  mailpart: () => openMail(2, 'last')
+};
+const applyState = (k) => {
+  if (delDlg.open) delDlg.close();
+  reset(); $('rState').value = STATES[k] ? k : 'list'; STATES[$('rState').value]();
+  if (params.get('sel') && U.view !== 'edit' && app.dataset.view === 'list') select(+params.get('sel'));
+  const explicit = ['failed', 'partial', 'rejected', 'paused', 'sending', 'delete'].includes(k) || params.has('sheet');
+  if (narrow() && app.dataset.view === 'list' && explicit) { app.classList.add('insp-open'); syncScrim(); }
+};
+$('rTheme').onchange = (e) => setTheme(e.target.value);
+$('rState').onchange = (e) => { params.delete('sel'); params.delete('sheet'); applyState(e.target.value); };
+setTheme(params.get('theme') || 'dark');
+if (params.has('clean')) document.body.classList.add('clean');
+applyState(params.get('state') || 'list');
+// transitions start after the first frame, so a link that opens a state shows it settled
+requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.add('ready')));
+</script>
+</body>
+</html>
