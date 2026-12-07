@@ -110,6 +110,7 @@ h1 { font-size: calc(22px * var(--fs)); font-weight: 600; line-height: 1.35; tex
 .opt.radio[aria-checked="true"] .box { background: none; border: 5px solid var(--accent); }
 .opt .box .ic { width: 12px; height: 12px; stroke-width: 2.5; opacity: 0; }
 .opt[aria-checked="true"] .box .ic { opacity: 1; }
+.opt.radio .box .ic { display: none; }
 .opt .lb { display: flex; flex-direction: column; min-width: 0; }
 .opt .lb small { font-size: calc(12px * var(--fs)); color: var(--muted); line-height: 1.4; }
 .opt .lb small .mono { font-size: 12px; }
@@ -188,6 +189,7 @@ h1 { font-size: calc(22px * var(--fs)); font-weight: 600; line-height: 1.35; tex
 .strip .tk, .strip .ring, .strip line { pointer-events: none; }
 .strip .hit:hover + .tk, .strip .tk.on { fill: var(--ink); }
 .strip .ring { fill: none; stroke: var(--accent); stroke-width: 1.5; }
+.strip .edit { stroke: var(--ink-2); stroke-width: 1.5; }
 .g-row[aria-selected="true"] .strip .half { stroke: var(--muted); }
 
 .pager { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--seam); font-size: calc(13px * var(--fs)); color: var(--muted); }
@@ -242,6 +244,7 @@ h1 { font-size: calc(22px * var(--fs)); font-weight: 600; line-height: 1.35; tex
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
 .legend i { width: 8px; height: 10px; border-radius: 2px; background: var(--prev); }
 .legend i.down { background: var(--down); } .legend i.warn { background: var(--warn); }
+.legend i.edit { width: 2px; height: 12px; border-radius: 0; background: var(--ink-2); }
 .legend i.dash { width: 14px; height: 0; border-top: 1px dashed var(--muted); border-radius: 0; background: none; }
 .meta { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 7px 16px; font-size: calc(13px * var(--fs)); }
 .meta dt { color: var(--muted); }
@@ -268,7 +271,10 @@ h1 { font-size: calc(22px * var(--fs)); font-weight: 600; line-height: 1.35; tex
 .scrim { position: fixed; inset: 0; z-index: 25; backdrop-filter: brightness(.5); opacity: 0; pointer-events: none; transition: opacity .2s var(--ease); }
 .sheet-open .scrim, .drawer .scrim, .menu-sheet .scrim { opacity: 1; pointer-events: auto; }
 .review { position: fixed; inset-inline-end: 16px; bottom: 16px; z-index: 45; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--seam-strong); border-radius: var(--r-m); background: var(--panel-2); font-size: calc(12px * var(--fs)); color: var(--muted); }
-.review select { height: 28px; border: 1px solid var(--seam); border-radius: var(--r); background: var(--panel); color: var(--ink); }
+.rsel { position: relative; display: inline-flex; align-items: center; }
+.review select { appearance: none; height: 32px; padding-inline: 11px 30px; border: 1px solid var(--seam); border-radius: var(--r); background: var(--panel); color: var(--ink); font-size: calc(13px * var(--fs)); }
+.review select:hover { border-color: var(--seam-strong); }
+.rsel .ic { position: absolute; inset-inline-end: 9px; width: 14px; height: 14px; color: var(--muted); pointer-events: none; }
 .clean .review { display: none; }
 
 /* the list re-lays its rows when it is narrow, whatever the window */
@@ -404,15 +410,15 @@ h1 { font-size: calc(22px * var(--fs)); font-weight: 600; line-height: 1.35; tex
 
 <div class="review" aria-label="أدوات المعاينة">
   <span>معاينة التصميم، البيانات تجريبية</span>
-  <select id="rTheme" aria-label="وضع الصفحة"><option value="dark">داكن</option><option value="light">فاتح</option></select>
-  <select id="rState" aria-label="الحالة">
+  <span class="rsel"><select id="rTheme" aria-label="وضع الصفحة"><option value="dark">داكن</option><option value="light">فاتح</option></select><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span>
+  <span class="rsel"><select id="rState" aria-label="الحالة">
     <option value="data">مشكلات قائمة</option>
     <option value="calm">لا شيء يحتاج انتباهاً</option>
     <option value="loading">جارٍ التحميل</option>
     <option value="fresh">تثبيت جديد بلا استعلامات</option>
     <option value="nomatch">لا نتائج لهذه الفلاتر</option>
     <option value="error">تعذّر التحميل</option>
-  </select>
+  </select><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span>
 </div>
 
 <script>
@@ -671,22 +677,33 @@ function model() {
 }
 
 /* ---------- the run strip ---------- */
-function strip(runs, timeout, lg, ring) {
+function strip(runs, timeout, lg, ring, edited) {
   const W = lg ? 8 : 4, B = lg ? 6 : 3, H = lg ? 64 : 24, min = lg ? 5 : 4, w = STRIP * W;
   const off = (STRIP - runs.length) * W, half = H / 2;
   let s = `<svg class="strip" viewBox="0 0 ${w} ${H}" preserveAspectRatio="none" ${lg ? '' : `width="${w}" height="${H}"`} aria-hidden="true">`;
   s += `<line class="base" x1="0" x2="${w}" y1="${H - 0.5}" y2="${H - 0.5}" vector-effect="non-scaling-stroke"/><line class="half" x1="0" x2="${w}" y1="${half}" y2="${half}" vector-effect="non-scaling-stroke"/>`;
   runs.forEach((r, i) => {
-    const x = off + i * W, h = Math.max(min, Math.min(1, r.ms / timeout) * H);
+    // A failure is never drawn as a stub: a fast error still has to read as a failure, under the slow line.
+    const x = off + i * W, h = Math.max(FAILED.has(r.st) ? H * 0.4 : min, Math.min(1, r.ms / timeout) * H);
+    if (edited && i > 0 && runs[i - 1].t <= edited && r.t > edited) s += `<line class="edit" x1="${x}" x2="${x}" y1="0" y2="${H}" vector-effect="non-scaling-stroke"/>`;
     if (ring === r.id) s += `<rect class="ring" x="${x + 0.5}" y="0.5" width="${W - 1}" height="${H - 1}" vector-effect="non-scaling-stroke"/>`;
     s += `<rect class="hit" data-id="${r.id}" x="${x}" y="0" width="${W}" height="${H}"/><rect class="tk ${STATUS[r.st][1]}" x="${x + (W - B) / 2}" y="${H - h}" width="${B}" height="${h}"/>`;
   });
   return s + '</svg>';
 }
-const legend = (tl) => `<div class="legend"><span><i></i>نجح</span><span><i class="down"></i>فشل</span><span><i class="warn"></i>مقطوع</span><span><i class="dash"></i>نصف المهلة ${m(secShort(tl / 2))} ث</span><span>الارتفاع: المدة حتى المهلة</span></div>`;
+const legend = (tl, edited) => `<div class="legend">${edited ? `<span><i class="edit"></i>تعديل البطاقة ${when(edited)}</span>` : ''}<span><i></i>نجح</span><span><i class="down"></i>فشل</span><span><i class="warn"></i>مقطوع</span><span><i class="dash"></i>نصف المهلة ${m(secShort(tl / 2))} ث</span><span>الارتفاع: المدة حتى المهلة</span></div>`;
+// The card's last edit, when it falls between two runs of this strip.
+const edits = (c, runs) => (c && runs.length > 1 && c.edited > runs[0].t && c.edited < runs[runs.length - 1].t ? c.edited : 0);
 const ends = (runs) => (runs.length ? `<div class="ends"><span dir="rtl">${stamp(runs[0].t)}</span><span dir="rtl">${stamp(runs[runs.length - 1].t)}</span></div>` : '');
 
 /* ---------- list: grouped by card ---------- */
+// Rows outside the attention group still say what happened to them.
+function calmWord(g) {
+  if (g.src === 'editor') return ['بلا تنبيه', ''];
+  if (g.key[0] === 'd') return ['حُذفت', ''];
+  return g.fails ? ['فشل عابر', ''] : ['سليمة', ''];
+}
+const stateOf = (g) => (g.problem ? PROBLEM[g.problem] : calmWord(g));
 function stateLine(g) {
   switch (g.problem) {
     case 'failing': return `منذ ${when(g.streakStart)}`;
@@ -694,12 +711,13 @@ function stateLine(g) {
     case 'errors': return `آخرها ${when(g.lastFail)}`;
     case 'slow': return 'فوق نصف المهلة';
     case 'cut': return `عند ${m(int(PROJECTS[g.p].maxRows))} صف`;
-    default: return ago(g.last.t);
+    default: return g.fails && g.src !== 'editor' && g.key[0] !== 'd' ? `آخره ${when(g.lastFail)}` : ago(g.last.t);
   }
 }
-const isSel = (k, v) => !!S.sel && S.sel.k === k && (k === 'g' ? S.sel.key === v : S.sel.id === v);
+// A run opened from a card's strip keeps that card's row selected.
+const isSel = (k, v) => !!S.sel && (k === 'g' ? (S.sel.k === 'g' ? S.sel.key === v : S.sel.from === v) : S.sel.k === 'r' && S.sel.id === v);
 function groupRow(g) {
-  const T = info(g), [label, tone] = g.problem ? PROBLEM[g.problem] : ['سليمة', ''], sel = isSel('g', g.key);
+  const T = info(g), [label, tone] = stateOf(g), sel = isSel('g', g.key);
   const fails = g.fails ? `فشل ${m(int(g.fails))}` : '';
   return `<div class="g-row" role="row" tabindex="-1" aria-selected="${sel}" data-key="${g.key}">
 <div class="c c-t" role="gridcell"><span class="t${T.gone ? ' gone' : ''}">${esc(T.title)}</span><span class="p">${esc(T.path)}</span></div>
@@ -716,7 +734,7 @@ function cardsView() {
   h += `<div class="att" role="rowgroup"><div class="g-group" role="row"><div class="gg" role="gridcell" aria-colspan="5"><b>تحتاج انتباهاً</b><span class="mono">${M.att.length}</span>${M.att.length > 1 ? '<span class="hint">الأخطر أولاً: فشل متواصل، ثم المهلة، ثم البطء، ثم القطع</span>' : ''}</div></div>`;
   h += M.att.length ? M.att.map(groupRow).join('') : `<div class="calm" role="row"><div class="gg" role="gridcell" aria-colspan="5">${ic('ok')}<span><b>لا شيء يحتاج انتباهاً ${scope}</b>لم تفشل أي بطاقة في آخر تشغيلاتها، ولم تتكرر المهلة، وكلها أسرع من نصف مهلة مشروعها، ولم تُقطع نتيجة.</span></div></div>`;
   h += '</div>';
-  if (M.ok.length) h += `<div role="rowgroup"><div class="g-group" role="row"><div class="gg" role="gridcell" aria-colspan="5"><b>تعمل كما يجب</b><span class="mono">${M.ok.length}</span>${S.sort ? '' : '<span class="hint">الأكثر تشغيلاً أولاً</span>'}</div></div>` + M.ok.map(groupRow).join('') + '</div>';
+  if (M.ok.length) h += `<div role="rowgroup"><div class="g-group" role="row"><div class="gg" role="gridcell" aria-colspan="5"><b>${S.f.status.length ? 'لا تحتاج انتباهاً' : 'تعمل كما يجب'}</b><span class="mono">${M.ok.length}</span>${S.sort ? '' : '<span class="hint">الأكثر تشغيلاً أولاً</span>'}</div></div>` + M.ok.map(groupRow).join('') + '</div>';
   return h + '</div>';
 }
 
@@ -773,7 +791,7 @@ function verdict(g) {
   return `نجحت كل تشغيلاتها في ${PERIOD[S.period][1]}.`;
 }
 function groupDetail(g) {
-  const T = info(g), [label, tone] = g.problem ? PROBLEM[g.problem] : ['سليمة', ''];
+  const T = info(g), [label, tone] = stateOf(g);
   const codes = Object.entries(g.codes).sort((a, b) => b[1] - a[1]);
   const c = T.card, edited = c && g.problem === 'failing' && c.edited <= g.streakStart && g.streakStart - c.edited < 6 * HOUR;
   const recent = g.runs.slice(-6).reverse().map((r) => `<li><button data-run="${r.id}"><span class="w">${when(r.t)}</span><span class="u">${userName(r.user)}</span><span class="st ${STATUS[r.st][1]}"><i></i>${STATUS[r.st][0]}</span></button></li>`).join('');
@@ -784,7 +802,7 @@ ${codes.length ? `<div class="err">${codes.slice(0, 3).map(([code, n]) => `<span
 ${edited ? `<p class="note warn">${ic('edit')}<span>عُدّلت البطاقة ${when(c.edited)}، وفشلت كل تشغيلاتها بعد التعديل.</span></p>` : ''}
 ${g.src === 'explorer' ? `<p class="note">${ic('info')}<span>السجل لا يحفظ اسم الجدول، فتُجمع صفحات المستعرض لكل مشروع في صف واحد.</span></p>` : ''}
 ${actions(g, true)}
-<div class="i-sec"><h3>آخر ${g.strip.length} تشغيلاً</h3><div class="big">${strip(g.strip, g.timeout, true)}${ends(g.strip)}</div>${legend(g.timeout)}</div>
+<div class="i-sec"><h3>آخر ${g.strip.length} تشغيلاً</h3><div class="big">${strip(g.strip, g.timeout, true, null, edits(c, g.strip))}${ends(g.strip)}</div>${legend(g.timeout, edits(c, g.strip))}</div>
 <dl class="meta"><dt>التشغيلات</dt><dd>${m(int(g.n))}</dd><dt>فشلت</dt><dd>${m(int(g.fails))}</dd><dt>متوسط المدة</dt><dd>${g.okN ? m(sec(g.avg)) + ' ث' : '—'}</dd><dt>أطول مدة</dt><dd>${m(sec(g.max))} ث</dd><dt>المستخدمون</dt><dd>${m(g.users.size)}</dd><dt>المصادر</dt><dd>${srcs}</dd><dt>مهلة المشروع</dt><dd>${m(secShort(g.timeout))} ث</dd></dl>
 <div class="i-sec"><h3>آخر التشغيلات</h3><ul class="rl">${recent}</ul><button class="link" data-runs-of="${g.key}">كل تشغيلاتها في السجل (${int(g.n)})</button></div>`;
 }
@@ -813,7 +831,7 @@ ${r.code ? `<div class="err"><span class="code">رمز الخطأ: <span class="
 <p class="note">${ic('info')}<span>${sqlNote}</span></p>
 ${actions(g, true)}
 <dl class="meta"><dt>الوقت</dt><dd>${dateLong(r.t)}، ${m(hms(r.t))}</dd><dt>المصدر</dt><dd>${SOURCE[r.src]}${c && r.src === 'dashboard' ? ` «${esc(c.dash)}»` : ''}</dd><dt>المستخدم</dt><dd>${userName(r.user)}${r.user ? `<small><span class="ltr">${USERS[r.user][1]}@store.example</span></small>` : ''}</dd><dt>المشروع</dt><dd>${esc(PROJECTS[r.p].name)}</dd><dt>المدة</dt><dd>${m(sec(r.ms))} ث</dd><dt>الصفوف</dt><dd>${m(int(r.rows))}</dd><dt>مهلة المشروع</dt><dd>${m(secShort(g.timeout))} ث</dd><dt>رقم السجل</dt><dd>${m(r.id)}</dd></dl>
-<div class="i-sec"><h3>${esc(T.title)} حول هذا التشغيل</h3><div class="big">${strip(around, g.timeout, true, r.id)}${ends(around)}</div>${legend(g.timeout)}</div>`;
+<div class="i-sec"><h3>${esc(T.title)} حول هذا التشغيل</h3><div class="big">${strip(around, g.timeout, true, r.id, edits(c, around))}${ends(around)}</div>${legend(g.timeout, edits(c, around))}</div>`;
 }
 function renderInspector(swap) {
   const b = $('ibody');

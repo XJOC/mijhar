@@ -50,19 +50,25 @@ The reference page is `docs/design/querylog-comp.html`. It is a triage queue, no
   | cut | نتيجتها مقطوعة | warn | a card's last run was truncated | "عند 5,000 صف" |
 
   Editor runs never raise a state. Explorer groups can be failing, timing out, erroring, or slow, but never cut, because a cut table export is expected. Inside the attention group, rows sort by this order, then by the latest run.
-- **Healthy rows:** the prev dot and "سليمة", with the last run as a relative time ("قبل 13 دقيقة").
+- **Rows outside the attention group** never claim more than they know. Each takes the prev dot and one of four words:
+  - "سليمة": no run failed in the period. The second line is the last run as a relative time ("قبل 13 دقيقة").
+  - "فشل عابر": some runs failed, but below every rule. The second line is the last failure ("آخره أمس 14:32").
+  - "بلا تنبيه": editor drafts, which never raise attention, whatever failed.
+  - "حُذفت": the runs of deleted cards.
+- **The second group's heading** is "تعمل كما يجب", or "لا تحتاج انتباهاً" while a status filter is on, because a list filtered to failures cannot claim the cards work.
 - **Nothing needs attention:** the attention group keeps its row, with a check glyph in up and "لا شيء يحتاج انتباهاً في آخر 7 أيام" (or "بهذه الفلاتر"), followed by what that means in one sentence.
 - **The status filter** shows only cards with at least one run of that status, but their figures and strips stay whole, so a card is never judged on a slice of its runs. Every other filter narrows the figures.
 
 #### The run strip
 
-**The Run Strip Rule.** A card's history is drawn as its last 40 runs in one line, oldest at the left and newest at the right, inside an LTR wrapper like a chart's time axis. Each run is a tick: its height is the run's duration against the project's timeout (linear, a 4px floor, full height at the timeout), and its colour is its status: prev for ok, down for error, timeout, and blocked, warn for truncated. A dashed strong-seam line marks half the timeout. A card that fails every time reads as a row of coral ticks, a slow card pokes above the dashed line, and a timing-out card shows full-height coral ticks. The strip is never the only carrier of state: the row's dot and word say the same thing, and the strip has a text alternative ("آخر 40 تشغيلاً، فشل منها 14").
+**The Run Strip Rule.** A card's history is drawn as its last 40 runs in one line, oldest at the left and newest at the right, inside an LTR wrapper like a chart's time axis. Each run is a tick: its height is the run's duration against the project's timeout (linear, a 4px floor, full height at the timeout), and its colour is its status: prev for ok, down for error, timeout, and blocked, warn for truncated. A failed run is drawn at least 40% of the strip's height, whatever its duration, because most errors fail in milliseconds and a failing streak must read as a coral block, not as stubs; 40% stays under the half-timeout line, so a fast failure never reads as slow. A dashed strong-seam line marks half the timeout. A card that fails every time reads as a row of coral ticks, a slow card pokes above the dashed line, and a timing-out card shows full-height coral ticks. The strip is never the only carrier of state: the row's dot and word say the same thing, and the strip has a text alternative ("آخر 40 تشغيلاً، فشل منها 14").
 
 - **In the table:** 160 by 24px, 3px ticks on a 4px pitch.
 - **In the inspector:** full width by 64px, 6px ticks, on the ground inside a 6px seam frame. The times of the first and last run sit under it, and a legend follows: نجح, فشل, مقطوع, the dashed "نصف المهلة 5 ث", and "الارتفاع: المدة حتى المهلة".
 - **Hover:** a tick turns ink, and the tooltip (raised panel, strong-seam border, 6px radius) shows the day and time, the status and duration, and the user and source.
 - **Click:** a tick opens that run in the inspector, with a way back to its card.
-- **The selected run** in the inspector's strip takes an inset 1px accent ring around its column.
+- **The selected run** in the inspector's strip takes an inset 1px accent ring around its column. A run opened from a card's strip keeps that card's row selected in the table.
+- **The card's last edit:** when the card's `updated_at` falls between two runs of the inspector's strip, a 1.5px ink-2 rule stands between them, and the legend adds "تعديل البطاقة اليوم 09:08". It shows on the time axis what the edit note says in words.
 
 #### Run by run
 
