@@ -72,7 +72,7 @@ export function WidgetEditor({ dashboard, widget, projectId }: WidgetEditorProps
         <ChartSettings
           type={form.chart_type}
           visual={form.visual_config}
-          columns={preview.lastGood?.columns ?? null}
+          result={preview.lastGood}
           onType={(chart_type) => setForm({ ...form, chart_type })}
           onVisual={(visual_config) => setForm({ ...form, visual_config })}
         />

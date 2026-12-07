@@ -1,4 +1,5 @@
-import type { ChartType, DashboardFilter, PreviewSqlBody, VisualConfig } from '../../api/types';
+import type { ChartType, DashboardFilter, PreviewSqlBody, QueryResult, VisualConfig } from '../../api/types';
+import { isNumericCell } from '../dashboards/charts/format';
 
 /** What the admin typed for each filter, by name. A multiple filter holds one value per line. */
 export type ValueTexts = Record<string, string>;
@@ -26,19 +27,34 @@ export function needsAxes(type: ChartType): boolean {
 }
 
 /**
- * The columns the axes may use: those of the last good preview, followed by
- * saved ones the result no longer has, so a saved choice never vanishes
- * from the list without the admin removing it.
+ * Any result column may go on the x axis. A saved x the result no longer has
+ * stays listed, so it never vanishes without the admin removing it.
  */
-export function axisColumns(columns: readonly string[], visual: VisualConfig): string[] {
-  const saved = [...(visual.x === null ? [] : [visual.x]), ...visual.y];
-  const missing = saved.filter((column, index) => !columns.includes(column) && saved.indexOf(column) === index);
-  return [...columns, ...missing];
+export function xColumns(columns: readonly string[], visual: VisualConfig): string[] {
+  return visual.x === null || columns.includes(visual.x) ? [...columns] : [...columns, visual.x];
 }
 
-/** Any result column may hold amounts; saved ones the result no longer has stay listed. */
-export function moneyColumns(columns: readonly string[], visual: VisualConfig): string[] {
-  return [...columns, ...visual.money.filter((column) => !columns.includes(column))];
+/**
+ * A column the chart can draw: every cell besides NULL is a number or
+ * DECIMAL text. A column of only NULLs (or of no rows) passes, since its
+ * type is unknown.
+ */
+function isNumericColumn(result: QueryResult, index: number): boolean {
+  return result.rows.every((row) => {
+    const cell = row[index] ?? null;
+    return cell === null || isNumericCell(cell);
+  });
+}
+
+/**
+ * The columns for values or amounts: the numeric ones, in result order. A
+ * saved choice stays listed whatever its type, and one the result lost
+ * follows, so it is never dropped without the admin unticking it.
+ */
+export function valueColumns(result: QueryResult, saved: readonly string[]): string[] {
+  const listed = result.columns.filter((column, index) => saved.includes(column) || isNumericColumn(result, index));
+  const lost = saved.filter((column, index) => !result.columns.includes(column) && saved.indexOf(column) === index);
+  return [...listed, ...lost];
 }
 
 /** Amount columns keep the order of `options`, as value columns do. */

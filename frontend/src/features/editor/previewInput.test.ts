@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import type { DashboardFilter } from '../../api/types';
+import type { Cell, DashboardFilter, QueryResult } from '../../api/types';
 import { CHART_TYPES } from './chartTypes';
-import { axisColumns, moneyColumns, needsAxes, textToValues, toggleMoney, toggleY, toPreviewBody } from './previewInput';
+import { needsAxes, textToValues, toggleMoney, toggleY, toPreviewBody, valueColumns, xColumns } from './previewInput';
 
 function filter(name: string, multiple: boolean): DashboardFilter {
   return { name, label: name, kind: 'text', multiple, allowed_values: [] };
@@ -47,18 +47,39 @@ describe('needsAxes', () => {
   });
 });
 
-describe('axisColumns', () => {
-  it('lists the result columns, then saved ones the result lacks, once each', () => {
-    expect(axisColumns(['day', 'total'], { x: 'month', y: ['total', 'count', 'month'], money: [] })).toEqual([
-      'day',
-      'total',
-      'month',
-      'count',
-    ]);
+function result(columns: string[], rows: Cell[][]): QueryResult {
+  return { columns, rows, truncated: false };
+}
+
+describe('xColumns', () => {
+  it('lists every result column, then a saved x the result lacks', () => {
+    expect(xColumns(['day', 'total'], { x: 'month', y: ['total'], money: [] })).toEqual(['day', 'total', 'month']);
+    expect(xColumns(['day', 'total'], { x: 'day', y: [], money: [] })).toEqual(['day', 'total']);
+    expect(xColumns(['a'], { x: null, y: [], money: [] })).toEqual(['a']);
+  });
+});
+
+describe('valueColumns', () => {
+  const rows: Cell[][] = [
+    ['2026-11-06', 'Riyadh', 120, '47.10', null],
+    ['2026-11-07', 'Jeddah', null, '-3.50', null],
+  ];
+  const preview = result(['day', 'city', 'total', 'fees', 'unknown'], rows);
+
+  it('lists numbers, DECIMAL text and all-NULL columns, not dates or text', () => {
+    expect(valueColumns(preview, [])).toEqual(['total', 'fees', 'unknown']);
   });
 
-  it('is the result columns when nothing is saved', () => {
-    expect(axisColumns(['a'], { x: null, y: [], money: [] })).toEqual(['a']);
+  it('keeps a saved column in place though it is no longer numeric', () => {
+    expect(valueColumns(preview, ['city'])).toEqual(['city', 'total', 'fees', 'unknown']);
+  });
+
+  it('keeps saved columns the result lost after the result columns, once each', () => {
+    expect(valueColumns(preview, ['refunds', 'total', 'refunds'])).toEqual(['total', 'fees', 'unknown', 'refunds']);
+  });
+
+  it('lists every column of an empty result, whose types are unknown', () => {
+    expect(valueColumns(result(['day', 'total'], []), [])).toEqual(['day', 'total']);
   });
 });
 
@@ -77,11 +98,6 @@ describe('toggleY', () => {
 
 describe('amount columns', () => {
   const visual = { x: 'day', y: ['total'], money: [] };
-
-  it('start empty and list every result column, then saved ones the result lost', () => {
-    expect(moneyColumns(['day', 'total', 'fee'], visual)).toEqual(['day', 'total', 'fee']);
-    expect(moneyColumns(['day', 'total'], { ...visual, money: ['fee', 'total'] })).toEqual(['day', 'total', 'fee']);
-  });
 
   it('keep the order of the list whatever order they were ticked in', () => {
     const options = ['day', 'total', 'fee'];

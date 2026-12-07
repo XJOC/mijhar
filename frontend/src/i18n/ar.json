@@ -245,6 +245,7 @@
   "widgets.column_missing": "(ليس في نتيجة آخر معاينة)",
   "widgets.money": "أعمدة المبالغ",
   "widgets.money_hint": "تُعرض قيمها برمز الريال السعودي",
+  "widgets.no_numeric_columns": "لا عمود رقمياً في نتيجة آخر معاينة",
   "widgets.preview_failed_warning": "آخر معاينة فشلت. يمكنك الحفظ، لكن المشاهد سيرى الخطأ نفسه",
   "preview.title": "المعاينة",
   "preview.run": "معاينة",
