@@ -4,7 +4,7 @@ import { Amount } from '../../../components/Riyal';
 import { t } from '../../../i18n';
 import type { ChartData } from './chartData';
 import type { Direction } from './chartConfig';
-import { formatNumber } from './format';
+import { formatFixed } from './format';
 import type { ChartTip } from './tooltip';
 
 // Room between the crosshair and the tooltip, in pixels.
@@ -24,6 +24,7 @@ interface TipRow {
   color: string | undefined;
   value: number | null;
   money: boolean;
+  decimals: number | null;
 }
 
 function tipRows({ tip, data, colors, pie }: ChartTooltipProps): TipRow[] {
@@ -34,6 +35,7 @@ function tipRows({ tip, data, colors, pie }: ChartTooltipProps): TipRow[] {
       color: colors[pie ? point.index : point.series],
       value: point.value,
       money: series?.money === true,
+      decimals: series?.decimals ?? null,
     };
   });
 }
@@ -42,7 +44,7 @@ function TipValue({ row }: { row: TipRow }) {
   if (row.value === null) {
     return <>{t('value.null')}</>;
   }
-  const text = formatNumber(row.value);
+  const text = formatFixed(row.value, row.decimals);
   return row.money ? <Amount>{text}</Amount> : <>{text}</>;
 }
 

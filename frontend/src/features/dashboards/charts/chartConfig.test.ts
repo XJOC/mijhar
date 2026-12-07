@@ -21,9 +21,9 @@ const noTip = () => undefined;
 const data: ChartData = {
   labels: ['a', 'b', 'c'],
   series: [
-    { name: 'x', values: [1, null, 3], money: false },
-    { name: 'y', values: [4, 5, 6], money: false },
-    { name: 'z', values: [7, 8, 9], money: false },
+    { name: 'x', values: [1, null, 3], money: false, decimals: null },
+    { name: 'y', values: [4, 5, 6], money: false, decimals: null },
+    { name: 'z', values: [7, 8, 9], money: false, decimals: null },
   ],
   other: false,
 };
@@ -59,14 +59,14 @@ test('axis charts leave the legend to the card', () => {
 });
 
 test('a value line is 2px and the previous period is a 1.5px prev line', () => {
-  const series = [data.series[0], { name: 'previous_value', values: [1, 2, 3], money: false }].filter((one) => one !== undefined);
+  const series = [data.series[0], { name: 'previous_value', values: [1, 2, 3], money: false, decimals: null }].filter((one) => one !== undefined);
   const config = chartConfig({ ...data, series }, 'line', theme, 'ltr', noTip);
   expect(config.data.datasets.map((dataset) => dataset.borderWidth)).toEqual([2, 1.5]);
   expect(config.data.datasets.map((dataset) => dataset.borderColor)).toEqual(['#111111', '#222222']);
 });
 
 test('pie colors each slice and turns NULL into an empty slice', () => {
-  const slices = { labels: ['a', 'b', 'c'], series: [{ name: 'x', values: [1, null, 3], money: false }], other: false };
+  const slices = { labels: ['a', 'b', 'c'], series: [{ name: 'x', values: [1, null, 3], money: false, decimals: null }], other: false };
   const pie = chartConfig(slices, 'pie', theme, 'rtl', noTip);
   expect(pie.type).toBe('pie');
   expect(pie.data.datasets).toHaveLength(1);
@@ -86,7 +86,7 @@ test('withAlpha only changes hex colors', () => {
 function points(count: number): ChartData {
   return {
     labels: Array.from({ length: count }, (_, index) => String(index)),
-    series: [{ name: 'x', values: Array.from({ length: count }, (_, index) => index), money: false }],
+    series: [{ name: 'x', values: Array.from({ length: count }, (_, index) => index), money: false, decimals: null }],
     other: false,
   };
 }

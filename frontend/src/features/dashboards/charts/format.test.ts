@@ -3,7 +3,10 @@ import { expect, test } from 'vitest';
 import { t } from '../../../i18n';
 import {
   formatAxisValue,
+  columnDecimals,
+  decimalPlaces,
   formatCell,
+  formatFixed,
   formatNumber,
   formatPercent,
   isDecimalText,
@@ -131,4 +134,21 @@ test('a value that is not a number stays as sent', () => {
     expect(formatCell(text)).toBe(text);
   }
   expect(formatCell(true)).toBe('true');
+});
+
+test('a value drawn from a DECIMAL column keeps the column\'s digits after the point', () => {
+  expect(decimalPlaces('44906.00')).toBe(2);
+  expect(decimalPlaces('-0.5')).toBe(1);
+  expect(decimalPlaces('12')).toBe(0);
+  expect(decimalPlaces(12.5)).toBeNull();
+  expect(decimalPlaces('2024-01-31')).toBeNull();
+  expect(columnDecimals(['1.50', null, '2.25'])).toBe(2);
+  expect(columnDecimals([1.5, null])).toBeNull();
+  expect(formatFixed(44906, 2)).toBe('44,906.00');
+  expect(formatFixed(-1234.5, 2)).toBe('\u22121,234.50');
+});
+
+test('a column of plain numbers is grouped as it is, never rounded to a scale', () => {
+  expect(formatFixed(76454.6, null)).toBe('76,454.6');
+  expect(formatFixed(-3, null)).toBe('\u22123');
 });

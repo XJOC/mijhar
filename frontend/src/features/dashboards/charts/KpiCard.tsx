@@ -1,3 +1,5 @@
+import type { CSSProperties } from 'react';
+
 import type { Cell, QueryResult } from '../../../api/types';
 import { Amount } from '../../../components/Riyal';
 import { t } from '../../../i18n';
@@ -11,9 +13,24 @@ interface KpiCardProps {
   money: readonly string[];
 }
 
-function Figure({ cell, money }: { cell: Cell; money: boolean }) {
+// JetBrains Mono advances every figure character 0.6em; the riyal symbol and
+// its space take about one and a half characters more.
+const CHAR_EM = 0.6;
+const SYMBOL_CHARS = 1.5;
+
+/**
+ * The figure's own size, or smaller when its characters would pass the cell's
+ * width (cqi), so a long amount shrinks instead of losing its start.
+ */
+function fitToCell(text: string, money: boolean): CSSProperties {
+  const chars = text.length + (money ? SYMBOL_CHARS : 0);
+  return { fontSize: `min(1em, calc(100cqi / ${(chars * CHAR_EM).toFixed(2)}))` };
+}
+
+function Figure({ cell, money, fit = false }: { cell: Cell; money: boolean; fit?: boolean }) {
   const text = formatCell(cell);
-  return money && isNumericCell(cell) ? <Amount>{text}</Amount> : <>{text}</>;
+  const amount = money && isNumericCell(cell);
+  return <span style={fit ? fitToCell(text, amount) : undefined}>{amount ? <Amount>{text}</Amount> : text}</span>;
 }
 
 function Triangle({ up }: { up: boolean }) {
@@ -62,7 +79,7 @@ export function KpiCard({ result, money }: KpiCardProps) {
         // A narrow cell takes the phone size, so a long figure is not cut at its start.
         className={`mt-1 self-start font-mono text-figure-kpi font-medium @max-[240px]:text-figure-kpi-phone max-phone:text-figure-kpi-phone ${value === null ? 'text-muted' : ''}`}
       >
-        <Figure cell={value} money={amount} />
+        <Figure cell={value} money={amount} fit />
       </span>
       {change !== null && (
         <p className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-label text-muted">

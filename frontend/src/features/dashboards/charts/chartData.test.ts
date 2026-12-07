@@ -19,7 +19,7 @@ const sales = result(
 test('one series', () => {
   expect(toChartData(sales, { x: 'month', y: ['orders'], money: [] }, 'bar')).toEqual({
     ok: true,
-    data: { labels: ['2024-01', '2024-02'], series: [{ name: 'orders', values: [10, 12], money: false }], other: false },
+    data: { labels: ['2024-01', '2024-02'], series: [{ name: 'orders', values: [10, 12], money: false, decimals: null }], other: false },
   });
 });
 
@@ -29,8 +29,8 @@ test('several series in the order of y, numbers sent as text converted', () => {
     data: {
       labels: ['2024-01', '2024-02'],
       series: [
-        { name: 'revenue', values: [1500.5, 1800], money: false },
-        { name: 'orders', values: [10, 12], money: false },
+        { name: 'revenue', values: [1500.5, 1800], money: false, decimals: 2 },
+        { name: 'orders', values: [10, 12], money: false, decimals: null },
       ],
       other: false,
     },
@@ -48,7 +48,7 @@ test('NULL values leave gaps and a NULL label is marked', () => {
   );
   expect(toChartData(withNulls, { x: 'day', y: ['n'], money: [] }, 'area')).toEqual({
     ok: true,
-    data: { labels: [t('value.null'), '2024-01-02', '2024-01-03'], series: [{ name: 'n', values: [3, null, null], money: false }], other: false },
+    data: { labels: [t('value.null'), '2024-01-02', '2024-01-03'], series: [{ name: 'n', values: [3, null, null], money: false, decimals: null }], other: false },
   });
 });
 
@@ -92,7 +92,7 @@ test('an empty result is empty once the configuration is valid', () => {
 test('pie takes one value column', () => {
   expect(toChartData(sales, { x: 'month', y: ['orders'], money: [] }, 'pie')).toEqual({
     ok: true,
-    data: { labels: ['2024-01', '2024-02'], series: [{ name: 'orders', values: [10, 12], money: false }], other: false },
+    data: { labels: ['2024-01', '2024-02'], series: [{ name: 'orders', values: [10, 12], money: false, decimals: null }], other: false },
   });
   expect(toChartData(sales, { x: 'month', y: ['orders', 'revenue'], money: [] }, 'pie')).toEqual({
     ok: false,
@@ -104,10 +104,11 @@ test('DECIMAL values sent as text draw the same values as numbers', () => {
   const visual = { x: 'item', y: ['price'], money: [] };
   const asText = result(['item', 'price'], [['a', '47.10'], ['b', '0.00'], ['c', '-0.50'], ['d', '1234567.89']]);
   const asNumbers = result(['item', 'price'], [['a', 47.1], ['b', 0], ['c', -0.5], ['d', 1234567.89]]);
-  expect(toChartData(asText, visual, 'bar')).toEqual(toChartData(asNumbers, visual, 'bar'));
+  const values = (data: ReturnType<typeof toChartData>) => (data.ok ? data.data.series.map((series) => series.values) : null);
+  expect(values(toChartData(asText, visual, 'bar'))).toEqual(values(toChartData(asNumbers, visual, 'bar')));
   expect(toChartData(asText, visual, 'line')).toEqual({
     ok: true,
-    data: { labels: ['a', 'b', 'c', 'd'], series: [{ name: 'price', values: [47.1, 0, -0.5, 1234567.89], money: false }], other: false },
+    data: { labels: ['a', 'b', 'c', 'd'], series: [{ name: 'price', values: [47.1, 0, -0.5, 1234567.89], money: false, decimals: 2 }], other: false },
   });
 });
 
@@ -130,7 +131,7 @@ test('a sixth value series and beyond fold into one "other" series with their su
   if (built.ok) {
     expect(built.data.other).toBe(true);
     expect(built.data.series.map((series) => series.name)).toEqual(['s1', 's2', 's3', 's4', 's5', 'previous_value', t('chart.other')]);
-    expect(built.data.series.at(-1)).toEqual({ name: t('chart.other'), values: [13, null], money: true });
+    expect(built.data.series.at(-1)).toEqual({ name: t('chart.other'), values: [13, null], money: true, decimals: null });
   }
 });
 
@@ -149,7 +150,7 @@ test('a pie with more than five slices folds the rest into one "other" slice', (
   const built = toChartData(cities, { x: 'city', y: ['n'], money: [] }, 'pie');
   expect(built.ok && built.data).toEqual({
     labels: ['a', 'b', 'c', 'd', 'e', t('chart.other')],
-    series: [{ name: 'n', values: [1, 2, 3, 4, 5, 13], money: false }],
+    series: [{ name: 'n', values: [1, 2, 3, 4, 5, 13], money: false, decimals: null }],
     other: true,
   });
 });

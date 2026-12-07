@@ -1,6 +1,6 @@
 import type { Cell, ChartType, QueryResult, VisualConfig } from '../../../api/types';
 import { t } from '../../../i18n';
-import { toNumber } from './format';
+import { columnDecimals, toNumber } from './format';
 import { isComparison } from './palette';
 import type { ChartProblem } from './problem';
 
@@ -13,6 +13,8 @@ export interface Series {
   values: (number | null)[];
   /** Listed in `visual_config.money`: its values are riyal amounts. */
   money: boolean;
+  /** Digits after the point the column was sent with (a DECIMAL's scale); null for plain numbers. */
+  decimals: number | null;
 }
 
 export interface ChartData {
@@ -59,11 +61,15 @@ export function toChartData(result: QueryResult, visual: VisualConfig, type: Plo
     return { ok: false, problem: { kind: 'empty' } };
   }
   const labels = axisLabels(result, visual.x);
-  const series = visual.y.map((name) => ({
-    name,
-    values: columnValues(result, result.columns.indexOf(name)).map(toNumber),
-    money: visual.money.includes(name),
-  }));
+  const series = visual.y.map((name) => {
+    const cells = columnValues(result, result.columns.indexOf(name));
+    return {
+      name,
+      values: cells.map(toNumber),
+      money: visual.money.includes(name),
+      decimals: columnDecimals(cells),
+    };
+  });
   const data = { labels, series, other: false };
   return { ok: true, data: type === 'pie' ? foldSlices(data) : foldSeries(data) };
 }
@@ -72,6 +78,12 @@ export function toChartData(result: QueryResult, visual: VisualConfig, type: Plo
 function sumAcross(series: Series[], index: number): number | null {
   const present = series.map((one) => one.values[index] ?? null).filter((value) => value !== null);
   return present.length === 0 ? null : present.reduce((sum, value) => sum + value, 0);
+}
+
+/** The widest scale among the folded columns, so no digit of theirs is hidden. */
+function foldedDecimals(series: Series[]): number | null {
+  const scales = series.map((one) => one.decimals).filter((value) => value !== null);
+  return scales.length === 0 ? null : Math.max(...scales);
 }
 
 /** Value series past the fifth become one "أخرى"; a comparison series stays apart and keeps prev. */
@@ -86,6 +98,7 @@ function foldSeries(data: ChartData): ChartData {
     name: t('chart.other'),
     values: data.labels.map((_, index) => sumAcross(rest, index)),
     money: rest.every((series) => series.money),
+    decimals: foldedDecimals(rest),
   };
   return { labels: data.labels, series: [...kept, other], other: true };
 }

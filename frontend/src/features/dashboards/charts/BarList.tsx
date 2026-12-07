@@ -1,13 +1,13 @@
 import { Amount } from '../../../components/Riyal';
 import { t } from '../../../i18n';
 import type { ChartData } from './chartData';
-import { formatNumber } from './format';
+import { formatFixed } from './format';
 
 // The longest bar leaves room at its end for the value (DESIGN.md, Bar list).
 const LONGEST_BAR = 76;
 
-function Figure({ value, money }: { value: number; money: boolean }) {
-  const text = formatNumber(value);
+function Figure({ value, money, decimals }: { value: number; money: boolean; decimals: number | null }) {
+  const text = formatFixed(value, decimals);
   return money ? <Amount>{text}</Amount> : <>{text}</>;
 }
 
@@ -15,6 +15,7 @@ function Figure({ value, money }: { value: number; money: boolean }) {
 export function BarList({ data }: { data: ChartData }) {
   const values = data.series[0]?.values ?? [];
   const money = data.series[0]?.money === true;
+  const decimals = data.series[0]?.decimals ?? null;
   const largest = Math.max(0, ...values.map((value) => value ?? 0));
   const total = values.reduce<number>((sum, value) => sum + (value ?? 0), 0);
   return (
@@ -35,7 +36,7 @@ export function BarList({ data }: { data: ChartData }) {
                   style={{ width: `${width.toFixed(1)}%` }}
                 />
                 <span dir="ltr" className="font-mono text-figure whitespace-nowrap text-ink-2">
-                  {value === null ? t('value.null') : <Figure value={value} money={money} />}
+                  {value === null ? t('value.null') : <Figure value={value} money={money} decimals={decimals} />}
                 </span>
               </span>
             </li>
@@ -44,7 +45,7 @@ export function BarList({ data }: { data: ChartData }) {
       </ul>
       <p className="mt-3.5 border-t border-seam pt-2.5 text-label text-muted">
         {t('chart.total')} <span dir="ltr" className="font-mono text-figure">
-          <Figure value={total} money={money} />
+          <Figure value={total} money={money} decimals={decimals} />
         </span>
       </p>
     </div>

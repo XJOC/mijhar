@@ -10,7 +10,7 @@ const palette = {
 };
 
 function series(name: string): Series {
-  return { name, values: [1], money: false };
+  return { name, values: [1], money: false, decimals: null };
 }
 
 function chart(names: string[], other = false): ChartData {

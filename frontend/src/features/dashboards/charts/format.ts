@@ -64,6 +64,40 @@ export function formatNumber(value: number | `${number}`): string {
   return `${sign === '-' ? MINUS : sign}${whole.replace(THOUSANDS, ',')}${fraction}`;
 }
 
+const fixedFormats = new Map<number, Intl.NumberFormat>();
+
+/**
+ * A number drawn from a DECIMAL column, with that column's digits after the
+ * point ("44,906.00"), since the chart had to turn its text into a number.
+ * A column of plain numbers (null) is grouped as it is, never rounded.
+ */
+export function formatFixed(value: number, decimals: number | null): string {
+  if (decimals === null) {
+    return formatNumber(value);
+  }
+  let format = fixedFormats.get(decimals);
+  if (format === undefined) {
+    format = new Intl.NumberFormat(NUMBER_LOCALE, { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+    fixedFormats.set(decimals, format);
+  }
+  return format.format(value).replace('-', MINUS);
+}
+
+/** Digits after the point in a DECIMAL sent as text; null for anything else. */
+export function decimalPlaces(cell: Cell): number | null {
+  const match = typeof cell === 'string' ? DECIMAL_TEXT.exec(cell) : null;
+  if (match === null) {
+    return null;
+  }
+  return match[3] === undefined ? 0 : match[3].length - 1;
+}
+
+/** A column's DECIMAL scale from its cells, or null when none of them is DECIMAL text. */
+export function columnDecimals(cells: readonly Cell[]): number | null {
+  const places = cells.map(decimalPlaces).filter((value) => value !== null);
+  return places.length === 0 ? null : Math.max(...places);
+}
+
 /**
  * Identifier columns read as stored: `id` and names ending in `_id`. The
  * explorer adds its primary and foreign keys from the schema.
