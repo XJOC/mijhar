@@ -3,6 +3,7 @@
 //! Usage: `cargo run -p bi-engine --example metabase_risk -- target/metabase-export`
 
 mod analysis;
+mod census;
 
 use std::error::Error;
 use std::path::PathBuf;

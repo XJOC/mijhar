@@ -13,8 +13,14 @@
     "query": "SELECT * FROM orders WHERE id = {{id}} -- {{ignored}}",
     "template-tags": {"id": {"name": "id", "type": "number"}}}}},
   {"id": 3, "name": "field filter", "dataset_query": {"type": "native", "native": {
-    "query": "SELECT count(*) FROM orders WHERE {{created}}",
-    "template-tags": {"created": {"name": "created", "type": "dimension"}}}}},
+    "query": "SELECT count(*) FROM orders WHERE {{created}} AND {{status}} AND {{region}}",
+    "template-tags": {
+      "created": {"id": "b1", "name": "created", "type": "dimension", "required": true,
+                  "widget-type": "date/all-options", "dimension": ["field", 5, null]},
+      "status": {"id": "b2", "name": "status", "type": "dimension", "widget-type": "category",
+                 "dimension": ["field", 6, null]},
+      "region": {"id": "b3", "name": "region", "type": "dimension", "widget-type": "string/=",
+                 "dimension": ["field", "region", {"base-type": "type/Text"}]}}}}},
   {"id": 4, "name": "nested block", "dataset_query": {"type": "native", "native": {
     "query": "SELECT 1 FROM orders WHERE 1 [[AND id = {{id}} [[AND 2]] ]]",
     "template-tags": {"id": {"name": "id", "type": "number"}}}}},
@@ -34,7 +40,8 @@
     "stages": [{"lib/type": "mbql.stage/native",
       "native": "SELECT count(*) FROM orders WHERE {{created}}",
       "template-tags": {"created": {"id": "a2", "name": "created", "display-name": "Created",
-        "type": "dimension", "dimension": ["field", {}, 7]}}}]}},
+        "type": "dimension", "widget-type": "date/all-options",
+        "dimension": ["field", {"base-type": "type/Date", "lib/uuid": "c3"}, 7]}}}]}},
   {"id": 11, "name": "mbql5 gui question", "dataset_query": {"lib/type": "mbql/query", "database": 1,
     "stages": [{"lib/type": "mbql.stage/mbql", "source-table": 1}]}},
   {"id": 12, "name": "mbql5 sql then builder", "dataset_query": {"lib/type": "mbql/query", "database": 1,
