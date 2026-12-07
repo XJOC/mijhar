@@ -224,3 +224,24 @@ impl TryFrom<WidgetInProjectRow> for WidgetInProject {
         })
     }
 }
+
+/// Matches the `CHECK` on `query_logs.source`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type)]
+#[sqlx(rename_all = "lowercase")]
+pub enum QuerySource {
+    Dashboard,
+    Explorer,
+    Editor,
+    Export,
+}
+
+/// Matches the `CHECK` on `query_logs.status`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type)]
+#[sqlx(rename_all = "lowercase")]
+pub enum QueryStatus {
+    Ok,
+    Error,
+    Timeout,
+    Blocked,
+    Truncated,
+}

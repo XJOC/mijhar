@@ -1,0 +1,112 @@
+mod common;
+
+use bi_store::StoreError;
+use bi_store::json_fields::VisualConfig;
+use bi_store::models::{ChartType, QuerySource, QueryStatus};
+use bi_store::repos::query_logs::{self, NewQueryLog};
+use bi_store::repos::widgets::{self, WidgetInput};
+use sqlx::SqlitePool;
+
+fn log(project_id: i64, status: QueryStatus) -> NewQueryLog {
+    NewQueryLog {
+        user_id: None,
+        project_id,
+        widget_id: None,
+        source: QuerySource::Explorer,
+        duration_ms: 12,
+        row_count: 3,
+        status,
+        error_code: None,
+    }
+}
+
+async fn statuses(pool: &SqlitePool) -> common::TestResult<Vec<String>> {
+    Ok(
+        sqlx::query_scalar("SELECT status FROM query_logs ORDER BY id")
+            .fetch_all(pool)
+            .await?,
+    )
+}
+
+#[tokio::test]
+async fn inserts_a_row_for_every_status_and_source() {
+    let (_dir, pool) = common::fresh_db().await.unwrap();
+    let project = common::project(&pool, "sales").await.unwrap();
+    let user = common::viewer(&pool, "a@x.com").await.unwrap();
+    let all = [
+        (QueryStatus::Ok, QuerySource::Dashboard),
+        (QueryStatus::Error, QuerySource::Explorer),
+        (QueryStatus::Timeout, QuerySource::Editor),
+        (QueryStatus::Blocked, QuerySource::Export),
+        (QueryStatus::Truncated, QuerySource::Dashboard),
+    ];
+    for (status, source) in all {
+        let mut entry = log(project.id, status);
+        entry.user_id = Some(user.id);
+        entry.source = source;
+        entry.error_code = (status != QueryStatus::Ok).then_some("query_timeout");
+        query_logs::insert(&pool, &entry).await.unwrap();
+    }
+
+    assert_eq!(
+        statuses(&pool).await.unwrap(),
+        ["ok", "error", "timeout", "blocked", "truncated"]
+    );
+    let sources: Vec<String> = sqlx::query_scalar("SELECT source FROM query_logs ORDER BY id")
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+    assert_eq!(
+        sources,
+        ["dashboard", "explorer", "editor", "export", "dashboard"]
+    );
+    let (user_id, rows, ms, code): (Option<i64>, i64, i64, Option<String>) = sqlx::query_as(
+        "SELECT user_id, row_count, duration_ms, error_code FROM query_logs ORDER BY id LIMIT 1",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!((user_id, rows, ms, code), (Some(user.id), 3, 12, None));
+}
+
+#[tokio::test]
+async fn deleting_the_widget_keeps_the_row() {
+    let (_dir, pool) = common::fresh_db().await.unwrap();
+    let project = common::project(&pool, "sales").await.unwrap();
+    let folder = common::folder(&pool, project.id, "F").await.unwrap();
+    let dashboard = common::dashboard(&pool, folder.id).await.unwrap();
+    let widget = widgets::create(
+        &pool,
+        dashboard,
+        &WidgetInput {
+            title: "W".to_owned(),
+            chart_type: ChartType::Table,
+            sql_query: "SELECT 1".to_owned(),
+            visual_config: VisualConfig { x: None, y: vec![] },
+            position: 0,
+            width: 2,
+        },
+    )
+    .await
+    .unwrap();
+    let mut entry = log(project.id, QueryStatus::Ok);
+    entry.widget_id = Some(widget.id);
+    query_logs::insert(&pool, &entry).await.unwrap();
+
+    widgets::delete(&pool, widget.id).await.unwrap();
+    let widget_ids: Vec<Option<i64>> = sqlx::query_scalar("SELECT widget_id FROM query_logs")
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+    assert_eq!(widget_ids, [None]);
+}
+
+#[tokio::test]
+async fn missing_project_is_not_found() {
+    let (_dir, pool) = common::fresh_db().await.unwrap();
+    let err = query_logs::insert(&pool, &log(999, QueryStatus::Ok))
+        .await
+        .unwrap_err();
+    assert!(matches!(err, StoreError::NotFound));
+    assert!(statuses(&pool).await.unwrap().is_empty());
+}
