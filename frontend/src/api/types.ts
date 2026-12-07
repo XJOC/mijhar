@@ -8,3 +8,27 @@ export interface Me {
   name: string;
   role: 'admin' | 'viewer';
 }
+
+/** GET /workspace/tree: only what the user may see, already ordered. */
+export interface WorkspaceTree {
+  projects: WorkspaceProject[];
+}
+
+export interface WorkspaceProject {
+  id: number;
+  name: string;
+  slug: string;
+  can_browse_tables: boolean;
+  folders: WorkspaceFolder[];
+}
+
+export interface WorkspaceFolder {
+  id: number;
+  name: string;
+  dashboards: WorkspaceDashboard[];
+}
+
+export interface WorkspaceDashboard {
+  id: number;
+  title: string;
+}
