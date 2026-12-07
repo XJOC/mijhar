@@ -6,7 +6,6 @@ import { Button } from '../../components/Button';
 import { CellText, DataTable } from '../../components/DataTable';
 import { Skeleton } from '../../components/Skeleton';
 import { t } from '../../i18n';
-import { EmptyPage } from './EmptyPage';
 import { ExplorerQueryView } from './ExplorerQueryView';
 import { FilterBadge } from './FilterBadge';
 import { Pager } from './Pager';
@@ -73,13 +72,15 @@ export function TableView({ projectId, table }: { projectId: number; table: Sche
         projectId={projectId}
         loading={<Skeleton lines={10} />}
       >
-        {(page) =>
-          page.result.rows.length === 0 ? (
-            <EmptyPage columns={table.columns.map((column) => column.name)} sort={state.sort} onSort={sortBy} />
-          ) : (
-            <DataTable result={page.result} sort={state.sort} onSort={sortBy} renderCell={renderCell} />
-          )
-        }
+        {(page) => (
+          <DataTable
+            result={page.result}
+            sort={state.sort}
+            onSort={sortBy}
+            renderCell={renderCell}
+            emptyMessage="explorer.no_rows"
+          />
+        )}
       </ExplorerQueryView>
     </div>
   );

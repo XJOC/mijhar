@@ -1,7 +1,7 @@
 import type { UseMutationResult } from '@tanstack/react-query';
 
 import { RequestError } from '../../components/form';
-import { t } from '../../i18n';
+import { plural, t } from '../../i18n';
 import { formatNumber } from './charts/format';
 import type { ExportSummary } from './exportCsv';
 
@@ -20,17 +20,9 @@ export function ExportNotice({ exported }: ExportNoticeProps) {
   }
   return (
     <p role="status" className="text-sm text-negative">
-      {summary.rowCount === null ? (
-        t('export.truncated')
-      ) : (
-        <>
-          {t('export.truncated_before')}{' '}
-          <span dir="ltr" className="tabular-nums">
-            {formatNumber(summary.rowCount)}
-          </span>{' '}
-          {t('export.truncated_after')}
-        </>
-      )}
+      {summary.rowCount === null
+        ? t('export.truncated')
+        : plural('export.truncated_rows', summary.rowCount, formatNumber(summary.rowCount))}
     </p>
   );
 }
