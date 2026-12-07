@@ -5,6 +5,7 @@
 pub mod cache;
 pub mod filters;
 pub mod log;
+pub mod slot;
 
 use std::convert::Infallible;
 use std::time::Duration;
