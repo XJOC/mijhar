@@ -197,7 +197,13 @@ function axisConfig(data: ChartData, type: PlotType, theme: ChartTheme, onTip: O
         y: {
           position: 'left',
           beginAtZero: type !== 'line',
-          ticks: { color: theme.text, font, maxTicksLimit: MAX_VALUE_LABELS, callback: (value) => formatAxisValue(Number(value)) },
+          ticks: {
+            color: theme.text,
+            font,
+            maxTicksLimit: MAX_VALUE_LABELS,
+            // Chart.js passes every tick, so all labels share the unit of the largest.
+            callback: (value, _index, ticks) => formatAxisValue(Number(value), ticks.map((tick) => tick.value)),
+          },
           grid: { color: theme.grid },
           border: { display: false },
         },
