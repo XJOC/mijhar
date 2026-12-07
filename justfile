@@ -1,7 +1,12 @@
 set dotenv-load
 
 # بوابة الجودة كاملة (القسم 4-د من PROJECT_PLAN.md)
-check: check-rust check-web
+check: check-rules check-rust check-web
+
+# قواعد AGENTS.md التي لا يفرضها clippy ولا eslint. الاختبار الذاتي أولاً، حتى لا يمرّ فحص معطّل.
+check-rules:
+    scripts/check-rules.sh --self-test
+    scripts/check-rules.sh
 
 check-rust:
     cargo fmt --all -- --check
