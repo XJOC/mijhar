@@ -72,19 +72,26 @@ async fn reopening_does_not_rerun_migrations() {
         .execute(&pool)
         .await
         .unwrap();
+    let first = applied_migrations(&pool).await;
     pool.close().await;
+    assert!(first > 0, "the first open applies the migrations");
 
+    // Compared with the first open, not a fixed number, so a new migration
+    // does not need this test changed.
     let pool = bi_store::db::open(&path).await.unwrap();
-    let applied: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM _sqlx_migrations")
-        .fetch_one(&pool)
-        .await
-        .unwrap();
-    assert_eq!(applied, 2);
+    assert_eq!(applied_migrations(&pool).await, first);
     let users: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM users")
         .fetch_one(&pool)
         .await
         .unwrap();
     assert_eq!(users, 1);
+}
+
+async fn applied_migrations(pool: &sqlx::SqlitePool) -> i64 {
+    sqlx::query_scalar("SELECT COUNT(*) FROM _sqlx_migrations")
+        .fetch_one(pool)
+        .await
+        .unwrap_or(-1)
 }
 
 async fn emails(pool: &sqlx::SqlitePool) -> common::TestResult<Vec<String>> {

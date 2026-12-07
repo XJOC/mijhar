@@ -207,7 +207,9 @@ fn open(project: &ProjectSource) -> Result<Pool, EngineError> {
     };
     match project.kind {
         SourceKind::MySql => {
-            let options = session::connect_options(&url)?;
+            // The catalog and the guard read `db_name`, so the connection
+            // must use it too, whatever database the URL names, if any.
+            let options = session::connect_options(&url)?.database(&project.db_name);
             Ok(Pool::MySql(session::pool(
                 options,
                 project.max_connections,
