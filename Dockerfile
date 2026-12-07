@@ -56,6 +56,17 @@ ENV MALLOC_ARENA_MAX=2 \
 WORKDIR /var/lib/mijhar
 USER 10001:10001
 
+# --- Memory check (`just mem-linux`): the runtime plus curl and ps ------------
+FROM base AS memcheck
+USER root
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl procps \
+    && rm -rf /var/lib/apt/lists/*
+COPY scripts/mem-check.sh /usr/local/bin/mem-check.sh
+USER 10001:10001
+ENV BIN=/usr/local/bin/mijhar
+ENTRYPOINT ["/usr/local/bin/mem-check.sh"]
+
 # --- Runtime (default target) -------------------------------------------------
 FROM base AS runtime
 VOLUME ["/var/lib/mijhar"]

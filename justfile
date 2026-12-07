@@ -31,6 +31,10 @@ mem quiet="60":
     cargo build --release -p bi-server
     QUIET_SECONDS={{quiet}} scripts/mem-check.sh
 
+# فحص الذاكرة الرسمي: الحمل نفسه داخل صورة Docker على Linux (glibc مع MALLOC_ARENA_MAX=2)
+mem-linux quiet="60":
+    QUIET_SECONDS={{quiet}} scripts/mem-linux.sh
+
 # اختبارات المحرك الحية على MySQL 8 وMariaDB 11 في Docker، ثم تُحذف الحاويتان
 test-db *args:
     scripts/test-db.sh {{args}}
