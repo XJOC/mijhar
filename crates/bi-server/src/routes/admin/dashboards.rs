@@ -96,6 +96,7 @@ fn validate(
     Ok(DashboardInput {
         title,
         description,
+        layout: bi_store::models::Layout::Seamed,
         filters,
     })
 }

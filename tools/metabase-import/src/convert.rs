@@ -72,6 +72,7 @@ pub(crate) fn widget(dashcard: &DashCard, native: &NativeCard<'_>, position: i64
         visual_config: visual_config(card),
         position,
         width: width(dashcard.size_x),
+        height: 2,
     }
 }
 

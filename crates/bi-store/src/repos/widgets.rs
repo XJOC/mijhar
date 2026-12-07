@@ -13,10 +13,12 @@ pub struct WidgetInput {
     pub visual_config: VisualConfig,
     pub position: i64,
     pub width: i64,
+    pub height: i64,
 }
 
-/// A missing dashboard is `NotFound`. A `width` outside 1 to 4 fails the
-/// schema's `CHECK`; callers validate it first to answer with a clear code.
+/// A missing dashboard is `NotFound`. A `width` outside 1 to 4 or a `height`
+/// outside 1 to 3 fails the schema's `CHECK`; callers validate them first to
+/// answer with a clear code.
 pub async fn create(
     pool: &SqlitePool,
     dashboard_id: i64,
@@ -24,7 +26,7 @@ pub async fn create(
 ) -> Result<Widget, StoreError> {
     let row: WidgetRow = sqlx::query_as(
         "INSERT INTO widgets (dashboard_id, title, chart_type, sql_query, visual_config_json, \
-         position, width) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING *",
+         position, width, height) VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING *",
     )
     .bind(dashboard_id)
     .bind(&input.title)
@@ -33,16 +35,19 @@ pub async fn create(
     .bind(json_fields::encode(&input.visual_config)?)
     .bind(input.position)
     .bind(input.width)
+    .bind(input.height)
     .fetch_one(pool)
     .await?;
     row.try_into()
 }
 
-/// A `width` outside 1 to 4 fails the schema's `CHECK`, as in `create`.
+/// A `width` or `height` outside its range fails the schema's `CHECK`, as in
+/// `create`.
 pub async fn update(pool: &SqlitePool, id: i64, input: &WidgetInput) -> Result<Widget, StoreError> {
     let row: Option<WidgetRow> = sqlx::query_as(
         "UPDATE widgets SET title = ?, chart_type = ?, sql_query = ?, visual_config_json = ?, \
-         position = ?, width = ?, updated_at = datetime('now') WHERE id = ? RETURNING *",
+         position = ?, width = ?, height = ?, updated_at = datetime('now') WHERE id = ? \
+         RETURNING *",
     )
     .bind(&input.title)
     .bind(input.chart_type)
@@ -50,6 +55,7 @@ pub async fn update(pool: &SqlitePool, id: i64, input: &WidgetInput) -> Result<W
     .bind(json_fields::encode(&input.visual_config)?)
     .bind(input.position)
     .bind(input.width)
+    .bind(input.height)
     .bind(id)
     .fetch_optional(pool)
     .await?;

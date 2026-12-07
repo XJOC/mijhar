@@ -3,6 +3,7 @@
 
 use std::collections::{HashMap, HashSet};
 
+use bi_store::models::Layout;
 use bi_store::repos::dashboards::DashboardInput;
 use bi_store::repos::widgets::WidgetInput;
 
@@ -188,6 +189,7 @@ fn build(
         input: DashboardInput {
             title: dashboard.name.clone(),
             description: dashboard.description.clone().unwrap_or_default(),
+            layout: Layout::Seamed,
             filters: filters.filters,
         },
         widgets,

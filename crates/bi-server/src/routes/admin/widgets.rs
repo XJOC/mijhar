@@ -82,6 +82,7 @@ impl WidgetUpdate {
             visual_config: self.visual_config,
             position: self.position,
             width: self.width,
+            height: 2,
         })
     }
 }

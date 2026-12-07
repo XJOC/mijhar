@@ -138,7 +138,7 @@ pub struct Sent {
 /// Rows created straight through `bi-store`, for tests that need them in place.
 pub mod fixtures {
     use bi_store::json_fields::{DashboardFilter, FilterKind, VisualConfig};
-    use bi_store::models::{ChartType, Dashboard, Folder, Project, Widget};
+    use bi_store::models::{ChartType, Dashboard, Folder, Layout, Project, Widget};
     use bi_store::repos::dashboards::{self, DashboardInput};
     use bi_store::repos::folders;
     use bi_store::repos::projects::{self, ProjectInput};
@@ -215,6 +215,7 @@ pub mod fixtures {
         let input = DashboardInput {
             title: title.to_owned(),
             description: String::new(),
+            layout: Layout::Seamed,
             filters: Vec::new(),
         };
         dashboards::create(pool, folder_id, &input).await.unwrap()
@@ -239,6 +240,7 @@ pub mod fixtures {
         let input = DashboardInput {
             title: "Filtered".to_owned(),
             description: String::new(),
+            layout: Layout::Seamed,
             filters,
         };
         dashboards::create(pool, folder_id, &input).await.unwrap()
@@ -254,6 +256,7 @@ pub mod fixtures {
             visual_config: widget.visual_config,
             position: widget.position,
             width: widget.width,
+            height: widget.height,
         };
         widgets::update(pool, widget.id, &input).await.unwrap()
     }
@@ -296,6 +299,7 @@ pub mod fixtures {
             },
             position,
             width: 2,
+            height: 2,
         };
         widgets::create(pool, dashboard_id, &input).await.unwrap()
     }
