@@ -1,24 +1,18 @@
-import { useState, type ReactNode } from 'react';
-import { useNavigate } from 'react-router';
+import type { ReactNode } from 'react';
 
-import { apiSend } from '../../api/client';
 import type { DashboardView, Widget } from '../../api/types';
 import { DataTable } from '../../components/DataTable';
 import { Skeleton } from '../../components/Skeleton';
 import { t } from '../../i18n';
-import { useAdminMutation } from '../admin/adminQueries';
-import { hasErrors } from '../admin/validate';
-import { dashboardQueryKey } from '../dashboards/useDashboard';
 import { useSchema } from '../explorer/schema';
-import { WORKSPACE_TREE_KEY } from '../workspace/useWorkspaceTree';
 import { EditorHeader } from './EditorHeader';
 import { PreviewResult } from './PreviewResult';
 import { PreviewTabs } from './PreviewTabs';
-import { toPreviewBody, type ValueTexts } from './previewInput';
 import { QueryPanel } from './QueryPanel';
 import { SettingsColumn } from './SettingsColumn';
-import { usePreview, type Preview } from './usePreview';
-import { EMPTY_WIDGET, toNewWidget, toWidgetBody, validateWidget, widgetToForm, type WidgetForm } from './widgetInput';
+import { useCardDraft } from './useCardDraft';
+import type { Preview } from './usePreview';
+import type { WidgetForm } from './widgetInput';
 
 interface WidgetEditorProps {
   dashboard: DashboardView;
@@ -42,18 +36,6 @@ function RowsPane({ preview, money }: { preview: Preview; money: readonly string
     return <p className="text-control text-muted">{t('editor.rows_not_run')}</p>;
   }
   return <DataTable result={preview.result} money={money} />;
-}
-
-/** POST for a new widget, PUT for a saved one. */
-function useSaveWidget(dashboard: DashboardView, widget: Widget | null) {
-  return useAdminMutation(
-    (body: WidgetForm) =>
-      widget === null
-        ? apiSend<Widget>('POST', '/admin/widgets', toNewWidget(dashboard.id, body, dashboard.widgets))
-        : apiSend<Widget>('PUT', `/admin/widgets/${String(widget.id)}`, toWidgetBody(widget, body)),
-    // The viewer's cached runs of this widget (widgetRunKey) would show the old SQL's answer.
-    [dashboardQueryKey(dashboard.id), WORKSPACE_TREE_KEY, ...(widget === null ? [] : [['widgets', widget.id]])],
-  );
 }
 
 interface WorkbenchProps {
@@ -89,59 +71,48 @@ function Workbench({ onSubmit, header, settings, children }: WorkbenchProps) {
 }
 
 export function WidgetEditor({ dashboard, widget, projectId }: WidgetEditorProps) {
-  const navigate = useNavigate();
-  const [form, setForm] = useState<WidgetForm>(() => (widget === null ? EMPTY_WIDGET : widgetToForm(widget)));
-  const [values, setValues] = useState<ValueTexts>({});
-  const preview = usePreview(projectId);
+  const draft = useCardDraft(dashboard, widget, projectId);
+  const { form, setForm, preview } = draft;
   // A failure here (such as catalog_too_large) only costs table completion, so it is not shown.
   const schema = useSchema(projectId);
-  const save = useSaveWidget(dashboard, widget);
-  const dashboardPath = `/admin/dashboards/${String(dashboard.id)}`;
-  const blank = hasErrors(validateWidget(form));
-  const run = () => preview.run(toPreviewBody(form.sql_query, dashboard.filters, values));
-
-  function submit() {
-    if (!blank) {
-      save.mutate(form, { onSuccess: () => void navigate(dashboardPath) });
-    }
-  }
 
   const header = (
     <EditorHeader
       dashboardId={dashboard.id}
       dashboardTitle={dashboard.title}
-      backTo={dashboardPath}
+      backTo={draft.backTo}
       title={form.title}
       onTitle={(title) => setForm({ ...form, title })}
       // A failed preview does not block saving: the admin may know better, but is told what the viewer will see.
       note={preview.error === null ? '' : t('widgets.preview_failed_warning')}
       noteWarn={preview.error !== null}
       savePrimary
-      saveDisabled={blank}
-      saving={save.isPending}
-      saveError={save.error}
+      saveDisabled={draft.blank}
+      saving={draft.save.isPending}
+      saveError={draft.save.error}
     />
   );
   const settings = (
     <SettingsColumn
       form={form}
       onForm={setForm}
+      isNew={widget === null}
       result={preview.lastGood?.result ?? null}
       filters={dashboard.filters}
-      values={values}
-      onValues={setValues}
-      onRun={run}
+      values={draft.values}
+      onValues={draft.setValues}
+      onRun={draft.run}
     />
   );
   return (
-    <Workbench onSubmit={submit} header={header} settings={settings}>
+    <Workbench onSubmit={draft.submit} header={header} settings={settings}>
       <QueryPanel
         sql={form.sql_query}
         onSql={(sql_query) => setForm((current) => ({ ...current, sql_query }))}
         filterNames={dashboard.filters.map((filter) => filter.name)}
         schema={schema.data}
         preview={preview}
-        onRun={run}
+        onRun={draft.run}
         runPrimary={false}
       />
       <PreviewTabs

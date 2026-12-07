@@ -241,7 +241,6 @@
   "widgets.chart_type": "نوع العرض",
   "widgets.axis_x": "المحور الأفقي",
   "widgets.axis_y": "أعمدة القيم",
-  "widgets.axes_need_preview": "شغّل المعاينة لتختار المحاور من أعمدة النتيجة. بلا معاينة تبقى المحاور المحفوظة كما هي",
   "widgets.column_missing": "(ليس في نتيجة آخر معاينة)",
   "widgets.money": "أعمدة المبالغ",
   "widgets.money_hint": "تُعرض قيمها برمز الريال السعودي",
@@ -251,9 +250,6 @@
   "preview.run": "معاينة",
   "preview.running": "جارٍ التنفيذ",
   "preview.not_run": "اضغط معاينة لتنفيذ الاستعلام ورؤية البطاقة كما سيراها المشاهد",
-  "preview.values_hint": "قيم تجريبية للفلاتر، لا تُحفظ. الفلتر الفارغ بلا قيمة",
-  "preview.one_per_line": "قيمة في كل سطر",
-  "preview.no_value": "بلا قيمة",
   "widgets.sql_example": "WHERE 1 = 1 [[AND city IN ({{city}})]]",
   "explorer.title": "جداول المشروع",
   "explorer.filter_tables": "تصفية الجداول بالاسم",
@@ -356,5 +352,14 @@
   "editor.last_run": "آخر تشغيل",
   "editor.tab_card": "البطاقة",
   "editor.tab_rows": "الصفوف",
-  "editor.rows_not_run": "لا صفوف بعد. شغّل الاستعلام."
+  "editor.rows_not_run": "لا صفوف بعد. شغّل الاستعلام.",
+  "editor.columns": "الأعمدة",
+  "editor.labels": "التسميات",
+  "editor.value_column": "عمود القيمة",
+  "editor.columns_need_run": "شغّل الاستعلام لتختار الأعمدة من نتيجته.",
+  "editor.table_rule": "الجدول يعرض أعمدة النتيجة كلها بترتيبها في الاستعلام.",
+  "editor.size": "الحجم في اللوحة",
+  "editor.filter_values": "قيم الفلاتر للمعاينة",
+  "editor.filter_values_hint": "للمعاينة فقط، لا تُحفظ مع البطاقة.",
+  "editor.width_of": "{count} من 4 أعمدة"
 }

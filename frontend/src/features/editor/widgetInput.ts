@@ -32,6 +32,23 @@ export const EMPTY_WIDGET: WidgetForm = {
   height: defaultHeight('table'),
 };
 
+/**
+ * A new chart type. A pie draws one value column, so it keeps the first. A
+ * new card whose height is still its type's default takes the new type's
+ * default, as it did before the editor held the height; a height the admin
+ * picked, or a saved one, stays.
+ */
+export function withType(form: WidgetForm, chartType: ChartType, isNew: boolean): WidgetForm {
+  const followsType = isNew && form.height === defaultHeight(form.chart_type);
+  const y = chartType === 'pie' ? form.visual_config.y.slice(0, 1) : form.visual_config.y;
+  return {
+    ...form,
+    chart_type: chartType,
+    visual_config: { ...form.visual_config, y },
+    height: followsType ? defaultHeight(chartType) : form.height,
+  };
+}
+
 export function widgetToForm(widget: Widget): WidgetForm {
   return {
     title: widget.title,

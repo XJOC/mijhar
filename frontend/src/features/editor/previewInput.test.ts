@@ -2,31 +2,24 @@ import { describe, expect, it } from 'vitest';
 
 import type { Cell, DashboardFilter, QueryResult } from '../../api/types';
 import { CHART_TYPES } from './chartTypes';
-import { needsAxes, textToValues, toggleMoney, toggleY, toPreviewBody, valueColumns, xColumns } from './previewInput';
+import { needsAxes, toggleMoney, toggleY, toPreviewBody, valueColumns, xColumns } from './previewInput';
 
 function filter(name: string, multiple: boolean): DashboardFilter {
   return { name, label: name, kind: 'text', multiple, allowed_values: [] };
 }
 
-describe('textToValues', () => {
-  it('reads one value per line for a multiple filter, without blanks', () => {
-    expect(textToValues(' Riyadh \n\nJeddah\n', true)).toEqual(['Riyadh', 'Jeddah']);
-  });
-
-  it('keeps a single filter whole, commas and all', () => {
-    expect(textToValues(' a, b ', false)).toEqual(['a, b']);
-    expect(textToValues('  ', false)).toEqual([]);
-  });
-});
-
 describe('toPreviewBody', () => {
-  it('sends every filter definition and only the values that were typed', () => {
-    const filters = [filter('city', true), filter('from', false)];
-    expect(toPreviewBody('SELECT 1', filters, { city: 'Riyadh\nJeddah', from: ' ' })).toEqual({
+  it('sends every filter definition and only the values that were given, trimmed', () => {
+    const filters = [filter('city', true), filter('from', false), filter('to', false)];
+    expect(toPreviewBody('SELECT 1', filters, { city: [' Riyadh ', '', 'Jeddah'], from: [' '], to: [] })).toEqual({
       sql: 'SELECT 1',
       filters,
       values: { city: ['Riyadh', 'Jeddah'] },
     });
+  });
+
+  it('leaves out values of a filter the dashboard no longer has', () => {
+    expect(toPreviewBody('SELECT 1', [], { gone: ['x'] }).values).toEqual({});
   });
 
   it('sends an empty object when nothing was typed', () => {

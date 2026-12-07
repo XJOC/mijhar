@@ -1,19 +1,14 @@
-import type { ChartType, DashboardFilter, PreviewSqlBody, QueryResult, VisualConfig } from '../../api/types';
+import type { ChartType, DashboardFilter, FilterValues, PreviewSqlBody, QueryResult, VisualConfig } from '../../api/types';
 import { isNumericCell } from '../dashboards/charts/format';
 
-/** What the admin typed for each filter, by name. A multiple filter holds one value per line. */
-export type ValueTexts = Record<string, string>;
-
-export function textToValues(text: string, multiple: boolean): string[] {
-  const values = multiple ? text.split('\n') : [text];
-  return values.map((value) => value.trim()).filter((value) => value !== '');
-}
-
-/** Filters left blank are left out: the server treats them as having no value. */
-export function toPreviewBody(sql: string, filters: readonly DashboardFilter[], texts: ValueTexts): PreviewSqlBody {
-  const values: Record<string, string[]> = {};
+/**
+ * Trial values from the filter chips. Blank values are left out, and a filter
+ * left with none is left out too: the server treats it as having no value.
+ */
+export function toPreviewBody(sql: string, filters: readonly DashboardFilter[], given: FilterValues): PreviewSqlBody {
+  const values: FilterValues = {};
   for (const filter of filters) {
-    const filterValues = textToValues(texts[filter.name] ?? '', filter.multiple);
+    const filterValues = (given[filter.name] ?? []).map((value) => value.trim()).filter((value) => value !== '');
     if (filterValues.length > 0) {
       values[filter.name] = filterValues;
     }

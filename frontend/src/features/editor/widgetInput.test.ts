@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Widget } from '../../api/types';
-import { defaultHeight, EMPTY_WIDGET, toNewWidget, toWidgetBody, validateWidget, widgetToForm } from './widgetInput';
+import { defaultHeight, EMPTY_WIDGET, toNewWidget, toWidgetBody, validateWidget, widgetToForm, withType } from './widgetInput';
 
 const saved: Widget = {
   id: 7,
@@ -76,5 +76,24 @@ describe('defaultHeight', () => {
   it('gives a KPI one row and every other card two', () => {
     expect(defaultHeight('kpi')).toBe(1);
     expect(['line', 'bar', 'area', 'pie', 'table'].map((type) => defaultHeight(type as 'line'))).toEqual([2, 2, 2, 2, 2]);
+  });
+});
+
+describe('withType', () => {
+  const lineForm = { ...widgetToForm(saved), visual_config: { x: 'day', y: ['total', 'fees'], money: ['fees'] } };
+
+  it('keeps one value column for a pie, the first', () => {
+    expect(withType(lineForm, 'pie', false).visual_config).toEqual({ x: 'day', y: ['total'], money: ['fees'] });
+    expect(withType(lineForm, 'bar', false).visual_config.y).toEqual(['total', 'fees']);
+  });
+
+  it('moves a new card to the height of its type while the height is still the default', () => {
+    expect(withType(EMPTY_WIDGET, 'kpi', true).height).toBe(1);
+    expect(withType({ ...EMPTY_WIDGET, chart_type: 'kpi', height: 1 }, 'line', true).height).toBe(2);
+  });
+
+  it('keeps a height the admin picked, and the height of a saved card', () => {
+    expect(withType({ ...EMPTY_WIDGET, height: 3 }, 'kpi', true).height).toBe(3);
+    expect(withType(lineForm, 'kpi', false).height).toBe(3);
   });
 });
