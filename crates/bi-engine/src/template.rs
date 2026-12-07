@@ -1,6 +1,8 @@
 //! Filter template: `{{name}}` becomes a bind marker and `[[ ... ]]` is an
 //! optional block. A hand-written lexer skips strings, quoted identifiers and
-//! comments so their contents are never treated as template syntax.
+//! comments so their contents are never treated as template syntax. A defined
+//! variable inside quotes is an error instead: a bind marker cannot go there,
+//! and leaving it as text would run the query with a silently wrong filter.
 
 use crate::EngineError;
 
@@ -64,7 +66,13 @@ pub fn render(sql: &str, vars: &[Variable<'_>]) -> Result<Rendered, EngineError>
     while let Some(&byte) = bytes.get(i) {
         let next = bytes.get(i + 1).copied();
         match (byte, next) {
-            (b'\'' | b'"' | b'`', _) => i = skip_quoted(bytes, i),
+            (b'\'' | b'"' | b'`', _) => {
+                let end = skip_quoted(bytes, i);
+                if names_defined_variable(sql.get(i..end).unwrap_or_default(), vars) {
+                    return Err(EngineError::TemplateVariableInString);
+                }
+                i = end;
+            }
             (b'#', _) => i = skip_line(bytes, i),
             (b'-', Some(b'-')) if is_dash_comment(bytes, i) => i = skip_line(bytes, i),
             (b'/', Some(b'*')) => i = skip_block_comment(bytes, i),
@@ -225,6 +233,24 @@ fn skip_quoted(bytes: &[u8], start: usize) -> usize {
         }
     }
     bytes.len()
+}
+
+/// True when `quoted` holds `{{name}}` for a defined variable. Other `{{`
+/// text, such as JSON or a Metabase tag this template does not support, is
+/// left alone.
+fn names_defined_variable(quoted: &str, vars: &[Variable<'_>]) -> bool {
+    let mut rest = quoted;
+    while let Some(open) = rest.find("{{") {
+        rest = rest.get(open + 2..).unwrap_or_default();
+        let Some(close) = rest.find("}}") else {
+            return false;
+        };
+        let name = rest.get(..close).unwrap_or_default().trim();
+        if vars.iter().any(|v| v.name == name) {
+            return true;
+        }
+    }
+    false
 }
 
 /// MySQL only treats `--` as a comment when whitespace or a control character
@@ -441,6 +467,48 @@ mod tests {
     fn ignores_template_syntax_inside_comments() {
         let sql = "SELECT 1 -- [[ {{a}}\n# {{a}} ]]\n/* [[ {{a}} */ FROM t";
         assert_eq!(render(sql, &[]).unwrap().sql, sql);
+    }
+
+    #[test]
+    fn rejects_defined_variable_inside_quotes() {
+        let v = vals(&["x"]);
+        let vars = [var("x", VarKind::Text, &v)];
+        for sql in [
+            "WHERE c LIKE '%{{x}}%'",
+            "WHERE c LIKE \"%{{ x }}%\"",
+            "SELECT `col_{{x}}` FROM t",
+            "SELECT 1 [[ AND c = 'a{{x}}' ]]",
+        ] {
+            assert_eq!(err(sql, &vars), "template_variable_in_string", "{sql}");
+        }
+    }
+
+    #[test]
+    fn undefined_variable_inside_quotes_stays_text() {
+        let v = vals(&["x"]);
+        let vars = [var("x", VarKind::Text, &v)];
+        let sql = "SELECT '{{y}}', \"{{ غير }}\", `{{z}}`, '{{x' FROM t";
+        assert_eq!(render(sql, &vars).unwrap().sql, sql);
+    }
+
+    #[test]
+    fn defined_variable_inside_comment_stays_text() {
+        let v = vals(&["x"]);
+        let vars = [var("x", VarKind::Text, &v)];
+        let sql = "SELECT 1 -- '{{x}}'\n/* {{x}} */ # {{x}}\n";
+        assert_eq!(render(sql, &vars).unwrap().sql, sql);
+    }
+
+    #[test]
+    fn variable_concatenated_with_strings_is_replaced() {
+        let v = vals(&["x"]);
+        let out = render(
+            "WHERE c LIKE CONCAT('%', {{x}}, '%')",
+            &[var("x", VarKind::Text, &v)],
+        )
+        .unwrap();
+        assert_eq!(out.sql, "WHERE c LIKE CONCAT('%', ?, '%')");
+        assert_eq!(out.binds, vec![text("x")]);
     }
 
     #[test]

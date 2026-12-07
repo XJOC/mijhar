@@ -22,6 +22,8 @@ pub enum EngineError {
     TemplateInvalidNumber,
     #[error("value is not a date")]
     TemplateInvalidDate,
+    #[error("a variable is inside quotes")]
+    TemplateVariableInString,
     #[error("the output limit is too small for the column names")]
     OutputTooSmall,
     #[error("query execution is unavailable")]
@@ -73,6 +75,7 @@ impl EngineError {
             Self::TemplateTooManyValues => "template_too_many_values",
             Self::TemplateInvalidNumber => "template_invalid_number",
             Self::TemplateInvalidDate => "template_invalid_date",
+            Self::TemplateVariableInString => "template_variable_in_string",
             Self::OutputTooSmall => "output_too_small",
             Self::Unavailable => "unavailable",
             Self::SqlEmpty => "sql_empty",

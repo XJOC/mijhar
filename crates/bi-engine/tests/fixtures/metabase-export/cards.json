@@ -16,5 +16,8 @@
   {"id": 5, "name": "unparseable", "dataset_query": {"type": "native", "native": {
     "query": "SELECT FROM WHERE"}}},
   {"id": 6, "name": "gui question", "dataset_query": {"type": "query", "query": {"source-table": 1}}},
-  {"id": 7, "name": "unknown shape", "dataset_query": {}}
+  {"id": 7, "name": "unknown shape", "dataset_query": {}},
+  {"id": 8, "name": "variable in a string", "dataset_query": {"type": "native", "native": {
+    "query": "SELECT * FROM orders WHERE note LIKE '%{{word}}%'",
+    "template-tags": {"word": {"name": "word", "type": "text"}}}}}
 ]
