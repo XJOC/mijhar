@@ -28,13 +28,15 @@ dev-web:
     cd frontend && npm run dev
 
 # فحص الذاكرة: حمل ثم هدوء ثم قراءة RSS. الحد الرسمي يُقاس على Linux بهدوء 60 ثانية.
+# بلا MEM_DB_URL (قاعدة فيها scripts/mem-seed.sql) يقيس /health وحده ويطبع ذلك.
 mem quiet="60":
     cargo build --release -p bi-server
     QUIET_SECONDS={{quiet}} scripts/mem-check.sh
 
-# فحص الذاكرة الرسمي: الحمل نفسه داخل صورة Docker على Linux (glibc مع MALLOC_ARENA_MAX=2)
-mem-linux quiet="60":
-    QUIET_SECONDS={{quiet}} scripts/mem-linux.sh
+# فحص الذاكرة الرسمي: 100 طلب متنوع على مسار الاستعلام داخل Docker على Linux، مع MySQL مؤقتة.
+# cases: arena2 (الصورة كما تُشحن) وglibc (بلا MALLOC_ARENA_MAX) وtrim، مفصولة بمسافة.
+mem-linux quiet="60" cases="arena2":
+    QUIET_SECONDS={{quiet}} MALLOC_CASES="{{cases}}" scripts/mem-linux.sh
 
 # اختبارات المحرك الحية على MySQL 8 وMariaDB 11 في Docker، ثم تُحذف الحاويتان
 test-db *args:

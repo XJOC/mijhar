@@ -64,6 +64,7 @@ export interface User {
   name: string;
   role: Role;
   is_active: boolean;
+  is_linked: boolean;
 }
 
 /** POST /admin/users */
@@ -207,6 +208,29 @@ export interface DashboardUpdate {
   filters: DashboardFilter[];
 }
 
+/** PUT /admin/widgets/:id. A widget does not move to another dashboard. */
+export interface WidgetUpdate {
+  title: string;
+  chart_type: ChartType;
+  sql_query: string;
+  visual_config: VisualConfig;
+  position: number;
+  /** 1 to 4: the grid has four columns. */
+  width: number;
+}
+
+/** POST /admin/widgets. The reply is a `Widget` with its `sql_query`. */
+export interface NewWidget extends WidgetUpdate {
+  dashboard_id: number;
+}
+
+/** POST /projects/:id/preview-sql. `values` has the shape of `filters` in a run body. The reply is a `QueryResult`. */
+export interface PreviewSqlBody {
+  sql: string;
+  filters: DashboardFilter[];
+  values: FilterValues;
+}
+
 /** Filter values by name, always strings. An absent filter or an empty list means "no value". */
 export type FilterValues = Record<string, string[]>;
 
@@ -218,4 +242,32 @@ export interface RunRequest {
 /** POST /admin/projects/:id/test. A failure is an error code instead, like any other. */
 export interface ConnectionTestResult {
   ok: boolean;
+}
+
+/** GET /projects/:id/schema: the tables and views of the project database, ordered by name. */
+export interface Schema {
+  tables: SchemaTable[];
+}
+
+export interface SchemaTable {
+  name: string;
+  /** The server's estimate (TABLE_ROWS), not an exact count; null for a view. */
+  approx_rows: number | null;
+  /** In table order. */
+  columns: SchemaColumn[];
+  /** Foreign keys to tables in the same database; a composite key gives one relation per column. */
+  relations: SchemaRelation[];
+}
+
+export interface SchemaColumn {
+  name: string;
+  /** The type name without its size: "varchar", not "varchar(100)". */
+  type: string;
+  primary_key: boolean;
+}
+
+export interface SchemaRelation {
+  column: string;
+  ref_table: string;
+  ref_column: string;
 }

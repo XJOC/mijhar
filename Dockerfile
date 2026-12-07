@@ -56,13 +56,14 @@ ENV MALLOC_ARENA_MAX=2 \
 WORKDIR /var/lib/mijhar
 USER 10001:10001
 
-# --- Memory check (`just mem-linux`): the runtime plus curl and ps ------------
+# --- Memory check (`just mem-linux`): the runtime plus curl, ps, sqlite3 -----
+# sqlite3 seeds the admin's session and counts query_logs rows.
 FROM base AS memcheck
 USER root
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends curl procps \
+    && apt-get install -y --no-install-recommends curl procps sqlite3 \
     && rm -rf /var/lib/apt/lists/*
-COPY scripts/mem-check.sh /usr/local/bin/mem-check.sh
+COPY scripts/mem-check.sh scripts/mem-load.sh /usr/local/bin/
 USER 10001:10001
 ENV BIN=/usr/local/bin/mijhar
 ENTRYPOINT ["/usr/local/bin/mem-check.sh"]

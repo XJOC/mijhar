@@ -3,8 +3,8 @@
 
 use std::collections::{BTreeMap, HashMap};
 
-use bi_engine::guard;
 use bi_engine::template::{self, VarKind, Variable};
+use bi_engine::{EngineError, guard};
 use bi_store::json_fields::FilterKind;
 
 use crate::export::{Card, DatasetQuery, Tag};
@@ -33,6 +33,8 @@ pub(crate) enum Skip {
     CardReference,
     /// A template tag type this tool does not know, such as `temporal-unit`.
     UnsupportedVariable(String),
+    /// `LIKE '%{{x}}%'`: the engine does not replace a variable inside quotes.
+    VariableInString,
     /// The card's database has no `--map`; holds the Metabase database id.
     UnmappedDatabase(Option<i64>),
     /// `template::render` or `guard::check` refused it; holds the engine code.
@@ -148,7 +150,10 @@ fn check_sql(sql: &str, variables: &[CardVariable], db_name: &str) -> Result<(),
             }
         })
         .collect();
-    let rendered = template::render(sql, &vars).map_err(|e| Skip::Rejected(e.code()))?;
+    let rendered = template::render(sql, &vars).map_err(|e| match e {
+        EngineError::TemplateVariableInString => Skip::VariableInString,
+        other => Skip::Rejected(other.code()),
+    })?;
     guard::check(&rendered.sql, db_name).map_err(|e| Skip::Rejected(e.code()))
 }
 
@@ -240,6 +245,14 @@ mod tests {
         assert_eq!(
             outcome("nested_block.json"),
             Err(Skip::Rejected("template_nested_block"))
+        );
+    }
+
+    #[test]
+    fn a_variable_inside_a_string_does_not_move() {
+        assert_eq!(
+            outcome("variable_in_string.json"),
+            Err(Skip::VariableInString)
         );
     }
 

@@ -23,6 +23,13 @@ export function WidgetCard({ widget, filters }: WidgetCardProps) {
   const run = useWidgetRun(widget.id, filters);
   const exported = useMutation({ mutationFn: () => exportWidgetCsv(widget, filters) });
   const headingId = useId();
+  const body = (
+    <ErrorBoundary fallback={(reset) => <FailureNotice message={t('widget.render_failed')} onRetry={reset} />}>
+      <QueryView query={run} loading={<Skeleton lines={widget.chart_type === 'kpi' ? 2 : 8} />}>
+        {(result) => <WidgetBody widget={widget} result={result} />}
+      </QueryView>
+    </ErrorBoundary>
+  );
 
   return (
     <section
@@ -37,11 +44,12 @@ export function WidgetCard({ widget, filters }: WidgetCardProps) {
         exporting={exported.isPending}
       />
       <ExportNotice exported={exported} />
-      <ErrorBoundary fallback={(reset) => <FailureNotice message={t('widget.render_failed')} onRetry={reset} />}>
-        <QueryView query={run} loading={<Skeleton lines={widget.chart_type === 'kpi' ? 2 : 8} />}>
-          {(result) => <WidgetBody widget={widget} result={result} />}
-        </QueryView>
-      </ErrorBoundary>
+      {widget.chart_type === 'kpi' ? (
+        // A KPI beside a chart is stretched to the row's height; the value sits in the middle of it.
+        <div className="flex flex-1 flex-col justify-center">{body}</div>
+      ) : (
+        body
+      )}
     </section>
   );
 }

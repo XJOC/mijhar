@@ -1,0 +1,83 @@
+import { useMemo } from 'react';
+import { Link } from 'react-router';
+
+import type { Cell, SchemaRelation, SchemaTable } from '../../api/types';
+import { Button } from '../../components/Button';
+import { CellText, DataTable } from '../../components/DataTable';
+import { Skeleton } from '../../components/Skeleton';
+import { t } from '../../i18n';
+import { ExplorerQueryView } from './ExplorerQueryView';
+import { FilterBadge } from './FilterBadge';
+import { Pager } from './Pager';
+import { SearchBar } from './SearchBar';
+import { TableExport } from './TableExport';
+import { TableHeader } from './TableHeader';
+import { jumpPath, nextSort } from './tableState';
+import { useTableRows } from './useTableRows';
+import { useTableState } from './useTableState';
+
+/** The first relation of each column; a column in two foreign keys leads to the first. */
+function relationsByColumn(relations: SchemaRelation[]): Map<string, SchemaRelation> {
+  const byColumn = new Map<string, SchemaRelation>();
+  for (const relation of relations) {
+    if (!byColumn.has(relation.column)) {
+      byColumn.set(relation.column, relation);
+    }
+  }
+  return byColumn;
+}
+
+export function TableView({ projectId, table }: { projectId: number; table: SchemaTable }) {
+  const columns = useMemo(() => new Set(table.columns.map((column) => column.name)), [table.columns]);
+  const relations = useMemo(() => relationsByColumn(table.relations), [table.relations]);
+  const { state, update, jumpState, goBack } = useTableState(columns);
+  const rows = useTableRows(projectId, table.name, state);
+
+  function renderCell(column: string, cell: Cell) {
+    const relation = relations.get(column);
+    const to = relation === undefined ? null : jumpPath(projectId, relation, cell, state.perPage);
+    if (to === null) {
+      return <CellText cell={cell} />;
+    }
+    return (
+      <Link to={to} state={jumpState()} className="text-accent underline">
+        <CellText cell={cell} />
+      </Link>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      <TableHeader projectId={projectId} table={table}>
+        {goBack !== null && <Button onClick={goBack}>{t('explorer.back')}</Button>}
+        <TableExport projectId={projectId} table={table.name} state={state} />
+      </TableHeader>
+      {state.filter !== null && (
+        <FilterBadge filter={state.filter} onRemove={() => update({ ...state, page: 1, filter: null })} />
+      )}
+      <SearchBar
+        // Keyed by the applied search, so going back restarts the draft from the URL.
+        key={JSON.stringify(state.search)}
+        columns={table.columns.map((column) => column.name)}
+        applied={state.search}
+        onSearch={(search) => update({ ...state, page: 1, search })}
+      />
+      <Pager state={state} hasNext={rows.data?.hasNext ?? null} busy={rows.isFetching} onChange={update} />
+      <ExplorerQueryView
+        query={rows}
+        projectId={projectId}
+        loading={<Skeleton lines={10} />}
+        empty={{ when: (page) => page.result.rows.length === 0, message: t('explorer.no_rows') }}
+      >
+        {(page) => (
+          <DataTable
+            result={page.result}
+            sort={state.sort}
+            onSort={(column) => update({ ...state, page: 1, sort: nextSort(state.sort, column) })}
+            renderCell={renderCell}
+          />
+        )}
+      </ExplorerQueryView>
+    </div>
+  );
+}

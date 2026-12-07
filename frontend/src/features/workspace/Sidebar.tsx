@@ -8,14 +8,21 @@ import { ProjectTree } from './ProjectTree';
 import { useWorkspaceTree } from './useWorkspaceTree';
 
 interface SidebarProps {
+  id: string;
   user: Me;
+  /** Only matters below `md`, where the sidebar is hidden until the menu button opens it. */
+  open: boolean;
 }
 
-export function Sidebar({ user }: SidebarProps) {
+export function Sidebar({ id, user, open }: SidebarProps) {
   const tree = useWorkspaceTree();
+  const narrow = open ? 'fixed inset-y-0 start-0 z-30 flex' : 'hidden';
 
   return (
-    <aside className="flex w-64 shrink-0 flex-col border-e border-border bg-surface-raised">
+    <aside
+      id={id}
+      className={`${narrow} w-64 shrink-0 flex-col border-e border-border bg-surface-raised md:static md:z-auto md:flex`}
+    >
       <div className="px-4 py-4 text-xl font-semibold">{t('app.name')}</div>
       <nav aria-label={t('workspace.nav')} className="flex-1 overflow-y-auto px-2 pb-4">
         <QueryView

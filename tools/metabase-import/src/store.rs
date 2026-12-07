@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 
 use bi_store::StoreError;
-use bi_store::repos::{dashboards, folders, projects, widgets};
+use bi_store::repos::{dashboards, folders, projects};
 use sqlx::SqlitePool;
 
 use crate::classify::{Target, Targets};
@@ -23,17 +23,18 @@ pub(crate) async fn targets(
     pool: &SqlitePool,
     maps: &[(i64, String)],
 ) -> Result<Targets, StoreStepError> {
-    let projects = projects::list(pool).await?;
     let mut targets = Targets::new();
     for (database, slug) in maps {
-        let project = projects
-            .iter()
-            .find(|p| &p.slug == slug)
-            .ok_or_else(|| StoreStepError::UnknownProject(slug.clone()))?;
+        let project = projects::get_by_slug(pool, slug)
+            .await
+            .map_err(|err| match err {
+                StoreError::NotFound => StoreStepError::UnknownProject(slug.clone()),
+                other => StoreStepError::Store(other),
+            })?;
         let target = Target {
             project_id: project.id,
-            slug: project.slug.clone(),
-            db_name: project.db_name.clone(),
+            slug: project.slug,
+            db_name: project.db_name,
         };
         targets.insert(*database, target);
     }
@@ -95,22 +96,13 @@ async fn folder_id(
     Ok(folder.id)
 }
 
-/// `bi-store` has no transactions, so a dashboard whose widget fails is
-/// deleted again (its widgets go with it). Otherwise the next run would
-/// find the title and skip a half-written dashboard.
+/// One transaction per dashboard: a failing widget leaves nothing behind,
+/// so the next run does not find the title and skip a half-written dashboard.
 async fn write_dashboard(
     pool: &SqlitePool,
     folder_id: i64,
     planned: &PlannedDashboard,
 ) -> Result<(), StoreError> {
-    let dashboard = dashboards::create(pool, folder_id, &planned.input).await?;
-    for widget in &planned.widgets {
-        if let Err(err) = widgets::create(pool, dashboard.id, widget).await {
-            if let Err(cleanup) = dashboards::delete(pool, dashboard.id).await {
-                tracing::error!(error = %cleanup, dashboard = dashboard.id, "could not remove a half-written dashboard");
-            }
-            return Err(err);
-        }
-    }
+    dashboards::create_with_widgets(pool, folder_id, &planned.input, &planned.widgets).await?;
     Ok(())
 }
