@@ -88,12 +88,24 @@ pub struct UserPermissions {
     pub folders: Vec<FolderPermission>,
 }
 
+/// How a dashboard sets its widgets apart: `Seamed` lets them touch with a
+/// thin line between them, `Spaced` gives each a gap and its own frame.
+/// Matches the `CHECK` on `dashboards.layout`. Serde names match the API.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type, Serialize, Deserialize)]
+#[sqlx(rename_all = "lowercase")]
+#[serde(rename_all = "lowercase")]
+pub enum Layout {
+    Seamed,
+    Spaced,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Dashboard {
     pub id: i64,
     pub folder_id: i64,
     pub title: String,
     pub description: String,
+    pub layout: Layout,
     pub filters: Vec<DashboardFilter>,
     pub created_at: NaiveDateTime,
     pub updated_at: NaiveDateTime,
@@ -106,6 +118,7 @@ pub(crate) struct DashboardRow {
     folder_id: i64,
     title: String,
     description: String,
+    layout: Layout,
     filters_json: String,
     created_at: NaiveDateTime,
     updated_at: NaiveDateTime,
@@ -120,6 +133,7 @@ impl TryFrom<DashboardRow> for Dashboard {
             folder_id: row.folder_id,
             title: row.title,
             description: row.description,
+            layout: row.layout,
             filters: json_fields::decode(&row.filters_json)?,
             created_at: row.created_at,
             updated_at: row.updated_at,
@@ -158,6 +172,7 @@ pub struct Widget {
     pub visual_config: VisualConfig,
     pub position: i64,
     pub width: i64,
+    pub height: i64,
     pub created_at: NaiveDateTime,
     pub updated_at: NaiveDateTime,
 }
@@ -173,6 +188,7 @@ pub(crate) struct WidgetRow {
     visual_config_json: String,
     position: i64,
     width: i64,
+    height: i64,
     created_at: NaiveDateTime,
     updated_at: NaiveDateTime,
 }
@@ -190,6 +206,7 @@ impl TryFrom<WidgetRow> for Widget {
             visual_config: json_fields::decode(&row.visual_config_json)?,
             position: row.position,
             width: row.width,
+            height: row.height,
             created_at: row.created_at,
             updated_at: row.updated_at,
         })

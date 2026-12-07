@@ -17,6 +17,8 @@ fn input(title: &str, position: i64) -> WidgetInput {
         },
         position,
         width: 2,
+        // Not the column default, so an insert that leaves it out shows.
+        height: 3,
     }
 }
 
@@ -47,6 +49,7 @@ async fn visual_config_round_trip_and_project_ids() {
         .unwrap();
     assert_eq!(created.visual_config, input("W", 0).visual_config);
     assert_eq!(created.chart_type, ChartType::Bar);
+    assert_eq!(created.height, 3);
 
     let found = widgets::get(&pool, created.id).await.unwrap();
     assert_eq!(found.widget, created);
@@ -60,11 +63,13 @@ async fn visual_config_round_trip_and_project_ids() {
         y: vec!["a".to_owned(), "b".to_owned()],
     };
     changed.width = 4;
+    changed.height = 1;
     let updated = widgets::update(&pool, created.id, &changed).await.unwrap();
     assert_eq!(updated.title, "W2");
     assert_eq!(updated.chart_type, ChartType::Kpi);
     assert_eq!(updated.visual_config, changed.visual_config);
     assert_eq!(updated.width, 4);
+    assert_eq!(updated.height, 1);
     assert_eq!(
         widgets::get(&pool, created.id).await.unwrap().widget,
         updated

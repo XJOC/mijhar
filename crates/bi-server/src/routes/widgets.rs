@@ -18,6 +18,7 @@ use crate::error::AppError;
 use crate::query::cache::Owner;
 use crate::query::filters::{self, FilterValues};
 use crate::query::log::RunContext;
+use crate::query::slot::hold;
 use crate::query::{self, json_response};
 use crate::rbac;
 use crate::routes::input::{JsonBody, PathParams};
@@ -39,11 +40,12 @@ pub async fn run(
     if let Some(chunks) = state.cache.get(id, &body.filters) {
         return Ok(json_response(chunks));
     }
+    let slot = state.slots.take().await?;
     let output = target
         .execute(&state, &user, &body.filters, Format::Json)
         .await?;
     let chunks = state.cache.keep(target.owner(), body.filters, output);
-    Ok(json_response(chunks))
+    Ok(hold(json_response(chunks), slot))
 }
 
 /// Never cached: an export is a deliberate fresh read.
@@ -54,10 +56,11 @@ pub async fn export(
     JsonBody(body): JsonBody<RunBody>,
 ) -> Result<Response, AppError> {
     let target = Target::open(&state, &user, id).await?;
+    let slot = state.slots.take().await?;
     let output = target
         .execute(&state, &user, &body.filters, Format::Csv)
         .await?;
-    csv_response(id, output)
+    Ok(hold(csv_response(id, output)?, slot))
 }
 
 /// A widget the user may run, with what running it needs.
@@ -420,7 +423,7 @@ mod tests {
         prefill(&state, project, widget, "a");
         let edit = json!({
             "title": "Query", "chart_type": "table", "sql_query": "SELECT 2",
-            "visual_config": { "x": null, "y": [] }, "position": 0, "width": 2
+            "visual_config": { "x": null, "y": [] }, "position": 0, "width": 2, "height": 2
         });
         let uri = format!("/api/v1/admin/widgets/{widget}");
         let sent = call(&state, Method::PUT, &uri, &cookie, Some(edit))

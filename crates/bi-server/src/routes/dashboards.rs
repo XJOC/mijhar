@@ -97,6 +97,7 @@ mod tests {
         assert_eq!(sent.status, StatusCode::OK);
         assert_eq!(sent.body["title"], json!("Revenue"));
         assert_eq!(sent.body["folder_id"], json!(a));
+        assert_eq!(sent.body["layout"], json!("seamed"));
         let widgets = sent.body["widgets"].as_array().unwrap();
         let titles: Vec<_> = widgets.iter().map(|w| w["title"].clone()).collect();
         assert_eq!(titles, [json!("first"), json!("second"), json!("third")]);
@@ -107,6 +108,7 @@ mod tests {
             [
                 "chart_type",
                 "dashboard_id",
+                "height",
                 "id",
                 "position",
                 "title",
@@ -114,6 +116,53 @@ mod tests {
                 "width"
             ]
         );
+    }
+
+    #[tokio::test]
+    async fn layout_and_height_read_back_as_written() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        let (_me, cookie) = signed_in(&state.pool, "a@x.com", Role::Admin, 3600)
+            .await
+            .unwrap();
+        let project = fixtures::project(&state.pool, "alpha", true).await;
+        let folder = fixtures::folder(&state.pool, project.id, "A", 0).await;
+        let dashboard = json!({
+            "folder_id": folder.id, "title": "Revenue", "description": "", "layout": "spaced",
+            "filters": []
+        });
+        let sent = call(
+            &state,
+            Method::POST,
+            "/api/v1/admin/dashboards",
+            &cookie,
+            Some(dashboard),
+        )
+        .await
+        .unwrap();
+        assert_eq!(sent.status, StatusCode::CREATED);
+        let id = sent.body["id"].as_i64().unwrap();
+        let widget = json!({
+            "dashboard_id": id, "title": "Orders", "chart_type": "table", "sql_query": "SELECT 1",
+            "visual_config": { "x": null, "y": [] }, "position": 0, "width": 4, "height": 3
+        });
+        let sent = call(
+            &state,
+            Method::POST,
+            "/api/v1/admin/widgets",
+            &cookie,
+            Some(widget),
+        )
+        .await
+        .unwrap();
+        assert_eq!(sent.status, StatusCode::CREATED);
+
+        let uri = format!("/api/v1/dashboards/{id}");
+        let sent = call(&state, Method::GET, &uri, &cookie, None)
+            .await
+            .unwrap();
+        assert_eq!(sent.status, StatusCode::OK);
+        assert_eq!(sent.body["layout"], json!("spaced"));
+        assert_eq!(sent.body["widgets"][0]["height"], json!(3));
     }
 
     #[tokio::test]

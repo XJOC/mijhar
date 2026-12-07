@@ -1,5 +1,7 @@
 //! Periodic deletes from section 6: expired sessions and query logs older
-//! than 90 days. Runs at startup, then every hour.
+//! than 90 days, at startup and then every hour. And expired results leave
+//! the result cache every few seconds, so a quiet server gives back what a
+//! busy minute kept.
 
 use std::time::Duration;
 
@@ -7,7 +9,12 @@ use bi_store::repos::cleanup;
 use sqlx::SqlitePool;
 use tokio::time::MissedTickBehavior;
 
+use crate::query::cache::ResultCache;
+
 const INTERVAL: Duration = Duration::from_secs(3600);
+/// Well under the cache's 60-second lifetime, so an entry is freed soon
+/// after it expires.
+const CACHE_INTERVAL: Duration = Duration::from_secs(10);
 
 /// A task on the existing runtime, not a thread of its own.
 pub fn spawn(pool: SqlitePool) {
@@ -18,6 +25,18 @@ pub fn spawn(pool: SqlitePool) {
             // The first tick completes at once, so the first run is at startup.
             ticker.tick().await;
             run_once(&pool).await;
+        }
+    });
+}
+
+/// A task on the existing runtime, like `spawn`.
+pub fn spawn_cache_sweep(cache: ResultCache) {
+    tokio::spawn(async move {
+        let mut ticker = tokio::time::interval(CACHE_INTERVAL);
+        ticker.set_missed_tick_behavior(MissedTickBehavior::Delay);
+        loop {
+            ticker.tick().await;
+            cache.sweep();
         }
     });
 }

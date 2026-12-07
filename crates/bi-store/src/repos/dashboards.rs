@@ -4,7 +4,7 @@ use sqlx::{SqliteExecutor, SqlitePool};
 
 use crate::error::StoreError;
 use crate::json_fields::{self, DashboardFilter};
-use crate::models::{Dashboard, DashboardRow, DashboardSummary};
+use crate::models::{Dashboard, DashboardRow, DashboardSummary, Layout};
 use crate::repos::widgets::WidgetInput;
 
 /// The editable fields of a dashboard, for both create and update.
@@ -12,6 +12,7 @@ use crate::repos::widgets::WidgetInput;
 pub struct DashboardInput {
     pub title: String,
     pub description: String,
+    pub layout: Layout,
     pub filters: Vec<DashboardFilter>,
 }
 
@@ -39,7 +40,7 @@ pub async fn create_with_widgets(
     for widget in widgets {
         sqlx::query(
             "INSERT INTO widgets (dashboard_id, title, chart_type, sql_query, \
-             visual_config_json, position, width) VALUES (?, ?, ?, ?, ?, ?, ?)",
+             visual_config_json, position, width, height) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
         )
         .bind(dashboard.id)
         .bind(&widget.title)
@@ -48,6 +49,7 @@ pub async fn create_with_widgets(
         .bind(json_fields::encode(&widget.visual_config)?)
         .bind(widget.position)
         .bind(widget.width)
+        .bind(widget.height)
         .execute(&mut *tx)
         .await?;
     }
@@ -62,12 +64,13 @@ async fn insert<'e>(
 ) -> Result<DashboardRow, StoreError> {
     let filters = filters_json(&input.filters)?;
     let row = sqlx::query_as(
-        "INSERT INTO dashboards (folder_id, title, description, filters_json) \
-         VALUES (?, ?, ?, ?) RETURNING *",
+        "INSERT INTO dashboards (folder_id, title, description, layout, filters_json) \
+         VALUES (?, ?, ?, ?, ?) RETURNING *",
     )
     .bind(folder_id)
     .bind(&input.title)
     .bind(&input.description)
+    .bind(input.layout)
     .bind(filters)
     .fetch_one(executor)
     .await?;
@@ -82,11 +85,12 @@ pub async fn update(
 ) -> Result<Dashboard, StoreError> {
     let filters = filters_json(&input.filters)?;
     let row: Option<DashboardRow> = sqlx::query_as(
-        "UPDATE dashboards SET title = ?, description = ?, filters_json = ?, \
+        "UPDATE dashboards SET title = ?, description = ?, layout = ?, filters_json = ?, \
          updated_at = datetime('now') WHERE id = ? RETURNING *",
     )
     .bind(&input.title)
     .bind(&input.description)
+    .bind(input.layout)
     .bind(filters)
     .bind(id)
     .fetch_optional(pool)

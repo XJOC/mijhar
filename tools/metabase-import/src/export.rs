@@ -143,6 +143,8 @@ pub(crate) struct DashCard {
     pub(crate) col: i64,
     #[serde(default, alias = "sizeX")]
     pub(crate) size_x: i64,
+    #[serde(default, alias = "sizeY")]
+    pub(crate) size_y: i64,
     pub(crate) dashboard_tab_id: Option<i64>,
     #[serde(default)]
     pub(crate) parameter_mappings: Vec<Mapping>,
@@ -291,13 +293,14 @@ mod tests {
     }
 
     #[test]
-    fn older_dashboards_read_ordered_cards_and_size_x() {
+    fn older_dashboards_read_ordered_cards_and_sizes() {
         let dashboard: Dashboard = serde_json::from_value(json!({
             "id": 1, "name": "d",
-            "ordered_cards": [{"card_id": 3, "row": 0, "col": 0, "sizeX": 6}]
+            "ordered_cards": [{"card_id": 3, "row": 0, "col": 0, "sizeX": 6, "sizeY": 5}]
         }))
         .unwrap();
         assert_eq!(dashboard.dashcards[0].size_x, 6);
+        assert_eq!(dashboard.dashcards[0].size_y, 5);
     }
 
     #[test]

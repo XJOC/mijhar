@@ -14,6 +14,7 @@ use crate::auth::AdminUser;
 use crate::error::AppError;
 use crate::query::filters::{self, FilterValues};
 use crate::query::log::RunContext;
+use crate::query::slot::hold;
 use crate::query::{self, json_response};
 use crate::routes::input::{JsonBody, PathParams, require};
 use crate::state::AppState;
@@ -47,9 +48,10 @@ pub async fn preview(
         widget_id: None,
         source: QuerySource::Editor,
     };
+    let slot = state.slots.take().await?;
     let output = query::run_logged(&state, &source, &query, run).await?;
     let chunks = output.chunks.into_iter().map(Into::into).collect();
-    Ok(json_response(chunks))
+    Ok(hold(json_response(chunks), slot))
 }
 
 #[cfg(test)]

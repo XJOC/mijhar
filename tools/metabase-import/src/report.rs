@@ -191,6 +191,7 @@ fn card_reason(reason: &Skip) -> String {
 
 #[cfg(test)]
 mod tests {
+    use bi_store::models::Layout;
     use bi_store::repos::dashboards::DashboardInput;
 
     use super::*;
@@ -209,6 +210,7 @@ mod tests {
             input: DashboardInput {
                 title: "Sales".to_owned(),
                 description: String::new(),
+                layout: Layout::Seamed,
                 filters: Vec::new(),
             },
             widgets: Vec::new(),

@@ -85,6 +85,7 @@ async fn deleting_the_widget_keeps_the_row() {
             visual_config: VisualConfig { x: None, y: vec![] },
             position: 0,
             width: 2,
+            height: 2,
         },
     )
     .await

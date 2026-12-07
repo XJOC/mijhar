@@ -19,6 +19,7 @@ use bi_store::repos::{permissions, projects};
 use crate::auth::CurrentUser;
 use crate::error::AppError;
 use crate::query::log::RunContext;
+use crate::query::slot::hold;
 use crate::query::{self, json_response};
 use crate::rbac;
 use crate::routes::input::{PathParams, QueryParams};
@@ -51,6 +52,7 @@ pub async fn rows(
     let source = browsable_source(&state, &user, id).await?;
     let query = params.query(&table)?;
     let page = params.page()?;
+    let slot = state.slots.take().await?;
     let page = explorer::browse(&state.sources, &state.limiter, &source, &query, page).await;
     let has_next = page.has_next;
     let run = run_context(&user, &source, QuerySource::Explorer);
@@ -58,7 +60,7 @@ pub async fn rows(
     let mut response = json_response(output.chunks.into_iter().map(Into::into).collect());
     let has_next = HeaderValue::from_static(if has_next { "true" } else { "false" });
     response.headers_mut().insert(HAS_NEXT, has_next);
-    Ok(response)
+    Ok(hold(response, slot))
 }
 
 /// The whole table with the same sort, search and filter as a page, cut at
@@ -72,10 +74,14 @@ pub async fn export(
 ) -> Result<Response, AppError> {
     let source = browsable_source(&state, &user, id).await?;
     let query = params.query(&table)?;
+    let slot = state.slots.take().await?;
     let execution = explorer::export(&state.sources, &state.limiter, &source, &query).await;
     let run = run_context(&user, &source, QuerySource::Export);
     let output = query::logged(&state, run, execution).await?;
-    query::csv_response(&disposition(&table), output)
+    Ok(hold(
+        query::csv_response(&disposition(&table), output)?,
+        slot,
+    ))
 }
 
 /// RFC 6266 `filename*`: a table name may hold any character, so every byte

@@ -2,7 +2,7 @@ mod common;
 
 use bi_store::StoreError;
 use bi_store::json_fields::{DashboardFilter, FilterKind, VisualConfig};
-use bi_store::models::{ChartType, Widget};
+use bi_store::models::{ChartType, Layout, Widget};
 use bi_store::repos::dashboards::{self, DashboardInput};
 use bi_store::repos::widgets::{self, WidgetInput};
 use sqlx::SqlitePool;
@@ -21,6 +21,7 @@ fn input(title: &str, filters: Vec<DashboardFilter>) -> DashboardInput {
     DashboardInput {
         title: title.to_owned(),
         description: String::new(),
+        layout: Layout::Seamed,
         filters,
     }
 }
@@ -54,6 +55,23 @@ async fn filters_round_trip() {
     assert_eq!(updated.title, "Sales 2");
     assert_eq!(updated.description, "monthly");
     assert_eq!(updated.filters, changed.filters);
+    assert_eq!(dashboards::get(&pool, created.id).await.unwrap(), updated);
+}
+
+#[tokio::test]
+async fn layout_round_trip() {
+    let (_dir, pool) = common::fresh_db().await.unwrap();
+    let folder = folder_id(&pool).await.unwrap();
+    let mut spaced = input("D", vec![]);
+    spaced.layout = Layout::Spaced;
+    let created = dashboards::create(&pool, folder, &spaced).await.unwrap();
+    assert_eq!(created.layout, Layout::Spaced);
+    assert_eq!(dashboards::get(&pool, created.id).await.unwrap(), created);
+
+    let updated = dashboards::update(&pool, created.id, &input("D", vec![]))
+        .await
+        .unwrap();
+    assert_eq!(updated.layout, Layout::Seamed);
     assert_eq!(dashboards::get(&pool, created.id).await.unwrap(), updated);
 }
 
@@ -176,11 +194,13 @@ fn widget(title: &str, position: i64, width: i64) -> WidgetInput {
         },
         position,
         width,
+        // Not the column default, so an insert that leaves it out shows.
+        height: 3,
     }
 }
 
 /// What a widget holds apart from its ids and timestamps.
-fn content(w: &Widget) -> (String, ChartType, String, VisualConfig, i64, i64) {
+fn content(w: &Widget) -> (String, ChartType, String, VisualConfig, i64, i64, i64) {
     let config = w.visual_config.clone();
     (
         w.title.clone(),
@@ -189,6 +209,7 @@ fn content(w: &Widget) -> (String, ChartType, String, VisualConfig, i64, i64) {
         config,
         w.position,
         w.width,
+        w.height,
     )
 }
 
