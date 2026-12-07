@@ -1,3 +1,7 @@
+import type { SQLNamespace } from '@codemirror/lang-sql';
+
+import type { Schema } from '../../api/types';
+
 /** Characters of a name being typed after `{{`; the template trims spaces around it. */
 const NAME_CHAR = /[^{}\s]/;
 
@@ -27,4 +31,17 @@ export function variableCompletion(before: string, names: readonly string[]): Va
   }
   const typed = before.slice(from);
   return { from, names: names.filter((name) => name.startsWith(typed)) };
+}
+
+/**
+ * The project's tables and their columns in the shape lang-sql completes
+ * from. Each column carries its type as a hint beside the name.
+ */
+export function schemaNamespace(schema: Schema): SQLNamespace {
+  return Object.fromEntries(
+    schema.tables.map((table) => [
+      table.name,
+      table.columns.map((column) => ({ label: column.name, type: 'property', detail: column.type })),
+    ]),
+  );
 }

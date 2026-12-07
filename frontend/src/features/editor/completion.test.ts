@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { variableCompletion } from './completion';
+import type { Schema } from '../../api/types';
+import { schemaNamespace, variableCompletion } from './completion';
 
 const names = ['city', 'category', 'from'];
 
@@ -27,5 +28,35 @@ describe('variableCompletion', () => {
 
   it('returns an empty list when no name matches', () => {
     expect(variableCompletion('{{zz', names)).toEqual({ from: 2, names: [] });
+  });
+});
+
+describe('schemaNamespace', () => {
+  it('maps each table to its columns, with the type as a hint', () => {
+    const schema: Schema = {
+      tables: [
+        {
+          name: 'orders',
+          approx_rows: 100,
+          columns: [
+            { name: 'id', type: 'int', primary_key: true },
+            { name: 'note', type: 'varchar', primary_key: false },
+          ],
+          relations: [],
+        },
+        { name: 'مدن', approx_rows: null, columns: [{ name: 'name', type: 'text', primary_key: false }], relations: [] },
+      ],
+    };
+    expect(schemaNamespace(schema)).toEqual({
+      orders: [
+        { label: 'id', type: 'property', detail: 'int' },
+        { label: 'note', type: 'property', detail: 'varchar' },
+      ],
+      مدن: [{ label: 'name', type: 'property', detail: 'text' }],
+    });
+  });
+
+  it('gives no tables for an empty database', () => {
+    expect(schemaNamespace({ tables: [] })).toEqual({});
   });
 });

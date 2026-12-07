@@ -1,6 +1,6 @@
-import { autocompletion, type CompletionSource } from '@codemirror/autocomplete';
+import { autocompletion, type CompletionContext, type CompletionSource } from '@codemirror/autocomplete';
 import { history, defaultKeymap, historyKeymap } from '@codemirror/commands';
-import { MySQL, sql } from '@codemirror/lang-sql';
+import { keywordCompletionSource, MySQL, schemaCompletionSource, sql } from '@codemirror/lang-sql';
 import { bracketMatching, defaultHighlightStyle, HighlightStyle, syntaxHighlighting } from '@codemirror/language';
 import type { Extension } from '@codemirror/state';
 import {
@@ -16,7 +16,8 @@ import {
   type ViewUpdate,
 } from '@codemirror/view';
 
-import { variableCompletion } from './completion';
+import type { Schema } from '../../api/types';
+import { schemaNamespace, variableCompletion } from './completion';
 
 // The default style's tag groups are kept and its colours swapped for tokens,
 // because naming tags directly needs @lezer/highlight, a package outside the
@@ -58,21 +59,47 @@ const templateMarks = ViewPlugin.fromClass(
   { decorations: (plugin) => plugin.decorations },
 );
 
-// Filter names after `{{`. Keywords come from lang-sql itself. Table and
-// column names wait for a schema shape in PROJECT_PLAN.md section 8.
+/** Where the cursor sits inside an open `{{`, with the filter names that fit; null outside one. */
+function variableAt(context: CompletionContext, names: readonly string[]) {
+  const line = context.state.doc.lineAt(context.pos);
+  const found = variableCompletion(line.text.slice(0, context.pos - line.from), names);
+  return found === null ? null : { ...found, from: line.from + found.from };
+}
+
 function filterNameSource(filterNames: () => readonly string[]): CompletionSource {
   return (context) => {
-    const line = context.state.doc.lineAt(context.pos);
-    const found = variableCompletion(line.text.slice(0, context.pos - line.from), filterNames());
+    const found = variableAt(context, filterNames());
     if (found === null) {
       return null;
     }
     const closed = context.state.sliceDoc(context.pos, context.pos + 2) === '}}';
     return {
-      from: line.from + found.from,
+      from: found.from,
       options: found.names.map((name) => ({ label: name, type: 'variable', apply: closed ? name : `${name}}}` })),
       validFor: /^[^{}\s]*$/,
     };
+  };
+}
+
+// Inside `{{` only a filter name is valid, so keywords and tables stay out of the list there.
+function outsideVariables(source: CompletionSource): CompletionSource {
+  return (context) => (variableAt(context, []) === null ? source(context) : null);
+}
+
+// lang-sql builds its lookup tables once per schema, so the source is rebuilt
+// only when a new schema object arrives. Without a schema (still loading, or
+// the catalog is out of reach) only keywords and filter names are offered.
+function tableSource(schema: () => Schema | undefined): CompletionSource {
+  let built: { from: Schema; source: CompletionSource } | null = null;
+  return (context) => {
+    const current = schema();
+    if (current === undefined) {
+      return null;
+    }
+    if (built?.from !== current) {
+      built = { from: current, source: schemaCompletionSource({ dialect: MySQL, schema: schemaNamespace(current) }) };
+    }
+    return built.source(context);
   };
 }
 
@@ -102,11 +129,14 @@ const editorTheme = EditorView.theme({
   },
 });
 
-/**
- * Everything the SQL editor needs except the document and the change listener.
- * `filterNames` is read on each completion, so the editor is not rebuilt when they change.
- */
-export function sqlEditorExtensions(labelId: string, filterNames: () => readonly string[]): Extension[] {
+/** Read on each completion, so the editor is not rebuilt when they change. */
+export interface CompletionData {
+  filterNames: () => readonly string[];
+  schema: () => Schema | undefined;
+}
+
+/** Everything the SQL editor needs except the document and the change listener. */
+export function sqlEditorExtensions(labelId: string, data: CompletionData): Extension[] {
   return [
     lineNumbers(),
     history(),
@@ -117,8 +147,14 @@ export function sqlEditorExtensions(labelId: string, filterNames: () => readonly
     // Tab stays a focus move, so keyboard users can leave the editor.
     keymap.of([...defaultKeymap, ...historyKeymap]),
     sql({ dialect: MySQL, upperCaseKeywords: true }),
-    MySQL.language.data.of({ autocomplete: filterNameSource(filterNames) }),
-    autocompletion(),
+    // The override replaces lang-sql's own sources, so each is listed here.
+    autocompletion({
+      override: [
+        filterNameSource(data.filterNames),
+        outsideVariables(keywordCompletionSource(MySQL, true)),
+        outsideVariables(tableSource(data.schema)),
+      ],
+    }),
     syntaxHighlighting(sqlHighlight),
     templateMarks,
     editorTheme,
