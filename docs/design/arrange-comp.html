@@ -66,6 +66,8 @@ kbd { font: 400 12px/1.5 var(--font-mono); padding: 0 5px; border: 1px solid var
 .crumbs a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 .title-row { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 20px; margin-top: 6px; }
 h1 { font-size: calc(22px * var(--fs)); font-weight: 600; line-height: 1.35; text-wrap: balance; }
+.h1-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.tag { display: inline-flex; align-items: center; height: 22px; padding-inline: 8px; border: 1px solid var(--seam-strong); border-radius: var(--r); font-size: calc(12px * var(--fs)); color: var(--muted); }
 .mode { display: none; margin-inline-start: 10px; font-size: calc(13px * var(--fs)); font-weight: 400; color: var(--muted); }
 .arranging .mode { display: inline; }
 .actions { display: flex; align-items: center; gap: 8px; }
@@ -296,7 +298,7 @@ td .num.muted { color: var(--muted); }
   <main class="main" id="main">
     <nav class="crumbs" aria-label="المسار"><a href="#">المتجر الإلكتروني</a><svg class="ic" viewBox="0 0 24 24" style="width:12px;height:12px"><path d="M15 6l-6 6 6 6"/></svg><a href="#">المبيعات</a></nav>
     <div class="title-row">
-      <h1>مبيعات الشهر<span class="mode">ترتيب البطاقات</span></h1>
+      <div class="h1-row"><h1>مبيعات الشهر<span class="mode">ترتيب البطاقات</span></h1><span class="tag">بيانات تجريبية</span></div>
       <div class="actions view-only">
         <span class="note ok" id="flash" role="status"></span>
         <button class="btn"><svg class="ic" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>نسخ الرابط مع الفلاتر</button>
@@ -618,7 +620,6 @@ function renderChrome() {
   $('note').textContent = note; $('noteP').textContent = note;
   document.querySelectorAll('#save, [data-act="save"]').forEach((b) => { b.setAttribute('aria-disabled', String(n === 0 || saving)); b.classList.toggle('primary', n > 0 && !saving); b.textContent = saving ? 'جارٍ الحفظ' : 'حفظ الترتيب'; });
   document.querySelectorAll('#undo, [data-act="undo"]').forEach((b) => b.setAttribute('aria-disabled', String(!S.history.length || saving)));
-  $('enter').setAttribute('aria-disabled', String(!S.cards.length));
   $('flash').textContent = S.flash;
   const ban = $('banner');
   ban.classList.toggle('on', S.save === 'failed' || S.save === 'conflict');
