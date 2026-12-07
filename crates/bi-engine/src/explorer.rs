@@ -8,6 +8,7 @@ use crate::EngineError;
 use crate::executor;
 use crate::limits::QueryLimiter;
 use crate::source::{ProjectSource, Sources};
+use crate::template::{BindValue, Rendered};
 
 /// The project's tables and views, sorted by name.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -77,4 +78,458 @@ pub async fn schema(
 ) -> Result<Arc<Catalog>, EngineError> {
     let _slot = limiter.acquire().await?;
     sources.catalog(project, executor::deadline(project)).await
+}
+
+/// Largest page the explorer serves.
+pub const MAX_PAGE_SIZE: u64 = 200;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SortDirection {
+    Asc,
+    Desc,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Sort<'a> {
+    pub column: &'a str,
+    pub direction: SortDirection,
+}
+
+/// Rows whose `column` holds `text` anywhere, matched literally. An empty
+/// `text` means no search.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Search<'a> {
+    pub column: &'a str,
+    pub text: &'a str,
+}
+
+/// Rows whose `column` equals `value` exactly: a jump along a relation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Filter<'a> {
+    pub column: &'a str,
+    pub value: &'a str,
+}
+
+/// What to show of one table, the same for a page and for an export.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TableQuery<'a> {
+    pub table: &'a str,
+    pub sort: Option<Sort<'a>>,
+    pub search: Option<Search<'a>>,
+    pub filter: Option<Filter<'a>>,
+}
+
+/// `number` starts at 1; `size` is at most `MAX_PAGE_SIZE`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PageRequest {
+    pub number: u64,
+    pub size: u64,
+}
+
+/// The query for one page. It asks for one row more than the page holds:
+/// that row only says whether another page exists.
+pub(crate) fn page_sql(
+    catalog: &Catalog,
+    query: &TableQuery<'_>,
+    page: PageRequest,
+) -> Result<Rendered, EngineError> {
+    if page.number == 0 || page.size == 0 || page.size > MAX_PAGE_SIZE {
+        return Err(EngineError::ExplorerInvalidPage);
+    }
+    let offset = (page.number - 1)
+        .checked_mul(page.size)
+        .ok_or(EngineError::ExplorerInvalidPage)?;
+    build(catalog, query, page.size + 1, Some(offset))
+}
+
+/// The query for an export. One row past `max_rows` lets the read mark the
+/// export truncated, and the server stops right after it.
+pub(crate) fn export_sql(
+    catalog: &Catalog,
+    query: &TableQuery<'_>,
+    max_rows: u64,
+) -> Result<Rendered, EngineError> {
+    build(catalog, query, max_rows.saturating_add(1), None)
+}
+
+fn build(
+    catalog: &Catalog,
+    query: &TableQuery<'_>,
+    limit: u64,
+    offset: Option<u64>,
+) -> Result<Rendered, EngineError> {
+    let table = catalog
+        .table(query.table)
+        .ok_or(EngineError::ExplorerUnknownTable)?;
+    let mut sql = format!("SELECT * FROM {}", quote(&table.name));
+    let mut binds = Vec::new();
+    let mut keyword = " WHERE ";
+    if let Some(search) = query.search.filter(|search| !search.text.is_empty()) {
+        let column = column(table, search.column)?;
+        // `!` and not the default `\`, whose meaning depends on the
+        // server's sql_mode.
+        sql.push_str(&format!("{keyword}{} LIKE ? ESCAPE '!'", quote(column)));
+        binds.push(BindValue::Text(format!("%{}%", escape_like(search.text))));
+        keyword = " AND ";
+    }
+    if let Some(filter) = query.filter {
+        let column = column(table, filter.column)?;
+        sql.push_str(&format!("{keyword}{} = ?", quote(column)));
+        binds.push(BindValue::Text(filter.value.to_owned()));
+    }
+    order_by(&mut sql, table, query.sort)?;
+    sql.push_str(" LIMIT ?");
+    binds.push(BindValue::Int(i64::try_from(limit).unwrap_or(i64::MAX)));
+    if let Some(offset) = offset {
+        sql.push_str(" OFFSET ?");
+        let offset = i64::try_from(offset).map_err(|_| EngineError::ExplorerInvalidPage)?;
+        binds.push(BindValue::Int(offset));
+    }
+    Ok(Rendered { sql, binds })
+}
+
+/// The user's column first, then the primary key, so rows with equal values
+/// keep their place and no row moves between pages. A table without a
+/// primary key and without a sort has no fixed order.
+fn order_by(sql: &mut String, table: &Table, sort: Option<Sort<'_>>) -> Result<(), EngineError> {
+    let mut separator = " ORDER BY ";
+    let mut sorted = None;
+    if let Some(sort) = sort {
+        let column = column(table, sort.column)?;
+        let direction = match sort.direction {
+            SortDirection::Asc => "ASC",
+            SortDirection::Desc => "DESC",
+        };
+        sql.push_str(&format!("{separator}{} {direction}", quote(column)));
+        separator = ", ";
+        sorted = Some(column);
+    }
+    for key in table.columns.iter().filter(|column| column.primary_key) {
+        if sorted != Some(key.name.as_str()) {
+            sql.push_str(&format!("{separator}{} ASC", quote(&key.name)));
+            separator = ", ";
+        }
+    }
+    Ok(())
+}
+
+/// Exact, case-sensitive match against the catalog.
+fn column<'t>(table: &'t Table, name: &str) -> Result<&'t str, EngineError> {
+    table
+        .columns
+        .iter()
+        .find(|column| column.name == name)
+        .map(|column| column.name.as_str())
+        .ok_or(EngineError::ExplorerUnknownColumn)
+}
+
+/// A MySQL identifier: in backticks, with every backtick doubled.
+fn quote(name: &str) -> String {
+    format!("`{}`", name.replace('`', "``"))
+}
+
+/// Makes `%`, `_` and the escape character itself match literally.
+fn escape_like(text: &str) -> String {
+    let mut escaped = String::with_capacity(text.len());
+    for ch in text.chars() {
+        if matches!(ch, '!' | '%' | '_') {
+            escaped.push('!');
+        }
+        escaped.push(ch);
+    }
+    escaped
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn column(name: &str, primary_key: bool) -> Column {
+        Column {
+            name: name.to_owned(),
+            data_type: "int".to_owned(),
+            nullable: !primary_key,
+            primary_key,
+        }
+    }
+
+    fn table(name: &str, columns: Vec<Column>) -> Table {
+        Table {
+            name: name.to_owned(),
+            view: false,
+            approx_rows: Some(0),
+            columns,
+            relations: Vec::new(),
+        }
+    }
+
+    fn catalog() -> Catalog {
+        Catalog::new(vec![
+            table(
+                "orders",
+                vec![
+                    column("id", true),
+                    column("customer_id", false),
+                    column("note", false),
+                ],
+            ),
+            table("odd`name", vec![column("odd`col", true)]),
+            table(
+                "lines",
+                vec![column("order_id", true), column("line", true)],
+            ),
+            table("log", vec![column("message", false)]),
+        ])
+    }
+
+    fn query(table: &str) -> TableQuery<'_> {
+        TableQuery {
+            table,
+            sort: None,
+            search: None,
+            filter: None,
+        }
+    }
+
+    const FIRST: PageRequest = PageRequest {
+        number: 1,
+        size: 50,
+    };
+
+    fn page(query: &TableQuery<'_>, page: PageRequest) -> Result<Rendered, EngineError> {
+        page_sql(&catalog(), query, page)
+    }
+
+    fn text(value: &str) -> BindValue {
+        BindValue::Text(value.to_owned())
+    }
+
+    #[test]
+    fn a_plain_page_is_ordered_by_the_primary_key() {
+        let rendered = page(&query("orders"), FIRST).unwrap();
+        assert_eq!(
+            rendered.sql,
+            "SELECT * FROM `orders` ORDER BY `id` ASC LIMIT ? OFFSET ?"
+        );
+        assert_eq!(rendered.binds, [BindValue::Int(51), BindValue::Int(0)]);
+    }
+
+    #[test]
+    fn limit_is_the_size_plus_one_and_offset_skips_earlier_pages() {
+        let third = PageRequest {
+            number: 3,
+            size: 200,
+        };
+        let rendered = page(&query("orders"), third).unwrap();
+        assert_eq!(rendered.binds, [BindValue::Int(201), BindValue::Int(400)]);
+    }
+
+    #[test]
+    fn a_composite_key_orders_by_all_its_columns() {
+        let rendered = page(&query("lines"), FIRST).unwrap();
+        assert!(
+            rendered
+                .sql
+                .ends_with("ORDER BY `order_id` ASC, `line` ASC LIMIT ? OFFSET ?"),
+            "{}",
+            rendered.sql
+        );
+    }
+
+    #[test]
+    fn without_a_key_or_a_sort_there_is_no_order() {
+        let rendered = page(&query("log"), FIRST).unwrap();
+        assert_eq!(rendered.sql, "SELECT * FROM `log` LIMIT ? OFFSET ?");
+    }
+
+    #[test]
+    fn the_users_sort_comes_first_and_the_key_breaks_ties() {
+        let mut sorted = query("orders");
+        sorted.sort = Some(Sort {
+            column: "note",
+            direction: SortDirection::Desc,
+        });
+        let rendered = page(&sorted, FIRST).unwrap();
+        assert!(
+            rendered
+                .sql
+                .contains("ORDER BY `note` DESC, `id` ASC LIMIT")
+        );
+
+        sorted.sort = Some(Sort {
+            column: "id",
+            direction: SortDirection::Desc,
+        });
+        let rendered = page(&sorted, FIRST).unwrap();
+        assert!(rendered.sql.contains("ORDER BY `id` DESC LIMIT"));
+    }
+
+    #[test]
+    fn search_and_filter_are_bound_in_order() {
+        let mut searched = query("orders");
+        searched.search = Some(Search {
+            column: "note",
+            text: "off",
+        });
+        searched.filter = Some(Filter {
+            column: "customer_id",
+            value: "3",
+        });
+        let rendered = page(&searched, FIRST).unwrap();
+        assert_eq!(
+            rendered.sql,
+            "SELECT * FROM `orders` WHERE `note` LIKE ? ESCAPE '!' \
+             AND `customer_id` = ? ORDER BY `id` ASC LIMIT ? OFFSET ?"
+        );
+        assert_eq!(
+            rendered.binds,
+            [
+                text("%off%"),
+                text("3"),
+                BindValue::Int(51),
+                BindValue::Int(0)
+            ]
+        );
+    }
+
+    #[test]
+    fn like_wildcards_in_the_search_match_literally() {
+        let mut searched = query("orders");
+        searched.search = Some(Search {
+            column: "note",
+            text: "50%_a!b",
+        });
+        let rendered = page(&searched, FIRST).unwrap();
+        assert_eq!(rendered.binds[0], text("%50!%!_a!!b%"));
+    }
+
+    #[test]
+    fn an_empty_search_is_no_search() {
+        let mut searched = query("orders");
+        searched.search = Some(Search {
+            column: "note",
+            text: "",
+        });
+        let rendered = page(&searched, FIRST).unwrap();
+        assert!(!rendered.sql.contains("WHERE"));
+    }
+
+    #[test]
+    fn a_filter_value_never_enters_the_sql() {
+        let mut filtered = query("orders");
+        filtered.filter = Some(Filter {
+            column: "note",
+            value: "x' OR '1'='1",
+        });
+        let rendered = page(&filtered, FIRST).unwrap();
+        assert!(!rendered.sql.contains('\''));
+        assert_eq!(rendered.binds[0], text("x' OR '1'='1"));
+    }
+
+    #[test]
+    fn a_backtick_in_a_name_is_doubled() {
+        let mut odd = query("odd`name");
+        odd.filter = Some(Filter {
+            column: "odd`col",
+            value: "1",
+        });
+        let rendered = page(&odd, FIRST).unwrap();
+        assert_eq!(
+            rendered.sql,
+            "SELECT * FROM `odd``name` WHERE `odd``col` = ? \
+             ORDER BY `odd``col` ASC LIMIT ? OFFSET ?"
+        );
+    }
+
+    #[test]
+    fn a_table_outside_the_catalog_is_refused() {
+        for name in [
+            "customers",
+            "ORDERS",
+            "orders`",
+            "`orders`",
+            "other.orders",
+            "",
+        ] {
+            assert_eq!(
+                page(&query(name), FIRST),
+                Err(EngineError::ExplorerUnknownTable),
+                "{name}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_column_outside_the_table_is_refused_wherever_it_is_used() {
+        let unknown = "ID";
+        let mut sorted = query("orders");
+        sorted.sort = Some(Sort {
+            column: unknown,
+            direction: SortDirection::Asc,
+        });
+        let mut searched = query("orders");
+        searched.search = Some(Search {
+            column: unknown,
+            text: "x",
+        });
+        let mut filtered = query("orders");
+        // A column of another table is still unknown here.
+        filtered.filter = Some(Filter {
+            column: "odd`col",
+            value: "1",
+        });
+        for refused in [sorted, searched, filtered] {
+            assert_eq!(
+                page(&refused, FIRST),
+                Err(EngineError::ExplorerUnknownColumn)
+            );
+        }
+    }
+
+    #[test]
+    fn page_numbers_and_sizes_out_of_range_are_refused() {
+        let ok = PageRequest {
+            number: 1,
+            size: MAX_PAGE_SIZE,
+        };
+        assert!(page(&query("orders"), ok).is_ok());
+        for bad in [
+            PageRequest {
+                number: 1,
+                size: MAX_PAGE_SIZE + 1,
+            },
+            PageRequest { number: 1, size: 0 },
+            PageRequest {
+                number: 0,
+                size: 10,
+            },
+            PageRequest {
+                number: u64::MAX,
+                size: 200,
+            },
+        ] {
+            assert_eq!(
+                page(&query("orders"), bad),
+                Err(EngineError::ExplorerInvalidPage),
+                "{bad:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn an_export_has_no_offset_and_stops_one_row_past_the_limit() {
+        let mut searched = query("orders");
+        searched.search = Some(Search {
+            column: "note",
+            text: "off",
+        });
+        let rendered = export_sql(&catalog(), &searched, 5000).unwrap();
+        assert_eq!(
+            rendered.sql,
+            "SELECT * FROM `orders` WHERE `note` LIKE ? ESCAPE '!' ORDER BY `id` ASC LIMIT ?"
+        );
+        assert_eq!(rendered.binds, [text("%off%"), BindValue::Int(5001)]);
+        let huge = export_sql(&catalog(), &query("orders"), u64::MAX).unwrap();
+        assert_eq!(huge.binds, [BindValue::Int(i64::MAX)]);
+    }
 }
