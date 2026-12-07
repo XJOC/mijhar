@@ -32,7 +32,7 @@
 نتيجة الفحص بعد `git merge main` الأخير مذكورة في القسم التالي.
 
 ## الفحص بعد دمج main
-MERGE_CHECK_PLACEHOLDER
+`git merge main` (حتى `0aae50c`، ملفات تصميم ووثائق فقط، بلا تعارض)، ثم `just check` كاملاً مرة ثانية: خرج بالرمز 0، بالأرقام نفسها (378 اختبار Rust و179 vitest، وcheck-rules OK، وJS الأساسية 132.01 kB).
 
 ## حجم الواجهة (gzip)
 | | قبل المسار (`4693f9b`) | بعده |
@@ -74,4 +74,4 @@ MERGE_CHECK_PLACEHOLDER
 5. اسم ملف الاختبار `DataTable.test.tsx`، بجانب `DataTable.tsx`.
 
 ## التنظيف
-CLEANUP_PLACEHOLDER
+قبل الدمج، بعد انتهاء التحقق البصري: حُذفت حاوية MySQL (`mijhar-wt-db-mysql-1`) وشبكتها بـ`down -v`، وأُوقف الخادم (8088) وVite (5181)، وتأكدت أن المنفذين فارغان. لم أنشئ `target/` داخل المسار؛ البناء كله في `../mijhar-wt/target` المشترك. نسخة الخادم وSQLite التجربة والبذرة في مجلد scratchpad خارج المستودع.
