@@ -2,8 +2,10 @@
 //! `{"columns":[...],"rows":[[...],...],"truncated":false}`: each column name
 //! once, then cells written one by one straight into the output buffer.
 //!
-//! A number the browser's `JSON.parse` would round is written as a string of
-//! its digits, so the page never shows a value that differs from the database.
+//! A number the browser's `JSON.parse` would change is written as a string of
+//! its digits, so the page never shows a value that differs from the database:
+//! an integer past 2^53, and every `DECIMAL`, whose trailing zeros (`47.10`)
+//! are part of the value a person reads.
 
 use crate::EngineError;
 use crate::limits::{Cell, Limits, Output, RowBuffer};
@@ -13,8 +15,6 @@ const CLOSE_TRUNCATED: &[u8] = b"],\"truncated\":true}";
 const HEX: &[u8; 16] = b"0123456789abcdef";
 /// `Number.MAX_SAFE_INTEGER`: every integer up to it is exact as a double.
 const MAX_SAFE_INTEGER: u64 = (1 << 53) - 1;
-/// A double keeps any decimal of up to 15 significant digits (`DBL_DIG`).
-const MAX_EXACT_DIGITS: usize = 15;
 
 #[derive(Debug)]
 pub struct JsonWriter {
@@ -68,10 +68,6 @@ impl JsonWriter {
             Cell::UInt(v) if v <= MAX_SAFE_INTEGER => self.buf.push_display(v),
             Cell::Int(v) => self.push_digits(v),
             Cell::UInt(v) => self.push_digits(v),
-            Cell::Decimal(v) if is_json_number(v) && significant_digits(v) <= MAX_EXACT_DIGITS => {
-                self.buf.push(v.as_bytes());
-            }
-            // Too precise for a double, or not plain digits at all.
             Cell::Decimal(v) => push_string(&mut self.buf, v),
             Cell::Float(v) if v.is_finite() => self.buf.push_display(v),
             Cell::Float(_) => self.buf.push(b"null"),
@@ -103,26 +99,6 @@ impl JsonWriter {
         };
         self.buf.finish(close)
     }
-}
-
-/// Plain decimal digits as `DECIMAL` prints them: `-12.50`, `0.1`, `100`.
-fn is_json_number(s: &str) -> bool {
-    let unsigned = s.strip_prefix('-').unwrap_or(s);
-    let (int, frac) = match unsigned.split_once('.') {
-        Some((int, frac)) => (int, Some(frac)),
-        None => (unsigned, None),
-    };
-    let digits = |part: &str| !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit());
-    digits(int) && (int == "0" || !int.starts_with('0')) && frac.is_none_or(digits)
-}
-
-/// Digits from the first non-zero to the last, for a string that passed
-/// `is_json_number`: zeros at either end cost a double no precision.
-fn significant_digits(s: &str) -> usize {
-    s.trim_matches(['-', '0', '.'])
-        .bytes()
-        .filter(u8::is_ascii_digit)
-        .count()
 }
 
 /// Writes `s` as a JSON string, copying the runs that need no escape as they
@@ -215,11 +191,10 @@ mod tests {
             value,
             json!({
                 "columns": ["c0", "c1", "c2", "c3", "c4", "c5", "c6", "c7"],
-                "rows": [[null, -42, 7, -12.5, 1.5, "abc", true, false]],
+                "rows": [[null, -42, 7, "-12.50", 1.5, "abc", true, false]],
                 "truncated": false,
             })
         );
-        assert!(text(&output).contains("-12.50"));
         assert_eq!(output.rows, 1);
     }
 
@@ -267,44 +242,30 @@ mod tests {
     }
 
     #[test]
-    fn a_long_decimal_is_a_string_with_every_digit() {
-        let digits = "-12345678901234567890123456789.123456789012345678901234567890";
-        let output = one_row(&[Cell::Decimal(digits)]);
-        assert_eq!(parse(&output)["rows"][0][0], digits);
-    }
-
-    #[test]
-    fn decimals_past_fifteen_significant_digits_become_strings() {
+    fn every_decimal_is_a_string_with_its_exact_digits() {
+        let long = "-12345678901234567890123456789.123456789012345678901234567890";
         let output = one_row(&[
-            Cell::Decimal("123456789012345"),
-            Cell::Decimal("1234567890123456"),
-            Cell::Decimal("-1234567890.12345"),
-            Cell::Decimal("-1234567890.123456"),
+            Cell::Decimal("47.10"),
+            Cell::Decimal("0.00"),
+            Cell::Decimal("-0.50"),
+            Cell::Decimal("123456789012345678901234567890"),
+            Cell::Decimal(long),
+            Cell::Decimal("100"),
         ]);
-        assert!(text(&output).contains(
-            r#"[123456789012345,"1234567890123456",-1234567890.12345,"-1234567890.123456"]"#
-        ));
+        assert!(text(&output).contains(&format!(
+            r#"["47.10","0.00","-0.50","123456789012345678901234567890","{long}","100"]"#
+        )));
     }
 
     #[test]
-    fn leading_and_trailing_zeros_are_not_significant() {
+    fn doubles_and_integers_stay_numbers() {
         let output = one_row(&[
-            Cell::Decimal("0.000123456789012345"),
-            Cell::Decimal("-123456789012345000.0000"),
-            Cell::Decimal("0.0000"),
-            Cell::Decimal("100000000000000.1"),
+            Cell::Float(47.1),
+            Cell::Float(-0.5),
+            Cell::Int(4710),
+            Cell::UInt(0),
         ]);
-        assert!(text(&output).contains(
-            r#"[0.000123456789012345,-123456789012345000.0000,0.0000,"100000000000000.1"]"#
-        ));
-    }
-
-    #[test]
-    fn a_decimal_that_is_not_plain_digits_becomes_a_string() {
-        for odd in ["1e5", "01", ".5", "5.", "-", "", "1,5", "NaN"] {
-            let output = one_row(&[Cell::Decimal(odd)]);
-            assert_eq!(parse(&output)["rows"][0][0], odd);
-        }
+        assert!(text(&output).contains("[47.1,-0.5,4710,0]"));
     }
 
     #[test]
