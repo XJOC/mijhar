@@ -27,6 +27,7 @@ cargo tracing
 cargo tracing-subscriber
 
 # npm packages (PROJECT_PLAN.md section 3).
+npm @codemirror/autocomplete
 npm @codemirror/commands
 npm @codemirror/lang-sql
 npm @codemirror/language

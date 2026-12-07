@@ -9,18 +9,22 @@ interface SqlEditorProps {
   onChange: (sql: string) => void;
   /** The id of the element that names the editor for screen readers. */
   labelId: string;
+  /** Offered after `{{` as the user types. */
+  filterNames: readonly string[];
 }
 
 /** CodeMirror owns the text while it is open; React hears every change and can replace the text. */
-export function SqlEditor({ value, onChange, labelId }: SqlEditorProps) {
+export function SqlEditor({ value, onChange, labelId, filterNames }: SqlEditorProps) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
   const initial = useRef(value);
   const latestOnChange = useRef(onChange);
+  const latestNames = useRef(filterNames);
 
   useEffect(() => {
     latestOnChange.current = onChange;
-  }, [onChange]);
+    latestNames.current = filterNames;
+  }, [onChange, filterNames]);
 
   useEffect(() => {
     const parent = host.current;
@@ -32,10 +36,8 @@ export function SqlEditor({ value, onChange, labelId }: SqlEditorProps) {
         latestOnChange.current(update.state.doc.toString());
       }
     });
-    const editor = new EditorView({
-      parent,
-      state: EditorState.create({ doc: initial.current, extensions: [...sqlEditorExtensions(labelId), listener] }),
-    });
+    const extensions = [...sqlEditorExtensions(labelId, () => latestNames.current), listener];
+    const editor = new EditorView({ parent, state: EditorState.create({ doc: initial.current, extensions }) });
     view.current = editor;
     return () => {
       editor.destroy();

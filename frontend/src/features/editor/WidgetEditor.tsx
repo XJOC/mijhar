@@ -58,7 +58,12 @@ export function WidgetEditor({ dashboard, widget, projectId }: WidgetEditorProps
             <input {...props} value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} className={inputClass} />
           )}
         </Field>
-        <SqlField value={form.sql_query} error={errors.sql_query} onChange={(sql_query) => setForm((current) => ({ ...current, sql_query }))} />
+        <SqlField
+          value={form.sql_query}
+          filterNames={dashboard.filters.map((filter) => filter.name)}
+          error={errors.sql_query}
+          onChange={(sql_query) => setForm((current) => ({ ...current, sql_query }))}
+        />
         <ChartSettings
           type={form.chart_type}
           visual={form.visual_config}
@@ -74,19 +79,20 @@ export function WidgetEditor({ dashboard, widget, projectId }: WidgetEditorProps
 
 interface SqlFieldProps {
   value: string;
+  filterNames: readonly string[];
   error: MessageKey | undefined;
   onChange: (sql: string) => void;
 }
 
 /** Like `Field`, but CodeMirror is not an input, so it is named through aria-labelledby. */
-function SqlField({ value, error, onChange }: SqlFieldProps) {
+function SqlField({ value, filterNames, error, onChange }: SqlFieldProps) {
   const labelId = useId();
   return (
     <div className="flex flex-col gap-1">
       <span id={labelId} className="text-sm font-medium">
         {t('widgets.sql')}
       </span>
-      <SqlEditor value={value} onChange={onChange} labelId={labelId} />
+      <SqlEditor value={value} onChange={onChange} labelId={labelId} filterNames={filterNames} />
       <span className={error === undefined ? 'text-xs text-text-muted' : 'text-xs text-negative'}>
         {error === undefined ? t('widgets.sql_hint') : t(error)}
       </span>

@@ -1,3 +1,4 @@
+import { autocompletion, type CompletionSource } from '@codemirror/autocomplete';
 import { history, defaultKeymap, historyKeymap } from '@codemirror/commands';
 import { MySQL, sql } from '@codemirror/lang-sql';
 import { bracketMatching, defaultHighlightStyle, HighlightStyle, syntaxHighlighting } from '@codemirror/language';
@@ -14,6 +15,8 @@ import {
   type DecorationSet,
   type ViewUpdate,
 } from '@codemirror/view';
+
+import { variableCompletion } from './completion';
 
 // The default style's tag groups are kept and its colours swapped for tokens,
 // because naming tags directly needs @lezer/highlight, a package outside the
@@ -55,6 +58,24 @@ const templateMarks = ViewPlugin.fromClass(
   { decorations: (plugin) => plugin.decorations },
 );
 
+// Filter names after `{{`. Keywords come from lang-sql itself. Table and
+// column names wait for a schema shape in PROJECT_PLAN.md section 8.
+function filterNameSource(filterNames: () => readonly string[]): CompletionSource {
+  return (context) => {
+    const line = context.state.doc.lineAt(context.pos);
+    const found = variableCompletion(line.text.slice(0, context.pos - line.from), filterNames());
+    if (found === null) {
+      return null;
+    }
+    const closed = context.state.sliceDoc(context.pos, context.pos + 2) === '}}';
+    return {
+      from: line.from + found.from,
+      options: found.names.map((name) => ({ label: name, type: 'variable', apply: closed ? name : `${name}}}` })),
+      validFor: /^[^{}\s]*$/,
+    };
+  };
+}
+
 const editorTheme = EditorView.theme({
   '&': {
     backgroundColor: 'var(--color-surface-raised)',
@@ -73,10 +94,18 @@ const editorTheme = EditorView.theme({
   '.cm-activeLine': { backgroundColor: 'var(--color-surface)' },
   '.cm-template-variable': { color: 'var(--color-chart-4)', fontWeight: '600' },
   '.cm-template-block': { color: 'var(--color-chart-2)', fontWeight: '600' },
+  '.cm-tooltip': { backgroundColor: 'var(--color-surface-raised)', border: '1px solid var(--color-border)' },
+  '.cm-tooltip-autocomplete ul li[aria-selected]': {
+    backgroundColor: 'var(--color-accent)',
+    color: 'var(--color-on-accent)',
+  },
 });
 
-/** Everything the SQL editor needs except the document and the change listener. */
-export function sqlEditorExtensions(labelId: string): Extension[] {
+/**
+ * Everything the SQL editor needs except the document and the change listener.
+ * `filterNames` is read on each completion, so the editor is not rebuilt when they change.
+ */
+export function sqlEditorExtensions(labelId: string, filterNames: () => readonly string[]): Extension[] {
   return [
     lineNumbers(),
     history(),
@@ -86,7 +115,9 @@ export function sqlEditorExtensions(labelId: string): Extension[] {
     EditorView.lineWrapping,
     // Tab stays a focus move, so keyboard users can leave the editor.
     keymap.of([...defaultKeymap, ...historyKeymap]),
-    sql({ dialect: MySQL }),
+    sql({ dialect: MySQL, upperCaseKeywords: true }),
+    MySQL.language.data.of({ autocomplete: filterNameSource(filterNames) }),
+    autocompletion(),
     syntaxHighlighting(sqlHighlight),
     templateMarks,
     editorTheme,
