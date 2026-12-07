@@ -229,7 +229,7 @@
      * The board's row unit: one row holds a KPI, two a chart, three a long
      * table (DESIGN.md, Layout). The same on phones.
      */
-    --board-row: 152px;
+    --board-row: 174px;
     color-scheme: dark;
     scrollbar-color: var(--color-seam-strong) transparent;
   }
