@@ -206,3 +206,19 @@ export interface DashboardUpdate {
   description: string;
   filters: DashboardFilter[];
 }
+
+/** PUT /admin/widgets/:id. A widget does not move to another dashboard. */
+export interface WidgetUpdate {
+  title: string;
+  chart_type: ChartType;
+  sql_query: string;
+  visual_config: VisualConfig;
+  position: number;
+  /** 1 to 4: the grid has four columns. */
+  width: number;
+}
+
+/** POST /admin/widgets. The reply is a `Widget` with its `sql_query`. */
+export interface NewWidget extends WidgetUpdate {
+  dashboard_id: number;
+}

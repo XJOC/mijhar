@@ -176,5 +176,18 @@
   "filters.kind_date": "تاريخ",
   "filters.multiple": "يقبل أكثر من قيمة",
   "filters.allowed_values": "القيم المسموحة",
-  "filters.allowed_values_hint": "قيمة في كل سطر. اتركه فارغاً لقبول أي قيمة"
+  "filters.allowed_values_hint": "قيمة في كل سطر. اتركه فارغاً لقبول أي قيمة",
+  "widgets.title": "البطاقات",
+  "widgets.empty": "لا توجد بطاقات في هذه اللوحة بعد",
+  "widgets.add": "إضافة بطاقة",
+  "widgets.width": "العرض من 4 أعمدة",
+  "widgets.move_up": "نقل لأعلى",
+  "widgets.move_down": "نقل لأسفل",
+  "widgets.delete_question": "حذف البطاقة نهائياً؟",
+  "widgets.type_kpi": "مؤشر (KPI)",
+  "widgets.type_line": "خطي",
+  "widgets.type_bar": "أعمدة",
+  "widgets.type_area": "مساحة",
+  "widgets.type_pie": "دائري",
+  "widgets.type_table": "جدول"
 }
