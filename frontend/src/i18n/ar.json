@@ -4,6 +4,7 @@
   "server.ok": "الخادم يعمل",
   "server.unreachable": "تعذّر الاتصال بالخادم",
   "action.retry": "إعادة المحاولة",
+  "state.loading": "جارٍ التحميل",
   "errors.unauthenticated": "انتهت الجلسة، سجّل الدخول من جديد",
   "errors.forbidden": "ليست لديك صلاحية لهذا",
   "errors.not_empty": "لا يمكن الحذف قبل تفريغ محتواه",
