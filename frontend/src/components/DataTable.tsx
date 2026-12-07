@@ -84,13 +84,17 @@ function SortButton({ name, numeric, sort, onSort }: { name: string; numeric: bo
 /**
  * One cell: numbers grouped with a DECIMAL's own digits ("1,786.80"), and an
  * identifier (`raw`) as stored. Other text is shown as sent, except that a
- * date-time reads as MySQL prints it.
+ * date-time reads as MySQL prints it and a boolean as yes or no.
  */
 export function CellText({ cell, raw = false, money = false }: { cell: Cell; raw?: boolean; money?: boolean }) {
   if (cell === null) {
     return (
       <span className="rounded-sm bg-panel-2 px-1 font-mono text-mono-small text-muted">{t('value.null')}</span>
     );
+  }
+  if (typeof cell === 'boolean') {
+    // A TINYINT(1) arrives as true or false; the page reads it in Arabic, while CSV keeps it raw.
+    return <>{t(cell ? 'value.true' : 'value.false')}</>;
   }
   if (!isNumericCell(cell)) {
     return <>{typeof cell === 'string' ? formatDateTime(cell) : String(cell)}</>;

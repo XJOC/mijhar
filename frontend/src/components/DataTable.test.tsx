@@ -85,3 +85,11 @@ test('a date-time cell shows a space where the server sends "T"', () => {
   expect(html).not.toContain('2026-12-06T17:58:12');
   expect(html).toContain('Tabuk');
 });
+
+test('a TINYINT(1) value reads as yes or no in Arabic, and NULL stays NULL', () => {
+  const result = { columns: ['paid'], rows: [[true], [false], [null]], truncated: false };
+  const cells = [...renderToStaticMarkup(<DataTable result={result} />).matchAll(/<td [^>]*><span dir="auto"[^>]*>(.*?)<\/span><\/td>/g)].map(
+    ([, inner]) => inner?.replace(/<[^>]+>/g, ''),
+  );
+  expect(cells).toEqual(['نعم', 'لا', t('value.null')]);
+});
