@@ -1,0 +1,4 @@
+{"id": 15, "name": "Customers by name", "display": "table", "database_id": 2,
+ "dataset_query": {"type": "native", "database": 2, "native": {
+   "query": "SELECT id, name FROM customers WHERE name LIKE '%{{x}}%'",
+   "template-tags": {"x": {"name": "x", "display-name": "Name", "type": "text"}}}}}
