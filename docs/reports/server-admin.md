@@ -1,6 +1,8 @@
 # تقرير الإغلاق: مسار server-admin
 
-الشرائح الست اكتملت، كل شريحة في commit، ثم دُمج المسار في `main` بـ`--ff-only` بعد `just check` كامل. الأشكال كلها مكتوبة في القسم 8 من `PROJECT_PLAN.md` قبل الكود.
+الشرائح الست اكتملت، كل شريحة في commit. الأشكال كلها مكتوبة في القسم 8 من `PROJECT_PLAN.md` قبل الكود.
+
+**لم يُدمج المسار في `main` بعد:** بعد آخر `git merge main` وصل فحص `error-codes` من مسار `web-errors`. يفشل `scripts/check-rules.sh` بسبب رمزين بلا مفتاح في `frontend/src/i18n/ar.json`: `invalid_input` (ملف المسار يفرضه) و`project_permission_required`. ملف المسار يمنع لمس `frontend`، فتوقفت قبل الدمج حسب و-3.
 
 ## المسارات المبنية (تحت `/api/v1`)
 
@@ -34,7 +36,9 @@
 * `crates/bi-server/src/routes/dashboards.rs` (جديد): اللوحة وبطاقاتها، ويستعمل `DashboardBody` و`WidgetBody` من ملفات الإدارة.
 * `crates/bi-server/src/test_support.rs`: الدالتان `api_request` و`call`، والوحدة `fixtures` (مشروع ومجلد ولوحة وبطاقة).
 
-## بوابة الجودة (بعد آخر دمج من `main`)
+## بوابة الجودة
+
+نجح الجدول أدناه قبل آخر دمج من `main`. بعده فشل `check-rules` وحده بالرمزين المذكورين أعلاه.
 
 | الفحص | النتيجة |
 |---|---|
@@ -50,7 +54,7 @@
 أكبر ملف كود هو `routes/admin/projects.rs`، وجزؤه غير الاختباري تحت 200 سطر.
 
 ## افتراضات وأسئلة مفتوحة
-1. **رموز خطأ جديدة تحتاج ترجمة في `ar.json`:** `invalid_input`، و`conflict`، و`not_found`، و`source_kind_unsupported`، و`project_permission_required`. الواجهة خارج حدود المسار، فلم أضفها.
+1. **رمزان بلا ترجمة، وهما يمنعان الدمج:** `invalid_input` و`project_permission_required`. أقترح إضافة سطرين في `ar.json`: "بعض الحقول غير صحيحة، راجعها وأعد المحاولة"، و"امنح المستخدم صلاحية على المشروع أولاً، ثم على المجلد". الرموز الأخرى (`conflict` و`not_found` و`source_kind_unsupported`) مترجمة في `main`.
 2. **لا `DELETE` للمستخدم:** `bi-store` لا يحذف المستخدمين، والتعطيل بـ`is_active` يسقط جلساته فوراً. ولا مسار لفك ربط OIDC بعد ("لا يُعاد ربطه إلا من المدير" في القسم 7): يحتاج دالة في `bi-store` ومساراً، ولم يطلبه ملف المسار.
 3. **`PUT /admin/users/{id}`:** يغيّر `role` و`is_active` فقط، لأن `users::update` لا يغيّر الاسم.
 4. **النقل غير مدعوم:** المجلد لا ينتقل بين المشاريع، ولا اللوحة بين المجلدات، ولا البطاقة بين اللوحات، لأن دوال `update` في `bi-store` لا تنقل. لذلك لا يحمل جسم `PUT` الحقل الأب.
