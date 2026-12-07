@@ -36,6 +36,7 @@
 | `npm run typecheck` و`npm run lint` | نجحا |
 | `npm run test` | نجح (95) |
 | `npm run build` | نجح |
+| دمج `main` الثاني (تقدّم أثناء كتابة التقرير بملفات `docs/tracks/` فقط) | أُعيد `just check` كاملاً على `fa98487` فنجح بالأرقام نفسها |
 
 * `just mem`: **لم يُشغَّل**. المسار لا يمس مسار الاستعلام: `bi-server` و`bi-engine` لم يتغيرا، والدالتان الجديدتان في `bi-store` لا يستعملهما غير الأداة.
 * `scripts/metabase-export.sh` جُرّب يدوياً على خادم وهمي محلي (Python) يرد بملفات الـfixture: حفظ `collections.json` وطبع `saved 9 cards, 2 dashboards and 2 collections`. **لم يُجرَّب على Metabase حقيقي.**
