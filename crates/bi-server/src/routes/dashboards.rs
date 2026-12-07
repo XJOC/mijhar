@@ -1,0 +1,172 @@
+//! `GET /dashboards/:id`: a dashboard and its widgets, for anyone who may see
+//! its folder. The SQL of each widget is for admins only.
+
+use axum::Json;
+use axum::extract::State;
+use bi_store::repos::{dashboards, folders, permissions, projects, widgets};
+use serde::Serialize;
+
+use crate::auth::CurrentUser;
+use crate::error::AppError;
+use crate::rbac;
+use crate::routes::admin::dashboards::DashboardBody;
+use crate::routes::admin::widgets::WidgetBody;
+use crate::routes::input::PathParams;
+use crate::state::AppState;
+
+#[derive(Debug, Serialize)]
+pub struct DashboardView {
+    #[serde(flatten)]
+    dashboard: DashboardBody,
+    widgets: Vec<WidgetBody>,
+}
+
+pub async fn get(
+    CurrentUser(user): CurrentUser,
+    State(state): State<AppState>,
+    PathParams(id): PathParams<i64>,
+) -> Result<Json<DashboardView>, AppError> {
+    let pool = &state.pool;
+    let dashboard = dashboards::get(pool, id).await?;
+    let folder = folders::get(pool, dashboard.folder_id).await?;
+    let project = projects::get(pool, folder.project_id).await?;
+    let perms = permissions::for_user(pool, user.id).await?;
+    if !(rbac::can_see_project(user.role, &perms, &project)
+        && rbac::can_see_folder(user.role, &perms, &folder))
+    {
+        return Err(AppError::Forbidden);
+    }
+    let show_sql = rbac::is_admin(user.role);
+    let widgets = widgets::list(pool, id).await?;
+    Ok(Json(DashboardView {
+        dashboard: dashboard.into(),
+        widgets: widgets
+            .into_iter()
+            .map(|widget| WidgetBody::new(widget, show_sql))
+            .collect(),
+    }))
+}
+
+#[cfg(test)]
+mod tests {
+    use axum::http::{Method, StatusCode};
+    use bi_store::models::{ProjectPermission, Role};
+    use bi_store::repos::permissions;
+    use serde_json::json;
+    use sqlx::SqlitePool;
+
+    use crate::test_support::{self, call, fixtures, signed_in};
+
+    /// A dashboard in folder "A" of project "alpha" with widgets at positions
+    /// 2, 0 and 1, and a second folder "B". Returns (project, a, b, dashboard).
+    async fn seed(pool: &SqlitePool, active: bool) -> (i64, i64, i64, i64) {
+        let project = fixtures::project(pool, "alpha", active).await;
+        let a = fixtures::folder(pool, project.id, "A", 0).await;
+        let b = fixtures::folder(pool, project.id, "B", 1).await;
+        let dashboard = fixtures::dashboard(pool, a.id, "Revenue").await;
+        for (title, position) in [("third", 2), ("first", 0), ("second", 1)] {
+            fixtures::widget(pool, dashboard.id, title, position).await;
+        }
+        (project.id, a.id, b.id, dashboard.id)
+    }
+
+    async fn grant_folder(pool: &SqlitePool, user_id: i64, project_id: i64, folder_id: i64) {
+        let perm = ProjectPermission {
+            user_id,
+            project_id,
+            all_folders: false,
+            can_browse_tables: false,
+        };
+        permissions::grant_project(pool, &perm).await.unwrap();
+        permissions::grant_folder(pool, user_id, folder_id)
+            .await
+            .unwrap();
+    }
+
+    #[tokio::test]
+    async fn viewer_gets_widgets_in_order_without_sql() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        let (viewer, cookie) = signed_in(&state.pool, "v@x.com", Role::Viewer, 3600)
+            .await
+            .unwrap();
+        let (project, a, _b, dashboard) = seed(&state.pool, true).await;
+        grant_folder(&state.pool, viewer.id, project, a).await;
+
+        let uri = format!("/api/v1/dashboards/{dashboard}");
+        let sent = call(&state, Method::GET, &uri, &cookie, None)
+            .await
+            .unwrap();
+        assert_eq!(sent.status, StatusCode::OK);
+        assert_eq!(sent.body["title"], json!("Revenue"));
+        assert_eq!(sent.body["folder_id"], json!(a));
+        let widgets = sent.body["widgets"].as_array().unwrap();
+        let titles: Vec<_> = widgets.iter().map(|w| w["title"].clone()).collect();
+        assert_eq!(titles, [json!("first"), json!("second"), json!("third")]);
+        assert!(widgets.iter().all(|w| w.get("sql_query").is_none()));
+        let keys: Vec<_> = widgets[0].as_object().unwrap().keys().cloned().collect();
+        assert_eq!(
+            keys,
+            [
+                "chart_type",
+                "dashboard_id",
+                "id",
+                "position",
+                "title",
+                "visual_config",
+                "width"
+            ]
+        );
+    }
+
+    #[tokio::test]
+    async fn admin_gets_the_sql() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        let (_me, cookie) = signed_in(&state.pool, "a@x.com", Role::Admin, 3600)
+            .await
+            .unwrap();
+        let (_project, _a, _b, dashboard) = seed(&state.pool, false).await;
+        let uri = format!("/api/v1/dashboards/{dashboard}");
+        let sent = call(&state, Method::GET, &uri, &cookie, None)
+            .await
+            .unwrap();
+        assert_eq!(sent.status, StatusCode::OK);
+        let widgets = sent.body["widgets"].as_array().unwrap();
+        assert!(widgets.iter().all(|w| w["sql_query"] == json!("SELECT 1")));
+    }
+
+    #[tokio::test]
+    async fn folder_not_allowed_is_forbidden() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        let (viewer, cookie) = signed_in(&state.pool, "v@x.com", Role::Viewer, 3600)
+            .await
+            .unwrap();
+        let (project, _a, b, dashboard) = seed(&state.pool, true).await;
+        grant_folder(&state.pool, viewer.id, project, b).await;
+        let uri = format!("/api/v1/dashboards/{dashboard}");
+        let sent = call(&state, Method::GET, &uri, &cookie, None)
+            .await
+            .unwrap();
+        assert_eq!(sent.status, StatusCode::FORBIDDEN);
+        assert_eq!(sent.body, json!({ "code": "forbidden" }));
+
+        let sent = call(&state, Method::GET, "/api/v1/dashboards/999", &cookie, None)
+            .await
+            .unwrap();
+        assert_eq!(sent.status, StatusCode::NOT_FOUND);
+    }
+
+    #[tokio::test]
+    async fn inactive_project_is_forbidden_for_viewers() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        let (viewer, cookie) = signed_in(&state.pool, "v@x.com", Role::Viewer, 3600)
+            .await
+            .unwrap();
+        let (project, a, _b, dashboard) = seed(&state.pool, false).await;
+        grant_folder(&state.pool, viewer.id, project, a).await;
+        let uri = format!("/api/v1/dashboards/{dashboard}");
+        let sent = call(&state, Method::GET, &uri, &cookie, None)
+            .await
+            .unwrap();
+        assert_eq!(sent.status, StatusCode::FORBIDDEN);
+    }
+}

@@ -14,10 +14,10 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use axum_extra::extract::cookie::CookieJar;
 use bi_store::models::Role;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 pub use origin::require_same_origin;
-pub use session::CurrentUser;
+pub use session::{AdminUser, CurrentUser};
 
 use crate::error::AppError;
 use crate::state::AppState;
@@ -39,7 +39,7 @@ struct MeResponse {
     id: i64,
     email: String,
     name: String,
-    role: &'static str,
+    role: RoleName,
 }
 
 async fn me(CurrentUser(user): CurrentUser) -> Json<MeResponse> {
@@ -47,7 +47,7 @@ async fn me(CurrentUser(user): CurrentUser) -> Json<MeResponse> {
         id: user.id,
         email: user.email,
         name: user.name,
-        role: role_name(user.role),
+        role: user.role.into(),
     })
 }
 
@@ -59,10 +59,29 @@ async fn logout(
     Ok((jar, StatusCode::NO_CONTENT))
 }
 
-fn role_name(role: Role) -> &'static str {
-    match role {
-        Role::Admin => "admin",
-        Role::Viewer => "viewer",
+/// `Role` as the API spells it, in responses and request bodies alike.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum RoleName {
+    Admin,
+    Viewer,
+}
+
+impl From<Role> for RoleName {
+    fn from(role: Role) -> Self {
+        match role {
+            Role::Admin => Self::Admin,
+            Role::Viewer => Self::Viewer,
+        }
+    }
+}
+
+impl From<RoleName> for Role {
+    fn from(role: RoleName) -> Self {
+        match role {
+            RoleName::Admin => Self::Admin,
+            RoleName::Viewer => Self::Viewer,
+        }
     }
 }
 

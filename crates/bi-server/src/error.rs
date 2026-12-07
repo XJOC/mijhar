@@ -13,6 +13,18 @@ pub enum AppError {
     Unauthenticated,
     #[error("not allowed")]
     Forbidden,
+    /// The body, query or path does not match what the route accepts.
+    #[error("invalid input")]
+    InvalidInput,
+    /// A project kind whose engine is not built yet.
+    #[error("source kind not supported")]
+    SourceKindUnsupported,
+    /// A change the rules forbid even though every value is well formed.
+    #[error("change conflicts with the current state")]
+    Conflict,
+    /// A folder grant needs a grant on the folder's project first.
+    #[error("folder grant without a project grant")]
+    ProjectPermissionRequired,
     #[error(transparent)]
     Store(#[from] StoreError),
     /// A failure that is ours, not the client's. The text goes to the log.
@@ -30,6 +42,14 @@ impl AppError {
         match self {
             Self::Unauthenticated => (StatusCode::UNAUTHORIZED, "unauthenticated"),
             Self::Forbidden => (StatusCode::FORBIDDEN, "forbidden"),
+            Self::InvalidInput => (StatusCode::UNPROCESSABLE_ENTITY, "invalid_input"),
+            Self::SourceKindUnsupported => {
+                (StatusCode::UNPROCESSABLE_ENTITY, "source_kind_unsupported")
+            }
+            Self::Conflict => (StatusCode::CONFLICT, "conflict"),
+            Self::ProjectPermissionRequired => {
+                (StatusCode::CONFLICT, "project_permission_required")
+            }
             Self::Store(err) => {
                 let status = match err {
                     StoreError::NotFound => StatusCode::NOT_FOUND,
@@ -85,6 +105,34 @@ mod tests {
                 serde_json::json!({ "code": "forbidden" })
             )
         );
+    }
+
+    #[tokio::test]
+    async fn input_and_rule_errors_use_their_codes() {
+        let cases = [
+            (
+                AppError::InvalidInput,
+                StatusCode::UNPROCESSABLE_ENTITY,
+                "invalid_input",
+            ),
+            (
+                AppError::SourceKindUnsupported,
+                StatusCode::UNPROCESSABLE_ENTITY,
+                "source_kind_unsupported",
+            ),
+            (AppError::Conflict, StatusCode::CONFLICT, "conflict"),
+            (
+                AppError::ProjectPermissionRequired,
+                StatusCode::CONFLICT,
+                "project_permission_required",
+            ),
+        ];
+        for (err, status, code) in cases {
+            assert_eq!(
+                render(err).await,
+                (status, serde_json::json!({ "code": code }))
+            );
+        }
     }
 
     #[tokio::test]

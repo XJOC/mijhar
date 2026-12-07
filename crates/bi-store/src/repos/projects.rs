@@ -66,6 +66,14 @@ pub async fn update(
     .ok_or(StoreError::NotFound)
 }
 
+pub async fn get(pool: &SqlitePool, id: i64) -> Result<Project, StoreError> {
+    sqlx::query_as("SELECT * FROM projects WHERE id = ?")
+        .bind(id)
+        .fetch_optional(pool)
+        .await?
+        .ok_or(StoreError::NotFound)
+}
+
 pub async fn list(pool: &SqlitePool) -> Result<Vec<Project>, StoreError> {
     let projects = sqlx::query_as("SELECT * FROM projects ORDER BY name, id")
         .fetch_all(pool)

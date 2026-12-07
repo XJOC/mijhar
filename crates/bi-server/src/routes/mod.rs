@@ -1,4 +1,8 @@
+mod admin;
+mod dashboards;
 mod health;
+mod input;
+mod workspace;
 
 use axum::Router;
 use axum::middleware;
@@ -17,6 +21,9 @@ fn api_v1(state: &AppState) -> Router<AppState> {
     Router::new()
         .route("/health", get(health::health))
         .nest("/auth", auth::router())
+        .nest("/admin", admin::router())
+        .route("/workspace/tree", get(workspace::tree))
+        .route("/dashboards/{id}", get(dashboards::get))
         .layer(middleware::from_fn_with_state(
             state.clone(),
             auth::require_same_origin,

@@ -5,18 +5,10 @@
 //! * Otherwise a folder is visible with a `project_permissions` row for its
 //!   project that has `all_folders = 1`, or with a `folder_permissions` row
 //!   for the folder together with a `project_permissions` row for its project.
+//! * A deactivated project is hidden from everyone but admins.
 //! * The table explorer follows `can_browse_tables` alone.
 
-// The routes that call these checks (`/workspace/tree`, dashboards, the
-// explorer) belong to later tracks. `expect` turns into a warning the moment
-// the first caller lands, so this line cannot outlive its reason. Tests use
-// the functions, hence `not(test)`.
-#![cfg_attr(
-    not(test),
-    expect(dead_code, reason = "callers arrive with the server-admin track")
-)]
-
-use bi_store::models::{Folder, ProjectPermission, Role, UserPermissions};
+use bi_store::models::{Folder, Project, ProjectPermission, Role, UserPermissions};
 
 use crate::error::AppError;
 
@@ -33,6 +25,11 @@ pub fn require_admin(role: Role) -> Result<(), AppError> {
     }
 }
 
+/// Whether the project shows at all. Its folders still need `can_see_folder`.
+pub fn can_see_project(role: Role, perms: &UserPermissions, project: &Project) -> bool {
+    is_admin(role) || (project.is_active && has_project_grant(perms, project.id))
+}
+
 pub fn can_see_folder(role: Role, perms: &UserPermissions, folder: &Folder) -> bool {
     if is_admin(role) {
         return true;
@@ -45,6 +42,12 @@ pub fn can_see_folder(role: Role, perms: &UserPermissions, folder: &Folder) -> b
             .folders
             .iter()
             .any(|f| f.folder_id == folder.id && f.project_id == folder.project_id)
+}
+
+/// A folder grant only counts next to a grant on the folder's project, so one
+/// is refused without the other.
+pub fn has_project_grant(perms: &UserPermissions, project_id: i64) -> bool {
+    project_grant(perms, project_id).is_some()
 }
 
 pub fn can_browse_tables(role: Role, perms: &UserPermissions, project_id: i64) -> bool {
@@ -153,6 +156,49 @@ mod tests {
 
         let open = perms(vec![project(PROJECT_A, false, true)], vec![]);
         assert!(can_browse_tables(Role::Viewer, &open, PROJECT_A));
+    }
+
+    fn project_row(id: i64, is_active: bool) -> Project {
+        Project {
+            id,
+            name: format!("project {id}"),
+            slug: format!("p{id}"),
+            kind: "mysql".to_owned(),
+            env_url_key: format!("P{id}_URL"),
+            db_name: "db".to_owned(),
+            max_connections: 3,
+            max_rows: 5000,
+            max_bytes: 8_388_608,
+            query_timeout_ms: 10_000,
+            is_active,
+            created_at: NaiveDateTime::default(),
+        }
+    }
+
+    #[test]
+    fn project_needs_a_grant_and_to_be_active() {
+        let granted = perms(vec![project(PROJECT_A, false, false)], vec![]);
+        assert!(can_see_project(
+            Role::Viewer,
+            &granted,
+            &project_row(PROJECT_A, true)
+        ));
+        assert!(!can_see_project(
+            Role::Viewer,
+            &granted,
+            &project_row(PROJECT_A, false)
+        ));
+        assert!(!can_see_project(
+            Role::Viewer,
+            &granted,
+            &project_row(PROJECT_B, true)
+        ));
+        let none = perms(vec![], vec![]);
+        assert!(can_see_project(
+            Role::Admin,
+            &none,
+            &project_row(PROJECT_B, false)
+        ));
     }
 
     #[test]

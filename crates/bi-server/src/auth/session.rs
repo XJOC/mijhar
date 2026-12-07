@@ -11,6 +11,7 @@ use sqlx::types::chrono::Utc;
 
 use crate::auth::cookie;
 use crate::error::AppError;
+use crate::rbac;
 use crate::state::AppState;
 
 pub const SESSION_COOKIE: &str = "mijhar_session";
@@ -38,6 +39,21 @@ impl FromRequestParts<AppState> for CurrentUser {
             .await?
             .ok_or(AppError::Unauthenticated)?;
         Ok(Self(session.user))
+    }
+}
+
+/// A signed-in admin. Every `/admin/*` handler takes it first, so a viewer is
+/// refused with `403 forbidden` before the path or body is read.
+#[derive(Debug, Clone)]
+pub struct AdminUser(pub User);
+
+impl FromRequestParts<AppState> for AdminUser {
+    type Rejection = AppError;
+
+    async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, AppError> {
+        let CurrentUser(user) = CurrentUser::from_request_parts(parts, state).await?;
+        rbac::require_admin(user.role)?;
+        Ok(Self(user))
     }
 }
 

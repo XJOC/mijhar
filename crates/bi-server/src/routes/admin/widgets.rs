@@ -1,0 +1,225 @@
+//! `/admin/widgets`. The list is `GET /dashboards/:id`. A widget stays on the
+//! dashboard it was created on. Its SQL is stored as written; `server-query`
+//! checks it when it runs.
+
+use axum::Json;
+use axum::extract::State;
+use axum::http::StatusCode;
+use bi_store::json_fields::VisualConfig;
+use bi_store::models::{ChartType, Widget};
+use bi_store::repos::widgets::{self, WidgetInput};
+use serde::{Deserialize, Serialize};
+
+use crate::auth::AdminUser;
+use crate::error::AppError;
+use crate::routes::input::{JsonBody, PathParams, not_blank, require};
+use crate::state::AppState;
+
+/// The grid has four columns (section 9 of the plan).
+const WIDTHS: std::ops::RangeInclusive<i64> = 1..=4;
+
+#[derive(Debug, Serialize)]
+pub struct WidgetBody {
+    id: i64,
+    dashboard_id: i64,
+    title: String,
+    chart_type: ChartType,
+    /// Admins only. The field is left out, not `null`, for everyone else.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    sql_query: Option<String>,
+    visual_config: VisualConfig,
+    position: i64,
+    width: i64,
+}
+
+impl WidgetBody {
+    pub fn new(widget: Widget, show_sql: bool) -> Self {
+        Self {
+            id: widget.id,
+            dashboard_id: widget.dashboard_id,
+            title: widget.title,
+            chart_type: widget.chart_type,
+            sql_query: show_sql.then_some(widget.sql_query),
+            visual_config: widget.visual_config,
+            position: widget.position,
+            width: widget.width,
+        }
+    }
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NewWidget {
+    dashboard_id: i64,
+    title: String,
+    chart_type: ChartType,
+    sql_query: String,
+    visual_config: VisualConfig,
+    position: i64,
+    width: i64,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WidgetUpdate {
+    title: String,
+    chart_type: ChartType,
+    sql_query: String,
+    visual_config: VisualConfig,
+    position: i64,
+    width: i64,
+}
+
+impl WidgetUpdate {
+    fn validate(self) -> Result<WidgetInput, AppError> {
+        require(
+            not_blank(&self.title) && not_blank(&self.sql_query) && WIDTHS.contains(&self.width),
+        )?;
+        Ok(WidgetInput {
+            title: self.title,
+            chart_type: self.chart_type,
+            sql_query: self.sql_query,
+            visual_config: self.visual_config,
+            position: self.position,
+            width: self.width,
+        })
+    }
+}
+
+pub async fn create(
+    _admin: AdminUser,
+    State(state): State<AppState>,
+    JsonBody(body): JsonBody<NewWidget>,
+) -> Result<(StatusCode, Json<WidgetBody>), AppError> {
+    let fields = WidgetUpdate {
+        title: body.title,
+        chart_type: body.chart_type,
+        sql_query: body.sql_query,
+        visual_config: body.visual_config,
+        position: body.position,
+        width: body.width,
+    };
+    let widget = widgets::create(&state.pool, body.dashboard_id, &fields.validate()?).await?;
+    Ok((StatusCode::CREATED, Json(WidgetBody::new(widget, true))))
+}
+
+pub async fn update(
+    _admin: AdminUser,
+    State(state): State<AppState>,
+    PathParams(id): PathParams<i64>,
+    JsonBody(body): JsonBody<WidgetUpdate>,
+) -> Result<Json<WidgetBody>, AppError> {
+    let widget = widgets::update(&state.pool, id, &body.validate()?).await?;
+    Ok(Json(WidgetBody::new(widget, true)))
+}
+
+pub async fn delete(
+    _admin: AdminUser,
+    State(state): State<AppState>,
+    PathParams(id): PathParams<i64>,
+) -> Result<StatusCode, AppError> {
+    widgets::delete(&state.pool, id).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+#[cfg(test)]
+mod tests {
+    use axum::http::{Method, StatusCode};
+    use bi_store::models::Role;
+    use serde_json::{Value, json};
+
+    use crate::test_support::{self, call, fixtures, signed_in};
+
+    const URI: &str = "/api/v1/admin/widgets";
+
+    fn body(dashboard_id: i64) -> Value {
+        json!({
+            "dashboard_id": dashboard_id, "title": "Total", "chart_type": "bar",
+            "sql_query": "SELECT 1", "visual_config": { "x": "day", "y": ["total"] },
+            "position": 0, "width": 2
+        })
+    }
+
+    #[tokio::test]
+    async fn create_update_and_delete_a_widget() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        let (_me, cookie) = signed_in(&state.pool, "a@x.com", Role::Admin, 3600)
+            .await
+            .unwrap();
+        let project = fixtures::project(&state.pool, "sales", true).await;
+        let folder = fixtures::folder(&state.pool, project.id, "Main", 0).await;
+        let dashboard = fixtures::dashboard(&state.pool, folder.id, "Revenue").await;
+        let sent = call(&state, Method::POST, URI, &cookie, Some(body(dashboard.id)))
+            .await
+            .unwrap();
+        assert_eq!(sent.status, StatusCode::CREATED);
+        let id = sent.body["id"].as_i64().unwrap();
+        let mut expected = body(dashboard.id);
+        expected["id"] = json!(id);
+        assert_eq!(sent.body, expected);
+
+        let mut update = body(dashboard.id);
+        update.as_object_mut().unwrap().remove("dashboard_id");
+        update["chart_type"] = json!("kpi");
+        update["width"] = json!(4);
+        let uri = format!("{URI}/{id}");
+        let sent = call(&state, Method::PUT, &uri, &cookie, Some(update))
+            .await
+            .unwrap();
+        assert_eq!(sent.status, StatusCode::OK);
+        assert_eq!(
+            (&sent.body["chart_type"], &sent.body["width"]),
+            (&json!("kpi"), &json!(4))
+        );
+
+        let sent = call(&state, Method::DELETE, &uri, &cookie, None)
+            .await
+            .unwrap();
+        assert_eq!(sent.status, StatusCode::NO_CONTENT);
+        let sent = call(&state, Method::DELETE, &uri, &cookie, None)
+            .await
+            .unwrap();
+        assert_eq!(sent.status, StatusCode::NOT_FOUND);
+    }
+
+    #[tokio::test]
+    async fn bad_widget_input_is_invalid() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        let (_me, cookie) = signed_in(&state.pool, "a@x.com", Role::Admin, 3600)
+            .await
+            .unwrap();
+        let cases = [
+            ("chart_type", json!("donut")),
+            ("width", json!(0)),
+            ("width", json!(5)),
+            ("title", json!(" ")),
+            ("sql_query", json!("")),
+            (
+                "visual_config",
+                json!({ "x": null, "y": [], "color": "red" }),
+            ),
+            ("extra", json!(true)),
+        ];
+        for (key, value) in cases {
+            let mut body = body(1);
+            body[key] = value;
+            let sent = call(&state, Method::POST, URI, &cookie, Some(body))
+                .await
+                .unwrap();
+            assert_eq!(sent.status, StatusCode::UNPROCESSABLE_ENTITY, "{key}");
+            assert_eq!(sent.body, json!({ "code": "invalid_input" }), "{key}");
+        }
+    }
+
+    #[tokio::test]
+    async fn widget_on_a_missing_dashboard_is_not_found() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        let (_me, cookie) = signed_in(&state.pool, "a@x.com", Role::Admin, 3600)
+            .await
+            .unwrap();
+        let sent = call(&state, Method::POST, URI, &cookie, Some(body(999)))
+            .await
+            .unwrap();
+        assert_eq!(sent.status, StatusCode::NOT_FOUND);
+    }
+}

@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use axum::body::{Body, to_bytes};
-use axum::http::{Request, StatusCode, header};
+use axum::http::{Method, Request, StatusCode, header};
 use bi_store::models::{Role, User};
 use bi_store::repos::{sessions, users};
 use sqlx::SqlitePool;
@@ -95,10 +95,110 @@ pub async fn send(state: &AppState, request: Request<Body>) -> TestResult<Sent> 
     })
 }
 
+/// A request as the web page sends it: same `Origin`, the session cookie
+/// when given, and a JSON body when given.
+pub fn api_request(
+    method: Method,
+    uri: &str,
+    cookie: Option<&str>,
+    body: Option<serde_json::Value>,
+) -> Request<Body> {
+    let mut request = Request::builder()
+        .method(method)
+        .uri(uri)
+        .header(header::ORIGIN, PUBLIC_URL);
+    if let Some(cookie) = cookie {
+        request = request.header(header::COOKIE, cookie);
+    }
+    let body = match body {
+        Some(json) => {
+            request = request.header(header::CONTENT_TYPE, "application/json");
+            Body::from(json.to_string())
+        }
+        None => Body::empty(),
+    };
+    request.body(body).unwrap()
+}
+
+/// Sends `api_request(...)` and returns what came back.
+pub async fn call(
+    state: &AppState,
+    method: Method,
+    uri: &str,
+    cookie: &str,
+    body: Option<serde_json::Value>,
+) -> TestResult<Sent> {
+    send(state, api_request(method, uri, Some(cookie), body)).await
+}
+
 #[derive(Debug)]
 pub struct Sent {
     pub status: StatusCode,
     pub location: Option<String>,
     pub set_cookies: Vec<String>,
     pub body: serde_json::Value,
+}
+
+/// Rows created straight through `bi-store`, for tests that need them in place.
+pub mod fixtures {
+    use bi_store::json_fields::VisualConfig;
+    use bi_store::models::{ChartType, Dashboard, Folder, Project, Widget};
+    use bi_store::repos::dashboards::{self, DashboardInput};
+    use bi_store::repos::folders;
+    use bi_store::repos::projects::{self, ProjectInput};
+    use bi_store::repos::widgets::{self, WidgetInput};
+    use sqlx::SqlitePool;
+
+    /// The name is the slug, and `env_url_key` is derived from it, so two
+    /// projects with different slugs never collide.
+    pub async fn project(pool: &SqlitePool, slug: &str, is_active: bool) -> Project {
+        let input = ProjectInput {
+            name: slug.to_owned(),
+            slug: slug.to_owned(),
+            kind: "mysql".to_owned(),
+            env_url_key: format!("{}_URL", slug.to_uppercase().replace('-', "_")),
+            db_name: slug.to_owned(),
+            max_connections: 3,
+            max_rows: 5000,
+            max_bytes: 8_388_608,
+            query_timeout_ms: 10_000,
+            is_active,
+        };
+        projects::create(pool, &input).await.unwrap()
+    }
+
+    pub async fn folder(pool: &SqlitePool, project_id: i64, name: &str, sort_order: i64) -> Folder {
+        folders::create(pool, project_id, name, sort_order)
+            .await
+            .unwrap()
+    }
+
+    pub async fn dashboard(pool: &SqlitePool, folder_id: i64, title: &str) -> Dashboard {
+        let input = DashboardInput {
+            title: title.to_owned(),
+            description: String::new(),
+            filters: Vec::new(),
+        };
+        dashboards::create(pool, folder_id, &input).await.unwrap()
+    }
+
+    pub async fn widget(
+        pool: &SqlitePool,
+        dashboard_id: i64,
+        title: &str,
+        position: i64,
+    ) -> Widget {
+        let input = WidgetInput {
+            title: title.to_owned(),
+            chart_type: ChartType::Table,
+            sql_query: "SELECT 1".to_owned(),
+            visual_config: VisualConfig {
+                x: None,
+                y: Vec::new(),
+            },
+            position,
+            width: 2,
+        };
+        widgets::create(pool, dashboard_id, &input).await.unwrap()
+    }
 }
