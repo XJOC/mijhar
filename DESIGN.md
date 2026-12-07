@@ -81,25 +81,25 @@ typography:
     fontWeight: 400
     lineHeight: 1.6
   figure-kpi:
-    fontFamily: "JetBrains Mono, ui-monospace, monospace"
+    fontFamily: "JetBrains Mono, Alyamama Mono Fallback, ui-monospace, monospace"
     fontSize: "26px"
     fontWeight: 500
     lineHeight: 1.2
     letterSpacing: "-0.02em"
     fontFeature: "\"tnum\" 1"
   figure:
-    fontFamily: "JetBrains Mono, ui-monospace, monospace"
+    fontFamily: "JetBrains Mono, Alyamama Mono Fallback, ui-monospace, monospace"
     fontSize: "13px"
     fontWeight: 400
     lineHeight: 1.6
     fontFeature: "\"tnum\" 1"
   code:
-    fontFamily: "JetBrains Mono, ui-monospace, monospace"
+    fontFamily: "JetBrains Mono, Alyamama Mono Fallback, ui-monospace, monospace"
     fontSize: "13px"
     fontWeight: 400
     lineHeight: 1.75
   mono-small:
-    fontFamily: "JetBrains Mono, ui-monospace, monospace"
+    fontFamily: "JetBrains Mono, Alyamama Mono Fallback, ui-monospace, monospace"
     fontSize: "12px"
     fontWeight: 400
     lineHeight: 1.6
@@ -267,7 +267,7 @@ A sixth series and beyond fold into one "أخرى" series in the prev grey. A co
 
 **Numbers:** thousands separators on every displayed number (KPI, axes, tooltips, tables, explorer), keeping DECIMAL digits as returned; identifier columns (`id`, `*_id`, primary and foreign keys in the explorer) stay raw. Amount columns chosen in `visual_config.money` carry the official Saudi riyal symbol (SAMA, 2025) drawn as an embedded SVG sized to the figure's cap height, in the figure's colour, placed per SAMA's usage guide, with "ريال سعودي" as its accessible name. CSV exports stay raw.
 - **Cyan Ink** (accent-text / light-accent-text): the accent when it is text or a small icon on a panel: links, the active nav icon, the brand monogram, the selected card's SQL button. In dark it is a lighter tint of the fill, and in light a darker one, so it passes AA as text on both grounds.
-- **On-Accent** (on-accent / light-on-accent): text and icons on an accent fill. In the build it is computed from the fill's luminance (dark text `#0b0d10` when the fill's relative luminance is above 0.18, otherwise white). A client accent must give at least 4.5:1 with its on-accent colour.
+- **On-Accent** (on-accent / light-on-accent): text and icons on an accent fill. The default identity fixes it in tokens (`#08161b` on the dark accent, white on the light one). When a client accent arrives with the identity settings after v1, it is computed from the fill's luminance (dark text `#0b0d10` when the fill's relative luminance is above 0.18, otherwise white). A client accent must give at least 4.5:1 with its on-accent colour.
 - **Accent Wash** (derived, `color-mix(in oklab, accent 15%, transparent)`): the active folder item, the monogram tile, and the selected card's SQL button. Text selection uses the same mix at 35%. These washes are derived from the accent and are not separate tokens.
 
 ### Secondary
@@ -371,7 +371,7 @@ Quiet and outlined: a button is a seam-bordered label until it is the one primar
 - **Danger:** a dashed border in coral at 60%, with coral text. Hover turns the border solid and adds a 12% coral wash. It always sits apart, in the inspector's danger zone at the bottom, next to a line that says what deletion touches.
 - **Icon button:** 32px square, ink-2 icon, raised-panel hover. Each icon button has an Arabic `aria-label`.
 - **Focus:** every interactive element uses a 2px accent outline with a 2px offset.
-- **Transitions:** background and border colour over 160ms with the standard ease.
+- **Transitions:** background and border colour over 150ms with the standard ease.
 
 ### Segmented control (period)
 - **Style:** a 6px panel tray with a 1px seam border and 3px padding, holding 28px options in muted text.
@@ -432,7 +432,8 @@ The owner approved this screen in `docs/design/editor-comp.html`. It is a workbe
 - **SQL editor:** the SQL block, 252px tall and resizable vertically. The run bar has the label at start. At end it shows the last run time and row count, then "تشغيل" with its shortcut: ⌘↵ on Apple and Ctrl ↵ elsewhere, in an LTR kbd. The filter-syntax hint sits under the block. A failed run replaces the hint with the cause in coral and, when the token is known, puts a wavy coral underline under it.
 - **Preview:** two tabs, "البطاقة" and "الصفوف" with a row count.
   - The card renders at its true board proportion inside a ghost of its dashboard row. The row unit scales with the column width: 174px at a 287px column.
-  - The cards that share its row render as dimmed ghost cells, showing their titles only.
+  - The cards that share its row render as dimmed ghost cells: their titles and two faint placeholder bars, never their data.
+  - Segmented controls and inputs inside the settings column sit on the ground colour, with 13px labels, so they read against the panel.
   - A line above names the size and the neighbours ("في اللوحة: 3 من 4 أعمدة وصفان، بجانب ...").
   - The header tools render inert and follow the board's rule for each type.
 - **One primary at a time:**

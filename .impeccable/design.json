@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-07T09:58:24+00:00",
+  "generatedAt": "2026-12-07T17:58:38+00:00",
   "title": "Design System: مِجهَر (Mijhar)",
   "extensions": {
     "colorMeta": {
@@ -10,13 +10,13 @@
         "canonical": "#101216",
         "tonalRamp": [
           "#0a0b0d",
-          "#242528",
-          "#404246",
+          "#232529",
+          "#404247",
           "#5f6166",
-          "#808287",
-          "#a3a5a9",
+          "#808288",
+          "#a2a5aa",
           "#c7c9cd",
-          "#edeef1"
+          "#eeeef0"
         ]
       },
       "panel": {
@@ -24,14 +24,14 @@
         "displayName": "Panel",
         "canonical": "#16191e",
         "tonalRamp": [
-          "#0a0b0d",
-          "#232528",
-          "#3f4247",
-          "#5e6167",
-          "#7f8289",
-          "#a2a5aa",
-          "#c6c9ce",
-          "#eceff2"
+          "#0a0b0e",
+          "#22252a",
+          "#3f4248",
+          "#5e6168",
+          "#7f8389",
+          "#a2a5ab",
+          "#c7c9cd",
+          "#edeef0"
         ]
       },
       "panel-2": {
@@ -39,14 +39,14 @@
         "displayName": "Raised Panel",
         "canonical": "#1c2026",
         "tonalRamp": [
-          "#0a0b0e",
-          "#232529",
-          "#3f4247",
-          "#5d6268",
+          "#090b0e",
+          "#22252b",
+          "#3e4249",
+          "#5d6269",
           "#7e838a",
-          "#a1a5ab",
-          "#c6c9cf",
-          "#eceff3"
+          "#a1a5ac",
+          "#c6c9ce",
+          "#edeef0"
         ]
       },
       "seam": {
@@ -54,14 +54,14 @@
         "displayName": "Seam",
         "canonical": "#262a31",
         "tonalRamp": [
-          "#0a0b0e",
-          "#23252a",
-          "#3f4248",
+          "#090b0f",
+          "#22252b",
+          "#3e424a",
           "#5d6169",
-          "#7e838a",
-          "#a1a5ac",
+          "#7e838b",
+          "#a1a5ad",
           "#c6c9cf",
-          "#eceff3"
+          "#edeef0"
         ]
       },
       "seam-strong": {
@@ -69,14 +69,14 @@
         "displayName": "Strong Seam",
         "canonical": "#343943",
         "tonalRamp": [
-          "#090b0f",
-          "#22252b",
-          "#3e424a",
-          "#5c616b",
-          "#7d828d",
-          "#a0a5af",
+          "#090b10",
+          "#21252d",
+          "#3d424c",
+          "#5c616c",
+          "#7d828e",
+          "#a0a5b0",
           "#c5c9d1",
-          "#ebeef5"
+          "#edeef1"
         ]
       },
       "ink": {
@@ -84,14 +84,14 @@
         "displayName": "Ink",
         "canonical": "#e8eaed",
         "tonalRamp": [
-          "#0b0b0c",
-          "#242526",
-          "#414244",
+          "#0a0b0c",
+          "#242527",
+          "#404244",
           "#606164",
           "#818285",
-          "#a4a5a7",
+          "#a3a5a8",
           "#c8c9cb",
-          "#edeef0"
+          "#eeeeef"
         ]
       },
       "ink-2": {
@@ -99,14 +99,14 @@
         "displayName": "Ink 2",
         "canonical": "#b9bfc8",
         "tonalRamp": [
-          "#090b0e",
-          "#22252a",
-          "#3e4248",
-          "#5d6269",
-          "#7e838a",
-          "#a1a5ac",
-          "#c5c9cf",
-          "#eceff3"
+          "#090b0f",
+          "#21252b",
+          "#3d424a",
+          "#5c626a",
+          "#7d838b",
+          "#a0a5ad",
+          "#c6c9cf",
+          "#edeef0"
         ]
       },
       "muted": {
@@ -115,13 +115,13 @@
         "canonical": "#8d949e",
         "tonalRamp": [
           "#090b0f",
-          "#22252a",
-          "#3e4249",
-          "#5c626a",
-          "#7c838c",
-          "#a0a5ad",
+          "#21252c",
+          "#3c424b",
+          "#5b626b",
+          "#7c838d",
+          "#9fa6af",
           "#c5c9d0",
-          "#ebeff4"
+          "#edeef1"
         ]
       },
       "accent": {
@@ -129,14 +129,14 @@
         "displayName": "Console Cyan",
         "canonical": "#4cb5d5",
         "tonalRamp": [
-          "#000f1a",
-          "#002b3c",
-          "#004b61",
-          "#006d88",
-          "#2b8fac",
-          "#66b1ca",
-          "#98d4e8",
-          "#c9f7ff"
+          "#000e13",
+          "#022a35",
+          "#074a5b",
+          "#106c84",
+          "#1a90af",
+          "#5ab3cf",
+          "#9bd3e7",
+          "#dff2f9"
         ]
       },
       "accent-text": {
@@ -144,14 +144,14 @@
         "displayName": "Cyan Ink",
         "canonical": "#6cc6e2",
         "tonalRamp": [
-          "#000f19",
-          "#002b39",
-          "#004a5d",
-          "#086c84",
-          "#3a8ea7",
-          "#6eb0c6",
-          "#9ed3e5",
-          "#cdf7ff"
+          "#000e13",
+          "#022a35",
+          "#074a5a",
+          "#006c85",
+          "#308faa",
+          "#64b2ca",
+          "#a0d2e3",
+          "#e1f2f8"
         ]
       },
       "on-accent": {
@@ -159,29 +159,30 @@
         "displayName": "On-Accent",
         "canonical": "#08161b",
         "tonalRamp": [
-          "#070c0e",
-          "#1e272a",
-          "#384449",
-          "#55646a",
-          "#76858b",
-          "#9aa8ad",
-          "#c0cbd0",
-          "#e7f0f4"
-        ]
+          "#060c0f",
+          "#1b272c",
+          "#35454b",
+          "#54646a",
+          "#75868c",
+          "#99a8ae",
+          "#c0cbcf",
+          "#ebeff1"
+        ],
+        "note": "DESIGN.md: computed from the fill luminance (#0b0d10 above 0.18, else white) so a client accent carries a passing on-accent."
       },
       "up": {
         "role": "secondary",
         "displayName": "Rise Green",
         "canonical": "#6cc48a",
         "tonalRamp": [
-          "#001101",
-          "#002f12",
-          "#045029",
-          "#1d7342",
-          "#459662",
-          "#75b78a",
-          "#a3d8b2",
-          "#d1fbdc"
+          "#001004",
+          "#022e15",
+          "#065029",
+          "#0f743f",
+          "#3d9760",
+          "#6db986",
+          "#a5d8b4",
+          "#e2f4e7"
         ]
       },
       "down": {
@@ -190,13 +191,13 @@
         "canonical": "#f08a7c",
         "tonalRamp": [
           "#1f0000",
-          "#44100c",
-          "#6d2921",
-          "#994339",
-          "#bf6459",
-          "#dc8d81",
-          "#f9b6ab",
-          "#ffe0d7"
+          "#4d0001",
+          "#771c15",
+          "#9c3f35",
+          "#c36155",
+          "#e3897c",
+          "#f7b7ad",
+          "#fee9e5"
         ]
       },
       "warn": {
@@ -204,14 +205,14 @@
         "displayName": "Pending Amber",
         "canonical": "#e3b341",
         "tonalRamp": [
-          "#180700",
-          "#381f00",
-          "#5c3b00",
-          "#825900",
-          "#a57b00",
-          "#c4a04f",
-          "#e3c586",
-          "#ffecbb"
+          "#110a00",
+          "#312302",
+          "#543e04",
+          "#7a5c0c",
+          "#a37c14",
+          "#c89f3e",
+          "#e2c68a",
+          "#f7eed9"
         ]
       },
       "prev": {
@@ -219,30 +220,30 @@
         "displayName": "Previous-Period Grey",
         "canonical": "#6b727d",
         "tonalRamp": [
-          "#090b0f",
-          "#21252b",
-          "#3d424a",
+          "#090b10",
+          "#20252d",
+          "#3c424c",
           "#5b626c",
           "#7c838e",
-          "#9fa5af",
-          "#c4c9d1",
-          "#ebeff5"
+          "#9fa5b0",
+          "#c5c9d1",
+          "#edeef1"
         ],
-        "note": "Known defect: below 3:1 against the panel; to be raised, not a precedent."
+        "note": "Comparison series; 3.6:1 on the dark panel, above the 3:1 floor for meaningful graphics."
       },
       "grid": {
         "role": "neutral",
         "displayName": "Grid",
         "canonical": "#21252c",
         "tonalRamp": [
-          "#090b0e",
-          "#23252a",
-          "#3f4248",
-          "#5d6169",
+          "#090b0f",
+          "#22252b",
+          "#3e424a",
+          "#5d616a",
           "#7e838b",
-          "#a1a5ac",
+          "#a1a5ad",
           "#c6c9cf",
-          "#eceff3"
+          "#edeef0"
         ]
       },
       "skel": {
@@ -250,14 +251,14 @@
         "displayName": "Skeleton",
         "canonical": "#22262d",
         "tonalRamp": [
-          "#0a0b0e",
-          "#23252a",
-          "#3f4248",
-          "#5d6169",
+          "#090b0f",
+          "#22252b",
+          "#3e424a",
+          "#5d616a",
           "#7e838b",
-          "#a1a5ac",
+          "#a1a5ad",
           "#c6c9cf",
-          "#eceff3"
+          "#edeef0"
         ]
       },
       "syntax-keyword": {
@@ -265,14 +266,14 @@
         "displayName": "Syntax Keyword",
         "canonical": "#6cc6e2",
         "tonalRamp": [
-          "#000f19",
-          "#002b39",
-          "#004a5d",
-          "#086c84",
-          "#3a8ea7",
-          "#6eb0c6",
-          "#9ed3e5",
-          "#cdf7ff"
+          "#000e13",
+          "#022a35",
+          "#074a5a",
+          "#006c85",
+          "#308faa",
+          "#64b2ca",
+          "#a0d2e3",
+          "#e1f2f8"
         ]
       },
       "syntax-param": {
@@ -280,14 +281,14 @@
         "displayName": "Syntax Parameter",
         "canonical": "#e3b341",
         "tonalRamp": [
-          "#180700",
-          "#381f00",
-          "#5c3b00",
-          "#825900",
-          "#a57b00",
-          "#c4a04f",
-          "#e3c586",
-          "#ffecbb"
+          "#110a00",
+          "#312302",
+          "#543e04",
+          "#7a5c0c",
+          "#a37c14",
+          "#c89f3e",
+          "#e2c68a",
+          "#f7eed9"
         ]
       },
       "syntax-function": {
@@ -295,14 +296,14 @@
         "displayName": "Syntax Function",
         "canonical": "#c8a2f0",
         "tonalRamp": [
-          "#11041d",
-          "#2e1a41",
-          "#4e3367",
-          "#714f91",
-          "#9271b5",
-          "#b396d2",
-          "#d5bdf0",
-          "#f8e5ff"
+          "#120220",
+          "#31134a",
+          "#522d71",
+          "#724e94",
+          "#946fb9",
+          "#b594d8",
+          "#d4beee",
+          "#f2ebfc"
         ]
       },
       "syntax-comment": {
@@ -311,13 +312,13 @@
         "canonical": "#858c96",
         "tonalRamp": [
           "#090b0f",
-          "#22252a",
-          "#3e4249",
-          "#5c626a",
-          "#7c838c",
-          "#a0a5ae",
+          "#21252c",
+          "#3c424b",
+          "#5b626b",
+          "#7c838d",
+          "#9fa6af",
           "#c5c9d0",
-          "#ebeff4"
+          "#edeef1"
         ]
       },
       "light-bg": {
@@ -326,11 +327,11 @@
         "canonical": "#f3f4f6",
         "tonalRamp": [
           "#0b0b0c",
-          "#252526",
+          "#242526",
           "#414243",
           "#606163",
           "#818284",
-          "#a4a5a6",
+          "#a4a5a7",
           "#c8c9ca",
           "#eeeeef"
         ]
@@ -356,11 +357,11 @@
         "canonical": "#f6f7f9",
         "tonalRamp": [
           "#0b0b0c",
-          "#252526",
+          "#242526",
           "#414243",
           "#606163",
           "#818284",
-          "#a4a5a6",
+          "#a4a5a7",
           "#c8c9ca",
           "#eeeeef"
         ]
@@ -370,14 +371,14 @@
         "displayName": "Seam (light)",
         "canonical": "#e2e5e9",
         "tonalRamp": [
-          "#0a0b0c",
-          "#242527",
+          "#0a0b0d",
+          "#232528",
           "#404245",
           "#5f6165",
           "#808286",
           "#a3a5a8",
           "#c7c9cc",
-          "#edeef0"
+          "#eeeeef"
         ]
       },
       "light-seam-strong": {
@@ -386,13 +387,13 @@
         "canonical": "#cfd4da",
         "tonalRamp": [
           "#0a0b0d",
-          "#232528",
-          "#3f4246",
-          "#5e6266",
+          "#222529",
+          "#3e4247",
+          "#5d6267",
           "#7e8388",
-          "#a2a5aa",
+          "#a1a5aa",
           "#c6c9cd",
-          "#eceff2"
+          "#edeef0"
         ]
       },
       "light-ink": {
@@ -400,14 +401,14 @@
         "displayName": "Ink (light)",
         "canonical": "#15181d",
         "tonalRamp": [
-          "#0a0b0d",
-          "#232529",
-          "#3f4247",
-          "#5e6167",
-          "#7f8289",
+          "#0a0b0e",
+          "#22252a",
+          "#3f4248",
+          "#5e6168",
+          "#7f8389",
           "#a2a5ab",
-          "#c6c9ce",
-          "#eceff2"
+          "#c7c9cd",
+          "#edeef0"
         ]
       },
       "light-ink-2": {
@@ -415,14 +416,14 @@
         "displayName": "Ink 2 (light)",
         "canonical": "#3a414b",
         "tonalRamp": [
-          "#090b0f",
-          "#21252b",
-          "#3d424a",
-          "#5b626c",
-          "#7c838d",
-          "#9fa6af",
+          "#080b10",
+          "#20252d",
+          "#3c434d",
+          "#5a626d",
+          "#7b838e",
+          "#9ea6b0",
           "#c4cad1",
-          "#eaeff5"
+          "#edeff1"
         ]
       },
       "light-muted": {
@@ -430,14 +431,14 @@
         "displayName": "Muted (light)",
         "canonical": "#5f6672",
         "tonalRamp": [
-          "#090b10",
-          "#21252c",
-          "#3d424b",
-          "#6b727d",
-          "#7c838e",
-          "#9fa5b0",
-          "#c4c9d2",
-          "#ebeff6"
+          "#080b10",
+          "#20252e",
+          "#3c424d",
+          "#5b626d",
+          "#7b838f",
+          "#9fa5b1",
+          "#c5c9d2",
+          "#edeef1"
         ]
       },
       "light-accent": {
@@ -445,14 +446,14 @@
         "displayName": "Console Cyan (light)",
         "canonical": "#0e7799",
         "tonalRamp": [
-          "#000e1b",
-          "#002a3d",
-          "#004962",
-          "#0b6b8a",
-          "#3b8dad",
-          "#6eafcb",
-          "#9ed2ea",
-          "#cdf6ff"
+          "#000d14",
+          "#002a38",
+          "#004960",
+          "#036b8b",
+          "#318eb1",
+          "#65b0d0",
+          "#a0d2e8",
+          "#e1f2fa"
         ]
       },
       "light-accent-text": {
@@ -460,14 +461,14 @@
         "displayName": "Cyan Ink (light)",
         "canonical": "#0b6f8f",
         "tonalRamp": [
-          "#000e1a",
-          "#002a3c",
-          "#004961",
-          "#166b88",
-          "#408dab",
-          "#71afca",
-          "#a0d2e8",
-          "#cff6ff"
+          "#000d15",
+          "#002a38",
+          "#07495f",
+          "#016b8b",
+          "#388daf",
+          "#69b0ce",
+          "#a2d1e7",
+          "#e1f2f9"
         ]
       },
       "light-on-accent": {
@@ -490,14 +491,14 @@
         "displayName": "Rise Green (light)",
         "canonical": "#1c7a45",
         "tonalRamp": [
-          "#001101",
-          "#002f12",
-          "#065029",
-          "#1f7342",
-          "#469562",
-          "#76b68a",
-          "#a3d8b2",
-          "#d2fbdd"
+          "#001004",
+          "#002e14",
+          "#085029",
+          "#12743f",
+          "#3f9760",
+          "#6eb886",
+          "#a6d7b4",
+          "#e3f4e7"
         ]
       },
       "light-down": {
@@ -505,14 +506,14 @@
         "displayName": "Coral Fall (light)",
         "canonical": "#c0392b",
         "tonalRamp": [
-          "#250000",
-          "#4e0000",
-          "#7a160d",
-          "#aa2f22",
-          "#d15445",
-          "#ee8271",
-          "#ffae9f",
-          "#ffdacd"
+          "#1f0000",
+          "#4c0301",
+          "#7f0903",
+          "#ae261a",
+          "#d64e3e",
+          "#f67b6a",
+          "#feb3a7",
+          "#fee9e5"
         ]
       },
       "light-warn": {
@@ -520,14 +521,14 @@
         "displayName": "Pending Amber (light)",
         "canonical": "#946200",
         "tonalRamp": [
-          "#180600",
-          "#391e00",
-          "#5d3900",
-          "#845700",
-          "#a77831",
-          "#c69d64",
-          "#e6c395",
-          "#ffeac6"
+          "#130900",
+          "#352001",
+          "#5a3b01",
+          "#835705",
+          "#aa7726",
+          "#ca9c5a",
+          "#e4c398",
+          "#f8eddd"
         ]
       },
       "light-prev": {
@@ -535,30 +536,30 @@
         "displayName": "Previous-Period Grey (light)",
         "canonical": "#878e98",
         "tonalRamp": [
-          "#090b0e",
-          "#222529",
-          "#3e4248",
-          "#5d6268",
-          "#7e838a",
-          "#a1a5ac",
-          "#c6c9cf",
-          "#eceff3"
+          "#090b0f",
+          "#21252c",
+          "#3c424b",
+          "#5b626b",
+          "#7c838d",
+          "#9fa6af",
+          "#c5c9d0",
+          "#edeef1"
         ],
-        "note": "Known defect: below 3:1 against the panel; to be raised, not a precedent."
+        "note": "Comparison series; 3.3:1 on the light panel, above the 3:1 floor for meaningful graphics."
       },
       "light-grid": {
         "role": "neutral",
         "displayName": "Grid (light)",
         "canonical": "#eceef1",
         "tonalRamp": [
-          "#0b0b0c",
-          "#242526",
-          "#414244",
+          "#0a0b0c",
+          "#242527",
+          "#404244",
           "#606164",
           "#818285",
-          "#a4a5a7",
+          "#a3a5a8",
           "#c8c9cb",
-          "#edeef0"
+          "#eeeeef"
         ]
       },
       "light-skel": {
@@ -566,14 +567,14 @@
         "displayName": "Skeleton (light)",
         "canonical": "#eceef1",
         "tonalRamp": [
-          "#0b0b0c",
-          "#242526",
-          "#414244",
+          "#0a0b0c",
+          "#242527",
+          "#404244",
           "#606164",
           "#818285",
-          "#a4a5a7",
+          "#a3a5a8",
           "#c8c9cb",
-          "#edeef0"
+          "#eeeeef"
         ]
       },
       "light-syntax-keyword": {
@@ -581,14 +582,14 @@
         "displayName": "Syntax Keyword (light)",
         "canonical": "#0b6f8f",
         "tonalRamp": [
-          "#000e1a",
-          "#002a3c",
-          "#004961",
-          "#166b88",
-          "#408dab",
-          "#71afca",
-          "#a0d2e8",
-          "#cff6ff"
+          "#000d15",
+          "#002a38",
+          "#07495f",
+          "#016b8b",
+          "#388daf",
+          "#69b0ce",
+          "#a2d1e7",
+          "#e1f2f9"
         ]
       },
       "light-syntax-param": {
@@ -596,14 +597,14 @@
         "displayName": "Syntax Parameter (light)",
         "canonical": "#946200",
         "tonalRamp": [
-          "#180600",
-          "#391e00",
-          "#5d3900",
-          "#845700",
-          "#a77831",
-          "#c69d64",
-          "#e6c395",
-          "#ffeac6"
+          "#130900",
+          "#352001",
+          "#5a3b01",
+          "#835705",
+          "#aa7726",
+          "#ca9c5a",
+          "#e4c398",
+          "#f8eddd"
         ]
       },
       "light-syntax-function": {
@@ -611,14 +612,14 @@
         "displayName": "Syntax Function (light)",
         "canonical": "#7b4bb3",
         "tonalRamp": [
-          "#120026",
-          "#2f134d",
-          "#502c78",
-          "#7247a6",
-          "#9469cb",
-          "#b491e6",
-          "#d6b9ff",
-          "#f8e3ff"
+          "#120025",
+          "#33015a",
+          "#541f86",
+          "#7444ab",
+          "#9666d1",
+          "#b68eee",
+          "#d5bafe",
+          "#f2ebfe"
         ]
       },
       "light-syntax-comment": {
@@ -626,14 +627,14 @@
         "displayName": "Syntax Comment (light)",
         "canonical": "#646b76",
         "tonalRamp": [
-          "#090b0f",
-          "#22252b",
-          "#3d424a",
+          "#090b10",
+          "#20252d",
+          "#3c424d",
           "#5b626c",
-          "#7c838d",
-          "#9fa5af",
-          "#c4c9d1",
-          "#ebeff5"
+          "#7c838e",
+          "#9fa5b0",
+          "#c5c9d1",
+          "#edeef1"
         ]
       }
     },
@@ -665,29 +666,33 @@
       },
       "label": {
         "displayName": "Label",
-        "purpose": "Metadata, breadcrumbs, captions, legends, units, table headers.",
+        "purpose": "Breadcrumbs, descriptions, captions, freshness, legends, units, settings-group headings, table headers (500).",
         "sizeRule": "Rendered as calc(<fontSize> * var(--fs)); --fs is 1.1 for Alyamama, 1 for IBM Plex Sans Arabic."
       },
       "label-small": {
         "displayName": "Label Small",
-        "purpose": "Chart axis labels, sample-data tag, error-code line.",
+        "purpose": "Chart axis labels, the error-code line in card states, the SQL filter-syntax hint.",
         "sizeRule": "Rendered as calc(<fontSize> * var(--fs)); --fs is 1.1 for Alyamama, 1 for IBM Plex Sans Arabic."
       },
       "figure-kpi": {
         "displayName": "Figure Kpi",
-        "purpose": "KPI value (22px on phones)."
+        "purpose": "KPI value (22px on phones).",
+        "fallbackRule": "Arabic letters inside mono text fall back to Alyamama (as \"Alyamama Mono Fallback\", size-adjust 110% to restore the --fs factor), never to a system face."
       },
       "figure": {
         "displayName": "Figure",
-        "purpose": "Deltas, bar values, table numbers, meta values, result preview."
+        "purpose": "Deltas (500), bar values, table numbers, meta values, the result preview.",
+        "fallbackRule": "Arabic letters inside mono text fall back to Alyamama (as \"Alyamama Mono Fallback\", size-adjust 110% to restore the --fs factor), never to a system face."
       },
       "code": {
         "displayName": "Code",
-        "purpose": "SQL block."
+        "purpose": "SQL block.",
+        "fallbackRule": "Arabic letters inside mono text fall back to Alyamama (as \"Alyamama Mono Fallback\", size-adjust 110% to restore the --fs factor), never to a system face."
       },
       "mono-small": {
         "displayName": "Mono Small",
-        "purpose": "Tree counts, keyboard hints, result-preview header."
+        "purpose": "Tree counts, keyboard hints (⌘K, ⌘↵), the run time in the run bar, the result-preview header (500).",
+        "fallbackRule": "Arabic letters inside mono text fall back to Alyamama (as \"Alyamama Mono Fallback\", size-adjust 110% to restore the --fs factor), never to a system face."
       }
     },
     "shadows": [
@@ -753,12 +758,12 @@
       {
         "name": "sheet",
         "value": "1240px",
-        "note": "max-width; inspector becomes bottom sheet, tree 228px"
+        "note": "max-width; inspector becomes a bottom sheet (up to 640px wide, 82vh), tree 228px, editor settings column 280px"
       },
       {
         "name": "phone",
         "value": "760px",
-        "note": "max-width; drawer tree, sticky 52px top bar, 2-column board, card tools always visible"
+        "note": "max-width; drawer tree, sticky 52px top bar, 2-column board on the same row unit, card actions behind one \"⋯\" menu, editor in one column with a sticky bottom bar"
       }
     ],
     "fontScale": {
@@ -767,7 +772,93 @@
         "Alyamama": 1.1,
         "IBM Plex Sans Arabic": 1
       },
-      "appliesTo": "UI font sizes only; JetBrains Mono is unscaled"
+      "appliesTo": "UI font sizes only; JetBrains Mono is unscaled",
+      "latinFace": {
+        "family": "IBM Plex Sans Arabic (Latin subset, 400/500/600)",
+        "sizeAdjust": "91%",
+        "purpose": "Latin letters, digits and punctuation in interface text; size-adjust keeps Latin from growing with Alyamama's 1.1 factor."
+      },
+      "monoArabicFallback": {
+        "family": "Alyamama Mono Fallback",
+        "sizeAdjust": "110%"
+      }
+    },
+    "chartPalette": {
+      "purpose": "Series order for charts with two or more series; fixed, never cycled. A sixth series and beyond fold into one \"أخرى\" series in prev. A comparison series takes prev, never a slot. Single-series charts and the bar list use the accent.",
+      "dark": [
+        {
+          "slot": 1,
+          "name": "cyan",
+          "value": "#3fa9c9"
+        },
+        {
+          "slot": 2,
+          "name": "orange",
+          "value": "#dd7b2e"
+        },
+        {
+          "slot": 3,
+          "name": "blue",
+          "value": "#7b93f0"
+        },
+        {
+          "slot": 4,
+          "name": "amber",
+          "value": "#c49117"
+        },
+        {
+          "slot": 5,
+          "name": "rose",
+          "value": "#e2689a"
+        }
+      ],
+      "light": [
+        {
+          "slot": 1,
+          "name": "cyan",
+          "value": "#0479a3"
+        },
+        {
+          "slot": 2,
+          "name": "orange",
+          "value": "#c95f14"
+        },
+        {
+          "slot": 3,
+          "name": "blue",
+          "value": "#3f5fd6"
+        },
+        {
+          "slot": 4,
+          "name": "amber",
+          "value": "#a77800"
+        },
+        {
+          "slot": 5,
+          "name": "rose",
+          "value": "#c2336f"
+        }
+      ]
+    },
+    "layout": {
+      "boardRow": {
+        "value": "174px",
+        "purpose": "Fixed row unit: height 1 to 3 rows (1 KPI, 2 chart = 349px with the seam, 3 long table). Same on phones. The editor preview scales it with the column: 174px at a 287px column, never larger."
+      },
+      "boardColumns": {
+        "desktop": 4,
+        "phone": 2
+      },
+      "appColumns": {
+        "tree": "240px",
+        "inspector": "360px",
+        "topBar": "48px",
+        "editorSettings": "320px"
+      },
+      "narrowBarList": {
+        "value": "320px",
+        "purpose": "Below this cell width the bar list stacks: label and value on one line, an 8px full-width bar under them."
+      }
     }
   },
   "components": [
@@ -776,16 +867,16 @@
       "kind": "button",
       "refersTo": "button-secondary",
       "description": "Default outlined button; most actions.",
-      "html": "<button class=\"ds-btn\" dir=\"rtl\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 5v14M5 12h14\"/></svg>جديد</button>",
-      "css": ".ds-btn { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding-inline: 11px; border: 1px solid #343943; border-radius: 4px; background: transparent; color: #e8eaed; font-family: Alyamama, \"IBM Plex Sans Arabic\", system-ui, sans-serif; font-size: calc(14px * 1.1); font-weight: 500; cursor: pointer; transition: background-color .16s cubic-bezier(.22,1,.36,1), border-color .16s cubic-bezier(.22,1,.36,1); } .ds-btn:hover { background: #1c2026; } .ds-btn:focus-visible { outline: 2px solid #4cb5d5; outline-offset: 2px; }"
+      "html": "<button class=\"ds-btn\" dir=\"rtl\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7\"/></svg>إعادة المحاولة</button>",
+      "css": ".ds-btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 32px; padding-inline: 11px; border: 1px solid #343943; border-radius: 4px; background: transparent; color: #e8eaed; font-family: Alyamama, \"IBM Plex Sans Arabic\", system-ui, sans-serif; font-size: calc(14px * 1.1); font-weight: 500; white-space: nowrap; cursor: pointer; transition: background-color .16s cubic-bezier(.22,1,.36,1), border-color .16s cubic-bezier(.22,1,.36,1); } .ds-btn:hover { background: #1c2026; } .ds-btn:focus-visible { outline: 2px solid #4cb5d5; outline-offset: 2px; }"
     },
     {
       "name": "Primary Button",
       "kind": "button",
       "refersTo": "button-primary",
       "description": "The one primary action per region, e.g. open in editor.",
-      "html": "<button class=\"ds-btn-primary\" dir=\"rtl\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M8 7l-5 5 5 5M16 7l5 5-5 5\"/></svg>فتح في المحرر</button>",
-      "css": ".ds-btn-primary { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding-inline: 11px; border: 1px solid #4cb5d5; border-radius: 4px; background: #4cb5d5; color: #08161b; font-family: Alyamama, \"IBM Plex Sans Arabic\", system-ui, sans-serif; font-size: calc(14px * 1.1); font-weight: 500; cursor: pointer; transition: background-color .16s cubic-bezier(.22,1,.36,1); } .ds-btn-primary:hover { background: color-mix(in oklab, #4cb5d5 86%, #e8eaed); } .ds-btn-primary:focus-visible { outline: 2px solid #4cb5d5; outline-offset: 2px; }"
+      "html": "<button class=\"ds-btn-primary\" dir=\"rtl\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M8 7l-5 5 5 5M16 7l5 5-5 5\"/></svg>فتح في المحرر</button>",
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 32px; padding-inline: 11px; border: 1px solid #343943; border-radius: 4px; background: transparent; color: #e8eaed; font-family: Alyamama, \"IBM Plex Sans Arabic\", system-ui, sans-serif; font-size: calc(14px * 1.1); font-weight: 500; white-space: nowrap; cursor: pointer; transition: background-color .16s cubic-bezier(.22,1,.36,1), border-color .16s cubic-bezier(.22,1,.36,1); border-color: #4cb5d5; background: #4cb5d5; color: #08161b; } .ds-btn-primary:hover { background: color-mix(in oklab, #4cb5d5 86%, #e8eaed); } .ds-btn-primary:focus-visible { outline: 2px solid #4cb5d5; outline-offset: 2px; }"
     },
     {
       "name": "Danger Button",
@@ -793,39 +884,63 @@
       "refersTo": "button-danger",
       "description": "Destructive action, isolated in the inspector danger zone.",
       "html": "<button class=\"ds-btn-danger\" dir=\"rtl\">حذف البطاقة</button>",
-      "css": ".ds-btn-danger { display: inline-flex; align-items: center; height: 32px; padding-inline: 11px; border: 1px dashed color-mix(in oklab, #f08a7c 60%, transparent); border-radius: 4px; background: transparent; color: #f08a7c; font-family: Alyamama, \"IBM Plex Sans Arabic\", system-ui, sans-serif; font-size: calc(14px * 1.1); font-weight: 500; cursor: pointer; transition: background-color .16s cubic-bezier(.22,1,.36,1); } .ds-btn-danger:hover { border-style: solid; background: color-mix(in oklab, #f08a7c 12%, transparent); } .ds-btn-danger:focus-visible { outline: 2px solid #4cb5d5; outline-offset: 2px; }"
+      "css": ".ds-btn-danger { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 32px; padding-inline: 11px; border: 1px solid #343943; border-radius: 4px; background: transparent; color: #e8eaed; font-family: Alyamama, \"IBM Plex Sans Arabic\", system-ui, sans-serif; font-size: calc(14px * 1.1); font-weight: 500; white-space: nowrap; cursor: pointer; transition: background-color .16s cubic-bezier(.22,1,.36,1), border-color .16s cubic-bezier(.22,1,.36,1); border: 1px dashed color-mix(in oklab, #f08a7c 60%, transparent); color: #f08a7c; } .ds-btn-danger:hover { border-style: solid; background: color-mix(in oklab, #f08a7c 12%, transparent); } .ds-btn-danger:focus-visible { outline: 2px solid #4cb5d5; outline-offset: 2px; }"
     },
     {
-      "name": "Period Segmented Control",
+      "name": "Segmented Control",
       "kind": "chip",
       "refersTo": "segmented",
-      "description": "Period filter; pressed option is a raised panel with an inset ring.",
-      "html": "<div class=\"ds-seg\" dir=\"rtl\" role=\"group\"><button aria-pressed=\"false\">7 أيام</button><button aria-pressed=\"true\">30 يوماً</button><button aria-pressed=\"false\">90 يوماً</button></div>",
-      "css": ".ds-seg { display: inline-flex; padding: 3px; border: 1px solid #262a31; border-radius: 6px; background: #16191e; } .ds-seg button { height: 28px; padding-inline: 11px; border: 0; border-radius: 4px; background: none; color: #8d949e; font-family: Alyamama, \"IBM Plex Sans Arabic\", system-ui, sans-serif; font-size: calc(14px * 1.1); cursor: pointer; } .ds-seg button:hover { color: #e8eaed; } .ds-seg button[aria-pressed=\"true\"] { background: #1c2026; color: #e8eaed; font-weight: 500; box-shadow: inset 0 0 0 1px #343943; } .ds-seg button:focus-visible { outline: 2px solid #4cb5d5; outline-offset: 2px; }"
+      "description": "One value at a time, such as a card width; the pressed option is a raised panel with an inset ring.",
+      "html": "<div class=\"ds-seg\" dir=\"rtl\" role=\"group\" aria-label=\"العرض\"><button aria-pressed=\"false\">1</button><button aria-pressed=\"false\">2</button><button aria-pressed=\"true\">3</button><button aria-pressed=\"false\">4</button></div>",
+      "css": ".ds-seg { display: inline-flex; gap: 2px; padding: 3px; border: 1px solid #262a31; border-radius: 6px; background: #16191e; } .ds-seg button { height: 28px; min-width: 34px; padding-inline: 11px; border: 0; border-radius: 4px; background: none; color: #8d949e; font-family: Alyamama, \"IBM Plex Sans Arabic\", system-ui, sans-serif; font-size: calc(14px * 1.1); cursor: pointer; transition: color .16s cubic-bezier(.22,1,.36,1); } .ds-seg button:hover { color: #e8eaed; } .ds-seg button[aria-pressed=\"true\"] { background: #1c2026; color: #e8eaed; font-weight: 500; box-shadow: inset 0 0 0 1px #343943; } .ds-seg button:focus-visible { outline: 2px solid #4cb5d5; outline-offset: 2px; }"
     },
     {
       "name": "Filter Select",
       "kind": "input",
       "refersTo": "filter-select",
-      "description": "Field name then value then chevron.",
-      "html": "<button class=\"ds-filter\" dir=\"rtl\"><span><span class=\"ds-fl\">المدينة</span> كل المدن</span><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M6 9l6 6 6-6\"/></svg></button>",
-      "css": ".ds-filter { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding-inline: 11px 9px; border: 1px solid #262a31; border-radius: 6px; background: #16191e; color: #e8eaed; font-family: Alyamama, \"IBM Plex Sans Arabic\", system-ui, sans-serif; font-size: calc(14px * 1.1); cursor: pointer; } .ds-filter svg { color: #8d949e; } .ds-fl { color: #8d949e; } .ds-filter:hover { background: #1c2026; } .ds-filter:focus-visible { outline: 2px solid #4cb5d5; outline-offset: 2px; }"
+      "description": "Field name, then value, then chevron.",
+      "html": "<button class=\"ds-filter\" dir=\"rtl\"><span><span class=\"ds-fl\">المدينة</span> كل المدن</span><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M6 9l6 6 6-6\"/></svg></button>",
+      "css": ".ds-filter { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding-inline: 11px 9px; border: 1px solid #262a31; border-radius: 6px; background: #16191e; color: #e8eaed; font-family: Alyamama, \"IBM Plex Sans Arabic\", system-ui, sans-serif; font-size: calc(14px * 1.1); cursor: pointer; } .ds-filter svg, .ds-fl { color: #8d949e; } .ds-filter:hover { background: #1c2026; } .ds-filter:focus-visible { outline: 2px solid #4cb5d5; outline-offset: 2px; }"
     },
     {
       "name": "Navigation Tree",
       "kind": "nav",
       "refersTo": "nav-item",
-      "description": "Start-side sections and folders; current dashboard in accent wash.",
-      "html": "<ul class=\"ds-nav\" dir=\"rtl\"><li><a href=\"#\" aria-current=\"page\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"4\" y=\"4\" width=\"7\" height=\"7\" rx=\"1.5\"/><rect x=\"13\" y=\"4\" width=\"7\" height=\"7\" rx=\"1.5\"/><rect x=\"4\" y=\"13\" width=\"7\" height=\"7\" rx=\"1.5\"/><rect x=\"13\" y=\"13\" width=\"7\" height=\"7\" rx=\"1.5\"/></svg>اللوحات</a></li><li><a href=\"#\">مستعرض الجداول</a></li><li><a href=\"#\" class=\"ds-cur\">مبيعات الشهر</a></li></ul>",
-      "css": ".ds-nav { list-style: none; margin: 0; padding: 0; width: 220px; background: #101216; font-family: Alyamama, \"IBM Plex Sans Arabic\", system-ui, sans-serif; font-size: calc(14px * 1.1); } .ds-nav a { display: flex; align-items: center; gap: 10px; min-height: 32px; padding-inline: 10px; border-radius: 4px; color: #b9bfc8; text-decoration: none; } .ds-nav a:hover { background: #1c2026; color: #e8eaed; } .ds-nav a[aria-current] { background: #1c2026; color: #e8eaed; font-weight: 500; } .ds-nav a[aria-current] svg { color: #6cc6e2; } .ds-nav a.ds-cur { background: color-mix(in oklab, #4cb5d5 15%, transparent); color: #e8eaed; font-weight: 500; } .ds-nav a:focus-visible { outline: 2px solid #4cb5d5; outline-offset: 2px; }"
+      "description": "Start-side sections and folders; current section raised, current dashboard in accent wash.",
+      "html": "<ul class=\"ds-nav\" dir=\"rtl\"><li><a href=\"#\" aria-current=\"page\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"4\" y=\"4\" width=\"7\" height=\"7\" rx=\"1.5\"/><rect x=\"13\" y=\"4\" width=\"7\" height=\"7\" rx=\"1.5\"/><rect x=\"4\" y=\"13\" width=\"7\" height=\"7\" rx=\"1.5\"/><rect x=\"13\" y=\"13\" width=\"7\" height=\"7\" rx=\"1.5\"/></svg>اللوحات</a></li><li><a href=\"#\">مستعرض الجداول</a></li><li class=\"ds-grp\">المجلدات</li><li><a href=\"#\" class=\"ds-cur\">مبيعات الشهر<span class=\"ds-count\">4</span></a></li></ul>",
+      "css": ".ds-nav { list-style: none; margin: 0; padding: 8px; width: 240px; background: #101216; font-family: Alyamama, \"IBM Plex Sans Arabic\", system-ui, sans-serif; font-size: calc(14px * 1.1); } .ds-nav a { display: flex; align-items: center; gap: 10px; min-height: 32px; padding-inline: 10px; border-radius: 4px; color: #b9bfc8; text-decoration: none; transition: background-color .16s cubic-bezier(.22,1,.36,1); } .ds-nav a:hover { background: #1c2026; color: #e8eaed; } .ds-nav a[aria-current] { background: #1c2026; color: #e8eaed; font-weight: 500; } .ds-nav a[aria-current] svg { color: #6cc6e2; } .ds-nav a.ds-cur { background: color-mix(in oklab, #4cb5d5 15%, transparent); color: #e8eaed; font-weight: 500; } .ds-grp { padding: 12px 10px 4px; font-size: calc(13px * 1.1); color: #8d949e; } .ds-count { margin-inline-start: auto; font: 12px \"JetBrains Mono\", ui-monospace, monospace; color: #8d949e; } .ds-nav a:focus-visible { outline: 2px solid #4cb5d5; outline-offset: 2px; }"
     },
     {
       "name": "KPI Cell",
       "kind": "card",
       "refersTo": "card-cell",
-      "description": "Seamed board cell with mono figure, delta, and comparison.",
-      "html": "<div class=\"ds-board\" dir=\"rtl\"><section class=\"ds-cell\"><h2>الإيرادات</h2><div class=\"ds-v\"><span class=\"ds-num\">1,284,500</span><span class=\"ds-u\">ر.س</span></div><div class=\"ds-d\"><span class=\"ds-up\" dir=\"ltr\">▲ +12.4%</span><span>مقابل <span class=\"ds-num2\">1,142,700</span></span></div></section><section class=\"ds-cell ds-sel\"><h2>الطلبات</h2><div class=\"ds-v\"><span class=\"ds-num\">8,392</span></div><div class=\"ds-d\"><span class=\"ds-up\" dir=\"ltr\">▲ +5.1%</span></div></section></div>",
-      "css": ".ds-board { display: grid; grid-template-columns: repeat(2, 200px); gap: 1px; background: #262a31; border: 1px solid #262a31; border-radius: 6px; overflow: hidden; font-family: Alyamama, \"IBM Plex Sans Arabic\", system-ui, sans-serif; } .ds-cell { background: #16191e; padding: 12px 14px 14px; color: #e8eaed; cursor: pointer; transition: background-color .16s cubic-bezier(.22,1,.36,1); } .ds-cell:hover { background: color-mix(in oklab, #16191e 70%, #1c2026); } .ds-sel { box-shadow: inset 0 0 0 1px #4cb5d5; } .ds-cell h2 { margin: 0; font-size: calc(14px * 1.1); font-weight: 500; color: #b9bfc8; } .ds-v { display: flex; align-items: baseline; gap: 6px; margin-top: 4px; } .ds-num { font-family: \"JetBrains Mono\", ui-monospace, monospace; font-feature-settings: \"tnum\" 1; font-size: 26px; font-weight: 500; letter-spacing: -0.02em; line-height: 1.2; } .ds-u { font-size: calc(13px * 1.1); color: #8d949e; } .ds-d { display: flex; gap: 10px; margin-top: 6px; font-size: calc(13px * 1.1); color: #8d949e; } .ds-up { font-family: \"JetBrains Mono\", ui-monospace, monospace; font-feature-settings: \"tnum\" 1; font-size: 13px; font-weight: 500; color: #6cc48a; } .ds-num2 { font-family: \"JetBrains Mono\", ui-monospace, monospace; font-feature-settings: \"tnum\" 1; }"
+      "description": "Seamed board cells one row (174px) tall: mono figure, unit, delta, and a comparison that wraps to its own line when narrow.",
+      "html": "<div class=\"ds-board\" dir=\"rtl\"><section class=\"ds-cell\"><h2>الإيرادات</h2><div class=\"ds-v\"><span class=\"ds-num\">1,284,500</span><span class=\"ds-u\">ر.س</span></div><div class=\"ds-d\"><span class=\"ds-up\" dir=\"ltr\">▲ +12.4%</span><span>مقابل <span class=\"ds-num2\">1,142,700</span></span></div><p class=\"ds-fresh\">حُدّث قبل 3 دقائق</p></section><section class=\"ds-cell ds-sel\"><h2>الطلبات</h2><div class=\"ds-v\"><span class=\"ds-num\">8,392</span></div><div class=\"ds-d\"><span class=\"ds-down\" dir=\"ltr\">▼ −2.3%</span><span>مقابل <span class=\"ds-num2\">8,590</span></span></div><p class=\"ds-fresh\">حُدّث قبل 3 دقائق</p></section></div>",
+      "css": ".ds-board { display: grid; grid-template-columns: repeat(2, 200px); grid-auto-rows: 174px; gap: 1px; background: #262a31; border: 1px solid #262a31; border-radius: 6px; overflow: hidden; font-family: Alyamama, \"IBM Plex Sans Arabic\", system-ui, sans-serif; } .ds-cell { display: flex; flex-direction: column; background: #16191e; padding: 12px 14px 14px; color: #e8eaed; cursor: pointer; transition: background-color .16s cubic-bezier(.22,1,.36,1); } .ds-cell:hover { background: color-mix(in oklab, #16191e 70%, #1c2026); } .ds-sel { box-shadow: inset 0 0 0 1px #4cb5d5; } .ds-cell h2 { margin: 0; font-size: calc(14px * 1.1); font-weight: 500; color: #b9bfc8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .ds-v { display: flex; align-items: baseline; gap: 6px; margin-top: 4px; } .ds-num { font-family: \"JetBrains Mono\", ui-monospace, monospace; font-feature-settings: \"tnum\" 1; font-size: 26px; font-weight: 500; letter-spacing: -0.02em; line-height: 1.2; } .ds-u { font-size: calc(13px * 1.1); color: #8d949e; } .ds-d { display: flex; flex-wrap: wrap; gap: 2px 10px; margin-top: 6px; font-size: calc(13px * 1.1); color: #8d949e; } .ds-up, .ds-down { font-family: \"JetBrains Mono\", ui-monospace, monospace; font-feature-settings: \"tnum\" 1; font-size: 13px; font-weight: 500; } .ds-up { color: #6cc48a; } .ds-down { color: #f08a7c; } .ds-num2 { font-family: \"JetBrains Mono\", ui-monospace, monospace; font-feature-settings: \"tnum\" 1; } .ds-fresh { margin: auto 0 0; font-size: calc(13px * 1.1); color: #8d949e; }"
+    },
+    {
+      "name": "Bar List",
+      "kind": "card",
+      "refersTo": "card-cell",
+      "description": "Horizontal bars with a 56px label column; below a 320px cell each row stacks with an 8px full-width bar. Total and freshness in the footer.",
+      "html": "<div class=\"ds-bars-demo\" dir=\"rtl\"><section class=\"ds-bl\"><h2>الطلبات حسب المدينة</h2><ul><li><span>الرياض</span><i style=\"--w:100%\"></i><b dir=\"ltr\">3,412</b></li><li><span>جدة</span><i style=\"--w:68%\"></i><b dir=\"ltr\">2,318</b></li><li><span>الدمام</span><i style=\"--w:31%\"></i><b dir=\"ltr\">1,064</b></li></ul><footer><span>المجموع <b dir=\"ltr\">6,794</b></span><span>حُدّث قبل 3 دقائق</span></footer></section><section class=\"ds-bl ds-narrow\"><h2>الإيرادات حسب المدينة</h2><ul><li><span>الرياض</span><i style=\"--w:100%\"></i><b dir=\"ltr\">1,284,500.00</b></li><li><span>جدة</span><i style=\"--w:62%\"></i><b dir=\"ltr\">796,390.00</b></li></ul><footer><span>المجموع <b dir=\"ltr\">2,080,890.00</b></span></footer></section></div>",
+      "css": ".ds-bars-demo { display: flex; gap: 12px; align-items: start; font-family: Alyamama, \"IBM Plex Sans Arabic\", system-ui, sans-serif; } .ds-bl { width: 360px; background: #16191e; border: 1px solid #262a31; border-radius: 6px; padding: 12px 14px 14px; color: #e8eaed; container-type: inline-size; } .ds-bl.ds-narrow { width: 260px; } .ds-bl h2 { margin: 0 0 8px; font-size: calc(14px * 1.1); font-weight: 600; } .ds-bl ul { display: grid; grid-template-columns: minmax(56px, max-content) minmax(0, 1fr) auto; align-items: center; gap: 11px 10px; margin: 0; padding: 4px 0 0; list-style: none; font-size: calc(14px * 1.1); } .ds-bl li { display: contents; } .ds-bl i { display: block; height: 16px; width: var(--w); background: #4cb5d5; border-start-end-radius: 3px; border-end-end-radius: 3px; } .ds-bl b { font: 400 13px \"JetBrains Mono\", ui-monospace, monospace; font-feature-settings: \"tnum\" 1; color: #b9bfc8; white-space: nowrap; } .ds-bl footer { display: flex; justify-content: space-between; gap: 12px; margin-top: 14px; padding-top: 10px; border-top: 1px solid #262a31; font-size: calc(13px * 1.1); color: #8d949e; } @container (max-width: 292px) { .ds-bl ul { grid-template-columns: minmax(0, 1fr); } .ds-bl li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; } .ds-bl li span { grid-column: 1; grid-row: 1; } .ds-bl li b { grid-column: 2; grid-row: 1; } .ds-bl li i { grid-column: 1 / -1; grid-row: 2; height: 8px; } }"
+    },
+    {
+      "name": "Card Actions Menu",
+      "kind": "custom",
+      "refersTo": "card-action",
+      "description": "On phones and hover-less devices the card actions collapse into one always-visible 26px \"⋯\" (40px hit area) opening 44px rows in the same order.",
+      "html": "<div class=\"ds-cm\" dir=\"rtl\"><button class=\"ds-more\" aria-label=\"إجراءات البطاقة\" aria-expanded=\"true\"><svg width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0zM11 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0zM18 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0z\"/></svg></button><div class=\"ds-menu\" role=\"menu\"><button role=\"menuitem\"><svg width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M8 7l-5 5 5 5M16 7l5 5-5 5\"/></svg>عرض الاستعلام</button><button role=\"menuitem\"><svg width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7\"/></svg>تحديث</button><button role=\"menuitem\"><svg width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 4v11m0 0l-4-4m4 4l4-4M5 20h14\"/></svg>تنزيل CSV</button></div></div>",
+      "css": ".ds-cm { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 4px; font-family: Alyamama, \"IBM Plex Sans Arabic\", system-ui, sans-serif; } .ds-more { position: relative; display: grid; place-items: center; width: 26px; height: 26px; border: 0; border-radius: 4px; background: none; color: #8d949e; cursor: pointer; transition: background-color .16s cubic-bezier(.22,1,.36,1), color .16s cubic-bezier(.22,1,.36,1); } .ds-more::after { content: \"\"; position: absolute; inset: -7px; } .ds-more:hover { background: #1c2026; color: #e8eaed; } .ds-more:focus-visible { outline: 2px solid #4cb5d5; outline-offset: 2px; } .ds-menu { min-width: 192px; padding: 4px; border: 1px solid #343943; border-radius: 6px; background: #1c2026; } .ds-menu button { display: flex; align-items: center; gap: 10px; width: 100%; height: 44px; padding-inline: 12px; border: 0; border-radius: 4px; background: none; color: #b9bfc8; font: inherit; font-size: calc(14px * 1.1); text-align: start; cursor: pointer; transition: background-color .16s cubic-bezier(.22,1,.36,1); } .ds-menu button:hover { background: #16191e; color: #e8eaed; } .ds-menu button:focus-visible { outline: 2px solid #4cb5d5; outline-offset: 2px; outline-offset: -2px; }"
+    },
+    {
+      "name": "Data Table",
+      "kind": "custom",
+      "refersTo": "table-header",
+      "description": "Muted headers; a numeric header aligns to end over its values; numbers in mono; date-times with a space, not \"T\"; status as dot plus word.",
+      "html": "<div class=\"ds-tbl\" dir=\"rtl\"><table><thead><tr><th>المدينة</th><th class=\"n\">الإيرادات</th><th>created_at</th><th>الحالة</th></tr></thead><tbody><tr><td>الرياض</td><td class=\"n\" dir=\"ltr\">1,284,500.00</td><td class=\"t\" dir=\"ltr\">2026-11-06 14:32:10</td><td><i class=\"ok\"></i>مكتمل</td></tr><tr><td>جدة</td><td class=\"n\" dir=\"ltr\">796,390.00</td><td class=\"t\" dir=\"ltr\">2026-11-05 09:08:44</td><td><i class=\"wait\"></i>قيد الشحن</td></tr></tbody></table></div>",
+      "css": ".ds-tbl { width: 520px; overflow-x: auto; border: 1px solid #262a31; border-radius: 6px; background: #16191e; font-family: Alyamama, \"IBM Plex Sans Arabic\", system-ui, sans-serif; } .ds-tbl table { width: 100%; border-collapse: collapse; } .ds-tbl th { height: 36px; padding-inline: 14px; border-bottom: 1px solid #262a31; text-align: start; font-size: calc(13px * 1.1); font-weight: 500; color: #8d949e; white-space: nowrap; } .ds-tbl td { padding: 10px 14px; border-bottom: 1px solid #21252c; font-size: calc(14px * 1.1); color: #e8eaed; } .ds-tbl tr:last-child td { border-bottom: 0; } .ds-tbl tbody tr:hover { background: #1c2026; } .ds-tbl .n { text-align: end; } .ds-tbl td.n, .ds-tbl td.t { font: 13px \"JetBrains Mono\", ui-monospace, monospace; font-feature-settings: \"tnum\" 1; } .ds-tbl td.n { text-align: end; } .ds-tbl td.t { color: #8d949e; text-align: start; } .ds-tbl i { display: inline-block; width: 7px; height: 7px; border-radius: 9999px; margin-inline-end: 6px; } .ds-tbl .ok { background: #6cc48a; } .ds-tbl .wait { background: #e3b341; }"
     },
     {
       "name": "SQL Block",
@@ -833,23 +948,39 @@
       "refersTo": "sql-block",
       "description": "Always-LTR SQL with line numbers and the syntax token set.",
       "html": "<pre class=\"ds-sql\" dir=\"ltr\"><div><i>1</i><span class=\"k\">SELECT</span> city, <span class=\"f\">COUNT</span>(*) <span class=\"k\">AS</span> orders</div><div><i>2</i><span class=\"k\">FROM</span> orders</div><div><i>3</i><span class=\"k\">WHERE</span> created_at &gt;= <span class=\"v\">{{start}}</span></div><div><i>4</i>  <span class=\"o\">[[</span><span class=\"k\">AND</span> city = <span class=\"v\">{{city}}</span><span class=\"o\">]]</span></div></pre>",
-      "css": ".ds-sql { margin: 0; width: 340px; padding: 10px 0; border: 1px solid #262a31; border-radius: 6px; background: #101216; color: #e8eaed; font: 13px/1.75 \"JetBrains Mono\", ui-monospace, monospace; direction: ltr; text-align: start; overflow-x: auto; } .ds-sql div { white-space: pre; padding-inline-end: 14px; } .ds-sql i { display: inline-block; font-style: normal; width: 30px; margin-inline-end: 12px; text-align: end; color: #858c96; user-select: none; } .ds-sql .k { color: #6cc6e2; } .ds-sql .v { color: #e3b341; } .ds-sql .f { color: #c8a2f0; } .ds-sql .o { color: #858c96; }"
+      "css": ".ds-sql { margin: 0; width: 340px; padding: 10px 0; border: 1px solid #262a31; border-radius: 6px; background: #101216; color: #e8eaed; font: 13px/1.75 \"JetBrains Mono\", ui-monospace, monospace; font-variant-ligatures: none; direction: ltr; text-align: start; overflow-x: auto; } .ds-sql div { white-space: pre; padding-inline-end: 14px; } .ds-sql i { display: inline-block; font-style: normal; width: 30px; margin-inline-end: 12px; text-align: end; color: #858c96; user-select: none; } .ds-sql .k { color: #6cc6e2; } .ds-sql .v { color: #e3b341; } .ds-sql .f { color: #c8a2f0; } .ds-sql .o { color: #858c96; }"
     },
     {
       "name": "Card Error State",
       "kind": "card",
       "refersTo": "card-cell",
-      "description": "Cause in Arabic, error code at the start edge, retry.",
-      "html": "<section class=\"ds-err\" dir=\"rtl\"><h2>الإيرادات اليومية</h2><p>تعذّر تشغيل الاستعلام: انتهت المهلة بعد 30 ثانية.<span class=\"ds-code\">رمز الخطأ: <span dir=\"ltr\">query_timeout</span></span></p><button>إعادة المحاولة</button></section>",
-      "css": ".ds-err { width: 320px; background: #16191e; border: 1px solid #262a31; border-radius: 6px; padding: 12px 14px 14px; color: #e8eaed; font-family: Alyamama, \"IBM Plex Sans Arabic\", system-ui, sans-serif; } .ds-err h2 { margin: 0; font-size: calc(14px * 1.1); font-weight: 600; } .ds-err p { margin: 10px 0 0; font-size: calc(14px * 1.1); color: #b9bfc8; } .ds-code { display: block; margin-top: 4px; font-size: calc(12px * 1.1); color: #8d949e; } .ds-err button { margin-top: 12px; height: 32px; padding-inline: 11px; border: 1px solid #343943; border-radius: 4px; background: transparent; color: #e8eaed; font: inherit; font-size: calc(14px * 1.1); font-weight: 500; cursor: pointer; } .ds-err button:hover { background: #1c2026; } .ds-err button:focus-visible { outline: 2px solid #4cb5d5; outline-offset: 2px; }"
+      "description": "Cause in Arabic, the error code at the start edge in an LTR span, retry and view query.",
+      "html": "<section class=\"ds-err\" dir=\"rtl\"><h2>الإيرادات اليومية</h2><p>تعذّر تشغيل الاستعلام: انتهت المهلة بعد 30 ثانية.<span class=\"ds-code\">رمز الخطأ: <span dir=\"ltr\">query_timeout</span></span></p><div class=\"ds-acts\"><button>إعادة المحاولة</button><button>عرض الاستعلام</button></div></section>",
+      "css": ".ds-err { width: 320px; min-height: 290px; box-sizing: border-box; background: #16191e; border: 1px solid #262a31; border-radius: 6px; padding: 12px 14px 14px; color: #e8eaed; font-family: Alyamama, \"IBM Plex Sans Arabic\", system-ui, sans-serif; } .ds-err h2 { margin: 0; font-size: calc(14px * 1.1); font-weight: 600; } .ds-err p { margin: 10px 0 0; font-size: calc(14px * 1.1); color: #b9bfc8; } .ds-code { display: block; margin-top: 4px; font-size: calc(12px * 1.1); color: #8d949e; } .ds-code span { font-family: \"JetBrains Mono\", ui-monospace, monospace; } .ds-acts { display: flex; gap: 8px; margin-top: 12px; } .ds-err button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 32px; padding-inline: 11px; border: 1px solid #343943; border-radius: 4px; background: transparent; color: #e8eaed; font-family: Alyamama, \"IBM Plex Sans Arabic\", system-ui, sans-serif; font-size: calc(14px * 1.1); font-weight: 500; white-space: nowrap; cursor: pointer; transition: background-color .16s cubic-bezier(.22,1,.36,1), border-color .16s cubic-bezier(.22,1,.36,1); } .ds-err button:hover { background: #1c2026; } .ds-err button:focus-visible { outline: 2px solid #4cb5d5; outline-offset: 2px; }"
     },
     {
-      "name": "Sample-Data Tag",
-      "kind": "chip",
-      "refersTo": "tag",
-      "description": "Marks demonstration data beside the page title.",
-      "html": "<span class=\"ds-tag\" dir=\"rtl\">بيانات تجريبية</span>",
-      "css": ".ds-tag { display: inline-flex; align-items: center; height: 22px; padding-inline: 8px; border: 1px solid #343943; border-radius: 4px; color: #8d949e; font-family: Alyamama, \"IBM Plex Sans Arabic\", system-ui, sans-serif; font-size: calc(12px * 1.1); }"
+      "name": "Card Editor Settings Column",
+      "kind": "custom",
+      "refersTo": "segmented",
+      "description": "320px panel column at inline-start (280px at 1240px and below): seamed groups under 13px ink-2 headings; a 3 by 2 grid of 50px type tiles, the picked one in accent wash with an inset accent ring; width and height as segmented controls.",
+      "html": "<aside class=\"ds-set\" dir=\"rtl\"><section><h3>نوع العرض</h3><div class=\"ds-tiles\" role=\"group\"><button aria-pressed=\"false\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 9h10M3 14h6M15 16l3-5.5 3 5.5z\"/></svg>مؤشر</button><button aria-pressed=\"true\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 17l5-6 4 3 8-8\"/></svg>خطي</button><button aria-pressed=\"false\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M6 20v-8M12 20V6M18 20v-5\"/></svg>أعمدة</button><button aria-pressed=\"false\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path fill=\"currentColor\" fill-opacity=\".18\" d=\"M3 18l5-6 4 3 8-8v11H3z\"/></svg>مساحة</button><button aria-pressed=\"false\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 3a9 9 0 1 0 9 9h-9zM15 3.5A9 9 0 0 1 20.5 9H15z\"/></svg>دائري</button><button aria-pressed=\"false\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM3 10h18M9 10v9\"/></svg>جدول</button></div></section><section><h3>الحجم في اللوحة</h3><div class=\"ds-row\"><span>العرض</span><div class=\"ds-sg\"><button aria-pressed=\"false\">1</button><button aria-pressed=\"false\">2</button><button aria-pressed=\"true\">3</button><button aria-pressed=\"false\">4</button></div></div><div class=\"ds-row\"><span>الارتفاع</span><div class=\"ds-sg\"><button aria-pressed=\"false\">صغير</button><button aria-pressed=\"true\">متوسط</button><button aria-pressed=\"false\">كبير</button></div></div></section></aside>",
+      "css": ".ds-set { width: 320px; background: #16191e; border: 1px solid #262a31; font-family: Alyamama, \"IBM Plex Sans Arabic\", system-ui, sans-serif; color: #e8eaed; } .ds-set section { display: flex; flex-direction: column; gap: 8px; padding: 10px 16px 12px; border-bottom: 1px solid #262a31; } .ds-set section:last-child { border-bottom: 0; } .ds-set h3 { margin: 0; font-size: calc(13px * 1.1); font-weight: 500; color: #b9bfc8; } .ds-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; } .ds-tiles button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; height: 50px; border: 1px solid #262a31; border-radius: 6px; background: none; color: #8d949e; font-family: inherit; font-size: calc(13px * 1.1); cursor: pointer; transition: border-color .16s cubic-bezier(.22,1,.36,1), color .16s cubic-bezier(.22,1,.36,1); } .ds-tiles button:hover { border-color: #343943; color: #e8eaed; } .ds-tiles button[aria-pressed=\"true\"] { border-color: #4cb5d5; background: color-mix(in oklab, #4cb5d5 15%, transparent); color: #e8eaed; box-shadow: inset 0 0 0 1px #4cb5d5; } .ds-tiles button:focus-visible, .ds-sg button:focus-visible { outline: 2px solid #4cb5d5; outline-offset: 2px; } .ds-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: calc(13px * 1.1); color: #8d949e; } .ds-sg { display: inline-flex; gap: 2px; padding: 3px; border: 1px solid #262a31; border-radius: 6px; background: #16191e; } .ds-sg button { height: 28px; min-width: 34px; padding-inline: 10px; border: 0; border-radius: 4px; background: none; color: #8d949e; font-family: inherit; font-size: calc(13px * 1.1); cursor: pointer; } .ds-sg button:hover { color: #e8eaed; } .ds-sg button[aria-pressed=\"true\"] { background: #1c2026; color: #e8eaed; font-weight: 500; box-shadow: inset 0 0 0 1px #343943; }"
+    },
+    {
+      "name": "Card Editor Run Bar",
+      "kind": "custom",
+      "refersTo": "button-primary",
+      "description": "Above the SQL block: label at start; last run time and row count, then \"تشغيل\" with its shortcut in an LTR kbd at end. Run is primary only while the SQL is newer than the last run.",
+      "html": "<div class=\"ds-run\" dir=\"rtl\"><h3>SQL <span>الاستعلام</span></h3><div class=\"ds-meta\"><span>آخر تشغيل <time dir=\"ltr\">09:14</time>، 128 صفاً</span><button class=\"ds-runbtn\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M8 5l11 7-11 7z\"/></svg>تشغيل<kbd dir=\"ltr\">⌘↵</kbd></button></div></div>",
+      "css": ".ds-run { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 560px; padding: 12px 24px 10px; background: #101216; font-family: Alyamama, \"IBM Plex Sans Arabic\", system-ui, sans-serif; } .ds-run h3 { margin: 0; font-size: calc(13px * 1.1); font-weight: 500; color: #b9bfc8; } .ds-run h3 span { font-weight: 400; color: #8d949e; } .ds-meta { display: flex; align-items: center; gap: 12px; font-size: calc(13px * 1.1); color: #8d949e; } .ds-meta time { font: 12px \"JetBrains Mono\", ui-monospace, monospace; color: #b9bfc8; } .ds-runbtn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 32px; padding-inline: 11px; border: 1px solid #343943; border-radius: 4px; background: transparent; color: #e8eaed; font-family: Alyamama, \"IBM Plex Sans Arabic\", system-ui, sans-serif; font-size: calc(14px * 1.1); font-weight: 500; white-space: nowrap; cursor: pointer; transition: background-color .16s cubic-bezier(.22,1,.36,1), border-color .16s cubic-bezier(.22,1,.36,1); border-color: #4cb5d5; background: #4cb5d5; color: #08161b; } .ds-runbtn:hover { background: color-mix(in oklab, #4cb5d5 86%, #e8eaed); } .ds-runbtn:focus-visible { outline: 2px solid #4cb5d5; outline-offset: 2px; } .ds-runbtn kbd { padding-inline: 5px; border: 1px solid color-mix(in oklab, #08161b 35%, transparent); border-radius: 4px; font: 400 12px \"JetBrains Mono\", ui-monospace, monospace; }"
+    },
+    {
+      "name": "Card Editor Ghost Row",
+      "kind": "custom",
+      "refersTo": "board",
+      "description": "Preview: the card at its true board proportion inside a ghost of its dashboard row; neighbours as dimmed cells with their titles; a line naming size and neighbours.",
+      "html": "<div class=\"ds-ghost\" dir=\"rtl\"><p>في اللوحة: 3 من 4 أعمدة وصفان، بجانب <b>الطلبات</b></p><div class=\"ds-gb\"><section class=\"ds-gc\"><h4>الإيرادات اليومية</h4><div class=\"ds-plot\"></div></section><section class=\"ds-gn\"><h4>الطلبات</h4><i></i><i class=\"s\"></i></section></div></div>",
+      "css": ".ds-ghost { width: 600px; font-family: Alyamama, \"IBM Plex Sans Arabic\", system-ui, sans-serif; } .ds-ghost p { margin: 0 0 8px; font-size: calc(13px * 1.1); color: #8d949e; } .ds-ghost b { font-weight: 500; color: #b9bfc8; } .ds-gb { display: grid; grid-template-columns: 3fr 1fr; grid-auto-rows: 174px; gap: 1px; background: #262a31; border: 1px solid #262a31; border-radius: 6px; overflow: hidden; } .ds-gc { grid-row: span 2; background: #16191e; padding: 12px 14px 14px; box-shadow: inset 0 0 0 1px #4cb5d5; display: flex; flex-direction: column; } .ds-gc h4, .ds-gn h4 { margin: 0; font-size: calc(14px * 1.1); font-weight: 600; color: #e8eaed; } .ds-plot { flex: 1; margin-top: 12px; border-bottom: 1px solid #343943; background: repeating-linear-gradient(to top, transparent 0 39px, #21252c 39px 40px); } .ds-gn { grid-row: span 2; background: #101216; padding: 12px 14px 14px; } .ds-gn h4 { font-weight: 500; color: #8d949e; } .ds-gn i { display: block; height: 10px; width: 70%; margin-top: 14px; border-radius: 4px; background: #22262d; opacity: .7; } .ds-gn i.s { width: 45%; }"
     }
   ],
   "narrative": {
@@ -880,7 +1011,7 @@
       },
       {
         "name": "The Optical Size Rule",
-        "body": "Alyamama renders small for its nominal size, so every UI font-size is multiplied by a per-face factor, `--fs`: 1.1 for Alyamama, 1 for IBM Plex Sans Arabic (the default when no face sets it). The factor is set on the element that names the UI face, next to `--font-ui`, and a future face change sets its own factor there. JetBrains Mono sizes are never scaled. In the Tailwind v4 `@theme` export, the `--text-*` sizes carry the `calc(<size> * var(--fs))` form.",
+        "body": "Alyamama renders small for its nominal size, so every UI font-size is multiplied by a per-face factor, `--fs`: 1.1 for Alyamama, 1 for IBM Plex Sans Arabic (the default when no face sets it). The factor is set on the element that names the UI face, next to `--font-ui`, and a future face change sets its own factor there. JetBrains Mono sizes are never scaled. The bundled Latin of IBM Plex Sans Arabic sits inside Alyamama's scaled sizes, so its `@font-face` carries `size-adjust` (about 91%, tuned by eye against the Arabic beside it) to keep Latin from growing with the factor. In the Tailwind v4 `@theme` export, the `--text-*` sizes carry the `calc(<size> * var(--fs))` form.",
         "section": "typography"
       },
       {
@@ -923,6 +1054,10 @@
       "Don't let a client accent tint the syntax colours, the state colours, or the comparison series.",
       "Don't use the accent as a status colour, a decorative background, or a large fill other than the primary button and the data marks.",
       "Don't hard-code colours, fonts, or spacing outside the single tokens file."
+    ],
+    "notBuiltInV1": [
+      "After v1: the ⌘K search trigger and the global \"جديد\" button in the top bar, and the segmented period control.",
+      "Not planned: the sample-data tag (no demonstration data ships); the inspector's \"النتيجة\" and \"العرض\" tabs and its \"وقت التنفيذ\" row."
     ]
   }
 }
