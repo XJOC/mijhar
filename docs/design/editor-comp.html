@@ -1,0 +1,589 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مجهر: محرر البطاقة</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alyamama:wght@400;500;600&family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root, [data-theme="dark"] {
+  --bg: #101216; --panel: #16191e; --panel-2: #1c2026; --seam: #262a31; --seam-strong: #343943;
+  --ink: #e8eaed; --ink-2: #b9bfc8; --muted: #8d949e;
+  --accent: #4cb5d5; --accent-text: #6cc6e2; --on-accent: #08161b;
+  --up: #6cc48a; --down: #f08a7c; --warn: #e3b341; --prev: #6b727d; --grid: #21252c; --skel: #22262d;
+  --kw: #6cc6e2; --var: #e3b341; --fn: #c8a2f0; --cm: #858c96;
+  --s1: #3fa9c9; --s2: #dd7b2e; --s3: #7b93f0; --s4: #c49117; --s5: #e2689a;
+  color-scheme: dark;
+}
+[data-theme="light"] {
+  --bg: #f3f4f6; --panel: #ffffff; --panel-2: #f6f7f9; --seam: #e2e5e9; --seam-strong: #cfd4da;
+  --ink: #15181d; --ink-2: #3a414b; --muted: #5f6672;
+  --accent: #0e7799; --accent-text: #0b6f8f; --on-accent: #ffffff;
+  --up: #1c7a45; --down: #c0392b; --warn: #946200; --prev: #878e98; --grid: #eceef1; --skel: #eceef1;
+  --kw: #0b6f8f; --var: #946200; --fn: #7b4bb3; --cm: #646b76;
+  --s1: #0479a3; --s2: #c95f14; --s3: #3f5fd6; --s4: #a77800; --s5: #c2336f;
+  color-scheme: light;
+}
+:root { --fs: 1.1; --font-ui: "Alyamama", "IBM Plex Sans Arabic", system-ui, sans-serif; --font-mono: "JetBrains Mono", ui-monospace, monospace; --soft: color-mix(in oklab, var(--accent) 15%, transparent); --ease: cubic-bezier(.22,1,.36,1); --r: 4px; --r-m: 6px; }
+* { box-sizing: border-box; }
+html { scrollbar-color: var(--seam-strong) transparent; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 calc(15px * var(--fs))/1.6 var(--font-ui); font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; caret-color: var(--accent); }
+::selection { background: color-mix(in oklab, var(--accent) 35%, transparent); color: var(--ink); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+h1, h2, p { margin: 0; }
+.mono, .num { font-family: var(--font-mono); }
+.lat { font-family: "IBM Plex Sans Arabic", var(--font-ui); }
+.ic { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.riyal { display: inline-block; height: .73em; width: auto; fill: currentColor; vertical-align: baseline; }
+
+.app { display: grid; grid-template-rows: 48px auto minmax(0, 1fr); height: 100vh; }
+.top { display: flex; align-items: center; justify-content: space-between; padding-inline: 16px; border-bottom: 1px solid var(--seam); }
+.brand, .proj, .top-end { display: flex; align-items: center; gap: 10px; }
+.brand b { font-weight: 600; font-size: calc(16px * var(--fs)); }
+.proj { margin-inline-start: 18px; font-size: calc(14px * var(--fs)); color: var(--ink-2); }
+.tile { display: grid; place-items: center; width: 22px; height: 22px; border-radius: var(--r); background: var(--soft); color: var(--accent-text); font-size: calc(12px * var(--fs)); }
+.ib { width: 32px; height: 32px; display: grid; place-items: center; border: 0; border-radius: var(--r); background: none; color: var(--ink-2); }
+.ib:hover { background: var(--panel-2); color: var(--ink); }
+.av { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--panel-2); border: 1px solid var(--seam-strong); font-size: calc(12px * var(--fs)); }
+
+.head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; padding: 10px 24px 12px; border-bottom: 1px solid var(--seam); }
+.crumbs { display: flex; align-items: center; gap: 6px; font-size: calc(13px * var(--fs)); color: var(--muted); }
+.crumbs a { color: var(--muted); text-decoration: none; }
+.crumbs a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.title-in { display: block; width: min(560px, 100%); margin-top: 2px; padding: 0 0 2px; border: 0; border-bottom: 1px dashed transparent; background: none; font-weight: 600; font-size: calc(22px * var(--fs)); line-height: 1.35; }
+.title-in:hover { border-bottom-color: var(--seam-strong); }
+.title-in:focus { outline: none; border-bottom: 1px solid var(--accent); }
+.title-in::placeholder { color: var(--muted); }
+.acts { display: flex; align-items: center; gap: 8px; }
+.note { margin-inline-end: 6px; font-size: calc(13px * var(--fs)); color: var(--muted); }
+.note.stale { color: var(--warn); }
+.btn { height: 32px; display: inline-flex; align-items: center; gap: 8px; padding-inline: 12px; border: 1px solid var(--seam-strong); border-radius: var(--r); background: none; font-weight: 500; font-size: calc(14px * var(--fs)); transition: background .16s var(--ease), border-color .16s var(--ease); white-space: nowrap; }
+.btn:hover { background: var(--panel-2); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.btn.primary:hover { background: color-mix(in oklab, var(--accent) 88%, var(--ink)); }
+.btn[aria-disabled="true"] { color: var(--muted); border-color: var(--seam); cursor: default; }
+.btn[aria-disabled="true"]:hover { background: none; }
+kbd { font: 400 11px/1.4 var(--font-mono); padding: 0 5px; border: 1px solid var(--seam-strong); border-radius: var(--r); color: var(--muted); }
+.btn.primary kbd { border-color: color-mix(in oklab, var(--on-accent) 35%, transparent); color: var(--on-accent); }
+
+.bench { display: grid; grid-template-columns: 320px minmax(0, 1fr); min-height: 0; }
+.settings { background: var(--panel); border-inline-end: 1px solid var(--seam); overflow: auto; }
+.grp { display: flex; flex-direction: column; gap: 8px; padding: 10px 16px 12px; border-bottom: 1px solid var(--seam); }
+.grp:last-child { border-bottom: 0; }
+.grp h2 { font-size: calc(13px * var(--fs)); font-weight: 500; color: var(--ink-2); }
+.hint { font-size: calc(12px * var(--fs)); color: var(--muted); line-height: 1.5; }
+.sub { margin-top: 6px; font-size: calc(13px * var(--fs)); color: var(--muted); }
+.types { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.type { height: 50px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border: 1px solid var(--seam); border-radius: var(--r-m); background: none; color: var(--muted); font-size: calc(13px * var(--fs)); transition: border-color .16s var(--ease), color .16s var(--ease); }
+.type .ic { width: 20px; height: 20px; }
+.type:hover { color: var(--ink); border-color: var(--seam-strong); }
+.type[aria-pressed="true"] { color: var(--ink); background: var(--soft); border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.sel { height: 36px; width: 100%; padding-inline: 10px; border: 1px solid var(--seam); border-radius: var(--r-m); background: var(--bg); font: 400 13px var(--font-mono); }
+.checks { display: flex; flex-direction: column; gap: 2px; }
+.check { display: flex; align-items: center; gap: 10px; min-height: 28px; font: 400 13px var(--font-mono); cursor: pointer; }
+.check input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
+.check.off { color: var(--muted); cursor: default; }
+.seg { display: inline-flex; padding: 3px; gap: 2px; border: 1px solid var(--seam); border-radius: var(--r-m); background: var(--bg); }
+.seg button { height: 28px; min-width: 34px; padding-inline: 10px; border: 0; border-radius: var(--r); background: none; color: var(--muted); font-size: calc(13px * var(--fs)); }
+.seg button:hover { color: var(--ink); }
+.seg button[aria-pressed="true"] { background: var(--panel-2); color: var(--ink); font-weight: 500; box-shadow: inset 0 0 0 1px var(--seam-strong); }
+.size-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.size-row > span { font-size: calc(13px * var(--fs)); color: var(--muted); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { height: 36px; display: inline-flex; align-items: center; gap: 8px; padding-inline: 10px; border: 1px solid var(--seam); border-radius: var(--r-m); background: var(--bg); font-size: calc(14px * var(--fs)); }
+.chip:focus-within { border-color: var(--accent); }
+.chip .k { color: var(--muted); }
+.chip input { width: 10.5ch; padding: 0; border: 0; background: none; direction: ltr; font: 400 13px var(--font-mono); color: var(--ink); outline: none; }
+.chip select { padding: 0; border: 0; background: none; color: var(--ink); font-size: calc(14px * var(--fs)); outline: none; }
+
+.work { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: auto; }
+.query { display: flex; flex-direction: column; gap: 8px; padding: 12px 24px 10px; border-bottom: 1px solid var(--seam); }
+.q-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.q-bar h2 { font-size: calc(13px * var(--fs)); font-weight: 500; color: var(--ink-2); }
+.q-bar h2 span { font-weight: 400; color: var(--muted); }
+.q-end { display: flex; align-items: center; gap: 12px; }
+.meta { font-size: calc(13px * var(--fs)); color: var(--muted); }
+.meta .num { font-size: 12px; color: var(--ink-2); }
+.q-toggle { display: none; }
+.sql-wrap { resize: vertical; overflow: auto; height: 252px; min-height: 140px; border: 1px solid var(--seam); border-radius: var(--r-m); background: var(--bg); }
+.sql-wrap:focus-within { border-color: var(--seam-strong); }
+.sql { display: grid; grid-template-columns: 40px minmax(0, 1fr); direction: ltr; min-height: 100%; font: 400 13px/1.75 var(--font-mono); font-variant-ligatures: none; }
+.gutter { padding: 10px 12px 10px 0; text-align: right; color: var(--muted); user-select: none; white-space: pre; }
+.code { padding: 10px 14px 10px 0; white-space: pre; outline: none; color: var(--ink); }
+.code:empty::before { content: attr(data-placeholder); color: var(--muted); }
+.k { color: var(--kw); } .v { color: var(--var); } .f { color: var(--fn); } .c { color: var(--cm); }
+.q-foot { display: flex; justify-content: space-between; gap: 16px; font-size: calc(12px * var(--fs)); color: var(--muted); }
+.q-foot code { direction: ltr; font: 400 12px var(--font-mono); }
+.q-err { display: none; color: var(--down); font-size: calc(13px * var(--fs)); }
+.err .q-err { display: block; }
+.err .q-foot { display: none; }
+
+.tabs { display: flex; gap: 20px; padding-inline: 24px; border-bottom: 1px solid var(--seam); }
+.tab { padding: 10px 0 9px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--muted); font-size: calc(14px * var(--fs)); }
+.tab:hover { color: var(--ink); }
+.tab[aria-selected="true"] { color: var(--ink); font-weight: 500; border-bottom-color: var(--accent); }
+.tab .num { font-size: 12px; }
+.pane { padding: 12px 24px 24px; display: flex; flex-direction: column; gap: 10px; }
+.pane[hidden] { display: none; }
+.where { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: calc(13px * var(--fs)); color: var(--muted); }
+.where b { color: var(--ink-2); font-weight: 500; }
+.stage-run { display: none; }
+.board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; background: var(--seam); border: 1px solid var(--seam); border-radius: var(--r-m); overflow: hidden; }
+.cell { background: var(--panel); padding: 12px 14px 14px; display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
+.c-head { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.c-head b { font-weight: 600; font-size: calc(14px * var(--fs)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.c-head span { flex: none; font-size: calc(13px * var(--fs)); color: var(--muted); }
+.c-head span.old { color: var(--warn); }
+.c-tools { flex: none; display: flex; gap: 2px; margin-inline-start: auto; color: var(--muted); opacity: .6; }
+.c-tools i { width: 26px; height: 26px; display: grid; place-items: center; }
+.c-tools .more { display: none; }
+.stale-body { opacity: .5; }
+.kpi-fresh { font-size: calc(13px * var(--fs)); color: var(--muted); }
+.kpi-fresh .old { color: var(--warn); }
+.cell.fade-tools .c-tools { opacity: 0; transition: opacity .16s var(--ease); }
+.cell.fade-tools:hover .c-tools { opacity: .6; }
+@media (hover: none), (max-width: 760px) { .cell.fade-tools .c-tools { opacity: .6; } }
+.ghost { background: color-mix(in oklab, var(--panel) 45%, var(--bg)); }
+.ghost .c-head b { font-weight: 500; color: var(--muted); }
+.ghost i { display: block; height: 10px; border-radius: var(--r); background: var(--skel); margin-top: 14px; opacity: .7; }
+.c-body { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 6px 0 2px; font-size: calc(13px * var(--fs)); color: var(--ink-2); }
+.legend i { display: inline-block; width: 12px; height: 2px; border-radius: 2px; margin-inline-end: 6px; vertical-align: middle; }
+.legend i.sq { height: 8px; width: 8px; }
+.legend .mono { font-size: 12px; }
+.chart { flex: 1; min-height: 0; }
+.chart svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.chart text { font: 400 11px var(--font-ui); fill: var(--muted); }
+.problem { font-size: calc(13px * var(--fs)); color: var(--ink-2); line-height: 1.6; }
+.problem code { font: 400 12px var(--font-mono); color: var(--ink); }
+.kpi-v { direction: ltr; align-self: flex-start; margin-top: 4px; font: 500 26px/1.2 var(--font-mono); letter-spacing: -.02em; }
+.kpi-d { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: calc(13px * var(--fs)); color: var(--muted); }
+.kpi-d .up { color: var(--up); font: 500 13px var(--font-mono); direction: ltr; }
+.state { flex: 1; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 10px; }
+.state p { font-size: calc(14px * var(--fs)); color: var(--ink-2); max-width: 46ch; }
+.state .code-line { font-size: calc(12px * var(--fs)); color: var(--muted); }
+.state .code-line span { direction: ltr; font-family: var(--font-mono); }
+.skel { display: block; border-radius: var(--r); background: var(--skel); animation: pulse 1.4s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: .55; } }
+.mini { width: 100%; border-collapse: collapse; font-size: 13px; }
+.mini th { padding: 6px 10px; text-align: start; font: 500 calc(13px * var(--fs)) var(--font-ui); color: var(--muted); border-bottom: 1px solid var(--seam); }
+.mini td { padding: 6px 10px; font-family: var(--font-mono); border-bottom: 1px solid var(--grid); white-space: nowrap; }
+.mini .n { text-align: end; }
+.mini td.d { color: var(--muted); }
+.mini th.mono { font: 500 12px var(--font-mono); }
+.rows-wrap { border: 1px solid var(--seam); border-radius: var(--r-m); background: var(--panel); overflow: auto; max-height: 520px; }
+.rows-wrap .mini th { position: sticky; top: 0; background: var(--panel); }
+
+.review { position: fixed; inset-inline-end: 16px; bottom: 16px; z-index: 30; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--seam-strong); border-radius: var(--r-m); background: var(--panel-2); font-size: calc(12px * var(--fs)); color: var(--muted); }
+.review select { height: 28px; border: 1px solid var(--seam); border-radius: var(--r); background: var(--panel); color: var(--ink); }
+.clean .review { display: none; }
+
+@media (max-width: 1240px) {
+  .bench { grid-template-columns: 280px minmax(0, 1fr); }
+  .query, .pane { padding-inline: 18px; }
+  .tabs { padding-inline: 18px; }
+}
+@media (max-width: 760px) {
+  .app { display: block; height: auto; padding-bottom: 64px; }
+  .top { position: sticky; top: 0; z-index: 10; height: 52px; padding-inline: 10px; background: var(--bg); }
+  .proj span:last-child { max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .head { padding: 12px 14px; }
+  .title-in { font-size: calc(20px * var(--fs)); }
+  .acts { position: fixed; z-index: 12; inset-inline: 0; bottom: 0; padding: 10px 14px; background: var(--panel); border-top: 1px solid var(--seam-strong); }
+  .acts .note { flex: 1; }
+  .acts .btn { height: 40px; }
+  .bench { display: flex; flex-direction: column; }
+  .work { display: contents; }
+  .tabs { order: 1; padding-inline: 14px; }
+  .pane { order: 2; padding: 12px 14px 16px; }
+  .settings { order: 3; border-inline-end: 0; border-block: 1px solid var(--seam); overflow: visible; }
+  .query { order: 4; padding-inline: 14px; border-bottom: 0; }
+  .q-bar .meta, .q-bar .btn { display: none; }
+  .q-bar .q-toggle { display: inline-flex; }
+  .query:not(.open) .sql-wrap, .query:not(.open) .q-foot { display: none; }
+  .sql-wrap { height: 260px; resize: none; }
+  .sql { font-size: 12px; }
+  .stage-run { display: inline-flex; }
+  .board { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .legend { display: none; }
+  .kpi-v { font-size: 22px; }
+  .review { inset-inline: 10px; bottom: 74px; justify-content: center; }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="brand">
+      <svg class="ic" viewBox="0 0 24 24" style="width:18px;height:18px"><circle cx="10.5" cy="10.5" r="6.5"/><circle cx="10.5" cy="10.5" r="2" fill="var(--accent)" stroke="none"/><path d="M15.5 15.5 20 20"/></svg>
+      <b>مِجهَر</b>
+      <span class="proj"><span class="tile">م</span><span>المتجر الإلكتروني</span></span>
+    </div>
+    <div class="top-end">
+      <button class="ib" id="themeBtn" aria-label="تبديل الوضع"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/></svg></button>
+      <span class="av" aria-label="الحساب">ع</span>
+    </div>
+  </header>
+
+  <div class="head">
+    <div style="min-width:0;flex:1">
+      <nav class="crumbs" aria-label="المسار">
+        <a href="#">المبيعات</a>
+        <svg class="ic" viewBox="0 0 24 24" style="width:12px;height:12px"><path d="M15 6l-6 6 6 6"/></svg>
+        <a href="#">مبيعات الشهر</a>
+      </nav>
+      <input class="title-in" id="title" value="الإيرادات اليومية" placeholder="عنوان البطاقة" aria-label="عنوان البطاقة">
+    </div>
+    <div class="acts">
+      <span class="note" id="note" role="status"></span>
+      <button class="btn" id="cancel">إلغاء</button>
+      <button class="btn" id="save">حفظ البطاقة</button>
+    </div>
+  </div>
+
+  <div class="bench">
+    <aside class="settings" aria-label="إعدادات البطاقة">
+      <section class="grp">
+        <h2>نوع العرض</h2>
+        <div class="types" id="types"></div>
+      </section>
+      <section class="grp" id="colsGrp" aria-live="polite"></section>
+      <section class="grp">
+        <h2>الحجم في اللوحة</h2>
+        <div class="size-row"><span>العرض</span><div class="seg" id="width"></div></div>
+        <div class="size-row"><span>الارتفاع</span><div class="seg" id="height"></div></div>
+      </section>
+      <section class="grp">
+        <h2>قيم الفلاتر للمعاينة</h2>
+        <div class="chips">
+          <label class="chip"><span class="k">من</span><input value="2026-11-07" aria-label="من" spellcheck="false"></label>
+          <label class="chip"><span class="k">إلى</span><input value="2026-12-07" aria-label="إلى" spellcheck="false"></label>
+          <label class="chip"><span class="k">المدينة</span><select aria-label="المدينة"><option>كل المدن</option><option>الرياض</option><option>جدة</option><option>الدمام</option><option>مكة</option><option>المدينة</option></select></label>
+        </div>
+        <p class="hint">للمعاينة فقط، لا تُحفظ مع البطاقة.</p>
+      </section>
+    </aside>
+
+    <main class="work">
+      <section class="query" id="query">
+        <div class="q-bar">
+          <h2><span class="lat">SQL</span> <span>استعلام قراءة واحد</span></h2>
+          <button class="btn q-toggle" id="qToggle" aria-expanded="false">عرض الاستعلام <span class="num" id="qLines"></span></button>
+          <div class="q-end">
+            <span class="meta" id="runMeta"></span>
+            <button class="btn" id="run"><svg class="ic" viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z"/></svg>تشغيل <kbd id="runKey" dir="ltr">⌘↵</kbd></button>
+          </div>
+        </div>
+        <div class="sql-wrap"><div class="sql"><div class="gutter" id="gutter" aria-hidden="true"></div><div class="code" id="code" contenteditable="true" spellcheck="false" role="textbox" aria-multiline="true" aria-label="استعلام SQL" data-placeholder="SELECT DATE(created_at) AS day, SUM(total) AS revenue FROM orders GROUP BY day"></div></div></div>
+        <p class="q-err" id="qErr">رفضت قاعدة البيانات الاستعلام، راجع أسماء الجداول والأعمدة. العمود <code class="mono" dir="ltr">o.totl</code> غير موجود في <code class="mono" dir="ltr">orders</code>.</p>
+        <div class="q-foot">
+          <span>الفلتر يُكتب باسمه مثل <code>{{city}}</code>، والجزء بين <code>[[ ]]</code> يُحذف إن لم يختر المشاهد قيمة.</span>
+        </div>
+      </section>
+
+      <div class="tabs" role="tablist" aria-label="المعاينة">
+        <button class="tab" role="tab" id="tCard" aria-selected="true" aria-controls="pCard">البطاقة</button>
+        <button class="tab" role="tab" id="tRows" aria-selected="false" aria-controls="pRows">الصفوف <span class="num" id="rowCount"></span></button>
+      </div>
+      <section class="pane" id="pCard" role="tabpanel" aria-labelledby="tCard">
+        <div class="where"><span id="where"></span><button class="btn stage-run" id="run2"><svg class="ic" viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z"/></svg>تشغيل</button></div>
+        <div class="board" id="board"></div>
+      </section>
+      <section class="pane" id="pRows" role="tabpanel" aria-labelledby="tRows" hidden>
+        <div class="rows-wrap" id="rows"></div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<div class="review" aria-label="أدوات المعاينة">
+  <span>معاينة</span>
+  <select id="rTheme" aria-label="الوضع"><option value="dark">داكن</option><option value="light">فاتح</option></select>
+  <select id="rState" aria-label="الحالة">
+    <option value="dirty">تعديل بطاقة، تغييرات غير محفوظة</option>
+    <option value="stale">الاستعلام تغيّر بعد آخر تشغيل</option>
+    <option value="saved">لا تغييرات</option>
+    <option value="new">بطاقة جديدة</option>
+    <option value="loading">جارٍ التشغيل</option>
+    <option value="error">خطأ في الاستعلام</option>
+    <option value="empty">بلا صفوف</option>
+  </select>
+</div>
+
+<script>
+const RIYAL = '<svg class="riyal" viewBox="0 0 1124.14 1256.39" role="img" aria-label="ريال سعودي"><path d="M699.62,1113.02h0c-20.06,44.48-33.32,92.75-38.4,143.37l424.51-90.24c20.06-44.47,33.31-92.75,38.4-143.37l-424.51,90.24Z"/><path d="M1085.73,895.8c20.06-44.47,33.32-92.75,38.4-143.37l-330.68,70.33v-135.2l292.27-62.11c20.06-44.47,33.32-92.75,38.4-143.37l-330.68,70.27V66.13c-50.67,28.45-95.67,66.32-132.25,110.99v403.35l-132.25,28.11V0c-50.67,28.44-95.67,66.32-132.25,110.99v525.69l-295.91,62.88c-20.06,44.47-33.33,92.75-38.42,143.37l334.33-71.05v170.26l-358.3,76.14c-20.06,44.47-33.32,92.75-38.4,143.37l375.04-79.7c30.53-6.35,56.77-24.4,73.83-49.24l68.78-101.97v-.02c7.14-10.55,11.3-23.27,11.3-36.97v-149.98l132.25-28.11v270.4l424.53-90.28Z"/></svg>';
+const SQL = [
+  '<span class="k">SELECT</span> <span class="f">DATE</span>(o.created_at) <span class="k">AS</span> day,',
+  '       <span class="f">SUM</span>(o.total) <span class="k">AS</span> revenue,',
+  '       <span class="f">SUM</span>(p.total) <span class="k">AS</span> previous_revenue',
+  '<span class="k">FROM</span> orders o',
+  '<span class="k">LEFT JOIN</span> orders_prev p <span class="k">ON</span> p.day = <span class="f">DATE</span>(o.created_at)',
+  '<span class="k">WHERE</span> o.created_at &gt;= <span class="v">{{start}}</span>',
+  '  <span class="k">AND</span> o.created_at &lt; <span class="v">{{end}}</span>',
+  '  <span class="c">[[</span><span class="k">AND</span> o.city = <span class="v">{{city}}</span><span class="c">]]</span>',
+  '<span class="k">GROUP BY</span> day',
+  '<span class="k">ORDER BY</span> day;'
+];
+const cur = [37900,40100,41300,38300,37000,40600,43100,41800,39300,38600,42100,44400,42900,41000,40300,43600,46100,44500,41900,41400,44900,47500,45800,43400,43100,46600,49000,47300,44600,46100];
+const prv = [33700,35700,36700,34100,32900,36100,38300,37200,35000,34300,37500,39500,38200,36500,35900,38800,41000,39600,37300,36800,39900,42300,40700,38600,38300,41500,43600,42100,39700,40900];
+const day = (i) => (7 + i <= 30 ? (7 + i) + ' نوفمبر' : (7 + i - 30) + ' ديسمبر');
+const iso = (i) => (7 + i <= 30 ? '2026-11-' + String(7 + i).padStart(2, '0') : '2026-12-' + String(7 + i - 30).padStart(2, '0'));
+const money = (n) => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const short = (n) => (n >= 1000 ? (n / 1000).toLocaleString('en-US', { maximumFractionDigits: 1 }) + ' ألف' : String(n));
+const COLS = ['day', 'revenue', 'previous_revenue'];
+const NUMERIC = ['revenue', 'previous_revenue'];
+const PALETTE = { revenue: 'var(--accent)', previous_revenue: 'var(--prev)' };
+const NEXT = [{ t: 'الطلبات حسب المدينة', w: 1 }, { t: 'متوسط السلة', w: 1 }, { t: 'العملاء الجدد', w: 1 }];
+const TYPES = [
+  ['kpi', 'مؤشر', '<path d="M3 9h10M3 14h6"/><path d="M15 16l3-5.5 3 5.5z"/>'],
+  ['line', 'خطي', '<path d="M3 17l5-6 4 3 8-8"/>'],
+  ['bar', 'أعمدة', '<path d="M6 20v-8M12 20V6M18 20v-5"/>'],
+  ['area', 'مساحة', '<path d="M3 18l5-6 4 3 8-8v11H3z" fill="currentColor" fill-opacity=".18"/>'],
+  ['pie', 'دائري', '<path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15z"/>'],
+  ['table', 'جدول', '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M9 10v9"/>']
+];
+const S = { type: 'line', x: 'day', y: ['revenue', 'previous_revenue'], money: ['revenue', 'previous_revenue'], w: 3, h: 2, ran: true, sqlStale: false, dirty: true, phase: 'data', lastRun: '09:14' };
+const $ = (id) => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+const phone = () => matchMedia('(max-width: 760px)').matches;
+
+function renderTypes() {
+  $('types').innerHTML = TYPES.map(([id, label, d]) => `<button class="type" aria-pressed="${S.type === id}" data-t="${id}"><svg class="ic" viewBox="0 0 24 24">${d}</svg>${label}</button>`).join('');
+}
+function check(name, list, kind) {
+  const on = S[list].includes(name);
+  return `<label class="check"><input type="${kind}" name="${list}" value="${name}" ${on ? 'checked' : ''}>${name}</label>`;
+}
+function renderCols() {
+  const g = $('colsGrp');
+  if (!S.ran) {
+    g.innerHTML = '<h2>الأعمدة</h2><p class="hint">شغّل الاستعلام لتختار الأعمدة من نتيجته.</p>';
+    return;
+  }
+  const amounts = `<h2 style="margin-top:8px">أعمدة المبالغ</h2><div class="checks">${NUMERIC.map((c) => check(c, 'money', 'checkbox')).join('')}</div><p class="hint">تُعرض قيمها برمز الريال السعودي.</p>`;
+  if (S.type === 'kpi') {
+    g.innerHTML = `<h2>الأعمدة</h2><p class="hint">المؤشر يقرأ عموداً واحداً، أو عمودين باسم <span class="mono">current_value</span> و<span class="mono">previous_value</span>.</p>${amounts}`;
+    return;
+  }
+  if (S.type === 'table') {
+    g.innerHTML = `<h2>الأعمدة</h2><p class="hint">الجدول يعرض أعمدة النتيجة كلها بترتيبها في الاستعلام.</p>${amounts}`;
+    return;
+  }
+  const one = S.type === 'pie';
+  g.innerHTML = `<h2>${one ? 'التسميات' : 'المحور الأفقي'}</h2>
+    <select class="sel" id="xSel" aria-label="المحور الأفقي">${COLS.map((c) => `<option ${c === S.x ? 'selected' : ''}>${c}</option>`).join('')}</select>
+    <h2 style="margin-top:8px">${one ? 'عمود القيمة' : 'أعمدة القيم'}</h2>
+    <div class="checks">${NUMERIC.map((c) => check(c, 'y', one ? 'radio' : 'checkbox')).join('')}</div>${amounts}`;
+}
+function renderSeg() {
+  $('width').innerHTML = [1, 2, 3, 4].map((n) => `<button aria-pressed="${S.w === n}" data-w="${n}" aria-label="${n} من 4 أعمدة">${n}</button>`).join('');
+  $('height').innerHTML = [[1, 'صغير'], [2, 'متوسط'], [3, 'كبير']].map(([n, l]) => `<button aria-pressed="${S.h === n}" data-h="${n}">${l}</button>`).join('');
+}
+function renderSql() {
+  const empty = S.phase === 'new' && !S.ran;
+  const lines = S.phase === 'error' ? SQL.map((l, i) => (i === 1 ? l.replace('o.total', '<span style="text-decoration:wavy underline var(--down);text-underline-offset:4px">o.totl</span>') : l)) : SQL;
+  $('code').innerHTML = empty ? '' : lines.map((l) => `<div>${l}</div>`).join('');
+  syncGutter();
+}
+function syncToggle() {
+  const open = $('query').classList.contains('open');
+  $('qToggle').setAttribute('aria-expanded', String(open));
+  $('qToggle').firstChild.textContent = open ? 'إخفاء الاستعلام ' : 'عرض الاستعلام ';
+}
+function syncGutter() {
+  const n = Math.max(1, $('code').querySelectorAll(':scope > div').length);
+  $('gutter').textContent = Array.from({ length: n }, (_, i) => i + 1).join('\n');
+  $('qLines').textContent = n + (n === 1 ? ' سطر' : n === 2 ? ' سطران' : n <= 10 ? ' أسطر' : ' سطراً');
+}
+function widthWords(w) { return w + ' من 4 أعمدة'; }
+function heightWords(h) { return h === 1 ? 'صف واحد' : h === 2 ? 'صفان' : '3 صفوف'; }
+function neighbours() {
+  const cols = phone() ? 2 : 4;
+  const span = phone() ? (S.w === 1 ? 1 : 2) : S.w;
+  let left = cols - span; const out = [];
+  for (const n of NEXT) { if (n.w <= left) { out.push(n); left -= n.w; } }
+  return out;
+}
+
+function niceTicks(lo, hi) {
+  const step = [1000, 2000, 2500, 5000, 10000, 20000].find((s) => (hi - lo) / s <= 5) || 50000;
+  const a = Math.floor(lo / step) * step, b = Math.ceil(hi / step) * step, t = [];
+  for (let v = a; v <= b + 1; v += step) t.push(v);
+  return t;
+}
+function series() { return S.y.map((c) => ({ c, data: c === 'revenue' ? cur : prv, color: PALETTE[c] })); }
+function axisUnit() { return S.y.length && S.y.every((c) => S.money.includes(c)) ? `<div dir="ltr" style="color:var(--muted);font-size:12px;height:14px;padding-left:20px">${RIYAL}</div>` : ''; }
+function xy(w, h, kind) {
+  const ss = series();
+  if (!ss.length) return '<p class="problem">اختر عمود قيمة واحداً على الأقل.</p>';
+  const all = ss.flatMap((s) => s.data);
+  const ticks = niceTicks(kind === 'line' ? Math.min(...all) : 0, Math.max(...all));
+  const L = 46, R = 6, T = 6, B = 22, pw = w - L - R, ph = h - T - B;
+  const y = (v) => T + ph - (v - ticks[0]) / (ticks[ticks.length - 1] - ticks[0]) * ph;
+  const x = (i) => L + i * pw / 29;
+  let g = ticks.map((t) => `<line x1="${L}" x2="${w - R}" y1="${y(t)}" y2="${y(t)}" stroke="var(--grid)"/><text x="${L - 6}" y="${y(t) + 4}" text-anchor="end">${short(t)}</text>`).join('');
+  g += `<line x1="${L}" x2="${w - R}" y1="${T + ph}" y2="${T + ph}" stroke="var(--seam-strong)"/>`;
+  const every = Math.ceil(30 / Math.max(2, Math.floor(pw / 78)));
+  for (let i = 0; i < 30; i += every) g += `<text x="${x(i)}" y="${h - 4}" text-anchor="${i === 0 ? 'start' : 'middle'}">${day(i)}</text>`;
+  if (kind === 'bar') {
+    const bw = Math.max(2, pw / 30 - 2) / ss.length;
+    ss.forEach((s, k) => s.data.forEach((v, i) => {
+      const bx = L + i * pw / 30 + 1 + k * bw; const by = y(v);
+      const bwid = Math.max(1, bw - 1), base = T + ph, r = Math.min(3, bwid / 2, base - by);
+      g += `<path d="M${bx},${base}V${by + r}Q${bx},${by} ${bx + r},${by}H${bx + bwid - r}Q${bx + bwid},${by} ${bx + bwid},${by + r}V${base}Z" fill="${s.color}"/>`;
+    }));
+  } else {
+    [...ss].reverse().forEach((s) => {
+      const d = s.data.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join('');
+      const main = s.c === 'revenue';
+      if (kind === 'area') g += `<path d="${d}L${x(29)},${T + ph}L${x(0)},${T + ph}Z" fill="${s.color}" fill-opacity="${main ? .14 : .08}"/>`;
+      g += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="${main ? 2 : 1.5}" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`;
+    });
+  }
+  const legend = ss.length > 1 ? `<div class="legend">${ss.map((s) => `<span><i style="background:${s.color}"></i><span class="mono">${s.c}</span></span>`).join('')}</div>` : '';
+  return `${legend}${axisUnit()}<div class="chart" dir="ltr"><svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" role="img" aria-label="${S.type === 'bar' ? 'رسم أعمدة' : 'رسم خطي'}">${g}</svg></div>`;
+}
+function pie(w, h) {
+  if (S.y.length !== 1) return '<p class="problem">الرسم الدائري يعرض عمود قيمة واحداً، اختر عموداً واحداً.</p>';
+  const data = (S.y[0] === 'revenue' ? cur : prv).map((v, i) => ({ v, l: day(i) })).sort((a, b) => b.v - a.v);
+  const top = data.slice(0, 5); const rest = data.slice(5).reduce((s, d) => s + d.v, 0);
+  const parts = [...top, { v: rest, l: 'أخرى' }]; const total = parts.reduce((s, p) => s + p.v, 0);
+  const cols = ['var(--s1)', 'var(--s2)', 'var(--s3)', 'var(--s4)', 'var(--s5)', 'var(--prev)'];
+  const r = Math.min(w * .32, h / 2 - 6), cx = r + 4, cy = h / 2; let a = -Math.PI / 2, g = '';
+  parts.forEach((p, i) => {
+    const b = a + p.v / total * Math.PI * 2;
+    g += `<path d="M${cx},${cy}L${cx + r * Math.cos(a)},${cy + r * Math.sin(a)}A${r},${r} 0 ${b - a > Math.PI ? 1 : 0} 1 ${cx + r * Math.cos(b)},${cy + r * Math.sin(b)}Z" fill="${cols[i]}" stroke="var(--panel)" stroke-width="2"/>`;
+    a = b;
+  });
+  const leg = parts.map((p, i) => `<span><i class="sq" style="background:${cols[i]}"></i>${p.l}</span>`).join('');
+  return `<div style="display:flex;align-items:center;gap:18px;flex:1;min-height:0"><svg width="${2 * r + 8}" height="${h}" role="img" aria-label="رسم دائري">${g}</svg><div class="legend" style="flex-direction:column">${leg}</div></div>`;
+}
+function kpi() {
+  return '<p class="problem">بطاقة المؤشر تحتاج عموداً واحداً، أو عمودين باسم <code>current_value</code> و<code>previous_value</code>. نتيجة هذا الاستعلام فيها ثلاثة أعمدة.</p>';
+}
+function table(limit) {
+  const head = COLS.map((c) => `<th class="mono ${NUMERIC.includes(c) ? 'n' : ''}">${c}</th>`).join('');
+  const body = cur.slice(0, limit).map((v, i) => `<tr><td class="d">${iso(i)}</td>${NUMERIC.map((c) => {
+    const n = c === 'revenue' ? v : prv[i];
+    return `<td class="n">${S.money.includes(c) && limit < 30 ? RIYAL + ' ' : ''}${money(n)}</td>`;
+  }).join('')}</tr>`).join('');
+  return `<table class="mini"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
+}
+function body(w, h) {
+  if (S.phase === 'new' && !S.ran) return '<div class="state"><p>اكتب استعلاماً واضغط تشغيل، فتظهر البطاقة هنا بمقاسها في اللوحة.</p></div>';
+  if (S.phase === 'loading') return `<div class="state" style="align-items:stretch">${S.type === 'kpi' ? '<span class="skel" style="height:24px;width:60%"></span>' : '<span class="skel" style="height:12px;width:30%"></span><span class="skel" style="flex:1;min-height:60px"></span>'}</div>`;
+  if (S.phase === 'error') return '<div class="state"><p>تعذّر تشغيل الاستعلام، والسبب مكتوب تحت الاستعلام.</p><p class="code-line">رمز الخطأ: <span>query_failed</span></p><button class="btn" data-run>إعادة التشغيل</button></div>';
+  if (S.phase === 'empty') return '<div class="state"><p>الاستعلام لم يُرجع صفوفاً لهذه القيم. جرّب فترة أطول أو مدينة أخرى في قيم الفلاتر للمعاينة.</p></div>';
+  if (S.type === 'kpi') return kpi();
+  if (S.type === 'pie') return pie(w, h);
+  if (S.type === 'table') return `<div style="overflow:auto;flex:1;min-height:0">${table(8)}</div>`;
+  return xy(w, h, S.type);
+}
+function renderBoard() {
+  const board = $('board');
+  const cols = phone() ? 2 : 4;
+  const colW = (board.clientWidth - (cols - 1)) / cols || 260;
+  const unit = Math.round(174 * Math.min(1, colW / 287));
+  const span = phone() ? (S.w === 1 ? 1 : 2) : S.w;
+  const rowsH = S.h * unit + (S.h - 1);
+  board.style.gridAutoRows = unit + 'px';
+  const title = $('title').value.trim() || 'بطاقة جديدة';
+  const w = Math.max(160, span * colW - 28), h = Math.max(60, rowsH - 74);
+  const old = S.sqlStale && S.ran && S.phase === 'data';
+  const stamp = S.phase === 'data' && S.ran ? `<span class="${old ? 'old' : ''}">معاينة ${S.lastRun}${old ? '، قبل آخر تعديل' : ''}</span>` : '<span></span>';
+  const tools = phone()
+    ? '<span class="c-tools" aria-hidden="true"><i><svg class="ic" viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/></svg></i></span>'
+    : '<span class="c-tools" aria-hidden="true"><i><svg class="ic" viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/></svg></i><i><svg class="ic" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></i><i><svg class="ic" viewBox="0 0 24 24"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 20h14"/></svg></i></span>';
+  const fade = S.type === 'kpi' || S.type === 'bar' ? ' fade-tools' : '';
+  let html = `<div class="cell${fade}" style="grid-column:span ${span};grid-row:span ${S.h}"><div class="c-head"><b>${title}</b>${S.type === 'kpi' ? '' : stamp}${tools}</div><div class="c-body${old ? ' stale-body' : ''}">${body(w, h)}</div>${S.type === 'kpi' ? `<div class="kpi-fresh">${stamp}</div>` : ''}</div>`;
+  const nb = neighbours();
+  html += nb.map((n) => `<div class="cell ghost" aria-hidden="true" style="grid-column:span ${n.w};grid-row:span ${S.h}"><div class="c-head"><b>${n.t}</b></div><i style="width:70%"></i><i style="width:45%"></i></div>`).join('');
+  board.innerHTML = html;
+  const near = phone() ? `، وعلى الجوال ${span === 2 ? 'بعرض الشاشة' : 'نصف العرض'}` : nb.length ? `، بجانب <b>${nb.map((n) => n.t).join(' و')}</b>` : '، بعرض اللوحة كلها';
+  $('where').innerHTML = `في اللوحة: ${widthWords(S.w)} و${heightWords(S.h)}${near}`;
+}
+function renderRows() {
+  $('rowCount').textContent = S.ran && S.phase === 'data' ? '30' : '';
+  $('rows').innerHTML = S.ran && S.phase === 'data' ? table(30) : '<div class="state" style="padding:24px"><p>لا صفوف بعد. شغّل الاستعلام.</p></div>';
+}
+function renderState() {
+  const run = $('run'), save = $('save'), note = $('note');
+  const runPrimary = S.sqlStale || (S.phase === 'new' && !S.ran) || S.phase === 'error';
+  run.classList.toggle('primary', runPrimary);
+  $('run2').classList.toggle('primary', runPrimary);
+  const blank = !$('title').value.trim() || !$('code').textContent.trim();
+  const canSave = S.dirty && !runPrimary && !blank;
+  save.classList.toggle('primary', canSave);
+  save.setAttribute('aria-disabled', String(!S.dirty || blank));
+  note.className = 'note' + (runPrimary ? ' stale' : '');
+  note.textContent = blank ? 'اكتب عنوان البطاقة والاستعلام قبل الحفظ' : S.phase === 'error' ? 'آخر تشغيل فشل. يمكنك الحفظ، لكن المشاهد سيرى الخطأ نفسه' : runPrimary ? (S.ran ? 'الاستعلام تغيّر بعد آخر تشغيل، شغّله قبل الحفظ' : 'شغّل الاستعلام لترى البطاقة قبل الحفظ') : S.dirty ? 'تغييرات غير محفوظة' : 'محفوظة';
+  $('query').classList.toggle('err', S.phase === 'error');
+  $('runMeta').innerHTML = S.phase === 'loading' ? 'جارٍ التشغيل' : S.ran && S.phase === 'data' ? `آخر تشغيل <span class="num">${S.lastRun}</span>، <span class="num">30</span> صفاً${S.sqlStale ? '، قبل آخر تعديل' : ''}` : '';
+}
+function render() { renderTypes(); renderCols(); renderSeg(); renderBoard(); renderRows(); renderState(); }
+
+function runQuery() {
+  if (S.phase === 'new' && !$('code').textContent.trim()) renderSql();
+  S.phase = 'loading'; renderBoard(); renderState();
+  setTimeout(() => {
+    S.phase = 'data'; S.ran = true; S.sqlStale = false; S.dirty = true;
+    S.lastRun = new Date().toTimeString().slice(0, 5);
+    render();
+  }, 700);
+}
+function setState(v) {
+  Object.assign(S, { ran: true, sqlStale: false, dirty: true, phase: 'data' });
+  if (v === 'stale') S.sqlStale = true;
+  if (v === 'saved') S.dirty = false;
+  if (v === 'new') { Object.assign(S, { ran: false, phase: 'new', type: 'line', y: ['revenue'], money: [], w: 2, h: 2 }); $('title').value = ''; } else if (!$('title').value) $('title').value = 'الإيرادات اليومية';
+  if (v === 'loading') S.phase = 'loading';
+  if (v === 'error') S.phase = 'error';
+  if (v === 'empty') S.phase = 'empty';
+  renderSql(); render();
+}
+
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('button'); if (!t) return;
+  if (t.dataset.t) { S.type = t.dataset.t; if (S.type === 'pie' && S.y.length > 1) S.y = ['revenue']; S.dirty = true; render(); }
+  else if (t.dataset.w) { S.w = +t.dataset.w; S.dirty = true; render(); }
+  else if (t.dataset.h) { S.h = +t.dataset.h; S.dirty = true; render(); }
+  else if (t.id === 'run' || t.id === 'run2' || 'run' in t.dataset) runQuery();
+  else if (t.id === 'save') { if (t.getAttribute('aria-disabled') !== 'true') { S.dirty = false; renderState(); } }
+  else if (t.id === 'cancel') { S.dirty = false; renderState(); }
+  else if (t.id === 'qToggle') { const q = $('query'); q.classList.toggle('open'); syncToggle(); }
+  else if (t.id === 'tCard' || t.id === 'tRows') {
+    const rows = t.id === 'tRows';
+    $('tCard').setAttribute('aria-selected', String(!rows)); $('tRows').setAttribute('aria-selected', String(rows));
+    $('pCard').hidden = rows; $('pRows').hidden = !rows; if (!rows) renderBoard();
+  } else if (t.id === 'themeBtn') { const d = document.documentElement; d.dataset.theme = d.dataset.theme === 'dark' ? 'light' : 'dark'; $('rTheme').value = d.dataset.theme; }
+});
+document.addEventListener('change', (e) => {
+  const el = e.target;
+  if (el.name === 'y') { S.y = el.type === 'radio' ? [el.value] : NUMERIC.filter((c) => (c === el.value ? el.checked : S.y.includes(c))); S.dirty = true; render(); }
+  else if (el.name === 'money') { S.money = NUMERIC.filter((c) => (c === el.value ? el.checked : S.money.includes(c))); S.dirty = true; render(); }
+  else if (el.id === 'xSel') { S.x = el.value; S.dirty = true; render(); }
+  else if (el.id === 'rTheme') document.documentElement.dataset.theme = el.value;
+  else if (el.id === 'rState') setState(el.value);
+});
+$('title').addEventListener('input', () => { S.dirty = true; renderBoard(); renderState(); });
+$('code').addEventListener('input', () => { const was = S.sqlStale; S.sqlStale = true; S.dirty = true; syncGutter(); renderState(); if (!was) renderBoard(); });
+document.addEventListener('keydown', (e) => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); runQuery(); } });
+addEventListener('resize', renderBoard);
+
+if (params.get('os') === 'win' || !/Mac|iPhone|iPad/.test(navigator.platform)) $('runKey').textContent = 'Ctrl ↵';
+if (params.has('clean')) document.body.classList.add('clean');
+if (params.get('theme')) { document.documentElement.dataset.theme = params.get('theme'); $('rTheme').value = params.get('theme'); }
+if (params.get('type')) { S.type = params.get('type'); if (S.type === 'pie') S.y = ['revenue']; }
+if (params.get('w')) S.w = +params.get('w');
+if (params.get('h')) S.h = +params.get('h');
+if (params.get('state')) { $('rState').value = params.get('state'); setState(params.get('state')); } else { renderSql(); render(); }
+if (params.has('rows')) $('tRows').click();
+if (params.has('sql')) { $('query').classList.add('open'); syncToggle(); }
+</script>
+</body>
+</html>
