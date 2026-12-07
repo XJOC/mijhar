@@ -27,9 +27,14 @@ COPY Cargo.toml Cargo.lock ./
 COPY crates/bi-engine/Cargo.toml crates/bi-engine/
 COPY crates/bi-store/Cargo.toml crates/bi-store/
 COPY crates/bi-server/Cargo.toml crates/bi-server/
+# Every workspace member's manifest must exist for cargo to load the
+# workspace, even though only `bi-server` is built here.
+COPY tools/metabase-import/Cargo.toml tools/metabase-import/
 RUN mkdir crates/bi-engine/src crates/bi-store/src crates/bi-server/src \
+        tools/metabase-import/src \
     && touch crates/bi-engine/src/lib.rs crates/bi-store/src/lib.rs \
     && echo 'fn main() {}' > crates/bi-server/src/main.rs \
+    && echo 'fn main() {}' > tools/metabase-import/src/main.rs \
     && cargo build --release --locked -p bi-server \
     && rm -rf crates/*/src
 COPY crates/ crates/
