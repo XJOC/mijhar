@@ -32,7 +32,7 @@
 | الفحص | النتيجة |
 |---|---|
 | `just check` كاملاً قبل دمج `main` | نجح (exit 0) |
-| `just check` كاملاً بعد آخر `git merge main` | انظر السطر الأخير في القسم |
+| `just check` كاملاً بعد آخر `git merge main` | نجح (exit 0) |
 | `scripts/check-rules.sh` والاختبار الذاتي | نجح |
 | `cargo fmt --check` و`cargo clippy -D warnings` و`cargo test --workspace` | نجحت (لم يتغير Rust) |
 | `npm run typecheck` و`npm run lint` | نجحا |
