@@ -8,8 +8,8 @@
 * **الاختبار الفاشل أولاً:** في الشريحة 1 كتبت اختبارَي التصدير قبل تعديل السكربت، ففشلا لأن السطر الأخير لا يذكر الحقول ولا يوجد `fields.json`. في الشريحة 2 عدّلت التصدير المصنوع والأرقام المتوقعة قبل الكود، ففشل الاختبار لأن `census.rs` غير موجود. نجح الاثنان بعد الكود.
 * **حدود المسار:** كل ملف معدَّل في القائمة المسموحة، ومعه هذا التقرير. لا مكتبة جديدة، و`Cargo.toml` و`Cargo.lock` لم يتغيرا. لم ألمس `tools/metabase-import/src/` ولا `crates/bi-engine/src/` ولا `frontend/`. `tools/metabase-import/tests/import.rs` وملفات `fixtures` الخاصة بالنقل لم تحتج تعديلاً: أداة النقل تتجاهل المفاتيح الجديدة، واختبار الترشيح فيها نجح كما هو. لم أفتح `target/metabase-export` ولم أنسخه، ولم أتصل بأي Metabase.
 
-## لم يُجرَّب على Metabase حقيقي
-الاختباران يعملان على مجلد `file://` وعلى تصدير مصنوع يدوياً فقط. لم يُطلب `GET /api/field/<id>` من Metabase حقيقي، فشكل رده مأخوذ من توثيق Metabase لا من تجربة. **المالك يعيد التصدير ويلصق الأعداد.**
+## التجربة على Metabase حقيقي
+الاختبارات تعمل على مجلد `file://` وعلى تصدير مصنوع يدوياً فقط. بعد الدمج أعاد المالك التصدير على Metabase الحقيقي فنجح، وطُلب 23 حقلاً دون خطأ. النتيجة في القسم التالي. أول محاولة رجعت `401` لأن قيمة الجلسة القديمة بطلت بالخروج، فمسح السكربت التصدير السابق قبل أن يفشل (سلوك قديم في السكربت، لا من هذا المسار).
 
 ## الأوامر الأربعة للمالك بعد الدمج
 من جذر المشروع في `main`، والخطوات بالتفصيل في `docs/deploy/metabase.md`:
@@ -22,6 +22,43 @@ cargo run -p bi-engine --example metabase_risk -- target/metabase-export
 ```
 
 السطر الثالث يطبع في آخره عدد الحقول (`and N fields`). الصق للمدير مخرجات الأمر الرابع كاملة، أو من السطر `field filter questions` إلى آخره. فيها أعداد فقط بلا أسماء جداول ولا أعمدة ولا أسئلة. بعد ذلك اخرج من Metabase في المتصفح.
+
+## النتيجة الحقيقية (أعاد المالك التصدير بعد الدمج)
+التصدير: `saved 298 cards, 14 dashboards, 17 collections and 23 fields`. ومخرجات التقرير كما لصقها المالك:
+
+```
+cards: 298
+  sql questions: 176
+  sql with later stages: 0
+  gui questions: 122
+  unrecognized: 0
+sql rejected: 107 of 176 (60.8%)
+  template_undefined_variable: 107 (60.8%)
+field filter questions: 107
+  with more than one: 26
+field filter variables: 133
+  mapped to a dashboard filter: 133
+  by widget type:
+    date/month-year: 10
+    date/range: 97
+    string/=: 26
+  by field type:
+    type/Date: 25
+    type/DateTimeWithLocalTZ: 82
+    type/MySQLEnum: 1
+    type/Text: 25
+  without a known field: 0
+    named by column instead of id: 0
+dashboards: 14
+dashboard filters: 23 (19 mapped to cards)
+```
+
+ما تقوله الأعداد لقرار التحويل:
+1. **حالتان فقط.** نطاق تاريخ على عمود تاريخ: 107 متغيراً (`date/range` 97 و`date/month-year` 10)، على `type/DateTimeWithLocalTZ` 82 و`type/Date` 25. ومطابقة نص: 26 متغيراً (`string/=`)، على `type/Text` 25 و`type/MySQLEnum` 1. الأعداد تتطابق: 97 + 10 = 82 + 25، و26 = 25 + 1.
+2. **كل متغير عموده معروف** (`without a known field: 0`)، فالتحويل يجد العمود الحقيقي لكل متغير دون تدخل يدوي. الـ133 متغيراً تشير إلى 23 عموداً فقط.
+3. **كل الـ133 مربوطة بفلتر لوحة**، فالتحويل يمس فلاتر اللوحات أيضاً لا الأسئلة وحدها.
+4. **26 سؤالاً فيها متغيران بالضبط**، والباقي (81) متغير واحد: 81 + 26 × 2 = 133.
+5. **سؤال للمدير:** `type/DateTimeWithLocalTZ` هو `TIMESTAMP` في MySQL (82 متغيراً). Metabase يحوّل قيمته إلى منطقة التقرير الزمنية قبل المقارنة. إن قارن التحويل في مِجهَر القيمة كما هي في القاعدة، فقد يختلف حد اليوم بفارق المنطقة الزمنية. يلزم قرار قبل بناء التحويل.
 
 ## الملفات
 * `scripts/metabase-export.jq`: المتغير يُبقي `widget-type` و`dimension` و`required` إلى جانب `type` و`display-name`، ولا يُبقي `default` ولا `id`. نوعان جديدان: `fields` يُبقي من كل حقل `id` و`name` و`base_type` و`table.name` و`table.schema` فقط، و`field-ids` يقرأ `cards.json` المحفوظ ويطبع أرقام الحقول في `dimension` بالشكلين بلا تكرار، ويتجاهل المرجع بالاسم.
