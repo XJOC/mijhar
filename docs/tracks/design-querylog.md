@@ -45,6 +45,7 @@
    * الصور في `.impeccable/review/`.
    * `impeccable detect --json docs/design/querylog-comp.html` بلا نتائج.
    * مراجعة `impeccable-finish-reviewer` حتى حكم `ship`.
+   * إن احتجت خادماً لتجربة الصفحة في المتصفح: `python3 -m http.server 8131 --bind 127.0.0.1` من مجلد `docs/design`، وأوقفه قبل الدمج.
 
 **الكلام مع المالك بالعربية وقصير.**
 
