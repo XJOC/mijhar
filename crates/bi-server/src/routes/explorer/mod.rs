@@ -3,25 +3,31 @@
 //! `can_browse_tables` through `rbac`, the project being active, then the
 //! engine. Nothing here is cached; the engine keeps the catalog itself.
 
+mod params;
 mod schema;
 
 use axum::Json;
 use axum::extract::State;
+use axum::http::{HeaderName, HeaderValue};
 use axum::response::{IntoResponse, Response};
 use bi_engine::explorer;
 use bi_engine::source::ProjectSource;
 use bi_store::StoreError;
-use bi_store::models::User;
+use bi_store::models::{QuerySource, User};
 use bi_store::repos::{permissions, projects};
 
 use crate::auth::CurrentUser;
 use crate::error::AppError;
-use crate::query;
+use crate::query::log::RunContext;
+use crate::query::{self, json_response};
 use crate::rbac;
-use crate::routes::input::PathParams;
+use crate::routes::input::{PathParams, QueryParams};
 use crate::state::AppState;
 
+use self::params::TableParams;
 use self::schema::SchemaBody;
+
+const HAS_NEXT: HeaderName = HeaderName::from_static("x-has-next");
 
 /// Not written to `query_logs`: it reads the catalog, not the user's data.
 pub async fn schema(
@@ -32,6 +38,36 @@ pub async fn schema(
     let source = browsable_source(&state, &user, id).await?;
     let catalog = explorer::schema(&state.sources, &state.limiter, &source).await?;
     Ok(Json(SchemaBody::from(&*catalog)).into_response())
+}
+
+/// One page of the table: the engine's JSON as it is, and `X-Has-Next`
+/// beside it, since the body is written before the engine knows.
+pub async fn rows(
+    CurrentUser(user): CurrentUser,
+    State(state): State<AppState>,
+    PathParams((id, table)): PathParams<(i64, String)>,
+    QueryParams(params): QueryParams<TableParams>,
+) -> Result<Response, AppError> {
+    let source = browsable_source(&state, &user, id).await?;
+    let query = params.query(&table)?;
+    let page = params.page()?;
+    let page = explorer::browse(&state.sources, &state.limiter, &source, &query, page).await;
+    let has_next = page.has_next;
+    let run = run_context(&user, &source, QuerySource::Explorer);
+    let output = query::logged(&state, run, page.execution).await?;
+    let mut response = json_response(output.chunks.into_iter().map(Into::into).collect());
+    let has_next = HeaderValue::from_static(if has_next { "true" } else { "false" });
+    response.headers_mut().insert(HAS_NEXT, has_next);
+    Ok(response)
+}
+
+fn run_context(user: &User, source: &ProjectSource, kind: QuerySource) -> RunContext {
+    RunContext {
+        user_id: user.id,
+        project_id: source.id,
+        widget_id: None,
+        source: kind,
+    }
 }
 
 /// The source of a project the user may browse. A project the user may not

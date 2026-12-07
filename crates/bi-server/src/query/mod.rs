@@ -58,6 +58,16 @@ pub async fn run_logged(
     run: RunContext,
 ) -> Result<Output, AppError> {
     let execution = executor::execute(&state.sources, &state.limiter, source, query).await;
+    logged(state, run, execution).await
+}
+
+/// Writes the `query_logs` row of a finished run and returns its output or
+/// the engine's error. Every run ends here, whichever engine call made it.
+pub async fn logged(
+    state: &AppState,
+    run: RunContext,
+    execution: Execution,
+) -> Result<Output, AppError> {
     log::write(&state.pool, run, &execution).await;
     into_output(execution)
 }

@@ -4,6 +4,7 @@ use serde_json::json;
 use sqlx::SqlitePool;
 
 use crate::state::AppState;
+use crate::test_support::fixtures::LogRow;
 use crate::test_support::{Sent, api_request, call, fixtures, send, signed_in};
 
 async fn grant(pool: &SqlitePool, user_id: i64, project_id: i64, can_browse_tables: bool) {
@@ -118,10 +119,99 @@ async fn without_a_session_nothing_is_shown() {
     );
 }
 
+fn rows_uri(project_id: i64, table: &str, query: &str) -> String {
+    format!("/api/v1/projects/{project_id}/tables/{table}/rows?{query}")
+}
+
+#[tokio::test]
+async fn rows_follow_the_same_checks() {
+    let (_dir, state) = crate::test_support::state().await.unwrap();
+    let project = fixtures::project(&state.pool, "alpha", true).await;
+    let (viewer, cookie) = signed_in(&state.pool, "v@x.com", Role::Viewer, 3600)
+        .await
+        .unwrap();
+    grant(&state.pool, viewer.id, project.id, false).await;
+    let uri = rows_uri(project.id, "orders", "page=1&per_page=50");
+    let sent = get(&state, &cookie, &uri).await;
+    assert_eq!(outcome(&sent), (StatusCode::FORBIDDEN, "forbidden"));
+    assert!(fixtures::query_logs(&state.pool).await.is_empty());
+}
+
+#[tokio::test]
+async fn a_page_that_reaches_the_engine_is_logged_as_explorer() {
+    let (_dir, state) = crate::test_support::state().await.unwrap();
+    let project = fixtures::project(&state.pool, "alpha", true).await;
+    let (admin, cookie) = signed_in(&state.pool, "a@x.com", Role::Admin, 3600)
+        .await
+        .unwrap();
+    let uri = rows_uri(project.id, "orders", "page=1&per_page=50");
+    let sent = get(&state, &cookie, &uri).await;
+    assert_eq!(outcome(&sent), REACHED_THE_ENGINE);
+    assert_eq!(
+        fixtures::query_logs(&state.pool).await,
+        [LogRow {
+            user_id: Some(admin.id),
+            project_id: project.id,
+            widget_id: None,
+            source: "explorer".to_owned(),
+            status: "error".to_owned(),
+            error_code: Some("source_not_configured".to_owned()),
+            row_count: 0,
+        }]
+    );
+}
+
+#[tokio::test]
+async fn malformed_parameters_are_invalid_input_and_not_run() {
+    let (_dir, state) = crate::test_support::state().await.unwrap();
+    let project = fixtures::project(&state.pool, "alpha", true).await;
+    let (_admin, cookie) = signed_in(&state.pool, "a@x.com", Role::Admin, 3600)
+        .await
+        .unwrap();
+    let queries = [
+        "",
+        "page=1",
+        "per_page=50",
+        "page=-1&per_page=50",
+        "page=one&per_page=50",
+        "page=1&per_page=50&sort_by=id",
+        "page=1&per_page=50&sort_by=id&sort_dir=up",
+        "page=1&per_page=50&search=x",
+        "page=1&per_page=50&filter_col=id",
+        "page=1&per_page=50&limit=10",
+    ];
+    for query in queries {
+        let sent = get(&state, &cookie, &rows_uri(project.id, "orders", query)).await;
+        assert_eq!(
+            outcome(&sent),
+            (StatusCode::UNPROCESSABLE_ENTITY, "invalid_input"),
+            "{query}"
+        );
+    }
+    assert!(fixtures::query_logs(&state.pool).await.is_empty());
+}
+
 /// Needs `just test-db`.
 #[cfg(feature = "live-db")]
 mod live {
+    use axum::body::to_bytes;
+    use axum::http::HeaderMap;
+    use tower::ServiceExt;
+
     use super::*;
+
+    /// The status, headers and body bytes, for responses that are not JSON or
+    /// whose headers matter.
+    async fn raw(state: &AppState, cookie: &str, uri: &str) -> (StatusCode, HeaderMap, Vec<u8>) {
+        let request = api_request(Method::GET, uri, Some(cookie), None);
+        let response = crate::routes::router(state.clone())
+            .oneshot(request)
+            .await
+            .unwrap();
+        let (parts, body) = response.into_parts();
+        let bytes = to_bytes(body, 1024 * 1024).await.unwrap();
+        (parts.status, parts.headers, bytes.to_vec())
+    }
 
     pub(super) async fn admin_on_live_db(
         max_rows: i64,
@@ -190,5 +280,96 @@ mod live {
             .filter_map(|t| t["name"].as_str())
             .collect();
         assert_eq!(names, ["secret"]);
+    }
+
+    fn rows_of(body: &[u8]) -> serde_json::Value {
+        serde_json::from_slice(body).unwrap()
+    }
+
+    fn ids(body: &serde_json::Value) -> Vec<i64> {
+        body["rows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|row| row[0].as_i64().unwrap())
+            .collect()
+    }
+
+    /// Customer 1 has orders 10, 20, ..., 100; four of their notes hold
+    /// "order". Sorted down three to a page, that is 90, 70, 30, then 10.
+    #[tokio::test]
+    async fn every_parameter_reaches_the_engine_and_each_page_is_logged() {
+        let (_dir, state, cookie, project) = admin_on_live_db(5000).await;
+        let query = "per_page=3&sort_by=id&sort_dir=desc&search_col=note&search=order\
+                     &filter_col=customer_id&filter_val=1";
+        let first = rows_uri(project, "orders", &format!("page=1&{query}"));
+        let (status, headers, body) = raw(&state, &cookie, &first).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(headers["x-has-next"], "true");
+        let body = rows_of(&body);
+        assert_eq!(body["columns"], json!(["id", "customer_id", "note"]));
+        assert_eq!(body["truncated"], json!(false));
+        assert_eq!(ids(&body), [90, 70, 30]);
+
+        let second = rows_uri(project, "orders", &format!("page=2&{query}"));
+        let (status, headers, body) = raw(&state, &cookie, &second).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(headers["x-has-next"], "false");
+        assert_eq!(ids(&rows_of(&body)), [10]);
+
+        let logs = fixtures::query_logs(&state.pool).await;
+        let summary: Vec<_> = logs
+            .iter()
+            .map(|log| (log.source.as_str(), log.status.as_str(), log.row_count))
+            .collect();
+        assert_eq!(summary, [("explorer", "ok", 3), ("explorer", "ok", 1)]);
+    }
+
+    #[tokio::test]
+    async fn a_page_out_of_range_is_refused_by_the_engine() {
+        let (_dir, state, cookie, project) = admin_on_live_db(5000).await;
+        for query in [
+            "page=0&per_page=50",
+            "page=1&per_page=201",
+            "page=1&per_page=0",
+        ] {
+            let sent = get(&state, &cookie, &rows_uri(project, "orders", query)).await;
+            assert_eq!(
+                outcome(&sent),
+                (StatusCode::UNPROCESSABLE_ENTITY, "explorer_invalid_page"),
+                "{query}"
+            );
+        }
+        let sent = get(
+            &state,
+            &cookie,
+            &rows_uri(project, "orders", "page=1&per_page=200"),
+        )
+        .await;
+        assert_eq!(sent.status, StatusCode::OK);
+    }
+
+    #[tokio::test]
+    async fn names_outside_the_catalog_are_refused() {
+        let (_dir, state, cookie, project) = admin_on_live_db(5000).await;
+        let page = "page=1&per_page=5";
+        for table in ["missing", "Orders", "secret", "other_db.secret"] {
+            let sent = get(&state, &cookie, &rows_uri(project, table, page)).await;
+            assert_eq!(
+                outcome(&sent),
+                (StatusCode::NOT_FOUND, "explorer_unknown_table"),
+                "{table}"
+            );
+        }
+        let sort = format!("{page}&sort_by=ID&sort_dir=asc");
+        let sent = get(&state, &cookie, &rows_uri(project, "orders", &sort)).await;
+        assert_eq!(
+            outcome(&sent),
+            (StatusCode::UNPROCESSABLE_ENTITY, "explorer_unknown_column")
+        );
+        // A name with a backtick, sent URL-encoded, is a table like any other.
+        let sent = get(&state, &cookie, &rows_uri(project, "odd%60name", page)).await;
+        assert_eq!(sent.status, StatusCode::OK);
+        assert_eq!(sent.body["rows"], json!([[1], [2]]));
     }
 }
