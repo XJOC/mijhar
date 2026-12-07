@@ -65,6 +65,12 @@ pub fn can_browse_tables(role: Role, perms: &UserPermissions, project_id: i64) -
     is_admin(role) || project_grant(perms, project_id).is_some_and(|grant| grant.can_browse_tables)
 }
 
+/// What every explorer route asks: the project shows, and the user's grant
+/// on it allows browsing its tables.
+pub fn can_browse_project(role: Role, perms: &UserPermissions, project: &Project) -> bool {
+    can_see_project(role, perms, project) && can_browse_tables(role, perms, project.id)
+}
+
 fn project_grant(perms: &UserPermissions, project_id: i64) -> Option<&ProjectPermission> {
     perms
         .projects
@@ -210,6 +216,23 @@ mod tests {
             &none,
             &project_row(PROJECT_B, false)
         ));
+    }
+
+    #[test]
+    fn browsing_a_project_needs_it_shown_and_can_browse_tables() {
+        let dashboards_only = perms(vec![project(PROJECT_A, true, false)], vec![]);
+        let active = project_row(PROJECT_A, true);
+        assert!(!can_browse_project(Role::Viewer, &dashboards_only, &active));
+
+        let browser = perms(vec![project(PROJECT_A, false, true)], vec![]);
+        assert!(can_browse_project(Role::Viewer, &browser, &active));
+        let inactive = project_row(PROJECT_A, false);
+        assert!(!can_browse_project(Role::Viewer, &browser, &inactive));
+        let other = project_row(PROJECT_B, true);
+        assert!(!can_browse_project(Role::Viewer, &browser, &other));
+
+        let none = perms(vec![], vec![]);
+        assert!(can_browse_project(Role::Admin, &none, &inactive));
     }
 
     #[test]

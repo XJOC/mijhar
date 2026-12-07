@@ -214,3 +214,8 @@ export type FilterValues = Record<string, string[]>;
 export interface RunRequest {
   filters: FilterValues;
 }
+
+/** POST /admin/projects/:id/test. A failure is an error code instead, like any other. */
+export interface ConnectionTestResult {
+  ok: boolean;
+}

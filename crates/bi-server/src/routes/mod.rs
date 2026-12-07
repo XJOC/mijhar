@@ -1,5 +1,6 @@
 mod admin;
 mod dashboards;
+mod explorer;
 mod health;
 pub(crate) mod input;
 mod preview;
@@ -29,6 +30,12 @@ fn api_v1(state: &AppState) -> Router<AppState> {
         .route("/widgets/{id}/run", post(widgets::run))
         .route("/widgets/{id}/export.csv", post(widgets::export))
         .route("/projects/{id}/preview-sql", post(preview::preview))
+        .route("/projects/{id}/schema", get(explorer::schema))
+        .route("/projects/{id}/tables/{table}/rows", get(explorer::rows))
+        .route(
+            "/projects/{id}/tables/{table}/export.csv",
+            get(explorer::export),
+        )
         .layer(middleware::from_fn_with_state(
             state.clone(),
             auth::require_same_origin,
