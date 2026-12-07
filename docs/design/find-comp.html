@@ -111,7 +111,11 @@ h1 { font-size: calc(22px * var(--fs)); font-weight: 600; line-height: 1.35; tex
 .pop-foot b { font-weight: 500; color: var(--ink-2); }
 .vars { padding: 10px 14px 12px; border-top: 1px solid var(--seam); background: var(--bg); border-end-start-radius: var(--r-m); border-end-end-radius: var(--r-m); font-size: calc(13px * var(--fs)); color: var(--muted); }
 .vars div { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 4px; font: 12px var(--font-mono); color: var(--ink-2); direction: ltr; justify-content: flex-end; }
-.vars i { font-style: normal; color: var(--var); }
+.vars i, .sqlx .v { font-style: normal; color: var(--var); }
+.sqlx { margin: 8px 0 6px; padding: 6px 12px; border: 1px solid var(--seam); border-radius: var(--r-m); background: var(--bg); font: 12px/1.75 var(--font-mono); color: var(--ink); direction: ltr; text-align: start; white-space: pre; overflow-x: auto; }
+.sqlx .k { color: var(--kw); }
+.sqlx, .vars div { font-variant-ligatures: none; }
+.vars .mono { font-size: 12px; color: var(--var); }
 
 /* board */
 .board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; background: var(--seam); border: 1px solid var(--seam); border-radius: var(--r-m); overflow: hidden; }
@@ -185,6 +189,7 @@ dialog::backdrop { background: none; backdrop-filter: brightness(.5); }
 .gh { padding: 10px 16px 4px; font-size: calc(13px * var(--fs)); color: var(--muted); }
 .row { display: flex; align-items: center; gap: 10px; min-height: 40px; padding-inline: 16px; cursor: pointer; font-size: calc(14px * var(--fs)); }
 .row .ic { color: var(--muted); }
+.row .txt { display: flex; flex: 1 1 auto; align-items: center; gap: 10px; min-width: 0; }
 .row .nm { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--ink-2); }
 .row .nm b { font-weight: 600; color: var(--ink); }
 .row .nm.lat { font: 13px var(--font-mono); }
@@ -243,7 +248,8 @@ dialog::backdrop { background: none; backdrop-filter: brightness(.5); }
   .filters { gap: 6px; }
   .chip { flex: 1 1 100%; justify-content: space-between; }
   .chip.city { flex-basis: auto; }
-  .chip .f-d, .fresh, .legend { display: none; }
+  .chip { height: auto; min-height: 36px; padding-block: 6px; white-space: normal; text-align: start; }
+  .fresh, .legend { display: none; }
   .board { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .span-3, .span-4, .bars { grid-column: span 2; }
   .kpi-v .num { font-size: 22px; }
@@ -259,7 +265,10 @@ dialog::backdrop { background: none; backdrop-filter: brightness(.5); }
   .q { height: 56px; padding-inline: 14px 6px; border-bottom: 1px solid var(--seam); }
   .q kbd { display: none; } .q .cancel { display: block; }
   .row { min-height: 48px; } .elbow { height: 48px; }
-  .row .loc { display: none; }
+  .tabs { padding-inline: 6px; } .tab { padding-inline: 6px; }
+  .tab.zero:not([aria-selected="true"]):not([data-tab="all"]) { display: none; }
+  .row .txt { flex-direction: column; align-items: flex-start; gap: 0; }
+  .row .loc { max-width: 100%; font-size: calc(12px * var(--fs)); }
   .f-foot { display: none; }
   .review { inset-inline: 10px; bottom: 10px; justify-content: center; }
 }
@@ -272,7 +281,7 @@ dialog::backdrop { background: none; backdrop-filter: brightness(.5); }
     <button class="ib menu-btn" id="menuBtn" aria-label="القائمة"><svg class="ic" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
     <span class="brand"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="10.5" cy="10.5" r="2.2" fill="var(--accent)"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>مِجهَر</span>
     <button class="proj"><span class="mark">م</span>المتجر الإلكتروني</button>
-    <button class="trigger" id="trigger" aria-label="بحث" aria-haspopup="dialog"><svg class="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg><span id="trigText">ابحث عن لوحة أو بطاقة أو جدول</span><kbd id="trigKey">⌘K</kbd></button>
+    <button class="trigger" id="trigger" aria-label="بحث" aria-haspopup="dialog"><svg class="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg><span id="trigText">ابحث عن لوحة أو بطاقة أو جدول أو مجلد</span><kbd id="trigKey">⌘K</kbd></button>
     <div class="top-end">
       <div class="new-wrap admin">
         <button class="btn new-btn" id="newBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="newMenu"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>جديد</button>
@@ -331,7 +340,10 @@ dialog::backdrop { background: none; backdrop-filter: brightness(.5); }
           </div>
         </div>
         <div class="pop-foot"><span>تُقارن بـ <b id="perPrev"></b></span><span id="perLink"></span></div>
-        <div class="vars admin"><span>في الاستعلام، والنهاية هي اليوم الذي بعد آخر يوم:</span><div id="perVars"></div></div>
+        <div class="vars admin"><span>في الاستعلام، والنهاية هي اليوم الذي بعد آخر يوم:</span><div id="perVars"></div>
+          <pre class="sqlx"><span class="k">WHERE</span> created_at &gt;= <span class="v">{{period.start}}</span>
+  <span class="k">AND</span> created_at &lt;  <span class="v">{{period.end}}</span></pre>
+          <span>والفترة السابقة من <span class="mono" dir="ltr">{{period.prev_start}}</span> حتى ما قبل <span class="mono" dir="ltr">{{period.start}}</span>.</span></div>
       </div>
     </div>
     <div class="board" id="board"></div>
@@ -342,11 +354,11 @@ dialog::backdrop { background: none; backdrop-filter: brightness(.5); }
 
 <dialog class="find" id="find" aria-label="بحث">
   <div class="q" id="qBar"><svg class="ic" viewBox="0 0 24 24" style="color:var(--muted)"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg>
-    <input id="qIn" role="combobox" aria-expanded="true" aria-controls="list" aria-autocomplete="list" autocomplete="off" spellcheck="false" placeholder="اسم لوحة أو بطاقة أو جدول أو مجلد">
+    <input id="qIn" role="combobox" aria-expanded="true" aria-controls="list" aria-autocomplete="list" autocomplete="off" spellcheck="false" placeholder="ابحث عن لوحة أو بطاقة أو جدول أو مجلد">
     <kbd>Esc</kbd><button class="cancel" id="qCancel">إلغاء</button></div>
   <div class="tabs" id="tabs" role="tablist" aria-label="النوع"></div>
   <div class="list" id="list" role="listbox" aria-label="النتائج"></div>
-  <div class="f-foot" id="fFoot"><span><kbd>↑↓</kbd> تنقل</span><span><kbd>↵</kbd> فتح</span><span id="tabHint"><kbd>Tab</kbd> النوع التالي</span><span><kbd>Esc</kbd> إغلاق</span><span class="n" id="fCount"></span></div>
+  <div class="f-foot" id="fFoot"><span id="navHint"><kbd>↑↓</kbd> تنقل</span><span id="openHint"><kbd>↵</kbd> فتح</span><span id="tabHint"><kbd>Tab</kbd> النوع التالي</span><span><kbd>Esc</kbd> إغلاق</span><span class="n" id="fCount"></span></div>
 </dialog>
 
 <dialog class="create" id="create" aria-labelledby="cTitle">
@@ -479,7 +491,7 @@ const rowHTML = (r, i) => {
   const icon = r.type === 'card' ? ic(r.kind) : r.type === 'dash' ? ic('dash') : r.type === 'folder' ? ic('folder') : r.type === 'more' ? '' : ic('tbl');
   const kind = r.type === 'dash' ? 'لوحة' : r.type === 'card' ? KIND[r.kind] : r.type === 'folder' ? 'مجلد' : r.type === 'table' ? plural(r.rows, W.row) : '';
   const nm = r.type === 'more' ? r.label : mark(r.name, r.m);
-  return `<div class="row${r.depth ? ' kid' : ''}${r.ctx ? ' ctx' : ''}${r.type === 'more' ? ' more' : ''}" role="option" id="opt-${i}" data-i="${i}" aria-selected="${i === sel}">${lead}${icon}<span class="nm${r.type === 'table' ? ' lat' : ''}">${nm}</span>${r.loc || r.locHtml ? `<span class="loc">${r.locHtml || esc(r.loc)}</span>` : ''}<span class="kind">${kind}</span></div>`;
+  return `<div class="row${r.depth ? ' kid' : ''}${r.ctx ? ' ctx' : ''}${r.type === 'more' ? ' more' : ''}" role="option" id="opt-${i}" data-i="${i}" aria-selected="${i === sel}">${lead}${icon}<span class="txt"><span class="nm${r.type === 'table' ? ' lat' : ''}">${nm}</span>${r.loc || r.locHtml ? `<span class="loc">${r.locHtml || esc(r.loc)}</span>` : ''}</span><span class="kind">${kind}</span></div>`;
 };
 const flatten = (res) => {
   const out = [];
@@ -504,9 +516,9 @@ const renderTabs = (counts) => {
   tabsEl.hidden = false;
   tabsEl.innerHTML = TABS.filter(([k]) => k !== 'table' || canTables()).map(([k, l]) => `<button class="tab${counts[k] ? '' : ' zero'}" role="tab" data-tab="${k}" aria-selected="${k === tab}" tabindex="-1">${l} <span class="num">${counts[k]}</span></button>`).join('');
 };
-const paint = () => {
+const paint = () => { paintBody(); $('tabHint').hidden = tabsEl.hidden; $('navHint').hidden = $('openHint').hidden = !rows.length; };
+const paintBody = () => {
   const q = qIn.value;
-  $('fFoot').hidden = false;
   if (mode === 'loading') { tabsEl.hidden = true; list.innerHTML = [62, 48, 70, 40, 55].map((w) => `<div class="sk-row"><span class="sk" style="width:16px;height:16px"></span><span class="sk" style="width:${w}%"></span></div>`).join(''); rows = []; $('fCount').textContent = ''; return; }
   if (mode === 'error') { tabsEl.hidden = true; rows = []; $('fCount').textContent = ''; list.innerHTML = `<div class="note"><p>تعذّر تحميل قائمة البحث.</p><span class="code">رمز الخطأ: <span dir="ltr" class="mono">unavailable</span></span><button class="btn" id="retry">إعادة المحاولة</button></div>`; $('retry').onclick = () => { mode = 'loading'; paint(); setTimeout(() => { mode = 'live'; paint(); }, 600); }; return; }
   if (!q.trim()) {
@@ -704,7 +716,7 @@ const selectCell = (key) => { board.querySelectorAll('.cell').forEach((c) => c.c
 /* ---------- review bar + URL ---------- */
 const root = document.documentElement;
 const setTheme = (t) => { root.dataset.theme = t; $('rTheme').value = t; };
-const setRole = (r) => { app.dataset.role = r; $('rRole').value = r; $('trigText').textContent = canTables() ? 'ابحث عن لوحة أو بطاقة أو جدول' : 'ابحث عن لوحة أو بطاقة'; qIn.placeholder = canTables() ? 'اسم لوحة أو بطاقة أو جدول أو مجلد' : 'اسم لوحة أو بطاقة أو مجلد'; if (!canTables() && tab === 'table') tab = 'all'; if (find.open) paint(); };
+const setRole = (r) => { app.dataset.role = r; $('rRole').value = r; const set = canTables() ? 'لوحة أو بطاقة أو جدول أو مجلد' : 'لوحة أو بطاقة أو مجلد'; $('trigText').textContent = 'ابحث عن ' + set; qIn.placeholder = 'ابحث عن ' + set; if (!canTables() && tab === 'table') tab = 'all'; if (find.open) paint(); };
 const FIND = { recent: ['live', ''], first: ['first', ''], results: ['live', 'مرتجع'], tables: ['live', 'order'], none: ['live', 'ضريبة القيمة'], loading: ['loading', ''], error: ['error', ''] };
 const setFind = (s) => { $('rFind').value = s; if (s === 'closed') { closeFind(); return; } mode = FIND[s][0]; tab = params.get('tab') || 'all'; openFind(params.get('q') || FIND[s][1]); };
 $('rTheme').onchange = (e) => setTheme(e.target.value);
