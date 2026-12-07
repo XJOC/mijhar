@@ -1,7 +1,10 @@
 //! Read limits: the bounded buffer every result is written into while rows are
-//! read, so `max_bytes` is the memory a result really takes.
+//! read, so `max_bytes` is the memory a result really takes, and the cap on
+//! queries running at once.
 
 use std::fmt;
+
+use tokio::sync::{Semaphore, SemaphorePermit};
 
 use crate::EngineError;
 
@@ -37,6 +40,25 @@ pub struct Output {
     pub chunks: Vec<Vec<u8>>,
     pub rows: u64,
     pub truncated: bool,
+}
+
+/// Server-wide cap on queries running at once. Each running query holds up to
+/// `max_bytes` of output, so peak memory stays near `slots × max_bytes`.
+#[derive(Debug)]
+pub struct QueryLimiter(Semaphore);
+
+impl QueryLimiter {
+    pub fn new(slots: usize) -> Self {
+        // Zero slots would block every query forever, and `Semaphore::new`
+        // panics above `MAX_PERMITS`.
+        Self(Semaphore::new(slots.clamp(1, Semaphore::MAX_PERMITS)))
+    }
+
+    /// Waits for a free slot. The slot is released when the permit drops.
+    pub async fn acquire(&self) -> Result<SemaphorePermit<'_>, EngineError> {
+        // Acquiring fails only on a closed semaphore; nothing here closes it.
+        self.0.acquire().await.map_err(|_| EngineError::Unavailable)
+    }
 }
 
 /// Chunked buffer that keeps whole rows only: a row that does not fit is taken
@@ -195,6 +217,8 @@ impl fmt::Write for RowBuffer {
 
 #[cfg(test)]
 mod tests {
+    use std::time::Duration;
+
     use super::*;
 
     fn limits(max_rows: u64, max_bytes: usize) -> Limits {
@@ -324,5 +348,31 @@ mod tests {
         let mut buf = RowBuffer::new(limits(10, 8), 0);
         buf.push(b"too long for eight");
         assert_eq!(buf.end_header(), Err(EngineError::OutputTooSmall));
+    }
+
+    #[tokio::test]
+    async fn with_two_slots_the_third_query_waits_for_a_release() {
+        let limiter = QueryLimiter::new(2);
+        let first = limiter.acquire().await.unwrap();
+        let _second = limiter.acquire().await.unwrap();
+
+        let third = limiter.acquire();
+        tokio::pin!(third);
+        let waited = tokio::time::timeout(Duration::from_millis(50), &mut third).await;
+        assert!(
+            waited.is_err(),
+            "third query ran while two slots were taken"
+        );
+
+        drop(first);
+        let woken = tokio::time::timeout(Duration::from_secs(5), &mut third).await;
+        assert!(woken.unwrap().is_ok());
+    }
+
+    #[tokio::test]
+    async fn zero_slots_still_lets_one_query_run() {
+        let limiter = QueryLimiter::new(0);
+        let permit = tokio::time::timeout(Duration::from_secs(5), limiter.acquire()).await;
+        assert!(permit.unwrap().is_ok());
     }
 }

@@ -102,6 +102,7 @@ dependencies = [
  "serde_json",
  "sqlparser",
  "thiserror",
+ "tokio",
 ]
 
 [[package]]
