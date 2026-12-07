@@ -2,7 +2,7 @@ import { useMemo, useRef, useState, type ReactNode, type Ref, type UIEvent } fro
 
 import type { Cell, QueryResult } from '../api/types';
 import { formatNumber, isNumericCell } from '../features/dashboards/charts/format';
-import { t, type MessageKey } from '../i18n';
+import { plural, t, type MessageKey } from '../i18n';
 import { rowWindow, type Viewport } from './DataTableWindow';
 import { EmptyState } from './EmptyState';
 
@@ -85,12 +85,7 @@ function numericColumns({ columns, rows }: QueryResult): boolean[] {
 function TableFooter({ result }: DataTableProps) {
   return (
     <p className="flex flex-wrap gap-x-3 text-xs text-text-muted">
-      <span>
-        {t('table.row_count')}{' '}
-        <span dir="ltr" className="tabular-nums">
-          {formatNumber(result.rows.length)}
-        </span>
-      </span>
+      <span className="tabular-nums">{plural('table.rows', result.rows.length, formatNumber(result.rows.length))}</span>
       {result.truncated && <span className="text-negative">{t('table.truncated')}</span>}
     </p>
   );

@@ -26,3 +26,9 @@ test('no rows and no columns shows the message alone', () => {
   expect(html).not.toContain('<table');
   expect(html).toContain(t('explorer.no_rows'));
 });
+
+test('the row count takes the Arabic plural form', () => {
+  const rows = (count: number) => ({ columns: ['n'], rows: Array.from({ length: count }, (_, i) => [i]), truncated: false });
+  expect(renderToStaticMarkup(<DataTable result={rows(2)} />)).toContain('صفان');
+  expect(renderToStaticMarkup(<DataTable result={rows(11)} />)).toContain('11 صفاً');
+});
