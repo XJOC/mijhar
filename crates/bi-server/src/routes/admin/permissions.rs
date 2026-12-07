@@ -5,12 +5,11 @@ use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
 use bi_store::models::{FolderPermission, ProjectPermission, UserPermissions};
-use bi_store::repos::permissions;
+use bi_store::repos::{folders, permissions};
 use serde::{Deserialize, Serialize};
 
 use crate::auth::AdminUser;
 use crate::error::AppError;
-use crate::lookup;
 use crate::rbac;
 use crate::routes::input::{JsonBody, PathParams, QueryParams};
 use crate::state::AppState;
@@ -149,16 +148,16 @@ pub async fn grant_folder(
     State(state): State<AppState>,
     JsonBody(grant): JsonBody<NewFolderGrant>,
 ) -> Result<(StatusCode, Json<FolderGrant>), AppError> {
-    let (project, _folder) = lookup::folder(&state.pool, grant.folder_id).await?;
+    let folder = folders::get(&state.pool, grant.folder_id).await?;
     let perms = permissions::for_user(&state.pool, grant.user_id).await?;
-    if !rbac::has_project_grant(&perms, project.id) {
+    if !rbac::has_project_grant(&perms, folder.project_id) {
         return Err(AppError::ProjectPermissionRequired);
     }
     permissions::grant_folder(&state.pool, grant.user_id, grant.folder_id).await?;
     let body = FolderGrant {
         user_id: grant.user_id,
         folder_id: grant.folder_id,
-        project_id: project.id,
+        project_id: folder.project_id,
     };
     Ok((StatusCode::CREATED, Json(body)))
 }

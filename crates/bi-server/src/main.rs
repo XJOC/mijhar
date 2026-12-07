@@ -3,7 +3,6 @@ mod cleanup;
 mod cli;
 mod config;
 mod error;
-mod lookup;
 mod rbac;
 mod routes;
 mod state;

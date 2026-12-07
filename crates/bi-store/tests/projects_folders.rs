@@ -110,3 +110,21 @@ async fn project_with_folder_is_not_empty() {
     let again = projects::delete(&pool, project.id).await;
     assert!(matches!(again, Err(StoreError::NotFound)));
 }
+
+#[tokio::test]
+async fn project_and_folder_get_by_id() {
+    let (_dir, pool) = common::fresh_db().await.unwrap();
+    let project = common::project(&pool, "sales").await.unwrap();
+    let folder = common::folder(&pool, project.id, "Main").await.unwrap();
+
+    assert_eq!(projects::get(&pool, project.id).await.unwrap(), project);
+    assert_eq!(folders::get(&pool, folder.id).await.unwrap(), folder);
+    assert!(matches!(
+        projects::get(&pool, 999).await,
+        Err(StoreError::NotFound)
+    ));
+    assert!(matches!(
+        folders::get(&pool, 999).await,
+        Err(StoreError::NotFound)
+    ));
+}
