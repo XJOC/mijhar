@@ -135,8 +135,8 @@ MySQL أم MariaDB ليس قراراً: المحرك يكشفه عند الات�
 * **التشغيل:** `tokio` (runtime يُبنى يدوياً في `main.rs` بخيطي عمل؛ القسم 7، البند 12).
 * **الويب:** `axum` (HTTP/1 فقط، لأن الخادم خلف reverse proxy) + `tower` + `tower-http`.
 * **قواعد البيانات:** `sqlx` (ميزات `mysql`, `sqlite`, `runtime-tokio`, `tls-rustls`, `chrono`, `rust_decimal`, `json`, `migrate`, `macros`). `macros` يلزم `migrate!` وحده. الاستعلامات بدوال وقت التشغيل (`sqlx::query_as`)، لا بماكرو `query!` الذي يطلب قاعدة وقت البناء. ميزة `postgres` تُضاف في مرحلة PostgreSQL. `sqlite` موجودة أصلاً لقاعدة التطبيق، وتخدم مصادر SQLite لاحقاً.
-* **تحليل SQL:** `sqlparser` (لهجة `MySqlDialect`).
-* **الدخول:** `openidconnect`، مع `reqwest` (rustls فقط، بلا OpenSSL). الكوكي عبر `axum-extra` (ميزة `cookie` فقط)، ومعرّف الجلسة من `getrandom`.
+* **تحليل SQL:** `sqlparser` (لهجة `MySqlDialect`، وميزة `visitor` التي تجلب `sqlparser_derive` وقت البناء: الحارس يزور الـAST بها بدل زيارة يدوية).
+* **الدخول:** `openidconnect`، مع `reqwest` (rustls فقط، بلا OpenSSL). الكوكي عبر `axum-extra` (ميزة `cookie` فقط)، ومعرّف الجلسة من `getrandom`، ويُخزَّن في SQLite كـSHA-256 عبر `sha2`، حتى لا تحمل القاعدة ولا نسخها الاحتياطية جلسة صالحة.
 * **أخرى:** `rust-embed`، و`clap`، و`tracing` + `tracing-subscriber`، و`thiserror`، و`serde` + `serde_json`، و`futures-util` (قراءة صفوف `sqlx` واحداً واحداً).
 * **الكاش:** `moka` بحد 8 MB (القسم 7، البند 9).
 * **للاختبارات فقط (dev-dependency):** `tempfile`.
