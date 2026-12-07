@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState, type ReactNode, type Ref, type UIEvent } from 'react';
 
 import type { Cell, QueryResult } from '../api/types';
-import { formatCell, formatNumber, isIdColumn, isNumericCell } from '../features/dashboards/charts/format';
+import { formatCell, formatDateTime, formatNumber, isIdColumn, isNumericCell } from '../features/dashboards/charts/format';
 import { plural, t, type MessageKey } from '../i18n';
 import { rowWindow, type Viewport } from './DataTableWindow';
 import { EmptyState } from './EmptyState';
@@ -83,7 +83,8 @@ function SortButton({ name, numeric, sort, onSort }: { name: string; numeric: bo
 
 /**
  * One cell: numbers grouped with a DECIMAL's own digits ("1,786.80"), and an
- * identifier (`raw`) as stored. Text that is not a number is never touched.
+ * identifier (`raw`) as stored. Other text is shown as sent, except that a
+ * date-time reads as MySQL prints it.
  */
 export function CellText({ cell, raw = false, money = false }: { cell: Cell; raw?: boolean; money?: boolean }) {
   if (cell === null) {
@@ -92,7 +93,7 @@ export function CellText({ cell, raw = false, money = false }: { cell: Cell; raw
     );
   }
   if (!isNumericCell(cell)) {
-    return <>{String(cell)}</>;
+    return <>{typeof cell === 'string' ? formatDateTime(cell) : String(cell)}</>;
   }
   const text = formatCell(cell, raw);
   // In a right-to-left page a leading minus would otherwise land after the digits.

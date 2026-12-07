@@ -64,6 +64,19 @@ export function formatNumber(value: number | `${number}`): string {
   return `${sign === '-' ? MINUS : sign}${whole.replace(THOUSANDS, ',')}${fraction}`;
 }
 
+// The server sends DATETIME and TIMESTAMP as ISO 8601 without a zone, with a
+// fraction only when it is not zero (bi-engine, mysql/types.rs).
+const ISO_DATE_TIME = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2}:\d{2}(?:\.\d+)?)$/;
+
+/**
+ * A date-time as MySQL prints it ("2026-12-06 17:58:12"), as DESIGN.md
+ * (Data table) asks. Any other text, a DATE included, is kept. CSV keeps the
+ * value as sent.
+ */
+export function formatDateTime(text: string): string {
+  return text.replace(ISO_DATE_TIME, '$1 $2');
+}
+
 const fixedFormats = new Map<number, Intl.NumberFormat>();
 
 /**

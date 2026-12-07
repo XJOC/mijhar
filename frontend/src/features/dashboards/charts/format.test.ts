@@ -4,6 +4,7 @@ import { t } from '../../../i18n';
 import {
   formatAxisValue,
   formatDateLabels,
+  formatDateTime,
   columnDecimals,
   decimalPlaces,
   formatCell,
@@ -183,4 +184,17 @@ test('a time zone behind UTC does not move the day', () => {
   vi.stubEnv('TZ', 'America/Los_Angeles');
   expect(new Date(2026, 0, 1).getTimezoneOffset()).toBeGreaterThan(0);
   expect(formatDateLabels(['2026-11-06', '2026-01-01 00:00:00'])).toEqual(['6 نوفمبر', '1 يناير 00:00']);
+});
+
+test('a date-time reads as MySQL prints it, with a space for the "T"', () => {
+  expect(formatDateTime('2026-12-06T17:58:12')).toBe('2026-12-06 17:58:12');
+  expect(formatDateTime('2024-02-29T07:08:09.000120')).toBe('2024-02-29 07:08:09.000120');
+  expect(formatDateTime('2026-12-06T18:03:12.250')).toBe('2026-12-06 18:03:12.250');
+});
+
+test('a date alone, and text with a T in it, stay as they are', () => {
+  expect(formatDateTime('2026-12-06')).toBe('2026-12-06');
+  expect(formatDateTime('Tabuk')).toBe('Tabuk');
+  expect(formatDateTime('2026-12-06 Tabuk')).toBe('2026-12-06 Tabuk');
+  expect(formatDateTime('2026-12-06T')).toBe('2026-12-06T');
 });

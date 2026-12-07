@@ -77,3 +77,11 @@ describe('a number column puts its header at end, over its values; any other col
     expect(note?.button).toContain('justify-start');
   });
 });
+
+test('a date-time cell shows a space where the server sends "T"', () => {
+  const result = { columns: ['created_at', 'city'], rows: [['2026-12-06T17:58:12', 'Tabuk']], truncated: false };
+  const html = renderToStaticMarkup(<DataTable result={result} />);
+  expect(html).toContain('2026-12-06 17:58:12');
+  expect(html).not.toContain('2026-12-06T17:58:12');
+  expect(html).toContain('Tabuk');
+});
