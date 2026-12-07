@@ -1,0 +1,143 @@
+//! Where the server meets the engine: a project row becomes the engine's
+//! `ProjectSource` here and nowhere else, and a project's pool is dropped here
+//! when the project changes.
+
+use std::time::Duration;
+
+use bi_engine::executor::{self, Format, Query};
+use bi_engine::limits::Limits;
+use bi_engine::source::{ProjectSource, SourceKind};
+use bi_store::models::Project;
+
+use crate::error::AppError;
+use crate::state::AppState;
+
+/// The project's settings as the engine takes them. The admin routes only
+/// store values above zero, so a value that does not fit is a broken row.
+pub fn project_source(project: &Project) -> Result<ProjectSource, AppError> {
+    let out_of_range = |_| AppError::Internal("project limits out of range");
+    Ok(ProjectSource {
+        id: project.id,
+        kind: SourceKind::from_name(&project.kind)?,
+        env_url_key: project.env_url_key.clone(),
+        db_name: project.db_name.clone(),
+        max_connections: u32::try_from(project.max_connections).map_err(out_of_range)?,
+        limits: Limits {
+            max_rows: u64::try_from(project.max_rows).map_err(out_of_range)?,
+            max_bytes: usize::try_from(project.max_bytes).map_err(out_of_range)?,
+        },
+        query_timeout: Duration::from_millis(
+            u64::try_from(project.query_timeout_ms).map_err(out_of_range)?,
+        ),
+    })
+}
+
+/// Runs `SELECT 1` through the full query path, so a pass means the URL, the
+/// network, the login and the session setup all work.
+pub async fn test_connection(state: &AppState, project: &Project) -> Result<(), AppError> {
+    let source = project_source(project)?;
+    let query = Query {
+        sql: "SELECT 1",
+        vars: &[],
+        format: Format::Json,
+    };
+    let execution = executor::execute(&state.sources, &state.limiter, &source, &query).await;
+    match execution.error {
+        Some(error) => Err(error.into()),
+        None => Ok(()),
+    }
+}
+
+/// Called after a project is changed or deleted: its pool closes, so the next
+/// query connects with the new settings.
+pub fn forget_project(state: &AppState, project_id: i64) {
+    // Closing waits for running queries (each within its timeout); the admin
+    // who saved the project does not wait for them.
+    tokio::spawn(state.sources.invalidate(project_id));
+}
+
+#[cfg(test)]
+mod tests {
+    use axum::http::{Method, StatusCode};
+    use bi_store::models::Role;
+    use bi_store::repos::projects;
+    use serde_json::json;
+
+    use super::*;
+    use crate::test_support::{self, call, fixtures, signed_in};
+
+    #[tokio::test]
+    async fn project_limits_reach_the_engine() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        let project = fixtures::project(&state.pool, "alpha", true).await;
+        let source = project_source(&project).unwrap();
+        assert_eq!(source.kind, SourceKind::MySql);
+        assert_eq!(source.env_url_key, "ALPHA_URL");
+        assert_eq!(source.max_connections, 3);
+        assert_eq!(source.limits.max_rows, 5000);
+        assert_eq!(source.limits.max_bytes, 8_388_608);
+        assert_eq!(source.query_timeout, Duration::from_secs(10));
+    }
+
+    #[tokio::test]
+    async fn a_missing_variable_answers_a_code_without_its_name() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        let (_me, cookie) = signed_in(&state.pool, "a@x.com", Role::Admin, 3600)
+            .await
+            .unwrap();
+        let project = fixtures::project(&state.pool, "alpha", true).await;
+        let uri = format!("/api/v1/admin/projects/{}/test", project.id);
+        let sent = call(&state, Method::POST, &uri, &cookie, None)
+            .await
+            .unwrap();
+        assert_eq!(sent.status, StatusCode::SERVICE_UNAVAILABLE);
+        assert_eq!(sent.body, json!({ "code": "source_not_configured" }));
+        assert!(!sent.body.to_string().contains(&project.env_url_key));
+
+        let sent = call(
+            &state,
+            Method::POST,
+            "/api/v1/admin/projects/999/test",
+            &cookie,
+            None,
+        )
+        .await
+        .unwrap();
+        assert_eq!(sent.status, StatusCode::NOT_FOUND);
+        assert!(projects::get(&state.pool, 999).await.is_err());
+    }
+
+    /// Needs `just test-db`: a project on the live database passes the test,
+    /// then points at a variable that is never set. Only a dropped pool can
+    /// notice, since the old one still holds a working URL.
+    #[cfg(feature = "live-db")]
+    #[tokio::test]
+    async fn changing_a_project_drops_its_pool() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        let (_me, cookie) = signed_in(&state.pool, "a@x.com", Role::Admin, 3600)
+            .await
+            .unwrap();
+        let project = fixtures::live_project(&state.pool).await;
+        let test_uri = format!("/api/v1/admin/projects/{}/test", project.id);
+        let sent = call(&state, Method::POST, &test_uri, &cookie, None)
+            .await
+            .unwrap();
+        assert_eq!(
+            (sent.status, sent.body),
+            (StatusCode::OK, json!({ "ok": true }))
+        );
+
+        let mut fields = fixtures::project_fields(&project);
+        fields["env_url_key"] = json!("MIJHAR_TEST_NEVER_SET_URL");
+        let uri = format!("/api/v1/admin/projects/{}", project.id);
+        let sent = call(&state, Method::PUT, &uri, &cookie, Some(fields))
+            .await
+            .unwrap();
+        assert_eq!(sent.status, StatusCode::OK);
+
+        let sent = call(&state, Method::POST, &test_uri, &cookie, None)
+            .await
+            .unwrap();
+        assert_eq!(sent.body, json!({ "code": "source_not_configured" }));
+    }
+}

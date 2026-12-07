@@ -1,7 +1,6 @@
 //! Helpers shared by the unit tests of several modules.
 
 use std::error::Error;
-use std::sync::Arc;
 use std::time::Duration;
 
 use axum::body::{Body, to_bytes};
@@ -27,6 +26,7 @@ pub fn config(dir: &TempDir) -> TestResult<Config> {
         public_url: PUBLIC_URL.parse()?,
         oidc: None,
         allowed_email_domains: Vec::new(),
+        max_concurrent_queries: 4,
     })
 }
 
@@ -35,11 +35,7 @@ pub async fn state() -> TestResult<(TempDir, AppState)> {
     let dir = tempfile::tempdir()?;
     let config = config(&dir)?;
     let pool = bi_store::db::open(&config.database_path).await?;
-    let state = AppState {
-        pool,
-        config: Arc::new(config),
-    };
-    Ok((dir, state))
+    Ok((dir, AppState::new(pool, config)))
 }
 
 /// A user with a session that expires `ttl_secs` from now (negative means
@@ -165,6 +161,47 @@ pub mod fixtures {
             is_active,
         };
         projects::create(pool, &input).await.unwrap()
+    }
+
+    /// A project on the database `just test-db` starts, whose URL is in
+    /// `MIJHAR_TEST_URL`.
+    #[cfg(feature = "live-db")]
+    pub async fn live_project(pool: &SqlitePool) -> Project {
+        let project = project(pool, "live", true).await;
+        let input = ProjectInput {
+            env_url_key: "MIJHAR_TEST_URL".to_owned(),
+            db_name: "mijhar_test".to_owned(),
+            ..input(&project)
+        };
+        projects::update(pool, project.id, &input).await.unwrap()
+    }
+
+    /// The body `PUT /admin/projects/:id` takes, holding the project as it is.
+    #[cfg(feature = "live-db")]
+    pub fn project_fields(project: &Project) -> serde_json::Value {
+        serde_json::json!({
+            "name": project.name, "slug": project.slug, "kind": project.kind,
+            "env_url_key": project.env_url_key, "db_name": project.db_name,
+            "max_connections": project.max_connections, "max_rows": project.max_rows,
+            "max_bytes": project.max_bytes, "query_timeout_ms": project.query_timeout_ms,
+            "is_active": project.is_active,
+        })
+    }
+
+    #[cfg(feature = "live-db")]
+    fn input(project: &Project) -> ProjectInput {
+        ProjectInput {
+            name: project.name.clone(),
+            slug: project.slug.clone(),
+            kind: project.kind.clone(),
+            env_url_key: project.env_url_key.clone(),
+            db_name: project.db_name.clone(),
+            max_connections: project.max_connections,
+            max_rows: project.max_rows,
+            max_bytes: project.max_bytes,
+            query_timeout_ms: project.query_timeout_ms,
+            is_active: project.is_active,
+        }
     }
 
     pub async fn folder(pool: &SqlitePool, project_id: i64, name: &str, sort_order: i64) -> Folder {

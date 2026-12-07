@@ -3,6 +3,7 @@ mod cleanup;
 mod cli;
 mod config;
 mod error;
+mod query;
 mod rbac;
 mod routes;
 mod state;
@@ -11,7 +12,6 @@ mod test_support;
 
 use std::net::SocketAddr;
 use std::process::ExitCode;
-use std::sync::Arc;
 
 use bi_store::StoreError;
 use clap::Parser;
@@ -99,10 +99,7 @@ async fn serve(config: Config) -> Result<(), StartupError> {
         allowed_email_domains = ?config.allowed_email_domains,
         "configured"
     );
-    let state = AppState {
-        pool,
-        config: Arc::new(config),
-    };
+    let state = AppState::new(pool, config);
     let listener = TcpListener::bind(addr)
         .await
         .map_err(|source| StartupError::Bind { addr, source })?;

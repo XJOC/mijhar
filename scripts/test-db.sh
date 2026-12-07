@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Runs the live engine tests (crates/bi-engine, feature `live-db`) against
-# MySQL 8 and MariaDB 11 in Docker, then removes both containers.
+# Runs the live tests of the engine and the server (crates/bi-engine and
+# crates/bi-server, feature `live-db`) against MySQL 8 and MariaDB 11 in
+# Docker, then removes both containers.
 #
 # The tests connect as `reader`, who may only SELECT, so a write that gets
 # through must be refused by the server itself.
@@ -107,7 +108,8 @@ seed | "${COMPOSE[@]}" exec -T mariadb mariadb "${CLIENT_ARGS[@]}"
 run_tests() {
   echo "test-db: $1"
   MIJHAR_TEST_URL="mysql://reader:reader@127.0.0.1:$2/mijhar_test" \
-    cargo test -p bi-engine --features live-db "${@:3}"
+    cargo test -p bi-engine -p bi-server \
+    --features bi-engine/live-db,bi-server/live-db "${@:3}"
 }
 
 run_tests "MySQL 8" "$MYSQL_PORT" "$@"
