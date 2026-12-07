@@ -1,6 +1,7 @@
 mod auth;
 mod config;
 mod error;
+mod rbac;
 mod routes;
 mod state;
 #[cfg(test)]
