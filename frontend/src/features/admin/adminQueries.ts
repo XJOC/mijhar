@@ -45,14 +45,22 @@ export function usePermissions(userId: number) {
  * A change that succeeds refetches the lists it touched instead of reloading
  * the page. onSuccess waits for the refetch, so the form stays pending until
  * the new data is on screen and nothing flashes the old value.
+ *
+ * `before` runs ahead of the refetch. A delete uses it to leave the page of
+ * the deleted item: the refetch unmounts that page, and React Query drops
+ * callbacks passed to mutate() once their component is gone.
  */
 export function useAdminMutation<TVariables, TResult>(
   mutationFn: (variables: TVariables) => Promise<TResult>,
   invalidate: readonly QueryKey[],
+  before?: () => void,
 ) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn,
-    onSuccess: () => Promise.all(invalidate.map((queryKey) => queryClient.invalidateQueries({ queryKey }))),
+    onSuccess: () => {
+      before?.();
+      return Promise.all(invalidate.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
+    },
   });
 }

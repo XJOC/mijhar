@@ -6,7 +6,7 @@ import { Field, Form, inputClass } from '../../../components/form';
 import { t } from '../../../i18n';
 import { adminKeys, useAdminMutation } from '../adminQueries';
 import { hasErrors, type FieldErrors } from '../validate';
-import { EMPTY_NEW_USER, ROLE_LABELS, ROLES, toNewUser, toRole, validateNewUser, type NewUserForm as FormState } from './userForm';
+import { EMPTY_NEW_USER, ROLE_LABELS, ROLES, toNewUser, toRole, validateNewUser, type NewUserForm as FormState } from './userInput';
 
 export function NewUserForm() {
   const [form, setForm] = useState<FormState>(EMPTY_NEW_USER);
@@ -25,7 +25,7 @@ export function NewUserForm() {
   return (
     <Form onSubmit={submit} submitLabel={t('users.add')} pending={create.isPending} error={create.error}>
       <div className="grid gap-3 sm:grid-cols-3">
-        <Field label={t('users.email')} hint={t('users.email_hint')} error={errors.email && t(errors.email)}>
+        <Field label={t('users.email')} hint={t('users.email_hint')} error={errors.email}>
           {(props) => (
             <input
               {...props}

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { User } from '../../../api/types';
-import { EMPTY_NEW_USER, toNewUser, userUpdate, validateNewUser } from './userForm';
+import { EMPTY_NEW_USER, toNewUser, userUpdate, validateNewUser } from './userInput';
 
 describe('validateNewUser', () => {
   it('requires an email', () => {

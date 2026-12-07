@@ -4,7 +4,7 @@ import { Button } from '../../../components/Button';
 import { RequestError, inputClass } from '../../../components/form';
 import { t } from '../../../i18n';
 import { adminKeys, useAdminMutation } from '../adminQueries';
-import { ROLE_LABELS, ROLES, toRole, userUpdate } from './userForm';
+import { ROLE_LABELS, ROLES, toRole, userUpdate } from './userInput';
 
 interface UserRowProps {
   user: User;

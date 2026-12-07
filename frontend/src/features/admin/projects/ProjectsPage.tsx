@@ -1,0 +1,64 @@
+import { Link } from 'react-router';
+
+import { apiSend } from '../../../api/client';
+import type { Project, ProjectFields } from '../../../api/types';
+import { QueryView } from '../../../components/QueryView';
+import { Skeleton } from '../../../components/Skeleton';
+import { t } from '../../../i18n';
+import { WORKSPACE_TREE_KEY } from '../../workspace/useWorkspaceTree';
+import { AdminPage, AdminSection } from '../AdminPage';
+import { adminKeys, useAdminMutation, useProjects } from '../adminQueries';
+import { ProjectForm } from './ProjectForm';
+import { EMPTY_PROJECT } from './projectInput';
+
+export function ProjectsPage() {
+  const projects = useProjects();
+  const create = useAdminMutation(
+    (body: ProjectFields) => apiSend<Project>('POST', '/admin/projects', body),
+    [adminKeys.projects, WORKSPACE_TREE_KEY],
+  );
+
+  return (
+    <AdminPage title={t('admin.projects')}>
+      <AdminSection title={t('projects.list')}>
+        <QueryView
+          query={projects}
+          empty={{ when: (data) => data.length === 0, message: t('projects.empty') }}
+          loading={<Skeleton lines={4} />}
+        >
+          {(data) => <ProjectsTable projects={data} />}
+        </QueryView>
+      </AdminSection>
+      <AdminSection title={t('projects.add')}>
+        <ProjectForm
+          initial={EMPTY_PROJECT}
+          submitLabel={t('projects.add')}
+          pending={create.isPending}
+          error={create.error}
+          onSubmit={(body, reset) => create.mutate(body, { onSuccess: reset })}
+        />
+      </AdminSection>
+    </AdminPage>
+  );
+}
+
+function ProjectsTable({ projects }: { projects: Project[] }) {
+  return (
+    <ul className="flex flex-col divide-y divide-border">
+      {projects.map((project) => (
+        <li key={project.id} className="flex flex-wrap items-center gap-3 py-2">
+          <Link to={`/admin/projects/${String(project.id)}`} className="font-medium text-accent underline">
+            {project.name}
+          </Link>
+          <code dir="ltr" className="text-sm text-text-muted">
+            {project.slug}
+          </code>
+          <code dir="ltr" className="text-sm text-text-muted">
+            {project.env_url_key}
+          </code>
+          {!project.is_active && <span className="text-sm text-negative">{t('projects.inactive')}</span>}
+        </li>
+      ))}
+    </ul>
+  );
+}

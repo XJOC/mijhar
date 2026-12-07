@@ -1,7 +1,7 @@
 import { useId, type FormEvent, type ReactNode } from 'react';
 
 import { errorMessage } from '../api/errors';
-import { t } from '../i18n';
+import { t, type MessageKey } from '../i18n';
 import { Button } from './Button';
 
 export const inputClass =
@@ -11,7 +11,8 @@ interface FieldProps {
   label: string;
   /** Text under the field that explains it; replaced by `error` when there is one. */
   hint?: string;
-  error?: string | undefined;
+  /** A failed check before sending, as a translation key. */
+  error?: MessageKey | undefined;
   children: (props: { id: string; 'aria-invalid': boolean; 'aria-describedby': string | undefined }) => ReactNode;
 }
 
@@ -19,7 +20,7 @@ interface FieldProps {
 export function Field({ label, hint, error, children }: FieldProps) {
   const id = useId();
   const noteId = `${id}-note`;
-  const note = error ?? hint;
+  const note = error === undefined ? hint : t(error);
   return (
     <div className="flex flex-col gap-1">
       <label htmlFor={id} className="text-sm font-medium">
