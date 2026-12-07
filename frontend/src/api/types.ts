@@ -243,3 +243,31 @@ export interface RunRequest {
 export interface ConnectionTestResult {
   ok: boolean;
 }
+
+/** GET /projects/:id/schema: the tables and views of the project database, ordered by name. */
+export interface Schema {
+  tables: SchemaTable[];
+}
+
+export interface SchemaTable {
+  name: string;
+  /** The server's estimate (TABLE_ROWS), not an exact count; null for a view. */
+  approx_rows: number | null;
+  /** In table order. */
+  columns: SchemaColumn[];
+  /** Foreign keys to tables in the same database; a composite key gives one relation per column. */
+  relations: SchemaRelation[];
+}
+
+export interface SchemaColumn {
+  name: string;
+  /** The type name without its size: "varchar", not "varchar(100)". */
+  type: string;
+  primary_key: boolean;
+}
+
+export interface SchemaRelation {
+  column: string;
+  ref_table: string;
+  ref_column: string;
+}

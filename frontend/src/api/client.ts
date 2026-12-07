@@ -78,3 +78,18 @@ export async function apiDownload(path: string, body: unknown): Promise<{ blob: 
   });
   return { blob: await response.blob(), headers: response.headers };
 }
+
+/** A GET whose reply headers matter too, such as `X-Has-Next` on a page of table rows. */
+export async function apiGetWithHeaders<T>(path: string, signal?: AbortSignal): Promise<{ body: T; headers: Headers }> {
+  const response = await request(path, {
+    headers: { Accept: 'application/json' },
+    signal: signal ?? null,
+  });
+  return { body: (await response.json()) as T, headers: response.headers };
+}
+
+/** A GET whose reply is a file: the body as a Blob, and the headers that describe it. */
+export async function apiGetFile(path: string): Promise<{ blob: Blob; headers: Headers }> {
+  const response = await request(path, {});
+  return { blob: await response.blob(), headers: response.headers };
+}
