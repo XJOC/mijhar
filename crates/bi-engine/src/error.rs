@@ -58,6 +58,8 @@ pub enum EngineError {
     QueryTimeout,
     #[error("a column value could not be read")]
     ColumnUnreadable,
+    #[error("the project database has too many tables or columns to browse")]
+    CatalogTooLarge,
 }
 
 impl EngineError {
@@ -90,6 +92,7 @@ impl EngineError {
             Self::QueryFailed => "query_failed",
             Self::QueryTimeout => "query_timeout",
             Self::ColumnUnreadable => "column_unreadable",
+            Self::CatalogTooLarge => "catalog_too_large",
         }
     }
 }

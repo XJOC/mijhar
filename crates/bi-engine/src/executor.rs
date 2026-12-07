@@ -113,9 +113,13 @@ async fn run(
     guard::check(&rendered.sql, &project.db_name)?;
     let _slot = limiter.acquire().await?;
     let pool = sources.pool(project)?;
-    let deadline = tokio::time::Instant::now() + project.query_timeout + SERVER_GRACE;
-    pool.read(&rendered, project.limits, query.format, deadline)
+    pool.read(&rendered, project.limits, query.format, deadline(project))
         .await
+}
+
+/// When Rust stops waiting for a query that starts now.
+pub(crate) fn deadline(project: &ProjectSource) -> tokio::time::Instant {
+    tokio::time::Instant::now() + project.query_timeout + SERVER_GRACE
 }
 
 /// A guard refusal is `blocked`: the query never reached the database.

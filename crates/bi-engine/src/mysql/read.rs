@@ -28,19 +28,33 @@ pub(crate) async fn read(
     format: Format,
     deadline: Instant,
 ) -> Result<Output, EngineError> {
-    let mut conn = match timeout_at(deadline, pool.acquire()).await {
-        Ok(Ok(conn)) => conn,
-        Ok(Err(error)) => return Err(unavailable(&error)),
-        Err(_) => return Err(EngineError::SourceUnavailable),
-    };
+    let mut conn = acquire(pool, deadline).await?;
     let result = timeout_at(deadline, read_rows(&mut conn, rendered, limits, format))
         .await
         .unwrap_or(Err(EngineError::QueryTimeout));
     if !matches!(&result, Ok(output) if !output.truncated) {
-        // Not awaited past CLOSE_WAIT; dropping the future drops the socket.
-        let _ = timeout(CLOSE_WAIT, conn.close()).await;
+        discard(conn).await;
     }
     result
+}
+
+/// A connection from the project's pool, waiting no later than `deadline`.
+pub(crate) async fn acquire(
+    pool: &MySqlPool,
+    deadline: Instant,
+) -> Result<PoolConnection<MySql>, EngineError> {
+    match timeout_at(deadline, pool.acquire()).await {
+        Ok(Ok(conn)) => Ok(conn),
+        Ok(Err(error)) => Err(unavailable(&error)),
+        Err(_) => Err(EngineError::SourceUnavailable),
+    }
+}
+
+/// Closes a connection that may still hold rows or a running statement, so
+/// it never goes back to the pool.
+pub(crate) async fn discard(conn: PoolConnection<MySql>) {
+    // Not awaited past CLOSE_WAIT; dropping the future drops the socket.
+    let _ = timeout(CLOSE_WAIT, conn.close()).await;
 }
 
 async fn read_rows(
@@ -91,7 +105,7 @@ fn arguments(binds: &[BindValue]) -> Result<MySqlArguments, EngineError> {
 
 /// The server's message often quotes the SQL, so only its error number is
 /// logged.
-fn query_error(error: &sqlx::Error) -> EngineError {
+pub(crate) fn query_error(error: &sqlx::Error) -> EngineError {
     if session::is_timeout(error) {
         return EngineError::QueryTimeout;
     }

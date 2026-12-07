@@ -29,7 +29,8 @@ trap '"${COMPOSE[@]}" down -v >/dev/null 2>&1 || true' EXIT
 "${COMPOSE[@]}" up -d --wait
 
 # One row with a value in every type the engine converts, one row of NULLs,
-# and 1000 numbers to build long or slow queries from.
+# 1000 numbers to build long or slow queries from, related tables for the
+# explorer, and a second database it must not show.
 seed() {
   cat <<'SQL'
 CREATE TABLE types (
@@ -66,8 +67,35 @@ INSERT INTO numbers (n)
         UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6
         UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9) c;
 
+-- Related tables for the explorer. Notes hold `%` and `_`, which a search
+-- must match literally.
+CREATE TABLE customers (id INT PRIMARY KEY, name VARCHAR(100) NOT NULL);
+INSERT INTO customers (id, name)
+  SELECT n, CONCAT('عميل ', n) FROM numbers WHERE n <= 10;
+CREATE TABLE orders (
+  id INT PRIMARY KEY,
+  customer_id INT NOT NULL,
+  note VARCHAR(100) NULL,
+  CONSTRAINT orders_customer FOREIGN KEY (customer_id) REFERENCES customers (id)
+);
+INSERT INTO orders (id, customer_id, note)
+  SELECT n, n % 10 + 1,
+         CASE WHEN n % 25 = 0 THEN '50% off'
+              WHEN n % 20 = 0 THEN 'a_b'
+              ELSE CONCAT('order ', n) END
+  FROM numbers WHERE n <= 100;
+CREATE VIEW customer_orders AS
+  SELECT customer_id, COUNT(*) AS orders FROM orders GROUP BY customer_id;
+CREATE TABLE `odd``name` (`odd``col` INT PRIMARY KEY);
+INSERT INTO `odd``name` VALUES (1), (2);
+
 CREATE USER 'reader'@'%' IDENTIFIED BY 'reader';
 GRANT SELECT ON mijhar_test.* TO 'reader'@'%';
+
+-- The reader may see this database too; the explorer must still not show it.
+CREATE DATABASE other_db;
+CREATE TABLE other_db.secret (id INT PRIMARY KEY);
+GRANT SELECT ON other_db.* TO 'reader'@'%';
 SQL
 }
 
