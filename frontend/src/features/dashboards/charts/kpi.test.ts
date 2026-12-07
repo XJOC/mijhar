@@ -30,6 +30,17 @@ test('two columns give the change from the previous value', () => {
   });
 });
 
+test('two DECIMAL columns sent as text give the change and keep the value as sent', () => {
+  expect(computeKpi(result(comparison, [['125.00', '100.00']]))).toEqual({
+    ok: true,
+    kpi: { value: '125.00', change: 0.25 },
+  });
+  expect(computeKpi(result(comparison, [['-0.50', '-1.00']]))).toEqual({
+    ok: true,
+    kpi: { value: '-0.50', change: 0.5 },
+  });
+});
+
 test('the columns may come in either order', () => {
   expect(computeKpi(result(['previous_value', 'current_value'], [[100, 125]]))).toEqual({
     ok: true,

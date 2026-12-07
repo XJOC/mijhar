@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 
 import { t } from '../../../i18n';
-import { formatCell, formatNumber, formatPercent, toNumber } from './format';
+import { formatCell, formatNumber, formatPercent, isDecimalText, toNumber } from './format';
 
 test('toNumber keeps numbers and reads numbers sent as text', () => {
   expect(toNumber(42)).toBe(42);
@@ -11,6 +11,18 @@ test('toNumber keeps numbers and reads numbers sent as text', () => {
   expect(toNumber('18446744073709551615')).toBe(Number('18446744073709551615'));
 });
 
+test('isDecimalText accepts digits with a sign and one point, as DECIMAL prints them', () => {
+  for (const text of ['47.10', '0.00', '-0.50', '+5', '0', '123456789012345678901234567890']) {
+    expect(isDecimalText(text)).toBe(true);
+  }
+});
+
+test('isDecimalText refuses exponents, leading zeros and anything else', () => {
+  for (const text of ['1e5', '0501234567', '00', '.5', '5.', '-', '', '1,5', '1 5', 'NaN', 'Infinity', '0x1f']) {
+    expect(isDecimalText(text)).toBe(false);
+  }
+});
+
 test('toNumber gives null for anything that is not a number', () => {
   expect(toNumber(null)).toBeNull();
   expect(toNumber(true)).toBeNull();
@@ -18,6 +30,8 @@ test('toNumber gives null for anything that is not a number', () => {
   expect(toNumber('2024-01-31')).toBeNull();
   expect(toNumber('12 apples')).toBeNull();
   expect(toNumber(Number.NaN)).toBeNull();
+  expect(toNumber('1e5')).toBeNull();
+  expect(toNumber('0501234567')).toBeNull();
 });
 
 test('formatNumber groups digits of a large integer sent as text without rounding', () => {
@@ -31,6 +45,14 @@ test('formatNumber keeps decimals', () => {
   expect(formatNumber(0.25)).toBe('0.25');
 });
 
+test('formatNumber keeps every digit of decimal text, trailing zeros included', () => {
+  expect(formatNumber('47.10')).toBe('47.10');
+  expect(formatNumber('0.00')).toBe('0.00');
+  expect(formatNumber('-0.50')).toBe('-0.50');
+  expect(formatNumber('1234567.5000')).toBe('1,234,567.5000');
+  expect(formatNumber('-123456789012345678901234.123456')).toBe('-123,456,789,012,345,678,901,234.123456');
+});
+
 test('formatPercent signs the change', () => {
   expect(formatPercent(0.125)).toBe('+12.5%');
   expect(formatPercent(-0.2)).toBe('-20%');
@@ -41,5 +63,7 @@ test('formatCell marks NULL and leaves text that is not a number as sent', () =>
   expect(formatCell(null)).toBe(t('value.null'));
   expect(formatCell('2024-01-31')).toBe('2024-01-31');
   expect(formatCell('99999999999999999999.99')).toBe('99,999,999,999,999,999,999.99');
+  expect(formatCell('47.10')).toBe('47.10');
+  expect(formatCell('0501234567')).toBe('0501234567');
   expect(formatCell(false)).toBe('false');
 });

@@ -34,8 +34,10 @@ export interface WorkspaceDashboard {
 }
 
 /**
- * One value of a query result. Large integers and long DECIMAL values arrive
- * as strings so the browser does not round them; dates arrive as strings too.
+ * One value of a query result. Every DECIMAL arrives as a string with its
+ * exact digits ("47.10"), and integers past 2^53 as a string of digits, so the
+ * browser drops no digit; `isDecimalText` tells them from other text. FLOAT,
+ * DOUBLE and smaller integers are numbers. Dates arrive as strings too.
  */
 export type Cell = string | number | boolean | null;
 
