@@ -24,9 +24,9 @@ An admin arranges a dashboard's cards on the board itself. The board is the same
   - Card tools (SQL, refresh, CSV) are hidden.
   - The whole card is the drag handle (`cursor: grab`).
   - A selected card takes the inset accent ring. On the spaced board it takes the accent border, as in view mode. Its grip and corner turn accent-text.
-- **Empty cells:** every free cell renders as a slot: a cell at 40% panel over the ground with a dashed strong-seam outline inset 6px. On the spaced board the slot outline fills the cell and takes the 6px radius. The board always shows one extra empty row below the last card, so a card can be dropped at the end. While a card is selected, hovering a slot turns its outline to the accent with an 8% accent wash.
+- **Empty cells:** every free cell renders as a slot: a cell at 40% panel over the ground with a dashed outline inset 6px in `prev`, the quiet grey that keeps 3:1 for meaningful graphics, because a slot is a click and tap target. On the spaced board the slot outline fills the cell and takes the 6px radius. The board always shows one extra empty row below the last card, so a card can be dropped at the end. While a card is selected, hovering a slot turns its outline to the accent with an 8% accent wash.
 - **Drag:** a press that moves more than 4px starts a drag.
-  - A copy of the card follows the pointer: an accent 1px border, 6px radius, panel fill, 92% opacity, and no shadow.
+  - A copy of the card follows the pointer: an accent 1px border, 6px radius, panel fill, 92% opacity, and no shadow. A chip at its block-end inline-start names the landing place ("العمود 1، الصف 2") in 12px, with an accent border on the raised panel.
   - The card's own cell becomes the landing footprint: a 12% accent wash, the inset accent ring, and its content at 18%.
   - The target is the cell under the centre of the card's first cell, so a card moves once the pointer passes half a cell.
   - The board previews the result while dragging: covered cards glide to their new cells over 200ms (FLIP on `transform`), and the footprint snaps.
@@ -43,7 +43,7 @@ An admin arranges a dashboard's cards on the board itself. The board is the same
   - Every change is announced in an assertive live region.
   - The focus outline inside the board is offset -3px, because cells touch.
 - **End column, "خريطة اللوحة"** (360px; 300px at 1240px and below), on the panel:
-  - **Map:** the whole board at 34px rows with 3px gaps. Column numbers 1 to 4 sit above it and row numbers at inline-start, in 12px mono muted. Each card is a block with a 4px radius, raised panel, strong-seam border, and its short title in 12px. The selected block takes the accent wash and inset ring. Free cells are dashed. Blocks drag like cards, and a click on a free cell places the selected card. The header line gives the size ("4 أعمدة و5 صفوف").
+  - **Map:** the whole board at 40px rows with 3px gaps. Column numbers 1 to 4 sit above it and row numbers at inline-start, in 12px mono muted. Each card is a block with a 4px radius, raised panel, and strong-seam border. It holds the card's own title in 12px at 1.2 line height. The title wraps between words, up to two lines per row of the card's height, and is never cut inside a word, so no short-title field is needed. The selected block takes the accent wash and inset ring. Free cells take the same dashed `prev` outline as the board's slots. Blocks drag like cards, and a click on a free cell places the selected card. The header line gives the size with Arabic number agreement: "4 أعمدة وصف واحد", "وصفان", "و5 صفوف", "و12 صفاً".
   - **Selected card:** its title, type, and place ("العمود 1، الصف 2"), width 1 to 4 and height صغير/متوسط/كبير as segmented controls on the ground colour, a line for a full-width card, and the phone line ("على الجوال: بعرض الشاشة، الخامسة من 7").
   - **Keys:** a two-column list of the keys above.
 - **Blueprint view ("المخطط"):** the same board and the same interactions. Each card shows only its grip and title, its type glyph and name, a faint strong-seam silhouette of its kind, and its size in 13px mono ("3 × 2", LTR). Cells sit at 85% panel over the ground. Column numbers run above the board and row numbers at inline-start, both 12px mono muted with a seam rule. The view is for reading every size at once on a dashboard whose data is slow or tall.
@@ -54,7 +54,7 @@ An admin arranges a dashboard's cards on the board itself. The board is the same
   - A conflict (`layout_stale`) offers "عرض ترتيبه" and "حفظ ترتيبي بدلاً منه".
 - **Cancel:** "إلغاء" leaves the mode and discards every change. Undo history lives only inside the mode.
 - **Phone (760px and below):** no drag.
-  - The page shows the title, a one-line hint ("المس بطاقة، ثم المس خانة في الخريطة لتنقلها إليها."), and the map. The map is pinned under the top bar on the panel. It drops the row ruler, uses 30px rows, and scrolls inside itself past 38vh.
+  - The page shows the title, a one-line hint ("المس بطاقة، ثم المس خانة في الخريطة لتنقلها إليها."), and the map. The map is pinned under the top bar on the panel. It drops the row ruler, uses 36px rows, and scrolls inside itself past 38vh.
   - Below the map is the card list in phone reading order. Each row is 54px or taller and holds the type glyph, the title, and the desktop size in mono.
   - Tapping a row selects it. Under it appear the hint, width and height as full segmented controls (32px options), and the phone line. A tap on a free map cell moves the card. A tap on a map block selects it.
   - The board shape switch closes the list.

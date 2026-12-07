@@ -24,7 +24,7 @@
   --kw: #0b6f8f; --var: #946200; --fn: #7b4bb3; --cm: #646b76;
   color-scheme: light;
 }
-:root { --fs: 1.1; --font-ui: "Alyamama", "IBM Plex Sans Arabic", system-ui, sans-serif; --font-mono: "JetBrains Mono", ui-monospace, monospace; --soft: color-mix(in oklab, var(--accent) 15%, transparent); --ease: cubic-bezier(.22,1,.36,1); --r: 4px; --r-m: 6px; --row: 174px; --map-row: 34px; }
+:root { --fs: 1.1; --font-ui: "Alyamama", "IBM Plex Sans Arabic", system-ui, sans-serif; --font-mono: "JetBrains Mono", ui-monospace, monospace; --soft: color-mix(in oklab, var(--accent) 15%, transparent); --ease: cubic-bezier(.22,1,.36,1); --r: 4px; --r-m: 6px; --row: 174px; --map-row: 40px; }
 * { box-sizing: border-box; }
 html { scrollbar-color: var(--seam-strong) transparent; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 400 calc(15px * var(--fs))/1.6 var(--font-ui); font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; caret-color: var(--accent); }
@@ -117,7 +117,8 @@ body:not(.arranging) .arrange-only, body.arranging .view-only { display: none; }
 .slot { background: var(--panel); }
 .spaced .slot { background: none; }
 .arranging .slot { position: relative; background: color-mix(in oklab, var(--panel) 40%, var(--bg)); cursor: pointer; }
-.arranging .slot::after { content: ""; position: absolute; inset: 6px; border: 1px dashed var(--seam-strong); border-radius: var(--r); transition: border-color .15s var(--ease), background-color .15s var(--ease); }
+/* Free cells are the click and tap target, so their outline uses prev, the quiet grey kept at 3:1 or more for meaningful graphics. */
+.arranging .slot::after { content: ""; position: absolute; inset: 6px; border: 1px dashed var(--prev); border-radius: var(--r); transition: border-color .15s var(--ease), background-color .15s var(--ease); }
 .arranging.has-sel .slot:hover::after { border-color: var(--accent); background: color-mix(in oklab, var(--accent) 8%, transparent); }
 .spaced .slot::after { inset: 0; border-radius: var(--r-m); }
 .c-head { display: flex; align-items: center; gap: 8px; min-height: 26px; }
@@ -146,7 +147,9 @@ body:not(.arranging) .arrange-only, body.arranging .view-only { display: none; }
 .size-tip { display: none; position: absolute; inset-block-end: 8px; inset-inline-end: 30px; padding: 1px 7px; border: 1px solid var(--seam-strong); border-radius: var(--r); background: var(--panel-2); font: 500 12px/1.6 var(--font-mono); color: var(--ink); }
 .cell.resizing .size-tip { display: block; }
 .float { position: fixed; z-index: 40; inset-block-start: 0; inset-inline-start: 0; pointer-events: none; display: flex; flex-direction: column; padding: 12px 14px; overflow: hidden; border: 1px solid var(--accent); border-radius: var(--r-m); background: var(--panel); opacity: .92; }
-.float.blk-float { padding: 3px 6px; border-radius: var(--r); font-size: calc(12px * var(--fs)); }
+.float.blk-float { padding: 3px 6px; border-radius: var(--r); font-size: calc(12px * var(--fs)); line-height: 1.2; }
+.drop-at { position: absolute; inset-block-end: 8px; inset-inline-start: 10px; padding: 1px 7px; border: 1px solid var(--accent); border-radius: var(--r); background: var(--panel-2); font-size: calc(12px * var(--fs)); color: var(--ink); white-space: nowrap; }
+.blk-float .drop-at { display: none; }
 
 .plan .c-body { display: none; }
 .plan .c-plan { display: flex; flex: 1; min-height: 0; flex-direction: column; gap: 4px; }
@@ -213,12 +216,13 @@ td .num.muted { color: var(--muted); }
 .mapwrap .ruler-c { display: grid; grid-column: 2; grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: 3px; font-size: 12px; align-items: end; }
 .mapwrap .ruler-r { display: grid; grid-row: 2; grid-auto-rows: var(--map-row); row-gap: 3px; font-size: 12px; }
 .map { grid-column: 2; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: var(--map-row); gap: 3px; }
-.blk { display: flex; align-items: flex-start; gap: 4px; min-width: 0; padding: 3px 6px; overflow: hidden; border: 1px solid var(--seam-strong); border-radius: var(--r); background: var(--panel-2); color: var(--ink-2); font-size: calc(12px * var(--fs)); line-height: 1.45; text-align: start; touch-action: none; transition: border-color .15s var(--ease); }
-.blk span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.blk { display: flex; align-items: flex-start; gap: 4px; min-width: 0; padding: 3px 6px; overflow: hidden; line-height: 1.2; border: 1px solid var(--seam-strong); border-radius: var(--r); background: var(--panel-2); color: var(--ink-2); font-size: calc(12px * var(--fs)); line-height: 1.45; text-align: start; touch-action: none; transition: border-color .15s var(--ease); }
+/* The real title wraps between words and never breaks inside one: two lines per map row. */
+.blk span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--lines, 2); overflow: hidden; overflow-wrap: normal; word-break: keep-all; }
 .blk:hover { border-color: var(--muted); color: var(--ink); }
 .blk.sel { border-color: var(--accent); background: var(--soft); color: var(--ink); box-shadow: inset 0 0 0 1px var(--accent); }
 .blk.landing { border-style: dashed; border-color: var(--accent); background: color-mix(in oklab, var(--accent) 10%, transparent); color: transparent; }
-.mslot { border: 1px dashed var(--seam); border-radius: var(--r); cursor: pointer; }
+.mslot { border: 1px dashed var(--prev); border-radius: var(--r); cursor: pointer; }
 .has-sel .mslot:hover { border-color: var(--accent); background: color-mix(in oklab, var(--accent) 8%, transparent); }
 .keys { display: grid; grid-template-columns: auto 1fr; gap: 7px 12px; font-size: calc(13px * var(--fs)); color: var(--muted); align-items: center; }
 .keys dt { display: flex; gap: 4px; }
@@ -253,7 +257,7 @@ td .num.muted { color: var(--muted); }
   .aside .desk-only { display: none; }
   .phone-only { display: block; }
   .arranging .mapgrp { position: sticky; inset-block-start: 52px; z-index: 10; margin-inline: -14px; padding: 10px 14px 12px; background: var(--panel); border-block: 1px solid var(--seam); }
-  :root { --map-row: 30px; }
+  :root { --map-row: 36px; }
   .mapwrap .ruler-r { display: none; }
   .mapwrap { grid-template-columns: minmax(0, 1fr); }
   .mapwrap .ruler-c, .map { grid-column: 1; }
@@ -404,13 +408,13 @@ const prv = [33700,35700,36700,34100,32900,36100,38300,37200,35000,34300,37500,3
 const CITIES = [['الرياض', 3120], ['جدة', 2240], ['الدمام', 1180], ['مكة', 960], ['المدينة', 892]];
 const ORDERS = [['10482', 'نورة القحطاني', 'الرياض', '1,240.00', 'done', '09:14'], ['10481', 'فهد العتيبي', 'جدة', '386.50', 'shipping', '09:02'], ['10480', 'سارة الزهراني', 'الدمام', '2,015.00', 'done', '08:47'], ['10479', 'عبدالله الشمري', 'مكة', '92.00', 'void', '08:31'], ['10478', 'ريم الدوسري', 'الرياض', '640.00', 'done', '08:12']];
 const SEED = [
-  { id: 'rev', kind: 'kpi', title: 'الإيرادات', short: 'الإيرادات', col: 1, row: 1, w: 1, h: 1, v: '1,284,500', money: true, d: '+12.4%', up: true, vs: '1,142,700' },
-  { id: 'ord', kind: 'kpi', title: 'الطلبات', short: 'الطلبات', col: 2, row: 1, w: 1, h: 1, v: '8,392', d: '+5.1%', up: true, vs: '7,985' },
-  { id: 'avg', kind: 'kpi', title: 'متوسط السلة', short: 'متوسط السلة', col: 3, row: 1, w: 1, h: 1, v: '153', money: true, d: '−2.3%', up: false, vs: '157' },
-  { id: 'new', kind: 'kpi', title: 'العملاء الجدد', short: 'العملاء الجدد', col: 4, row: 1, w: 1, h: 1, v: '1,207', d: '+8.9%', up: true, vs: '1,108' },
-  { id: 'line', kind: 'line', title: 'الإيرادات اليومية', short: 'الإيرادات اليومية', col: 1, row: 2, w: 3, h: 2 },
-  { id: 'cities', kind: 'bars', title: 'الطلبات حسب المدينة', short: 'المدن', col: 4, row: 2, w: 1, h: 2 },
-  { id: 'orders', kind: 'table', title: 'آخر الطلبات', short: 'آخر الطلبات', col: 1, row: 4, w: 4, h: 2 }
+  { id: 'rev', kind: 'kpi', title: 'الإيرادات', col: 1, row: 1, w: 1, h: 1, v: '1,284,500', money: true, d: '+12.4%', up: true, vs: '1,142,700' },
+  { id: 'ord', kind: 'kpi', title: 'الطلبات', col: 2, row: 1, w: 1, h: 1, v: '8,392', d: '+5.1%', up: true, vs: '7,985' },
+  { id: 'avg', kind: 'kpi', title: 'متوسط السلة', col: 3, row: 1, w: 1, h: 1, v: '153', money: true, d: '−2.3%', up: false, vs: '157' },
+  { id: 'new', kind: 'kpi', title: 'العملاء الجدد', col: 4, row: 1, w: 1, h: 1, v: '1,207', d: '+8.9%', up: true, vs: '1,108' },
+  { id: 'line', kind: 'line', title: 'الإيرادات اليومية', col: 1, row: 2, w: 3, h: 2 },
+  { id: 'cities', kind: 'bars', title: 'الطلبات حسب المدينة', col: 4, row: 2, w: 1, h: 2 },
+  { id: 'orders', kind: 'table', title: 'آخر الطلبات', col: 1, row: 4, w: 4, h: 2 }
 ];
 const clone = (list) => list.map((c) => ({ ...c }));
 const S = { arranging: false, view: 'data', layout: 'seamed', cards: clone(SEED), base: { cards: clone(SEED), layout: 'seamed' }, history: [], sel: null, picked: null, snap: null, save: 'idle', fail: '', flash: '' };
@@ -575,10 +579,11 @@ function renderBoard(animate) {
 }
 function renderMap() {
   const r = rows(S.cards) + 1;
-  $('mapSize').innerHTML = `<span class="sub"><span class="num">4</span> أعمدة و<span class="num">${rows(S.cards)}</span> ${rows(S.cards) <= 2 ? 'صف' : rows(S.cards) <= 10 ? 'صفوف' : 'صفاً'}</span>`;
+  const n = rows(S.cards);
+  $('mapSize').innerHTML = `<span class="sub"><span class="num">4</span> أعمدة و${n === 1 ? 'صف واحد' : n === 2 ? 'صفان' : `<span class="num">${n}</span> ${n <= 10 ? 'صفوف' : 'صفاً'}`}</span>`;
   $('mapRuler').innerHTML = Array.from({ length: S.cards.length ? r : 1 }, (_, i) => `<span>${i + 1}</span>`).join('');
   map.innerHTML = freeCells(S.cards, true).map((p) => `<button class="mslot" data-col="${p.col}" data-row="${p.row}" style="grid-column:${p.col};grid-row:${p.row}" aria-label="خانة فارغة: العمود ${p.col}، الصف ${p.row}"></button>`).join('')
-    + S.cards.map((c) => `<button class="blk${S.sel === c.id ? ' sel' : ''}" data-id="${c.id}" style="grid-column:${c.col} / span ${c.w};grid-row:${c.row} / span ${c.h}" aria-pressed="${S.sel === c.id}" aria-label="${describe(c)}"><span>${c.short}</span></button>`).join('');
+    + S.cards.map((c) => `<button class="blk${S.sel === c.id ? ' sel' : ''}" data-id="${c.id}" style="grid-column:${c.col} / span ${c.w};grid-row:${c.row} / span ${c.h}" aria-pressed="${S.sel === c.id}" aria-label="${describe(c)}"><span style="--lines:${c.h * 2}">${c.title}</span></button>`).join('');
 }
 function segHtml(kind, cur) {
   const opts = kind === 'w' ? [[1, '1'], [2, '2'], [3, '3'], [4, '4']] : [[1, 'صغير'], [2, 'متوسط'], [3, 'كبير']];
@@ -642,9 +647,10 @@ function startDrag(e) {
   const src = P.src, r = src.getBoundingClientRect();
   const f = document.createElement('div');
   f.className = 'float' + (P.grid === map ? ' blk-float' : '');
-  f.innerHTML = P.grid === map ? `<span>${byId(P.id).short}</span>` : src.innerHTML;
+  f.innerHTML = src.innerHTML;
   f.querySelectorAll('.corner, .size-tip').forEach((x) => x.remove());
   if (src.classList.contains('kpi')) f.classList.add('kpi');
+  f.insertAdjacentHTML('beforeend', '<span class="drop-at"></span>');
   f.style.width = r.width + 'px'; f.style.height = r.height + 'px';
   document.body.append(f);
   Object.assign(P, { f, dx: r.right - P.x, dy: P.y - r.top, snap: clone(S.cards), at: null, dragging: true });
@@ -660,6 +666,7 @@ function moveDrag(e) {
   if (key === P.at) return;
   P.at = key;
   S.cards = settle(P.snap, P.id, { col: t.col, row: t.row });
+  const m = byId(P.id); P.f.querySelector('.drop-at').innerHTML = placeWords(m);
   renderBoard(true); renderMap(); renderSel();
   board.querySelector(`.cell[data-id="${P.id}"]`)?.classList.add('landing');
   map.querySelector(`.blk[data-id="${P.id}"]`)?.classList.add('landing');
@@ -789,7 +796,7 @@ function freezeDrag() {
     const n = board.querySelector('.cell[data-id="cities"]'); if (!n || phone()) return;
     n.classList.add('landing'); map.querySelector('.blk[data-id="cities"]')?.classList.add('landing');
     const r = n.getBoundingClientRect(); const f = document.createElement('div');
-    f.className = 'float'; f.innerHTML = n.innerHTML; f.querySelectorAll('.corner, .size-tip').forEach((x) => x.remove());
+    f.className = 'float'; f.innerHTML = n.innerHTML + `<span class="drop-at">${placeWords(byId('cities'))}</span>`; f.querySelectorAll('.corner, .size-tip').forEach((x) => x.remove());
     f.style.width = r.width + 'px'; f.style.height = r.height + 'px'; document.body.append(f);
     floatAt(f, r.left - 64, r.top + 38);
   });
