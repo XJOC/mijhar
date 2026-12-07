@@ -54,3 +54,155 @@ export interface VisualConfig {
 
 /** Matches `ChartType` in bi-store and the `widgets.chart_type` CHECK. */
 export type ChartType = 'kpi' | 'line' | 'bar' | 'area' | 'pie' | 'table';
+
+export type Role = Me['role'];
+
+/** GET /admin/users, ordered by email. */
+export interface User {
+  id: number;
+  email: string;
+  name: string;
+  role: Role;
+  is_active: boolean;
+}
+
+/** POST /admin/users */
+export interface NewUser {
+  email: string;
+  name: string;
+  role: Role;
+}
+
+/** PUT /admin/users/:id. Email and name do not change here. */
+export interface UserUpdate {
+  role: Role;
+  is_active: boolean;
+}
+
+/** Matches the `projects.kind` CHECK; the server accepts only "mysql" for now. */
+export type SourceKind = 'mysql' | 'postgres' | 'sqlite';
+
+/** The body of POST /admin/projects and PUT /admin/projects/:id: a project without its id. */
+export interface ProjectFields {
+  name: string;
+  slug: string;
+  kind: SourceKind;
+  /** The name of the environment variable that holds the connection URL, never the URL itself. */
+  env_url_key: string;
+  db_name: string;
+  max_connections: number;
+  max_rows: number;
+  max_bytes: number;
+  query_timeout_ms: number;
+  is_active: boolean;
+}
+
+/** GET /admin/projects, ordered by name. */
+export interface Project extends ProjectFields {
+  id: number;
+}
+
+/** GET /admin/folders?project_id=, ordered by sort_order. */
+export interface Folder {
+  id: number;
+  project_id: number;
+  name: string;
+  sort_order: number;
+}
+
+/** POST /admin/folders */
+export interface NewFolder {
+  project_id: number;
+  name: string;
+  sort_order: number;
+}
+
+/** PUT /admin/folders/:id. A folder does not move to another project. */
+export interface FolderUpdate {
+  name: string;
+  sort_order: number;
+}
+
+/** One project_permissions row, the same in requests and responses. */
+export interface ProjectGrant {
+  user_id: number;
+  project_id: number;
+  all_folders: boolean;
+  can_browse_tables: boolean;
+}
+
+/** PUT /admin/permissions/projects/:user_id/:project_id */
+export interface ProjectGrantUpdate {
+  all_folders: boolean;
+  can_browse_tables: boolean;
+}
+
+/** One folder_permissions row as the server returns it. */
+export interface FolderGrant {
+  user_id: number;
+  folder_id: number;
+  project_id: number;
+}
+
+/** POST /admin/permissions/folders */
+export interface NewFolderGrant {
+  user_id: number;
+  folder_id: number;
+}
+
+/** GET /admin/permissions?user_id= */
+export interface UserPermissions {
+  projects: ProjectGrant[];
+  folders: FolderGrant[];
+}
+
+export type FilterKind = 'text' | 'number' | 'date';
+
+export interface DashboardFilter {
+  name: string;
+  label: string;
+  kind: FilterKind;
+  multiple: boolean;
+  allowed_values: string[];
+}
+
+/** One widget in GET /dashboards/:id. `sql_query` is sent to admins only. */
+export interface Widget {
+  id: number;
+  dashboard_id: number;
+  title: string;
+  chart_type: ChartType;
+  sql_query?: string;
+  visual_config: VisualConfig;
+  position: number;
+  width: number;
+}
+
+/** The reply of POST and PUT /admin/dashboards: a dashboard without its widgets. */
+export interface Dashboard {
+  id: number;
+  folder_id: number;
+  title: string;
+  description: string;
+  filters: DashboardFilter[];
+}
+
+/** GET /dashboards/:id: the dashboard and its widgets ordered by position. */
+export interface DashboardView extends Dashboard {
+  widgets: Widget[];
+}
+
+/** POST /admin/dashboards */
+export interface NewDashboard {
+  folder_id: number;
+  title: string;
+  description: string;
+  filters: DashboardFilter[];
+}
+
+/** PUT /admin/dashboards/:id. A dashboard does not move to another folder. */
+export interface DashboardUpdate {
+  title: string;
+  description: string;
+  filters: DashboardFilter[];
+}

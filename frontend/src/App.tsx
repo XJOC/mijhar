@@ -1,6 +1,7 @@
-import { BrowserRouter, Route, Routes } from 'react-router';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
 
 import { EmptyState } from './components/EmptyState';
+import { AdminGuard } from './features/admin/AdminGuard';
 import { AuthGuard } from './features/auth/AuthGuard';
 import { LoginPage } from './features/auth/LoginPage';
 import { DashboardPage } from './features/dashboards/DashboardPage';
@@ -16,6 +17,9 @@ export function App() {
           <Route index element={<EmptyState message={t('page.home')} />} />
           <Route path="dashboards/:id" element={<DashboardPage />} />
           <Route path="projects/:id/tables" element={<TablesPage />} />
+          <Route path="admin" element={<AdminGuard />}>
+            <Route index element={<Navigate to="users" replace />} />
+          </Route>
           <Route path="*" element={<EmptyState message={t('page.not_found')} />} />
         </Route>
       </Routes>

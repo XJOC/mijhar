@@ -3,7 +3,7 @@ import { NavLink } from 'react-router';
 import type { WorkspaceProject } from '../../api/types';
 import { t } from '../../i18n';
 
-function linkClass({ isActive }: { isActive: boolean }): string {
+export function navLinkClass({ isActive }: { isActive: boolean }): string {
   return isActive
     ? 'block rounded px-2 py-1 bg-accent text-on-accent'
     : 'block rounded px-2 py-1 hover:bg-surface';
@@ -22,7 +22,7 @@ export function ProjectTree({ projects }: ProjectTreeProps) {
           <ul className="flex flex-col gap-1 text-sm">
             {project.can_browse_tables && (
               <li>
-                <NavLink to={`/projects/${String(project.id)}/tables`} className={linkClass}>
+                <NavLink to={`/projects/${String(project.id)}/tables`} className={navLinkClass}>
                   {t('workspace.tables')}
                 </NavLink>
               </li>
@@ -33,7 +33,7 @@ export function ProjectTree({ projects }: ProjectTreeProps) {
                 <ul className="flex flex-col gap-1 ps-2">
                   {folder.dashboards.map((dashboard) => (
                     <li key={dashboard.id}>
-                      <NavLink to={`/dashboards/${String(dashboard.id)}`} className={linkClass}>
+                      <NavLink to={`/dashboards/${String(dashboard.id)}`} className={navLinkClass}>
                         {dashboard.title}
                       </NavLink>
                     </li>
