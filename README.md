@@ -35,7 +35,7 @@
 | 1 | `engine-template` | محلل قالب الفلاتر وأداة قياس الخطر | مدموج |
 | 1 | `metabase-risk` | تشغيل القياس على Metabase الحقيقي (يشغّله المالك) | جاهز |
 | 2 | `store` | مخطط SQLite ومستودعات المستخدمين والمشاريع والصلاحيات | مدموج |
-| 2 | [`store-content`](docs/tracks/store-content.md) | مستودعات اللوحات والبطاقات وسجل الاستعلامات | جاهز |
+| 2 | [`store-content`](docs/tracks/store-content.md) | مستودعات اللوحات والبطاقات وسجل الاستعلامات | يعمل |
 | 2 | [`server-auth`](docs/tracks/server-auth.md) | OIDC والجلسات وفحص Origin و`rbac.rs` | يعمل |
 | 2 | `server-admin` | مسارات الإدارة و`/workspace/tree` | ينتظر `server-auth` و`store-content` |
 | 3 | `engine-guard` | حارس SQL على AST | مدموج |
