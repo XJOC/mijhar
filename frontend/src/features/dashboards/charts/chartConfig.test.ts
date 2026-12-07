@@ -1,3 +1,4 @@
+import type { Scale } from 'chart.js';
 import { expect, test } from 'vitest';
 
 import type { ChartData } from './chartData';
@@ -115,6 +116,17 @@ test('the value axis carries at most six labels on line, area and bar charts', (
     // Gridlines are drawn at the labels, so they thin with them.
     expect(y?.ticks?.maxTicksLimit, type).toBeLessThanOrEqual(6);
     expect(y?.grid?.display, type).not.toBe(false);
+  }
+});
+
+test('every label on the value axis takes the unit of the largest one', () => {
+  const ticks = [0, 200, 400, 600, 800, 1000].map((value) => ({ value }));
+  // The callback reads no scale, so an empty one stands in.
+  const scale = {} as Scale;
+  for (const type of ['line', 'area', 'bar'] as const) {
+    const callback = chartConfig(points(10), type, theme, 'rtl', noTip).options?.scales?.y?.ticks?.callback;
+    const labels = ticks.map((tick, index) => callback?.call(scale, tick.value, index, ticks));
+    expect(labels, type).toEqual(['0', '200', '400', '600', '800', '1,000']);
   }
 });
 

@@ -130,24 +130,26 @@ export function formatPercent(ratio: number): string {
   return percentFormat.format(ratio).replace('-', MINUS);
 }
 
-const compactFormat = new Intl.NumberFormat(NUMBER_LOCALE, { maximumFractionDigits: 1 });
+// Largest first; below 10,000 an axis keeps plain numbers (DESIGN.md, Chart axes).
+const AXIS_UNITS = [
+  { from: 1e9, size: 1e9, key: 'unit.billion' },
+  { from: 1e6, size: 1e6, key: 'unit.million' },
+  { from: 1e4, size: 1e3, key: 'unit.thousand' },
+] as const;
 
 /**
- * A chart axis value in Arabic units, as DESIGN.md writes them ("45 ألف"),
- * so a tick label stays short beside the plot.
+ * One label of a chart's value axis. The unit comes from the largest size
+ * among all the axis's labels, so "1,000" never sits over "800" as "1 ألف".
+ * Labels keep their digits in the unit ("0.25 مليون"), since each names a
+ * gridline; zero needs no unit.
  */
-export function formatAxisValue(value: number): string {
-  const size = Math.abs(value);
-  if (size >= 1e9) {
-    return `${compactFormat.format(value / 1e9)} ${t('unit.billion')}`;
+export function formatAxisValue(value: number, axis: readonly number[]): string {
+  const largest = axis.reduce((most, label) => Math.max(most, Math.abs(label)), 0);
+  const unit = AXIS_UNITS.find((one) => largest >= one.from);
+  if (unit === undefined || value === 0) {
+    return formatNumber(value);
   }
-  if (size >= 1e6) {
-    return `${compactFormat.format(value / 1e6)} ${t('unit.million')}`;
-  }
-  if (size >= 1e3) {
-    return `${compactFormat.format(value / 1e3)} ${t('unit.thousand')}`;
-  }
-  return compactFormat.format(value);
+  return `${formatNumber(value / unit.size)} ${t(unit.key)}`;
 }
 
 /**

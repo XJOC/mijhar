@@ -96,12 +96,47 @@ test('a drop takes a true minus sign', () => {
   expect(formatPercent(0.124)).toBe('+12.4%');
 });
 
-test('axis values shorten to Arabic units', () => {
-  expect(formatAxisValue(45000)).toBe(`45 ${t('unit.thousand')}`);
-  expect(formatAxisValue(1250000)).toBe(`1.3 ${t('unit.million')}`);
-  expect(formatAxisValue(-2000)).toBe(`-2 ${t('unit.thousand')}`);
-  expect(formatAxisValue(800)).toBe('800');
-  expect(formatAxisValue(0.25)).toBe('0.3');
+// Every label of one value axis, written as Chart.js asks for them.
+const axisLabels = (axis: number[]) => axis.map((value) => formatAxisValue(value, axis));
+
+test('an axis below 10,000 keeps whole numbers with separators, never one label in thousands', () => {
+  expect(axisLabels([0, 200, 400, 600, 800, 1000])).toEqual(['0', '200', '400', '600', '800', '1,000']);
+  expect(axisLabels([0, 2500, 5000, 7500])).toEqual(['0', '2,500', '5,000', '7,500']);
+  expect(axisLabels([0, 0.25, 0.5])).toEqual(['0', '0.25', '0.5']);
+});
+
+test('an axis from 10,000 writes every label in thousands', () => {
+  const thousand = t('unit.thousand');
+  expect(axisLabels([0, 2000, 4000, 6000, 8000, 10000])).toEqual(['0', `2 ${thousand}`, `4 ${thousand}`, `6 ${thousand}`, `8 ${thousand}`, `10 ${thousand}`]);
+  expect(axisLabels([0, 50000, 100000, 150000])).toEqual(['0', `50 ${thousand}`, `100 ${thousand}`, `150 ${thousand}`]);
+});
+
+test('an axis from a million writes every label in millions, and from a billion in billions', () => {
+  const million = t('unit.million');
+  expect(axisLabels([0, 500000, 1000000, 1500000])).toEqual(['0', `0.5 ${million}`, `1 ${million}`, `1.5 ${million}`]);
+  // A label between round steps keeps its digits, so it names its own gridline.
+  expect(axisLabels([0, 250000, 500000, 750000, 1000000, 1250000])).toEqual([
+    '0',
+    `0.25 ${million}`,
+    `0.5 ${million}`,
+    `0.75 ${million}`,
+    `1 ${million}`,
+    `1.25 ${million}`,
+  ]);
+  const billion = t('unit.billion');
+  expect(axisLabels([0, 500000000, 1000000000])).toEqual(['0', `0.5 ${billion}`, `1 ${billion}`]);
+});
+
+test('an axis below zero takes its unit from the largest size and a true minus sign', () => {
+  const thousand = t('unit.thousand');
+  expect(axisLabels([-150000, -100000, -50000, 0, 50000])).toEqual([
+    `\u2212150 ${thousand}`,
+    `\u2212100 ${thousand}`,
+    `\u221250 ${thousand}`,
+    '0',
+    `50 ${thousand}`,
+  ]);
+  expect(axisLabels([-1000, -500, 0, 500])).toEqual(['\u22121,000', '\u2212500', '0', '500']);
 });
 
 test('a negative number takes a true minus sign, as a number and as text', () => {
