@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use axum::body::{Body, to_bytes};
-use axum::http::{Request, StatusCode, header};
+use axum::http::{Method, Request, StatusCode, header};
 use bi_store::models::{Role, User};
 use bi_store::repos::{sessions, users};
 use sqlx::SqlitePool;
@@ -93,6 +93,42 @@ pub async fn send(state: &AppState, request: Request<Body>) -> TestResult<Sent> 
         set_cookies,
         body,
     })
+}
+
+/// A request as the web page sends it: same `Origin`, the session cookie
+/// when given, and a JSON body when given.
+pub fn api_request(
+    method: Method,
+    uri: &str,
+    cookie: Option<&str>,
+    body: Option<serde_json::Value>,
+) -> Request<Body> {
+    let mut request = Request::builder()
+        .method(method)
+        .uri(uri)
+        .header(header::ORIGIN, PUBLIC_URL);
+    if let Some(cookie) = cookie {
+        request = request.header(header::COOKIE, cookie);
+    }
+    let body = match body {
+        Some(json) => {
+            request = request.header(header::CONTENT_TYPE, "application/json");
+            Body::from(json.to_string())
+        }
+        None => Body::empty(),
+    };
+    request.body(body).unwrap()
+}
+
+/// Sends `api_request(...)` and returns what came back.
+pub async fn call(
+    state: &AppState,
+    method: Method,
+    uri: &str,
+    cookie: &str,
+    body: Option<serde_json::Value>,
+) -> TestResult<Sent> {
+    send(state, api_request(method, uri, Some(cookie), body)).await
 }
 
 #[derive(Debug)]

@@ -13,6 +13,12 @@ pub enum AppError {
     Unauthenticated,
     #[error("not allowed")]
     Forbidden,
+    /// The body, query or path does not match what the route accepts.
+    #[error("invalid input")]
+    InvalidInput,
+    /// A change the rules forbid even though every value is well formed.
+    #[error("change conflicts with the current state")]
+    Conflict,
     #[error(transparent)]
     Store(#[from] StoreError),
     /// A failure that is ours, not the client's. The text goes to the log.
@@ -30,6 +36,8 @@ impl AppError {
         match self {
             Self::Unauthenticated => (StatusCode::UNAUTHORIZED, "unauthenticated"),
             Self::Forbidden => (StatusCode::FORBIDDEN, "forbidden"),
+            Self::InvalidInput => (StatusCode::UNPROCESSABLE_ENTITY, "invalid_input"),
+            Self::Conflict => (StatusCode::CONFLICT, "conflict"),
             Self::Store(err) => {
                 let status = match err {
                     StoreError::NotFound => StatusCode::NOT_FOUND,
@@ -85,6 +93,24 @@ mod tests {
                 serde_json::json!({ "code": "forbidden" })
             )
         );
+    }
+
+    #[tokio::test]
+    async fn input_and_rule_errors_use_their_codes() {
+        let cases = [
+            (
+                AppError::InvalidInput,
+                StatusCode::UNPROCESSABLE_ENTITY,
+                "invalid_input",
+            ),
+            (AppError::Conflict, StatusCode::CONFLICT, "conflict"),
+        ];
+        for (err, status, code) in cases {
+            assert_eq!(
+                render(err).await,
+                (status, serde_json::json!({ "code": code }))
+            );
+        }
     }
 
     #[tokio::test]

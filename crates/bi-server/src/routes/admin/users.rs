@@ -1,0 +1,267 @@
+//! `/admin/users`. Users are deactivated, never deleted: `bi-store` has no
+//! delete, and a deactivated user loses every session at once.
+
+use axum::Json;
+use axum::extract::State;
+use axum::http::StatusCode;
+use bi_store::models::{Role, User};
+use bi_store::repos::users;
+use serde::{Deserialize, Serialize};
+
+use crate::auth::{AdminUser, RoleName};
+use crate::error::AppError;
+use crate::routes::input::{JsonBody, PathParams, require};
+use crate::state::AppState;
+
+#[derive(Debug, Serialize)]
+pub struct UserBody {
+    id: i64,
+    email: String,
+    name: String,
+    role: RoleName,
+    is_active: bool,
+}
+
+impl From<User> for UserBody {
+    fn from(user: User) -> Self {
+        Self {
+            id: user.id,
+            email: user.email,
+            name: user.name,
+            role: user.role.into(),
+            is_active: user.is_active,
+        }
+    }
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NewUser {
+    email: String,
+    name: String,
+    role: RoleName,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct UserUpdate {
+    role: RoleName,
+    is_active: bool,
+}
+
+pub async fn list(
+    _admin: AdminUser,
+    State(state): State<AppState>,
+) -> Result<Json<Vec<UserBody>>, AppError> {
+    let users = users::list(&state.pool).await?;
+    Ok(Json(users.into_iter().map(UserBody::from).collect()))
+}
+
+pub async fn create(
+    _admin: AdminUser,
+    State(state): State<AppState>,
+    JsonBody(input): JsonBody<NewUser>,
+) -> Result<(StatusCode, Json<UserBody>), AppError> {
+    require(is_email(&input.email))?;
+    let user = users::create(&state.pool, &input.email, &input.name, input.role.into()).await?;
+    Ok((StatusCode::CREATED, Json(user.into())))
+}
+
+pub async fn update(
+    AdminUser(me): AdminUser,
+    State(state): State<AppState>,
+    PathParams(id): PathParams<i64>,
+    JsonBody(input): JsonBody<UserUpdate>,
+) -> Result<Json<UserBody>, AppError> {
+    let role = Role::from(input.role);
+    // An admin who demotes or deactivates themself could leave no admin at all.
+    if id == me.id && (role != Role::Admin || !input.is_active) {
+        return Err(AppError::Conflict);
+    }
+    let user = users::update(&state.pool, id, role, input.is_active).await?;
+    Ok(Json(user.into()))
+}
+
+/// One `@` between two non-empty parts, and no whitespace. The provider
+/// verifies the address at sign-in; this only catches typing mistakes.
+fn is_email(text: &str) -> bool {
+    if text.chars().any(char::is_whitespace) {
+        return false;
+    }
+    text.split_once('@').is_some_and(|(local, domain)| {
+        !local.is_empty() && !domain.is_empty() && !domain.contains('@')
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use axum::http::{Method, StatusCode};
+    use bi_store::models::Role;
+    use serde_json::json;
+
+    use super::is_email;
+    use crate::test_support::{self, call, signed_in};
+
+    #[test]
+    fn email_needs_one_at_between_two_parts() {
+        for good in ["a@x.com", "A.B@x"] {
+            assert!(is_email(good), "{good}");
+        }
+        for bad in [
+            "", "ax.com", "@x.com", "a@", "a@b@c", "a @x.com", "a@x.com ",
+        ] {
+            assert!(!is_email(bad), "{bad}");
+        }
+    }
+
+    #[tokio::test]
+    async fn create_and_list_users() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        let (_me, cookie) = signed_in(&state.pool, "admin@x.com", Role::Admin, 3600)
+            .await
+            .unwrap();
+        let body = json!({ "email": "New@X.com", "name": "", "role": "viewer" });
+        let sent = call(
+            &state,
+            Method::POST,
+            "/api/v1/admin/users",
+            &cookie,
+            Some(body),
+        )
+        .await
+        .unwrap();
+        assert_eq!(sent.status, StatusCode::CREATED);
+        let id = sent.body["id"].clone();
+        assert_eq!(
+            sent.body,
+            json!({ "id": id, "email": "new@x.com", "name": "", "role": "viewer", "is_active": true })
+        );
+
+        let list = call(&state, Method::GET, "/api/v1/admin/users", &cookie, None)
+            .await
+            .unwrap();
+        assert_eq!(list.status, StatusCode::OK);
+        let emails: Vec<_> = list
+            .body
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|u| u["email"].clone())
+            .collect();
+        assert_eq!(emails, [json!("admin@x.com"), json!("new@x.com")]);
+    }
+
+    #[tokio::test]
+    async fn same_email_in_another_case_is_a_conflict() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        let (_me, cookie) = signed_in(&state.pool, "admin@x.com", Role::Admin, 3600)
+            .await
+            .unwrap();
+        let first = json!({ "email": "omar@x.com", "name": "", "role": "viewer" });
+        let second = json!({ "email": "Omar@X.COM", "name": "", "role": "admin" });
+        let uri = "/api/v1/admin/users";
+        let sent = call(&state, Method::POST, uri, &cookie, Some(first))
+            .await
+            .unwrap();
+        assert_eq!(sent.status, StatusCode::CREATED);
+        let sent = call(&state, Method::POST, uri, &cookie, Some(second))
+            .await
+            .unwrap();
+        assert_eq!(sent.status, StatusCode::CONFLICT);
+        assert_eq!(sent.body, json!({ "code": "conflict" }));
+    }
+
+    #[tokio::test]
+    async fn bad_user_input_is_invalid() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        let (_me, cookie) = signed_in(&state.pool, "admin@x.com", Role::Admin, 3600)
+            .await
+            .unwrap();
+        let bodies = [
+            json!({ "email": "no-at.com", "name": "", "role": "viewer" }),
+            json!({ "email": "a@x.com", "name": "", "role": "owner" }),
+            json!({ "email": "a@x.com", "role": "viewer" }),
+            json!({ "email": "a@x.com", "name": "", "role": "viewer", "extra": 1 }),
+        ];
+        for body in bodies {
+            let sent = call(
+                &state,
+                Method::POST,
+                "/api/v1/admin/users",
+                &cookie,
+                Some(body.clone()),
+            )
+            .await
+            .unwrap();
+            assert_eq!(sent.status, StatusCode::UNPROCESSABLE_ENTITY, "{body}");
+            assert_eq!(sent.body, json!({ "code": "invalid_input" }));
+        }
+    }
+
+    #[tokio::test]
+    async fn admin_cannot_demote_or_deactivate_themself() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        let (me, cookie) = signed_in(&state.pool, "admin@x.com", Role::Admin, 3600)
+            .await
+            .unwrap();
+        let uri = format!("/api/v1/admin/users/{}", me.id);
+        for body in [
+            json!({ "role": "admin", "is_active": false }),
+            json!({ "role": "viewer", "is_active": true }),
+        ] {
+            let sent = call(&state, Method::PUT, &uri, &cookie, Some(body))
+                .await
+                .unwrap();
+            assert_eq!(sent.status, StatusCode::CONFLICT);
+            assert_eq!(sent.body, json!({ "code": "conflict" }));
+        }
+        let keep = json!({ "role": "admin", "is_active": true });
+        let sent = call(&state, Method::PUT, &uri, &cookie, Some(keep))
+            .await
+            .unwrap();
+        assert_eq!(sent.status, StatusCode::OK);
+    }
+
+    #[tokio::test]
+    async fn deactivating_a_user_ends_their_access() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        let (_me, cookie) = signed_in(&state.pool, "admin@x.com", Role::Admin, 3600)
+            .await
+            .unwrap();
+        let (viewer, viewer_cookie) = signed_in(&state.pool, "v@x.com", Role::Viewer, 3600)
+            .await
+            .unwrap();
+        let uri = format!("/api/v1/admin/users/{}", viewer.id);
+        let body = json!({ "role": "viewer", "is_active": false });
+        let sent = call(&state, Method::PUT, &uri, &cookie, Some(body))
+            .await
+            .unwrap();
+        assert_eq!(sent.status, StatusCode::OK);
+        assert_eq!(sent.body["is_active"], json!(false));
+
+        let me = call(&state, Method::GET, "/api/v1/auth/me", &viewer_cookie, None)
+            .await
+            .unwrap();
+        assert_eq!(me.status, StatusCode::UNAUTHORIZED);
+    }
+
+    #[tokio::test]
+    async fn updating_a_missing_user_is_not_found() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        let (_me, cookie) = signed_in(&state.pool, "admin@x.com", Role::Admin, 3600)
+            .await
+            .unwrap();
+        let body = json!({ "role": "viewer", "is_active": true });
+        let sent = call(
+            &state,
+            Method::PUT,
+            "/api/v1/admin/users/999",
+            &cookie,
+            Some(body),
+        )
+        .await
+        .unwrap();
+        assert_eq!(sent.status, StatusCode::NOT_FOUND);
+        assert_eq!(sent.body, json!({ "code": "not_found" }));
+    }
+}
