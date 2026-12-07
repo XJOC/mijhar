@@ -36,6 +36,7 @@ export function UnlinkAction({ userId, isSelf }: UnlinkActionProps) {
         key={unlink.isSuccess ? unlink.submittedAt : 0}
         label={t('users.unlink')}
         question={t('users.unlink_question')}
+        confirmLabel={t('users.unlink_confirm')}
         pending={unlink.isPending}
         error={unlink.error}
         onConfirm={() => unlink.mutate(undefined)}
