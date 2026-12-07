@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 
 import type { QueryResult, VisualConfig } from '../../../api/types';
 import { BarList } from './BarList';
-import { barLayout } from './barLayout';
+import { drawsBarList } from './barLayout';
 import { ChartCanvas } from './ChartCanvas';
 import { chartConfig } from './chartConfig';
 import { toChartData, type PlotType } from './chartData';
@@ -37,7 +37,7 @@ export function ResultChart({ result, visual, type, label }: ResultChartProps) {
   if (!built.ok) {
     return <ChartProblemView problem={built.problem} />;
   }
-  if (type === 'bar' && built.data.series.length === 1 && barLayout(built.data.labels) === 'list') {
+  if (drawsBarList(type, visual, result)) {
     return <BarList data={built.data} />;
   }
   return (

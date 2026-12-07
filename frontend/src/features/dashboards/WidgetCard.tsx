@@ -2,6 +2,7 @@ import { useMutation, type UseQueryResult } from '@tanstack/react-query';
 import { useId, type MouseEvent } from 'react';
 
 import type { FilterValues, Layout, QueryResult, Widget } from '../../api/types';
+import { drawsBarList } from './charts/barLayout';
 import { CardEmpty, CardError, CardRenderFailed, CardSkeleton, type CardActions } from './CardStates';
 import { ErrorBoundary } from './ErrorBoundary';
 import { exportWidgetCsv } from './exportCsv';
@@ -34,15 +35,10 @@ function cellFrame(layout: Layout, selected: boolean): string {
   return `outline-1 outline-seam ${selected ? 'shadow-[inset_0_0_0_1px_var(--color-accent)] max-sheet:shadow-none' : ''}`;
 }
 
-/** A single series of bars is drawn as a bar list, which shares the KPI's compact header. */
-function isBarList(widget: Widget): boolean {
-  return widget.chart_type === 'bar' && widget.visual_config.y.length === 1;
-}
-
 function CardBody({ widget, run, actions }: { widget: Widget; run: UseQueryResult<QueryResult>; actions: CardActions }) {
   const kind = widget.chart_type;
   if (run.isPending) {
-    return <CardSkeleton kind={kind} bars={isBarList(widget)} />;
+    return <CardSkeleton kind={kind} bars={drawsBarList(kind, widget.visual_config, undefined)} />;
   }
   if (run.isError) {
     return <CardError kind={kind} error={run.error} onRetry={() => void run.refetch()} actions={actions} />;
@@ -62,7 +58,8 @@ export function WidgetCard({ widget, layout, filters, actions, selected, onSelec
   const run = useWidgetRun(widget.id, filters);
   const exported = useMutation({ mutationFn: () => exportWidgetCsv(widget, filters) });
   const headingId = useId();
-  const compact = widget.chart_type === 'kpi' || isBarList(widget);
+  // A bar list shares the KPI's compact header.
+  const compact = widget.chart_type === 'kpi' || drawsBarList(widget.chart_type, widget.visual_config, run.data);
 
   // Buttons and links inside the cell keep their own meaning; a click anywhere else selects it.
   function selectFromCell(event: MouseEvent<HTMLElement>) {

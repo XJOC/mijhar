@@ -1,4 +1,6 @@
+import type { ChartType, QueryResult, VisualConfig } from '../../../api/types';
 import { t } from '../../../i18n';
+import { axisLabels } from './chartData';
 
 /** How one series of bars is drawn: a bar list (DESIGN.md, Bar list) or vertical columns on a canvas. */
 export type BarLayout = 'list' | 'columns';
@@ -26,4 +28,15 @@ export function barLayout(labels: string[]): BarLayout {
   }
   const known = labels.filter((label) => label !== t('value.null'));
   return known.length > 0 && known.every(isTime) ? 'columns' : 'list';
+}
+
+/**
+ * Whether a widget draws a bar list. Before its result arrives only the
+ * configuration is known, so a single series of bars is taken for a list.
+ */
+export function drawsBarList(type: ChartType, visual: VisualConfig, result: QueryResult | undefined): boolean {
+  if (type !== 'bar' || visual.y.length !== 1) {
+    return false;
+  }
+  return result === undefined || visual.x === null || barLayout(axisLabels(result, visual.x)) === 'list';
 }

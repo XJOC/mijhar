@@ -1,7 +1,8 @@
 import { expect, test } from 'vitest';
 
+import type { QueryResult } from '../../../api/types';
 import { t } from '../../../i18n';
-import { barLayout } from './barLayout';
+import { barLayout, drawsBarList } from './barLayout';
 
 function days(count: number): string[] {
   return Array.from({ length: count }, (_, index) => `2024-03-${String(index + 1).padStart(2, '0')}`);
@@ -41,4 +42,20 @@ test('a NULL label does not hide a time axis', () => {
 test('categories that only start like a date stay a list', () => {
   expect(barLayout(['2024-01 خطة', 'أخرى'])).toBe('list');
   expect(barLayout([t('value.null')])).toBe('list');
+});
+
+function byLabel(labels: string[]): QueryResult {
+  return { columns: ['x', 'n'], rows: labels.map((label, index) => [label, index]), truncated: false };
+}
+
+test('a widget draws a list only for one series of bars over categories', () => {
+  const one = { x: 'x', y: ['n'] };
+  expect(drawsBarList('bar', one, byLabel(['الرياض', 'جدة']))).toBe(true);
+  expect(drawsBarList('bar', one, byLabel(days(30)))).toBe(false);
+  expect(drawsBarList('bar', { x: 'x', y: ['n', 'n'] }, byLabel(['الرياض']))).toBe(false);
+  expect(drawsBarList('line', one, byLabel(['الرياض']))).toBe(false);
+});
+
+test('before the result arrives one series of bars is taken for a list', () => {
+  expect(drawsBarList('bar', { x: 'x', y: ['n'] }, undefined)).toBe(true);
 });
