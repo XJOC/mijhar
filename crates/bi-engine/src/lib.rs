@@ -2,6 +2,7 @@
 //! project databases. This crate knows nothing about HTTP.
 
 pub mod error;
+pub mod json;
 pub mod limits;
 pub mod template;
 

@@ -17,6 +17,20 @@ pub struct Limits {
     pub max_bytes: usize,
 }
 
+/// One cell, borrowed from the row being read, so no cell owns a `String`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Cell<'a> {
+    Null,
+    Int(i64),
+    UInt(u64),
+    /// Exact digits of a `DECIMAL`, such as `-12.50`; it never goes through
+    /// `f64`.
+    Decimal(&'a str),
+    Float(f64),
+    Text(&'a str),
+    Bool(bool),
+}
+
 /// A finished result, sent chunk by chunk as the response body.
 #[derive(Debug)]
 pub struct Output {
