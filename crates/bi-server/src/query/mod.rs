@@ -10,7 +10,7 @@ use std::convert::Infallible;
 use std::time::Duration;
 
 use axum::body::{Body, Bytes};
-use axum::http::header;
+use axum::http::{HeaderMap, HeaderName, HeaderValue, header};
 use axum::response::{IntoResponse, Response};
 use bi_engine::executor::{self, Execution, Format, Query};
 use bi_engine::limits::{Limits, Output};
@@ -97,6 +97,29 @@ pub fn json_response(chunks: Vec<Bytes>) -> Response {
         chunked_body(chunks),
     )
         .into_response()
+}
+
+const ROW_COUNT: HeaderName = HeaderName::from_static("x-row-count");
+const TRUNCATED: HeaderName = HeaderName::from_static("x-truncated");
+
+/// A CSV export under `disposition`. The file holds the data only; a cut
+/// export says so in `X-Truncated`, which the page reads because it
+/// downloads through `fetch`.
+pub fn csv_response(disposition: &str, output: Output) -> Result<Response, AppError> {
+    let disposition = HeaderValue::try_from(disposition)
+        .map_err(|_| AppError::Internal("export file name is not a header value"))?;
+    let mut headers = HeaderMap::new();
+    headers.insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_static("text/csv; charset=utf-8"),
+    );
+    headers.insert(header::CONTENT_DISPOSITION, disposition);
+    headers.insert(ROW_COUNT, HeaderValue::from(output.rows));
+    if output.truncated {
+        headers.insert(TRUNCATED, HeaderValue::from_static("true"));
+    }
+    let chunks = output.chunks.into_iter().map(Bytes::from).collect();
+    Ok((headers, chunked_body(chunks)).into_response())
 }
 
 /// Runs `SELECT 1` through the full query path, so a pass means the URL, the

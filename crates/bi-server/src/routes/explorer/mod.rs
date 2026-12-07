@@ -61,6 +61,38 @@ pub async fn rows(
     Ok(response)
 }
 
+/// The whole table with the same sort, search and filter as a page, cut at
+/// the project's limits. The file takes the table's name only after the
+/// engine found the table in the catalog.
+pub async fn export(
+    CurrentUser(user): CurrentUser,
+    State(state): State<AppState>,
+    PathParams((id, table)): PathParams<(i64, String)>,
+    QueryParams(params): QueryParams<TableParams>,
+) -> Result<Response, AppError> {
+    let source = browsable_source(&state, &user, id).await?;
+    let query = params.query(&table)?;
+    let execution = explorer::export(&state.sources, &state.limiter, &source, &query).await;
+    let run = run_context(&user, &source, QuerySource::Export);
+    let output = query::logged(&state, run, execution).await?;
+    query::csv_response(&disposition(&table), output)
+}
+
+/// RFC 6266 `filename*`: a table name may hold any character, so every byte
+/// outside `attr-char` is percent-encoded and the header stays ASCII.
+fn disposition(table: &str) -> String {
+    let mut value = String::from("attachment; filename*=UTF-8''");
+    for byte in table.bytes() {
+        if byte.is_ascii_alphanumeric() || b"!#$&+-.^_`|~".contains(&byte) {
+            value.push(char::from(byte));
+        } else {
+            value.push_str(&format!("%{byte:02X}"));
+        }
+    }
+    value.push_str(".csv");
+    value
+}
+
 fn run_context(user: &User, source: &ProjectSource, kind: QuerySource) -> RunContext {
     RunContext {
         user_id: user.id,

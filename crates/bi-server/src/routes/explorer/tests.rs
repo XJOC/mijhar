@@ -191,6 +191,54 @@ async fn malformed_parameters_are_invalid_input_and_not_run() {
     assert!(fixtures::query_logs(&state.pool).await.is_empty());
 }
 
+#[test]
+fn the_file_name_is_the_table_name_percent_encoded() {
+    assert_eq!(
+        super::disposition("orders"),
+        "attachment; filename*=UTF-8''orders.csv"
+    );
+    assert_eq!(
+        super::disposition("odd`name"),
+        "attachment; filename*=UTF-8''odd`name.csv"
+    );
+    assert_eq!(
+        super::disposition("a \"b\"/;عم"),
+        "attachment; filename*=UTF-8''a%20%22b%22%2F%3B%D8%B9%D9%85.csv"
+    );
+}
+
+#[tokio::test]
+async fn an_export_follows_the_same_checks_and_is_logged_as_export() {
+    let (_dir, state) = crate::test_support::state().await.unwrap();
+    let project = fixtures::project(&state.pool, "alpha", true).await;
+    let (viewer, viewer_cookie) = signed_in(&state.pool, "v@x.com", Role::Viewer, 3600)
+        .await
+        .unwrap();
+    grant(&state.pool, viewer.id, project.id, false).await;
+    let uri = format!("/api/v1/projects/{}/tables/orders/export.csv", project.id);
+    let sent = get(&state, &viewer_cookie, &uri).await;
+    assert_eq!(outcome(&sent), (StatusCode::FORBIDDEN, "forbidden"));
+    assert!(fixtures::query_logs(&state.pool).await.is_empty());
+
+    let (admin, admin_cookie) = signed_in(&state.pool, "a@x.com", Role::Admin, 3600)
+        .await
+        .unwrap();
+    let sent = get(&state, &admin_cookie, &format!("{uri}?sort_by=id")).await;
+    assert_eq!(
+        outcome(&sent),
+        (StatusCode::UNPROCESSABLE_ENTITY, "invalid_input")
+    );
+    let sent = get(&state, &admin_cookie, &format!("{uri}?page=1&per_page=50")).await;
+    assert_eq!(outcome(&sent), REACHED_THE_ENGINE);
+    let logs = fixtures::query_logs(&state.pool).await;
+    assert_eq!(
+        logs.iter()
+            .map(|log| (log.user_id, log.source.as_str()))
+            .collect::<Vec<_>>(),
+        [(Some(admin.id), "export")]
+    );
+}
+
 /// Needs `just test-db`.
 #[cfg(feature = "live-db")]
 mod live {
@@ -371,5 +419,69 @@ mod live {
         let sent = get(&state, &cookie, &rows_uri(project, "odd%60name", page)).await;
         assert_eq!(sent.status, StatusCode::OK);
         assert_eq!(sent.body["rows"], json!([[1], [2]]));
+    }
+
+    fn export_uri(project_id: i64, table: &str, query: &str) -> String {
+        format!("/api/v1/projects/{project_id}/tables/{table}/export.csv?{query}")
+    }
+
+    /// The query of the paging test, without paging: the file holds the
+    /// same four rows in the same order.
+    #[tokio::test]
+    async fn an_export_applies_the_same_sort_search_and_filter() {
+        let (_dir, state, cookie, project) = admin_on_live_db(5000).await;
+        let query = "sort_by=id&sort_dir=desc&search_col=note&search=order\
+                     &filter_col=customer_id&filter_val=1&page=2&per_page=3";
+        let uri = export_uri(project, "orders", query);
+        let (status, headers, body) = raw(&state, &cookie, &uri).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(headers["content-type"], "text/csv; charset=utf-8");
+        assert_eq!(
+            headers["content-disposition"],
+            "attachment; filename*=UTF-8''orders.csv"
+        );
+        assert_eq!(headers["x-row-count"], "4");
+        assert!(headers.get("x-truncated").is_none());
+        let expected = "\u{FEFF}id,customer_id,note\r\n90,1,order 90\r\n70,1,order 70\r\n\
+                        30,1,order 30\r\n10,1,order 10\r\n";
+        assert_eq!(String::from_utf8(body).unwrap(), expected);
+        let logs = fixtures::query_logs(&state.pool).await;
+        assert_eq!(
+            (
+                logs[0].source.as_str(),
+                logs[0].status.as_str(),
+                logs[0].row_count
+            ),
+            ("export", "ok", 4)
+        );
+    }
+
+    #[tokio::test]
+    async fn an_export_past_max_rows_is_cut_and_says_so() {
+        let (_dir, state, cookie, project) = admin_on_live_db(25).await;
+        let uri = export_uri(project, "orders", "sort_by=id&sort_dir=asc");
+        let (status, headers, body) = raw(&state, &cookie, &uri).await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(headers["x-truncated"], "true");
+        assert_eq!(headers["x-row-count"], "25");
+        assert!(body.starts_with(b"\xEF\xBB\xBFid,customer_id,note\r\n1,2,order 1\r\n"));
+        let text = String::from_utf8(body).unwrap();
+        assert_eq!(text.lines().count(), 26);
+        assert!(text.ends_with("25,6,50% off\r\n"));
+        let logs = fixtures::query_logs(&state.pool).await;
+        assert_eq!(
+            (logs[0].source.as_str(), logs[0].status.as_str()),
+            ("export", "truncated")
+        );
+    }
+
+    #[tokio::test]
+    async fn an_export_of_a_table_outside_the_catalog_is_not_found() {
+        let (_dir, state, cookie, project) = admin_on_live_db(5000).await;
+        let sent = get(&state, &cookie, &export_uri(project, "secret", "")).await;
+        assert_eq!(
+            outcome(&sent),
+            (StatusCode::NOT_FOUND, "explorer_unknown_table")
+        );
     }
 }
