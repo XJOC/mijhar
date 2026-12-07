@@ -386,7 +386,7 @@ Quiet and outlined: a button is a seam-bordered label until it is the one primar
 - **Shadow Strategy:** none (see Elevation & Depth). Selected cells show the inset accent ring.
 - **Border:** the 1px seam that the board's gap shows.
 - **Internal Padding:** 12px top, 14px elsewhere. Tables bleed to the cell edges.
-- **Header:** the card title, then muted freshness metadata, then the card actions at inline-end: view SQL, refresh, and CSV, as 26px icon buttons. On KPI and bar cells the actions fade in on hover, focus-within, or selection. On devices without hover, and at 760px and below, they always show.
+- **Header:** the card title, then muted freshness metadata, then the card actions at inline-end: view SQL, refresh, and CSV, as 26px icon buttons. On KPI and bar cells the actions fade in on hover, focus-within, or selection. On devices without hover, and at 760px and below, the actions collapse into one always-visible 26px "⋯" button (`aria-label` "إجراءات البطاقة", hit area 40px) that opens a menu with the same actions in the same order, one 44px row each with its icon and label, so the title keeps the cell's width (owner, PROJECT_PLAN 2.9).
 - **Four states:** every cell renders one of four states. *Loading* shows pulsing 12px skeleton bars that follow the card's shape (a 24px bar for a KPI value, a 170px block for a chart, and label-plus-bar rows at the bar list's 56px column and 16px bar height). *Empty* explains why and offers the next step ("لا توجد نتائج لهذه الفلاتر. جرّب فترة أطول أو مدينة أخرى." with "مسح الفلاتر" and "آخر 90 يوماً"). *Error* states the cause in Arabic, adds a muted label-small line at the start edge, "رمز الخطأ:" followed by the machine code in an LTR span (for example `query_timeout`), and offers "إعادة المحاولة" and "عرض الاستعلام". *Data* shows the content. Non-KPI cells hold a 290px minimum height in the first three states, so the board does not jump.
 
 ### KPI cell
@@ -394,6 +394,9 @@ The card title is in ink-2 at weight 500. Below it come the mono figure and its 
 
 ### Line chart
 The current period is a 2px accent line and the previous period a 1.5px prev line, both with non-scaling strokes. Gridlines use the grid colour, and the baseline uses the strong seam. A legend sits above the chart. Hovering shows a 1px strong-seam crosshair, a 9px accent dot, and a tooltip (raised panel, strong-seam border, 6px radius) with the date and both values in mono. The tooltip flips to the other side of the crosshair past 55% of the width. Y-axis labels use abbreviated Arabic units ("45 ألف").
+
+### Chart axes
+In every Chart.js chart (line, area, and vertical bars), x-axis labels stay horizontal and are never rotated. Labels that would overlap are skipped evenly. A category label wider than its slot is cut at its end with an ellipsis, and the tooltip shows it whole (owner, PROJECT_PLAN 2.9).
 
 ### Bar list
 Each horizontal bar row has a 56px label column, a 16px accent bar, and the value in mono at the bar's end. A footer below a seam line carries the total and freshness.
@@ -416,6 +419,13 @@ The SQL block uses the graphite ground inside a 6px seam-bordered frame. It is a
 ### Sample-data tag
 A 22px outlined tag (strong-seam border, 4px radius, 8px inline padding, label-small muted text) beside the page title reads "بيانات تجريبية" whenever the board shows demonstration data. The page foot repeats it in words ("البيانات المعروضة تجريبية") at inline-start, with the "بواسطة مجهر" credit at inline-end. The credit appears in both the sidebar foot and the page foot, and a white-label build keeps it.
 - **Mobile:** a menu button opens the tree as a drawer behind the scrim, and the drawer has its own close button.
+
+### Not built in v1
+The reference comp shows these, but v1 does not build them (owner, PROJECT_PLAN 2.9):
+- After v1: the ⌘K search trigger and the global "جديد" button in the top bar, and the segmented period control.
+- Not planned: the sample-data tag, because Mijhar ships no demonstration data; the inspector's "النتيجة" and "العرض" tabs and its "وقت التنفيذ" row, because the inspector already shows the query and a result preview and the API returns no execution time.
+
+The sections above still describe them, for when they are built.
 
 ## Do's and Don'ts
 
