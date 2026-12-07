@@ -26,6 +26,15 @@ pub struct DashboardFilter {
     pub allowed_values: Vec<String>,
 }
 
+/// `widgets.visual_config_json`: the columns on each axis. Colours and number
+/// formats join when the widget screen needs them.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct VisualConfig {
+    pub x: Option<String>,
+    pub y: Vec<String>,
+}
+
 pub(crate) fn encode<T: Serialize>(value: &T) -> Result<String, StoreError> {
     serde_json::to_string(value).map_err(StoreError::Json)
 }

@@ -8,3 +8,4 @@ pub mod permissions;
 pub mod projects;
 pub mod sessions;
 pub mod users;
+pub mod widgets;
