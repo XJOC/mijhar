@@ -4,7 +4,7 @@
 | --- | --- |
 | المرحلة | أدوات (خارج مراحل المنتج) |
 | الفرع | `track/check-rules` |
-| الـworktree | `/Users/omar/Desktop/OmarProjects/mijhar-wt/check-rules` |
+| الـworktree | `../mijhar-wt/check-rules` |
 | يعتمد على | لا شيء |
 
 ## الهدف

@@ -4,7 +4,7 @@
 | --- | --- |
 | المرحلة | 3 (الحارس) |
 | الفرع | `track/engine-guard` |
-| الـworktree | `/Users/omar/Desktop/OmarProjects/mijhar-wt/engine-guard` |
+| الـworktree | `../mijhar-wt/engine-guard` |
 | يعتمد على | `engine-template` (مدموج) |
 | يعمل بالتوازي مع | `engine-output` في الـcrate نفسه |
 

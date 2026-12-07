@@ -4,7 +4,7 @@
 | --- | --- |
 | المرحلة | 1 (اختبار الخطر) |
 | الفرع | `track/engine-template` |
-| الـworktree | `/Users/omar/Desktop/OmarProjects/mijhar-wt/engine-template` |
+| الـworktree | `../mijhar-wt/engine-template` |
 | يعتمد على | لا شيء |
 
 ## الهدف

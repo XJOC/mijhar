@@ -4,7 +4,7 @@
 | --- | --- |
 | المرحلة | 5 (هيكل الواجهة فقط) |
 | الفرع | `track/web-shell` |
-| الـworktree | `/Users/omar/Desktop/OmarProjects/mijhar-wt/web-shell` |
+| الـworktree | `../mijhar-wt/web-shell` |
 | يعتمد على | لا شيء. الخادم لم يبنِ مسارات الدخول بعد؛ الواجهة تلتزم بالأشكال المكتوبة في القسم 8 |
 
 ## الهدف

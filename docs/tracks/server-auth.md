@@ -4,7 +4,7 @@
 | --- | --- |
 | المرحلة | 2 (جزء `bi-server`) |
 | الفرع | `track/server-auth` |
-| الـworktree | `/Users/omar/Desktop/OmarProjects/mijhar-wt/server-auth` |
+| الـworktree | `../mijhar-wt/server-auth` |
 | يعتمد على | `store` (مدموج) |
 | يفتح الطريق لـ | مسار `server-admin` (مسارات الإدارة و`/workspace/tree`) |
 

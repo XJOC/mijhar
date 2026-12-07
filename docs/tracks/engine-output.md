@@ -4,7 +4,7 @@
 | --- | --- |
 | المرحلة | 3 (مخزن الإخراج والحدود وCSV) |
 | الفرع | `track/engine-output` |
-| الـworktree | `/Users/omar/Desktop/OmarProjects/mijhar-wt/engine-output` |
+| الـworktree | `../mijhar-wt/engine-output` |
 | يعتمد على | لا شيء |
 | يعمل بالتوازي مع | `engine-guard` في الـcrate نفسه |
 | يفتح الطريق لـ | مسار `engine-mysql` (`mysql/types.rs` و`session.rs` و`executor.rs`) |

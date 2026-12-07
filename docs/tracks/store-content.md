@@ -4,7 +4,7 @@
 | --- | --- |
 | المرحلة | 2 (تكملة `bi-store`) |
 | الفرع | `track/store-content` |
-| الـworktree | `/Users/omar/Desktop/OmarProjects/mijhar-wt/store-content` |
+| الـworktree | `../mijhar-wt/store-content` |
 | يعتمد على | `store` (مدموج) |
 | يفتح الطريق لـ | مسار `server-admin` ومسارات اللوحات |
 

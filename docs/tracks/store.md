@@ -4,7 +4,7 @@
 | --- | --- |
 | المرحلة | 2 (جزء `bi-store`) |
 | الفرع | `track/store` |
-| الـworktree | `/Users/omar/Desktop/OmarProjects/mijhar-wt/store` |
+| الـworktree | `../mijhar-wt/store` |
 | يعتمد على | لا شيء |
 | يفتح الطريق لـ | مسار `server-auth` (OIDC والجلسات و`rbac.rs` ومسارات الإدارة) |
 
