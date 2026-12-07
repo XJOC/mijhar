@@ -691,7 +691,7 @@ function strip(runs, timeout, lg, ring, edited) {
   });
   return s + '</svg>';
 }
-const legend = (tl, edited) => `<div class="legend">${edited ? `<span><i class="edit"></i>تعديل البطاقة ${when(edited)}</span>` : ''}<span><i></i>نجح</span><span><i class="down"></i>فشل</span><span><i class="warn"></i>مقطوع</span><span><i class="dash"></i>نصف المهلة ${m(secShort(tl / 2))} ث</span><span>الارتفاع: المدة حتى المهلة</span></div>`;
+const legend = (tl, edited) => `<div class="legend"><span><i></i>نجح</span><span><i class="down"></i>فشل</span><span><i class="warn"></i>مقطوع</span><span><i class="dash"></i>نصف المهلة ${m(secShort(tl / 2))} ث</span>${edited ? `<span><i class="edit"></i>تعديل البطاقة ${when(edited)}</span>` : ''}<span>الارتفاع: المدة حتى المهلة</span></div>`;
 // The card's last edit, when it falls between two runs of this strip.
 const edits = (c, runs) => (c && runs.length > 1 && c.edited > runs[0].t && c.edited < runs[runs.length - 1].t ? c.edited : 0);
 const ends = (runs) => (runs.length ? `<div class="ends"><span dir="rtl">${stamp(runs[0].t)}</span><span dir="rtl">${stamp(runs[runs.length - 1].t)}</span></div>` : '');
