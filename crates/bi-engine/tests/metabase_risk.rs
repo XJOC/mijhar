@@ -91,18 +91,21 @@ fn sensitive_fields(dir: &Path) -> Result<Vec<&'static str>, Box<dyn Error>> {
 fn reports_hand_made_export() {
     let report = analysis::analyze(&fixture_dir()).unwrap();
 
+    // Cards 1 to 8 use the older `type`/`native` shape, cards 9 to 14 the
+    // MBQL 5 `stages` shape.
     let expected = analysis::Report {
-        cards: 8,
-        sql: 6,
-        gui: 1,
-        unrecognized: 1,
+        cards: 14,
+        sql: 8,
+        sql_with_stages: 1,
+        gui: 2,
+        unrecognized: 3,
         rejected: BTreeMap::from([
             ("sql_unsupported", 1),
             ("template_nested_block", 1),
-            ("template_undefined_variable", 1),
+            ("template_undefined_variable", 2),
             ("template_variable_in_string", 1),
         ]),
-        field_filter_questions: 1,
+        field_filter_questions: 2,
         dashboards: 2,
         dashboard_filters: 3,
         mapped_filters: 2,
@@ -110,13 +113,14 @@ fn reports_hand_made_export() {
     assert_eq!(report, expected);
 
     let text = report.to_string();
-    assert!(text.contains("sql rejected: 4 of 6 (66.7%)"), "{text}");
+    assert!(text.contains("  sql with later stages: 1\n"), "{text}");
+    assert!(text.contains("sql rejected: 5 of 8 (62.5%)"), "{text}");
     assert!(
-        text.contains("  template_nested_block: 1 (16.7%)"),
+        text.contains("  template_nested_block: 1 (12.5%)"),
         "{text}"
     );
     assert!(
-        text.contains("  template_variable_in_string: 1 (16.7%)"),
+        text.contains("  template_undefined_variable: 2 (25.0%)"),
         "{text}"
     );
     assert!(

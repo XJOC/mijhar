@@ -24,5 +24,24 @@
   {"id": 7, "name": "unknown shape", "dataset_query": {}},
   {"id": 8, "name": "variable in a string", "dataset_query": {"type": "native", "native": {
     "query": "SELECT * FROM orders WHERE note LIKE '%{{word}}%'",
-    "template-tags": {"word": {"name": "word", "type": "text"}}}}}
+    "template-tags": {"word": {"name": "word", "type": "text"}}}}},
+  {"id": 9, "name": "mbql5 orders since", "dataset_query": {"lib/type": "mbql/query", "database": 1,
+    "stages": [{"lib/type": "mbql.stage/native",
+      "native": "SELECT status, count(*) FROM orders WHERE created_at >= {{since}} GROUP BY status",
+      "template-tags": {"since": {"id": "a1", "name": "since", "display-name": "Since",
+        "type": "date", "default": "vip-customer-9431"}}}]}},
+  {"id": 10, "name": "mbql5 field filter", "dataset_query": {"lib/type": "mbql/query", "database": 1,
+    "stages": [{"lib/type": "mbql.stage/native",
+      "native": "SELECT count(*) FROM orders WHERE {{created}}",
+      "template-tags": {"created": {"id": "a2", "name": "created", "display-name": "Created",
+        "type": "dimension", "dimension": ["field", {}, 7]}}}]}},
+  {"id": 11, "name": "mbql5 gui question", "dataset_query": {"lib/type": "mbql/query", "database": 1,
+    "stages": [{"lib/type": "mbql.stage/mbql", "source-table": 1}]}},
+  {"id": 12, "name": "mbql5 sql then builder", "dataset_query": {"lib/type": "mbql/query", "database": 1,
+    "stages": [{"lib/type": "mbql.stage/native", "native": "SELECT status, total FROM orders"},
+               {"lib/type": "mbql.stage/mbql", "aggregation": [["sum", {}, ["field", {}, "total"]]]}]}},
+  {"id": 13, "name": "mbql5 unknown stage", "dataset_query": {"database": 1,
+    "stages": [{"lib/type": "mbql.stage/other"}]}},
+  {"id": 14, "name": "mbql5 native stage without sql", "dataset_query": {"database": 1,
+    "stages": [{"lib/type": "mbql.stage/native"}]}}
 ]
