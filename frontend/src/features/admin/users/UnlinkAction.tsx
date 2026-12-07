@@ -28,8 +28,9 @@ export function UnlinkAction({ userId, isSelf }: UnlinkActionProps) {
       </Button>
     );
   }
+  // The question is long; a capped width keeps it from squeezing the other columns.
   return (
-    <>
+    <div className="flex max-w-xs flex-col items-start gap-1">
       <ConfirmAction
         // The row stays after a successful unlink; a new key closes the question.
         key={unlink.isSuccess ? unlink.submittedAt : 0}
@@ -40,6 +41,6 @@ export function UnlinkAction({ userId, isSelf }: UnlinkActionProps) {
         onConfirm={() => unlink.mutate(undefined)}
       />
       {unlink.isSuccess && <span className="text-xs text-positive">{t('users.unlinked')}</span>}
-    </>
+    </div>
   );
 }
