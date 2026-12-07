@@ -375,5 +375,13 @@
   "editor.note_not_run": "شغّل الاستعلام لترى البطاقة قبل الحفظ",
   "editor.note_dirty": "تغييرات غير محفوظة",
   "editor.note_saved": "محفوظة",
-  "editor.before_edit": "قبل آخر تعديل"
+  "editor.before_edit": "قبل آخر تعديل",
+  "editor.show_query": "عرض الاستعلام",
+  "editor.hide_query": "إخفاء الاستعلام",
+  "editor.lines.zero": "لا أسطر",
+  "editor.lines.one": "سطر واحد",
+  "editor.lines.two": "سطران",
+  "editor.lines.few": "{count} أسطر",
+  "editor.lines.many": "{count} سطراً",
+  "editor.lines.other": "{count} سطر"
 }
