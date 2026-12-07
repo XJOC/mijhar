@@ -141,10 +141,12 @@ pub struct Sent {
 
 /// Rows created straight through `bi-store`, for tests that need them in place.
 pub mod fixtures {
-    use bi_store::models::{Dashboard, Folder, Project};
+    use bi_store::json_fields::VisualConfig;
+    use bi_store::models::{ChartType, Dashboard, Folder, Project, Widget};
     use bi_store::repos::dashboards::{self, DashboardInput};
     use bi_store::repos::folders;
     use bi_store::repos::projects::{self, ProjectInput};
+    use bi_store::repos::widgets::{self, WidgetInput};
     use sqlx::SqlitePool;
 
     /// The name is the slug, and `env_url_key` is derived from it, so two
@@ -178,5 +180,25 @@ pub mod fixtures {
             filters: Vec::new(),
         };
         dashboards::create(pool, folder_id, &input).await.unwrap()
+    }
+
+    pub async fn widget(
+        pool: &SqlitePool,
+        dashboard_id: i64,
+        title: &str,
+        position: i64,
+    ) -> Widget {
+        let input = WidgetInput {
+            title: title.to_owned(),
+            chart_type: ChartType::Table,
+            sql_query: "SELECT 1".to_owned(),
+            visual_config: VisualConfig {
+                x: None,
+                y: Vec::new(),
+            },
+            position,
+            width: 2,
+        };
+        widgets::create(pool, dashboard_id, &input).await.unwrap()
     }
 }

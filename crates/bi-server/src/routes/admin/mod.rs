@@ -1,10 +1,12 @@
 //! `/admin/*`: every handler takes `AdminUser` first, so the admin check
 //! lives in that extractor and nowhere else.
 
+mod dashboards;
 mod folders;
 mod permissions;
 mod projects;
 mod users;
+mod widgets;
 
 use axum::Router;
 use axum::routing::{delete, get, post, put};
@@ -36,6 +38,16 @@ pub fn router() -> Router<AppState> {
             "/permissions/folders/{user_id}/{folder_id}",
             delete(permissions::revoke_folder),
         )
+        .route("/dashboards", post(dashboards::create))
+        .route(
+            "/dashboards/{id}",
+            put(dashboards::update).delete(dashboards::delete),
+        )
+        .route("/widgets", post(widgets::create))
+        .route(
+            "/widgets/{id}",
+            put(widgets::update).delete(widgets::delete),
+        )
 }
 
 #[cfg(test)]
@@ -66,6 +78,12 @@ mod tests {
         (Method::DELETE, "/api/v1/admin/permissions/projects/1/1"),
         (Method::POST, "/api/v1/admin/permissions/folders"),
         (Method::DELETE, "/api/v1/admin/permissions/folders/1/1"),
+        (Method::POST, "/api/v1/admin/dashboards"),
+        (Method::PUT, "/api/v1/admin/dashboards/1"),
+        (Method::DELETE, "/api/v1/admin/dashboards/1"),
+        (Method::POST, "/api/v1/admin/widgets"),
+        (Method::PUT, "/api/v1/admin/widgets/1"),
+        (Method::DELETE, "/api/v1/admin/widgets/1"),
     ];
 
     #[tokio::test]
