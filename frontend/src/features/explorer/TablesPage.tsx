@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router';
 
 import type { SchemaTable } from '../../api/types';
 import { EmptyState } from '../../components/EmptyState';
+import { NotFound } from '../../components/ErrorState';
 import { inputClass } from '../../components/form';
 import { Skeleton } from '../../components/Skeleton';
 import { bodyCellClass, bodyRowClass, headCellClass, tableFrameClass } from '../../components/tableStyles';
@@ -68,7 +69,7 @@ export function TablesPage() {
   const schema = useSchema(projectId ?? 0, projectId !== null);
 
   if (projectId === null) {
-    return <EmptyState message={t('page.not_found')} />;
+    return <NotFound message={t('page.not_found')} />;
   }
   return (
     <div className="flex flex-col gap-4">

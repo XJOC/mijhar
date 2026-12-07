@@ -1,7 +1,9 @@
+import { Link } from 'react-router';
+
 import { ApiError } from '../api/client';
 import { canRetry, errorMessage } from '../api/errors';
 import { t } from '../i18n';
-import { Button } from './Button';
+import { Button, buttonClass } from './Button';
 
 interface ErrorStateProps {
   error: unknown;
@@ -20,6 +22,27 @@ export function ErrorCode({ error }: { error: unknown }) {
   );
 }
 
+/** The way out when what was asked for is not there, where a retry would get the same answer. */
+function HomeLink() {
+  return (
+    <div>
+      <Link to="/" className={`${buttonClass()} no-underline`}>
+        {t('action.home')}
+      </Link>
+    </div>
+  );
+}
+
+/** A page or a thing that does not exist, with the way back home. */
+export function NotFound({ message }: { message: string }) {
+  return (
+    <div className="flex flex-col gap-3 py-6">
+      <p className="text-control text-ink-2 text-pretty">{message}</p>
+      <HomeLink />
+    </div>
+  );
+}
+
 export function ErrorState({ error, onRetry }: ErrorStateProps) {
   return (
     <div role="alert" className="flex flex-col gap-3 py-4">
@@ -27,6 +50,7 @@ export function ErrorState({ error, onRetry }: ErrorStateProps) {
         {errorMessage(error)}
         <ErrorCode error={error} />
       </p>
+      {error instanceof ApiError && error.status === 404 && <HomeLink />}
       {canRetry(error) && (
         <div>
           <Button onClick={onRetry}>{t('action.retry')}</Button>

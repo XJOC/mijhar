@@ -1,6 +1,6 @@
 import { useParams } from 'react-router';
 
-import { EmptyState } from '../../components/EmptyState';
+import { NotFound } from '../../components/ErrorState';
 import { Skeleton } from '../../components/Skeleton';
 import { t } from '../../i18n';
 import { ExplorerQueryView, UnknownTable } from './ExplorerQueryView';
@@ -14,7 +14,7 @@ export function TablePage() {
   const schema = useSchema(projectId ?? 0, projectId !== null);
 
   if (projectId === null || name === '') {
-    return <EmptyState message={t('page.not_found')} />;
+    return <NotFound message={t('page.not_found')} />;
   }
   return (
     <ExplorerQueryView query={schema} projectId={projectId} loading={<Skeleton lines={10} />}>

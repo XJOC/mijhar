@@ -3,6 +3,7 @@ import { useParams, useSearchParams } from 'react-router';
 
 import type { DashboardView, FilterValues } from '../../api/types';
 import { EmptyState } from '../../components/EmptyState';
+import { NotFound } from '../../components/ErrorState';
 import { QueryView } from '../../components/QueryView';
 import { Skeleton } from '../../components/Skeleton';
 import { t } from '../../i18n';
@@ -106,7 +107,7 @@ export function DashboardScreen() {
           {() => null}
         </QueryView>
       ) : (
-        <EmptyState message={t('page.not_found')} />
+        <NotFound message={t('page.not_found')} />
       )}
     </PagePadding>
   );

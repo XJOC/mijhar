@@ -3,6 +3,7 @@
   "theme.to_light": "التبديل إلى الوضع الفاتح",
   "theme.to_dark": "التبديل إلى الوضع الداكن",
   "action.retry": "إعادة المحاولة",
+  "action.home": "العودة إلى الرئيسية",
   "state.loading": "جارٍ التحميل",
   "auth.login": "الدخول",
   "auth.logout": "الخروج",
