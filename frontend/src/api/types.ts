@@ -207,6 +207,29 @@ export interface DashboardUpdate {
   filters: DashboardFilter[];
 }
 
+/** PUT /admin/widgets/:id. A widget does not move to another dashboard. */
+export interface WidgetUpdate {
+  title: string;
+  chart_type: ChartType;
+  sql_query: string;
+  visual_config: VisualConfig;
+  position: number;
+  /** 1 to 4: the grid has four columns. */
+  width: number;
+}
+
+/** POST /admin/widgets. The reply is a `Widget` with its `sql_query`. */
+export interface NewWidget extends WidgetUpdate {
+  dashboard_id: number;
+}
+
+/** POST /projects/:id/preview-sql. `values` has the shape of `filters` in a run body. The reply is a `QueryResult`. */
+export interface PreviewSqlBody {
+  sql: string;
+  filters: DashboardFilter[];
+  values: FilterValues;
+}
+
 /** Filter values by name, always strings. An absent filter or an empty list means "no value". */
 export type FilterValues = Record<string, string[]>;
 
