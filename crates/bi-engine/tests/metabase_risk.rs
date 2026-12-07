@@ -12,14 +12,15 @@ fn reports_hand_made_export() {
     let report = analysis::analyze(&dir).unwrap();
 
     let expected = analysis::Report {
-        cards: 7,
-        sql: 5,
+        cards: 8,
+        sql: 6,
         gui: 1,
         unrecognized: 1,
         rejected: BTreeMap::from([
             ("sql_unsupported", 1),
             ("template_nested_block", 1),
             ("template_undefined_variable", 1),
+            ("template_variable_in_string", 1),
         ]),
         field_filter_questions: 1,
         dashboards: 2,
@@ -29,9 +30,13 @@ fn reports_hand_made_export() {
     assert_eq!(report, expected);
 
     let text = report.to_string();
-    assert!(text.contains("sql rejected: 3 of 5 (60.0%)"), "{text}");
+    assert!(text.contains("sql rejected: 4 of 6 (66.7%)"), "{text}");
     assert!(
-        text.contains("  template_nested_block: 1 (20.0%)"),
+        text.contains("  template_nested_block: 1 (16.7%)"),
+        "{text}"
+    );
+    assert!(
+        text.contains("  template_variable_in_string: 1 (16.7%)"),
         "{text}"
     );
     assert!(
