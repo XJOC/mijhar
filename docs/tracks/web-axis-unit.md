@@ -34,9 +34,9 @@
 * كاشف Impeccable: `.claude/skills/impeccable/scripts/impeccable detect --json frontend/src` بلا نتائج.
 * **تحقق بصري:**
   * **الإعداد:**
-    * قاعدة MySQL من `scripts/test-db.compose.yml` باسم compose `mijhar-axisunit-db` ومنفذ 33261.
-    * الخادم: `cargo run -p bi-server --features dev-login` على `BIND_ADDR=127.0.0.1:8101`، مع `PUBLIC_URL=http://web-axis-unit.localhost:5191`.
-    * الواجهة: `DEV_API_PROXY=http://127.0.0.1:8101 npx vite --host 127.0.0.1 --port 5191`.
+    * قاعدة MySQL من `scripts/test-db.compose.yml` باسم compose `mijhar-axisunit-db` ومنفذ 33271.
+    * الخادم: `cargo run -p bi-server --features dev-login` على `BIND_ADDR=127.0.0.1:8102`، مع `PUBLIC_URL=http://web-axis-unit.localhost:5192`.
+    * الواجهة: `DEV_API_PROXY=http://127.0.0.1:8102 npx vite --host 127.0.0.1 --port 5192`.
   * **الصور:** قبل وبعد بالمقاس 1440x900 بالوضع الداكن، لرسم أعمدة أكبر قيمه نحو ألف، ولرسم خطي بالآلاف.
   * **المكان:** `docs/reports/web-axis-unit/`، بصيغة PNG.
 * **قاعدة القرص (AGENTS.md و-10):** مسار واجهة، فيبني الخادم في المجلد المشترك `CARGO_TARGET_DIR="$PWD/../target"`. بعد الدمج أوقف الخادمين واحذف حاويات Docker التي أنشأتها.
