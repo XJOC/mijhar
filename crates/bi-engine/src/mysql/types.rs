@@ -7,7 +7,8 @@
 //! `serde_json::Value` on another `sqlx` version. Where this file differs:
 //! DECIMAL keeps its exact text instead of going through a number type,
 //! TIMESTAMP is read like DATETIME without a zone, JSON is written as its
-//! text, and BIT is always a number because `sqlx` does not expose its width.
+//! text, BIT is always a number because `sqlx` does not expose its width, and
+//! a stored date with no calendar day is written as text instead of failing.
 
 use std::borrow::Cow;
 use std::fmt::{self, Write as _};
@@ -74,8 +75,15 @@ pub(crate) fn with_cell<R>(
         // Printed from the f32 so 0.1 stays 0.1, not 0.10000000149011612.
         Kind::Float => Cell::Decimal(scratch.format(format_args!("{}", decode::<f32>(value)?))?),
         Kind::Double => Cell::Float(decode(value)?),
-        Kind::Date => Cell::Text(scratch.date(decode(value)?)?),
-        Kind::DateTime => Cell::Text(scratch.datetime(decode(value)?)?),
+        // `decode` is not used for the first try: it logs every failure.
+        Kind::Date => match <NaiveDate as Decode<MySql>>::decode(value.clone()) {
+            Ok(d) => Cell::Text(scratch.date(d)?),
+            Err(_) => invalid_date(decode(value)?, false, &mut scratch)?,
+        },
+        Kind::DateTime => match <NaiveDateTime as Decode<MySql>>::decode(value.clone()) {
+            Ok(dt) => Cell::Text(scratch.datetime(dt)?),
+            Err(_) => invalid_date(decode(value)?, true, &mut scratch)?,
+        },
         Kind::Time => Cell::Text(scratch.time(&decode(value)?)?),
         Kind::Text => {
             // Binary strings that are not UTF-8 are the one case that copies.
@@ -96,6 +104,53 @@ fn decode<'r, T: Decode<'r, MySql>>(value: MySqlValueRef<'r>) -> Result<T, Engin
         );
         EngineError::ColumnUnreadable
     })
+}
+
+/// A date `chrono` refused, such as `2024-00-10`, which MySQL stores when
+/// NO_ZERO_IN_DATE is off. Failing the whole query for one cell helps no one,
+/// so it is written as MySQL prints it. An all-zero date is NULL, as `sqlx`
+/// already treats it over the binary protocol.
+fn invalid_date<'c>(
+    raw: &'c [u8],
+    with_time: bool,
+    scratch: &'c mut Scratch,
+) -> Result<Cell<'c>, EngineError> {
+    match raw {
+        // The text protocol sends digits; the binary one starts with a length
+        // byte (4, 7 or 11), never an ASCII digit.
+        [first, ..] if first.is_ascii_digit() => {
+            let text = std::str::from_utf8(raw).map_err(|_| EngineError::ColumnUnreadable)?;
+            if text.bytes().all(|b| b == b'0' || !b.is_ascii_digit()) {
+                Ok(Cell::Null)
+            } else {
+                Ok(Cell::Text(text))
+            }
+        }
+        [_len, y0, y1, month, day, time @ ..] => {
+            let year = u16::from_le_bytes([*y0, *y1]);
+            let text = match (with_time, time) {
+                (false, _) => scratch.format(format_args!("{year:04}-{month:02}-{day:02}")),
+                (true, [h, m, s, micros @ ..]) => {
+                    let micros = match micros {
+                        [a, b, c, d] => u32::from_le_bytes([*a, *b, *c, *d]),
+                        _ => 0,
+                    };
+                    if micros == 0 {
+                        scratch.format(format_args!(
+                            "{year:04}-{month:02}-{day:02} {h:02}:{m:02}:{s:02}"
+                        ))
+                    } else {
+                        scratch.format(format_args!(
+                            "{year:04}-{month:02}-{day:02} {h:02}:{m:02}:{s:02}.{micros:06}"
+                        ))
+                    }
+                }
+                (true, _) => scratch.format(format_args!("{year:04}-{month:02}-{day:02} 00:00:00")),
+            };
+            Ok(Cell::Text(text?))
+        }
+        _ => Err(EngineError::ColumnUnreadable),
+    }
 }
 
 /// Stack room for one formatted value. The longest is an f32 such as 1e-45,
@@ -209,6 +264,59 @@ mod tests {
         );
     }
 
+    #[test]
+    fn an_invalid_binary_date_prints_its_parts() {
+        let mut s = Scratch::default();
+        // Length byte, year 2024 little-endian, month, day.
+        let date = [4, 0xe8, 0x07, 0, 10];
+        assert_eq!(
+            invalid_date(&date, false, &mut s),
+            Ok(Cell::Text("2024-00-10"))
+        );
+        let datetime = [7, 0xe8, 0x07, 2, 30, 7, 8, 9];
+        assert_eq!(
+            invalid_date(&datetime, true, &mut s),
+            Ok(Cell::Text("2024-02-30 07:08:09"))
+        );
+        let micros = [11, 0xe8, 0x07, 2, 30, 7, 8, 9, 120, 0, 0, 0];
+        assert_eq!(
+            invalid_date(&micros, true, &mut s),
+            Ok(Cell::Text("2024-02-30 07:08:09.000120"))
+        );
+        let midnight = [4, 0xe8, 0x07, 0, 10];
+        assert_eq!(
+            invalid_date(&midnight, true, &mut s),
+            Ok(Cell::Text("2024-00-10 00:00:00"))
+        );
+    }
+
+    #[test]
+    fn an_invalid_text_date_is_kept_as_sent() {
+        let mut s = Scratch::default();
+        assert_eq!(
+            invalid_date(b"2024-00-10 07:08:09", true, &mut s),
+            Ok(Cell::Text("2024-00-10 07:08:09"))
+        );
+        assert_eq!(invalid_date(b"0000-00-00", false, &mut s), Ok(Cell::Null));
+        assert_eq!(
+            invalid_date(b"0000-00-00 00:00:00.000", true, &mut s),
+            Ok(Cell::Null)
+        );
+    }
+
+    #[test]
+    fn a_malformed_date_is_still_an_error() {
+        let mut s = Scratch::default();
+        assert_eq!(
+            invalid_date(&[1, 2], false, &mut s),
+            Err(EngineError::ColumnUnreadable)
+        );
+        assert_eq!(
+            invalid_date(&[], false, &mut s),
+            Err(EngineError::ColumnUnreadable)
+        );
+    }
+
     #[cfg(feature = "live-db")]
     mod live {
         use std::time::Duration;
@@ -295,6 +403,32 @@ mod tests {
             let expected = r#"[[0.1,"-838:59:59","12:00:00.500000"]]"#;
             assert_eq!(rows_json(&binary_rows(sql).await), expected);
             assert_eq!(rows_json(&text_rows(sql).await), expected);
+        }
+
+        /// Dates a server without NO_ZERO_IN_DATE accepts. CAST gives the
+        /// same DATE and DATETIME column types a stored value would, and the
+        /// `reader` user cannot create a table.
+        #[tokio::test]
+        async fn an_invalid_date_is_written_as_the_server_sent_it() {
+            let sql = "SELECT CAST('2024-00-10' AS DATE), \
+                       CAST('2024-00-10 07:08:09' AS DATETIME), \
+                       CAST('0000-00-00' AS DATE), CAST('0000-00-00 00:00:00' AS DATETIME), \
+                       CAST('2024-02-29' AS DATE)";
+            let expected = r#"[["2024-00-10","2024-00-10 07:08:09",null,null,"2024-02-29"]]"#;
+            let mut c = conn().await;
+            sqlx::raw_sql("SET SESSION sql_mode = ''")
+                .execute(&mut *c)
+                .await
+                .unwrap();
+            let binary: Vec<MySqlRow> =
+                sqlx::query(sql).fetch(&mut *c).try_collect().await.unwrap();
+            assert_eq!(rows_json(&binary), expected);
+            let text: Vec<MySqlRow> = sqlx::raw_sql(sql)
+                .fetch(&mut *c)
+                .try_collect()
+                .await
+                .unwrap();
+            assert_eq!(rows_json(&text), expected);
         }
 
         #[tokio::test]
