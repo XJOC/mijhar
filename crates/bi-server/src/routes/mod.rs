@@ -1,16 +1,26 @@
 mod health;
 
 use axum::Router;
+use axum::middleware;
 use axum::routing::get;
 
+use crate::auth;
 use crate::state::AppState;
 
 pub fn router(state: AppState) -> Router {
-    Router::new().nest("/api/v1", api_v1()).with_state(state)
+    Router::new()
+        .nest("/api/v1", api_v1(&state))
+        .with_state(state)
 }
 
-fn api_v1() -> Router<AppState> {
-    Router::new().route("/health", get(health::health))
+fn api_v1(state: &AppState) -> Router<AppState> {
+    Router::new()
+        .route("/health", get(health::health))
+        .nest("/auth", auth::router())
+        .layer(middleware::from_fn_with_state(
+            state.clone(),
+            auth::require_same_origin,
+        ))
 }
 
 #[cfg(test)]

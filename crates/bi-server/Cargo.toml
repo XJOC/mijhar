@@ -10,7 +10,9 @@ path = "src/main.rs"
 
 [dependencies]
 axum.workspace = true
+axum-extra.workspace = true
 bi-store = { path = "../bi-store" }
+getrandom.workspace = true
 openidconnect.workspace = true
 reqwest.workspace = true
 serde.workspace = true

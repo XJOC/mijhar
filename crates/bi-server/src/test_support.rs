@@ -2,8 +2,16 @@
 
 use std::error::Error;
 use std::sync::Arc;
+use std::time::Duration;
 
+use axum::body::{Body, to_bytes};
+use axum::http::{Request, StatusCode, header};
+use bi_store::models::{Role, User};
+use bi_store::repos::{sessions, users};
+use sqlx::SqlitePool;
+use sqlx::types::chrono::Utc;
 use tempfile::TempDir;
+use tower::ServiceExt;
 
 use crate::config::Config;
 use crate::state::AppState;
@@ -32,4 +40,58 @@ pub async fn state() -> TestResult<(TempDir, AppState)> {
         config: Arc::new(config),
     };
     Ok((dir, state))
+}
+
+/// A user with a session that expires `ttl_secs` from now (negative means
+/// already expired). Returns the user and the `Cookie` header value.
+pub async fn signed_in(
+    pool: &SqlitePool,
+    email: &str,
+    role: Role,
+    ttl_secs: i64,
+) -> TestResult<(User, String)> {
+    let user = users::create(pool, email, "Test", role).await?;
+    let id = format!("test-session-{}", user.id);
+    let now = Utc::now().naive_utc();
+    let delta = Duration::from_secs(ttl_secs.unsigned_abs());
+    let expires_at = if ttl_secs < 0 {
+        now - delta
+    } else {
+        now + delta
+    };
+    sessions::create(pool, &id, user.id, expires_at).await?;
+    Ok((user, format!("mijhar_session={id}")))
+}
+
+/// Sends `request` through the full router and returns the status, the
+/// `Set-Cookie` headers and the body parsed as JSON (`Null` when empty).
+pub async fn send(state: &AppState, request: Request<Body>) -> TestResult<Sent> {
+    let response = crate::routes::router(state.clone())
+        .oneshot(request)
+        .await?;
+    let status = response.status();
+    let set_cookies = response
+        .headers()
+        .get_all(header::SET_COOKIE)
+        .iter()
+        .map(|value| value.to_str().map(str::to_owned))
+        .collect::<Result<_, _>>()?;
+    let bytes = to_bytes(response.into_body(), 64 * 1024).await?;
+    let body = if bytes.is_empty() {
+        serde_json::Value::Null
+    } else {
+        serde_json::from_slice(&bytes)?
+    };
+    Ok(Sent {
+        status,
+        set_cookies,
+        body,
+    })
+}
+
+#[derive(Debug)]
+pub struct Sent {
+    pub status: StatusCode,
+    pub set_cookies: Vec<String>,
+    pub body: serde_json::Value,
 }

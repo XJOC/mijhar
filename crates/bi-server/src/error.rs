@@ -15,6 +15,9 @@ pub enum AppError {
     Forbidden,
     #[error(transparent)]
     Store(#[from] StoreError),
+    /// A failure that is ours, not the client's. The text goes to the log.
+    #[error("{0}")]
+    Internal(&'static str),
 }
 
 #[derive(Debug, Serialize)]
@@ -37,6 +40,7 @@ impl AppError {
                 };
                 (status, err.code())
             }
+            Self::Internal(_) => (StatusCode::INTERNAL_SERVER_ERROR, "internal"),
         }
     }
 }
