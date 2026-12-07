@@ -3,6 +3,7 @@
 
 pub mod csv;
 pub mod error;
+pub mod executor;
 pub mod guard;
 pub mod json;
 pub mod limits;

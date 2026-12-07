@@ -1,0 +1,124 @@
+//! Reads one query's rows from MySQL or MariaDB one at a time, each cell
+//! written straight into the output. A connection goes back to the pool only
+//! after a complete read; anything else may leave rows or a running statement
+//! behind, so it is closed.
+
+use std::time::Duration;
+
+use futures_util::TryStreamExt;
+use sqlx::mysql::{MySqlArguments, MySqlPool};
+use sqlx::pool::PoolConnection;
+use sqlx::{Arguments, AssertSqlSafe, Column, Executor, MySql, Row, SqlSafeStr, Statement};
+use tokio::time::{Instant, timeout, timeout_at};
+
+use crate::EngineError;
+use crate::executor::{Format, Writer};
+use crate::limits::{Limits, Output};
+use crate::mysql::{session, types};
+use crate::template::{BindValue, Rendered};
+
+/// How long a close may take before the socket is simply dropped, so a dead
+/// network cannot hold the request.
+const CLOSE_WAIT: Duration = Duration::from_secs(1);
+
+pub(crate) async fn read(
+    pool: &MySqlPool,
+    rendered: &Rendered,
+    limits: Limits,
+    format: Format,
+    deadline: Instant,
+) -> Result<Output, EngineError> {
+    let mut conn = match timeout_at(deadline, pool.acquire()).await {
+        Ok(Ok(conn)) => conn,
+        Ok(Err(error)) => return Err(unavailable(&error)),
+        Err(_) => return Err(EngineError::SourceUnavailable),
+    };
+    let result = timeout_at(deadline, read_rows(&mut conn, rendered, limits, format))
+        .await
+        .unwrap_or(Err(EngineError::QueryTimeout));
+    if !matches!(&result, Ok(output) if !output.truncated) {
+        // Not awaited past CLOSE_WAIT; dropping the future drops the socket.
+        let _ = timeout(CLOSE_WAIT, conn.close()).await;
+    }
+    result
+}
+
+async fn read_rows(
+    conn: &mut PoolConnection<MySql>,
+    rendered: &Rendered,
+    limits: Limits,
+    format: Format,
+) -> Result<Output, EngineError> {
+    // Preparing first gives the column names even when no row comes back.
+    // The statement stays in the connection's cache, so running it does not
+    // prepare it again.
+    let sql = AssertSqlSafe(rendered.sql.as_str()).into_sql_str();
+    let statement = conn.prepare(sql).await.map_err(|e| query_error(&e))?;
+    let names = statement.columns().iter().map(|column| column.name());
+    let mut writer = Writer::new(format, limits, names)?;
+    let mut rows = statement
+        .query_with(arguments(&rendered.binds)?)
+        .fetch(&mut **conn);
+    while let Some(row) = rows.try_next().await.map_err(|e| query_error(&e))? {
+        if !writer.begin_row() {
+            break;
+        }
+        for i in 0..row.len() {
+            let value = row
+                .try_get_raw(i)
+                .map_err(|_| EngineError::ColumnUnreadable)?;
+            types::with_cell(value, |cell| writer.cell(cell))?;
+        }
+        if !writer.end_row() {
+            break;
+        }
+    }
+    Ok(writer.finish())
+}
+
+fn arguments(binds: &[BindValue]) -> Result<MySqlArguments, EngineError> {
+    let mut args = MySqlArguments::default();
+    for bind in binds {
+        let added = match bind {
+            BindValue::Text(v) | BindValue::Date(v) => args.add(v.as_str()),
+            BindValue::Int(v) => args.add(*v),
+            BindValue::Float(v) => args.add(*v),
+        };
+        added.map_err(|_| EngineError::QueryFailed)?;
+    }
+    Ok(args)
+}
+
+/// The server's message often quotes the SQL, so only its error number is
+/// logged.
+fn query_error(error: &sqlx::Error) -> EngineError {
+    if session::is_timeout(error) {
+        return EngineError::QueryTimeout;
+    }
+    match error
+        .as_database_error()
+        .and_then(|db| db.try_downcast_ref::<sqlx::mysql::MySqlDatabaseError>())
+    {
+        Some(db) => {
+            tracing::info!(error_number = db.number(), "database refused the query");
+            EngineError::QueryFailed
+        }
+        None => unavailable(error),
+    }
+}
+
+/// Connection failures. The `sqlx` message may hold the host or user, so only
+/// its kind is logged.
+fn unavailable(error: &sqlx::Error) -> EngineError {
+    let kind = match error {
+        sqlx::Error::Io(_) => "io",
+        sqlx::Error::Tls(_) => "tls",
+        sqlx::Error::Protocol(_) => "protocol",
+        sqlx::Error::PoolTimedOut => "pool_timed_out",
+        sqlx::Error::PoolClosed => "pool_closed",
+        sqlx::Error::Database(_) => "refused",
+        _ => "other",
+    };
+    tracing::warn!(kind, "project database is unavailable");
+    EngineError::SourceUnavailable
+}

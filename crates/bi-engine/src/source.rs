@@ -8,10 +8,13 @@ use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
 use sqlx::mysql::MySqlPool;
+use tokio::time::Instant;
 
 use crate::EngineError;
-use crate::limits::Limits;
-use crate::mysql::session;
+use crate::executor::Format;
+use crate::limits::{Limits, Output};
+use crate::mysql::{self, session};
+use crate::template::Rendered;
 
 /// Engines a project can use. A variant is added when its engine is built.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -52,6 +55,20 @@ pub(crate) enum Pool {
 }
 
 impl Pool {
+    /// Runs the rendered query and writes its rows in `format`. Stops at
+    /// `deadline` even if the server has not stopped the query.
+    pub(crate) async fn read(
+        &self,
+        rendered: &Rendered,
+        limits: Limits,
+        format: Format,
+        deadline: Instant,
+    ) -> Result<Output, EngineError> {
+        match self {
+            Self::MySql(pool) => mysql::read::read(pool, rendered, limits, format, deadline).await,
+        }
+    }
+
     async fn close(&self) {
         match self {
             Self::MySql(pool) => pool.close().await,
