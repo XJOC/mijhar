@@ -29,14 +29,14 @@
 6. **آخر تسمية على المحور الأفقي:** العيب زال، ولم أغيّر `chartConfig.ts`. التفاصيل في التحقق البصري.
 
 ## بوابة الجودة (البند د)
-`just check` كاملاً بعد `git merge main` (حتى `aefc548`)، خرج بالرمز 0:
+`just check` كاملاً بعد آخر `git merge main` (حتى `099b4d2`)، خرج بالرمز 0. أول محاولة `--ff-only` رُفضت لأن `main` تقدّم، فدمجت وأعدت الفحص:
 * `cargo fmt --all -- --check`: نجح.
 * `cargo clippy --workspace --all-targets -- -D warnings`: نجح بلا تحذير.
-* `cargo test --workspace`: 370 نجح، 0 فشل، 0 متجاهل.
+* `cargo test --workspace`: 369 نجح، 0 فشل.
 * `check-rules` و`check-rules --self-test`: OK.
 * `npm run typecheck`: نجح.
 * `npm run lint`: نجح (`--max-warnings 0`).
-* `npm test` (vitest): 27 ملفاً، 170 اختباراً، كلها نجحت.
+* `npm test` (vitest): 176 اختباراً، كلها نجحت.
 * `npm run build`: نجح.
 * `just mem` لم يُشغَّل: المسار لا يمس مسار الاستعلام في الخادم.
 
