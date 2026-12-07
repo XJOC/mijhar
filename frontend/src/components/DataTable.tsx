@@ -263,11 +263,25 @@ function TableRows({ result, numeric, kinds, first, last, rowRef, renderCell }: 
   ));
 }
 
+type Box = Pick<HTMLElement, 'offsetHeight'>;
+
 // The sticky header covers the top of the scroll area, so rows start below it.
-function measureView(view: HTMLElement, head: HTMLElement | null, row: HTMLElement | null): Viewport {
+export function measureView(view: Pick<HTMLElement, 'scrollTop' | 'clientHeight'>, head: Box | null, row: Box | null): Viewport {
   const headHeight = head?.offsetHeight ?? FIRST_GUESS_HEAD;
   const rowHeight = row?.offsetHeight ?? FIRST_GUESS.rowHeight;
   return { offset: view.scrollTop - headHeight, height: view.clientHeight, rowHeight };
+}
+
+/**
+ * Calls `measure` now and again whenever `view` changes size. A table laid out
+ * in a hidden tab measures zero and draws no rows; when the tab opens, the
+ * view's new size measures it again.
+ */
+export function watchSize(view: Element, measure: () => void): () => void {
+  measure();
+  const observer = new ResizeObserver(() => measure());
+  observer.observe(view);
+  return () => observer.disconnect();
 }
 
 /** A query result as a table that draws only the rows in view, so 5,000 rows cost what 30 do. */
@@ -295,9 +309,10 @@ export function DataTable({
   // measured before the first paint so its lower rows are not blank until a scroll.
   useLayoutEffect(() => {
     const view = viewRef.current;
-    if (view !== null) {
-      setViewport(measureView(view, headRef.current, rowRef.current));
+    if (view === null) {
+      return undefined;
     }
+    return watchSize(view, () => setViewport(measureView(view, headRef.current, rowRef.current)));
   }, [result]);
 
   if (result.rows.length === 0) {

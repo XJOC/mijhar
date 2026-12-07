@@ -1,8 +1,9 @@
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 
 import { t } from '../i18n';
-import { DataTable } from './DataTable';
+import { DataTable, measureView, watchSize } from './DataTable';
+import { rowWindow, type Viewport } from './DataTableWindow';
 
 const noRows = { columns: ['id', 'note'], rows: [], truncated: false };
 
@@ -104,4 +105,42 @@ test('a date-time column is set wider than the rest, so its value shows whole', 
   const widths = [...html.matchAll(/<th [^>]*class="h-9 (w-\d+) /g)].map(([, width]) => width);
   expect(widths).toEqual(['w-40', 'w-48', 'w-40']);
   expect(html).toContain('width:calc(var(--spacing) * 128)');
+});
+
+test('a table that starts at zero height draws its rows once it grows', () => {
+  let resized: () => void = () => undefined;
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor(callback: () => void) {
+        resized = callback;
+      }
+      observe() {
+        return undefined;
+      }
+      disconnect() {
+        return undefined;
+      }
+    },
+  );
+  // A table in a hidden tab is laid out at zero: the view, its header, and the rows drawn on the first guess.
+  const view = { scrollTop: 0, clientHeight: 0 };
+  const head = { offsetHeight: 0 };
+  let firstRow: { offsetHeight: number } | null = { offsetHeight: 0 };
+  let viewport: Viewport | null = null;
+  const stop = watchSize({} as Element, () => {
+    viewport = measureView(view, head, firstRow);
+  });
+  const drawn = () => (viewport === null ? -1 : rowWindow(viewport, 12, 10).last);
+  expect(drawn()).toBe(0);
+
+  // The tab opens: the view takes its height, and no row is drawn yet to measure.
+  view.clientHeight = 382;
+  head.offsetHeight = 36;
+  firstRow = null;
+  resized();
+  expect(drawn()).toBe(12);
+
+  stop();
+  vi.unstubAllGlobals();
 });
