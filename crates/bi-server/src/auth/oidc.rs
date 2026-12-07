@@ -18,9 +18,7 @@ use openidconnect::{
 use serde::Deserialize;
 
 use crate::auth::flow::{PendingLogin, safe_return_to};
-use crate::auth::identity::{
-    Identity, LoginError, check_identity, check_nonce, check_state, resolve_user,
-};
+use crate::auth::identity::{Identity, LoginError, check_nonce, check_state, sign_in};
 use crate::auth::{cookie, session};
 use crate::config::Config;
 use crate::state::AppState;
@@ -129,8 +127,7 @@ async fn finish(
     let code = params.code.ok_or(LoginError::Provider)?;
     let provider = provider(&state.config).await?;
     let identity = exchange(&provider, code, nonce, verifier).await?;
-    let email = check_identity(&identity, &state.config.allowed_email_domains)?;
-    let user = resolve_user(&state.pool, &identity, email).await?;
+    let user = sign_in(&state.pool, &identity, &state.config.allowed_email_domains).await?;
     tracing::info!(user_id = user.id, "signed in");
     Ok((session::start(&state.pool, user.id).await?, return_to))
 }
@@ -195,6 +192,10 @@ async fn exchange(
         subject: claims.subject().to_string(),
         email: claims.email().map(|email| email.to_string()),
         email_verified: claims.email_verified(),
+        name: claims
+            .name()
+            .and_then(|name| name.get(None))
+            .map(|name| name.as_str().to_owned()),
     })
 }
 

@@ -91,6 +91,18 @@ pub async fn update(
     .ok_or(StoreError::NotFound)
 }
 
+/// Keeps the name the identity provider reports, refreshed at sign-in.
+pub async fn update_name(pool: &SqlitePool, id: i64, name: &str) -> Result<User, StoreError> {
+    sqlx::query_as(
+        "UPDATE users SET name = ?, updated_at = datetime('now') WHERE id = ? RETURNING *",
+    )
+    .bind(name)
+    .bind(id)
+    .fetch_optional(pool)
+    .await?
+    .ok_or(StoreError::NotFound)
+}
+
 async fn exists(pool: &SqlitePool, id: i64) -> Result<bool, StoreError> {
     let found = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM users WHERE id = ?)")
         .bind(id)

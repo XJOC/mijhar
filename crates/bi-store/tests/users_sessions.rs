@@ -84,6 +84,20 @@ async fn update_role_and_active() {
 }
 
 #[tokio::test]
+async fn update_name_changes_only_the_name() {
+    let (_dir, pool) = common::fresh_db().await.unwrap();
+    let user = users::create(&pool, "a@x.com", "Old", Role::Admin)
+        .await
+        .unwrap();
+    let renamed = users::update_name(&pool, user.id, "New").await.unwrap();
+    assert_eq!(renamed.name, "New");
+    assert_eq!(renamed.email, user.email);
+    assert_eq!(renamed.role, Role::Admin);
+    let missing = users::update_name(&pool, 999, "X").await;
+    assert!(matches!(missing, Err(StoreError::NotFound)));
+}
+
+#[tokio::test]
 async fn active_session_returns_user() {
     let (_dir, pool) = common::fresh_db().await.unwrap();
     let user = users::create(&pool, "a@x.com", "", Role::Viewer)

@@ -94,8 +94,10 @@ mod tests {
     use axum::body::Body;
     use axum::http::{Method, Request, StatusCode, header};
     use bi_store::models::Role;
-    use bi_store::repos::sessions;
+    use bi_store::repos::{sessions, users};
 
+    use super::identity::{Identity, sign_in};
+    use super::session;
     use crate::test_support::{self, PUBLIC_URL, send, signed_in};
 
     fn me_request(cookie: Option<&str>) -> Request<Body> {
@@ -166,6 +168,27 @@ mod tests {
                 "role": "admin"
             })
         );
+    }
+
+    #[tokio::test]
+    async fn a_new_name_at_the_provider_shows_in_me() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        users::create(&state.pool, "a@x.com", "Old Name", Role::Viewer)
+            .await
+            .unwrap();
+        let claims = Identity {
+            issuer: "https://accounts.google.com".to_owned(),
+            subject: "sub-1".to_owned(),
+            email: Some("a@x.com".to_owned()),
+            email_verified: Some(true),
+            name: Some("New Name".to_owned()),
+        };
+        let user = sign_in(&state.pool, &claims, &[]).await.unwrap();
+        let cookie = session::start(&state.pool, user.id).await.unwrap();
+        let header = format!("{}={}", cookie.name(), cookie.value());
+        let sent = send(&state, me_request(Some(&header))).await.unwrap();
+        assert_eq!(sent.status, StatusCode::OK);
+        assert_eq!(sent.body["name"], "New Name");
     }
 
     #[tokio::test]
