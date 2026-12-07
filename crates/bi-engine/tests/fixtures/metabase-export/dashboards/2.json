@@ -1,3 +1,11 @@
 {"id": 2, "name": "old format",
  "parameters": [{"id": "p3", "slug": "id"}],
- "ordered_cards": [{"card_id": 2, "parameter_mappings": [{"parameter_id": "p3", "card_id": 2}]}]}
+ "creator": {"id": 3, "email": "owner@example.com"},
+ "ordered_cards": [{"card_id": 2, "parameter_mappings": [{"parameter_id": "p3", "card_id": 2}],
+                    "card": {"id": 2, "name": "order by id",
+                             "result_metadata": [{"name": "id",
+                               "fingerprint": {"type": {"type/Number": {"min": 1, "max": 51234}}}}]}},
+                   {"card_id": 3, "parameter_mappings": [{"parameter_id": "p3", "card_id": 3,
+                     "target": ["dimension", ["template-tag", "status"]]}]},
+                   {"card_id": 10, "parameter_mappings": [{"parameter_id": "p3", "card_id": 10,
+                     "target": ["dimension", ["template-tag", "created"], {"stage-number": 0}]}]}]}

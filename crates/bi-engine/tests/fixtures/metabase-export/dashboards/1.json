@@ -1,4 +1,12 @@
 {"id": 1, "name": "sales",
+ "last-edit-info": {"id": 3, "email": "owner@example.com", "timestamp": "2026-11-30T10:00:00Z"},
  "parameters": [{"id": "p1", "slug": "status"}, {"id": "p2", "slug": "unused"}],
- "dashcards": [{"card_id": 1, "parameter_mappings": [{"parameter_id": "p1", "card_id": 1}]},
-               {"card_id": 2, "parameter_mappings": []}]}
+ "dashcards": [{"card_id": 1, "parameter_mappings": [{"parameter_id": "p1", "card_id": 1,
+                                                       "target": ["variable", ["template-tag", "status"]]}],
+                "card": {"id": 1, "name": "orders by status",
+                         "creator": {"id": 3, "email": "owner@example.com"},
+                         "result_metadata": [{"name": "total",
+                           "fingerprint": {"type": {"type/Number": {"min": 3.5, "max": 98000}}}}]}},
+               {"card_id": 2, "parameter_mappings": []},
+               {"card_id": 3, "parameter_mappings": [{"parameter_id": "p1", "card_id": 3,
+                                                      "target": ["dimension", ["template-tag", "status"]]}]}]}
