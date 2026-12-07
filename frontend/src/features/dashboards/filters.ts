@@ -1,0 +1,50 @@
+import type { DashboardFilter, FilterValues } from '../../api/types';
+
+function isBlank(value: string): boolean {
+  return value.trim() === '';
+}
+
+/** Values typed in one box for a multiple filter without a list, split on Latin or Arabic commas. */
+export function splitValues(text: string): string[] {
+  return text
+    .split(/[,،]/)
+    .map((value) => value.trim())
+    .filter((value) => value !== '');
+}
+
+/**
+ * The applied value of every dashboard filter, read from the page URL, as the
+ * `filters` of a run request: a filter without a value is sent as an empty
+ * list. Unknown names, blank values, repeats, values outside `allowed_values`
+ * and extra values on a single filter are dropped, so a hand-edited link still
+ * runs instead of failing every widget.
+ */
+export function readFilterValues(filters: readonly DashboardFilter[], params: URLSearchParams): FilterValues {
+  const values: FilterValues = {};
+  for (const filter of filters) {
+    const allowed = filter.allowed_values;
+    const list = [...new Set(params.getAll(filter.name))].filter(
+      (value) => !isBlank(value) && (allowed.length === 0 || allowed.includes(value)),
+    );
+    values[filter.name] = filter.multiple ? list : list.slice(0, 1);
+  }
+  return values;
+}
+
+/** The URL params with the dashboard filters set to `values`; params that are not filters are kept. */
+export function writeFilterValues(
+  filters: readonly DashboardFilter[],
+  values: FilterValues,
+  params: URLSearchParams,
+): URLSearchParams {
+  const next = new URLSearchParams(params);
+  for (const filter of filters) {
+    next.delete(filter.name);
+    for (const value of values[filter.name] ?? []) {
+      if (!isBlank(value)) {
+        next.append(filter.name, value);
+      }
+    }
+  }
+  return next;
+}

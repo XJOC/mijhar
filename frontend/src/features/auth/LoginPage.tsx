@@ -1,13 +1,14 @@
 import { useSearchParams } from 'react-router';
 
-import { API_BASE } from '../../api/client';
 import { codeMessage } from '../../api/errors';
 import { t } from '../../i18n';
+import { oidcStartUrl } from './loginUrls';
 
 export function LoginPage() {
-  // A failed sign-in comes back here as /login?error=<code>.
+  // A failed sign-in comes back here as /login?error=<code>; an ended session as /login?return_to=<path>.
   const [searchParams] = useSearchParams();
   const errorCode = searchParams.get('error');
+  const returnTo = searchParams.get('return_to');
 
   return (
     <main className="flex min-h-screen items-center justify-center p-6">
@@ -20,7 +21,7 @@ export function LoginPage() {
         )}
         {/* A full-page navigation, not fetch: the OIDC flow redirects through the provider. */}
         <a
-          href={`${API_BASE}/auth/oidc/start`}
+          href={oidcStartUrl(returnTo)}
           className="w-full rounded bg-accent px-4 py-2 text-center text-on-accent"
         >
           {t('auth.login')}

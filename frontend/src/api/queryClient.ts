@@ -23,9 +23,12 @@ export const queryClient = new QueryClient({
   },
 });
 
-/** A 401 from any query or mutation means the session ended while the user worked. */
+/**
+ * A 401 from any query or mutation means the session ended while the user
+ * worked, so the next sign-in brings them back to the same page.
+ */
 function endSessionOn401(error: unknown): void {
   if (isUnauthenticated(error)) {
-    endSession(queryClient);
+    endSession(queryClient, window.location.pathname + window.location.search);
   }
 }

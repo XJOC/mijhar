@@ -4,6 +4,7 @@ import { Button } from '../../../components/Button';
 import { RequestError, inputClass } from '../../../components/form';
 import { t } from '../../../i18n';
 import { adminKeys, useAdminMutation } from '../adminQueries';
+import { UnlinkAction } from './UnlinkAction';
 import { ROLE_LABELS, ROLES, toRole, userUpdate } from './userInput';
 
 interface UserRowProps {
@@ -65,8 +66,9 @@ export function UserRow({ user, isSelf }: UserRowProps) {
           >
             {t(user.is_active ? 'users.deactivate' : 'users.activate')}
           </Button>
-          {isSelf && <span className="text-xs text-text-muted">{t('users.self_locked')}</span>}
           <RequestError error={update.error} />
+          <UnlinkAction userId={user.id} isSelf={isSelf} />
+          {isSelf && <span className="text-xs text-text-muted">{t('users.self_locked')}</span>}
         </div>
       </td>
     </tr>

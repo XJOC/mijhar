@@ -74,6 +74,9 @@ fn engine_status(err: &EngineError) -> StatusCode {
     match err {
         SourceNotConfigured | SourceUnavailable | Unavailable => StatusCode::SERVICE_UNAVAILABLE,
         QueryTimeout => StatusCode::GATEWAY_TIMEOUT,
+        // A table that is not in the catalog is a missing thing, like a
+        // missing dashboard; a column is an input error within a table.
+        ExplorerUnknownTable => StatusCode::NOT_FOUND,
         TemplateNestedBlock
         | TemplateUnclosedBlock
         | TemplateUnclosedVariable
@@ -98,7 +101,6 @@ fn engine_status(err: &EngineError) -> StatusCode {
         | QueryFailed
         | ColumnUnreadable
         | CatalogTooLarge
-        | ExplorerUnknownTable
         | ExplorerUnknownColumn
         | ExplorerInvalidPage => StatusCode::UNPROCESSABLE_ENTITY,
     }
@@ -192,6 +194,19 @@ mod tests {
                 StatusCode::SERVICE_UNAVAILABLE,
             ),
             (EngineError::QueryTimeout, StatusCode::GATEWAY_TIMEOUT),
+            (EngineError::ExplorerUnknownTable, StatusCode::NOT_FOUND),
+            (
+                EngineError::ExplorerUnknownColumn,
+                StatusCode::UNPROCESSABLE_ENTITY,
+            ),
+            (
+                EngineError::ExplorerInvalidPage,
+                StatusCode::UNPROCESSABLE_ENTITY,
+            ),
+            (
+                EngineError::CatalogTooLarge,
+                StatusCode::UNPROCESSABLE_ENTITY,
+            ),
         ];
         for (err, status) in cases {
             let code = err.code();

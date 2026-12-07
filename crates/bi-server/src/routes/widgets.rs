@@ -3,10 +3,8 @@
 //! the session (the extractor), the folder through `rbac`, the result cache
 //! (run only), then the engine.
 
-use axum::body::Bytes;
 use axum::extract::State;
-use axum::http::{HeaderMap, HeaderName, HeaderValue, header};
-use axum::response::{IntoResponse, Response};
+use axum::response::Response;
 use bi_engine::executor::{Format, Query};
 use bi_engine::limits::Output;
 use bi_engine::source::ProjectSource;
@@ -20,13 +18,10 @@ use crate::error::AppError;
 use crate::query::cache::Owner;
 use crate::query::filters::{self, FilterValues};
 use crate::query::log::RunContext;
-use crate::query::{self, chunked_body, json_response};
+use crate::query::{self, json_response};
 use crate::rbac;
 use crate::routes::input::{JsonBody, PathParams};
 use crate::state::AppState;
-
-const ROW_COUNT: HeaderName = HeaderName::from_static("x-row-count");
-const TRUNCATED: HeaderName = HeaderName::from_static("x-truncated");
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -130,24 +125,9 @@ impl Target {
     }
 }
 
-/// The file holds the data only; a cut export says so in `X-Truncated`,
-/// which the page reads because it downloads through `fetch`.
 fn csv_response(widget_id: i64, output: Output) -> Result<Response, AppError> {
     let disposition = format!("attachment; filename=\"widget-{widget_id}.csv\"");
-    let disposition = HeaderValue::try_from(disposition)
-        .map_err(|_| AppError::Internal("export file name is not a header value"))?;
-    let mut headers = HeaderMap::new();
-    headers.insert(
-        header::CONTENT_TYPE,
-        HeaderValue::from_static("text/csv; charset=utf-8"),
-    );
-    headers.insert(header::CONTENT_DISPOSITION, disposition);
-    headers.insert(ROW_COUNT, HeaderValue::from(output.rows));
-    if output.truncated {
-        headers.insert(TRUNCATED, HeaderValue::from_static("true"));
-    }
-    let chunks = output.chunks.into_iter().map(Bytes::from).collect();
-    Ok((headers, chunked_body(chunks)).into_response())
+    query::csv_response(&disposition, output)
 }
 
 #[cfg(test)]
