@@ -606,6 +606,47 @@ CREATE INDEX idx_query_logs_created ON query_logs(created_at DESC);
 //   409 project_inactive: تنفيذ على مشروع معطّل (المدير؛ غيره يرى 403 forbidden كما في اللوحة).
 ```
 
+**المستعرض:**
+
+```jsonc
+// الصلاحية في المسارات الثلاثة: can_browse_tables على المشروع، والمدير دائماً.
+// بلا can_browse_tables، أو مشروع غير ظاهر للمستخدم (غير موجود أو معطّل أو بلا صف صلاحية): 403 forbidden.
+// المدير على مشروع معطّل: 409 project_inactive. المدير على مشروع غير موجود: 404 not_found.
+
+// GET /projects/:id/schema (200). الجداول والـview مرتبة بالاسم، والأعمدة بترتيب الجدول.
+// approx_rows تقدير الخادم (TABLE_ROWS)، وnull للـview. type اسم النوع بلا حجم ("varchar" لا "varchar(100)").
+// relations: المفاتيح الأجنبية إلى جداول القاعدة نفسها؛ المفتاح المركّب علاقة لكل عمود.
+// لا يُسجَّل في query_logs. فهرس فوق حدوده (1000 جدول أو 20000 عمود أو 5000 علاقة): 422 catalog_too_large.
+{ "tables": [
+    { "name": "orders", "approx_rows": 100,
+      "columns": [ { "name": "id", "type": "int", "primary_key": true },
+                   { "name": "customer_id", "type": "int", "primary_key": false } ],
+      "relations": [ { "column": "customer_id", "ref_table": "customers", "ref_column": "id" } ] }
+] }
+
+// GET /projects/:id/tables/:table/rows?page=1&per_page=50&sort_by=id&sort_dir=desc&search_col=note&search=…&filter_col=customer_id&filter_val=3
+// :table اسم الجدول بترميز URL، ويطابق اسماً من /schema حرفياً (حالة الأحرف معتبرة). كذلك أسماء الأعمدة.
+// page (من 1) وper_page (من 1 إلى 200) إلزاميان. كل زوج يُرسل كاملاً أو يغيب كاملاً:
+// sort_by مع sort_dir ("asc" | "desc")، وsearch_col مع search، وfilter_col مع filter_val.
+// معامل غير مكتوب هنا، أو نصف زوج، أو page وper_page ليسا عددين صحيحين غير سالبين: 422 invalid_input.
+// search نص يُبحث عنه حرفياً داخل العمود (% و_ بلا معنى خاص)، وsearch فارغ = بلا بحث.
+// filter_val مساواة تامة، للقفز عبر علاقة. الترتيب بعد sort_by بالمفتاح الأساسي، فلا يتكرر صف بين صفحتين.
+// رد 200: ناتج المحرك كما هو، يُرسل قطعاً، بشكل رد run.
+{ "columns": ["id", "customer_id", "note"], "rows": [[1, 2, "order 1"]], "truncated": false }
+// X-Has-Next: true | false، في كل رد 200. false أيضاً حين truncated = true، لأن القراءة توقفت قبل أن تعرف.
+// العدد الكلي التقريبي من approx_rows في /schema. يُكتب صف query_logs بالمصدر explorer لكل صفحة.
+
+// GET /projects/:id/tables/:table/export.csv بالمعاملات نفسها، وpage وper_page فيه اختياريان ولا أثر لهما.
+// الملف كل الصفوف بالفرز والبحث والفلتر نفسها، مقطوعاً عند max_rows أو max_bytes للمشروع.
+// Content-Type وX-Row-Count وX-Truncated والـBOM كما في export.csv للبطاقة.
+// Content-Disposition: attachment; filename*=UTF-8''<اسم الجدول بترميز النسبة المئوية>.csv
+// يُكتب صف query_logs بالمصدر export.
+
+// رموز أخطاء المستعرض: 404 explorer_unknown_table (جدول ليس في /schema).
+//   422: explorer_unknown_column و explorer_invalid_page (page 0، أو per_page 0 أو فوق 200) و catalog_too_large.
+//   وباقي أخطاء التنفيذ (503 و504) كما في الجدول أعلاه.
+```
+
 بلا جلسة صالحة: `401` برمز `unauthenticated`. بلا صلاحية: `403` برمز `forbidden`.
 
 ---
