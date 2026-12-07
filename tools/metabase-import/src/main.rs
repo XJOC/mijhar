@@ -7,6 +7,7 @@ mod export;
 mod plan;
 mod report;
 mod store;
+mod tags;
 
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};

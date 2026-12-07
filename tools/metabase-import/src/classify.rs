@@ -7,7 +7,8 @@ use bi_engine::template::{self, VarKind, Variable};
 use bi_engine::{EngineError, guard};
 use bi_store::json_fields::FilterKind;
 
-use crate::export::{Card, DatasetQuery, Tag};
+use crate::export::{Card, DatasetQuery};
+use crate::tags::Tag;
 
 /// The mijhar project a Metabase database is mapped to with `--map`.
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -10,6 +10,8 @@ use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
+use crate::tags::{self, Tag};
+
 /// A real export is a few megabytes; anything near this is not one.
 const MAX_FILE_BYTES: u64 = 64 * 1024 * 1024;
 
@@ -84,14 +86,6 @@ pub(crate) struct Stage {
     pub(crate) native: Option<String>,
     #[serde(rename = "template-tags", default)]
     pub(crate) tags: BTreeMap<String, Tag>,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-pub(crate) struct Tag {
-    #[serde(rename = "type")]
-    pub(crate) kind: String,
-    #[serde(rename = "display-name")]
-    pub(crate) display_name: Option<String>,
 }
 
 /// Chart settings. Kept as raw JSON because Metabase stores a column as a
@@ -189,7 +183,7 @@ impl Mapping {
 }
 
 /// Reads `cards.json`, every `dashboards/<id>.json` and, when present,
-/// `collections.json`.
+/// `collections.json` and `fields.json`.
 pub(crate) fn read(dir: &Path) -> Result<Export, ExportError> {
     let cards = read_json(&dir.join("cards.json"))?;
     let collections = read_collections(&dir.join("collections.json"))?;
@@ -211,26 +205,34 @@ pub(crate) fn read(dir: &Path) -> Result<Export, ExportError> {
         }
     }
     dashboards.sort_by_key(|d| d.id);
-    Ok(Export {
+    let mut export = Export {
         cards,
         dashboards,
         collections,
-    })
+    };
+    tags::attach(&dir.join("fields.json"), &mut export)?;
+    Ok(export)
 }
 
 fn read_collections(path: &Path) -> Result<HashMap<i64, String>, ExportError> {
+    let listed: Vec<ListedCollection> = read_optional(path)?.unwrap_or_default();
+    Ok(listed
+        .into_iter()
+        .filter_map(|c| Some((c.id.as_i64()?, c.name)))
+        .collect())
+}
+
+/// `None` when the file is absent: exports made by an older script lack
+/// the files added since.
+pub(crate) fn read_optional<T: DeserializeOwned>(path: &Path) -> Result<Option<T>, ExportError> {
     let exists = path.try_exists().map_err(|source| ExportError::Read {
         path: path.to_owned(),
         source,
     })?;
     if !exists {
-        return Ok(HashMap::new());
+        return Ok(None);
     }
-    let listed: Vec<ListedCollection> = read_json(path)?;
-    Ok(listed
-        .into_iter()
-        .filter_map(|c| Some((c.id.as_i64()?, c.name)))
-        .collect())
+    read_json(path).map(Some)
 }
 
 fn read_json<T: DeserializeOwned>(path: &Path) -> Result<T, ExportError> {
