@@ -9,13 +9,22 @@ interface ConfirmActionProps {
   label: string;
   /** What will happen, shown with the confirm and cancel buttons. */
   question: string;
+  /** The button that answers yes. Defaults to "Yes, delete". */
+  confirmLabel?: string;
   pending: boolean;
   error: unknown;
   onConfirm: () => void;
 }
 
 /** A destructive action asked twice inside the page, never with window.confirm. */
-export function ConfirmAction({ label, question, pending, error, onConfirm }: ConfirmActionProps) {
+export function ConfirmAction({
+  label,
+  question,
+  confirmLabel = t('action.confirm_delete'),
+  pending,
+  error,
+  onConfirm,
+}: ConfirmActionProps) {
   const [asking, setAsking] = useState(false);
 
   if (!asking) {
@@ -32,7 +41,7 @@ export function ConfirmAction({ label, question, pending, error, onConfirm }: Co
     <div role="group" className="flex flex-wrap items-center gap-2 rounded border border-negative p-2">
       <span className="text-sm">{question}</span>
       <Button variant="danger" disabled={pending} onClick={onConfirm}>
-        {t('action.confirm_delete')}
+        {confirmLabel}
       </Button>
       <Button disabled={pending} onClick={() => setAsking(false)}>
         {t('action.cancel')}

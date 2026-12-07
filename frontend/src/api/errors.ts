@@ -24,3 +24,17 @@ export function codeMessage(code: string | null): string {
 export function isUnauthenticated(error: unknown): boolean {
   return error instanceof ApiError && error.status === 401;
 }
+
+/**
+ * Statuses where sending the same request again gets the same answer: the
+ * thing is missing or not allowed, or the request itself is wrong (the guard's
+ * `blocked` queries, bad filters and `invalid_input` are all 422). Going by
+ * status covers codes the server adds later. 409 is left out on purpose: a
+ * conflict such as `project_inactive` clears once someone changes the state.
+ */
+const FINAL_STATUSES: ReadonlySet<number> = new Set([400, 401, 403, 404, 422]);
+
+/** Whether a retry button can help. Network failures and 5xx can pass on their own. */
+export function canRetry(error: unknown): boolean {
+  return !(error instanceof ApiError && FINAL_STATUSES.has(error.status));
+}

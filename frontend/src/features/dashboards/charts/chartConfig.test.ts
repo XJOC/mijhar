@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 
 import type { ChartData } from './chartData';
-import { chartConfig, withAlpha, type ChartTheme } from './chartConfig';
+import { chartConfig, MAX_POINTS_WITH_DOTS, withAlpha, type ChartTheme } from './chartConfig';
 
 const theme: ChartTheme = {
   series: ['#111111', '#222222'],
@@ -36,13 +36,18 @@ test('area is a filled line and line is not filled', () => {
 
 test('rtl starts the x axis on the right and puts the y axis there', () => {
   const rtl = chartConfig(data, 'line', theme, 'rtl');
-  expect(rtl.options?.scales?.x).toMatchObject({ reverse: true });
+  // Chart.js draws index 0 on the left, so the first category comes last.
+  expect(rtl.data.labels).toEqual(['c', 'b', 'a']);
+  expect(rtl.data.datasets[0]?.data).toEqual([3, null, 1]);
+  expect(rtl.options?.scales?.x).not.toHaveProperty('reverse');
   expect(rtl.options?.scales?.y).toMatchObject({ position: 'right' });
   expect(rtl.options?.plugins?.legend).toMatchObject({ rtl: true, textDirection: 'rtl' });
 
   const ltr = chartConfig(data, 'line', theme, 'ltr');
-  expect(ltr.options?.scales?.x).toMatchObject({ reverse: false });
+  expect(ltr.data.labels).toEqual(['a', 'b', 'c']);
   expect(ltr.options?.scales?.y).toMatchObject({ position: 'left' });
+  // The caller's data is left as it was.
+  expect(data.labels).toEqual(['a', 'b', 'c']);
 });
 
 test('a single series hides the legend', () => {
@@ -65,4 +70,35 @@ test('withAlpha only changes hex colors', () => {
   expect(withAlpha('#0f6b6b', '33')).toBe('#0f6b6b33');
   expect(withAlpha('#abc', '33')).toBe('#aabbcc33');
   expect(withAlpha('rgb(1, 2, 3)', '33')).toBe('rgb(1, 2, 3)');
+});
+
+function points(count: number): ChartData {
+  return {
+    labels: Array.from({ length: count }, (_, index) => String(index)),
+    series: [{ name: 'x', values: Array.from({ length: count }, (_, index) => index) }],
+  };
+}
+
+test('a line keeps its dots up to the threshold and drops them past it', () => {
+  const few = chartConfig(points(MAX_POINTS_WITH_DOTS), 'line', theme, 'rtl');
+  expect(few.options).not.toHaveProperty('elements');
+  expect(few.options).not.toHaveProperty('interaction');
+
+  const many = chartConfig(points(MAX_POINTS_WITH_DOTS + 1), 'area', theme, 'rtl');
+  expect(many.options?.elements?.point).toMatchObject({ radius: 0 });
+  // With no dot to aim at, the tooltip picks the point under the pointer's x.
+  expect(many.options?.interaction).toMatchObject({ mode: 'index', intersect: false });
+});
+
+test('line labels are thinned, never tilted', () => {
+  for (const count of [10, 180]) {
+    const line = chartConfig(points(count), 'line', theme, 'rtl');
+    expect(line.options?.scales?.x?.ticks).toMatchObject({ maxRotation: 0 });
+  }
+});
+
+test('bars keep the default x labels, which may tilt to fit category names', () => {
+  const bar = chartConfig(points(MAX_POINTS_WITH_DOTS + 1), 'bar', theme, 'rtl');
+  expect(bar.options).not.toHaveProperty('elements');
+  expect(bar.options?.scales?.x?.ticks).not.toHaveProperty('maxRotation');
 });
