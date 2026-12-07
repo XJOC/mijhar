@@ -23,8 +23,14 @@ function seriesColor(theme: ChartTheme, index: number): string {
   return theme.series[index % theme.series.length] ?? theme.text;
 }
 
-/** Adds an alpha channel to a #rrggbb color; other forms come back unchanged. */
+/**
+ * Adds an alpha channel to a #rrggbb or #rgb color (the CSS minifier shortens
+ * #aabbcc to #abc); other forms come back unchanged.
+ */
 export function withAlpha(color: string, alpha: string): string {
+  if (/^#[0-9a-f]{3}$/i.test(color)) {
+    return `#${[...color.slice(1)].map((digit) => digit + digit).join('')}${alpha}`;
+  }
   return /^#[0-9a-f]{6}$/i.test(color) ? `${color}${alpha}` : color;
 }
 

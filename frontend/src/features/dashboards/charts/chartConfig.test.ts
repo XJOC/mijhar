@@ -61,7 +61,8 @@ test('pie colors each slice and turns NULL into an empty slice', () => {
   });
 });
 
-test('withAlpha only changes #rrggbb colors', () => {
+test('withAlpha only changes hex colors', () => {
   expect(withAlpha('#0f6b6b', '33')).toBe('#0f6b6b33');
+  expect(withAlpha('#abc', '33')).toBe('#aabbcc33');
   expect(withAlpha('rgb(1, 2, 3)', '33')).toBe('rgb(1, 2, 3)');
 });

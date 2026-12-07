@@ -27,3 +27,20 @@ body {
   color: var(--color-text);
   font-family: var(--font-sans);
 }
+
+/*
+ * Chart colors. Chart.js draws on a canvas and reads these with
+ * getComputedStyle, not through classes, so `static` keeps Tailwind from
+ * dropping them as unused. Series take them in order, then wrap around.
+ */
+@theme static {
+  --color-chart-1: #0f6b6b;
+  --color-chart-2: #c46a1b;
+  --color-chart-3: #4a5ea8;
+  --color-chart-4: #a3456f;
+  --color-chart-5: #5f7f1f;
+  --color-chart-6: #7a5c3e;
+  --color-chart-text: var(--color-text-muted);
+  --color-chart-grid: var(--color-border);
+  --color-chart-surface: var(--color-surface-raised);
+}
