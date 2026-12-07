@@ -13,6 +13,8 @@ publish = false
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "query", "tokio"] }
 axum-extra = { version = "0.12", default-features = false, features = ["cookie"] }
 clap = { version = "4", default-features = false, features = ["std", "derive", "help", "usage", "error-context"] }
+# Reads `sqlx` rows one at a time (`TryStreamExt`); nothing else is needed.
+futures-util = { version = "0.3", default-features = false }
 getrandom = "0.3"
 # rustls only: no OpenSSL to build or ship. Its `reqwest` re-export is the
 # HTTP client, so the versions cannot drift apart.
