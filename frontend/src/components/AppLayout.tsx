@@ -37,22 +37,22 @@ export function AppLayout({ user }: AppLayoutProps) {
 
   return (
     <div className="flex min-h-screen flex-col md:flex-row">
-      <header className="flex items-center gap-3 border-b border-border bg-surface-raised px-4 py-2 md:hidden">
+      <header className="flex items-center gap-3 border-b border-seam bg-panel px-4 py-2 md:hidden">
         <button
           ref={menuButton}
           type="button"
           aria-expanded={menuOpen}
           aria-controls={menuId}
           onClick={() => setOpenedOn(menuOpen ? null : location.key)}
-          className="flex items-center gap-2 rounded border border-border px-3 py-1 text-sm"
+          className="flex items-center gap-2 rounded border border-seam px-3 py-1 text-control"
         >
           <span aria-hidden="true">☰</span>
           {t('workspace.menu')}
         </button>
-        <span className="text-lg font-semibold">{t('app.name')}</span>
+        <span className="text-title font-semibold">{t('app.name')}</span>
       </header>
       {menuOpen && (
-        <div aria-hidden="true" onClick={() => setOpenedOn(null)} className="fixed inset-0 z-20 bg-text/40 md:hidden" />
+        <div aria-hidden="true" onClick={() => setOpenedOn(null)} className="fixed inset-0 z-20 bg-scrim md:hidden" />
       )}
       <Sidebar id={menuId} user={user} open={menuOpen} />
       <main className="min-w-0 flex-1 p-6">

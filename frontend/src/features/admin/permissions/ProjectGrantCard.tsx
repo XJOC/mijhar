@@ -17,10 +17,10 @@ interface ProjectGrantCardProps {
 
 export function ProjectGrantCard({ userId, project, grant, folderIds }: ProjectGrantCardProps) {
   return (
-    <li className="flex flex-col gap-3 rounded border border-border p-3">
+    <li className="flex flex-col gap-3 rounded border border-seam p-3">
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="font-semibold">{project.name}</h3>
-        {!project.is_active && <span className="text-sm text-negative">{t('projects.inactive')}</span>}
+        {!project.is_active && <span className="text-control text-down">{t('projects.inactive')}</span>}
       </div>
       {grant === undefined ? (
         <GrantProject userId={userId} projectId={project.id} />
@@ -38,7 +38,7 @@ function GrantProject({ userId, projectId }: { userId: number; projectId: number
   );
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <span className="text-sm text-text-muted">{t('permissions.none')}</span>
+      <span className="text-control text-muted">{t('permissions.none')}</span>
       <Button disabled={grant.isPending} onClick={() => grant.mutate(newProjectGrant(userId, projectId))}>
         {t('permissions.grant_project')}
       </Button>

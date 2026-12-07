@@ -59,7 +59,7 @@ function SortButton({ name, sort, onSort }: { name: string } & SortProps) {
 export function CellText({ cell }: { cell: Cell }) {
   if (cell === null) {
     return (
-      <span className="rounded bg-surface px-1 font-mono text-xs text-text-muted">{t('value.null')}</span>
+      <span className="rounded bg-panel-2 px-1 font-mono text-label-small text-muted">{t('value.null')}</span>
     );
   }
   // In a right-to-left page a leading minus would otherwise land after the digits.
@@ -84,9 +84,9 @@ function numericColumns({ columns, rows }: QueryResult): boolean[] {
 
 function TableFooter({ result }: DataTableProps) {
   return (
-    <p className="flex flex-wrap gap-x-3 text-xs text-text-muted">
+    <p className="flex flex-wrap gap-x-3 text-label-small text-muted">
       <span className="tabular-nums">{plural('table.rows', result.rows.length, formatNumber(result.rows.length))}</span>
-      {result.truncated && <span className="text-negative">{t('table.truncated')}</span>}
+      {result.truncated && <span className="text-down">{t('table.truncated')}</span>}
     </p>
   );
 }
@@ -99,7 +99,7 @@ interface TableHeadProps {
 
 function TableHead({ columns, rowRef, sorting }: TableHeadProps) {
   return (
-    <thead className="sticky top-0 bg-surface-raised">
+    <thead className="sticky top-0 bg-panel">
       <tr ref={rowRef}>
         {columns.map((name, index) => (
           <th
@@ -107,7 +107,7 @@ function TableHead({ columns, rowRef, sorting }: TableHeadProps) {
             scope="col"
             title={name}
             aria-sort={sorting === null ? undefined : ariaSort(sorting.sort, name)}
-            className="h-9 w-40 truncate border-b border-border px-3 text-start font-semibold"
+            className="h-9 w-40 truncate border-b border-seam px-3 text-start font-semibold"
           >
             {sorting === null ? name : <SortButton name={name} {...sorting} />}
           </th>
@@ -131,8 +131,8 @@ function EmptyTable({ columns, width, sorting, message }: EmptyTableProps) {
   }
   return (
     <div className="flex flex-col gap-2">
-      <div className="overflow-auto rounded border border-border bg-surface-raised">
-        <table className="min-w-full table-fixed border-separate border-spacing-0 text-sm" style={{ width }}>
+      <div className="overflow-auto rounded border border-seam bg-panel">
+        <table className="min-w-full table-fixed border-separate border-spacing-0 text-control" style={{ width }}>
           <TableHead columns={columns} rowRef={null} sorting={sorting} />
         </table>
       </div>
@@ -165,9 +165,9 @@ export function DataTable({ result, sort = null, onSort, renderCell, emptyMessag
 
   return (
     <div className="flex flex-col gap-2">
-      <div onScroll={onScroll} className="max-h-96 overflow-auto rounded border border-border bg-surface-raised">
+      <div onScroll={onScroll} className="max-h-96 overflow-auto rounded border border-seam bg-panel">
         <table
-          className="min-w-full table-fixed border-separate border-spacing-0 text-sm tabular-nums"
+          className="min-w-full table-fixed border-separate border-spacing-0 text-control tabular-nums"
           style={{ width: tableWidth }}
         >
           <TableHead columns={result.columns} rowRef={headRef} sorting={sorting} />
@@ -178,7 +178,7 @@ export function DataTable({ result, sort = null, onSort, renderCell, emptyMessag
                 {result.columns.map((name, index) => (
                   <td
                     key={index}
-                    className={`h-9 truncate border-b border-border px-3 ${numeric[index] === true ? 'text-end' : ''}`}
+                    className={`h-9 truncate border-b border-seam px-3 ${numeric[index] === true ? 'text-end' : ''}`}
                   >
                     {renderCell === undefined ? (
                       <CellText cell={row[index] ?? null} />

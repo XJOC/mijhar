@@ -1,26 +1,39 @@
+import { useTheme, type Theme } from '../../../components/theme';
 import type { ChartTheme, Direction } from './chartConfig';
 
-const SERIES_TOKENS = [
-  '--color-chart-1',
-  '--color-chart-2',
-  '--color-chart-3',
-  '--color-chart-4',
-  '--color-chart-5',
-  '--color-chart-6',
-];
+interface ChartLook {
+  theme: ChartTheme;
+  dir: Direction;
+}
 
-/** The chart colors from tokens.css and the page direction, as the canvas cannot use CSS itself. */
-export function readChartTheme(): { theme: ChartTheme; dir: Direction } {
+// One reading per page theme, so a chart's configuration is rebuilt only when
+// the theme changes, not on every render.
+const looks = new Map<Theme, ChartLook>();
+
+function readChartLook(): ChartLook {
   const style = getComputedStyle(document.documentElement);
   const read = (name: string) => style.getPropertyValue(name).trim();
   return {
     theme: {
-      series: SERIES_TOKENS.map(read),
-      text: read('--color-chart-text'),
-      grid: read('--color-chart-grid'),
-      surface: read('--color-chart-surface'),
-      font: read('--font-sans'),
+      accent: read('--color-accent'),
+      prev: read('--color-prev'),
+      panel: read('--color-panel'),
+      text: read('--color-muted'),
+      grid: read('--color-grid'),
+      font: read('--font-ui'),
     },
     dir: style.direction === 'rtl' ? 'rtl' : 'ltr',
   };
+}
+
+/** The chart colors from tokens.css and the page direction, as the canvas cannot use CSS itself. */
+export function useChartLook(): ChartLook {
+  const mode = useTheme();
+  const cached = looks.get(mode);
+  if (cached !== undefined) {
+    return cached;
+  }
+  const look = readChartLook();
+  looks.set(mode, look);
+  return look;
 }

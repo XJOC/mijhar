@@ -17,8 +17,8 @@ interface FolderGrantsProps {
 export function FolderGrants({ userId, projectId, folderIds }: FolderGrantsProps) {
   const folders = useFolders(projectId);
   return (
-    <fieldset className="flex flex-col gap-2 rounded border border-border p-3">
-      <legend className="px-1 text-sm font-medium">{t('permissions.folders')}</legend>
+    <fieldset className="flex flex-col gap-2 rounded border border-seam p-3">
+      <legend className="px-1 text-control font-medium">{t('permissions.folders')}</legend>
       <QueryView
         query={folders}
         empty={{ when: (data) => data.length === 0, message: t('folders.empty') }}

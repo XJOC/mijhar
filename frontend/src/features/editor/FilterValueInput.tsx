@@ -26,7 +26,7 @@ export function FilterValueInput({ filter, text, onChange, onEnter }: FilterValu
     const chosen = textToValues(text, true);
     return (
       <fieldset className="flex flex-col gap-1">
-        <legend className="text-sm font-medium">{filter.label}</legend>
+        <legend className="text-control font-medium">{filter.label}</legend>
         {filter.allowed_values.map((value) => (
           <Checkbox
             key={value}

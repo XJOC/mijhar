@@ -27,7 +27,7 @@ export function PermissionsPage() {
           const user = data.find((item) => item.id === userId);
           return (
             <>
-              <label className="flex max-w-md flex-col gap-1 text-sm font-medium">
+              <label className="flex max-w-md flex-col gap-1 text-control font-medium">
                 {t('permissions.pick_user')}
                 <select
                   value={user?.id ?? ''}
@@ -57,7 +57,7 @@ function UserGrants({ user }: { user: User }) {
 
   return (
     <AdminSection title={t('permissions.projects')}>
-      {user.role === 'admin' && <p className="text-sm text-text-muted">{t('permissions.admin_sees_all')}</p>}
+      {user.role === 'admin' && <p className="text-control text-muted">{t('permissions.admin_sees_all')}</p>}
       <QueryView query={permissions} loading={<Skeleton lines={4} />}>
         {(perms) => (
           <QueryView

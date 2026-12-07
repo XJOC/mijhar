@@ -1,46 +1,219 @@
 @import 'tailwindcss';
 
 /*
- * The only place colors and fonts are defined. Clearing the default palette
- * makes classes like `bg-red-500` stop existing, so a color that is not a
- * token fails visibly instead of slipping in.
+ * The only place colors, fonts, sizes and radii are defined (DESIGN.md).
+ * Clearing each default scale makes a class like `bg-red-500` or `text-sm`
+ * stop existing, so a value that is not a token fails visibly instead of
+ * slipping in.
  */
 @theme {
   --color-*: initial;
+  --font-*: initial;
+  --text-*: initial;
+  --radius-*: initial;
+  --shadow-*: initial;
+  --inset-shadow-*: initial;
+  --drop-shadow-*: initial;
 
-  --color-surface: #f6f5f2;
-  --color-surface-raised: #ffffff;
-  --color-border: #e2e0da;
-  --color-text: #1d1c1a;
-  --color-text-muted: #6a6862;
-  --color-accent: #0f6b6b;
-  --color-on-accent: #ffffff;
-  --color-positive: #1a7a48;
-  --color-negative: #b93a2c;
+  --font-ui: Alyamama, 'IBM Plex Sans Arabic', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
 
-  --font-sans: system-ui, 'Segoe UI', Tahoma, 'Noto Sans Arabic', sans-serif;
-  --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
-}
+  /* UI sizes carry the face's optical factor; monospace sizes never do. */
+  --text-headline: calc(22px * var(--fs));
+  --text-headline--line-height: 1.35;
+  --text-title: calc(16px * var(--fs));
+  --text-title--line-height: 1.6;
+  --text-body: calc(15px * var(--fs));
+  --text-body--line-height: 1.6;
+  --text-control: calc(14px * var(--fs));
+  --text-control--line-height: 1.6;
+  --text-label: calc(13px * var(--fs));
+  --text-label--line-height: 1.6;
+  --text-label-small: calc(12px * var(--fs));
+  --text-label-small--line-height: 1.6;
+  --text-figure-kpi: 26px;
+  --text-figure-kpi--line-height: 1.2;
+  --text-figure-kpi--letter-spacing: -0.02em;
+  --text-figure-kpi-phone: 22px;
+  --text-figure-kpi-phone--line-height: 1.2;
+  --text-figure-kpi-phone--letter-spacing: -0.02em;
+  --text-figure: 13px;
+  --text-figure--line-height: 1.6;
+  --text-code: 13px;
+  --text-code--line-height: 1.75;
+  --text-mono-small: 12px;
+  --text-mono-small--line-height: 1.6;
 
-body {
-  background-color: var(--color-surface);
-  color: var(--color-text);
-  font-family: var(--font-sans);
+  --radius-hair: 2px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-sheet: 10px;
+
+  --ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /*
- * Chart colors. Chart.js draws on a canvas and reads these with
- * getComputedStyle, not through classes, so `static` keeps Tailwind from
- * dropping them as unused. Series take them in order, then wrap around.
+ * Role names match DESIGN.md. `static` keeps every role in the output even
+ * when no class uses it, because the charts read them with getComputedStyle
+ * and the light theme reassigns them all. Dark is the default.
  */
 @theme static {
-  --color-chart-1: #0f6b6b;
-  --color-chart-2: #c46a1b;
-  --color-chart-3: #4a5ea8;
-  --color-chart-4: #a3456f;
-  --color-chart-5: #5f7f1f;
-  --color-chart-6: #7a5c3e;
-  --color-chart-text: var(--color-text-muted);
-  --color-chart-grid: var(--color-border);
-  --color-chart-surface: var(--color-surface-raised);
+  --color-bg: #101216;
+  --color-panel: #16191e;
+  --color-panel-2: #1c2026;
+  --color-seam: #262a31;
+  --color-seam-strong: #343943;
+  --color-ink: #e8eaed;
+  --color-ink-2: #b9bfc8;
+  --color-muted: #8d949e;
+  --color-accent: #4cb5d5;
+  --color-accent-text: #6cc6e2;
+  --color-on-accent: #08161b;
+  --color-up: #6cc48a;
+  --color-down: #f08a7c;
+  --color-warn: #e3b341;
+  --color-prev: #6b727d;
+  --color-grid: #21252c;
+  --color-skel: #22262d;
+  --color-syntax-keyword: #6cc6e2;
+  --color-syntax-param: #e3b341;
+  --color-syntax-function: #c8a2f0;
+  --color-syntax-comment: #858c96;
+  /* Derived from the accent, so a client accent carries them along. */
+  --color-accent-wash: color-mix(in oklab, var(--color-accent) 15%, transparent);
+  --color-scrim: rgb(0 0 0 / 0.5);
+}
+
+/* Each light value is tuned on its own (DESIGN.md), never an inversion. */
+[data-theme='light'] {
+  --color-bg: #f3f4f6;
+  --color-panel: #ffffff;
+  --color-panel-2: #f6f7f9;
+  --color-seam: #e2e5e9;
+  --color-seam-strong: #cfd4da;
+  --color-ink: #15181d;
+  --color-ink-2: #3a414b;
+  --color-muted: #5f6672;
+  --color-accent: #0e7799;
+  --color-accent-text: #0b6f8f;
+  --color-on-accent: #ffffff;
+  --color-up: #1c7a45;
+  --color-down: #c0392b;
+  --color-warn: #946200;
+  --color-prev: #878e98;
+  --color-grid: #eceef1;
+  --color-skel: #eceef1;
+  --color-syntax-keyword: #0b6f8f;
+  --color-syntax-param: #946200;
+  --color-syntax-function: #7b4bb3;
+  --color-syntax-comment: #646b76;
+  color-scheme: light;
+}
+
+/*
+ * The bundle sets the theme when it runs; until then a light system would
+ * flash the dark ground, so the ground alone follows the system early.
+ */
+@media (prefers-color-scheme: light) {
+  html:not([data-theme]) {
+    background-color: #f3f4f6;
+  }
+}
+
+/* Variable fonts: one file per script covers every weight in the range. */
+@font-face {
+  font-family: 'Alyamama';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('../assets/fonts/alyamama-arabic.woff2') format('woff2');
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC, U+102E0-102FB, U+10E60-10E7E, U+10EC2-10EFF, U+1EE00-1EEFF;
+}
+
+@font-face {
+  font-family: 'Alyamama';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('../assets/fonts/alyamama-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'Alyamama';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('../assets/fonts/alyamama-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 400 500;
+  font-display: swap;
+  src: url('../assets/fonts/jetbrains-mono-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 400 500;
+  font-display: swap;
+  src: url('../assets/fonts/jetbrains-mono-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@layer base {
+  /*
+   * The UI face and its optical factor sit together (DESIGN.md, Optical
+   * Size Rule): a future face sets its own factor here.
+   */
+  :root {
+    --fs: 1.1;
+    color-scheme: dark;
+    scrollbar-color: var(--color-seam-strong) transparent;
+  }
+
+  body {
+    background-color: var(--color-bg);
+    color: var(--color-ink);
+    font-family: var(--font-ui);
+    font-size: var(--text-body);
+    line-height: 1.6;
+    font-variant-numeric: tabular-nums;
+    -webkit-font-smoothing: antialiased;
+    caret-color: var(--color-accent);
+  }
+
+  ::selection {
+    background-color: color-mix(in oklab, var(--color-accent) 35%, transparent);
+    color: var(--color-ink);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  a {
+    color: var(--color-accent-text);
+    text-underline-offset: 3px;
+    text-decoration-thickness: 1px;
+  }
+
+  .font-mono {
+    font-feature-settings: 'tnum' 1;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      transition: none !important;
+      animation: none !important;
+    }
+  }
 }

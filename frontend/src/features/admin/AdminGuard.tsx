@@ -14,7 +14,7 @@ export function AdminGuard() {
   if (me.data?.role !== 'admin') {
     return (
       <AdminPage title={t('admin.forbidden_title')}>
-        <p className="text-text-muted">{t('admin.forbidden')}</p>
+        <p className="text-muted">{t('admin.forbidden')}</p>
       </AdminPage>
     );
   }

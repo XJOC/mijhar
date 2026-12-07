@@ -24,9 +24,9 @@ export function WidgetsSection({ dashboard }: { dashboard: DashboardView }) {
   return (
     <AdminSection title={t('widgets.title')}>
       {widgets.length === 0 ? (
-        <p className="text-sm text-text-muted">{t('widgets.empty')}</p>
+        <p className="text-control text-muted">{t('widgets.empty')}</p>
       ) : (
-        <ol className="flex flex-col divide-y divide-border">
+        <ol className="flex flex-col divide-y divide-seam">
           {widgets.map((widget, index) => (
             <WidgetRow
               key={widget.id}
@@ -44,7 +44,7 @@ export function WidgetsSection({ dashboard }: { dashboard: DashboardView }) {
       <RequestError error={save.error} />
       <Link
         to={`/admin/dashboards/${String(dashboard.id)}/widgets/new`}
-        className="self-start rounded border border-accent bg-accent px-3 py-1 text-sm text-on-accent"
+        className="self-start rounded border border-accent bg-accent px-3 py-1 text-control text-on-accent"
       >
         {t('widgets.add')}
       </Link>

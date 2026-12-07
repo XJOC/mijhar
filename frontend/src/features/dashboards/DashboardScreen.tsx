@@ -25,8 +25,8 @@ function DashboardContent({ dashboard }: { dashboard: DashboardView }) {
   return (
     <div className="flex flex-col gap-4">
       <header className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold">{dashboard.title}</h1>
-        {dashboard.description !== '' && <p className="text-text-muted">{dashboard.description}</p>}
+        <h1 className="text-headline font-semibold">{dashboard.title}</h1>
+        {dashboard.description !== '' && <p className="text-muted">{dashboard.description}</p>}
       </header>
       {dashboard.filters.length > 0 && (
         // Keyed by the URL, so going back or forward restarts the draft from the values in it.

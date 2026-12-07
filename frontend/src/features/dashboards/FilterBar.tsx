@@ -29,7 +29,7 @@ export function FilterBar({ filters, applied, onApply }: FilterBarProps) {
       onSubmit={handleSubmit}
       aria-label={t('filters.title')}
       noValidate
-      className="flex flex-wrap items-end gap-4 rounded border border-border bg-surface-raised p-4"
+      className="flex flex-wrap items-end gap-4 rounded border border-seam bg-panel p-4"
     >
       {filters.map((filter) => (
         <div key={filter.name} className="min-w-48">

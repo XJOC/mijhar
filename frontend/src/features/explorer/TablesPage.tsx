@@ -26,13 +26,13 @@ function TableList({ projectId, tables }: { projectId: number; tables: SchemaTab
       {shown.length === 0 ? (
         <EmptyState message={t('explorer.no_match')} />
       ) : (
-        <table className="w-full border-separate border-spacing-0 rounded border border-border bg-surface-raised text-sm">
+        <table className="w-full border-separate border-spacing-0 rounded border border-seam bg-panel text-control">
           <thead>
             <tr>
-              <th scope="col" className="border-b border-border px-3 py-2 text-start font-semibold">
+              <th scope="col" className="border-b border-seam px-3 py-2 text-start font-semibold">
                 {t('explorer.table')}
               </th>
-              <th scope="col" className="w-px whitespace-nowrap border-b border-border px-3 py-2 text-start font-semibold">
+              <th scope="col" className="w-px whitespace-nowrap border-b border-seam px-3 py-2 text-start font-semibold">
                 {t('explorer.approx_rows')}
               </th>
             </tr>
@@ -40,15 +40,15 @@ function TableList({ projectId, tables }: { projectId: number; tables: SchemaTab
           <tbody>
             {shown.map((table) => (
               <tr key={table.name}>
-                <td className="border-b border-border px-3 py-2">
+                <td className="border-b border-seam px-3 py-2">
                   <Link
                     to={`${tablesPath(projectId)}/${encodeURIComponent(table.name)}`}
-                    className="break-all text-accent underline"
+                    className="break-all text-accent-text underline"
                   >
                     {table.name}
                   </Link>
                 </td>
-                <td className="whitespace-nowrap border-b border-border px-3 py-2">
+                <td className="whitespace-nowrap border-b border-seam px-3 py-2">
                   <ApproxRows rows={table.approx_rows} />
                 </td>
               </tr>
@@ -69,7 +69,7 @@ export function TablesPage() {
   }
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-2xl font-semibold">{t('explorer.title')}</h1>
+      <h1 className="text-headline font-semibold">{t('explorer.title')}</h1>
       <ExplorerQueryView
         query={schema}
         projectId={projectId}

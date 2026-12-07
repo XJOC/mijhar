@@ -34,7 +34,7 @@ export function WidgetCard({ widget, filters }: WidgetCardProps) {
   return (
     <section
       aria-labelledby={headingId}
-      className={`flex min-w-0 flex-col gap-3 rounded border border-border bg-surface-raised p-4 ${spanClass(widget.width)}`}
+      className={`flex min-w-0 flex-col gap-3 rounded border border-seam bg-panel p-4 ${spanClass(widget.width)}`}
     >
       <WidgetHeader
         title={widget.title}

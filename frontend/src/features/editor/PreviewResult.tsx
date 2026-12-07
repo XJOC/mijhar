@@ -24,7 +24,7 @@ export function PreviewResult({ result, form }: PreviewResultProps) {
       ) : (
         <ResultChart result={result} visual={form.visual_config} type={type} label={form.title} />
       )}
-      {result.truncated && <p className="text-xs text-negative">{t('table.truncated')}</p>}
+      {result.truncated && <p className="text-label-small text-down">{t('table.truncated')}</p>}
     </div>
   );
 }

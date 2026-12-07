@@ -2,13 +2,13 @@ import type { ChartConfiguration, ChartDataset } from 'chart.js';
 
 import type { ChartData, PlotType, Series } from './chartData';
 import { NUMBER_LOCALE } from './format';
+import { seriesColors, sliceColors, type Palette } from './palette';
 
 /** Colors and font read from tokens.css by the component, so this module stays free of the DOM. */
-export interface ChartTheme {
-  series: string[];
+export interface ChartTheme extends Palette {
+  /** Axis labels and legend text. */
   text: string;
   grid: string;
-  surface: string;
   font: string;
 }
 
@@ -28,10 +28,6 @@ export const MAX_POINTS_WITH_DOTS = 50;
 // Room between x labels once Chart.js starts skipping them, in pixels.
 const LINE_LABEL_GAP = 16;
 
-function seriesColor(theme: ChartTheme, index: number): string {
-  return theme.series[index % theme.series.length] ?? theme.text;
-}
-
 /**
  * Adds an alpha channel to a #rrggbb or #rgb color (the CSS minifier shortens
  * #aabbcc to #abc); other forms come back unchanged.
@@ -43,8 +39,7 @@ export function withAlpha(color: string, alpha: string): string {
   return /^#[0-9a-f]{6}$/i.test(color) ? `${color}${alpha}` : color;
 }
 
-function axisDataset(series: Series, index: number, type: PlotType, theme: ChartTheme): ChartDataset<AxisType> {
-  const color = seriesColor(theme, index);
+function axisDataset(series: Series, color: string, type: PlotType): ChartDataset<AxisType> {
   if (type === 'bar') {
     return { type: 'bar', label: series.name, data: series.values, backgroundColor: color };
   }
@@ -105,11 +100,12 @@ function axisConfig(data: ChartData, type: PlotType, theme: ChartTheme, dir: Dir
   const grid = { color: theme.grid };
   const line = type === 'bar' ? { xTicks: {}, dense: {} } : lineOptions(data.labels.length);
   const ordered = inReadingOrder(data, dir);
+  const colors = seriesColors(theme, data.series.length);
   return {
     type: type === 'bar' ? 'bar' : 'line',
     data: {
       labels: ordered.labels,
-      datasets: ordered.series.map((series, index) => axisDataset(series, index, type, theme)),
+      datasets: ordered.series.map((series, index) => axisDataset(series, colors[index] ?? theme.accent, type)),
     },
     options: {
       responsive: true,
@@ -137,8 +133,8 @@ function pieConfig(data: ChartData, theme: ChartTheme, dir: Direction): ChartCon
           label: series?.name,
           // A pie has no gaps: a NULL slice has no size, and its label stays in the legend.
           data: (series?.values ?? []).map((value) => value ?? 0),
-          backgroundColor: data.labels.map((_, index) => seriesColor(theme, index)),
-          borderColor: theme.surface,
+          backgroundColor: sliceColors(theme, data.labels.length),
+          borderColor: theme.panel,
         },
       ],
     },

@@ -34,9 +34,9 @@ function ProjectDashboards({ project }: { project: WorkspaceProject }) {
   return (
     <AdminSection title={project.name}>
       {project.folders.length === 0 ? (
-        <p className="text-sm text-text-muted">
+        <p className="text-control text-muted">
           {t('dashboards.no_folders')}{' '}
-          <Link to={`/admin/projects/${String(project.id)}`} className="text-accent underline">
+          <Link to={`/admin/projects/${String(project.id)}`} className="text-accent-text underline">
             {t('dashboards.open_project')}
           </Link>
         </p>
@@ -55,15 +55,15 @@ function FolderDashboards({ folder }: { folder: WorkspaceFolder }) {
   );
 
   return (
-    <div className="flex flex-col gap-2 border-t border-border pt-3">
+    <div className="flex flex-col gap-2 border-t border-seam pt-3">
       <div className="flex flex-wrap items-center gap-2">
-        <h3 className="flex-1 font-medium text-text-muted">{folder.name}</h3>
+        <h3 className="flex-1 font-medium text-muted">{folder.name}</h3>
         {!adding && <Button onClick={() => setAdding(true)}>{t('dashboards.add')}</Button>}
       </div>
       {folder.dashboards.length === 0 ? (
-        <p className="text-sm text-text-muted">{t('dashboards.empty')}</p>
+        <p className="text-control text-muted">{t('dashboards.empty')}</p>
       ) : (
-        <ul className="flex flex-col divide-y divide-border">
+        <ul className="flex flex-col divide-y divide-seam">
           {folder.dashboards.map((dashboard) => (
             <DashboardRow key={dashboard.id} dashboard={dashboard} />
           ))}

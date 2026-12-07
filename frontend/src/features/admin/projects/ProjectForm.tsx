@@ -71,7 +71,7 @@ export function ProjectForm({ initial, submitLabel, pending, error, onSubmit }: 
           </Field>
         ))}
       </div>
-      <p className="text-sm text-text-muted">{t('projects.kind_mysql')}</p>
+      <p className="text-control text-muted">{t('projects.kind_mysql')}</p>
       <div className="grid gap-3 sm:grid-cols-4">
         {LIMIT_KEYS.map((key) => (
           <Field key={key} label={t(LIMIT_LABELS[key])} error={errors[key]}>

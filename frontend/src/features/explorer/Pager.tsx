@@ -13,7 +13,7 @@ interface PagerProps {
 /** Previous and next only: the total is an estimate, so there is no page count to show. */
 export function Pager({ state, hasNext, busy, onChange }: PagerProps) {
   return (
-    <nav aria-label={t('explorer.pages')} className="flex flex-wrap items-center gap-3 text-sm">
+    <nav aria-label={t('explorer.pages')} className="flex flex-wrap items-center gap-3 text-control">
       <Button disabled={busy || state.page <= 1} onClick={() => onChange({ ...state, page: state.page - 1 })}>
         {t('explorer.previous')}
       </Button>
@@ -31,7 +31,7 @@ export function Pager({ state, hasNext, busy, onChange }: PagerProps) {
         <select
           value={state.perPage}
           onChange={(event) => onChange({ ...state, page: 1, perPage: Number(event.target.value) })}
-          className="rounded border border-border bg-surface-raised px-2 py-1 tabular-nums"
+          className="rounded border border-seam bg-panel px-2 py-1 tabular-nums"
         >
           {PER_PAGE_OPTIONS.map((size) => (
             <option key={size} value={size}>

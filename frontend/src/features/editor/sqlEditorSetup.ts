@@ -19,18 +19,15 @@ import {
 import type { Schema } from '../../api/types';
 import { schemaNamespace, variableCompletion } from './completion';
 
-// The default style's tag groups are kept and its colours swapped for tokens,
-// because naming tags directly needs @lezer/highlight, a package outside the
-// approved list. A group whose colour is not listed keeps the text colour.
+// The default style's tag groups are kept and its colours swapped for the
+// syntax tokens, because naming tags directly needs @lezer/highlight, a
+// package outside the approved list. DESIGN.md colours keywords, functions,
+// parameters and comments only; every other group keeps the text colour.
 const TOKEN_FOR_DEFAULT_COLOR: Record<string, string> = {
-  '#708': 'var(--color-accent)', // keywords
-  '#219': 'var(--color-chart-3)', // atoms and booleans
-  '#085': 'var(--color-chart-3)', // type names
-  '#164': 'var(--color-chart-5)', // numbers
-  '#a11': 'var(--color-chart-2)', // strings
-  '#256': 'var(--color-chart-4)', // special names
-  '#940': 'var(--color-text-muted)', // comments
-  '#f00': 'var(--color-negative)', // invalid
+  '#708': 'var(--color-syntax-keyword)', // keywords
+  '#256': 'var(--color-syntax-function)', // special names
+  '#940': 'var(--color-syntax-comment)', // comments
+  '#f00': 'var(--color-down)', // invalid
 };
 
 const sqlHighlight = HighlightStyle.define(
@@ -103,26 +100,43 @@ function tableSource(schema: () => Schema | undefined): CompletionSource {
   };
 }
 
+// The SQL block of DESIGN.md: the ground inside a seam frame, 13px mono, line
+// numbers in the comment colour.
 const editorTheme = EditorView.theme({
   '&': {
-    backgroundColor: 'var(--color-surface-raised)',
-    color: 'var(--color-text)',
-    border: '1px solid var(--color-border)',
-    borderRadius: '0.25rem',
+    backgroundColor: 'var(--color-bg)',
+    color: 'var(--color-ink)',
+    border: '1px solid var(--color-seam)',
+    borderRadius: 'var(--radius-md)',
   },
   // On the content, not the frame, so a click anywhere in the empty area lands in the text.
   '.cm-content, .cm-gutter': { minHeight: '12rem' },
-  '&.cm-focused': { outline: '2px solid var(--color-accent)' },
-  '.cm-scroller': { fontFamily: 'var(--font-mono)', lineHeight: '1.5', maxHeight: '28rem' },
-  '.cm-gutters': {
-    backgroundColor: 'var(--color-surface)',
-    color: 'var(--color-text-muted)',
-    borderInlineEnd: '1px solid var(--color-border)',
+  '.cm-content': { caretColor: 'var(--color-accent)' },
+  '&.cm-focused': { outline: '2px solid var(--color-accent)', outlineOffset: '2px' },
+  '.cm-scroller': {
+    fontFamily: 'var(--font-mono)',
+    fontSize: 'var(--text-code)',
+    lineHeight: 'var(--text-code--line-height)',
+    maxHeight: '28rem',
   },
-  '.cm-activeLine': { backgroundColor: 'var(--color-surface)' },
-  '.cm-template-variable': { color: 'var(--color-chart-4)', fontWeight: '600' },
-  '.cm-template-block': { color: 'var(--color-chart-2)', fontWeight: '600' },
-  '.cm-tooltip': { backgroundColor: 'var(--color-surface-raised)', border: '1px solid var(--color-border)' },
+  '.cm-gutters': {
+    backgroundColor: 'var(--color-bg)',
+    color: 'var(--color-syntax-comment)',
+    border: 'none',
+  },
+  '.cm-activeLine': { backgroundColor: 'var(--color-panel)' },
+  '.cm-activeLineGutter': { backgroundColor: 'var(--color-panel)' },
+  '&.cm-focused .cm-selectionBackground, .cm-selectionBackground': {
+    backgroundColor: 'color-mix(in oklab, var(--color-accent) 35%, transparent)',
+  },
+  '.cm-template-variable': { color: 'var(--color-syntax-param)' },
+  '.cm-template-block': { color: 'var(--color-syntax-comment)' },
+  '.cm-tooltip': {
+    backgroundColor: 'var(--color-panel-2)',
+    color: 'var(--color-ink)',
+    border: '1px solid var(--color-seam-strong)',
+    borderRadius: 'var(--radius-md)',
+  },
   '.cm-tooltip-autocomplete ul li[aria-selected]': {
     backgroundColor: 'var(--color-accent)',
     color: 'var(--color-on-accent)',

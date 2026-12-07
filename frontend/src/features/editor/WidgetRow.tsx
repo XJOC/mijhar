@@ -33,13 +33,13 @@ export function WidgetRow({ widget, invalidate, first, last, saving, onSave, onM
       <span className="flex flex-1 flex-col">
         <Link
           to={`/admin/widgets/${String(widget.id)}?dashboard=${String(widget.dashboard_id)}`}
-          className="font-medium text-accent underline"
+          className="font-medium text-accent-text underline"
         >
           {widget.title}
         </Link>
-        <span className="text-xs text-text-muted">{t(CHART_TYPE_LABEL[widget.chart_type])}</span>
+        <span className="text-label-small text-muted">{t(CHART_TYPE_LABEL[widget.chart_type])}</span>
       </span>
-      <label htmlFor={widthId} className="text-sm">
+      <label htmlFor={widthId} className="text-control">
         {t('widgets.width')}
       </label>
       <div className="w-16">

@@ -50,10 +50,10 @@ export function WidgetEditor({ dashboard, widget, projectId }: WidgetEditorProps
   }
 
   // A failed preview does not block saving: the admin may know better, but is told what the viewer will see.
-  const warning = preview.error !== null && <span className="text-sm text-negative">{t('widgets.preview_failed_warning')}</span>;
+  const warning = preview.error !== null && <span className="text-control text-down">{t('widgets.preview_failed_warning')}</span>;
   return (
     <AdminPage title={widget === null ? t('widgets.new_title') : widget.title}>
-      <Link to={dashboardPath} className="self-start text-sm text-accent underline">
+      <Link to={dashboardPath} className="self-start text-control text-accent-text underline">
         {t('widgets.back_to_dashboard')} {dashboard.title}
       </Link>
       <Form onSubmit={submit} submitLabel={t('widgets.save')} pending={save.isPending} error={save.error} actions={warning}>
@@ -95,15 +95,15 @@ function SqlField({ value, filterNames, schema, error, onChange }: SqlFieldProps
   const labelId = useId();
   return (
     <div className="flex flex-col gap-1">
-      <span id={labelId} className="text-sm font-medium">
+      <span id={labelId} className="text-control font-medium">
         {t('widgets.sql')}
       </span>
       <SqlEditor value={value} onChange={onChange} labelId={labelId} filterNames={filterNames} schema={schema} />
-      <span className={error === undefined ? 'text-xs text-text-muted' : 'text-xs text-negative'}>
+      <span className={error === undefined ? 'text-label-small text-muted' : 'text-label-small text-down'}>
         {error === undefined ? t('widgets.sql_hint') : t(error)}
       </span>
       {error === undefined && (
-        <code dir="ltr" className="self-end font-mono text-xs text-text-muted">
+        <code dir="ltr" className="self-end font-mono text-label-small text-muted">
           {t('widgets.sql_example')}
         </code>
       )}

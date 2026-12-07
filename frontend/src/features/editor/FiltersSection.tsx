@@ -42,12 +42,12 @@ export function FiltersSection({ dashboard }: { dashboard: DashboardView }) {
   );
   return (
     <AdminSection title={t('filters.title')}>
-      <p className="text-sm text-text-muted">{t('filters.intro')}</p>
+      <p className="text-control text-muted">{t('filters.intro')}</p>
       <Form onSubmit={submit} submitLabel={t('filters.save')} pending={update.isPending} error={update.error} actions={add}>
         {drafts.length === 0 ? (
-          <p className="text-sm text-text-muted">{t('filters.empty')}</p>
+          <p className="text-control text-muted">{t('filters.empty')}</p>
         ) : (
-          <ol className="flex flex-col divide-y divide-border">
+          <ol className="flex flex-col divide-y divide-seam">
             {drafts.map((draft, index) => (
               <FilterRow
                 // Drafts have no id until saved; every input is controlled, so index keys stay right after a removal.
@@ -62,7 +62,7 @@ export function FiltersSection({ dashboard }: { dashboard: DashboardView }) {
         )}
       </Form>
       {saved && (
-        <p role="status" className="text-sm text-positive">
+        <p role="status" className="text-control text-up">
           {t('filters.saved')}
         </p>
       )}

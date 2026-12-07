@@ -9,12 +9,12 @@ interface ErrorStateProps {
 export function ErrorState({ error, onRetry }: ErrorStateProps) {
   return (
     <div role="alert" className="flex flex-wrap items-center gap-3 py-4">
-      <span className="text-negative">{errorMessage(error)}</span>
+      <span className="text-down">{errorMessage(error)}</span>
       {canRetry(error) && (
         <button
           type="button"
           onClick={onRetry}
-          className="rounded border border-border bg-surface-raised px-3 py-1 text-sm"
+          className="rounded border border-seam bg-panel px-3 py-1 text-control"
         >
           {t('action.retry')}
         </button>

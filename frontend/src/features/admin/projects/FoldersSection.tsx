@@ -30,7 +30,7 @@ export function FoldersSection({ projectId }: { projectId: number }) {
         loading={<Skeleton lines={3} />}
       >
         {(data) => (
-          <ol className="flex flex-col divide-y divide-border">
+          <ol className="flex flex-col divide-y divide-seam">
             {data.map((folder, index) => (
               <FolderRow
                 key={folder.id}

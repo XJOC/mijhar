@@ -28,7 +28,7 @@ export function SearchBar({ columns, applied, onSearch }: SearchBarProps) {
         value={column}
         onChange={(event) => setColumn(event.target.value)}
         aria-label={t('explorer.search_column')}
-        className="max-w-48 rounded border border-border bg-surface-raised px-2 py-1"
+        className="max-w-48 rounded border border-seam bg-panel px-2 py-1"
       >
         {columns.map((name) => (
           <option key={name} value={name}>

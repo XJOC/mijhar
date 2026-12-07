@@ -23,7 +23,7 @@ export function UnlinkAction({ userId, isLinked, isSelf }: UnlinkActionProps) {
   // The refreshed list marks the user unlinked, which hides the button; the
   // success line stays so the admin sees what happened.
   if (unlink.isSuccess) {
-    return <span className="text-xs text-positive">{t('users.unlinked')}</span>;
+    return <span className="text-label-small text-up">{t('users.unlinked')}</span>;
   }
   if (!isLinked) {
     return null;

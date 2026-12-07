@@ -5,7 +5,7 @@ import { t, type MessageKey } from '../i18n';
 import { Button } from './Button';
 
 export const inputClass =
-  'w-full rounded border border-border bg-surface-raised px-2 py-1 disabled:opacity-60 aria-[invalid=true]:border-negative';
+  'w-full rounded border border-seam bg-panel px-2 py-1 disabled:opacity-60 aria-[invalid=true]:border-down';
 
 interface FieldProps {
   label: string;
@@ -23,12 +23,12 @@ export function Field({ label, hint, error, children }: FieldProps) {
   const note = error === undefined ? hint : t(error);
   return (
     <div className="flex flex-col gap-1">
-      <label htmlFor={id} className="text-sm font-medium">
+      <label htmlFor={id} className="text-control font-medium">
         {label}
       </label>
       {children({ id, 'aria-invalid': error !== undefined, 'aria-describedby': note === undefined ? undefined : noteId })}
       {note !== undefined && (
-        <span id={noteId} className={error === undefined ? 'text-xs text-text-muted' : 'text-xs text-negative'}>
+        <span id={noteId} className={error === undefined ? 'text-label-small text-muted' : 'text-label-small text-down'}>
           {note}
         </span>
       )}
@@ -45,7 +45,7 @@ interface CheckboxProps {
 
 export function Checkbox({ label, checked, disabled = false, onChange }: CheckboxProps) {
   return (
-    <label className="flex items-center gap-2 text-sm">
+    <label className="flex items-center gap-2 text-control">
       <input
         type="checkbox"
         checked={checked}
@@ -64,7 +64,7 @@ export function RequestError({ error }: { error: unknown }) {
     return null;
   }
   return (
-    <span role="alert" className="text-sm text-negative">
+    <span role="alert" className="text-control text-down">
       {errorMessage(error)}
     </span>
   );

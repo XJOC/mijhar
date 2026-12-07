@@ -44,19 +44,19 @@ export function ProjectsPage() {
 
 function ProjectsTable({ projects }: { projects: Project[] }) {
   return (
-    <ul className="flex flex-col divide-y divide-border">
+    <ul className="flex flex-col divide-y divide-seam">
       {projects.map((project) => (
         <li key={project.id} className="flex flex-wrap items-center gap-3 py-2">
-          <Link to={`/admin/projects/${String(project.id)}`} className="font-medium text-accent underline">
+          <Link to={`/admin/projects/${String(project.id)}`} className="font-medium text-accent-text underline">
             {project.name}
           </Link>
-          <code dir="ltr" className="text-sm text-text-muted">
+          <code dir="ltr" className="text-control text-muted">
             {project.slug}
           </code>
-          <code dir="ltr" className="text-sm text-text-muted">
+          <code dir="ltr" className="text-control text-muted">
             {project.env_url_key}
           </code>
-          {!project.is_active && <span className="text-sm text-negative">{t('projects.inactive')}</span>}
+          {!project.is_active && <span className="text-control text-down">{t('projects.inactive')}</span>}
         </li>
       ))}
     </ul>

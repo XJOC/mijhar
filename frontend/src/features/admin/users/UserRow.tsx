@@ -22,13 +22,13 @@ export function UserRow({ user, isSelf }: UserRowProps) {
   const lockHint = isSelf ? t('users.self_locked') : undefined;
 
   return (
-    <tr className="border-t border-border align-top">
+    <tr className="border-t border-seam align-top">
       <td className="py-2 pe-3" dir="ltr">
         <span className="block text-end">{user.email}</span>
       </td>
       <td className="py-2 pe-3">
         {user.name}
-        {isSelf && <span className="ms-2 text-xs text-text-muted">({t('users.self')})</span>}
+        {isSelf && <span className="ms-2 text-label-small text-muted">({t('users.self')})</span>}
       </td>
       <td className="py-2 pe-3">
         <select
@@ -52,7 +52,7 @@ export function UserRow({ user, isSelf }: UserRowProps) {
         </select>
       </td>
       <td className="py-2 pe-3">
-        <span className={user.is_active ? 'text-positive' : 'text-text-muted'}>
+        <span className={user.is_active ? 'text-up' : 'text-muted'}>
           {t(user.is_active ? 'users.active' : 'users.inactive')}
         </span>
       </td>
@@ -68,7 +68,7 @@ export function UserRow({ user, isSelf }: UserRowProps) {
           </Button>
           <RequestError error={update.error} />
           <UnlinkAction userId={user.id} isLinked={user.is_linked} isSelf={isSelf} />
-          {isSelf && <span className="text-xs text-text-muted">{t('users.self_locked')}</span>}
+          {isSelf && <span className="text-label-small text-muted">{t('users.self_locked')}</span>}
         </div>
       </td>
     </tr>

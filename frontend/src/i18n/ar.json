@@ -1,5 +1,7 @@
 {
   "app.name": "مِجهَر",
+  "theme.to_light": "التبديل إلى الوضع الفاتح",
+  "theme.to_dark": "التبديل إلى الوضع الداكن",
   "action.retry": "إعادة المحاولة",
   "state.loading": "جارٍ التحميل",
   "auth.login": "الدخول",
@@ -192,7 +194,6 @@
   "editor.edit_widgets": "تحرير الفلاتر والبطاقات",
   "editor.back_to_dashboards": "كل اللوحات",
   "editor.open_dashboard": "عرض اللوحة كما يراها المشاهد",
-  "filters.title": "فلاتر اللوحة",
   "filters.intro": "كل فلتر يظهر للمشاهد أعلى اللوحة، وتستعمله البطاقات في SQL باسمه بين قوسين مزدوجين، مثل {{city}}",
   "filters.empty": "لا توجد فلاتر في هذه اللوحة بعد",
   "filters.add": "إضافة فلتر",

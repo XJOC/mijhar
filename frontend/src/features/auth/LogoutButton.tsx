@@ -20,12 +20,12 @@ export function LogoutButton() {
         type="button"
         onClick={() => logout.mutate()}
         disabled={logout.isPending}
-        className="rounded border border-border bg-surface-raised px-3 py-1 text-sm disabled:opacity-60"
+        className="rounded border border-seam bg-panel px-3 py-1 text-control disabled:opacity-60"
       >
         {t('auth.logout')}
       </button>
       {logout.isError && (
-        <span role="alert" className="text-sm text-negative">
+        <span role="alert" className="text-control text-down">
           {errorMessage(logout.error)}
         </span>
       )}

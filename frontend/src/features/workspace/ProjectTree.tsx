@@ -6,7 +6,7 @@ import { t } from '../../i18n';
 export function navLinkClass({ isActive }: { isActive: boolean }): string {
   return isActive
     ? 'block rounded px-2 py-1 bg-accent text-on-accent'
-    : 'block rounded px-2 py-1 hover:bg-surface';
+    : 'block rounded px-2 py-1 hover:bg-panel-2';
 }
 
 interface ProjectTreeProps {
@@ -19,7 +19,7 @@ export function ProjectTree({ projects }: ProjectTreeProps) {
       {projects.map((project) => (
         <li key={project.id}>
           <h2 className="mb-1 px-2 font-semibold">{project.name}</h2>
-          <ul className="flex flex-col gap-1 text-sm">
+          <ul className="flex flex-col gap-1 text-control">
             {project.can_browse_tables && (
               <li>
                 <NavLink to={`/projects/${String(project.id)}/tables`} className={navLinkClass}>
@@ -29,7 +29,7 @@ export function ProjectTree({ projects }: ProjectTreeProps) {
             )}
             {project.folders.map((folder) => (
               <li key={folder.id}>
-                <h3 className="px-2 pt-2 text-text-muted">{folder.name}</h3>
+                <h3 className="px-2 pt-2 text-muted">{folder.name}</h3>
                 <ul className="flex flex-col gap-1 ps-2">
                   {folder.dashboards.map((dashboard) => (
                     <li key={dashboard.id}>

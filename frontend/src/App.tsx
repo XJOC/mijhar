@@ -9,6 +9,7 @@ import {
 } from 'react-router';
 
 import { EmptyState } from './components/EmptyState';
+import { initTheme } from './components/theme';
 import { AdminGuard } from './features/admin/AdminGuard';
 import { DashboardsAdminPage } from './features/admin/dashboards/DashboardsAdminPage';
 import { PermissionsPage } from './features/admin/permissions/PermissionsPage';
@@ -22,6 +23,9 @@ import { LazyDashboardEditorPage, LazyEditWidgetPage, LazyNewWidgetPage } from '
 import { TablesPage } from './features/explorer/TablesPage';
 import { TablePage } from './features/explorer/TablePage';
 import { t } from './i18n';
+
+// Before the first render, so the page never paints in the wrong theme.
+initTheme();
 
 // ScrollRestoration needs a data router; it starts each new page at the top
 // and puts the old position back on "back".

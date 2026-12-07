@@ -29,7 +29,7 @@ function ChoiceList({ filter, value, onChange }: FilterFieldProps) {
   }
   return (
     <fieldset className="flex flex-col gap-1">
-      <legend className="mb-1 text-sm font-medium">{filter.label}</legend>
+      <legend className="mb-1 text-control font-medium">{filter.label}</legend>
       <div className="flex flex-wrap gap-x-4 gap-y-1">
         {filter.allowed_values.map((choice) => (
           <Checkbox

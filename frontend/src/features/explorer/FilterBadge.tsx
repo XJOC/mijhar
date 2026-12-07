@@ -9,7 +9,7 @@ interface FilterBadgeProps {
 /** The filter a relation jump applied, which no other control on the page shows. */
 export function FilterBadge({ filter, onRemove }: FilterBadgeProps) {
   return (
-    <div className="flex w-fit flex-wrap items-center gap-2 rounded border border-accent px-2 py-1 text-sm">
+    <div className="flex w-fit flex-wrap items-center gap-2 rounded border border-accent px-2 py-1 text-control">
       <span>
         {t('explorer.filtered_by')} <bdi className="font-semibold">{filter.column}</bdi> ={' '}
         <bdi className="font-mono tabular-nums">{filter.value}</bdi>
@@ -19,7 +19,7 @@ export function FilterBadge({ filter, onRemove }: FilterBadgeProps) {
         onClick={onRemove}
         aria-label={t('explorer.remove_filter')}
         title={t('explorer.remove_filter')}
-        className="rounded px-1 text-text-muted hover:bg-surface"
+        className="rounded px-1 text-muted hover:bg-panel-2"
       >
         ×
       </button>

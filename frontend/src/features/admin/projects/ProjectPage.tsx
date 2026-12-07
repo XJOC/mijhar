@@ -61,7 +61,7 @@ function ProjectDetails({ project }: { project: Project }) {
       <ConnectionTest projectId={project.id} />
       <FoldersSection projectId={project.id} />
       <AdminSection title={t('projects.delete')}>
-        <p className="text-sm text-text-muted">{t('projects.delete_hint')}</p>
+        <p className="text-control text-muted">{t('projects.delete_hint')}</p>
         <ConfirmAction
           label={t('projects.delete')}
           question={t('projects.delete_question')}

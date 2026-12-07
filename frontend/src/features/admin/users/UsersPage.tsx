@@ -13,7 +13,7 @@ export function UsersPage() {
   return (
     <AdminPage title={t('admin.users')}>
       <AdminSection title={t('users.add')}>
-        <p className="text-sm text-text-muted">{t('users.add_hint')}</p>
+        <p className="text-control text-muted">{t('users.add_hint')}</p>
         <NewUserForm />
       </AdminSection>
       <AdminSection title={t('users.list')}>
@@ -33,8 +33,8 @@ function UsersTable({ users }: { users: User[] }) {
   const me = useMe();
   return (
     <div className="overflow-x-auto">
-      <table className="w-full text-start text-sm">
-        <thead className="text-text-muted">
+      <table className="w-full text-start text-control">
+        <thead className="text-muted">
           <tr>
             <th className="pb-2 pe-3 text-start font-medium">{t('users.email')}</th>
             <th className="pb-2 pe-3 text-start font-medium">{t('users.name')}</th>

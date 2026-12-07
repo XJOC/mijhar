@@ -19,12 +19,12 @@ export function ConnectionTest({ projectId }: { projectId: number }) {
 
   return (
     <AdminSection title={t('projects.test')}>
-      <p className="text-sm text-text-muted">{t('projects.test_hint')}</p>
+      <p className="text-control text-muted">{t('projects.test_hint')}</p>
       <div className="flex flex-wrap items-center gap-2" aria-live="polite">
         <Button disabled={test.isPending} onClick={() => test.mutate()}>
           {t(test.isPending ? 'projects.test_pending' : 'projects.test')}
         </Button>
-        {test.isSuccess && <span className="text-sm text-positive">{t('projects.test_ok')}</span>}
+        {test.isSuccess && <span className="text-control text-up">{t('projects.test_ok')}</span>}
         <RequestError error={test.error} />
       </div>
     </AdminSection>

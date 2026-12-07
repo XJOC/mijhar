@@ -19,7 +19,7 @@ export function ExportNotice({ exported }: ExportNoticeProps) {
     return null;
   }
   return (
-    <p role="status" className="text-sm text-negative">
+    <p role="status" className="text-control text-down">
       {summary.rowCount === null
         ? t('export.truncated')
         : plural('export.truncated_rows', summary.rowCount, formatNumber(summary.rowCount))}

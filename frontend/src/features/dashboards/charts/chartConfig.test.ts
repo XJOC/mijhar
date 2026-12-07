@@ -2,12 +2,14 @@ import { expect, test } from 'vitest';
 
 import type { ChartData } from './chartData';
 import { chartConfig, MAX_POINTS_WITH_DOTS, withAlpha, type ChartTheme } from './chartConfig';
+import { sliceColors } from './palette';
 
 const theme: ChartTheme = {
-  series: ['#111111', '#222222'],
+  accent: '#111111',
+  prev: '#222222',
+  panel: '#ffffff',
   text: '#333333',
   grid: '#444444',
-  surface: '#ffffff',
   font: 'system-ui',
 };
 
@@ -20,10 +22,11 @@ const data: ChartData = {
   ],
 };
 
-test('series take token colors in turn, wrapping around', () => {
-  const config = chartConfig(data, 'bar', theme, 'ltr');
+test('two series are the accent and the previous period', () => {
+  const two = { labels: data.labels, series: data.series.slice(0, 2) };
+  const config = chartConfig(two, 'bar', theme, 'ltr');
   expect(config.type).toBe('bar');
-  expect(config.data.datasets.map((dataset) => dataset.backgroundColor)).toEqual(['#111111', '#222222', '#111111']);
+  expect(config.data.datasets.map((dataset) => dataset.backgroundColor)).toEqual(['#111111', '#222222']);
   expect(config.data.datasets[0]?.data).toEqual([1, null, 3]);
 });
 
@@ -61,7 +64,7 @@ test('pie colors each slice and turns NULL into an empty slice', () => {
   expect(pie.data.datasets).toHaveLength(1);
   expect(pie.data.datasets[0]).toMatchObject({
     data: [1, 0, 3],
-    backgroundColor: ['#111111', '#222222', '#111111'],
+    backgroundColor: sliceColors(theme, 3),
     borderColor: '#ffffff',
   });
 });

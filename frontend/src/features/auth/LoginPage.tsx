@@ -12,10 +12,10 @@ export function LoginPage() {
 
   return (
     <main className="flex min-h-screen items-center justify-center p-6">
-      <div className="flex w-full max-w-sm flex-col items-center gap-6 rounded-lg border border-border bg-surface-raised p-8">
-        <h1 className="text-2xl font-semibold">{t('app.name')}</h1>
+      <div className="flex w-full max-w-sm flex-col items-center gap-6 rounded-lg border border-seam bg-panel p-8">
+        <h1 className="text-headline font-semibold">{t('app.name')}</h1>
         {errorCode !== null && (
-          <p role="alert" className="text-center text-negative">
+          <p role="alert" className="text-center text-down">
             {codeMessage(errorCode)}
           </p>
         )}

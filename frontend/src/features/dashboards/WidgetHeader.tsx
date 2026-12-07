@@ -20,9 +20,9 @@ export function WidgetHeader({ title, headingId, run, onExport, exporting }: Wid
       <h2 id={headingId} className="font-semibold">
         {title}
       </h2>
-      <div className="flex flex-wrap items-center gap-2 text-xs text-text-muted">
+      <div className="flex flex-wrap items-center gap-2 text-label-small text-muted">
         {run.data?.truncated === true && (
-          <span title={t('table.truncated')} className="rounded border border-negative px-1 text-negative">
+          <span title={t('table.truncated')} className="rounded border border-down px-1 text-down">
             {t('widget.truncated')}
           </span>
         )}

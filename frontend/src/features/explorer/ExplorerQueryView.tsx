@@ -20,7 +20,7 @@ function Forbidden() {
   return (
     <div role="alert" className="flex flex-col gap-1 py-4">
       <h2 className="font-semibold">{t('explorer.forbidden_title')}</h2>
-      <p className="text-text-muted">{t('explorer.forbidden')}</p>
+      <p className="text-muted">{t('explorer.forbidden')}</p>
     </div>
   );
 }
@@ -29,8 +29,8 @@ function Forbidden() {
 export function UnknownTable({ projectId }: { projectId: number }) {
   return (
     <div role="alert" className="flex flex-wrap items-center gap-3 py-4">
-      <span className="text-negative">{codeMessage('explorer_unknown_table')}</span>
-      <Link to={tablesPath(projectId)} className="text-accent underline">
+      <span className="text-down">{codeMessage('explorer_unknown_table')}</span>
+      <Link to={tablesPath(projectId)} className="text-accent-text underline">
         {t('explorer.all_tables')}
       </Link>
     </div>

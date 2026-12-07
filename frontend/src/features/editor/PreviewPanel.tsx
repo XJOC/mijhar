@@ -23,7 +23,7 @@ export function PreviewPanel({ filters, form, preview }: PreviewPanelProps) {
   const run = () => preview.run(toPreviewBody(form.sql_query, filters, texts));
 
   return (
-    <section className="flex flex-col gap-3 rounded border border-border p-3">
+    <section className="flex flex-col gap-3 rounded border border-seam p-3">
       <h2 className="font-semibold">{t('preview.title')}</h2>
       {filters.length > 0 && (
         <div className="grid gap-3 sm:grid-cols-2">
@@ -42,7 +42,7 @@ export function PreviewPanel({ filters, form, preview }: PreviewPanelProps) {
         <Button onClick={run} disabled={preview.pending}>
           {preview.pending ? t('preview.running') : t('preview.run')}
         </Button>
-        {filters.length > 0 && <span className="text-xs text-text-muted">{t('preview.values_hint')}</span>}
+        {filters.length > 0 && <span className="text-label-small text-muted">{t('preview.values_hint')}</span>}
       </div>
       <PreviewOutcome preview={preview} form={form} />
     </section>
@@ -56,13 +56,13 @@ function PreviewOutcome({ preview, form }: Pick<PreviewPanelProps, 'preview' | '
   if (preview.error !== null) {
     // The run button above is the retry.
     return (
-      <p role="alert" className="rounded border border-negative p-2 text-sm text-negative">
+      <p role="alert" className="rounded border border-down p-2 text-control text-down">
         {errorMessage(preview.error)}
       </p>
     );
   }
   if (preview.result === null) {
-    return <p className="text-sm text-text-muted">{t('preview.not_run')}</p>;
+    return <p className="text-control text-muted">{t('preview.not_run')}</p>;
   }
   return <PreviewResult result={preview.result} form={form} />;
 }

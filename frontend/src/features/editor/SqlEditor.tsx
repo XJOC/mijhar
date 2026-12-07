@@ -60,5 +60,5 @@ export function SqlEditor({ value, onChange, labelId, filterNames, schema }: Sql
   }, [value]);
 
   // SQL reads left to right whatever the page direction.
-  return <div ref={host} dir="ltr" className="text-sm" />;
+  return <div ref={host} dir="ltr" className="text-control" />;
 }

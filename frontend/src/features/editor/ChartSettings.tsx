@@ -37,7 +37,7 @@ export function ChartSettings({ type, visual, columns, onType, onVisual }: Chart
           </select>
         )}
       </Field>
-      {type === 'kpi' && <p className="text-xs text-text-muted">{t('kpi.columns')}</p>}
+      {type === 'kpi' && <p className="text-label-small text-muted">{t('kpi.columns')}</p>}
       {needsAxes(type) &&
         (columns === null ? <SavedAxes visual={visual} /> : <AxisPicker visual={visual} columns={columns} onVisual={onVisual} />)}
     </div>
@@ -47,7 +47,7 @@ export function ChartSettings({ type, visual, columns, onType, onVisual }: Chart
 /** Without a preview there are no columns to choose from, so the saved axes stay as they are. */
 function SavedAxes({ visual }: { visual: VisualConfig }) {
   return (
-    <div className="flex flex-col gap-1 text-sm">
+    <div className="flex flex-col gap-1 text-control">
       <p>
         {t('widgets.axis_x')}:{' '}
         <span dir="ltr" className="font-mono">
@@ -60,7 +60,7 @@ function SavedAxes({ visual }: { visual: VisualConfig }) {
           {visual.y.length === 0 ? '–' : visual.y.join(', ')}
         </span>
       </p>
-      <p className="text-xs text-text-muted">{t('widgets.axes_need_preview')}</p>
+      <p className="text-label-small text-muted">{t('widgets.axes_need_preview')}</p>
     </div>
   );
 }
@@ -95,7 +95,7 @@ function AxisPicker({ visual, columns, onVisual }: AxisPickerProps) {
         )}
       </Field>
       <fieldset className="flex flex-col gap-1">
-        <legend className="text-sm font-medium">{t('widgets.axis_y')}</legend>
+        <legend className="text-control font-medium">{t('widgets.axis_y')}</legend>
         {options.map((column) => (
           <Checkbox
             key={column}

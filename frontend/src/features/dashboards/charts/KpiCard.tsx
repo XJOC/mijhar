@@ -10,11 +10,11 @@ interface KpiCardProps {
 
 function KpiChange({ change }: { change: number }) {
   if (change === 0) {
-    return <span className="self-start text-sm text-text-muted tabular-nums">{formatPercent(change)}</span>;
+    return <span className="self-start text-control text-muted tabular-nums">{formatPercent(change)}</span>;
   }
   const up = change > 0;
   return (
-    <span className={`flex items-center gap-1 self-start text-sm tabular-nums ${up ? 'text-positive' : 'text-negative'}`}>
+    <span className={`flex items-center gap-1 self-start text-control tabular-nums ${up ? 'text-up' : 'text-down'}`}>
       <span role="img" aria-label={t(up ? 'kpi.up' : 'kpi.down')}>
         {up ? '▲' : '▼'}
       </span>
@@ -34,7 +34,7 @@ export function KpiCard({ result }: KpiCardProps) {
     <div className="flex flex-col gap-1 py-2">
       <span
         dir="ltr"
-        className={`self-start text-4xl font-semibold tabular-nums ${value === null ? 'text-text-muted' : ''}`}
+        className={`self-start text-figure-kpi font-semibold tabular-nums ${value === null ? 'text-muted' : ''}`}
       >
         {formatCell(value)}
       </span>

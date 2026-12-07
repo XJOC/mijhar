@@ -23,11 +23,11 @@ export function DashboardEditorPage() {
 function DashboardEditor({ dashboard }: { dashboard: DashboardView }) {
   return (
     <AdminPage title={dashboard.title}>
-      <nav className="flex flex-wrap gap-4 text-sm">
-        <Link to="/admin/dashboards" className="text-accent underline">
+      <nav className="flex flex-wrap gap-4 text-control">
+        <Link to="/admin/dashboards" className="text-accent-text underline">
           {t('editor.back_to_dashboards')}
         </Link>
-        <Link to={`/dashboards/${String(dashboard.id)}`} className="text-accent underline">
+        <Link to={`/dashboards/${String(dashboard.id)}`} className="text-accent-text underline">
           {t('editor.open_dashboard')}
         </Link>
       </nav>
