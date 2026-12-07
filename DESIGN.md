@@ -336,7 +336,7 @@ Each dashboard picks one of two board layouts (the `layout` field, PROJECT_PLAN 
 - **Seamed** (default): the board described above. Cells touch, and the seam colour shows through the 1px gaps.
 - **Spaced**: a 12px gap, no board background or outer border, and each cell carries its own 1px seam border and 6px radius. A selected cell turns its border to the accent instead of an inset ring. Still no shadows.
 
-Card size comes from the editor, never from dragging (dragging is planned for the second release). `width` spans 1 to 4 columns. `height` spans 1 to 3 rows of a fixed row unit, so cards in one row line up: 1 row suits a KPI, 2 rows a chart, 3 rows a long table. Content taller than its card scrolls inside the card. On phones the board has 2 columns and keeps the same row unit.
+Card size comes from the editor, never from dragging (dragging is planned for the second release). `width` spans 1 to 4 columns. `height` spans 1 to 3 rows of a fixed row unit, so cards in one row line up: 1 row suits a KPI, 2 rows a chart, 3 rows a long table. The row unit is 174px, the KPI cell height in the reference comp, where a narrow KPI's comparison sits on a line of its own; a 2-row chart is then 349px, as in the comp. Content taller than its card scrolls inside the card. On phones the board has 2 columns and keeps the same row unit.
 
 The spacing rhythm is small and even: 4, 6, 8, 12, 14, 16, 18, and 24px. Cells have 12px top padding and 14px on the other sides. The main area has 18px top padding and 24px on the other sides. The filter bar sits 18px below the title row and 14px above the board. Control heights are 32px (buttons, search, nav items), 36px (filters), 28px (segmented options), and 26px (card actions).
 
@@ -402,8 +402,8 @@ In every Chart.js chart (line, area, and vertical bars), x-axis labels stay hori
 Each horizontal bar row has a 56px label column, a 16px accent bar, and the value in mono at the bar's end. A footer below a seam line carries the total and freshness.
 
 ### Data table
-- **Header:** 13px muted text, weight 500, a seam bottom rule, aligned to start. Sortable headers are ink-2 buttons with a chevron.
-- **Rows:** 14px text with 10px by 14px padding and grid-colour rules. Hover fills with the raised panel. Numeric columns are mono and end-aligned, and IDs and times are muted mono. A foreign-key value is a link that underlines on hover. Status is a 7px dot plus a word.
+- **Header:** 13px muted text, weight 500, a seam bottom rule, aligned to start; a numeric column's header aligns to end, over its values, in every table (card, explorer, and previews). Sortable headers are ink-2 buttons with a chevron.
+- **Rows:** 14px text with 10px by 14px padding and grid-colour rules. Hover fills with the raised panel. Numeric columns are mono and end-aligned, and IDs and times are muted mono. Date-times show as MySQL prints them, with a space between date and time instead of ISO's "T"; CSV keeps the value as returned. A foreign-key value is a link that underlines on hover. Status is a 7px dot plus a word.
 
 ### Inspector
 - **Style:** a 360px panel column at inline-end, separated by a seam. It holds a header (the title and the card type as a muted subline), tabs (الاستعلام، النتيجة، العرض) with a 2px accent underline on the selected tab, the LTR SQL block, a meta list (المصدر، وقت التنفيذ، الصفوف، آخر تشغيل) with values aligned to end, a mono result preview, and the primary "فتح في المحرر" with a secondary "تشغيل" at equal widths. The danger zone sits at the bottom.
