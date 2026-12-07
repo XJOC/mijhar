@@ -294,7 +294,7 @@ CREATE INDEX idx_report_runs_schedule ON report_runs(schedule_id, started_at DES
 ```
 - **JSON fields:** each is read and written through a `serde` struct with `deny_unknown_fields`, as AGENTS.md requires.
 - **Cleanup:** the hourly task deletes `report_runs` older than 90 days, like `query_logs`.
-- **Query logs:** `query_logs.source` needs `'schedule'`. SQLite cannot alter a `CHECK`, so the same migration rebuilds `query_logs` (coordinate with `design-querylog`, which filters by source).
+- **Query logs:** `query_logs.source` needs `'schedule'`. SQLite cannot alter a `CHECK`, so the same migration rebuilds `query_logs`. The query-log screen in `querylog.md` then gains a fifth source, "تقرير مجدول", in its source menu and tags; its runs have no user.
 
 ### Routes
 All are admin-only and follow the `/admin/*` rules: full `PUT`, no `PATCH`, and `422 invalid_input` on bad input.
