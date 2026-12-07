@@ -30,6 +30,8 @@ const PATHS = {
   plus: 'M12 5v14M5 12h14',
   arrowUp: 'M12 19V5M6 11l6-6 6 6',
   arrowDown: 'M12 5v14M6 13l6 6 6-6',
+  // Three dots in a row, as rings of radius 1 so the stroke fills them.
+  more: 'M4 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0zM11 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0zM18 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0z',
 } as const;
 
 export type IconName = keyof typeof PATHS;

@@ -4,6 +4,8 @@ import type { QueryResult } from '../../api/types';
 import { IconButton } from '../../components/Button';
 import { Icon } from '../../components/icons';
 import { t } from '../../i18n';
+import { CardMenu } from './CardMenu';
+import { cardTools } from './cardTools';
 import { formatRunTime } from './runTime';
 
 interface WidgetHeaderProps {
@@ -38,40 +40,47 @@ export function Freshness({ run, inHeader = false }: { run: UseQueryResult<Query
 }
 
 // On KPI and bar cells the tools fade in on hover or focus, floating over the
-// title's end on the cell's own fill. Where they always show (without hover,
-// on phones, or on the selected cell) they take their place in the row instead,
-// so the title is cut before them and nothing overlaps. Written out in full so
-// Tailwind finds every class in the source.
+// title's end on the cell's own fill; on the selected cell they take their
+// place in the row, so the title is cut before them. Without hover and on
+// phones the row gives way to one menu button (DESIGN.md, Header). Written
+// out in full so Tailwind finds every class in the source.
 const FLOATING =
-  'absolute end-2.5 top-3 bg-panel ps-1.5 opacity-0 transition-opacity duration-150 ease-standard group-hover:bg-cell-hover group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:static [@media(hover:none)]:ms-auto [@media(hover:none)]:ps-0 [@media(hover:none)]:opacity-100 max-phone:static max-phone:ms-auto max-phone:ps-0 max-phone:opacity-100';
+  'absolute end-2.5 top-3 bg-panel ps-1.5 opacity-0 transition-opacity duration-150 ease-standard group-hover:bg-cell-hover group-hover:opacity-100 group-focus-within:opacity-100';
+const ROW_HIDDEN = '[@media(hover:none)]:hidden max-phone:hidden';
+const MENU_SHOWN = 'ms-auto hidden [@media(hover:none)]:flex max-phone:flex';
 
 function Tools({ run, onExport, exporting, onShowSql, compact, selected }: Omit<WidgetHeaderProps, 'title' | 'headingId'>) {
+  const tools = cardTools({
+    onShowSql,
+    selected,
+    onRefresh: () => void run.refetch(),
+    refreshing: run.isRefetching,
+    fetching: run.isFetching,
+    onExport,
+    exporting,
+  });
   const floating = compact && !selected ? FLOATING : 'ms-auto';
   return (
-    <div role="group" aria-label={t('widget.actions')} className={`flex items-center gap-px ${floating}`}>
-      {onShowSql !== undefined && (
-        <IconButton
-          size="card"
-          label={t('widget.show_sql')}
-          aria-pressed={selected}
-          onClick={onShowSql}
-          className={selected ? 'bg-accent-wash text-accent-text' : ''}
-        >
-          <Icon name="sql" size={15} />
-        </IconButton>
-      )}
-      <IconButton
-        size="card"
-        label={run.isRefetching ? t('widget.refreshing') : t('widget.refresh')}
-        onClick={() => void run.refetch()}
-        disabled={run.isFetching}
-      >
-        <Icon name="refresh" size={15} className={run.isRefetching ? 'animate-spin' : ''} />
-      </IconButton>
-      <IconButton size="card" label={exporting ? t('widget.exporting') : t('widget.export_csv')} onClick={onExport} disabled={exporting}>
-        <Icon name="download" size={15} />
-      </IconButton>
-    </div>
+    <>
+      <div role="group" aria-label={t('widget.actions')} className={`flex items-center gap-px ${floating} ${ROW_HIDDEN}`}>
+        {tools.map((tool) => (
+          <IconButton
+            key={tool.id}
+            size="card"
+            label={tool.label}
+            aria-pressed={tool.pressed}
+            onClick={tool.onSelect}
+            disabled={tool.disabled}
+            className={tool.pressed === true ? 'bg-accent-wash text-accent-text' : ''}
+          >
+            <Icon name={tool.icon} size={15} className={tool.spinning ? 'animate-spin' : ''} />
+          </IconButton>
+        ))}
+      </div>
+      <div className={MENU_SHOWN}>
+        <CardMenu tools={tools} />
+      </div>
+    </>
   );
 }
 

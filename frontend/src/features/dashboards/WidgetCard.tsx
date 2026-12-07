@@ -61,9 +61,10 @@ export function WidgetCard({ widget, layout, filters, actions, selected, onSelec
   // A bar list shares the KPI's compact header.
   const compact = widget.chart_type === 'kpi' || drawsBarList(widget.chart_type, widget.visual_config, run.data);
 
-  // Buttons and links inside the cell keep their own meaning; a click anywhere else selects it.
+  // Buttons and links inside the cell keep their own meaning, and so does the card's
+  // menu, which sits over the page; a click anywhere else selects the cell.
   function selectFromCell(event: MouseEvent<HTMLElement>) {
-    if (onSelect !== undefined && !(event.target instanceof Element && event.target.closest('a, button, input, select'))) {
+    if (onSelect !== undefined && !(event.target instanceof Element && event.target.closest('a, button, input, select, [popover]'))) {
       onSelect();
     }
   }

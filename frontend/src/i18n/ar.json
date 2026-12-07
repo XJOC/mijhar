@@ -298,6 +298,7 @@
   "widget.empty": "الاستعلام لم يُرجع أي صف.",
   "widget.empty_filtered": "لا توجد نتائج لهذه الفلاتر. جرّب قيماً أخرى أو امسحها.",
   "widget.actions": "أدوات البطاقة",
+  "widget.menu": "إجراءات البطاقة",
   "filters.all": "الكل",
   "filters.picked.zero": "لا شيء",
   "filters.picked.one": "قيمة واحدة",
