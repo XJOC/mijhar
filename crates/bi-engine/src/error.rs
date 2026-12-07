@@ -22,6 +22,28 @@ pub enum EngineError {
     TemplateInvalidNumber,
     #[error("value is not a date")]
     TemplateInvalidDate,
+    #[error("the output limit is too small for the column names")]
+    OutputTooSmall,
+    #[error("query execution is unavailable")]
+    Unavailable,
+    #[error("query is empty")]
+    SqlEmpty,
+    #[error("query could not be parsed")]
+    SqlUnsupported,
+    #[error("only one statement is allowed")]
+    SqlMultipleStatements,
+    #[error("only SELECT queries are allowed")]
+    SqlNotSelect,
+    #[error("query names another database")]
+    SqlForeignDatabase,
+    #[error("query calls a forbidden function")]
+    SqlForbiddenFunction,
+    #[error("SELECT ... INTO is not allowed")]
+    SqlInto,
+    #[error("locking reads are not allowed")]
+    SqlLocking,
+    #[error("executable comments and optimizer hints are not allowed")]
+    SqlExecutableComment,
 }
 
 impl EngineError {
@@ -37,6 +59,17 @@ impl EngineError {
             Self::TemplateTooManyValues => "template_too_many_values",
             Self::TemplateInvalidNumber => "template_invalid_number",
             Self::TemplateInvalidDate => "template_invalid_date",
+            Self::OutputTooSmall => "output_too_small",
+            Self::Unavailable => "unavailable",
+            Self::SqlEmpty => "sql_empty",
+            Self::SqlUnsupported => "sql_unsupported",
+            Self::SqlMultipleStatements => "sql_multiple_statements",
+            Self::SqlNotSelect => "sql_not_select",
+            Self::SqlForeignDatabase => "sql_foreign_database",
+            Self::SqlForbiddenFunction => "sql_forbidden_function",
+            Self::SqlInto => "sql_into",
+            Self::SqlLocking => "sql_locking",
+            Self::SqlExecutableComment => "sql_executable_comment",
         }
     }
 }

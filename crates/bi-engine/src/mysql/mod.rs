@@ -1,0 +1,4 @@
+//! Everything specific to MySQL and MariaDB. Nothing outside this folder
+//! should know which engine it is talking to.
+
+pub(crate) mod dialect;

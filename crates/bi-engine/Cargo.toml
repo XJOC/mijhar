@@ -8,9 +8,11 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+sqlparser = { workspace = true, features = ["visitor"] }
 thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
 
 [dev-dependencies]
 serde.workspace = true
 serde_json.workspace = true
-sqlparser.workspace = true
