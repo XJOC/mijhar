@@ -166,7 +166,7 @@
   "filters.save": "حفظ الفلاتر",
   "filters.saved": "حُفظت الفلاتر",
   "filters.name": "الاسم في SQL",
-  "filters.name_hint": "الاسم الذي تكتبه البطاقة بين {{ و}}، مثل city",
+  "filters.name_hint": "الاسم الذي تكتبه البطاقة بين القوسين المزدوجين، فالاسم city يُكتب {{city}}",
   "filters.name_taken": "يوجد فلتر آخر بهذا الاسم في اللوحة، اختر اسماً آخر",
   "filters.label": "العنوان الظاهر للمشاهد",
   "filters.label_hint": "اختياري، ويُستعمل الاسم إن تُرك فارغاً",
@@ -191,11 +191,11 @@
   "widgets.type_pie": "دائري",
   "widgets.type_table": "جدول",
   "widgets.new_title": "بطاقة جديدة",
-  "widgets.back_to_dashboard": "رجوع إلى لوحة",
+  "widgets.back_to_dashboard": "رجوع إلى",
   "widgets.name": "عنوان البطاقة",
   "widgets.save": "حفظ البطاقة",
   "widgets.sql": "استعلام SQL",
-  "widgets.sql_hint": "استعلام قراءة واحد. الفلتر يُكتب باسمه مثل {{city}}، والجزء الاختياري بين [[ و]] يُحذف إن لم يختر المشاهد قيمة لفلتره",
+  "widgets.sql_hint": "استعلام قراءة واحد. الفلتر يُكتب باسمه مثل {{city}}، والجزء الاختياري يُحاط بقوسين مربعين مزدوجين فيُحذف إن لم يختر المشاهد قيمة لفلتره. مثال:",
   "widgets.chart_type": "نوع العرض",
   "widgets.axis_x": "المحور الأفقي",
   "widgets.axis_y": "أعمدة القيم",
@@ -208,5 +208,6 @@
   "preview.not_run": "اضغط معاينة لتنفيذ الاستعلام ورؤية البطاقة كما سيراها المشاهد",
   "preview.values_hint": "قيم تجريبية للفلاتر، لا تُحفظ. الفلتر الفارغ بلا قيمة",
   "preview.one_per_line": "قيمة في كل سطر",
-  "preview.no_value": "بلا قيمة"
+  "preview.no_value": "بلا قيمة",
+  "widgets.sql_example": "WHERE 1 = 1 [[AND city IN ({{city}})]]"
 }

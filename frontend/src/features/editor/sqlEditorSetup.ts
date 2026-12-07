@@ -82,8 +82,9 @@ const editorTheme = EditorView.theme({
     color: 'var(--color-text)',
     border: '1px solid var(--color-border)',
     borderRadius: '0.25rem',
-    minHeight: '12rem',
   },
+  // On the content, not the frame, so a click anywhere in the empty area lands in the text.
+  '.cm-content, .cm-gutter': { minHeight: '12rem' },
   '&.cm-focused': { outline: '2px solid var(--color-accent)' },
   '.cm-scroller': { fontFamily: 'var(--font-mono)', lineHeight: '1.5', maxHeight: '28rem' },
   '.cm-gutters': {

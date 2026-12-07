@@ -96,6 +96,11 @@ function SqlField({ value, filterNames, error, onChange }: SqlFieldProps) {
       <span className={error === undefined ? 'text-xs text-text-muted' : 'text-xs text-negative'}>
         {error === undefined ? t('widgets.sql_hint') : t(error)}
       </span>
+      {error === undefined && (
+        <code dir="ltr" className="self-end font-mono text-xs text-text-muted">
+          {t('widgets.sql_example')}
+        </code>
+      )}
     </div>
   );
 }
