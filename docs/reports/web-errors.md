@@ -20,7 +20,7 @@
 | `cargo test --workspace` | نجح، 178 اختباراً |
 | `npm run typecheck` و`npm run lint` و`npm run build` | نجحت |
 
-شُغّلت كلها عبر `just check` بعد `git merge main` (كان الفرع محدّثاً)، والنتيجة exit 0.
+شُغّلت كلها عبر `just check` بعد `git merge main`، والنتيجة exit 0. تقدّم `main` بعدها بـcommit وثائق (`19c2217`، ملفات مسارات جديدة)، فدمجته ثم أعدت `just check` كاملاً على الـcommit المدموج، ونجح أيضاً.
 
 **شرط القبول، حذف مفتاح مؤقتاً:** حذفت `errors.sql_foreign_database` و`errors.internal` من `ar.json`، فكان الناتج:
 ```
