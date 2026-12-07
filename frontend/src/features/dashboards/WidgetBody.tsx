@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react';
+
 import type { QueryResult, Widget } from '../../api/types';
 import { DataTable } from '../../components/DataTable';
 import { KpiCard } from './charts/KpiCard';
@@ -7,10 +9,12 @@ interface WidgetBodyProps {
   /** What the drawing reads; the editor's preview passes its unsaved card. */
   widget: Pick<Widget, 'title' | 'chart_type' | 'visual_config'>;
   result: QueryResult;
+  /** When the result arrived, for a bar list's footer. */
+  stamp?: ReactNode;
 }
 
 /** The drawing for the widget's chart type. The card has already handled an empty result. */
-export function WidgetBody({ widget, result }: WidgetBodyProps) {
+export function WidgetBody({ widget, result, stamp }: WidgetBodyProps) {
   switch (widget.chart_type) {
     case 'kpi':
       return <KpiCard result={result} money={widget.visual_config.money} />;
@@ -18,7 +22,13 @@ export function WidgetBody({ widget, result }: WidgetBodyProps) {
       return <DataTable result={result} money={widget.visual_config.money} variant="card" />;
     default:
       return (
-        <ResultChart result={result} visual={widget.visual_config} type={widget.chart_type} label={widget.title} />
+        <ResultChart
+          result={result}
+          visual={widget.visual_config}
+          type={widget.chart_type}
+          label={widget.title}
+          stamp={stamp}
+        />
       );
   }
 }

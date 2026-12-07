@@ -48,7 +48,7 @@ function CardBody({ widget, run, actions }: { widget: Widget; run: UseQueryResul
   }
   return (
     <ErrorBoundary fallback={(reset) => <CardRenderFailed kind={kind} onRetry={reset} />}>
-      <WidgetBody widget={widget} result={run.data} />
+      <WidgetBody widget={widget} result={run.data} stamp={<Freshness run={run} />} />
     </ErrorBoundary>
   );
 }

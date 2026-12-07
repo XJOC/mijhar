@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState, type ReactNode } from 'react';
 
 import type { QueryResult, VisualConfig } from '../../../api/types';
 import { RiyalSymbol } from '../../../components/Riyal';
@@ -20,6 +20,8 @@ interface ResultChartProps {
   type: PlotType;
   /** The widget title, read by screen readers. */
   label: string;
+  /** When the result arrived; a bar list carries it in its footer. */
+  stamp?: ReactNode;
 }
 
 /** The y axis is in riyals when every value on it is an amount; a pie has no axis. */
@@ -33,7 +35,7 @@ function axisInRiyals(data: ChartData, type: PlotType): boolean {
  * Bar list): a label, a bar and the exact value per row, which a canvas cannot
  * match for reading. Dates and long series stay columns (see barLayout).
  */
-export function ResultChart({ result, visual, type, label }: ResultChartProps) {
+export function ResultChart({ result, visual, type, label, stamp }: ResultChartProps) {
   const look = useChartLook();
   const [tip, setTip] = useState<ChartTip | null>(null);
   // Chart.js reports on every pointer move; an unchanged tooltip keeps its render.
@@ -50,7 +52,7 @@ export function ResultChart({ result, visual, type, label }: ResultChartProps) {
     return <ChartProblemView problem={built.problem} />;
   }
   if (drawsBarList(type, visual, result)) {
-    return <BarList data={built.data} />;
+    return <BarList data={built.data} stamp={stamp} />;
   }
   const { data } = built;
   const pie = type === 'pie';
