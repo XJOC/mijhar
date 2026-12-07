@@ -125,3 +125,8 @@ async fn browsable_source(
 
 #[cfg(test)]
 mod tests;
+
+/// Needs `just test-db`.
+#[cfg(test)]
+#[cfg(feature = "live-db")]
+mod live_tests;
