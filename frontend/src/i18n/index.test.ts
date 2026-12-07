@@ -1,0 +1,20 @@
+import { describe, expect, it } from 'vitest';
+
+import { plural } from '.';
+
+describe('plural', () => {
+  const rows = (count: number) => plural('explorer.rows_about', count, String(count));
+
+  it('picks the Arabic form for each count', () => {
+    expect(rows(0)).toBe('لا صفوف تقريباً');
+    expect(rows(1)).toBe('نحو صف واحد');
+    expect(rows(2)).toBe('نحو صفين');
+    expect(rows(3)).toBe('نحو 3 صفوف');
+    expect(rows(11)).toBe('نحو 11 صفاً');
+    expect(rows(100)).toBe('نحو 100 صف');
+  });
+
+  it('writes the count as the caller shows it', () => {
+    expect(plural('explorer.rows_about', 1200, '1,200')).toBe('نحو 1,200 صف');
+  });
+});
