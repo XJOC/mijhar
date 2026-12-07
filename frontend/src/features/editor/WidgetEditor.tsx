@@ -1,20 +1,23 @@
-import { useId, useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { useState, type ReactNode } from 'react';
+import { useNavigate } from 'react-router';
 
 import { apiSend } from '../../api/client';
-import type { DashboardView, Schema, Widget } from '../../api/types';
-import { Field, Form, inputClass } from '../../components/form';
-import { t, type MessageKey } from '../../i18n';
-import { AdminPage } from '../admin/AdminPage';
+import type { DashboardView, Widget } from '../../api/types';
+import { DataTable } from '../../components/DataTable';
+import { Skeleton } from '../../components/Skeleton';
+import { t } from '../../i18n';
 import { useAdminMutation } from '../admin/adminQueries';
-import { hasErrors, type FieldErrors } from '../admin/validate';
+import { hasErrors } from '../admin/validate';
 import { dashboardQueryKey } from '../dashboards/useDashboard';
 import { useSchema } from '../explorer/schema';
 import { WORKSPACE_TREE_KEY } from '../workspace/useWorkspaceTree';
-import { ChartSettings } from './ChartSettings';
-import { PreviewPanel } from './PreviewPanel';
-import { SqlEditor } from './SqlEditor';
-import { usePreview } from './usePreview';
+import { EditorHeader } from './EditorHeader';
+import { PreviewResult } from './PreviewResult';
+import { PreviewTabs } from './PreviewTabs';
+import { toPreviewBody, type ValueTexts } from './previewInput';
+import { QueryPanel } from './QueryPanel';
+import { SettingsColumn } from './SettingsColumn';
+import { usePreview, type Preview } from './usePreview';
 import { EMPTY_WIDGET, toNewWidget, toWidgetBody, validateWidget, widgetToForm, type WidgetForm } from './widgetInput';
 
 interface WidgetEditorProps {
@@ -24,15 +27,26 @@ interface WidgetEditorProps {
   projectId: number;
 }
 
-export function WidgetEditor({ dashboard, widget, projectId }: WidgetEditorProps) {
-  const navigate = useNavigate();
-  const [form, setForm] = useState<WidgetForm>(() => (widget === null ? EMPTY_WIDGET : widgetToForm(widget)));
-  const [errors, setErrors] = useState<FieldErrors<'title' | 'sql_query'>>({});
-  const preview = usePreview(projectId);
-  // A failure here (such as catalog_too_large) only costs table completion, so it is not shown.
-  const schema = useSchema(projectId);
-  const dashboardPath = `/admin/dashboards/${String(dashboard.id)}`;
-  const save = useAdminMutation(
+function CardPane({ preview, form }: { preview: Preview; form: WidgetForm }) {
+  if (preview.pending) {
+    return <Skeleton lines={4} />;
+  }
+  if (preview.result === null) {
+    return <p className="text-control text-muted">{t('preview.not_run')}</p>;
+  }
+  return <PreviewResult result={preview.result} form={form} />;
+}
+
+function RowsPane({ preview, money }: { preview: Preview; money: readonly string[] }) {
+  if (preview.result === null) {
+    return <p className="text-control text-muted">{t('editor.rows_not_run')}</p>;
+  }
+  return <DataTable result={preview.result} money={money} />;
+}
+
+/** POST for a new widget, PUT for a saved one. */
+function useSaveWidget(dashboard: DashboardView, widget: Widget | null) {
+  return useAdminMutation(
     (body: WidgetForm) =>
       widget === null
         ? apiSend<Widget>('POST', '/admin/widgets', toNewWidget(dashboard.id, body, dashboard.widgets))
@@ -40,73 +54,101 @@ export function WidgetEditor({ dashboard, widget, projectId }: WidgetEditorProps
     // The viewer's cached runs of this widget (widgetRunKey) would show the old SQL's answer.
     [dashboardQueryKey(dashboard.id), WORKSPACE_TREE_KEY, ...(widget === null ? [] : [['widgets', widget.id]])],
   );
+}
+
+interface WorkbenchProps {
+  onSubmit: () => void;
+  header: ReactNode;
+  settings: ReactNode;
+  /** The SQL, then the preview tabs. */
+  children: ReactNode;
+}
+
+/**
+ * The workbench (DESIGN.md, Card editor): settings stand still at inline-start
+ * while the SQL and the card share the main area. On phones it is one
+ * document, and each part sets its own place in it with `order`.
+ */
+function Workbench({ onSubmit, header, settings, children }: WorkbenchProps) {
+  return (
+    <form
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault();
+        onSubmit();
+      }}
+      className="grid h-full grid-rows-[auto_minmax(0,1fr)] max-phone:block max-phone:h-auto max-phone:pb-16"
+    >
+      {header}
+      <div className="grid min-h-0 grid-cols-[320px_minmax(0,1fr)] max-sheet:grid-cols-[280px_minmax(0,1fr)] max-phone:flex max-phone:flex-col">
+        {settings}
+        <div className="flex min-h-0 min-w-0 flex-col overflow-auto max-phone:contents">{children}</div>
+      </div>
+    </form>
+  );
+}
+
+export function WidgetEditor({ dashboard, widget, projectId }: WidgetEditorProps) {
+  const navigate = useNavigate();
+  const [form, setForm] = useState<WidgetForm>(() => (widget === null ? EMPTY_WIDGET : widgetToForm(widget)));
+  const [values, setValues] = useState<ValueTexts>({});
+  const preview = usePreview(projectId);
+  // A failure here (such as catalog_too_large) only costs table completion, so it is not shown.
+  const schema = useSchema(projectId);
+  const save = useSaveWidget(dashboard, widget);
+  const dashboardPath = `/admin/dashboards/${String(dashboard.id)}`;
+  const blank = hasErrors(validateWidget(form));
+  const run = () => preview.run(toPreviewBody(form.sql_query, dashboard.filters, values));
 
   function submit() {
-    const found = validateWidget(form);
-    setErrors(found);
-    if (!hasErrors(found)) {
+    if (!blank) {
       save.mutate(form, { onSuccess: () => void navigate(dashboardPath) });
     }
   }
 
-  // A failed preview does not block saving: the admin may know better, but is told what the viewer will see.
-  const warning = preview.error !== null && <span className="text-control text-down">{t('widgets.preview_failed_warning')}</span>;
-  return (
-    <AdminPage title={widget === null ? t('widgets.new_title') : widget.title}>
-      <Link to={dashboardPath} className="self-start text-control text-accent-text">
-        {t('widgets.back_to_dashboard')} {dashboard.title}
-      </Link>
-      <Form onSubmit={submit} submitLabel={t('widgets.save')} pending={save.isPending} error={save.error} actions={warning}>
-        <Field label={t('widgets.name')} error={errors.title}>
-          {(props) => (
-            <input {...props} value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} className={inputClass} />
-          )}
-        </Field>
-        <SqlField
-          value={form.sql_query}
-          filterNames={dashboard.filters.map((filter) => filter.name)}
-          schema={schema.data}
-          error={errors.sql_query}
-          onChange={(sql_query) => setForm((current) => ({ ...current, sql_query }))}
-        />
-        <ChartSettings
-          type={form.chart_type}
-          visual={form.visual_config}
-          result={preview.lastGood}
-          onType={(chart_type) => setForm({ ...form, chart_type })}
-          onVisual={(visual_config) => setForm({ ...form, visual_config })}
-        />
-        <PreviewPanel filters={dashboard.filters} form={form} preview={preview} />
-      </Form>
-    </AdminPage>
+  const header = (
+    <EditorHeader
+      dashboardId={dashboard.id}
+      dashboardTitle={dashboard.title}
+      backTo={dashboardPath}
+      title={form.title}
+      onTitle={(title) => setForm({ ...form, title })}
+      // A failed preview does not block saving: the admin may know better, but is told what the viewer will see.
+      note={preview.error === null ? '' : t('widgets.preview_failed_warning')}
+      noteWarn={preview.error !== null}
+      savePrimary
+      saveDisabled={blank}
+      saving={save.isPending}
+      saveError={save.error}
+    />
   );
-}
-
-interface SqlFieldProps {
-  value: string;
-  filterNames: readonly string[];
-  schema: Schema | undefined;
-  error: MessageKey | undefined;
-  onChange: (sql: string) => void;
-}
-
-/** Like `Field`, but CodeMirror is not an input, so it is named through aria-labelledby. */
-function SqlField({ value, filterNames, schema, error, onChange }: SqlFieldProps) {
-  const labelId = useId();
+  const settings = (
+    <SettingsColumn
+      form={form}
+      onForm={setForm}
+      result={preview.lastGood?.result ?? null}
+      filters={dashboard.filters}
+      values={values}
+      onValues={setValues}
+      onRun={run}
+    />
+  );
   return (
-    <div className="flex flex-col gap-1">
-      <span id={labelId} className="text-control font-medium">
-        {t('widgets.sql')}
-      </span>
-      <SqlEditor value={value} onChange={onChange} labelId={labelId} filterNames={filterNames} schema={schema} />
-      <span className={error === undefined ? 'text-label-small text-muted' : 'text-label-small text-down'}>
-        {error === undefined ? t('widgets.sql_hint') : t(error)}
-      </span>
-      {error === undefined && (
-        <code dir="ltr" className="self-end font-mono text-label-small text-muted">
-          {t('widgets.sql_example')}
-        </code>
-      )}
-    </div>
+    <Workbench onSubmit={submit} header={header} settings={settings}>
+      <QueryPanel
+        sql={form.sql_query}
+        onSql={(sql_query) => setForm((current) => ({ ...current, sql_query }))}
+        filterNames={dashboard.filters.map((filter) => filter.name)}
+        schema={schema.data}
+        preview={preview}
+        onRun={run}
+        runPrimary={false}
+      />
+      <PreviewTabs
+        rowCount={preview.result?.rows.length ?? null}
+        card={<CardPane preview={preview} form={form} />}
+        rows={<RowsPane preview={preview} money={form.visual_config.money} />}
+      />
+    </Workbench>
   );
 }

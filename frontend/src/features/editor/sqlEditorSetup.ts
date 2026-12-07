@@ -100,25 +100,24 @@ function tableSource(schema: () => Schema | undefined): CompletionSource {
   };
 }
 
-// The SQL block of DESIGN.md: the ground inside a seam frame, 13px mono, line
-// numbers in the comment colour.
+// The SQL block of DESIGN.md: 13px mono on the ground, line numbers in the
+// comment colour. The frame, its height and the focus ring belong to the
+// resizable box around the editor, which would clip an outline drawn here.
 const editorTheme = EditorView.theme({
   '&': {
+    height: '100%',
     backgroundColor: 'var(--color-bg)',
     color: 'var(--color-ink)',
-    border: '1px solid var(--color-seam)',
-    borderRadius: 'var(--radius-md)',
   },
   // On the content, not the frame, so a click anywhere in the empty area lands in the text.
-  '.cm-content, .cm-gutter': { minHeight: '12rem' },
+  '.cm-content, .cm-gutter': { minHeight: '100%' },
   '.cm-content': { caretColor: 'var(--color-accent)' },
-  '&.cm-focused': { outline: '2px solid var(--color-accent)', outlineOffset: '2px' },
+  '&.cm-focused': { outline: 'none' },
   '.cm-scroller': {
     fontFamily: 'var(--font-mono)',
     fontVariantLigatures: 'none',
     fontSize: 'var(--text-code)',
     lineHeight: 'var(--text-code--line-height)',
-    maxHeight: '28rem',
   },
   '.cm-gutters': {
     backgroundColor: 'var(--color-bg)',
@@ -144,14 +143,23 @@ const editorTheme = EditorView.theme({
   },
 });
 
-/** Read on each completion, so the editor is not rebuilt when they change. */
-export interface CompletionData {
+/** Read when used, so the editor is not rebuilt when they change. */
+export interface EditorData {
   filterNames: () => readonly string[];
   schema: () => Schema | undefined;
+  /** Mod-Enter runs the preview. */
+  run: () => void;
+}
+
+function runPreview(run: () => void): () => boolean {
+  return () => {
+    run();
+    return true;
+  };
 }
 
 /** Everything the SQL editor needs except the document and the change listener. */
-export function sqlEditorExtensions(labelId: string, data: CompletionData): Extension[] {
+export function sqlEditorExtensions(labelId: string, data: EditorData): Extension[] {
   return [
     lineNumbers(),
     history(),
@@ -159,8 +167,9 @@ export function sqlEditorExtensions(labelId: string, data: CompletionData): Exte
     highlightActiveLine(),
     bracketMatching(),
     EditorView.lineWrapping,
-    // Tab stays a focus move, so keyboard users can leave the editor.
-    keymap.of([...defaultKeymap, ...historyKeymap]),
+    // Tab stays a focus move, so keyboard users can leave the editor. Run comes
+    // first, because the default keymap binds Mod-Enter to a blank line.
+    keymap.of([{ key: 'Mod-Enter', run: runPreview(data.run), preventDefault: true }, ...defaultKeymap, ...historyKeymap]),
     sql({ dialect: MySQL, upperCaseKeywords: true }),
     // The override replaces lang-sql's own sources, so each is listed here.
     autocompletion({

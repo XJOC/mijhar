@@ -1,0 +1,74 @@
+import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+
+import { t } from '../../i18n';
+import { formatNumber } from '../dashboards/charts/format';
+
+type TabId = 'card' | 'rows';
+
+interface PreviewTabsProps {
+  /** The row count of the shown result; null before one arrived. */
+  rowCount: number | null;
+  card: ReactNode;
+  rows: ReactNode;
+}
+
+const TAB =
+  'border-b-2 border-transparent pt-2.5 pb-2.25 text-control text-muted transition-colors duration-150 ease-standard hover:text-ink aria-selected:border-accent aria-selected:font-medium aria-selected:text-ink';
+const PANE = 'flex flex-col gap-2.5 px-6 pt-3 pb-6 max-sheet:px-4.5 max-phone:order-2 max-phone:px-3.5 max-phone:pb-4';
+
+/** "البطاقة" and "الصفوف": the card in its row, or the result as a table (ARIA tabs, arrow keys move). */
+export function PreviewTabs({ rowCount, card, rows }: PreviewTabsProps) {
+  const [tab, setTab] = useState<TabId>('card');
+  const id = useId();
+  const buttons = useRef<Partial<Record<TabId, HTMLButtonElement | null>>>({});
+
+  function onKey(event: KeyboardEvent) {
+    if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) {
+      event.preventDefault();
+      // Two tabs: every move lands on the other one.
+      const next = tab === 'card' ? 'rows' : 'card';
+      setTab(next);
+      buttons.current[next]?.focus();
+    }
+  }
+
+  const tabButton = (which: TabId, label: ReactNode) => (
+    <button
+      ref={(element) => {
+        buttons.current[which] = element;
+      }}
+      type="button"
+      role="tab"
+      id={`${id}-${which}-tab`}
+      aria-selected={tab === which}
+      aria-controls={`${id}-${which}`}
+      tabIndex={tab === which ? 0 : -1}
+      onClick={() => setTab(which)}
+      onKeyDown={onKey}
+      className={TAB}
+    >
+      {label}
+    </button>
+  );
+
+  return (
+    <>
+      <div role="tablist" aria-label={t('preview.title')} className="flex gap-5 border-b border-seam px-6 max-sheet:px-4.5 max-phone:order-1 max-phone:px-3.5">
+        {tabButton('card', t('editor.tab_card'))}
+        {tabButton(
+          'rows',
+          <>
+            {t('editor.tab_rows')}{' '}
+            {rowCount !== null && <span className="font-mono text-mono-small">{formatNumber(rowCount)}</span>}
+          </>,
+        )}
+      </div>
+      <section role="tabpanel" id={`${id}-card`} aria-labelledby={`${id}-card-tab`} hidden={tab !== 'card'} className={PANE}>
+        {card}
+      </section>
+      <section role="tabpanel" id={`${id}-rows`} aria-labelledby={`${id}-rows-tab`} hidden={tab !== 'rows'} className={PANE}>
+        {rows}
+      </section>
+    </>
+  );
+}

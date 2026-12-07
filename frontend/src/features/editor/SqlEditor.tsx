@@ -14,22 +14,32 @@ interface SqlEditorProps {
   filterNames: readonly string[];
   /** Tables and columns to offer; undefined while loading or when the catalog is out of reach. */
   schema: Schema | undefined;
+  /** Mod-Enter inside the editor. */
+  onRun: () => void;
 }
 
+// DESIGN.md, Card editor: the SQL block is 252px tall and resizable vertically;
+// on phones it is 260px and fixed. The frame carries the focus ring, because
+// its overflow would clip one drawn on the editor inside.
+const FRAME =
+  'h-63 min-h-35 resize-y overflow-hidden rounded-md border border-seam bg-bg focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent max-phone:h-65 max-phone:resize-none';
+
 /** CodeMirror owns the text while it is open; React hears every change and can replace the text. */
-export function SqlEditor({ value, onChange, labelId, filterNames, schema }: SqlEditorProps) {
+export function SqlEditor({ value, onChange, labelId, filterNames, schema, onRun }: SqlEditorProps) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
   const initial = useRef(value);
   const latestOnChange = useRef(onChange);
   const latestNames = useRef(filterNames);
   const latestSchema = useRef(schema);
+  const latestRun = useRef(onRun);
 
   useEffect(() => {
     latestOnChange.current = onChange;
     latestNames.current = filterNames;
     latestSchema.current = schema;
-  }, [onChange, filterNames, schema]);
+    latestRun.current = onRun;
+  }, [onChange, filterNames, schema, onRun]);
 
   useEffect(() => {
     const parent = host.current;
@@ -41,8 +51,12 @@ export function SqlEditor({ value, onChange, labelId, filterNames, schema }: Sql
         latestOnChange.current(update.state.doc.toString());
       }
     });
-    const completion = { filterNames: () => latestNames.current, schema: () => latestSchema.current };
-    const extensions = [...sqlEditorExtensions(labelId, completion), listener];
+    const data = {
+      filterNames: () => latestNames.current,
+      schema: () => latestSchema.current,
+      run: () => latestRun.current(),
+    };
+    const extensions = [...sqlEditorExtensions(labelId, data), listener];
     const editor = new EditorView({ parent, state: EditorState.create({ doc: initial.current, extensions }) });
     view.current = editor;
     return () => {
@@ -60,5 +74,5 @@ export function SqlEditor({ value, onChange, labelId, filterNames, schema }: Sql
   }, [value]);
 
   // SQL reads left to right whatever the page direction.
-  return <div ref={host} dir="ltr" className="text-control" />;
+  return <div ref={host} dir="ltr" className={FRAME} />;
 }

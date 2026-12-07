@@ -345,5 +345,16 @@
   "widgets.height": "الارتفاع",
   "widgets.height_small": "صغير",
   "widgets.height_medium": "متوسط",
-  "widgets.height_large": "كبير"
+  "widgets.height_large": "كبير",
+  "editor.settings": "إعدادات البطاقة",
+  "editor.sql_label": "استعلام قراءة واحد",
+  "editor.sql_hint_name": "الفلتر يُكتب باسمه مثل",
+  "editor.sql_hint_block": "، والجزء بين",
+  "editor.sql_hint_end": "يُحذف إن لم يختر المشاهد قيمة.",
+  "editor.run": "تشغيل",
+  "editor.running": "جارٍ التشغيل",
+  "editor.last_run": "آخر تشغيل",
+  "editor.tab_card": "البطاقة",
+  "editor.tab_rows": "الصفوف",
+  "editor.rows_not_run": "لا صفوف بعد. شغّل الاستعلام."
 }

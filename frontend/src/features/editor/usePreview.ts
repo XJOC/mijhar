@@ -4,6 +4,12 @@ import { useState } from 'react';
 import { apiSend } from '../../api/client';
 import type { PreviewSqlBody, QueryResult } from '../../api/types';
 
+/** A successful preview and when it arrived, for the "preview 09:14" stamp. */
+export interface PreviewResultAt {
+  result: QueryResult;
+  at: number;
+}
+
 /**
  * Runs unsaved SQL on the project. A mutation, not a query: it runs only when
  * the admin asks, and nothing should cache or refetch it.
@@ -11,7 +17,7 @@ import type { PreviewSqlBody, QueryResult } from '../../api/types';
 export function usePreview(projectId: number) {
   // Kept apart from the mutation's own data so a failed run does not take
   // away the columns the axes are picked from.
-  const [lastGood, setLastGood] = useState<QueryResult | null>(null);
+  const [lastGood, setLastGood] = useState<PreviewResultAt | null>(null);
   const preview = useMutation({
     mutationFn: async (body: PreviewSqlBody) => {
       const result = await apiSend<QueryResult>('POST', `/projects/${String(projectId)}/preview-sql`, body);
@@ -20,7 +26,7 @@ export function usePreview(projectId: number) {
       }
       return result;
     },
-    onSuccess: setLastGood,
+    onSuccess: (result) => setLastGood({ result, at: Date.now() }),
   });
   return {
     run: (body: PreviewSqlBody) => preview.mutate(body),
@@ -29,5 +35,9 @@ export function usePreview(projectId: number) {
     /** The result of the latest run, or null when it failed or none ran yet. */
     result: preview.isSuccess ? preview.data : null,
     lastGood,
+    /** The SQL the latest run sent, so the editor knows when the text moved on; null before any run. */
+    ranSql: preview.variables?.sql ?? null,
   };
 }
+
+export type Preview = ReturnType<typeof usePreview>;

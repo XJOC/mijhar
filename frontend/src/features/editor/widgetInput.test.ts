@@ -29,9 +29,16 @@ describe('validateWidget', () => {
   });
 });
 
+describe('EMPTY_WIDGET', () => {
+  it('starts with the default width and the height of its type', () => {
+    expect(EMPTY_WIDGET.width).toBe(2);
+    expect(EMPTY_WIDGET.height).toBe(defaultHeight(EMPTY_WIDGET.chart_type));
+  });
+});
+
 describe('toNewWidget', () => {
-  it('goes after the last widget with the default width and height, SQL as written', () => {
-    const form = { ...EMPTY_WIDGET, title: ' Count ', sql_query: '  SELECT 1\n' };
+  it('goes after the last widget with the chosen width and height, SQL as written', () => {
+    const form = { ...EMPTY_WIDGET, title: ' Count ', sql_query: '  SELECT 1\n', width: 4, height: 1 };
     expect(toNewWidget(3, form, [saved])).toEqual({
       dashboard_id: 3,
       title: 'Count',
@@ -39,24 +46,29 @@ describe('toNewWidget', () => {
       sql_query: '  SELECT 1\n',
       visual_config: { x: null, y: [], money: [] },
       position: 5,
-      width: 2,
-      height: 2,
+      width: 4,
+      height: 1,
     });
   });
 });
 
 describe('toWidgetBody', () => {
-  it('keeps the saved position, width and height', () => {
-    const form = { ...widgetToForm(saved), chart_type: 'line' as const };
+  it('keeps the saved position and sends the chosen width and height', () => {
+    const form = { ...widgetToForm(saved), chart_type: 'line' as const, width: 1, height: 2 };
     expect(toWidgetBody(saved, form)).toEqual({
       title: 'Sales',
       chart_type: 'line',
       sql_query: 'SELECT day, total FROM t',
       visual_config: { x: 'day', y: ['total'], money: [] },
       position: 4,
-      width: 3,
-      height: 3,
+      width: 1,
+      height: 2,
     });
+  });
+
+  it('sends the saved width and height when they were not changed', () => {
+    const body = toWidgetBody(saved, widgetToForm(saved));
+    expect([body.width, body.height]).toEqual([3, 3]);
   });
 });
 

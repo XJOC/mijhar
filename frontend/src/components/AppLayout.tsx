@@ -23,8 +23,12 @@ export function AppLayout({ user }: AppLayoutProps) {
   const menuOpen = openedOn === location.key;
   const menuId = useId();
   const menuButton = useRef<HTMLButtonElement>(null);
-  // The dashboard lays out its own board and inspector columns, edge to edge.
-  const fullBleed = useMatch('/dashboards/:id') !== null;
+  // The dashboard and the card editor lay out their own columns, edge to edge.
+  // Each hook runs on every render; joining them with || would skip some.
+  const onDashboard = useMatch('/dashboards/:id');
+  const onWidget = useMatch('/admin/widgets/:id');
+  const onNewWidget = useMatch('/admin/dashboards/:id/widgets/new');
+  const fullBleed = onDashboard !== null || onWidget !== null || onNewWidget !== null;
 
   function closeMenu() {
     setOpenedOn(null);
