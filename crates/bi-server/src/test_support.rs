@@ -64,7 +64,7 @@ pub async fn signed_in(
 }
 
 /// Sends `request` through the full router and returns the status, the
-/// `Set-Cookie` headers and the body parsed as JSON (`Null` when empty).
+/// `Location` and `Set-Cookie` headers and the body parsed as JSON (`Null` when empty).
 pub async fn send(state: &AppState, request: Request<Body>) -> TestResult<Sent> {
     let response = crate::routes::router(state.clone())
         .oneshot(request)
@@ -76,6 +76,11 @@ pub async fn send(state: &AppState, request: Request<Body>) -> TestResult<Sent> 
         .iter()
         .map(|value| value.to_str().map(str::to_owned))
         .collect::<Result<_, _>>()?;
+    let location = response
+        .headers()
+        .get(header::LOCATION)
+        .map(|value| value.to_str().map(str::to_owned))
+        .transpose()?;
     let bytes = to_bytes(response.into_body(), 64 * 1024).await?;
     let body = if bytes.is_empty() {
         serde_json::Value::Null
@@ -84,6 +89,7 @@ pub async fn send(state: &AppState, request: Request<Body>) -> TestResult<Sent> 
     };
     Ok(Sent {
         status,
+        location,
         set_cookies,
         body,
     })
@@ -92,6 +98,7 @@ pub async fn send(state: &AppState, request: Request<Body>) -> TestResult<Sent> 
 #[derive(Debug)]
 pub struct Sent {
     pub status: StatusCode,
+    pub location: Option<String>,
     pub set_cookies: Vec<String>,
     pub body: serde_json::Value,
 }

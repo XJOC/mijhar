@@ -1,6 +1,8 @@
 //! Sign-in, sessions and the `Origin` check.
 
 mod cookie;
+mod identity;
+mod oidc;
 mod origin;
 mod session;
 
@@ -20,6 +22,8 @@ use crate::state::AppState;
 
 pub fn router() -> Router<AppState> {
     Router::new()
+        .route("/oidc/start", get(oidc::start))
+        .route("/oidc/callback", get(oidc::callback))
         .route("/me", get(me))
         .route("/logout", post(logout))
 }

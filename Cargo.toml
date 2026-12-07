@@ -13,10 +13,9 @@ publish = false
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "query", "tokio"] }
 axum-extra = { version = "0.12", default-features = false, features = ["cookie"] }
 getrandom = "0.3"
-# rustls only: no OpenSSL to build or ship.
+# rustls only: no OpenSSL to build or ship. Its `reqwest` re-export is the
+# HTTP client, so the versions cannot drift apart.
 openidconnect = { version = "4.1", default-features = false, features = ["reqwest", "rustls-tls"] }
-# Must match the major version openidconnect's HTTP client trait is implemented for.
-reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sqlparser = { version = "0.64", default-features = false, features = ["std"] }

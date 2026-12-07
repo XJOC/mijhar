@@ -151,7 +151,6 @@ dependencies = [
  "bi-store",
  "getrandom 0.3.4",
  "openidconnect",
- "reqwest",
  "serde",
  "serde_json",
  "sqlx",

@@ -9,8 +9,12 @@
 
 // The routes that call these checks (`/workspace/tree`, dashboards, the
 // explorer) belong to later tracks. `expect` turns into a warning the moment
-// the first caller lands, so this line cannot outlive its reason.
-#![expect(dead_code, reason = "callers arrive with the server-admin track")]
+// the first caller lands, so this line cannot outlive its reason. Tests use
+// the functions, hence `not(test)`.
+#![cfg_attr(
+    not(test),
+    expect(dead_code, reason = "callers arrive with the server-admin track")
+)]
 
 use bi_store::models::{Folder, ProjectPermission, Role, UserPermissions};
 
