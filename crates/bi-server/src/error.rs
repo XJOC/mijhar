@@ -1,0 +1,108 @@
+use axum::Json;
+use axum::http::StatusCode;
+use axum::response::{IntoResponse, Response};
+use bi_store::StoreError;
+use serde::Serialize;
+
+/// The only type that turns a failure into an HTTP error response. The body
+/// is always `{ "code": "..." }`; internal details go to the log, never to
+/// the client.
+#[derive(Debug, thiserror::Error)]
+pub enum AppError {
+    #[error("no valid session")]
+    Unauthenticated,
+    #[error("not allowed")]
+    Forbidden,
+    #[error(transparent)]
+    Store(#[from] StoreError),
+    /// A failure that is ours, not the client's. The text goes to the log.
+    #[error("{0}")]
+    Internal(&'static str),
+}
+
+#[derive(Debug, Serialize)]
+struct ErrorBody {
+    code: &'static str,
+}
+
+impl AppError {
+    fn status_and_code(&self) -> (StatusCode, &'static str) {
+        match self {
+            Self::Unauthenticated => (StatusCode::UNAUTHORIZED, "unauthenticated"),
+            Self::Forbidden => (StatusCode::FORBIDDEN, "forbidden"),
+            Self::Store(err) => {
+                let status = match err {
+                    StoreError::NotFound => StatusCode::NOT_FOUND,
+                    StoreError::NotEmpty | StoreError::Conflict => StatusCode::CONFLICT,
+                    StoreError::Database(_) | StoreError::Migrate(_) => {
+                        StatusCode::INTERNAL_SERVER_ERROR
+                    }
+                };
+                (status, err.code())
+            }
+            Self::Internal(_) => (StatusCode::INTERNAL_SERVER_ERROR, "internal"),
+        }
+    }
+}
+
+impl IntoResponse for AppError {
+    fn into_response(self) -> Response {
+        let (status, code) = self.status_and_code();
+        if status.is_server_error() {
+            let source = std::error::Error::source(&self).map(ToString::to_string);
+            tracing::error!(error = %self, source, "request failed");
+        }
+        (status, Json(ErrorBody { code })).into_response()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use axum::body::to_bytes;
+
+    use super::*;
+
+    async fn render(err: AppError) -> (StatusCode, serde_json::Value) {
+        let response = err.into_response();
+        let status = response.status();
+        let body = to_bytes(response.into_body(), 1024).await.unwrap();
+        (status, serde_json::from_slice(&body).unwrap())
+    }
+
+    #[tokio::test]
+    async fn auth_errors_use_the_contract_codes() {
+        assert_eq!(
+            render(AppError::Unauthenticated).await,
+            (
+                StatusCode::UNAUTHORIZED,
+                serde_json::json!({ "code": "unauthenticated" })
+            )
+        );
+        assert_eq!(
+            render(AppError::Forbidden).await,
+            (
+                StatusCode::FORBIDDEN,
+                serde_json::json!({ "code": "forbidden" })
+            )
+        );
+    }
+
+    #[tokio::test]
+    async fn store_errors_map_through_their_code() {
+        assert_eq!(
+            render(StoreError::NotEmpty.into()).await,
+            (
+                StatusCode::CONFLICT,
+                serde_json::json!({ "code": "not_empty" })
+            )
+        );
+        let internal = StoreError::Database(sqlx::Error::PoolClosed);
+        assert_eq!(
+            render(internal.into()).await,
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                serde_json::json!({ "code": "internal" })
+            )
+        );
+    }
+}

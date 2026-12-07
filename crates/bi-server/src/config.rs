@@ -1,53 +1,225 @@
 use std::env::{self, VarError};
 use std::net::SocketAddr;
+use std::path::PathBuf;
+
+use openidconnect::url::Url;
+use openidconnect::{ClientId, ClientSecret, IssuerUrl};
 
 const BIND_ADDR_VAR: &str = "BIND_ADDR";
+const DATABASE_PATH_VAR: &str = "DATABASE_PATH";
+const PUBLIC_URL_VAR: &str = "PUBLIC_URL";
+const OIDC_ISSUER_VAR: &str = "OIDC_ISSUER_URL";
+const OIDC_CLIENT_ID_VAR: &str = "OIDC_CLIENT_ID";
+const OIDC_CLIENT_SECRET_VAR: &str = "OIDC_CLIENT_SECRET";
+const ALLOWED_DOMAINS_VAR: &str = "ALLOWED_EMAIL_DOMAINS";
+
 /// Loopback by default: the server is meant to sit behind a reverse proxy.
 const DEFAULT_BIND_ADDR: &str = "127.0.0.1:8080";
+const DEFAULT_DATABASE_PATH: &str = "mijhar.db";
+const DEFAULT_PUBLIC_URL: &str = "http://localhost:8080";
+const DEFAULT_OIDC_ISSUER: &str = "https://accounts.google.com";
 
 #[derive(Debug, thiserror::Error)]
 pub enum ConfigError {
-    #[error("{BIND_ADDR_VAR} is not a valid socket address")]
-    InvalidBindAddr(#[source] std::net::AddrParseError),
-    #[error("{BIND_ADDR_VAR} is not valid UTF-8")]
-    BindAddrNotUnicode,
+    #[error("{0} is not valid UTF-8")]
+    NotUnicode(&'static str),
+    #[error("{name} is not valid: {reason}")]
+    Invalid {
+        name: &'static str,
+        reason: &'static str,
+    },
+    #[error("{0} and {1} must be set together")]
+    Incomplete(&'static str, &'static str),
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub struct Config {
     pub bind_addr: SocketAddr,
+    pub database_path: PathBuf,
+    /// The address users open in the browser, e.g. `https://bi.example.com`.
+    /// It is the only accepted `Origin` and the base of the OIDC redirect.
+    pub public_url: Url,
+    /// `None` leaves OIDC off; only `dev-login` can then create sessions.
+    pub oidc: Option<OidcConfig>,
+    /// Lowercase domains without `@`. Empty means every domain is allowed.
+    pub allowed_email_domains: Vec<String>,
+}
+
+/// `ClientSecret` redacts itself in `Debug`, so the config can be logged.
+#[derive(Debug, Clone)]
+pub struct OidcConfig {
+    pub issuer: IssuerUrl,
+    pub client_id: ClientId,
+    pub client_secret: ClientSecret,
 }
 
 impl Config {
     pub fn from_env() -> Result<Self, ConfigError> {
-        let bind_addr = match env::var(BIND_ADDR_VAR) {
-            Ok(raw) => parse_bind_addr(&raw)?,
-            Err(VarError::NotPresent) => parse_bind_addr(DEFAULT_BIND_ADDR)?,
-            Err(VarError::NotUnicode(_)) => return Err(ConfigError::BindAddrNotUnicode),
-        };
-        Ok(Self { bind_addr })
+        Self::from_vars(env_var)
+    }
+
+    /// Reads every setting through `var`, so tests need not touch the
+    /// process environment.
+    fn from_vars(
+        var: impl Fn(&'static str) -> Result<Option<String>, ConfigError>,
+    ) -> Result<Self, ConfigError> {
+        let bind_addr = var(BIND_ADDR_VAR)?
+            .as_deref()
+            .unwrap_or(DEFAULT_BIND_ADDR)
+            .parse()
+            .map_err(|_| invalid(BIND_ADDR_VAR, "expected host:port"))?;
+        let database_path = var(DATABASE_PATH_VAR)?
+            .map_or_else(|| PathBuf::from(DEFAULT_DATABASE_PATH), PathBuf::from);
+        let public_url = parse_public_url(var(PUBLIC_URL_VAR)?.as_deref())?;
+        let oidc = parse_oidc(
+            var(OIDC_ISSUER_VAR)?,
+            var(OIDC_CLIENT_ID_VAR)?,
+            var(OIDC_CLIENT_SECRET_VAR)?,
+        )?;
+        let allowed_email_domains = parse_domains(var(ALLOWED_DOMAINS_VAR)?.as_deref());
+        Ok(Self {
+            bind_addr,
+            database_path,
+            public_url,
+            oidc,
+            allowed_email_domains,
+        })
+    }
+
+    /// The `Origin` header value a browser sends from `public_url`.
+    pub fn public_origin(&self) -> String {
+        self.public_url.origin().ascii_serialization()
     }
 }
 
-fn parse_bind_addr(raw: &str) -> Result<SocketAddr, ConfigError> {
-    raw.trim().parse().map_err(ConfigError::InvalidBindAddr)
+/// An unset or blank variable is `None`.
+fn env_var(name: &'static str) -> Result<Option<String>, ConfigError> {
+    match env::var(name) {
+        Ok(raw) if raw.trim().is_empty() => Ok(None),
+        Ok(raw) => Ok(Some(raw.trim().to_owned())),
+        Err(VarError::NotPresent) => Ok(None),
+        Err(VarError::NotUnicode(_)) => Err(ConfigError::NotUnicode(name)),
+    }
+}
+
+fn invalid(name: &'static str, reason: &'static str) -> ConfigError {
+    ConfigError::Invalid { name, reason }
+}
+
+/// Only a bare origin is accepted: the API, the cookies and the OIDC redirect
+/// all assume the app is served from `/`.
+fn parse_public_url(raw: Option<&str>) -> Result<Url, ConfigError> {
+    let url = Url::parse(raw.unwrap_or(DEFAULT_PUBLIC_URL))
+        .map_err(|_| invalid(PUBLIC_URL_VAR, "not a URL"))?;
+    let bare = matches!(url.scheme(), "http" | "https")
+        && url.has_host()
+        && url.path() == "/"
+        && url.query().is_none()
+        && url.fragment().is_none()
+        && url.username().is_empty()
+        && url.password().is_none();
+    if !bare {
+        return Err(invalid(PUBLIC_URL_VAR, "expected http(s)://host[:port]"));
+    }
+    Ok(url)
+}
+
+fn parse_oidc(
+    issuer: Option<String>,
+    client_id: Option<String>,
+    client_secret: Option<String>,
+) -> Result<Option<OidcConfig>, ConfigError> {
+    let (client_id, client_secret) = match (client_id, client_secret) {
+        (None, None) => return Ok(None),
+        (Some(id), Some(secret)) => (id, secret),
+        _ => {
+            return Err(ConfigError::Incomplete(
+                OIDC_CLIENT_ID_VAR,
+                OIDC_CLIENT_SECRET_VAR,
+            ));
+        }
+    };
+    let issuer = IssuerUrl::new(issuer.unwrap_or_else(|| DEFAULT_OIDC_ISSUER.to_owned()))
+        .map_err(|_| invalid(OIDC_ISSUER_VAR, "not a URL"))?;
+    Ok(Some(OidcConfig {
+        issuer,
+        client_id: ClientId::new(client_id),
+        client_secret: ClientSecret::new(client_secret),
+    }))
+}
+
+fn parse_domains(raw: Option<&str>) -> Vec<String> {
+    raw.unwrap_or_default()
+        .split(',')
+        .map(|domain| domain.trim().trim_start_matches('@').to_lowercase())
+        .filter(|domain| !domain.is_empty())
+        .collect()
 }
 
 #[cfg(test)]
 mod tests {
+    use std::collections::HashMap;
+
     use super::*;
 
+    fn config_from(pairs: &[(&'static str, &str)]) -> Result<Config, ConfigError> {
+        let vars: HashMap<&'static str, String> = pairs
+            .iter()
+            .map(|(name, value)| (*name, (*value).to_owned()))
+            .collect();
+        Config::from_vars(|name| Ok(vars.get(name).cloned()))
+    }
+
     #[test]
-    fn default_bind_addr_is_loopback() {
-        let addr = parse_bind_addr(DEFAULT_BIND_ADDR).unwrap();
-        assert!(addr.ip().is_loopback());
+    fn defaults_need_no_variables() {
+        let config = config_from(&[]).unwrap();
+        assert!(config.bind_addr.ip().is_loopback());
+        assert_eq!(config.public_origin(), "http://localhost:8080");
+        assert!(config.oidc.is_none());
+        assert!(config.allowed_email_domains.is_empty());
     }
 
     #[test]
     fn rejects_an_address_without_a_port() {
-        assert!(matches!(
-            parse_bind_addr("127.0.0.1"),
-            Err(ConfigError::InvalidBindAddr(_))
-        ));
+        let err = config_from(&[(BIND_ADDR_VAR, "127.0.0.1")]).unwrap_err();
+        assert!(matches!(err, ConfigError::Invalid { name, .. } if name == BIND_ADDR_VAR));
+    }
+
+    #[test]
+    fn public_url_must_be_a_bare_origin() {
+        for raw in [
+            "https://bi.example.com/app",
+            "ftp://bi.example.com",
+            "https://bi.example.com/?a=1",
+            "not a url",
+        ] {
+            assert!(
+                config_from(&[(PUBLIC_URL_VAR, raw)]).is_err(),
+                "{raw} should be rejected"
+            );
+        }
+        let config = config_from(&[(PUBLIC_URL_VAR, "https://bi.example.com/")]).unwrap();
+        assert_eq!(config.public_origin(), "https://bi.example.com");
+    }
+
+    #[test]
+    fn oidc_needs_both_client_id_and_secret() {
+        let err = config_from(&[(OIDC_CLIENT_ID_VAR, "id")]).unwrap_err();
+        assert!(matches!(err, ConfigError::Incomplete(..)));
+
+        let config = config_from(&[
+            (OIDC_CLIENT_ID_VAR, "id"),
+            (OIDC_CLIENT_SECRET_VAR, "s3cret"),
+        ])
+        .unwrap();
+        let oidc = config.oidc.unwrap();
+        assert_eq!(oidc.issuer.as_str(), DEFAULT_OIDC_ISSUER);
+        assert!(!format!("{oidc:?}").contains("s3cret"));
+    }
+
+    #[test]
+    fn email_domains_are_normalised() {
+        let config = config_from(&[(ALLOWED_DOMAINS_VAR, " X.com, @y.org ,,")]).unwrap();
+        assert_eq!(config.allowed_email_domains, ["x.com", "y.org"]);
     }
 }
