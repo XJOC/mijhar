@@ -7,6 +7,7 @@ pub mod guard;
 pub mod json;
 pub mod limits;
 mod mysql;
+pub mod source;
 pub mod template;
 
 pub use error::EngineError;
