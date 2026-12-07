@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState, type ReactNode, type Ref, type UIEvent } from 'react';
 
 import type { Cell, QueryResult } from '../api/types';
-import { formatNumber, isNumericCell } from '../features/dashboards/charts/format';
+import { formatCell, formatNumber, isIdColumn, isNumericCell } from '../features/dashboards/charts/format';
 import { plural, t, type MessageKey } from '../i18n';
 import { rowWindow, type Viewport } from './DataTableWindow';
 import { EmptyState } from './EmptyState';
@@ -22,7 +22,9 @@ interface DataTableProps {
   sort?: ColumnSort | null;
   onSort?: (column: string) => void;
   /** Draws a cell in place of the plain text, such as a link to a related row. */
-  renderCell?: (column: string, cell: Cell) => ReactNode;
+  renderCell?: (column: string, cell: Cell, raw: boolean) => ReactNode;
+  /** Key columns beyond `id` and `*_id`, shown as stored: the explorer's primary and foreign keys. */
+  keyColumns?: ReadonlySet<string>;
   /** Shown under the header when there are no rows. */
   emptyMessage?: MessageKey;
   /** `card` bleeds to a board cell's edges with no frame of its own; `framed` stands alone on a page. */
@@ -68,10 +70,10 @@ function SortButton({ name, sort, onSort }: { name: string } & SortProps) {
 }
 
 /**
- * The cell as the server sent it: numbers are not regrouped, so IDs and codes
- * read as stored, and a DECIMAL keeps its trailing zeros ("47.10").
+ * One cell: numbers grouped with a DECIMAL's own digits ("1,786.80"), and an
+ * identifier (`raw`) as stored. Text that is not a number is never touched.
  */
-export function CellText({ cell }: { cell: Cell }) {
+export function CellText({ cell, raw = false }: { cell: Cell; raw?: boolean }) {
   if (cell === null) {
     return (
       <span className="rounded-sm bg-panel-2 px-1 font-mono text-mono-small text-muted">{t('value.null')}</span>
@@ -80,7 +82,7 @@ export function CellText({ cell }: { cell: Cell }) {
   // In a right-to-left page a leading minus would otherwise land after the digits.
   return isNumericCell(cell) ? (
     <span dir="ltr" className="font-mono text-figure">
-      {String(cell)}
+      {formatCell(cell, raw)}
     </span>
   ) : (
     <>{String(cell)}</>
@@ -168,13 +170,14 @@ function EmptyTable({ columns, width, sorting, message, frame }: EmptyTableProps
 interface TableRowsProps {
   result: QueryResult;
   numeric: boolean[];
+  raw: boolean[];
   first: number;
   last: number;
   rowRef: Ref<HTMLTableRowElement>;
   renderCell: DataTableProps['renderCell'];
 }
 
-function TableRows({ result, numeric, first, last, rowRef, renderCell }: TableRowsProps) {
+function TableRows({ result, numeric, raw, first, last, rowRef, renderCell }: TableRowsProps) {
   return result.rows.slice(first, last).map((row, offset) => (
     <tr key={first + offset} ref={offset === 0 ? rowRef : undefined} className="hover:bg-panel-2">
       {result.columns.map((name, index) => (
@@ -186,7 +189,11 @@ function TableRows({ result, numeric, first, last, rowRef, renderCell }: TableRo
               would cut its start (the year). Its own box in its own direction cuts its end,
               while the cell still places the box at start, or at end for numbers. */}
           <span dir="auto" className="inline-block max-w-full truncate align-middle">
-            {renderCell === undefined ? <CellText cell={row[index] ?? null} /> : renderCell(name, row[index] ?? null)}
+            {renderCell === undefined ? (
+              <CellText cell={row[index] ?? null} raw={raw[index]} />
+            ) : (
+              renderCell(name, row[index] ?? null, raw[index] === true)
+            )}
           </span>
         </td>
       ))}
@@ -195,11 +202,23 @@ function TableRows({ result, numeric, first, last, rowRef, renderCell }: TableRo
 }
 
 /** A query result as a table that draws only the rows in view, so 5,000 rows cost what 30 do. */
-export function DataTable({ result, sort = null, onSort, renderCell, emptyMessage = 'result.empty', variant = 'framed' }: DataTableProps) {
+export function DataTable({
+  result,
+  sort = null,
+  onSort,
+  renderCell,
+  keyColumns,
+  emptyMessage = 'result.empty',
+  variant = 'framed',
+}: DataTableProps) {
   const headRef = useRef<HTMLTableRowElement>(null);
   const rowRef = useRef<HTMLTableRowElement>(null);
   const [viewport, setViewport] = useState(FIRST_GUESS);
   const numeric = useMemo(() => numericColumns(result), [result]);
+  const raw = useMemo(
+    () => result.columns.map((name) => isIdColumn(name) || keyColumns?.has(name) === true),
+    [result.columns, keyColumns],
+  );
   const sorting = onSort === undefined ? null : { sort, onSort };
   const tableWidth = `calc(var(--spacing) * ${COLUMN_SPACING * result.columns.length})`;
 
@@ -224,7 +243,7 @@ export function DataTable({ result, sort = null, onSort, renderCell, emptyMessag
           <TableHead columns={result.columns} numeric={numeric} rowRef={headRef} sorting={sorting} />
           <tbody>
             {visible.before > 0 && <tr aria-hidden="true" style={{ height: visible.before }} />}
-            <TableRows result={result} numeric={numeric} first={visible.first} last={visible.last} rowRef={rowRef} renderCell={renderCell} />
+            <TableRows result={result} numeric={numeric} raw={raw} first={visible.first} last={visible.last} rowRef={rowRef} renderCell={renderCell} />
             {visible.after > 0 && <tr aria-hidden="true" style={{ height: visible.after }} />}
           </tbody>
         </table>

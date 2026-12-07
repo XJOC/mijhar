@@ -1,12 +1,12 @@
 import type { QueryResult } from '../../../api/types';
 import { CellText } from '../../../components/DataTable';
 import { plural, t } from '../../../i18n';
-import { formatNumber } from '../charts/format';
+import { formatNumber, isIdColumn } from '../charts/format';
 
 // Enough rows to see the result's shape without scrolling the inspector.
 const PREVIEW_ROWS = 5;
 
-/** The first rows as the server sent them, in mono, left to right. */
+/** The first rows in mono, left to right, with numbers formatted as on the board. */
 export function ResultPreview({ result }: { result: QueryResult }) {
   const shown = result.rows.slice(0, PREVIEW_ROWS);
   return (
@@ -26,9 +26,9 @@ export function ResultPreview({ result }: { result: QueryResult }) {
           <tbody>
             {shown.map((row, rowIndex) => (
               <tr key={rowIndex}>
-                {result.columns.map((_, index) => (
+                {result.columns.map((column, index) => (
                   <td key={index} className="border-t border-grid px-2.5 py-1.25 whitespace-nowrap text-ink-2">
-                    <CellText cell={row[index] ?? null} />
+                    <CellText cell={row[index] ?? null} raw={isIdColumn(column)} />
                   </td>
                 ))}
               </tr>

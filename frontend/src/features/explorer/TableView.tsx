@@ -30,6 +30,10 @@ function relationsByColumn(relations: SchemaRelation[]): Map<string, SchemaRelat
 export function TableView({ projectId, table }: { projectId: number; table: SchemaTable }) {
   const columns = useMemo(() => new Set(table.columns.map((column) => column.name)), [table.columns]);
   const relations = useMemo(() => relationsByColumn(table.relations), [table.relations]);
+  const keyColumns = useMemo(
+    () => new Set([...table.columns.filter((column) => column.primary_key).map((column) => column.name), ...relations.keys()]),
+    [table.columns, relations],
+  );
   const { state, update, jumpState, goBack } = useTableState(columns);
   const rows = useTableRows(projectId, table.name, state);
 
@@ -37,15 +41,15 @@ export function TableView({ projectId, table }: { projectId: number; table: Sche
     update({ ...state, page: 1, sort: nextSort(state.sort, column) });
   }
 
-  function renderCell(column: string, cell: Cell) {
+  function renderCell(column: string, cell: Cell, raw: boolean) {
     const relation = relations.get(column);
     const to = relation === undefined ? null : jumpPath(projectId, relation, cell, state.perPage);
     if (to === null) {
-      return <CellText cell={cell} />;
+      return <CellText cell={cell} raw={raw} />;
     }
     return (
       <Link to={to} state={jumpState()} className="text-accent-text">
-        <CellText cell={cell} />
+        <CellText cell={cell} raw={raw} />
       </Link>
     );
   }
@@ -78,6 +82,7 @@ export function TableView({ projectId, table }: { projectId: number; table: Sche
             sort={state.sort}
             onSort={sortBy}
             renderCell={renderCell}
+            keyColumns={keyColumns}
             emptyMessage="explorer.no_rows"
           />
         )}

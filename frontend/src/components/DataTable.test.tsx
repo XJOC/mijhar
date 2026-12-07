@@ -42,3 +42,15 @@ test('a long value keeps its own direction, so a narrow cell cuts its end and no
   }
   expect(cells[1]?.[1]).toContain('text-end');
 });
+
+test('numbers are grouped, and an identifier column or a key column stays as stored', () => {
+  const result = {
+    columns: ['id', 'customer_id', 'code', 'total', 'note'],
+    rows: [[1234567, 7654321, 1234567, '1234567.50', 'a 1234567']],
+    truncated: false,
+  };
+  const html = renderToStaticMarkup(<DataTable result={result} keyColumns={new Set(['code'])} />);
+  const figures = [...html.matchAll(/<span dir="ltr" class="font-mono text-figure">([^<]*)<\/span>/g)].map(([, text]) => text);
+  expect(figures).toEqual(['1234567', '7654321', '1234567', '1,234,567.50']);
+  expect(html).toContain('a 1234567');
+});

@@ -10,6 +10,8 @@ export const NUMBER_LOCALE = 'en-US';
 // zero, so a code such as "0501234567" stays text.
 const DECIMAL_TEXT = /^([+-]?)(0|[1-9]\d*)(\.\d+)?$/;
 const THOUSANDS = /\B(?=(\d{3})+$)/g;
+// U+2212: the minus sign of typesetting, as wide as the plus and the digits.
+const MINUS = '\u2212';
 
 const numberFormat = new Intl.NumberFormat(NUMBER_LOCALE);
 const percentFormat = new Intl.NumberFormat(NUMBER_LOCALE, {
@@ -47,24 +49,33 @@ export function toNumber(cell: Cell): number | null {
 }
 
 /**
- * Groups digits. Numeric text keeps every digit it came with, trailing zeros
- * included ("47.10"), so it is never rounded.
+ * Groups digits and writes a true minus sign. Numeric text keeps every digit
+ * it came with, trailing zeros included ("47.10"), so it is never rounded.
  */
 export function formatNumber(value: number | `${number}`): string {
   if (typeof value === 'number') {
-    return numberFormat.format(value);
+    return numberFormat.format(value).replace('-', MINUS);
   }
   const match = DECIMAL_TEXT.exec(value);
   if (match === null) {
     return value;
   }
   const [, sign = '', whole = '', fraction = ''] = match;
-  return `${sign}${whole.replace(THOUSANDS, ',')}${fraction}`;
+  return `${sign === '-' ? MINUS : sign}${whole.replace(THOUSANDS, ',')}${fraction}`;
+}
+
+/**
+ * Identifier columns read as stored: `id` and names ending in `_id`. The
+ * explorer adds its primary and foreign keys from the schema.
+ */
+export function isIdColumn(name: string): boolean {
+  const lower = name.toLowerCase();
+  return lower === 'id' || lower.endsWith('_id');
 }
 
 /** A ratio such as 0.125 as "+12.5%", and a drop with a true minus sign ("−2.3%"). */
 export function formatPercent(ratio: number): string {
-  return percentFormat.format(ratio).replace('-', '\u2212');
+  return percentFormat.format(ratio).replace('-', MINUS);
 }
 
 const compactFormat = new Intl.NumberFormat(NUMBER_LOCALE, { maximumFractionDigits: 1 });
@@ -87,10 +98,16 @@ export function formatAxisValue(value: number): string {
   return compactFormat.format(value);
 }
 
-/** A cell as a person reads it: numbers grouped, text as sent, NULL marked. */
-export function formatCell(cell: Cell): string {
+/**
+ * A cell as a person reads it: numbers grouped, text as sent, NULL marked.
+ * Every screen shows numbers through here; `raw` keeps an identifier as stored.
+ */
+export function formatCell(cell: Cell, raw = false): string {
   if (cell === null) {
     return t('value.null');
+  }
+  if (raw) {
+    return String(cell);
   }
   if (typeof cell === 'number') {
     return Number.isFinite(cell) ? formatNumber(cell) : String(cell);

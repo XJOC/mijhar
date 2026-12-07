@@ -1,7 +1,16 @@
 import { expect, test } from 'vitest';
 
 import { t } from '../../../i18n';
-import { formatAxisValue, formatCell, formatNumber, formatPercent, isDecimalText, isNumericCell, toNumber } from './format';
+import {
+  formatAxisValue,
+  formatCell,
+  formatNumber,
+  formatPercent,
+  isDecimalText,
+  isIdColumn,
+  isNumericCell,
+  toNumber,
+} from './format';
 
 test('toNumber keeps numbers and reads numbers sent as text', () => {
   expect(toNumber(42)).toBe(42);
@@ -50,16 +59,16 @@ test('formatNumber groups digits of a large integer sent as text without roundin
 
 test('formatNumber keeps decimals', () => {
   expect(formatNumber(1234.5)).toBe('1,234.5');
-  expect(formatNumber('-98765.125')).toBe('-98,765.125');
+  expect(formatNumber('-98765.125')).toBe('\u221298,765.125');
   expect(formatNumber(0.25)).toBe('0.25');
 });
 
 test('formatNumber keeps every digit of decimal text, trailing zeros included', () => {
   expect(formatNumber('47.10')).toBe('47.10');
   expect(formatNumber('0.00')).toBe('0.00');
-  expect(formatNumber('-0.50')).toBe('-0.50');
+  expect(formatNumber('-0.50')).toBe('\u22120.50');
   expect(formatNumber('1234567.5000')).toBe('1,234,567.5000');
-  expect(formatNumber('-123456789012345678901234.123456')).toBe('-123,456,789,012,345,678,901,234.123456');
+  expect(formatNumber('-123456789012345678901234.123456')).toBe('\u2212123,456,789,012,345,678,901,234.123456');
 });
 
 test('formatPercent signs the change', () => {
@@ -88,4 +97,38 @@ test('axis values shorten to Arabic units', () => {
   expect(formatAxisValue(-2000)).toBe(`-2 ${t('unit.thousand')}`);
   expect(formatAxisValue(800)).toBe('800');
   expect(formatAxisValue(0.25)).toBe('0.3');
+});
+
+test('a negative number takes a true minus sign, as a number and as text', () => {
+  expect(formatNumber(-1234567)).toBe('\u22121,234,567');
+  expect(formatCell(-45000.5)).toBe('\u221245,000.5');
+  expect(formatCell('-1786.80')).toBe('\u22121,786.80');
+  expect(formatNumber('+5')).toBe('+5');
+});
+
+test('a large integer and DECIMAL text are grouped with their own digits', () => {
+  expect(formatCell(9007199254740991)).toBe('9,007,199,254,740,991');
+  expect(formatCell('18446744073709551615')).toBe('18,446,744,073,709,551,615');
+  expect(formatCell('1786.80')).toBe('1,786.80');
+  expect(formatCell('1000000.000')).toBe('1,000,000.000');
+});
+
+test('an identifier column reads as stored, without grouping', () => {
+  for (const name of ['id', 'ID', 'user_id', 'Order_ID']) {
+    expect(isIdColumn(name)).toBe(true);
+  }
+  for (const name of ['idea', 'paid', 'identity', 'ids', 'total']) {
+    expect(isIdColumn(name)).toBe(false);
+  }
+  expect(formatCell(1234567, true)).toBe('1234567');
+  expect(formatCell('18446744073709551615', true)).toBe('18446744073709551615');
+  expect(formatCell(-12, true)).toBe('-12');
+  expect(formatCell(null, true)).toBe(t('value.null'));
+});
+
+test('a value that is not a number stays as sent', () => {
+  for (const text of ['2024-01-31', '0501234567', 'abc 1234', '1e5', '12,345']) {
+    expect(formatCell(text)).toBe(text);
+  }
+  expect(formatCell(true)).toBe('true');
 });
