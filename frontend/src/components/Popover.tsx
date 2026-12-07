@@ -1,0 +1,75 @@
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+
+interface PopoverProps {
+  /** The trigger's content; the trigger itself is drawn here so it carries the ARIA wiring. */
+  trigger: ReactNode;
+  /** The trigger's accessible name when its content is not text. */
+  label?: string;
+  triggerClassName: string;
+  /** Which inline edge the panel lines up with. */
+  align?: 'start' | 'end';
+  children: (close: () => void) => ReactNode;
+}
+
+/**
+ * A button that opens a small panel under it, closed by Escape, by a click
+ * outside, or by the panel's own actions. Flat like every surface: the raised
+ * panel and a strong seam, no shadow (DESIGN.md, Elevation).
+ */
+export function Popover({ trigger, label, triggerClassName, align = 'start', children }: PopoverProps) {
+  const [open, setOpen] = useState(false);
+  const panelId = useId();
+  const root = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!open) {
+      return undefined;
+    }
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setOpen(false);
+        button.current?.focus();
+      }
+    };
+    const onPointer = (event: PointerEvent) => {
+      if (event.target instanceof Node && root.current?.contains(event.target) !== true) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('pointerdown', onPointer);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('pointerdown', onPointer);
+    };
+  }, [open]);
+
+  return (
+    <div ref={root} className="relative">
+      <button
+        ref={button}
+        type="button"
+        aria-label={label}
+        aria-expanded={open}
+        aria-controls={panelId}
+        onClick={() => setOpen(!open)}
+        className={triggerClassName}
+      >
+        {trigger}
+      </button>
+      {open && (
+        <div
+          id={panelId}
+          className={`absolute top-full z-30 mt-1 min-w-56 rounded-md border border-seam-strong bg-panel-2 p-1 ${align === 'start' ? 'start-0' : 'end-0'}`}
+        >
+          {children(() => setOpen(false))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** A row inside a popover panel: the 32px nav item shape. */
+export const popoverItemClass =
+  'flex h-8 w-full items-center gap-2 rounded-sm px-2.5 text-start text-control text-ink-2 transition-colors duration-150 ease-standard hover:bg-panel hover:text-ink disabled:opacity-60';

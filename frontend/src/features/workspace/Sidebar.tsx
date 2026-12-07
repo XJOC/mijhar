@@ -1,49 +1,60 @@
 import type { Me } from '../../api/types';
-import { QueryView } from '../../components/QueryView';
+import { ErrorState } from '../../components/ErrorState';
+import { Icon } from '../../components/icons';
 import { Skeleton } from '../../components/Skeleton';
-import { ThemeToggle } from '../../components/ThemeToggle';
 import { t } from '../../i18n';
-import { AdminNav } from '../admin/AdminNav';
-import { LogoutButton } from '../auth/LogoutButton';
-import { ProjectTree } from './ProjectTree';
-import { useWorkspaceTree } from './useWorkspaceTree';
+import { FolderTree } from './FolderTree';
+import { SectionNav } from './SectionNav';
+import type { CurrentProject } from './useCurrentProject';
 
 interface SidebarProps {
   id: string;
   user: Me;
-  /** Only matters below `md`, where the sidebar is hidden until the menu button opens it. */
+  current: CurrentProject;
+  /** Only matters at 760px and below, where the tree is a drawer. */
   open: boolean;
+  onClose: () => void;
 }
 
-export function Sidebar({ id, user, open }: SidebarProps) {
-  const tree = useWorkspaceTree();
-  const narrow = open ? 'fixed inset-y-0 start-0 z-30 flex' : 'hidden';
-
+function TreeBody({ user, current }: Pick<SidebarProps, 'user' | 'current'>) {
+  const { tree, project } = current;
+  if (tree.isPending) {
+    return <Skeleton lines={6} />;
+  }
+  if (tree.isError) {
+    return <ErrorState error={tree.error} onRetry={() => void tree.refetch()} />;
+  }
   return (
-    <aside
+    <>
+      <SectionNav user={user} project={project} />
+      {project === null ? (
+        <p className="px-2.5 text-label text-muted">{t('workspace.empty')}</p>
+      ) : (
+        <FolderTree key={project.id} folders={project.folders} dashboardId={current.dashboardId} />
+      )}
+    </>
+  );
+}
+
+/** The start-side tree: sections, then folders, then the credit at the foot. */
+export function Sidebar({ id, user, current, open, onClose }: SidebarProps) {
+  const drawer = open ? 'max-phone:translate-x-0' : 'max-phone:invisible max-phone:translate-x-full rtl:max-phone:translate-x-full ltr:max-phone:-translate-x-full';
+  return (
+    <nav
       id={id}
-      className={`${narrow} w-64 shrink-0 flex-col border-e border-seam bg-panel md:static md:z-auto md:flex`}
+      aria-label={t('workspace.nav')}
+      className={`flex flex-col gap-4.5 overflow-auto border-e border-seam bg-bg px-2.5 py-3 text-control max-phone:fixed max-phone:inset-y-0 max-phone:start-0 max-phone:z-20 max-phone:w-[min(300px,86vw)] max-phone:border-seam-strong max-phone:transition-[translate,visibility] max-phone:duration-240 max-phone:ease-standard ${drawer}`}
     >
-      <div className="px-4 py-4 text-headline font-semibold">{t('app.name')}</div>
-      <nav aria-label={t('workspace.nav')} className="flex-1 overflow-y-auto px-2 pb-4">
-        <QueryView
-          query={tree}
-          empty={{ when: (data) => data.projects.length === 0, message: t('workspace.empty') }}
-          loading={<Skeleton lines={6} />}
-        >
-          {(data) => <ProjectTree projects={data.projects} />}
-        </QueryView>
-      </nav>
-      {user.role === 'admin' && <AdminNav />}
-      <div className="flex flex-col gap-2 border-t border-seam px-4 py-4">
-        <span className="truncate text-control" title={user.email}>
-          {user.name}
-        </span>
-        <div className="flex items-center gap-2">
-          <LogoutButton />
-          <ThemeToggle />
-        </div>
-      </div>
-    </aside>
+      <button
+        type="button"
+        aria-label={t('workspace.close_menu')}
+        onClick={onClose}
+        className="hidden size-8 shrink-0 place-items-center self-start rounded-sm text-ink-2 hover:bg-panel-2 max-phone:grid"
+      >
+        <Icon name="close" />
+      </button>
+      <TreeBody user={user} current={current} />
+      <p className="mt-auto px-2.5 text-label text-muted">{t('workspace.credit')}</p>
+    </nav>
   );
 }

@@ -12,8 +12,8 @@ const PATHS = {
   refresh: 'M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7',
   download: 'M12 4v11m0 0l-4-4m4 4l4-4M5 20h14',
   chevronDown: 'M6 9l6 6 6-6',
-  chevronStart: 'M9 6l6 6-6 6',
-  chevronEnd: 'M15 6l-6 6 6 6',
+  // Points toward where reading goes: drawn for left to right, mirrored in rtl by the caller's class.
+  chevronForward: 'M9 6l6 6-6 6',
   updown: 'M8 9l4-4 4 4M8 15l4 4 4-4',
   link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
   edit: 'M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4',
@@ -28,7 +28,6 @@ const PATHS = {
   moon: 'M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z',
   logout: 'M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10',
   plus: 'M12 5v14M5 12h14',
-  back: 'M9 6l6 6-6 6',
 } as const;
 
 export type IconName = keyof typeof PATHS;
@@ -39,7 +38,7 @@ interface IconProps extends SVGProps<SVGSVGElement> {
   size?: number;
 }
 
-export function Icon({ name, size = 16, ...props }: IconProps) {
+export function Icon({ name, size = 16, className = '', ...props }: IconProps) {
   return (
     <svg
       width={size}
@@ -52,8 +51,8 @@ export function Icon({ name, size = 16, ...props }: IconProps) {
       strokeLinejoin="round"
       aria-hidden="true"
       focusable="false"
-      className="shrink-0"
       {...props}
+      className={`shrink-0 ${className}`}
     >
       <path d={PATHS[name]} />
     </svg>

@@ -50,6 +50,14 @@
   --radius-sheet: 10px;
 
   --ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /*
+   * DESIGN.md's two layout steps, used as `max-sheet:` (1240px and below:
+   * the inspector becomes a bottom sheet) and `max-phone:` (760px and below:
+   * one scrolling document, the tree in a drawer).
+   */
+  --breakpoint-phone: 761px;
+  --breakpoint-sheet: 1241px;
 }
 
 /*

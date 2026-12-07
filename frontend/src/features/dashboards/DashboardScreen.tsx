@@ -2,10 +2,12 @@ import { useMemo } from 'react';
 import { useParams, useSearchParams } from 'react-router';
 
 import type { DashboardView, FilterValues } from '../../api/types';
+import { Breadcrumbs } from '../../components/Breadcrumbs';
 import { EmptyState } from '../../components/EmptyState';
 import { QueryView } from '../../components/QueryView';
 import { Skeleton } from '../../components/Skeleton';
 import { t } from '../../i18n';
+import { useDashboardCrumbs } from '../workspace/useDashboardCrumbs';
 import { FilterBar } from './FilterBar';
 import { readFilterValues, writeFilterValues } from './filters';
 import { GRID_CLASS, orderWidgets } from './grid';
@@ -17,6 +19,7 @@ function DashboardContent({ dashboard }: { dashboard: DashboardView }) {
   // The URL holds the applied values, so a copied link opens the dashboard as it was seen.
   const [params, setParams] = useSearchParams();
   const applied = useMemo(() => readFilterValues(dashboard.filters, params), [dashboard.filters, params]);
+  const crumbs = useDashboardCrumbs(dashboard.id);
 
   function apply(values: FilterValues) {
     setParams(writeFilterValues(dashboard.filters, values, params));
@@ -25,6 +28,7 @@ function DashboardContent({ dashboard }: { dashboard: DashboardView }) {
   return (
     <div className="flex flex-col gap-4">
       <header className="flex flex-col gap-1">
+        <Breadcrumbs items={crumbs} />
         <h1 className="text-headline font-semibold">{dashboard.title}</h1>
         {dashboard.description !== '' && <p className="text-muted">{dashboard.description}</p>}
       </header>
