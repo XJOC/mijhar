@@ -20,6 +20,8 @@ pub struct UserBody {
     name: String,
     role: RoleName,
     is_active: bool,
+    /// Only whether an identity is bound; the `sub` and issuer stay server-side.
+    is_linked: bool,
 }
 
 impl From<User> for UserBody {
@@ -30,6 +32,7 @@ impl From<User> for UserBody {
             name: user.name,
             role: user.role.into(),
             is_active: user.is_active,
+            is_linked: user.oidc_sub.is_some(),
         }
     }
 }
@@ -150,7 +153,7 @@ mod tests {
         let id = sent.body["id"].clone();
         assert_eq!(
             sent.body,
-            json!({ "id": id, "email": "new@x.com", "name": "", "role": "viewer", "is_active": true })
+            json!({ "id": id, "email": "new@x.com", "name": "", "role": "viewer", "is_active": true, "is_linked": false })
         );
 
         let list = call(&state, Method::GET, "/api/v1/admin/users", &cookie, None)
@@ -303,12 +306,61 @@ mod tests {
         assert_eq!(sent.status, StatusCode::OK);
         assert_eq!(
             sent.body,
-            json!({ "id": viewer.id, "email": "v@x.com", "name": "Test", "role": "viewer", "is_active": true })
+            json!({ "id": viewer.id, "email": "v@x.com", "name": "Test", "role": "viewer", "is_active": true, "is_linked": false })
         );
         let me = call(&state, Method::GET, "/api/v1/auth/me", &viewer_cookie, None)
             .await
             .unwrap();
         assert_eq!(me.status, StatusCode::UNAUTHORIZED);
+    }
+
+    #[tokio::test]
+    async fn the_list_says_who_is_linked_without_the_identity() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        let (me, cookie) = signed_in(&state.pool, "admin@x.com", Role::Admin, 3600)
+            .await
+            .unwrap();
+        bi_store::repos::users::create(&state.pool, "v@x.com", "", Role::Viewer)
+            .await
+            .unwrap();
+        bi_store::repos::users::link_oidc(&state.pool, me.id, "https://idp", "sub-1")
+            .await
+            .unwrap();
+        let sent = call(&state, Method::GET, "/api/v1/admin/users", &cookie, None)
+            .await
+            .unwrap();
+        assert_eq!(sent.status, StatusCode::OK);
+        let users = sent.body.as_array().unwrap();
+        assert_eq!(users[0]["email"], "admin@x.com");
+        assert_eq!(users[0]["is_linked"], json!(true));
+        assert_eq!(users[1]["email"], "v@x.com");
+        assert_eq!(users[1]["is_linked"], json!(false));
+        let text = sent.body.to_string();
+        assert!(
+            !text.contains("sub-1") && !text.contains("https://idp"),
+            "{text}"
+        );
+    }
+
+    #[tokio::test]
+    async fn the_role_update_reply_carries_is_linked() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        let (_me, cookie) = signed_in(&state.pool, "admin@x.com", Role::Admin, 3600)
+            .await
+            .unwrap();
+        let viewer = bi_store::repos::users::create(&state.pool, "v@x.com", "", Role::Viewer)
+            .await
+            .unwrap();
+        bi_store::repos::users::link_oidc(&state.pool, viewer.id, "https://idp", "sub-1")
+            .await
+            .unwrap();
+        let uri = format!("/api/v1/admin/users/{}", viewer.id);
+        let body = json!({ "role": "admin", "is_active": true });
+        let sent = call(&state, Method::PUT, &uri, &cookie, Some(body))
+            .await
+            .unwrap();
+        assert_eq!(sent.status, StatusCode::OK);
+        assert_eq!(sent.body["is_linked"], json!(true));
     }
 
     #[tokio::test]
