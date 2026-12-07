@@ -48,7 +48,8 @@ Mijhar (مِجهَر, "microscope") turns an organization's own MySQL or MariaDB
 ## Brand Commitments
 
 - White-label: an organization can replace the name, logo, and accent color; nothing in the identity is fixed for them. A small "بواسطة مجهر" (powered by Mijhar) credit stays visible.
-- Planned runtime settings after v1: product name, logo, accent color. The server refuses an accent whose contrast is too low. Chart colors are not client-editable.
+- Planned runtime settings after v1: product name, logo, accent color, and a chart-colour mode: "follow the brand colour" or "fixed palette". The server refuses an accent whose contrast is too low. Individual chart colours are never client-editable.
+- Amounts can be shown with the official Saudi riyal symbol, per card, by the card's owner (off by default). Numbers always carry thousands separators, except identifier columns.
 - The default identity ships under the name مِجهَر.
 
 ## Evidence on Hand

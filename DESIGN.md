@@ -251,7 +251,21 @@ A graphite neutral ramp carries the structure; one cyan accent and three syntax-
 Token keys without a prefix are the dark (default) theme. Keys prefixed `light-` are the light theme values for the same role: `light-panel` replaces `panel` when the light theme is active. When exported to the Tailwind v4 `@theme` block, each role becomes one `--color-<role>` variable (for example `--color-panel`). The dark values are the defaults, and a `[data-theme="light"]` block reassigns the same variables to the `light-` values. Components always use the role name and never the `light-` key.
 
 ### Primary
-- **Console Cyan** (accent / light-accent): the fill for the primary button, the bar-chart bars, the primary line series, the crosshair dot, the selected-cell ring, the active-tab underline, and the focus outline. This is the white-label slot: an organization replaces it, and the default identity ships with cyan. Open question: PRODUCT.md says chart colours are not client-editable, but the build lets the primary series and bars follow the accent. The owner must settle this. This build does not define a palette for charts with more than two series.
+- **Console Cyan** (accent / light-accent): the fill for the primary button, the bar-chart bars, the primary line series, the crosshair dot, the selected-cell ring, the active-tab underline, and the focus outline. This is the white-label slot: an organization replaces it, and the default identity ships with cyan. A single-series chart and the bar list use the accent. Settled by the owner (PROJECT_PLAN 2.8): charts with more than one series use the fixed Chart Palette below, and after v1 a client may choose whether single-series charts follow its brand accent or the fixed palette.
+
+**Chart Palette** (series order fixed, never cycled; validated with the dataviz palette checker on these surfaces: lightness band, chroma floor, colour-blind separation, normal-vision floor, 3:1 contrast, all pass):
+
+| Slot | Dark (on #16191e) | Light (on #ffffff) |
+| --- | --- | --- |
+| 1 cyan | #3fa9c9 | #0479a3 |
+| 2 orange | #dd7b2e | #c95f14 |
+| 3 blue | #7b93f0 | #3f5fd6 |
+| 4 amber | #c49117 | #a77800 |
+| 5 rose | #e2689a | #c2336f |
+
+A sixth series and beyond fold into one "أخرى" series in the prev grey. A comparison series (previous period) always takes prev, not a slot. Legends name every series when there are two or more.
+
+**Numbers:** thousands separators on every displayed number (KPI, axes, tooltips, tables, explorer), keeping DECIMAL digits as returned; identifier columns (`id`, `*_id`, primary and foreign keys in the explorer) stay raw. Amount columns chosen in `visual_config.money` carry the official Saudi riyal symbol (SAMA, 2025) drawn as an embedded SVG sized to the figure's cap height, in the figure's colour, placed per SAMA's usage guide, with "ريال سعودي" as its accessible name. CSV exports stay raw.
 - **Cyan Ink** (accent-text / light-accent-text): the accent when it is text or a small icon on a panel: links, the active nav icon, the brand monogram, the selected card's SQL button. In dark it is a lighter tint of the fill, and in light a darker one, so it passes AA as text on both grounds.
 - **On-Accent** (on-accent / light-on-accent): text and icons on an accent fill. In the build it is computed from the fill's luminance (dark text `#0b0d10` when the fill's relative luminance is above 0.18, otherwise white). A client accent must give at least 4.5:1 with its on-accent colour.
 - **Accent Wash** (derived, `color-mix(in oklab, accent 15%, transparent)`): the active folder item, the monogram tile, and the selected card's SQL button. Text selection uses the same mix at 35%. These washes are derived from the accent and are not separate tokens.
