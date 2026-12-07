@@ -8,10 +8,16 @@ publish.workspace = true
 name = "mijhar"
 path = "src/main.rs"
 
+[features]
+# `/auth/dev-login`: a session for any existing user without OIDC. Debug
+# builds only; a release build with it fails to compile.
+dev-login = []
+
 [dependencies]
 axum.workspace = true
 axum-extra.workspace = true
 bi-store = { path = "../bi-store" }
+clap.workspace = true
 getrandom.workspace = true
 openidconnect.workspace = true
 serde.workspace = true

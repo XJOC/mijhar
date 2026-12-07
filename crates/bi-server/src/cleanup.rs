@@ -1,0 +1,70 @@
+//! Periodic deletes from section 6: expired sessions and query logs older
+//! than 90 days. Runs at startup, then every hour.
+
+use std::time::Duration;
+
+use bi_store::repos::cleanup;
+use sqlx::SqlitePool;
+use tokio::time::MissedTickBehavior;
+
+const INTERVAL: Duration = Duration::from_secs(3600);
+
+/// A task on the existing runtime, not a thread of its own.
+pub fn spawn(pool: SqlitePool) {
+    tokio::spawn(async move {
+        let mut ticker = tokio::time::interval(INTERVAL);
+        ticker.set_missed_tick_behavior(MissedTickBehavior::Delay);
+        loop {
+            // The first tick completes at once, so the first run is at startup.
+            ticker.tick().await;
+            run_once(&pool).await;
+        }
+    });
+}
+
+/// A failure is logged and retried at the next tick; it must not stop the task.
+async fn run_once(pool: &SqlitePool) {
+    match cleanup::delete_expired_sessions(pool).await {
+        Ok(removed) => tracing::debug!(removed, "expired sessions removed"),
+        Err(err) => tracing::warn!(error = %err, "session cleanup failed"),
+    }
+    match cleanup::delete_old_query_logs(pool).await {
+        Ok(removed) => tracing::debug!(removed, "old query logs removed"),
+        Err(err) => tracing::warn!(error = %err, "query log cleanup failed"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use bi_store::models::Role;
+    use bi_store::repos::sessions;
+
+    use super::*;
+    use crate::test_support::{self, signed_in};
+
+    #[tokio::test]
+    async fn removes_expired_sessions_and_keeps_live_ones() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        let (_old, _) = signed_in(&state.pool, "old@x.com", Role::Viewer, -60)
+            .await
+            .unwrap();
+        let (live, _) = signed_in(&state.pool, "live@x.com", Role::Viewer, 3600)
+            .await
+            .unwrap();
+
+        run_once(&state.pool).await;
+
+        let remaining: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM sessions")
+            .fetch_one(&state.pool)
+            .await
+            .unwrap();
+        assert_eq!(remaining, 1);
+        let id = format!("test-session-{}", live.id);
+        assert!(
+            sessions::find_active(&state.pool, &id)
+                .await
+                .unwrap()
+                .is_some()
+        );
+    }
+}

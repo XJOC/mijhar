@@ -1,6 +1,8 @@
 //! Sign-in, sessions and the `Origin` check.
 
 mod cookie;
+#[cfg(feature = "dev-login")]
+mod dev_login;
 mod identity;
 mod oidc;
 mod origin;
@@ -21,11 +23,14 @@ use crate::error::AppError;
 use crate::state::AppState;
 
 pub fn router() -> Router<AppState> {
-    Router::new()
+    let router = Router::new()
         .route("/oidc/start", get(oidc::start))
         .route("/oidc/callback", get(oidc::callback))
         .route("/me", get(me))
-        .route("/logout", post(logout))
+        .route("/logout", post(logout));
+    #[cfg(feature = "dev-login")]
+    let router = router.route("/dev-login", get(dev_login::dev_login));
+    router
 }
 
 /// `GET /auth/me`, as fixed in section 8 of the plan.
