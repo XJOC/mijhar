@@ -69,6 +69,7 @@
 | الفحص | النتيجة |
 |---|---|
 | `just check` كاملاً بعد دمج `main` | نجح: check-rules والاختبار الذاتي، fmt، clippy، `cargo test` (146 في `bi-server`)، typecheck، lint، اختبارات الواجهة (67)، build |
+| دمج `main` الثاني (تقدّم أثناء كتابة التقرير) | دُمج ثم نُفّذ `--ff-only` قبل إعادة `just check`، خلافاً للترتيب في AGENTS.md و-2. أعدتُ `just check` كاملاً بعدها على `efb6f89` نفسه الذي يشير إليه `main`، فنجح (اختبارات الواجهة 73 بعد الدمج) |
 | `cargo clippy -p bi-server --all-targets --features live-db -- -D warnings` | نجح |
 | `just test-db` | نجح على MySQL 8 وMariaDB 11: في `bi-server` 157 اختباراً، منها 8 حية جديدة للمستعرض، والمحرك كما هو. شُغّل قبل فصل ملف الاختبارات الحية؛ الفصل نقل الكود فقط، وclippy بالميزة نجح بعده |
 | `just mem 5` (macOS) | قبل المسار 8.1 MB بعد الهدوء، وبعده 9.6 MB، من حد 50 MB |
