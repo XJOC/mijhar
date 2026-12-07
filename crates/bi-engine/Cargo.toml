@@ -7,8 +7,17 @@ publish.workspace = true
 [lints]
 workspace = true
 
+[features]
+# Tests against real MySQL and MariaDB servers; `just test-db` starts them and
+# sets MIJHAR_TEST_URL. Off by default, so `just check` needs no network.
+live-db = []
+
 [dependencies]
+futures-util.workspace = true
 sqlparser = { workspace = true, features = ["visitor"] }
+# DECIMAL and JSON are read as the text the server sends, so the
+# `rust_decimal` and `json` features are not needed.
+sqlx = { workspace = true, features = ["mysql", "tls-rustls"] }
 thiserror.workspace = true
 tokio.workspace = true
 tracing.workspace = true

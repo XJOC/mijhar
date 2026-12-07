@@ -44,6 +44,20 @@ pub enum EngineError {
     SqlLocking,
     #[error("executable comments and optimizer hints are not allowed")]
     SqlExecutableComment,
+    #[error("this kind of project database is not supported yet")]
+    SourceKindUnsupported,
+    /// The connection URL is missing or malformed. The message never names
+    /// the variable or shows the URL: both belong to the server's admin.
+    #[error("the project database connection is not configured")]
+    SourceNotConfigured,
+    #[error("the project database cannot be reached")]
+    SourceUnavailable,
+    #[error("the database rejected the query")]
+    QueryFailed,
+    #[error("the query took too long")]
+    QueryTimeout,
+    #[error("a column value could not be read")]
+    ColumnUnreadable,
 }
 
 impl EngineError {
@@ -70,6 +84,12 @@ impl EngineError {
             Self::SqlInto => "sql_into",
             Self::SqlLocking => "sql_locking",
             Self::SqlExecutableComment => "sql_executable_comment",
+            Self::SourceKindUnsupported => "source_kind_unsupported",
+            Self::SourceNotConfigured => "source_not_configured",
+            Self::SourceUnavailable => "source_unavailable",
+            Self::QueryFailed => "query_failed",
+            Self::QueryTimeout => "query_timeout",
+            Self::ColumnUnreadable => "column_unreadable",
         }
     }
 }
