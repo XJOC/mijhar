@@ -16,6 +16,9 @@ pub enum AppError {
     /// The body, query or path does not match what the route accepts.
     #[error("invalid input")]
     InvalidInput,
+    /// A project kind whose engine is not built yet.
+    #[error("source kind not supported")]
+    SourceKindUnsupported,
     /// A change the rules forbid even though every value is well formed.
     #[error("change conflicts with the current state")]
     Conflict,
@@ -37,6 +40,9 @@ impl AppError {
             Self::Unauthenticated => (StatusCode::UNAUTHORIZED, "unauthenticated"),
             Self::Forbidden => (StatusCode::FORBIDDEN, "forbidden"),
             Self::InvalidInput => (StatusCode::UNPROCESSABLE_ENTITY, "invalid_input"),
+            Self::SourceKindUnsupported => {
+                (StatusCode::UNPROCESSABLE_ENTITY, "source_kind_unsupported")
+            }
             Self::Conflict => (StatusCode::CONFLICT, "conflict"),
             Self::Store(err) => {
                 let status = match err {
@@ -102,6 +108,11 @@ mod tests {
                 AppError::InvalidInput,
                 StatusCode::UNPROCESSABLE_ENTITY,
                 "invalid_input",
+            ),
+            (
+                AppError::SourceKindUnsupported,
+                StatusCode::UNPROCESSABLE_ENTITY,
+                "source_kind_unsupported",
             ),
             (AppError::Conflict, StatusCode::CONFLICT, "conflict"),
         ];

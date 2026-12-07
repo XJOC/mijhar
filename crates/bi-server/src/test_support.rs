@@ -138,3 +138,45 @@ pub struct Sent {
     pub set_cookies: Vec<String>,
     pub body: serde_json::Value,
 }
+
+/// Rows created straight through `bi-store`, for tests that need them in place.
+pub mod fixtures {
+    use bi_store::models::{Dashboard, Folder, Project};
+    use bi_store::repos::dashboards::{self, DashboardInput};
+    use bi_store::repos::folders;
+    use bi_store::repos::projects::{self, ProjectInput};
+    use sqlx::SqlitePool;
+
+    /// The name is the slug, and `env_url_key` is derived from it, so two
+    /// projects with different slugs never collide.
+    pub async fn project(pool: &SqlitePool, slug: &str, is_active: bool) -> Project {
+        let input = ProjectInput {
+            name: slug.to_owned(),
+            slug: slug.to_owned(),
+            kind: "mysql".to_owned(),
+            env_url_key: format!("{}_URL", slug.to_uppercase().replace('-', "_")),
+            db_name: slug.to_owned(),
+            max_connections: 3,
+            max_rows: 5000,
+            max_bytes: 8_388_608,
+            query_timeout_ms: 10_000,
+            is_active,
+        };
+        projects::create(pool, &input).await.unwrap()
+    }
+
+    pub async fn folder(pool: &SqlitePool, project_id: i64, name: &str, sort_order: i64) -> Folder {
+        folders::create(pool, project_id, name, sort_order)
+            .await
+            .unwrap()
+    }
+
+    pub async fn dashboard(pool: &SqlitePool, folder_id: i64, title: &str) -> Dashboard {
+        let input = DashboardInput {
+            title: title.to_owned(),
+            description: String::new(),
+            filters: Vec::new(),
+        };
+        dashboards::create(pool, folder_id, &input).await.unwrap()
+    }
+}

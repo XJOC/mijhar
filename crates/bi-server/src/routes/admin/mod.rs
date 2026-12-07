@@ -1,6 +1,8 @@
 //! `/admin/*`: every handler takes `AdminUser` first, so the admin check
 //! lives in that extractor and nowhere else.
 
+mod folders;
+mod projects;
 mod users;
 
 use axum::Router;
@@ -12,6 +14,16 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .route("/users", get(users::list).post(users::create))
         .route("/users/{id}", put(users::update))
+        .route("/projects", get(projects::list).post(projects::create))
+        .route(
+            "/projects/{id}",
+            put(projects::update).delete(projects::delete),
+        )
+        .route("/folders", get(folders::list).post(folders::create))
+        .route(
+            "/folders/{id}",
+            put(folders::update).delete(folders::delete),
+        )
 }
 
 #[cfg(test)]
@@ -28,6 +40,14 @@ mod tests {
         (Method::GET, "/api/v1/admin/users"),
         (Method::POST, "/api/v1/admin/users"),
         (Method::PUT, "/api/v1/admin/users/1"),
+        (Method::GET, "/api/v1/admin/projects"),
+        (Method::POST, "/api/v1/admin/projects"),
+        (Method::PUT, "/api/v1/admin/projects/1"),
+        (Method::DELETE, "/api/v1/admin/projects/1"),
+        (Method::GET, "/api/v1/admin/folders?project_id=1"),
+        (Method::POST, "/api/v1/admin/folders"),
+        (Method::PUT, "/api/v1/admin/folders/1"),
+        (Method::DELETE, "/api/v1/admin/folders/1"),
     ];
 
     #[tokio::test]

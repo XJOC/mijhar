@@ -5,7 +5,7 @@
 //! `422 { "code": "invalid_input" }` through `AppError`, like every other error.
 
 use axum::Json;
-use axum::extract::{FromRequest, FromRequestParts, Path, Request};
+use axum::extract::{FromRequest, FromRequestParts, Path, Query, Request};
 use axum::http::request::Parts;
 use serde::de::DeserializeOwned;
 
@@ -25,6 +25,23 @@ where
     async fn from_request(req: Request, state: &S) -> Result<Self, AppError> {
         match Json::<T>::from_request(req, state).await {
             Ok(Json(value)) => Ok(Self(value)),
+            Err(rejection) => Err(invalid(&rejection)),
+        }
+    }
+}
+
+pub struct QueryParams<T>(pub T);
+
+impl<T, S> FromRequestParts<S> for QueryParams<T>
+where
+    T: DeserializeOwned,
+    S: Send + Sync,
+{
+    type Rejection = AppError;
+
+    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, AppError> {
+        match Query::<T>::from_request_parts(parts, state).await {
+            Ok(Query(value)) => Ok(Self(value)),
             Err(rejection) => Err(invalid(&rejection)),
         }
     }
@@ -63,9 +80,21 @@ pub fn require(ok: bool) -> Result<(), AppError> {
     }
 }
 
+/// True when `text` has at least one character that is not whitespace.
+pub fn not_blank(text: &str) -> bool {
+    !text.trim().is_empty()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn blank_means_only_whitespace() {
+        assert!(!not_blank(""));
+        assert!(!not_blank("  \t\n"));
+        assert!(not_blank(" a "));
+    }
 
     #[test]
     fn require_maps_false_to_invalid_input() {
