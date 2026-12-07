@@ -251,5 +251,9 @@
   "explorer.next": "التالي",
   "explorer.page": "صفحة",
   "explorer.per_page": "صفوف في الصفحة",
-  "explorer.pages": "التنقل بين الصفحات"
+  "explorer.pages": "التنقل بين الصفحات",
+  "explorer.search_column": "عمود البحث",
+  "explorer.search_text": "نص البحث",
+  "explorer.search": "بحث",
+  "explorer.clear_search": "إلغاء البحث"
 }

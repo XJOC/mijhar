@@ -10,6 +10,8 @@ import { ApproxRows } from './ApproxRows';
 import { ExplorerQueryView, UnknownTable } from './ExplorerQueryView';
 import { Pager } from './Pager';
 import { findTable, parseProjectId, tablesPath, useSchema } from './schema';
+import { SearchBar } from './SearchBar';
+import { nextSort } from './tableState';
 import { useTableRows } from './useTableRows';
 import { useTableState } from './useTableState';
 
@@ -37,6 +39,13 @@ function TableView({ projectId, table }: { projectId: number; table: SchemaTable
   return (
     <div className="flex flex-col gap-4">
       <TableHeader projectId={projectId} table={table} />
+      <SearchBar
+        // Keyed by the applied search, so going back restarts the draft from the URL.
+        key={JSON.stringify(state.search)}
+        columns={table.columns.map((column) => column.name)}
+        applied={state.search}
+        onSearch={(search) => update({ ...state, page: 1, search })}
+      />
       <Pager state={state} hasNext={rows.data?.hasNext ?? null} busy={rows.isFetching} onChange={update} />
       <ExplorerQueryView
         query={rows}
@@ -44,7 +53,13 @@ function TableView({ projectId, table }: { projectId: number; table: SchemaTable
         loading={<Skeleton lines={10} />}
         empty={{ when: (page) => page.result.rows.length === 0, message: t('explorer.no_rows') }}
       >
-        {(page) => <DataTable result={page.result} />}
+        {(page) => (
+          <DataTable
+            result={page.result}
+            sort={state.sort}
+            onSort={(column) => update({ ...state, page: 1, sort: nextSort(state.sort, column) })}
+          />
+        )}
       </ExplorerQueryView>
     </div>
   );
