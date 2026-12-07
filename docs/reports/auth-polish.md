@@ -29,7 +29,7 @@
 | `cargo test -p bi-server --features dev-login` | نجح: 157 اختباراً (`just check` لا يشغّل هذه الميزة) |
 | `cargo clippy -p bi-server --features dev-login --all-targets -D warnings` | نجح |
 | `cargo build --release -p bi-server --features dev-login` | فشل كما يجب: `the dev-login feature is for debug builds only` |
-| `just check` كاملاً بعد آخر `git merge main` | CHECK_RESULT |
+| `just check` كاملاً بعد آخر `git merge main` | نجح (exit 0) |
 
 ## افتراضات وأسئلة مفتوحة
 * `LoginPage.tsx` يقرأ `return_to` من رابطه منذ `web-admin-extras`، فإعادة المحاولة بعد خطأ تعود إلى الصفحة المطلوبة دون تعديل في الواجهة. لم أجرّب ذلك في المتصفح.
