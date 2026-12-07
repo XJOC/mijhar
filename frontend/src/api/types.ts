@@ -206,3 +206,11 @@ export interface DashboardUpdate {
   description: string;
   filters: DashboardFilter[];
 }
+
+/** Filter values by name, always strings. An absent filter or an empty list means "no value". */
+export type FilterValues = Record<string, string[]>;
+
+/** The body of POST /widgets/:id/run and POST /widgets/:id/export.csv. `filters` is required, even empty. */
+export interface RunRequest {
+  filters: FilterValues;
+}

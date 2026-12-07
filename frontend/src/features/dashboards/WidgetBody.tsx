@@ -1,0 +1,23 @@
+import type { QueryResult, Widget } from '../../api/types';
+import { DataTable } from '../../components/DataTable';
+import { KpiCard } from './charts/KpiCard';
+import { ResultChart } from './charts/ResultChart';
+
+interface WidgetBodyProps {
+  widget: Widget;
+  result: QueryResult;
+}
+
+/** The drawing for the widget's chart type. Each of these handles an empty result itself. */
+export function WidgetBody({ widget, result }: WidgetBodyProps) {
+  switch (widget.chart_type) {
+    case 'kpi':
+      return <KpiCard result={result} />;
+    case 'table':
+      return <DataTable result={result} />;
+    default:
+      return (
+        <ResultChart result={result} visual={widget.visual_config} type={widget.chart_type} label={widget.title} />
+      );
+  }
+}
