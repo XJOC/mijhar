@@ -298,10 +298,10 @@ A sixth series and beyond fold into one "أخرى" series in the prev grey. A co
 
 ## Typography
 
-**UI Font:** Alyamama, from Google Fonts, Arabic plus Latin, weights 400 to 700 loaded, 400/500/600 used (with IBM Plex Sans Arabic, then system-ui, sans-serif)
+**UI Font:** Alyamama, from Google Fonts, for Arabic script only, 400/500/600 used. Latin letters, digits, and Latin punctuation in interface text use the Latin of IBM Plex Sans Arabic, bundled at 400/500/600 (then system-ui, sans-serif)
 **Figures, SQL and measurements:** JetBrains Mono (with ui-monospace, monospace)
 
-**Character:** Alyamama, the owner's chosen face, sets all interface text in Arabic and Latin. IBM Plex Sans Arabic is the fallback. JetBrains Mono makes every figure a tabular, column-aligned value. Together they make the screen read like a well-set console, not like marketing copy.
+**Character:** Alyamama, the owner's chosen face, sets the Arabic interface text. Its Latin reads as a serif beside the console's sans and mono, so Latin runs in interface text (column and table names, "CSV", initials, Latin user names) use the Latin of IBM Plex Sans Arabic, the stack's named fallback. JetBrains Mono makes every figure a tabular, column-aligned value. Together they make the screen read like a well-set console, not like marketing copy.
 
 ### Hierarchy
 The UI sizes below are nominal. Every UI font-size renders as `calc(<nominal> * var(--fs))` (see the Optical Size Rule); the monospace sizes are not scaled.
@@ -319,7 +319,7 @@ The UI sizes below are nominal. Every UI font-size renders as `calc(<nominal> * 
 - **Mono small** (JetBrains Mono 12px): counts in the tree, keyboard hints (⌘K), and the result-preview header (500).
 
 ### Named Rules
-**The Optical Size Rule.** Alyamama renders small for its nominal size, so every UI font-size is multiplied by a per-face factor, `--fs`: 1.1 for Alyamama, 1 for IBM Plex Sans Arabic (the default when no face sets it). The factor is set on the element that names the UI face, next to `--font-ui`, and a future face change sets its own factor there. JetBrains Mono sizes are never scaled. In the Tailwind v4 `@theme` export, the `--text-*` sizes carry the `calc(<size> * var(--fs))` form.
+**The Optical Size Rule.** Alyamama renders small for its nominal size, so every UI font-size is multiplied by a per-face factor, `--fs`: 1.1 for Alyamama, 1 for IBM Plex Sans Arabic (the default when no face sets it). The factor is set on the element that names the UI face, next to `--font-ui`, and a future face change sets its own factor there. JetBrains Mono sizes are never scaled. The bundled Latin of IBM Plex Sans Arabic sits inside Alyamama's scaled sizes, so its `@font-face` carries `size-adjust` (about 91%, tuned by eye against the Arabic beside it) to keep Latin from growing with the factor. In the Tailwind v4 `@theme` export, the `--text-*` sizes carry the `calc(<size> * var(--fs))` form.
 
 **The No-Tracking-on-Arabic Rule.** Arabic text never takes letter-spacing. The only tracked text in the system is the monospace KPI figure (-0.02em), which is Latin digits.
 
@@ -390,13 +390,13 @@ Quiet and outlined: a button is a seam-bordered label until it is the one primar
 - **Four states:** every cell renders one of four states. *Loading* shows pulsing 12px skeleton bars that follow the card's shape (a 24px bar for a KPI value, a 170px block for a chart, and label-plus-bar rows at the bar list's 56px column and 16px bar height). *Empty* explains why and offers the next step ("لا توجد نتائج لهذه الفلاتر. جرّب فترة أطول أو مدينة أخرى." with "مسح الفلاتر" and "آخر 90 يوماً"). *Error* states the cause in Arabic, adds a muted label-small line at the start edge, "رمز الخطأ:" followed by the machine code in an LTR span (for example `query_timeout`), and offers "إعادة المحاولة" and "عرض الاستعلام". *Data* shows the content. Non-KPI cells hold a 290px minimum height in the first three states, so the board does not jump.
 
 ### KPI cell
-The card title is in ink-2 at weight 500. Below it come the mono figure and its unit, then a delta line: a filled triangle and a signed percentage in mono 500 coloured up or down (in an LTR span, using a true minus "−"), followed by "مقابل" and the previous value. A muted freshness line closes the cell.
+The card title is in ink-2 at weight 500. Below it come the mono figure and its unit, then a delta line: a filled triangle and a signed percentage in mono 500 coloured up or down (in an LTR span, using a true minus "−"), followed by "مقابل" and the previous value. A muted freshness line closes the cell. The comparison is never hidden: in a narrow cell, "مقابل" and the previous value wrap to a line of their own.
 
 ### Line chart
 The current period is a 2px accent line and the previous period a 1.5px prev line, both with non-scaling strokes. Gridlines use the grid colour, and the baseline uses the strong seam. A legend sits above the chart. Hovering shows a 1px strong-seam crosshair, a 9px accent dot, and a tooltip (raised panel, strong-seam border, 6px radius) with the date and both values in mono. The tooltip flips to the other side of the crosshair past 55% of the width. Y-axis labels use abbreviated Arabic units ("45 ألف").
 
 ### Chart axes
-In every Chart.js chart (line, area, and vertical bars), x-axis labels stay horizontal and are never rotated. Labels that would overlap are skipped evenly. A category label wider than its slot is cut at its end with an ellipsis, and the tooltip shows it whole (owner, PROJECT_PLAN 2.9).
+In every Chart.js chart (line, area, and vertical bars), x-axis labels stay horizontal and are never rotated. Labels that would overlap are skipped evenly. A category label wider than its slot is cut at its end with an ellipsis, and the tooltip shows it whole (owner, PROJECT_PLAN 2.9). Dates on the axis and in the tooltip are written in Arabic with Western digits, as in the reference comp: the day and the Gregorian month name ("6 نوفمبر"), the year added only when the chart spans more than one year, a month-only value as "نوفمبر 2026", and the time kept after the date when the value carries one. Tables, previews, and CSV keep dates as returned.
 
 ### Bar list
 Each horizontal bar row has a 56px label column, a 16px accent bar, and the value in mono at the bar's end. A footer below a seam line carries the total and freshness.
