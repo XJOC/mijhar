@@ -228,9 +228,10 @@ mod tests {
         };
 
         /// The `types` table from scripts/test-db.sh, row by row, as the
-        /// engine writes it.
+        /// engine writes it. The BIGINT UNSIGNED and the 20-digit DECIMAL are
+        /// strings: a double would round them.
         const TYPES_ROWS: &str = concat!(
-            r#"[[1,-2147483648,18446744073709551615,-1234567890123456.7891,3.5,true,"#,
+            r#"[[1,-2147483648,"18446744073709551615","-1234567890123456.7891",3.5,true,"#,
             r#""abc","مرحبا بالعالم","2024-02-29","2024-05-06T07:08:09","#,
             r#""2024-05-06T07:08:09","{\"a\": [1, \"ب\"]}",165],"#,
             r#"[2,null,null,null,null,null,null,null,null,null,null,null,null]]"#,

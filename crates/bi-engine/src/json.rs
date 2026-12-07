@@ -1,6 +1,9 @@
 //! JSON result writer. The shape is
 //! `{"columns":[...],"rows":[[...],...],"truncated":false}`: each column name
 //! once, then cells written one by one straight into the output buffer.
+//!
+//! A number the browser's `JSON.parse` would round is written as a string of
+//! its digits, so the page never shows a value that differs from the database.
 
 use crate::EngineError;
 use crate::limits::{Cell, Limits, Output, RowBuffer};
@@ -8,6 +11,10 @@ use crate::limits::{Cell, Limits, Output, RowBuffer};
 const CLOSE: &[u8] = b"],\"truncated\":false}";
 const CLOSE_TRUNCATED: &[u8] = b"],\"truncated\":true}";
 const HEX: &[u8; 16] = b"0123456789abcdef";
+/// `Number.MAX_SAFE_INTEGER`: every integer up to it is exact as a double.
+const MAX_SAFE_INTEGER: u64 = (1 << 53) - 1;
+/// A double keeps any decimal of up to 15 significant digits (`DBL_DIG`).
+const MAX_EXACT_DIGITS: usize = 15;
 
 #[derive(Debug)]
 pub struct JsonWriter {
@@ -57,10 +64,14 @@ impl JsonWriter {
         self.first_cell = false;
         match cell {
             Cell::Null => self.buf.push(b"null"),
-            Cell::Int(v) => self.buf.push_display(v),
-            Cell::UInt(v) => self.buf.push_display(v),
-            Cell::Decimal(v) if is_json_number(v) => self.buf.push(v.as_bytes()),
-            // Not plain digits: a string keeps the output valid JSON.
+            Cell::Int(v) if v.unsigned_abs() <= MAX_SAFE_INTEGER => self.buf.push_display(v),
+            Cell::UInt(v) if v <= MAX_SAFE_INTEGER => self.buf.push_display(v),
+            Cell::Int(v) => self.push_digits(v),
+            Cell::UInt(v) => self.push_digits(v),
+            Cell::Decimal(v) if is_json_number(v) && significant_digits(v) <= MAX_EXACT_DIGITS => {
+                self.buf.push(v.as_bytes());
+            }
+            // Too precise for a double, or not plain digits at all.
             Cell::Decimal(v) => push_string(&mut self.buf, v),
             Cell::Float(v) if v.is_finite() => self.buf.push_display(v),
             Cell::Float(_) => self.buf.push(b"null"),
@@ -68,6 +79,13 @@ impl JsonWriter {
             Cell::Bool(true) => self.buf.push(b"true"),
             Cell::Bool(false) => self.buf.push(b"false"),
         }
+    }
+
+    /// An integer as a string. Digits need no escaping.
+    fn push_digits(&mut self, v: impl std::fmt::Display) {
+        self.buf.push(b"\"");
+        self.buf.push_display(v);
+        self.buf.push(b"\"");
     }
 
     /// Returns false when the row did not fit: it was dropped and the output
@@ -96,6 +114,15 @@ fn is_json_number(s: &str) -> bool {
     };
     let digits = |part: &str| !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit());
     digits(int) && (int == "0" || !int.starts_with('0')) && frac.is_none_or(digits)
+}
+
+/// Digits from the first non-zero to the last, for a string that passed
+/// `is_json_number`: zeros at either end cost a double no precision.
+fn significant_digits(s: &str) -> usize {
+    s.trim_matches(['-', '0', '.'])
+        .bytes()
+        .filter(u8::is_ascii_digit)
+        .count()
 }
 
 /// Writes `s` as a JSON string, copying the runs that need no escape as they
@@ -218,16 +245,58 @@ mod tests {
     fn integer_extremes_keep_every_digit() {
         let output = one_row(&[Cell::UInt(u64::MAX), Cell::Int(i64::MIN)]);
         let value = parse(&output);
-        assert_eq!(value["rows"][0][0].as_u64(), Some(u64::MAX));
-        assert_eq!(value["rows"][0][1].as_i64(), Some(i64::MIN));
+        assert_eq!(
+            value["rows"][0],
+            json!(["18446744073709551615", "-9223372036854775808"])
+        );
     }
 
     #[test]
-    fn a_long_decimal_is_written_as_is() {
+    fn integers_past_the_safe_range_become_strings() {
+        let output = one_row(&[
+            Cell::Int(9_007_199_254_740_991),
+            Cell::Int(9_007_199_254_740_992),
+            Cell::Int(-9_007_199_254_740_991),
+            Cell::Int(-9_007_199_254_740_992),
+            Cell::UInt(9_007_199_254_740_991),
+            Cell::UInt(9_007_199_254_740_992),
+        ]);
+        assert!(text(&output).contains(
+            r#"[9007199254740991,"9007199254740992",-9007199254740991,"-9007199254740992",9007199254740991,"9007199254740992"]"#
+        ));
+    }
+
+    #[test]
+    fn a_long_decimal_is_a_string_with_every_digit() {
         let digits = "-12345678901234567890123456789.123456789012345678901234567890";
         let output = one_row(&[Cell::Decimal(digits)]);
-        assert!(text(&output).contains(&format!("[{digits}]")));
-        parse(&output);
+        assert_eq!(parse(&output)["rows"][0][0], digits);
+    }
+
+    #[test]
+    fn decimals_past_fifteen_significant_digits_become_strings() {
+        let output = one_row(&[
+            Cell::Decimal("123456789012345"),
+            Cell::Decimal("1234567890123456"),
+            Cell::Decimal("-1234567890.12345"),
+            Cell::Decimal("-1234567890.123456"),
+        ]);
+        assert!(text(&output).contains(
+            r#"[123456789012345,"1234567890123456",-1234567890.12345,"-1234567890.123456"]"#
+        ));
+    }
+
+    #[test]
+    fn leading_and_trailing_zeros_are_not_significant() {
+        let output = one_row(&[
+            Cell::Decimal("0.000123456789012345"),
+            Cell::Decimal("-123456789012345000.0000"),
+            Cell::Decimal("0.0000"),
+            Cell::Decimal("100000000000000.1"),
+        ]);
+        assert!(text(&output).contains(
+            r#"[0.000123456789012345,-123456789012345000.0000,0.0000,"100000000000000.1"]"#
+        ));
     }
 
     #[test]
