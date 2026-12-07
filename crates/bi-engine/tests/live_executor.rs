@@ -107,7 +107,7 @@ async fn every_type_end_to_end() {
     .await;
     assert_eq!(execution.status, Status::Ok, "{:?}", execution.error);
     let text = body(&execution);
-    assert!(text.contains(r#"18446744073709551615,-1234567890123456.7891,3.5,true,"abc","مرحبا بالعالم","2024-02-29","2024-05-06T07:08:09""#), "{text}");
+    assert!(text.contains(r#""18446744073709551615","-1234567890123456.7891",3.5,true,"abc","مرحبا بالعالم","2024-02-29","2024-05-06T07:08:09""#), "{text}");
 }
 
 #[tokio::test]
