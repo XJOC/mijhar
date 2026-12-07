@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 
 import type { QueryResult } from '../../../api/types';
 import { t } from '../../../i18n';
-import { barLayout, drawsBarList } from './barLayout';
+import { barLayout, barWidth, drawsBarList } from './barLayout';
 
 function days(count: number): string[] {
   return Array.from({ length: count }, (_, index) => `2024-03-${String(index + 1).padStart(2, '0')}`);
@@ -58,4 +58,19 @@ test('a widget draws a list only for one series of bars over categories', () => 
 
 test('before the result arrives one series of bars is taken for a list', () => {
   expect(drawsBarList('bar', { x: 'x', y: ['n'], money: [] }, undefined)).toBe(true);
+});
+
+test('beside its value the longest bar leaves room for the figure; under it the bar takes the row', () => {
+  expect(barWidth(200, 200, 'inline')).toBe(76);
+  expect(barWidth(200, 200, 'stacked')).toBe(100);
+  expect(barWidth(50, 200, 'inline')).toBe(19);
+  expect(barWidth(50, 200, 'stacked')).toBe(25);
+});
+
+test('a NULL, a negative value or an all-zero list draws no bar in either row', () => {
+  for (const row of ['inline', 'stacked'] as const) {
+    expect(barWidth(null, 200, row)).toBe(0);
+    expect(barWidth(-40, 200, row)).toBe(0);
+    expect(barWidth(0, 0, row)).toBe(0);
+  }
 });

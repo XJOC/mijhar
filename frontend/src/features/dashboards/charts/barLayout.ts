@@ -31,6 +31,21 @@ export function barLayout(labels: string[]): BarLayout {
   return known.length > 0 && known.every(isTime) ? 'columns' : 'list';
 }
 
+/** How a bar-list row sits: its bar beside the value, or under the label and value in a narrow cell (DESIGN.md, Bar list). */
+export type BarRow = 'inline' | 'stacked';
+
+// Beside its value the longest bar leaves room at its end for the figure;
+// under them it has the row to itself.
+const LONGEST_BAR: Record<BarRow, number> = { inline: 76, stacked: 100 };
+
+/** A bar's width as a percentage of the space its row gives the bar. */
+export function barWidth(value: number | null, largest: number, row: BarRow): number {
+  if (value === null || largest <= 0) {
+    return 0;
+  }
+  return (Math.max(value, 0) / largest) * LONGEST_BAR[row];
+}
+
 /**
  * Whether a widget draws a bar list. Before its result arrives only the
  * configuration is known, so a single series of bars is taken for a list.
