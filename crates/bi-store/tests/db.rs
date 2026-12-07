@@ -86,3 +86,76 @@ async fn reopening_does_not_rerun_migrations() {
         .unwrap();
     assert_eq!(users, 1);
 }
+
+async fn emails(pool: &sqlx::SqlitePool) -> common::TestResult<Vec<String>> {
+    Ok(sqlx::query_scalar("SELECT email FROM users ORDER BY email")
+        .fetch_all(pool)
+        .await?)
+}
+
+#[tokio::test]
+async fn backup_copies_a_live_database() {
+    let (dir, pool) = common::fresh_db().await.unwrap();
+    common::viewer(&pool, "a@x.com").await.unwrap();
+    common::viewer(&pool, "b@x.com").await.unwrap();
+    let project = common::project(&pool, "sales").await.unwrap();
+    common::folder(&pool, project.id, "Reports").await.unwrap();
+
+    // The pool stays open, so the rows are still in the WAL file, not yet
+    // checkpointed into the main file.
+    let wal = std::fs::metadata(dir.path().join("app.db-wal")).unwrap();
+    assert!(wal.len() > 0);
+    let dest = dir.path().join("copy.db");
+    bi_store::db::backup(&dir.path().join("app.db"), dest.to_str().unwrap())
+        .await
+        .unwrap();
+
+    let copy = bi_store::db::open(&dest).await.unwrap();
+    assert_eq!(emails(&copy).await.unwrap(), ["a@x.com", "b@x.com"]);
+    let folders: Vec<String> = sqlx::query_scalar("SELECT name FROM folders")
+        .fetch_all(&copy)
+        .await
+        .unwrap();
+    assert_eq!(folders, ["Reports"]);
+    assert_eq!(emails(&pool).await.unwrap(), ["a@x.com", "b@x.com"]);
+}
+
+#[tokio::test]
+async fn backup_binds_a_path_with_quotes() {
+    let (dir, pool) = common::fresh_db().await.unwrap();
+    common::viewer(&pool, "a@x.com").await.unwrap();
+
+    let dest = dir.path().join("it's a \"copy\"; DROP TABLE users.db");
+    bi_store::db::backup(&dir.path().join("app.db"), dest.to_str().unwrap())
+        .await
+        .unwrap();
+
+    let copy = bi_store::db::open(&dest).await.unwrap();
+    assert_eq!(emails(&copy).await.unwrap(), ["a@x.com"]);
+    assert_eq!(emails(&pool).await.unwrap(), ["a@x.com"]);
+}
+
+#[tokio::test]
+async fn backup_refuses_a_file_with_content() {
+    let (dir, _pool) = common::fresh_db().await.unwrap();
+    let dest = dir.path().join("keep.db");
+    std::fs::write(&dest, "keep me").unwrap();
+
+    let result = bi_store::db::backup(&dir.path().join("app.db"), dest.to_str().unwrap()).await;
+
+    assert!(result.is_err());
+    assert_eq!(std::fs::read_to_string(&dest).unwrap(), "keep me");
+}
+
+#[tokio::test]
+async fn backup_never_creates_the_source() {
+    let dir = tempfile::tempdir().unwrap();
+    let missing = dir.path().join("missing.db");
+    let dest = dir.path().join("copy.db");
+
+    let result = bi_store::db::backup(&missing, dest.to_str().unwrap()).await;
+
+    assert!(result.is_err());
+    assert!(!missing.exists());
+    assert!(!dest.exists());
+}

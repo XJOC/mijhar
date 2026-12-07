@@ -1,0 +1,110 @@
+# النسخ الاحتياطي والاستعادة
+
+`mijhar backup <path>` يكتب نسخة كاملة من قاعدة مِجهَر (ملف SQLite واحد) والخادم يعمل، بلا إيقافه.
+
+* لا يستبدل ملفاً موجوداً، ولا ينشئ مجلداً غير موجود. الحالتان تفشلان برسالة واضحة وexit غير صفري.
+* ينشئ الملف بصلاحيات `0600`، لأن فيه بريد المستخدمين وهاش الجلسات.
+* يقرأ القاعدة من `DATABASE_PATH` ولا ينشئها. إن لم يجدها فشل، فلا ينسخ قاعدة فارغة بالخطأ.
+* يطبع سطراً واحداً: المسار الكامل ثم الحجم بالبايت.
+
+الأوامر أدناه تفترض التثبيت في `deploy/mijhar.service`: المستخدم `mijhar`، والقاعدة `/var/lib/mijhar/mijhar.db`، والنسخ في `/var/backups/mijhar`.
+
+## ما ليس في النسخة
+ملف البيئة `/etc/mijhar/mijhar.env` ليس في النسخة، وفيه روابط قواعد المشاريع وسر OIDC. القاعدة تحفظ اسم المتغير (`env_url_key`) لا قيمته. احفظ ملف البيئة وحده في مكان آمن بعد كل تعديل عليه، فبدونه تعود اللوحات بلا اتصال.
+
+النسخ على القرص نفسه لا تحمي من تلفه. انقل المجلد إلى جهاز آخر بأداتك المعتادة.
+
+## نسخة يدوية
+```sh
+sudo install -d -o mijhar -g mijhar -m 0700 /var/backups/mijhar
+sudo -u mijhar env DATABASE_PATH=/var/lib/mijhar/mijhar.db \
+  /usr/local/bin/mijhar backup /var/backups/mijhar/manual.db
+```
+
+## نسخ يومي بـsystemd timer
+`/etc/systemd/system/mijhar-backup.service`:
+```ini
+[Unit]
+Description=Mijhar database backup
+
+[Service]
+Type=oneshot
+User=mijhar
+Group=mijhar
+Environment=DATABASE_PATH=/var/lib/mijhar/mijhar.db
+ExecStart=/bin/sh -c 'exec /usr/local/bin/mijhar backup /var/backups/mijhar/mijhar-$(date +%%Y%%m%%d-%%H%%M%%S).db'
+ExecStartPost=/usr/bin/find /var/backups/mijhar -name 'mijhar-*.db' -mtime +13 -delete
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/mijhar /var/backups/mijhar
+ProtectHome=true
+PrivateTmp=true
+```
+
+`/etc/systemd/system/mijhar-backup.timer`:
+```ini
+[Unit]
+Description=Daily Mijhar database backup
+
+[Timer]
+OnCalendar=*-*-* 03:00:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+```
+
+```sh
+sudo systemctl daemon-reload
+sudo systemctl enable --now mijhar-backup.timer
+sudo systemctl start mijhar-backup.service
+systemctl list-timers mijhar-backup.timer
+journalctl -u mijhar-backup.service -n 5
+```
+الأمر الثالث يأخذ نسخة الآن للتجربة.
+
+* **الاحتفاظ:** `ExecStartPost` يحذف النسخ التي مضى عليها 14 يوماً فأكثر. لعدد آخر من الأيام، ضع مكان `13` العدد ناقص واحد.
+* `ExecStartPost` لا يعمل إن فشلت نسخة اليوم، فلا تُحذف نسخة قديمة قبل أن توجد جديدة.
+* `Persistent=true` يأخذ النسخة الفائتة عند الإقلاع إن كان الجهاز مطفأً وقتها.
+* الخدمة لا تقرأ ملف البيئة: الأمر لا يحتاج إلا `DATABASE_PATH`، فلا تصل إليه الأسرار.
+
+## بديل: cron
+استعمل systemd timer أو cron، لا الاثنين. `/etc/cron.d/mijhar-backup` (مالكه root وصلاحياته `0644`):
+```
+DATABASE_PATH=/var/lib/mijhar/mijhar.db
+0 3 * * * mijhar /usr/local/bin/mijhar backup /var/backups/mijhar/mijhar-$(date +\%Y\%m\%d-\%H\%M\%S).db && find /var/backups/mijhar -name 'mijhar-*.db' -mtime +13 -delete
+```
+علامة `%` في سطر cron تعني سطراً جديداً، لذلك تُكتب `\%`.
+
+## الاستعادة
+1. اختر النسخة:
+   ```sh
+   sudo ls -l /var/backups/mijhar
+   ```
+2. اختياري، إن كان `sqlite3` مثبتاً: افحص النسخة. الأمر يطبع `ok`:
+   ```sh
+   sudo sqlite3 -readonly /var/backups/mijhar/mijhar-20261207-030000.db 'PRAGMA integrity_check;'
+   ```
+3. أوقف الخادم:
+   ```sh
+   sudo systemctl stop mijhar
+   ```
+4. انقل القاعدة الحالية جانباً مع ملفيها `-wal` و`-shm`. الخادم المتوقف قد يترك فيهما بيانات، وإن بقيا بجانب النسخة المستعادة طبّقهما SQLite عليها فتتلف:
+   ```sh
+   sudo install -d -o mijhar -g mijhar -m 0700 /var/lib/mijhar/old
+   sudo sh -c 'mv /var/lib/mijhar/mijhar.db* /var/lib/mijhar/old/'
+   ```
+5. ضع النسخة مكان القاعدة بالمالك والصلاحيات الصحيحة:
+   ```sh
+   sudo install -o mijhar -g mijhar -m 0600 /var/backups/mijhar/mijhar-20261207-030000.db /var/lib/mijhar/mijhar.db
+   ```
+6. شغّل الخادم، ثم تأكد أنه يرد. الخادم لا يستمع قبل أن يفتح القاعدة، والأمر الثاني يعيد المحاولة حتى يرد، وآخر ما يطبعه `{"status":"ok"}`:
+   ```sh
+   sudo systemctl start mijhar
+   curl -sS --retry 5 --retry-connrefused http://127.0.0.1:8080/api/v1/health
+   ```
+7. ادخل من المتصفح. ما تغيّر بعد وقت النسخة ضاع، ومن دخل بعدها يدخل من جديد.
+8. بعد التأكد احذف القاعدة القديمة:
+   ```sh
+   sudo rm -r /var/lib/mijhar/old
+   ```
