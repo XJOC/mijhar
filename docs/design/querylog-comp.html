@@ -780,7 +780,7 @@ function groupDetail(g) {
   const srcs = Object.entries(g.srcs).sort((a, b) => b[1] - a[1]).map(([s, n]) => `${SOURCE[s]} ${m(int(n))}`).join('، ');
   return `<div class="i-head"><div><h2>${esc(T.title)}</h2><p class="i-sub">${esc(T.sub)}</p></div>${closeBtn}</div>
 <div class="verdict"><span class="st ${tone}"><i></i>${label}</span><p>${verdict(g)}</p></div>
-${codes.length ? `<div class="err">${codes.slice(0, 3).map(([code, n]) => `<span class="code">رمز الخطأ: <span class="mono ltr">${code}</span> · ${count(n, ['مرة', 'مرتان', 'مرات', 'مرة'])}</span><p>${ERRORS[code]}</p>`).join('')}</div>` : ''}
+${codes.length ? `<div class="err">${codes.slice(0, 3).map(([code, n]) => `<span class="code">رمز الخطأ: <span class="mono ltr">${code}</span> · ${count(n, ['مرة واحدة', 'مرتان', 'مرات', 'مرة'])}</span><p>${ERRORS[code]}</p>`).join('')}</div>` : ''}
 ${edited ? `<p class="note warn">${ic('edit')}<span>عُدّلت البطاقة ${when(c.edited)}، وفشلت كل تشغيلاتها بعد التعديل.</span></p>` : ''}
 ${g.src === 'explorer' ? `<p class="note">${ic('info')}<span>السجل لا يحفظ اسم الجدول، فتُجمع صفحات المستعرض لكل مشروع في صف واحد.</span></p>` : ''}
 ${actions(g, true)}
