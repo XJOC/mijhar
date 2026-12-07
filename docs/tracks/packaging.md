@@ -29,6 +29,7 @@
 * **الكاش:** ملفات `assets/` ذات الاسم المجزّأ (hash) بـ`Cache-Control: public, max-age=31536000, immutable`. `index.html` بـ`no-cache`. `ETag` إن وفّرته `rust-embed` بلا مكتبة إضافية.
 * **ترويسات الأمان على `index.html`:** `X-Content-Type-Options: nosniff`، و`Referrer-Policy: same-origin`، و`Content-Security-Policy` تسمح بالمصدر نفسه فقط (جرّب أن الرسوم والمحرر يعملان معها؛ اذكر أي استثناء لزم ولماذا).
 * **الذاكرة:** الملفات تُقدَّم من البيانات المضمّنة مباشرة بلا نسخ إلى `Vec` لكل طلب، ولا ضغط وقت الطلب. اذكر حجم الملف التنفيذي قبل وبعد.
+* **إصلاح `docker build` أولاً:** مرحلة `server` لا تنسخ `tools/metabase-import/Cargo.toml` وهو عضو في الـworkspace، فيفشل بناء الصورة اليوم (`failed to load manifest for workspace member`). الإصلاح في فقرة "الافتراضات" البند 1 من `docs/reports/mem-linux.md`. commit وحده قبل الشريحة 1.
 * لا مكتبة غير `rust-embed` (بأقل ميزات). تخمين نوع الملف من الامتداد بجدول صغير في `assets.rs` إن كانت ميزة `mime-guess` تجلب مكتبة غير معتمدة.
 
 ## الشرائح (commit لكل شريحة على الأقل، والاختبار الفاشل أولاً)
