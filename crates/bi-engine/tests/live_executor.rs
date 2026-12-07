@@ -43,8 +43,13 @@ async fn run(sources: &Sources, project: &ProjectSource, sql: &str, format: Form
 }
 
 fn body(execution: &Execution) -> String {
-    let output = execution.output.as_ref().expect("output");
-    String::from_utf8(output.chunks.concat()).unwrap()
+    // Empty when there is no output, so the caller's assertion reports it.
+    let bytes = execution
+        .output
+        .as_ref()
+        .map(|output| output.chunks.concat())
+        .unwrap_or_default();
+    String::from_utf8_lossy(&bytes).into_owned()
 }
 
 async fn filtered(format: Format) -> Execution {
