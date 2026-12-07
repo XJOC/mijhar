@@ -517,7 +517,8 @@ CREATE INDEX idx_query_logs_created ON query_logs(created_at DESC);
 
 ```jsonc
 // User. GET /admin/users يعيد [User] مرتبة بالبريد
-{ "id": 1, "email": "a@x.com", "name": "…", "role": "viewer", "is_active": true }
+// is_linked: هل للمستخدم هوية OIDC مربوطة (oidc_sub). الهوية نفسها (sub وissuer) لا تُرسل.
+{ "id": 1, "email": "a@x.com", "name": "…", "role": "viewer", "is_active": true, "is_linked": false }
 // POST /admin/users. البريد فيه @ بين جزأين غير فارغين وبلا مسافات، ويُحفظ بأحرف صغيرة.
 // البريد نفسه بحالة أحرف أخرى: 409 conflict. name قد يكون فارغاً.
 { "email": "a@x.com", "name": "…", "role": "viewer" }
