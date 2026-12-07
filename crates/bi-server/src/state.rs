@@ -4,6 +4,7 @@ use bi_engine::limits::QueryLimiter;
 use bi_engine::source::Sources;
 use sqlx::SqlitePool;
 
+use crate::cleanup;
 use crate::config::Config;
 use crate::query::cache::ResultCache;
 use crate::query::slot::Slots;
@@ -26,13 +27,17 @@ pub struct AppState {
 }
 
 impl AppState {
+    /// Starts the cache's sweep on the current runtime, so it must be called
+    /// from within one.
     pub fn new(pool: SqlitePool, config: Config) -> Self {
+        let cache = ResultCache::new();
+        cleanup::spawn_cache_sweep(cache.clone());
         Self {
             pool,
             limiter: Arc::new(QueryLimiter::new(config.max_concurrent_queries)),
             slots: Slots::new(config.max_concurrent_queries),
             sources: Arc::new(Sources::new()),
-            cache: ResultCache::new(),
+            cache,
             config: Arc::new(config),
         }
     }
