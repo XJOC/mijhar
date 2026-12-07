@@ -40,7 +40,7 @@
 | 2 | `server-admin` | مسارات الإدارة و`/workspace/tree` | ينتظر `server-auth` و`store-content` |
 | 3 | `engine-guard` | حارس SQL على AST | مدموج |
 | 3 | `engine-output` | مخزن الإخراج المحدود وكاتبا JSON وCSV وحد التزامن | مدموج |
-| 3 | `engine-mysql` | أنواع MySQL، والجلسة، والتنفيذ، والـpool لكل مشروع | جاهز للكتابة |
+| 3 | [`engine-mysql`](docs/tracks/engine-mysql.md) | أنواع MySQL، والجلسة، والتنفيذ، والـpool لكل مشروع | جاهز |
 | 3 | `mem-linux` | فحص الذاكرة تحت الحمل على Linux واختيار المخصص | ينتظر `engine-mysql` |
 | 4 | `engine-explorer` | فهرس الجداول والتصفح والفرز والبحث | ينتظر `engine-mysql` |
 | 4 | `server-query` | تنفيذ البطاقة وتصديرها ومعاينة SQL والكاش | ينتظر `engine-mysql` و`server-admin` |
