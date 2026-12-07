@@ -21,9 +21,13 @@ fn export_dir() -> PathBuf {
 }
 
 fn import(db: &Path, extra: &[&str]) -> io::Result<Output> {
+    import_from(&export_dir(), db, extra)
+}
+
+fn import_from(export: &Path, db: &Path, extra: &[&str]) -> io::Result<Output> {
     Command::new(env!("CARGO_BIN_EXE_metabase-import"))
         .arg("--export")
-        .arg(export_dir())
+        .arg(export)
         .arg("--db")
         .arg(db)
         .args(["--map", "2=shop"])
@@ -58,6 +62,21 @@ async fn setup() -> TestResult<(TempDir, PathBuf, SqlitePool, Project)> {
     };
     let project = projects::create(&pool, &input).await?;
     Ok((dir, db, pool, project))
+}
+
+/// The fixture export copied into `dir`, which a test can then add to.
+fn copy_export(dir: &Path) -> io::Result<PathBuf> {
+    let to = dir.join("export");
+    std::fs::create_dir_all(to.join("dashboards"))?;
+    for name in [
+        "cards.json",
+        "dashboards.json",
+        "dashboards/1.json",
+        "dashboards/2.json",
+    ] {
+        std::fs::copy(export_dir().join(name), to.join(name))?;
+    }
+    Ok(to)
 }
 
 async fn dashboard_count(pool: &SqlitePool, project_id: i64) -> TestResult<usize> {
@@ -166,6 +185,21 @@ async fn apply_writes_the_dashboard_and_a_second_run_adds_nothing() {
     assert!(second.contains("* لوحات جديدة: 0"));
     assert!(second.contains("* لوحات موجودة من قبل (تُخطّيت): 1"));
     assert!(second.contains("«Sales» (رقم 1): لوحة بالعنوان نفسه في المشروع shop، المجلد «Sales»"));
+}
+
+#[tokio::test]
+async fn a_saved_collection_list_names_the_folder() {
+    let (dir, db, pool, project) = setup().await.unwrap();
+    let export = copy_export(dir.path()).unwrap();
+    let collections =
+        r#"[{"id": "root", "name": "Our analytics"}, {"id": 5, "name": "Sales team"}]"#;
+    std::fs::write(export.join("collections.json"), collections).unwrap();
+
+    let text = stdout(import_from(&export, &db, &["--apply"])).unwrap();
+    assert!(text.contains("  * «Sales team» في المشروع shop"), "{text}");
+    let folder_list = folders::list(&pool, project.id).await.unwrap();
+    assert_eq!(folder_list.len(), 1);
+    assert_eq!(folder_list[0].name, "Sales team");
 }
 
 #[tokio::test]
