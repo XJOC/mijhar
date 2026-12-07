@@ -1,12 +1,12 @@
 //! `/admin/*`: every handler takes `AdminUser` first, so the admin check
 //! lives in that extractor and nowhere else.
 
-mod dashboards;
+pub(super) mod dashboards;
 mod folders;
 mod permissions;
 mod projects;
 mod users;
-mod widgets;
+pub(super) mod widgets;
 
 use axum::Router;
 use axum::routing::{delete, get, post, put};
