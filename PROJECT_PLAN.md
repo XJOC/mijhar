@@ -490,10 +490,84 @@ CREATE INDEX idx_query_logs_created ON query_logs(created_at DESC);
 { "id": 1, "email": "a@x.com", "name": "…", "role": "admin" }   // role: "admin" | "viewer"
 
 // GET /workspace/tree: المسموح للمستخدم فقط، مرتباً
+// المشاريع بالاسم، والمجلدات بـsort_order، واللوحات بالعنوان. مشروع معطّل لا يظهر لغير المدير.
+// المدير يرى كل المشاريع والمجلدات، و can_browse_tables عنده true دائماً.
 { "projects": [
     { "id": 1, "name": "…", "slug": "…", "can_browse_tables": true,
       "folders": [ { "id": 1, "name": "…", "dashboards": [ { "id": 1, "title": "…" } ] } ] }
 ] }
+
+// GET /dashboards/:id: اللوحة وبطاقاتها مرتبة بـposition.
+// sql_query للمدير فقط؛ الحقل يغيب كلياً لغيره.
+// مجلد غير مسموح، أو مشروع معطّل لغير المدير: 403 forbidden. لوحة غير موجودة: 404 not_found.
+{ "id": 1, "folder_id": 1, "title": "…", "description": "…",
+  "filters": [ { "name": "city", "label": "…", "kind": "text", "multiple": false, "allowed_values": [] } ],
+  "widgets": [ { "id": 1, "dashboard_id": 1, "title": "…", "chart_type": "bar", "sql_query": "SELECT …",
+                 "visual_config": { "x": "day", "y": ["total"] }, "position": 0, "width": 2 } ] }
+// filters[].kind: "text" | "number" | "date"
+// chart_type: "kpi" | "line" | "bar" | "area" | "pie" | "table"
+```
+
+**مسارات الإدارة (`/admin/*`)**: كلها للمدير وحده، وغيره `403 forbidden`.
+* `GET` للقائمة، و`POST` للإنشاء (`201` مع الكيان)، و`PUT /:id` للتعديل الكامل (`200` مع الكيان)، و`DELETE /:id` (`204` بلا جسم). لا `PATCH`.
+* جسم الطلب يرفض أي حقل غير مكتوب هنا، وكل حقوله إلزامية. دخل لا يصح (حقل ناقص أو غير معروف، أو نوع خاطئ، أو قيمة خارج حدها، أو معرّف غير رقمي في المسار): `422 invalid_input`.
+* كيان غير موجود: `404 not_found`. قيمة فريدة مكررة: `409 conflict`. "غير فارغ" في الأشكال أدناه يعني نصاً فيه حرف غير المسافات.
+
+```jsonc
+// User. GET /admin/users يعيد [User] مرتبة بالبريد
+{ "id": 1, "email": "a@x.com", "name": "…", "role": "viewer", "is_active": true }
+// POST /admin/users. البريد فيه @ بين جزأين غير فارغين وبلا مسافات، ويُحفظ بأحرف صغيرة.
+// البريد نفسه بحالة أحرف أخرى: 409 conflict. name قد يكون فارغاً.
+{ "email": "a@x.com", "name": "…", "role": "viewer" }
+// PUT /admin/users/:id. البريد والاسم لا يتغيران هنا.
+// المدير على نفسه: role غير "admin" أو is_active = false يرد 409 conflict.
+{ "role": "viewer", "is_active": false }
+// لا DELETE للمستخدم: يُعطَّل بـis_active، فتسقط جلساته.
+
+// Project. GET /admin/projects يعيد [Project] مرتبة بالاسم. env_url_key اسم المتغير لا قيمته.
+{ "id": 1, "name": "…", "slug": "sales", "kind": "mysql", "env_url_key": "SALES_DB_URL", "db_name": "sales",
+  "max_connections": 3, "max_rows": 5000, "max_bytes": 8388608, "query_timeout_ms": 10000, "is_active": true }
+// POST /admin/projects و PUT /admin/projects/:id: الجسم هو Project بلا id.
+// name وdb_name غير فارغين. slug من [a-z0-9-]، وenv_url_key من [A-Z0-9_]. الحدود الأربعة أكبر من صفر.
+// kind غير "mysql": 422 source_kind_unsupported. slug أو env_url_key مكرر: 409 conflict.
+// DELETE مشروع فيه مجلدات: 409 not_empty.
+
+// Folder. GET /admin/folders?project_id=1 يعيد [Folder] مرتبة بـsort_order
+{ "id": 1, "project_id": 1, "name": "…", "sort_order": 0 }
+// POST /admin/folders. name غير فارغ.
+{ "project_id": 1, "name": "…", "sort_order": 0 }
+// PUT /admin/folders/:id. المجلد لا ينتقل إلى مشروع آخر.
+{ "name": "…", "sort_order": 0 }
+// DELETE مجلد فيه لوحات: 409 not_empty.
+
+// Permissions. GET /admin/permissions?user_id=1
+{ "projects": [ { "user_id": 1, "project_id": 1, "all_folders": false, "can_browse_tables": true } ],
+  "folders": [ { "user_id": 1, "folder_id": 3, "project_id": 1 } ] }
+// POST /admin/permissions/projects يرد 201 مع الصف نفسه. صف مكرر: 409 conflict.
+{ "user_id": 1, "project_id": 1, "all_folders": false, "can_browse_tables": true }
+// PUT /admin/permissions/projects/:user_id/:project_id يرد 200 مع الصف كاملاً
+{ "all_folders": true, "can_browse_tables": false }
+// DELETE /admin/permissions/projects/:user_id/:project_id يحذف معه صلاحيات المستخدم على مجلدات المشروع.
+// POST /admin/permissions/folders يرد 201 مع { "user_id", "folder_id", "project_id" }.
+// بلا صف في project_permissions لمشروع المجلد: 409 project_permission_required. صف مكرر: 409 conflict.
+{ "user_id": 1, "folder_id": 3 }
+// DELETE /admin/permissions/folders/:user_id/:folder_id
+
+// Dashboard. القائمة من GET /workspace/tree، والقراءة من GET /dashboards/:id.
+// POST /admin/dashboards يرد 201 مع اللوحة بلا widgets: { "id", "folder_id", "title", "description", "filters" }
+{ "folder_id": 1, "title": "…", "description": "", "filters": [ … ] }   // filters بشكل GET /dashboards/:id
+// PUT /admin/dashboards/:id يرد 200. اللوحة لا تنتقل إلى مجلد آخر.
+{ "title": "…", "description": "", "filters": [ … ] }
+// title غير فارغ. كل filters[].name غير فارغ وفريد داخل اللوحة، وإلا 422 invalid_input.
+// DELETE /admin/dashboards/:id يحذف بطاقاتها معها.
+
+// Widget. القائمة من GET /dashboards/:id.
+// POST /admin/widgets يرد 201 مع البطاقة بشكل widgets[] في GET /dashboards/:id، ومعها sql_query.
+{ "dashboard_id": 1, "title": "…", "chart_type": "bar", "sql_query": "SELECT …",
+  "visual_config": { "x": "day", "y": ["total"] }, "position": 0, "width": 2 }
+// PUT /admin/widgets/:id يرد 200. الجسم نفسه بلا dashboard_id: البطاقة لا تنتقل إلى لوحة أخرى.
+// title وsql_query غير فارغين، وwidth من 1 إلى 4، وchart_type من القائمة أعلاه، وإلا 422 invalid_input.
+// DELETE /admin/widgets/:id
 ```
 
 بلا جلسة صالحة: `401` برمز `unauthenticated`. بلا صلاحية: `403` برمز `forbidden`.
