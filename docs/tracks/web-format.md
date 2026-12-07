@@ -5,8 +5,8 @@
 | المرحلة | تعديل الخطة 2.8 (الأرقام والريال وألوان الرسوم) |
 | الفرع | `track/web-format` |
 | الـworktree | `../mijhar-wt/web-format` |
-| يعتمد على | `main` بعد commit الخطة 2.8 |
-| يعمل بالتوازي مع | `db-select` (في `bi-engine` و`bi-store/tests/db.rs` و`scripts/`) |
+| يعتمد على | `main` بعد commit الخطة 2.8. الشرائح 2 و3 و4 تنتظر دمج `web-fixes` |
+| يعمل بالتوازي مع | `db-select` (في `bi-engine` و`bi-store/tests/db.rs` و`scripts/`)، و`web-fixes` (في `features/dashboards/` و`DataTable.tsx`) حتى يُدمج |
 
 ## الهدف
 ثلاثة قرارات من المالك في الخطة 2.8: فاصل الآلاف في كل رقم معروض، ورمز الريال اختياري لكل بطاقة، ولوحة ألوان ثابتة للرسوم متعددة السلاسل. المرجع: القسم 0 (2.8) والقسم 8 (`visual_config.money`) والقسم 9 (الأرقام والريال) في `PROJECT_PLAN.md`، وفقرتا Chart Palette وNumbers في `DESIGN.md`.
@@ -22,6 +22,8 @@
 لا تلمس `bi-engine` ولا `crates/bi-store/tests/db.rs` ولا `scripts/` (مسار `db-select`). لا مكتبة جديدة ولا حزمة npm.
 
 ## الشرائح (commit لكل شريحة على الأقل)
+
+**ترتيب لازم:** `web-fixes` يعدّل `features/dashboards/` و`DataTable.tsx` الآن. نفّذ الشريحة 1 أولاً، ثم لا تبدأ الشريحة 2 قبل أن يظهر `docs/reports/web-fixes.md` في `main` (`git log main --oneline -- docs/reports/web-fixes.md`). أعد التحقق كل 15 دقيقة، وحين يظهر نفّذ `git merge main` ثم أكمل.
 
 ### 1. `visual_config.money` في الخادم
 `money: Vec<String>` في `VisualConfig` بـ`#[serde(default)]`، فالبطاقات المحفوظة بلا الحقل تُقرأ كما هي. كل اسم غير فارغ وغير مكرر، وإلا `422 invalid_input`.
