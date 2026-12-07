@@ -2,7 +2,7 @@
 //! needs. Every other field is ignored, so newer Metabase versions that add
 //! fields still read.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -48,6 +48,14 @@ pub(crate) struct Card {
 #[derive(Debug, Clone, Deserialize)]
 pub(crate) struct Collection {
     pub(crate) name: String,
+}
+
+/// One entry of `collections.json`. The root collection's id is the string
+/// `"root"`, so the id stays raw JSON.
+#[derive(Debug, Deserialize)]
+struct ListedCollection {
+    id: Value,
+    name: String,
 }
 
 /// Both shapes Metabase has used: the older one keeps the SQL in
@@ -162,6 +170,9 @@ pub(crate) struct Export {
     /// Sorted by id, so the report and the write order do not depend on the
     /// order the file system lists the files in.
     pub(crate) dashboards: Vec<Dashboard>,
+    /// Collection id to name, from `collections.json`. Empty for an export
+    /// made before the script saved that file.
+    pub(crate) collections: HashMap<i64, String>,
 }
 
 impl Mapping {
@@ -175,9 +186,11 @@ impl Mapping {
     }
 }
 
-/// Reads `cards.json` and every `dashboards/<id>.json`.
+/// Reads `cards.json`, every `dashboards/<id>.json` and, when present,
+/// `collections.json`.
 pub(crate) fn read(dir: &Path) -> Result<Export, ExportError> {
     let cards = read_json(&dir.join("cards.json"))?;
+    let collections = read_collections(&dir.join("collections.json"))?;
     let listing = dir.join("dashboards");
     let entries = fs::read_dir(&listing).map_err(|source| ExportError::Read {
         path: listing.clone(),
@@ -196,7 +209,26 @@ pub(crate) fn read(dir: &Path) -> Result<Export, ExportError> {
         }
     }
     dashboards.sort_by_key(|d| d.id);
-    Ok(Export { cards, dashboards })
+    Ok(Export {
+        cards,
+        dashboards,
+        collections,
+    })
+}
+
+fn read_collections(path: &Path) -> Result<HashMap<i64, String>, ExportError> {
+    let exists = path.try_exists().map_err(|source| ExportError::Read {
+        path: path.to_owned(),
+        source,
+    })?;
+    if !exists {
+        return Ok(HashMap::new());
+    }
+    let listed: Vec<ListedCollection> = read_json(path)?;
+    Ok(listed
+        .into_iter()
+        .filter_map(|c| Some((c.id.as_i64()?, c.name)))
+        .collect())
 }
 
 fn read_json<T: DeserializeOwned>(path: &Path) -> Result<T, ExportError> {
@@ -280,6 +312,24 @@ mod tests {
         let export = read(dir.path()).unwrap();
         let ids: Vec<i64> = export.dashboards.iter().map(|d| d.id).collect();
         assert_eq!(ids, [2, 10]);
+        // An export from before `collections.json` was saved still reads.
+        assert!(export.collections.is_empty());
+    }
+
+    #[test]
+    fn reads_collection_names_when_saved() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::create_dir(dir.path().join("dashboards")).unwrap();
+        fs::write(dir.path().join("cards.json"), "[]").unwrap();
+        let collections = json!([
+            {"id": "root", "name": "Our analytics"},
+            {"id": 5, "name": "Sales", "location": "/"},
+            {"id": 8, "name": "Ops", "archived": false}
+        ]);
+        fs::write(dir.path().join("collections.json"), collections.to_string()).unwrap();
+        let export = read(dir.path()).unwrap();
+        let expected = HashMap::from([(5, "Sales".to_owned()), (8, "Ops".to_owned())]);
+        assert_eq!(export.collections, expected);
     }
 
     #[test]

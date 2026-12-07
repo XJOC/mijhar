@@ -1,8 +1,10 @@
 mod common;
 
 use bi_store::StoreError;
-use bi_store::json_fields::{DashboardFilter, FilterKind};
+use bi_store::json_fields::{DashboardFilter, FilterKind, VisualConfig};
+use bi_store::models::{ChartType, Widget};
 use bi_store::repos::dashboards::{self, DashboardInput};
+use bi_store::repos::widgets::{self, WidgetInput};
 use sqlx::SqlitePool;
 
 fn filter(name: &str, kind: FilterKind) -> DashboardFilter {
@@ -161,4 +163,100 @@ async fn deleting_a_dashboard_deletes_its_widgets() {
     assert_eq!(widgets, 0);
     let again = dashboards::get(&pool, created.id).await;
     assert!(matches!(again, Err(StoreError::NotFound)));
+}
+
+fn widget(title: &str, position: i64, width: i64) -> WidgetInput {
+    WidgetInput {
+        title: title.to_owned(),
+        chart_type: ChartType::Line,
+        sql_query: format!("SELECT day, total FROM sales -- {title}"),
+        visual_config: VisualConfig {
+            x: Some("day".to_owned()),
+            y: vec!["total".to_owned()],
+        },
+        position,
+        width,
+    }
+}
+
+/// What a widget holds apart from its ids and timestamps.
+fn content(w: &Widget) -> (String, ChartType, String, VisualConfig, i64, i64) {
+    let config = w.visual_config.clone();
+    (
+        w.title.clone(),
+        w.chart_type,
+        w.sql_query.clone(),
+        config,
+        w.position,
+        w.width,
+    )
+}
+
+async fn widget_count(pool: &SqlitePool) -> common::TestResult<i64> {
+    Ok(sqlx::query_scalar("SELECT COUNT(*) FROM widgets")
+        .fetch_one(pool)
+        .await?)
+}
+
+#[tokio::test]
+async fn a_failing_widget_leaves_no_dashboard_and_no_widget() {
+    let (_dir, pool) = common::fresh_db().await.unwrap();
+    let folder = folder_id(&pool).await.unwrap();
+    // A width outside 1 to 4 fails the schema's CHECK on the third insert.
+    let three = [widget("a", 0, 2), widget("b", 1, 2), widget("c", 2, 9)];
+
+    let result = dashboards::create_with_widgets(&pool, folder, &input("D", vec![]), &three).await;
+    assert!(result.is_err());
+    assert!(dashboards::list(&pool, folder).await.unwrap().is_empty());
+    assert_eq!(widget_count(&pool).await.unwrap(), 0);
+}
+
+#[tokio::test]
+async fn writing_together_matches_writing_one_by_one() {
+    let (_dir, pool) = common::fresh_db().await.unwrap();
+    let folder = folder_id(&pool).await.unwrap();
+    let dashboard = input("Sales", vec![filter("city", FilterKind::Text)]);
+    let list = [widget("a", 0, 4), widget("b", 1, 1)];
+
+    let apart = dashboards::create(&pool, folder, &dashboard).await.unwrap();
+    for w in &list {
+        widgets::create(&pool, apart.id, w).await.unwrap();
+    }
+    let together = dashboards::create_with_widgets(&pool, folder, &dashboard, &list)
+        .await
+        .unwrap();
+
+    assert_eq!(dashboards::get(&pool, together.id).await.unwrap(), together);
+    assert_eq!(together.folder_id, apart.folder_id);
+    assert_eq!(together.title, apart.title);
+    assert_eq!(together.description, apart.description);
+    assert_eq!(together.filters, apart.filters);
+    let apart_widgets = widgets::list(&pool, apart.id).await.unwrap();
+    let together_widgets = widgets::list(&pool, together.id).await.unwrap();
+    assert_eq!(
+        together_widgets.iter().map(content).collect::<Vec<_>>(),
+        apart_widgets.iter().map(content).collect::<Vec<_>>()
+    );
+    assert_eq!(together_widgets.len(), 2);
+}
+
+#[tokio::test]
+async fn writing_together_keeps_the_create_errors() {
+    let (_dir, pool) = common::fresh_db().await.unwrap();
+    let folder = folder_id(&pool).await.unwrap();
+    let twice = vec![
+        filter("city", FilterKind::Text),
+        filter("city", FilterKind::Date),
+    ];
+    let one = [widget("a", 0, 2)];
+
+    let err = dashboards::create_with_widgets(&pool, folder, &input("D", twice), &one)
+        .await
+        .unwrap_err();
+    assert!(matches!(err, StoreError::Conflict));
+    let err = dashboards::create_with_widgets(&pool, 999, &input("D", vec![]), &one)
+        .await
+        .unwrap_err();
+    assert!(matches!(err, StoreError::NotFound));
+    assert_eq!(widget_count(&pool).await.unwrap(), 0);
 }

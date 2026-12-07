@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
-# Saves Metabase cards and dashboards to target/metabase-export/ for the
-# phase 1 risk report (`cargo run -p bi-engine --example metabase_risk`).
+# Saves Metabase cards, dashboards and collections to target/metabase-export/
+# for the phase 1 risk report (`cargo run -p bi-engine --example metabase_risk`)
+# and the import (`cargo run -p metabase-import`), which names folders after
+# the collections.
 # The API key reaches curl on stdin, so it never appears in the process list,
 # the shell trace or the output.
 set -euo pipefail
@@ -23,6 +25,7 @@ fetch() {
 
 fetch card "$out/cards.json"
 fetch dashboard "$out/dashboards.json"
+fetch collection "$out/collections.json"
 
 count=0
 for id in $(jq -r '.[].id' "$out/dashboards.json"); do
@@ -30,4 +33,4 @@ for id in $(jq -r '.[].id' "$out/dashboards.json"); do
     count=$((count + 1))
 done
 
-echo "saved $(jq length "$out/cards.json") cards and $count dashboards to $out"
+echo "saved $(jq length "$out/cards.json") cards, $count dashboards and $(jq length "$out/collections.json") collections to $out"

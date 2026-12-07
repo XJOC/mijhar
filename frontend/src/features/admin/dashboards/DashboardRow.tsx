@@ -27,6 +27,9 @@ export function DashboardRow({ dashboard }: { dashboard: WorkspaceDashboard }) {
         <Link to={`/dashboards/${String(dashboard.id)}`} className="flex-1 text-accent underline">
           {dashboard.title}
         </Link>
+        <Link to={`/admin/dashboards/${String(dashboard.id)}`} className="text-sm text-accent underline">
+          {t('editor.edit_widgets')}
+        </Link>
         {!editing && <Button onClick={() => setEditing(true)}>{t('action.edit')}</Button>}
         <ConfirmAction
           label={t('action.delete')}
