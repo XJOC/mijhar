@@ -28,7 +28,7 @@
 * كاشف Impeccable: `.claude/skills/impeccable/scripts/impeccable detect --json frontend/src` بلا نتائج.
 * **تحقق بصري:**
   * **الإعداد:**
-    * قاعدة MySQL من `scripts/test-db.compose.yml` باسم compose `mijhar-axis-db` ومنفذ 33241.
+    * قاعدة MySQL من `scripts/test-db.compose.yml` باسم compose `mijhar-axis-db` ومنفذ 33251.
     * الخادم: `cargo run -p bi-server --features dev-login` على `BIND_ADDR=127.0.0.1:8099`، مع `PUBLIC_URL=http://web-axis.localhost:5189`.
     * الواجهة: `DEV_API_PROXY=http://127.0.0.1:8099 npx vite --host 127.0.0.1 --port 5189`.
   * **الصور:** قبل وبعد بالمقاس 1440x900 بالوضع الداكن، لرسم خطي مدى قيمه ضيق، ولرسم أعمدة.
