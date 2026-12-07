@@ -8,7 +8,8 @@
 # When either tool reads a new field, add it here too, or the export will
 # not carry it.
 #
-# Usage: jq --arg kind <cards|dashboards|collections|dashboard> --from-file metabase-export.jq
+# Usage: jq --arg kind <cards|dashboards|collections|dashboard|fields> --from-file metabase-export.jq
+# The kind field-ids reads the saved cards.json instead of a response.
 #
 # A key is kept only when present and never added as null: the tools give
 # some missing fields a default but reject null for them. Errors name the
@@ -29,8 +30,11 @@ def each(f):
 def edit($key; f):
   if type == "object" and has($key) then .[$key] |= f else . end;
 
+# widget-type, dimension and required let the risk report count which Field
+# Filters are in use. default stays out: it holds a value someone typed.
 def template_tags:
-  if type == "object" then map_values(keep(["type", "display-name"]))
+  if type == "object" then
+    map_values(keep(["type", "display-name", "widget-type", "dimension", "required"]))
   else error("expected template-tags to be an object, got \(type)") end;
 
 def dataset_query:
@@ -53,6 +57,22 @@ def dashcard:
   | edit("card"; card)
   | edit("parameter_mappings"; each(keep(["parameter_id", "target"])));
 
+# fingerprint holds column statistics and has_field_values hints at the
+# values, so only what names the column and its type is kept.
+def field:
+  keep(["id", "name", "base_type", "table"]) | edit("table"; keep(["name", "schema"]));
+
+# The id in a variable's dimension, in either shape: ["field", 123, null] or
+# MBQL 5's ["field", {...}, 123]. A column named instead of numbered has no
+# id to request, so it gives nothing.
+def field_id:
+  if type == "array" and .[0] == "field" then .[1:3][] | numbers else empty end;
+
+def field_ids:
+  [ each(.dataset_query | objects | (.native, .stages[]?) | objects
+         | .["template-tags"] | objects | .[] | objects | .dimension | field_id) | .[] ]
+  | unique | .[];
+
 # Older Metabase versions call the dashcards list ordered_cards.
 def dashboard:
   if type != "object" then error("expected a dashboard object, got \(type)") else . end
@@ -69,4 +89,7 @@ if $kind == "cards" then each(card)
 elif $kind == "dashboards" then each(keep(["id"]))
 elif $kind == "collections" then each(keep(["id", "name"]))
 elif $kind == "dashboard" then dashboard
+# The script slurps the field responses into one array.
+elif $kind == "fields" then each(field)
+elif $kind == "field-ids" then field_ids
 else error("unknown kind \($kind)") end
