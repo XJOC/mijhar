@@ -589,7 +589,7 @@ CREATE INDEX idx_query_logs_created ON query_logs(created_at DESC);
 { "filters": { "city": ["الرياض"], "from": ["2024-01-01"] } }
 
 // رد run و preview-sql (200): ناتج المحرك كما هو، يُرسل قطعاً.
-// truncated = true حين تُقطع النتيجة عند max_rows أو max_bytes. رقم أكبر من 2^53 - 1 يُكتب نصاً.
+// truncated = true حين تُقطع النتيجة عند max_rows أو max_bytes. رقم صحيح أكبر من 2^53 - 1 يُكتب نصاً، وكل DECIMAL يُكتب نصاً بخاناته كما في القاعدة ("47.10").
 { "columns": ["day", "total"], "rows": [["2024-01-01", 12]], "truncated": false }
 
 // رد export.csv (200): Content-Type: text/csv; charset=utf-8. الملف: UTF-8 BOM، ثم سطر الأعمدة، ثم البيانات فقط.

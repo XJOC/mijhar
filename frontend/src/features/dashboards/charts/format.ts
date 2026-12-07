@@ -6,7 +6,10 @@ import { t } from '../../../i18n';
 // that show a number set dir="ltr" instead.
 export const NUMBER_LOCALE = 'en-US';
 
-const NUMERIC_TEXT = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/;
+// How MySQL prints a DECIMAL or a large integer: no exponent, and no leading
+// zero, so a code such as "0501234567" stays text.
+const DECIMAL_TEXT = /^([+-]?)(0|[1-9]\d*)(\.\d+)?$/;
+const THOUSANDS = /\B(?=(\d{3})+$)/g;
 
 const numberFormat = new Intl.NumberFormat(NUMBER_LOCALE);
 const percentFormat = new Intl.NumberFormat(NUMBER_LOCALE, {
@@ -15,9 +18,17 @@ const percentFormat = new Intl.NumberFormat(NUMBER_LOCALE, {
   signDisplay: 'exceptZero',
 });
 
-/** Text the server sent for a number too large or too precise for a JS number. */
-function isNumericText(text: string): text is `${number}` {
-  return NUMERIC_TEXT.test(text);
+/**
+ * Text the server sent for a number: every DECIMAL, and integers past 2^53.
+ * Charts, the KPI and the table all decide "is this a number" here.
+ */
+export function isDecimalText(text: string): text is `${number}` {
+  return DECIMAL_TEXT.test(text);
+}
+
+/** A number, or a number sent as text. */
+export function isNumericCell(cell: Cell): boolean {
+  return typeof cell === 'number' || (typeof cell === 'string' && isDecimalText(cell));
 }
 
 /**
@@ -28,16 +39,27 @@ export function toNumber(cell: Cell): number | null {
   if (typeof cell === 'number') {
     return Number.isFinite(cell) ? cell : null;
   }
-  if (typeof cell === 'string' && isNumericText(cell)) {
+  if (typeof cell === 'string' && isDecimalText(cell)) {
     const value = Number(cell);
     return Number.isFinite(value) ? value : null;
   }
   return null;
 }
 
-/** Groups digits. Numeric text is formatted from its own digits, so it is never rounded. */
+/**
+ * Groups digits. Numeric text keeps every digit it came with, trailing zeros
+ * included ("47.10"), so it is never rounded.
+ */
 export function formatNumber(value: number | `${number}`): string {
-  return numberFormat.format(value);
+  if (typeof value === 'number') {
+    return numberFormat.format(value);
+  }
+  const match = DECIMAL_TEXT.exec(value);
+  if (match === null) {
+    return value;
+  }
+  const [, sign = '', whole = '', fraction = ''] = match;
+  return `${sign}${whole.replace(THOUSANDS, ',')}${fraction}`;
 }
 
 /** A ratio such as 0.125 as "+12.5%". */
@@ -53,7 +75,7 @@ export function formatCell(cell: Cell): string {
   if (typeof cell === 'number') {
     return Number.isFinite(cell) ? formatNumber(cell) : String(cell);
   }
-  if (typeof cell === 'string' && isNumericText(cell)) {
+  if (typeof cell === 'string' && isDecimalText(cell)) {
     return formatNumber(cell);
   }
   return String(cell);

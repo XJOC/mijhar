@@ -98,3 +98,14 @@ test('pie takes one value column', () => {
     problem: { kind: 'pie_multiple_values' },
   });
 });
+
+test('DECIMAL values sent as text draw the same values as numbers', () => {
+  const visual = { x: 'item', y: ['price'] };
+  const asText = result(['item', 'price'], [['a', '47.10'], ['b', '0.00'], ['c', '-0.50'], ['d', '1234567.89']]);
+  const asNumbers = result(['item', 'price'], [['a', 47.1], ['b', 0], ['c', -0.5], ['d', 1234567.89]]);
+  expect(toChartData(asText, visual, 'bar')).toEqual(toChartData(asNumbers, visual, 'bar'));
+  expect(toChartData(asText, visual, 'line')).toEqual({
+    ok: true,
+    data: { labels: ['a', 'b', 'c', 'd'], series: [{ name: 'price', values: [47.1, 0, -0.5, 1234567.89] }] },
+  });
+});
