@@ -2,8 +2,8 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 
 import type { SchemaTable } from '../../api/types';
-import { t } from '../../i18n';
-import { ApproxRows } from './ApproxRows';
+import { plural, t } from '../../i18n';
+import { formatNumber } from '../dashboards/charts/format';
 import { tablesPath } from './schema';
 
 interface TableHeaderProps {
@@ -19,7 +19,7 @@ export function TableHeader({ projectId, table, children }: TableHeaderProps) {
       <h1 className="break-all text-2xl font-semibold">{table.name}</h1>
       {table.approx_rows !== null && (
         <span className="text-sm text-text-muted">
-          {t('explorer.approx_before')} <ApproxRows rows={table.approx_rows} /> {t('explorer.approx_after')}
+          {plural('explorer.rows_about', table.approx_rows, formatNumber(table.approx_rows))}
         </span>
       )}
       <Link to={tablesPath(projectId)} className="text-sm text-accent underline">

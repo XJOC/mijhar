@@ -2,6 +2,7 @@ import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { useEffect, useRef } from 'react';
 
+import type { Schema } from '../../api/types';
 import { sqlEditorExtensions } from './sqlEditorSetup';
 
 interface SqlEditorProps {
@@ -11,20 +12,24 @@ interface SqlEditorProps {
   labelId: string;
   /** Offered after `{{` as the user types. */
   filterNames: readonly string[];
+  /** Tables and columns to offer; undefined while loading or when the catalog is out of reach. */
+  schema: Schema | undefined;
 }
 
 /** CodeMirror owns the text while it is open; React hears every change and can replace the text. */
-export function SqlEditor({ value, onChange, labelId, filterNames }: SqlEditorProps) {
+export function SqlEditor({ value, onChange, labelId, filterNames, schema }: SqlEditorProps) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
   const initial = useRef(value);
   const latestOnChange = useRef(onChange);
   const latestNames = useRef(filterNames);
+  const latestSchema = useRef(schema);
 
   useEffect(() => {
     latestOnChange.current = onChange;
     latestNames.current = filterNames;
-  }, [onChange, filterNames]);
+    latestSchema.current = schema;
+  }, [onChange, filterNames, schema]);
 
   useEffect(() => {
     const parent = host.current;
@@ -36,7 +41,8 @@ export function SqlEditor({ value, onChange, labelId, filterNames }: SqlEditorPr
         latestOnChange.current(update.state.doc.toString());
       }
     });
-    const extensions = [...sqlEditorExtensions(labelId, () => latestNames.current), listener];
+    const completion = { filterNames: () => latestNames.current, schema: () => latestSchema.current };
+    const extensions = [...sqlEditorExtensions(labelId, completion), listener];
     const editor = new EditorView({ parent, state: EditorState.create({ doc: initial.current, extensions }) });
     view.current = editor;
     return () => {

@@ -6,6 +6,7 @@ import { Button } from '../../components/Button';
 import { CellText, DataTable } from '../../components/DataTable';
 import { Skeleton } from '../../components/Skeleton';
 import { t } from '../../i18n';
+import { EmptyPage } from './EmptyPage';
 import { ExplorerQueryView } from './ExplorerQueryView';
 import { FilterBadge } from './FilterBadge';
 import { Pager } from './Pager';
@@ -32,6 +33,10 @@ export function TableView({ projectId, table }: { projectId: number; table: Sche
   const relations = useMemo(() => relationsByColumn(table.relations), [table.relations]);
   const { state, update, jumpState, goBack } = useTableState(columns);
   const rows = useTableRows(projectId, table.name, state);
+
+  function sortBy(column: string) {
+    update({ ...state, page: 1, sort: nextSort(state.sort, column) });
+  }
 
   function renderCell(column: string, cell: Cell) {
     const relation = relations.get(column);
@@ -67,16 +72,14 @@ export function TableView({ projectId, table }: { projectId: number; table: Sche
         query={rows}
         projectId={projectId}
         loading={<Skeleton lines={10} />}
-        empty={{ when: (page) => page.result.rows.length === 0, message: t('explorer.no_rows') }}
       >
-        {(page) => (
-          <DataTable
-            result={page.result}
-            sort={state.sort}
-            onSort={(column) => update({ ...state, page: 1, sort: nextSort(state.sort, column) })}
-            renderCell={renderCell}
-          />
-        )}
+        {(page) =>
+          page.result.rows.length === 0 ? (
+            <EmptyPage columns={table.columns.map((column) => column.name)} sort={state.sort} onSort={sortBy} />
+          ) : (
+            <DataTable result={page.result} sort={state.sort} onSort={sortBy} renderCell={renderCell} />
+          )
+        }
       </ExplorerQueryView>
     </div>
   );

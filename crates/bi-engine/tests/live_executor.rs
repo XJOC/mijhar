@@ -110,6 +110,20 @@ async fn every_type_end_to_end() {
     assert!(text.contains(r#""18446744073709551615","-1234567890123456.7891",3.5,true,"abc","مرحبا بالعالم","2024-02-29","2024-05-06T07:08:09""#), "{text}");
 }
 
+/// A DECIMAL keeps its trailing zeros in JSON; FLOAT and DOUBLE stay numbers.
+#[tokio::test]
+async fn decimals_arrive_with_every_digit() {
+    let sql = "SELECT CAST(47.10 AS DECIMAL(10, 2)) AS price, \
+               CAST(0 AS DECIMAL(10, 2)) AS zero, CAST(-0.5 AS DECIMAL(4, 2)) AS neg, \
+               CAST(0.1 AS FLOAT) AS f, CAST(47.1 AS DOUBLE) AS d";
+    let execution = run(&Sources::new(), &roomy(), sql, Format::Json).await;
+    assert_eq!(execution.status, Status::Ok, "{:?}", execution.error);
+    assert_eq!(
+        body(&execution),
+        r#"{"columns":["price","zero","neg","f","d"],"rows":[["47.10","0.00","-0.50",0.1,47.1]],"truncated":false}"#
+    );
+}
+
 #[tokio::test]
 async fn an_empty_result_still_names_its_columns() {
     let sql = "SELECT n, n * 2 AS twice FROM numbers WHERE n < 0";

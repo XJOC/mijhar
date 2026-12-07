@@ -72,8 +72,7 @@ pub(crate) fn with_cell<R>(
         Kind::UInt => Cell::UInt(decode(value)?),
         Kind::Bool => Cell::Bool(decode(value)?),
         Kind::Decimal => Cell::Decimal(decode(value)?),
-        // Printed from the f32 so 0.1 stays 0.1, not 0.10000000149011612.
-        Kind::Float => Cell::Decimal(scratch.format(format_args!("{}", decode::<f32>(value)?))?),
+        Kind::Float => Cell::Float(widen(decode(value)?, &mut scratch)?),
         Kind::Double => Cell::Float(decode(value)?),
         // `decode` is not used for the first try: it logs every failure.
         Kind::Date => match <NaiveDate as Decode<MySql>>::decode(value.clone()) {
@@ -92,6 +91,16 @@ pub(crate) fn with_cell<R>(
         }
     };
     Ok(write(cell))
+}
+
+/// The double that prints as the f32 does, so 0.1 stays 0.1 rather than
+/// 0.10000000149011612. Going through the f32's shortest text is what gives
+/// that double; `f64::from` keeps the binary error instead.
+fn widen(v: f32, scratch: &mut Scratch) -> Result<f64, EngineError> {
+    scratch
+        .format(format_args!("{v}"))?
+        .parse()
+        .map_err(|_| EngineError::ColumnUnreadable)
 }
 
 /// Calls the `sqlx` decoder directly: its type check would refuse a DECIMAL
@@ -255,6 +264,15 @@ mod tests {
     }
 
     #[test]
+    fn a_float_widens_to_the_double_it_prints_as() {
+        let mut s = Scratch::default();
+        assert_eq!(widen(0.1, &mut s), Ok(0.1));
+        assert_eq!(widen(-1.5, &mut s), Ok(-1.5));
+        assert_eq!(widen(f32::MAX, &mut s), Ok(3.4028235e38));
+        assert_eq!(widen(f32::from_bits(1), &mut s), Ok(1e-45));
+    }
+
+    #[test]
     fn overflowing_the_scratch_is_an_error_not_a_panic() {
         let mut s = Scratch::default();
         let long = "x".repeat(SCRATCH + 1);
@@ -336,8 +354,8 @@ mod tests {
         };
 
         /// The `types` table from scripts/test-db.sh, row by row, as the
-        /// engine writes it. The BIGINT UNSIGNED and the 20-digit DECIMAL are
-        /// strings: a double would round them.
+        /// engine writes it. The BIGINT UNSIGNED is a string because a double
+        /// would round it, and the DECIMAL because every DECIMAL is one.
         const TYPES_ROWS: &str = concat!(
             r#"[[1,-2147483648,"18446744073709551615","-1234567890123456.7891",3.5,true,"#,
             r#""abc","مرحبا بالعالم","2024-02-29","2024-05-06T07:08:09","#,
