@@ -1,12 +1,18 @@
 {"id": 1, "name": "Sales", "description": "Daily numbers", "collection_id": 5,
+ "last-edit-info": {"id": 3, "email": "owner@example.com", "timestamp": "2026-11-30T10:00:00Z"},
  "parameters": [
-   {"id": "p1", "name": "Status", "slug": "status", "type": "category"},
+   {"id": "p1", "name": "Status", "slug": "status", "type": "category",
+    "default": ["vip-customer-9431"]},
    {"id": "p2", "name": "Since", "slug": "since", "type": "date/single"},
    {"id": "p3", "name": "Region", "slug": "region", "type": "category"}],
  "dashcards": [
    {"id": 100, "card_id": null, "row": 0, "col": 0, "size_x": 24, "size_y": 1,
     "visualization_settings": {"text": "# Sales"}},
    {"id": 101, "card_id": 1, "row": 1, "col": 6, "size_x": 18, "size_y": 6,
+    "card": {"id": 1, "name": "Daily sales", "display": "line",
+             "creator": {"id": 3, "email": "owner@example.com"},
+             "result_metadata": [{"name": "total",
+               "fingerprint": {"type": {"type/Number": {"min": 3.5, "max": 98000}}}}]},
     "parameter_mappings": [
       {"parameter_id": "p1", "card_id": 1, "target": ["variable", ["template-tag", "status"]]},
       {"parameter_id": "p2", "card_id": 1, "target": ["variable", ["template-tag", "since"]]}]},

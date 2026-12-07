@@ -2,8 +2,13 @@
   {"id": 1, "name": "orders by status", "dataset_query": {"type": "native", "native": {
     "query": "SELECT id, total FROM orders WHERE status = {{status}} [[AND created_at >= {{since}}]]",
     "template-tags": {
-      "status": {"name": "status", "type": "text"},
-      "since": {"name": "since", "type": "date"}}}}},
+      "status": {"name": "status", "type": "text", "default": "vip-customer-9431"},
+      "since": {"name": "since", "type": "date"}}}},
+   "creator": {"id": 3, "email": "owner@example.com", "common_name": "Owner"},
+   "last-edit-info": {"id": 3, "email": "owner@example.com", "timestamp": "2026-11-30T10:00:00Z"},
+   "result_metadata": [{"name": "total", "base_type": "type/Decimal",
+     "fingerprint": {"global": {"distinct-count": 812},
+                     "type": {"type/Number": {"min": 3.5, "max": 98000, "avg": 412.7}}}}]},
   {"id": 2, "name": "order by id", "dataset_query": {"type": "native", "native": {
     "query": "SELECT * FROM orders WHERE id = {{id}} -- {{ignored}}",
     "template-tags": {"id": {"name": "id", "type": "number"}}}}},

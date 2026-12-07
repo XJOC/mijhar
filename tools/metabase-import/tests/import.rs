@@ -1,9 +1,10 @@
 //! Runs the built tool on a handmade export against a temporary database.
 
 use std::error::Error;
+use std::fs::File;
 use std::io;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
+use std::process::{Command, Output, Stdio};
 
 use bi_store::json_fields::{DashboardFilter, FilterKind, VisualConfig};
 use bi_store::models::{ChartType, Layout, Project};
@@ -15,6 +16,26 @@ use tempfile::TempDir;
 // Helpers return `Result` because clippy allows `unwrap` only inside the
 // test functions themselves.
 type TestResult<T> = Result<T, Box<dyn Error>>;
+
+/// The fixture files, with the kind `scripts/metabase-export.sh` passes to
+/// the filter for each.
+const EXPORT_FILES: [(&str, &str); 4] = [
+    ("cards.json", "cards"),
+    ("dashboards.json", "dashboards"),
+    ("dashboards/1.json", "dashboard"),
+    ("dashboards/2.json", "dashboard"),
+];
+
+/// Fields the fixture export carries that the filter has to drop: data
+/// statistics, user emails and default values.
+const SENSITIVE: [&str; 6] = [
+    "\"result_metadata\"",
+    "\"fingerprint\"",
+    "\"creator\"",
+    "\"last-edit-info\"",
+    "@example.com",
+    "vip-customer-9431",
+];
 
 fn export_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/export")
@@ -68,15 +89,69 @@ async fn setup() -> TestResult<(TempDir, PathBuf, SqlitePool, Project)> {
 fn copy_export(dir: &Path) -> io::Result<PathBuf> {
     let to = dir.join("export");
     std::fs::create_dir_all(to.join("dashboards"))?;
-    for name in [
-        "cards.json",
-        "dashboards.json",
-        "dashboards/1.json",
-        "dashboards/2.json",
-    ] {
+    for (name, _) in EXPORT_FILES {
         std::fs::copy(export_dir().join(name), to.join(name))?;
     }
     Ok(to)
+}
+
+/// The fixture export written into `to` through the export script's filter.
+fn filter_export(to: &Path) -> TestResult<()> {
+    let filter = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../scripts/metabase-export.jq");
+    std::fs::create_dir_all(to.join("dashboards"))?;
+    for (name, kind) in EXPORT_FILES {
+        let output = Command::new("jq")
+            .args(["--arg", "kind", kind, "--from-file"])
+            .arg(&filter)
+            .stdin(File::open(export_dir().join(name))?)
+            .stdout(File::create(to.join(name))?)
+            .stderr(Stdio::piped())
+            .output()?;
+        if !output.status.success() {
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            return Err(format!("jq failed on {name}: {stderr}").into());
+        }
+    }
+    Ok(())
+}
+
+/// The sensitive fields found in any file of an export folder.
+fn sensitive_fields(dir: &Path) -> TestResult<Vec<&'static str>> {
+    let mut text = String::new();
+    for (name, _) in EXPORT_FILES {
+        text.push_str(&std::fs::read_to_string(dir.join(name))?);
+    }
+    Ok(SENSITIVE
+        .into_iter()
+        .filter(|field| text.contains(field))
+        .collect())
+}
+
+/// What `--apply` wrote, without ids and times, so two runs compare.
+async fn written(pool: &SqlitePool, project_id: i64) -> TestResult<Vec<String>> {
+    let mut out = Vec::new();
+    for folder in folders::list(pool, project_id).await? {
+        for summary in dashboards::list(pool, folder.id).await? {
+            let d = dashboards::get(pool, summary.id).await?;
+            out.push(format!(
+                "{} / {} {:?} {:?} {:?}",
+                folder.name, d.title, d.description, d.layout, d.filters
+            ));
+            for w in widgets::list(pool, d.id).await? {
+                out.push(format!(
+                    "{} {:?} {} {}x{} {:?} {}",
+                    w.title,
+                    w.chart_type,
+                    w.position,
+                    w.width,
+                    w.height,
+                    w.visual_config,
+                    w.sql_query
+                ));
+            }
+        }
+    }
+    Ok(out)
 }
 
 async fn dashboard_count(pool: &SqlitePool, project_id: i64) -> TestResult<usize> {
@@ -224,6 +299,26 @@ async fn a_saved_collection_list_names_the_folder() {
     let folder_list = folders::list(&pool, project.id).await.unwrap();
     assert_eq!(folder_list.len(), 1);
     assert_eq!(folder_list[0].name, "Sales team");
+}
+
+#[tokio::test]
+async fn the_filtered_export_drops_sensitive_fields_and_imports_the_same() {
+    let (dir, raw_db, raw_pool, raw_project) = setup().await.unwrap();
+    let (_other, db, pool, project) = setup().await.unwrap();
+    let filtered = dir.path().join("filtered");
+    filter_export(&filtered).unwrap();
+
+    // The fixture has every field, so an empty list below means the filter
+    // dropped them rather than the fixture lacking them.
+    assert_eq!(sensitive_fields(&export_dir()).unwrap(), SENSITIVE);
+    assert!(sensitive_fields(&filtered).unwrap().is_empty());
+
+    let before = stdout(import(&raw_db, &["--apply"])).unwrap();
+    let after = stdout(import_from(&filtered, &db, &["--apply"])).unwrap();
+    assert_eq!(after, before);
+    let raw_written = written(&raw_pool, raw_project.id).await.unwrap();
+    assert_eq!(raw_written.len(), 5);
+    assert_eq!(written(&pool, project.id).await.unwrap(), raw_written);
 }
 
 #[tokio::test]
