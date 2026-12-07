@@ -95,7 +95,7 @@ async fn read_rows(
             let value = row
                 .try_get_raw(i)
                 .map_err(|_| EngineError::ColumnUnreadable)?;
-            types::with_cell(value, |cell| writer.cell(cell))?;
+            types::with_cell(value, format, |cell| writer.cell(cell))?;
         }
         if !writer.end_row() {
             break;

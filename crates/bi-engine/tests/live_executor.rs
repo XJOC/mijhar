@@ -110,6 +110,23 @@ async fn every_type_end_to_end() {
     assert!(text.contains(r#""18446744073709551615","-1234567890123456.7891",3.5,true,"abc","مرحبا بالعالم","2024-02-29","2024-05-06T07:08:09""#), "{text}");
 }
 
+/// A CSV export spells DATE, DATETIME and TIMESTAMP as MySQL prints them, so
+/// Excel reads them as dates; a NULL row is empty fields, and text shaped like
+/// a datetime keeps its `T`.
+#[tokio::test]
+async fn csv_dates_are_written_as_mysql_prints_them() {
+    let sql = "SELECT c_date, c_datetime, c_ts, '2024-05-06T07:08:09' AS iso \
+               FROM types ORDER BY id";
+    let execution = run(&Sources::new(), &roomy(), sql, Format::Csv).await;
+    assert_eq!(execution.status, Status::Ok, "{:?}", execution.error);
+    assert_eq!(
+        body(&execution),
+        "\u{feff}c_date,c_datetime,c_ts,iso\r\n\
+         2024-02-29,2024-05-06 07:08:09,2024-05-06 07:08:09,2024-05-06T07:08:09\r\n\
+         ,,,2024-05-06T07:08:09\r\n"
+    );
+}
+
 /// A DECIMAL keeps its trailing zeros in JSON; FLOAT and DOUBLE stay numbers.
 #[tokio::test]
 async fn decimals_arrive_with_every_digit() {

@@ -19,6 +19,7 @@ use sqlx::types::chrono::{NaiveDate, NaiveDateTime};
 use sqlx::{Decode, MySql, TypeInfo, ValueRef};
 
 use crate::EngineError;
+use crate::executor::Format;
 use crate::limits::Cell;
 
 /// How a column type is read, chosen from the type name `sqlx` reports.
@@ -56,9 +57,11 @@ fn kind(type_name: &str) -> Kind {
 }
 
 /// Decodes `value` and hands the cell to `write`. A value that cannot be
-/// decoded fails the query rather than writing a wrong cell.
+/// decoded fails the query rather than writing a wrong cell. `format` only
+/// changes how DATETIME and TIMESTAMP are spelled.
 pub(crate) fn with_cell<R>(
     value: MySqlValueRef<'_>,
+    format: Format,
     write: impl FnOnce(Cell<'_>) -> R,
 ) -> Result<R, EngineError> {
     if value.is_null() {
@@ -80,7 +83,7 @@ pub(crate) fn with_cell<R>(
             Err(_) => invalid_date(decode(value)?, false, &mut scratch)?,
         },
         Kind::DateTime => match <NaiveDateTime as Decode<MySql>>::decode(value.clone()) {
-            Ok(dt) => Cell::Text(scratch.datetime(dt)?),
+            Ok(dt) => Cell::Text(scratch.datetime(dt, format)?),
             Err(_) => invalid_date(decode(value)?, true, &mut scratch)?,
         },
         Kind::Time => Cell::Text(scratch.time(&decode(value)?)?),
@@ -204,11 +207,16 @@ impl Scratch {
         self.format(format_args!("{d}"))
     }
 
-    /// ISO 8601 without a zone, as SQLPage writes it: a browser reads
-    /// `2024-03-14T13:14:15` as local time. chrono prints the fraction only
-    /// when it is not zero.
-    fn datetime(&mut self, dt: NaiveDateTime) -> Result<&str, EngineError> {
-        self.format(format_args!("{}T{}", dt.date(), dt.time()))
+    /// JSON gets ISO 8601 without a zone, as SQLPage writes it: a browser
+    /// reads `2024-03-14T13:14:15` as local time. CSV gets MySQL's own
+    /// spelling, which Excel reads as a date and which matches what the page
+    /// shows. chrono prints the fraction only when it is not zero.
+    fn datetime(&mut self, dt: NaiveDateTime, format: Format) -> Result<&str, EngineError> {
+        let separator = match format {
+            Format::Json => 'T',
+            Format::Csv => ' ',
+        };
+        self.format(format_args!("{}{separator}{}", dt.date(), dt.time()))
     }
 
     /// TIME is a duration in MySQL: it may be negative or past 24 hours, so
@@ -249,10 +257,30 @@ mod tests {
         let mut s = Scratch::default();
         let d = NaiveDate::from_ymd_opt(2024, 2, 29).unwrap();
         assert_eq!(s.date(d).unwrap(), "2024-02-29");
-        let dt = d.and_hms_micro_opt(7, 8, 9, 0).unwrap();
-        assert_eq!(s.datetime(dt).unwrap(), "2024-02-29T07:08:09");
-        let dt = d.and_hms_micro_opt(7, 8, 9, 120).unwrap();
-        assert_eq!(s.datetime(dt).unwrap(), "2024-02-29T07:08:09.000120");
+    }
+
+    #[test]
+    fn a_datetime_has_a_t_in_json_and_a_space_in_csv() {
+        let mut s = Scratch::default();
+        let d = NaiveDate::from_ymd_opt(2024, 2, 29).unwrap();
+        let whole = d.and_hms_micro_opt(7, 8, 9, 0).unwrap();
+        let fraction = d.and_hms_micro_opt(7, 8, 9, 120).unwrap();
+        assert_eq!(
+            s.datetime(whole, Format::Json).unwrap(),
+            "2024-02-29T07:08:09"
+        );
+        assert_eq!(
+            s.datetime(fraction, Format::Json).unwrap(),
+            "2024-02-29T07:08:09.000120"
+        );
+        assert_eq!(
+            s.datetime(whole, Format::Csv).unwrap(),
+            "2024-02-29 07:08:09"
+        );
+        assert_eq!(
+            s.datetime(fraction, Format::Csv).unwrap(),
+            "2024-02-29 07:08:09.000120"
+        );
     }
 
     #[test]
@@ -344,6 +372,7 @@ mod tests {
         use sqlx::mysql::MySqlRow;
 
         use super::*;
+        use crate::csv::CsvWriter;
         use crate::json::JsonWriter;
         use crate::limits::Limits;
         use crate::mysql::session;
@@ -378,7 +407,10 @@ mod tests {
             for row in rows {
                 assert!(w.begin_row());
                 for i in 0..row.len() {
-                    with_cell(row.try_get_raw(i).unwrap(), |cell| w.cell(cell)).unwrap();
+                    with_cell(row.try_get_raw(i).unwrap(), Format::Json, |cell| {
+                        w.cell(cell)
+                    })
+                    .unwrap();
                 }
                 assert!(w.end_row());
             }
@@ -386,6 +418,26 @@ mod tests {
             let start = text.find("\"rows\":").unwrap() + "\"rows\":".len();
             let end = text.rfind(",\"truncated\"").unwrap();
             text[start..end].to_owned()
+        }
+
+        /// The CSV lines the engine writes for `rows`, after the header.
+        fn rows_csv(rows: &[MySqlRow]) -> String {
+            let columns = rows.first().map(|r| r.len()).unwrap_or(0);
+            let names: Vec<String> = (0..columns).map(|i| format!("c{i}")).collect();
+            let mut w = CsvWriter::new(ROOMY, names.iter().map(String::as_str)).unwrap();
+            for row in rows {
+                assert!(w.begin_row());
+                for i in 0..row.len() {
+                    with_cell(row.try_get_raw(i).unwrap(), Format::Csv, |cell| {
+                        w.cell(cell)
+                    })
+                    .unwrap();
+                }
+                assert!(w.end_row());
+            }
+            let text = String::from_utf8(w.finish().chunks.concat()).unwrap();
+            let (_, body) = text.split_once("\r\n").unwrap();
+            body.to_owned()
         }
 
         async fn binary_rows(sql: &'static str) -> Vec<MySqlRow> {
@@ -412,6 +464,23 @@ mod tests {
         async fn every_type_over_the_text_protocol() {
             let rows = text_rows("SELECT * FROM types ORDER BY id").await;
             assert_eq!(rows_json(&rows), TYPES_ROWS);
+        }
+
+        /// The same cells: a space in CSV, a `T` in JSON. Text that only
+        /// looks like a datetime is left as it is.
+        #[tokio::test]
+        async fn csv_spells_a_datetime_as_mysql_does() {
+            let sql = "SELECT CAST('2024-05-06 07:08:09' AS DATETIME), \
+                       CAST('2024-05-06 07:08:09.5' AS DATETIME(1)), \
+                       CAST('2024-02-29' AS DATE), CAST(NULL AS DATETIME), \
+                       '2024-05-06T07:08:09'";
+            let csv = "2024-05-06 07:08:09,2024-05-06 07:08:09.500,2024-02-29,,\
+                       2024-05-06T07:08:09\r\n";
+            let json = r#"[["2024-05-06T07:08:09","2024-05-06T07:08:09.500","2024-02-29",null,"2024-05-06T07:08:09"]]"#;
+            for rows in [binary_rows(sql).await, text_rows(sql).await] {
+                assert_eq!(rows_csv(&rows), csv);
+                assert_eq!(rows_json(&rows), json);
+            }
         }
 
         #[tokio::test]
