@@ -34,6 +34,11 @@ dbg_macro = "deny"
 # A function past 60 lines does more than one thing; the threshold is in clippy.toml.
 too_many_lines = "deny"
 
+[profile.dev]
+# Debug info makes target/ about 1.6 times larger (1.0 GB against 629 MB on a
+# clean build), and the project is verified with tests, not a debugger.
+debug = 0
+
 [profile.release]
 lto = "thin"
 codegen-units = 1

@@ -10,7 +10,22 @@ BUDGET_MB="${BUDGET_MB:-50}"
 REQUESTS="${REQUESTS:-100}"
 QUIET_SECONDS="${QUIET_SECONDS:-60}"
 PORT="${PORT:-18080}"
-BIN="${BIN:-target/release/mijhar}"
+
+# Ask cargo where it builds: worktrees may share one CARGO_TARGET_DIR, so the
+# binary is not always under ./target.
+target_dir() {
+  cargo metadata --format-version 1 --no-deps |
+    sed -n 's/.*"target_directory":"\([^"]*\)".*/\1/p'
+}
+
+if [ -z "${BIN:-}" ]; then
+  dir=$(target_dir)
+  if [ -z "$dir" ]; then
+    echo "cargo metadata did not report a target directory" >&2
+    exit 2
+  fi
+  BIN="$dir/release/mijhar"
+fi
 
 url="http://127.0.0.1:${PORT}/api/v1/health"
 
