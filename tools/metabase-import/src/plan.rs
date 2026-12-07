@@ -8,8 +8,8 @@ use bi_store::repos::dashboards::DashboardInput;
 use bi_store::repos::widgets::WidgetInput;
 
 use crate::classify::{self, NativeCard, Skip, Target, Targets};
-use crate::convert;
 use crate::export::{Card, DashCard, Dashboard, Export};
+use crate::{convert, dashboard_filters};
 
 /// Folders and dashboards already in mijhar, keyed by names because a
 /// second run must recognise what the first one wrote.
@@ -69,6 +69,7 @@ pub(crate) struct Plan {
     pub(crate) skipped_cards: Vec<SkippedCard>,
     /// `(project slug, folder name)` of folders the import creates.
     pub(crate) new_folders: Vec<(String, String)>,
+    pub(crate) widgets_with_field_filters: usize,
 }
 
 pub(crate) fn plan(export: &Export, targets: &Targets, existing: &Existing) -> Plan {
@@ -133,9 +134,8 @@ fn plan_dashboard(
     let target = match single_target(&moved) {
         Ok(target) => target.clone(),
         Err(reason) => {
-            return out
-                .skipped_dashboards
-                .push(skipped_dashboard(dashboard, reason));
+            let skipped = skipped_dashboard(dashboard, reason);
+            return out.skipped_dashboards.push(skipped);
         }
     };
     let key = (target.project_id, folder.clone(), dashboard.name.clone());
@@ -144,11 +144,11 @@ fn plan_dashboard(
             slug: target.slug,
             folder,
         };
-        return out
-            .skipped_dashboards
-            .push(skipped_dashboard(dashboard, reason));
+        let skipped = skipped_dashboard(dashboard, reason);
+        return out.skipped_dashboards.push(skipped);
     }
     convert::sort_by_grid(dashboard, &mut moved);
+    out.widgets_with_field_filters += moved.iter().filter(|(_, n)| n.field_filters > 0).count();
     out.dashboards
         .push(build(dashboard, target, folder, &moved));
 }
@@ -170,7 +170,7 @@ fn build(
     folder: String,
     moved: &[(&DashCard, NativeCard<'_>)],
 ) -> PlannedDashboard {
-    let filters = convert::filters(dashboard, moved);
+    let filters = dashboard_filters::filters(dashboard, moved);
     let widgets = moved
         .iter()
         .zip(0..)

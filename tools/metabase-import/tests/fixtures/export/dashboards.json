@@ -1,1 +1,2 @@
-[{"id": 1, "name": "Sales", "collection_id": 5}, {"id": 2, "name": "Warehouse", "collection_id": null}]
+[{"id": 1, "name": "Sales", "collection_id": 5}, {"id": 2, "name": "Warehouse", "collection_id": null},
+ {"id": 3, "name": "Orders", "collection_id": 5}]

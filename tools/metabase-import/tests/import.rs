@@ -6,8 +6,10 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 
+use bi_engine::guard;
+use bi_engine::template::{self, VarKind, Variable};
 use bi_store::json_fields::{DashboardFilter, FilterKind, VisualConfig};
-use bi_store::models::{ChartType, Layout, Project};
+use bi_store::models::{ChartType, Layout, Project, Widget};
 use bi_store::repos::projects::ProjectInput;
 use bi_store::repos::{dashboards, folders, projects, widgets};
 use sqlx::SqlitePool;
@@ -19,18 +21,21 @@ type TestResult<T> = Result<T, Box<dyn Error>>;
 
 /// The fixture files, with the kind `scripts/metabase-export.sh` passes to
 /// the filter for each.
-const EXPORT_FILES: [(&str, &str); 4] = [
+const EXPORT_FILES: [(&str, &str); 6] = [
     ("cards.json", "cards"),
     ("dashboards.json", "dashboards"),
     ("dashboards/1.json", "dashboard"),
     ("dashboards/2.json", "dashboard"),
+    ("dashboards/3.json", "dashboard"),
+    ("fields.json", "fields"),
 ];
 
 /// Fields the fixture export carries that the filter has to drop: data
-/// statistics, user emails and default values.
-const SENSITIVE: [&str; 6] = [
+/// statistics, hints at column values, user emails and default values.
+const SENSITIVE: [&str; 7] = [
     "\"result_metadata\"",
     "\"fingerprint\"",
+    "\"has_field_values\"",
     "\"creator\"",
     "\"last-edit-info\"",
     "@example.com",
@@ -154,6 +159,15 @@ async fn written(pool: &SqlitePool, project_id: i64) -> TestResult<Vec<String>> 
     Ok(out)
 }
 
+/// The id of the dashboard titled `title` in the project's first folder.
+async fn dashboard_id(pool: &SqlitePool, project_id: i64, title: &str) -> TestResult<i64> {
+    let folder = folders::list(pool, project_id).await?;
+    let folder = folder.first().ok_or("no folder")?;
+    let summaries = dashboards::list(pool, folder.id).await?;
+    let found = summaries.iter().find(|d| d.title == title);
+    Ok(found.ok_or(format!("no dashboard {title}"))?.id)
+}
+
 async fn dashboard_count(pool: &SqlitePool, project_id: i64) -> TestResult<usize> {
     let mut count = 0;
     for folder in folders::list(pool, project_id).await? {
@@ -183,15 +197,24 @@ async fn a_dry_run_writes_nothing_and_reports_everything() {
     assert_eq!(std::fs::read_to_string(&report_path).unwrap(), text);
     assert!(text.contains("تجربة بلا كتابة"));
     for line in [
-        "* لوحات جديدة: 1",
+        "* لوحات جديدة: 2",
         "* لوحات لم تُنقل: 1",
-        "* بطاقات جديدة: 4",
-        "* بطاقات لم تُنقل: 5",
-        "* فلاتر: 3",
+        "* بطاقات جديدة: 7",
+        "* بطاقات لم تُنقل: 6",
+        "* فلاتر: 7",
         "  * «Sales» في المشروع shop",
         "«Warehouse» (رقم 2): لا بطاقة فيها قابلة للنقل",
         "* بطاقة رقم 3 «Builder question» في لوحة «Sales»: سؤال مبني بالواجهة",
-        "* بطاقة رقم 4 «Orders in range» في لوحة «Sales»: يستعمل Field Filter",
+        "* بطاقة رقم 4 «Orders in range» في لوحة «Sales»: يستعمل Field Filter لا يُحوَّل: \
+         تصدير قديم بلا widget-type. أعد التصدير بالسكربت الحالي",
+        "* بطاقة رقم 13 «Orders by region» في لوحة «Orders»: يستعمل Field Filter لا يُحوَّل: \
+         أداة الإدخال category",
+        "* بطاقات جديدة حُوِّل فيها Field Filter: 3",
+        "* بطاقات لم تُنقل بسبب Field Filter: 2",
+        "  * تصدير قديم بلا widget-type: 1",
+        "  * أداة الإدخال category: 1",
+        "* تنبيه: أعمدة TIMESTAMP في Field Filters المحوَّلة تُقارن بمنطقة خادم القاعدة الزمنية",
+        "«Orders» (رقم 3) إلى المشروع shop، المجلد «Sales». البطاقات: 3، والفلاتر: 4",
         "«Cleanup» في لوحة «Sales»: رفضها فحص SQL برمز sql_not_select",
         "«Stock levels» في لوحة «Warehouse»: قاعدتها في Metabase رقم 9",
         "* بطاقة رقم 6 «Scratch query»: ليست في أي لوحة",
@@ -213,9 +236,9 @@ async fn apply_writes_the_dashboard_and_a_second_run_adds_nothing() {
     assert_eq!(folder_list.len(), 1);
     assert_eq!(folder_list[0].name, "Sales");
     let summaries = dashboards::list(&pool, folder_list[0].id).await.unwrap();
-    assert_eq!(summaries.len(), 1);
-    let dashboard = dashboards::get(&pool, summaries[0].id).await.unwrap();
-    assert_eq!(dashboard.title, "Sales");
+    assert_eq!(summaries.len(), 2);
+    let sales = dashboard_id(&pool, project.id, "Sales").await.unwrap();
+    let dashboard = dashboards::get(&pool, sales).await.unwrap();
     assert_eq!(dashboard.description, "Daily numbers");
     assert_eq!(
         dashboard.filters,
@@ -243,11 +266,11 @@ async fn apply_writes_the_dashboard_and_a_second_run_adds_nothing() {
     );
 
     let second = stdout(import(&db, &["--apply"])).unwrap();
-    assert_eq!(dashboard_count(&pool, project.id).await.unwrap(), 1);
+    assert_eq!(dashboard_count(&pool, project.id).await.unwrap(), 2);
     assert_eq!(folders::list(&pool, project.id).await.unwrap().len(), 1);
     assert_eq!(widgets::list(&pool, dashboard.id).await.unwrap().len(), 4);
     assert!(second.contains("* لوحات جديدة: 0"));
-    assert!(second.contains("* لوحات موجودة من قبل (تُخطّيت): 1"));
+    assert!(second.contains("* لوحات موجودة من قبل (تُخطّيت): 2"));
     assert!(second.contains("«Sales» (رقم 1): لوحة بالعنوان نفسه في المشروع shop، المجلد «Sales»"));
 }
 
@@ -255,12 +278,11 @@ async fn apply_writes_the_dashboard_and_a_second_run_adds_nothing() {
 async fn apply_lays_the_cards_out_on_mijhar_grid() {
     let (_dir, db, pool, project) = setup().await.unwrap();
     stdout(import(&db, &["--apply"])).unwrap();
-    let folder_id = folders::list(&pool, project.id).await.unwrap()[0].id;
-    let dashboard_id = dashboards::list(&pool, folder_id).await.unwrap()[0].id;
-    let dashboard = dashboards::get(&pool, dashboard_id).await.unwrap();
+    let sales = dashboard_id(&pool, project.id, "Sales").await.unwrap();
+    let dashboard = dashboards::get(&pool, sales).await.unwrap();
     assert_eq!(dashboard.layout, Layout::Seamed);
 
-    let widget_list = widgets::list(&pool, dashboard_id).await.unwrap();
+    let widget_list = widgets::list(&pool, sales).await.unwrap();
     let grid: Vec<_> = widget_list
         .iter()
         .map(|w| {
@@ -317,8 +339,104 @@ async fn the_filtered_export_drops_sensitive_fields_and_imports_the_same() {
     let after = stdout(import_from(&filtered, &db, &["--apply"])).unwrap();
     assert_eq!(after, before);
     let raw_written = written(&raw_pool, raw_project.id).await.unwrap();
-    assert_eq!(raw_written.len(), 5);
+    // Two dashboards: Orders with 3 widgets and Sales with 4.
+    assert_eq!(raw_written.len(), 9);
     assert_eq!(written(&pool, project.id).await.unwrap(), raw_written);
+}
+
+/// What a dashboard user might type into `filter`, or nothing.
+fn sample(filter: &DashboardFilter, filled: bool) -> Vec<String> {
+    let values: &[&str] = match (filled, filter.kind, filter.multiple) {
+        (false, _, _) => &[],
+        (true, FilterKind::Date, _) => &["2024-01-31"],
+        (true, FilterKind::Text, true) => &["paid", "sent"],
+        (true, FilterKind::Text, false) => &["paid"],
+        (true, FilterKind::Number, _) => &["1"],
+    };
+    values.iter().map(|v| (*v).to_owned()).collect()
+}
+
+/// Renders each widget with every dashboard filter, filled or empty, the
+/// way the server passes them by name, and runs the guard on the result.
+/// Returns how many values each widget binds.
+fn render_all(
+    filters: &[DashboardFilter],
+    widgets: &[Widget],
+    filled: bool,
+) -> TestResult<Vec<usize>> {
+    let values: Vec<_> = filters.iter().map(|f| sample(f, filled)).collect();
+    let vars: Vec<Variable<'_>> = filters
+        .iter()
+        .zip(&values)
+        .map(|(f, values)| Variable {
+            name: &f.name,
+            kind: match f.kind {
+                FilterKind::Text => VarKind::Text,
+                FilterKind::Number => VarKind::Number,
+                FilterKind::Date => VarKind::Date,
+            },
+            multiple: f.multiple,
+            values,
+        })
+        .collect();
+    let mut binds = Vec::new();
+    for widget in widgets {
+        let rendered = template::render(&widget.sql_query, &vars)?;
+        guard::check(&rendered.sql, "shop")?;
+        binds.push(rendered.binds.len());
+    }
+    Ok(binds)
+}
+
+#[tokio::test]
+async fn apply_rewrites_field_filters_into_sql_the_engine_accepts() {
+    let (_dir, db, pool, project) = setup().await.unwrap();
+    stdout(import(&db, &["--apply"])).unwrap();
+    let orders = dashboard_id(&pool, project.id, "Orders").await.unwrap();
+    let dashboard = dashboards::get(&pool, orders).await.unwrap();
+    let status = DashboardFilter {
+        multiple: true,
+        ..filter("status", "Status", FilterKind::Text)
+    };
+    assert_eq!(
+        dashboard.filters,
+        [
+            filter("created_from", "Created (من)", FilterKind::Date),
+            filter("created_to", "Created (إلى)", FilterKind::Date),
+            status,
+            filter("month", "Month", FilterKind::Date),
+        ]
+    );
+
+    let widget_list = widgets::list(&pool, orders).await.unwrap();
+    let titles: Vec<_> = widget_list.iter().map(|w| w.title.as_str()).collect();
+    assert_eq!(
+        titles,
+        [
+            "Orders by day",
+            "Revenue in range",
+            "Items shipped in a month"
+        ]
+    );
+    assert_eq!(
+        widget_list[0].sql_query,
+        "SELECT DATE(created_at) AS day, COUNT(*) AS orders FROM orders WHERE \
+         (1 = 1 [[AND `orders`.`created_at` >= {{created_from}}]] \
+         [[AND `orders`.`created_at` < {{created_to}} + INTERVAL 1 DAY]]) \
+         AND (1 = 1 [[AND `orders`.`status` IN ({{status}})]]) GROUP BY day"
+    );
+    assert!(
+        widget_list[1]
+            .sql_query
+            .ends_with("]]) -- {{created}} comes from the dashboard")
+    );
+    let month = "`order items`.`shipped_on` >= DATE_FORMAT({{month}}, '%Y-%m-01')";
+    assert!(widget_list[2].sql_query.contains(month));
+
+    let filled = render_all(&dashboard.filters, &widget_list, true).unwrap();
+    assert_eq!(filled, [4, 2, 2]);
+    let empty = render_all(&dashboard.filters, &widget_list, false).unwrap();
+    assert_eq!(empty, [0, 0, 0]);
 }
 
 #[tokio::test]

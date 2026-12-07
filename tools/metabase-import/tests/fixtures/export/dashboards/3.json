@@ -1,0 +1,22 @@
+{"id": 3, "name": "Orders", "description": "Field filters", "collection_id": 5,
+ "last-edit-info": {"id": 3, "email": "owner@example.com", "timestamp": "2026-11-30T10:00:00Z"},
+ "parameters": [
+   {"id": "p10", "name": "Created", "slug": "created", "type": "date/range", "default": "past30days"},
+   {"id": "p11", "name": "Status", "slug": "status", "type": "string/=", "default": ["vip-customer-9431"]},
+   {"id": "p12", "name": "Month", "slug": "month", "type": "date/month-year"},
+   {"id": "p13", "name": "Region", "slug": "region", "type": "string/="}],
+ "dashcards": [
+   {"id": 300, "card_id": 10, "row": 0, "col": 0, "size_x": 12, "size_y": 6,
+    "parameter_mappings": [
+      {"parameter_id": "p10", "card_id": 10, "target": ["dimension", ["template-tag", "created"]]},
+      {"parameter_id": "p11", "card_id": 10, "target": ["dimension", ["template-tag", "status"]]}]},
+   {"id": 301, "card_id": 11, "row": 0, "col": 12, "size_x": 12, "size_y": 4,
+    "parameter_mappings": [
+      {"parameter_id": "p10", "card_id": 11,
+       "target": ["dimension", ["template-tag", "created"], {"stage-number": 0}]}]},
+   {"id": 302, "card_id": 12, "row": 6, "col": 0, "size_x": 12, "size_y": 4,
+    "parameter_mappings": [
+      {"parameter_id": "p12", "card_id": 12, "target": ["dimension", ["template-tag", "month"]]}]},
+   {"id": 303, "card_id": 13, "row": 6, "col": 12, "size_x": 12, "size_y": 6,
+    "parameter_mappings": [
+      {"parameter_id": "p13", "card_id": 13, "target": ["dimension", ["template-tag", "region"]]}]}]}

@@ -3,6 +3,7 @@
 
 mod classify;
 mod convert;
+mod dashboard_filters;
 mod export;
 mod field_filter;
 mod plan;

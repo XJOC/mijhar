@@ -147,8 +147,8 @@ pub(crate) struct DashCard {
 #[derive(Debug, Clone, Deserialize)]
 pub(crate) struct Mapping {
     pub(crate) parameter_id: String,
-    /// `["variable", ["template-tag", "<name>"]]` for a SQL variable; Field
-    /// Filters use `["dimension", ...]`.
+    /// `["variable", ["template-tag", "<name>"]]` for a SQL variable and
+    /// `["dimension", ["template-tag", "<name>"]]` for a Field Filter.
     #[serde(default)]
     pub(crate) target: Value,
 }
@@ -172,13 +172,14 @@ pub(crate) struct Export {
 }
 
 impl Mapping {
-    /// The SQL variable this mapping fills, if it targets one.
-    pub(crate) fn variable(&self) -> Option<&str> {
+    /// The template tag this mapping fills: a SQL variable or a Field
+    /// Filter. MBQL 5 adds a third item to the target, which is ignored.
+    pub(crate) fn tag(&self) -> Option<&str> {
         let target = self.target.as_array()?;
         let tag = target.get(1)?.as_array()?;
-        let is_variable = target.first()?.as_str() == Some("variable")
+        let fills_tag = matches!(target.first()?.as_str(), Some("variable" | "dimension"))
             && tag.first()?.as_str() == Some("template-tag");
-        is_variable.then(|| tag.get(1)?.as_str()).flatten()
+        fills_tag.then(|| tag.get(1)?.as_str()).flatten()
     }
 }
 
@@ -278,12 +279,16 @@ mod tests {
     }
 
     #[test]
-    fn mapping_names_the_sql_variable() {
+    fn mapping_names_the_tag_it_fills() {
         let variable = mapping(json!(["variable", ["template-tag", "status"]]));
-        assert_eq!(variable.variable(), Some("status"));
-        let field_filter = mapping(json!(["dimension", ["template-tag", "created"]]));
-        assert_eq!(field_filter.variable(), None);
-        assert_eq!(mapping(Value::Null).variable(), None);
+        assert_eq!(variable.tag(), Some("status"));
+        let field_filter = json!(["dimension", ["template-tag", "created"]]);
+        assert_eq!(mapping(field_filter).tag(), Some("created"));
+        let mbql5 = json!(["dimension", ["template-tag", "created"], {"stage-number": 0}]);
+        assert_eq!(mapping(mbql5).tag(), Some("created"));
+        let column = json!(["dimension", ["field", 31, null]]);
+        assert_eq!(mapping(column).tag(), None);
+        assert_eq!(mapping(Value::Null).tag(), None);
     }
 
     #[test]

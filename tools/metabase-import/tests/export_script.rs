@@ -94,12 +94,20 @@ fn a_session_export_saves_only_the_filtered_fields() {
     let api = fake_metabase(dir.path()).unwrap();
     let cards = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/export/cards.json");
     fs::copy(cards, api.join("card")).unwrap();
-    // The Field Filter of card 4 names field 31.
-    fs::write(
-        api.join("field/31"),
-        raw_field(31, "CREATED_AT", "type/DateTime"),
-    )
-    .unwrap();
+    // The Field Filters of cards 4, 10 and 11 name field 31, and those of
+    // cards 10, 12 and 13 fields 32 to 34.
+    for (id, name) in [
+        (31, "CREATED_AT"),
+        (32, "STATUS"),
+        (33, "SHIPPED_ON"),
+        (34, "REGION"),
+    ] {
+        fs::write(
+            api.join(format!("field/{id}")),
+            raw_field(id, name, "type/Text"),
+        )
+        .unwrap();
+    }
 
     let secret = "session-secret-4821";
     let output = export(&script, dir.path(), secret).unwrap();
@@ -107,7 +115,7 @@ fn a_session_export_saves_only_the_filtered_fields() {
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(output.status.success(), "{stderr}");
     assert!(
-        stdout.contains("saved 9 cards, 0 dashboards, 2 collections and 1 fields"),
+        stdout.contains("saved 13 cards, 0 dashboards, 2 collections and 4 fields"),
         "{stdout}"
     );
     assert!(!stdout.contains(secret) && !stderr.contains(secret));

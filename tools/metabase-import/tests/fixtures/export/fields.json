@@ -1,0 +1,15 @@
+[
+  {"id": 31, "name": "created_at", "display_name": "Created At", "base_type": "type/DateTimeWithLocalTZ",
+   "effective_type": "type/DateTimeWithLocalTZ", "has_field_values": "none",
+   "fingerprint": {"type": {"type/DateTime": {"earliest": "2022-01-03", "latest": "2026-11-30"}}},
+   "table_id": 10,
+   "table": {"id": 10, "name": "orders", "schema": null, "display_name": "Orders",
+             "db": {"id": 2, "engine": "mysql"}}},
+  {"id": 32, "name": "status", "base_type": "type/Text", "has_field_values": "list",
+   "fingerprint": {"global": {"distinct-count": 4}},
+   "table": {"id": 10, "name": "orders", "schema": null}},
+  {"id": 33, "name": "shipped_on", "base_type": "type/Date", "has_field_values": "none",
+   "table": {"id": 11, "name": "order items", "schema": null}},
+  {"id": 34, "name": "region", "base_type": "type/Text", "has_field_values": "list",
+   "table": {"id": 10, "name": "orders", "schema": null}}
+]

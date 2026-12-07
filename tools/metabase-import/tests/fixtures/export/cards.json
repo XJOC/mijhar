@@ -40,5 +40,35 @@
      {"lib/type": "mbql.stage/native",
       "native": "SELECT status, COUNT(*) AS n FROM orders WHERE total > {{min}} GROUP BY status",
       "template-tags": {"min": {"name": "min", "display-name": "Minimum", "type": "number"}}}]},
-   "result_metadata": [{"name": "n", "fingerprint": {"type": {"type/Number": {"min": 1, "max": 7020}}}}]}
+   "result_metadata": [{"name": "n", "fingerprint": {"type": {"type/Number": {"min": 1, "max": 7020}}}}]},
+  {"id": 10, "name": "Orders by day", "display": "line", "database_id": 2, "collection_id": 5,
+   "visualization_settings": {"graph.dimensions": ["day"], "graph.metrics": ["orders"]},
+   "dataset_query": {"type": "native", "database": 2, "native": {
+     "query": "SELECT DATE(created_at) AS day, COUNT(*) AS orders FROM orders WHERE {{created}} AND {{status}} GROUP BY day",
+     "template-tags": {
+       "created": {"id": "tag-10a", "name": "created", "display-name": "Created", "type": "dimension",
+                   "widget-type": "date/range", "default": "past30days",
+                   "dimension": ["field", 31, null]},
+       "status": {"id": "tag-10b", "name": "status", "display-name": "Status", "type": "dimension",
+                  "widget-type": "string/=", "default": ["vip-customer-9431"],
+                  "dimension": ["field", 32, null]}}}}},
+  {"id": 11, "name": "Revenue in range", "display": "scalar", "database_id": 2, "collection_id": 5,
+   "visualization_settings": {"scalar.field": "revenue"},
+   "dataset_query": {"lib/type": "mbql/query", "database": 2, "stages": [
+     {"lib/type": "mbql.stage/native",
+      "native": "SELECT SUM(total) AS revenue FROM orders WHERE {{created}} -- {{created}} comes from the dashboard",
+      "template-tags": {"created": {"id": "tag-11a", "name": "created", "display-name": "Created",
+        "type": "dimension", "widget-type": "date/range",
+        "dimension": ["field", {"base-type": "type/DateTimeWithLocalTZ", "lib/uuid": "u-11"}, 31]}}}]}},
+  {"id": 12, "name": "Items shipped in a month", "display": "scalar", "database_id": 2, "collection_id": 5,
+   "visualization_settings": {"scalar.field": "items"},
+   "dataset_query": {"type": "native", "database": 2, "native": {
+     "query": "SELECT COUNT(*) AS items FROM `order items` WHERE {{month}}",
+     "template-tags": {"month": {"name": "month", "display-name": "Month", "type": "dimension",
+                                 "widget-type": "date/month-year", "dimension": ["field", 33, null]}}}}},
+  {"id": 13, "name": "Orders by region", "display": "table", "database_id": 2, "collection_id": 5,
+   "dataset_query": {"type": "native", "database": 2, "native": {
+     "query": "SELECT region, COUNT(*) AS n FROM orders WHERE {{region}} GROUP BY region",
+     "template-tags": {"region": {"name": "region", "display-name": "Region", "type": "dimension",
+                                  "widget-type": "category", "dimension": ["field", 34, null]}}}}}
 ]
