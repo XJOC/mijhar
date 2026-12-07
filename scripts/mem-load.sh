@@ -81,10 +81,10 @@ prepare() {
     \"filters\":[{\"name\":\"n\",\"label\":\"n\",\"kind\":\"number\",\"multiple\":false,\"allowed_values\":[]}]}")
   {
     echo "TOKEN=$TOKEN"
-    echo "W_CACHED=$(widget cached 'SELECT id, label FROM big WHERE id <= 20')"
+    echo "W_CACHED=$(widget cached 'SELECT id, label, amount FROM big WHERE id <= 20')"
     echo "W_SMALL=$(widget small 'SELECT COUNT(*) AS c, SUM(id) AS s FROM big WHERE id <= {{n}}')"
-    echo "W_NEAR=$(widget near 'SELECT id, label FROM big WHERE id <= {{n}}')"
-    echo "W_BIG=$(widget big 'SELECT id, label FROM big')"
+    echo "W_NEAR=$(widget near 'SELECT id, label, amount FROM big WHERE id <= {{n}}')"
+    echo "W_BIG=$(widget big 'SELECT id, label, amount FROM big')"
     echo "W_GUARD=$(widget guard 'DELETE FROM big WHERE id = 0')"
   } >"$STATE"
 
