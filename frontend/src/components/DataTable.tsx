@@ -2,7 +2,7 @@ import { useMemo, useRef, useState, type ReactNode, type Ref, type UIEvent } fro
 
 import type { Cell, QueryResult } from '../api/types';
 import { formatNumber, isNumericCell } from '../features/dashboards/charts/format';
-import { t } from '../i18n';
+import { t, type MessageKey } from '../i18n';
 import { rowWindow, type Viewport } from './DataTableWindow';
 import { EmptyState } from './EmptyState';
 
@@ -21,6 +21,8 @@ interface DataTableProps {
   onSort?: (column: string) => void;
   /** Draws a cell in place of the plain text, such as a link to a related row. */
   renderCell?: (column: string, cell: Cell) => ReactNode;
+  /** Shown under the header when there are no rows. */
+  emptyMessage?: MessageKey;
 }
 
 export interface ColumnSort {
@@ -120,14 +122,40 @@ function TableHead({ columns, rowRef, sorting }: TableHeadProps) {
   );
 }
 
+interface EmptyTableProps {
+  columns: string[];
+  width: string;
+  sorting: SortProps | null;
+  message: MessageKey;
+}
+
+/** The header stays when there are columns, so a search with no match keeps its sort in view and undoable. */
+function EmptyTable({ columns, width, sorting, message }: EmptyTableProps) {
+  if (columns.length === 0) {
+    return <EmptyState message={t(message)} />;
+  }
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="overflow-auto rounded border border-border bg-surface-raised">
+        <table className="min-w-full table-fixed border-separate border-spacing-0 text-sm" style={{ width }}>
+          <TableHead columns={columns} rowRef={null} sorting={sorting} />
+        </table>
+      </div>
+      <EmptyState message={t(message)} />
+    </div>
+  );
+}
+
 /** A query result as a table that draws only the rows in view, so 5,000 rows cost what 30 do. */
-export function DataTable({ result, sort = null, onSort, renderCell }: DataTableProps) {
+export function DataTable({ result, sort = null, onSort, renderCell, emptyMessage = 'result.empty' }: DataTableProps) {
   const headRef = useRef<HTMLTableRowElement>(null);
   const [viewport, setViewport] = useState(FIRST_GUESS);
   const numeric = useMemo(() => numericColumns(result), [result]);
+  const sorting = onSort === undefined ? null : { sort, onSort };
+  const tableWidth = `calc(var(--spacing) * ${COLUMN_SPACING * result.columns.length})`;
 
   if (result.rows.length === 0) {
-    return <EmptyState message={t('result.empty')} />;
+    return <EmptyTable columns={result.columns} width={tableWidth} sorting={sorting} message={emptyMessage} />;
   }
 
   // Header cells have the same classes as body cells, so the header row gives
@@ -139,7 +167,6 @@ export function DataTable({ result, sort = null, onSort, renderCell }: DataTable
   }
 
   const visible = rowWindow(viewport, result.rows.length, OVERSCAN_ROWS);
-  const tableWidth = `calc(var(--spacing) * ${COLUMN_SPACING * result.columns.length})`;
 
   return (
     <div className="flex flex-col gap-2">
@@ -148,11 +175,7 @@ export function DataTable({ result, sort = null, onSort, renderCell }: DataTable
           className="min-w-full table-fixed border-separate border-spacing-0 text-sm tabular-nums"
           style={{ width: tableWidth }}
         >
-          <TableHead
-            columns={result.columns}
-            rowRef={headRef}
-            sorting={onSort === undefined ? null : { sort, onSort }}
-          />
+          <TableHead columns={result.columns} rowRef={headRef} sorting={sorting} />
           <tbody>
             {visible.before > 0 && <tr aria-hidden="true" style={{ height: visible.before }} />}
             {result.rows.slice(visible.first, visible.last).map((row, offset) => (
