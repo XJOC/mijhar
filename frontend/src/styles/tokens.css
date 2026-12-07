@@ -16,7 +16,7 @@
   --drop-shadow-*: initial;
 
   --font-ui: Alyamama, 'IBM Plex Sans Arabic', system-ui, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --font-mono: 'JetBrains Mono', 'Alyamama Mono Fallback', ui-monospace, monospace;
 
   /* UI sizes carry the face's optical factor; monospace sizes never do. */
   --text-headline: calc(22px * var(--fs));
@@ -161,6 +161,22 @@
   font-style: normal;
   font-weight: 400 700;
   font-display: swap;
+  src: url('../assets/fonts/alyamama-arabic.woff2') format('woff2');
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC, U+102E0-102FB, U+10E60-10E7E, U+10EC2-10EFF, U+1EE00-1EEFF;
+}
+
+/*
+ * JetBrains Mono has no Arabic, so an Arabic alias or string inside mono text
+ * would fall to the system's monospace face (DESIGN.md, Figures). This is the same
+ * Alyamama file under its own name: mono sizes skip the --fs factor, and
+ * size-adjust gives that factor back so the Arabic matches the interface text.
+ */
+@font-face {
+  font-family: 'Alyamama Mono Fallback';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  size-adjust: 110%;
   src: url('../assets/fonts/alyamama-arabic.woff2') format('woff2');
   unicode-range: U+0600-06FF, U+0750-077F, U+0870-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC, U+102E0-102FB, U+10E60-10E7E, U+10EC2-10EFF, U+1EE00-1EEFF;
 }
