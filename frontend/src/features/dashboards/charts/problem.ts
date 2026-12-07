@@ -11,7 +11,7 @@ export type ChartProblem =
 export function problemMessage(problem: ChartProblem): MessageKey {
   switch (problem.kind) {
     case 'empty':
-      return 'chart.empty';
+      return 'result.empty';
     case 'no_axis':
       return 'chart.no_axis';
     case 'missing_column':
