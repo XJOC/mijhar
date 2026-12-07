@@ -34,7 +34,8 @@ export function WidgetEditor({ dashboard, widget, projectId }: WidgetEditorProps
       widget === null
         ? apiSend<Widget>('POST', '/admin/widgets', toNewWidget(dashboard.id, body, dashboard.widgets))
         : apiSend<Widget>('PUT', `/admin/widgets/${String(widget.id)}`, toWidgetBody(widget, body)),
-    [dashboardQueryKey(dashboard.id), WORKSPACE_TREE_KEY],
+    // The viewer's cached runs of this widget (widgetRunKey) would show the old SQL's answer.
+    [dashboardQueryKey(dashboard.id), WORKSPACE_TREE_KEY, ...(widget === null ? [] : [['widgets', widget.id]])],
   );
 
   function submit() {
