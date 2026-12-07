@@ -32,7 +32,7 @@ function TableList({ projectId, tables }: { projectId: number; tables: SchemaTab
               <th scope="col" className="border-b border-border px-3 py-2 text-start font-semibold">
                 {t('explorer.table')}
               </th>
-              <th scope="col" className="border-b border-border px-3 py-2 text-start font-semibold">
+              <th scope="col" className="w-px whitespace-nowrap border-b border-border px-3 py-2 text-start font-semibold">
                 {t('explorer.approx_rows')}
               </th>
             </tr>
@@ -48,7 +48,7 @@ function TableList({ projectId, tables }: { projectId: number; tables: SchemaTab
                     {table.name}
                   </Link>
                 </td>
-                <td className="border-b border-border px-3 py-2">
+                <td className="whitespace-nowrap border-b border-border px-3 py-2">
                   <ApproxRows rows={table.approx_rows} />
                 </td>
               </tr>
