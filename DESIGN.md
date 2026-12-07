@@ -422,6 +422,7 @@ A 22px outlined tag (strong-seam border, 4px radius, 8px inline padding, label-s
 
 ### Card editor
 The owner approved this screen in `docs/design/editor-comp.html`. It is a workbench, not a long form.
+- **Focus:** above 760px the screen has no tree column, so the workbench takes the full width beside nothing but the top bar; the breadcrumb is the way back. On phones the menu button still opens the tree drawer.
 - **Header:** a breadcrumb back to the dashboard. The card title is an inline-editable 22px headline, with a dashed seam underline on hover and an accent underline on focus. At inline-end sit the status note, "إلغاء", and "حفظ البطاقة".
 - **Settings column:** 320px on the panel at inline-start, 280px at 1240px and below. Seams separate its groups, and each group has a 13px ink-2 heading:
   - *نوع العرض:* a 3 by 2 grid of 50px tiles, each a drawn icon over its label. The selected tile takes the accent wash and an inset accent ring.
