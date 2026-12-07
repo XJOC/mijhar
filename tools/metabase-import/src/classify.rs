@@ -52,8 +52,9 @@ pub(crate) struct CardVariable {
 }
 
 /// A card that passed every check.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug)]
 pub(crate) struct NativeCard<'a> {
+    pub(crate) card: &'a Card,
     pub(crate) sql: &'a str,
     pub(crate) variables: Vec<CardVariable>,
     pub(crate) target: &'a Target,
@@ -69,6 +70,7 @@ pub(crate) fn classify<'a>(card: &'a Card, targets: &'a Targets) -> Result<Nativ
         .ok_or(Skip::UnmappedDatabase(database))?;
     check_sql(sql, &variables, &target.db_name)?;
     Ok(NativeCard {
+        card,
         sql,
         variables,
         target,

@@ -63,12 +63,8 @@ pub(crate) fn sort_by_grid(dashboard: &Dashboard, cards: &mut [(&DashCard, Nativ
     cards.sort_by_key(|(c, _)| (tab_position(c), c.row, c.col));
 }
 
-pub(crate) fn widget(
-    card: &Card,
-    dashcard: &DashCard,
-    native: &NativeCard<'_>,
-    position: i64,
-) -> WidgetInput {
+pub(crate) fn widget(dashcard: &DashCard, native: &NativeCard<'_>, position: i64) -> WidgetInput {
+    let card = native.card;
     WidgetInput {
         title: card.name.clone(),
         chart_type: chart_type(&card.display).unwrap_or(ChartType::Table),
@@ -144,6 +140,8 @@ pub(crate) fn filters(dashboard: &Dashboard, cards: &[(&DashCard, NativeCard<'_>
 
 #[cfg(test)]
 mod tests {
+    use std::sync::LazyLock;
+
     use bi_store::json_fields::FilterKind;
     use serde_json::json;
 
@@ -167,8 +165,15 @@ mod tests {
         serde_json::from_value(value).unwrap()
     }
 
+    static BLANK: LazyLock<Card> = LazyLock::new(|| card("table", json!({})));
+
     fn native(variables: &[(&str, FilterKind)]) -> NativeCard<'static> {
+        native_for(&BLANK, variables)
+    }
+
+    fn native_for<'a>(card: &'a Card, variables: &[(&str, FilterKind)]) -> NativeCard<'a> {
         NativeCard {
+            card,
             sql: "SELECT 1",
             variables: variables
                 .iter()
@@ -208,7 +213,11 @@ mod tests {
     #[test]
     fn an_unknown_display_becomes_a_table_widget() {
         let funnel = card("funnel", json!({}));
-        let input = widget(&funnel, &dashcard(json!({"size_x": 12})), &native(&[]), 3);
+        let input = widget(
+            &dashcard(json!({"size_x": 12})),
+            &native_for(&funnel, &[]),
+            3,
+        );
         assert_eq!(input.chart_type, ChartType::Table);
         assert_eq!((input.position, input.width), (3, 2));
     }
