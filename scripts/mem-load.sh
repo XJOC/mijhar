@@ -60,7 +60,7 @@ create() {
 
 widget() {
   create widgets "{\"dashboard_id\":$DASHBOARD,\"title\":\"$1\",\"chart_type\":\"table\",
-    \"sql_query\":\"$2\",\"visual_config\":{\"x\":null,\"y\":[]},\"position\":0,\"width\":2}"
+    \"sql_query\":\"$2\",\"visual_config\":{\"x\":null,\"y\":[]},\"position\":0,\"width\":2,\"height\":2}"
 }
 
 prepare() {
@@ -77,7 +77,7 @@ prepare() {
     "env_url_key":"MEM_DB_URL","db_name":"memdb","max_connections":4,
     "max_rows":1000000,"max_bytes":8388608,"query_timeout_ms":30000,"is_active":true}')
   folder=$(create folders "{\"project_id\":$project,\"name\":\"mem\",\"sort_order\":0}")
-  DASHBOARD=$(create dashboards "{\"folder_id\":$folder,\"title\":\"mem\",\"description\":\"\",
+  DASHBOARD=$(create dashboards "{\"folder_id\":$folder,\"title\":\"mem\",\"description\":\"\",\"layout\":\"seamed\",
     \"filters\":[{\"name\":\"n\",\"label\":\"n\",\"kind\":\"number\",\"multiple\":false,\"allowed_values\":[]}]}")
   {
     echo "TOKEN=$TOKEN"
