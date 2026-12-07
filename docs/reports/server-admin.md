@@ -2,7 +2,10 @@
 
 الشرائح الست اكتملت، كل شريحة في commit. الأشكال كلها مكتوبة في القسم 8 من `PROJECT_PLAN.md` قبل الكود.
 
-**لم يُدمج المسار في `main` بعد:** بعد آخر `git merge main` وصل فحص `error-codes` من مسار `web-errors`. يفشل `scripts/check-rules.sh` بسبب رمزين بلا مفتاح في `frontend/src/i18n/ar.json`: `invalid_input` (ملف المسار يفرضه) و`project_permission_required`. ملف المسار يمنع لمس `frontend`، فتوقفت قبل الدمج حسب و-3.
+**لم يُدمج المسار في `main` بعد، و`main` نفسه مكسور:**
+* بعد آخر `git merge main` وصل فحص `error-codes`، ففشل بسبب رمزين بلا ترجمة: `invalid_input` و`project_permission_required`. بموافقة المالك أضفت سطريهما في `frontend/src/i18n/ar.json`، وهو استثناء من حدود المسار، فنجح `check-rules`.
+* بعدها فشل `npm run typecheck`، وهو يفشل على `main` نفسه: `src/api/queryClient.ts` و`src/features/auth/LogoutButton.tsx` يستوردان `src/api/session.ts`، والملف لم يدخل git. هو موجود غير متتبَّع (`??`) في `../mijhar-wt/web-errors`، ودخل `main` من commit `d8926d5` بدونه. لم ألمسه لأنه ملف مسار آخر.
+* الدمج ينتظر وصول `session.ts` إلى `main`. بعدها: `git merge main`، ثم `just check`، ثم `merge --ff-only`.
 
 ## المسارات المبنية (تحت `/api/v1`)
 
@@ -21,6 +24,7 @@
 
 ## الملفات
 * `PROJECT_PLAN.md`: أشكال الطلب والرد في فقرة "أشكال مشتركة" بالقسم 8 فقط.
+* `frontend/src/i18n/ar.json`: مفتاحا `errors.invalid_input` و`errors.project_permission_required` فقط، بموافقة المالك.
 * `crates/bi-store/src/repos/projects.rs`: أضفت `projects::get` بالمعرّف (بعد أن سمح ملف المسار بذلك).
 * `crates/bi-store/src/repos/folders.rs`: أضفت `folders::get` بالمعرّف.
 * `crates/bi-store/tests/projects_folders.rs`: اختبار للدالتين، ومنه حالة `NotFound`.
@@ -54,7 +58,7 @@
 أكبر ملف كود هو `routes/admin/projects.rs`، وجزؤه غير الاختباري تحت 200 سطر.
 
 ## افتراضات وأسئلة مفتوحة
-1. **رمزان بلا ترجمة، وهما يمنعان الدمج:** `invalid_input` و`project_permission_required`. أقترح إضافة سطرين في `ar.json`: "بعض الحقول غير صحيحة، راجعها وأعد المحاولة"، و"امنح المستخدم صلاحية على المشروع أولاً، ثم على المجلد". الرموز الأخرى (`conflict` و`not_found` و`source_kind_unsupported`) مترجمة في `main`.
+1. **ترجمة الرمزين أُضيفت بموافقة المالك:** "بعض الحقول غير صحيحة، راجعها وأعد المحاولة"، و"امنح المستخدم صلاحية على المشروع أولاً، ثم على المجلد". الرموز الأخرى (`conflict` و`not_found` و`source_kind_unsupported`) مترجمة أصلاً في `main`.
 2. **لا `DELETE` للمستخدم:** `bi-store` لا يحذف المستخدمين، والتعطيل بـ`is_active` يسقط جلساته فوراً. ولا مسار لفك ربط OIDC بعد ("لا يُعاد ربطه إلا من المدير" في القسم 7): يحتاج دالة في `bi-store` ومساراً، ولم يطلبه ملف المسار.
 3. **`PUT /admin/users/{id}`:** يغيّر `role` و`is_active` فقط، لأن `users::update` لا يغيّر الاسم.
 4. **النقل غير مدعوم:** المجلد لا ينتقل بين المشاريع، ولا اللوحة بين المجلدات، ولا البطاقة بين اللوحات، لأن دوال `update` في `bi-store` لا تنقل. لذلك لا يحمل جسم `PUT` الحقل الأب.
