@@ -73,7 +73,7 @@ async fn unknown_field_in_stored_json_is_an_error() {
         .unwrap();
 
     let err = dashboards::get(&pool, created.id).await.unwrap_err();
-    assert!(matches!(err, StoreError::Json(_)));
+    assert!(matches!(err, StoreError::Database(sqlx::Error::Decode(_))));
     assert_eq!(err.code(), "internal");
 }
 
@@ -89,8 +89,8 @@ async fn duplicate_filter_name_is_rejected() {
     let err = dashboards::create(&pool, folder, &input("D", twice.clone()))
         .await
         .unwrap_err();
-    assert!(matches!(err, StoreError::Invalid));
-    assert_eq!(err.code(), "invalid_input");
+    assert!(matches!(err, StoreError::Conflict));
+    assert_eq!(err.code(), "conflict");
     assert!(dashboards::list(&pool, folder).await.unwrap().is_empty());
 
     let created = dashboards::create(&pool, folder, &input("D", vec![]))
@@ -99,7 +99,7 @@ async fn duplicate_filter_name_is_rejected() {
     let err = dashboards::update(&pool, created.id, &input("D", twice))
         .await
         .unwrap_err();
-    assert!(matches!(err, StoreError::Invalid));
+    assert!(matches!(err, StoreError::Conflict));
 }
 
 #[tokio::test]

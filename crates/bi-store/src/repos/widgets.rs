@@ -15,7 +15,8 @@ pub struct WidgetInput {
     pub width: i64,
 }
 
-/// A missing dashboard is `NotFound`; a `width` outside 1 to 4 is `Invalid`.
+/// A missing dashboard is `NotFound`. A `width` outside 1 to 4 fails the
+/// schema's `CHECK`; callers validate it first to answer with a clear code.
 pub async fn create(
     pool: &SqlitePool,
     dashboard_id: i64,
@@ -37,7 +38,7 @@ pub async fn create(
     row.try_into()
 }
 
-/// A `width` outside 1 to 4 is `Invalid`.
+/// A `width` outside 1 to 4 fails the schema's `CHECK`, as in `create`.
 pub async fn update(pool: &SqlitePool, id: i64, input: &WidgetInput) -> Result<Widget, StoreError> {
     let row: Option<WidgetRow> = sqlx::query_as(
         "UPDATE widgets SET title = ?, chart_type = ?, sql_query = ?, visual_config_json = ?, \

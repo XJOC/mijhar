@@ -14,7 +14,7 @@ pub struct DashboardInput {
     pub filters: Vec<DashboardFilter>,
 }
 
-/// A missing folder is `NotFound`; a repeated filter name is `Invalid`.
+/// A missing folder is `NotFound`; a repeated filter name is `Conflict`.
 pub async fn create(
     pool: &SqlitePool,
     folder_id: i64,
@@ -34,7 +34,7 @@ pub async fn create(
     row.try_into()
 }
 
-/// A repeated filter name is `Invalid`.
+/// A repeated filter name is `Conflict`.
 pub async fn update(
     pool: &SqlitePool,
     id: i64,
@@ -90,7 +90,7 @@ pub async fn delete(pool: &SqlitePool, id: i64) -> Result<(), StoreError> {
 fn filters_json(filters: &[DashboardFilter]) -> Result<String, StoreError> {
     let mut names = HashSet::new();
     if !filters.iter().all(|f| names.insert(f.name.as_str())) {
-        return Err(StoreError::Invalid);
+        return Err(StoreError::Conflict);
     }
     json_fields::encode(&filters)
 }

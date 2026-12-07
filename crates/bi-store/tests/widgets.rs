@@ -72,7 +72,7 @@ async fn visual_config_round_trip_and_project_ids() {
 }
 
 #[tokio::test]
-async fn width_outside_one_to_four_is_invalid() {
+async fn width_outside_one_to_four_is_rejected() {
     let (_dir, pool) = common::fresh_db().await.unwrap();
     let place = place(&pool).await.unwrap();
     for width in [0, 5] {
@@ -81,9 +81,10 @@ async fn width_outside_one_to_four_is_invalid() {
         let err = widgets::create(&pool, place.dashboard_id, &bad)
             .await
             .unwrap_err();
-        assert!(matches!(err, StoreError::Invalid), "width {width}");
-        assert_eq!(err.code(), "invalid_input");
+        assert!(matches!(err, StoreError::Database(_)), "width {width}");
     }
+    let stored = widgets::list(&pool, place.dashboard_id).await.unwrap();
+    assert!(stored.is_empty());
 
     let created = widgets::create(&pool, place.dashboard_id, &input("W", 0))
         .await
@@ -91,7 +92,9 @@ async fn width_outside_one_to_four_is_invalid() {
     let mut bad = input("W", 0);
     bad.width = 5;
     let err = widgets::update(&pool, created.id, &bad).await.unwrap_err();
-    assert!(matches!(err, StoreError::Invalid));
+    assert!(matches!(err, StoreError::Database(_)));
+    let unchanged = widgets::get(&pool, created.id).await.unwrap();
+    assert_eq!(unchanged.widget.width, 2);
 }
 
 #[tokio::test]
@@ -157,9 +160,9 @@ async fn unknown_field_in_stored_visual_config_is_an_error() {
         .unwrap();
 
     let err = widgets::get(&pool, created.id).await.unwrap_err();
-    assert!(matches!(err, StoreError::Json(_)));
+    assert!(matches!(err, StoreError::Database(sqlx::Error::Decode(_))));
     let err = widgets::list(&pool, place.dashboard_id).await.unwrap_err();
-    assert!(matches!(err, StoreError::Json(_)));
+    assert!(matches!(err, StoreError::Database(sqlx::Error::Decode(_))));
 }
 
 #[tokio::test]

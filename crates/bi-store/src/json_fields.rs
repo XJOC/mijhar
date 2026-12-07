@@ -35,10 +35,13 @@ pub struct VisualConfig {
     pub y: Vec<String>,
 }
 
+// Reported the way sqlx reports its own `Json<T>` columns, so a mismatch is
+// an internal error and never the caller's fault.
 pub(crate) fn encode<T: Serialize>(value: &T) -> Result<String, StoreError> {
-    serde_json::to_string(value).map_err(StoreError::Json)
+    serde_json::to_string(value)
+        .map_err(|err| StoreError::Database(sqlx::Error::Encode(err.into())))
 }
 
 pub(crate) fn decode<T: DeserializeOwned>(text: &str) -> Result<T, StoreError> {
-    serde_json::from_str(text).map_err(StoreError::Json)
+    serde_json::from_str(text).map_err(|err| StoreError::Database(sqlx::Error::Decode(err.into())))
 }
