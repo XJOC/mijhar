@@ -115,6 +115,7 @@ const editorTheme = EditorView.theme({
   '&.cm-focused': { outline: '2px solid var(--color-accent)', outlineOffset: '2px' },
   '.cm-scroller': {
     fontFamily: 'var(--font-mono)',
+    fontVariantLigatures: 'none',
     fontSize: 'var(--text-code)',
     lineHeight: 'var(--text-code--line-height)',
     maxHeight: '28rem',

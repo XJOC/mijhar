@@ -53,6 +53,16 @@
 
   --ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
 
+  /* The inspector's content swap: a fade with a 6px rise. */
+  --animate-swap: swap 200ms var(--ease-standard);
+
+  @keyframes swap {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+  }
+
   /*
    * DESIGN.md's two layout steps, used as `max-sheet:` (1240px and below:
    * the inspector becomes a bottom sheet) and `max-phone:` (760px and below:
@@ -218,8 +228,10 @@
     text-decoration-thickness: 1px;
   }
 
+  /* No ligatures: SQL must show ">=" as typed, not as one sign. */
   .font-mono {
     font-feature-settings: 'tnum' 1;
+    font-variant-ligatures: none;
   }
 
   @media (prefers-reduced-motion: reduce) {

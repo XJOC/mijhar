@@ -21,10 +21,10 @@ export function BarList({ data }: { data: ChartData }) {
               <span className="max-w-40 truncate" title={label}>
                 {label}
               </span>
-              <span className="flex items-center gap-2">
+              <span className="flex min-w-0 items-center gap-2">
                 <span
                   aria-hidden="true"
-                  className="h-4 shrink-0 rounded-e-[3px] bg-accent"
+                  className="h-4 min-w-0 rounded-e-[3px] bg-accent"
                   style={{ width: `${width.toFixed(1)}%` }}
                 />
                 <span dir="ltr" className="font-mono text-figure whitespace-nowrap text-ink-2">

@@ -38,8 +38,8 @@ export function ConfirmAction({
     );
   }
   return (
-    <div role="group" className="flex flex-wrap items-center gap-2 rounded border border-down p-2">
-      <span className="text-control">{question}</span>
+    <div role="group" className="flex flex-wrap items-center gap-2 rounded-md border border-down-line p-2">
+      <span className="text-control text-ink">{question}</span>
       <Button variant="danger" disabled={pending} onClick={onConfirm}>
         {confirmLabel}
       </Button>
