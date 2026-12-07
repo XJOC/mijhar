@@ -4,8 +4,10 @@
 mod classify;
 mod convert;
 mod export;
+mod field_filter;
 mod plan;
 mod report;
+mod sql_scan;
 mod store;
 mod tags;
 

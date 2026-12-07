@@ -1,6 +1,7 @@
 //! Decides whether one Metabase card can become a mijhar widget, and why not
 //! when it cannot.
 
+use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap};
 
 use bi_engine::template::{self, VarKind, Variable};
@@ -8,6 +9,7 @@ use bi_engine::{EngineError, guard};
 use bi_store::json_fields::FilterKind;
 
 use crate::export::{Card, DatasetQuery};
+use crate::field_filter::{self, FieldFilterSkip};
 use crate::tags::Tag;
 
 /// The mijhar project a Metabase database is mapped to with `--map`.
@@ -28,7 +30,8 @@ pub(crate) enum Skip {
     GuiQuestion,
     /// Neither `dataset_query` shape this tool knows.
     Unrecognized,
-    FieldFilter,
+    /// A Field Filter that could not be rewritten.
+    FieldFilter(FieldFilterSkip),
     Snippet,
     /// `{{#12}}`: the SQL of another question.
     CardReference,
@@ -52,30 +55,55 @@ pub(crate) struct CardVariable {
     pub(crate) name: String,
     pub(crate) kind: FilterKind,
     pub(crate) label: String,
+    /// Takes a list of values: `IN ({{name}})` from a text Field Filter.
+    pub(crate) multiple: bool,
+    /// The Metabase tag a dashboard filter maps; a date range Field Filter
+    /// becomes two variables with one tag.
+    pub(crate) tag: String,
+    /// Added after the filter's label, so the two ends of a range differ.
+    pub(crate) label_suffix: &'static str,
+}
+
+impl CardVariable {
+    /// A variable that is its own Metabase tag, as a plain SQL variable is.
+    pub(crate) fn plain(name: &str, kind: FilterKind, label: String) -> Self {
+        CardVariable {
+            name: name.to_owned(),
+            kind,
+            label,
+            multiple: false,
+            tag: name.to_owned(),
+            label_suffix: "",
+        }
+    }
 }
 
 /// A card that passed every check.
 #[derive(Debug)]
 pub(crate) struct NativeCard<'a> {
     pub(crate) card: &'a Card,
-    pub(crate) sql: &'a str,
+    /// Owned only when Field Filters were rewritten into it.
+    pub(crate) sql: Cow<'a, str>,
     pub(crate) variables: Vec<CardVariable>,
+    /// How many Field Filters were rewritten.
+    pub(crate) field_filters: usize,
     pub(crate) target: &'a Target,
 }
 
 pub(crate) fn classify<'a>(card: &'a Card, targets: &'a Targets) -> Result<NativeCard<'a>, Skip> {
     let query = card.dataset_query.as_ref().ok_or(Skip::Unrecognized)?;
     let (sql, tags) = native(query)?;
-    let variables = variables(tags)?;
+    let rewritten = field_filter::rewrite(sql, tags)?;
     let database = card.database_id.or(query.database);
     let target = database
         .and_then(|id| targets.get(&id))
         .ok_or(Skip::UnmappedDatabase(database))?;
-    check_sql(sql, &variables, &target.db_name)?;
+    check_sql(&rewritten.sql, &rewritten.variables, &target.db_name)?;
     Ok(NativeCard {
         card,
-        sql,
-        variables,
+        sql: rewritten.sql,
+        variables: rewritten.variables,
+        field_filters: rewritten.field_filters,
         target,
     })
 }
@@ -108,45 +136,42 @@ fn native(query: &DatasetQuery) -> Result<(&str, &BTreeMap<String, Tag>), Skip> 
     }
 }
 
-fn variables(tags: &BTreeMap<String, Tag>) -> Result<Vec<CardVariable>, Skip> {
-    tags.iter()
-        .map(|(name, tag)| {
-            let kind = match tag.kind.as_str() {
-                "text" => FilterKind::Text,
-                "number" => FilterKind::Number,
-                "date" => FilterKind::Date,
-                "dimension" => return Err(Skip::FieldFilter),
-                "snippet" => return Err(Skip::Snippet),
-                "card" => return Err(Skip::CardReference),
-                other => return Err(Skip::UnsupportedVariable(other.to_owned())),
-            };
-            Ok(CardVariable {
-                name: name.clone(),
-                kind,
-                label: tag.display_name.clone().unwrap_or_else(|| name.clone()),
-            })
-        })
-        .collect()
+/// A tag other than a Field Filter, which `field_filter` handles.
+pub(crate) fn variable(name: &str, tag: &Tag) -> Result<CardVariable, Skip> {
+    let kind = match tag.kind.as_str() {
+        "text" => FilterKind::Text,
+        "number" => FilterKind::Number,
+        "date" => FilterKind::Date,
+        "snippet" => return Err(Skip::Snippet),
+        "card" => return Err(Skip::CardReference),
+        other => return Err(Skip::UnsupportedVariable(other.to_owned())),
+    };
+    Ok(CardVariable::plain(name, kind, label(name, tag)))
 }
 
-/// Renders with a sample value for every variable, so optional blocks stay
-/// in and the guard sees the largest form of the SQL.
+pub(crate) fn label(name: &str, tag: &Tag) -> String {
+    tag.display_name.clone().unwrap_or_else(|| name.to_owned())
+}
+
+/// Renders with a sample value for every variable, and two for a list, so
+/// optional blocks stay in and the guard sees the largest form of the SQL.
 fn check_sql(sql: &str, variables: &[CardVariable], db_name: &str) -> Result<(), Skip> {
-    let text = ["x".to_owned()];
+    let text = ["x".to_owned(), "y".to_owned()];
     let number = ["1".to_owned()];
     let date = ["2024-01-01".to_owned()];
     let vars: Vec<Variable<'_>> = variables
         .iter()
         .map(|v| {
             let (kind, values) = match v.kind {
-                FilterKind::Text => (VarKind::Text, &text),
-                FilterKind::Number => (VarKind::Number, &number),
-                FilterKind::Date => (VarKind::Date, &date),
+                FilterKind::Text if v.multiple => (VarKind::Text, &text[..]),
+                FilterKind::Text => (VarKind::Text, &text[..1]),
+                FilterKind::Number => (VarKind::Number, &number[..]),
+                FilterKind::Date => (VarKind::Date, &date[..]),
             };
             Variable {
                 name: &v.name,
                 kind,
-                multiple: false,
+                multiple: v.multiple,
                 values,
             }
         })
@@ -210,7 +235,8 @@ mod tests {
 
     #[test]
     fn field_filters_snippets_and_card_references_do_not_move() {
-        assert_eq!(outcome("field_filter.json"), Err(Skip::FieldFilter));
+        let no_widget = Skip::FieldFilter(FieldFilterSkip::NoWidget);
+        assert_eq!(outcome("field_filter.json"), Err(no_widget));
         assert_eq!(outcome("snippet.json"), Err(Skip::Snippet));
         assert_eq!(outcome("card_reference.json"), Err(Skip::CardReference));
     }

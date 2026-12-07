@@ -87,7 +87,7 @@ pub(crate) fn widget(dashcard: &DashCard, native: &NativeCard<'_>, position: i64
     WidgetInput {
         title: card.name.clone(),
         chart_type: chart_type(&card.display).unwrap_or(ChartType::Table),
-        sql_query: native.sql.to_owned(),
+        sql_query: native.sql.to_string(),
         visual_config: visual_config(card),
         position,
         width: width(dashcard.size_x),
@@ -194,15 +194,12 @@ mod tests {
     fn native_for<'a>(card: &'a Card, variables: &[(&str, FilterKind)]) -> NativeCard<'a> {
         NativeCard {
             card,
-            sql: "SELECT 1",
+            sql: "SELECT 1".into(),
             variables: variables
                 .iter()
-                .map(|(name, kind)| CardVariable {
-                    name: (*name).to_owned(),
-                    kind: *kind,
-                    label: format!("{name} label"),
-                })
+                .map(|(name, kind)| CardVariable::plain(name, *kind, format!("{name} label")))
                 .collect(),
+            field_filters: 0,
             target: &SHOP,
         }
     }

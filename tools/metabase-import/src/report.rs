@@ -3,6 +3,7 @@
 use std::fmt::{self, Display, Formatter};
 
 use crate::classify::Skip;
+use crate::field_filter::FieldFilterSkip;
 use crate::plan::{DashboardSkip, Plan, PlannedDashboard};
 
 pub(crate) struct Report<'a> {
@@ -172,7 +173,7 @@ fn card_reason(reason: &Skip) -> String {
     match reason {
         Skip::GuiQuestion => "سؤال مبني بالواجهة، بلا SQL".to_owned(),
         Skip::Unrecognized => "شكل استعلام لا تعرفه الأداة".to_owned(),
-        Skip::FieldFilter => "يستعمل Field Filter".to_owned(),
+        Skip::FieldFilter(reason) => field_filter_reason(reason),
         Skip::Snippet => "يستعمل snippet".to_owned(),
         Skip::CardReference => "يشير إلى سؤال آخر".to_owned(),
         Skip::UnsupportedVariable(kind) => format!("متغير من نوع غير مدعوم: {kind}"),
@@ -187,6 +188,27 @@ fn card_reason(reason: &Skip) -> String {
         Skip::NoDashboard => "ليست في أي لوحة".to_owned(),
         Skip::MissingCard => "اللوحة تشير إليها، وليست في ملف البطاقات".to_owned(),
     }
+}
+
+fn field_filter_reason(reason: &FieldFilterSkip) -> String {
+    let detail = match reason {
+        FieldFilterSkip::Widget(widget) => format!("بأداة إدخال لا تُحوَّل: {widget}"),
+        FieldFilterSkip::NoWidget => {
+            "من تصدير قديم بلا widget-type: أعد التصدير بالسكربت الحالي".to_owned()
+        }
+        FieldFilterSkip::NamedColumn => "يذكر عموده بالاسم لا بالرقم، فلا يُعرف جدوله".to_owned(),
+        FieldFilterSkip::NoField => {
+            "عموده غائب عن fields.json: أعد التصدير بالسكربت الحالي".to_owned()
+        }
+        FieldFilterSkip::Backtick => "في اسم جدوله أو عموده علامة `".to_owned(),
+        FieldFilterSkip::InsideBlock => "داخل [[ ]]، ومِجهَر لا يقبل كتلة اختيارية داخل أخرى. \
+            احذف القوسين حوله في Metabase، فهو اختياري أصلاً، ثم أعد التصدير"
+            .to_owned(),
+        FieldFilterSkip::NameTaken(name) => {
+            format!("يصير المتغير {name}، وفي السؤال متغير بهذا الاسم")
+        }
+    };
+    format!("يستعمل Field Filter {detail}")
 }
 
 #[cfg(test)]

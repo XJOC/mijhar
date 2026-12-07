@@ -1,0 +1,270 @@
+//! What one Field Filter becomes: the condition that replaces its `{{tag}}`
+//! and the mijhar variables that condition uses. Metabase puts a Field
+//! Filter where a whole condition goes (`WHERE {{created}}`), so the
+//! replacement is one condition in parentheses: optional blocks that drop
+//! out when the filter is empty, leaving `1 = 1`.
+
+use bi_store::json_fields::FilterKind;
+
+use super::FieldFilterSkip;
+use crate::classify::CardVariable;
+use crate::tags::Column;
+
+/// The three widgets in use; any other is skipped.
+pub(super) enum Widget {
+    /// `date/range`: from one date to another, both days included.
+    Range,
+    /// `date/month-year`: the month of the date chosen.
+    Month,
+    /// `string/=`: one or more exact values.
+    Text,
+}
+
+/// One Field Filter ready to replace its `{{tag}}`.
+pub(super) struct Conversion<'t> {
+    pub(super) tag: &'t str,
+    widget: Widget,
+    /// `` `table`.`column` ``
+    column: String,
+}
+
+const FROM: &str = "from";
+const TO: &str = "to";
+
+impl<'t> Conversion<'t> {
+    /// Names the column by its real table, as Metabase does.
+    pub(super) fn new(
+        tag: &'t str,
+        widget: Widget,
+        column: &Column,
+    ) -> Result<Self, FieldFilterSkip> {
+        if column.table.contains('`') || column.name.contains('`') {
+            return Err(FieldFilterSkip::Backtick);
+        }
+        let column = format!("`{}`.`{}`", column.table, column.name);
+        Ok(Conversion {
+            tag,
+            widget,
+            column,
+        })
+    }
+
+    /// `label` is the Metabase tag's; a date range gets one variable per end.
+    pub(super) fn variables(&self, label: String) -> Vec<CardVariable> {
+        let variable = |name: String, kind, label_suffix| CardVariable {
+            tag: self.tag.to_owned(),
+            label_suffix,
+            ..CardVariable::plain(&name, kind, label.clone())
+        };
+        match self.widget {
+            Widget::Range => vec![
+                variable(self.range_end(FROM), FilterKind::Date, " (من)"),
+                variable(self.range_end(TO), FilterKind::Date, " (إلى)"),
+            ],
+            Widget::Month => vec![variable(self.tag.to_owned(), FilterKind::Date, "")],
+            Widget::Text => vec![CardVariable {
+                multiple: true,
+                ..variable(self.tag.to_owned(), FilterKind::Text, "")
+            }],
+        }
+    }
+
+    fn range_end(&self, end: &str) -> String {
+        format!("{}_{end}", self.tag)
+    }
+
+    /// What replaces `{{tag}}`. MySQL compares a `TIMESTAMP` column in the
+    /// session's time zone, like every other mijhar query.
+    pub(super) fn condition(&self) -> String {
+        let col = &self.column;
+        let condition = match self.widget {
+            Widget::Range => {
+                let (from, to) = (use_of(&self.range_end(FROM)), use_of(&self.range_end(TO)));
+                // `< to + 1 day` keeps the whole last day of a DATETIME column.
+                format!("[[AND {col} >= {from}]] [[AND {col} < {to} + INTERVAL 1 DAY]]")
+            }
+            Widget::Month => {
+                let start = format!("DATE_FORMAT({}, '%Y-%m-01')", use_of(self.tag));
+                format!("[[AND {col} >= {start} AND {col} < {start} + INTERVAL 1 MONTH]]")
+            }
+            Widget::Text => format!("[[AND {col} IN ({})]]", use_of(self.tag)),
+        };
+        format!("(1 = 1 {condition})")
+    }
+}
+
+fn use_of(name: &str) -> String {
+    ["{{", name, "}}"].concat()
+}
+
+#[cfg(test)]
+pub(super) mod tests {
+    use bi_engine::guard;
+    use bi_engine::template::{self, BindValue, VarKind, Variable};
+
+    use super::*;
+
+    /// Renders with `values` by variable name and the rest empty, as a
+    /// dashboard does, and checks the guard accepts the result.
+    pub(in crate::field_filter) fn run(
+        sql: &str,
+        variables: &[CardVariable],
+        values: &[(&str, &[&str])],
+    ) -> (String, Vec<BindValue>) {
+        let values: Vec<Vec<String>> = variables
+            .iter()
+            .map(|v| match values.iter().find(|(name, _)| *name == v.name) {
+                Some((_, given)) => given.iter().map(|s| (*s).to_owned()).collect(),
+                None => Vec::new(),
+            })
+            .collect();
+        let vars: Vec<Variable<'_>> = variables
+            .iter()
+            .zip(&values)
+            .map(|(v, values)| Variable {
+                name: &v.name,
+                kind: match v.kind {
+                    FilterKind::Text => VarKind::Text,
+                    FilterKind::Number => VarKind::Number,
+                    FilterKind::Date => VarKind::Date,
+                },
+                multiple: v.multiple,
+                values,
+            })
+            .collect();
+        let rendered = template::render(sql, &vars).unwrap();
+        guard::check(&rendered.sql, "shop").unwrap();
+        (rendered.sql, rendered.binds)
+    }
+
+    fn column(table: &str, name: &str) -> Column {
+        Column {
+            table: table.to_owned(),
+            name: name.to_owned(),
+        }
+    }
+
+    fn created(widget: Widget) -> Conversion<'static> {
+        Conversion::new("created", widget, &column("orders", "created_at")).unwrap()
+    }
+
+    /// The condition in a query, with its variables.
+    fn query(conversion: &Conversion<'_>) -> (String, Vec<CardVariable>) {
+        let sql = format!(
+            "SELECT COUNT(*) FROM orders WHERE {}",
+            conversion.condition()
+        );
+        (sql, conversion.variables("Created".to_owned()))
+    }
+
+    fn summary(v: &CardVariable) -> (&str, FilterKind, bool, &str, &str, &str) {
+        let (name, tag) = (v.name.as_str(), v.tag.as_str());
+        (
+            name,
+            v.kind,
+            v.multiple,
+            tag,
+            v.label.as_str(),
+            v.label_suffix,
+        )
+    }
+
+    fn date(s: &str) -> BindValue {
+        BindValue::Date(s.to_owned())
+    }
+
+    #[test]
+    fn a_date_range_becomes_two_optional_dates() {
+        let range = created(Widget::Range);
+        assert_eq!(
+            range.condition(),
+            "(1 = 1 [[AND `orders`.`created_at` >= {{created_from}}]] \
+             [[AND `orders`.`created_at` < {{created_to}} + INTERVAL 1 DAY]])"
+        );
+        let (sql, variables) = query(&range);
+        let summaries: Vec<_> = variables.iter().map(summary).collect();
+        let (date_kind, from, to) = (FilterKind::Date, " (من)", " (إلى)");
+        assert_eq!(
+            summaries,
+            [
+                ("created_from", date_kind, false, "created", "Created", from),
+                ("created_to", date_kind, false, "created", "Created", to),
+            ]
+        );
+
+        let both: [(&str, &[&str]); 2] = [
+            ("created_from", &["2024-01-01"]),
+            ("created_to", &["2024-01-31"]),
+        ];
+        let (out, binds) = run(&sql, &variables, &both);
+        let expected = "(1 = 1 AND `orders`.`created_at` >= ? \
+                        AND `orders`.`created_at` < ? + INTERVAL 1 DAY)";
+        assert!(out.ends_with(expected), "{out}");
+        assert_eq!(binds, [date("2024-01-01"), date("2024-01-31")]);
+        let (out, binds) = run(&sql, &variables, &[("created_to", &["2024-01-31"])]);
+        let expected = "(1 = 1  AND `orders`.`created_at` < ? + INTERVAL 1 DAY)";
+        assert!(out.ends_with(expected), "{out}");
+        assert_eq!(binds.len(), 1);
+        let (out, binds) = run(&sql, &variables, &[]);
+        assert!(out.ends_with("WHERE (1 = 1  )"), "{out}");
+        assert!(binds.is_empty());
+    }
+
+    #[test]
+    fn a_month_becomes_the_month_of_one_date() {
+        let month = created(Widget::Month);
+        let start = "DATE_FORMAT({{created}}, '%Y-%m-01')";
+        let expected = format!(
+            "(1 = 1 [[AND `orders`.`created_at` >= {start} \
+             AND `orders`.`created_at` < {start} + INTERVAL 1 MONTH]])"
+        );
+        assert_eq!(month.condition(), expected);
+        let (sql, variables) = query(&month);
+        let summaries: Vec<_> = variables.iter().map(summary).collect();
+        let expected = ("created", FilterKind::Date, false, "created", "Created", "");
+        assert_eq!(summaries, [expected]);
+
+        let (_, binds) = run(&sql, &variables, &[("created", &["2024-02-10"])]);
+        assert_eq!(binds, [date("2024-02-10"), date("2024-02-10")]);
+        assert!(run(&sql, &variables, &[]).0.ends_with("(1 = 1 )"));
+    }
+
+    #[test]
+    fn a_text_match_becomes_a_list() {
+        let status = Conversion::new("status", Widget::Text, &column("orders", "status")).unwrap();
+        assert_eq!(
+            status.condition(),
+            "(1 = 1 [[AND `orders`.`status` IN ({{status}})]])"
+        );
+        let (sql, variables) = query(&status);
+        let summaries: Vec<_> = variables.iter().map(summary).collect();
+        let expected = ("status", FilterKind::Text, true, "status", "Created", "");
+        assert_eq!(summaries, [expected]);
+
+        let (out, binds) = run(&sql, &variables, &[("status", &["paid", "sent"])]);
+        assert!(out.ends_with("IN (?, ?))"), "{out}");
+        assert_eq!(binds.len(), 2);
+    }
+
+    #[test]
+    fn a_table_name_with_a_space_is_quoted() {
+        let spaced = column("order items", "created at");
+        let range = Conversion::new("created", Widget::Range, &spaced).unwrap();
+        assert!(
+            range
+                .condition()
+                .contains("`order items`.`created at` >= {{created_from}}")
+        );
+        let sql = format!("SELECT 1 FROM `order items` WHERE {}", range.condition());
+        let variables = range.variables("Created".to_owned());
+        run(&sql, &variables, &[("created_from", &["2024-01-01"])]);
+    }
+
+    #[test]
+    fn a_backtick_in_a_name_is_refused() {
+        for (table, name) in [("ord`ers", "created_at"), ("orders", "created`at")] {
+            let result = Conversion::new("created", Widget::Range, &column(table, name));
+            assert!(matches!(result, Err(FieldFilterSkip::Backtick)));
+        }
+    }
+}
