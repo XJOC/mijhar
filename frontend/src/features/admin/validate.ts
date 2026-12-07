@@ -1,3 +1,6 @@
+import type { MessageKey } from '../../i18n';
+
+
 // The same checks the server makes (routes/admin/*.rs), run before sending so
 // a typing mistake is shown under its field instead of as one 422 for the form.
 
@@ -32,4 +35,11 @@ export function parsePositiveInt(text: string): number | null {
   }
   const value = Number(trimmed);
   return Number.isSafeInteger(value) && value > 0 ? value : null;
+}
+
+/** Per-field messages from a check that runs before sending; an empty object means the form may be sent. */
+export type FieldErrors<Field extends string> = Partial<Record<Field, MessageKey>>;
+
+export function hasErrors(errors: FieldErrors<string>): boolean {
+  return Object.keys(errors).length > 0;
 }

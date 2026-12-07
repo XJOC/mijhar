@@ -2,6 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
 
 import { EmptyState } from './components/EmptyState';
 import { AdminGuard } from './features/admin/AdminGuard';
+import { UsersPage } from './features/admin/users/UsersPage';
 import { AuthGuard } from './features/auth/AuthGuard';
 import { LoginPage } from './features/auth/LoginPage';
 import { DashboardPage } from './features/dashboards/DashboardPage';
@@ -19,6 +20,7 @@ export function App() {
           <Route path="projects/:id/tables" element={<TablesPage />} />
           <Route path="admin" element={<AdminGuard />}>
             <Route index element={<Navigate to="users" replace />} />
+            <Route path="users" element={<UsersPage />} />
           </Route>
           <Route path="*" element={<EmptyState message={t('page.not_found')} />} />
         </Route>

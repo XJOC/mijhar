@@ -1,0 +1,39 @@
+import { describe, expect, it } from 'vitest';
+
+import type { User } from '../../../api/types';
+import { EMPTY_NEW_USER, toNewUser, userUpdate, validateNewUser } from './userForm';
+
+describe('validateNewUser', () => {
+  it('requires an email', () => {
+    expect(validateNewUser({ ...EMPTY_NEW_USER, email: '  ' })).toEqual({ email: 'form.required' });
+  });
+
+  it('rejects an address without two parts around @', () => {
+    expect(validateNewUser({ ...EMPTY_NEW_USER, email: 'omar.example.com' })).toEqual({
+      email: 'users.email_invalid',
+    });
+  });
+
+  it('accepts surrounding spaces and an empty name', () => {
+    expect(validateNewUser({ ...EMPTY_NEW_USER, email: ' a@x.com ' })).toEqual({});
+  });
+});
+
+describe('toNewUser', () => {
+  it('trims both fields and lowercases the email', () => {
+    expect(toNewUser({ email: ' Omar@X.com ', name: ' عمر ', role: 'admin' })).toEqual({
+      email: 'omar@x.com',
+      name: 'عمر',
+      role: 'admin',
+    });
+  });
+});
+
+describe('userUpdate', () => {
+  const user: User = { id: 2, email: 'a@x.com', name: '', role: 'viewer', is_active: true };
+
+  it('keeps the field that did not change', () => {
+    expect(userUpdate(user, { role: 'admin' })).toEqual({ role: 'admin', is_active: true });
+    expect(userUpdate(user, { is_active: false })).toEqual({ role: 'viewer', is_active: false });
+  });
+});
