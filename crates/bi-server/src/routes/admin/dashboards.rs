@@ -73,6 +73,7 @@ pub async fn update(
 ) -> Result<Json<DashboardBody>, AppError> {
     let input = validate(body.title, body.description, body.filters)?;
     let dashboard = dashboards::update(&state.pool, id, &input).await?;
+    state.cache.forget_dashboard(id);
     Ok(Json(dashboard.into()))
 }
 
@@ -83,6 +84,7 @@ pub async fn delete(
     PathParams(id): PathParams<i64>,
 ) -> Result<StatusCode, AppError> {
     dashboards::delete(&state.pool, id).await?;
+    state.cache.forget_dashboard(id);
     Ok(StatusCode::NO_CONTENT)
 }
 

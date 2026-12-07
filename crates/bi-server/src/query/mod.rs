@@ -2,6 +2,7 @@
 //! `ProjectSource` here and nowhere else, a run's result becomes a response
 //! body here, and a project's pool is dropped here when the project changes.
 
+pub mod cache;
 pub mod filters;
 pub mod log;
 
@@ -78,9 +79,10 @@ pub async fn test_connection(state: &AppState, project: &Project) -> Result<(), 
     }
 }
 
-/// Called after a project is changed or deleted: its pool closes, so the next
-/// query connects with the new settings.
+/// Called after a project is changed or deleted: its cached results go, and
+/// its pool closes, so the next query connects with the new settings.
 pub fn forget_project(state: &AppState, project_id: i64) {
+    state.cache.forget_project(project_id);
     // Closing waits for running queries (each within its timeout); the admin
     // who saved the project does not wait for them.
     tokio::spawn(state.sources.invalidate(project_id));

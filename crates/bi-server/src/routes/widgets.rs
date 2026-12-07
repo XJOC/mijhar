@@ -1,7 +1,8 @@
 //! `POST /widgets/:id/run`: a widget's query with the dashboard's filter
 //! values. The checks run in a fixed order: the session (the extractor), the
-//! folder through `rbac`, then the engine.
+//! folder through `rbac`, the result cache, then the engine.
 
+use axum::body::Bytes;
 use axum::extract::State;
 use axum::http::header;
 use axum::response::{IntoResponse, Response};
@@ -15,6 +16,7 @@ use serde::Deserialize;
 
 use crate::auth::CurrentUser;
 use crate::error::AppError;
+use crate::query::cache::Owner;
 use crate::query::filters::{self, FilterValues};
 use crate::query::log::{self, RunContext};
 use crate::query::{self, chunked_body};
@@ -35,10 +37,14 @@ pub async fn run(
     JsonBody(body): JsonBody<RunBody>,
 ) -> Result<Response, AppError> {
     let target = Target::open(&state, &user, id).await?;
+    if let Some(chunks) = state.cache.get(id, &body.filters) {
+        return Ok(json_response(chunks));
+    }
     let output = target
         .execute(&state, &user, &body.filters, Format::Json)
         .await?;
-    Ok(json_response(output))
+    let chunks = state.cache.keep(target.owner(), body.filters, output);
+    Ok(json_response(chunks))
 }
 
 /// A widget the user may run, with what running it needs.
@@ -71,6 +77,14 @@ impl Target {
         })
     }
 
+    fn owner(&self) -> Owner {
+        Owner {
+            widget_id: self.widget.id,
+            dashboard_id: self.widget.dashboard_id,
+            project_id: self.project.id,
+        }
+    }
+
     /// Runs the widget's query and writes its `query_logs` row.
     async fn execute(
         &self,
@@ -101,8 +115,7 @@ impl Target {
     }
 }
 
-fn json_response(output: Output) -> Response {
-    let chunks = output.chunks.into_iter().map(Into::into).collect();
+fn json_response(chunks: Vec<Bytes>) -> Response {
     (
         [(header::CONTENT_TYPE, "application/json")],
         chunked_body(chunks),
@@ -117,6 +130,7 @@ mod tests {
     use serde_json::{Value, json};
     use sqlx::SqlitePool;
 
+    use super::{FilterValues, Owner};
     use crate::test_support::{self, Sent, call, fixtures, signed_in};
 
     /// A widget running `sql` on a dashboard with a `city` text filter, in
@@ -257,6 +271,79 @@ mod tests {
         assert_eq!(sent.status, StatusCode::CONFLICT);
         assert_eq!(sent.body, json!({ "code": "project_inactive" }));
         assert!(fixtures::query_logs(&state.pool).await.is_empty());
+    }
+
+    /// Puts a result in the cache as if `widget` had run with `city`. The
+    /// project's URL is never set, so a request that reaches the engine
+    /// answers `source_not_configured` instead.
+    fn prefill(state: &crate::state::AppState, project: i64, widget: i64, city: &str) {
+        let owner = Owner {
+            widget_id: widget,
+            dashboard_id: 1,
+            project_id: project,
+        };
+        let output = bi_engine::limits::Output {
+            chunks: vec![br#"{"columns":["c"],"rows":[["cached"]],"truncated":false}"#.to_vec()],
+            rows: 1,
+            truncated: false,
+        };
+        let filters = FilterValues::from([("city".to_owned(), vec![city.to_owned()])]);
+        state.cache.keep(owner, filters, output);
+    }
+
+    fn city(value: &str) -> Value {
+        json!({ "filters": { "city": [value] } })
+    }
+
+    #[tokio::test]
+    async fn a_cached_result_does_not_reach_the_engine_and_is_not_logged() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        let (_me, cookie) = signed_in(&state.pool, "a@x.com", Role::Admin, 3600)
+            .await
+            .unwrap();
+        let (project, _folder, widget) = seed(&state.pool, "SELECT 1", true).await;
+        prefill(&state, project, widget, "a");
+        let sent = run(&state, &cookie, widget, city("a")).await;
+        assert_eq!(sent.status, StatusCode::OK);
+        assert_eq!(sent.body["rows"], json!([["cached"]]));
+        assert!(fixtures::query_logs(&state.pool).await.is_empty());
+
+        // Other values are another key, so this one reaches the engine.
+        let sent = run(&state, &cookie, widget, city("b")).await;
+        assert_eq!(sent.body, json!({ "code": "source_not_configured" }));
+    }
+
+    #[tokio::test]
+    async fn the_folder_check_comes_before_the_cache() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        let (_viewer, cookie) = signed_in(&state.pool, "v@x.com", Role::Viewer, 3600)
+            .await
+            .unwrap();
+        let (project, _folder, widget) = seed(&state.pool, "SELECT 1", true).await;
+        prefill(&state, project, widget, "a");
+        let sent = run(&state, &cookie, widget, city("a")).await;
+        assert_eq!(sent.status, StatusCode::FORBIDDEN);
+    }
+
+    #[tokio::test]
+    async fn editing_the_widget_drops_its_cached_result() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        let (_me, cookie) = signed_in(&state.pool, "a@x.com", Role::Admin, 3600)
+            .await
+            .unwrap();
+        let (project, _folder, widget) = seed(&state.pool, "SELECT 1", true).await;
+        prefill(&state, project, widget, "a");
+        let edit = json!({
+            "title": "Query", "chart_type": "table", "sql_query": "SELECT 2",
+            "visual_config": { "x": null, "y": [] }, "position": 0, "width": 2
+        });
+        let uri = format!("/api/v1/admin/widgets/{widget}");
+        let sent = call(&state, Method::PUT, &uri, &cookie, Some(edit))
+            .await
+            .unwrap();
+        assert_eq!(sent.status, StatusCode::OK);
+        let sent = run(&state, &cookie, widget, city("a")).await;
+        assert_eq!(sent.body, json!({ "code": "source_not_configured" }));
     }
 
     /// Needs `just test-db`: the result is the engine's output as is, and
