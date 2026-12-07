@@ -16,6 +16,7 @@ check-rust:
 check-web:
     cd frontend && npm run typecheck
     cd frontend && npm run lint
+    cd frontend && npm run test
     cd frontend && npm run build
 
 # الخادم في وضع التطوير على BIND_ADDR
