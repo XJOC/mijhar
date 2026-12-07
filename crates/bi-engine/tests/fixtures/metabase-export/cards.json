@@ -1,0 +1,20 @@
+[
+  {"id": 1, "name": "orders by status", "dataset_query": {"type": "native", "native": {
+    "query": "SELECT id, total FROM orders WHERE status = {{status}} [[AND created_at >= {{since}}]]",
+    "template-tags": {
+      "status": {"name": "status", "type": "text"},
+      "since": {"name": "since", "type": "date"}}}}},
+  {"id": 2, "name": "order by id", "dataset_query": {"type": "native", "native": {
+    "query": "SELECT * FROM orders WHERE id = {{id}} -- {{ignored}}",
+    "template-tags": {"id": {"name": "id", "type": "number"}}}}},
+  {"id": 3, "name": "field filter", "dataset_query": {"type": "native", "native": {
+    "query": "SELECT count(*) FROM orders WHERE {{created}}",
+    "template-tags": {"created": {"name": "created", "type": "dimension"}}}}},
+  {"id": 4, "name": "nested block", "dataset_query": {"type": "native", "native": {
+    "query": "SELECT 1 FROM orders WHERE 1 [[AND id = {{id}} [[AND 2]] ]]",
+    "template-tags": {"id": {"name": "id", "type": "number"}}}}},
+  {"id": 5, "name": "unparseable", "dataset_query": {"type": "native", "native": {
+    "query": "SELECT FROM WHERE"}}},
+  {"id": 6, "name": "gui question", "dataset_query": {"type": "query", "query": {"source-table": 1}}},
+  {"id": 7, "name": "unknown shape", "dataset_query": {}}
+]
