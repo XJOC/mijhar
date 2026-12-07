@@ -27,7 +27,11 @@ cargo tracing
 cargo tracing-subscriber
 
 # npm packages (PROJECT_PLAN.md section 3).
+npm @codemirror/commands
 npm @codemirror/lang-sql
+npm @codemirror/language
+npm @codemirror/state
+npm @codemirror/view
 npm @tailwindcss/vite
 npm @tanstack/react-query
 npm @tanstack/react-table

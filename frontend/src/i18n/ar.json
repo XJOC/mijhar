@@ -189,5 +189,11 @@
   "widgets.type_bar": "أعمدة",
   "widgets.type_area": "مساحة",
   "widgets.type_pie": "دائري",
-  "widgets.type_table": "جدول"
+  "widgets.type_table": "جدول",
+  "widgets.new_title": "بطاقة جديدة",
+  "widgets.back_to_dashboard": "رجوع إلى لوحة",
+  "widgets.name": "عنوان البطاقة",
+  "widgets.save": "حفظ البطاقة",
+  "widgets.sql": "استعلام SQL",
+  "widgets.sql_hint": "استعلام قراءة واحد. الفلتر يُكتب باسمه مثل {{city}}، والجزء الاختياري بين [[ و]] يُحذف إن لم يختر المشاهد قيمة لفلتره"
 }
