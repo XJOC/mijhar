@@ -243,5 +243,13 @@
   "explorer.rows_unknown": "غير معروف",
   "explorer.forbidden_title": "غير مسموح",
   "explorer.forbidden": "ليست لديك صلاحية تصفح جداول هذا المشروع. إن كنت تحتاجها فاطلبها من المسؤول",
-  "explorer.all_tables": "كل الجداول"
+  "explorer.all_tables": "كل الجداول",
+  "explorer.approx_before": "نحو",
+  "explorer.approx_after": "صف",
+  "explorer.no_rows": "لا توجد صفوف في هذه الصفحة",
+  "explorer.previous": "السابق",
+  "explorer.next": "التالي",
+  "explorer.page": "صفحة",
+  "explorer.per_page": "صفوف في الصفحة",
+  "explorer.pages": "التنقل بين الصفحات"
 }
