@@ -233,5 +233,15 @@
   "preview.values_hint": "قيم تجريبية للفلاتر، لا تُحفظ. الفلتر الفارغ بلا قيمة",
   "preview.one_per_line": "قيمة في كل سطر",
   "preview.no_value": "بلا قيمة",
-  "widgets.sql_example": "WHERE 1 = 1 [[AND city IN ({{city}})]]"
+  "widgets.sql_example": "WHERE 1 = 1 [[AND city IN ({{city}})]]",
+  "explorer.title": "جداول المشروع",
+  "explorer.filter_tables": "تصفية الجداول بالاسم",
+  "explorer.no_tables": "لا توجد جداول في قاعدة بيانات هذا المشروع",
+  "explorer.no_match": "لا يوجد جدول يطابق هذا الاسم",
+  "explorer.table": "الجدول",
+  "explorer.approx_rows": "عدد الصفوف التقريبي",
+  "explorer.rows_unknown": "غير معروف",
+  "explorer.forbidden_title": "غير مسموح",
+  "explorer.forbidden": "ليست لديك صلاحية تصفح جداول هذا المشروع. إن كنت تحتاجها فاطلبها من المسؤول",
+  "explorer.all_tables": "كل الجداول"
 }
