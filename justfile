@@ -27,6 +27,11 @@ dev-server:
 dev-web:
     cd frontend && npm run dev
 
+# الإصدار الكامل: الواجهة أولاً لأن الخادم يضمّها وقت الترجمة، ثم target/release/mijhar
+release:
+    cd frontend && npm ci && npm run build
+    cargo build --release --locked -p bi-server
+
 # فحص الذاكرة: حمل ثم هدوء ثم قراءة RSS. الحد الرسمي يُقاس على Linux بهدوء 60 ثانية.
 # بلا MEM_DB_URL (قاعدة فيها scripts/mem-seed.sql) يقيس /health وحده ويطبع ذلك.
 mem quiet="60":
