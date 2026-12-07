@@ -166,7 +166,6 @@ export function sqlEditorExtensions(labelId: string, data: EditorData): Extensio
     drawSelection(),
     highlightActiveLine(),
     bracketMatching(),
-    EditorView.lineWrapping,
     // Tab stays a focus move, so keyboard users can leave the editor. Run comes
     // first, because the default keymap binds Mod-Enter to a blank line.
     keymap.of([{ key: 'Mod-Enter', run: runPreview(data.run), preventDefault: true }, ...defaultKeymap, ...historyKeymap]),
