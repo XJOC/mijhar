@@ -10,12 +10,15 @@ use std::convert::Infallible;
 use std::time::Duration;
 
 use axum::body::{Body, Bytes};
+use axum::http::header;
+use axum::response::{IntoResponse, Response};
 use bi_engine::executor::{self, Execution, Format, Query};
 use bi_engine::limits::{Limits, Output};
 use bi_engine::source::{ProjectSource, SourceKind};
 use bi_store::models::Project;
 
 use crate::error::AppError;
+use crate::query::log::RunContext;
 use crate::state::AppState;
 
 /// The project's settings as the engine takes them. The admin routes only
@@ -46,8 +49,21 @@ pub fn runnable_source(project: &Project) -> Result<ProjectSource, AppError> {
     project_source(project)
 }
 
+/// Runs one query, writes its `query_logs` row, and returns its output or
+/// the engine's error. Every query a user runs goes through here.
+pub async fn run_logged(
+    state: &AppState,
+    source: &ProjectSource,
+    query: &Query<'_>,
+    run: RunContext,
+) -> Result<Output, AppError> {
+    let execution = executor::execute(&state.sources, &state.limiter, source, query).await;
+    log::write(&state.pool, run, &execution).await;
+    into_output(execution)
+}
+
 /// The run's output, or the engine's error as the response.
-pub fn into_output(execution: Execution) -> Result<Output, AppError> {
+fn into_output(execution: Execution) -> Result<Output, AppError> {
     match (execution.output, execution.error) {
         (Some(output), None) => Ok(output),
         (_, Some(error)) => Err(error.into()),
@@ -61,6 +77,16 @@ pub fn chunked_body(chunks: Vec<Bytes>) -> Body {
     Body::from_stream(futures_util::stream::iter(
         chunks.into_iter().map(Ok::<_, Infallible>),
     ))
+}
+
+/// A run's JSON result (`{"columns", "rows", "truncated"}`) as the engine
+/// wrote it.
+pub fn json_response(chunks: Vec<Bytes>) -> Response {
+    (
+        [(header::CONTENT_TYPE, "application/json")],
+        chunked_body(chunks),
+    )
+        .into_response()
 }
 
 /// Runs `SELECT 1` through the full query path, so a pass means the URL, the
@@ -166,7 +192,7 @@ mod tests {
         let (_me, cookie) = signed_in(&state.pool, "a@x.com", Role::Admin, 3600)
             .await
             .unwrap();
-        let project = fixtures::live_project(&state.pool).await;
+        let project = fixtures::live_project(&state.pool, 5000).await;
         let test_uri = format!("/api/v1/admin/projects/{}/test", project.id);
         let sent = call(&state, Method::POST, &test_uri, &cookie, None)
             .await

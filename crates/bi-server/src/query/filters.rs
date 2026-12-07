@@ -1,18 +1,28 @@
 //! Filter values sent with a run, checked against the filters the dashboard
 //! defines before they reach the template.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 
 use bi_engine::template::{VarKind, Variable};
 use bi_store::json_fields::{DashboardFilter, FilterKind};
 
 use crate::error::AppError;
+use crate::routes::input::not_blank;
 
 /// Values by filter name, as the client sends them. Ordered, so equal values
 /// always make the same cache key.
 pub type FilterValues = BTreeMap<String, Vec<String>>;
 
 const NO_VALUES: &[String] = &[];
+
+/// Filter values reach the query by name, so a blank or repeated name is the
+/// caller's mistake. `bi-store` refuses a repeat too, but as a conflict.
+pub fn names_are_valid(filters: &[DashboardFilter]) -> bool {
+    let mut names = HashSet::new();
+    filters
+        .iter()
+        .all(|filter| not_blank(&filter.name) && names.insert(filter.name.as_str()))
+}
 
 /// One template variable per defined filter; a filter the client left out has
 /// no value. A name the dashboard does not define, or a value outside a
@@ -79,6 +89,13 @@ mod tests {
                 ((*name).to_owned(), vals)
             })
             .collect()
+    }
+
+    #[test]
+    fn names_must_be_present_and_unique() {
+        assert!(names_are_valid(&[filter("a", &[]), filter("b", &[])]));
+        assert!(!names_are_valid(&[filter("a", &[]), filter("a", &[])]));
+        assert!(!names_are_valid(&[filter(" ", &[])]));
     }
 
     #[test]

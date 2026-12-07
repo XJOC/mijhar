@@ -164,13 +164,14 @@ pub mod fixtures {
     }
 
     /// A project on the database `just test-db` starts, whose URL is in
-    /// `MIJHAR_TEST_URL`.
+    /// `MIJHAR_TEST_URL`, reading at most `max_rows` rows.
     #[cfg(feature = "live-db")]
-    pub async fn live_project(pool: &SqlitePool) -> Project {
+    pub async fn live_project(pool: &SqlitePool, max_rows: i64) -> Project {
         let project = project(pool, "live", true).await;
         let input = ProjectInput {
             env_url_key: "MIJHAR_TEST_URL".to_owned(),
             db_name: "mijhar_test".to_owned(),
+            max_rows,
             ..input(&project)
         };
         projects::update(pool, project.id, &input).await.unwrap()

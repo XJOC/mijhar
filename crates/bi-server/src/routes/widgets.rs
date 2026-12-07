@@ -1,12 +1,13 @@
-//! `POST /widgets/:id/run`: a widget's query with the dashboard's filter
-//! values. The checks run in a fixed order: the session (the extractor), the
-//! folder through `rbac`, the result cache, then the engine.
+//! `POST /widgets/:id/run` and `POST /widgets/:id/export.csv`: a widget's
+//! query with the dashboard's filter values. The checks run in a fixed order:
+//! the session (the extractor), the folder through `rbac`, the result cache
+//! (run only), then the engine.
 
 use axum::body::Bytes;
 use axum::extract::State;
-use axum::http::header;
+use axum::http::{HeaderMap, HeaderName, HeaderValue, header};
 use axum::response::{IntoResponse, Response};
-use bi_engine::executor::{self, Format, Query};
+use bi_engine::executor::{Format, Query};
 use bi_engine::limits::Output;
 use bi_engine::source::ProjectSource;
 use bi_store::json_fields::DashboardFilter;
@@ -18,11 +19,14 @@ use crate::auth::CurrentUser;
 use crate::error::AppError;
 use crate::query::cache::Owner;
 use crate::query::filters::{self, FilterValues};
-use crate::query::log::{self, RunContext};
-use crate::query::{self, chunked_body};
+use crate::query::log::RunContext;
+use crate::query::{self, chunked_body, json_response};
 use crate::rbac;
 use crate::routes::input::{JsonBody, PathParams};
 use crate::state::AppState;
+
+const ROW_COUNT: HeaderName = HeaderName::from_static("x-row-count");
+const TRUNCATED: HeaderName = HeaderName::from_static("x-truncated");
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -45,6 +49,20 @@ pub async fn run(
         .await?;
     let chunks = state.cache.keep(target.owner(), body.filters, output);
     Ok(json_response(chunks))
+}
+
+/// Never cached: an export is a deliberate fresh read.
+pub async fn export(
+    CurrentUser(user): CurrentUser,
+    State(state): State<AppState>,
+    PathParams(id): PathParams<i64>,
+    JsonBody(body): JsonBody<RunBody>,
+) -> Result<Response, AppError> {
+    let target = Target::open(&state, &user, id).await?;
+    let output = target
+        .execute(&state, &user, &body.filters, Format::Csv)
+        .await?;
+    csv_response(id, output)
 }
 
 /// A widget the user may run, with what running it needs.
@@ -99,8 +117,6 @@ impl Target {
             vars: &vars,
             format,
         };
-        let execution =
-            executor::execute(&state.sources, &state.limiter, &self.source, &query).await;
         let run = RunContext {
             user_id: user.id,
             project_id: self.project.id,
@@ -110,17 +126,28 @@ impl Target {
                 Format::Csv => QuerySource::Export,
             },
         };
-        log::write(&state.pool, run, &execution).await;
-        query::into_output(execution)
+        query::run_logged(state, &self.source, &query, run).await
     }
 }
 
-fn json_response(chunks: Vec<Bytes>) -> Response {
-    (
-        [(header::CONTENT_TYPE, "application/json")],
-        chunked_body(chunks),
-    )
-        .into_response()
+/// The file holds the data only; a cut export says so in `X-Truncated`,
+/// which the page reads because it downloads through `fetch`.
+fn csv_response(widget_id: i64, output: Output) -> Result<Response, AppError> {
+    let disposition = format!("attachment; filename=\"widget-{widget_id}.csv\"");
+    let disposition = HeaderValue::try_from(disposition)
+        .map_err(|_| AppError::Internal("export file name is not a header value"))?;
+    let mut headers = HeaderMap::new();
+    headers.insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_static("text/csv; charset=utf-8"),
+    );
+    headers.insert(header::CONTENT_DISPOSITION, disposition);
+    headers.insert(ROW_COUNT, HeaderValue::from(output.rows));
+    if output.truncated {
+        headers.insert(TRUNCATED, HeaderValue::from_static("true"));
+    }
+    let chunks = output.chunks.into_iter().map(Bytes::from).collect();
+    Ok((headers, chunked_body(chunks)).into_response())
 }
 
 #[cfg(test)]
@@ -129,6 +156,9 @@ mod tests {
     use bi_store::models::{ProjectPermission, Role};
     use serde_json::{Value, json};
     use sqlx::SqlitePool;
+
+    #[cfg(feature = "live-db")]
+    use tower::ServiceExt;
 
     use super::{FilterValues, Owner};
     use crate::test_support::{self, Sent, call, fixtures, signed_in};
@@ -273,6 +303,81 @@ mod tests {
         assert!(fixtures::query_logs(&state.pool).await.is_empty());
     }
 
+    #[test]
+    fn a_cut_export_says_so_in_its_headers_and_the_file_starts_with_a_bom() {
+        let limits = bi_engine::limits::Limits {
+            max_rows: 1,
+            max_bytes: 1024,
+        };
+        let mut writer = bi_engine::csv::CsvWriter::new(limits, ["n"]).unwrap();
+        for n in [1, 2] {
+            if writer.begin_row() {
+                writer.cell(bi_engine::limits::Cell::Int(n));
+                writer.end_row();
+            }
+        }
+        let response = super::csv_response(7, writer.finish()).unwrap();
+        let headers = response.headers();
+        assert_eq!(headers["content-type"], "text/csv; charset=utf-8");
+        assert_eq!(
+            headers["content-disposition"],
+            r#"attachment; filename="widget-7.csv""#
+        );
+        assert_eq!(headers["x-row-count"], "1");
+        assert_eq!(headers["x-truncated"], "true");
+
+        let whole = bi_engine::limits::Output {
+            chunks: vec![b"\xEF\xBB\xBFn\r\n".to_vec()],
+            rows: 0,
+            truncated: false,
+        };
+        let response = super::csv_response(7, whole).unwrap();
+        assert_eq!(response.headers()["x-row-count"], "0");
+        assert!(response.headers().get("x-truncated").is_none());
+    }
+
+    #[tokio::test]
+    async fn a_cut_export_body_is_data_only() {
+        let limits = bi_engine::limits::Limits {
+            max_rows: 1,
+            max_bytes: 1024,
+        };
+        let mut writer = bi_engine::csv::CsvWriter::new(limits, ["name"]).unwrap();
+        for name in ["أ", "ب"] {
+            if writer.begin_row() {
+                writer.cell(bi_engine::limits::Cell::Text(name));
+                writer.end_row();
+            }
+        }
+        let response = super::csv_response(7, writer.finish()).unwrap();
+        let body = axum::body::to_bytes(response.into_body(), 1024)
+            .await
+            .unwrap();
+        assert_eq!(&body[..], "\u{feff}name\r\nأ\r\n".as_bytes());
+    }
+
+    #[tokio::test]
+    async fn an_export_checks_the_folder_and_is_logged_as_export() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        let (viewer, cookie) = signed_in(&state.pool, "v@x.com", Role::Viewer, 3600)
+            .await
+            .unwrap();
+        let (project, _folder, widget) = seed(&state.pool, "SELECT 1", true).await;
+        let uri = format!("/api/v1/widgets/{widget}/export.csv");
+        let sent = call(&state, Method::POST, &uri, &cookie, Some(no_filters()))
+            .await
+            .unwrap();
+        assert_eq!(sent.status, StatusCode::FORBIDDEN);
+
+        grant_all_folders(&state.pool, viewer.id, project).await;
+        let sent = call(&state, Method::POST, &uri, &cookie, Some(no_filters()))
+            .await
+            .unwrap();
+        assert_eq!(sent.body, json!({ "code": "source_not_configured" }));
+        let logs = fixtures::query_logs(&state.pool).await;
+        assert_eq!((logs.len(), logs[0].source.as_str()), (1, "export"));
+    }
+
     /// Puts a result in the cache as if `widget` had run with `city`. The
     /// project's URL is never set, so a request that reaches the engine
     /// answers `source_not_configured` instead.
@@ -355,7 +460,7 @@ mod tests {
         let (_me, cookie) = signed_in(&state.pool, "a@x.com", Role::Admin, 3600)
             .await
             .unwrap();
-        let project = fixtures::live_project(&state.pool).await;
+        let project = fixtures::live_project(&state.pool, 5000).await;
         let folder = fixtures::folder(&state.pool, project.id, "A", 0).await;
         let mut filter = fixtures::text_filter("max");
         filter.kind = bi_store::json_fields::FilterKind::Number;
@@ -378,5 +483,52 @@ mod tests {
         );
         let logs = fixtures::query_logs(&state.pool).await;
         assert_eq!((logs[0].status.as_str(), logs[0].row_count), ("ok", 3));
+
+        // The same values again come from the cache: same body, no new row.
+        let again = run(
+            &state,
+            &cookie,
+            widget.id,
+            json!({ "filters": { "max": ["3"] } }),
+        )
+        .await;
+        assert_eq!(again.body, sent.body);
+        assert_eq!(fixtures::query_logs(&state.pool).await.len(), 1);
+    }
+
+    /// Needs `just test-db`: an export past `max_rows` is cut, says so in its
+    /// headers, and the file holds the BOM, the header line and the rows only.
+    #[cfg(feature = "live-db")]
+    #[tokio::test]
+    async fn a_live_export_past_max_rows_is_cut() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        let (_me, cookie) = signed_in(&state.pool, "a@x.com", Role::Admin, 3600)
+            .await
+            .unwrap();
+        let project = fixtures::live_project(&state.pool, 2).await;
+        let folder = fixtures::folder(&state.pool, project.id, "A", 0).await;
+        let dashboard = fixtures::dashboard(&state.pool, folder.id, "D").await;
+        let sql = "SELECT n FROM numbers ORDER BY n";
+        let widget = fixtures::sql_widget(&state.pool, dashboard.id, sql).await;
+
+        let uri = format!("/api/v1/widgets/{}/export.csv", widget.id);
+        let request =
+            test_support::api_request(Method::POST, &uri, Some(&cookie), Some(no_filters()));
+        let response = crate::routes::router(state.clone())
+            .oneshot(request)
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(response.headers()["x-truncated"], "true");
+        assert_eq!(response.headers()["x-row-count"], "2");
+        let body = axum::body::to_bytes(response.into_body(), 1024)
+            .await
+            .unwrap();
+        assert_eq!(&body[..], b"\xEF\xBB\xBFn\r\n1\r\n2\r\n");
+        let logs = fixtures::query_logs(&state.pool).await;
+        assert_eq!(
+            (logs[0].source.as_str(), logs[0].status.as_str()),
+            ("export", "truncated")
+        );
     }
 }

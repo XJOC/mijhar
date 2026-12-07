@@ -1,7 +1,8 @@
 mod admin;
 mod dashboards;
 mod health;
-mod input;
+pub(crate) mod input;
+mod preview;
 mod widgets;
 mod workspace;
 
@@ -26,6 +27,8 @@ fn api_v1(state: &AppState) -> Router<AppState> {
         .route("/workspace/tree", get(workspace::tree))
         .route("/dashboards/{id}", get(dashboards::get))
         .route("/widgets/{id}/run", post(widgets::run))
+        .route("/widgets/{id}/export.csv", post(widgets::export))
+        .route("/projects/{id}/preview-sql", post(preview::preview))
         .layer(middleware::from_fn_with_state(
             state.clone(),
             auth::require_same_origin,

@@ -2,8 +2,6 @@
 //! `GET /dashboards/:id`, so only writes live here. A dashboard stays in the
 //! folder it was created in.
 
-use std::collections::HashSet;
-
 use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
@@ -14,6 +12,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::auth::AdminUser;
 use crate::error::AppError;
+use crate::query::filters;
 use crate::routes::input::{JsonBody, PathParams, not_blank, require};
 use crate::state::AppState;
 
@@ -88,20 +87,12 @@ pub async fn delete(
     Ok(StatusCode::NO_CONTENT)
 }
 
-// Filter values reach the query by name, so a blank or repeated name is the
-// caller's mistake. `bi-store` refuses a repeat too, but as a conflict.
 fn validate(
     title: String,
     description: String,
     filters: Vec<DashboardFilter>,
 ) -> Result<DashboardInput, AppError> {
-    let mut names = HashSet::new();
-    require(
-        not_blank(&title)
-            && filters
-                .iter()
-                .all(|f| not_blank(&f.name) && names.insert(f.name.as_str())),
-    )?;
+    require(not_blank(&title) && filters::names_are_valid(&filters))?;
     Ok(DashboardInput {
         title,
         description,
