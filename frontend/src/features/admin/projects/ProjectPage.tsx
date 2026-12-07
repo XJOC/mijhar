@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router';
 import { apiSend } from '../../../api/client';
 import type { Project, ProjectFields } from '../../../api/types';
 import { ConfirmAction } from '../../../components/ConfirmAction';
-import { EmptyState } from '../../../components/EmptyState';
+import { NotFound } from '../../../components/ErrorState';
 import { QueryView } from '../../../components/QueryView';
 import { Skeleton } from '../../../components/Skeleton';
 import { t } from '../../../i18n';
@@ -24,7 +24,7 @@ export function ProjectPage() {
       {(data) => {
         const project = data.find((item) => item.id === id);
         return project === undefined ? (
-          <EmptyState message={t('errors.not_found')} />
+          <NotFound message={t('state.not_found')} />
         ) : (
           <ProjectDetails key={project.id} project={project} />
         );

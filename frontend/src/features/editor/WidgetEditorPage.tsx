@@ -1,6 +1,6 @@
 import { useParams, useSearchParams } from 'react-router';
 
-import { EmptyState } from '../../components/EmptyState';
+import { NotFound } from '../../components/ErrorState';
 import { QueryView } from '../../components/QueryView';
 import { Skeleton } from '../../components/Skeleton';
 import { t } from '../../i18n';
@@ -26,7 +26,7 @@ export function EditWidgetPage() {
   if (!Number.isSafeInteger(dashboardId) || dashboardId <= 0) {
     return (
       <PagePadding>
-        <EmptyState message={t('errors.not_found')} />
+        <NotFound message={t('state.not_found')} />
       </PagePadding>
     );
   }
@@ -70,7 +70,7 @@ function WidgetLoader({ dashboardId, widgetId }: WidgetLoaderProps) {
   if (project === undefined || widget === undefined) {
     return (
       <PagePadding>
-        <EmptyState message={t('errors.not_found')} />
+        <NotFound message={t('state.not_found')} />
       </PagePadding>
     );
   }

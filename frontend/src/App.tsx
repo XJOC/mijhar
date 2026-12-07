@@ -9,6 +9,7 @@ import {
 } from 'react-router';
 
 import { EmptyState } from './components/EmptyState';
+import { NotFound } from './components/ErrorState';
 import { initTheme } from './components/theme';
 import { AdminGuard } from './features/admin/AdminGuard';
 import { DashboardsAdminPage } from './features/admin/dashboards/DashboardsAdminPage';
@@ -58,7 +59,7 @@ const router = createBrowserRouter(
           <Route path="dashboards/:id/widgets/new" element={<LazyNewWidgetPage />} />
           <Route path="widgets/:id" element={<LazyEditWidgetPage />} />
         </Route>
-        <Route path="*" element={<EmptyState message={t('page.not_found')} />} />
+        <Route path="*" element={<NotFound message={t('page.not_found')} />} />
       </Route>
     </Route>,
   ),
