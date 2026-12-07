@@ -64,6 +64,7 @@ export interface User {
   name: string;
   role: Role;
   is_active: boolean;
+  is_linked: boolean;
 }
 
 /** POST /admin/users */

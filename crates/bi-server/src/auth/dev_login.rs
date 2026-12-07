@@ -1,4 +1,4 @@
-//! `GET /auth/dev-login?email=...`: a session without an identity provider,
+//! `GET /auth/dev-login?email=...&return_to=...`: a session without an identity provider,
 //! for local development only.
 
 // A release binary must never be able to hand out sessions this way.
@@ -11,6 +11,7 @@ use axum_extra::extract::cookie::CookieJar;
 use bi_store::repos::users;
 use serde::Deserialize;
 
+use crate::auth::flow::safe_return_to;
 use crate::auth::session;
 use crate::error::AppError;
 use crate::state::AppState;
@@ -18,9 +19,11 @@ use crate::state::AppState;
 #[derive(Debug, Deserialize)]
 pub struct DevLoginParams {
     email: String,
+    return_to: Option<String>,
 }
 
-/// Signs in as an existing active user, without any credential.
+/// Signs in as an existing active user, without any credential, and lands
+/// where `return_to` points under the same rule as the OIDC flow.
 pub async fn dev_login(
     State(state): State<AppState>,
     jar: CookieJar,
@@ -32,7 +35,8 @@ pub async fn dev_login(
         .ok_or(AppError::Forbidden)?;
     tracing::warn!(user_id = user.id, "dev-login session created");
     let cookie = session::start(&state.pool, user.id).await?;
-    Ok((jar.add(cookie), Redirect::to("/")))
+    let target = safe_return_to(params.return_to.as_deref());
+    Ok((jar.add(cookie), Redirect::to(&target)))
 }
 
 #[cfg(test)]
@@ -70,6 +74,36 @@ mod tests {
             .body(Body::empty())
             .unwrap();
         assert_eq!(send(&state, me).await.unwrap().status, StatusCode::OK);
+    }
+
+    #[tokio::test]
+    async fn lands_on_a_local_return_to() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        bi_store::repos::users::create(&state.pool, "a@x.com", "", Role::Viewer)
+            .await
+            .unwrap();
+        let query = "email=a%40x.com&return_to=%2Fdashboards%2F3%3Ffrom%3D2026-01-01%26ids%3D1";
+        let sent = send(&state, request(query)).await.unwrap();
+        assert_eq!(sent.status, StatusCode::SEE_OTHER);
+        assert_eq!(
+            sent.location.as_deref(),
+            Some("/dashboards/3?from=2026-01-01&ids=1")
+        );
+    }
+
+    #[tokio::test]
+    async fn a_foreign_or_missing_return_to_lands_home() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        bi_store::repos::users::create(&state.pool, "a@x.com", "", Role::Viewer)
+            .await
+            .unwrap();
+        for query in [
+            "email=a%40x.com&return_to=%2F%2Fevil.example.com",
+            "email=a%40x.com",
+        ] {
+            let sent = send(&state, request(query)).await.unwrap();
+            assert_eq!(sent.location.as_deref(), Some("/"), "{query}");
+        }
     }
 
     #[tokio::test]

@@ -17,7 +17,7 @@ use openidconnect::{
 };
 use serde::Deserialize;
 
-use crate::auth::flow::{PendingLogin, safe_return_to};
+use crate::auth::flow::{PendingLogin, login_error_target, safe_return_to};
 use crate::auth::identity::{Identity, LoginError, check_nonce, check_state, sign_in};
 use crate::auth::{cookie, session};
 use crate::config::Config;
@@ -57,9 +57,9 @@ pub async fn start(
 ) -> (CookieJar, Redirect) {
     let requested = params.ok().and_then(|Query(params)| params.return_to);
     let return_to = safe_return_to(requested.as_deref());
-    match begin(&state.config, return_to).await {
+    match begin(&state.config, &return_to).await {
         Ok((url, flow)) => (jar.add(flow), Redirect::to(url.as_str())),
-        Err(err) => failure(jar, &err),
+        Err(err) => failure(jar, &err, Some(&return_to)),
     }
 }
 
@@ -74,19 +74,39 @@ pub async fn callback(
     jar: CookieJar,
     params: Result<Query<CallbackParams>, QueryRejection>,
 ) -> (CookieJar, Redirect) {
-    let pending = jar
+    // The path is kept apart so a failure can still hand it to the login page.
+    let (checks, return_to) = jar
         .get(FLOW_COOKIE)
-        .and_then(|flow| PendingLogin::decode(flow.value()));
+        .and_then(|flow| PendingLogin::decode(flow.value()))
+        .map(|pending| {
+            let checks = FlowChecks {
+                state: pending.state,
+                nonce: pending.nonce,
+                verifier: pending.verifier,
+            };
+            (checks, pending.return_to)
+        })
+        .unzip();
     // Single use: the flow cookie goes whether the sign-in succeeds or not.
     let jar = jar.add(cookie::removal(FLOW_COOKIE, FLOW_PATH));
     let params = params.map(|Query(params)| params);
-    match finish(&state, pending, params).await {
-        Ok((session, return_to)) => (jar.add(session), Redirect::to(&return_to)),
-        Err(err) => failure(jar, &err),
+    match finish(&state, checks, params).await {
+        Ok(session) => {
+            let target = safe_return_to(return_to.as_deref());
+            (jar.add(session), Redirect::to(&target))
+        }
+        Err(err) => failure(jar, &err, return_to.as_deref()),
     }
 }
 
-async fn begin(config: &Config, return_to: String) -> Result<(Url, Cookie<'static>), LoginError> {
+/// What the callback checks the provider's answer against.
+struct FlowChecks {
+    state: String,
+    nonce: Nonce,
+    verifier: PkceCodeVerifier,
+}
+
+async fn begin(config: &Config, return_to: &str) -> Result<(Url, Cookie<'static>), LoginError> {
     let provider = provider(config).await?;
     let (challenge, verifier) = PkceCodeChallenge::new_random_sha256();
     let (url, state, nonce) = provider
@@ -104,7 +124,7 @@ async fn begin(config: &Config, return_to: String) -> Result<(Url, Cookie<'stati
         state: state.secret().to_owned(),
         nonce,
         verifier,
-        return_to,
+        return_to: return_to.to_owned(),
     };
     let flow = cookie::build(FLOW_COOKIE, pending.encode(), FLOW_PATH, FLOW_TTL)?;
     Ok((url, flow))
@@ -112,15 +132,14 @@ async fn begin(config: &Config, return_to: String) -> Result<(Url, Cookie<'stati
 
 async fn finish(
     state: &AppState,
-    pending: Option<PendingLogin>,
+    checks: Option<FlowChecks>,
     params: Result<CallbackParams, QueryRejection>,
-) -> Result<(Cookie<'static>, String), LoginError> {
-    let PendingLogin {
+) -> Result<Cookie<'static>, LoginError> {
+    let FlowChecks {
         state: expected,
         nonce,
         verifier,
-        return_to,
-    } = pending.ok_or(LoginError::InvalidState)?;
+    } = checks.ok_or(LoginError::InvalidState)?;
     let params = params.map_err(|_| LoginError::Provider)?;
     check_state(&expected, params.state.as_deref())?;
     // No code with a valid state means the user declined at the provider.
@@ -129,7 +148,7 @@ async fn finish(
     let identity = exchange(&provider, code, nonce, verifier).await?;
     let user = sign_in(&state.pool, &identity, &state.config.allowed_email_domains).await?;
     tracing::info!(user_id = user.id, "signed in");
-    Ok((session::start(&state.pool, user.id).await?, return_to))
+    Ok(session::start(&state.pool, user.id).await?)
 }
 
 /// Discovery runs on every sign-in rather than once at startup: sign-ins are
@@ -205,12 +224,12 @@ fn provider_error(step: &'static str, err: &dyn std::error::Error) -> LoginError
     LoginError::Provider
 }
 
-fn failure(jar: CookieJar, err: &LoginError) -> (CookieJar, Redirect) {
+fn failure(jar: CookieJar, err: &LoginError, return_to: Option<&str>) -> (CookieJar, Redirect) {
     match err {
         LoginError::App(inner) => tracing::error!(error = %inner, "sign-in failed"),
         other => tracing::info!(code = other.code(), "sign-in refused"),
     }
-    let target = format!("/login?error={}", err.code());
+    let target = login_error_target(err.code(), return_to);
     (jar, Redirect::to(&target))
 }
 
@@ -220,6 +239,7 @@ mod tests {
     use axum::http::{Request, StatusCode, header};
 
     use super::*;
+    use crate::auth::hex;
     use crate::test_support::{self, send};
 
     fn callback_request(query: &str, flow: Option<&str>) -> Request<Body> {
@@ -263,6 +283,33 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_failed_callback_keeps_the_saved_return_to() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        let flow = format!("good.n.v.{}", hex::encode(b"/dashboards/3?from=2026-01-01"));
+        let sent = send(&state, callback_request("code=c&state=evil", Some(&flow)))
+            .await
+            .unwrap();
+        assert_eq!(
+            sent.location.as_deref(),
+            Some("/login?error=oidc_invalid_state&return_to=%2Fdashboards%2F3%3Ffrom%3D2026-01-01")
+        );
+        assert_flow_cookie_removed(&sent.set_cookies);
+    }
+
+    #[tokio::test]
+    async fn a_failed_callback_drops_a_tampered_return_to() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        let flow = format!("good.n.v.{}", hex::encode(b"//evil.example.com"));
+        let sent = send(&state, callback_request("code=c&state=evil", Some(&flow)))
+            .await
+            .unwrap();
+        assert_eq!(
+            sent.location.as_deref(),
+            Some("/login?error=oidc_invalid_state")
+        );
+    }
+
+    #[tokio::test]
     async fn callback_without_a_pending_flow_is_rejected() {
         let (_dir, state) = test_support::state().await.unwrap();
         let sent = send(&state, callback_request("code=c&state=s", None))
@@ -288,5 +335,25 @@ mod tests {
             Some("/login?error=oidc_not_configured")
         );
         assert!(sent.set_cookies.is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_failed_start_keeps_the_requested_return_to() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        for (return_to, location) in [
+            (
+                "%2Fdashboards%2F3%3Fa%3D1",
+                "/login?error=oidc_not_configured&return_to=%2Fdashboards%2F3%3Fa%3D1",
+            ),
+            ("%2F%2Fevil.example.com", "/login?error=oidc_not_configured"),
+            ("%2F", "/login?error=oidc_not_configured"),
+        ] {
+            let request = Request::builder()
+                .uri(format!("/api/v1/auth/oidc/start?return_to={return_to}"))
+                .body(Body::empty())
+                .unwrap();
+            let sent = send(&state, request).await.unwrap();
+            assert_eq!(sent.location.as_deref(), Some(location), "{return_to}");
+        }
     }
 }
