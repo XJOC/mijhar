@@ -317,6 +317,13 @@ The app is a three-column grid: a 240px start-side tree, the board, and a 360px 
 
 The board is a 4-column grid of cells, with a 1px gap that shows the seam colour behind it. The whole board has one 1px seam border and a 6px outer radius. Cards take 1, 3, or 4 columns: KPI cells take 1, a line chart takes 3 beside a 1-column bar card, and a table takes the full width.
 
+Each dashboard picks one of two board layouts (the `layout` field, PROJECT_PLAN 2.7):
+
+- **Seamed** (default): the board described above. Cells touch, and the seam colour shows through the 1px gaps.
+- **Spaced**: a 12px gap, no board background or outer border, and each cell carries its own 1px seam border and 6px radius. A selected cell turns its border to the accent instead of an inset ring. Still no shadows.
+
+Card size comes from the editor, never from dragging (dragging is planned for the second release). `width` spans 1 to 4 columns. `height` spans 1 to 3 rows of a fixed row unit, so cards in one row line up: 1 row suits a KPI, 2 rows a chart, 3 rows a long table. Content taller than its card scrolls inside the card. On phones the board has 2 columns and keeps the same row unit.
+
 The spacing rhythm is small and even: 4, 6, 8, 12, 14, 16, 18, and 24px. Cells have 12px top padding and 14px on the other sides. The main area has 18px top padding and 24px on the other sides. The filter bar sits 18px below the title row and 14px above the board. Control heights are 32px (buttons, search, nav items), 36px (filters), 28px (segmented options), and 26px (card actions).
 
 Responsive behaviour:
