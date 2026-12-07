@@ -102,10 +102,10 @@ body:not(.arranging) .arrange-only, body.arranging .view-only { display: none; }
 .stage { display: grid; grid-template-columns: minmax(0, 1fr); }
 .plan .stage { grid-template-columns: 26px minmax(0, 1fr); grid-template-rows: 22px auto; column-gap: 6px; }
 .ruler-c, .ruler-r { display: none; font: 500 12px var(--font-mono); color: var(--muted); }
-.plan .ruler-c { display: grid; grid-column: 2; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: end; border-bottom: 1px solid var(--seam); }
-.plan .ruler-r { display: grid; grid-row: 2; grid-auto-rows: var(--row); border-inline-end: 1px solid var(--seam); }
-.plan.spaced .ruler-c { column-gap: 12px; } .plan.spaced .ruler-r { row-gap: 12px; }
-.plan .ruler-r { row-gap: 1px; }
+.plan .stage > .ruler-c { display: grid; grid-column: 2; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: end; border-bottom: 1px solid var(--seam); }
+.plan .stage > .ruler-r { display: grid; grid-row: 2; grid-auto-rows: var(--row); border-inline-end: 1px solid var(--seam); }
+.plan .stage > .ruler-r { row-gap: 1px; }
+.plan.spaced .stage > .ruler-c { column-gap: 12px; } .plan.spaced .stage > .ruler-r { row-gap: 12px; }
 .ruler-c span, .ruler-r span { display: grid; place-items: center; }
 .ruler-c span { padding-bottom: 3px; }
 .plan .board { grid-column: 2; }
