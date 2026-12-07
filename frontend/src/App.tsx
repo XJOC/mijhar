@@ -10,6 +10,7 @@ import { UsersPage } from './features/admin/users/UsersPage';
 import { AuthGuard } from './features/auth/AuthGuard';
 import { LoginPage } from './features/auth/LoginPage';
 import { DashboardPage } from './features/dashboards/DashboardPage';
+import { LazyDashboardEditorPage } from './features/editor/lazyRoutes';
 import { TablesPage } from './features/explorer/TablesPage';
 import { t } from './i18n';
 
@@ -29,6 +30,7 @@ export function App() {
             <Route path="projects/:id" element={<ProjectPage />} />
             <Route path="permissions" element={<PermissionsPage />} />
             <Route path="dashboards" element={<DashboardsAdminPage />} />
+            <Route path="dashboards/:id" element={<LazyDashboardEditorPage />} />
           </Route>
           <Route path="*" element={<EmptyState message={t('page.not_found')} />} />
         </Route>
