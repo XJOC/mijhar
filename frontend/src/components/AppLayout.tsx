@@ -1,7 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { Outlet, useLocation, useMatch } from 'react-router';
+import { Outlet, useLocation } from 'react-router';
 
 import type { Me } from '../api/types';
+import { pageLayout } from '../features/workspace/pageLayout';
 import { Sidebar } from '../features/workspace/Sidebar';
 import { TopBar } from '../features/workspace/TopBar';
 import { useCurrentProject } from '../features/workspace/useCurrentProject';
@@ -23,12 +24,7 @@ export function AppLayout({ user }: AppLayoutProps) {
   const menuOpen = openedOn === location.key;
   const menuId = useId();
   const menuButton = useRef<HTMLButtonElement>(null);
-  // The dashboard and the card editor lay out their own columns, edge to edge.
-  // Each hook runs on every render; joining them with || would skip some.
-  const onDashboard = useMatch('/dashboards/:id');
-  const onWidget = useMatch('/admin/widgets/:id');
-  const onNewWidget = useMatch('/admin/dashboards/:id/widgets/new');
-  const fullBleed = onDashboard !== null || onWidget !== null || onNewWidget !== null;
+  const { fullBleed, treeless } = pageLayout(location.pathname);
 
   function closeMenu() {
     setOpenedOn(null);
@@ -50,7 +46,7 @@ export function AppLayout({ user }: AppLayoutProps) {
   }, [menuOpen]);
 
   return (
-    <div className="grid h-dvh grid-cols-[240px_minmax(0,1fr)] grid-rows-[48px_minmax(0,1fr)] max-sheet:grid-cols-[228px_minmax(0,1fr)] max-phone:block max-phone:h-auto">
+    <div className={`grid h-dvh grid-rows-[48px_minmax(0,1fr)] max-phone:block max-phone:h-auto ${treeless ? 'grid-cols-[minmax(0,1fr)]' : 'grid-cols-[240px_minmax(0,1fr)] max-sheet:grid-cols-[228px_minmax(0,1fr)]'}`}>
       <TopBar
         user={user}
         current={current}
@@ -59,7 +55,7 @@ export function AppLayout({ user }: AppLayoutProps) {
         onMenu={() => setOpenedOn(menuOpen ? null : location.key)}
         menuButtonRef={menuButton}
       />
-      <Sidebar id={menuId} user={user} current={current} open={menuOpen} onClose={closeMenu} />
+      <Sidebar id={menuId} user={user} current={current} open={menuOpen} drawerOnly={treeless} onClose={closeMenu} />
       <div
         aria-hidden="true"
         onClick={() => setOpenedOn(null)}

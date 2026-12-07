@@ -13,6 +13,8 @@ interface SidebarProps {
   current: CurrentProject;
   /** Only matters at 760px and below, where the tree is a drawer. */
   open: boolean;
+  /** No column above 760px; the tree is reachable only as the phone drawer. */
+  drawerOnly: boolean;
   onClose: () => void;
 }
 
@@ -37,13 +39,13 @@ function TreeBody({ user, current }: Pick<SidebarProps, 'user' | 'current'>) {
 }
 
 /** The start-side tree: sections, then folders, then the credit at the foot. */
-export function Sidebar({ id, user, current, open, onClose }: SidebarProps) {
+export function Sidebar({ id, user, current, open, drawerOnly, onClose }: SidebarProps) {
   const drawer = open ? 'max-phone:translate-x-0' : 'max-phone:invisible max-phone:translate-x-full rtl:max-phone:translate-x-full ltr:max-phone:-translate-x-full';
   return (
     <nav
       id={id}
       aria-label={t('workspace.nav')}
-      className={`flex flex-col gap-4.5 overflow-auto border-e border-seam bg-bg px-2.5 py-3 text-control max-phone:fixed max-phone:inset-y-0 max-phone:start-0 max-phone:z-20 max-phone:w-[min(300px,86vw)] max-phone:border-seam-strong max-phone:transition-[translate,visibility] max-phone:duration-240 max-phone:ease-standard ${drawer}`}
+      className={`flex flex-col gap-4.5 overflow-auto border-e border-seam bg-bg px-2.5 py-3 text-control max-phone:fixed max-phone:inset-y-0 max-phone:start-0 max-phone:z-20 max-phone:w-[min(300px,86vw)] max-phone:border-seam-strong max-phone:transition-[translate,visibility] max-phone:duration-240 max-phone:ease-standard ${drawer} ${drawerOnly ? 'phone:hidden' : ''}`}
     >
       <button
         type="button"
