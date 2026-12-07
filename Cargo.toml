@@ -51,6 +51,9 @@ too_many_lines = "deny"
 # Debug info makes target/ about 1.6 times larger (1.0 GB against 629 MB on a
 # clean build), and the project is verified with tests, not a debugger.
 debug = 0
+# Incremental data is about a fifth of every worktree's target/, and several
+# worktrees build at once; a full rebuild of our own crates takes seconds.
+incremental = false
 
 [profile.release]
 lto = "thin"
