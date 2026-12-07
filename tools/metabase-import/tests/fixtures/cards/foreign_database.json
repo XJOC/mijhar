@@ -1,0 +1,2 @@
+{"id": 12, "name": "Cross database", "display": "table", "database_id": 2,
+ "dataset_query": {"type": "native", "database": 2, "native": {"query": "SELECT * FROM billing.invoices"}}}

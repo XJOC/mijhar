@@ -1,0 +1,292 @@
+//! The parts of a Metabase export (`scripts/metabase-export.sh`) the import
+//! needs. Every other field is ignored, so newer Metabase versions that add
+//! fields still read.
+
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use serde::Deserialize;
+use serde::de::DeserializeOwned;
+use serde_json::Value;
+
+/// A real export is a few megabytes; anything near this is not one.
+const MAX_FILE_BYTES: u64 = 64 * 1024 * 1024;
+
+#[derive(Debug, thiserror::Error)]
+pub(crate) enum ExportError {
+    #[error("could not read {path}")]
+    Read {
+        path: PathBuf,
+        #[source]
+        source: std::io::Error,
+    },
+    #[error("{path} is larger than {MAX_FILE_BYTES} bytes")]
+    TooLarge { path: PathBuf },
+    #[error("{path} is not a Metabase export file")]
+    Parse {
+        path: PathBuf,
+        #[source]
+        source: serde_json::Error,
+    },
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub(crate) struct Card {
+    pub(crate) id: i64,
+    pub(crate) name: String,
+    #[serde(default)]
+    pub(crate) display: String,
+    pub(crate) database_id: Option<i64>,
+    pub(crate) collection_id: Option<i64>,
+    pub(crate) collection: Option<Collection>,
+    pub(crate) dataset_query: Option<DatasetQuery>,
+    #[serde(default)]
+    pub(crate) visualization_settings: VisualizationSettings,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub(crate) struct Collection {
+    pub(crate) name: String,
+}
+
+/// Both shapes Metabase has used: the older one keeps the SQL in
+/// `native.query`; MBQL 5 keeps it in `stages[0].native`.
+#[derive(Debug, Clone, Default, Deserialize)]
+pub(crate) struct DatasetQuery {
+    #[serde(rename = "type")]
+    pub(crate) kind: Option<String>,
+    pub(crate) database: Option<i64>,
+    pub(crate) native: Option<LegacyNative>,
+    #[serde(default)]
+    pub(crate) stages: Vec<Stage>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub(crate) struct LegacyNative {
+    pub(crate) query: Option<String>,
+    #[serde(rename = "template-tags", default)]
+    pub(crate) tags: BTreeMap<String, Tag>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub(crate) struct Stage {
+    #[serde(rename = "lib/type")]
+    pub(crate) kind: Option<String>,
+    pub(crate) native: Option<String>,
+    #[serde(rename = "template-tags", default)]
+    pub(crate) tags: BTreeMap<String, Tag>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub(crate) struct Tag {
+    #[serde(rename = "type")]
+    pub(crate) kind: String,
+    #[serde(rename = "display-name")]
+    pub(crate) display_name: Option<String>,
+}
+
+/// Chart settings. Kept as raw JSON because Metabase stores a column as a
+/// string in some versions and as a list in others.
+#[derive(Debug, Clone, Default, Deserialize)]
+pub(crate) struct VisualizationSettings {
+    #[serde(rename = "graph.dimensions")]
+    pub(crate) graph_dimensions: Option<Value>,
+    #[serde(rename = "graph.metrics")]
+    pub(crate) graph_metrics: Option<Value>,
+    #[serde(rename = "pie.dimension")]
+    pub(crate) pie_dimension: Option<Value>,
+    #[serde(rename = "pie.metric")]
+    pub(crate) pie_metric: Option<Value>,
+    #[serde(rename = "scalar.field")]
+    pub(crate) scalar_field: Option<Value>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub(crate) struct Dashboard {
+    pub(crate) id: i64,
+    pub(crate) name: String,
+    pub(crate) description: Option<String>,
+    pub(crate) collection_id: Option<i64>,
+    pub(crate) collection: Option<Collection>,
+    #[serde(default)]
+    pub(crate) parameters: Vec<Parameter>,
+    // Older Metabase versions call the same list `ordered_cards`.
+    #[serde(default, alias = "ordered_cards")]
+    pub(crate) dashcards: Vec<DashCard>,
+    #[serde(default)]
+    pub(crate) tabs: Vec<Tab>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub(crate) struct Parameter {
+    pub(crate) id: String,
+    pub(crate) name: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub(crate) struct DashCard {
+    /// `None` for text and heading cards, which hold no question.
+    pub(crate) card_id: Option<i64>,
+    pub(crate) card: Option<Card>,
+    #[serde(default)]
+    pub(crate) row: i64,
+    #[serde(default)]
+    pub(crate) col: i64,
+    #[serde(default, alias = "sizeX")]
+    pub(crate) size_x: i64,
+    pub(crate) dashboard_tab_id: Option<i64>,
+    #[serde(default)]
+    pub(crate) parameter_mappings: Vec<Mapping>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub(crate) struct Mapping {
+    pub(crate) parameter_id: String,
+    /// `["variable", ["template-tag", "<name>"]]` for a SQL variable; Field
+    /// Filters use `["dimension", ...]`.
+    #[serde(default)]
+    pub(crate) target: Value,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub(crate) struct Tab {
+    pub(crate) id: i64,
+    #[serde(default)]
+    pub(crate) position: i64,
+}
+
+#[derive(Debug)]
+pub(crate) struct Export {
+    pub(crate) cards: Vec<Card>,
+    /// Sorted by id, so the report and the write order do not depend on the
+    /// order the file system lists the files in.
+    pub(crate) dashboards: Vec<Dashboard>,
+}
+
+impl Mapping {
+    /// The SQL variable this mapping fills, if it targets one.
+    pub(crate) fn variable(&self) -> Option<&str> {
+        let target = self.target.as_array()?;
+        let tag = target.get(1)?.as_array()?;
+        let is_variable = target.first()?.as_str() == Some("variable")
+            && tag.first()?.as_str() == Some("template-tag");
+        is_variable.then(|| tag.get(1)?.as_str()).flatten()
+    }
+}
+
+/// Reads `cards.json` and every `dashboards/<id>.json`.
+pub(crate) fn read(dir: &Path) -> Result<Export, ExportError> {
+    let cards = read_json(&dir.join("cards.json"))?;
+    let listing = dir.join("dashboards");
+    let entries = fs::read_dir(&listing).map_err(|source| ExportError::Read {
+        path: listing.clone(),
+        source,
+    })?;
+    let mut dashboards: Vec<Dashboard> = Vec::new();
+    for entry in entries {
+        let path = entry
+            .map_err(|source| ExportError::Read {
+                path: listing.clone(),
+                source,
+            })?
+            .path();
+        if path.extension().is_some_and(|ext| ext == "json") {
+            dashboards.push(read_json(&path)?);
+        }
+    }
+    dashboards.sort_by_key(|d| d.id);
+    Ok(Export { cards, dashboards })
+}
+
+fn read_json<T: DeserializeOwned>(path: &Path) -> Result<T, ExportError> {
+    let read_error = |source| ExportError::Read {
+        path: path.to_owned(),
+        source,
+    };
+    if fs::metadata(path).map_err(read_error)?.len() > MAX_FILE_BYTES {
+        return Err(ExportError::TooLarge {
+            path: path.to_owned(),
+        });
+    }
+    let text = fs::read_to_string(path).map_err(read_error)?;
+    serde_json::from_str(&text).map_err(|source| ExportError::Parse {
+        path: path.to_owned(),
+        source,
+    })
+}
+
+/// Column names from a setting that holds one name or a list of names.
+pub(crate) fn columns(setting: Option<&Value>) -> Vec<String> {
+    match setting {
+        Some(Value::String(name)) => vec![name.clone()],
+        Some(Value::Array(items)) => items
+            .iter()
+            .filter_map(Value::as_str)
+            .map(str::to_owned)
+            .collect(),
+        _ => Vec::new(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn mapping(target: Value) -> Mapping {
+        Mapping {
+            parameter_id: "p".to_owned(),
+            target,
+        }
+    }
+
+    #[test]
+    fn mapping_names_the_sql_variable() {
+        let variable = mapping(json!(["variable", ["template-tag", "status"]]));
+        assert_eq!(variable.variable(), Some("status"));
+        let field_filter = mapping(json!(["dimension", ["template-tag", "created"]]));
+        assert_eq!(field_filter.variable(), None);
+        assert_eq!(mapping(Value::Null).variable(), None);
+    }
+
+    #[test]
+    fn columns_accept_a_name_or_a_list() {
+        assert_eq!(columns(Some(&json!("day"))), ["day"]);
+        assert_eq!(columns(Some(&json!(["a", null, "b"]))), ["a", "b"]);
+        assert!(columns(Some(&json!(3))).is_empty());
+        assert!(columns(None).is_empty());
+    }
+
+    #[test]
+    fn older_dashboards_read_ordered_cards_and_size_x() {
+        let dashboard: Dashboard = serde_json::from_value(json!({
+            "id": 1, "name": "d",
+            "ordered_cards": [{"card_id": 3, "row": 0, "col": 0, "sizeX": 6}]
+        }))
+        .unwrap();
+        assert_eq!(dashboard.dashcards[0].size_x, 6);
+    }
+
+    #[test]
+    fn reads_an_export_folder_in_id_order() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::create_dir(dir.path().join("dashboards")).unwrap();
+        fs::write(dir.path().join("cards.json"), "[]").unwrap();
+        for id in [10, 2] {
+            let body = json!({"id": id, "name": format!("d{id}")}).to_string();
+            fs::write(dir.path().join(format!("dashboards/{id}.json")), body).unwrap();
+        }
+        let export = read(dir.path()).unwrap();
+        let ids: Vec<i64> = export.dashboards.iter().map(|d| d.id).collect();
+        assert_eq!(ids, [2, 10]);
+    }
+
+    #[test]
+    fn a_broken_file_names_its_path() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(dir.path().join("cards.json"), "{").unwrap();
+        let err = read(dir.path()).unwrap_err();
+        assert!(matches!(err, ExportError::Parse { ref path, .. } if path.ends_with("cards.json")));
+    }
+}

@@ -1,0 +1,2 @@
+{"id": 3, "name": "Builder question", "display": "line", "database_id": 2,
+ "dataset_query": {"type": "query", "database": 2, "query": {"source-table": 10}}}

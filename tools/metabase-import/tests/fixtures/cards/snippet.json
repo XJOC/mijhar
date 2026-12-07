@@ -1,0 +1,4 @@
+{"id": 7, "name": "Uses a snippet", "display": "table", "database_id": 2,
+ "dataset_query": {"type": "native", "database": 2, "native": {
+   "query": "SELECT id FROM orders WHERE {{snippet: paid}}",
+   "template-tags": {"snippet: paid": {"name": "snippet: paid", "type": "snippet", "snippet-name": "paid"}}}}}

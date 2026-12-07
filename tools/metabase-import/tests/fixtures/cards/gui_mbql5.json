@@ -1,0 +1,3 @@
+{"id": 4, "name": "Builder question (MBQL 5)", "display": "line", "database_id": 2,
+ "dataset_query": {"lib/type": "mbql/query", "database": 2, "stages": [
+   {"lib/type": "mbql.stage/mbql", "source-table": 10}]}}

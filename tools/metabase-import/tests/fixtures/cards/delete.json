@@ -1,0 +1,2 @@
+{"id": 11, "name": "Cleanup", "display": "table", "database_id": 2,
+ "dataset_query": {"type": "native", "database": 2, "native": {"query": "DELETE FROM orders WHERE total = 0"}}}

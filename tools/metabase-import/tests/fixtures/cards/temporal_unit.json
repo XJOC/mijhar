@@ -1,0 +1,4 @@
+{"id": 9, "name": "Time grouping", "display": "line", "database_id": 2,
+ "dataset_query": {"type": "native", "database": 2, "native": {
+   "query": "SELECT {{unit}} AS period, COUNT(*) FROM orders GROUP BY 1",
+   "template-tags": {"unit": {"name": "unit", "type": "temporal-unit"}}}}}
