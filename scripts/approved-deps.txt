@@ -1,0 +1,49 @@
+# Libraries mijhar may depend on, one per line: "<ecosystem> <name>".
+# Adding a line needs an approval line in PROJECT_PLAN.md section 3 first.
+# scripts/check-rules.sh fails on any dependency in [workspace.dependencies]
+# or frontend/package.json that is not listed here.
+
+# Rust crates (PROJECT_PLAN.md section 3).
+cargo axum
+cargo axum-extra
+cargo clap
+cargo futures-util
+cargo getrandom
+cargo moka
+cargo openidconnect
+cargo reqwest
+cargo rust-embed
+cargo serde
+cargo serde_json
+cargo sqlparser
+cargo sqlx
+cargo tempfile
+cargo thiserror
+cargo tokio
+cargo tower
+cargo tower-http
+cargo tracing
+cargo tracing-subscriber
+
+# npm packages (PROJECT_PLAN.md section 3).
+npm @codemirror/lang-sql
+npm @tailwindcss/vite
+npm @tanstack/react-query
+npm @tanstack/react-table
+npm @tanstack/react-virtual
+npm chart.js
+npm react
+npm react-dom
+npm react-router
+npm tailwindcss
+npm typescript
+npm vite
+
+# npm build and lint tools already in frontend/package.json.
+npm @eslint/js
+npm @types/react
+npm @types/react-dom
+npm @vitejs/plugin-react
+npm eslint
+npm eslint-plugin-react-hooks
+npm typescript-eslint
