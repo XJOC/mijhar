@@ -10,6 +10,7 @@ import { ExplorerQueryView } from './ExplorerQueryView';
 import { FilterBadge } from './FilterBadge';
 import { Pager } from './Pager';
 import { SearchBar } from './SearchBar';
+import { TableExport } from './TableExport';
 import { TableHeader } from './TableHeader';
 import { jumpPath, nextSort } from './tableState';
 import { useTableRows } from './useTableRows';
@@ -49,6 +50,7 @@ export function TableView({ projectId, table }: { projectId: number; table: Sche
     <div className="flex flex-col gap-4">
       <TableHeader projectId={projectId} table={table}>
         {goBack !== null && <Button onClick={goBack}>{t('explorer.back')}</Button>}
+        <TableExport projectId={projectId} table={table.name} state={state} />
       </TableHeader>
       {state.filter !== null && (
         <FilterBadge filter={state.filter} onRemove={() => update({ ...state, page: 1, filter: null })} />

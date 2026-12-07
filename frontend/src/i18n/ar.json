@@ -258,5 +258,7 @@
   "explorer.clear_search": "إلغاء البحث",
   "explorer.filtered_by": "مفلتر على",
   "explorer.remove_filter": "إزالة الفلتر",
-  "explorer.back": "رجوع إلى الجدول السابق"
+  "explorer.back": "رجوع إلى الجدول السابق",
+  "explorer.export_csv": "تصدير CSV",
+  "explorer.exporting": "جارٍ التصدير"
 }
