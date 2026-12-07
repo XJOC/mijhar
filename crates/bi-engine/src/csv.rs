@@ -1,0 +1,260 @@
+//! CSV export writer: a UTF-8 BOM so Excel reads Arabic, a header line, and
+//! RFC 4180 quoting. The file holds the data and nothing else: a cut export is
+//! reported through `Output::truncated` (sent as a header), never as a line.
+
+use crate::EngineError;
+use crate::limits::{Cell, Limits, Output, RowBuffer};
+
+const BOM: &[u8] = b"\xEF\xBB\xBF";
+
+#[derive(Debug)]
+pub struct CsvWriter {
+    buf: RowBuffer,
+    first_cell: bool,
+}
+
+impl CsvWriter {
+    pub fn new<'c>(
+        limits: Limits,
+        columns: impl IntoIterator<Item = &'c str>,
+    ) -> Result<Self, EngineError> {
+        let mut buf = RowBuffer::new(limits, 0);
+        buf.push(BOM);
+        for (i, name) in columns.into_iter().enumerate() {
+            if i > 0 {
+                buf.push(b",");
+            }
+            push_field(&mut buf, name, true);
+        }
+        buf.push(b"\r\n");
+        buf.end_header()?;
+        Ok(Self {
+            buf,
+            first_cell: true,
+        })
+    }
+
+    /// Returns false when the output is cut: stop reading rows.
+    pub fn begin_row(&mut self) -> bool {
+        self.first_cell = true;
+        self.buf.begin_row()
+    }
+
+    pub fn cell(&mut self, cell: Cell<'_>) {
+        if !self.first_cell {
+            self.buf.push(b",");
+        }
+        self.first_cell = false;
+        match cell {
+            Cell::Null => {}
+            Cell::Int(v) => self.buf.push_display(v),
+            Cell::UInt(v) => self.buf.push_display(v),
+            // Numbers keep their sign: only text cells can be a formula.
+            Cell::Decimal(v) => push_field(&mut self.buf, v, false),
+            Cell::Float(v) if v.is_finite() => self.buf.push_display(v),
+            Cell::Float(_) => {}
+            Cell::Text(v) => push_field(&mut self.buf, v, true),
+            Cell::Bool(true) => self.buf.push(b"true"),
+            Cell::Bool(false) => self.buf.push(b"false"),
+        }
+    }
+
+    /// Returns false when the row did not fit: it was dropped and the output
+    /// is cut.
+    pub fn end_row(&mut self) -> bool {
+        self.buf.push(b"\r\n");
+        self.buf.end_row()
+    }
+
+    pub fn finish(self) -> Output {
+        self.buf.finish(b"")
+    }
+}
+
+/// Writes one field, quoted only when it holds a separator, a quote or a line
+/// break. With `guard`, a field Excel would run as a formula gets a leading
+/// `'`, which Excel shows as plain text.
+fn push_field(buf: &mut RowBuffer, s: &str, guard: bool) {
+    let formula = guard && s.starts_with(['=', '+', '-', '@', '\t', '\r']);
+    let quoted = s.contains([',', '"', '\r', '\n']);
+    if quoted {
+        buf.push(b"\"");
+    }
+    if formula {
+        buf.push(b"'");
+    }
+    for (i, part) in s.split('"').enumerate() {
+        if i > 0 {
+            buf.push(b"\"\"");
+        }
+        buf.push(part.as_bytes());
+    }
+    if quoted {
+        buf.push(b"\"");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const ROOMY: Limits = Limits {
+        max_rows: 1000,
+        max_bytes: 1 << 20,
+    };
+
+    fn text(output: &Output) -> String {
+        String::from_utf8(output.chunks.concat()).unwrap()
+    }
+
+    /// The body after the BOM and the header line.
+    fn body(output: &Output) -> String {
+        let all = text(output);
+        let (_, rest) = all.split_once("\r\n").unwrap();
+        rest.to_owned()
+    }
+
+    fn one_row(cells: &[Cell<'_>]) -> Output {
+        let mut w = CsvWriter::new(ROOMY, ["c"]).unwrap();
+        assert!(w.begin_row());
+        for cell in cells {
+            w.cell(*cell);
+        }
+        assert!(w.end_row());
+        w.finish()
+    }
+
+    #[test]
+    fn starts_with_bom_then_header() {
+        let output = one_row(&[Cell::Int(1)]);
+        let bytes = output.chunks.concat();
+        assert!(bytes.starts_with(BOM));
+        assert_eq!(&bytes[BOM.len()..], b"c\r\n1\r\n");
+    }
+
+    #[test]
+    fn every_formula_prefix_in_text_is_guarded() {
+        let cases = [
+            ("=1+2", "'=1+2"),
+            ("+1", "'+1"),
+            ("-1", "'-1"),
+            ("@SUM(A1)", "'@SUM(A1)"),
+            ("\tx", "'\tx"),
+            ("\rx", "\"'\rx\""),
+            ("=HYPERLINK(\"x\")", "\"'=HYPERLINK(\"\"x\"\")\""),
+        ];
+        for (raw, field) in cases {
+            assert_eq!(body(&one_row(&[Cell::Text(raw)])), format!("{field}\r\n"));
+        }
+    }
+
+    #[test]
+    fn negative_numbers_are_left_alone() {
+        let output = one_row(&[
+            Cell::Int(-5),
+            Cell::Float(-1.5),
+            Cell::Decimal("-12.50"),
+            Cell::UInt(u64::MAX),
+        ]);
+        assert_eq!(body(&output), "-5,-1.5,-12.50,18446744073709551615\r\n");
+    }
+
+    #[test]
+    fn separators_quotes_and_line_breaks_are_quoted() {
+        let output = one_row(&[
+            Cell::Text("a,b"),
+            Cell::Text("say \"hi\""),
+            Cell::Text("l1\nl2"),
+            Cell::Text("plain"),
+        ]);
+        assert_eq!(
+            body(&output),
+            "\"a,b\",\"say \"\"hi\"\"\",\"l1\nl2\",plain\r\n"
+        );
+    }
+
+    #[test]
+    fn arabic_text_is_written_as_is() {
+        let output = one_row(&[Cell::Text("مبيعات الرياض")]);
+        assert_eq!(body(&output), "مبيعات الرياض\r\n");
+    }
+
+    #[test]
+    fn null_and_non_finite_are_empty_fields() {
+        let output = one_row(&[
+            Cell::Null,
+            Cell::Int(1),
+            Cell::Float(f64::NAN),
+            Cell::Bool(true),
+            Cell::Null,
+        ]);
+        assert_eq!(body(&output), ",1,,true,\r\n");
+    }
+
+    #[test]
+    fn column_names_are_guarded_and_quoted() {
+        let w = CsvWriter::new(ROOMY, ["=cmd", "a,b", "الاسم"]).unwrap();
+        let out = text(&w.finish());
+        assert_eq!(out, "\u{feff}'=cmd,\"a,b\",الاسم\r\n");
+    }
+
+    fn write_rows(limits: Limits, count: usize) -> Output {
+        let mut w = CsvWriter::new(limits, ["id", "name"]).unwrap();
+        for i in 0..count {
+            if !w.begin_row() {
+                break;
+            }
+            w.cell(Cell::Int(i as i64));
+            w.cell(Cell::Text("صف, كامل"));
+            if !w.end_row() {
+                break;
+            }
+        }
+        w.finish()
+    }
+
+    fn assert_whole_lines(output: &Output) {
+        let out = text(output);
+        assert!(out.ends_with("\r\n"));
+        let lines = out.matches("\r\n").count() as u64;
+        assert_eq!(lines, output.rows + 1, "header plus rows, nothing more");
+        for line in out.trim_end_matches("\r\n").split("\r\n").skip(1) {
+            assert!(line.ends_with(",\"صف, كامل\""), "{line}");
+        }
+    }
+
+    #[test]
+    fn output_cut_by_bytes_has_no_extra_line() {
+        let limits = Limits {
+            max_rows: 1000,
+            max_bytes: 200,
+        };
+        let output = write_rows(limits, 1000);
+        assert!(output.truncated);
+        assert!(output.rows > 0);
+        assert!(text(&output).len() <= 200);
+        assert_whole_lines(&output);
+    }
+
+    #[test]
+    fn output_cut_by_rows_has_no_extra_line() {
+        let limits = Limits {
+            max_rows: 3,
+            max_bytes: 1 << 20,
+        };
+        let output = write_rows(limits, 10);
+        assert!(output.truncated);
+        assert_eq!(output.rows, 3);
+        assert_whole_lines(&output);
+    }
+
+    #[test]
+    fn columns_over_the_limit_are_an_error() {
+        let limits = Limits {
+            max_rows: 10,
+            max_bytes: 10,
+        };
+        let err = CsvWriter::new(limits, ["a_long_column_name"]).unwrap_err();
+        assert_eq!(err, EngineError::OutputTooSmall);
+    }
+}
