@@ -36,7 +36,7 @@ function ProjectDashboards({ project }: { project: WorkspaceProject }) {
       {project.folders.length === 0 ? (
         <p className="text-control text-muted">
           {t('dashboards.no_folders')}{' '}
-          <Link to={`/admin/projects/${String(project.id)}`} className="text-accent-text underline">
+          <Link to={`/admin/projects/${String(project.id)}`} className="text-accent-text">
             {t('dashboards.open_project')}
           </Link>
         </p>

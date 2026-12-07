@@ -18,11 +18,11 @@ export function TableHeader({ projectId, table, children }: TableHeaderProps) {
     <header className="flex flex-wrap items-center gap-x-4 gap-y-2">
       <h1 className="break-all text-headline font-semibold">{table.name}</h1>
       {table.approx_rows !== null && (
-        <span className="text-control text-muted">
+        <span className="text-label text-muted">
           {plural('explorer.rows_about', table.approx_rows, formatNumber(table.approx_rows))}
         </span>
       )}
-      <Link to={tablesPath(projectId)} className="text-control text-accent-text underline">
+      <Link to={tablesPath(projectId)} className="text-control text-accent-text">
         {t('explorer.all_tables')}
       </Link>
       {children}

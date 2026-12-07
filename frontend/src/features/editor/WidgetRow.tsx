@@ -5,6 +5,7 @@ import { Link } from 'react-router';
 import { apiSend } from '../../api/client';
 import type { Widget } from '../../api/types';
 import { Button } from '../../components/Button';
+import { Icon } from '../../components/icons';
 import { ConfirmAction } from '../../components/ConfirmAction';
 import { inputClass } from '../../components/form';
 import { t } from '../../i18n';
@@ -33,7 +34,7 @@ export function WidgetRow({ widget, invalidate, first, last, saving, onSave, onM
       <span className="flex flex-1 flex-col">
         <Link
           to={`/admin/widgets/${String(widget.id)}?dashboard=${String(widget.dashboard_id)}`}
-          className="font-medium text-accent-text underline"
+          className="font-medium text-accent-text"
         >
           {widget.title}
         </Link>
@@ -58,10 +59,10 @@ export function WidgetRow({ widget, invalidate, first, last, saving, onSave, onM
         </select>
       </div>
       <Button aria-label={t('widgets.move_up')} title={t('widgets.move_up')} disabled={first || saving} onClick={() => onMove(-1)}>
-        ↑
+        <Icon name="arrowUp" />
       </Button>
       <Button aria-label={t('widgets.move_down')} title={t('widgets.move_down')} disabled={last || saving} onClick={() => onMove(1)}>
-        ↓
+        <Icon name="arrowDown" />
       </Button>
       <ConfirmAction
         label={t('action.delete')}

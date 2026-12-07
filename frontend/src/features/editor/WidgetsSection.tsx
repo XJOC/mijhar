@@ -44,7 +44,7 @@ export function WidgetsSection({ dashboard }: { dashboard: DashboardView }) {
       <RequestError error={save.error} />
       <Link
         to={`/admin/dashboards/${String(dashboard.id)}/widgets/new`}
-        className="self-start rounded border border-accent bg-accent px-3 py-1 text-control text-on-accent"
+        className="self-start rounded-sm border border-accent bg-accent px-3 py-1 text-control text-on-accent"
       >
         {t('widgets.add')}
       </Link>

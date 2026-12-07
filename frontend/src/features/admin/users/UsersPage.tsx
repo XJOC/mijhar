@@ -1,6 +1,7 @@
 import type { User } from '../../../api/types';
 import { QueryView } from '../../../components/QueryView';
 import { Skeleton } from '../../../components/Skeleton';
+import { headCellClass } from '../../../components/tableStyles';
 import { t } from '../../../i18n';
 import { useMe } from '../../auth/useMe';
 import { AdminPage, AdminSection } from '../AdminPage';
@@ -32,15 +33,16 @@ export function UsersPage() {
 function UsersTable({ users }: { users: User[] }) {
   const me = useMe();
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-start text-control">
-        <thead className="text-muted">
+    // Inside its section the table bleeds to the edges, so it is not a frame within a frame.
+    <div className="-mx-4 -mb-4 overflow-x-auto">
+      <table className="w-full border-separate border-spacing-0 text-control">
+        <thead>
           <tr>
-            <th className="pb-2 pe-3 text-start font-medium">{t('users.email')}</th>
-            <th className="pb-2 pe-3 text-start font-medium">{t('users.name')}</th>
-            <th className="pb-2 pe-3 text-start font-medium">{t('users.role')}</th>
-            <th className="pb-2 pe-3 text-start font-medium">{t('users.status')}</th>
-            <th className="pb-2 text-start font-medium">
+            <th className={headCellClass}>{t('users.email')}</th>
+            <th className={headCellClass}>{t('users.name')}</th>
+            <th className={headCellClass}>{t('users.role')}</th>
+            <th className={headCellClass}>{t('users.status')}</th>
+            <th className={headCellClass}>
               <span className="sr-only">{t('users.actions')}</span>
             </th>
           </tr>

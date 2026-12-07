@@ -18,7 +18,7 @@ export function AuthGuard() {
   }
   const showError = me.isError && !isUnauthenticated(me.error);
   return (
-    <main className="p-6">
+    <main className="px-6 pt-4.5">
       {showError ? <ErrorState error={me.error} onRetry={() => void me.refetch()} /> : <Skeleton />}
     </main>
   );

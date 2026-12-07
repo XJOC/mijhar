@@ -1,3 +1,4 @@
+import { Icon } from '../../components/icons';
 import { t } from '../../i18n';
 import type { TableState } from './tableState';
 
@@ -9,19 +10,19 @@ interface FilterBadgeProps {
 /** The filter a relation jump applied, which no other control on the page shows. */
 export function FilterBadge({ filter, onRemove }: FilterBadgeProps) {
   return (
-    <div className="flex w-fit flex-wrap items-center gap-2 rounded border border-accent px-2 py-1 text-control">
+    <div className="flex h-9 w-fit flex-wrap items-center gap-2 rounded-md border border-seam bg-panel ps-2.75 pe-1 text-control">
       <span>
-        {t('explorer.filtered_by')} <bdi className="font-semibold">{filter.column}</bdi> ={' '}
-        <bdi className="font-mono tabular-nums">{filter.value}</bdi>
+        {t('explorer.filtered_by')} <bdi className="font-mono text-figure text-ink-2">{filter.column}</bdi> ={' '}
+        <bdi className="font-mono text-figure">{filter.value}</bdi>
       </span>
       <button
         type="button"
         onClick={onRemove}
         aria-label={t('explorer.remove_filter')}
         title={t('explorer.remove_filter')}
-        className="rounded px-1 text-muted hover:bg-panel-2"
+        className="grid size-7 place-items-center rounded-sm text-muted hover:bg-panel-2 hover:text-ink"
       >
-        ×
+        <Icon name="close" size={14} />
       </button>
     </div>
   );

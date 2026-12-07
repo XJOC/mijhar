@@ -2,6 +2,7 @@ import { apiSend } from '../../../api/client';
 import type { User, UserUpdate } from '../../../api/types';
 import { Button } from '../../../components/Button';
 import { RequestError, inputClass } from '../../../components/form';
+import { bodyCellClass, bodyRowClass } from '../../../components/tableStyles';
 import { t } from '../../../i18n';
 import { adminKeys, useAdminMutation } from '../adminQueries';
 import { UnlinkAction } from './UnlinkAction';
@@ -13,6 +14,16 @@ interface UserRowProps {
   isSelf: boolean;
 }
 
+/** A dot and a word, never colour alone (DESIGN.md, Syntax State Rule). */
+function ActiveStatus({ active }: { active: boolean }) {
+  return (
+    <span className="inline-flex items-center gap-1.75 whitespace-nowrap text-ink-2">
+      <span aria-hidden="true" className={`size-1.75 rounded-full ${active ? 'bg-up' : 'bg-muted'}`} />
+      {t(active ? 'users.active' : 'users.inactive')}
+    </span>
+  );
+}
+
 export function UserRow({ user, isSelf }: UserRowProps) {
   const update = useAdminMutation(
     (body: UserUpdate) => apiSend<User>('PUT', `/admin/users/${String(user.id)}`, body),
@@ -22,15 +33,15 @@ export function UserRow({ user, isSelf }: UserRowProps) {
   const lockHint = isSelf ? t('users.self_locked') : undefined;
 
   return (
-    <tr className="border-t border-seam align-top">
-      <td className="py-2 pe-3" dir="ltr">
-        <span className="block text-end">{user.email}</span>
+    <tr className={`${bodyRowClass} align-top`}>
+      <td className={bodyCellClass} dir="ltr">
+        <span className="block text-end font-mono text-figure">{user.email}</span>
       </td>
-      <td className="py-2 pe-3">
+      <td className={bodyCellClass}>
         {user.name}
         {isSelf && <span className="ms-2 text-label-small text-muted">({t('users.self')})</span>}
       </td>
-      <td className="py-2 pe-3">
+      <td className={bodyCellClass}>
         <select
           aria-label={t('users.role')}
           value={user.role}
@@ -51,12 +62,10 @@ export function UserRow({ user, isSelf }: UserRowProps) {
           ))}
         </select>
       </td>
-      <td className="py-2 pe-3">
-        <span className={user.is_active ? 'text-up' : 'text-muted'}>
-          {t(user.is_active ? 'users.active' : 'users.inactive')}
-        </span>
+      <td className={bodyCellClass}>
+        <ActiveStatus active={user.is_active} />
       </td>
-      <td className="py-2">
+      <td className={bodyCellClass}>
         <div className="flex flex-col items-start gap-1">
           <Button
             variant={user.is_active ? 'danger' : 'secondary'}

@@ -5,6 +5,7 @@ import type { SchemaTable } from '../../api/types';
 import { EmptyState } from '../../components/EmptyState';
 import { inputClass } from '../../components/form';
 import { Skeleton } from '../../components/Skeleton';
+import { bodyCellClass, bodyRowClass, headCellClass, tableFrameClass } from '../../components/tableStyles';
 import { t } from '../../i18n';
 import { ApproxRows } from './ApproxRows';
 import { ExplorerQueryView } from './ExplorerQueryView';
@@ -26,35 +27,37 @@ function TableList({ projectId, tables }: { projectId: number; tables: SchemaTab
       {shown.length === 0 ? (
         <EmptyState message={t('explorer.no_match')} />
       ) : (
-        <table className="w-full border-separate border-spacing-0 rounded border border-seam bg-panel text-control">
+        <div className={tableFrameClass}>
+        <table className="w-full border-separate border-spacing-0 text-control">
           <thead>
             <tr>
-              <th scope="col" className="border-b border-seam px-3 py-2 text-start font-semibold">
+              <th scope="col" className={headCellClass}>
                 {t('explorer.table')}
               </th>
-              <th scope="col" className="w-px whitespace-nowrap border-b border-seam px-3 py-2 text-start font-semibold">
+              <th scope="col" className={`${headCellClass} w-px text-end`}>
                 {t('explorer.approx_rows')}
               </th>
             </tr>
           </thead>
           <tbody>
             {shown.map((table) => (
-              <tr key={table.name}>
-                <td className="border-b border-seam px-3 py-2">
+              <tr key={table.name} className={bodyRowClass}>
+                <td className={bodyCellClass}>
                   <Link
                     to={`${tablesPath(projectId)}/${encodeURIComponent(table.name)}`}
-                    className="break-all text-accent-text underline"
+                    className="break-all font-mono text-figure text-accent-text"
                   >
                     {table.name}
                   </Link>
                 </td>
-                <td className="whitespace-nowrap border-b border-seam px-3 py-2">
+                <td className={`${bodyCellClass} text-end whitespace-nowrap`}>
                   <ApproxRows rows={table.approx_rows} />
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
+        </div>
       )}
     </div>
   );

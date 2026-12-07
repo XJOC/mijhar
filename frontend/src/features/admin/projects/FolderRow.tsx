@@ -4,6 +4,7 @@ import type { QueryKey } from '@tanstack/react-query';
 import { apiSend } from '../../../api/client';
 import type { Folder, FolderUpdate } from '../../../api/types';
 import { Button } from '../../../components/Button';
+import { Icon } from '../../../components/icons';
 import { ConfirmAction } from '../../../components/ConfirmAction';
 import { Field, Form, inputClass } from '../../../components/form';
 import { t } from '../../../i18n';
@@ -32,10 +33,10 @@ export function FolderRow({ folder, invalidate, first, last, moving, onMove }: F
       <div className="flex flex-wrap items-center gap-2">
         <span className="flex-1 font-medium">{folder.name}</span>
         <Button aria-label={t('folders.move_up')} title={t('folders.move_up')} disabled={first || moving} onClick={() => onMove(-1)}>
-          ↑
+          <Icon name="arrowUp" />
         </Button>
         <Button aria-label={t('folders.move_down')} title={t('folders.move_down')} disabled={last || moving} onClick={() => onMove(1)}>
-          ↓
+          <Icon name="arrowDown" />
         </Button>
         <Button onClick={() => setEditing(!editing)}>{t(editing ? 'action.cancel' : 'action.edit')}</Button>
         <ConfirmAction

@@ -47,7 +47,7 @@ function ProjectsTable({ projects }: { projects: Project[] }) {
     <ul className="flex flex-col divide-y divide-seam">
       {projects.map((project) => (
         <li key={project.id} className="flex flex-wrap items-center gap-3 py-2">
-          <Link to={`/admin/projects/${String(project.id)}`} className="font-medium text-accent-text underline">
+          <Link to={`/admin/projects/${String(project.id)}`} className="font-medium text-accent-text">
             {project.name}
           </Link>
           <code dir="ltr" className="text-control text-muted">

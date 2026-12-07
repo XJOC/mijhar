@@ -53,7 +53,7 @@ export function WidgetEditor({ dashboard, widget, projectId }: WidgetEditorProps
   const warning = preview.error !== null && <span className="text-control text-down">{t('widgets.preview_failed_warning')}</span>;
   return (
     <AdminPage title={widget === null ? t('widgets.new_title') : widget.title}>
-      <Link to={dashboardPath} className="self-start text-control text-accent-text underline">
+      <Link to={dashboardPath} className="self-start text-control text-accent-text">
         {t('widgets.back_to_dashboard')} {dashboard.title}
       </Link>
       <Form onSubmit={submit} submitLabel={t('widgets.save')} pending={save.isPending} error={save.error} actions={warning}>

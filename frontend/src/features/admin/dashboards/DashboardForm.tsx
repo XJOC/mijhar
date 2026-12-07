@@ -28,7 +28,7 @@ export function DashboardForm({ initial, submitLabel, pending, error, onSubmit, 
   }
 
   const cancel = (
-    <button type="button" onClick={onCancel} className="text-control text-muted underline">
+    <button type="button" onClick={onCancel} className="text-control text-muted hover:text-ink">
       {t('action.cancel')}
     </button>
   );

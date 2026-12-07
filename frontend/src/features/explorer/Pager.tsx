@@ -31,7 +31,7 @@ export function Pager({ state, hasNext, busy, onChange }: PagerProps) {
         <select
           value={state.perPage}
           onChange={(event) => onChange({ ...state, page: 1, perPage: Number(event.target.value) })}
-          className="rounded border border-seam bg-panel px-2 py-1 tabular-nums"
+          className="rounded-sm border border-seam bg-panel px-2 py-1 tabular-nums"
         >
           {PER_PAGE_OPTIONS.map((size) => (
             <option key={size} value={size}>

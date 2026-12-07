@@ -23,7 +23,7 @@ export function PreviewPanel({ filters, form, preview }: PreviewPanelProps) {
   const run = () => preview.run(toPreviewBody(form.sql_query, filters, texts));
 
   return (
-    <section className="flex flex-col gap-3 rounded border border-seam p-3">
+    <section className="flex flex-col gap-3 rounded-sm border border-seam p-3">
       <h2 className="font-semibold">{t('preview.title')}</h2>
       {filters.length > 0 && (
         <div className="grid gap-3 sm:grid-cols-2">
@@ -56,7 +56,7 @@ function PreviewOutcome({ preview, form }: Pick<PreviewPanelProps, 'preview' | '
   if (preview.error !== null) {
     // The run button above is the retry.
     return (
-      <p role="alert" className="rounded border border-down p-2 text-control text-down">
+      <p role="alert" className="rounded-sm border border-down p-2 text-control text-down">
         {errorMessage(preview.error)}
       </p>
     );

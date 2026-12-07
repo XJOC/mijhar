@@ -7,7 +7,7 @@ export function ApproxRows({ rows }: { rows: number | null }) {
     return <span className="text-muted">{t('explorer.rows_unknown')}</span>;
   }
   return (
-    <span dir="ltr" className="tabular-nums">
+    <span dir="ltr" className="font-mono text-figure">
       {formatNumber(rows)}
     </span>
   );

@@ -224,8 +224,13 @@
 
   a {
     color: var(--color-accent-text);
+    text-decoration-line: none;
     text-underline-offset: 3px;
     text-decoration-thickness: 1px;
+  }
+
+  a:hover {
+    text-decoration-line: underline;
   }
 
   /* No ligatures: SQL must show ">=" as typed, not as one sign. */

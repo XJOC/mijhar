@@ -30,7 +30,7 @@ export function UnknownTable({ projectId }: { projectId: number }) {
   return (
     <div role="alert" className="flex flex-wrap items-center gap-3 py-4">
       <span className="text-down">{codeMessage('explorer_unknown_table')}</span>
-      <Link to={tablesPath(projectId)} className="text-accent-text underline">
+      <Link to={tablesPath(projectId)} className="text-accent-text">
         {t('explorer.all_tables')}
       </Link>
     </div>

@@ -17,7 +17,7 @@ interface ProjectGrantCardProps {
 
 export function ProjectGrantCard({ userId, project, grant, folderIds }: ProjectGrantCardProps) {
   return (
-    <li className="flex flex-col gap-3 rounded border border-seam p-3">
+    <li className="flex flex-col gap-3 rounded-sm border border-seam p-3">
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="font-semibold">{project.name}</h3>
         {!project.is_active && <span className="text-control text-down">{t('projects.inactive')}</span>}

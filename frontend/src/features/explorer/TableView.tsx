@@ -44,7 +44,7 @@ export function TableView({ projectId, table }: { projectId: number; table: Sche
       return <CellText cell={cell} />;
     }
     return (
-      <Link to={to} state={jumpState()} className="text-accent-text underline">
+      <Link to={to} state={jumpState()} className="text-accent-text">
         <CellText cell={cell} />
       </Link>
     );
