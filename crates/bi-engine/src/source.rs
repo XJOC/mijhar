@@ -1,18 +1,21 @@
 //! Project databases: which engine each one runs on, and one connection pool
 //! per project, opened on the first query and dropped when the project
-//! changes. The `match` on `SourceKind` here is the only place outside an
+//! changes, along with the project's catalog. The `match` on `SourceKind` here is the only place outside an
 //! engine folder that knows which engine it is talking to.
 
 use std::collections::HashMap;
-use std::sync::{Mutex, PoisonError};
+use std::collections::hash_map::Entry as Slot;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use sqlx::mysql::MySqlPool;
 use tokio::time::Instant;
 
 use crate::EngineError;
-use crate::executor::Format;
-use crate::limits::{Limits, Output};
+use crate::executor::{Fetched, Format};
+use crate::explorer::Catalog;
+use crate::limits::Limits;
 use crate::mysql::{self, session};
 use crate::template::Rendered;
 
@@ -56,16 +59,26 @@ pub(crate) enum Pool {
 
 impl Pool {
     /// Runs the rendered query and writes its rows in `format`. Stops at
-    /// `deadline` even if the server has not stopped the query.
+    /// `deadline` even if the server has not stopped the query. `page_rows`
+    /// is set for an explorer page, whose query asks for one extra row.
     pub(crate) async fn read(
         &self,
         rendered: &Rendered,
         limits: Limits,
         format: Format,
+        page_rows: Option<u64>,
         deadline: Instant,
-    ) -> Result<Output, EngineError> {
+    ) -> Result<Fetched, EngineError> {
         match self {
-            Self::MySql(pool) => mysql::read::read(pool, rendered, limits, format, deadline).await,
+            Self::MySql(pool) => {
+                mysql::read::read(pool, rendered, limits, format, page_rows, deadline).await
+            }
+        }
+    }
+
+    async fn catalog(&self, db_name: &str, deadline: Instant) -> Result<Catalog, EngineError> {
+        match self {
+            Self::MySql(pool) => mysql::catalog::load(pool, db_name, deadline).await,
         }
     }
 
@@ -76,11 +89,26 @@ impl Pool {
     }
 }
 
+/// How long a project's catalog is used before it is read again. Short, so a
+/// new table shows up soon without a restart.
+const CATALOG_TTL: Duration = Duration::from_secs(60);
+
 /// One pool per project. The map holds at most one entry per project the
-/// server has queried, so its size is bounded by the project count.
+/// server has queried, so its size is bounded by the project count, and each
+/// catalog by the limits in the engine's catalog reader.
 #[derive(Debug, Default)]
 pub struct Sources {
-    pools: Mutex<HashMap<i64, Pool>>,
+    entries: Mutex<HashMap<i64, Entry>>,
+    /// Numbers every opened pool, so a catalog read through a pool that was
+    /// invalidated meanwhile is not kept for the new one.
+    opened: AtomicU64,
+}
+
+#[derive(Debug)]
+struct Entry {
+    pool: Pool,
+    opened: u64,
+    catalog: Option<(Instant, Arc<Catalog>)>,
 }
 
 impl Sources {
@@ -91,28 +119,80 @@ impl Sources {
     /// The project's pool, opened on first use with the project's current
     /// settings. Opening does not connect: the first query does.
     pub(crate) fn pool(&self, project: &ProjectSource) -> Result<Pool, EngineError> {
-        let mut pools = self.pools.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some(pool) = pools.get(&project.id) {
-            return Ok(pool.clone());
-        }
-        let pool = open(project)?;
-        pools.insert(project.id, pool.clone());
-        Ok(pool)
+        self.with_entry(project, |entry| entry.pool.clone())
     }
 
-    /// Forgets the project's pool at once, so the next query opens a new one
+    /// The project's catalog: the kept copy while it is fresh, else read
+    /// through the project's pool. Expired copies of every project are
+    /// dropped here, so they do not stay in memory.
+    pub(crate) async fn catalog(
+        &self,
+        project: &ProjectSource,
+        deadline: Instant,
+    ) -> Result<Arc<Catalog>, EngineError> {
+        let now = Instant::now();
+        let (pool, opened, kept) = self.with_entry(project, |entry| {
+            let kept = entry
+                .catalog
+                .as_ref()
+                .filter(|(read_at, _)| now.duration_since(*read_at) < CATALOG_TTL)
+                .map(|(_, catalog)| Arc::clone(catalog));
+            (entry.pool.clone(), entry.opened, kept)
+        })?;
+        if let Some(catalog) = kept {
+            return Ok(catalog);
+        }
+        let catalog = Arc::new(pool.catalog(&project.db_name, deadline).await?);
+        let mut entries = self.lock();
+        let read_at = Instant::now();
+        for entry in entries.values_mut() {
+            if entry
+                .catalog
+                .as_ref()
+                .is_some_and(|(at, _)| read_at.duration_since(*at) >= CATALOG_TTL)
+            {
+                entry.catalog = None;
+            }
+        }
+        if let Some(entry) = entries.get_mut(&project.id)
+            && entry.opened == opened
+        {
+            entry.catalog = Some((read_at, Arc::clone(&catalog)));
+        }
+        Ok(catalog)
+    }
+
+    /// Runs `f` on the project's entry, opening its pool first if needed.
+    fn with_entry<T>(
+        &self,
+        project: &ProjectSource,
+        f: impl FnOnce(&mut Entry) -> T,
+    ) -> Result<T, EngineError> {
+        let mut entries = self.lock();
+        let entry = match entries.entry(project.id) {
+            Slot::Occupied(slot) => slot.into_mut(),
+            Slot::Vacant(slot) => slot.insert(Entry {
+                pool: open(project)?,
+                opened: self.opened.fetch_add(1, Ordering::Relaxed),
+                catalog: None,
+            }),
+        };
+        Ok(f(entry))
+    }
+
+    fn lock(&self) -> std::sync::MutexGuard<'_, HashMap<i64, Entry>> {
+        self.entries.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Forgets the project's pool and catalog at once, so the next query opens a new one
     /// with the project's new settings. The returned future closes the old
     /// pool: idle connections at once, running queries when they end (each
     /// within its timeout). A caller that must not wait can spawn it.
     pub fn invalidate(&self, project_id: i64) -> impl Future<Output = ()> + Send + use<> {
-        let removed = self
-            .pools
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .remove(&project_id);
+        let removed = self.lock().remove(&project_id);
         async move {
-            if let Some(pool) = removed {
-                pool.close().await;
+            if let Some(entry) = removed {
+                entry.pool.close().await;
             }
         }
     }

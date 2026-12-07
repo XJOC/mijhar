@@ -12,8 +12,8 @@ use sqlx::{Arguments, AssertSqlSafe, Column, Executor, MySql, Row, SqlSafeStr, S
 use tokio::time::{Instant, timeout, timeout_at};
 
 use crate::EngineError;
-use crate::executor::{Format, Writer};
-use crate::limits::{Limits, Output};
+use crate::executor::{Fetched, Format, Writer};
+use crate::limits::Limits;
 use crate::mysql::{session, types};
 use crate::template::{BindValue, Rendered};
 
@@ -21,26 +21,44 @@ use crate::template::{BindValue, Rendered};
 /// network cannot hold the request.
 const CLOSE_WAIT: Duration = Duration::from_secs(1);
 
+/// `page_rows` is set for an explorer page, whose query asks for one row
+/// more than the page holds.
 pub(crate) async fn read(
     pool: &MySqlPool,
     rendered: &Rendered,
     limits: Limits,
     format: Format,
+    page_rows: Option<u64>,
     deadline: Instant,
-) -> Result<Output, EngineError> {
-    let mut conn = match timeout_at(deadline, pool.acquire()).await {
-        Ok(Ok(conn)) => conn,
-        Ok(Err(error)) => return Err(unavailable(&error)),
-        Err(_) => return Err(EngineError::SourceUnavailable),
-    };
-    let result = timeout_at(deadline, read_rows(&mut conn, rendered, limits, format))
+) -> Result<Fetched, EngineError> {
+    let mut conn = acquire(pool, deadline).await?;
+    let reading = read_rows(&mut conn, rendered, limits, format, page_rows);
+    let result = timeout_at(deadline, reading)
         .await
         .unwrap_or(Err(EngineError::QueryTimeout));
-    if !matches!(&result, Ok(output) if !output.truncated) {
-        // Not awaited past CLOSE_WAIT; dropping the future drops the socket.
-        let _ = timeout(CLOSE_WAIT, conn.close()).await;
+    if !matches!(&result, Ok(fetched) if !fetched.output.truncated) {
+        discard(conn).await;
     }
     result
+}
+
+/// A connection from the project's pool, waiting no later than `deadline`.
+pub(crate) async fn acquire(
+    pool: &MySqlPool,
+    deadline: Instant,
+) -> Result<PoolConnection<MySql>, EngineError> {
+    match timeout_at(deadline, pool.acquire()).await {
+        Ok(Ok(conn)) => Ok(conn),
+        Ok(Err(error)) => Err(unavailable(&error)),
+        Err(_) => Err(EngineError::SourceUnavailable),
+    }
+}
+
+/// Closes a connection that may still hold rows or a running statement, so
+/// it never goes back to the pool.
+pub(crate) async fn discard(conn: PoolConnection<MySql>) {
+    // Not awaited past CLOSE_WAIT; dropping the future drops the socket.
+    let _ = timeout(CLOSE_WAIT, conn.close()).await;
 }
 
 async fn read_rows(
@@ -48,7 +66,8 @@ async fn read_rows(
     rendered: &Rendered,
     limits: Limits,
     format: Format,
-) -> Result<Output, EngineError> {
+    page_rows: Option<u64>,
+) -> Result<Fetched, EngineError> {
     // Preparing first gives the column names even when no row comes back.
     // The statement stays in the connection's cache, so running it does not
     // prepare it again.
@@ -59,7 +78,16 @@ async fn read_rows(
     let mut rows = statement
         .query_with(arguments(&rendered.binds)?)
         .fetch(&mut **conn);
+    let mut written = 0;
+    let mut has_next = false;
     while let Some(row) = rows.try_next().await.map_err(|e| query_error(&e))? {
+        // The row past a full page is read, so the connection ends clean and
+        // goes back to the pool, but not written.
+        if page_rows == Some(written) {
+            has_next = true;
+            continue;
+        }
+        written += 1;
         if !writer.begin_row() {
             break;
         }
@@ -73,7 +101,10 @@ async fn read_rows(
             break;
         }
     }
-    Ok(writer.finish())
+    Ok(Fetched {
+        output: writer.finish(),
+        has_next,
+    })
 }
 
 fn arguments(binds: &[BindValue]) -> Result<MySqlArguments, EngineError> {
@@ -91,7 +122,7 @@ fn arguments(binds: &[BindValue]) -> Result<MySqlArguments, EngineError> {
 
 /// The server's message often quotes the SQL, so only its error number is
 /// logged.
-fn query_error(error: &sqlx::Error) -> EngineError {
+pub(crate) fn query_error(error: &sqlx::Error) -> EngineError {
     if session::is_timeout(error) {
         return EngineError::QueryTimeout;
     }

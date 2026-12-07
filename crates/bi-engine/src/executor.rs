@@ -70,6 +70,15 @@ pub async fn execute(
 ) -> Execution {
     let started = Instant::now();
     let result = run(sources, limiter, project, query).await;
+    finish(project, started, result)
+}
+
+/// Builds the run's `Execution` and logs it; every query path ends here.
+pub(crate) fn finish(
+    project: &ProjectSource,
+    started: Instant,
+    result: Result<Output, EngineError>,
+) -> Execution {
     let duration = started.elapsed();
     let execution = match result {
         Ok(output) => Execution {
@@ -113,9 +122,21 @@ async fn run(
     guard::check(&rendered.sql, &project.db_name)?;
     let _slot = limiter.acquire().await?;
     let pool = sources.pool(project)?;
-    let deadline = tokio::time::Instant::now() + project.query_timeout + SERVER_GRACE;
-    pool.read(&rendered, project.limits, query.format, deadline)
-        .await
+    let fetched = pool
+        .read(
+            &rendered,
+            project.limits,
+            query.format,
+            None,
+            deadline(project),
+        )
+        .await?;
+    Ok(fetched.output)
+}
+
+/// When Rust stops waiting for a query that starts now.
+pub(crate) fn deadline(project: &ProjectSource) -> tokio::time::Instant {
+    tokio::time::Instant::now() + project.query_timeout + SERVER_GRACE
 }
 
 /// A guard refusal is `blocked`: the query never reached the database.
@@ -134,6 +155,13 @@ fn status_of(error: &EngineError) -> Status {
         QueryTimeout => Status::Timeout,
         _ => Status::Error,
     }
+}
+
+/// What a read produced. `has_next` is only ever set for an explorer page.
+#[derive(Debug)]
+pub(crate) struct Fetched {
+    pub(crate) output: Output,
+    pub(crate) has_next: bool,
 }
 
 /// The output being written, in the format the caller asked for.
