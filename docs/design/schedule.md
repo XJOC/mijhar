@@ -66,14 +66,14 @@ A send that did not fully arrive names its cause, says what to do, and offers th
 - **Where:** "التقارير المجدولة" in the tree's sections, after "مستعرض الجداول", for admins. When any report's last send failed, the item shows a coral dot and the count at inline-end, with an `aria-label` such as "تقرير واحد لم يُرسل".
 - **Header:** the title, then a muted line with the sender address (mono, LTR) and the instance time zone: "تصل بالبريد من reports@… بتوقيت الرياض (+03:00)". "تقرير جديد" is the one primary.
 - **Filter:** a segmented control: "الكل", "تحتاج انتباهاً" (last send failed or partial), and "موقوفة", each with a mono count. "مرتبة بموعد الإرسال التالي" sits beside it in muted text.
-- **Table:** a seamed panel with four columns, each cell two lines:
+- **Table:** a seamed panel with four columns, each cell two lines. The time and the recipients share one column, because five columns did not fit beside the 360px inspector at 1280px without cutting the report's name, and "8:00 ص، إلى 6 أشخاص" reads as part of the schedule, as in the sentence:
   - التقرير: the name at 600, then the folder › dashboard path in muted text.
   - الموعد والمستلمون: the cadence ("أسبوعياً، الأحد"), then the time and recipients ("8:00 ص، إلى 6 أشخاص").
   - آخر إرسال: the status, then the time.
   - التالي: the day, then the time. A paused report reads "موقوف".
 
   Rows sort by next send, paused last. Dates use a short form: اليوم، أمس، غداً, or "13 ديسمبر", with the year only when it differs. A row is a 2-line row with grid rules; hover takes the raised panel. The selected row takes the raised panel and an inset 1px accent ring. The name is the row's button. The arrow keys move between rows.
-- **Phone:** each row is a stacked block: name and status on the first line, the last-send time under the status, then "أسبوعياً، الأحد، 8:00 ص · 6 أشخاص" at weight 500 in ink-2. The segmented control spans the width.
+- **Phone:** each row is a stacked block that leads with delivery: the status at start and the last-send time at end, then the name at 600, then "أسبوعياً، الأحد، 8:00 ص · 6 أشخاص" at weight 500 in ink-2. On a phone the admin is checking whether reports arrived, so the result comes first. The segmented control spans the width.
 
 ### Inspector for a report
 The 360px end column, as a bottom sheet at 1240px and below (it opens when a row is chosen). From top to bottom:
@@ -175,7 +175,7 @@ A workbench like the card editor: no tree above 760px, a breadcrumb back to the 
   - the schedule sentence in the second person
   - "أضافك إليه بدر العمري. أوقف وصوله إليّ"
   - "أُعدّ اليوم الساعة 8:00 ص من مشروع «المتجر الإلكتروني». بواسطة مجهر"
-- **Subject and preheader:** the subject is "<name>: <dates>". The preheader is the first KPI with its change ("الإيرادات 339,614 ر.س، +6.5% عن 22 – 28 نوفمبر"), so the number reads from the inbox list.
+- **Subject and preheader:** the subject is "<name>: <dates>". The preheader is the first KPI with its change ("الإيرادات 339,614 ر.س، أعلى بـ 6.5% من 22 – 28 نوفمبر"), so the number reads from the inbox list. Mail clients show both as plain right-to-left text, where a leading "+" or "−" is moved to the wrong side of the figure. So the change is a word ("أعلى بـ" or "أقل بـ"), never a sign, in the subject, the preheader, and the text part.
 - **Amounts:** shown as "ر.س" after the figure. The embedded riyal SVG is not used in email, because Gmail and Outlook drop inline SVG and an image would be blocked. This is the one place the riyal rule changes.
 
 ### The email on its own

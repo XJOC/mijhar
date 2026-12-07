@@ -60,6 +60,7 @@ a { color: var(--accent-text); text-underline-offset: 3px; }
 .st.part { color: var(--warn); font-weight: 500; }
 .st.fail i { background: var(--down); }
 .st.fail { color: var(--down); font-weight: 500; }
+.st.sending { color: var(--warn); font-weight: 500; }
 .st.sending i { animation: pulse 1.1s ease-in-out infinite; }
 .st.none { color: var(--muted); }
 @keyframes pulse { 50% { opacity: .35; } }
@@ -123,6 +124,7 @@ h1 { font-size: calc(22px * var(--fs)); font-weight: 600; line-height: 1.35; tex
 /* list */
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-block: 18px 14px; }
 .toolbar .count-line { font-size: calc(13px * var(--fs)); color: var(--muted); }
+.toolbar[hidden] + .sheet { margin-top: 18px; }
 .sheet { border: 1px solid var(--seam); border-radius: var(--r-m); background: var(--panel); overflow: hidden; }
 table { width: 100%; border-collapse: collapse; font-size: calc(14px * var(--fs)); }
 th { padding: 8px 14px; text-align: start; font-weight: 500; font-size: calc(13px * var(--fs)); color: var(--muted); border-bottom: 1px solid var(--seam); white-space: nowrap; }
@@ -436,13 +438,14 @@ dialog::backdrop { background: none; backdrop-filter: brightness(.5); }
   .title-row { align-items: center; }
   .sched thead { display: none; }
   .sched, .sched tbody { display: block; }
-  .sched tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 12px 14px; border-bottom: 1px solid var(--grid); }
+  .sched tbody tr { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; padding: 12px 14px; border-bottom: 1px solid var(--grid); }
   .sched tbody tr:last-child { border-bottom: 0; }
   .sched td { display: block; padding: 0; border: 0; }
-  .sched .c-name { grid-column: 1; grid-row: 1; width: auto; max-width: none; }
-  .sched .c-last { grid-column: 2; grid-row: 1; text-align: end; }
+  .sched .c-last { grid-row: 1; display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+  .sched .c-last .when { margin-top: 0; }
+  .sched .c-name { grid-row: 2; width: auto; max-width: none; }
   .sched .c-cad, .sched .c-next { display: none; }
-  .sched .m-line { display: block; grid-column: 1 / -1; font-size: calc(13px * var(--fs)); }
+  .sched .m-line { display: block; grid-row: 3; font-size: calc(13px * var(--fs)); }
   .sched .when { font-size: calc(12px * var(--fs)); }
   .sched .path { display: none; }
   .insp { width: 100%; max-height: 86vh; }
@@ -870,7 +873,8 @@ const mailParts = (s, t, failed = []) => {
       const wide = kpis.length % 2 && i === kpis.length - 1 ? ' wide' : '';
       if (bad[c.id]) return `<div class="m-kpi${wide}"><div class="t">${c.t}</div>${failLine(c)}</div>`;
       const cur = c.v(r, ctx), old = c.v(pv, ctx);
-      if (!pre) pre = `${c.t} ${c.u === 'pct' ? fmt(cur, 1) + '%' : fmt(cur, c.dp || 0)}${c.u === 'sar' ? ' ر.س' : ''}، ${(cur >= old ? '+' : '−') + Math.abs((cur - old) / old * 100).toFixed(1)}% عن ${span(pv.start, pv.end)}`;
+      // mail clients show the preheader as plain RTL text, so the change is a word, never a leading sign
+      if (!pre) pre = `${c.t} ${c.u === 'pct' ? fmt(cur, 1) + '%' : fmt(cur, c.dp || 0)}${c.u === 'sar' ? ' ر.س' : ''}، ${cur >= old ? 'أعلى' : 'أقل'} بـ ${Math.abs((cur - old) / old * 100).toFixed(1)}% من ${span(pv.start, pv.end)}`;
       return `<div class="m-kpi${wide}"><div class="t">${c.t}</div><div class="v">${val(cur, c)}</div><div class="d">${DELTA(cur, old)}<span>مقابل ${val(old, c, false)}</span></div></div>`;
     }).join('')}</div>`;
   }
