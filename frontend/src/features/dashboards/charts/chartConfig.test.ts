@@ -20,6 +20,7 @@ const noTip = () => undefined;
 
 const data: ChartData = {
   labels: ['a', 'b', 'c'],
+  shown: ['a', 'b', 'c'],
   series: [
     { name: 'x', values: [1, null, 3], money: false, decimals: null },
     { name: 'y', values: [4, 5, 6], money: false, decimals: null },
@@ -66,7 +67,7 @@ test('a value line is 2px and the previous period is a 1.5px prev line', () => {
 });
 
 test('pie colors each slice and turns NULL into an empty slice', () => {
-  const slices = { labels: ['a', 'b', 'c'], series: [{ name: 'x', values: [1, null, 3], money: false, decimals: null }], other: false };
+  const slices = { labels: ['a', 'b', 'c'], shown: ['a', 'b', 'c'], series: [{ name: 'x', values: [1, null, 3], money: false, decimals: null }], other: false };
   const pie = chartConfig(slices, 'pie', theme, 'rtl', noTip);
   expect(pie.type).toBe('pie');
   expect(pie.data.datasets).toHaveLength(1);
@@ -84,8 +85,10 @@ test('withAlpha only changes hex colors', () => {
 });
 
 function points(count: number): ChartData {
+  const labels = Array.from({ length: count }, (_, index) => String(index));
   return {
-    labels: Array.from({ length: count }, (_, index) => String(index)),
+    labels,
+    shown: labels,
     series: [{ name: 'x', values: Array.from({ length: count }, (_, index) => index), money: false, decimals: null }],
     other: false,
   };

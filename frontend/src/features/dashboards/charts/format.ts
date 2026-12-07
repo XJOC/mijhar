@@ -151,3 +151,61 @@ export function formatCell(cell: Cell, raw = false): string {
   }
   return String(cell);
 }
+
+// Gregorian months and Latin digits: 'ar-SA' alone gives the Hijri calendar
+// and Arabic-Indic digits.
+const DATE_LOCALE = 'ar-u-ca-gregory-nu-latn';
+// MySQL DATE, DATETIME and TIMESTAMP as text, or a month such as '2026-11'.
+const DATE_PARTS = /^(\d{4})-(\d{2})(?:-(\d{2})(?:[ T](\d{2}:\d{2})(?::(\d{2}))?(?:\.\d+)?)?)?$/;
+
+// The date is built in UTC and written in UTC, so no local time zone can move the day.
+const dayFormat = new Intl.DateTimeFormat(DATE_LOCALE, { day: 'numeric', month: 'long', timeZone: 'UTC' });
+const dayYearFormat = new Intl.DateTimeFormat(DATE_LOCALE, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+const monthFormat = new Intl.DateTimeFormat(DATE_LOCALE, { month: 'long', year: 'numeric', timeZone: 'UTC' });
+
+interface DateLabel {
+  date: Date;
+  year: number;
+  /** false for a month-only value. */
+  hasDay: boolean;
+  /** "14:30", with seconds only when they are not zero; null for a date alone. */
+  time: string | null;
+}
+
+function readDate(label: string): DateLabel | null {
+  const match = DATE_PARTS.exec(label);
+  if (match === null) {
+    return null;
+  }
+  const [, year = '', month = '', day, clock, seconds] = match;
+  const date = new Date(0);
+  // setUTCFullYear, unlike Date.UTC, keeps years below 100 as written. Both
+  // roll an impossible day (2026-02-30, 0000-00-00) into another one.
+  date.setUTCFullYear(Number(year), Number(month) - 1, day === undefined ? 1 : Number(day));
+  const real = date.getUTCMonth() === Number(month) - 1 && (day === undefined || date.getUTCDate() === Number(day));
+  if (!real) {
+    return null;
+  }
+  const time = clock === undefined ? null : seconds === undefined || seconds === '00' ? clock : `${clock}:${seconds}`;
+  return { date, year: Number(year), hasDay: day !== undefined, time };
+}
+
+/**
+ * Chart labels with each date written in Arabic, as DESIGN.md (Chart axes)
+ * does: "6 نوفمبر", the year only when the dates span more than one, a month
+ * as "نوفمبر 2026", and a time kept after its date. Other labels stay as
+ * they are. Tables, previews and CSV keep dates as returned.
+ */
+export function formatDateLabels(labels: readonly string[]): string[] {
+  const dates = labels.map(readDate);
+  const years = new Set(dates.map((date) => date?.year).filter((year) => year !== undefined));
+  const day = years.size > 1 ? dayYearFormat : dayFormat;
+  return labels.map((label, index) => {
+    const parsed = dates[index];
+    if (parsed === null || parsed === undefined) {
+      return label;
+    }
+    const written = parsed.hasDay ? day.format(parsed.date) : monthFormat.format(parsed.date);
+    return parsed.time === null ? written : `${written} ${parsed.time}`;
+  });
+}

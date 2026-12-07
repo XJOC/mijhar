@@ -19,7 +19,7 @@ const sales = result(
 test('one series', () => {
   expect(toChartData(sales, { x: 'month', y: ['orders'], money: [] }, 'bar')).toEqual({
     ok: true,
-    data: { labels: ['2024-01', '2024-02'], series: [{ name: 'orders', values: [10, 12], money: false, decimals: null }], other: false },
+    data: { labels: ['2024-01', '2024-02'], shown: ['يناير 2024', 'فبراير 2024'], series: [{ name: 'orders', values: [10, 12], money: false, decimals: null }], other: false },
   });
 });
 
@@ -28,6 +28,7 @@ test('several series in the order of y, numbers sent as text converted', () => {
     ok: true,
     data: {
       labels: ['2024-01', '2024-02'],
+      shown: ['يناير 2024', 'فبراير 2024'],
       series: [
         { name: 'revenue', values: [1500.5, 1800], money: false, decimals: 2 },
         { name: 'orders', values: [10, 12], money: false, decimals: null },
@@ -48,7 +49,12 @@ test('NULL values leave gaps and a NULL label is marked', () => {
   );
   expect(toChartData(withNulls, { x: 'day', y: ['n'], money: [] }, 'area')).toEqual({
     ok: true,
-    data: { labels: [t('value.null'), '2024-01-02', '2024-01-03'], series: [{ name: 'n', values: [3, null, null], money: false, decimals: null }], other: false },
+    data: {
+      labels: [t('value.null'), '2024-01-02', '2024-01-03'],
+      shown: [t('value.null'), '2 يناير', '3 يناير'],
+      series: [{ name: 'n', values: [3, null, null], money: false, decimals: null }],
+      other: false,
+    },
   });
 });
 
@@ -92,7 +98,7 @@ test('an empty result is empty once the configuration is valid', () => {
 test('pie takes one value column', () => {
   expect(toChartData(sales, { x: 'month', y: ['orders'], money: [] }, 'pie')).toEqual({
     ok: true,
-    data: { labels: ['2024-01', '2024-02'], series: [{ name: 'orders', values: [10, 12], money: false, decimals: null }], other: false },
+    data: { labels: ['2024-01', '2024-02'], shown: ['يناير 2024', 'فبراير 2024'], series: [{ name: 'orders', values: [10, 12], money: false, decimals: null }], other: false },
   });
   expect(toChartData(sales, { x: 'month', y: ['orders', 'revenue'], money: [] }, 'pie')).toEqual({
     ok: false,
@@ -108,7 +114,7 @@ test('DECIMAL values sent as text draw the same values as numbers', () => {
   expect(values(toChartData(asText, visual, 'bar'))).toEqual(values(toChartData(asNumbers, visual, 'bar')));
   expect(toChartData(asText, visual, 'line')).toEqual({
     ok: true,
-    data: { labels: ['a', 'b', 'c', 'd'], series: [{ name: 'price', values: [47.1, 0, -0.5, 1234567.89], money: false, decimals: 2 }], other: false },
+    data: { labels: ['a', 'b', 'c', 'd'], shown: ['a', 'b', 'c', 'd'], series: [{ name: 'price', values: [47.1, 0, -0.5, 1234567.89], money: false, decimals: 2 }], other: false },
   });
 });
 
@@ -150,6 +156,7 @@ test('a pie with more than five slices folds the rest into one "other" slice', (
   const built = toChartData(cities, { x: 'city', y: ['n'], money: [] }, 'pie');
   expect(built.ok && built.data).toEqual({
     labels: ['a', 'b', 'c', 'd', 'e', t('chart.other')],
+    shown: ['a', 'b', 'c', 'd', 'e', t('chart.other')],
     series: [{ name: 'n', values: [1, 2, 3, 4, 5, 13], money: false, decimals: null }],
     other: true,
   });

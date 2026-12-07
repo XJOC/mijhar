@@ -14,7 +14,7 @@ function series(name: string): Series {
 }
 
 function chart(names: string[], other = false): ChartData {
-  return { labels: ['a'], series: names.map(series), other };
+  return { labels: ['a'], shown: ['a'], series: names.map(series), other };
 }
 
 test('one series is the accent', () => {
@@ -35,7 +35,7 @@ test('the folded "other" series and the previous period are prev, and take no sl
 });
 
 test('pie slices follow the same order, with "other" last in prev', () => {
-  const slices: ChartData = { labels: ['a', 'b', 'c', 'd', 'e', 'other'], series: [series('n')], other: true };
+  const slices: ChartData = { labels: ['a', 'b', 'c', 'd', 'e', 'other'], shown: ['a', 'b', 'c', 'd', 'e', 'other'], series: [series('n')], other: true };
   expect(plotColors(palette, slices, 'pie')).toEqual([...palette.slots, '#6b727d']);
   expect(plotColors(palette, { ...slices, labels: ['a'], other: false }, 'pie')).toEqual(['#4cb5d5']);
 });

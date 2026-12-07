@@ -81,7 +81,8 @@ export function xLabel(label: string, width: number, count: number, measure: Mea
  * overlap, evenly, and long category names are cut. The tooltip, drawn by the
  * card from the data, shows them whole.
  */
-function xTicks(theme: ChartTheme, count: number) {
+function xTicks(theme: ChartTheme, data: ChartData) {
+  const count = data.labels.length;
   const font = { family: theme.font, size: theme.fontSize };
   return {
     color: theme.text,
@@ -95,9 +96,11 @@ function xTicks(theme: ChartTheme, count: number) {
       const { ctx } = this;
       ctx.save();
       ctx.font = `${String(font.size)}px ${font.family}`;
-      const label = xLabel(this.getLabelForValue(Number(value)), this.width, count, (text) => ctx.measureText(text).width);
+      const index = Number(value);
+      const label = xLabel(data.labels[index] ?? '', this.width, count, (text) => ctx.measureText(text).width);
       ctx.restore();
-      return label;
+      // A date is never cut, so it is drawn as written in Arabic.
+      return isTime(label) ? (data.shown[index] ?? label) : label;
     },
   };
 }
@@ -185,7 +188,7 @@ function axisConfig(data: ChartData, type: PlotType, theme: ChartTheme, onTip: O
       // The legend is drawn above the plot by the card, in the page's own text.
       plugins: { legend: { display: false }, tooltip: htmlTooltip(onTip, false) },
       scales: {
-        x: { ticks: xTicks(theme, data.labels.length), grid: { display: false }, border: { color: theme.baseline } },
+        x: { ticks: xTicks(theme, data), grid: { display: false }, border: { color: theme.baseline } },
         // Bars and filled areas are read against zero; a line is read by its shape.
         y: {
           position: 'left',
@@ -206,7 +209,7 @@ function pieConfig(data: ChartData, theme: ChartTheme, dir: Direction, onTip: On
   return {
     type: 'pie',
     data: {
-      labels: data.labels,
+      labels: data.shown,
       datasets: [
         {
           label: series?.name,

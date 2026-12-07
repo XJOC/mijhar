@@ -1,6 +1,6 @@
 import type { Cell, ChartType, QueryResult, VisualConfig } from '../../../api/types';
 import { t } from '../../../i18n';
-import { columnDecimals, toNumber } from './format';
+import { columnDecimals, formatDateLabels, toNumber } from './format';
 import { isComparison } from './palette';
 import type { ChartProblem } from './problem';
 
@@ -18,11 +18,17 @@ export interface Series {
 }
 
 export interface ChartData {
+  /** The x values as returned, which decide the layout and whether a label may be cut. */
   labels: string[];
+  /** The labels as drawn on the axis and in the tooltip: dates in Arabic, the rest as returned. */
+  shown: string[];
   series: Series[];
   /** The last series (the last slice in a pie) is "أخرى", the sum of those past the palette. */
   other: boolean;
 }
+
+/** The data while series and slices are folded; the shown labels follow from the result. */
+type Folding = Omit<ChartData, 'shown'>;
 
 // DESIGN.md, Chart Palette: five slots; a sixth series and beyond fold into one.
 const PALETTE_SLOTS = 5;
@@ -71,7 +77,8 @@ export function toChartData(result: QueryResult, visual: VisualConfig, type: Plo
     };
   });
   const data = { labels, series, other: false };
-  return { ok: true, data: type === 'pie' ? foldSlices(data) : foldSeries(data) };
+  const folded = type === 'pie' ? foldSlices(data) : foldSeries(data);
+  return { ok: true, data: { ...folded, shown: formatDateLabels(folded.labels) } };
 }
 
 /** Adds up a row across series; NULL where every one is NULL, as a gap stays a gap. */
@@ -87,7 +94,7 @@ function foldedDecimals(series: Series[]): number | null {
 }
 
 /** Value series past the fifth become one "أخرى"; a comparison series stays apart and keeps prev. */
-function foldSeries(data: ChartData): ChartData {
+function foldSeries(data: Folding): Folding {
   const values = data.series.filter((series) => !isComparison(series.name));
   if (values.length <= PALETTE_SLOTS) {
     return data;
@@ -100,11 +107,11 @@ function foldSeries(data: ChartData): ChartData {
     money: rest.every((series) => series.money),
     decimals: foldedDecimals(rest),
   };
-  return { labels: data.labels, series: [...kept, other], other: true };
+  return { ...data, series: [...kept, other], other: true };
 }
 
 /** Slices past the fifth become one "أخرى" slice with their total. */
-function foldSlices(data: ChartData): ChartData {
+function foldSlices(data: Folding): Folding {
   const [series] = data.series;
   if (series === undefined || data.labels.length <= PALETTE_SLOTS) {
     return data;
@@ -112,6 +119,7 @@ function foldSlices(data: ChartData): ChartData {
   const rest = series.values.slice(PALETTE_SLOTS).filter((value) => value !== null);
   const total = rest.length === 0 ? null : rest.reduce((sum, value) => sum + value, 0);
   return {
+    ...data,
     labels: [...data.labels.slice(0, PALETTE_SLOTS), t('chart.other')],
     series: [{ ...series, values: [...series.values.slice(0, PALETTE_SLOTS), total] }],
     other: true,

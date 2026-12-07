@@ -1,8 +1,9 @@
-import { expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 
 import { t } from '../../../i18n';
 import {
   formatAxisValue,
+  formatDateLabels,
   columnDecimals,
   decimalPlaces,
   formatCell,
@@ -151,4 +152,35 @@ test('a value drawn from a DECIMAL column keeps the column\'s digits after the p
 test('a column of plain numbers is grouped as it is, never rounded to a scale', () => {
   expect(formatFixed(76454.6, null)).toBe('76,454.6');
   expect(formatFixed(-3, null)).toBe('\u22123');
+});
+
+test('a day is written as the day and the Arabic Gregorian month, in Latin digits', () => {
+  expect(formatDateLabels(['2026-11-06', '2026-12-01'])).toEqual(['6 نوفمبر', '1 ديسمبر']);
+});
+
+test('the year is added when the chart spans more than one year', () => {
+  expect(formatDateLabels(['2025-12-31', '2026-01-01'])).toEqual(['31 ديسمبر 2025', '1 يناير 2026']);
+});
+
+test('a month-only value is the month and its year', () => {
+  expect(formatDateLabels(['2026-11'])).toEqual(['نوفمبر 2026']);
+});
+
+test('a DATETIME keeps its time after the date', () => {
+  expect(formatDateLabels(['2026-11-06 14:30:00', '2026-11-06T09:05:12'])).toEqual(['6 نوفمبر 14:30', '6 نوفمبر 09:05:12']);
+});
+
+test('values that are not dates stay as they are', () => {
+  const labels = ['الرياض', '2026', '14:30', '0000-00-00', '2026-02-30', t('value.null')];
+  expect(formatDateLabels(labels)).toEqual(labels);
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
+test('a time zone behind UTC does not move the day', () => {
+  vi.stubEnv('TZ', 'America/Los_Angeles');
+  expect(new Date(2026, 0, 1).getTimezoneOffset()).toBeGreaterThan(0);
+  expect(formatDateLabels(['2026-11-06', '2026-01-01 00:00:00'])).toEqual(['6 نوفمبر', '1 يناير 00:00']);
 });
