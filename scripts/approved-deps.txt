@@ -38,6 +38,7 @@ npm react-router
 npm tailwindcss
 npm typescript
 npm vite
+npm vitest
 
 # npm build and lint tools already in frontend/package.json.
 npm @eslint/js
