@@ -6,7 +6,7 @@
 | الفرع | `track/web-last` |
 | الـworktree | `../mijhar-wt/web-last` |
 | يعتمد على | `release-check` و`web-workbench` (مدموجان) |
-| يعمل بالتوازي مع | `csv-datetime` (في `crates/bi-engine/`) |
+| يعمل بالتوازي مع | `csv-datetime` (في `crates/bi-engine/`)، و`web-bench-fix` (في `features/editor/` و`AppLayout.tsx`) |
 
 ## الهدف
 ستة عيوب في الواجهة من قائمة العيوب في `docs/reports/release-check.md` (البنود 1 و2 و3 و5 و6 و7). اقرأ كل بند هناك قبل شريحته: فيه ما فُعل وما شوهد والملف المرجّح والصورة. المرجع الشكلي `DESIGN.md`.
