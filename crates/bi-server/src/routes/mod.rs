@@ -2,11 +2,12 @@ mod admin;
 mod dashboards;
 mod health;
 mod input;
+mod widgets;
 mod workspace;
 
 use axum::Router;
 use axum::middleware;
-use axum::routing::get;
+use axum::routing::{get, post};
 
 use crate::auth;
 use crate::state::AppState;
@@ -24,6 +25,7 @@ fn api_v1(state: &AppState) -> Router<AppState> {
         .nest("/admin", admin::router())
         .route("/workspace/tree", get(workspace::tree))
         .route("/dashboards/{id}", get(dashboards::get))
+        .route("/widgets/{id}/run", post(widgets::run))
         .layer(middleware::from_fn_with_state(
             state.clone(),
             auth::require_same_origin,

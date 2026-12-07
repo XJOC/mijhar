@@ -1,11 +1,16 @@
 //! Where the server meets the engine: a project row becomes the engine's
-//! `ProjectSource` here and nowhere else, and a project's pool is dropped here
-//! when the project changes.
+//! `ProjectSource` here and nowhere else, a run's result becomes a response
+//! body here, and a project's pool is dropped here when the project changes.
 
+pub mod filters;
+pub mod log;
+
+use std::convert::Infallible;
 use std::time::Duration;
 
-use bi_engine::executor::{self, Format, Query};
-use bi_engine::limits::Limits;
+use axum::body::{Body, Bytes};
+use bi_engine::executor::{self, Execution, Format, Query};
+use bi_engine::limits::{Limits, Output};
 use bi_engine::source::{ProjectSource, SourceKind};
 use bi_store::models::Project;
 
@@ -30,6 +35,31 @@ pub fn project_source(project: &Project) -> Result<ProjectSource, AppError> {
             u64::try_from(project.query_timeout_ms).map_err(out_of_range)?,
         ),
     })
+}
+
+/// The source of a project that may run queries: an inactive one runs none.
+pub fn runnable_source(project: &Project) -> Result<ProjectSource, AppError> {
+    if !project.is_active {
+        return Err(AppError::ProjectInactive);
+    }
+    project_source(project)
+}
+
+/// The run's output, or the engine's error as the response.
+pub fn into_output(execution: Execution) -> Result<Output, AppError> {
+    match (execution.output, execution.error) {
+        (Some(output), None) => Ok(output),
+        (_, Some(error)) => Err(error.into()),
+        (None, None) => Err(AppError::Internal("execution without output or error")),
+    }
+}
+
+/// The output's chunks as one body, each chunk a frame of its own: they are
+/// never joined into one buffer.
+pub fn chunked_body(chunks: Vec<Bytes>) -> Body {
+    Body::from_stream(futures_util::stream::iter(
+        chunks.into_iter().map(Ok::<_, Infallible>),
+    ))
 }
 
 /// Runs `SELECT 1` through the full query path, so a pass means the URL, the
@@ -77,6 +107,23 @@ mod tests {
         assert_eq!(source.limits.max_rows, 5000);
         assert_eq!(source.limits.max_bytes, 8_388_608);
         assert_eq!(source.query_timeout, Duration::from_secs(10));
+    }
+
+    #[tokio::test]
+    async fn an_inactive_project_runs_nothing() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        let project = fixtures::project(&state.pool, "alpha", false).await;
+        assert!(matches!(
+            runnable_source(&project),
+            Err(AppError::ProjectInactive)
+        ));
+        let mut broken = project;
+        broken.is_active = true;
+        broken.max_rows = -1;
+        assert!(matches!(
+            runnable_source(&broken),
+            Err(AppError::Internal(_))
+        ));
     }
 
     #[tokio::test]

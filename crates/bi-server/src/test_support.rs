@@ -137,7 +137,7 @@ pub struct Sent {
 
 /// Rows created straight through `bi-store`, for tests that need them in place.
 pub mod fixtures {
-    use bi_store::json_fields::VisualConfig;
+    use bi_store::json_fields::{DashboardFilter, FilterKind, VisualConfig};
     use bi_store::models::{ChartType, Dashboard, Folder, Project, Widget};
     use bi_store::repos::dashboards::{self, DashboardInput};
     use bi_store::repos::folders;
@@ -217,6 +217,66 @@ pub mod fixtures {
             filters: Vec::new(),
         };
         dashboards::create(pool, folder_id, &input).await.unwrap()
+    }
+
+    /// A text filter that takes many values and has no allowed list.
+    pub fn text_filter(name: &str) -> DashboardFilter {
+        DashboardFilter {
+            name: name.to_owned(),
+            label: name.to_owned(),
+            kind: FilterKind::Text,
+            multiple: true,
+            allowed_values: Vec::new(),
+        }
+    }
+
+    pub async fn dashboard_with_filters(
+        pool: &SqlitePool,
+        folder_id: i64,
+        filters: Vec<DashboardFilter>,
+    ) -> Dashboard {
+        let input = DashboardInput {
+            title: "Filtered".to_owned(),
+            description: String::new(),
+            filters,
+        };
+        dashboards::create(pool, folder_id, &input).await.unwrap()
+    }
+
+    /// A table widget at position 0 that runs `sql`.
+    pub async fn sql_widget(pool: &SqlitePool, dashboard_id: i64, sql: &str) -> Widget {
+        let widget = widget(pool, dashboard_id, "Query", 0).await;
+        let input = WidgetInput {
+            title: widget.title,
+            chart_type: widget.chart_type,
+            sql_query: sql.to_owned(),
+            visual_config: widget.visual_config,
+            position: widget.position,
+            width: widget.width,
+        };
+        widgets::update(pool, widget.id, &input).await.unwrap()
+    }
+
+    /// One `query_logs` row, without its id, duration and time.
+    #[derive(Debug, PartialEq, Eq, sqlx::FromRow)]
+    pub struct LogRow {
+        pub user_id: Option<i64>,
+        pub project_id: i64,
+        pub widget_id: Option<i64>,
+        pub source: String,
+        pub status: String,
+        pub error_code: Option<String>,
+        pub row_count: i64,
+    }
+
+    pub async fn query_logs(pool: &SqlitePool) -> Vec<LogRow> {
+        sqlx::query_as(
+            "SELECT user_id, project_id, widget_id, source, status, error_code, row_count \
+             FROM query_logs ORDER BY id",
+        )
+        .fetch_all(pool)
+        .await
+        .unwrap()
     }
 
     pub async fn widget(

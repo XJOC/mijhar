@@ -23,6 +23,9 @@ pub enum AppError {
     /// A folder grant needs a grant on the folder's project first.
     #[error("folder grant without a project grant")]
     ProjectPermissionRequired,
+    /// A query on a project whose `is_active` is off.
+    #[error("project is inactive")]
+    ProjectInactive,
     #[error(transparent)]
     Store(#[from] StoreError),
     #[error(transparent)]
@@ -47,6 +50,7 @@ impl AppError {
             Self::ProjectPermissionRequired => {
                 (StatusCode::CONFLICT, "project_permission_required")
             }
+            Self::ProjectInactive => (StatusCode::CONFLICT, "project_inactive"),
             Self::Engine(err) => (engine_status(err), err.code()),
             Self::Store(err) => {
                 let status = match err {
@@ -196,6 +200,13 @@ mod tests {
                 (status, serde_json::json!({ "code": code }))
             );
         }
+        assert_eq!(
+            render(AppError::ProjectInactive).await,
+            (
+                StatusCode::CONFLICT,
+                serde_json::json!({ "code": "project_inactive" })
+            )
+        );
     }
 
     #[tokio::test]

@@ -1,0 +1,295 @@
+//! `POST /widgets/:id/run`: a widget's query with the dashboard's filter
+//! values. The checks run in a fixed order: the session (the extractor), the
+//! folder through `rbac`, then the engine.
+
+use axum::extract::State;
+use axum::http::header;
+use axum::response::{IntoResponse, Response};
+use bi_engine::executor::{self, Format, Query};
+use bi_engine::limits::Output;
+use bi_engine::source::ProjectSource;
+use bi_store::json_fields::DashboardFilter;
+use bi_store::models::{Project, QuerySource, User, Widget};
+use bi_store::repos::{dashboards, folders, permissions, projects, widgets};
+use serde::Deserialize;
+
+use crate::auth::CurrentUser;
+use crate::error::AppError;
+use crate::query::filters::{self, FilterValues};
+use crate::query::log::{self, RunContext};
+use crate::query::{self, chunked_body};
+use crate::rbac;
+use crate::routes::input::{JsonBody, PathParams};
+use crate::state::AppState;
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RunBody {
+    filters: FilterValues,
+}
+
+pub async fn run(
+    CurrentUser(user): CurrentUser,
+    State(state): State<AppState>,
+    PathParams(id): PathParams<i64>,
+    JsonBody(body): JsonBody<RunBody>,
+) -> Result<Response, AppError> {
+    let target = Target::open(&state, &user, id).await?;
+    let output = target
+        .execute(&state, &user, &body.filters, Format::Json)
+        .await?;
+    Ok(json_response(output))
+}
+
+/// A widget the user may run, with what running it needs.
+struct Target {
+    widget: Widget,
+    project: Project,
+    source: ProjectSource,
+    filters: Vec<DashboardFilter>,
+}
+
+impl Target {
+    /// A folder the user may not open is `403` whether or not its project is
+    /// active; an admin running an inactive project gets `project_inactive`.
+    async fn open(state: &AppState, user: &User, id: i64) -> Result<Self, AppError> {
+        let pool = &state.pool;
+        let found = widgets::get(pool, id).await?;
+        let folder = folders::get(pool, found.folder_id).await?;
+        let project = projects::get(pool, found.project_id).await?;
+        let perms = permissions::for_user(pool, user.id).await?;
+        if !rbac::can_open_folder(user.role, &perms, &project, &folder) {
+            return Err(AppError::Forbidden);
+        }
+        let source = query::runnable_source(&project)?;
+        let dashboard = dashboards::get(pool, found.widget.dashboard_id).await?;
+        Ok(Self {
+            widget: found.widget,
+            project,
+            source,
+            filters: dashboard.filters,
+        })
+    }
+
+    /// Runs the widget's query and writes its `query_logs` row.
+    async fn execute(
+        &self,
+        state: &AppState,
+        user: &User,
+        values: &FilterValues,
+        format: Format,
+    ) -> Result<Output, AppError> {
+        let vars = filters::variables(&self.filters, values)?;
+        let query = Query {
+            sql: &self.widget.sql_query,
+            vars: &vars,
+            format,
+        };
+        let execution =
+            executor::execute(&state.sources, &state.limiter, &self.source, &query).await;
+        let run = RunContext {
+            user_id: user.id,
+            project_id: self.project.id,
+            widget_id: Some(self.widget.id),
+            source: match format {
+                Format::Json => QuerySource::Dashboard,
+                Format::Csv => QuerySource::Export,
+            },
+        };
+        log::write(&state.pool, run, &execution).await;
+        query::into_output(execution)
+    }
+}
+
+fn json_response(output: Output) -> Response {
+    let chunks = output.chunks.into_iter().map(Into::into).collect();
+    (
+        [(header::CONTENT_TYPE, "application/json")],
+        chunked_body(chunks),
+    )
+        .into_response()
+}
+
+#[cfg(test)]
+mod tests {
+    use axum::http::{Method, StatusCode};
+    use bi_store::models::{ProjectPermission, Role};
+    use serde_json::{Value, json};
+    use sqlx::SqlitePool;
+
+    use crate::test_support::{self, Sent, call, fixtures, signed_in};
+
+    /// A widget running `sql` on a dashboard with a `city` text filter, in
+    /// folder "A" of project "alpha". Returns (project id, folder id, widget id).
+    async fn seed(pool: &SqlitePool, sql: &str, active: bool) -> (i64, i64, i64) {
+        let project = fixtures::project(pool, "alpha", active).await;
+        let folder = fixtures::folder(pool, project.id, "A", 0).await;
+        let filters = vec![fixtures::text_filter("city")];
+        let dashboard = fixtures::dashboard_with_filters(pool, folder.id, filters).await;
+        let widget = fixtures::sql_widget(pool, dashboard.id, sql).await;
+        (project.id, folder.id, widget.id)
+    }
+
+    async fn grant_all_folders(pool: &SqlitePool, user_id: i64, project_id: i64) {
+        let perm = ProjectPermission {
+            user_id,
+            project_id,
+            all_folders: true,
+            can_browse_tables: false,
+        };
+        bi_store::repos::permissions::grant_project(pool, &perm)
+            .await
+            .unwrap();
+    }
+
+    async fn run(state: &crate::state::AppState, cookie: &str, widget: i64, body: Value) -> Sent {
+        let uri = format!("/api/v1/widgets/{widget}/run");
+        call(state, Method::POST, &uri, cookie, Some(body))
+            .await
+            .unwrap()
+    }
+
+    fn no_filters() -> Value {
+        json!({ "filters": {} })
+    }
+
+    #[tokio::test]
+    async fn a_viewer_without_the_folder_is_forbidden_and_nothing_runs() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        let (_viewer, cookie) = signed_in(&state.pool, "v@x.com", Role::Viewer, 3600)
+            .await
+            .unwrap();
+        let (_project, _folder, widget) = seed(&state.pool, "SELECT 1", true).await;
+        let sent = run(&state, &cookie, widget, no_filters()).await;
+        assert_eq!(sent.status, StatusCode::FORBIDDEN);
+        assert_eq!(sent.body, json!({ "code": "forbidden" }));
+        assert!(fixtures::query_logs(&state.pool).await.is_empty());
+
+        let sent = run(&state, &cookie, 999, no_filters()).await;
+        assert_eq!(sent.status, StatusCode::NOT_FOUND);
+    }
+
+    #[tokio::test]
+    async fn a_filter_the_dashboard_does_not_define_is_refused() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        let (_me, cookie) = signed_in(&state.pool, "a@x.com", Role::Admin, 3600)
+            .await
+            .unwrap();
+        let (_project, _folder, widget) = seed(&state.pool, "SELECT 1", true).await;
+        for body in [
+            json!({ "filters": { "country": ["SA"] } }),
+            json!({ "filters": {}, "extra": 1 }),
+            json!({}),
+        ] {
+            let sent = run(&state, &cookie, widget, body).await;
+            assert_eq!(sent.status, StatusCode::UNPROCESSABLE_ENTITY);
+            assert_eq!(sent.body, json!({ "code": "invalid_input" }));
+        }
+        assert!(fixtures::query_logs(&state.pool).await.is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_write_is_blocked_and_logged() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        let (viewer, cookie) = signed_in(&state.pool, "v@x.com", Role::Viewer, 3600)
+            .await
+            .unwrap();
+        let (project, _folder, widget) = seed(&state.pool, "DELETE FROM orders", true).await;
+        grant_all_folders(&state.pool, viewer.id, project).await;
+        let sent = run(&state, &cookie, widget, no_filters()).await;
+        assert_eq!(sent.status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(sent.body, json!({ "code": "sql_not_select" }));
+        let logs = fixtures::query_logs(&state.pool).await;
+        assert_eq!(
+            logs,
+            [fixtures::LogRow {
+                user_id: Some(viewer.id),
+                project_id: project,
+                widget_id: Some(widget),
+                source: "dashboard".to_owned(),
+                status: "blocked".to_owned(),
+                error_code: Some("sql_not_select".to_owned()),
+                row_count: 0,
+            }]
+        );
+    }
+
+    #[tokio::test]
+    async fn an_engine_error_is_logged_with_its_code() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        let (_me, cookie) = signed_in(&state.pool, "a@x.com", Role::Admin, 3600)
+            .await
+            .unwrap();
+        let sql = "SELECT 1 [[WHERE city = {{city}}]]";
+        let (_project, _folder, widget) = seed(&state.pool, sql, true).await;
+        let sent = run(
+            &state,
+            &cookie,
+            widget,
+            json!({ "filters": { "city": ["x"] } }),
+        )
+        .await;
+        assert_eq!(sent.status, StatusCode::SERVICE_UNAVAILABLE);
+        assert_eq!(sent.body, json!({ "code": "source_not_configured" }));
+        let logs = fixtures::query_logs(&state.pool).await;
+        assert_eq!(logs.len(), 1);
+        assert_eq!(
+            (logs[0].status.as_str(), logs[0].error_code.as_deref()),
+            ("error", Some("source_not_configured"))
+        );
+    }
+
+    #[tokio::test]
+    async fn an_inactive_project_runs_nothing() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        let (viewer, viewer_cookie) = signed_in(&state.pool, "v@x.com", Role::Viewer, 3600)
+            .await
+            .unwrap();
+        let (_admin, admin_cookie) = signed_in(&state.pool, "a@x.com", Role::Admin, 3600)
+            .await
+            .unwrap();
+        let (project, _folder, widget) = seed(&state.pool, "SELECT 1", false).await;
+        grant_all_folders(&state.pool, viewer.id, project).await;
+
+        let sent = run(&state, &viewer_cookie, widget, no_filters()).await;
+        assert_eq!(sent.status, StatusCode::FORBIDDEN);
+        let sent = run(&state, &admin_cookie, widget, no_filters()).await;
+        assert_eq!(sent.status, StatusCode::CONFLICT);
+        assert_eq!(sent.body, json!({ "code": "project_inactive" }));
+        assert!(fixtures::query_logs(&state.pool).await.is_empty());
+    }
+
+    /// Needs `just test-db`: the result is the engine's output as is, and
+    /// its run is logged `ok` with the row count.
+    #[cfg(feature = "live-db")]
+    #[tokio::test]
+    async fn a_live_run_returns_the_rows_and_logs_them() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        let (_me, cookie) = signed_in(&state.pool, "a@x.com", Role::Admin, 3600)
+            .await
+            .unwrap();
+        let project = fixtures::live_project(&state.pool).await;
+        let folder = fixtures::folder(&state.pool, project.id, "A", 0).await;
+        let mut filter = fixtures::text_filter("max");
+        filter.kind = bi_store::json_fields::FilterKind::Number;
+        let dashboard =
+            fixtures::dashboard_with_filters(&state.pool, folder.id, vec![filter]).await;
+        let sql = "SELECT n FROM numbers WHERE n <= {{max}} ORDER BY n";
+        let widget = fixtures::sql_widget(&state.pool, dashboard.id, sql).await;
+
+        let sent = run(
+            &state,
+            &cookie,
+            widget.id,
+            json!({ "filters": { "max": ["3"] } }),
+        )
+        .await;
+        assert_eq!(sent.status, StatusCode::OK);
+        assert_eq!(
+            sent.body,
+            json!({ "columns": ["n"], "rows": [[1], [2], [3]], "truncated": false })
+        );
+        let logs = fixtures::query_logs(&state.pool).await;
+        assert_eq!((logs[0].status.as_str(), logs[0].row_count), ("ok", 3));
+    }
+}
