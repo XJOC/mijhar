@@ -31,6 +31,8 @@ panic = "deny"
 todo = "deny"
 unimplemented = "deny"
 dbg_macro = "deny"
+# A function past 60 lines does more than one thing; the threshold is in clippy.toml.
+too_many_lines = "deny"
 
 [profile.release]
 lto = "thin"

@@ -20,6 +20,13 @@ export default defineConfig([
       reactHooks.configs.flat.recommended,
     ],
     rules: {
+      // AGENTS.md section A, rule 2: split a file past ~350 lines or a
+      // function past ~60 by responsibility.
+      'max-lines': ['error', { max: 350, skipBlankLines: true, skipComments: true }],
+      'max-lines-per-function': [
+        'error',
+        { max: 60, skipBlankLines: true, skipComments: true },
+      ],
       'no-restricted-syntax': [
         'error',
         {

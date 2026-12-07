@@ -3,3 +3,6 @@
 allow-unwrap-in-tests = true
 allow-expect-in-tests = true
 allow-panic-in-tests = true
+
+# Matches the 60-line function limit in AGENTS.md (section A, rule 2).
+too-many-lines-threshold = 60
