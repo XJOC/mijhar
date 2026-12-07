@@ -29,6 +29,12 @@ const CACHE_HASHED: &str = "public, max-age=31536000, immutable";
 /// The page itself is revalidated on every load, so a new release reaches the
 /// browser at once and pulls in the new hashed files.
 const CACHE_PAGE: &str = "no-cache";
+/// Everything from this origin only, with one exception: inline styles.
+/// CodeMirror adds its theme as a `<style>` element (it uses constructed
+/// stylesheets only inside a shadow root), and without it the SQL editor
+/// loses its layout. Allowing it with a nonce would mean rewriting
+/// `index.html` per request and a frontend change; scripts stay `'self'`.
+const CSP: &str = "default-src 'self'; style-src 'self' 'unsafe-inline'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'";
 
 /// Whether this binary carries the UI, so startup can say when it does not.
 pub(crate) fn is_embedded() -> bool {
@@ -89,6 +95,20 @@ fn respond(name: &str, file: EmbeddedFile, request: &HeaderMap) -> Response {
         CACHE_PAGE
     };
     headers.insert(header::CACHE_CONTROL, HeaderValue::from_static(cache));
+    headers.insert(
+        header::X_CONTENT_TYPE_OPTIONS,
+        HeaderValue::from_static("nosniff"),
+    );
+    if name == INDEX {
+        headers.insert(
+            header::REFERRER_POLICY,
+            HeaderValue::from_static("same-origin"),
+        );
+        headers.insert(
+            header::CONTENT_SECURITY_POLICY,
+            HeaderValue::from_static(CSP),
+        );
+    }
     response
 }
 
@@ -237,6 +257,34 @@ mod tests {
     #[tokio::test]
     async fn a_post_on_a_page_path_is_not_the_page() {
         assert_not_found_json(&send(Method::POST, "/dashboards/3", None).await);
+    }
+
+    #[tokio::test]
+    async fn the_page_carries_the_security_headers() {
+        for path in ["/", "/index.html", "/dashboards/3"] {
+            let reply = get(path).await;
+            assert_eq!(
+                reply.header(header::X_CONTENT_TYPE_OPTIONS),
+                Some("nosniff")
+            );
+            assert_eq!(reply.header(header::REFERRER_POLICY), Some("same-origin"));
+            assert_eq!(
+                reply.header(header::CONTENT_SECURITY_POLICY),
+                Some(
+                    "default-src 'self'; style-src 'self' 'unsafe-inline'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
+                )
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn an_asset_is_never_sniffed() {
+        let reply = get(ASSET).await;
+        assert_eq!(
+            reply.header(header::X_CONTENT_TYPE_OPTIONS),
+            Some("nosniff")
+        );
+        assert_eq!(reply.header(header::CONTENT_SECURITY_POLICY), None);
     }
 
     #[tokio::test]
