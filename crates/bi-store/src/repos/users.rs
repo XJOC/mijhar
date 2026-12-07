@@ -103,6 +103,26 @@ pub async fn update_name(pool: &SqlitePool, id: i64, name: &str) -> Result<User,
     .ok_or(StoreError::NotFound)
 }
 
+/// Frees a user for a new OIDC identity, and ends their sessions in the same
+/// transaction: a session must not outlive the identity it was opened with.
+pub async fn unlink_oidc(pool: &SqlitePool, id: i64) -> Result<User, StoreError> {
+    let mut tx = pool.begin().await?;
+    let user = sqlx::query_as(
+        "UPDATE users SET oidc_issuer = NULL, oidc_sub = NULL, updated_at = datetime('now') \
+         WHERE id = ? RETURNING *",
+    )
+    .bind(id)
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or(StoreError::NotFound)?;
+    sqlx::query("DELETE FROM sessions WHERE user_id = ?")
+        .bind(id)
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await?;
+    Ok(user)
+}
+
 async fn exists(pool: &SqlitePool, id: i64) -> Result<bool, StoreError> {
     let found = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM users WHERE id = ?)")
         .bind(id)

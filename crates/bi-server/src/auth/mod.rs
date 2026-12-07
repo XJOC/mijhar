@@ -98,7 +98,7 @@ mod tests {
 
     use super::identity::{Identity, sign_in};
     use super::session;
-    use crate::test_support::{self, PUBLIC_URL, send, signed_in};
+    use crate::test_support::{self, PUBLIC_URL, call, send, signed_in};
 
     fn me_request(cookie: Option<&str>) -> Request<Body> {
         let mut request = Request::builder().uri("/api/v1/auth/me");
@@ -189,6 +189,35 @@ mod tests {
         let sent = send(&state, me_request(Some(&header))).await.unwrap();
         assert_eq!(sent.status, StatusCode::OK);
         assert_eq!(sent.body["name"], "New Name");
+    }
+
+    #[tokio::test]
+    async fn after_an_unlink_a_new_sub_signs_in() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        let (_admin, cookie) = signed_in(&state.pool, "admin@x.com", Role::Admin, 3600)
+            .await
+            .unwrap();
+        let user = users::create(&state.pool, "a@x.com", "", Role::Viewer)
+            .await
+            .unwrap();
+        let claims = |sub: &str| Identity {
+            issuer: "https://accounts.google.com".to_owned(),
+            subject: sub.to_owned(),
+            email: Some("a@x.com".to_owned()),
+            email_verified: Some(true),
+            name: None,
+        };
+        sign_in(&state.pool, &claims("sub-1"), &[]).await.unwrap();
+        assert!(sign_in(&state.pool, &claims("sub-2"), &[]).await.is_err());
+
+        let uri = format!("/api/v1/admin/users/{}/unlink", user.id);
+        let sent = call(&state, Method::POST, &uri, &cookie, None)
+            .await
+            .unwrap();
+        assert_eq!(sent.status, StatusCode::OK);
+        let relinked = sign_in(&state.pool, &claims("sub-2"), &[]).await.unwrap();
+        assert_eq!(relinked.id, user.id);
+        assert_eq!(relinked.oidc_sub.as_deref(), Some("sub-2"));
     }
 
     #[tokio::test]
