@@ -1,23 +1,59 @@
-const API_BASE = '/api/v1';
+export const API_BASE = '/api/v1';
 
 export class ApiError extends Error {
   readonly status: number;
+  /** The stable `code` from the error body, or null when the body has none (e.g. a proxy error page). */
+  readonly code: string | null;
 
-  constructor(status: number) {
-    super(`request failed with status ${String(status)}`);
+  constructor(status: number, code: string | null) {
+    super(`request failed with status ${String(status)}${code === null ? '' : ` (${code})`}`);
     this.name = 'ApiError';
     this.status = status;
+    this.code = code;
   }
 }
 
+async function readErrorCode(response: Response): Promise<string | null> {
+  try {
+    const body: unknown = await response.json();
+    if (typeof body === 'object' && body !== null && 'code' in body && typeof body.code === 'string') {
+      return body.code;
+    }
+  } catch {
+    // A body that is not JSON carries no code; the status alone still describes the failure.
+  }
+  return null;
+}
+
+async function request(path: string, init: RequestInit): Promise<Response> {
+  const response = await fetch(`${API_BASE}${path}`, { ...init, credentials: 'same-origin' });
+  if (!response.ok) {
+    throw new ApiError(response.status, await readErrorCode(response));
+  }
+  return response;
+}
+
 export async function apiGet<T>(path: string, signal?: AbortSignal): Promise<T> {
-  const response = await fetch(`${API_BASE}${path}`, {
-    credentials: 'same-origin',
+  const response = await request(path, {
     headers: { Accept: 'application/json' },
     signal: signal ?? null,
   });
-  if (!response.ok) {
-    throw new ApiError(response.status);
-  }
   return (await response.json()) as T;
+}
+
+type MutationMethod = 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+
+/** For requests that change state. Resolves to null when the server replies without a body. */
+export async function apiSend<T>(method: MutationMethod, path: string, body?: unknown): Promise<T | null> {
+  const headers: Record<string, string> = { Accept: 'application/json' };
+  if (body !== undefined) {
+    headers['Content-Type'] = 'application/json';
+  }
+  const response = await request(path, {
+    method,
+    headers,
+    body: body === undefined ? null : JSON.stringify(body),
+  });
+  const text = await response.text();
+  return text === '' ? null : (JSON.parse(text) as T);
 }
