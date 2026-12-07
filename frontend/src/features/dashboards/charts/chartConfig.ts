@@ -1,5 +1,6 @@
-import type { ChartConfiguration, ChartDataset, Plugin } from 'chart.js';
+import type { ChartConfiguration, ChartDataset, Plugin, Scale } from 'chart.js';
 
+import { isTime } from './barLayout';
 import type { ChartData, PlotType, Series } from './chartData';
 import { formatAxisValue, NUMBER_LOCALE } from './format';
 import { isQuietSeries, plotColors, type Palette } from './palette';
@@ -28,7 +29,78 @@ type AxisType = 'line' | 'bar';
 const AREA_ALPHA = '33';
 
 // Room between x labels once Chart.js starts skipping them, in pixels.
-const LINE_LABEL_GAP = 16;
+const LABEL_GAP = 16;
+
+// The narrowest slot a category name is cut to, in pixels: past this, labels
+// are skipped instead, so a cut name keeps enough letters to be recognised.
+const MIN_SLOT = 96;
+
+const ELLIPSIS = '…';
+
+/** The width of a text in pixels, in the axis font. */
+export type Measure = (text: string) => number;
+
+/**
+ * The label as it fits in `maxWidth`: whole, or cut at its end with an
+ * ellipsis. Cuts fall between characters, never inside a surrogate pair.
+ */
+export function fitLabel(label: string, maxWidth: number, measure: Measure): string {
+  if (measure(label) <= maxWidth) {
+    return label;
+  }
+  const chars = [...label];
+  // The longest start that still fits beside the ellipsis.
+  let low = 0;
+  let high = chars.length;
+  while (low < high) {
+    const mid = Math.ceil((low + high) / 2);
+    if (measure(chars.slice(0, mid).join('') + ELLIPSIS) <= maxWidth) {
+      low = mid;
+    } else {
+      high = mid - 1;
+    }
+  }
+  return chars.slice(0, low).join('').trimEnd() + ELLIPSIS;
+}
+
+/**
+ * One x label on a plot `width` pixels wide with `count` labels in all. A
+ * category name is cut to its share of the plot, or to `MIN_SLOT` when the
+ * share is smaller; dates and times are only skipped, since a cut date reads
+ * as another date (DESIGN.md, Chart axes).
+ */
+export function xLabel(label: string, width: number, count: number, measure: Measure): string {
+  if (isTime(label)) {
+    return label;
+  }
+  return fitLabel(label, Math.max(width / Math.max(count, 1), MIN_SLOT) - LABEL_GAP, measure);
+}
+
+/**
+ * Flat x labels in every axis chart: Chart.js skips the ones that would
+ * overlap, evenly, and long category names are cut. The tooltip, drawn by the
+ * card from the data, shows them whole.
+ */
+function xTicks(theme: ChartTheme, count: number) {
+  const font = { family: theme.font, size: theme.fontSize };
+  return {
+    color: theme.text,
+    font,
+    maxRotation: 0,
+    minRotation: 0,
+    autoSkip: true,
+    autoSkipPadding: LABEL_GAP,
+    // Called once the scale knows its width and before it skips labels.
+    callback(this: Scale, value: number | string): string {
+      const { ctx } = this;
+      ctx.save();
+      ctx.font = `${String(font.size)}px ${font.family}`;
+      const label = xLabel(this.getLabelForValue(Number(value)), this.width, count, (text) => ctx.measureText(text).width);
+      ctx.restore();
+      return label;
+    },
+  };
+}
 
 /**
  * Adds an alpha channel to a #rrggbb or #rgb color (the CSS minifier shortens
@@ -97,7 +169,6 @@ function barDataset(series: Series, color: string): ChartDataset<'bar'> {
 function axisConfig(data: ChartData, type: PlotType, theme: ChartTheme, onTip: OnTip): ChartConfiguration<AxisType> {
   const font = { family: theme.font, size: theme.fontSize };
   const colors = plotColors(theme, data, type);
-  const xTicks = type === 'bar' ? {} : { maxRotation: 0, autoSkipPadding: LINE_LABEL_GAP };
   const datasets = data.series.map((series, index): ChartDataset<AxisType> => {
     const color = colors[index] ?? theme.accent;
     return type === 'bar' ? barDataset(series, color) : lineDataset(series, color, !isQuietSeries(data, index), type, theme);
@@ -114,7 +185,7 @@ function axisConfig(data: ChartData, type: PlotType, theme: ChartTheme, onTip: O
       // The legend is drawn above the plot by the card, in the page's own text.
       plugins: { legend: { display: false }, tooltip: htmlTooltip(onTip, false) },
       scales: {
-        x: { ticks: { color: theme.text, font, ...xTicks }, grid: { display: false }, border: { color: theme.baseline } },
+        x: { ticks: xTicks(theme, data.labels.length), grid: { display: false }, border: { color: theme.baseline } },
         // Bars and filled areas are read against zero; a line is read by its shape.
         y: {
           position: 'left',

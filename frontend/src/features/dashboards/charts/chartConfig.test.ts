@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 
 import type { ChartData } from './chartData';
-import { chartConfig, withAlpha, type ChartTheme } from './chartConfig';
+import { chartConfig, fitLabel, withAlpha, xLabel, type ChartTheme } from './chartConfig';
 
 const theme: ChartTheme = {
   accent: '#111111',
@@ -97,14 +97,42 @@ test('a line draws no dots and the tooltip follows the pointer', () => {
   expect(line.options?.interaction).toMatchObject({ mode: 'index', intersect: false });
 });
 
-test('line labels are thinned, never tilted', () => {
-  for (const count of [10, 180]) {
-    const line = chartConfig(points(count), 'line', theme, 'rtl', noTip);
-    expect(line.options?.scales?.x?.ticks).toMatchObject({ maxRotation: 0 });
+test('x labels lie flat and are thinned evenly on line, area and bar charts', () => {
+  for (const type of ['line', 'area', 'bar'] as const) {
+    for (const count of [10, 51, 180]) {
+      const ticks = chartConfig(points(count), type, theme, 'rtl', noTip).options?.scales?.x?.ticks;
+      expect(ticks, `${type} with ${String(count)} labels`).toMatchObject({ maxRotation: 0, minRotation: 0, autoSkip: true });
+    }
   }
 });
 
-test('bars keep the default x labels, which may tilt to fit category names', () => {
-  const bar = chartConfig(points(51), 'bar', theme, 'rtl', noTip);
-  expect(bar.options?.scales?.x?.ticks).not.toHaveProperty('maxRotation');
+// Ten pixels a character, so widths are easy to read.
+const measure = (text: string) => [...text].length * 10;
+
+test('a label that fits its slot is kept whole', () => {
+  expect(fitLabel('الرياض', 60, measure)).toBe('الرياض');
+});
+
+test('a label wider than its slot is cut at its end with an ellipsis', () => {
+  expect(fitLabel('منطقة الرياض الكبرى', 80, measure)).toBe('منطقة ا…');
+  // A space before the ellipsis is dropped, so the cut reads as one word.
+  expect(fitLabel('منطقة الرياض الكبرى', 70, measure)).toBe('منطقة…');
+});
+
+test('a slot too narrow for any letter keeps the ellipsis alone', () => {
+  expect(fitLabel('منطقة', 5, measure)).toBe('…');
+});
+
+test('category labels share the plot, but never below a readable slot', () => {
+  // 13 categories on 300px: each slot would be 23px, so the slot is the minimum and the rest are skipped.
+  const narrow = xLabel('منطقة الرياض الكبرى', 300, 13, measure);
+  expect(narrow.endsWith('…')).toBe(true);
+  expect(measure(narrow)).toBeLessThanOrEqual(80);
+  // Five categories on 1200px have room for the whole name.
+  expect(xLabel('منطقة الرياض الكبرى', 1200, 5, measure)).toBe('منطقة الرياض الكبرى');
+});
+
+test('dates and times are thinned, never cut', () => {
+  expect(xLabel('2026-11-08', 300, 30, measure)).toBe('2026-11-08');
+  expect(xLabel('2026-11-08 10:00:00', 300, 30, measure)).toBe('2026-11-08 10:00:00');
 });
