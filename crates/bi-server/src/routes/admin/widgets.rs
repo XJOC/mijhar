@@ -15,8 +15,10 @@ use crate::error::AppError;
 use crate::routes::input::{JsonBody, PathParams, not_blank, require};
 use crate::state::AppState;
 
-/// The grid has four columns (section 9 of the plan).
+/// The grid has four columns and rows of one fixed height; a widget spans one
+/// to three of those rows (section 9 of the plan).
 const WIDTHS: std::ops::RangeInclusive<i64> = 1..=4;
+const HEIGHTS: std::ops::RangeInclusive<i64> = 1..=3;
 
 #[derive(Debug, Serialize)]
 pub struct WidgetBody {
@@ -30,6 +32,7 @@ pub struct WidgetBody {
     visual_config: VisualConfig,
     position: i64,
     width: i64,
+    height: i64,
 }
 
 impl WidgetBody {
@@ -43,6 +46,7 @@ impl WidgetBody {
             visual_config: widget.visual_config,
             position: widget.position,
             width: widget.width,
+            height: widget.height,
         }
     }
 }
@@ -57,6 +61,7 @@ pub struct NewWidget {
     visual_config: VisualConfig,
     position: i64,
     width: i64,
+    height: i64,
 }
 
 #[derive(Debug, Deserialize)]
@@ -68,12 +73,16 @@ pub struct WidgetUpdate {
     visual_config: VisualConfig,
     position: i64,
     width: i64,
+    height: i64,
 }
 
 impl WidgetUpdate {
     fn validate(self) -> Result<WidgetInput, AppError> {
         require(
-            not_blank(&self.title) && not_blank(&self.sql_query) && WIDTHS.contains(&self.width),
+            not_blank(&self.title)
+                && not_blank(&self.sql_query)
+                && WIDTHS.contains(&self.width)
+                && HEIGHTS.contains(&self.height),
         )?;
         Ok(WidgetInput {
             title: self.title,
@@ -82,7 +91,7 @@ impl WidgetUpdate {
             visual_config: self.visual_config,
             position: self.position,
             width: self.width,
-            height: 2,
+            height: self.height,
         })
     }
 }
@@ -99,6 +108,7 @@ pub async fn create(
         visual_config: body.visual_config,
         position: body.position,
         width: body.width,
+        height: body.height,
     };
     let widget = widgets::create(&state.pool, body.dashboard_id, &fields.validate()?).await?;
     Ok((StatusCode::CREATED, Json(WidgetBody::new(widget, true))))
@@ -129,6 +139,7 @@ pub async fn delete(
 mod tests {
     use axum::http::{Method, StatusCode};
     use bi_store::models::Role;
+    use bi_store::repos::widgets;
     use serde_json::{Value, json};
 
     use crate::test_support::{self, call, fixtures, signed_in};
@@ -139,7 +150,7 @@ mod tests {
         json!({
             "dashboard_id": dashboard_id, "title": "Total", "chart_type": "bar",
             "sql_query": "SELECT 1", "visual_config": { "x": "day", "y": ["total"] },
-            "position": 0, "width": 2
+            "position": 0, "width": 2, "height": 3
         })
     }
 
@@ -165,14 +176,19 @@ mod tests {
         update.as_object_mut().unwrap().remove("dashboard_id");
         update["chart_type"] = json!("kpi");
         update["width"] = json!(4);
+        update["height"] = json!(1);
         let uri = format!("{URI}/{id}");
         let sent = call(&state, Method::PUT, &uri, &cookie, Some(update))
             .await
             .unwrap();
         assert_eq!(sent.status, StatusCode::OK);
         assert_eq!(
-            (&sent.body["chart_type"], &sent.body["width"]),
-            (&json!("kpi"), &json!(4))
+            (
+                &sent.body["chart_type"],
+                &sent.body["width"],
+                &sent.body["height"]
+            ),
+            (&json!("kpi"), &json!(4), &json!(1))
         );
 
         let sent = call(&state, Method::DELETE, &uri, &cookie, None)
@@ -212,6 +228,58 @@ mod tests {
             assert_eq!(sent.status, StatusCode::UNPROCESSABLE_ENTITY, "{key}");
             assert_eq!(sent.body, json!({ "code": "invalid_input" }), "{key}");
         }
+    }
+
+    #[tokio::test]
+    async fn height_outside_one_to_three_or_missing_is_invalid() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        let (_me, cookie) = signed_in(&state.pool, "a@x.com", Role::Admin, 3600)
+            .await
+            .unwrap();
+        let project = fixtures::project(&state.pool, "sales", true).await;
+        let folder = fixtures::folder(&state.pool, project.id, "Main", 0).await;
+        let dashboard = fixtures::dashboard(&state.pool, folder.id, "Revenue").await;
+        let widget = fixtures::widget(&state.pool, dashboard.id, "Total", 0).await;
+        let mut fields = body(dashboard.id);
+        fields.as_object_mut().unwrap().remove("dashboard_id");
+        let put_uri = format!("{URI}/{}", widget.id);
+        for (method, uri, valid) in [
+            (Method::POST, URI, body(dashboard.id)),
+            (Method::PUT, put_uri.as_str(), fields),
+        ] {
+            let mut missing = valid.clone();
+            missing.as_object_mut().unwrap().remove("height");
+            let mut bad = vec![missing];
+            for height in [0, 4] {
+                let mut outside = valid.clone();
+                outside["height"] = json!(height);
+                bad.push(outside);
+            }
+            for sent_body in bad {
+                let sent = call(
+                    &state,
+                    method.clone(),
+                    uri,
+                    &cookie,
+                    Some(sent_body.clone()),
+                )
+                .await
+                .unwrap();
+                assert_eq!(
+                    sent.status,
+                    StatusCode::UNPROCESSABLE_ENTITY,
+                    "{method} {sent_body}"
+                );
+                assert_eq!(
+                    sent.body,
+                    json!({ "code": "invalid_input" }),
+                    "{method} {sent_body}"
+                );
+            }
+        }
+        let stored = widgets::list(&state.pool, dashboard.id).await.unwrap();
+        assert_eq!(stored.len(), 1);
+        assert_eq!(stored[0].height, widget.height);
     }
 
     #[tokio::test]

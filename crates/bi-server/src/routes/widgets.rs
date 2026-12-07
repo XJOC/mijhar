@@ -420,7 +420,7 @@ mod tests {
         prefill(&state, project, widget, "a");
         let edit = json!({
             "title": "Query", "chart_type": "table", "sql_query": "SELECT 2",
-            "visual_config": { "x": null, "y": [] }, "position": 0, "width": 2
+            "visual_config": { "x": null, "y": [] }, "position": 0, "width": 2, "height": 2
         });
         let uri = format!("/api/v1/admin/widgets/{widget}");
         let sent = call(&state, Method::PUT, &uri, &cookie, Some(edit))
