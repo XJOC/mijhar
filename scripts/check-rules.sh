@@ -14,6 +14,7 @@ set -u
 CLI_OUTPUT_FILE="crates/bi-server/src/cli.rs"
 MAX_RUST_LINES=350
 APPROVED_DEPS="scripts/approved-deps.txt"
+AR_MESSAGES="frontend/src/i18n/ar.json"
 
 SELF="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
 
@@ -155,6 +156,32 @@ check_print_macros() {
   done
 }
 
+# The UI shows a server error as errors.<code> from the translation file, so a
+# code without a key reaches the user as a generic message. Codes are the
+# string literals in `fn code` (EngineError, StoreError, LoginError) and in
+# AppError's `fn status_and_code`.
+check_error_codes() {
+  tracked_files 'crates/*/src/*.rs' | while IFS= read -r f; do
+    rust_prod_lines "$f" | awk -F '\t' '
+      !in_fn && $2 ~ /fn (status_and_)?code\(/ { in_fn = 1; depth = 0 }
+      in_fn {
+        s = $2
+        while (match(s, /"[a-z][a-z0-9_]*"/)) {
+          print $1 "\t" substr(s, RSTART + 1, RLENGTH - 2)
+          s = substr(s, RSTART + RLENGTH)
+        }
+        line = $2
+        opened = gsub(/\{/, "", line); closed = gsub(/\}/, "", line)
+        depth += opened - closed
+        if (depth <= 0 && opened + closed > 0) in_fn = 0
+      }' | while IFS="$(printf '\t')" read -r line code; do
+      if ! grep -qF "\"errors.$code\":" "$AR_MESSAGES" 2>/dev/null; then
+        printf '%s:%s: error-codes: %s has no errors.%s in %s\n' "$f" "$line" "$code" "$code" "$AR_MESSAGES"
+      fi
+    done
+  done
+}
+
 # Grep prints "file:line:text"; keep the location and name the rule.
 grep_tracked() {
   rule=$1 message=$2 pattern=$3
@@ -193,6 +220,7 @@ run_checks() {
     check_print_macros
     check_bidi_chars
     check_secret_files
+    check_error_codes
   )
   if [ -n "$out" ]; then
     printf '%s\n' "$out"
@@ -205,7 +233,7 @@ run_checks() {
 # A repository that passes every rule, including the cases each rule allows.
 make_fixture() {
   d=$1
-  mkdir -p "$d/scripts" "$d/frontend/src" "$d/crates/app/src" "$d/crates/app/examples" "$d/crates/bi-engine/src" \
+  mkdir -p "$d/scripts" "$d/frontend/src/i18n" "$d/crates/app/src" "$d/crates/app/examples" "$d/crates/bi-engine/src" \
     "$d/docs" "$d/${CLI_OUTPUT_FILE%/*}"
   git init -q "$d"
   printf '[workspace.dependencies]\nserde = "1"\n' >"$d/Cargo.toml"
@@ -216,6 +244,9 @@ make_fixture() {
   printf '// Kept for the plugin API.\n#[allow(dead_code)]\nfn unused() {}\n\n#[cfg(test)]\nmod tests {\n    #[test]\n    fn prints() {\n        println!("tests may print");\n    }\n}\n' \
     >"$d/crates/app/src/lib.rs"
   printf 'pub fn run() {}\n' >"$d/crates/bi-engine/src/lib.rs"
+  printf 'impl E {\n    pub fn code(&self) -> &'"'"'static str {\n        match self {\n            Self::Gone => "not_found",\n        }\n    }\n}\n\nfn label() -> &'"'"'static str {\n    "not_a_code"\n}\n' \
+    >"$d/crates/app/src/error.rs"
+  printf '{\n  "errors.not_found": "x"\n}\n' >"$d/$AR_MESSAGES"
   printf 'fn main() {\n    println!("report");\n}\n' >"$d/crates/app/examples/report.rs"
   printf 'pub fn done() {\n    println!("admin created");\n}\n' >"$d/$CLI_OUTPUT_FILE"
   printf '// eslint-disable-next-line no-console -- dev server output\nconsole.log(1);\n' >"$d/frontend/src/main.ts"
@@ -227,7 +258,8 @@ make_fixture() {
 SELF_TEST_CASES="rust-file-size:rust-file-size approved-deps-cargo:approved-deps
   approved-deps-npm:approved-deps workspace-deps:workspace-deps allow-reason-rust:allow-reason
   allow-reason-eslint:allow-reason engine-memory-fetch:engine-memory engine-memory-value:engine-memory
-  print-macro:print-macro bidi-chars:bidi-chars secret-file-env:secret-file secret-file-key:secret-file"
+  print-macro:print-macro bidi-chars:bidi-chars secret-file-env:secret-file secret-file-key:secret-file
+  error-codes:error-codes"
 
 break_rule() {
   d=$1
@@ -244,6 +276,7 @@ break_rule() {
     bidi-chars) printf 'mark \342\200\217 here\n' >>"$d/docs/notes.md" ;;
     secret-file-env) printf 'SECRET=1\n' >"$d/.env" ;;
     secret-file-key) printf -- '-----BEGIN %s-----\nabc\n' 'PRIVATE KEY' >"$d/docs/key.txt" ;;
+    error-codes) printf '{\n  "errors.unknown": "x"\n}\n' >"$d/$AR_MESSAGES" ;;
   esac
 }
 

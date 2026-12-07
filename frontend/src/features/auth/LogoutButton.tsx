@@ -1,29 +1,17 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from 'react-router';
 
 import { apiSend } from '../../api/client';
-import { errorMessage, isUnauthenticated } from '../../api/errors';
+import { errorMessage } from '../../api/errors';
+import { endSession } from '../../api/session';
 import { t } from '../../i18n';
 
 export function LogoutButton() {
   const queryClient = useQueryClient();
-  const navigate = useNavigate();
 
-  const leave = () => {
-    // Cached answers belong to the user who just left; the next one must not see them.
-    queryClient.clear();
-    void navigate('/login', { replace: true });
-  };
-
+  // A 401 here (the session already expired) ends the session in the query client.
   const logout = useMutation({
     mutationFn: () => apiSend<never>('POST', '/auth/logout'),
-    onSuccess: leave,
-    onError: (error) => {
-      // An expired session is already logged out.
-      if (isUnauthenticated(error)) {
-        leave();
-      }
-    },
+    onSuccess: () => endSession(queryClient),
   });
 
   return (

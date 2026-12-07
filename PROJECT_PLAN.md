@@ -150,6 +150,7 @@ MySQL أم MariaDB ليس قراراً: المحرك يكشفه عند الات�
 * `Vite` + `React 19` + `TypeScript` (`strict: true`).
 * `Tailwind CSS` بالخصائص المنطقية فقط (`ms-`, `me-`, `ps-`, `pe-`, `start`, `end`)، لا `left` ولا `right`.
 * `Chart.js` (الحزمة `chart.js` مباشرة، بلا غلاف React)، و`CodeMirror 6` (`@codemirror/lang-sql`)، و`@tanstack/react-table` + `@tanstack/react-virtual`، و`@tanstack/react-query`، و`react-router`.
+* **لاختبارات الواجهة فقط (devDependency):** `vitest`، للدوال الصافية (تحويل النتائج إلى رسوم، وحساب KPI، والتنسيق). بلا `jsdom` وبلا مكتبة اختبار مكونات.
 * **إعداد React Query الإلزامي:** `refetchOnWindowFocus: false` و`staleTime` بين 3 و5 دقائق، حتى لا يتضاعف الحمل على MySQL مع كل تنقل. و`retry: false`، لأن الافتراضي يعيد الاستعلام الفاشل 3 مرات، فيصير الاستعلام المنتهية مهلته أربعة؛ زر الإعادة في الواجهة يكفي.
 
 **لماذا React:** المنتج لجهات غير فريقنا، والمحرر والمستعرض يحتاجان تفاعلاً غنياً.

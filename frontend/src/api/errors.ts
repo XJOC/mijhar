@@ -7,8 +7,13 @@ export function errorMessage(error: unknown): string {
     // fetch rejects only when no response arrived at all.
     return t('errors.network');
   }
-  if (error.code !== null) {
-    const key = `errors.${error.code}`;
+  return codeMessage(error.code);
+}
+
+/** Text for an error code from the server. A code with no translation is never shown as it is. */
+export function codeMessage(code: string | null): string {
+  if (code !== null) {
+    const key = `errors.${code}`;
     if (isMessageKey(key)) {
       return t(key);
     }
