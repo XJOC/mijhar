@@ -8,6 +8,7 @@ import { ErrorBoundary, FailureNotice } from './ErrorBoundary';
 import { spanClass } from './grid';
 import { useWidgetRun } from './useWidgetRun';
 import { WidgetBody } from './WidgetBody';
+import { WidgetHeader } from './WidgetHeader';
 
 interface WidgetCardProps {
   widget: Widget;
@@ -24,11 +25,7 @@ export function WidgetCard({ widget, filters }: WidgetCardProps) {
       aria-labelledby={headingId}
       className={`flex min-w-0 flex-col gap-3 rounded border border-border bg-surface-raised p-4 ${spanClass(widget.width)}`}
     >
-      <header className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id={headingId} className="font-semibold">
-          {widget.title}
-        </h2>
-      </header>
+      <WidgetHeader title={widget.title} headingId={headingId} run={run} />
       <ErrorBoundary fallback={(reset) => <FailureNotice message={t('widget.render_failed')} onRetry={reset} />}>
         <QueryView query={run} loading={<Skeleton lines={widget.chart_type === 'kpi' ? 2 : 8} />}>
           {(result) => <WidgetBody widget={widget} result={result} />}
