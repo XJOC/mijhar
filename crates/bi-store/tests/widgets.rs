@@ -14,6 +14,7 @@ fn input(title: &str, position: i64) -> WidgetInput {
         visual_config: VisualConfig {
             x: Some("city".to_owned()),
             y: vec!["total".to_owned()],
+            money: vec!["total".to_owned()],
         },
         position,
         width: 2,
@@ -61,6 +62,7 @@ async fn visual_config_round_trip_and_project_ids() {
     changed.visual_config = VisualConfig {
         x: None,
         y: vec!["a".to_owned(), "b".to_owned()],
+        money: vec!["b".to_owned(), "a".to_owned()],
     };
     changed.width = 4;
     changed.height = 1;
@@ -168,6 +170,31 @@ async fn unknown_field_in_stored_visual_config_is_an_error() {
     assert!(matches!(err, StoreError::Database(sqlx::Error::Decode(_))));
     let err = widgets::list(&pool, place.dashboard_id).await.unwrap_err();
     assert!(matches!(err, StoreError::Database(sqlx::Error::Decode(_))));
+}
+
+#[tokio::test]
+async fn visual_config_saved_before_money_reads_as_no_money() {
+    let (_dir, pool) = common::fresh_db().await.unwrap();
+    let place = place(&pool).await.unwrap();
+    let created = widgets::create(&pool, place.dashboard_id, &input("W", 0))
+        .await
+        .unwrap();
+    sqlx::query("UPDATE widgets SET visual_config_json = ? WHERE id = ?")
+        .bind(r#"{"x":"city","y":["total"]}"#)
+        .bind(created.id)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    let found = widgets::get(&pool, created.id).await.unwrap();
+    assert_eq!(
+        found.widget.visual_config,
+        VisualConfig {
+            x: Some("city".to_owned()),
+            y: vec!["total".to_owned()],
+            money: vec![],
+        }
+    );
 }
 
 #[tokio::test]

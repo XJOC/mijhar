@@ -82,7 +82,8 @@ impl WidgetUpdate {
             not_blank(&self.title)
                 && not_blank(&self.sql_query)
                 && WIDTHS.contains(&self.width)
-                && HEIGHTS.contains(&self.height),
+                && HEIGHTS.contains(&self.height)
+                && money_is_valid(&self.visual_config.money),
         )?;
         Ok(WidgetInput {
             title: self.title,
@@ -94,6 +95,14 @@ impl WidgetUpdate {
             height: self.height,
         })
     }
+}
+
+/// Each amount column is named once, so the editor's list and the board agree.
+fn money_is_valid(columns: &[String]) -> bool {
+    let mut seen = std::collections::HashSet::with_capacity(columns.len());
+    columns
+        .iter()
+        .all(|name| not_blank(name) && seen.insert(name.as_str()))
 }
 
 pub async fn create(
@@ -149,7 +158,7 @@ mod tests {
     fn body(dashboard_id: i64) -> Value {
         json!({
             "dashboard_id": dashboard_id, "title": "Total", "chart_type": "bar",
-            "sql_query": "SELECT 1", "visual_config": { "x": "day", "y": ["total"] },
+            "sql_query": "SELECT 1", "visual_config": { "x": "day", "y": ["total"], "money": ["total"] },
             "position": 0, "width": 2, "height": 3
         })
     }
@@ -216,6 +225,14 @@ mod tests {
             (
                 "visual_config",
                 json!({ "x": null, "y": [], "color": "red" }),
+            ),
+            (
+                "visual_config",
+                json!({ "x": "day", "y": ["total"], "money": [" "] }),
+            ),
+            (
+                "visual_config",
+                json!({ "x": "day", "y": ["total"], "money": ["total", "total"] }),
             ),
             ("extra", json!(true)),
         ];

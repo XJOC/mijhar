@@ -45,7 +45,13 @@ pub(crate) fn visual_config(card: &Card) -> VisualConfig {
         .map(|setting| export::columns(setting.as_ref()))
         .find(|columns| !columns.is_empty())
         .unwrap_or_default();
-    VisualConfig { x, y }
+    // Amount columns are chosen in the editor; Metabase's currency settings
+    // do not map onto the riyal symbol.
+    VisualConfig {
+        x,
+        y,
+        money: Vec::new(),
+    }
 }
 
 /// Rounds a Metabase card width to the nearest of mijhar's 1 to 4 columns.
@@ -257,13 +263,21 @@ mod tests {
             visual_config(&pie),
             VisualConfig {
                 x: Some("status".to_owned()),
-                y: vec!["total".to_owned()]
+                y: vec!["total".to_owned()],
+                money: vec![],
             }
         );
         let kpi = card("scalar", json!({"scalar.field": "revenue"}));
         assert_eq!(visual_config(&kpi).y, ["revenue"]);
         let bare = card("table", json!({}));
-        assert_eq!(visual_config(&bare), VisualConfig { x: None, y: vec![] });
+        assert_eq!(
+            visual_config(&bare),
+            VisualConfig {
+                x: None,
+                y: vec![],
+                money: vec![],
+            }
+        );
     }
 
     #[test]

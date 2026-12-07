@@ -26,13 +26,16 @@ pub struct DashboardFilter {
     pub allowed_values: Vec<String>,
 }
 
-/// `widgets.visual_config_json`: the columns on each axis. Colours and number
-/// formats join when the widget screen needs them.
+/// `widgets.visual_config_json`: the columns on each axis, and the columns
+/// shown as riyal amounts.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct VisualConfig {
     pub x: Option<String>,
     pub y: Vec<String>,
+    /// Widgets saved before plan 2.8 have no `money`, and read as none.
+    #[serde(default)]
+    pub money: Vec<String>,
 }
 
 // Reported the way sqlx reports its own `Json<T>` columns, so a mismatch is

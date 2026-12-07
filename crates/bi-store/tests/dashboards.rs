@@ -191,6 +191,7 @@ fn widget(title: &str, position: i64, width: i64) -> WidgetInput {
         visual_config: VisualConfig {
             x: Some("day".to_owned()),
             y: vec!["total".to_owned()],
+            money: vec![],
         },
         position,
         width,

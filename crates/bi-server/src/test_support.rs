@@ -296,6 +296,7 @@ pub mod fixtures {
             visual_config: VisualConfig {
                 x: None,
                 y: Vec::new(),
+                money: Vec::new(),
             },
             position,
             width: 2,

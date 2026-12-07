@@ -82,7 +82,11 @@ async fn deleting_the_widget_keeps_the_row() {
             title: "W".to_owned(),
             chart_type: ChartType::Table,
             sql_query: "SELECT 1".to_owned(),
-            visual_config: VisualConfig { x: None, y: vec![] },
+            visual_config: VisualConfig {
+                x: None,
+                y: vec![],
+                money: vec![],
+            },
             position: 0,
             width: 2,
             height: 2,
