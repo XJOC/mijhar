@@ -2,6 +2,7 @@
 
 pub mod db;
 pub mod error;
+pub mod json_fields;
 pub mod models;
 pub mod repos;
 

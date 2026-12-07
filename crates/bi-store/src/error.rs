@@ -10,6 +10,10 @@ pub enum StoreError {
     NotEmpty,
     #[error("record conflicts with an existing one")]
     Conflict,
+    #[error("input breaks a rule of the schema")]
+    Invalid,
+    #[error("JSON column does not match its struct")]
+    Json(#[source] serde_json::Error),
     #[error("database error")]
     Database(#[source] sqlx::Error),
     #[error("migration failed")]
@@ -22,7 +26,9 @@ impl StoreError {
             Self::NotFound => "not_found",
             Self::NotEmpty => "not_empty",
             Self::Conflict => "conflict",
-            Self::Database(_) | Self::Migrate(_) => "internal",
+            Self::Invalid => "invalid_input",
+            // A stored value that no longer parses is a server fault, not the caller's.
+            Self::Json(_) | Self::Database(_) | Self::Migrate(_) => "internal",
         }
     }
 }
@@ -33,6 +39,7 @@ impl From<sqlx::Error> for StoreError {
             sqlx::Error::RowNotFound => Self::NotFound,
             sqlx::Error::Database(db) => match db.kind() {
                 ErrorKind::UniqueViolation => Self::Conflict,
+                ErrorKind::CheckViolation => Self::Invalid,
                 // On insert or update this means the parent row does not exist.
                 // Deletes blocked by `ON DELETE RESTRICT` go through `restricted`.
                 ErrorKind::ForeignKeyViolation => Self::NotFound,

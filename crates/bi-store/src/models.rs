@@ -6,6 +6,9 @@
 use sqlx::FromRow;
 use sqlx::types::chrono::NaiveDateTime;
 
+use crate::error::StoreError;
+use crate::json_fields::{self, DashboardFilter};
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type)]
 #[sqlx(rename_all = "lowercase")]
 pub enum Role {
@@ -82,4 +85,50 @@ pub struct FolderPermission {
 pub struct UserPermissions {
     pub projects: Vec<ProjectPermission>,
     pub folders: Vec<FolderPermission>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Dashboard {
+    pub id: i64,
+    pub folder_id: i64,
+    pub title: String,
+    pub description: String,
+    pub filters: Vec<DashboardFilter>,
+    pub created_at: NaiveDateTime,
+    pub updated_at: NaiveDateTime,
+}
+
+/// A `dashboards` row as stored; `filters_json` becomes `Dashboard::filters`.
+#[derive(FromRow)]
+pub(crate) struct DashboardRow {
+    id: i64,
+    folder_id: i64,
+    title: String,
+    description: String,
+    filters_json: String,
+    created_at: NaiveDateTime,
+    updated_at: NaiveDateTime,
+}
+
+impl TryFrom<DashboardRow> for Dashboard {
+    type Error = StoreError;
+
+    fn try_from(row: DashboardRow) -> Result<Self, StoreError> {
+        Ok(Self {
+            id: row.id,
+            folder_id: row.folder_id,
+            title: row.title,
+            description: row.description,
+            filters: json_fields::decode(&row.filters_json)?,
+            created_at: row.created_at,
+            updated_at: row.updated_at,
+        })
+    }
+}
+
+/// What the workspace tree shows of a dashboard.
+#[derive(Debug, Clone, PartialEq, Eq, FromRow)]
+pub struct DashboardSummary {
+    pub id: i64,
+    pub title: String,
 }
