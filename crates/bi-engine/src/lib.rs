@@ -3,6 +3,7 @@
 
 pub mod error;
 pub mod guard;
+mod mysql;
 pub mod template;
 
 pub use error::EngineError;

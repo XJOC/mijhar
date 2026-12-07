@@ -2,13 +2,161 @@
 //! database user is the real boundary; this rejects anything that is not a
 //! single read of the project's own database, judged on the `sqlparser` AST.
 
+use std::fmt::Display;
+use std::ops::ControlFlow;
+
+use sqlparser::ast::{
+    Expr, Ident, ObjectName, ObjectNamePart, Query, Select, SetExpr, Statement, Visit, Visitor,
+};
+use sqlparser::parser::Parser;
+use sqlparser::tokenizer::{Token, TokenWithSpan, Tokenizer, Whitespace};
+
 use crate::EngineError;
+use crate::mysql::dialect;
 
 /// Accepts `sql` only if it is one read-only query that touches no database
 /// other than `project_db`.
 pub fn check(sql: &str, project_db: &str) -> Result<(), EngineError> {
-    let _ = (sql, project_db);
-    Ok(())
+    // One tokenizer pass serves both the comment check and the parser.
+    let tokens = Tokenizer::new(&dialect::DIALECT, sql)
+        .tokenize_with_location()
+        .map_err(unsupported)?;
+    if tokens.iter().any(is_executable_comment) {
+        return Err(EngineError::SqlExecutableComment);
+    }
+    let statements = Parser::new(&dialect::DIALECT)
+        .with_tokens_with_locations(tokens)
+        .parse_statements()
+        .map_err(unsupported)?;
+    let statement = match statements.as_slice() {
+        [] => return Err(EngineError::SqlEmpty),
+        [statement] => statement,
+        _ => return Err(EngineError::SqlMultipleStatements),
+    };
+    match statement.visit(&mut Guard { project_db }) {
+        ControlFlow::Break(error) => Err(error),
+        ControlFlow::Continue(()) => Ok(()),
+    }
+}
+
+fn unsupported(error: impl Display) -> EngineError {
+    // The parser's message names the token it stopped at, never bind values:
+    // the guard sees SQL after `template.rs` replaced them with markers.
+    tracing::warn!(%error, "sql guard could not parse a query");
+    EngineError::SqlUnsupported
+}
+
+fn is_executable_comment(token: &TokenWithSpan) -> bool {
+    match &token.token {
+        Token::Whitespace(Whitespace::MultiLineComment(body)) => {
+            dialect::is_executable_comment(body)
+        }
+        _ => false,
+    }
+}
+
+/// Walks the whole AST, so a rule holds in every clause, subquery, CTE and
+/// `UNION` branch without listing them.
+struct Guard<'a> {
+    project_db: &'a str,
+}
+
+impl Visitor for Guard<'_> {
+    type Break = EngineError;
+
+    fn pre_visit_statement(&mut self, statement: &Statement) -> ControlFlow<EngineError> {
+        // Also reached for statements nested in a query body (`SetExpr::Insert`).
+        match statement {
+            Statement::Query(_) => ControlFlow::Continue(()),
+            _ => ControlFlow::Break(EngineError::SqlNotSelect),
+        }
+    }
+
+    fn pre_visit_query(&mut self, query: &Query) -> ControlFlow<EngineError> {
+        if !query.locks.is_empty() {
+            return ControlFlow::Break(EngineError::SqlLocking);
+        }
+        self.check_set_expr(&query.body)
+    }
+
+    fn pre_visit_select(&mut self, select: &Select) -> ControlFlow<EngineError> {
+        if select.into.is_some() {
+            return ControlFlow::Break(EngineError::SqlInto);
+        }
+        // Hints such as `MAX_EXECUTION_TIME` override the session's limits.
+        if !select.optimizer_hints.is_empty() {
+            return ControlFlow::Break(EngineError::SqlExecutableComment);
+        }
+        ControlFlow::Continue(())
+    }
+
+    fn pre_visit_relation(&mut self, relation: &ObjectName) -> ControlFlow<EngineError> {
+        self.check_qualified(relation)?;
+        ControlFlow::Continue(())
+    }
+
+    fn pre_visit_expr(&mut self, expr: &Expr) -> ControlFlow<EngineError> {
+        match expr {
+            Expr::Function(function) => {
+                let name = self.check_qualified(&function.name)?;
+                if dialect::is_forbidden_function(&name.value) {
+                    return ControlFlow::Break(EngineError::SqlForbiddenFunction);
+                }
+                ControlFlow::Continue(())
+            }
+            // `db.table.column`; two parts are `table.column`.
+            Expr::CompoundIdentifier(parts) => match parts.as_slice() {
+                [_] | [_, _] => ControlFlow::Continue(()),
+                [db, _, _] => self.check_database(db),
+                _ => ControlFlow::Break(EngineError::SqlForeignDatabase),
+            },
+            _ => ControlFlow::Continue(()),
+        }
+    }
+}
+
+impl Guard<'_> {
+    /// Accepts `name` or `db.name` with the project database, and returns the
+    /// last part so callers can inspect the bare name.
+    fn check_qualified<'n>(&self, name: &'n ObjectName) -> ControlFlow<EngineError, &'n Ident> {
+        let parts: Vec<&Ident> = match name.0.iter().map(ObjectNamePart::as_ident).collect() {
+            Some(parts) => parts,
+            None => return ControlFlow::Break(EngineError::SqlUnsupported),
+        };
+        match parts.as_slice() {
+            [name] => ControlFlow::Continue(name),
+            [db, name] => {
+                self.check_database(db)?;
+                ControlFlow::Continue(name)
+            }
+            _ => ControlFlow::Break(EngineError::SqlForeignDatabase),
+        }
+    }
+
+    /// Exact match: MySQL on Linux treats database names case-sensitively.
+    fn check_database(&self, db: &Ident) -> ControlFlow<EngineError> {
+        if db.value == self.project_db {
+            ControlFlow::Continue(())
+        } else {
+            ControlFlow::Break(EngineError::SqlForeignDatabase)
+        }
+    }
+
+    /// MySQL 8's `TABLE db.t` keeps its names outside `ObjectName`, so the
+    /// relation hook never sees them.
+    fn check_set_expr(&self, body: &SetExpr) -> ControlFlow<EngineError> {
+        match body {
+            SetExpr::SetOperation { left, right, .. } => {
+                self.check_set_expr(left)?;
+                self.check_set_expr(right)
+            }
+            SetExpr::Table(table) => match &table.schema_name {
+                Some(db) => self.check_database(db),
+                None => ControlFlow::Continue(()),
+            },
+            _ => ControlFlow::Continue(()),
+        }
+    }
 }
 
 #[cfg(test)]
@@ -148,6 +296,13 @@ mod tests {
     fn rejects_unparsable() {
         rejects("SELEC 1", EngineError::SqlUnsupported);
         rejects("SELECT FROM WHERE", EngineError::SqlUnsupported);
+    }
+
+    #[test]
+    fn rejects_deep_nesting_without_overflow() {
+        // The parser's depth limit turns this into an error, not a stack overflow.
+        let sql = format!("SELECT {}1{}", "(".repeat(5000), ")".repeat(5000));
+        rejects(&sql, EngineError::SqlUnsupported);
     }
 
     #[test]
