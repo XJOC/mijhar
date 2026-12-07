@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 use bi_store::json_fields::{DashboardFilter, FilterKind, VisualConfig};
-use bi_store::models::{ChartType, Project};
+use bi_store::models::{ChartType, Layout, Project};
 use bi_store::repos::projects::ProjectInput;
 use bi_store::repos::{dashboards, folders, projects, widgets};
 use sqlx::SqlitePool;
@@ -152,19 +152,7 @@ async fn apply_writes_the_dashboard_and_a_second_run_adds_nothing() {
     );
 
     let widget_list = widgets::list(&pool, dashboard.id).await.unwrap();
-    let layout: Vec<_> = widget_list
-        .iter()
-        .map(|w| (w.title.as_str(), w.chart_type, w.position, w.width))
-        .collect();
-    assert_eq!(
-        layout,
-        [
-            ("Order count", ChartType::Kpi, 0, 1),
-            ("Daily sales", ChartType::Line, 1, 3),
-            ("Status funnel", ChartType::Table, 2, 2),
-            ("Big orders by status", ChartType::Pie, 3, 2),
-        ]
-    );
+    assert_eq!(widget_list[1].title, "Daily sales");
     assert_eq!(
         widget_list[1].visual_config,
         VisualConfig {
@@ -185,6 +173,41 @@ async fn apply_writes_the_dashboard_and_a_second_run_adds_nothing() {
     assert!(second.contains("* لوحات جديدة: 0"));
     assert!(second.contains("* لوحات موجودة من قبل (تُخطّيت): 1"));
     assert!(second.contains("«Sales» (رقم 1): لوحة بالعنوان نفسه في المشروع shop، المجلد «Sales»"));
+}
+
+#[tokio::test]
+async fn apply_lays_the_cards_out_on_mijhar_grid() {
+    let (_dir, db, pool, project) = setup().await.unwrap();
+    stdout(import(&db, &["--apply"])).unwrap();
+    let folder_id = folders::list(&pool, project.id).await.unwrap()[0].id;
+    let dashboard_id = dashboards::list(&pool, folder_id).await.unwrap()[0].id;
+    let dashboard = dashboards::get(&pool, dashboard_id).await.unwrap();
+    assert_eq!(dashboard.layout, Layout::Seamed);
+
+    let widget_list = widgets::list(&pool, dashboard_id).await.unwrap();
+    let grid: Vec<_> = widget_list
+        .iter()
+        .map(|w| {
+            (
+                w.title.as_str(),
+                w.chart_type,
+                w.position,
+                w.width,
+                w.height,
+            )
+        })
+        .collect();
+    // Metabase sizes in the export, columns by rows: 6 by 4, 18 by 6,
+    // 12 by 8 and 12 by 9.
+    assert_eq!(
+        grid,
+        [
+            ("Order count", ChartType::Kpi, 0, 1, 1),
+            ("Daily sales", ChartType::Line, 1, 3, 2),
+            ("Status funnel", ChartType::Table, 2, 2, 2),
+            ("Big orders by status", ChartType::Pie, 3, 2, 3),
+        ]
+    );
 }
 
 #[tokio::test]

@@ -189,6 +189,8 @@ fn build(
         input: DashboardInput {
             title: dashboard.name.clone(),
             description: dashboard.description.clone().unwrap_or_default(),
+            // The export says nothing about spacing between cards, so a
+            // moved dashboard takes mijhar's own default look.
             layout: Layout::Seamed,
             filters: filters.filters,
         },

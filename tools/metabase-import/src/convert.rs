@@ -55,6 +55,19 @@ pub(crate) fn width(size_x: i64) -> i64 {
     rounded.clamp(1, MIJHAR_COLUMNS)
 }
 
+/// mijhar's 1 to 3 rows for a Metabase card height. Metabase rows are short:
+/// it makes a new number card 3 rows tall, a new line or bar chart 6 and a
+/// new table 9. One mijhar row suits a KPI, two a chart and three a long
+/// table (DESIGN.md), so each card keeps the role its Metabase height shows:
+/// up to 4 rows becomes 1, 5 to 8 becomes 2, and anything taller 3.
+pub(crate) fn height(size_y: i64) -> i64 {
+    match size_y {
+        ..=4 => 1,
+        5..=8 => 2,
+        _ => 3,
+    }
+}
+
 /// Sorts cards the way the dashboard shows them: tab by tab, then row by
 /// row, then left to right.
 pub(crate) fn sort_by_grid(dashboard: &Dashboard, cards: &mut [(&DashCard, NativeCard<'_>)]) {
@@ -72,7 +85,7 @@ pub(crate) fn widget(dashcard: &DashCard, native: &NativeCard<'_>, position: i64
         visual_config: visual_config(card),
         position,
         width: width(dashcard.size_x),
-        height: 2,
+        height: height(dashcard.size_y),
     }
 }
 
@@ -215,12 +228,12 @@ mod tests {
     fn an_unknown_display_becomes_a_table_widget() {
         let funnel = card("funnel", json!({}));
         let input = widget(
-            &dashcard(json!({"size_x": 12})),
+            &dashcard(json!({"size_x": 12, "size_y": 9})),
             &native_for(&funnel, &[]),
             3,
         );
         assert_eq!(input.chart_type, ChartType::Table);
-        assert_eq!((input.position, input.width), (3, 2));
+        assert_eq!((input.position, input.width, input.height), (3, 2, 3));
     }
 
     #[test]
@@ -270,6 +283,23 @@ mod tests {
         ];
         for (size_x, expected) in cases {
             assert_eq!(width(size_x), expected, "size_x {size_x}");
+        }
+    }
+
+    #[test]
+    fn height_splits_metabase_rows_at_four_and_eight() {
+        let cases = [
+            (0, 1),
+            (3, 1),
+            (4, 1),
+            (5, 2),
+            (6, 2),
+            (8, 2),
+            (9, 3),
+            (20, 3),
+        ];
+        for (size_y, expected) in cases {
+            assert_eq!(height(size_y), expected, "size_y {size_y}");
         }
     }
 
