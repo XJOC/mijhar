@@ -37,6 +37,7 @@
 | `npm run test` | نجح (95) |
 | `npm run build` | نجح |
 | دمج `main` الثاني (تقدّم أثناء كتابة التقرير بملفات `docs/tracks/` فقط) | أُعيد `just check` كاملاً على `fa98487` فنجح بالأرقام نفسها |
+| دمج `main` الثالث (دُمج `web-editor` أثناء ذلك) | فشل `npm run typecheck` أولاً لأن `node_modules` في الـworktree أقدم من حزم CodeMirror التي أضافها `web-editor`. بعد `npm ci` أُعيد `just check` كاملاً على `238de05` فنجح: 349 اختبار Rust، و127 اختبار واجهة |
 
 * `just mem`: **لم يُشغَّل**. المسار لا يمس مسار الاستعلام: `bi-server` و`bi-engine` لم يتغيرا، والدالتان الجديدتان في `bi-store` لا يستعملهما غير الأداة.
 * `scripts/metabase-export.sh` جُرّب يدوياً على خادم وهمي محلي (Python) يرد بملفات الـfixture: حفظ `collections.json` وطبع `saved 9 cards, 2 dashboards and 2 collections`. **لم يُجرَّب على Metabase حقيقي.**
