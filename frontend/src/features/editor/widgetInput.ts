@@ -15,7 +15,7 @@ export const EMPTY_WIDGET: WidgetForm = {
   title: '',
   chart_type: 'table',
   sql_query: '',
-  visual_config: { x: null, y: [] },
+  visual_config: { x: null, y: [], money: [] },
 };
 
 /** The default width of `widgets.width` in the schema. */

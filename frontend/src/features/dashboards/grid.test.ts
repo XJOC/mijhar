@@ -9,7 +9,7 @@ function widget(id: number, position: number): Widget {
     dashboard_id: 1,
     title: `w${String(id)}`,
     chart_type: 'table',
-    visual_config: { x: null, y: [] },
+    visual_config: { x: null, y: [], money: [] },
     position,
     width: 2,
     height: 2,

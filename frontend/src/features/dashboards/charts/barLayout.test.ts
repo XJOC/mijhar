@@ -49,13 +49,13 @@ function byLabel(labels: string[]): QueryResult {
 }
 
 test('a widget draws a list only for one series of bars over categories', () => {
-  const one = { x: 'x', y: ['n'] };
+  const one = { x: 'x', y: ['n'], money: [] };
   expect(drawsBarList('bar', one, byLabel(['الرياض', 'جدة']))).toBe(true);
   expect(drawsBarList('bar', one, byLabel(days(30)))).toBe(false);
-  expect(drawsBarList('bar', { x: 'x', y: ['n', 'n'] }, byLabel(['الرياض']))).toBe(false);
+  expect(drawsBarList('bar', { x: 'x', y: ['n', 'n'], money: [] }, byLabel(['الرياض']))).toBe(false);
   expect(drawsBarList('line', one, byLabel(['الرياض']))).toBe(false);
 });
 
 test('before the result arrives one series of bars is taken for a list', () => {
-  expect(drawsBarList('bar', { x: 'x', y: ['n'] }, undefined)).toBe(true);
+  expect(drawsBarList('bar', { x: 'x', y: ['n'], money: [] }, undefined)).toBe(true);
 });

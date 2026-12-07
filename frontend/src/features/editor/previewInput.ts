@@ -36,6 +36,17 @@ export function axisColumns(columns: readonly string[], visual: VisualConfig): s
   return [...columns, ...missing];
 }
 
+/** Any result column may hold amounts; saved ones the result no longer has stay listed. */
+export function moneyColumns(columns: readonly string[], visual: VisualConfig): string[] {
+  return [...columns, ...visual.money.filter((column) => !columns.includes(column))];
+}
+
+/** Amount columns keep the order of `options`, as value columns do. */
+export function toggleMoney(options: readonly string[], visual: VisualConfig, column: string, on: boolean): VisualConfig {
+  const money = options.filter((option) => (option === column ? on : visual.money.includes(option)));
+  return { ...visual, money };
+}
+
 /** Value columns keep the order of `options`, whatever order they were ticked in. */
 export function toggleY(options: readonly string[], visual: VisualConfig, column: string, on: boolean): VisualConfig {
   const y = options.filter((option) => (option === column ? on : visual.y.includes(option)));

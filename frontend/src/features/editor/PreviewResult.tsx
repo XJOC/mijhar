@@ -15,12 +15,12 @@ export function PreviewResult({ result, form }: PreviewResultProps) {
   const type = form.chart_type;
   if (type === 'table') {
     // The table states a cut result in its own footer.
-    return <DataTable result={result} />;
+    return <DataTable result={result} money={form.visual_config.money} />;
   }
   return (
     <div className="flex flex-col gap-2">
       {type === 'kpi' ? (
-        <KpiCard result={result} />
+        <KpiCard result={result} money={form.visual_config.money} />
       ) : (
         <ResultChart result={result} visual={form.visual_config} type={type} label={form.title} />
       )}

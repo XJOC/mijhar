@@ -17,20 +17,20 @@ const sales = result(
 );
 
 test('one series', () => {
-  expect(toChartData(sales, { x: 'month', y: ['orders'] }, 'bar')).toEqual({
+  expect(toChartData(sales, { x: 'month', y: ['orders'], money: [] }, 'bar')).toEqual({
     ok: true,
-    data: { labels: ['2024-01', '2024-02'], series: [{ name: 'orders', values: [10, 12] }] },
+    data: { labels: ['2024-01', '2024-02'], series: [{ name: 'orders', values: [10, 12], money: false }] },
   });
 });
 
 test('several series in the order of y, numbers sent as text converted', () => {
-  expect(toChartData(sales, { x: 'month', y: ['revenue', 'orders'] }, 'line')).toEqual({
+  expect(toChartData(sales, { x: 'month', y: ['revenue', 'orders'], money: [] }, 'line')).toEqual({
     ok: true,
     data: {
       labels: ['2024-01', '2024-02'],
       series: [
-        { name: 'revenue', values: [1500.5, 1800] },
-        { name: 'orders', values: [10, 12] },
+        { name: 'revenue', values: [1500.5, 1800], money: false },
+        { name: 'orders', values: [10, 12], money: false },
       ],
     },
   });
@@ -45,26 +45,26 @@ test('NULL values leave gaps and a NULL label is marked', () => {
       ['2024-01-03', 'n/a'],
     ],
   );
-  expect(toChartData(withNulls, { x: 'day', y: ['n'] }, 'area')).toEqual({
+  expect(toChartData(withNulls, { x: 'day', y: ['n'], money: [] }, 'area')).toEqual({
     ok: true,
-    data: { labels: [t('value.null'), '2024-01-02', '2024-01-03'], series: [{ name: 'n', values: [3, null, null] }] },
+    data: { labels: [t('value.null'), '2024-01-02', '2024-01-03'], series: [{ name: 'n', values: [3, null, null], money: false }] },
   });
 });
 
 test('number labels on the x axis are written without grouping', () => {
   const years = result(['year', 'n'], [[2024, 1]]);
-  expect(toChartData(years, { x: 'year', y: ['n'] }, 'bar')).toMatchObject({
+  expect(toChartData(years, { x: 'year', y: ['n'], money: [] }, 'bar')).toMatchObject({
     ok: true,
     data: { labels: ['2024'] },
   });
 });
 
 test('a missing x or y column is reported by name', () => {
-  expect(toChartData(sales, { x: 'week', y: ['orders'] }, 'bar')).toEqual({
+  expect(toChartData(sales, { x: 'week', y: ['orders'], money: [] }, 'bar')).toEqual({
     ok: false,
     problem: { kind: 'missing_column', column: 'week' },
   });
-  expect(toChartData(sales, { x: 'month', y: ['orders', 'profit'] }, 'line')).toEqual({
+  expect(toChartData(sales, { x: 'month', y: ['orders', 'profit'], money: [] }, 'line')).toEqual({
     ok: false,
     problem: { kind: 'missing_column', column: 'profit' },
   });
@@ -72,40 +72,45 @@ test('a missing x or y column is reported by name', () => {
 
 test('no x column or no y column is reported', () => {
   const noAxis = { ok: false, problem: { kind: 'no_axis' } };
-  expect(toChartData(sales, { x: null, y: ['orders'] }, 'bar')).toEqual(noAxis);
-  expect(toChartData(sales, { x: 'month', y: [] }, 'bar')).toEqual(noAxis);
+  expect(toChartData(sales, { x: null, y: ['orders'], money: [] }, 'bar')).toEqual(noAxis);
+  expect(toChartData(sales, { x: 'month', y: [], money: [] }, 'bar')).toEqual(noAxis);
 });
 
 test('an empty result is empty once the configuration is valid', () => {
   const empty = result(['month', 'orders'], []);
-  expect(toChartData(empty, { x: 'month', y: ['orders'] }, 'bar')).toEqual({
+  expect(toChartData(empty, { x: 'month', y: ['orders'], money: [] }, 'bar')).toEqual({
     ok: false,
     problem: { kind: 'empty' },
   });
-  expect(toChartData(empty, { x: 'month', y: ['revenue'] }, 'bar')).toEqual({
+  expect(toChartData(empty, { x: 'month', y: ['revenue'], money: [] }, 'bar')).toEqual({
     ok: false,
     problem: { kind: 'missing_column', column: 'revenue' },
   });
 });
 
 test('pie takes one value column', () => {
-  expect(toChartData(sales, { x: 'month', y: ['orders'] }, 'pie')).toEqual({
+  expect(toChartData(sales, { x: 'month', y: ['orders'], money: [] }, 'pie')).toEqual({
     ok: true,
-    data: { labels: ['2024-01', '2024-02'], series: [{ name: 'orders', values: [10, 12] }] },
+    data: { labels: ['2024-01', '2024-02'], series: [{ name: 'orders', values: [10, 12], money: false }] },
   });
-  expect(toChartData(sales, { x: 'month', y: ['orders', 'revenue'] }, 'pie')).toEqual({
+  expect(toChartData(sales, { x: 'month', y: ['orders', 'revenue'], money: [] }, 'pie')).toEqual({
     ok: false,
     problem: { kind: 'pie_multiple_values' },
   });
 });
 
 test('DECIMAL values sent as text draw the same values as numbers', () => {
-  const visual = { x: 'item', y: ['price'] };
+  const visual = { x: 'item', y: ['price'], money: [] };
   const asText = result(['item', 'price'], [['a', '47.10'], ['b', '0.00'], ['c', '-0.50'], ['d', '1234567.89']]);
   const asNumbers = result(['item', 'price'], [['a', 47.1], ['b', 0], ['c', -0.5], ['d', 1234567.89]]);
   expect(toChartData(asText, visual, 'bar')).toEqual(toChartData(asNumbers, visual, 'bar'));
   expect(toChartData(asText, visual, 'line')).toEqual({
     ok: true,
-    data: { labels: ['a', 'b', 'c', 'd'], series: [{ name: 'price', values: [47.1, 0, -0.5, 1234567.89] }] },
+    data: { labels: ['a', 'b', 'c', 'd'], series: [{ name: 'price', values: [47.1, 0, -0.5, 1234567.89], money: false }] },
   });
+});
+
+test('a value column listed in money is a series of amounts', () => {
+  const built = toChartData(sales, { x: 'month', y: ['orders', 'revenue'], money: ['revenue'] }, 'line');
+  expect(built.ok && built.data.series.map((series) => series.money)).toEqual([false, true]);
 });

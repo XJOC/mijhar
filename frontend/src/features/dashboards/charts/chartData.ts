@@ -10,6 +10,8 @@ export interface Series {
   name: string;
   /** null where the cell is NULL or not a number: the chart leaves a gap. */
   values: (number | null)[];
+  /** Listed in `visual_config.money`: its values are riyal amounts. */
+  money: boolean;
 }
 
 export interface ChartData {
@@ -54,6 +56,7 @@ export function toChartData(result: QueryResult, visual: VisualConfig, type: Plo
   const series = visual.y.map((name) => ({
     name,
     values: columnValues(result, result.columns.indexOf(name)).map(toNumber),
+    money: visual.money.includes(name),
   }));
   return { ok: true, data: { labels, series } };
 }

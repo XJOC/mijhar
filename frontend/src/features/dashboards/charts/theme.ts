@@ -24,12 +24,9 @@ function readChartLook(mode: Theme): ChartLook {
       prev: read('--color-prev'),
       panel: read('--color-panel'),
       text: read('--color-muted'),
-      ink: read('--color-ink'),
       grid: read('--color-grid'),
       baseline: read('--color-seam-strong'),
-      tooltip: read('--color-panel-2'),
       font: read('--font-ui'),
-      mono: read('--font-mono'),
       // The label-small size; the canvas needs pixels, not the calc() of the token.
       fontSize: LABEL_SMALL_PX * (Number.parseFloat(read('--fs')) || 1),
     },

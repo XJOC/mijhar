@@ -1,3 +1,4 @@
+import { Amount } from '../../../components/Riyal';
 import { t } from '../../../i18n';
 import type { ChartData } from './chartData';
 import { formatNumber } from './format';
@@ -5,9 +6,15 @@ import { formatNumber } from './format';
 // The longest bar leaves room at its end for the value (DESIGN.md, Bar list).
 const LONGEST_BAR = 76;
 
+function Figure({ value, money }: { value: number; money: boolean }) {
+  const text = formatNumber(value);
+  return money ? <Amount>{text}</Amount> : <>{text}</>;
+}
+
 /** One bar per row: label, accent bar, value in mono at its end, and the total below. */
 export function BarList({ data }: { data: ChartData }) {
   const values = data.series[0]?.values ?? [];
+  const money = data.series[0]?.money === true;
   const largest = Math.max(0, ...values.map((value) => value ?? 0));
   const total = values.reduce<number>((sum, value) => sum + (value ?? 0), 0);
   return (
@@ -28,7 +35,7 @@ export function BarList({ data }: { data: ChartData }) {
                   style={{ width: `${width.toFixed(1)}%` }}
                 />
                 <span dir="ltr" className="font-mono text-figure whitespace-nowrap text-ink-2">
-                  {value === null ? t('value.null') : formatNumber(value)}
+                  {value === null ? t('value.null') : <Figure value={value} money={money} />}
                 </span>
               </span>
             </li>
@@ -36,7 +43,9 @@ export function BarList({ data }: { data: ChartData }) {
         })}
       </ul>
       <p className="mt-3.5 border-t border-seam pt-2.5 text-label text-muted">
-        {t('chart.total')} <span className="font-mono text-figure">{formatNumber(total)}</span>
+        {t('chart.total')} <span dir="ltr" className="font-mono text-figure">
+          <Figure value={total} money={money} />
+        </span>
       </p>
     </div>
   );

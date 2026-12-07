@@ -48,10 +48,12 @@ export interface QueryResult {
   truncated: boolean;
 }
 
-/** Matches `VisualConfig` in bi-store: the column on the x axis and the value columns. */
+/** Matches `VisualConfig` in bi-store: the column on the x axis, the value columns, and the amount columns. */
 export interface VisualConfig {
   x: string | null;
   y: string[];
+  /** Columns shown as riyal amounts; the server sends [] for widgets saved without it. */
+  money: string[];
 }
 
 /** Matches `ChartType` in bi-store and the `widgets.chart_type` CHECK. */

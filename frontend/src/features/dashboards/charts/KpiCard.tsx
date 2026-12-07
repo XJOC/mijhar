@@ -1,11 +1,19 @@
-import type { QueryResult } from '../../../api/types';
+import type { Cell, QueryResult } from '../../../api/types';
+import { Amount } from '../../../components/Riyal';
 import { t } from '../../../i18n';
 import { ChartProblemView } from './ChartProblemView';
-import { formatCell, formatPercent } from './format';
+import { formatCell, formatPercent, isNumericCell } from './format';
 import { computeKpi } from './kpi';
 
 interface KpiCardProps {
   result: QueryResult;
+  /** `visual_config.money`: the value and its previous are one measure, so either column makes both amounts. */
+  money: readonly string[];
+}
+
+function Figure({ cell, money }: { cell: Cell; money: boolean }) {
+  const text = formatCell(cell);
+  return money && isNumericCell(cell) ? <Amount>{text}</Amount> : <>{text}</>;
 }
 
 function Triangle({ up }: { up: boolean }) {
@@ -40,8 +48,9 @@ function KpiChange({ change }: { change: number }) {
 }
 
 /** The figure, then its change against the previous value when the query returns both. */
-export function KpiCard({ result }: KpiCardProps) {
+export function KpiCard({ result, money }: KpiCardProps) {
   const computed = computeKpi(result);
+  const amount = result.columns.some((column) => money.includes(column));
   if (!computed.ok) {
     return <ChartProblemView problem={computed.problem} />;
   }
@@ -53,13 +62,15 @@ export function KpiCard({ result }: KpiCardProps) {
         // A narrow cell takes the phone size, so a long figure is not cut at its start.
         className={`mt-1 self-start font-mono text-figure-kpi font-medium @max-[240px]:text-figure-kpi-phone max-phone:text-figure-kpi-phone ${value === null ? 'text-muted' : ''}`}
       >
-        {formatCell(value)}
+        <Figure cell={value} money={amount} />
       </span>
       {change !== null && (
         <p className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-label text-muted">
           <KpiChange change={change} />
           <span>
-            {t('kpi.versus')} <span className="font-mono text-figure">{formatCell(previous)}</span>
+            {t('kpi.versus')} <span dir="ltr" className="font-mono text-figure">
+              <Figure cell={previous} money={amount} />
+            </span>
           </span>
         </p>
       )}

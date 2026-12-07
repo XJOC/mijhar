@@ -2,7 +2,7 @@ import type { ChartType, VisualConfig } from '../../api/types';
 import { Checkbox, Field, inputClass } from '../../components/form';
 import { t } from '../../i18n';
 import { CHART_TYPE_LABEL, CHART_TYPES } from './chartTypes';
-import { axisColumns, needsAxes, toggleY } from './previewInput';
+import { axisColumns, moneyColumns, needsAxes, toggleMoney, toggleY } from './previewInput';
 
 interface ChartSettingsProps {
   type: ChartType;
@@ -40,6 +40,7 @@ export function ChartSettings({ type, visual, columns, onType, onVisual }: Chart
       {type === 'kpi' && <p className="text-label-small text-muted">{t('kpi.columns')}</p>}
       {needsAxes(type) &&
         (columns === null ? <SavedAxes visual={visual} /> : <AxisPicker visual={visual} columns={columns} onVisual={onVisual} />)}
+      <MoneyPicker visual={visual} columns={columns} onVisual={onVisual} />
     </div>
   );
 }
@@ -106,5 +107,40 @@ function AxisPicker({ visual, columns, onVisual }: AxisPickerProps) {
         ))}
       </fieldset>
     </div>
+  );
+}
+
+interface MoneyPickerProps {
+  visual: VisualConfig;
+  columns: readonly string[] | null;
+  onVisual: (visual: VisualConfig) => void;
+}
+
+/** Every chart type can show amounts, and none are picked until the admin picks them. */
+function MoneyPicker({ visual, columns, onVisual }: MoneyPickerProps) {
+  if (columns === null) {
+    return (
+      <p className="text-control">
+        {t('widgets.money')}:{' '}
+        <span dir="ltr" className="font-mono">
+          {visual.money.length === 0 ? '–' : visual.money.join(', ')}
+        </span>
+      </p>
+    );
+  }
+  const options = moneyColumns(columns, visual);
+  return (
+    <fieldset className="flex flex-col gap-1">
+      <legend className="text-control font-medium">{t('widgets.money')}</legend>
+      <p className="text-label-small text-muted">{t('widgets.money_hint')}</p>
+      {options.map((column) => (
+        <Checkbox
+          key={column}
+          label={columns.includes(column) ? column : `${column} ${t('widgets.column_missing')}`}
+          checked={visual.money.includes(column)}
+          onChange={(on) => onVisual(toggleMoney(options, visual, column, on))}
+        />
+      ))}
+    </fieldset>
   );
 }
