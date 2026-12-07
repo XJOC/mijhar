@@ -3,6 +3,7 @@
 mod cookie;
 #[cfg(feature = "dev-login")]
 mod dev_login;
+mod hex;
 mod identity;
 mod oidc;
 mod origin;
@@ -17,6 +18,8 @@ use bi_store::models::Role;
 use serde::{Deserialize, Serialize};
 
 pub use origin::require_same_origin;
+#[cfg(test)]
+pub(crate) use session::stored_id;
 pub use session::{AdminUser, CurrentUser};
 
 use crate::error::AppError;
@@ -174,7 +177,7 @@ mod tests {
         assert_eq!(sent.status, StatusCode::FORBIDDEN);
         assert_eq!(sent.body, serde_json::json!({ "code": "forbidden" }));
         assert!(
-            sessions::find_active(&state.pool, "test-session-1")
+            sessions::find_active(&state.pool, &super::stored_id("test-session-1"))
                 .await
                 .unwrap()
                 .is_some()

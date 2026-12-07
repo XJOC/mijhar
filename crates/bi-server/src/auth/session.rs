@@ -1,4 +1,3 @@
-use std::fmt::Write as _;
 use std::time::Duration;
 
 use axum::extract::FromRequestParts;
@@ -6,10 +5,11 @@ use axum::http::request::Parts;
 use axum_extra::extract::cookie::{Cookie, CookieJar};
 use bi_store::models::User;
 use bi_store::repos::sessions;
+use sha2::{Digest, Sha256};
 use sqlx::SqlitePool;
 use sqlx::types::chrono::Utc;
 
-use crate::auth::cookie;
+use crate::auth::{cookie, hex};
 use crate::error::AppError;
 use crate::rbac;
 use crate::state::AppState;
@@ -35,7 +35,7 @@ impl FromRequestParts<AppState> for CurrentUser {
             .get(SESSION_COOKIE)
             .map(Cookie::value)
             .ok_or(AppError::Unauthenticated)?;
-        let session = sessions::find_active(&state.pool, id)
+        let session = sessions::find_active(&state.pool, &stored_id(id))
             .await?
             .ok_or(AppError::Unauthenticated)?;
         Ok(Self(session.user))
@@ -61,7 +61,7 @@ impl FromRequestParts<AppState> for AdminUser {
 pub async fn start(pool: &SqlitePool, user_id: i64) -> Result<Cookie<'static>, AppError> {
     let id = new_session_id()?;
     let expires_at = Utc::now().naive_utc() + SESSION_TTL;
-    sessions::create(pool, &id, user_id, expires_at).await?;
+    sessions::create(pool, &stored_id(&id), user_id, expires_at).await?;
     cookie::build(SESSION_COOKIE, id, SESSION_PATH, SESSION_TTL)
 }
 
@@ -70,25 +70,34 @@ pub async fn start(pool: &SqlitePool, user_id: i64) -> Result<Cookie<'static>, A
 /// not an error.
 pub async fn end(pool: &SqlitePool, jar: CookieJar) -> Result<CookieJar, AppError> {
     if let Some(current) = jar.get(SESSION_COOKIE) {
-        sessions::delete(pool, current.value()).await?;
+        sessions::delete(pool, &stored_id(current.value())).await?;
     }
     Ok(jar.add(cookie::removal(SESSION_COOKIE, SESSION_PATH)))
+}
+
+/// The value `sessions.id` holds for a cookie value: its SHA-256 in hex.
+/// The cookie alone opens a session, so the database and its backups hold
+/// nothing that does. The id is 256 random bits, so a fast unsalted hash is
+/// enough; there is nothing to brute-force.
+pub(crate) fn stored_id(cookie_value: &str) -> String {
+    hex::encode(&Sha256::digest(cookie_value.as_bytes()))
 }
 
 fn new_session_id() -> Result<String, AppError> {
     let mut bytes = [0_u8; SESSION_ID_BYTES];
     getrandom::fill(&mut bytes).map_err(|_| AppError::Internal("system random source failed"))?;
-    let mut id = String::with_capacity(SESSION_ID_BYTES * 2);
-    for byte in bytes {
-        // Writing to a `String` cannot fail.
-        let _ = write!(id, "{byte:02x}");
-    }
-    Ok(id)
+    Ok(hex::encode(&bytes))
 }
 
 #[cfg(test)]
 mod tests {
+    use axum::body::Body;
+    use axum::http::{Method, Request, StatusCode, header};
+    use bi_store::models::Role;
+    use bi_store::repos::users;
+
     use super::*;
+    use crate::test_support::{self, PUBLIC_URL, send};
 
     #[test]
     fn session_ids_are_long_hex_and_distinct() {
@@ -97,5 +106,64 @@ mod tests {
         assert_eq!(a.len(), 64);
         assert!(a.bytes().all(|c| c.is_ascii_hexdigit()));
         assert_ne!(a, b);
+    }
+
+    async fn stored_ids(pool: &SqlitePool) -> Vec<String> {
+        sqlx::query_scalar("SELECT id FROM sessions")
+            .fetch_all(pool)
+            .await
+            .unwrap()
+    }
+
+    fn me(cookie_value: &str) -> Request<Body> {
+        Request::builder()
+            .uri("/api/v1/auth/me")
+            .header(header::COOKIE, format!("{SESSION_COOKIE}={cookie_value}"))
+            .body(Body::empty())
+            .unwrap()
+    }
+
+    async fn started(pool: &SqlitePool) -> String {
+        let user = users::create(pool, "a@x.com", "A", Role::Viewer)
+            .await
+            .unwrap();
+        start(pool, user.id).await.unwrap().value().to_owned()
+    }
+
+    #[tokio::test]
+    async fn the_database_keeps_the_hash_not_the_cookie() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        let cookie = started(&state.pool).await;
+        let stored = stored_ids(&state.pool).await;
+        assert_eq!(stored, [stored_id(&cookie)]);
+        assert_ne!(stored[0], cookie);
+        assert_eq!(stored[0].len(), 64);
+    }
+
+    #[tokio::test]
+    async fn the_stored_value_is_not_a_valid_cookie() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        let cookie = started(&state.pool).await;
+        let stored = stored_ids(&state.pool).await;
+        let refused = send(&state, me(&stored[0])).await.unwrap();
+        assert_eq!(refused.status, StatusCode::UNAUTHORIZED);
+        let accepted = send(&state, me(&cookie)).await.unwrap();
+        assert_eq!(accepted.status, StatusCode::OK);
+    }
+
+    #[tokio::test]
+    async fn logout_deletes_the_row() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        let cookie = started(&state.pool).await;
+        let logout = Request::builder()
+            .method(Method::POST)
+            .uri("/api/v1/auth/logout")
+            .header(header::ORIGIN, PUBLIC_URL)
+            .header(header::COOKIE, format!("{SESSION_COOKIE}={cookie}"))
+            .body(Body::empty())
+            .unwrap();
+        let sent = send(&state, logout).await.unwrap();
+        assert_eq!(sent.status, StatusCode::NO_CONTENT);
+        assert!(stored_ids(&state.pool).await.is_empty());
     }
 }

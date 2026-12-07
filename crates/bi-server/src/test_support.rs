@@ -59,7 +59,7 @@ pub async fn signed_in(
     } else {
         now + delta
     };
-    sessions::create(pool, &id, user.id, expires_at).await?;
+    sessions::create(pool, &crate::auth::stored_id(&id), user.id, expires_at).await?;
     Ok((user, format!("mijhar_session={id}")))
 }
 

@@ -15,6 +15,7 @@ cargo reqwest
 cargo rust-embed
 cargo serde
 cargo serde_json
+cargo sha2
 cargo sqlparser
 cargo sqlx
 cargo tempfile
