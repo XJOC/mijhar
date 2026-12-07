@@ -32,3 +32,13 @@ test('the row count takes the Arabic plural form', () => {
   expect(renderToStaticMarkup(<DataTable result={rows(2)} />)).toContain('صفان');
   expect(renderToStaticMarkup(<DataTable result={rows(11)} />)).toContain('11 صفاً');
 });
+
+test('a long value keeps its own direction, so a narrow cell cuts its end and not its start', () => {
+  const result = { columns: ['created_at', 'total'], rows: [['2024-01-05 10:30:00', '1500.50']], truncated: false };
+  const cells = [...renderToStaticMarkup(<DataTable result={result} />).matchAll(/<td class="([^"]*)"><span dir="auto" class="([^"]*)">/g)];
+  expect(cells).toHaveLength(2);
+  for (const [, , inner] of cells) {
+    expect(inner?.split(' ')).toEqual(expect.arrayContaining(['inline-block', 'max-w-full', 'truncate']));
+  }
+  expect(cells[1]?.[1]).toContain('text-end');
+});
