@@ -1,17 +1,24 @@
 [
   {"id": 1, "name": "Daily sales", "display": "line", "database_id": 2, "collection_id": 5,
-   "collection": {"id": 5, "name": "Sales"},
-   "visualization_settings": {"graph.dimensions": ["day"], "graph.metrics": ["total"]},
+   "collection": {"id": 5, "name": "Sales", "personal_owner_id": 3},
+   "visualization_settings": {"graph.dimensions": ["day"], "graph.metrics": ["total"],
+                              "column_settings": {"[\"name\",\"total\"]": {"prefix": "SAR "}}},
    "dataset_query": {"type": "native", "database": 2, "native": {
      "query": "SELECT DATE(created_at) AS day, SUM(total) AS total FROM orders WHERE status = {{status}} [[AND created_at >= {{since}}]] GROUP BY day",
      "template-tags": {
        "status": {"name": "status", "display-name": "Status", "type": "text"},
-       "since": {"name": "since", "display-name": "Since", "type": "date"}}}}},
+       "since": {"name": "since", "display-name": "Since", "type": "date"}}}},
+   "creator": {"id": 3, "email": "owner@example.com", "common_name": "Owner"},
+   "last-edit-info": {"id": 3, "email": "owner@example.com", "timestamp": "2026-11-30T10:00:00Z"},
+   "result_metadata": [{"name": "total", "base_type": "type/Decimal",
+     "fingerprint": {"global": {"distinct-count": 812},
+                     "type": {"type/Number": {"min": 3.5, "max": 98000, "avg": 412.7}}}}]},
   {"id": 2, "name": "Order count", "display": "scalar", "database_id": 2, "collection_id": 5,
    "visualization_settings": {"scalar.field": "orders"},
    "dataset_query": {"type": "native", "database": 2, "native": {
      "query": "SELECT COUNT(*) AS orders FROM orders WHERE status = {{status}}",
-     "template-tags": {"status": {"name": "status", "display-name": "Status", "type": "text"}}}}},
+     "template-tags": {"status": {"name": "status", "display-name": "Status", "type": "text",
+                                  "default": "vip-customer-9431"}}}}},
   {"id": 3, "name": "Builder question", "display": "bar", "database_id": 2, "collection_id": 5,
    "dataset_query": {"type": "query", "database": 2, "query": {"source-table": 10}}},
   {"id": 4, "name": "Orders in range", "display": "scalar", "database_id": 2, "collection_id": 5,
@@ -32,5 +39,6 @@
    "dataset_query": {"lib/type": "mbql/query", "database": 2, "stages": [
      {"lib/type": "mbql.stage/native",
       "native": "SELECT status, COUNT(*) AS n FROM orders WHERE total > {{min}} GROUP BY status",
-      "template-tags": {"min": {"name": "min", "display-name": "Minimum", "type": "number"}}}]}}
+      "template-tags": {"min": {"name": "min", "display-name": "Minimum", "type": "number"}}}]},
+   "result_metadata": [{"name": "n", "fingerprint": {"type": {"type/Number": {"min": 1, "max": 7020}}}}]}
 ]
