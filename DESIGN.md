@@ -299,7 +299,7 @@ A sixth series and beyond fold into one "أخرى" series in the prev grey. A co
 ## Typography
 
 **UI Font:** Alyamama, from Google Fonts, for Arabic script only, 400/500/600 used. Latin letters, digits, and Latin punctuation in interface text use the Latin of IBM Plex Sans Arabic, bundled at 400/500/600 (then system-ui, sans-serif)
-**Figures, SQL and measurements:** JetBrains Mono (with ui-monospace, monospace)
+**Figures, SQL and measurements:** JetBrains Mono (with ui-monospace, monospace). Arabic letters inside mono text (an Arabic column alias in a result header, an Arabic string in SQL) fall back to Alyamama at its optical size, never to a system face
 
 **Character:** Alyamama, the owner's chosen face, sets the Arabic interface text. Its Latin reads as a serif beside the console's sans and mono, so Latin runs in interface text (column and table names, "CSV", initials, Latin user names) use the Latin of IBM Plex Sans Arabic, the stack's named fallback. JetBrains Mono makes every figure a tabular, column-aligned value. Together they make the screen read like a well-set console, not like marketing copy.
 
@@ -396,10 +396,10 @@ The card title is in ink-2 at weight 500. Below it come the mono figure and its 
 The current period is a 2px accent line and the previous period a 1.5px prev line, both with non-scaling strokes. Gridlines use the grid colour, and the baseline uses the strong seam. A legend sits above the chart. Hovering shows a 1px strong-seam crosshair, a 9px accent dot, and a tooltip (raised panel, strong-seam border, 6px radius) with the date and both values in mono. The tooltip flips to the other side of the crosshair past 55% of the width. Y-axis labels use abbreviated Arabic units ("45 ألف").
 
 ### Chart axes
-In every Chart.js chart (line, area, and vertical bars), x-axis labels stay horizontal and are never rotated. Labels that would overlap are skipped evenly. A category label wider than its slot is cut at its end with an ellipsis, and the tooltip shows it whole (owner, PROJECT_PLAN 2.9). Dates on the axis and in the tooltip are written in Arabic with Western digits, as in the reference comp: the day and the Gregorian month name ("6 نوفمبر"), the year added only when the chart spans more than one year, a month-only value as "نوفمبر 2026", and the time kept after the date when the value carries one. Tables, previews, and CSV keep dates as returned. The value axis carries at most 6 labels, at round steps, so a narrow range never stacks a label on every gridline.
+In every Chart.js chart (line, area, and vertical bars), x-axis labels stay horizontal and are never rotated. Labels that would overlap are skipped evenly. A category label wider than its slot is cut at its end with an ellipsis, and the tooltip shows it whole (owner, PROJECT_PLAN 2.9). Dates on the axis and in the tooltip are written in Arabic with Western digits, as in the reference comp: the day and the Gregorian month name ("6 نوفمبر"), the year added only when the chart spans more than one year, a month-only value as "نوفمبر 2026", and the time kept after the date when the value carries one. Tables, previews, and CSV keep dates as returned. The value axis carries at most 6 labels, at round steps, so a narrow range never stacks a label on every gridline. All labels on one value axis share one unit, chosen from the largest label: plain numbers with thousands separators below 10,000 ("1,000" and "800", never "1 ألف" over "800"), "ألف" from 10,000, "مليون" from a million, "مليار" from a billion.
 
 ### Bar list
-Each horizontal bar row has a 56px label column, a 16px accent bar, and the value in mono at the bar's end. A footer below a seam line carries the total and freshness.
+Each horizontal bar row has a 56px label column, a 16px accent bar, and the value in mono at the bar's end. In a cell narrower than 320px each row stacks instead: the label at start and the value at end on one line, then the bar across the full width at 8px, so a long amount never squeezes the bar to a sliver. A footer below a seam line carries the total and freshness.
 
 ### Data table
 - **Header:** 13px muted text, weight 500, a seam bottom rule, aligned to start; a numeric column's header aligns to end, over its values, in every table (card, explorer, and previews). Sortable headers are ink-2 buttons with a chevron.
