@@ -18,10 +18,11 @@ interface QueryPanelProps {
   preview: Preview;
   onRun: () => void;
   runPrimary: boolean;
+  sqlNewerThanRun: boolean;
 }
 
 /** When the shown result arrived and how many rows it has. */
-function RunMeta({ preview }: { preview: Preview }) {
+function RunMeta({ preview, stale }: { preview: Preview; stale: boolean }) {
   if (preview.pending) {
     return <span className="text-label text-muted">{t('editor.running')}</span>;
   }
@@ -38,6 +39,7 @@ function RunMeta({ preview }: { preview: Preview }) {
       </time>
       {'، '}
       {plural('table.rows', rows, formatNumber(rows))}
+      {stale && `، ${t('editor.before_edit')}`}
     </span>
   );
 }
@@ -69,7 +71,7 @@ function QueryFoot({ error }: { error: unknown }) {
 }
 
 /** The SQL block with its run bar (DESIGN.md, Card editor: SQL editor). */
-export function QueryPanel({ sql, onSql, filterNames, schema, preview, onRun, runPrimary }: QueryPanelProps) {
+export function QueryPanel({ sql, onSql, filterNames, schema, preview, onRun, runPrimary, sqlNewerThanRun }: QueryPanelProps) {
   const labelId = useId();
   return (
     <section className="flex flex-col gap-2 border-b border-seam px-6 pt-3 pb-2.5 max-sheet:px-4.5 max-phone:order-4 max-phone:border-b-0 max-phone:px-3.5">
@@ -78,7 +80,7 @@ export function QueryPanel({ sql, onSql, filterNames, schema, preview, onRun, ru
           SQL <span className="font-normal text-muted">{t('editor.sql_label')}</span>
         </h2>
         <div className="flex items-center gap-3">
-          <RunMeta preview={preview} />
+          <RunMeta preview={preview} stale={sqlNewerThanRun} />
           <RunButton onRun={onRun} pending={preview.pending} primary={runPrimary} shortcut />
         </div>
       </div>

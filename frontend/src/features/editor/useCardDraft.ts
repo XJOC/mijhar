@@ -4,9 +4,9 @@ import { useNavigate } from 'react-router';
 import { apiSend } from '../../api/client';
 import type { DashboardView, FilterValues, Widget } from '../../api/types';
 import { useAdminMutation } from '../admin/adminQueries';
-import { hasErrors } from '../admin/validate';
 import { dashboardQueryKey } from '../dashboards/useDashboard';
 import { WORKSPACE_TREE_KEY } from '../workspace/useWorkspaceTree';
+import { editorStatus } from './editorStatus';
 import { toPreviewBody } from './previewInput';
 import { usePreview } from './usePreview';
 import { EMPTY_WIDGET, toNewWidget, toWidgetBody, validateWidget, widgetToForm, type WidgetForm } from './widgetInput';
@@ -32,7 +32,17 @@ export function useCardDraft(dashboard: DashboardView, widget: Widget | null, pr
   const preview = usePreview(projectId);
   const save = useSaveWidget(dashboard, widget);
   const backTo = `/admin/dashboards/${String(dashboard.id)}`;
-  const blank = hasErrors(validateWidget(form));
+  const sqlNewerThanRun = preview.ranSql !== null && preview.ranSql !== form.sql_query;
+  const invalid = validateWidget(form);
+  const status = editorStatus({
+    // Both come from the same constructors, so their keys are in the same order.
+    dirty: JSON.stringify(form) !== JSON.stringify(saved),
+    sqlNewerThanRun,
+    ran: preview.ranSql !== null,
+    lastRunFailed: preview.error !== null,
+    titleBlank: invalid.title !== undefined,
+    sqlBlank: invalid.sql_query !== undefined,
+  });
   const run = () => preview.run(toPreviewBody(form.sql_query, dashboard.filters, values));
 
   // A saved card opens showing itself in its row, as the board would run it
@@ -49,8 +59,9 @@ export function useCardDraft(dashboard: DashboardView, widget: Widget | null, pr
   return {
     form,
     setForm,
-    /** The form as it was opened, to tell whether anything changed. */
-    saved,
+    status,
+    /** The shown result is older than the SQL, so the preview says so and dims. */
+    sqlNewerThanRun,
     values,
     setValues,
     /** Some trial filter value is set. */
@@ -58,11 +69,9 @@ export function useCardDraft(dashboard: DashboardView, widget: Widget | null, pr
     preview,
     run,
     save,
-    /** A blank title or SQL: the server would refuse it, so the save button is off. */
-    blank,
     backTo,
     submit: () => {
-      if (!blank) {
+      if (!status.saveDisabled) {
         save.mutate(form, { onSuccess: () => void navigate(backTo) });
       }
     },

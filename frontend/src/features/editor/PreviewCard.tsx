@@ -22,6 +22,8 @@ interface PreviewCardProps {
   layout: Layout;
   /** Some trial filter value is set, so an empty result may be down to the values. */
   filtered: boolean;
+  /** The SQL changed after this result: the stamp warns and the body dims. */
+  stale: boolean;
   onRun: () => void;
 }
 
@@ -45,7 +47,7 @@ function Message({ children, action }: { children: ReactNode; action?: ReactNode
   );
 }
 
-function PreviewBody({ form, preview, filtered, onRun }: Omit<PreviewCardProps, 'layout'>) {
+function PreviewBody({ form, preview, filtered, onRun }: Omit<PreviewCardProps, 'layout' | 'stale'>) {
   const kind = form.chart_type;
   if (preview.pending) {
     return <CardSkeleton kind={kind} bars={drawsBarList(kind, form.visual_config, undefined)} />;
@@ -71,14 +73,15 @@ function PreviewBody({ form, preview, filtered, onRun }: Omit<PreviewCardProps, 
   );
 }
 
-/** "معاينة 09:14:03": when the shown result arrived. */
-function Stamp({ at }: { at: number }) {
+/** "معاينة 09:14:03": when the shown result arrived, and in warn when the SQL moved on since. */
+function Stamp({ at, stale }: { at: number; stale: boolean }) {
   return (
-    <span className="text-label whitespace-nowrap text-muted">
+    <span className={`text-label whitespace-nowrap ${stale ? 'text-warn' : 'text-muted'}`}>
       {t('editor.stamp')}{' '}
       <time dateTime={new Date(at).toISOString()} dir="ltr" className="font-mono text-mono-small">
         {formatRunTime(at)}
       </time>
+      {stale && `، ${t('editor.before_edit')}`}
     </span>
   );
 }
@@ -87,12 +90,12 @@ function Stamp({ at }: { at: number }) {
  * The card as the board draws it, from the board's own parts, with the
  * preview's result in place of the card's run (DESIGN.md, Card editor: Preview).
  */
-export function PreviewCard({ form, preview, layout, filtered, onRun }: PreviewCardProps) {
+export function PreviewCard({ form, preview, layout, filtered, stale, onRun }: PreviewCardProps) {
   const headingId = useId();
   const result = preview.pending || preview.error !== null ? null : preview.result;
   const compact = form.chart_type === 'kpi' || drawsBarList(form.chart_type, form.visual_config, result ?? undefined);
   const shownAt = result === null ? null : (preview.lastGood?.at ?? null);
-  const stamp = shownAt === null ? null : <Stamp at={shownAt} />;
+  const stamp = shownAt === null ? null : <Stamp at={shownAt} stale={stale} />;
   const bleed = form.chart_type === 'table' && result !== null && result.rows.length > 0;
   return (
     <section
@@ -109,7 +112,7 @@ export function PreviewCard({ form, preview, layout, filtered, onRun }: PreviewC
         tools={INERT_TOOLS}
         inert
       />
-      <div className={`flex min-h-0 flex-1 flex-col ${bleed ? '-mx-3.5 -mb-3.5 mt-2.5' : 'mt-1 overflow-auto'}`}>
+      <div className={`flex min-h-0 flex-1 flex-col ${bleed ? '-mx-3.5 -mb-3.5 mt-2.5' : 'mt-1 overflow-auto'} ${stale && result !== null ? 'opacity-50' : ''}`}>
         <PreviewBody form={form} preview={preview} filtered={filtered} onRun={onRun} />
       </div>
       {form.chart_type === 'kpi' && stamp !== null && <div className="mt-2">{stamp}</div>}

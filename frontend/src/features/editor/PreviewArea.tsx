@@ -19,7 +19,14 @@ interface PreviewAreaProps {
 export function PreviewArea({ dashboard, widgetId, draft, runPrimary }: PreviewAreaProps) {
   const { form, preview } = draft;
   const card = (
-    <PreviewCard form={form} preview={preview} layout={dashboard.layout} filtered={draft.filtered} onRun={draft.run} />
+    <PreviewCard
+      form={form}
+      preview={preview}
+      layout={dashboard.layout}
+      filtered={draft.filtered}
+      stale={draft.sqlNewerThanRun}
+      onRun={draft.run}
+    />
   );
   const runButton = (
     <span className="hidden max-phone:block">

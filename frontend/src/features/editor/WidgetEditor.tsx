@@ -61,11 +61,10 @@ export function WidgetEditor({ dashboard, widget, projectId }: WidgetEditorProps
       backTo={draft.backTo}
       title={form.title}
       onTitle={(title) => setForm({ ...form, title })}
-      // A failed preview does not block saving: the admin may know better, but is told what the viewer will see.
-      note={preview.error === null ? '' : t('widgets.preview_failed_warning')}
-      noteWarn={preview.error !== null}
-      savePrimary
-      saveDisabled={draft.blank}
+      note={t(draft.status.note)}
+      noteWarn={draft.status.noteWarn}
+      savePrimary={draft.status.primary === 'save'}
+      saveDisabled={draft.status.saveDisabled}
       saving={draft.save.isPending}
       saveError={draft.save.error}
     />
@@ -91,9 +90,10 @@ export function WidgetEditor({ dashboard, widget, projectId }: WidgetEditorProps
         schema={schema.data}
         preview={preview}
         onRun={draft.run}
-        runPrimary={false}
+        runPrimary={draft.status.primary === 'run'}
+        sqlNewerThanRun={draft.sqlNewerThanRun}
       />
-      <PreviewArea dashboard={dashboard} widgetId={widget?.id ?? null} draft={draft} runPrimary={false} />
+      <PreviewArea dashboard={dashboard} widgetId={widget?.id ?? null} draft={draft} runPrimary={draft.status.primary === 'run'} />
     </Workbench>
   );
 }
