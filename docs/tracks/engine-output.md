@@ -15,7 +15,7 @@
 ## الملفات المسموح تعديلها
 * `crates/bi-engine/src/limits.rs` و`crates/bi-engine/src/csv.rs` (جديدان)
 * ملف جديد واحد لكاتب JSON إن لزم (`crates/bi-engine/src/json.rs`)
-* **إضافة سطور فقط، بلا تعديل سطر موجود:** `crates/bi-engine/src/error.rs` و`crates/bi-engine/src/lib.rs` و`crates/bi-engine/Cargo.toml`. مسار `engine-guard` يضيف إليها أيضاً، والمدير يحل التعارض عند الدمج.
+* **إضافة سطور فقط، بلا تعديل سطر موجود:** `crates/bi-engine/src/error.rs` و`crates/bi-engine/src/lib.rs` و`crates/bi-engine/Cargo.toml`. مسار `engine-guard` يضيف إليها أيضاً، والتعارض فيها يُحل عند `git merge main` بإبقاء سطور الطرفين.
 * `Cargo.toml` في الجذر: سطور جديدة فقط إن لزمت.
 
 لا تلمس `template.rs` ولا `guard.rs` ولا مجلد `mysql/` ولا أي crate آخر. لا `sqlx` في هذا المسار.

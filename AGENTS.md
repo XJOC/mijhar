@@ -50,7 +50,9 @@ dbg_macro = "deny"
 
 ### و. اللغة وGit والمسارات المتوازية
 1. **اللغة:** الكود والمعرّفات والتعليقات ورسائل commit بالإنجليزية. الخطة وملفات `docs/tracks/` والكلام مع المالك بالعربية. نصوص الواجهة في `ar.json` وحده.
-2. **مسار واحد = worktree واحد = فرع واحد** باسم `track/<name>`. لا commit على `main`، ولا `push --force`، ولا `rebase`. لجلب الجديد: `git merge main`. الدمج إلى `main` يعمله المدير وحده بعد مراجعة `git diff`.
+2. **مسار واحد = worktree واحد = فرع واحد** باسم `track/<name>`. لا commit على `main`، ولا `push --force`، ولا `rebase`. لجلب الجديد: `git merge main`.
+   * **المسار يدمج نفسه** حين تنتهي شرائحه: (1) `git merge main` داخل الـworktree، وحلّ أي تعارض بإبقاء سطور الطرفين. (2) `just check` كاملاً بعد الدمج. (3) `git -C /Users/omar/Desktop/OmarProjects/mijhar merge --ff-only track/<name>`. إن رُفض لأن `main` تقدّم، أعد من (1).
+   * لا يُدمج مسار و`just check` فاشل، ولا يُستعمل غير `--ff-only`، ولا يُعدَّل شيء في مجلد `main` مباشرة. المدير يراجع `main` بعد الدمج ويفتح مسار إصلاح إن وجد خللاً.
 3. **حدود المسار:** عدّل فقط الملفات المكتوبة في ملف مسارك. إن احتجت ملفاً خارجها، توقف واكتب السبب في تقريرك؛ لا تعدّله.
 4. **استثناء واحد:** `Cargo.toml` في الجذر يقبل سطراً جديداً تحت `[workspace.dependencies]` لمكتبة من القسم 3، بأقل ميزات تلزم. لا يُعدَّل فيه سطر موجود. `Cargo.lock` و`package-lock.json` يتغيران تبعاً.
 5. **Conventional Commits:** مثل `feat(engine/template): reject nested optional blocks`. commit صغير لكل خطوة تعمل، حتى يُستكمل العمل من آخر commit إن انقطعت المحادثة. بلا سطور `Co-authored-by`.

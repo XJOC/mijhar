@@ -14,7 +14,7 @@
 ## الملفات المسموح تعديلها
 * `crates/bi-engine/src/guard.rs` (جديد)
 * `crates/bi-engine/src/mysql/mod.rs` و`crates/bi-engine/src/mysql/dialect.rs` (جديدان)
-* **إضافة سطور فقط، بلا تعديل سطر موجود:** `crates/bi-engine/src/error.rs` و`crates/bi-engine/src/lib.rs` و`crates/bi-engine/Cargo.toml`. مسار `engine-output` يضيف إليها أيضاً، والمدير يحل التعارض عند الدمج.
+* **إضافة سطور فقط، بلا تعديل سطر موجود:** `crates/bi-engine/src/error.rs` و`crates/bi-engine/src/lib.rs` و`crates/bi-engine/Cargo.toml`. مسار `engine-output` يضيف إليها أيضاً، والتعارض فيها يُحل عند `git merge main` بإبقاء سطور الطرفين.
 
 `sqlparser` ينتقل من dev-dependency إلى dependency. لا تلمس `template.rs` ولا أي crate آخر.
 
