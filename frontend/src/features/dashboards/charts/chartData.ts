@@ -27,6 +27,11 @@ function columnValues(result: QueryResult, index: number): Cell[] {
   return result.rows.map((row) => row[index] ?? null);
 }
 
+/** The x axis labels, one per row; a NULL cell is marked. */
+export function axisLabels(result: QueryResult, column: string): string[] {
+  return columnValues(result, result.columns.indexOf(column)).map(labelText);
+}
+
 /**
  * Picks the x labels and one series per y column. Configuration problems are
  * reported before an empty result, because they are what the editor must fix.
@@ -45,7 +50,7 @@ export function toChartData(result: QueryResult, visual: VisualConfig, type: Plo
   if (result.rows.length === 0) {
     return { ok: false, problem: { kind: 'empty' } };
   }
-  const labels = columnValues(result, result.columns.indexOf(visual.x)).map(labelText);
+  const labels = axisLabels(result, visual.x);
   const series = visual.y.map((name) => ({
     name,
     values: columnValues(result, result.columns.indexOf(name)).map(toNumber),

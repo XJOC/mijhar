@@ -37,12 +37,16 @@ export function Freshness({ run, inHeader = false }: { run: UseQueryResult<Query
   );
 }
 
+// On KPI and bar cells the tools fade in on hover or focus, floating over the
+// title's end on the cell's own fill. Where they always show (without hover,
+// on phones, or on the selected cell) they take their place in the row instead,
+// so the title is cut before them and nothing overlaps. Written out in full so
+// Tailwind finds every class in the source.
+const FLOATING =
+  'absolute end-2.5 top-3 bg-panel ps-1.5 opacity-0 transition-opacity duration-150 ease-standard group-hover:bg-cell-hover group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:static [@media(hover:none)]:ms-auto [@media(hover:none)]:ps-0 [@media(hover:none)]:opacity-100 max-phone:static max-phone:ms-auto max-phone:ps-0 max-phone:opacity-100';
+
 function Tools({ run, onExport, exporting, onShowSql, compact, selected }: Omit<WidgetHeaderProps, 'title' | 'headingId'>) {
-  // On KPI and bar cells the tools float over the title's end and fade in on
-  // hover, focus or selection; without hover, and on phones, they always show.
-  const floating = compact
-    ? `absolute end-2.5 top-3 bg-inherit ps-1.5 transition-opacity duration-150 ease-standard group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100 max-phone:opacity-100 ${selected ? 'opacity-100' : 'opacity-0'}`
-    : 'ms-auto';
+  const floating = compact && !selected ? FLOATING : 'ms-auto';
   return (
     <div role="group" aria-label={t('widget.actions')} className={`flex items-center gap-px ${floating}`}>
       {onShowSql !== undefined && (
