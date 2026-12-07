@@ -30,3 +30,7 @@ dev-web:
 mem quiet="60":
     cargo build --release -p bi-server
     QUIET_SECONDS={{quiet}} scripts/mem-check.sh
+
+# اختبارات المحرك الحية على MySQL 8 وMariaDB 11 في Docker، ثم تُحذف الحاويتان
+test-db *args:
+    scripts/test-db.sh {{args}}
