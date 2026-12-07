@@ -182,7 +182,12 @@ function TableRows({ result, numeric, first, last, rowRef, renderCell }: TableRo
           key={index}
           className={`h-11 truncate border-b border-grid px-3.5 ${numeric[index] === true ? 'text-end' : ''}`}
         >
-          {renderCell === undefined ? <CellText cell={row[index] ?? null} /> : renderCell(name, row[index] ?? null)}
+          {/* A value such as a DATETIME reads left to right inside a right-to-left cell, which
+              would cut its start (the year). Its own box in its own direction cuts its end,
+              while the cell still places the box at start, or at end for numbers. */}
+          <span dir="auto" className="inline-block max-w-full truncate align-middle">
+            {renderCell === undefined ? <CellText cell={row[index] ?? null} /> : renderCell(name, row[index] ?? null)}
+          </span>
         </td>
       ))}
     </tr>

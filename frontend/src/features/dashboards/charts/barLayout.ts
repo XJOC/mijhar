@@ -1,0 +1,42 @@
+import type { ChartType, QueryResult, VisualConfig } from '../../../api/types';
+import { t } from '../../../i18n';
+import { axisLabels } from './chartData';
+
+/** How one series of bars is drawn: a bar list (DESIGN.md, Bar list) or vertical columns on a canvas. */
+export type BarLayout = 'list' | 'columns';
+
+// A list longer than this scrolls inside its card; columns stay readable at any count.
+const MAX_LIST_ROWS = 12;
+
+// MySQL DATE, DATETIME and TIMESTAMP as text, or a month such as DATE_FORMAT(d, '%Y-%m').
+const DATE = /^\d{4}-\d{2}(-\d{2}([ T]\d{2}:\d{2}(:\d{2}(\.\d+)?)?)?)?$/;
+// MySQL TIME, whose hours may pass 24.
+const TIME = /^-?\d{1,3}:\d{2}(:\d{2}(\.\d+)?)?$/;
+
+function isTime(label: string): boolean {
+  return DATE.test(label) || TIME.test(label);
+}
+
+/**
+ * The list reads best for a few categories, such as cities or statuses. Dates
+ * and times are a sequence the eye follows left to right, so they are columns
+ * at any count, like every other series of bars.
+ */
+export function barLayout(labels: string[]): BarLayout {
+  if (labels.length > MAX_LIST_ROWS) {
+    return 'columns';
+  }
+  const known = labels.filter((label) => label !== t('value.null'));
+  return known.length > 0 && known.every(isTime) ? 'columns' : 'list';
+}
+
+/**
+ * Whether a widget draws a bar list. Before its result arrives only the
+ * configuration is known, so a single series of bars is taken for a list.
+ */
+export function drawsBarList(type: ChartType, visual: VisualConfig, result: QueryResult | undefined): boolean {
+  if (type !== 'bar' || visual.y.length !== 1) {
+    return false;
+  }
+  return result === undefined || visual.x === null || barLayout(axisLabels(result, visual.x)) === 'list';
+}
