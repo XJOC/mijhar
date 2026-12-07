@@ -525,6 +525,9 @@ CREATE INDEX idx_query_logs_created ON query_logs(created_at DESC);
 // المدير على نفسه: role غير "admin" أو is_active = false يرد 409 conflict.
 { "role": "viewer", "is_active": false }
 // لا DELETE للمستخدم: يُعطَّل بـis_active، فتسقط جلساته.
+// POST /admin/users/:id/unlink بلا جسم: يفرّغ oidc_issuer وoidc_sub ويحذف كل جلسات المستخدم،
+// فيُربط من جديد بأول دخول بعده (القسم 7، البند 10). يرد 200 مع User. مستخدم غير مربوط يرد 200 بلا تغيير.
+// مستخدم غير موجود: 404 not_found. المدير على نفسه: 409 conflict، حتى لا يُخرج نفسه دون طريق عودة مضمون.
 
 // Project. GET /admin/projects يعيد [Project] مرتبة بالاسم. env_url_key اسم المتغير لا قيمته.
 { "id": 1, "name": "…", "slug": "sales", "kind": "mysql", "env_url_key": "SALES_DB_URL", "db_name": "sales",

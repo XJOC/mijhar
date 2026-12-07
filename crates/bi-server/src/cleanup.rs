@@ -61,7 +61,7 @@ mod tests {
         assert_eq!(remaining, 1);
         let id = format!("test-session-{}", live.id);
         assert!(
-            sessions::find_active(&state.pool, &id)
+            sessions::find_active(&state.pool, &crate::auth::stored_id(&id))
                 .await
                 .unwrap()
                 .is_some()

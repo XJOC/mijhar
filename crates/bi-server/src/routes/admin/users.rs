@@ -82,6 +82,22 @@ pub async fn update(
     Ok(Json(user.into()))
 }
 
+/// Frees the user's OIDC link so their next sign-in binds a new identity
+/// (section 7, item 10). Their sessions end with it.
+pub async fn unlink(
+    AdminUser(me): AdminUser,
+    State(state): State<AppState>,
+    PathParams(id): PathParams<i64>,
+) -> Result<Json<UserBody>, AppError> {
+    // It would sign the admin out, and nothing guarantees the next sign-in
+    // finds this account again.
+    if id == me.id {
+        return Err(AppError::Conflict);
+    }
+    let user = users::unlink_oidc(&state.pool, id).await?;
+    Ok(Json(user.into()))
+}
+
 /// One `@` between two non-empty parts, and no whitespace. The provider
 /// verifies the address at sign-in; this only catches typing mistakes.
 fn is_email(text: &str) -> bool {
@@ -261,6 +277,69 @@ mod tests {
         )
         .await
         .unwrap();
+        assert_eq!(sent.status, StatusCode::NOT_FOUND);
+        assert_eq!(sent.body, json!({ "code": "not_found" }));
+    }
+
+    fn unlink_uri(id: impl std::fmt::Display) -> String {
+        format!("/api/v1/admin/users/{id}/unlink")
+    }
+
+    #[tokio::test]
+    async fn unlink_ends_the_user_sessions() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        let (_me, cookie) = signed_in(&state.pool, "admin@x.com", Role::Admin, 3600)
+            .await
+            .unwrap();
+        let (viewer, viewer_cookie) = signed_in(&state.pool, "v@x.com", Role::Viewer, 3600)
+            .await
+            .unwrap();
+        bi_store::repos::users::link_oidc(&state.pool, viewer.id, "https://idp", "sub-1")
+            .await
+            .unwrap();
+        let sent = call(&state, Method::POST, &unlink_uri(viewer.id), &cookie, None)
+            .await
+            .unwrap();
+        assert_eq!(sent.status, StatusCode::OK);
+        assert_eq!(
+            sent.body,
+            json!({ "id": viewer.id, "email": "v@x.com", "name": "Test", "role": "viewer", "is_active": true })
+        );
+        let me = call(&state, Method::GET, "/api/v1/auth/me", &viewer_cookie, None)
+            .await
+            .unwrap();
+        assert_eq!(me.status, StatusCode::UNAUTHORIZED);
+    }
+
+    #[tokio::test]
+    async fn a_viewer_cannot_unlink() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        let (other, _) = signed_in(&state.pool, "o@x.com", Role::Viewer, 3600)
+            .await
+            .unwrap();
+        let (_viewer, cookie) = signed_in(&state.pool, "v@x.com", Role::Viewer, 3600)
+            .await
+            .unwrap();
+        let sent = call(&state, Method::POST, &unlink_uri(other.id), &cookie, None)
+            .await
+            .unwrap();
+        assert_eq!(sent.status, StatusCode::FORBIDDEN);
+        assert_eq!(sent.body, json!({ "code": "forbidden" }));
+    }
+
+    #[tokio::test]
+    async fn unlinking_themself_or_a_missing_user_is_refused() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        let (me, cookie) = signed_in(&state.pool, "admin@x.com", Role::Admin, 3600)
+            .await
+            .unwrap();
+        let sent = call(&state, Method::POST, &unlink_uri(me.id), &cookie, None)
+            .await
+            .unwrap();
+        assert_eq!(sent.status, StatusCode::CONFLICT);
+        let sent = call(&state, Method::POST, &unlink_uri(999), &cookie, None)
+            .await
+            .unwrap();
         assert_eq!(sent.status, StatusCode::NOT_FOUND);
         assert_eq!(sent.body, json!({ "code": "not_found" }));
     }
