@@ -1,7 +1,19 @@
 {
   "app.name": "مِجهَر",
-  "server.checking": "جارٍ فحص الخادم",
-  "server.ok": "الخادم يعمل",
-  "server.unreachable": "تعذّر الاتصال بالخادم",
-  "action.retry": "إعادة المحاولة"
+  "action.retry": "إعادة المحاولة",
+  "state.loading": "جارٍ التحميل",
+  "auth.login": "الدخول",
+  "auth.logout": "الخروج",
+  "page.home": "اختر لوحة من القائمة",
+  "page.not_found": "الصفحة غير موجودة",
+  "workspace.nav": "المشاريع",
+  "workspace.empty": "لا توجد مشاريع متاحة لك بعد",
+  "workspace.tables": "الجداول",
+  "dashboard.placeholder": "ستظهر هنا بطاقات اللوحة",
+  "explorer.placeholder": "ستظهر هنا جداول المشروع",
+  "errors.unauthenticated": "انتهت الجلسة، سجّل الدخول من جديد",
+  "errors.forbidden": "ليست لديك صلاحية لهذا",
+  "errors.not_empty": "لا يمكن الحذف قبل تفريغ محتواه",
+  "errors.network": "تعذّر الاتصال بالخادم",
+  "errors.unknown": "حدث خطأ غير متوقع"
 }
