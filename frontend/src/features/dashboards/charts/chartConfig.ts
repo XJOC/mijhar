@@ -28,6 +28,10 @@ type AxisType = 'line' | 'bar';
 // Area fill is the series color at 20% opacity, as #rrggbbaa.
 const AREA_ALPHA = '33';
 
+// Chart.js's default of 11 puts a label on every gridline of a narrow range
+// (148 to 158 thousand); six still lands on round steps (DESIGN.md, Chart axes).
+const MAX_VALUE_LABELS = 6;
+
 // Room between x labels once Chart.js starts skipping them, in pixels.
 const LABEL_GAP = 16;
 
@@ -193,7 +197,7 @@ function axisConfig(data: ChartData, type: PlotType, theme: ChartTheme, onTip: O
         y: {
           position: 'left',
           beginAtZero: type !== 'line',
-          ticks: { color: theme.text, font, callback: (value) => formatAxisValue(Number(value)) },
+          ticks: { color: theme.text, font, maxTicksLimit: MAX_VALUE_LABELS, callback: (value) => formatAxisValue(Number(value)) },
           grid: { color: theme.grid },
           border: { display: false },
         },

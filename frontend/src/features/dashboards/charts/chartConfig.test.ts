@@ -109,6 +109,15 @@ test('x labels lie flat and are thinned evenly on line, area and bar charts', ()
   }
 });
 
+test('the value axis carries at most six labels on line, area and bar charts', () => {
+  for (const type of ['line', 'area', 'bar'] as const) {
+    const y = chartConfig(points(10), type, theme, 'rtl', noTip).options?.scales?.y;
+    // Gridlines are drawn at the labels, so they thin with them.
+    expect(y?.ticks?.maxTicksLimit, type).toBeLessThanOrEqual(6);
+    expect(y?.grid?.display, type).not.toBe(false);
+  }
+});
+
 // Ten pixels a character, so widths are easy to read.
 const measure = (text: string) => [...text].length * 10;
 
