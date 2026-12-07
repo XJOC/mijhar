@@ -43,7 +43,7 @@ export function ResultChart({ result, visual, type, label }: ResultChartProps) {
       {type !== 'pie' && <ChartLegend names={built.data.series.map((series) => series.name)} palette={look.theme} />}
       {/* Chart.js sizes the canvas to its parent, which needs its own height. Keyed by
           theme because its plugins keep the colors they were made with. */}
-      <div dir="ltr" className="relative min-h-58 w-full flex-1 max-phone:min-h-45">
+      <div dir="ltr" className="relative min-h-30 w-full flex-1">
         <ChartCanvas key={look.mode} config={built.config} label={label} />
       </div>
     </div>

@@ -31,6 +31,9 @@ interface DataTableProps {
 
 const FRAME = { card: '', framed: 'rounded-md border border-seam bg-panel' } as const;
 
+// In a card the table fills the card's height and scrolls inside it; on a page it stops at 24rem.
+const VIEW = { card: 'min-h-0 flex-1', framed: 'max-h-96' } as const;
+
 export interface ColumnSort {
   column: string;
   dir: 'asc' | 'desc';
@@ -210,8 +213,8 @@ export function DataTable({ result, sort = null, onSort, renderCell, emptyMessag
   const visible = rowWindow(viewport, result.rows.length, OVERSCAN_ROWS);
 
   return (
-    <div className="flex min-h-0 flex-col gap-2">
-      <div onScroll={onScroll} className={`max-h-96 overflow-auto ${FRAME[variant]}`}>
+    <div className="flex min-h-0 flex-1 flex-col gap-2">
+      <div onScroll={onScroll} className={`overflow-auto ${VIEW[variant]} ${FRAME[variant]}`}>
         <table className="min-w-full table-fixed border-separate border-spacing-0 text-control" style={{ width: tableWidth }}>
           <TableHead columns={result.columns} numeric={numeric} rowRef={headRef} sorting={sorting} />
           <tbody>

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Widget } from '../../api/types';
-import { orderWidgets, spanClass } from './grid';
+import { boardClass, orderWidgets, rowSpanClass, spanClass } from './grid';
 
 function widget(id: number, position: number): Widget {
   return {
@@ -47,5 +47,26 @@ describe('spanClass', () => {
   it('clamps a width outside 1..4', () => {
     expect(spanClass(0, 'table')).toBe('col-span-1 max-phone:col-span-2');
     expect(spanClass(9, 'table')).toBe('col-span-4 max-phone:col-span-2');
+  });
+});
+
+describe('rowSpanClass', () => {
+  it('spans as many rows as the height', () => {
+    expect([1, 2, 3].map(rowSpanClass)).toEqual(['row-span-1', 'row-span-2', 'row-span-3']);
+  });
+
+  it('clamps a height outside 1..3', () => {
+    expect(rowSpanClass(0)).toBe('row-span-1');
+    expect(rowSpanClass(7)).toBe('row-span-3');
+    expect(rowSpanClass(2.9)).toBe('row-span-2');
+  });
+});
+
+describe('boardClass', () => {
+  it('draws seams for a seamed board and gaps for a spaced one', () => {
+    expect(boardClass('seamed')).toContain('gap-px');
+    expect(boardClass('seamed')).toContain('border-seam');
+    expect(boardClass('spaced')).toContain('gap-3');
+    expect(boardClass('spaced')).not.toContain('border');
   });
 });

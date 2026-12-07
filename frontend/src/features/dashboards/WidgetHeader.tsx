@@ -19,13 +19,16 @@ interface WidgetHeaderProps {
   selected: boolean;
 }
 
-/** When the card's result arrived, as hh:mm:ss. */
-export function Freshness({ run }: { run: UseQueryResult<QueryResult> }) {
+/**
+ * When the card's result arrived, as hh:mm:ss. In a header it gives way to
+ * the title when the cell is narrow, so the title is never squeezed out.
+ */
+export function Freshness({ run, inHeader = false }: { run: UseQueryResult<QueryResult>; inHeader?: boolean }) {
   if (!run.isSuccess) {
     return null;
   }
   return (
-    <span className="text-label whitespace-nowrap text-muted max-phone:hidden">
+    <span className={`text-label whitespace-nowrap text-muted max-phone:hidden ${inHeader ? '@max-[340px]:hidden' : ''}`}>
       {t('widget.last_run')}{' '}
       <time dateTime={new Date(run.dataUpdatedAt).toISOString()} dir="ltr" className="font-mono text-mono-small">
         {formatRunTime(run.dataUpdatedAt)}
@@ -87,7 +90,7 @@ export function WidgetHeader({ title, headingId, ...tools }: WidgetHeaderProps) 
           {t('widget.truncated')}
         </span>
       )}
-      {!tools.compact && <Freshness run={tools.run} />}
+      {!tools.compact && <Freshness run={tools.run} inHeader />}
       <Tools {...tools} />
     </header>
   );

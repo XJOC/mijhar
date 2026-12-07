@@ -15,11 +15,9 @@ export interface CardActions {
   onShowSql?: (() => void) | undefined;
 }
 
-// Non-KPI cells keep this height in the first three states, so the board does not jump.
-const STATE_BOX = 'flex min-h-72.5 flex-col justify-center';
-
+// Rows have a fixed height, so a state fills its card and sits in the middle of it.
 function stateBox(kind: ChartType): string {
-  return kind === 'kpi' ? 'flex flex-col' : STATE_BOX;
+  return kind === 'kpi' ? 'flex flex-col' : 'flex flex-1 flex-col justify-center';
 }
 
 const BAR_WIDTHS = ['76%', '55%', '30%', '25%', '23%'];

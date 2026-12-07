@@ -222,7 +222,7 @@
   "widgets.title": "البطاقات",
   "widgets.empty": "لا توجد بطاقات في هذه اللوحة بعد",
   "widgets.add": "إضافة بطاقة",
-  "widgets.width": "العرض من 4 أعمدة",
+  "widgets.width": "العرض",
   "widgets.move_up": "نقل لأعلى",
   "widgets.move_down": "نقل لأسفل",
   "widgets.delete_question": "حذف البطاقة نهائياً؟",
@@ -330,5 +330,14 @@
   "inspector.delete": "حذف البطاقة",
   "inspector.delete_note": "يطلب تأكيداً، ولا يمس قاعدة البيانات.",
   "inspector.pick": "اختر بطاقة لترى استعلامها ونتيجتها.",
-  "inspector.truncated": "مقطوعة"
+  "inspector.truncated": "مقطوعة",
+  "layout.title": "شكل البطاقات",
+  "layout.label": "شكل البطاقات في اللوحة",
+  "layout.hint": "متلاصقة: خط رفيع بين البطاقات. منفصلة: مسافة وإطار لكل بطاقة.",
+  "layout.seamed": "متلاصقة",
+  "layout.spaced": "منفصلة",
+  "widgets.height": "الارتفاع",
+  "widgets.height_small": "صغير",
+  "widgets.height_medium": "متوسط",
+  "widgets.height_large": "كبير"
 }

@@ -2,6 +2,7 @@ import { Link } from 'react-router';
 
 import { apiSend } from '../../api/client';
 import type { DashboardView, Widget } from '../../api/types';
+import { buttonClass } from '../../components/Button';
 import { RequestError } from '../../components/form';
 import { t } from '../../i18n';
 import { AdminSection } from '../admin/AdminPage';
@@ -44,7 +45,7 @@ export function WidgetsSection({ dashboard }: { dashboard: DashboardView }) {
       <RequestError error={save.error} />
       <Link
         to={`/admin/dashboards/${String(dashboard.id)}/widgets/new`}
-        className="self-start rounded-sm border border-accent bg-accent px-3 py-1 text-control text-on-accent"
+        className={`${buttonClass('primary')} self-start no-underline`}
       >
         {t('widgets.add')}
       </Link>

@@ -1,5 +1,4 @@
 import type { QueryKey } from '@tanstack/react-query';
-import { useId } from 'react';
 import { Link } from 'react-router';
 
 import { apiSend } from '../../api/client';
@@ -7,11 +6,12 @@ import type { Widget } from '../../api/types';
 import { Button } from '../../components/Button';
 import { Icon } from '../../components/icons';
 import { ConfirmAction } from '../../components/ConfirmAction';
-import { inputClass } from '../../components/form';
 import { t } from '../../i18n';
 import { useAdminMutation } from '../admin/adminQueries';
 import { CHART_TYPE_LABEL } from './chartTypes';
-import { toWidgetUpdate, WIDTHS, type WidgetChange } from './widgetList';
+import { HEIGHT_LABEL } from './layoutInput';
+import { SizeSelect } from './SizeSelect';
+import { HEIGHTS, toWidgetUpdate, WIDTHS, type WidgetChange } from './widgetList';
 
 interface WidgetRowProps {
   widget: Widget;
@@ -26,7 +26,6 @@ interface WidgetRowProps {
 }
 
 export function WidgetRow({ widget, invalidate, first, last, saving, onSave, onMove }: WidgetRowProps) {
-  const widthId = useId();
   const remove = useAdminMutation(() => apiSend<never>('DELETE', `/admin/widgets/${String(widget.id)}`), invalidate);
 
   return (
@@ -40,24 +39,21 @@ export function WidgetRow({ widget, invalidate, first, last, saving, onSave, onM
         </Link>
         <span className="text-label-small text-muted">{t(CHART_TYPE_LABEL[widget.chart_type])}</span>
       </span>
-      <label htmlFor={widthId} className="text-control">
-        {t('widgets.width')}
-      </label>
-      <div className="w-16">
-        <select
-          id={widthId}
-          value={widget.width}
-          disabled={saving}
-          onChange={(event) => onSave([{ id: widget.id, body: toWidgetUpdate(widget, { width: Number(event.target.value) }) }])}
-          className={`${inputClass} tabular-nums`}
-        >
-          {WIDTHS.map((width) => (
-            <option key={width} value={width}>
-              {width}
-            </option>
-          ))}
-        </select>
-      </div>
+      <SizeSelect
+        label={t('widgets.width')}
+        value={widget.width}
+        options={WIDTHS}
+        disabled={saving}
+        onChange={(width) => onSave([{ id: widget.id, body: toWidgetUpdate(widget, { width }) }])}
+      />
+      <SizeSelect
+        label={t('widgets.height')}
+        value={widget.height}
+        options={HEIGHTS}
+        optionLabel={(height) => t(HEIGHT_LABEL[height] ?? 'widgets.height_medium')}
+        disabled={saving}
+        onChange={(height) => onSave([{ id: widget.id, body: toWidgetUpdate(widget, { height }) }])}
+      />
       <Button aria-label={t('widgets.move_up')} title={t('widgets.move_up')} disabled={first || saving} onClick={() => onMove(-1)}>
         <Icon name="arrowUp" />
       </Button>

@@ -12,7 +12,7 @@ import { DashboardHeader } from './DashboardHeader';
 import { FilterBar } from './FilterBar';
 import { PagePadding } from './PagePadding';
 import { readFilterValues, writeFilterValues } from './filters';
-import { BOARD_CLASS, orderWidgets } from './grid';
+import { boardClass, orderWidgets } from './grid';
 import { Inspector } from './inspector/Inspector';
 import { useDashboard } from './useDashboard';
 import { WidgetCard } from './WidgetCard';
@@ -59,7 +59,7 @@ function DashboardContent({ dashboard }: { dashboard: DashboardView }) {
         {widgets.length === 0 ? (
           <EmptyState message={t('dashboard.no_widgets')} />
         ) : (
-          <div className={`${BOARD_CLASS} gap-px overflow-hidden rounded-md border border-seam bg-panel`}>
+          <div className={boardClass(dashboard.layout)}>
             {widgets.map((widget) => {
               const select = () => setPicked(widget.id);
               const showSql = () => {
@@ -70,6 +70,7 @@ function DashboardContent({ dashboard }: { dashboard: DashboardView }) {
                 <WidgetCard
                   key={widget.id}
                   widget={widget}
+                  layout={dashboard.layout}
                   filters={applied}
                   actions={{ onClearFilters, onShowSql: canInspect ? showSql : undefined }}
                   selected={selected?.id === widget.id}

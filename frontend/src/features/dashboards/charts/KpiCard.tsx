@@ -50,7 +50,8 @@ export function KpiCard({ result }: KpiCardProps) {
     <div className="flex flex-col">
       <span
         dir="ltr"
-        className={`mt-1 self-start font-mono text-figure-kpi font-medium max-phone:text-figure-kpi-phone ${value === null ? 'text-muted' : ''}`}
+        // A narrow cell takes the phone size, so a long figure is not cut at its start.
+        className={`mt-1 self-start font-mono text-figure-kpi font-medium @max-[240px]:text-figure-kpi-phone max-phone:text-figure-kpi-phone ${value === null ? 'text-muted' : ''}`}
       >
         {formatCell(value)}
       </span>
