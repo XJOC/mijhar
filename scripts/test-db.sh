@@ -71,8 +71,10 @@ GRANT SELECT ON mijhar_test.* TO 'reader'@'%';
 SQL
 }
 
-seed | "${COMPOSE[@]}" exec -T mysql mysql -uroot -proot mijhar_test
-seed | "${COMPOSE[@]}" exec -T mariadb mariadb -uroot -proot mijhar_test
+# The client in the image would read the Arabic text as latin1 otherwise.
+CLIENT_ARGS=(-uroot -proot --default-character-set=utf8mb4 mijhar_test)
+seed | "${COMPOSE[@]}" exec -T mysql mysql "${CLIENT_ARGS[@]}"
+seed | "${COMPOSE[@]}" exec -T mariadb mariadb "${CLIENT_ARGS[@]}"
 
 run_tests() {
   echo "test-db: $1"
