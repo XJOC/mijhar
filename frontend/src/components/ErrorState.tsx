@@ -44,13 +44,16 @@ export function NotFound({ message }: { message: string }) {
 }
 
 export function ErrorState({ error, onRetry }: ErrorStateProps) {
+  const missing = error instanceof ApiError && error.status === 404;
+  // The shared `not_found` text asks for a refresh, which here would get the same answer.
+  const message = missing && error.code === 'not_found' ? t('state.not_found') : errorMessage(error);
   return (
     <div role="alert" className="flex flex-col gap-3 py-4">
       <p className="text-control text-ink-2 text-pretty">
-        {errorMessage(error)}
+        {message}
         <ErrorCode error={error} />
       </p>
-      {error instanceof ApiError && error.status === 404 && <HomeLink />}
+      {missing && <HomeLink />}
       {canRetry(error) && (
         <div>
           <Button onClick={onRetry}>{t('action.retry')}</Button>

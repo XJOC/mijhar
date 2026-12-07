@@ -281,6 +281,7 @@
   "explorer.back": "رجوع إلى الجدول السابق",
   "explorer.export_csv": "تصدير CSV",
   "explorer.exporting": "جارٍ التصدير",
+  "state.not_found": "العنصر غير موجود، ربما حُذف.",
   "state.error_code": "رمز الخطأ:",
   "unit.thousand": "ألف",
   "unit.million": "مليون",

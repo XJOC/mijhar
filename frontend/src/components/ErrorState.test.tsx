@@ -16,7 +16,8 @@ function render(error: unknown): string {
 
 test('a missing thing links back home in place of a retry that cannot help', () => {
   const html = render(new ApiError(404, 'not_found'));
-  expect(html).toContain(t('errors.not_found'));
+  expect(html).toContain(t('state.not_found'));
+  expect(html).not.toContain(t('errors.not_found'));
   expect(html).toContain('href="/"');
   expect(html).toContain(t('action.home'));
   expect(html).not.toContain(t('action.retry'));

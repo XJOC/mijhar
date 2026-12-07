@@ -1,14 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
-  <!-- The header's mark (BrandGlyph) in the tokens' light and dark ink and accent. -->
-  <style>
-    .ink { stroke: #15181d; }
-    .pupil { fill: #0e7799; }
-    @media (prefers-color-scheme: dark) {
-      .ink { stroke: #e8eaed; }
-      .pupil { fill: #4cb5d5; }
-    }
-  </style>
-  <circle class="ink" cx="10.5" cy="10.5" r="6.5" fill="none" stroke-width="2.2" />
-  <circle class="pupil" cx="10.5" cy="10.5" r="2.2" />
-  <path class="ink" d="M15.5 15.5 21 21" stroke-width="2.2" stroke-linecap="round" />
+  <!-- The header's mark (BrandGlyph) in the dark theme's ink and accent on a
+       dark panel tile, so it reads on a light or a dark tab strip alike. -->
+  <rect width="24" height="24" rx="5" fill="#16191e" />
+  <circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="#e8eaed" stroke-width="2.2" />
+  <circle cx="10.5" cy="10.5" r="2.2" fill="#4cb5d5" />
+  <path d="M15.5 15.5 21 21" stroke="#e8eaed" stroke-width="2.2" stroke-linecap="round" />
 </svg>

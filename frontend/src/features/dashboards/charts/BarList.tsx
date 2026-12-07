@@ -26,9 +26,10 @@ export function BarList({ data, stamp }: BarListProps) {
   const decimals = data.series[0]?.decimals ?? null;
   const largest = Math.max(0, ...values.map((value) => value ?? 0));
   const total = values.reduce<number>((sum, value) => sum + (value ?? 0), 0);
+  // The rows scroll and the footer stays: in a short cell the total and its time remain in view.
   return (
-    <div className="flex flex-col">
-      <ul className="grid grid-cols-[minmax(56px,max-content)_minmax(0,1fr)] items-center gap-x-2.5 gap-y-2.75 pt-1 text-control">
+    <div className="flex min-h-0 flex-1 flex-col">
+      <ul className="grid min-h-0 grid-cols-[minmax(56px,max-content)_minmax(0,1fr)] items-center gap-x-2.5 gap-y-2.75 overflow-y-auto pt-1 text-control">
         {data.labels.map((label, index) => {
           const value = values[index] ?? null;
           const width = value === null || largest === 0 ? 0 : (Math.max(value, 0) / largest) * LONGEST_BAR;
@@ -51,7 +52,7 @@ export function BarList({ data, stamp }: BarListProps) {
           );
         })}
       </ul>
-      <div className="mt-3.5 flex flex-wrap items-baseline justify-between gap-x-3 border-t border-seam pt-2.5 text-label text-muted">
+      <div className="mt-3.5 flex shrink-0 flex-wrap items-baseline justify-between gap-x-3 border-t border-seam pt-2.5 text-label text-muted">
         <p>
           {t('chart.total')} <span dir="ltr" className="font-mono text-figure">
             <Figure value={total} money={money} decimals={decimals} />
