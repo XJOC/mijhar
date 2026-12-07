@@ -5,7 +5,7 @@ import { RiyalSymbol } from '../../../components/Riyal';
 import { BarList } from './BarList';
 import { drawsBarList } from './barLayout';
 import { ChartCanvas } from './ChartCanvas';
-import { chartConfig } from './chartConfig';
+import { chartConfig, chartRoom } from './chartConfig';
 import { toChartData, type ChartData, type PlotType } from './chartData';
 import { ChartLegend } from './ChartLegend';
 import { ChartProblemView } from './ChartProblemView';
@@ -20,6 +20,8 @@ interface ResultChartProps {
   type: PlotType;
   /** The widget title, read by screen readers. */
   label: string;
+  /** The card's height in board rows: one row leaves no room for the legend. */
+  rows: number;
   /** When the result arrived; a bar list carries it in its footer. */
   stamp?: ReactNode;
 }
@@ -35,7 +37,7 @@ function axisInRiyals(data: ChartData, type: PlotType): boolean {
  * Bar list): a label, a bar and the exact value per row, which a canvas cannot
  * match for reading. Dates and long series stay columns (see barLayout).
  */
-export function ResultChart({ result, visual, type, label, stamp }: ResultChartProps) {
+export function ResultChart({ result, visual, type, label, rows, stamp }: ResultChartProps) {
   const look = useChartLook();
   const [tip, setTip] = useState<ChartTip | null>(null);
   // Chart.js reports on every pointer move; an unchanged tooltip keeps its render.
@@ -45,8 +47,8 @@ export function ResultChart({ result, visual, type, label, stamp }: ResultChartP
     if (!data.ok) {
       return data;
     }
-    return { ok: true as const, data: data.data, config: chartConfig(data.data, type, look.theme, look.dir, onTip) };
-  }, [result, visual, type, look, onTip]);
+    return { ok: true as const, data: data.data, config: chartConfig(data.data, type, look.theme, look.dir, onTip, rows) };
+  }, [result, visual, type, look, onTip, rows]);
 
   if (!built.ok) {
     return <ChartProblemView problem={built.problem} />;
@@ -57,22 +59,26 @@ export function ResultChart({ result, visual, type, label, stamp }: ResultChartP
   const { data } = built;
   const pie = type === 'pie';
   const colors = plotColors(look.theme, data, type);
+  const { legend } = chartRoom(rows);
+  const riyals = axisInRiyals(data, type);
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
-      {!pie && (
+      {!pie && (legend || riyals) && (
         <div className="flex items-end justify-between gap-3">
-          <ChartLegend names={data.series.map((series) => series.name)} colors={colors} />
-          {/* Above the y axis, which sits at the plot's left in either direction. */}
-          {axisInRiyals(data, type) && (
+          {legend && <ChartLegend names={data.series.map((series) => series.name)} colors={colors} />}
+          {/* Above the y axis, which sits at the plot's left in either direction. The
+              unit stays in a short card: without it the values cannot be read. */}
+          {riyals && (
             <span className="ms-auto text-label text-muted">
               <RiyalSymbol />
             </span>
           )}
         </div>
       )}
-      {/* Chart.js sizes the canvas to its parent, which needs its own height. Keyed by
-          theme because its plugins keep the colors they were made with. */}
-      <div dir="ltr" className="relative min-h-30 w-full flex-1" onPointerLeave={() => setTip(null)}>
+      {/* Chart.js sizes the canvas to its parent, which needs its own height. A card
+          one row tall gives it what is left, so nothing is cut. Keyed by theme because
+          its plugins keep the colors they were made with. */}
+      <div dir="ltr" className={`relative w-full flex-1 ${legend ? 'min-h-30' : 'min-h-0'}`} onPointerLeave={() => setTip(null)}>
         <ChartCanvas key={look.mode} config={built.config} label={label} />
         {tip !== null && <ChartTooltip tip={tip} data={data} colors={colors} pie={pie} dir={look.dir} />}
       </div>

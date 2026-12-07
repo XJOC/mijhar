@@ -28,9 +28,23 @@ type AxisType = 'line' | 'bar';
 // Area fill is the series color at 20% opacity, as #rrggbbaa.
 const AREA_ALPHA = '33';
 
-// Chart.js's default of 11 puts a label on every gridline of a narrow range
-// (148 to 158 thousand); six still lands on round steps (DESIGN.md, Chart axes).
-const MAX_VALUE_LABELS = 6;
+/** What a chart draws besides its plot in a card of a given height. */
+export interface ChartRoom {
+  /** The series names above the plot, or below a pie. */
+  legend: boolean;
+  /** The most labels on the value axis. */
+  valueLabels: number;
+}
+
+/**
+ * Chart.js's default of 11 puts a label on every gridline of a narrow range
+ * (148 to 158 thousand); six still lands on round steps. A card one row tall
+ * (`rows`, its height in board rows) has room for the plot and its x labels
+ * only, so it drops the legend and keeps three (DESIGN.md, Chart axes).
+ */
+export function chartRoom(rows: number): ChartRoom {
+  return rows <= 1 ? { legend: false, valueLabels: 3 } : { legend: true, valueLabels: 6 };
+}
 
 // Room between x labels once Chart.js starts skipping them, in pixels.
 const LABEL_GAP = 16;
@@ -173,7 +187,7 @@ function barDataset(series: Series, color: string): ChartDataset<'bar'> {
   };
 }
 
-function axisConfig(data: ChartData, type: PlotType, theme: ChartTheme, onTip: OnTip): ChartConfiguration<AxisType> {
+function axisConfig(data: ChartData, type: PlotType, theme: ChartTheme, onTip: OnTip, room: ChartRoom): ChartConfiguration<AxisType> {
   const font = { family: theme.font, size: theme.fontSize };
   const colors = plotColors(theme, data, type);
   const datasets = data.series.map((series, index): ChartDataset<AxisType> => {
@@ -200,7 +214,7 @@ function axisConfig(data: ChartData, type: PlotType, theme: ChartTheme, onTip: O
           ticks: {
             color: theme.text,
             font,
-            maxTicksLimit: MAX_VALUE_LABELS,
+            maxTicksLimit: room.valueLabels,
             // Chart.js passes every tick, so all labels share the unit of the largest.
             callback: (value, _index, ticks) => formatAxisValue(Number(value), ticks.map((tick) => tick.value)),
           },
@@ -213,7 +227,7 @@ function axisConfig(data: ChartData, type: PlotType, theme: ChartTheme, onTip: O
   };
 }
 
-function pieConfig(data: ChartData, theme: ChartTheme, dir: Direction, onTip: OnTip): ChartConfiguration<'pie'> {
+function pieConfig(data: ChartData, theme: ChartTheme, dir: Direction, onTip: OnTip, room: ChartRoom): ChartConfiguration<'pie'> {
   const series = data.series[0];
   const font = { family: theme.font, size: theme.fontSize };
   return {
@@ -237,6 +251,7 @@ function pieConfig(data: ChartData, theme: ChartTheme, dir: Direction, onTip: On
       locale: NUMBER_LOCALE,
       plugins: {
         legend: {
+          display: room.legend,
           position: 'bottom',
           rtl: dir === 'rtl',
           textDirection: dir,
@@ -251,9 +266,11 @@ function pieConfig(data: ChartData, theme: ChartTheme, dir: Direction, onTip: On
 export type PlotConfig = ChartConfiguration<AxisType> | ChartConfiguration<'pie'>;
 
 /**
- * The full Chart.js configuration for data already checked by `toChartData`.
- * The tooltip is drawn by the card from what `onTip` receives.
+ * The full Chart.js configuration for data already checked by `toChartData`,
+ * in a card `rows` board rows tall. The tooltip is drawn by the card from what
+ * `onTip` receives.
  */
-export function chartConfig(data: ChartData, type: PlotType, theme: ChartTheme, dir: Direction, onTip: OnTip): PlotConfig {
-  return type === 'pie' ? pieConfig(data, theme, dir, onTip) : axisConfig(data, type, theme, onTip);
+export function chartConfig(data: ChartData, type: PlotType, theme: ChartTheme, dir: Direction, onTip: OnTip, rows: number): PlotConfig {
+  const room = chartRoom(rows);
+  return type === 'pie' ? pieConfig(data, theme, dir, onTip, room) : axisConfig(data, type, theme, onTip, room);
 }

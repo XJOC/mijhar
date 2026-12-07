@@ -7,7 +7,7 @@ import { ResultChart } from './charts/ResultChart';
 
 interface WidgetBodyProps {
   /** What the drawing reads; the editor's preview passes its unsaved card. */
-  widget: Pick<Widget, 'title' | 'chart_type' | 'visual_config'>;
+  widget: Pick<Widget, 'title' | 'chart_type' | 'visual_config' | 'height'>;
   result: QueryResult;
   /** When the result arrived, for a bar list's footer. */
   stamp?: ReactNode;
@@ -27,6 +27,7 @@ export function WidgetBody({ widget, result, stamp }: WidgetBodyProps) {
           visual={widget.visual_config}
           type={widget.chart_type}
           label={widget.title}
+          rows={widget.height}
           stamp={stamp}
         />
       );
