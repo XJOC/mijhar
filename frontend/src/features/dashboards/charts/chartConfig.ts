@@ -19,6 +19,15 @@ type AxisType = 'line' | 'bar';
 // Area fill is the series color at 20% opacity, as #rrggbbaa.
 const AREA_ALPHA = '33';
 
+/**
+ * Past this many points a line's dots merge into a thick band, so only the
+ * line is drawn and the tooltip follows the pointer's position instead.
+ */
+export const MAX_POINTS_WITH_DOTS = 50;
+
+// Room between x labels once Chart.js starts skipping them, in pixels.
+const LINE_LABEL_GAP = 16;
+
 function seriesColor(theme: ChartTheme, index: number): string {
   return theme.series[index % theme.series.length] ?? theme.text;
 }
@@ -63,23 +72,53 @@ function sharedPlugins(theme: ChartTheme, dir: Direction, showLegend: boolean) {
   };
 }
 
+// A line's x axis reads as one run, so its labels are thinned instead of tilted.
+function lineOptions(pointCount: number) {
+  const xTicks = { maxRotation: 0, autoSkipPadding: LINE_LABEL_GAP };
+  if (pointCount <= MAX_POINTS_WITH_DOTS) {
+    return { xTicks, dense: {} };
+  }
+  return {
+    xTicks,
+    dense: { elements: { point: { radius: 0 } }, interaction: { mode: 'index' as const, intersect: false } },
+  };
+}
+
+/**
+ * The first category sits where reading starts: on the right in rtl. The data
+ * is reversed rather than the axis, because Chart.js sizes the room for edge
+ * labels from the first tick's side, and on a reversed axis it left none on
+ * the left, which cut the label there.
+ */
+function inReadingOrder(data: ChartData, dir: Direction): ChartData {
+  if (dir === 'ltr') {
+    return data;
+  }
+  return {
+    labels: [...data.labels].reverse(),
+    series: data.series.map((series) => ({ ...series, values: [...series.values].reverse() })),
+  };
+}
+
 function axisConfig(data: ChartData, type: PlotType, theme: ChartTheme, dir: Direction): ChartConfiguration<AxisType> {
   const ticks = { color: theme.text, font: { family: theme.font } };
   const grid = { color: theme.grid };
+  const line = type === 'bar' ? { xTicks: {}, dense: {} } : lineOptions(data.labels.length);
+  const ordered = inReadingOrder(data, dir);
   return {
     type: type === 'bar' ? 'bar' : 'line',
     data: {
-      labels: data.labels,
-      datasets: data.series.map((series, index) => axisDataset(series, index, type, theme)),
+      labels: ordered.labels,
+      datasets: ordered.series.map((series, index) => axisDataset(series, index, type, theme)),
     },
     options: {
       responsive: true,
       maintainAspectRatio: false,
       locale: NUMBER_LOCALE,
       plugins: sharedPlugins(theme, dir, data.series.length > 1),
+      ...line.dense,
       scales: {
-        // The first category sits where reading starts: on the right in rtl.
-        x: { reverse: dir === 'rtl', ticks, grid },
+        x: { ticks: { ...ticks, ...line.xTicks }, grid },
         // Bars and filled areas are read against zero; a line is read by its shape.
         y: { position: dir === 'rtl' ? 'right' : 'left', beginAtZero: type !== 'line', ticks, grid },
       },
