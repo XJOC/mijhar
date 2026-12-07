@@ -3,11 +3,13 @@ mod health;
 use axum::Router;
 use axum::routing::get;
 
-pub fn router() -> Router {
-    Router::new().nest("/api/v1", api_v1())
+use crate::state::AppState;
+
+pub fn router(state: AppState) -> Router {
+    Router::new().nest("/api/v1", api_v1()).with_state(state)
 }
 
-fn api_v1() -> Router {
+fn api_v1() -> Router<AppState> {
     Router::new().route("/health", get(health::health))
 }
 
@@ -18,10 +20,12 @@ mod tests {
     use tower::ServiceExt;
 
     use super::router;
+    use crate::test_support;
 
     async fn status_of(path: &str) -> StatusCode {
+        let (_dir, state) = test_support::state().await.unwrap();
         let request = Request::builder().uri(path).body(Body::empty()).unwrap();
-        router().oneshot(request).await.unwrap().status()
+        router(state).oneshot(request).await.unwrap().status()
     }
 
     #[tokio::test]

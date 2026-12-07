@@ -10,14 +10,19 @@ path = "src/main.rs"
 
 [dependencies]
 axum.workspace = true
+bi-store = { path = "../bi-store" }
+openidconnect.workspace = true
+reqwest.workspace = true
 serde.workspace = true
+serde_json.workspace = true
+sqlx.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
 
 [dev-dependencies]
-serde_json.workspace = true
+tempfile.workspace = true
 tower.workspace = true
 
 [lints]

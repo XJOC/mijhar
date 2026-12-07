@@ -1,12 +1,19 @@
 mod config;
+mod error;
 mod routes;
+mod state;
+#[cfg(test)]
+mod test_support;
 
 use std::net::SocketAddr;
 use std::process::ExitCode;
+use std::sync::Arc;
 
+use bi_store::StoreError;
 use tokio::net::TcpListener;
 
 use crate::config::{Config, ConfigError};
+use crate::state::AppState;
 
 /// Two workers are enough because query load is capped separately. Every extra
 /// thread also gets its own allocator arena on glibc, and arenas stay resident
@@ -20,6 +27,8 @@ const MAX_BLOCKING_THREADS: usize = 4;
 enum StartupError {
     #[error(transparent)]
     Config(#[from] ConfigError),
+    #[error("could not open the database")]
+    Database(#[source] StoreError),
     #[error("could not start the async runtime")]
     Runtime(#[source] std::io::Error),
     #[error("could not listen on {addr}")]
@@ -60,13 +69,26 @@ fn run() -> Result<(), StartupError> {
 }
 
 async fn serve(config: Config) -> Result<(), StartupError> {
+    let pool = bi_store::db::open(&config.database_path)
+        .await
+        .map_err(StartupError::Database)?;
     let addr = config.bind_addr;
+    tracing::info!(
+        public_url = %config.public_url,
+        oidc = config.oidc.is_some(),
+        allowed_email_domains = ?config.allowed_email_domains,
+        "configured"
+    );
+    let state = AppState {
+        pool,
+        config: Arc::new(config),
+    };
     let listener = TcpListener::bind(addr)
         .await
         .map_err(|source| StartupError::Bind { addr, source })?;
     tracing::info!(%addr, "listening");
 
-    axum::serve(listener, routes::router())
+    axum::serve(listener, routes::router(state))
         .with_graceful_shutdown(shutdown_signal())
         .await
         .map_err(StartupError::Serve)
