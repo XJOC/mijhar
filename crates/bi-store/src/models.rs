@@ -3,8 +3,12 @@
 //! Timestamps are UTC, stored as SQLite text (`YYYY-MM-DD HH:MM:SS`) so they
 //! compare correctly against `datetime('now')`.
 
+use serde::{Deserialize, Serialize};
 use sqlx::FromRow;
 use sqlx::types::chrono::NaiveDateTime;
+
+use crate::error::StoreError;
+use crate::json_fields::{self, DashboardFilter, VisualConfig};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type)]
 #[sqlx(rename_all = "lowercase")]
@@ -82,4 +86,162 @@ pub struct FolderPermission {
 pub struct UserPermissions {
     pub projects: Vec<ProjectPermission>,
     pub folders: Vec<FolderPermission>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Dashboard {
+    pub id: i64,
+    pub folder_id: i64,
+    pub title: String,
+    pub description: String,
+    pub filters: Vec<DashboardFilter>,
+    pub created_at: NaiveDateTime,
+    pub updated_at: NaiveDateTime,
+}
+
+/// A `dashboards` row as stored; `filters_json` becomes `Dashboard::filters`.
+#[derive(FromRow)]
+pub(crate) struct DashboardRow {
+    id: i64,
+    folder_id: i64,
+    title: String,
+    description: String,
+    filters_json: String,
+    created_at: NaiveDateTime,
+    updated_at: NaiveDateTime,
+}
+
+impl TryFrom<DashboardRow> for Dashboard {
+    type Error = StoreError;
+
+    fn try_from(row: DashboardRow) -> Result<Self, StoreError> {
+        Ok(Self {
+            id: row.id,
+            folder_id: row.folder_id,
+            title: row.title,
+            description: row.description,
+            filters: json_fields::decode(&row.filters_json)?,
+            created_at: row.created_at,
+            updated_at: row.updated_at,
+        })
+    }
+}
+
+/// What the workspace tree shows of a dashboard.
+#[derive(Debug, Clone, PartialEq, Eq, FromRow)]
+pub struct DashboardSummary {
+    pub id: i64,
+    pub title: String,
+}
+
+/// Matches the `CHECK` on `widgets.chart_type`. Serde names match the API.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type, Serialize, Deserialize)]
+#[sqlx(rename_all = "lowercase")]
+#[serde(rename_all = "lowercase")]
+pub enum ChartType {
+    Kpi,
+    Line,
+    Bar,
+    Area,
+    Pie,
+    Table,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Widget {
+    pub id: i64,
+    pub dashboard_id: i64,
+    pub title: String,
+    pub chart_type: ChartType,
+    /// Stored as written; `bi-engine` checks it before it runs.
+    pub sql_query: String,
+    pub visual_config: VisualConfig,
+    pub position: i64,
+    pub width: i64,
+    pub created_at: NaiveDateTime,
+    pub updated_at: NaiveDateTime,
+}
+
+/// A `widgets` row as stored; `visual_config_json` becomes `Widget::visual_config`.
+#[derive(FromRow)]
+pub(crate) struct WidgetRow {
+    id: i64,
+    dashboard_id: i64,
+    title: String,
+    chart_type: ChartType,
+    sql_query: String,
+    visual_config_json: String,
+    position: i64,
+    width: i64,
+    created_at: NaiveDateTime,
+    updated_at: NaiveDateTime,
+}
+
+impl TryFrom<WidgetRow> for Widget {
+    type Error = StoreError;
+
+    fn try_from(row: WidgetRow) -> Result<Self, StoreError> {
+        Ok(Self {
+            id: row.id,
+            dashboard_id: row.dashboard_id,
+            title: row.title,
+            chart_type: row.chart_type,
+            sql_query: row.sql_query,
+            visual_config: json_fields::decode(&row.visual_config_json)?,
+            position: row.position,
+            width: row.width,
+            created_at: row.created_at,
+            updated_at: row.updated_at,
+        })
+    }
+}
+
+/// A widget with the folder and project it lives in: the folder decides who
+/// may see it, the project which database runs it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WidgetInProject {
+    pub widget: Widget,
+    pub folder_id: i64,
+    pub project_id: i64,
+}
+
+#[derive(FromRow)]
+pub(crate) struct WidgetInProjectRow {
+    #[sqlx(flatten)]
+    widget: WidgetRow,
+    folder_id: i64,
+    project_id: i64,
+}
+
+impl TryFrom<WidgetInProjectRow> for WidgetInProject {
+    type Error = StoreError;
+
+    fn try_from(row: WidgetInProjectRow) -> Result<Self, StoreError> {
+        Ok(Self {
+            widget: row.widget.try_into()?,
+            folder_id: row.folder_id,
+            project_id: row.project_id,
+        })
+    }
+}
+
+/// Matches the `CHECK` on `query_logs.source`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type)]
+#[sqlx(rename_all = "lowercase")]
+pub enum QuerySource {
+    Dashboard,
+    Explorer,
+    Editor,
+    Export,
+}
+
+/// Matches the `CHECK` on `query_logs.status`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type)]
+#[sqlx(rename_all = "lowercase")]
+pub enum QueryStatus {
+    Ok,
+    Error,
+    Timeout,
+    Blocked,
+    Truncated,
 }

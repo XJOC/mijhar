@@ -1,0 +1,164 @@
+mod common;
+
+use bi_store::StoreError;
+use bi_store::json_fields::{DashboardFilter, FilterKind};
+use bi_store::repos::dashboards::{self, DashboardInput};
+use sqlx::SqlitePool;
+
+fn filter(name: &str, kind: FilterKind) -> DashboardFilter {
+    DashboardFilter {
+        name: name.to_owned(),
+        label: format!("Label {name}"),
+        kind,
+        multiple: kind == FilterKind::Text,
+        allowed_values: vec!["a".to_owned(), "b".to_owned()],
+    }
+}
+
+fn input(title: &str, filters: Vec<DashboardFilter>) -> DashboardInput {
+    DashboardInput {
+        title: title.to_owned(),
+        description: String::new(),
+        filters,
+    }
+}
+
+async fn folder_id(pool: &SqlitePool) -> common::TestResult<i64> {
+    let project = common::project(pool, "sales").await?;
+    Ok(common::folder(pool, project.id, "F").await?.id)
+}
+
+#[tokio::test]
+async fn filters_round_trip() {
+    let (_dir, pool) = common::fresh_db().await.unwrap();
+    let folder = folder_id(&pool).await.unwrap();
+    let filters = vec![
+        filter("city", FilterKind::Text),
+        filter("total", FilterKind::Number),
+        filter("from", FilterKind::Date),
+    ];
+    let created = dashboards::create(&pool, folder, &input("Sales", filters.clone()))
+        .await
+        .unwrap();
+    assert_eq!(created.folder_id, folder);
+    assert_eq!(created.filters, filters);
+    assert_eq!(dashboards::get(&pool, created.id).await.unwrap(), created);
+
+    let mut changed = input("Sales 2", vec![filter("city", FilterKind::Date)]);
+    changed.description = "monthly".to_owned();
+    let updated = dashboards::update(&pool, created.id, &changed)
+        .await
+        .unwrap();
+    assert_eq!(updated.title, "Sales 2");
+    assert_eq!(updated.description, "monthly");
+    assert_eq!(updated.filters, changed.filters);
+    assert_eq!(dashboards::get(&pool, created.id).await.unwrap(), updated);
+}
+
+#[tokio::test]
+async fn unknown_field_in_stored_json_is_an_error() {
+    let (_dir, pool) = common::fresh_db().await.unwrap();
+    let folder = folder_id(&pool).await.unwrap();
+    let created = dashboards::create(&pool, folder, &input("D", vec![]))
+        .await
+        .unwrap();
+    sqlx::query("UPDATE dashboards SET filters_json = ? WHERE id = ?")
+        .bind(
+            r#"[{"name":"city","label":"City","kind":"text","multiple":false,
+                "allowed_values":[],"color":"red"}]"#,
+        )
+        .bind(created.id)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    let err = dashboards::get(&pool, created.id).await.unwrap_err();
+    assert!(matches!(err, StoreError::Database(sqlx::Error::Decode(_))));
+    assert_eq!(err.code(), "internal");
+}
+
+#[tokio::test]
+async fn duplicate_filter_name_is_rejected() {
+    let (_dir, pool) = common::fresh_db().await.unwrap();
+    let folder = folder_id(&pool).await.unwrap();
+    let twice = vec![
+        filter("city", FilterKind::Text),
+        filter("city", FilterKind::Date),
+    ];
+
+    let err = dashboards::create(&pool, folder, &input("D", twice.clone()))
+        .await
+        .unwrap_err();
+    assert!(matches!(err, StoreError::Conflict));
+    assert_eq!(err.code(), "conflict");
+    assert!(dashboards::list(&pool, folder).await.unwrap().is_empty());
+
+    let created = dashboards::create(&pool, folder, &input("D", vec![]))
+        .await
+        .unwrap();
+    let err = dashboards::update(&pool, created.id, &input("D", twice))
+        .await
+        .unwrap_err();
+    assert!(matches!(err, StoreError::Conflict));
+}
+
+#[tokio::test]
+async fn missing_folder_or_dashboard_is_not_found() {
+    let (_dir, pool) = common::fresh_db().await.unwrap();
+    let err = dashboards::create(&pool, 999, &input("D", vec![]))
+        .await
+        .unwrap_err();
+    assert!(matches!(err, StoreError::NotFound));
+    assert_eq!(err.code(), "not_found");
+
+    let missing = dashboards::get(&pool, 999).await;
+    assert!(matches!(missing, Err(StoreError::NotFound)));
+    let missing = dashboards::update(&pool, 999, &input("D", vec![])).await;
+    assert!(matches!(missing, Err(StoreError::NotFound)));
+    let missing = dashboards::delete(&pool, 999).await;
+    assert!(matches!(missing, Err(StoreError::NotFound)));
+}
+
+#[tokio::test]
+async fn list_returns_summaries_by_title() {
+    let (_dir, pool) = common::fresh_db().await.unwrap();
+    let folder = folder_id(&pool).await.unwrap();
+    let b = dashboards::create(&pool, folder, &input("B", vec![]))
+        .await
+        .unwrap();
+    let a = dashboards::create(&pool, folder, &input("A", vec![]))
+        .await
+        .unwrap();
+
+    let list = dashboards::list(&pool, folder).await.unwrap();
+    let ids: Vec<i64> = list.iter().map(|d| d.id).collect();
+    assert_eq!(ids, [a.id, b.id]);
+    assert_eq!(list[0].title, "A");
+    assert!(dashboards::list(&pool, 999).await.unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn deleting_a_dashboard_deletes_its_widgets() {
+    let (_dir, pool) = common::fresh_db().await.unwrap();
+    let folder = folder_id(&pool).await.unwrap();
+    let created = dashboards::create(&pool, folder, &input("D", vec![]))
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO widgets (dashboard_id, title, chart_type, sql_query) \
+         VALUES (?, 'w', 'kpi', 'SELECT 1')",
+    )
+    .bind(created.id)
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    dashboards::delete(&pool, created.id).await.unwrap();
+    let widgets: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM widgets")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(widgets, 0);
+    let again = dashboards::get(&pool, created.id).await;
+    assert!(matches!(again, Err(StoreError::NotFound)));
+}

@@ -1,0 +1,199 @@
+//! Sign-in, sessions and the `Origin` check.
+
+mod cookie;
+#[cfg(feature = "dev-login")]
+mod dev_login;
+mod identity;
+mod oidc;
+mod origin;
+mod session;
+
+use axum::extract::State;
+use axum::http::StatusCode;
+use axum::routing::{get, post};
+use axum::{Json, Router};
+use axum_extra::extract::cookie::CookieJar;
+use bi_store::models::Role;
+use serde::Serialize;
+
+pub use origin::require_same_origin;
+pub use session::CurrentUser;
+
+use crate::error::AppError;
+use crate::state::AppState;
+
+pub fn router() -> Router<AppState> {
+    let router = Router::new()
+        .route("/oidc/start", get(oidc::start))
+        .route("/oidc/callback", get(oidc::callback))
+        .route("/me", get(me))
+        .route("/logout", post(logout));
+    #[cfg(feature = "dev-login")]
+    let router = router.route("/dev-login", get(dev_login::dev_login));
+    router
+}
+
+/// `GET /auth/me`, as fixed in section 8 of the plan.
+#[derive(Debug, Serialize)]
+struct MeResponse {
+    id: i64,
+    email: String,
+    name: String,
+    role: &'static str,
+}
+
+async fn me(CurrentUser(user): CurrentUser) -> Json<MeResponse> {
+    Json(MeResponse {
+        id: user.id,
+        email: user.email,
+        name: user.name,
+        role: role_name(user.role),
+    })
+}
+
+async fn logout(
+    State(state): State<AppState>,
+    jar: CookieJar,
+) -> Result<(CookieJar, StatusCode), AppError> {
+    let jar = session::end(&state.pool, jar).await?;
+    Ok((jar, StatusCode::NO_CONTENT))
+}
+
+fn role_name(role: Role) -> &'static str {
+    match role {
+        Role::Admin => "admin",
+        Role::Viewer => "viewer",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use axum::body::Body;
+    use axum::http::{Method, Request, StatusCode, header};
+    use bi_store::models::Role;
+    use bi_store::repos::sessions;
+
+    use crate::test_support::{self, PUBLIC_URL, send, signed_in};
+
+    fn me_request(cookie: Option<&str>) -> Request<Body> {
+        let mut request = Request::builder().uri("/api/v1/auth/me");
+        if let Some(cookie) = cookie {
+            request = request.header(header::COOKIE, cookie);
+        }
+        request.body(Body::empty()).unwrap()
+    }
+
+    fn logout_request(origin: Option<&str>, cookie: &str) -> Request<Body> {
+        let mut request = Request::builder()
+            .method(Method::POST)
+            .uri("/api/v1/auth/logout")
+            .header(header::COOKIE, cookie);
+        if let Some(origin) = origin {
+            request = request.header(header::ORIGIN, origin);
+        }
+        request.body(Body::empty()).unwrap()
+    }
+
+    fn unauthenticated() -> serde_json::Value {
+        serde_json::json!({ "code": "unauthenticated" })
+    }
+
+    #[tokio::test]
+    async fn me_without_a_cookie_is_unauthenticated() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        let sent = send(&state, me_request(None)).await.unwrap();
+        assert_eq!(sent.status, StatusCode::UNAUTHORIZED);
+        assert_eq!(sent.body, unauthenticated());
+    }
+
+    #[tokio::test]
+    async fn me_with_an_unknown_session_is_unauthenticated() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        let sent = send(&state, me_request(Some("mijhar_session=nope")))
+            .await
+            .unwrap();
+        assert_eq!(sent.status, StatusCode::UNAUTHORIZED);
+    }
+
+    #[tokio::test]
+    async fn me_with_an_expired_session_is_unauthenticated() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        let (_user, cookie) = signed_in(&state.pool, "a@x.com", Role::Viewer, -60)
+            .await
+            .unwrap();
+        let sent = send(&state, me_request(Some(&cookie))).await.unwrap();
+        assert_eq!(sent.status, StatusCode::UNAUTHORIZED);
+        assert_eq!(sent.body, unauthenticated());
+    }
+
+    #[tokio::test]
+    async fn me_matches_the_contract_shape() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        let (user, cookie) = signed_in(&state.pool, "Omar@X.com", Role::Admin, 3600)
+            .await
+            .unwrap();
+        let sent = send(&state, me_request(Some(&cookie))).await.unwrap();
+        assert_eq!(sent.status, StatusCode::OK);
+        assert_eq!(
+            sent.body,
+            serde_json::json!({
+                "id": user.id,
+                "email": "omar@x.com",
+                "name": "Test",
+                "role": "admin"
+            })
+        );
+    }
+
+    #[tokio::test]
+    async fn post_without_origin_is_forbidden() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        let (_user, cookie) = signed_in(&state.pool, "a@x.com", Role::Viewer, 3600)
+            .await
+            .unwrap();
+        let sent = send(&state, logout_request(None, &cookie)).await.unwrap();
+        assert_eq!(sent.status, StatusCode::FORBIDDEN);
+        assert_eq!(sent.body, serde_json::json!({ "code": "forbidden" }));
+        assert!(
+            sessions::find_active(&state.pool, "test-session-1")
+                .await
+                .unwrap()
+                .is_some()
+        );
+    }
+
+    #[tokio::test]
+    async fn post_with_a_foreign_origin_is_forbidden() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        let (_user, cookie) = signed_in(&state.pool, "a@x.com", Role::Viewer, 3600)
+            .await
+            .unwrap();
+        for origin in ["https://evil.example.com", "http://bi.example.com", "null"] {
+            let sent = send(&state, logout_request(Some(origin), &cookie))
+                .await
+                .unwrap();
+            assert_eq!(sent.status, StatusCode::FORBIDDEN, "{origin}");
+        }
+    }
+
+    #[tokio::test]
+    async fn logout_ends_the_session_and_clears_the_cookie() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        let (_user, cookie) = signed_in(&state.pool, "a@x.com", Role::Viewer, 3600)
+            .await
+            .unwrap();
+        let sent = send(&state, logout_request(Some(PUBLIC_URL), &cookie))
+            .await
+            .unwrap();
+        assert_eq!(sent.status, StatusCode::NO_CONTENT);
+        assert!(
+            sent.set_cookies
+                .iter()
+                .any(|c| c.starts_with("mijhar_session=;") && c.contains("Max-Age=0")),
+            "{:?}",
+            sent.set_cookies
+        );
+        let after = send(&state, me_request(Some(&cookie))).await.unwrap();
+        assert_eq!(after.status, StatusCode::UNAUTHORIZED);
+    }
+}

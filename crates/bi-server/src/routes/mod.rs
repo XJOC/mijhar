@@ -1,14 +1,26 @@
 mod health;
 
 use axum::Router;
+use axum::middleware;
 use axum::routing::get;
 
-pub fn router() -> Router {
-    Router::new().nest("/api/v1", api_v1())
+use crate::auth;
+use crate::state::AppState;
+
+pub fn router(state: AppState) -> Router {
+    Router::new()
+        .nest("/api/v1", api_v1(&state))
+        .with_state(state)
 }
 
-fn api_v1() -> Router {
-    Router::new().route("/health", get(health::health))
+fn api_v1(state: &AppState) -> Router<AppState> {
+    Router::new()
+        .route("/health", get(health::health))
+        .nest("/auth", auth::router())
+        .layer(middleware::from_fn_with_state(
+            state.clone(),
+            auth::require_same_origin,
+        ))
 }
 
 #[cfg(test)]
@@ -18,10 +30,12 @@ mod tests {
     use tower::ServiceExt;
 
     use super::router;
+    use crate::test_support;
 
     async fn status_of(path: &str) -> StatusCode {
+        let (_dir, state) = test_support::state().await.unwrap();
         let request = Request::builder().uri(path).body(Body::empty()).unwrap();
-        router().oneshot(request).await.unwrap().status()
+        router(state).oneshot(request).await.unwrap().status()
     }
 
     #[tokio::test]

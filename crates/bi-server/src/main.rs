@@ -1,12 +1,25 @@
+mod auth;
+mod cleanup;
+mod cli;
 mod config;
+mod error;
+mod rbac;
 mod routes;
+mod state;
+#[cfg(test)]
+mod test_support;
 
 use std::net::SocketAddr;
 use std::process::ExitCode;
+use std::sync::Arc;
 
+use bi_store::StoreError;
+use clap::Parser;
 use tokio::net::TcpListener;
 
+use crate::cli::{Cli, Command, CreateAdminError};
 use crate::config::{Config, ConfigError};
+use crate::state::AppState;
 
 /// Two workers are enough because query load is capped separately. Every extra
 /// thread also gets its own allocator arena on glibc, and arenas stay resident
@@ -20,6 +33,8 @@ const MAX_BLOCKING_THREADS: usize = 4;
 enum StartupError {
     #[error(transparent)]
     Config(#[from] ConfigError),
+    #[error("could not open the database")]
+    Database(#[source] StoreError),
     #[error("could not start the async runtime")]
     Runtime(#[source] std::io::Error),
     #[error("could not listen on {addr}")]
@@ -30,6 +45,8 @@ enum StartupError {
     },
     #[error("server stopped unexpectedly")]
     Serve(#[source] std::io::Error),
+    #[error(transparent)]
+    CreateAdmin(#[from] CreateAdminError),
 }
 
 fn main() -> ExitCode {
@@ -41,13 +58,14 @@ fn main() -> ExitCode {
         Ok(()) => ExitCode::SUCCESS,
         Err(err) => {
             let source = std::error::Error::source(&err).map(ToString::to_string);
-            tracing::error!(error = %err, source, "startup failed");
+            tracing::error!(error = %err, source, "mijhar failed");
             ExitCode::FAILURE
         }
     }
 }
 
 fn run() -> Result<(), StartupError> {
+    let cli = Cli::parse();
     let config = Config::from_env()?;
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(WORKER_THREADS)
@@ -56,17 +74,41 @@ fn run() -> Result<(), StartupError> {
         .enable_time()
         .build()
         .map_err(StartupError::Runtime)?;
-    runtime.block_on(serve(config))
+    match cli.command {
+        None => runtime.block_on(serve(config)),
+        Some(Command::CreateAdmin { email }) => runtime.block_on(async {
+            let pool = open_database(&config).await?;
+            Ok(cli::create_admin(&pool, &email).await?)
+        }),
+    }
+}
+
+async fn open_database(config: &Config) -> Result<sqlx::SqlitePool, StartupError> {
+    bi_store::db::open(&config.database_path)
+        .await
+        .map_err(StartupError::Database)
 }
 
 async fn serve(config: Config) -> Result<(), StartupError> {
+    let pool = open_database(&config).await?;
+    cleanup::spawn(pool.clone());
     let addr = config.bind_addr;
+    tracing::info!(
+        public_url = %config.public_url,
+        oidc = config.oidc.is_some(),
+        allowed_email_domains = ?config.allowed_email_domains,
+        "configured"
+    );
+    let state = AppState {
+        pool,
+        config: Arc::new(config),
+    };
     let listener = TcpListener::bind(addr)
         .await
         .map_err(|source| StartupError::Bind { addr, source })?;
     tracing::info!(%addr, "listening");
 
-    axum::serve(listener, routes::router())
+    axum::serve(listener, routes::router(state))
         .with_graceful_shutdown(shutdown_signal())
         .await
         .map_err(StartupError::Serve)

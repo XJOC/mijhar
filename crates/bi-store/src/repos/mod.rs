@@ -2,8 +2,11 @@
 //! decided by the caller (`rbac.rs` in `bi-server`), not here.
 
 pub mod cleanup;
+pub mod dashboards;
 pub mod folders;
 pub mod permissions;
 pub mod projects;
+pub mod query_logs;
 pub mod sessions;
 pub mod users;
+pub mod widgets;
