@@ -1,0 +1,45 @@
+# Example systemd unit for running mijhar directly on a Linux host.
+#
+#   useradd --system --user-group --no-create-home --shell /usr/sbin/nologin mijhar
+#   install -m 0755 mijhar /usr/local/bin/mijhar
+#   install -m 0640 -o root -g mijhar .env /etc/mijhar/mijhar.env
+#   install -m 0644 mijhar.service /etc/systemd/system/mijhar.service
+#   systemctl daemon-reload && systemctl enable --now mijhar
+#
+# The server listens on 127.0.0.1:8080 (its default) behind a reverse proxy
+# that terminates HTTPS.
+
+[Unit]
+Description=Mijhar BI server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=mijhar
+Group=mijhar
+ExecStart=/usr/local/bin/mijhar
+# Secrets (OIDC client secret, project database URLs) live in this file only,
+# readable by root and the mijhar group.
+EnvironmentFile=/etc/mijhar/mijhar.env
+# Every thread opens its own glibc arena that stays reserved after a peak;
+# two arenas keep that inside the 50 MB budget (PROJECT_PLAN.md 7-12).
+Environment=MALLOC_ARENA_MAX=2
+# Creates /var/lib/mijhar owned by the service user; the SQLite file and its
+# WAL live there.
+StateDirectory=mijhar
+StateDirectoryMode=0750
+WorkingDirectory=/var/lib/mijhar
+Environment=DATABASE_PATH=/var/lib/mijhar/mijhar.db
+
+Restart=on-failure
+RestartSec=5s
+
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+
+[Install]
+WantedBy=multi-user.target
