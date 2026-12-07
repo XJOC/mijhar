@@ -1,6 +1,7 @@
 //! What the OIDC flow cookie carries between `start` and `callback`, and the
 //! rule for where the browser may land after signing in.
 
+use openidconnect::url::form_urlencoded;
 use openidconnect::{Nonce, PkceCodeVerifier};
 
 use crate::auth::hex;
@@ -72,6 +73,19 @@ pub fn safe_return_to(raw: Option<&str>) -> String {
     }
 }
 
+/// Where a failed sign-in sends the browser. A usable `return_to` rides
+/// along, so that trying again still lands on the page first asked for;
+/// `/` is where the login page goes anyway, so it is left out.
+pub fn login_error_target(code: &str, return_to: Option<&str>) -> String {
+    let mut target = format!("/login?error={code}");
+    let path = safe_return_to(return_to);
+    if path != HOME {
+        target.push_str("&return_to=");
+        target.extend(form_urlencoded::byte_serialize(path.as_bytes()));
+    }
+    target
+}
+
 fn is_local_path(path: &str) -> bool {
     let bytes = path.as_bytes();
     bytes.len() <= MAX_RETURN_TO
@@ -132,6 +146,25 @@ mod tests {
     fn a_tampered_return_to_in_the_cookie_lands_home() {
         let raw = format!("a.b.c.{}", hex::encode(b"//evil.example.com"));
         assert_eq!(PendingLogin::decode(&raw).unwrap().return_to, "/");
+    }
+
+    #[test]
+    fn the_error_target_encodes_a_usable_return_to() {
+        assert_eq!(
+            login_error_target("oidc_provider", Some("/a/b?x=1&y=%2F#z")),
+            "/login?error=oidc_provider&return_to=%2Fa%2Fb%3Fx%3D1%26y%3D%252F%23z"
+        );
+    }
+
+    #[test]
+    fn the_error_target_leaves_out_home_and_refused_paths() {
+        for return_to in [None, Some("/"), Some("//evil.example.com"), Some("/a b")] {
+            assert_eq!(
+                login_error_target("oidc_provider", return_to),
+                "/login?error=oidc_provider",
+                "{return_to:?}"
+            );
+        }
     }
 
     #[test]
