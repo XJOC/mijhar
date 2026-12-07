@@ -22,6 +22,8 @@ pub enum EngineError {
     TemplateInvalidNumber,
     #[error("value is not a date")]
     TemplateInvalidDate,
+    #[error("the output limit is too small for the column names")]
+    OutputTooSmall,
 }
 
 impl EngineError {
@@ -37,6 +39,7 @@ impl EngineError {
             Self::TemplateTooManyValues => "template_too_many_values",
             Self::TemplateInvalidNumber => "template_invalid_number",
             Self::TemplateInvalidDate => "template_invalid_date",
+            Self::OutputTooSmall => "output_too_small",
         }
     }
 }
