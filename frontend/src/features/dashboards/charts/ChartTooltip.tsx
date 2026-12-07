@@ -1,14 +1,11 @@
-import type { CSSProperties } from 'react';
+import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 
 import { Amount } from '../../../components/Riyal';
 import { t } from '../../../i18n';
 import type { ChartData } from './chartData';
 import type { Direction } from './chartConfig';
 import { formatFixed } from './format';
-import type { ChartTip } from './tooltip';
-
-// Room between the crosshair and the tooltip, in pixels.
-const GAP = 12;
+import { tipLeft, type ChartTip } from './tooltip';
 
 interface ChartTooltipProps {
   tip: ChartTip;
@@ -49,9 +46,27 @@ function TipValue({ row }: { row: TipRow }) {
 }
 
 // The plot runs left to right whatever the page direction, so the side is physical.
-function place(tip: ChartTip): CSSProperties {
-  const side = tip.flip ? { right: `calc(100% - ${String(tip.x - GAP)}px)` } : { left: tip.x + GAP };
-  return { ...side, top: tip.y, transform: tip.centred ? 'translateY(-50%)' : undefined };
+// Until its width is measured the tooltip is laid out but not shown.
+function place(tip: ChartTip, width: number | null): CSSProperties {
+  return {
+    left: width === null ? 0 : tipLeft(tip, width),
+    top: tip.y,
+    transform: tip.centred ? 'translateY(-50%)' : undefined,
+    visibility: width === null ? 'hidden' : undefined,
+  };
+}
+
+/** The tooltip's own width, read after each layout and before the browser paints. */
+function useWidth(tip: ChartTip) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    const element = ref.current;
+    if (element !== null) {
+      setWidth(element.offsetWidth);
+    }
+  }, [tip]);
+  return { ref, width };
 }
 
 /**
@@ -61,11 +76,13 @@ function place(tip: ChartTip): CSSProperties {
 export function ChartTooltip(props: ChartTooltipProps) {
   const { tip, data, dir } = props;
   const first = tip.points[0];
+  const { ref, width } = useWidth(tip);
   return (
     <div
+      ref={ref}
       aria-hidden="true"
       dir={dir}
-      style={place(tip)}
+      style={place(tip, width)}
       className="pointer-events-none absolute z-10 flex flex-col gap-1 rounded-md border border-seam-strong bg-panel-2 px-2.75 py-2.25 whitespace-nowrap"
     >
       {first !== undefined && <p className="text-label-small text-muted">{data.shown[first.index]}</p>}
