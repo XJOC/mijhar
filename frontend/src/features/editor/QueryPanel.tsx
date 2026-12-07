@@ -80,7 +80,7 @@ function PhoneToggle({ open, onToggle, lines, controls }: { open: boolean; onTog
     <span className="hidden max-phone:block">
       <Button aria-expanded={open} aria-controls={controls} onClick={onToggle}>
         {open ? t('editor.hide_query') : t('editor.show_query')}{' '}
-        <span className="font-mono text-mono-small font-normal text-muted">{plural('editor.lines', lines, formatNumber(lines))}</span>
+        <span className="text-label font-normal text-muted">{plural('editor.lines', lines, formatNumber(lines))}</span>
       </Button>
     </span>
   );
