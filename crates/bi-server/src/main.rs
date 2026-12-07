@@ -1,4 +1,5 @@
 mod auth;
+mod backup;
 mod cleanup;
 mod cli;
 mod config;
@@ -17,6 +18,7 @@ use bi_store::StoreError;
 use clap::Parser;
 use tokio::net::TcpListener;
 
+use crate::backup::BackupError;
 use crate::cli::{Cli, Command, CreateAdminError};
 use crate::config::{Config, ConfigError};
 use crate::state::AppState;
@@ -47,6 +49,8 @@ enum StartupError {
     Serve(#[source] std::io::Error),
     #[error(transparent)]
     CreateAdmin(#[from] CreateAdminError),
+    #[error(transparent)]
+    Backup(#[from] BackupError),
 }
 
 fn main() -> ExitCode {
@@ -80,6 +84,11 @@ fn run() -> Result<(), StartupError> {
             let pool = open_database(&config).await?;
             Ok(cli::create_admin(&pool, &email).await?)
         }),
+        // Opens its own read-only connection: a backup must not create or
+        // migrate the database.
+        Some(Command::Backup { path }) => {
+            runtime.block_on(async { Ok(cli::backup(&config.database_path, &path).await?) })
+        }
     }
 }
 
