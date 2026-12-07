@@ -1,7 +1,14 @@
-import { useMemo, useRef, useState, type ReactNode, type Ref, type UIEvent } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
 
 import type { Cell, QueryResult } from '../api/types';
-import { formatCell, formatDateTime, formatNumber, isIdColumn, isNumericCell } from '../features/dashboards/charts/format';
+import {
+  formatCell,
+  formatDateTime,
+  formatNumber,
+  isDateTimeCell,
+  isIdColumn,
+  isNumericCell,
+} from '../features/dashboards/charts/format';
 import { plural, t, type MessageKey } from '../i18n';
 import { rowWindow, type Viewport } from './DataTableWindow';
 import { EmptyState } from './EmptyState';
@@ -14,8 +21,10 @@ const FIRST_GUESS: Viewport = { offset: 0, height: 384, rowHeight: 44 };
 const FIRST_GUESS_HEAD = 36;
 // Rows drawn beyond each edge of the view, so fast scrolling shows no blank rows.
 const OVERSCAN_ROWS = 10;
-// Every column gets the width of w-40, so widths stay put as rows scroll in and out.
+// Every column gets the width of w-40, so widths stay put as rows scroll in and out;
+// a date-time column gets w-48, which holds "2024-01-01 09:30:00" whole.
 const COLUMN_SPACING = 40;
+const DATE_TIME_SPACING = 48;
 
 interface DataTableProps {
   result: QueryResult;
@@ -30,14 +39,20 @@ interface DataTableProps {
   money?: readonly string[];
   /** Shown under the header when there are no rows. */
   emptyMessage?: MessageKey;
-  /** `card` bleeds to a board cell's edges with no frame of its own; `framed` stands alone on a page. */
-  variant?: 'card' | 'framed';
+  /**
+   * `card` bleeds to a board cell's edges with no frame of its own; `framed` stands alone;
+   * `page` is framed and takes the height its page leaves it.
+   */
+  variant?: 'card' | 'framed' | 'page';
 }
 
-const FRAME = { card: '', framed: 'rounded-md border border-seam bg-panel' } as const;
+const FRAMED = 'rounded-md border border-seam bg-panel';
+const FRAME = { card: '', framed: FRAMED, page: FRAMED } as const;
 
-// In a card the table fills the card's height and scrolls inside it; on a page it stops at 24rem.
-const VIEW = { card: 'min-h-0 flex-1', framed: 'max-h-96' } as const;
+// In a card the table fills the card's height and scrolls inside it. Framed, it stops at
+// 24rem. On a page it grows with its rows up to the room left, and stops at 24rem on
+// phones, where the page itself scrolls.
+const VIEW = { card: 'min-h-0 flex-1', framed: 'max-h-96', page: 'min-h-0 max-phone:max-h-96' } as const;
 
 export interface ColumnSort {
   column: string;
@@ -108,6 +123,24 @@ export function CellText({ cell, raw = false, money = false }: { cell: Cell; raw
   );
 }
 
+/** Columns of date-times, which need more room than the rest to show whole. */
+function dateTimeColumns({ columns, rows }: QueryResult): boolean[] {
+  return columns.map(
+    (_, index) =>
+      rows.some((row) => (row[index] ?? null) !== null) &&
+      rows.every((row) => {
+        const cell = row[index] ?? null;
+        return cell === null || isDateTimeCell(cell);
+      }),
+  );
+}
+
+/** The table's width: each column's fixed width, so the browser shares any spare room between them. */
+function tableWidth(wide: boolean[]): string {
+  const spacing = wide.reduce((sum, isWide) => sum + (isWide ? DATE_TIME_SPACING : COLUMN_SPACING), 0);
+  return `calc(var(--spacing) * ${String(spacing)})`;
+}
+
 /** Per column: whether its numbers read as stored, and whether they are amounts. */
 function columnKinds(columns: string[], keyColumns?: ReadonlySet<string>, money?: readonly string[]) {
   return {
@@ -145,11 +178,13 @@ interface TableHeadProps {
   columns: string[];
   /** Number columns put their header at the end, over their values. */
   numeric?: boolean[];
+  /** Date-time columns, set wider. */
+  wide?: boolean[];
   rowRef: Ref<HTMLTableRowElement>;
   sorting: SortProps | null;
 }
 
-function TableHead({ columns, numeric = [], rowRef, sorting }: TableHeadProps) {
+function TableHead({ columns, numeric = [], wide = [], rowRef, sorting }: TableHeadProps) {
   return (
     <thead className="sticky top-0 z-1 bg-panel">
       <tr ref={rowRef}>
@@ -159,7 +194,7 @@ function TableHead({ columns, numeric = [], rowRef, sorting }: TableHeadProps) {
             scope="col"
             title={name}
             aria-sort={sorting === null ? undefined : ariaSort(sorting.sort, name)}
-            className={`h-9 w-40 truncate border-b border-seam px-3.5 text-label font-medium text-muted ${columnAlign(numeric[index] === true).text}`}
+            className={`h-9 ${wide[index] === true ? 'w-48' : 'w-40'} truncate border-b border-seam px-3.5 text-label font-medium text-muted ${columnAlign(numeric[index] === true).text}`}
           >
             {sorting === null ? name : <SortButton name={name} numeric={numeric[index] === true} {...sorting} />}
           </th>
@@ -228,6 +263,13 @@ function TableRows({ result, numeric, kinds, first, last, rowRef, renderCell }: 
   ));
 }
 
+// The sticky header covers the top of the scroll area, so rows start below it.
+function measureView(view: HTMLElement, head: HTMLElement | null, row: HTMLElement | null): Viewport {
+  const headHeight = head?.offsetHeight ?? FIRST_GUESS_HEAD;
+  const rowHeight = row?.offsetHeight ?? FIRST_GUESS.rowHeight;
+  return { offset: view.scrollTop - headHeight, height: view.clientHeight, rowHeight };
+}
+
 /** A query result as a table that draws only the rows in view, so 5,000 rows cost what 30 do. */
 export function DataTable({
   result,
@@ -239,33 +281,40 @@ export function DataTable({
   emptyMessage = 'result.empty',
   variant = 'framed',
 }: DataTableProps) {
+  const viewRef = useRef<HTMLDivElement>(null);
   const headRef = useRef<HTMLTableRowElement>(null);
   const rowRef = useRef<HTMLTableRowElement>(null);
   const [viewport, setViewport] = useState(FIRST_GUESS);
   const numeric = useMemo(() => numericColumns(result), [result]);
+  const wide = useMemo(() => dateTimeColumns(result), [result]);
   const kinds = useMemo(() => columnKinds(result.columns, keyColumns, money), [result.columns, keyColumns, money]);
   const sorting = onSort === undefined ? null : { sort, onSort };
-  const tableWidth = `calc(var(--spacing) * ${COLUMN_SPACING * result.columns.length})`;
+  const width = tableWidth(wide);
+
+  // The first guess is a 24rem view; a taller one, on a page or in a tall card, is
+  // measured before the first paint so its lower rows are not blank until a scroll.
+  useLayoutEffect(() => {
+    const view = viewRef.current;
+    if (view !== null) {
+      setViewport(measureView(view, headRef.current, rowRef.current));
+    }
+  }, [result]);
 
   if (result.rows.length === 0) {
-    return <EmptyTable columns={result.columns} width={tableWidth} sorting={sorting} message={emptyMessage} frame={FRAME[variant]} />;
-  }
-
-  // The sticky header covers the top of the scroll area, so rows start below it.
-  function onScroll(event: UIEvent<HTMLDivElement>) {
-    const headHeight = headRef.current?.offsetHeight ?? FIRST_GUESS_HEAD;
-    const rowHeight = rowRef.current?.offsetHeight ?? FIRST_GUESS.rowHeight;
-    const view = event.currentTarget;
-    setViewport({ offset: view.scrollTop - headHeight, height: view.clientHeight, rowHeight });
+    return <EmptyTable columns={result.columns} width={width} sorting={sorting} message={emptyMessage} frame={FRAME[variant]} />;
   }
 
   const visible = rowWindow(viewport, result.rows.length, OVERSCAN_ROWS);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-2">
-      <div onScroll={onScroll} className={`overflow-auto ${VIEW[variant]} ${FRAME[variant]}`}>
-        <table className="min-w-full table-fixed border-separate border-spacing-0 text-control" style={{ width: tableWidth }}>
-          <TableHead columns={result.columns} numeric={numeric} rowRef={headRef} sorting={sorting} />
+      <div
+        ref={viewRef}
+        onScroll={(event) => setViewport(measureView(event.currentTarget, headRef.current, rowRef.current))}
+        className={`overflow-auto ${VIEW[variant]} ${FRAME[variant]}`}
+      >
+        <table className="min-w-full table-fixed border-separate border-spacing-0 text-control" style={{ width }}>
+          <TableHead columns={result.columns} numeric={numeric} wide={wide} rowRef={headRef} sorting={sorting} />
           <tbody>
             {visible.before > 0 && <tr aria-hidden="true" style={{ height: visible.before }} />}
             <TableRows result={result} numeric={numeric} kinds={kinds} first={visible.first} last={visible.last} rowRef={rowRef} renderCell={renderCell} />

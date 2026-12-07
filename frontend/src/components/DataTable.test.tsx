@@ -93,3 +93,15 @@ test('a TINYINT(1) value reads as yes or no in Arabic, and NULL stays NULL', () 
   );
   expect(cells).toEqual(['نعم', 'لا', t('value.null')]);
 });
+
+test('a date-time column is set wider than the rest, so its value shows whole', () => {
+  const result = {
+    columns: ['id', 'ordered_at', 'day'],
+    rows: [[1, '2024-01-03T10:07:00', '2024-01-03'], [2, null, '2024-01-04']],
+    truncated: false,
+  };
+  const html = renderToStaticMarkup(<DataTable result={result} />);
+  const widths = [...html.matchAll(/<th [^>]*class="h-9 (w-\d+) /g)].map(([, width]) => width);
+  expect(widths).toEqual(['w-40', 'w-48', 'w-40']);
+  expect(html).toContain('width:calc(var(--spacing) * 128)');
+});

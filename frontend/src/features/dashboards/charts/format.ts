@@ -77,6 +77,11 @@ export function formatDateTime(text: string): string {
   return text.replace(ISO_DATE_TIME, '$1 $2');
 }
 
+/** Whether a cell is a DATETIME or TIMESTAMP as the server sends it. */
+export function isDateTimeCell(cell: Cell): boolean {
+  return typeof cell === 'string' && ISO_DATE_TIME.test(cell);
+}
+
 const fixedFormats = new Map<number, Intl.NumberFormat>();
 
 /**

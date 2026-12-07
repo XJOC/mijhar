@@ -54,8 +54,9 @@ export function TableView({ projectId, table }: { projectId: number; table: Sche
     );
   }
 
+  // On a wider screen the view takes the page's height, so the table can fill what is left.
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex h-full flex-col gap-4 max-phone:h-auto">
       <TableHeader projectId={projectId} table={table}>
         {goBack !== null && <Button onClick={goBack}>{t('explorer.back')}</Button>}
         <TableExport projectId={projectId} table={table.name} state={state} />
@@ -84,6 +85,7 @@ export function TableView({ projectId, table }: { projectId: number; table: Sche
             renderCell={renderCell}
             keyColumns={keyColumns}
             emptyMessage="explorer.no_rows"
+            variant="page"
           />
         )}
       </ExplorerQueryView>
