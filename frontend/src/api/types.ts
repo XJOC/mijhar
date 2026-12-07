@@ -206,3 +206,8 @@ export interface DashboardUpdate {
   description: string;
   filters: DashboardFilter[];
 }
+
+/** POST /admin/projects/:id/test. A failure is an error code instead, like any other. */
+export interface ConnectionTestResult {
+  ok: boolean;
+}
