@@ -66,6 +66,7 @@
 ## الدمج
 * `git merge main` (`a5c066b`) جلب `web-axis` (محور القيم في الرسوم) وتقريره، بلا تعارض. لا يمس الملفات الثلاثة.
 * `just check` بعد الدمج: الجدول أعلاه.
+* أول `merge --ff-only` رُفض لأن `main` تقدّم بثلاثة commits وثائق (ملفا المسارين `web-axis-unit` و`web-narrow`). أعدت: `git merge main` بلا تعارض، ثم `just check` كاملاً: exit 0، و`check-rules` OK، و21 مجموعة `cargo test` ok، والواجهة 301 في 45 ملفاً، والبناء نجح.
 * بعد commit هذا التقرير: `git status --short` فارغ، ثم `merge --ff-only track/web-ends` من مجلد `main`.
 
 ## التنظيف
