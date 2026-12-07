@@ -2,34 +2,58 @@
 # Saves Metabase cards, dashboards and collections to target/metabase-export/
 # for the phase 1 risk report (`cargo run -p bi-engine --example metabase_risk`)
 # and the import (`cargo run -p metabase-import`), which names folders after
-# the collections.
-# The API key reaches curl on stdin, so it never appears in the process list,
-# the shell trace or the output.
+# the collections. Steps for the owner: docs/deploy/metabase.md.
+#
+# Signs in with METABASE_SESSION, the metabase.SESSION cookie of a browser
+# that is already signed in, or with METABASE_API_KEY. The secret reaches curl
+# on stdin, so it never appears in the process list, the shell trace or the
+# output.
+#
+# Each response goes from curl through metabase-export.jq in a pipe, and only
+# the fields the two tools read are written. The raw response never touches
+# the disk, not even as a temporary file.
 set -euo pipefail
+# A trace would print the secret, so it stays off even under `bash -x`.
+set +x
 
 : "${METABASE_URL:?set METABASE_URL}"
-: "${METABASE_API_KEY:?set METABASE_API_KEY}"
+if [[ -n "${METABASE_API_KEY:-}" ]]; then
+    auth_header=x-api-key
+    auth_secret=$METABASE_API_KEY
+elif [[ -n "${METABASE_SESSION:-}" ]]; then
+    auth_header=X-Metabase-Session
+    auth_secret=$METABASE_SESSION
+else
+    echo "set METABASE_SESSION (the metabase.SESSION cookie from the browser) or METABASE_API_KEY" >&2
+    exit 1
+fi
 command -v jq >/dev/null || { echo "jq is required" >&2; exit 1; }
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
+filter="$root/scripts/metabase-export.jq"
 out="$root/target/metabase-export"
 # Start clean so dashboards deleted in Metabase do not linger from older runs.
 rm -rf "$out"
 mkdir -p "$out/dashboards"
 
-fetch() {
-    printf 'x-api-key: %s\n' "$METABASE_API_KEY" |
-        curl --silent --show-error --fail --header @- \
-            --output "$2" "${METABASE_URL%/}/api/$1"
+# Writes the filtered response of one API path to a file. The filtered body
+# waits in memory until jq succeeds, so a failed request or an unexpected
+# shape stops the script without leaving a half-written file.
+save() {
+    local body
+    body=$(printf '%s: %s\n' "$auth_header" "$auth_secret" |
+        curl --silent --show-error --fail --header @- "${METABASE_URL%/}/api/$1" |
+        jq --arg kind "$2" --from-file "$filter")
+    printf '%s\n' "$body" >"$3"
 }
 
-fetch card "$out/cards.json"
-fetch dashboard "$out/dashboards.json"
-fetch collection "$out/collections.json"
+save card cards "$out/cards.json"
+save dashboard dashboards "$out/dashboards.json"
+save collection collections "$out/collections.json"
 
 count=0
 for id in $(jq -r '.[].id' "$out/dashboards.json"); do
-    fetch "dashboard/$id" "$out/dashboards/$id.json"
+    save "dashboard/$id" dashboard "$out/dashboards/$id.json"
     count=$((count + 1))
 done
 

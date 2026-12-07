@@ -20,11 +20,15 @@ struct Card {
     dataset_query: Option<DatasetQuery>,
 }
 
+/// Both shapes Metabase has used: the older one keeps the SQL in
+/// `native.query`; MBQL 5 keeps it in `stages[0].native`.
 #[derive(Deserialize)]
 struct DatasetQuery {
     #[serde(rename = "type")]
     kind: Option<String>,
     native: Option<Native>,
+    #[serde(default)]
+    stages: Vec<Stage>,
 }
 
 #[derive(Deserialize)]
@@ -32,6 +36,24 @@ struct Native {
     query: Option<String>,
     #[serde(rename = "template-tags", default)]
     tags: BTreeMap<String, Tag>,
+}
+
+#[derive(Deserialize)]
+struct Stage {
+    #[serde(rename = "lib/type")]
+    kind: Option<String>,
+    native: Option<String>,
+    #[serde(rename = "template-tags", default)]
+    tags: BTreeMap<String, Tag>,
+}
+
+/// What a card's `dataset_query` holds, by the rule
+/// `tools/metabase-import/src/classify.rs` uses to find a question's SQL.
+enum Shape<'a> {
+    Sql(&'a str, &'a BTreeMap<String, Tag>),
+    SqlWithStages,
+    Gui,
+    Unrecognized,
 }
 
 #[derive(Deserialize)]
@@ -69,6 +91,9 @@ struct Mapping {
 pub(crate) struct Report {
     pub(crate) cards: usize,
     pub(crate) sql: usize,
+    /// SQL with query builder stages on top. Counted apart from `sql`
+    /// because the import moves only the SQL, so the numbers would change.
+    pub(crate) sql_with_stages: usize,
     pub(crate) gui: usize,
     pub(crate) unrecognized: usize,
     pub(crate) rejected: BTreeMap<&'static str, usize>,
@@ -100,20 +125,48 @@ fn read_json<T: for<'de> Deserialize<'de>>(path: &Path) -> Result<T, Box<dyn Err
     Ok(serde_json::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?)
 }
 
+fn shape(query: Option<&DatasetQuery>) -> Shape<'_> {
+    let Some(query) = query else {
+        return Shape::Unrecognized;
+    };
+    if let [first, rest @ ..] = query.stages.as_slice() {
+        return match first.kind.as_deref() {
+            Some("mbql.stage/native") if !rest.is_empty() => Shape::SqlWithStages,
+            Some("mbql.stage/native") => first
+                .native
+                .as_deref()
+                .map_or(Shape::Unrecognized, |sql| Shape::Sql(sql, &first.tags)),
+            Some("mbql.stage/mbql") => Shape::Gui,
+            _ => Shape::Unrecognized,
+        };
+    }
+    match query.kind.as_deref() {
+        Some("native") => query
+            .native
+            .as_ref()
+            .and_then(|n| n.query.as_deref().map(|sql| Shape::Sql(sql, &n.tags)))
+            .unwrap_or(Shape::Unrecognized),
+        Some("query") => Shape::Gui,
+        _ => Shape::Unrecognized,
+    }
+}
+
 fn count_card(card: &Card, report: &mut Report) {
     report.cards += 1;
-    let query = card.dataset_query.as_ref();
-    let native = query
-        .filter(|q| q.kind.as_deref() == Some("native"))
-        .and_then(|q| q.native.as_ref())
-        .and_then(|n| n.query.as_deref().map(|sql| (sql, &n.tags)));
-    let Some((sql, tags)) = native else {
-        if query.is_some_and(|q| q.kind.as_deref() == Some("query")) {
-            report.gui += 1;
-        } else {
-            report.unrecognized += 1;
+    let (sql, tags) = match shape(card.dataset_query.as_ref()) {
+        Shape::Sql(sql, tags) => (sql, tags),
+        Shape::SqlWithStages => {
+            report.sql_with_stages += 1;
+            return;
         }
-        return;
+        Shape::Gui => {
+            report.gui += 1;
+            return;
+        }
+        Shape::Unrecognized => {
+            report.unrecognized += 1;
+            return;
+        }
     };
     report.sql += 1;
     if tags.values().any(|t| t.kind == "dimension") {
@@ -186,6 +239,7 @@ impl fmt::Display for Report {
         let rejected: usize = self.rejected.values().sum();
         writeln!(f, "cards: {}", self.cards)?;
         writeln!(f, "  sql questions: {}", self.sql)?;
+        writeln!(f, "  sql with later stages: {}", self.sql_with_stages)?;
         writeln!(f, "  gui questions: {}", self.gui)?;
         writeln!(f, "  unrecognized: {}", self.unrecognized)?;
         writeln!(
