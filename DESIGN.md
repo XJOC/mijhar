@@ -420,6 +420,31 @@ The SQL block uses the graphite ground inside a 6px seam-bordered frame. It is a
 A 22px outlined tag (strong-seam border, 4px radius, 8px inline padding, label-small muted text) beside the page title reads "بيانات تجريبية" whenever the board shows demonstration data. The page foot repeats it in words ("البيانات المعروضة تجريبية") at inline-start, with the "بواسطة مجهر" credit at inline-end. The credit appears in both the sidebar foot and the page foot, and a white-label build keeps it.
 - **Mobile:** a menu button opens the tree as a drawer behind the scrim, and the drawer has its own close button.
 
+### Card editor
+The owner approved this screen in `docs/design/editor-comp.html`. It is a workbench, not a long form.
+- **Header:** a breadcrumb back to the dashboard. The card title is an inline-editable 22px headline, with a dashed seam underline on hover and an accent underline on focus. At inline-end sit the status note, "إلغاء", and "حفظ البطاقة".
+- **Settings column:** 320px on the panel at inline-start, 280px at 1240px and below. Seams separate its groups, and each group has a 13px ink-2 heading:
+  - *نوع العرض:* a 3 by 2 grid of 50px tiles, each a drawn icon over its label. The selected tile takes the accent wash and an inset accent ring.
+  - *الأعمدة:* an x-axis select, then the value checklist, then the amount checklist with its riyal hint. A pie takes labels and one value. KPI and table show their one-line rule instead of axes. Before the first run, the group says to run the query first.
+  - *الحجم في اللوحة:* width 1 to 4, and height صغير, متوسط, كبير, both as segmented controls.
+  - *قيم الفلاتر للمعاينة:* the 36px filter chips, marked as not saved.
+- **SQL editor:** the SQL block, 252px tall and resizable vertically. The run bar has the label at start. At end it shows the last run time and row count, then "تشغيل" with its shortcut: ⌘↵ on Apple and Ctrl ↵ elsewhere, in an LTR kbd. The filter-syntax hint sits under the block. A failed run replaces the hint with the cause in coral and, when the token is known, puts a wavy coral underline under it.
+- **Preview:** two tabs, "البطاقة" and "الصفوف" with a row count.
+  - The card renders at its true board proportion inside a ghost of its dashboard row. The row unit scales with the column width: 174px at a 287px column.
+  - The cards that share its row render as dimmed ghost cells, showing their titles only.
+  - A line above names the size and the neighbours ("في اللوحة: 3 من 4 أعمدة وصفان، بجانب ...").
+  - The header tools render inert and follow the board's rule for each type.
+- **One primary at a time:**
+  - "تشغيل" is primary while the SQL is newer than the last run, before the first run, and after a failed run. Otherwise "حفظ البطاقة" is primary whenever there are unsaved changes.
+  - Save is never silently blocked. It is disabled only while the title or the SQL is empty, and the note says why.
+  - While the SQL is stale, the preview stamp turns warn ("معاينة 09:14، قبل آخر تعديل") and the card body dims to 50%.
+- **Phone (760px and below):** one column, in this order:
+  1. the preview tabs and the card, with a run button beside the size line
+  2. the settings
+  3. the SQL, folded behind "عرض الاستعلام" or "إخفاء الاستعلام" with its line count
+
+  Cancel, Save, and the note sit in a sticky bottom bar. The size line adds how the card renders on the phone.
+
 ### Not built in v1
 The reference comp shows these, but v1 does not build them (owner, PROJECT_PLAN 2.9):
 - After v1: the ⌘K search trigger and the global "جديد" button in the top bar, and the segmented period control.
