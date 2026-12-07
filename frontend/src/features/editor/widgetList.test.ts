@@ -13,6 +13,7 @@ function widget(id: number, position: number): Widget {
     visual_config: { x: 'day', y: ['total'] },
     position,
     width: 2,
+    height: 2,
   };
 }
 
@@ -48,6 +49,7 @@ describe('moveWidget', () => {
       visual_config: { x: 'day', y: ['total'] },
       position: 0,
       width: 2,
+    height: 2,
     });
   });
 });
@@ -55,7 +57,12 @@ describe('moveWidget', () => {
 describe('toWidgetUpdate', () => {
   it('changes the width only', () => {
     const body = toWidgetUpdate(widget(1, 3), { width: 4 });
-    expect([body.width, body.position]).toEqual([4, 3]);
+    expect([body.width, body.height, body.position]).toEqual([4, 2, 3]);
+  });
+
+  it('changes the height only', () => {
+    const body = toWidgetUpdate(widget(1, 3), { height: 3 });
+    expect([body.width, body.height, body.position]).toEqual([2, 3, 3]);
   });
 });
 

@@ -179,7 +179,12 @@ export interface Widget {
   visual_config: VisualConfig;
   position: number;
   width: number;
+  /** 1 to 3 rows of the board's fixed row height. */
+  height: number;
 }
+
+/** Matches `Layout` in bi-store: cells touching with 1px seams, or apart with their own frames. */
+export type Layout = 'seamed' | 'spaced';
 
 /** The reply of POST and PUT /admin/dashboards: a dashboard without its widgets. */
 export interface Dashboard {
@@ -187,6 +192,7 @@ export interface Dashboard {
   folder_id: number;
   title: string;
   description: string;
+  layout: Layout;
   filters: DashboardFilter[];
 }
 
@@ -200,6 +206,7 @@ export interface NewDashboard {
   folder_id: number;
   title: string;
   description: string;
+  layout: Layout;
   filters: DashboardFilter[];
 }
 
@@ -207,6 +214,7 @@ export interface NewDashboard {
 export interface DashboardUpdate {
   title: string;
   description: string;
+  layout: Layout;
   filters: DashboardFilter[];
 }
 
@@ -219,6 +227,8 @@ export interface WidgetUpdate {
   position: number;
   /** 1 to 4: the grid has four columns. */
   width: number;
+  /** 1 to 3 rows. */
+  height: number;
 }
 
 /** POST /admin/widgets. The reply is a `Widget` with its `sql_query`. */

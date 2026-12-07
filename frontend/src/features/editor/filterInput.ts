@@ -67,7 +67,7 @@ export function toFilters(drafts: readonly FilterDraft[]): DashboardFilter[] {
   });
 }
 
-/** PUT replaces the whole dashboard, so the title and description go back unchanged. */
+/** PUT replaces the whole dashboard, so the title, description and layout go back unchanged. */
 export function toFiltersUpdate(dashboard: Dashboard, drafts: readonly FilterDraft[]): DashboardUpdate {
-  return { title: dashboard.title, description: dashboard.description, filters: toFilters(drafts) };
+  return { title: dashboard.title, description: dashboard.description, layout: dashboard.layout, filters: toFilters(drafts) };
 }

@@ -48,11 +48,12 @@ describe('toFilters', () => {
 });
 
 describe('toFiltersUpdate', () => {
-  it('keeps the title and description as they are', () => {
-    const dashboard: Dashboard = { id: 1, folder_id: 2, title: 'Sales', description: 'Daily', filters: [] };
+  it('keeps the title, description and layout as they are', () => {
+    const dashboard: Dashboard = { id: 1, folder_id: 2, title: 'Sales', description: 'Daily', layout: 'spaced', filters: [] };
     expect(toFiltersUpdate(dashboard, [draft('city')])).toEqual({
       title: 'Sales',
       description: 'Daily',
+      layout: 'spaced',
       filters: [{ name: 'city', label: 'city', kind: 'text', multiple: false, allowed_values: [] }],
     });
   });

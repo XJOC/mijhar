@@ -12,6 +12,7 @@ function widget(id: number, position: number): Widget {
     visual_config: { x: null, y: [] },
     position,
     width: 2,
+    height: 2,
   };
 }
 

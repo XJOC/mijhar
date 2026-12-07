@@ -3,13 +3,16 @@ import type { Widget, WidgetUpdate } from '../../api/types';
 /** The grid has four columns (PROJECT_PLAN.md section 9). */
 export const WIDTHS: readonly number[] = [1, 2, 3, 4];
 
+/** A card spans one to three rows of the board's fixed row height. */
+export const HEIGHTS: readonly number[] = [1, 2, 3];
+
 export interface WidgetChange {
   id: number;
   body: WidgetUpdate;
 }
 
 /** PUT replaces the whole widget, so everything not changed goes back as saved. */
-export function toWidgetUpdate(widget: Widget, change: Partial<Pick<WidgetUpdate, 'position' | 'width'>>): WidgetUpdate {
+export function toWidgetUpdate(widget: Widget, change: Partial<Pick<WidgetUpdate, 'position' | 'width' | 'height'>>): WidgetUpdate {
   return {
     title: widget.title,
     chart_type: widget.chart_type,
@@ -19,6 +22,7 @@ export function toWidgetUpdate(widget: Widget, change: Partial<Pick<WidgetUpdate
     visual_config: widget.visual_config,
     position: change.position ?? widget.position,
     width: change.width ?? widget.width,
+    height: change.height ?? widget.height,
   };
 }
 

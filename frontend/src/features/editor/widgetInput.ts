@@ -21,6 +21,11 @@ export const EMPTY_WIDGET: WidgetForm = {
 /** The default width of `widgets.width` in the schema. */
 const NEW_WIDGET_WIDTH = 2;
 
+/** DESIGN.md: one row suits a KPI, two a chart; the editor's list changes it afterwards. */
+export function defaultHeight(chartType: ChartType): number {
+  return chartType === 'kpi' ? 1 : 2;
+}
+
 export function widgetToForm(widget: Widget): WidgetForm {
   return {
     title: widget.title,
@@ -43,7 +48,7 @@ export function validateWidget(form: WidgetForm): FieldErrors<'title' | 'sql_que
 }
 
 /** The SQL is sent as written; only the title is trimmed. */
-function fields(form: WidgetForm): Omit<WidgetUpdate, 'position' | 'width'> {
+function fields(form: WidgetForm): Omit<WidgetUpdate, 'position' | 'width' | 'height'> {
   return {
     title: form.title.trim(),
     chart_type: form.chart_type,
@@ -54,10 +59,16 @@ function fields(form: WidgetForm): Omit<WidgetUpdate, 'position' | 'width'> {
 
 /** A new widget goes after the dashboard's last one. */
 export function toNewWidget(dashboardId: number, form: WidgetForm, widgets: readonly Widget[]): NewWidget {
-  return { dashboard_id: dashboardId, ...fields(form), position: nextPosition(widgets), width: NEW_WIDGET_WIDTH };
+  return {
+    dashboard_id: dashboardId,
+    ...fields(form),
+    position: nextPosition(widgets),
+    width: NEW_WIDGET_WIDTH,
+    height: defaultHeight(form.chart_type),
+  };
 }
 
-/** Position and width stay as saved. */
+/** Position, width and height stay as saved. */
 export function toWidgetBody(widget: Widget, form: WidgetForm): WidgetUpdate {
-  return { ...fields(form), position: widget.position, width: widget.width };
+  return { ...fields(form), position: widget.position, width: widget.width, height: widget.height };
 }
