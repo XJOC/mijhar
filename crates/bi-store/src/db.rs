@@ -1,8 +1,8 @@
 use std::path::Path;
 
-use sqlx::SqlitePool;
 use sqlx::migrate::Migrator;
 use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions};
+use sqlx::{ConnectOptions, Connection, SqlitePool};
 
 use crate::error::StoreError;
 
@@ -28,4 +28,29 @@ pub async fn open(path: &Path) -> Result<SqlitePool, StoreError> {
         .await?;
     MIGRATOR.run(&pool).await?;
     Ok(pool)
+}
+
+/// Writes a consistent copy of the whole database at `source` into `dest`
+/// with `VACUUM INTO`, while the server may keep writing to it.
+///
+/// `source` is opened read-only, never created and never migrated, so a wrong
+/// path fails instead of backing up a new empty database. SQLite refuses a
+/// `dest` that exists and is not empty. `dest` should be absolute: connections
+/// accept URI file names, so a relative name starting with `file:` would be
+/// read as a URI.
+pub async fn backup(source: &Path, dest: &str) -> Result<(), StoreError> {
+    let mut conn = SqliteConnectOptions::new()
+        .filename(source)
+        .read_only(true)
+        .connect()
+        .await?;
+    // Bound rather than spliced into the SQL, so quotes in the path are inert.
+    let copied = sqlx::query("VACUUM INTO ?")
+        .bind(dest)
+        .execute(&mut conn)
+        .await;
+    let closed = conn.close().await;
+    copied?;
+    closed?;
+    Ok(())
 }

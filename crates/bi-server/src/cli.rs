@@ -1,8 +1,12 @@
+use std::path::{Path, PathBuf};
+
 use bi_store::StoreError;
 use bi_store::models::Role;
 use bi_store::repos::users;
 use clap::{Parser, Subcommand};
 use sqlx::SqlitePool;
+
+use crate::backup::{self, BackupError};
 
 /// Without a command, `mijhar` runs the server.
 #[derive(Debug, Parser)]
@@ -18,6 +22,12 @@ pub enum Command {
     CreateAdmin {
         #[arg(long)]
         email: String,
+    },
+    /// Copy the whole database to a new file, while the server keeps running.
+    Backup {
+        /// The new file. Its folder must exist, and an existing file is
+        /// never replaced.
+        path: PathBuf,
     },
 }
 
@@ -50,6 +60,12 @@ pub async fn create_admin(pool: &SqlitePool, email: &str) -> Result<(), CreateAd
     Ok(())
 }
 
+pub async fn backup(database: &Path, dest: &Path) -> Result<(), BackupError> {
+    let written = backup::write(database, dest).await?;
+    println!("{}\t{} bytes", written.path.display(), written.bytes);
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -64,6 +80,16 @@ mod tests {
         ));
         assert!(Cli::try_parse_from(["mijhar"]).unwrap().command.is_none());
         assert!(Cli::try_parse_from(["mijhar", "create-admin"]).is_err());
+    }
+
+    #[test]
+    fn parses_backup() {
+        let cli = Cli::try_parse_from(["mijhar", "backup", "/backups/a.db"]).unwrap();
+        assert!(matches!(
+            cli.command,
+            Some(Command::Backup { path }) if path == Path::new("/backups/a.db")
+        ));
+        assert!(Cli::try_parse_from(["mijhar", "backup"]).is_err());
     }
 
     #[tokio::test]
