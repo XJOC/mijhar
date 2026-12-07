@@ -222,3 +222,10 @@ export interface WidgetUpdate {
 export interface NewWidget extends WidgetUpdate {
   dashboard_id: number;
 }
+
+/** POST /projects/:id/preview-sql. `values` has the shape of `filters` in a run body. The reply is a `QueryResult`. */
+export interface PreviewSqlBody {
+  sql: string;
+  filters: DashboardFilter[];
+  values: Record<string, string[]>;
+}

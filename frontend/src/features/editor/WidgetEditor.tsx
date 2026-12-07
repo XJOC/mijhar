@@ -10,7 +10,10 @@ import { useAdminMutation } from '../admin/adminQueries';
 import { hasErrors, type FieldErrors } from '../admin/validate';
 import { dashboardQueryKey } from '../dashboards/useDashboard';
 import { WORKSPACE_TREE_KEY } from '../workspace/useWorkspaceTree';
+import { ChartSettings } from './ChartSettings';
+import { PreviewPanel } from './PreviewPanel';
 import { SqlEditor } from './SqlEditor';
+import { usePreview } from './usePreview';
 import { EMPTY_WIDGET, toNewWidget, toWidgetBody, validateWidget, widgetToForm, type WidgetForm } from './widgetInput';
 
 interface WidgetEditorProps {
@@ -20,10 +23,11 @@ interface WidgetEditorProps {
   projectId: number;
 }
 
-export function WidgetEditor({ dashboard, widget }: WidgetEditorProps) {
+export function WidgetEditor({ dashboard, widget, projectId }: WidgetEditorProps) {
   const navigate = useNavigate();
   const [form, setForm] = useState<WidgetForm>(() => (widget === null ? EMPTY_WIDGET : widgetToForm(widget)));
   const [errors, setErrors] = useState<FieldErrors<'title' | 'sql_query'>>({});
+  const preview = usePreview(projectId);
   const dashboardPath = `/admin/dashboards/${String(dashboard.id)}`;
   const save = useAdminMutation(
     (body: WidgetForm) =>
@@ -41,18 +45,28 @@ export function WidgetEditor({ dashboard, widget }: WidgetEditorProps) {
     }
   }
 
+  // A failed preview does not block saving: the admin may know better, but is told what the viewer will see.
+  const warning = preview.error !== null && <span className="text-sm text-negative">{t('widgets.preview_failed_warning')}</span>;
   return (
     <AdminPage title={widget === null ? t('widgets.new_title') : widget.title}>
       <Link to={dashboardPath} className="self-start text-sm text-accent underline">
         {t('widgets.back_to_dashboard')} {dashboard.title}
       </Link>
-      <Form onSubmit={submit} submitLabel={t('widgets.save')} pending={save.isPending} error={save.error}>
+      <Form onSubmit={submit} submitLabel={t('widgets.save')} pending={save.isPending} error={save.error} actions={warning}>
         <Field label={t('widgets.name')} error={errors.title}>
           {(props) => (
             <input {...props} value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} className={inputClass} />
           )}
         </Field>
         <SqlField value={form.sql_query} error={errors.sql_query} onChange={(sql_query) => setForm((current) => ({ ...current, sql_query }))} />
+        <ChartSettings
+          type={form.chart_type}
+          visual={form.visual_config}
+          columns={preview.lastGood?.columns ?? null}
+          onType={(chart_type) => setForm({ ...form, chart_type })}
+          onVisual={(visual_config) => setForm({ ...form, visual_config })}
+        />
+        <PreviewPanel filters={dashboard.filters} form={form} preview={preview} />
       </Form>
     </AdminPage>
   );
