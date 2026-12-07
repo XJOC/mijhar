@@ -26,6 +26,11 @@ export function isDecimalText(text: string): text is `${number}` {
   return DECIMAL_TEXT.test(text);
 }
 
+/** A number, or a number sent as text. */
+export function isNumericCell(cell: Cell): boolean {
+  return typeof cell === 'number' || (typeof cell === 'string' && isDecimalText(cell));
+}
+
 /**
  * The cell as a number to draw, or null when it is not one. Numeric text
  * loses digits past double precision here, which no chart could show anyway.

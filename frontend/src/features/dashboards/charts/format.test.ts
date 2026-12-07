@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 
 import { t } from '../../../i18n';
-import { formatCell, formatNumber, formatPercent, isDecimalText, toNumber } from './format';
+import { formatCell, formatNumber, formatPercent, isDecimalText, isNumericCell, toNumber } from './format';
 
 test('toNumber keeps numbers and reads numbers sent as text', () => {
   expect(toNumber(42)).toBe(42);
@@ -21,6 +21,15 @@ test('isDecimalText refuses exponents, leading zeros and anything else', () => {
   for (const text of ['1e5', '0501234567', '00', '.5', '5.', '-', '', '1,5', '1 5', 'NaN', 'Infinity', '0x1f']) {
     expect(isDecimalText(text)).toBe(false);
   }
+});
+
+test('isNumericCell takes numbers and decimal text, not other values', () => {
+  expect(isNumericCell(47.1)).toBe(true);
+  expect(isNumericCell('47.10')).toBe(true);
+  expect(isNumericCell('0501234567')).toBe(false);
+  expect(isNumericCell('2024-01-31')).toBe(false);
+  expect(isNumericCell(true)).toBe(false);
+  expect(isNumericCell(null)).toBe(false);
 });
 
 test('toNumber gives null for anything that is not a number', () => {

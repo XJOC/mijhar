@@ -1,7 +1,7 @@
-import { useRef, useState, type ReactNode, type Ref, type UIEvent } from 'react';
+import { useMemo, useRef, useState, type ReactNode, type Ref, type UIEvent } from 'react';
 
 import type { Cell, QueryResult } from '../api/types';
-import { formatNumber } from '../features/dashboards/charts/format';
+import { formatNumber, isNumericCell } from '../features/dashboards/charts/format';
 import { t } from '../i18n';
 import { rowWindow, type Viewport } from './DataTableWindow';
 import { EmptyState } from './EmptyState';
@@ -50,14 +50,34 @@ function SortButton({ name, sort, onSort }: { name: string } & SortProps) {
   );
 }
 
-/** The cell as the server sent it: numbers are not regrouped, so IDs and codes read as stored. */
+/**
+ * The cell as the server sent it: numbers are not regrouped, so IDs and codes
+ * read as stored, and a DECIMAL keeps its trailing zeros ("47.10").
+ */
 export function CellText({ cell }: { cell: Cell }) {
   if (cell === null) {
     return (
       <span className="rounded bg-surface px-1 font-mono text-xs text-text-muted">{t('value.null')}</span>
     );
   }
-  return <>{String(cell)}</>;
+  // In a right-to-left page a leading minus would otherwise land after the digits.
+  return isNumericCell(cell) ? <span dir="ltr">{String(cell)}</span> : <>{String(cell)}</>;
+}
+
+/**
+ * Columns aligned as numbers: every value is a number or NULL, and one is not
+ * NULL. Deciding per column keeps a column of codes from zigzagging when only
+ * some of them look like numbers.
+ */
+function numericColumns({ columns, rows }: QueryResult): boolean[] {
+  return columns.map(
+    (_, index) =>
+      rows.some((row) => (row[index] ?? null) !== null) &&
+      rows.every((row) => {
+        const cell = row[index] ?? null;
+        return cell === null || isNumericCell(cell);
+      }),
+  );
 }
 
 function TableFooter({ result }: DataTableProps) {
@@ -104,6 +124,7 @@ function TableHead({ columns, rowRef, sorting }: TableHeadProps) {
 export function DataTable({ result, sort = null, onSort, renderCell }: DataTableProps) {
   const headRef = useRef<HTMLTableRowElement>(null);
   const [viewport, setViewport] = useState(FIRST_GUESS);
+  const numeric = useMemo(() => numericColumns(result), [result]);
 
   if (result.rows.length === 0) {
     return <EmptyState message={t('result.empty')} />;
@@ -137,7 +158,10 @@ export function DataTable({ result, sort = null, onSort, renderCell }: DataTable
             {result.rows.slice(visible.first, visible.last).map((row, offset) => (
               <tr key={visible.first + offset}>
                 {result.columns.map((name, index) => (
-                  <td key={index} className="h-9 truncate border-b border-border px-3">
+                  <td
+                    key={index}
+                    className={`h-9 truncate border-b border-border px-3 ${numeric[index] === true ? 'text-end' : ''}`}
+                  >
                     {renderCell === undefined ? (
                       <CellText cell={row[index] ?? null} />
                     ) : (
