@@ -12,7 +12,7 @@ function Figure({ value, money, decimals }: { value: number; money: boolean; dec
 }
 
 /** Both widths, so the cell's container query picks one without a re-render. */
-function barStyle(value: number | null, largest: number): CSSProperties {
+export function barStyle(value: number | null, largest: number): CSSProperties {
   return {
     '--bar-inline': `${barWidth(value, largest, 'inline').toFixed(1)}%`,
     '--bar-stacked': `${barWidth(value, largest, 'stacked').toFixed(1)}%`,

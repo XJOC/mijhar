@@ -6,6 +6,7 @@ import { Button } from '../../components/Button';
 import { ErrorCode } from '../../components/ErrorState';
 import { SkeletonBar } from '../../components/Skeleton';
 import { t } from '../../i18n';
+import { barStyle } from './charts/BarList';
 
 /** What the four states need from the dashboard: how to clear the filters and how to show the SQL. */
 export interface CardActions {
@@ -20,7 +21,9 @@ function stateBox(kind: ChartType): string {
   return kind === 'kpi' ? 'flex flex-col' : 'flex flex-1 flex-col justify-center';
 }
 
-const BAR_WIDTHS = ['76%', '55%', '30%', '25%', '23%'];
+// The placeholder rows' values: beside its value, a bar is as many percent wide as its value.
+const BAR_VALUES = [76, 55, 30, 25, 23];
+const BAR_LARGEST = Math.max(...BAR_VALUES);
 
 /** Pulsing bars in the card's own shape: a figure, a plot, or bar rows. */
 export function CardSkeleton({ kind, bars }: { kind: ChartType; bars: boolean }) {
@@ -33,10 +36,20 @@ export function CardSkeleton({ kind, bars }: { kind: ChartType; bars: boolean })
       </>
     );
   } else if (bars) {
-    shape = BAR_WIDTHS.map((width) => (
-      <span key={width} className="mt-3 grid grid-cols-[56px_1fr] items-center gap-2.5">
-        <SkeletonBar />
-        <span className="block h-4 animate-pulse rounded-sm bg-skel" style={{ width }} />
+    // Each row takes the list's shape (DESIGN.md, Bar list): the label beside a 16px bar,
+    // or in a cell narrower than 320px (292px inside its padding) the label and value on
+    // one line and an 8px bar across the row under them.
+    shape = BAR_VALUES.map((value) => (
+      <span
+        key={value}
+        className="mt-3 grid grid-cols-[56px_1fr] items-center gap-2.5 @max-[292px]:grid-cols-[minmax(0,1fr)_auto] @max-[292px]:gap-y-1"
+      >
+        <SkeletonBar className="w-14" />
+        <SkeletonBar className="hidden w-16 @max-[292px]:block" />
+        <span
+          className="block h-4 w-(--bar-inline) animate-pulse rounded-sm bg-skel @max-[292px]:col-span-2 @max-[292px]:h-2 @max-[292px]:w-(--bar-stacked)"
+          style={barStyle(value, BAR_LARGEST)}
+        />
       </span>
     ));
   } else {
