@@ -34,6 +34,7 @@
   "errors.template_too_many_values": "اخترت قيماً كثيرة في فلتر واحد، قلّلها",
   "errors.template_invalid_number": "قيمة الفلتر ليست رقماً، صحّحها",
   "errors.template_invalid_date": "قيمة الفلتر ليست تاريخاً صحيحاً، صحّحها",
+  "errors.template_variable_in_string": "متغير داخل علامات اقتباس لا يُستبدل، أخرجه منها، مثل CONCAT('%', {{x}}, '%')",
   "errors.output_too_small": "حد حجم النتائج على الخادم صغير جداً، تواصل مع المسؤول",
   "errors.unavailable": "الخادم يُعاد تشغيله الآن، أعد المحاولة بعد قليل",
   "errors.sql_empty": "الاستعلام فارغ، اكتب استعلاماً",
