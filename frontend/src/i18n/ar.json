@@ -255,5 +255,8 @@
   "explorer.search_column": "عمود البحث",
   "explorer.search_text": "نص البحث",
   "explorer.search": "بحث",
-  "explorer.clear_search": "إلغاء البحث"
+  "explorer.clear_search": "إلغاء البحث",
+  "explorer.filtered_by": "مفلتر على",
+  "explorer.remove_filter": "إزالة الفلتر",
+  "explorer.back": "رجوع إلى الجدول السابق"
 }

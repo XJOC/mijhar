@@ -1,4 +1,4 @@
-import { useRef, useState, type Ref, type UIEvent } from 'react';
+import { useRef, useState, type ReactNode, type Ref, type UIEvent } from 'react';
 
 import type { Cell, QueryResult } from '../api/types';
 import { formatNumber } from '../features/dashboards/charts/format';
@@ -19,6 +19,8 @@ interface DataTableProps {
   /** Given with `onSort`, the headers become buttons that change the sort. */
   sort?: ColumnSort | null;
   onSort?: (column: string) => void;
+  /** Draws a cell in place of the plain text, such as a link to a related row. */
+  renderCell?: (column: string, cell: Cell) => ReactNode;
 }
 
 export interface ColumnSort {
@@ -49,7 +51,7 @@ function SortButton({ name, sort, onSort }: { name: string } & SortProps) {
 }
 
 /** The cell as the server sent it: numbers are not regrouped, so IDs and codes read as stored. */
-function CellText({ cell }: { cell: Cell }) {
+export function CellText({ cell }: { cell: Cell }) {
   if (cell === null) {
     return (
       <span className="rounded bg-surface px-1 font-mono text-xs text-text-muted">{t('value.null')}</span>
@@ -99,7 +101,7 @@ function TableHead({ columns, rowRef, sorting }: TableHeadProps) {
 }
 
 /** A query result as a table that draws only the rows in view, so 5,000 rows cost what 30 do. */
-export function DataTable({ result, sort = null, onSort }: DataTableProps) {
+export function DataTable({ result, sort = null, onSort, renderCell }: DataTableProps) {
   const headRef = useRef<HTMLTableRowElement>(null);
   const [viewport, setViewport] = useState(FIRST_GUESS);
 
@@ -134,9 +136,13 @@ export function DataTable({ result, sort = null, onSort }: DataTableProps) {
             {visible.before > 0 && <tr aria-hidden="true" style={{ height: visible.before }} />}
             {result.rows.slice(visible.first, visible.last).map((row, offset) => (
               <tr key={visible.first + offset}>
-                {result.columns.map((_, index) => (
+                {result.columns.map((name, index) => (
                   <td key={index} className="h-9 truncate border-b border-border px-3">
-                    <CellText cell={row[index] ?? null} />
+                    {renderCell === undefined ? (
+                      <CellText cell={row[index] ?? null} />
+                    ) : (
+                      renderCell(name, row[index] ?? null)
+                    )}
                   </td>
                 ))}
               </tr>

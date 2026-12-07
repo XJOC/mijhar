@@ -1,0 +1,28 @@
+import { t } from '../../i18n';
+import type { TableState } from './tableState';
+
+interface FilterBadgeProps {
+  filter: NonNullable<TableState['filter']>;
+  onRemove: () => void;
+}
+
+/** The filter a relation jump applied, which no other control on the page shows. */
+export function FilterBadge({ filter, onRemove }: FilterBadgeProps) {
+  return (
+    <div className="flex w-fit flex-wrap items-center gap-2 rounded border border-accent px-2 py-1 text-sm">
+      <span>
+        {t('explorer.filtered_by')} <bdi className="font-semibold">{filter.column}</bdi> ={' '}
+        <bdi className="font-mono tabular-nums">{filter.value}</bdi>
+      </span>
+      <button
+        type="button"
+        onClick={onRemove}
+        aria-label={t('explorer.remove_filter')}
+        title={t('explorer.remove_filter')}
+        className="rounded px-1 text-text-muted hover:bg-surface"
+      >
+        ×
+      </button>
+    </div>
+  );
+}
