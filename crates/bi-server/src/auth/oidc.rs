@@ -17,6 +17,7 @@ use openidconnect::{
 };
 use serde::Deserialize;
 
+use crate::auth::flow::{PendingLogin, safe_return_to};
 use crate::auth::identity::{
     Identity, LoginError, check_identity, check_nonce, check_state, resolve_user,
 };
@@ -46,8 +47,19 @@ struct Provider {
     client: Client,
 }
 
-pub async fn start(State(state): State<AppState>, jar: CookieJar) -> (CookieJar, Redirect) {
-    match begin(&state.config).await {
+#[derive(Debug, Deserialize)]
+pub struct StartParams {
+    return_to: Option<String>,
+}
+
+pub async fn start(
+    State(state): State<AppState>,
+    jar: CookieJar,
+    params: Result<Query<StartParams>, QueryRejection>,
+) -> (CookieJar, Redirect) {
+    let requested = params.ok().and_then(|Query(params)| params.return_to);
+    let return_to = safe_return_to(requested.as_deref());
+    match begin(&state.config, return_to).await {
         Ok((url, flow)) => (jar.add(flow), Redirect::to(url.as_str())),
         Err(err) => failure(jar, &err),
     }
@@ -71,12 +83,12 @@ pub async fn callback(
     let jar = jar.add(cookie::removal(FLOW_COOKIE, FLOW_PATH));
     let params = params.map(|Query(params)| params);
     match finish(&state, pending, params).await {
-        Ok(session) => (jar.add(session), Redirect::to("/")),
+        Ok((session, return_to)) => (jar.add(session), Redirect::to(&return_to)),
         Err(err) => failure(jar, &err),
     }
 }
 
-async fn begin(config: &Config) -> Result<(Url, Cookie<'static>), LoginError> {
+async fn begin(config: &Config, return_to: String) -> Result<(Url, Cookie<'static>), LoginError> {
     let provider = provider(config).await?;
     let (challenge, verifier) = PkceCodeChallenge::new_random_sha256();
     let (url, state, nonce) = provider
@@ -94,6 +106,7 @@ async fn begin(config: &Config) -> Result<(Url, Cookie<'static>), LoginError> {
         state: state.secret().to_owned(),
         nonce,
         verifier,
+        return_to,
     };
     let flow = cookie::build(FLOW_COOKIE, pending.encode(), FLOW_PATH, FLOW_TTL)?;
     Ok((url, flow))
@@ -103,18 +116,23 @@ async fn finish(
     state: &AppState,
     pending: Option<PendingLogin>,
     params: Result<CallbackParams, QueryRejection>,
-) -> Result<Cookie<'static>, LoginError> {
-    let pending = pending.ok_or(LoginError::InvalidState)?;
+) -> Result<(Cookie<'static>, String), LoginError> {
+    let PendingLogin {
+        state: expected,
+        nonce,
+        verifier,
+        return_to,
+    } = pending.ok_or(LoginError::InvalidState)?;
     let params = params.map_err(|_| LoginError::Provider)?;
-    check_state(&pending.state, params.state.as_deref())?;
+    check_state(&expected, params.state.as_deref())?;
     // No code with a valid state means the user declined at the provider.
     let code = params.code.ok_or(LoginError::Provider)?;
     let provider = provider(&state.config).await?;
-    let identity = exchange(&provider, code, pending).await?;
+    let identity = exchange(&provider, code, nonce, verifier).await?;
     let email = check_identity(&identity, &state.config.allowed_email_domains)?;
     let user = resolve_user(&state.pool, &identity, email).await?;
     tracing::info!(user_id = user.id, "signed in");
-    Ok(session::start(&state.pool, user.id).await?)
+    Ok((session::start(&state.pool, user.id).await?, return_to))
 }
 
 /// Discovery runs on every sign-in rather than once at startup: sign-ins are
@@ -148,13 +166,14 @@ async fn provider(config: &Config) -> Result<Provider, LoginError> {
 async fn exchange(
     provider: &Provider,
     code: String,
-    pending: PendingLogin,
+    nonce: Nonce,
+    verifier: PkceCodeVerifier,
 ) -> Result<Identity, LoginError> {
     let response = provider
         .client
         .exchange_code(AuthorizationCode::new(code))
         .map_err(|err| provider_error("token endpoint", &err))?
-        .set_pkce_verifier(pending.verifier)
+        .set_pkce_verifier(verifier)
         .request_async(&provider.http)
         .await
         .map_err(|err| provider_error("code exchange", &err))?;
@@ -162,12 +181,11 @@ async fn exchange(
         tracing::warn!("token response has no ID token");
         LoginError::Provider
     })?;
-    let verifier = provider.client.id_token_verifier();
-    let nonce = pending.nonce;
     let claims = id_token
-        .claims(&verifier, |received: Option<&Nonce>| {
-            check_nonce(&nonce, received).map_err(|err| err.to_string())
-        })
+        .claims(
+            &provider.client.id_token_verifier(),
+            |received: Option<&Nonce>| check_nonce(&nonce, received).map_err(|err| err.to_string()),
+        )
         .map_err(|err| match err {
             ClaimsVerificationError::InvalidNonce(_) => LoginError::InvalidNonce,
             other => provider_error("ID token", &other),
@@ -195,42 +213,6 @@ fn failure(jar: CookieJar, err: &LoginError) -> (CookieJar, Redirect) {
     (jar, Redirect::to(&target))
 }
 
-/// What the callback must check against. All three values are base64url,
-/// which never contains `.`, so the cookie joins them with it.
-struct PendingLogin {
-    state: String,
-    nonce: Nonce,
-    verifier: PkceCodeVerifier,
-}
-
-impl PendingLogin {
-    fn encode(&self) -> String {
-        format!(
-            "{}.{}.{}",
-            self.state,
-            self.nonce.secret(),
-            self.verifier.secret()
-        )
-    }
-
-    fn decode(raw: &str) -> Option<Self> {
-        let mut parts = raw.split('.');
-        let (Some(state), Some(nonce), Some(verifier), None) =
-            (parts.next(), parts.next(), parts.next(), parts.next())
-        else {
-            return None;
-        };
-        if [state, nonce, verifier].iter().any(|part| part.is_empty()) {
-            return None;
-        }
-        Some(Self {
-            state: state.to_owned(),
-            nonce: Nonce::new(nonce.to_owned()),
-            verifier: PkceCodeVerifier::new(verifier.to_owned()),
-        })
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use axum::body::Body;
@@ -238,26 +220,6 @@ mod tests {
 
     use super::*;
     use crate::test_support::{self, send};
-
-    #[test]
-    fn pending_login_survives_the_cookie() {
-        let pending = PendingLogin {
-            state: "st".to_owned(),
-            nonce: Nonce::new("no".to_owned()),
-            verifier: PkceCodeVerifier::new("ve".to_owned()),
-        };
-        let decoded = PendingLogin::decode(&pending.encode()).unwrap();
-        assert_eq!(decoded.state, "st");
-        assert_eq!(decoded.nonce.secret(), "no");
-        assert_eq!(decoded.verifier.secret(), "ve");
-    }
-
-    #[test]
-    fn malformed_flow_cookie_is_ignored() {
-        for raw in ["", "a.b", "a.b.c.d", "a..c"] {
-            assert!(PendingLogin::decode(raw).is_none(), "{raw}");
-        }
-    }
 
     fn callback_request(query: &str, flow: Option<&str>) -> Request<Body> {
         let mut request = Request::builder().uri(format!("/api/v1/auth/oidc/callback?{query}"));
@@ -281,7 +243,7 @@ mod tests {
         let (_dir, state) = test_support::state().await.unwrap();
         let sent = send(
             &state,
-            callback_request("code=c&state=evil", Some("good.n.v")),
+            callback_request("code=c&state=evil", Some("good.n.v.2f")),
         )
         .await
         .unwrap();
