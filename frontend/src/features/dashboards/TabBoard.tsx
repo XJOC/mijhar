@@ -1,5 +1,5 @@
 import type { FilterValues, Layout, Widget } from '../../api/types';
-import { cardOf } from './cardKind';
+import { cardOf, isTextCard } from './cardKind';
 import { cardEditorPath } from './cardTools';
 import { boardClass } from './grid';
 import { boardSegments } from './tabs';
@@ -29,7 +29,7 @@ export function TabBoard({ widgets, layout, filters, onClearFilters, admin, proj
         segment.kind === 'heading' ? (
           <HeadingCard key={segment.widget.id} text={segment.widget.body ?? ''} />
         ) : (
-          <div key={segment.widgets[0]?.id} className={boardClass(layout)}>
+          <div key={segment.widgets[0]?.id} className={boardClass(layout, { fitText: segment.widgets.some(isTextCard) })}>
             {segment.widgets.map((widget) => {
               const card = cardOf(widget);
               return card.kind === 'text' ? (
