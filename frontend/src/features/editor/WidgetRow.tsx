@@ -7,11 +7,10 @@ import type { Tab, Widget } from '../../api/types';
 import { Button } from '../../components/Button';
 import { ConfirmAction } from '../../components/ConfirmAction';
 import { inputClass } from '../../components/form';
-import { Icon } from '../../components/icons';
+import { Icon, type IconName } from '../../components/icons';
 import { t } from '../../i18n';
 import { useAdminMutation } from '../admin/adminQueries';
 import { cardEditorPath } from '../dashboards/cardTools';
-import { Glyph, type GlyphName } from '../dashboards/glyphs';
 import { cardListTitle, cardSizeWords, cardTypeLabel } from './cardLabels';
 import { HEIGHT_LABEL } from './layoutInput';
 import { SizeSelect } from './SizeSelect';
@@ -33,7 +32,7 @@ interface WidgetRowProps {
 }
 
 /** The glyph for a card's kind: a chart type draws its own shape, a text or heading its own. */
-function glyphOf(widget: Widget): GlyphName {
+function glyphOf(widget: Widget): IconName {
   const kind = widget.chart_type;
   if (kind === 'text' || kind === 'heading') {
     return kind;
@@ -78,7 +77,7 @@ function TabSelect({ widget, tabs, disabled, onChange }: { widget: Widget; tabs:
 function RowTitle({ widget }: { widget: Widget }) {
   return (
     <span className="flex min-w-0 flex-1 items-center gap-3">
-      <Glyph name={glyphOf(widget)} className="text-muted" />
+      <Icon name={glyphOf(widget)} className="text-muted" />
       <span className="flex min-w-0 flex-col">
         <Link to={cardEditorPath(widget)} className="truncate font-medium text-accent-text">
           {cardListTitle(widget)}

@@ -2,7 +2,6 @@ import { IconButton } from '../../components/Button';
 import { Icon } from '../../components/icons';
 import { plural, t } from '../../i18n';
 import { formatNumber } from './charts/format';
-import { Glyph } from './ValueGlyph';
 
 interface ChosenPaneProps {
   /** The draft, in the order the link will carry it. */
@@ -26,7 +25,7 @@ function Pick({ value, label, gone, onRemove }: { value: string; label: string |
         <span className={`block truncate ${asId ? 'font-mono text-figure' : ''}`}>{shown}</span>
         {gone && (
           <small className="flex items-center gap-1 text-label-small leading-snug text-warn">
-            <Glyph name="warn" size={12} />
+            <Icon name="warn" size={12} />
             {t('valuelist.gone_row')}
           </small>
         )}

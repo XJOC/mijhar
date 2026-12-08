@@ -8,7 +8,6 @@ import { formatNumber } from './charts/format';
 import { CHIP } from './filterChip';
 import { useFilterValues } from './useFilterValues';
 import { goneValues, chipSummary, type ChipSummary } from './valueSelection';
-import { Glyph } from './ValueGlyph';
 
 // The panel and its search are fetched when a viewer first opens a list filter.
 const ValueListPanel = lazy(() => import('./ValueListPanel').then((module) => ({ default: module.ValueListPanel })));
@@ -92,7 +91,7 @@ function ChipButton({ chipRef, label, summary, warn, open, panelId, onToggle, on
       <span className="min-w-0 truncate">
         <SummaryText summary={summary} />
       </span>
-      {warn && <Glyph name="warn" size={15} role="img" aria-label={t('valuelist.gone_chip')} aria-hidden={undefined} className="text-warn" />}
+      {warn && <Icon name="warn" size={15} role="img" aria-label={t('valuelist.gone_chip')} aria-hidden={undefined} className="text-warn" />}
       <Icon name="chevronDown" size={14} className="ms-auto text-muted" />
     </button>
   );
@@ -103,7 +102,7 @@ function GoneNote({ name, values, onDrop }: { name: string; values: readonly str
   const [only] = values;
   return (
     <p role="status" className="order-last flex basis-full flex-wrap items-center gap-x-2.5 gap-y-1 text-label text-ink-2">
-      <Glyph name="warn" className="self-start text-warn max-phone:mt-1" />
+      <Icon name="warn" className="self-start text-warn max-phone:mt-1" />
       <span className="min-w-0 flex-1">
         {values.length === 1 && only !== undefined ? (
           <>
