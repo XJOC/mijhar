@@ -1,0 +1,141 @@
+import { useId, useState } from 'react';
+
+import { errorMessage } from '../../api/errors';
+import { Skeleton } from '../../components/Skeleton';
+import { bodyCellClass, headCellClass, tableFrameClass } from '../../components/tableStyles';
+import { plural, t } from '../../i18n';
+import { formatNumber } from '../dashboards/charts/format';
+import { VALUE_LIST_LIMIT, readValueList, type ValueList } from '../dashboards/valueList';
+import { columnRoles, previewRows } from './previewValues';
+import { ViewerLook } from './ViewerLook';
+import type { Preview } from './usePreview';
+
+type TabId = 'viewer' | 'values';
+
+const TAB =
+  'border-b-2 border-transparent pt-2 pb-1.75 text-control text-muted transition-colors duration-150 ease-standard hover:text-ink aria-selected:border-accent aria-selected:font-medium aria-selected:text-ink';
+
+/** Which column the cards receive and which the viewer reads, in one sentence. */
+function Summary({ columns }: { columns: readonly string[] }) {
+  const roles = columnRoles(columns);
+  if (roles === null) {
+    return null;
+  }
+  const text =
+    roles.shown === null
+      ? t('filters.values_sum_one').replace('{sent}', roles.sent)
+      : t('filters.values_sum_two').replace('{sent}', roles.sent).replace('{shown}', roles.shown);
+  return <p className="text-control text-ink-2 text-pretty">{text}</p>;
+}
+
+export function ValuesTable({ list }: { list: ValueList }) {
+  const { shown, rest } = previewRows(list);
+  return (
+    <div className={tableFrameClass}>
+      <table className="w-full text-control">
+        <thead>
+          <tr>
+            <th className={headCellClass}>{t(list.labelled ? 'filters.values_col_sent' : 'filters.values_col_both')}</th>
+            {list.labelled && <th className={headCellClass}>{t('filters.values_col_shown')}</th>}
+          </tr>
+        </thead>
+        <tbody>
+          {shown.map((option) => (
+            <tr key={option.value}>
+              <td className={`${bodyCellClass} font-mono text-figure text-ink-2`}>{option.value}</td>
+              {list.labelled && <td className={bodyCellClass}>{option.label}</td>}
+            </tr>
+          ))}
+          {rest > 0 && (
+            <tr>
+              <td colSpan={list.labelled ? 2 : 1} className={`${bodyCellClass} text-label text-muted`}>
+                {plural('filters.values_rest', rest, formatNumber(rest))}
+              </td>
+            </tr>
+          )}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+interface PreviewListProps {
+  label: string;
+  multiple: boolean;
+  list: ValueList;
+  columns: readonly string[];
+}
+
+/** The two tabs of a good preview: the list as the viewer sees it, and the values it sends. */
+function PreviewList({ label, multiple, list, columns }: PreviewListProps) {
+  const [tab, setTab] = useState<TabId>('viewer');
+  const id = useId();
+  const tabButton = (which: TabId, text: string) => (
+    <button key={which} type="button" role="tab" id={`${id}-${which}`} aria-selected={tab === which} aria-controls={`${id}-pane`} onClick={() => setTab(which)} className={TAB}>
+      {text}
+    </button>
+  );
+  return (
+    <>
+      <Summary columns={columns} />
+      {list.truncated && (
+        <p className="rounded-md border border-seam-strong px-3 py-2.5 text-label text-ink-2 text-pretty">
+          {t('filters.values_over').replaceAll('{count}', formatNumber(VALUE_LIST_LIMIT))}
+        </p>
+      )}
+      {list.options.length === 0 ? (
+        <p className="text-control text-ink-2">{t('filters.values_empty')}</p>
+      ) : (
+        <>
+          <div role="tablist" aria-label={t('filters.values_tabs')} className="flex gap-5 border-b border-seam">
+            {tabButton('viewer', t('filters.values_tab_viewer'))}
+            {tabButton('values', t('filters.values_tab_values'))}
+          </div>
+          <div role="tabpanel" id={`${id}-pane`} aria-labelledby={`${id}-${tab}`}>
+            {tab === 'viewer' ? <ViewerLook label={label} multiple={multiple} list={list} /> : <ValuesTable list={list} />}
+          </div>
+        </>
+      )}
+    </>
+  );
+}
+
+interface ValuesPreviewProps {
+  preview: Preview;
+  /** The SQL as typed now; a preview of older SQL dims, as the card editor's does. */
+  sql: string;
+  label: string;
+  multiple: boolean;
+}
+
+/** What the viewer will get from the query: the list, the columns' roles, or the problem. */
+export function ValuesPreview({ preview, sql, label, multiple }: ValuesPreviewProps) {
+  if (preview.pending) {
+    return <Skeleton lines={4} />;
+  }
+  if (preview.error !== null) {
+    return (
+      <div className="flex flex-col gap-1">
+        <p role="alert" className="text-label text-down">
+          {errorMessage(preview.error)}
+        </p>
+        <p className="text-label text-muted">{t('filters.values_failed_note')}</p>
+      </div>
+    );
+  }
+  if (preview.result === null) {
+    return <p className="text-control text-muted">{t('filters.values_not_run')}</p>;
+  }
+  const read = readValueList(preview.result);
+  return (
+    <div className={`flex flex-col gap-2.5 ${preview.ranSql !== sql ? 'opacity-50' : ''}`}>
+      {read.ok ? (
+        <PreviewList label={label} multiple={multiple} list={read.list} columns={preview.result.columns} />
+      ) : (
+        <p role="alert" className="text-control text-down">
+          {t(read.problem)}
+        </p>
+      )}
+    </div>
+  );
+}

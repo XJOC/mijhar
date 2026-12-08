@@ -8,14 +8,26 @@ import { t, type MessageKey } from '../../i18n';
 import { AdminSection } from '../admin/AdminPage';
 import { useAdminMutation } from '../admin/adminQueries';
 import { dashboardQueryKey } from '../dashboards/useDashboard';
-import { WORKSPACE_TREE_KEY } from '../workspace/useWorkspaceTree';
-import { EMPTY_FILTER, toDrafts, toFiltersUpdate, validateFilterNames, type FilterDraft } from './filterInput';
+import { WORKSPACE_TREE_KEY, useWorkspaceTree } from '../workspace/useWorkspaceTree';
+import {
+  EMPTY_FILTER,
+  toDrafts,
+  toFiltersUpdate,
+  validateFilterNames,
+  validateValuesSource,
+  type FilterDraft,
+} from './filterInput';
 import { FilterRow } from './FilterRow';
 
 /** The dashboard's filters, edited as one list and saved with one PUT. */
 export function FiltersSection({ dashboard }: { dashboard: DashboardView }) {
   const [drafts, setDrafts] = useState<FilterDraft[]>(() => toDrafts(dashboard.filters));
   const [nameErrors, setNameErrors] = useState<(MessageKey | undefined)[]>([]);
+  const [sourceErrors, setSourceErrors] = useState<(MessageKey | undefined)[]>([]);
+  // A new values query starts on the project the dashboard belongs to.
+  const tree = useWorkspaceTree();
+  const defaultProjectId =
+    tree.data?.projects.find((project) => project.folders.some((folder) => folder.id === dashboard.folder_id))?.id ?? null;
   const [saved, setSaved] = useState(false);
   const update = useAdminMutation(
     (body: DashboardUpdate) => apiSend<Dashboard>('PUT', `/admin/dashboards/${String(dashboard.id)}`, body),
@@ -26,13 +38,16 @@ export function FiltersSection({ dashboard }: { dashboard: DashboardView }) {
     setDrafts(next);
     // Errors are by position, which a removal shifts; the next save checks again.
     setNameErrors([]);
+    setSourceErrors([]);
     setSaved(false);
   }
 
   function submit() {
     const found = validateFilterNames(drafts);
+    const sources = validateValuesSource(drafts);
     setNameErrors(found);
-    if (found.every((error) => error === undefined)) {
+    setSourceErrors(sources);
+    if ([...found, ...sources].every((error) => error === undefined)) {
       update.mutate(toFiltersUpdate(dashboard, drafts), { onSuccess: () => setSaved(true) });
     }
   }
@@ -54,6 +69,8 @@ export function FiltersSection({ dashboard }: { dashboard: DashboardView }) {
                 key={index}
                 draft={draft}
                 nameError={nameErrors[index]}
+                sourceError={sourceErrors[index]}
+                defaultProjectId={defaultProjectId}
                 onChange={(next) => change(drafts.map((item, at) => (at === index ? next : item)))}
                 onRemove={() => change(drafts.filter((_, at) => at !== index))}
               />

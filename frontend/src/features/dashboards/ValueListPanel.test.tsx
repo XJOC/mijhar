@@ -82,7 +82,7 @@ describe('the value panel states', () => {
   it('shows skeleton rows and a disabled search while the list loads', () => {
     const html = renderPanel({ kind: 'pending' });
     expect(html).toContain('aria-busy="true"');
-    expect(html).toContain('disabled');
+    expect(html).toContain('disabled=""');
     expect(optionCount(html)).toBe(0);
   });
 
@@ -127,7 +127,7 @@ describe('the value panel list', () => {
     expect(html).toContain('aria-multiselectable="true"');
     expect(text(html)).toContain('المختارة');
     expect(text(html)).toContain('مدينة 2');
-    expect(html).toMatch(/<button[^>]*disabled[^>]*>\s*تطبيق/);
+    expect(html).toMatch(/<button[^>]*\sdisabled=""[^>]*>\s*تطبيق/);
   });
 
   it('starts a single choice with "all", applies on a pick and has no apply button', () => {
