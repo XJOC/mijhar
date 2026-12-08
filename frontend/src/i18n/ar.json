@@ -28,6 +28,8 @@
   "widget.refresh": "تحديث",
   "widget.refreshing": "جارٍ التحديث",
   "widget.truncated": "النتيجة مقطوعة",
+  "widget.forbidden": "لا تملك صلاحية هذه البطاقة، فبياناتها من مشروع آخر. اطلب صلاحيته من المسؤول",
+  "widget.from_project": "من مشروع",
   "widget.export_csv": "تصدير CSV",
   "widget.exporting": "جارٍ التصدير",
   "export.truncated": "الملف مقطوع عند حد الخادم، ولا يحوي كل الصفوف",

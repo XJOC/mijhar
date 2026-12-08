@@ -1,6 +1,7 @@
 import type { UseQueryResult } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
+import { isForbidden } from '../../api/errors';
 import type { QueryResult } from '../../api/types';
 import { IconButton } from '../../components/Button';
 import { Icon } from '../../components/icons';
@@ -20,6 +21,8 @@ interface WidgetHeaderProps {
   /** KPI and bar cells: the figure leads, so the time moves to the foot and the tools show on hover. */
   compact: boolean;
   selected: boolean;
+  /** Set for admins when the card reads another project than its dashboard's. */
+  projectName: string | null;
 }
 
 /**
@@ -60,6 +63,9 @@ interface ToolsProps {
 
 function Tools({ tools, compact, selected, inert }: ToolsProps) {
   const floating = compact && !selected ? FLOATING : 'ms-auto';
+  if (tools.length === 0) {
+    return null;
+  }
   return (
     <>
       <div role="group" aria-label={t('widget.actions')} inert={inert} className={`flex items-center gap-px ${floating} ${ROW_HIDDEN}`}>
@@ -95,10 +101,25 @@ interface CardHeaderProps {
   stamp: ReactNode;
   tools: CardTool[];
   inert?: boolean;
+  /** The card's project, shown to admins when it is not the dashboard's. */
+  projectName?: string | null;
+}
+
+/** Which database an admin's card reads, when the board mixes projects (PROJECT_PLAN 2.13). */
+function ProjectTag({ name }: { name: string }) {
+  return (
+    <span
+      title={`${t('widget.from_project')} ${name}`}
+      className="inline-flex h-5.5 max-w-32 shrink-0 items-center rounded-sm border border-seam px-2 text-label-small text-muted"
+    >
+      <span className="sr-only">{t('widget.from_project')} </span>
+      <span className="truncate">{name}</span>
+    </span>
+  );
 }
 
 /** The title, how fresh and complete the result is, and the card's actions. */
-export function CardHeader({ title, headingId, truncated, compact, selected, stamp, tools, inert = false }: CardHeaderProps) {
+export function CardHeader({ title, headingId, truncated, compact, selected, stamp, tools, inert = false, projectName = null }: CardHeaderProps) {
   return (
     <header className="flex min-h-7 items-center gap-2">
       <h2
@@ -117,13 +138,14 @@ export function CardHeader({ title, headingId, truncated, compact, selected, sta
         </span>
       )}
       {!compact && stamp}
+      {projectName !== null && <ProjectTag name={projectName} />}
       <Tools tools={tools} compact={compact} selected={selected} inert={inert} />
     </header>
   );
 }
 
 /** The board's header for a card that runs on its own. */
-export function WidgetHeader({ title, headingId, run, onExport, exporting, onShowSql, compact, selected }: WidgetHeaderProps) {
+export function WidgetHeader({ title, headingId, run, onExport, exporting, onShowSql, compact, selected, projectName }: WidgetHeaderProps) {
   const tools = cardTools({
     onShowSql,
     selected,
@@ -132,6 +154,7 @@ export function WidgetHeader({ title, headingId, run, onExport, exporting, onSho
     fetching: run.isFetching,
     onExport,
     exporting,
+    forbidden: run.isError && isForbidden(run.error),
   });
   return (
     <CardHeader
@@ -142,6 +165,7 @@ export function WidgetHeader({ title, headingId, run, onExport, exporting, onSho
       selected={selected}
       stamp={<Freshness run={run} inHeader />}
       tools={tools}
+      projectName={projectName}
     />
   );
 }

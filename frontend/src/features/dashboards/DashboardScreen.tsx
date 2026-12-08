@@ -16,6 +16,7 @@ import { readFilterValues, writeFilterValues } from './filters';
 import { boardClass, orderWidgets } from './grid';
 import { Inspector } from './inspector/Inspector';
 import { useDashboard } from './useDashboard';
+import { useProjectNames } from './widgetProject';
 import { WidgetCard } from './WidgetCard';
 
 function hasValues(values: FilterValues): boolean {
@@ -40,6 +41,7 @@ function DashboardContent({ dashboard }: { dashboard: DashboardView }) {
   const [sheetOpen, setSheetOpen] = useState(false);
   const selected = canInspect ? (widgets.find((widget) => widget.id === picked) ?? widgets[0] ?? null) : null;
   const source = useSourceName(dashboard.id);
+  const projectName = useProjectNames(dashboard.id);
   const closeSheet = useCallback(() => setSheetOpen(false), []);
 
   function apply(values: FilterValues) {
@@ -76,6 +78,8 @@ function DashboardContent({ dashboard }: { dashboard: DashboardView }) {
                   actions={{ onClearFilters, onShowSql: canInspect ? showSql : undefined }}
                   selected={selected?.id === widget.id}
                   onSelect={canInspect ? select : undefined}
+                  // The project is an admin's concern; a viewer sees the card as part of the board.
+                  projectName={canInspect ? projectName(widget.project_id) : null}
                 />
               );
             })}

@@ -20,6 +20,8 @@ interface WidgetCardProps {
   selected: boolean;
   /** Set for admins: a click on the cell selects it and shows its query. */
   onSelect?: (() => void) | undefined;
+  /** Set for admins when the card reads another project than its dashboard's. */
+  projectName: string | null;
 }
 
 /**
@@ -54,7 +56,7 @@ function CardBody({ widget, run, actions }: { widget: Widget; run: UseQueryResul
 }
 
 /** One board cell: it runs on its own, so a slow or failing card leaves the others alone. */
-export function WidgetCard({ widget, layout, filters, actions, selected, onSelect }: WidgetCardProps) {
+export function WidgetCard({ widget, layout, filters, actions, selected, onSelect, projectName }: WidgetCardProps) {
   const run = useWidgetRun(widget.id, filters);
   const exported = useMutation({ mutationFn: () => exportWidgetCsv(widget, filters) });
   const headingId = useId();
@@ -85,6 +87,7 @@ export function WidgetCard({ widget, layout, filters, actions, selected, onSelec
         onShowSql={actions.onShowSql}
         compact={compact}
         selected={selected}
+        projectName={projectName}
       />
       <ExportNotice exported={exported} />
       {/* A table with rows bleeds to the cell's edges and scrolls itself; other content

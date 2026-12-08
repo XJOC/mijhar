@@ -26,6 +26,8 @@ export interface CardToolState {
   fetching: boolean;
   onExport: () => void;
   exporting: boolean;
+  /** The run was refused for this user (403): refresh and CSV would be refused too. */
+  forbidden: boolean;
 }
 
 /**
@@ -44,6 +46,9 @@ export function cardTools(state: CardToolState): CardTool[] {
       pressed: state.selected,
       spinning: false,
     });
+  }
+  if (state.forbidden) {
+    return tools;
   }
   tools.push(
     {

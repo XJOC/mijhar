@@ -36,6 +36,7 @@ const INERT_TOOLS = cardTools({
   fetching: false,
   onExport: () => undefined,
   exporting: false,
+  forbidden: false,
 });
 
 function Message({ children, action }: { children: ReactNode; action?: ReactNode }) {

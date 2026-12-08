@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-import { canRetry, errorMessage } from '../../api/errors';
+import { canRetry, errorMessage, isForbidden } from '../../api/errors';
 import type { ChartType } from '../../api/types';
 import { Button } from '../../components/Button';
 import { ErrorCode } from '../../components/ErrorState';
@@ -97,7 +97,11 @@ export function CardEmpty({ kind, actions }: { kind: ChartType; actions: CardAct
   );
 }
 
-/** The cause in Arabic, the machine code beside it, and a retry. */
+/**
+ * The cause in Arabic, the machine code beside it, and a retry. A card the
+ * dashboard opened but refused to run is one whose project the user has no
+ * grant on, so it says that in the card's own words; a retry cannot help.
+ */
 export function CardError({ kind, error, onRetry, actions }: { kind: ChartType; error: unknown; onRetry: () => void; actions: CardActions }) {
   return (
     <StateMessage
@@ -111,7 +115,7 @@ export function CardError({ kind, error, onRetry, actions }: { kind: ChartType; 
         </>
       }
     >
-      <span role="alert">{errorMessage(error)}</span>
+      <span role="alert">{isForbidden(error) ? t('widget.forbidden') : errorMessage(error)}</span>
       <ErrorCode error={error} />
     </StateMessage>
   );

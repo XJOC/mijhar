@@ -1,7 +1,9 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, test } from 'vitest';
 
-import { CardSkeleton } from './CardStates';
+import { ApiError } from '../../api/client';
+import { t } from '../../i18n';
+import { CardError, CardSkeleton } from './CardStates';
 
 test('the bar-list skeleton carries both row shapes, so a narrow cell does not change shape when the rows arrive', () => {
   const html = renderToStaticMarkup(<CardSkeleton kind="bar" bars />);
@@ -16,4 +18,13 @@ test('the bar-list skeleton carries both row shapes, so a narrow cell does not c
   ]);
   // The same 292px content box as the list, where the bar drops to 8px under its label.
   expect(html).toContain('@max-[292px]:h-2');
+});
+
+test("a card whose project the viewer may not read says so in the card, with no retry", () => {
+  const html = renderToStaticMarkup(
+    <CardError kind="bar" error={new ApiError(403, 'forbidden')} onRetry={() => undefined} actions={{}} />,
+  );
+  expect(html).toContain(t('widget.forbidden'));
+  expect(html).not.toContain(t('errors.forbidden'));
+  expect(html).not.toContain(t('action.retry'));
 });
