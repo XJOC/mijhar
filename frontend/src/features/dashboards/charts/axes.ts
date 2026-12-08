@@ -89,6 +89,11 @@ function pickY(result: QueryResult, limit: number, taken: readonly (string | nul
   return picked;
 }
 
+/** Whether a type reads axes under these settings: a table, and a KPI with one value, do not. */
+export function readsAxes(type: ChartType, visual: VisualConfig): boolean {
+  return shapeOf(type, visual) !== null;
+}
+
 /**
  * The axes a card draws (PROJECT_PLAN 6, "المحاور التلقائية"): an empty x or
  * an empty y means "automatic", and the browser picks it from the result. A

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import type { Cell, DashboardFilter, QueryResult } from '../../api/types';
+import type { Cell, DashboardFilter, QueryResult, VisualConfig } from '../../api/types';
 import { CHART_TYPES } from './chartTypes';
-import { needsAxes, toggleMoney, toggleY, toPreviewBody, valueColumns, xColumns } from './previewInput';
+import { clearAxes, keepSaved, needsAxes, shownAxes, toggleMoney, toggleY, toPreviewBody, valueColumns, xColumns } from './previewInput';
 
 function filter(name: string, multiple: boolean): DashboardFilter {
   return { name, label: name, kind: 'text', multiple, allowed_values: [] };
@@ -91,5 +91,44 @@ describe('amount columns', () => {
     expect(picked.money).toEqual(['total', 'fee']);
     expect(picked.y).toEqual(['total']);
     expect(toggleMoney(options, picked, 'fee', false).money).toEqual(['total']);
+  });
+});
+
+describe('automatic axes in the editor', () => {
+  const sales: QueryResult = { columns: ['city', 'orders', 'revenue'], rows: [['الرياض', 10, '1500.50']], truncated: false };
+  const blank: VisualConfig = { x: null, y: [], money: [] };
+
+  it('shows the picked axes as automatic, and the saved settings stay empty', () => {
+    expect(shownAxes(sales, 'bar', blank)).toEqual({ visual: { x: 'city', y: ['orders', 'revenue'], money: [] }, autoX: true, autoY: true });
+  });
+
+  it('shows nothing automatic before a result arrives', () => {
+    expect(shownAxes(null, 'bar', blank)).toEqual({ visual: blank, autoX: false, autoY: false });
+  });
+
+  it('an untouched picker saves the empty axes again', () => {
+    const shown = shownAxes(sales, 'bar', blank);
+    expect(keepSaved(blank, shown.visual, shown.visual)).toEqual(blank);
+  });
+
+  it('a changed x is saved alone, and the value columns stay automatic', () => {
+    const shown = shownAxes(sales, 'bar', blank);
+    expect(keepSaved(blank, shown.visual, { ...shown.visual, x: 'orders' })).toEqual({ x: 'orders', y: [], money: [] });
+  });
+
+  it('a changed value list is saved in full, and x stays automatic', () => {
+    const shown = shownAxes(sales, 'bar', blank);
+    expect(keepSaved(blank, shown.visual, { ...shown.visual, y: ['revenue'] })).toEqual({ x: null, y: ['revenue'], money: [] });
+  });
+
+  it('a saved axis is kept when another control changes', () => {
+    const saved: VisualConfig = { x: 'city', y: ['orders'], money: [] };
+    const shown = shownAxes(sales, 'bar', saved);
+    expect(shown).toEqual({ visual: saved, autoX: false, autoY: false });
+    expect(keepSaved(saved, shown.visual, { ...shown.visual, money: ['revenue'] })).toEqual({ ...saved, money: ['revenue'] });
+  });
+
+  it('clearing the axes returns them to automatic and keeps the other settings', () => {
+    expect(clearAxes({ x: 'city', y: ['orders'], money: ['orders'] })).toEqual({ x: null, y: [], money: ['orders'] });
   });
 });
