@@ -3,7 +3,6 @@ import { useId, useState } from 'react';
 import { errorMessage } from '../../api/errors';
 import type { Schema } from '../../api/types';
 import { Button } from '../../components/Button';
-import { ErrorCode } from '../../components/ErrorState';
 import { plural, t } from '../../i18n';
 import { formatNumber } from '../dashboards/charts/format';
 import { formatRunTime } from '../dashboards/runTime';
@@ -49,12 +48,7 @@ function RunMeta({ preview, stale }: { preview: Preview; stale: boolean }) {
 function QueryFoot({ error }: { error: unknown }) {
   if (error !== null) {
     // The server names the cause by code only, so no token is underlined (DESIGN.md, Card editor).
-    return (
-      <p role="alert" className="text-label text-down">
-        {errorMessage(error)}
-        <ErrorCode error={error} />
-      </p>
-    );
+    return <p role="alert" className="text-label text-down">{errorMessage(error)}</p>;
   }
   return (
     <p className="text-label-small text-muted">

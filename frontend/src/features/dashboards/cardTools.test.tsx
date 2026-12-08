@@ -1,13 +1,15 @@
 import { renderToStaticMarkup } from 'react-dom/server';
+import { MemoryRouter } from 'react-router';
 import { expect, test } from 'vitest';
 
 import { t } from '../../i18n';
 import { CardMenu } from './CardMenu';
-import { cardTools, type CardToolState } from './cardTools';
+import { cardEditorPath, cardTools, type CardToolState } from './cardTools';
+
+const EDITOR = '/admin/widgets/4?dashboard=3';
 
 const idle: CardToolState = {
-  onShowSql: undefined,
-  selected: false,
+  editTo: undefined,
   onRefresh: () => undefined,
   refreshing: false,
   fetching: false,
@@ -15,14 +17,30 @@ const idle: CardToolState = {
   exporting: false,
 };
 
-/** The labels of the menu's rows, in the order they are drawn. */
-function menuRows(state: CardToolState): string[] {
-  const html = renderToStaticMarkup(<CardMenu tools={cardTools(state)} />);
-  return [...html.matchAll(/<button[^>]*data-card-tool="[a-z]+"[^>]*>.*?<span>([^<]*)<\/span><\/button>/g)].map((match) => match[1] ?? '');
+function renderMenu(state: CardToolState): string {
+  return renderToStaticMarkup(
+    <MemoryRouter>
+      <CardMenu tools={cardTools(state)} />
+    </MemoryRouter>,
+  );
 }
 
-test('an admin menu holds the query, refresh and CSV, in that order', () => {
-  expect(menuRows({ ...idle, onShowSql: () => undefined })).toEqual([t('widget.show_sql'), t('widget.refresh'), t('widget.export_csv')]);
+/** The labels of the menu's rows, links and buttons alike, in the order they are drawn. */
+function menuRows(state: CardToolState): string[] {
+  return [...renderMenu(state).matchAll(/<(a|button)[^>]*data-card-tool="[a-z]+"[^>]*>.*?<span>([^<]*)<\/span><\/\1>/g)].map((match) => match[2] ?? '');
+}
+
+test('an admin menu holds edit card, refresh and CSV, in that order', () => {
+  expect(menuRows({ ...idle, editTo: EDITOR })).toEqual([t('widget.edit'), t('widget.refresh'), t('widget.export_csv')]);
+});
+
+test('edit card is a link to the card editor', () => {
+  const html = renderMenu({ ...idle, editTo: EDITOR });
+  expect(html).toMatch(/<a[^>]*data-card-tool="edit"[^>]*href="\/admin\/widgets\/4\?dashboard=3"|<a[^>]*href="\/admin\/widgets\/4\?dashboard=3"[^>]*data-card-tool="edit"/);
+});
+
+test('the card editor opens at the card, beside its dashboard', () => {
+  expect(cardEditorPath({ id: 4, dashboard_id: 3 })).toBe(EDITOR);
 });
 
 test('anyone else gets refresh and CSV only', () => {
@@ -30,7 +48,7 @@ test('anyone else gets refresh and CSV only', () => {
 });
 
 test('the menu button carries its Arabic name and points at the menu', () => {
-  const html = renderToStaticMarkup(<CardMenu tools={cardTools(idle)} />);
+  const html = renderMenu(idle);
   expect(html).toContain(`aria-label="${t('widget.menu')}"`);
   // HTML attribute names ignore case; React writes this one as popoverTarget.
   expect(html).toMatch(/popovertarget="([^"]+)"[\s\S]*id="\1"[^>]*popover="auto"/i);
@@ -38,7 +56,7 @@ test('the menu button carries its Arabic name and points at the menu', () => {
 
 test('busy tools stay in the menu, disabled', () => {
   const tools = cardTools({ ...idle, fetching: true, refreshing: true, exporting: true });
-  expect(tools.map((tool) => [tool.id, tool.disabled])).toEqual([
+  expect(tools.map((tool) => [tool.id, tool.id !== 'edit' && tool.disabled])).toEqual([
     ['refresh', true],
     ['csv', true],
   ]);
