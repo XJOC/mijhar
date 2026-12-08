@@ -30,7 +30,7 @@ export function resolveOpenTab(tabs: readonly Tab[], param: string | null): Open
 }
 
 /** The address params with the open tab set; the filter values stay. */
-export function withOpenTab(params: URLSearchParams, tab: Tab): URLSearchParams {
+export function withOpenTab(params: URLSearchParams, tab: Pick<Tab, 'id'>): URLSearchParams {
   const next = new URLSearchParams(params);
   next.set(TAB_PARAM, String(tab.id));
   return next;

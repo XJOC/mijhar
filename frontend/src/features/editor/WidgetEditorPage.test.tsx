@@ -17,6 +17,7 @@ const dashboard: DashboardView = {
   description: '',
   layout: 'seamed',
   filters: [],
+  tabs: [],
   widgets: [],
 };
 
@@ -53,8 +54,10 @@ const projects = [project(2, 'Analytics', true), project(3, 'Archive', false), p
 const fromAnalytics: Widget = {
   id: 9,
   dashboard_id: 3,
+  tab_id: null,
   title: 'Visits',
   chart_type: 'table',
+  body: null,
   sql_query: 'SELECT 1',
   visual_config: { x: null, y: [], money: [] },
   position: 0,

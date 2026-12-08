@@ -66,7 +66,7 @@ describe('toWidgetUpdate', () => {
   });
 
   it("keeps a card from another project on its project, so resizing does not move it to the dashboard's", () => {
-    expect(toWidgetUpdate({ ...widget(1, 3), project_id: 2 }, { width: 4 }).project_id).toBe(2);
+    expect(toWidgetUpdate({ ...widget(1, 3), project_id: 2 }, { width: 4 })).toMatchObject({ project_id: 2 });
   });
 
   it('changes the height only', () => {

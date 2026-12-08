@@ -1,4 +1,4 @@
-import type { TextCardType } from '../../api/types';
+import type { TextCardType, Widget } from '../../api/types';
 import type { MessageKey } from '../../i18n';
 import type { TextWidget } from '../dashboards/cardKind';
 import type { TextCardUpdate } from './widgetList';
@@ -92,7 +92,7 @@ export function toNewTextCard(dashboardId: number, form: TextForm, position: num
 }
 
 /** PUT /admin/widgets/:id. A card that changes tab goes to the end of the new one, at `endOfTab`. */
-export function toTextCardUpdate(widget: TextWidget, form: TextForm, endOfTab: number): TextCardUpdate {
+export function toTextCardUpdate(widget: Pick<Widget, 'tab_id' | 'position'>, form: TextForm, endOfTab: number): TextCardUpdate {
   return fields(form, form.tab_id === widget.tab_id ? widget.position : endOfTab);
 }
 
