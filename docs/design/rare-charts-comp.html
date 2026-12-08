@@ -104,7 +104,6 @@ h1 { font-size: calc(22px * var(--fs)); font-weight: 600; line-height: 1.35; tex
 .c-head h2 { flex: 0 1 auto; min-width: 0; font-size: calc(14px * var(--fs)); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .c-meta { flex: none; font-size: calc(13px * var(--fs)); color: var(--muted); white-space: nowrap; }
 .c-meta.old { color: var(--warn); }
-@container (max-width: 240px) { .c-meta.period { display: none; } }
 .c-tools { display: flex; align-items: center; gap: 1px; margin-inline-start: auto; flex: none; }
 .c-act { display: grid; place-items: center; width: 26px; height: 26px; border-radius: var(--r); color: var(--muted); }
 .c-act:hover { background: var(--panel-2); color: var(--ink); }
@@ -347,7 +346,7 @@ h1 { font-size: calc(22px * var(--fs)); font-weight: 600; line-height: 1.35; tex
 /* editor additions */
 .types { grid-template-columns: repeat(3, 1fr); }
 .type { position: relative; }
-.type .fit { position: absolute; top: 4px; inset-inline-end: 4px; width: 12px; height: 12px; color: var(--ink-2); }
+.type .fit { position: absolute; top: 4px; inset-inline-end: 4px; width: 14px; height: 14px; color: var(--ink); }
 .type .fit.ic { stroke-width: 2.4; }
 .fit-line { font-size: calc(12px * var(--fs)); color: var(--muted); line-height: 1.5; }
 .fit-line b { color: var(--ink-2); font-weight: 500; }
@@ -365,7 +364,7 @@ h1 { font-size: calc(22px * var(--fs)); font-weight: 600; line-height: 1.35; tex
   .actions .btn { display: none; }
   .filters { gap: 6px; }
   .filter { flex: 1; justify-content: space-between; }
-  .fresh, .legend { display: none; }
+  .fresh, .legend, .c-meta { display: none; }
   .board { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .c-tools { margin-inline-start: auto; }
   .c-act.ed, .c-act.rf, .c-act.cv { display: none; }
@@ -392,6 +391,7 @@ h1 { font-size: calc(22px * var(--fs)); font-weight: 600; line-height: 1.35; tex
   .mm button { min-height: 56px; }
   .pv th, .pv td { padding-inline: 10px; }
   .pv .tot { inset-inline-end: auto; }
+  .pv th[data-mk] { padding-block: 13px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before { transition: none !important; animation: none !important; } }
 </style>
@@ -461,7 +461,7 @@ h1 { font-size: calc(22px * var(--fs)); font-weight: 600; line-height: 1.35; tex
     </div>
     <div class="bench">
       <aside class="settings" aria-label="إعدادات البطاقة">
-        <section class="grp"><h2>نوع العرض</h2><div class="types" id="types"></div><p class="fit-line" id="fitLine"></p></section>
+        <section class="grp"><h2>نوع العرض</h2><div class="types" id="types"></div><p class="fit-line" id="fitLine" aria-live="polite"></p></section>
         <section class="grp" id="colsGrp" aria-live="polite"></section>
         <section class="grp">
           <h2>الحجم في اللوحة</h2>
@@ -598,7 +598,7 @@ function hintFor(c, v, clickable = true) {
   const f = c.f, r = c.rows; const lit = f && R.filters[f] === v;
   return f && r ? 'انقر لعرض الخيارات' : f ? (lit ? `انقر لإزالة فلتر «${v}»` : `انقر لفلترة اللوحة بـ «${v}»`) : r ? 'انقر لعرض الصفوف' : '';
 }
-const mkAttr = (c, v, fig, on = true) => (on && (c.f || c.rows) ? `data-mk="${c.id}" data-v="${esc(v)}" data-fig="${esc(fig)}" tabindex="0" role="button"` : '');
+const mkAttr = (c, v, fig, on = true, focus = true) => (on && (c.f || c.rows) ? `data-mk="${c.id}" data-v="${esc(v)}" data-fig="${esc(fig ? fig + (c.unit ? ' ' + c.unit : c.money ? ' ريال' : '') : '')}"${focus ? ' tabindex="0" role="button"' : ''}` : '');
 const isLit = (c, v) => !!c.f && R.filters[c.f] === v;
 const tipHtml = (title, rowsHtml, hint) => `<div class="t-d">${title}</div>${rowsHtml}${hint ? `<div class="t-h">${hint}</div>` : ''}`;
 const tipRow = (label, val, extra = '') => `<div class="t-r"><span>${label}</span><b class="num" dir="ltr"${extra}>${val}</b></div>`;
@@ -608,7 +608,7 @@ function altText(c, d) {
   if (c.type === 'waterfall') {
     const bars = wfBars(c, d).bars; const ch = bars.filter((b) => !b.total); const up = ch.reduce((a, b) => (b.d > a.d ? b : a), ch[0]); const dn = ch.reduce((a, b) => (b.d < a.d ? b : a), ch[0]);
     const end = bars[bars.length - 1];
-    return `شلال: ${c.title}، من ${bars[0].name} ${fmt(bars[0].to)} إلى ${end.name} ${fmt(end.to)} في ${ch.length} خطوة. أكبر زيادة ${up.name} +${fmt(up.d)}${dn.d < 0 ? `، وأكبر نقصان ${dn.name} ${fmt(dn.d)}` : ''}.`;
+    return `شلال: ${c.title}، من ${bars[0].name} ${fmt(bars[0].to)} إلى ${end.name} ${fmt(end.to)} في ${more(ch.length, 'خطوة واحدة', 'خطوتين', 'خطوات', 'خطوة')}. أكبر زيادة ${up.name} +${fmt(up.d)}${dn.d < 0 ? `، وأكبر نقصان ${dn.name} ${fmt(dn.d)}` : ''}.`;
   }
   if (c.type === 'sankey') {
     const lay = sankeyLayout(d, 400, 200); if (lay.cycle) return 'تدفق فيه دورة، فلا يُرسم.';
@@ -625,10 +625,10 @@ function altText(c, d) {
 }
 
 /* ---------- waterfall: floating bars, drawn here as SVG the way Chart.js draws floating bars on canvas ---------- */
-function wfBars(c, d) {
+function wfBars(c, d, cap = 22) {
   let rows = d.slice(); const first = c.firstTotal ? rows.shift() : null; let folded = 0;
-  if (rows.length > 22) {
-    const keep = new Set(rows.map((r, i) => [i, Math.abs(r[1])]).sort((a, b) => b[1] - a[1]).slice(0, 21).map((x) => x[0]));
+  if (rows.length > cap) {
+    const keep = new Set(rows.map((r, i) => [i, Math.abs(r[1])]).sort((a, b) => b[1] - a[1]).slice(0, cap - 1).map((x) => x[0]));
     const rest = rows.filter((_, i) => !keep.has(i)); folded = rest.length;
     rows = [...rows.filter((_, i) => keep.has(i)), [`أخرى (${folded})`, sum(rest.map((r) => r[1]))]];
   }
@@ -639,9 +639,42 @@ function wfBars(c, d) {
   return { bars, folded };
 }
 const wfGood = (c, b) => (c.better === 'down' ? b.d < 0 : b.d > 0);
+function wfTip(c, b) {
+  const cls = b.total ? 'total' : wfGood(c, b) ? 'up' : 'down'; const sign = b.d > 0 ? '+' : '';
+  const after = tipRow('الإجمالي بعد الخطوة', amt(fmt(b.to), c.money));
+  return tipHtml(esc(b.name), (b.total ? tipRow(b.computed ? 'مجموع الخطوات' : 'الإجمالي', amt(fmt(b.d), c.money)) : tipRow(b.d > 0 ? 'زيادة' : 'نقصان', amt(sign + fmt(b.d), c.money), ` style="color:var(--${cls === 'up' ? 'up' : 'down'})"`) + after), b.total ? '' : hintFor(c, b.name));
+}
+/* a narrow card draws the bridge as rows: the name in full at inline-start, the bar floating along the row, the signed figure at its end */
+function wfRows(c, w, h, bars) {
+  const n = bars.length; const ends = bars.flatMap((b) => [b.from, b.to, 0]); const a = Math.min(...ends), z = Math.max(...ends);
+  const labW = Math.min(w * .4, Math.max(...bars.map((b) => b.name.length)) * 6.2 + 12); const figW = 88; const plotW = w - labW - figW - 6;
+  const rowH = Math.min(36, (h - 4) / n); const X = (v) => labW + 6 + (v - a) / (z - a) * plotW; const P = (x) => w - x;
+  let g = `<line x1="${P(X(0))}" x2="${P(X(0))}" y1="2" y2="${2 + n * rowH}" stroke="var(--seam-strong)"/>`;
+  bars.forEach((b, i) => {
+    const y0 = 2 + i * rowH, cy = y0 + rowH / 2; const lo = X(Math.min(b.from, b.to)), hi = X(Math.max(b.from, b.to)); const bw = Math.max(2, hi - lo);
+    const cls = b.total ? 'total' : wfGood(c, b) ? 'up' : 'down'; const fill = b.total ? 'var(--accent)' : cls === 'up' ? 'var(--up)' : 'var(--down)';
+    const clickable = !b.total && !b.computed; const lit = clickable && isLit(c, b.name);
+    const txt = (b.total ? '' : b.d < 0 ? MINUS : '+') + fmt(Math.abs(b.d)); const tw = txt.length * 6.6; const ex = P(hi) - 6;
+    g += `<g class="wb${lit ? ' lit' : ''}" ${tipAttr(wfTip(c, b))} ${clickable ? mkAttr(c, b.name, fmt(b.d)) : ''} aria-label="${esc(b.name)}، ${fmt(b.d)}"><rect class="hit" x="0" y="${y0}" width="${w}" height="${rowH}"/><rect class="bm" x="${P(hi)}" y="${cy - 7}" width="${bw}" height="14" rx="2" fill="${fill}"/>`;
+    g += `<text x="${w - 2}" y="${cy + 4}" text-anchor="end">${esc(cut(b.name, labW - 4))}<title>${esc(b.name)}</title></text>`;
+    if (!b.total) g += `<path d="${b.d >= 0 ? `M${ex - tw - 5},${cy - 4}l3.5,6h-7z` : `M${ex - tw - 5},${cy + 2}l3.5,-6h-7z`}" fill="var(--${cls})"/>`;
+    g += `<text class="wf-val ${b.total ? '' : cls}" x="${ex - tw}" y="${cy + 4}">${txt}</text></g>`;
+    if (i < n - 1) g += `<line x1="${P(X(b.to))}" x2="${P(X(b.to))}" y1="${cy + 7}" y2="${cy + rowH - 7}" stroke="var(--prev)" stroke-width="1"/>`;
+  });
+  return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(altText(c, dataFor(c)))}">${g}</svg>`;
+}
+/* the fold a card will draw is decided before the plot, so the line that names it is reserved and the plot is never redrawn under it */
+function wfFold(c, d, W, H, rows) {
+  const extra = (c.firstTotal ? 1 : 0) + (c.endTotal ? 1 : 0); const hSlot = H - (rows >= 2 ? 26 : 0) - 28;
+  return wfBars(c, d, W - 60 < 420 ? Math.max(3, Math.floor((hSlot - 4) / 22) - extra) : 22).folded;
+}
 function wfSvg(c, w, h) {
-  const { bars } = wfBars(c, dataFor(c)); const n = bars.length;
   const L = 52, Rt = 8, T = 22, B = 24, pw = w - L - Rt, ph = h - T - B;
+  /* a card narrower than 420px draws rows and folds harder, so every row keeps 22px and its figure */
+  const narrow = pw < 420; const extra = (c.firstTotal ? 1 : 0) + (c.endTotal ? 1 : 0);
+  const plan = narrow ? wfBars(c, dataFor(c), Math.max(3, Math.floor((h - 4) / 22) - extra)) : wfBars(c, dataFor(c));
+  const { bars } = plan; const n = bars.length; PLOTS[c.id].folded = plan.folded;
+  if (narrow) return wfRows(c, w, h, bars);
   const ends = bars.flatMap((b) => [b.from, b.to, 0]); const lo = Math.min(...ends), hi = Math.max(...ends);
   let step = niceStep((hi - lo) / 4); while ((hi - lo) / step > 5.2) step *= 2;
   const a = Math.floor(lo / step) * step, z = Math.ceil(hi / step) * step; const top = Math.max(Math.abs(a), Math.abs(z));
@@ -653,9 +686,7 @@ function wfSvg(c, w, h) {
   bars.forEach((b, i) => {
     const cx = L + slot * (i + .5), x0 = cx - bw / 2; const yt = y(Math.max(b.from, b.to)), yb = y(Math.min(b.from, b.to)); const hh = Math.max(2, yb - yt);
     const cls = b.total ? 'total' : wfGood(c, b) ? 'up' : 'down'; const fill = b.total ? 'var(--accent)' : cls === 'up' ? 'var(--up)' : 'var(--down)';
-    const sign = b.d > 0 ? '+' : '';
-    const after = tipRow('الإجمالي بعد الخطوة', amt(fmt(b.to), c.money));
-    const tip = tipHtml(esc(b.name), (b.total ? tipRow(b.computed ? 'مجموع الخطوات' : 'الإجمالي', amt(fmt(b.d), c.money)) : tipRow(b.d > 0 ? 'زيادة' : 'نقصان', amt(sign + fmt(b.d), c.money), ` style="color:var(--${cls === 'up' ? 'up' : 'down'})"`) + after), b.total ? '' : hintFor(c, b.name));
+    const tip = wfTip(c, b);
     const clickable = !b.total && !b.computed;
     const lit = clickable && isLit(c, b.name);
     g += `<g class="wb${lit ? ' lit' : ''}" ${tipAttr(tip)} ${clickable ? mkAttr(c, b.name, fmt(b.d)) : ''} aria-label="${esc(b.name)}، ${fmt(b.d)}"><rect class="hit" x="${L + slot * i}" y="${T - 16}" width="${slot}" height="${ph + 16 + B}"/><rect class="bm" x="${x0}" y="${yt}" width="${bw}" height="${hh}" rx="2" fill="${fill}"/>`;
@@ -664,7 +695,7 @@ function wfSvg(c, w, h) {
     }
     if (showVals || b.total) {
       const txt = (b.total ? '' : b.d < 0 ? MINUS : '+') + fmt(Math.abs(b.d)); const tw = txt.length * 6.6 + (b.total ? 0 : 11); const up = b.d >= 0;
-      const ty = up ? yt - 6 : yb + 14; const sx = cx - tw / 2;
+      const ty = up ? yt - 6 : yb + 14; const sx = i === 0 && b.total ? L + 2 : i === n - 1 && b.total ? w - Rt - tw - 2 : Math.min(Math.max(cx - tw / 2, L + 2), w - Rt - tw - 2);
       if (!b.total) g += `<path d="${b.d >= 0 ? `M${sx + 4},${ty - 9}l3.5,6h-7z` : `M${sx + 4},${ty - 3}l3.5,-6h-7z`}" fill="var(--${cls})"/>`;
       g += `<text class="wf-val ${b.total ? '' : cls}" x="${sx + (b.total ? 0 : 11)}" y="${ty}">${txt}</text>`;
     }
@@ -675,8 +706,8 @@ function wfSvg(c, w, h) {
   return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(altText(c, dataFor(c)))}">${g}</svg>`;
 }
 function wfHtml(c, W, H, rows) {
-  PLOTS[c.id] = { fn: wfSvg, c };
-  const { folded } = wfBars(c, dataFor(c));
+  PLOTS[c.id] = { fn: wfSvg, c, rows };
+  const folded = wfFold(c, dataFor(c), W, H, rows);
   const key = rows >= 2 ? `<div class="legend"><span><i class="sw sq" style="background:var(--accent)"></i>إجمالي</span><span><i class="sw sq" style="background:var(--up)"></i>${c.better === 'down' ? 'نقصان جيد' : 'زيادة'}</span><span><i class="sw sq" style="background:var(--down)"></i>${c.better === 'down' ? 'زيادة غير مرغوبة' : 'نقصان'}</span></div>` : '';
   const note = folded && rows >= 2 ? `<p class="wf-foot">«أخرى» تجمع ${folded} خطوة صغيرة. ملف CSV يحوي الخطوات كلها.</p>` : '';
   return `<div class="wf">${key}<div class="slot" data-draw="${c.id}"></div>${note}</div>`;
@@ -711,7 +742,7 @@ function sankeyLayout(links, W, H) {
   return { nodes, links: ls, cols, nl };
 }
 function sankeyFits(c, W, rows) { const d = dataFor(c); const names = new Set(d.flatMap((l) => [l[0], l[1]])); return W >= 300 && rows >= 2 && names.size <= 40 && d.length <= 120; }
-function sankeySvg(c, w, h, hover) {
+function sankeySvg(c, w, h) {
   const d = dataFor(c); const lay = sankeyLayout(d, w, h - 4);
   if (lay.cycle) return '';
   const { nodes, links, cols, nl } = lay; const nodeW = 10;
@@ -720,24 +751,21 @@ function sankeySvg(c, w, h, hover) {
   nodes.forEach((nd) => { nd.x = gS + nd.layer * (plotW - nodeW) / Math.max(1, nl - 1); });
   const P = (x) => w - x;
   const litNode = nodes.find((nd) => nd.layer === 0 && isLit(c, nd.name));
-  const hi = hover || (litNode ? { k: 'n', i: litNode.i } : null);
-  const onN = new Set(), onL = new Set();
-  if (hi && hi.k === 'n') { onN.add(hi.i); nodes[hi.i].in.concat(nodes[hi.i].out).forEach((l) => { onL.add(l.j); onN.add(l.a.i); onN.add(l.b.i); }); }
-  if (hi && hi.k === 'l') { onL.add(hi.i); onN.add(links[hi.i].a.i); onN.add(links[hi.i].b.i); }
+  PLOTS[c.id].lay = lay; PLOTS[c.id].base = litNode ? { k: 'n', i: litNode.i } : null;
   let g = '';
   links.forEach((l) => {
     const x0 = P(l.a.x + nodeW), x1 = P(l.b.x), xm = (x0 + x1) / 2; const dd = `M${x0},${l.sy + 2}C${xm},${l.sy + 2} ${xm},${l.ty + 2} ${x1},${l.ty + 2}`;
     const share = (l.v / sum(l.a.out.map((o) => o.v)) * 100).toFixed(1);
     const tip = tipHtml(`${esc(l.a.name)} ← ${esc(l.b.name)}`, tipRow(c.unit, fmt(l.v)) + `<div class="t-s">${share}% مما يخرج من «${esc(l.a.name)}»</div>`, '');
-    g += `<path class="sk-link${onL.has(l.j) ? ' on' : ''}" d="${dd}" stroke-width="${l.w}"/><path d="${dd}" fill="none" stroke="transparent" stroke-width="${Math.max(l.w, 10)}" data-hl="${l.j}" ${tipAttr(tip)}/>`;
+    g += `<path class="sk-link" data-lk="${l.j}" d="${dd}" stroke-width="${l.w}"/><path d="${dd}" fill="none" stroke="transparent" stroke-width="${Math.max(l.w, 10)}" data-hl="${l.j}" ${tipAttr(tip)}/>`;
   });
-  nodes.forEach((nd) => {
-    const x = P(nd.x + nodeW), my = nd.y + nd.h / 2 + 2; const side = nd.layer === 0 ? 'in' : nd.layer === nl - 1 ? 'out' : 'mid';
-    const lit = nd.layer === 0 && isLit(c, nd.name); const mk = nd.layer === 0 ? mkAttr(c, nd.name, fmt(nd.val)) : '';
+  [...nodes].sort((p, r) => p.layer - r.layer || p.y - r.y).forEach((nd, order) => {
+    const x = P(nd.x + nodeW);
+    const mk = nd.layer === 0 ? mkAttr(c, nd.name, fmt(nd.val), true, false) : '';
     const inV = sum(nd.in.map((l) => l.v)), outV = sum(nd.out.map((l) => l.v));
     const rowsT = inV && outV && inV !== outV ? tipRow('داخل', fmt(inV)) + tipRow('خارج', fmt(outV)) : tipRow(c.unit, fmt(nd.val));
     const tip = tipHtml(esc(nd.name), rowsT, nd.layer === 0 ? hintFor(c, nd.name) : '');
-    g += `<g ${tipAttr(tip)} data-hn="${nd.i}" ${mk} aria-label="${esc(nd.name)}، ${fmt(nd.val)}"><rect x="${x - 3}" y="${nd.y + 2 - 2}" width="${nodeW + 6}" height="${nd.h + 4}" fill="transparent"/><rect class="sk-node${onN.has(nd.i) ? ' on' : ''}" x="${x}" y="${nd.y + 2}" width="${nodeW}" height="${nd.h}" rx="1.5"/></g>`;
+    g += `<g ${tipAttr(tip)} data-hn="${nd.i}" ${mk} tabindex="${order === 0 ? 0 : -1}" role="${mk ? 'button' : 'group'}" aria-label="${esc(nd.name)}، ${fmt(nd.val)}"><rect x="${x - 3}" y="${nd.y + 2 - 2}" width="${nodeW + 6}" height="${nd.h + 4}" fill="transparent"/><rect class="sk-node" data-nk="${nd.i}" x="${x}" y="${nd.y + 2}" width="${nodeW}" height="${nd.h}" rx="1.5"/></g>`;
   });
   const bottoms = {};
   [...nodes].sort((p, r) => p.y - r.y).forEach((nd) => {
@@ -749,8 +777,17 @@ function sankeySvg(c, w, h, hover) {
     g += `<text class="sk-lab${lit ? ' lit' : ''}" x="${lx}" y="${two ? my - 2 : my + 4}" text-anchor="${anc}">${esc(cut(nd.name, maxPx))}</text>`;
     if (two) g += `<text class="sk-val${lit ? ' lit' : ''}" x="${lx}" y="${my + 11}" text-anchor="${anc}">${fmt(nd.val)}</text>`;
   });
-  const cls = hi ? 'sk-dim' : '';
-  return `<svg class="${cls}" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(altText(c, d))}">${g}</svg>`;
+  return `<svg class="sk-svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="group" aria-label="${esc(altText(c, d))}">${g}</svg>`;
+}
+/* the highlight toggles classes in place, so keyboard focus survives it */
+function skLight(slot, hi) {
+  const p = PLOTS[slot.dataset.draw]; const svg = slot.querySelector('svg'); if (!p || !p.lay || !svg) return;
+  const { nodes, links } = p.lay; const onN = new Set(), onL = new Set();
+  if (hi && hi.k === 'n') { onN.add(hi.i); nodes[hi.i].in.concat(nodes[hi.i].out).forEach((l) => { onL.add(l.j); onN.add(l.a.i); onN.add(l.b.i); }); }
+  if (hi && hi.k === 'l') { onL.add(hi.i); onN.add(links[hi.i].a.i); onN.add(links[hi.i].b.i); }
+  svg.classList.toggle('sk-dim', !!hi);
+  svg.querySelectorAll('.sk-link').forEach((e) => e.classList.toggle('on', onL.has(+e.dataset.lk)));
+  svg.querySelectorAll('.sk-node').forEach((e) => e.classList.toggle('on', onN.has(+e.dataset.nk)));
 }
 function flowList(c, rows) {
   const d = [...dataFor(c)].sort((a, b) => b[2] - a[2]); const top = d[0][2];
@@ -793,7 +830,7 @@ function mapHtml(c, W, H, rows) {
 /* ---------- pivot table: one long result turned into rows by columns in the browser ---------- */
 function pivotHtml(c, W, H, rows) {
   const p = dataFor(c);
-  if (p.colsK.length > 24 || p.rowsK.length > 500) return `<div class="state"><p>المحوري يرسم حتى 24 عموداً و500 صف، وهذه النتيجة فيها ${p.colsK.length} عموداً. ضيّق الاستعلام أو اختر عمود أعمدة أقل قيماً.</p><button class="btn" data-open="1">فتح في المحرر</button></div>`;
+  if (p.colsK.length > 24 || p.rowsK.length > 500) return `<div class="state"><p>المحوري يرسم حتى 24 عموداً و500 صف، وهذه النتيجة فيها ${p.colsK.length} عموداً.</p>${c.id === 'ed' ? '' : '<button class="btn" data-open="1">فتح في المحرر</button>'}</div>`;
   const rowTot = p.cells.map((r) => sum(r.map((v) => v || 0))); const colTot = p.colsK.map((_, k) => sum(p.cells.map((r) => r[k] || 0))); const grand = sum(rowTot);
   const flat = p.cells.flat().filter((v) => v != null); const step = ramp(flat);
   const cell = (v, r, k) => {
@@ -815,18 +852,20 @@ const PV_MAIN = { rowDim: 'المنطقة', colDim: 'الشهر', rowsK: PV_ROWS
 const PV_MANY = { rowDim: 'المدينة', colDim: 'الشهر', rowsK: MANY_ROWS, colsK: MANY_COLS, cells: MANY_CELLS, valName: 'الإيرادات' };
 const PV_OVER = { rowDim: 'المنطقة', colDim: 'الفئة', rowsK: PV_ROWS, colsK: OVER_COLS, cells: PV_ROWS.map((_, r) => OVER_COLS.map((__, k) => 1000 + r * 37 + k * 11)), valName: 'الإيرادات' };
 const CARDS = [
-  { id: 'wf', type: 'waterfall', w: 3, h: 2, title: 'جسر صافي الربح من نوفمبر إلى ديسمبر', money: true, rows: true, firstTotal: true, endTotal: true, endName: 'صافي ربح ديسمبر', better: 'up', data: BRIDGE, alt: (s) => genSteps(s === 'over' ? 140 : 40) },
-  { id: 'map', type: 'map', w: 1, h: 2, title: 'الطلبات حسب المنطقة', unit: 'طلباً', f: 'region', rows: true, data: REG_ORDERS, alt: () => [...REG_ORDERS.map((r, i) => (i === 3 ? ['منطقة ' + r[0], r[1]] : r)), ['نيوم', 40], ['الخرج', 120]] },
-  { id: 'sk', type: 'sankey', w: 2, h: 2, title: 'من أين يصل الزوار وأين ينتهون', unit: 'جلسة', f: 'channel', rows: false, data: FLOWS, alt: (s) => (s === 'over' ? FLOWS_OVER : FLOWS_MANY) },
-  { id: 'pv', type: 'pivot', w: 2, h: 2, title: 'الإيرادات حسب المنطقة والشهر', money: true, f: 'region', rows: true, heat: true, totRow: true, totCol: true, data: PV_MAIN, alt: (s) => (s === 'over' ? PV_OVER : PV_MANY) },
-  { id: 'map2', type: 'map', w: 2, h: 2, title: 'الإيرادات حسب المنطقة', unit: 'ريال', money: true, list: true, f: 'region', rows: true, data: REG_REV },
+  { id: 'wf', noun: 'سجلات', type: 'waterfall', w: 3, h: 2, title: 'جسر صافي الربح من نوفمبر إلى ديسمبر', money: true, rows: true, firstTotal: true, endTotal: true, endName: 'صافي ربح ديسمبر', better: 'up', data: BRIDGE, alt: (s) => genSteps(s === 'over' ? 140 : 40) },
+  { id: 'map', noun: 'طلبات', type: 'map', w: 1, h: 2, title: 'الطلبات حسب المنطقة', unit: 'طلباً', f: 'region', rows: true, data: REG_ORDERS, alt: () => [...REG_ORDERS.map((r, i) => (i === 3 ? ['منطقة ' + r[0], r[1]] : r)), ['نيوم', 40], ['الخرج', 120]] },
+  { id: 'sk', noun: 'جلسات', type: 'sankey', w: 2, h: 2, title: 'من أين يصل الزوار وأين ينتهون', unit: 'جلسة', f: 'channel', rows: false, data: FLOWS, alt: (s) => (s === 'over' ? FLOWS_OVER : FLOWS_MANY) },
+  { id: 'pv', noun: 'طلبات', type: 'pivot', w: 2, h: 2, title: 'الإيرادات حسب المنطقة والشهر', money: true, f: 'region', rows: true, heat: true, totRow: true, totCol: true, data: PV_MAIN, alt: (s) => (s === 'over' ? PV_OVER : PV_MANY) },
+  { id: 'map2', noun: 'طلبات', type: 'map', w: 2, h: 2, title: 'الإيرادات حسب المنطقة', unit: 'ريال', money: true, list: true, f: 'region', rows: true, data: REG_REV },
   { id: 'sk2', type: 'sankey', w: 1, h: 2, title: 'أكبر التدفقات', unit: 'جلسة', rows: false, data: FLOWS.slice(0, 19).concat(FLOWS.slice(19)), alt: (s) => (s === 'over' ? FLOWS_OVER : FLOWS_MANY) },
-  { id: 'wf2', type: 'waterfall', w: 1, h: 2, title: 'من الإيراد إلى صافي الربح', money: true, rows: true, firstTotal: true, endTotal: true, endName: 'صافي الربح', better: 'up', data: PROFIT }
+  { id: 'wf2', noun: 'سجلات', type: 'waterfall', w: 1, h: 2, title: 'من الإيراد إلى صافي الربح', money: true, rows: true, firstTotal: true, endTotal: true, endName: 'صافي الربح', better: 'up', data: PROFIT }
 ];
 const dataFor = (c) => (c.alt && (R.state === 'many' || R.state === 'over') ? c.alt(R.state) : c.data);
 
 function skeleton(type, W, rows) {
   const bar = (s) => `<span class="sk" ${s ? `style="${s}"` : ''}></span>`;
+  if (type === 'waterfall' && W < 420) return `<div class="state" style="align-items:stretch;justify-content:flex-start;gap:0">${[[0, 70], [30, 40], [50, 12], [32, 18], [28, 14], [0, 28], [0, 60]].slice(0, rows > 1 ? 7 : 3).map(([off, len]) => `<div style="display:flex;align-items:center;gap:10px;height:22px"><span class="sk" style="width:34%"></span><span style="flex:1;display:flex"><span class="sk" style="margin-inline-start:${off}%;width:${len}%;height:12px"></span></span></div>`).join('')}</div>`;
+  if (type === 'sankey' && !(W >= 300 && rows >= 2)) return `<div class="state" style="align-items:stretch;justify-content:flex-start;gap:0">${Array.from({ length: rows > 1 ? 6 : 3 }, (_, i) => `<div style="display:flex;flex-direction:column;gap:6px;padding-block:7px"><span class="sk" style="width:${70 - i * 6}%"></span><span class="sk" style="height:6px;width:${100 - i * 13}%"></span></div>`).join('')}</div>`;
   if (type === 'waterfall') return `<div class="state" style="align-items:stretch;justify-content:flex-end;flex-direction:row;gap:10px;padding-bottom:20px">${[[0, 70], [70, 22], [92, 12], [74, 9], [66, 11], [0, 66]].map(([b, t]) => `<div style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;height:100%"><span class="sk" style="height:${t}%;margin-bottom:${b * .8}%"></span></div>`).join('')}</div>`;
   if (type === 'sankey') return `<div class="state" style="align-items:stretch;flex-direction:row;gap:0;justify-content:space-between">${[[48, 28, 14, 10], [36, 30, 22], [60, 20, 20]].map((col) => `<div style="display:flex;flex-direction:column;gap:8px;justify-content:center;width:12%">${col.map((h) => `<span class="sk" style="height:${h}px"></span>`).join('')}</div>`).join('')}</div>`;
   if (type === 'map') return `<div class="state" style="align-items:stretch"><div class="tm" style="flex:1">${REG.map(([, , , col, row]) => `<span class="sk" style="grid-column:${col + 1};grid-row:${row + 1};height:auto"></span>`).join('')}</div></div>`;
@@ -891,20 +930,30 @@ function placeTip(x, y) {
   tip.style.left = Math.max(8, left) + 'px'; tip.style.top = Math.max(8, top) + 'px';
 }
 function showTip(el, x, y) { tip.innerHTML = TIPS[+el.dataset.tip]; tip.hidden = false; placeTip(x, y); }
-let hov = null;
+const skHi = (slot, h) => (h ? (h.dataset.hn != null ? { k: 'n', i: +h.dataset.hn } : { k: 'l', i: +h.dataset.hl }) : null);
+const skBase = (slot) => slot._pin || (PLOTS[slot.dataset.draw] && PLOTS[slot.dataset.draw].base) || null;
 document.addEventListener('mousemove', (e) => {
   const t = e.target.closest && e.target.closest('[data-tip]');
   if (t) showTip(t, e.clientX, e.clientY); else tip.hidden = true;
-  const slot = e.target.closest && e.target.closest('[data-draw]'); const h = e.target.closest && e.target.closest('[data-hn],[data-hl]');
-  const key = h ? (h.dataset.hn != null ? 'n' + h.dataset.hn : 'l' + h.dataset.hl) : '';
-  if (slot && PLOTS[slot.dataset.draw] && PLOTS[slot.dataset.draw].c.type === 'sankey' && key !== (slot._k || '')) {
-    slot._k = key; drawSlot(slot, h ? (h.dataset.hn != null ? { k: 'n', i: +h.dataset.hn } : { k: 'l', i: +h.dataset.hl }) : null);
-    const t2 = document.elementFromPoint(e.clientX, e.clientY); if (t2 && t2.closest('[data-tip]')) showTip(t2.closest('[data-tip]'), e.clientX, e.clientY);
-  }
+  const slot = e.target.closest && e.target.closest('[data-draw]'); if (!slot || !PLOTS[slot.dataset.draw] || PLOTS[slot.dataset.draw].c.type !== 'sankey') return;
+  const h = e.target.closest('[data-hn],[data-hl]'); const key = h ? (h.dataset.hn != null ? 'n' + h.dataset.hn : 'l' + h.dataset.hl) : '';
+  if (key !== (slot._k || '')) { slot._k = key; skLight(slot, h ? skHi(slot, h) : skBase(slot)); }
 });
 document.addEventListener('mouseleave', () => { tip.hidden = true; });
-document.addEventListener('focusin', (e) => { const t = e.target.closest && e.target.closest('[data-tip]'); if (t) { const r = t.getBoundingClientRect(); showTip(t, r.left + r.width / 2, r.top + r.height / 2); } });
-document.addEventListener('focusout', () => { tip.hidden = true; });
+document.addEventListener('focusin', (e) => {
+  const t = e.target.closest && e.target.closest('[data-tip]'); if (t) { const r = t.getBoundingClientRect(); showTip(t, r.left + r.width / 2, r.top + r.height / 2); }
+  const n = e.target.closest && e.target.closest('[data-hn]'); if (n) { const slot = n.closest('[data-draw]'); if (slot) skLight(slot, skHi(slot, n)); }
+});
+document.addEventListener('focusout', (e) => {
+  tip.hidden = true; const n = e.target.closest && e.target.closest('[data-hn]'); if (n) { const slot = n.closest('[data-draw]'); if (slot) skLight(slot, skBase(slot)); }
+});
+/* arrows move through a Sankey's nodes layer by layer, top to bottom: the chart is one tab stop */
+function skMove(e) {
+  const n = e.target.closest && e.target.closest('[data-hn]'); if (!n || !['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return false;
+  const all = [...n.closest('svg').querySelectorAll('[data-hn]')]; const i = all.indexOf(n);
+  const to = e.key === 'Home' ? 0 : e.key === 'End' ? all.length - 1 : Math.min(all.length - 1, Math.max(0, i + (e.key === 'ArrowDown' ? 1 : -1)));
+  all.forEach((x) => x.setAttribute('tabindex', '-1')); all[to].setAttribute('tabindex', '0'); all[to].focus(); e.preventDefault(); return true;
+}
 
 const FILTER_NAME = { channel: 'القناة', region: 'المنطقة' };
 function setNotice(html, undo) {
@@ -926,13 +975,13 @@ function markClick(el, e) {
   const run = (k) => { closeMark(); if (k === 'rows') setNotice(`تُفتح صفحة الصفوف خلف «${esc(v)}»، وهي مرسومة في صفحة النقر على الرسم.`, false); else applyFilter(c, v, k === 'clear'); };
   if (acts.length === 1 && !touch()) { run(acts[0]); return; }
   closeMark();
-  const label = { filter: [`فلترة اللوحة بـ «${esc(v)}»`, `يضبط فلتر «${FILTER_NAME[f]}» لبطاقات اللوحة`, ic.filter], clear: [`إزالة فلتر «${esc(v)}»`, `يعود فلتر «${FILTER_NAME[f]}» إلى الكل`, ic.filter], rows: ['عرض الصفوف', `${esc(c.title)} بفلتر «${esc(v)}» وفلاتر اللوحة نفسها`, ic.rows] };
+  const label = { filter: [`فلترة اللوحة بـ «${esc(v)}»`, `يضبط فلتر «${FILTER_NAME[f]}» لبطاقات اللوحة`, ic.filter], clear: [`إزالة فلتر «${esc(v)}»`, `يعود فلتر «${FILTER_NAME[f]}» إلى الكل`, ic.filter], rows: ['عرض الصفوف', `${c.noun || 'صفوف'} «${esc(v)}» بفلاتر اللوحة نفسها`, ic.rows] };
   const m = document.createElement('div'); m.className = 'mm'; m.setAttribute('role', 'menu');
-  m.innerHTML = `<div class="mm-h"><span>${esc(v)}</span>${fig ? `<span class="num" dir="ltr">${esc(fig)}</span>` : ''}</div>${acts.map((k) => `<button role="menuitem" data-act="${k}">${label[k][2]}<span>${label[k][0]}<span>${label[k][1]}</span></span></button>`).join('')}`;
+  m.innerHTML = `<div class="mm-h"><span>${esc(v)}</span>${fig ? `<span class="num" dir="ltr">${fig.endsWith(' ريال') ? amt(esc(fig.slice(0, -5)), true) : esc(fig)}</span>` : ''}</div>${acts.map((k) => `<button role="menuitem" data-act="${k}">${label[k][2]}<span>${label[k][0]}<span>${label[k][1]}</span></span></button>`).join('')}`;
   document.body.appendChild(m);
   const r = m.getBoundingClientRect(); const px = e.clientX || el.getBoundingClientRect().left, py = e.clientY || el.getBoundingClientRect().bottom;
   m.style.left = Math.min(Math.max(8, px - r.width / 2), innerWidth - r.width - 8) + 'px'; m.style.top = (py + 12 + r.height > innerHeight ? py - r.height - 12 : py + 12) + 'px';
-  m._run = run; m.querySelector('button').focus();
+  m._run = run; m._from = el; m.querySelector('button').focus({ preventScroll: true });
 }
 
 /* ---------- editor ---------- */
@@ -980,7 +1029,7 @@ function problemFor(type, res) {
   if (type === 'map') return t.length === 1 && kinds(res).n.length === 1 ? `لم نجد أسماء مناطق المملكة في عمود <code>${first}</code>. تقرأ الخريطة أسماء المناطق الثلاث عشرة، مثل «الرياض» أو «منطقة مكة المكرمة».` : `الخريطة تحتاج عمود اسم المنطقة وعمود قيمة رقمياً. نتيجة هذا الاستعلام فيها ${describe(res)}.`;
   return `المحوري يحتاج عمودين نصيين للصفوف والأعمدة وعمود قيمة رقمياً. نتيجة هذا الاستعلام فيها ${describe(res)}.`;
 }
-const E = { type: 'sankey', result: 'flows', w: 2, h: 2, firstTotal: true, endTotal: true, better: 'up', heat: true, totRow: true, totCol: true, money: { waterfall: true, pivot: true, map: false, sankey: false } };
+const E = { type: 'sankey', result: 'flows', w: 2, h: 2, firstTotal: true, endTotal: true, better: 'up', heat: false, totRow: true, totCol: true, money: { waterfall: true, pivot: true, map: false, sankey: false } };
 let EDCARD = null;
 function editorCard() {
   const res = RES[E.result]; const base = { id: 'ed', type: E.type, w: E.w, h: E.h, title: $('title').value.trim() || res.title, st: 'data', money: !!E.money[E.type], unit: E.type === 'sankey' ? 'جلسة' : 'طلباً' };
@@ -1009,7 +1058,7 @@ function renderCols() {
 }
 function renderTypes() {
   const res = RES[E.result];
-  $('types').innerHTML = TYPES.map(([id, l, p]) => `<button class="type" type="button" aria-pressed="${E.type === id}" data-type="${id}"${NEW.includes(id) && fits(id, res) ? ' title="يناسب نتيجتك"' : ''}><svg class="ic" viewBox="0 0 24 24">${p}</svg>${l}${NEW.includes(id) && fits(id, res) ? ic.check : ''}</button>`).join('');
+  $('types').innerHTML = TYPES.map(([id, l, p]) => `<button class="type" type="button" aria-pressed="${E.type === id}" data-type="${id}"${NEW.includes(id) && fits(id, res) ? ` title="يناسب نتيجتك" aria-label="${l}، يناسب نتيجتك"` : ''}><svg class="ic" viewBox="0 0 24 24">${p}</svg>${l}${NEW.includes(id) && fits(id, res) ? ic.check : ''}</button>`).join('');
   const ok = NEW.filter((t) => fits(t, res));
   $('fitLine').innerHTML = ok.length ? `يناسب نتيجتك: <b>${ok.map((t) => NAMES[t]).join('، ')}</b>.` : 'نتيجتك لا تناسب أياً من الأنواع الأربعة الجديدة.';
 }
@@ -1043,17 +1092,27 @@ const app = $('app');
 function setView(v) { app.dataset.view = v; $('rView').value = v; $('rResult').hidden = v !== 'editor'; $('dashView').hidden = v !== 'board'; $('edView').hidden = v !== 'editor'; render(); }
 function render() { closeMark(); if (app.dataset.view === 'board') renderBoard(); else renderEditor(); }
 function closeMenus() { document.querySelectorAll('.c-menu').forEach((m) => m.remove()); document.querySelectorAll('[data-menu]').forEach((b) => b.setAttribute('aria-expanded', 'false')); }
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeMenus(); closeMark(); } if (e.key === 'Enter' || e.key === ' ') { const m = e.target.closest && e.target.closest('[data-mk]'); if (m && !m.matches('button')) { e.preventDefault(); markClick(m, e); } } });
+document.addEventListener('keydown', (e) => {
+  const mm = e.target.closest && e.target.closest('.mm');
+  if (mm) {
+    const items = [...mm.querySelectorAll('button')]; const i = items.indexOf(document.activeElement);
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Home' || e.key === 'End') { e.preventDefault(); items[e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : (i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length].focus(); return; }
+    if (e.key === 'Escape') { const from = mm._from; closeMark(); if (from && from.isConnected) from.focus(); return; }
+    if (e.key === 'Tab') { closeMark(); return; }
+  }
+  if (skMove(e)) return;
+  if (e.key === 'Escape') { closeMenus(); closeMark(); } if (e.key === 'Enter' || e.key === ' ') { const m = e.target.closest && e.target.closest('[data-mk]'); if (m && !m.matches('button')) { e.preventDefault(); markClick(m, e); } } });
 document.addEventListener('click', (e) => {
   if (!e.target.closest('[data-menu]')) closeMenus();
   if (!e.target.closest('.mm') && !e.target.closest('[data-mk]')) closeMark();
+  const sn = e.target.closest('[data-hn]'); if (sn) { const slot = sn.closest('[data-draw]'); if (slot) { const same = slot._pin && slot._pin.i === +sn.dataset.hn; slot._pin = same ? null : skHi(slot, sn); skLight(slot, slot._pin || skBase(slot)); } }
   const mk = e.target.closest('[data-mk]'); if (mk) { markClick(mk, e); return; }
   const t = e.target.closest('button, a'); if (!t) return;
   if (t.dataset.act) { const m = t.closest('.mm'); m._run(t.dataset.act); return; }
   if (t.dataset.undo) { const u = R.undo; if (u) { R.filters[u.f] = u.v; $(u.f === 'region' ? 'fRegion' : 'fChannel').querySelector('.f-v').textContent = u.v || (u.f === 'region' ? 'كل المناطق' : 'كل القنوات'); setNotice('', false); renderBoard(); } return; }
   if (t.dataset.closenote) { setNotice('', false); return; }
   if (t.dataset.go) { e.preventDefault(); setView(t.dataset.go); }
-  else if (t.dataset.edit) { const c = CARDS.find((x) => x.id === t.dataset.edit); if (c) { E.type = c.type; E.w = c.w; E.h = c.h; E.result = AUTO_RES[c.type]; delete $('title').dataset.touched; setView('editor'); } }
+  else if (t.dataset.edit) { const c = CARDS.find((x) => x.id === t.dataset.edit); if (c) { E.type = c.type; E.w = c.w; E.h = c.h; E.result = AUTO_RES[c.type]; E.heat = !!c.heat; delete $('title').dataset.touched; setView('editor'); } }
   else if (t.dataset.type) { E.type = t.dataset.type; if (NEW.includes(E.type)) { E.w = FIT[E.type][0]; E.h = FIT[E.type][1]; } renderEditor(); }
   else if (t.dataset.w) { E.w = +t.dataset.w; renderEditor(); }
   else if (t.dataset.h) { E.h = +t.dataset.h; renderEditor(); }
@@ -1067,6 +1126,7 @@ document.addEventListener('click', (e) => {
   else if (t.dataset.menu) { const was = t.getAttribute('aria-expanded') === 'true'; closeMenus(); if (!was) { const r = t.getBoundingClientRect(); t.setAttribute('aria-expanded', 'true'); document.body.insertAdjacentHTML('beforeend', `<div class="c-menu" role="menu" style="top:${r.bottom + 4}px;inset-inline-end:${r.left}px"><button role="menuitem" data-edit="${t.dataset.menu}">${ic.edit}تعديل البطاقة</button><button role="menuitem">${ic.ref}تحديث البطاقة</button><button role="menuitem">${ic.csv}تنزيل CSV</button></div>`); document.querySelector('.c-menu button').focus(); } }
   $('scrim').classList.toggle('on', app.classList.contains('drawer-open'));
 });
+addEventListener('scroll', () => closeMark(), true);
 $('scrim').addEventListener('click', () => { app.classList.remove('drawer-open'); $('scrim').classList.remove('on'); });
 document.addEventListener('change', (e) => {
   const el = e.target;
