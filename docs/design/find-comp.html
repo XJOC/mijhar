@@ -109,18 +109,10 @@ h1 { font-size: calc(22px * var(--fs)); font-weight: 600; line-height: 1.35; tex
 .custom .btn { align-self: flex-start; margin-top: 2px; }
 .pop-foot { display: flex; flex-direction: column; gap: 4px; padding: 10px 14px 12px; border-top: 1px solid var(--seam); font-size: calc(13px * var(--fs)); color: var(--muted); }
 .pop-foot b { font-weight: 500; color: var(--ink-2); }
-.vars { padding: 10px 14px 12px; border-top: 1px solid var(--seam); background: var(--bg); border-end-start-radius: var(--r-m); border-end-end-radius: var(--r-m); font-size: calc(13px * var(--fs)); color: var(--muted); }
-.vars div { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 4px; font: 12px var(--font-mono); color: var(--ink-2); direction: ltr; justify-content: flex-end; }
-.vars i, .sqlx .v { font-style: normal; color: var(--var); }
-.sqlx { margin: 8px 0 6px; padding: 6px 12px; border: 1px solid var(--seam); border-radius: var(--r-m); background: var(--bg); font: 12px/1.75 var(--font-mono); color: var(--ink); direction: ltr; text-align: start; white-space: pre; overflow-x: auto; }
-.sqlx .k { color: var(--kw); }
-.sqlx, .vars div { font-variant-ligatures: none; }
-.vars .mono { font-size: 12px; color: var(--var); }
 
 /* board */
 .board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; background: var(--seam); border: 1px solid var(--seam); border-radius: var(--r-m); overflow: hidden; }
 .cell { position: relative; min-width: 0; padding: 12px 14px 14px; background: var(--panel); scroll-margin-block: 80px; transition: background-color .15s var(--ease); }
-.cell.selected { box-shadow: inset 0 0 0 1px var(--accent); }
 .cell:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--accent); }
 .span-3 { grid-column: span 3; } .span-4 { grid-column: span 4; }
 .c-head { display: flex; align-items: center; gap: 8px; min-height: 26px; }
@@ -205,7 +197,6 @@ dialog::backdrop { background: none; backdrop-filter: brightness(.5); }
 .note { padding: 18px 16px 8px; font-size: calc(14px * var(--fs)); color: var(--ink-2); text-wrap: pretty; }
 .note p + p { margin-top: 4px; font-size: calc(13px * var(--fs)); color: var(--muted); }
 .note .btn { margin-top: 12px; }
-.note .code { display: block; margin-top: 4px; font-size: calc(12px * var(--fs)); color: var(--muted); }
 .sk-row { display: flex; align-items: center; gap: 10px; height: 40px; padding-inline: 16px; }
 .sk-row .sk { display: block; margin: 0; }
 .f-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 9px 16px; border-top: 1px solid var(--seam); font-size: calc(12px * var(--fs)); color: var(--muted); flex: none; }
@@ -340,10 +331,6 @@ dialog::backdrop { background: none; backdrop-filter: brightness(.5); }
           </div>
         </div>
         <div class="pop-foot"><span>تُقارن بـ <b id="perPrev"></b></span><span id="perLink"></span></div>
-        <div class="vars admin"><span>في الاستعلام، والنهاية هي اليوم الذي بعد آخر يوم:</span><div id="perVars"></div>
-          <pre class="sqlx"><span class="k">WHERE</span> created_at &gt;= <span class="v">{{period.start}}</span>
-  <span class="k">AND</span> created_at &lt;  <span class="v">{{period.end}}</span></pre>
-          <span>والفترة السابقة من <span class="mono" dir="ltr">{{period.prev_start}}</span> حتى ما قبل <span class="mono" dir="ltr">{{period.start}}</span>.</span></div>
       </div>
     </div>
     <div class="board" id="board"></div>
@@ -520,7 +507,7 @@ const paint = () => { paintBody(); $('tabHint').hidden = tabsEl.hidden; $('navHi
 const paintBody = () => {
   const q = qIn.value;
   if (mode === 'loading') { tabsEl.hidden = true; list.innerHTML = [62, 48, 70, 40, 55].map((w) => `<div class="sk-row"><span class="sk" style="width:16px;height:16px"></span><span class="sk" style="width:${w}%"></span></div>`).join(''); rows = []; $('fCount').textContent = ''; return; }
-  if (mode === 'error') { tabsEl.hidden = true; rows = []; $('fCount').textContent = ''; list.innerHTML = `<div class="note"><p>تعذّر تحميل قائمة البحث.</p><span class="code">رمز الخطأ: <span dir="ltr" class="mono">unavailable</span></span><button class="btn" id="retry">إعادة المحاولة</button></div>`; $('retry').onclick = () => { mode = 'loading'; paint(); setTimeout(() => { mode = 'live'; paint(); }, 600); }; return; }
+  if (mode === 'error') { tabsEl.hidden = true; rows = []; $('fCount').textContent = ''; list.innerHTML = `<div class="note"><p>تعذّر تحميل قائمة البحث.</p><button class="btn" id="retry">إعادة المحاولة</button></div>`; $('retry').onclick = () => { mode = 'loading'; paint(); setTimeout(() => { mode = 'live'; paint(); }, 600); }; return; }
   if (!q.trim()) {
     tabsEl.hidden = true; $('fCount').textContent = '';
     const rec = mode === 'first' ? [] : RECENT.filter((r) => visible().some((p) => p.id === r.pid && (r.type === 'table' ? p.tables.length : p.folders.some((f) => f.id === r.fid))));
@@ -572,7 +559,7 @@ const go = (r) => {
   if (r.type === 'more') { expanded.add(r.key); paint(); qIn.focus(); return; }
   closeFind();
   const here = r.type === 'card' && r.d && r.d.id === 11;
-  if (here) { selectCell(r.key); note(`/dashboards/11?card=${r.key}`); return; }
+  if (here) { showCell(r.key); note(`/dashboards/11?card=${r.key}`); return; }
   if (r.type === 'dash' && r.name === 'مبيعات الشهر') { $('main').scrollTo({ top: 0 }); note('/dashboards/11'); return; }
   note(r.type === 'table' ? `/projects/${r.p ? r.p.id : r.pid}/tables/${r.name}` : r.type === 'folder' ? `/folders/${r.f.id}` : r.type === 'card' ? `/dashboards/${r.d ? r.d.id : r.did}?card=…` : `/dashboards/${r.d ? r.d.id : r.did}`);
 };
@@ -684,7 +671,6 @@ const applyPeriod = (code, rerun) => {
   const pv = prevOf(per);
   $('perPrev').textContent = span(pv.start, pv.end);
   $('perLink').innerHTML = per.name ? `الرابط يحمل «${per.name}»، فيتقدم مع الأيام. للتاريخين ثابتين اختر «من» و«إلى».` : 'الرابط يحمل التاريخين كما هما.';
-  $('perVars').innerHTML = `<span><i>{{period.start}}</i> ${iso(per.start)}</span><span><i>{{period.end}}</i> ${iso(per.end + DAY)}</span><span><i>{{period.prev_start}}</i> ${iso(pv.start)}</span>`;
   $('presets').innerHTML = PRESETS.map(([k, n, l]) => `<button class="preset" role="radio" aria-checked="${k === per.code && !!per.name}" data-p="${k}">${l}<small>${span(TODAY - (n - 1) * DAY, TODAY)}</small></button>`).join('');
   $('dFrom').value = iso(per.start); $('dTo').value = iso(per.end); $('dFrom').max = $('dTo').max = iso(TODAY); validate();
   params.set('period', per.code); history.replaceState(null, '', '?' + params.toString()); note('?period=' + per.code);
@@ -709,9 +695,9 @@ $('presets').addEventListener('keydown', (e) => { if (e.key !== 'ArrowDown' && e
 $('dApply').onclick = () => { closePop(); applyPeriod(`${$('dFrom').value}..${$('dTo').value}`, true); $('perChip').focus(); };
 pop.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.classList.contains('date') && !$('dApply').disabled) $('dApply').click(); });
 
-/* ---------- copy link, card selection ---------- */
+/* ---------- copy link, card from search ---------- */
 $('copyLink').onclick = async () => { const s = $('copyLink').lastElementChild; try { await navigator.clipboard.writeText(location.href); } catch (err) { /* file:// may refuse; the label still confirms the intent */ } s.textContent = 'نُسخ الرابط'; setTimeout(() => { s.textContent = 'نسخ الرابط مع الفلاتر'; }, 1600); };
-const selectCell = (key) => { board.querySelectorAll('.cell').forEach((c) => c.classList.toggle('selected', c.dataset.card === key)); const el = $('cell-' + key); if (el) { el.scrollIntoView({ block: 'center', behavior: reduced ? 'auto' : 'smooth' }); el.focus({ preventScroll: true }); } };
+const showCell = (key) => { const el = $('cell-' + key); if (el) { el.scrollIntoView({ block: 'center', behavior: reduced ? 'auto' : 'smooth' }); el.focus({ preventScroll: true }); } };
 
 /* ---------- review bar + URL ---------- */
 const root = document.documentElement;
@@ -727,7 +713,7 @@ setTheme(params.get('theme') || 'dark');
 setRole(params.get('role') || 'admin');
 applyPeriod(per.code, false);
 if (params.has('clean')) document.body.classList.add('clean');
-if (params.get('card')) selectCell(params.get('card'));
+if (params.get('card')) showCell(params.get('card'));
 if (params.has('pop')) openPop();
 if (params.has('new')) openMenu(phone() ? $('newIb') : $('newBtn'));
 if (params.get('create')) openCreate(params.get('create'));

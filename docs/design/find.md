@@ -51,12 +51,12 @@ Search finds a dashboard, a card, a table, or a folder by name, and shows each r
   - Semantics: a combobox input over a listbox, with `aria-activedescendant`.
 - **Opening:** Enter or a click opens the result, and closing returns focus to the trigger.
   - A dashboard opens that dashboard.
-  - A card opens its dashboard with the card selected and scrolled into view (`?card=<id>`).
+  - A card opens its dashboard with the card scrolled into view and focused (`?card=<id>`). The focus ring marks it until focus moves on. The board has no selected-card state (PROJECT_PLAN 2.12).
   - A table opens the explorer at that table.
   - A folder opens the tree at that folder.
 - **States:**
   - *Loading* (the first open of a page) shows five skeleton rows.
-  - *Error* says "تعذّر تحميل قائمة البحث.", adds the code line, and offers "إعادة المحاولة".
+  - *Error* says "تعذّر تحميل قائمة البحث." and offers "إعادة المحاولة". It shows no machine code (the Editor-Only SQL Rule).
   - *No results* repeats the query, says search covers names only, and suggests a shorter word. Inside a tab, when other types match, it offers "عرض N في الكل". Viewers read "فيما تملك صلاحيته".
 - **Footer (desktop):** ↑↓ تنقل، ↵ فتح، Tab النوع التالي، Esc إغلاق, and the result count at the end.
 - **Sizes:** rows are 40px on desktop and 48px on phones, where the muted location is hidden.
@@ -80,7 +80,7 @@ Search finds a dashboard, a card, a table, or a folder by name, and shows each r
   - A 420px modal: the title, then "الاسم", then "المجلد" as a select (for a dashboard).
   - "إنشاء" is primary and stays disabled while the name is empty, with the note "اكتب اسماً أولاً.". While saving, it reads "جارٍ الإنشاء".
   - A new dashboard opens empty. A new folder joins the tree last.
-  - A failure shows the cause and the code line, as card errors do.
+  - A failure shows the cause in one Arabic sentence, as card errors do, with no machine code.
 
 ### Period filter
 - **Kind:** a filter of its own kind, first in the filter bar. It replaces the segmented 7/30/90 control in `dashboard-comp.html`.
@@ -97,7 +97,7 @@ Search finds a dashboard, a card, a table, or a folder by name, and shows each r
   - *Footer:* "تُقارن بـ <previous range>" and one line about the link:
     - a preset moves with the days
     - two dates stay fixed
-  - *Admins also see:* a footer on the ground colour with the three SQL values in LTR mono, the variable names in the syntax-param colour, and the note that the end is the day after the last day.
+  - The popover shows no SQL variables or values, for admins as for viewers (the Editor-Only SQL Rule). How the period is written in SQL lives in the card editor's filter-syntax hint (see "How the analyst writes it").
 - **Applying:**
   - A preset applies at once and closes the popover. Custom dates apply with the button or Enter.
   - Every card that uses the period runs again and shows its skeleton meanwhile, and the freshness line says "جارٍ التحديث". Cards that do not use the period stay as they are.
@@ -109,6 +109,12 @@ Search finds a dashboard, a card, a table, or a folder by name, and shows each r
 Once built, the ⌘K trigger, the global "جديد", and the period control leave that list for the sections above.
 
 ## How the analyst writes it
+
+The analyst learns this in the card editor, and nowhere else. When the dashboard has a period filter, the filter-syntax hint under the SQL block names its three variables and the exclusive end, after the line it already has, for example:
+
+> الفترة تُكتب `{{period.start}}` و`{{period.end}}`، والنهاية هي اليوم الذي بعد آخر يوم. الفترة السابقة تبدأ من `{{period.prev_start}}`.
+
+The variable names keep the syntax-param colour there, in LTR mono. The period popover, the dashboard, and every other screen show none of this.
 
 The dashboard declares one period filter:
 
