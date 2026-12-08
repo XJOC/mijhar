@@ -13,6 +13,7 @@ use serde_json::{Value, json};
 use sqlx::{Connection, MySqlConnection};
 
 mod cases;
+mod filters;
 
 use self::cases::{Case, calculated, case, conditions, count, joins, nested, summaries};
 use super::testing::{fld, run_with};
@@ -53,7 +54,7 @@ const SETUP: [&str; 12] = [
     "FLUSH PRIVILEGES",
 ];
 
-fn project() -> ProjectSource {
+pub(super) fn project() -> ProjectSource {
     ProjectSource {
         id: 1,
         kind: SourceKind::MySql,
@@ -220,4 +221,5 @@ async fn generated_sql_returns_the_numbers_worked_out_by_hand() {
     }
     periods(&url).await;
     years(&url).await;
+    filters::run().await;
 }
