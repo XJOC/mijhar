@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/bi-engine", "crates/bi-store", "crates/bi-server", "tools/metabase-import"]
 
 [workspace.package]
-version = "1.0.0"
+version = "1.0.1"
 edition = "2024"
 publish = false
 
