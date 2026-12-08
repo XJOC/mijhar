@@ -74,9 +74,9 @@ const MARK = 'font-mono text-figure font-medium text-ink';
 /** The marks a text may use, each beside what it makes. */
 function Formats() {
   const rows: readonly { mark: ReactNode; result: ReactNode }[] = [
-    { mark: <><b className={MARK}>**</b>نص<b className={MARK}>**</b></>, result: <strong className="font-semibold text-ink">{t('text_editor.format_bold')}</strong> },
-    { mark: <><b className={MARK}>*</b>نص<b className={MARK}>*</b></>, result: <em>{t('text_editor.format_italic')}</em> },
-    { mark: <><b className={MARK}>[</b>نص<b className={MARK}>](</b>الرابط<b className={MARK}>)</b></>, result: <span className="text-accent-text underline underline-offset-3">{t('text_editor.format_link')}</span> },
+    { mark: <><b className={MARK}>**</b>{t('text_editor.format_sample')}<b className={MARK}>**</b></>, result: <strong className="font-semibold text-ink">{t('text_editor.format_bold')}</strong> },
+    { mark: <><b className={MARK}>*</b>{t('text_editor.format_sample')}<b className={MARK}>*</b></>, result: <em>{t('text_editor.format_italic')}</em> },
+    { mark: <><b className={MARK}>[</b>{t('text_editor.format_sample')}<b className={MARK}>](</b>{t('text_editor.format_sample_url')}<b className={MARK}>)</b></>, result: <span className="text-accent-text underline underline-offset-3">{t('text_editor.format_link')}</span> },
     { mark: <><b className={MARK}>-</b> {t('text_editor.format_line_start')}</>, result: t('text_editor.format_bullet') },
     { mark: <><b className={MARK}>1.</b> {t('text_editor.format_line_start')}</>, result: t('text_editor.format_number') },
     { mark: <><b className={MARK}>###</b> {t('text_editor.format_line_start')}</>, result: t('text_editor.format_heading') },
