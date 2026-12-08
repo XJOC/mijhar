@@ -191,7 +191,7 @@ For a report whose database is down, the preview shows every card failed, and th
 - **List error:** "تعذّر تحميل التقارير المجدولة." with "لم يرد الخادم. التقارير نفسها تُرسل في مواعيدها، فهذا لا يوقفها." and "إعادة المحاولة", with no code line. The inspector column is removed.
 - **Empty:** "لا تقارير مجدولة بعد." It explains what a scheduled report is with the "مبيعات الشهر" example and says the easiest path is the dashboard's "جدولة". The button opens a dashboard.
 - **Filter with no rows:** "كل التقارير وصلت في آخر موعد لها." or "لا تقارير موقوفة.", with "عرض الكل".
-- **Mail not configured:** "البريد غير مُعدّ في هذه النسخة." It explains the instance sends through the organization's own SMTP server and lists the four variables in an LTR mono block. "تقرير جديد" is disabled, and the note says the password stays in the environment file and never shows in the interface.
+- **Mail not configured:** "البريد غير مُعدّ في هذه النسخة." It explains that the instance sends through the organization's own mail server, and that whoever installed Mijhar sets it up as the install guide describes. It names no variables and shows no configuration: that belongs in the install guide (the Editor-Only SQL Rule in `DESIGN.md`). "تقرير جديد" is disabled.
 - **Sending:** the row and the inspector show "جارٍ الإرسال", the history gains a pending line, and the send and pause buttons are disabled.
 
 ## How the server sends it (proposal)
