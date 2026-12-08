@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 
-import { ErrorState } from '../../components/ErrorState';
+import { errorMessage } from '../../api/errors';
 import { Button, buttonClass } from '../../components/Button';
+import { Icon } from '../../components/icons';
 import { SkeletonBar } from '../../components/Skeleton';
 import { t, type MessageKey } from '../../i18n';
 import { formatNumber } from './charts/format';
@@ -15,9 +16,9 @@ function NoteBox({ children }: { children: ReactNode }) {
 const SUB = 'text-label text-muted';
 
 /** An admin's way to the filter's setup, where the source is edited. */
-function SetupLink({ dashboardId }: { dashboardId: number }) {
+function SetupLink({ dashboardId, className = '' }: { dashboardId: number; className?: string }) {
   return (
-    <Link to={`/admin/dashboards/${String(dashboardId)}`} className={`${buttonClass()} mt-2.5 no-underline`}>
+    <Link to={`/admin/dashboards/${String(dashboardId)}`} className={`${buttonClass()} no-underline ${className}`}>
       {t('valuelist.open_setup')}
     </Link>
   );
@@ -50,7 +51,7 @@ export function EmptyNote({ name, setupFor }: NoteProps) {
     <NoteBox>
       <p>{t('valuelist.empty').replace('{name}', name)}</p>
       <p className={SUB}>{setupFor === null ? t('valuelist.empty_viewer') : t('valuelist.empty_admin')}</p>
-      {setupFor !== null && <SetupLink dashboardId={setupFor} />}
+      {setupFor !== null && <SetupLink dashboardId={setupFor} className="mt-2.5" />}
     </NoteBox>
   );
 }
@@ -60,7 +61,7 @@ export function ProblemNote({ message, setupFor }: { message: MessageKey; setupF
   return (
     <NoteBox>
       <p>{t(message)}</p>
-      {setupFor !== null && <SetupLink dashboardId={setupFor} />}
+      {setupFor !== null && <SetupLink dashboardId={setupFor} className="mt-2.5" />}
     </NoteBox>
   );
 }
@@ -72,15 +73,27 @@ interface FailedNoteProps extends NoteProps {
   onRetry: () => void;
 }
 
+/**
+ * The list failed. A retry is always offered, even for a refused query (422)
+ * or a project that is gone (404): the admin may fix the source while the
+ * viewer has the panel open, and a retry costs one request. The cause is the
+ * code's Arabic sentence, never the code.
+ */
 export function FailedNote({ name, setupFor, error, hasValues, onRetry }: FailedNoteProps) {
   return (
     <NoteBox>
       <p>{t('valuelist.failed').replace('{name}', name)}</p>
       <p className={SUB}>{hasValues ? t('valuelist.failed_keep') : t('valuelist.failed_none')}</p>
-      <div className="self-stretch">
-        <ErrorState error={error} onRetry={onRetry} />
+      <p role="alert" className="mt-1.5 text-ink-2">
+        {errorMessage(error)}
+      </p>
+      <div className="mt-2.5 flex flex-wrap gap-2">
+        <Button onClick={onRetry}>
+          <Icon name="refresh" />
+          {t('action.retry')}
+        </Button>
+        {setupFor !== null && <SetupLink dashboardId={setupFor} />}
       </div>
-      {setupFor !== null && <SetupLink dashboardId={setupFor} />}
     </NoteBox>
   );
 }

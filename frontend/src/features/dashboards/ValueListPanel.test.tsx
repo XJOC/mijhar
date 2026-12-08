@@ -94,6 +94,17 @@ describe('the value panel states', () => {
     expect(shown).not.toContain('query_timeout');
   });
 
+  it('offers a retry for a refused query and for a project that is gone, with their sentences and no code', () => {
+    const refused = text(renderPanel({ kind: 'error', error: new ApiError(422, 'template_undefined_variable') }));
+    expect(refused).toContain('الاستعلام يستعمل متغيراً لا يقابله فلتر');
+    expect(refused).toContain('إعادة المحاولة');
+    expect(refused).not.toContain('template_undefined_variable');
+    const gone = text(renderPanel({ kind: 'error', error: new ApiError(404, 'not_found') }));
+    expect(gone).toContain('تعذّر تحميل قائمة «المدينة»');
+    expect(gone).toContain('إعادة المحاولة');
+    expect(gone).not.toContain('not_found');
+  });
+
   it('gives an admin the way to the setup, and a viewer the advice to ask', () => {
     const empty: Seed = { kind: 'data', result: result(0) };
     expect(text(renderPanel(empty))).toContain('فتح إعداد الفلتر');
