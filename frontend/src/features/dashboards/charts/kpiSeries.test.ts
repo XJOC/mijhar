@@ -80,10 +80,17 @@ test('days and date-times are dates too', () => {
   expect(days.last.value).toBe(6);
 });
 
-test('a missing x or a value column count other than one asks for a date column and one value column', () => {
+test('a date or value column left empty is picked from the result', () => {
+  const saved = computeKpiSeries(months, visual);
+  expect(saved.ok).toBe(true);
+  expect(computeKpiSeries(months, { ...visual, x: null })).toEqual(saved);
+  expect(computeKpiSeries(months, { ...visual, y: [] })).toEqual(saved);
+  expect(computeKpiSeries(months, { ...visual, x: null, y: [] })).toEqual(saved);
+});
+
+test('a result with no column to pick, or a value column count other than one, asks for a date column and one value column', () => {
   const problem = { ok: false, problem: { kind: 'kpi_series_columns' } };
-  expect(computeKpiSeries(months, { ...visual, x: null })).toEqual(problem);
-  expect(computeKpiSeries(months, { ...visual, y: [] })).toEqual(problem);
+  expect(computeKpiSeries(result(['month'], [['2026-12']]), { ...visual, x: null, y: [] })).toEqual(problem);
   expect(computeKpiSeries(months, { ...visual, y: ['revenue', 'revenue'] })).toEqual(problem);
 });
 

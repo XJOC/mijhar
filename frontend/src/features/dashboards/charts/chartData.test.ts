@@ -77,10 +77,27 @@ test('a missing x or y column is reported by name', () => {
   });
 });
 
-test('no x column or no y column is reported', () => {
+test('an x or y left empty is picked from the result, and a saved one stays', () => {
+  const saved = toChartData(sales, { x: 'month', y: ['orders', 'revenue'], money: [] }, 'bar');
+  expect(saved.ok).toBe(true);
+  expect(toChartData(sales, { x: null, y: [], money: [] }, 'bar')).toEqual(saved);
+  expect(toChartData(sales, { x: null, y: ['orders', 'revenue'], money: [] }, 'bar')).toEqual(saved);
+  expect(toChartData(sales, { x: 'month', y: [], money: [] }, 'bar')).toEqual(saved);
+  expect(toChartData(sales, { x: 'month', y: ['revenue'], money: [] }, 'bar')).toMatchObject({ ok: true, data: { series: [{ name: 'revenue' }] } });
+});
+
+test('a pie picks one value column, and the money list still marks the columns it names', () => {
+  expect(toChartData(sales, { x: null, y: [], money: ['orders'] }, 'pie')).toMatchObject({
+    ok: true,
+    data: { series: [{ name: 'orders', money: true }] },
+  });
+});
+
+test('no axis is reported when the result has no column to pick', () => {
   const noAxis = { ok: false, problem: { kind: 'no_axis' } };
-  expect(toChartData(sales, { x: null, y: ['orders'], money: [] }, 'bar')).toEqual(noAxis);
-  expect(toChartData(sales, { x: 'month', y: [], money: [] }, 'bar')).toEqual(noAxis);
+  expect(toChartData(result(['a', 'b'], [['p', 'q']]), { x: null, y: [], money: [] }, 'bar')).toEqual(noAxis);
+  expect(toChartData(result(['n'], [[1]]), { x: null, y: [], money: [] }, 'line')).toEqual(noAxis);
+  expect(toChartData(result(['city', 'orders'], []), { x: null, y: [], money: [] }, 'bar')).toEqual(noAxis);
 });
 
 test('an empty result is empty once the configuration is valid', () => {

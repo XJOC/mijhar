@@ -1,7 +1,9 @@
 //! Widget results and filter value lists kept for a short while, so a
-//! dashboard opened by many people at once runs each query once. Only a full
-//! (`ok`) result of up to 1 MB is kept; the whole cache is bounded at 8 MB
-//! counted in bytes, lists included.
+//! dashboard opened by many people at once runs each query once. A widget's
+//! result is kept only when it is whole; a value list is kept whether it was
+//! cut at its row or byte limit or not, since a cut list is what the
+//! engine answers every time anyway. Any entry is up to 1 MB, and the whole
+//! cache is bounded at 8 MB counted in bytes, lists included.
 //!
 //! Reading the cache comes after the folder check, so a user only ever gets
 //! a result they could have run.
@@ -121,10 +123,11 @@ impl ResultCache {
             dashboard_id: owner.dashboard_id,
             project_id: owner.project_id,
         };
-        self.keep_as(key, scope, output)
+        self.keep_as(key, scope, output, false)
     }
 
-    /// `keep` for the value list of `filter`.
+    /// `keep` for the value list of `filter`. A list cut at its limit is kept
+    /// as well: the same query cut the same way gives the same list.
     pub fn keep_values(&self, owner: ValuesOwner, filter: &str, output: Output) -> Vec<Bytes> {
         let key = Key::Values {
             dashboard_id: owner.dashboard_id,
@@ -135,12 +138,14 @@ impl ResultCache {
             dashboard_id: owner.dashboard_id,
             project_id: owner.project_id,
         };
-        self.keep_as(key, scope, output)
+        self.keep_as(key, scope, output, true)
     }
 
-    fn keep_as(&self, key: Key, scope: Scope, output: Output) -> Vec<Bytes> {
+    /// `keep_cut` says whether a cut output may be kept. A cut card result
+    /// is not: a card's rows are a partial answer, not the answer.
+    fn keep_as(&self, key: Key, scope: Scope, output: Output, keep_cut: bool) -> Vec<Bytes> {
         let size: usize = output.chunks.iter().map(Vec::len).sum();
-        if output.truncated || size > MAX_ENTRY_BYTES {
+        if (output.truncated && !keep_cut) || size > MAX_ENTRY_BYTES {
             return output.chunks.into_iter().map(Bytes::from).collect();
         }
         // A chunk is allocated larger than what it ends up holding; a kept
@@ -335,13 +340,22 @@ mod tests {
     }
 
     #[test]
-    fn a_cut_or_large_value_list_is_sent_but_not_kept() {
+    fn a_cut_value_list_is_kept_like_a_whole_one() {
         let cache = ResultCache::new();
         let body = cache.keep_values(LIST_OWNER, "a", output(10, true));
         assert_eq!(body.concat().len(), 10);
-        cache.keep_values(LIST_OWNER, "b", output(MAX_ENTRY_BYTES + 1, false));
-        assert!(cache.get_values(10, "a").is_none());
+        assert_eq!(cache.get_values(10, "a").unwrap().concat().len(), 10);
+    }
+
+    #[test]
+    fn a_large_value_list_is_sent_but_not_kept() {
+        let cache = ResultCache::new();
+        let body = cache.keep_values(LIST_OWNER, "b", output(MAX_ENTRY_BYTES + 1, false));
+        assert_eq!(body.concat().len(), MAX_ENTRY_BYTES + 1);
         assert!(cache.get_values(10, "b").is_none());
+        let cut = cache.keep_values(LIST_OWNER, "c", output(MAX_ENTRY_BYTES + 1, true));
+        assert_eq!(cut.concat().len(), MAX_ENTRY_BYTES + 1);
+        assert!(cache.get_values(10, "c").is_none());
     }
 
     #[test]

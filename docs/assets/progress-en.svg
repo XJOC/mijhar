@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 332" width="720" height="332" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <!-- README progress card. Values are counts of finished roadmap items; edit
+       the fill widths (664 x share) and the labels together when one lands.
+       Colours follow the reader's GitHub theme; the fill animation stops when
+       the reader asks for reduced motion. -->
+  <style>
+    .card { fill: #ffffff; stroke: #d0d7de; }
+    .title { fill: #1f2328; font-size: 17px; font-weight: 700; }
+    .label { fill: #1f2328; font-size: 14px; font-weight: 600; }
+    .note { fill: #656d76; font-size: 13px; }
+    .pct { fill: #1f2328; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .track { fill: #eaeef2; }
+    .fill { fill: #13789a; transform-box: fill-box; transform-origin: left; animation: grow 1.1s cubic-bezier(.2,.8,.2,1) both; }
+    .done { fill: #1a7f37; }
+    .r2 { animation-delay: .12s; } .r3 { animation-delay: .24s; } .r4 { animation-delay: .36s; } .r5 { animation-delay: .48s; }
+    @keyframes grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+    @media (prefers-color-scheme: dark) {
+      .card { fill: #16191e; stroke: #30363d; }
+      .title, .label, .pct { fill: #e8eaed; }
+      .note { fill: #9aa0a6; }
+      .track { fill: #2a2f36; }
+      .fill { fill: #4cb5d5; }
+      .done { fill: #3fb950; }
+    }
+    @media (prefers-reduced-motion: reduce) { .fill { animation: none; } }
+  </style>
+  <rect class="card" x="0.5" y="0.5" width="719" height="331" rx="14" />
+  <text class="title" x="28" y="42">Progress</text>
+
+  <text class="label" x="28" y="84">Version 1 <tspan class="note">· released as v1.0.0</tspan></text>
+  <text class="pct" x="692" y="84" text-anchor="end">100%</text>
+  <rect class="track" x="28" y="96" width="664" height="8" rx="4" />
+  <rect class="fill done" x="28" y="96" width="664" height="8" rx="4" />
+
+  <text class="label" x="28" y="136">Metabase feature parity <tspan class="note">· 3 of 8</tspan></text>
+  <text class="pct" x="692" y="136" text-anchor="end">38%</text>
+  <rect class="track" x="28" y="148" width="664" height="8" rx="4" />
+  <rect class="fill r2" x="28" y="148" width="249" height="8" rx="4" />
+
+  <text class="label" x="28" y="188">Databases <tspan class="note">· MySQL and MariaDB now, PostgreSQL and SQLite next</tspan></text>
+  <text class="pct" x="692" y="188" text-anchor="end">33%</text>
+  <rect class="track" x="28" y="200" width="664" height="8" rx="4" />
+  <rect class="fill r3" x="28" y="200" width="221" height="8" rx="4" />
+
+  <text class="label" x="28" y="240">One-command install and languages <tspan class="note">· 0 of 6</tspan></text>
+  <text class="pct" x="692" y="240" text-anchor="end">0%</text>
+  <rect class="track" x="28" y="252" width="664" height="8" rx="4" />
+
+  <text class="label" x="28" y="292">Rest of version 2 <tspan class="note">· 0 of 8, designs ready</tspan></text>
+  <text class="pct" x="692" y="292" text-anchor="end">0%</text>
+  <rect class="track" x="28" y="304" width="664" height="8" rx="4" />
+</svg>

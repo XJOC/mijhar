@@ -1,40 +1,12 @@
-import { Fragment, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { Fragment, type CSSProperties, type ReactNode } from 'react';
 
 import type { DashboardView, Widget } from '../../api/types';
 import { plural, t } from '../../i18n';
 import { boardClass, rowSpanClass, spanClass } from '../dashboards/grid';
 import { cellFrame } from '../dashboards/WidgetCard';
 import { editedRow } from './boardRow';
+import { useRowUnit } from './useRowUnit';
 import type { WidgetForm } from './widgetInput';
-
-// DESIGN.md, Card editor: the row unit scales with the column, 174px at a
-// 287px column, and never grows past the board's own 174px.
-const BOARD_ROW = 174;
-const BOARD_COLUMN = 287;
-const PHONE = '(max-width: 760px)';
-
-/**
- * The board's row unit at this width. On phones the preview is as wide as
- * the phone's own board, so it keeps the board's unit.
- */
-function useRowUnit() {
-  const board = useRef<HTMLDivElement>(null);
-  const [unit, setUnit] = useState(BOARD_ROW);
-  useEffect(() => {
-    const element = board.current;
-    if (element === null) {
-      return undefined;
-    }
-    const observer = new ResizeObserver(([entry]) => {
-      const column = ((entry?.contentRect.width ?? 0) - 3) / 4;
-      const phone = window.matchMedia(PHONE).matches;
-      setUnit(phone ? BOARD_ROW : Math.round(BOARD_ROW * Math.min(1, column / BOARD_COLUMN)));
-    });
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
-  return { board, unit };
-}
 
 /** A card that shares the row, drawn as a dim cell with its title only. */
 interface GhostCellProps {

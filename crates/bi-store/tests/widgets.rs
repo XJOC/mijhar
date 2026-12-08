@@ -3,6 +3,7 @@ mod common;
 use bi_store::StoreError;
 use bi_store::json_fields::VisualConfig;
 use bi_store::models::ChartType;
+use bi_store::repos::tabs::TabError;
 use bi_store::repos::widgets::{self, WidgetInput};
 use sqlx::SqlitePool;
 
@@ -93,7 +94,10 @@ async fn width_outside_one_to_four_is_rejected() {
         let err = widgets::create(&pool, place.dashboard_id, &bad)
             .await
             .unwrap_err();
-        assert!(matches!(err, StoreError::Database(_)), "width {width}");
+        assert!(
+            matches!(err, TabError::Store(StoreError::Database(_))),
+            "width {width}"
+        );
     }
     let stored = widgets::list(&pool, place.dashboard_id).await.unwrap();
     assert!(stored.is_empty());
@@ -104,7 +108,7 @@ async fn width_outside_one_to_four_is_rejected() {
     let mut bad = input("W", 0);
     bad.width = 5;
     let err = widgets::update(&pool, created.id, &bad).await.unwrap_err();
-    assert!(matches!(err, StoreError::Database(_)));
+    assert!(matches!(err, TabError::Store(StoreError::Database(_))));
     let unchanged = widgets::get(&pool, created.id).await.unwrap();
     assert_eq!(unchanged.widget.width, 2);
 }
@@ -263,7 +267,10 @@ async fn a_body_that_breaks_the_card_checks_is_refused() {
         let err = widgets::create(&pool, place.dashboard_id, card)
             .await
             .unwrap_err();
-        assert!(matches!(err, StoreError::Database(_)), "{card:?}");
+        assert!(
+            matches!(err, TabError::Store(StoreError::Database(_))),
+            "{card:?}"
+        );
     }
     let stored = widgets::list(&pool, place.dashboard_id).await.unwrap();
     assert!(stored.is_empty());
@@ -354,7 +361,7 @@ async fn visual_config_saved_before_money_reads_as_no_money() {
 async fn missing_dashboard_or_widget_is_not_found() {
     let (_dir, pool) = common::fresh_db().await.unwrap();
     let orphan = widgets::create(&pool, 999, &input("W", 0)).await;
-    assert!(matches!(orphan, Err(StoreError::NotFound)));
+    assert!(matches!(orphan, Err(TabError::Store(StoreError::NotFound))));
 
     let place = place(&pool).await.unwrap();
     let created = widgets::create(&pool, place.dashboard_id, &input("W", 0))
@@ -367,7 +374,7 @@ async fn missing_dashboard_or_widget_is_not_found() {
     ));
     assert!(matches!(
         widgets::update(&pool, created.id, &input("W", 0)).await,
-        Err(StoreError::NotFound)
+        Err(TabError::Store(StoreError::NotFound))
     ));
     assert!(matches!(
         widgets::delete(&pool, created.id).await,

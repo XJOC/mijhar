@@ -1,9 +1,7 @@
 import { useId } from 'react';
 
 import type { Project } from '../../api/types';
-import { Button } from '../../components/Button';
 import { Field, inputClass } from '../../components/form';
-import { Icon } from '../../components/icons';
 import { QueryView } from '../../components/QueryView';
 import { Skeleton } from '../../components/Skeleton';
 import { plural, t, type MessageKey } from '../../i18n';
@@ -13,20 +11,22 @@ import { formatRunTime } from '../dashboards/runTime';
 import { readValueList } from '../dashboards/valueList';
 import { useSchema } from '../explorer/schema';
 import type { FilterDraft } from './filterInput';
+import { RunButton } from './RunButton';
 import { SqlEditor } from './SqlEditor';
-import { usePreview, type Preview } from './usePreview';
+import type { Preview } from './usePreview';
 import { previewBody } from './previewValues';
-import { ValuesPreview } from './ValuesPreview';
 
 interface ValuesQueryEditorProps {
   draft: FilterDraft;
   onChange: (draft: FilterDraft) => void;
   /** A failed check before saving. */
   error: MessageKey | undefined;
+  preview: Preview;
+  /** The preview button is the screen's one primary action right now. */
+  previewPrimary: boolean;
 }
 
-// The card editor's SQL frame is 252px; a values query is short, so 132px (170px on phones), still resizable.
-const SHORT_SQL = '[&>div]:h-33 [&>div]:min-h-24 max-phone:[&>div]:h-42.5';
+const PREVIEW_LABELS = { idle: t('filters.values_preview'), pending: t('filters.values_previewing') };
 
 /** When the shown preview arrived and how many values it has; warn once the SQL moved on. */
 function RunMeta({ preview, stale }: { preview: Preview; stale: boolean }) {
@@ -67,9 +67,8 @@ function SqlFoot({ error }: { error: MessageKey | undefined }) {
   );
 }
 
-function QueryForm({ draft, onChange, error, projects }: ValuesQueryEditorProps & { projects: readonly Project[] }) {
+function QueryForm({ draft, onChange, error, projects, preview, previewPrimary }: ValuesQueryEditorProps & { projects: readonly Project[] }) {
   const labelId = useId();
-  const preview = usePreview();
   const schema = useSchema(draft.queryProjectId ?? 0, draft.queryProjectId !== null);
   const blank = draft.querySql.trim() === '' || draft.queryProjectId === null;
   const stale = preview.ranSql !== null && preview.ranSql !== draft.querySql;
@@ -87,7 +86,11 @@ function QueryForm({ draft, onChange, error, projects }: ValuesQueryEditorProps 
           <select
             {...props}
             value={draft.queryProjectId ?? ''}
-            onChange={(event) => onChange({ ...draft, queryProjectId: event.target.value === '' ? null : Number(event.target.value) })}
+            onChange={(event) => {
+              // A preview of one project's data never shows beside another's.
+              preview.reset();
+              onChange({ ...draft, queryProjectId: event.target.value === '' ? null : Number(event.target.value) });
+            }}
             className={inputClass}
           >
             {draft.queryProjectId === null && <option value="">{t('filters.values_project_pick')}</option>}
@@ -106,29 +109,22 @@ function QueryForm({ draft, onChange, error, projects }: ValuesQueryEditorProps 
           </h4>
           <div className="flex items-center gap-3">
             <RunMeta preview={preview} stale={stale} />
-            <Button onClick={run} disabled={preview.pending || blank}>
-              <Icon name="play" />
-              {preview.pending ? t('filters.values_previewing') : t('filters.values_preview')}
-            </Button>
+            <RunButton onRun={run} pending={preview.pending} primary={previewPrimary} shortcut disabled={blank} labels={PREVIEW_LABELS} />
           </div>
         </div>
-        <div className={SHORT_SQL}>
-          <SqlEditor value={draft.querySql} onChange={(querySql) => onChange({ ...draft, querySql })} labelId={labelId} filterNames={[]} schema={schema.data} onRun={run} />
-        </div>
+        <SqlEditor compact value={draft.querySql} onChange={(querySql) => onChange({ ...draft, querySql })} labelId={labelId} filterNames={[]} schema={schema.data} onRun={run} />
         <SqlFoot error={error} />
       </div>
-      <ValuesPreview preview={preview} sql={draft.querySql} label={draft.label.trim() === '' ? draft.name : draft.label.trim()} multiple={draft.multiple} />
     </div>
   );
 }
 
-/** The project, the SQL with its run bar, and the preview, for a filter whose values come from a query. */
+/** The project and the SQL with its run bar, for a filter whose values come from a query. */
 export function ValuesQueryEditor(props: ValuesQueryEditorProps) {
   const projects = useProjects();
   return (
     <QueryView query={projects} loading={<Skeleton lines={4} />}>
-      {/* Keyed by the project, so a preview of one project's data never shows beside another's. */}
-      {(list) => <QueryForm key={props.draft.queryProjectId ?? 'none'} {...props} projects={list} />}
+      {(list) => <QueryForm {...props} projects={list} />}
     </QueryView>
   );
 }

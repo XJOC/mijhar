@@ -644,7 +644,7 @@ The owner approved this screen in `docs/design/editor-comp.html`. It is a workbe
 - **Header:** a breadcrumb back to the dashboard. The card title is an inline-editable 22px headline, with a dashed seam underline on hover and an accent underline on focus. At inline-end sit the status note, "إلغاء", and "حفظ البطاقة".
 - **Settings column:** 320px on the panel at inline-start, 280px at 1240px and below. Seams separate its groups, and each group has a 13px ink-2 heading:
   - *نوع العرض:* a 3 by 4 grid of 50px tiles, 11 types, each a drawn icon over its label. The selected tile takes the accent wash and an inset accent ring. The tiles are grouped by row: مؤشر, تقدم, عدّاد (one figure); خطي, مساحة, أعمدة (time); أعمدة أفقية, مركّب, قمع (categories and steps); دائري, جدول. The grid has four rows, the last with two tiles.
-  - *الأعمدة:* an x-axis select, then the value checklist, then the amount checklist with its riyal hint. A pie takes labels and one value. KPI and table show their one-line rule instead of axes. Before the first run, the group says to run the query first.
+  - *الأعمدة:* an x-axis select, then the value checklist, then the amount checklist with its riyal hint. A pie takes labels and one value. KPI and table show their one-line rule instead of axes. Before the first run, the group says to run the query first. An empty axis shows the column the result picked, marked "تلقائي", and is saved only once the admin changes it; a reset button returns the axes to automatic.
     - *مؤشر:* "يقرأ المؤشر" as a full-width segmented control, "قيمة واحدة | سلسلة زمنية". The series mode adds the date column (a select), the value column (radios), and "الاتجاه الأفضل" ("الارتفاع | الانخفاض") with a line that says what it does to the colours.
     - *تقدم:* the value column; "الهدف" as "رقم ثابت | من عمود", then a number field or a column select; "الاتجاه الأفضل".
     - *عدّاد:* the value column; "المدى" from and to; "النطاقات" as two number fields, "يبدأ «متوسط» من" and "يبدأ «جيد» من"; "الاتجاه الأفضل".
@@ -692,7 +692,7 @@ Each filter of the dashboard editor's filter list carries a source for the value
   - A result that is not one or two columns shows the same Arabic sentence the viewer would get, and no list.
   - While the SQL is newer than the last preview, the run-bar time turns warn ("آخر معاينة 09:14، قبل آخر تعديل") and the preview dims to 50%.
 - **Phone:** the source control stacks its label over the tray, and the form and the preview stay in one column.
-- **Not built from the reference comp:** `docs/design/filter-values-comp.html` draws these settings as a workbench with a 300px filter list and a 420px preview column, and keeps one primary button at a time. The shipped screen keeps the existing filter list, with the source setting inside each filter's row, and "حفظ الفلاتر" stays its one primary button.
+- **Workbench:** the editor is the reference comp's three columns: a 300px filter list (260px at 1240px and below), the selected filter's form, and for a query a 420px preview column (340px). On phones the list is a row of 44px items and the rest stacks. The preview button and "حفظ الفلاتر" are never both primary: the preview leads before the first preview, after an edit of the SQL, and after a failure; otherwise save leads while there are unsaved changes. Not built: the sticky bottom bar on phones, and the status note in the header (it sits beside "إلغاء" under the workbench).
 
 ### Not built in v1
 The reference comp shows these, but v1 does not build them (owner, PROJECT_PLAN 2.9):

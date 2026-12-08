@@ -92,7 +92,7 @@ async fn a_list_is_the_engine_output_and_two_requests_run_it_once() {
 }
 
 #[tokio::test]
-async fn a_list_past_a_thousand_rows_is_cut_and_not_kept() {
+async fn a_list_past_a_thousand_rows_is_cut_and_kept_so_the_engine_runs_it_once() {
     let (_dir, state) = test_support::state().await.unwrap();
     let (_me, cookie) = signed_in(&state.pool, "a@x.com", Role::Admin, 3600)
         .await
@@ -101,19 +101,23 @@ async fn a_list_past_a_thousand_rows_is_cut_and_not_kept() {
     let sql = "SELECT a.n FROM numbers a, numbers b";
     let (dashboard, _live, _alpha) = live_board(&state.pool, sql, 5000).await;
 
+    let mut bodies = Vec::new();
     for _ in 0..2 {
         let (status, body) = whole(&state, &cookie, dashboard).await;
         assert_eq!(status, StatusCode::OK);
         let list: Value = serde_json::from_slice(&body).unwrap();
         assert_eq!(list["rows"].as_array().unwrap().len(), 1000);
         assert_eq!(list["truncated"], json!(true));
+        bodies.push(body);
     }
+    assert_eq!(bodies[0], bodies[1]);
+    // The second request is the cache's: one run, one log row.
     let logs = fixtures::query_logs(&state.pool).await;
     let seen: Vec<_> = logs
         .iter()
         .map(|log| (log.status.as_str(), log.row_count))
         .collect();
-    assert_eq!(seen, [("truncated", 1000), ("truncated", 1000)]);
+    assert_eq!(seen, [("truncated", 1000)]);
 }
 
 #[tokio::test]

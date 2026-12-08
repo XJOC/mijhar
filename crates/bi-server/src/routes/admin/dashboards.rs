@@ -5,16 +5,15 @@
 use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
-use bi_store::StoreError;
 use bi_store::json_fields::{DashboardFilter, FilterKind};
 use bi_store::models::{Dashboard, Layout};
 use bi_store::repos::dashboards::{self, DashboardInput};
-use bi_store::repos::projects;
 use serde::{Deserialize, Serialize};
 
 use crate::auth::AdminUser;
 use crate::error::AppError;
 use crate::query::filters;
+use crate::routes::admin::widgets::project_must_exist;
 use crate::routes::input::{JsonBody, PathParams, not_blank, require};
 use crate::state::AppState;
 
@@ -160,8 +159,6 @@ fn validate(
     })
 }
 
-/// A project that does not exist is a bad value in the body, not a missing
-/// entity: the store alone would answer it as `not_found`.
 async fn values_queries_name_known_projects(
     state: &AppState,
     filters: &[DashboardFilter],
@@ -170,11 +167,7 @@ async fn values_queries_name_known_projects(
         .iter()
         .filter_map(|filter| filter.values_query.as_ref());
     for query in queries {
-        match projects::get(&state.pool, query.project_id).await {
-            Ok(_) => {}
-            Err(StoreError::NotFound) => return Err(AppError::InvalidInput),
-            Err(other) => return Err(other.into()),
-        }
+        project_must_exist(state, query.project_id).await?;
     }
     Ok(())
 }
@@ -284,6 +277,7 @@ mod tests {
         let cases = [
             json!([filter("city"), filter("city")]),
             json!([filter(" ")]),
+            json!([filter("tab")]),
             json!([{ "name": "city", "label": "", "kind": "color", "multiple": false, "allowed_values": [] }]),
         ];
         for filters in cases {

@@ -1,5 +1,5 @@
 import type { ChartType, DashboardFilter, FilterValues, PreviewSqlBody, QueryResult, VisualConfig } from '../../api/types';
-import { isNumericCell } from '../dashboards/charts/format';
+import { isNumericColumn, resolveAxes } from '../dashboards/charts/axes';
 
 /**
  * Trial values from the filter chips. Blank values are left out, and a filter
@@ -30,18 +30,6 @@ export function xColumns(columns: readonly string[], visual: VisualConfig): stri
 }
 
 /**
- * A column the chart can draw: every cell besides NULL is a number or
- * DECIMAL text. A column of only NULLs (or of no rows) passes, since its
- * type is unknown.
- */
-function isNumericColumn(result: QueryResult, index: number): boolean {
-  return result.rows.every((row) => {
-    const cell = row[index] ?? null;
-    return cell === null || isNumericCell(cell);
-  });
-}
-
-/**
  * The columns for values or amounts: the numeric ones, in result order. A
  * saved choice stays listed whatever its type, and one the result lost
  * follows, so it is never dropped without the admin unticking it.
@@ -62,4 +50,43 @@ export function toggleMoney(options: readonly string[], visual: VisualConfig, co
 export function toggleY(options: readonly string[], visual: VisualConfig, column: string, on: boolean): VisualConfig {
   const y = options.filter((option) => (option === column ? on : visual.y.includes(option)));
   return { ...visual, y };
+}
+
+/** The card's axes as the pickers show them: an empty axis shows the one the result picked. */
+export interface ShownAxes {
+  visual: VisualConfig;
+  /** x is the pick, not a saved column. */
+  autoX: boolean;
+  /** y is the pick, not saved columns. */
+  autoY: boolean;
+}
+
+/** Before a result arrives there is nothing to pick from, so the saved settings are shown as they are. */
+export function shownAxes(result: QueryResult | null, type: ChartType, visual: VisualConfig): ShownAxes {
+  if (result === null) {
+    return { visual, autoX: false, autoY: false };
+  }
+  const axes = resolveAxes(result, type, visual);
+  return { visual: { ...visual, x: axes.x, y: axes.y }, autoX: axes.autoX, autoY: axes.autoY };
+}
+
+function sameColumns(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((column, index) => column === b[index]);
+}
+
+/**
+ * What a picker's change saves. An axis the change did not touch keeps its
+ * saved value, so an automatic axis stays empty; a changed axis is saved in full.
+ */
+export function keepSaved(saved: VisualConfig, shown: VisualConfig, next: VisualConfig): VisualConfig {
+  return {
+    ...next,
+    x: next.x === shown.x ? saved.x : next.x,
+    y: sameColumns(next.y, shown.y) ? saved.y : next.y,
+  };
+}
+
+/** The axes back to automatic: empty x and no value columns. The other settings stay. */
+export function clearAxes(visual: VisualConfig): VisualConfig {
+  return { ...visual, x: null, y: [] };
 }

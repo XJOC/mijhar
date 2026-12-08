@@ -1,12 +1,12 @@
 import { useId, useLayoutEffect, useRef } from 'react';
 
-import { Glyph, type GlyphName } from '../dashboards/glyphs';
+import { Icon, type IconName } from '../../components/icons';
 import { hasUnsafeLink } from '../dashboards/textFormat';
 import { t, type MessageKey } from '../../i18n';
 import { applyFormat, type FormatAction } from './formatActions';
 import { limitOf, normalizeHeading, usedLength, type TextForm } from './textCardInput';
 
-const TOOLS: readonly { action: FormatAction; glyph: GlyphName; label: MessageKey; gapBefore?: boolean }[] = [
+const TOOLS: readonly { action: FormatAction; glyph: IconName; label: MessageKey; gapBefore?: boolean }[] = [
   { action: 'heading', glyph: 'inlineHeading', label: 'text_editor.tool_heading' },
   { action: 'bold', glyph: 'bold', label: 'text_editor.tool_bold', gapBefore: true },
   { action: 'italic', glyph: 'italic', label: 'text_editor.tool_italic' },
@@ -87,7 +87,7 @@ function TextArea({ form, onForm, labelId }: WriterProps & { labelId: string }) 
               onClick={() => format(tool.action)}
               className="grid h-7 w-7.5 place-items-center rounded-sm text-ink-2 transition-colors duration-150 ease-standard hover:bg-panel-2 hover:text-ink"
             >
-              <Glyph name={tool.glyph} />
+              <Icon name={tool.glyph} />
             </button>
           </span>
         ))}

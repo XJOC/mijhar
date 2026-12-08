@@ -1,4 +1,5 @@
 import type { Cell, QueryResult, VisualConfig } from '../../../api/types';
+import { resolveAxes } from './axes';
 import { isTime } from './barLayout';
 import { columnValues } from './chartData';
 import { columnDecimals, formatDateLabels, toNumber } from './format';
@@ -36,15 +37,16 @@ export type KpiSeriesResult = { ok: true; series: KpiSeries } | { ok: false; pro
  * comparison.
  */
 export function computeKpiSeries(result: QueryResult, visual: VisualConfig): KpiSeriesResult {
-  const [valueColumn] = visual.y;
-  if (visual.x === null || visual.y.length !== 1 || valueColumn === undefined) {
+  const { x, y } = resolveAxes(result, 'kpi', visual);
+  const [valueColumn] = y;
+  if (x === null || y.length !== 1 || valueColumn === undefined) {
     return { ok: false, problem: { kind: 'kpi_series_columns' } };
   }
-  const missing = [visual.x, valueColumn].find((column) => !result.columns.includes(column));
+  const missing = [x, valueColumn].find((column) => !result.columns.includes(column));
   if (missing !== undefined) {
     return { ok: false, problem: { kind: 'missing_column', column: missing } };
   }
-  const dates = columnValues(result, result.columns.indexOf(visual.x));
+  const dates = columnValues(result, result.columns.indexOf(x));
   const cells = columnValues(result, result.columns.indexOf(valueColumn));
   if (dates.some((date) => date !== null && !isTime(String(date)))) {
     return { ok: false, problem: { kind: 'kpi_series_columns' } };

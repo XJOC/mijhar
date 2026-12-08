@@ -4,7 +4,6 @@ import type { Tab } from '../../api/types';
 import { buttonClass, IconButton } from '../../components/Button';
 import { Icon } from '../../components/icons';
 import { t } from '../../i18n';
-import { Glyph } from './glyphs';
 
 /** Said once under the strip when the address names a tab the dashboard no longer has. */
 export function MissingTabNotice({ onClose }: { onClose: () => void }) {
@@ -13,7 +12,7 @@ export function MissingTabNotice({ onClose }: { onClose: () => void }) {
       role="status"
       className="mt-3 flex items-center gap-2.5 rounded-md border border-seam-strong bg-panel py-2 ps-3 pe-2.5 text-control text-ink-2"
     >
-      <Glyph name="info" className="text-accent-text" />
+      <Icon name="info" className="text-accent-text" />
       <span className="flex-1">{t('tabs.missing_notice')}</span>
       <IconButton label={t('tabs.dismiss')} onClick={onClose}>
         <Icon name="close" />

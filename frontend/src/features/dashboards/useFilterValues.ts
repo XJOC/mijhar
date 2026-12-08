@@ -29,9 +29,18 @@ export function filterValuesOptions(dashboardId: number, name: string, enabled: 
 }
 
 /**
- * The values of a list filter. `enabled` is true only while the viewer has
- * the filter open, so a list nobody opened is never asked for; once loaded,
- * it stays in the cache for the project's staleTime like any other query.
+ * Whether the list is asked for: while the viewer has the filter open, or
+ * when the link already holds a value, which the chip names by its label. A
+ * filter with neither asks for nothing. Both use one query key, so opening a
+ * filter whose list is already loading or loaded sends no second request.
+ */
+export function wantsValues(open: boolean, applied: readonly string[]): boolean {
+  return open || applied.length > 0;
+}
+
+/**
+ * The values of a list filter, from `wantsValues`; once loaded, they stay in
+ * the cache for the project's staleTime like any other query.
  */
 export function useFilterValues(dashboardId: number, name: string, enabled: boolean) {
   return useQuery(filterValuesOptions(dashboardId, name, enabled));

@@ -80,9 +80,21 @@ test('DECIMAL text counts keep their digits as cells and read as numbers', () =>
   expect(one.steps[1]?.share).toBe(0.25);
 });
 
-test('no step column or value column asks for them; a missing column is named; an empty result is empty', () => {
-  expect(computeFunnel(steps, { ...visual, x: null })).toEqual({ ok: false, problem: { kind: 'no_axis' } });
-  expect(computeFunnel(steps, { ...visual, y: [] })).toEqual({ ok: false, problem: { kind: 'no_axis' } });
+test('a step or value column left empty is picked from the result', () => {
+  const saved = computeFunnel(steps, visual);
+  expect(saved.ok).toBe(true);
+  expect(computeFunnel(steps, { ...visual, x: null })).toEqual(saved);
+  expect(computeFunnel(steps, { ...visual, y: [] })).toEqual(saved);
+  expect(computeFunnel(steps, { ...visual, x: null, y: [] })).toEqual(saved);
+});
+
+test('a funnel takes one value column of several', () => {
+  const two = result(['step', 'sessions', 'users'], [['a', 100, 80], ['b', 50, 40]]);
+  expect(funnel(two, { ...visual, x: null, y: [] }).steps.map((step) => step.value)).toEqual([100, 50]);
+});
+
+test('no step column or value column asks for them when the result has none to pick; a missing column is named; an empty result is empty', () => {
+  expect(computeFunnel(result(['step', 'name'], [['a', 'b']]), { ...visual, x: null, y: [] })).toEqual({ ok: false, problem: { kind: 'no_axis' } });
   expect(computeFunnel(steps, { ...visual, x: 'gone' })).toEqual({ ok: false, problem: { kind: 'missing_column', column: 'gone' } });
   expect(computeFunnel(result(['step', 'sessions'], []), visual)).toEqual({ ok: false, problem: { kind: 'empty' } });
 });

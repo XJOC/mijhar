@@ -5,6 +5,7 @@ use sqlx::{SqliteExecutor, SqlitePool};
 use crate::error::StoreError;
 use crate::json_fields::{self, DashboardFilter};
 use crate::models::{Dashboard, DashboardRow, DashboardSummary, Layout};
+use crate::repos::tabs::{self, TabError};
 use crate::repos::widgets::{self, WidgetInput};
 
 /// The editable fields of a dashboard, for both create and update.
@@ -37,6 +38,41 @@ pub async fn create_with_widgets(
     let dashboard: Dashboard = insert(&mut *tx, folder_id, input).await?.try_into()?;
     for widget in widgets {
         widgets::insert(&mut *tx, dashboard.id, widget).await?;
+    }
+    tx.commit().await?;
+    Ok(dashboard)
+}
+
+/// One tab of a dashboard written with `create_with_tabs`, and its cards.
+#[derive(Debug, Clone)]
+pub struct TabInput {
+    pub name: String,
+    /// Their `tab_id` is set by the write, whatever it holds here.
+    pub widgets: Vec<WidgetInput>,
+}
+
+/// Writes a dashboard with its tabs and their cards in one transaction, so
+/// a failure leaves none of them behind. The tabs rule is `repos::tabs`':
+/// fewer than two tabs is `Refused`, a repeated name `Conflict`. Otherwise
+/// fails as `create_with_widgets` does.
+pub async fn create_with_tabs(
+    pool: &SqlitePool,
+    folder_id: i64,
+    input: &DashboardInput,
+    tab_list: &[TabInput],
+) -> Result<Dashboard, TabError> {
+    let mut tx = pool.begin().await?;
+    let dashboard: Dashboard = insert(&mut *tx, folder_id, input).await?.try_into()?;
+    let names: Vec<&str> = tab_list.iter().map(|tab| tab.name.as_str()).collect();
+    let ids = tabs::insert_all(&mut tx, dashboard.id, &names).await?;
+    for (tab, tab_id) in tab_list.iter().zip(ids) {
+        for widget in &tab.widgets {
+            let placed = WidgetInput {
+                tab_id: Some(tab_id),
+                ..widget.clone()
+            };
+            widgets::insert(&mut *tx, dashboard.id, &placed).await?;
+        }
     }
     tx.commit().await?;
     Ok(dashboard)

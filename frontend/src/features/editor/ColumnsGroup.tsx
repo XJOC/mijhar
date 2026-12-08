@@ -1,12 +1,16 @@
+import { useMemo } from 'react';
+
 import type { ChartType, QueryResult, VisualConfig } from '../../api/types';
+import { Button } from '../../components/Button';
 import { t } from '../../i18n';
+import { readsAxes } from '../dashboards/charts/axes';
 import { Amounts, AxisSelect, ColumnChecks, columnLabeller, Group, HEADING, HINT } from './columnControls';
 import { ComboColumns } from './ComboColumns';
 import { FunnelColumns } from './FunnelColumns';
 import { GaugeColumns } from './GaugeColumns';
 import { HBarColumns } from './HBarColumns';
 import { KpiColumns } from './KpiColumns';
-import { needsAxes, toggleY, valueColumns, xColumns } from './previewInput';
+import { clearAxes, keepSaved, needsAxes, shownAxes, toggleY, valueColumns, xColumns, type ShownAxes } from './previewInput';
 import { ProgressColumns } from './ProgressColumns';
 import type { TypeColumnsProps } from './typeColumns';
 
@@ -75,6 +79,14 @@ function ColumnsOf({ type, ...props }: TypeColumnsProps & { type: ChartType }) {
   }
 }
 
+/** A column the pick filled is marked "تلقائي" in every picker, so the admin sees it is not saved. */
+function withAutoMark(label: (column: string) => string, shown: ShownAxes): (column: string) => string {
+  return (column) => {
+    const automatic = (shown.autoX && column === shown.visual.x) || (shown.autoY && shown.visual.y.includes(column));
+    return automatic ? `${label(column)} (${t('editor.auto_axis')})` : label(column);
+  };
+}
+
 /**
  * The columns the card draws, by type (DESIGN.md, Card editor): each type
  * names the columns it reads and the settings that go with them. Before the
@@ -82,6 +94,7 @@ function ColumnsOf({ type, ...props }: TypeColumnsProps & { type: ChartType }) {
  * as they are.
  */
 export function ColumnsGroup({ type, visual, result, onVisual }: ColumnsGroupProps) {
+  const shown = useMemo(() => shownAxes(result, type, visual), [result, type, visual]);
   if (result === null) {
     return (
       <Group>
@@ -90,9 +103,21 @@ export function ColumnsGroup({ type, visual, result, onVisual }: ColumnsGroupPro
       </Group>
     );
   }
+  const savedAxes = readsAxes(type, visual) && (visual.x !== null || visual.y.length > 0);
   return (
     <Group>
-      <ColumnsOf type={type} visual={visual} result={result} label={columnLabeller(result)} onVisual={onVisual} />
+      <ColumnsOf
+        type={type}
+        visual={shown.visual}
+        result={result}
+        label={withAutoMark(columnLabeller(result), shown)}
+        onVisual={(next) => onVisual(keepSaved(visual, shown.visual, next))}
+      />
+      {savedAxes && (
+        <Button className="self-start" onClick={() => onVisual(clearAxes(visual))}>
+          {t('editor.reset_axes')}
+        </Button>
+      )}
     </Group>
   );
 }

@@ -28,7 +28,7 @@ export function TextCard({ widget, layout, editTo, ref }: TextCardProps) {
     <section
       ref={ref}
       aria-label={t('text_card.label')}
-      className={`group relative min-h-0 min-w-0 overflow-auto bg-panel px-4 pt-3.5 pb-4 transition-colors duration-150 ease-standard hover:bg-cell-hover ${cellFrame(layout)} ${spanClass(widget.width, widget.chart_type)} ${rowSpanClass(widget.height)}`}
+      className={`group relative min-h-0 min-w-0 overflow-auto max-phone:overflow-visible bg-panel px-4 pt-3.5 pb-4 transition-colors duration-150 ease-standard hover:bg-cell-hover ${cellFrame(layout)} ${spanClass(widget.width, widget.chart_type)} ${rowSpanClass(widget.height, widget.chart_type)}`}
     >
       {editTo !== undefined && (
         <Link to={editTo} aria-label={t('text_card.edit')} title={t('text_card.edit')} className={EDIT_ACTION}>

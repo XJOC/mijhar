@@ -5,11 +5,12 @@ import { Skeleton } from '../../components/Skeleton';
 import { t, type MessageKey } from '../../i18n';
 import { VALUES_SOURCES, withSource, type FilterDraft, type ValuesSource } from './filterInput';
 import { Segmented } from './Segmented';
+import type { Preview } from './usePreview';
 
 // The SQL editor and the preview load only for an admin who picks "من استعلام".
 const ValuesQueryEditor = lazy(() => import('./ValuesQueryEditor').then((module) => ({ default: module.ValuesQueryEditor })));
 
-const LABEL: Record<ValuesSource, MessageKey> = {
+export const SOURCE_LABEL: Record<ValuesSource, MessageKey> = {
   typed: 'filters.source_typed',
   fixed: 'filters.source_fixed',
   query: 'filters.source_query',
@@ -28,20 +29,24 @@ interface ValuesSourceGroupProps {
   /** The dashboard's project, where a new query starts. */
   defaultProjectId: number | null;
   onChange: (draft: FilterDraft) => void;
+  /** The query's preview, which the screen draws in its own column. */
+  preview: Preview;
+  /** The preview button is the screen's one primary action right now. */
+  previewPrimary: boolean;
 }
 
 /** Where the viewer's values come from: typed, a fixed list, or a query (DESIGN.md, Filter values source). */
-export function ValuesSourceGroup({ draft, error, defaultProjectId, onChange }: ValuesSourceGroupProps) {
+export function ValuesSourceGroup({ draft, error, defaultProjectId, onChange, preview, previewPrimary }: ValuesSourceGroupProps) {
   return (
-    <div className="flex flex-col gap-3 sm:col-span-2">
+    <div className="flex flex-col gap-3 @min-[560px]:col-span-2">
       {/* On phones the label sits over the tray, which is too wide to share a row with it. */}
-      <div className="max-w-lg max-phone:[&>div]:flex-col max-phone:[&>div]:items-start">
+      <div className="max-w-lg [&>div]:flex-col [&>div]:items-start">
         <Segmented
           label={t('filters.source')}
-          value={VALUES_SOURCES.indexOf(draft.source)}
-          options={[0, 1, 2]}
-          optionLabel={(index) => t(LABEL[VALUES_SOURCES[index] ?? 'typed'])}
-          onChange={(index) => onChange(withSource(draft, VALUES_SOURCES[index] ?? 'typed', defaultProjectId))}
+          value={draft.source}
+          options={VALUES_SOURCES}
+          optionLabel={(source) => t(SOURCE_LABEL[source])}
+          onChange={(source) => onChange(withSource(draft, source, defaultProjectId))}
         />
       </div>
       <p className="text-label text-muted">{t(HINT[draft.source])}</p>
@@ -60,7 +65,7 @@ export function ValuesSourceGroup({ draft, error, defaultProjectId, onChange }: 
       )}
       {draft.source === 'query' && (
         <Suspense fallback={<Skeleton lines={4} />}>
-          <ValuesQueryEditor draft={draft} onChange={onChange} error={error} />
+          <ValuesQueryEditor draft={draft} onChange={onChange} error={error} preview={preview} previewPrimary={previewPrimary} />
         </Suspense>
       )}
     </div>

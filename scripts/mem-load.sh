@@ -2,10 +2,11 @@
 # The query-path load of the memory check, run by scripts/mem-check.sh against
 # a server it started. The project database must hold scripts/mem-seed.sql.
 #
-#   mem-load.sh prepare     admin, session, project and widgets, then one
-#                           request of each class (this also warms the cache)
-#   mem-load.sh burst       the 100-request mix, all at once, then checks
-#                           every answer and counts cache hits
+#   mem-load.sh prepare     admin, session, project, widgets and a dashboard
+#                           with two value-list filters, then one request of
+#                           each widget class (this also warms the cache)
+#   mem-load.sh burst       the mix, all at once, then checks every answer and
+#                           counts cache hits and engine runs
 #   mem-load.sh one C K     one request of class C (used by the two above)
 #
 # Needs BIN, DATABASE_PATH, PUBLIC_URL (the server's address) and MEM_WORK (a
@@ -18,19 +19,25 @@ STATE="$MEM_WORK/state"
 ADMIN_EMAIL="mem-check@example.com"
 
 # The mix: class and count. Indices from 1 keep the filter values of the
-# burst apart from the ones `prepare` used, so only `cached` can hit.
+# burst apart from the ones `prepare` used, so only `cached` can hit. The
+# value lists are asked for as the page asks: `values` is a list of 500 rows
+# that the cache keeps after its first answer, `valuescut` the whole table,
+# cut at the project's row limit and never kept, so each one reads the
+# database again.
 MIX="cached 20
 small 30
 near 15
 cut 15
 csv 10
 csvcut 5
-guard 5"
+guard 5
+values 30
+valuescut 10"
 
 # Expected answer per class: HTTP status and whether the result is cut.
 expected() {
   case "$1" in
-  cut | csvcut) echo "200 yes" ;;
+  cut | csvcut | valuescut) echo "200 yes" ;;
   guard) echo "422 no" ;;
   *) echo "200 no" ;;
   esac
@@ -78,9 +85,14 @@ prepare() {
     "max_rows":1000000,"max_bytes":8388608,"query_timeout_ms":30000,"is_active":true}')
   folder=$(create folders "{\"project_id\":$project,\"name\":\"mem\",\"sort_order\":0}")
   DASHBOARD=$(create dashboards "{\"folder_id\":$folder,\"title\":\"mem\",\"description\":\"\",\"layout\":\"seamed\",
-    \"filters\":[{\"name\":\"n\",\"label\":\"n\",\"kind\":\"number\",\"multiple\":false,\"allowed_values\":[]}]}")
+    \"filters\":[{\"name\":\"n\",\"label\":\"n\",\"kind\":\"number\",\"multiple\":false,\"allowed_values\":[]},
+    {\"name\":\"whole\",\"label\":\"whole\",\"kind\":\"number\",\"multiple\":false,\"allowed_values\":[],
+     \"values_query\":{\"project_id\":$project,\"sql\":\"SELECT id, label FROM big WHERE id <= 500\"}},
+    {\"name\":\"cut\",\"label\":\"cut\",\"kind\":\"number\",\"multiple\":false,\"allowed_values\":[],
+     \"values_query\":{\"project_id\":$project,\"sql\":\"SELECT id, label FROM big\"}}]}")
   {
     echo "TOKEN=$TOKEN"
+    echo "DASHBOARD=$DASHBOARD"
     echo "W_CACHED=$(widget cached 'SELECT id, label, amount FROM big WHERE id <= 20')"
     echo "W_SMALL=$(widget small 'SELECT COUNT(*) AS c, SUM(id) AS s FROM big WHERE id <= {{n}}')"
     echo "W_NEAR=$(widget near 'SELECT id, label, amount FROM big WHERE id <= {{n}}')"
@@ -99,25 +111,30 @@ prepare() {
 one() {
   # shellcheck source=/dev/null
   . "$STATE"
-  local class=$1 k=$2 route widget filters='{}'
+  local class=$1 k=$2 url filters='{}' send=(-X GET)
   case "$class" in
-  cached) route=run widget=$W_CACHED ;;
-  small) route=run widget=$W_SMALL filters="{\"n\":[\"$((100 + k))\"]}" ;;
-  near) route=run widget=$W_NEAR filters="{\"n\":[\"$((8000 + k))\"]}" ;;
-  cut) route=run widget=$W_BIG ;;
-  csv) route=export.csv widget=$W_NEAR filters="{\"n\":[\"$((8000 + k))\"]}" ;;
-  csvcut) route=export.csv widget=$W_BIG ;;
-  guard) route=run widget=$W_GUARD ;;
+  cached) url="widgets/$W_CACHED/run" ;;
+  small) url="widgets/$W_SMALL/run" filters="{\"n\":[\"$((100 + k))\"]}" ;;
+  near) url="widgets/$W_NEAR/run" filters="{\"n\":[\"$((8000 + k))\"]}" ;;
+  cut) url="widgets/$W_BIG/run" ;;
+  csv) url="widgets/$W_NEAR/export.csv" filters="{\"n\":[\"$((8000 + k))\"]}" ;;
+  csvcut) url="widgets/$W_BIG/export.csv" ;;
+  guard) url="widgets/$W_GUARD/run" ;;
+  values) url="dashboards/$DASHBOARD/filters/whole/values" ;;
+  valuescut) url="dashboards/$DASHBOARD/filters/cut/values" ;;
   *) echo "mem-load: unknown class $class" >&2 && return 2 ;;
+  esac
+  case "$class" in
+  values | valuescut) ;;
+  *) send=(-X POST -H 'Content-Type: application/json' -d "{\"filters\":$filters}") ;;
   esac
   local tmp meta cut=no
   tmp=$(mktemp -d "$MEM_WORK/req.XXXXXX")
   # Only the last bytes of the body are kept: they say whether a JSON result
   # was cut, and a hundred bodies of 8 MB would otherwise land on disk.
-  curl -sS -X POST -D "$tmp/headers" -w '%{stderr}%{http_code} %{size_download}\n' \
+  curl -sS "${send[@]}" -D "$tmp/headers" -w '%{stderr}%{http_code} %{size_download}\n' \
     -H "Origin: $PUBLIC_URL" -H "Cookie: mijhar_session=$TOKEN" \
-    -H 'Content-Type: application/json' -d "{\"filters\":$filters}" \
-    "$PUBLIC_URL/api/v1/widgets/$widget/$route" 2>"$tmp/meta" | tail -c 64 >"$tmp/tail" || true
+    "$PUBLIC_URL/api/v1/$url" 2>"$tmp/meta" | tail -c 64 >"$tmp/tail" || true
   meta=$(tail -n 1 "$tmp/meta")
   if grep -q '"truncated":true' "$tmp/tail" || grep -qi '^x-truncated: *true' "$tmp/headers"; then
     cut=yes
@@ -157,13 +174,25 @@ burst() {
   # A cache hit never reaches the engine and leaves no log row.
   # shellcheck source=/dev/null
   . "$STATE"
-  after=$(sql "SELECT COUNT(*) FROM query_logs WHERE id > $before;")
-  local cached_logged truncated_logged
+  # Widget runs have a widget id; a value list has none, and is counted below.
+  after=$(sql "SELECT COUNT(*) FROM query_logs WHERE id > $before AND widget_id IS NOT NULL;")
+  local cached_logged truncated_logged cut_runs whole_runs
   cached_logged=$(sql "SELECT COUNT(*) FROM query_logs WHERE id > $before AND widget_id = $W_CACHED;")
-  truncated_logged=$(sql "SELECT COUNT(*) FROM query_logs WHERE id > $before AND status = 'truncated';")
+  truncated_logged=$(sql "SELECT COUNT(*) FROM query_logs WHERE id > $before AND widget_id IS NOT NULL AND status = 'truncated';")
   echo "  reached the engine: $after; cache hits: $((20 - cached_logged)) of 20; logged as truncated: $truncated_logged"
   if [ "$cached_logged" -ne 0 ] || [ "$after" -ne 80 ]; then
     echo "mem-load: expected 80 engine runs and 20 cache hits" >&2
+    failed=1
+  fi
+
+  # Both lists are kept by the cache, so the requests that arrive together
+  # may all reach the engine, but at least one of each does and the others
+  # may come from the cache. Counts are printed for the report.
+  cut_runs=$(sql "SELECT COUNT(*) FROM query_logs WHERE id > $before AND widget_id IS NULL AND status = 'truncated';")
+  whole_runs=$(sql "SELECT COUNT(*) FROM query_logs WHERE id > $before AND widget_id IS NULL AND status = 'ok';")
+  echo "  value lists reached the engine: cut $cut_runs of 10, whole $whole_runs of 30"
+  if [ "$cut_runs" -lt 1 ] || [ "$cut_runs" -gt 10 ] || [ "$whole_runs" -lt 1 ] || [ "$whole_runs" -gt 30 ]; then
+    echo "mem-load: the value lists did not reach the engine as expected" >&2
     failed=1
   fi
   return "$failed"

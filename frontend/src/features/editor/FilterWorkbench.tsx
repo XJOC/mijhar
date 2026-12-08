@@ -1,0 +1,70 @@
+import type { MessageKey } from '../../i18n';
+import { t } from '../../i18n';
+import { ValuesPreview } from './ValuesPreview';
+import { FilterList } from './FilterList';
+import { FilterRow } from './FilterRow';
+import type { FilterDraft } from './filterInput';
+import type { Preview } from './usePreview';
+
+// The admin page is narrower than the screen, so the columns follow the room the workbench has: the list
+// beside the form, the preview under the form, then at inline-end once all three fit (300/420px; 260/340px below 1400px).
+const GRID =
+  'grid grid-cols-1 items-start gap-4 @min-[700px]:grid-cols-[260px_minmax(0,1fr)] @min-[1100px]:grid-cols-[260px_minmax(0,1fr)_340px] @min-[1400px]:grid-cols-[300px_minmax(0,1fr)_420px]';
+const LIST = '@min-[700px]:col-start-1 @min-[700px]:row-span-2 @min-[1100px]:row-span-1';
+const FORM = '@container @min-[700px]:col-start-2 @min-[700px]:row-start-1';
+const PREVIEW = '@min-[700px]:col-start-2 @min-[700px]:row-start-2 @min-[1100px]:col-start-3 @min-[1100px]:row-start-1';
+
+interface FilterWorkbenchProps {
+  drafts: readonly FilterDraft[];
+  selected: number;
+  current: FilterDraft | undefined;
+  errors: { name: MessageKey | undefined; source: MessageKey | undefined };
+  defaultProjectId: number | null;
+  preview: Preview;
+  previewPrimary: boolean;
+  onSelect: (index: number) => void;
+  onAdd: () => void;
+  onChange: (draft: FilterDraft) => void;
+  onRemove: () => void;
+}
+
+/** The list at inline-start, the selected filter's form, and for a query the values preview at inline-end (260/340px at 1240px and below). */
+export function FilterWorkbench({ drafts, selected, current, errors, defaultProjectId, preview, previewPrimary, onSelect, onAdd, onChange, onRemove }: FilterWorkbenchProps) {
+  return (
+    <div className="@container">
+      <div className={GRID}>
+      <div className={LIST}>
+        <FilterList drafts={drafts} selected={selected} onSelect={onSelect} onAdd={onAdd} />
+      </div>
+      {current === undefined ? (
+        <p className="text-control text-muted @min-[700px]:col-start-2">{t('filters.empty')}</p>
+      ) : (
+        <>
+          <div className={`${FORM} ${current.source === 'query' ? '' : '@min-[1100px]:col-span-2'}`}>
+            <FilterRow
+              draft={current}
+              nameError={errors.name}
+              sourceError={errors.source}
+              defaultProjectId={defaultProjectId}
+              onChange={onChange}
+              onRemove={onRemove}
+              preview={preview}
+              previewPrimary={previewPrimary}
+            />
+          </div>
+          {current.source === 'query' && (
+            <div className={PREVIEW}>
+            <ValuesPreview
+              preview={preview}
+              sql={current.querySql}
+              label={current.label.trim() === '' ? current.name : current.label.trim()}
+              multiple={current.multiple}
+            />
+            </div>
+          )}
+        </>
+      )}
+      </div>
+    </div>
+  );
+}
