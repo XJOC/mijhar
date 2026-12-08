@@ -6,6 +6,7 @@
 <title>مجهر: مبيعات الشهر</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- impeccable-disable-next-line design-system-font: the review bar's font picker compares the faces the owner weighed; the product face is Alyamama (DESIGN.md Typography) -->
 <link href="https://fonts.googleapis.com/css2?family=Alyamama:wght@400;500;600;700&family=Noto+Kufi+Arabic:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Fustat:wght@400..700&family=Alexandria:wght@400..700&family=Beiruti:wght@400..700&family=Readex+Pro:wght@400..600&display=swap" rel="stylesheet">
 <style>
 :root, [data-theme="dark"] {
@@ -170,7 +171,7 @@ td .num.muted { color: var(--muted); }
 
 .page-foot { display: flex; justify-content: space-between; gap: 12px; margin-top: 14px; font-size: calc(13px * var(--fs)); color: var(--muted); }
 
-.scrim { position: fixed; inset: 0; z-index: 15; background: rgb(0 0 0 / .5); opacity: 0; pointer-events: none; transition: opacity .2s var(--ease); }
+.scrim { position: fixed; inset: 0; z-index: 15; backdrop-filter: brightness(.5); opacity: 0; pointer-events: none; transition: opacity .2s var(--ease); }
 .scrim.on { opacity: 1; pointer-events: auto; }
 
 .review { position: fixed; inset-inline-end: 16px; bottom: 16px; z-index: 30; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--seam-strong); border-radius: var(--r-m); background: var(--panel-2); font-size: calc(13px * var(--fs)); color: var(--muted); }
@@ -272,9 +273,9 @@ td .num.muted { color: var(--muted); }
   <select id="rLayout" aria-label="ترتيب البطاقات"><option value="seamed">متلاصقة</option><option value="spaced">منفصلة</option></select>
   <select id="rState" aria-label="حالة البطاقات"><option value="data">بيانات</option><option value="loading">تحميل</option><option value="empty">فارغة</option><option value="error">خطأ</option><option value="mixed">حالات مختلطة</option></select>
   <button class="swatch" data-a="#4cb5d5" data-lf="#0e7799" data-lt="#0b6f8f" style="background:#4cb5d5" aria-label="سماوي"></button>
-  <button class="swatch" data-a="#7fb069" data-lf="#3d7a2b" data-lt="#346a24" style="background:#7fb069" aria-label="أخضر"></button>
-  <button class="swatch" data-a="#e8a25c" data-lf="#a3560f" data-lt="#8f4b0c" style="background:#e8a25c" aria-label="برتقالي"></button>
-  <button class="swatch" data-a="#e77f9e" data-lf="#b03861" data-lt="#9c3156" style="background:#e77f9e" aria-label="وردي"></button>
+  <button class="swatch" data-a="#7fb069" data-lf="#3d7a2b" data-lt="#346a24" style="background:#7fb069" aria-label="أخضر"></button><!-- impeccable-disable-line design-system-color: review-bar sample of a client accent (DESIGN.md Colors, the accent is replaceable) -->
+  <button class="swatch" data-a="#e8a25c" data-lf="#a3560f" data-lt="#8f4b0c" style="background:#e8a25c" aria-label="برتقالي"></button><!-- impeccable-disable-line design-system-color: review-bar sample of a client accent (DESIGN.md Colors, the accent is replaceable) -->
+  <button class="swatch" data-a="#e77f9e" data-lf="#b03861" data-lt="#9c3156" style="background:#e77f9e" aria-label="وردي"></button><!-- impeccable-disable-line design-system-color: review-bar sample of a client accent (DESIGN.md Colors, the accent is replaceable) -->
 </div>
 
 <script>
