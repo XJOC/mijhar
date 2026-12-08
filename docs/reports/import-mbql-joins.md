@@ -27,3 +27,9 @@
 ## الجولة الثالثة
 * مرحلة فيها `aggregation` أو `breakout` تتجاهل قائمة `fields` (قرار المالك بعد فتح سؤال في محرر Metabase)؛ أُزيل الرفض في `write/summary.rs`. قائمة `fields` داخل ربط في مرحلة تجميع لم تكن مرفوضة أصلاً (الرفض "a join that adds columns to rows" في `select.rs` للصفوف الخام فقط)، فلم يلزم تغيير.
 * اختبار `a_fields_list_on_a_stage_that_summarises_is_ignored` فشل أولاً بـ`Cannot("a fields list on a stage that summarises")` ثم نجح. حُذف من `summaries_the_rules_do_not_cover_are_refused` سطر الرفض القديم.
+
+## الجولة الرابعة
+* حقل اسمه يحوي ` → ` (U+2192 بين مسافتين) ونوعه `type/Text` يُكتب `JSON_UNQUOTE(JSON_EXTRACT(<العمود المؤهَّل>, '$."k1"."k2"'))` مع تهريب `\` و`"` داخل المفاتيح (`json_text` في `write/scope.rs`)؛ أي نوع آخر يُرفض بـ"a column inside a JSON value". يخص الحقول المرقَّمة فقط.
+* جدول اسمه يحوي `__mbarchiv__` يُرفض بـ"a table Metabase archived" مصدراً وربطاً (`live_table` في `write/mod.rs`، وتستعملها `join_line`).
+* اختبارا وحدة فشلا أولاً (الأول كتب `` `docs`.`doc → a` `` عموداً واحداً، والثاني لم يرفض الجدول المؤرشف) ثم نجحا. حقول وجداول تجريبية جديدة في `write/testing.rs`.
+* اختبار حي: جدول `docs` بعمود JSON وحالتا مساواة نصية (مفتاح ومفتاح أعمق)، نجح على MySQL 8 وعلى MariaDB 11 معاً.

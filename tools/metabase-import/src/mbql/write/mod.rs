@@ -24,6 +24,7 @@ mod testing;
 use self::scope::Base;
 pub(crate) use self::scope::OutCol;
 use super::ast::{Query, Source};
+use super::catalog::Catalog;
 use super::refusal::Refusal;
 use super::source::{self, Definition};
 use super::{Context, Param};
@@ -74,6 +75,16 @@ pub(super) fn translate_card(
     }
 }
 
+/// The name of a table a question reads. Metabase renames a table it
+/// archives, and the database no longer has it under either name.
+fn live_table(catalog: &Catalog, id: i64) -> Result<&str, Refusal> {
+    let name = catalog.table(id).ok_or(Refusal::UnknownTable(id))?;
+    if name.contains("__mbarchiv__") {
+        return Err(Refusal::Cannot("a table Metabase archived"));
+    }
+    Ok(name)
+}
+
 fn translate_query(
     ctx: &Context<'_>,
     query: &Query,
@@ -91,11 +102,7 @@ fn translate_query(
     for (index, stage) in query.stages.iter().enumerate() {
         let base = match (&stage.source, previous.take()) {
             (Source::Table(id), None) => {
-                let name = ctx
-                    .catalog
-                    .table(*id)
-                    .ok_or(Refusal::UnknownTable(*id))?
-                    .to_owned();
+                let name = live_table(ctx.catalog, *id)?.to_owned();
                 Base::Table {
                     id: *id,
                     alias: name.clone(),
@@ -285,6 +292,37 @@ mod tests {
         let numeric = json!(["value", {"base-type": "type/Integer"}, 3]);
         assert!(run(vec![stage(numeric, joined(22, "C"))]).is_err());
         assert!(run(vec![stage(text("a"), text("b"))]).is_err());
+    }
+
+    #[test]
+    fn a_key_unfolded_from_a_json_column_is_read_with_json_extract() {
+        let stage = json!({"source-table": 14, "aggregation": [count()],
+            "breakout": [fld(52)], "filters": [["=", {}, fld(51), "it's"]]});
+        let expected = "SELECT JSON_UNQUOTE(JSON_EXTRACT(`docs`.`doc`, '$.\"b\".\"c\"')) AS `doc \u{2192} b \u{2192} c`, \
+            COUNT(*) AS `count`\nFROM `docs`\n\
+            WHERE JSON_UNQUOTE(JSON_EXTRACT(`docs`.`doc`, '$.\"a\"')) = 'it''s'\n\
+            GROUP BY JSON_UNQUOTE(JSON_EXTRACT(`docs`.`doc`, '$.\"b\".\"c\"'))\n\
+            ORDER BY JSON_UNQUOTE(JSON_EXTRACT(`docs`.`doc`, '$.\"b\".\"c\"'))";
+        assert_eq!(sql(stage), expected);
+        let number = json!({"source-table": 14, "aggregation": [count()], "breakout": [fld(53)]});
+        assert!(matches!(
+            run(vec![number]),
+            Err(Refusal::Cannot(why)) if why.contains("a column inside a JSON value")
+        ));
+    }
+
+    #[test]
+    fn a_table_metabase_archived_is_refused_as_source_and_as_join() {
+        let archived = |stage: Value| {
+            matches!(run(vec![stage]),
+                Err(Refusal::Cannot(why)) if why.contains("a table Metabase archived"))
+        };
+        assert!(archived(
+            json!({"source-table": 15, "aggregation": [count()]})
+        ));
+        let joined_table = json!({"source-table": 10, "aggregation": [count()],
+            "joins": [join("C", 15, fld(8), joined(20, "C"), "left-join")]});
+        assert!(archived(joined_table));
     }
 
     #[test]

@@ -246,6 +246,26 @@ pub(super) fn joins() -> Vec<Case> {
     ]
 }
 
+/// Keys Metabase unfolds from a JSON column.
+pub(super) fn json_keys() -> Vec<Case> {
+    vec![
+        case(
+            "a key of a JSON column",
+            on_docs(json!(["=", {}, fld(51), "x"])),
+            json!([[2]]),
+        ),
+        case(
+            "a deeper key of a JSON column",
+            on_docs(json!(["=", {}, fld(52), "deep"])),
+            json!([[2]]),
+        ),
+    ]
+}
+
+fn on_docs(filter: Value) -> Value {
+    json!({"source-table": 14, "aggregation": [count()], "filters": [filter]})
+}
+
 /// Questions built on other questions, and a second stage.
 pub(super) fn nested() -> Vec<Case> {
     let by_status = card(

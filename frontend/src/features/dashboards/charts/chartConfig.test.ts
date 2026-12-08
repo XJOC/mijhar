@@ -81,6 +81,11 @@ test('pie colors each slice and turns NULL into an empty slice', () => {
   });
 });
 
+test('the pie is a ring, so the total has a hole to sit in', () => {
+  const slices = { labels: ['a', 'b'], shown: ['a', 'b'], series: [{ name: 'x', values: [1, 3], money: false, decimals: null }], other: false };
+  expect(chartConfig(slices, 'pie', theme, 'rtl', noTip, rows).options).toMatchObject({ cutout: '62%' });
+});
+
 test('withAlpha only changes hex colors', () => {
   expect(withAlpha('#0f6b6b', '33')).toBe('#0f6b6b33');
   expect(withAlpha('#abc', '33')).toBe('#aabbcc33');

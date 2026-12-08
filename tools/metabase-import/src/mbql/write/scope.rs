@@ -3,7 +3,7 @@
 //! a column reference into `` `qualifier`.`column` `` is done here, once.
 
 use super::coltype::ColType;
-use super::ident::quote;
+use super::ident::{quote, text};
 use crate::mbql::ast::{FieldRef, FieldTarget, Join, NamedExpr, Via};
 use crate::mbql::catalog::{Catalog, FieldInfo};
 use crate::mbql::refusal::Refusal;
@@ -68,7 +68,15 @@ impl Scope<'_> {
         };
         let hint = field.base_type.as_deref().map(ColType::of);
         let ty = hint.or(known).unwrap_or(ColType::Other);
-        let column = format!("{qualifier}.{}", quote(&name)?);
+        let column = match (&field.target, name.split_once(JSON_KEY_ARROW)) {
+            (FieldTarget::Id(_), Some((json_column, path))) => {
+                if ty != ColType::Text {
+                    return Err(Refusal::Cannot("a column inside a JSON value"));
+                }
+                json_text(&qualifier, json_column, path)?
+            }
+            _ => format!("{qualifier}.{}", quote(&name)?),
+        };
         Ok(match field.unit {
             Some(unit) => Sql {
                 text: super::bucket::of(&column, unit),
@@ -196,6 +204,23 @@ impl Scope<'_> {
         }
         Ok(alias)
     }
+}
+
+/// What Metabase puts between a JSON column and the key it unfolds from it,
+/// and again between keys of a deeper path.
+const JSON_KEY_ARROW: &str = " \u{2192} ";
+
+/// The text at a path of keys inside a JSON column.
+fn json_text(qualifier: &str, column: &str, path: &str) -> Result<String, Refusal> {
+    let keys: Vec<String> = path
+        .split(JSON_KEY_ARROW)
+        .map(|key| format!("\"{}\"", key.replace('\\', "\\\\").replace('"', "\\\"")))
+        .collect();
+    let path = text(&format!("$.{}", keys.join(".")))?;
+    Ok(format!(
+        "JSON_UNQUOTE(JSON_EXTRACT({qualifier}.{}, {path}))",
+        quote(column)?
+    ))
 }
 
 /// A foreign key column and the table column it points at, quoted.

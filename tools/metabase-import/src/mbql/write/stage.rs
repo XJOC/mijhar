@@ -167,10 +167,7 @@ fn explicit_joins(scope: &mut Scope<'_>) -> Result<Vec<String>, Refusal> {
 }
 
 fn join_line(scope: &mut Scope<'_>, join: &Join, index: usize) -> Result<String, Refusal> {
-    let table = scope
-        .catalog
-        .table(join.table)
-        .ok_or(Refusal::UnknownTable(join.table))?;
+    let table = super::live_table(scope.catalog, join.table)?;
     let taken = scope
         .joins
         .iter()
