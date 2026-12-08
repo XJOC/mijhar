@@ -84,7 +84,10 @@
   * الدائري وخلية الجدول فلترا فوراً، والصف الأفقي والخط فتحا صفحة الصفوف فوراً، والقمع بلا علامات.
   * لوحة المفاتيح: Tab إلى الرسم، والأسهم، وEnter، وEsc، وإعادة التركيز بعد الرجوع من الصفوف، وEnter السريع بعد فتح القائمة.
   * اللمس على 390px: القائمة من كل لمسة، وعناصرها 56px، ولمسة الخط تفتح القائمة بلا نقرة شبحية.
-* **`just check`:** يُسجَّل أدناه بعد الدمج.
+* **`just check` بعد `git merge main`:** نجح كاملاً (exit 0)، في المجلد المشترك `CARGO_TARGET_DIR="$PWD/../target"` بعد `cargo clean -p` للحزم الأربع و`npm ci`. يشمل:
+  * `check-rules` (والاختبار الذاتي)، و`cargo fmt --all -- --check`، و`cargo clippy --workspace --all-targets -- -D warnings`.
+  * `cargo test --workspace`: 726 اختباراً بلا فشل.
+  * `npm run typecheck` و`npm run lint` و`npm run test` (828 اختباراً في 91 ملفاً) و`npm run build`.
 * **`just mem`:** لم يُشغَّل، لأن المسار لا يمس مسار الاستعلام.
 
 ## الافتراضات
