@@ -10,6 +10,14 @@ export { NUMBER_LOCALE };
 // zero, so a code such as "0501234567" stays text.
 const DECIMAL_TEXT = /^([+-]?)(0|[1-9]\d*)(\.\d+)?$/;
 const THOUSANDS = /\B(?=(\d{3})+$)/g;
+
+/** The group separator a locale writes between thousands ("," in en-US, "." in de). */
+export function groupSeparator(locale: string): string {
+  const group = new Intl.NumberFormat(locale).formatToParts(1_000_000).find((part) => part.type === 'group');
+  return group?.value ?? ',';
+}
+
+const GROUP = groupSeparator(NUMBER_LOCALE);
 // U+2212: the minus sign of typesetting, as wide as the plus and the digits.
 const MINUS = '\u2212';
 
@@ -61,7 +69,7 @@ export function formatNumber(value: number | `${number}`): string {
     return value;
   }
   const [, sign = '', whole = '', fraction = ''] = match;
-  return `${sign === '-' ? MINUS : sign}${whole.replace(THOUSANDS, ',')}${fraction}`;
+  return `${sign === '-' ? MINUS : sign}${whole.replace(THOUSANDS, GROUP)}${fraction}`;
 }
 
 // The server sends DATETIME and TIMESTAMP as ISO 8601 without a zone, with a
