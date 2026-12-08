@@ -40,14 +40,14 @@ const BAND_TONES: Record<Better, [BandTone, BandTone, BandTone]> = {
   down: ['good', 'warn', 'bad'],
 };
 
-interface Scale {
+export interface Scale {
   min: number;
   max: number;
   cuts: [number, number];
 }
 
 /** The range as numbers when min < cuts[0] < cuts[1] < max, which is the rule the server saves by. */
-function readRange(range: GaugeRange | undefined): Scale | null {
+export function readRange(range: GaugeRange | undefined): Scale | null {
   const [low, high] = (range?.cuts ?? []).map(toNumber);
   const min = toNumber(range?.min ?? null);
   const max = toNumber(range?.max ?? null);

@@ -1,0 +1,45 @@
+import type { KpiMode } from '../../api/types';
+import { t } from '../../i18n';
+import { Amounts, AxisSelect, ColumnChecks, HEADING, HINT } from './columnControls';
+import { BetterField, ChoiceSegmented } from './fieldControls';
+import { valueColumns, xColumns } from './previewInput';
+import { setBetter, setKpiMode } from './typeConfig';
+import type { TypeColumnsProps } from './typeColumns';
+
+const MODES = [
+  { value: 'single', label: 'editor.kpi_single' },
+  { value: 'series', label: 'editor.kpi_series' },
+] as const;
+
+/**
+ * "يقرأ المؤشر": one value, or a date column and a value column over a
+ * series whose last row is compared with the one before it.
+ */
+export function KpiColumns({ visual, result, label, onVisual }: TypeColumnsProps) {
+  const mode: KpiMode = visual.kpi_mode ?? 'single';
+  return (
+    <>
+      <h2 className={HEADING}>{t('editor.kpi_reads')}</h2>
+      <ChoiceSegmented label={t('editor.kpi_reads')} value={mode} options={MODES} onChange={(next) => onVisual(setKpiMode(visual, next))} />
+      {mode === 'single' ? (
+        <p className={HINT}>{t('kpi.columns')}</p>
+      ) : (
+        <>
+          <AxisSelect title="editor.date_column" value={visual.x} options={xColumns(result.columns, visual)} label={label} onChange={(x) => onVisual({ ...visual, x })} />
+          <ColumnChecks
+            legend="editor.value_column"
+            single
+            options={valueColumns(result, visual.y)}
+            picked={visual.y}
+            label={label}
+            onToggle={(column) => onVisual({ ...visual, y: [column] })}
+          >
+            <p className={HINT}>{t('editor.kpi_series_hint')}</p>
+          </ColumnChecks>
+          <BetterField value={visual.better ?? 'up'} onChange={(better) => onVisual(setBetter(visual, better))} />
+        </>
+      )}
+      <Amounts result={result} visual={visual} label={label} onVisual={onVisual} />
+    </>
+  );
+}

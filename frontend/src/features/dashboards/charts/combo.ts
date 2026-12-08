@@ -17,11 +17,12 @@ export type ComboResult = { ok: true; combo: Combo } | { ok: false; problem: Cha
 // The largest values differing by more than this many times turn the second axis on.
 const SECOND_AXIS_RATIO = 10;
 
-function largest(data: ChartData, kinds: readonly SeriesKind[], kind: SeriesKind): number {
-  return Math.max(
-    0,
-    ...data.series.flatMap((series, index) => (kinds[index] === kind ? series.values.map((value) => Math.abs(value ?? 0)) : [])),
+/** The series of one kind with the largest values, and how large they get. */
+function peak(data: ChartData, kinds: readonly SeriesKind[], kind: SeriesKind): { name: string; top: number } {
+  const peaks = data.series.flatMap((series, index) =>
+    kinds[index] === kind ? [{ name: series.name, top: Math.max(0, ...series.values.map((value) => Math.abs(value ?? 0))) }] : [],
   );
+  return peaks.reduce((best, one) => (one.top > best.top ? one : best), peaks[0] ?? { name: '', top: 0 });
 }
 
 /**
@@ -30,10 +31,15 @@ function largest(data: ChartData, kinds: readonly SeriesKind[], kind: SeriesKind
  * either direction. A series that is all zeros has no scale to differ from.
  */
 export function autoSecondAxis(data: ChartData, kinds: readonly SeriesKind[]): boolean {
-  const bars = largest(data, kinds, 'bar');
-  const lines = largest(data, kinds, 'line');
-  const [small, big] = bars < lines ? [bars, lines] : [lines, bars];
-  return small > 0 && big / small > SECOND_AXIS_RATIO;
+  return secondAxisReason({ data, kinds }) !== null;
+}
+
+/** Which series have the largest values on each side of a gap that wide, to tell the admin why the editor proposed a second axis. */
+export function secondAxisReason(combo: Pick<Combo, 'data'> & { kinds: readonly SeriesKind[] }): { large: string; small: string } | null {
+  const bars = peak(combo.data, combo.kinds, 'bar');
+  const lines = peak(combo.data, combo.kinds, 'line');
+  const [small, large] = bars.top < lines.top ? [bars, lines] : [lines, bars];
+  return small.top > 0 && large.top / small.top > SECOND_AXIS_RATIO ? { large: large.name, small: small.name } : null;
 }
 
 /**

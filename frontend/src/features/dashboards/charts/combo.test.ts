@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 
 import type { Cell, QueryResult, VisualConfig } from '../../../api/types';
-import { autoSecondAxis, axisBounds, computeCombo, niceStep, type Combo } from './combo';
+import { autoSecondAxis, axisBounds, computeCombo, niceStep, secondAxisReason, type Combo } from './combo';
 
 function result(columns: string[], rows: Cell[][]): QueryResult {
   return { columns, rows, truncated: false };
@@ -101,4 +101,15 @@ test('both axes get the same number of steps, so the right labels sit on the lef
 
 test('an axis with a negative value has no fixed bounds', () => {
   expect(axisBounds([5, -2], 4)).toBeNull();
+});
+
+test('the reason for a second axis names the series whose largest values differ the most', () => {
+  expect(secondAxisReason(combo(days))).toEqual({ large: 'revenue', small: 'rate' });
+  const reversed = result(['day', 'a', 'b'], [['2026-12-01', 5, 500]]);
+  expect(secondAxisReason(combo(reversed, { x: 'day', y: ['a', 'b'], money: [], lines: ['b'] }))).toEqual({ large: 'b', small: 'a' });
+});
+
+test('there is no reason to give when the largest values are within 10 times', () => {
+  const close = result(['day', 'a', 'b'], [['2026-12-01', 10, 12]]);
+  expect(secondAxisReason(combo(close, { x: 'day', y: ['a', 'b'], money: [], lines: ['b'] }))).toBeNull();
 });

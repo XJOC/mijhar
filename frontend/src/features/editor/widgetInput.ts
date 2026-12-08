@@ -1,5 +1,7 @@
 import type { ChartType, NewWidget, VisualConfig, Widget, WidgetUpdate } from '../../api/types';
+import type { ChartProblem } from '../dashboards/charts/problem';
 import { isBlank, type FieldErrors } from '../admin/validate';
+import { configProblem, visualFor, visualOnType } from './typeConfig';
 import { nextPosition } from './widgetList';
 
 /** What the widget screen edits. Position is set from the dashboard's list. */
@@ -19,9 +21,9 @@ export interface WidgetForm {
 /** The default width of `widgets.width` in the schema. */
 const NEW_WIDGET_WIDTH = 2;
 
-/** DESIGN.md: one row suits a KPI, two a chart. */
+/** DESIGN.md: one row suits a KPI and a progress bar, two a chart. */
 export function defaultHeight(chartType: ChartType): number {
-  return chartType === 'kpi' ? 1 : 2;
+  return chartType === 'kpi' || chartType === 'progress' ? 1 : 2;
 }
 
 /**
@@ -41,18 +43,17 @@ export function emptyWidget(projectId: number): WidgetForm {
 }
 
 /**
- * A new chart type. A pie draws one value column, so it keeps the first. A
- * new card whose height is still its type's default takes the new type's
- * default, as it did before the editor held the height; a height the admin
- * picked, or a saved one, stays.
+ * A new chart type. Its settings start valid and the value columns it cannot
+ * draw are dropped (see `visualOnType`). A new card whose height is still its
+ * type's default takes the new type's default, as it did before the editor
+ * held the height; a height the admin picked, or a saved one, stays.
  */
 export function withType(form: WidgetForm, chartType: ChartType, isNew: boolean): WidgetForm {
   const followsType = isNew && form.height === defaultHeight(form.chart_type);
-  const y = chartType === 'pie' ? form.visual_config.y.slice(0, 1) : form.visual_config.y;
   return {
     ...form,
     chart_type: chartType,
-    visual_config: { ...form.visual_config, y },
+    visual_config: visualOnType(chartType, form.visual_config),
     height: followsType ? defaultHeight(chartType) : form.height,
   };
 }
@@ -81,13 +82,18 @@ export function validateWidget(form: WidgetForm): FieldErrors<'title' | 'sql_que
   return errors;
 }
 
+/** What the server would refuse in the type's settings, and the Arabic sentence the card shows for it. */
+export function setupProblem(form: WidgetForm): ChartProblem | null {
+  return configProblem(form.chart_type, form.visual_config);
+}
+
 /** The SQL is sent as written; only the title is trimmed. */
 function fields(form: WidgetForm): Omit<WidgetUpdate, 'position'> {
   return {
     title: form.title.trim(),
     chart_type: form.chart_type,
     sql_query: form.sql_query,
-    visual_config: form.visual_config,
+    visual_config: visualFor(form.chart_type, form.visual_config),
     width: form.width,
     height: form.height,
     project_id: form.project_id,
