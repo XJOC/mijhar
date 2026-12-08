@@ -28,7 +28,8 @@ const EXPORT_FILES: [(&str, &str); 6] = [
 ];
 
 /// Fields the fixture export carries that the filter has to drop: data
-/// statistics, hints at column values, user emails and default values.
+/// statistics, hints at column values, user emails and a variable's default
+/// value. A dashboard filter's default is kept, so it holds another value.
 const SENSITIVE: [&str; 7] = [
     "\"result_metadata\"",
     "\"fingerprint\"",

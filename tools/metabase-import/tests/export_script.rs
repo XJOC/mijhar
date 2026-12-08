@@ -4,10 +4,11 @@
 
 use std::error::Error;
 use std::fs;
+use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
-use serde_json::json;
+use serde_json::{Value, json};
 
 type TestResult<T> = Result<T, Box<dyn Error>>;
 
@@ -28,6 +29,7 @@ fn copy_script(dir: &Path) -> TestResult<PathBuf> {
 fn fake_metabase(dir: &Path) -> TestResult<PathBuf> {
     let api = dir.join("metabase/api");
     fs::create_dir_all(api.join("field"))?;
+    fs::create_dir(api.join("table"))?;
     fs::write(api.join("dashboard"), "[]")?;
     let collections = json!([
         {"id": "root", "name": "Our analytics"},
@@ -47,6 +49,18 @@ fn raw_field(id: i64, name: &str, base_type: &str) -> String {
         "table_id": 10,
         "table": {"id": 10, "name": "ORDERS", "schema": "PUBLIC", "db_id": 2,
                   "display_name": "Orders", "db": {"id": 2, "engine": "mysql"}}
+    })
+    .to_string()
+}
+
+/// `GET /api/table/<id>` as Metabase sends it, with the column statistics
+/// and database details the filter has to drop.
+fn raw_table(id: i64, name: &str) -> String {
+    json!({
+        "id": id, "name": name, "schema": "PUBLIC", "db_id": 2, "display_name": name,
+        "description": "Every row", "entity_type": "entity/GenericTable", "active": true,
+        "db": {"id": 2, "engine": "mysql"},
+        "fields": [{"id": 1, "name": "ID", "fingerprint": {"global": {"distinct-count": 9}}}]
     })
     .to_string()
 }
@@ -95,7 +109,8 @@ fn a_session_export_saves_only_the_filtered_fields() {
     let cards = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/export/cards.json");
     fs::copy(cards, api.join("card")).unwrap();
     // The Field Filters of cards 4, 10 and 11 name field 31, and those of
-    // cards 10, 12 and 13 fields 32 to 34.
+    // cards 10, 12 and 13 fields 32 to 34. Builder question 3 reads table 10.
+    fs::write(api.join("table/10"), raw_table(10, "ORDERS")).unwrap();
     for (id, name) in [
         (31, "CREATED_AT"),
         (32, "STATUS"),
@@ -115,7 +130,7 @@ fn a_session_export_saves_only_the_filtered_fields() {
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(output.status.success(), "{stderr}");
     assert!(
-        stdout.contains("saved 13 cards, 0 dashboards, 2 collections and 4 fields"),
+        stdout.contains("saved 13 cards, 0 dashboards, 2 collections, 4 fields and 1 tables"),
         "{stdout}"
     );
     assert!(!stdout.contains(secret) && !stderr.contains(secret));
@@ -179,7 +194,10 @@ fn each_field_a_variable_names_is_requested_once_and_saved_with_allowed_keys() {
     let stdout = String::from_utf8_lossy(&output.stdout);
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(output.status.success(), "{stderr}");
-    assert!(stdout.contains("2 collections and 2 fields"), "{stdout}");
+    assert!(
+        stdout.contains("2 collections, 2 fields and 0 tables"),
+        "{stdout}"
+    );
 
     // Each response is appended to the file, so a field requested twice
     // would appear twice.
@@ -188,8 +206,10 @@ fn each_field_a_variable_names_is_requested_once_and_saved_with_allowed_keys() {
         serde_json::from_str(&fs::read_to_string(out.join("fields.json")).unwrap()).unwrap();
     let table = json!({"name": "ORDERS", "schema": "PUBLIC"});
     let expected = json!([
-        {"id": 31, "name": "CREATED_AT", "base_type": "type/DateTime", "table": table},
-        {"id": 42, "name": "TOTAL", "base_type": "type/Decimal", "table": table}
+        {"id": 31, "name": "CREATED_AT", "base_type": "type/DateTime", "table": table,
+         "table_id": 10},
+        {"id": 42, "name": "TOTAL", "base_type": "type/Decimal", "table": table,
+         "table_id": 10}
     ]);
     assert_eq!(fields, expected);
 
@@ -237,4 +257,225 @@ fn a_field_that_fails_to_load_fails_the_export() {
     assert!(!output.status.success());
     let out = dir.path().join("target/metabase-export");
     assert!(!out.join("fields.json").exists());
+}
+
+/// Keys that describe the data, which no saved file may hold. The parity
+/// fixture carries each of them.
+const DATA_KEYS: [&str; 5] = [
+    "\"result_metadata\"",
+    "\"fingerprint\"",
+    "\"source-metadata\"",
+    "\"lib/stage-metadata\"",
+    "@example.com",
+];
+
+/// The fields the builder questions in `parity/card.json` name. Field 40 is
+/// the foreign key an implicit join goes through, so it points at field 41.
+const PARITY_FIELDS: [(i64, &str); 7] = [
+    (40, "PRODUCT_ID"),
+    (41, "ID"),
+    (42, "TIER"),
+    (43, "TOTAL"),
+    (44, "CREATED_AT"),
+    (45, "CATEGORY"),
+    (46, "PERSON_ID"),
+];
+
+/// The tables they read: 10 twice, 11 and 12 in a join each.
+const PARITY_TABLES: [(i64, &str); 3] = [(10, "ORDERS"), (11, "PRODUCTS"), (12, "PEOPLE")];
+
+fn parity_fixture(name: &str) -> TestResult<Value> {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/parity");
+    Ok(serde_json::from_str(&fs::read_to_string(dir.join(name))?)?)
+}
+
+fn read_saved(out: &Path, name: &str) -> TestResult<Value> {
+    Ok(serde_json::from_str(&fs::read_to_string(out.join(name))?)?)
+}
+
+/// The data keys found in any file the export saved.
+fn saved_data_keys(out: &Path) -> TestResult<Vec<&'static str>> {
+    let mut text = String::new();
+    for entry in fs::read_dir(out)?.chain(fs::read_dir(out.join("dashboards"))?) {
+        let path = entry?.path();
+        if path.is_file() {
+            text.push_str(&fs::read_to_string(path)?);
+        }
+    }
+    Ok(DATA_KEYS
+        .into_iter()
+        .filter(|key| text.contains(key))
+        .collect())
+}
+
+/// A Metabase that serves `parity/card.json` and what its questions name.
+fn parity_metabase(dir: &Path) -> TestResult<()> {
+    let api = fake_metabase(dir)?;
+    fs::write(api.join("card"), parity_fixture("card.json")?.to_string())?;
+    for (id, name) in PARITY_FIELDS {
+        let mut field: Value = serde_json::from_str(&raw_field(id, name, "type/Integer"))?;
+        if id == 40 {
+            field["fk_target_field_id"] = json!(41);
+        }
+        fs::write(api.join(format!("field/{id}")), field.to_string())?;
+    }
+    for (id, name) in PARITY_TABLES {
+        fs::write(api.join(format!("table/{id}")), raw_table(id, name))?;
+    }
+    Ok(())
+}
+
+/// The chart setting keys of `parity/card.json` per chart type: every key
+/// of the bar chart, including the one `cards.json` does not keep.
+fn chart_setting_keys(raw: &Value) -> TestResult<Value> {
+    let settings = raw[0]["visualization_settings"]
+        .as_object()
+        .ok_or("no bar settings")?;
+    let bar_keys: serde_json::Map<String, Value> =
+        settings.keys().map(|key| (key.clone(), json!(1))).collect();
+    Ok(json!({
+        "bar": {"cards": 1, "keys": bar_keys,
+                "column_settings": {"currency": 1, "date_style": 1, "number_style": 1},
+                "series_settings": {"axis": 1, "color": 1, "display": 1, "title": 1}},
+        "pie": {"cards": 1, "keys": {}, "column_settings": {}, "series_settings": {}},
+        "table": {"cards": 2, "keys": {"table.pivot": 1}, "column_settings": {},
+                  "series_settings": {}}
+    }))
+}
+
+#[test]
+fn builder_questions_and_chart_settings_are_kept_and_what_they_name_is_saved_once() {
+    let dir = tempfile::tempdir().unwrap();
+    let script = copy_script(dir.path()).unwrap();
+    parity_metabase(dir.path()).unwrap();
+    let output = export(&script, dir.path(), "session-secret-4821").unwrap();
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let line = "saved 4 cards, 0 dashboards, 2 collections, 7 fields and 3 tables";
+    assert!(stdout.contains(line), "{stdout}");
+
+    let out = dir.path().join("target/metabase-export");
+    assert_eq!(saved_data_keys(&out).unwrap(), Vec::<&str>::new());
+    let raw = parity_fixture("card.json").unwrap();
+    let cards = read_saved(&out, "cards.json").unwrap();
+    // Builder definitions are kept whole, filter values included, without
+    // the column statistics Metabase puts in them.
+    let mut stage = raw[0]["dataset_query"]["stages"][0].clone();
+    stage.as_object_mut().unwrap().remove("lib/stage-metadata");
+    assert_eq!(cards[0]["dataset_query"]["stages"][0], stage);
+    let mut query = raw[1]["dataset_query"]["query"].clone();
+    query.as_object_mut().unwrap().remove("source-metadata");
+    assert_eq!(cards[1]["dataset_query"]["query"], query);
+    assert_eq!(cards[2]["dataset_query"], raw[2]["dataset_query"]);
+    let stages = &raw[3]["dataset_query"]["stages"];
+    assert_eq!(&cards[3]["dataset_query"]["stages"], stages);
+    assert_eq!(
+        (&cards[3]["type"], &cards[3]["dataset"]),
+        (&json!("model"), &json!(true))
+    );
+
+    let mut settings = raw[0]["visualization_settings"].clone();
+    let kept = settings.as_object_mut().unwrap();
+    assert!(kept.remove("graph.x_axis.title_text").is_some());
+    kept["series_settings"] = json!({"sum": {"display": "line", "axis": "right"}});
+    assert_eq!(cards[0]["visualization_settings"], settings);
+    let keys = read_saved(&out, "viz-keys.json").unwrap();
+    assert_eq!(keys, chart_setting_keys(&raw).unwrap());
+
+    let table = json!({"name": "ORDERS", "schema": "PUBLIC"});
+    let mut fields: Vec<Value> = PARITY_FIELDS
+        .iter()
+        .map(|&(id, name)| {
+            json!({"id": id, "name": name, "base_type": "type/Integer",
+                                  "table": table, "table_id": 10})
+        })
+        .collect();
+    fields[0]["fk_target_field_id"] = json!(41);
+    assert_eq!(read_saved(&out, "fields.json").unwrap(), json!(fields));
+    let tables: Vec<Value> = PARITY_TABLES
+        .iter()
+        .map(|&(id, name)| json!({"id": id, "name": name, "schema": "PUBLIC", "db_id": 2}))
+        .collect();
+    assert_eq!(read_saved(&out, "tables.json").unwrap(), json!(tables));
+}
+
+/// Puts a `curl` in front of the real one that reads the dashboard list
+/// from `api/dashboard-list`: on disk, `api/dashboard` cannot be both that
+/// list and the folder of single dashboards. Returns the `PATH` to run with.
+fn curl_shim(dir: &Path) -> TestResult<String> {
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    let real = std::env::split_paths(&path)
+        .map(|d| d.join("curl"))
+        .find(|c| c.is_file())
+        .ok_or("curl is not on PATH")?;
+    let bin = dir.join("bin");
+    fs::create_dir(&bin)?;
+    let shim = format!(
+        "#!/bin/bash\nargs=(\"$@\")\nlast=$(($# - 1))\n\
+         case ${{args[$last]}} in */api/dashboard) args[$last]=${{args[$last]}}-list ;; esac\n\
+         exec '{}' \"${{args[@]}}\"\n",
+        real.display()
+    );
+    fs::write(bin.join("curl"), shim)?;
+    fs::set_permissions(bin.join("curl"), fs::Permissions::from_mode(0o755))?;
+    Ok(format!("{}:{}", bin.display(), path.to_string_lossy()))
+}
+
+/// `parity/dashboard.kept.json` holds what the filter keeps of
+/// `parity/dashboard.json`.
+#[test]
+fn tabs_dashboard_cards_and_filter_sources_are_kept_and_their_fields_saved() {
+    let dir = tempfile::tempdir().unwrap();
+    let script = copy_script(dir.path()).unwrap();
+    let api = fake_metabase(dir.path()).unwrap();
+    fs::write(api.join("card"), "[]").unwrap();
+    fs::remove_file(api.join("dashboard")).unwrap();
+    fs::create_dir(api.join("dashboard")).unwrap();
+    fs::write(
+        api.join("dashboard-list"),
+        r#"[{"id": 1, "name": "Sales"}]"#,
+    )
+    .unwrap();
+    let dashboard = parity_fixture("dashboard.json").unwrap();
+    fs::write(api.join("dashboard/1"), dashboard.to_string()).unwrap();
+    // Field 47 is the column a filter is mapped to on two builder questions,
+    // and field 48 the column filter p2 takes its values from.
+    for (id, name) in [(47, "REGION"), (48, "CITY")] {
+        let field = raw_field(id, name, "type/Text");
+        fs::write(api.join(format!("field/{id}")), field).unwrap();
+    }
+
+    let path = curl_shim(dir.path()).unwrap();
+    let url = format!("file://{}", dir.path().join("metabase").display());
+    let vars = [
+        ("PATH", path.as_str()),
+        ("METABASE_URL", &url),
+        ("METABASE_SESSION", "session-secret-4821"),
+    ];
+    let output = run(&script, &vars).unwrap();
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let line = "saved 0 cards, 1 dashboards, 2 collections, 2 fields and 0 tables";
+    assert!(stdout.contains(line), "{stdout}");
+
+    let out = dir.path().join("target/metabase-export");
+    assert_eq!(saved_data_keys(&out).unwrap(), Vec::<&str>::new());
+    let kept = parity_fixture("dashboard.kept.json").unwrap();
+    assert_eq!(read_saved(&out, "dashboards/1.json").unwrap(), kept);
+    let fields = read_saved(&out, "fields.json").unwrap();
+    let ids: Vec<&Value> = fields
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|f| &f["id"])
+        .collect();
+    assert_eq!(ids, [&json!(47), &json!(48)]);
 }

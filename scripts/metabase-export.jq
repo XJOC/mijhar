@@ -1,15 +1,17 @@
-# Allowlist for scripts/metabase-export.sh: keeps only the fields the risk
-# report (crates/bi-engine/examples/metabase_risk/analysis.rs) and the import
-# (tools/metabase-import/src/export.rs) read, and drops every other field
-# before the response reaches the disk. That includes result_metadata, whose
+# Allowlist for scripts/metabase-export.sh: keeps what the owner wrote in
+# Metabase (question definitions, chart settings, dashboard layout, text
+# cards and filter settings) and drops every other field before the
+# response reaches the disk. That includes result_metadata, whose
 # fingerprints hold the smallest, largest and average value of each column,
-# and the creator and last-edit-info emails.
+# has_field_values, and the creator and last-edit-info emails.
 #
-# When either tool reads a new field, add it here too, or the export will
-# not carry it.
+# The risk report (crates/bi-engine/examples/metabase_risk/) and the import
+# (tools/metabase-import/src/export.rs) read what is kept. When either reads
+# a new field, add it here too, or the export will not carry it.
 #
-# Usage: jq --arg kind <cards|dashboards|collections|dashboard|fields> --from-file metabase-export.jq
-# The kind field-ids reads the saved cards.json instead of a response.
+# Usage: jq --arg kind <kind> --from-file metabase-export.jq, where kind is
+# cards, card-files, dashboards, collections, dashboard, fields or tables.
+# The kinds field-ids and table-ids read the saved files instead.
 #
 # A key is kept only when present and never added as null: the tools give
 # some missing fields a default but reject null for them. Errors name the
@@ -26,9 +28,27 @@ def each(f):
   if type == "array" then map(f)
   else error("expected an array, got \(type)") end;
 
+# Runs f on each value of an object keyed by names, such as column or
+# series names. Null passes as it is.
+def each_value(f):
+  if type == "object" then map_values(f)
+  elif type == "null" then .
+  else error("expected an object, got \(type)") end;
+
 # Runs f on the value of $key when the object has it.
 def edit($key; f):
   if type == "object" and has($key) then .[$key] |= f else . end;
+
+# Drops, at any depth, what describes the data rather than what the owner
+# wrote. A builder question carries the column statistics of its source or
+# of a stage's result inside its definition.
+def drop_data:
+  if type == "object" then
+    del(.result_metadata, .["source-metadata"], .["lib/stage-metadata"],
+        .fingerprint, .has_field_values)
+    | map_values(drop_data)
+  elif type == "array" then map(drop_data)
+  else . end;
 
 # widget-type, dimension and required let the risk report count which Field
 # Filters are in use. default stays out: it holds a value someone typed.
@@ -37,41 +57,120 @@ def template_tags:
     map_values(keep(["type", "display-name", "widget-type", "dimension", "required", "alias"]))
   else error("expected template-tags to be an object, got \(type)") end;
 
+# A builder question is kept whole, as an MBQL 5 stage or as the older
+# inner query (query), because the translator and the builder need every
+# clause. The filter values in it were typed by the question's author.
 def dataset_query:
-  keep(["type", "database", "native", "stages"])
+  keep(["type", "database", "native", "query", "stages"])
   | edit("native"; keep(["query", "template-tags"]) | edit("template-tags"; template_tags))
+  | edit("query"; drop_data)
   | edit("stages"; each(
-      keep(["lib/type", "native", "template-tags"]) | edit("template-tags"; template_tags)));
+      if type == "object" and .["lib/type"] == "mbql.stage/mbql" then drop_data
+      else keep(["lib/type", "native", "template-tags"]) | edit("template-tags"; template_tags)
+      end));
 
+# The chart settings the import and the parity charts read. column_settings
+# is kept whole: its keys name columns and its values are formatting
+# options. viz-keys.json counts every other key by name.
+def card_settings:
+  keep(["graph.dimensions", "graph.metrics", "pie.dimension", "pie.metric", "scalar.field",
+        "stackable.stack_type", "graph.show_goal", "graph.goal_value",
+        "funnel.dimension", "funnel.metric", "funnel.type", "gauge.segments", "progress.goal",
+        "scalar.comparisons", "scalar.switch_positive_negative",
+        "column_settings", "series_settings"])
+  | edit("series_settings"; each_value(keep(["display", "axis"])));
+
+# type tells a model from a question; older Metabase versions mark a model
+# with dataset instead.
 def card:
-  keep(["id", "name", "display", "database_id", "collection_id", "collection",
-        "dataset_query", "visualization_settings"])
+  keep(["id", "name", "display", "type", "dataset", "database_id", "collection_id",
+        "collection", "dataset_query", "visualization_settings"])
   | edit("collection"; keep(["name"]))
   | edit("dataset_query"; dataset_query)
-  | edit("visualization_settings"; keep(["graph.dimensions", "graph.metrics",
-        "pie.dimension", "pie.metric", "scalar.field"]));
+  | edit("visualization_settings"; card_settings);
 
+def count_each: group_by(.) | map({key: .[0], value: length}) | from_entries;
+
+# The option names under a setting keyed by column or series names.
+def option_names($setting): [.[$setting] | objects | .[] | objects | keys[]] | unique;
+
+# For each chart type, how many cards carry each chart setting, by key name
+# only: no value leaves this filter. The keys of column_settings and
+# series_settings are column and series names, so their option names are
+# counted instead. Runs on the raw response, before card drops the keys it
+# does not keep.
+def viz_keys:
+  each(objects
+       | {display: (.display // "(missing)" | tostring),
+          settings: (.visualization_settings | objects // {})})
+  | group_by(.display)
+  | map({key: .[0].display, value: {
+      cards: length,
+      keys: (map(.settings | keys[]) | count_each),
+      column_settings: (map(.settings | option_names("column_settings")[]) | count_each),
+      series_settings: (map(.settings | option_names("series_settings")[]) | count_each)}})
+  | from_entries;
+
+def click_behavior: keep(["type", "linkType", "targetId", "parameterMapping"]);
+
+# What a click on one column of a table does is set under that column's
+# settings. Columns without a click behavior are left out.
+def column_clicks:
+  each_value(keep(["click_behavior"]) | edit("click_behavior"; click_behavior))
+  | if type == "object" then with_entries(select(.value | objects | length > 0)) else . end;
+
+# A dashboard card's own settings: the text of a text or heading card, the
+# target of a link card, a title of its own and what a click does.
+def dashcard_settings:
+  keep(["text", "virtual_card", "link", "card.title", "click_behavior", "column_settings"])
+  | edit("virtual_card"; keep(["display"]))
+  | edit("click_behavior"; click_behavior)
+  | edit("column_settings"; column_clicks);
+
+# card_id in a mapping names the card it fills, which differs from the
+# dashboard card's own for a card in its series.
 def dashcard:
   keep(["card_id", "card", "row", "col", "size_x", "size_y", "sizeX", "sizeY",
-        "dashboard_tab_id", "parameter_mappings"])
+        "dashboard_tab_id", "parameter_mappings", "visualization_settings", "series"])
   | edit("card"; card)
-  | edit("parameter_mappings"; each(keep(["parameter_id", "target"])));
+  | edit("parameter_mappings"; each(keep(["parameter_id", "card_id", "target"])))
+  | edit("visualization_settings"; dashcard_settings)
+  | edit("series"; each(keep(["id"])));
+
+# A dashboard filter with where its values come from (a list the owner
+# typed or a question's column) and its default, which the owner chose.
+def parameter:
+  keep(["id", "name", "type", "slug", "sectionId", "default", "values_source_type",
+        "values_source_config", "values_query_type", "filteringParameters", "isMultiSelect"]);
 
 # fingerprint holds column statistics and has_field_values hints at the
-# values, so only what names the column and its type is kept.
+# values, so only what names the column, its type and its table is kept.
 def field:
-  keep(["id", "name", "base_type", "table"]) | edit("table"; keep(["name", "schema"]));
+  keep(["id", "name", "base_type", "table", "table_id", "fk_target_field_id"])
+  | edit("table"; keep(["name", "schema"]));
 
-# The id in a variable's dimension, in either shape: ["field", 123, null] or
-# MBQL 5's ["field", {...}, 123]. A column named instead of numbered has no
-# id to request, so it gives nothing.
-def field_id:
-  if type == "array" and .[0] == "field" then .[1:3][] | numbers else empty end;
+def table: keep(["id", "name", "schema", "db_id"]);
 
+# The field ids a clause names, in either shape: ["field", 123, {...}] or
+# MBQL 5's ["field", {...}, 123], and the foreign key an implicit join goes
+# through (source-field). A column named instead of numbered gives nothing.
+def field_refs:
+  .. | arrays | select(.[0] == "field") | .[1:3][]
+  | (numbers, (objects | .["source-field"] | numbers));
+
+# Reads the saved cards.json and dashboards/*.json, slurped in that order:
+# the fields Field Filters and builder questions name, and those a
+# dashboard filter is mapped to or takes its values from.
 def field_ids:
-  [ each(.dataset_query | objects | (.native, .stages[]?) | objects
-         | .["template-tags"] | objects | .[] | objects | .dimension | field_id) | .[] ]
+  [ (.[0] | each(.dataset_query)), (.[1:][] | [.parameters, .dashcards, .ordered_cards])
+    | field_refs ]
   | unique | .[];
+
+# Reads the saved cards.json: the tables a builder question reads, in its
+# source or in a join. A question built on another question names it as
+# "card__123" or with source-card, which gives nothing here.
+def table_ids:
+  [ each(.dataset_query) | .. | objects | .["source-table"] | numbers ] | unique | .[];
 
 # Older Metabase versions call the dashcards list ordered_cards.
 def dashboard:
@@ -79,17 +178,21 @@ def dashboard:
   | keep(["id", "name", "description", "collection_id", "collection", "parameters",
           "dashcards", "ordered_cards", "tabs"])
   | edit("collection"; keep(["name"]))
-  | edit("parameters"; each(keep(["id", "name"])))
+  | edit("parameters"; each(parameter))
   | edit("dashcards"; each(dashcard))
   | edit("ordered_cards"; each(dashcard))
-  | edit("tabs"; each(keep(["id", "position"])));
+  | edit("tabs"; each(keep(["id", "name", "position"])));
 
 if $kind == "cards" then each(card)
+# The script splits this into cards.json and viz-keys.json.
+elif $kind == "card-files" then {cards: each(card), "viz-keys": viz_keys}
 # The script reads only the ids from the dashboard list.
 elif $kind == "dashboards" then each(keep(["id"]))
 elif $kind == "collections" then each(keep(["id", "name"]))
 elif $kind == "dashboard" then dashboard
-# The script slurps the field responses into one array.
+# The script slurps the field and table responses into one array each.
 elif $kind == "fields" then each(field)
+elif $kind == "tables" then each(table)
 elif $kind == "field-ids" then field_ids
+elif $kind == "table-ids" then table_ids
 else error("unknown kind \($kind)") end
