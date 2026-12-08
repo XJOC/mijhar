@@ -79,9 +79,16 @@ test('without a line, with every column a line, or with one column, the combo ne
   expect(computeCombo(days, { ...visual, y: ['revenue'], lines: ['revenue'] })).toEqual(problem);
 });
 
-test('no x or no value column asks for them; a missing column is named; an empty result is empty', () => {
-  expect(computeCombo(days, { ...visual, x: null })).toEqual({ ok: false, problem: { kind: 'no_axis' } });
-  expect(computeCombo(days, { ...visual, y: [] })).toEqual({ ok: false, problem: { kind: 'no_axis' } });
+test('an x or value columns left empty are picked from the result, and the lines still say which are lines', () => {
+  const saved = computeCombo(days, visual);
+  expect(saved.ok).toBe(true);
+  expect(computeCombo(days, { ...visual, x: null })).toEqual(saved);
+  expect(computeCombo(days, { ...visual, y: [] })).toEqual(saved);
+  expect(computeCombo(days, { ...visual, x: null, y: [] })).toEqual(saved);
+});
+
+test('no x or value column asks for them when the result has none to pick; a missing column is named; an empty result is empty', () => {
+  expect(computeCombo(result(['a', 'b'], [['p', 'q']]), { ...visual, x: null, y: [] })).toEqual({ ok: false, problem: { kind: 'no_axis' } });
   expect(computeCombo(days, { ...visual, x: 'gone' })).toEqual({ ok: false, problem: { kind: 'missing_column', column: 'gone' } });
   expect(computeCombo(result(['day', 'revenue', 'rate'], []), visual)).toEqual({ ok: false, problem: { kind: 'empty' } });
 });

@@ -98,3 +98,19 @@ test('the amount checklist stays where there are amounts', () => {
     expect(columns(type, visual)).toContain(t('widgets.money'));
   }
 });
+
+test('an axis the pick filled is marked automatic, and only a saved axis gets the reset button', () => {
+  const mark = `(${t('editor.auto_axis')})`;
+  const picked = columns('bar', { x: null, y: [], money: [] });
+  expect(picked).toContain(`day ${mark}`);
+  expect(picked).toContain(`revenue ${mark}`);
+  expect(picked).not.toContain(t('editor.reset_axes'));
+  const saved = columns('bar', { x: 'day', y: ['revenue'], money: [] });
+  expect(saved).not.toContain(mark);
+  expect(saved).toContain(t('editor.reset_axes'));
+});
+
+test('no automatic mark before a run, and a table has no axes to reset', () => {
+  expect(columns('bar', { x: null, y: [], money: [] }, null)).not.toContain(`(${t('editor.auto_axis')})`);
+  expect(columns('table', { x: 'day', y: ['revenue'], money: [] })).not.toContain(t('editor.reset_axes'));
+});
