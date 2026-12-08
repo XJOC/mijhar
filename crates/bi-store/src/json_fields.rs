@@ -24,11 +24,29 @@ pub struct DashboardFilter {
     pub kind: FilterKind,
     pub multiple: bool,
     pub allowed_values: Vec<String>,
+    /// Where the filter's list of values comes from when a query supplies it.
+    /// A filter saved before plan 2.17 has none, and is written back without
+    /// the key.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub values_query: Option<ValuesQuery>,
 }
 
-/// `widgets.visual_config_json`: the columns on each axis, and the columns
-/// shown as riyal amounts.
+/// The SQL behind a filter's list of values, and the project it runs on.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ValuesQuery {
+    pub project_id: i64,
+    pub sql: String,
+}
+
+/// `widgets.visual_config_json`: the columns on each axis, the columns shown
+/// as riyal amounts, and the settings only some chart types read.
+///
+/// The settings from `kpi_mode` on are written only for the types that read
+/// them (`chart_type` decides in the admin routes), and an absent one means
+/// its default. They are left out of the JSON when absent, so a card saved
+/// before they existed reads and writes back unchanged.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct VisualConfig {
     pub x: Option<String>,
@@ -36,6 +54,62 @@ pub struct VisualConfig {
     /// Widgets saved before plan 2.8 have no `money`, and read as none.
     #[serde(default)]
     pub money: Vec<String>,
+    /// `kpi` only. Absent means `Single`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kpi_mode: Option<KpiMode>,
+    /// `kpi`, `progress` and `gauge`. Absent means `Up`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub better: Option<Better>,
+    /// `progress` only, and required there.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub goal: Option<Goal>,
+    /// `gauge` only, and required there.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub range: Option<Range>,
+    /// `combo` only, and required there: the `y` columns drawn as lines.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lines: Option<Vec<String>>,
+    /// `combo` only. Absent means automatic: a second axis when the largest
+    /// values of the series differ by more than ten times.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub second_axis: Option<bool>,
+}
+
+/// How a `kpi` card reads its rows: the first one, or a time series whose
+/// last row is compared with the one before it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum KpiMode {
+    Single,
+    Series,
+}
+
+/// Which direction of change is good news.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Better {
+    Up,
+    Down,
+}
+
+/// What a `progress` card measures against: a fixed number, or a column of
+/// the same row. Numbers are decimal text, as DECIMAL is everywhere in the
+/// API, so a goal keeps its digits. Both forms at once match neither variant.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(untagged, deny_unknown_fields)]
+pub enum Goal {
+    Value { value: String },
+    Column { column: String },
+}
+
+/// The scale of a `gauge`: its ends and the two cuts between its three bands.
+/// Decimal text, like `Goal::Value`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Range {
+    pub min: String,
+    pub max: String,
+    pub cuts: Vec<String>,
 }
 
 // Reported the way sqlx reports its own `Json<T>` columns, so a mismatch is
@@ -47,4 +121,59 @@ pub(crate) fn encode<T: Serialize>(value: &T) -> Result<String, StoreError> {
 
 pub(crate) fn decode<T: DeserializeOwned>(text: &str) -> Result<T, StoreError> {
     serde_json::from_str(text).map_err(|err| StoreError::Database(sqlx::Error::Decode(err.into())))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const OLD: &str =
+        r#"{"name":"city","label":"City","kind":"text","multiple":false,"allowed_values":[]}"#;
+
+    fn query(project_id: i64, sql: &str) -> ValuesQuery {
+        ValuesQuery {
+            project_id,
+            sql: sql.to_owned(),
+        }
+    }
+
+    #[test]
+    fn a_filter_saved_before_the_query_existed_reads_without_one_and_is_written_as_it_was() {
+        let filter: DashboardFilter = serde_json::from_str(OLD).unwrap();
+        assert_eq!(filter.values_query, None);
+        assert_eq!(serde_json::to_string(&filter).unwrap(), OLD);
+    }
+
+    #[test]
+    fn a_values_query_round_trips_and_null_means_none() {
+        let with = OLD.replace(
+            "\"allowed_values\":[]",
+            "\"allowed_values\":[],\"values_query\":{\"project_id\":2,\"sql\":\"SELECT 1\"}",
+        );
+        let filter: DashboardFilter = serde_json::from_str(&with).unwrap();
+        assert_eq!(filter.values_query, Some(query(2, "SELECT 1")));
+        assert_eq!(serde_json::to_string(&filter).unwrap(), with);
+
+        let null = OLD.replace(
+            "\"allowed_values\":[]",
+            "\"allowed_values\":[],\"values_query\":null",
+        );
+        let filter: DashboardFilter = serde_json::from_str(&null).unwrap();
+        assert_eq!(filter.values_query, None);
+    }
+
+    #[test]
+    fn a_values_query_takes_exactly_a_project_and_sql() {
+        for inner in [
+            r#"{"project_id":2,"sql":"SELECT 1","limit":5}"#,
+            r#"{"project_id":2}"#,
+            r#"{"sql":"SELECT 1"}"#,
+            r#"{"project_id":"2","sql":"SELECT 1"}"#,
+        ] {
+            assert!(
+                serde_json::from_str::<ValuesQuery>(inner).is_err(),
+                "{inner}"
+            );
+        }
+    }
 }

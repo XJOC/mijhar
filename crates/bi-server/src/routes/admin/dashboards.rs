@@ -5,9 +5,11 @@
 use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
-use bi_store::json_fields::DashboardFilter;
+use bi_store::StoreError;
+use bi_store::json_fields::{DashboardFilter, FilterKind};
 use bi_store::models::{Dashboard, Layout};
 use bi_store::repos::dashboards::{self, DashboardInput};
+use bi_store::repos::projects;
 use serde::{Deserialize, Serialize};
 
 use crate::auth::AdminUser;
@@ -23,20 +25,63 @@ pub struct DashboardBody {
     title: String,
     description: String,
     layout: Layout,
-    filters: Vec<DashboardFilter>,
+    filters: Vec<FilterBody>,
 }
 
-impl From<Dashboard> for DashboardBody {
-    fn from(dashboard: Dashboard) -> Self {
+impl DashboardBody {
+    /// `show_sql` is true for admins only: everyone else gets the filters
+    /// without the SQL of their values queries.
+    pub fn new(dashboard: Dashboard, show_sql: bool) -> Self {
         Self {
             id: dashboard.id,
             folder_id: dashboard.folder_id,
             title: dashboard.title,
             description: dashboard.description,
             layout: dashboard.layout,
-            filters: dashboard.filters,
+            filters: dashboard
+                .filters
+                .into_iter()
+                .map(|filter| FilterBody::new(filter, show_sql))
+                .collect(),
         }
     }
+}
+
+/// A filter as the routes answer it. `values_query` is always present, `null`
+/// for a filter without one, though the stored form leaves the key out.
+#[derive(Debug, Serialize)]
+struct FilterBody {
+    name: String,
+    label: String,
+    kind: FilterKind,
+    multiple: bool,
+    allowed_values: Vec<String>,
+    values_query: Option<ValuesQueryBody>,
+}
+
+impl FilterBody {
+    fn new(filter: DashboardFilter, show_sql: bool) -> Self {
+        Self {
+            name: filter.name,
+            label: filter.label,
+            kind: filter.kind,
+            multiple: filter.multiple,
+            allowed_values: filter.allowed_values,
+            values_query: filter.values_query.map(|query| ValuesQueryBody {
+                project_id: query.project_id,
+                sql: show_sql.then_some(query.sql),
+            }),
+        }
+    }
+}
+
+/// The viewer needs to know a list exists, not how it is made: the field
+/// is left out, not `null`, like a widget's `sql_query`.
+#[derive(Debug, Serialize)]
+struct ValuesQueryBody {
+    project_id: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    sql: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -64,8 +109,12 @@ pub async fn create(
     JsonBody(body): JsonBody<NewDashboard>,
 ) -> Result<(StatusCode, Json<DashboardBody>), AppError> {
     let input = validate(body.title, body.description, body.layout, body.filters)?;
+    values_queries_name_known_projects(&state, &input.filters).await?;
     let dashboard = dashboards::create(&state.pool, body.folder_id, &input).await?;
-    Ok((StatusCode::CREATED, Json(dashboard.into())))
+    Ok((
+        StatusCode::CREATED,
+        Json(DashboardBody::new(dashboard, true)),
+    ))
 }
 
 pub async fn update(
@@ -75,9 +124,10 @@ pub async fn update(
     JsonBody(body): JsonBody<DashboardUpdate>,
 ) -> Result<Json<DashboardBody>, AppError> {
     let input = validate(body.title, body.description, body.layout, body.filters)?;
+    values_queries_name_known_projects(&state, &input.filters).await?;
     let dashboard = dashboards::update(&state.pool, id, &input).await?;
     state.cache.forget_dashboard(id);
-    Ok(Json(dashboard.into()))
+    Ok(Json(DashboardBody::new(dashboard, true)))
 }
 
 /// Its widgets go with it.
@@ -97,7 +147,11 @@ fn validate(
     layout: Layout,
     filters: Vec<DashboardFilter>,
 ) -> Result<DashboardInput, AppError> {
-    require(not_blank(&title) && filters::names_are_valid(&filters))?;
+    require(
+        not_blank(&title)
+            && filters::names_are_valid(&filters)
+            && filters::values_queries_are_valid(&filters),
+    )?;
     Ok(DashboardInput {
         title,
         description,
@@ -105,6 +159,28 @@ fn validate(
         filters,
     })
 }
+
+/// A project that does not exist is a bad value in the body, not a missing
+/// entity: the store alone would answer it as `not_found`.
+async fn values_queries_name_known_projects(
+    state: &AppState,
+    filters: &[DashboardFilter],
+) -> Result<(), AppError> {
+    let queries = filters
+        .iter()
+        .filter_map(|filter| filter.values_query.as_ref());
+    for query in queries {
+        match projects::get(&state.pool, query.project_id).await {
+            Ok(_) => {}
+            Err(StoreError::NotFound) => return Err(AppError::InvalidInput),
+            Err(other) => return Err(other.into()),
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod values_query_tests;
 
 #[cfg(test)]
 mod tests {
@@ -118,7 +194,7 @@ mod tests {
     const URI: &str = "/api/v1/admin/dashboards";
 
     fn filter(name: &str) -> Value {
-        json!({ "name": name, "label": "City", "kind": "text", "multiple": false, "allowed_values": [] })
+        json!({ "name": name, "label": "City", "kind": "text", "multiple": false, "allowed_values": [], "values_query": null })
     }
 
     #[tokio::test]

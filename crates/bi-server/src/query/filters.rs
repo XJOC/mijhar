@@ -24,6 +24,17 @@ pub fn names_are_valid(filters: &[DashboardFilter]) -> bool {
         .all(|filter| not_blank(&filter.name) && names.insert(filter.name.as_str()))
 }
 
+/// A values query has SQL, and a filter takes its values from one source: a
+/// fixed list or a query, not both.
+pub fn values_queries_are_valid(filters: &[DashboardFilter]) -> bool {
+    filters.iter().all(|filter| {
+        filter
+            .values_query
+            .as_ref()
+            .is_none_or(|query| not_blank(&query.sql) && filter.allowed_values.is_empty())
+    })
+}
+
 /// One template variable per defined filter; a filter the client left out has
 /// no value. A name the dashboard does not define, or a value outside a
 /// filter's `allowed_values`, is refused.
@@ -69,6 +80,8 @@ fn var_kind(kind: FilterKind) -> VarKind {
 
 #[cfg(test)]
 mod tests {
+    use bi_store::json_fields::ValuesQuery;
+
     use super::*;
 
     fn filter(name: &str, allowed: &[&str]) -> DashboardFilter {
@@ -78,6 +91,7 @@ mod tests {
             kind: FilterKind::Text,
             multiple: true,
             allowed_values: allowed.iter().map(|v| (*v).to_owned()).collect(),
+            values_query: None,
         }
     }
 
@@ -96,6 +110,23 @@ mod tests {
         assert!(names_are_valid(&[filter("a", &[]), filter("b", &[])]));
         assert!(!names_are_valid(&[filter("a", &[]), filter("a", &[])]));
         assert!(!names_are_valid(&[filter(" ", &[])]));
+    }
+
+    #[test]
+    fn a_values_query_needs_sql_and_excludes_a_fixed_list() {
+        let with = |sql: &str, allowed: &[&str]| DashboardFilter {
+            values_query: Some(ValuesQuery {
+                project_id: 1,
+                sql: sql.to_owned(),
+            }),
+            ..filter("a", allowed)
+        };
+        assert!(values_queries_are_valid(&[
+            filter("a", &["x"]),
+            with("SELECT 1", &[])
+        ]));
+        assert!(!values_queries_are_valid(&[with(" \n", &[])]));
+        assert!(!values_queries_are_valid(&[with("SELECT 1", &["x"])]));
     }
 
     #[test]

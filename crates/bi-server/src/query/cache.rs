@@ -1,6 +1,7 @@
-//! Widget results kept for a short while, so a dashboard opened by many
-//! people at once runs each query once. Only a full (`ok`) result of up to
-//! 1 MB is kept; the whole cache is bounded at 8 MB counted in bytes.
+//! Widget results and filter value lists kept for a short while, so a
+//! dashboard opened by many people at once runs each query once. Only a full
+//! (`ok`) result of up to 1 MB is kept; the whole cache is bounded at 8 MB
+//! counted in bytes, lists included.
 //!
 //! Reading the cache comes after the folder check, so a user only ever gets
 //! a result they could have run.
@@ -18,11 +19,17 @@ const TTL: Duration = Duration::from_secs(60);
 const MAX_BYTES: u64 = 8 * 1024 * 1024;
 const MAX_ENTRY_BYTES: usize = 1024 * 1024;
 
-/// The widget and the filter values it ran with.
+/// What an entry answers. A list's key holds the dashboard, which no widget
+/// key does, so the two kinds never meet.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
-struct Key {
-    widget_id: i64,
-    filters: FilterValues,
+enum Key {
+    /// A widget and the filter values it ran with.
+    Widget {
+        widget_id: i64,
+        filters: FilterValues,
+    },
+    /// The list of values of one filter of a dashboard.
+    Values { dashboard_id: i64, filter: String },
 }
 
 /// Where a widget lives, so a change to its dashboard or project drops it.
@@ -33,9 +40,26 @@ pub struct Owner {
     pub project_id: i64,
 }
 
+/// Where a filter's value list lives: its dashboard, and the project its
+/// query reads from.
+#[derive(Debug, Clone, Copy)]
+pub struct ValuesOwner {
+    pub dashboard_id: i64,
+    pub project_id: i64,
+}
+
+/// What a change is matched against: a widget's id is there for a widget
+/// result only, so dropping a widget leaves the lists alone.
+#[derive(Debug, Clone, Copy)]
+struct Scope {
+    widget_id: Option<i64>,
+    dashboard_id: i64,
+    project_id: i64,
+}
+
 #[derive(Debug, Clone)]
 struct Entry {
-    owner: Owner,
+    scope: Scope,
     chunks: Arc<[Bytes]>,
 }
 
@@ -66,16 +90,55 @@ impl ResultCache {
     }
 
     pub fn get(&self, widget_id: i64, filters: &FilterValues) -> Option<Vec<Bytes>> {
-        let key = Key {
+        let key = Key::Widget {
             widget_id,
             filters: filters.clone(),
         };
-        self.0.get(&key).map(|entry| entry.chunks.to_vec())
+        self.chunks(&key)
+    }
+
+    pub fn get_values(&self, dashboard_id: i64, filter: &str) -> Option<Vec<Bytes>> {
+        let key = Key::Values {
+            dashboard_id,
+            filter: filter.to_owned(),
+        };
+        self.chunks(&key)
+    }
+
+    fn chunks(&self, key: &Key) -> Option<Vec<Bytes>> {
+        self.0.get(key).map(|entry| entry.chunks.to_vec())
     }
 
     /// Turns a run's output into body chunks, keeping a copy when it is a
     /// full result small enough to cache.
     pub fn keep(&self, owner: Owner, filters: FilterValues, output: Output) -> Vec<Bytes> {
+        let key = Key::Widget {
+            widget_id: owner.widget_id,
+            filters,
+        };
+        let scope = Scope {
+            widget_id: Some(owner.widget_id),
+            dashboard_id: owner.dashboard_id,
+            project_id: owner.project_id,
+        };
+        self.keep_as(key, scope, output)
+    }
+
+    /// `keep` for the value list of `filter`.
+    pub fn keep_values(&self, owner: ValuesOwner, filter: &str, output: Output) -> Vec<Bytes> {
+        let key = Key::Values {
+            dashboard_id: owner.dashboard_id,
+            filter: filter.to_owned(),
+        };
+        let scope = Scope {
+            widget_id: None,
+            dashboard_id: owner.dashboard_id,
+            project_id: owner.project_id,
+        };
+        self.keep_as(key, scope, output)
+    }
+
+    fn keep_as(&self, key: Key, scope: Scope, output: Output) -> Vec<Bytes> {
         let size: usize = output.chunks.iter().map(Vec::len).sum();
         if output.truncated || size > MAX_ENTRY_BYTES {
             return output.chunks.into_iter().map(Bytes::from).collect();
@@ -90,33 +153,29 @@ impl ResultCache {
                 Bytes::from(chunk)
             })
             .collect();
-        let key = Key {
-            widget_id: owner.widget_id,
-            filters,
-        };
         let body = chunks.to_vec();
-        self.0.insert(key, Entry { owner, chunks });
+        self.0.insert(key, Entry { scope, chunks });
         body
     }
 
     pub fn forget_widget(&self, widget_id: i64) {
-        self.forget(move |owner| owner.widget_id == widget_id);
+        self.forget(move |scope| scope.widget_id == Some(widget_id));
     }
 
     pub fn forget_dashboard(&self, dashboard_id: i64) {
-        self.forget(move |owner| owner.dashboard_id == dashboard_id);
+        self.forget(move |scope| scope.dashboard_id == dashboard_id);
     }
 
     pub fn forget_project(&self, project_id: i64) {
-        self.forget(move |owner| owner.project_id == project_id);
+        self.forget(move |scope| scope.project_id == project_id);
     }
 
     /// Entries already kept stop being returned at once; their memory is
     /// freed by the cache's next maintenance pass.
-    fn forget(&self, matches: impl Fn(&Owner) -> bool + Send + Sync + 'static) {
+    fn forget(&self, matches: impl Fn(&Scope) -> bool + Send + Sync + 'static) {
         if let Err(error) = self
             .0
-            .invalidate_entries_if(move |_, entry| matches(&entry.owner))
+            .invalidate_entries_if(move |_, entry| matches(&entry.scope))
         {
             // Only possible if the builder above lost
             // `support_invalidation_closures`; clear rather than serve stale.
@@ -126,15 +185,17 @@ impl ResultCache {
     }
 }
 
-/// The bytes an entry holds: the body and the filter values in its key.
+/// The bytes an entry holds: the body and the names in its key.
 fn weight(key: &Key, entry: &Entry) -> u32 {
     let body: usize = entry.chunks.iter().map(Bytes::len).sum();
-    let filters: usize = key
-        .filters
-        .iter()
-        .map(|(name, values)| name.len() + values.iter().map(String::len).sum::<usize>())
-        .sum();
-    u32::try_from(body + filters).unwrap_or(u32::MAX)
+    let named: usize = match key {
+        Key::Widget { filters, .. } => filters
+            .iter()
+            .map(|(name, values)| name.len() + values.iter().map(String::len).sum::<usize>())
+            .sum(),
+        Key::Values { filter, .. } => filter.len(),
+    };
+    u32::try_from(body + named).unwrap_or(u32::MAX)
 }
 
 #[cfg(test)]
@@ -216,6 +277,71 @@ mod tests {
         cache.forget_project(100);
         assert!(cache.get(1, &filters("a")).is_none());
         assert!(cache.get(2, &filters("a")).is_none());
+    }
+
+    const LIST_OWNER: ValuesOwner = ValuesOwner {
+        dashboard_id: 10,
+        project_id: 100,
+    };
+
+    #[test]
+    fn a_value_list_and_a_widget_result_never_share_an_entry() {
+        let cache = ResultCache::new();
+        // A widget whose id is the dashboard's, with no filter values: the
+        // nearest thing to the key of the list.
+        let widget = Owner {
+            widget_id: 10,
+            dashboard_id: 10,
+            project_id: 100,
+        };
+        cache.keep(widget, FilterValues::new(), output(1, false));
+        assert!(cache.get_values(10, "city").is_none());
+
+        let body = cache.keep_values(LIST_OWNER, "city", output(7, false));
+        assert_eq!(body.concat().len(), 7);
+        assert_eq!(cache.get_values(10, "city").unwrap().concat().len(), 7);
+        assert_eq!(
+            cache.get(10, &FilterValues::new()).unwrap().concat().len(),
+            1
+        );
+        assert!(cache.get_values(10, "day").is_none());
+        assert!(cache.get_values(11, "city").is_none());
+    }
+
+    #[test]
+    fn a_change_drops_the_value_lists_below_it() {
+        let cache = ResultCache::new();
+        let other = ValuesOwner {
+            dashboard_id: 20,
+            project_id: 200,
+        };
+        let keep_both = |cache: &ResultCache| {
+            cache.keep_values(LIST_OWNER, "city", output(1, false));
+            cache.keep_values(other, "city", output(1, false));
+        };
+        keep_both(&cache);
+        // A widget's own id is not a list's.
+        cache.forget_widget(10);
+        assert!(cache.get_values(10, "city").is_some());
+
+        cache.forget_dashboard(10);
+        assert!(cache.get_values(10, "city").is_none());
+        assert!(cache.get_values(20, "city").is_some());
+
+        keep_both(&cache);
+        cache.forget_project(200);
+        assert!(cache.get_values(10, "city").is_some());
+        assert!(cache.get_values(20, "city").is_none());
+    }
+
+    #[test]
+    fn a_cut_or_large_value_list_is_sent_but_not_kept() {
+        let cache = ResultCache::new();
+        let body = cache.keep_values(LIST_OWNER, "a", output(10, true));
+        assert_eq!(body.concat().len(), 10);
+        cache.keep_values(LIST_OWNER, "b", output(MAX_ENTRY_BYTES + 1, false));
+        assert!(cache.get_values(10, "a").is_none());
+        assert!(cache.get_values(10, "b").is_none());
     }
 
     #[test]

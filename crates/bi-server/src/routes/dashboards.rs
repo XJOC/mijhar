@@ -1,15 +1,17 @@
 //! `GET /dashboards/:id`: a dashboard and its widgets, for anyone who may see
-//! its folder. The SQL of each widget is for admins only.
+//! its folder. The SQL of each widget, and of each filter's values query, is
+//! for admins only.
 
 use axum::Json;
 use axum::extract::State;
-use bi_store::repos::{dashboards, folders, permissions, projects, widgets};
+use bi_store::repos::{dashboards, folders, permissions, projects, tabs, widgets};
 use serde::Serialize;
 
 use crate::auth::CurrentUser;
 use crate::error::AppError;
 use crate::rbac;
 use crate::routes::admin::dashboards::DashboardBody;
+use crate::routes::admin::tabs::TabBody;
 use crate::routes::admin::widgets::WidgetBody;
 use crate::routes::input::PathParams;
 use crate::state::AppState;
@@ -18,6 +20,7 @@ use crate::state::AppState;
 pub struct DashboardView {
     #[serde(flatten)]
     dashboard: DashboardBody,
+    tabs: Vec<TabBody>,
     widgets: Vec<WidgetBody>,
 }
 
@@ -35,9 +38,11 @@ pub async fn get(
         return Err(AppError::Forbidden);
     }
     let show_sql = rbac::is_admin(user.role);
+    let tabs = tabs::list(pool, id).await?;
     let widgets = widgets::list(pool, id).await?;
     Ok(Json(DashboardView {
-        dashboard: dashboard.into(),
+        dashboard: DashboardBody::new(dashboard, show_sql),
+        tabs: tabs.into_iter().map(TabBody::from).collect(),
         widgets: widgets
             .into_iter()
             .map(|widget| {
@@ -109,12 +114,14 @@ mod tests {
         assert_eq!(
             keys,
             [
+                "body",
                 "chart_type",
                 "dashboard_id",
                 "height",
                 "id",
                 "position",
                 "project_id",
+                "tab_id",
                 "title",
                 "visual_config",
                 "width"
