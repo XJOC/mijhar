@@ -92,6 +92,12 @@ impl Target {
         if !rbac::can_run_widget(user.role, &perms, home, &folder, &project) {
             return Err(AppError::Forbidden);
         }
+        // A text card has no query. This comes after the permission check so
+        // a stranger learns nothing about the card, and before the project is
+        // looked at so an inactive or unconfigured project cannot answer for it.
+        if found.widget.chart_type.is_text() {
+            return Err(AppError::InvalidInput);
+        }
         let source = query::runnable_source(&project)?;
         let dashboard = dashboards::get(pool, found.widget.dashboard_id).await?;
         Ok(Self {

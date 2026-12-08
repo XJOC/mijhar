@@ -284,6 +284,8 @@ pub mod fixtures {
             width: widget.width,
             height: widget.height,
             project_id: widget.project_id,
+            tab_id: widget.tab_id,
+            body: widget.body,
         }
     }
 
@@ -323,11 +325,14 @@ pub mod fixtures {
                 x: None,
                 y: Vec::new(),
                 money: Vec::new(),
+                ..Default::default()
             },
             position,
             width: 2,
             height: 2,
             project_id: None,
+            tab_id: None,
+            body: None,
         };
         widgets::create(pool, dashboard_id, &input).await.unwrap()
     }

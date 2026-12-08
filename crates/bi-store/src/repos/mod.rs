@@ -8,5 +8,6 @@ pub mod permissions;
 pub mod projects;
 pub mod query_logs;
 pub mod sessions;
+pub mod tabs;
 pub mod users;
 pub mod widgets;
