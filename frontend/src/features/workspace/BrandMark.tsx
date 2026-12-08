@@ -18,7 +18,7 @@ export function BrandMark() {
   return (
     <Link
       to="/"
-      aria-label={`${t('app.name')}، ${t('workspace.home')}`}
+      aria-label={`${t('app.name')}${t('list.comma')} ${t('workspace.home')}`}
       className="flex items-center gap-2 rounded-sm ps-1.5 pe-2.5 text-title font-semibold text-ink no-underline"
     >
       <BrandGlyph size={20} />

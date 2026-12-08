@@ -1,7 +1,8 @@
 import { Fragment, type CSSProperties, type ReactNode } from 'react';
 
 import type { DashboardView, Widget } from '../../api/types';
-import { plural, t } from '../../i18n';
+import { t } from '../../i18n';
+import { joinList, sizeWords } from '../../i18n/list';
 import { boardClass, rowSpanClass, spanClass } from '../dashboards/grid';
 import { cellFrame } from '../dashboards/WidgetCard';
 import { editedRow } from './boardRow';
@@ -30,7 +31,7 @@ function GhostCell({ cell, width, layout, height }: GhostCellProps) {
   );
 }
 
-/** "في اللوحة: 3 من 4 أعمدة وصفان، بجانب ..." and, on phones, how the card sits there. */
+/** "On the board: 3 of 4 columns and 2 rows, beside ..." and, on phones, how the card sits there. */
 function WhereLine({ form, neighbours }: { form: WidgetForm; neighbours: readonly Widget[] }) {
   let beside: ReactNode = t('editor.alone');
   if (form.width >= 4) {
@@ -38,15 +39,15 @@ function WhereLine({ form, neighbours }: { form: WidgetForm; neighbours: readonl
   } else if (neighbours.length > 0) {
     beside = (
       <>
-        {t('editor.beside')} <b className="font-medium text-ink-2">{neighbours.map((widget) => widget.title).join(' و')}</b>
+        {t('editor.beside')} <b className="font-medium text-ink-2">{joinList(neighbours.map((widget) => widget.title))}</b>
       </>
     );
   }
   const phoneHalf = form.chart_type === 'kpi' && form.width === 1;
   return (
     <span>
-      {t('editor.where')} {t('editor.width_of').replace('{count}', String(form.width))} و
-      {plural('table.rows', form.height, String(form.height))}،{' '}
+      {t('editor.where')} {sizeWords(form.width, form.height)}
+      {t('list.comma')}{' '}
       <span className="max-phone:hidden">{beside}</span>
       <span className="hidden max-phone:inline">{phoneHalf ? t('editor.phone_half') : t('editor.phone_full')}</span>
     </span>

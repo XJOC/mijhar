@@ -3,6 +3,7 @@ import { lazy, Suspense, useCallback, useEffect, useId, useRef, useState, type K
 import type { DashboardFilter } from '../../api/types';
 import { Icon } from '../../components/icons';
 import { plural, t } from '../../i18n';
+import { joinList } from '../../i18n/list';
 import { useMe } from '../auth/useMe';
 import { formatNumber } from './charts/format';
 import { CHIP } from './filterChip';
@@ -27,7 +28,7 @@ function SummaryText({ summary }: { summary: ChipSummary }) {
     case 'one':
       return summary.mono ? <span className="font-mono text-figure">{summary.text}</span> : summary.text;
     case 'two':
-      return `${summary.first} و${summary.second}`;
+      return joinList([summary.first, summary.second]);
     case 'count':
       return plural('filters.picked', summary.count, formatNumber(summary.count));
   }

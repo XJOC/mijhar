@@ -693,5 +693,6 @@
   "editor.fit.table": "4 أعمدة",
   "editor.reader": "لقارئ الشاشة",
   "editor.reader_hint": "يُكتب من نتيجة الاستعلام تلقائياً.",
-  "editor.reader_none": "لا نص بعد، الإعداد لا يطابق النتيجة."
+  "editor.reader_none": "لا نص بعد، الإعداد لا يطابق النتيجة.",
+  "list.comma": "،"
 }

@@ -1,5 +1,6 @@
 import type { Cell } from '../../../api/types';
 import { plural, t, type MessageKey } from '../../../i18n';
+import { joinList } from '../../../i18n/list';
 import type { Combo } from './combo';
 import { formatCell, formatFixed, formatNumber, formatShare } from './format';
 import type { Funnel } from './funnel';
@@ -26,7 +27,7 @@ function figure(cell: Cell, money: boolean): string {
 }
 
 function joined(names: readonly string[]): string {
-  return names.join(' و');
+  return joinList(names);
 }
 
 function trend(tone: ChangeTone): string {
