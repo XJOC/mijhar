@@ -5,12 +5,15 @@ import { RiyalSymbol } from '../../../components/Riyal';
 import { BarList } from './BarList';
 import { drawsBarList } from './barLayout';
 import { ChartCanvas } from './ChartCanvas';
-import { chartConfig, chartRoom } from './chartConfig';
+import { chartConfig, chartRoom, pieNames } from './chartConfig';
 import { toChartData, type ChartData, type PlotType } from './chartData';
 import { ChartLegend } from './ChartLegend';
 import { ChartProblemView } from './ChartProblemView';
 import { ChartTooltip } from './ChartTooltip';
 import { plotColors } from './palette';
+import { PieNames } from './PieNames';
+import { PieTotal } from './PieTotal';
+import { pieShares, pieSum } from './pieSum';
 import { useChartLook } from './theme';
 import { sameTip, type ChartTip } from './tooltip';
 
@@ -20,6 +23,8 @@ interface ResultChartProps {
   type: PlotType;
   /** The widget title, read by screen readers. */
   label: string;
+  /** The card's width in board columns: a narrow card has no room for a pie's names beside the ring. */
+  cols: number;
   /** The card's height in board rows: one row leaves no room for the legend. */
   rows: number;
   /** When the result arrived; a bar list carries it in its footer. */
@@ -37,7 +42,7 @@ function axisInRiyals(data: ChartData, type: PlotType): boolean {
  * Bar list): a label, a bar and the exact value per row, which a canvas cannot
  * match for reading. Dates and long series stay columns (see barLayout).
  */
-export function ResultChart({ result, visual, type, label, rows, stamp }: ResultChartProps) {
+export function ResultChart({ result, visual, type, label, cols, rows, stamp }: ResultChartProps) {
   const look = useChartLook();
   const [tip, setTip] = useState<ChartTip | null>(null);
   // Chart.js reports on every pointer move; an unchanged tooltip keeps its render.
@@ -47,7 +52,9 @@ export function ResultChart({ result, visual, type, label, rows, stamp }: Result
     if (!data.ok) {
       return data;
     }
-    return { ok: true as const, data: data.data, config: chartConfig(data.data, type, look.theme, look.dir, onTip, rows) };
+    const total = type === 'pie' ? pieSum(data.data) : null;
+    const shares = type === 'pie' ? pieShares(data.data) : [];
+    return { ok: true as const, data: data.data, total, shares, config: chartConfig(data.data, type, look.theme, onTip, rows) };
   }, [result, visual, type, look, onTip, rows]);
 
   if (!built.ok) {
@@ -56,10 +63,12 @@ export function ResultChart({ result, visual, type, label, rows, stamp }: Result
   if (drawsBarList(type, visual, result)) {
     return <BarList data={built.data} stamp={stamp} />;
   }
-  const { data } = built;
+  const { data, total, shares } = built;
+  const [first] = data.series;
   const pie = type === 'pie';
   const colors = plotColors(look.theme, data, type);
   const { legend } = chartRoom(rows);
+  const names = pieNames(cols, rows);
   const riyals = axisInRiyals(data, type);
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
@@ -77,10 +86,15 @@ export function ResultChart({ result, visual, type, label, rows, stamp }: Result
       )}
       {/* Chart.js sizes the canvas to its parent, which needs its own height. A card
           one row tall gives it what is left, so nothing is cut. Keyed by theme because
-          its plugins keep the colors they were made with. */}
-      <div dir="ltr" className={`relative w-full flex-1 ${legend ? 'min-h-30' : 'min-h-0'}`} onPointerLeave={() => setTip(null)}>
-        <ChartCanvas key={look.mode} config={built.config} label={label} />
-        {tip !== null && <ChartTooltip tip={tip} data={data} colors={colors} pie={pie} dir={look.dir} />}
+          its plugins keep the colors they were made with. A pie's names sit beside that
+          parent, never inside it, so the ring stays centred in it, under its total. */}
+      <div dir="ltr" className={pie ? `flex min-h-0 flex-1 gap-3 ${names === 'side' ? 'max-phone:flex-col' : 'flex-col'}` : 'contents'}>
+        <div className={`relative min-w-0 flex-1 ${legend ? 'min-h-30' : 'min-h-0'} ${pie ? '' : 'w-full'}`} onPointerLeave={() => setTip(null)}>
+          <ChartCanvas key={look.mode} config={built.config} label={label} />
+          {pie && total !== null && <PieTotal total={total} money={first?.money === true} decimals={first?.decimals ?? null} />}
+          {tip !== null && <ChartTooltip tip={tip} data={data} colors={colors} pie={pie} dir={look.dir} />}
+        </div>
+        {pie && names !== 'none' && <PieNames names={data.shown} colors={colors} shares={shares} place={names} dir={look.dir} />}
       </div>
     </div>
   );

@@ -19,7 +19,7 @@ const ComboChart = lazy(() => import('./charts/ComboChart').then((module) => ({ 
 
 interface WidgetBodyProps {
   /** What the drawing reads; the editor's preview passes its unsaved card. */
-  widget: Pick<QueryWidget, 'title' | 'chart_type' | 'visual_config' | 'height'>;
+  widget: Pick<QueryWidget, 'title' | 'chart_type' | 'visual_config' | 'width' | 'height'>;
   result: QueryResult;
   /** When the result arrived, for a bar list's footer. */
   stamp?: ReactNode;
@@ -32,7 +32,7 @@ function Loaded({ kind, children }: { kind: ChartType; children: ReactNode }) {
 
 /** The drawing for the widget's chart type. The card has already handled an empty result. */
 export function WidgetBody({ widget, result, stamp }: WidgetBodyProps) {
-  const { chart_type: type, visual_config: visual, title, height: rows } = widget;
+  const { chart_type: type, visual_config: visual, title, width: cols, height: rows } = widget;
   switch (type) {
     case 'kpi':
       return visual.kpi_mode === 'series' ? (
@@ -78,6 +78,6 @@ export function WidgetBody({ widget, result, stamp }: WidgetBodyProps) {
     case 'bar':
     case 'area':
     case 'pie':
-      return <ResultChart result={result} visual={visual} type={type} label={title} rows={rows} stamp={stamp} />;
+      return <ResultChart result={result} visual={visual} type={type} label={title} cols={cols} rows={rows} stamp={stamp} />;
   }
 }

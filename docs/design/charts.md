@@ -55,6 +55,12 @@ Numbers in `goal` and `range` are text, as DECIMAL is, so a goal keeps its digit
 
 They are browser-side checks with Arabic sentences, not server error codes, so `check-rules` needs no new `errors.<code>` line. Each sentence goes into `ar.json`.
 
+### Pie total
+The pie is a ring with the sum of its drawn slices in the hole (HTML overlay, the column's number format, "الإجمالي" under it); a narrow card keeps only the ring. See DESIGN.md, Pie ring.
+
+### Pie names
+The slice names sit on the ring's left with each share of the total (one decimal) when the card is 2 columns by 2 rows or larger, under the ring in a 1 by 3 card, and are hidden in a card one row tall; 1 by 2 shows them only on a phone. Decided from the card's board size, no resize observer. See DESIGN.md, Pie ring.
+
 ### No new library
 Chart.js draws the bars with a line (a bar dataset and a line dataset with `yAxisID`). The KPI line and the gauge are SVG, and the progress bar, horizontal bars and funnel are HTML and CSS, as the bar list is.
 

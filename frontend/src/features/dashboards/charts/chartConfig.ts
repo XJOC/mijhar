@@ -46,6 +46,26 @@ export function chartRoom(rows: number): ChartRoom {
   return rows <= 1 ? { legend: false, valueLabels: 3 } : { legend: true, valueLabels: 6 };
 }
 
+/**
+ * Where a pie's slice names go (DESIGN.md, Pie ring), from the card's size in
+ * board units. `side` is beside the ring; `below` is under it; `none` hides
+ * them (the tooltip still names each slice); `phone` is hidden on the board but
+ * shown under the ring on a phone, where every card takes the full width.
+ * A card one row tall has no room. One column by two rows keeps the whole card
+ * for the ring, so it is never smaller than a pie with no names.
+ */
+export type PieNames = 'side' | 'below' | 'phone' | 'none';
+
+export function pieNames(cols: number, rows: number): PieNames {
+  if (rows <= 1) {
+    return 'none';
+  }
+  if (cols >= 2) {
+    return 'side';
+  }
+  return rows >= 3 ? 'below' : 'phone';
+}
+
 // Room between x labels once Chart.js starts skipping them, in pixels.
 const LABEL_GAP = 16;
 
@@ -227,9 +247,29 @@ function axisConfig(data: ChartData, type: PlotType, theme: ChartTheme, onTip: O
   };
 }
 
-function pieConfig(data: ChartData, theme: ChartTheme, dir: Direction, onTip: OnTip, room: ChartRoom): ChartConfiguration<'pie'> {
+/** The share of the pie's radius left empty, where the total is written. */
+export const RING_CUTOUT = 0.62;
+
+/**
+ * Tells the HTML total where the ring is. The names sit beside the canvas, not
+ * in it, so the ring is centred in the canvas's parent; the variables still come
+ * from the layout pass of Chart.js, which knows the ring's size and its border.
+ */
+const ringMiddle: Plugin<'pie'> = {
+  id: 'ringMiddle',
+  afterLayout(chart) {
+    const { top, bottom, left, right } = chart.chartArea;
+    const host = chart.canvas.parentElement;
+    if (host === null) {
+      return;
+    }
+    host.style.setProperty('--ring-cy', `${(top + bottom) / 2}px`);
+    host.style.setProperty('--ring-d', `${Math.min(right - left, bottom - top) * RING_CUTOUT}px`);
+  },
+};
+
+function pieConfig(data: ChartData, theme: ChartTheme, onTip: OnTip): ChartConfiguration<'pie'> {
   const series = data.series[0];
-  const font = { family: theme.font, size: theme.fontSize };
   return {
     type: 'pie',
     data: {
@@ -249,17 +289,14 @@ function pieConfig(data: ChartData, theme: ChartTheme, dir: Direction, onTip: On
       responsive: true,
       maintainAspectRatio: false,
       locale: NUMBER_LOCALE,
+      cutout: `${RING_CUTOUT * 100}%`,
       plugins: {
-        legend: {
-          display: room.legend,
-          position: 'bottom',
-          rtl: dir === 'rtl',
-          textDirection: dir,
-          labels: { color: theme.text, font, boxWidth: 10, boxHeight: 10, useBorderRadius: true, borderRadius: 2 },
-        },
+        // The names are drawn by the card as HTML, with each slice's share.
+        legend: { display: false },
         tooltip: htmlTooltip(onTip, true),
       },
     },
+    plugins: [ringMiddle],
   };
 }
 
@@ -270,7 +307,7 @@ export type PlotConfig = ChartConfiguration<AxisType> | ChartConfiguration<'pie'
  * in a card `rows` board rows tall. The tooltip is drawn by the card from what
  * `onTip` receives.
  */
-export function chartConfig(data: ChartData, type: PlotType, theme: ChartTheme, dir: Direction, onTip: OnTip, rows: number): PlotConfig {
+export function chartConfig(data: ChartData, type: PlotType, theme: ChartTheme, onTip: OnTip, rows: number): PlotConfig {
   const room = chartRoom(rows);
-  return type === 'pie' ? pieConfig(data, theme, dir, onTip, room) : axisConfig(data, type, theme, onTip, room);
+  return type === 'pie' ? pieConfig(data, theme, onTip) : axisConfig(data, type, theme, onTip, room);
 }
