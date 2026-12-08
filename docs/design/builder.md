@@ -16,7 +16,7 @@ A person who does not know SQL builds a card's question from four steps, and the
   - A SQL card has no switch: its column is today's settings column.
 - **A new card starts in the builder.** Its first step offers "اختر جدولاً", and the SQL footnote offers "اكتب SQL بنفسك" for developers. Moving from an empty builder to SQL loses nothing, so it asks nothing.
 - **Steps:** four groups in fixed order, separated by seams, each with a 13px ink-2 heading. All four always show, so a newcomer sees the whole shape of a question; an unused step shows only its add button. Before a table is chosen, the other three dim to 55% and say "بعد اختيار الجدول".
-  1. **البيانات:** the table as a full-width 36px pill (table icon, name, approximate rows in mono at inline-end); one row per join; "ربط جدول" with the count of suggested joins; computed columns; and, when the question has no summary, "الأعمدة" (all or a count).
+  1. **البيانات:** the table as a full-width 36px pill (table icon, name, approximate rows in mono at inline-end); one row per join; "ربط جدول" with the count of suggested joins, on its own line; the computed columns with their add button on the next line; and, when the question has no summary, "الأعمدة" (all or a count).
   2. **الشروط:** one pill per condition, then "إضافة شرط" (or "شرط آخر"). With two or more, a hint says "تتحقق الشروط كلها معاً". Conditions are always joined with AND; OR across columns stays in SQL.
   3. **التلخيص:** two labelled rows, "احسب" (measures) and "مقسّماً حسب" (breakdowns). With neither, a hint says the card shows rows as they are.
   4. **الترتيب والحد:** sort pills, "ترتيب", and the limit pill ("الحد بلا حد" or "الحد 100 صف"). With no limit, a hint says the server cuts at the project's limit.
@@ -43,7 +43,7 @@ A person who does not know SQL builds a card's question from four steps, and the
   - Suggestions come from the base table and every joined table, in both directions, each table once.
   - Under them, "ربط يدوي": a table, a column of the base table, and the matching column of the other table.
   - Two kinds only, each named by what it keeps: "يُبقي كل صفوف orders" (LEFT JOIN, the default) and "ما له مطابق فقط" (INNER JOIN), each with one line on what happens to unmatched rows. MySQL has no FULL JOIN, and RIGHT is LEFT from the other side.
-  - A joined table shows as a full-width row: its name and kind, then the sentence in 12px muted text. Removing a join removes the conditions, measures, and breakdowns that used its columns.
+  - A joined table shows as a full-width row: its name and kind, then the sentence in 13px ink-2 text, the size of every explanation in the builder. Removing a join removes the conditions, measures, and breakdowns that used its columns.
 - **Conditions by column type:**
   - *Text:* هو، ليس (several values, entered as chips with Enter)، يحتوي، يبدأ بـ، فارغ، غير فارغ. Values compare as stored; the field says so.
   - *Number:* يساوي، لا يساوي، أكبر من، أصغر من، بين، فارغ.
@@ -52,7 +52,7 @@ A person who does not know SQL builds a card's question from four steps, and the
   - *Value source:* a segmented "قيمة ثابتة / من فلتر اللوحة" heads the editor of a text or date condition when the dashboard has a filter of that kind.
     - A text condition picks one filter by its Arabic label.
     - A date condition uses the "من" and "إلى" pair.
-    - The pill shows a funnel icon and "من فلتر اللوحة المدينة".
+    - The pill shows a funnel icon and "من فلتر المدينة", short enough to stay one line in the 320px column.
     - The editor says that the condition is skipped when the viewer picks no value. The `{{name}}` syntax shows only in the generated SQL.
 - **Summary:**
   - Measures: عدد الصفوف، مجموع، متوسط، أصغر قيمة، أكبر قيمة. A measure's editor holds the function, the column, and "الاسم في النتيجة".
@@ -65,7 +65,7 @@ A person who does not know SQL builds a card's question from four steps, and the
 - **Generated SQL:** the main area keeps the SQL block, read-only, titled "SQL المولَّد" with "يكتبه المنشئ، للقراءة".
   - Its bar holds the run meta, "تحرير SQL", and "تشغيل".
   - Its footnote reads "مرّر المؤشر على أي اختيار في السؤال ليظهر سطره هنا".
-  - The block keeps the editor's size (resizable) on desktop, and folds behind "عرض SQL" with its line count on phones, as today.
+  - The block fits its lines up to the editor's 236px (resizable) on desktop, so a two-line query gives its space to the card, and folds behind "عرض SQL" with its line count on phones, as today.
 - **The pill-to-SQL link (signature):**
   - Hovering or focusing a pill washes the SQL lines it wrote with the accent wash, and hovering a SQL line lights its pill.
   - When a choice changes, its new lines wash once over 1.4s.
