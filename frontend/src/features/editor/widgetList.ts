@@ -7,14 +7,6 @@ export const WIDTHS: readonly number[] = [1, 2, 3, 4];
 /** A card spans one to three rows of the board's fixed row height. */
 export const HEIGHTS: readonly number[] = [1, 2, 3];
 
-/**
- * PUT of a query card. A dashboard with tabs refuses a card with no `tab_id`
- * (PROJECT_PLAN.md section 8), so it goes back with every save.
- */
-export interface QueryUpdate extends WidgetUpdate {
-  tab_id: number | null;
-}
-
 /** PUT of a text or heading card: no SQL, no project, and no axes. */
 export interface TextCardUpdate {
   title: '';
@@ -28,7 +20,7 @@ export interface TextCardUpdate {
   tab_id: number | null;
 }
 
-export type CardUpdate = QueryUpdate | TextCardUpdate;
+export type CardUpdate = WidgetUpdate | TextCardUpdate;
 
 export interface WidgetChange {
   id: number;

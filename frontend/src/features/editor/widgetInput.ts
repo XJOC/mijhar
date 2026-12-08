@@ -1,5 +1,7 @@
 import type { ChartType, NewWidget, VisualConfig, Widget, WidgetUpdate } from '../../api/types';
 import { isBlank, type FieldErrors } from '../admin/validate';
+import type { QueryWidget } from '../dashboards/cardKind';
+import { tabWidgets } from '../dashboards/tabs';
 import { nextPosition } from './widgetList';
 
 /** What the widget screen edits. Position is set from the dashboard's list. */
@@ -57,7 +59,7 @@ export function withType(form: WidgetForm, chartType: ChartType, isNew: boolean)
   };
 }
 
-export function widgetToForm(widget: Widget): WidgetForm {
+export function widgetToForm(widget: QueryWidget): WidgetForm {
   return {
     title: widget.title,
     chart_type: widget.chart_type,
@@ -81,8 +83,12 @@ export function validateWidget(form: WidgetForm): FieldErrors<'title' | 'sql_que
   return errors;
 }
 
-/** The SQL is sent as written; only the title is trimmed. */
-function fields(form: WidgetForm): Omit<WidgetUpdate, 'position'> {
+/**
+ * The SQL is sent as written; only the title is trimmed. The tab is not
+ * edited here (cards move between tabs in the dashboard editor), but a
+ * dashboard with tabs refuses a save without it, so it goes with every one.
+ */
+function fields(form: WidgetForm, tabId: number | null): Omit<WidgetUpdate, 'position'> {
   return {
     title: form.title.trim(),
     chart_type: form.chart_type,
@@ -91,19 +97,20 @@ function fields(form: WidgetForm): Omit<WidgetUpdate, 'position'> {
     width: form.width,
     height: form.height,
     project_id: form.project_id,
+    tab_id: tabId,
   };
 }
 
-/** A new widget goes after the dashboard's last one. */
-export function toNewWidget(dashboardId: number, form: WidgetForm, widgets: readonly Widget[]): NewWidget {
+/** A new widget goes after the last one of its tab (of the dashboard, when it has no tabs). */
+export function toNewWidget(dashboardId: number, form: WidgetForm, widgets: readonly Widget[], tabId: number | null): NewWidget {
   return {
     dashboard_id: dashboardId,
-    ...fields(form),
-    position: nextPosition(widgets),
+    ...fields(form, tabId),
+    position: nextPosition(tabWidgets(widgets, tabId === null ? null : { id: tabId })),
   };
 }
 
 /** The position stays as saved; the dashboard's list moves widgets. */
 export function toWidgetBody(widget: Widget, form: WidgetForm): WidgetUpdate {
-  return { ...fields(form), position: widget.position };
+  return { ...fields(form, widget.tab_id), position: widget.position };
 }

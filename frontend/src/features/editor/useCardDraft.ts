@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 
 import { apiSend } from '../../api/client';
 import type { DashboardView, FilterValues, Widget } from '../../api/types';
 import { useAdminMutation } from '../admin/adminQueries';
+import { cardOf } from '../dashboards/cardKind';
+import { resolveOpenTab, TAB_PARAM } from '../dashboards/tabs';
 import { dashboardQueryKey } from '../dashboards/useDashboard';
 import { WORKSPACE_TREE_KEY } from '../workspace/useWorkspaceTree';
 import { editorStatus } from './editorStatus';
@@ -12,11 +14,11 @@ import { usePreview } from './usePreview';
 import { emptyWidget, toNewWidget, toWidgetBody, validateWidget, widgetToForm, type WidgetForm } from './widgetInput';
 
 /** POST for a new widget, PUT for a saved one. */
-function useSaveWidget(dashboard: DashboardView, widget: Widget | null) {
+function useSaveWidget(dashboard: DashboardView, widget: Widget | null, newCardTab: number | null) {
   return useAdminMutation(
     (body: WidgetForm) =>
       widget === null
-        ? apiSend<Widget>('POST', '/admin/widgets', toNewWidget(dashboard.id, body, dashboard.widgets))
+        ? apiSend<Widget>('POST', '/admin/widgets', toNewWidget(dashboard.id, body, dashboard.widgets, newCardTab))
         : apiSend<Widget>('PUT', `/admin/widgets/${String(widget.id)}`, toWidgetBody(widget, body)),
     // The viewer's cached runs of this widget (widgetRunKey) would show the old SQL's answer.
     [dashboardQueryKey(dashboard.id), WORKSPACE_TREE_KEY, ...(widget === null ? [] : [['widgets', widget.id]])],
@@ -29,12 +31,19 @@ function useSaveWidget(dashboard: DashboardView, widget: Widget | null) {
  */
 export function useCardDraft(dashboard: DashboardView, widget: Widget | null, projectId: number) {
   const navigate = useNavigate();
-  const [saved] = useState<WidgetForm>(() => (widget === null ? emptyWidget(projectId) : widgetToForm(widget)));
+  // A new card goes into the tab the editor was opened from; a saved card keeps its own.
+  const openTab = resolveOpenTab(dashboard.tabs, useSearchParams()[0].get(TAB_PARAM)).tab;
+  const [saved] = useState<WidgetForm>(() => {
+    const card = widget === null ? null : cardOf(widget);
+    return card?.kind === 'query' ? widgetToForm(card.widget) : emptyWidget(projectId);
+  });
   const [form, setForm] = useState<WidgetForm>(saved);
   const [values, setValues] = useState<FilterValues>({});
   const preview = usePreview();
-  const save = useSaveWidget(dashboard, widget);
-  const backTo = `/admin/dashboards/${String(dashboard.id)}`;
+  const save = useSaveWidget(dashboard, widget, openTab?.id ?? null);
+  // Back to the tab the card is on, or the tab the new card was added to.
+  const tabId = widget === null ? (openTab?.id ?? null) : widget.tab_id;
+  const backTo = `/admin/dashboards/${String(dashboard.id)}${tabId === null ? '' : `?${TAB_PARAM}=${String(tabId)}`}`;
   const sqlNewerThanRun = preview.ranSql !== null && preview.ranSql !== form.sql_query;
   const invalid = validateWidget(form);
   const status = editorStatus({

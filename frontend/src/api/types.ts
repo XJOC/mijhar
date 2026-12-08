@@ -254,6 +254,11 @@ export interface WidgetUpdate {
    * project. Always sent here, so a PUT never moves a widget back to it.
    */
   project_id: number;
+  /**
+   * The tab the widget sits in. A dashboard with tabs refuses a widget saved
+   * without one (422), so it is always sent; null on a dashboard without tabs.
+   */
+  tab_id: number | null;
 }
 
 /** POST /admin/widgets. The reply is a `Widget` with its `sql_query`. */
