@@ -27,9 +27,6 @@ pub(crate) enum FieldFilterSkip {
     NoField,
     /// A backtick in the table or column name, which cannot be quoted.
     Backtick,
-    /// Used inside `[[ ... ]]`: the rewrite holds blocks of its own, and the
-    /// template refuses a block inside a block.
-    InsideBlock,
     /// A variable the rewrite would add is already a tag of the card.
     NameTaken(String),
 }
@@ -40,6 +37,8 @@ pub(crate) struct Rewritten<'a> {
     pub(crate) sql: Cow<'a, str>,
     pub(crate) variables: Vec<CardVariable>,
     pub(crate) field_filters: usize,
+    /// One of them was used inside a Metabase block `[[ ... ]]`.
+    pub(crate) in_block: bool,
 }
 
 /// Every variable of `tags` in name order, with each Field Filter's
@@ -64,14 +63,18 @@ pub(crate) fn rewrite<'a>(
         }
         conversions.push(conversion);
     }
-    let sql = match conversions.as_slice() {
-        [] => Cow::Borrowed(sql),
-        some => Cow::Owned(splice(sql, some).map_err(Skip::FieldFilter)?),
+    let (sql, in_block) = match conversions.as_slice() {
+        [] => (Cow::Borrowed(sql), false),
+        some => {
+            let (spliced, in_block) = splice(sql, some);
+            (Cow::Owned(spliced), in_block)
+        }
     };
     Ok(Rewritten {
         sql,
         variables,
         field_filters: conversions.len(),
+        in_block,
     })
 }
 
@@ -90,22 +93,26 @@ fn conversion<'t>(name: &'t str, tag: &Tag) -> Result<Conversion<'t>, FieldFilte
     }
 }
 
-fn splice(sql: &str, conversions: &[Conversion<'_>]) -> Result<String, FieldFilterSkip> {
+/// The rewritten SQL, and whether any use sat inside a block.
+fn splice(sql: &str, conversions: &[Conversion<'_>]) -> (String, bool) {
     let mut out = String::with_capacity(sql.len() * 2);
     let mut copied = 0;
+    let mut in_block = false;
     for found in sql_scan::tag_uses(sql) {
         let Some(conversion) = conversions.iter().find(|c| c.tag == found.name) else {
             continue;
         };
-        if found.in_block {
-            return Err(FieldFilterSkip::InsideBlock);
-        }
         out.push_str(sql.get(copied..found.range.start).unwrap_or_default());
-        out.push_str(&conversion.condition());
+        if found.in_block {
+            out.push_str(&conversion.bare());
+            in_block = true;
+        } else {
+            out.push_str(&conversion.condition());
+        }
         copied = found.range.end;
     }
     out.push_str(sql.get(copied..).unwrap_or_default());
-    Ok(out)
+    (out, in_block)
 }
 
 #[cfg(test)]
@@ -233,8 +240,90 @@ mod tests {
         assert_eq!(skip(WHERE, &quoted), FieldFilterSkip::Backtick);
 
         let block = "SELECT 1 FROM orders WHERE 1 = 1 [[AND {{created}}]]";
-        let inside = FieldFilterSkip::InsideBlock;
-        assert_eq!(skip(block, &created("string/=")), inside);
+        assert_eq!(skip(block, &created("date/all-options")), widget);
+        assert_eq!(skip(block, &unknown), FieldFilterSkip::NoField);
+    }
+
+    #[test]
+    fn a_use_inside_a_block_is_bare_for_each_widget() {
+        let sql = "SELECT COUNT(*) FROM orders WHERE 1=1 [[AND {{created}}]]";
+        for widget in ["date/range", "date/month-year", "string/="] {
+            let out = rewritten(sql, &created(widget));
+            assert!(out.in_block, "{widget}");
+            assert!(!out.sql.contains("1 = 1"), "{}", out.sql);
+            assert_eq!(out.sql.matches("[[").count(), 1, "{}", out.sql);
+            let (empty, binds) = run(&out.sql, &out.variables, &[]);
+            assert!(empty.ends_with("WHERE 1=1 ") && binds.is_empty(), "{empty}");
+        }
+        let out = rewritten(WHERE, &created("date/range"));
+        assert!(!out.in_block);
+    }
+
+    #[test]
+    fn two_blocks_each_take_their_own_filter() {
+        let mut tags = created("date/month-year");
+        tags.extend(self::tags(json!({"status": {"type": "dimension",
+            "widget-type": "string/=", "dimension": ["field", 32, null]}})));
+        let tags = on(tags, "status", "status");
+        let sql = "SELECT id FROM orders WHERE 1=1 [[AND {{created}}]] [[AND {{status}}]]";
+        let out = rewritten(sql, &tags);
+        assert_eq!(out.field_filters, 2);
+        let status = "[[AND (`orders`.`status` IN ({{status}}))]]";
+        assert!(out.sql.ends_with(status), "{}", out.sql);
+
+        let (sql, binds) = run(&out.sql, &out.variables, &[("status", &["paid"])]);
+        assert!(
+            sql.ends_with("WHERE 1=1  AND (`orders`.`status` IN (?))"),
+            "{sql}"
+        );
+        assert_eq!(binds.len(), 1);
+        let both: [(&str, &[&str]); 2] = [("created", &["2024-02-10"]), ("status", &["paid"])];
+        assert_eq!(run(&out.sql, &out.variables, &both).1.len(), 3);
+    }
+
+    #[test]
+    fn a_field_filter_and_a_number_share_one_block() {
+        let mut tags = created("date/range");
+        tags.extend(self::tags(json!({"n": {"type": "number"}})));
+        let sql = "SELECT id FROM orders WHERE 1=1 [[AND {{created}} AND total > {{n}}]]";
+        let out = rewritten(sql, &tags);
+        let ends = "+ INTERVAL 1 DAY) AND total > {{n}}]]";
+        assert!(out.sql.ends_with(ends), "{}", out.sql);
+
+        let all: [(&str, &[&str]); 3] = [
+            ("created_from", &["2024-01-01"]),
+            ("created_to", &["2024-01-31"]),
+            ("n", &["5"]),
+        ];
+        assert_eq!(run(&out.sql, &out.variables, &all).1.len(), 3);
+        let (sql, binds) = run(&out.sql, &out.variables, &all[..2]);
+        assert!(sql.ends_with("WHERE 1=1 "), "{sql}");
+        assert!(binds.is_empty());
+    }
+
+    #[test]
+    fn one_filter_inside_and_outside_a_block_takes_each_form() {
+        let sql = "SELECT id FROM orders WHERE {{created}} UNION \
+                   SELECT id FROM orders WHERE 1=1 [[AND {{created}}]]";
+        let out = rewritten(sql, &created("string/="));
+        let outside = "WHERE (1 = 1 [[AND `orders`.`created_at` IN ({{created}})]]) UNION";
+        assert!(out.sql.contains(outside), "{}", out.sql);
+        let inside = "1=1 [[AND (`orders`.`created_at` IN ({{created}}))]]";
+        assert!(out.sql.ends_with(inside), "{}", out.sql);
+        assert!(out.in_block);
+
+        let (sql, binds) = run(&out.sql, &out.variables, &[("created", &["a"])]);
+        assert_eq!(sql.matches("IN (?)").count(), 2, "{sql}");
+        assert_eq!(binds.len(), 2);
+    }
+
+    #[test]
+    fn brackets_in_strings_and_comments_open_no_block() {
+        let sql = "SELECT '[[' FROM orders -- [[\nWHERE {{created}} /* ]] */";
+        let out = rewritten(sql, &created("date/range"));
+        assert!(!out.in_block);
+        assert!(out.sql.contains("WHERE (1 = 1 [[AND"), "{}", out.sql);
+        run(&out.sql, &out.variables, &[]);
     }
 
     #[test]

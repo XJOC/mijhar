@@ -100,6 +100,7 @@ mod tests {
             sql: "SELECT 1".into(),
             variables,
             field_filters: 0,
+            field_filter_in_block: false,
             target: &SHOP,
         }
     }

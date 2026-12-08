@@ -13,12 +13,19 @@ const TIME_ZONE: &str = "تنبيه: أعمدة TIMESTAMP في Field Filters ا�
     خادم القاعدة الزمنية، كأي استعلام في مِجهَر، لا بمنطقة تقرير Metabase. إن اختلفت \
     المنطقتان فقد يختلف حد اليوم بينهما.";
 
+/// Inside a Metabase block the whole block drops out when any value is
+/// empty, so a date range there needs both ends; Metabase applied one end.
+const RANGE_IN_BLOCK: &str = "تنبيه: نطاق التاريخ داخل [[ ]] يُطبَّق حين يُملأ طرفاه معاً، \
+    وطرف واحد وحده يحذف الشرط كله.";
+
 const EXPORT_AGAIN: &str = "أعد التصدير بالسكربت الحالي";
 
 pub(super) fn section(f: &mut Formatter<'_>, plan: &Plan) -> fmt::Result {
     writeln!(f, "\n## Field Filters\n")?;
     let converted = plan.widgets_with_field_filters;
     writeln!(f, "* بطاقات جديدة حُوِّل فيها Field Filter: {converted}")?;
+    let in_block = plan.widgets_with_field_filters_in_block;
+    writeln!(f, "  * منها داخل [[ ]]: {in_block}")?;
     // In the order they first appear, so the report reads the same on
     // every run.
     let mut counts: Vec<(String, usize)> = Vec::new();
@@ -39,6 +46,9 @@ pub(super) fn section(f: &mut Formatter<'_>, plan: &Plan) -> fmt::Result {
     }
     if converted > 0 {
         writeln!(f, "* {TIME_ZONE}")?;
+    }
+    if in_block > 0 {
+        writeln!(f, "* {RANGE_IN_BLOCK}")?;
     }
     Ok(())
 }
@@ -62,10 +72,6 @@ fn describe(reason: &FieldFilterSkip) -> (String, &'static str) {
         }
         FieldFilterSkip::NoField => ("عموده غائب عن fields.json".to_owned(), EXPORT_AGAIN),
         FieldFilterSkip::Backtick => ("علامة ` في اسم جدوله أو عموده".to_owned(), ""),
-        FieldFilterSkip::InsideBlock => (
-            "داخل [[ ]]، ومِجهَر لا يقبل كتلة اختيارية داخل أخرى".to_owned(),
-            "احذف القوسين حوله في Metabase، فهو اختياري أصلاً، ثم أعد التصدير",
-        ),
         FieldFilterSkip::NameTaken(name) => (
             format!("يضيف المتغير {name}، وفي السؤال متغير بهذا الاسم"),
             "",
@@ -108,16 +114,19 @@ mod tests {
                 skipped(4, widget("category")),
             ],
             widgets_with_field_filters: 3,
+            widgets_with_field_filters_in_block: 2,
             ..Plan::default()
         };
         let text = Section(&plan).to_string();
         let expected = "\n## Field Filters\n\n\
-            * بطاقات جديدة حُوِّل فيها Field Filter: 3\n\
+            * بطاقات جديدة حُوِّل فيها Field Filter: 3\n  \
+            * منها داخل [[ ]]: 2\n\
             * بطاقات لم تُنقل بسبب Field Filter: 3\n  \
             * أداة الإدخال category: 2\n  \
             * تصدير قديم بلا widget-type: 1\n";
         assert!(text.starts_with(expected), "{text}");
         assert!(text.contains("أعمدة TIMESTAMP"), "{text}");
+        assert!(text.contains("يُملأ طرفاه معاً"), "{text}");
         // No card names: this part is safe to share.
         assert!(!text.contains("card "), "{text}");
     }
@@ -127,6 +136,7 @@ mod tests {
         let text = Section(&Plan::default()).to_string();
         assert!(text.contains("حُوِّل فيها Field Filter: 0"), "{text}");
         assert!(!text.contains("TIMESTAMP"), "{text}");
+        assert!(!text.contains("طرفاه"), "{text}");
     }
 
     #[test]

@@ -129,6 +129,7 @@ mod tests {
             sql: "SELECT 1".into(),
             variables: Vec::new(),
             field_filters: 0,
+            field_filter_in_block: false,
             target: &SHOP,
         }
     }

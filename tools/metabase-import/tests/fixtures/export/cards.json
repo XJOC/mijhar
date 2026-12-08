@@ -63,7 +63,7 @@
   {"id": 12, "name": "Items shipped in a month", "display": "scalar", "database_id": 2, "collection_id": 5,
    "visualization_settings": {"scalar.field": "items"},
    "dataset_query": {"type": "native", "database": 2, "native": {
-     "query": "SELECT COUNT(*) AS items FROM `order items` WHERE {{month}}",
+     "query": "SELECT COUNT(*) AS items FROM `order items` WHERE 1=1 [[AND {{month}}]]",
      "template-tags": {"month": {"name": "month", "display-name": "Month", "type": "dimension",
                                  "widget-type": "date/month-year", "dimension": ["field", 33, null]}}}}},
   {"id": 13, "name": "Orders by region", "display": "table", "database_id": 2, "collection_id": 5,

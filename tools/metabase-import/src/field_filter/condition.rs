@@ -2,7 +2,8 @@
 //! and the mijhar variables that condition uses. Metabase puts a Field
 //! Filter where a whole condition goes (`WHERE {{created}}`), so the
 //! replacement is one condition in parentheses: optional blocks that drop
-//! out when the filter is empty, leaving `1 = 1`.
+//! out when the filter is empty, leaving `1 = 1`. Inside a Metabase block
+//! the condition goes in bare, since that block is already optional.
 
 use bi_store::json_fields::FilterKind;
 
@@ -73,23 +74,45 @@ impl<'t> Conversion<'t> {
         format!("{}_{end}", self.tag)
     }
 
-    /// What replaces `{{tag}}`. MySQL compares a `TIMESTAMP` column in the
-    /// session's time zone, like every other mijhar query.
+    /// What replaces `{{tag}}` outside any block. MySQL compares a
+    /// `TIMESTAMP` column in the session's time zone, like every other
+    /// mijhar query.
     pub(super) fn condition(&self) -> String {
+        let blocks: Vec<String> = self
+            .comparisons()
+            .iter()
+            .map(|c| format!("[[AND {c}]]"))
+            .collect();
+        format!("(1 = 1 {})", blocks.join(" "))
+    }
+
+    /// What replaces `{{tag}}` inside a Metabase block (`[[AND {{tag}}]]`).
+    /// The template refuses a block inside a block, and the block around
+    /// it already drops out when any value is empty, as Metabase's does.
+    pub(super) fn bare(&self) -> String {
+        format!("({})", self.comparisons().join(" AND "))
+    }
+
+    /// Each part that applies on its own when its values are given.
+    fn comparisons(&self) -> Vec<String> {
         let col = &self.column;
-        let condition = match self.widget {
+        match self.widget {
             Widget::Range => {
                 let (from, to) = (use_of(&self.range_end(FROM)), use_of(&self.range_end(TO)));
                 // `< to + 1 day` keeps the whole last day of a DATETIME column.
-                format!("[[AND {col} >= {from}]] [[AND {col} < {to} + INTERVAL 1 DAY]]")
+                vec![
+                    format!("{col} >= {from}"),
+                    format!("{col} < {to} + INTERVAL 1 DAY"),
+                ]
             }
             Widget::Month => {
                 let start = format!("DATE_FORMAT({}, '%Y-%m-01')", use_of(self.tag));
-                format!("[[AND {col} >= {start} AND {col} < {start} + INTERVAL 1 MONTH]]")
+                vec![format!(
+                    "{col} >= {start} AND {col} < {start} + INTERVAL 1 MONTH"
+                )]
             }
-            Widget::Text => format!("[[AND {col} IN ({})]]", use_of(self.tag)),
-        };
-        format!("(1 = 1 {condition})")
+            Widget::Text => vec![format!("{col} IN ({})", use_of(self.tag))],
+        }
     }
 }
 
@@ -244,6 +267,56 @@ pub(super) mod tests {
         let (out, binds) = run(&sql, &variables, &[("status", &["paid", "sent"])]);
         assert!(out.ends_with("IN (?, ?))"), "{out}");
         assert_eq!(binds.len(), 2);
+    }
+
+    /// The bare condition inside a Metabase block, with its variables.
+    fn in_block(conversion: &Conversion<'_>) -> (String, Vec<CardVariable>) {
+        let sql = format!(
+            "SELECT COUNT(*) FROM orders WHERE 1=1 [[AND {}]]",
+            conversion.bare()
+        );
+        (sql, conversion.variables("Created".to_owned()))
+    }
+
+    #[test]
+    fn inside_a_block_each_widget_is_bare() {
+        let range = "(`orders`.`created_at` >= {{created_from}} \
+                     AND `orders`.`created_at` < {{created_to}} + INTERVAL 1 DAY)";
+        assert_eq!(created(Widget::Range).bare(), range);
+        let start = "DATE_FORMAT({{created}}, '%Y-%m-01')";
+        let month = format!(
+            "(`orders`.`created_at` >= {start} AND `orders`.`created_at` < {start} + INTERVAL 1 MONTH)"
+        );
+        assert_eq!(created(Widget::Month).bare(), month);
+        let text = "(`orders`.`created_at` IN ({{created}}))";
+        assert_eq!(created(Widget::Text).bare(), text);
+    }
+
+    #[test]
+    fn a_bare_range_needs_both_ends() {
+        let (sql, variables) = in_block(&created(Widget::Range));
+        let both: [(&str, &[&str]); 2] = [
+            ("created_from", &["2024-01-01"]),
+            ("created_to", &["2024-01-31"]),
+        ];
+        let (out, binds) = run(&sql, &variables, &both);
+        let expected = "WHERE 1=1 AND (`orders`.`created_at` >= ? \
+                        AND `orders`.`created_at` < ? + INTERVAL 1 DAY)";
+        assert!(out.ends_with(expected), "{out}");
+        assert_eq!(binds, [date("2024-01-01"), date("2024-01-31")]);
+        let (out, binds) = run(&sql, &variables, &[("created_from", &["2024-01-01"])]);
+        assert!(out.ends_with("WHERE 1=1 ") && binds.is_empty(), "{out}");
+    }
+
+    #[test]
+    fn a_bare_month_and_list_take_their_values() {
+        let (sql, variables) = in_block(&created(Widget::Month));
+        let (out, binds) = run(&sql, &variables, &[("created", &["2024-02-10"])]);
+        assert!(out.ends_with("+ INTERVAL 1 MONTH)"), "{out}");
+        assert_eq!(binds, [date("2024-02-10"), date("2024-02-10")]);
+        let (sql, variables) = in_block(&created(Widget::Text));
+        let (out, binds) = run(&sql, &variables, &[("created", &["a", "b", "c"])]);
+        assert!(out.ends_with("IN (?, ?, ?))") && binds.len() == 3, "{out}");
     }
 
     #[test]

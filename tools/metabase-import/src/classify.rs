@@ -87,6 +87,8 @@ pub(crate) struct NativeCard<'a> {
     pub(crate) variables: Vec<CardVariable>,
     /// How many Field Filters were rewritten.
     pub(crate) field_filters: usize,
+    /// One of them was used inside a Metabase block `[[ ... ]]`.
+    pub(crate) field_filter_in_block: bool,
     pub(crate) target: &'a Target,
 }
 
@@ -104,6 +106,7 @@ pub(crate) fn classify<'a>(card: &'a Card, targets: &'a Targets) -> Result<Nativ
         sql: rewritten.sql,
         variables: rewritten.variables,
         field_filters: rewritten.field_filters,
+        field_filter_in_block: rewritten.in_block,
         target,
     })
 }

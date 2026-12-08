@@ -209,11 +209,12 @@ async fn a_dry_run_writes_nothing_and_reports_everything() {
          تصدير قديم بلا widget-type. أعد التصدير بالسكربت الحالي",
         "* بطاقة رقم 13 «Orders by region» في لوحة «Orders»: يستعمل Field Filter لا يُحوَّل: \
          أداة الإدخال category",
-        "* بطاقات جديدة حُوِّل فيها Field Filter: 3",
+        "* بطاقات جديدة حُوِّل فيها Field Filter: 3\n  * منها داخل [[ ]]: 1",
         "* بطاقات لم تُنقل بسبب Field Filter: 2",
         "  * تصدير قديم بلا widget-type: 1",
         "  * أداة الإدخال category: 1",
         "* تنبيه: أعمدة TIMESTAMP في Field Filters المحوَّلة تُقارن بمنطقة خادم القاعدة الزمنية",
+        "* تنبيه: نطاق التاريخ داخل [[ ]] يُطبَّق حين يُملأ طرفاه معاً",
         "«Orders» (رقم 3) إلى المشروع shop، المجلد «Sales». البطاقات: 3، والفلاتر: 4",
         "«Cleanup» في لوحة «Sales»: رفضها فحص SQL برمز sql_not_select",
         "«Stock levels» في لوحة «Warehouse»: قاعدتها في Metabase رقم 9",
@@ -458,8 +459,9 @@ async fn apply_rewrites_field_filters_into_sql_the_engine_accepts() {
             .sql_query
             .ends_with("]]) -- {{created}} comes from the dashboard")
     );
-    let month = "`order items`.`shipped_on` >= DATE_FORMAT({{month}}, '%Y-%m-01')";
+    let month = "WHERE 1=1 [[AND (`order items`.`shipped_on` >= DATE_FORMAT({{month}}, '%Y-%m-01')";
     assert!(widget_list[2].sql_query.contains(month));
+    assert!(widget_list[2].sql_query.ends_with("INTERVAL 1 MONTH)]]"));
 
     let filled = render_all(&dashboard.filters, &widget_list, true).unwrap();
     assert_eq!(filled, [4, 2, 2]);

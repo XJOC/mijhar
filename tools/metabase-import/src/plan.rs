@@ -73,6 +73,8 @@ pub(crate) struct Plan {
     /// `(project slug, folder name)` of folders the import creates.
     pub(crate) new_folders: Vec<(String, String)>,
     pub(crate) widgets_with_field_filters: usize,
+    /// Of those, the ones with a Field Filter inside a Metabase block.
+    pub(crate) widgets_with_field_filters_in_block: usize,
 }
 
 pub(crate) fn plan(export: &Export, targets: &Targets, existing: &Existing) -> Plan {
@@ -152,6 +154,10 @@ fn plan_dashboard(
     }
     convert::sort_by_grid(dashboard, &mut moved);
     out.widgets_with_field_filters += moved.iter().filter(|(_, n)| n.field_filters > 0).count();
+    out.widgets_with_field_filters_in_block += moved
+        .iter()
+        .filter(|(_, n)| n.field_filter_in_block)
+        .count();
     out.dashboards
         .push(build(dashboard, target, folder, &moved));
 }

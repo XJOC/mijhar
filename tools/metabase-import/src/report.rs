@@ -248,6 +248,7 @@ mod tests {
             }],
             new_folders: vec![("shop".to_owned(), "Sales".to_owned())],
             widgets_with_field_filters: 0,
+            widgets_with_field_filters_in_block: 0,
         }
     }
 
