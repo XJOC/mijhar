@@ -77,7 +77,6 @@ h1 { margin-top: 2px; font-size: calc(22px * var(--fs)); font-weight: 600; line-
 .alert { display: flex; align-items: center; gap: 16px; padding: 10px 24px; border-bottom: 1px solid var(--seam); background: color-mix(in oklab, var(--down) 8%, var(--bg)); font-size: calc(14px * var(--fs)); }
 .alert[hidden] { display: none; }
 .alert p { color: var(--ink); }
-.alert .code { font-size: calc(12px * var(--fs)); color: var(--muted); }
 .alert .btn { margin-inline-start: auto; }
 
 .work { display: grid; grid-template-columns: 400px minmax(0, 1fr); min-height: 0; }
@@ -191,7 +190,6 @@ table.tok { width: 100%; border-collapse: collapse; font-size: calc(12px * var(-
 .tag { display: inline-flex; align-items: center; height: 22px; padding-inline: 8px; border: 1px solid var(--seam-strong); border-radius: var(--r); font-size: calc(12px * var(--fs)); color: var(--muted); white-space: nowrap; }
 .f-board { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--seam); border: 1px solid var(--seam); border-radius: var(--r-m); overflow: hidden; }
 .f-cell { min-width: 0; padding: 10px 12px 12px; background: var(--panel); }
-.f-cell.sel { box-shadow: inset 0 0 0 1px var(--accent); }
 .f-cell.w { grid-column: span 2; }
 .f-cell h4 { margin: 0; font-size: calc(13px * var(--fs)); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .f-kpi h4 { font-weight: 500; color: var(--ink-2); }
@@ -225,7 +223,6 @@ table.tok { width: 100%; border-collapse: collapse; font-size: calc(12px * var(-
 @keyframes pulse { 50% { opacity: .55; } }
 .state { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 32px 24px; max-width: 56ch; }
 .state p { font-size: calc(14px * var(--fs)); color: var(--ink-2); }
-.state .code { font-size: calc(12px * var(--fs)); color: var(--muted); }
 
 .sheet-h, .scrim, .peek, .swipe { display: none; }
 .review { position: fixed; inset-inline-end: 16px; bottom: 16px; z-index: 40; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--seam-strong); border-radius: var(--r-m); background: var(--panel-2); font-size: calc(12px * var(--fs)); color: var(--muted); }
@@ -309,7 +306,7 @@ table.tok { width: 100%; border-collapse: collapse; font-size: calc(12px * var(-
       </div>
     </div>
     <div class="alert" id="saveErr" role="alert" hidden>
-      <div><p>تعذّر حفظ الهوية، ولم يتغير شيء عند المستخدمين.</p><p class="code">رمز الخطأ: <span class="mono ltr">identity_save_failed</span></p></div>
+      <div><p>تعذّر حفظ الهوية، ولم يتغير شيء عند المستخدمين.</p></div>
       <button class="btn" id="retrySave">إعادة المحاولة</button>
     </div>
 
@@ -691,13 +688,13 @@ function frameHtml(tk, D, S) {
     <div class="f-page">
       <div class="f-h"><b>مبيعات الشهر</b><span class="tag">بيانات تجريبية</span></div>
       <div class="f-board">
-        <div class="f-cell f-kpi sel"><h4>الإيرادات</h4><div class="f-v"><span class="mono ltr">1,284,500</span><small>ر.س</small></div><div class="f-d up ltr">${TRI_UP}+8.4%</div></div>
+        <div class="f-cell f-kpi"><h4>الإيرادات</h4><div class="f-v"><span class="mono ltr">1,284,500</span><small>ر.س</small></div><div class="f-d up ltr">${TRI_UP}+8.4%</div></div>
         <div class="f-cell f-kpi"><h4>الطلبات</h4><div class="f-v"><span class="mono ltr">3,912</span></div><div class="f-d down ltr">${TRI_DOWN}−2.1%</div></div>
         <div class="f-cell w"><h4>الطلبات حسب القناة</h4><div class="f-leg"><span><i style="background:${s1}"></i>المتجر</span><span><i style="background:${s2}"></i>التطبيق</span></div>
           <div class="f-chart"><svg viewBox="0 0 300 72" preserveAspectRatio="none" role="img" aria-label="رسم خطي، مثال"><line x1="0" x2="300" y1="24" y2="24" stroke="var(--grid)"/><line x1="0" x2="300" y1="48" y2="48" stroke="var(--grid)"/><line x1="0" x2="300" y1="71.5" y2="71.5" stroke="var(--seam-strong)"/>${line(APP, s2, 1.75)}${line(CUR, s1, 2)}</svg></div></div>
         <div class="f-cell w"><h4>الإيرادات حسب المدينة</h4><div class="f-bars">${cities.map(([c, v]) => `<span>${c}</span><i style="width:${(v / 482300 * 100).toFixed(0)}%;background:${draft.chart === 'fixed' ? THEMES[tk].slots[0] : s1}"></i><span class="mono ltr">${v.toLocaleString('en-US')}</span>`).join('')}</div></div>
       </div>
-      <div class="f-acts"><span class="btn primary">فتح في المحرر</span><a href="#" tabindex="-1">عرض الاستعلام</a></div>
+      <div class="f-acts"><span class="btn primary">فتح في المحرر</span><a href="#" tabindex="-1">نسخ الرابط مع الفلاتر</a></div>
     </div>
     <div class="f-foot"><span>البيانات المعروضة تجريبية</span><span>بواسطة مجهر</span></div>`;
 }
@@ -749,7 +746,7 @@ function renderPage() {
     $('work').innerHTML = `<div class="col" aria-busy="true">${[0, 1, 2, 3].map(() => `<div class="step" style="padding:14px 16px;display:flex;gap:12px;align-items:center"><span class="skel" style="width:24px;height:24px;border-radius:50%"></span><span style="flex:1;display:flex;flex-direction:column;gap:6px">${bar('40%')}${bar('62%', 10)}</span></div>`).join('')}</div>
       <section class="stage"><div class="frames">${[0, 1].map(() => `<div style="display:flex;flex-direction:column;gap:8px">${bar('20%', 10)}<span class="skel" style="height:520px;border-radius:6px"></span></div>`).join('')}</div></section>`;
   } else {
-    $('work').innerHTML = `<div class="state"><p>تعذّر تحميل إعدادات الهوية. الهوية الحالية لم تتغير.</p><p class="code">رمز الخطأ: <span class="mono ltr">identity_load_failed</span></p><button class="btn" id="retryLoad">إعادة المحاولة</button></div>`;
+    $('work').innerHTML = `<div class="state"><p>تعذّر تحميل إعدادات الهوية. الهوية الحالية لم تتغير.</p><button class="btn" id="retryLoad">إعادة المحاولة</button></div>`;
   }
   $('save').setAttribute('aria-disabled', 'true'); $('save').classList.remove('primary'); $('cancel').setAttribute('aria-disabled', 'true');
   $('note').className = 'note'; $('note').textContent = ui.phase === 'loading' ? 'جارٍ التحميل' : '';

@@ -74,16 +74,16 @@ The owner approved this screen in `docs/design/identity-comp.html`. It is a step
 - **Preview stage:** fills the rest of the width.
   - *Toolbar:* the muted note "معاينة، لا يراها أحد قبل الحفظ" at start, then two segmented controls: لوحة or صفحة الدخول, and الوضعان, داكن, or فاتح.
   - *Frames:* one per theme, side by side above 1240px and stacked below. Each frame re-declares the console tokens for its theme with the derived accent, inside a 1px strong-seam border and a 6px radius.
-  - *Board view:* a browser-tab strip (tab icon and product name), the 48px top bar at real size, the board title with its tag, and a sample board: two KPIs (one selected with the inset accent ring, with up and down deltas that keep the state colours), a two-series line chart, and a single-series bar list. Below the board sit the primary "فتح في المحرر" and a link, then a foot with "البيانات المعروضة تجريبية" and the credit. The board title carries the "بيانات تجريبية" tag.
+  - *Board view:* a browser-tab strip (tab icon and product name), the 48px top bar at real size, the board title with its tag, and a sample board: two KPIs (with up and down deltas that keep the state colours; no card is selected, because the board has no selected state, PROJECT_PLAN 2.12), a two-series line chart, and a single-series bar list. Below the board sit the primary "فتح في المحرر" and the link "نسخ الرابط مع الفلاتر", then a foot with "البيانات المعروضة تجريبية" and the credit. The board title carries the "بيانات تجريبية" tag.
   - *Login view:* the login page as described under Navigation.
   - *Caption:* above each frame, it names the theme and says when the colour was moved there.
 - **One primary:**
   - "حفظ الهوية" is primary only when there are unsaved changes and no step holds a refused value. While a step does, save is disabled and the note names the cause in coral ("صحّح لون العلامة قبل الحفظ").
   - While saving, the button reads "جارٍ الحفظ".
   - After saving, the note reads "حُفظت. يراها كل مستخدم عند فتح صفحته التالية", and the console's own top bar, tab title, and accent switch to the saved identity. This hand-off is the screen's one authored motion: the new brand mark rises 4px out of a 3px blur over 360ms, and accent fills cross-fade over 240ms.
-- **Save failure:** a strip under the header on a 8% coral mix of the ground. It holds the cause ("تعذّر حفظ الهوية، ولم يتغير شيء عند المستخدمين."), the "رمز الخطأ:" line with the code in an LTR span, and "إعادة المحاولة".
+- **Save failure:** a strip under the header on a 8% coral mix of the ground. It holds the cause ("تعذّر حفظ الهوية، ولم يتغير شيء عند المستخدمين.") and "إعادة المحاولة". It shows no machine code (`DESIGN.md`, the Editor-Only SQL Rule).
 - **Reset:** a secondary "استعادة هوية مِجهَر" in a foot that sticks to the bottom of the step column, beside a muted line saying that nothing changes until saved. It loads Mijhar's name, logo, and colour into the draft, and it is disabled when the draft is already the default. No confirmation is needed, because nothing is lost until the admin saves.
-- **Loading:** skeleton circles and bars in the column and two skeleton frames. A load error shows the cause, the code, and a retry in the work area.
+- **Loading:** skeleton circles and bars in the column and two skeleton frames. A load error shows the cause in one Arabic sentence and a retry in the work area, with no code.
 - **Phone (760px and below):**
   - The steps fill the width.
   - A fixed bottom bar holds the note on its own line, then "معاينة", "إلغاء", and "حفظ الهوية" (40px tall).
