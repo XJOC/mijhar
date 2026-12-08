@@ -3,8 +3,10 @@ import { useId, type KeyboardEvent, type ReactNode } from 'react';
 import type { DashboardFilter, FilterValues, Project, QueryResult } from '../../api/types';
 import { t, type MessageKey } from '../../i18n';
 import { FilterField } from '../dashboards/FilterField';
-import { ColumnsGroup, SETTINGS_SELECT } from './ColumnsGroup';
+import { ColumnsGroup } from './ColumnsGroup';
+import { SETTINGS_SELECT } from './columnControls';
 import { HEIGHT_LABEL } from './layoutInput';
+import { readerPreview } from './readerPreview';
 import { Segmented } from './Segmented';
 import { TypeTiles } from './TypeTiles';
 import { withType, type WidgetForm } from './widgetInput';
@@ -58,6 +60,25 @@ function PreviewFilters({ filters, values, onValues, onRun }: Pick<SettingsColum
         ))}
       </div>
       <p className="text-label-small text-muted">{t('editor.filter_values_hint')}</p>
+    </SettingsGroup>
+  );
+}
+
+/** Under the size controls, the sizes the type suits. It never changes the size by itself. */
+function FitHint({ type }: { type: WidgetForm['chart_type'] }) {
+  return <p className="text-label-small text-muted">{t('editor.fit').replace('{text}', t(`editor.fit.${type}`))}</p>;
+}
+
+/** The sentence the card gives assistive technology, so an admin sees what a screen-reader user hears. */
+function ReaderGroup({ form, result }: { form: WidgetForm; result: QueryResult | null }) {
+  const preview = readerPreview(form.chart_type, form.title.trim() === '' ? t('widgets.new_title') : form.title, result, form.visual_config);
+  if (preview.kind === 'none') {
+    return null;
+  }
+  return (
+    <SettingsGroup title="editor.reader">
+      <p className="rounded-md border border-seam bg-bg px-2.5 py-2 text-label text-ink-2">{preview.kind === 'sentence' ? preview.text : t('editor.reader_none')}</p>
+      <p className="text-label-small text-muted">{t('editor.reader_hint')}</p>
     </SettingsGroup>
   );
 }
@@ -118,8 +139,10 @@ export function SettingsColumn({ form, onForm, isNew, projects, onProject, resul
           optionLabel={(height) => t(HEIGHT_LABEL[height] ?? 'widgets.height_medium')}
           onChange={(height) => onForm({ ...form, height })}
         />
+        <FitHint type={form.chart_type} />
       </SettingsGroup>
       {filters.length > 0 && <PreviewFilters filters={filters} values={values} onValues={onValues} onRun={onRun} />}
+      <ReaderGroup form={form} result={result} />
     </aside>
   );
 }

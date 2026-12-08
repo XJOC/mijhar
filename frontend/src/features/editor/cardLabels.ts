@@ -1,0 +1,40 @@
+import type { Widget } from '../../api/types';
+import { plural, t, type MessageKey } from '../../i18n';
+import { cardOf } from '../dashboards/cardKind';
+import { firstLineOf } from '../dashboards/textFormat';
+import { CHART_TYPE_LABEL } from './chartTypes';
+
+/** The word for a card's kind in a list: a chart type, or "نص" or "عنوان". */
+export function cardTypeLabel(widget: Widget): MessageKey {
+  const card = cardOf(widget);
+  if (card.kind === 'query') {
+    return CHART_TYPE_LABEL[card.widget.chart_type];
+  }
+  return card.widget.chart_type === 'heading' ? 'widgets.type_heading' : 'widgets.type_text';
+}
+
+/** What a list calls the card: a query card's title, a heading's text, or a text's first line. */
+export function cardListTitle(widget: Widget): string {
+  const card = cardOf(widget);
+  if (card.kind === 'query') {
+    return widget.title;
+  }
+  const line = card.widget.chart_type === 'heading' ? (widget.body ?? '') : firstLineOf(widget.body ?? '');
+  return line === '' ? t('widgets.text_empty') : line;
+}
+
+const WIDTH_WORDS: Record<number, MessageKey> = {
+  1: 'card_size.width_1',
+  2: 'card_size.width_2',
+  3: 'card_size.width_3',
+  4: 'card_size.width_4',
+};
+
+/** "عمودان وصف واحد": the card's size in words. A heading spans the board and is one row. */
+export function cardSizeWords(widget: Widget): string {
+  if (widget.chart_type === 'heading') {
+    return t('card_size.width_4');
+  }
+  const width = t(WIDTH_WORDS[widget.width] ?? 'card_size.width_2');
+  return `${width} و${plural('table.rows', widget.height, String(widget.height))}`;
+}

@@ -12,6 +12,16 @@ export interface Palette {
   slots: readonly string[];
 }
 
+/**
+ * The same roles as CSS variables, for drawings made of HTML that can take a
+ * colour from the page's own theme; a canvas needs the resolved values.
+ */
+export const CSS_PALETTE: Palette = {
+  accent: 'var(--color-accent)',
+  prev: 'var(--color-prev)',
+  slots: [1, 2, 3, 4, 5].map((slot) => `var(--color-chart-${String(slot)})`),
+};
+
 // A series compared against, as the KPI names it (`previous_value`): the
 // previous period is drawn in prev and takes no slot.
 const COMPARISON = /^previous_/i;

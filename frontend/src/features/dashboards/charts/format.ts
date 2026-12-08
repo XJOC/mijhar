@@ -125,6 +125,11 @@ export function isIdColumn(name: string): boolean {
   return lower === 'id' || lower.endsWith('_id');
 }
 
+/** A ratio as an unsigned percentage with one decimal ("86.2%"): the share of a goal or of a funnel's first step. */
+export function formatShare(ratio: number): string {
+  return `${(ratio * 100).toFixed(1)}%`;
+}
+
 /** A ratio such as 0.125 as "+12.5%", and a drop with a true minus sign ("−2.3%"). */
 export function formatPercent(ratio: number): string {
   return percentFormat.format(ratio).replace('-', MINUS);

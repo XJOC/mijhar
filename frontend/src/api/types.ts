@@ -48,16 +48,52 @@ export interface QueryResult {
   truncated: boolean;
 }
 
-/** Matches `VisualConfig` in bi-store: the column on the x axis, the value columns, and the amount columns. */
+/** How a KPI reads its result: one row, or a date column and a value column (PROJECT_PLAN 2.17). */
+export type KpiMode = 'single' | 'series';
+
+/** Which way a number should move to be good news; it decides the colour of a change or a band. */
+export type Better = 'up' | 'down';
+
+/** A progress card's goal: a fixed number or a column of the same row. The number is text, as DECIMAL is. */
+export type Goal = { value: string } | { column: string };
+
+/** A gauge's scale: two boundaries cut it into three bands, min < cuts[0] < cuts[1] < max. Numbers are text. */
+export interface GaugeRange {
+  min: string;
+  max: string;
+  cuts: [string, string];
+}
+
+/**
+ * Matches `VisualConfig` in bi-store: the column on the x axis, the value
+ * columns, and the amount columns. The fields after `money` are the type
+ * settings of plan 2.17; each is absent unless its chart type needs it, and
+ * absent means the default.
+ */
 export interface VisualConfig {
   x: string | null;
   y: string[];
   /** Columns shown as riyal amounts; the server sends [] for widgets saved without it. */
   money: string[];
+  /** kpi only. Default "single". */
+  kpi_mode?: KpiMode;
+  /** kpi, progress and gauge. Default "up". */
+  better?: Better;
+  /** progress only, and required there. */
+  goal?: Goal;
+  /** gauge only, and required there. */
+  range?: GaugeRange;
+  /** combo only, and required there: the columns of `y` drawn as lines; the rest are bars. */
+  lines?: string[];
+  /** combo only. Absent means automatic: on when the largest values differ by more than 10 times. */
+  second_axis?: boolean;
 }
 
-/** Matches `ChartType` in bi-store and the `widgets.chart_type` CHECK. */
-export type ChartType = 'kpi' | 'line' | 'bar' | 'area' | 'pie' | 'table';
+/** Matches `ChartType` in bi-store. */
+export type ChartType = 'kpi' | 'line' | 'bar' | 'area' | 'pie' | 'table' | 'hbar' | 'combo' | 'funnel' | 'gauge' | 'progress';
+
+/** The two card kinds that hold text and never run a query (PROJECT_PLAN.md section 6, `004_tabs_cards.sql`). */
+export type TextCardType = 'text' | 'heading';
 
 export type Role = Me['role'];
 
@@ -190,9 +226,13 @@ export interface DashboardFilter {
 export interface Widget {
   id: number;
   dashboard_id: number;
+  /** The tab it sits in; null on a dashboard without tabs. */
+  tab_id: number | null;
   title: string;
-  chart_type: ChartType;
+  chart_type: ChartType | TextCardType;
   sql_query?: string;
+  /** The text of a `text` or `heading` card, and null for every other card. Viewers get it too. */
+  body: string | null;
   visual_config: VisualConfig;
   position: number;
   width: number;
@@ -215,8 +255,17 @@ export interface Dashboard {
   filters: DashboardFilter[];
 }
 
-/** GET /dashboards/:id: the dashboard and its widgets ordered by position. */
+/** One tab of a dashboard. Filters belong to the whole dashboard, never to a tab. */
+export interface Tab {
+  id: number;
+  name: string;
+  position: number;
+}
+
+/** GET /dashboards/:id: the dashboard, its tabs, and its widgets ordered by position. */
 export interface DashboardView extends Dashboard {
+  /** Ordered by position, then id; empty for a dashboard without tabs. */
+  tabs: Tab[];
   widgets: Widget[];
 }
 
@@ -253,6 +302,11 @@ export interface WidgetUpdate {
    * project. Always sent here, so a PUT never moves a widget back to it.
    */
   project_id: number;
+  /**
+   * The tab the widget sits in. A dashboard with tabs refuses a widget saved
+   * without one (422), so it is always sent; null on a dashboard without tabs.
+   */
+  tab_id: number | null;
 }
 
 /** POST /admin/widgets. The reply is a `Widget` with its `sql_query`. */

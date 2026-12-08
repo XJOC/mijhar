@@ -240,7 +240,7 @@ Dark is the default theme. The light theme is its own palette with every value t
 - One replaceable working accent; state colours borrowed from syntax highlighting.
 - Alyamama for the interface (IBM Plex Sans Arabic as fallback, sizes scaled by a per-face factor), JetBrains Mono for every figure, SQL line, and measurement.
 - SQL lives in the two editors only (the card editor and the filter settings); the board reads the same for admins and viewers.
-- Every card renders four states: skeleton, empty that teaches, error with retry, data.
+- Every card renders four states: skeleton, empty that teaches, error with retry, data, except text and heading cards, which carry no query.
 
 ## Colors
 
@@ -249,7 +249,7 @@ A graphite neutral ramp carries the structure; one cyan accent and three syntax-
 Token keys without a prefix are the dark (default) theme. Keys prefixed `light-` are the light theme values for the same role: `light-panel` replaces `panel` when the light theme is active. When exported to the Tailwind v4 `@theme` block, each role becomes one `--color-<role>` variable (for example `--color-panel`). The dark values are the defaults, and a `[data-theme="light"]` block reassigns the same variables to the `light-` values. Components always use the role name and never the `light-` key.
 
 ### Primary
-- **Console Cyan** (accent / light-accent): the fill for the primary button, the bar-chart bars, the primary line series, the crosshair dot, the selected-tile ring, the active-tab underline, and the focus outline. This is the white-label slot: an organization replaces it, and the default identity ships with cyan. A single-series chart and the bar list use the accent. Settled by the owner (PROJECT_PLAN 2.8): charts with more than one series use the fixed Chart Palette below, and after v1 a client may choose whether single-series charts follow its brand accent or the fixed palette.
+- **Console Cyan** (accent / light-accent): the fill for the primary button, the bar-chart bars, the primary line series, the crosshair dot, the selected-tile ring, the active-tab underline (the dashboard tab strip's too), and the focus outline. This is the white-label slot: an organization replaces it, and the default identity ships with cyan. A single-series chart and the bar list use the accent. Settled by the owner (PROJECT_PLAN 2.8): charts with more than one series use the fixed Chart Palette below, and after v1 a client may choose whether single-series charts follow its brand accent or the fixed palette.
 
 **Chart Palette** (series order fixed, never cycled; validated with the dataviz palette checker on these surfaces: lightness band, chroma floor, colour-blind separation, normal-vision floor, 3:1 contrast, all pass):
 
@@ -334,13 +334,15 @@ Each dashboard picks one of two board layouts (the `layout` field, PROJECT_PLAN 
 - **Seamed** (default): the board described above. Cells touch, and the seam colour shows through the 1px gaps.
 - **Spaced**: a 12px gap, no board background or outer border, and each cell carries its own 1px seam border and 6px radius. Still no shadows.
 
+A dashboard with tabs gives each tab a board of its own, and a tab's board follows every rule here (4 columns, 174px rows, seamed or spaced). A heading card splits the board into segments, and each segment is its own board. On the seamed board, empty cells inside a segment render as blank panel cells, so the seam grid stays whole.
+
 Card size comes from the editor, never from dragging (dragging is planned for the second release). `width` spans 1 to 4 columns. `height` spans 1 to 3 rows of a fixed row unit, so cards in one row line up: 1 row suits a KPI, 2 rows a chart, 3 rows a long table. The row unit is 174px, the KPI cell height in the reference comp, where a narrow KPI's comparison sits on a line of its own; a 2-row chart is then 349px, as in the comp. Content taller than its card scrolls inside the card. On phones the board has 2 columns and keeps the same row unit.
 
 The spacing rhythm is small and even: 4, 6, 8, 12, 14, 16, 18, and 24px. Cells have 12px top padding and 14px on the other sides. The main area has 18px top padding and 24px on the other sides. The filter bar sits 18px below the title row and 14px above the board. Control heights are 32px (buttons, search, nav items), 36px (filters), 28px (segmented options), and 26px (card actions).
 
 Responsive behaviour:
 - **1240px and below:** the tree narrows to 228px.
-- **760px and below:** the page scrolls as one document. The top bar becomes sticky at 52px, the tree becomes an inline-start drawer (up to 300px wide or 86vw), and search collapses to a 36px icon. The segmented period control spans the full width. The board drops to 2 columns, so KPIs sit two per row and charts and tables span both. Legends and freshness are hidden, and the KPI figure drops to 22px.
+- **760px and below:** the page scrolls as one document. The top bar becomes sticky at 52px, the tree becomes an inline-start drawer (up to 300px wide or 86vw), and search collapses to a 36px icon. The segmented period control spans the full width. The board drops to 2 columns, so KPIs sit two per row and charts and tables span both. A 1-wide KPI, progress or gauge takes one of the two columns; every other new type spans both. Legends and freshness are hidden, and the KPI figure drops to 22px.
 
 Direction: the page is RTL. The SQL block, result previews, keyboard hints, and the chart area (plot, x axis, and y axis order) are wrapped in `direction: ltr`, so time runs left to right. Tooltips and y-axis labels inside the chart switch back to RTL for their Arabic text.
 
@@ -458,7 +460,7 @@ A filter whose values come from a query opens a panel of values under its chip. 
 - **Four states:** every cell renders one of four states. *Loading* shows pulsing 12px skeleton bars that follow the card's shape (a 24px bar for a KPI value, a 170px block for a chart, and label-plus-bar rows at the bar list's 56px column and 16px bar height). *Empty* explains why and offers the next step ("لا توجد نتائج لهذه الفلاتر. جرّب فترة أطول أو مدينة أخرى." with "مسح الفلاتر" and "آخر 90 يوماً"). *Error* states the cause in one Arabic sentence and offers "إعادة المحاولة"; an admin also gets "فتح في المحرر". It shows no machine code (the Editor-Only SQL Rule). *Data* shows the content. Non-KPI cells hold a 290px minimum height in the first three states, so the board does not jump.
 
 ### KPI cell
-The card title is in ink-2 at weight 500. Below it come the mono figure and its unit, then a delta line: a filled triangle and a signed percentage in mono 500 coloured up or down (in an LTR span, using a true minus "−"), followed by "مقابل" and the previous value. A muted freshness line closes the cell. The comparison is never hidden: in a narrow cell, "مقابل" and the previous value wrap to a line of their own.
+The card title is in ink-2 at weight 500. Below it come the mono figure and its unit, then a delta line: a filled triangle and a signed percentage in mono 500 coloured up or down (in an LTR span, using a true minus "−"), followed by "مقابل" and the previous value. A muted freshness line closes the cell. The comparison is never hidden: in a narrow cell, "مقابل" and the previous value wrap to a line of their own. The KPI also has a series mode and a `better` setting that decides which way is good news: see "KPI over a time series".
 
 ### Line chart
 The current period is a 2px accent line and the previous period a 1.5px prev line, both with non-scaling strokes. Gridlines use the grid colour, and the baseline uses the strong seam. A legend sits above the chart. Hovering shows a 1px strong-seam crosshair, a 9px accent dot, and a tooltip (raised panel, strong-seam border, 6px radius) with the date and both values in mono. The tooltip flips to the other side of the crosshair past 55% of the width. Y-axis labels use abbreviated Arabic units ("45 ألف").
@@ -467,11 +469,163 @@ The current period is a 2px accent line and the previous period a 1.5px prev lin
 In every Chart.js chart (line, area, and vertical bars), x-axis labels stay horizontal and are never rotated. Labels that would overlap are skipped evenly. A category label wider than its slot is cut at its end with an ellipsis, and the tooltip shows it whole (owner, PROJECT_PLAN 2.9). Dates on the axis and in the tooltip are written in Arabic with Western digits, as in the reference comp: the day and the Gregorian month name ("6 نوفمبر"), the year added only when the chart spans more than one year, a month-only value as "نوفمبر 2026", and the time kept after the date when the value carries one. Tables, previews, and CSV keep dates as returned. The value axis carries at most 6 labels, at round steps, so a narrow range never stacks a label on every gridline. All labels on one value axis share one unit, chosen from the largest label: plain numbers with thousands separators below 10,000 ("1,000" and "800", never "1 ألف" over "800"), "ألف" from 10,000, "مليون" from a million, "مليار" from a billion. A chart card one row tall (height صغير) hides its legend and keeps at most 3 value labels, so the plot and the x-axis labels fit without clipping.
 
 ### Bar list
-Each horizontal bar row has a 56px label column, a 16px accent bar, and the value in mono at the bar's end. In a cell narrower than 320px each row stacks instead: the label at start and the value at end on one line, then the bar across the full width at 8px, so a long amount never squeezes the bar to a sliver. The loading skeleton takes the same stacked shape in a narrow cell. A footer below a seam line carries the total and freshness.
+Each horizontal bar row has a 56px label column, a 16px accent bar, and the value in mono at the bar's end. In a cell narrower than 320px each row stacks instead: the label at start and the value at end on one line, then the bar across the full width at 8px, so a long amount never squeezes the bar to a sliver. The loading skeleton takes the same stacked shape in a narrow cell. A footer below a seam line carries the total and freshness. The bar list is the drawing of a single bar series with a few categories in the أعمدة type. The أعمدة أفقية type draws ranked or multi-series categories with the rules below.
+
+### The Reference Mark Rule
+Every new type draws its figure against what it is measured by, and that reference always takes `prev`, the comparison grey: the previous period's point on a KPI line, the goal tick on a progress track, the first step's full track behind each funnel step, the band scale around a gauge. Colour states the verdict only with a glyph or a word beside it (the Syntax State Rule). No type has a hero number, a needle dial, a 3D or trapezoid funnel, or a decorative gradient.
+
+### KPI over a time series
+The KPI type gains a mode. "قيمة واحدة" is today's KPI (one row, one column or `current_value` and `previous_value`). "سلسلة زمنية" reads a date column and one value column and compares the last row with the one before it. It is a mode, not a new type, because the reader sees the same thing: a figure and its change. Only the shape of the result differs, and that is the editor's business.
+
+- **Head:** the card title in ink-2 at 500, then the period of the figure as muted metadata ("ديسمبر", "أسبوع 30 نوفمبر"), written as the Chart axes rule writes dates. The period hides when the cell is narrower than 240px, because the comparison line names the period before it.
+- **Figure:** the KPI figure, with the riyal symbol when the value column is in `visual_config.money`.
+- **Change line:** the filled triangle and signed percentage, then "مقابل" with the previous value and "في" with its period ("مقابل 1,142,700 في نوفمبر"). The comparison wraps to its own line in a narrow cell and is never hidden.
+- **Colour of the change:** `better` decides it. With "الارتفاع" (the default) a rise is green and a fall coral. With "الانخفاض" (returns, costs, delivery days) a fall is green. The triangle always points the way the number moved.
+- **The line:** a 1.75px accent line of the whole series, no axes, in an LTR wrapper so time runs left to right. The two compared points are marked: the last as a 9px accent dot with a 2px panel halo, the one before as a 7px hollow `prev` ring, joined by a dashed `prev` rule at the previous value's height, so the gap between them is the change.
+  - 1 row and 400px of content or wider: the line sits beside the figure block, at inline-end, filling the cell's height.
+  - 1 row, 300 to 400px wide, with 40px or more left under the change line (a 2-wide card on the phone, where freshness is hidden): a short line under the figure, without period labels.
+  - Otherwise in 1 row (a 1-wide card): no line.
+  - 2 rows or more: the line runs under the figure across the cell, with the first and last period under it in label-small, and once it is 120px tall or more, faint `grid` rules at its highest and lowest values with those values in mono small at its left.
+  - Hover moves the compared pair: any point is marked against the one before it, and a tooltip gives both values and the change. The tooltip sits beside the pair, never over it: after the current point, or before the previous one past 55% of the width, and at the plot's bottom when the pair is in its upper half. The last point keeps a small accent dot while another pair is marked.
+- **Freshness:** the muted freshness line closes the cell, as in every KPI. It hides on phones, as legends and freshness do.
+- **Rows:** fewer than 2 rows shows the figure without a change line. A NULL value takes the KPI's NULL rule.
+
+### Progress bar
+- **Figure:** the KPI figure, then "من" and the goal in muted figure style ("431,200 من 500,000").
+- **Track:** 12px, `grid` colour, square at inline-start and rounded 3px at inline-end. The fill is the accent and grows from inline-start, like the bar list.
+- **Goal tick:** a 2px `prev` tick 22px tall at the goal's place, with a 2px panel halo so it reads over the fill.
+- **Under the track:** "86.2% من الهدف" (the percentage in mono 500) at inline-start, and "المتبقي 68,800" at inline-end. Under 230px of content only the percentage stays.
+- **Past the goal:** the track's scale becomes the value, so the goal tick moves inward. The accent fills to the tick, a 2px gap follows, and the overshoot continues in green (coral when `better` is "الانخفاض", for a budget). The line under it reads "▲ تجاوز الهدف بـ7.7%" in the same colour, and "الهدف 500,000" at inline-end.
+- **Size:** suited to 1 by 1 or 2 by 1. In a taller cell the block stays at the top, like a KPI.
+
+### Gauge
+- **Shape:** a 180-degree arc in an LTR wrapper, filling clockwise from the minimum at the left to the maximum at the right, as a physical dial does. The track is `grid`, the value arc is the accent (the gauge's one data series), 9 to 14px wide (a seventh of the radius), and a 2px ink tick marks the value's end.
+- **Bands:** always three, set by two boundaries, drawn as a ring just outside the arc with hairline breaks at the boundaries. The ring is the scale the value is read against, so it is `prev` at 2px; only the band the value sits in is tinted, 4px, in its state colour (coral, amber or green). The dial never shows all three state colours at once. "الاتجاه الأفضل" decides the order: with "الارتفاع" the bands are ضعيف, متوسط, جيد from the minimum, and with "الانخفاض" they reverse.
+- **Inside the arc:** the KPI figure, and under it the band's name in its colour ("جيد"). A value past the maximum fills the arc and reads "فوق الحد الأعلى"; below the minimum, "تحت الحد الأدنى". The value tick stops at the arc's inner edge, and under a 70px radius the figure sits lower, so the tick never touches it.
+- **Labels:** the minimum and maximum under the arc's ends, and each boundary just outside the ring, in mono small muted, when the gauge is 120px tall or more.
+- **Key:** the three bands with an 8px swatch, the name and the range in mono ("جيد 80–100"); the current band's swatch takes its state colour and its text ink at 500, and the other swatches are `prev`. It sits beside the gauge in a 1-row cell 400px or wider, and under it in a cell of 2 rows or more. A 1 by 1 gauge has no key, because the band's name inside the arc already says it.
+- **Size:** the radius stops at 130px. The gauge centres in its cell.
+
+### Horizontal bars
+A new type for ranked categories, many rows, or up to five series. The bar list stays as the "أعمدة" type's drawing for a few categories with one series.
+- **Direction:** the category labels sit at inline-start (the right in Arabic), and the bars grow from them toward inline-end, so the eye reads label, then bar, then value, in reading order. The chart is not wrapped in LTR: categories are not time.
+- **Rows:** each row has the label, then the track. A 1px `seam-strong` baseline runs down the track's start edge, unbroken from row to row. One series draws a 16px bar with the value in mono at its end. Two to five series draw 8px bars stacked inside the row, each with its own value in mono small; a comparison series (`previous_*`) draws in `prev` and its value in muted, and the others take the accent (one) or the Chart Palette slots.
+- **Long labels:** the label column is as wide as its longest label up to 40% of the cell, and a longer label is cut at its end with an ellipsis and shows whole in its title.
+- **Narrow cell (under 320px):** each row stacks, as in the bar list: the label (and, with one series, its value) on one line, then the bars across the row.
+- **Order and length:** rows keep the query's order (sorting belongs to the SQL). The card shows whole rows only: rows that do not fit are dropped from the end and counted on a muted last line ("و3 صفوف أخرى لا تتسع"), never cut in half. The CSV and the editor's rows tab carry every row. This replaces the scroll-inside-the-card rule for this type.
+- **Legend and footer:** the legend sits above the rows when there are two series or more and the cell is 2 rows tall or more, on the phone too, because no axis mark names the series. The footer carries the first series' total over every row, shown or not, and the freshness; a 1-row cell drops the footer so the rows get the room.
+
+### Bars with a line
+- **One plot, LTR:** time or categories run left to right, as in every Chart.js chart.
+- **Which is which:** the editor sets each value column to "أعمدة" or "خط". By default the first value column is bars and the rest are lines. Bars draw first; lines draw over them with a 5px panel-coloured halo under a 2px stroke, so a line stays readable where it crosses a bar.
+- **Colours:** the Chart Palette slots in series order (slot 1 the first bars, slot 2 the first line); a comparison column takes `prev`.
+- **Axes:** one axis when every series shares it. When a line is set "على محور ثانٍ", the bars' axis stays at the left and the line's axis goes to the right, both with the Chart axes rules (at most 6 labels, one unit per axis, 3 labels in a 1-row card), and the gridlines follow the left axis, the right axis's labels sitting on the same gridlines. The editor turns the second axis on by itself when the largest values differ by more than 10 times, and the admin can turn it off.
+- **Naming the axes:** above each axis sits the swatch of its series (a square for bars, a short line for a line) and its unit (the riyal symbol, "%"). These marks stay in a 1-row card, where the legend is hidden, so the two scales are never confused.
+- **Legend:** above the plot at inline-start; a line on the second axis adds "المحور الأيمن" in muted.
+- **Hover:** one crosshair, the hovered bars at full colour and the rest at 55%, a dot on each line, and one tooltip with every series' value in mono. The tooltip flips past 55% of the width, as in the line chart.
+- **Narrow plot (under 260px):** the time axis shows only its first and last labels, anchored to the plot's ends.
+
+### Funnel
+- **Rows (default):** each step is a line with its name at inline-start, its count in mono, and its share of the first step in mono 500 at inline-end ("17.4%"); under it a 10px track in `grid`, the full width of the first step, with the step's accent fill from inline-start. The empty part of each track is what that step has lost since the first.
+- **Between steps:** a muted line with a down arrow and the conversion from the step before ("28.1% من السابقة"). The lowest conversion in the funnel turns coral, takes a down triangle and adds "أكبر انخفاض بين المراحل", after the comma, so the percentage stays the share that remained.
+- **Across (a 1-row cell 480px or wider):** the steps sit side by side from inline-start, divided by seams, each with its conversion above it (a chevron toward inline-end, the percentage, and "من السابقة" from 760px), its name, its count, its track and its share of the first step. The lowest conversion takes the coral down triangle; the sentence naming it is in the screen-reader text.
+- **Dense:** when the steps do not fit the cell, the lines between steps fold away and each step's conversion moves onto its own line, before its count, in mono small muted (coral with the down triangle for the lowest), under a one-line header naming the three figure columns ("من السابقة", "العدد", "من الأولى"), so every step, the last included, stays in view. In a cell under 320px the dense layout drops the count column (it stays in the title, the screen-reader text and the CSV) so the step names keep their room. Each track sits 2px under its own line and 12px above the next step, so a bar is never nearer the next step's name than its own. Only past that does the list scroll.
+- **Order:** steps keep the query's order, and the first is 100%. A later step larger than the one before shows its conversion above 100% as it is.
+- **Phone:** a 1-row funnel on the phone takes 2 rows and draws as rows.
+
+### Screen readers
+Each card that draws on canvas or SVG carries `role="img"` and one Arabic sentence built from its data; cards drawn in HTML keep their text in the DOM and hide only the bars.
+- **KPI series:** "الإيرادات الشهرية: 1,284,500 ريال في ديسمبر، ارتفاع 12.4% عن نوفمبر (1,142,700)، وهو اتجاه جيد. السلسلة 12 فترة من يناير إلى ديسمبر."
+- **Progress:** "مبيعات ديسمبر مقابل الهدف: 431,200 من هدف 500,000، أي 86.2%." It adds "تجاوز الهدف" past the goal.
+- **Gauge:** "رضا العملاء: 84 على مدى من 0 إلى 100، في نطاق جيد (80 إلى 100)." It adds "القيمة فوق الحد الأعلى" when it is.
+- **Horizontal bars:** a list (`ul`) of label and value; the list's label is "أعمدة أفقية: …، 8 فئات وسلسلتان، ديسمبر ونوفمبر. الأعلى الرياض 3,120، والأدنى تبوك 210."
+- **Bars with a line:** "رسم مركّب: الإيرادات أعمدة ومعدل التحويل خط على محور ثانٍ، 30 يوماً من 7 نوفمبر إلى 6 ديسمبر. أعلى الإيرادات 49,000 في 2 ديسمبر."
+- **Funnel:** an ordered list (`ol`) of steps; the list's label is "قمع من 5 مراحل: زيارة المتجر 48,200، وينتهي بإتمام الشراء 1,930، أي 4.0% من الأولى. أكبر انخفاض بعد مشاهدة منتج."
+
+### Four states
+Each new type follows the board's four states, with skeletons in its own shape: a 24px figure bar and a 12px line (KPI, progress, with a 12px track for progress); a pulsing `skel` arc (gauge); label and bar rows (horizontal bars); name and track pairs (funnel); a block (bars with a line). KPI, progress and gauge are KPI-like: in a 1-row cell their empty and error states are one short sentence and one button, and they do not take the 290px minimum. The others follow the non-KPI rule.
 
 ### Data table
 - **Header:** 13px muted text, weight 500, a seam bottom rule, aligned to start; a numeric column's header aligns to end, over its values, in every table (card, explorer, and previews). Sortable headers are ink-2 buttons with a chevron.
 - **Rows:** 14px text with 10px by 14px padding and grid-colour rules. Hover fills with the raised panel. Numeric columns are mono and end-aligned, and IDs and times are muted mono. Date-times show as MySQL prints them, with a space between date and time instead of ISO's "T"; CSV keeps the value as returned. A foreign-key value is a link that underlines on hover. Status is a 7px dot plus a word.
+
+### Dashboard tabs
+A dashboard is either one board, as today, or a set of two or more named tabs. Each tab is a board of its own. Filters belong to the whole dashboard, never to a tab.
+
+- **Place:** the tab strip sits between the filter bar and the board: 14px below the filters, with the board 14px below the strip. It is the board's top edge, so the filters visibly scope every tab under them.
+- **No tabs, no strip:** a dashboard with no tabs shows no strip and no empty space for one. A dashboard is never left with a single tab: deleting the second-to-last tab returns it to an untabbed board.
+- **Strip:** a 40px row with a seam bottom rule across the main column. Tabs are text buttons with 22px between them, in 14px muted text; hover turns ink. The open tab is ink at weight 500, with a 2px accent underline that sits on the seam. The underline slides to a newly opened tab over 200ms with the standard ease, and reduced motion snaps it.
+- **Long names:** a tab name stays on one line, up to 26ch, then ends in an ellipsis; the full name is its `title` and appears whole in the all-tabs menu. The strip never wraps to a second row.
+- **Overflow:** when the names do not fit, the strip scrolls sideways (scrollbar hidden) and fades 44px at each edge that has more tabs (a `mask-image`, not a colour). A 32px "كل التبويبات" button with the tab count in mono pins to the inline-end of the strip. It opens a menu on the raised panel (strong-seam border, 6px radius, up to 340px wide) listing every tab in full, one 40px row each, the open one marked with a check in accent text. Opening a tab scrolls it to the centre of the strip.
+- **URL:** the open tab is written into the address as `?tab=<id>`, beside the filter values, so "نسخ الرابط مع الفلاتر" shares the tab too. After copying, the title row says "نُسخ الرابط: يفتح «<tab>» بالفلاتر نفسها" in up green for 4 seconds. A link to a tab that no longer exists opens the first tab, with a one-line notice under the strip: "التبويب في الرابط لم يعد في هذه اللوحة، فعُرض التبويب الأول." (panel, strong-seam border, an info icon in accent text, a close button).
+- **Running:** a tab's cards run when the tab first opens, never before. While they run, each query card shows its own skeleton; text and heading cards arrive with the dashboard and render at once. A tab opened again shows the results it already has. Changing a filter reruns the open tab only; the other tabs rerun when they are next opened. The title row's refresh button refreshes the open tab (`aria-label` "تحديث بطاقات هذا التبويب"), and the freshness line in the filter bar describes the open tab.
+- **Keyboard:** the strip is a `tablist`. Arrow keys move focus between tabs (in RTL, ArrowLeft goes toward inline-end), Home and End jump to the ends, and Enter or Space opens the focused tab. Activation is manual, so arrowing past a tab never runs its queries.
+- **Phone (760px and below):** the strip sticks under the 52px top bar on the ground colour and bleeds to the screen edges. Tabs are 44px tall in 15px text, names end in an ellipsis at 22ch, and "كل التبويبات" shows only its count and chevron.
+- **States:**
+  - *Empty tab:* a 290px panel with a seam border: "لا بطاقات في هذا التبويب بعد" and a line that says where the cards are. An admin also gets "إضافة إلى «<tab>»", which opens the dashboard editor on that tab. The refresh button and freshness line are hidden.
+  - *Text-only tab:* no skeletons, no freshness line, and no refresh button, because nothing runs.
+  - *Dashboard loading:* skeleton bars for the breadcrumb, title, description, two filters, four tab names on the strip's seam, and the board's cells.
+  - *Dashboard error:* the breadcrumb stays; a 290px panel says "تعذّر تحميل اللوحة" with the cause in one sentence and "إعادة المحاولة". No strip is drawn, because the tabs are unknown.
+
+### Heading card
+A heading names a section of a tab's board.
+
+- **Shape:** it is not a cell. The board breaks at a heading: the cards before it close one board segment, the heading sits on the ground, and the cards after it open a new segment with its own seam frame and 6px radius. This holds for both the seamed and the spaced board.
+- **Type:** Title (600, 16px, 1.45, balanced wrapping) in ink. 26px above it (22px on phones), 10px below; 4px above when it opens the tab.
+- **Size:** always the full width of the board and one line of its own. It has no width or height setting.
+- **No tools:** no edit, refresh, CSV, freshness, or run time. An admin edits it from the dashboard editor.
+- **Text:** plain, one line, up to 120 characters, no formatting.
+
+### Text card
+A text card is a note on the board: how a figure is counted, where the data comes from.
+
+- **Shape:** a board cell like any other: panel, seam, and on the spaced board its own border and radius. Width 1 to 4 and height 1 to 3 rows, as for query cards. Padding 14px top, 16px elsewhere. It has no card title or header.
+- **Type:** body (15px, 1.7) in ink-2, measure up to 68ch. Bold is weight 600 in ink. Italic is the face's italic. Headings inside the text are 16px 600 (`###`) or 14px 600 (`####`) in ink, 14px above and 8px below. Paragraphs are 8px apart. Lists indent 1.3em at inline-start, with muted markers; numbered markers in mono. Links use the accent text with the standard underline offset and open in a new tab.
+- **Overflow:** text longer than the cell scrolls inside it, as other content does. On phones a text card takes the height of its text, so nothing scrolls inside it.
+- **Tools:** none of the query tools (no refresh, CSV, or run time). An admin sees one "تعديل النص" action that fades in on hover or focus, at the cell's top inline-end corner. On phones it is hidden; the dashboard editor is the way in.
+- **States:** a text card has no loading, empty, or error state: its text comes with the dashboard.
+
+### Allowed formatting (no library)
+The author writes plain text with a small set of marks, and the board renders it with a small parser that lives in one frontend module. Every other mark is shown as typed. HTML is escaped, never rendered.
+
+| Written | Shown |
+| --- | --- |
+| a blank line | a new paragraph |
+| `**text**` | bold |
+| `*text*` | italic |
+| `[text](https://…)` | a link; only `https://` and `http://` targets become links |
+| `- ` or `* ` at line start | bulleted list item |
+| `1. ` at line start | numbered list item |
+| `### ` (or `#`, `##`) at line start | heading inside the text |
+| `#### ` at line start | smaller heading inside the text |
+
+The same marks are the storage format, so an imported Metabase card keeps its text as written.
+
+### Dashboard editor: tabs and cards
+The dashboard editor (`/admin/dashboards/:id`) keeps its sections. Its cards section becomes "التبويبات والبطاقات".
+
+- **Untabbed dashboard:** a panel row says "اللوحة بلا تبويبات." with a secondary "تقسيم إلى تبويبات". Splitting puts every current card into a first tab named "عام" and adds an empty second tab, then opens the first name for editing.
+- **Strip:** the same strip as the board, in edit form. Each tab is a 40px button with its name; the open tab shows a 26px "⋯" button beside its name (other tabs show it on hover or focus). After the last tab, a ghost "تبويب جديد" button adds a tab at the end, opens it, and puts its name into edit.
+- **Rename:** double-click a name, or "إعادة التسمية" in its menu. The name becomes a 30px input with an accent border on the ground. Enter saves and Esc cancels. Names are 1 to 60 characters and unique within the dashboard. An empty or taken name keeps the field open with the reason in coral under the strip. Leaving the field with an invalid name keeps the old name and says so.
+- **Order:** drag a tab along the strip; the tab under the pointer takes the accent wash and inset accent ring as the drop target. The menu also has "نقل قبل «<tab>»" and "نقل بعد «<tab>»", so order changes without dragging (WCAG 2.5.7).
+- **Delete:** "حذف التبويب" in the menu, in coral, below a seam. It opens an inline panel under the strip (strong-seam border, panel): "حذف تبويب «<tab>»؟" and the card count in words. When the tab has cards, the admin chooses "انقلها إلى تبويب" with a select of the other tabs (the default), or "احذفها معه نهائياً". Moved cards join the end of the chosen tab at their own sizes. When only one tab would remain, a warn line says the dashboard returns to an untabbed board. The panel ends with the danger "حذف التبويب" and "إلغاء".
+- **Card list:** below the strip, "بطاقات «<tab>»" with its count in mono, and the region's one primary action, "إضافة إلى هذا التبويب", which opens a menu: "بطاقة استعلام" (the card editor), "نص", and "عنوان" (the text editor). Each row (60px) has the type icon, the title (a text card shows its first line), and a muted line with the type and size in words ("مؤشر، عمود واحد وصف واحد"). At inline-end: a 36px "التبويب" select that moves the card, and a delete icon button.
+- **Move a card:** choosing another tab in the row's select moves the card to the end of that tab, fades the row out over 160ms, and says "نُقلت «<card>» إلى آخر «<tab>»." The card editor gains the same "التبويب" select in its settings column, above "الحجم في اللوحة".
+- **Saving:** every tab change saves at once, as card rows do today. A status line under the strip names what was saved, in up green; failures name the cause in coral.
+- **Phone:** the strip scrolls and fades as on the board, and "تبويب جديد" becomes a 32px plus button with its `aria-label`. Each card row stacks: icon, title and delete on the first line, then the full-width "التبويب" select.
+
+### Text editor
+Text and heading cards have their own editor (`/admin/dashboards/:id/widgets/new?kind=text` or `kind=heading` for a new card, and `/admin/widgets/:id` for a saved one, which opens the editor that fits the card). It is the card editor's workbench without a project, SQL, or run. Text and headings need neither, so nothing on this screen runs a query.
+
+- **Focus and header:** as in the card editor: no tree above 760px, a breadcrumb back to the dashboard editor, and a headline naming the task ("بطاقة نص جديدة", "تعديل بطاقة عنوان"). At inline-end: the note, "إلغاء", and "حفظ البطاقة", primary only when there is an unsaved change. Save is disabled while the text is empty, and the note says why.
+- **Settings column** (320px, 280px at 1240px and below):
+  - *النوع:* "نص | عنوان" as a full-width segmented control, for a new card only.
+  - *التبويب:* the tab select, when the dashboard has tabs.
+  - *الحجم في اللوحة:* width 1 to 4 and height صغير/متوسط/كبير for text. For a heading, one line: it spans the board in a line of its own.
+  - *التنسيق المسموح:* the marks above as a two-column list, each mark in mono beside its rendered result. A heading has no formatting.
+- **Writing:** the label "النص", then a toolbar of 30px icon buttons on the ground (heading inside text | bold, italic, link | bulleted list, numbered list). Each wraps the selection or prefixes the selected lines with its mark. Below is a textarea in 15px body text at 1.7 on the ground, `dir="auto"`. It starts at 232px, grows with its text up to 520px, then scrolls, so no resize grip is drawn. The foot line says the text is stored as written, and gives the length in mono ("199 / 5,000"). A link whose target is not `http` or `https` turns the foot line coral with the rule. A heading is a 48px single-line input at 16px 600, up to 120 characters.
+- **Preview:** under the writing area, live on every keystroke. A line names the place ("في «نظرة عامة»: عمود واحد من 4 وصفان، بجانب الإيرادات اليومية."), then the card renders at its true board proportion beside dimmed ghost cells of its row, as in the card editor. A heading previews between two ghost segments. When the text is taller than its card, the line turns warn and says the card will scroll, and suggests a taller height or a shorter text.
+- **Phone:** one column: writing, preview, then settings. Cancel, Save, and the note sit in the sticky bottom bar. The preview line adds that on phones the card takes the screen's width and the text's full height.
 
 ### SQL block
 Only the card editor and the dashboard editor's filter source show it. The SQL block uses the graphite ground inside a 6px seam-bordered frame. It is always LTR, 13px mono with 1.75 line height, has muted line numbers in a 30px gutter, and scrolls horizontally instead of wrapping. It uses the syntax token set.
@@ -489,10 +643,19 @@ The owner approved this screen in `docs/design/editor-comp.html`. It is a workbe
 - **Focus:** above 760px the screen has no tree column, so the workbench takes the full width beside nothing but the top bar; the breadcrumb is the way back. On phones the menu button still opens the tree drawer.
 - **Header:** a breadcrumb back to the dashboard. The card title is an inline-editable 22px headline, with a dashed seam underline on hover and an accent underline on focus. At inline-end sit the status note, "إلغاء", and "حفظ البطاقة".
 - **Settings column:** 320px on the panel at inline-start, 280px at 1240px and below. Seams separate its groups, and each group has a 13px ink-2 heading:
-  - *نوع العرض:* a 3 by 2 grid of 50px tiles, each a drawn icon over its label. The selected tile takes the accent wash and an inset accent ring.
+  - *نوع العرض:* a 3 by 4 grid of 50px tiles, 11 types, each a drawn icon over its label. The selected tile takes the accent wash and an inset accent ring. The tiles are grouped by row: مؤشر, تقدم, عدّاد (one figure); خطي, مساحة, أعمدة (time); أعمدة أفقية, مركّب, قمع (categories and steps); دائري, جدول. The grid has four rows, the last with two tiles.
   - *الأعمدة:* an x-axis select, then the value checklist, then the amount checklist with its riyal hint. A pie takes labels and one value. KPI and table show their one-line rule instead of axes. Before the first run, the group says to run the query first.
-  - *الحجم في اللوحة:* width 1 to 4, and height صغير, متوسط, كبير, both as segmented controls.
+    - *مؤشر:* "يقرأ المؤشر" as a full-width segmented control, "قيمة واحدة | سلسلة زمنية". The series mode adds the date column (a select), the value column (radios), and "الاتجاه الأفضل" ("الارتفاع | الانخفاض") with a line that says what it does to the colours.
+    - *تقدم:* the value column; "الهدف" as "رقم ثابت | من عمود", then a number field or a column select; "الاتجاه الأفضل".
+    - *عدّاد:* the value column; "المدى" from and to; "النطاقات" as two number fields, "يبدأ «متوسط» من" and "يبدأ «جيد» من"; "الاتجاه الأفضل".
+    - *أعمدة أفقية:* the label column; the value columns (checkboxes, up to 5); a line on order and on `previous_` columns.
+    - *مركّب:* the x column; one row per value column with "أعمدة | خط"; "الخط على محور ثانٍ" with the reason the editor proposed it.
+    - *قمع:* the step column; the value column; a line that the query's order is the funnel's order.
+    - Every type keeps the amount checklist where it has amounts.
+    - **Number fields** (goal, range, boundaries) are 36px fields on the ground colour, LTR, mono, end-aligned.
+  - *الحجم في اللوحة:* width 1 to 4, and height صغير, متوسط, كبير, both as segmented controls. Under them, one muted line names the sizes the type suits ("يناسبه: عمودان وصفان"); it never changes the size by itself.
   - *قيم الفلاتر للمعاينة:* the 36px filter chips, marked as not saved.
+  - *لقارئ الشاشة:* a last group that shows the sentence the card gives assistive technology, written from the result. Admins see what a screen-reader user hears.
 - **SQL editor:** the SQL block, 252px tall and resizable vertically. The run bar has the label at start. At end it shows the last run time and row count, then "تشغيل" with its shortcut: ⌘↵ on Apple and Ctrl ↵ elsewhere, in an LTR kbd. The filter-syntax hint sits under the block. A failed run replaces the hint with the cause in coral and, when the token is known, puts a wavy coral underline under it.
 - **Preview:** two tabs, "البطاقة" and "الصفوف" with a row count.
   - The card renders at its true board proportion inside a ghost of its dashboard row. The row unit scales with the column width: 174px at a 287px column.

@@ -7,9 +7,11 @@ function widget(id: number, width: number, position = id): Widget {
   return {
     id,
     dashboard_id: 1,
+    tab_id: null,
     title: `w${String(id)}`,
     chart_type: 'line',
     sql_query: 'SELECT 1',
+    body: null,
     visual_config: { x: null, y: [], money: [] },
     position,
     width,

@@ -1,9 +1,10 @@
 import { useId, type ReactNode } from 'react';
 
-import type { Layout } from '../../api/types';
+import type { ChartType, Layout } from '../../api/types';
 import { Button } from '../../components/Button';
 import { t } from '../../i18n';
 import { drawsBarList } from '../dashboards/charts/barLayout';
+import { ChartSkeleton } from '../dashboards/charts/ChartSkeleton';
 import { CardRenderFailed, CardSkeleton } from '../dashboards/CardStates';
 import { cardTools } from '../dashboards/cardTools';
 import { ErrorBoundary } from '../dashboards/ErrorBoundary';
@@ -37,6 +38,9 @@ const INERT_TOOLS = cardTools({
   forbidden: false,
 });
 
+// The loading shapes of these types are their own (charts.md, "Four states").
+const NEW_TYPES: readonly ChartType[] = ['progress', 'gauge', 'hbar', 'funnel', 'combo'];
+
 function Message({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
     <div className="flex flex-1 flex-col items-start justify-center gap-2.5">
@@ -49,7 +53,7 @@ function Message({ children, action }: { children: ReactNode; action?: ReactNode
 function PreviewBody({ form, preview, filtered, onRun }: Omit<PreviewCardProps, 'layout' | 'stale'>) {
   const kind = form.chart_type;
   if (preview.pending) {
-    return <CardSkeleton kind={kind} bars={drawsBarList(kind, form.visual_config, undefined)} />;
+    return NEW_TYPES.includes(kind) ? <ChartSkeleton kind={kind} /> : <CardSkeleton kind={kind} bars={drawsBarList(kind, form.visual_config, undefined)} />;
   }
   if (preview.error !== null) {
     return (

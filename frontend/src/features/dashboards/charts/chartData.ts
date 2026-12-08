@@ -4,8 +4,8 @@ import { columnDecimals, formatDateLabels, toNumber } from './format';
 import { isComparison } from './palette';
 import type { ChartProblem } from './problem';
 
-/** The chart types drawn on a canvas; KPI and table have their own components. */
-export type PlotType = Exclude<ChartType, 'kpi' | 'table'>;
+/** The chart types ResultChart draws on a canvas; every other type has its own component. */
+export type PlotType = Extract<ChartType, 'line' | 'bar' | 'area' | 'pie'>;
 
 export interface Series {
   name: string;
@@ -39,7 +39,7 @@ function labelText(cell: Cell): string {
   return cell === null ? t('value.null') : String(cell);
 }
 
-function columnValues(result: QueryResult, index: number): Cell[] {
+export function columnValues(result: QueryResult, index: number): Cell[] {
   return result.rows.map((row) => row[index] ?? null);
 }
 

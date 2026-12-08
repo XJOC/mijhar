@@ -1,4 +1,4 @@
-import type { ChartType, Layout, Widget } from '../../api/types';
+import type { Layout, Widget } from '../../api/types';
 
 // Literal class names, so Tailwind finds them in this file. Four columns, two
 // at 760px and below (DESIGN.md, Layout).
@@ -31,7 +31,7 @@ function clampWidth(width: number): number {
  * The column span of a widget: its width on four columns; on two, a one-wide
  * KPI keeps one column (two per row) and everything else spans both.
  */
-export function spanClass(width: number, kind: ChartType): string {
+export function spanClass(width: number, kind: Widget['chart_type']): string {
   const columns = clampWidth(width);
   const phone = kind === 'kpi' && columns === 1 ? 'max-phone:col-span-1' : 'max-phone:col-span-2';
   return `${SPAN_CLASS[columns - 1] ?? SPAN_CLASS[0]} ${phone}`;

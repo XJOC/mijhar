@@ -14,22 +14,26 @@ interface ChartTooltipProps {
   colors: readonly string[];
   pie: boolean;
   dir: Direction;
+  /** Per series: drawn as bars, so its swatch is a square instead of a short line. */
+  squares?: readonly boolean[];
 }
 
 interface TipRow {
   name: string;
   color: string | undefined;
+  square: boolean;
   value: number | null;
   money: boolean;
   decimals: number | null;
 }
 
-function tipRows({ tip, data, colors, pie }: ChartTooltipProps): TipRow[] {
+function tipRows({ tip, data, colors, pie, squares = [] }: ChartTooltipProps): TipRow[] {
   return tip.points.map((point) => {
     const series = data.series[pie ? 0 : point.series];
     return {
       name: series?.name ?? '',
       color: colors[pie ? point.index : point.series],
+      square: squares[point.series] === true,
       value: point.value,
       money: series?.money === true,
       decimals: series?.decimals ?? null,
@@ -88,7 +92,7 @@ export function ChartTooltip(props: ChartTooltipProps) {
       {first !== undefined && <p className="text-label-small text-muted">{data.shown[first.index]}</p>}
       {tipRows(props).map((row, index) => (
         <p key={index} className="flex items-center gap-1.5 text-label text-ink-2">
-          <span aria-hidden="true" className="h-0.75 w-2.5 shrink-0 rounded-hair" style={{ backgroundColor: row.color }} />
+          <span aria-hidden="true" className={`shrink-0 rounded-hair ${row.square ? 'size-2' : 'h-0.75 w-2.5'}`} style={{ backgroundColor: row.color }} />
           <span>{row.name}</span>
           <span dir="ltr" className="ms-auto ps-3 font-mono text-figure text-ink">
             <TipValue row={row} />

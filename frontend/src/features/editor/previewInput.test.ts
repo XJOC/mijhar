@@ -29,14 +29,7 @@ describe('toPreviewBody', () => {
 
 describe('needsAxes', () => {
   it('is false for kpi and table only', () => {
-    expect(CHART_TYPES.map(needsAxes)).toEqual([
-      false,
-      true,
-      true,
-      true,
-      true,
-      false,
-    ]);
+    expect(CHART_TYPES.filter((type) => !needsAxes(type))).toEqual(['kpi', 'table']);
   });
 });
 

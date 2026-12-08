@@ -17,6 +17,7 @@ const dashboard: DashboardView = {
   description: '',
   layout: 'seamed',
   filters: [],
+  tabs: [],
   widgets: [],
 };
 
@@ -53,8 +54,10 @@ const projects = [project(2, 'Analytics', true), project(3, 'Archive', false), p
 const fromAnalytics: Widget = {
   id: 9,
   dashboard_id: 3,
+  tab_id: null,
   title: 'Visits',
   chart_type: 'table',
+  body: null,
   sql_query: 'SELECT 1',
   visual_config: { x: null, y: [], money: [] },
   position: 0,
@@ -116,4 +119,26 @@ test('a saved card opens on its own project, and an inactive project is marked i
 test("a new card starts on the dashboard's project", () => {
   const html = render('/admin/dashboards/3/widgets/new');
   expect(projectOptions(html).filter(([, selected]) => selected)).toEqual([['Shop', true]]);
+});
+
+const CITIES = { id: 12, name: 'Cities', position: 1 };
+const OVERVIEW = { id: 11, name: 'Overview', position: 0 };
+const tabbed: DashboardView = { ...dashboard, tabs: [OVERVIEW, CITIES], widgets: [{ ...fromAnalytics, tab_id: 12 }] };
+
+test('cancel returns to the tab a saved card sits in', () => {
+  expect(render('/admin/widgets/9?dashboard=3', tabbed)).toContain('href="/admin/dashboards/3?tab=12"');
+});
+
+test('cancel returns to the tab a new card was added to, and to the first tab when the address names none', () => {
+  expect(render('/admin/dashboards/3/widgets/new?tab=12', tabbed)).toContain('href="/admin/dashboards/3?tab=12"');
+  expect(render('/admin/dashboards/3/widgets/new', tabbed)).toContain('href="/admin/dashboards/3?tab=11"');
+});
+
+test('a dashboard without tabs keeps its plain way back', () => {
+  expect(render('/admin/dashboards/3/widgets/new')).toContain('href="/admin/dashboards/3"');
+});
+
+test('a text card is not opened here, where there is no SQL for it', () => {
+  const note = { ...fromAnalytics, id: 10, title: '', chart_type: 'text' as const, sql_query: '', body: 'ملاحظة' };
+  expectHomeLink(render('/admin/widgets/10?dashboard=3', { ...dashboard, widgets: [note] }));
 });

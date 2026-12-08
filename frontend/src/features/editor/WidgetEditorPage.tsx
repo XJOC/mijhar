@@ -6,6 +6,7 @@ import { QueryView } from '../../components/QueryView';
 import { Skeleton } from '../../components/Skeleton';
 import { t } from '../../i18n';
 import { useProjects } from '../admin/adminQueries';
+import { isTextCard } from '../dashboards/cardKind';
 import { PagePadding } from '../dashboards/PagePadding';
 import { useDashboard } from '../dashboards/useDashboard';
 import { useWorkspaceTree } from '../workspace/useWorkspaceTree';
@@ -73,7 +74,8 @@ function WidgetLoader({ dashboardId, widgetId }: WidgetLoaderProps) {
   const view = dashboard.data;
   const project = tree.data.projects.find((item) => item.folders.some((folder) => folder.id === view.folder_id));
   const widget = widgetId === null ? null : view.widgets.find((item) => item.id === widgetId);
-  if (project === undefined || widget === undefined) {
+  // A text or heading card has its own editor, and this one has no SQL for it.
+  if (project === undefined || widget === undefined || (widget !== null && isTextCard(widget))) {
     return (
       <PagePadding>
         <NotFound message={t('state.not_found')} />

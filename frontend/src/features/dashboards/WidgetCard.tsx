@@ -1,7 +1,8 @@
 import { useMutation, type UseQueryResult } from '@tanstack/react-query';
 import { useId } from 'react';
 
-import type { FilterValues, Layout, QueryResult, Widget } from '../../api/types';
+import type { FilterValues, Layout, QueryResult } from '../../api/types';
+import type { QueryWidget } from './cardKind';
 import { drawsBarList } from './charts/barLayout';
 import { CardEmpty, CardError, CardRenderFailed, CardSkeleton, type CardActions } from './CardStates';
 import { ErrorBoundary } from './ErrorBoundary';
@@ -13,7 +14,7 @@ import { WidgetBody } from './WidgetBody';
 import { Freshness, WidgetHeader } from './WidgetHeader';
 
 interface WidgetCardProps {
-  widget: Widget;
+  widget: QueryWidget;
   layout: Layout;
   filters: FilterValues;
   actions: CardActions;
@@ -26,7 +27,7 @@ export function cellFrame(layout: Layout): string {
   return layout === 'spaced' ? 'rounded-md border border-seam' : 'outline-1 outline-seam';
 }
 
-function CardBody({ widget, run, actions }: { widget: Widget; run: UseQueryResult<QueryResult>; actions: CardActions }) {
+function CardBody({ widget, run, actions }: { widget: QueryWidget; run: UseQueryResult<QueryResult>; actions: CardActions }) {
   const kind = widget.chart_type;
   if (run.isPending) {
     return <CardSkeleton kind={kind} bars={drawsBarList(kind, widget.visual_config, undefined)} />;
