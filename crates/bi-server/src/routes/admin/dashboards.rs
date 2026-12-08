@@ -284,6 +284,7 @@ mod tests {
         let cases = [
             json!([filter("city"), filter("city")]),
             json!([filter(" ")]),
+            json!([filter("tab")]),
             json!([{ "name": "city", "label": "", "kind": "color", "multiple": false, "allowed_values": [] }]),
         ];
         for filters in cases {
