@@ -41,9 +41,11 @@ export function TextCard({ widget, layout, editTo, ref }: TextCardProps) {
 }
 
 /** A section's name between two boards. It has no cell, no tools, and no width of its own. */
-export function HeadingCard({ text }: { text: string }) {
+export function HeadingCard({ text, ghost = false }: { text: string; /** The editor's preview, before anything is typed. */ ghost?: boolean }) {
   return (
-    <h2 className="mt-6.5 mb-2.5 text-title leading-[1.45] font-semibold text-balance text-ink first:mt-1 max-phone:mt-5.5">
+    <h2
+      className={`mt-6.5 mb-2.5 text-title leading-[1.45] text-balance first:mt-1 max-phone:mt-5.5 ${ghost ? 'font-normal text-muted' : 'font-semibold text-ink'}`}
+    >
       {text}
     </h2>
   );

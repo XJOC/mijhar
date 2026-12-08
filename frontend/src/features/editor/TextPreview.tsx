@@ -93,7 +93,7 @@ export function TextPreview({ dashboard, widgetId, form }: TextPreviewProps) {
   // A card moved to another tab is not in that tab's cards yet, so it joins them like a new one.
   const row = editedRow(neighbours, neighbours.some((widget) => widget.id === widgetId) ? widgetId : null, form.width);
   const beside = row.flatMap((item) => (item.widget === null ? [] : [item.widget]));
-  const style = { '--board-row': `${String(unit)}px` } as CSSProperties;
+  const style = { '--board-row': `${String(unit)}px`, '--preview-row': `${String(unit)}px` } as CSSProperties;
   const body = form.text.trim() === '' ? t('text_editor.preview_empty') : form.text;
   const preview = { width: form.width, height: form.height, body, chart_type: 'text' } as const;
 
@@ -112,31 +112,25 @@ export function TextPreview({ dashboard, widgetId, form }: TextPreviewProps) {
             ),
           )
         ) : (
-          <HeadingGhosts layout={dashboard.layout} text={form.heading} />
+          <HeadingGhosts layout={dashboard.layout} text={form.heading} titles={cards.filter((widget) => widget.chart_type !== 'heading').slice(-3).map(cardListTitle)} />
         )}
       </div>
     </section>
   );
 }
 
-/** A heading previews between two ghost boards, so the break it makes shows. */
-function HeadingGhosts({ layout, text }: { layout: DashboardView['layout']; text: string }) {
-  const ghosts = [
-    { title: t('text_editor.preview_heading_empty'), width: 2 },
-    { title: t('text_editor.preview_heading_empty'), width: 2 },
-  ];
+/** A heading previews between two ghost boards, so the break it makes shows. The rows are half height: the ghosts only mark the places. */
+function HeadingGhosts({ layout, text, titles }: { layout: DashboardView['layout']; text: string; titles: readonly string[] }) {
+  const style = { '--board-row': 'calc(var(--preview-row) / 2)' } as CSSProperties;
   return (
     <>
-      <div className={boardClass(layout)}>
-        {ghosts.map((ghost, index) => (
-          <Ghost key={index} title="" width={ghost.width} height={1} layout={layout} onPhone />
-        ))}
+      <div style={style} className={boardClass(layout)}>
+        <Ghost title={titles[0] ?? ''} width={2} height={1} layout={layout} onPhone />
+        <Ghost title={titles[1] ?? ''} width={2} height={1} layout={layout} onPhone />
       </div>
-      <div className={text.trim() === '' ? 'opacity-60' : ''}>
-        <HeadingCard text={text.trim() === '' ? t('text_editor.preview_heading_empty') : text} />
-      </div>
-      <div className={boardClass(layout)}>
-        <Ghost title="" width={4} height={1} layout={layout} onPhone />
+      <HeadingCard text={text.trim() === '' ? t('text_editor.preview_heading_empty') : text} ghost={text.trim() === ''} />
+      <div style={style} className={boardClass(layout)}>
+        <Ghost title={titles[2] ?? ''} width={4} height={1} layout={layout} onPhone />
       </div>
     </>
   );
