@@ -8,6 +8,7 @@
 use bi_store::json_fields::FilterKind;
 
 use crate::classify::CardVariable;
+use crate::tags::Column;
 
 /// The three widgets in use; any other is skipped.
 pub(super) enum Widget {
@@ -25,6 +26,8 @@ pub(super) struct Conversion<'t> {
     widget: Widget,
     /// `` `table`.`column` ``, or with the table's alias.
     column: String,
+    /// The real column, kept for the filter's list of values.
+    source: Option<Column>,
 }
 
 const FROM: &str = "from";
@@ -37,6 +40,14 @@ impl<'t> Conversion<'t> {
             tag,
             widget,
             column,
+            source: None,
+        }
+    }
+
+    pub(super) fn with_source(self, source: Column) -> Self {
+        Conversion {
+            source: Some(source),
+            ..self
         }
     }
 
@@ -55,6 +66,7 @@ impl<'t> Conversion<'t> {
             Widget::Month => vec![variable(self.tag.to_owned(), FilterKind::Date, "")],
             Widget::Text => vec![CardVariable {
                 multiple: true,
+                column: self.source.clone(),
                 ..variable(self.tag.to_owned(), FilterKind::Text, "")
             }],
         }

@@ -1,16 +1,19 @@
 //! Moves Metabase SQL dashboards into mijhar. Reads an export folder and the
 //! mijhar SQLite file; never connects to Metabase or MySQL.
 
+mod charts;
 mod classify;
 mod convert;
 mod dashboard_filters;
 mod export;
 mod field_filter;
+mod filter_values;
 mod plan;
 mod report;
 mod sql_scan;
 mod store;
 mod tags;
+mod text_cards;
 
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
@@ -100,9 +103,7 @@ fn run(cli: Cli) -> Result<(), ImportError> {
             .map_err(StoreStepError::from)?;
         let plan = plan::plan(&export, &targets, &existing);
         if cli.apply {
-            store::apply(&pool, &plan, &existing)
-                .await
-                .map_err(StoreStepError::from)?;
+            store::apply(&pool, &plan, &existing).await?;
         }
         pool.close().await;
         Ok::<_, ImportError>(plan)

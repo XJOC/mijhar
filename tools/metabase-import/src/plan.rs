@@ -4,17 +4,23 @@
 use std::collections::{HashMap, HashSet};
 
 use bi_store::models::Layout;
-use bi_store::repos::dashboards::DashboardInput;
+use bi_store::repos::dashboards::{DashboardInput, TabInput};
 use bi_store::repos::widgets::WidgetInput;
 
+use crate::charts::Ignored;
 use crate::classify::{self, NativeCard, Skip, Target, Targets};
 use crate::export::{Card, DashCard, Dashboard, Export};
+use crate::filter_values::ValueNotes;
+use crate::text_cards::TextSkip;
 use crate::{convert, dashboard_filters};
 
+mod cards;
 mod folder;
 mod project;
+mod tabs;
 
 pub(crate) use project::ProjectCards;
+pub(crate) use tabs::TabSkip;
 
 /// Folders and dashboards already in mijhar, keyed by names because a
 /// second run must recognise what the first one wrote.
@@ -32,17 +38,29 @@ pub(crate) struct PlannedDashboard {
     pub(crate) target: Target,
     pub(crate) folder: String,
     pub(crate) input: DashboardInput,
-    /// Each carries its project when that is not the dashboard's.
+    /// The cards of a dashboard without tabs, each carrying its project
+    /// when that is not the dashboard's.
     pub(crate) widgets: Vec<WidgetInput>,
+    /// The tabs of a dashboard with tabs, each with its cards. Empty when
+    /// `widgets` holds them.
+    pub(crate) tabs: Vec<TabInput>,
+    /// Metabase tabs that were not created, with why.
+    pub(crate) tabs_skipped: Vec<(String, TabSkip)>,
     /// The moved cards per project, the dashboard's own first. More than
     /// one entry makes a shared dashboard.
     pub(crate) projects: Vec<ProjectCards>,
     /// Card titles whose Metabase display had no match and became a table,
     /// with that display.
     pub(crate) retyped: Vec<(String, String)>,
-    /// Text, heading and link cards: they hold no question and have no
-    /// mijhar counterpart, so they are counted and left out.
-    pub(crate) text_cards: usize,
+    /// Card titles that became a `kpi`, with their display.
+    pub(crate) downgraded: Vec<(String, String)>,
+    /// Settings with no mijhar counterpart that were left out, by card.
+    pub(crate) ignored: Vec<(String, Ignored)>,
+    /// Cards without a question that were not moved.
+    pub(crate) text_left_out: Vec<TextSkip>,
+    /// Headings kept as text cards because a heading cannot hold them.
+    pub(crate) headings_as_text: usize,
+    pub(crate) values: ValueNotes,
     pub(crate) unmapped: Vec<String>,
     pub(crate) conflicts: Vec<String>,
     pub(crate) dropped: Vec<String>,
@@ -179,19 +197,7 @@ fn build(
     moved: &[(&DashCard, NativeCard<'_>)],
 ) -> PlannedDashboard {
     let filters = dashboard_filters::filters(dashboard, moved);
-    let widgets = moved
-        .iter()
-        .zip(0..)
-        .map(|((dashcard, native), position)| {
-            convert::widget(dashcard, native, position, target.project_id)
-        })
-        .collect();
-    let retyped = moved
-        .iter()
-        .map(|(_, native)| native.card)
-        .filter(|card| convert::chart_type(&card.display).is_none())
-        .map(|card| (card.name.clone(), card.display.clone()))
-        .collect();
+    let cards = cards::build(dashboard, moved, target.project_id);
     PlannedDashboard {
         metabase_id: dashboard.id,
         target,
@@ -204,17 +210,27 @@ fn build(
             layout: Layout::Seamed,
             filters: filters.filters,
         },
-        widgets,
+        widgets: cards.arranged.widgets,
+        tabs: cards.arranged.tabs,
+        tabs_skipped: cards.arranged.skipped,
         projects,
-        retyped,
-        text_cards: dashboard
-            .dashcards
-            .iter()
-            .filter(|c| c.card_id.is_none())
-            .count(),
+        retyped: cards.retyped,
+        downgraded: cards.downgraded,
+        ignored: cards.ignored,
+        text_left_out: cards.text_left_out,
+        headings_as_text: cards.headings_as_text,
+        values: filters.values,
         unmapped: filters.unmapped,
         conflicts: filters.conflicts,
         dropped: filters.dropped,
+    }
+}
+
+impl PlannedDashboard {
+    /// Every card the dashboard writes, in its order, with or without tabs.
+    pub(crate) fn cards(&self) -> impl Iterator<Item = &WidgetInput> {
+        let tabbed = self.tabs.iter().flat_map(|tab| &tab.widgets);
+        self.widgets.iter().chain(tabbed)
     }
 }
 
@@ -270,11 +286,14 @@ mod tests {
     }
 
     #[test]
-    fn a_dashboard_keeps_its_grid_order_and_skips_text_cards() {
-        let cards = json!([sql_card(1, 2, "line"), sql_card(2, 2, "funnel")]);
+    fn a_dashboard_keeps_its_grid_order_with_its_text_cards() {
+        let cards = json!([sql_card(1, 2, "line"), sql_card(2, 2, "sankey")]);
         let dashcards = json!([
             {"card_id": 2, "row": 2, "col": 0, "size_x": 24},
-            {"card_id": null, "card": {}, "row": 0, "col": 0, "size_x": 24},
+            {"card_id": null, "card": {}, "row": 0, "col": 0, "size_x": 24,
+             "visualization_settings": {"virtual_card": {"display": "heading"}, "text": "Sales"}},
+            {"card_id": null, "card": {}, "row": 9, "col": 0,
+             "visualization_settings": {"virtual_card": {"display": "iframe"}}},
             {"card_id": 1, "row": 0, "col": 12, "size_x": 12}
         ]);
         let out = plan(
@@ -285,17 +304,18 @@ mod tests {
         let planned = &out.dashboards[0];
         assert_eq!(planned.folder, "Sales");
         let titles: Vec<_> = planned.widgets.iter().map(|w| w.title.as_str()).collect();
-        assert_eq!(titles, ["card 1", "card 2"]);
+        assert_eq!(titles, ["", "card 1", "card 2"]);
+        assert_eq!(planned.widgets[0].body.as_deref(), Some("Sales"));
         let layout: Vec<_> = planned
             .widgets
             .iter()
             .map(|w| (w.position, w.width))
             .collect();
-        assert_eq!(layout, [(0, 2), (1, 4)]);
-        assert_eq!(planned.text_cards, 1);
+        assert_eq!(layout, [(0, 4), (1, 2), (2, 4)]);
+        assert_eq!(planned.text_left_out, [TextSkip::Iframe]);
         assert_eq!(
             planned.retyped,
-            [("card 2".to_owned(), "funnel".to_owned())]
+            [("card 2".to_owned(), "sankey".to_owned())]
         );
         assert_eq!(out.new_folders, [("shop".to_owned(), "Sales".to_owned())]);
         assert!(out.skipped_cards.is_empty());

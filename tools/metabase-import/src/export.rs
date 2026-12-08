@@ -103,6 +103,22 @@ pub(crate) struct VisualizationSettings {
     pub(crate) pie_metric: Option<Value>,
     #[serde(rename = "scalar.field")]
     pub(crate) scalar_field: Option<Value>,
+    #[serde(rename = "funnel.dimension")]
+    pub(crate) funnel_dimension: Option<Value>,
+    #[serde(rename = "funnel.metric")]
+    pub(crate) funnel_metric: Option<Value>,
+    #[serde(rename = "gauge.segments")]
+    pub(crate) gauge_segments: Option<Value>,
+    #[serde(rename = "progress.goal")]
+    pub(crate) progress_goal: Option<Value>,
+    #[serde(rename = "scalar.comparisons")]
+    pub(crate) scalar_comparisons: Option<Value>,
+    #[serde(rename = "scalar.switch_positive_negative")]
+    pub(crate) scalar_switch: Option<Value>,
+    #[serde(rename = "stackable.stack_type")]
+    pub(crate) stack_type: Option<Value>,
+    /// Keyed by series (column) name, each with its own `display` and `axis`.
+    pub(crate) series_settings: Option<Value>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -127,6 +143,17 @@ pub(crate) struct Parameter {
     pub(crate) id: String,
     /// Optional in Metabase's own schema; the UI always sets it.
     pub(crate) name: Option<String>,
+    /// A value the owner chose; any non-null one is reported, never moved.
+    #[serde(default)]
+    pub(crate) default: Value,
+    /// `static-list` or `card`; absent when the values come from the column.
+    pub(crate) values_source_type: Option<String>,
+    #[serde(default)]
+    pub(crate) values_source_config: Value,
+    /// `list`, `search` or `none`.
+    pub(crate) values_query_type: Option<String>,
+    #[serde(rename = "isMultiSelect")]
+    pub(crate) is_multi_select: Option<bool>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -148,6 +175,21 @@ pub(crate) struct DashCard {
     pub(crate) dashboard_tab_id: Option<i64>,
     #[serde(default)]
     pub(crate) parameter_mappings: Vec<Mapping>,
+    /// The text of a text or heading card and what kind of card it is.
+    #[serde(default, deserialize_with = "lenient")]
+    pub(crate) visualization_settings: Option<DashCardSettings>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub(crate) struct DashCardSettings {
+    pub(crate) text: Option<String>,
+    pub(crate) virtual_card: Option<VirtualCard>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub(crate) struct VirtualCard {
+    /// `text`, `heading`, `link` or `iframe`.
+    pub(crate) display: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -162,6 +204,8 @@ pub(crate) struct Mapping {
 #[derive(Debug, Clone, Deserialize)]
 pub(crate) struct Tab {
     pub(crate) id: i64,
+    #[serde(default)]
+    pub(crate) name: String,
     #[serde(default)]
     pub(crate) position: i64,
 }
