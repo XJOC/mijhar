@@ -48,21 +48,21 @@ A mark is what one value of the card's category column looks like: a column, a b
 
 ### The mark menu
 The "جديد" menu's language, so there is nothing new to learn.
-- **Shape:** 300px wide (at most the screen minus 16px), on the raised panel with a strong-seam border, a 6px radius, 4px padding, no shadow. It opens at the pointer, centred on it, 12px below it, and flips above when it would leave the screen. For a keyboard open it anchors to the mark. It rises 4px over 120ms.
+- **Shape:** 300px wide (at most the screen minus 16px), on the raised panel with a strong-seam border, a 6px radius, 4px padding, no shadow. It opens at the pointer, centred on it, 12px below it, and flips above when it would leave the screen. A vertical column's menu is the exception: it sits beside the column's slot (inline-end first, then inline-start, and under the slot on a phone), with its top 8px under the plot's top, so the clicked mark stays in view; a keyboard open uses the same place. It rises 4px over 120ms.
 - **Header:** the value at inline-start in 600, and the card's figure for it at inline-end in muted mono with its unit ("3,120 طلباً"), over a seam.
 - **Items:** an icon, a label, and a muted second line that says where the action lands. 52px rows (56px on touch).
   - "فلترة اللوحة بـ «الرياض»", with "يضبط فلتر «المدينة» لبطاقات اللوحة".
   - "إزالة فلتر «الرياض»", with "يعود فلتر «المدينة» إلى «كل المدن»".
   - "عرض الصفوف", with "طلبات «الرياض» بفلاتر اللوحة نفسها". The noun is the card's own (طلبات، سطور الطلبات).
 - **Order:** filter first, rows second.
-- **Closing:** Esc, a click outside, scrolling, or choosing. Esc returns focus to the mark. The click a tap sends after the menu opens is ignored for 350ms, so a menu opened under the finger cannot pick its own item.
+- **Closing:** Esc, a click outside, scrolling, or choosing. Esc returns focus to the mark. The click a tap sends after a menu opened by touch is ignored for 350ms, so a menu opened under the finger cannot pick its own item; a keyboard or mouse open has no such delay.
 
 ### Filtering from a mark
 - **Writes:** the value replaces the filter's value. A filter that accepts several values is set to this one value; adding a value is left out (see the questions).
 - **The lit mark:** once a connected filter has a value, the chart that drew the mark keeps that value at full strength and drops the others to 55%, with `aria-current="true"` on the mark. In a table the chosen cell is 600 with the inset accent ring, in the legend of a pie the chosen row takes the accent wash and the ring. This is the Inset Selection Rule. The chart is the filter's second control.
 - **Which cards run:** the cards that use the filter show their skeleton, and the freshness line says "جارٍ التحديث". A card that does not use it stays as it is. The card whose mark was clicked runs again only if its own query uses the filter; a breakdown that is meant to stay whole (orders by city) simply leaves the filter out of its SQL.
 - **The chip:** the filter's chip shows the new value and takes a 1.2s accent wash that fades. It is the only motion of the moment besides the skeletons.
-- **The note:** one line under the filter bar, the board's own notice (panel, strong-seam border, 6px radius, an info icon in accent text):
+- **The note:** one line under the filter bar, the board's own notice, exactly as the tab notice is drawn in DESIGN.md (panel, strong-seam border, 6px radius, an info icon in accent text, a close button):
   - "فُلترت اللوحة: المدينة الرياض، من «الطلبات حسب المدينة»." with "تراجع" and a close button.
   - It stays until the filter changes by any other route, or until it is closed. No timer.
   - A new click replaces it; one level of undo, to the value before the latest click.
@@ -110,7 +110,7 @@ Each chart is one tab stop; the arrow keys move inside it.
 ### Touch
 - A tap on a mark opens the menu at once; a mis-tap costs one more tap on the outside. There is no hover state.
 - A line's plot has `touch-action: pan-y`: a vertical swipe scrolls the page, and a horizontal press-and-drag scrubs the crosshair and the tooltip. Letting go opens the menu for the point under the finger.
-- A hit area is never under 44px: bars take the whole slot, list rows grow to 48 to 56px, a pie key row to 40px, a table cell's button to 44px.
+- A hit area is never under 44px: bars take the whole slot, list rows grow to 48 to 56px, a pie key row and a table cell's button to 44px. On touch a bar list shows 4 rows at 48px each, and its tail line counts the rest.
 - Card actions collapse into the "⋯" menu as the board already says.
 
 ### Phone
@@ -118,7 +118,7 @@ Each chart is one tab stop; the arrow keys move inside it.
 - The filter bar's period chip takes the row without its dates, and the two chips share the next row.
 - The note under the filters wraps: its text takes the first line, then "تراجع".
 - The rows page is one column: the breadcrumb is the way back (the "رجوع" button is an icon), the scope chips stack with the clicked one alone on its row, and the table fills the screen under them and scrolls both ways.
-- The menu is 56px per row and stays on the panel; there is no bottom sheet for a menu of two items.
+- The menu is 56px per row and stays on the panel; there is no bottom sheet for a menu of two items. A menu of one item on touch is intended: a tap has no hover to preview the action, so the menu is the preview.
 
 ### Screen readers
 - A clickable mark is a button with a sentence: "الرياض، 3,120 طلباً"; a mark with two actions is `aria-haspopup="menu"`. The chosen mark is `aria-current="true"`.

@@ -283,9 +283,12 @@ td .num.muted, td.muted { color: var(--muted); }
 .touch .dm-i { min-height: 56px; }
 .touch .fp-i { height: 44px; }
 .touch .tip { display: none; }
-.touch .pk { min-height: 40px; }
+.touch .pk { min-height: 44px; }
 .touch .cb { padding-block: 11px; margin-block: -11px; }
-.touch .hb-row { padding-block: 9px; }
+.touch .hb-row { min-height: 48px; }
+.touch .hb-row:nth-child(n+5) { display: none; }
+.touch .hb-more.w { display: none; }
+.touch .hb-more.n { display: block; }
 .touch .c-act.ed, .touch .c-act.rf, .touch .c-act.cv { display: none; }
 .touch .c-act.more { display: grid; }
 .touch .fade .c-tools { position: static; opacity: 1; padding: 0; background: none; }
@@ -665,6 +668,9 @@ const scroller = () => (phone() ? document.scrollingElement : $('main'));
 const tip = $('tip'), dmenu = $('dmenu'), fpop = $('fpop');
 let menuState = null;
 let menuAt = 0;
+let lastPointer = 'key';
+document.addEventListener('pointerdown', (e) => { lastPointer = e.pointerType; }, true);
+document.addEventListener('keydown', () => { lastPointer = 'key'; }, true);
 function placeFloating(el, x, y, prefer = 'below') {
   el.hidden = false;
   const w = el.offsetWidth, h = el.offsetHeight, vw = innerWidth, vh = innerHeight;
@@ -672,6 +678,15 @@ function placeFloating(el, x, y, prefer = 'below') {
   let t = prefer === 'below' ? y + 12 : y - h - 12;
   if (t + h > vh - 8) t = y - h - 12;
   if (t < 8) t = Math.min(y + 12, vh - h - 8);
+  el.style.left = l + 'px'; el.style.top = t + 'px';
+}
+/* a column's menu sits beside it, so the lit mark stays in view; where the sides have no room it goes under the column */
+function placeBeside(el, r) {
+  el.hidden = false;
+  const w = el.offsetWidth, h = el.offsetHeight;
+  let l = r.right + 8, t = Math.min(Math.max(8, r.top + 8), innerHeight - h - 8);
+  if (l + w > innerWidth - 8) l = r.left - w - 8;
+  if (l < 8) { l = Math.min(Math.max(8, r.left + r.width / 2 - w / 2), innerWidth - w - 8); t = r.bottom + 8; if (t + h > innerHeight - 8) t = Math.max(8, r.top - h - 8); }
   el.style.left = l + 'px'; el.style.top = t + 'px';
 }
 function mdesc(el) { return { card: el.dataset.card, col: el.dataset.col, v: el.dataset.v, l: el.dataset.l, n: el.dataset.n }; }
@@ -693,7 +708,7 @@ function showTip(m, x, y, extra) {
 }
 const hideTip = () => { tip.hidden = true; };
 
-function openMenu(m, x, y, restore) {
+function openMenu(m, x, y, restore, rect) {
   const acts = menuActions(m);
   if (!acts.length) return;
   hideTip();
@@ -705,8 +720,8 @@ function openMenu(m, x, y, restore) {
   }).join('');
   const unit = c.unit ? ' ' + c.unit : (c.measure === 'الطلبات' ? ' طلباً' : c.measure === 'الوحدات' ? ' وحدة' : '');
   dmenu.innerHTML = `<div class="dm-h"><span class="dm-l">${esc(m.l)}</span><span class="dm-v"><span class="num">${esc(m.n)}</span>${unit}</span></div><div role="menu" aria-label="إجراءات «${esc(m.l)}»">${items}</div>`;
-  menuState = { m, restore }; menuAt = Date.now();
-  placeFloating(dmenu, x, y, 'below');
+  menuState = { m, restore }; menuAt = lastPointer === 'touch' ? Date.now() : 0;
+  if (rect) placeBeside(dmenu, rect); else placeFloating(dmenu, x, y, 'below');
   dmenu.querySelector('.dm-i').focus({ preventScroll: true });
   if (restore && restore.setAttribute) restore.setAttribute('aria-expanded', 'true');
 }
@@ -725,7 +740,7 @@ function simpleMenu(items, x, y, restore) {
 }
 dmenu.addEventListener('click', (e) => {
   const b = e.target.closest('.dm-i'); if (!b) return;
-  if (Date.now() - menuAt < 350) return; /* the click a tap sends after pointerup lands on the menu that just opened */
+  if (menuAt && Date.now() - menuAt < 350) return; /* the click a tap sends after pointerup lands on the menu that just opened */
   const st = menuState; closeMenu(false);
   if (st.simple) { st.simple[+b.dataset.simple].run(); return; }
   const m = st.m;
@@ -745,7 +760,7 @@ dmenu.addEventListener('keydown', (e) => {
 });
 
 /* a click: one action runs at once, two open the menu, touch always opens it */
-function activate(m, x, y, restore) {
+function activate(m, x, y, restore, rect) {
   const acts = menuActions(m);
   if (!acts.length) return;
   if (acts.length === 1 && S.input !== 'touch') {
@@ -755,7 +770,7 @@ function activate(m, x, y, restore) {
     else openRows(m.card, m.v);
     return;
   }
-  openMenu(m, x, y, restore);
+  openMenu(m, x, y, restore, rect);
 }
 let touchAt = 0;
 document.addEventListener('pointerup', (e) => { if (e.pointerType === 'touch') touchAt = Date.now(); }, true);
@@ -788,8 +803,7 @@ function onBoardEvents(board) {
     if (el) {
       const r = el.getBoundingClientRect(); const kb = !e.detail;
       let x = kb ? r.left + r.width / 2 : e.clientX, y = kb ? r.bottom - 4 : e.clientY;
-      if (el.matches('.vc-slot')) { const bar = el.querySelector('.vc-bar').getBoundingClientRect(); x = bar.left + bar.width / 2; y = Math.max(bar.top, r.top + 24); }
-      lastMark = el; activate(mdesc(el), x, y, el); return;
+      lastMark = el; activate(mdesc(el), x, y, el, el.matches('.vc-slot') ? r : null); return;
     }
     const rf = e.target.closest('[data-refresh]');
     if (rf) { const id = rf.dataset.refresh; running.add(id); redrawCell(id); setTimeout(() => { running.delete(id); redrawCell(id); }, 700); return; }
@@ -1097,7 +1111,7 @@ if (open && S.view === 'board') {
     setTimeout(() => {
       const r = el.getBoundingClientRect();
       if (card === 'line') { const i = Math.max(0, CUR.findIndex((_, k) => dayIso(k) === v)); const x = r.left + r.width * i / 29; el.dataset.i = i; const m = { card: 'line', col: 'day', v: dayIso(i), l: dayLabel(i), n: fmt(LINE.cur[i]) }; el.classList.add('on'); $('lcCross').style.insetInlineStart = (i / 29 * 100) + '%'; const d = $('lcDot'); d.style.insetInlineStart = (i / 29 * 100) + '%'; d.style.insetBlockStart = (LINE.yy(LINE.cur[i]) / 2) + '%'; openMenu(m, x, r.top + 24, el); }
-      else { const bar = el.querySelector('.vc-bar'); const br = (bar || el).getBoundingClientRect(); openMenu(mdesc(el), br.left + br.width / 2, Math.max(br.top, r.top + 24), el); }
+      else { openMenu(mdesc(el), r.left + r.width / 2, r.bottom, el, el.matches('.vc-slot') ? r : null); }
     }, 200);
   });
 }
