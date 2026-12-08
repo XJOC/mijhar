@@ -365,5 +365,17 @@
   "editor.lines.two": "سطران",
   "editor.lines.few": "{count} أسطر",
   "editor.lines.many": "{count} سطراً",
-  "editor.lines.other": "{count} سطر"
+  "editor.lines.other": "{count} سطر",
+  "tabs.list_label": "تبويبات اللوحة",
+  "tabs.all": "كل التبويبات",
+  "tabs.refresh": "تحديث بطاقات هذا التبويب",
+  "tabs.missing_notice": "التبويب في الرابط لم يعد في هذه اللوحة، فعُرض التبويب الأول.",
+  "tabs.dismiss": "إخفاء التنبيه",
+  "tabs.empty_title": "لا بطاقات في هذا التبويب بعد",
+  "tabs.empty_admin": "أضف إليه بطاقة استعلام أو نصاً أو عنواناً من محرر اللوحة، أو انقل إليه بطاقات من تبويب آخر.",
+  "tabs.empty_viewer": "لم يضف مدير اللوحة بطاقات إلى هذا التبويب بعد. البطاقات في التبويبات الأخرى.",
+  "tabs.add_to": "إضافة إلى «{name}»",
+  "tabs.link_copied": "نُسخ الرابط: يفتح «{name}» بالفلاتر نفسها",
+  "text_card.label": "ملاحظة",
+  "text_card.edit": "تعديل النص"
 }

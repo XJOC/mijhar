@@ -1,13 +1,14 @@
 import type { ReactNode } from 'react';
 
-import type { QueryResult, Widget } from '../../api/types';
+import type { QueryResult } from '../../api/types';
 import { DataTable } from '../../components/DataTable';
+import type { QueryWidget } from './cardKind';
 import { KpiCard } from './charts/KpiCard';
 import { ResultChart } from './charts/ResultChart';
 
 interface WidgetBodyProps {
   /** What the drawing reads; the editor's preview passes its unsaved card. */
-  widget: Pick<Widget, 'title' | 'chart_type' | 'visual_config' | 'height'>;
+  widget: Pick<QueryWidget, 'title' | 'chart_type' | 'visual_config' | 'height'>;
   result: QueryResult;
   /** When the result arrived, for a bar list's footer. */
   stamp?: ReactNode;

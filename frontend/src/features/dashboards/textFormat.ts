@@ -145,8 +145,8 @@ function paragraphOf(lines: string[]): Block {
 export function parseRichText(source: string): Block[] {
   const blocks: Block[] = [];
   let paragraph: string[] = [];
-  // The list that the previous line belongs to, so the next item joins it.
-  let openList: Extract<Block, { type: 'list' }> | null = null;
+  // Whether the previous line was a list item, so the next item joins its list.
+  let afterItem = false;
   const closeParagraph = () => {
     if (paragraph.length > 0) {
       blocks.push(paragraphOf(paragraph));
@@ -156,14 +156,16 @@ export function parseRichText(source: string): Block[] {
   for (const line of source.split(/\r?\n/).map(classify)) {
     if (line.kind === 'item') {
       closeParagraph();
-      if (openList?.ordered !== line.ordered) {
-        openList = { type: 'list', ordered: line.ordered, items: [] };
-        blocks.push(openList);
+      const last = blocks.at(-1);
+      if (afterItem && last?.type === 'list' && last.ordered === line.ordered) {
+        last.items.push(parseInline(line.text));
+      } else {
+        blocks.push({ type: 'list', ordered: line.ordered, items: [parseInline(line.text)] });
       }
-      openList.items.push(parseInline(line.text));
+      afterItem = true;
       continue;
     }
-    openList = null;
+    afterItem = false;
     if (line.kind === 'text') {
       paragraph.push(line.text);
       continue;

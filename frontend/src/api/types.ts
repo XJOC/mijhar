@@ -59,6 +59,9 @@ export interface VisualConfig {
 /** Matches `ChartType` in bi-store and the `widgets.chart_type` CHECK. */
 export type ChartType = 'kpi' | 'line' | 'bar' | 'area' | 'pie' | 'table';
 
+/** The two card kinds that hold text and never run a query (PROJECT_PLAN.md section 6, `004_tabs_cards.sql`). */
+export type TextCardType = 'text' | 'heading';
+
 export type Role = Me['role'];
 
 /** GET /admin/users, ordered by email. */
@@ -175,9 +178,13 @@ export interface DashboardFilter {
 export interface Widget {
   id: number;
   dashboard_id: number;
+  /** The tab it sits in; null on a dashboard without tabs. */
+  tab_id: number | null;
   title: string;
-  chart_type: ChartType;
+  chart_type: ChartType | TextCardType;
   sql_query?: string;
+  /** The text of a `text` or `heading` card, and null for every other card. Viewers get it too. */
+  body: string | null;
   visual_config: VisualConfig;
   position: number;
   width: number;
@@ -200,8 +207,17 @@ export interface Dashboard {
   filters: DashboardFilter[];
 }
 
-/** GET /dashboards/:id: the dashboard and its widgets ordered by position. */
+/** One tab of a dashboard. Filters belong to the whole dashboard, never to a tab. */
+export interface Tab {
+  id: number;
+  name: string;
+  position: number;
+}
+
+/** GET /dashboards/:id: the dashboard, its tabs, and its widgets ordered by position. */
 export interface DashboardView extends Dashboard {
+  /** Ordered by position, then id; empty for a dashboard without tabs. */
+  tabs: Tab[];
   widgets: Widget[];
 }
 
