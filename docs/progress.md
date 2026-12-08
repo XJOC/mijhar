@@ -114,10 +114,19 @@
 | v2 | [`design-charts`](tracks/design-charts.md) | تصميم: أنواع الرسم الجديدة (مقارنة، وأعمدة أفقية، ومركّب، وقمع، وعدّاد وتقدم) | تصميم v2، مدموج |
 | v2 | [`design-filter-values`](tracks/design-filter-values.md) | تصميم: قائمة قيم الفلتر من القاعدة | تصميم v2، مدموج |
 | v2 | [`design-builder`](tracks/design-builder.md) | تصميم: منشئ الأسئلة بلا كتابة SQL (الخطة 2.15) | تصميم v2، مدموج |
+| v2 | [`design-drill`](tracks/design-drill.md) | تصميم: النقر على الرسم يفلتر اللوحة أو يفتح الصفوف | تصميم v2، قيد العمل |
+| v2 | [`design-alerts`](tracks/design-alerts.md) | تصميم: تنبيه بالبريد حين يتجاوز رقم حداً | تصميم v2، قيد العمل |
+| v2 | [`design-share`](tracks/design-share.md) | تصميم: تصدير Excel وPDF، ورابط مشاركة عام للوحة | تصميم v2، قيد العمل |
 | v2 | [`parity-census`](tracks/parity-census.md) | قياس: التصدير وأداة القياس يعدّان أسئلة الواجهة وأنواع الرسم والتبويبات والفلاتر قبل بناء المطابقة | v2، مدموج |
 | v2 | [`store-tabs`](tracks/store-tabs.md) | تبويبات اللوحة وبطاقات النص والعناوين وأنواع الرسم الجديدة: المخزن والخادم | v2، مدموج |
 | v2 | [`web-tabs`](tracks/web-tabs.md) | تبويبات اللوحة وبطاقات النص والعناوين في الواجهة | v2، مدموج |
 | v2 | [`web-chart-types`](tracks/web-chart-types.md) | خمسة أنواع رسم جديدة والمؤشر مع المقارنة | v2، مدموج |
 | v2 | [`server-filter-values`](tracks/server-filter-values.md) | قائمة قيم الفلتر من القاعدة: الخادم | v2، مدموج |
 | v2 | [`web-filter-values`](tracks/web-filter-values.md) | قائمة قيم الفلتر من القاعدة: الواجهة | v2، مدموج |
+| v2 | [`server-fixes`](tracks/server-fixes.md) | إصلاحات الخادم بعد بناء التبويبات وقيم الفلتر | v2، مدموج |
+| v2 | [`web-auto-axes`](tracks/web-auto-axes.md) | محاور الرسم الفارغة تُختار تلقائياً من أعمدة النتيجة | v2، مدموج |
+| v2 | [`web-leftovers`](tracks/web-leftovers.md) | تتمات الواجهة: منضدة قيم الفلتر، وتسمية القيمة المختارة، وهيكل تحميل التبويبات | v2، مدموج |
+| v2 | [`import-parity`](tracks/import-parity.md) | أداة النقل تنقل التبويبات وبطاقات النص وأنواع الرسم الجديدة ومصادر قيم الفلتر | v2، مدموج |
+| v2 | [`import-mbql`](tracks/import-mbql.md) | أداة النقل تترجم أسئلة Metabase المبنية بالواجهة إلى SQL | v2، مدموج |
+| v2 | [`import-mbql-joins`](tracks/import-mbql-joins.md) | تكملة الترجمة: حالات الربط التي ظهرت في التصدير الحقيقي | v2، يعمل |
 
