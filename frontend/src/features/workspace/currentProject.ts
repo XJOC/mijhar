@@ -1,3 +1,5 @@
+import { matchPath } from 'react-router';
+
 import type { WorkspaceProject } from '../../api/types';
 
 const STORAGE_KEY = 'mijhar.project';
@@ -6,6 +8,18 @@ const STORAGE_KEY = 'mijhar.project';
 export interface RoutePlace {
   dashboardId: number | null;
   projectId: number | null;
+}
+
+function positiveId(raw: string | undefined): number | null {
+  const id = Number(raw);
+  return raw !== undefined && Number.isSafeInteger(id) && id > 0 ? id : null;
+}
+
+export function routePlace(pathname: string): RoutePlace {
+  return {
+    dashboardId: positiveId(matchPath('/dashboards/:id', pathname)?.params.id),
+    projectId: positiveId(matchPath('/projects/:id/*', pathname)?.params.id),
+  };
 }
 
 /** The project holding a dashboard, with the folder it sits in. */
