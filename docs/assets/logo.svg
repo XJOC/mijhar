@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120">
+  <!-- The app's BrandGlyph, enlarged for the README. The lens dot breathes and
+       a ring scans outward; both stop when the viewer asks for reduced motion. -->
+  <style>
+    .dot { transform-origin: 52px 52px; animation: breathe 2.4s ease-in-out infinite; }
+    .scan { transform-origin: 52px 52px; animation: scan 2.4s ease-out infinite; }
+    @keyframes breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.35); } }
+    @keyframes scan { 0% { transform: scale(0.3); opacity: 0.9; } 100% { transform: scale(1); opacity: 0; } }
+    @media (prefers-reduced-motion: reduce) { .dot, .scan { animation: none; } .scan { opacity: 0; } }
+  </style>
+  <rect width="120" height="120" rx="26" fill="#16191e" />
+  <circle class="scan" cx="52" cy="52" r="30" fill="none" stroke="#4cb5d5" stroke-width="2" />
+  <circle cx="52" cy="52" r="32" fill="none" stroke="#e8eaed" stroke-width="10" />
+  <circle class="dot" cx="52" cy="52" r="10" fill="#4cb5d5" />
+  <path d="M77 77 103 103" stroke="#e8eaed" stroke-width="10" stroke-linecap="round" />
+</svg>
