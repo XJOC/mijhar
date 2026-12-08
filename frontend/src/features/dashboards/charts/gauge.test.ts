@@ -93,9 +93,17 @@ test('boundaries that are not strictly inside the range, in order, ask for order
   expect(computeGauge(rows, { x: null, y: ['score'], money: [] })).toEqual(problem);
 });
 
-test('a column the result does not have is named; no value column asks for one; an empty result is empty', () => {
+test('a value column left empty is the first numeric column, and a saved one stays', () => {
+  const saved = computeGauge(result(['score'], [[84]]), visual);
+  expect(saved.ok).toBe(true);
+  expect(computeGauge(result(['score'], [[84]]), { ...visual, y: [] })).toEqual(saved);
+  expect(computeGauge(result(['name', 'score', 'other'], [['a', 84, 1]]), { ...visual, y: [] })).toEqual(saved);
+  expect(computeGauge(result(['score', 'other'], [[84, 1]]), { ...visual, y: ['other'] })).toMatchObject({ ok: true, gauge: { valueNumber: 1 } });
+});
+
+test('a column the result does not have is named; no numeric column asks for one; an empty result is empty', () => {
   expect(computeGauge(result(['other'], [[1]]), visual)).toEqual({ ok: false, problem: { kind: 'missing_column', column: 'score' } });
-  expect(computeGauge(result(['score'], [[1]]), { ...visual, y: [] })).toEqual({ ok: false, problem: { kind: 'no_value' } });
+  expect(computeGauge(result(['score'], [['high']]), { ...visual, y: [] })).toEqual({ ok: false, problem: { kind: 'no_value' } });
   expect(computeGauge(result(['score'], []), visual)).toEqual({ ok: false, problem: { kind: 'empty' } });
 });
 

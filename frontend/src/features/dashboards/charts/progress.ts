@@ -1,4 +1,5 @@
 import type { Cell, QueryResult, VisualConfig } from '../../../api/types';
+import { resolveAxes } from './axes';
 import { columnDecimals, toNumber } from './format';
 import type { ChangeTone } from './kpi';
 import type { ChartProblem } from './problem';
@@ -33,7 +34,7 @@ type Located = { ok: true; valueColumn: string; goalColumn: string | null; goalT
 
 /** The columns the card reads, checked against the result, and the goal as the settings give it. */
 function locate(result: QueryResult, visual: VisualConfig): Located {
-  const [valueColumn] = visual.y;
+  const [valueColumn] = resolveAxes(result, 'progress', visual).y;
   if (valueColumn === undefined) {
     return { ok: false, problem: { kind: 'no_value' } };
   }
