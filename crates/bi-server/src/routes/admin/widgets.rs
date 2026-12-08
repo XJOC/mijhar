@@ -6,30 +6,23 @@ use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
 use bi_store::StoreError;
-use bi_store::json_fields::{Goal, Range, VisualConfig};
+use bi_store::json_fields::VisualConfig;
 use bi_store::models::{ChartType, Widget};
 use bi_store::repos::projects;
 use bi_store::repos::widgets::{self, WidgetInput};
+use bi_store::widget_rules::{content_fits, visual_config_fits};
 use serde::{Deserialize, Serialize};
 
 use crate::auth::AdminUser;
 use crate::error::AppError;
 use crate::routes::admin::tabs as tabs_route;
-use crate::routes::input::{Decimal, JsonBody, PathParams, not_blank, require};
+use crate::routes::input::{JsonBody, PathParams, require};
 use crate::state::AppState;
 
 /// The grid has four columns and rows of one fixed height; a widget spans one
 /// to three of those rows (section 9 of the plan).
 const WIDTHS: std::ops::RangeInclusive<i64> = 1..=4;
 const HEIGHTS: std::ops::RangeInclusive<i64> = 1..=3;
-
-/// Lengths of a text card's and a heading's `body`, in characters, as the
-/// schema's `CHECK` counts them.
-const TEXT_CHARS: std::ops::RangeInclusive<usize> = 1..=5000;
-const HEADING_CHARS: std::ops::RangeInclusive<usize> = 1..=120;
-/// A heading spans the whole grid and one row.
-const HEADING_WIDTH: i64 = 4;
-const HEADING_HEIGHT: i64 = 1;
 
 #[derive(Debug, Serialize)]
 pub struct WidgetBody {
@@ -114,14 +107,7 @@ pub struct WidgetUpdate {
 
 impl WidgetUpdate {
     fn validate(self) -> Result<WidgetInput, AppError> {
-        require(
-            WIDTHS.contains(&self.width)
-                && HEIGHTS.contains(&self.height)
-                && money_is_valid(&self.visual_config.money)
-                && settings_fit(self.chart_type, &self.visual_config)
-                && self.content_is_valid(),
-        )?;
-        Ok(WidgetInput {
+        let input = WidgetInput {
             title: self.title,
             chart_type: self.chart_type,
             sql_query: self.sql_query,
@@ -132,89 +118,15 @@ impl WidgetUpdate {
             project_id: self.project_id,
             tab_id: self.tab_id,
             body: self.body,
-        })
-    }
-
-    /// What the type says the card carries: a chart has a title and SQL and
-    /// no body, a text card or heading has a body and nothing else.
-    fn content_is_valid(&self) -> bool {
-        if !self.chart_type.is_text() {
-            return not_blank(&self.title) && not_blank(&self.sql_query) && self.body.is_none();
-        }
-        let Some(body) = self.body.as_deref() else {
-            return false;
         };
-        let chars = body.chars().count();
-        let shape_fits = match self.chart_type {
-            ChartType::Heading => {
-                HEADING_CHARS.contains(&chars)
-                    && !body.contains('\n')
-                    && self.width == HEADING_WIDTH
-                    && self.height == HEADING_HEIGHT
-            }
-            _ => TEXT_CHARS.contains(&chars),
-        };
-        shape_fits
-            && self.title.is_empty()
-            && self.sql_query.is_empty()
-            && self.project_id.is_none()
-            && self.visual_config == VisualConfig::default()
+        require(
+            WIDTHS.contains(&input.width)
+                && HEIGHTS.contains(&input.height)
+                && visual_config_fits(input.chart_type, &input.visual_config)
+                && content_fits(&input),
+        )?;
+        Ok(input)
     }
-}
-
-/// Each amount column is named once, so the editor's list and the board agree.
-fn money_is_valid(columns: &[String]) -> bool {
-    let mut seen = std::collections::HashSet::with_capacity(columns.len());
-    columns
-        .iter()
-        .all(|name| not_blank(name) && seen.insert(name.as_str()))
-}
-
-/// The settings only some chart types read: each is accepted in its own
-/// types and refused in the others, and a type that needs one requires it.
-fn settings_fit(chart_type: ChartType, config: &VisualConfig) -> bool {
-    use ChartType::{Combo, Gauge, Kpi, Progress};
-    let lines_fit = |lines: &Vec<String>| lines_are_valid(lines, &config.y);
-    (config.kpi_mode.is_none() || chart_type == Kpi)
-        && (config.better.is_none() || matches!(chart_type, Kpi | Progress | Gauge))
-        && (config.second_axis.is_none() || chart_type == Combo)
-        && setting_fits(chart_type == Progress, config.goal.as_ref(), goal_is_valid)
-        && setting_fits(chart_type == Gauge, config.range.as_ref(), range_is_valid)
-        && setting_fits(chart_type == Combo, config.lines.as_ref(), lines_fit)
-}
-
-/// A setting its type needs is there and valid; one its type does not read is absent.
-fn setting_fits<T>(needed: bool, value: Option<&T>, valid: impl Fn(&T) -> bool) -> bool {
-    value.map_or(!needed, |value| needed && valid(value))
-}
-
-fn goal_is_valid(goal: &Goal) -> bool {
-    match goal {
-        Goal::Value { value } => Decimal::parse(value).is_some_and(|goal| goal.is_positive()),
-        Goal::Column { column } => not_blank(column),
-    }
-}
-
-/// Two cuts, and the four numbers rise strictly from `min` to `max`.
-fn range_is_valid(range: &Range) -> bool {
-    let [low, high] = range.cuts.as_slice() else {
-        return false;
-    };
-    let numbers: Option<Vec<Decimal>> = [&range.min, low, high, &range.max]
-        .into_iter()
-        .map(|text| Decimal::parse(text))
-        .collect();
-    numbers.is_some_and(|numbers| numbers.is_sorted_by(|a, b| a < b))
-}
-
-/// Some of the `y` columns, each once, but not every one of them.
-fn lines_are_valid(lines: &[String], y: &[String]) -> bool {
-    let distinct: std::collections::HashSet<&str> = lines.iter().map(String::as_str).collect();
-    let in_y = |name: &&str| y.iter().any(|column| column == name);
-    distinct.len() == lines.len()
-        && !lines.is_empty()
-        && distinct.iter().all(in_y)
-        && y.iter().any(|column| !distinct.contains(column.as_str()))
 }
 
 /// A project that does not exist is a bad value in the body, not a missing

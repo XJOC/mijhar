@@ -198,8 +198,9 @@ async fn a_dry_run_writes_nothing_and_reports_everything() {
         "«Cleanup» في لوحة «Sales»: رفضها فحص SQL برمز sql_not_select",
         "«Stock levels» في لوحة «Warehouse»: قاعدتها في Metabase رقم 9",
         "* بطاقة رقم 6 «Scratch query»: ليست في أي لوحة",
-        "«Status funnel» صارت جدولاً، ونوعها في Metabase هو funnel",
-        "البطاقات: 4، والفلاتر: 3\n  * بطاقات بلا سؤال (نص أو عنوان أو رابط) لم تُنقل: 1",
+        "«Status funnel» صارت جدولاً، ونوعها في Metabase هو sankey",
+        "* بطاقة بلا سؤال لم تُنقل: نوع غير معروف",
+        "* الفلتر «Status» له قيمة افتراضية في Metabase، ولا تُنقل",
         "فلاتر Metabase غير مربوطة بمتغير SQL ولم تُنقل: Region",
         "لا يملؤها فلتر في Metabase: min",
     ] {
@@ -313,15 +314,18 @@ async fn cards_without_a_question_are_left_out_and_counted() {
     // keys, or `null`. A question's embedded card may lack fields; its card
     // then comes from cards.json.
     let notes = r#"{"id": 4, "name": "Notes", "collection_id": 5, "dashcards": [
-        {"card_id": null, "card": {}, "row": 0, "col": 0, "size_x": 24, "size_y": 1},
+        {"card_id": null, "card": {}, "row": 0, "col": 0, "size_x": 24, "size_y": 1,
+         "visualization_settings": {"virtual_card": {"display": "iframe"}}},
         {"card_id": 2, "card": {"name": "Order count"},
          "row": 1, "col": 6, "size_x": 6, "size_y": 4},
-        {"card_id": null, "card": null, "row": 1, "col": 0, "size_x": 6, "size_y": 2}]}"#;
+        {"card_id": null, "card": null, "row": 1, "col": 0, "size_x": 6, "size_y": 2,
+         "visualization_settings": {"virtual_card": {"display": "link"}}}]}"#;
     std::fs::write(export.join("dashboards/4.json"), notes).unwrap();
 
     let text = stdout(import_from(&export, &db, &["--apply"])).unwrap();
     let line = "«Notes» (رقم 4) إلى المشروع shop، المجلد «Sales». البطاقات: 1، والفلاتر: 1\n  \
-                * بطاقات بلا سؤال (نص أو عنوان أو رابط) لم تُنقل: 2\n";
+                * بطاقة بلا سؤال لم تُنقل: iframe\n  \
+                * بطاقة بلا سؤال لم تُنقل: رابط\n";
     assert!(text.contains(line), "{text}");
     let notes = dashboard_id(&pool, project.id, "Notes").await.unwrap();
     let widget_list = widgets::list(&pool, notes).await.unwrap();

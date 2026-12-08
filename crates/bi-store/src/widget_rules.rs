@@ -1,0 +1,121 @@
+//! What a card must meet before it is saved. The admin routes and the
+//! Metabase import both ask here, so the two cannot drift apart.
+
+use std::collections::HashSet;
+use std::ops::RangeInclusive;
+
+use crate::decimal::Decimal;
+use crate::json_fields::{Goal, Range, VisualConfig};
+use crate::models::ChartType;
+use crate::repos::widgets::WidgetInput;
+
+/// Lengths of a text card's and a heading's `body`, in characters, as the
+/// schema's `CHECK` counts them.
+const TEXT_CHARS: RangeInclusive<usize> = 1..=5000;
+const HEADING_CHARS: RangeInclusive<usize> = 1..=120;
+/// A heading spans the whole grid and one row.
+const HEADING_WIDTH: i64 = 4;
+const HEADING_HEIGHT: i64 = 1;
+
+/// True when `text` has at least one character that is not whitespace.
+pub fn not_blank(text: &str) -> bool {
+    !text.trim().is_empty()
+}
+
+/// The `visual_config` of a card of this type: amount columns named once
+/// each, and the settings only some types read accepted in their own types,
+/// refused in the others, and present where the type needs them.
+pub fn visual_config_fits(chart_type: ChartType, config: &VisualConfig) -> bool {
+    money_is_valid(&config.money) && settings_fit(chart_type, config)
+}
+
+/// What the type says the card carries: a chart has a title and SQL and no
+/// body, a text card or heading has a body and nothing else.
+pub fn content_fits(input: &WidgetInput) -> bool {
+    if !input.chart_type.is_text() {
+        return not_blank(&input.title) && not_blank(&input.sql_query) && input.body.is_none();
+    }
+    let Some(body) = input.body.as_deref() else {
+        return false;
+    };
+    let chars = body.chars().count();
+    let shape_fits = match input.chart_type {
+        ChartType::Heading => {
+            HEADING_CHARS.contains(&chars)
+                && !body.contains('\n')
+                && input.width == HEADING_WIDTH
+                && input.height == HEADING_HEIGHT
+        }
+        _ => TEXT_CHARS.contains(&chars),
+    };
+    shape_fits
+        && input.title.is_empty()
+        && input.sql_query.is_empty()
+        && input.project_id.is_none()
+        && input.visual_config == VisualConfig::default()
+}
+
+/// Each amount column is named once, so the editor's list and the board agree.
+fn money_is_valid(columns: &[String]) -> bool {
+    let mut seen = HashSet::with_capacity(columns.len());
+    columns
+        .iter()
+        .all(|name| not_blank(name) && seen.insert(name.as_str()))
+}
+
+fn settings_fit(chart_type: ChartType, config: &VisualConfig) -> bool {
+    use ChartType::{Combo, Gauge, Kpi, Progress};
+    let lines_fit = |lines: &Vec<String>| lines_are_valid(lines, &config.y);
+    (config.kpi_mode.is_none() || chart_type == Kpi)
+        && (config.better.is_none() || matches!(chart_type, Kpi | Progress | Gauge))
+        && (config.second_axis.is_none() || chart_type == Combo)
+        && setting_fits(chart_type == Progress, config.goal.as_ref(), goal_is_valid)
+        && setting_fits(chart_type == Gauge, config.range.as_ref(), range_is_valid)
+        && setting_fits(chart_type == Combo, config.lines.as_ref(), lines_fit)
+}
+
+/// A setting its type needs is there and valid; one its type does not read is absent.
+fn setting_fits<T>(needed: bool, value: Option<&T>, valid: impl Fn(&T) -> bool) -> bool {
+    value.map_or(!needed, |value| needed && valid(value))
+}
+
+fn goal_is_valid(goal: &Goal) -> bool {
+    match goal {
+        Goal::Value { value } => Decimal::parse(value).is_some_and(|goal| goal.is_positive()),
+        Goal::Column { column } => not_blank(column),
+    }
+}
+
+/// Two cuts, and the four numbers rise strictly from `min` to `max`.
+fn range_is_valid(range: &Range) -> bool {
+    let [low, high] = range.cuts.as_slice() else {
+        return false;
+    };
+    let numbers: Option<Vec<Decimal>> = [&range.min, low, high, &range.max]
+        .into_iter()
+        .map(|text| Decimal::parse(text))
+        .collect();
+    numbers.is_some_and(|numbers| numbers.is_sorted_by(|a, b| a < b))
+}
+
+/// Some of the `y` columns, each once, but not every one of them.
+fn lines_are_valid(lines: &[String], y: &[String]) -> bool {
+    let distinct: HashSet<&str> = lines.iter().map(String::as_str).collect();
+    let in_y = |name: &&str| y.iter().any(|column| column == name);
+    distinct.len() == lines.len()
+        && !lines.is_empty()
+        && distinct.iter().all(in_y)
+        && y.iter().any(|column| !distinct.contains(column.as_str()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn blank_means_only_whitespace() {
+        assert!(!not_blank(""));
+        assert!(!not_blank("  \t\n"));
+        assert!(not_blank(" a "));
+    }
+}

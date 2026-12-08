@@ -4,7 +4,8 @@
 use bi_store::json_fields::DashboardFilter;
 
 use crate::classify::NativeCard;
-use crate::export::{DashCard, Dashboard};
+use crate::export::{DashCard, Dashboard, Parameter};
+use crate::filter_values::{self, Source, ValueNotes};
 
 /// A dashboard's filters with what did not carry over cleanly.
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -19,6 +20,7 @@ pub(crate) struct Filters {
     pub(crate) conflicts: Vec<String>,
     /// Metabase filters linked to no SQL variable of a moved card.
     pub(crate) dropped: Vec<String>,
+    pub(crate) values: ValueNotes,
 }
 
 /// One filter per SQL variable name, labelled with the Metabase filter that
@@ -27,14 +29,20 @@ pub(crate) struct Filters {
 pub(crate) fn filters(dashboard: &Dashboard, cards: &[(&DashCard, NativeCard<'_>)]) -> Filters {
     let mut out = Filters::default();
     let mut used_parameters = Vec::new();
+    // Beside `out.filters`: the Metabase filter that fills each one, and
+    // what it is bound to across the cards.
+    let mut linked: Vec<Option<&Parameter>> = Vec::new();
+    let mut sources: Vec<Source> = Vec::new();
     for (dashcard, native) in cards {
+        let project_id = native.target.project_id;
         for variable in &native.variables {
             let parameter = dashcard
                 .parameter_mappings
                 .iter()
                 .filter(|m| m.tag() == Some(variable.tag.as_str()))
                 .find_map(|m| dashboard.parameters.iter().find(|p| p.id == m.parameter_id));
-            if let Some(existing) = out.filters.iter().find(|f| f.name == variable.name) {
+            if let Some(at) = out.filters.iter().position(|f| f.name == variable.name) {
+                let existing = &out.filters[at];
                 let clash =
                     (existing.kind, existing.multiple) != (variable.kind, variable.multiple);
                 if clash && !out.conflicts.contains(&variable.name) {
@@ -42,7 +50,9 @@ pub(crate) fn filters(dashboard: &Dashboard, cards: &[(&DashCard, NativeCard<'_>
                 }
                 if let Some(p) = parameter {
                     used_parameters.push(p.id.as_str());
+                    linked[at] = linked[at].or(Some(p));
                 }
+                sources[at].see(project_id, variable.column.as_ref());
                 continue;
             }
             let label = match parameter {
@@ -64,6 +74,28 @@ pub(crate) fn filters(dashboard: &Dashboard, cards: &[(&DashCard, NativeCard<'_>
                 allowed_values: Vec::new(),
                 values_query: None,
             });
+            linked.push(parameter);
+            let mut source = Source::default();
+            source.see(project_id, variable.column.as_ref());
+            sources.push(source);
+        }
+    }
+    finish(dashboard, &mut out, &linked, &sources, &used_parameters);
+    out
+}
+
+/// What each Metabase filter says about its values, and the filters no
+/// moved card uses.
+fn finish(
+    dashboard: &Dashboard,
+    out: &mut Filters,
+    linked: &[Option<&Parameter>],
+    sources: &[Source],
+    used_parameters: &[&str],
+) {
+    for ((filter, parameter), source) in out.filters.iter_mut().zip(linked).zip(sources) {
+        if let Some(parameter) = parameter {
+            filter_values::apply(filter, parameter, source, &mut out.values);
         }
     }
     out.dropped = dashboard
@@ -72,7 +104,6 @@ pub(crate) fn filters(dashboard: &Dashboard, cards: &[(&DashCard, NativeCard<'_>
         .filter(|p| !used_parameters.contains(&p.id.as_str()))
         .map(|p| p.name.clone().unwrap_or_else(|| p.id.clone()))
         .collect();
-    out
 }
 
 #[cfg(test)]

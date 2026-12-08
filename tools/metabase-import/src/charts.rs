@@ -1,0 +1,427 @@
+//! The chart a Metabase card becomes: its type and the settings it reads.
+//! Whatever the plan's `visual_config` check refuses turns the card into a
+//! `kpi`, so the import never writes a card the admin routes would refuse.
+
+use bi_store::json_fields::{Better, Goal, KpiMode, Range, VisualConfig};
+use bi_store::models::ChartType;
+use bi_store::widget_rules::visual_config_fits;
+use serde_json::Value;
+
+use crate::convert;
+use crate::export::{self, Card, VisualizationSettings};
+
+/// Why a card is not the chart its display names.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Change {
+    /// The display has no mijhar chart.
+    Table,
+    /// The display has one, but its settings do not pass the check.
+    Kpi,
+}
+
+/// A Metabase setting that has no mijhar counterpart and is left out.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Ignored {
+    Stacking,
+    Comparison,
+}
+
+#[derive(Debug)]
+pub(crate) struct Chart {
+    pub(crate) chart_type: ChartType,
+    pub(crate) config: VisualConfig,
+    pub(crate) change: Option<Change>,
+    pub(crate) ignored: Vec<Ignored>,
+}
+
+/// The mijhar chart for a Metabase `display`, or `None` when there is no
+/// match and the card falls back to a table.
+fn chart_type(display: &str) -> Option<ChartType> {
+    match display {
+        "scalar" | "smartscalar" => Some(ChartType::Kpi),
+        "line" => Some(ChartType::Line),
+        "bar" => Some(ChartType::Bar),
+        "area" => Some(ChartType::Area),
+        "pie" => Some(ChartType::Pie),
+        "table" => Some(ChartType::Table),
+        "row" => Some(ChartType::Hbar),
+        "combo" => Some(ChartType::Combo),
+        "funnel" => Some(ChartType::Funnel),
+        "gauge" => Some(ChartType::Gauge),
+        "progress" => Some(ChartType::Progress),
+        _ => None,
+    }
+}
+
+pub(crate) fn chart(card: &Card) -> Chart {
+    let ignored = ignored(card);
+    let base = convert::visual_config(card);
+    let Some(chart_type) = chart_type(&card.display) else {
+        return Chart {
+            chart_type: ChartType::Table,
+            config: base,
+            change: Some(Change::Table),
+            ignored,
+        };
+    };
+    let config = settings(card, chart_type, base.clone());
+    if visual_config_fits(chart_type, &config) {
+        return Chart {
+            chart_type,
+            config,
+            change: None,
+            ignored,
+        };
+    }
+    Chart {
+        chart_type: ChartType::Kpi,
+        config: base,
+        change: Some(Change::Kpi),
+        ignored,
+    }
+}
+
+/// `base` (the axes every chart reads) plus the settings of its own type.
+fn settings(card: &Card, chart_type: ChartType, base: VisualConfig) -> VisualConfig {
+    let settings = &card.visualization_settings;
+    match chart_type {
+        ChartType::Combo => VisualConfig {
+            lines: Some(lines(settings, &base.y)),
+            second_axis: right_axis(settings).then_some(true),
+            ..base
+        },
+        ChartType::Funnel => VisualConfig {
+            x: export::columns(settings.funnel_dimension.as_ref())
+                .into_iter()
+                .next(),
+            y: export::columns(settings.funnel_metric.as_ref())
+                .into_iter()
+                .take(1)
+                .collect(),
+            ..base
+        },
+        ChartType::Gauge => VisualConfig {
+            range: range(settings.gauge_segments.as_ref()),
+            ..base
+        },
+        ChartType::Progress => VisualConfig {
+            goal: number(settings.progress_goal.as_ref()).map(|value| Goal::Value { value }),
+            ..base
+        },
+        ChartType::Kpi if card.display == "smartscalar" => VisualConfig {
+            kpi_mode: Some(KpiMode::Series),
+            better: (settings.scalar_switch == Some(Value::Bool(true))).then_some(Better::Down),
+            ..base
+        },
+        _ => base,
+    }
+}
+
+/// The `y` columns Metabase draws as a line or an area.
+fn lines(settings: &VisualizationSettings, y: &[String]) -> Vec<String> {
+    let series = |column: &str| settings.series_settings.as_ref()?.get(column);
+    y.iter()
+        .filter(|column| {
+            let display = series(column)
+                .and_then(|s| s.get("display"))
+                .and_then(Value::as_str);
+            matches!(display, Some("line" | "area"))
+        })
+        .cloned()
+        .collect()
+}
+
+fn right_axis(settings: &VisualizationSettings) -> bool {
+    let all = settings.series_settings.as_ref().and_then(Value::as_object);
+    all.is_some_and(|all| {
+        all.values()
+            .any(|series| series.get("axis").and_then(Value::as_str) == Some("right"))
+    })
+}
+
+/// The first and last segment give the ends, and the first and last inner
+/// boundary the two cuts. Fewer than three segments have no two cuts.
+fn range(segments: Option<&Value>) -> Option<Range> {
+    let segments = segments?.as_array()?;
+    if segments.len() < 3 {
+        return None;
+    }
+    let edge = |segment: Option<&Value>, key: &str| number(segment?.get(key));
+    Some(Range {
+        min: edge(segments.first(), "min")?,
+        max: edge(segments.last(), "max")?,
+        cuts: vec![
+            edge(segments.first(), "max")?,
+            edge(segments.get(segments.len() - 2), "max")?,
+        ],
+    })
+}
+
+/// A JSON number as the decimal text the settings hold. Anything else
+/// (a string, a boolean) is not a number Metabase wrote.
+fn number(value: Option<&Value>) -> Option<String> {
+    value?.as_number().map(ToString::to_string)
+}
+
+fn ignored(card: &Card) -> Vec<Ignored> {
+    let settings = &card.visualization_settings;
+    let mut out = Vec::new();
+    if settings
+        .stack_type
+        .as_ref()
+        .is_some_and(|kind| !kind.is_null())
+    {
+        out.push(Ignored::Stacking);
+    }
+    let others = settings
+        .scalar_comparisons
+        .as_ref()
+        .and_then(Value::as_array)
+        .is_some_and(|all| {
+            all.iter()
+                .any(|c| c.get("type").and_then(Value::as_str) != Some("previousPeriod"))
+        });
+    if card.display == "smartscalar" && others {
+        out.push(Ignored::Comparison);
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use bi_store::json_fields::{Better, Goal, KpiMode, Range};
+    use serde_json::{Value, json};
+
+    use super::*;
+
+    fn card(display: &str, settings: Value) -> Card {
+        serde_json::from_value(json!({
+            "id": 1, "name": "c", "display": display, "visualization_settings": settings
+        }))
+        .unwrap()
+    }
+
+    fn of(display: &str, settings: Value) -> Chart {
+        chart(&card(display, settings))
+    }
+
+    fn strings(items: &[&str]) -> Vec<String> {
+        items.iter().map(|item| (*item).to_owned()).collect()
+    }
+
+    fn segments(bounds: &[i64]) -> Value {
+        let pairs: Vec<Value> = bounds
+            .windows(2)
+            .map(|w| json!({"min": w[0], "max": w[1], "color": "#fff", "label": ""}))
+            .collect();
+        json!({"gauge.segments": pairs})
+    }
+
+    #[test]
+    fn every_display_the_contract_lists_has_its_chart() {
+        let cases = [
+            ("scalar", ChartType::Kpi),
+            ("line", ChartType::Line),
+            ("bar", ChartType::Bar),
+            ("area", ChartType::Area),
+            ("pie", ChartType::Pie),
+            ("table", ChartType::Table),
+            ("row", ChartType::Hbar),
+            ("smartscalar", ChartType::Kpi),
+        ];
+        for (display, expected) in cases {
+            assert_eq!(of(display, json!({})).chart_type, expected, "{display}");
+        }
+        let funnel = of("funnel", json!({}));
+        assert_eq!(
+            (funnel.chart_type, funnel.change),
+            (ChartType::Funnel, None)
+        );
+    }
+
+    #[test]
+    fn a_display_without_a_chart_stays_a_table() {
+        for display in [
+            "object",
+            "map",
+            "pivot",
+            "sankey",
+            "scatter",
+            "waterfall",
+            "",
+        ] {
+            let chart = of(display, json!({}));
+            assert_eq!(chart.chart_type, ChartType::Table, "{display}");
+            assert_eq!(chart.change, Some(Change::Table), "{display}");
+        }
+    }
+
+    #[test]
+    fn a_row_chart_reads_its_axes_and_leaves_stacking_out() {
+        let settings = json!({"graph.dimensions": ["status"], "graph.metrics": ["total"],
+                              "stackable.stack_type": "stacked"});
+        let chart = of("row", settings);
+        assert_eq!(chart.chart_type, ChartType::Hbar);
+        assert_eq!(chart.config.x.as_deref(), Some("status"));
+        assert_eq!(chart.config.y, ["total"]);
+        assert_eq!(chart.ignored, [Ignored::Stacking]);
+        assert!(
+            of("row", json!({"stackable.stack_type": null}))
+                .ignored
+                .is_empty()
+        );
+    }
+
+    #[test]
+    fn a_combo_draws_the_line_and_area_series_as_lines() {
+        let settings = json!({
+            "graph.dimensions": ["day"], "graph.metrics": ["total", "rate", "count"],
+            "series_settings": {"rate": {"display": "line"}, "count": {"display": "area"},
+                                "total": {"display": "bar"}}
+        });
+        let chart = of("combo", settings);
+        assert_eq!(chart.chart_type, ChartType::Combo);
+        assert_eq!(chart.config.lines, Some(strings(&["rate", "count"])));
+        assert_eq!(chart.config.second_axis, None);
+    }
+
+    #[test]
+    fn a_combo_on_the_right_axis_asks_for_a_second_axis() {
+        let settings = json!({
+            "graph.metrics": ["total", "rate"],
+            "series_settings": {"rate": {"display": "line", "axis": "right"},
+                                "total": {"display": "bar", "axis": "left"}}
+        });
+        assert_eq!(of("combo", settings).config.second_axis, Some(true));
+    }
+
+    #[test]
+    fn a_combo_without_series_settings_or_with_only_lines_becomes_a_kpi() {
+        let metrics = json!({"graph.dimensions": ["day"], "graph.metrics": ["total", "rate"]});
+        let bare = of("combo", metrics);
+        assert_eq!(
+            (bare.chart_type, bare.change),
+            (ChartType::Kpi, Some(Change::Kpi))
+        );
+        assert_eq!(bare.config.lines, None);
+        let all_lines = json!({
+            "graph.metrics": ["total", "rate"],
+            "series_settings": {"total": {"display": "line"}, "rate": {"display": "line"}}
+        });
+        assert_eq!(of("combo", all_lines).chart_type, ChartType::Kpi);
+    }
+
+    #[test]
+    fn a_funnel_reads_its_columns_when_it_has_them() {
+        let chart = of(
+            "funnel",
+            json!({"funnel.dimension": "step", "funnel.metric": "users"}),
+        );
+        assert_eq!(chart.config.x.as_deref(), Some("step"));
+        assert_eq!(chart.config.y, ["users"]);
+        let bare = of("funnel", json!({}));
+        assert_eq!((bare.config.x, bare.config.y), (None, Vec::new()));
+        assert_eq!(bare.change, None);
+    }
+
+    #[test]
+    fn a_gauge_takes_its_ends_and_inner_cuts_from_the_segments() {
+        let cases = [
+            (vec![0, 60, 80, 100], ("0", "100", ["60", "80"])),
+            (vec![0, 10, 20, 30, 100], ("0", "100", ["10", "30"])),
+            (vec![-5, 0, 5, 10, 15, 20], ("-5", "20", ["0", "15"])),
+        ];
+        for (bounds, (min, max, cuts)) in cases {
+            let chart = of("gauge", segments(&bounds));
+            let expected = Range {
+                min: min.to_owned(),
+                max: max.to_owned(),
+                cuts: strings(&cuts),
+            };
+            assert_eq!(chart.chart_type, ChartType::Gauge, "{bounds:?}");
+            assert_eq!(chart.config.range, Some(expected), "{bounds:?}");
+        }
+    }
+
+    #[test]
+    fn a_gauge_with_fewer_than_three_segments_or_a_bad_scale_becomes_a_kpi() {
+        for settings in [
+            segments(&[0, 100]),
+            segments(&[0, 50, 50, 100]),
+            json!({"gauge.segments": []}),
+            json!({"gauge.segments": [{"min": 0, "max": 5}, {"min": 5}, {"max": 9}]}),
+            json!({}),
+        ] {
+            let chart = of("gauge", settings.clone());
+            assert_eq!(chart.chart_type, ChartType::Kpi, "{settings}");
+            assert_eq!(chart.change, Some(Change::Kpi), "{settings}");
+            assert_eq!(chart.config.range, None);
+        }
+    }
+
+    #[test]
+    fn a_progress_takes_its_goal_and_a_goal_of_zero_becomes_a_kpi() {
+        let chart = of("progress", json!({"progress.goal": 500000}));
+        assert_eq!(chart.chart_type, ChartType::Progress);
+        assert_eq!(
+            chart.config.goal,
+            Some(Goal::Value {
+                value: "500000".to_owned()
+            })
+        );
+        let decimal = of("progress", json!({"progress.goal": 2.5}));
+        assert_eq!(
+            decimal.config.goal,
+            Some(Goal::Value {
+                value: "2.5".to_owned()
+            })
+        );
+        for bad in [
+            json!({"progress.goal": 0}),
+            json!({"progress.goal": -3}),
+            json!({}),
+        ] {
+            assert_eq!(of("progress", bad).chart_type, ChartType::Kpi);
+        }
+    }
+
+    #[test]
+    fn a_smart_scalar_is_a_series_kpi_and_a_switch_makes_down_the_good_way() {
+        let plain = of("smartscalar", json!({"scalar.field": "total"}));
+        assert_eq!(plain.chart_type, ChartType::Kpi);
+        assert_eq!(plain.config.kpi_mode, Some(KpiMode::Series));
+        assert_eq!(plain.config.better, None);
+        assert_eq!(plain.config.y, ["total"]);
+        let switched = of(
+            "smartscalar",
+            json!({"scalar.switch_positive_negative": true}),
+        );
+        assert_eq!(switched.config.better, Some(Better::Down));
+        let off = of(
+            "smartscalar",
+            json!({"scalar.switch_positive_negative": false}),
+        );
+        assert_eq!(off.config.better, None);
+    }
+
+    #[test]
+    fn only_the_previous_period_comparison_is_moved() {
+        let comparison =
+            |kind: &str| json!({"scalar.comparisons": [{"id": "1", "type": kind, "value": 3}]});
+        let previous = of("smartscalar", comparison("previousPeriod"));
+        assert!(previous.ignored.is_empty());
+        let ago = of("smartscalar", comparison("periodsAgo"));
+        assert_eq!(ago.chart_type, ChartType::Kpi);
+        assert_eq!(ago.config.kpi_mode, Some(KpiMode::Series));
+        assert_eq!(ago.change, None);
+        assert_eq!(ago.ignored, [Ignored::Comparison]);
+    }
+
+    #[test]
+    fn a_plain_scalar_reads_no_series_settings() {
+        let chart = of("scalar", json!({"scalar.field": "revenue"}));
+        assert_eq!(chart.config.kpi_mode, None);
+        assert_eq!(chart.config.y, ["revenue"]);
+        assert_eq!(chart.change, None);
+    }
+}

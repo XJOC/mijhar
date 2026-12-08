@@ -1,0 +1,193 @@
+{
+ "id": 1,
+ "name": "Sales",
+ "collection_id": 5,
+ "collection": {
+  "name": "Sales"
+ },
+ "tabs": [
+  {
+   "id": 10,
+   "name": "Sales",
+   "position": 0
+  },
+  {
+   "id": 11,
+   "name": "Costs",
+   "position": 1
+  },
+  {
+   "id": 12,
+   "name": "Empty",
+   "position": 2
+  }
+ ],
+ "parameters": [
+  {
+   "id": "p1",
+   "name": "Status",
+   "slug": "status",
+   "type": "string/=",
+   "values_query_type": "list"
+  },
+  {
+   "id": "p2",
+   "name": "Tier",
+   "slug": "tier",
+   "type": "string/=",
+   "values_source_type": "static-list",
+   "values_query_type": "list",
+   "isMultiSelect": false,
+   "default": [
+    "gold"
+   ],
+   "values_source_config": {
+    "values": [
+     [
+      "gold"
+     ],
+     [
+      "silver",
+      "Silver"
+     ],
+     "bronze"
+    ]
+   }
+  }
+ ],
+ "dashcards": [
+  {
+   "card_id": null,
+   "row": 0,
+   "col": 0,
+   "size_x": 24,
+   "size_y": 1,
+   "dashboard_tab_id": 10,
+   "card": {},
+   "visualization_settings": {
+    "virtual_card": {
+     "display": "heading"
+    },
+    "text": "Overview"
+   }
+  },
+  {
+   "card_id": 1,
+   "row": 1,
+   "col": 0,
+   "size_x": 12,
+   "size_y": 4,
+   "dashboard_tab_id": 10,
+   "card": {
+    "id": 1
+   }
+  },
+  {
+   "card_id": 2,
+   "row": 5,
+   "col": 0,
+   "size_x": 12,
+   "size_y": 4,
+   "dashboard_tab_id": 10,
+   "card": {
+    "id": 2
+   }
+  },
+  {
+   "card_id": 7,
+   "row": 0,
+   "col": 0,
+   "size_x": 12,
+   "size_y": 4,
+   "dashboard_tab_id": 11,
+   "card": {
+    "id": 7
+   },
+   "parameter_mappings": [
+    {
+     "parameter_id": "p1",
+     "card_id": 7,
+     "target": [
+      "dimension",
+      [
+       "template-tag",
+       "status"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "card_id": 4,
+   "row": 4,
+   "col": 0,
+   "size_x": 12,
+   "size_y": 4,
+   "dashboard_tab_id": 11,
+   "card": {
+    "id": 4
+   }
+  },
+  {
+   "card_id": 3,
+   "row": 8,
+   "col": 0,
+   "size_x": 12,
+   "size_y": 4,
+   "dashboard_tab_id": 11,
+   "card": {
+    "id": 3
+   }
+  },
+  {
+   "card_id": 5,
+   "row": 12,
+   "col": 0,
+   "size_x": 12,
+   "size_y": 4,
+   "dashboard_tab_id": 11,
+   "card": {
+    "id": 5
+   }
+  },
+  {
+   "card_id": 6,
+   "row": 16,
+   "col": 0,
+   "size_x": 12,
+   "size_y": 4,
+   "dashboard_tab_id": 11,
+   "card": {
+    "id": 6
+   },
+   "parameter_mappings": [
+    {
+     "parameter_id": "p2",
+     "card_id": 6,
+     "target": [
+      "variable",
+      [
+       "template-tag",
+       "tier"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "card_id": null,
+   "row": 20,
+   "col": 0,
+   "size_x": 24,
+   "size_y": 3,
+   "dashboard_tab_id": 11,
+   "card": {},
+   "visualization_settings": {
+    "virtual_card": {
+     "display": "text"
+    },
+    "text": "Notes here"
+   }
+  }
+ ]
+}

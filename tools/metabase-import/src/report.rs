@@ -1,6 +1,7 @@
 //! The Arabic report: totals first, then the lists behind them.
 
 mod field_filters;
+mod parity;
 
 use std::fmt::{self, Display, Formatter};
 
@@ -41,7 +42,7 @@ impl Report<'_> {
             .iter()
             .filter(|d| is_existing(&d.reason))
             .count();
-        let widgets: usize = plan.dashboards.iter().map(|d| d.widgets.len()).sum();
+        let widgets: usize = plan.dashboards.iter().map(|d| d.cards().count()).sum();
         let filters: usize = plan.dashboards.iter().map(|d| d.input.filters.len()).sum();
         let retyped: usize = plan.dashboards.iter().map(|d| d.retyped.len()).sum();
         let shared = plan
@@ -62,6 +63,7 @@ impl Report<'_> {
         writeln!(f, "* بطاقات لم تُنقل: {}", plan.skipped_cards.len())?;
         writeln!(f, "* بطاقات صارت جدولاً لأن نوع رسمها غير مدعوم: {retyped}")?;
         writeln!(f, "* فلاتر: {filters}")?;
+        parity::numbers(f, plan)?;
         writeln!(f, "* مجلدات جديدة: {}", plan.new_folders.len())?;
         for (slug, folder) in &plan.new_folders {
             writeln!(f, "  * «{folder}» في المشروع {slug}")?;
@@ -128,7 +130,7 @@ fn dashboard(f: &mut Formatter<'_>, planned: &PlannedDashboard) -> fmt::Result {
         planned.metabase_id,
         planned.target.slug,
         planned.folder,
-        planned.widgets.len(),
+        planned.cards().count(),
         planned.input.filters.len()
     )?;
     if planned.projects.len() > 1 {
@@ -139,19 +141,13 @@ fn dashboard(f: &mut Formatter<'_>, planned: &PlannedDashboard) -> fmt::Result {
             .collect();
         writeln!(f, "  * بطاقاتها من كل مشروع: {}", counts.join("، "))?;
     }
-    if planned.text_cards > 0 {
-        writeln!(
-            f,
-            "  * بطاقات بلا سؤال (نص أو عنوان أو رابط) لم تُنقل: {}",
-            planned.text_cards
-        )?;
-    }
     for (title, display) in &planned.retyped {
         writeln!(
             f,
             "  * «{title}» صارت جدولاً، ونوعها في Metabase هو {display}"
         )?;
     }
+    parity::details(f, planned)?;
     if !planned.unmapped.is_empty() {
         let names = planned.unmapped.join("، ");
         writeln!(
@@ -217,7 +213,9 @@ mod tests {
 
     use super::*;
     use crate::classify::Target;
+    use crate::filter_values::ValueNotes;
     use crate::plan::{ProjectCards, SkippedCard, SkippedDashboard};
+    use crate::text_cards::TextSkip;
 
     fn cards(slug: &str, cards: usize) -> ProjectCards {
         ProjectCards {
@@ -242,9 +240,15 @@ mod tests {
                 filters: Vec::new(),
             },
             widgets: Vec::new(),
+            tabs: Vec::new(),
+            tabs_skipped: Vec::new(),
             projects: vec![cards("shop", 1)],
-            retyped: vec![("Funnel".to_owned(), "funnel".to_owned())],
-            text_cards: 2,
+            retyped: vec![("Funnel".to_owned(), "sankey".to_owned())],
+            downgraded: Vec::new(),
+            ignored: Vec::new(),
+            text_left_out: vec![TextSkip::Link, TextSkip::Iframe],
+            headings_as_text: 0,
+            values: ValueNotes::default(),
             unmapped: Vec::new(),
             conflicts: Vec::new(),
             dropped: vec!["Unused".to_owned()],
@@ -299,8 +303,9 @@ mod tests {
         }
         .to_string();
         assert!(text.contains("الوضع: كتابة"));
-        assert!(text.contains("«Funnel» صارت جدولاً، ونوعها في Metabase هو funnel"));
-        assert!(text.contains("* بطاقات بلا سؤال (نص أو عنوان أو رابط) لم تُنقل: 2"));
+        assert!(text.contains("«Funnel» صارت جدولاً، ونوعها في Metabase هو sankey"));
+        assert!(text.contains("* بطاقة بلا سؤال لم تُنقل: رابط"));
+        assert!(text.contains("* بطاقة بلا سؤال لم تُنقل: iframe"));
         assert!(text.contains("لم تُنقل: Unused"));
         assert!(text.contains("* بطاقة رقم 3 «Builder» في لوحة «Sales»: سؤال مبني بالواجهة"));
         assert!(text.contains("«Ops» (رقم 2): لوحة بالعنوان نفسه"));

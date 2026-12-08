@@ -184,6 +184,25 @@ pub(crate) async fn check_card_tab(
     }
 }
 
+/// Creates the tabs of a dashboard that has none yet, in the order given,
+/// and returns their ids in that order. Fewer than two is `Refused`: the
+/// rule is none or two or more. Callers put the cards in them in the same
+/// transaction.
+pub(crate) async fn insert_all(
+    conn: &mut SqliteConnection,
+    dashboard_id: i64,
+    names: &[&str],
+) -> Result<Vec<i64>, TabError> {
+    if names.len() < 2 {
+        return Err(TabError::Refused("a dashboard has no tabs or two or more"));
+    }
+    let mut ids = Vec::with_capacity(names.len());
+    for (position, name) in (0_i64..).zip(names) {
+        ids.push(insert(conn, dashboard_id, name, position).await?.id);
+    }
+    Ok(ids)
+}
+
 async fn insert(
     conn: &mut SqliteConnection,
     dashboard_id: i64,
