@@ -242,7 +242,6 @@ mod tests {
                 filters: Vec::new(),
             },
             widgets: Vec::new(),
-            widget_projects: Vec::new(),
             projects: vec![cards("shop", 1)],
             retyped: vec![("Funnel".to_owned(), "funnel".to_owned())],
             text_cards: 2,

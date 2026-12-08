@@ -32,13 +32,8 @@ pub(crate) struct PlannedDashboard {
     pub(crate) target: Target,
     pub(crate) folder: String,
     pub(crate) input: DashboardInput,
+    /// Each carries its project when that is not the dashboard's.
     pub(crate) widgets: Vec<WidgetInput>,
-    /// Each widget's project, in the order of `widgets`; `None` for the
-    /// dashboard's own, as the store keeps it.
-    // Written by `store.rs` once bi-store's widget carries its project
-    // (track multi-project-store); until then only the tests read it.
-    #[allow(dead_code)]
-    pub(crate) widget_projects: Vec<Option<i64>>,
     /// The moved cards per project, the dashboard's own first. More than
     /// one entry makes a shared dashboard.
     pub(crate) projects: Vec<ProjectCards>,
@@ -187,12 +182,9 @@ fn build(
     let widgets = moved
         .iter()
         .zip(0..)
-        .map(|((dashcard, native), position)| convert::widget(dashcard, native, position))
-        .collect();
-    let widget_projects = moved
-        .iter()
-        .map(|(_, native)| native.target.project_id)
-        .map(|id| (id != target.project_id).then_some(id))
+        .map(|((dashcard, native), position)| {
+            convert::widget(dashcard, native, position, target.project_id)
+        })
         .collect();
     let retyped = moved
         .iter()
@@ -213,7 +205,6 @@ fn build(
             filters: filters.filters,
         },
         widgets,
-        widget_projects,
         projects,
         retyped,
         text_cards: dashboard

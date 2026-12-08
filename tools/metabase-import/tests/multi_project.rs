@@ -40,17 +40,16 @@ async fn setup() -> TestResult<(TempDir, PathBuf, SqlitePool, Project, Project)>
     Ok((dir, db, pool, crm, shop))
 }
 
-/// Each dashboard in the project's folders with its widget titles.
-async fn written(pool: &SqlitePool, project_id: i64) -> TestResult<Vec<(String, Vec<String>)>> {
+/// Each dashboard in the project's folders, then each of its widgets with
+/// the project stored for it.
+async fn written(pool: &SqlitePool, project_id: i64) -> TestResult<Vec<(String, Option<i64>)>> {
     let mut out = Vec::new();
     for folder in folders::list(pool, project_id).await? {
         for summary in dashboards::list(pool, folder.id).await? {
-            let titles = widgets::list(pool, summary.id)
-                .await?
-                .into_iter()
-                .map(|w| w.title)
-                .collect();
-            out.push((format!("{} / {}", folder.name, summary.title), titles));
+            out.push((format!("{} / {}", folder.name, summary.title), None));
+            for widget in widgets::list(pool, summary.id).await? {
+                out.push((format!("  {}", widget.title), widget.project_id));
+            }
         }
     }
     Ok(out)
@@ -88,18 +87,18 @@ async fn apply_writes_a_mixed_dashboard_into_the_project_with_most_cards() {
     stdout(import(&db, &["--apply"])).unwrap();
 
     assert!(folders::list(&pool, crm.id).await.unwrap().is_empty());
+    // Cards that read shop, the dashboard's project, store no project.
     let expected = [
-        (
-            "Sales / Mixed".to_owned(),
-            vec!["New leads", "Shop orders", "Shop revenue"],
-        ),
-        ("Sales / Tie".to_owned(), vec!["Open deals", "Shop revenue"]),
+        ("Sales / Mixed", None),
+        ("  New leads", Some(crm.id)),
+        ("  Shop orders", None),
+        ("  Shop revenue", None),
+        ("Sales / Tie", None),
+        ("  Open deals", Some(crm.id)),
+        ("  Shop revenue", None),
     ];
     let got = written(&pool, shop.id).await.unwrap();
-    let got: Vec<_> = got
-        .iter()
-        .map(|(name, titles)| (name.clone(), titles.iter().map(String::as_str).collect()))
-        .collect();
+    let got: Vec<_> = got.iter().map(|(line, p)| (line.as_str(), *p)).collect();
     assert_eq!(got, expected);
 
     // Filters come from the cards of both projects, in grid order.
@@ -127,5 +126,6 @@ async fn apply_writes_a_mixed_dashboard_into_the_project_with_most_cards() {
         second.contains("* لوحات موجودة من قبل (تُخطّيت): 2\n"),
         "{second}"
     );
-    assert_eq!(written(&pool, shop.id).await.unwrap().len(), 2);
+    let again = written(&pool, shop.id).await.unwrap();
+    assert_eq!(again.len(), expected.len());
 }
