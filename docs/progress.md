@@ -117,7 +117,7 @@
 | v2 | [`design-drill`](tracks/design-drill.md) | تصميم: النقر على الرسم يفلتر اللوحة أو يفتح الصفوف | تصميم v2، مدموج |
 | v2 | [`design-alerts`](tracks/design-alerts.md) | تصميم: تنبيه بالبريد حين يتجاوز رقم حداً | تصميم v2، مدموج |
 | v2 | [`design-share`](tracks/design-share.md) | تصميم: تصدير Excel وPDF، ورابط مشاركة عام للوحة | تصميم v2، مدموج |
-| v2 | [`design-rare-charts`](tracks/design-rare-charts.md) | تصميم: Sankey والشلال والخريطة والجدول المحوري | تصميم v2، قيد العمل |
+| v2 | [`design-rare-charts`](tracks/design-rare-charts.md) | تصميم: Sankey والشلال والخريطة والجدول المحوري | تصميم v2، مدموج |
 | v2 | [`parity-census`](tracks/parity-census.md) | قياس: التصدير وأداة القياس يعدّان أسئلة الواجهة وأنواع الرسم والتبويبات والفلاتر قبل بناء المطابقة | v2، مدموج |
 | v2 | [`store-tabs`](tracks/store-tabs.md) | تبويبات اللوحة وبطاقات النص والعناوين وأنواع الرسم الجديدة: المخزن والخادم | v2، مدموج |
 | v2 | [`web-tabs`](tracks/web-tabs.md) | تبويبات اللوحة وبطاقات النص والعناوين في الواجهة | v2، مدموج |
