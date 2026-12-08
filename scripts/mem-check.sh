@@ -123,7 +123,7 @@ values_burst() {
     return 1
   fi
 
-  local before
+  local before pids=()
   before=$(sqlite3 -cmd ".timeout 5000" "$DATABASE_PATH" "SELECT COALESCE(MAX(id), 0) FROM query_logs;")
   rm -f "$MEM_WORK"/values.*
   i=0
@@ -136,8 +136,10 @@ values_burst() {
         2>"$MEM_WORK/values.$i.code" | tail -c 64 >"$MEM_WORK/values.$i.tail"
       echo "$filter" >"$MEM_WORK/values.$i.filter"
     ) &
+    pids+=($!)
   done
-  wait
+  # Only these requests: a bare `wait` would also wait for the server.
+  wait "${pids[@]}"
   local whole_ok=0 cut_ok=0 file base
   for file in "$MEM_WORK"/values.*.code; do
     base=${file%.code}
