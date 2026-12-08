@@ -60,9 +60,16 @@ test('DECIMAL text keeps its scale for the values', () => {
   expect(one.data.series[0]?.money).toBe(true);
 });
 
-test('no label column or value column asks for them; a missing column is named; an empty result is empty', () => {
-  expect(computeHBar(cities, { x: null, y: ['orders'], money: [] })).toEqual({ ok: false, problem: { kind: 'no_axis' } });
-  expect(computeHBar(cities, { x: 'city', y: [], money: [] })).toEqual({ ok: false, problem: { kind: 'no_axis' } });
+test('a label or value column left empty is picked from the result, up to five value columns', () => {
+  const saved = computeHBar(cities, { x: 'city', y: ['orders', 'previous_orders'], money: [] });
+  expect(saved.ok).toBe(true);
+  expect(computeHBar(cities, { x: null, y: [], money: [] })).toEqual(saved);
+  expect(computeHBar(cities, { x: 'city', y: [], money: [] })).toEqual(saved);
+  expect(computeHBar(cities, { x: null, y: ['orders', 'previous_orders'], money: [] })).toEqual(saved);
+});
+
+test('no label column or value column asks for them when the result has none to pick; a missing column is named; an empty result is empty', () => {
+  expect(computeHBar(result(['a', 'b'], [['p', 'q']]), { x: null, y: [], money: [] })).toEqual({ ok: false, problem: { kind: 'no_axis' } });
   expect(computeHBar(cities, { x: 'city', y: ['gone'], money: [] })).toEqual({ ok: false, problem: { kind: 'missing_column', column: 'gone' } });
   expect(computeHBar(result(['city', 'orders'], []), { x: 'city', y: ['orders'], money: [] })).toEqual({ ok: false, problem: { kind: 'empty' } });
 });

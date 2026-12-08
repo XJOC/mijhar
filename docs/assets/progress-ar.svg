@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 332" width="720" height="332" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Tahoma, Arial, sans-serif">
+  <!-- Arabic twin of progress-en.svg, mirrored: bars fill from the right.
+       Keep the two files' numbers in step. -->
+  <style>
+    .card { fill: #ffffff; stroke: #d0d7de; }
+    .title { fill: #1f2328; font-size: 18px; font-weight: 700; }
+    .label { fill: #1f2328; font-size: 15px; font-weight: 600; }
+    .note { fill: #656d76; font-size: 13px; font-weight: 400; }
+    .pct { fill: #1f2328; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .track { fill: #eaeef2; }
+    .fill { fill: #13789a; transform-box: fill-box; transform-origin: right; animation: grow 1.1s cubic-bezier(.2,.8,.2,1) both; }
+    .done { fill: #1a7f37; }
+    .r2 { animation-delay: .12s; } .r3 { animation-delay: .24s; }
+    @keyframes grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+    @media (prefers-color-scheme: dark) {
+      .card { fill: #16191e; stroke: #30363d; }
+      .title, .label, .pct { fill: #e8eaed; }
+      .note { fill: #9aa0a6; }
+      .track { fill: #2a2f36; }
+      .fill { fill: #4cb5d5; }
+      .done { fill: #3fb950; }
+    }
+    @media (prefers-reduced-motion: reduce) { .fill { animation: none; } }
+  </style>
+  <rect class="card" x="0.5" y="0.5" width="719" height="331" rx="14" />
+  <text class="title" x="692" y="42" text-anchor="start" direction="rtl">أين وصلنا</text>
+
+  <text class="label" x="692" y="84" text-anchor="start" direction="rtl">الإصدار الأول <tspan class="note">· منشور</tspan></text>
+  <text class="pct" x="28" y="84">100%</text>
+  <rect class="track" x="28" y="96" width="664" height="8" rx="4" />
+  <rect class="fill done" x="28" y="96" width="664" height="8" rx="4" />
+
+  <text class="label" x="692" y="136" text-anchor="start" direction="rtl">ميزات Metabase المتوفرة <tspan class="note">· 3 من 8</tspan></text>
+  <text class="pct" x="28" y="136">38%</text>
+  <rect class="track" x="28" y="148" width="664" height="8" rx="4" />
+  <rect class="fill r2" x="443" y="148" width="249" height="8" rx="4" />
+
+  <text class="label" x="692" y="188" text-anchor="start" direction="rtl">قواعد البيانات <tspan class="note">· MySQL وMariaDB الآن، ثم PostgreSQL وSQLite</tspan></text>
+  <text class="pct" x="28" y="188">33%</text>
+  <rect class="track" x="28" y="200" width="664" height="8" rx="4" />
+  <rect class="fill r3" x="471" y="200" width="221" height="8" rx="4" />
+
+  <text class="label" x="692" y="240" text-anchor="start" direction="rtl">تثبيت بأمر واحد واللغات <tspan class="note">· 0 من 6</tspan></text>
+  <text class="pct" x="28" y="240">0%</text>
+  <rect class="track" x="28" y="252" width="664" height="8" rx="4" />
+
+  <text class="label" x="692" y="292" text-anchor="start" direction="rtl">بقية الإصدار الثاني <tspan class="note">· 0 من 8، وتصاميمها جاهزة</tspan></text>
+  <text class="pct" x="28" y="292">0%</text>
+  <rect class="track" x="28" y="304" width="664" height="8" rx="4" />
+</svg>

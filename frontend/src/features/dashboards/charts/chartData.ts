@@ -1,5 +1,6 @@
 import type { Cell, ChartType, QueryResult, VisualConfig } from '../../../api/types';
 import { t } from '../../../i18n';
+import { resolveAxes } from './axes';
 import { columnDecimals, formatDateLabels, toNumber } from './format';
 import { isComparison } from './palette';
 import type { ChartProblem } from './problem';
@@ -49,25 +50,27 @@ export function axisLabels(result: QueryResult, column: string): string[] {
 }
 
 /**
- * Picks the x labels and one series per y column. Configuration problems are
+ * Picks the x labels and one series per y column, taking the axes the settings
+ * leave empty from the result (see `resolveAxes`). Configuration problems are
  * reported before an empty result, because they are what the editor must fix.
  */
 export function toChartData(result: QueryResult, visual: VisualConfig, type: PlotType): ChartDataResult {
-  if (visual.x === null || visual.y.length === 0) {
+  const { x, y } = resolveAxes(result, type, visual);
+  if (x === null || y.length === 0) {
     return { ok: false, problem: { kind: 'no_axis' } };
   }
-  if (type === 'pie' && visual.y.length > 1) {
+  if (type === 'pie' && y.length > 1) {
     return { ok: false, problem: { kind: 'pie_multiple_values' } };
   }
-  const missing = [visual.x, ...visual.y].find((column) => !result.columns.includes(column));
+  const missing = [x, ...y].find((column) => !result.columns.includes(column));
   if (missing !== undefined) {
     return { ok: false, problem: { kind: 'missing_column', column: missing } };
   }
   if (result.rows.length === 0) {
     return { ok: false, problem: { kind: 'empty' } };
   }
-  const labels = axisLabels(result, visual.x);
-  const series = visual.y.map((name) => {
+  const labels = axisLabels(result, x);
+  const series = y.map((name) => {
     const cells = columnValues(result, result.columns.indexOf(name));
     return {
       name,
