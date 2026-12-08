@@ -1,0 +1,1275 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مجهر: التصدير والرابط العام</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alyamama:wght@400;500;600&family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root, [data-theme="dark"] {
+  --bg: #101216; --panel: #16191e; --panel-2: #1c2026; --seam: #262a31; --seam-strong: #343943;
+  --ink: #e8eaed; --ink-2: #b9bfc8; --muted: #8d949e;
+  --accent: #4cb5d5; --accent-text: #6cc6e2; --on-accent: #08161b;
+  --up: #6cc48a; --down: #f08a7c; --warn: #e3b341; --prev: #6b727d; --grid: #21252c; --skel: #22262d;
+  color-scheme: dark;
+}
+[data-theme="light"] {
+  --bg: #f3f4f6; --panel: #ffffff; --panel-2: #f6f7f9; --seam: #e2e5e9; --seam-strong: #cfd4da;
+  --ink: #15181d; --ink-2: #3a414b; --muted: #5f6672;
+  --accent: #0e7799; --accent-text: #0b6f8f; --on-accent: #ffffff;
+  --up: #1c7a45; --down: #c0392b; --warn: #946200; --prev: #878e98; --grid: #eceef1; --skel: #eceef1;
+  color-scheme: light;
+}
+:root { --fs: 1.1; --font-ui: "Alyamama", "IBM Plex Sans Arabic", system-ui, sans-serif; --font-mono: "JetBrains Mono", ui-monospace, monospace; --soft: color-mix(in oklab, var(--accent) 15%, transparent); --ease: cubic-bezier(.22,1,.36,1); --r: 4px; --r-m: 6px; }
+* { box-sizing: border-box; }
+html { scrollbar-color: var(--seam-strong) transparent; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 calc(15px * var(--fs))/1.6 var(--font-ui); font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; caret-color: var(--accent); }
+::selection { background: color-mix(in oklab, var(--accent) 35%, transparent); color: var(--ink); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button, input, select { font: inherit; color: inherit; }
+button { background: none; border: 0; cursor: pointer; padding: 0; }
+h1, h2, h3, p, ol, ul, dl, dd { margin: 0; }
+ol, ul { padding: 0; list-style: none; }
+a { color: var(--accent-text); text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.num, .mono { font-family: var(--font-mono); font-feature-settings: "tnum" 1; }
+.lat { font-family: "IBM Plex Sans Arabic", var(--font-ui); }
+.ltr { direction: ltr; unicode-bidi: isolate; }
+.ic { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+[hidden] { display: none !important; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* controls */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 32px; padding-inline: 11px; border: 1px solid var(--seam-strong); border-radius: var(--r); font-size: calc(14px * var(--fs)); font-weight: 500; white-space: nowrap; text-decoration: none; color: var(--ink); transition: background-color .15s var(--ease), border-color .15s var(--ease); }
+.btn:hover, .btn[aria-expanded="true"] { background: var(--panel-2); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.btn.primary:hover { background: color-mix(in oklab, var(--accent) 86%, var(--ink)); }
+.btn.danger { border: 1px dashed color-mix(in oklab, var(--down) 60%, transparent); color: var(--down); }
+.btn.danger:hover { border-style: solid; background: color-mix(in oklab, var(--down) 12%, transparent); }
+.btn:disabled { color: var(--muted); background: none; border-color: var(--seam); cursor: default; }
+.btn.ghost { border-color: transparent; color: var(--ink-2); }
+.btn.ghost:hover { background: var(--panel-2); color: var(--ink); }
+.btn.ghost.dn { color: var(--down); }
+.btn.ghost.dn:hover { background: color-mix(in oklab, var(--down) 12%, transparent); color: var(--down); }
+.btn .num { font-size: 12px; color: var(--muted); }
+.btn.block { width: 100%; }
+.ib { display: grid; place-items: center; width: 32px; height: 32px; border-radius: var(--r); color: var(--ink-2); }
+.ib:hover { background: var(--panel-2); color: var(--ink); }
+.tag { display: inline-flex; align-items: center; gap: 6px; height: 22px; padding-inline: 8px; border: 1px solid var(--seam-strong); border-radius: var(--r); font-size: calc(12px * var(--fs)); color: var(--muted); white-space: nowrap; }
+.tag .ic { width: 12px; height: 12px; }
+.tag.pub { color: var(--ink-2); cursor: pointer; transition: background-color .15s var(--ease), color .15s var(--ease); }
+.tag.pub:hover, .tag.pub[aria-expanded="true"] { background: var(--panel-2); color: var(--ink); }
+.fp { white-space: nowrap; margin-inline-end: 12px; }
+.fp:last-child { margin-inline-end: 0; }
+.hint { font-size: calc(13px * var(--fs)); color: var(--muted); text-wrap: pretty; }
+.seg { display: inline-flex; gap: 2px; padding: 3px; border: 1px solid var(--seam); border-radius: var(--r-m); background: var(--panel); }
+.seg button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 28px; padding-inline: 11px; border-radius: var(--r); color: var(--muted); font-size: calc(14px * var(--fs)); white-space: nowrap; }
+.seg button:hover { color: var(--ink); }
+.seg button[aria-pressed="true"], .seg button[aria-checked="true"] { background: var(--panel-2); color: var(--ink); font-weight: 500; box-shadow: inset 0 0 0 1px var(--seam-strong); }
+.seg .num { font-size: 12px; }
+.seg.full { display: flex; } .seg.full button { flex: 1; }
+.st { display: inline-flex; align-items: center; gap: 6px; font-size: calc(13px * var(--fs)); color: var(--ink-2); white-space: nowrap; }
+.st i { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); flex: none; }
+.st.up i { background: var(--up); } .st.warn { color: var(--warn); font-weight: 500; } .st.warn i { background: var(--warn); }
+.chk { display: flex; align-items: flex-start; gap: 10px; font-size: calc(14px * var(--fs)); color: var(--ink); cursor: pointer; }
+.chk input { appearance: none; flex: none; width: 16px; height: 16px; margin: 3px 0 0; border: 1px solid var(--seam-strong); border-radius: var(--r); background: var(--bg); cursor: pointer; display: grid; place-items: center; }
+.chk input:checked { background: var(--accent); border-color: var(--accent); }
+.chk input:checked::after { content: ""; width: 8px; height: 4px; margin-top: -2px; border-inline-start: 2px solid var(--on-accent); border-block-end: 2px solid var(--on-accent); transform: rotate(-45deg); }
+.chk input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes pulse { 50% { opacity: .55; } }
+.spin { animation: spin .9s linear infinite; }
+.sk { display: block; height: 12px; border-radius: var(--r); background: var(--skel); animation: pulse 1.4s ease-in-out infinite; }
+
+/* shell */
+.app { display: grid; grid-template-columns: 240px minmax(0, 1fr); grid-template-rows: 48px minmax(0, 1fr); height: 100vh; }
+.app[data-view="public"], .app[data-view="gone"], .app[data-view="pdf"], .app[data-view="xlsx"] { grid-template-columns: minmax(0, 1fr); }
+.app[data-view="public"] .side, .app[data-view="gone"] .side, .app[data-view="pdf"] .side, .app[data-view="xlsx"] .side { display: none; }
+.top { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; padding-inline: 12px 16px; border-bottom: 1px solid var(--seam); background: var(--bg); }
+.brand { display: flex; align-items: center; gap: 8px; padding-inline: 6px 10px; font-weight: 600; font-size: calc(16px * var(--fs)); color: var(--ink); text-decoration: none; }
+.proj { display: flex; align-items: center; gap: 8px; height: 32px; padding-inline: 6px 8px; border-radius: var(--r); font-size: calc(14px * var(--fs)); font-weight: 500; }
+.proj:hover { background: var(--panel-2); }
+.mark { display: grid; place-items: center; width: 22px; height: 22px; border-radius: var(--r); background: var(--soft); color: var(--accent-text); font-size: calc(12px * var(--fs)); font-weight: 600; }
+.top-end { margin-inline-start: auto; display: flex; align-items: center; gap: 10px; }
+.avatar { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--panel-2); border: 1px solid var(--seam); font-size: calc(13px * var(--fs)); font-weight: 600; }
+.menu-btn { display: none; }
+.app[data-view="public"] .proj, .app[data-view="gone"] .proj, .app[data-view="pdf"] .proj, .app[data-view="xlsx"] .proj, .app[data-view="public"] .avatar, .app[data-view="gone"] .avatar { display: none; }
+.pub-only { display: none; }
+.app[data-view="public"] .pub-only, .app[data-view="gone"] .pub-only { display: inline-flex; }
+
+.side { overflow: auto; border-inline-end: 1px solid var(--seam); padding: 12px 10px; display: flex; flex-direction: column; gap: 18px; font-size: calc(14px * var(--fs)); background: var(--bg); }
+.side a, .side .fold { display: flex; align-items: center; gap: 10px; min-height: 32px; padding-inline: 10px; border-radius: var(--r); color: var(--ink-2); text-decoration: none; }
+.side a:hover { background: var(--panel-2); color: var(--ink); }
+.side .cur { background: var(--panel-2); color: var(--ink); font-weight: 500; }
+.side .cur .ic { color: var(--accent-text); }
+.side .fold { color: var(--ink); font-weight: 500; gap: 8px; }
+.side .count { margin-inline-start: auto; font: 12px var(--font-mono); color: var(--muted); }
+.side .kids { padding-inline-start: 22px; }
+.side .here { background: var(--soft); color: var(--ink); font-weight: 500; }
+.side-h { padding-inline: 10px; margin-bottom: 4px; font-size: calc(13px * var(--fs)); color: var(--muted); }
+.side-foot { margin-top: auto; padding-inline: 10px; font-size: calc(13px * var(--fs)); color: var(--muted); }
+.side-close { display: none; }
+.navgroup { display: flex; flex-direction: column; gap: 2px; }
+
+.main { overflow: auto; padding: 18px 24px 24px; min-width: 0; }
+.crumbs { display: flex; align-items: center; gap: 6px; font-size: calc(13px * var(--fs)); color: var(--muted); }
+.crumbs a { color: var(--muted); text-decoration: none; }
+.crumbs a:hover { color: var(--ink); text-decoration: underline; }
+.title-row { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 20px; margin-top: 8px; }
+.h1-row { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; }
+h1 { font-size: calc(22px * var(--fs)); font-weight: 600; line-height: 1.35; text-wrap: balance; }
+.desc { margin-top: 2px; font-size: calc(14px * var(--fs)); color: var(--muted); text-wrap: pretty; max-width: 70ch; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.actions .btn .num { margin-inline-start: -2px; }
+.page-foot { display: flex; justify-content: space-between; gap: 12px; margin-top: 14px; font-size: calc(13px * var(--fs)); color: var(--muted); }
+.flash { font-size: calc(13px * var(--fs)); color: var(--up); }
+
+/* the receipt strip: a running or finished export */
+#xslot { display: contents; }
+.xstat { position: sticky; top: 8px; z-index: 6; display: flex; align-items: flex-start; gap: 12px; margin-top: 14px; padding: 10px 14px; border: 1px solid var(--seam-strong); border-radius: var(--r-m); background: var(--panel); animation: rise .2s var(--ease); }
+@keyframes rise { from { opacity: 0; transform: translateY(-6px); } }
+.xstat .x-ic { margin-top: 3px; color: var(--ink-2); }
+.xstat.ok .x-ic { color: var(--up); } .xstat.part .x-ic { color: var(--warn); } .xstat.bad .x-ic { color: var(--down); }
+.x-main { flex: 1; min-width: 0; }
+.x-t { font-size: calc(14px * var(--fs)); font-weight: 500; }
+.xstat.part .x-t b, .xstat.bad .x-t b { font-weight: 600; }
+.xstat.part .x-t b { color: var(--warn); } .xstat.bad .x-t b { color: var(--down); }
+.x-d { margin-top: 2px; font-size: calc(13px * var(--fs)); color: var(--muted); text-wrap: pretty; }
+.x-d b { font-weight: 500; color: var(--ink-2); }
+.track { height: 4px; margin-top: 8px; border-radius: var(--r); background: var(--grid); overflow: hidden; }
+.track i { display: block; height: 100%; width: var(--w, 0%); background: var(--ink-2); transition: width .3s var(--ease); }
+.x-end { display: flex; flex-wrap: wrap; gap: 6px; flex: none; }
+.x-end .btn { height: 28px; }
+.x-list { margin-top: 6px; display: flex; flex-direction: column; gap: 2px; font-size: calc(13px * var(--fs)); color: var(--ink-2); }
+.x-list li { display: flex; gap: 8px; }
+.x-list li span:last-child { color: var(--muted); }
+
+/* filters and tab strip */
+.filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-block: 18px 14px; }
+.filter { display: flex; align-items: center; gap: 6px; height: 36px; padding-inline: 11px 9px; border: 1px solid var(--seam); border-radius: var(--r-m); background: var(--panel); font-size: calc(14px * var(--fs)); white-space: nowrap; }
+.filter .f-l { color: var(--muted); }
+.fresh { display: flex; align-items: center; gap: 6px; margin-inline-start: auto; font-size: calc(13px * var(--fs)); color: var(--muted); white-space: nowrap; }
+.fixed { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-block: 16px 14px; font-size: calc(13px * var(--fs)); color: var(--muted); }
+.fchip { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding-inline: 10px; border: 1px solid var(--seam); border-radius: var(--r-m); font-size: calc(14px * var(--fs)); color: var(--ink); white-space: nowrap; }
+.fchip .f-l { color: var(--muted); }
+.fchip .ic { width: 12px; height: 12px; color: var(--muted); }
+.tabbar { position: relative; display: flex; align-items: stretch; margin-top: 14px; border-bottom: 1px solid var(--seam); background: var(--bg); z-index: 4; }
+.tabs { position: relative; display: flex; gap: 22px; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.tabs::-webkit-scrollbar { display: none; }
+.tab { flex: none; display: inline-flex; align-items: center; height: 40px; max-width: 26ch; padding-inline: 2px; color: var(--muted); font-size: calc(14px * var(--fs)); white-space: nowrap; }
+.tab:hover { color: var(--ink); }
+.tab[aria-selected="true"] { color: var(--ink); font-weight: 500; }
+.tab:focus-visible { outline-offset: -2px; border-radius: var(--r); }
+.ink { position: absolute; inset-inline-start: 0; bottom: 0; height: 2px; width: 0; background: var(--accent); border-radius: 2px 2px 0 0; transition: transform .2s var(--ease), width .2s var(--ease); pointer-events: none; }
+.tabbar + .board, .tabbar + .board-wrap { margin-top: 14px; }
+
+/* board and cards */
+.board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; background: var(--seam); border: 1px solid var(--seam); border-radius: var(--r-m); overflow: hidden; }
+.cell { background: var(--panel); padding: 12px 14px 14px; min-width: 0; position: relative; }
+.span-3 { grid-column: span 3; } .span-4 { grid-column: span 4; }
+.c-head { display: flex; align-items: center; gap: 8px; min-height: 28px; }
+.c-head h2 { flex: 0 1 auto; min-width: 0; font-size: calc(14px * var(--fs)); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.c-meta { font-size: calc(13px * var(--fs)); color: var(--muted); white-space: nowrap; }
+.c-tools { display: flex; align-items: center; gap: 1px; margin-inline-start: auto; }
+.c-act { display: grid; place-items: center; width: 26px; height: 26px; border-radius: var(--r); color: var(--muted); }
+.c-act:hover, .c-act[aria-expanded="true"] { background: var(--panel-2); color: var(--ink); }
+.c-act .ic { width: 15px; height: 15px; }
+.c-more { display: none; }
+.kpi .c-tools, .bars-cell .c-tools { position: absolute; top: 12px; inset-inline-end: 10px; padding-inline-start: 6px; background: inherit; opacity: 0; transition: opacity .16s var(--ease); }
+.cell:hover .c-tools, .cell:focus-within .c-tools, .cell.menu-open .c-tools { opacity: 1; }
+.kpi .c-head h2 { font-weight: 500; color: var(--ink-2); }
+.kpi-v { display: flex; align-items: baseline; gap: 6px; margin-top: 4px; }
+.kpi-v .num { font-size: 26px; font-weight: 500; letter-spacing: -0.02em; line-height: 1.2; }
+.unit { font-size: calc(13px * var(--fs)); color: var(--muted); }
+.kpi-d { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; margin-top: 6px; font-size: calc(13px * var(--fs)); color: var(--muted); }
+.kpi-f { margin-top: 8px; font-size: calc(13px * var(--fs)); color: var(--muted); }
+.delta { display: inline-flex; align-items: center; gap: 3px; font: 500 13px var(--font-mono); }
+.delta.up { color: var(--up); } .delta.down { color: var(--down); }
+.legend { display: flex; gap: 14px; margin-top: 4px; font-size: calc(13px * var(--fs)); color: var(--ink-2); }
+.legend span { display: flex; align-items: center; gap: 6px; }
+.sw { width: 10px; height: 3px; border-radius: 2px; }
+.chart { display: flex; gap: 10px; margin-top: 12px; direction: ltr; }
+.y { display: flex; flex-direction: column; justify-content: space-between; width: 46px; height: 248px; margin-block: -8px; font-size: calc(12px * var(--fs)); color: var(--muted); text-align: right; direction: rtl; }
+.plot { position: relative; flex: 1; min-width: 0; height: 232px; }
+.plot svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.x { display: flex; justify-content: space-between; margin-top: 8px; padding-left: 56px; font-size: calc(12px * var(--fs)); color: var(--muted); direction: ltr; }
+.bar-list { display: flex; flex-direction: column; gap: 11px; margin-top: 12px; }
+.bar { display: grid; grid-template-columns: 56px minmax(0, 1fr); align-items: center; gap: 10px; font-size: calc(14px * var(--fs)); }
+.bar-track { display: flex; align-items: center; gap: 8px; }
+.bar-fill { height: 16px; background: var(--accent); border-start-end-radius: 3px; border-end-end-radius: 3px; }
+.bar-val { font: 13px var(--font-mono); color: var(--ink-2); white-space: nowrap; }
+.bars-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--seam); font-size: calc(13px * var(--fs)); color: var(--muted); }
+.tbl-wrap { overflow-x: auto; margin: 10px -14px -14px; }
+table { width: 100%; border-collapse: collapse; font-size: calc(14px * var(--fs)); }
+.cell table { min-width: 620px; }
+th { padding: 8px 14px; text-align: start; font-weight: 500; font-size: calc(13px * var(--fs)); color: var(--muted); border-bottom: 1px solid var(--seam); white-space: nowrap; }
+td { padding: 10px 14px; border-bottom: 1px solid var(--grid); }
+.cell td { white-space: nowrap; }
+tr:last-child td { border-bottom: 0; }
+.end { text-align: end; }
+th button { display: inline-flex; align-items: center; gap: 4px; color: var(--ink-2); font-weight: 500; }
+td .num.muted { color: var(--muted); }
+.cell tbody tr:hover { background: var(--panel-2); }
+.fk { text-decoration: none; } .fk:hover { text-decoration: underline; }
+.st-dot { display: inline-flex; align-items: center; gap: 7px; color: var(--ink-2); }
+.st-dot i { width: 7px; height: 7px; border-radius: 50%; }
+/* card states */
+.state { display: none; }
+.cell[data-state="loading"] .data, .cell[data-state="error"] .data, .cell[data-state="empty"] .data { display: none; }
+.cell[data-state="loading"] .state, .cell[data-state="error"] .state, .cell[data-state="empty"] .state { display: block; }
+.cell:not(.kpi)[data-state="loading"] .state, .cell:not(.kpi)[data-state="error"] .state, .cell:not(.kpi)[data-state="empty"] .state { display: flex; flex-direction: column; justify-content: center; min-height: 290px; }
+.msg { margin-top: 10px; font-size: calc(14px * var(--fs)); color: var(--ink-2); text-wrap: pretty; }
+.msg-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+/* a card's own export note (replaces the freshness line while it shows) */
+.c-note { display: flex; align-items: flex-start; gap: 8px; margin-top: 8px; font-size: calc(13px * var(--fs)); color: var(--ink-2); }
+.c-note .ic { margin-top: 3px; width: 14px; height: 14px; }
+.c-note.bad .ic { color: var(--down); } .c-note.run .ic { color: var(--ink-2); }
+.c-note .lk { background: none; }
+.cell.busy .c-tools { opacity: 1; }
+.c-note .lk { margin-inline-start: auto; flex: none; color: var(--accent-text); font-size: calc(13px * var(--fs)); }
+.c-note .lk:hover { text-decoration: underline; }
+.c-note b { font-weight: 500; }
+
+/* popover (desktop) and bottom sheet (phone) */
+.pop { position: fixed; z-index: 40; width: 380px; max-height: min(680px, calc(100vh - 80px)); overflow: auto; border: 1px solid var(--seam-strong); border-radius: var(--r-m); background: var(--panel); animation: fade .12s var(--ease); }
+@keyframes fade { from { opacity: 0; } }
+.pop.wide { width: 440px; }
+.pop.menu { width: 248px; padding: 4px; background: var(--panel-2); }
+.pop-h { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; padding: 14px 16px 0; }
+.pop-h h2 { font-size: calc(16px * var(--fs)); font-weight: 600; line-height: 1.45; }
+.pop-h .sub { font-size: calc(13px * var(--fs)); color: var(--muted); }
+.pop-h .ib { margin-block-start: -4px; margin-inline-end: -6px; display: none; }
+.pop-b { display: flex; flex-direction: column; gap: 14px; padding: 12px 16px 16px; }
+.grab { display: none; }
+.menu-h { padding: 8px 10px 4px; font-size: calc(13px * var(--fs)); color: var(--muted); }
+.mi { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 36px; padding: 6px 10px; border-radius: var(--r); text-align: start; font-size: calc(14px * var(--fs)); color: var(--ink-2); text-decoration: none; }
+.mi:hover, .mi:focus-visible { background: var(--panel); color: var(--ink); outline: none; }
+.mi:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
+.mi .ext { margin-inline-start: auto; font: 12px var(--font-mono); color: var(--muted); direction: ltr; unicode-bidi: isolate; }
+.mi:disabled { color: var(--muted); cursor: default; }
+.mi hr { display: none; }
+.menu hr { margin: 4px 6px; border: 0; border-top: 1px solid var(--seam); }
+.field-l { margin-bottom: 6px; font-size: calc(13px * var(--fs)); color: var(--ink-2); font-weight: 500; }
+.opt-desc { margin-top: 6px; }
+.sum { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 14px; margin: 0; padding: 12px 0 0; border-top: 1px solid var(--seam); font-size: calc(13px * var(--fs)); }
+.sum dt { color: var(--muted); }
+.sum dd { color: var(--ink); }
+.sum dd .num { font-size: 12px; }
+.sum .ftags { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.row-b { display: flex; flex-wrap: wrap; gap: 8px; }
+.alert { padding: 12px; border: 1px solid color-mix(in oklab, var(--warn) 45%, var(--seam)); border-radius: var(--r-m); background: color-mix(in oklab, var(--warn) 7%, var(--panel)); }
+.alert h3 { display: flex; align-items: center; gap: 8px; font-size: calc(14px * var(--fs)); font-weight: 600; line-height: 1.5; }
+.alert h3 .ic { color: var(--warn); }
+.alert p { margin-top: 6px; font-size: calc(13px * var(--fs)); color: var(--ink-2); text-wrap: pretty; }
+.alert p b { font-weight: 500; color: var(--ink); }
+.alert.bad { border-color: color-mix(in oklab, var(--down) 45%, var(--seam)); background: color-mix(in oklab, var(--down) 7%, var(--panel)); }
+.alert.bad h3 .ic { color: var(--down); }
+.sees { display: flex; flex-direction: column; gap: 8px; font-size: calc(13px * var(--fs)); color: var(--ink-2); }
+.sees li { display: flex; align-items: flex-start; gap: 10px; text-wrap: pretty; }
+.sees .ic { width: 14px; height: 14px; margin-top: 4px; color: var(--muted); }
+.sees .ftags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.linkfield { display: flex; gap: 8px; }
+.linkfield input { flex: 1; min-width: 0; height: 36px; padding-inline: 10px; border: 1px solid var(--seam); border-radius: var(--r-m); background: var(--bg); font: 13px var(--font-mono); color: var(--ink); direction: ltr; text-overflow: ellipsis; }
+.linkfield input:focus-visible { outline-offset: 0; border-color: var(--accent); }
+.good { display: flex; align-items: center; gap: 8px; font-size: calc(14px * var(--fs)); font-weight: 600; }
+.good .ic { color: var(--up); }
+.lrow { padding: 12px 0; border-top: 1px solid var(--seam); }
+.lrow:first-child { border-top: 0; padding-top: 0; }
+.lrow .l-url { display: flex; align-items: center; gap: 4px; }
+.lrow .l-url .mono { flex: 1; min-width: 0; text-align: end; font-size: 13px; color: var(--ink); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.lrow .l-flt { margin-top: 4px; font-size: calc(13px * var(--fs)); color: var(--ink-2); }
+.lrow .l-by { margin-top: 2px; font-size: calc(13px * var(--fs)); color: var(--muted); }
+.lrow .l-act { margin-top: 8px; display: flex; justify-content: flex-start; }
+.lrow.gone { animation: collapse .16s var(--ease) forwards; overflow: hidden; }
+@keyframes collapse { to { opacity: 0; max-height: 0; padding-block: 0; } }
+.confirm { margin-top: 8px; padding: 12px; border: 1px solid var(--seam-strong); border-radius: var(--r-m); background: var(--bg); font-size: calc(13px * var(--fs)); color: var(--ink-2); text-wrap: pretty; }
+.confirm b { font-weight: 500; color: var(--ink); }
+.confirm .row-b { margin-top: 10px; }
+.confirm .bad-line { margin-top: 8px; color: var(--down); }
+.pop-state { padding: 4px 0; }
+.pop-state p { font-size: calc(14px * var(--fs)); color: var(--ink-2); text-wrap: pretty; }
+
+/* admin list */
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-block: 18px 14px; }
+.count-line { font-size: calc(13px * var(--fs)); color: var(--muted); }
+.sheet { border: 1px solid var(--seam); border-radius: var(--r-m); background: var(--panel); overflow: hidden; }
+.links th.end, .links td.end { text-align: end; }
+.links td { vertical-align: top; }
+.links tbody tr.row:hover { background: var(--panel-2); }
+.links th, .links td { padding-inline: 12px; }
+.links .c-name { width: 26%; }
+.links .c-last .when { white-space: normal; }
+.links .stale.st { white-space: normal; align-items: flex-start; }
+.links .stale.st i { margin-top: 8px; }
+.links .t { font-weight: 600; color: var(--ink); }
+.links .path { display: block; font-size: calc(13px * var(--fs)); color: var(--muted); }
+.links .flt { color: var(--ink-2); }
+.links .when { display: block; margin-top: 2px; font-size: calc(13px * var(--fs)); color: var(--muted); white-space: nowrap; }
+.links .nowrap { white-space: nowrap; }
+.links .stale { display: block; margin-top: 2px; font-size: calc(13px * var(--fs)); color: var(--warn); }
+.links .acts { display: flex; justify-content: flex-end; gap: 2px; white-space: nowrap; }
+.links .m-line { display: none; }
+.links tr.cf td { padding: 0 14px 12px; border-bottom: 1px solid var(--grid); }
+.links tr.cf .confirm { margin-top: 0; }
+.links tr.row.is-cf td { border-bottom-color: transparent; }
+.links tr.row.is-cf { background: var(--panel-2); }
+.links tr.out { animation: collapse .16s var(--ease) forwards; }
+.state-note { padding: 28px 24px 30px; max-width: 640px; }
+.state-note h2 { font-size: calc(16px * var(--fs)); font-weight: 600; display: flex; align-items: center; gap: 8px; }
+.state-note h2 .ic { color: var(--up); }
+.state-note p { margin-top: 6px; font-size: calc(14px * var(--fs)); color: var(--ink-2); text-wrap: pretty; }
+.state-note .row-b { margin-top: 16px; }
+.sk-row td { padding-block: 14px; }
+.sk-row .sk + .sk { margin-top: 8px; }
+
+/* public pages */
+.pubmain { max-width: 1280px; width: 100%; margin-inline: auto; }
+.gone { display: grid; place-items: center; min-height: calc(100vh - 200px); }
+.gone-card { max-width: 440px; padding: 28px 24px; border: 1px solid var(--seam); border-radius: var(--r-m); background: var(--panel); }
+.gone-card .ic.big { width: 22px; height: 22px; color: var(--muted); }
+.gone-card h1 { margin-top: 12px; font-size: calc(22px * var(--fs)); }
+.gone-card p { margin-top: 8px; font-size: calc(14px * var(--fs)); color: var(--ink-2); text-wrap: pretty; }
+.gone-card .row-b { margin-top: 16px; }
+
+/* files as specs: the PDF page and the Excel workbook */
+.spec { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 24px; align-items: start; }
+.spec-notes { position: sticky; top: 0; padding: 14px 16px 16px; border: 1px solid var(--seam); border-radius: var(--r-m); background: var(--panel); }
+.spec-notes h2 { font-size: calc(14px * var(--fs)); font-weight: 600; }
+.spec-notes ol { margin-top: 10px; display: flex; flex-direction: column; gap: 10px; counter-reset: n; }
+.spec-notes li { position: relative; padding-inline-start: 24px; font-size: calc(13px * var(--fs)); color: var(--ink-2); text-wrap: pretty; counter-increment: n; }
+.spec-notes li::before { content: counter(n); position: absolute; inset-inline-start: 0; top: 1px; font: 500 12px var(--font-mono); color: var(--muted); }
+.spec-notes li b { font-weight: 500; color: var(--ink); }
+.stage { display: flex; justify-content: center; padding: 20px; border: 1px solid var(--seam); border-radius: var(--r-m); background: var(--panel-2); overflow: hidden; }
+.stage-cap { margin-top: 8px; font-size: calc(13px * var(--fs)); color: var(--muted); }
+.paper { width: 1123px; height: 794px; flex: none; display: flex; flex-direction: column; padding: 32px 36px 20px; background: var(--panel); color: var(--ink); border: 1px solid var(--seam-strong); font-size: 15px; zoom: var(--z, 1); }
+.pp-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; padding-bottom: 14px; border-bottom: 1px solid var(--seam-strong); }
+.pp-head h2 { font-size: calc(22px * var(--fs)); font-weight: 600; line-height: 1.35; }
+.pp-tab { margin-top: 2px; font-size: calc(16px * var(--fs)); font-weight: 600; color: var(--ink-2); }
+.pp-filters { margin-top: 6px; font-size: calc(13px * var(--fs)); color: var(--ink-2); }
+.pp-filters .f-l { color: var(--muted); }
+.pp-meta { text-align: end; font-size: calc(13px * var(--fs)); color: var(--muted); white-space: nowrap; }
+.pp-meta .num { font-size: 12px; color: var(--ink-2); }
+.pp-board { margin-top: 16px; }
+.pp-board .cell { padding: 12px 14px 14px; }
+.pp-board .kpi .c-head { min-height: 22px; }
+.pp-foot { margin-top: auto; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-top: 10px; border-top: 1px solid var(--seam); font-size: calc(13px * var(--fs)); color: var(--muted); }
+.pp-foot .num { font-size: 12px; color: var(--ink-2); }
+.xl { width: min(1000px, 100%); border: 1px solid var(--seam-strong); background: var(--panel); color: var(--ink); }
+.xl-bar { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-bottom: 1px solid var(--seam); background: var(--panel-2); font-size: calc(13px * var(--fs)); color: var(--muted); }
+.xl-grid { overflow: auto; max-height: 520px; }
+.xl-grid table { min-width: 720px; font-size: calc(13px * var(--fs)); table-layout: fixed; }
+.xl-grid th, .xl-grid td { padding: 4px 10px; border: 1px solid var(--grid); text-align: start; font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.xl-grid thead th { background: var(--panel-2); color: var(--muted); text-align: center; font-weight: 400; }
+.xl-grid tbody th { width: 40px; background: var(--panel-2); color: var(--muted); text-align: center; font: 12px var(--font-mono); padding-inline: 4px; }
+.xl-grid td.h { font-weight: 600; background: var(--panel-2); }
+.xl-grid td.title { font-size: calc(16px * var(--fs)); font-weight: 600; }
+.xl-grid td.n { text-align: end; font-family: var(--font-mono); font-feature-settings: "tnum" 1; }
+.xl-grid td.warnc { color: var(--warn); font-weight: 500; }
+.xl-grid td.bad { color: var(--down); font-weight: 500; }
+.xl-grid td.muted { color: var(--muted); }
+.xl-tabs { display: flex; gap: 2px; padding: 4px 8px 0; border-top: 1px solid var(--seam-strong); background: var(--panel-2); overflow: hidden; }
+.xl-tabs button { flex: none; height: 28px; padding-inline: 12px; border: 1px solid transparent; border-top: 0; border-radius: 0 0 var(--r) var(--r); font-size: calc(13px * var(--fs)); color: var(--ink-2); white-space: nowrap; }
+.xl-tabs button:hover { color: var(--ink); }
+.xl-tabs button[aria-selected="true"] { background: var(--panel); border-color: var(--seam-strong); color: var(--ink); font-weight: 500; }
+.xl-tabs .more { color: var(--muted); font: 12px var(--font-mono); align-self: center; padding-inline: 8px; }
+
+/* scrim and review bar */
+.scrim { position: fixed; inset: 0; z-index: 38; backdrop-filter: brightness(.5); opacity: 0; pointer-events: none; transition: opacity .2s var(--ease); }
+.scrim.on { opacity: 1; pointer-events: auto; }
+.review { position: fixed; inset-inline-end: 16px; bottom: 16px; z-index: 50; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; max-width: min(760px, calc(100vw - 32px)); padding: 8px 10px; border: 1px solid var(--seam-strong); border-radius: var(--r-m); background: var(--panel-2); font-size: calc(12px * var(--fs)); color: var(--muted); }
+.review label { display: flex; align-items: center; gap: 6px; }
+.review select { appearance: none; height: 32px; padding-inline: 11px 28px; border: 1px solid var(--seam); border-radius: var(--r); background: var(--panel) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238d949e' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat 8px center / 14px; color: var(--ink); font-size: calc(13px * var(--fs)); }
+.review select:hover { border-color: var(--seam-strong); }
+.clean .review { display: none; }
+
+@media (max-width: 1240px) {
+  .app { grid-template-columns: 228px minmax(0, 1fr); }
+  .spec { grid-template-columns: minmax(0, 1fr); }
+  .spec-notes { position: static; }
+}
+@media (max-width: 760px) {
+  .app { display: block; height: auto; }
+  .top { position: sticky; top: 0; z-index: 10; height: 52px; padding-inline: 6px 10px; gap: 4px; }
+  .menu-btn { display: grid; }
+  .app[data-view="public"] .menu-btn, .app[data-view="gone"] .menu-btn, .app[data-view="pdf"] .menu-btn, .app[data-view="xlsx"] .menu-btn { display: none; }
+  .proj .ic { display: none; }
+  .side { position: fixed; z-index: 39; inset-block: 0; inset-inline-start: 0; width: min(300px, 86vw); transform: translateX(102%); transition: transform .24s var(--ease); border-inline-end: 1px solid var(--seam-strong); }
+  .side-close { display: grid; align-self: flex-start; }
+  .drawer-open .side { transform: none; }
+  .main { padding: 14px 14px 88px; overflow: visible; }
+  .actions .edit, .actions .copy-label { display: none; }
+  .filters { gap: 6px; }
+  .filter { flex: 1; justify-content: space-between; }
+  .fresh, .legend { display: none; }
+  .tabbar { position: sticky; top: 52px; margin-inline: -14px; padding-inline: 14px 6px; }
+  .tab { height: 44px; max-width: 22ch; font-size: calc(15px * var(--fs)); }
+  .tabs { gap: 20px; }
+  .board { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .board > .cell { grid-column: span 2; }
+  .board > .cell.kpi { grid-column: span 1; }
+  .kpi-v .num { font-size: 22px; }
+  .y { height: 196px; } .plot { height: 180px; }
+  .kpi .c-tools, .bars-cell .c-tools { opacity: 1; }
+  .c-tools .c-act.opt { display: none; }
+  .c-more { display: grid; position: relative; }
+  .c-more::after { content: ""; position: absolute; inset: -7px; }
+  .xstat { position: fixed; inset-inline: 10px; top: auto; bottom: 10px; z-index: 36; margin: 0; flex-wrap: wrap; background: var(--panel-2); }
+  .x-end { width: 100%; }
+  .x-end .btn { flex: 1; height: 40px; }
+  /* popovers become bottom sheets */
+  .pop, .pop.wide, .pop.menu { inset: auto 0 0 0 !important; width: auto; max-height: 86vh; border-inline: 0; border-bottom: 0; border-radius: 10px 10px 0 0; animation: sheet .24s var(--ease); }
+  @keyframes sheet { from { transform: translateY(100%); } }
+  .grab { display: block; width: 36px; height: 4px; margin: 8px auto 0; border-radius: 2px; background: var(--seam-strong); }
+  .pop-h { padding-block-start: 8px; align-items: center; }
+  .pop-h .ib { display: grid; width: 40px; height: 40px; margin: 0; }
+  .pop-b { padding-block-end: 20px; }
+  .pop.menu { padding: 6px 6px 12px; }
+  .pop.menu .menu-h { padding: 8px 10px; font-size: calc(15px * var(--fs)); font-weight: 600; color: var(--ink); }
+  .mi { min-height: 44px; }
+  .btn.block-m { width: 100%; height: 44px; }
+  .row-b .btn { height: 40px; }
+  .linkfield input, .linkfield .btn { height: 44px; }
+  .seg button { height: 36px; }
+  .chk input { width: 20px; height: 20px; margin-top: 2px; }
+  /* admin list becomes stacked rows */
+  .toolbar { margin-block: 14px 12px; }
+  .links table, .links tbody, .links tr, .links td { display: block; }
+  .links thead { display: none; }
+  .links tr.row { display: grid; grid-template-columns: minmax(0, 1fr); padding: 12px 14px; border-bottom: 1px solid var(--grid); }
+  .links tr.row td { padding: 0; border: 0; }
+  .links tr.row td.c-flt, .links tr.row td.c-by, .links tr.row td.c-at, .links tr.row td.c-last { display: none; }
+  .links .m-line { display: block; margin-top: 4px; font-size: calc(13px * var(--fs)); color: var(--ink-2); }
+  .links .m-line .num { font-size: 12px; }
+  .links tr.row td.c-ops { margin-top: 10px; }
+  .links .c-name { width: auto; }
+  .links th, .links td { padding-inline: 0; }
+  .links .acts { justify-content: flex-start; gap: 8px; }
+  .links .acts .btn { height: 40px; flex: 1; }
+  .links .acts .ib { width: 40px; height: 40px; }
+  .lrow .ib { width: 40px; height: 40px; }
+  .lrow .btn.ghost { height: 40px; }
+  .pop-b > a { display: inline-flex; align-items: center; min-height: 40px; }
+  .c-note .lk { position: relative; }
+  .c-note .lk::after { content: ""; position: absolute; inset: -12px -8px; }
+  .links tr.cf { display: block; padding: 0 14px 12px; border-bottom: 1px solid var(--grid); }
+  .links tr.cf td { padding: 0; border: 0; }
+  .links tr.row.is-cf { border-bottom-color: transparent; }
+  .links .stale { margin-top: 4px; }
+  .state-note { padding: 24px 16px; }
+  .fixed { margin-block: 14px 12px; }
+  .pubmain { padding-inline: 0; }
+  .gone { min-height: auto; padding-block: 24px; }
+  .review { position: static; max-width: none; margin: 14px 10px 24px; justify-content: center; }
+  .spec { gap: 16px; }
+  .stage { padding: 8px; }
+  .xl-grid table { min-width: 460px; }
+  .xl-grid th, .xl-grid td { padding-inline: 6px; }
+  .xl-grid tbody th { width: 28px; }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<div class="app" id="app" data-view="dash">
+  <header class="top">
+    <button class="ib menu-btn" id="menuBtn" aria-label="القائمة" aria-controls="side"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    <a class="brand" href="#"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="10.5" cy="10.5" r="2.2" fill="var(--accent)"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>مِجهَر</a>
+    <button class="proj"><span class="mark">م</span>المتجر الإلكتروني<svg class="ic" viewBox="0 0 24 24" style="color:var(--muted)" aria-hidden="true"><path d="M8 9l4-4 4 4M8 15l4 4 4-4"/></svg></button>
+    <div class="top-end">
+      <span class="tag pub-only"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.5"/></svg>عرض عام للقراءة فقط</span>
+      <span class="avatar" aria-label="حسابك">ب</span>
+    </div>
+  </header>
+  <nav class="side" id="side" aria-label="التنقل"></nav>
+  <main class="main" id="main" tabindex="-1"></main>
+</div>
+
+<div class="pop" id="pop" role="dialog" aria-modal="false" hidden></div>
+<div class="scrim" id="scrim"></div>
+
+<div class="review" aria-label="أدوات المعاينة">
+  <span>معاينة</span>
+  <select id="rView" aria-label="العرض">
+    <option value="dash">اللوحة</option>
+    <option value="links">الإدارة: الروابط العامة</option>
+    <option value="public">الصفحة العامة</option>
+    <option value="gone">رابط مُلغى</option>
+    <option value="pdf">ملف PDF: الصفحة</option>
+    <option value="xlsx">ملف Excel: المصنّف</option>
+  </select>
+  <select id="rRole" aria-label="الدور"><option value="admin">مدير</option><option value="viewer">مشاهد</option></select>
+  <select id="rTheme" aria-label="الوضع"><option value="dark">داكن</option><option value="light">فاتح</option></select>
+  <select id="rState" aria-label="الحالة"></select>
+  <label>نتيجة التصدير القادم
+    <select id="rOut" aria-label="نتيجة التصدير القادم">
+      <option value="ok">ينجح</option><option value="part">ناقص: بطاقة فشلت وصفوف قُطعت</option><option value="fail">يفشل: المهلة</option><option value="busy">يفشل: الخادم مشغول</option>
+    </select>
+  </label>
+</div>
+<script>
+(() => {
+'use strict';
+const $ = (id) => document.getElementById(id);
+const Q = new URLSearchParams(location.search);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const fmt = (n) => n.toLocaleString('en-US');
+const N = (n) => `<span class="num">${typeof n === 'number' ? fmt(n) : n}</span>`;
+const phone = () => matchMedia('(max-width: 760px)').matches;
+
+/* ---------- icons: 16px line icons, 1.75 stroke ---------- */
+const P = {
+  dl: '<path d="M12 4v11m0 0l-4-4m4 4l4-4M5 20h14"/>',
+  chev: '<path d="M6 9l6 6 6-6"/>',
+  globe: '<circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4c2.4 2.2 3.6 4.9 3.6 8s-1.2 5.8-3.6 8c-2.4-2.2-3.6-4.9-3.6-8S9.6 6.2 12 4z"/>',
+  link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+  linkoff: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1M4 4l16 16"/>',
+  copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6.5A1.5 1.5 0 0 1 6.5 5H15"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  tri: '<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17v.01"/>',
+  open: '<path d="M14 5h5v5M19 5l-8 8M18 14v4a1.5 1.5 0 0 1-1.5 1.5h-10A1.5 1.5 0 0 1 5 18V8.5A1.5 1.5 0 0 1 6.5 7H10"/>',
+  close: '<path d="M6 6l12 12M18 6L6 18"/>',
+  refresh: '<path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/>',
+  edit: '<path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/>',
+  more: '<circle cx="5" cy="12" r="1" fill="currentColor"/><circle cx="12" cy="12" r="1" fill="currentColor"/><circle cx="19" cy="12" r="1" fill="currentColor"/>',
+  spin: '<path d="M12 4a8 8 0 1 0 8 8"/>',
+  lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.5"/>',
+  info: '<circle cx="12" cy="12" r="8"/><path d="M12 11v5M12 8v.01"/>',
+  menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+  up: '<path d="M4 1 7.5 7h-7z"/>',
+};
+const ico = (n, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`;
+const tri = (up) => up ? '<svg width="8" height="8" viewBox="0 0 8 8" aria-hidden="true"><path d="M4 1 7.5 7h-7z" fill="currentColor"/></svg>' : '<svg width="8" height="8" viewBox="0 0 8 8" aria-hidden="true"><path d="M4 7 .5 1h7z" fill="currentColor"/></svg>';
+
+/* ---------- sample data, all of it labelled as such on the page ---------- */
+const DASH = {
+  sales: { t: 'مبيعات الشهر', path: 'المتجر الإلكتروني › المبيعات' },
+  cities: { t: 'أداء المدن', path: 'المتجر الإلكتروني › المبيعات' },
+  mkt: { t: 'مؤشرات التسويق', path: 'المتجر الإلكتروني › التسويق' },
+  wh: { t: 'حالة المستودع', path: 'المستودع › العمليات' },
+};
+const FILTERS = [['الفترة', '30 يوماً'], ['المدينة', 'كل المدن'], ['القناة', 'الكل']];
+const SOURCES = ['المتجر الإلكتروني', 'المستودع'];
+const HOST = 'https://bi.almatjar.example/p/';
+const ftags = (f, cls = 'fchip') => f.map(([l, v]) => `<span class="${cls}"><span class="f-l">${l}</span> ${v}</span>`).join('');
+const fline = (f) => f.map(([l, v]) => `<span class="fp"><span class="f-l" style="color:var(--muted)">${l}</span> ${v}</span>`).join(' ');
+let LINKS = [
+  { id: 1, d: 'sales', tok: 'Hk3x9TqLw2ZrVnB8cYdE1uXo7GaPmJk4sQtWfH6iN0', f: FILTERS, by: 'بدر العمري', at: '2 ديسمبر', tm: '09:14', ago: 'قبل 4 أيام', last: 'قبل ساعتين', idle: 0, age: 4 },
+  { id: 2, d: 'sales', tok: 'Pq7mC2dKx9WsYe4AhBnT5vLrZ1uJgF3oXiR8yDcMk6E', f: [['الفترة', '7 أيام'], ['المدينة', 'الرياض'], ['القناة', 'الكل']], by: 'لمى السالم', at: '18 نوفمبر', tm: '14:02', ago: 'قبل 18 يوماً', last: 'قبل 4 أيام', idle: 4, age: 18 },
+  { id: 3, d: 'cities', tok: 'Zn5wR8bLq3TxYd1KcHe7VmGu2AoPjF9sQiX4tDkW6yE', f: [['الفترة', '90 يوماً'], ['المدينة', 'كل المدن']], by: 'بدر العمري', at: '20 سبتمبر', tm: '11:40', ago: 'قبل 77 يوماً', last: 'قبل 52 يوماً', idle: 52, age: 77 },
+  { id: 4, d: 'mkt', tok: 'Ec2yT6mNx8LbQd4WhKr1VpGs9AuJoF3zXiH7tDkR5nM', f: [['الفترة', 'آخر 6 أشهر']], by: 'نوف الحربي', at: '11 أكتوبر', tm: '16:25', ago: 'قبل 57 يوماً', last: 'قبل 41 يوماً', idle: 41, age: 57 },
+  { id: 5, d: 'wh', tok: 'Vb8dK3nR5xTq1LcYw7HmGe2ZuAoPjF9sQiX4tDkW6yN', f: [['كل القيم', '']], by: 'بدر العمري', at: '5 ديسمبر', tm: '17:48', ago: 'أمس', last: null, idle: null, age: 1 },
+];
+let NEXTID = 6;
+const linkUrl = (l) => HOST + l.tok;
+const shortUrl = (l) => `…/p/${l.tok.slice(0, 6)}…${l.tok.slice(-4)}`;
+const stale = (l) => (l.idle !== null ? l.idle : l.age) >= 30;
+const fltText = (l) => l.f.length === 1 && l.f[0][1] === '' ? `<span style="color:var(--muted)">بلا فلاتر</span> كل القيم` : fline(l.f);
+const lastText = (l) => l.last === null ? (l.age >= 30 ? 'لم يُفتح قط' : 'لم يُفتح بعد') : l.last;
+
+/* ---------- dashboard content ---------- */
+const CARDS = {
+  rev: { kind: 'kpi', title: 'الإيرادات', value: '1,284,500', unit: 'ر.س', delta: '+12.4%', up: true, vs: '1,142,700', file: 'الإيرادات' },
+  ord: { kind: 'kpi', title: 'الطلبات', value: '8,392', unit: '', delta: '+5.1%', up: true, vs: '7,985', file: 'الطلبات' },
+  avg: { kind: 'kpi', title: 'متوسط السلة', value: '153', unit: 'ر.س', delta: '−2.3%', up: false, vs: '157', file: 'متوسط السلة' },
+  new: { kind: 'kpi', title: 'العملاء الجدد', value: '1,207', unit: '', delta: '+8.9%', up: true, vs: '1,108', file: 'العملاء الجدد' },
+  line: { kind: 'line', title: 'الإيرادات اليومية', span: 3, file: 'الإيرادات اليومية' },
+  cities: { kind: 'bars', title: 'الطلبات حسب المدينة', bars: [['الرياض', 3120], ['جدة', 2240], ['الدمام', 1180], ['مكة', 960], ['المدينة', 892]], total: '8,392', unit: 'طلباً', file: 'الطلبات حسب المدينة' },
+  orders: { kind: 'table', title: 'آخر الطلبات', span: 4, file: 'آخر الطلبات',
+    cols: [['رقم الطلب', 'id'], ['العميل', ''], ['المدينة', ''], ['المبلغ (ر.س)', 'n'], ['الحالة', 'st'], ['الوقت', 'tm']],
+    rows: [['10482', 'نورة القحطاني', 'الرياض', '1,240.00', 'done', '09:14'], ['10481', 'فهد العتيبي', 'جدة', '386.50', 'ship', '09:02'], ['10480', 'سارة الزهراني', 'الدمام', '2,015.00', 'done', '08:47'], ['10479', 'عبدالله الشمري', 'مكة', '92.00', 'void', '08:31'], ['10478', 'ريم الدوسري', 'الرياض', '640.00', 'done', '08:12']] },
+  cityTop: { kind: 'bars', title: 'المدن الأعلى إيراداً', span: 2, bars: [['الرياض', 3120], ['جدة', 2240], ['الدمام', 1180], ['مكة', 960], ['المدينة', 892]], total: '8,392', unit: 'طلباً', file: 'المدن الأعلى إيراداً' },
+  returns: { kind: 'bars', title: 'المرتجعات حسب المدينة', span: 2, bars: [['جدة', 212], ['الرياض', 188], ['مكة', 97], ['الدمام', 64], ['المدينة', 41]], total: '602', unit: 'مرتجعاً', file: 'المرتجعات حسب المدينة' },
+  cityTbl: { kind: 'table', title: 'أداء المدن', span: 4, file: 'أداء المدن',
+    cols: [['المدينة', ''], ['الطلبات', 'n'], ['الإيرادات (ر.س)', 'n'], ['متوسط السلة', 'n'], ['النمو', 'n']],
+    rows: [['الرياض', '3,120', '482,300', '155', '+14.2%'], ['جدة', '2,240', '338,900', '151', '+9.8%'], ['الدمام', '1,180', '177,600', '150', '+6.1%'], ['مكة', '960', '139,200', '145', '−1.4%'], ['المدينة', '892', '146,500', '164', '+11.7%']] },
+  topProd: { kind: 'bars', title: 'المنتجات الأكثر مبيعاً', span: 2, bars: [['قهوة', 1840], ['تمر', 1520], ['عسل', 960], ['بخور', 744], ['عود', 410]], total: '5,474', unit: 'قطعة', file: 'المنتجات الأكثر مبيعاً' },
+  lowStock: { kind: 'table', title: 'مخزون منخفض', span: 2, file: 'مخزون منخفض',
+    cols: [['المنتج', ''], ['المخزون', 'n'], ['حد الطلب', 'n']],
+    rows: [['عسل سدر', '18', '40'], ['بخور مخمّر', '22', '30'], ['عود كمبودي', '6', '10']] },
+};
+const TABS = [
+  { id: 't1', name: 'نظرة عامة', cards: ['rev', 'ord', 'avg', 'new', 'line', 'cities', 'orders'] },
+  { id: 't2', name: 'المدن', cards: ['cityTop', 'returns', 'cityTbl'] },
+  { id: 't3', name: 'المنتجات', cards: ['topProd', 'lowStock'] },
+];
+const ALL_Q = TABS.flatMap((t) => t.cards);
+const cur = [37900, 40100, 41300, 38300, 37000, 40600, 43100, 41800, 39300, 38600, 42100, 44400, 42900, 41000, 40300, 43600, 46100, 44500, 41900, 41400, 44900, 47500, 45800, 43400, 43100, 46600, 49000, 47300, 44600, 46100];
+const prevS = [33700, 35700, 36700, 34100, 32900, 36100, 38300, 37200, 35000, 34300, 37500, 39500, 38200, 36500, 35900, 38800, 41000, 39600, 37300, 36800, 39900, 42300, 40700, 38600, 38300, 41500, 43600, 42100, 39700, 40900];
+const dayLabel = (i) => (7 + i <= 30 ? (7 + i) + ' نوفمبر' : (7 + i - 30) + ' ديسمبر');
+const yy = (v) => 200 - (v - 30000) / 100;
+const pts = (a) => a.map((v, i) => (i * 600 / 29).toFixed(1) + ',' + yy(v).toFixed(1)).join(' ');
+
+/* ---------- state ---------- */
+const U = {
+  view: Q.get('view') || 'dash',
+  theme: Q.get('theme') || 'dark',
+  state: Q.get('state') || '',
+  out: Q.get('out') || 'ok',
+  tabs: Q.get('tabs') !== '0',
+  tab: Q.get('tab') || 't1',
+  role: Q.get('role') === 'viewer' ? 'viewer' : 'admin',
+};
+const adm = () => U.role === 'admin';
+const X = { phase: 'idle', fmt: 'pdf', scope: 'all', done: 0, total: 12, secs: 0, timer: null, printed: false };
+const CX = {}; /* a card's own export: { phase: run|ok|bad|cut|print, fmt, msg } */
+const SH = { mode: 'list', checked: false, confirm: null, copied: false, note: '', err: false, fail: false, retry: false };
+const LK = { filter: 'all', confirm: null, fail: false, loading: false };
+let POP = { kind: null, anchor: null, card: null };
+let lastFocus = null;
+const timers = new Set();
+const later = (fn, ms) => { const t = setTimeout(() => { timers.delete(t); fn(); }, ms); timers.add(t); return t; };
+
+const sidebar = () => {
+  const nav = (c, svg, label, cur) => `<a class="${cur ? 'cur' : ''}" href="#"${cur ? ' aria-current="page"' : ''}><svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${svg}</svg>${label}</a>`;
+  const close = `<button class="ib side-close" id="sideClose" aria-label="إغلاق القائمة">${ico('close')}</button>`;
+  if (U.view === 'links') {
+    return `${close}<div class="navgroup"><div class="side-h">الإدارة</div>
+      ${nav('', '<circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 4.5a3.5 3.5 0 0 1 0 7M21 20c0-2.6-1.6-4.8-4-5.6"/>', 'المستخدمون')}
+      ${nav('', '<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/>', 'المشاريع')}
+      ${nav('', '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>', 'الصلاحيات')}
+      ${nav('', P.globe, `الروابط العامة<span class="count">${LINKS.length}</span>`, true)}
+      ${nav('', '<rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1"/><rect x="4" y="13" width="16" height="7" rx="1"/>', 'اللوحات')}
+      ${nav('', '<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor"/>', 'الهوية')}
+      ${nav('', '<path d="M3 12h4l3-7 4 14 3-7h4"/>', 'سجل الاستعلامات')}</div>
+      <div class="side-foot">بواسطة مجهر</div>`;
+  }
+  return `${close}<div class="navgroup">
+      ${nav('', '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>', 'اللوحات', true)}
+      ${nav('', '<rect x="4" y="5" width="16" height="14" rx="1.5"/><path d="M4 10h16M10 10v9"/>', 'مستعرض الجداول')}
+      ${adm() ? nav('', '<circle cx="9" cy="8" r="3.5"/><path d="M3 20c1-3.2 3.3-5 6-5s5 1.8 6 5M16 4.5a3.5 3.5 0 0 1 0 7M18 15c1.6.6 2.6 2.4 3 5"/>', 'الإدارة') : ''}</div>
+    <div><div class="side-h">المجلدات</div>
+      <div class="fold">${ico('chev')}المبيعات<span class="count">4</span></div>
+      <div class="kids"><a class="here" href="#" aria-current="page">مبيعات الشهر</a><a href="#">أداء المدن</a><a href="#">المرتجعات</a><a href="#">العملاء الجدد</a></div>
+      <div class="fold" style="font-weight:500">${ico('chev')}التسويق<span class="count">3</span></div>
+      <div class="fold">${ico('chev')}العمليات<span class="count">2</span></div></div>
+    <div class="side-foot">بواسطة مجهر</div>`;
+};
+
+/* ---------- cards ---------- */
+const stateHTML = {
+  loading: (k) => k === 'kpi' ? '<span class="sk" style="width:55%;margin-top:10px"></span><span class="sk" style="width:80%;height:24px;margin-top:10px"></span><span class="sk" style="width:65%;margin-top:10px"></span>'
+    : k === 'bars' ? '<div>' + [76, 55, 30, 25, 23].map((w) => `<div style="display:grid;grid-template-columns:56px 1fr;gap:10px;align-items:center;margin-top:12px"><span class="sk"></span><span class="sk" style="height:16px;width:${w}%"></span></div>`).join('') + '</div>'
+      : '<div><span class="sk" style="width:40%"></span><span class="sk" style="height:170px;margin-top:16px"></span><span class="sk" style="width:70%;margin-top:16px"></span></div>',
+  error: (k, pub) => `<p class="msg">${pub ? 'تعذّر تحميل هذه البطاقة. جرّب مرة أخرى بعد قليل.' : 'تعذّر تشغيل الاستعلام: انتهت المهلة بعد 30 ثانية.'}</p><div class="msg-actions"><button class="btn">إعادة المحاولة</button>${pub ? '' : '<button class="btn">فتح في المحرر</button>'}</div>`,
+};
+const toolsHTML = (id) => `<div class="c-tools">
+  ${adm() ? `<a class="c-act opt" href="#" aria-label="تعديل البطاقة" title="تعديل البطاقة">${ico('edit')}</a>` : ''}
+  <button class="c-act opt" aria-label="تحديث البطاقة" title="تحديث البطاقة">${ico('refresh')}</button>
+  <button class="c-act opt" data-act="dl" data-card="${id}" aria-haspopup="menu" aria-expanded="false" aria-label="تنزيل نتائج البطاقة" title="تنزيل نتائج البطاقة">${ico('dl')}</button>
+  <button class="c-act c-more" data-act="more" data-card="${id}" aria-haspopup="menu" aria-expanded="false" aria-label="إجراءات البطاقة" title="إجراءات البطاقة">${ico('more')}</button>
+</div>`;
+
+function cellHTML(id, o = {}) {
+  const c = CARDS[id];
+  const pre = o.print ? 'p' : 'b';
+  const head = `<div class="c-head"><h2>${c.title}</h2>${c.kind === 'line' || c.kind === 'table' ? `<span class="c-meta">${o.print ? 'حُدّث <span class="num">09:31</span>' : 'قبل 3 دقائق'}</span>` : ''}${o.tools ? toolsHTML(id) : ''}</div>`;
+  let body = '';
+  if (c.kind === 'kpi') {
+    body = `<div class="kpi-v"><span class="num">${c.value}</span>${c.unit ? `<span class="unit">${c.unit}</span>` : ''}</div>
+      <div class="kpi-d"><span class="delta ${c.up ? 'up' : 'down'}" dir="ltr">${tri(c.up)}${c.delta}</span><span>مقابل ${N(c.vs)}</span></div>
+      <div class="kpi-f">${o.print ? 'حُدّث <span class="num">09:31</span>' : 'حُدّث قبل 3 دقائق'}</div>`;
+  } else if (c.kind === 'line') {
+    const live = !o.print;
+    body = `<div class="legend"><span><i class="sw" style="background:var(--accent)"></i>آخر 30 يوماً</span><span><i class="sw" style="background:var(--prev)"></i>الفترة السابقة</span></div>
+      <div class="chart"><div class="y"><span>50 ألف</span><span>45 ألف</span><span>40 ألف</span><span>35 ألف</span><span>30 ألف</span></div>
+      <div class="plot" data-plot><svg viewBox="0 0 600 200" preserveAspectRatio="none" role="img" aria-label="الإيرادات اليومية لآخر 30 يوماً مقارنة بالفترة السابقة">${[0, 50, 100, 150, 200].map((g) => `<line x1="0" x2="600" y1="${g}" y2="${g}" stroke="${g === 200 ? 'var(--seam-strong)' : 'var(--grid)'}" vector-effect="non-scaling-stroke"/>`).join('')}<polyline points="${pts(prevS)}" fill="none" stroke="var(--prev)" stroke-width="1.5" vector-effect="non-scaling-stroke" stroke-linejoin="round"/><polyline points="${pts(cur)}" fill="none" stroke="var(--accent)" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg></div></div>
+      <div class="x"><span>7 نوفمبر</span><span>14 نوفمبر</span><span>21 نوفمبر</span><span>28 نوفمبر</span><span>6 ديسمبر</span></div>`;
+  } else if (c.kind === 'bars') {
+    const max = Math.max(...c.bars.map((b) => b[1]));
+    body = `<div class="bar-list">${c.bars.map(([n, v]) => `<div class="bar"><span>${n}</span><div class="bar-track"><div class="bar-fill" style="width:${(v / max * 76).toFixed(1)}%"></div><span class="bar-val">${fmt(v)}</span></div></div>`).join('')}</div>
+      <div class="bars-foot"><span>المجموع ${N(c.total)} ${c.unit}</span><span>${o.print ? 'حُدّث <span class="num">09:31</span>' : 'حُدّث قبل 3 دقائق'}</span></div>`;
+  } else {
+    const st = { done: ['مكتمل', 'var(--up)'], ship: ['قيد الشحن', 'var(--warn)'], void: ['ملغى', 'var(--down)'] };
+    const cell = (v, k) => k === 'id' ? `<td><span class="num muted">${v}</span></td>` : k === 'n' ? `<td class="end num">${v}</td>` : k === 'tm' ? `<td class="end num muted">${v}</td>` : k === 'st' ? `<td><span class="st-dot"><i style="background:${st[v][1]}"></i>${st[v][0]}</span></td>` : `<td>${v}</td>`;
+    const shown = o.print && c.rows.length > 4 ? c.rows.slice(0, 4) : c.rows;
+    body = `<div class="tbl-wrap"><table><thead><tr>${c.cols.map(([h, k]) => `<th class="${k === 'n' || k === 'tm' ? 'end' : ''}">${h}</th>`).join('')}</tr></thead><tbody>${shown.map((r) => `<tr>${r.map((v, i) => cell(v, c.cols[i][1])).join('')}</tr>`).join('')}</tbody></table></div>`;
+  }
+  const cls = c.kind === 'bars' ? 'bars-cell' : '';
+  const span = c.span ? ` span-${c.span}` : '';
+  const forced = o.state || 'data';
+  const stBody = forced === 'data' ? '' : (stateHTML[forced] ? stateHTML[forced](c.kind, o.pub) : '');
+  return `<section class="cell ${c.kind} ${cls}${span}" data-card="${id}" data-kind="${c.kind}" data-state="${forced}" aria-label="${c.title}">${head}<div class="note-slot" data-slot="${id}"></div><div class="data">${body}</div><div class="state">${stBody}</div></section>`;
+}
+
+function bindPlots(root) {
+  root.querySelectorAll('[data-plot]').forEach((plot) => {
+    if (plot.querySelector('.cross')) return;
+    plot.insertAdjacentHTML('beforeend', '<div class="cross" style="position:absolute;top:0;bottom:0;width:1px;background:var(--seam-strong);pointer-events:none"></div><div class="dot" style="position:absolute;width:9px;height:9px;margin:-4.5px 0 0 -4.5px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 2px var(--panel);pointer-events:none"></div><div class="tip" style="position:absolute;top:4px;min-width:190px;padding:9px 11px;border:1px solid var(--seam-strong);border-radius:6px;background:var(--panel-2);font-size:calc(13px * var(--fs));direction:rtl;pointer-events:none"></div>');
+    const cross = plot.querySelector('.cross'), dot = plot.querySelector('.dot'), tip = plot.querySelector('.tip');
+    const show = (i) => {
+      const x = i * 100 / 29;
+      cross.style.left = x + '%'; dot.style.left = x + '%'; dot.style.top = (yy(cur[i]) / 2) + '%'; tip.style.left = x + '%';
+      tip.style.transform = x > 55 ? 'translateX(calc(-100% - 14px))' : 'translateX(14px)';
+      tip.innerHTML = `<div style="color:var(--muted);margin-bottom:4px">${dayLabel(i)}</div><div style="display:flex;justify-content:space-between;gap:16px"><span>آخر 30 يوماً</span><span><span class="num">${fmt(cur[i])}</span> ر.س</span></div><div style="display:flex;justify-content:space-between;gap:16px"><span>الفترة السابقة</span><span style="color:var(--muted)"><span class="num">${fmt(prevS[i])}</span> ر.س</span></div>`;
+    };
+    plot.addEventListener('mousemove', (e) => { const r = plot.getBoundingClientRect(); show(Math.max(0, Math.min(29, Math.round((e.clientX - r.left) / r.width * 29)))); });
+    show(24);
+  });
+}
+
+/* ---------- words ---------- */
+const cardsW = (n) => n === 1 ? 'بطاقة واحدة' : n === 2 ? 'بطاقتان' : n <= 10 ? `${N(n)} بطاقات` : `${N(n)} بطاقة`;
+const tabsW = (n) => n === 2 ? 'تبويبان' : `${N(n)} تبويبات`;
+const linksW = (n) => n === 1 ? 'رابط عام واحد' : n === 2 ? 'رابطان عامان' : n <= 10 ? `${n} روابط عامة` : `${n} رابطاً عاماً`;
+const FMT = { pdf: '<span class="lat">PDF</span>', xlsx: '<span class="lat">Excel</span>', csv: '<span class="lat">CSV</span>' };
+const EXT = { pdf: 'pdf', xlsx: 'xlsx', csv: 'csv' };
+const tabNow = () => TABS.find((t) => t.id === U.tab) || TABS[0];
+const myLinks = () => LINKS.filter((l) => l.d === 'sales');
+
+/* ---------- dashboard view ---------- */
+function pubTag() {
+  const n = myLinks().length;
+  return n === 0 ? '' : `<button class="tag pub" data-act="share" data-f="pubtag" aria-haspopup="dialog" aria-label="${linksW(n)}، افتح الروابط العامة لهذه اللوحة" title="هذه اللوحة لها ${linksW(n)} تفتح بلا تسجيل دخول">${ico('globe')}${linksW(n)}</button>`;
+}
+function renderDash() {
+  $('main').innerHTML = `
+    <nav class="crumbs" aria-label="المسار"><a href="#">المتجر الإلكتروني</a><svg class="ic" viewBox="0 0 24 24" style="width:12px;height:12px" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg><a href="#">المبيعات</a></nav>
+    <div class="title-row">
+      <div><div class="h1-row"><h1>مبيعات الشهر</h1><span class="tag">بيانات تجريبية</span><span id="pubSlot">${adm() ? pubTag() : ''}</span></div><p class="desc">الإيرادات والطلبات في كل المدن، من قاعدة المتجر مباشرة.</p></div>
+      <div class="actions" role="group" aria-label="إجراءات اللوحة">
+        <button class="btn" data-act="copylink" aria-label="نسخ الرابط مع الفلاتر">${ico('link')}<span class="copy-label">نسخ الرابط مع الفلاتر</span></button>
+        <button class="btn" id="btnExport" data-act="export" aria-haspopup="dialog" aria-expanded="false">${ico('dl')}تصدير${ico('chev')}</button>
+        ${adm() ? `<button class="btn" id="btnShare" data-act="share" aria-haspopup="dialog" aria-expanded="false">${ico('globe')}رابط عام</button>
+        <button class="btn edit">${ico('edit')}تعديل</button>` : ''}
+        <button class="ib" aria-label="تحديث كل البطاقات">${ico('refresh')}</button>
+      </div>
+    </div>
+    <div id="xslot"></div>
+    <div class="filters" role="toolbar" aria-label="الفلاتر">
+      <div class="seg" role="group" aria-label="الفترة"><button aria-pressed="false">7 أيام</button><button aria-pressed="true">30 يوماً</button><button aria-pressed="false">90 يوماً</button><button aria-pressed="false">مخصصة</button></div>
+      <button class="filter"><span><span class="f-l">المدينة</span> كل المدن</span>${ico('chev')}</button>
+      <button class="filter"><span><span class="f-l">القناة</span> الكل</span>${ico('chev')}</button>
+      <span class="fresh">${ico('refresh')}آخر تحديث قبل 3 دقائق</span>
+    </div>
+    ${U.tabs ? tabbar() : ''}
+    <div class="board" id="board"></div>
+    <div class="page-foot"><span>البيانات المعروضة تجريبية</span><span>بواسطة مجهر</span></div>`;
+  renderBoard(); renderStrip();
+}
+function tabbar() {
+  return `<div class="tabbar" id="tabbar"><div class="tabs" role="tablist" aria-label="تبويبات اللوحة">${TABS.map((t) => `<button class="tab" role="tab" data-act="tab" data-id="${t.id}" aria-selected="${t.id === U.tab}">${t.name}</button>`).join('')}<span class="ink" id="ink"></span></div></div>`;
+}
+function placeInk() {
+  const ink = $('ink'); const sel = document.querySelector('.tab[aria-selected="true"]');
+  if (!ink || !sel) return;
+  const box = ink.parentElement;
+  ink.style.width = sel.offsetWidth + 'px';
+  ink.style.insetInlineStart = (box.clientWidth - sel.offsetLeft - sel.offsetWidth) + 'px';
+}
+function renderBoard() {
+  const ids = U.tabs ? tabNow().cards : TABS[0].cards;
+  $('board').innerHTML = ids.map((id) => cellHTML(id, { tools: true })).join('');
+  bindPlots($('board'));
+  ids.forEach(renderNote);
+  placeInk();
+}
+
+/* a card's own export note */
+function noteHTML(id) {
+  const c = CX[id]; if (!c) return '';
+  const f = FMT[c.fmt], t = CARDS[id].file;
+  if (c.phase === 'run') return `<div class="c-note run" role="status">${ico('spin', 'spin')}<span>جارٍ تجهيز ${f}…</span><button class="lk" data-act="note-close" data-card="${id}">إلغاء</button></div>`;
+  if (c.phase === 'ok') return `<div class="c-note ok" role="status"><span style="color:var(--up);display:inline-flex">${ico('check')}</span><span>نُزّل «${t}.${EXT[c.fmt]}»</span></div>`;
+  if (c.phase === 'print') return `<div class="c-note ok" role="status"><span style="color:var(--up);display:inline-flex">${ico('check')}</span><span>جاهز للطباعة. اختر «حفظ بصيغة <span class="lat">PDF</span>» من النافذة.</span><button class="lk" data-act="note-print" data-card="${id}">فتح النافذة</button></div>`;
+  if (c.phase === 'cut') return `<div class="c-note cut" role="status"><span style="color:var(--warn);display:inline-flex">${ico('tri')}</span><span>تم تصدير أول ${N(5000)} صف فقط. الملف لا يحوي بقية الصفوف.</span><button class="lk" data-act="note-close" data-card="${id}">إغلاق</button></div>`;
+  return `<div class="c-note bad" role="alert"><span style="display:inline-flex">${ico('tri')}</span><span>${c.msg}</span><button class="lk" data-act="note-retry" data-card="${id}" data-fmt="${c.fmt}">إعادة المحاولة</button></div>`;
+}
+function renderNote(id) {
+  const slot = document.querySelector(`[data-slot="${id}"]`); if (!slot) return;
+  slot.innerHTML = noteHTML(id);
+  const cell = slot.closest('.cell'); if (cell) cell.classList.toggle('busy', !!CX[id]);
+}
+function cardExport(id, f, freeze) {
+  closePop(true);
+  CX[id] = { phase: 'run', fmt: f };
+  renderNote(id);
+  if (freeze) return;
+  later(() => {
+    if (!CX[id] || CX[id].phase !== 'run') return;
+    const bad = (msg) => { CX[id] = { phase: 'bad', fmt: f, msg }; renderNote(id); };
+    if (U.out === 'fail') return bad(`تعذّر تجهيز ${FMT[f]}: انتهت مهلة الاستعلام.`);
+    if (U.out === 'busy') return bad('الخادم يجهّز ملفاً آخر الآن. أعد المحاولة بعد لحظات.');
+    if (f === 'pdf') CX[id] = { phase: 'print', fmt: f };
+    else if (U.out === 'part' && CARDS[id].kind === 'table') CX[id] = { phase: 'cut', fmt: f };
+    else { CX[id] = { phase: 'ok', fmt: f }; later(() => { if (CX[id] && CX[id].phase === 'ok') { delete CX[id]; renderNote(id); } }, 4000); }
+    renderNote(id);
+  }, 1500);
+}
+
+/* the receipt strip */
+function stripHTML() {
+  const f = FMT[X.fmt];
+  const where = !U.tabs ? '' : X.scope === 'all' ? ` في ${tabsW(3)}` : ` في «${tabNow().name}»`;
+  const flt = `<b>${fline(FILTERS)}</b>`;
+  const closeBtn = '<button class="btn" data-act="x-close">إغلاق</button>';
+  const row = (cls, icon, t, d, end, extra = '') => `<div class="xstat ${cls}" data-phase="${X.phase}" role="${cls === 'bad' ? 'alert' : 'status'}"><span class="x-ic">${icon}</span><div class="x-main"><div class="x-t">${t}</div>${extra}<div class="x-d">${d}</div></div><div class="x-end">${end}</div></div>`;
+  if (X.phase === 'run') {
+    const d = X.fmt === 'pdf' ? `<span id="xCount">${N(X.done)} من ${N(X.total)} بطاقة</span> · البطاقات التي لم تُفتح بعد تعمل الآن` : `يجهّزه الخادم، <span id="xCount">${N(X.secs)} ثانية</span> حتى الآن. قد يستغرق نصف دقيقة.`;
+    const track = X.fmt === 'pdf' ? `<div class="track" role="progressbar" aria-valuemin="0" aria-valuemax="${X.total}" aria-valuenow="${X.done}" aria-label="تقدم التجهيز"><i id="xBar" style="--w:${(X.done / X.total * 100).toFixed(0)}%"></i></div>` : '';
+    return row('run', ico('spin', 'spin'), `جارٍ تجهيز ${f} للوحة`, d, '<button class="btn" data-act="x-cancel" data-f="xcancel">إلغاء</button>', track);
+  }
+  if (X.phase === 'ok') {
+    if (X.fmt === 'pdf') return row('ok', ico('check'), `جاهز للطباعة: ${cardsW(X.total)}${where}`, X.printed ? `فُتحت نافذة الطباعة. اختر «حفظ بصيغة <span class="lat">PDF</span>» منها. ${N(4)} صفحات <span class="lat">A4</span> عرضية.` : `اختر «حفظ بصيغة <span class="lat">PDF</span>» من نافذة الطباعة. ${N(4)} صفحات <span class="lat">A4</span> عرضية، بالفلاتر: ${flt}`, `<button class="btn" data-act="x-print">${X.printed ? 'فتحها من جديد' : 'فتح نافذة الطباعة'}</button>${closeBtn}`);
+    return row('ok', ico('check'), `نُزّل «مبيعات الشهر.xlsx»`, `${N(X.scope === 'all' || !U.tabs ? 13 : tabNow().cards.length + 1)} ورقة: «عن الملف» ثم ورقة لكل بطاقة. بالفلاتر: ${flt}`, closeBtn);
+  }
+  if (X.phase === 'part') {
+    if (X.fmt === 'pdf') return row('part', ico('tri'), `جاهز للطباعة، لكن <b>بطاقتين</b> لم تُجهَّزا`, 'ظهرت مكانهما في الصفحة جملة السبب بدل الرسم.', `<button class="btn" data-act="x-retry">إعادة التجهيز</button><button class="btn" data-act="x-print">فتح نافذة الطباعة</button>${closeBtn}`, '<ul class="x-list"><li><span>المنتجات الأكثر مبيعاً</span><span>انتهت مهلة الاستعلام</span></li><li><span>مخزون منخفض</span><span>لا تملك صلاحية مشروعها</span></li></ul>');
+    return row('part', ico('tri'), `نُزّل الملف، لكنه <b>ناقص</b>`, 'ذُكر هذا في ورقة «عن الملف» أيضاً.', `<button class="btn" data-act="x-retry">إعادة التجهيز</button>${closeBtn}`, `<ul class="x-list"><li><span>آخر الطلبات</span><span>قُطعت عند ${N(5000)} صف</span></li><li><span>المنتجات الأكثر مبيعاً</span><span>لم تُجهَّز: انتهت مهلة الاستعلام</span></li></ul>`);
+  }
+  if (X.phase === 'bad') {
+    const why = U.out === 'busy' ? 'الخادم يجهّز ملفاً آخر الآن. أعد المحاولة بعد لحظات.' : `انتهت مهلة الخادم بعد ${N(120)} ثانية. جرّب التبويب المفتوح وحده، أو فلاتر أضيق.`;
+    return row('bad', ico('tri'), `<b>تعذّر</b> تجهيز ${f}`, why, `<button class="btn" data-act="x-retry">إعادة المحاولة</button>${closeBtn}`);
+  }
+  return '';
+}
+function renderStrip() {
+  const slot = $('xslot'); if (!slot) return;
+  const cur = slot.firstElementChild;
+  if (X.phase === 'run' && cur && cur.dataset.phase === 'run') {
+    const c = $('xCount'); if (c) c.innerHTML = X.fmt === 'pdf' ? `${N(X.done)} من ${N(X.total)} بطاقة` : `${N(X.secs)} ثانية`;
+    const b = $('xBar'); if (b) { b.style.setProperty('--w', (X.done / X.total * 100).toFixed(0) + '%'); b.parentElement.setAttribute('aria-valuenow', X.done); }
+    return;
+  }
+  slot.innerHTML = stripHTML();
+}
+function startExport(freeze) {
+  clearInterval(X.timer);
+  X.phase = 'run'; X.done = freeze ? 7 : 0; X.secs = freeze ? 12 : 0; X.printed = false;
+  X.total = !U.tabs ? 7 : X.scope === 'all' ? 12 : tabNow().cards.length;
+  if (freeze && X.total < 8) X.done = X.total - 2;
+  closePop(true); renderStrip();
+  if (freeze) return;
+  X.timer = setInterval(() => {
+    if (X.fmt === 'pdf') { X.done++; if (X.done >= X.total) return finishExport(); }
+    else { X.secs++; if (X.secs >= 8) return finishExport(); }
+    renderStrip();
+  }, X.fmt === 'pdf' ? 330 : 450);
+}
+function finishExport() {
+  clearInterval(X.timer);
+  X.phase = U.out === 'ok' ? 'ok' : U.out === 'part' ? 'part' : 'bad';
+  renderStrip();
+}
+
+/* ---------- popovers and sheets ---------- */
+function exportHTML() {
+  const t = tabNow(), tabbed = U.tabs;
+  const n = !tabbed ? 7 : X.scope === 'all' ? 12 : t.cards.length;
+  const desc = X.fmt === 'pdf'
+    ? 'صفحات <span class="lat">A4</span> عرضية بعنوان اللوحة والفلاتر ووقت التصدير. يجهّزها المتصفح وتحفظها من نافذة الطباعة.'
+    : 'ملف واحد: ورقة «عن الملف» وورقة لكل بطاقة بصفوفها كما في <span class="lat">CSV</span>. يجهّزه الخادم.';
+  const prep = X.fmt === 'pdf' ? 'تعمل البطاقات التي لم تُفتح بعد، ثم تُرتَّب الصفحات.' : 'قد يستغرق نصف دقيقة. يمكنك متابعة القراءة.';
+  return `<div class="grab"></div>
+  <div class="pop-h"><div><h2>تصدير اللوحة</h2><div class="sub">مبيعات الشهر</div></div><button class="ib" data-act="pop-close" aria-label="إغلاق">${ico('close')}</button></div>
+  <div class="pop-b">
+    <div><div class="field-l" id="fmtL">الصيغة</div>
+      <div class="seg full" role="radiogroup" aria-labelledby="fmtL"><button role="radio" aria-checked="${X.fmt === 'pdf'}" data-act="fmt" data-v="pdf" data-f="fmt-pdf"><span class="lat">PDF</span></button><button role="radio" aria-checked="${X.fmt === 'xlsx'}" data-act="fmt" data-v="xlsx" data-f="fmt-xlsx"><span class="lat">Excel</span></button></div>
+      <p class="hint opt-desc">${desc}</p></div>
+    ${tabbed ? `<div><div class="field-l" id="scopeL">ما يُصدَّر</div>
+      <div class="seg full" role="radiogroup" aria-labelledby="scopeL"><button role="radio" aria-checked="${X.scope === 'all'}" data-act="scope" data-v="all" data-f="sc-all">كل التبويبات</button><button role="radio" aria-checked="${X.scope === 'tab'}" data-act="scope" data-v="tab" data-f="sc-tab">التبويب المفتوح</button></div></div>` : ''}
+    <dl class="sum"><dt>البطاقات</dt><dd>${cardsW(n)} استعلام${tabbed ? (X.scope === 'all' ? ` في ${tabsW(3)}` : ` في «${t.name}»`) : ''}</dd>
+      <dt>الفلاتر</dt><dd>${fline(FILTERS)}</dd>
+      <dt>التجهيز</dt><dd>${prep}</dd></dl>
+    <div class="row-b"><button class="btn primary" data-act="run-export" data-f="run">تصدير ${FMT[X.fmt]}</button><button class="btn" data-act="pop-close">إلغاء</button></div>
+  </div>`;
+}
+function cardMenuHTML(id, more) {
+  const rows = (fmts) => fmts.map((f) => `<button class="mi" role="menuitem" data-act="card-x" data-fmt="${f}" data-card="${id}" data-f="${f}">${ico('dl')}${more ? 'تنزيل ' : ''}${FMT[f]}<span class="ext">.${EXT[f]}</span></button>`).join('');
+  if (more) return `<div class="grab"></div><div class="menu-h">إجراءات البطاقة</div>
+    ${adm() ? `<a class="mi" role="menuitem" href="#" data-f="edit">${ico('edit')}تعديل البطاقة</a>` : ''}<button class="mi" role="menuitem" data-f="refresh">${ico('refresh')}تحديث</button><hr>${rows(['csv', 'xlsx', 'pdf'])}`;
+  return `<div class="menu-h">تنزيل نتائج البطاقة</div>${rows(['csv', 'xlsx', 'pdf'])}`;
+}
+const sees = () => `<ul class="sees">
+  <li>${ico('eye')}<span>اللوحة للقراءة فقط، بتبويباتها وبطاقاتها كما تراها الآن.</span></li>
+  <li>${ico('lock')}<span>الفلاتر مثبّتة على ما تراه الآن، ولا يغيّرها من يفتح الرابط.<span class="ftags">${ftags(FILTERS)}</span></span></li>
+  <li>${ico('info')}<span>بلا شجرة ولا أدوات تعديل ولا تصدير، ولا يرى أسماء المشاريع أو المجلدات.</span></li></ul>`;
+function shareHTML() {
+  const mine = myLinks();
+  const head = (h) => `<div class="grab"></div><div class="pop-h"><div><h2>${h}</h2><div class="sub">مبيعات الشهر</div></div><button class="ib" data-act="pop-close" aria-label="إغلاق">${ico('close')}</button></div>`;
+  if (SH.mode === 'loading') return head('الروابط العامة لهذه اللوحة') + `<div class="pop-b" aria-busy="true" aria-label="جارٍ تحميل الروابط"><span class="sk" style="width:80%"></span><span class="sk" style="width:55%"></span><span class="sk" style="width:90%;margin-top:6px"></span><span class="sk" style="width:50%"></span></div>`;
+  if (SH.mode === 'error') return head('الروابط العامة لهذه اللوحة') + `<div class="pop-b"><div class="alert bad" role="alert"><h3>${ico('tri')}تعذّر تحميل الروابط</h3><p>لم نستطع قراءة روابط هذه اللوحة. لم يتغير شيء، وما أُنشئ منها ما زال يعمل.</p></div><div class="row-b"><button class="btn" data-act="sh-retry" data-f="retry">إعادة المحاولة</button><button class="btn" data-act="pop-close">إغلاق</button></div></div>`;
+  if (SH.mode === 'create') return head('رابط عام للوحة') + `<div class="pop-b">
+    ${SH.note ? `<p class="flash" role="status">${SH.note}</p>` : ''}
+    ${SH.fail ? `<div class="alert bad" role="alert"><h3>${ico('tri')}تعذّر إنشاء الرابط</h3><p>لم يُنشأ شيء، فلا رابط يعمل الآن. حاول مرة أخرى.</p></div>` : ''}
+    <div class="alert"><h3>${ico('tri')}يفتح هذا الرابط اللوحة لأي شخص يملكه</h3><p>بلا تسجيل دخول ولا صلاحيات. يرى <b>${cardsW(12)}</b> في ${tabsW(3)}، منها <b>${N(3)} جداول تعرض صفوفاً حقيقية</b>، من مصدري بيانات: <b>${SOURCES[0]}</b> و<b>${SOURCES[1]}</b>، حتى لو لم تكن لمن يفتحه صلاحية عليهما.</p><p>البيانات حيّة: كل من يفتح الرابط يرى آخر بيانات. والرابط لا ينتهي حتى تلغيه.</p></div>
+    ${sees()}
+    <label class="chk"><input type="checkbox" data-act="sh-check" data-f="check" ${SH.checked ? 'checked' : ''}><span>أفهم أن أي شخص يملك الرابط سيرى هذه البيانات</span></label>
+    <div><div class="row-b"><button class="btn primary" data-act="sh-create" data-f="create" ${SH.checked && !SH.busy ? '' : 'disabled'}>${SH.busy ? 'جارٍ الإنشاء…' : 'إنشاء الرابط العام'}</button><button class="btn" data-act="${mine.length ? 'sh-list' : 'pop-close'}">إلغاء</button></div>
+    ${SH.checked ? '' : '<p class="hint" style="margin-top:8px">علّم المربع أولاً لتنشئ الرابط.</p>'}</div></div>`;
+  if (SH.mode === 'ready') {
+    const l = LINKS.find((x) => x.id === SH.newId) || mine[0];
+    return head('رابط عام للوحة') + `<div class="pop-b">
+      <div class="good">${ico('check')}تم إنشاء الرابط العام</div>
+      <div class="linkfield"><input readonly dir="ltr" value="${linkUrl(l)}" aria-label="الرابط العام" data-f="field"><button class="btn primary" data-act="sh-copy" data-f="copy">${SH.copied ? ico('check') + 'نُسخ' : ico('copy') + 'نسخ الرابط'}</button></div>
+      <p class="hint" role="status">${SH.copied ? 'نُسخ الرابط إلى الحافظة.' : 'أي شخص يملك هذا الرابط يفتح اللوحة الآن، وتبقى مفتوحة له حتى تلغيه.'} تراه في «الإدارة › الروابط العامة»، وتلغيه من هناك أو من هنا.</p>
+      <dl class="sum"><dt>الفلاتر المثبّتة</dt><dd><span class="ftags">${l.f.map(([a, b]) => `<span><span style="color:var(--muted)">${a}</span> ${b}</span>`).join('')}</span></dd></dl>
+      <div class="row-b"><button class="btn" data-act="sh-list" data-f="done">تم</button></div></div>`;
+  }
+  return head(`الروابط العامة لهذه اللوحة`) + `<div class="pop-b">
+    ${SH.note ? `<p class="flash" role="status">${SH.note}</p>` : ''}
+    <div>${mine.map((l) => `<div class="lrow" data-row="${l.id}"><div class="l-url"><span class="mono ltr" title="${linkUrl(l)}">${shortUrl(l)}</span><button class="ib" data-act="sh-rowcopy" data-id="${l.id}" data-f="cp${l.id}" aria-label="نسخ الرابط" title="نسخ الرابط">${SH.copied === l.id ? ico('check') : ico('copy')}</button><a class="ib" href="#" aria-label="فتح الرابط في تبويب جديد" title="فتح الرابط في تبويب جديد">${ico('open')}</a></div>
+      <div class="l-flt">${ftags(l.f.filter((x) => x[1] !== ''), 'fchip')}</div>
+      <div class="l-by">أنشأه ${l.by}، ${l.at} · ${l.last === null ? 'لم يُفتح بعد' : 'فُتح ' + l.last}</div>
+      ${SH.confirm === l.id ? confirmHTML(l, 'sh') : `<div class="l-act"><button class="btn ghost dn" data-act="sh-revoke" data-id="${l.id}" data-f="rv${l.id}">إلغاء الرابط</button></div>`}</div>`).join('')}</div>
+    <div class="row-b"><button class="btn" data-act="sh-new" data-f="new">${ico('link')}رابط جديد بالفلاتر الحالية</button></div>
+    <a href="#" style="font-size:calc(13px * var(--fs))" data-act="goto-links">كل الروابط العامة في الإدارة</a></div>`;
+}
+function confirmHTML(l, pfx) {
+  return `<div class="confirm" role="group" aria-label="تأكيد إلغاء الرابط"><b>إلغاء هذا الرابط؟</b> يتوقف فوراً. من يفتحه بعد الآن يرى صفحة تقول إنه لم يعد يعمل، والروابط الأخرى لا تتأثر.
+    ${(pfx === 'sh' ? SH.retry : LK.fail) ? '<div class="bad-line" role="alert">تعذّر إلغاء الرابط. ما زال يعمل. حاول مرة أخرى.</div>' : ''}
+    <div class="row-b"><button class="btn danger" data-act="${pfx}-confirm" data-id="${l.id}" data-f="cf">إلغاء الرابط</button><button class="btn" data-act="${pfx}-undo" data-id="${l.id}">تراجع</button></div></div>`;
+}
+function renderPop() {
+  const pop = $('pop');
+  const active = pop.contains(document.activeElement) ? document.activeElement.dataset.f : null;
+  const k = POP.kind;
+  pop.className = 'pop' + (k === 'share' ? ' wide' : '') + (k === 'card' || k === 'more' ? ' menu' : '');
+  pop.setAttribute('role', k === 'card' || k === 'more' ? 'menu' : 'dialog');
+  pop.setAttribute('aria-label', k === 'export' ? 'تصدير اللوحة' : k === 'share' ? 'الروابط العامة لهذه اللوحة' : 'تنزيل نتائج البطاقة');
+  pop.innerHTML = k === 'export' ? exportHTML() : k === 'share' ? shareHTML() : cardMenuHTML(POP.card, k === 'more');
+  if (active) pop.querySelector(`[data-f="${active}"]`)?.focus();
+}
+function placePop() {
+  const pop = $('pop'); if (phone() || !POP.anchor) { pop.style.left = pop.style.top = ''; return; }
+  const a = POP.anchor.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
+  let left = getComputedStyle(POP.anchor).direction === 'rtl' ? a.left : a.right - w;
+  left = Math.min(Math.max(left, 8), innerWidth - w - 8);
+  let top = a.bottom + 6; if (top + h > innerHeight - 8) top = Math.max(8, a.top - 6 - h);
+  pop.style.left = left + 'px'; pop.style.top = top + 'px';
+}
+function openPop(kind, anchor, extra = {}) {
+  if (POP.kind === kind && POP.anchor === anchor) return closePop();
+  closePop(true);
+  POP = { kind, anchor, ...extra };
+  if (kind === 'share') { const forced = SH.force; SH.mode = forced || (myLinks().length ? 'list' : 'create'); SH.force = null; SH.checked = SH.keepChecked || false; SH.keepChecked = false; SH.confirm = SH.keepConfirm || null; SH.keepConfirm = null; SH.copied = false; SH.note = ''; }
+  renderPop(); $('pop').hidden = false; placePop();
+  if (anchor) anchor.setAttribute('aria-expanded', 'true');
+  const cell = anchor && anchor.closest('.cell'); if (cell) cell.classList.add('menu-open');
+  $('scrim').classList.toggle('on', phone());
+  const first = $('pop').querySelector('[data-f]') || $('pop').querySelector('button, a');
+  if (first && !SH.noFocus) first.focus();
+}
+function closePop(keep) {
+  const pop = $('pop'); if (pop.hidden) { POP = { kind: null, anchor: null, card: null }; return; }
+  pop.hidden = true; $('scrim').classList.toggle('on', document.getElementById('app').classList.contains('drawer-open'));
+  if (POP.anchor) { POP.anchor.setAttribute('aria-expanded', 'false'); POP.anchor.closest('.cell')?.classList.remove('menu-open'); }
+  const a = POP.anchor; POP = { kind: null, anchor: null, card: null };
+  if (!keep && a && document.contains(a)) a.focus();
+}
+const rndTok = () => { const c = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789'; let s = ''; for (let i = 0; i < 43; i++) s += c[(i * 7 + NEXTID * 13 + i * i) % c.length]; return s; };
+function refreshTag() { const s = $('pubSlot'); if (s) s.innerHTML = adm() ? pubTag() : ''; }
+
+/* ---------- admin list of public links ---------- */
+function linkRow(l) {
+  const st = stale(l), cf = LK.confirm === l.id;
+  const staleLine = st ? `<span class="stale st warn"><i></i>لم يُفتح منذ أكثر من 30 يوماً</span>` : '';
+  const row = `<tr class="row${cf ? ' is-cf' : ''}" data-row="${l.id}">
+    <td class="c-name"><span class="t">${DASH[l.d].t}</span><span class="path">${DASH[l.d].path}</span>
+      <span class="m-line">${fltText(l)}</span><span class="m-line">${l.by} · ${l.at} · ${l.last === null ? lastText(l) : 'فُتح ' + l.last}</span>${st ? `<span class="m-line"><span class="st warn"><i></i>لم يُفتح منذ أكثر من 30 يوماً</span></span>` : ''}</td>
+    <td class="c-flt flt">${fltText(l)}</td>
+    <td class="c-by nowrap">${l.by}</td>
+    <td class="c-at nowrap">${l.at}، ${N(l.tm)}<span class="when">${l.ago}</span></td>
+    <td class="c-last">${lastText(l)}${staleLine ? `<span class="when">${staleLine}</span>` : ''}</td>
+    <td class="c-ops end"><div class="acts"><button class="ib" data-act="lk-copy" data-id="${l.id}" aria-label="نسخ رابط ${DASH[l.d].t}" title="نسخ الرابط">${LK.copied === l.id ? ico('check') : ico('copy')}</button><a class="ib" href="#" aria-label="فتح رابط ${DASH[l.d].t} في تبويب جديد" title="فتح الرابط في تبويب جديد">${ico('open')}</a><button class="btn ghost dn" data-act="lk-revoke" data-id="${l.id}" data-f="lrv${l.id}">إلغاء الرابط</button></div></td></tr>`;
+  return cf ? row + `<tr class="cf" data-cf="${l.id}"><td colspan="6">${confirmHTML(l, 'lk')}</td></tr>` : row;
+}
+function renderLinks() {
+  const st = U.state || 'data';
+  const list = st === 'empty' ? [] : LINKS;
+  const shown = list.filter((l) => LK.filter === 'all' || stale(l));
+  const staleN = list.filter(stale).length;
+  const dashN = new Set(list.map((l) => l.d)).size;
+  let body;
+  if (st === 'loading') body = `<div class="sheet links" aria-busy="true" aria-label="جارٍ تحميل الروابط"><table><thead><tr><th>اللوحة</th><th>الفلاتر المثبّتة</th><th>أنشأه</th><th>أُنشئ</th><th>آخر فتح</th><th><span class="sr">الإجراءات</span></th></tr></thead><tbody>${[70, 55, 80, 60].map((w) => `<tr class="sk-row"><td class="c-name"><span class="sk" style="width:${w}%"></span><span class="sk" style="width:45%"></span></td><td class="c-flt"><span class="sk" style="width:80%"></span></td><td class="c-by"><span class="sk" style="width:60%"></span></td><td class="c-at"><span class="sk" style="width:70%"></span></td><td class="c-last"><span class="sk" style="width:60%"></span></td><td class="c-ops"></td></tr>`).join('')}</tbody></table></div>`;
+  else if (st === 'error') body = `<div class="sheet"><div class="state-note" role="alert"><h2><span style="color:var(--down);display:inline-flex">${ico('tri')}</span>تعذّر تحميل الروابط العامة</h2><p>لم نستطع قراءة القائمة من الخادم. لم يتغير شيء، وما أُنشئ من الروابط ما زال يعمل.</p><div class="row-b"><button class="btn" data-act="lk-retry" data-f="retry">إعادة المحاولة</button></div></div></div>`;
+  else if (list.length === 0) body = `<div class="sheet"><div class="state-note"><h2>${ico('check')}لا روابط عامة مفتوحة</h2><p>كل لوحاتك لا تفتح إلا بتسجيل الدخول.</p><p>ينشئ المدير الرابط من زر «رابط عام» في رأس اللوحة، ثم يظهر هنا لتراجعه وتلغيه.</p><div class="row-b"><a class="btn" href="#">الانتقال إلى اللوحات</a></div></div></div>`;
+  else if (shown.length === 0) body = `<div class="sheet"><div class="state-note"><h2>${ico('check')}لا روابط راكدة</h2><p>كل رابط مفتوح فُتح خلال آخر 30 يوماً.</p><div class="row-b"><button class="btn" data-act="lk-filter" data-v="all">عرض كل الروابط</button></div></div></div>`;
+  else body = `<div class="sheet links"><table><thead><tr><th>اللوحة</th><th>الفلاتر المثبّتة</th><th>أنشأه</th><th>أُنشئ</th><th>آخر فتح</th><th><span class="sr">الإجراءات</span></th></tr></thead><tbody>${shown.map(linkRow).join('')}</tbody></table></div>`;
+  $('main').innerHTML = `
+    <nav class="crumbs" aria-label="المسار"><a href="#">الإدارة</a><svg class="ic" viewBox="0 0 24 24" style="width:12px;height:12px" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg><span>الروابط العامة</span></nav>
+    <div class="title-row">
+      <div><div class="h1-row"><h1>الروابط العامة</h1><span class="tag">بيانات تجريبية</span></div><p class="desc">روابط تفتح لوحة لأي شخص يملكها بلا تسجيل دخول. ألغِ ما لم تعد تحتاجه.</p></div>
+      <div class="actions"><span class="fresh" style="margin:0">حُدّث ${N('09:34')}</span><button class="ib" data-act="lk-retry" aria-label="تحديث القائمة">${ico('refresh')}</button></div>
+    </div>
+    ${st === 'loading' || st === 'error' || list.length === 0 ? '<div style="height:18px"></div>' : `<div class="toolbar">
+      <div class="seg" role="group" aria-label="تصفية الروابط"><button data-act="lk-filter" data-v="all" aria-pressed="${LK.filter === 'all'}">كل الروابط ${N(list.length)}</button><button data-act="lk-filter" data-v="stale" aria-pressed="${LK.filter === 'stale'}">لم تُفتح منذ 30 يوماً ${N(staleN)}</button></div>
+      <span class="count-line">${linksW(list.length)} على ${dashN === 1 ? 'لوحة واحدة' : dashN === 2 ? 'لوحتين' : dashN + ' لوحات'}</span></div>`}
+    ${body}
+    <div class="page-foot"><span>البيانات المعروضة تجريبية</span><span>بواسطة مجهر</span></div>`;
+  if (st === 'confirm' || st === 'revokefail') { /* handled in boot */ }
+}
+
+/* ---------- the public page ---------- */
+function renderPublic() {
+  const st = U.state || 'data';
+  if (st === 'error') {
+    $('main').innerHTML = `<div class="pubmain"><div class="gone"><div class="gone-card" role="alert">${ico('tri', 'big')}<h1>تعذّر فتح اللوحة</h1><p>لم يصل الخادم إلى البيانات الآن. جرّب مرة أخرى بعد قليل، وإن تكرر الأمر فاطلب من صاحب الرابط أن يتحقق منه.</p><div class="row-b"><button class="btn" data-act="pub-retry" data-f="retry">إعادة المحاولة</button></div></div></div></div>`;
+    return;
+  }
+  if (st === 'loading') {
+    $('main').innerHTML = `<div class="pubmain" aria-busy="true" aria-label="جارٍ تحميل اللوحة"><span class="sk" style="width:240px;height:26px;margin-top:8px"></span><span class="sk" style="width:380px;margin-top:10px"></span>
+      <div class="fixed"><span class="sk" style="width:130px;height:28px"></span><span class="sk" style="width:130px;height:28px"></span><span class="sk" style="width:130px;height:28px"></span></div>
+      <div class="tabbar" style="gap:22px;align-items:center;height:41px">${[84, 56, 70].map((w) => `<span class="sk" style="width:${w}px"></span>`).join('')}</div>
+      <div class="board" style="margin-top:14px">${[0, 1, 2, 3].map(() => '<section class="cell kpi"><span class="sk" style="width:55%"></span><span class="sk" style="width:80%;height:24px;margin-top:10px"></span><span class="sk" style="width:65%;margin-top:10px"></span></section>').join('')}<section class="cell span-4"><span class="sk" style="width:30%"></span><span class="sk" style="height:200px;margin-top:16px"></span></section></div></div>`;
+    return;
+  }
+  $('main').innerHTML = `<div class="pubmain">
+    <div class="title-row"><div><div class="h1-row"><h1>مبيعات الشهر</h1><span class="tag">بيانات تجريبية</span></div><p class="desc">الإيرادات والطلبات في كل المدن، من قاعدة المتجر مباشرة.</p></div></div>
+    <div class="fixed" role="group" aria-label="الفلاتر المثبّتة"><span>الفلاتر مثبّتة من صاحب الرابط:</span>${FILTERS.map(([l, v]) => `<span class="fchip">${ico('lock')}<span class="f-l">${l}</span> ${v}</span>`).join('')}<span class="fresh">${ico('refresh')}آخر تحديث قبل 3 دقائق</span></div>
+    ${U.tabs ? tabbar() : ''}
+    <div class="board" id="board"></div>
+    <div class="page-foot"><span>البيانات المعروضة تجريبية</span><span>بواسطة مجهر</span></div></div>`;
+  const ids = U.tabs ? tabNow().cards : TABS[0].cards;
+  const mix = { rev: 'data', ord: 'loading', avg: 'data', new: 'error', line: 'data', cities: 'loading', orders: 'data' };
+  $('board').innerHTML = ids.map((id) => cellHTML(id, { pub: true, state: st === 'cards' ? (mix[id] || 'data') : 'data' })).join('');
+  bindPlots($('board')); placeInk();
+}
+function renderGone() {
+  $('main').innerHTML = `<div class="pubmain"><div class="gone"><div class="gone-card">${ico('linkoff', 'big')}<h1>هذا الرابط لم يعد يعمل</h1><p>أُلغي الرابط، أو حُذفت اللوحة. اطلب رابطاً جديداً من الشخص الذي أرسله لك.</p><div class="row-b"><a class="btn" href="#">لديك حساب؟ سجّل الدخول</a></div></div></div></div>`;
+}
+
+/* ---------- the files, drawn as specs ---------- */
+function fitStage() {
+  const stage = $('stage'), paper = $('paper'); if (!stage || !paper) return;
+  const w = stage.clientWidth - (phone() ? 16 : 40);
+  paper.style.setProperty('--z', Math.min(1, w / 1123));
+}
+function renderPdf() {
+  const first = ['rev', 'ord', 'avg', 'new', 'line', 'cities'];
+  $('main').innerHTML = `<div class="spec"><div>
+    <div class="stage" id="stage"><div class="paper" id="paper" data-theme="light" role="img" aria-label="صفحة PDF الأولى: عنوان اللوحة والفلاتر ووقت التصدير وبطاقاتها">
+      <header class="pp-head"><div><h2>مبيعات الشهر</h2><div class="pp-tab">نظرة عامة</div><div class="pp-filters">الفلاتر المطبّقة: ${fline(FILTERS)}</div></div>
+        <div class="pp-meta">صُدِّر الأحد 6 ديسمبر 2026، ${N('09:34')}<br>بواسطة بدر العمري</div></header>
+      <div class="board pp-board">${first.map((id) => cellHTML(id, { print: true })).join('')}</div>
+      <footer class="pp-foot"><span>بواسطة مجهر</span><span>البيانات المعروضة تجريبية</span><span>${N(1)} من ${N(4)}</span></footer></div></div>
+    <p class="stage-cap">الصفحة الأولى من أربع، بحجم <span class="lat">A4</span> عرضي. البطاقة التالية، «آخر الطلبات»، تبدأ الصفحة الثانية.</p></div>
+    <aside class="spec-notes"><h2>ما في الصفحة</h2><ol>
+      <li><b>الرأس:</b> عنوان اللوحة، واسم التبويب، وسطر الفلاتر المطبّقة، ووقت التصدير ومن صدّر.</li>
+      <li><b>الألوان:</b> الفاتحة دائماً، لأن الصفحة تُطبع. البطاقات بأحجامها على شبكة الأعمدة الأربعة.</li>
+      <li><b>لا تُقطع بطاقة بين صفحتين:</b> ما لا يتسع ينتقل كله إلى الصفحة التالية.</li>
+      <li><b>كل تبويب يبدأ صفحة جديدة</b> باسمه تحت العنوان.</li>
+      <li><b>الجدول</b> يطبع الصفوف التي تتسع، وتحته سطر يقول كم صفاً فيه، والملف الكامل في <span class="lat">Excel</span>.</li>
+      <li><b>بطاقة فشلت:</b> تظهر مكانها جملة السبب بلا أزرار.</li>
+      <li><b>التذييل:</b> بواسطة مجهر، وعلامة البيانات التجريبية، ورقم الصفحة.</li></ol></aside></div>`;
+  fitStage();
+}
+function renderXlsx() {
+  const sheet = U.state === 'sheet' ? 'sheet' : 'about';
+  const part = U.state === 'partial';
+  const names = ['عن الملف', 'الإيرادات', 'الطلبات', 'متوسط السلة', 'العملاء الجدد', 'الإيرادات اليومية', 'الطلبات حسب المدينة', 'آخر الطلبات'];
+  const letters = ['A', 'B', 'C', 'D', 'E', 'F'];
+  const td = (v, c = '', span = 1) => `<td class="${c}"${span > 1 ? ` colspan="${span}"` : ''}>${v}</td>`;
+  let rows;
+  if (sheet === 'about') {
+    const files = [['الإيرادات', 'نظرة عامة', '1', ''], ['الطلبات', 'نظرة عامة', '1', ''], ['متوسط السلة', 'نظرة عامة', '1', ''], ['العملاء الجدد', 'نظرة عامة', '1', ''], ['الإيرادات اليومية', 'نظرة عامة', '30', ''], ['الطلبات حسب المدينة', 'نظرة عامة', '5', ''], ['آخر الطلبات', 'نظرة عامة', part ? '5,000' : '340', part ? 'مقطوعة عند 5,000 صف' : ''], ['المدن الأعلى إيراداً', 'المدن', '5', '']];
+    rows = [
+      [td('مبيعات الشهر', 'title', 4)],
+      [td('صُدِّر', 'h'), td('الأحد 6 ديسمبر 2026، 09:34', '', 3)],
+      [td('بواسطة', 'h'), td('بدر العمري', '', 3)],
+      [td('الفلاتر', 'h'), td('الفترة: 30 يوماً · المدينة: كل المدن · القناة: الكل', '', 3)],
+      [td('', '', 4)],
+      [td('الورقة', 'h'), td('التبويب', 'h'), td('الصفوف', 'h'), td('ملاحظة', 'h')],
+      ...files.map((r) => [td(r[0]), td(r[1], 'muted'), td(r[2], 'n'), td(r[3], r[3] ? 'warnc' : '')]),
+      ...(part ? [[td('المنتجات الأكثر مبيعاً', 'bad'), td('المنتجات', 'muted'), td('', 'n'), td('لم تُجهَّز: انتهت مهلة الاستعلام', 'bad')]] : []),
+      [td(`… و${part ? 3 : 4} أوراق أخرى`, 'muted', 4)],
+      [td('', '', 4)],
+      [td('بطاقتا نص وعنوان لم تُصدَّرا، لأنهما بلا بيانات.', 'muted', 4)],
+    ];
+  } else {
+    const o = CARDS.orders;
+    const dts = ['2026-12-06 09:14', '2026-12-06 09:02', '2026-12-06 08:47', '2026-12-06 08:31', '2026-12-06 08:12', '2026-12-06 07:58', '2026-12-06 07:40', '2026-12-06 07:21'];
+    const body = [['10482', 'نورة القحطاني', 'الرياض', '1240.00', 'مكتمل'], ['10481', 'فهد العتيبي', 'جدة', '386.50', 'قيد الشحن'], ['10480', 'سارة الزهراني', 'الدمام', '2015.00', 'مكتمل'], ['10479', 'عبدالله الشمري', 'مكة', '92.00', 'ملغى'], ['10478', 'ريم الدوسري', 'الرياض', '640.00', 'مكتمل'], ['10477', 'خالد المطيري', 'جدة', '58.00', 'مكتمل'], ['10476', 'هيفاء السبيعي', 'الدمام', '1120.00', 'قيد الشحن'], ['10475', 'يوسف الغامدي', 'الرياض', '310.00', 'مكتمل']];
+    rows = [[td('رقم الطلب', 'h'), td('العميل', 'h'), td('المدينة', 'h'), td('المبلغ', 'h'), td('الحالة', 'h'), td('الوقت', 'h')],
+      ...body.map((r, i) => [td(r[0], 'n'), td(r[1]), td(r[2]), td(r[3], 'n'), td(r[4]), td(dts[i], 'n')]),
+      [td('…', 'muted', 6)]];
+  }
+  const cols = sheet === 'about' ? 4 : 6;
+  $('main').innerHTML = `<div class="spec"><div>
+    <div class="stage"><div class="xl" role="group" aria-label="مصنّف Excel">
+      <div class="xl-bar">${ico('open')}<span>مبيعات الشهر.xlsx</span><span style="margin-inline-start:auto">${sheet === 'about' ? 'عن الملف' : 'آخر الطلبات'}</span></div>
+      <div class="xl-grid"><table><thead><tr><th></th>${letters.slice(0, cols).map((l) => `<th><span class="mono">${l}</span></th>`).join('')}</tr></thead><tbody>${rows.map((r, i) => `<tr><th>${i + 1}</th>${r.join('')}</tr>`).join('')}</tbody></table></div>
+      <div class="xl-tabs" role="tablist" aria-label="الأوراق">${names.map((n, i) => `<button role="tab" data-act="xl-sheet" data-v="${i === 0 ? 'about' : i === 7 ? 'sheet' : ''}" aria-selected="${(sheet === 'about' && i === 0) || (sheet === 'sheet' && i === 7)}">${n}</button>`).join('')}<span class="more">+5</span></div>
+    </div></div>
+    <p class="stage-cap">${sheet === 'about' ? 'الورقة الأولى. كل ورقة بعدها لبطاقة استعلام واحدة.' : 'ورقة بطاقة: صف العناوين مثبّت، والأرقام والتواريخ قيم لا نصوص.'}</p></div>
+    <aside class="spec-notes"><h2>ما في الملف</h2><ol>
+      <li><b>«عن الملف» أولاً:</b> العنوان، ووقت التصدير ومن صدّر، والفلاتر المطبّقة، ثم جدول الأوراق بعدد صفوف كل منها.</li>
+      <li><b>ورقة لكل بطاقة استعلام</b> باسم عنوانها، حتى 31 حرفاً. ما تكرر اسمه يلحقه رقم.</li>
+      <li><b>القيم كما في <span class="lat">CSV</span>:</b> أرقام وتواريخ حقيقية، بلا فواصل آلاف ولا رمز الريال.</li>
+      <li><b>الصف الأول</b> عناوين الأعمدة ومثبّت، والأوراق من اليمين إلى اليسار.</li>
+      <li><b>الحد نفسه لـ<span class="lat">CSV</span>:</b> أول 5,000 صف. ما قُطع يُسجَّل في الورقة الأولى بجانب اسمه.</li>
+      <li><b>بطاقة فشلت:</b> بلا ورقة، وتُذكر في الأولى مع سببها.</li>
+      <li><b>بطاقات النص والعناوين</b> لا تُصدَّر، لأنها بلا بيانات، ويقول ذلك سطر في الأولى.</li></ol></aside></div>`;
+}
+
+/* ---------- review bar, states, events ---------- */
+const OPTS = {
+  dash: [
+    ['', [['normal', 'اللوحة عادية'], ['nolinks', 'لوحة بلا رابط عام']]],
+    ['تصدير اللوحة', [['exportmenu', 'قائمة التصدير مفتوحة'], ['pdf-run', 'PDF قيد التجهيز'], ['pdf-ok', 'PDF جاهز للطباعة'], ['pdf-part', 'PDF ناقص'], ['xlsx-run', 'Excel قيد التجهيز'], ['xlsx-ok', 'Excel نُزّل'], ['xlsx-part', 'Excel ناقص'], ['fail', 'فشل التجهيز: المهلة'], ['busy', 'فشل: الخادم مشغول']]],
+    ['تنزيل البطاقة', [['cardmenu', 'قائمة التنزيل'], ['cardmore', 'قائمة البطاقة على الجوال'], ['card-run', 'قيد التجهيز'], ['card-cut', 'مقطوع عند 5,000 صف'], ['card-bad', 'فشل التنزيل']]],
+    ['رابط عام', [['share-create', 'إنشاء رابط'], ['share-createfail', 'فشل إنشاء الرابط'], ['share-ready', 'تم الإنشاء'], ['share-list', 'روابط اللوحة'], ['share-confirm', 'تأكيد الإلغاء'], ['share-loading', 'جارٍ التحميل'], ['share-error', 'تعذّر التحميل']]],
+  ],
+  links: [['', [['data', 'القائمة'], ['stale', 'الراكدة فقط'], ['confirm', 'تأكيد الإلغاء'], ['revokefail', 'فشل الإلغاء'], ['loading', 'جارٍ التحميل'], ['empty', 'لا روابط'], ['error', 'تعذّر التحميل']]]],
+  public: [['', [['data', 'اللوحة'], ['cards', 'بطاقات بحالات مختلطة'], ['loading', 'جارٍ التحميل'], ['error', 'تعذّر الفتح']]]],
+  gone: [['', [['data', 'صفحة الرابط المُلغى']]]],
+  pdf: [['', [['data', 'الصفحة الأولى']]]],
+  xlsx: [['', [['about', 'ورقة «عن الملف»'], ['partial', '«عن الملف»: ناقص'], ['sheet', 'ورقة بطاقة']]]],
+};
+const firstState = (v) => OPTS[v][0][1][0][0];
+function syncReview() {
+  $('rView').value = U.view; $('rTheme').value = U.theme; $('rOut').value = U.out; $('rRole').value = U.role; $('rRole').hidden = U.view !== 'dash';
+  $('rState').innerHTML = OPTS[U.view].map(([g, o]) => (g ? `<optgroup label="${g}">` : '') + o.map(([v, l]) => `<option value="${v}">${l}</option>`).join('') + (g ? '</optgroup>' : '')).join('');
+  $('rState').value = U.state; if ($('rState').value !== U.state) { U.state = firstState(U.view); $('rState').value = U.state; }
+  $('rOut').closest('label').hidden = U.view !== 'dash' && U.view !== 'links';
+}
+function syncUrl() {
+  const p = new URLSearchParams();
+  p.set('view', U.view); p.set('theme', U.theme); if (U.role !== 'admin') p.set('role', U.role); if (U.state) p.set('state', U.state); if (U.out !== 'ok') p.set('out', U.out); if (!U.tabs) p.set('tabs', '0'); if (U.tab !== 't1') p.set('tab', U.tab);
+  if (Q.has('clean')) p.set('clean', '');
+  history.replaceState(null, '', '?' + p.toString());
+}
+function resetFlow() { clearInterval(X.timer); X.phase = 'idle'; Object.keys(CX).forEach((k) => delete CX[k]); SH.mode = 'list'; SH.checked = false; SH.confirm = null; SH.fail = false; LK.confirm = null; LK.fail = false; LK.filter = 'all'; }
+function applyState() {
+  const s = U.state;
+  if (U.view === 'links') {
+    if (s === 'stale') LK.filter = 'stale';
+    if (s === 'confirm' || s === 'revokefail') { LK.confirm = 3; LK.fail = s === 'revokefail'; renderLinks(); }
+    if (s === 'stale') renderLinks();
+    return;
+  }
+  if (U.view !== 'dash') return;
+  const line = () => document.querySelector('[data-act="dl"][data-card="line"]');
+  if (s === 'nolinks') { LINKS = LINKS.filter((l) => l.d !== 'sales'); refreshTag(); }
+  else if (s === 'exportmenu') openPop('export', $('btnExport'));
+  else if (/^(pdf|xlsx)-(run|ok|part)$/.test(s)) {
+    const [f, p] = s.split('-'); X.fmt = f; X.scope = 'all';
+    if (p === 'run') startExport(true); else { X.phase = p; U.out = p === 'part' ? 'part' : 'ok'; syncReview(); renderStrip(); }
+  } else if (s === 'fail' || s === 'busy') { X.fmt = 'xlsx'; X.phase = 'bad'; U.out = s; syncReview(); renderStrip(); }
+  else if (s === 'cardmenu') openPop('card', line(), { card: 'line' });
+  else if (s === 'cardmore') { const b = document.querySelector('[data-act="more"][data-card="line"]'); if (b) openPop('more', b, { card: 'line' }); }
+  else if (s === 'card-run') { CX.line = { phase: 'run', fmt: 'xlsx' }; renderNote('line'); }
+  else if (s === 'card-bad') { CX.line = { phase: 'bad', fmt: 'xlsx', msg: 'تعذّر تجهيز <span class="lat">Excel</span>: انتهت مهلة الاستعلام.' }; renderNote('line'); }
+  else if (s === 'card-cut') { CX.orders = { phase: 'cut', fmt: 'xlsx' }; renderNote('orders'); document.querySelector('[data-card="orders"]')?.scrollIntoView({ block: 'center' }); }
+  else if (s.startsWith('share-') && adm()) {
+    const m = s.slice(6); const btn = $('btnShare');
+    if (m === 'create' || m === 'createfail') SH.force = 'create';
+    if (m === 'ready') { SH.force = 'ready'; SH.newId = 1; }
+    if (m === 'loading' || m === 'error') SH.force = m;
+    if (m === 'confirm') SH.keepConfirm = 1;
+    if (m === 'createfail') SH.keepChecked = true;
+    openPop('share', btn);
+    if (m === 'createfail') { SH.fail = true; renderPop(); }
+  }
+}
+function render() {
+  closePop(true);
+  const app = $('app');
+  document.documentElement.dataset.theme = U.theme;
+  app.dataset.view = U.view; app.classList.remove('drawer-open'); $('scrim').classList.remove('on');
+  $('side').innerHTML = sidebar();
+  ({ dash: renderDash, links: renderLinks, public: renderPublic, gone: renderGone, pdf: renderPdf, xlsx: renderXlsx })[U.view]();
+  syncReview(); syncUrl(); applyState();
+  document.title = 'مجهر: ' + ({ dash: 'التصدير والرابط العام', links: 'الروابط العامة', public: 'مبيعات الشهر', gone: 'الرابط لم يعد يعمل', pdf: 'صفحة <span class="lat">PDF</span>', xlsx: 'مصنّف <span class="lat">Excel</span>' })[U.view];
+}
+const copyText = (t) => { try { navigator.clipboard.writeText(t).catch(() => {}); } catch (e) { /* the comp only draws the receipt */ } };
+
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('[data-act]');
+  const pop = $('pop');
+  if (!el) {
+    if (!pop.hidden && !pop.contains(e.target) && !(POP.anchor && POP.anchor.contains(e.target))) closePop(true);
+    return;
+  }
+  if (!pop.hidden && !pop.contains(el) && POP.anchor !== el && !POP.anchor?.contains(el)) closePop(true);
+  const a = el.dataset.act, id = Number(el.dataset.id), v = el.dataset.v;
+  switch (a) {
+    case 'export': openPop('export', el); break;
+    case 'share': SH.force = null; openPop('share', el); break;
+    case 'dl': openPop('card', el, { card: el.dataset.card }); break;
+    case 'more': openPop('more', el, { card: el.dataset.card }); break;
+    case 'pop-close': closePop(); break;
+    case 'fmt': X.fmt = v; renderPop(); placePop(); break;
+    case 'scope': X.scope = v; renderPop(); placePop(); break;
+    case 'run-export': startExport(); $('btnExport')?.focus(); break;
+    case 'x-cancel': clearInterval(X.timer); X.phase = 'idle'; renderStrip(); $('btnExport')?.focus(); break;
+    case 'x-close': X.phase = 'idle'; renderStrip(); $('btnExport')?.focus(); break;
+    case 'x-retry': startExport(); break;
+    case 'x-print': X.printed = true; renderStrip(); break;
+    case 'card-x': cardExport(el.dataset.card, el.dataset.fmt); break;
+    case 'note-close': delete CX[el.dataset.card]; renderNote(el.dataset.card); break;
+    case 'note-retry': cardExport(el.dataset.card, el.dataset.fmt); break;
+    case 'tab':
+      U.tab = el.dataset.id; syncUrl();
+      if (U.view === 'public') renderPublic();
+      else { document.querySelectorAll('.tab').forEach((t) => t.setAttribute('aria-selected', String(t === el))); renderBoard(); }
+      placeInk(); break;
+    case 'sh-check': SH.checked = el.checked; renderPop(); break;
+    case 'sh-create':
+      if (!SH.checked) break;
+      SH.busy = true; SH.fail = false; renderPop();
+      later(() => {
+        SH.busy = false;
+        if (U.out === 'fail' || U.out === 'busy') { SH.fail = true; renderPop(); return; }
+        const l = { id: NEXTID++, d: 'sales', tok: rndTok(), f: FILTERS, by: 'بدر العمري', at: '6 ديسمبر', tm: '09:34', ago: 'الآن', last: null, idle: null, age: 0 };
+        LINKS.unshift(l); SH.newId = l.id; SH.mode = 'ready'; SH.copied = false; refreshTag(); renderPop();
+        pop.querySelector('[data-f="copy"]')?.focus();
+      }, 700); break;
+    case 'sh-copy': copyText(linkUrl(LINKS.find((x) => x.id === SH.newId) || LINKS[0])); SH.copied = true; renderPop(); later(() => { SH.copied = false; if (!pop.hidden && SH.mode === 'ready') renderPop(); }, 3000); break;
+    case 'sh-rowcopy': copyText(linkUrl(LINKS.find((x) => x.id === id))); SH.copied = id; renderPop(); later(() => { SH.copied = false; if (!pop.hidden && SH.mode === 'list') renderPop(); }, 2500); break;
+    case 'sh-list': SH.mode = myLinks().length ? 'list' : 'create'; SH.checked = false; renderPop(); placePop(); break;
+    case 'sh-new': SH.mode = 'create'; SH.checked = false; SH.fail = false; SH.note = ''; renderPop(); placePop(); pop.querySelector('[data-f="check"]')?.focus(); break;
+    case 'sh-revoke': SH.confirm = id; SH.retry = false; renderPop(); pop.querySelector('[data-f="cf"]')?.focus(); break;
+    case 'sh-undo': SH.confirm = null; SH.retry = false; renderPop(); pop.querySelector(`[data-f="rv${id}"]`)?.focus(); break;
+    case 'sh-confirm':
+      if (U.out === 'fail' || U.out === 'busy') { SH.retry = true; renderPop(); pop.querySelector('[data-f="cf"]')?.focus(); break; }
+      pop.querySelector(`[data-row="${id}"]`)?.classList.add('gone');
+      later(() => { LINKS = LINKS.filter((x) => x.id !== id); SH.confirm = null; SH.retry = false; SH.note = 'أُلغي الرابط. من يفتحه الآن يرى صفحة تقول إنه لم يعد يعمل.'; if (!myLinks().length) SH.mode = 'create'; refreshTag(); renderPop(); placePop(); }, 170); break;
+    case 'sh-retry': SH.mode = 'loading'; renderPop(); later(() => { SH.mode = myLinks().length ? 'list' : 'create'; renderPop(); }, 700); break;
+    case 'goto-links': closePop(true); U.view = 'links'; U.state = 'data'; render(); break;
+    case 'lk-filter': LK.filter = v; U.state = v === 'stale' ? 'stale' : 'data'; renderLinks(); syncReview(); syncUrl(); break;
+    case 'lk-copy': copyText(linkUrl(LINKS.find((x) => x.id === id))); LK.copied = id; renderLinks(); later(() => { LK.copied = null; if (U.view === 'links') renderLinks(); }, 2500); break;
+    case 'lk-revoke': LK.confirm = id; LK.fail = false; renderLinks(); document.querySelector('[data-f="cf"]')?.focus(); break;
+    case 'lk-undo': LK.confirm = null; LK.fail = false; renderLinks(); document.querySelector(`[data-f="lrv${id}"]`)?.focus(); break;
+    case 'lk-confirm':
+      if (U.out === 'fail' || U.out === 'busy' || U.state === 'revokefail') { LK.fail = true; renderLinks(); document.querySelector('[data-f="cf"]')?.focus(); break; }
+      document.querySelectorAll(`[data-row="${id}"], [data-cf="${id}"]`).forEach((r) => r.classList.add('out'));
+      later(() => { LINKS = LINKS.filter((x) => x.id !== id); LK.confirm = null; LK.fail = false; if (U.state === 'confirm') U.state = 'data'; $('side').innerHTML = sidebar(); renderLinks(); }, 170); break;
+    case 'lk-retry': U.state = 'data'; renderLinks(); syncReview(); syncUrl(); break;
+    case 'pub-retry': U.state = 'data'; renderPublic(); syncReview(); syncUrl(); break;
+    case 'xl-sheet': if (v) { U.state = v; syncUrl(); renderXlsx(); syncReview(); } break;
+    default: break;
+  }
+});
+document.addEventListener('keydown', (e) => {
+  const pop = $('pop');
+  if (e.key === 'Escape') {
+    if (!pop.hidden) { closePop(); e.preventDefault(); }
+    else if (U.view === 'links' && LK.confirm !== null) { const id = LK.confirm; LK.confirm = null; LK.fail = false; renderLinks(); document.querySelector(`[data-f="lrv${id}"]`)?.focus(); e.preventDefault(); }
+    else if ($('app').classList.contains('drawer-open')) { $('app').classList.remove('drawer-open'); $('scrim').classList.remove('on'); }
+    return;
+  }
+  if (!pop.hidden && pop.getAttribute('role') === 'menu' && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+    const items = [...pop.querySelectorAll('.mi')]; const i = items.indexOf(document.activeElement);
+    items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus(); e.preventDefault();
+  }
+});
+$('scrim').onclick = () => { if (!$('pop').hidden) closePop(); $('app').classList.remove('drawer-open'); $('scrim').classList.remove('on'); };
+$('menuBtn').onclick = () => { $('app').classList.add('drawer-open'); $('scrim').classList.add('on'); };
+document.addEventListener('click', (e) => { if (e.target.closest('#sideClose')) { $('app').classList.remove('drawer-open'); $('scrim').classList.remove('on'); } });
+$('rView').onchange = (e) => { U.view = e.target.value; U.state = firstState(U.view); resetFlow(); render(); };
+$('rRole').onchange = (e) => { U.role = e.target.value; resetFlow(); render(); };
+$('rTheme').onchange = (e) => { U.theme = e.target.value; document.documentElement.dataset.theme = U.theme; syncUrl(); };
+$('rState').onchange = (e) => { U.state = e.target.value; resetFlow(); render(); };
+$('rOut').onchange = (e) => { U.out = e.target.value; syncUrl(); };
+addEventListener('resize', () => { placeInk(); fitStage(); if (!$('pop').hidden) placePop(); });
+if (Q.has('clean')) document.body.classList.add('clean');
+if (!OPTS[U.view]) U.view = 'dash';
+if (!U.state) U.state = firstState(U.view);
+render();
+document.fonts.ready.then(() => { placeInk(); fitStage(); if (!$('pop').hidden) placePop(); });
+})();
+</script>
+</body>
+</html>
