@@ -1,0 +1,201 @@
+[
+ {
+  "id": 1,
+  "name": "card 1",
+  "display": "row",
+  "database_id": 2,
+  "collection_id": 5,
+  "collection": {
+   "name": "Sales"
+  },
+  "dataset_query": {
+   "type": "native",
+   "database": 2,
+   "native": {
+    "query": "SELECT 1"
+   }
+  },
+  "visualization_settings": {
+   "graph.dimensions": [
+    "status"
+   ],
+   "graph.metrics": [
+    "total"
+   ],
+   "stackable.stack_type": "stacked"
+  }
+ },
+ {
+  "id": 2,
+  "name": "card 2",
+  "display": "gauge",
+  "database_id": 2,
+  "collection_id": 5,
+  "collection": {
+   "name": "Sales"
+  },
+  "dataset_query": {
+   "type": "native",
+   "database": 2,
+   "native": {
+    "query": "SELECT 1"
+   }
+  },
+  "visualization_settings": {
+   "gauge.segments": [
+    {
+     "min": 0,
+     "max": 50,
+     "color": "#a",
+     "label": ""
+    },
+    {
+     "min": 50,
+     "max": 75,
+     "color": "#b",
+     "label": ""
+    },
+    {
+     "min": 75,
+     "max": 90,
+     "color": "#c",
+     "label": ""
+    },
+    {
+     "min": 90,
+     "max": 100,
+     "color": "#d",
+     "label": ""
+    }
+   ]
+  }
+ },
+ {
+  "id": 3,
+  "name": "card 3",
+  "display": "progress",
+  "database_id": 2,
+  "collection_id": 5,
+  "collection": {
+   "name": "Sales"
+  },
+  "dataset_query": {
+   "type": "native",
+   "database": 2,
+   "native": {
+    "query": "SELECT 1"
+   }
+  },
+  "visualization_settings": {
+   "progress.goal": 0
+  }
+ },
+ {
+  "id": 4,
+  "name": "card 4",
+  "display": "combo",
+  "database_id": 2,
+  "collection_id": 5,
+  "collection": {
+   "name": "Sales"
+  },
+  "dataset_query": {
+   "type": "native",
+   "database": 2,
+   "native": {
+    "query": "SELECT 1"
+   }
+  },
+  "visualization_settings": {
+   "graph.dimensions": [
+    "day"
+   ],
+   "graph.metrics": [
+    "total",
+    "rate"
+   ],
+   "series_settings": {
+    "rate": {
+     "display": "line"
+    },
+    "total": {
+     "display": "bar"
+    }
+   }
+  }
+ },
+ {
+  "id": 5,
+  "name": "card 5",
+  "display": "smartscalar",
+  "database_id": 2,
+  "collection_id": 5,
+  "collection": {
+   "name": "Sales"
+  },
+  "dataset_query": {
+   "type": "native",
+   "database": 2,
+   "native": {
+    "query": "SELECT 1"
+   }
+  },
+  "visualization_settings": {
+   "scalar.switch_positive_negative": true
+  }
+ },
+ {
+  "id": 6,
+  "name": "card 6",
+  "display": "table",
+  "database_id": 2,
+  "collection_id": 5,
+  "collection": {
+   "name": "Sales"
+  },
+  "dataset_query": {
+   "type": "native",
+   "database": 2,
+   "native": {
+    "query": "SELECT * FROM orders WHERE tier = {{tier}}",
+    "template-tags": {
+     "tier": {
+      "type": "text",
+      "display-name": "Tier"
+     }
+    }
+   }
+  },
+  "visualization_settings": {}
+ },
+ {
+  "id": 7,
+  "name": "card 7",
+  "display": "table",
+  "database_id": 2,
+  "collection_id": 5,
+  "collection": {
+   "name": "Sales"
+  },
+  "dataset_query": {
+   "type": "native",
+   "database": 2,
+   "native": {
+    "query": "SELECT * FROM orders WHERE {{status}}",
+    "template-tags": {
+     "status": {
+      "type": "dimension",
+      "display-name": "Status",
+      "widget-type": "string/=",
+      "dimension": [
+       "field",
+       31,
+       null
+      ]
+     }
+    }
+   }
+  },
+  "visualization_settings": {}
+ }
+]

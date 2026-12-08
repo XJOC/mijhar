@@ -4,6 +4,7 @@
 use std::collections::HashMap;
 
 use bi_store::StoreError;
+use bi_store::repos::tabs::TabError;
 use bi_store::repos::{dashboards, folders, projects};
 use sqlx::SqlitePool;
 
@@ -16,6 +17,8 @@ pub(crate) enum StoreStepError {
     UnknownProject(String),
     #[error(transparent)]
     Store(#[from] StoreError),
+    #[error(transparent)]
+    Tabs(#[from] TabError),
 }
 
 /// Resolves each `--map` slug to its project.
@@ -65,7 +68,7 @@ pub(crate) async fn apply(
     pool: &SqlitePool,
     plan: &Plan,
     existing: &Existing,
-) -> Result<(), StoreError> {
+) -> Result<(), StoreStepError> {
     let mut folder_ids = existing.folders.clone();
     for planned in &plan.dashboards {
         let folder_id = folder_id(pool, planned, &mut folder_ids).await?;
@@ -102,7 +105,11 @@ async fn write_dashboard(
     pool: &SqlitePool,
     folder_id: i64,
     planned: &PlannedDashboard,
-) -> Result<(), StoreError> {
-    dashboards::create_with_widgets(pool, folder_id, &planned.input, &planned.widgets).await?;
+) -> Result<(), StoreStepError> {
+    if planned.tabs.is_empty() {
+        dashboards::create_with_widgets(pool, folder_id, &planned.input, &planned.widgets).await?;
+    } else {
+        dashboards::create_with_tabs(pool, folder_id, &planned.input, &planned.tabs).await?;
+    }
     Ok(())
 }

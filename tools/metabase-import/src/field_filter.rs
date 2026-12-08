@@ -102,12 +102,13 @@ fn conversion<'t>(
         Some(other) => return Err(FieldFilterSkip::Widget(other.to_owned())),
         None => return Err(FieldFilterSkip::NoWidget),
     };
-    let column = match (tag.dimension(), &tag.column) {
+    let (source, column) = match (tag.dimension(), &tag.column) {
         (Dimension::Name, _) => return Err(FieldFilterSkip::NamedColumn),
         (_, None) => return Err(FieldFilterSkip::NoField),
-        (_, Some(column)) => column::reference(sql, tag, column)?,
+        (_, Some(source)) => (source, column::reference(sql, tag, source)?),
     };
-    Ok((Conversion::new(name, widget, column.text), column.aliased))
+    let conversion = Conversion::new(name, widget, column.text).with_source(source.clone());
+    Ok((conversion, column.aliased))
 }
 
 /// The rewritten SQL, and whether any use sat inside a block.

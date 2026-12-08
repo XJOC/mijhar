@@ -10,7 +10,7 @@ use bi_store::json_fields::FilterKind;
 
 use crate::export::{Card, DatasetQuery};
 use crate::field_filter::{self, FieldFilterSkip};
-use crate::tags::Tag;
+use crate::tags::{Column, Tag};
 
 /// The mijhar project a Metabase database is mapped to with `--map`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -62,6 +62,9 @@ pub(crate) struct CardVariable {
     pub(crate) tag: String,
     /// Added after the filter's label, so the two ends of a range differ.
     pub(crate) label_suffix: &'static str,
+    /// The real column a text Field Filter compares: where a list of its
+    /// values can be read from. `None` for every other variable.
+    pub(crate) column: Option<Column>,
 }
 
 impl CardVariable {
@@ -74,6 +77,7 @@ impl CardVariable {
             multiple: false,
             tag: name.to_owned(),
             label_suffix: "",
+            column: None,
         }
     }
 }
