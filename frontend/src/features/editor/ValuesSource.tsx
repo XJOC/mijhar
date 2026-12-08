@@ -38,9 +38,9 @@ interface ValuesSourceGroupProps {
 /** Where the viewer's values come from: typed, a fixed list, or a query (DESIGN.md, Filter values source). */
 export function ValuesSourceGroup({ draft, error, defaultProjectId, onChange, preview, previewPrimary }: ValuesSourceGroupProps) {
   return (
-    <div className="flex flex-col gap-3 sm:col-span-2">
+    <div className="flex flex-col gap-3 @min-[560px]:col-span-2">
       {/* On phones the label sits over the tray, which is too wide to share a row with it. */}
-      <div className="max-w-lg max-phone:[&>div]:flex-col max-phone:[&>div]:items-start">
+      <div className="max-w-lg [&>div]:flex-col [&>div]:items-start">
         <Segmented
           label={t('filters.source')}
           value={draft.source}

@@ -29,7 +29,7 @@ interface FilterRowProps {
 /** One filter of the dashboard; nothing is sent until the whole list is saved. */
 export function FilterRow({ draft, nameError, sourceError, defaultProjectId, onChange, onRemove, preview, previewPrimary }: FilterRowProps) {
   return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+    <div className="grid grid-cols-1 gap-3 @min-[560px]:grid-cols-2">
       <Field label={t('filters.name')} hint={t('filters.name_hint')} error={nameError}>
         {(props) => (
           <input
@@ -48,7 +48,7 @@ export function FilterRow({ draft, nameError, sourceError, defaultProjectId, onC
       </Field>
       <FilterKindFields draft={draft} onChange={onChange} />
       <ValuesSourceGroup draft={draft} error={sourceError} defaultProjectId={defaultProjectId} onChange={onChange} preview={preview} previewPrimary={previewPrimary} />
-      <div className="sm:col-span-2">
+      <div className="@min-[560px]:col-span-2">
         <Button variant="danger" onClick={onRemove}>
           {t('filters.remove')}
         </Button>
@@ -60,7 +60,7 @@ export function FilterRow({ draft, nameError, sourceError, defaultProjectId, onC
 function FilterKindFields({ draft, onChange }: Pick<FilterRowProps, 'draft' | 'onChange'>) {
   return (
     <>
-      <div className="max-phone:[&>div]:flex-col max-phone:[&>div]:items-start">
+      <div className="[&>div]:flex-col [&>div]:items-start">
         <Segmented
           label={t('filters.kind')}
           value={draft.kind}
@@ -69,7 +69,7 @@ function FilterKindFields({ draft, onChange }: Pick<FilterRowProps, 'draft' | 'o
           onChange={(kind) => onChange({ ...draft, kind })}
         />
       </div>
-      <div className="max-phone:[&>div]:flex-col max-phone:[&>div]:items-start">
+      <div className="[&>div]:flex-col [&>div]:items-start">
         <Segmented
           label={t('filters.choice')}
           value={draft.multiple ? 'many' : 'one'}
