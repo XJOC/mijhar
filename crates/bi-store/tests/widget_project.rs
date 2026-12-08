@@ -8,6 +8,7 @@ use bi_store::models::ChartType;
 use bi_store::models::Layout;
 use bi_store::repos::dashboards::{self, DashboardInput};
 use bi_store::repos::projects;
+use bi_store::repos::tabs::TabError;
 use bi_store::repos::widgets::{self, WidgetInput};
 use sqlx::SqlitePool;
 
@@ -135,7 +136,7 @@ async fn a_missing_project_is_not_found_and_nothing_is_written() {
     let (_dir, pool) = common::fresh_db().await.unwrap();
     let place = place(&pool).await.unwrap();
     let orphan = widgets::create(&pool, place.dashboard_id, &input(Some(999))).await;
-    assert!(matches!(orphan, Err(StoreError::NotFound)));
+    assert!(matches!(orphan, Err(TabError::Store(StoreError::NotFound))));
     assert!(
         widgets::list(&pool, place.dashboard_id)
             .await
@@ -147,7 +148,7 @@ async fn a_missing_project_is_not_found_and_nothing_is_written() {
         .await
         .unwrap();
     let moved = widgets::update(&pool, created.id, &input(Some(999))).await;
-    assert!(matches!(moved, Err(StoreError::NotFound)));
+    assert!(matches!(moved, Err(TabError::Store(StoreError::NotFound))));
     assert_eq!(stored_project(&pool, created.id).await.unwrap(), None);
 }
 

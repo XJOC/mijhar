@@ -162,20 +162,22 @@ pub async fn delete(pool: &SqlitePool, id: i64, move_to: Option<i64>) -> Result<
 }
 
 /// Checks the tab a widget is saved with against the dashboard's tabs: one
-/// of them when it has tabs, none when it has none.
-pub async fn check_card_tab(
-    pool: &SqlitePool,
+/// of them when it has tabs, none when it has none. It reads on the
+/// connection of the transaction that saves the widget, so a change to the
+/// tabs cannot come between the check and the save.
+pub(crate) async fn check_card_tab(
+    conn: &mut SqliteConnection,
     dashboard_id: i64,
     tab_id: Option<i64>,
 ) -> Result<(), TabError> {
-    let tabs = list(pool, dashboard_id).await?;
+    let tabs = ids_in_order(conn, dashboard_id).await?;
     match (tabs.is_empty(), tab_id) {
         (true, None) => Ok(()),
         (true, Some(_)) => Err(TabError::Refused("the dashboard has no tabs")),
         (false, None) => Err(TabError::Refused(
             "a widget of a dashboard with tabs belongs to one of them",
         )),
-        (false, Some(id)) if tabs.iter().any(|tab| tab.id == id) => Ok(()),
+        (false, Some(id)) if tabs.contains(&id) => Ok(()),
         (false, Some(_)) => Err(TabError::Refused(
             "the tab is not a tab of the widget's dashboard",
         )),

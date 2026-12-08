@@ -25,14 +25,8 @@ async fn place(pool: &SqlitePool) -> common::TestResult<Place> {
     })
 }
 
-async fn card(
-    pool: &SqlitePool,
-    dashboard_id: i64,
-    title: &str,
-    position: i64,
-    tab_id: Option<i64>,
-) -> common::TestResult<i64> {
-    let input = WidgetInput {
+fn card_input(title: &str, position: i64, tab_id: Option<i64>) -> WidgetInput {
+    WidgetInput {
         tab_id,
         title: title.to_owned(),
         chart_type: ChartType::Table,
@@ -43,7 +37,17 @@ async fn card(
         width: 2,
         height: 2,
         project_id: None,
-    };
+    }
+}
+
+async fn card(
+    pool: &SqlitePool,
+    dashboard_id: i64,
+    title: &str,
+    position: i64,
+    tab_id: Option<i64>,
+) -> common::TestResult<i64> {
+    let input = card_input(title, position, tab_id);
     Ok(widgets::create(pool, dashboard_id, &input).await?.id)
 }
 
@@ -467,19 +471,87 @@ async fn a_card_takes_a_tab_of_its_own_dashboard_when_it_has_tabs_and_none_when_
     let (place, listed) = three_tabs(&pool).await.unwrap();
     let bare = common::dashboard(&pool, place.folder_id).await.unwrap();
     let a = tab_named(&listed, "A").unwrap();
+    let spare = |tab| card_input("x", 9, tab);
 
-    assert!(
-        tabs::check_card_tab(&pool, place.dashboard_id, Some(a))
-            .await
-            .is_ok()
-    );
-    assert!(refused(
-        tabs::check_card_tab(&pool, place.dashboard_id, None).await
-    ));
-    assert!(refused(
-        tabs::check_card_tab(&pool, place.dashboard_id, Some(999)).await
-    ));
+    let fits = widgets::create(&pool, place.dashboard_id, &spare(Some(a))).await;
+    assert!(fits.is_ok());
+    let outside = widgets::create(&pool, place.dashboard_id, &spare(None)).await;
+    assert!(refused(outside));
+    let unknown = widgets::create(&pool, place.dashboard_id, &spare(Some(999))).await;
+    assert!(refused(unknown));
     // A tab that exists, of another dashboard.
-    assert!(refused(tabs::check_card_tab(&pool, bare, Some(a)).await));
-    assert!(tabs::check_card_tab(&pool, bare, None).await.is_ok());
+    let foreign = widgets::create(&pool, bare, &spare(Some(a))).await;
+    assert!(refused(foreign));
+    let plain = widgets::create(&pool, bare, &spare(None)).await;
+    assert!(plain.is_ok());
+
+    // An update is held to the same rule, and a refused one changes nothing.
+    let id = card(&pool, place.dashboard_id, "moved", 8, Some(a))
+        .await
+        .unwrap();
+    let before = cards(&pool, place.dashboard_id).await.unwrap();
+    for tab in [None, Some(999)] {
+        let result = widgets::update(&pool, id, &card_input("changed", 8, tab)).await;
+        assert!(refused(result), "{tab:?}");
+    }
+    assert_eq!(cards(&pool, place.dashboard_id).await.unwrap(), before);
+    let b = tab_named(&listed, "B").unwrap();
+    let moved = widgets::update(&pool, id, &card_input("moved", 8, Some(b)))
+        .await
+        .unwrap();
+    assert_eq!(moved.tab_id, Some(b));
+    let on_bare = card(&pool, bare, "plain", 0, None).await.unwrap();
+    let result = widgets::update(&pool, on_bare, &card_input("plain", 0, Some(a))).await;
+    assert!(refused(result));
+}
+
+/// A card prepared while the dashboard had no tabs and saved after it got
+/// them is refused, and no row stays behind (the check and the save are one
+/// transaction).
+#[tokio::test]
+async fn a_card_saved_after_the_dashboard_got_tabs_is_refused_and_leaves_no_row() {
+    let (_dir, pool) = common::fresh_db().await.unwrap();
+    let place = place(&pool).await.unwrap();
+    let old = card(&pool, place.dashboard_id, "old", 0, None)
+        .await
+        .unwrap();
+    tabs::add(&pool, place.dashboard_id, "B", Some("A"))
+        .await
+        .unwrap();
+    let before = cards(&pool, place.dashboard_id).await.unwrap();
+
+    let late = widgets::create(&pool, place.dashboard_id, &card_input("late", 1, None)).await;
+    assert!(refused(late));
+    let edit = widgets::update(&pool, old, &card_input("old", 0, None)).await;
+    assert!(refused(edit));
+    assert_eq!(cards(&pool, place.dashboard_id).await.unwrap(), before);
+}
+
+/// Another admin's change to the tabs, not yet committed, holds the write
+/// lock. The save waits for it and then judges the card by the tabs it
+/// finds; it must not decide on the tabs it saw before the wait.
+#[tokio::test]
+async fn a_card_save_waits_for_a_tabs_change_under_way_and_then_sees_its_tabs() {
+    let (_dir, pool) = common::fresh_db().await.unwrap();
+    let place = place(&pool).await.unwrap();
+    let mut other = pool.begin_with("BEGIN IMMEDIATE").await.unwrap();
+    sqlx::query(
+        "INSERT INTO dashboard_tabs (dashboard_id, name, position) VALUES (?1, 'A', 0), (?1, 'B', 1)",
+    )
+    .bind(place.dashboard_id)
+    .execute(&mut *other)
+    .await
+    .unwrap();
+
+    let saving = {
+        let pool = pool.clone();
+        let input = card_input("late", 0, None);
+        tokio::spawn(async move { widgets::create(&pool, place.dashboard_id, &input).await })
+    };
+    tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+    assert!(!saving.is_finished(), "the save did not wait for the lock");
+    other.commit().await.unwrap();
+
+    assert!(refused(saving.await.unwrap()));
+    assert!(cards(&pool, place.dashboard_id).await.unwrap().is_empty());
 }

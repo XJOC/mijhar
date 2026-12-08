@@ -8,8 +8,8 @@ use axum::http::StatusCode;
 use bi_store::StoreError;
 use bi_store::json_fields::{Goal, Range, VisualConfig};
 use bi_store::models::{ChartType, Widget};
+use bi_store::repos::projects;
 use bi_store::repos::widgets::{self, WidgetInput};
-use bi_store::repos::{projects, tabs};
 use serde::{Deserialize, Serialize};
 
 use crate::auth::AdminUser;
@@ -217,15 +217,11 @@ fn lines_are_valid(lines: &[String], y: &[String]) -> bool {
         && y.iter().any(|column| !distinct.contains(column.as_str()))
 }
 
-/// What a widget names must exist and fit: a project that does not exist is
+/// The project a widget names must exist: a project that does not exist is
 /// a bad value in the body, not a missing entity (the store alone would
-/// answer `not_found`, like a missing dashboard or widget), and its tab is
-/// one of its dashboard's tabs when the dashboard has tabs.
-async fn references_fit(
-    state: &AppState,
-    dashboard_id: i64,
-    input: &WidgetInput,
-) -> Result<(), AppError> {
+/// answer `not_found`, like a missing dashboard or widget). Its tab is
+/// judged by the store, in the transaction that saves the widget.
+async fn project_exists(state: &AppState, input: &WidgetInput) -> Result<(), AppError> {
     if let Some(project_id) = input.project_id {
         match projects::get(&state.pool, project_id).await {
             Ok(_) => {}
@@ -233,9 +229,7 @@ async fn references_fit(
             Err(other) => return Err(other.into()),
         }
     }
-    tabs::check_card_tab(&state.pool, dashboard_id, input.tab_id)
-        .await
-        .map_err(tabs_route::refused)
+    Ok(())
 }
 
 /// The saved widget as the routes answer it, with the project it reads from.
@@ -262,8 +256,10 @@ pub async fn create(
         body: body.body,
     };
     let input = fields.validate()?;
-    references_fit(&state, body.dashboard_id, &input).await?;
-    let widget = widgets::create(&state.pool, body.dashboard_id, &input).await?;
+    project_exists(&state, &input).await?;
+    let widget = widgets::create(&state.pool, body.dashboard_id, &input)
+        .await
+        .map_err(tabs_route::refused)?;
     Ok((StatusCode::CREATED, saved(&state, widget.id).await?))
 }
 
@@ -274,9 +270,13 @@ pub async fn update(
     JsonBody(body): JsonBody<WidgetUpdate>,
 ) -> Result<Json<WidgetBody>, AppError> {
     let input = body.validate()?;
-    let dashboard_id = widgets::get(&state.pool, id).await?.widget.dashboard_id;
-    references_fit(&state, dashboard_id, &input).await?;
-    let widget = widgets::update(&state.pool, id, &input).await?;
+    // A missing widget is `not_found` before its project is looked at, as it
+    // was when the widget's dashboard was read first.
+    widgets::get(&state.pool, id).await?;
+    project_exists(&state, &input).await?;
+    let widget = widgets::update(&state.pool, id, &input)
+        .await
+        .map_err(tabs_route::refused)?;
     state.cache.forget_widget(id);
     saved(&state, widget.id).await
 }
@@ -458,6 +458,27 @@ mod tests {
         let sent = call(&state, Method::POST, URI, &cookie, Some(body(999)))
             .await
             .unwrap();
+        assert_eq!(sent.status, StatusCode::NOT_FOUND);
+    }
+
+    #[tokio::test]
+    async fn missing_widget_is_not_found_before_its_project_is_checked() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        let (_me, cookie) = signed_in(&state.pool, "a@x.com", Role::Admin, 3600)
+            .await
+            .unwrap();
+        let mut fields = body(999);
+        fields["project_id"] = json!(999);
+        fields.as_object_mut().unwrap().remove("dashboard_id");
+        let sent = call(
+            &state,
+            Method::PUT,
+            &format!("{URI}/999"),
+            &cookie,
+            Some(fields),
+        )
+        .await
+        .unwrap();
         assert_eq!(sent.status, StatusCode::NOT_FOUND);
     }
 }

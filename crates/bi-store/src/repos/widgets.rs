@@ -1,8 +1,9 @@
-use sqlx::{SqliteExecutor, SqlitePool};
+use sqlx::{Sqlite, SqliteExecutor, SqlitePool, Transaction};
 
 use crate::error::StoreError;
 use crate::json_fields::{self, VisualConfig};
 use crate::models::{ChartType, Widget, WidgetInProject, WidgetInProjectRow, WidgetRow};
+use crate::repos::tabs::{self, TabError};
 
 /// The editable fields of a widget, for both create and update.
 #[derive(Debug, Clone)]
@@ -27,12 +28,29 @@ pub struct WidgetInput {
 /// tab. A `width` outside 1 to 4, a `height` outside 1 to 3 or a `body` that
 /// breaks the text and heading checks fails the schema's `CHECK`; callers
 /// validate them first to answer with a clear code.
+///
+/// The tab is judged against the dashboard's tabs in the transaction that
+/// saves the widget, so two admins cannot leave a widget without a tab on a
+/// dashboard that has them. A tab that breaks the rule is `Refused` and
+/// nothing is written.
 pub async fn create(
     pool: &SqlitePool,
     dashboard_id: i64,
     input: &WidgetInput,
-) -> Result<Widget, StoreError> {
-    insert(pool, dashboard_id, input).await
+) -> Result<Widget, TabError> {
+    let mut tx = begin_save(pool).await?;
+    tabs::check_card_tab(&mut tx, dashboard_id, input.tab_id).await?;
+    let widget = insert(&mut *tx, dashboard_id, input).await?;
+    tx.commit().await?;
+    Ok(widget)
+}
+
+/// A transaction that takes SQLite's write lock at once. A deferred one
+/// would read the tabs first and, if another admin changed them before the
+/// write, fail with `SQLITE_BUSY_SNAPSHOT` (a 500) instead of waiting for
+/// that change and judging the widget by the tabs it left.
+async fn begin_save(pool: &SqlitePool) -> Result<Transaction<'static, Sqlite>, sqlx::Error> {
+    pool.begin_with("BEGIN IMMEDIATE").await
 }
 
 /// `create` on any executor, so a dashboard and its widgets can be written
@@ -68,8 +86,17 @@ pub(crate) async fn insert<'e>(
 
 /// A missing widget is `NotFound`, and so are a missing project and a missing
 /// tab. A `width`, `height` or `body` outside its checks fails the schema's
-/// `CHECK`, as in `create`.
-pub async fn update(pool: &SqlitePool, id: i64, input: &WidgetInput) -> Result<Widget, StoreError> {
+/// `CHECK`, as in `create`, and so does a tab that breaks the tabs rule
+/// (`Refused`, nothing written).
+pub async fn update(pool: &SqlitePool, id: i64, input: &WidgetInput) -> Result<Widget, TabError> {
+    let mut tx = begin_save(pool).await?;
+    let dashboard_id: Option<i64> =
+        sqlx::query_scalar("SELECT dashboard_id FROM widgets WHERE id = ?")
+            .bind(id)
+            .fetch_optional(&mut *tx)
+            .await?;
+    let dashboard_id = dashboard_id.ok_or(StoreError::NotFound)?;
+    tabs::check_card_tab(&mut tx, dashboard_id, input.tab_id).await?;
     let row: Option<WidgetRow> = sqlx::query_as(
         "UPDATE widgets SET title = ?1, chart_type = ?2, sql_query = ?3, \
          visual_config_json = ?4, position = ?5, width = ?6, height = ?7, \
@@ -88,9 +115,11 @@ pub async fn update(pool: &SqlitePool, id: i64, input: &WidgetInput) -> Result<W
     .bind(input.tab_id)
     .bind(&input.body)
     .bind(id)
-    .fetch_optional(pool)
+    .fetch_optional(&mut *tx)
     .await?;
-    row.ok_or(StoreError::NotFound)?.try_into()
+    let widget = row.ok_or(StoreError::NotFound)?.try_into()?;
+    tx.commit().await?;
+    Ok(widget)
 }
 
 /// The widgets of one dashboard in grid order.
