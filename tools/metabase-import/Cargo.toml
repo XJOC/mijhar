@@ -4,6 +4,12 @@ version.workspace = true
 edition.workspace = true
 publish.workspace = true
 
+[features]
+# Runs the translator's SQL on real MySQL and MariaDB servers; `just test-db`
+# starts them and sets MIJHAR_TEST_URL. Off by default, so `just check` needs
+# no network.
+live-db = []
+
 [dependencies]
 bi-engine = { path = "../../crates/bi-engine" }
 bi-store = { path = "../../crates/bi-store" }

@@ -8,6 +8,11 @@ mod cond;
 mod expr;
 mod ident;
 mod interval;
+// Two attributes, not `all(...)`: clippy only lets a test module unwrap when
+// the attribute is exactly `cfg(test)`.
+#[cfg(feature = "live-db")]
+#[cfg(test)]
+mod live;
 mod scope;
 mod select;
 mod stage;

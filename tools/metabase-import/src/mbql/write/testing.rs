@@ -10,9 +10,9 @@ use crate::mbql::catalog::Catalog;
 use crate::mbql::refusal::Refusal;
 use crate::mbql::{Context, Translated, translate};
 
-/// Orders (10), customers (11), order items (12). Order 8 is a foreign
+/// Orders (10), customers (11), order items (12), events (13). Field 8 is a foreign
 /// key to customers' id (20); order 99 has a backtick in its name.
-const FIELDS: [(i64, &str, &str, i64, Option<i64>); 18] = [
+const FIELDS: [(i64, &str, &str, i64, Option<i64>); 19] = [
     (1, "id", "type/Integer", 10, None),
     (2, "total", "type/Decimal", 10, None),
     (3, "status", "type/Text", 10, None),
@@ -30,6 +30,7 @@ const FIELDS: [(i64, &str, &str, i64, Option<i64>); 18] = [
     (31, "qty", "type/Integer", 12, None),
     (32, "sku", "type/Text", 12, None),
     (33, "ref_id", "type/Integer", 12, Some(998)),
+    (40, "happened_at", "type/DateTime", 13, None),
     (99, "bad`name", "type/Text", 10, None),
 ];
 
@@ -40,6 +41,7 @@ pub(super) fn catalog() -> Catalog {
             let table_name = match table {
                 10 => "orders",
                 11 => "customers",
+                13 => "events",
                 _ => "order items",
             };
             let mut field = json!({"id": id, "name": name, "base_type": base,
@@ -52,7 +54,7 @@ pub(super) fn catalog() -> Catalog {
         .collect();
     let tables = json!([
         {"id": 10, "name": "orders"}, {"id": 11, "name": "customers"},
-        {"id": 12, "name": "order items"}
+        {"id": 12, "name": "order items"}, {"id": 13, "name": "events"}
     ]);
     Catalog::from_json(Value::Array(fields), tables)
 }
