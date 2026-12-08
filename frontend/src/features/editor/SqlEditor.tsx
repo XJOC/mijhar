@@ -16,16 +16,21 @@ interface SqlEditorProps {
   schema: Schema | undefined;
   /** Mod-Enter inside the editor. */
   onRun: () => void;
+  /** A short block for a short query, such as a filter's values: 132px, 170px on phones. */
+  compact?: boolean;
 }
 
 // DESIGN.md, Card editor: the SQL block is 252px tall and resizable vertically;
 // on phones it is 260px and fixed. The frame carries the focus ring, because
 // its overflow would clip one drawn on the editor inside.
 const FRAME =
-  'h-63 min-h-35 resize-y overflow-hidden rounded-md border border-seam bg-bg focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent max-phone:h-65 max-phone:resize-none';
+  'overflow-hidden rounded-md border border-seam bg-bg focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent';
+const FULL = 'h-63 min-h-35 resize-y max-phone:h-65 max-phone:resize-none';
+// DESIGN.md, Filter values source: still resizable, and 170px on phones.
+const SHORT = 'h-33 min-h-24 resize-y max-phone:h-42.5';
 
 /** CodeMirror owns the text while it is open; React hears every change and can replace the text. */
-export function SqlEditor({ value, onChange, labelId, filterNames, schema, onRun }: SqlEditorProps) {
+export function SqlEditor({ value, onChange, labelId, filterNames, schema, onRun, compact = false }: SqlEditorProps) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
   const initial = useRef(value);
@@ -74,5 +79,5 @@ export function SqlEditor({ value, onChange, labelId, filterNames, schema, onRun
   }, [value]);
 
   // SQL reads left to right whatever the page direction.
-  return <div ref={host} dir="ltr" className={FRAME} />;
+  return <div ref={host} dir="ltr" className={`${FRAME} ${compact ? SHORT : FULL}`} />;
 }

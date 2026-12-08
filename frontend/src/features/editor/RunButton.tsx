@@ -12,13 +12,17 @@ interface RunButtonProps {
   /** The run bar shows the keyboard shortcut; the phone's size line has no keyboard to name. */
   shortcut?: boolean;
   className?: string;
+  /** Another verb than the card's "run", such as a filter's "preview values". */
+  labels?: { idle: string; pending: string };
+  /** Off for a button with nothing to run, such as an empty query. */
+  disabled?: boolean;
 }
 
-export function RunButton({ onRun, pending, primary, shortcut = false, className = '' }: RunButtonProps) {
+export function RunButton({ onRun, pending, primary, shortcut = false, className = '', labels, disabled = false }: RunButtonProps) {
   return (
-    <Button variant={primary ? 'primary' : 'secondary'} onClick={onRun} disabled={pending} className={className}>
+    <Button variant={primary ? 'primary' : 'secondary'} onClick={onRun} disabled={pending || disabled} className={className}>
       <Icon name="play" />
-      {pending ? t('editor.running') : t('editor.run')}
+      {pending ? (labels?.pending ?? t('editor.running')) : (labels?.idle ?? t('editor.run'))}
       {shortcut && (
         <kbd
           dir="ltr"
