@@ -9,4 +9,39 @@ mod ast;
 mod catalog;
 mod read;
 mod refusal;
+mod source;
 mod write;
+
+use std::collections::HashMap;
+
+pub(crate) use self::catalog::Catalog;
+pub(crate) use self::refusal::Refusal;
+pub(crate) use self::write::Translated;
+use crate::export::Card;
+
+/// What a translation needs besides the question: the columns and tables
+/// of the export, and the other questions a question may be built on.
+pub(crate) struct Context<'a> {
+    pub(crate) catalog: &'a Catalog,
+    cards: HashMap<i64, &'a Card>,
+}
+
+impl<'a> Context<'a> {
+    pub(crate) fn new(catalog: &'a Catalog, cards: &'a [Card]) -> Self {
+        Context {
+            catalog,
+            cards: cards.iter().map(|card| (card.id, card)).collect(),
+        }
+    }
+}
+
+impl Context<'_> {
+    pub(super) fn card(&self, id: i64) -> Option<&Card> {
+        self.cards.get(&id).copied()
+    }
+}
+
+/// The SQL of a question built in the query builder.
+pub(crate) fn translate(ctx: &Context<'_>, card: &Card) -> Result<Translated, Refusal> {
+    write::translate_card(ctx, card, 1)
+}

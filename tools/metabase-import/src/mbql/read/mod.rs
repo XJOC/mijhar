@@ -30,15 +30,17 @@ const STAGE_KEYS: [&str; 10] = [
 ];
 
 /// The stages of one question, each as the keys the export saved.
-pub(crate) fn query(stages: &[Map<String, Value>]) -> Result<Query, Refusal> {
-    if stages.is_empty() {
-        return Err(Refusal::shape("stages", "at least one stage"));
-    }
-    let stages = stages
-        .iter()
+pub(crate) fn query<'a>(
+    stages: impl IntoIterator<Item = &'a Map<String, Value>>,
+) -> Result<Query, Refusal> {
+    let stages: Vec<Stage> = stages
+        .into_iter()
         .enumerate()
         .map(|(index, stage)| read_stage(stage, index == 0))
         .collect::<Result<_, _>>()?;
+    if stages.is_empty() {
+        return Err(Refusal::shape("stages", "at least one stage"));
+    }
     Ok(Query { stages })
 }
 

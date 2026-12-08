@@ -17,14 +17,15 @@ mod testing;
 
 use self::scope::Base;
 pub(crate) use self::scope::OutCol;
+use super::Context;
 use super::ast::{Query, Source};
-use super::catalog::Catalog;
 use super::refusal::Refusal;
+use super::source::{self, Definition};
+use crate::export::Card;
 
-/// What a translation needs besides the question itself.
-pub(crate) struct Context<'a> {
-    pub(crate) catalog: &'a Catalog,
-}
+/// A question may be built on a question that is built on a question; past
+/// this many it is refused, so a loop cannot run away.
+const MAX_LEVELS: usize = 3;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Translated {
@@ -34,7 +35,35 @@ pub(crate) struct Translated {
     pub(crate) columns: Option<Vec<OutCol>>,
 }
 
-pub(crate) fn translate(ctx: &Context<'_>, query: &Query) -> Result<Translated, Refusal> {
+/// `level` counts the questions from the top one (1) down to this one.
+pub(super) fn translate_card(
+    ctx: &Context<'_>,
+    card: &Card,
+    level: usize,
+) -> Result<Translated, Refusal> {
+    if level > MAX_LEVELS {
+        return Err(Refusal::Cannot(
+            "questions built on questions more than 3 deep",
+        ));
+    }
+    match source::of(card)? {
+        Definition::Builder(query) => translate_query(ctx, &query, card.database_id, level),
+        Definition::Sql(sql) => Ok(Translated {
+            sql: sql
+                .trim()
+                .trim_end_matches([';', ' ', '\n', '\t', '\r'])
+                .to_owned(),
+            columns: None,
+        }),
+    }
+}
+
+fn translate_query(
+    ctx: &Context<'_>,
+    query: &Query,
+    database: Option<i64>,
+    level: usize,
+) -> Result<Translated, Refusal> {
     let mut previous: Option<Translated> = None;
     for (index, stage) in query.stages.iter().enumerate() {
         let base = match (&stage.source, previous.take()) {
@@ -46,15 +75,320 @@ pub(crate) fn translate(ctx: &Context<'_>, query: &Query) -> Result<Translated, 
                     .ok_or(Refusal::UnknownTable(*id))?
                     .to_owned(),
             },
+            (Source::Card(id), None) => card_base(ctx, *id, database, level)?,
             (Source::Previous, Some(before)) => Base::Inline {
                 sql: before.sql,
                 alias: format!("stage {index}"),
                 columns: before.columns,
             },
-            (Source::Card(_), None) => return Err(Refusal::Cannot("a question as the source")),
             _ => return Err(Refusal::shape("stage", "a source that fits its place")),
         };
         previous = Some(stage::build(ctx.catalog, stage, base)?);
     }
     previous.ok_or_else(|| Refusal::shape("stages", "at least one stage"))
+}
+
+/// Another question as the stage's source: its SQL in parentheses.
+fn card_base(
+    ctx: &Context<'_>,
+    id: i64,
+    database: Option<i64>,
+    level: usize,
+) -> Result<Base, Refusal> {
+    let card = ctx.card(id).ok_or(Refusal::Cannot(
+        "a source question the export does not hold",
+    ))?;
+    if card.database_id != database {
+        return Err(Refusal::Cannot("a source question from another database"));
+    }
+    let inner = translate_card(ctx, card, level + 1)?;
+    Ok(Base::Inline {
+        sql: inner.sql,
+        alias: format!("question {id}"),
+        columns: inner.columns,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::{Value, json};
+
+    use super::testing::{TOP, card, fld, joined, native, run, run_with, sql, translate_cards};
+    use crate::mbql::refusal::Refusal;
+
+    fn by_name(name: &str, base: &str) -> Value {
+        json!(["field", {"base-type": base}, name])
+    }
+
+    fn count() -> Value {
+        json!(["count", {"lib/uuid": "c"}])
+    }
+
+    fn join(alias: &str, table: i64, left: Value, right: Value, strategy: &str) -> Value {
+        json!({"alias": alias, "strategy": strategy, "fields": "all",
+               "conditions": [["=", {}, left, right]],
+               "stages": [{"lib/type": "mbql.stage/mbql", "source-table": table}]})
+    }
+
+    fn two_joins() -> Value {
+        json!({
+            "source-table": 10,
+            "joins": [
+                join("Customers", 11, fld(8), joined(20, "Customers"), "left-join"),
+                join("Items", 12, joined(30, "Items"), fld(1), "inner-join"),
+            ],
+            "aggregation": [["sum", {"lib/uuid": "s"}, joined(31, "Items")]],
+            "breakout": [joined(22, "Customers")],
+            "filters": [["!=", {}, joined(22, "Customers"), "x"]]
+        })
+    }
+
+    #[test]
+    fn two_joins_a_grouping_and_a_condition_on_joined_columns() {
+        let expected = "SELECT `Customers`.`region` AS `region`, SUM(`Items`.`qty`) AS `sum`\n\
+            FROM `orders`\n\
+            LEFT JOIN `customers` AS `Customers` ON `orders`.`customer_id` = `Customers`.`id`\n\
+            INNER JOIN `order items` AS `Items` ON `Items`.`order_id` = `orders`.`id`\n\
+            WHERE (`Customers`.`region` <> 'x' OR `Customers`.`region` IS NULL)\n\
+            GROUP BY `Customers`.`region`\nORDER BY `Customers`.`region`";
+        assert_eq!(sql(two_joins()), expected);
+    }
+
+    #[test]
+    fn a_join_that_adds_columns_to_rows_is_not_translated_but_none_is() {
+        let listed = |fields: &str| {
+            let mut j = join(
+                "Customers",
+                11,
+                fld(8),
+                joined(20, "Customers"),
+                "left-join",
+            );
+            j["fields"] = json!(fields);
+            json!({"source-table": 10, "joins": [j], "fields": [fld(1), joined(21, "Customers")]})
+        };
+        assert!(matches!(run(vec![listed("all")]), Err(Refusal::Cannot(_))));
+        let expected = "SELECT `orders`.`id` AS `id`, `Customers`.`name` AS `name`\n\
+            FROM `orders`\n\
+            LEFT JOIN `customers` AS `Customers` ON `orders`.`customer_id` = `Customers`.`id`";
+        assert_eq!(sql(listed("none")), expected);
+    }
+
+    #[test]
+    fn a_column_through_a_foreign_key_joins_its_table_once() {
+        let mut name = fld(21);
+        name[1]["source-field"] = json!(8);
+        let mut region = fld(22);
+        region[1]["source-field"] = json!(8);
+        let stage = json!({"source-table": 10, "aggregation": [count()], "breakout": [name],
+                           "filters": [["=", {}, region, "north"]]});
+        let alias = "`customers via customer_id`";
+        let expected = format!(
+            "SELECT {alias}.`name` AS `name`, COUNT(*) AS `count`\nFROM `orders`\n\
+             LEFT JOIN `customers` AS {alias} ON `orders`.`customer_id` = {alias}.`id`\n\
+             WHERE {alias}.`region` = 'north'\nGROUP BY {alias}.`name`\nORDER BY {alias}.`name`"
+        );
+        assert_eq!(sql(stage), expected);
+    }
+
+    #[test]
+    fn a_foreign_key_without_a_target_in_the_export_is_refused() {
+        let mut other = fld(32);
+        other[1]["source-field"] = json!(33);
+        let stage = json!({"source-table": 12, "fields": [other]});
+        assert_eq!(
+            run(vec![stage]).unwrap_err(),
+            Refusal::NoForeignKeyTarget(33)
+        );
+        let mut unknown = fld(21);
+        unknown[1]["source-field"] = json!(5000);
+        let stage = json!({"source-table": 10, "fields": [unknown]});
+        assert_eq!(run(vec![stage]).unwrap_err(), Refusal::UnknownField(5000));
+        let mut wrong_table = fld(32);
+        wrong_table[1]["source-field"] = json!(8);
+        let stage = json!({"source-table": 10, "fields": [wrong_table]});
+        assert!(matches!(run(vec![stage]), Err(Refusal::Cannot(_))));
+    }
+
+    #[test]
+    fn join_names_that_clash_or_do_not_exist_are_refused() {
+        let same_as_table = json!({"source-table": 10, "aggregation": [count()],
+            "joins": [join("Orders", 11, fld(8), joined(20, "Orders"), "left-join")]});
+        assert!(matches!(run(vec![same_as_table]), Err(Refusal::Cannot(_))));
+        let twice = json!({"source-table": 10, "aggregation": [count()], "joins": [
+            join("C", 11, fld(8), joined(20, "C"), "left-join"),
+            join("C", 11, fld(8), joined(20, "C"), "left-join")]});
+        assert!(matches!(run(vec![twice]), Err(Refusal::Cannot(_))));
+        let no_table = json!({"source-table": 10, "aggregation": [count()],
+            "joins": [join("C", 77, fld(8), joined(20, "C"), "left-join")]});
+        assert_eq!(run(vec![no_table]).unwrap_err(), Refusal::UnknownTable(77));
+        let no_alias = json!({"source-table": 10, "aggregation": [count()],
+            "breakout": [joined(22, "Nobody")]});
+        assert!(matches!(run(vec![no_alias]), Err(Refusal::Cannot(_))));
+        let wrong_table = json!({"source-table": 10, "aggregation": [count()],
+            "joins": [join("C", 11, fld(8), joined(20, "C"), "left-join")],
+            "breakout": [joined(32, "C")]});
+        assert!(matches!(run(vec![wrong_table]), Err(Refusal::Cannot(_))));
+    }
+
+    fn by_status() -> Value {
+        card(
+            1,
+            vec![json!({"source-table": 10, "aggregation": [count()], "breakout": [fld(3)]})],
+        )
+    }
+
+    #[test]
+    fn a_question_on_a_question_reads_it_as_a_subquery() {
+        let stage = json!({"source-card": 1,
+            "filters": [[">", {}, by_name("count", "type/Integer"), 5]]});
+        let expected = "SELECT `question 1`.`status` AS `status`, `question 1`.`count` AS `count`\n\
+            FROM (\n\
+            SELECT `orders`.`status` AS `status`, COUNT(*) AS `count`\n\
+            FROM `orders`\nGROUP BY `orders`.`status`\nORDER BY `orders`.`status`\n\
+            ) AS `question 1`\n\
+            WHERE `question 1`.`count` > 5";
+        let translated = run_with(vec![stage], vec![by_status()]).unwrap();
+        assert_eq!(translated.sql, expected);
+        let names: Vec<_> = translated
+            .columns
+            .unwrap()
+            .iter()
+            .map(|c| c.name.clone())
+            .collect();
+        assert_eq!(names, ["status", "count"]);
+    }
+
+    #[test]
+    fn three_levels_translate_and_four_are_refused() {
+        let on = |id: i64, source: i64| {
+            card(
+                id,
+                vec![json!({"source-card": source,
+            "filters": [[">", {}, by_name("count", "type/Integer"), 1]]})],
+            )
+        };
+        let cards = vec![by_status(), on(2, 1), on(3, 2), on(4, 3)];
+        let three = translate_cards(cards.clone(), 3).unwrap();
+        assert_eq!(three.sql.matches("FROM (").count(), 2);
+        let err = translate_cards(cards, 4).unwrap_err();
+        assert!(
+            matches!(err, Refusal::Cannot(why) if why.contains("3 deep")),
+            "{err:?}"
+        );
+        let loops = vec![card(1, vec![json!({"source-card": 1})])];
+        assert!(translate_cards(loops, 1).is_err());
+    }
+
+    #[test]
+    fn a_sql_question_without_variables_is_used_as_it_is() {
+        let source = native(5, "SELECT id, total\nFROM orders -- all\n;", json!({}));
+        let stage = json!({"source-card": 5, "aggregation": [["sum", {"lib/uuid": "s"},
+            by_name("total", "type/Decimal")]], "breakout": [by_name("id", "type/Integer")]});
+        let translated = run_with(vec![stage], vec![source]).unwrap();
+        let expected = "SELECT `question 5`.`id` AS `id`, SUM(`question 5`.`total`) AS `sum`\n\
+            FROM (\nSELECT id, total\nFROM orders -- all\n) AS `question 5`\n\
+            GROUP BY `question 5`.`id`\nORDER BY `question 5`.`id`";
+        assert_eq!(translated.sql, expected);
+    }
+
+    #[test]
+    fn a_sql_question_with_variables_is_refused() {
+        let tags = json!({"d": {"type": "date", "name": "d"}});
+        let with_tag = native(5, "SELECT 1 WHERE d = {{d}}", tags);
+        let in_text = native(6, "SELECT 1 [[WHERE 1 = 1]]", json!({}));
+        for source in [with_tag, in_text] {
+            let id = source["id"].as_i64().unwrap();
+            let stage = json!({"source-card": id, "aggregation": [count()]});
+            let err = run_with(vec![stage], vec![source]).unwrap_err();
+            assert!(
+                matches!(err, Refusal::Cannot(why) if why.contains("variables")),
+                "{err:?}"
+            );
+        }
+        let stage = json!({"source-card": 99, "aggregation": [count()]});
+        assert!(matches!(run(vec![stage]), Err(Refusal::Cannot(_))));
+    }
+
+    #[test]
+    fn a_source_from_another_database_or_the_old_shape_is_refused() {
+        let mut other = by_status();
+        other["database_id"] = json!(3);
+        let stage = json!({"source-card": 1, "aggregation": [count()]});
+        assert!(matches!(
+            run_with(vec![stage.clone()], vec![other]),
+            Err(Refusal::Cannot(_))
+        ));
+        let old = json!({"id": 1, "name": "old", "database_id": 2,
+            "dataset_query": {"type": "query", "database": 2, "query": {"source-table": 10}}});
+        assert_eq!(
+            run_with(vec![stage], vec![old]).unwrap_err(),
+            Refusal::LegacyQuery
+        );
+    }
+
+    #[test]
+    fn a_second_stage_filters_on_the_result_of_a_summary() {
+        let first = json!({"source-table": 10, "aggregation": [count()], "breakout": [fld(3)]});
+        let second = json!({"filters": [[">", {}, by_name("count", "type/Integer"), 3]],
+            "aggregation": [count()]});
+        let expected = "SELECT COUNT(*) AS `count`\nFROM (\n\
+            SELECT `orders`.`status` AS `status`, COUNT(*) AS `count`\n\
+            FROM `orders`\nGROUP BY `orders`.`status`\nORDER BY `orders`.`status`\n\
+            ) AS `stage 1`\nWHERE `stage 1`.`count` > 3";
+        assert_eq!(run(vec![first, second]).unwrap().sql, expected);
+    }
+
+    #[test]
+    fn a_second_stage_without_a_summary_lists_the_columns_before_it() {
+        let first = json!({"source-table": 10, "aggregation": [count()], "breakout": [fld(3)]});
+        let second = json!({"filters": [["is-null", {}, by_name("status", "type/Text")]],
+            "order-by": [["desc", {}, by_name("count", "type/Integer")]], "limit": 3});
+        let translated = run(vec![first, second]).unwrap();
+        assert!(translated.sql.starts_with(
+            "SELECT `stage 1`.`status` AS `status`, `stage 1`.`count` AS `count`\nFROM (\n"
+        ));
+        assert!(translated.sql.ends_with(
+            ") AS `stage 1`\nWHERE `stage 1`.`status` IS NULL\nORDER BY `stage 1`.`count` DESC\nLIMIT 3"
+        ));
+    }
+
+    #[test]
+    fn a_second_stage_can_group_a_date_it_inherits() {
+        let mut day = fld(4);
+        day[1]["temporal-unit"] = json!("day");
+        let first = json!({"source-table": 10, "aggregation": [count()], "breakout": [day]});
+        let mut month = by_name("created_at", "type/Date");
+        month[1]["temporal-unit"] = json!("month");
+        let second = json!({"aggregation": [["sum", {"lib/uuid": "s"}, by_name("count", "type/Integer")]],
+            "breakout": [month]});
+        let translated = run(vec![first, second]).unwrap();
+        let bucket = "CAST(DATE_FORMAT(`stage 1`.`created_at`, '%Y-%m-01') AS DATE)";
+        assert!(
+            translated.sql.ends_with(&format!(
+                ") AS `stage 1`\nGROUP BY {bucket}\nORDER BY {bucket}"
+            )),
+            "{}",
+            translated.sql
+        );
+        let names: Vec<_> = translated
+            .columns
+            .unwrap()
+            .iter()
+            .map(|c| c.name.clone())
+            .collect();
+        assert_eq!(names, ["created_at", "sum"]);
+    }
+
+    #[test]
+    fn a_name_the_source_does_not_have_and_a_table_column_by_name_are_refused() {
+        let stage = json!({"source-card": 1, "aggregation": [count()],
+            "breakout": [by_name("nope", "type/Text")]});
+        let err = run_with(vec![stage], vec![by_status()]).unwrap_err();
+        assert_eq!(err, Refusal::UnknownColumn("nope".to_owned()));
+        let on_table = json!({"source-table": 10, "aggregation": [count()],
+            "breakout": [by_name("status", "type/Text")]});
+        assert!(matches!(run(vec![on_table]), Err(Refusal::Cannot(_))));
+        assert_eq!(TOP, 1000);
+    }
 }

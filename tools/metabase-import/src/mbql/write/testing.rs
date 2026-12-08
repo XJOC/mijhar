@@ -3,16 +3,16 @@
 //! text the engine would refuse fails the test that wrote it.
 
 use bi_engine::{guard, template};
-use serde_json::{Map, Value, json};
+use serde_json::{Value, json};
 
-use super::{Context, Translated, translate};
+use crate::export::Card;
 use crate::mbql::catalog::Catalog;
-use crate::mbql::read;
 use crate::mbql::refusal::Refusal;
+use crate::mbql::{Context, Translated, translate};
 
 /// Orders (10), customers (11), order items (12). Order 8 is a foreign
 /// key to customers' id (20); order 99 has a backtick in its name.
-const FIELDS: [(i64, &str, &str, i64, Option<i64>); 17] = [
+const FIELDS: [(i64, &str, &str, i64, Option<i64>); 18] = [
     (1, "id", "type/Integer", 10, None),
     (2, "total", "type/Decimal", 10, None),
     (3, "status", "type/Text", 10, None),
@@ -29,6 +29,7 @@ const FIELDS: [(i64, &str, &str, i64, Option<i64>); 17] = [
     (30, "order_id", "type/Integer", 12, None),
     (31, "qty", "type/Integer", 12, None),
     (32, "sku", "type/Text", 12, None),
+    (33, "ref_id", "type/Integer", 12, Some(998)),
     (99, "bad`name", "type/Text", 10, None),
 ];
 
@@ -72,18 +73,40 @@ pub(super) fn joined(id: i64, alias: &str) -> Value {
     field
 }
 
-pub(super) fn read_stages(stages: Vec<Value>) -> Result<crate::mbql::ast::Query, Refusal> {
-    let maps: Vec<Map<String, Value>> = stages
-        .into_iter()
-        .map(|s| s.as_object().cloned().unwrap_or_default())
-        .collect();
-    read::query(&maps)
+/// The id the question under test has.
+pub(super) const TOP: i64 = 1000;
+
+/// A builder question in the export's own shape.
+pub(super) fn card(id: i64, stages: Vec<Value>) -> Value {
+    json!({"id": id, "name": format!("q{id}"), "database_id": 2,
+           "dataset_query": {"lib/type": "mbql/query", "database": 2, "stages": stages}})
+}
+
+/// A SQL question.
+pub(super) fn native(id: i64, sql: &str, tags: Value) -> Value {
+    json!({"id": id, "name": format!("q{id}"), "database_id": 2,
+           "dataset_query": {"lib/type": "mbql/query", "database": 2, "stages": [
+               {"lib/type": "mbql.stage/native", "native": sql, "template-tags": tags}]}})
 }
 
 /// Translates the stages and proves the engine accepts the text.
 pub(super) fn run(stages: Vec<Value>) -> Result<Translated, Refusal> {
+    run_with(stages, Vec::new())
+}
+
+/// The same with other questions in the export to build on.
+pub(super) fn run_with(stages: Vec<Value>, others: Vec<Value>) -> Result<Translated, Refusal> {
+    let mut cards = others;
+    cards.push(card(TOP, stages));
+    translate_cards(cards, TOP)
+}
+
+pub(super) fn translate_cards(cards: Vec<Value>, top: i64) -> Result<Translated, Refusal> {
     let catalog = catalog();
-    let translated = translate(&Context { catalog: &catalog }, &read_stages(stages)?)?;
+    let cards: Vec<Card> = serde_json::from_value(Value::Array(cards)).unwrap();
+    let ctx = Context::new(&catalog, &cards);
+    let card = cards.iter().find(|c| c.id == top).unwrap();
+    let translated = translate(&ctx, card)?;
     let rendered = template::render(&translated.sql, &[])
         .unwrap_or_else(|e| panic!("the template refused:\n{}\n{e:?}", translated.sql));
     guard::check(&rendered.sql, "shop")

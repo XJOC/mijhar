@@ -87,6 +87,10 @@ pub(crate) struct Stage {
     pub(crate) native: Option<String>,
     #[serde(rename = "template-tags", default)]
     pub(crate) tags: BTreeMap<String, Tag>,
+    /// The clauses of a builder stage (`source-table`, `filters`, ...),
+    /// which `mbql` reads.
+    #[serde(flatten)]
+    pub(crate) mbql: serde_json::Map<String, Value>,
 }
 
 /// Chart settings. Kept as raw JSON because Metabase stores a column as a
