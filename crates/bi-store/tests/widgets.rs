@@ -15,12 +15,15 @@ fn input(title: &str, position: i64) -> WidgetInput {
             x: Some("city".to_owned()),
             y: vec!["total".to_owned()],
             money: vec!["total".to_owned()],
+            ..Default::default()
         },
         position,
         width: 2,
         // Not the column default, so an insert that leaves it out shows.
         height: 3,
         project_id: None,
+        tab_id: None,
+        body: None,
     }
 }
 
@@ -64,6 +67,7 @@ async fn visual_config_round_trip_and_project_ids() {
         x: None,
         y: vec!["a".to_owned(), "b".to_owned()],
         money: vec!["b".to_owned(), "a".to_owned()],
+        ..Default::default()
     };
     changed.width = 4;
     changed.height = 1;
@@ -105,6 +109,8 @@ async fn width_outside_one_to_four_is_rejected() {
     assert_eq!(unchanged.widget.width, 2);
 }
 
+/// The list of types lives in `ChartType` alone (plan 2.17), so the column
+/// takes any text and the enum is what refuses an unknown one on the way out.
 #[tokio::test]
 async fn unknown_chart_type_does_not_pass() {
     let (_dir, pool) = common::fresh_db().await.unwrap();
@@ -120,14 +126,159 @@ async fn unknown_chart_type_does_not_pass() {
     assert!(decoded.is_err());
 
     let place = place(&pool).await.unwrap();
-    let raw = sqlx::query(
-        "INSERT INTO widgets (dashboard_id, title, chart_type, sql_query) \
-         VALUES (?, 'w', 'donut', 'SELECT 1')",
-    )
-    .bind(place.dashboard_id)
-    .execute(&pool)
-    .await;
-    assert!(raw.is_err());
+    let created = widgets::create(&pool, place.dashboard_id, &input("W", 0))
+        .await
+        .unwrap();
+    sqlx::query("UPDATE widgets SET chart_type = 'donut' WHERE id = ?")
+        .bind(created.id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert!(widgets::get(&pool, created.id).await.is_err());
+    assert!(widgets::list(&pool, place.dashboard_id).await.is_err());
+}
+
+#[test]
+fn chart_types_are_named_as_the_api_names_them() {
+    let names = [
+        (ChartType::Kpi, "kpi"),
+        (ChartType::Line, "line"),
+        (ChartType::Bar, "bar"),
+        (ChartType::Area, "area"),
+        (ChartType::Pie, "pie"),
+        (ChartType::Table, "table"),
+        (ChartType::Hbar, "hbar"),
+        (ChartType::Combo, "combo"),
+        (ChartType::Funnel, "funnel"),
+        (ChartType::Gauge, "gauge"),
+        (ChartType::Progress, "progress"),
+        (ChartType::Text, "text"),
+        (ChartType::Heading, "heading"),
+    ];
+    for (chart_type, name) in names {
+        let quoted = format!("\"{name}\"");
+        assert_eq!(serde_json::to_string(&chart_type).unwrap(), quoted);
+        assert_eq!(
+            serde_json::from_str::<ChartType>(&quoted).unwrap(),
+            chart_type
+        );
+    }
+}
+
+#[tokio::test]
+async fn every_chart_type_is_stored_and_read_back() {
+    let (_dir, pool) = common::fresh_db().await.unwrap();
+    let place = place(&pool).await.unwrap();
+    for chart_type in [
+        ChartType::Hbar,
+        ChartType::Combo,
+        ChartType::Funnel,
+        ChartType::Gauge,
+        ChartType::Progress,
+    ] {
+        let mut card = input("W", 0);
+        card.chart_type = chart_type;
+        let created = widgets::create(&pool, place.dashboard_id, &card)
+            .await
+            .unwrap();
+        let found = widgets::get(&pool, created.id).await.unwrap();
+        assert_eq!(found.widget.chart_type, chart_type);
+        assert_eq!((found.widget.tab_id, found.widget.body), (None, None));
+    }
+}
+
+fn text_card(chart_type: ChartType, body: &str, height: i64) -> WidgetInput {
+    WidgetInput {
+        title: String::new(),
+        chart_type,
+        sql_query: String::new(),
+        body: Some(body.to_owned()),
+        visual_config: VisualConfig::default(),
+        width: 4,
+        height,
+        ..input("", 0)
+    }
+}
+
+#[tokio::test]
+async fn text_and_heading_cards_keep_their_body() {
+    let (_dir, pool) = common::fresh_db().await.unwrap();
+    let place = place(&pool).await.unwrap();
+    let text = text_card(ChartType::Text, "line one\nline two", 2);
+    let heading = text_card(ChartType::Heading, "Sales", 1);
+    for card in [&text, &heading] {
+        let created = widgets::create(&pool, place.dashboard_id, card)
+            .await
+            .unwrap();
+        assert_eq!(created.body, card.body);
+        let found = widgets::get(&pool, created.id).await.unwrap();
+        assert_eq!(found.widget, created);
+        assert_eq!(found.project_id, place.project_id);
+    }
+
+    // An update turns a text card into a chart and back; the body follows.
+    let created = widgets::create(&pool, place.dashboard_id, &text)
+        .await
+        .unwrap();
+    let chart = widgets::update(&pool, created.id, &input("Chart", 0))
+        .await
+        .unwrap();
+    assert_eq!((chart.chart_type, chart.body), (ChartType::Bar, None));
+    let back = widgets::update(&pool, created.id, &text).await.unwrap();
+    assert_eq!(back.body, text.body);
+}
+
+#[tokio::test]
+async fn a_body_that_breaks_the_card_checks_is_refused() {
+    let (_dir, pool) = common::fresh_db().await.unwrap();
+    let place = place(&pool).await.unwrap();
+    let long_heading = "h".repeat(121);
+    let long_text = "t".repeat(5001);
+    let mut cards = vec![
+        text_card(ChartType::Text, "", 2),
+        text_card(ChartType::Text, &long_text, 2),
+        text_card(ChartType::Heading, "", 1),
+        text_card(ChartType::Heading, &long_heading, 1),
+        text_card(ChartType::Heading, "two\nlines", 1),
+        text_card(ChartType::Heading, "tall", 2),
+    ];
+    let mut narrow = text_card(ChartType::Heading, "narrow", 1);
+    narrow.width = 3;
+    cards.push(narrow);
+    let mut with_sql = text_card(ChartType::Text, "hello", 2);
+    with_sql.sql_query = "SELECT 1".to_owned();
+    cards.push(with_sql);
+    let other = common::project(&pool, "other").await.unwrap();
+    let mut with_project = text_card(ChartType::Text, "hello", 2);
+    with_project.project_id = Some(other.id);
+    cards.push(with_project);
+    let mut chart_with_body = input("Chart", 0);
+    chart_with_body.body = Some("stray".to_owned());
+    cards.push(chart_with_body);
+    let mut text_without_body = text_card(ChartType::Text, "x", 2);
+    text_without_body.body = None;
+    cards.push(text_without_body);
+
+    for card in &cards {
+        let err = widgets::create(&pool, place.dashboard_id, card)
+            .await
+            .unwrap_err();
+        assert!(matches!(err, StoreError::Database(_)), "{card:?}");
+    }
+    let stored = widgets::list(&pool, place.dashboard_id).await.unwrap();
+    assert!(stored.is_empty());
+
+    // The limits themselves pass.
+    let longest_text = "t".repeat(5000);
+    let longest_heading = "h".repeat(120);
+    for card in [
+        text_card(ChartType::Text, &longest_text, 2),
+        text_card(ChartType::Heading, &longest_heading, 1),
+    ] {
+        widgets::create(&pool, place.dashboard_id, &card)
+            .await
+            .unwrap();
+    }
 }
 
 #[tokio::test]
@@ -194,6 +345,7 @@ async fn visual_config_saved_before_money_reads_as_no_money() {
             x: Some("city".to_owned()),
             y: vec!["total".to_owned()],
             money: vec![],
+            ..Default::default()
         }
     );
 }

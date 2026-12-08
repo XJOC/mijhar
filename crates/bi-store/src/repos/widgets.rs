@@ -7,9 +7,13 @@ use crate::models::{ChartType, Widget, WidgetInProject, WidgetInProjectRow, Widg
 /// The editable fields of a widget, for both create and update.
 #[derive(Debug, Clone)]
 pub struct WidgetInput {
+    /// The tab of its dashboard that holds it; the tabs rule lives in `repos::tabs`.
+    pub tab_id: Option<i64>,
     pub title: String,
     pub chart_type: ChartType,
     pub sql_query: String,
+    /// The text of a `Text` or `Heading` card; `None` for every other type.
+    pub body: Option<String>,
     pub visual_config: VisualConfig,
     pub position: i64,
     pub width: i64,
@@ -19,9 +23,10 @@ pub struct WidgetInput {
     pub project_id: Option<i64>,
 }
 
-/// A missing dashboard is `NotFound`, and so is a missing project. A `width`
-/// outside 1 to 4 or a `height` outside 1 to 3 fails the schema's `CHECK`;
-/// callers validate them first to answer with a clear code.
+/// A missing dashboard is `NotFound`, and so are a missing project and a missing
+/// tab. A `width` outside 1 to 4, a `height` outside 1 to 3 or a `body` that
+/// breaks the text and heading checks fails the schema's `CHECK`; callers
+/// validate them first to answer with a clear code.
 pub async fn create(
     pool: &SqlitePool,
     dashboard_id: i64,
@@ -41,9 +46,9 @@ pub(crate) async fn insert<'e>(
     // state never has two shapes.
     let row: WidgetRow = sqlx::query_as(
         "INSERT INTO widgets (dashboard_id, title, chart_type, sql_query, visual_config_json, \
-         position, width, height, project_id) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, \
-         NULLIF(?9, (SELECT f.project_id FROM dashboards d \
-         JOIN folders f ON f.id = d.folder_id WHERE d.id = ?1))) RETURNING *",
+         position, width, height, project_id, tab_id, body) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, \
+         ?8, NULLIF(?9, (SELECT f.project_id FROM dashboards d \
+         JOIN folders f ON f.id = d.folder_id WHERE d.id = ?1)), ?10, ?11) RETURNING *",
     )
     .bind(dashboard_id)
     .bind(&input.title)
@@ -54,20 +59,23 @@ pub(crate) async fn insert<'e>(
     .bind(input.width)
     .bind(input.height)
     .bind(input.project_id)
+    .bind(input.tab_id)
+    .bind(&input.body)
     .fetch_one(executor)
     .await?;
     row.try_into()
 }
 
-/// A missing widget is `NotFound`, and so is a missing project. A `width` or
-/// `height` outside its range fails the schema's `CHECK`, as in `create`.
+/// A missing widget is `NotFound`, and so are a missing project and a missing
+/// tab. A `width`, `height` or `body` outside its checks fails the schema's
+/// `CHECK`, as in `create`.
 pub async fn update(pool: &SqlitePool, id: i64, input: &WidgetInput) -> Result<Widget, StoreError> {
     let row: Option<WidgetRow> = sqlx::query_as(
         "UPDATE widgets SET title = ?1, chart_type = ?2, sql_query = ?3, \
          visual_config_json = ?4, position = ?5, width = ?6, height = ?7, \
          project_id = NULLIF(?8, (SELECT f.project_id FROM dashboards d \
          JOIN folders f ON f.id = d.folder_id WHERE d.id = widgets.dashboard_id)), \
-         updated_at = datetime('now') WHERE id = ?9 RETURNING *",
+         tab_id = ?9, body = ?10, updated_at = datetime('now') WHERE id = ?11 RETURNING *",
     )
     .bind(&input.title)
     .bind(input.chart_type)
@@ -77,6 +85,8 @@ pub async fn update(pool: &SqlitePool, id: i64, input: &WidgetInput) -> Result<W
     .bind(input.width)
     .bind(input.height)
     .bind(input.project_id)
+    .bind(input.tab_id)
+    .bind(&input.body)
     .bind(id)
     .fetch_optional(pool)
     .await?;

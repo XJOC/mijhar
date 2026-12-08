@@ -105,6 +105,8 @@ impl WidgetUpdate {
             width: self.width,
             height: self.height,
             project_id: self.project_id,
+            tab_id: None,
+            body: None,
         })
     }
 }

@@ -192,12 +192,15 @@ fn widget(title: &str, position: i64, width: i64) -> WidgetInput {
             x: Some("day".to_owned()),
             y: vec!["total".to_owned()],
             money: vec![],
+            ..Default::default()
         },
         position,
         width,
         // Not the column default, so an insert that leaves it out shows.
         height: 3,
         project_id: None,
+        tab_id: None,
+        body: None,
     }
 }
 

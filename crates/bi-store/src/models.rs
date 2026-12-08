@@ -148,7 +148,10 @@ pub struct DashboardSummary {
     pub title: String,
 }
 
-/// Matches the `CHECK` on `widgets.chart_type`. Serde names match the API.
+/// The one list of widget types: `widgets.chart_type` has no `CHECK`, so a
+/// stored value this enum does not know is an error when read, not a default.
+/// Serde names match the API. `Text` and `Heading` are cards that carry a
+/// `body` and never run.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type, Serialize, Deserialize)]
 #[sqlx(rename_all = "lowercase")]
 #[serde(rename_all = "lowercase")]
@@ -159,16 +162,36 @@ pub enum ChartType {
     Area,
     Pie,
     Table,
+    Hbar,
+    Combo,
+    Funnel,
+    Gauge,
+    Progress,
+    Text,
+    Heading,
+}
+
+/// A tab of a dashboard. Which tab holds a widget is `Widget::tab_id`.
+#[derive(Debug, Clone, PartialEq, Eq, FromRow)]
+pub struct Tab {
+    pub id: i64,
+    pub dashboard_id: i64,
+    pub name: String,
+    pub position: i64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Widget {
     pub id: i64,
     pub dashboard_id: i64,
+    /// `None` on a dashboard without tabs; every widget has one on a dashboard with tabs.
+    pub tab_id: Option<i64>,
     pub title: String,
     pub chart_type: ChartType,
     /// Stored as written; `bi-engine` checks it before it runs.
     pub sql_query: String,
+    /// The text of a `Text` or `Heading` card, and `None` for every other type.
+    pub body: Option<String>,
     pub visual_config: VisualConfig,
     pub position: i64,
     pub width: i64,
@@ -193,9 +216,11 @@ impl Widget {
 pub(crate) struct WidgetRow {
     id: i64,
     dashboard_id: i64,
+    tab_id: Option<i64>,
     title: String,
     chart_type: ChartType,
     sql_query: String,
+    body: Option<String>,
     visual_config_json: String,
     position: i64,
     width: i64,
@@ -212,9 +237,11 @@ impl TryFrom<WidgetRow> for Widget {
         Ok(Self {
             id: row.id,
             dashboard_id: row.dashboard_id,
+            tab_id: row.tab_id,
             title: row.title,
             chart_type: row.chart_type,
             sql_query: row.sql_query,
+            body: row.body,
             visual_config: json_fields::decode(&row.visual_config_json)?,
             position: row.position,
             width: row.width,

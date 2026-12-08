@@ -13,6 +13,7 @@ async fn creates_schema_in_empty_file() {
     assert_eq!(
         tables,
         [
+            "dashboard_tabs",
             "dashboards",
             "folder_permissions",
             "folders",
