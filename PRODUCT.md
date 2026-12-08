@@ -24,7 +24,7 @@ Mijhar (مِجهَر, "microscope") turns an organization's own MySQL or MariaDB
 - One executable per organization, on the organization's own server: no SaaS, no multi-tenancy.
 - Under 50 MB of memory after load, so it runs on small servers next to the database.
 - Arabic and right-to-left first; English follows.
-- SQL is the only way to build: no no-code query builder, by design.
+- SQL is the query language: a small builder (version 2) writes SQL for people who do not know it, and that SQL passes the same guard and limits. No other query language.
 - A migration tool imports existing Metabase dashboards.
 
 ## Operating Context
