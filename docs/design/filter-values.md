@@ -28,7 +28,7 @@ A filter with a list opens a panel of values under its chip. The list comes from
   - *List:* at inline-start. 36px rows, each with a 16px checkbox drawn in the system's colours: a strong-seam box, and when checked, the accent fill with an on-accent check.
   - *Chosen pane:* 200px at inline-end, behind a seam, on the panel mixed 40% toward the ground. Its heading is "المختارة" with a mono count. Each chosen value is a 32px row with a 26px "إزالة" button. "مسح الاختيار" is a link below the rows. With nothing chosen, the pane says what the cards show ("لم تختر مدينة بعد، فتعرض البطاقات كل المدن.").
   - Ticking a row changes only the panel's draft. The list keeps its order, so rows never jump under the pointer.
-  - *Footer:* the list's size and freshness at start, the refresh button, then "إلغاء" and "تطبيق" at end. "تطبيق" is primary and enabled only when the draft differs from the applied values. While it differs, the start of the footer counts the changes ("تغييران لم يُطبّقا").
+  - *Footer:* the list's size and freshness at start, the refresh button, then "إلغاء" and "تطبيق" at end. "تطبيق" is primary and enabled only when the draft differs from the applied values. The footer always keeps the size and freshness. While the draft differs, a line under the chosen pane's heading counts the changes ("تغييران لم يُطبّقا"), on desktop and phone alike.
 - **Single choice** (360px): the same search and list without checkboxes.
   - The first row is the "all" phrase.
   - The checked row takes the accent wash and an accent-text check at its inline-end, as the period presets do.
@@ -47,13 +47,16 @@ A filter with a list opens a panel of values under its chip. The list comes from
 - **Long lists:**
   - The list holds at most 1,000 values (see the cache and API needs).
   - The panel draws at most the first 100 rows of the current search. A muted line under them says "تظهر أول 100 من 1,000. اكتب جزءاً من الاسم لتصل إلى البقية.".
-  - When the query returned more than 1,000 values, the footer says "أول 1,000 منتج فقط". A search with no match among them adds "في أول 1,000 قيمة" and offers "استعمال «…» كما كتبته", which applies the typed text as the value. Enter does the same when nothing matches.
+  - While a search is typed, the footer counts the matches before the size ("2 من 38 مدينة").
+  - When the query returned more than 1,000 values, the footer says "أول 1,000 منتج". A search with no match among them adds "في أول 1,000 قيمة".
+  - A **one-column** list cut at 1,000 then offers "استعمال «…» كما كتبته", which applies the typed text as the value, because a one-column list sends what it shows. Enter does the same when nothing matches.
+  - A **two-column** list cut at 1,000 never offers it: the typed name is not the ID the cards expect. Its no-match note says the search cannot reach past the cut and asks the viewer to have the dashboard's admin narrow the source. The editor's warning for such a query tells the admin to narrow it.
 - **Value and label:**
   - A one-column result shows each value and sends it as it is.
   - A two-column result sends the first column and shows the second (the city ID and its name).
   - The link and the cards carry the sent value, so a shared link survives a renamed city.
   - The chosen values keep the list's order, so the link does not depend on click order.
-- **Freshness:** the footer reads the list's size, then when it was fetched ("38 مدينة، حُدّثت قبل 4 دقائق"). A 28px refresh icon button ("تحديث القائمة") fetches the list again past the cache. A fixed list has no time and no refresh, and its panel has no footer.
+- **Freshness:** the footer reads the list's size, then when it was fetched ("38 مدينة، حُدّثت قبل 4 دقائق"). A 28px refresh icon button ("تحديث القائمة") fetches the list again past the cache. A fixed list has no time and no refresh. A single-choice fixed list has no footer. A multiple-choice fixed list keeps a footer with "إلغاء" and "تطبيق" only.
 - **States** of the list itself. These are separate from the cards' states.
   - *Loading:* six skeleton rows (with skeleton boxes for multiple choice). The search field is disabled and reads "جارٍ تحميل القائمة".
   - *Empty:* "قائمة المدن فارغة الآن." with one line on what the cards show. An admin also gets "فتح إعداد الفلتر". A viewer reads that the cards show all values, and that the dashboard's admin can check the source.
@@ -71,6 +74,7 @@ A filter with a list opens a panel of values under its chip. The list comes from
   - The panel is a bottom sheet 86vh tall over the scrim, with a grab handle, a 16px title row with a 40px close button, and a 44px search field.
   - Rows are 48px.
   - The chosen pane becomes a wrap of outlined tokens above the footer.
+  - The pending-change line sits above the tokens.
   - The footer wraps: the freshness line and refresh first, then "إلغاء" and a full-width "تطبيق", 44px tall.
 
 ### Filter values source (dashboard editor)
@@ -106,9 +110,9 @@ The dashboard editor's filter list becomes a workbench like the card editor:
   - The header actions move to a sticky bottom bar, as in the card editor.
 
 ### The Editor-Only SQL Rule (proposed new wording)
-> **The Editor-Only SQL Rule.** SQL and filter syntax such as `{{city}}` appear only inside the two editors an admin opens: the card editor, and a filter's values source in the dashboard editor. Dashboards, filter chips, value lists and their states, card states, other admin screens, and messages never show them, not even to an admin. Machine error codes such as `query_timeout` appear nowhere in the interface, the editors included: each code has its own Arabic sentence, and the code stays in the server log (owner, PROJECT_PLAN 2.12).
+> **The Editor-Only SQL Rule.** SQL and filter syntax such as `{{city}}` appear only inside the two editors an admin opens: the card editor, and the dashboard editor's filter settings (each filter's SQL name and hint, and its values query). Dashboards, filter chips, value lists and their states, card states, other admin screens, and messages never show them, not even to an admin. Machine error codes such as `query_timeout` appear nowhere in the interface, the editors included: each code has its own Arabic sentence, and the code stays in the server log (owner, PROJECT_PLAN 2.12).
 
-The values query is SQL that only an admin writes. It lives in the same kind of workbench as the card's SQL, with the same SQL block, run bar, and error line, so the rule adds one editor and does not widen anything else. The value panel shows only the values and their labels.
+The values query is SQL that only an admin writes. It lives in the same kind of workbench as the card's SQL, with the same SQL block, run bar, and error line. The filter settings already show each filter's SQL name and its `{{city}}` hint today (`filters.intro` and `filters.name_hint`), so the new wording names what the screens already do and adds the values query to it. Nothing else widens: the value panel shows only the values and their labels.
 
 ## Data, API, cache, and import needs (proposal)
 
@@ -158,7 +162,7 @@ The values query is SQL that only an admin writes. It lives in the same kind of 
 1. **Cascading filters** (cities by the chosen region). They are out of this design. They would need the values query to accept other filters' values, the cache key to include them, and the panel to say which filter it follows.
 2. **Labels for fixed lists.** Metabase's `CA,California` lines show a label and send a value. Should the fixed list accept "قيمة | تسمية" lines, or should a list that needs labels move to a query?
 3. **The 1,000 cap.** Is 1,000 values (256 KB) right for every instance, or should it be a project setting next to `max_rows`?
-4. **Search past the cap.** Today the panel searches only the first 1,000 values and offers "استعمال كما كتبته". The alternative is a server search (`?q=`) that filters the query's result, which would have to read past the cap on every keystroke.
+4. **Search past the cap.** Today the panel searches only the first 1,000 values. A one-column list offers "استعمال كما كتبته", and a two-column list has no way past the cut. The alternative is a server search (`?q=`) that filters the query's result, which would have to read past the cap on every keystroke.
 5. **Who may refresh a list.** The comp gives the refresh button to every viewer, with a 10-second floor per filter. It could be limited to admins.
 6. **A default value.** Should a list filter have a default value, as the period does, and should it be required (Metabase's "Always require a value")?
 7. **The empty list for viewers.** The comp tells a viewer to ask the dashboard's admin. Should it name the admin, or say nothing?

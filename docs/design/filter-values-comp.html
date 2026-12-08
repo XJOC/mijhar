@@ -165,7 +165,8 @@ h1 { font-size: calc(22px * var(--fs)); font-weight: 600; line-height: 1.35; tex
 .p-foot .sp { flex: 1; }
 .p-foot .ib { width: 28px; height: 28px; flex: none; }
 .p-foot .ib .ic { width: 15px; height: 15px; }
-.p-foot .pending { color: var(--ink-2); }
+.pending { padding: 0 8px 4px; font-size: calc(13px * var(--fs)); color: var(--ink-2); }
+.pending .num { font-size: 12px; }
 
 /* board */
 .board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: minmax(174px, auto); gap: 1px; background: var(--seam); border: 1px solid var(--seam); border-radius: var(--r-m); overflow: hidden; }
@@ -339,6 +340,7 @@ textarea.field { height: auto; padding-block: 8px; line-height: 1.6; resize: ver
   .multi .p-chosen .pick.gone { align-items: center; padding-block: 0; }
   .multi .p-chosen .pick small { display: inline; margin-inline-start: 4px; }
   .multi .p-chosen .p-empty { padding: 0; }
+  .multi .p-chosen .pending { flex-basis: 100%; padding: 0; }
   .multi .p-chosen .clear { margin: 0 4px; }
   .multi .p-list { flex: 1; }
   .p-list { padding: 4px 8px; }
@@ -501,6 +503,8 @@ const DEF = {
   product: { label: 'المنتج', all: 'كل المنتجات', noun: 'منتج', list: 'قائمة المنتجات', multiple: false, values: PRODUCTS, truncated: true },
   channel: { label: 'القناة', all: 'كل القنوات', noun: 'قناة', list: 'قائمة القنوات', multiple: false, values: CHANNELS, fixed: true }
 };
+// typed text can stand in for a value only when the list shows what it sends (one column)
+const canType = (d) => d.truncated && !d.two;
 const labelOf = (k, v) => { const x = DEF[k].values.find((o) => o.v === v); return x ? x.l : null; };
 // a truncated list may hold a value past its first 1,000; it is still a real value
 const known = (k, v) => !!labelOf(k, v) || (DEF[k].truncated && ALL_PRODUCTS.includes(v));
@@ -590,7 +594,11 @@ const paintList = () => {
   if (total > SHOW) html += `<p class="p-more">تظهر أول <span class="num">${fmt(SHOW)}</span> من <span class="num">${fmt(total)}</span>. اكتب جزءاً من الاسم لتصل إلى البقية.</p>`;
   if (!S.rows.length) {
     const q = S.q.trim();
-    html = `<div class="p-note"><p>لا ${d.noun} باسم «${esc(q)}»${d.truncated ? ` في أول <span class="num">${fmt(CAP)}</span> قيمة` : ''}.</p><p class="sub">${d.truncated ? 'القائمة لا تحمل كل المنتجات. إن كنت تعرف الاسم كاملاً فاستعمله كما كتبته.' : 'البحث يتجاهل الهمزات والتشكيل و«ال» في أول الكلمة. جرّب جزءاً أقصر.'}</p>${d.truncated ? `<div class="row-b"><button class="btn" data-act="use">استعمال «${esc(q)}» كما كتبته</button></div>` : ''}</div>`;
+    const typed = canType(d);
+    const why = !d.truncated ? 'البحث يتجاهل الهمزات والتشكيل و«ال» في أول الكلمة. جرّب جزءاً أقصر.'
+      : typed ? 'القائمة لا تحمل كل القيم. إن كنت تعرف الاسم كاملاً فاستعمله كما كتبته.'
+      : 'القائمة لا تحمل كل القيم، والبحث لا يصل إلى ما بعدها. اطلب من مدير اللوحة تضييق مصدرها.';
+    html = `<div class="p-note"><p>لا ${d.noun} باسم «${esc(q)}»${d.truncated ? ` في أول <span class="num">${fmt(CAP)}</span> قيمة` : ''}.</p><p class="sub">${why}</p>${typed ? `<div class="row-b"><button class="btn" data-act="use">استعمال «${esc(q)}» كما كتبته</button></div>` : ''}</div>`;
   }
   list.innerHTML = html;
   syncActive(false);
@@ -599,7 +607,8 @@ const paintChosen = () => {
   const k = S.open, d = DEF[k], el = $('pChosen');
   if (!el) return;
   const n = S.draft.length;
-  let html = `<h3><span>المختارة</span>${n ? `<span class="num">${n}</span>` : ''}</h3>`;
+  const diff = S.draft.filter((v) => !S.applied[k].includes(v)).length + S.applied[k].filter((v) => !S.draft.includes(v)).length;
+  let html = `<h3><span>المختارة</span>${n ? `<span class="num">${n}</span>` : ''}</h3>${diff ? `<p class="pending" role="status">${plural(diff, W.change)}</p>` : ''}`;
   if (!n) html += `<p class="p-empty">لم تختر ${d.noun} بعد، فتعرض البطاقات ${d.all}.</p>`;
   else {
     html += S.draft.map((v) => {
@@ -613,17 +622,18 @@ const paintChosen = () => {
 };
 const paintFoot = () => {
   const k = S.open, d = DEF[k], st = stOf(k), foot = $('pFoot');
-  if (d.fixed) { foot.hidden = true; return; }
+  // a fixed list has no time and no refresh; multiple choice still needs its apply
+  if (d.fixed && !d.multiple) { foot.hidden = true; return; }
   let fresh = '';
-  if (st === 'loading') fresh = 'جارٍ تحميل القائمة';
-  else if (st === 'data') fresh = d.truncated ? `أول <span class="num">${fmt(CAP)}</span> منتج فقط، ${ageText(k)}` : `${plural(d.values.length, W.city)}، ${ageText(k)}`;
+  const found = S.q.trim() && st === 'data' ? `<span class="num">${fmt(listFor(k).length)}</span> من ` : '';
+  if (d.fixed) fresh = '';
+  else if (st === 'loading') fresh = 'جارٍ تحميل القائمة';
+  else if (st === 'data') fresh = d.truncated ? `${found}أول <span class="num">${fmt(CAP)}</span> منتج، ${ageText(k)}` : `${found}${plural(d.values.length, W.city)}، ${ageText(k)}`;
   else if (st === 'empty') fresh = ageText(k).replace('حُدّثت', 'حُدّثت القائمة');
-  const refresh = st === 'data' || st === 'empty' ? `<button class="ib" data-act="refresh" aria-label="تحديث القائمة" title="تحديث القائمة">${ic('refresh')}</button>` : '';
+  const refresh = !d.fixed && (st === 'data' || st === 'empty') ? `<button class="ib" data-act="refresh" aria-label="تحديث القائمة" title="تحديث القائمة">${ic('refresh')}</button>` : '';
   let end = '';
   if (d.multiple) {
     const changed = !sameSet(S.draft, S.applied[k]);
-    const diff = S.draft.filter((v) => !S.applied[k].includes(v)).length + S.applied[k].filter((v) => !S.draft.includes(v)).length;
-    if (changed && !phone()) fresh = `<span class="pending">${plural(diff, W.change)}</span>`;
     end = `<span class="sp"></span><button class="btn" data-act="cancel">إلغاء</button><button class="btn apply${changed ? ' primary' : ''}" data-act="apply"${changed ? '' : ' disabled'}>تطبيق</button>`;
   }
   foot.hidden = false;
@@ -643,7 +653,7 @@ const buildPop = (k) => {
     ${search ? `<label class="p-search">${ic('search')}<input id="pQ" role="combobox" aria-expanded="true" aria-controls="pList" aria-autocomplete="list" autocomplete="off" spellcheck="false" placeholder="${st === 'loading' ? 'جارٍ تحميل القائمة' : 'ابحث في ' + d.list}" aria-label="ابحث في ${d.list}"${st === 'data' ? '' : ' disabled'}></label>` : ''}
     <div class="p-body"><div class="p-list" id="pList" role="listbox" aria-label="${d.list}"${d.multiple ? ' aria-multiselectable="true"' : ''}${search ? '' : ' tabindex="0"'}></div>${d.multiple ? '<aside class="p-chosen" id="pChosen" aria-label="المختارة"></aside>' : ''}</div>
     <div class="p-foot" id="pFoot"></div>`;
-  if ($('pQ')) { $('pQ').value = S.q; $('pQ').addEventListener('input', (e) => { S.q = e.target.value; S.act = 0; paintList(); }); }
+  if ($('pQ')) { $('pQ').value = S.q; $('pQ').addEventListener('input', (e) => { S.q = e.target.value; S.act = 0; paintList(); paintFoot(); }); }
   paintList(); paintChosen(); paintFoot();
 };
 const place = (k) => {
@@ -711,7 +721,7 @@ pop.addEventListener('click', (e) => {
 pop.addEventListener('keydown', (e) => {
   if (!e.target.matches('#pQ, #pList')) return;
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (S.rows.length) { S.act = S.act < 0 ? (e.key === 'ArrowDown' ? 0 : S.rows.length - 1) : (S.act + (e.key === 'ArrowDown' ? 1 : -1) + S.rows.length) % S.rows.length; syncActive(); } }
-  else if (e.key === 'Enter' || (e.key === ' ' && e.target.id === 'pList')) { e.preventDefault(); if (S.rows.length && S.act >= 0) choose(S.act); else if (S.q.trim() && DEF[S.open].truncated) apply(S.open, [S.q.trim()]); }
+  else if (e.key === 'Enter' || (e.key === ' ' && e.target.id === 'pList')) { e.preventDefault(); if (S.rows.length && S.act >= 0) choose(S.act); else if (S.q.trim() && canType(DEF[S.open])) apply(S.open, [S.q.trim()]); }
 });
 document.querySelectorAll('.chip[data-f]').forEach((c) => {
   c.onclick = () => (S.open === c.dataset.f ? closePop() : openPop(c.dataset.f));
@@ -812,7 +822,7 @@ const viewerPreview = (k, f) => {
   const vals = f.src === 'fixed' ? CHANNELS : k === 'product' ? PRODUCTS : CITIES;
   const multi = f.multiple;
   const rows = (multi ? vals : [{ l: d.all, all: true }, ...vals]).slice(0, 6);
-  const foot = f.src === 'fixed' ? '' : `<div class="p-foot"><span class="p-fresh">${k === 'product' ? `أول <span class="num">${fmt(CAP)}</span> منتج فقط` : plural(vals.length, W.city)}، تُحدَّث كل <span class="num">10</span> دقائق</span></div>`;
+  const foot = f.src === 'fixed' ? (multi ? '<div class="p-foot"><span class="sp"></span><span class="btn">إلغاء</span><span class="btn" aria-disabled="true">تطبيق</span></div>' : '') : `<div class="p-foot"><span class="p-fresh">${k === 'product' ? `أول <span class="num">${fmt(CAP)}</span> منتج فقط` : plural(vals.length, W.city)}، تُحدَّث كل <span class="num">10</span> دقائق</span></div>`;
   return `<div class="as-viewer" aria-hidden="true" inert><span class="chip"><span class="f-l">${esc(f.label)}</span><span class="f-v">${esc(d.all)}</span>${ic('chev', 'chev')}</span>
     <div class="pop ${multi ? 'multi' : 'single'}" style="width:100%">${vals.length > 8 ? `<div class="p-search">${ic('search')}<span style="font-size:calc(14px * var(--fs))">ابحث في ${d.list}</span></div>` : ''}<div class="p-body" style="grid-template-columns:minmax(0,1fr)"><div class="p-list">${rows.map((x, i) => `<div class="opt${x.all ? ' all' : ''}" aria-selected="${!multi && i === 0}">${multi ? `<span class="box">${ic('check')}</span>` : ''}<span class="lbl">${esc(x.l)}</span>${multi ? '' : ic('check', 'tick')}</div>`).join('')}</div></div>${foot}</div></div>`;
 };
@@ -842,7 +852,7 @@ const previewGroup = (k, f) => {
   if (ph === 'empty') return `${head}<div class="pane"><div class="st-box"><p>لم يُرجع الاستعلام قيماً. سيرى المشاهد «قائمة المدن فارغة الآن»، وتعرض البطاقات كل المدن.</p><p class="hint">راجع شرط WHERE، أو احفظ الفلتر هكذا إن كانت القائمة تمتلئ لاحقاً.</p></div></div>`;
   const two = k !== 'product', n = two ? CITIES.length : CAP;
   const sum = two ? `<p class="p-sum">عمودان: <code dir="ltr">id</code> يُرسل إلى البطاقات ويحفظه الرابط، و<code dir="ltr">name</code> يظهر للمشاهد.</p>`
-    : `<p class="p-sum">عمود واحد: <code dir="ltr">name</code> يظهر ويُرسل كما هو.</p><div class="caution">${ic('warn')}<span><b>أرجع الاستعلام أكثر من <span class="num">${fmt(CAP)}</span> قيمة</b>، فتحمل القائمة أول <span class="num">${fmt(CAP)}</span> بترتيب الاستعلام. يجد المشاهد الباقي إن كتب الاسم كاملاً. لقائمة أقصر ضيّق الاستعلام، أو اجعل المصدر «يكتبها المشاهد».</span></div>`;
+    : `<p class="p-sum">عمود واحد: <code dir="ltr">name</code> يظهر ويُرسل كما هو.</p><div class="caution">${ic('warn')}<span><b>أرجع الاستعلام أكثر من <span class="num">${fmt(CAP)}</span> قيمة</b>، فتحمل القائمة أول <span class="num">${fmt(CAP)}</span> بترتيب الاستعلام. يجد المشاهد الباقي إن كتب الاسم كاملاً، لأن القائمة بعمود واحد ترسل ما يُكتب. لو كانت بعمودين لما وصل إلى ما بعد أول <span class="num">${fmt(CAP)}</span>. لقائمة أقصر ضيّق الاستعلام، أو اجعل المصدر «يكتبها المشاهد».</span></div>`;
   const tabs = `<div class="tabs" role="tablist" aria-label="المعاينة"><button class="tab" role="tab" data-tab="viewer" aria-selected="${ED.tab === 'viewer'}">كما يراها المشاهد</button><button class="tab" role="tab" data-tab="vals" aria-selected="${ED.tab === 'vals'}">القيم <span class="num">${fmt(n)}</span></button></div>`;
   return `${head}${sum}${tabs}<div class="pane${ph === 'stale' ? ' dim' : ''}" role="tabpanel">${ED.tab === 'vals' ? valsTable(k) : viewerPreview(k, f)}</div>`;
 };
