@@ -23,3 +23,7 @@
 * اسم مستعار للربط يطابق اسم الجدول الأساسي: يأخذ الجدول الأساسي اسماً مولداً `<name> (base)` (يُزاد `_` إن اصطدم بربط) وتُكتب به أعمدته (`Base::Table.alias`، ودالة `avoid_join_aliases`). تكرار اسم بين ربطين يبقى مرفوضاً. حُذف من اختبار الرفض الحالة القديمة (اسم يطابق الجدول).
 * اختبارات الوحدة فشلت أولاً: `Cannot("a join alias that repeats another name")` و`Shape { clause: "field", expected: "a column" }`، ثم نجحت.
 * اختبار حي (حالتان جديدتان: ربط بشرطين أحدهما نص، وجدول مربوط بنفسه): `scripts/test-db.sh ... generated_sql` شُغّل ونجح (اختبار واحد ناجح)، والصفوف المتوقعة محسوبة باليد.
+
+## الجولة الثالثة
+* مرحلة فيها `aggregation` أو `breakout` تتجاهل قائمة `fields` (قرار المالك بعد فتح سؤال في محرر Metabase)؛ أُزيل الرفض في `write/summary.rs`. قائمة `fields` داخل ربط في مرحلة تجميع لم تكن مرفوضة أصلاً (الرفض "a join that adds columns to rows" في `select.rs` للصفوف الخام فقط)، فلم يلزم تغيير.
+* اختبار `a_fields_list_on_a_stage_that_summarises_is_ignored` فشل أولاً بـ`Cannot("a fields list on a stage that summarises")` ثم نجح. حُذف من `summaries_the_rules_do_not_cover_are_refused` سطر الرفض القديم.

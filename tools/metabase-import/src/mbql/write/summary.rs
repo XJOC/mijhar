@@ -16,9 +16,8 @@ pub(super) struct Summary {
 }
 
 pub(super) fn of(scope: &mut Scope<'_>, stage: &Stage) -> Result<Summary, Refusal> {
-    if stage.fields.is_some() {
-        return Err(Refusal::Cannot("a fields list on a stage that summarises"));
-    }
+    // A stage that summarises shows its breakouts and summaries only; the
+    // `fields` list it may still carry is left over from an earlier shape.
     let mut columns = Vec::new();
     let mut groups = Vec::new();
     for breakout in &stage.breakouts {

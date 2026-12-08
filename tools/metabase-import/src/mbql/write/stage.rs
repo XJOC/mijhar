@@ -265,6 +265,15 @@ mod tests {
     }
 
     #[test]
+    fn a_fields_list_on_a_stage_that_summarises_is_ignored() {
+        let summary = json!({"source-table": 10, "breakout": [fld(3)],
+            "aggregation": [["count", {"lib/uuid": "c"}]]});
+        let mut listed = summary.clone();
+        listed["fields"] = json!([fld(1), fld(2)]);
+        assert_eq!(sql(listed), sql(summary));
+    }
+
+    #[test]
     fn a_table_without_a_fields_list_is_not_translated() {
         let err = refusal(json!({"source-table": 10}));
         assert!(
@@ -477,9 +486,6 @@ mod summary_tests {
         let unknown = json!({"source-table": 10, "aggregation": [count("a")],
             "order-by": [["asc", {}, ["aggregation", {}, "zzz"]]]});
         assert!(matches!(refusal(unknown), Refusal::Cannot(_)));
-        let with_fields =
-            json!({"source-table": 10, "aggregation": [count("a")], "fields": [fld(1)]});
-        assert!(matches!(refusal(with_fields), Refusal::Cannot(_)));
         let text_diff =
             json!(["datetime-diff", {"lib/expression-name": "x"}, fld(3), ["now", {}], "year"]);
         let stage = json!({"source-table": 10, "expressions": [text_diff], "fields": [["expression", {}, "x"]]});
