@@ -65,7 +65,7 @@
 * `impeccable first-viewport` (1440x900 و390x844): ينجح بعد اختيار عنصر واحد للأطروحة (`#board .cell:first-child`) وزرّ يظهر في الجوال (`.actions .icon-btn`).
 * التباين المقيس لسلّم القيم: 4.88:1 فأكثر (داكن) و5.49:1 فأكثر (فاتح) للنص على كل درجة.
 * اللقطات: بحجم الشاشة لا الصفحة، بعد `document.fonts.ready` والتحقق من `document.fonts.check('600 16px Alyamama')`، بالمقاسين 1440x900 و390x844 (ولقطات الجوال السفلية مقتطعة من لقطة أطول). في `.impeccable/review/` وعشر منها في `docs/reports/design-rare-charts/`.
-* `just check`: __CHECK__
+* `just check` (بعد `git merge main`، في المجلد المشترك `../target` بعد `cargo clean -p bi-engine -p bi-store -p bi-server -p metabase-import`): ينجح كاملاً بخروج 0. check-rules (مع اختباره الذاتي)، و`cargo fmt --check`، و`cargo clippy -D warnings`، و`cargo test --workspace` (119 اختباراً في المحرك فأكثر، كلها ناجحة)، و`npm run typecheck` و`lint` و`test` و`build`. هذا المسار لا يعدّل كوداً، فالفحص يثبت أن `main` سليم بوجود ملفاته.
 * لم أشغّل `just mem` (المسار لا يمس مسار الاستعلام).
 
 ## الافتراضات والأسئلة المفتوحة (وما افترضتُه)
