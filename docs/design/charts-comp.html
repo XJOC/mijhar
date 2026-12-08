@@ -116,7 +116,7 @@ h1 { font-size: calc(22px * var(--fs)); font-weight: 600; line-height: 1.35; tex
 .c-menu .ic { color: var(--muted); }
 .fade .c-tools { position: absolute; top: 12px; inset-inline-end: 10px; padding-inline-start: 6px; background: inherit; opacity: 0; transition: opacity .15s var(--ease); }
 .cell:hover .c-tools, .cell:focus-within .c-tools { opacity: 1; }
-@media (hover: none) { .fade .c-tools { opacity: 1; } .c-act.ed, .c-act.rf, .c-act.cv { display: none; } .c-act.more { display: grid; } }
+@media (hover: none) { .fade .c-tools { opacity: 1; position: static; padding: 0; background: none; } .c-act.ed, .c-act.rf, .c-act.cv { display: none; } .c-act.more { display: grid; } }
 .kpi-like .c-head h2 { font-weight: 500; color: var(--ink-2); }
 .c-body { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; }
 .stale-body { opacity: .5; }
@@ -188,8 +188,8 @@ h1 { font-size: calc(22px * var(--fs)); font-weight: 600; line-height: 1.35; tex
 
 /* horizontal bars */
 .hb { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.hb-list { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: minmax(56px, max-content) minmax(0, 1fr); align-content: start; column-gap: 10px; padding-top: 2px; font-size: calc(14px * var(--fs)); }
-.hb-list.fadeout { mask-image: linear-gradient(to bottom, var(--ink) calc(100% - 28px), transparent); }
+.hb-list { flex: 1; min-height: 0; overflow: hidden; display: grid; grid-template-columns: minmax(56px, max-content) minmax(0, 1fr); align-content: start; column-gap: 10px; padding-top: 2px; font-size: calc(14px * var(--fs)); }
+.hb-more { grid-column: 1 / -1; padding-top: 6px; font-size: calc(12px * var(--fs)); color: var(--muted); }
 .hb-row { display: contents; }
 .hb-lab { align-self: center; max-width: var(--labmax, 40ch); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding-block: 5px; }
 .hb-track { display: flex; flex-direction: column; justify-content: center; gap: 2px; padding-block: 5px; border-inline-start: 1px solid var(--seam-strong); }
@@ -215,10 +215,22 @@ h1 { font-size: calc(22px * var(--fs)); font-weight: 600; line-height: 1.35; tex
 .fn-pct { min-width: 54px; text-align: end; font: 500 13px var(--font-mono); }
 .fn-track { height: 10px; background: var(--grid); border-start-end-radius: 3px; border-end-end-radius: 3px; position: relative; }
 .fn-track i { position: absolute; inset-block: 0; inset-inline-start: 0; background: var(--accent); border-start-end-radius: 3px; border-end-end-radius: 3px; }
-.fn-conv { display: flex; align-items: center; gap: 6px; padding-block: 5px; font-size: calc(12px * var(--fs)); color: var(--muted); }
+.fn-conv { display: flex; align-items: center; gap: 6px; padding-block: 3px; font-size: calc(12px * var(--fs)); color: var(--muted); }
 .fn-conv .num { font-size: 12px; color: var(--ink-2); }
 .fn-conv.worst, .fn-conv.worst .num { color: var(--down); }
 .fn-conv .ic { width: 12px; height: 12px; }
+.fn-prev { display: none; justify-content: flex-end; min-width: 62px; font: 12px var(--font-mono); color: var(--muted); }
+.fn-head { display: none; gap: 10px; font-size: calc(12px * var(--fs)); color: var(--muted); }
+.fn-head span:first-child { flex: 1; }
+.fn-head span { white-space: nowrap; }
+.fn.dense .fn-head { display: flex; margin-bottom: 4px; }
+.fn.dense .fn-val { min-width: 56px; text-align: end; }
+@container (max-width: 320px) { .fn.dense .fn-val, .fn.dense .h-val { display: none; } }
+.fn-head .h-prev { min-width: 62px; text-align: end; } .fn-head .h-val { min-width: 56px; text-align: end; } .fn-head .h-pct { min-width: 54px; text-align: end; }
+.fn-prev.worst { color: var(--down); }
+.fn.dense > .fn-conv { display: none; }
+.fn.dense .fn-prev { display: inline-flex; align-items: center; gap: 3px; }
+.fn.dense .fn-step + .fn-step { margin-top: 8px; }
 .fn.across { flex-direction: row; overflow: visible; align-items: stretch; }
 .fn.across .fn-step { flex: 1; min-width: 0; justify-content: flex-end; padding-inline: 10px; border-inline-start: 1px solid var(--seam); }
 .fn.across .fn-step:first-child { padding-inline-start: 0; border: 0; }
@@ -329,9 +341,10 @@ h1 { font-size: calc(22px * var(--fs)); font-weight: 600; line-height: 1.35; tex
   .fresh, .legend, .kpi-f { display: none; }
   .board { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .kpi-v { font-size: 22px; }
-  .fade .c-tools { opacity: 1; }
+  .fade .c-tools { opacity: 1; position: static; padding: 0; background: none; }
   .c-act.ed, .c-act.rf, .c-act.cv { display: none; }
   .c-act.more { display: grid; }
+  .hb .legend { display: flex; }
   .ed { display: block; padding-bottom: 64px; }
   .head { padding: 12px 14px; }
   .title-in { font-size: calc(20px * var(--fs)); }
@@ -546,11 +559,13 @@ function trend(c, W, H, rows) {
   const fig = `<div class="kpi-v num" dir="ltr">${amt(kfmt(c, a) + (c.unit || ''), c.money)}</div>`;
   const delta = `<div class="kpi-d"><span class="delta ${cls}" dir="ltr" role="img" aria-label="${ch > 0 ? 'ارتفاع' : 'انخفاض'} ${pct(ch)}">${ch > 0 ? ic.up : ic.down}${pct(ch)}</span><span>مقابل <span class="num">${amt(kfmt(c, b) + (c.unit || ''), c.money)}</span> في ${s[n - 2].l}</span></div>`;
   const foot = '<div class="kpi-f">حُدّث قبل 3 دقائق</div>';
-  const mode = rows >= 2 ? 'below' : W >= 400 ? 'side' : 'none';
+  const room = H - 62 - (phone() ? 0 : 29);
+  const mode = rows >= 2 ? 'below' : W >= 400 ? 'side' : W >= 300 && room >= 40 ? 'compact' : 'none';
   PLOTS[c.id] = { fn: spark, c };
   const slot = `<div class="slot" data-draw="${c.id}" role="img" aria-label="${altText(c)}"></div>`;
   if (mode === 'none') return `<div class="trend" role="group" aria-label="${altText(c)}">${fig}${delta}<div style="flex:1"></div>${foot}</div>`;
   if (mode === 'side') return `<div class="trend beside"><div class="t-fig">${fig}${delta}<div style="flex:1"></div>${foot}</div>${slot}</div>`;
+  if (mode === 'compact') return `<div class="trend">${fig}${delta}${slot}${foot}</div>`;
   return `<div class="trend">${fig}${delta}${slot}<div class="t-ends"><span>${s[0].l}</span><span>${s[n - 1].l}</span></div>${foot}</div>`;
 }
 function spark(c, w, h, hi) {
@@ -600,11 +615,11 @@ function gaugeHtml(c, W, H, rows) {
   const keyOn = side || rows >= 2;
   PLOTS[c.id] = { fn: gaugeSvg, c };
   const geo = gaugeGeo(side ? W * .55 : W, H - (keyOn && !side ? 56 : 0));
-  const key = keyOn ? `<ul class="g-key">${BANDS[c.better].map(([n, cl], k) => `<li ${k === b.k ? 'aria-current="true"' : ''}><i class="sw sq" style="background:var(--${cl})"></i>${n}<span class="num">${fmt(e[k])}–${fmt(e[k + 1])}</span></li>`).join('')}</ul>` : '';
+  const key = keyOn ? `<ul class="g-key">${BANDS[c.better].map(([n, cl], k) => `<li ${k === b.k ? 'aria-current="true"' : ''}><i class="sw sq" style="background:var(--${k === b.k ? cl : 'prev'})"></i>${n}<span class="num">${fmt(e[k])}–${fmt(e[k + 1])}</span></li>`).join('')}</ul>` : '';
   return `<div class="gauge${side ? ' beside' : ''}"><div class="slot" data-draw="${c.id}" role="img" aria-label="${altText(c)}" style="height:${geo.height}px"></div>${key}</div>`;
 }
 function gaugeGeo(w, h) {
-  const showCuts = h >= 120 && w >= 200; const padTop = showCuts ? 18 : 8;
+  const showCuts = h >= 120 && w >= 200; const padTop = showCuts ? 26 : 8;
   const r = Math.max(36, Math.min(w / 2 - 34, h - padTop - 26, 130));
   const cy = padTop + r + 4;
   return { showCuts, padTop, r, cy, height: Math.min(h, cy + 22) };
@@ -619,8 +634,8 @@ function gaugeSvg(c, w, h) {
   const cuts = [0, (c.cuts[0] - c.min) / span, (c.cuts[1] - c.min) / span, 1];
   const ro = r + sw / 2 + 5;
   let g = `<path d="${arc(0, 1, r)}" fill="none" stroke="var(--grid)" stroke-width="${sw}"/>`;
-  BANDS[c.better].forEach(([, cl], k) => { g += `<path d="${arc(cuts[k] + (k ? .006 : 0), cuts[k + 1] - (k < 2 ? .006 : 0), ro)}" fill="none" stroke="var(--${cl})" stroke-width="3"/>`; });
-  if (f > 0) g += `<path d="${arc(0, Math.max(f, .004), r)}" fill="none" stroke="var(--${b.cls})" stroke-width="${sw}"/>`;
+  BANDS[c.better].forEach(([, cl], k) => { g += `<path d="${arc(cuts[k] + (k ? .008 : 0), cuts[k + 1] - (k < 2 ? .008 : 0), ro)}" fill="none" stroke="var(--${k === b.k ? cl : 'prev'})" stroke-width="${k === b.k ? 4 : 2}"/>`; });
+  if (f > 0) g += `<path d="${arc(0, Math.max(f, .004), r)}" fill="none" stroke="var(--accent)" stroke-width="${sw}"/>`;
   const [ex, ey] = P(f, r);
   g += `<line x1="${P(f, r - sw / 2 - 3)[0]}" y1="${P(f, r - sw / 2 - 3)[1]}" x2="${P(f, ro + 3)[0]}" y2="${P(f, ro + 3)[1]}" stroke="var(--ink)" stroke-width="2" stroke-linecap="round"/>`;
   void ex; void ey;
@@ -653,15 +668,17 @@ function worst(s) { let k = 1, m = 2; for (let i = 1; i < s.length; i++) { const
 function funnel(c, W, H, rows) {
   const s = c.steps, first = s[0][1], wk = worst(s);
   const across = rows === 1 && W >= 480;
-  const conv = (i) => { const r = s[i][1] / s[i - 1][1]; const bad = i === wk; const glyph = bad ? ic.down : across ? ic.next : ic.step; const words = across ? (bad && W >= 760 ? ' أكبر انخفاض' : '') : ` من السابقة${bad ? '، أكبر انخفاض' : ''}`; return `<div class="fn-conv${bad ? ' worst' : ''}" title="${(r * 100).toFixed(1)}% من السابقة">${glyph}<span><span class="num" dir="ltr">${(r * 100).toFixed(1)}%</span>${words}</span></div>`; };
+  const conv = (i) => { const r = s[i][1] / s[i - 1][1]; const bad = i === wk; const glyph = bad ? ic.down : across ? ic.next : ic.step; const words = across ? (W >= 760 ? ' من السابقة' : '') : ` من السابقة${bad ? '، أكبر انخفاض بين المراحل' : ''}`; const tag = across ? 'div' : 'li'; return `<${tag} class="fn-conv${bad ? ' worst' : ''}" title="${(r * 100).toFixed(1)}% من السابقة">${glyph}<span><span class="num" dir="ltr">${(r * 100).toFixed(1)}%</span>${words}</span></${tag}>`; };
   const steps = s.map(([name, v], i) => {
     const share = v / first;
-    const line = `<div class="fn-line"><span class="fn-name" title="${name}">${name}</span><span class="fn-val num" dir="ltr">${fmt(v)}</span>${across ? '' : `<span class="fn-pct" dir="ltr">${(share * 100).toFixed(1)}%</span>`}</div>`;
+    const pv = i && !across ? `<span class="fn-prev${i === wk ? ' worst' : ''}" title="من السابقة">${i === wk ? ic.down : ''}<span dir="ltr">${(v / s[i - 1][1] * 100).toFixed(1)}%</span></span>` : '';
+    const line = `<div class="fn-line"><span class="fn-name" title="${name}">${name}</span>${pv}<span class="fn-val num" dir="ltr">${fmt(v)}</span>${across ? '' : `<span class="fn-pct" dir="ltr">${(share * 100).toFixed(1)}%</span>`}</div>`;
     const track = `<div class="fn-track" aria-hidden="true"><i style="width:${(share * 100).toFixed(1)}%"></i></div>`;
     if (across) return `<li class="fn-step">${i ? conv(i) : '<div class="fn-conv"></div>'}${line}${track}<span class="fn-pct" dir="ltr" style="align-self:flex-start">${(share * 100).toFixed(1)}%</span></li>`;
     return `${i ? conv(i) : ''}<li class="fn-step">${line}${track}</li>`;
   }).join('');
-  return `<ol class="fn${across ? ' across' : ''}" style="margin:0;padding:0;list-style:none" aria-label="${altText(c)}">${steps}</ol>`;
+  const head = across ? '' : '<li class="fn-head" aria-hidden="true"><span></span><span class="h-prev">من السابقة</span><span class="h-val">العدد</span><span class="h-pct">من الأولى</span></li>';
+  return `<ol class="fn${across ? ' across' : ''}" style="margin:0;padding:0;list-style:none" aria-label="${altText(c)}">${head}${steps}</ol>`;
 }
 
 /* bars with a line: one LTR plot, the bar axis at the left edge and the line's own axis at the right */
@@ -776,7 +793,14 @@ function fillCells(root, list, inEditor) {
     b.innerHTML = c.st === 'data' ? body(c, W, H, rows) : stateHtml(c.st, c.type, W, rows, inEditor);
   });
   root.querySelectorAll('[data-draw]').forEach((el) => drawSlot(el));
-  root.querySelectorAll('.hb-list').forEach((el) => el.classList.toggle('fadeout', el.scrollHeight > el.clientHeight + 2));
+  root.querySelectorAll('.hb-list').forEach(fitRows);
+  root.querySelectorAll('.fn:not(.across)').forEach((el) => el.classList.toggle('dense', el.scrollHeight > el.clientHeight + 1));
+}
+/* whole rows only: rows that do not fit are counted, never cut */
+function fitRows(list) {
+  const rows = [...list.querySelectorAll('.hb-row')]; const more = document.createElement('li'); more.className = 'hb-more'; more.hidden = true; list.appendChild(more);
+  let n = 0;
+  while (list.scrollHeight > list.clientHeight + 1 && n < rows.length - 1) { rows[rows.length - 1 - n].hidden = true; n++; more.hidden = false; more.textContent = n === 1 ? 'وصف آخر لا يتسع' : n === 2 ? 'وصفّان آخران لا يتسعان' : `و${n} ${n <= 10 ? 'صفوف أخرى لا تتسع' : 'صفاً آخر لا يتسع'}`; }
 }
 function drawSlot(el, hi) { const p = PLOTS[el.dataset.draw]; if (p) el.innerHTML = p.fn(p.c, el.clientWidth, el.clientHeight, hi); }
 

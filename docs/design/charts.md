@@ -19,7 +19,7 @@ The picker grows from 6 types to 11.
 The text below is written for the Components section of `DESIGN.md`, after "Bar list".
 
 ### The Reference Mark Rule
-Every new type draws its figure against what it is measured by, and that reference always takes `prev`, the comparison grey: the previous period's point on a KPI line, the goal tick on a progress track, the first step's full track behind each funnel step. Colour states the verdict only with a glyph or a word beside it (the Syntax State Rule). No type has a hero number, a needle dial, a 3D or trapezoid funnel, or a decorative gradient.
+Every new type draws its figure against what it is measured by, and that reference always takes `prev`, the comparison grey: the previous period's point on a KPI line, the goal tick on a progress track, the first step's full track behind each funnel step, the band scale around a gauge. Colour states the verdict only with a glyph or a word beside it (the Syntax State Rule). No type has a hero number, a needle dial, a 3D or trapezoid funnel, or a decorative gradient.
 
 ### KPI over a time series
 The KPI type gains a mode. "قيمة واحدة" is today's KPI (one row, one column or `current_value` and `previous_value`). "سلسلة زمنية" reads a date column and one value column and compares the last row with the one before it. It is a mode, not a new type, because the reader sees the same thing: a figure and its change. Only the shape of the result differs, and that is the editor's business.
@@ -29,8 +29,9 @@ The KPI type gains a mode. "قيمة واحدة" is today's KPI (one row, one co
 - **Change line:** the filled triangle and signed percentage, then "مقابل" with the previous value and "في" with its period ("مقابل 1,142,700 في نوفمبر"). The comparison wraps to its own line in a narrow cell and is never hidden.
 - **Colour of the change:** `better` decides it. With "الارتفاع" (the default) a rise is green and a fall coral. With "الانخفاض" (returns, costs, delivery days) a fall is green. The triangle always points the way the number moved.
 - **The line:** a 1.75px accent line of the whole series, no axes, in an LTR wrapper so time runs left to right. The two compared points are marked: the last as a 9px accent dot with a 2px panel halo, the one before as a 7px hollow `prev` ring, joined by a dashed `prev` rule at the previous value's height, so the gap between them is the change.
-  - 1 row and narrower than 400px of content: no line.
-  - 1 row and 400px or wider: the line sits beside the figure block, at inline-end, filling the cell's height.
+  - 1 row and 400px of content or wider: the line sits beside the figure block, at inline-end, filling the cell's height.
+  - 1 row, 300 to 400px wide, with 40px or more left under the change line (a 2-wide card on the phone, where freshness is hidden): a short line under the figure, without period labels.
+  - Otherwise in 1 row (a 1-wide card): no line.
   - 2 rows or more: the line runs under the figure across the cell, with the first and last period under it in label-small, and once it is 120px tall or more, faint `grid` rules at its highest and lowest values with those values in mono small at its left.
   - Hover moves the compared pair: any point is marked against the one before it, and a tooltip gives both values and the change.
 - **Freshness:** the muted freshness line closes the cell, as in every KPI. It hides on phones, as legends and freshness do.
@@ -45,11 +46,11 @@ The KPI type gains a mode. "قيمة واحدة" is today's KPI (one row, one co
 - **Size:** suited to 1 by 1 or 2 by 1. In a taller cell the block stays at the top, like a KPI.
 
 ### Gauge
-- **Shape:** a 180-degree arc in an LTR wrapper, filling clockwise from the minimum at the left to the maximum at the right, as a physical dial does. The track is `grid`, the value arc is 9 to 14px wide (a seventh of the radius), and a 2px ink tick marks the value's end.
-- **Bands:** always three, set by two boundaries, drawn as a 3px ring just outside the arc in coral, amber and green, with a hairline gap between them. "الاتجاه الأفضل" decides their order: with "الارتفاع" the bands are ضعيف, متوسط, جيد from the minimum, and with "الانخفاض" they reverse. The value arc takes the colour of the band it ends in.
+- **Shape:** a 180-degree arc in an LTR wrapper, filling clockwise from the minimum at the left to the maximum at the right, as a physical dial does. The track is `grid`, the value arc is the accent (the gauge's one data series), 9 to 14px wide (a seventh of the radius), and a 2px ink tick marks the value's end.
+- **Bands:** always three, set by two boundaries, drawn as a ring just outside the arc with hairline breaks at the boundaries. The ring is the scale the value is read against, so it is `prev` at 2px; only the band the value sits in is tinted, 4px, in its state colour (coral, amber or green). The dial never shows all three state colours at once. "الاتجاه الأفضل" decides the order: with "الارتفاع" the bands are ضعيف, متوسط, جيد from the minimum, and with "الانخفاض" they reverse.
 - **Inside the arc:** the KPI figure, and under it the band's name in its colour ("جيد"). A value past the maximum fills the arc and reads "فوق الحد الأعلى"; below the minimum, "تحت الحد الأدنى".
 - **Labels:** the minimum and maximum under the arc's ends, and each boundary just outside the ring, in mono small muted, when the gauge is 120px tall or more.
-- **Key:** the three bands with an 8px swatch, the name and the range in mono ("جيد 80–100"); the current band in ink at 500. It sits beside the gauge in a 1-row cell 400px or wider, and under it in a cell of 2 rows or more. A 1 by 1 gauge has no key, because the band's name inside the arc already says it.
+- **Key:** the three bands with an 8px swatch, the name and the range in mono ("جيد 80–100"); the current band's swatch takes its state colour and its text ink at 500, and the other swatches are `prev`. It sits beside the gauge in a 1-row cell 400px or wider, and under it in a cell of 2 rows or more. A 1 by 1 gauge has no key, because the band's name inside the arc already says it.
 - **Size:** the radius stops at 130px. The gauge centres in its cell.
 
 ### Horizontal bars
@@ -58,8 +59,8 @@ A new type for ranked categories, many rows, or up to five series. The bar list 
 - **Rows:** each row has the label, then the track. A 1px `seam-strong` baseline runs down the track's start edge, unbroken from row to row. One series draws a 16px bar with the value in mono at its end. Two to five series draw 8px bars stacked inside the row, each with its own value in mono small; a comparison series (`previous_*`) draws in `prev` and its value in muted, and the others take the accent (one) or the Chart Palette slots.
 - **Long labels:** the label column is as wide as its longest label up to 40% of the cell, and a longer label is cut at its end with an ellipsis and shows whole in its title.
 - **Narrow cell (under 320px):** each row stacks, as in the bar list: the label (and, with one series, its value) on one line, then the bars across the row.
-- **Order and length:** rows keep the query's order (sorting belongs to the SQL). Rows that do not fit scroll inside the card, and the list fades out over its last 28px while there is more below.
-- **Legend and footer:** the legend sits above the rows when there are two series or more and the cell is 2 rows tall or more. The footer carries the first series' total and the freshness; a 1-row cell drops the footer so the rows get the room.
+- **Order and length:** rows keep the query's order (sorting belongs to the SQL). The card shows whole rows only: rows that do not fit are dropped from the end and counted on a muted last line ("و3 صفوف أخرى لا تتسع"), never cut in half. The CSV and the editor's rows tab carry every row. This replaces the scroll-inside-the-card rule for this type.
+- **Legend and footer:** the legend sits above the rows when there are two series or more and the cell is 2 rows tall or more, on the phone too, because no axis mark names the series. The footer carries the first series' total over every row, shown or not, and the freshness; a 1-row cell drops the footer so the rows get the room.
 
 ### Bars with a line
 - **One plot, LTR:** time or categories run left to right, as in every Chart.js chart.
@@ -73,8 +74,9 @@ A new type for ranked categories, many rows, or up to five series. The bar list 
 
 ### Funnel
 - **Rows (default):** each step is a line with its name at inline-start, its count in mono, and its share of the first step in mono 500 at inline-end ("17.4%"); under it a 10px track in `grid`, the full width of the first step, with the step's accent fill from inline-start. The empty part of each track is what that step has lost since the first.
-- **Between steps:** a muted line with a down arrow and the conversion from the step before ("28.1% من السابقة"). The lowest conversion in the funnel turns coral, takes a down triangle and adds "أكبر انخفاض".
-- **Across (a 1-row cell 480px or wider):** the steps sit side by side from inline-start, divided by seams, each with its conversion above it (a chevron toward inline-end and the percentage), its name, its count, its track and its share of the first step. The words "أكبر انخفاض" stay only from 760px; below that the coral triangle carries it, and the full sentence is in the title and the screen-reader text.
+- **Between steps:** a muted line with a down arrow and the conversion from the step before ("28.1% من السابقة"). The lowest conversion in the funnel turns coral, takes a down triangle and adds "أكبر انخفاض بين المراحل", after the comma, so the percentage stays the share that remained.
+- **Across (a 1-row cell 480px or wider):** the steps sit side by side from inline-start, divided by seams, each with its conversion above it (a chevron toward inline-end, the percentage, and "من السابقة" from 760px), its name, its count, its track and its share of the first step. The lowest conversion takes the coral down triangle; the sentence naming it is in the screen-reader text.
+- **Dense:** when the steps do not fit the cell, the lines between steps fold away and each step's conversion moves onto its own line, before its count, in mono small muted (coral with the down triangle for the lowest), under a one-line header naming the three figure columns ("من السابقة", "العدد", "من الأولى"), so every step, the last included, stays in view. In a cell under 320px the dense layout drops the count column (it stays in the title, the screen-reader text and the CSV) so the step names keep their room. Only past that does the list scroll.
 - **Order:** steps keep the query's order, and the first is 100%. A later step larger than the one before shows its conversion above 100% as it is.
 - **Phone:** a 1-row funnel on the phone takes 2 rows and draws as rows.
 
