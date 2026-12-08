@@ -37,7 +37,7 @@ pub async fn get(
     let show_sql = rbac::is_admin(user.role);
     let widgets = widgets::list(pool, id).await?;
     Ok(Json(DashboardView {
-        dashboard: dashboard.into(),
+        dashboard: DashboardBody::new(dashboard, show_sql),
         widgets: widgets
             .into_iter()
             .map(|widget| {
