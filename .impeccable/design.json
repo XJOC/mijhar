@@ -646,7 +646,7 @@
       },
       "title": {
         "displayName": "Title",
-        "purpose": "Inspector heading.",
+        "purpose": "Panel and sheet headings.",
         "sizeRule": "Rendered as calc(<fontSize> * var(--fs)); --fs is 1.1 for Alyamama, 1 for IBM Plex Sans Arabic."
       },
       "title-card": {
@@ -671,7 +671,7 @@
       },
       "label-small": {
         "displayName": "Label Small",
-        "purpose": "Chart axis labels, the error-code line in card states, the SQL filter-syntax hint.",
+        "purpose": "Chart axis labels and the SQL filter-syntax hint in the editor.",
         "sizeRule": "Rendered as calc(<fontSize> * var(--fs)); --fs is 1.1 for Alyamama, 1 for IBM Plex Sans Arabic."
       },
       "figure-kpi": {
@@ -731,7 +731,7 @@
       {
         "name": "duration-swap",
         "value": "200ms",
-        "purpose": "Inspector content swap: fade in, rise 6px; scrim fade."
+        "purpose": "Content swap: fade in, rise 6px; scrim fade."
       },
       {
         "name": "duration-sheet",
@@ -758,7 +758,7 @@
       {
         "name": "sheet",
         "value": "1240px",
-        "note": "max-width; inspector becomes a bottom sheet (up to 640px wide, 82vh), tree 228px, editor settings column 280px"
+        "note": "max-width; tree 228px, editor settings column 280px"
       },
       {
         "name": "phone",
@@ -851,7 +851,6 @@
       },
       "appColumns": {
         "tree": "240px",
-        "inspector": "360px",
         "topBar": "48px",
         "editorSettings": "320px"
       },
@@ -882,7 +881,7 @@
       "name": "Danger Button",
       "kind": "button",
       "refersTo": "button-danger",
-      "description": "Destructive action, isolated in the inspector danger zone.",
+      "description": "Destructive action, set apart from other actions beside a line that says what deletion touches.",
       "html": "<button class=\"ds-btn-danger\" dir=\"rtl\">حذف البطاقة</button>",
       "css": ".ds-btn-danger { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 32px; padding-inline: 11px; border: 1px solid #343943; border-radius: 4px; background: transparent; color: #e8eaed; font-family: Alyamama, \"IBM Plex Sans Arabic\", system-ui, sans-serif; font-size: calc(14px * 1.1); font-weight: 500; white-space: nowrap; cursor: pointer; transition: background-color .16s cubic-bezier(.22,1,.36,1), border-color .16s cubic-bezier(.22,1,.36,1); border: 1px dashed color-mix(in oklab, #f08a7c 60%, transparent); color: #f08a7c; } .ds-btn-danger:hover { border-style: solid; background: color-mix(in oklab, #f08a7c 12%, transparent); } .ds-btn-danger:focus-visible { outline: 2px solid #4cb5d5; outline-offset: 2px; }"
     },
@@ -954,7 +953,7 @@
       "name": "Card Error State",
       "kind": "card",
       "refersTo": "card-cell",
-      "description": "Cause in Arabic, the error code at the start edge in an LTR span, retry and view query.",
+      "description": "Cause in one Arabic sentence, retry, and for an admin open in editor. No machine code.",
       "html": "<section class=\"ds-err\" dir=\"rtl\"><h2>الإيرادات اليومية</h2><p>تعذّر تشغيل الاستعلام: انتهت المهلة بعد 30 ثانية.<span class=\"ds-code\">رمز الخطأ: <span dir=\"ltr\">query_timeout</span></span></p><div class=\"ds-acts\"><button>إعادة المحاولة</button><button>عرض الاستعلام</button></div></section>",
       "css": ".ds-err { width: 320px; min-height: 290px; box-sizing: border-box; background: #16191e; border: 1px solid #262a31; border-radius: 6px; padding: 12px 14px 14px; color: #e8eaed; font-family: Alyamama, \"IBM Plex Sans Arabic\", system-ui, sans-serif; } .ds-err h2 { margin: 0; font-size: calc(14px * 1.1); font-weight: 600; } .ds-err p { margin: 10px 0 0; font-size: calc(14px * 1.1); color: #b9bfc8; } .ds-code { display: block; margin-top: 4px; font-size: calc(12px * 1.1); color: #8d949e; } .ds-code span { font-family: \"JetBrains Mono\", ui-monospace, monospace; } .ds-acts { display: flex; gap: 8px; margin-top: 12px; } .ds-err button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 32px; padding-inline: 11px; border: 1px solid #343943; border-radius: 4px; background: transparent; color: #e8eaed; font-family: Alyamama, \"IBM Plex Sans Arabic\", system-ui, sans-serif; font-size: calc(14px * 1.1); font-weight: 500; white-space: nowrap; cursor: pointer; transition: background-color .16s cubic-bezier(.22,1,.36,1), border-color .16s cubic-bezier(.22,1,.36,1); } .ds-err button:hover { background: #1c2026; } .ds-err button:focus-visible { outline: 2px solid #4cb5d5; outline-offset: 2px; }"
     },
@@ -985,12 +984,12 @@
   ],
   "narrative": {
     "northStar": "The Working Console",
-    "overview": "Mijhar looks like an instrument panel for numbers. Panels tile the screen edge to edge and are separated by one-pixel seams. There are no floating cards, no drop shadows, and no hero number. The ground is graphite, and each panel sits one lightness step above it. The screen has three working columns: a start-side tree of sections and folders, a centre board of seamed cells, and an end-side inspector that shows the selected card's SQL, run time, and row count. The SQL is always one click away, because the product's only way to build is SQL.\n\nThe page is dense but calm. Text is small (13 to 15px), weights stay between 400 and 600, and colour is spent on meaning: one working accent for selection, links, and the primary series, and syntax-derived state colours (green up, coral down, amber pending). The interface face is Alyamama, with IBM Plex Sans Arabic as its fallback. Figures, SQL, and measurements are set in a monospace face with tabular numerals, so the eye can compare values down a column. Arabic is the native language of the interface. The layout is right-to-left through logical properties, and code, SQL, and chart time axes run left to right inside their own LTR wrappers.\n\nDark is the default theme. The light theme is its own palette with every value tuned for contrast on a pale ground. It is not an inversion of the dark one. Each organization can replace the accent, so the accent is three tokens per theme (fill, text, on-accent), and every one must pass WCAG AA.",
+    "overview": "Mijhar looks like an instrument panel for numbers. Panels tile the screen edge to edge and are separated by one-pixel seams. There are no floating cards, no drop shadows, and no hero number. The ground is graphite, and each panel sits one lightness step above it. The screen has two working columns: a start-side tree of sections and folders, and a centre board of seamed cells. SQL and filter syntax appear only inside the card editor, and machine error codes appear nowhere (owner, PROJECT_PLAN 2.12).\n\nThe page is dense but calm. Text is small (13 to 15px), weights stay between 400 and 600, and colour is spent on meaning: one working accent for selection, links, and the primary series, and syntax-derived state colours (green up, coral down, amber pending). The interface face is Alyamama, with IBM Plex Sans Arabic as its fallback. Figures, SQL, and measurements are set in a monospace face with tabular numerals, so the eye can compare values down a column. Arabic is the native language of the interface. The layout is right-to-left through logical properties, and code, SQL, and chart time axes run left to right inside their own LTR wrappers.\n\nDark is the default theme. The light theme is its own palette with every value tuned for contrast on a pale ground. It is not an inversion of the dark one. Each organization can replace the accent, so the accent is three tokens per theme (fill, text, on-accent), and every one must pass WCAG AA.",
     "keyCharacteristics": [
       "Graphite ground, panels one step up, one-pixel seams, no shadows.",
       "One replaceable working accent; state colours borrowed from syntax highlighting.",
       "Alyamama for the interface (IBM Plex Sans Arabic as fallback, sizes scaled by a per-face factor), JetBrains Mono for every figure, SQL line, and measurement.",
-      "A persistent inspector beside the board (a bottom sheet below 1240px).",
+      "SQL lives in the card editor only; the board reads the same for admins and viewers.",
       "Every card renders four states: skeleton, empty that teaches, error with retry, data."
     ],
     "rules": [
@@ -1040,7 +1039,7 @@
       "Do keep the accent to selection, links, focus, the single primary action, and the primary series, and read it from the three accent tokens of the active theme.",
       "Do set every compared number in JetBrains Mono with tabular numerals and Western digits.",
       "Do use logical properties for every placement, padding, margin, border, radius, and inset (`inline-start`, `inline-end`, `start`, `end`), including inside LTR wrappers.",
-      "Do wrap SQL, code, error-code values, keyboard hints, and chart time axes in an LTR container.",
+      "Do wrap SQL, code, keyboard hints, and chart time axes in an LTR container.",
       "Do render all four states for every card. The empty state must say why it is empty and offer the next action, and the error state must offer a retry.",
       "Do pair every state colour with a glyph or a word.",
       "Do keep an Arabic `aria-label` on every icon-only control and a 2px accent focus outline on everything interactive.",
@@ -1057,7 +1056,8 @@
     ],
     "notBuiltInV1": [
       "After v1: the ⌘K search trigger and the global \"جديد\" button in the top bar, and the segmented period control.",
-      "Not planned: the sample-data tag (no demonstration data ships); the inspector's \"النتيجة\" and \"العرض\" tabs and its \"وقت التنفيذ\" row."
+      "Not planned: the sample-data tag (no demonstration data ships).",
+      "Removed (owner, PROJECT_PLAN 2.12): the end-side inspector, the cards' \"عرض الاستعلام\" action, and the \"رمز الخطأ\" line."
     ]
   }
 }

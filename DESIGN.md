@@ -190,10 +190,6 @@ components:
   nav-item-active:
     backgroundColor: "{colors.panel-2}"
     textColor: "{colors.ink}"
-  inspector:
-    backgroundColor: "{colors.panel}"
-    textColor: "{colors.ink}"
-    width: "360px"
   sql-block:
     backgroundColor: "{colors.bg}"
     textColor: "{colors.ink}"
@@ -231,7 +227,9 @@ components:
 
 **Creative North Star: "The Working Console"**
 
-Mijhar looks like an instrument panel for numbers. Panels tile the screen edge to edge and are separated by one-pixel seams. There are no floating cards, no drop shadows, and no hero number. The ground is graphite, and each panel sits one lightness step above it. The screen has three working columns: a start-side tree of sections and folders, a centre board of seamed cells, and an end-side inspector that shows the selected card's SQL, run time, and row count. The SQL is always one click away, because the product's only way to build is SQL.
+Mijhar looks like an instrument panel for numbers. Panels tile the screen edge to edge and are separated by one-pixel seams. There are no floating cards, no drop shadows, and no hero number. The ground is graphite, and each panel sits one lightness step above it. The screen has two working columns: a start-side tree of sections and folders, and a centre board of seamed cells. An admin sees the same clean board as a viewer, and opens a card's editor from the card itself.
+
+**The Editor-Only SQL Rule.** SQL and filter syntax such as `{{city}}` appear only inside the card editor. Dashboards, filters, card states, admin screens, and messages never show them. Machine error codes such as `query_timeout` appear nowhere in the interface, the editor included: each code has its own Arabic sentence, and the code stays in the server log (owner, PROJECT_PLAN 2.12).
 
 The page is dense but calm. Text is small (13 to 15px), weights stay between 400 and 600, and colour is spent on meaning: one working accent for selection, links, and the primary series, and syntax-derived state colours (green up, coral down, amber pending). The interface face is Alyamama, with IBM Plex Sans Arabic as its fallback. Figures, SQL, and measurements are set in a monospace face with tabular numerals, so the eye can compare values down a column. Arabic is the native language of the interface. The layout is right-to-left through logical properties, and code, SQL, and chart time axes run left to right inside their own LTR wrappers.
 
@@ -241,7 +239,7 @@ Dark is the default theme. The light theme is its own palette with every value t
 - Graphite ground, panels one step up, one-pixel seams, no shadows.
 - One replaceable working accent; state colours borrowed from syntax highlighting.
 - Alyamama for the interface (IBM Plex Sans Arabic as fallback, sizes scaled by a per-face factor), JetBrains Mono for every figure, SQL line, and measurement.
-- A persistent inspector beside the board (a bottom sheet below 1240px).
+- SQL lives in the card editor only; the board reads the same for admins and viewers.
 - Every card renders four states: skeleton, empty that teaches, error with retry, data.
 
 ## Colors
@@ -251,7 +249,7 @@ A graphite neutral ramp carries the structure; one cyan accent and three syntax-
 Token keys without a prefix are the dark (default) theme. Keys prefixed `light-` are the light theme values for the same role: `light-panel` replaces `panel` when the light theme is active. When exported to the Tailwind v4 `@theme` block, each role becomes one `--color-<role>` variable (for example `--color-panel`). The dark values are the defaults, and a `[data-theme="light"]` block reassigns the same variables to the `light-` values. Components always use the role name and never the `light-` key.
 
 ### Primary
-- **Console Cyan** (accent / light-accent): the fill for the primary button, the bar-chart bars, the primary line series, the crosshair dot, the selected-cell ring, the active-tab underline, and the focus outline. This is the white-label slot: an organization replaces it, and the default identity ships with cyan. A single-series chart and the bar list use the accent. Settled by the owner (PROJECT_PLAN 2.8): charts with more than one series use the fixed Chart Palette below, and after v1 a client may choose whether single-series charts follow its brand accent or the fixed palette.
+- **Console Cyan** (accent / light-accent): the fill for the primary button, the bar-chart bars, the primary line series, the crosshair dot, the selected-tile ring, the active-tab underline, and the focus outline. This is the white-label slot: an organization replaces it, and the default identity ships with cyan. A single-series chart and the bar list use the accent. Settled by the owner (PROJECT_PLAN 2.8): charts with more than one series use the fixed Chart Palette below, and after v1 a client may choose whether single-series charts follow its brand accent or the fixed palette.
 
 **Chart Palette** (series order fixed, never cycled; validated with the dataviz palette checker on these surfaces: lightness band, chroma floor, colour-blind separation, normal-vision floor, 3:1 contrast, all pass):
 
@@ -266,9 +264,9 @@ Token keys without a prefix are the dark (default) theme. Keys prefixed `light-`
 A sixth series and beyond fold into one "أخرى" series in the prev grey. A comparison series (previous period) always takes prev, not a slot. Legends name every series when there are two or more.
 
 **Numbers:** thousands separators on every displayed number (KPI, axes, tooltips, tables, explorer), keeping DECIMAL digits as returned; identifier columns (`id`, `*_id`, primary and foreign keys in the explorer) stay raw. Amount columns chosen in `visual_config.money` carry the official Saudi riyal symbol (SAMA, 2025) drawn as an embedded SVG sized to the figure's cap height, in the figure's colour, placed per SAMA's usage guide, with "ريال سعودي" as its accessible name. CSV exports stay raw.
-- **Cyan Ink** (accent-text / light-accent-text): the accent when it is text or a small icon on a panel: links, the active nav icon, the brand monogram, the selected card's SQL button. In dark it is a lighter tint of the fill, and in light a darker one, so it passes AA as text on both grounds.
+- **Cyan Ink** (accent-text / light-accent-text): the accent when it is text or a small icon on a panel: links, the active nav icon, the brand monogram. In dark it is a lighter tint of the fill, and in light a darker one, so it passes AA as text on both grounds.
 - **On-Accent** (on-accent / light-on-accent): text and icons on an accent fill. The default identity fixes it in tokens (`#08161b` on the dark accent, white on the light one). When a client accent arrives with the identity settings after v1, it is computed from the fill's luminance (dark text `#0b0d10` when the fill's relative luminance is above 0.18, otherwise white). A client accent must give at least 4.5:1 with its on-accent colour.
-- **Accent Wash** (derived, `color-mix(in oklab, accent 15%, transparent)`): the active folder item, the monogram tile, and the selected card's SQL button. Text selection uses the same mix at 35%. These washes are derived from the accent and are not separate tokens.
+- **Accent Wash** (derived, `color-mix(in oklab, accent 15%, transparent)`): the active folder item, and the monogram tile. Text selection uses the same mix at 35%. These washes are derived from the accent and are not separate tokens.
 
 ### Secondary
 - **Rise Green** (up / light-up): positive deltas and the "مكتمل" status dot.
@@ -281,7 +279,7 @@ A sixth series and beyond fold into one "أخرى" series in the prev grey. A co
 
 ### Neutral
 - **Graphite Ground** (bg): the app background, the top bar, the sidebar, and the inside of the SQL block.
-- **Panel** (panel): board cells, the inspector, the search field, and filter controls.
+- **Panel** (panel): board cells, the editor's settings column, the search field, and filter controls.
 - **Raised Panel** (panel-2): hover fills, the pressed segment, the active nav item, tooltips, and the result-table header.
 - **Seam** (seam): every one-pixel divider and control border, and the 1px gaps between board cells.
 - **Strong Seam** (seam-strong): borders of secondary buttons, tooltips, and the sheet; the chart crosshair and the chart baseline.
@@ -307,7 +305,7 @@ A sixth series and beyond fold into one "أخرى" series in the prev grey. A co
 The UI sizes below are nominal. Every UI font-size renders as `calc(<nominal> * var(--fs))` (see the Optical Size Rule); the monospace sizes are not scaled.
 
 - **Headline** (600, 22px, 1.35, balanced wrapping): the dashboard title. This is the largest Arabic text on the screen.
-- **Title** (600, 16px): the inspector heading.
+- **Title** (600, 16px): panel and sheet headings.
 - **Card title** (600, 14px, one line with ellipsis): card headings. KPI card titles drop to 500 in ink-2, so the figure leads the card.
 - **Body** (400, 15px, 1.6): the base size and line height for running text.
 - **Control** (500, 14px): buttons, filters, segmented options, nav items, and table body text (400).
@@ -315,7 +313,7 @@ The UI sizes below are nominal. Every UI font-size renders as `calc(<nominal> * 
 - **KPI figure** (JetBrains Mono 500, 26px, 1.2, -0.02em; 22px on phones): the KPI value, followed by its unit ("ر.س") in the 13px muted label style.
 - **Figure** (JetBrains Mono 400, 13px): deltas (500), bar values, table numbers, meta values, and the result preview.
 - **Code** (JetBrains Mono 400, 13px, 1.75): the SQL block.
-- **Label small** (400, 12px, muted): chart axis labels, the sample-data tag, and the error-code line in card states.
+- **Label small** (400, 12px, muted): chart axis labels and the sample-data tag.
 - **Mono small** (JetBrains Mono 12px): counts in the tree, keyboard hints (⌘K), and the result-preview header (500).
 
 ### Named Rules
@@ -327,24 +325,24 @@ The UI sizes below are nominal. Every UI font-size renders as `calc(<nominal> * 
 
 ## Layout
 
-The app is a three-column grid: a 240px start-side tree, the board, and a 360px end-side inspector, under a 48px top bar. Each region scrolls on its own. Every placement uses logical properties: the tree sits at inline-start, the inspector at inline-end, and dividers use `border-inline-start` and `border-inline-end`. Left and right are never used.
+The app is a two-column grid: a 240px start-side tree and the board, under a 48px top bar. Each region scrolls on its own. Every placement uses logical properties: the tree sits at inline-start, and dividers use `border-inline-start` and `border-inline-end`. Left and right are never used.
 
 The board is a 4-column grid of cells, with a 1px gap that shows the seam colour behind it. The whole board has one 1px seam border and a 6px outer radius. Cards take 1, 3, or 4 columns: KPI cells take 1, a line chart takes 3 beside a 1-column bar card, and a table takes the full width.
 
 Each dashboard picks one of two board layouts (the `layout` field, PROJECT_PLAN 2.7):
 
 - **Seamed** (default): the board described above. Cells touch, and the seam colour shows through the 1px gaps.
-- **Spaced**: a 12px gap, no board background or outer border, and each cell carries its own 1px seam border and 6px radius. A selected cell turns its border to the accent instead of an inset ring. Still no shadows.
+- **Spaced**: a 12px gap, no board background or outer border, and each cell carries its own 1px seam border and 6px radius. Still no shadows.
 
 Card size comes from the editor, never from dragging (dragging is planned for the second release). `width` spans 1 to 4 columns. `height` spans 1 to 3 rows of a fixed row unit, so cards in one row line up: 1 row suits a KPI, 2 rows a chart, 3 rows a long table. The row unit is 174px, the KPI cell height in the reference comp, where a narrow KPI's comparison sits on a line of its own; a 2-row chart is then 349px, as in the comp. Content taller than its card scrolls inside the card. On phones the board has 2 columns and keeps the same row unit.
 
 The spacing rhythm is small and even: 4, 6, 8, 12, 14, 16, 18, and 24px. Cells have 12px top padding and 14px on the other sides. The main area has 18px top padding and 24px on the other sides. The filter bar sits 18px below the title row and 14px above the board. Control heights are 32px (buttons, search, nav items), 36px (filters), 28px (segmented options), and 26px (card actions).
 
 Responsive behaviour:
-- **1240px and below:** the inspector leaves the grid and becomes a bottom sheet (up to 640px wide and 82vh tall, 10px top corners, a grab handle) behind a 50% black scrim. The tree narrows to 228px.
+- **1240px and below:** the tree narrows to 228px.
 - **760px and below:** the page scrolls as one document. The top bar becomes sticky at 52px, the tree becomes an inline-start drawer (up to 300px wide or 86vw), and search collapses to a 36px icon. The segmented period control spans the full width. The board drops to 2 columns, so KPIs sit two per row and charts and tables span both. Legends and freshness are hidden, and the KPI figure drops to 22px.
 
-Direction: the page is RTL. The SQL block, result previews, the error-code value, keyboard hints, and the chart area (plot, x axis, and y axis order) are wrapped in `direction: ltr`, so time runs left to right. Tooltips and y-axis labels inside the chart switch back to RTL for their Arabic text.
+Direction: the page is RTL. The SQL block, result previews, keyboard hints, and the chart area (plot, x axis, and y axis order) are wrapped in `direction: ltr`, so time runs left to right. Tooltips and y-axis labels inside the chart switch back to RTL for their Arabic text.
 
 ## Elevation & Depth
 
@@ -353,7 +351,7 @@ The system is flat. Depth comes from tone, not from shadow: the graphite ground,
 ### Named Rules
 **The Seam-Not-Shadow Rule.** Surfaces never float. Two regions are separated by a 1px seam or by one tonal step, never by a drop shadow.
 
-**The Inset Selection Rule.** Selection draws inside the element (`box-shadow: inset 0 0 0 1px accent`), so a selected cell never changes size or overlaps its neighbours.
+**The Inset Selection Rule.** Selection draws inside the element (`box-shadow: inset 0 0 0 1px accent`), so a selected tile or option never changes size or overlaps its neighbours.
 
 ## Shapes
 
@@ -367,8 +365,8 @@ Icons are 16px line icons drawn inline as SVG (1.75 stroke, round caps and joins
 Quiet and outlined: a button is a seam-bordered label until it is the one primary action.
 - **Shape:** gently squared (4px), 32px tall, 11px inline padding, 7px gap to the icon.
 - **Secondary (default):** transparent, with a 1px strong-seam border and ink text. Hover fills with the raised panel.
-- **Primary:** the accent fill and border with on-accent text. Hover mixes 14% ink into the accent (`color-mix(in oklab, accent 86%, ink)`). One per region at most; in the build it is "فتح في المحرر" in the inspector.
-- **Danger:** a dashed border in coral at 60%, with coral text. Hover turns the border solid and adds a 12% coral wash. It always sits apart, in the inspector's danger zone at the bottom, next to a line that says what deletion touches.
+- **Primary:** the accent fill and border with on-accent text. Hover mixes 14% ink into the accent (`color-mix(in oklab, accent 86%, ink)`). One per region at most; in the editor it is "تشغيل" or "حفظ البطاقة", never both.
+- **Danger:** a dashed border in coral at 60%, with coral text. Hover turns the border solid and adds a 12% coral wash. It always sits apart from the other actions, next to a line that says what deletion touches.
 - **Icon button:** 32px square, ink-2 icon, raised-panel hover. Each icon button has an Arabic `aria-label`.
 - **Focus:** every interactive element uses a 2px accent outline with a 2px offset.
 - **Transitions:** background and border colour over 150ms with the standard ease.
@@ -383,11 +381,11 @@ Quiet and outlined: a button is a seam-bordered label until it is the one primar
 ### Cards / Containers (board cells)
 - **Corner Style:** none inside the board; the board has a 6px outer radius.
 - **Background:** panel; hover mixes 30% of the raised panel into it.
-- **Shadow Strategy:** none (see Elevation & Depth). Selected cells show the inset accent ring.
+- **Shadow Strategy:** none (see Elevation & Depth).
 - **Border:** the 1px seam that the board's gap shows.
 - **Internal Padding:** 12px top, 14px elsewhere. Tables bleed to the cell edges.
-- **Header:** the card title, then muted freshness metadata, then the card actions at inline-end: view SQL, refresh, and CSV, as 26px icon buttons. On KPI and bar cells the actions fade in on hover, focus-within, or selection. On devices without hover, and at 760px and below, the actions collapse into one always-visible 26px "⋯" button (`aria-label` "إجراءات البطاقة", hit area 40px) that opens a menu with the same actions in the same order, one 44px row each with its icon and label, so the title keeps the cell's width (owner, PROJECT_PLAN 2.9).
-- **Four states:** every cell renders one of four states. *Loading* shows pulsing 12px skeleton bars that follow the card's shape (a 24px bar for a KPI value, a 170px block for a chart, and label-plus-bar rows at the bar list's 56px column and 16px bar height). *Empty* explains why and offers the next step ("لا توجد نتائج لهذه الفلاتر. جرّب فترة أطول أو مدينة أخرى." with "مسح الفلاتر" and "آخر 90 يوماً"). *Error* states the cause in Arabic, adds a muted label-small line at the start edge, "رمز الخطأ:" followed by the machine code in an LTR span (for example `query_timeout`), and offers "إعادة المحاولة" and "عرض الاستعلام". *Data* shows the content. Non-KPI cells hold a 290px minimum height in the first three states, so the board does not jump.
+- **Header:** the card title, then muted freshness metadata, then the card actions at inline-end as 26px icon buttons: for an admin "تعديل البطاقة" (it opens the card editor), then refresh and CSV; a viewer gets refresh and CSV. On KPI and bar cells the actions fade in on hover or focus-within. On devices without hover, and at 760px and below, the actions collapse into one always-visible 26px "⋯" button (`aria-label` "إجراءات البطاقة", hit area 40px) that opens a menu with the same actions in the same order, one 44px row each with its icon and label, so the title keeps the cell's width (owner, PROJECT_PLAN 2.9).
+- **Four states:** every cell renders one of four states. *Loading* shows pulsing 12px skeleton bars that follow the card's shape (a 24px bar for a KPI value, a 170px block for a chart, and label-plus-bar rows at the bar list's 56px column and 16px bar height). *Empty* explains why and offers the next step ("لا توجد نتائج لهذه الفلاتر. جرّب فترة أطول أو مدينة أخرى." with "مسح الفلاتر" and "آخر 90 يوماً"). *Error* states the cause in one Arabic sentence and offers "إعادة المحاولة"; an admin also gets "فتح في المحرر". It shows no machine code (the Editor-Only SQL Rule). *Data* shows the content. Non-KPI cells hold a 290px minimum height in the first three states, so the board does not jump.
 
 ### KPI cell
 The card title is in ink-2 at weight 500. Below it come the mono figure and its unit, then a delta line: a filled triangle and a signed percentage in mono 500 coloured up or down (in an LTR span, using a true minus "−"), followed by "مقابل" and the previous value. A muted freshness line closes the cell. The comparison is never hidden: in a narrow cell, "مقابل" and the previous value wrap to a line of their own.
@@ -405,12 +403,8 @@ Each horizontal bar row has a 56px label column, a 16px accent bar, and the valu
 - **Header:** 13px muted text, weight 500, a seam bottom rule, aligned to start; a numeric column's header aligns to end, over its values, in every table (card, explorer, and previews). Sortable headers are ink-2 buttons with a chevron.
 - **Rows:** 14px text with 10px by 14px padding and grid-colour rules. Hover fills with the raised panel. Numeric columns are mono and end-aligned, and IDs and times are muted mono. Date-times show as MySQL prints them, with a space between date and time instead of ISO's "T"; CSV keeps the value as returned. A foreign-key value is a link that underlines on hover. Status is a 7px dot plus a word.
 
-### Inspector
-- **Style:** a 360px panel column at inline-end, separated by a seam. It holds a header (the title and the card type as a muted subline), tabs (الاستعلام، النتيجة، العرض) with a 2px accent underline on the selected tab, the LTR SQL block, a meta list (المصدر، وقت التنفيذ، الصفوف، آخر تشغيل) with values aligned to end, a mono result preview, and the primary "فتح في المحرر" with a secondary "تشغيل" at equal widths. The danger zone sits at the bottom.
-- **Motion:** content swaps fade in and rise 6px over 200ms. As a bottom sheet it slides up over 240ms.
-
 ### SQL block
-The SQL block uses the graphite ground inside a 6px seam-bordered frame. It is always LTR, 13px mono with 1.75 line height, has muted line numbers in a 30px gutter, and scrolls horizontally instead of wrapping. It uses the syntax token set.
+Only the card editor shows it. The SQL block uses the graphite ground inside a 6px seam-bordered frame. It is always LTR, 13px mono with 1.75 line height, has muted line numbers in a 30px gutter, and scrolls horizontally instead of wrapping. It uses the syntax token set.
 
 ### Navigation
 - **Top bar:** 48px tall on the ground with a seam bottom rule. It carries the brand mark (a magnifier with an accent pupil) and the wordmark, the project switcher (a 22px monogram tile in an accent wash), a centred search trigger (a panel field showing a ⌘K hint), "جديد", and the avatar.
@@ -450,7 +444,8 @@ The owner approved this screen in `docs/design/editor-comp.html`. It is a workbe
 ### Not built in v1
 The reference comp shows these, but v1 does not build them (owner, PROJECT_PLAN 2.9):
 - After v1: the ⌘K search trigger and the global "جديد" button in the top bar, and the segmented period control.
-- Not planned: the sample-data tag, because Mijhar ships no demonstration data; the inspector's "النتيجة" and "العرض" tabs and its "وقت التنفيذ" row, because the inspector already shows the query and a result preview and the API returns no execution time.
+- Not planned: the sample-data tag, because Mijhar ships no demonstration data.
+- Removed (owner, PROJECT_PLAN 2.12): the end-side inspector, the cards' "عرض الاستعلام" action, and the "رمز الخطأ" line. The reference comps are updated to match.
 
 The sections above still describe them, for when they are built.
 
@@ -461,7 +456,7 @@ The sections above still describe them, for when they are built.
 - **Do** keep the accent to selection, links, focus, the single primary action, and the primary series, and read it from the three accent tokens of the active theme.
 - **Do** set every compared number in JetBrains Mono with tabular numerals and Western digits.
 - **Do** use logical properties for every placement, padding, margin, border, radius, and inset (`inline-start`, `inline-end`, `start`, `end`), including inside LTR wrappers.
-- **Do** wrap SQL, code, error-code values, keyboard hints, and chart time axes in an LTR container.
+- **Do** wrap SQL, code, keyboard hints, and chart time axes in an LTR container.
 - **Do** render all four states for every card. The empty state must say why it is empty and offer the next action, and the error state must offer a retry.
 - **Do** pair every state colour with a glyph or a word.
 - **Do** keep an Arabic `aria-label` on every icon-only control and a 2px accent focus outline on everything interactive.
