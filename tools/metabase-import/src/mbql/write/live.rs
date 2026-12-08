@@ -15,7 +15,7 @@ use sqlx::{Connection, MySqlConnection};
 mod cases;
 mod filters;
 
-use self::cases::{Case, calculated, case, conditions, count, joins, nested, summaries};
+use self::cases::{Case, calculated, case, conditions, count, joins, json_keys, nested, summaries};
 use super::testing::{fld, run_with};
 
 const DB: &str = "mbql_live";
@@ -24,7 +24,7 @@ const DB: &str = "mbql_live";
 /// paid, void, NULL, paid, open, paid; one customer each (1, 1, 2, NULL, 2,
 /// 3 and 4) of which 3 is not in `customers`. Events sit a known number of
 /// days from now.
-const SETUP: [&str; 12] = [
+const SETUP: [&str; 14] = [
     "DROP DATABASE IF EXISTS mbql_live",
     "CREATE DATABASE mbql_live CHARACTER SET utf8mb4",
     "CREATE TABLE mbql_live.orders (id INT PRIMARY KEY, total DECIMAL(10,2), status VARCHAR(20) NULL,
@@ -50,6 +50,11 @@ const SETUP: [&str; 12] = [
        (4, NOW() - INTERVAL 40 DAY), (5, NOW() - INTERVAL 100 DAY),
        (6, NOW() - INTERVAL 400 DAY), (7, NOW() - INTERVAL 800 DAY),
        (8, NOW() + INTERVAL 2 DAY)",
+    "CREATE TABLE mbql_live.docs (id INT PRIMARY KEY, doc JSON)",
+    "INSERT INTO mbql_live.docs VALUES
+       (1, '{\"a\": \"x\", \"b\": {\"c\": \"deep\"}}'),
+       (2, '{\"a\": \"y\", \"b\": {\"c\": \"deep\"}}'),
+       (3, '{\"a\": \"x\", \"b\": {\"c\": \"other\"}}')",
     "GRANT SELECT ON mbql_live.* TO 'reader'@'%'",
     "FLUSH PRIVILEGES",
 ];
@@ -215,6 +220,7 @@ async fn generated_sql_returns_the_numbers_worked_out_by_hand() {
         .chain(summaries())
         .chain(calculated())
         .chain(joins())
+        .chain(json_keys())
         .chain(nested());
     for case in all {
         assert_eq!(rows_of(&case).await, case.rows, "{}", case.label);
