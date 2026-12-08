@@ -1,0 +1,32 @@
+---
+version: 1
+slug: "frontend-src-features-dashboards-share"
+primary_target: "frontend/src/features/dashboards/share"
+related_targets: []
+---
+
+# Surface brief: export and public links
+
+Scope: leaving a dashboard, desktop and phone: Excel and PDF beside CSV on a card, PDF and Excel of the whole dashboard with its tabs and filters, a public read-only link an admin creates from the dashboard, the admin's list of public links with revoke, the page a visitor sees through the link (and the page behind a revoked one), and the shape of the PDF page and the Excel workbook as files. Mode: Operate. Lives inside the dashboard world (see the dashboards and tabs briefs and DESIGN.md).
+Audience: managers who send a number to someone outside the screen (a PDF in a message, an Excel for a colleague) on desktop and phone equally; admins who decide what leaves the organization and must be able to see and end it; strangers who open a public link, usually on a phone, and need to read the board and nothing else.
+Task: a viewer exports a card or the dashboard in the format they need, sees it being prepared, and learns at once if something is missing from the file. An admin creates a public link only after reading one plain sentence about what it opens, sees every link that is open and who made it, and revokes one in two taps. A visitor reads the board with the filters the admin froze, cannot change anything, and understands a dead link without a technical word.
+Owner answers: none asked; this track ran as a subagent with no chat access. Assumed from PROJECT_PLAN 2.14, PRODUCT and DESIGN: only admins create and revoke public links; a link freezes the filters on screen at creation and the visitor cannot change them; a link can be made many times per dashboard; the public page offers no export; PDF is produced by the browser's print dialog from a print layout of the board (the server draws no charts and the binary stays single); Excel is produced on the server from the same rows as CSV; no expiry in the first version.
+Designer's pick (the owner delegated the layout): the dealt structure "tools where they already live, one list in Admin" (grounded #1), over the dealt lead "preview the page you will get" (#7) and "export jobs in a tray" (#3). From #7 it keeps the one-line summary of what a file will hold and the PDF page drawn as a spec; from #3 it keeps a running export's own persistent strip with a cancel.
+Constraints: PRODUCT.md (RTL, read-only, permissions per folder, filters in the URL, four states, white-label, sample data labelled). DESIGN.md (seams, no shadows, one accent, mono figures, the Editor-Only SQL Rule: no SQL and no machine code in any message). One binary and under 50 MB: no headless browser, no chart drawing on the server, files stream and are never held whole. No new font and no new frontend package.
+Unresolved: the server and API needs, the Excel library line for section 3 of the plan, and the PDF-by-print assumption are proposals in docs/design/share.md.
+
+## Direction contract
+
+THESIS: Data leaving the screen leaves with a receipt. An export says what it holds and what it lost in one sentence under the title row; a public link says what it opens before it exists and stays a visible row an admin can end. The three places it appears (the card's tools, the dashboard header, the admin list) use one vocabulary of words and numbers. It refuses the silent download that may be half empty, the "anyone with the link" switch with no explanation, and public links nobody can list.
+
+OWN-WORLD: The Working Console unchanged: graphite ground, panels one step up, 1px seams, no shadows, popovers on the raised panel with a strong seam. The accent marks only the primary action in each region (تصدير, إنشاء الرابط العام, نسخ الرابط), selection and focus. The exposure warning takes the pending amber with a triangle and the words, because it is a caution and not a failure; coral is kept for failed exports and for the revoke action. Links, tokens, counts and times are set in JetBrains Mono, LTR, tabular. The PDF page is the light palette always, since it is printed. Public pages follow the visitor's system theme.
+
+STORY: A manager on "مبيعات الشهر" taps تصدير, chooses PDF for all three tabs, and watches "7 من 12 بطاقة" fill under the title while she keeps reading; the print dialog opens with the page already laid out. An admin presses "رابط عام", reads that the link opens 12 cards from two data sources to anyone, ticks the box, copies the link, and pastes it to a partner. Weeks later he opens الإدارة > الروابط العامة, sees five open links, finds two nobody has opened in 40 days, and ends them. The partner's old link now says it no longer works and whom to ask.
+
+FIRST VIEWPORT: Desktop dashboard: top bar; tree; main with the breadcrumb, the title with a small "رابط عام" tag for admins when a link is open, and the actions: نسخ الرابط مع الفلاتر, تصدير (menu button), رابط عام (admin, with a mono count), تعديل, refresh; the filter bar; the tab strip; the board whose cards carry one download button that opens CSV, Excel, PDF. A running export puts a seamed receipt strip under the title row with progress and cancel. Phone: card tools collapse into the existing "⋯" menu, which gains the two formats; the export and link panels are bottom sheets; the strip is a sticky bottom bar. Admin screen: a seamed table (اللوحة, الفلاتر المثبّتة, أنشأه, أُنشئ, آخر فتح, actions) with a segmented filter for links nobody has opened in 30 days, and the revoke confirmation in the row itself. Public page: a bare top bar with the brand and "عرض عام للقراءة فقط", the title, the frozen filters as fixed chips with a lock, the tabs, the board without tools.
+
+FORM: grounded #1 of 7 (tools where they live, one list in Admin), dealt second of 7, 1, 3; chosen over the dealt lead #7 (print-preview first) and #3 (job tray), seed:d0520b93500c2792a280d40e84f85ad5
+
+Signature interaction and motion: the receipt strip. It slides in 200ms under the title row, counts cards in mono while it prepares, and turns into a one-sentence receipt ("جاهز: 12 بطاقة في 3 تبويبات، بالفلاتر الحالية") or a named loss ("تعذّرت بطاقة واحدة: المنتجات الأكثر مبيعاً"). The link row on the admin list reads as the same kind of sentence. Popovers fade in 120ms, sheets slide 240ms, a revoked row collapses in 160ms; reduced motion snaps all of them.
+
+FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance
