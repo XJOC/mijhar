@@ -5,7 +5,7 @@ use sqlx::{SqliteExecutor, SqlitePool};
 use crate::error::StoreError;
 use crate::json_fields::{self, DashboardFilter};
 use crate::models::{Dashboard, DashboardRow, DashboardSummary, Layout};
-use crate::repos::widgets::WidgetInput;
+use crate::repos::widgets::{self, WidgetInput};
 
 /// The editable fields of a dashboard, for both create and update.
 #[derive(Debug, Clone)]
@@ -35,23 +35,8 @@ pub async fn create_with_widgets(
 ) -> Result<Dashboard, StoreError> {
     let mut tx = pool.begin().await?;
     let dashboard: Dashboard = insert(&mut *tx, folder_id, input).await?.try_into()?;
-    // `widgets::create` takes the pool and cannot join this transaction, so
-    // the insert is repeated here; keep its columns in step with it.
     for widget in widgets {
-        sqlx::query(
-            "INSERT INTO widgets (dashboard_id, title, chart_type, sql_query, \
-             visual_config_json, position, width, height) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-        )
-        .bind(dashboard.id)
-        .bind(&widget.title)
-        .bind(widget.chart_type)
-        .bind(&widget.sql_query)
-        .bind(json_fields::encode(&widget.visual_config)?)
-        .bind(widget.position)
-        .bind(widget.width)
-        .bind(widget.height)
-        .execute(&mut *tx)
-        .await?;
+        widgets::insert(&mut *tx, dashboard.id, widget).await?;
     }
     tx.commit().await?;
     Ok(dashboard)

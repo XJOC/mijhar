@@ -78,7 +78,7 @@ impl Target {
         let pool = &state.pool;
         let found = widgets::get(pool, id).await?;
         let folder = folders::get(pool, found.folder_id).await?;
-        let project = projects::get(pool, found.project_id).await?;
+        let project = projects::get(pool, found.dashboard_project_id).await?;
         let perms = permissions::for_user(pool, user.id).await?;
         if !rbac::can_open_folder(user.role, &perms, &project, &folder) {
             return Err(AppError::Forbidden);

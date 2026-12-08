@@ -173,8 +173,19 @@ pub struct Widget {
     pub position: i64,
     pub width: i64,
     pub height: i64,
+    /// The project it reads from when that is not its dashboard's. `None`
+    /// means the dashboard's project; the two are never stored equal.
+    pub project_id: Option<i64>,
     pub created_at: NaiveDateTime,
     pub updated_at: NaiveDateTime,
+}
+
+impl Widget {
+    /// The project the widget reads from, given its dashboard's project.
+    /// Every caller that needs the project goes through here.
+    pub fn project_in(&self, dashboard_project_id: i64) -> i64 {
+        self.project_id.unwrap_or(dashboard_project_id)
+    }
 }
 
 /// A `widgets` row as stored; `visual_config_json` becomes `Widget::visual_config`.
@@ -189,6 +200,7 @@ pub(crate) struct WidgetRow {
     position: i64,
     width: i64,
     height: i64,
+    project_id: Option<i64>,
     created_at: NaiveDateTime,
     updated_at: NaiveDateTime,
 }
@@ -207,18 +219,22 @@ impl TryFrom<WidgetRow> for Widget {
             position: row.position,
             width: row.width,
             height: row.height,
+            project_id: row.project_id,
             created_at: row.created_at,
             updated_at: row.updated_at,
         })
     }
 }
 
-/// A widget with the folder and project it lives in: the folder decides who
-/// may see it, the project which database runs it.
+/// A widget with what running it needs: the folder of its dashboard decides
+/// who may see it, and `project_id` is the database that runs it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WidgetInProject {
     pub widget: Widget,
     pub folder_id: i64,
+    /// The project of the dashboard's folder.
+    pub dashboard_project_id: i64,
+    /// The project the widget reads from: its own, else the dashboard's.
     pub project_id: i64,
 }
 
@@ -227,17 +243,19 @@ pub(crate) struct WidgetInProjectRow {
     #[sqlx(flatten)]
     widget: WidgetRow,
     folder_id: i64,
-    project_id: i64,
+    dashboard_project_id: i64,
 }
 
 impl TryFrom<WidgetInProjectRow> for WidgetInProject {
     type Error = StoreError;
 
     fn try_from(row: WidgetInProjectRow) -> Result<Self, StoreError> {
+        let widget: Widget = row.widget.try_into()?;
         Ok(Self {
-            widget: row.widget.try_into()?,
+            project_id: widget.project_in(row.dashboard_project_id),
+            widget,
             folder_id: row.folder_id,
-            project_id: row.project_id,
+            dashboard_project_id: row.dashboard_project_id,
         })
     }
 }

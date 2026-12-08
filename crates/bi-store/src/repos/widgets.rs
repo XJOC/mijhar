@@ -1,4 +1,4 @@
-use sqlx::SqlitePool;
+use sqlx::{SqliteExecutor, SqlitePool};
 
 use crate::error::StoreError;
 use crate::json_fields::{self, VisualConfig};
@@ -14,19 +14,36 @@ pub struct WidgetInput {
     pub position: i64,
     pub width: i64,
     pub height: i64,
+    /// The project it reads from; `None` means its dashboard's. Naming the
+    /// dashboard's project is the same as `None`, and is stored that way.
+    pub project_id: Option<i64>,
 }
 
-/// A missing dashboard is `NotFound`. A `width` outside 1 to 4 or a `height`
-/// outside 1 to 3 fails the schema's `CHECK`; callers validate them first to
-/// answer with a clear code.
+/// A missing dashboard is `NotFound`, and so is a missing project. A `width`
+/// outside 1 to 4 or a `height` outside 1 to 3 fails the schema's `CHECK`;
+/// callers validate them first to answer with a clear code.
 pub async fn create(
     pool: &SqlitePool,
     dashboard_id: i64,
     input: &WidgetInput,
 ) -> Result<Widget, StoreError> {
+    insert(pool, dashboard_id, input).await
+}
+
+/// `create` on any executor, so a dashboard and its widgets can be written
+/// in one transaction.
+pub(crate) async fn insert<'e>(
+    executor: impl SqliteExecutor<'e>,
+    dashboard_id: i64,
+    input: &WidgetInput,
+) -> Result<Widget, StoreError> {
+    // `NULLIF` keeps the dashboard's own project out of the column, so one
+    // state never has two shapes.
     let row: WidgetRow = sqlx::query_as(
         "INSERT INTO widgets (dashboard_id, title, chart_type, sql_query, visual_config_json, \
-         position, width, height) VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING *",
+         position, width, height, project_id) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, \
+         NULLIF(?9, (SELECT f.project_id FROM dashboards d \
+         JOIN folders f ON f.id = d.folder_id WHERE d.id = ?1))) RETURNING *",
     )
     .bind(dashboard_id)
     .bind(&input.title)
@@ -36,18 +53,21 @@ pub async fn create(
     .bind(input.position)
     .bind(input.width)
     .bind(input.height)
-    .fetch_one(pool)
+    .bind(input.project_id)
+    .fetch_one(executor)
     .await?;
     row.try_into()
 }
 
-/// A `width` or `height` outside its range fails the schema's `CHECK`, as in
-/// `create`.
+/// A missing widget is `NotFound`, and so is a missing project. A `width` or
+/// `height` outside its range fails the schema's `CHECK`, as in `create`.
 pub async fn update(pool: &SqlitePool, id: i64, input: &WidgetInput) -> Result<Widget, StoreError> {
     let row: Option<WidgetRow> = sqlx::query_as(
-        "UPDATE widgets SET title = ?, chart_type = ?, sql_query = ?, visual_config_json = ?, \
-         position = ?, width = ?, height = ?, updated_at = datetime('now') WHERE id = ? \
-         RETURNING *",
+        "UPDATE widgets SET title = ?1, chart_type = ?2, sql_query = ?3, \
+         visual_config_json = ?4, position = ?5, width = ?6, height = ?7, \
+         project_id = NULLIF(?8, (SELECT f.project_id FROM dashboards d \
+         JOIN folders f ON f.id = d.folder_id WHERE d.id = widgets.dashboard_id)), \
+         updated_at = datetime('now') WHERE id = ?9 RETURNING *",
     )
     .bind(&input.title)
     .bind(input.chart_type)
@@ -56,6 +76,7 @@ pub async fn update(pool: &SqlitePool, id: i64, input: &WidgetInput) -> Result<W
     .bind(input.position)
     .bind(input.width)
     .bind(input.height)
+    .bind(input.project_id)
     .bind(id)
     .fetch_optional(pool)
     .await?;
@@ -73,10 +94,10 @@ pub async fn list(pool: &SqlitePool, dashboard_id: i64) -> Result<Vec<Widget>, S
 }
 
 /// One widget with what running it needs: its folder for the permission
-/// check and its project for the database.
+/// check and the project whose database runs it.
 pub async fn get(pool: &SqlitePool, id: i64) -> Result<WidgetInProject, StoreError> {
     let row: Option<WidgetInProjectRow> = sqlx::query_as(
-        "SELECT w.*, f.id AS folder_id, f.project_id FROM widgets w \
+        "SELECT w.*, f.id AS folder_id, f.project_id AS dashboard_project_id FROM widgets w \
          JOIN dashboards d ON d.id = w.dashboard_id \
          JOIN folders f ON f.id = d.folder_id WHERE w.id = ?",
     )

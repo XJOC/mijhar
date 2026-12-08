@@ -93,6 +93,7 @@ impl WidgetUpdate {
             position: self.position,
             width: self.width,
             height: self.height,
+            project_id: None,
         })
     }
 }

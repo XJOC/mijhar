@@ -257,6 +257,7 @@ pub mod fixtures {
             position: widget.position,
             width: widget.width,
             height: widget.height,
+            project_id: widget.project_id,
         };
         widgets::update(pool, widget.id, &input).await.unwrap()
     }
@@ -301,6 +302,7 @@ pub mod fixtures {
             position,
             width: 2,
             height: 2,
+            project_id: None,
         };
         widgets::create(pool, dashboard_id, &input).await.unwrap()
     }
