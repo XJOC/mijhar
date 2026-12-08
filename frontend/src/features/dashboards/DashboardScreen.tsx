@@ -12,6 +12,7 @@ import { DashboardHeader } from './DashboardHeader';
 import { FilterBar } from './FilterBar';
 import { PagePadding } from './PagePadding';
 import { readFilterValues, writeFilterValues } from './filters';
+import { cardEditorPath } from './cardTools';
 import { boardClass, orderWidgets } from './grid';
 import { useDashboard } from './useDashboard';
 import { WidgetCard } from './WidgetCard';
@@ -46,7 +47,13 @@ function DashboardContent({ dashboard }: { dashboard: DashboardView }) {
       ) : (
         <div className={boardClass(dashboard.layout)}>
           {widgets.map((widget) => (
-            <WidgetCard key={widget.id} widget={widget} layout={dashboard.layout} filters={applied} actions={{ onClearFilters }} />
+            <WidgetCard
+              key={widget.id}
+              widget={widget}
+              layout={dashboard.layout}
+              filters={applied}
+              actions={{ onClearFilters, editTo: admin ? cardEditorPath(widget) : undefined }}
+            />
           ))}
         </div>
       )}

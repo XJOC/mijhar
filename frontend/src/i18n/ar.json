@@ -291,7 +291,7 @@
   "kpi.versus": "مقابل",
   "money.riyal": "ريال سعودي",
   "filters.clear": "مسح الفلاتر",
-  "widget.show_sql": "عرض الاستعلام",
+  "widget.edit": "تعديل البطاقة",
   "widget.empty": "الاستعلام لم يُرجع أي صف.",
   "widget.empty_filtered": "لا توجد نتائج لهذه الفلاتر. جرّب قيماً أخرى أو امسحها.",
   "widget.actions": "أدوات البطاقة",

@@ -8,12 +8,12 @@ import { SkeletonBar } from '../../components/Skeleton';
 import { t } from '../../i18n';
 import { barStyle } from './charts/BarList';
 
-/** What the four states need from the dashboard: how to clear the filters and how to show the SQL. */
+/** What the states and the header need from the dashboard: how to clear the filters and where the card is edited. */
 export interface CardActions {
   /** Set when filters are applied; empty results then suggest clearing them. */
   onClearFilters?: (() => void) | undefined;
-  /** Set for admins, who can see the card's query. */
-  onShowSql?: (() => void) | undefined;
+  /** Set for admins: the card editor's address. */
+  editTo?: string | undefined;
 }
 
 // Rows have a fixed height, so a state fills its card and sits in the middle of it.
@@ -83,14 +83,7 @@ export function CardEmpty({ kind, actions }: { kind: ChartType; actions: CardAct
   return (
     <StateMessage
       kind={kind}
-      actions={
-        <>
-          {filtered && <Button onClick={actions.onClearFilters}>{t('filters.clear')}</Button>}
-          {!filtered && kind !== 'kpi' && actions.onShowSql !== undefined && (
-            <Button onClick={actions.onShowSql}>{t('widget.show_sql')}</Button>
-          )}
-        </>
-      }
+      actions={filtered && <Button onClick={actions.onClearFilters}>{t('filters.clear')}</Button>}
     >
       {filtered ? t('widget.empty_filtered') : t('widget.empty')}
     </StateMessage>
@@ -98,18 +91,11 @@ export function CardEmpty({ kind, actions }: { kind: ChartType; actions: CardAct
 }
 
 /** The cause in Arabic, the machine code beside it, and a retry. */
-export function CardError({ kind, error, onRetry, actions }: { kind: ChartType; error: unknown; onRetry: () => void; actions: CardActions }) {
+export function CardError({ kind, error, onRetry }: { kind: ChartType; error: unknown; onRetry: () => void }) {
   return (
     <StateMessage
       kind={kind}
-      actions={
-        <>
-          {canRetry(error) && <Button onClick={onRetry}>{t('action.retry')}</Button>}
-          {kind !== 'kpi' && actions.onShowSql !== undefined && (
-            <Button onClick={actions.onShowSql}>{t('widget.show_sql')}</Button>
-          )}
-        </>
-      }
+      actions={canRetry(error) && <Button onClick={onRetry}>{t('action.retry')}</Button>}
     >
       <span role="alert">{errorMessage(error)}</span>
       <ErrorCode error={error} />

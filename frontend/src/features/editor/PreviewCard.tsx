@@ -29,7 +29,7 @@ interface PreviewCardProps {
 
 // The board's tools, drawn in the board's order but doing nothing here.
 const INERT_TOOLS = cardTools({
-  onShowSql: () => undefined,
+  editTo: '',
   onRefresh: () => undefined,
   refreshing: false,
   fetching: false,

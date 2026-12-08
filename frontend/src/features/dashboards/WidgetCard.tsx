@@ -30,7 +30,7 @@ function CardBody({ widget, run, actions }: { widget: Widget; run: UseQueryResul
     return <CardSkeleton kind={kind} bars={drawsBarList(kind, widget.visual_config, undefined)} />;
   }
   if (run.isError) {
-    return <CardError kind={kind} error={run.error} onRetry={() => void run.refetch()} actions={actions} />;
+    return <CardError kind={kind} error={run.error} onRetry={() => void run.refetch()} />;
   }
   if (run.data.rows.length === 0) {
     return <CardEmpty kind={kind} actions={actions} />;
@@ -61,7 +61,7 @@ export function WidgetCard({ widget, layout, filters, actions }: WidgetCardProps
         run={run}
         onExport={() => exported.mutate()}
         exporting={exported.isPending}
-        onShowSql={actions.onShowSql}
+        editTo={actions.editTo}
         compact={compact}
       />
       <ExportNotice exported={exported} />

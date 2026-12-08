@@ -13,21 +13,25 @@ import { widgetRunKey } from './useWidgetRun';
 const SALES_SQL = 'SELECT SUM(total) AS sales FROM orders';
 const LATEST_SQL = 'SELECT id, total FROM orders ORDER BY id DESC LIMIT 5';
 
-function widget(id: number, title: string, sql: string, chart: Widget['chart_type']): Widget {
+function widget(id: number, title: string, chart: Widget['chart_type'], sql: string | null): Widget {
   const y = chart === 'kpi' ? ['sales'] : [];
-  return { id, dashboard_id: 3, title, chart_type: chart, sql_query: sql, visual_config: { x: null, y, money: [] }, position: id, width: 2, height: 1 };
+  const card: Widget = { id, dashboard_id: 3, title, chart_type: chart, visual_config: { x: null, y, money: [] }, position: id, width: 2, height: 1 };
+  return sql === null ? card : { ...card, sql_query: sql };
 }
 
-// As the server sends it to an admin: every card carries its SQL.
-const dashboard: DashboardView = {
-  id: 3,
-  folder_id: 1,
-  title: 'Sales',
-  description: '',
-  layout: 'seamed',
-  filters: [],
-  widgets: [widget(1, 'Total', SALES_SQL, 'kpi'), widget(2, 'Latest', LATEST_SQL, 'table')],
-};
+/** The dashboard as the server sends it: every card carries its SQL for an admin, and none for anyone else. */
+function dashboardFor(me: Me): DashboardView {
+  const admin = me.role === 'admin';
+  return {
+    id: 3,
+    folder_id: 1,
+    title: 'Sales',
+    description: '',
+    layout: 'seamed',
+    filters: [],
+    widgets: [widget(1, 'Total', 'kpi', admin ? SALES_SQL : null), widget(2, 'Latest', 'table', admin ? LATEST_SQL : null)],
+  };
+}
 
 const tree: WorkspaceTree = {
   projects: [
@@ -36,11 +40,12 @@ const tree: WorkspaceTree = {
 };
 
 const admin: Me = { id: 1, email: 'admin@example.com', name: '', role: 'admin' };
+const viewer: Me = { id: 2, email: 'viewer@example.com', name: '', role: 'viewer' };
 
-function renderBoard(): string {
+function renderBoard(me: Me = admin): string {
   const client = new QueryClient();
-  client.setQueryData(ME_QUERY_KEY, admin);
-  client.setQueryData(dashboardQueryKey(dashboard.id), dashboard);
+  client.setQueryData(ME_QUERY_KEY, me);
+  client.setQueryData(dashboardQueryKey(3), dashboardFor(me));
   client.setQueryData(WORKSPACE_TREE_KEY, tree);
   client.setQueryData(widgetRunKey(1, {}), { columns: ['sales'], rows: [[1200]], truncated: false });
   client.setQueryData(widgetRunKey(2, {}), { columns: ['id', 'total'], rows: [[7, 40]], truncated: false });
@@ -74,4 +79,11 @@ test('no card is selected: no selection mark and nothing to click on the cell it
   const html = renderBoard();
   expect(html).not.toContain('data-selected');
   expect(html).not.toContain('cursor-pointer');
+});
+
+test('an admin can open each card in the editor; a viewer cannot', () => {
+  const html = renderBoard();
+  expect(html).toContain('href="/admin/widgets/1?dashboard=3"');
+  expect(html).toContain('href="/admin/widgets/2?dashboard=3"');
+  expect(renderBoard(viewer)).not.toContain('/admin/widgets/');
 });
