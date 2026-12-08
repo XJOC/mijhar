@@ -5,6 +5,14 @@
 mod analysis;
 #[path = "../examples/metabase_risk/census.rs"]
 mod census;
+#[path = "../examples/metabase_risk/gui.rs"]
+mod gui;
+#[path = "../examples/metabase_risk/mbql.rs"]
+mod mbql;
+#[path = "../examples/metabase_risk/parity.rs"]
+mod parity;
+#[path = "../examples/metabase_risk/scope.rs"]
+mod scope;
 
 use std::collections::BTreeMap;
 use std::error::Error;
@@ -46,6 +54,7 @@ fn export_files(dir: &Path) -> Result<Vec<PathBuf>, Box<dyn Error>> {
         "dashboards.json",
         "collections.json",
         "fields.json",
+        "tables.json",
     ]
     .into_iter()
     .map(PathBuf::from)
@@ -68,6 +77,7 @@ fn filter_export(from: &Path, to: &Path) -> Result<(), Box<dyn Error>> {
             Some("dashboards.json") => "dashboards",
             Some("collections.json") => "collections",
             Some("fields.json") => "fields",
+            Some("tables.json") => "tables",
             _ => "dashboard",
         };
         let output = Command::new("jq")
@@ -122,14 +132,16 @@ fn fixture_field_filters() -> census::FieldFilters {
 #[test]
 fn reports_hand_made_export() {
     let report = analysis::analyze(&fixture_dir()).unwrap();
+    let text = report.to_string();
 
     // Cards 1 to 8 use the older `type`/`native` shape, cards 9 to 14 the
-    // MBQL 5 `stages` shape.
+    // MBQL 5 `stages` shape. Cards 15 to 26 are builder questions, whose
+    // own sections have their own tests.
     let expected = analysis::Report {
-        cards: 14,
+        cards: 26,
         sql: 8,
         sql_with_stages: 1,
-        gui: 2,
+        gui: 14,
         unrecognized: 3,
         rejected: BTreeMap::from([
             ("sql_unsupported", 1),
@@ -141,10 +153,14 @@ fn reports_hand_made_export() {
         dashboards: 2,
         dashboard_filters: 3,
         mapped_filters: 2,
+        parity: parity::Parity::default(),
     };
-    assert_eq!(report, expected);
+    let without_parity = analysis::Report {
+        parity: parity::Parity::default(),
+        ..report
+    };
+    assert_eq!(without_parity, expected);
 
-    let text = report.to_string();
     assert!(text.contains("  sql with later stages: 1\n"), "{text}");
     assert!(text.contains("sql rejected: 5 of 8 (62.5%)"), "{text}");
     assert!(
@@ -230,4 +246,103 @@ fn the_filtered_export_drops_sensitive_fields_and_reports_the_same() {
     let before = analysis::analyze(&raw).unwrap().to_string();
     let after = analysis::analyze(&scratch.0).unwrap().to_string();
     assert_eq!(after, before);
+}
+
+/// The builder questions of the hand-made export, cards 15 to 26: one per
+/// builder scope case, a question with two joins, one with an implicit
+/// join, one in the older shape, field 8 missing from `fields.json` and
+/// table 3 from `tables.json`.
+const GUI_SECTIONS: &str = "\
+gui questions: 14
+  in a dashboard: 2
+  by stage count:
+    1: 13
+    2: 1
+    3 or more: 0
+  by source:
+    table: 12
+    question: 1
+    model: 1
+    card not in cards.json: 0
+    other: 0
+  with a join: 1
+    with more than one join: 1
+    joins by strategy:
+      inner-join: 1
+      left-join: 1
+  with an implicit join (source-field): 1
+  operators in filters (uses):
+    =: 2
+    >: 2
+    and: 2
+    segment: 1
+    time-interval: 1
+  operators in aggregations (uses):
+    avg: 1
+    count: 6
+    distinct: 1
+    metric: 1
+    sum: 2
+  operators in expressions (uses):
+    +: 1
+  breakouts:
+    by temporal unit:
+      month: 2
+      quarter: 1
+    binned: 1
+    plain: 3
+  with order-by: 1
+  with a row limit: 1
+  with chosen columns (fields): 2
+  with a segment: 1
+  with a metric: 1
+  fields not in fields.json: 1 of 6
+  tables not in tables.json: 1 of 3
+builder scope (plan 2.15): 5 of 14 in scope
+  out of scope by first reason:
+    built on a question or model: 2
+    more than one stage: 1
+    aggregation outside count, sum, avg, min, max: 1
+      distinct: 1
+    binning: 1
+    segment or metric: 2
+    temporal unit outside day, week, month, year: 1
+      quarter: 1
+    unknown clause: 1
+      page: 1
+";
+
+#[test]
+fn prints_builder_question_counts_and_scope_without_names_or_values() {
+    let text = analysis::analyze(&fixture_dir()).unwrap().to_string();
+    assert!(text.contains(GUI_SECTIONS), "{text}");
+    // Names, and the filter value the question's author typed, stay on the
+    // owner's machine.
+    for word in [
+        "revenue",
+        "gold-tier-7710",
+        "total with fee",
+        "customer",
+        "regions",
+        "created_at",
+    ] {
+        assert!(!text.contains(word), "{word} printed:\n{text}");
+    }
+}
+
+#[test]
+fn an_export_without_tables_json_says_the_builder_sections_are_missing() {
+    let scratch = Scratch(
+        Path::new(env!("CARGO_TARGET_TMPDIR"))
+            .join(format!("metabase-no-tables-{}", std::process::id())),
+    );
+    filter_export(&fixture_dir(), &scratch.0).unwrap();
+    fs::remove_file(scratch.0.join("tables.json")).unwrap();
+
+    let text = analysis::analyze(&scratch.0).unwrap().to_string();
+    let missing = "\ngui questions and builder scope: tables.json missing, \
+                   run scripts/metabase-export.sh again\n";
+    assert!(text.contains(missing), "{text}");
+    assert!(!text.contains("\ngui questions: 14"), "{text}");
+    assert!(text.contains("  gui questions: 14\n"), "{text}");
 }

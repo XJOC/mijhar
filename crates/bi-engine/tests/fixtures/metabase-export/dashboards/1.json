@@ -8,5 +8,6 @@
                          "result_metadata": [{"name": "total",
                            "fingerprint": {"type": {"type/Number": {"min": 3.5, "max": 98000}}}}]}},
                {"card_id": 2, "parameter_mappings": []},
+               {"card_id": 15}, {"card_id": 17},
                {"card_id": 3, "parameter_mappings": [{"parameter_id": "p1", "card_id": 3,
                                                       "target": ["dimension", ["template-tag", "status"]]}]}]}

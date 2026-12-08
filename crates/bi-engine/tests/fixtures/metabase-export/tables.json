@@ -1,0 +1,8 @@
+[
+  {"id": 1, "name": "orders", "schema": null, "db_id": 1, "display_name": "Orders",
+   "entity_type": "entity/TransactionTable", "db": {"id": 1, "engine": "mysql"},
+   "fields": [{"id": 5, "name": "created_at",
+               "fingerprint": {"type": {"type/DateTime": {"earliest": "2022-01-03"}}}}]},
+  {"id": 2, "name": "customers", "schema": null, "db_id": 1, "display_name": "Customers",
+   "description": "vip-customer-9431 and the rest"}
+]

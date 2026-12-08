@@ -7,5 +7,9 @@
    "fingerprint": {"global": {"distinct-count": 4}},
    "table": {"id": 1, "name": "orders", "schema": null}},
   {"id": 7, "name": "created_on", "base_type": "type/Date", "has_field_values": "none",
-   "table": {"id": 1, "name": "orders", "schema": null}}
+   "table": {"id": 1, "name": "orders", "schema": null}},
+  {"id": 9, "name": "customer_id", "base_type": "type/Integer", "table_id": 2,
+   "fk_target_field_id": null, "table": {"id": 2, "name": "customers", "schema": null}},
+  {"id": 10, "name": "region_id", "base_type": "type/Integer", "table_id": 3,
+   "table": {"id": 3, "name": "regions", "schema": null}}
 ]
