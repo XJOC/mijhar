@@ -30,7 +30,7 @@ function CardBody({ widget, run, actions }: { widget: Widget; run: UseQueryResul
     return <CardSkeleton kind={kind} bars={drawsBarList(kind, widget.visual_config, undefined)} />;
   }
   if (run.isError) {
-    return <CardError kind={kind} error={run.error} onRetry={() => void run.refetch()} />;
+    return <CardError kind={kind} error={run.error} onRetry={() => void run.refetch()} actions={actions} />;
   }
   if (run.data.rows.length === 0) {
     return <CardEmpty kind={kind} actions={actions} />;

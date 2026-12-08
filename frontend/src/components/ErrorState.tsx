@@ -10,18 +10,6 @@ interface ErrorStateProps {
   onRetry: () => void;
 }
 
-/** The machine code of a failed request, shown beside the Arabic cause so support can trace it. */
-export function ErrorCode({ error }: { error: unknown }) {
-  if (!(error instanceof ApiError) || error.code === null) {
-    return null;
-  }
-  return (
-    <span className="mt-1 block text-label-small text-muted">
-      {t('state.error_code')} <span dir="ltr" className="font-mono">{error.code}</span>
-    </span>
-  );
-}
-
 /** The way out when what was asked for is not there, where a retry would get the same answer. */
 function HomeLink() {
   return (
@@ -49,10 +37,7 @@ export function ErrorState({ error, onRetry }: ErrorStateProps) {
   const message = missing && error.code === 'not_found' ? t('state.not_found') : errorMessage(error);
   return (
     <div role="alert" className="flex flex-col gap-3 py-4">
-      <p className="text-control text-ink-2 text-pretty">
-        {message}
-        <ErrorCode error={error} />
-      </p>
+      <p className="text-control text-ink-2 text-pretty">{message}</p>
       {missing && <HomeLink />}
       {canRetry(error) && (
         <div>

@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react';
+import { Link } from 'react-router';
 
 import { canRetry, errorMessage } from '../../api/errors';
 import type { ChartType } from '../../api/types';
-import { Button } from '../../components/Button';
-import { ErrorCode } from '../../components/ErrorState';
+import { Button, buttonClass } from '../../components/Button';
 import { SkeletonBar } from '../../components/Skeleton';
 import { t } from '../../i18n';
 import { barStyle } from './charts/BarList';
@@ -68,6 +68,18 @@ export function CardSkeleton({ kind, bars }: { kind: ChartType; bars: boolean })
   );
 }
 
+/** For admins, the way to fix the card's query; a KPI cell is too small for it. */
+function OpenInEditor({ kind, actions }: { kind: ChartType; actions: CardActions }) {
+  if (kind === 'kpi' || actions.editTo === undefined) {
+    return null;
+  }
+  return (
+    <Link to={actions.editTo} className={`${buttonClass()} no-underline`}>
+      {t('widget.open_editor')}
+    </Link>
+  );
+}
+
 function StateMessage({ kind, children, actions }: { kind: ChartType; children: ReactNode; actions: ReactNode }) {
   return (
     <div className={stateBox(kind)}>
@@ -83,22 +95,31 @@ export function CardEmpty({ kind, actions }: { kind: ChartType; actions: CardAct
   return (
     <StateMessage
       kind={kind}
-      actions={filtered && <Button onClick={actions.onClearFilters}>{t('filters.clear')}</Button>}
+      actions={
+        filtered ? <Button onClick={actions.onClearFilters}>{t('filters.clear')}</Button> : <OpenInEditor kind={kind} actions={actions} />
+      }
     >
       {filtered ? t('widget.empty_filtered') : t('widget.empty')}
     </StateMessage>
   );
 }
 
-/** The cause in Arabic, the machine code beside it, and a retry. */
-export function CardError({ kind, error, onRetry }: { kind: ChartType; error: unknown; onRetry: () => void }) {
+/**
+ * The cause in one Arabic sentence and a retry. The machine code stays in the
+ * server log (DESIGN.md, The Editor-Only SQL Rule).
+ */
+export function CardError({ kind, error, onRetry, actions }: { kind: ChartType; error: unknown; onRetry: () => void; actions: CardActions }) {
   return (
     <StateMessage
       kind={kind}
-      actions={canRetry(error) && <Button onClick={onRetry}>{t('action.retry')}</Button>}
+      actions={
+        <>
+          {canRetry(error) && <Button onClick={onRetry}>{t('action.retry')}</Button>}
+          <OpenInEditor kind={kind} actions={actions} />
+        </>
+      }
     >
       <span role="alert">{errorMessage(error)}</span>
-      <ErrorCode error={error} />
     </StateMessage>
   );
 }

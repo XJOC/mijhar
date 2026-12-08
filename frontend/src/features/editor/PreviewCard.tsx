@@ -2,7 +2,6 @@ import { useId, type ReactNode } from 'react';
 
 import type { Layout } from '../../api/types';
 import { Button } from '../../components/Button';
-import { ErrorCode } from '../../components/ErrorState';
 import { t } from '../../i18n';
 import { drawsBarList } from '../dashboards/charts/barLayout';
 import { CardRenderFailed, CardSkeleton } from '../dashboards/CardStates';
@@ -55,7 +54,6 @@ function PreviewBody({ form, preview, filtered, onRun }: Omit<PreviewCardProps, 
     return (
       <Message action={<Button onClick={onRun}>{t('editor.rerun')}</Button>}>
         {t('editor.card_failed')}
-        <ErrorCode error={preview.error} />
       </Message>
     );
   }
