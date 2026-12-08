@@ -122,7 +122,7 @@ function AcrossStep({ step, index, funnel }: Omit<StepProps, 'layout'>) {
       <span className="truncate text-control" title={step.name}>
         {step.name}
       </span>
-      <Count step={step} funnel={funnel} />
+      <Count step={step} funnel={funnel} className="self-start" />
       <Track share={step.share} />
       <span dir="ltr" className="self-start font-mono text-figure font-medium">
         {formatShare(step.share)}

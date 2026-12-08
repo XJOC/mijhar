@@ -53,14 +53,26 @@ test('the pointer marks the point under it against the one before, never the fir
 });
 
 test('the tooltip sits after the current point, and before the previous one past 55% of the width', () => {
-  const frame = trendFrame(200, 100);
-  const early = tipPlacement({ x: 40, previousX: 20, high: false }, frame);
-  expect(early).toEqual({ side: 'after', offset: 40 + 14, edge: 'top' });
-  const late = tipPlacement({ x: 180, previousX: 160, high: false }, frame);
-  expect(late).toEqual({ side: 'before', offset: 200 - 160 + 14, edge: 'top' });
+  const frame = trendFrame(600, 100);
+  const early = tipPlacement({ x: 100, previousX: 80, high: false }, frame);
+  expect(early).toEqual({ side: 'after', offset: 100 + 14, edge: 'top' });
+  const late = tipPlacement({ x: 500, previousX: 480, high: false }, frame);
+  expect(late).toEqual({ side: 'before', offset: 600 - 480 + 14, edge: 'top' });
 });
 
 test('the tooltip drops to the bottom of the plot when the pair is in its upper half', () => {
-  const frame = trendFrame(200, 100);
-  expect(tipPlacement({ x: 40, previousX: 20, high: true }, frame).edge).toBe('bottom');
+  const frame = trendFrame(600, 100);
+  expect(tipPlacement({ x: 100, previousX: 80, high: true }, frame).edge).toBe('bottom');
+});
+
+test('when the preferred side has no room for the tooltip the other side is taken', () => {
+  // Past 55% it would go before the previous point, but only 86px lie there.
+  const placed = tipPlacement({ x: 340, previousX: 100, high: false }, trendFrame(600, 100));
+  expect(placed).toEqual({ side: 'after', offset: 340 + 14, edge: 'top' });
+});
+
+test('when neither side has room the tooltip is held inside the plot', () => {
+  const placed = tipPlacement({ x: 254, previousX: 133, high: false }, trendFrame(260, 100));
+  expect(placed.side).toBe('before');
+  expect(placed.offset).toBe(260 - 168);
 });

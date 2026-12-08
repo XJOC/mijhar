@@ -103,11 +103,20 @@ export interface TipPlacement {
 
 const FLIP_AT = 0.55;
 const TIP_GAP = 14;
+// The tooltip's own width (min-w-42 in TrendLine): a side needs this much room.
+const TIP_WIDTH = 168;
 
+/**
+ * Where the tooltip sits: after the current point, or before the previous one
+ * past 55% of the width, never over the pair. A side without room for the
+ * tooltip gives way to the other; when neither has it, it stays inside the plot.
+ */
 export function tipPlacement(pair: { x: number; previousX: number; high: boolean }, frame: TrendFrame): TipPlacement {
   const edge = pair.high ? 'bottom' : 'top';
-  if (pair.x / frame.width > FLIP_AT) {
-    return { side: 'before', offset: frame.width - pair.previousX + TIP_GAP, edge };
-  }
-  return { side: 'after', offset: pair.x + TIP_GAP, edge };
+  const after: TipPlacement = { side: 'after', offset: pair.x + TIP_GAP, edge };
+  const before: TipPlacement = { side: 'before', offset: frame.width - pair.previousX + TIP_GAP, edge };
+  const fits = (placement: TipPlacement) => placement.offset + TIP_WIDTH <= frame.width;
+  const [preferred, other] = pair.x / frame.width > FLIP_AT ? [before, after] : [after, before];
+  const chosen = fits(preferred) || !fits(other) ? preferred : other;
+  return { ...chosen, offset: Math.max(0, Math.min(chosen.offset, frame.width - TIP_WIDTH)) };
 }
