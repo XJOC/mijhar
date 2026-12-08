@@ -229,7 +229,7 @@ components:
 
 Mijhar looks like an instrument panel for numbers. Panels tile the screen edge to edge and are separated by one-pixel seams. There are no floating cards, no drop shadows, and no hero number. The ground is graphite, and each panel sits one lightness step above it. The screen has two working columns: a start-side tree of sections and folders, and a centre board of seamed cells. An admin sees the same clean board as a viewer, and opens a card's editor from the card itself.
 
-**The Editor-Only SQL Rule.** SQL and filter syntax such as `{{city}}` appear only inside the card editor. Dashboards, filters, card states, admin screens, and messages never show them. Machine error codes such as `query_timeout` appear nowhere in the interface, the editor included: each code has its own Arabic sentence, and the code stays in the server log (owner, PROJECT_PLAN 2.12).
+**The Editor-Only SQL Rule.** SQL and filter syntax such as `{{city}}` appear only inside the two editors an admin opens: the card editor, and the dashboard editor's filter settings (each filter's SQL name and hint, and its values query). Dashboards, filter chips, value lists and their states, card states, other admin screens, and messages never show them, not even to an admin. Machine error codes such as `query_timeout` appear nowhere in the interface, the editors included: each code has its own Arabic sentence, and the code stays in the server log (owner, PROJECT_PLAN 2.12).
 
 The page is dense but calm. Text is small (13 to 15px), weights stay between 400 and 600, and colour is spent on meaning: one working accent for selection, links, and the primary series, and syntax-derived state colours (green up, coral down, amber pending). The interface face is Alyamama, with IBM Plex Sans Arabic as its fallback. Figures, SQL, and measurements are set in a monospace face with tabular numerals, so the eye can compare values down a column. Arabic is the native language of the interface. The layout is right-to-left through logical properties, and code, SQL, and chart time axes run left to right inside their own LTR wrappers.
 
@@ -239,7 +239,7 @@ Dark is the default theme. The light theme is its own palette with every value t
 - Graphite ground, panels one step up, one-pixel seams, no shadows.
 - One replaceable working accent; state colours borrowed from syntax highlighting.
 - Alyamama for the interface (IBM Plex Sans Arabic as fallback, sizes scaled by a per-face factor), JetBrains Mono for every figure, SQL line, and measurement.
-- SQL lives in the card editor only; the board reads the same for admins and viewers.
+- SQL lives in the two editors only (the card editor and the filter settings); the board reads the same for admins and viewers.
 - Every card renders four states: skeleton, empty that teaches, error with retry, data.
 
 ## Colors
@@ -378,6 +378,76 @@ Quiet and outlined: a button is a seam-bordered label until it is the one primar
 ### Filter select
 - **Style:** a 36px panel chip with a 6px radius and a 1px seam border. The muted field name comes first and the current value second ("المدينة كل المدن"), followed by a muted chevron at the end. On phones, filters stretch to share a row.
 
+### Filter value list
+A filter whose values come from a query opens a panel of values under its chip. The list is asked for only when a viewer opens the filter, never when the dashboard opens. A filter with a fixed list keeps its checklist or select, and a filter without a list stays a typed field.
+
+- **Chip:** the Filter select chip, unchanged: the muted name, then the value, then a muted chevron. The chip is 36px tall and at most 320px wide, and the value is cut with an ellipsis.
+  - No value: "الكل".
+  - One value: its label.
+  - Two values: both labels joined by "و" ("الرياض والخبر").
+  - Three or more: a count with its Arabic count word ("3 قيم").
+  - A value shows as the link carries it until the list has been opened once, because the labels come with the list. A bare ID shows in mono.
+  - The open chip takes the accent border.
+- **Panel:**
+  - It sits 6px under its chip, aligned to the chip's inline-start edge, and moves inward when it would cross the filter bar's end.
+  - It uses the panel colour with a strong-seam border and a 6px radius, and no shadow.
+  - Its height is at most `min(500px, 100vh − 170px)`, and only the list scrolls.
+  - It is a non-modal dialog. Esc, "إلغاء", or a click outside closes it without applying, and focus returns to the chip. ArrowDown on the chip opens it.
+- **Multiple choice** (560px wide):
+  - *Search:* a 38px field on the ground colour, focused when the panel opens.
+  - *List:* at inline-start. 36px rows, each with a 16px checkbox drawn in the system's colours: a strong-seam box, and when checked, the accent fill with an on-accent check.
+  - *Chosen pane:* 200px at inline-end, behind a seam, on the panel mixed 40% toward the ground. Its heading is "المختارة" with a mono count. Each chosen value is a 32px row with a 26px "إزالة" button. "مسح الاختيار" is a link below the rows. With nothing chosen, the pane says what the cards show.
+  - Ticking a row changes only the panel's draft. The list keeps its order, so rows never jump under the pointer.
+  - *Footer:* the list's size and when it was fetched at start, then "إلغاء" and "تطبيق" at end. "تطبيق" is primary and enabled only when the draft differs from the applied values. While the draft differs, a line under the chosen pane's heading counts the changes ("تغييران لم يُطبّقا"), on desktop and phone alike.
+- **Single choice** (360px): the same search and list without checkboxes.
+  - The first row is "الكل".
+  - The checked row takes the accent wash and an accent-text check at its inline-end, as the period presets do.
+  - A pick applies at once and closes the panel, as a period preset does.
+- **Short list** (8 values or fewer): no search field, 260px wide for a single choice. The checked row takes the keyboard when the panel opens.
+- **Search:**
+  - The search uses the folding of ⌘K search: tashkeel and tatweel are dropped, the hamza forms of alef become ا, ة becomes ه, and ى becomes ي. A leading "ال" on a query word longer than 3 letters is ignored.
+  - Matches rank name start first, then word start, then anywhere, in the list's order inside each rank. Every word of the query must match.
+  - Matched letters are ink at 600. Weight marks a match, not colour.
+  - No match: "لا قيمة باسم «…»." and a line that says how matching works.
+- **Keyboard:**
+  - The search field is a combobox over a listbox (`aria-multiselectable` for multiple choice), with `aria-activedescendant`. A short list has no search, so its listbox takes the keyboard itself.
+  - No row is active until the person types or presses an arrow. Typing makes the first match active.
+  - Enter toggles the active row (multiple) or picks it (single). It never submits the filter bar.
+  - The active row takes the raised panel and the inset 1px accent ring.
+- **Long lists:**
+  - The list holds at most 1,000 values: the server stops reading at 1,000 rows or 256 KB.
+  - The panel draws at most the first 100 rows of the current search. A muted line under them says "تظهر أول 100 من 1,000. اكتب جزءاً من الاسم لتصل إلى البقية.".
+  - While a search is typed, the footer counts the matches before the size ("2 من 38 قيمة").
+  - When the query returned more than 1,000 values, the footer says "أول 1,000 قيمة". A search with no match among them adds "في أول 1,000 قيمة".
+  - A **one-column** list cut at 1,000 then offers "استعمال «…» كما كتبته", which applies the typed text as the value, because a one-column list sends what it shows. Enter does the same when nothing matches.
+  - A **two-column** list cut at 1,000 never offers it: the typed name is not the ID the cards expect. Its no-match note says the search cannot reach past the cut and asks the viewer to have the dashboard's admin narrow the source.
+- **Value and label:**
+  - The browser reads the reply of the values route, which has the shape of a card run: the first column is the value and the second, when there is one, is the label. It drops NULL values, repeats (the first row wins) and blank values.
+  - A one-column result shows each value and sends it as it is.
+  - A two-column result sends the first column and shows the second (the city ID and its name).
+  - A result with any other number of columns shows one Arabic sentence that says what the query must return, in the list and in the editor's preview.
+  - The link and the cards carry the sent value, so a shared link survives a renamed city.
+  - The chosen values keep the list's order, so the link does not depend on click order.
+- **Freshness:** the footer reads the list's size, then when the browser fetched it ("38 قيمة، جُلبت 09:10:00"), with the time in LTR mono. There is no refresh button: the list comes from the same cache as the cards, so a viewer sees a fresh one on the next open after it lapses.
+- **States** of the list itself. These are separate from the cards' states.
+  - *Loading:* six skeleton rows (with skeleton boxes for multiple choice). The search field is disabled and reads "جارٍ تحميل القائمة".
+  - *Empty:* "قائمة «المدينة» فارغة الآن." with one line on what the cards show. An admin also gets "فتح إعداد الفلتر". A viewer reads that the cards show all values, and that the dashboard's admin can check the source.
+  - *Error:* "تعذّر تحميل قائمة «المدينة»." with the cause in one Arabic sentence and "إعادة المحاولة" when a retry can help. An admin also gets "فتح إعداد الفلتر". There is no machine code and no SQL. The cards keep running with the applied values.
+  - *A value in the link that the list no longer has:*
+    - The cards still run with it, so the link shows what its sender saw.
+    - Once the list has been opened, the chip adds a warn triangle with an Arabic label.
+    - A line under the filter bar names the value in mono and says it is no longer in the list, with "إزالتها من الفلتر".
+    - In the chosen pane, the value shows as it is, with "ليست في القائمة الآن" in warn under it.
+    - The warn colour is always paired with the triangle or the words (the Syntax State Rule).
+    - A list cut at 1,000 does not raise this state: the value may sit past the cut.
+- **Applying:** applying a list updates the link and runs again every card that uses the filter. Each card shows its skeleton meanwhile. A list filter applies from its own panel, together with any typed value waiting in the bar. The bar's "تطبيق" stays for the other filters and is absent when every filter is a list.
+- **Phone (760px and below):**
+  - The chips share rows two by two.
+  - The panel is a bottom sheet 86vh tall over the scrim, with a grab handle, a 16px title row with a 40px close button, and a 44px search field.
+  - Rows are 48px.
+  - The chosen pane becomes a wrap of outlined tokens above the footer, with the pending-change line above the tokens.
+  - The footer wraps: the size and time first, then "إلغاء" and a full-width "تطبيق", 44px tall.
+
 ### Cards / Containers (board cells)
 - **Corner Style:** none inside the board; the board has a 6px outer radius.
 - **Background:** panel; hover mixes 30% of the raised panel into it.
@@ -404,7 +474,7 @@ Each horizontal bar row has a 56px label column, a 16px accent bar, and the valu
 - **Rows:** 14px text with 10px by 14px padding and grid-colour rules. Hover fills with the raised panel. Numeric columns are mono and end-aligned, and IDs and times are muted mono. Date-times show as MySQL prints them, with a space between date and time instead of ISO's "T"; CSV keeps the value as returned. A foreign-key value is a link that underlines on hover. Status is a 7px dot plus a word.
 
 ### SQL block
-Only the card editor shows it. The SQL block uses the graphite ground inside a 6px seam-bordered frame. It is always LTR, 13px mono with 1.75 line height, has muted line numbers in a 30px gutter, and scrolls horizontally instead of wrapping. It uses the syntax token set.
+Only the card editor and the dashboard editor's filter source show it. The SQL block uses the graphite ground inside a 6px seam-bordered frame. It is always LTR, 13px mono with 1.75 line height, has muted line numbers in a 30px gutter, and scrolls horizontally instead of wrapping. It uses the syntax token set.
 
 ### Navigation
 - **Top bar:** 48px tall on the ground with a seam bottom rule. It carries the brand mark (a magnifier with an accent pupil) and the wordmark, the project switcher (a 22px monogram tile in an accent wash), a centred search trigger (a panel field showing a ⌘K hint), "جديد", and the avatar.
@@ -440,6 +510,26 @@ The owner approved this screen in `docs/design/editor-comp.html`. It is a workbe
   3. the SQL, folded behind "عرض الاستعلام" or "إخفاء الاستعلام" with its line count
 
   Cancel, Save, and the note sit in a sticky bottom bar. The size line adds how the card renders on the phone.
+
+### Filter values source (dashboard editor)
+Each filter of the dashboard editor's filter list carries a source for the values the viewer picks from. The filter's own fields come first: "العنوان الظاهر للمشاهد", "الاسم في SQL" (mono, LTR, with the hint "تكتبه البطاقات `{{city}}`"), "نوع القيمة" and "يقبل أكثر من قيمة".
+- **The source group:** a segmented control with "يكتبها المشاهد", "قائمة ثابتة", and "من استعلام", and one line under it on what each source means. A filter sends only the source it shows: the fixed values or the query, never both. Switching source keeps what the other sources held until the filter is saved.
+  - *Typed by the viewer:* nothing more to set.
+  - *Fixed list:* the textarea, one value per line.
+  - *Query:*
+    - "المشروع" is a select, with the note that the query runs on that project's database, limits, and timeout. A new query starts on the dashboard's project.
+    - Then comes the SQL block (132px, resizable, 170px on phones, syntax colours), under a run bar: the last preview time and value count, then "معاينة القيم".
+    - The hint under the block states the column rule. It also says the query cannot use dashboard filters such as `{{region}}`.
+    - A failed preview shows the cause in coral under the SQL's preview and says that saving is still allowed, because viewers will see the list's error.
+    - Saving with an empty query, or with no project, stops before sending and says why under the block.
+- **Preview:** it runs the unsaved SQL through the card editor's preview route, with the project's limits, and never uses the cache. It keeps the first 1,000 values.
+  - It first says which column is sent and which is shown, with each column name in LTR mono.
+  - It then has two tabs: "كما يراها المشاهد" draws the chip and the first rows of the panel inert, with the panel's own rows and footer, and "القيم" shows a table with the columns "يُرسل إلى البطاقات" and "يظهر للمشاهد" (the first 8 rows, then a count of the rest).
+  - A result over 1,000 values adds a bordered note: the list keeps the first 1,000 in the query's order, and the admin can narrow the query or switch to a typed field.
+  - A result that is not one or two columns shows the same Arabic sentence the viewer would get, and no list.
+  - While the SQL is newer than the last preview, the run-bar time turns warn ("آخر معاينة 09:14، قبل آخر تعديل") and the preview dims to 50%.
+- **Phone:** the source control stacks its label over the tray, and the form and the preview stay in one column.
+- **Not built from the reference comp:** `docs/design/filter-values-comp.html` draws these settings as a workbench with a 300px filter list and a 420px preview column, and keeps one primary button at a time. The shipped screen keeps the existing filter list, with the source setting inside each filter's row, and "حفظ الفلاتر" stays its one primary button.
 
 ### Not built in v1
 The reference comp shows these, but v1 does not build them (owner, PROJECT_PLAN 2.9):
