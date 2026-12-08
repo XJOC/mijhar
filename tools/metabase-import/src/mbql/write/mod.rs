@@ -90,14 +90,18 @@ fn translate_query(
     let mut variables = Vec::new();
     for (index, stage) in query.stages.iter().enumerate() {
         let base = match (&stage.source, previous.take()) {
-            (Source::Table(id), None) => Base::Table {
-                id: *id,
-                name: ctx
+            (Source::Table(id), None) => {
+                let name = ctx
                     .catalog
                     .table(*id)
                     .ok_or(Refusal::UnknownTable(*id))?
-                    .to_owned(),
-            },
+                    .to_owned();
+                Base::Table {
+                    id: *id,
+                    alias: name.clone(),
+                    name,
+                }
+            }
             (Source::Card(id), None) => card_base(ctx, *id, database, level)?,
             (Source::Previous, Some(before)) => Base::Inline {
                 sql: before.sql,
@@ -239,10 +243,52 @@ mod tests {
     }
 
     #[test]
+    fn a_join_alias_equal_to_the_base_table_gives_the_base_table_another_alias() {
+        let stage = json!({"source-table": 10, "aggregation": [count()],
+            "joins": [join("Orders", 10, fld(1), joined(1, "Orders"), "left-join")],
+            "breakout": [joined(2, "Orders")]});
+        let expected = "SELECT `Orders`.`total` AS `total`, COUNT(*) AS `count`\n\
+            FROM `orders` AS `orders (base)`\n\
+            LEFT JOIN `orders` AS `Orders` ON `orders (base)`.`id` = `Orders`.`id`\n\
+            GROUP BY `Orders`.`total`\nORDER BY `Orders`.`total`";
+        assert_eq!(sql(stage), expected);
+        let twice = json!({"source-table": 10, "aggregation": [count()], "joins": [
+            join("Orders", 10, fld(1), joined(1, "Orders"), "left-join"),
+            join("Orders", 10, fld(1), joined(1, "Orders"), "left-join")]});
+        assert!(matches!(run(vec![twice]), Err(Refusal::Cannot(_))));
+    }
+
+    #[test]
+    fn a_text_constant_on_either_side_of_a_join_condition_is_written_as_text() {
+        let text = |value: &str| {
+            json!(["value", {"lib/uuid": "v", "base-type": "type/Text",
+            "effective-type": "type/Text"}, value])
+        };
+        let stage = |left: Value, right: Value| {
+            json!({"source-table": 10, "aggregation": [count()],
+                "joins": [join("C", 11, left, right, "inner-join")]})
+        };
+        let on = |text: String| {
+            format!(
+                "SELECT COUNT(*) AS `count`\nFROM `orders`\n\
+                 INNER JOIN `customers` AS `C` ON {text}"
+            )
+        };
+        assert_eq!(
+            sql(stage(text("it's"), joined(22, "C"))),
+            on("'it''s' = `C`.`region`".to_owned())
+        );
+        assert_eq!(
+            sql(stage(joined(22, "C"), text("gold"))),
+            on("`C`.`region` = 'gold'".to_owned())
+        );
+        let numeric = json!(["value", {"base-type": "type/Integer"}, 3]);
+        assert!(run(vec![stage(numeric, joined(22, "C"))]).is_err());
+        assert!(run(vec![stage(text("a"), text("b"))]).is_err());
+    }
+
+    #[test]
     fn join_names_that_clash_or_do_not_exist_are_refused() {
-        let same_as_table = json!({"source-table": 10, "aggregation": [count()],
-            "joins": [join("Orders", 11, fld(8), joined(20, "Orders"), "left-join")]});
-        assert!(matches!(run(vec![same_as_table]), Err(Refusal::Cannot(_))));
         let twice = json!({"source-table": 10, "aggregation": [count()], "joins": [
             join("C", 11, fld(8), joined(20, "C"), "left-join"),
             join("C", 11, fld(8), joined(20, "C"), "left-join")]});

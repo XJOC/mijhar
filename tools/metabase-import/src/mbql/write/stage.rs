@@ -14,9 +14,10 @@ use crate::mbql::refusal::Refusal;
 pub(super) fn build(
     catalog: &Catalog,
     stage: &Stage,
-    base: Base,
+    mut base: Base,
     params: &[&Param],
 ) -> Result<Translated, Refusal> {
+    avoid_join_aliases(&mut base, &stage.joins);
     let from = from_clause(&base)?;
     let mut scope = Scope {
         catalog,
@@ -118,9 +119,32 @@ fn select_line(columns: &[Column]) -> Result<String, Refusal> {
     Ok(format!("SELECT {}", lines.join(", ")))
 }
 
+/// A join may be named like the table the stage reads (a table joined to
+/// itself). The base table then gets an alias no join uses, and every column
+/// of it is written through that alias.
+fn avoid_join_aliases(base: &mut Base, joins: &[Join]) {
+    let Base::Table { name, alias, .. } = base else {
+        return;
+    };
+    if !joins.iter().any(|j| j.alias.eq_ignore_ascii_case(name)) {
+        return;
+    }
+    let mut candidate = format!("{name} (base)");
+    while joins
+        .iter()
+        .any(|j| j.alias.eq_ignore_ascii_case(&candidate))
+    {
+        candidate.push('_');
+    }
+    *alias = candidate;
+}
+
 fn from_clause(base: &Base) -> Result<String, Refusal> {
     match base {
-        Base::Table { name, .. } => Ok(format!("FROM {}", quote(name)?)),
+        Base::Table { name, alias, .. } if name == alias => Ok(format!("FROM {}", quote(name)?)),
+        Base::Table { name, alias, .. } => {
+            Ok(format!("FROM {} AS {}", quote(name)?, quote(alias)?))
+        }
         Base::Inline { sql, alias, .. } => Ok(format!("FROM (\n{sql}\n) AS {}", quote(alias)?)),
     }
 }
@@ -152,15 +176,13 @@ fn join_line(scope: &mut Scope<'_>, join: &Join, index: usize) -> Result<String,
         .iter()
         .take(index)
         .any(|j| j.alias == join.alias);
-    let is_base =
-        matches!(&scope.base, Base::Table { name, .. } if name.eq_ignore_ascii_case(&join.alias));
-    if taken || is_base {
+    if taken {
         return Err(Refusal::Cannot("a join alias that repeats another name"));
     }
     let seen = scope.implicit.len();
     let mut on = Vec::with_capacity(join.conditions.len());
     for (left, right) in &join.conditions {
-        let (left, right) = (scope.field(left)?, scope.field(right)?);
+        let (left, right) = (scope.expr(left)?, scope.expr(right)?);
         on.push(format!("{} = {}", left.text, right.text));
     }
     if on.is_empty() {

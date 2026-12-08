@@ -13,8 +13,8 @@ use self::expr::{field, operand};
 use self::filter::filter;
 pub(crate) use self::target::mapping;
 use super::ast::{
-    AggKind, Aggregation, Join, JoinFields, NamedExpr, Order, OrderTarget, Query, Source, Stage,
-    Strategy,
+    AggKind, Aggregation, Expr, Join, JoinFields, Literal, NamedExpr, Order, OrderTarget, Query,
+    Source, Stage, Strategy,
 };
 use super::refusal::Refusal;
 
@@ -263,15 +263,29 @@ fn joined_table(stages: Option<&Value>) -> Result<i64, Refusal> {
         .ok_or_else(|| Refusal::shape("joins", "a source-table"))
 }
 
-fn condition(value: &Value) -> Result<(super::ast::FieldRef, super::ast::FieldRef), Refusal> {
+fn condition(value: &Value) -> Result<(Expr, Expr), Refusal> {
     let c = Clause::parse(value)?;
     if c.name != "=" {
         return Err(Refusal::Unsupported(format!("join condition {}", c.name)));
     }
     c.allow(&[])?;
     match c.args {
-        [left, right] => Ok((field(left)?, field(right)?)),
+        [left, right] => {
+            let (left, right) = (condition_side(left)?, condition_side(right)?);
+            match (&left, &right) {
+                (Expr::Value(_), Expr::Value(_)) => Err(c.shape("a column on one side")),
+                _ => Ok((left, right)),
+            }
+        }
         _ => Err(c.shape("two columns")),
+    }
+}
+
+/// A column, or a text constant to compare it with.
+fn condition_side(value: &Value) -> Result<Expr, Refusal> {
+    match operand(value)? {
+        side @ (Expr::Field(_) | Expr::Value(Literal::Text(_))) => Ok(side),
+        _ => Err(Refusal::shape("join condition", "a column or a text")),
     }
 }
 
@@ -707,7 +721,9 @@ mod tests {
         );
         assert_eq!(j.fields, JoinFields::All);
         assert_eq!(j.conditions.len(), 1);
-        assert_eq!(j.conditions[0].1.join_alias.as_deref(), Some("Products"));
+        assert!(
+            matches!(&j.conditions[0].1, Expr::Field(f) if f.join_alias.as_deref() == Some("Products"))
+        );
         let inner = join(json!({"strategy": "inner-join", "fields": "none"})).unwrap();
         assert_eq!(inner.stages[0].joins[0].strategy, Strategy::Inner);
         assert_eq!(inner.stages[0].joins[0].fields, JoinFields::None);

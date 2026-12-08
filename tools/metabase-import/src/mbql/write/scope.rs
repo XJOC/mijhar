@@ -21,6 +21,9 @@ pub(super) enum Base {
     Table {
         id: i64,
         name: String,
+        /// What the stage's columns are qualified with: `name`, unless a
+        /// join already uses it.
+        alias: String,
     },
     /// A query in parentheses under `alias`. `columns` is `None` when the
     /// query is a SQL question, whose columns the export does not list.
@@ -125,7 +128,7 @@ impl Scope<'_> {
 
     pub(super) fn on_base(&self, info: &FieldInfo) -> Result<String, Refusal> {
         match (&self.base, info.table) {
-            (Base::Table { id, name }, Some(table)) if *id == table => quote(name),
+            (Base::Table { id, alias, .. }, Some(table)) if *id == table => quote(alias),
             _ => Err(Refusal::Cannot("a column of another table, without a join")),
         }
     }

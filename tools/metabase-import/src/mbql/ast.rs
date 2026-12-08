@@ -33,8 +33,9 @@ pub(crate) struct Join {
     pub(crate) alias: String,
     pub(crate) strategy: Strategy,
     pub(crate) table: i64,
-    /// Pairs of columns the join compares with `=`.
-    pub(crate) conditions: Vec<(FieldRef, FieldRef)>,
+    /// Pairs the join compares with `=`: a column or a text constant each,
+    /// never two constants.
+    pub(crate) conditions: Vec<(Expr, Expr)>,
     pub(crate) fields: JoinFields,
 }
 

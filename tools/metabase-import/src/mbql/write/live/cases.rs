@@ -217,6 +217,23 @@ pub(super) fn joins() -> Vec<Case> {
             json!([["paid", "10"]]),
         ),
         case(
+            "a join on a column and a text constant",
+            json!({"source-table": 10, "aggregation": [count()], "joins": [{
+                "alias": "C", "strategy": "inner-join", "fields": "all",
+                "conditions": [
+                    ["=", {}, fld(8), joined(20, "C")],
+                    ["=", {}, ["value", {"base-type": "type/Text"}, "north"], joined(22, "C")]],
+                "stages": [{"lib/type": "mbql.stage/mbql", "source-table": 11}]}]}),
+            json!([[2]]),
+        ),
+        case(
+            "a table joined to itself",
+            json!({"source-table": 10, "aggregation": [count()],
+            "joins": [join("orders", 10, fld(1), joined(1, "orders"), "left-join")],
+            "breakout": [joined(3, "orders")]}),
+            json!([[null, 1], ["open", 1], ["paid", 4], ["void", 1]]),
+        ),
+        case(
             "implicit join",
             json!({"source-table": 10, "aggregation": [count()], "breakout": [name]}),
             json!([[null, 2], ["Ali", 2], ["Omar", 1], ["Sara", 2]]),
