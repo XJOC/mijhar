@@ -1,0 +1,33 @@
+{"id": 1, "name": "Sales", "description": null, "collection_id": 5,
+ "tabs": [{"id": 7, "name": "Overview", "position": 0},
+          {"id": 8, "name": "Details", "position": 1}],
+ "parameters": [
+   {"id": "p1", "name": "Region", "slug": "region", "type": "string/=", "sectionId": "location",
+    "default": ["north"], "values_source_type": "static-list",
+    "values_source_config": {"values": ["north", "south"]}, "values_query_type": "list",
+    "isMultiSelect": false},
+   {"id": "p2", "name": "City", "slug": "city", "type": "string/=", "sectionId": "location",
+    "values_source_type": "card",
+    "values_source_config": {"card_id": 22, "value_field": ["field", 48, null]},
+    "filteringParameters": ["p1"]}],
+ "dashcards": [
+   {"card_id": null, "dashboard_tab_id": 7, "row": 0, "col": 0, "size_x": 24, "size_y": 2,
+    "card": {}, "series": [], "parameter_mappings": [],
+    "visualization_settings": {"text": "## Quarter note-5521", "virtual_card": {"display": "text"}}},
+   {"card_id": null, "dashboard_tab_id": 7, "row": 2, "col": 0, "size_x": 6, "size_y": 1,
+    "card": {},
+    "visualization_settings": {"link": {"url": "https://example.org/report"},
+                               "virtual_card": {"display": "link"}}},
+   {"card_id": 21, "dashboard_tab_id": 8, "row": 0, "col": 0, "size_x": 12, "size_y": 6,
+    "card": {"id": 21, "name": "Revenue by month", "display": "bar"},
+    "series": [{"id": 22}],
+    "parameter_mappings": [
+      {"parameter_id": "p1", "card_id": 21,
+       "target": ["dimension", ["field", 47, {"base-type": "type/Text"}], {"stage-number": 0}]},
+      {"parameter_id": "p1", "card_id": 22, "target": ["dimension", ["field", 47, null]]}],
+    "visualization_settings": {"card.title": "Revenue",
+      "click_behavior": {"type": "link", "linkType": "dashboard", "targetId": 2,
+        "parameterMapping": {"p9": {"id": "p9", "source": {"type": "column", "id": "region", "name": "Region"},
+                                    "target": {"type": "parameter", "id": "p9"}}}},
+      "column_settings": {
+        "[\"name\",\"region\"]": {"click_behavior": {"type": "crossfilter", "parameterMapping": {}}}}}}]}

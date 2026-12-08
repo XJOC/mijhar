@@ -13,12 +13,12 @@ use crate::analysis::Tag;
 
 /// Stands for a key the export lacks. Exports made before `fields.json`
 /// existed have no `widget-type`.
-const MISSING: &str = "(missing)";
+pub(crate) const MISSING: &str = "(missing)";
 
 /// One entry of `fields.json`, as written by `scripts/metabase-export.sh`.
 #[derive(Deserialize)]
 pub(crate) struct Field {
-    id: i64,
+    pub(crate) id: i64,
     base_type: Option<String>,
 }
 

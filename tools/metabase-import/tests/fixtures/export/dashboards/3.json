@@ -2,7 +2,7 @@
  "last-edit-info": {"id": 3, "email": "owner@example.com", "timestamp": "2026-11-30T10:00:00Z"},
  "parameters": [
    {"id": "p10", "name": "Created", "slug": "created", "type": "date/range", "default": "past30days"},
-   {"id": "p11", "name": "Status", "slug": "status", "type": "string/=", "default": ["vip-customer-9431"]},
+   {"id": "p11", "name": "Status", "slug": "status", "type": "string/=", "default": ["paid"]},
    {"id": "p12", "name": "Month", "slug": "month", "type": "date/month-year"},
    {"id": "p13", "name": "Region", "slug": "region", "type": "string/="}],
  "dashcards": [

@@ -50,5 +50,81 @@
   {"id": 13, "name": "mbql5 unknown stage", "dataset_query": {"database": 1,
     "stages": [{"lib/type": "mbql.stage/other"}]}},
   {"id": 14, "name": "mbql5 native stage without sql", "dataset_query": {"database": 1,
-    "stages": [{"lib/type": "mbql.stage/native"}]}}
+    "stages": [{"lib/type": "mbql.stage/native"}]}},
+  {"id": 15, "name": "gui revenue by month", "type": "question", "display": "line",
+   "visualization_settings": {"graph.dimensions": ["created_at", "status"],
+     "graph.metrics": ["count", "sum"], "graph.x_axis.title_text": "Month",
+     "column_settings": {"[\"name\",\"sum\"]": {"number_style": "currency", "currency": "SAR"}},
+     "series_settings": {"sum": {"display": "bar", "axis": "right", "color": "#88BF4D"}}},
+   "dataset_query": {"lib/type": "mbql/query", "database": 1, "stages": [{
+     "lib/type": "mbql.stage/mbql", "source-table": 1,
+     "joins": [
+       {"lib/type": "mbql/join", "alias": "customers", "strategy": "left-join",
+        "stages": [{"lib/type": "mbql.stage/mbql", "source-table": 2}],
+        "conditions": [["=", {}, ["field", {}, 6], ["field", {"join-alias": "customers"}, 9]]]},
+       {"lib/type": "mbql/join", "alias": "regions", "strategy": "inner-join",
+        "stages": [{"lib/type": "mbql.stage/mbql", "source-table": 3}],
+        "conditions": [["=", {}, ["field", {}, 7], ["field", {"join-alias": "regions"}, 10]]]}],
+     "filters": [["and", {}, ["=", {}, ["field", {}, 6], "gold-tier-7710"],
+                  ["time-interval", {}, ["field", {}, 5], -30, "day"]]],
+     "expressions": [["+", {"lib/expression-name": "total with fee"}, ["field", {}, 7], 2]],
+     "aggregation": [["count", {}], ["sum", {}, ["expression", {}, "total with fee"]]],
+     "breakout": [["field", {"temporal-unit": "month"}, 5], ["field", {}, 6]],
+     "order-by": [["desc", {}, ["aggregation", {}, "agg-1"]]],
+     "limit": 100,
+     "fields": [["field", {}, 5]],
+     "lib/stage-metadata": {"lib/type": "metadata/results", "columns": [{"name": "count",
+       "field_ref": ["field", 99, null], "fingerprint": {"global": {"distinct-count": 3}}}]}}]}},
+  {"id": 16, "name": "gui orders by customer city", "type": "question", "display": "bar",
+   "visualization_settings": {"graph.dimensions": ["city"], "graph.metrics": ["count"],
+                              "stackable.stack_type": "stacked"},
+   "dataset_query": {"lib/type": "mbql/query", "database": 1, "stages": [{
+     "lib/type": "mbql.stage/mbql", "source-table": 1, "aggregation": [["count", {}]],
+     "breakout": [["field", {"source-field": 7}, 8]]}]}},
+  {"id": 17, "name": "gui old shape", "type": "question", "display": "scalar",
+   "visualization_settings": {"scalar.comparisons": [{"id": "c1", "type": "previousPeriod"}],
+     "column_settings": {"[\"name\",\"customers\"]": {"suffix": " customers"}}},
+   "dataset_query": {"type": "query", "database": 1, "query": {
+     "source-table": 1,
+     "filter": ["and", ["=", ["field", 6, null], "gold-tier-7710"], [">", ["field", 7, null], 3]],
+     "aggregation": [["aggregation-options", ["distinct", ["field", 5, null]], {"name": "customers"}]],
+     "source-metadata": [{"name": "customers", "field_ref": ["field", 98, null],
+                          "fingerprint": {"global": {"distinct-count": 1}}}]}}},
+  {"id": 18, "name": "gui on a question", "type": "question", "display": "scalar",
+   "dataset_query": {"lib/type": "mbql/query", "database": 1, "stages": [{
+     "lib/type": "mbql.stage/mbql", "source-card": 9, "aggregation": [["count", {}]]}]}},
+  {"id": 19, "name": "gui on a model", "type": "question", "display": "scalar",
+   "dataset_query": {"type": "query", "database": 1, "query": {
+     "source-table": "card__20",
+     "aggregation": [["sum", ["field", "total", {"base-type": "type/Decimal"}]]]}}},
+  {"id": 20, "name": "orders model", "type": "model", "dataset": true, "display": "table",
+   "dataset_query": {"lib/type": "mbql/query", "database": 1, "stages": [{
+     "lib/type": "mbql.stage/mbql", "source-table": 1, "fields": [["field", {}, 5]]}]}},
+  {"id": 21, "name": "gui two stages", "type": "question", "display": "table",
+   "dataset_query": {"lib/type": "mbql/query", "database": 1, "stages": [
+     {"lib/type": "mbql.stage/mbql", "source-table": 1, "aggregation": [["count", {}]],
+      "breakout": [["field", {}, 6]]},
+     {"lib/type": "mbql.stage/mbql",
+      "filters": [[">", {}, ["field", {"base-type": "type/Integer"}, "count"], 10]]}]}},
+  {"id": 22, "name": "gui binned", "type": "question", "display": "bar",
+   "dataset_query": {"lib/type": "mbql/query", "database": 1, "stages": [{
+     "lib/type": "mbql.stage/mbql", "source-table": 1, "aggregation": [["count", {}]],
+     "breakout": [["field", {"binning": {"strategy": "num-bins", "num-bins": 10}}, 7]]}]}},
+  {"id": 23, "name": "gui segment", "type": "question", "display": "scalar",
+   "dataset_query": {"lib/type": "mbql/query", "database": 1, "stages": [{
+     "lib/type": "mbql.stage/mbql", "source-table": 1, "filters": [["segment", {}, 3]],
+     "aggregation": [["count", {}]]}]}},
+  {"id": 24, "name": "gui metric", "type": "question", "display": "line",
+   "visualization_settings": {"graph.dimensions": ["created_at"], "graph.metrics": ["metric"],
+                              "graph.show_goal": true, "graph.goal_value": 100},
+   "dataset_query": {"lib/type": "mbql/query", "database": 1, "stages": [{
+     "lib/type": "mbql.stage/mbql", "source-table": 1, "aggregation": [["metric", {}, 30]],
+     "breakout": [["field", {"temporal-unit": "month"}, 5]]}]}},
+  {"id": 25, "name": "gui by quarter", "type": "question", "display": "bar",
+   "dataset_query": {"lib/type": "mbql/query", "database": 1, "stages": [{
+     "lib/type": "mbql.stage/mbql", "source-table": 1, "aggregation": [["avg", {}, ["field", {}, 7]]],
+     "breakout": [["field", {"temporal-unit": "quarter"}, 5]]}]}},
+  {"id": 26, "name": "gui with a page", "type": "question", "display": "table",
+   "dataset_query": {"lib/type": "mbql/query", "database": 1, "stages": [{
+     "lib/type": "mbql.stage/mbql", "source-table": 1, "page": {"page": 1, "items": 10}}]}}
 ]

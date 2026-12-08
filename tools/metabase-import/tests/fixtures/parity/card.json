@@ -1,0 +1,48 @@
+[
+  {"id": 21, "name": "Revenue by month", "type": "question", "display": "bar",
+   "database_id": 2, "collection_id": 5, "collection": {"id": 5, "name": "Sales"},
+   "creator": {"id": 3, "email": "owner@example.com"},
+   "result_metadata": [{"name": "sum", "fingerprint": {"type": {"type/Number": {"min": 1, "max": 9}}}}],
+   "visualization_settings": {
+     "graph.dimensions": ["created_at"], "graph.metrics": ["sum"],
+     "stackable.stack_type": "stacked", "graph.show_goal": true, "graph.goal_value": 5000,
+     "funnel.dimension": "stage", "funnel.metric": "count", "funnel.type": "funnel",
+     "gauge.segments": [{"min": 0, "max": 50, "color": "#ED6E6E", "label": "low"}],
+     "progress.goal": 1000,
+     "scalar.comparisons": [{"id": "c1", "type": "previousPeriod"}],
+     "scalar.switch_positive_negative": true,
+     "column_settings": {"[\"name\",\"sum\"]": {"number_style": "currency", "currency": "SAR"},
+                         "[\"name\",\"created_at\"]": {"date_style": "MMMM D, YYYY"}},
+     "series_settings": {"sum": {"display": "line", "axis": "right", "color": "#509EE3", "title": "Total"}},
+     "graph.x_axis.title_text": "Month"},
+   "dataset_query": {"lib/type": "mbql/query", "database": 2, "stages": [{
+     "lib/type": "mbql.stage/mbql", "source-table": 10,
+     "joins": [{"lib/type": "mbql/join", "alias": "Products", "strategy": "left-join", "fields": "all",
+       "stages": [{"lib/type": "mbql.stage/mbql", "source-table": 11}],
+       "conditions": [["=", {"lib/uuid": "j1"}, ["field", {"lib/uuid": "j2"}, 40],
+                       ["field", {"lib/uuid": "j3", "join-alias": "Products"}, 41]]]}],
+     "filters": [["=", {"lib/uuid": "f1"}, ["field", {"lib/uuid": "f2"}, 42], "gold-tier-7710"]],
+     "aggregation": [["sum", {"lib/uuid": "a1"}, ["field", {"lib/uuid": "a2"}, 43]]],
+     "breakout": [["field", {"lib/uuid": "b1", "temporal-unit": "month"}, 44],
+                  ["field", {"lib/uuid": "b2", "source-field": 40}, 45]],
+     "lib/stage-metadata": {"lib/type": "metadata/results", "columns": [{"name": "sum",
+       "fingerprint": {"type": {"type/Number": {"min": 1, "max": 9}}}}]}}]}},
+  {"id": 22, "name": "Big orders", "type": "question", "display": "table",
+   "database_id": 2, "collection_id": 5,
+   "last-edit-info": {"id": 3, "email": "owner@example.com", "timestamp": "2026-11-30T10:00:00Z"},
+   "visualization_settings": {"table.pivot": false},
+   "dataset_query": {"type": "query", "database": 2, "query": {
+     "source-table": 10,
+     "joins": [{"source-table": 12, "alias": "People", "strategy": "inner-join",
+                "condition": ["=", ["field", 42, null], ["field", 46, {"join-alias": "People"}]]}],
+     "filter": [">", ["field", 43, null], 100],
+     "source-metadata": [{"name": "total", "fingerprint": {"global": {"distinct-count": 812}}}]}}},
+  {"id": 23, "name": "Big orders by tier", "type": "question", "display": "pie",
+   "database_id": 2, "collection_id": 5,
+   "dataset_query": {"type": "query", "database": 2, "query": {
+     "source-table": "card__22", "aggregation": [["count"]], "breakout": [["field", "TIER", {"base-type": "type/Text"}]]}}},
+  {"id": 24, "name": "Orders model", "type": "model", "dataset": true, "display": "table",
+   "database_id": 2, "collection_id": 5,
+   "dataset_query": {"lib/type": "mbql/query", "database": 2, "stages": [{
+     "lib/type": "mbql.stage/mbql", "source-card": 21}]}}
+]

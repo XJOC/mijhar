@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Saves Metabase cards, dashboards, collections and the fields that Field
-# Filters name to target/metabase-export/ for the phase 1 risk report (`cargo run -p bi-engine --example metabase_risk`)
+# Saves Metabase cards, dashboards, collections, and the fields and tables
+# they name, to target/metabase-export/ for the risk report (`cargo run -p bi-engine --example metabase_risk`)
 # and the import (`cargo run -p metabase-import`), which names folders after
 # the collections. Steps for the owner: docs/deploy/metabase.md.
 #
@@ -52,7 +52,24 @@ save() {
     printf '%s\n' "$body" >"$3"
 }
 
-save card cards "$out/cards.json"
+# Requests each id in $3 under the API path $2 and writes the responses, as
+# one filtered array of kind $1, to $1.json. Each id is requested once, and
+# the responses stream into one jq run. `exit` makes one failed request fail
+# the export instead of leaving an entry out of the file.
+fetch() {
+    local body
+    body=$(for id in $3; do request "$2/$id" || exit 1; done |
+        jq --slurp --arg kind "$1" --from-file "$filter")
+    printf '%s\n' "$body" >"$out/$1.json"
+}
+
+# The card list gives two files: the filtered cards and, per chart type, how
+# many cards carry each chart setting key. jq counts the keys before it drops
+# the settings it does not keep, so only the filtered body reaches the shell.
+cards=$(request card | jq --arg kind card-files --from-file "$filter")
+for part in cards viz-keys; do
+    printf '%s\n' "$cards" | jq --arg part "$part" '.[$part]' >"$out/$part.json"
+done
 save dashboard dashboards "$out/dashboards.json"
 save collection collections "$out/collections.json"
 
@@ -62,13 +79,15 @@ for id in $(jq -r '.[].id' "$out/dashboards.json"); do
     count=$((count + 1))
 done
 
-# Field Filters name their column by field id. Each id is requested once, and
-# the responses stream into one jq run that keeps the allowed keys of each.
-# `exit` makes one failed request fail the export instead of leaving a field
-# out of the file.
-field_ids=$(jq -r --arg kind field-ids --from-file "$filter" "$out/cards.json")
-fields=$(for id in $field_ids; do request "field/$id" || exit 1; done |
-    jq --slurp --arg kind fields --from-file "$filter")
-printf '%s\n' "$fields" >"$out/fields.json"
+# Field Filters, builder questions and the dashboard filters mapped to a
+# builder question name columns by field id, and builder questions name
+# their tables by table id. The ids are assigned before use, so a failed jq
+# run stops the export under `set -e`.
+shopt -s nullglob
+field_ids=$(jq -r --slurp --arg kind field-ids --from-file "$filter" \
+    "$out/cards.json" "$out"/dashboards/*.json)
+table_ids=$(jq -r --arg kind table-ids --from-file "$filter" "$out/cards.json")
+fetch fields field "$field_ids"
+fetch tables table "$table_ids"
 
-echo "saved $(jq length "$out/cards.json") cards, $count dashboards, $(jq length "$out/collections.json") collections and $(jq length "$out/fields.json") fields to $out"
+echo "saved $(jq length "$out/cards.json") cards, $count dashboards, $(jq length "$out/collections.json") collections, $(jq length "$out/fields.json") fields and $(jq length "$out/tables.json") tables to $out"

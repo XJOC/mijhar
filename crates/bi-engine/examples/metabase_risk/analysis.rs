@@ -1,5 +1,6 @@
 //! Measures how many Metabase SQL questions `template.rs` and `sqlparser`
-//! reject. Shared by the `metabase_risk` example and its fixture test.
+//! reject, and hands the rest of the export to the parity sections.
+//! Shared by the `metabase_risk` example and its fixture test.
 
 use std::collections::BTreeMap;
 use std::error::Error;
@@ -13,7 +14,12 @@ use serde_json::Value;
 use sqlparser::dialect::MySqlDialect;
 use sqlparser::parser::Parser;
 
+use crate::boards::Boards;
 use crate::census::{Census, Field, FieldFilters};
+use crate::charts::Charts;
+use crate::dashboards::read_dashboards;
+use crate::gui::{GuiCensus, Known};
+use crate::parity::Parity;
 
 /// The guard will use this code for SQL `sqlparser` cannot read.
 const SQL_UNSUPPORTED: &str = "sql_unsupported";
@@ -21,7 +27,20 @@ const SQL_UNSUPPORTED: &str = "sql_unsupported";
 #[derive(Deserialize)]
 struct Card {
     id: Option<i64>,
-    dataset_query: Option<DatasetQuery>,
+    /// The chart type.
+    display: Option<String>,
+    /// `model` for a model; older Metabase versions set `dataset` instead.
+    #[serde(rename = "type")]
+    kind: Option<String>,
+    dataset: Option<bool>,
+    /// `DatasetQuery` reads the SQL from it, `gui.rs` a builder question.
+    dataset_query: Option<Value>,
+}
+
+impl Card {
+    fn is_model(&self) -> bool {
+        self.kind.as_deref() == Some("model") || self.dataset == Some(true)
+    }
 }
 
 /// Both shapes Metabase has used: the older one keeps the SQL in
@@ -71,33 +90,6 @@ pub(crate) struct Tag {
     pub(crate) dimension: Option<Value>,
 }
 
-#[derive(Deserialize)]
-struct Dashboard {
-    #[serde(default)]
-    parameters: Vec<Parameter>,
-    // Older Metabase versions call the same list `ordered_cards`.
-    #[serde(default, alias = "ordered_cards")]
-    dashcards: Vec<DashCard>,
-}
-
-#[derive(Deserialize)]
-struct Parameter {
-    id: String,
-}
-
-#[derive(Deserialize)]
-struct DashCard {
-    card_id: Option<i64>,
-    #[serde(default)]
-    parameter_mappings: Vec<Mapping>,
-}
-
-#[derive(Deserialize)]
-struct Mapping {
-    parameter_id: String,
-    target: Option<Value>,
-}
-
 #[derive(Debug, Default, PartialEq)]
 pub(crate) struct Report {
     pub(crate) cards: usize,
@@ -112,37 +104,59 @@ pub(crate) struct Report {
     pub(crate) dashboards: usize,
     pub(crate) dashboard_filters: usize,
     pub(crate) mapped_filters: usize,
+    pub(crate) parity: Parity,
 }
 
-/// Reads `cards.json`, `dashboards/*.json` and `fields.json` as written by
-/// `scripts/metabase-export.sh`. Exports made before `fields.json` existed
-/// still work: the report says the file is missing.
+/// Reads the files `scripts/metabase-export.sh` writes. Exports made before
+/// `fields.json`, `tables.json` or `viz-keys.json` existed still work: the
+/// report says which file is missing.
 pub(crate) fn analyze(dir: &Path) -> Result<Report, Box<dyn Error>> {
     let mut report = Report::default();
-    let fields_path = dir.join("fields.json");
-    let fields: Option<Vec<Field>> = if fields_path.exists() {
-        Some(read_json(&fields_path)?)
-    } else {
-        None
-    };
+    let fields: Option<Vec<Field>> = read_optional(&dir.join("fields.json"))?;
+    let field_ids = fields.as_ref().map(|f| f.iter().map(|f| f.id).collect());
     let mut census = Census::new(fields);
     let cards: Vec<Card> = read_json(&dir.join("cards.json"))?;
+    let mut gui = read_optional(&dir.join("tables.json"))?.map(|tables| {
+        GuiCensus::new(Known {
+            fields: field_ids,
+            tables,
+            cards: cards
+                .iter()
+                .filter_map(|c| Some((c.id?, c.is_model())))
+                .collect(),
+        })
+    });
     for card in &cards {
-        count_card(card, &mut report, &mut census);
+        count_card(card, &mut report, &mut census, gui.as_mut())
+            .map_err(|e| format!("cards.json: {e}"))?;
     }
-    for entry in fs::read_dir(dir.join("dashboards"))? {
-        let path = entry?.path();
-        if path.extension().is_some_and(|ext| ext == "json") {
-            count_dashboard(&read_json(&path)?, &mut report, &mut census);
-        }
-    }
+    let viz_keys = read_optional(&dir.join("viz-keys.json"))?;
+    let mut boards = viz_keys.is_some().then(Boards::default);
+    let in_dashboards = read_dashboards(dir, &mut report, &mut census, boards.as_mut())?;
     report.field_filters = census.finish();
+    let parity = &mut report.parity;
+    parity.gui = gui.map(|gui| gui.finish(&in_dashboards));
+    let displays = cards.iter().map(|c| (c.id, c.display.as_deref()));
+    parity.charts = Charts::new(displays, &in_dashboards, viz_keys);
+    parity.boards = boards;
     Ok(report)
 }
 
-fn read_json<T: for<'de> Deserialize<'de>>(path: &Path) -> Result<T, Box<dyn Error>> {
+pub(crate) fn read_json<T: for<'de> Deserialize<'de>>(path: &Path) -> Result<T, Box<dyn Error>> {
     let text = fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
     Ok(serde_json::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?)
+}
+
+/// `None` when the file is absent: exports made by an older script lack
+/// the files added since.
+pub(crate) fn read_optional<T: for<'de> Deserialize<'de>>(
+    path: &Path,
+) -> Result<Option<T>, Box<dyn Error>> {
+    if path.exists() {
+        read_json(path).map(Some)
+    } else {
+        Ok(None)
+    }
 }
 
 fn shape(query: Option<&DatasetQuery>) -> Shape<'_> {
@@ -171,21 +185,31 @@ fn shape(query: Option<&DatasetQuery>) -> Shape<'_> {
     }
 }
 
-fn count_card(card: &Card, report: &mut Report, census: &mut Census) {
+fn count_card(
+    card: &Card,
+    report: &mut Report,
+    census: &mut Census,
+    gui: Option<&mut GuiCensus>,
+) -> Result<(), serde_json::Error> {
     report.cards += 1;
-    let (sql, tags) = match shape(card.dataset_query.as_ref()) {
+    let raw = card.dataset_query.as_ref();
+    let query = raw.map(DatasetQuery::deserialize).transpose()?;
+    let (sql, tags) = match shape(query.as_ref()) {
         Shape::Sql(sql, tags) => (sql, tags),
         Shape::SqlWithStages => {
             report.sql_with_stages += 1;
-            return;
+            return Ok(());
         }
         Shape::Gui => {
             report.gui += 1;
-            return;
+            if let (Some(gui), Some(raw)) = (gui, raw) {
+                gui.add(card.id, raw);
+            }
+            return Ok(());
         }
         Shape::Unrecognized => {
             report.unrecognized += 1;
-            return;
+            return Ok(());
         }
     };
     report.sql += 1;
@@ -193,6 +217,7 @@ fn count_card(card: &Card, report: &mut Report, census: &mut Census) {
     if let Some(code) = rejection(sql, tags) {
         *report.rejected.entry(code).or_default() += 1;
     }
+    Ok(())
 }
 
 /// Runs the question with every supported variable filled, so optional
@@ -228,27 +253,6 @@ fn rejection(sql: &str, tags: &BTreeMap<String, Tag>) -> Option<&'static str> {
     }
 }
 
-fn count_dashboard(dashboard: &Dashboard, report: &mut Report, census: &mut Census) {
-    for card in &dashboard.dashcards {
-        for mapping in &card.parameter_mappings {
-            census.add_mapping(card.card_id, mapping.target.as_ref());
-        }
-    }
-    report.dashboards += 1;
-    report.dashboard_filters += dashboard.parameters.len();
-    report.mapped_filters += dashboard
-        .parameters
-        .iter()
-        .filter(|p| {
-            dashboard
-                .dashcards
-                .iter()
-                .flat_map(|c| &c.parameter_mappings)
-                .any(|m| m.parameter_id == p.id)
-        })
-        .count();
-}
-
 fn percent(part: usize, total: usize) -> f64 {
     if total == 0 {
         0.0
@@ -276,10 +280,11 @@ impl fmt::Display for Report {
         }
         write!(f, "{}", self.field_filters)?;
         writeln!(f, "dashboards: {}", self.dashboards)?;
-        write!(
+        writeln!(
             f,
             "dashboard filters: {} ({} mapped to cards)",
             self.dashboard_filters, self.mapped_filters
-        )
+        )?;
+        write!(f, "{}", self.parity)
     }
 }
