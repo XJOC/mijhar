@@ -10,14 +10,31 @@ export interface RoutePlace {
   projectId: number | null;
 }
 
-function positiveId(raw: string | undefined): number | null {
+const DASHBOARD_ROUTES = ['/dashboards/:id', '/admin/dashboards/:id', '/admin/dashboards/:id/widgets/new'];
+// The card editor's own id is the card's, so the dashboard it was opened from
+// rides in the query. A card may read another project than its dashboard's;
+// the switcher still follows the dashboard, and the editor shows the card's.
+const CARD_EDITOR = '/admin/widgets/:id';
+
+// Parsed as the card editor page parses `?dashboard=`, so both agree on it.
+// A missing value reads as NaN or 0, which the check turns away.
+function positiveId(raw: string | null | undefined): number | null {
   const id = Number(raw);
-  return raw !== undefined && Number.isSafeInteger(id) && id > 0 ? id : null;
+  return Number.isSafeInteger(id) && id > 0 ? id : null;
 }
 
-export function routePlace(pathname: string): RoutePlace {
+function dashboardOf(pathname: string, search: string): number | null {
+  if (matchPath(CARD_EDITOR, pathname) !== null) {
+    return positiveId(new URLSearchParams(search).get('dashboard'));
+  }
+  const match = DASHBOARD_ROUTES.map((pattern) => matchPath(pattern, pathname)).find((item) => item !== null);
+  return positiveId(match?.params.id);
+}
+
+/** The dashboard or project a URL names; an id that is not a positive integer names none. */
+export function routePlace(pathname: string, search: string): RoutePlace {
   return {
-    dashboardId: positiveId(matchPath('/dashboards/:id', pathname)?.params.id),
+    dashboardId: dashboardOf(pathname, search),
     projectId: positiveId(matchPath('/projects/:id/*', pathname)?.params.id),
   };
 }

@@ -7,9 +7,9 @@ import { useWorkspaceTree } from './useWorkspaceTree';
 /** The workspace tree, the project on screen, and a way to pick another one. */
 export function useCurrentProject() {
   const tree = useWorkspaceTree();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const [chosen, setChosen] = useState(readChosenProject);
-  const place = routePlace(pathname);
+  const place = routePlace(pathname, search);
   const project = tree.data === undefined ? null : pickProject(tree.data.projects, place, chosen);
 
   function choose(id: number) {
