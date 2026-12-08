@@ -1,0 +1,298 @@
+//! The rules a card must meet before it is saved, which the admin routes and
+//! the Metabase import both apply through `bi_store::widget_rules`.
+
+use bi_store::json_fields::{Better, Goal, KpiMode, Range, VisualConfig};
+use bi_store::models::ChartType;
+use bi_store::repos::widgets::WidgetInput;
+use bi_store::widget_rules::{content_fits, visual_config_fits};
+
+const CHARTS: [ChartType; 11] = [
+    ChartType::Kpi,
+    ChartType::Line,
+    ChartType::Bar,
+    ChartType::Area,
+    ChartType::Pie,
+    ChartType::Table,
+    ChartType::Hbar,
+    ChartType::Combo,
+    ChartType::Funnel,
+    ChartType::Gauge,
+    ChartType::Progress,
+];
+
+fn strings(items: &[&str]) -> Vec<String> {
+    items.iter().map(|item| (*item).to_owned()).collect()
+}
+
+fn range(min: &str, max: &str, cuts: &[&str]) -> Range {
+    Range {
+        min: min.to_owned(),
+        max: max.to_owned(),
+        cuts: strings(cuts),
+    }
+}
+
+/// The settings a type cannot be saved without, over the axes `day` and
+/// `total, rate`.
+fn required(chart_type: ChartType) -> VisualConfig {
+    let mut config = VisualConfig {
+        x: Some("day".to_owned()),
+        y: strings(&["total", "rate"]),
+        ..Default::default()
+    };
+    match chart_type {
+        ChartType::Progress => {
+            config.goal = Some(Goal::Value {
+                value: "100".to_owned(),
+            })
+        }
+        ChartType::Gauge => config.range = Some(range("0", "100", &["60", "80"])),
+        ChartType::Combo => config.lines = Some(strings(&["rate"])),
+        _ => {}
+    }
+    config
+}
+
+/// Every chart type with `set` applied to its required settings: the types
+/// that accept the setting are exactly `allowed`.
+fn only_in(set: impl Fn(&mut VisualConfig), allowed: &[ChartType]) {
+    for chart_type in CHARTS {
+        let mut config = required(chart_type);
+        set(&mut config);
+        assert_eq!(
+            visual_config_fits(chart_type, &config),
+            allowed.contains(&chart_type),
+            "{chart_type:?}"
+        );
+    }
+}
+
+#[test]
+fn each_setting_is_accepted_in_its_own_types_and_refused_in_the_others() {
+    only_in(|c| c.kpi_mode = Some(KpiMode::Series), &[ChartType::Kpi]);
+    only_in(
+        |c| c.better = Some(Better::Down),
+        &[ChartType::Kpi, ChartType::Progress, ChartType::Gauge],
+    );
+    only_in(|c| c.second_axis = Some(true), &[ChartType::Combo]);
+    only_in(
+        |c| {
+            c.goal = Some(Goal::Column {
+                column: "target".to_owned(),
+            })
+        },
+        &[ChartType::Progress],
+    );
+    only_in(
+        |c| c.range = Some(range("0", "10", &["3", "6"])),
+        &[ChartType::Gauge],
+    );
+    only_in(|c| c.lines = Some(strings(&["total"])), &[ChartType::Combo]);
+}
+
+#[test]
+fn a_type_that_needs_a_setting_is_refused_without_it() {
+    let bare = VisualConfig {
+        x: Some("day".to_owned()),
+        y: strings(&["total", "rate"]),
+        ..Default::default()
+    };
+    for chart_type in CHARTS {
+        let needs = matches!(
+            chart_type,
+            ChartType::Progress | ChartType::Gauge | ChartType::Combo
+        );
+        assert_eq!(
+            visual_config_fits(chart_type, &bare),
+            !needs,
+            "{chart_type:?}"
+        );
+    }
+}
+
+#[test]
+fn a_goal_value_is_a_decimal_above_zero_and_a_column_is_named() {
+    let fits = |goal: Goal| {
+        let config = VisualConfig {
+            goal: Some(goal),
+            ..Default::default()
+        };
+        visual_config_fits(ChartType::Progress, &config)
+    };
+    let value = |text: &str| Goal::Value {
+        value: text.to_owned(),
+    };
+    for good in [
+        "0.5",
+        "500000.25",
+        "0001",
+        "10000000000000000000000000000.000000001",
+    ] {
+        assert!(fits(value(good)), "{good}");
+    }
+    for bad in [
+        "0", "0.00", "-5", "", " 5", "5.", ".5", "1e3", "abc", "5,5", "٥",
+    ] {
+        assert!(!fits(value(bad)), "{bad:?}");
+    }
+    assert!(fits(Goal::Column {
+        column: "monthly_target".to_owned()
+    }));
+    assert!(!fits(Goal::Column {
+        column: "  ".to_owned()
+    }));
+}
+
+#[test]
+fn a_range_has_two_cuts_strictly_inside_its_ends_in_order() {
+    let fits = |range: Range| {
+        let config = VisualConfig {
+            range: Some(range),
+            ..Default::default()
+        };
+        visual_config_fits(ChartType::Gauge, &config)
+    };
+    assert!(fits(range("-50", "50", &["-10", "10"])));
+    assert!(fits(range("9", "10", &["9.5", "9.75"])));
+    assert!(fits(range("0", "1", &["0.30", "0.6"])));
+    let bad = [
+        range("0", "100", &[]),
+        range("0", "100", &["50"]),
+        range("0", "100", &["30", "60", "90"]),
+        range("0", "100", &["0", "50"]),
+        range("0", "100", &["50", "100"]),
+        range("0", "100", &["80", "60"]),
+        range("0", "100", &["60", "60.0"]),
+        range("100", "0", &["60", "80"]),
+        range("0", "100", &["a", "80"]),
+        range("", "100", &["60", "80"]),
+    ];
+    for range in bad {
+        let shown = format!("{range:?}");
+        assert!(!fits(range), "{shown}");
+    }
+}
+
+#[test]
+fn lines_are_some_of_the_y_columns_but_not_all_of_them() {
+    let fits = |y: &[&str], lines: &[&str]| {
+        let config = VisualConfig {
+            y: strings(y),
+            lines: Some(strings(lines)),
+            ..Default::default()
+        };
+        visual_config_fits(ChartType::Combo, &config)
+    };
+    assert!(fits(&["total", "rate"], &["rate"]));
+    assert!(fits(&["total", "rate", "count"], &["count", "rate"]));
+    for (y, lines) in [
+        (&["total", "rate"][..], &[][..]),
+        (&["total", "rate"], &["total", "rate"]),
+        (&["total", "rate"], &["missing"]),
+        (&["total", "rate"], &["rate", "rate"]),
+        (&["total", "rate"], &[" "]),
+    ] {
+        assert!(!fits(y, lines), "{y:?} {lines:?}");
+    }
+}
+
+#[test]
+fn amount_columns_are_named_once_each() {
+    let fits = |money: &[&str]| {
+        let config = VisualConfig {
+            money: strings(money),
+            ..Default::default()
+        };
+        visual_config_fits(ChartType::Bar, &config)
+    };
+    assert!(fits(&[]));
+    assert!(fits(&["total", "tax"]));
+    assert!(!fits(&[" "]));
+    assert!(!fits(&["total", "total"]));
+}
+
+fn card(chart_type: ChartType, body: Option<String>, width: i64, height: i64) -> WidgetInput {
+    let text = chart_type.is_text();
+    WidgetInput {
+        tab_id: None,
+        title: if text {
+            String::new()
+        } else {
+            "Total".to_owned()
+        },
+        chart_type,
+        sql_query: if text {
+            String::new()
+        } else {
+            "SELECT 1".to_owned()
+        },
+        body,
+        visual_config: VisualConfig::default(),
+        position: 0,
+        width,
+        height,
+        project_id: None,
+    }
+}
+
+fn text(body: &str) -> WidgetInput {
+    card(ChartType::Text, Some(body.to_owned()), 2, 2)
+}
+
+fn heading(body: &str) -> WidgetInput {
+    card(ChartType::Heading, Some(body.to_owned()), 4, 1)
+}
+
+#[test]
+fn a_text_card_holds_one_to_five_thousand_characters() {
+    assert!(content_fits(&text("a")));
+    assert!(content_fits(&text(&"ب".repeat(5000))));
+    assert!(!content_fits(&text("")));
+    assert!(!content_fits(&text(&"ب".repeat(5001))));
+}
+
+#[test]
+fn a_heading_is_one_short_line_over_the_whole_grid_and_one_row() {
+    assert!(content_fits(&heading("Sales")));
+    assert!(content_fits(&heading(&"ب".repeat(120))));
+    assert!(!content_fits(&heading(&"ب".repeat(121))));
+    assert!(!content_fits(&heading("two\nlines")));
+    assert!(!content_fits(&heading("")));
+    let mut narrow = heading("Sales");
+    narrow.width = 3;
+    assert!(!content_fits(&narrow));
+    let mut tall = heading("Sales");
+    tall.height = 2;
+    assert!(!content_fits(&tall));
+}
+
+#[test]
+fn a_text_card_carries_nothing_but_its_text_and_a_chart_carries_no_text() {
+    let mut titled = text("a");
+    titled.title = "Title".to_owned();
+    assert!(!content_fits(&titled));
+    let mut with_sql = text("a");
+    with_sql.sql_query = "SELECT 1".to_owned();
+    assert!(!content_fits(&with_sql));
+    let mut with_project = text("a");
+    with_project.project_id = Some(1);
+    assert!(!content_fits(&with_project));
+    let mut with_axes = text("a");
+    with_axes.visual_config.y = strings(&["total"]);
+    assert!(!content_fits(&with_axes));
+    assert!(!content_fits(&card(ChartType::Text, None, 2, 2)));
+
+    assert!(content_fits(&card(ChartType::Bar, None, 2, 2)));
+    assert!(!content_fits(&card(
+        ChartType::Bar,
+        Some("note".to_owned()),
+        2,
+        2
+    )));
+    let mut untitled = card(ChartType::Bar, None, 2, 2);
+    untitled.title = " ".to_owned();
+    assert!(!content_fits(&untitled));
+    let mut no_sql = card(ChartType::Bar, None, 2, 2);
+    no_sql.sql_query = String::new();
+    assert!(!content_fits(&no_sql));
+}
