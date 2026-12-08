@@ -152,7 +152,7 @@
   * `cargo clippy --workspace --all-targets -- -D warnings`
   * `cargo test --workspace`، بلا فشل.
   * `npm run typecheck` و`npm run lint` و`npm run build`، و336 اختبار واجهة نجحت.
-* **`just check` بعد `git merge main`:** (يُكمَل)
+* **`just check` بعد `git merge main`:** نجح كاملاً (exit 0)، بعد `cargo clean -p` للحزم الأربع و`npm ci` في المجلد المشترك. 336 اختبار واجهة نجحت، وكل اختبارات Rust بلا فشل. لم يحدث تعارض في الدمج.
 * **`just mem`:** لم يُشغَّل، لأن المسار لا يمس مسار الاستعلام.
 
 ## الافتراضات
