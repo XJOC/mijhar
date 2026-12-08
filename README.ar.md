@@ -131,13 +131,13 @@
 
 ## البدء السريع
 
+بعد نشر الإصدار، أمر واحد يشغّل مِجهَر (يلزمه ملف إعدادات ومجلد بيانات):
+
 ```sh
-git clone https://github.com/XJOC/mijhar.git
-cd mijhar
-just release        # يبني target/release/mijhar
+docker run -d --name mijhar -p 127.0.0.1:8080:8080 -v mijhar-data:/var/lib/mijhar --env-file mijhar.env ghcr.io/xjoc/mijhar:latest
 ```
 
-ثم اتبع [دليل التثبيت](docs/deploy/install.md) لملف الإعدادات وأول مدير وHTTPS. وللنقل من Metabase: [docs/deploy/metabase.md](docs/deploy/metabase.md).
+[دليل التثبيت](docs/deploy/install.md) (بالإنجليزية) فيه ملف الإعدادات والملف التنفيذي مع systemd والبناء من المصدر وأول مدير وHTTPS. وللنقل من Metabase: [docs/deploy/metabase.md](docs/deploy/metabase.md).
 
 <details>
 <summary><b>للمطورين</b></summary>
