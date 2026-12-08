@@ -4,8 +4,12 @@
 //! Usage: `cargo run -p bi-engine --example metabase_risk -- target/metabase-export`
 
 mod analysis;
+mod boards;
 mod census;
+mod charts;
+mod dashboards;
 mod gui;
+mod markdown;
 mod mbql;
 mod parity;
 mod scope;

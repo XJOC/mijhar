@@ -52,6 +52,10 @@
   {"id": 14, "name": "mbql5 native stage without sql", "dataset_query": {"database": 1,
     "stages": [{"lib/type": "mbql.stage/native"}]}},
   {"id": 15, "name": "gui revenue by month", "type": "question", "display": "line",
+   "visualization_settings": {"graph.dimensions": ["created_at", "status"],
+     "graph.metrics": ["count", "sum"], "graph.x_axis.title_text": "Month",
+     "column_settings": {"[\"name\",\"sum\"]": {"number_style": "currency", "currency": "SAR"}},
+     "series_settings": {"sum": {"display": "bar", "axis": "right", "color": "#88BF4D"}}},
    "dataset_query": {"lib/type": "mbql/query", "database": 1, "stages": [{
      "lib/type": "mbql.stage/mbql", "source-table": 1,
      "joins": [
@@ -72,10 +76,14 @@
      "lib/stage-metadata": {"lib/type": "metadata/results", "columns": [{"name": "count",
        "field_ref": ["field", 99, null], "fingerprint": {"global": {"distinct-count": 3}}}]}}]}},
   {"id": 16, "name": "gui orders by customer city", "type": "question", "display": "bar",
+   "visualization_settings": {"graph.dimensions": ["city"], "graph.metrics": ["count"],
+                              "stackable.stack_type": "stacked"},
    "dataset_query": {"lib/type": "mbql/query", "database": 1, "stages": [{
      "lib/type": "mbql.stage/mbql", "source-table": 1, "aggregation": [["count", {}]],
      "breakout": [["field", {"source-field": 7}, 8]]}]}},
   {"id": 17, "name": "gui old shape", "type": "question", "display": "scalar",
+   "visualization_settings": {"scalar.comparisons": [{"id": "c1", "type": "previousPeriod"}],
+     "column_settings": {"[\"name\",\"customers\"]": {"suffix": " customers"}}},
    "dataset_query": {"type": "query", "database": 1, "query": {
      "source-table": 1,
      "filter": ["and", ["=", ["field", 6, null], "gold-tier-7710"], [">", ["field", 7, null], 3]],
@@ -107,6 +115,8 @@
      "lib/type": "mbql.stage/mbql", "source-table": 1, "filters": [["segment", {}, 3]],
      "aggregation": [["count", {}]]}]}},
   {"id": 24, "name": "gui metric", "type": "question", "display": "line",
+   "visualization_settings": {"graph.dimensions": ["created_at"], "graph.metrics": ["metric"],
+                              "graph.show_goal": true, "graph.goal_value": 100},
    "dataset_query": {"lib/type": "mbql/query", "database": 1, "stages": [{
      "lib/type": "mbql.stage/mbql", "source-table": 1, "aggregation": [["metric", {}, 30]],
      "breakout": [["field", {"temporal-unit": "month"}, 5]]}]}},

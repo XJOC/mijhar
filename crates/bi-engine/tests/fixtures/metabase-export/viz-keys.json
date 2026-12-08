@@ -1,0 +1,15 @@
+{
+  "(missing)": {"cards": 14, "keys": {}, "column_settings": {}, "series_settings": {}},
+  "bar": {"cards": 3,
+          "keys": {"graph.dimensions": 1, "graph.metrics": 1, "stackable.stack_type": 1},
+          "column_settings": {}, "series_settings": {}},
+  "line": {"cards": 2,
+           "keys": {"column_settings": 1, "graph.dimensions": 2, "graph.goal_value": 1,
+                    "graph.metrics": 2, "graph.show_goal": 1, "graph.x_axis.title_text": 1,
+                    "series_settings": 1},
+           "column_settings": {"currency": 1, "number_style": 1},
+           "series_settings": {"axis": 1, "color": 1, "display": 1}},
+  "scalar": {"cards": 4, "keys": {"column_settings": 1, "scalar.comparisons": 1},
+             "column_settings": {"suffix": 1}, "series_settings": {}},
+  "table": {"cards": 3, "keys": {}, "column_settings": {}, "series_settings": {}}
+}

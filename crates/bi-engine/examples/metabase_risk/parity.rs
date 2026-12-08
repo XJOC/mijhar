@@ -4,6 +4,9 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
+use crate::boards::Boards;
+use crate::census::MISSING;
+use crate::charts::Charts;
 use crate::gui::Gui;
 
 /// Printed for a name that does not look like one of Metabase's.
@@ -14,15 +17,21 @@ pub(crate) struct Parity {
     /// Builder questions and the builder scope. `None` for an export made
     /// before `tables.json`, which lacks their definitions.
     pub(crate) gui: Option<Gui>,
+    pub(crate) charts: Charts,
+    /// `None` for an export made before `viz-keys.json`: the same script
+    /// version started keeping tab names, dashboard card settings and
+    /// filter sources.
+    pub(crate) boards: Option<Boards>,
 }
 
-/// A Metabase name as printed: an operator, an option or a chart type.
-/// Anything else, such as a value that reached here by mistake, prints as
-/// `(other)`, so it never reaches the output.
+/// A Metabase name as printed: an operator, an option or a chart type,
+/// or `(missing)`. Anything else, such as a value that reached here by
+/// mistake, prints as `(other)`, so it never reaches the output.
 pub(crate) fn metabase_name(name: &str) -> String {
     let allowed =
         |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || "-_./=!<>+*".contains(c);
-    if !name.is_empty() && name.len() <= 40 && name.chars().all(allowed) {
+    let looks_like_one = !name.is_empty() && name.len() <= 40 && name.chars().all(allowed);
+    if looks_like_one || name == MISSING {
         name.to_owned()
     } else {
         OTHER.to_owned()
@@ -57,8 +66,17 @@ pub(crate) fn write_missing(f: &mut fmt::Formatter<'_>, section: &str, file: &st
 impl fmt::Display for Parity {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match &self.gui {
-            Some(gui) => write!(f, "{gui}"),
-            None => write_missing(f, "gui questions and builder scope", "tables.json"),
+            Some(gui) => write!(f, "{gui}")?,
+            None => write_missing(f, "gui questions and builder scope", "tables.json")?,
+        }
+        write!(f, "{}", self.charts)?;
+        match &self.boards {
+            Some(boards) => write!(f, "{boards}"),
+            None => write_missing(
+                f,
+                "dashboards (tabs, cards, click behaviors, filters)",
+                "viz-keys.json",
+            ),
         }
     }
 }
