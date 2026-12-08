@@ -17,6 +17,7 @@ export interface Language {
  */
 export const LANGUAGES: readonly Language[] = [
   { code: 'ar', name: 'العربية', dir: 'rtl', complete: true },
+  { code: 'en', name: 'English', dir: 'ltr', complete: true },
 ];
 
 /** Used when neither the saved choice nor the browser names a listed language. */

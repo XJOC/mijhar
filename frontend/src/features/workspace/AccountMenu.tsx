@@ -2,6 +2,7 @@ import type { Me } from '../../api/types';
 import { Popover } from '../../components/Popover';
 import { t } from '../../i18n';
 import { LogoutButton } from '../auth/LogoutButton';
+import { LanguageSwitch } from './LanguageSwitch';
 import { initialOf } from './initial';
 
 /** The avatar, opening who is signed in and the way out. */
@@ -22,6 +23,8 @@ export function AccountMenu({ user }: { user: Me }) {
             </span>
           </div>
           <div className="mb-1 border-t border-seam" />
+          <LanguageSwitch />
+          <div className="my-1 border-t border-seam" />
           <LogoutButton />
         </>
       )}
