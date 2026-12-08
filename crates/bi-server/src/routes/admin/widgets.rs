@@ -23,6 +23,14 @@ use crate::state::AppState;
 const WIDTHS: std::ops::RangeInclusive<i64> = 1..=4;
 const HEIGHTS: std::ops::RangeInclusive<i64> = 1..=3;
 
+/// Lengths of a text card's and a heading's `body`, in characters, as the
+/// schema's `CHECK` counts them.
+const TEXT_CHARS: std::ops::RangeInclusive<usize> = 1..=5000;
+const HEADING_CHARS: std::ops::RangeInclusive<usize> = 1..=120;
+/// A heading spans the whole grid and one row.
+const HEADING_WIDTH: i64 = 4;
+const HEADING_HEIGHT: i64 = 1;
+
 #[derive(Debug, Serialize)]
 pub struct WidgetBody {
     id: i64,
@@ -107,11 +115,10 @@ pub struct WidgetUpdate {
 impl WidgetUpdate {
     fn validate(self) -> Result<WidgetInput, AppError> {
         require(
-            not_blank(&self.title)
-                && not_blank(&self.sql_query)
-                && WIDTHS.contains(&self.width)
+            WIDTHS.contains(&self.width)
                 && HEIGHTS.contains(&self.height)
-                && money_is_valid(&self.visual_config.money),
+                && money_is_valid(&self.visual_config.money)
+                && self.content_is_valid(),
         )?;
         Ok(WidgetInput {
             title: self.title,
@@ -125,6 +132,32 @@ impl WidgetUpdate {
             tab_id: self.tab_id,
             body: self.body,
         })
+    }
+
+    /// What the type says the card carries: a chart has a title and SQL and
+    /// no body, a text card or heading has a body and nothing else.
+    fn content_is_valid(&self) -> bool {
+        if !self.chart_type.is_text() {
+            return not_blank(&self.title) && not_blank(&self.sql_query) && self.body.is_none();
+        }
+        let Some(body) = self.body.as_deref() else {
+            return false;
+        };
+        let chars = body.chars().count();
+        let shape_fits = match self.chart_type {
+            ChartType::Heading => {
+                HEADING_CHARS.contains(&chars)
+                    && !body.contains('\n')
+                    && self.width == HEADING_WIDTH
+                    && self.height == HEADING_HEIGHT
+            }
+            _ => TEXT_CHARS.contains(&chars),
+        };
+        shape_fits
+            && self.title.is_empty()
+            && self.sql_query.is_empty()
+            && self.project_id.is_none()
+            && self.visual_config == VisualConfig::default()
     }
 }
 

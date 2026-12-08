@@ -171,6 +171,13 @@ pub enum ChartType {
     Heading,
 }
 
+impl ChartType {
+    /// A card that carries its own `body` and never runs a query.
+    pub fn is_text(self) -> bool {
+        matches!(self, Self::Text | Self::Heading)
+    }
+}
+
 /// A tab of a dashboard. Which tab holds a widget is `Widget::tab_id`.
 #[derive(Debug, Clone, PartialEq, Eq, FromRow)]
 pub struct Tab {

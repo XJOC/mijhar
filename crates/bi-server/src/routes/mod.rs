@@ -14,6 +14,8 @@ mod tab_delete_tests;
 #[cfg(test)]
 mod tab_tests;
 #[cfg(test)]
+mod text_card_tests;
+#[cfg(test)]
 mod widget_project_tests;
 
 use axum::Router;
