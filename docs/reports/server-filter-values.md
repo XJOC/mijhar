@@ -2,6 +2,9 @@
 
 الشريحتان اكتملتا، وكل خطوة في commit. الفلتر يقبل `values_query`، ومسار `GET /dashboards/:id/filters/:name/values` يشغّل الاستعلام بمسار تشغيل البطاقة نفسه: الصلاحية من `rbac`، والتنفيذ من `query::run_logged`، والكاش هو كاش النتائج، والسجل هو `query_logs`. لا مسار تنفيذ ثانٍ، ولا كاش ثانٍ، ولا قراءة للصفوف في الخادم. لم أغيّر العقد، ولم أضف رمز خطأ ولا مكتبة.
 
+## الدمج
+`main` تقدّم أثناء العمل (دمج `store-tabs`). `git merge main` اصطدم في `routes/dashboards.rs` وحده: سطر `dashboard: DashboardBody::new(dashboard, show_sql)` من عندي وسطر `tabs: ...` من عندهم، وأبقيتُ السطرين. commit الدمج `389cb7c`.
+
 ## الـcommits
 | commit | الوصف |
 |---|---|
@@ -68,9 +71,9 @@
 ## نتيجة الفحوص
 | الفحص | النتيجة |
 |---|---|
-| `just check` (يشمل `check-rules` و`cargo fmt --check` و`cargo clippy --workspace --all-targets -D warnings` و`cargo test --workspace` و`typecheck` و`lint` و`vitest` و`build`) | نجح (exit 0): 208 اختباراً في `bi-server`، و336 في `vitest`. شُغّل على الكود نفسه الذي يُدمج؛ `git merge main` رد `Already up to date` لأن `main` لم يتحرك |
-| `cargo clippy -p bi-server --all-targets --features live-db -D warnings` | نجح |
-| `just test-db` (`COMPOSE_PROJECT_NAME=mijhar-test-filter-values MYSQL_PORT=33371 MARIADB_PORT=33372`) | نجح على MySQL 8.4 وMariaDB 11.4: 226 اختباراً في `bi-server` لكل منهما، منها الأربعة الحية الجديدة. الحاويتان حُذفتا بالسكربت |
+| `just check` (يشمل `check-rules` و`cargo fmt --check` و`cargo clippy --workspace --all-targets -D warnings` و`cargo test --workspace` و`typecheck` و`lint` و`vitest` و`build`) | نجح (exit 0) مرتين: قبل دمج `main` (208 اختباراً في `bi-server`)، وبعده (244 في `bi-server`، و336 في `vitest`) |
+| `cargo clippy -p bi-server --all-targets --features live-db -D warnings` | نجح (قبل الدمج) |
+| `just test-db` (`COMPOSE_PROJECT_NAME=mijhar-test-filter-values MYSQL_PORT=33371 MARIADB_PORT=33372`) | نجح على MySQL 8.4 وMariaDB 11.4 بعد الدمج: 262 اختباراً في `bi-server` لكل منهما (226 قبله)، منها الأربعة الحية الجديدة. حاويتاي حُذفتا بالسكربت |
 | `just mem` | نجح، انظر أدناه |
 
 ## الذاكرة (`just mem`)
