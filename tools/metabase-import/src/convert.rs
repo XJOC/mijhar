@@ -82,8 +82,16 @@ pub(crate) fn sort_by_grid(dashboard: &Dashboard, cards: &mut [(&DashCard, Nativ
     cards.sort_by_key(|(c, _)| (tab_position(c), c.row, c.col));
 }
 
-pub(crate) fn widget(dashcard: &DashCard, native: &NativeCard<'_>, position: i64) -> WidgetInput {
+/// `dashboard_project` is the project the dashboard goes to; a card that
+/// reads it keeps `project_id` empty, as the store saves it.
+pub(crate) fn widget(
+    dashcard: &DashCard,
+    native: &NativeCard<'_>,
+    position: i64,
+    dashboard_project: i64,
+) -> WidgetInput {
     let card = native.card;
+    let project = native.target.project_id;
     WidgetInput {
         title: card.name.clone(),
         chart_type: chart_type(&card.display).unwrap_or(ChartType::Table),
@@ -92,7 +100,7 @@ pub(crate) fn widget(dashcard: &DashCard, native: &NativeCard<'_>, position: i64
         position,
         width: width(dashcard.size_x),
         height: height(dashcard.size_y),
-        project_id: None,
+        project_id: (project != dashboard_project).then_some(project),
     }
 }
 
@@ -132,6 +140,7 @@ mod tests {
             field_filters: 0,
             field_filter_in_block: false,
             field_filter_aliased: false,
+            database: 2,
             target: &SHOP,
         }
     }
@@ -166,9 +175,17 @@ mod tests {
             &dashcard(json!({"size_x": 12, "size_y": 9})),
             &native_for(&funnel),
             3,
+            1,
         );
         assert_eq!(input.chart_type, ChartType::Table);
         assert_eq!((input.position, input.width, input.height), (3, 2, 3));
+        assert_eq!(input.project_id, None);
+    }
+
+    #[test]
+    fn a_card_from_another_project_names_it() {
+        let input = widget(&dashcard(json!({})), &native_for(&BLANK), 0, 2);
+        assert_eq!(input.project_id, Some(1));
     }
 
     #[test]

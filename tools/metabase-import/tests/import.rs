@@ -1,6 +1,7 @@
 //! Runs the built tool on a handmade export against a temporary database.
 
-use std::error::Error;
+mod common;
+
 use std::fs::File;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -10,14 +11,10 @@ use bi_engine::guard;
 use bi_engine::template::{self, VarKind, Variable};
 use bi_store::json_fields::{DashboardFilter, FilterKind, VisualConfig};
 use bi_store::models::{ChartType, Layout, Project, Widget};
-use bi_store::repos::projects::ProjectInput;
-use bi_store::repos::{dashboards, folders, projects, widgets};
+use bi_store::repos::{dashboards, folders, widgets};
+use common::{TestResult, create_project, stdout};
 use sqlx::SqlitePool;
 use tempfile::TempDir;
-
-// Helpers return `Result` because clippy allows `unwrap` only inside the
-// test functions themselves.
-type TestResult<T> = Result<T, Box<dyn Error>>;
 
 /// The fixture files, with the kind `scripts/metabase-export.sh` passes to
 /// the filter for each.
@@ -61,32 +58,11 @@ fn import_from(export: &Path, db: &Path, extra: &[&str]) -> io::Result<Output> {
         .output()
 }
 
-/// The report of a successful run; a failed run's log is the error.
-fn stdout(output: io::Result<Output>) -> TestResult<String> {
-    let output = output?;
-    if !output.status.success() {
-        return Err(String::from_utf8_lossy(&output.stderr).into());
-    }
-    Ok(String::from_utf8(output.stdout)?)
-}
-
 async fn setup() -> TestResult<(TempDir, PathBuf, SqlitePool, Project)> {
     let dir = tempfile::tempdir()?;
     let db = dir.path().join("mijhar.db");
     let pool = bi_store::db::open(&db).await?;
-    let input = ProjectInput {
-        name: "Shop".to_owned(),
-        slug: "shop".to_owned(),
-        kind: "mysql".to_owned(),
-        env_url_key: "SHOP_DB_URL".to_owned(),
-        db_name: "shop".to_owned(),
-        max_connections: 3,
-        max_rows: 5000,
-        max_bytes: 8_388_608,
-        query_timeout_ms: 10_000,
-        is_active: true,
-    };
-    let project = projects::create(&pool, &input).await?;
+    let project = create_project(&pool, "shop").await?;
     Ok((dir, db, pool, project))
 }
 

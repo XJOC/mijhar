@@ -1,0 +1,4 @@
+{"id": 2, "name": "Tie", "collection_id": 5, "parameters": [],
+ "dashcards": [
+   {"id": 20, "card_id": 4, "row": 0, "col": 0, "size_x": 6, "size_y": 3},
+   {"id": 21, "card_id": 2, "row": 0, "col": 6, "size_x": 6, "size_y": 3}]}
