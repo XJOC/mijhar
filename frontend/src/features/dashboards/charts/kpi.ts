@@ -1,4 +1,4 @@
-import type { Cell, QueryResult } from '../../../api/types';
+import type { Better, Cell, QueryResult } from '../../../api/types';
 import { toNumber } from './format';
 import type { ChartProblem } from './problem';
 
@@ -31,12 +31,22 @@ function kpiColumns(columns: string[]): KpiColumns | null {
   return null;
 }
 
-function changeRatio(current: number | null, previous: number | null): number | null {
+export function changeRatio(current: number | null, previous: number | null): number | null {
   if (current === null || previous === null || previous === 0) {
     return null;
   }
   // Dividing by the magnitude keeps the sign meaning "went up" when the previous value was negative.
   return (current - previous) / Math.abs(previous);
+}
+
+/** Whether a change is good news, bad news or none: `better` says which way is good. */
+export type ChangeTone = 'good' | 'bad' | 'flat';
+
+export function changeTone(change: number, better: Better): ChangeTone {
+  if (change === 0) {
+    return 'flat';
+  }
+  return change > 0 === (better === 'up') ? 'good' : 'bad';
 }
 
 /** The KPI from the first row; a query for a KPI returns one row. */
