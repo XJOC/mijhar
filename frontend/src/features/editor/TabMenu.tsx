@@ -6,7 +6,7 @@ import { t } from '../../i18n';
 import { shiftIndex } from './tabInput';
 
 const ITEM =
-  'flex min-h-10 w-full items-center rounded-sm px-2.5 py-1.5 text-start text-control leading-[1.45] text-ink-2 transition-colors duration-150 ease-standard hover:bg-panel hover:text-ink disabled:opacity-45';
+  'flex min-h-10 w-full items-center rounded-sm px-2.5 py-1.5 text-start text-control leading-[1.45] text-ink-2 transition-colors duration-150 ease-standard hover:bg-panel hover:text-ink';
 
 interface TabMenuButtonProps {
   tab: Tab;
@@ -45,7 +45,7 @@ interface TabMenuPanelProps {
 }
 
 /**
- * Rename, move one place before or after, delete. It hangs from the strip,
+ * Rename, move one place before or after (each only where there is a tab to pass), delete. It hangs from the strip,
  * not from the tab, because the strip scrolls and would clip it.
  */
 export function TabMenuPanel({ tab, tabs, offset, onClose, onRename, onMove, onDelete }: TabMenuPanelProps) {
@@ -83,12 +83,16 @@ export function TabMenuPanel({ tab, tabs, offset, onClose, onRename, onMove, onD
       <button type="button" role="menuitem" className={ITEM} onClick={() => choose(onRename)}>
         {t('tabs.rename')}
       </button>
-      <button type="button" role="menuitem" disabled={before === null} className={ITEM} onClick={() => before !== null && choose(() => onMove(before))}>
-        {t('tabs.move_before').replace('{name}', tabs[index - 1]?.name ?? '')}
-      </button>
-      <button type="button" role="menuitem" disabled={after === null} className={ITEM} onClick={() => after !== null && choose(() => onMove(after))}>
-        {t('tabs.move_after').replace('{name}', tabs[index + 1]?.name ?? '')}
-      </button>
+      {before !== null && (
+        <button type="button" role="menuitem" className={ITEM} onClick={() => choose(() => onMove(before))}>
+          {t('tabs.move_before').replace('{name}', tabs[index - 1]?.name ?? '')}
+        </button>
+      )}
+      {after !== null && (
+        <button type="button" role="menuitem" className={ITEM} onClick={() => choose(() => onMove(after))}>
+          {t('tabs.move_after').replace('{name}', tabs[index + 1]?.name ?? '')}
+        </button>
+      )}
       <div role="separator" className="mx-1.5 my-1 h-px bg-seam" />
       <button type="button" role="menuitem" className={`${ITEM} text-down`} onClick={() => choose(onDelete)}>
         {t('tabs.delete')}
