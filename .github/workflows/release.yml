@@ -16,6 +16,26 @@ env:
   RUST_VERSION: 1.100.1
 
 jobs:
+  # A hyphen after the version is a SemVer pre-release (v2.0.0-beta.1). The
+  # manifest and release jobs both need this answer, and step outputs do not
+  # cross jobs, so it is computed once here.
+  version:
+    name: version kind
+    runs-on: ubuntu-24.04
+    outputs:
+      prerelease: ${{ steps.kind.outputs.prerelease }}
+    steps:
+      - name: Pre-release?
+        id: kind
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          if [[ "$TAG" == *-* ]]; then
+            echo "prerelease=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "prerelease=false" >> "$GITHUB_OUTPUT"
+          fi
+
   binary:
     name: binary ${{ matrix.arch }}
     runs-on: ${{ matrix.runner }}
@@ -115,7 +135,7 @@ jobs:
 
   manifest:
     name: multi-arch manifest
-    needs: image
+    needs: [image, version]
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -132,15 +152,20 @@ jobs:
       - name: Merge
         env:
           TAG: ${{ github.ref_name }}
+          PRERELEASE: ${{ needs.version.outputs.prerelease }}
         run: |
           image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/mijhar"
-          docker buildx imagetools create \
-            --tag "$image:$TAG" --tag "$image:latest" \
+          tags=(--tag "$image:$TAG")
+          # `latest` is what the install command pulls: only stable tags move it.
+          if [ "$PRERELEASE" != "true" ]; then
+            tags+=(--tag "$image:latest")
+          fi
+          docker buildx imagetools create "${tags[@]}" \
             "$image:$TAG-amd64" "$image:$TAG-arm64"
 
   release:
     name: github release
-    needs: [binary, manifest]
+    needs: [binary, manifest, version]
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -155,7 +180,12 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
+          PRERELEASE: ${{ needs.version.outputs.prerelease }}
         run: |
           sha256sum mijhar-*.tar.gz > SHA256SUMS
+          flags=()
+          if [ "$PRERELEASE" = "true" ]; then
+            flags+=(--prerelease)
+          fi
           gh release create "$TAG" mijhar-*.tar.gz SHA256SUMS \
-            --title "$TAG" --generate-notes --verify-tag
+            --title "$TAG" --generate-notes --verify-tag "${flags[@]}"
