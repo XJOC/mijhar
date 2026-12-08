@@ -6,6 +6,9 @@ mod convert;
 mod dashboard_filters;
 mod export;
 mod field_filter;
+// Not used by the import until the translator is wired in.
+#[allow(dead_code)]
+mod mbql;
 mod plan;
 mod report;
 mod sql_scan;
