@@ -229,6 +229,7 @@ pub mod fixtures {
             kind: FilterKind::Text,
             multiple: true,
             allowed_values: Vec::new(),
+            values_query: None,
         }
     }
 

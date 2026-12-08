@@ -78,6 +78,7 @@ mod tests {
             kind: FilterKind::Text,
             multiple: true,
             allowed_values: allowed.iter().map(|v| (*v).to_owned()).collect(),
+            values_query: None,
         }
     }
 

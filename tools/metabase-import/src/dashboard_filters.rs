@@ -62,6 +62,7 @@ pub(crate) fn filters(dashboard: &Dashboard, cards: &[(&DashCard, NativeCard<'_>
                 kind: variable.kind,
                 multiple: variable.multiple,
                 allowed_values: Vec::new(),
+                values_query: None,
             });
         }
     }
@@ -149,6 +150,7 @@ mod tests {
             kind,
             multiple,
             allowed_values: vec![],
+            values_query: None,
         }
     }
 
@@ -171,6 +173,7 @@ mod tests {
                 kind: FilterKind::Text,
                 multiple: false,
                 allowed_values: vec![],
+                values_query: None,
             }]
         );
         assert_eq!(out.dropped, ["Unused"]);
