@@ -128,5 +128,6 @@
 | v2 | [`web-leftovers`](tracks/web-leftovers.md) | تتمات الواجهة: منضدة قيم الفلتر، وتسمية القيمة المختارة، وهيكل تحميل التبويبات | v2، مدموج |
 | v2 | [`import-parity`](tracks/import-parity.md) | أداة النقل تنقل التبويبات وبطاقات النص وأنواع الرسم الجديدة ومصادر قيم الفلتر | v2، مدموج |
 | v2 | [`import-mbql`](tracks/import-mbql.md) | أداة النقل تترجم أسئلة Metabase المبنية بالواجهة إلى SQL | v2، مدموج |
-| v2 | [`import-mbql-joins`](tracks/import-mbql-joins.md) | تكملة الترجمة: حالات الربط التي ظهرت في التصدير الحقيقي | v2، يعمل |
-
+| v2 | [`import-mbql-joins`](tracks/import-mbql-joins.md) | تكملة الترجمة: حالات الربط وأعمدة JSON والجداول المؤرشفة التي ظهرت في التصدير الحقيقي | v2، مدموج |
+| v2 | [`web-pie-total`](tracks/web-pie-total.md) | الدائرة حلقة وفي وسطها المجموع، كما في Metabase | v2، مدموج |
+| v2 | [`web-pie-legend`](tracks/web-pie-legend.md) | أسماء الدائرة ونسبها بجانب الحلقة حين تتسع البطاقة | v2، مدموج |
