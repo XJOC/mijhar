@@ -18,8 +18,9 @@
 ## الملفات المسموح تعديلها
 * `frontend/src/features/dashboards/`: `DashboardScreen.tsx` و`DashboardHeader.tsx` و`WidgetCard.tsx` و`WidgetBody.tsx` و`grid.ts` و`useDashboard.ts` و`useWidgetRun.ts`، وملفات جديدة لشريط التبويبات ولبطاقتي النص والعنوان ولقارئ التنسيق، واختباراتها
 * `frontend/src/features/editor/`: `DashboardEditorPage.tsx` و`WidgetsSection.tsx` و`WidgetRow.tsx` و`widgetList.ts` و`WidgetEditorPage.tsx` و`lazyRoutes.tsx`، وملفات جديدة لإدارة التبويبات ولمحرر النص، واختباراتها
+* `frontend/src/features/editor/widgetInput.ts` و`useCardDraft.ts` واختبارا `widgetInput.test.ts` و`boardRow.test.ts`: إرسال `tab_id` مع كل حفظ من محرر البطاقة، وأخذ تبويب البطاقة الجديدة من `?tab=`، وما يلزم الأنواع ليمر الفحص. المسار `web-chart-types` يعدّل الملفات نفسها: أضف سطورك وحدها ولا تعد ترتيب شيء، وعند التعارض أبقِ سطور الطرفين. منتقي التبويب داخل محرر البطاقة لا يُبنى: نقل البطاقة بين التبويبات من محرر اللوحة
 * `frontend/src/App.tsx`: مسار محرر النص إن لزم
-* `frontend/src/api/types.ts`: `Dashboard` و`Widget` والنوع الجديد للتبويب وحدها
+* `frontend/src/api/types.ts`: `Dashboard` و`Widget` و`NewWidget` و`WidgetUpdate` والنوع الجديد للتبويب وحدها
 * `frontend/src/i18n/ar.json`: إضافة مفاتيح فقط
 * `DESIGN.md`: نقل قسم Rules for DESIGN.md من `tabs.md` إلى مكانه، بلا تغيير في غيره
 * `docs/reports/web-tabs.md` و`docs/reports/web-tabs/*.png`
