@@ -183,9 +183,10 @@ fn join(value: &Value) -> Result<Join, Refusal> {
     let map = value
         .as_object()
         .ok_or_else(|| Refusal::shape("joins", "an object each"))?;
-    const KEYS: [&str; 7] = [
+    const KEYS: [&str; 8] = [
         "lib/type",
         "lib/uuid",
+        "lib/options",
         "alias",
         "conditions",
         "strategy",
@@ -198,6 +199,7 @@ fn join(value: &Value) -> Result<Join, Refusal> {
             key: key.clone(),
         });
     }
+    join_options(map.get("lib/options"))?;
     let alias = match map.get("alias") {
         Some(Value::String(alias)) => alias.clone(),
         _ => return Err(Refusal::shape("joins", "an alias")),
@@ -209,6 +211,22 @@ fn join(value: &Value) -> Result<Join, Refusal> {
         conditions: list(map, "conditions", condition)?,
         fields: join_fields(map.get("fields"))?,
     })
+}
+
+/// The query builder stamps each join with an options object holding its id.
+/// Any other key could change the rows, so it is refused by name.
+fn join_options(value: Option<&Value>) -> Result<(), Refusal> {
+    let Some(value) = value else { return Ok(()) };
+    let map = value
+        .as_object()
+        .ok_or_else(|| Refusal::shape("joins", "lib/options as an object"))?;
+    match map.keys().find(|key| key.as_str() != "lib/uuid") {
+        Some(key) => Err(Refusal::Option {
+            clause: "join".to_owned(),
+            key: key.clone(),
+        }),
+        None => Ok(()),
+    }
 }
 
 fn strategy(value: Option<&Value>) -> Result<Strategy, Refusal> {
@@ -701,6 +719,35 @@ mod tests {
         assert!(join(json!({"stages": [{"source-card": 3}]})).is_err());
         let filtered = json!({"stages": [{"source-table": 11, "filters": []}]});
         assert!(join(filtered).is_err());
+    }
+
+    #[test]
+    fn a_join_options_object_holding_only_its_id_is_accepted() {
+        let join = |options: Option<Value>| {
+            let mut base = json!({"alias": "Products", "strategy": "left-join",
+                "conditions": [["=", {}, field(1), ["field", {"join-alias": "Products"}, 2]]],
+                "stages": [{"lib/type": "mbql.stage/mbql", "source-table": 11}]});
+            if let Some(options) = options {
+                base["lib/options"] = options;
+            }
+            read(json!({"source-table": 10, "joins": [base]}))
+        };
+        let without = join(None).unwrap();
+        assert_eq!(join(Some(json!({"lib/uuid": "j"}))).unwrap(), without);
+        assert_eq!(join(Some(json!({}))).unwrap(), without);
+    }
+
+    #[test]
+    fn a_join_options_object_with_another_key_is_refused_by_name() {
+        let join = |options: Value| {
+            read(json!({"source-table": 10, "joins": [{
+                "alias": "Products", "strategy": "left-join", "lib/options": options,
+                "conditions": [["=", {}, field(1), ["field", {"join-alias": "Products"}, 2]]],
+                "stages": [{"lib/type": "mbql.stage/mbql", "source-table": 11}]}]}))
+        };
+        let refusal = join(json!({"lib/uuid": "j", "temporal-unit": "month"})).unwrap_err();
+        assert!(refusal.to_string().contains("temporal-unit"), "{refusal}");
+        assert!(join(json!(3)).is_err());
     }
 
     #[test]
