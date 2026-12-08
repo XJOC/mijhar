@@ -23,7 +23,7 @@
 
 ## الفحوص
 * `scripts/check-rules.sh --self-test` و`scripts/check-rules.sh .`: نجحا.
-* `vitest` كاملاً (94 ملفاً، 846 اختباراً قبل الشريحة 3 و4) وtypecheck: نجحا. نتيجة `just check` بعد الدمج مدوّنة أدناه.
+* `vitest` كاملاً (94 ملفاً، 846 اختباراً قبل الشريحة 3 و4) وtypecheck: نجحا. `git merge main`: كان محدّثاً أصلاً. `just check` كاملاً (fmt وclippy وtest وtypecheck وlint وbuild وcheck-rules): نجح (رمز الخروج 0) بعد `cargo clean` للحزم الأربع وبناء Rust في المجلد المشترك. أول تشغيل قُتل فيه اختبار `bi-store query_logs` بإشارة 9 (SIGKILL، دون خلل في الكود)، فنجح وحده ثم نجح `just check` كاملاً في التشغيل الثاني.
 
 ## افتراضات وأسئلة
 * لم أفحص بالنظر ولا شغّلت خادماً، كما طلب ملف المسار. لفّ البلاطة مبني على التخطيط ولم يُشاهد.
