@@ -11,7 +11,6 @@ function header(projectName: string | null): string {
       headingId="h"
       truncated={false}
       compact={false}
-      selected={false}
       stamp={null}
       tools={[]}
       projectName={projectName}

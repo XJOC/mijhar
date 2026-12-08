@@ -183,7 +183,7 @@ export interface Widget {
   width: number;
   /** 1 to 3 rows of the board's fixed row height. */
   height: number;
-  /** The project the widget runs on: its own, else its dashboard's. Never null here. */
+  /** The project the widget reads from: its dashboard's unless it names another. Never null. */
   project_id: number;
 }
 

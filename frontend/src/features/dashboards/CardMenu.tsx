@@ -1,12 +1,17 @@
 import { useEffect, useId, useRef, type RefObject } from 'react';
+import { Link } from 'react-router';
 
 import { Icon } from '../../components/icons';
 import { t } from '../../i18n';
-import type { CardTool } from './cardTools';
+import type { ActionTool, CardTool } from './cardTools';
 
 // Room between the button and the menu, and between the menu and the screen's edge, in pixels.
 const GAP = 4;
 const EDGE = 8;
+
+// One 44px row per tool; links take the menu's ink rather than the link colour.
+const ROW =
+  'flex h-11 w-full items-center gap-2.5 rounded-sm px-3 text-start text-control text-ink-2 no-underline transition-colors duration-150 ease-standard hover:bg-panel hover:text-ink disabled:cursor-not-allowed disabled:opacity-60';
 
 /**
  * Puts the menu under the button with their inline-end edges lined up, or
@@ -79,7 +84,7 @@ export function CardMenu({ tools }: { tools: CardTool[] }) {
     return null;
   }
 
-  function choose(tool: CardTool) {
+  function choose(tool: ActionTool) {
     menu.current?.hidePopover();
     button.current?.focus();
     tool.onSelect();
@@ -104,20 +109,26 @@ export function CardMenu({ tools }: { tools: CardTool[] }) {
         popover="auto"
         className="fixed inset-auto m-0 min-w-48 rounded-md border border-seam-strong bg-panel-2 p-1 text-ink-2"
       >
-        {tools.map((tool) => (
-          <button
-            key={tool.id}
-            type="button"
-            data-card-tool={tool.id}
-            aria-pressed={tool.pressed}
-            disabled={tool.disabled}
-            onClick={() => choose(tool)}
-            className={`flex h-11 w-full items-center gap-2.5 rounded-sm px-3 text-start text-control transition-colors duration-150 ease-standard hover:bg-panel hover:text-ink disabled:cursor-not-allowed disabled:opacity-60 ${tool.pressed === true ? 'text-accent-text' : ''}`}
-          >
-            <Icon name={tool.icon} size={15} className={tool.spinning ? 'animate-spin' : ''} />
-            <span>{tool.label}</span>
-          </button>
-        ))}
+        {tools.map((tool) =>
+          tool.id === 'edit' ? (
+            <Link key={tool.id} to={tool.to} data-card-tool={tool.id} className={ROW}>
+              <Icon name={tool.icon} size={15} />
+              <span>{tool.label}</span>
+            </Link>
+          ) : (
+            <button
+              key={tool.id}
+              type="button"
+              data-card-tool={tool.id}
+              disabled={tool.disabled}
+              onClick={() => choose(tool)}
+              className={ROW}
+            >
+              <Icon name={tool.icon} size={15} className={tool.spinning ? 'animate-spin' : ''} />
+              <span>{tool.label}</span>
+            </button>
+          ),
+        )}
       </div>
     </>
   );

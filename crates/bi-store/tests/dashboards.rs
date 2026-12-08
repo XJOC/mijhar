@@ -197,6 +197,7 @@ fn widget(title: &str, position: i64, width: i64) -> WidgetInput {
         width,
         // Not the column default, so an insert that leaves it out shows.
         height: 3,
+        project_id: None,
     }
 }
 

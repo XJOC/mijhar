@@ -5,8 +5,10 @@
 use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
+use bi_store::StoreError;
 use bi_store::json_fields::VisualConfig;
 use bi_store::models::{ChartType, Widget};
+use bi_store::repos::projects;
 use bi_store::repos::widgets::{self, WidgetInput};
 use serde::{Deserialize, Serialize};
 
@@ -33,10 +35,13 @@ pub struct WidgetBody {
     position: i64,
     width: i64,
     height: i64,
+    /// The project the widget reads from: always a number, the dashboard's
+    /// project when the widget names none.
+    project_id: i64,
 }
 
 impl WidgetBody {
-    pub fn new(widget: Widget, show_sql: bool) -> Self {
+    pub fn new(widget: Widget, project_id: i64, show_sql: bool) -> Self {
         Self {
             id: widget.id,
             dashboard_id: widget.dashboard_id,
@@ -47,6 +52,7 @@ impl WidgetBody {
             position: widget.position,
             width: widget.width,
             height: widget.height,
+            project_id,
         }
     }
 }
@@ -62,6 +68,8 @@ pub struct NewWidget {
     position: i64,
     width: i64,
     height: i64,
+    #[serde(default)]
+    project_id: Option<i64>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -74,6 +82,9 @@ pub struct WidgetUpdate {
     position: i64,
     width: i64,
     height: i64,
+    /// Missing or `null` means the dashboard's project.
+    #[serde(default)]
+    project_id: Option<i64>,
 }
 
 impl WidgetUpdate {
@@ -93,6 +104,7 @@ impl WidgetUpdate {
             position: self.position,
             width: self.width,
             height: self.height,
+            project_id: self.project_id,
         })
     }
 }
@@ -103,6 +115,27 @@ fn money_is_valid(columns: &[String]) -> bool {
     columns
         .iter()
         .all(|name| not_blank(name) && seen.insert(name.as_str()))
+}
+
+/// A project that does not exist is a bad value in the body, not a missing
+/// entity: the store alone would answer it as `not_found`, like a missing
+/// dashboard or widget.
+async fn checked(state: &AppState, fields: WidgetUpdate) -> Result<WidgetInput, AppError> {
+    let input = fields.validate()?;
+    if let Some(project_id) = input.project_id {
+        match projects::get(&state.pool, project_id).await {
+            Ok(_) => {}
+            Err(StoreError::NotFound) => return Err(AppError::InvalidInput),
+            Err(other) => return Err(other.into()),
+        }
+    }
+    Ok(input)
+}
+
+/// The saved widget as the routes answer it, with the project it reads from.
+async fn saved(state: &AppState, id: i64) -> Result<Json<WidgetBody>, AppError> {
+    let found = widgets::get(&state.pool, id).await?;
+    Ok(Json(WidgetBody::new(found.widget, found.project_id, true)))
 }
 
 pub async fn create(
@@ -118,9 +151,11 @@ pub async fn create(
         position: body.position,
         width: body.width,
         height: body.height,
+        project_id: body.project_id,
     };
-    let widget = widgets::create(&state.pool, body.dashboard_id, &fields.validate()?).await?;
-    Ok((StatusCode::CREATED, Json(WidgetBody::new(widget, true))))
+    let input = checked(&state, fields).await?;
+    let widget = widgets::create(&state.pool, body.dashboard_id, &input).await?;
+    Ok((StatusCode::CREATED, saved(&state, widget.id).await?))
 }
 
 pub async fn update(
@@ -129,9 +164,10 @@ pub async fn update(
     PathParams(id): PathParams<i64>,
     JsonBody(body): JsonBody<WidgetUpdate>,
 ) -> Result<Json<WidgetBody>, AppError> {
-    let widget = widgets::update(&state.pool, id, &body.validate()?).await?;
+    let input = checked(&state, body).await?;
+    let widget = widgets::update(&state.pool, id, &input).await?;
     state.cache.forget_widget(id);
-    Ok(Json(WidgetBody::new(widget, true)))
+    saved(&state, widget.id).await
 }
 
 pub async fn delete(
@@ -179,6 +215,7 @@ mod tests {
         let id = sent.body["id"].as_i64().unwrap();
         let mut expected = body(dashboard.id);
         expected["id"] = json!(id);
+        expected["project_id"] = json!(project.id);
         assert_eq!(sent.body, expected);
 
         let mut update = body(dashboard.id);

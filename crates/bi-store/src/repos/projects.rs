@@ -89,8 +89,9 @@ pub async fn list(pool: &SqlitePool) -> Result<Vec<Project>, StoreError> {
     Ok(projects)
 }
 
-/// A project that still has folders is `NotEmpty`. Its permissions and query
-/// logs go with it (`ON DELETE CASCADE`).
+/// A project that still has folders is `NotEmpty`, and so is one that a
+/// widget on another project's dashboard reads from. Its permissions and
+/// query logs go with it (`ON DELETE CASCADE`).
 pub async fn delete(pool: &SqlitePool, id: i64) -> Result<(), StoreError> {
     let done = sqlx::query("DELETE FROM projects WHERE id = ?")
         .bind(id)
