@@ -307,7 +307,7 @@ const states = {
     : k === 'bars' ? '<div>' + [76, 55, 30, 25, 23].map((w) => `<div style="display:grid;grid-template-columns:56px 1fr;gap:10px;align-items:center;margin-top:12px"><span class="sk" style="margin:0"></span><span class="sk" style="margin:0;height:16px;width:${w}%"></span></div>`).join('') + '</div>'
     : '<div><span class="sk" style="width:40%"></span><span class="sk" style="height:170px;margin-top:16px"></span><span class="sk" style="width:70%"></span></div>',
   empty: (k) => `<p class="msg">لا توجد نتائج لهذه الفلاتر.${k === 'kpi' ? '' : ' جرّب فترة أطول أو مدينة أخرى.'}</p><div class="msg-actions"><button class="btn">مسح الفلاتر</button>${k === 'kpi' ? '' : '<button class="btn">آخر 90 يوماً</button>'}</div>`,
-  error: (k) => `<p class="msg">تعذّر تشغيل الاستعلام: انتهت المهلة بعد 30 ثانية.</p><div class="msg-actions"><button class="btn">إعادة المحاولة</button>${k === 'kpi' ? '' : '<button class="btn">فتح في المحرر</button>'}</div>`
+  error: () => `<p class="msg">تعذّر تشغيل الاستعلام: انتهت المهلة بعد 30 ثانية.</p><div class="msg-actions"><button class="btn">إعادة المحاولة</button><button class="btn">فتح في المحرر</button></div>`
 };
 
 const cellHTML = (c) => {
