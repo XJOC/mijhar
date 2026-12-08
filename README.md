@@ -127,3 +127,7 @@ just dev-server   # الخادم
 just dev-web      # الواجهة
 just mem          # فحص الذاكرة
 ```
+
+## الرخصة
+
+[MIT](LICENSE).
