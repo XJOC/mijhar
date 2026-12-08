@@ -1,52 +1,66 @@
-# تثبيت مِجهَر
+# Installing Mijhar
 
-مِجهَر ملف تنفيذي واحد اسمه `mijhar` يقدّم الواجهة والـAPI معاً، وقاعدته ملف SQLite واحد. يعمل خلف reverse proxy يقدّم HTTPS، لأن كوكي الجلسة `Secure` ولا يرسلها المتصفح على HTTP إلا إلى `localhost`.
+Mijhar is one executable, `mijhar`, that serves the web UI and the API together. Its own data lives in one SQLite file. Run it behind a reverse proxy that serves HTTPS: the session cookie is `Secure`, and browsers send it over plain HTTP only to `localhost`.
 
-طريقتان للتثبيت: الملف التنفيذي مع systemd (القسم 3)، أو صورة Docker (القسم 4). ملف البيئة (القسم 2) وأول مدير (القسم 5) مشتركان.
+## 1. Quick start: one command
 
-## 1. البناء
-
-يلزم Rust 1.100 أو أحدث، وNode.js 22، و`just`. من جذر المستودع:
+Put your settings in a file named `mijhar.env` (section 2 lists them), then run:
 
 ```sh
-just release
+docker run -d --name mijhar --restart unless-stopped \
+  -p 127.0.0.1:8080:8080 \
+  -v mijhar-data:/var/lib/mijhar \
+  --env-file mijhar.env \
+  ghcr.io/xjoc/mijhar:latest
 ```
 
-الأمر يبني الواجهة (`frontend/dist`) ثم الخادم الذي يضمّها وقت الترجمة. الناتج ملف واحد: `target/release/mijhar`. ابنِه على نظام الخادم نفسه (Linux) أو استعمل Docker.
+The image is built for `linux/amd64` and `linux/arm64`. Replace `latest` with a version such as `v2.0.0` to pin it. The database is kept in the `mijhar-data` volume, so it survives removing the container or updating the image.
 
-إن بُني الخادم بلا `frontend/dist` (مثل `cargo build --release` وحده) فالملف يعمل ويقدّم `/api` فقط، ويكتب عند الإقلاع:
+The image sets `BIND_ADDR=0.0.0.0:8080` and `DATABASE_PATH=/var/lib/mijhar/mijhar.db` itself. Do not put these two variables in `mijhar.env`: `--env-file` overrides the image, and `BIND_ADDR=127.0.0.1:8080` would make the server unreachable from outside the container. `-p 127.0.0.1:8080:8080` publishes the port on the host only; the reverse proxy reaches it there.
 
-```text
-built without frontend/dist: only /api is served
+Check that it runs:
+
+```sh
+curl http://127.0.0.1:8080/api/v1/health
 ```
 
-## 2. ملف البيئة
+The answer is `{"status":"ok"}`. The log is in `docker logs mijhar`. Then create the first admin (section 5).
 
-انسخ `.env.example` من المستودع واملأه. كل متغير موثّق فيه. أهمها:
+## 2. Settings file
 
-| المتغير | المعنى |
+Copy `.env.example` from the repository and fill it in. Every variable is documented there. The main ones:
+
+| Variable | Meaning |
 | --- | --- |
-| `PUBLIC_URL` | الرابط الذي يفتحه المستخدم، بلا مسار (مثل `https://bi.example.com`). الطلبات التي تغيّر شيئاً تُرفض من غيره. |
-| `OIDC_ISSUER_URL` و`OIDC_CLIENT_ID` و`OIDC_CLIENT_SECRET` | مزود الدخول. سجّل عنده رابط العودة `<PUBLIC_URL>/api/v1/auth/oidc/callback`. |
-| `ALLOWED_EMAIL_DOMAINS` | اختياري: نطاقات البريد المسموحة. |
-| `MAX_CONCURRENT_QUERIES` | اختياري: عدد الاستعلامات المتزامنة على الخادم كله. الافتراضي 4. |
-| `BIND_ADDR` و`DATABASE_PATH` | عنوان الاستماع ومسار قاعدة SQLite. ملف systemd وصورة Docker يضبطانهما، فلا تضعهما في ملف البيئة. |
+| `PUBLIC_URL` | The address users open, with no path (for example `https://bi.example.com`). Requests that change data are rejected from any other origin. |
+| `OIDC_ISSUER_URL`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | The sign-in provider. Register `<PUBLIC_URL>/api/v1/auth/oidc/callback` as the redirect URL with it. |
+| `ALLOWED_EMAIL_DOMAINS` | Optional: the allowed email domains. |
+| `MAX_CONCURRENT_QUERIES` | Optional: how many queries run at once on the whole server. Default 4. |
+| `BIND_ADDR`, `DATABASE_PATH` | Listen address and SQLite path. The Docker image and the systemd unit set both, so leave them out of the settings file. |
 
-**رابط قاعدة كل مشروع** متغير في الملف نفسه، اسمه ما تكتبه في حقل "متغير البيئة" عند إضافة المشروع من شاشة الإدارة. مثلاً مشروع اسم متغيره `SALES_DB_URL`:
+**The database URL of each project** is a variable in the same file. Its name is whatever you type in the "environment variable" field when you add the project in the admin screen. For a project whose variable is `SALES_DB_URL`:
 
 ```sh
-SALES_DB_URL=mysql://reader:كلمة-المرور@db.internal:3306/sales
+SALES_DB_URL=mysql://reader:password@db.internal:3306/sales
 ```
 
-**اسم القاعدة في آخر الرابط اختياري** (`/sales` أعلاه). القاعدة التي يتصل بها الخادم هي دائماً ما تكتبه في حقل "اسم قاعدة البيانات" للمشروع، وإن ذكر الرابط قاعدة أخرى. الاستعلامات تذكر الجداول بلا اسم قاعدة (`SELECT * FROM orders`)، فتُقرأ من قاعدة الحقل، ومنها يعرض المستعرض جداوله، وهي القاعدة الوحيدة التي يقبل الخادم أن يذكرها استعلام باسمها.
+**The database name at the end of the URL is optional** (`/sales` above). The database the server connects to is always the one you type in the project's "database name" field, even if the URL names another. Queries refer to tables without a database name (`SELECT * FROM orders`), so they read from the field's database. The table browser lists its tables, and it is the only database a query may name.
 
-المستخدم `reader` له `SELECT` على قاعدة المشروع وحدها. أي تعديل على ملف البيئة يلزمه إعادة تشغيل الخادم.
+Give the `reader` user `SELECT` on the project's database only. After any change to the settings file, restart the server.
 
-الملف يحوي أسراراً: لا يقرؤه إلا root ومجموعة `mijhar`.
+The file holds secrets: only root and the `mijhar` group should be able to read it.
 
-## 3. التثبيت من الملف التنفيذي (systemd)
+## 3. Install the binary with systemd
 
-على الخادم، والملفان `mijhar` و`deploy/mijhar.service` ومعهما ملف البيئة `mijhar.env` في المجلد الحالي:
+Each release carries two archives, `mijhar-<version>-linux-amd64.tar.gz` and `mijhar-<version>-linux-arm64.tar.gz`, and a `SHA256SUMS` file, at <https://github.com/XJOC/mijhar/releases>. Download the one for your CPU, check it, and unpack it:
+
+```sh
+sha256sum --check --ignore-missing SHA256SUMS
+tar -xzf mijhar-v2.0.0-linux-amd64.tar.gz
+cd mijhar-v2.0.0-linux-amd64
+```
+
+The folder holds `mijhar` and `mijhar.service`. With your `mijhar.env` in the same folder:
 
 ```sh
 sudo useradd --system --user-group --no-create-home --shell /usr/sbin/nologin mijhar
@@ -58,62 +72,72 @@ sudo systemctl daemon-reload
 sudo systemctl enable --now mijhar
 ```
 
-الخادم يستمع على `127.0.0.1:8080`، وقاعدته في `/var/lib/mijhar/mijhar.db` (يُنشئ systemd المجلد). للتحقق:
+The server listens on `127.0.0.1:8080` and keeps its database in `/var/lib/mijhar/mijhar.db` (systemd creates the folder). To check:
 
 ```sh
 curl http://127.0.0.1:8080/api/v1/health
 ```
 
-والجواب `{"status":"ok"}`. السجل في `journalctl -u mijhar`.
+The answer is `{"status":"ok"}`. The log is in `journalctl -u mijhar`.
 
-## 4. التثبيت من Docker
+## 4. Build from source
 
-من جذر المستودع:
+You need Rust 1.100 or newer, Node.js 22 and `just`. From the repository root:
+
+```sh
+just release
+```
+
+This builds the UI (`frontend/dist`), then the server, which embeds the UI at compile time. The result is one file, `target/release/mijhar`. Build it on the same kind of system as the server (Linux), or build the image instead:
 
 ```sh
 docker build -t mijhar .
-docker run -d --name mijhar --restart unless-stopped \
-  -p 127.0.0.1:8080:8080 \
-  -v mijhar-data:/var/lib/mijhar \
-  --env-file mijhar.env \
-  mijhar
 ```
 
-* الصورة تضبط `BIND_ADDR=0.0.0.0:8080` داخل الحاوية و`DATABASE_PATH=/var/lib/mijhar/mijhar.db`. **احذف هذين السطرين من `mijhar.env`**، لأن `--env-file` يغلب الصورة: `BIND_ADDR=127.0.0.1:8080` فيه يجعل الخادم لا يُرى من خارج الحاوية.
-* `-p 127.0.0.1:8080:8080` ينشر المنفذ على الجهاز نفسه فقط، والـreverse proxy يصل إليه هناك.
-* القاعدة في الـvolume `mijhar-data`، فتبقى بعد حذف الحاوية أو تحديث الصورة.
+Use it like the image in section 1, with `mijhar` in place of `ghcr.io/xjoc/mijhar:latest`.
 
-للتحقق: `curl http://127.0.0.1:8080/api/v1/health`، والسجل في `docker logs mijhar`.
+A server built without `frontend/dist` (for example plain `cargo build --release`) still runs and serves only `/api`. It logs this at startup:
 
-النسخ الاحتياطي والاستعادة في Docker: `docs/deploy/backup.md` قسم "في Docker".
+```text
+built without frontend/dist: only /api is served
+```
 
-## 5. أول مدير
+## 5. First admin
 
-لا أحد يدخل حتى يضيف المدير بريده. أضف أول مدير من سطر الأوامر، بالبريد الذي سيدخل به من مزود OIDC:
+For now the first admin is created from the command line, and sign-in is through OIDC only. A first-run setup page in the browser and password sign-in are planned but do not exist yet.
+
+Nobody can sign in until an admin's email is added. Add the first admin with the email they will use at the OIDC provider:
 
 * **systemd:**
   ```sh
   sudo -u mijhar DATABASE_PATH=/var/lib/mijhar/mijhar.db /usr/local/bin/mijhar create-admin --email you@example.com
   ```
-* **Docker** (والحاوية تعمل):
+* **Docker** (the container running):
   ```sh
   docker exec mijhar mijhar create-admin --email you@example.com
   ```
 
-والجواب `admin created: you@example.com`. البريد المكرر يُرفض. بقية المستخدمين يضيفهم المدير من شاشة الإدارة.
+The answer is `admin created: you@example.com`. A duplicate email is rejected. The admin adds the other users in the admin screen.
 
 ## 6. HTTPS
 
-الـreverse proxy (nginx أو Caddy أو غيرهما) يقدّم HTTPS على `PUBLIC_URL` ويحوّل كل المسارات إلى `127.0.0.1:8080`، ويمرر الترويسة `Host` كما هي. الخادم لا يضغط الملفات، ففعّل ضغط gzip أو brotli في الـproxy لـ`text/javascript` و`text/css` و`application/json`.
+The reverse proxy (nginx, Caddy or another) serves HTTPS on `PUBLIC_URL` and forwards every path to `127.0.0.1:8080`, passing the `Host` header unchanged. The server does not compress files, so turn on gzip or brotli in the proxy for `text/javascript`, `text/css` and `application/json`. See `docs/deploy/https.md`.
 
-## 7. أول دخول
+## 7. First sign-in
 
-1. افتح `PUBLIC_URL` في المتصفح. تظهر صفحة الدخول.
-2. اضغط زر الدخول، وادخل عند مزود OIDC بالبريد الذي أضفته في القسم 5.
-3. تعود إلى مِجهَر وقد دخلت. من شاشة الإدارة أضف المشاريع (مع متغير رابط كل منها في ملف البيئة) والمستخدمين وصلاحياتهم.
+1. Open `PUBLIC_URL` in the browser. The sign-in page appears.
+2. Press the sign-in button and sign in at the OIDC provider with the email you added in section 5.
+3. You return to Mijhar signed in. In the admin screen, add the projects (with each project's URL variable in the settings file), the users and their permissions.
 
-إن رفض الدخول: البريد غير مضاف أو غير نشط، أو غير مؤكَّد عند المزود (`email_verified`)، أو نطاقه خارج `ALLOWED_EMAIL_DOMAINS`.
+If sign-in is refused: the email is not added or not active, the provider has not verified it (`email_verified`), or its domain is outside `ALLOWED_EMAIL_DOMAINS`.
 
-## 8. التحديث
+## 8. Updating
 
-ابنِ الإصدار الجديد (`just release` أو `docker build`)، ثم استبدل الملف وأعد التشغيل (`sudo systemctl restart mijhar`)، أو احذف الحاوية وشغّلها من الصورة الجديدة بالأمر نفسه في القسم 4. ترحيلات القاعدة تُطبَّق عند الإقلاع. الصفحات المفتوحة تأخذ الإصدار الجديد عند تحديثها.
+* **Docker:** pull the new image, remove the container, and run the command from section 1 again:
+  ```sh
+  docker pull ghcr.io/xjoc/mijhar:latest
+  docker rm -f mijhar
+  ```
+* **systemd:** unpack the new archive, install the new `mijhar` over the old one, and run `sudo systemctl restart mijhar`.
+
+Database migrations run at startup. Open pages pick up the new version when they are reloaded. To back up and restore, see `docs/deploy/backup.md`.
