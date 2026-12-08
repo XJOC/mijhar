@@ -136,7 +136,7 @@ h1 { font-size: calc(22px * var(--fs)); font-weight: 600; line-height: 1.35; tex
 .hover { position: absolute; inset: 0; pointer-events: none; }
 .cross { position: absolute; width: 1px; background: var(--seam-strong); }
 .hdot { position: absolute; width: 9px; height: 9px; translate: -50% -50%; border-radius: 50%; box-shadow: 0 0 0 2px var(--panel); }
-.tip { position: absolute; top: 2px; z-index: 2; min-width: 168px; padding: 9px 11px; border: 1px solid var(--seam-strong); border-radius: var(--r-m); background: var(--panel-2); color: var(--ink); font-size: calc(13px * var(--fs)); direction: rtl; white-space: nowrap; }
+.tip { position: absolute; top: 2px; z-index: 2; min-width: 168px; padding: 9px 11px; border: 1px solid var(--seam-strong); border-radius: var(--r-m); background: var(--panel-2); color: var(--ink); font-size: calc(13px * var(--fs)); white-space: nowrap; }
 .tip .t-d { color: var(--muted); margin-bottom: 4px; }
 .tip .t-r { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .tip .t-r > span:first-child { display: inline-flex; align-items: center; gap: 6px; }
@@ -230,7 +230,9 @@ h1 { font-size: calc(22px * var(--fs)); font-weight: 600; line-height: 1.35; tex
 .fn-prev.worst { color: var(--down); }
 .fn.dense > .fn-conv { display: none; }
 .fn.dense .fn-prev { display: inline-flex; align-items: center; gap: 3px; }
-.fn.dense .fn-step + .fn-step { margin-top: 8px; }
+.fn.dense .fn-step { gap: 2px; margin-top: 12px; }
+.fn.dense .fn-head + .fn-step { margin-top: 0; }
+.fn.dense .fn-line { line-height: 1.35; }
 .fn.across { flex-direction: row; overflow: visible; align-items: stretch; }
 .fn.across .fn-step { flex: 1; min-width: 0; justify-content: flex-end; padding-inline: 10px; border-inline-start: 1px solid var(--seam); }
 .fn.across .fn-step:first-child { padding-inline-start: 0; border: 0; }
@@ -579,12 +581,12 @@ function spark(c, w, h, hi) {
   const svg = `<svg width="${w}" height="${h}" aria-hidden="true">${ref}<path d="${d}" fill="none" stroke="var(--accent)" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round"/>
     <line x1="${X(i0)}" x2="${X(i1)}" y1="${Y(vals[i0])}" y2="${Y(vals[i0])}" stroke="var(--prev)" stroke-dasharray="2 3"/>
     <circle cx="${X(i0)}" cy="${Y(vals[i0])}" r="3.5" fill="var(--panel)" stroke="var(--prev)" stroke-width="1.75"/>
-    <circle cx="${X(i1)}" cy="${Y(vals[i1])}" r="4.5" fill="var(--accent)" stroke="var(--panel)" stroke-width="2"/></svg>`;
+    ${i1 !== n - 1 ? `<circle cx="${X(n - 1)}" cy="${Y(vals[n - 1])}" r="3" fill="var(--accent)"/>` : ''}<circle cx="${X(i1)}" cy="${Y(vals[i1])}" r="4.5" fill="var(--accent)" stroke="var(--panel)" stroke-width="2"/></svg>`;
   let tip = '';
   if (hi != null) {
     const ch = (vals[i1] - vals[i0]) / Math.abs(vals[i0]); const good = c.better === 'down' ? ch < 0 : ch > 0;
-    const left = X(i1) / w > .55;
-    tip = `<div class="hover"><div class="tip" style="inset-inline-start:${left ? 'auto' : X(i1) + 12 + 'px'};inset-inline-end:${left ? w - X(i1) + 12 + 'px' : 'auto'}"><div class="t-d">${s[i1].l}</div><div class="t-r"><span class="num">${amt(kfmt(c, vals[i1]) + (c.unit || ''), c.money)}</span><span class="delta ${good ? 'up' : 'down'}" dir="ltr">${ch > 0 ? ic.up : ic.down}${pct(ch)}</span></div><div class="t-r" style="color:var(--muted)"><span>مقابل ${s[i0].l}</span><span class="num">${amt(kfmt(c, vals[i0]) + (c.unit || ''), c.money)}</span></div></div></div>`;
+    const left = X(i1) / w > .55; const high = Math.min(Y(vals[i0]), Y(vals[i1])) < h / 2;
+    tip = `<div class="hover"><div class="tip" style="${high ? 'top:auto;bottom:0' : 'top:0'};inset-inline-start:${left ? 'auto' : X(i1) + 14 + 'px'};inset-inline-end:${left ? w - X(i0) + 14 + 'px' : 'auto'}"><div dir="rtl"><div class="t-d">${s[i1].l}</div><div class="t-r"><span class="num">${amt(kfmt(c, vals[i1]) + (c.unit || ''), c.money)}</span><span class="delta ${good ? 'up' : 'down'}" dir="ltr">${ch > 0 ? ic.up : ic.down}${pct(ch)}</span></div><div class="t-r" style="color:var(--muted)"><span>مقابل ${s[i0].l}</span><span class="num">${amt(kfmt(c, vals[i0]) + (c.unit || ''), c.money)}</span></div></div></div></div>`;
   }
   return `<div dir="ltr" style="position:absolute;inset:0">${svg}${tip}</div>`;
 }
@@ -637,12 +639,12 @@ function gaugeSvg(c, w, h) {
   BANDS[c.better].forEach(([, cl], k) => { g += `<path d="${arc(cuts[k] + (k ? .008 : 0), cuts[k + 1] - (k < 2 ? .008 : 0), ro)}" fill="none" stroke="var(--${k === b.k ? cl : 'prev'})" stroke-width="${k === b.k ? 4 : 2}"/>`; });
   if (f > 0) g += `<path d="${arc(0, Math.max(f, .004), r)}" fill="none" stroke="var(--accent)" stroke-width="${sw}"/>`;
   const [ex, ey] = P(f, r);
-  g += `<line x1="${P(f, r - sw / 2 - 3)[0]}" y1="${P(f, r - sw / 2 - 3)[1]}" x2="${P(f, ro + 3)[0]}" y2="${P(f, ro + 3)[1]}" stroke="var(--ink)" stroke-width="2" stroke-linecap="round"/>`;
+  g += `<line x1="${P(f, r - sw / 2)[0]}" y1="${P(f, r - sw / 2)[1]}" x2="${P(f, ro + 3)[0]}" y2="${P(f, ro + 3)[1]}" stroke="var(--ink)" stroke-width="2" stroke-linecap="round"/>`;
   void ex; void ey;
   if (showCuts) c.cuts.forEach((cut) => { const t = (cut - c.min) / span; const [x, y] = P(t, ro + 11); g += `<text class="m" x="${x}" y="${y + 4}" text-anchor="middle">${fmt(cut)}</text>`; });
   g += `<text class="m" x="${cx - r}" y="${cy + 16}" text-anchor="middle">${fmt(c.min)}</text><text class="m" x="${cx + r}" y="${cy + 16}" text-anchor="middle">${fmt(c.max)}</text>`;
   const out = v > c.max ? '<span class="g-band ' + b.cls + '">فوق الحد الأعلى</span>' : v < c.min ? '<span class="g-band ' + b.cls + '">تحت الحد الأدنى</span>' : `<span class="g-band ${b.cls}">${b.name}</span>`;
-  const mid = `<div class="g-mid" style="inset-inline-start:${cx}px;top:${cy - Math.min(r - sw, 52)}px"><div class="kpi-v num" dir="ltr">${kfmt(c, v)}</div>${out}</div>`;
+  const mid = `<div class="g-mid" style="inset-inline-start:${cx}px;top:${cy - Math.min(r - sw - (r < 70 ? 8 : 0), 52)}px"><div class="kpi-v num" dir="ltr">${kfmt(c, v)}</div>${out}</div>`;
   return `<div dir="ltr" style="position:absolute;inset:0"><svg width="${w}" height="${Math.min(h, cy + 22)}" aria-hidden="true">${g}</svg>${mid}</div>`;
 }
 
@@ -729,7 +731,7 @@ function comboSvg(c, w, h, hi) {
     const x = L + hi * band + band / 2; const left = x / w > .55;
     const line = c.series.find((s) => s.kind === 'line');
     over = `<div class="hover"><div class="cross" style="inset-inline-start:${x}px;top:${T}px;height:${ph}px"></div>${line ? `<div class="hdot" style="inset-inline-start:${x}px;top:${(line.axis === 'end' ? yB : yA)(line.data[hi])}px;background:${cols[c.series.indexOf(line)]}"></div>` : ''}
-      <div class="tip" style="${left ? `inset-inline-end:${w - x + 12}px` : `inset-inline-start:${x + 12}px`};top:${T}px"><div class="t-d">${day(hi)}</div>${c.series.map((s, k) => `<div class="t-r"><span><i class="sw ${s.kind === 'bar' ? 'sq' : ''}" style="background:${cols[k]}"></i>${s.name}</span><span class="num">${amt(fmt(s.data[hi], s.decimals ?? null) + (s.suffix || ''), s.money)}</span></div>`).join('')}</div></div>`;
+      <div class="tip" style="${left ? `inset-inline-end:${w - x + 12}px` : `inset-inline-start:${x + 12}px`};top:${T}px"><div dir="rtl"><div class="t-d">${day(hi)}</div>${c.series.map((s, k) => `<div class="t-r"><span><i class="sw ${s.kind === 'bar' ? 'sq' : ''}" style="background:${cols[k]}"></i>${s.name}</span><span class="num">${amt(fmt(s.data[hi], s.decimals ?? null) + (s.suffix || ''), s.money)}</span></div>`).join('')}</div></div></div>`;
   }
   return `<div dir="ltr" style="position:absolute;inset:0"><svg width="${w}" height="${h}" aria-hidden="true">${g}</svg>${over}</div>`;
 }
