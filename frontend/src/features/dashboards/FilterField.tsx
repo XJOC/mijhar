@@ -6,6 +6,7 @@ import { Icon } from '../../components/icons';
 import { Popover } from '../../components/Popover';
 import { plural, t } from '../../i18n';
 import { formatNumber } from './charts/format';
+import { CHIP } from './filterChip';
 import { splitValues } from './filters';
 
 interface FilterFieldProps {
@@ -14,9 +15,6 @@ interface FilterFieldProps {
   onChange: (value: string[]) => void;
 }
 
-// DESIGN.md, Filter select: a 36px panel chip, the muted field name, then the value.
-const CHIP =
-  'relative flex h-9 min-w-0 items-center gap-1.5 rounded-md border border-seam bg-panel ps-2.75 pe-2.25 text-control whitespace-nowrap max-phone:flex-1';
 const BARE_CONTROL = 'min-w-0 flex-1 bg-transparent text-ink outline-none placeholder:text-muted';
 
 // Numbers and dates read left to right even on an Arabic page.

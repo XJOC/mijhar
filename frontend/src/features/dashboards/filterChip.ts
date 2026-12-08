@@ -1,0 +1,3 @@
+// DESIGN.md, Filter select: a 36px panel chip, the muted field name, then the value.
+export const CHIP =
+  'relative flex h-9 min-w-0 items-center gap-1.5 rounded-md border border-seam bg-panel ps-2.75 pe-2.25 text-control whitespace-nowrap max-phone:flex-1';

@@ -1,0 +1,118 @@
+import type { ReactNode } from 'react';
+import { Link } from 'react-router';
+
+import { ErrorState } from '../../components/ErrorState';
+import { Button, buttonClass } from '../../components/Button';
+import { SkeletonBar } from '../../components/Skeleton';
+import { t, type MessageKey } from '../../i18n';
+import { formatNumber } from './charts/format';
+import type { ValueList } from './valueList';
+
+function NoteBox({ children }: { children: ReactNode }) {
+  return <div className="flex flex-col items-start gap-1 px-2.5 pt-3.5 pb-2.5 text-control text-ink-2 text-pretty">{children}</div>;
+}
+
+const SUB = 'text-label text-muted';
+
+/** An admin's way to the filter's setup, where the source is edited. */
+function SetupLink({ dashboardId }: { dashboardId: number }) {
+  return (
+    <Link to={`/admin/dashboards/${String(dashboardId)}`} className={`${buttonClass()} mt-2.5 no-underline`}>
+      {t('valuelist.open_setup')}
+    </Link>
+  );
+}
+
+const SKELETON_WIDTHS = ['w-[58%]', 'w-[42%]', 'w-[66%]', 'w-[50%]', 'w-[38%]', 'w-[61%]'] as const;
+
+/** Six placeholder rows shaped like the real ones, boxes included for a multiple choice. */
+export function LoadingRows({ multiple }: { multiple: boolean }) {
+  return (
+    <div role="status" aria-label={t('valuelist.search_loading')} aria-busy="true" className="min-h-0 flex-1 overflow-hidden p-1.5">
+      {SKELETON_WIDTHS.map((width) => (
+        <div key={width} className="flex h-9 items-center gap-2.5 ps-2 max-phone:h-12">
+          {multiple && <SkeletonBar className="size-4" />}
+          <SkeletonBar className={width} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+interface NoteProps {
+  name: string;
+  /** The dashboard's id for an admin, who gets the way to the setup; null for a viewer. */
+  setupFor: number | null;
+}
+
+export function EmptyNote({ name, setupFor }: NoteProps) {
+  return (
+    <NoteBox>
+      <p>{t('valuelist.empty').replace('{name}', name)}</p>
+      <p className={SUB}>{setupFor === null ? t('valuelist.empty_viewer') : t('valuelist.empty_admin')}</p>
+      {setupFor !== null && <SetupLink dashboardId={setupFor} />}
+    </NoteBox>
+  );
+}
+
+/** A result that is not a list: its sentence says what the query must return. */
+export function ProblemNote({ message, setupFor }: { message: MessageKey; setupFor: number | null }) {
+  return (
+    <NoteBox>
+      <p>{t(message)}</p>
+      {setupFor !== null && <SetupLink dashboardId={setupFor} />}
+    </NoteBox>
+  );
+}
+
+interface FailedNoteProps extends NoteProps {
+  error: unknown;
+  /** The viewer already chose values, which the cards keep using. */
+  hasValues: boolean;
+  onRetry: () => void;
+}
+
+export function FailedNote({ name, setupFor, error, hasValues, onRetry }: FailedNoteProps) {
+  return (
+    <NoteBox>
+      <p>{t('valuelist.failed').replace('{name}', name)}</p>
+      <p className={SUB}>{hasValues ? t('valuelist.failed_keep') : t('valuelist.failed_none')}</p>
+      <div className="self-stretch">
+        <ErrorState error={error} onRetry={onRetry} />
+      </div>
+      {setupFor !== null && <SetupLink dashboardId={setupFor} />}
+    </NoteBox>
+  );
+}
+
+interface NoMatchProps {
+  query: string;
+  list: ValueList;
+  /** Applies the typed text as a value; offered only where the list shows what it sends. */
+  onUseTyped: () => void;
+}
+
+/** A search that matched nothing, and what the viewer can do next. */
+export function NoMatchNote({ query, list, onUseTyped }: NoMatchProps) {
+  const typed = list.truncated && !list.labelled;
+  let hint: MessageKey = 'valuelist.no_match_hint';
+  if (list.truncated) {
+    hint = typed ? 'valuelist.no_match_typed' : 'valuelist.no_match_labelled';
+  }
+  const shown = query.trim();
+  return (
+    <NoteBox>
+      <p>
+        {t(list.truncated ? 'valuelist.no_match_cut' : 'valuelist.no_match')
+          .replace('{query}', shown)
+          .replace('{count}', formatNumber(list.options.length))}
+      </p>
+      <p className={SUB}>{t(hint)}</p>
+      {typed && (
+        <Button className="mt-2.5" onClick={onUseTyped}>
+          {t('valuelist.use_typed').replace('{query}', shown)}
+        </Button>
+      )}
+    </NoteBox>
+  );
+}
