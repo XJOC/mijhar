@@ -1,5 +1,6 @@
 //! `GET /dashboards/:id`: a dashboard and its widgets, for anyone who may see
-//! its folder. The SQL of each widget is for admins only.
+//! its folder. The SQL of each widget, and of each filter's values query, is
+//! for admins only.
 
 use axum::Json;
 use axum::extract::State;

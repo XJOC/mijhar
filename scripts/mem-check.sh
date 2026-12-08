@@ -3,8 +3,10 @@
 # then fails if resident memory (RSS) is above the budget.
 #
 # With MEM_DB_URL set (a MySQL database holding scripts/mem-seed.sql), the
-# load is the query-path mix of scripts/mem-load.sh. Without it, the load is
-# REQUESTS concurrent calls to /health, which measures the idle server only.
+# load is the query-path mix of scripts/mem-load.sh followed by value-list
+# requests (the dashboard filters whose values come from a query). Without it,
+# the load is REQUESTS concurrent calls to /health, which measures the idle
+# server only.
 #
 # The budget only counts on Linux, the deployment target: macOS uses another
 # allocator, so numbers taken there show a trend and nothing more.
@@ -95,15 +97,85 @@ show() {
   printf '%-22s %6s MB  (anon %s, file %s)\n' "$1" "$(mb "$rss")" "$(mb "$anon")" "$(mb "$file")"
 }
 
+# The value-list requests: two dashboard filters whose lists are queries on the
+# seeded table, `whole` (500 rows, kept by the cache after its first answer)
+# and `cut` (the whole table, cut at 1000 rows and never kept, so each request
+# reads the database again). 30 and 10 requests, all at once, asked for as the
+# page does. Runs after the burst, so the burst's own counts stay exact.
+values_burst() {
+  local dashboard project body filter i code failed=0
+  # shellcheck source=/dev/null
+  . "$MEM_WORK/state"
+  dashboard=$(sqlite3 -cmd ".timeout 5000" "$DATABASE_PATH" "SELECT MIN(id) FROM dashboards;")
+  project=$(sqlite3 -cmd ".timeout 5000" "$DATABASE_PATH" "SELECT MIN(id) FROM projects;")
+  body="{\"title\":\"mem\",\"description\":\"\",\"layout\":\"seamed\",\"filters\":[
+    {\"name\":\"n\",\"label\":\"n\",\"kind\":\"number\",\"multiple\":false,\"allowed_values\":[]},
+    {\"name\":\"whole\",\"label\":\"whole\",\"kind\":\"number\",\"multiple\":false,\"allowed_values\":[],
+     \"values_query\":{\"project_id\":$project,\"sql\":\"SELECT id, label FROM big WHERE id <= 500\"}},
+    {\"name\":\"cut\",\"label\":\"cut\",\"kind\":\"number\",\"multiple\":false,\"allowed_values\":[],
+     \"values_query\":{\"project_id\":$project,\"sql\":\"SELECT id, label FROM big\"}}]}"
+  code=$(curl -sS -o /dev/null -w '%{http_code}' -X PUT \
+    -H "Origin: $PUBLIC_URL" -H "Cookie: mijhar_session=$TOKEN" \
+    -H 'Content-Type: application/json' -d "$body" \
+    "$PUBLIC_URL/api/v1/admin/dashboards/$dashboard")
+  if [ "$code" != 200 ]; then
+    echo "mem-check: saving the value-list filters answered $code" >&2
+    return 1
+  fi
+
+  local before
+  before=$(sqlite3 -cmd ".timeout 5000" "$DATABASE_PATH" "SELECT COALESCE(MAX(id), 0) FROM query_logs;")
+  rm -f "$MEM_WORK"/values.*
+  i=0
+  for filter in $(printf 'whole %.0s' $(seq 1 30)) $(printf 'cut %.0s' $(seq 1 10)); do
+    i=$((i + 1))
+    (
+      curl -sS -w '%{stderr}%{http_code}\n' \
+        -H "Origin: $PUBLIC_URL" -H "Cookie: mijhar_session=$TOKEN" \
+        "$PUBLIC_URL/api/v1/dashboards/$dashboard/filters/$filter/values" \
+        2>"$MEM_WORK/values.$i.code" | tail -c 64 >"$MEM_WORK/values.$i.tail"
+      echo "$filter" >"$MEM_WORK/values.$i.filter"
+    ) &
+  done
+  wait
+  local whole_ok=0 cut_ok=0 file base
+  for file in "$MEM_WORK"/values.*.code; do
+    base=${file%.code}
+    [ "$(tail -n 1 "$file")" = 200 ] || continue
+    case "$(cat "$base.filter")" in
+    whole) ! grep -q '"truncated":false' "$base.tail" || whole_ok=$((whole_ok + 1)) ;;
+    cut) ! grep -q '"truncated":true' "$base.tail" || cut_ok=$((cut_ok + 1)) ;;
+    esac
+  done
+  echo "  value lists: whole $whole_ok of 30 answered 200 and complete, cut $cut_ok of 10 answered 200 and cut"
+  [ "$whole_ok" -eq 30 ] && [ "$cut_ok" -eq 10 ] || failed=1
+
+  # A cut list is never kept, so each of the 10 reached the engine; a whole
+  # one reached it at least once, and the rest came from the cache.
+  local cut_runs whole_runs
+  cut_runs=$(sqlite3 -cmd ".timeout 5000" "$DATABASE_PATH" \
+    "SELECT COUNT(*) FROM query_logs WHERE id > $before AND widget_id IS NULL AND status = 'truncated';")
+  whole_runs=$(sqlite3 -cmd ".timeout 5000" "$DATABASE_PATH" \
+    "SELECT COUNT(*) FROM query_logs WHERE id > $before AND widget_id IS NULL AND status = 'ok';")
+  echo "  engine runs: cut $cut_runs of 10, whole $whole_runs (cache hits: $((30 - whole_runs)) of 30)"
+  if [ "$cut_runs" -ne 10 ] || [ "$whole_runs" -lt 1 ]; then
+    echo "mem-check: the value lists did not reach the engine as expected" >&2
+    failed=1
+  fi
+  return "$failed"
+}
+
 start=$(reading)
 
 if [ -n "${MEM_DB_URL:-}" ]; then
   load="query-mix"
-  echo "load: query-path mix of 100 requests"
+  echo "load: query-path mix of 100 requests, then 40 value-list requests"
   "$here/mem-load.sh" prepare || fail_setup "the setup requests did not answer as expected"
   began=$(date +%s)
   "$here/mem-load.sh" burst || fail_setup "the burst did not answer as expected"
   echo "  burst took $(($(date +%s) - began))s"
+  show "after the burst:" "$(reading)"
+  values_burst || fail_setup "the value-list requests did not answer as expected"
 else
   load="health-only"
   echo "load: /health only. MEM_DB_URL is not set, so the query path is NOT measured."
