@@ -1,0 +1,20 @@
+[
+ {"id": 1, "name": "Shop orders", "display": "bar", "database_id": 2, "collection_id": 5,
+  "collection": {"id": 5, "name": "Sales"},
+  "dataset_query": {"type": "native", "database": 2, "native": {
+    "query": "SELECT status, COUNT(*) AS orders FROM orders WHERE 1 = 1 [[AND status = {{status}}]] GROUP BY status",
+    "template-tags": {"status": {"name": "status", "display-name": "Status", "type": "text"}}}}},
+ {"id": 2, "name": "Shop revenue", "display": "scalar", "database_id": 2, "collection_id": 5,
+  "dataset_query": {"type": "native", "database": 2, "native": {
+    "query": "SELECT SUM(total) AS revenue FROM orders"}}},
+ {"id": 3, "name": "New leads", "display": "line", "database_id": 3, "collection_id": 5,
+  "dataset_query": {"type": "native", "database": 3, "native": {
+    "query": "SELECT DATE(created_at) AS day, COUNT(*) AS leads FROM leads WHERE 1 = 1 [[AND created_at >= {{since}}]] GROUP BY day",
+    "template-tags": {"since": {"name": "since", "display-name": "Since", "type": "date"}}}}},
+ {"id": 4, "name": "Open deals", "display": "scalar", "database_id": 3, "collection_id": 5,
+  "dataset_query": {"type": "native", "database": 3, "native": {
+    "query": "SELECT COUNT(*) AS deals FROM deals"}}},
+ {"id": 5, "name": "Site visits", "display": "scalar", "database_id": 9, "collection_id": 5,
+  "dataset_query": {"type": "native", "database": 9, "native": {
+    "query": "SELECT COUNT(*) AS visits FROM visits"}}}
+]

@@ -1,7 +1,9 @@
 //! `POST /widgets/:id/run` and `POST /widgets/:id/export.csv`: a widget's
 //! query with the dashboard's filter values. The checks run in a fixed order:
-//! the session (the extractor), the folder through `rbac`, the result cache
-//! (run only), then the engine.
+//! the session (the extractor), the folder and the widget's project through
+//! `rbac`, the result cache (run only), then the engine. The pool, the
+//! limits, the cache owner and the log row all follow the project the widget
+//! reads from, which may not be its dashboard's.
 
 use axum::extract::State;
 use axum::response::Response;
@@ -9,7 +11,7 @@ use bi_engine::executor::{Format, Query};
 use bi_engine::limits::Output;
 use bi_engine::source::ProjectSource;
 use bi_store::json_fields::DashboardFilter;
-use bi_store::models::{Project, QuerySource, User, Widget};
+use bi_store::models::{QuerySource, User, Widget};
 use bi_store::repos::{dashboards, folders, permissions, projects, widgets};
 use serde::Deserialize;
 
@@ -66,28 +68,35 @@ pub async fn export(
 /// A widget the user may run, with what running it needs.
 struct Target {
     widget: Widget,
-    project: Project,
+    /// The project the widget reads from.
+    project_id: i64,
     source: ProjectSource,
     filters: Vec<DashboardFilter>,
 }
 
 impl Target {
-    /// A folder the user may not open is `403` whether or not its project is
+    /// A widget the user may not run is `403` whether or not its project is
     /// active; an admin running an inactive project gets `project_inactive`.
     async fn open(state: &AppState, user: &User, id: i64) -> Result<Self, AppError> {
         let pool = &state.pool;
         let found = widgets::get(pool, id).await?;
         let folder = folders::get(pool, found.folder_id).await?;
         let project = projects::get(pool, found.project_id).await?;
+        let home = if found.project_id == found.dashboard_project_id {
+            None
+        } else {
+            Some(projects::get(pool, found.dashboard_project_id).await?)
+        };
+        let home = home.as_ref().unwrap_or(&project);
         let perms = permissions::for_user(pool, user.id).await?;
-        if !rbac::can_open_folder(user.role, &perms, &project, &folder) {
+        if !rbac::can_run_widget(user.role, &perms, home, &folder, &project) {
             return Err(AppError::Forbidden);
         }
         let source = query::runnable_source(&project)?;
         let dashboard = dashboards::get(pool, found.widget.dashboard_id).await?;
         Ok(Self {
             widget: found.widget,
-            project,
+            project_id: project.id,
             source,
             filters: dashboard.filters,
         })
@@ -97,7 +106,7 @@ impl Target {
         Owner {
             widget_id: self.widget.id,
             dashboard_id: self.widget.dashboard_id,
-            project_id: self.project.id,
+            project_id: self.project_id,
         }
     }
 
@@ -117,7 +126,7 @@ impl Target {
         };
         let run = RunContext {
             user_id: user.id,
-            project_id: self.project.id,
+            project_id: self.project_id,
             widget_id: Some(self.widget.id),
             source: match format {
                 Format::Json => QuerySource::Dashboard,

@@ -22,6 +22,9 @@ pub(crate) struct Tag {
     pub(crate) widget_type: Option<String>,
     #[serde(default)]
     pub(crate) dimension: Value,
+    /// Metabase's "table and field alias" option of a Field Filter: what
+    /// the question calls the column, such as `o.created_at`.
+    pub(crate) alias: Option<String>,
     /// Set by `attach`; `None` when `fields.json` lacks the field.
     #[serde(skip)]
     pub(crate) column: Option<Column>,

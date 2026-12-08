@@ -3,6 +3,7 @@
 //! (`condition.rs`), and the card's variables become what that condition
 //! uses. The engine needs no change.
 
+mod column;
 mod condition;
 
 use std::borrow::Cow;
@@ -25,8 +26,13 @@ pub(crate) enum FieldFilterSkip {
     NamedColumn,
     /// The field is not in `fields.json`, or the export has no such file.
     NoField,
-    /// A backtick in the table or column name, which cannot be quoted.
+    /// A backtick in the table, alias or column name, which cannot be quoted.
     Backtick,
+    /// The question reads the table under more than one name, and the
+    /// variable does not say which one the filter means.
+    SeveralNames,
+    /// The variable's alias option is not a column name.
+    BadAlias,
     /// A variable the rewrite would add is already a tag of the card.
     NameTaken(String),
 }
@@ -39,6 +45,8 @@ pub(crate) struct Rewritten<'a> {
     pub(crate) field_filters: usize,
     /// One of them was used inside a Metabase block `[[ ... ]]`.
     pub(crate) in_block: bool,
+    /// One of them names its column by an alias instead of the real table.
+    pub(crate) aliased: bool,
 }
 
 /// Every variable of `tags` in name order, with each Field Filter's
@@ -49,12 +57,14 @@ pub(crate) fn rewrite<'a>(
 ) -> Result<Rewritten<'a>, Skip> {
     let mut variables = Vec::new();
     let mut conversions = Vec::new();
+    let mut aliased = false;
     for (name, tag) in tags {
         if tag.kind != "dimension" {
             variables.push(classify::variable(name, tag)?);
             continue;
         }
-        let conversion = conversion(name, tag).map_err(Skip::FieldFilter)?;
+        let (conversion, by_alias) = conversion(sql, name, tag).map_err(Skip::FieldFilter)?;
+        aliased |= by_alias;
         for variable in conversion.variables(classify::label(name, tag)) {
             if variable.name != *name && tags.contains_key(&variable.name) {
                 return Err(Skip::FieldFilter(FieldFilterSkip::NameTaken(variable.name)));
@@ -75,10 +85,16 @@ pub(crate) fn rewrite<'a>(
         variables,
         field_filters: conversions.len(),
         in_block,
+        aliased,
     })
 }
 
-fn conversion<'t>(name: &'t str, tag: &Tag) -> Result<Conversion<'t>, FieldFilterSkip> {
+/// The conversion, and whether it names its column by an alias.
+fn conversion<'t>(
+    sql: &str,
+    name: &'t str,
+    tag: &Tag,
+) -> Result<(Conversion<'t>, bool), FieldFilterSkip> {
     let widget = match tag.widget_type.as_deref() {
         Some("date/range") => Widget::Range,
         Some("date/month-year") => Widget::Month,
@@ -86,11 +102,12 @@ fn conversion<'t>(name: &'t str, tag: &Tag) -> Result<Conversion<'t>, FieldFilte
         Some(other) => return Err(FieldFilterSkip::Widget(other.to_owned())),
         None => return Err(FieldFilterSkip::NoWidget),
     };
-    match (tag.dimension(), &tag.column) {
-        (Dimension::Name, _) => Err(FieldFilterSkip::NamedColumn),
-        (_, None) => Err(FieldFilterSkip::NoField),
-        (_, Some(column)) => Conversion::new(name, widget, column),
-    }
+    let column = match (tag.dimension(), &tag.column) {
+        (Dimension::Name, _) => return Err(FieldFilterSkip::NamedColumn),
+        (_, None) => return Err(FieldFilterSkip::NoField),
+        (_, Some(column)) => column::reference(sql, tag, column)?,
+    };
+    Ok((Conversion::new(name, widget, column.text), column.aliased))
 }
 
 /// The rewritten SQL, and whether any use sat inside a block.
@@ -123,12 +140,16 @@ mod tests {
     use super::*;
     use crate::tags::Column;
 
-    fn tags(value: Value) -> BTreeMap<String, Tag> {
+    pub(super) fn tags(value: Value) -> BTreeMap<String, Tag> {
         serde_json::from_value(value).unwrap()
     }
 
     /// Gives a tag its column, as `tags::attach` does.
-    fn on(mut tags: BTreeMap<String, Tag>, name: &str, column: &str) -> BTreeMap<String, Tag> {
+    pub(super) fn on(
+        mut tags: BTreeMap<String, Tag>,
+        name: &str,
+        column: &str,
+    ) -> BTreeMap<String, Tag> {
         let tag = tags.get_mut(name).unwrap();
         tag.column = Some(Column {
             table: "orders".to_owned(),
@@ -137,17 +158,17 @@ mod tests {
         tags
     }
 
-    fn created(widget: &str) -> BTreeMap<String, Tag> {
+    pub(super) fn created(widget: &str) -> BTreeMap<String, Tag> {
         let created = json!({"created": {"type": "dimension", "display-name": "Created",
             "widget-type": widget, "dimension": ["field", 31, null]}});
         on(tags(created), "created", "created_at")
     }
 
-    fn rewritten<'a>(sql: &'a str, tags: &BTreeMap<String, Tag>) -> Rewritten<'a> {
+    pub(super) fn rewritten<'a>(sql: &'a str, tags: &BTreeMap<String, Tag>) -> Rewritten<'a> {
         rewrite(sql, tags).unwrap()
     }
 
-    fn skip(sql: &str, tags: &BTreeMap<String, Tag>) -> FieldFilterSkip {
+    pub(super) fn skip(sql: &str, tags: &BTreeMap<String, Tag>) -> FieldFilterSkip {
         match rewrite(sql, tags) {
             Err(Skip::FieldFilter(reason)) => reason,
             other => panic!("expected a Field Filter skip, got {other:?}"),

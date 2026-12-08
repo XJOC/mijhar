@@ -1,0 +1,12 @@
+{"id": 1, "name": "Mixed", "collection_id": 5,
+ "parameters": [{"id": "p1", "name": "Status", "type": "category"},
+                {"id": "p2", "name": "Since", "type": "date/single"}],
+ "dashcards": [
+   {"id": 10, "card_id": 3, "row": 0, "col": 0, "size_x": 12, "size_y": 6,
+    "parameter_mappings": [
+      {"parameter_id": "p2", "card_id": 3, "target": ["variable", ["template-tag", "since"]]}]},
+   {"id": 11, "card_id": 1, "row": 0, "col": 12, "size_x": 12, "size_y": 6,
+    "parameter_mappings": [
+      {"parameter_id": "p1", "card_id": 1, "target": ["variable", ["template-tag", "status"]]}]},
+   {"id": 12, "card_id": 2, "row": 6, "col": 0, "size_x": 6, "size_y": 3},
+   {"id": 13, "card_id": 5, "row": 6, "col": 6, "size_x": 6, "size_y": 3}]}

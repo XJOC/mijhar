@@ -49,7 +49,7 @@ function GhostCell({ cell, width, layout, height }: GhostCellProps) {
   return (
     <div
       aria-hidden="true"
-      className={`flex min-w-0 flex-col overflow-hidden bg-bg px-3.5 pt-3 pb-3.5 max-phone:hidden ${cellFrame(layout, false)} ${spanClass(width, cell.chart_type)} ${rowSpanClass(height)}`}
+      className={`flex min-w-0 flex-col overflow-hidden bg-bg px-3.5 pt-3 pb-3.5 max-phone:hidden ${cellFrame(layout)} ${spanClass(width, cell.chart_type)} ${rowSpanClass(height)}`}
     >
       <span className="truncate text-title-card font-medium text-muted">{cell.title}</span>
       <span className="mt-3.5 block h-2.5 w-7/10 rounded-sm bg-skel opacity-70" />

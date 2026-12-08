@@ -6,6 +6,8 @@
 //!   project that has `all_folders = 1`, or with a `folder_permissions` row
 //!   for the folder together with a `project_permissions` row for its project.
 //! * A deactivated project is hidden from everyone but admins.
+//! * A widget that reads from another project than its dashboard's also
+//!   needs that project to show: any `project_permissions` row for it.
 //! * The table explorer follows `can_browse_tables` alone.
 
 use bi_store::models::{Folder, Project, ProjectPermission, Role, UserPermissions};
@@ -39,6 +41,20 @@ pub fn can_open_folder(
     folder: &Folder,
 ) -> bool {
     can_see_project(role, perms, project) && can_see_folder(role, perms, folder)
+}
+
+/// What running a widget asks: its dashboard's folder opens, and so does the
+/// project it reads from when that is not the dashboard's (`home`). A row for
+/// that project is enough, since the widget sits in none of its folders.
+pub fn can_run_widget(
+    role: Role,
+    perms: &UserPermissions,
+    home: &Project,
+    folder: &Folder,
+    project: &Project,
+) -> bool {
+    can_open_folder(role, perms, home, folder)
+        && (project.id == home.id || can_see_project(role, perms, project))
 }
 
 pub fn can_see_folder(role: Role, perms: &UserPermissions, folder: &Folder) -> bool {
@@ -233,6 +249,44 @@ mod tests {
 
         let none = perms(vec![], vec![]);
         assert!(can_browse_project(Role::Admin, &none, &inactive));
+    }
+
+    #[test]
+    fn a_widget_of_another_project_needs_a_grant_on_it_too() {
+        let home = project_row(PROJECT_A, true);
+        let away = project_row(PROJECT_B, true);
+        let folder = folder(10, PROJECT_A);
+        let run = |perms: &UserPermissions, project: &Project| {
+            can_run_widget(Role::Viewer, perms, &home, &folder, project)
+        };
+
+        let folder_only = perms(vec![project(PROJECT_A, true, false)], vec![]);
+        assert!(run(&folder_only, &home));
+        assert!(!run(&folder_only, &away));
+
+        let both = perms(
+            vec![
+                project(PROJECT_A, true, false),
+                project(PROJECT_B, false, false),
+            ],
+            vec![],
+        );
+        assert!(run(&both, &away));
+        assert!(!run(&both, &project_row(PROJECT_B, false)));
+
+        // The widget's project alone does not open the dashboard's folder.
+        let away_only = perms(vec![project(PROJECT_B, true, true)], vec![]);
+        assert!(!run(&away_only, &away));
+
+        let none = perms(vec![], vec![]);
+        let inactive = project_row(PROJECT_B, false);
+        assert!(can_run_widget(
+            Role::Admin,
+            &none,
+            &home,
+            &folder,
+            &inactive
+        ));
     }
 
     #[test]

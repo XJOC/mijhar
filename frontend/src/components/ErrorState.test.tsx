@@ -29,6 +29,12 @@ test('a failure that can pass keeps the retry and has no link', () => {
   expect(html).not.toContain('href="/"');
 });
 
+test('a failure gives its Arabic cause and never the machine code', () => {
+  const html = render(new ApiError(504, 'query_timeout'));
+  expect(html).toContain(t('errors.query_timeout'));
+  expect(html).not.toContain('query_timeout');
+});
+
 test('a page that does not exist says so and links back home', () => {
   const html = renderToStaticMarkup(
     <MemoryRouter>

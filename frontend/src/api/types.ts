@@ -183,6 +183,8 @@ export interface Widget {
   width: number;
   /** 1 to 3 rows of the board's fixed row height. */
   height: number;
+  /** The project the widget reads from: its dashboard's unless it names another. Never null. */
+  project_id: number;
 }
 
 /** Matches `Layout` in bi-store: cells touching with 1px seams, or apart with their own frames. */

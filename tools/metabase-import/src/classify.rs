@@ -89,6 +89,10 @@ pub(crate) struct NativeCard<'a> {
     pub(crate) field_filters: usize,
     /// One of them was used inside a Metabase block `[[ ... ]]`.
     pub(crate) field_filter_in_block: bool,
+    /// One of them names its column by an alias instead of the real table.
+    pub(crate) field_filter_aliased: bool,
+    /// The Metabase database the card reads, which `target` maps.
+    pub(crate) database: i64,
     pub(crate) target: &'a Target,
 }
 
@@ -97,8 +101,8 @@ pub(crate) fn classify<'a>(card: &'a Card, targets: &'a Targets) -> Result<Nativ
     let (sql, tags) = native(query)?;
     let rewritten = field_filter::rewrite(sql, tags)?;
     let database = card.database_id.or(query.database);
-    let target = database
-        .and_then(|id| targets.get(&id))
+    let (database, target) = database
+        .and_then(|id| Some((id, targets.get(&id)?)))
         .ok_or(Skip::UnmappedDatabase(database))?;
     check_sql(&rewritten.sql, &rewritten.variables, &target.db_name)?;
     Ok(NativeCard {
@@ -107,6 +111,8 @@ pub(crate) fn classify<'a>(card: &'a Card, targets: &'a Targets) -> Result<Nativ
         variables: rewritten.variables,
         field_filters: rewritten.field_filters,
         field_filter_in_block: rewritten.in_block,
+        field_filter_aliased: rewritten.aliased,
+        database,
         target,
     })
 }
