@@ -125,6 +125,13 @@ fn dashboard(f: &mut Formatter<'_>, planned: &PlannedDashboard) -> fmt::Result {
         planned.widgets.len(),
         planned.input.filters.len()
     )?;
+    if planned.text_cards > 0 {
+        writeln!(
+            f,
+            "  * بطاقات بلا سؤال (نص أو عنوان أو رابط) لم تُنقل: {}",
+            planned.text_cards
+        )?;
+    }
     for (title, display) in &planned.retyped {
         writeln!(
             f,
@@ -218,6 +225,7 @@ mod tests {
             },
             widgets: Vec::new(),
             retyped: vec![("Funnel".to_owned(), "funnel".to_owned())],
+            text_cards: 2,
             unmapped: Vec::new(),
             conflicts: Vec::new(),
             dropped: vec!["Unused".to_owned()],
@@ -271,6 +279,7 @@ mod tests {
         .to_string();
         assert!(text.contains("الوضع: كتابة"));
         assert!(text.contains("«Funnel» صارت جدولاً، ونوعها في Metabase هو funnel"));
+        assert!(text.contains("* بطاقات بلا سؤال (نص أو عنوان أو رابط) لم تُنقل: 2"));
         assert!(text.contains("لم تُنقل: Unused"));
         assert!(text.contains("* بطاقة رقم 3 «Builder» في لوحة «Sales»: سؤال مبني بالواجهة"));
         assert!(text.contains("«Ops» (رقم 2): لوحة بالعنوان نفسه"));
