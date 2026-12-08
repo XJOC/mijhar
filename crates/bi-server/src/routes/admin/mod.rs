@@ -5,6 +5,7 @@ pub(super) mod dashboards;
 mod folders;
 mod permissions;
 mod projects;
+pub(super) mod tabs;
 mod users;
 pub(super) mod widgets;
 
@@ -41,6 +42,8 @@ pub fn router() -> Router<AppState> {
             delete(permissions::revoke_folder),
         )
         .route("/dashboards", post(dashboards::create))
+        .route("/dashboards/{id}/tabs", post(tabs::create))
+        .route("/tabs/{id}", put(tabs::update).delete(tabs::delete))
         .route(
             "/dashboards/{id}",
             put(dashboards::update).delete(dashboards::delete),
@@ -84,6 +87,9 @@ mod tests {
         (Method::POST, "/api/v1/admin/dashboards"),
         (Method::PUT, "/api/v1/admin/dashboards/1"),
         (Method::DELETE, "/api/v1/admin/dashboards/1"),
+        (Method::POST, "/api/v1/admin/dashboards/1/tabs"),
+        (Method::PUT, "/api/v1/admin/tabs/1"),
+        (Method::DELETE, "/api/v1/admin/tabs/1"),
         (Method::POST, "/api/v1/admin/widgets"),
         (Method::PUT, "/api/v1/admin/widgets/1"),
         (Method::DELETE, "/api/v1/admin/widgets/1"),

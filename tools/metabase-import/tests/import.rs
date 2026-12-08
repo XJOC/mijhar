@@ -238,6 +238,7 @@ async fn apply_writes_the_dashboard_and_a_second_run_adds_nothing() {
             x: Some("day".to_owned()),
             y: vec!["total".to_owned()],
             money: vec![],
+            ..Default::default()
         }
     );
     assert!(

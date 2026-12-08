@@ -50,7 +50,7 @@ pub(crate) fn visual_config(card: &Card) -> VisualConfig {
     VisualConfig {
         x,
         y,
-        money: Vec::new(),
+        ..Default::default()
     }
 }
 
@@ -101,6 +101,8 @@ pub(crate) fn widget(
         width: width(dashcard.size_x),
         height: height(dashcard.size_y),
         project_id: (project != dashboard_project).then_some(project),
+        tab_id: None,
+        body: None,
     }
 }
 
@@ -211,6 +213,7 @@ mod tests {
                 x: Some("status".to_owned()),
                 y: vec!["total".to_owned()],
                 money: vec![],
+                ..Default::default()
             }
         );
         let kpi = card("scalar", json!({"scalar.field": "revenue"}));
@@ -222,6 +225,7 @@ mod tests {
                 x: None,
                 y: vec![],
                 money: vec![],
+                ..Default::default()
             }
         );
     }

@@ -45,7 +45,9 @@ async fn write_schema(path: &Path, version: i64) -> common::TestResult<()> {
          INSERT INTO dashboards (folder_id, title) VALUES (1, 'd');
          INSERT INTO widgets (dashboard_id, title, chart_type, sql_query, visual_config_json)
              VALUES (1, 'count', 'kpi', 'SELECT 1', '{\"x\":null,\"y\":[]}'),
-                    (1, 'daily', 'line', 'SELECT 1', '{\"x\":null,\"y\":[]}');",
+                    (1, 'daily', 'line', 'SELECT 1', '{\"x\":null,\"y\":[]}');
+         INSERT INTO query_logs (project_id, widget_id, source, duration_ms, status)
+             VALUES (1, 1, 'dashboard', 5, 'ok'), (1, 2, 'export', 7, 'ok'), (1, NULL, 'editor', 9, 'ok');",
     )
     .execute(&mut conn)
     .await?;
@@ -123,4 +125,155 @@ async fn widgets_written_before_they_had_a_project_follow_their_dashboard() {
         let found = widgets::get(&pool, widget.id).await.unwrap();
         assert_eq!((found.dashboard_project_id, found.project_id), (1, 1));
     }
+}
+
+type StoredWidget = (
+    i64,
+    i64,
+    String,
+    String,
+    String,
+    String,
+    i64,
+    i64,
+    i64,
+    Option<i64>,
+    String,
+    String,
+);
+
+const STORED_WIDGETS: &str = "SELECT id, dashboard_id, title, chart_type, sql_query, \
+    visual_config_json, position, width, height, project_id, created_at, updated_at \
+    FROM widgets ORDER BY id";
+
+const LOG_LINKS: &str = "SELECT id, widget_id FROM query_logs ORDER BY id";
+
+/// The tabs migration rebuilds `widgets`, and dropping the old table clears
+/// `query_logs.widget_id`; the log rows must come out linked as they went in.
+#[tokio::test]
+async fn the_rebuild_keeps_every_card_by_its_number_and_its_log_links() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("app.db");
+    write_schema(&path, 3).await.unwrap();
+    let mut conn = SqliteConnectOptions::new()
+        .filename(&path)
+        .connect()
+        .await
+        .unwrap();
+    let cards_before: Vec<StoredWidget> = sqlx::query_as(STORED_WIDGETS)
+        .fetch_all(&mut conn)
+        .await
+        .unwrap();
+    let links_before: Vec<(i64, Option<i64>)> = sqlx::query_as(LOG_LINKS)
+        .fetch_all(&mut conn)
+        .await
+        .unwrap();
+    conn.close().await.unwrap();
+    assert_eq!(cards_before.len(), 2);
+    assert_eq!(links_before, [(1, Some(1)), (2, Some(2)), (3, None)]);
+
+    let pool = bi_store::db::open(&path).await.unwrap();
+    let cards: Vec<StoredWidget> = sqlx::query_as(STORED_WIDGETS)
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+    assert_eq!(cards, cards_before);
+    let links: Vec<(i64, Option<i64>)> = sqlx::query_as(LOG_LINKS).fetch_all(&pool).await.unwrap();
+    assert_eq!(links, links_before);
+    for widget in widgets::list(&pool, 1).await.unwrap() {
+        assert_eq!((widget.tab_id, widget.body), (None, None));
+    }
+
+    let index: Option<String> = sqlx::query_scalar(
+        "SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'idx_widgets_dashboard'",
+    )
+    .fetch_optional(&pool)
+    .await
+    .unwrap();
+    assert!(index.is_some());
+    let leftovers: Vec<String> = sqlx::query_scalar(
+        "SELECT name FROM sqlite_temp_master WHERE name = 'log_widgets' \
+         UNION SELECT name FROM sqlite_master WHERE name = 'widgets_new'",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert!(leftovers.is_empty());
+
+    // The links still follow the foreign key: deleting a card clears its logs' link only.
+    widgets::delete(&pool, 1).await.unwrap();
+    let links: Vec<(i64, Option<i64>)> = sqlx::query_as(LOG_LINKS).fetch_all(&pool).await.unwrap();
+    assert_eq!(links, [(1, None), (2, Some(2)), (3, None)]);
+}
+
+#[tokio::test]
+async fn a_chart_type_the_enum_does_not_know_is_read_as_an_error() {
+    let (_dir, pool) = upgraded_from(3).await.unwrap();
+
+    sqlx::query("UPDATE widgets SET chart_type = 'donut' WHERE id = 2")
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert!(widgets::get(&pool, 2).await.is_err());
+    assert!(widgets::list(&pool, 1).await.is_err());
+    assert!(widgets::get(&pool, 1).await.is_ok());
+}
+
+async fn insert_card(
+    pool: &SqlitePool,
+    (chart_type, sql, body): (&str, &str, Option<String>),
+    (width, height): (i64, i64),
+) -> Result<SqliteQueryResult, sqlx::Error> {
+    sqlx::query(
+        "INSERT INTO widgets (dashboard_id, title, chart_type, sql_query, body, width, height, \
+         visual_config_json) VALUES (1, '', ?, ?, ?, ?, ?, '{\"x\":null,\"y\":[]}')",
+    )
+    .bind(chart_type)
+    .bind(sql)
+    .bind(body)
+    .bind(width)
+    .bind(height)
+    .execute(pool)
+    .await
+}
+
+#[tokio::test]
+async fn the_checks_hold_text_and_heading_cards_to_their_shape() {
+    let (_dir, pool) = upgraded_from(3).await.unwrap();
+    let some = |text: &str| Some(text.to_owned());
+
+    let refused = [
+        (("text", "", None), (2, 2)),
+        (("text", "", some("")), (2, 2)),
+        (("text", "", some(&"t".repeat(5001))), (2, 2)),
+        (("text", "SELECT 1", some("hi")), (2, 2)),
+        (("bar", "SELECT 1", some("stray")), (2, 2)),
+        (("heading", "", some("")), (4, 1)),
+        (("heading", "", some(&"h".repeat(121))), (4, 1)),
+        (("heading", "", some("two\nlines")), (4, 1)),
+        (("heading", "", some("narrow")), (3, 1)),
+        (("heading", "", some("tall")), (4, 2)),
+    ];
+    for (card, size) in refused {
+        let label = format!("{card:?} {size:?}");
+        let result = insert_card(&pool, card, size).await;
+        assert!(check_failed(result), "{label}");
+    }
+    let with_project = sqlx::query(
+        "INSERT INTO widgets (dashboard_id, title, chart_type, sql_query, body, project_id) \
+         VALUES (1, '', 'text', '', 'hi', 1)",
+    )
+    .execute(&pool)
+    .await;
+    assert!(check_failed(with_project));
+
+    for (card, size) in [
+        (("text", "", some(&"t".repeat(5000))), (1, 1)),
+        (("heading", "", some(&"h".repeat(120))), (4, 1)),
+        (("combo", "SELECT 1", None), (2, 2)),
+    ] {
+        insert_card(&pool, card, size).await.unwrap();
+    }
+    // The two seeded cards are untouched by the refusals.
+    assert_eq!(widgets::list(&pool, 1).await.unwrap().len(), 5);
 }
