@@ -47,3 +47,12 @@ test('the preview card and the run bar give the Arabic cause without the machine
   expect(html).toContain(t('errors.query_timeout'));
   expect(html).not.toContain('query_timeout');
 });
+
+test('the preview draws edit card dimmed, like the tools beside it that do nothing here', () => {
+  const html = renderToStaticMarkup(
+    <MemoryRouter>
+      <PreviewCard form={form} preview={timedOut} layout="seamed" filtered={false} stale={false} onRun={() => undefined} />
+    </MemoryRouter>,
+  );
+  expect(html).toMatch(new RegExp(`<a[^>]*aria-label="${t('widget.edit')}"[^>]*class="[^"]*opacity-60`));
+});

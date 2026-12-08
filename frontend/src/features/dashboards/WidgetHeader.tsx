@@ -66,7 +66,8 @@ function Tools({ tools, compact, inert }: ToolsProps) {
       <div role="group" aria-label={t('widget.actions')} inert={inert} className={`flex items-center gap-px ${floating} ${ROW_HIDDEN}`}>
         {tools.map((tool) =>
           tool.id === 'edit' ? (
-            <Link key={tool.id} to={tool.to} aria-label={tool.label} title={tool.label} className={LINK_ICON}>
+            // Dimmed when inert, like the disabled buttons beside it; inert already stops the click.
+            <Link key={tool.id} to={tool.to} aria-label={tool.label} title={tool.label} className={`${LINK_ICON} ${inert ? 'opacity-60' : ''}`}>
               <Icon name={tool.icon} size={15} />
             </Link>
           ) : (
