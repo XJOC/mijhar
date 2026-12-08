@@ -665,7 +665,7 @@ function wfRows(c, w, h, bars) {
 }
 /* the fold a card will draw is decided before the plot, so the line that names it is reserved and the plot is never redrawn under it */
 function wfFold(c, d, W, H, rows) {
-  const extra = (c.firstTotal ? 1 : 0) + (c.endTotal ? 1 : 0); const hSlot = H - (rows >= 2 ? 26 : 0) - 28;
+  const extra = (c.firstTotal ? 1 : 0) + (c.endTotal ? 1 : 0); const hSlot = H - (rows >= 2 && !phone() ? 26 : 0) - 28;
   return wfBars(c, d, W - 60 < 420 ? Math.max(3, Math.floor((hSlot - 4) / 22) - extra) : 22).folded;
 }
 function wfSvg(c, w, h) {
@@ -706,7 +706,7 @@ function wfSvg(c, w, h) {
   return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(altText(c, dataFor(c)))}">${g}</svg>`;
 }
 function wfHtml(c, W, H, rows) {
-  PLOTS[c.id] = { fn: wfSvg, c, rows };
+  PLOTS[c.id] = { fn: wfSvg, c, rows, after: (el, p) => { const n = el.parentNode.querySelector('.wf-foot'); if (n) { n.hidden = !p.folded; n.textContent = `«أخرى» تجمع ${p.folded} خطوة صغيرة. ملف CSV يحوي الخطوات كلها.`; } } };
   const folded = wfFold(c, dataFor(c), W, H, rows);
   const key = rows >= 2 ? `<div class="legend"><span><i class="sw sq" style="background:var(--accent)"></i>إجمالي</span><span><i class="sw sq" style="background:var(--up)"></i>${c.better === 'down' ? 'نقصان جيد' : 'زيادة'}</span><span><i class="sw sq" style="background:var(--down)"></i>${c.better === 'down' ? 'زيادة غير مرغوبة' : 'نقصان'}</span></div>` : '';
   const note = folded && rows >= 2 ? `<p class="wf-foot">«أخرى» تجمع ${folded} خطوة صغيرة. ملف CSV يحوي الخطوات كلها.</p>` : '';
@@ -741,7 +741,7 @@ function sankeyLayout(links, W, H) {
   });
   return { nodes, links: ls, cols, nl };
 }
-function sankeyFits(c, W, rows) { const d = dataFor(c); const names = new Set(d.flatMap((l) => [l[0], l[1]])); return W >= 300 && rows >= 2 && names.size <= 40 && d.length <= 120; }
+function sankeyFits(c, W, rows) { const d = dataFor(c); const names = new Set(d.flatMap((l) => [l[0], l[1]])); return W >= 300 && rows >= 2 && names.size <= (W < 400 ? 20 : 40) && d.length <= 120; }
 function sankeySvg(c, w, h) {
   const d = dataFor(c); const lay = sankeyLayout(d, w, h - 4);
   if (lay.cycle) return '';
@@ -789,17 +789,17 @@ function skLight(slot, hi) {
   svg.querySelectorAll('.sk-link').forEach((e) => e.classList.toggle('on', onL.has(+e.dataset.lk)));
   svg.querySelectorAll('.sk-node').forEach((e) => e.classList.toggle('on', onN.has(+e.dataset.nk)));
 }
-function flowList(c, rows) {
+function flowList(c, rows, W) {
   const d = [...dataFor(c)].sort((a, b) => b[2] - a[2]); const top = d[0][2];
   const names = new Set(d.flatMap((l) => [l[0], l[1]]));
-  const over = names.size > 40 || d.length > 120;
+  const lim = W < 400 ? 20 : 40; const over = names.size > lim || d.length > 120;
   const li = d.map(([s, t, v]) => `<li class="fl-row"><div class="fl-line"><span class="nm" title="${esc(s)}">${esc(s)}</span>${ic.next}<span class="nm to" title="${esc(t)}">${esc(t)}</span><span class="num" dir="ltr">${fmt(v)}</span></div><div class="fl-track" aria-hidden="true"><i style="width:${(v / top * 100).toFixed(1)}%"></i></div></li>`).join('');
-  return `<div class="sk-wrap">${over ? `<p class="note-in">النتيجة أكبر من حد الرسم، وهو 40 عقدة و120 تدفقاً. تظهر أكبر التدفقات هنا.</p>` : ''}<div class="fl"><ul style="margin:0;padding:0;list-style:none" aria-label="${esc(c.title)}: ${d.length} تدفقاً مرتبة بالأكبر، أكبرها من ${esc(d[0][0])} إلى ${esc(d[0][1])} ${fmt(top)}">${li}</ul></div></div>`;
+  return `<div class="sk-wrap">${over ? `<p class="note-in">النتيجة أكبر من حد الرسم في بطاقة بهذا العرض، وهو ${lim} عقدة و120 تدفقاً. تظهر أكبر التدفقات هنا.</p>` : ''}<div class="fl"><ul style="margin:0;padding:0;list-style:none" aria-label="${esc(c.title)}: ${d.length} تدفقاً مرتبة بالأكبر، أكبرها من ${esc(d[0][0])} إلى ${esc(d[0][1])} ${fmt(top)}">${li}</ul></div></div>`;
 }
 function sankeyHtml(c, W, H, rows) {
   const d = dataFor(c); const lay = sankeyLayout(d, 300, 200);
   if (lay.cycle) return `<p class="problem">في التدفق دورة: «${esc(lay.cycle.name)}» يعود إلى نفسه. يرسم هذا النوع تدفقاً باتجاه واحد من المصدر إلى الهدف.</p>`;
-  if (!sankeyFits(c, W, rows)) return flowList(c, rows);
+  if (!sankeyFits(c, W, rows)) return flowList(c, rows, W);
   PLOTS[c.id] = { fn: sankeySvg, c };
   return `<div class="sk-wrap"><div class="slot" data-draw="${c.id}"></div></div>`;
 }
@@ -908,7 +908,7 @@ function fitRows(box) {
   const over = () => box.scrollHeight > box.clientHeight + 1;
   while (over() && n < items.length - 1) { items[items.length - 1 - n].hidden = true; n++; tail.hidden = false; tail.textContent = n <= 2 ? 'و' + kind[n - 1] : n <= 10 ? `و${n} ${kind[2]}` : `و${n} ${kind[3]}`; }
 }
-function drawSlot(el, hover) { const p = PLOTS[el.dataset.draw]; if (p) el.innerHTML = p.fn(p.c, el.clientWidth, el.clientHeight, hover); }
+function drawSlot(el, hover) { const p = PLOTS[el.dataset.draw]; if (p) { el.innerHTML = p.fn(p.c, el.clientWidth, el.clientHeight, hover); if (p.after) p.after(el, p); } }
 
 const MIX = { wf: 'data', map: 'loading', sk: 'empty', pv: 'error', map2: 'data', sk2: 'loading', wf2: 'data' };
 function renderBoard() {
@@ -1036,10 +1036,19 @@ function editorCard() {
   if (!NEW.includes(E.type)) return { ...base, problem: 'هذا نوع قائم، يُرسم في الصفحات المرجعية الأخرى. تعرض هذه الصفحة الأنواع الأربعة الجديدة.' };
   if (!fits(E.type, res)) return { ...base, problem: problemFor(E.type, res) };
   const data = res.data(); const alt = res.alt;
+  /* Sankey and pivot share a result shape: both read the same long rows, one as links and one as a grid */
+  const asLong = (x) => (Array.isArray(x) ? x : x.rowsK.flatMap((r, i) => x.colsK.map((k, j) => [r, k, x.cells[i][j]])).filter((l) => l[2] != null));
+  const asPivot = (x) => {
+    if (!Array.isArray(x)) return x;
+    const rk = [...new Set(x.map((l) => l[0]))], ck = [...new Set(x.map((l) => l[1]))]; const cells = rk.map(() => ck.map(() => null));
+    x.forEach(([a, k, v]) => { const i = rk.indexOf(a), j = ck.indexOf(k); if (cells[i][j] == null) cells[i][j] = v; });
+    return { rowDim: 'الصفوف', colDim: 'الأعمدة', rowsK: rk, colsK: ck, cells, valName: 'القيمة' };
+  };
+  if (E.type === 'sankey') return { ...base, f: 'channel', data: asLong(data), alt: alt && ((s) => asLong(alt(s))) };
+  if (E.type === 'pivot') return { ...base, f: 'region', rows: true, heat: E.heat, totRow: E.totRow, totCol: E.totCol, data: asPivot(data), alt: alt && ((s) => asPivot(alt(s))) };
   if (E.type === 'waterfall') return { ...base, rows: true, firstTotal: E.firstTotal, endTotal: E.endTotal, endName: 'الإجمالي', better: E.better, data, alt };
-  if (E.type === 'sankey') return { ...base, f: 'channel', data, alt };
   if (E.type === 'map') return { ...base, f: 'region', rows: true, list: E.w >= 2, data, alt };
-  return { ...base, f: 'region', rows: true, heat: E.heat, totRow: E.totRow, totCol: E.totCol, data, alt };
+  return { ...base };
 }
 const radio = (name, list, on) => `<div class="checks">${list.map((c) => `<label class="check"><input type="radio" name="${name}" value="${c}" ${c === on ? 'checked' : ''}>${c}</label>`).join('')}</div>`;
 const select = (id, list, on, label) => `<select class="sel" data-sel="${id}" aria-label="${label}">${list.map((c) => `<option ${c === on ? 'selected' : ''}>${c}</option>`).join('')}</select>`;
@@ -1051,7 +1060,7 @@ function renderCols() {
   if (!NEW.includes(E.type)) h = '<h2>الأعمدة</h2><p class="hint">هذا نوع قائم، أعمدته في الصفحات المرجعية الأخرى.</p>';
   else if (!fits(E.type, res)) h = `<h2>الأعمدة</h2><p class="alt">${problemFor(E.type, res)}</p><p class="hint">غيّر النوع أو عدّل الاستعلام ثم شغّله.</p>`;
   else if (E.type === 'waterfall') h = `<h2>التسميات</h2>${select('x', t, t[0], 'التسميات')}<h2 class="gap">عمود القيمة</h2>${radio('y', n, n[0])}<h2 class="gap">الصف الأول</h2>${seg('firstRow', [['change', 'تغيّر'], ['total', 'إجمالي ابتدائي']], E.firstTotal ? 'total' : 'change')}${tick('endTotal', 'الإجمالي الختامي', E.endTotal)}<p class="hint">الإجمالي الختامي يُحسب من مجموع الخطوات. الخطوات الصغيرة بعد 22 خطوة تُجمع في «أخرى».</p><h2 class="gap">الاتجاه الأفضل</h2>${seg('better', [['up', 'الارتفاع'], ['down', 'الانخفاض']], E.better)}<p class="hint">يحدد أي اتجاه أخضر: ${E.better === 'up' ? 'الزيادة خضراء والنقصان مرجاني' : 'النقصان أخضر والزيادة مرجانية'}.</p>${moneyGrp(res)}`;
-  else if (E.type === 'sankey') h = `<h2>المصدر</h2>${select('src', t, t[0], 'المصدر')}<h2 class="gap">الهدف</h2>${select('dst', t, t[1], 'الهدف')}<h2 class="gap">عمود القيمة</h2>${radio('y', n, n[0])}<p class="hint">اسم يظهر في المصدر والهدف معاً يصير عقدة واحدة. يتسع الرسم لـ40 عقدة و120 تدفقاً، وما زاد يعرض قائمة بأكبر التدفقات. التدفق الدائري لا يُرسم.</p>`;
+  else if (E.type === 'sankey') h = `<h2>المصدر</h2>${select('src', t, t[0], 'المصدر')}<h2 class="gap">الهدف</h2>${select('dst', t, t[1], 'الهدف')}<h2 class="gap">عمود القيمة</h2>${radio('y', n, n[0])}<p class="hint">اسم يظهر في المصدر والهدف معاً يصير عقدة واحدة. يتسع الرسم لـ40 عقدة و120 تدفقاً (20 عقدة في بطاقة أضيق من 400px)، وما زاد يعرض قائمة بأكبر التدفقات. التدفق الدائري لا يُرسم.</p>`;
   else if (E.type === 'map') h = `<h2>المنطقة</h2>${select('x', t, t[0], 'المنطقة')}<h2 class="gap">عمود القيمة</h2>${radio('y', n, n[0])}<p class="hint">تُطابَق الأسماء بعد حذف التشكيل و«منطقة» و«ال». الاسم الذي لا يطابق يُعدّ ويُذكر تحت الخريطة، والمنطقة المكررة يؤخذ صفها الأول.</p>${moneyGrp(res)}`;
   else h = `<h2>الصفوف</h2>${select('rowc', t, t[0], 'الصفوف')}<h2 class="gap">الأعمدة</h2>${select('colc', t, t[1], 'الأعمدة')}<h2 class="gap">عمود القيمة</h2>${radio('y', n, n[0])}<h2 class="gap">المجاميع</h2>${tick('totCol', 'مجموع كل صف', E.totCol)}${tick('totRow', 'مجموع كل عمود', E.totRow)}${tick('heat', 'تظليل الخلايا بالقيمة', E.heat)}<p class="hint">المجاميع جمع للقيم، فلا تصلح لنسبة أو متوسط. يتسع المحوري لـ24 عموداً و500 صف.</p>${moneyGrp(res)}`;
   $('colsGrp').innerHTML = h;

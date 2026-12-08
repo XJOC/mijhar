@@ -63,7 +63,7 @@ Flow from a source to a target with a value, in two or more stages.
 - **Colour:** one series, so the accent (the Chart Palette's single-series rule). Nodes are solid accent 10px wide with a 1.5px radius; flows are the accent at 26% (the Accent Wash family of derived values), 60% when lit; the rest of the drawing drops to a 10% tint and the unrelated nodes to `seam-strong`. Hovering a node lights all its flows and the nodes they join; hovering a flow lights it and its two ends.
 - **Labels:** the first and last layers outside their nodes (the first at inline-start, the last at inline-end), middle layers at the inline-end side over the flows with a panel-coloured 3px halo. The name in the interface face, and under it the value in mono small muted when the node is 26px tall or more. A node under 12px is labelled only if it clears the label above it; otherwise its name is in the tooltip. A long name is cut with an ellipsis, whole in the tooltip.
 - **Tooltips:** a flow: "<source> ← <target>", the value and the share of what leaves the source. A node: the value, or both the inflow and the outflow when they differ.
-- **Fits when** the card is 300px wide or more and 2 rows or more, with at most 40 nodes and 120 flows. **Otherwise it is a flow list:** one row per flow, the largest first, the source and a chevron toward inline-end and the target, the value in mono, and a 6px accent track under the row scaled to the largest flow; whole rows only, the rest counted ("و25 تدفقاً آخر لا يتسع"). Past 40 nodes or 120 flows the list gets one muted bordered line above it: "النتيجة أكبر من حد الرسم، وهو 40 عقدة و120 تدفقاً. تظهر أكبر التدفقات هنا." The flow list is the Sankey's small size and its overflow, and the phone uses it when the flow has more than three layers.
+- **Fits when** the card is 300px wide or more and 2 rows or more, with at most 40 nodes and 120 flows (20 nodes in a card narrower than 400px: the labels of a 40-node flow would sit on its flows on a phone). **Otherwise it is a flow list:** one row per flow, the largest first, the source and a chevron toward inline-end and the target, the value in mono, and a 6px accent track under the row scaled to the largest flow; whole rows only, the rest counted ("و25 تدفقاً آخر لا يتسع"). Past the node or flow limit the list gets one muted bordered line above it: "النتيجة أكبر من حد الرسم في بطاقة بهذا العرض، وهو 40 عقدة و120 تدفقاً. تظهر أكبر التدفقات هنا." (20 nodes in a narrow card) The flow list is the Sankey's small size and its overflow, and the phone uses it when the flow has more than three layers.
 - **Size:** suited to 2 by 2 or larger; 1 by 2 shows the list.
 
 ### Map
@@ -149,7 +149,7 @@ Each follows the board's state rules (a 290px minimum in the first three states,
 | Type | Reads at most | Draws at most | Past the limit |
 | --- | --- | --- | --- |
 | شلال | the rows the project allows (5,000) | 24 bars | the smallest steps fold into "أخرى"; the note names how many |
-| تدفق | the same | 40 nodes, 120 flows | the ranked flow list with a bordered note; whole rows, the rest counted |
+| تدفق | the same | 40 nodes (20 under 400px wide), 120 flows | the ranked flow list with a bordered note; whole rows, the rest counted |
 | خريطة | the same | 13 regions | names that match nothing are counted under the map |
 | محوري | the same | 24 columns, 500 rows | one Arabic sentence, nothing partial |
 
@@ -165,7 +165,7 @@ Each card that draws on canvas or SVG has `role="img"` and one Arabic sentence b
 The editor shows the same sentence in "لقارئ الشاشة".
 
 ### Phone (760px and below)
-All four span the full width of the 2-column board. The cards' freshness text is hidden on phones, as DESIGN.md already says, so a long title keeps its line. The waterfall draws rows with every name and signed figure in full (see Waterfall) and hides its legend, because the triangles and signs already pair each colour with a glyph; the map shows names and values in 4 columns of wider tiles; the Sankey draws when it has 3 layers or fewer and the list otherwise; the pivot scrolls both ways with the row-name column pinned and 10px cell padding.
+All four span the full width of the 2-column board. The cards' freshness text is hidden on phones, as DESIGN.md already says, so a long title keeps its line. The waterfall draws rows with every name and signed figure in full (see Waterfall) and hides its legend, because the triangles and signs already pair each colour with a glyph; the map shows names and values in 4 columns of wider tiles; the Sankey draws up to 20 nodes and shows the list above that; the pivot scrolls both ways with the row-name column pinned and 10px cell padding.
 
 ## Needs: database, API, import tool (proposal)
 
