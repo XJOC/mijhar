@@ -11,6 +11,11 @@ use crate::classify::{self, NativeCard, Skip, Target, Targets};
 use crate::export::{Card, DashCard, Dashboard, Export};
 use crate::{convert, dashboard_filters};
 
+mod folder;
+mod project;
+
+pub(crate) use project::ProjectCards;
+
 /// Folders and dashboards already in mijhar, keyed by names because a
 /// second run must recognise what the first one wrote.
 #[derive(Debug, Default)]
@@ -28,6 +33,15 @@ pub(crate) struct PlannedDashboard {
     pub(crate) folder: String,
     pub(crate) input: DashboardInput,
     pub(crate) widgets: Vec<WidgetInput>,
+    /// Each widget's project, in the order of `widgets`; `None` for the
+    /// dashboard's own, as the store keeps it.
+    // Written by `store.rs` once bi-store's widget carries its project
+    // (track multi-project-store); until then only the tests read it.
+    #[allow(dead_code)]
+    pub(crate) widget_projects: Vec<Option<i64>>,
+    /// The moved cards per project, the dashboard's own first. More than
+    /// one entry makes a shared dashboard.
+    pub(crate) projects: Vec<ProjectCards>,
     /// Card titles whose Metabase display had no match and became a table,
     /// with that display.
     pub(crate) retyped: Vec<(String, String)>,
@@ -45,8 +59,6 @@ pub(crate) enum DashboardSkip {
     Exists { slug: String, folder: String },
     /// None of its cards can move.
     NoCards,
-    /// Its cards map to more than one project; holds their slugs.
-    SeveralProjects(Vec<String>),
 }
 
 #[derive(Debug)]
@@ -86,7 +98,7 @@ pub(crate) fn plan(export: &Export, targets: &Targets, existing: &Existing) -> P
     // dashboards with one title land the same way on every run.
     let mut titles = existing.titles.clone();
     for dashboard in &export.dashboards {
-        let folder = folder_name(dashboard, &export.collections, &cards);
+        let folder = folder::name(dashboard, &export.collections, &cards);
         plan_dashboard(dashboard, folder, &cards, targets, &mut titles, &mut out);
     }
     for planned in &out.dashboards {
@@ -138,13 +150,11 @@ fn plan_dashboard(
             }
         }
     }
-    let target = match single_target(&moved) {
-        Ok(target) => target.clone(),
-        Err(reason) => {
-            let skipped = skipped_dashboard(dashboard, reason);
-            return out.skipped_dashboards.push(skipped);
-        }
+    let Some((target, projects)) = project::choose(&moved) else {
+        let skipped = skipped_dashboard(dashboard, DashboardSkip::NoCards);
+        return out.skipped_dashboards.push(skipped);
     };
+    let target = target.clone();
     let key = (target.project_id, folder.clone(), dashboard.name.clone());
     if !titles.insert(key) {
         let reason = DashboardSkip::Exists {
@@ -162,24 +172,14 @@ fn plan_dashboard(
         .count();
     out.widgets_with_field_filter_alias +=
         moved.iter().filter(|(_, n)| n.field_filter_aliased).count();
-    out.dashboards
-        .push(build(dashboard, target, folder, &moved));
-}
-
-fn single_target<'a>(moved: &[(&DashCard, NativeCard<'a>)]) -> Result<&'a Target, DashboardSkip> {
-    let mut slugs: Vec<String> = moved.iter().map(|(_, n)| n.target.slug.clone()).collect();
-    slugs.sort();
-    slugs.dedup();
-    match (moved.first(), slugs.len()) {
-        (None, _) => Err(DashboardSkip::NoCards),
-        (Some((_, native)), 1) => Ok(native.target),
-        _ => Err(DashboardSkip::SeveralProjects(slugs)),
-    }
+    let planned = build(dashboard, target, projects, folder, &moved);
+    out.dashboards.push(planned);
 }
 
 fn build(
     dashboard: &Dashboard,
     target: Target,
+    projects: Vec<ProjectCards>,
     folder: String,
     moved: &[(&DashCard, NativeCard<'_>)],
 ) -> PlannedDashboard {
@@ -188,6 +188,11 @@ fn build(
         .iter()
         .zip(0..)
         .map(|((dashcard, native), position)| convert::widget(dashcard, native, position))
+        .collect();
+    let widget_projects = moved
+        .iter()
+        .map(|(_, native)| native.target.project_id)
+        .map(|id| (id != target.project_id).then_some(id))
         .collect();
     let retyped = moved
         .iter()
@@ -208,6 +213,8 @@ fn build(
             filters: filters.filters,
         },
         widgets,
+        widget_projects,
+        projects,
         retyped,
         text_cards: dashboard
             .dashcards
@@ -218,32 +225,6 @@ fn build(
         conflicts: filters.conflicts,
         dropped: filters.dropped,
     }
-}
-
-/// The name from `collections.json` first. Older exports lack that file, so
-/// the name then comes from the dashboard, or from any card in the same
-/// collection.
-fn folder_name(
-    dashboard: &Dashboard,
-    collections: &HashMap<i64, String>,
-    cards: &HashMap<i64, &Card>,
-) -> String {
-    let Some(id) = dashboard.collection_id else {
-        return "Metabase".to_owned();
-    };
-    if let Some(name) = collections.get(&id) {
-        return name.clone();
-    }
-    dashboard
-        .collection
-        .as_ref()
-        .or_else(|| {
-            cards
-                .values()
-                .filter(|c| c.collection_id == Some(id))
-                .find_map(|c| c.collection.as_ref())
-        })
-        .map_or_else(|| format!("Metabase {id}"), |c| c.name.clone())
 }
 
 fn skipped_card(id: i64, name: &str, dashboard: Option<&str>, reason: Skip) -> SkippedCard {
@@ -269,7 +250,7 @@ mod tests {
 
     use super::*;
 
-    fn targets() -> Targets {
+    pub(super) fn targets() -> Targets {
         let target = |id, slug: &str| Target {
             project_id: id,
             slug: slug.to_owned(),
@@ -278,14 +259,14 @@ mod tests {
         HashMap::from([(2, target(1, "shop")), (3, target(2, "crm"))])
     }
 
-    fn sql_card(id: i64, database: i64, display: &str) -> Value {
+    pub(super) fn sql_card(id: i64, database: i64, display: &str) -> Value {
         json!({"id": id, "name": format!("card {id}"), "display": display,
                "database_id": database, "collection_id": 5,
                "collection": {"name": "Sales"},
                "dataset_query": {"type": "native", "native": {"query": "SELECT 1"}}})
     }
 
-    fn export(cards: Value, dashboards: Value) -> Export {
+    pub(super) fn export(cards: Value, dashboards: Value) -> Export {
         Export {
             cards: serde_json::from_value(cards).unwrap(),
             dashboards: serde_json::from_value(dashboards).unwrap(),
@@ -363,7 +344,7 @@ mod tests {
     }
 
     #[test]
-    fn dashboards_without_movable_cards_or_with_two_projects_are_skipped() {
+    fn a_dashboard_without_movable_cards_is_skipped() {
         let cards = json!([
             sql_card(1, 2, "line"),
             sql_card(2, 3, "line"),
@@ -374,48 +355,16 @@ mod tests {
             {"id": 2, "name": "Unmapped", "dashcards": [{"card_id": 3}, {"card_id": 44}]}
         ]);
         let out = plan(&export(cards, dashboards), &targets(), &Existing::default());
+        // Cards from two projects no longer keep a dashboard out.
+        let moved: Vec<_> = out.dashboards.iter().map(|d| d.metabase_id).collect();
+        assert_eq!(moved, [1]);
         let reasons: Vec<_> = out.skipped_dashboards.iter().map(|d| &d.reason).collect();
-        let several = DashboardSkip::SeveralProjects(vec!["crm".to_owned(), "shop".to_owned()]);
-        assert_eq!(reasons, [&several, &DashboardSkip::NoCards]);
+        assert_eq!(reasons, [&DashboardSkip::NoCards]);
         let card_reasons: Vec<_> = out.skipped_cards.iter().map(|c| &c.reason).collect();
         assert_eq!(
             card_reasons,
             [&Skip::UnmappedDatabase(Some(9)), &Skip::MissingCard]
         );
-    }
-
-    #[test]
-    fn folder_names_fall_back_without_a_collection_name() {
-        let cards = json!([sql_card(1, 2, "line")]);
-        let dashboards = json!([
-            {"id": 1, "name": "Root", "dashcards": [{"card_id": 1}]},
-            {"id": 2, "name": "Unnamed", "collection_id": 8, "dashcards": [{"card_id": 1}]}
-        ]);
-        let out = plan(&export(cards, dashboards), &targets(), &Existing::default());
-        let folders: Vec<_> = out.dashboards.iter().map(|d| d.folder.as_str()).collect();
-        assert_eq!(folders, ["Metabase", "Metabase 8"]);
-    }
-
-    #[test]
-    fn the_collection_list_names_folders_first() {
-        let cards = json!([sql_card(1, 2, "line")]);
-        let dashboards = json!([
-            {"id": 1, "name": "Listed", "collection_id": 5, "dashcards": [{"card_id": 1}]},
-            {"id": 2, "name": "Unlisted", "collection_id": 5, "dashcards": [{"card_id": 1}],
-             "collection": {"name": "From the dashboard"}},
-            {"id": 3, "name": "Root", "dashcards": [{"card_id": 1}]}
-        ]);
-        let mut export = export(cards, dashboards);
-        export.collections = HashMap::from([(5, "Sales team".to_owned())]);
-        let out = plan(&export, &targets(), &Existing::default());
-        let folders: Vec<_> = out.dashboards.iter().map(|d| d.folder.as_str()).collect();
-        assert_eq!(folders, ["Sales team", "Sales team", "Metabase"]);
-
-        // A collection missing from the list falls back to the older way.
-        export.collections = HashMap::from([(9, "Other".to_owned())]);
-        let out = plan(&export, &targets(), &Existing::default());
-        let folders: Vec<_> = out.dashboards.iter().map(|d| d.folder.as_str()).collect();
-        assert_eq!(folders, ["Sales", "From the dashboard", "Metabase"]);
     }
 
     #[test]

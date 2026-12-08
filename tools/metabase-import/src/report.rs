@@ -44,8 +44,14 @@ impl Report<'_> {
         let widgets: usize = plan.dashboards.iter().map(|d| d.widgets.len()).sum();
         let filters: usize = plan.dashboards.iter().map(|d| d.input.filters.len()).sum();
         let retyped: usize = plan.dashboards.iter().map(|d| d.retyped.len()).sum();
+        let shared = plan
+            .dashboards
+            .iter()
+            .filter(|d| d.projects.len() > 1)
+            .count();
         writeln!(f, "## الأرقام\n")?;
         writeln!(f, "* لوحات جديدة: {}", plan.dashboards.len())?;
+        writeln!(f, "* لوحات مشتركة بين أكثر من مشروع: {shared}")?;
         writeln!(f, "* لوحات موجودة من قبل (تُخطّيت): {existing}")?;
         writeln!(
             f,
@@ -125,6 +131,14 @@ fn dashboard(f: &mut Formatter<'_>, planned: &PlannedDashboard) -> fmt::Result {
         planned.widgets.len(),
         planned.input.filters.len()
     )?;
+    if planned.projects.len() > 1 {
+        let counts: Vec<String> = planned
+            .projects
+            .iter()
+            .map(|p| format!("{} {}", p.slug, p.cards))
+            .collect();
+        writeln!(f, "  * بطاقاتها من كل مشروع: {}", counts.join("، "))?;
+    }
     if planned.text_cards > 0 {
         writeln!(
             f,
@@ -172,9 +186,6 @@ fn dashboard_reason(reason: &DashboardSkip) -> String {
             format!("لوحة بالعنوان نفسه في المشروع {slug}، المجلد «{folder}»")
         }
         DashboardSkip::NoCards => "لا بطاقة فيها قابلة للنقل".to_owned(),
-        DashboardSkip::SeveralProjects(slugs) => {
-            format!("بطاقاتها من أكثر من مشروع: {}", slugs.join("، "))
-        }
     }
 }
 
@@ -206,7 +217,14 @@ mod tests {
 
     use super::*;
     use crate::classify::Target;
-    use crate::plan::{SkippedCard, SkippedDashboard};
+    use crate::plan::{ProjectCards, SkippedCard, SkippedDashboard};
+
+    fn cards(slug: &str, cards: usize) -> ProjectCards {
+        ProjectCards {
+            slug: slug.to_owned(),
+            cards,
+        }
+    }
 
     fn plan() -> Plan {
         let planned = PlannedDashboard {
@@ -224,6 +242,8 @@ mod tests {
                 filters: Vec::new(),
             },
             widgets: Vec::new(),
+            widget_projects: Vec::new(),
+            projects: vec![cards("shop", 1)],
             retyped: vec![("Funnel".to_owned(), "funnel".to_owned())],
             text_cards: 2,
             unmapped: Vec::new(),
@@ -285,6 +305,27 @@ mod tests {
         assert!(text.contains("لم تُنقل: Unused"));
         assert!(text.contains("* بطاقة رقم 3 «Builder» في لوحة «Sales»: سؤال مبني بالواجهة"));
         assert!(text.contains("«Ops» (رقم 2): لوحة بالعنوان نفسه"));
+    }
+
+    #[test]
+    fn a_shared_dashboard_lists_its_cards_per_project() {
+        let mut plan = plan();
+        let report = |plan: &Plan| {
+            Report {
+                plan,
+                applied: false,
+            }
+            .to_string()
+        };
+        let text = report(&plan);
+        assert!(text.contains("* لوحات مشتركة بين أكثر من مشروع: 0\n"));
+        assert!(!text.contains("بطاقاتها من كل مشروع"));
+
+        plan.dashboards[0].projects = vec![cards("shop", 2), cards("crm", 1)];
+        let text = report(&plan);
+        assert!(text.contains("* لوحات مشتركة بين أكثر من مشروع: 1\n"));
+        let line = "البطاقات: 0، والفلاتر: 0\n  * بطاقاتها من كل مشروع: shop 2، crm 1\n";
+        assert!(text.contains(line), "{text}");
     }
 
     #[test]
