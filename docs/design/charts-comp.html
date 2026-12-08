@@ -110,6 +110,10 @@ h1 { font-size: calc(22px * var(--fs)); font-weight: 600; line-height: 1.35; tex
 .c-act:hover { background: var(--panel-2); color: var(--ink); }
 .c-act .ic { width: 15px; height: 15px; }
 .c-act.more { display: none; }
+.c-menu { position: fixed; z-index: 25; min-width: 188px; padding: 4px; border: 1px solid var(--seam-strong); border-radius: var(--r-m); background: var(--panel-2); }
+.c-menu button { display: flex; align-items: center; gap: 10px; width: 100%; height: 44px; padding-inline: 10px; border-radius: var(--r); font-size: calc(14px * var(--fs)); color: var(--ink); text-align: start; }
+.c-menu button:hover { background: var(--panel); }
+.c-menu .ic { color: var(--muted); }
 .fade .c-tools { position: absolute; top: 12px; inset-inline-end: 10px; padding-inline-start: 6px; background: inherit; opacity: 0; transition: opacity .15s var(--ease); }
 .cell:hover .c-tools, .cell:focus-within .c-tools { opacity: 1; }
 @media (hover: none) { .fade .c-tools { opacity: 1; } .c-act.ed, .c-act.rf, .c-act.cv { display: none; } .c-act.more { display: grid; } }
@@ -524,7 +528,7 @@ function altText(c) {
   if (c.type === 'kpi') {
     const s = c.series(); const n = s.length; const a = s[n - 1].v, b = s[n - 2].v, ch = (a - b) / Math.abs(b);
     const good = c.better === 'down' ? ch < 0 : ch > 0;
-    return `${c.title}: ${kfmt(c, a)}${c.unit || ''}${c.money ? ' ريال' : ''} في ${s[n - 1].l}، ${ch > 0 ? 'ارتفاع' : 'انخفاض'} ${Math.abs(ch * 100).toFixed(1)}% عن ${s[n - 2].l} (${kfmt(c, b)})، وهو ${good ? 'اتجاه جيد' : 'اتجاه غير مرغوب'}. السلسلة ${n} فترات من ${s[0].l} إلى ${s[n - 1].l}.`;
+    return `${c.title}: ${kfmt(c, a)}${c.unit || ''}${c.money ? ' ريال' : ''} في ${s[n - 1].l}، ${ch > 0 ? 'ارتفاع' : 'انخفاض'} ${Math.abs(ch * 100).toFixed(1)}% عن ${s[n - 2].l} (${kfmt(c, b)})، وهو ${good ? 'اتجاه جيد' : 'اتجاه غير مرغوب'}. السلسلة ${n} ${n <= 10 ? 'فترات' : 'فترة'} من ${s[0].l} إلى ${s[n - 1].l}.`;
   }
   if (c.type === 'progress') { const v = c.value(); return `${c.title}: ${fmt(v)} من هدف ${fmt(c.goal)}، أي ${(v / c.goal * 100).toFixed(1)}%${v > c.goal ? '، تجاوز الهدف' : ''}.`; }
   if (c.type === 'gauge') { const v = c.value(); const b = band(c, v); return `${c.title}: ${kfmt(c, v)} على مدى من ${fmt(c.min)} إلى ${fmt(c.max)}، في نطاق ${b.name} (${b.range}).${v > c.max ? ' القيمة فوق الحد الأعلى.' : ''}`; }
@@ -762,7 +766,7 @@ function body(c, W, H, rows) {
 }
 function headHtml(c, stamp) {
   const meta = c.type === 'kpi' && !c.problem && c.st === 'data' ? `<span class="c-meta period">${c.series()[c.series().length - 1].l}</span>` : !KPI_LIKE.includes(c.type) && c.type !== 'hbar' ? `<span class="c-meta${stamp && stamp.old ? ' old' : ''}">${stamp ? stamp.text : 'قبل 3 دقائق'}</span>` : '';
-  const tools = `<div class="c-tools"><button class="c-act ed" aria-label="تعديل البطاقة" data-edit="${c.id}">${ic.edit}</button><button class="c-act rf" aria-label="تحديث البطاقة">${ic.ref}</button><button class="c-act cv" aria-label="تنزيل CSV">${ic.csv}</button><button class="c-act more" aria-label="إجراءات البطاقة">${ic.more}</button></div>`;
+  const tools = `<div class="c-tools"><button class="c-act ed" aria-label="تعديل البطاقة" data-edit="${c.id}">${ic.edit}</button><button class="c-act rf" aria-label="تحديث البطاقة">${ic.ref}</button><button class="c-act cv" aria-label="تنزيل CSV">${ic.csv}</button><button class="c-act more" aria-label="إجراءات البطاقة" aria-haspopup="menu" aria-expanded="false" data-menu="${c.id}">${ic.more}</button></div>`;
   return `<div class="c-head"><h2 title="${c.title}">${c.title}</h2>${meta}${tools}</div>`;
 }
 function fillCells(root, list, inEditor) {
@@ -903,7 +907,10 @@ function setView(v) {
   render();
 }
 function render() { if (app.dataset.view === 'board') renderBoard(); else renderEditor(); }
+function closeMenus() { document.querySelectorAll('.c-menu').forEach((m) => m.remove()); document.querySelectorAll('[data-menu]').forEach((b) => b.setAttribute('aria-expanded', 'false')); }
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeMenus(); });
 document.addEventListener('click', (e) => {
+  if (!e.target.closest('[data-menu]')) closeMenus();
   const t = e.target.closest('button, a'); if (!t) return;
   if (t.dataset.go) { e.preventDefault(); setView(t.dataset.go); }
   else if (t.dataset.edit) { const c = CARDS.find((x) => x.id === t.dataset.edit); if (c.id !== 'ed') { E.type = c.type; E.w = c.w; E.h = c.h; $('title').value = c.title; $('title').dataset.touched = '1'; setView('editor'); } }
@@ -920,6 +927,7 @@ document.addEventListener('click', (e) => {
   else if (t.id === 'menuBtn') app.classList.add('drawer-open');
   else if (t.id === 'sideClose') app.classList.remove('drawer-open');
   else if (t.dataset.open) setView('editor');
+  else if (t.dataset.menu) { const was = t.getAttribute('aria-expanded') === 'true'; closeMenus(); if (!was) { const r = t.getBoundingClientRect(); t.setAttribute('aria-expanded', 'true'); document.body.insertAdjacentHTML('beforeend', `<div class="c-menu" role="menu" style="top:${r.bottom + 4}px;inset-inline-end:${r.left}px"><button role="menuitem" data-edit="${t.dataset.menu}">${ic.edit}تعديل البطاقة</button><button role="menuitem">${ic.ref}تحديث البطاقة</button><button role="menuitem">${ic.csv}تنزيل CSV</button></div>`); document.querySelector('.c-menu button').focus(); } }
   $('scrim').classList.toggle('on', app.classList.contains('drawer-open'));
 });
 $('scrim').addEventListener('click', () => { app.classList.remove('drawer-open'); $('scrim').classList.remove('on'); });
