@@ -34,13 +34,16 @@ interface ValuesSourceGroupProps {
 export function ValuesSourceGroup({ draft, error, defaultProjectId, onChange }: ValuesSourceGroupProps) {
   return (
     <div className="flex flex-col gap-3 sm:col-span-2">
-      <Segmented
-        label={t('filters.source')}
-        value={VALUES_SOURCES.indexOf(draft.source)}
-        options={[0, 1, 2]}
-        optionLabel={(index) => t(LABEL[VALUES_SOURCES[index] ?? 'typed'])}
-        onChange={(index) => onChange(withSource(draft, VALUES_SOURCES[index] ?? 'typed', defaultProjectId))}
-      />
+      {/* On phones the label sits over the tray, which is too wide to share a row with it. */}
+      <div className="max-w-lg max-phone:[&>div]:flex-col max-phone:[&>div]:items-start">
+        <Segmented
+          label={t('filters.source')}
+          value={VALUES_SOURCES.indexOf(draft.source)}
+          options={[0, 1, 2]}
+          optionLabel={(index) => t(LABEL[VALUES_SOURCES[index] ?? 'typed'])}
+          onChange={(index) => onChange(withSource(draft, VALUES_SOURCES[index] ?? 'typed', defaultProjectId))}
+        />
+      </div>
       <p className="text-label text-muted">{t(HINT[draft.source])}</p>
       {draft.source === 'fixed' && (
         <Field label={t('filters.allowed_values')} hint={t('filters.allowed_values_hint')}>

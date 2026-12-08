@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 
 import { errorMessage } from '../../api/errors';
 import { Skeleton } from '../../components/Skeleton';
@@ -15,17 +15,28 @@ type TabId = 'viewer' | 'values';
 const TAB =
   'border-b-2 border-transparent pt-2 pb-1.75 text-control text-muted transition-colors duration-150 ease-standard hover:text-ink aria-selected:border-accent aria-selected:font-medium aria-selected:text-ink';
 
+/** The sentence with each `{name}` drawn as an LTR column name, so Latin names keep their place in Arabic text. */
+function withNames(template: string, names: Readonly<Record<string, string>>): ReactNode[] {
+  return template.split(/(\{\w+\})/).map((part, index) => {
+    const name = names[part.slice(1, -1)];
+    return name === undefined ? (
+      part
+    ) : (
+      <code key={index} dir="ltr" className="font-mono text-mono-small text-ink">
+        {name}
+      </code>
+    );
+  });
+}
+
 /** Which column the cards receive and which the viewer reads, in one sentence. */
 function Summary({ columns }: { columns: readonly string[] }) {
   const roles = columnRoles(columns);
   if (roles === null) {
     return null;
   }
-  const text =
-    roles.shown === null
-      ? t('filters.values_sum_one').replace('{sent}', roles.sent)
-      : t('filters.values_sum_two').replace('{sent}', roles.sent).replace('{shown}', roles.shown);
-  return <p className="text-control text-ink-2 text-pretty">{text}</p>;
+  const template = t(roles.shown === null ? 'filters.values_sum_one' : 'filters.values_sum_two');
+  return <p className="text-control text-ink-2 text-pretty">{withNames(template, { sent: roles.sent, shown: roles.shown ?? '' })}</p>;
 }
 
 export function ValuesTable({ list }: { list: ValueList }) {

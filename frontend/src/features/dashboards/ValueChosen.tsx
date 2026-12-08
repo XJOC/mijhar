@@ -17,14 +17,15 @@ interface ChosenPaneProps {
 
 function Pick({ value, label, gone, onRemove }: { value: string; label: string | undefined; gone: boolean; onRemove: () => void }) {
   const shown = label ?? value;
+  const asId = label === undefined && /^\d+$/.test(value);
   return (
     <div
       className={`flex min-h-8 items-center gap-1 rounded-sm ps-2 pe-0.5 text-control hover:bg-panel-2 max-phone:min-h-8.5 max-phone:border max-phone:border-seam-strong max-phone:bg-panel max-phone:ps-2.5 ${gone ? 'items-start py-1 max-phone:items-center max-phone:py-0' : ''}`}
     >
-      <span className={`min-w-0 flex-1 truncate max-phone:max-w-[52vw] max-phone:flex-none ${label === undefined && /^\d+$/.test(value) ? 'font-mono text-figure' : ''}`}>
-        {shown}
+      <span className="min-w-0 flex-1 max-phone:max-w-[52vw] max-phone:flex-none">
+        <span className={`block truncate ${asId ? 'font-mono text-figure' : ''}`}>{shown}</span>
         {gone && (
-          <small className="flex items-center gap-1 text-label-small leading-snug text-warn max-phone:ms-1 max-phone:inline-flex">
+          <small className="flex items-center gap-1 text-label-small leading-snug text-warn">
             <Glyph name="warn" size={12} />
             {t('valuelist.gone_row')}
           </small>

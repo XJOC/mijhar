@@ -25,7 +25,7 @@ interface FilterRowProps {
 /** One filter of the dashboard; nothing is sent until the whole list is saved. */
 export function FilterRow({ draft, nameError, sourceError, defaultProjectId, onChange, onRemove }: FilterRowProps) {
   return (
-    <li className="grid gap-3 py-3 sm:grid-cols-2">
+    <li className="grid grid-cols-1 gap-3 py-3 sm:grid-cols-2">
       <Field label={t('filters.name')} hint={t('filters.name_hint')} error={nameError}>
         {(props) => (
           <input

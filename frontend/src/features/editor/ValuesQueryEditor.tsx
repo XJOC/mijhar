@@ -47,6 +47,26 @@ function RunMeta({ preview, stale }: { preview: Preview; stale: boolean }) {
   );
 }
 
+/** Under the SQL: the column rule and what a values query cannot use, or the failed check before saving. */
+function SqlFoot({ error }: { error: MessageKey | undefined }) {
+  if (error !== undefined) {
+    return (
+      <p role="alert" className="text-label-small text-down">
+        {t(error)}
+      </p>
+    );
+  }
+  return (
+    <p className="text-label-small text-muted">
+      {t('filters.values_sql_hint')}{' '}
+      <code dir="ltr" className="font-mono text-mono-small">
+        {'{{region}}'}
+      </code>
+      .
+    </p>
+  );
+}
+
 function QueryForm({ draft, onChange, error, projects }: ValuesQueryEditorProps & { projects: readonly Project[] }) {
   const labelId = useId();
   const preview = usePreview();
@@ -95,9 +115,7 @@ function QueryForm({ draft, onChange, error, projects }: ValuesQueryEditorProps 
         <div className={SHORT_SQL}>
           <SqlEditor value={draft.querySql} onChange={(querySql) => onChange({ ...draft, querySql })} labelId={labelId} filterNames={[]} schema={schema.data} onRun={run} />
         </div>
-        <p className={`text-label-small ${error === undefined ? 'text-muted' : 'text-down'}`} role={error === undefined ? undefined : 'alert'}>
-          {error === undefined ? t('filters.values_sql_hint') : t(error)}
-        </p>
+        <SqlFoot error={error} />
       </div>
       <ValuesPreview preview={preview} sql={draft.querySql} label={draft.label.trim() === '' ? draft.name : draft.label.trim()} multiple={draft.multiple} />
     </div>

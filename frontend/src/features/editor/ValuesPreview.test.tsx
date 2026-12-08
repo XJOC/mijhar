@@ -26,7 +26,8 @@ function render(state: Partial<PreviewState>, sql = 'SELECT 1'): string {
   return renderToStaticMarkup(<ValuesPreview preview={preview(state)} sql={sql} label="المدينة" multiple />);
 }
 
-const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+// Tags leave no space, so a column name inside its own element reads as it does on screen.
+const text = (html: string) => html.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ');
 
 function cities(count: number, columns = ['id', 'name']): QueryResult {
   return { columns, rows: Array.from({ length: count }, (_, index) => [index + 1, `مدينة ${String(index + 1)}`]), truncated: false };

@@ -20,7 +20,7 @@ interface ValueFooterProps {
 export function ValueFooter({ list, matches, fetchedAt, children }: ValueFooterProps) {
   return (
     <div className="flex min-h-12 shrink-0 items-center gap-2 border-t border-seam py-2 ps-3 pe-2 text-label text-muted max-phone:flex-wrap max-phone:px-3.5 max-phone:py-2.5">
-      <span role="status" className="min-w-0 flex-1 text-pretty">
+      <span role="status" className="min-w-0 flex-1 text-pretty max-phone:basis-full">
         {matches !== null && `${t('valuelist.footer_found').replace('{found}', formatNumber(matches))} `}
         {countPhrase(list.options.length, list.truncated)}
         {fetchedAt !== null && (
