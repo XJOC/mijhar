@@ -142,3 +142,24 @@ export function gaugeGeometry(width: number, height: number): GaugeGeometry {
     labelCuts,
   };
 }
+
+interface Point {
+  x: number;
+  y: number;
+}
+
+/** The point at `share` (0 to 1) of the half circle that runs from the left end through the top to the right end. */
+export function arcPoint(centre: Point, radius: number, share: number): Point {
+  return { x: centre.x - radius * Math.cos(share * Math.PI), y: centre.y - radius * Math.sin(share * Math.PI) };
+}
+
+function short(value: number): string {
+  return String(Number(value.toFixed(1)));
+}
+
+/** An SVG path along the half circle from `from` to `to`, both as shares of it, clockwise. */
+export function arcPath(centre: Point, radius: number, from: number, to: number): string {
+  const start = arcPoint(centre, radius, from);
+  const end = arcPoint(centre, radius, to);
+  return `M${short(start.x)},${short(start.y)}A${short(radius)},${short(radius)} 0 0 1 ${short(end.x)},${short(end.y)}`;
+}

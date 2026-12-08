@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 
 import type { Cell, QueryResult, VisualConfig } from '../../../api/types';
-import { computeGauge, gaugeGeometry, type Gauge } from './gauge';
+import { arcPath, arcPoint, computeGauge, gaugeGeometry, type Gauge } from './gauge';
 
 function result(columns: string[], rows: Cell[][]): QueryResult {
   return { columns, rows, truncated: false };
@@ -116,4 +116,15 @@ test('the boundary labels need 120px of height and 200px of width', () => {
 test('the arc is a seventh of the radius, between 9 and 14px', () => {
   expect(gaugeGeometry(900, 600).stroke).toBe(14);
   expect(gaugeGeometry(160, 100).stroke).toBe(9);
+});
+
+test('an arc runs clockwise from the left end to the right end through the top', () => {
+  expect(arcPath({ x: 100, y: 100 }, 50, 0, 1)).toBe('M50,100A50,50 0 0 1 150,100');
+  expect(arcPath({ x: 100, y: 100 }, 50, 0, 0.5)).toBe('M50,100A50,50 0 0 1 100,50');
+});
+
+test('a point on the arc sits at its share of the half circle', () => {
+  const quarter = arcPoint({ x: 100, y: 100 }, 50, 0.25);
+  expect(quarter.x).toBeCloseTo(100 - 50 * Math.cos(Math.PI / 4));
+  expect(quarter.y).toBeCloseTo(100 - 50 * Math.sin(Math.PI / 4));
 });

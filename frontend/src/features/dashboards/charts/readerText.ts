@@ -1,7 +1,7 @@
 import type { Cell } from '../../../api/types';
 import { plural, t, type MessageKey } from '../../../i18n';
 import type { Combo } from './combo';
-import { formatCell, formatFixed, formatNumber } from './format';
+import { formatCell, formatFixed, formatNumber, formatShare } from './format';
 import type { Funnel } from './funnel';
 import type { Gauge } from './gauge';
 import type { HBar } from './hbar';
@@ -15,11 +15,6 @@ type Values = Record<string, string>;
 /** A message with its `{name}` slots filled. */
 function say(key: MessageKey, values: Values): string {
   return Object.entries(values).reduce((text, [name, value]) => text.replaceAll(`{${name}}`, value), t(key));
-}
-
-/** One decimal, no sign: the share of a goal or of the first step. */
-export function formatShare(ratio: number): string {
-  return `${(ratio * 100).toFixed(1)}%`;
 }
 
 function amount(text: string, money: boolean): string {

@@ -23,7 +23,7 @@ export interface ChartTheme extends Palette {
 /** The direction of the page's text. Plots always run left to right; only their text follows this. */
 export type Direction = 'rtl' | 'ltr';
 
-type AxisType = 'line' | 'bar';
+export type AxisType = 'line' | 'bar';
 
 // Area fill is the series color at 20% opacity, as #rrggbbaa.
 const AREA_ALPHA = '33';
@@ -99,7 +99,7 @@ export function xLabel(label: string, width: number, count: number, measure: Mea
  * overlap, evenly, and long category names are cut. The tooltip, drawn by the
  * card from the data, shows them whole.
  */
-function xTicks(theme: ChartTheme, data: ChartData) {
+export function xTicks(theme: ChartTheme, data: ChartData) {
   const count = data.labels.length;
   const font = { family: theme.font, size: theme.fontSize };
   return {
@@ -135,7 +135,7 @@ export function withAlpha(color: string, alpha: string): string {
 }
 
 /** The 1px vertical line under the pointer on line and area charts (DESIGN.md, Line chart). */
-function crosshair(color: string): Plugin<AxisType> {
+export function crosshair(color: string): Plugin<AxisType> {
   return {
     id: 'crosshair',
     afterDatasetsDraw(chart) {
@@ -157,7 +157,7 @@ function crosshair(color: string): Plugin<AxisType> {
   };
 }
 
-function lineDataset(series: Series, color: string, primary: boolean, type: PlotType, theme: ChartTheme): ChartDataset<'line'> {
+export function lineDataset(series: Series, color: string, primary: boolean, type: PlotType, theme: ChartTheme): ChartDataset<'line'> {
   return {
     type: 'line',
     label: series.name,
@@ -174,7 +174,7 @@ function lineDataset(series: Series, color: string, primary: boolean, type: Plot
   };
 }
 
-function barDataset(series: Series, color: string): ChartDataset<'bar'> {
+export function barDataset(series: Series, color: string): ChartDataset<'bar'> {
   return {
     type: 'bar',
     label: series.name,
