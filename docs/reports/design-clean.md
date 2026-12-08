@@ -52,14 +52,15 @@
 * **البحث في المصدر:** `grep` على `docs/design/*-comp.html` لا يجد SQL ولا `{{` ولا "رمز الخطأ" إلا في `editor-comp.html`، في كتلة SQL وتلميحها ونصها المؤقت.
 * **الصور:** بحجم الشاشة لا الصفحة، بعد `document.fonts.ready` و`document.fonts.check('600 16px Alyamama')`، بالمقاسين 1440x900 و390x844، ونظرتُ في كل صفحة بعيني. في التقرير صورة 1440 واحدة لكل صفحة.
 * **`impeccable first-viewport`:** لم أشغّله، فالمسار لا يطلبه. ومعروف أن فحص وسم العيّنة فيه يقرأ الكلمات الإنجليزية وحدها، فلا يرى وسم "بيانات تجريبية". هذا قيد في الأداة، ولم أضف نصاً إنجليزياً.
-* **`just check`** بعد `git merge main`، في المجلد المشترك `CARGO_TARGET_DIR="$PWD/../target"` بعد `cargo clean -p bi-engine -p bi-store -p bi-server -p metabase-import`: نجح كاملاً.
+* **`just check`** بعد آخر `git merge main`، في المجلد المشترك `CARGO_TARGET_DIR="$PWD/../target"` بعد `cargo clean -p bi-engine -p bi-store -p bi-server -p metabase-import`: نجح كاملاً.
   * `check-rules`: الاختبار الذاتي والفحص نجحا.
   * `cargo fmt --all -- --check`: نجح.
   * `cargo clippy --workspace --all-targets -- -D warnings`: نجح.
   * `cargo test --workspace`: 484 اختباراً ناجحاً، بلا فشل.
   * `npm run typecheck` و`npm run lint`: نجحا.
-  * `npm run test`: 318 اختباراً في 46 ملفاً، كلها ناجحة.
+  * `npm run test`: 331 اختباراً في 48 ملفاً، كلها ناجحة.
   * `npm run build`: نجح.
+  * فشلت أول محاولة بعد الدمج الثاني في 4 اختبارات من `metabase_risk`، لأن ملفها التنفيذي في المجلد المشترك بناه worktree آخر (`multi-project-web`) بمساره المطلق. نظّفتُ الحزم الأربع وأعدتُ الفحص كاملاً فنجح، بلا تعديل في أي اختبار.
   * ثبّتُّ `node_modules` بـ`npm ci` من ملف القفل، وأحذفه بعد الدمج.
 
 ## الافتراضات
