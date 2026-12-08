@@ -199,7 +199,7 @@ fn join(value: &Value) -> Result<Join, Refusal> {
             key: key.clone(),
         });
     }
-    join_options(map.get("lib/options"))?;
+    options_with_only_an_id(map.get("lib/options"), "join")?;
     let alias = match map.get("alias") {
         Some(Value::String(alias)) => alias.clone(),
         _ => return Err(Refusal::shape("joins", "an alias")),
@@ -213,16 +213,17 @@ fn join(value: &Value) -> Result<Join, Refusal> {
     })
 }
 
-/// The query builder stamps each join with an options object holding its id.
+/// The query builder stamps each join, and the stage inside it, with an
+/// options object holding its id.
 /// Any other key could change the rows, so it is refused by name.
-fn join_options(value: Option<&Value>) -> Result<(), Refusal> {
+fn options_with_only_an_id(value: Option<&Value>, clause: &str) -> Result<(), Refusal> {
     let Some(value) = value else { return Ok(()) };
     let map = value
         .as_object()
         .ok_or_else(|| Refusal::shape("joins", "lib/options as an object"))?;
     match map.keys().find(|key| key.as_str() != "lib/uuid") {
         Some(key) => Err(Refusal::Option {
-            clause: "join".to_owned(),
+            clause: clause.to_owned(),
             key: key.clone(),
         }),
         None => Ok(()),
@@ -249,13 +250,14 @@ fn joined_table(stages: Option<&Value>) -> Result<i64, Refusal> {
         .ok_or_else(|| Refusal::shape("joins", "one stage"))?;
     if let Some(key) = one
         .keys()
-        .find(|key| !matches!(key.as_str(), "lib/type" | "source-table"))
+        .find(|key| !matches!(key.as_str(), "lib/type" | "source-table" | "lib/options"))
     {
         return Err(Refusal::Key {
             place: "join stage",
             key: key.clone(),
         });
     }
+    options_with_only_an_id(one.get("lib/options"), "join stage")?;
     one.get("source-table")
         .and_then(Value::as_i64)
         .ok_or_else(|| Refusal::shape("joins", "a source-table"))
@@ -735,6 +737,25 @@ mod tests {
         let without = join(None).unwrap();
         assert_eq!(join(Some(json!({"lib/uuid": "j"}))).unwrap(), without);
         assert_eq!(join(Some(json!({}))).unwrap(), without);
+    }
+
+    #[test]
+    fn a_join_stage_options_object_follows_the_same_rule() {
+        let join = |options: Option<Value>| {
+            let mut stage = json!({"lib/type": "mbql.stage/mbql", "source-table": 11});
+            if let Some(options) = options {
+                stage["lib/options"] = options;
+            }
+            read(json!({"source-table": 10, "joins": [{
+                "alias": "Products", "strategy": "left-join",
+                "conditions": [["=", {}, field(1), ["field", {"join-alias": "Products"}, 2]]],
+                "stages": [stage]}]}))
+        };
+        let without = join(None).unwrap();
+        assert_eq!(join(Some(json!({"lib/uuid": "s"}))).unwrap(), without);
+        let refusal = join(Some(json!({"lib/uuid": "s", "temporal-unit": "month"}))).unwrap_err();
+        assert!(refusal.to_string().contains("temporal-unit"), "{refusal}");
+        assert!(join(Some(json!(3))).is_err());
     }
 
     #[test]
