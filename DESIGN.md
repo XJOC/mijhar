@@ -240,7 +240,7 @@ Dark is the default theme. The light theme is its own palette with every value t
 - One replaceable working accent; state colours borrowed from syntax highlighting.
 - Alyamama for the interface (IBM Plex Sans Arabic as fallback, sizes scaled by a per-face factor), JetBrains Mono for every figure, SQL line, and measurement.
 - SQL lives in the card editor only; the board reads the same for admins and viewers.
-- Every card renders four states: skeleton, empty that teaches, error with retry, data.
+- Every card renders four states: skeleton, empty that teaches, error with retry, data, except text and heading cards, which carry no query.
 
 ## Colors
 
@@ -249,7 +249,7 @@ A graphite neutral ramp carries the structure; one cyan accent and three syntax-
 Token keys without a prefix are the dark (default) theme. Keys prefixed `light-` are the light theme values for the same role: `light-panel` replaces `panel` when the light theme is active. When exported to the Tailwind v4 `@theme` block, each role becomes one `--color-<role>` variable (for example `--color-panel`). The dark values are the defaults, and a `[data-theme="light"]` block reassigns the same variables to the `light-` values. Components always use the role name and never the `light-` key.
 
 ### Primary
-- **Console Cyan** (accent / light-accent): the fill for the primary button, the bar-chart bars, the primary line series, the crosshair dot, the selected-tile ring, the active-tab underline, and the focus outline. This is the white-label slot: an organization replaces it, and the default identity ships with cyan. A single-series chart and the bar list use the accent. Settled by the owner (PROJECT_PLAN 2.8): charts with more than one series use the fixed Chart Palette below, and after v1 a client may choose whether single-series charts follow its brand accent or the fixed palette.
+- **Console Cyan** (accent / light-accent): the fill for the primary button, the bar-chart bars, the primary line series, the crosshair dot, the selected-tile ring, the active-tab underline (the dashboard tab strip's too), and the focus outline. This is the white-label slot: an organization replaces it, and the default identity ships with cyan. A single-series chart and the bar list use the accent. Settled by the owner (PROJECT_PLAN 2.8): charts with more than one series use the fixed Chart Palette below, and after v1 a client may choose whether single-series charts follow its brand accent or the fixed palette.
 
 **Chart Palette** (series order fixed, never cycled; validated with the dataviz palette checker on these surfaces: lightness band, chroma floor, colour-blind separation, normal-vision floor, 3:1 contrast, all pass):
 
@@ -334,6 +334,8 @@ Each dashboard picks one of two board layouts (the `layout` field, PROJECT_PLAN 
 - **Seamed** (default): the board described above. Cells touch, and the seam colour shows through the 1px gaps.
 - **Spaced**: a 12px gap, no board background or outer border, and each cell carries its own 1px seam border and 6px radius. Still no shadows.
 
+A dashboard with tabs gives each tab a board of its own, and a tab's board follows every rule here (4 columns, 174px rows, seamed or spaced). A heading card splits the board into segments, and each segment is its own board. On the seamed board, empty cells inside a segment render as blank panel cells, so the seam grid stays whole.
+
 Card size comes from the editor, never from dragging (dragging is planned for the second release). `width` spans 1 to 4 columns. `height` spans 1 to 3 rows of a fixed row unit, so cards in one row line up: 1 row suits a KPI, 2 rows a chart, 3 rows a long table. The row unit is 174px, the KPI cell height in the reference comp, where a narrow KPI's comparison sits on a line of its own; a 2-row chart is then 349px, as in the comp. Content taller than its card scrolls inside the card. On phones the board has 2 columns and keeps the same row unit.
 
 The spacing rhythm is small and even: 4, 6, 8, 12, 14, 16, 18, and 24px. Cells have 12px top padding and 14px on the other sides. The main area has 18px top padding and 24px on the other sides. The filter bar sits 18px below the title row and 14px above the board. Control heights are 32px (buttons, search, nav items), 36px (filters), 28px (segmented options), and 26px (card actions).
@@ -402,6 +404,84 @@ Each horizontal bar row has a 56px label column, a 16px accent bar, and the valu
 ### Data table
 - **Header:** 13px muted text, weight 500, a seam bottom rule, aligned to start; a numeric column's header aligns to end, over its values, in every table (card, explorer, and previews). Sortable headers are ink-2 buttons with a chevron.
 - **Rows:** 14px text with 10px by 14px padding and grid-colour rules. Hover fills with the raised panel. Numeric columns are mono and end-aligned, and IDs and times are muted mono. Date-times show as MySQL prints them, with a space between date and time instead of ISO's "T"; CSV keeps the value as returned. A foreign-key value is a link that underlines on hover. Status is a 7px dot plus a word.
+
+### Dashboard tabs
+A dashboard is either one board, as today, or a set of two or more named tabs. Each tab is a board of its own. Filters belong to the whole dashboard, never to a tab.
+
+- **Place:** the tab strip sits between the filter bar and the board: 14px below the filters, with the board 14px below the strip. It is the board's top edge, so the filters visibly scope every tab under them.
+- **No tabs, no strip:** a dashboard with no tabs shows no strip and no empty space for one. A dashboard is never left with a single tab: deleting the second-to-last tab returns it to an untabbed board.
+- **Strip:** a 40px row with a seam bottom rule across the main column. Tabs are text buttons with 22px between them, in 14px muted text; hover turns ink. The open tab is ink at weight 500, with a 2px accent underline that sits on the seam. The underline slides to a newly opened tab over 200ms with the standard ease, and reduced motion snaps it.
+- **Long names:** a tab name stays on one line, up to 26ch, then ends in an ellipsis; the full name is its `title` and appears whole in the all-tabs menu. The strip never wraps to a second row.
+- **Overflow:** when the names do not fit, the strip scrolls sideways (scrollbar hidden) and fades 44px at each edge that has more tabs (a `mask-image`, not a colour). A 32px "كل التبويبات" button with the tab count in mono pins to the inline-end of the strip. It opens a menu on the raised panel (strong-seam border, 6px radius, up to 340px wide) listing every tab in full, one 40px row each, the open one marked with a check in accent text. Opening a tab scrolls it to the centre of the strip.
+- **URL:** the open tab is written into the address as `?tab=<id>`, beside the filter values, so "نسخ الرابط مع الفلاتر" shares the tab too. After copying, the title row says "نُسخ الرابط: يفتح «<tab>» بالفلاتر نفسها" in up green for 4 seconds. A link to a tab that no longer exists opens the first tab, with a one-line notice under the strip: "التبويب في الرابط لم يعد في هذه اللوحة، فعُرض التبويب الأول." (panel, strong-seam border, an info icon in accent text, a close button).
+- **Running:** a tab's cards run when the tab first opens, never before. While they run, each query card shows its own skeleton; text and heading cards arrive with the dashboard and render at once. A tab opened again shows the results it already has. Changing a filter reruns the open tab only; the other tabs rerun when they are next opened. The title row's refresh button refreshes the open tab (`aria-label` "تحديث بطاقات هذا التبويب"), and the freshness line in the filter bar describes the open tab.
+- **Keyboard:** the strip is a `tablist`. Arrow keys move focus between tabs (in RTL, ArrowLeft goes toward inline-end), Home and End jump to the ends, and Enter or Space opens the focused tab. Activation is manual, so arrowing past a tab never runs its queries.
+- **Phone (760px and below):** the strip sticks under the 52px top bar on the ground colour and bleeds to the screen edges. Tabs are 44px tall in 15px text, names end in an ellipsis at 22ch, and "كل التبويبات" shows only its count and chevron.
+- **States:**
+  - *Empty tab:* a 290px panel with a seam border: "لا بطاقات في هذا التبويب بعد" and a line that says where the cards are. An admin also gets "إضافة إلى «<tab>»", which opens the dashboard editor on that tab. The refresh button and freshness line are hidden.
+  - *Text-only tab:* no skeletons, no freshness line, and no refresh button, because nothing runs.
+  - *Dashboard loading:* skeleton bars for the breadcrumb, title, description, two filters, four tab names on the strip's seam, and the board's cells.
+  - *Dashboard error:* the breadcrumb stays; a 290px panel says "تعذّر تحميل اللوحة" with the cause in one sentence and "إعادة المحاولة". No strip is drawn, because the tabs are unknown.
+
+### Heading card
+A heading names a section of a tab's board.
+
+- **Shape:** it is not a cell. The board breaks at a heading: the cards before it close one board segment, the heading sits on the ground, and the cards after it open a new segment with its own seam frame and 6px radius. This holds for both the seamed and the spaced board.
+- **Type:** Title (600, 16px, 1.45, balanced wrapping) in ink. 26px above it (22px on phones), 10px below; 4px above when it opens the tab.
+- **Size:** always the full width of the board and one line of its own. It has no width or height setting.
+- **No tools:** no edit, refresh, CSV, freshness, or run time. An admin edits it from the dashboard editor.
+- **Text:** plain, one line, up to 120 characters, no formatting.
+
+### Text card
+A text card is a note on the board: how a figure is counted, where the data comes from.
+
+- **Shape:** a board cell like any other: panel, seam, and on the spaced board its own border and radius. Width 1 to 4 and height 1 to 3 rows, as for query cards. Padding 14px top, 16px elsewhere. It has no card title or header.
+- **Type:** body (15px, 1.7) in ink-2, measure up to 68ch. Bold is weight 600 in ink. Italic is the face's italic. Headings inside the text are 16px 600 (`###`) or 14px 600 (`####`) in ink, 14px above and 8px below. Paragraphs are 8px apart. Lists indent 1.3em at inline-start, with muted markers; numbered markers in mono. Links use the accent text with the standard underline offset and open in a new tab.
+- **Overflow:** text longer than the cell scrolls inside it, as other content does. On phones a text card takes the height of its text, so nothing scrolls inside it.
+- **Tools:** none of the query tools (no refresh, CSV, or run time). An admin sees one "تعديل النص" action that fades in on hover or focus, at the cell's top inline-end corner. On phones it is hidden; the dashboard editor is the way in.
+- **States:** a text card has no loading, empty, or error state: its text comes with the dashboard.
+
+### Allowed formatting (no library)
+The author writes plain text with a small set of marks, and the board renders it with a small parser that lives in one frontend module. Every other mark is shown as typed. HTML is escaped, never rendered.
+
+| Written | Shown |
+| --- | --- |
+| a blank line | a new paragraph |
+| `**text**` | bold |
+| `*text*` | italic |
+| `[text](https://…)` | a link; only `https://` and `http://` targets become links |
+| `- ` or `* ` at line start | bulleted list item |
+| `1. ` at line start | numbered list item |
+| `### ` (or `#`, `##`) at line start | heading inside the text |
+| `#### ` at line start | smaller heading inside the text |
+
+The same marks are the storage format, so an imported Metabase card keeps its text as written.
+
+### Dashboard editor: tabs and cards
+The dashboard editor (`/admin/dashboards/:id`) keeps its sections. Its cards section becomes "التبويبات والبطاقات".
+
+- **Untabbed dashboard:** a panel row says "اللوحة بلا تبويبات." with a secondary "تقسيم إلى تبويبات". Splitting puts every current card into a first tab named "عام" and adds an empty second tab, then opens the first name for editing.
+- **Strip:** the same strip as the board, in edit form. Each tab is a 40px button with its name; the open tab shows a 26px "⋯" button beside its name (other tabs show it on hover or focus). After the last tab, a ghost "تبويب جديد" button adds a tab at the end, opens it, and puts its name into edit.
+- **Rename:** double-click a name, or "إعادة التسمية" in its menu. The name becomes a 30px input with an accent border on the ground. Enter saves and Esc cancels. Names are 1 to 60 characters and unique within the dashboard. An empty or taken name keeps the field open with the reason in coral under the strip. Leaving the field with an invalid name keeps the old name and says so.
+- **Order:** drag a tab along the strip; the tab under the pointer takes the accent wash and inset accent ring as the drop target. The menu also has "نقل قبل «<tab>»" and "نقل بعد «<tab>»", so order changes without dragging (WCAG 2.5.7).
+- **Delete:** "حذف التبويب" in the menu, in coral, below a seam. It opens an inline panel under the strip (strong-seam border, panel): "حذف تبويب «<tab>»؟" and the card count in words. When the tab has cards, the admin chooses "انقلها إلى تبويب" with a select of the other tabs (the default), or "احذفها معه نهائياً". Moved cards join the end of the chosen tab at their own sizes. When only one tab would remain, a warn line says the dashboard returns to an untabbed board. The panel ends with the danger "حذف التبويب" and "إلغاء".
+- **Card list:** below the strip, "بطاقات «<tab>»" with its count in mono, and the region's one primary action, "إضافة إلى هذا التبويب", which opens a menu: "بطاقة استعلام" (the card editor), "نص", and "عنوان" (the text editor). Each row (60px) has the type icon, the title (a text card shows its first line), and a muted line with the type and size in words ("مؤشر، عمود واحد وصف واحد"). At inline-end: a 36px "التبويب" select that moves the card, and a delete icon button.
+- **Move a card:** choosing another tab in the row's select moves the card to the end of that tab, fades the row out over 160ms, and says "نُقلت «<card>» إلى آخر «<tab>»." The card editor gains the same "التبويب" select in its settings column, above "الحجم في اللوحة".
+- **Saving:** every tab change saves at once, as card rows do today. A status line under the strip names what was saved, in up green; failures name the cause in coral.
+- **Phone:** the strip scrolls and fades as on the board, and "تبويب جديد" becomes a 32px plus button with its `aria-label`. Each card row stacks: icon, title and delete on the first line, then the full-width "التبويب" select.
+
+### Text editor
+Text and heading cards have their own editor (`/admin/dashboards/:id/widgets/new?kind=text` or `kind=heading` for a new card, and `/admin/widgets/:id` for a saved one, which opens the editor that fits the card). It is the card editor's workbench without a project, SQL, or run. Text and headings need neither, so nothing on this screen runs a query.
+
+- **Focus and header:** as in the card editor: no tree above 760px, a breadcrumb back to the dashboard editor, and a headline naming the task ("بطاقة نص جديدة", "تعديل بطاقة عنوان"). At inline-end: the note, "إلغاء", and "حفظ البطاقة", primary only when there is an unsaved change. Save is disabled while the text is empty, and the note says why.
+- **Settings column** (320px, 280px at 1240px and below):
+  - *النوع:* "نص | عنوان" as a full-width segmented control, for a new card only.
+  - *التبويب:* the tab select, when the dashboard has tabs.
+  - *الحجم في اللوحة:* width 1 to 4 and height صغير/متوسط/كبير for text. For a heading, one line: it spans the board in a line of its own.
+  - *التنسيق المسموح:* the marks above as a two-column list, each mark in mono beside its rendered result. A heading has no formatting.
+- **Writing:** the label "النص", then a toolbar of 30px icon buttons on the ground (heading inside text | bold, italic, link | bulleted list, numbered list). Each wraps the selection or prefixes the selected lines with its mark. Below is a textarea in 15px body text at 1.7 on the ground, `dir="auto"`. It starts at 232px, grows with its text up to 520px, then scrolls, so no resize grip is drawn. The foot line says the text is stored as written, and gives the length in mono ("199 / 5,000"). A link whose target is not `http` or `https` turns the foot line coral with the rule. A heading is a 48px single-line input at 16px 600, up to 120 characters.
+- **Preview:** under the writing area, live on every keystroke. A line names the place ("في «نظرة عامة»: عمود واحد من 4 وصفان، بجانب الإيرادات اليومية."), then the card renders at its true board proportion beside dimmed ghost cells of its row, as in the card editor. A heading previews between two ghost segments. When the text is taller than its card, the line turns warn and says the card will scroll, and suggests a taller height or a shorter text.
+- **Phone:** one column: writing, preview, then settings. Cancel, Save, and the note sit in the sticky bottom bar. The preview line adds that on phones the card takes the screen's width and the text's full height.
 
 ### SQL block
 Only the card editor shows it. The SQL block uses the graphite ground inside a 6px seam-bordered frame. It is always LTR, 13px mono with 1.75 line height, has muted line numbers in a 30px gutter, and scrolls horizontally instead of wrapping. It uses the syntax token set.
