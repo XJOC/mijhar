@@ -1,6 +1,6 @@
 # تقرير الإغلاق: web-tabs
 
-* **الفرع:** `track/web-tabs`. **لم يُدمج في `main`** (السبب في القسم "ما يمنع الدمج" أدناه).
+* **الفرع:** `track/web-tabs`، مدموج في `main` بـ`--ff-only` (انظر نتيجة الدمج في آخر القسم الأول).
 * **الـcommits (بترتيبها):**
   * `e30e1c3` قارئ التنسيق (`textFormat.ts` و`RichText.tsx`).
   * `e79b71d` التبويبات على اللوحة، وبطاقتا النص والعنوان، وبطاقات التبويب المفتوح وحدها تُشغَّل.
@@ -9,28 +9,25 @@
   * `21ed0ab` محرر النص والعنوان والمعاينة.
   * `757a743` نقل قواعد التبويبات من `tabs.md` إلى `DESIGN.md`.
   * `0c6615d` و`45b8892` تحسينان بعد النظر في الصور (لوحات الشبح حول العنوان، وإخفاء بند نقل لا تبويب بعده).
-  * دمجان من `main` (`5f8f7cd` بعد وصول `store-tabs`، و`2bca78f` بعد وصول `server-filter-values`)، بلا تعارض.
+  * `792f57f` محرر البطاقة يرسل `tab_id` مع كل حفظ ويأخذ تبويب البطاقة الجديدة من `?tab=` (بعد أن سمح ملف المسار بملفاته).
+  * ثلاثة دمجات من `main`: `5f8f7cd` (store-tabs) و`2bca78f` (server-filter-values) و`1cf0a10` (تعديل ملف المسار)، بلا تعارض. والأخير `51a41be` بعد وصول `web-chart-types`: تعارض في `ar.json` و`WidgetBody.tsx` و`widgetInput.ts` و`widgetInput.test.ts`، حُلّ بإبقاء سطور الطرفين.
 
-## ما يمنع الدمج (يحتاج قراراً)
+## محرر البطاقة و`tab_id` (كان يمنع الدمج)
 
-`just check` يفشل في `npm run typecheck` بثلاثة أخطاء، وكلها في ملفات خارج قائمة المسار. لم أعدّلها (AGENTS.md و-3)، وهذا ما يلزم:
+كان `PUT /admin/widgets/:id` من محرر البطاقة يرد `422` في لوحة بتبويبات (رأيته على الخادم الحقيقي)، لأنه لا يرسل `tab_id`. بعد أن أضاف ملف المسار الملفات اللازمة:
 
-1. **`frontend/src/features/editor/widgetInput.ts` السطر 63:** `widgetToForm(widget: Widget)` يقرأ `widget.chart_type` في حقل من نوع `ChartType`، وصار `Widget.chart_type` يضم `text` و`heading` (العقد في القسم 8). الإصلاح: يأخذ `QueryWidget` (النوع في `features/dashboards/cardKind.ts`).
-2. **`frontend/src/features/editor/boardRow.test.ts` السطر 7 و`widgetInput.test.ts` السطر 6:** بطاقة تجريبية بلا `tab_id` و`body`، وهما الآن مطلوبان في `Widget` كما في العقد. الإصلاح: `tab_id: null, body: null`.
-
-**والأهم أن محرر البطاقة (الاستعلام) لا يرسل `tab_id`**، فيرد الخادم `422` على كل حفظ لبطاقة في لوحة بتبويبات. رأيت ذلك على الخادم الحقيقي: فتحت `/admin/widgets/1?dashboard=1` في لوحة من 3 تبويبات، غيّرت العنوان وضغطت "حفظ البطاقة": `PUT /admin/widgets/1` رد `422`، وظهرت "بعض الحقول غير صحيحة". الإصلاح يحتاج هذه الملفات أيضاً:
-
-* `widgetInput.ts`: `WidgetForm` يحمل `tab_id`، و`toWidgetBody` و`toNewWidget` يرسلانه كما يُرسل `project_id`.
-* `useCardDraft.ts`: بطاقة جديدة تأخذ تبويبها من `?tab=` (القائمة في محرر اللوحة تضيفه إلى الرابط)، وموضعها بعد آخر بطاقة في ذلك التبويب (`nextPosition` على بطاقات التبويب، لا اللوحة كلها).
-* `api/types.ts`: `WidgetUpdate` و`NewWidget` يحملان `tab_id` (القائمة تسمح لي بـ`Dashboard` و`Widget` والتبويب وحدها). حالياً عرّفت `QueryUpdate` في `widgetList.ts` لأن هذا ما أستطيعه.
-* اختياري: `SettingsColumn.tsx` يضيف قائمة "التبويب" (في تصميم `tabs.md`، وليس في ملف المسار).
-
-كل ما في الشرائح الثلاث يرسل `tab_id` في كل حفظ (`toWidgetUpdate` في `widgetList.ts`)، فتغيير الحجم والترتيب ونقل البطاقة بين التبويبات تعمل على الخادم الحقيقي. بعد موافقتك على الملفات أعلاه أنهي الأمر في commit أو اثنين وأدمج.
+* `api/types.ts`: `WidgetUpdate` يحمل `tab_id` (ويرثه `NewWidget`). حُذف `QueryUpdate` المؤقت من `widgetList.ts`، فالنوع في مكان واحد.
+* `widgetInput.ts`: `fields(form, tabId)` يرسل `tab_id` في كل حفظ. بطاقة محفوظة تحتفظ بتبويبها (`toWidgetBody` يقرؤه من البطاقة). بطاقة جديدة تأخذه من وسيط رابع في `toNewWidget`، وموضعها بعد آخر بطاقة في **ذلك التبويب** لا في اللوحة. `widgetToForm` يأخذ `QueryWidget`. لم أضع `tab_id` في `WidgetForm`: التبويب لا يُحرَّر هنا (النقل بين التبويبات من محرر اللوحة)، فلا يدخل مقارنة "تغييرات غير محفوظة"، ولا يلزم تعديل `PreviewCard.test.tsx`.
+* `useCardDraft.ts`: بطاقة جديدة تأخذ تبويبها من `?tab=` (`resolveOpenTab`: الأول إن غاب أو لم يصح، وبلا تبويب في لوحة بلا تبويبات)، و"إلغاء" والعودة بعد الحفظ يعودان إلى التبويب نفسه.
+* `WidgetEditorPage.tsx`: بطاقة نص تُطلب من محرر البطاقة تُرفض بـ"غير موجود" (لا SQL لها هنا).
+* `widgetInput.test.ts` و`boardRow.test.ts`: بطاقات تجريبية بـ`tab_id` و`body` (والتعديل الذي لزم بعد دمج `web-chart-types`: `QueryWidget` بدل `Widget` في اختباراتهم).
+* **الاختبار الفاشل أولاً:** كُتب قبل الكود، وفشل: `Tests 5 failed | 17 passed (22)`، مثل `AssertionError: expected undefined to be 12` ("يُرسَل `tab_id` مع كل حفظ")، و`expected { dashboard_id: 3, …(8) } to match object { tab_id: 12, position: 5 }` (بطاقة جديدة في تبويبها بعد آخر بطاقة فيه). وأُضيفت اختبارات `WidgetEditorPage.test.tsx` للعودة إلى التبويب ورفض بطاقة النص.
+* **على الخادم الحقيقي بعد الإصلاح:** حفظ بطاقة محفوظة في تبويب 2 رد `200` برسالة فيها `"tab_id":2`، ثم "إضافة إلى هذا التبويب" > "بطاقة استعلام" فتح `.../widgets/new?tab=2`، وحفظها رد `201` برسالة فيها `"tab_id":2`، فصارت في التبويب 2 بالموضع 2 (بعد البطاقتين فيه). والعودة بعد كل حفظ إلى `?tab=2`.
 
 ## ما تغيّر، ملفاً ملفاً
 
 **`frontend/src/api/types.ts`**
-* `Tab`، و`TextCardType` (`'text' | 'heading'`)، و`Widget.tab_id` و`Widget.body`، و`Widget.chart_type` صار `ChartType | TextCardType`، و`DashboardView.tabs`. `tabs` على `DashboardView` لا `Dashboard`، لأن العقد يضعه في `GET /dashboards/:id` وحده.
+* `WidgetUpdate.tab_id` (يرثه `NewWidget`). `Tab`، و`TextCardType` (`'text' | 'heading'`)، و`Widget.tab_id` و`Widget.body`، و`Widget.chart_type` صار `ChartType | TextCardType`، و`DashboardView.tabs`. `tabs` على `DashboardView` لا `Dashboard`، لأن العقد يضعه في `GET /dashboards/:id` وحده.
 
 **`frontend/src/features/dashboards/` (اللوحة)**
 * `textFormat.ts`: القارئ. دالة صافية `parseRichText(source)` تعيد شجرة (`Block[]` فيها `Inline[]`)، و`hasUnsafeLink` و`firstLineOf`. العلامات: فقرات، غامق، مائل، روابط `http` و`https` و`mailto`، قوائم، عناوين (`#` إلى `###` كبير، `####` صغير). غير ذلك يبقى نصاً كما كُتب، ومنه وسوم HTML والصور وأي رابط بغير تلك البروتوكولات. بلا مكتبة.
@@ -57,7 +54,7 @@
 * `CardList.tsx`: بطاقات التبويب المفتوح، وقائمة "إضافة إلى هذا التبويب" (استعلام، نص، عنوان).
 * `WidgetRow.tsx`: أيقونة النوع، وعنوان بطاقة النص من سطرها الأول، والنوع والحجم بالكلمات ("عمودان وصفان")، وقائمة "التبويب" التي تنقل البطاقة إلى آخر تبويب آخر، وتخفي الصف 150ms. بقيت قوائم العرض والارتفاع وأسهم الترتيب (كانت موجودة). العنوان بلا حجم.
 * `cardLabels.ts`: عنوان البطاقة في القوائم ونوعها وحجمها بالكلمات.
-* `widgetList.ts`: كل حفظ يرسل `tab_id`، وبطاقة النص والعنوان لها جسمها (بلا SQL ولا مشروع ولا محاور)، و`moveToTab`. ترتيب الأعلى والأسفل داخل بطاقات التبويب.
+* `widgetList.ts`: كل حفظ يرسل `tab_id` (النوع `WidgetUpdate` نفسه)، وبطاقة النص والعنوان لها جسمها (بلا SQL ولا مشروع ولا محاور)، و`moveToTab`. ترتيب الأعلى والأسفل داخل بطاقات التبويب.
 * `textCardInput.ts`: الحدّان (5000 للنص، و120 للعنوان بسطر واحد، تُعدّ نقاط الترميز كما يعدّها الخادم)، وجسم الإنشاء والتعديل، و`textEditorStatus` (الحفظ لا يُعطَّل بلا سبب مكتوب).
 * `formatActions.ts`: أوامر الشريط (غامق، مائل، رابط بالهدف محدداً، قوائم، عنوان داخل النص) كدوال صافية.
 * `TextEditorPage.tsx` و`TextEditorSettings.tsx` و`TextEditorWriter.tsx` و`TextPreview.tsx` و`useRowUnit.ts`: المحرر: بلا SQL ولا مشروع ولا تشغيل. عمود الإعدادات (النوع لبطاقة جديدة، والتبويب، والحجم، والتنسيق المسموح)، والكتابة (شريط أدوات، `textarea` يكبر من 232 إلى 520px، العدّاد "199 / 5,000" ويحمر)، وتحذير أحمر لرابط بغير `http` و`https` و`mailto`، والمعاينة بنسبة اللوحة بجانب أشباح بطاقات صفها (العنوان بين لوحتي شبح)، وتحذير حين يطول النص عن البطاقة. على الجوال: كتابة ثم معاينة ثم إعدادات، وشريط سفلي ثابت.
