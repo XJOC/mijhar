@@ -50,6 +50,20 @@ pub fn runnable_source(project: &Project) -> Result<ProjectSource, AppError> {
     project_source(project)
 }
 
+/// The most a value list reads, whatever its project allows: the page takes
+/// the whole list in at once, so a longer one is cut.
+const VALUES_MAX_ROWS: u64 = 1000;
+const VALUES_MAX_BYTES: usize = 256 * 1024;
+
+/// `runnable_source` with the limits of a value list, or the project's own
+/// when they are tighter.
+pub fn values_source(project: &Project) -> Result<ProjectSource, AppError> {
+    let mut source = runnable_source(project)?;
+    source.limits.max_rows = source.limits.max_rows.min(VALUES_MAX_ROWS);
+    source.limits.max_bytes = source.limits.max_bytes.min(VALUES_MAX_BYTES);
+    Ok(source)
+}
+
 /// Runs one query, writes its `query_logs` row, and returns its output or
 /// the engine's error. Every query a user runs goes through here.
 pub async fn run_logged(
@@ -169,6 +183,32 @@ mod tests {
         assert_eq!(source.limits.max_rows, 5000);
         assert_eq!(source.limits.max_bytes, 8_388_608);
         assert_eq!(source.query_timeout, Duration::from_secs(10));
+    }
+
+    #[tokio::test]
+    async fn a_value_list_reads_at_most_a_thousand_rows_and_256_kb() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        let project = fixtures::project(&state.pool, "alpha", true).await;
+        let source = values_source(&project).unwrap();
+        assert_eq!(source.limits.max_rows, 1000);
+        assert_eq!(source.limits.max_bytes, 256 * 1024);
+        assert_eq!(source.max_connections, 3);
+
+        // A project that allows less keeps its own limits.
+        let mut tight = project.clone();
+        tight.max_rows = 20;
+        tight.max_bytes = 4096;
+        let source = values_source(&tight).unwrap();
+        assert_eq!(
+            (source.limits.max_rows, source.limits.max_bytes),
+            (20, 4096)
+        );
+
+        tight.is_active = false;
+        assert!(matches!(
+            values_source(&tight),
+            Err(AppError::ProjectInactive)
+        ));
     }
 
     #[tokio::test]
