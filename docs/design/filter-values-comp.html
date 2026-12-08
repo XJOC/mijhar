@@ -100,7 +100,8 @@ h1 { font-size: calc(22px * var(--fs)); font-weight: 600; line-height: 1.35; tex
 .chip .w-ic { width: 15px; height: 15px; color: var(--warn); }
 .fresh { display: flex; align-items: center; gap: 6px; margin-inline-start: auto; font-size: calc(13px * var(--fs)); color: var(--muted); }
 .gone-note { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-block: -4px 14px; font-size: calc(13px * var(--fs)); color: var(--ink-2); }
-.gone-note .ic { color: var(--warn); }
+.gone-note .ic { align-self: flex-start; margin-top: 4px; color: var(--warn); }
+.gone-note > span { flex: 1 1 0; min-width: 0; }
 .gone-note b { font-weight: 500; color: var(--warn); }
 .gone-note .num { font-size: 12px; }
 
@@ -693,6 +694,8 @@ const reload = (k) => {
   setTimeout(() => { S.st[k] = 'data'; S.age[k] = 0; if (S.open === k) { buildPop(k); place(k); ($('pQ') || $('pList')).focus({ preventScroll: true }); } paintChips(); }, reduced ? 0 : 650);
 };
 pop.addEventListener('click', (e) => {
+  // the panel repaints under the click, so the outside-click check must never see it
+  e.stopPropagation();
   const o = e.target.closest('.opt'); if (o) { choose(+o.dataset.i); ($('pQ') || $('pList')).focus({ preventScroll: true }); return; }
   const rm = e.target.closest('[data-rm]');
   if (rm) { S.draft = S.draft.filter((v) => v !== rm.dataset.rm); paintList(); paintChosen(); paintFoot(); return; }
