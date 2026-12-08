@@ -6,7 +6,9 @@ import type { ChartType } from '../../api/types';
 import { Button, buttonClass } from '../../components/Button';
 import { SkeletonBar } from '../../components/Skeleton';
 import { t } from '../../i18n';
+import { isKpiLike } from './cardKind';
 import { barStyle } from './charts/BarList';
+import { skeletonShape } from './charts/ChartSkeleton';
 
 /** What the states and the header need from the dashboard: how to clear the filters and where the card is edited. */
 export interface CardActions {
@@ -17,8 +19,14 @@ export interface CardActions {
 }
 
 // Rows have a fixed height, so a state fills its card and sits in the middle of it.
-function stateBox(kind: ChartType): string {
-  return kind === 'kpi' ? 'flex flex-col' : 'flex flex-1 flex-col justify-center';
+// A figure card's skeleton leads from the top, like its figure; so does a message in a one-row figure cell.
+function stateBox(top: boolean): string {
+  return top ? 'flex flex-col' : 'flex flex-1 flex-col justify-center';
+}
+
+/** A figure cell one row tall has room for one short sentence and one button, nothing else. */
+function isShort(kind: ChartType, rows: number): boolean {
+  return isKpiLike(kind) && rows <= 1;
 }
 
 // The placeholder rows' values: beside its value, a bar is as many percent wide as its value.
@@ -26,16 +34,9 @@ const BAR_VALUES = [76, 55, 30, 25, 23];
 const BAR_LARGEST = Math.max(...BAR_VALUES);
 
 /** Pulsing bars in the card's own shape: a figure, a plot, or bar rows. */
-export function CardSkeleton({ kind, bars }: { kind: ChartType; bars: boolean }) {
+export function CardSkeleton({ kind, bars, rows = 3 }: { kind: ChartType; bars: boolean; rows?: number }) {
   let shape: ReactNode;
-  if (kind === 'kpi') {
-    shape = (
-      <>
-        <SkeletonBar className="mt-1 h-6 w-4/5" />
-        <SkeletonBar className="mt-2.5 w-2/3" />
-      </>
-    );
-  } else if (bars) {
+  if (bars) {
     // Each row takes the list's shape (DESIGN.md, Bar list): the label beside a 16px bar,
     // or in a cell narrower than 320px (292px inside its padding) the label and value on
     // one line and an 8px bar across the row under them.
@@ -53,24 +54,18 @@ export function CardSkeleton({ kind, bars }: { kind: ChartType; bars: boolean })
       </span>
     ));
   } else {
-    shape = (
-      <>
-        <SkeletonBar className="w-2/5" />
-        <SkeletonBar className="mt-4 h-42.5" />
-        <SkeletonBar className="mt-2.5 w-7/10" />
-      </>
-    );
+    shape = skeletonShape(kind, rows);
   }
   return (
-    <div role="status" aria-label={t('state.loading')} aria-busy="true" className={stateBox(kind)}>
+    <div role="status" aria-label={t('state.loading')} aria-busy="true" className={stateBox(isKpiLike(kind))}>
       {shape}
     </div>
   );
 }
 
-/** For admins, the way to fix the card's query; a KPI cell is too small for it. */
-function OpenInEditor({ kind, actions }: { kind: ChartType; actions: CardActions }) {
-  if (kind === 'kpi' || actions.editTo === undefined) {
+/** For admins, the way to fix the card's query; a one-row figure cell is too small for it. */
+function OpenInEditor({ kind, rows, actions }: { kind: ChartType; rows: number; actions: CardActions }) {
+  if (isShort(kind, rows) || actions.editTo === undefined) {
     return null;
   }
   return (
@@ -80,9 +75,9 @@ function OpenInEditor({ kind, actions }: { kind: ChartType; actions: CardActions
   );
 }
 
-function StateMessage({ kind, children, actions }: { kind: ChartType; children: ReactNode; actions: ReactNode }) {
+function StateMessage({ short, children, actions }: { short: boolean; children: ReactNode; actions: ReactNode }) {
   return (
-    <div className={stateBox(kind)}>
+    <div className={stateBox(short)}>
       <p className="mt-2.5 text-control text-ink-2 text-pretty">{children}</p>
       <div className="mt-3 flex flex-wrap gap-2">{actions}</div>
     </div>
@@ -90,16 +85,16 @@ function StateMessage({ kind, children, actions }: { kind: ChartType; children: 
 }
 
 /** Why there is nothing to show, and the next step (DESIGN.md: an empty state teaches). */
-export function CardEmpty({ kind, actions }: { kind: ChartType; actions: CardActions }) {
+export function CardEmpty({ kind, rows = 3, actions }: { kind: ChartType; rows?: number; actions: CardActions }) {
   const filtered = actions.onClearFilters !== undefined;
   return (
     <StateMessage
-      kind={kind}
+      short={isShort(kind, rows)}
       actions={
-        filtered ? <Button onClick={actions.onClearFilters}>{t('filters.clear')}</Button> : <OpenInEditor kind={kind} actions={actions} />
+        filtered ? <Button onClick={actions.onClearFilters}>{t('filters.clear')}</Button> : <OpenInEditor kind={kind} rows={rows} actions={actions} />
       }
     >
-      {filtered ? t('widget.empty_filtered') : t('widget.empty')}
+      {filtered ? t(isShort(kind, rows) ? 'widget.empty_filtered_short' : 'widget.empty_filtered') : t('widget.empty')}
     </StateMessage>
   );
 }
@@ -110,14 +105,26 @@ export function CardEmpty({ kind, actions }: { kind: ChartType; actions: CardAct
  * opened but refused to run is one whose project the user has no grant on,
  * so it says that in the card's own words; a retry cannot help.
  */
-export function CardError({ kind, error, onRetry, actions }: { kind: ChartType; error: unknown; onRetry: () => void; actions: CardActions }) {
+export function CardError({
+  kind,
+  rows = 3,
+  error,
+  onRetry,
+  actions,
+}: {
+  kind: ChartType;
+  rows?: number;
+  error: unknown;
+  onRetry: () => void;
+  actions: CardActions;
+}) {
   return (
     <StateMessage
-      kind={kind}
+      short={isShort(kind, rows)}
       actions={
         <>
           {canRetry(error) && <Button onClick={onRetry}>{t('action.retry')}</Button>}
-          <OpenInEditor kind={kind} actions={actions} />
+          <OpenInEditor kind={kind} rows={rows} actions={actions} />
         </>
       }
     >
@@ -129,7 +136,7 @@ export function CardError({ kind, error, onRetry, actions }: { kind: ChartType; 
 /** A card that threw while drawing; `reset` draws it again. */
 export function CardRenderFailed({ kind, onRetry }: { kind: ChartType; onRetry: () => void }) {
   return (
-    <StateMessage kind={kind} actions={<Button onClick={onRetry}>{t('action.retry')}</Button>}>
+    <StateMessage short={isKpiLike(kind)} actions={<Button onClick={onRetry}>{t('action.retry')}</Button>}>
       <span role="alert">{t('widget.render_failed')}</span>
     </StateMessage>
   );

@@ -2,13 +2,14 @@ import { useMutation, type UseQueryResult } from '@tanstack/react-query';
 import { useId } from 'react';
 
 import type { FilterValues, Layout, QueryResult } from '../../api/types';
-import type { QueryWidget } from './cardKind';
+import { isCompactCard, isKpiLike, type QueryWidget } from './cardKind';
 import { drawsBarList } from './charts/barLayout';
 import { CardEmpty, CardError, CardRenderFailed, CardSkeleton, type CardActions } from './CardStates';
 import { ErrorBoundary } from './ErrorBoundary';
 import { exportWidgetCsv } from './exportCsv';
 import { ExportNotice } from './ExportNotice';
 import { rowSpanClass, spanClass } from './grid';
+import { headerPeriod } from './headerPeriod';
 import { useWidgetRun } from './useWidgetRun';
 import { WidgetBody } from './WidgetBody';
 import { Freshness, WidgetHeader } from './WidgetHeader';
@@ -30,13 +31,13 @@ export function cellFrame(layout: Layout): string {
 function CardBody({ widget, run, actions }: { widget: QueryWidget; run: UseQueryResult<QueryResult>; actions: CardActions }) {
   const kind = widget.chart_type;
   if (run.isPending) {
-    return <CardSkeleton kind={kind} bars={drawsBarList(kind, widget.visual_config, undefined)} />;
+    return <CardSkeleton kind={kind} bars={drawsBarList(kind, widget.visual_config, undefined)} rows={widget.height} />;
   }
   if (run.isError) {
-    return <CardError kind={kind} error={run.error} onRetry={() => void run.refetch()} actions={actions} />;
+    return <CardError kind={kind} rows={widget.height} error={run.error} onRetry={() => void run.refetch()} actions={actions} />;
   }
   if (run.data.rows.length === 0) {
-    return <CardEmpty kind={kind} actions={actions} />;
+    return <CardEmpty kind={kind} rows={widget.height} actions={actions} />;
   }
   return (
     <ErrorBoundary fallback={(reset) => <CardRenderFailed kind={kind} onRetry={reset} />}>
@@ -50,13 +51,12 @@ export function WidgetCard({ widget, layout, filters, actions, projectName }: Wi
   const run = useWidgetRun(widget.id, filters);
   const exported = useMutation({ mutationFn: () => exportWidgetCsv(widget, filters) });
   const headingId = useId();
-  // A bar list shares the KPI's compact header.
-  const compact = widget.chart_type === 'kpi' || drawsBarList(widget.chart_type, widget.visual_config, run.data);
+  const compact = isCompactCard(widget.chart_type, widget.visual_config, run.data);
 
   return (
     <section
       aria-labelledby={headingId}
-      className={`group @container relative flex min-h-0 min-w-0 flex-col overflow-hidden bg-panel px-3.5 pt-3 pb-3.5 transition-colors duration-150 ease-standard hover:bg-cell-hover ${cellFrame(layout)} ${spanClass(widget.width, widget.chart_type)} ${rowSpanClass(widget.height)}`}
+      className={`group @container relative flex min-h-0 min-w-0 flex-col overflow-hidden bg-panel px-3.5 pt-3 pb-3.5 transition-colors duration-150 ease-standard hover:bg-cell-hover ${cellFrame(layout)} ${spanClass(widget.width, widget.chart_type)} ${rowSpanClass(widget.height, widget.chart_type)}`}
     >
       <WidgetHeader
         title={widget.title}
@@ -67,6 +67,7 @@ export function WidgetCard({ widget, layout, filters, actions, projectName }: Wi
         editTo={actions.editTo}
         compact={compact}
         projectName={projectName}
+        period={headerPeriod(widget.chart_type, widget.visual_config, run.data)}
       />
       <ExportNotice exported={exported} />
       {/* A table with rows bleeds to the cell's edges and scrolls itself; other content
@@ -74,7 +75,7 @@ export function WidgetCard({ widget, layout, filters, actions, projectName }: Wi
       <div className={`flex min-h-0 flex-1 flex-col ${widget.chart_type === 'table' && run.isSuccess && run.data.rows.length > 0 ? '-mx-3.5 -mb-3.5 mt-2.5' : 'mt-1 overflow-auto'}`}>
         <CardBody widget={widget} run={run} actions={actions} />
       </div>
-      {widget.chart_type === 'kpi' && run.isSuccess && (
+      {isKpiLike(widget.chart_type) && run.isSuccess && (
         <div className="mt-2">
           <Freshness run={run} />
         </div>

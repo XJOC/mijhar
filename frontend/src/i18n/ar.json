@@ -296,6 +296,7 @@
   "widget.open_editor": "فتح في المحرر",
   "widget.empty": "الاستعلام لم يُرجع أي صف.",
   "widget.empty_filtered": "لا توجد نتائج لهذه الفلاتر. جرّب قيماً أخرى أو امسحها.",
+  "widget.empty_filtered_short": "لا نتائج لهذه الفلاتر",
   "widget.actions": "أدوات البطاقة",
   "widget.menu": "إجراءات البطاقة",
   "filters.all": "الكل",
