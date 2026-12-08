@@ -23,6 +23,8 @@ interface WidgetHeaderProps {
   compact: boolean;
   /** Set for admins when the card reads another project than its dashboard's. */
   projectName: string | null;
+  /** A KPI series' period ("ديسمبر 2026"), shown beside the title. */
+  period?: string | null;
 }
 
 /**
@@ -108,6 +110,8 @@ interface CardHeaderProps {
   inert?: boolean;
   /** The card's project, shown to admins when it is not the dashboard's. */
   projectName?: string | null;
+  /** A KPI series' period, in muted text after the title; the comparison line names it when the cell is narrow. */
+  period?: string | null;
 }
 
 /** Which database an admin's card reads, when the board mixes projects (PROJECT_PLAN 2.13). */
@@ -124,7 +128,7 @@ function ProjectTag({ name }: { name: string }) {
 }
 
 /** The title, how fresh and complete the result is, and the card's actions. */
-export function CardHeader({ title, headingId, truncated, compact, stamp, tools, inert = false, projectName = null }: CardHeaderProps) {
+export function CardHeader({ title, headingId, truncated, compact, stamp, tools, inert = false, projectName = null, period = null }: CardHeaderProps) {
   return (
     <header className="flex min-h-7 items-center gap-2">
       <h2
@@ -134,6 +138,7 @@ export function CardHeader({ title, headingId, truncated, compact, stamp, tools,
       >
         {title}
       </h2>
+      {period !== null && <span className="shrink-0 text-label whitespace-nowrap text-muted @max-[240px]:hidden">{period}</span>}
       {truncated && (
         <span
           title={t('table.truncated')}
@@ -150,7 +155,7 @@ export function CardHeader({ title, headingId, truncated, compact, stamp, tools,
 }
 
 /** The board's header for a card that runs on its own. */
-export function WidgetHeader({ title, headingId, run, onExport, exporting, editTo, compact, projectName }: WidgetHeaderProps) {
+export function WidgetHeader({ title, headingId, run, onExport, exporting, editTo, compact, projectName, period = null }: WidgetHeaderProps) {
   const tools = cardTools({
     editTo,
     onRefresh: () => void run.refetch(),
@@ -169,6 +174,7 @@ export function WidgetHeader({ title, headingId, run, onExport, exporting, editT
       stamp={<Freshness run={run} inHeader />}
       tools={tools}
       projectName={projectName}
+      period={period}
     />
   );
 }

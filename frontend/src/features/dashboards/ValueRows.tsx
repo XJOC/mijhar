@@ -1,11 +1,11 @@
 import type { KeyboardEvent, Ref } from 'react';
 
+import { Icon } from '../../components/icons';
 import { plural, t } from '../../i18n';
 import { formatNumber } from './charts/format';
 import { VALUE_LIST_LIMIT } from './valueList';
 import { VISIBLE_ROWS, type ListRow } from './listRows';
 import { markParts } from './valueSearch';
-import { Glyph } from './ValueGlyph';
 
 /** The label with the matched letters at weight 600: weight marks a match, not colour. */
 function MarkedLabel({ row }: { row: ListRow }) {
@@ -29,7 +29,7 @@ function Box({ checked }: { checked: boolean }) {
     <span
       className={`grid size-4 shrink-0 place-items-center rounded-sm border transition-colors duration-150 ease-standard ${checked ? 'border-accent bg-accent text-on-accent' : 'border-seam-strong bg-bg'}`}
     >
-      <Glyph name="check" size={12} strokeWidth={3} className={checked ? '' : 'invisible'} />
+      <Icon name="check" size={12} strokeWidth={3} className={checked ? '' : 'invisible'} />
     </span>
   );
 }
@@ -61,7 +61,7 @@ export function OptionRow({ id, row, multiple, selected, active, onPick }: Optio
     >
       {multiple && <Box checked={selected} />}
       <MarkedLabel row={row} />
-      {!multiple && <Glyph name="check" className={`ms-auto text-accent-text ${selected ? '' : 'invisible'}`} />}
+      {!multiple && <Icon name="check" className={`ms-auto text-accent-text ${selected ? '' : 'invisible'}`} />}
     </div>
   );
 }
@@ -80,7 +80,7 @@ interface SearchBoxProps {
 export function SearchBox({ value, onChange, onKeyDown, placeholder, listId, activeId, disabled = false, inputRef }: SearchBoxProps) {
   return (
     <label className="mx-2 mt-2 mb-1.5 flex h-9.5 shrink-0 items-center gap-2 rounded-md border border-seam bg-bg ps-2.5 pe-2 text-muted transition-colors duration-150 ease-standard focus-within:border-accent max-phone:mx-3 max-phone:h-11">
-      <Glyph name="search" />
+      <Icon name="search" />
       <input
         ref={inputRef}
         role="combobox"

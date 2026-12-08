@@ -16,7 +16,13 @@ function Gauge() {
   );
 }
 
-function shape(kind: ChartType): ReactNode {
+// A cell one row tall holds fewer placeholder rows, so the skeleton fits it.
+function shown<T>(items: readonly T[], rows: number, short: number): readonly T[] {
+  return rows <= 1 ? items.slice(0, short) : items;
+}
+
+/** The placeholder shapes for a card of this type; `rows` is the card's height in board rows. */
+export function skeletonShape(kind: ChartType, rows = 3): ReactNode {
   switch (kind) {
     case 'kpi':
     case 'progress':
@@ -30,14 +36,14 @@ function shape(kind: ChartType): ReactNode {
     case 'gauge':
       return <Gauge />;
     case 'hbar':
-      return BAR_ROWS.map((width) => (
+      return shown(BAR_ROWS, rows, 3).map((width) => (
         <span key={width} className="mt-3 grid grid-cols-[56px_1fr] items-center gap-2.5">
           <SkeletonBar className="w-14" />
           <span className="block h-4 animate-pulse rounded-e-[3px] bg-skel" style={{ width: `${String(width)}%` }} />
         </span>
       ));
     case 'funnel':
-      return FUNNEL_STEPS.map((width) => (
+      return shown(FUNNEL_STEPS, rows, 2).map((width) => (
         <span key={width} className="mt-3.5 block">
           <SkeletonBar className="w-2/5" />
           <span className="mt-1.5 block h-2.5 animate-pulse rounded-e-[3px] bg-skel" style={{ width: `${String(Math.max(width, 4))}%` }} />
@@ -48,6 +54,7 @@ function shape(kind: ChartType): ReactNode {
         <>
           <SkeletonBar className="w-2/5" />
           <SkeletonBar className="mt-4 h-42.5" />
+          <SkeletonBar className="mt-2.5 w-7/10" />
         </>
       );
   }
@@ -58,10 +65,10 @@ function shape(kind: ChartType): ReactNode {
  * that draws one loads: a figure and a line, a pulsing arc, label and bar
  * rows, name and track pairs, or a block (charts.md, "Four states").
  */
-export function ChartSkeleton({ kind }: { kind: ChartType }) {
+export function ChartSkeleton({ kind, rows = 3 }: { kind: ChartType; rows?: number }) {
   return (
     <div role="status" aria-label={t('state.loading')} aria-busy="true" className="flex flex-col">
-      {shape(kind)}
+      {skeletonShape(kind, rows)}
     </div>
   );
 }

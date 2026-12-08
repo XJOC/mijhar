@@ -32,6 +32,21 @@ const PATHS = {
   arrowDown: 'M12 5v14M6 13l6 6 6-6',
   // Three dots in a row, as rings of radius 1 so the stroke fills them.
   more: 'M4 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0zM11 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0zM18 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0z',
+  check: 'M5 12.5l4.5 4.5L19 7.5',
+  info: 'M20.5 12a8.5 8.5 0 1 1-17 0 8.5 8.5 0 0 1 17 0zM12 11v5M12 8h.01',
+  search: 'M4.5 11a6.5 6.5 0 1 0 13 0 6.5 6.5 0 1 0-13 0zM16 16l4 4',
+  warn: 'M12 4l9 16H3zM12 10v4M12 17h.01',
+  // Card types and the text editor's tools.
+  kpi: 'M3 9h10M3 14h6M15 16l3-5.5 3 5.5z',
+  line: 'M3 17l5-6 4 3 8-8',
+  bars: 'M4 6h9M4 12h15M4 18h6',
+  text: 'M4 6h16M4 10h16M4 14h10M4 18h13',
+  heading: 'M6 4v8M14 4v8M6 8h8M4 16h16M4 20h11',
+  inlineHeading: 'M6 5v14M15 5v14M6 12h9M18.5 11.5l1.8-1.2V19',
+  bold: 'M7 5h6a3.5 3.5 0 0 1 0 7H7zM7 12h7a3.5 3.5 0 0 1 0 7H7z',
+  italic: 'M11 5h7M6 19h7M14.5 5l-5 14',
+  bulletList: 'M10 6h10M10 12h10M10 18h10M4.5 6h.01M4.5 12h.01M4.5 18h.01',
+  numberList: 'M10 6h10M10 12h10M10 18h10M4 4.5l1.5-.5v5M3.6 14.2c.3-.8 2.4-.9 2.4.3 0 1-2.4 1.8-2.4 3.5h2.5',
 } as const;
 
 export type IconName = keyof typeof PATHS;

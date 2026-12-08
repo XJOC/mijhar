@@ -6,9 +6,8 @@ import { plural, t } from '../../i18n';
 import { useMe } from '../auth/useMe';
 import { formatNumber } from './charts/format';
 import { CHIP } from './filterChip';
-import { useFilterValues } from './useFilterValues';
+import { useFilterValues, wantsValues } from './useFilterValues';
 import { goneValues, chipSummary, type ChipSummary } from './valueSelection';
-import { Glyph } from './ValueGlyph';
 
 // The panel and its search are fetched when a viewer first opens a list filter.
 const ValueListPanel = lazy(() => import('./ValueListPanel').then((module) => ({ default: module.ValueListPanel })));
@@ -92,7 +91,7 @@ function ChipButton({ chipRef, label, summary, warn, open, panelId, onToggle, on
       <span className="min-w-0 truncate">
         <SummaryText summary={summary} />
       </span>
-      {warn && <Glyph name="warn" size={15} role="img" aria-label={t('valuelist.gone_chip')} aria-hidden={undefined} className="text-warn" />}
+      {warn && <Icon name="warn" size={15} role="img" aria-label={t('valuelist.gone_chip')} aria-hidden={undefined} className="text-warn" />}
       <Icon name="chevronDown" size={14} className="ms-auto text-muted" />
     </button>
   );
@@ -103,7 +102,7 @@ function GoneNote({ name, values, onDrop }: { name: string; values: readonly str
   const [only] = values;
   return (
     <p role="status" className="order-last flex basis-full flex-wrap items-center gap-x-2.5 gap-y-1 text-label text-ink-2">
-      <Glyph name="warn" className="self-start text-warn max-phone:mt-1" />
+      <Icon name="warn" className="self-start text-warn max-phone:mt-1" />
       <span className="min-w-0 flex-1">
         {values.length === 1 && only !== undefined ? (
           <>
@@ -123,15 +122,17 @@ function GoneNote({ name, values, onDrop }: { name: string; values: readonly str
 
 /**
  * A filter whose values come from a query: a chip that opens a searchable
- * list. The list is asked for only once the chip is opened, and the chip
- * reads labels and the "gone" mark from the cache after that.
+ * list. The list is asked for when the chip is opened, or at once when the
+ * link holds a value, so the chip can show its label; a filter with no value
+ * asks for nothing until opened. The chip reads labels and the "gone" mark
+ * from the cache.
  */
 export function ValueListFilter({ dashboardId, filter, value, onApply }: ValueListFilterProps) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const chip = useRef<HTMLButtonElement>(null);
   const panelId = useId();
-  const query = useFilterValues(dashboardId, filter.name, open);
+  const query = useFilterValues(dashboardId, filter.name, wantsValues(open, value));
   const admin = useMe().data?.role === 'admin';
   const read = query.data;
   const list = read?.ok === true ? read.list : undefined;

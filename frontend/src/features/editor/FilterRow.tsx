@@ -1,8 +1,10 @@
 import type { FilterKind } from '../../api/types';
 import { Button } from '../../components/Button';
-import { Checkbox, Field, inputClass } from '../../components/form';
+import { Field, inputClass } from '../../components/form';
 import { t, type MessageKey } from '../../i18n';
 import { FILTER_KINDS, type FilterDraft } from './filterInput';
+import { Segmented } from './Segmented';
+import type { Preview } from './usePreview';
 import { ValuesSourceGroup } from './ValuesSource';
 
 const KIND_LABEL: Record<FilterKind, MessageKey> = {
@@ -20,12 +22,14 @@ interface FilterRowProps {
   defaultProjectId: number | null;
   onChange: (draft: FilterDraft) => void;
   onRemove: () => void;
+  preview: Preview;
+  previewPrimary: boolean;
 }
 
 /** One filter of the dashboard; nothing is sent until the whole list is saved. */
-export function FilterRow({ draft, nameError, sourceError, defaultProjectId, onChange, onRemove }: FilterRowProps) {
+export function FilterRow({ draft, nameError, sourceError, defaultProjectId, onChange, onRemove, preview, previewPrimary }: FilterRowProps) {
   return (
-    <li className="grid grid-cols-1 gap-3 py-3 sm:grid-cols-2">
+    <div className="grid grid-cols-1 gap-3 @min-[560px]:grid-cols-2">
       <Field label={t('filters.name')} hint={t('filters.name_hint')} error={nameError}>
         {(props) => (
           <input
@@ -43,42 +47,36 @@ export function FilterRow({ draft, nameError, sourceError, defaultProjectId, onC
         )}
       </Field>
       <FilterKindFields draft={draft} onChange={onChange} />
-      <ValuesSourceGroup draft={draft} error={sourceError} defaultProjectId={defaultProjectId} onChange={onChange} />
-      <div className="sm:col-span-2">
+      <ValuesSourceGroup draft={draft} error={sourceError} defaultProjectId={defaultProjectId} onChange={onChange} preview={preview} previewPrimary={previewPrimary} />
+      <div className="@min-[560px]:col-span-2">
         <Button variant="danger" onClick={onRemove}>
           {t('filters.remove')}
         </Button>
       </div>
-    </li>
+    </div>
   );
 }
 
 function FilterKindFields({ draft, onChange }: Pick<FilterRowProps, 'draft' | 'onChange'>) {
   return (
     <>
-      <Field label={t('filters.kind')}>
-        {(props) => (
-          <select
-            {...props}
-            value={draft.kind}
-            onChange={(event) => {
-              const kind = FILTER_KINDS.find((item) => item === event.target.value);
-              if (kind !== undefined) {
-                onChange({ ...draft, kind });
-              }
-            }}
-            className={inputClass}
-          >
-            {FILTER_KINDS.map((kind) => (
-              <option key={kind} value={kind}>
-                {t(KIND_LABEL[kind])}
-              </option>
-            ))}
-          </select>
-        )}
-      </Field>
-      <div className="flex items-end pb-2">
-        <Checkbox label={t('filters.multiple')} checked={draft.multiple} onChange={(multiple) => onChange({ ...draft, multiple })} />
+      <div className="[&>div]:flex-col [&>div]:items-start">
+        <Segmented
+          label={t('filters.kind')}
+          value={draft.kind}
+          options={FILTER_KINDS}
+          optionLabel={(kind) => t(KIND_LABEL[kind])}
+          onChange={(kind) => onChange({ ...draft, kind })}
+        />
+      </div>
+      <div className="[&>div]:flex-col [&>div]:items-start">
+        <Segmented
+          label={t('filters.choice')}
+          value={draft.multiple ? 'many' : 'one'}
+          options={['one', 'many'] as const}
+          optionLabel={(choice) => t(choice === 'many' ? 'filters.choice_many' : 'filters.choice_one')}
+          onChange={(choice) => onChange({ ...draft, multiple: choice === 'many' })}
+        />
       </div>
     </>
   );

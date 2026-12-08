@@ -1,4 +1,5 @@
 import type { Layout, Widget } from '../../api/types';
+import { isKpiLike } from './cardKind';
 
 // Literal class names, so Tailwind finds them in this file. Four columns, two
 // at 760px and below (DESIGN.md, Layout).
@@ -12,10 +13,10 @@ const BOARD_BASE = 'grid grid-cols-4 auto-rows-(--board-row) max-phone:grid-cols
  * Seamed cells touch and the seam shows through a 1px gap; spaced cells sit
  * 12px apart, each with its own frame (DESIGN.md, Layout).
  */
-export function boardClass(layout: Layout): string {
-  return layout === 'spaced'
-    ? `${BOARD_BASE} gap-3`
-    : `${BOARD_BASE} gap-px overflow-hidden rounded-md border border-seam bg-panel`;
+export function boardClass(layout: Layout, { fitText = false }: { fitText?: boolean } = {}): string {
+  // On phones a text card takes the height of its text, so its rows may grow past the unit.
+  const base = fitText ? `${BOARD_BASE} max-phone:auto-rows-[minmax(var(--board-row),auto)]` : BOARD_BASE;
+  return layout === 'spaced' ? `${base} gap-3` : `${base} gap-px overflow-hidden rounded-md border border-seam bg-panel`;
 }
 
 /** Widgets in grid order: by position, then by id, as the server orders them. */
@@ -29,16 +30,25 @@ function clampWidth(width: number): number {
 
 /**
  * The column span of a widget: its width on four columns; on two, a one-wide
- * KPI keeps one column (two per row) and everything else spans both.
+ * KPI, progress bar or gauge keeps one column (two per row) and everything else
+ * spans both.
  */
 export function spanClass(width: number, kind: Widget['chart_type']): string {
   const columns = clampWidth(width);
-  const phone = kind === 'kpi' && columns === 1 ? 'max-phone:col-span-1' : 'max-phone:col-span-2';
+  const phone = isKpiLike(kind) && columns === 1 ? 'max-phone:col-span-1' : 'max-phone:col-span-2';
   return `${SPAN_CLASS[columns - 1] ?? SPAN_CLASS[0]} ${phone}`;
 }
 
-/** The row span of a widget: its height, 1 to 3 rows; a height outside that is clamped. */
-export function rowSpanClass(height: number): (typeof ROW_SPAN_CLASS)[number] {
+/**
+ * The row span of a widget: its height, 1 to 3 rows; a height outside that is
+ * clamped. On phones a one-row funnel gets two, where it draws as rows, and a
+ * text card takes the height of its text.
+ */
+export function rowSpanClass(height: number, kind?: Widget['chart_type']): string {
   const rows = Math.min(Math.max(Math.trunc(height), 1), ROW_SPAN_CLASS.length);
-  return ROW_SPAN_CLASS[rows - 1] ?? ROW_SPAN_CLASS[0];
+  const span = ROW_SPAN_CLASS[rows - 1] ?? ROW_SPAN_CLASS[0];
+  if (kind === 'text') {
+    return `${span} max-phone:row-span-1`;
+  }
+  return kind === 'funnel' && rows === 1 ? `${span} max-phone:row-span-2` : span;
 }

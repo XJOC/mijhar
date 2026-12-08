@@ -4,7 +4,6 @@ import type { Tab } from '../../api/types';
 import { Icon } from '../../components/icons';
 import { Popover } from '../../components/Popover';
 import { t } from '../../i18n';
-import { Glyph } from './glyphs';
 import { nextTabIndex, TAB_PANEL_ID, tabButtonId } from './tabs';
 import { useInk, useStripEdges, type StripEdges } from './useTabStrip';
 
@@ -67,7 +66,7 @@ function AllTabs({ tabs, openId, onOpen }: TabStripProps) {
                 }}
                 className="flex min-h-10 w-full items-center gap-2.5 rounded-sm px-2.5 py-1.5 text-start text-control leading-[1.45] text-ink-2 transition-colors duration-150 ease-standard hover:bg-panel hover:text-ink aria-[current=true]:font-medium aria-[current=true]:text-ink"
               >
-                <Glyph name="check" className={tab.id === openId ? 'text-accent-text' : 'invisible'} />
+                <Icon name="check" className={tab.id === openId ? 'text-accent-text' : 'invisible'} />
                 <span>{tab.name}</span>
               </button>
             ))}

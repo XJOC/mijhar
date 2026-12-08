@@ -1,8 +1,8 @@
 import { lazy, Suspense } from 'react';
 import { useParams } from 'react-router';
 
-import { Skeleton } from '../../components/Skeleton';
 import { t } from '../../i18n';
+import { DashboardSkeleton } from './DashboardSkeleton';
 import { ErrorBoundary, FailureNotice } from './ErrorBoundary';
 import { PagePadding } from './PagePadding';
 
@@ -22,13 +22,7 @@ export function DashboardPage() {
         </PagePadding>
       )}
     >
-      <Suspense
-        fallback={
-          <PagePadding>
-            <Skeleton lines={8} />
-          </PagePadding>
-        }
-      >
+      <Suspense fallback={<DashboardSkeleton />}>
         <DashboardScreen />
       </Suspense>
     </ErrorBoundary>

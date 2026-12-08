@@ -3,12 +3,11 @@ import { Link } from 'react-router';
 import { apiSend } from '../../api/client';
 import type { DashboardView, Tab, Widget } from '../../api/types';
 import { RequestError } from '../../components/form';
-import { Icon } from '../../components/icons';
+import { Icon, type IconName } from '../../components/icons';
 import { popoverItemClass, Popover } from '../../components/Popover';
 import { buttonClass } from '../../components/Button';
 import { t } from '../../i18n';
 import { useAdminMutation } from '../admin/adminQueries';
-import { Glyph, type GlyphName } from '../dashboards/glyphs';
 import { orderWidgets } from '../dashboards/grid';
 import { tabWidgets } from '../dashboards/tabs';
 import { dashboardQueryKey } from '../dashboards/useDashboard';
@@ -19,7 +18,7 @@ import { WidgetRow } from './WidgetRow';
 import { moveToTab, moveWidget, type WidgetChange } from './widgetList';
 
 interface AddEntry {
-  glyph: GlyphName;
+  glyph: IconName;
   label: 'tabs.add_card_query' | 'tabs.add_card_text' | 'tabs.add_card_heading';
   hint: 'tabs.add_card_query_hint' | 'tabs.add_card_text_hint' | 'tabs.add_card_heading_hint';
   to: (dashboardId: number, tabQuery: string) => string;
@@ -49,7 +48,7 @@ function AddCardMenu({ dashboardId, tab }: { dashboardId: number; tab: Tab | nul
         <div className="w-65">
           {ADD_ENTRIES.map((entry) => (
             <Link key={entry.label} to={entry.to(dashboardId, tabQuery)} onClick={close} className={`${popoverItemClass} h-auto min-h-10 py-1.5 no-underline`}>
-              <Glyph name={entry.glyph} className="text-muted" />
+              <Icon name={entry.glyph} className="text-muted" />
               <span className="flex flex-col leading-[1.45]">
                 {t(entry.label)}
                 <span className="text-label-small text-muted">{t(entry.hint)}</span>

@@ -692,7 +692,7 @@ Each filter of the dashboard editor's filter list carries a source for the value
   - A result that is not one or two columns shows the same Arabic sentence the viewer would get, and no list.
   - While the SQL is newer than the last preview, the run-bar time turns warn ("آخر معاينة 09:14، قبل آخر تعديل") and the preview dims to 50%.
 - **Phone:** the source control stacks its label over the tray, and the form and the preview stay in one column.
-- **Not built from the reference comp:** `docs/design/filter-values-comp.html` draws these settings as a workbench with a 300px filter list and a 420px preview column, and keeps one primary button at a time. The shipped screen keeps the existing filter list, with the source setting inside each filter's row, and "حفظ الفلاتر" stays its one primary button.
+- **Workbench:** the editor is the reference comp's three columns: a 300px filter list (260px at 1240px and below), the selected filter's form, and for a query a 420px preview column (340px). On phones the list is a row of 44px items and the rest stacks. The preview button and "حفظ الفلاتر" are never both primary: the preview leads before the first preview, after an edit of the SQL, and after a failure; otherwise save leads while there are unsaved changes. Not built: the sticky bottom bar on phones, and the status note in the header (it sits beside "إلغاء" under the workbench).
 
 ### Not built in v1
 The reference comp shows these, but v1 does not build them (owner, PROJECT_PLAN 2.9):

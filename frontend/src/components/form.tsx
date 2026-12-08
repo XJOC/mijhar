@@ -79,11 +79,13 @@ interface FormProps {
   error: unknown;
   /** Extra buttons placed after the submit button, such as cancel. */
   actions?: ReactNode;
+  /** False when another button on the screen is the one primary action right now. */
+  primary?: boolean;
   children: ReactNode;
 }
 
 /** Every admin form: fields, then the submit button and the server's answer side by side. */
-export function Form({ onSubmit, submitLabel, pending, error, actions, children }: FormProps) {
+export function Form({ onSubmit, submitLabel, pending, error, actions, primary = true, children }: FormProps) {
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     onSubmit();
@@ -92,7 +94,7 @@ export function Form({ onSubmit, submitLabel, pending, error, actions, children 
     <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-3">
       {children}
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" variant="primary" disabled={pending}>
+        <Button type="submit" variant={primary ? 'primary' : 'secondary'} disabled={pending}>
           {pending ? t('form.saving') : submitLabel}
         </Button>
         {actions}

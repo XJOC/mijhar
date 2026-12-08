@@ -36,6 +36,11 @@ export function usePreview() {
   });
   return {
     run: (projectId: number, body: PreviewSqlBody) => preview.mutate({ projectId, body }),
+    /** Forgets the last run, so a preview of one project or filter never shows beside another's. */
+    reset: () => {
+      preview.reset();
+      setLastGood(null);
+    },
     pending: preview.isPending,
     error: preview.error,
     /** The result of the latest run, or null when it failed or none ran yet. */
