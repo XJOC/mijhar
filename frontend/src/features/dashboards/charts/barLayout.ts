@@ -1,5 +1,6 @@
 import type { ChartType, QueryResult, VisualConfig } from '../../../api/types';
 import { t } from '../../../i18n';
+import { resolveAxes } from './axes';
 import { axisLabels } from './chartData';
 
 /** How one series of bars is drawn: a bar list (DESIGN.md, Bar list) or vertical columns on a canvas. */
@@ -49,10 +50,15 @@ export function barWidth(value: number | null, largest: number, row: BarRow): nu
 /**
  * Whether a widget draws a bar list. Before its result arrives only the
  * configuration is known, so a single series of bars is taken for a list.
+ * Once it has arrived, the axes the settings leave empty are the picked ones.
  */
 export function drawsBarList(type: ChartType, visual: VisualConfig, result: QueryResult | undefined): boolean {
-  if (type !== 'bar' || visual.y.length !== 1) {
+  if (type !== 'bar') {
     return false;
   }
-  return result === undefined || visual.x === null || barLayout(axisLabels(result, visual.x)) === 'list';
+  if (result === undefined) {
+    return visual.y.length === 1;
+  }
+  const { x, y } = resolveAxes(result, type, visual);
+  return y.length === 1 && (x === null || barLayout(axisLabels(result, x)) === 'list');
 }

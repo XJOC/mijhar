@@ -1,5 +1,6 @@
 import type { Better, Cell, GaugeRange, QueryResult, VisualConfig } from '../../../api/types';
 import type { MessageKey } from '../../../i18n';
+import { resolveAxes } from './axes';
 import { toNumber } from './format';
 import type { ChartProblem } from './problem';
 
@@ -77,7 +78,7 @@ function bandIndex(value: number, cuts: [number, number]): 0 | 1 | 2 {
 
 /** The gauge's figures from the first row (charts.md, "Gauge"). */
 export function computeGauge(result: QueryResult, visual: VisualConfig): GaugeResult {
-  const [column] = visual.y;
+  const [column] = resolveAxes(result, 'gauge', visual).y;
   if (column === undefined) {
     return { ok: false, problem: { kind: 'no_value' } };
   }

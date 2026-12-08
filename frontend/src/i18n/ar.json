@@ -335,6 +335,8 @@
   "editor.labels": "التسميات",
   "editor.value_column": "عمود القيمة",
   "editor.columns_need_run": "شغّل الاستعلام لتختار الأعمدة من نتيجته.",
+  "editor.auto_axis": "تلقائي",
+  "editor.reset_axes": "إعادة المحاور إلى التلقائي",
   "editor.table_rule": "الجدول يعرض أعمدة النتيجة كلها بترتيبها في الاستعلام.",
   "editor.size": "الحجم في اللوحة",
   "editor.filter_values": "قيم الفلاتر للمعاينة",

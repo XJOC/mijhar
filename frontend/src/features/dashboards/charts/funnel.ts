@@ -1,4 +1,5 @@
 import type { Cell, QueryResult, VisualConfig } from '../../../api/types';
+import { resolveAxes } from './axes';
 import { axisLabels, columnValues } from './chartData';
 import { toNumber } from './format';
 import type { ChartProblem } from './problem';
@@ -43,18 +44,19 @@ function lowest(steps: readonly FunnelStep[]): number | null {
  * is of the first step, so a first step that is zero or NULL cannot be drawn.
  */
 export function computeFunnel(result: QueryResult, visual: VisualConfig): FunnelResult {
-  const [valueColumn] = visual.y;
-  if (visual.x === null || valueColumn === undefined) {
+  const { x, y } = resolveAxes(result, 'funnel', visual);
+  const [valueColumn] = y;
+  if (x === null || valueColumn === undefined) {
     return { ok: false, problem: { kind: 'no_axis' } };
   }
-  const missing = [visual.x, valueColumn].find((column) => !result.columns.includes(column));
+  const missing = [x, valueColumn].find((column) => !result.columns.includes(column));
   if (missing !== undefined) {
     return { ok: false, problem: { kind: 'missing_column', column: missing } };
   }
   if (result.rows.length === 0) {
     return { ok: false, problem: { kind: 'empty' } };
   }
-  const names = axisLabels(result, visual.x);
+  const names = axisLabels(result, x);
   const cells = columnValues(result, result.columns.indexOf(valueColumn));
   const values = cells.map(toNumber);
   const first = values[0] ?? null;

@@ -97,13 +97,22 @@ test('a goal column with NULL, zero or text in the first row asks for a goal abo
   expect(computeProgress(result(['sales', 'target'], [[10, 'soon']]), column)).toEqual(problem);
 });
 
-test('a column the result does not have is named; no value column asks for one; an empty result is empty', () => {
+test('a value column left empty is the first numeric column, and the goal column is never the value', () => {
+  const saved = computeProgress(result(['sales'], [[431200]]), visual);
+  expect(saved.ok).toBe(true);
+  expect(computeProgress(result(['sales'], [[431200]]), { ...visual, y: [] })).toEqual(saved);
+  expect(computeProgress(result(['region', 'sales'], [['north', 431200]]), { ...visual, y: [] })).toMatchObject({ ok: true, progress: { valueNumber: 431200 } });
+  const byColumn = { ...visual, y: [], goal: { column: 'target' } };
+  expect(progress(result(['target', 'sales'], [[500000, 431200]]), byColumn).valueNumber).toBe(431200);
+});
+
+test('a column the result does not have is named; no numeric column asks for one; an empty result is empty', () => {
   expect(computeProgress(result(['other'], [[1]]), visual)).toEqual({ ok: false, problem: { kind: 'missing_column', column: 'sales' } });
   expect(computeProgress(result(['sales'], [[1]]), { ...visual, goal: { column: 'target' } })).toEqual({
     ok: false,
     problem: { kind: 'missing_column', column: 'target' },
   });
-  expect(computeProgress(result(['sales'], [[1]]), { ...visual, y: [] })).toEqual({ ok: false, problem: { kind: 'no_value' } });
+  expect(computeProgress(result(['sales'], [['n/a']]), { ...visual, y: [] })).toEqual({ ok: false, problem: { kind: 'no_value' } });
   expect(computeProgress(result(['sales'], []), visual)).toEqual({ ok: false, problem: { kind: 'empty' } });
 });
 
