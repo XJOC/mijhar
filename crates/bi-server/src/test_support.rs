@@ -249,17 +249,42 @@ pub mod fixtures {
     /// A table widget at position 0 that runs `sql`.
     pub async fn sql_widget(pool: &SqlitePool, dashboard_id: i64, sql: &str) -> Widget {
         let widget = widget(pool, dashboard_id, "Query", 0).await;
+        let id = widget.id;
         let input = WidgetInput {
+            sql_query: sql.to_owned(),
+            ..input_of(widget)
+        };
+        widgets::update(pool, id, &input).await.unwrap()
+    }
+
+    /// `sql_widget` reading from `project_id` instead of its dashboard's
+    /// project.
+    pub async fn sql_widget_on(
+        pool: &SqlitePool,
+        dashboard_id: i64,
+        sql: &str,
+        project_id: i64,
+    ) -> Widget {
+        let widget = sql_widget(pool, dashboard_id, sql).await;
+        let id = widget.id;
+        let input = WidgetInput {
+            project_id: Some(project_id),
+            ..input_of(widget)
+        };
+        widgets::update(pool, id, &input).await.unwrap()
+    }
+
+    fn input_of(widget: Widget) -> WidgetInput {
+        WidgetInput {
             title: widget.title,
             chart_type: widget.chart_type,
-            sql_query: sql.to_owned(),
+            sql_query: widget.sql_query,
             visual_config: widget.visual_config,
             position: widget.position,
             width: widget.width,
             height: widget.height,
             project_id: widget.project_id,
-        };
-        widgets::update(pool, widget.id, &input).await.unwrap()
+        }
     }
 
     /// One `query_logs` row, without its id, duration and time.

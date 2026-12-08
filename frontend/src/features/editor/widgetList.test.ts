@@ -14,6 +14,7 @@ function widget(id: number, position: number): Widget {
     position,
     width: 2,
     height: 2,
+    project_id: 1,
   };
 }
 
