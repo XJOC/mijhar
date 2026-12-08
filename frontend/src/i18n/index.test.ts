@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { plural } from '.';
+import { chooseLanguage, plural, withFallback } from '.';
 
 describe('plural', () => {
   const rows = (count: number) => plural('explorer.rows_about', count, String(count));
@@ -16,5 +16,20 @@ describe('plural', () => {
 
   it('writes the count as the caller shows it', () => {
     expect(plural('explorer.rows_about', 1200, '1,200')).toBe('نحو 1,200 صف');
+  });
+});
+
+describe('chooseLanguage', () => {
+  it('prefers the saved choice, then the browser, then Arabic', () => {
+    expect(chooseLanguage('ar', ['xx']).code).toBe('ar');
+    expect(chooseLanguage(null, ['xx-YY', 'ar-SA']).code).toBe('ar');
+    expect(chooseLanguage('zz', ['xx']).code).toBe('ar');
+  });
+});
+
+describe('withFallback', () => {
+  it('shows English for a key the language lacks', () => {
+    const merged = withFallback({ a: 'one', b: 'two' }, { a: 'uno' });
+    expect(merged).toEqual({ a: 'uno', b: 'two' });
   });
 });

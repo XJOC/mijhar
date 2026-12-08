@@ -1,10 +1,10 @@
 import type { Cell } from '../../../api/types';
-import { t } from '../../../i18n';
+import { DATE_LOCALE, NUMBER_LOCALE, t } from '../../../i18n';
 
 // Latin digits with "," grouping, as the plan writes counts ("5,000"). The
 // Arabic locales with Latin digits wrap signs in direction marks; elements
-// that show a number set dir="ltr" instead.
-export const NUMBER_LOCALE = 'en-US';
+// that show a number set dir="ltr" instead. The locale follows the language.
+export { NUMBER_LOCALE };
 
 // How MySQL prints a DECIMAL or a large integer: no exponent, and no leading
 // zero, so a code such as "0501234567" stays text.
@@ -177,9 +177,6 @@ export function formatCell(cell: Cell, raw = false): string {
   return String(cell);
 }
 
-// Gregorian months and Latin digits: 'ar-SA' alone gives the Hijri calendar
-// and Arabic-Indic digits.
-const DATE_LOCALE = 'ar-u-ca-gregory-nu-latn';
 // MySQL DATE, DATETIME and TIMESTAMP as text, or a month such as '2026-11'.
 const DATE_PARTS = /^(\d{4})-(\d{2})(?:-(\d{2})(?:[ T](\d{2}:\d{2})(?::(\d{2}))?(?:\.\d+)?)?)?$/;
 
