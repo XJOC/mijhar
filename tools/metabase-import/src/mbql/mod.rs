@@ -6,5 +6,7 @@
 //! shape it does not know, is a `Refusal` that names it.
 
 mod ast;
+mod catalog;
 mod read;
 mod refusal;
+mod write;

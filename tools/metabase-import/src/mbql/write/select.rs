@@ -1,0 +1,116 @@
+//! The columns a stage returns, with the names Metabase gives them.
+
+use std::collections::HashSet;
+
+use super::ident::quote;
+use super::scope::{Base, OutCol, Scope};
+use crate::mbql::ast::{Expr, FieldTarget, JoinFields, Stage};
+use crate::mbql::refusal::Refusal;
+
+/// A column ready for the `SELECT` list.
+pub(super) struct Column {
+    pub(super) sql: String,
+    pub(super) out: OutCol,
+}
+
+impl Column {
+    pub(super) fn line(&self) -> Result<String, Refusal> {
+        Ok(format!("{} AS {}", self.sql, quote(&self.out.name)?))
+    }
+}
+
+/// The columns of a stage that neither groups nor summarises.
+pub(super) fn rows(scope: &mut Scope<'_>, stage: &Stage) -> Result<Vec<Column>, Refusal> {
+    // A join's own columns are listed by the join, or by the stage's own
+    // `fields`; which of the two Metabase means when both exist is not in
+    // the rules.
+    let joined = scope
+        .joins
+        .iter()
+        .any(|j| !matches!(j.fields, JoinFields::None));
+    if joined {
+        return Err(Refusal::Cannot("a join that adds columns to rows"));
+    }
+    let mut columns = Vec::new();
+    match &stage.fields {
+        Some(fields) => {
+            for field in fields {
+                columns.push(named(scope, field)?);
+            }
+        }
+        None => {
+            columns = inherited(scope)?;
+            for expression in stage.expressions.iter() {
+                columns.push(named(scope, &Expr::Expression(expression.name.clone()))?);
+            }
+        }
+    }
+    unique(&mut columns);
+    Ok(columns)
+}
+
+/// All the columns of a source whose columns are known.
+fn inherited(scope: &mut Scope<'_>) -> Result<Vec<Column>, Refusal> {
+    let Base::Inline {
+        alias,
+        columns: Some(known),
+        ..
+    } = &scope.base
+    else {
+        return Err(Refusal::Cannot(
+            "rows without a fields list, as the table's columns are not in the export",
+        ));
+    };
+    let alias = quote(alias)?;
+    known
+        .iter()
+        .map(|c| {
+            Ok(Column {
+                sql: format!("{alias}.{}", quote(&c.name)?),
+                out: c.clone(),
+            })
+        })
+        .collect()
+}
+
+/// A column of the result named as Metabase names it: a column by its own
+/// name, an expression by the name it was given.
+pub(super) fn named(scope: &mut Scope<'_>, expr: &Expr) -> Result<Column, Refusal> {
+    let name = match expr {
+        Expr::Expression(name) => name.clone(),
+        Expr::Field(field) => match &field.target {
+            FieldTarget::Name(name) => name.clone(),
+            FieldTarget::Id(id) => scope
+                .catalog
+                .field(*id)
+                .map(|info| info.name.clone())
+                .ok_or(Refusal::UnknownField(*id))?,
+        },
+        _ => {
+            return Err(Refusal::Cannot(
+                "a calculation that is not a named expression",
+            ));
+        }
+    };
+    let sql = scope.expr(expr)?;
+    Ok(Column {
+        sql: sql.text,
+        out: OutCol { name, ty: sql.ty },
+    })
+}
+
+/// A second column with a name already taken becomes `name_2`, then
+/// `name_3`, as Metabase names them.
+pub(super) fn unique(columns: &mut [Column]) {
+    let mut taken: HashSet<String> = HashSet::new();
+    for column in columns.iter_mut() {
+        let base = column.out.name.clone();
+        let mut candidate = base.clone();
+        let mut n = 2;
+        while !taken.insert(candidate.clone()) {
+            candidate = format!("{base}_{n}");
+            n += 1;
+        }
+        column.out.name = candidate;
+    }
+}
