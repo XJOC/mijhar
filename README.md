@@ -1,139 +1,107 @@
-# مِجهَر (Mijhar)
+<div align="center">
 
-**بديل خفيف ومفتوح المصدر لـMetabase.** لوحات SQL للقراءة فقط ومستعرض جداول لقواعد MySQL وMariaDB، في ملف تنفيذي واحد بذاكرة أقل من 50 MB. كل جهة تشغّل نسختها على خادمها.
+<img src="docs/assets/logo.svg" width="110" alt="شعار مِجهَر" />
 
-[English](README.en.md) · [التثبيت](docs/deploy/install.md) · [النقل من Metabase](docs/deploy/metabase.md) · [الإصدار 1.0.0](https://github.com/XJOC/mijhar/releases/tag/v1.0.0)
+# مِجهَر
+
+**بديل خفيف ومفتوح المصدر لـMetabase**
+
+لوحات SQL للقراءة فقط ومستعرض جداول لقواعد MySQL وMariaDB، في ملف تنفيذي واحد.
+
+[![الإصدار](https://img.shields.io/github/v/release/XJOC/mijhar?style=flat-square&color=4cb5d5&label=الإصدار)](https://github.com/XJOC/mijhar/releases)
+[![الرخصة](https://img.shields.io/badge/الرخصة-MIT-4cb5d5?style=flat-square)](LICENSE)
+![Rust](https://img.shields.io/badge/Rust-000000?style=flat-square&logo=rust&logoColor=white)
+![React](https://img.shields.io/badge/React-20232a?style=flat-square&logo=react&logoColor=61dafb)
+![MySQL](https://img.shields.io/badge/MySQL-4479a1?style=flat-square&logo=mysql&logoColor=white)
+![MariaDB](https://img.shields.io/badge/MariaDB-003545?style=flat-square&logo=mariadb&logoColor=white)
+
+[English](README.en.md) · [التثبيت](docs/deploy/install.md) · [النقل من Metabase](docs/deploy/metabase.md) · [الإصدارات](https://github.com/XJOC/mijhar/releases)
+
+<br />
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/dashboard-dark.png" />
+  <img src="docs/assets/dashboard-light.png" width="900" alt="لوحة في مِجهَر فيها مؤشرات ورسم خطي وأعمدة" />
+</picture>
+
+</div>
 
 ## لماذا مِجهَر
 
-- **خفيف:** ملف تنفيذي واحد يقدّم الواجهة والـAPI، وبياناته ملف SQLite واحد.
-- **عربي أولاً:** الواجهة من اليمين إلى اليسار من أول سطر.
-- **قراءة فقط:** مستخدم قراءة لكل مشروع، وجلسة للقراءة فقط، وفحص لكل استعلام قبل تنفيذه.
-- **استعلامات Metabase تعمل كما هي:** صيغة `{{متغير}}` و`[[كتلة اختيارية]]` نفسها، وأداة تنقل الأسئلة واللوحات والفلاتر.
-- **حدود لكل استعلام:** عدد الصفوف، والحجم، والمهلة، وعدد الاستعلامات المتزامنة.
+<table>
+<tr>
+<td width="50%" valign="top">
 
-الخطة الكاملة في [PROJECT_PLAN.md](PROJECT_PLAN.md)، وقواعد الكتابة في [AGENTS.md](AGENTS.md)، وتقارير إغلاق المسارات في [docs/reports/](docs/reports/).
+### ⚡ خفيف
+ملف تنفيذي واحد يقدّم الواجهة والـAPI، وبياناته ملف SQLite واحد. الذاكرة أقل من 50 MB بعد الحمل.
 
-## التقدم نحو v1
+</td>
+<td width="50%" valign="top">
 
-**آخر تحديث:** 2026-12-08
+### 🔒 قراءة فقط
+مستخدم قراءة لكل مشروع، وجلسة للقراءة فقط، وفحص لكل استعلام قبل تنفيذه. لا يكتب في قواعدك أبداً.
 
-**الإجمالي: 68 من 68 مساراً مدموجاً (100%).** مسارات الإصدار الثاني (الصفوف `v2` في الجدول) خارج هذه النسبة.
+</td>
+</tr>
+<tr>
+<td valign="top">
 
-النسبة تعدّ المسارات المدموجة في `main` بعد نجاح `just check`، لا حجم العمل في كل مسار. العدد الكلي يزيد حين تكشف تقارير الإغلاق عملاً جديداً.
+### 🔁 استعلامات Metabase تعمل كما هي
+صيغة `{{متغير}}` و`[[كتلة اختيارية]]` نفسها، وأداة تنقل الأسئلة واللوحات والفلاتر.
 
-| المرحلة | المحتوى | المدموج | النسبة |
-| --- | --- | --- | --- |
-| 0 | التأسيس | 1 من 1 | 100% |
-| 1 | اختبار الخطر | 3 من 3 | 100% |
-| 2 | SQLite والدخول والصلاحيات | 6 من 6 | 100% |
-| 3 | المحرك | 9 من 9 | 100% |
-| 4 | المستعرض والـAPIs | 3 من 3 | 100% |
-| 5 | الواجهة الأساسية والمستعرض | 5 من 5 | 100% |
-| 6 | المحرر واللوحات | 6 من 6 | 100% |
-| 7 | نقل Metabase | 10 من 10 | 100% |
-| 8 | التغليف والنشر | 7 من 7 | 100% |
-| 2.7 | الهوية البصرية وشكل اللوحة (تعديل الخطة 2.7) | 3 من 3 | 100% |
-| 2.8 | تنسيق الأرقام ورمز الريال وألوان الرسوم (تعديل الخطة 2.8) | 1 من 1 | 100% |
-| 2.9 | أدوات البطاقة في الجوال وتسميات المحور (تعديل الخطة 2.9) ومراجعة التصميم | 6 من 6 | 100% |
-| 2.12 | واجهة بلا SQL ظاهر (تعديل الخطة 2.12) | 1 من 1 | 100% |
-| 2.13 | لوحة ببطاقات من أكثر من مشروع (تعديل الخطة 2.13) | 2 من 2 | 100% |
-| المحرر | محرر البطاقة الجديد (المنضدة) | 3 من 3 | 100% |
-| أدوات | فحص القواعد آلياً | 1 من 1 | 100% |
-| إصلاحات | عيوب ظهرت في تجربة النقل | 1 من 1 | 100% |
+</td>
+<td valign="top">
 
-## المسارات
+### 🧭 عربي أولاً
+الواجهة من اليمين إلى اليسار من أول سطر، بأرقام وتواريخ عربية ورمز الريال.
 
-الحالات: **مدموج**، **يعمل**، **جاهز** (ملفه مكتوب ولم يبدأ)، **ينتظر** (يعتمد على مسار لم يُدمج).
+</td>
+</tr>
+<tr>
+<td valign="top">
 
-| المرحلة | المسار | ماذا يبني | الحالة |
-| --- | --- | --- | --- |
-| 0 | `foundation` | Workspace، وبوابة الجودة، وهيكل الواجهة، وفحص الذاكرة | مدموج |
-| 1 | `engine-template` | محلل قالب الفلاتر وأداة قياس الخطر | مدموج |
-| 1 | [`risk-mbql5`](docs/tracks/risk-mbql5.md) | أداة القياس تقرأ شكل الأسئلة في Metabase الحالي (MBQL 5) | مدموج |
-| 1 | `metabase-risk` | القياس على Metabase الحقيقي: 298 سؤالاً، منها 69 SQL مقبول، و107 بـField Filter، و122 مبنياً بالواجهة ([التقرير](docs/reports/risk-mbql5.md)) | مدموج |
-| 2 | `store` | مخطط SQLite ومستودعات المستخدمين والمشاريع والصلاحيات | مدموج |
-| 2 | `store-content` | مستودعات اللوحات والبطاقات وسجل الاستعلامات | مدموج |
-| 2 | `server-auth` | OIDC والجلسات وفحص Origin و`rbac.rs` | مدموج |
-| 2 | `server-admin` | مسارات الإدارة و`/workspace/tree` | مدموج |
-| 2 | `auth-hardening` | تخزين معرّف الجلسة كـhash، والعودة للصفحة المطلوبة بعد الدخول، وفك ربط الحساب | مدموج |
-| 2 | `auth-polish` | `return_to` في دخول التطوير وعند فشل الدخول، وبيان هل المستخدم مربوط | مدموج |
-| 3 | `engine-guard` | حارس SQL على AST | مدموج |
-| 3 | `engine-output` | مخزن الإخراج المحدود وكاتبا JSON وCSV وحد التزامن | مدموج |
-| 3 | `engine-mysql` | أنواع MySQL، والجلسة، والتنفيذ، والـpool لكل مشروع | مدموج |
-| 3 | `engine-fixes` | رفض متغير داخل سلسلة نصية، وكتابة الأرقام الكبيرة نصاً في JSON، وتاريخ غير صالح | مدموج |
-| 3 | `mem-linux` | فحص الذاكرة تحت حمل استعلامات حقيقية على Linux | مدموج |
-| 3 | [`mem-fix`](docs/tracks/mem-fix.md) | إبقاء خانة التزامن حتى يُرسل الرد، وتنظيف الكاش في الهدوء، ثم مقارنة المخصص | مدموج |
-| 3 | [`decimal-text`](docs/tracks/decimal-text.md) | الأرقام العشرية تصل المتصفح بخاناتها كاملة (`47.10` لا `47.1`) | مدموج |
-| 3 | [`db-select`](docs/tracks/db-select.md) | `db_name` في المشروع هو القاعدة المختارة للاتصال دائماً | مدموج |
-| 3 | [`csv-datetime`](docs/tracks/csv-datetime.md) | التاريخ والوقت في CSV بصيغة يقرؤها Excel | مدموج |
-| 4 | `engine-explorer` | فهرس الجداول والتصفح والفرز والبحث | مدموج |
-| 4 | `server-query` | تنفيذ البطاقة وتصديرها ومعاينة SQL والكاش | مدموج |
-| 4 | `server-explorer` | مسارات المستعرض وتصدير الجدول | مدموج |
-| 5 | `web-shell` | التوجيه، وحارس الدخول، والحالات الأربع، وشجرة المشاريع | مدموج |
-| 5 | `web-errors` | ترجمة كل رموز الخطأ، وخطأ الدخول، والتحويل عند انتهاء الجلسة | مدموج |
-| 5 | `web-admin` | شاشات الإدارة | مدموج |
-| 5 | `web-admin-extras` | العودة للصفحة بعد الدخول، وزر فك الربط، وزر اختبار الاتصال | مدموج |
-| 5 | `web-explorer` | شاشة المستعرض والقفز عبر العلاقات | مدموج |
-| 6 | `web-charts` | مكونات الرسوم وبطاقة KPI والجدول الافتراضي، مع اختبارات الواجهة | مدموج |
-| 6 | `web-editor` | محرر SQL وشاشة البطاقة وتعريف فلاتر اللوحة | مدموج |
-| 6 | `web-dashboards` | صفحة اللوحة بالرسوم والفلاتر | مدموج |
-| 6 | `web-polish` | عيوب ظهرت في المتصفح: زر الإعادة، والقائمة على الشاشة الضيقة، والرسم الخطي | مدموج |
-| 6 | [`web-finish`](docs/tracks/web-finish.md) | إكمال الجداول في المحرر، والجمع العربي، وتتمات صغيرة | مدموج |
-| 6 | [`web-tail`](docs/tracks/web-tail.md) | التمرير عند التنقل، وترويسة الجدول الفارغ، وبقية صيغ الجمع | مدموج |
-| 7 | `metabase-import` | أداة نقل لوحات Metabase | مدموج |
-| 7 | `import-fixes` | كتابة اللوحة وبطاقاتها في معاملة واحدة، وأسماء المجموعات | مدموج |
-| 7 | [`metabase-safe-export`](docs/tracks/metabase-safe-export.md) | تصدير Metabase بجلسة المتصفح بدل مفتاح API، وبلا أي حقل عن البيانات | مدموج |
-| 7 | [`filter-census`](docs/tracks/filter-census.md) | عدّ أنواع Field Filters في Metabase الحقيقي قبل بناء تحويلها | مدموج |
-| 7 | [`import-field-filters`](docs/tracks/import-field-filters.md) | أداة النقل تحوّل Field Filters إلى شروط اختيارية بصيغة مِجهَر (الخطة 2.11) | مدموج |
-| 7 | [`import-text-cards`](docs/tracks/import-text-cards.md) | بطاقات النص والعناوين في لوحات Metabase لا توقف النقل، وتُعدّ في التقرير | مدموج |
-| 7 | [`fake-fill`](docs/tracks/fake-fill.md) | سكربت يملأ قاعدة محلية فارغة ببيانات وهمية لتجربة النقل | مدموج |
-| 7 | [`import-filter-in-block`](docs/tracks/import-filter-in-block.md) | Field Filter داخل كتلة `[[ ]]` يُحوَّل إلى شرط مجرد بدل أن تُترك البطاقة | مدموج |
-| 7 | [`import-filter-alias`](docs/tracks/import-filter-alias.md) | الشرط المحوَّل يستعمل الاسم المستعار للجدول حين يكون له واحد في السؤال | مدموج |
-| 7 | [`multi-project-import`](docs/tracks/multi-project-import.md) | نقل لوحة Metabase بطاقاتها من أكثر من قاعدة (الخطة 2.13) | مدموج |
-| 8 | `docker-image` | صورة Docker، ومثال systemd، وقياس الذاكرة على Linux | مدموج |
-| 8 | [`backup`](docs/tracks/backup.md) | أمر النسخ الاحتياطي، ووثائق النسخ والاستعادة وHTTPS | مدموج |
-| 8 | [`packaging`](docs/tracks/packaging.md) | الواجهة داخل الملف التنفيذي، ووثيقة التثبيت | مدموج |
-| 8 | [`server-tail`](docs/tracks/server-tail.md) | إغلاق القاعدة عند الإيقاف، والنسخ في Docker، وتتمات الوثائق | مدموج |
-| 8 | [`release-check`](docs/tracks/release-check.md) | تشغيل الإصدار كاملاً من الملف التنفيذي ومن Docker بعد الهوية الجديدة، وقياس الذاكرة | مدموج |
-| 8 | [`web-last`](docs/tracks/web-last.md) | عيوب الواجهة من فحص الإصدار: تلميح الرسم في الجوال، ووقت التنفيذ في قائمة الأعمدة، وأيقونة التبويب، وجدول المستعرض | مدموج |
-| 8 | [`web-ends`](docs/tracks/web-ends.md) | رابط الرجوع في كل صفحة "غير موجود" | مدموج |
-| 2.7 | [`store-layout`](docs/tracks/store-layout.md) | حقلا شكل اللوحة وارتفاع البطاقة من SQLite حتى الـAPI ونقل Metabase | مدموج |
-| 2.7 | [`web-design`](docs/tracks/web-design.md) | الهوية البصرية الجديدة على الواجهة كلها، وشكل اللوحة وارتفاع البطاقة | مدموج |
-| 2.7 | [`web-fixes`](docs/tracks/web-fixes.md) | أعمدة زمنية رأسية، وقص القيم الطويلة في الجدول، وأدوات بطاقة المؤشر في الجوال | مدموج |
-| 2.8 | [`web-format`](docs/tracks/web-format.md) | فاصل الآلاف في كل رقم، ورمز الريال لأعمدة المبالغ، ولوحة ألوان ثابتة للرسوم | مدموج |
-| 2.9 | [`web-cards`](docs/tracks/web-cards.md) | أدوات البطاقة خلف زر واحد في الجوال، وتسميات المحور الأفقي بلا ميل | مدموج |
-| 2.9 | [`web-craft`](docs/tracks/web-craft.md) | لاتيني غير مذيّل، وقوائم أعمدة المحرر، وتواريخ عربية في الرسوم (مقارنة المؤشر انتقلت إلى `web-tidy`) | مدموج |
-| 2.9 | [`web-tidy`](docs/tracks/web-tidy.md) | وحدة الصف 174px لتظهر مقارنة المؤشر، ورأس العمود الرقمي فوق أرقامه، والتاريخ والوقت بلا "T" | مدموج |
-| 2.9 | [`web-axis`](docs/tracks/web-axis.md) | المحور الرأسي بست تسميات على الأكثر وبخطوات مدوّرة | مدموج |
-| 2.9 | [`web-axis-unit`](docs/tracks/web-axis-unit.md) | وحدة واحدة لكل تسميات المحور الرأسي | مدموج |
-| 2.9 | [`web-narrow`](docs/tracks/web-narrow.md) | قائمة الأعمدة على سطرين في الخلية الضيقة، والعربية داخل خط الأرقام | مدموج |
-| المحرر | [`web-workbench`](docs/tracks/web-workbench.md) | محرر البطاقة منضدة: عمود إعدادات، والاستعلام، والبطاقة بمقاسها الحقيقي في صفها | مدموج |
-| المحرر | [`web-bench-fix`](docs/tracks/web-bench-fix.md) | المحرر بلا الشجرة الجانبية على الحاسوب، والاستعلام لا يلتف | مدموج |
-| المحرر | [`web-fit`](docs/tracks/web-fit.md) | تبويب "الصفوف" في المحرر يرسم صفوفه، وهيكل التحميل للقائمة الضيقة، والرسم في بطاقة بصف واحد | مدموج |
-| 2.12 | [`web-clean`](docs/tracks/web-clean.md) | SQL في محرر البطاقة وحده، ولا رمز خطأ تقني في الواجهة | مدموج |
-| 2.13 | [`multi-project-store`](docs/tracks/multi-project-store.md) | البطاقة تحمل مشروعها: المخزن والخادم والصلاحية | مدموج |
-| 2.13 | [`multi-project-web`](docs/tracks/multi-project-web.md) | اختيار المشروع في محرر البطاقة، وحالة "لا صلاحية" للبطاقة | مدموج |
-| أدوات | `check-rules` | فحوص آلية لقواعد AGENTS.md داخل `just check` | مدموج |
-| إصلاحات | [`web-switcher`](docs/tracks/web-switcher.md) | مبدّل المشروع يتبع اللوحة في محرر اللوحة ومحرر البطاقة | مدموج |
-| v2 | [`design-arrange`](docs/tracks/design-arrange.md) | تصميم: ترتيب البطاقات وتغيير حجمها على اللوحة مباشرة | تصميم v2، مدموج |
-| v2 | [`design-find`](docs/tracks/design-find.md) | تصميم: بحث ⌘K، وزر "جديد"، وفلتر الفترة الجاهز | تصميم v2، مدموج |
-| v2 | [`design-identity`](docs/tracks/design-identity.md) | تصميم: شاشة إعدادات هوية المؤسسة | تصميم v2، مدموج |
-| v2 | [`design-querylog`](docs/tracks/design-querylog.md) | تصميم: شاشة سجل الاستعلامات | تصميم v2، مدموج |
-| v2 | [`design-schedule`](docs/tracks/design-schedule.md) | تصميم: التقارير المجدولة (لوحة تصل إلى أشخاص في موعد ثابت) | تصميم v2، مدموج |
-| v2 | [`design-clean`](docs/tracks/design-clean.md) | تصميم: الصفحات المرجعية بلا SQL ظاهر (الخطة 2.12) | تصميم v2، مدموج |
-| v2 | [`design-tabs`](docs/tracks/design-tabs.md) | تصميم: تبويبات اللوحة وبطاقات النص والعناوين | تصميم v2، مدموج |
-| v2 | [`design-charts`](docs/tracks/design-charts.md) | تصميم: أنواع الرسم الجديدة (مقارنة، وأعمدة أفقية، ومركّب، وقمع، وعدّاد وتقدم) | تصميم v2، مدموج |
-| v2 | [`design-filter-values`](docs/tracks/design-filter-values.md) | تصميم: قائمة قيم الفلتر من القاعدة | تصميم v2، مدموج |
-| v2 | [`design-builder`](docs/tracks/design-builder.md) | تصميم: منشئ الأسئلة بلا كتابة SQL (الخطة 2.15) | تصميم v2، مدموج |
-| v2 | [`parity-census`](docs/tracks/parity-census.md) | قياس: التصدير وأداة القياس يعدّان أسئلة الواجهة وأنواع الرسم والتبويبات والفلاتر قبل بناء المطابقة | v2، مدموج |
-| v2 | [`store-tabs`](docs/tracks/store-tabs.md) | تبويبات اللوحة وبطاقات النص والعناوين وأنواع الرسم الجديدة: المخزن والخادم | v2، مدموج |
-| v2 | [`web-tabs`](docs/tracks/web-tabs.md) | تبويبات اللوحة وبطاقات النص والعناوين في الواجهة | v2، مدموج |
-| v2 | [`web-chart-types`](docs/tracks/web-chart-types.md) | خمسة أنواع رسم جديدة والمؤشر مع المقارنة | v2، مدموج |
-| v2 | [`server-filter-values`](docs/tracks/server-filter-values.md) | قائمة قيم الفلتر من القاعدة: الخادم | v2، مدموج |
-| v2 | [`web-filter-values`](docs/tracks/web-filter-values.md) | قائمة قيم الفلتر من القاعدة: الواجهة | v2، مدموج |
+### 🛡️ حدود لكل استعلام
+عدد الصفوف، والحجم، والمهلة، وعدد الاستعلامات المتزامنة. لوحة واحدة لا توقف الخادم.
 
-## التشغيل للتطوير
+</td>
+<td valign="top">
+
+### 🏠 على خادمك
+كل جهة تشغّل نسختها. لا خدمة سحابية ولا بيانات تخرج من عندك.
+
+</td>
+</tr>
+</table>
+
+## ماذا فيه
+
+- لوحات من بطاقات SQL: مؤشر، وخطي، وأعمدة، ومساحة، ودائري، وجدول.
+- فلاتر اللوحة محفوظة في الرابط، فتُشارَك اللوحة مفلترة.
+- لوحة واحدة تجمع بطاقات من أكثر من قاعدة.
+- مستعرض جداول: فرز، وبحث في عمود، وقفز عبر العلاقات، وتصدير CSV يفتحه Excel.
+- دخول بـGoogle أو أي مزوّد OpenID Connect، ونوعان من المستخدمين (مدير ومشاهد) بصلاحيات لكل مشروع ومجلد.
+- وضع داكن وفاتح، وواجهة تعمل على الجوال.
+
+<div align="center">
+<img src="docs/assets/mobile-dark.png" width="260" alt="اللوحة على الجوال بالوضع الداكن" />
+&nbsp;&nbsp;
+<img src="docs/assets/mobile-light.png" width="260" alt="اللوحة على الجوال بالوضع الفاتح" />
+</div>
+
+## البدء السريع
+
+```sh
+git clone https://github.com/XJOC/mijhar.git
+cd mijhar
+just release        # يبني target/release/mijhar
+```
+
+ثم اتبع [دليل التثبيت](docs/deploy/install.md) لملف الإعدادات وأول مدير وHTTPS. وللنقل من Metabase: [docs/deploy/metabase.md](docs/deploy/metabase.md).
+
+<details>
+<summary><b>للمطورين</b></summary>
+
+<br />
 
 ```sh
 just check        # بوابة الجودة كاملة
@@ -143,6 +111,10 @@ just dev-web      # الواجهة
 just mem          # فحص الذاكرة
 ```
 
+الخطة في [PROJECT_PLAN.md](PROJECT_PLAN.md)، وقواعد الكتابة في [AGENTS.md](AGENTS.md)، وتقدّم البناء في [docs/progress.md](docs/progress.md).
+
+</details>
+
 ## الرخصة
 
-[MIT](LICENSE).
+[MIT](LICENSE)

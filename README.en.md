@@ -1,8 +1,32 @@
-# Mijhar (مِجهَر)
+<div align="center">
 
-**A lightweight, open-source alternative to Metabase.** Read-only SQL dashboards and a table explorer for MySQL and MariaDB, shipped as one Rust binary that stays under 50 MB of memory. Self-hosted: each organization runs its own copy on its own server.
+<img src="docs/assets/logo.svg" width="110" alt="Mijhar logo" />
 
-[العربية](README.md) · [Install guide (Arabic)](docs/deploy/install.md) · [Release 1.0.0](https://github.com/XJOC/mijhar/releases/tag/v1.0.0) · MIT license
+# Mijhar
+
+**A lightweight, open-source alternative to Metabase**
+
+Read-only SQL dashboards and a table explorer for MySQL and MariaDB, in one binary under 50 MB of memory.
+
+[![Release](https://img.shields.io/github/v/release/XJOC/mijhar?style=flat-square&color=4cb5d5)](https://github.com/XJOC/mijhar/releases)
+[![License](https://img.shields.io/badge/license-MIT-4cb5d5?style=flat-square)](LICENSE)
+![Rust](https://img.shields.io/badge/Rust-000000?style=flat-square&logo=rust&logoColor=white)
+![React](https://img.shields.io/badge/React-20232a?style=flat-square&logo=react&logoColor=61dafb)
+![MySQL](https://img.shields.io/badge/MySQL-4479a1?style=flat-square&logo=mysql&logoColor=white)
+![MariaDB](https://img.shields.io/badge/MariaDB-003545?style=flat-square&logo=mariadb&logoColor=white)
+
+[العربية](README.md) · [Install guide (Arabic)](docs/deploy/install.md) · [Releases](https://github.com/XJOC/mijhar/releases)
+
+<br />
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/dashboard-dark.png" />
+  <img src="docs/assets/dashboard-light.png" width="900" alt="A Mijhar dashboard with number cards, a line chart and bars" />
+</picture>
+
+</div>
+
+Self-hosted: each organization runs its own copy on its own server.
 
 ## Why Mijhar
 
