@@ -60,6 +60,8 @@ a { color: var(--accent-text); text-underline-offset: 3px; text-decoration-thick
 .tag .ic { width: 12px; height: 12px; }
 .tag.pub { color: var(--ink-2); cursor: pointer; transition: background-color .15s var(--ease), color .15s var(--ease); }
 .tag.pub:hover, .tag.pub[aria-expanded="true"] { background: var(--panel-2); color: var(--ink); }
+.fp { white-space: nowrap; margin-inline-end: 12px; }
+.fp:last-child { margin-inline-end: 0; }
 .hint { font-size: calc(13px * var(--fs)); color: var(--muted); text-wrap: pretty; }
 .seg { display: inline-flex; gap: 2px; padding: 3px; border: 1px solid var(--seam); border-radius: var(--r-m); background: var(--panel); }
 .seg button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 28px; padding-inline: 11px; border-radius: var(--r); color: var(--muted); font-size: calc(14px * var(--fs)); white-space: nowrap; }
@@ -390,6 +392,7 @@ td .num.muted { color: var(--muted); }
   .app { display: block; height: auto; }
   .top { position: sticky; top: 0; z-index: 10; height: 52px; padding-inline: 6px 10px; gap: 4px; }
   .menu-btn { display: grid; }
+  .app[data-view="public"] .menu-btn, .app[data-view="gone"] .menu-btn, .app[data-view="pdf"] .menu-btn, .app[data-view="xlsx"] .menu-btn { display: none; }
   .proj .ic { display: none; }
   .side { position: fixed; z-index: 39; inset-block: 0; inset-inline-start: 0; width: min(300px, 86vw); transform: translateX(102%); transition: transform .24s var(--ease); border-inline-end: 1px solid var(--seam-strong); }
   .side-close { display: grid; align-self: flex-start; }
@@ -444,6 +447,10 @@ td .num.muted { color: var(--muted); }
   .links .acts { justify-content: flex-start; gap: 8px; }
   .links .acts .btn { height: 40px; flex: 1; }
   .links .acts .ib { width: 40px; height: 40px; }
+  .lrow .ib { width: 40px; height: 40px; }
+  .lrow .btn.ghost { height: 40px; }
+  .c-note .lk { position: relative; }
+  .c-note .lk::after { content: ""; position: absolute; inset: -12px -8px; }
   .links tr.cf { display: block; padding: 0 14px 12px; border-bottom: 1px solid var(--grid); }
   .links tr.cf td { padding: 0; border: 0; }
   .links tr.row.is-cf { border-bottom-color: transparent; }
@@ -545,7 +552,7 @@ const FILTERS = [['الفترة', '30 يوماً'], ['المدينة', 'كل ا�
 const SOURCES = ['المتجر الإلكتروني', 'المستودع'];
 const HOST = 'https://bi.almatjar.example/p/';
 const ftags = (f, cls = 'fchip') => f.map(([l, v]) => `<span class="${cls}"><span class="f-l">${l}</span> ${v}</span>`).join('');
-const fline = (f) => f.map(([l, v]) => `<span style="white-space:nowrap"><span class="f-l" style="color:var(--muted)">${l}</span> ${v}</span>`).join(' · ');
+const fline = (f) => f.map(([l, v]) => `<span class="fp"><span class="f-l" style="color:var(--muted)">${l}</span> ${v}</span>`).join(' ');
 let LINKS = [
   { id: 1, d: 'sales', tok: 'Hk3x9TqLw2ZrVnB8cYdE1uXo7GaPmJk4sQtWfH6iN0', f: FILTERS, by: 'بدر العمري', at: '2 ديسمبر', tm: '09:14', ago: 'قبل 4 أيام', last: 'قبل ساعتين', idle: 0, age: 4 },
   { id: 2, d: 'sales', tok: 'Pq7mC2dKx9WsYe4AhBnT5vLrZ1uJgF3oXiR8yDcMk6E', f: [['الفترة', '7 أيام'], ['المدينة', 'الرياض'], ['القناة', 'الكل']], by: 'لمى السالم', at: '18 نوفمبر', tm: '14:02', ago: 'قبل 18 يوماً', last: 'قبل 4 أيام', idle: 4, age: 18 },
@@ -874,7 +881,7 @@ function cardMenuHTML(id, more) {
   return `<div class="menu-h">تنزيل نتائج البطاقة</div>${rows(['csv', 'xlsx', 'pdf'])}`;
 }
 const sees = () => `<ul class="sees">
-  <li>${ico('eye')}<span>اللوحة للقراءة فقط، بتبويباتها وبياناتها كما تراها الآن.</span></li>
+  <li>${ico('eye')}<span>اللوحة للقراءة فقط، بتبويباتها وبطاقاتها كما تراها الآن.</span></li>
   <li>${ico('lock')}<span>الفلاتر مثبّتة على ما تراه الآن، ولا يغيّرها من يفتح الرابط.<span class="ftags">${ftags(FILTERS)}</span></span></li>
   <li>${ico('info')}<span>بلا شجرة ولا أدوات تعديل ولا تصدير، ولا يرى أسماء المشاريع أو المجلدات.</span></li></ul>`;
 function shareHTML() {
@@ -885,7 +892,7 @@ function shareHTML() {
   if (SH.mode === 'create') return head('رابط عام للوحة') + `<div class="pop-b">
     ${SH.note ? `<p class="flash" role="status">${SH.note}</p>` : ''}
     ${SH.fail ? `<div class="alert bad" role="alert"><h3>${ico('tri')}تعذّر إنشاء الرابط</h3><p>لم يُنشأ شيء، فلا رابط يعمل الآن. حاول مرة أخرى.</p></div>` : ''}
-    <div class="alert"><h3>${ico('tri')}يفتح هذا الرابط اللوحة لأي شخص يملكه</h3><p>بلا تسجيل دخول ولا صلاحيات. يرى <b>${cardsW(12)}</b> في ${tabsW(3)}، من مصدري بيانات: <b>${SOURCES[0]}</b> و<b>${SOURCES[1]}</b>، حتى لو لم تكن لمن يفتحه صلاحية عليهما.</p></div>
+    <div class="alert"><h3>${ico('tri')}يفتح هذا الرابط اللوحة لأي شخص يملكه</h3><p>بلا تسجيل دخول ولا صلاحيات. يرى <b>${cardsW(12)}</b>، منها <b>${N(3)} جداول تعرض صفوفاً حقيقية</b>، في ${tabsW(3)}، من مصدري بيانات: <b>${SOURCES[0]}</b> و<b>${SOURCES[1]}</b>، حتى لو لم تكن لمن يفتحه صلاحية عليهما.</p><p>البيانات حيّة: كل من يفتح الرابط يرى آخر بيانات. والرابط لا ينتهي حتى تلغيه.</p></div>
     ${sees()}
     <label class="chk"><input type="checkbox" data-act="sh-check" data-f="check" ${SH.checked ? 'checked' : ''}><span>أفهم أن أي شخص يملك الرابط سيرى هذه البيانات</span></label>
     <div><div class="row-b"><button class="btn primary" data-act="sh-create" data-f="create" ${SH.checked && !SH.busy ? '' : 'disabled'}>${SH.busy ? 'جارٍ الإنشاء…' : 'إنشاء الرابط العام'}</button><button class="btn" data-act="${mine.length ? 'sh-list' : 'pop-close'}">إلغاء</button></div>
@@ -895,7 +902,7 @@ function shareHTML() {
     return head('رابط عام للوحة') + `<div class="pop-b">
       <div class="good">${ico('check')}تم إنشاء الرابط العام</div>
       <div class="linkfield"><input readonly dir="ltr" value="${linkUrl(l)}" aria-label="الرابط العام" data-f="field"><button class="btn primary" data-act="sh-copy" data-f="copy">${SH.copied ? ico('check') + 'نُسخ' : ico('copy') + 'نسخ الرابط'}</button></div>
-      <p class="hint" role="status">${SH.copied ? 'نُسخ الرابط إلى الحافظة.' : 'أي شخص يملك هذا الرابط يفتح اللوحة الآن.'} تراه في «الإدارة › الروابط العامة»، وتلغيه من هناك أو من هنا.</p>
+      <p class="hint" role="status">${SH.copied ? 'نُسخ الرابط إلى الحافظة.' : 'أي شخص يملك هذا الرابط يفتح اللوحة الآن، وتبقى مفتوحة له حتى تلغيه.'} تراه في «الإدارة › الروابط العامة»، وتلغيه من هناك أو من هنا.</p>
       <dl class="sum"><dt>الفلاتر المثبّتة</dt><dd><span class="ftags">${l.f.map(([a, b]) => `<span><span style="color:var(--muted)">${a}</span> ${b}</span>`).join('')}</span></dd></dl>
       <div class="row-b"><button class="btn" data-act="sh-list" data-f="done">تم</button></div></div>`;
   }
@@ -1032,10 +1039,10 @@ function renderPdf() {
   const first = ['rev', 'ord', 'avg', 'new', 'line', 'cities'];
   $('main').innerHTML = `<div class="spec"><div>
     <div class="stage" id="stage"><div class="paper" id="paper" data-theme="light" role="img" aria-label="صفحة PDF الأولى: عنوان اللوحة والفلاتر ووقت التصدير وبطاقاتها">
-      <header class="pp-head"><div><h2>مبيعات الشهر</h2><div class="pp-tab">نظرة عامة</div><div class="pp-filters">الفلاتر المطبّقة: ${FILTERS.map(([l, v]) => `<span class="f-l">${l}</span> ${v}`).join(' · ')}</div></div>
+      <header class="pp-head"><div><h2>مبيعات الشهر</h2><div class="pp-tab">نظرة عامة</div><div class="pp-filters">الفلاتر المطبّقة: ${fline(FILTERS)}</div></div>
         <div class="pp-meta">صُدِّر الأحد 6 ديسمبر 2026، ${N('09:34')}<br>بواسطة بدر العمري</div></header>
       <div class="board pp-board">${first.map((id) => cellHTML(id, { print: true })).join('')}</div>
-      <footer class="pp-foot"><span>بواسطة مجهر</span><span>البيانات المعروضة تجريبية</span><span class="num">1 من 4</span></footer></div></div>
+      <footer class="pp-foot"><span>بواسطة مجهر</span><span>البيانات المعروضة تجريبية</span><span>${N(1)} من ${N(4)}</span></footer></div></div>
     <p class="stage-cap">الصفحة الأولى من أربع، بحجم <span class="lat">A4</span> عرضي. البطاقة التالية، «آخر الطلبات»، تبدأ الصفحة الثانية.</p></div>
     <aside class="spec-notes"><h2>ما في الصفحة</h2><ol>
       <li><b>الرأس:</b> عنوان اللوحة، واسم التبويب، وسطر الفلاتر المطبّقة، ووقت التصدير ومن صدّر.</li>
@@ -1065,7 +1072,7 @@ function renderXlsx() {
       [td('الورقة', 'h'), td('التبويب', 'h'), td('الصفوف', 'h'), td('ملاحظة', 'h')],
       ...files.map((r) => [td(r[0]), td(r[1], 'muted'), td(r[2], 'n'), td(r[3], r[3] ? 'warnc' : '')]),
       ...(part ? [[td('المنتجات الأكثر مبيعاً', 'bad'), td('المنتجات', 'muted'), td('', 'n'), td('لم تُجهَّز: انتهت مهلة الاستعلام', 'bad')]] : []),
-      [td('… و3 أوراق أخرى', 'muted', 4)],
+      [td(`… و${part ? 3 : 4} أوراق أخرى`, 'muted', 4)],
       [td('', '', 4)],
       [td('بطاقتا نص وعنوان لم تُصدَّرا، لأنهما بلا بيانات.', 'muted', 4)],
     ];
@@ -1238,6 +1245,7 @@ document.addEventListener('keydown', (e) => {
   const pop = $('pop');
   if (e.key === 'Escape') {
     if (!pop.hidden) { closePop(); e.preventDefault(); }
+    else if (U.view === 'links' && LK.confirm !== null) { const id = LK.confirm; LK.confirm = null; LK.fail = false; renderLinks(); document.querySelector(`[data-f="lrv${id}"]`)?.focus(); e.preventDefault(); }
     else if ($('app').classList.contains('drawer-open')) { $('app').classList.remove('drawer-open'); $('scrim').classList.remove('on'); }
     return;
   }

@@ -105,15 +105,17 @@ The reference is the Excel view of the comp.
 For admins only. The panel has one body per state, and a dashboard with no query card cannot be shared: the primary stays disabled with "اللوحة بلا بطاقات استعلام".
 
 - **Create (also the empty state):**
-  - *The warning:* an amber block with a triangle and the words, never colour alone. Its title is "يفتح هذا الرابط اللوحة لأي شخص يملكه". Its text says there is no sign-in and no permission check, and names what opens: how many cards, how many tabs, and **which data sources**: "من مصدري بيانات: المتجر الإلكتروني والمستودع، حتى لو لم تكن لمن يفتحه صلاحية عليهما." A dashboard can hold cards of several projects, so the sentence names every one.
+  - *The warning:* an amber block with a triangle and the words, never colour alone. Its title is "يفتح هذا الرابط اللوحة لأي شخص يملكه". Its text says there is no sign-in and no permission check, and names what opens: how many cards, how many tabs, and **which data sources**: "من مصدري بيانات: المتجر الإلكتروني والمستودع، حتى لو لم تكن لمن يفتحه صلاحية عليهما." A dashboard can hold cards of several projects, so the sentence names every one. It also says how many of the cards are tables, because a table shows real rows (customer names, amounts), not only totals: "منها 3 جداول تعرض صفوفاً حقيقية".
+  - *Live and open-ended:* a second line, "البيانات حيّة: كل من يفتح الرابط يرى آخر بيانات. والرابط لا ينتهي حتى تلغيه.", because the link is not a snapshot and has no expiry.
   - *What the visitor sees:* three lines with 14px glyphs. The board is read-only, with its tabs and data as it is now. The filters are frozen on what is on screen, shown as 28px chips and not changeable by the visitor. There is no tree, no edit tools and no export, and no project or folder names.
   - *The confirmation:* a checkbox "أفهم أن أي شخص يملك الرابط سيرى هذه البيانات". The primary "إنشاء الرابط العام" is disabled until it is ticked, and the line "علّم المربع أولاً لتنشئ الرابط." says why. The box starts unticked every time.
   - *Failure:* a coral block above the warning, "تعذّر إنشاء الرابط. لم يُنشأ شيء، فلا رابط يعمل الآن."
-- **Ready:** a check and "تم إنشاء الرابط العام"; a read-only LTR mono field with the primary "نسخ الرابط" (it becomes a check and "نُسخ" for 3 seconds, and a status line says so); a line that says where the link is managed ("تراه في «الإدارة › الروابط العامة»، وتلغيه من هناك أو من هنا."); the frozen filters; "تم".
+- **Ready:** a check and "تم إنشاء الرابط العام"; a read-only LTR mono field with the primary "نسخ الرابط" (it becomes a check and "نُسخ" for 3 seconds, and a status line says so); a line that says the link stays open until revoked and where it is managed ("أي شخص يملك هذا الرابط يفتح اللوحة الآن، وتبقى مفتوحة له حتى تلغيه. تراه في «الإدارة › الروابط العامة»، وتلغيه من هناك أو من هنا."); the frozen filters; "تم".
 - **List (when the dashboard has links):** the panel is headed "الروابط العامة لهذه اللوحة". Each row has the link shortened in mono LTR (`…/p/Hk3x9T…6iN0`) with copy and open-in-new-tab icon buttons, its frozen filters as chips, "أنشأه بدر العمري، 2 ديسمبر · فُتح قبل ساعتين" in 13px muted, and a ghost coral "إلغاء الرابط". Below the rows: "رابط جديد بالفلاتر الحالية" and the link "كل الروابط العامة في الإدارة".
 - **Revoking:** the row opens a confirmation inside itself (bordered, on the ground): "إلغاء هذا الرابط؟ يتوقف فوراً. من يفتحه بعد الآن يرى صفحة تقول إنه لم يعد يعمل، والروابط الأخرى لا تتأثر." with the danger "إلغاء الرابط" and "تراجع". A failure adds "تعذّر إلغاء الرابط. ما زال يعمل. حاول مرة أخرى." in coral. On success the row collapses over 160ms and a status line says "أُلغي الرابط. من يفتحه الآن يرى صفحة تقول إنه لم يعد يعمل."
 - **States of the list itself:** loading (four skeleton lines), error ("تعذّر تحميل الروابط" with "إعادة المحاولة"; nothing changed and existing links still work), empty (the create body).
 - **Focus:** the first harmless control, never the revoke button.
+- **Touch:** under 760px the copy and open icon buttons and "إلغاء الرابط" in the panel are 40px, and the card receipt's close and retry links carry a 40px hit area.
 
 ### Public links list (Admin)
 
@@ -127,7 +129,7 @@ For admins only. The panel has one body per state, and a dashboard with no query
   - *أُنشئ:* the date, the time in mono, and the age in muted under it.
   - *آخر فتح:* the relative time, or "لم يُفتح بعد" (never opened and under 30 days old) or "لم يُفتح قط" (never opened and older). A stale link adds an amber dot and "لم يُفتح منذ أكثر من 30 يوماً".
   - *Actions:* copy and open icon buttons, and the ghost coral "إلغاء الرابط".
-- **Revoking:** the row takes the raised panel and a full-width confirmation row opens under it (the same text and buttons as in the share panel; a failure adds the coral line inside it). The row collapses over 160ms on success.
+- **Revoking:** the row takes the raised panel and a full-width confirmation row opens under it (the same text and buttons as in the share panel; a failure adds the coral line inside it). Esc closes the confirmation and returns focus to the row's "إلغاء الرابط". The row collapses over 160ms on success.
 - **States:** loading (four skeleton rows), empty ("لا روابط عامة مفتوحة" with a check: "كل لوحاتك لا تفتح إلا بتسجيل الدخول." and where links are made), empty under the stale filter ("لا روابط راكدة" with "عرض كل الروابط"), error ("تعذّر تحميل الروابط العامة" with "إعادة المحاولة").
 - **Phones:** each row is a stacked block: title, path, filters, "من · متى · آخر فتح", the stale line, then 40px actions.
 - **URL:** `filter=stale`.
