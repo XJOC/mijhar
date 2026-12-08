@@ -217,19 +217,15 @@ fn lines_are_valid(lines: &[String], y: &[String]) -> bool {
         && y.iter().any(|column| !distinct.contains(column.as_str()))
 }
 
-/// The project a widget names must exist: a project that does not exist is
-/// a bad value in the body, not a missing entity (the store alone would
-/// answer `not_found`, like a missing dashboard or widget). Its tab is
-/// judged by the store, in the transaction that saves the widget.
-async fn project_exists(state: &AppState, input: &WidgetInput) -> Result<(), AppError> {
-    if let Some(project_id) = input.project_id {
-        match projects::get(&state.pool, project_id).await {
-            Ok(_) => {}
-            Err(StoreError::NotFound) => return Err(AppError::InvalidInput),
-            Err(other) => return Err(other.into()),
-        }
+/// A project that does not exist is a bad value in the body, not a missing
+/// entity: the store alone would answer `not_found`, like a missing
+/// dashboard or widget. Shared by the widget and dashboard routes.
+pub(super) async fn project_must_exist(state: &AppState, project_id: i64) -> Result<(), AppError> {
+    match projects::get(&state.pool, project_id).await {
+        Ok(_) => Ok(()),
+        Err(StoreError::NotFound) => Err(AppError::InvalidInput),
+        Err(other) => Err(other.into()),
     }
-    Ok(())
 }
 
 /// The saved widget as the routes answer it, with the project it reads from.
@@ -256,7 +252,9 @@ pub async fn create(
         body: body.body,
     };
     let input = fields.validate()?;
-    project_exists(&state, &input).await?;
+    if let Some(project_id) = input.project_id {
+        project_must_exist(&state, project_id).await?;
+    }
     let widget = widgets::create(&state.pool, body.dashboard_id, &input)
         .await
         .map_err(tabs_route::refused)?;
@@ -273,7 +271,9 @@ pub async fn update(
     // A missing widget is `not_found` before its project is looked at, as it
     // was when the widget's dashboard was read first.
     widgets::get(&state.pool, id).await?;
-    project_exists(&state, &input).await?;
+    if let Some(project_id) = input.project_id {
+        project_must_exist(&state, project_id).await?;
+    }
     let widget = widgets::update(&state.pool, id, &input)
         .await
         .map_err(tabs_route::refused)?;
