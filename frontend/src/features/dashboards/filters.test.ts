@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { DashboardFilter } from '../../api/types';
-import { readFilterValues, splitValues, writeFilterValues } from './filters';
+import { isListFilter, readFilterValues, splitValues, writeFilterValues } from './filters';
 
 function filter(name: string, extra: Partial<DashboardFilter> = {}): DashboardFilter {
   return { name, label: name, kind: 'text', multiple: false, allowed_values: [], ...extra };
@@ -69,5 +69,13 @@ describe('splitValues', () => {
 
   it('reads an empty box as no value', () => {
     expect(splitValues('')).toEqual([]);
+  });
+});
+
+describe('isListFilter', () => {
+  it('is true only for a filter with a values query', () => {
+    expect(isListFilter(filter('city', { values_query: { project_id: 1, sql: 'SELECT 1' } }))).toBe(true);
+    expect(isListFilter(filter('city', { values_query: null }))).toBe(false);
+    expect(isListFilter(filter('city'))).toBe(false);
   });
 });

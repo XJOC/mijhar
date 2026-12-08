@@ -163,12 +163,27 @@ export interface UserPermissions {
 
 export type FilterKind = 'text' | 'number' | 'date';
 
+/**
+ * Where a filter's values come from when a query gives them: the project it
+ * runs on and its SQL. The server sends `sql` to admins only.
+ */
+export interface ValuesQuery {
+  project_id: number;
+  sql: string;
+}
+
 export interface DashboardFilter {
   name: string;
   label: string;
   kind: FilterKind;
   multiple: boolean;
   allowed_values: string[];
+  /**
+   * Absent or null means no query. A filter has a typed box (neither list),
+   * a fixed list (`allowed_values`) or a query list (`values_query`); the
+   * server refuses both lists at once.
+   */
+  values_query?: ValuesQuery | null;
 }
 
 /** One widget in GET /dashboards/:id. `sql_query` is sent to admins only. */

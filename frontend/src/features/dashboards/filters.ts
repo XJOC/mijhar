@@ -4,6 +4,11 @@ function isBlank(value: string): boolean {
   return value.trim() === '';
 }
 
+/** A filter whose values come from a query: the viewer picks from a list loaded when the filter opens. */
+export function isListFilter(filter: DashboardFilter): boolean {
+  return filter.values_query !== undefined && filter.values_query !== null;
+}
+
 /** Values typed in one box for a multiple filter without a list, split on Latin or Arabic commas. */
 export function splitValues(text: string): string[] {
   return text
