@@ -219,6 +219,7 @@ async fn a_dry_run_writes_nothing_and_reports_everything() {
         "«Stock levels» في لوحة «Warehouse»: قاعدتها في Metabase رقم 9",
         "* بطاقة رقم 6 «Scratch query»: ليست في أي لوحة",
         "«Status funnel» صارت جدولاً، ونوعها في Metabase هو funnel",
+        "البطاقات: 4، والفلاتر: 3\n  * بطاقات بلا سؤال (نص أو عنوان أو رابط) لم تُنقل: 1",
         "فلاتر Metabase غير مربوطة بمتغير SQL ولم تُنقل: Region",
         "لا يملؤها فلتر في Metabase: min",
     ] {
@@ -321,6 +322,33 @@ async fn a_saved_collection_list_names_the_folder() {
     let folder_list = folders::list(&pool, project.id).await.unwrap();
     assert_eq!(folder_list.len(), 1);
     assert_eq!(folder_list[0].name, "Sales team");
+}
+
+#[tokio::test]
+async fn cards_without_a_question_are_left_out_and_counted() {
+    let (dir, db, pool, project) = setup().await.unwrap();
+    let export = copy_export(dir.path()).unwrap();
+    // Text and heading cards hold `{}` once the export filter drops their
+    // keys, or `null`. A question's embedded card may lack fields; its card
+    // then comes from cards.json.
+    let notes = r#"{"id": 4, "name": "Notes", "collection_id": 5, "dashcards": [
+        {"card_id": null, "card": {}, "row": 0, "col": 0, "size_x": 24, "size_y": 1},
+        {"card_id": 2, "card": {"name": "Order count"},
+         "row": 1, "col": 6, "size_x": 6, "size_y": 4},
+        {"card_id": null, "card": null, "row": 1, "col": 0, "size_x": 6, "size_y": 2}]}"#;
+    std::fs::write(export.join("dashboards/4.json"), notes).unwrap();
+
+    let text = stdout(import_from(&export, &db, &["--apply"])).unwrap();
+    let line = "«Notes» (رقم 4) إلى المشروع shop، المجلد «Sales». البطاقات: 1، والفلاتر: 1\n  \
+                * بطاقات بلا سؤال (نص أو عنوان أو رابط) لم تُنقل: 2\n";
+    assert!(text.contains(line), "{text}");
+    let notes = dashboard_id(&pool, project.id, "Notes").await.unwrap();
+    let widget_list = widgets::list(&pool, notes).await.unwrap();
+    let grid: Vec<_> = widget_list
+        .iter()
+        .map(|w| (w.title.as_str(), w.position, w.width, w.height))
+        .collect();
+    assert_eq!(grid, [("Order count", 0, 1, 1)]);
 }
 
 #[tokio::test]

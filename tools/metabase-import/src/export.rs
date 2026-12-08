@@ -6,8 +6,8 @@ use std::collections::{BTreeMap, HashMap};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use serde::Deserialize;
 use serde::de::DeserializeOwned;
+use serde::{Deserialize, Deserializer};
 use serde_json::Value;
 
 use crate::tags::{self, Tag};
@@ -41,6 +41,7 @@ pub(crate) struct Card {
     pub(crate) display: String,
     pub(crate) database_id: Option<i64>,
     pub(crate) collection_id: Option<i64>,
+    #[serde(default, deserialize_with = "lenient")]
     pub(crate) collection: Option<Collection>,
     pub(crate) dataset_query: Option<DatasetQuery>,
     #[serde(default)]
@@ -110,6 +111,7 @@ pub(crate) struct Dashboard {
     pub(crate) name: String,
     pub(crate) description: Option<String>,
     pub(crate) collection_id: Option<i64>,
+    #[serde(default, deserialize_with = "lenient")]
     pub(crate) collection: Option<Collection>,
     #[serde(default)]
     pub(crate) parameters: Vec<Parameter>,
@@ -123,13 +125,17 @@ pub(crate) struct Dashboard {
 #[derive(Debug, Clone, Deserialize)]
 pub(crate) struct Parameter {
     pub(crate) id: String,
-    pub(crate) name: String,
+    /// Optional in Metabase's own schema; the UI always sets it.
+    pub(crate) name: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
 pub(crate) struct DashCard {
     /// `None` for text and heading cards, which hold no question.
     pub(crate) card_id: Option<i64>,
+    /// Text and heading cards embed `{}`; a question's card is read from
+    /// `cards.json` first, so this copy is only a fallback.
+    #[serde(default, deserialize_with = "lenient")]
     pub(crate) card: Option<Card>,
     #[serde(default)]
     pub(crate) row: i64,
@@ -236,6 +242,17 @@ pub(crate) fn read_optional<T: DeserializeOwned>(path: &Path) -> Result<Option<T
     read_json(path).map(Some)
 }
 
+/// An optional object the import can do without: one that does not fit `T`
+/// reads as `None` instead of failing the whole file.
+fn lenient<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
+where
+    D: Deserializer<'de>,
+    T: DeserializeOwned,
+{
+    let value = Option::<Value>::deserialize(deserializer)?;
+    Ok(value.and_then(|value| serde_json::from_value(value).ok()))
+}
+
 fn read_json<T: DeserializeOwned>(path: &Path) -> Result<T, ExportError> {
     let read_error = |source| ExportError::Read {
         path: path.to_owned(),
@@ -308,6 +325,39 @@ mod tests {
         .unwrap();
         assert_eq!(dashboard.dashcards[0].size_x, 6);
         assert_eq!(dashboard.dashcards[0].size_y, 5);
+    }
+
+    #[test]
+    fn an_embedded_card_that_does_not_fit_reads_as_none() {
+        let embedded = |dashcard: Value| {
+            let dashcard: DashCard = serde_json::from_value(dashcard).unwrap();
+            dashcard.card.map(|card| card.id)
+        };
+        assert_eq!(embedded(json!({"card_id": null, "card": {}})), None);
+        assert_eq!(embedded(json!({"card_id": null, "card": null})), None);
+        assert_eq!(embedded(json!({"card_id": null})), None);
+        assert_eq!(embedded(json!({"card_id": 3, "card": {"name": "c"}})), None);
+        let whole = json!({"card_id": 3, "card": {"id": 3, "name": "c"}});
+        assert_eq!(embedded(whole), Some(3));
+    }
+
+    #[test]
+    fn a_collection_or_filter_without_a_name_still_reads() {
+        let dashboard: Dashboard = serde_json::from_value(json!({
+            "id": 1, "name": "d", "collection": {},
+            "parameters": [{"id": "p1"}, {"id": "p2", "name": "Status"}],
+            "dashcards": [{"card_id": 3, "card": {"id": 3, "name": "c", "collection": {}}}]
+        }))
+        .unwrap();
+        assert!(dashboard.collection.is_none());
+        let embedded = dashboard.dashcards[0].card.as_ref().unwrap();
+        assert!(embedded.collection.is_none());
+        let names: Vec<_> = dashboard
+            .parameters
+            .iter()
+            .map(|p| p.name.as_deref())
+            .collect();
+        assert_eq!(names, [None, Some("Status")]);
     }
 
     #[test]

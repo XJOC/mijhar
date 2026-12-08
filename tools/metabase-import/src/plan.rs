@@ -31,6 +31,9 @@ pub(crate) struct PlannedDashboard {
     /// Card titles whose Metabase display had no match and became a table,
     /// with that display.
     pub(crate) retyped: Vec<(String, String)>,
+    /// Text, heading and link cards: they hold no question and have no
+    /// mijhar counterpart, so they are counted and left out.
+    pub(crate) text_cards: usize,
     pub(crate) unmapped: Vec<String>,
     pub(crate) conflicts: Vec<String>,
     pub(crate) dropped: Vec<String>,
@@ -196,6 +199,11 @@ fn build(
         },
         widgets,
         retyped,
+        text_cards: dashboard
+            .dashcards
+            .iter()
+            .filter(|c| c.card_id.is_none())
+            .count(),
         unmapped: filters.unmapped,
         conflicts: filters.conflicts,
         dropped: filters.dropped,
@@ -284,7 +292,7 @@ mod tests {
         let cards = json!([sql_card(1, 2, "line"), sql_card(2, 2, "funnel")]);
         let dashcards = json!([
             {"card_id": 2, "row": 2, "col": 0, "size_x": 24},
-            {"card_id": null, "row": 0, "col": 0, "size_x": 24},
+            {"card_id": null, "card": {}, "row": 0, "col": 0, "size_x": 24},
             {"card_id": 1, "row": 0, "col": 12, "size_x": 12}
         ]);
         let out = plan(
@@ -302,6 +310,7 @@ mod tests {
             .map(|w| (w.position, w.width))
             .collect();
         assert_eq!(layout, [(0, 2), (1, 4)]);
+        assert_eq!(planned.text_cards, 1);
         assert_eq!(
             planned.retyped,
             [("card 2".to_owned(), "funnel".to_owned())]

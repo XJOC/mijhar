@@ -7,6 +7,7 @@
    {"id": "p3", "name": "Region", "slug": "region", "type": "category"}],
  "dashcards": [
    {"id": 100, "card_id": null, "row": 0, "col": 0, "size_x": 24, "size_y": 1,
+    "card": {"query_average_duration": null},
     "visualization_settings": {"text": "# Sales"}},
    {"id": 101, "card_id": 1, "row": 1, "col": 6, "size_x": 18, "size_y": 6,
     "card": {"id": 1, "name": "Daily sales", "display": "line",
