@@ -146,7 +146,7 @@ fn cards_naming_fields() -> serde_json::Value {
                 "created": {"id": "tag-id-5513", "name": "created", "display-name": "Created",
                             "type": "dimension", "widget-type": "date/all-options",
                             "required": true, "default": "vip-customer-9431",
-                            "dimension": ["field", 31, null]},
+                            "alias": "o.created_at", "dimension": ["field", 31, null]},
                 "status": {"id": "tag-id-5514", "name": "status", "type": "dimension",
                            "widget-type": "string/=",
                            "dimension": ["field", "status", {"base-type": "type/Text"}]}}}}},
@@ -155,6 +155,7 @@ fn cards_naming_fields() -> serde_json::Value {
             "native": "SELECT 2 FROM orders WHERE {{since}} AND {{total}}",
             "template-tags": {
                 "since": {"type": "dimension", "widget-type": "date/range",
+                          "alias": "`o`.`created_at`",
                           "dimension": ["field", {"base-type": "type/DateTime"}, 31]},
                 "total": {"type": "dimension", "widget-type": "number/>=",
                           "dimension": ["field", {"lib/uuid": "u-1"}, 42]}}}]}}
@@ -197,7 +198,7 @@ fn each_field_a_variable_names_is_requested_once_and_saved_with_allowed_keys() {
     let expected = json!({
         "created": {"display-name": "Created", "type": "dimension",
                     "widget-type": "date/all-options", "required": true,
-                    "dimension": ["field", 31, null]},
+                    "alias": "o.created_at", "dimension": ["field", 31, null]},
         "status": {"type": "dimension", "widget-type": "string/=",
                    "dimension": ["field", "status", {"base-type": "type/Text"}]}
     });
@@ -206,6 +207,7 @@ fn each_field_a_variable_names_is_requested_once_and_saved_with_allowed_keys() {
         expected
     );
     let since = &cards[1]["dataset_query"]["stages"][0]["template-tags"]["since"];
+    assert_eq!(since["alias"], json!("`o`.`created_at`"));
     assert_eq!(
         since["dimension"],
         json!(["field", {"base-type": "type/DateTime"}, 31])

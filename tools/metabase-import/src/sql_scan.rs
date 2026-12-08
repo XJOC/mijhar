@@ -1,9 +1,14 @@
-//! Finds the `{{name}}` uses in a SQL text that the template would replace.
+//! Finds the `{{name}}` uses in a SQL text that the template would replace,
+//! and in `tables.rs` the aliases a query gives its tables.
 //! Strings, quoted names and comments are skipped by the same rules as
 //! `bi_engine::template`, whose lexer is private to the engine: a tag the
 //! template leaves alone must be left alone here too.
 
+mod tables;
+
 use std::ops::Range;
+
+pub(crate) use tables::table_aliases;
 
 /// One `{{name}}` outside strings and comments.
 #[derive(Debug, PartialEq, Eq)]

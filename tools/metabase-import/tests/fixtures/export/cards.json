@@ -56,7 +56,7 @@
    "visualization_settings": {"scalar.field": "revenue"},
    "dataset_query": {"lib/type": "mbql/query", "database": 2, "stages": [
      {"lib/type": "mbql.stage/native",
-      "native": "SELECT SUM(total) AS revenue FROM orders WHERE {{created}} -- {{created}} comes from the dashboard",
+      "native": "SELECT SUM(total) AS revenue FROM orders o WHERE {{created}} -- {{created}} comes from the dashboard",
       "template-tags": {"created": {"id": "tag-11a", "name": "created", "display-name": "Created",
         "type": "dimension", "widget-type": "date/range",
         "dimension": ["field", {"base-type": "type/DateTimeWithLocalTZ", "lib/uuid": "u-11"}, 31]}}}]}},

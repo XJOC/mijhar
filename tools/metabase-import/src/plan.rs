@@ -75,6 +75,8 @@ pub(crate) struct Plan {
     pub(crate) widgets_with_field_filters: usize,
     /// Of those, the ones with a Field Filter inside a Metabase block.
     pub(crate) widgets_with_field_filters_in_block: usize,
+    /// And the ones whose Field Filter names its column by an alias.
+    pub(crate) widgets_with_field_filter_alias: usize,
 }
 
 pub(crate) fn plan(export: &Export, targets: &Targets, existing: &Existing) -> Plan {
@@ -158,6 +160,8 @@ fn plan_dashboard(
         .iter()
         .filter(|(_, n)| n.field_filter_in_block)
         .count();
+    out.widgets_with_field_filter_alias +=
+        moved.iter().filter(|(_, n)| n.field_filter_aliased).count();
     out.dashboards
         .push(build(dashboard, target, folder, &moved));
 }

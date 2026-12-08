@@ -101,6 +101,7 @@ mod tests {
             variables,
             field_filters: 0,
             field_filter_in_block: false,
+            field_filter_aliased: false,
             target: &SHOP,
         }
     }

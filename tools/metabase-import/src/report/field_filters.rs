@@ -19,6 +19,9 @@ const RANGE_IN_BLOCK: &str = "تنبيه: نطاق التاريخ داخل [[ ]]
     وطرف واحد وحده يحذف الشرط كله.";
 
 const EXPORT_AGAIN: &str = "أعد التصدير بالسكربت الحالي";
+const SET_ALIAS: &str = "حدّد الاسم في خيار المتغير في Metabase ثم أعد التصدير";
+const FIX_ALIAS: &str =
+    "اكتبه في Metabase اسماً واحداً أو اسمين بينهما نقطة، مثل o.created_at، ثم أعد التصدير";
 
 pub(super) fn section(f: &mut Formatter<'_>, plan: &Plan) -> fmt::Result {
     writeln!(f, "\n## Field Filters\n")?;
@@ -26,6 +29,8 @@ pub(super) fn section(f: &mut Formatter<'_>, plan: &Plan) -> fmt::Result {
     writeln!(f, "* بطاقات جديدة حُوِّل فيها Field Filter: {converted}")?;
     let in_block = plan.widgets_with_field_filters_in_block;
     writeln!(f, "  * منها داخل [[ ]]: {in_block}")?;
+    let aliased = plan.widgets_with_field_filter_alias;
+    writeln!(f, "  * منها باسم مستعار للجدول: {aliased}")?;
     // In the order they first appear, so the report reads the same on
     // every run.
     let mut counts: Vec<(String, usize)> = Vec::new();
@@ -72,6 +77,11 @@ fn describe(reason: &FieldFilterSkip) -> (String, &'static str) {
         }
         FieldFilterSkip::NoField => ("عموده غائب عن fields.json".to_owned(), EXPORT_AGAIN),
         FieldFilterSkip::Backtick => ("علامة ` في اسم جدوله أو عموده".to_owned(), ""),
+        FieldFilterSkip::SeveralNames => ("جدول الفلتر مكرر بأسماء مستعارة".to_owned(), SET_ALIAS),
+        FieldFilterSkip::BadAlias => (
+            "خيار الاسم المستعار في المتغير ليس اسم عمود".to_owned(),
+            FIX_ALIAS,
+        ),
         FieldFilterSkip::NameTaken(name) => (
             format!("يضيف المتغير {name}، وفي السؤال متغير بهذا الاسم"),
             "",
@@ -112,18 +122,22 @@ mod tests {
                 skipped(2, Skip::FieldFilter(FieldFilterSkip::NoWidget)),
                 skipped(3, Skip::GuiQuestion),
                 skipped(4, widget("category")),
+                skipped(5, Skip::FieldFilter(FieldFilterSkip::SeveralNames)),
             ],
             widgets_with_field_filters: 3,
             widgets_with_field_filters_in_block: 2,
+            widgets_with_field_filter_alias: 1,
             ..Plan::default()
         };
         let text = Section(&plan).to_string();
         let expected = "\n## Field Filters\n\n\
             * بطاقات جديدة حُوِّل فيها Field Filter: 3\n  \
-            * منها داخل [[ ]]: 2\n\
-            * بطاقات لم تُنقل بسبب Field Filter: 3\n  \
+            * منها داخل [[ ]]: 2\n  \
+            * منها باسم مستعار للجدول: 1\n\
+            * بطاقات لم تُنقل بسبب Field Filter: 4\n  \
             * أداة الإدخال category: 2\n  \
-            * تصدير قديم بلا widget-type: 1\n";
+            * تصدير قديم بلا widget-type: 1\n  \
+            * جدول الفلتر مكرر بأسماء مستعارة: 1\n";
         assert!(text.starts_with(expected), "{text}");
         assert!(text.contains("أعمدة TIMESTAMP"), "{text}");
         assert!(text.contains("يُملأ طرفاه معاً"), "{text}");
@@ -148,5 +162,13 @@ mod tests {
         );
         let taken = reason(&FieldFilterSkip::NameTaken("created_to".to_owned()));
         assert!(taken.ends_with("بهذا الاسم"), "{taken}");
+        let several = reason(&FieldFilterSkip::SeveralNames);
+        assert_eq!(
+            several,
+            "يستعمل Field Filter لا يُحوَّل: جدول الفلتر مكرر بأسماء مستعارة. \
+             حدّد الاسم في خيار المتغير في Metabase ثم أعد التصدير"
+        );
+        let bad = reason(&FieldFilterSkip::BadAlias);
+        assert!(bad.contains("ليس اسم عمود. اكتبه في Metabase"), "{bad}");
     }
 }

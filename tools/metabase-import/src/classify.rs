@@ -89,6 +89,8 @@ pub(crate) struct NativeCard<'a> {
     pub(crate) field_filters: usize,
     /// One of them was used inside a Metabase block `[[ ... ]]`.
     pub(crate) field_filter_in_block: bool,
+    /// One of them names its column by an alias instead of the real table.
+    pub(crate) field_filter_aliased: bool,
     pub(crate) target: &'a Target,
 }
 
@@ -107,6 +109,7 @@ pub(crate) fn classify<'a>(card: &'a Card, targets: &'a Targets) -> Result<Nativ
         variables: rewritten.variables,
         field_filters: rewritten.field_filters,
         field_filter_in_block: rewritten.in_block,
+        field_filter_aliased: rewritten.aliased,
         target,
     })
 }
