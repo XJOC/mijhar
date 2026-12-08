@@ -4,7 +4,8 @@
 * **الـcommits:**
   * `313a9b3` feat(store): a widget carries its own project
   * `5a3e1bb` feat(server): run a widget on its own project
-  * commit هذا التقرير، ثم commit دمج `main`.
+  * `47f652d` docs(reports): multi-project-store closing report
+  * `8046e47` دمج `main`، ثم commit إصلاح اختبار الواجهة وإكمال هذا التقرير.
 * **حدود المسار:** كل ملف معدَّل داخل القائمة المسموحة في ملف المسار، ومعها هذا التقرير. `crates/bi-engine/` كما هو. لا مكتبة جديدة، ولا رمز خطأ جديد، و`Cargo.toml` و`Cargo.lock` و`ar.json` لم تتغير. لم يُفتح `target/metabase-export` ولا `target/metabase-import.md` ولا `target/trial.db`، ولم تُلمس الحاوية `mijhar-trial-db-mariadb-1` ولا الخادم على المنفذ 8080.
 
 ## شكل الحقل في الـAPI كما نُفّذ (للمسارين `multi-project-web` و`multi-project-import`)
@@ -158,4 +159,9 @@ OK
 
 ## الدمج والتنظيف
 
-* `git merge main` داخل الـworktree، ثم `just check` كاملاً، ثم `--ff-only`. النتيجة تُكتب هنا في commit الدمج أو بعده.
+* `git merge main` داخل الـworktree: بلا تعارض. `main` كان قد تقدّم بالخطة 2.14 وبمسار `web-clean`.
+* أول `just check` بعد الدمج **فشل** في `npm run typecheck`: اختبار جديد من `web-clean` (`frontend/src/features/dashboards/DashboardScreen.test.tsx`) يبني `Widget` بلا `project_id`. أضفت `project_id: 1` فيه، وهو داخل المسموح (ما يبني البطاقة في الاختبارات).
+* `just check` كاملاً بعد الإصلاح: خرج بـ0. `check-rules` نجح، و`fmt` و`clippy` نجحا، و`cargo test --workspace` نجح (`bi-server` 188، `bi-engine` 119، `metabase-import` 95، والباقي كما في الجدول أعلاه)، و`typecheck` و`lint` نجحا، و`npm run test` 318 اختباراً، و`npm run build` نجح.
+* الدمج لم يُدخل تغييراً في Rust، فلم أُعد `scripts/test-db.sh` ولا `just mem` بعده.
+* `git status --short` فارغ قبل `--ff-only`. الدمج في `main` بـ`--ff-only` هو الخطوة التالية لهذا الـcommit، ونتيجته في رد الإغلاق لا في هذا الملف.
+* بعد الدمج يُحذف `target/` الخاص بالمسار. حاوياتي (`mijhar-mps-db-*` و`mijhar-mps-db-mem`) حُذفت كلها، ولم أشغّل خادماً يبقى.
