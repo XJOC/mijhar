@@ -14,7 +14,7 @@ docker run -d --name mijhar --restart unless-stopped \
   ghcr.io/xjoc/mijhar:latest
 ```
 
-The image is built for `linux/amd64` and `linux/arm64`. Replace `latest` with a version such as `v2.0.0` to pin it. The database is kept in the `mijhar-data` volume, so it survives removing the container or updating the image.
+The image is built for `linux/amd64` and `linux/arm64`. Replace `latest` with a version such as `v2.0.0` to pin it. `latest` is the newest stable release; pre-releases such as `v2.0.0-beta.1` never take it and are pulled only by their version. The database is kept in the `mijhar-data` volume, so it survives removing the container or updating the image.
 
 The image sets `BIND_ADDR=0.0.0.0:8080` and `DATABASE_PATH=/var/lib/mijhar/mijhar.db` itself. Do not put these two variables in `mijhar.env`: `--env-file` overrides the image, and `BIND_ADDR=127.0.0.1:8080` would make the server unreachable from outside the container. `-p 127.0.0.1:8080:8080` publishes the port on the host only; the reverse proxy reaches it there.
 
