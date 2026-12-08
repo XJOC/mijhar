@@ -157,7 +157,8 @@ column_expr() {
     ;;
   esac
   case "$dtype" in
-  tinyint) case "$ctype" in *unsigned*) max=255 ;; *) max=127 ;; esac ;;
+  # Small numbers such as a percentage, under the CHECKs these often carry.
+  tinyint) max=100 ;;
   smallint) max=32767 ;;
   esac
   local int="tinyint smallint mediumint int integer bigint" num="decimal numeric float double real"
@@ -293,12 +294,20 @@ client -e "SELECT TABLE_NAME FROM information_schema.TABLES
 refuse_non_empty
 
 # Empty fields would shift `read`, so every field has a value. MariaDB keeps
-# a JSON column as LONGTEXT with a json_valid() check.
+# a JSON column as LONGTEXT with a json_valid() check. In each unique key one
+# column takes the row number, the first wide enough to hold it: that alone
+# keeps the key unique, and a narrow one beside it (a TINYINT phase number)
+# keeps a value that fits.
 client -e "SELECT c.TABLE_NAME, c.COLUMN_NAME, LOWER(c.DATA_TYPE), LOWER(c.COLUMN_TYPE), c.IS_NULLABLE,
     COALESCE(c.CHARACTER_MAXIMUM_LENGTH, 0), COALESCE(c.NUMERIC_PRECISION, 0), COALESCE(c.NUMERIC_SCALE, 0),
     COALESCE(c.CHARACTER_SET_NAME, '-'), COALESCE(c.GENERATION_EXPRESSION, '') <> '',
     EXISTS (SELECT 1 FROM information_schema.STATISTICS x WHERE x.TABLE_SCHEMA = c.TABLE_SCHEMA
-      AND x.TABLE_NAME = c.TABLE_NAME AND x.COLUMN_NAME = c.COLUMN_NAME AND x.NON_UNIQUE = 0),
+      AND x.TABLE_NAME = c.TABLE_NAME AND x.COLUMN_NAME = c.COLUMN_NAME AND x.NON_UNIQUE = 0
+      AND x.SEQ_IN_INDEX = (SELECT MIN(y.SEQ_IN_INDEX) FROM information_schema.STATISTICS y
+        JOIN information_schema.COLUMNS w ON w.TABLE_SCHEMA = y.TABLE_SCHEMA
+          AND w.TABLE_NAME = y.TABLE_NAME AND w.COLUMN_NAME = y.COLUMN_NAME
+        WHERE y.TABLE_SCHEMA = x.TABLE_SCHEMA AND y.TABLE_NAME = x.TABLE_NAME AND y.INDEX_NAME = x.INDEX_NAME
+          AND LOWER(w.DATA_TYPE) NOT IN ('tinyint', 'smallint', 'year', 'bit', 'enum', 'set'))),
     EXISTS (SELECT 1 FROM information_schema.KEY_COLUMN_USAGE k WHERE k.TABLE_SCHEMA = c.TABLE_SCHEMA
       AND k.TABLE_NAME = c.TABLE_NAME AND k.COLUMN_NAME = c.COLUMN_NAME AND k.REFERENCED_TABLE_NAME IS NOT NULL),
     LOWER(c.DATA_TYPE) = 'json' OR (LOWER(c.DATA_TYPE) = 'longtext' AND EXISTS (
