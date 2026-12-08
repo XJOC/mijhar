@@ -11,6 +11,8 @@ import { ChartLegend } from './ChartLegend';
 import { ChartProblemView } from './ChartProblemView';
 import { ChartTooltip } from './ChartTooltip';
 import { plotColors } from './palette';
+import { PieTotal } from './PieTotal';
+import { pieSum } from './pieSum';
 import { useChartLook } from './theme';
 import { sameTip, type ChartTip } from './tooltip';
 
@@ -47,7 +49,8 @@ export function ResultChart({ result, visual, type, label, rows, stamp }: Result
     if (!data.ok) {
       return data;
     }
-    return { ok: true as const, data: data.data, config: chartConfig(data.data, type, look.theme, look.dir, onTip, rows) };
+    const total = type === 'pie' ? pieSum(data.data) : null;
+    return { ok: true as const, data: data.data, total, config: chartConfig(data.data, type, look.theme, look.dir, onTip, rows) };
   }, [result, visual, type, look, onTip, rows]);
 
   if (!built.ok) {
@@ -56,7 +59,8 @@ export function ResultChart({ result, visual, type, label, rows, stamp }: Result
   if (drawsBarList(type, visual, result)) {
     return <BarList data={built.data} stamp={stamp} />;
   }
-  const { data } = built;
+  const { data, total } = built;
+  const [first] = data.series;
   const pie = type === 'pie';
   const colors = plotColors(look.theme, data, type);
   const { legend } = chartRoom(rows);
@@ -80,6 +84,7 @@ export function ResultChart({ result, visual, type, label, rows, stamp }: Result
           its plugins keep the colors they were made with. */}
       <div dir="ltr" className={`relative w-full flex-1 ${legend ? 'min-h-30' : 'min-h-0'}`} onPointerLeave={() => setTip(null)}>
         <ChartCanvas key={look.mode} config={built.config} label={label} />
+        {pie && total !== null && <PieTotal total={total} money={first?.money === true} decimals={first?.decimals ?? null} />}
         {tip !== null && <ChartTooltip tip={tip} data={data} colors={colors} pie={pie} dir={look.dir} />}
       </div>
     </div>

@@ -227,6 +227,27 @@ function axisConfig(data: ChartData, type: PlotType, theme: ChartTheme, onTip: O
   };
 }
 
+/** The share of the pie's radius left empty, where the total is written. */
+export const RING_CUTOUT = 0.62;
+
+/**
+ * Tells the HTML total where the ring is: the plot area leaves room for the
+ * legend, so its middle is not the canvas's. Written as CSS variables on the
+ * canvas's parent, which the layout pass of Chart.js already measured.
+ */
+const ringMiddle: Plugin<'pie'> = {
+  id: 'ringMiddle',
+  afterLayout(chart) {
+    const { top, bottom, left, right } = chart.chartArea;
+    const host = chart.canvas.parentElement;
+    if (host === null) {
+      return;
+    }
+    host.style.setProperty('--ring-cy', `${(top + bottom) / 2}px`);
+    host.style.setProperty('--ring-d', `${Math.min(right - left, bottom - top) * RING_CUTOUT}px`);
+  },
+};
+
 function pieConfig(data: ChartData, theme: ChartTheme, dir: Direction, onTip: OnTip, room: ChartRoom): ChartConfiguration<'pie'> {
   const series = data.series[0];
   const font = { family: theme.font, size: theme.fontSize };
@@ -249,6 +270,7 @@ function pieConfig(data: ChartData, theme: ChartTheme, dir: Direction, onTip: On
       responsive: true,
       maintainAspectRatio: false,
       locale: NUMBER_LOCALE,
+      cutout: `${RING_CUTOUT * 100}%`,
       plugins: {
         legend: {
           display: room.legend,
@@ -260,6 +282,7 @@ function pieConfig(data: ChartData, theme: ChartTheme, dir: Direction, onTip: On
         tooltip: htmlTooltip(onTip, true),
       },
     },
+    plugins: [ringMiddle],
   };
 }
 
