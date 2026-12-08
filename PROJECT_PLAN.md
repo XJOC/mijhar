@@ -1,4 +1,4 @@
-# خطة مِجهَر (Mijhar)، أداة التحليل واستعراض الجداول: الإصدار 2.16
+# خطة مِجهَر (Mijhar)، أداة التحليل واستعراض الجداول: الإصدار 2.17
 
 > **الغرض:** هذه الوثيقة مصدر الحقيقة الوحيد (SSOT) للمشروع، ومكتوبة لتوجيه وكلاء AI. احفظها باسم `PROJECT_PLAN.md` في جذر المشروع.
 > **الإصدار 2.5 (2026-12-06):** الاسم مِجهَر والملف التنفيذي `mijhar`، وSQLPage مصدر مفتوح معتمد للاقتباس.
@@ -25,9 +25,29 @@
 
 > **الإصدار 2.16 (2026-12-08):** الرخصة MIT، والإصدار `v1.0.0` يُنشر الآن، وقائمة التحقق الحي تُنفَّذ بعده، وبناء الإصدار الثاني يبدأ الآن.
 
+> **الإصدار 2.17 (2026-12-08):** عقود بناء التبويبات وبطاقات النص وأنواع الرسم الخمسة وقائمة قيم الفلتر من القاعدة.
+
 ---
 
 ## 0. ما تغيّر
+
+### في الإصدار 2.17
+عقود بناء أول ثلاثة بنود من مطابقة Metabase (2026-12-08)، من اقتراحات مسارات التصميم في `docs/design/tabs.md` و`charts.md` و`filter-values.md`. شكل كل ميزة في صفحتها المرجعية، وعقدها هنا.
+
+| البند | الإصدار 2.16 | الإصدار 2.17 |
+| --- | --- | --- |
+| تبويبات اللوحة | لا شيء | جدول `dashboard_tabs` وحقل `widgets.tab_id` (القسم 6، `004_tabs_cards.sql`)، ومسارات التبويبات (القسم 8) |
+| بطاقة النص وبطاقة العنوان | لا شيء | نوعان في `chart_type` (`text` و`heading`)، ونصهما في `widgets.body`. لا تُشغَّلان |
+| أنواع الرسم | 6 | 11: تضاف `hbar` و`combo` و`funnel` و`gauge` و`progress`. الرقم مع المقارنة وضع في `kpi` (`visual_config.kpi_mode`) لا نوع جديد |
+| قائمة أنواع `chart_type` | في `CHECK` بقاعدة البيانات وفي `enum ChartType` | في `enum ChartType` وحده، حتى لا يُعاد بناء الجدول مع كل نوع جديد |
+| قيم الفلتر | يكتبها المستخدم، أو قائمة ثابتة `allowed_values` | مصدر ثالث `values_query` (مشروع واستعلام)، ومسار `GET /dashboards/:id/filters/:name/values` (القسم 8) |
+| كود ميزات العرض في الواجهة | غير مكتوب | يُحمَّل عند الطلب ولا يكبّر الحزمة الأولى (القسم 2، البند 8) |
+
+**ما اختلف فيه العقد عن اقتراح التصميم، ولماذا:**
+* قائمة القيم تمر بمسار تشغيل البطاقات نفسه: المنفّذ والحارس والحدود والكاش بعمره (60 ثانية)، والرد بشكل رد `run`. لا كاش ثانٍ بعمر 10 دقائق، ولا زر تحديث، ولا مسار معاينة جديد: معاينة المدير هي `preview-sql` الموجود.
+* المتصفح هو من يحذف `NULL` والمكرر من القائمة ويفحص عدد أعمدتها، فلا يقرأ الخادم الصفوف مرة ثانية.
+* أخطاء التبويبات تستعمل الرموز الموجودة (`conflict` و`invalid_input` و`not_found`)، والواجهة تكتب جملة التبويب في نموذجه. لا رمز خطأ جديد.
+* ترتيب التبويبات بلا قيد `UNIQUE` على `position`.
 
 ### في الإصدار 2.16
 قرار المالك (2026-12-08): ننشر الإصدار الأول ثم نبدأ الثاني، بلا انتظار.
@@ -235,6 +255,7 @@ MySQL أم MariaDB ليس قراراً: المحرك يكشفه عند الات�
 5. **لا شيء خاص بجهة معينة في الكود:** الأسماء ونطاقات البريد والروابط كلها من الإعدادات.
 6. **عقود مرقّمة:** المسارات تحت `/api/v1`، وملفات migrations مرقمة ولا تُعدَّل بعد دمجها.
 7. **النصوص:** كل نص ظاهر في ملف ترجمة (`ar.json` في v1). كل خطأ له رمز ثابت (`code`) تترجمه الواجهة، ولا يُبنى الرمز من أجزاء وقت التشغيل.
+8. **ما يخص العرض يعمل في المتصفح ويُحمَّل عند الطلب (الخطة 2.17):** أنواع الرسم، والتبويبات، وبطاقات النص، وقائمة قيم الفلتر، ومنشئ الأسئلة تُبنى في الواجهة. الخادم يحفظ إعدادها ويشغّل الاستعلام، ولا يحمل منطق عرض. كود كل ميزة منها في جزء (chunk) يُحمَّل حين تُفتح شاشته أو تظهر بطاقته، وتقرير كل مسار واجهة يذكر حجم الحزمة الأولى (`npm run build`) قبله وبعده.
 
 ---
 
@@ -540,6 +561,64 @@ ALTER TABLE widgets ADD COLUMN project_id INTEGER REFERENCES projects(id) ON DEL
 
 **حذف صلاحية المشروع:** حذف صف من `project_permissions` يحذف صفوف المستخدم نفسه في `folder_permissions` لمجلدات ذلك المشروع، في المعاملة (transaction) نفسها. هكذا لا تعود صلاحيات قديمة حين يُضاف المستخدم للمشروع من جديد.
 
+### `004_tabs_cards.sql`
+التبويبات، وبطاقتا النص والعنوان، وأنواع الرسم الجديدة (الخطة 2.17). SQLite لا يعدّل `CHECK` في مكانه، فيُعاد بناء `widgets` مرة واحدة، وتخرج قائمة `chart_type` من `CHECK`: مكانها `enum ChartType` وحده، والعمود يُقرأ ويُكتب عبره.
+
+```sql
+-- تبويبات اللوحة، مرتبة بـposition ثم id
+CREATE TABLE dashboard_tabs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    dashboard_id INTEGER NOT NULL REFERENCES dashboards(id) ON DELETE CASCADE,
+    name TEXT NOT NULL CHECK (length(trim(name)) BETWEEN 1 AND 60),
+    position INTEGER NOT NULL DEFAULT 0,
+    UNIQUE (dashboard_id, name)
+);
+
+CREATE TABLE widgets_new (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    dashboard_id INTEGER NOT NULL REFERENCES dashboards(id) ON DELETE CASCADE,
+    -- NULL = لوحة بلا تبويبات. حذف التبويب يحذف بطاقاته؛ نقلها قبله عمل المستودع.
+    tab_id INTEGER REFERENCES dashboard_tabs(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    chart_type TEXT NOT NULL,
+    sql_query TEXT NOT NULL,
+    -- نص بطاقة النص أو العنوان، وNULL لغيرهما
+    body TEXT,
+    visual_config_json TEXT NOT NULL DEFAULT '{}',
+    position INTEGER NOT NULL DEFAULT 0,
+    width INTEGER NOT NULL DEFAULT 2 CHECK (width BETWEEN 1 AND 4),
+    height INTEGER NOT NULL DEFAULT 2 CHECK (height BETWEEN 1 AND 3),
+    project_id INTEGER REFERENCES projects(id) ON DELETE RESTRICT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+    CHECK ((chart_type IN ('text', 'heading')) = (body IS NOT NULL)),
+    CHECK (chart_type NOT IN ('text', 'heading') OR (sql_query = '' AND project_id IS NULL)),
+    CHECK (chart_type <> 'text' OR length(body) BETWEEN 1 AND 5000),
+    CHECK (chart_type <> 'heading'
+           OR (length(body) BETWEEN 1 AND 120 AND instr(body, char(10)) = 0 AND width = 4 AND height = 1))
+);
+INSERT INTO widgets_new (id, dashboard_id, title, chart_type, sql_query, visual_config_json,
+                         position, width, height, project_id, created_at, updated_at)
+SELECT id, dashboard_id, title, chart_type, sql_query, visual_config_json,
+       position, width, height, project_id, created_at, updated_at FROM widgets;
+-- حذف الجدول القديم يفرّغ query_logs.widget_id (ON DELETE SET NULL)، فتُحفظ الروابط وتُعاد بعده.
+CREATE TEMP TABLE log_widgets AS SELECT id, widget_id FROM query_logs WHERE widget_id IS NOT NULL;
+DROP TABLE widgets;
+ALTER TABLE widgets_new RENAME TO widgets;
+UPDATE query_logs SET widget_id = (SELECT widget_id FROM log_widgets WHERE log_widgets.id = query_logs.id)
+WHERE id IN (SELECT id FROM log_widgets);
+DROP TABLE log_widgets;
+CREATE INDEX idx_widgets_dashboard ON widgets(dashboard_id);
+```
+
+**قاعدة التبويبات (في المستودع وحده):** لوحة بلا تبويبات: `tab_id` لكل بطاقاتها `NULL`. لوحة بتبويبات: تبويبان على الأقل، ولا بطاقة بلا تبويب. أول تبويبين يُنشآن معاً وتنتقل كل البطاقات إلى الأول. حذف تبويب من اثنين يحذف الآخر أيضاً، وتبقى بطاقاته بلا تبويب. كل عملية في معاملة واحدة.
+
+**بطاقة النص والعنوان:** `chart_type` هو `text` أو `heading`، والنص في `body`. `title` و`sql_query` فارغان، و`project_id` هو `NULL`، و`visual_config_json` بلا محاور (`x` فارغ و`y` قائمة فارغة). لا تُشغَّلان ولا تُصدَّران. العنوان بعرض اللوحة (`width = 4`) وارتفاع صف (`height = 1`).
+
+**`filters_json`:** يضاف إلى `DashboardFilter` حقل اختياري `values_query` فيه `project_id` و`sql`. فلتر محفوظ قبل هذا التغيير يُقرأ بلا استعلام. `allowed_values` غير الفارغة و`values_query` لا يجتمعان.
+
+**`visual_config_json`:** تضاف إلى `VisualConfig` حقول اختيارية (القسم 8): `kpi_mode` و`better` و`goal` و`range` و`lines` و`second_axis`. بطاقة محفوظة قبل هذا التغيير تُقرأ بافتراضاتها.
+
 ---
 
 ## 7. نموذج الأمان
@@ -642,14 +721,19 @@ ALTER TABLE widgets ADD COLUMN project_id INTEGER REFERENCES projects(id) ON DEL
 // sql_query للمدير فقط؛ الحقل يغيب كلياً لغيره.
 // مجلد غير مسموح، أو مشروع معطّل لغير المدير: 403 forbidden. لوحة غير موجودة: 404 not_found.
 { "id": 1, "folder_id": 1, "title": "…", "description": "…", "layout": "seamed",
-  "filters": [ { "name": "city", "label": "…", "kind": "text", "multiple": false, "allowed_values": [] } ],
-  "widgets": [ { "id": 1, "dashboard_id": 1, "title": "…", "chart_type": "bar", "sql_query": "SELECT …",
-                 "visual_config": { "x": "day", "y": ["total"] }, "position": 0, "width": 2, "height": 2,
+  "filters": [ { "name": "city", "label": "…", "kind": "text", "multiple": false, "allowed_values": [],
+                 "values_query": { "project_id": 1, "sql": "SELECT id, name FROM cities" } } ],
+  "tabs": [ { "id": 1, "name": "…", "position": 0 } ],
+  "widgets": [ { "id": 1, "dashboard_id": 1, "tab_id": 1, "title": "…", "chart_type": "bar", "sql_query": "SELECT …",
+                 "body": null, "visual_config": { "x": "day", "y": ["total"] }, "position": 0, "width": 2, "height": 2,
                  "project_id": 1 } ] }
 // widgets[].project_id: مشروع البطاقة الفعلي دائماً (رقم، لا null)، ولو كان مشروع اللوحة.
 // filters[].kind: "text" | "number" | "date"
 // layout: "seamed" | "spaced"
-// chart_type: "kpi" | "line" | "bar" | "area" | "pie" | "table"
+// chart_type: "kpi" | "line" | "bar" | "area" | "pie" | "table" | "hbar" | "combo" | "funnel" | "gauge" | "progress" | "text" | "heading"
+// tabs (الخطة 2.17): مرتبة بـposition ثم id، وفارغة للوحة بلا تبويبات. widgets[].tab_id: null للوحة بلا تبويبات.
+// widgets[].body: نص بطاقة text أو heading، وnull لغيرهما. يصل لكل من يفتح اللوحة.
+// filters[].values_query: null حين لا استعلام للقيم. sql داخله للمدير فقط؛ يغيب لغيره كما يغيب sql_query.
 ```
 
 **مسارات الإدارة (`/admin/*`)**: كلها للمدير وحده، وغيره `403 forbidden`.
@@ -707,7 +791,20 @@ ALTER TABLE widgets ADD COLUMN project_id INTEGER REFERENCES projects(id) ON DEL
 // PUT /admin/dashboards/:id يرد 200. اللوحة لا تنتقل إلى مجلد آخر.
 { "title": "…", "description": "", "layout": "seamed", "filters": [ … ] }
 // title غير فارغ، وlayout من "seamed" و"spaced". كل filters[].name غير فارغ وفريد داخل اللوحة، وإلا 422 invalid_input.
-// DELETE /admin/dashboards/:id يحذف بطاقاتها معها.
+// filters[].values_query اختياري (غيابه أو null = بلا استعلام): { "project_id": 1, "sql": "SELECT …" }.
+// sql غير فارغ، والمشروع موجود، وallowed_values فارغة معه، وإلا 422 invalid_input.
+// DELETE /admin/dashboards/:id يحذف بطاقاتها وتبويباتها معها.
+
+// Tab (الخطة 2.17). القائمة في GET /dashboards/:id. كل عملية في معاملة واحدة، وقاعدتها في القسم 6.
+// POST /admin/dashboards/:id/tabs يرد 201 مع التبويب الجديد { "id", "name", "position" }.
+{ "name": "…" }                      // لوحة فيها تبويبات: يضاف في آخرها
+{ "name": "…", "first_name": "…" }   // لوحة بلا تبويبات: يُنشأ تبويبان، first_name أولهما وتنتقل إليه كل بطاقاتها
+// first_name إلزامي للوحة بلا تبويبات وممنوع لغيرها. الاسم غير فارغ ولا يزيد على 60 حرفاً. وإلا 422 invalid_input.
+// اسم مكرر في اللوحة نفسها: 409 conflict.
+// PUT /admin/tabs/:id يرد 200 مع التبويب. position مكانه الجديد من 0، وبقية تبويبات اللوحة تُرقَّم حوله.
+{ "name": "…", "position": 0 }
+// DELETE /admin/tabs/:id يرد 204. مع ?move_to=<tab_id> تنتقل بطاقاته إلى آخر ذلك التبويب، وبدونه تُحذف معه.
+// move_to ليس تبويباً آخر في اللوحة نفسها: 422 invalid_input.
 
 // Widget. القائمة من GET /dashboards/:id.
 // POST /admin/widgets يرد 201 مع البطاقة بشكل widgets[] في GET /dashboards/:id، ومعها sql_query.
@@ -719,6 +816,23 @@ ALTER TABLE widgets ADD COLUMN project_id INTEGER REFERENCES projects(id) ON DEL
 // PUT /admin/widgets/:id يرد 200. الجسم نفسه بلا dashboard_id: البطاقة لا تنتقل إلى لوحة أخرى.
 // title وsql_query غير فارغين، وwidth من 1 إلى 4، وheight من 1 إلى 3، وchart_type من القائمة أعلاه، وإلا 422 invalid_input.
 // DELETE /admin/widgets/:id
+
+// حقول الخطة 2.17 في POST وPUT، وكل مخالفة فيها 422 invalid_input:
+// tab_id اختياري (غيابه أو null = بلا تبويب): تبويب من اللوحة نفسها حين يكون لها تبويبات، وnull حين لا يكون.
+// body اختياري (غيابه أو null)، وإلزامي في text وheading:
+//   text: body من 1 إلى 5000 حرف.
+//   heading: body من 1 إلى 120 حرفاً بلا سطر جديد، وwidth = 4، وheight = 1.
+//   في النوعين: title وsql_query فارغان، وproject_id غائب أو null، وvisual_config = { "x": null, "y": [] }.
+// حقول اختيارية في visual_config (غيابها = الافتراضي):
+//   kpi_mode: "single" | "series"، في kpi فقط. الافتراضي "single".
+//             "series" يقرأ عمود تاريخ في x وعمود رقم واحداً في y، ويقارن آخر صف بالذي قبله.
+//   better: "up" | "down"، في kpi وprogress وgauge. الافتراضي "up".
+//   goal: { "value": "500000" } أو { "column": "monthly_target" }، إلزامي في progress وممنوع في غيره.
+//         value رقم عشري مكتوب نصاً وأكبر من صفر. column اسم عمود غير فارغ.
+//   range: { "min": "0", "max": "100", "cuts": ["60", "80"] }، إلزامي في gauge وممنوع في غيره.
+//          أرقام عشرية مكتوبة نصاً، وحدّان بالضبط، وmin < cuts[0] < cuts[1] < max.
+//   lines: ["rate"]، إلزامي في combo وممنوع في غيره: أعمدة من y تُرسم خطوطاً، غير فارغة وليست كل y.
+//   second_axis: true | false، في combo فقط. غيابه = تلقائي: محور ثانٍ حين يختلف أكبر القيم بأكثر من 10 مرات.
 ```
 
 **التنفيذ والتصدير والمعاينة واختبار الاتصال:**
@@ -728,7 +842,18 @@ ALTER TABLE widgets ADD COLUMN project_id INTEGER REFERENCES projects(id) ON DEL
 // ومعها صلاحية مشروع البطاقة إن اختلف عن مشروع اللوحة (القسم 6).
 // filters: قيم فلاتر لوحة البطاقة بالاسم، والقيم نصوص دائماً. فلتر غائب أو قائمة فارغة = بلا قيمة.
 // اسم ليس من فلاتر اللوحة، أو قيمة خارج allowed_values حين لا تكون فارغة: 422 invalid_input.
+// قيمة فلتر له values_query لا تُفحص على قائمته: رابط قديم أو قيمة بعد حد القائمة يعملان.
+// بطاقة text أو heading: 422 invalid_input في run وexport.
 { "filters": { "city": ["الرياض"], "from": ["2024-01-01"] } }
+
+// GET /dashboards/:id/filters/:name/values (الخطة 2.17): قائمة قيم فلتر له values_query.
+// الصلاحية كصلاحية run: المجلد، ومعها صلاحية مشروع الاستعلام إن اختلف عن مشروع اللوحة.
+// فلتر غير موجود في اللوحة، أو بلا values_query: 404 not_found.
+// يشغّل الاستعلام بلا قيم فلاتر، بحدود مشروعه، وبما لا يزيد على 1000 صف و256 KB.
+// يمر بما يمر به تشغيل البطاقة: القالب والحارس والمنفّذ وحد التزامن والكاش (60 ثانية، ضمن الـ8 MB)
+// وسجل الاستعلامات (source = dashboard، بلا widget_id). حفظ اللوحة يُسقط ما في الكاش من قوائمها.
+// الرد بشكل رد run أدناه. المتصفح يقرأ العمود الأول قيمة والثاني (إن وُجد) تسمية، ويحذف NULL والمكرر،
+// ويعرض جملة عربية إن لم يكن عدد الأعمدة 1 أو 2. معاينة المدير قبل الحفظ عبر preview-sql.
 
 // رد run و preview-sql (200): ناتج المحرك كما هو، يُرسل قطعاً.
 // truncated = true حين تُقطع النتيجة عند max_rows أو max_bytes. رقم صحيح أكبر من 2^53 - 1 يُكتب نصاً، وكل DECIMAL يُكتب نصاً بخاناته كما في القاعدة ("47.10").
