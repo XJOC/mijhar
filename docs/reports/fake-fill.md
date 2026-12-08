@@ -8,7 +8,7 @@
 * `docs/reports/fake-fill.md`: هذا التقرير.
 
 ## بوابة الجودة (البند د)
-* `just check` كاملاً بعد آخر تعديل: نجح. يشمل `check-rules` (self-test وOK)، و`cargo fmt --check`، و`cargo clippy -D warnings`، و`cargo test --workspace` (22 مجموعة، 0 فشل)، و`npm run typecheck`، و`npm run lint`، و`npm run test` (311 نجح)، و`npm run build`.
+* `just check` كاملاً بعد آخر تعديل، ومرة ثانية بعد `git merge main` (دخل `import-text-cards`): نجح في المرتين. يشمل `check-rules` (self-test وOK)، و`cargo fmt --check`، و`cargo clippy -D warnings`، و`cargo test --workspace` (22 مجموعة، 0 فشل)، و`npm run typecheck`، و`npm run lint`، و`npm run test` (311 نجح)، و`npm run build`.
 * البناء في المجلد المشترك (`CARGO_TARGET_DIR=../target`) بعد `cargo clean -p bi-engine -p bi-store -p bi-server -p metabase-import`.
 * `shellcheck`: **غير مثبت على الجهاز، لم يُشغَّل.** شُغّل `bash -n` فقط.
 * `just mem`: لا يلزم، المسار لا يمس مسار الاستعلام.
