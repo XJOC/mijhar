@@ -10,6 +10,7 @@ import {
   formatCell,
   formatFixed,
   formatNumber,
+  formatShare,
   formatPercent,
   isDecimalText,
   isIdColumn,
@@ -232,4 +233,11 @@ test('a date alone, and text with a T in it, stay as they are', () => {
   expect(formatDateTime('Tabuk')).toBe('Tabuk');
   expect(formatDateTime('2026-12-06 Tabuk')).toBe('2026-12-06 Tabuk');
   expect(formatDateTime('2026-12-06T')).toBe('2026-12-06T');
+});
+
+test('a share is an unsigned percentage with one decimal', () => {
+  expect(formatShare(0.8624)).toBe('86.2%');
+  expect(formatShare(1)).toBe('100.0%');
+  expect(formatShare(0.04004)).toBe('4.0%');
+  expect(formatShare(1.077)).toBe('107.7%');
 });

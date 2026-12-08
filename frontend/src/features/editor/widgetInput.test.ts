@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
+import type { Widget } from '../../api/types';
 import type { QueryWidget } from '../dashboards/cardKind';
-import { defaultHeight, emptyWidget, toNewWidget, toWidgetBody, validateWidget, widgetToForm, withType } from './widgetInput';
+import { defaultHeight, emptyWidget, setupProblem, toNewWidget, toWidgetBody, validateWidget, widgetToForm, withType } from './widgetInput';
 
 const saved: QueryWidget = {
   id: 7,
@@ -110,9 +111,10 @@ describe('toWidgetBody', () => {
 });
 
 describe('defaultHeight', () => {
-  it('gives a KPI one row and every other card two', () => {
+  it('gives a KPI and a progress bar one row and every other card two', () => {
     expect(defaultHeight('kpi')).toBe(1);
-    expect(['line', 'bar', 'area', 'pie', 'table'].map((type) => defaultHeight(type as 'line'))).toEqual([2, 2, 2, 2, 2]);
+    expect(defaultHeight('progress')).toBe(1);
+    expect(['line', 'bar', 'area', 'pie', 'table', 'gauge', 'hbar', 'combo', 'funnel'].map((type) => defaultHeight(type as 'line'))).toEqual([2, 2, 2, 2, 2, 2, 2, 2, 2]);
   });
 });
 
@@ -132,5 +134,58 @@ describe('withType', () => {
   it('keeps a height the admin picked, and the height of a saved card', () => {
     expect(withType({ ...EMPTY_WIDGET, height: 3 }, 'kpi', true).height).toBe(3);
     expect(withType(lineForm, 'kpi', false).height).toBe(3);
+  });
+});
+
+describe('saving sends the settings of the type and no others', () => {
+  const base = { x: 'day', y: ['total', 'rate'], money: [] };
+  const sent = (chart_type: QueryWidget['chart_type'], visual_config: Widget['visual_config']) =>
+    toWidgetBody(saved, { ...widgetToForm(saved), chart_type, visual_config }).visual_config;
+
+  it('a KPI over a series sends its mode and which way is better', () => {
+    expect(sent('kpi', { ...base, y: ['total'], kpi_mode: 'series', better: 'down' })).toEqual({ ...base, y: ['total'], kpi_mode: 'series', better: 'down' });
+  });
+
+  it('a progress bar sends its goal, fixed or from a column', () => {
+    expect(sent('progress', { ...base, y: ['total'], goal: { value: '500000' } }).goal).toEqual({ value: '500000' });
+    expect(sent('progress', { ...base, y: ['total'], goal: { column: 'target' } }).goal).toEqual({ column: 'target' });
+  });
+
+  it('a gauge sends its range and its boundaries', () => {
+    expect(sent('gauge', { ...base, y: ['total'], range: { min: '0', max: '100', cuts: ['60', '80'] } }).range).toEqual({ min: '0', max: '100', cuts: ['60', '80'] });
+  });
+
+  it('a combo sends which columns are lines and whether they take a second axis', () => {
+    expect(sent('combo', { ...base, lines: ['rate'], second_axis: false })).toEqual({ ...base, lines: ['rate'], second_axis: false });
+  });
+
+  it('horizontal bars and a funnel send the columns alone, though the form still holds another type\'s settings', () => {
+    const left = { ...base, goal: { value: '5' }, range: { min: '0', max: '9', cuts: ['3', '6'] } satisfies NonNullable<Widget['visual_config']['range']>, lines: ['rate'] };
+    expect(sent('hbar', left)).toEqual(base);
+    expect(sent('funnel', left)).toEqual(base);
+  });
+
+  it('a card saved before these settings opens and saves with none added', () => {
+    for (const type of ['kpi', 'line', 'bar', 'area', 'pie', 'table'] as const) {
+      const old: QueryWidget = { ...saved, chart_type: type };
+      expect(toWidgetBody(old, widgetToForm(old)).visual_config).toEqual(old.visual_config);
+      expect(Object.keys(toWidgetBody(old, widgetToForm(old)).visual_config)).toEqual(['x', 'y', 'money']);
+    }
+  });
+});
+
+describe('withType starts a type valid', () => {
+  it('a gauge gets a range, a combo gets its lines, and a progress bar has no goal until the admin gives one', () => {
+    const form = { ...widgetToForm(saved), visual_config: { x: 'day', y: ['total', 'rate'], money: [] } };
+    expect(withType(form, 'gauge', false).visual_config.range).toEqual({ min: '0', max: '100', cuts: ['60', '80'] });
+    expect(withType(form, 'combo', false).visual_config.lines).toEqual(['rate']);
+    expect(withType(form, 'progress', false).visual_config.goal).toBeUndefined();
+  });
+
+  it('saving is held back, with the sentence, while a progress bar has no goal above zero', () => {
+    const form = { ...widgetToForm(saved), chart_type: 'progress' as const };
+    expect(setupProblem(form)).toEqual({ kind: 'progress_goal' });
+    expect(setupProblem({ ...form, visual_config: { ...form.visual_config, goal: { value: '100' } } })).toBeNull();
+    expect(setupProblem(widgetToForm(saved))).toBeNull();
   });
 });

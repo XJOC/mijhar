@@ -4,9 +4,15 @@ import type { MessageKey } from '../../../i18n';
 export type ChartProblem =
   | { kind: 'empty' }
   | { kind: 'no_axis' }
+  | { kind: 'no_value' }
   | { kind: 'missing_column'; column: string }
   | { kind: 'pie_multiple_values' }
-  | { kind: 'kpi_columns' };
+  | { kind: 'kpi_columns' }
+  | { kind: 'kpi_series_columns' }
+  | { kind: 'progress_goal' }
+  | { kind: 'gauge_range' }
+  | { kind: 'combo_kinds' }
+  | { kind: 'funnel_first_zero' };
 
 export function problemMessage(problem: ChartProblem): MessageKey {
   switch (problem.kind) {
@@ -14,11 +20,23 @@ export function problemMessage(problem: ChartProblem): MessageKey {
       return 'result.empty';
     case 'no_axis':
       return 'chart.no_axis';
+    case 'no_value':
+      return 'chart.no_value';
     case 'missing_column':
       return 'chart.missing_column';
     case 'pie_multiple_values':
       return 'chart.pie_multiple_values';
     case 'kpi_columns':
       return 'kpi.columns';
+    case 'kpi_series_columns':
+      return 'chart.kpi_series_columns';
+    case 'progress_goal':
+      return 'chart.progress_goal';
+    case 'gauge_range':
+      return 'chart.gauge_range';
+    case 'combo_kinds':
+      return 'chart.combo_kinds';
+    case 'funnel_first_zero':
+      return 'chart.funnel_first_zero';
   }
 }

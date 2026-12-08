@@ -11,7 +11,8 @@ import { WORKSPACE_TREE_KEY } from '../workspace/useWorkspaceTree';
 import { editorStatus } from './editorStatus';
 import { toPreviewBody } from './previewInput';
 import { usePreview } from './usePreview';
-import { emptyWidget, toNewWidget, toWidgetBody, validateWidget, widgetToForm, type WidgetForm } from './widgetInput';
+import { holdSave } from './typeConfig';
+import { emptyWidget, setupProblem, toNewWidget, toWidgetBody, validateWidget, widgetToForm, type WidgetForm } from './widgetInput';
 
 /** POST for a new widget, PUT for a saved one. */
 function useSaveWidget(dashboard: DashboardView, widget: Widget | null, newCardTab: number | null) {
@@ -46,15 +47,18 @@ export function useCardDraft(dashboard: DashboardView, widget: Widget | null, pr
   const backTo = `/admin/dashboards/${String(dashboard.id)}${tabId === null ? '' : `?${TAB_PARAM}=${String(tabId)}`}`;
   const sqlNewerThanRun = preview.ranSql !== null && preview.ranSql !== form.sql_query;
   const invalid = validateWidget(form);
-  const status = editorStatus({
-    // Both come from the same constructors, so their keys are in the same order.
-    dirty: JSON.stringify(form) !== JSON.stringify(saved),
-    sqlNewerThanRun,
-    ran: preview.ranSql !== null,
-    lastRunFailed: preview.error !== null,
-    titleBlank: invalid.title !== undefined,
-    sqlBlank: invalid.sql_query !== undefined,
-  });
+  const status = holdSave(
+    editorStatus({
+      // Both come from the same constructors, so their keys are in the same order.
+      dirty: JSON.stringify(form) !== JSON.stringify(saved),
+      sqlNewerThanRun,
+      ran: preview.ranSql !== null,
+      lastRunFailed: preview.error !== null,
+      titleBlank: invalid.title !== undefined,
+      sqlBlank: invalid.sql_query !== undefined,
+    }),
+    setupProblem(form),
+  );
   const runOn = (project: number) => preview.run(project, toPreviewBody(form.sql_query, dashboard.filters, values));
   const run = () => runOn(form.project_id);
 
