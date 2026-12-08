@@ -137,7 +137,7 @@ pub struct Sent {
 
 /// Rows created straight through `bi-store`, for tests that need them in place.
 pub mod fixtures {
-    use bi_store::json_fields::{DashboardFilter, FilterKind, VisualConfig};
+    use bi_store::json_fields::{DashboardFilter, FilterKind, ValuesQuery, VisualConfig};
     use bi_store::models::{ChartType, Dashboard, Folder, Layout, Project, Widget};
     use bi_store::repos::dashboards::{self, DashboardInput};
     use bi_store::repos::folders;
@@ -229,6 +229,18 @@ pub mod fixtures {
             kind: FilterKind::Text,
             multiple: true,
             allowed_values: Vec::new(),
+            values_query: None,
+        }
+    }
+
+    /// A text filter whose list of values is `sql` run on project `project_id`.
+    pub fn values_filter(name: &str, project_id: i64, sql: &str) -> DashboardFilter {
+        DashboardFilter {
+            values_query: Some(ValuesQuery {
+                project_id,
+                sql: sql.to_owned(),
+            }),
+            ..text_filter(name)
         }
     }
 

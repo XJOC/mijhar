@@ -160,6 +160,7 @@ fn filter(name: &str, label: &str, kind: FilterKind) -> DashboardFilter {
         kind,
         multiple: false,
         allowed_values: vec![],
+        values_query: None,
     }
 }
 

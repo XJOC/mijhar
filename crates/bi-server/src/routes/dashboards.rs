@@ -1,5 +1,6 @@
 //! `GET /dashboards/:id`: a dashboard and its widgets, for anyone who may see
-//! its folder. The SQL of each widget is for admins only.
+//! its folder. The SQL of each widget, and of each filter's values query, is
+//! for admins only.
 
 use axum::Json;
 use axum::extract::State;
@@ -40,7 +41,7 @@ pub async fn get(
     let tabs = tabs::list(pool, id).await?;
     let widgets = widgets::list(pool, id).await?;
     Ok(Json(DashboardView {
-        dashboard: dashboard.into(),
+        dashboard: DashboardBody::new(dashboard, show_sql),
         tabs: tabs.into_iter().map(TabBody::from).collect(),
         widgets: widgets
             .into_iter()
