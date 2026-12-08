@@ -116,6 +116,8 @@ The analyst learns this in the card editor, and nowhere else. When the dashboard
 
 The variable names keep the syntax-param colour there, in LTR mono. The period popover, the dashboard, and every other screen show none of this.
 
+`editor-comp.html` does not draw this line yet. Its card belongs to a v1 dashboard, which has no period filter (`DESIGN.md`, "Not built in v1"), so its SQL uses the plain `{{start}}` and `{{end}}` filters. The line joins the editor's hint when the period filter is built.
+
 The dashboard declares one period filter:
 
 ```json
