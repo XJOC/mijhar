@@ -13,6 +13,7 @@ mod interval;
 #[cfg(feature = "live-db")]
 #[cfg(test)]
 mod live;
+mod param;
 mod scope;
 mod select;
 mod stage;
@@ -22,10 +23,11 @@ mod testing;
 
 use self::scope::Base;
 pub(crate) use self::scope::OutCol;
-use super::Context;
 use super::ast::{Query, Source};
 use super::refusal::Refusal;
 use super::source::{self, Definition};
+use super::{Context, Param};
+use crate::classify::CardVariable;
 use crate::export::Card;
 
 /// A question may be built on a question that is built on a question; past
@@ -38,6 +40,11 @@ pub(crate) struct Translated {
     /// `None` when the result's columns are not known, as for a source that
     /// is a SQL question.
     pub(crate) columns: Option<Vec<OutCol>>,
+    /// How many of the first columns are breakouts; the summaries follow.
+    pub(crate) breakouts: usize,
+    pub(crate) aggregations: usize,
+    /// The variables of the dashboard filters mapped to the question.
+    pub(crate) variables: Vec<CardVariable>,
 }
 
 /// `level` counts the questions from the top one (1) down to this one.
@@ -45,6 +52,7 @@ pub(super) fn translate_card(
     ctx: &Context<'_>,
     card: &Card,
     level: usize,
+    params: &[Param],
 ) -> Result<Translated, Refusal> {
     if level > MAX_LEVELS {
         return Err(Refusal::Cannot(
@@ -52,13 +60,16 @@ pub(super) fn translate_card(
         ));
     }
     match source::of(card)? {
-        Definition::Builder(query) => translate_query(ctx, &query, card.database_id, level),
+        Definition::Builder(query) => translate_query(ctx, &query, card.database_id, level, params),
         Definition::Sql(sql) => Ok(Translated {
             sql: sql
                 .trim()
                 .trim_end_matches([';', ' ', '\n', '\t', '\r'])
                 .to_owned(),
             columns: None,
+            breakouts: 0,
+            aggregations: 0,
+            variables: Vec::new(),
         }),
     }
 }
@@ -68,8 +79,15 @@ fn translate_query(
     query: &Query,
     database: Option<i64>,
     level: usize,
+    params: &[Param],
 ) -> Result<Translated, Refusal> {
+    if params.iter().any(|p| p.stage >= query.stages.len()) {
+        return Err(Refusal::Cannot(
+            "a filter mapped to a stage the question does not have",
+        ));
+    }
     let mut previous: Option<Translated> = None;
+    let mut variables = Vec::new();
     for (index, stage) in query.stages.iter().enumerate() {
         let base = match (&stage.source, previous.take()) {
             (Source::Table(id), None) => Base::Table {
@@ -88,9 +106,14 @@ fn translate_query(
             },
             _ => return Err(Refusal::shape("stage", "a source that fits its place")),
         };
-        previous = Some(stage::build(ctx.catalog, stage, base)?);
+        let here: Vec<&Param> = params.iter().filter(|p| p.stage == index).collect();
+        let mut built = stage::build(ctx.catalog, stage, base, &here)?;
+        variables.append(&mut built.variables);
+        previous = Some(built);
     }
-    previous.ok_or_else(|| Refusal::shape("stages", "at least one stage"))
+    let mut last = previous.ok_or_else(|| Refusal::shape("stages", "at least one stage"))?;
+    last.variables = variables;
+    Ok(last)
 }
 
 /// Another question as the stage's source: its SQL in parentheses.
@@ -106,7 +129,7 @@ fn card_base(
     if card.database_id != database {
         return Err(Refusal::Cannot("a source question from another database"));
     }
-    let inner = translate_card(ctx, card, level + 1)?;
+    let inner = translate_card(ctx, card, level + 1, &[])?;
     Ok(Base::Inline {
         sql: inner.sql,
         alias: format!("question {id}"),

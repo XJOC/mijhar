@@ -1,5 +1,6 @@
 //! The Arabic report: totals first, then the lists behind them.
 
+mod builder;
 mod field_filters;
 mod parity;
 
@@ -27,6 +28,7 @@ impl Display for Report<'_> {
         }
         self.totals(f)?;
         field_filters::section(f, self.plan)?;
+        builder::section(f, self.plan)?;
         self.new_dashboards(f)?;
         self.skipped_dashboards(f, true)?;
         self.skipped_dashboards(f, false)?;
@@ -203,6 +205,7 @@ fn card_reason(reason: &Skip) -> String {
         Skip::Rejected(code) => format!("رفضها فحص SQL برمز {code}"),
         Skip::NoDashboard => "ليست في أي لوحة".to_owned(),
         Skip::MissingCard => "اللوحة تشير إليها، وليست في ملف البطاقات".to_owned(),
+        Skip::Builder(refusal) => format!("سؤال مبني بالواجهة لا يُترجم: {refusal}"),
     }
 }
 
@@ -273,6 +276,7 @@ mod tests {
             widgets_with_field_filters: 0,
             widgets_with_field_filters_in_block: 0,
             widgets_with_field_filter_alias: 0,
+            translated: 0,
         }
     }
 

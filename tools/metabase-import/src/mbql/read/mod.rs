@@ -4,12 +4,14 @@
 mod clause;
 mod expr;
 mod filter;
+mod target;
 
 use serde_json::{Map, Value};
 
 use self::clause::Clause;
 use self::expr::{field, operand};
 use self::filter::filter;
+pub(crate) use self::target::mapping;
 use super::ast::{
     AggKind, Aggregation, Join, JoinFields, NamedExpr, Order, OrderTarget, Query, Source, Stage,
     Strategy,

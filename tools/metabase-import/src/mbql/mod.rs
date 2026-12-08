@@ -7,6 +7,7 @@
 
 mod ast;
 mod catalog;
+mod params;
 mod read;
 mod refusal;
 mod source;
@@ -15,6 +16,7 @@ mod write;
 use std::collections::HashMap;
 
 pub(crate) use self::catalog::Catalog;
+pub(crate) use self::params::{Param, ParamKind};
 pub(crate) use self::refusal::Refusal;
 pub(crate) use self::write::Translated;
 use crate::export::Card;
@@ -41,7 +43,12 @@ impl Context<'_> {
     }
 }
 
-/// The SQL of a question built in the query builder.
-pub(crate) fn translate(ctx: &Context<'_>, card: &Card) -> Result<Translated, Refusal> {
-    write::translate_card(ctx, card, 1)
+/// The SQL of a question built in the query builder, with the dashboard
+/// filters mapped to it as optional blocks.
+pub(crate) fn translate(
+    ctx: &Context<'_>,
+    card: &Card,
+    params: &[Param],
+) -> Result<Translated, Refusal> {
+    write::translate_card(ctx, card, 1, params)
 }

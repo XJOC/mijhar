@@ -123,14 +123,14 @@ impl Scope<'_> {
         Ok((quote(alias)?, name.to_owned(), known))
     }
 
-    fn on_base(&self, info: &FieldInfo) -> Result<String, Refusal> {
+    pub(super) fn on_base(&self, info: &FieldInfo) -> Result<String, Refusal> {
         match (&self.base, info.table) {
             (Base::Table { id, name }, Some(table)) if *id == table => quote(name),
             _ => Err(Refusal::Cannot("a column of another table, without a join")),
         }
     }
 
-    fn explicit_join(&self, alias: &str, info: &FieldInfo) -> Result<String, Refusal> {
+    pub(super) fn explicit_join(&self, alias: &str, info: &FieldInfo) -> Result<String, Refusal> {
         let join = self
             .joins
             .iter()
@@ -142,9 +142,8 @@ impl Scope<'_> {
         quote(alias)
     }
 
-    /// The alias of the implicit join to the table `via` points at, which
-    /// is added to the stage the first time it is needed.
-    fn implicit_join(&mut self, via: &Via, info: &FieldInfo) -> Result<String, Refusal> {
+    /// The foreign key `via` names and the column it points at.
+    pub(super) fn foreign_key(&self, via: &Via, info: &FieldInfo) -> Result<ForeignKey, Refusal> {
         let fk = self
             .catalog
             .field(via.field)
@@ -164,16 +163,29 @@ impl Scope<'_> {
             Some(alias) => self.explicit_join(alias, fk)?,
             None => self.on_base(fk)?,
         };
+        Ok(ForeignKey {
+            from: format!("{from}.{}", quote(&fk.name)?),
+            from_name: fk.name.clone(),
+            table: quote(table)?,
+            table_name: table.to_owned(),
+            key: quote(&target.name)?,
+        })
+    }
+
+    /// The alias of the implicit join to the table `via` points at, which
+    /// is added to the stage the first time it is needed.
+    fn implicit_join(&mut self, via: &Via, info: &FieldInfo) -> Result<String, Refusal> {
+        let key = self.foreign_key(via, info)?;
         let suffix = via
             .join_alias
             .as_deref()
             .map(|alias| format!(" ({alias})"))
             .unwrap_or_default();
-        let alias = quote(&format!("{table} via {}{suffix}", fk.name))?;
+        let alias = quote(&format!("{} via {}{suffix}", key.table_name, key.from_name))?;
         let join = ImplicitJoin {
-            left: format!("{from}.{}", quote(&fk.name)?),
-            right: format!("{alias}.{}", quote(&target.name)?),
-            table: quote(table)?,
+            right: format!("{alias}.{}", key.key),
+            left: key.from,
+            table: key.table,
             alias: alias.clone(),
         };
         if !self.implicit.contains(&join) {
@@ -181,4 +193,15 @@ impl Scope<'_> {
         }
         Ok(alias)
     }
+}
+
+/// A foreign key column and the table column it points at, quoted.
+pub(super) struct ForeignKey {
+    /// The key as the stage names it: `` `orders`.`customer_id` ``.
+    pub(super) from: String,
+    from_name: String,
+    pub(super) table: String,
+    table_name: String,
+    /// The column the key points at, without its table.
+    pub(super) key: String,
 }

@@ -131,6 +131,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+    use crate::mbql::Catalog;
 
     fn tag(value: Value) -> Tag {
         serde_json::from_value(value).unwrap()
@@ -176,6 +177,7 @@ mod tests {
             ]))
             .unwrap(),
             collections: HashMap::new(),
+            catalog: Catalog::default(),
         }
     }
 

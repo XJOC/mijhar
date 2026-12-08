@@ -7,6 +7,7 @@ use bi_store::models::ChartType;
 use bi_store::widget_rules::visual_config_fits;
 use serde_json::Value;
 
+use crate::builder::{self, Output};
 use crate::convert;
 use crate::export::{self, Card, VisualizationSettings};
 
@@ -53,9 +54,15 @@ fn chart_type(display: &str) -> Option<ChartType> {
     }
 }
 
-pub(crate) fn chart(card: &Card) -> Chart {
+/// `output` is what a translated question returns, which decides the axes;
+/// a SQL question has none.
+pub(crate) fn chart(card: &Card, output: Option<&Output>) -> Chart {
     let ignored = ignored(card);
-    let base = convert::visual_config(card);
+    let saved = convert::visual_config(card);
+    let base = match output {
+        Some(output) => builder::axes(saved, output),
+        None => saved,
+    };
     let Some(chart_type) = chart_type(&card.display) else {
         return Chart {
             chart_type: ChartType::Table,
@@ -202,7 +209,7 @@ mod tests {
     }
 
     fn of(display: &str, settings: Value) -> Chart {
-        chart(&card(display, settings))
+        chart(&card(display, settings), None)
     }
 
     fn strings(items: &[&str]) -> Vec<String> {

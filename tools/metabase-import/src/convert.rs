@@ -133,6 +133,7 @@ mod tests {
             field_filter_aliased: false,
             database: 2,
             target: &SHOP,
+            builder: None,
         }
     }
 
@@ -147,7 +148,7 @@ mod tests {
             &dashcard(json!({"size_x": 12, "size_y": 9})),
             &native_for(&funnel),
             1,
-            charts::chart(&funnel),
+            charts::chart(&funnel, None),
         );
         assert_eq!(input.chart_type, ChartType::Table);
         assert_eq!((input.width, input.height), (2, 3));
@@ -160,7 +161,7 @@ mod tests {
             &dashcard(json!({})),
             &native_for(&BLANK),
             2,
-            charts::chart(&BLANK),
+            charts::chart(&BLANK, None),
         );
         assert_eq!(input.project_id, Some(1));
     }

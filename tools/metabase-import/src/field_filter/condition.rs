@@ -11,7 +11,7 @@ use crate::classify::CardVariable;
 use crate::tags::Column;
 
 /// The three widgets in use; any other is skipped.
-pub(super) enum Widget {
+pub(crate) enum Widget {
     /// `date/range`: from one date to another, both days included.
     Range,
     /// `date/month-year`: the month of the date chosen.
@@ -21,7 +21,7 @@ pub(super) enum Widget {
 }
 
 /// One Field Filter ready to replace its `{{tag}}`.
-pub(super) struct Conversion<'t> {
+pub(crate) struct Conversion<'t> {
     pub(super) tag: &'t str,
     widget: Widget,
     /// `` `table`.`column` ``, or with the table's alias.
@@ -35,7 +35,7 @@ const TO: &str = "to";
 
 impl<'t> Conversion<'t> {
     /// `column` is the column as the condition writes it (`column.rs`).
-    pub(super) fn new(tag: &'t str, widget: Widget, column: String) -> Self {
+    pub(crate) fn new(tag: &'t str, widget: Widget, column: String) -> Self {
         Conversion {
             tag,
             widget,
@@ -52,7 +52,7 @@ impl<'t> Conversion<'t> {
     }
 
     /// `label` is the Metabase tag's; a date range gets one variable per end.
-    pub(super) fn variables(&self, label: String) -> Vec<CardVariable> {
+    pub(crate) fn variables(&self, label: String) -> Vec<CardVariable> {
         let variable = |name: String, kind, label_suffix| CardVariable {
             tag: self.tag.to_owned(),
             label_suffix,
@@ -80,12 +80,18 @@ impl<'t> Conversion<'t> {
     /// `TIMESTAMP` column in the session's time zone, like every other
     /// mijhar query.
     pub(super) fn condition(&self) -> String {
+        format!("(1 = 1 {})", self.blocks())
+    }
+
+    /// One optional block per part, to append to a `WHERE` that already has
+    /// a condition: a range with only one end given still filters on it.
+    pub(crate) fn blocks(&self) -> String {
         let blocks: Vec<String> = self
             .comparisons()
             .iter()
             .map(|c| format!("[[AND {c}]]"))
             .collect();
-        format!("(1 = 1 {})", blocks.join(" "))
+        blocks.join(" ")
     }
 
     /// What replaces `{{tag}}` inside a Metabase block (`[[AND {{tag}}]]`).
@@ -96,7 +102,7 @@ impl<'t> Conversion<'t> {
     }
 
     /// Each part that applies on its own when its values are given.
-    fn comparisons(&self) -> Vec<String> {
+    pub(crate) fn comparisons(&self) -> Vec<String> {
         let col = &self.column;
         match self.widget {
             Widget::Range => {

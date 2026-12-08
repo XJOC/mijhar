@@ -13,7 +13,7 @@ use crate::classify::{self, CardVariable, Skip};
 use crate::sql_scan;
 use crate::tags::{Dimension, Tag};
 
-use self::condition::{Conversion, Widget};
+pub(crate) use self::condition::{Conversion, Widget};
 
 /// Why a Field Filter was not rewritten. Rendered in Arabic by `report.rs`.
 #[derive(Debug, Clone, PartialEq, Eq)]

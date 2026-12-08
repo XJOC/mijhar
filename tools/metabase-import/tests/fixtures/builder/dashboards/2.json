@@ -1,0 +1,27 @@
+{
+ "id": 2,
+ "name": "Only builder",
+ "collection_id": 5,
+ "collection": {
+  "name": "Sales"
+ },
+ "parameters": [],
+ "dashcards": [
+  {
+   "card_id": 2,
+   "row": 0,
+   "col": 0,
+   "size_x": 12,
+   "size_y": 6,
+   "parameter_mappings": []
+  },
+  {
+   "card_id": 3,
+   "row": 6,
+   "col": 0,
+   "size_x": 12,
+   "size_y": 6,
+   "parameter_mappings": []
+  }
+ ]
+}

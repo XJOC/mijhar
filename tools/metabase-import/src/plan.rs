@@ -7,10 +7,12 @@ use bi_store::models::Layout;
 use bi_store::repos::dashboards::{DashboardInput, TabInput};
 use bi_store::repos::widgets::WidgetInput;
 
+use crate::builder;
 use crate::charts::Ignored;
 use crate::classify::{self, NativeCard, Skip, Target, Targets};
 use crate::export::{Card, DashCard, Dashboard, Export};
 use crate::filter_values::ValueNotes;
+use crate::mbql;
 use crate::text_cards::TextSkip;
 use crate::{convert, dashboard_filters};
 
@@ -102,17 +104,27 @@ pub(crate) struct Plan {
     pub(crate) widgets_with_field_filters_in_block: usize,
     /// And the ones whose Field Filter names its column by an alias.
     pub(crate) widgets_with_field_filter_alias: usize,
+    /// Cards translated from questions built in the query builder.
+    pub(crate) translated: usize,
 }
 
 pub(crate) fn plan(export: &Export, targets: &Targets, existing: &Existing) -> Plan {
     let cards: HashMap<i64, &Card> = export.cards.iter().map(|c| (c.id, c)).collect();
+    let ctx = mbql::Context::new(&export.catalog, &export.cards);
     let mut out = Plan::default();
     // Titles planned in this run count as existing, so two Metabase
     // dashboards with one title land the same way on every run.
     let mut titles = existing.titles.clone();
     for dashboard in &export.dashboards {
         let folder = folder::name(dashboard, &export.collections, &cards);
-        plan_dashboard(dashboard, folder, &cards, targets, &mut titles, &mut out);
+        plan_dashboard(
+            dashboard,
+            folder,
+            (&cards, &ctx),
+            targets,
+            &mut titles,
+            &mut out,
+        );
     }
     for planned in &out.dashboards {
         let key = (planned.target.project_id, planned.folder.clone());
@@ -139,7 +151,7 @@ pub(crate) fn plan(export: &Export, targets: &Targets, existing: &Existing) -> P
 fn plan_dashboard(
     dashboard: &Dashboard,
     folder: String,
-    cards: &HashMap<i64, &Card>,
+    (cards, ctx): (&HashMap<i64, &Card>, &mbql::Context<'_>),
     targets: &Targets,
     titles: &mut HashSet<(i64, String, String)>,
     out: &mut Plan,
@@ -155,7 +167,11 @@ fn plan_dashboard(
             out.skipped_cards.push(missing);
             continue;
         };
-        match classify::classify(card, targets) {
+        let classified = match classify::classify(card, targets) {
+            Err(Skip::GuiQuestion) => builder::classify(card, dashcard, dashboard, ctx, targets),
+            other => other,
+        };
+        match classified {
             Ok(native) => moved.push((dashcard, native)),
             Err(reason) => {
                 let skipped = skipped_card(card.id, &card.name, Some(&dashboard.name), reason);
@@ -178,6 +194,7 @@ fn plan_dashboard(
         return out.skipped_dashboards.push(skipped);
     }
     convert::sort_by_grid(dashboard, &mut moved);
+    out.translated += moved.iter().filter(|(_, n)| n.builder.is_some()).count();
     out.widgets_with_field_filters += moved.iter().filter(|(_, n)| n.field_filters > 0).count();
     out.widgets_with_field_filters_in_block += moved
         .iter()
@@ -278,6 +295,7 @@ mod tests {
             cards: serde_json::from_value(cards).unwrap(),
             dashboards: serde_json::from_value(dashboards).unwrap(),
             collections: HashMap::new(),
+            catalog: crate::mbql::Catalog::default(),
         }
     }
 

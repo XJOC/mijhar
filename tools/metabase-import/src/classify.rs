@@ -8,8 +8,10 @@ use bi_engine::template::{self, VarKind, Variable};
 use bi_engine::{EngineError, guard};
 use bi_store::json_fields::FilterKind;
 
+use crate::builder::Output;
 use crate::export::{Card, DatasetQuery};
 use crate::field_filter::{self, FieldFilterSkip};
+use crate::mbql::Refusal;
 use crate::tags::{Column, Tag};
 
 /// The mijhar project a Metabase database is mapped to with `--map`.
@@ -47,6 +49,8 @@ pub(crate) enum Skip {
     NoDashboard,
     /// A dashboard points at a card the export does not contain.
     MissingCard,
+    /// A question built in the query builder that the translator refused.
+    Builder(Refusal),
 }
 
 /// One SQL variable of a card.
@@ -65,6 +69,9 @@ pub(crate) struct CardVariable {
     /// The real column a text Field Filter compares: where a list of its
     /// values can be read from. `None` for every other variable.
     pub(crate) column: Option<Column>,
+    /// The dashboard filter a builder question's mapping gave this variable;
+    /// `None` for the variables of a SQL question, whose tags name theirs.
+    pub(crate) parameter: Option<String>,
 }
 
 impl CardVariable {
@@ -78,6 +85,7 @@ impl CardVariable {
             tag: name.to_owned(),
             label_suffix: "",
             column: None,
+            parameter: None,
         }
     }
 }
@@ -98,16 +106,16 @@ pub(crate) struct NativeCard<'a> {
     /// The Metabase database the card reads, which `target` maps.
     pub(crate) database: i64,
     pub(crate) target: &'a Target,
+    /// Set when the SQL was translated from a question built in the query
+    /// builder; says which columns it returns.
+    pub(crate) builder: Option<Output>,
 }
 
 pub(crate) fn classify<'a>(card: &'a Card, targets: &'a Targets) -> Result<NativeCard<'a>, Skip> {
     let query = card.dataset_query.as_ref().ok_or(Skip::Unrecognized)?;
     let (sql, tags) = native(query)?;
     let rewritten = field_filter::rewrite(sql, tags)?;
-    let database = card.database_id.or(query.database);
-    let (database, target) = database
-        .and_then(|id| Some((id, targets.get(&id)?)))
-        .ok_or(Skip::UnmappedDatabase(database))?;
+    let (database, target) = mapped_database(card, targets)?;
     check_sql(&rewritten.sql, &rewritten.variables, &target.db_name)?;
     Ok(NativeCard {
         card,
@@ -118,7 +126,21 @@ pub(crate) fn classify<'a>(card: &'a Card, targets: &'a Targets) -> Result<Nativ
         field_filter_aliased: rewritten.aliased,
         database,
         target,
+        builder: None,
     })
+}
+
+/// The Metabase database the card reads and the project it maps to.
+pub(crate) fn mapped_database<'a>(
+    card: &Card,
+    targets: &'a Targets,
+) -> Result<(i64, &'a Target), Skip> {
+    let database = card
+        .database_id
+        .or(card.dataset_query.as_ref().and_then(|query| query.database));
+    database
+        .and_then(|id| Some((id, targets.get(&id)?)))
+        .ok_or(Skip::UnmappedDatabase(database))
 }
 
 fn native(query: &DatasetQuery) -> Result<(&str, &BTreeMap<String, Tag>), Skip> {
@@ -168,7 +190,7 @@ pub(crate) fn label(name: &str, tag: &Tag) -> String {
 
 /// Renders with a sample value for every variable, and two for a list, so
 /// optional blocks stay in and the guard sees the largest form of the SQL.
-fn check_sql(sql: &str, variables: &[CardVariable], db_name: &str) -> Result<(), Skip> {
+pub(crate) fn check_sql(sql: &str, variables: &[CardVariable], db_name: &str) -> Result<(), Skip> {
     let text = ["x".to_owned(), "y".to_owned()];
     let number = ["1".to_owned()];
     let date = ["2024-01-01".to_owned()];

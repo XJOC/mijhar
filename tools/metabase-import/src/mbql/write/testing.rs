@@ -2,13 +2,15 @@
 //! text a test produces goes through the engine's template and guard, so a
 //! text the engine would refuse fails the test that wrote it.
 
-use bi_engine::{guard, template};
+use bi_engine::guard;
+use bi_engine::template::{self, VarKind, Variable};
+use bi_store::json_fields::FilterKind;
 use serde_json::{Value, json};
 
 use crate::export::Card;
 use crate::mbql::catalog::Catalog;
 use crate::mbql::refusal::Refusal;
-use crate::mbql::{Context, Translated, translate};
+use crate::mbql::{Context, Param, ParamKind, Translated, translate};
 
 /// Orders (10), customers (11), order items (12), events (13). Field 8 is a foreign
 /// key to customers' id (20); order 99 has a backtick in its name.
@@ -104,16 +106,79 @@ pub(super) fn run_with(stages: Vec<Value>, others: Vec<Value>) -> Result<Transla
 }
 
 pub(super) fn translate_cards(cards: Vec<Value>, top: i64) -> Result<Translated, Refusal> {
+    translate_params(cards, top, &[])
+}
+
+pub(super) fn translate_params(
+    cards: Vec<Value>,
+    top: i64,
+    params: &[Param],
+) -> Result<Translated, Refusal> {
     let catalog = catalog();
     let cards: Vec<Card> = serde_json::from_value(Value::Array(cards)).unwrap();
     let ctx = Context::new(&catalog, &cards);
     let card = cards.iter().find(|c| c.id == top).unwrap();
-    let translated = translate(&ctx, card)?;
-    let rendered = template::render(&translated.sql, &[])
-        .unwrap_or_else(|e| panic!("the template refused:\n{}\n{e:?}", translated.sql));
-    guard::check(&rendered.sql, "shop")
-        .unwrap_or_else(|e| panic!("the guard refused:\n{}\n{e:?}", translated.sql));
+    let translated = translate(&ctx, card, params)?;
+    accepted(&translated);
     Ok(translated)
+}
+
+/// The same text with every variable filled and with every one empty: the
+/// engine's template and guard take both.
+fn accepted(translated: &Translated) {
+    for filled in [true, false] {
+        let values: Vec<Vec<String>> = translated
+            .variables
+            .iter()
+            .map(|v| match (filled, v.kind) {
+                (false, _) => Vec::new(),
+                (true, FilterKind::Date) => vec!["2024-01-01".to_owned()],
+                (true, FilterKind::Number) => vec!["1".to_owned()],
+                (true, FilterKind::Text) => vec!["x".to_owned()],
+            })
+            .collect();
+        let vars: Vec<Variable<'_>> = translated
+            .variables
+            .iter()
+            .zip(&values)
+            .map(|(v, values)| Variable {
+                name: &v.name,
+                kind: match v.kind {
+                    FilterKind::Text => VarKind::Text,
+                    FilterKind::Number => VarKind::Number,
+                    FilterKind::Date => VarKind::Date,
+                },
+                multiple: v.multiple,
+                values,
+            })
+            .collect();
+        let rendered = template::render(&translated.sql, &vars)
+            .unwrap_or_else(|e| panic!("the template refused:\n{}\n{e:?}", translated.sql));
+        guard::check(&rendered.sql, "shop")
+            .unwrap_or_else(|e| panic!("the guard refused:\n{}\n{e:?}", rendered.sql));
+    }
+}
+
+/// One builder question with dashboard filters mapped to it.
+pub(super) fn run_params(stages: Vec<Value>, params: &[Param]) -> Result<Translated, Refusal> {
+    translate_params(vec![card(TOP, stages)], TOP, params)
+}
+
+/// A filter of the given kind mapped to a column at `target`.
+pub(super) fn param(name: &str, kind: ParamKind, target: Value) -> Param {
+    Param::new(
+        &format!("id-{name}"),
+        name,
+        &format!("Label {name}"),
+        kind,
+        &target,
+    )
+    .unwrap()
+}
+
+/// `["dimension", ["field", id, {options}], {"stage-number": stage}]`.
+pub(super) fn target(id: i64, options: Value, stage: i64) -> Value {
+    json!(["dimension", ["field", id, options], {"stage-number": stage}])
 }
 
 pub(super) fn sql(stage: Value) -> String {

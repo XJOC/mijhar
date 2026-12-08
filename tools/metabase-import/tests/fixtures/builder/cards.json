@@ -1,0 +1,204 @@
+[
+ {
+  "id": 1,
+  "name": "Orders count",
+  "display": "scalar",
+  "database_id": 2,
+  "collection_id": 5,
+  "dataset_query": {
+   "type": "native",
+   "database": 2,
+   "native": {
+    "query": "SELECT COUNT(*) AS n FROM orders",
+    "template-tags": {}
+   }
+  },
+  "visualization_settings": {
+   "scalar.field": "n"
+  }
+ },
+ {
+  "id": 2,
+  "name": "Revenue by month",
+  "display": "line",
+  "database_id": 2,
+  "collection_id": 5,
+  "dataset_query": {
+   "lib/type": "mbql/query",
+   "database": 2,
+   "stages": [
+    {
+     "lib/type": "mbql.stage/mbql",
+     "source-table": 10,
+     "aggregation": [
+      [
+       "sum",
+       {
+        "lib/uuid": "a1"
+       },
+       [
+        "field",
+        {
+         "lib/uuid": "u",
+         "base-type": "type/Decimal"
+        },
+        2
+       ]
+      ]
+     ],
+     "breakout": [
+      [
+       "field",
+       {
+        "lib/uuid": "u",
+        "base-type": "type/DateTimeWithLocalTZ",
+        "effective-type": "type/DateTimeWithLocalTZ",
+        "temporal-unit": "month"
+       },
+       4
+      ]
+     ]
+    }
+   ]
+  },
+  "visualization_settings": {
+   "graph.dimensions": [
+    "created_at"
+   ],
+   "graph.metrics": [
+    "sum"
+   ]
+  }
+ },
+ {
+  "id": 3,
+  "name": "Orders by region",
+  "display": "bar",
+  "database_id": 2,
+  "collection_id": 5,
+  "dataset_query": {
+   "lib/type": "mbql/query",
+   "database": 2,
+   "stages": [
+    {
+     "lib/type": "mbql.stage/mbql",
+     "source-table": 10,
+     "aggregation": [
+      [
+       "count",
+       {
+        "lib/uuid": "a2"
+       }
+      ]
+     ],
+     "breakout": [
+      [
+       "field",
+       {
+        "lib/uuid": "u",
+        "base-type": "type/Text",
+        "source-field": 8
+       },
+       22
+      ]
+     ]
+    }
+   ]
+  },
+  "visualization_settings": {
+   "graph.dimensions": [
+    "REGION"
+   ],
+   "graph.metrics": [
+    "count"
+   ]
+  }
+ },
+ {
+  "id": 4,
+  "name": "Uses a metric",
+  "display": "bar",
+  "database_id": 2,
+  "collection_id": 5,
+  "dataset_query": {
+   "lib/type": "mbql/query",
+   "database": 2,
+   "stages": [
+    {
+     "lib/type": "mbql.stage/mbql",
+     "source-table": 10,
+     "aggregation": [
+      [
+       "metric",
+       {
+        "lib/uuid": "a3"
+       },
+       9
+      ]
+     ]
+    }
+   ]
+  },
+  "visualization_settings": {}
+ },
+ {
+  "id": 5,
+  "name": "All the rows",
+  "display": "table",
+  "database_id": 2,
+  "collection_id": 5,
+  "dataset_query": {
+   "lib/type": "mbql/query",
+   "database": 2,
+   "stages": [
+    {
+     "lib/type": "mbql.stage/mbql",
+     "source-table": 10,
+     "filters": [
+      [
+       "is-null",
+       {
+        "lib/uuid": "f"
+       },
+       [
+        "field",
+        {
+         "lib/uuid": "u",
+         "base-type": "type/Text"
+        },
+        3
+       ]
+      ]
+     ]
+    }
+   ]
+  },
+  "visualization_settings": {}
+ },
+ {
+  "id": 7,
+  "name": "Filtered by a number",
+  "display": "scalar",
+  "database_id": 2,
+  "collection_id": 5,
+  "dataset_query": {
+   "lib/type": "mbql/query",
+   "database": 2,
+   "stages": [
+    {
+     "lib/type": "mbql.stage/mbql",
+     "source-table": 10,
+     "aggregation": [
+      [
+       "count",
+       {
+        "lib/uuid": "a4"
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  "visualization_settings": {}
+ }
+]

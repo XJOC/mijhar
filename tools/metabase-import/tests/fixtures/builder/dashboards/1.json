@@ -1,0 +1,150 @@
+{
+ "id": 1,
+ "name": "Sales",
+ "collection_id": 5,
+ "collection": {
+  "name": "Sales"
+ },
+ "parameters": [
+  {
+   "id": "p1",
+   "name": "Date",
+   "slug": "date_range",
+   "type": "date/range"
+  },
+  {
+   "id": "p2",
+   "name": "Region",
+   "slug": "region",
+   "type": "string/="
+  },
+  {
+   "id": "p3",
+   "name": "Total",
+   "slug": "total",
+   "type": "number/="
+  }
+ ],
+ "dashcards": [
+  {
+   "card_id": 1,
+   "row": 0,
+   "col": 0,
+   "size_x": 12,
+   "size_y": 6,
+   "parameter_mappings": []
+  },
+  {
+   "card_id": 2,
+   "row": 6,
+   "col": 0,
+   "size_x": 12,
+   "size_y": 6,
+   "parameter_mappings": [
+    {
+     "parameter_id": "p1",
+     "card_id": 2,
+     "target": [
+      "dimension",
+      [
+       "field",
+       4,
+       {
+        "base-type": "type/DateTimeWithLocalTZ"
+       }
+      ],
+      {
+       "stage-number": 0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "card_id": 3,
+   "row": 12,
+   "col": 0,
+   "size_x": 12,
+   "size_y": 6,
+   "parameter_mappings": [
+    {
+     "parameter_id": "p1",
+     "card_id": 3,
+     "target": [
+      "dimension",
+      [
+       "field",
+       4,
+       {
+        "base-type": "type/DateTimeWithLocalTZ"
+       }
+      ],
+      {
+       "stage-number": 0
+      }
+     ]
+    },
+    {
+     "parameter_id": "p2",
+     "card_id": 3,
+     "target": [
+      "dimension",
+      [
+       "field",
+       22,
+       {
+        "base-type": "type/Text",
+        "source-field": 8
+       }
+      ],
+      {
+       "stage-number": 0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "card_id": 4,
+   "row": 18,
+   "col": 0,
+   "size_x": 12,
+   "size_y": 6,
+   "parameter_mappings": []
+  },
+  {
+   "card_id": 5,
+   "row": 24,
+   "col": 0,
+   "size_x": 12,
+   "size_y": 6,
+   "parameter_mappings": []
+  },
+  {
+   "card_id": 7,
+   "row": 30,
+   "col": 0,
+   "size_x": 12,
+   "size_y": 6,
+   "parameter_mappings": [
+    {
+     "parameter_id": "p3",
+     "card_id": 7,
+     "target": [
+      "dimension",
+      [
+       "field",
+       2,
+       {
+        "base-type": "type/Decimal"
+       }
+      ],
+      {
+       "stage-number": 0
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

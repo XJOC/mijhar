@@ -36,11 +36,15 @@ pub(crate) fn filters(dashboard: &Dashboard, cards: &[(&DashCard, NativeCard<'_>
     for (dashcard, native) in cards {
         let project_id = native.target.project_id;
         for variable in &native.variables {
-            let parameter = dashcard
-                .parameter_mappings
-                .iter()
-                .filter(|m| m.tag() == Some(variable.tag.as_str()))
-                .find_map(|m| dashboard.parameters.iter().find(|p| p.id == m.parameter_id));
+            let parameter = match &variable.parameter {
+                // A builder question's mapping already named its filter.
+                Some(id) => dashboard.parameters.iter().find(|p| &p.id == id),
+                None => dashcard
+                    .parameter_mappings
+                    .iter()
+                    .filter(|m| m.tag() == Some(variable.tag.as_str()))
+                    .find_map(|m| dashboard.parameters.iter().find(|p| p.id == m.parameter_id)),
+            };
             if let Some(at) = out.filters.iter().position(|f| f.name == variable.name) {
                 let existing = &out.filters[at];
                 let clash =
@@ -136,6 +140,7 @@ mod tests {
             field_filter_aliased: false,
             database: 2,
             target: &SHOP,
+            builder: None,
         }
     }
 

@@ -10,6 +10,7 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Deserializer};
 use serde_json::Value;
 
+use crate::mbql::Catalog;
 use crate::tags::{self, Tag};
 
 /// A real export is a few megabytes; anything near this is not one.
@@ -147,6 +148,11 @@ pub(crate) struct Parameter {
     pub(crate) id: String,
     /// Optional in Metabase's own schema; the UI always sets it.
     pub(crate) name: Option<String>,
+    /// `date/range`, `string/=` and so on: what the filter's widget takes.
+    #[serde(rename = "type")]
+    pub(crate) kind: Option<String>,
+    /// The filter's name as a link writes it, such as `date_range`.
+    pub(crate) slug: Option<String>,
     /// A value the owner chose; any non-null one is reported, never moved.
     #[serde(default)]
     pub(crate) default: Value,
@@ -223,6 +229,8 @@ pub(crate) struct Export {
     /// Collection id to name, from `collections.json`. Empty for an export
     /// made before the script saved that file.
     pub(crate) collections: HashMap<i64, String>,
+    /// The columns and tables the builder questions name.
+    pub(crate) catalog: Catalog,
 }
 
 impl Mapping {
@@ -264,6 +272,7 @@ pub(crate) fn read(dir: &Path) -> Result<Export, ExportError> {
         cards,
         dashboards,
         collections,
+        catalog: Catalog::read(dir)?,
     };
     tags::attach(&dir.join("fields.json"), &mut export)?;
     Ok(export)

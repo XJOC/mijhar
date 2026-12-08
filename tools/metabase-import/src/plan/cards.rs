@@ -32,7 +32,7 @@ pub(super) fn build(
     let mut placed = Vec::new();
     for (dashcard, native) in moved {
         let card = native.card;
-        let chart = charts::chart(card);
+        let chart = charts::chart(card, native.builder.as_ref());
         let shown = |display: &str| (card.name.clone(), display.to_owned());
         match chart.change {
             Some(Change::Table) => out.retyped.push(shown(&card.display)),

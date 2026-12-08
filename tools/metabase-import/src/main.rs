@@ -1,6 +1,7 @@
 //! Moves Metabase SQL dashboards into mijhar. Reads an export folder and the
 //! mijhar SQLite file; never connects to Metabase or MySQL.
 
+mod builder;
 mod charts;
 mod classify;
 mod convert;
@@ -8,8 +9,6 @@ mod dashboard_filters;
 mod export;
 mod field_filter;
 mod filter_values;
-// Not used by the import until the translator is wired in.
-#[allow(dead_code)]
 mod mbql;
 mod plan;
 mod report;

@@ -7,9 +7,16 @@ use super::select::{self, Column};
 use super::summary;
 use crate::mbql::ast::{Join, OrderTarget, Stage, Strategy};
 use crate::mbql::catalog::Catalog;
+use crate::mbql::params::Param;
 use crate::mbql::refusal::Refusal;
 
-pub(super) fn build(catalog: &Catalog, stage: &Stage, base: Base) -> Result<Translated, Refusal> {
+/// `params` are the dashboard filters mapped to this stage.
+pub(super) fn build(
+    catalog: &Catalog,
+    stage: &Stage,
+    base: Base,
+    params: &[&Param],
+) -> Result<Translated, Refusal> {
     let from = from_clause(&base)?;
     let mut scope = Scope {
         catalog,
@@ -31,12 +38,26 @@ pub(super) fn build(catalog: &Catalog, stage: &Stage, base: Base) -> Result<Tran
     for filter in &stage.filters {
         wheres.push(scope.filter(filter)?);
     }
+    let mut blocks = Vec::with_capacity(params.len());
+    let mut variables = Vec::new();
+    for param in params {
+        let (text, vars) = scope.param_blocks(param)?;
+        blocks.push(text);
+        variables.extend(vars);
+    }
     let orders = order_by(&mut scope, stage, &groups, &summaries)?;
     let mut lines = vec![select_line(&columns)?, from];
     lines.extend(joins);
     lines.extend(scope.implicit.iter().map(implicit_line));
-    if !wheres.is_empty() {
-        lines.push(format!("WHERE {}", wheres.join(" AND ")));
+    if !wheres.is_empty() || !blocks.is_empty() {
+        // A block starts with `AND`, so it needs a condition before it.
+        let first = if wheres.is_empty() {
+            "1 = 1".to_owned()
+        } else {
+            wheres.join(" AND ")
+        };
+        let optional: String = blocks.iter().map(|b| format!(" {b}")).collect();
+        lines.push(format!("WHERE {first}{optional}"));
     }
     if !groups.is_empty() {
         lines.push(format!("GROUP BY {}", groups.join(", ")));
@@ -50,6 +71,9 @@ pub(super) fn build(catalog: &Catalog, stage: &Stage, base: Base) -> Result<Tran
     Ok(Translated {
         sql: lines.join("\n"),
         columns: Some(columns.into_iter().map(|c| c.out).collect::<Vec<OutCol>>()),
+        breakouts: stage.breakouts.len(),
+        aggregations: stage.aggregations.len(),
+        variables,
     })
 }
 
