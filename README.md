@@ -142,15 +142,13 @@ Percentages in the card above count finished items, not the size of each item. W
 
 ## Quick start
 
-Version 1.0.0 is built from source (Rust, Node.js 22 and `just`) or with Docker:
+Once a release is published, one command starts Mijhar (it needs a settings file and a data volume):
 
 ```sh
-git clone https://github.com/XJOC/mijhar.git
-cd mijhar
-just release        # builds target/release/mijhar
+docker run -d --name mijhar -p 127.0.0.1:8080:8080 -v mijhar-data:/var/lib/mijhar --env-file mijhar.env ghcr.io/xjoc/mijhar:latest
 ```
 
-Then follow the [install guide](docs/deploy/install.md) for the settings file, the first admin and HTTPS. To move from Metabase, see [docs/deploy/metabase.md](docs/deploy/metabase.md). Both guides are in Arabic for now.
+The [install guide](docs/deploy/install.md) covers the settings file, the Linux binary with systemd, building from source, the first admin and HTTPS. To move from Metabase, see [docs/deploy/metabase.md](docs/deploy/metabase.md) (in Arabic for now).
 
 <details>
 <summary><b>For developers</b></summary>

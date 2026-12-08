@@ -10,6 +10,7 @@ import {
   formatCell,
   formatFixed,
   formatNumber,
+  groupSeparator,
   formatShare,
   formatPercent,
   isDecimalText,
@@ -240,4 +241,10 @@ test('a share is an unsigned percentage with one decimal', () => {
   expect(formatShare(1)).toBe('100.0%');
   expect(formatShare(0.04004)).toBe('4.0%');
   expect(formatShare(1.077)).toBe('107.7%');
+});
+
+test('the thousands separator of text numbers follows the locale', () => {
+  expect(groupSeparator('en-US')).toBe(',');
+  expect(groupSeparator('de-u-nu-latn')).toBe('.');
+  expect(groupSeparator('fr-u-nu-latn')).toMatch(/^\s$/u);
 });

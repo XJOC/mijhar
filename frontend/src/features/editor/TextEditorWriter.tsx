@@ -2,7 +2,7 @@ import { useId, useLayoutEffect, useRef } from 'react';
 
 import { Icon, type IconName } from '../../components/icons';
 import { hasUnsafeLink } from '../dashboards/textFormat';
-import { t, type MessageKey } from '../../i18n';
+import { NUMBER_LOCALE, t, type MessageKey } from '../../i18n';
 import { applyFormat, type FormatAction } from './formatActions';
 import { limitOf, normalizeHeading, usedLength, type TextForm } from './textCardInput';
 
@@ -29,7 +29,7 @@ function Count({ form }: { form: TextForm }) {
   const limit = limitOf(form.kind);
   return (
     <span dir="ltr" className={`font-mono text-mono-small whitespace-nowrap ${used > limit ? 'text-down' : 'text-muted'}`}>
-      {used.toLocaleString('en-US')} / {limit.toLocaleString('en-US')}
+      {used.toLocaleString(NUMBER_LOCALE)} / {limit.toLocaleString(NUMBER_LOCALE)}
     </span>
   );
 }

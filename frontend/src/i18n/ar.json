@@ -17,6 +17,7 @@
   "workspace.close_menu": "إغلاق القائمة",
   "workspace.switch_project": "تبديل المشروع",
   "workspace.account": "حسابك",
+  "language.label": "اللغة",
   "workspace.credit": "بواسطة مجهر",
   "workspace.breadcrumbs": "المسار",
   "workspace.home": "الصفحة الرئيسية",
@@ -692,5 +693,8 @@
   "editor.fit.table": "4 أعمدة",
   "editor.reader": "لقارئ الشاشة",
   "editor.reader_hint": "يُكتب من نتيجة الاستعلام تلقائياً.",
-  "editor.reader_none": "لا نص بعد، الإعداد لا يطابق النتيجة."
+  "editor.reader_none": "لا نص بعد، الإعداد لا يطابق النتيجة.",
+  "list.comma": "،",
+  "text_editor.format_sample": "نص",
+  "text_editor.format_sample_url": "الرابط"
 }

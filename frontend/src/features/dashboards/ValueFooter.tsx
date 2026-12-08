@@ -25,7 +25,7 @@ export function ValueFooter({ list, matches, fetchedAt, children }: ValueFooterP
         {countPhrase(list.options.length, list.truncated)}
         {fetchedAt !== null && (
           <>
-            {'، '}
+            {t('list.comma')}{' '}
             {t('valuelist.fetched')}{' '}
             <time dateTime={new Date(fetchedAt).toISOString()} dir="ltr" className="font-mono text-mono-small">
               {formatRunTime(fetchedAt)}

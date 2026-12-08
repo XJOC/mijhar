@@ -37,9 +37,9 @@ function RunMeta({ preview, stale }: { preview: Preview; stale: boolean }) {
       <time dateTime={new Date(shown.at).toISOString()} dir="ltr" className="font-mono text-mono-small text-ink-2">
         {formatRunTime(shown.at)}
       </time>
-      {'، '}
+      {t('list.comma')}{' '}
       {plural('table.rows', rows, formatNumber(rows))}
-      {stale && `، ${t('editor.before_edit')}`}
+      {stale && `${t('list.comma')} ${t('editor.before_edit')}`}
     </span>
   );
 }

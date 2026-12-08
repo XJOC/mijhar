@@ -1,10 +1,11 @@
 import type { Widget } from '../../api/types';
 import { plural, t, type MessageKey } from '../../i18n';
+import { joinList } from '../../i18n/list';
 import { cardOf } from '../dashboards/cardKind';
 import { firstLineOf } from '../dashboards/textFormat';
 import { CHART_TYPE_LABEL } from './chartTypes';
 
-/** The word for a card's kind in a list: a chart type, or "نص" or "عنوان". */
+/** The word for a card's kind in a list: a chart type, or "text" or "heading". */
 export function cardTypeLabel(widget: Widget): MessageKey {
   const card = cardOf(widget);
   if (card.kind === 'query') {
@@ -30,11 +31,11 @@ const WIDTH_WORDS: Record<number, MessageKey> = {
   4: 'card_size.width_4',
 };
 
-/** "عمودان وصف واحد": the card's size in words. A heading spans the board and is one row. */
+/** "2 columns and 1 row": the card's size in words. A heading spans the board and is one row. */
 export function cardSizeWords(widget: Widget): string {
   if (widget.chart_type === 'heading') {
     return t('card_size.width_4');
   }
   const width = t(WIDTH_WORDS[widget.width] ?? 'card_size.width_2');
-  return `${width} و${plural('table.rows', widget.height, String(widget.height))}`;
+  return joinList([width, plural('table.rows', widget.height, String(widget.height))]);
 }

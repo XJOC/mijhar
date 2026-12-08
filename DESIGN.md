@@ -635,6 +635,7 @@ Only the card editor and the dashboard editor's filter source show it. The SQL b
 
 ### Navigation
 - **Top bar:** 48px tall on the ground with a seam bottom rule. It carries the brand mark (a magnifier with an accent pupil) and the wordmark, the project switcher (a 22px monogram tile in an accent wash), a centred search trigger (a panel field showing a ⌘K hint), "جديد", and the avatar.
+- **Language switcher:** inside the avatar's menu, between the account lines and sign out, one 32px row per language in the menu-item shape. Each name is written in its own language and script ("العربية", "English") with its own `lang` and `dir`, so it can be found whatever language is current; the current one carries a check at inline-end. Choosing one saves it in the browser and reloads the page: `lang` and `dir` on `<html>` follow it, and every surface mirrors through logical properties alone. Numbers stay Latin digits in every language. Chart pie names stay on the inline-start side of the ring in both directions (owner decision).
 - **Tree:** a 32px item height and 4px radius, with ink-2 text that turns ink on hover over the raised panel. The current section takes the raised panel, ink text, weight 500, and an accent-text icon. The current dashboard inside a folder takes the accent wash. Folder counts are mono small at inline-end. A group label such as "المجلدات" is 13px muted. The tree's foot carries the "بواسطة مجهر" credit in 13px muted, pushed to the bottom of the column.
 
 ### Sample-data tag

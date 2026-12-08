@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
 
 import type { DashboardView, Widget } from '../../api/types';
-import { plural, t } from '../../i18n';
+import { t } from '../../i18n';
+import { joinList, sizeWords } from '../../i18n/list';
 import { boardClass, orderWidgets, rowSpanClass, spanClass } from '../dashboards/grid';
 import { boardSegments, tabWidgets } from '../dashboards/tabs';
 import { HeadingCard, TextCard } from '../dashboards/TextCards';
@@ -69,11 +70,12 @@ function WhereLine({ form, tabName, beside, overflows }: { form: TextForm; tabNa
   if (form.width >= 4) {
     neighbours = t('editor.full_width');
   } else if (beside.length > 0) {
-    neighbours = `${t('editor.beside')} ${beside.map(cardListTitle).join(' و')}`;
+    neighbours = `${t('editor.beside')} ${joinList(beside.map(cardListTitle))}`;
   }
   return (
     <span className={overflows ? 'text-warn' : ''}>
-      {place} {t('editor.width_of').replace('{count}', String(form.width))} و{plural('table.rows', form.height, String(form.height))}،{' '}
+      {place} {sizeWords(form.width, form.height)}
+      {t('list.comma')}{' '}
       <span className="max-phone:hidden">{neighbours}.</span>
       <span className="hidden max-phone:inline">{t('text_editor.phone_text')}</span>
       {overflows && <span className="max-phone:hidden"> {t('text_editor.overflow')}</span>}
