@@ -8,12 +8,13 @@ use axum::http::StatusCode;
 use bi_store::StoreError;
 use bi_store::json_fields::VisualConfig;
 use bi_store::models::{ChartType, Widget};
-use bi_store::repos::projects;
 use bi_store::repos::widgets::{self, WidgetInput};
+use bi_store::repos::{projects, tabs};
 use serde::{Deserialize, Serialize};
 
 use crate::auth::AdminUser;
 use crate::error::AppError;
+use crate::routes::admin::tabs as tabs_route;
 use crate::routes::input::{JsonBody, PathParams, not_blank, require};
 use crate::state::AppState;
 
@@ -26,11 +27,16 @@ const HEIGHTS: std::ops::RangeInclusive<i64> = 1..=3;
 pub struct WidgetBody {
     id: i64,
     dashboard_id: i64,
+    /// `null` on a dashboard without tabs.
+    tab_id: Option<i64>,
     title: String,
     chart_type: ChartType,
     /// Admins only. The field is left out, not `null`, for everyone else.
     #[serde(skip_serializing_if = "Option::is_none")]
     sql_query: Option<String>,
+    /// The text of a text or heading card, for everyone who opens the
+    /// dashboard; `null` for every other type.
+    body: Option<String>,
     visual_config: VisualConfig,
     position: i64,
     width: i64,
@@ -45,9 +51,11 @@ impl WidgetBody {
         Self {
             id: widget.id,
             dashboard_id: widget.dashboard_id,
+            tab_id: widget.tab_id,
             title: widget.title,
             chart_type: widget.chart_type,
             sql_query: show_sql.then_some(widget.sql_query),
+            body: widget.body,
             visual_config: widget.visual_config,
             position: widget.position,
             width: widget.width,
@@ -70,6 +78,10 @@ pub struct NewWidget {
     height: i64,
     #[serde(default)]
     project_id: Option<i64>,
+    #[serde(default)]
+    tab_id: Option<i64>,
+    #[serde(default)]
+    body: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -85,6 +97,11 @@ pub struct WidgetUpdate {
     /// Missing or `null` means the dashboard's project.
     #[serde(default)]
     project_id: Option<i64>,
+    /// Missing or `null` means no tab, which only a dashboard without tabs allows.
+    #[serde(default)]
+    tab_id: Option<i64>,
+    #[serde(default)]
+    body: Option<String>,
 }
 
 impl WidgetUpdate {
@@ -105,8 +122,8 @@ impl WidgetUpdate {
             width: self.width,
             height: self.height,
             project_id: self.project_id,
-            tab_id: None,
-            body: None,
+            tab_id: self.tab_id,
+            body: self.body,
         })
     }
 }
@@ -119,11 +136,15 @@ fn money_is_valid(columns: &[String]) -> bool {
         .all(|name| not_blank(name) && seen.insert(name.as_str()))
 }
 
-/// A project that does not exist is a bad value in the body, not a missing
-/// entity: the store alone would answer it as `not_found`, like a missing
-/// dashboard or widget.
-async fn checked(state: &AppState, fields: WidgetUpdate) -> Result<WidgetInput, AppError> {
-    let input = fields.validate()?;
+/// What a widget names must exist and fit: a project that does not exist is
+/// a bad value in the body, not a missing entity (the store alone would
+/// answer `not_found`, like a missing dashboard or widget), and its tab is
+/// one of its dashboard's tabs when the dashboard has tabs.
+async fn references_fit(
+    state: &AppState,
+    dashboard_id: i64,
+    input: &WidgetInput,
+) -> Result<(), AppError> {
     if let Some(project_id) = input.project_id {
         match projects::get(&state.pool, project_id).await {
             Ok(_) => {}
@@ -131,7 +152,9 @@ async fn checked(state: &AppState, fields: WidgetUpdate) -> Result<WidgetInput, 
             Err(other) => return Err(other.into()),
         }
     }
-    Ok(input)
+    tabs::check_card_tab(&state.pool, dashboard_id, input.tab_id)
+        .await
+        .map_err(tabs_route::refused)
 }
 
 /// The saved widget as the routes answer it, with the project it reads from.
@@ -154,8 +177,11 @@ pub async fn create(
         width: body.width,
         height: body.height,
         project_id: body.project_id,
+        tab_id: body.tab_id,
+        body: body.body,
     };
-    let input = checked(&state, fields).await?;
+    let input = fields.validate()?;
+    references_fit(&state, body.dashboard_id, &input).await?;
     let widget = widgets::create(&state.pool, body.dashboard_id, &input).await?;
     Ok((StatusCode::CREATED, saved(&state, widget.id).await?))
 }
@@ -166,7 +192,9 @@ pub async fn update(
     PathParams(id): PathParams<i64>,
     JsonBody(body): JsonBody<WidgetUpdate>,
 ) -> Result<Json<WidgetBody>, AppError> {
-    let input = checked(&state, body).await?;
+    let input = body.validate()?;
+    let dashboard_id = widgets::get(&state.pool, id).await?.widget.dashboard_id;
+    references_fit(&state, dashboard_id, &input).await?;
     let widget = widgets::update(&state.pool, id, &input).await?;
     state.cache.forget_widget(id);
     saved(&state, widget.id).await
@@ -218,6 +246,8 @@ mod tests {
         let mut expected = body(dashboard.id);
         expected["id"] = json!(id);
         expected["project_id"] = json!(project.id);
+        expected["tab_id"] = Value::Null;
+        expected["body"] = Value::Null;
         assert_eq!(sent.body, expected);
 
         let mut update = body(dashboard.id);
