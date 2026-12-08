@@ -1,164 +1,173 @@
 <div align="center">
 
-<img src="docs/assets/logo.svg" width="110" alt="شعار مِجهَر" />
+<img src="docs/assets/logo.svg" width="110" alt="Mijhar logo" />
 
-# مِجهَر
+# Mijhar
 
-**بديل خفيف ومفتوح المصدر لـMetabase**
+**A lightweight, open-source alternative to Metabase**
 
-لوحات SQL للقراءة فقط ومستعرض جداول لقواعد MySQL وMariaDB، في ملف تنفيذي واحد.
+Read-only SQL dashboards and a table explorer for MySQL and MariaDB, in one binary under 50 MB of memory.
 
-[![الإصدار](https://img.shields.io/github/v/release/XJOC/mijhar?style=flat-square&color=4cb5d5&label=الإصدار)](https://github.com/XJOC/mijhar/releases)
-[![الرخصة](https://img.shields.io/badge/الرخصة-MIT-4cb5d5?style=flat-square)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/XJOC/mijhar?style=flat-square&color=4cb5d5)](https://github.com/XJOC/mijhar/releases)
+[![License](https://img.shields.io/badge/license-MIT-4cb5d5?style=flat-square)](LICENSE)
 ![Rust](https://img.shields.io/badge/Rust-000000?style=flat-square&logo=rust&logoColor=white)
 ![React](https://img.shields.io/badge/React-20232a?style=flat-square&logo=react&logoColor=61dafb)
 ![MySQL](https://img.shields.io/badge/MySQL-4479a1?style=flat-square&logo=mysql&logoColor=white)
 ![MariaDB](https://img.shields.io/badge/MariaDB-003545?style=flat-square&logo=mariadb&logoColor=white)
 
-[English](README.en.md) · [التثبيت](docs/deploy/install.md) · [النقل من Metabase](docs/deploy/metabase.md) · [الإصدارات](https://github.com/XJOC/mijhar/releases)
+[العربية](README.ar.md) · [Install guide](docs/deploy/install.md) · [Moving from Metabase](docs/deploy/metabase.md) · [Releases](https://github.com/XJOC/mijhar/releases)
 
 <br />
 
+<a href="#roadmap"><img src="docs/assets/progress-en.svg" width="720" alt="Progress: version 1 100%, Metabase feature parity 38%, databases 33%, one-command install and languages 0%, rest of version 2 0%" /></a>
+
+<br /><br />
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/dashboard-dark.png" />
-  <img src="docs/assets/dashboard-light.png" width="900" alt="لوحة في مِجهَر فيها مؤشرات ورسم خطي وأعمدة" />
+  <img src="docs/assets/dashboard-light.png" width="900" alt="A Mijhar dashboard with number cards, a line chart and bars" />
 </picture>
 
 </div>
 
-## لماذا مِجهَر
+## Why Mijhar
 
 <table>
 <tr>
 <td width="50%" valign="top">
 
-### ⚡ خفيف
-ملف تنفيذي واحد يقدّم الواجهة والـAPI، وبياناته ملف SQLite واحد. الذاكرة أقل من 50 MB بعد الحمل.
+### ⚡ Small
+One executable serves the interface and the API. Its own data is one SQLite file. Memory stays under 50 MB after load.
 
 </td>
 <td width="50%" valign="top">
 
-### 🔒 قراءة فقط
-مستخدم قراءة لكل مشروع، وجلسة للقراءة فقط، وفحص لكل استعلام قبل تنفيذه. لا يكتب في قواعدك أبداً.
+### 🔒 Read-only by construction
+A read-only database user per project, a read-only session, and a parser that rejects anything but one `SELECT`. It never writes to your databases.
 
 </td>
 </tr>
 <tr>
 <td valign="top">
 
-### 🔁 استعلامات Metabase تعمل كما هي
-صيغة `{{متغير}}` و`[[كتلة اختيارية]]` نفسها، وأداة تنقل الأسئلة واللوحات والفلاتر.
+### 🔁 Your Metabase SQL still works
+The same `{{variable}}` and `[[optional block]]` syntax, and an import tool that moves your questions, dashboards and filters.
 
 </td>
 <td valign="top">
 
-### 🧭 عربي أولاً
-الواجهة من اليمين إلى اليسار من أول سطر، بأرقام وتواريخ عربية ورمز الريال.
+### 🧭 Right-to-left first
+Built for Arabic from the first line, with Arabic numerals, dates and the riyal sign. English is on the way.
 
 </td>
 </tr>
 <tr>
 <td valign="top">
 
-### 🛡️ حدود لكل استعلام
-عدد الصفوف، والحجم، والمهلة، وعدد الاستعلامات المتزامنة. لوحة واحدة لا توقف الخادم.
+### 🛡️ Hard limits on every query
+Row limit, byte limit, timeout and a cap on concurrent queries, so one dashboard cannot take the server down.
 
 </td>
 <td valign="top">
 
-### 🏠 على خادمك
-كل جهة تشغّل نسختها. لا خدمة سحابية ولا بيانات تخرج من عندك.
+### 🏠 Self-hosted
+Each organization runs its own copy on its own server. No hosted service, and no data leaves your network.
 
 </td>
 </tr>
 </table>
 
-## ماذا فيه
+## What is in 1.0.0
 
-- لوحات من بطاقات SQL: مؤشر، وخطي، وأعمدة، ومساحة، ودائري، وجدول.
-- فلاتر اللوحة محفوظة في الرابط، فتُشارَك اللوحة مفلترة.
-- لوحة واحدة تجمع بطاقات من أكثر من قاعدة.
-- مستعرض جداول: فرز، وبحث في عمود، وقفز عبر العلاقات، وتصدير CSV يفتحه Excel.
-- دخول بـGoogle أو أي مزوّد OpenID Connect، ونوعان من المستخدمين (مدير ومشاهد) بصلاحيات لكل مشروع ومجلد.
-- وضع داكن وفاتح، وواجهة تعمل على الجوال.
+- Dashboards built from SQL cards: number, line, bar, area, pie and table.
+- Dashboard filters kept in the link, so a filtered dashboard can be shared.
+- One dashboard can hold cards from several databases.
+- Table explorer: sort, search in a column, jump across foreign keys, export CSV that opens correctly in Excel.
+- Sign-in with Google or any OpenID Connect provider. Admins and viewers, with permissions per project and per folder.
+- Dark and light themes, and a layout that works on phones.
 
 <div align="center">
-<img src="docs/assets/mobile-dark.png" width="260" alt="اللوحة على الجوال بالوضع الداكن" />
+<img src="docs/assets/mobile-dark.png" width="260" alt="A dashboard on a phone, dark theme" />
 &nbsp;&nbsp;
-<img src="docs/assets/mobile-light.png" width="260" alt="اللوحة على الجوال بالوضع الفاتح" />
+<img src="docs/assets/mobile-light.png" width="260" alt="A dashboard on a phone, light theme" />
 </div>
 
-## أين وصلنا
+## Roadmap
 
-| الهدف | التقدم | |
-| --- | --- | --- |
-| الإصدار الأول | `██████████` 100% | منشور: [v1.0.0](https://github.com/XJOC/mijhar/releases/tag/v1.0.0) |
-| مطابقة ميزات Metabase | `████░░░░░░` 38% | 3 من 8 |
-| تثبيت بأمر واحد واللغات | `░░░░░░░░░░` 0% | 0 من 6 |
-| بقية الإصدار الثاني | `░░░░░░░░░░` 0% | 0 من 8، وتصاميمها جاهزة |
-| قواعد البيانات | `███░░░░░░░` 33% | MySQL وMariaDB، ثم PostgreSQL وSQLite |
-
-النسبة تعدّ البنود المكتملة، لا حجم العمل في كل بند. ما اكتمل بعد الإصدار الأول موجود في الكود ويصل للمستخدمين مع الإصدار الثاني.
+Percentages in the card above count finished items, not the size of each item. Work finished after 1.0.0 is in the code and ships with version 2.
 
 <details>
-<summary><b>مطابقة Metabase بنداً بنداً</b></summary>
+<summary><b>Metabase parity, item by item</b> (3 of 8)</summary>
 
 <br />
 
-- [x] تبويبات اللوحة، وبطاقات النص والعناوين
-- [x] خمسة أنواع رسم جديدة: أعمدة أفقية، ومركّب، وقمع، وعدّاد، وشريط تقدم، والرقم مع المقارنة
-- [x] قائمة قيم الفلتر من القاعدة
-- [ ] نقل الأسئلة المبنية بالواجهة، ومنشئ أسئلة بلا SQL (يُبنى الآن)
-- [ ] النقر على الرسم يفلتر اللوحة أو يفتح التفاصيل
-- [ ] تنبيه حين يتجاوز رقم حداً
-- [ ] تصدير Excel وPDF، ورابط مشاركة عام للوحة
-- [ ] أنواع نادرة: Sankey، والشلال، والخريطة، والجدول المحوري
+- [x] Dashboard tabs, text and heading cards
+- [x] Five more chart types (horizontal bar, combo, funnel, gauge, progress) and a number with comparison
+- [x] Filter value lists read from the database
+- [ ] Import of questions built without SQL, and a question builder (in progress)
+- [ ] Click a chart to filter the dashboard or open the detail rows
+- [ ] Alerts when a number crosses a limit
+- [ ] Excel and PDF export, and a public share link for a dashboard
+- [ ] Rare types: Sankey, waterfall, map, pivot table
 
 </details>
 
 <details>
-<summary><b>بقية الإصدار الثاني</b></summary>
+<summary><b>Rest of version 2</b></summary>
 
 <br />
 
-- [ ] تثبيت بأمر واحد: صورة Docker وملف تنفيذي جاهز مع كل إصدار
-- [ ] إعداد أول مرة من المتصفح، ودخول بكلمة مرور
-- [ ] إضافة قاعدة المشروع من الشاشة
-- [ ] الواجهة بالإنجليزية، ولغات يضيفها المجتمع
-- [ ] سحب البطاقات وتغيير حجمها على اللوحة
-- [ ] هوية المؤسسة: الاسم والشعار واللون
-- [ ] التقارير المجدولة، وسجل الاستعلامات
-- [ ] بحث ⌘K، وزر "جديد"، وفلتر فترة جاهز
+- [ ] One-command install: a Docker image and a ready binary with every release
+- [ ] First-run setup in the browser, and password sign-in
+- [ ] Add a project database from the admin screen
+- [ ] English interface, and languages added by the community
+- [ ] Drag and resize cards on the dashboard
+- [ ] Organization identity: name, logo and colour
+- [ ] Scheduled reports and a query log
+- [ ] ⌘K search, a "New" button and a ready date-range filter
 
 </details>
 
-## البدء السريع
+<details>
+<summary><b>What Mijhar does not do</b></summary>
+
+<br />
+
+- It never writes to your databases.
+- No row-level security and no multi-tenancy.
+- No hosted service: you run it yourself.
+
+</details>
+
+## Quick start
+
+Version 1.0.0 is built from source (Rust, Node.js 22 and `just`) or with Docker:
 
 ```sh
 git clone https://github.com/XJOC/mijhar.git
 cd mijhar
-just release        # يبني target/release/mijhar
+just release        # builds target/release/mijhar
 ```
 
-ثم اتبع [دليل التثبيت](docs/deploy/install.md) لملف الإعدادات وأول مدير وHTTPS. وللنقل من Metabase: [docs/deploy/metabase.md](docs/deploy/metabase.md).
+Then follow the [install guide](docs/deploy/install.md) for the settings file, the first admin and HTTPS. To move from Metabase, see [docs/deploy/metabase.md](docs/deploy/metabase.md). Both guides are in Arabic for now.
 
 <details>
-<summary><b>للمطورين</b></summary>
+<summary><b>For developers</b></summary>
 
 <br />
 
 ```sh
-just check        # بوابة الجودة كاملة
-just test-db      # اختبارات المحرك على MySQL وMariaDB حقيقيين (يلزم Docker)
-just dev-server   # الخادم
-just dev-web      # الواجهة
-just mem          # فحص الذاكرة
+just check        # full quality gate
+just test-db      # engine tests against real MySQL and MariaDB (needs Docker)
+just dev-server   # the server
+just dev-web      # the interface
+just mem          # memory check
 ```
 
-الخطة في [PROJECT_PLAN.md](PROJECT_PLAN.md)، وقواعد الكتابة في [AGENTS.md](AGENTS.md)، وتقدّم البناء في [docs/progress.md](docs/progress.md).
+The plan is in [PROJECT_PLAN.md](PROJECT_PLAN.md), the coding rules in [AGENTS.md](AGENTS.md), and build progress in [docs/progress.md](docs/progress.md). These are in Arabic.
 
 </details>
 
-## الرخصة
+## License
 
 [MIT](LICENSE)
