@@ -14,7 +14,7 @@ use crate::mbql::{Context, Param, ParamKind, Translated, translate};
 
 /// Orders (10), customers (11), order items (12), events (13). Field 8 is a foreign
 /// key to customers' id (20); order 99 has a backtick in its name.
-const FIELDS: [(i64, &str, &str, i64, Option<i64>); 19] = [
+const FIELDS: [(i64, &str, &str, i64, Option<i64>); 23] = [
     (1, "id", "type/Integer", 10, None),
     (2, "total", "type/Decimal", 10, None),
     (3, "status", "type/Text", 10, None),
@@ -33,6 +33,10 @@ const FIELDS: [(i64, &str, &str, i64, Option<i64>); 19] = [
     (32, "sku", "type/Text", 12, None),
     (33, "ref_id", "type/Integer", 12, Some(998)),
     (40, "happened_at", "type/DateTime", 13, None),
+    (50, "doc", "type/JSON", 14, None),
+    (51, "doc \u{2192} a", "type/Text", 14, None),
+    (52, "doc \u{2192} b \u{2192} c", "type/Text", 14, None),
+    (53, "doc \u{2192} n", "type/Integer", 14, None),
     (99, "bad`name", "type/Text", 10, None),
 ];
 
@@ -44,6 +48,7 @@ pub(super) fn catalog() -> Catalog {
                 10 => "orders",
                 11 => "customers",
                 13 => "events",
+                14 => "docs",
                 _ => "order items",
             };
             let mut field = json!({"id": id, "name": name, "base_type": base,
@@ -56,7 +61,8 @@ pub(super) fn catalog() -> Catalog {
         .collect();
     let tables = json!([
         {"id": 10, "name": "orders"}, {"id": 11, "name": "customers"},
-        {"id": 12, "name": "order items"}, {"id": 13, "name": "events"}
+        {"id": 12, "name": "order items"}, {"id": 13, "name": "events"},
+        {"id": 14, "name": "docs"}, {"id": 15, "name": "old__mbarchiv__1"}
     ]);
     Catalog::from_json(Value::Array(fields), tables)
 }
