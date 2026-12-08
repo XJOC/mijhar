@@ -745,7 +745,8 @@ const typeIcon = { kpi: 'kpi', line: 'line', bars: 'bars', table: 'table', citie
 const sizeWords = (w, h) => `${w === 4 ? 'بعرض اللوحة' : w === 1 ? 'عمود واحد' : w === 2 ? 'عمودان' : '3 أعمدة'} و${h === 1 ? 'صف واحد' : h === 2 ? 'صفان' : '3 صفوف'}`;
 const cardsWord = (n) => n === 0 ? 'لا بطاقات فيه' : n === 1 ? 'فيه بطاقة واحدة' : n === 2 ? 'فيه بطاقتان' : n <= 10 ? `فيه ${n} بطاقات` : `فيه ${n} بطاقة`;
 function renderEditor() {
-  const t = curTab(), admin = true;
+  const t = curTab();
+  const old = $('renameIn'); if (old) old.onblur = null;
   const strip = tabs.length > 1 ? `<div class="etabs" id="etabs"><div class="tabs" id="etabList" role="tablist" aria-label="تبويبات اللوحة">${tabs.map((x, i) => {
       const on = x.id === t.id;
       const name = ED.renaming === x.id ? `<input class="rename" id="renameIn" value="${esc(x.name)}" aria-label="اسم التبويب" maxlength="60">` : `<span class="ename" title="${esc(x.name)}">${esc(x.name)}</span>`;
@@ -809,14 +810,16 @@ function wireEditor() {
     const inp = $('renameIn');
     if (inp) {
       inp.focus(); inp.select();
-      const commit = () => {
+      const commit = (leaving) => {
         const v = inp.value.trim(), x = tabs.find((t) => t.id === ED.renaming);
-        if (!v) { setStatus('اكتب اسماً للتبويب، فالتبويب لا يبقى بلا اسم.', 'bad'); renderEditor(); return; }
-        if (tabs.some((t) => t.id !== x.id && t.name === v)) { setStatus(`في اللوحة تبويب آخر باسم «${v}». اختر اسماً غيره.`, 'bad'); renderEditor(); return; }
+        // leaving the field with an invalid name keeps the old name, so focus is never trapped
+        const fail = (msg) => { if (leaving) { ED.renaming = null; msg += ` بقي الاسم «${x.name}».`; } setStatus(msg, 'bad'); renderEditor(); };
+        if (!v) { fail('اكتب اسماً للتبويب، فالتبويب لا يبقى بلا اسم.'); return; }
+        if (tabs.some((t) => t.id !== x.id && t.name === v)) { fail(`في اللوحة تبويب آخر باسم «${v}». اختر اسماً غيره.`); return; }
         const changed = x.name !== v; x.name = v; ED.renaming = null; setStatus(changed ? 'حُفظ اسم التبويب.' : '', 'ok'); renderEditor();
       };
-      inp.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); commit(); } if (e.key === 'Escape') { ED.renaming = null; setStatus(''); renderEditor(); } };
-      inp.onblur = () => { if (ED.renaming) commit(); };
+      inp.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); commit(false); } if (e.key === 'Escape') { ED.renaming = null; setStatus(''); renderEditor(); } };
+      inp.onblur = () => { if (ED.renaming) commit(true); };
     }
     let drag = null;
     list.ondragstart = (e) => { const el = e.target.closest('.etab'); if (!el) return; drag = +el.dataset.id; el.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; };
