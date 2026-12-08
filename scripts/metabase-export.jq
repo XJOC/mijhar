@@ -34,7 +34,7 @@ def edit($key; f):
 # Filters are in use. default stays out: it holds a value someone typed.
 def template_tags:
   if type == "object" then
-    map_values(keep(["type", "display-name", "widget-type", "dimension", "required"]))
+    map_values(keep(["type", "display-name", "widget-type", "dimension", "required", "alias"]))
   else error("expected template-tags to be an object, got \(type)") end;
 
 def dataset_query:

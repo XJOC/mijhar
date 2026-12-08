@@ -209,7 +209,8 @@ async fn a_dry_run_writes_nothing_and_reports_everything() {
          تصدير قديم بلا widget-type. أعد التصدير بالسكربت الحالي",
         "* بطاقة رقم 13 «Orders by region» في لوحة «Orders»: يستعمل Field Filter لا يُحوَّل: \
          أداة الإدخال category",
-        "* بطاقات جديدة حُوِّل فيها Field Filter: 3\n  * منها داخل [[ ]]: 1",
+        "* بطاقات جديدة حُوِّل فيها Field Filter: 3\n  * منها داخل [[ ]]: 1\n  \
+         * منها باسم مستعار للجدول: 1",
         "* بطاقات لم تُنقل بسبب Field Filter: 2",
         "  * تصدير قديم بلا widget-type: 1",
         "  * أداة الإدخال category: 1",
@@ -459,6 +460,9 @@ async fn apply_rewrites_field_filters_into_sql_the_engine_accepts() {
             .sql_query
             .ends_with("]]) -- {{created}} comes from the dashboard")
     );
+    // The question reads the table as `o`, so MySQL knows no `orders` there.
+    let aliased = "FROM orders o WHERE (1 = 1 [[AND `o`.`created_at` >= {{created_from}}]]";
+    assert!(widget_list[1].sql_query.contains(aliased));
     let month = "WHERE 1=1 [[AND (`order items`.`shipped_on` >= DATE_FORMAT({{month}}, '%Y-%m-01')";
     assert!(widget_list[2].sql_query.contains(month));
     assert!(widget_list[2].sql_query.ends_with("INTERVAL 1 MONTH)]]"));

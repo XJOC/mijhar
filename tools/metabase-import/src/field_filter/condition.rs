@@ -7,9 +7,7 @@
 
 use bi_store::json_fields::FilterKind;
 
-use super::FieldFilterSkip;
 use crate::classify::CardVariable;
-use crate::tags::Column;
 
 /// The three widgets in use; any other is skipped.
 pub(super) enum Widget {
@@ -25,7 +23,7 @@ pub(super) enum Widget {
 pub(super) struct Conversion<'t> {
     pub(super) tag: &'t str,
     widget: Widget,
-    /// `` `table`.`column` ``
+    /// `` `table`.`column` ``, or with the table's alias.
     column: String,
 }
 
@@ -33,21 +31,13 @@ const FROM: &str = "from";
 const TO: &str = "to";
 
 impl<'t> Conversion<'t> {
-    /// Names the column by its real table, as Metabase does.
-    pub(super) fn new(
-        tag: &'t str,
-        widget: Widget,
-        column: &Column,
-    ) -> Result<Self, FieldFilterSkip> {
-        if column.table.contains('`') || column.name.contains('`') {
-            return Err(FieldFilterSkip::Backtick);
-        }
-        let column = format!("`{}`.`{}`", column.table, column.name);
-        Ok(Conversion {
+    /// `column` is the column as the condition writes it (`column.rs`).
+    pub(super) fn new(tag: &'t str, widget: Widget, column: String) -> Self {
+        Conversion {
             tag,
             widget,
             column,
-        })
+        }
     }
 
     /// `label` is the Metabase tag's; a date range gets one variable per end.
@@ -160,15 +150,8 @@ pub(super) mod tests {
         (rendered.sql, rendered.binds)
     }
 
-    fn column(table: &str, name: &str) -> Column {
-        Column {
-            table: table.to_owned(),
-            name: name.to_owned(),
-        }
-    }
-
     fn created(widget: Widget) -> Conversion<'static> {
-        Conversion::new("created", widget, &column("orders", "created_at")).unwrap()
+        Conversion::new("created", widget, "`orders`.`created_at`".to_owned())
     }
 
     /// The condition in a query, with its variables.
@@ -254,7 +237,7 @@ pub(super) mod tests {
 
     #[test]
     fn a_text_match_becomes_a_list() {
-        let status = Conversion::new("status", Widget::Text, &column("orders", "status")).unwrap();
+        let status = Conversion::new("status", Widget::Text, "`orders`.`status`".to_owned());
         assert_eq!(
             status.condition(),
             "(1 = 1 [[AND `orders`.`status` IN ({{status}})]])"
@@ -321,8 +304,8 @@ pub(super) mod tests {
 
     #[test]
     fn a_table_name_with_a_space_is_quoted() {
-        let spaced = column("order items", "created at");
-        let range = Conversion::new("created", Widget::Range, &spaced).unwrap();
+        let spaced = "`order items`.`created at`".to_owned();
+        let range = Conversion::new("created", Widget::Range, spaced);
         assert!(
             range
                 .condition()
@@ -331,13 +314,5 @@ pub(super) mod tests {
         let sql = format!("SELECT 1 FROM `order items` WHERE {}", range.condition());
         let variables = range.variables("Created".to_owned());
         run(&sql, &variables, &[("created_from", &["2024-01-01"])]);
-    }
-
-    #[test]
-    fn a_backtick_in_a_name_is_refused() {
-        for (table, name) in [("ord`ers", "created_at"), ("orders", "created`at")] {
-            let result = Conversion::new("created", Widget::Range, &column(table, name));
-            assert!(matches!(result, Err(FieldFilterSkip::Backtick)));
-        }
     }
 }
