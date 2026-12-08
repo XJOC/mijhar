@@ -20,7 +20,10 @@ export function WidgetBody({ widget, result, stamp }: WidgetBodyProps) {
       return <KpiCard result={result} money={widget.visual_config.money} />;
     case 'table':
       return <DataTable result={result} money={widget.visual_config.money} variant="card" />;
-    default:
+    case 'line':
+    case 'bar':
+    case 'area':
+    case 'pie':
       return (
         <ResultChart
           result={result}
@@ -31,5 +34,7 @@ export function WidgetBody({ widget, result, stamp }: WidgetBodyProps) {
           stamp={stamp}
         />
       );
+    default:
+      return null;
   }
 }
