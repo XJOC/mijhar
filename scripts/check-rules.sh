@@ -238,6 +238,54 @@ i18n_report() {
   done
 }
 
+# Files that may hold Arabic letters in code, each with its reason. A shown
+# string belongs in the translation files, so an entry is for text that is
+# data about Arabic itself, or a debt another track pays off.
+arabic_allowed() {
+  case $1 in
+    # Data about Arabic, not words shown to a person.
+    frontend/src/features/dashboards/valueSearch.ts) return 0 ;;  # letter folding table for searching values
+    frontend/src/features/dashboards/filters.ts) return 0 ;;      # "،" also separates typed filter values
+    frontend/src/features/workspace/initial.ts) return 0 ;;       # the article "ال" is skipped for a monogram
+    # Still shown in every language; moving them needs files outside the track that added this rule.
+    frontend/src/features/editor/TextEditorSettings.tsx) return 0 ;;   # sample words in the formatting help
+    frontend/src/features/editor/cardLabels.ts) return 0 ;;            # "و" between a card's width and rows
+    frontend/src/features/editor/WidgetRow.tsx) return 0 ;;            # "،" before the card size
+    frontend/src/features/editor/PreviewCard.tsx) return 0 ;;          # "،" before the stale note
+    frontend/src/features/editor/QueryPanel.tsx) return 0 ;;           # "،" in the status line
+    frontend/src/features/editor/ValuesQueryEditor.tsx) return 0 ;;    # "،" in the status line
+  esac
+  return 1
+}
+
+# Arabic letters in the code of a screen show in every language. Comments and
+# tests may hold Arabic, and so may i18n/ (the translation files and their
+# tests).
+check_arabic_in_code() {
+  pattern=$(printf '[\330-\333][\200-\277]')
+  tracked_files 'frontend/src/*.ts' 'frontend/src/*.tsx' | while IFS= read -r f; do
+    case $f in */i18n/* | *.test.ts | *.test.tsx) continue ;; esac
+    if arabic_allowed "$f"; then continue; fi
+    awk '
+      { line = $0; out = ""
+        while (line != "") {
+          if (in_block) {
+            i = index(line, "*/")
+            if (i == 0) { line = ""; break }
+            line = substr(line, i + 2); in_block = 0; continue
+          }
+          b = index(line, "/*"); l = match(line, /(^|[ \t;{(,])\/\//)
+          if (l > 0) { l += (substr(line, l, 1) == "/" ? 0 : 1) }
+          if (b > 0 && (l == 0 || b < l)) { out = out substr(line, 1, b - 1); line = substr(line, b + 2); in_block = 1; continue }
+          if (l > 0) { out = out substr(line, 1, l - 1); line = ""; continue }
+          out = out line; line = ""
+        }
+        print FNR "\t" out
+      }' "$f" | LC_ALL=C grep -E "$pattern" | LC_ALL=C awk -F '\t' -v f="$f" '
+      { printf "%s:%s: arabic-in-code: Arabic text in code; put it in ar.json and read it with t()\n", f, $1 }'
+  done
+}
+
 # Grep prints "file:line:text"; keep the location and name the rule.
 grep_tracked() {
   rule=$1 message=$2 pattern=$3
@@ -278,6 +326,7 @@ run_checks() {
     check_secret_files
     check_error_codes
     check_i18n_keys
+    check_arabic_in_code
   )
   if [ -n "$out" ]; then
     printf '%s\n' "$out"
@@ -290,7 +339,7 @@ run_checks() {
 # A repository that passes every rule, including the cases each rule allows.
 make_fixture() {
   d=$1
-  mkdir -p "$d/scripts" "$d/frontend/src/i18n" "$d/crates/app/src" "$d/crates/app/examples" "$d/crates/bi-engine/src" \
+  mkdir -p "$d/scripts" "$d/frontend/src/i18n" "$d/frontend/src/features/dashboards" "$d/crates/app/src" "$d/crates/app/examples" "$d/crates/bi-engine/src" \
     "$d/docs" "$d/${CLI_OUTPUT_FILE%/*}"
   git init -q "$d"
   printf '[workspace.dependencies]\nserde = "1"\n' >"$d/Cargo.toml"
@@ -309,6 +358,10 @@ make_fixture() {
   printf 'fn main() {\n    println!("report");\n}\n' >"$d/crates/app/examples/report.rs"
   printf 'pub fn done() {\n    println!("admin created");\n}\n' >"$d/$CLI_OUTPUT_FILE"
   printf '// eslint-disable-next-line no-console -- dev server output\nconsole.log(1);\n' >"$d/frontend/src/main.ts"
+  printf '// تعليق بالعربية\n/* وكتلة\n   بالعربية */\nconst a = 1; // سطر\n' >"$d/frontend/src/comment.ts"
+  printf 'const sample = "نص";\n' >"$d/frontend/src/i18n/words.ts"
+  printf 'const sample = "نص";\n' >"$d/frontend/src/words.test.ts"
+  printf 'const letters = { أ: 1 };\n' >"$d/frontend/src/features/dashboards/valueSearch.ts"
   printf 'KEY=\n' >"$d/.env.example"
   printf 'ملاحظات بالعربية مع English\n' >"$d/docs/notes.md"
 }
@@ -319,7 +372,8 @@ SELF_TEST_CASES="rust-file-size:rust-file-size approved-deps-cargo:approved-deps
   allow-reason-eslint:allow-reason engine-memory-fetch:engine-memory engine-memory-value:engine-memory
   print-macro:print-macro bidi-chars:bidi-chars secret-file-env:secret-file secret-file-key:secret-file
   error-codes:error-codes error-codes-en:error-codes|i18n-keys i18n-missing-en:i18n-keys i18n-missing-ar:i18n-keys
-  i18n-plural-en:i18n-keys i18n-plural-ar:i18n-keys i18n-extra-language:i18n-keys"
+  i18n-plural-en:i18n-keys i18n-plural-ar:i18n-keys i18n-extra-language:i18n-keys
+  arabic-string:arabic-in-code arabic-jsx:arabic-in-code arabic-after-comment:arabic-in-code"
 
 break_rule() {
   d=$1
@@ -342,6 +396,9 @@ break_rule() {
     i18n-missing-ar) printf '{\n  "errors.not_found": "x",\n  "extra": "y"\n}\n' >"$d/$EN_MESSAGES" ;;
     i18n-plural-en) printf '{\n  "errors.not_found": "x",\n  "rows.one": "a",\n  "rows.few": "a",\n  "rows.other": "b"\n}\n' >"$d/$EN_MESSAGES" ;;
     i18n-plural-ar) printf '{\n  "errors.not_found": "x",\n  "rows.one": "a",\n  "rows.other": "b"\n}\n' >"$d/$AR_MESSAGES" ;;
+    arabic-string) printf 'const label = "نص";\n' >"$d/frontend/src/label.ts" ;;
+    arabic-jsx) printf 'export const A = () => <b>نص</b>;\n' >"$d/frontend/src/A.tsx" ;;
+    arabic-after-comment) printf '/* x */ const label = "نص"; // y\n' >"$d/frontend/src/label.ts" ;;
     i18n-extra-language) printf '{\n  "only_here": "y"\n}\n' >"$d/$I18N_DIR/fr.json" ;;
   esac
 }
