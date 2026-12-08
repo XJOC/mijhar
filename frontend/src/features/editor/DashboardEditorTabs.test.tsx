@@ -1,0 +1,125 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { MemoryRouter, Route, Routes } from 'react-router';
+import { expect, test } from 'vitest';
+
+import type { DashboardView, Tab, Widget, WorkspaceTree } from '../../api/types';
+import { t } from '../../i18n';
+import { dashboardQueryKey } from '../dashboards/useDashboard';
+import { WORKSPACE_TREE_KEY } from '../workspace/useWorkspaceTree';
+import { DashboardEditorPage } from './DashboardEditorPage';
+
+const OVERVIEW: Tab = { id: 11, name: 'نظرة عامة', position: 0 };
+const CITIES: Tab = { id: 12, name: 'المدن', position: 1 };
+
+function card(id: number, tab: Tab | null, kind: Widget['chart_type'], extra: Partial<Widget> = {}): Widget {
+  const text = kind === 'text' || kind === 'heading';
+  return {
+    id,
+    dashboard_id: 3,
+    tab_id: tab?.id ?? null,
+    title: text ? '' : `Card ${String(id)}`,
+    chart_type: kind,
+    sql_query: text ? '' : 'SELECT 1',
+    body: text ? 'نص' : null,
+    visual_config: { x: null, y: [], money: [] },
+    position: id,
+    width: 2,
+    height: 1,
+    project_id: 1,
+    ...extra,
+  };
+}
+
+const tree: WorkspaceTree = {
+  projects: [{ id: 1, name: 'Shop', slug: 'shop', can_browse_tables: true, folders: [{ id: 1, name: 'Main', dashboards: [{ id: 3, title: 'Sales' }] }] }],
+};
+
+function dashboard(tabs: Tab[], widgets: Widget[]): DashboardView {
+  return { id: 3, folder_id: 1, title: 'Sales', description: '', layout: 'seamed', filters: [], tabs, widgets };
+}
+
+function render(view: DashboardView, search = ''): string {
+  const client = new QueryClient();
+  client.setQueryData(dashboardQueryKey(3), view);
+  client.setQueryData(WORKSPACE_TREE_KEY, tree);
+  return renderToStaticMarkup(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[`/admin/dashboards/3${search}`]}>
+        <Routes>
+          <Route path="/admin/dashboards/:id" element={<DashboardEditorPage />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+const tabbed = dashboard(
+  [OVERVIEW, CITIES],
+  [
+    card(1, OVERVIEW, 'kpi', { title: 'الإيرادات' }),
+    card(2, OVERVIEW, 'text', { body: '### كيف تُحسب\nتفاصيل', width: 3, height: 2 }),
+    card(3, CITIES, 'heading', { body: 'المدن', width: 4 }),
+    card(4, CITIES, 'table', { title: 'أداء المدن' }),
+  ],
+);
+
+function text(html: string): string {
+  return html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+}
+
+test('a dashboard with tabs lists the tabs and the cards of the open one only', () => {
+  const html = render(tabbed, '?tab=11');
+  expect(text(html)).toContain(t('tabs.section_title'));
+  expect(html.match(/role="tab"/g)).toHaveLength(2);
+  expect(text(html)).toContain('الإيرادات');
+  expect(text(html)).toContain('كيف تُحسب');
+  expect(text(html)).not.toContain('أداء المدن');
+  expect(text(html)).toContain(t('tabs.cards_of').replace('{name}', 'نظرة عامة'));
+});
+
+test('the address names the tab the editor opens on, as the board does', () => {
+  const html = render(tabbed, '?tab=12');
+  expect(text(html)).toContain('أداء المدن');
+  expect(text(html)).not.toContain('الإيرادات');
+});
+
+test('names a text card by its first line and a heading by its text, with their kind in words and the heading with no size', () => {
+  const overview = text(render(tabbed, '?tab=11'));
+  expect(overview).toContain(`${t('widgets.type_text')}، ${t('card_size.width_3')} و${'صفان'}`);
+  const cities = text(render(tabbed, '?tab=12'));
+  expect(cities).toContain(t('widgets.type_heading'));
+  expect(cities).not.toContain(`${t('widgets.type_heading')}،`);
+});
+
+test('every card has the select that moves it to another tab, naming the card', () => {
+  const html = render(tabbed, '?tab=11');
+  expect(html).toContain(`aria-label="${t('tabs.card_move_label').replace('{card}', 'الإيرادات')}"`);
+  expect(html).toContain(`aria-label="${t('tabs.card_move_label').replace('{card}', 'كيف تُحسب')}"`);
+  expect(html.match(/<option value="12"/g)).toHaveLength(2);
+});
+
+test('a tab has a menu button naming it, and the strip can add a tab', () => {
+  const html = render(tabbed);
+  expect(html).toContain(`aria-label="${t('tabs.more').replace('{name}', 'المدن')}"`);
+  expect(html).toContain(`aria-label="${t('tabs.add')}"`);
+});
+
+test('the add menu offers a query card, a text and a heading for the open tab', () => {
+  const html = render(tabbed, '?tab=12');
+  expect(text(html)).toContain(t('tabs.add_card_to_tab'));
+});
+
+test('a dashboard without tabs says so and offers to split, with the list titled by what it holds', () => {
+  const html = render(dashboard([], [card(1, null, 'kpi', { title: 'الإيرادات' })]));
+  expect(text(html)).toContain(t('tabs.untabbed'));
+  expect(text(html)).toContain(t('tabs.split'));
+  expect(html).not.toContain('role="tablist"');
+  expect(html).not.toContain(`aria-label="${t('tabs.card_move_label').replace('{card}', 'الإيرادات')}"`);
+  expect(text(html)).toContain(t('widgets.add'));
+});
+
+test('an empty tab says where the cards come from', () => {
+  const html = render(dashboard([OVERVIEW, CITIES], [card(1, OVERVIEW, 'kpi')]), '?tab=12');
+  expect(text(html)).toContain(t('tabs.empty_list').replace('{name}', 'المدن'));
+});

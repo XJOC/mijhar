@@ -14,6 +14,7 @@ const PATHS = {
   text: 'M4 6h16M4 10h16M4 14h10M4 18h13',
   heading: 'M6 4v8M14 4v8M6 8h8M4 16h16M4 20h11',
   inlineHeading: 'M6 5v14M15 5v14M6 12h9M18.5 11.5l1.8-1.2V19',
+  link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
   bold: 'M7 5h6a3.5 3.5 0 0 1 0 7H7zM7 12h7a3.5 3.5 0 0 1 0 7H7z',
   italic: 'M11 5h7M6 19h7M14.5 5l-5 14',
   bulletList: 'M10 6h10M10 12h10M10 18h10M4.5 6h.01M4.5 12h.01M4.5 18h.01',

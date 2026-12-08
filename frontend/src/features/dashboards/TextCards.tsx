@@ -1,18 +1,21 @@
+import type { Ref } from 'react';
 import { Link } from 'react-router';
 
-import type { Layout } from '../../api/types';
+import type { Layout, Widget } from '../../api/types';
 import { Icon } from '../../components/icons';
 import { t } from '../../i18n';
-import type { TextWidget } from './cardKind';
 import { rowSpanClass, spanClass } from './grid';
 import { RichText } from './RichText';
 import { cellFrame } from './WidgetCard';
 
 interface TextCardProps {
-  widget: TextWidget;
+  /** What the cell draws; the editor's preview passes its unsaved card. */
+  widget: Pick<Widget, 'width' | 'height' | 'body' | 'chart_type'>;
   layout: Layout;
   /** Set for admins: the text editor's address. */
   editTo: string | undefined;
+  /** The cell itself, for the editor to see whether the text outgrew it. */
+  ref?: Ref<HTMLElement>;
 }
 
 // Hover and focus show the one action, as the query cards' tools do; touch screens show it always.
@@ -20,9 +23,10 @@ const EDIT_ACTION =
   'absolute end-2.5 top-2.5 grid size-6.5 place-items-center rounded-sm bg-inherit text-muted no-underline opacity-0 transition-opacity duration-150 ease-standard hover:bg-panel-2 hover:text-ink focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100 max-phone:hidden';
 
 /** A note on the board: a cell with no title, tools, or query, whose text came with the dashboard. */
-export function TextCard({ widget, layout, editTo }: TextCardProps) {
+export function TextCard({ widget, layout, editTo, ref }: TextCardProps) {
   return (
     <section
+      ref={ref}
       aria-label={t('text_card.label')}
       className={`group relative min-h-0 min-w-0 overflow-auto bg-panel px-4 pt-3.5 pb-4 transition-colors duration-150 ease-standard hover:bg-cell-hover ${cellFrame(layout)} ${spanClass(widget.width, widget.chart_type)} ${rowSpanClass(widget.height)}`}
     >

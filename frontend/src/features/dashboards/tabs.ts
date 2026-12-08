@@ -44,7 +44,7 @@ export function openTabLink(href: string, tab: Tab): string {
 }
 
 /** The cards of the open tab, in board order; every card on a dashboard without tabs. */
-export function tabWidgets(widgets: readonly Widget[], tab: Tab | null): Widget[] {
+export function tabWidgets(widgets: readonly Widget[], tab: Pick<Tab, 'id'> | null): Widget[] {
   return tab === null ? [...widgets] : widgets.filter((widget) => widget.tab_id === tab.id);
 }
 

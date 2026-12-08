@@ -1,4 +1,5 @@
 import { lazy, Suspense, type ReactNode } from 'react';
+import { useSearchParams } from 'react-router';
 
 import { Skeleton } from '../../components/Skeleton';
 
@@ -8,7 +9,9 @@ const DashboardEditorPage = lazy(() =>
   import('./DashboardEditorPage').then((module) => ({ default: module.DashboardEditorPage })),
 );
 const NewWidgetPage = lazy(() => import('./WidgetEditorPage').then((module) => ({ default: module.NewWidgetPage })));
-const EditWidgetPage = lazy(() => import('./WidgetEditorPage').then((module) => ({ default: module.EditWidgetPage })));
+// Which editor a card opens in depends on the card, so the choice is made inside this chunk.
+const EditCardPage = lazy(() => import('./EditCardPage').then((module) => ({ default: module.EditCardPage })));
+const NewTextPage = lazy(() => import('./TextEditorPage').then((module) => ({ default: module.NewTextPage })));
 
 function Loading({ children }: { children: ReactNode }) {
   return <Suspense fallback={<Skeleton lines={8} />}>{children}</Suspense>;
@@ -22,18 +25,16 @@ export function LazyDashboardEditorPage() {
   );
 }
 
+/** The new-card route opens the text editor for `?kind=text` or `?kind=heading`, and the card editor otherwise. */
 export function LazyNewWidgetPage() {
-  return (
-    <Loading>
-      <NewWidgetPage />
-    </Loading>
-  );
+  const kind = useSearchParams()[0].get('kind');
+  return <Loading>{kind === 'text' || kind === 'heading' ? <NewTextPage /> : <NewWidgetPage />}</Loading>;
 }
 
 export function LazyEditWidgetPage() {
   return (
     <Loading>
-      <EditWidgetPage />
+      <EditCardPage />
     </Loading>
   );
 }
