@@ -165,8 +165,6 @@ kbd { font: 400 11px/1.4 var(--font-mono); padding: 0 5px; border: 1px solid var
 .kpi-d .up { color: var(--up); font: 500 13px var(--font-mono); direction: ltr; }
 .state { flex: 1; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 10px; }
 .state p { font-size: calc(14px * var(--fs)); color: var(--ink-2); max-width: 46ch; }
-.state .code-line { font-size: calc(12px * var(--fs)); color: var(--muted); }
-.state .code-line span { direction: ltr; font-family: var(--font-mono); }
 .skel { display: block; border-radius: var(--r); background: var(--skel); animation: pulse 1.4s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: .55; } }
 .mini { width: 100%; border-collapse: collapse; font-size: 13px; }
@@ -477,7 +475,7 @@ function table(limit) {
 function body(w, h) {
   if (S.phase === 'new' && !S.ran) return '<div class="state"><p>اكتب استعلاماً واضغط تشغيل، فتظهر البطاقة هنا بمقاسها في اللوحة.</p></div>';
   if (S.phase === 'loading') return `<div class="state" style="align-items:stretch">${S.type === 'kpi' ? '<span class="skel" style="height:24px;width:60%"></span>' : '<span class="skel" style="height:12px;width:30%"></span><span class="skel" style="flex:1;min-height:60px"></span>'}</div>`;
-  if (S.phase === 'error') return '<div class="state"><p>تعذّر تشغيل الاستعلام، والسبب مكتوب تحت الاستعلام.</p><p class="code-line">رمز الخطأ: <span>query_failed</span></p><button class="btn" data-run>إعادة التشغيل</button></div>';
+  if (S.phase === 'error') return '<div class="state"><p>تعذّر تشغيل الاستعلام، والسبب مكتوب تحت الاستعلام.</p><button class="btn" data-run>إعادة التشغيل</button></div>';
   if (S.phase === 'empty') return '<div class="state"><p>الاستعلام لم يُرجع صفوفاً لهذه القيم. جرّب فترة أطول أو مدينة أخرى في قيم الفلاتر للمعاينة.</p></div>';
   if (S.type === 'kpi') return kpi();
   if (S.type === 'pie') return pie(w, h);
@@ -498,7 +496,7 @@ function renderBoard() {
   const stamp = S.phase === 'data' && S.ran ? `<span class="${old ? 'old' : ''}">معاينة ${S.lastRun}${old ? '، قبل آخر تعديل' : ''}</span>` : '<span></span>';
   const tools = phone()
     ? '<span class="c-tools" aria-hidden="true"><i><svg class="ic" viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/></svg></i></span>'
-    : '<span class="c-tools" aria-hidden="true"><i><svg class="ic" viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/></svg></i><i><svg class="ic" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></i><i><svg class="ic" viewBox="0 0 24 24"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 20h14"/></svg></i></span>';
+    : '<span class="c-tools" aria-hidden="true"><i><svg class="ic" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/></svg></i><i><svg class="ic" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></i><i><svg class="ic" viewBox="0 0 24 24"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 20h14"/></svg></i></span>';
   const fade = S.type === 'kpi' || S.type === 'bar' ? ' fade-tools' : '';
   let html = `<div class="cell${fade}" style="grid-column:span ${span};grid-row:span ${S.h}"><div class="c-head"><b>${title}</b>${S.type === 'kpi' ? '' : stamp}${tools}</div><div class="c-body${old ? ' stale-body' : ''}">${body(w, h)}</div>${S.type === 'kpi' ? `<div class="kpi-fresh">${stamp}</div>` : ''}</div>`;
   const nb = neighbours();
