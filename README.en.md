@@ -46,9 +46,49 @@ Self-hosted: each organization runs its own copy on its own server.
 - Dark and light themes.
 - Metabase import tool for SQL questions, dashboards and their filters.
 
-## What is being built now (version 2)
+## Where we are
 
-Dashboard tabs, text and heading cards, five more chart types, filter value lists read from the database, a question builder for people who do not write SQL, import of Metabase questions built without SQL, an English interface, ready-made Docker images and binaries, and a first-run setup in the browser.
+| Goal | Progress | |
+| --- | --- | --- |
+| Version 1 | `██████████` 100% | Released: [v1.0.0](https://github.com/XJOC/mijhar/releases/tag/v1.0.0) |
+| Metabase feature parity | `████░░░░░░` 38% | 3 of 8 |
+| One-command install and languages | `░░░░░░░░░░` 0% | 0 of 6 |
+| Rest of version 2 | `░░░░░░░░░░` 0% | 0 of 8, designs ready |
+| Databases | `███░░░░░░░` 33% | MySQL and MariaDB, then PostgreSQL and SQLite |
+
+Percentages count finished items, not the size of each item. Work finished after version 1 is in the code and ships with version 2.
+
+<details>
+<summary><b>Metabase parity, item by item</b></summary>
+
+<br />
+
+- [x] Dashboard tabs, text and heading cards
+- [x] Five more chart types (horizontal bar, combo, funnel, gauge, progress) and a number with comparison
+- [x] Filter value lists read from the database
+- [ ] Import of questions built without SQL, and a question builder (in progress)
+- [ ] Click a chart to filter the dashboard or open the detail rows
+- [ ] Alerts when a number crosses a limit
+- [ ] Excel and PDF export, and a public share link for a dashboard
+- [ ] Rare types: Sankey, waterfall, map, pivot table
+
+</details>
+
+<details>
+<summary><b>Rest of version 2</b></summary>
+
+<br />
+
+- [ ] One-command install: a Docker image and a ready binary with every release
+- [ ] First-run setup in the browser, and password sign-in
+- [ ] Add a project database from the admin screen
+- [ ] English interface, and languages added by the community
+- [ ] Drag and resize cards on the dashboard
+- [ ] Organization identity: name, logo and colour
+- [ ] Scheduled reports and a query log
+- [ ] ⌘K search, a "New" button and a ready date-range filter
+
+</details>
 
 ## What Mijhar does not do
 
