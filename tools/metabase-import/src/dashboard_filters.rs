@@ -48,7 +48,8 @@ pub(crate) fn filters(dashboard: &Dashboard, cards: &[(&DashCard, NativeCard<'_>
             let label = match parameter {
                 Some(p) => {
                     used_parameters.push(p.id.as_str());
-                    format!("{}{}", p.name, variable.label_suffix)
+                    let name = p.name.as_deref().unwrap_or(&variable.label);
+                    format!("{name}{}", variable.label_suffix)
                 }
                 None => {
                     out.unmapped.push(variable.name.clone());
@@ -68,7 +69,7 @@ pub(crate) fn filters(dashboard: &Dashboard, cards: &[(&DashCard, NativeCard<'_>
         .parameters
         .iter()
         .filter(|p| !used_parameters.contains(&p.id.as_str()))
-        .map(|p| p.name.clone())
+        .map(|p| p.name.clone().unwrap_or_else(|| p.id.clone()))
         .collect();
     out
 }
@@ -171,6 +172,22 @@ mod tests {
         );
         assert_eq!(out.dropped, ["Unused"]);
         assert!(out.unmapped.is_empty() && out.conflicts.is_empty());
+    }
+
+    #[test]
+    fn a_metabase_filter_without_a_name_takes_the_variable_label() {
+        let board =
+            dashboard(json!({"id": 1, "name": "d", "parameters": [{"id": "p1"}, {"id": "p2"}]}));
+        let mapped = dashcard(json!({"card_id": 1, "parameter_mappings": [
+            {"parameter_id": "p1", "target": ["variable", ["template-tag", "status"]]}
+        ]}));
+        let out = filters(
+            &board,
+            &[(&mapped, native(&[("status", FilterKind::Text)]))],
+        );
+        assert_eq!(out.filters[0].label, "status label");
+        assert!(out.unmapped.is_empty());
+        assert_eq!(out.dropped, ["p2"]);
     }
 
     #[test]
