@@ -449,6 +449,7 @@ td .num.muted { color: var(--muted); }
   .links .acts .ib { width: 40px; height: 40px; }
   .lrow .ib { width: 40px; height: 40px; }
   .lrow .btn.ghost { height: 40px; }
+  .pop-b > a { display: inline-flex; align-items: center; min-height: 40px; }
   .c-note .lk { position: relative; }
   .c-note .lk::after { content: ""; position: absolute; inset: -12px -8px; }
   .links tr.cf { display: block; padding: 0 14px 12px; border-bottom: 1px solid var(--grid); }
@@ -892,7 +893,7 @@ function shareHTML() {
   if (SH.mode === 'create') return head('رابط عام للوحة') + `<div class="pop-b">
     ${SH.note ? `<p class="flash" role="status">${SH.note}</p>` : ''}
     ${SH.fail ? `<div class="alert bad" role="alert"><h3>${ico('tri')}تعذّر إنشاء الرابط</h3><p>لم يُنشأ شيء، فلا رابط يعمل الآن. حاول مرة أخرى.</p></div>` : ''}
-    <div class="alert"><h3>${ico('tri')}يفتح هذا الرابط اللوحة لأي شخص يملكه</h3><p>بلا تسجيل دخول ولا صلاحيات. يرى <b>${cardsW(12)}</b>، منها <b>${N(3)} جداول تعرض صفوفاً حقيقية</b>، في ${tabsW(3)}، من مصدري بيانات: <b>${SOURCES[0]}</b> و<b>${SOURCES[1]}</b>، حتى لو لم تكن لمن يفتحه صلاحية عليهما.</p><p>البيانات حيّة: كل من يفتح الرابط يرى آخر بيانات. والرابط لا ينتهي حتى تلغيه.</p></div>
+    <div class="alert"><h3>${ico('tri')}يفتح هذا الرابط اللوحة لأي شخص يملكه</h3><p>بلا تسجيل دخول ولا صلاحيات. يرى <b>${cardsW(12)}</b> في ${tabsW(3)}، منها <b>${N(3)} جداول تعرض صفوفاً حقيقية</b>، من مصدري بيانات: <b>${SOURCES[0]}</b> و<b>${SOURCES[1]}</b>، حتى لو لم تكن لمن يفتحه صلاحية عليهما.</p><p>البيانات حيّة: كل من يفتح الرابط يرى آخر بيانات. والرابط لا ينتهي حتى تلغيه.</p></div>
     ${sees()}
     <label class="chk"><input type="checkbox" data-act="sh-check" data-f="check" ${SH.checked ? 'checked' : ''}><span>أفهم أن أي شخص يملك الرابط سيرى هذه البيانات</span></label>
     <div><div class="row-b"><button class="btn primary" data-act="sh-create" data-f="create" ${SH.checked && !SH.busy ? '' : 'disabled'}>${SH.busy ? 'جارٍ الإنشاء…' : 'إنشاء الرابط العام'}</button><button class="btn" data-act="${mine.length ? 'sh-list' : 'pop-close'}">إلغاء</button></div>
