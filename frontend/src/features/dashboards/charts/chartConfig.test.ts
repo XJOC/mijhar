@@ -2,7 +2,7 @@ import type { Scale } from 'chart.js';
 import { describe, expect, test } from 'vitest';
 
 import type { ChartData } from './chartData';
-import { chartConfig, chartRoom, fitLabel, withAlpha, xLabel, type ChartTheme } from './chartConfig';
+import { chartConfig, chartRoom, fitLabel, pieNames, withAlpha, xLabel, type ChartTheme } from './chartConfig';
 
 const theme: ChartTheme = {
   accent: '#111111',
@@ -34,21 +34,21 @@ const data: ChartData = {
 
 test('two series take the first two palette slots', () => {
   const two = { ...data, series: data.series.slice(0, 2) };
-  const config = chartConfig(two, 'bar', theme, 'ltr', noTip, rows);
+  const config = chartConfig(two, 'bar', theme, noTip, rows);
   expect(config.type).toBe('bar');
   expect(config.data.datasets.map((dataset) => dataset.backgroundColor)).toEqual(['#a1a1a1', '#a2a2a2']);
   expect(config.data.datasets[0]?.data).toEqual([1, null, 3]);
 });
 
 test('area is a filled line and line is not filled', () => {
-  const area = chartConfig(data, 'area', theme, 'ltr', noTip, rows);
+  const area = chartConfig(data, 'area', theme, noTip, rows);
   expect(area.type).toBe('line');
   expect(area.data.datasets[0]).toMatchObject({ fill: 'origin', borderColor: '#a1a1a1', backgroundColor: '#a1a1a133' });
-  expect(chartConfig(data, 'line', theme, 'ltr', noTip, rows).data.datasets[0]).toMatchObject({ fill: false });
+  expect(chartConfig(data, 'line', theme, noTip, rows).data.datasets[0]).toMatchObject({ fill: false });
 });
 
 test('plots run left to right in an rtl page, and only their text follows the page', () => {
-  const rtl = chartConfig(data, 'line', theme, 'rtl', noTip, rows);
+  const rtl = chartConfig(data, 'line', theme, noTip, rows);
   // DESIGN.md: time runs left to right, with the y axis on the left.
   expect(rtl.data.labels).toEqual(['a', 'b', 'c']);
   expect(rtl.data.datasets[0]?.data).toEqual([1, null, 3]);
@@ -58,20 +58,20 @@ test('plots run left to right in an rtl page, and only their text follows the pa
 });
 
 test('axis charts leave the legend to the card', () => {
-  expect(chartConfig(data, 'line', theme, 'rtl', noTip, rows).options?.plugins?.legend?.display).toBe(false);
-  expect(chartConfig(data, 'bar', theme, 'rtl', noTip, rows).options?.plugins?.legend?.display).toBe(false);
+  expect(chartConfig(data, 'line', theme, noTip, rows).options?.plugins?.legend?.display).toBe(false);
+  expect(chartConfig(data, 'bar', theme, noTip, rows).options?.plugins?.legend?.display).toBe(false);
 });
 
 test('a value line is 2px and the previous period is a 1.5px prev line', () => {
   const series = [data.series[0], { name: 'previous_value', values: [1, 2, 3], money: false, decimals: null }].filter((one) => one !== undefined);
-  const config = chartConfig({ ...data, series }, 'line', theme, 'ltr', noTip, rows);
+  const config = chartConfig({ ...data, series }, 'line', theme, noTip, rows);
   expect(config.data.datasets.map((dataset) => dataset.borderWidth)).toEqual([2, 1.5]);
   expect(config.data.datasets.map((dataset) => dataset.borderColor)).toEqual(['#111111', '#222222']);
 });
 
 test('pie colors each slice and turns NULL into an empty slice', () => {
   const slices = { labels: ['a', 'b', 'c'], shown: ['a', 'b', 'c'], series: [{ name: 'x', values: [1, null, 3], money: false, decimals: null }], other: false };
-  const pie = chartConfig(slices, 'pie', theme, 'rtl', noTip, rows);
+  const pie = chartConfig(slices, 'pie', theme, noTip, rows);
   expect(pie.type).toBe('pie');
   expect(pie.data.datasets).toHaveLength(1);
   expect(pie.data.datasets[0]).toMatchObject({
@@ -83,7 +83,7 @@ test('pie colors each slice and turns NULL into an empty slice', () => {
 
 test('the pie is a ring, so the total has a hole to sit in', () => {
   const slices = { labels: ['a', 'b'], shown: ['a', 'b'], series: [{ name: 'x', values: [1, 3], money: false, decimals: null }], other: false };
-  expect(chartConfig(slices, 'pie', theme, 'rtl', noTip, rows).options).toMatchObject({ cutout: '62%' });
+  expect(chartConfig(slices, 'pie', theme, noTip, rows).options).toMatchObject({ cutout: '62%' });
 });
 
 test('withAlpha only changes hex colors', () => {
@@ -103,7 +103,7 @@ function points(count: number): ChartData {
 }
 
 test('a line draws no dots and the tooltip follows the pointer', () => {
-  const line = chartConfig(points(10), 'area', theme, 'rtl', noTip, rows);
+  const line = chartConfig(points(10), 'area', theme, noTip, rows);
   expect(line.data.datasets[0]).toMatchObject({ pointRadius: 0, pointHoverRadius: 4.5 });
   expect(line.options?.interaction).toMatchObject({ mode: 'index', intersect: false });
 });
@@ -111,7 +111,7 @@ test('a line draws no dots and the tooltip follows the pointer', () => {
 test('x labels lie flat and are thinned evenly on line, area and bar charts', () => {
   for (const type of ['line', 'area', 'bar'] as const) {
     for (const count of [10, 51, 180]) {
-      const ticks = chartConfig(points(count), type, theme, 'rtl', noTip, rows).options?.scales?.x?.ticks;
+      const ticks = chartConfig(points(count), type, theme, noTip, rows).options?.scales?.x?.ticks;
       expect(ticks, `${type} with ${String(count)} labels`).toMatchObject({ maxRotation: 0, minRotation: 0, autoSkip: true });
     }
   }
@@ -119,7 +119,7 @@ test('x labels lie flat and are thinned evenly on line, area and bar charts', ()
 
 test('the value axis carries at most six labels on line, area and bar charts', () => {
   for (const type of ['line', 'area', 'bar'] as const) {
-    const y = chartConfig(points(10), type, theme, 'rtl', noTip, rows).options?.scales?.y;
+    const y = chartConfig(points(10), type, theme, noTip, rows).options?.scales?.y;
     // Gridlines are drawn at the labels, so they thin with them.
     expect(y?.ticks?.maxTicksLimit, type).toBeLessThanOrEqual(6);
     expect(y?.grid?.display, type).not.toBe(false);
@@ -127,23 +127,50 @@ test('the value axis carries at most six labels on line, area and bar charts', (
 });
 
 describe('a card one row tall leaves room for the plot and its x labels', () => {
-  const slices = points(4);
-
   test('at one row there is no legend and at most three value labels', () => {
     expect(chartRoom(1).legend).toBe(false);
     for (const type of ['line', 'area', 'bar'] as const) {
-      const y = chartConfig(points(10), type, theme, 'rtl', noTip, 1).options?.scales?.y;
+      const y = chartConfig(points(10), type, theme, noTip, 1).options?.scales?.y;
       expect(y?.ticks?.maxTicksLimit, type).toBeLessThanOrEqual(3);
     }
-    expect(chartConfig(slices, 'pie', theme, 'rtl', noTip, 1).options?.plugins?.legend?.display).toBe(false);
   });
 
   test('at two rows the legend and six value labels stay', () => {
     expect(chartRoom(2).legend).toBe(true);
     for (const type of ['line', 'area', 'bar'] as const) {
-      expect(chartConfig(points(10), type, theme, 'rtl', noTip, 2).options?.scales?.y?.ticks?.maxTicksLimit, type).toBe(6);
+      expect(chartConfig(points(10), type, theme, noTip, 2).options?.scales?.y?.ticks?.maxTicksLimit, type).toBe(6);
     }
-    expect(chartConfig(slices, 'pie', theme, 'rtl', noTip, 2).options?.plugins?.legend?.display).not.toBe(false);
+  });
+});
+
+test('the pie names are drawn by the card, never by Chart.js', () => {
+  const slices = { labels: ['a', 'b'], shown: ['a', 'b'], series: [{ name: 'x', values: [1, 3], money: false, decimals: null }], other: false };
+  for (const height of [1, 2, 3]) {
+    expect(chartConfig(slices, 'pie', theme, noTip, height).options?.plugins?.legend?.display).toBe(false);
+  }
+});
+
+describe('where the pie names go, from the card size in board units', () => {
+  test('a card one row tall has no names', () => {
+    for (const cols of [1, 2, 3, 4]) {
+      expect(pieNames(cols, 1), `${String(cols)}x1`).toBe('none');
+    }
+  });
+
+  test('one column by two rows keeps the whole card for the ring, on a phone it shows the names below', () => {
+    expect(pieNames(1, 2)).toBe('phone');
+  });
+
+  test('a narrow tall card puts the names under the ring', () => {
+    expect(pieNames(1, 3)).toBe('below');
+  });
+
+  test('two columns or more by two rows or more put the names beside the ring', () => {
+    for (const cols of [2, 3, 4]) {
+      for (const rows of [2, 3]) {
+        expect(pieNames(cols, rows), `${String(cols)}x${String(rows)}`).toBe('side');
+      }
+    }
   });
 });
 
@@ -152,7 +179,7 @@ test('every label on the value axis takes the unit of the largest one', () => {
   // The callback reads no scale, so an empty one stands in.
   const scale = {} as Scale;
   for (const type of ['line', 'area', 'bar'] as const) {
-    const callback = chartConfig(points(10), type, theme, 'rtl', noTip, rows).options?.scales?.y?.ticks?.callback;
+    const callback = chartConfig(points(10), type, theme, noTip, rows).options?.scales?.y?.ticks?.callback;
     const labels = ticks.map((tick, index) => callback?.call(scale, tick.value, index, ticks));
     expect(labels, type).toEqual(['0', '200', '400', '600', '800', '1,000']);
   }

@@ -46,31 +46,31 @@ const cases: { type: ChartType; from: QueryResult; saved: VisualConfig; draw: Dr
     type: 'line',
     from: months,
     saved: { x: 'month', y: ['orders', 'revenue'], money: [] },
-    draw: (from, visual) => <ResultChart result={from} visual={visual} type="line" label="خط" rows={2} />,
+    draw: (from, visual) => <ResultChart result={from} visual={visual} type="line" label="خط" cols={2} rows={2} />,
   },
   {
     type: 'area',
     from: months,
     saved: { x: 'month', y: ['orders', 'revenue'], money: [] },
-    draw: (from, visual) => <ResultChart result={from} visual={visual} type="area" label="مساحة" rows={2} />,
+    draw: (from, visual) => <ResultChart result={from} visual={visual} type="area" label="مساحة" cols={2} rows={2} />,
   },
   {
     type: 'bar',
     from: months,
     saved: { x: 'month', y: ['orders', 'revenue'], money: [] },
-    draw: (from, visual) => <ResultChart result={from} visual={visual} type="bar" label="أعمدة" rows={2} />,
+    draw: (from, visual) => <ResultChart result={from} visual={visual} type="bar" label="أعمدة" cols={2} rows={2} />,
   },
   {
     type: 'bar',
     from: result(['city', 'orders'], [['الرياض', 3120], ['جدة', 2240]]),
     saved: { x: 'city', y: ['orders'], money: [] },
-    draw: (from, visual) => <ResultChart result={from} visual={visual} type="bar" label="قائمة" rows={2} />,
+    draw: (from, visual) => <ResultChart result={from} visual={visual} type="bar" label="قائمة" cols={2} rows={2} />,
   },
   {
     type: 'pie',
     from: cities,
     saved: { x: 'city', y: ['orders'], money: [] },
-    draw: (from, visual) => <ResultChart result={from} visual={visual} type="pie" label="دائرة" rows={2} />,
+    draw: (from, visual) => <ResultChart result={from} visual={visual} type="pie" label="دائرة" cols={2} rows={2} />,
   },
   {
     type: 'hbar',
@@ -120,8 +120,8 @@ test.each(cases)('$type with no saved axes draws what it draws with the same axe
 });
 
 test('a card saved with an x or with value columns keeps them, whatever the pick would be', () => {
-  const orders = renderToStaticMarkup(<ResultChart result={months} visual={{ ...blank, x: 'month', y: ['orders'] }} type="line" label="خط" rows={2} />);
-  const everything = renderToStaticMarkup(<ResultChart result={months} visual={blank} type="line" label="خط" rows={2} />);
+  const orders = renderToStaticMarkup(<ResultChart result={months} visual={{ ...blank, x: 'month', y: ['orders'] }} type="line" label="خط" cols={2} rows={2} />);
+  const everything = renderToStaticMarkup(<ResultChart result={months} visual={blank} type="line" label="خط" cols={2} rows={2} />);
   expect(orders).not.toBe(everything);
   const byOrders = renderToStaticMarkup(<HBarChart result={cities} visual={{ ...blank, x: 'city', y: ['revenue'] }} title="x" rows={2} />);
   expect(byOrders).toContain('1,500');
