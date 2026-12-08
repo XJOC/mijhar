@@ -34,13 +34,13 @@
 ## الأمران للمالك بعد الدمج
 من جذر المشروع في `main`. الخطوات بالتفصيل في `docs/deploy/metabase.md`. أولاً انسخ قيمة `metabase.SESSION` من Chrome كما في القسم 1 هناك.
 
-**التصدير** (السطر الأول ينتظر عنوان Metabase كما في المتصفح، مثل `https://metabase.example.com`، والثاني ينتظر قيمة الجلسة ولا يظهر ما تلصقه):
+**التصدير:** الصق كل سطر وحده واضغط Enter، لا الثلاثة معاً، لأن `read` يأخذ ما يُلصق بعده. بعد السطر الأول الصق عنوان Metabase كما في المتصفح (مثل `https://metabase.example.com`) ثم Enter. بعد الثاني الصق قيمة الجلسة ثم Enter، ولن يظهر ما تلصقه.
 ```sh
 read -r METABASE_URL && export METABASE_URL
 read -rs METABASE_SESSION && export METABASE_SESSION
 scripts/metabase-export.sh; unset METABASE_SESSION
 ```
-آخر سطر يطبع: `saved N cards, N dashboards, N collections, N fields and N tables`. بعده اخرج من Metabase في المتصفح.
+آخر سطر يطبع: `saved N cards, N dashboards, N collections, N fields and N tables`. السطر الثالث يمسح قيمة الجلسة من الصدفة نجح التصدير أم فشل. بعده اخرج من Metabase في المتصفح.
 
 **القياس:**
 ```sh
