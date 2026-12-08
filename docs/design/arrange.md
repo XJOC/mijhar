@@ -21,9 +21,9 @@ An admin arranges a dashboard's cards on the board itself. The board is the same
 - **Toolbar** (where the filter bar was): a segmented "البيانات | المخطط" switch, a segmented "متلاصقة | منفصلة" switch for the dashboard's `layout`, and a secondary "تراجع" button (⌘Z or Ctrl Z). At inline-end, a muted hint: "اسحب البطاقة، أو اخترها ثم اختر خانة فارغة. الحجم من زاويتها." The hint is hidden at 1240px and below.
 - **Cards in arrange mode:**
   - Every card shows a 6-dot grip at the start of its title and a resize corner at block-end inline-end. The corner is a 10px L of two 2px strokes in a 26px hit area, with a `nesw-resize` cursor.
-  - Card tools (SQL, refresh, CSV) are hidden.
+  - Card tools ("تعديل البطاقة", refresh, CSV) are hidden.
   - The whole card is the drag handle (`cursor: grab`).
-  - A selected card takes the inset accent ring. On the spaced board it takes the accent border, as in view mode. Its grip and corner turn accent-text.
+  - A selected card takes the inset accent ring. On the spaced board it takes the accent border. Selection exists only in this mode: view mode selects no card (PROJECT_PLAN 2.12). Its grip and corner turn accent-text.
 - **Empty cells:** every free cell renders as a slot: a cell at 40% panel over the ground with a dashed outline inset 6px in `prev`, the quiet grey that keeps 3:1 for meaningful graphics, because a slot is a click and tap target. On the spaced board the slot outline fills the cell and takes the 6px radius. The board always shows one extra empty row below the last card, so a card can be dropped at the end. While a card is selected, hovering a slot turns its outline to the accent with an 8% accent wash.
 - **Drag:** a press that moves more than 4px starts a drag.
   - A copy of the card follows the pointer: an accent 1px border, 6px radius, panel fill, 92% opacity, and no shadow. A chip at its block-end inline-start names the landing place ("العمود 1، الصف 2") in 12px, with an accent border on the raised panel.
@@ -50,7 +50,7 @@ An admin arranges a dashboard's cards on the board itself. The board is the same
 - **Save:**
   - Saving disables both buttons and the note reads "جارٍ حفظ الترتيب".
   - Success leaves arrange mode and shows a green "حُفظ الترتيب" note in the title row for 4 seconds.
-  - Failure keeps the mode and every change, and shows a banner under the toolbar: the cause in Arabic, the "رمز الخطأ:" line with the code in LTR mono, and "إعادة المحاولة". The banner has a 1px coral border at 55%, an 8% coral wash, and a coral alert icon.
+  - Failure keeps the mode and every change, and shows a banner under the toolbar: the cause in one Arabic sentence and "إعادة المحاولة", with no machine code (`DESIGN.md`, the Editor-Only SQL Rule). The banner has a 1px coral border at 55%, an 8% coral wash, and a coral alert icon.
   - A conflict (`layout_stale`) offers "عرض ترتيبه" and "حفظ ترتيبي بدلاً منه".
 - **Cancel:** "إلغاء" leaves the mode and discards every change. Undo history lives only inside the mode.
 - **Phone (760px and below):** no drag.
