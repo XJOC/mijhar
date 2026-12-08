@@ -11,7 +11,8 @@
 #
 # Usage: jq --arg kind <kind> --from-file metabase-export.jq, where kind is
 # cards, card-files, dashboards, collections, dashboard, fields or tables.
-# The kinds field-ids and table-ids read the saved files instead.
+# The kinds field-ids and table-ids read the saved files instead, and
+# fk-target-ids the filtered fields array.
 #
 # A key is kept only when present and never added as null: the tools give
 # some missing fields a default but reject null for them. Errors name the
@@ -166,6 +167,13 @@ def field_ids:
     | field_refs ]
   | unique | .[];
 
+# Reads the filtered fields array: the fields their foreign keys point at
+# that the array does not hold yet.
+def fk_target_ids:
+  ([.[].id]) as $held
+  | [.[] | .fk_target_field_id | numbers | select(IN($held[]) | not)]
+  | unique | .[];
+
 # Reads the saved cards.json: the tables a builder question reads, in its
 # source or in a join. A question built on another question names it as
 # "card__123" or with source-card, which gives nothing here.
@@ -194,5 +202,6 @@ elif $kind == "dashboard" then dashboard
 elif $kind == "fields" then each(field)
 elif $kind == "tables" then each(table)
 elif $kind == "field-ids" then field_ids
+elif $kind == "fk-target-ids" then fk_target_ids
 elif $kind == "table-ids" then table_ids
 else error("unknown kind \($kind)") end

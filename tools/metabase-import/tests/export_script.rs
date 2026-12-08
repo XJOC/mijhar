@@ -479,3 +479,92 @@ fn tabs_dashboard_cards_and_filter_sources_are_kept_and_their_fields_saved() {
         .collect();
     assert_eq!(ids, [&json!(47), &json!(48)]);
 }
+
+/// A card whose Field Filters name fields 31 and 32.
+fn cards_naming_two_fields() -> Value {
+    json!([{"id": 1, "dataset_query": {"type": "native", "native": {
+        "query": "SELECT 1 FROM orders WHERE {{a}} AND {{b}}",
+        "template-tags": {
+            "a": {"type": "dimension", "dimension": ["field", 31, null]},
+            "b": {"type": "dimension", "dimension": ["field", 32, null]}}}}}])
+}
+
+fn foreign_key_field(id: i64, name: &str, target: i64) -> TestResult<String> {
+    let mut field: Value = serde_json::from_str(&raw_field(id, name, "type/Integer"))?;
+    field["fk_target_field_id"] = json!(target);
+    Ok(field.to_string())
+}
+
+#[test]
+fn the_field_a_foreign_key_points_at_is_saved_once() {
+    // Field 31 points at 50, which no question names, and field 32 at 31,
+    // which is already in the list and must not be requested twice.
+    let dir = tempfile::tempdir().unwrap();
+    let script = copy_script(dir.path()).unwrap();
+    let api = fake_metabase(dir.path()).unwrap();
+    fs::write(api.join("card"), cards_naming_two_fields().to_string()).unwrap();
+    fs::write(
+        api.join("field/31"),
+        foreign_key_field(31, "CUSTOMER_ID", 50).unwrap(),
+    )
+    .unwrap();
+    fs::write(
+        api.join("field/32"),
+        foreign_key_field(32, "PARENT_ID", 31).unwrap(),
+    )
+    .unwrap();
+    fs::write(api.join("field/50"), raw_field(50, "ID", "type/Integer")).unwrap();
+
+    let output = export(&script, dir.path(), "session-secret-4821").unwrap();
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "{stderr}");
+    assert!(stdout.contains("3 fields and 0 tables"), "{stdout}");
+
+    let out = dir.path().join("target/metabase-export");
+    let fields = read_saved(&out, "fields.json").unwrap();
+    let ids: Vec<&Value> = fields
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|f| &f["id"])
+        .collect();
+    assert_eq!(ids, [&json!(31), &json!(32), &json!(50)]);
+    assert_eq!(fields[0]["fk_target_field_id"], json!(50));
+    assert_eq!(saved_data_keys(&out).unwrap(), Vec::<&str>::new());
+    // Only the fields and tables files are written next to the cards.
+    let mut names: Vec<String> = fs::read_dir(&out)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    names.sort();
+    let expected = [
+        "cards.json",
+        "collections.json",
+        "dashboards",
+        "dashboards.json",
+        "fields.json",
+        "tables.json",
+        "viz-keys.json",
+    ];
+    assert_eq!(names, expected);
+}
+
+#[test]
+fn a_foreign_key_target_that_fails_to_load_fails_the_export() {
+    let dir = tempfile::tempdir().unwrap();
+    let script = copy_script(dir.path()).unwrap();
+    let api = fake_metabase(dir.path()).unwrap();
+    fs::write(api.join("card"), cards_naming_two_fields().to_string()).unwrap();
+    fs::write(
+        api.join("field/31"),
+        foreign_key_field(31, "CUSTOMER_ID", 99).unwrap(),
+    )
+    .unwrap();
+    fs::write(api.join("field/32"), raw_field(32, "ID", "type/Integer")).unwrap();
+
+    let output = export(&script, dir.path(), "session-secret-4821").unwrap();
+    assert!(!output.status.success());
+    let out = dir.path().join("target/metabase-export");
+    assert!(!out.join("fields.json").exists());
+}

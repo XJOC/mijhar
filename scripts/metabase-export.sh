@@ -52,14 +52,20 @@ save() {
     printf '%s\n' "$body" >"$3"
 }
 
-# Requests each id in $3 under the API path $2 and writes the responses, as
-# one filtered array of kind $1, to $1.json. Each id is requested once, and
-# the responses stream into one jq run. `exit` makes one failed request fail
-# the export instead of leaving an entry out of the file.
+# Prints the responses for each id in $3 under the API path $2 as one
+# filtered array of kind $1. Each id is requested once, and the responses
+# stream into one jq run. `exit` makes one failed request fail the export
+# instead of leaving an entry out of the array.
+fetch_body() {
+    for id in $3; do request "$2/$id" || exit 1; done |
+        jq --slurp --arg kind "$1" --from-file "$filter"
+}
+
+# Writes the array `fetch_body` prints to $1.json. The body waits in memory
+# until it is whole, so a failure leaves no half-written file.
 fetch() {
     local body
-    body=$(for id in $3; do request "$2/$id" || exit 1; done |
-        jq --slurp --arg kind "$1" --from-file "$filter")
+    body=$(fetch_body "$1" "$2" "$3")
     printf '%s\n' "$body" >"$out/$1.json"
 }
 
@@ -87,7 +93,13 @@ shopt -s nullglob
 field_ids=$(jq -r --slurp --arg kind field-ids --from-file "$filter" \
     "$out/cards.json" "$out"/dashboards/*.json)
 table_ids=$(jq -r --arg kind table-ids --from-file "$filter" "$out/cards.json")
-fetch fields field "$field_ids"
+# The field a foreign key points at is what an implicit join joins to, and
+# no question needs to name it, so it is requested after the first round.
+fields=$(fetch_body fields field "$field_ids")
+target_ids=$(printf '%s\n' "$fields" |
+    jq -r --arg kind fk-target-ids --from-file "$filter")
+targets=$(fetch_body fields field "$target_ids")
+printf '%s\n' "$fields" "$targets" | jq --slurp 'add' >"$out/fields.json"
 fetch tables table "$table_ids"
 
 echo "saved $(jq length "$out/cards.json") cards, $count dashboards, $(jq length "$out/collections.json") collections, $(jq length "$out/fields.json") fields and $(jq length "$out/tables.json") tables to $out"
