@@ -19,6 +19,10 @@ check-web:
     cd frontend && npm run test
     cd frontend && npm run build
 
+# نسبة اكتمال كل لغة ومفاتيحها الناقصة (docs/translating.md)
+i18n:
+    scripts/check-rules.sh --i18n-report
+
 # الخادم في وضع التطوير على BIND_ADDR
 dev-server:
     cargo run -p bi-server

@@ -5,6 +5,7 @@
 #
 # Usage: scripts/check-rules.sh [repo-dir]   check the files git tracks
 #        scripts/check-rules.sh --self-test  prove each rule fails on a bad file
+#        scripts/check-rules.sh --i18n-report  each language's completeness (just i18n)
 #
 # Plain bash 3.2 and POSIX tools only: it has to run on a stock macOS and on
 # Linux without installing anything.
@@ -14,7 +15,9 @@ set -u
 CLI_OUTPUT_FILE="crates/bi-server/src/cli.rs"
 MAX_RUST_LINES=350
 APPROVED_DEPS="scripts/approved-deps.txt"
-AR_MESSAGES="frontend/src/i18n/ar.json"
+I18N_DIR="frontend/src/i18n"
+AR_MESSAGES="$I18N_DIR/ar.json"
+EN_MESSAGES="$I18N_DIR/en.json"
 
 SELF="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
 
@@ -175,10 +178,63 @@ check_error_codes() {
         depth += opened - closed
         if (depth <= 0 && opened + closed > 0) in_fn = 0
       }' | while IFS="$(printf '\t')" read -r line code; do
-      if ! grep -qF "\"errors.$code\":" "$AR_MESSAGES" 2>/dev/null; then
-        printf '%s:%s: error-codes: %s has no errors.%s in %s\n' "$f" "$line" "$code" "$code" "$AR_MESSAGES"
-      fi
+      for messages in "$AR_MESSAGES" "$EN_MESSAGES"; do
+        if ! grep -qF "\"errors.$code\":" "$messages" 2>/dev/null; then
+          printf '%s:%s: error-codes: %s has no errors.%s in %s\n' "$f" "$line" "$code" "$code" "$messages"
+        fi
+      done
     done
+  done
+}
+
+# The keys of a translation file, one per line. Plural forms (`x.one`, `x.other`)
+# become `x.#`, because each language has the forms its own grammar needs.
+i18n_keys() {
+  sed -n 's/^  "\([^"]*\)":.*/\1/p' "$1" | sed -E 's/\.(zero|one|two|few|many|other)$/.#/' | sort -u
+}
+
+# Prints the plural forms a file holds for each base key that differ from what
+# the language needs: Arabic uses all six, English two. $1 file, $2 forms.
+i18n_plural_problems() {
+  sed -En 's/^  "([^"]*)\.(zero|one|two|few|many|other)":.*/\1 \2/p' "$1" | awk -v want="$2" '
+    { forms[$1] = forms[$1] " " $2 }
+    END {
+      n = split(want, w, " ")
+      for (base in forms) {
+        # A lone ".other" is an ordinary key such as "chart.other", not a plural.
+        if (forms[base] == " other") continue
+        for (i = 1; i <= n; i++) if (forms[base] !~ (" " w[i] "($| )")) printf "%s: %s.%s\n", base, base, w[i]
+        m = split(forms[base], h, " ")
+        for (i = 1; i <= m; i++) if (want !~ ("(^| )" h[i] "($| )")) printf "%s: %s.%s\n", base, base, h[i]
+      }
+    }' | sort -u
+}
+
+# Arabic and English hold every key, and any other language only keys that
+# exist in both, so a key cannot appear in a language the reference lacks.
+check_i18n_keys() {
+  [ -f "$AR_MESSAGES" ] && [ -f "$EN_MESSAGES" ] || return 0
+  ar_keys=$(i18n_keys "$AR_MESSAGES")
+  en_keys=$(i18n_keys "$EN_MESSAGES")
+  printf '%s\n' "$ar_keys" | comm -23 - <(printf '%s\n' "$en_keys") | sed "s#^#$EN_MESSAGES:1: i18n-keys: missing key #"
+  printf '%s\n' "$en_keys" | comm -23 - <(printf '%s\n' "$ar_keys") | sed "s#^#$AR_MESSAGES:1: i18n-keys: missing key #"
+  i18n_plural_problems "$AR_MESSAGES" "zero one two few many other" | sed "s#^#$AR_MESSAGES:1: i18n-keys: plural form #"
+  i18n_plural_problems "$EN_MESSAGES" "one other" | sed "s#^#$EN_MESSAGES:1: i18n-keys: plural form #"
+  tracked_files "$I18N_DIR/*.json" | while IFS= read -r f; do
+    case "${f##*/}" in ar.json | en.json) continue ;; esac
+    i18n_keys "$f" | comm -23 - <(printf '%s\n' "$ar_keys") | sed "s#^#$f:1: i18n-keys: key not in ar.json and en.json #"
+  done
+}
+
+# Each language's share of the reference keys, then the keys it lacks.
+i18n_report() {
+  ref=$(printf '%s\n%s\n' "$(i18n_keys "$AR_MESSAGES")" "$(i18n_keys "$EN_MESSAGES")" | sort -u)
+  total=$(printf '%s\n' "$ref" | wc -l | tr -d ' ')
+  for f in "$I18N_DIR"/*.json; do
+    missing=$(printf '%s\n' "$ref" | comm -23 - <(i18n_keys "$f"))
+    lacks=$(printf '%s' "$missing" | grep -c .)
+    echo "${f##*/}: $(( (total - lacks) * 100 / total ))% ($((total - lacks)) of $total keys)"
+    if [ "$lacks" -gt 0 ]; then printf '%s\n' "$missing" | sed 's/^/  missing: /'; fi
   done
 }
 
@@ -221,6 +277,7 @@ run_checks() {
     check_bidi_chars
     check_secret_files
     check_error_codes
+    check_i18n_keys
   )
   if [ -n "$out" ]; then
     printf '%s\n' "$out"
@@ -246,7 +303,9 @@ make_fixture() {
   printf 'pub fn run() {}\n' >"$d/crates/bi-engine/src/lib.rs"
   printf 'impl E {\n    pub fn code(&self) -> &'"'"'static str {\n        match self {\n            Self::Gone => "not_found",\n        }\n    }\n}\n\nfn label() -> &'"'"'static str {\n    "not_a_code"\n}\n' \
     >"$d/crates/app/src/error.rs"
-  printf '{\n  "errors.not_found": "x"\n}\n' >"$d/$AR_MESSAGES"
+  printf '{\n  "errors.not_found": "x",\n  "rows.one": "a",\n  "rows.other": "b"\n}\n' >"$d/$EN_MESSAGES"
+  printf '{\n  "errors.not_found": "x",\n  "rows.zero": "a",\n  "rows.one": "a",\n  "rows.two": "a",\n  "rows.few": "a",\n  "rows.many": "a",\n  "rows.other": "b"\n}\n' >"$d/$AR_MESSAGES"
+  printf '{\n}\n' >"$d/$I18N_DIR/fr.json"
   printf 'fn main() {\n    println!("report");\n}\n' >"$d/crates/app/examples/report.rs"
   printf 'pub fn done() {\n    println!("admin created");\n}\n' >"$d/$CLI_OUTPUT_FILE"
   printf '// eslint-disable-next-line no-console -- dev server output\nconsole.log(1);\n' >"$d/frontend/src/main.ts"
@@ -259,7 +318,8 @@ SELF_TEST_CASES="rust-file-size:rust-file-size approved-deps-cargo:approved-deps
   approved-deps-npm:approved-deps workspace-deps:workspace-deps allow-reason-rust:allow-reason
   allow-reason-eslint:allow-reason engine-memory-fetch:engine-memory engine-memory-value:engine-memory
   print-macro:print-macro bidi-chars:bidi-chars secret-file-env:secret-file secret-file-key:secret-file
-  error-codes:error-codes"
+  error-codes:error-codes error-codes-en:error-codes|i18n-keys i18n-missing-en:i18n-keys i18n-missing-ar:i18n-keys
+  i18n-plural-en:i18n-keys i18n-plural-ar:i18n-keys i18n-extra-language:i18n-keys"
 
 break_rule() {
   d=$1
@@ -276,7 +336,13 @@ break_rule() {
     bidi-chars) printf 'mark \342\200\217 here\n' >>"$d/docs/notes.md" ;;
     secret-file-env) printf 'SECRET=1\n' >"$d/.env" ;;
     secret-file-key) printf -- '-----BEGIN %s-----\nabc\n' 'PRIVATE KEY' >"$d/docs/key.txt" ;;
-    error-codes) printf '{\n  "errors.unknown": "x"\n}\n' >"$d/$AR_MESSAGES" ;;
+    error-codes) for f in "$AR_MESSAGES" "$EN_MESSAGES"; do printf '{\n  "errors.unknown": "x"\n}\n' >"$d/$f"; done ;;
+    error-codes-en) printf '{\n  "errors.other": "x"\n}\n' >"$d/$EN_MESSAGES" ;;
+    i18n-missing-en) printf '{\n  "errors.not_found": "x"\n}\n' >"$d/$EN_MESSAGES" ;;
+    i18n-missing-ar) printf '{\n  "errors.not_found": "x",\n  "extra": "y"\n}\n' >"$d/$EN_MESSAGES" ;;
+    i18n-plural-en) printf '{\n  "errors.not_found": "x",\n  "rows.one": "a",\n  "rows.few": "a",\n  "rows.other": "b"\n}\n' >"$d/$EN_MESSAGES" ;;
+    i18n-plural-ar) printf '{\n  "errors.not_found": "x",\n  "rows.one": "a",\n  "rows.other": "b"\n}\n' >"$d/$AR_MESSAGES" ;;
+    i18n-extra-language) printf '{\n  "only_here": "y"\n}\n' >"$d/$I18N_DIR/fr.json" ;;
   esac
 }
 
@@ -290,7 +356,8 @@ expect_result() {
     return
   fi
   if [ "$status" -ne 1 ]; then printf 'expected exit 1, got %s\n' "$status"; return; fi
-  if printf '%s\n' "$out" | grep -qv ": $rule: "; then printf 'unexpected output:\n%s\n' "$out"; fi
+  if printf '%s\n' "$out" | grep -Evq ": ($rule): "; then printf 'unexpected output:\n%s\n' "$out"; fi
+  if ! printf '%s\n' "$out" | grep -Eq ": ${rule%%|*}: "; then printf 'no %s violation:\n%s\n' "${rule%%|*}" "$out"; fi
 }
 
 self_test() {
@@ -315,6 +382,7 @@ self_test() {
 
 case "${1:-}" in
   --self-test) self_test ;;
-  -h | --help) sed -n '2,10p' "$0" ;;
+  --i18n-report) i18n_report ;;
+  -h | --help) sed -n '2,11p' "$0" ;;
   *) run_checks "${1:-.}" ;;
 esac
