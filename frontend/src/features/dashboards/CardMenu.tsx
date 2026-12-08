@@ -79,6 +79,11 @@ export function CardMenu({ tools }: { tools: CardTool[] }) {
   const menu = useRef<HTMLDivElement>(null);
   useMenuFollowsButton(button, menu);
 
+  // A card with no action left, such as one the viewer may not read, gets no button.
+  if (tools.length === 0) {
+    return null;
+  }
+
   function choose(tool: ActionTool) {
     menu.current?.hidePopover();
     button.current?.focus();

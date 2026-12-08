@@ -17,6 +17,8 @@ interface WidgetCardProps {
   layout: Layout;
   filters: FilterValues;
   actions: CardActions;
+  /** Set for admins when the card reads another project than its dashboard's. */
+  projectName: string | null;
 }
 
 /** Seamed cells draw their seam as an outline over the 1px gap; spaced cells carry their own frame. */
@@ -43,7 +45,7 @@ function CardBody({ widget, run, actions }: { widget: Widget; run: UseQueryResul
 }
 
 /** One board cell: it runs on its own, so a slow or failing card leaves the others alone. */
-export function WidgetCard({ widget, layout, filters, actions }: WidgetCardProps) {
+export function WidgetCard({ widget, layout, filters, actions, projectName }: WidgetCardProps) {
   const run = useWidgetRun(widget.id, filters);
   const exported = useMutation({ mutationFn: () => exportWidgetCsv(widget, filters) });
   const headingId = useId();
@@ -63,6 +65,7 @@ export function WidgetCard({ widget, layout, filters, actions }: WidgetCardProps
         exporting={exported.isPending}
         editTo={actions.editTo}
         compact={compact}
+        projectName={projectName}
       />
       <ExportNotice exported={exported} />
       {/* A table with rows bleeds to the cell's edges and scrolls itself; other content

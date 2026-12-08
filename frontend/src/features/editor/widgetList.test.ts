@@ -50,7 +50,8 @@ describe('moveWidget', () => {
       visual_config: { x: 'day', y: ['total'], money: [] },
       position: 0,
       width: 2,
-    height: 2,
+      height: 2,
+      project_id: 1,
     });
   });
 });
@@ -59,6 +60,10 @@ describe('toWidgetUpdate', () => {
   it('changes the width only', () => {
     const body = toWidgetUpdate(widget(1, 3), { width: 4 });
     expect([body.width, body.height, body.position]).toEqual([4, 2, 3]);
+  });
+
+  it("keeps a card from another project on its project, so resizing does not move it to the dashboard's", () => {
+    expect(toWidgetUpdate({ ...widget(1, 3), project_id: 2 }, { width: 4 }).project_id).toBe(2);
   });
 
   it('changes the height only', () => {

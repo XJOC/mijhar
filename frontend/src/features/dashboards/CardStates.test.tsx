@@ -50,3 +50,10 @@ test('an admin can open an empty card in the editor; a viewer cannot', () => {
   expect(admin).toContain(`href="${EDITOR}"`);
   expect(render(<CardEmpty kind="table" actions={{}} />)).not.toContain(t('widget.open_editor'));
 });
+
+test("a card whose project the viewer may not read says so in the card, with no retry", () => {
+  const html = render(<CardError kind="bar" error={new ApiError(403, 'forbidden')} onRetry={() => undefined} actions={{}} />);
+  expect(html).toContain(t('widget.forbidden'));
+  expect(html).not.toContain(t('errors.forbidden'));
+  expect(html).not.toContain(t('action.retry'));
+});

@@ -3,11 +3,12 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { expect, test } from 'vitest';
 
-import type { DashboardView, WorkspaceTree } from '../../api/types';
+import type { DashboardView, Project, Widget, WorkspaceTree } from '../../api/types';
 import { t } from '../../i18n';
+import { adminKeys } from '../admin/adminQueries';
 import { dashboardQueryKey } from '../dashboards/useDashboard';
 import { WORKSPACE_TREE_KEY } from '../workspace/useWorkspaceTree';
-import { EditWidgetPage } from './WidgetEditorPage';
+import { EditWidgetPage, NewWidgetPage } from './WidgetEditorPage';
 
 const dashboard: DashboardView = {
   id: 3,
@@ -31,15 +32,48 @@ const tree: WorkspaceTree = {
   ],
 };
 
-function render(path: string): string {
+function project(id: number, name: string, isActive: boolean): Project {
+  return {
+    id,
+    name,
+    slug: name.toLowerCase(),
+    kind: 'mysql',
+    env_url_key: `${name.toUpperCase()}_DB_URL`,
+    db_name: name.toLowerCase(),
+    max_connections: 3,
+    max_rows: 5000,
+    max_bytes: 8388608,
+    query_timeout_ms: 10000,
+    is_active: isActive,
+  };
+}
+
+const projects = [project(2, 'Analytics', true), project(3, 'Archive', false), project(1, 'Shop', true)];
+
+const fromAnalytics: Widget = {
+  id: 9,
+  dashboard_id: 3,
+  title: 'Visits',
+  chart_type: 'table',
+  sql_query: 'SELECT 1',
+  visual_config: { x: null, y: [], money: [] },
+  position: 0,
+  width: 2,
+  height: 2,
+  project_id: 2,
+};
+
+function render(path: string, view: DashboardView = dashboard): string {
   const client = new QueryClient();
-  client.setQueryData(dashboardQueryKey(dashboard.id), dashboard);
+  client.setQueryData(dashboardQueryKey(view.id), view);
   client.setQueryData(WORKSPACE_TREE_KEY, tree);
+  client.setQueryData(adminKeys.projects, projects);
   return renderToStaticMarkup(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[path]}>
         <Routes>
           <Route path="/admin/widgets/:id" element={<EditWidgetPage />} />
+          <Route path="/admin/dashboards/:id/widgets/new" element={<NewWidgetPage />} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -58,4 +92,28 @@ test('a widget gone from its dashboard links back home without asking for a refr
 
 test('a widget link without its dashboard links back home', () => {
   expectHomeLink(render('/admin/widgets/9'));
+});
+
+/** The project list's options as [label, selected], in the order drawn. */
+function projectOptions(html: string): [string, boolean][] {
+  const select = new RegExp(`<label[^>]*>${t('editor.project')}</label><select[^>]*>(.*?)</select>`).exec(html);
+  expect(select).not.toBeNull();
+  return [...(select?.[1] ?? '').matchAll(/<option value="\d+"( selected="")?>([^<]*)<\/option>/g)].map((match) => [
+    match[2] ?? '',
+    match[1] !== undefined,
+  ]);
+}
+
+test('a saved card opens on its own project, and an inactive project is marked in the list', () => {
+  const html = render('/admin/widgets/9?dashboard=3', { ...dashboard, widgets: [fromAnalytics] });
+  expect(projectOptions(html)).toEqual([
+    ['Analytics', true],
+    [`Archive (${t('projects.inactive')})`, false],
+    ['Shop', false],
+  ]);
+});
+
+test("a new card starts on the dashboard's project", () => {
+  const html = render('/admin/dashboards/3/widgets/new');
+  expect(projectOptions(html).filter(([, selected]) => selected)).toEqual([['Shop', true]]);
 });

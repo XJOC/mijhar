@@ -233,6 +233,11 @@ export interface WidgetUpdate {
   width: number;
   /** 1 to 3 rows. */
   height: number;
+  /**
+   * Optional on the server, where absent or null means the dashboard's
+   * project. Always sent here, so a PUT never moves a widget back to it.
+   */
+  project_id: number;
 }
 
 /** POST /admin/widgets. The reply is a `Widget` with its `sql_query`. */

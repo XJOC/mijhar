@@ -15,6 +15,7 @@ const idle: CardToolState = {
   fetching: false,
   onExport: () => undefined,
   exporting: false,
+  forbidden: false,
 };
 
 function renderMenu(state: CardToolState): string {
@@ -61,4 +62,9 @@ test('busy tools stay in the menu, disabled', () => {
     ['csv', true],
   ]);
   expect(tools.map((tool) => tool.label)).toEqual([t('widget.refreshing'), t('widget.exporting')]);
+});
+
+test('a card the viewer may not read offers neither refresh nor CSV, since both would be refused', () => {
+  expect(cardTools({ ...idle, forbidden: true })).toEqual([]);
+  expect(renderToStaticMarkup(<CardMenu tools={[]} />)).toBe('');
 });

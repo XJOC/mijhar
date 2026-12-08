@@ -9,7 +9,7 @@ import { WORKSPACE_TREE_KEY } from '../workspace/useWorkspaceTree';
 import { editorStatus } from './editorStatus';
 import { toPreviewBody } from './previewInput';
 import { usePreview } from './usePreview';
-import { EMPTY_WIDGET, toNewWidget, toWidgetBody, validateWidget, widgetToForm, type WidgetForm } from './widgetInput';
+import { emptyWidget, toNewWidget, toWidgetBody, validateWidget, widgetToForm, type WidgetForm } from './widgetInput';
 
 /** POST for a new widget, PUT for a saved one. */
 function useSaveWidget(dashboard: DashboardView, widget: Widget | null) {
@@ -23,13 +23,16 @@ function useSaveWidget(dashboard: DashboardView, widget: Widget | null) {
   );
 }
 
-/** The card being edited, its trial filter values, its preview, and saving it. */
+/**
+ * The card being edited, its trial filter values, its preview, and saving it.
+ * `projectId` is the dashboard's project, where a new card starts.
+ */
 export function useCardDraft(dashboard: DashboardView, widget: Widget | null, projectId: number) {
   const navigate = useNavigate();
-  const [saved] = useState<WidgetForm>(() => (widget === null ? EMPTY_WIDGET : widgetToForm(widget)));
+  const [saved] = useState<WidgetForm>(() => (widget === null ? emptyWidget(projectId) : widgetToForm(widget)));
   const [form, setForm] = useState<WidgetForm>(saved);
   const [values, setValues] = useState<FilterValues>({});
-  const preview = usePreview(projectId);
+  const preview = usePreview();
   const save = useSaveWidget(dashboard, widget);
   const backTo = `/admin/dashboards/${String(dashboard.id)}`;
   const sqlNewerThanRun = preview.ranSql !== null && preview.ranSql !== form.sql_query;
@@ -43,7 +46,8 @@ export function useCardDraft(dashboard: DashboardView, widget: Widget | null, pr
     titleBlank: invalid.title !== undefined,
     sqlBlank: invalid.sql_query !== undefined,
   });
-  const run = () => preview.run(toPreviewBody(form.sql_query, dashboard.filters, values));
+  const runOn = (project: number) => preview.run(project, toPreviewBody(form.sql_query, dashboard.filters, values));
+  const run = () => runOn(form.project_id);
 
   // A saved card opens showing itself in its row, as the board would run it
   // with no filter values. Once: the ref keeps a second mount in development
@@ -52,7 +56,7 @@ export function useCardDraft(dashboard: DashboardView, widget: Widget | null, pr
   useEffect(() => {
     if (!opened.current && widget !== null && saved.sql_query.trim() !== '') {
       opened.current = true;
-      preview.run(toPreviewBody(saved.sql_query, dashboard.filters, {}));
+      preview.run(saved.project_id, toPreviewBody(saved.sql_query, dashboard.filters, {}));
     }
   }, [widget, saved, dashboard.filters, preview]);
 
@@ -68,6 +72,16 @@ export function useCardDraft(dashboard: DashboardView, widget: Widget | null, pr
     filtered: Object.values(values).some((list) => list.some((value) => value.trim() !== '')),
     preview,
     run,
+    /**
+     * Another project: the shown result came from the old one, so the
+     * preview runs again at once when there is SQL to run.
+     */
+    setProject: (project: number) => {
+      setForm((current) => ({ ...current, project_id: project }));
+      if (form.sql_query.trim() !== '') {
+        runOn(project);
+      }
+    },
     save,
     backTo,
     submit: () => {

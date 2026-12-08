@@ -34,6 +34,8 @@ export interface CardToolState {
   fetching: boolean;
   onExport: () => void;
   exporting: boolean;
+  /** The run was refused for this user (403): refresh and CSV would be refused too. */
+  forbidden: boolean;
 }
 
 /** The card editor's address; the dashboard id tells the editor which board the card sits on. */
@@ -49,6 +51,9 @@ export function cardTools(state: CardToolState): CardTool[] {
   const tools: CardTool[] = [];
   if (state.editTo !== undefined) {
     tools.push({ id: 'edit', label: t('widget.edit'), icon: 'edit', to: state.editTo });
+  }
+  if (state.forbidden) {
+    return tools;
   }
   tools.push(
     {

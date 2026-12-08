@@ -16,6 +16,7 @@ const form: WidgetForm = {
   visual_config: { x: null, y: [], money: [] },
   width: 2,
   height: 2,
+  project_id: 1,
 };
 
 const timedOut: Preview = {

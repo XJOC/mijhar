@@ -1,9 +1,11 @@
+import type { UseQueryResult } from '@tanstack/react-query';
 import { useParams, useSearchParams } from 'react-router';
 
 import { NotFound } from '../../components/ErrorState';
 import { QueryView } from '../../components/QueryView';
 import { Skeleton } from '../../components/Skeleton';
 import { t } from '../../i18n';
+import { useProjects } from '../admin/adminQueries';
 import { PagePadding } from '../dashboards/PagePadding';
 import { useDashboard } from '../dashboards/useDashboard';
 import { useWorkspaceTree } from '../workspace/useWorkspaceTree';
@@ -38,31 +40,35 @@ interface WidgetLoaderProps {
   widgetId: number | null;
 }
 
+/** A query that has not loaded yet, in the page's padding: its skeleton, or its error with a retry. */
+function Waiting<T>({ query }: { query: UseQueryResult<T> }) {
+  return (
+    <PagePadding>
+      <QueryView query={query} loading={<Skeleton lines={10} />}>
+        {() => null}
+      </QueryView>
+    </PagePadding>
+  );
+}
+
 /**
- * The dashboard gives the widget and the filters; the tree gives the project
- * the preview runs on. The editor lays out its own edges, so only the other
- * states take the page's padding.
+ * The dashboard gives the widget and the filters; the tree gives the
+ * dashboard's project, where a new card starts; the admin's project list
+ * gives the projects a card can run on. The editor lays out its own edges, so
+ * only the other states take the page's padding.
  */
 function WidgetLoader({ dashboardId, widgetId }: WidgetLoaderProps) {
   const dashboard = useDashboard(dashboardId);
   const tree = useWorkspaceTree();
+  const projects = useProjects();
   if (!dashboard.isSuccess) {
-    return (
-      <PagePadding>
-        <QueryView query={dashboard} loading={<Skeleton lines={10} />}>
-          {() => null}
-        </QueryView>
-      </PagePadding>
-    );
+    return <Waiting query={dashboard} />;
   }
   if (!tree.isSuccess) {
-    return (
-      <PagePadding>
-        <QueryView query={tree} loading={<Skeleton lines={10} />}>
-          {() => null}
-        </QueryView>
-      </PagePadding>
-    );
+    return <Waiting query={tree} />;
+  }
+  if (!projects.isSuccess) {
+    return <Waiting query={projects} />;
   }
   const view = dashboard.data;
   const project = tree.data.projects.find((item) => item.folders.some((folder) => folder.id === view.folder_id));
@@ -74,5 +80,7 @@ function WidgetLoader({ dashboardId, widgetId }: WidgetLoaderProps) {
       </PagePadding>
     );
   }
-  return <WidgetEditor key={widgetId ?? 'new'} dashboard={view} widget={widget} projectId={project.id} />;
+  return (
+    <WidgetEditor key={widgetId ?? 'new'} dashboard={view} widget={widget} projectId={project.id} projects={projects.data} />
+  );
 }

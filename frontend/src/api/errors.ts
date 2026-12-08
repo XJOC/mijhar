@@ -25,6 +25,11 @@ export function isUnauthenticated(error: unknown): boolean {
   return error instanceof ApiError && error.status === 401;
 }
 
+/** The user may not open this: on a card, its project is one they have no grant on (PROJECT_PLAN.md section 6). */
+export function isForbidden(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 403;
+}
+
 /**
  * Statuses where sending the same request again gets the same answer: the
  * thing is missing or not allowed, or the request itself is wrong (the guard's

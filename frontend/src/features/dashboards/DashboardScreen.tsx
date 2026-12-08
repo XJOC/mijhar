@@ -15,6 +15,7 @@ import { readFilterValues, writeFilterValues } from './filters';
 import { cardEditorPath } from './cardTools';
 import { boardClass, orderWidgets } from './grid';
 import { useDashboard } from './useDashboard';
+import { useProjectNames } from './widgetProject';
 import { WidgetCard } from './WidgetCard';
 
 function hasValues(values: FilterValues): boolean {
@@ -27,6 +28,7 @@ function DashboardContent({ dashboard }: { dashboard: DashboardView }) {
   const [params, setParams] = useSearchParams();
   const applied = useMemo(() => readFilterValues(dashboard.filters, params), [dashboard.filters, params]);
   const admin = useMe().data?.role === 'admin';
+  const projectName = useProjectNames(dashboard.id);
 
   function apply(values: FilterValues) {
     setParams(writeFilterValues(dashboard.filters, values, params));
@@ -53,6 +55,8 @@ function DashboardContent({ dashboard }: { dashboard: DashboardView }) {
               layout={dashboard.layout}
               filters={applied}
               actions={{ onClearFilters, editTo: admin ? cardEditorPath(widget) : undefined }}
+              // The project is an admin's concern; a viewer sees the card as part of the board.
+              projectName={admin ? projectName(widget.project_id) : null}
             />
           ))}
         </div>

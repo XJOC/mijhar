@@ -12,6 +12,8 @@ export interface WidgetForm {
   width: number;
   /** 1 to 3 board rows. */
   height: number;
+  /** The project the SQL runs on; the preview, the tables and completion follow it. */
+  project_id: number;
 }
 
 /** The default width of `widgets.width` in the schema. */
@@ -22,15 +24,21 @@ export function defaultHeight(chartType: ChartType): number {
   return chartType === 'kpi' ? 1 : 2;
 }
 
-/** A table shows any result as it is, so a new widget needs no axes to start with. */
-export const EMPTY_WIDGET: WidgetForm = {
-  title: '',
-  chart_type: 'table',
-  sql_query: '',
-  visual_config: { x: null, y: [], money: [] },
-  width: NEW_WIDGET_WIDTH,
-  height: defaultHeight('table'),
-};
+/**
+ * A table shows any result as it is, so a new widget needs no axes to start
+ * with. It runs on the dashboard's project until the admin picks another.
+ */
+export function emptyWidget(projectId: number): WidgetForm {
+  return {
+    title: '',
+    chart_type: 'table',
+    sql_query: '',
+    visual_config: { x: null, y: [], money: [] },
+    width: NEW_WIDGET_WIDTH,
+    height: defaultHeight('table'),
+    project_id: projectId,
+  };
+}
 
 /**
  * A new chart type. A pie draws one value column, so it keeps the first. A
@@ -57,6 +65,7 @@ export function widgetToForm(widget: Widget): WidgetForm {
     visual_config: widget.visual_config,
     width: widget.width,
     height: widget.height,
+    project_id: widget.project_id,
   };
 }
 
@@ -81,6 +90,7 @@ function fields(form: WidgetForm): Omit<WidgetUpdate, 'position'> {
     visual_config: form.visual_config,
     width: form.width,
     height: form.height,
+    project_id: form.project_id,
   };
 }
 

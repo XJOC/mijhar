@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 
-import { canRetry, errorMessage } from '../../api/errors';
+import { canRetry, errorMessage, isForbidden } from '../../api/errors';
 import type { ChartType } from '../../api/types';
 import { Button, buttonClass } from '../../components/Button';
 import { SkeletonBar } from '../../components/Skeleton';
@@ -106,7 +106,9 @@ export function CardEmpty({ kind, actions }: { kind: ChartType; actions: CardAct
 
 /**
  * The cause in one Arabic sentence and a retry. The machine code stays in the
- * server log (DESIGN.md, The Editor-Only SQL Rule).
+ * server log (DESIGN.md, The Editor-Only SQL Rule). A card the dashboard
+ * opened but refused to run is one whose project the user has no grant on,
+ * so it says that in the card's own words; a retry cannot help.
  */
 export function CardError({ kind, error, onRetry, actions }: { kind: ChartType; error: unknown; onRetry: () => void; actions: CardActions }) {
   return (
@@ -119,7 +121,7 @@ export function CardError({ kind, error, onRetry, actions }: { kind: ChartType; 
         </>
       }
     >
-      <span role="alert">{errorMessage(error)}</span>
+      <span role="alert">{isForbidden(error) ? t('widget.forbidden') : errorMessage(error)}</span>
     </StateMessage>
   );
 }
