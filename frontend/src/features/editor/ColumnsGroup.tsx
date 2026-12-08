@@ -14,8 +14,9 @@ interface ColumnsGroupProps {
 
 const HEADING = 'text-label font-medium text-ink-2';
 const HINT = 'text-label-small text-muted';
-const SELECT =
-  'h-9 w-full rounded-md border border-seam bg-bg px-2.5 font-mono text-figure text-ink transition-colors duration-150 ease-standard hover:border-seam-strong';
+/** A select inside the settings column, on the ground colour (DESIGN.md, Card editor). */
+export const SETTINGS_SELECT =
+  'h-9 w-full rounded-md border border-seam bg-bg px-2.5 text-control text-ink transition-colors duration-150 ease-standard hover:border-seam-strong';
 
 /** The group's frame: a seam below, live so a screen reader hears the lists change after a run. */
 function Group({ children }: { children: ReactNode }) {
@@ -102,7 +103,7 @@ function AxisSelect({ title, value, options, label, onChange }: AxisSelectProps)
       <label htmlFor={id} className={HEADING}>
         {t(title)}
       </label>
-      <select id={id} value={value ?? ''} onChange={(event) => onChange(event.target.value === '' ? null : event.target.value)} className={SELECT}>
+      <select id={id} value={value ?? ''} onChange={(event) => onChange(event.target.value === '' ? null : event.target.value)} className={`${SETTINGS_SELECT} font-mono text-figure`}>
         <option value="">–</option>
         {options.map((column) => (
           <option key={column} value={column}>

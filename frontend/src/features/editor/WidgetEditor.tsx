@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-import type { DashboardView, Widget } from '../../api/types';
+import type { DashboardView, Project, Widget } from '../../api/types';
 import { t } from '../../i18n';
 import { useSchema } from '../explorer/schema';
 import { EditorHeader } from './EditorHeader';
@@ -13,7 +13,10 @@ interface WidgetEditorProps {
   dashboard: DashboardView;
   /** null for a new widget. */
   widget: Widget | null;
+  /** The dashboard's project, where a new card starts. */
   projectId: number;
+  /** Every project, from the admin's list; the card may run on any of them. */
+  projects: readonly Project[];
 }
 
 interface WorkbenchProps {
@@ -48,11 +51,11 @@ function Workbench({ onSubmit, header, settings, children }: WorkbenchProps) {
   );
 }
 
-export function WidgetEditor({ dashboard, widget, projectId }: WidgetEditorProps) {
+export function WidgetEditor({ dashboard, widget, projectId, projects }: WidgetEditorProps) {
   const draft = useCardDraft(dashboard, widget, projectId);
   const { form, setForm, preview } = draft;
   // A failure here (such as catalog_too_large) only costs table completion, so it is not shown.
-  const schema = useSchema(projectId);
+  const schema = useSchema(form.project_id);
 
   const header = (
     <EditorHeader
@@ -74,6 +77,8 @@ export function WidgetEditor({ dashboard, widget, projectId }: WidgetEditorProps
       form={form}
       onForm={setForm}
       isNew={widget === null}
+      projects={projects}
+      onProject={draft.setProject}
       result={preview.lastGood?.result ?? null}
       filters={dashboard.filters}
       values={draft.values}

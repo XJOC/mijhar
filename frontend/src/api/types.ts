@@ -183,6 +183,8 @@ export interface Widget {
   width: number;
   /** 1 to 3 rows of the board's fixed row height. */
   height: number;
+  /** The project the widget runs on: its own, else its dashboard's. Never null here. */
+  project_id: number;
 }
 
 /** Matches `Layout` in bi-store: cells touching with 1px seams, or apart with their own frames. */
@@ -231,6 +233,11 @@ export interface WidgetUpdate {
   width: number;
   /** 1 to 3 rows. */
   height: number;
+  /**
+   * Optional on the server, where absent or null means the dashboard's
+   * project. Always sent here, so a PUT never moves a widget back to it.
+   */
+  project_id: number;
 }
 
 /** POST /admin/widgets. The reply is a `Widget` with its `sql_query`. */

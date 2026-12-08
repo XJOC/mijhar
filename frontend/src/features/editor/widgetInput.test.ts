@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Widget } from '../../api/types';
-import { defaultHeight, EMPTY_WIDGET, toNewWidget, toWidgetBody, validateWidget, widgetToForm, withType } from './widgetInput';
+import { defaultHeight, emptyWidget, toNewWidget, toWidgetBody, validateWidget, widgetToForm, withType } from './widgetInput';
 
 const saved: Widget = {
   id: 7,
@@ -13,7 +13,10 @@ const saved: Widget = {
   position: 4,
   width: 3,
   height: 3,
+  project_id: 2,
 };
+
+const EMPTY_WIDGET = emptyWidget(1);
 
 describe('validateWidget', () => {
   it('requires a title and SQL', () => {
@@ -29,10 +32,20 @@ describe('validateWidget', () => {
   });
 });
 
-describe('EMPTY_WIDGET', () => {
+describe('emptyWidget', () => {
   it('starts with the default width and the height of its type', () => {
     expect(EMPTY_WIDGET.width).toBe(2);
     expect(EMPTY_WIDGET.height).toBe(defaultHeight(EMPTY_WIDGET.chart_type));
+  });
+
+  it("starts on the dashboard's project", () => {
+    expect(emptyWidget(5).project_id).toBe(5);
+  });
+});
+
+describe('widgetToForm', () => {
+  it("opens a saved card on its own project, not the dashboard's", () => {
+    expect(widgetToForm(saved).project_id).toBe(2);
   });
 });
 
@@ -48,6 +61,7 @@ describe('toNewWidget', () => {
       position: 5,
       width: 4,
       height: 1,
+      project_id: 1,
     });
   });
 });
@@ -63,7 +77,12 @@ describe('toWidgetBody', () => {
       position: 4,
       width: 1,
       height: 2,
+      project_id: 2,
     });
+  });
+
+  it('sends the project the admin picked', () => {
+    expect(toWidgetBody(saved, { ...widgetToForm(saved), project_id: 3 }).project_id).toBe(3);
   });
 
   it('sends the saved width and height when they were not changed', () => {

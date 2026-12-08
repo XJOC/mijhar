@@ -343,6 +343,7 @@
   "widgets.height_medium": "متوسط",
   "widgets.height_large": "كبير",
   "editor.settings": "إعدادات البطاقة",
+  "editor.project": "المشروع",
   "editor.sql_label": "استعلام قراءة واحد",
   "editor.sql_hint_name": "الفلتر يُكتب باسمه مثل",
   "editor.sql_hint_block": "، والجزء بين",

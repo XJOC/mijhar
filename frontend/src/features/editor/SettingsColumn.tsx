@@ -1,9 +1,9 @@
-import type { KeyboardEvent, ReactNode } from 'react';
+import { useId, type KeyboardEvent, type ReactNode } from 'react';
 
-import type { DashboardFilter, FilterValues, QueryResult } from '../../api/types';
+import type { DashboardFilter, FilterValues, Project, QueryResult } from '../../api/types';
 import { t, type MessageKey } from '../../i18n';
 import { FilterField } from '../dashboards/FilterField';
-import { ColumnsGroup } from './ColumnsGroup';
+import { ColumnsGroup, SETTINGS_SELECT } from './ColumnsGroup';
 import { HEIGHT_LABEL } from './layoutInput';
 import { Segmented } from './Segmented';
 import { TypeTiles } from './TypeTiles';
@@ -14,6 +14,8 @@ interface SettingsColumnProps {
   form: WidgetForm;
   onForm: (form: WidgetForm) => void;
   isNew: boolean;
+  projects: readonly Project[];
+  onProject: (projectId: number) => void;
   /** The last successful preview; null before one ran. */
   result: QueryResult | null;
   filters: readonly DashboardFilter[];
@@ -60,13 +62,37 @@ function PreviewFilters({ filters, values, onValues, onRun }: Pick<SettingsColum
   );
 }
 
-/** The fixed column at inline-start: type, columns, size, and trial filter values. */
-export function SettingsColumn({ form, onForm, isNew, result, filters, values, onValues, onRun }: SettingsColumnProps) {
+/**
+ * The database the card reads (PROJECT_PLAN 2.13). An inactive project stays
+ * in the list, marked, so a card already on one opens as it is; its preview
+ * then says why it does not run.
+ */
+function ProjectGroup({ value, projects, onChange }: { value: number; projects: readonly Project[]; onChange: (id: number) => void }) {
+  const id = useId();
+  return (
+    <section className="flex flex-col gap-2 border-b border-seam px-4 pt-2.5 pb-3">
+      <label htmlFor={id} className="text-label font-medium text-ink-2">
+        {t('editor.project')}
+      </label>
+      <select id={id} value={value} onChange={(event) => onChange(Number(event.target.value))} className={SETTINGS_SELECT}>
+        {projects.map((project) => (
+          <option key={project.id} value={project.id}>
+            {project.is_active ? project.name : `${project.name} (${t('projects.inactive')})`}
+          </option>
+        ))}
+      </select>
+    </section>
+  );
+}
+
+/** The fixed column at inline-start: project, type, columns, size, and trial filter values. */
+export function SettingsColumn({ form, onForm, isNew, projects, onProject, result, filters, values, onValues, onRun }: SettingsColumnProps) {
   return (
     <aside
       aria-label={t('editor.settings')}
       className="overflow-auto border-e border-seam bg-panel max-phone:order-3 max-phone:overflow-visible max-phone:border-y max-phone:border-e-0"
     >
+      <ProjectGroup value={form.project_id} projects={projects} onChange={onProject} />
       <SettingsGroup title="widgets.chart_type">
         <TypeTiles value={form.chart_type} onChange={(type) => onForm(withType(form, type, isNew))} />
       </SettingsGroup>

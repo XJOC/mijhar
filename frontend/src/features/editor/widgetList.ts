@@ -23,6 +23,7 @@ export function toWidgetUpdate(widget: Widget, change: Partial<Pick<WidgetUpdate
     position: change.position ?? widget.position,
     width: change.width ?? widget.width,
     height: change.height ?? widget.height,
+    project_id: widget.project_id,
   };
 }
 
