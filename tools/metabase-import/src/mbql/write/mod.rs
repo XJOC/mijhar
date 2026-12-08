@@ -11,6 +11,7 @@ mod interval;
 mod scope;
 mod select;
 mod stage;
+mod summary;
 #[cfg(test)]
 mod testing;
 

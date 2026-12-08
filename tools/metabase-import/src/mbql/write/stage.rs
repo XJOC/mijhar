@@ -4,6 +4,7 @@ use super::Translated;
 use super::ident::quote;
 use super::scope::{Base, ImplicitJoin, OutCol, Scope};
 use super::select::{self, Column};
+use super::summary;
 use crate::mbql::ast::{Join, OrderTarget, Stage, Strategy};
 use crate::mbql::catalog::Catalog;
 use crate::mbql::refusal::Refusal;
@@ -18,30 +19,27 @@ pub(super) fn build(catalog: &Catalog, stage: &Stage, base: Base) -> Result<Tran
         implicit: Vec::new(),
         depth: 0,
     };
-    if !stage.aggregations.is_empty() || !stage.breakouts.is_empty() {
-        return Err(Refusal::Cannot("a summary"));
-    }
-    let columns = select::rows(&mut scope, stage)?;
+    let (columns, groups, summaries) =
+        if stage.aggregations.is_empty() && stage.breakouts.is_empty() {
+            (select::rows(&mut scope, stage)?, Vec::new(), Vec::new())
+        } else {
+            let summary = summary::of(&mut scope, stage)?;
+            (summary.columns, summary.groups, summary.summaries)
+        };
     let joins = explicit_joins(&mut scope)?;
     let mut wheres = Vec::with_capacity(stage.filters.len());
     for filter in &stage.filters {
         wheres.push(scope.filter(filter)?);
     }
-    let mut orders = Vec::with_capacity(stage.order_by.len());
-    for order in &stage.order_by {
-        let OrderTarget::Expr(expr) = &order.target else {
-            return Err(Refusal::Cannot(
-                "ordering by a summary that the stage does not have",
-            ));
-        };
-        let direction = if order.descending { " DESC" } else { "" };
-        orders.push(format!("{}{direction}", scope.expr(expr)?.text));
-    }
+    let orders = order_by(&mut scope, stage, &groups, &summaries)?;
     let mut lines = vec![select_line(&columns)?, from];
     lines.extend(joins);
     lines.extend(scope.implicit.iter().map(implicit_line));
     if !wheres.is_empty() {
         lines.push(format!("WHERE {}", wheres.join(" AND ")));
+    }
+    if !groups.is_empty() {
+        lines.push(format!("GROUP BY {}", groups.join(", ")));
     }
     if !orders.is_empty() {
         lines.push(format!("ORDER BY {}", orders.join(", ")));
@@ -53,6 +51,39 @@ pub(super) fn build(catalog: &Catalog, stage: &Stage, base: Base) -> Result<Tran
         sql: lines.join("\n"),
         columns: Some(columns.into_iter().map(|c| c.out).collect::<Vec<OutCol>>()),
     })
+}
+
+/// The stage's own order, then each breakout it does not already order by,
+/// ascending: Metabase sorts a grouped result by its breakouts.
+fn order_by(
+    scope: &mut Scope<'_>,
+    stage: &Stage,
+    groups: &[String],
+    summaries: &[(Option<String>, String)],
+) -> Result<Vec<String>, Refusal> {
+    let mut texts = Vec::new();
+    let mut orders = Vec::new();
+    for order in &stage.order_by {
+        let text = match &order.target {
+            OrderTarget::Expr(expr) => scope.expr(expr)?.text,
+            OrderTarget::Aggregation(uuid) => summaries
+                .iter()
+                .find(|(id, _)| id.as_deref() == Some(uuid))
+                .map(|(_, sql)| sql.clone())
+                .ok_or(Refusal::Cannot(
+                    "an order on a summary the stage does not have",
+                ))?,
+        };
+        let direction = if order.descending { " DESC" } else { "" };
+        orders.push(format!("{text}{direction}"));
+        texts.push(text);
+    }
+    for group in groups {
+        if !texts.contains(group) {
+            orders.push(group.clone());
+        }
+    }
+    Ok(orders)
 }
 
 fn select_line(columns: &[Column]) -> Result<String, Refusal> {
@@ -214,5 +245,209 @@ mod tests {
             refusal(unknown_expression),
             Refusal::UnknownColumn("Nope".to_owned())
         );
+    }
+}
+
+#[cfg(test)]
+mod summary_tests {
+    use serde_json::{Value, json};
+
+    use super::super::testing::{fld, refusal, run, sql};
+    use crate::mbql::refusal::Refusal;
+
+    fn count(uuid: &str) -> Value {
+        json!(["count", {"lib/uuid": uuid}])
+    }
+
+    fn agg(name: &str, field: i64, uuid: &str) -> Value {
+        json!([name, {"lib/uuid": uuid}, fld(field)])
+    }
+
+    fn by_unit(field: i64, unit: &str) -> Value {
+        let mut f = fld(field);
+        f[1]["temporal-unit"] = json!(unit);
+        f
+    }
+
+    #[test]
+    fn a_count_by_a_column_is_ordered_by_that_column() {
+        let stage = json!({"source-table": 10, "aggregation": [count("a")], "breakout": [fld(3)]});
+        let expected = "SELECT `orders`.`status` AS `status`, COUNT(*) AS `count`\n\
+                        FROM `orders`\n\
+                        GROUP BY `orders`.`status`\n\
+                        ORDER BY `orders`.`status`";
+        assert_eq!(sql(stage), expected);
+    }
+
+    #[test]
+    fn every_summary_takes_the_name_metabase_gives_it() {
+        let aggregations = [
+            agg("sum", 2, "a"),
+            agg("avg", 2, "b"),
+            agg("min", 2, "c"),
+            agg("max", 2, "d"),
+            agg("distinct", 8, "e"),
+            count("f"),
+        ];
+        let stage = json!({"source-table": 10, "aggregation": aggregations});
+        let expected = "SELECT SUM(`orders`.`total`) AS `sum`, AVG(`orders`.`total`) AS `avg`, \
+                        MIN(`orders`.`total`) AS `min`, MAX(`orders`.`total`) AS `max`, \
+                        COUNT(DISTINCT `orders`.`customer_id`) AS `count`, COUNT(*) AS `count_2`\n\
+                        FROM `orders`";
+        assert_eq!(sql(stage), expected);
+    }
+
+    #[test]
+    fn two_summaries_with_one_name_are_numbered() {
+        let aggregations = [agg("sum", 2, "a"), agg("sum", 1, "b"), agg("sum", 31, "c")];
+        let stage = json!({"source-table": 10, "aggregation": aggregations[..2]});
+        let columns = run(vec![stage]).unwrap().columns.unwrap();
+        let names: Vec<_> = columns.iter().map(|c| c.name.as_str()).collect();
+        assert_eq!(names, ["sum", "sum_2"]);
+        let stage = json!({"source-table": 10, "aggregation": [agg("sum", 2, "a"), agg("sum", 1, "b"), agg("sum", 2, "c")]});
+        let columns = run(vec![stage]).unwrap().columns.unwrap();
+        let names: Vec<_> = columns.iter().map(|c| c.name.as_str()).collect();
+        assert_eq!(names, ["sum", "sum_2", "sum_3"]);
+    }
+
+    #[test]
+    fn every_date_unit_returns_the_first_day_of_the_period() {
+        let units = [
+            ("day", "DATE(`orders`.`created_at`)"),
+            (
+                "month",
+                "CAST(DATE_FORMAT(`orders`.`created_at`, '%Y-%m-01') AS DATE)",
+            ),
+            (
+                "quarter",
+                "MAKEDATE(YEAR(`orders`.`created_at`), 1) + INTERVAL (QUARTER(`orders`.`created_at`) - 1) QUARTER",
+            ),
+            ("year", "MAKEDATE(YEAR(`orders`.`created_at`), 1)"),
+        ];
+        for (unit, bucket) in units {
+            let stage = json!({"source-table": 10, "aggregation": [count("a")], "breakout": [by_unit(4, unit)]});
+            let expected = format!(
+                "SELECT {bucket} AS `created_at`, COUNT(*) AS `count`\nFROM `orders`\n\
+                 GROUP BY {bucket}\nORDER BY {bucket}"
+            );
+            assert_eq!(sql(stage), expected, "{unit}");
+        }
+    }
+
+    #[test]
+    fn breakouts_come_first_and_the_same_column_twice_is_numbered() {
+        let stage = json!({"source-table": 10, "aggregation": [count("a")],
+            "breakout": [by_unit(4, "month"), fld(3), by_unit(4, "year")]});
+        let result = run(vec![stage]).unwrap();
+        let names: Vec<_> = result
+            .columns
+            .unwrap()
+            .iter()
+            .map(|c| c.name.clone())
+            .collect();
+        assert_eq!(names, ["created_at", "status", "created_at_2", "count"]);
+        assert!(result.sql.contains("\nORDER BY CAST(DATE_FORMAT(`orders`.`created_at`, '%Y-%m-01') AS DATE), `orders`.`status`, MAKEDATE("));
+    }
+
+    #[test]
+    fn an_explicit_order_comes_first_and_breakouts_not_in_it_follow() {
+        let stage = json!({"source-table": 10, "aggregation": [count("a")], "breakout": [fld(3), fld(9)],
+            "order-by": [["desc", {}, ["aggregation", {"lib/source-name": "count"}, "a"]]]});
+        let sql = sql(stage);
+        assert!(
+            sql.ends_with("\nORDER BY COUNT(*) DESC, `orders`.`status`, `orders`.`kind`"),
+            "{sql}"
+        );
+        let by_breakout = json!({"source-table": 10, "aggregation": [count("a")], "breakout": [fld(3), fld(9)],
+            "order-by": [["desc", {}, fld(9)]]});
+        let sql = super::super::testing::sql(by_breakout);
+        assert!(
+            sql.ends_with("\nORDER BY `orders`.`kind` DESC, `orders`.`status`"),
+            "{sql}"
+        );
+    }
+
+    #[test]
+    fn an_order_on_a_summary_repeats_its_expression() {
+        let stage = json!({"source-table": 10, "aggregation": [agg("sum", 2, "s"), count("c")],
+            "breakout": [fld(3)], "limit": 5,
+            "order-by": [["desc", {}, ["aggregation", {}, "s"]]]});
+        let expected = "SELECT `orders`.`status` AS `status`, SUM(`orders`.`total`) AS `sum`, COUNT(*) AS `count`\n\
+                        FROM `orders`\nGROUP BY `orders`.`status`\n\
+                        ORDER BY SUM(`orders`.`total`) DESC, `orders`.`status`\nLIMIT 5";
+        assert_eq!(sql(stage), expected);
+    }
+
+    #[test]
+    fn filters_apply_before_the_grouping() {
+        let stage = json!({"source-table": 10, "aggregation": [agg("sum", 2, "s")],
+            "filters": [["!=", {}, fld(3), "void"]]});
+        let expected = "SELECT SUM(`orders`.`total`) AS `sum`\nFROM `orders`\n\
+                        WHERE (`orders`.`status` <> 'void' OR `orders`.`status` IS NULL)";
+        assert_eq!(sql(stage), expected);
+    }
+
+    #[test]
+    fn expressions_group_summarise_and_order() {
+        let size = json!(["case", {"lib/expression-name": "Size"},
+            [[[">", {}, fld(2), 100], "big"]], "small"]);
+        let stage = json!({"source-table": 10, "expressions": [size],
+            "aggregation": [count("a")],
+            "breakout": [["expression", {"base-type": "type/Text"}, "Size"]]});
+        let case = "CASE WHEN `orders`.`total` > 100 THEN 'big' ELSE 'small' END";
+        let expected = format!(
+            "SELECT {case} AS `Size`, COUNT(*) AS `count`\nFROM `orders`\nGROUP BY {case}\nORDER BY {case}"
+        );
+        assert_eq!(sql(stage), expected);
+
+        let double = json!(["*", {"lib/expression-name": "Double"}, fld(2), 2]);
+        let stage = json!({"source-table": 10, "expressions": [double],
+            "aggregation": [["sum", {"lib/uuid": "s"}, ["expression", {}, "Double"]]]});
+        assert_eq!(
+            sql(stage),
+            "SELECT SUM((`orders`.`total` * 2)) AS `sum`\nFROM `orders`"
+        );
+    }
+
+    #[test]
+    fn datetime_diff_now_and_coalesce_calculate() {
+        let age = json!(["datetime-diff", {"lib/expression-name": "Age"}, by_unit_none(4), ["now", {}], "year"]);
+        let stage = json!({"source-table": 10, "expressions": [age],
+            "aggregation": [["max", {"lib/uuid": "m"}, ["expression", {}, "Age"]]]});
+        assert_eq!(
+            sql(stage),
+            "SELECT MAX(TIMESTAMPDIFF(YEAR, `orders`.`created_at`, NOW())) AS `max`\nFROM `orders`"
+        );
+    }
+
+    fn by_unit_none(field: i64) -> Value {
+        fld(field)
+    }
+
+    #[test]
+    fn summaries_the_rules_do_not_cover_are_refused() {
+        let text_sum = json!({"source-table": 10, "aggregation": [agg("sum", 3, "a")]});
+        assert!(matches!(refusal(text_sum), Refusal::Type { .. }));
+        let unknown = json!({"source-table": 10, "aggregation": [count("a")],
+            "order-by": [["asc", {}, ["aggregation", {}, "zzz"]]]});
+        assert!(matches!(refusal(unknown), Refusal::Cannot(_)));
+        let with_fields =
+            json!({"source-table": 10, "aggregation": [count("a")], "fields": [fld(1)]});
+        assert!(matches!(refusal(with_fields), Refusal::Cannot(_)));
+        let text_diff =
+            json!(["datetime-diff", {"lib/expression-name": "x"}, fld(3), ["now", {}], "year"]);
+        let stage = json!({"source-table": 10, "expressions": [text_diff], "fields": [["expression", {}, "x"]]});
+        assert!(matches!(refusal(stage), Refusal::Type { .. }));
+        let text_math = json!(["+", {"lib/expression-name": "x"}, fld(3), 1]);
+        let stage = json!({"source-table": 10, "expressions": [text_math], "fields": [["expression", {}, "x"]]});
+        assert!(matches!(refusal(stage), Refusal::Type { .. }));
+        let metric = json!({"source-table": 10, "aggregation": [["metric", {"lib/uuid": "m"}, 5]]});
+        assert_eq!(refusal(metric), Refusal::Unsupported("metric".to_owned()));
+        let binned = json!(["field", {"binning": {"strategy": "default"}}, 2]);
+        let binning =
+            json!({"source-table": 10, "aggregation": [count("a")], "breakout": [binned]});
+        assert_eq!(refusal(binning), Refusal::Unsupported("binning".to_owned()));
+        let week = json!({"source-table": 10, "aggregation": [count("a")], "breakout": [by_unit(4, "week")]});
+        assert_eq!(refusal(week), Refusal::Unsupported("week".to_owned()));
     }
 }
