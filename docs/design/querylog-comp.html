@@ -158,7 +158,6 @@ h1 { font-size: calc(22px * var(--fs)); font-weight: 600; line-height: 1.35; tex
 .mline { display: none; }
 .uc { font-size: calc(13px * var(--fs)); color: var(--ink-2); }
 .uc.gone { color: var(--muted); }
-.code .mono { font-size: 12px; }
 
 .st { display: inline-flex; align-items: center; gap: 7px; font-size: calc(13px * var(--fs)); color: var(--ink-2); }
 .st i { width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--prev); }
@@ -203,7 +202,6 @@ h1 { font-size: calc(22px * var(--fs)); font-weight: 600; line-height: 1.35; tex
 .state { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; max-width: 60ch; padding: 48px 24px; }
 .state h2 { font-size: calc(16px * var(--fs)); font-weight: 600; }
 .state p { font-size: calc(14px * var(--fs)); color: var(--ink-2); text-wrap: pretty; }
-.state .code { font-size: calc(12px * var(--fs)); color: var(--muted); }
 .state .acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
 .state ul { display: grid; gap: 4px; margin-top: 2px; font-size: calc(14px * var(--fs)); color: var(--ink-2); }
 .state li { display: flex; gap: 10px; }
@@ -227,9 +225,9 @@ h1 { font-size: calc(22px * var(--fs)); font-weight: 600; line-height: 1.35; tex
 .verdict { display: grid; gap: 6px; }
 .verdict .st { font-size: calc(14px * var(--fs)); font-weight: 500; }
 .verdict p { font-size: calc(14px * var(--fs)); color: var(--ink-2); text-wrap: pretty; }
-.err { display: grid; gap: 4px; padding: 10px 12px; border: 1px solid var(--seam); border-radius: var(--r-m); background: var(--bg); }
-.err .code { font-size: calc(12px * var(--fs)); color: var(--muted); }
-.err .code .mono { color: var(--ink-2); }
+.err { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--seam); border-radius: var(--r-m); background: var(--bg); }
+.err div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.err .n { flex: none; font-size: calc(12px * var(--fs)); color: var(--muted); white-space: nowrap; }
 .err p { font-size: calc(13px * var(--fs)); color: var(--ink-2); text-wrap: pretty; }
 .note { display: flex; gap: 8px; font-size: calc(13px * var(--fs)); line-height: 1.55; color: var(--ink-2); text-wrap: pretty; }
 .note .ic { width: 14px; height: 14px; margin-top: 3px; color: var(--muted); }
@@ -594,6 +592,14 @@ const ERRORS = {
   sql_multiple_statements: 'اكتب استعلاماً واحداً فقط.',
   sql_unsupported: 'تعذّر فهم الاستعلام، راجع صياغته.'
 };
+/* The list's short cause under the status word; the full sentence is in the inspector. A timeout's status word is its cause. */
+const CAUSE = {
+  query_failed: 'رفضته القاعدة',
+  source_unavailable: 'القاعدة لم تستجب',
+  sql_not_select: 'ليس استعلام قراءة',
+  sql_multiple_statements: 'أكثر من استعلام',
+  sql_unsupported: 'تعذّر فهم الاستعلام'
+};
 const PERIOD = { '24h': [DAY, 'آخر 24 ساعة'], '7d': [7 * DAY, 'آخر 7 أيام'], '30d': [30 * DAY, 'آخر 30 يوماً'], '90d': [90 * DAY, 'آخر 90 يوماً'] };
 const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 const WEEKDAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
@@ -743,7 +749,7 @@ function runRow(r) {
   const g = { key: r.g, w: r.w, p: r.p, src: r.src }, T = info(g), [word, tone] = STATUS[r.st];
   return `<div class="g-row" role="row" tabindex="-1" aria-selected="${isSel('r', r.id)}" data-run="${r.id}">
 <div class="c" role="gridcell"><span class="num tm">${hms(r.t)}</span></div>
-<div class="c" role="gridcell"><span class="st ${tone}"><i></i>${word}</span>${r.code ? `<span class="sub code"><span class="mono ltr">${r.code}</span></span>` : ''}</div>
+<div class="c" role="gridcell"><span class="st ${tone}"><i></i>${word}</span>${CAUSE[r.code] ? `<span class="sub">${CAUSE[r.code]}</span>` : ''}</div>
 <div class="c" role="gridcell"><span class="t${T.gone ? ' gone' : ''}">${esc(T.title)}</span><span class="p"><span class="tag">${SOURCE_TAG[r.src]}</span>${esc(T.path)}</span></div>
 <div class="c" role="gridcell"><span class="uc${r.user ? '' : ' gone'}">${userName(r.user)}</span></div>
 <div class="c end" role="gridcell"><span class="num">${sec(r.ms)}</span></div>
@@ -798,7 +804,7 @@ function groupDetail(g) {
   const srcs = Object.entries(g.srcs).sort((a, b) => b[1] - a[1]).map(([s, n]) => `${SOURCE[s]} ${m(int(n))}`).join('، ');
   return `<div class="i-head"><div><h2>${esc(T.title)}</h2><p class="i-sub">${esc(T.sub)}</p></div>${closeBtn}</div>
 <div class="verdict"><span class="st ${tone}"><i></i>${label}</span><p>${verdict(g)}</p></div>
-${codes.length ? `<div class="err">${codes.slice(0, 3).map(([code, n]) => `<span class="code">رمز الخطأ: <span class="mono ltr">${code}</span> · ${count(n, ['مرة واحدة', 'مرتان', 'مرات', 'مرة'])}</span><p>${ERRORS[code]}</p>`).join('')}</div>` : ''}
+${codes.length ? `<div class="err">${codes.slice(0, 3).map(([code, n]) => `<div><p>${ERRORS[code]}</p><span class="n">${count(n, ['مرة واحدة', 'مرتان', 'مرات', 'مرة'])}</span></div>`).join('')}</div>` : ''}
 ${edited ? `<p class="note warn">${ic('edit')}<span>عُدّلت البطاقة ${when(c.edited)}، وفشلت كل تشغيلاتها بعد التعديل.</span></p>` : ''}
 ${g.src === 'explorer' ? `<p class="note">${ic('info')}<span>السجل لا يحفظ اسم الجدول، فتُجمع صفحات المستعرض لكل مشروع في صف واحد.</span></p>` : ''}
 ${actions(g, true)}
@@ -827,7 +833,7 @@ function runDetail(r) {
   else if (T.gone) sqlNote = 'حُذفت البطاقة بعد هذا التشغيل.';
   return `${back}<div class="i-head"><div><h2>${esc(T.title)}</h2><p class="i-sub">تشغيل ${dayLabel(r.t)} ${m(hms(r.t))}</p></div>${closeBtn}</div>
 <div class="verdict"><span class="st ${tone}"><i></i>${word}</span><p>${runText(r, g.timeout)}</p></div>
-${r.code ? `<div class="err"><span class="code">رمز الخطأ: <span class="mono ltr">${r.code}</span></span><p>${ERRORS[r.code]}</p></div>` : ''}
+${r.code ? `<div class="err"><p>${ERRORS[r.code]}</p></div>` : ''}
 <p class="note">${ic('info')}<span>${sqlNote}</span></p>
 ${actions(g, true)}
 <dl class="meta"><dt>الوقت</dt><dd>${dateLong(r.t)}، ${m(hms(r.t))}</dd><dt>المصدر</dt><dd>${SOURCE[r.src]}${c && r.src === 'dashboard' ? ` «${esc(c.dash)}»` : ''}</dd><dt>المستخدم</dt><dd>${userName(r.user)}${r.user ? `<small><span class="ltr">${USERS[r.user][1]}@store.example</span></small>` : ''}</dd><dt>المشروع</dt><dd>${esc(PROJECTS[r.p].name)}</dd><dt>المدة</dt><dd>${m(sec(r.ms))} ث</dd><dt>الصفوف</dt><dd>${m(int(r.rows))}</dd><dt>مهلة المشروع</dt><dd>${m(secShort(g.timeout))} ث</dd><dt>رقم السجل</dt><dd>${m(r.id)}</dd></dl>
@@ -850,7 +856,7 @@ const skelInspector = `<div class="i-head"><div><span class="skel" style="width:
 const freshState = `<div class="state"><h2>لم يُشغَّل أي استعلام بعد</h2><p>يُسجَّل هنا كل استعلام يصل إلى قاعدة مشروع، مع من شغّله ومن أين، ومدته، وعدد صفوفه، ونتيجته. ما يُعرض من الذاكرة المؤقتة لا يُسجَّل، وما مضى عليه 90 يوماً يُحذف.</p>
 <ul><li><span class="mono">1</span>أضف مشروعاً واختبر اتصاله.</li><li><span class="mono">2</span>أنشئ لوحة، أو افتح المستعرض.</li><li><span class="mono">3</span>ارجع هنا لترى ما شُغّل وما فشل.</li></ul>
 <div class="acts"><a class="btn primary" href="#">إضافة مشروع</a><a class="btn" href="dashboard-comp.html">فتح اللوحات</a></div></div>`;
-const errorState = `<div class="state" role="alert"><h2>تعذّر تحميل السجل</h2><p>حدث خطأ في الخادم، أعد المحاولة بعد قليل. الاستعلامات نفسها لم تتأثر.</p><p class="code">رمز الخطأ: <span class="mono ltr">internal</span></p><div class="acts"><button class="btn" data-retry>إعادة المحاولة</button></div></div>`;
+const errorState = `<div class="state" role="alert"><h2>تعذّر تحميل السجل</h2><p>حدث خطأ في الخادم، أعد المحاولة بعد قليل. الاستعلامات نفسها لم تتأثر.</p><div class="acts"><button class="btn" data-retry>إعادة المحاولة</button></div></div>`;
 function noMatch() {
   const longer = S.period !== '90d';
   return `<div class="state"><h2>لا تشغيلات بهذه الفلاتر في ${PERIOD[S.period][1]}</h2><p>${longer ? 'جرّب فترة أطول، أو احذف فلتراً.' : 'احذف فلتراً لترى غيرها. ما قبل 90 يوماً لا يُحفظ.'}</p><div class="acts"><button class="btn" data-clear>مسح الفلاتر</button>${longer ? '<button class="btn" data-period="90d">آخر 90 يوماً</button>' : ''}</div></div>`;

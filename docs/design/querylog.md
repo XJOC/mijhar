@@ -9,7 +9,7 @@ The owner was not asked about this screen. The proposal rests on these assumptio
 - Editor runs are drafts and never raise attention.
 - The layout is a triage queue, chosen by the designer from three dealt structures.
 
-The screen uses only what `query_logs` stores today (user, project, card, source, duration, rows, status, error code, time), joined with the names of users, projects, cards, and dashboards. It needs no new column.
+The screen uses only what `query_logs` stores today (user, project, card, source, duration, rows, status, error code, time), joined with the names of users, projects, cards, and dashboards. It needs no new column. The screen reads the error code only to pick its Arabic words; the code itself never shows.
 
 ## Proposed DESIGN.md changes
 
@@ -32,7 +32,7 @@ The reference page is `docs/design/querylog-comp.html`. It is a triage queue, no
   - The menu is a 280px panel popover 6px under its chip, aligned to the chip's inline-start, with a strong-seam border. Arrow keys move through its options; Escape closes it and returns focus to the chip.
 - **Filters in the URL:** `view`, `period`, `status`, `source`, `user`, `project`, `card`, and `sel` (the selected card key or run id), so a link reproduces the view.
 - **Work area:** the list fills the width on the panel, and the 360px inspector sits at inline-end, separated by a seam. Below 1240px the inspector becomes the bottom sheet.
-- **Tabs:** حسب البطاقة (default) and كل التشغيلات, inspector-style tabs with the 2px accent underline, each with its count in mono small. At inline-end, a muted summary: "فشل 48 من 1,916 تشغيلاً".
+- **Tabs:** حسب البطاقة (default) and كل التشغيلات, tabs with the 2px accent underline, each with its count in mono small. At inline-end, a muted summary: "فشل 48 من 1,916 تشغيلاً".
 
 #### By card
 
@@ -72,28 +72,28 @@ The reference page is `docs/design/querylog-comp.html`. It is a triage queue, no
 
 #### Run by run
 
-- **Columns:** الوقت (HH:MM:SS in mono), الحالة (the dot and word, and the error code in mono small under it), ما شُغّل (the card or group title, then a source tag and the path), المستخدم, المدة (ث) (sortable), الصفوف. Numbers keep thousands separators; the run id does not.
+- **Columns:** الوقت (HH:MM:SS in mono), الحالة (the dot and word, and under it a short Arabic cause in 12px muted, such as "رفضته القاعدة"; a timeout needs none, because "انتهت المهلة" is its cause), ما شُغّل (the card or group title, then a source tag and the path), المستخدم, المدة (ث) (sortable), الصفوف. Numbers keep thousands separators; the run id does not.
 - **Day rows:** "اليوم، 7 ديسمبر", "أمس، 6 ديسمبر", then the weekday and date, sticky under the column header. They are hidden while the list is sorted by duration.
 - **Statuses:** نجح (prev), مقطوع (warn), خطأ, انتهت المهلة, محظور (down).
 - **Paging:** 50 runs a page, with "1–50 من 1,916 تشغيلاً" and two buttons, الأحدث and الأقدم.
 
 #### Inspector
 
-- **Card detail:** the header (title, then type and path in muted), then the state dot and word with one sentence that explains it with figures ("فشل كل تشغيل منذ اليوم 09:12، وعددها 14. آخر تشغيل ناجح اليوم 08:20."). Then the error codes in a seam frame on the ground, each with its count and its Arabic message from `ar.json`. When the card was edited shortly before a failing streak began, a warn line with an edit glyph says so ("عُدّلت البطاقة اليوم 09:08، وفشلت كل تشغيلاتها بعد التعديل."). Then the actions: the primary "فتح في المحرر" and "فتح اللوحة" at equal widths. Then the strip, the meta list (التشغيلات، فشلت، متوسط المدة، أطول مدة، المستخدمون، المصادر، مهلة المشروع), the last six runs as buttons (time, user, status), and the link "كل تشغيلاتها في السجل (49)", which switches to the run list filtered to the card.
-- **Run detail:** a quiet back button to the card, when the run was opened from one. Then the title and "تشغيل اليوم 10:21:07", the status with one sentence ("أعاد 434 صفاً في 0.27 ث.", "أُوقف عند مهلة المشروع، 10 ث، ولم يُعد نتيجة."), and the error frame. Then a note on the SQL, from the card's `updated_at`:
+- **Card detail:** the header (title, then type and path in muted), then the state dot and word with one sentence that explains it with figures ("فشل كل تشغيل منذ اليوم 09:12، وعددها 14. آخر تشغيل ناجح اليوم 08:20."). Then the causes in a seam frame on the ground: up to three, each the Arabic sentence from `errors.<code>` with its count at inline-end. The codes themselves never show (`DESIGN.md`, the Editor-Only SQL Rule). When the card was edited shortly before a failing streak began, a warn line with an edit glyph says so ("عُدّلت البطاقة اليوم 09:08، وفشلت كل تشغيلاتها بعد التعديل."). Then the actions: the primary "فتح في المحرر" and "فتح اللوحة" at equal widths. Then the strip, the meta list (التشغيلات، فشلت، متوسط المدة، أطول مدة، المستخدمون، المصادر، مهلة المشروع), the last six runs as buttons (time, user, status), and the link "كل تشغيلاتها في السجل (49)", which switches to the run list filtered to the card.
+- **Run detail:** a quiet back button to the card, when the run was opened from one. Then the title and "تشغيل اليوم 10:21:07", the status with one sentence ("أعاد 434 صفاً في 0.27 ث.", "أُوقف عند مهلة المشروع، 10 ث، ولم يُعد نتيجة."), and the error frame with the run's Arabic sentence. Then a note on the SQL, from the card's `updated_at`:
   - not edited since the run: "السجل لا يحفظ نص الاستعلام. لم تُعدَّل البطاقة بعد هذا التشغيل، فما يفتحه المحرر هو ما شُغّل."
   - edited since the run: "... عُدّلت البطاقة اليوم 09:08 بعد هذا التشغيل، فما يفتحه المحرر قد يختلف عمّا شُغّل."
 
   Then the actions, then the meta list (الوقت، المصدر، المستخدم with the email in mono، المشروع، المدة، الصفوف، مهلة المشروع، رقم السجل), and the card's strip around this run, with the run ringed.
 - **Groups without a card:** the explorer row notes that the log keeps no table name. The editor row says its failures are part of writing. Their action is a secondary "فتح المستعرض" or "فتح المحرر". Deleted cards have no action.
-- **Motion:** content swaps fade in and rise 6px over 200ms, as in the dashboard inspector, and the panel scrolls back to the top.
+- **Motion:** content swaps fade in and rise 6px over 200ms, and the panel scrolls back to the top.
 
 #### States
 
 - **Loading:** skeleton rows in the card table's shape (a title bar and a path bar, a state bar, a 160 by 20px strip block, two figure bars) and a skeleton inspector. The tab counts are blank, and the summary reads "جارٍ التحميل".
 - **First install, no runs:** no filter bar and no tabs. The list holds "لم يُشغَّل أي استعلام بعد", what will be recorded and what is not (cache hits, anything older than 90 days), three numbered steps, and "إضافة مشروع" (primary) with "فتح اللوحات".
 - **No match:** "لا تشغيلات بهذه الفلاتر في آخر 7 أيام", with "مسح الفلاتر" and, below 90 days, "آخر 90 يوماً". The inspector closes.
-- **Load error:** "تعذّر تحميل السجل", the cause, "رمز الخطأ:" with the code in an LTR span, and "إعادة المحاولة". The inspector closes.
+- **Load error:** "تعذّر تحميل السجل", the cause in one Arabic sentence, and "إعادة المحاولة", with no machine code. The inspector closes.
 
 #### Phone (760px and below)
 
@@ -124,7 +124,7 @@ The reference page is `docs/design/querylog-comp.html`. It is a triage queue, no
 - **Indexes,** in a new migration (`001_init.sql` stays untouched): `(widget_id, created_at)`, `(user_id, created_at)`, and `(project_id, created_at)`, next to the existing `created_at` index.
 - **Memory:** the aggregates are one `GROUP BY` in SQLite, and the strips come from `ROW_NUMBER() OVER (PARTITION BY group ORDER BY created_at DESC)` with 40 or fewer rows per group. A group list has a written limit (500 groups), and the run list is paged, so nothing reads the whole log into memory.
 - **Times:** `created_at` is stored in UTC. The screen shows the browser's local time, and "اليوم" and "أمس" follow the browser's day.
-- **Strings:** the five state words and their second lines, the five status words and their meanings, and the four source names go into `ar.json`. The error messages reuse `errors.<code>`. A load failure uses the existing `internal` code; no new error code is needed.
+- **Strings:** the five state words and their second lines, the five status words and their meanings, and the four source names go into `ar.json`. The error messages reuse `errors.<code>`. The list's short causes are new strings, `querylog.cause.<code>`, for `query_failed` ("رفضته القاعدة"), `source_unavailable` ("القاعدة لم تستجب"), `sql_not_select` ("ليس استعلام قراءة"), `sql_multiple_statements` ("أكثر من استعلام"), and `sql_unsupported` ("تعذّر فهم الاستعلام"). Each must fit the 128px status column. A code without one shows the status word alone. A load failure uses the existing `internal` code; no new error code is needed.
 - **Optional new column (not needed by the comp):** `target TEXT` on `query_logs`, the table name of an explorer or explorer-export run. With it, "تصفح الجداول" could split into one row per table, so a slow table shows up the way a slow card does. Without it, explorer runs group by project only, and the inspector says so.
 
 ## Open questions
