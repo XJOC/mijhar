@@ -20,6 +20,7 @@ fn input(title: &str, position: i64) -> WidgetInput {
         width: 2,
         // Not the column default, so an insert that leaves it out shows.
         height: 3,
+        project_id: None,
     }
 }
 

@@ -92,6 +92,7 @@ pub(crate) fn widget(dashcard: &DashCard, native: &NativeCard<'_>, position: i64
         position,
         width: width(dashcard.size_x),
         height: height(dashcard.size_y),
+        project_id: None,
     }
 }
 

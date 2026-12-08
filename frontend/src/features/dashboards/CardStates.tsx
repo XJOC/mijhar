@@ -1,19 +1,19 @@
 import type { ReactNode } from 'react';
+import { Link } from 'react-router';
 
 import { canRetry, errorMessage } from '../../api/errors';
 import type { ChartType } from '../../api/types';
-import { Button } from '../../components/Button';
-import { ErrorCode } from '../../components/ErrorState';
+import { Button, buttonClass } from '../../components/Button';
 import { SkeletonBar } from '../../components/Skeleton';
 import { t } from '../../i18n';
 import { barStyle } from './charts/BarList';
 
-/** What the four states need from the dashboard: how to clear the filters and how to show the SQL. */
+/** What the states and the header need from the dashboard: how to clear the filters and where the card is edited. */
 export interface CardActions {
   /** Set when filters are applied; empty results then suggest clearing them. */
   onClearFilters?: (() => void) | undefined;
-  /** Set for admins, who can see the card's query. */
-  onShowSql?: (() => void) | undefined;
+  /** Set for admins: the card editor's address. */
+  editTo?: string | undefined;
 }
 
 // Rows have a fixed height, so a state fills its card and sits in the middle of it.
@@ -68,6 +68,18 @@ export function CardSkeleton({ kind, bars }: { kind: ChartType; bars: boolean })
   );
 }
 
+/** For admins, the way to fix the card's query; a KPI cell is too small for it. */
+function OpenInEditor({ kind, actions }: { kind: ChartType; actions: CardActions }) {
+  if (kind === 'kpi' || actions.editTo === undefined) {
+    return null;
+  }
+  return (
+    <Link to={actions.editTo} className={`${buttonClass()} no-underline`}>
+      {t('widget.open_editor')}
+    </Link>
+  );
+}
+
 function StateMessage({ kind, children, actions }: { kind: ChartType; children: ReactNode; actions: ReactNode }) {
   return (
     <div className={stateBox(kind)}>
@@ -84,12 +96,7 @@ export function CardEmpty({ kind, actions }: { kind: ChartType; actions: CardAct
     <StateMessage
       kind={kind}
       actions={
-        <>
-          {filtered && <Button onClick={actions.onClearFilters}>{t('filters.clear')}</Button>}
-          {!filtered && kind !== 'kpi' && actions.onShowSql !== undefined && (
-            <Button onClick={actions.onShowSql}>{t('widget.show_sql')}</Button>
-          )}
-        </>
+        filtered ? <Button onClick={actions.onClearFilters}>{t('filters.clear')}</Button> : <OpenInEditor kind={kind} actions={actions} />
       }
     >
       {filtered ? t('widget.empty_filtered') : t('widget.empty')}
@@ -97,7 +104,10 @@ export function CardEmpty({ kind, actions }: { kind: ChartType; actions: CardAct
   );
 }
 
-/** The cause in Arabic, the machine code beside it, and a retry. */
+/**
+ * The cause in one Arabic sentence and a retry. The machine code stays in the
+ * server log (DESIGN.md, The Editor-Only SQL Rule).
+ */
 export function CardError({ kind, error, onRetry, actions }: { kind: ChartType; error: unknown; onRetry: () => void; actions: CardActions }) {
   return (
     <StateMessage
@@ -105,14 +115,11 @@ export function CardError({ kind, error, onRetry, actions }: { kind: ChartType; 
       actions={
         <>
           {canRetry(error) && <Button onClick={onRetry}>{t('action.retry')}</Button>}
-          {kind !== 'kpi' && actions.onShowSql !== undefined && (
-            <Button onClick={actions.onShowSql}>{t('widget.show_sql')}</Button>
-          )}
+          <OpenInEditor kind={kind} actions={actions} />
         </>
       }
     >
       <span role="alert">{errorMessage(error)}</span>
-      <ErrorCode error={error} />
     </StateMessage>
   );
 }

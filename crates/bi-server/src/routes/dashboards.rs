@@ -40,7 +40,10 @@ pub async fn get(
         dashboard: dashboard.into(),
         widgets: widgets
             .into_iter()
-            .map(|widget| WidgetBody::new(widget, show_sql))
+            .map(|widget| {
+                let project_id = widget.project_in(project.id);
+                WidgetBody::new(widget, project_id, show_sql)
+            })
             .collect(),
     }))
 }
@@ -111,6 +114,7 @@ mod tests {
                 "height",
                 "id",
                 "position",
+                "project_id",
                 "title",
                 "visual_config",
                 "width"

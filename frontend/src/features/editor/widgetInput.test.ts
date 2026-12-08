@@ -13,6 +13,7 @@ const saved: Widget = {
   position: 4,
   width: 3,
   height: 3,
+  project_id: 1,
 };
 
 describe('validateWidget', () => {

@@ -7,6 +7,9 @@ mod preview;
 mod widgets;
 mod workspace;
 
+#[cfg(test)]
+mod widget_project_tests;
+
 use axum::Router;
 use axum::middleware;
 use axum::routing::{get, post};
