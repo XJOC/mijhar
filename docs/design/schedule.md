@@ -84,8 +84,9 @@ The 360px end column, as a bottom sheet at 1240px and below (it opens when a row
    - an alert icon and the result word as its heading
    - the cause in a sentence
    - "ماذا تفعل:" and the fix
-   - the muted code line
    - the actions
+
+   It shows no machine code: the cause and the fix are the whole message (`DESIGN.md`, the Editor-Only SQL Rule).
 
    The causes the comp draws:
 
@@ -128,7 +129,7 @@ A workbench like the card editor: no tree above 760px, a breadcrumb back to the 
      - **Unknown email:** typing an email that is no user says "التقارير تصل لمستخدمي مجهر وحدهم، فأضفه من «المستخدمون» أولاً."
      - **List:** chosen people are rows with name, mono email, and a remove icon. The admin is added first, as "(أنت)".
   4. *قيم الفلاتر:*
-     - **Period:** the period chip from `find.md`, unchanged, opening the same popover. Inside a report, the popover's link line becomes "تتقدم «آخر 7 أيام» مع كل إرسال." for a preset and "التاريخان ثابتان، فكل تقرير يحمل الأرقام نفسها." for two dates.
+     - **Period:** the period chip from `find.md`, unchanged, opening the same popover. Like it, the popover shows no SQL variables or values. Inside a report, the popover's link line becomes "تتقدم «آخر 7 أيام» مع كل إرسال." for a preset and "التاريخان ثابتان، فكل تقرير يحمل الأرقام نفسها." for two dates.
      - **Send day:** for a preset, a checkbox "استبعد يوم الإرسال", on by default, with the hint "التقرير يصل قبل اكتمال يومه، فلا يُحسب. تقرير الأحد 13 ديسمبر سيغطي 6 – 12 ديسمبر."
      - **Other filters:** each of the dashboard's other filters as its chip.
   5. *البطاقات:* the dashboard's cards as a checklist, each with its type icon and how it appears in the email:
@@ -187,7 +188,7 @@ For a report whose database is down, the preview shows every card failed, and th
 
 ### States
 - **List loading:** five skeleton rows in the table's shape, and a skeleton inspector head. The filter control is hidden.
-- **List error:** "تعذّر تحميل التقارير المجدولة." with "لم يرد الخادم. التقارير نفسها تُرسل في مواعيدها، فهذا لا يوقفها.", the code line, and "إعادة المحاولة". The inspector column is removed.
+- **List error:** "تعذّر تحميل التقارير المجدولة." with "لم يرد الخادم. التقارير نفسها تُرسل في مواعيدها، فهذا لا يوقفها." and "إعادة المحاولة", with no code line. The inspector column is removed.
 - **Empty:** "لا تقارير مجدولة بعد." It explains what a scheduled report is with the "مبيعات الشهر" example and says the easiest path is the dashboard's "جدولة". The button opens a dashboard.
 - **Filter with no rows:** "كل التقارير وصلت في آخر موعد لها." or "لا تقارير موقوفة.", with "عرض الكل".
 - **Mail not configured:** "البريد غير مُعدّ في هذه النسخة." It explains the instance sends through the organization's own SMTP server and lists the four variables in an LTR mono block. "تقرير جديد" is disabled, and the note says the password stays in the environment file and never shows in the interface.

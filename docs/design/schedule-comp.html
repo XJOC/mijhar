@@ -147,7 +147,6 @@ tr:last-child td { border-bottom: 0; }
 .state-note { padding: 28px 24px 30px; max-width: 620px; }
 .state-note h2 { font-size: calc(16px * var(--fs)); font-weight: 600; }
 .state-note p { margin-top: 6px; font-size: calc(14px * var(--fs)); color: var(--ink-2); text-wrap: pretty; }
-.state-note .code { display: block; margin-top: 6px; font-size: calc(12px * var(--fs)); color: var(--muted); }
 .state-note .row-b { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 .env { margin-top: 14px; padding: 10px 14px; border: 1px solid var(--seam); border-radius: var(--r-m); background: var(--bg); font: 12px/1.9 var(--font-mono); color: var(--ink); direction: ltr; text-align: start; white-space: pre; overflow-x: auto; font-variant-ligatures: none; }
 .env i { font-style: normal; color: var(--kw); }
@@ -177,7 +176,6 @@ tr:last-child td { border-bottom: 0; }
 .alert.warn h3 .ic { color: var(--warn); }
 .alert p { margin-top: 6px; font-size: calc(13px * var(--fs)); color: var(--ink-2); text-wrap: pretty; }
 .alert p b { font-weight: 500; color: var(--ink); }
-.alert .code { display: block; margin-top: 6px; font-size: calc(12px * var(--fs)); color: var(--muted); }
 .alert .do { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .alert .done { margin-top: 8px; }
 .meta { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; padding: 12px 16px 14px; border-top: 1px solid var(--seam); font-size: calc(13px * var(--fs)); }
@@ -267,9 +265,6 @@ tr:last-child td { border-bottom: 0; }
 .custom .btn { align-self: flex-start; margin-top: 2px; }
 .pop-foot { display: flex; flex-direction: column; gap: 4px; padding: 10px 14px 12px; border-top: 1px solid var(--seam); font-size: calc(13px * var(--fs)); color: var(--muted); }
 .pop-foot b { font-weight: 500; color: var(--ink-2); }
-.vars { padding: 10px 14px 12px; border-top: 1px solid var(--seam); background: var(--bg); border-end-start-radius: var(--r-m); border-end-end-radius: var(--r-m); font-size: calc(13px * var(--fs)); color: var(--muted); }
-.vars div { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 4px; font: 12px var(--font-mono); color: var(--ink-2); direction: ltr; justify-content: flex-end; font-variant-ligatures: none; }
-.vars i { font-style: normal; color: var(--var); }
 
 /* editor */
 .edit { grid-row: 2; display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; }
@@ -645,7 +640,6 @@ dialog::backdrop { background: none; backdrop-filter: brightness(.5); }
     </div>
   </div>
   <div class="pop-foot"><span>تُقارن بـ <b id="perPrev"></b></span><span id="perLink"></span></div>
-  <div class="vars"><span>في الاستعلام، والنهاية هي اليوم الذي بعد آخر يوم:</span><div id="perVars"></div></div>
 </div>
 <div class="scrim" id="scrim"></div>
 
@@ -924,7 +918,7 @@ const renderList = () => {
   $('lFilter').innerHTML = [['all', 'الكل'], ['att', 'تحتاج انتباهاً'], ['paused', 'موقوفة']].map(([k, l]) => `<button aria-pressed="${U.filter === k}" data-f="${k}">${l} <span class="num">${counts[k]}</span></button>`).join('');
   $('countLine').innerHTML = `مرتبة بموعد الإرسال التالي`;
   if (U.mode === 'loading') { sheet.innerHTML = `<table class="sched"><thead><tr><th>التقرير</th><th>الموعد والمستلمون</th><th>آخر إرسال</th><th>التالي</th></tr></thead><tbody>${[64, 48, 72, 40, 56].map((w) => `<tr><td><span class="sk" style="width:${w}%"></span><span class="sk" style="width:${w - 22}%;margin-top:8px;height:10px"></span></td><td><span class="sk" style="width:70%"></span><span class="sk" style="width:50%;margin-top:8px;height:10px"></span></td><td><span class="sk" style="width:60%"></span></td><td><span class="sk" style="width:64%"></span></td></tr>`).join('')}</tbody></table>`; return; }
-  if (U.mode === 'error') { sheet.innerHTML = `<div class="state-note"><h2>تعذّر تحميل التقارير المجدولة.</h2><p>لم يرد الخادم. التقارير نفسها تُرسل في مواعيدها، فهذا لا يوقفها.</p><span class="code">رمز الخطأ: <span class="mono ltr">unavailable</span></span><div class="row-b"><button class="btn" id="retry">إعادة المحاولة</button></div></div>`; $('retry').onclick = () => { U.mode = 'loading'; renderAll(); setTimeout(() => { U.mode = 'data'; renderAll(); }, 700); }; return; }
+  if (U.mode === 'error') { sheet.innerHTML = `<div class="state-note"><h2>تعذّر تحميل التقارير المجدولة.</h2><p>لم يرد الخادم. التقارير نفسها تُرسل في مواعيدها، فهذا لا يوقفها.</p><div class="row-b"><button class="btn" id="retry">إعادة المحاولة</button></div></div>`; $('retry').onclick = () => { U.mode = 'loading'; renderAll(); setTimeout(() => { U.mode = 'data'; renderAll(); }, 700); }; return; }
   if (U.mode === 'empty') { sheet.innerHTML = `<div class="state-note"><h2>لا تقارير مجدولة بعد.</h2><p>التقرير المجدول يرسل أرقام لوحة بالبريد في موعد ثابت، مثل «مبيعات الشهر» كل يوم أحد الساعة 8:00 صباحاً، إلى من تختار من مستخدمي مجهر.</p><p>أسهل طريق: افتح اللوحة، واضبط فلاترها كما تريدها في التقرير، ثم اضغط «جدولة».</p><div class="row-b"><button class="btn" id="toDash">فتح «مبيعات الشهر»</button></div></div>`; $('toDash').onclick = () => go('dash'); return; }
   if (U.mode === 'nomail') { sheet.innerHTML = `<div class="state-note"><h2>البريد غير مُعدّ في هذه النسخة.</h2><p>التقارير المجدولة تصل بالبريد، ومجهر يرسلها عبر خادم البريد الذي تختاره مؤسستك (SMTP)، لا عبر خدمة خارجية.</p><p>أضف هذه المتغيرات إلى ملف البيئة على الخادم، ثم أعد تشغيل مجهر:</p>
     <pre class="env"><span class="cm"># .env</span>
@@ -948,9 +942,9 @@ const renderList = () => {
 
 /* ---------- the inspector ---------- */
 const WHY = {
-  source_unavailable: (s) => ({ cls: '', h: 'لم يُرسل التقرير', p: `قاعدة مشروع «${esc(DASH[s.dash].p)}» لم تستجب في المحاولات الثلاث، ففشلت كل بطاقات اللوحة. مجهر لا يرسل بريداً بلا أرقام، فلم يصل شيء إلى المستلمين.`, todo: 'تأكد أن خادم القاعدة يعمل، ثم اختبر اتصال المشروع وأعد الإرسال.', code: 'source_unavailable', acts: [['test', 'اختبار اتصال المشروع'], ['resend', 'أعد الإرسال الآن']] }),
-  query_timeout: (s, r) => { const c = DASH[s.dash].cards.find((x) => x.id === r.failed[0][0]); return { cls: 'warn', h: 'أُرسل ناقصاً', p: `استعلام «${c.t}» تجاوز مهلة المشروع (<span class="num">10</span> ثوانٍ). وصل التقرير ببقية البطاقات، وفي مكانها سطر يقول إنها تعذّرت.`, todo: 'افتح البطاقة في المحرر وخفّف استعلامها، أو ارفع مهلة المشروع. التقرير التالي يحاول من جديد.', code: 'query_timeout', acts: [['editor', 'فتح البطاقة في المحرر'], ['mail', 'كيف وصل']] }; },
-  smtp_recipient_rejected: (s, r) => { const u = user(r.rejected[0]); return { cls: 'warn', h: 'أُرسل ناقصاً', p: `رفض خادم البريد عنوان <b>${esc(u.name)}</b> (<span class="mono ltr">${u.email}</span>) مرتين متتاليتين، ووصل التقرير إلى الآخرين.`, todo: `صحّح بريده من «المستخدمون»، أو أزله من المستلمين.`, code: 'smtp_recipient_rejected', acts: [['remove', `إزالة ${esc(u.name.split(' ')[0])} من المستلمين`]] }; }
+  source_unavailable: (s) => ({ cls: '', h: 'لم يُرسل التقرير', p: `قاعدة مشروع «${esc(DASH[s.dash].p)}» لم تستجب في المحاولات الثلاث، ففشلت كل بطاقات اللوحة. مجهر لا يرسل بريداً بلا أرقام، فلم يصل شيء إلى المستلمين.`, todo: 'تأكد أن خادم القاعدة يعمل، ثم اختبر اتصال المشروع وأعد الإرسال.', acts: [['test', 'اختبار اتصال المشروع'], ['resend', 'أعد الإرسال الآن']] }),
+  query_timeout: (s, r) => { const c = DASH[s.dash].cards.find((x) => x.id === r.failed[0][0]); return { cls: 'warn', h: 'أُرسل ناقصاً', p: `استعلام «${c.t}» تجاوز مهلة المشروع (<span class="num">10</span> ثوانٍ). وصل التقرير ببقية البطاقات، وفي مكانها سطر يقول إنها تعذّرت.`, todo: 'افتح البطاقة في المحرر وخفّف استعلامها، أو ارفع مهلة المشروع. التقرير التالي يحاول من جديد.', acts: [['editor', 'فتح البطاقة في المحرر'], ['mail', 'كيف وصل']] }; },
+  smtp_recipient_rejected: (s, r) => { const u = user(r.rejected[0]); return { cls: 'warn', h: 'أُرسل ناقصاً', p: `رفض خادم البريد عنوان <b>${esc(u.name)}</b> (<span class="mono ltr">${u.email}</span>) مرتين متتاليتين، ووصل التقرير إلى الآخرين.`, todo: `صحّح بريده من «المستخدمون»، أو أزله من المستلمين.`, acts: [['remove', `إزالة ${esc(u.name.split(' ')[0])} من المستلمين`]] }; }
 };
 const whyOf = (s) => { const r = last(s); if (!r || r.st === 'ok') return null; if (r.st === 'fail') return WHY[r.code](s, r); if (r.failed) return WHY[r.failed[0][1]](s, r); if (r.rejected) return WHY.smtp_recipient_rejected(s, r); return null; };
 const histLine = (s, r) => {
@@ -968,7 +962,7 @@ const renderInsp = (swap) => {
       <a class="i-path" href="#" id="iPath">${esc(pathOf(s.dash))}</a><p class="sentence">${sentence(s)}</p>${tags}</div>
     <div class="i-actions"><button class="btn" id="iSend"${busy || s.paused ? ' disabled' : ''}>أرسل الآن</button><button class="btn" id="iEdit">تعديل</button><button class="btn" id="iPause"${busy ? ' disabled' : ''}>${s.paused ? 'استئناف' : 'إيقاف مؤقت'}</button></div>
     ${U.confirm === s.id ? `<div class="confirm" role="group" aria-label="تأكيد الإرسال">سيصل الآن إلى <b>${plural(s.rec.length, W.peopleN)}</b> بأرقام ${span(resolve(s.period, baseFor(NOW, s.ex)).start, resolve(s.period, baseFor(NOW, s.ex)).end)}. لا يتغير موعده التالي.<div class="row-b"><button class="btn primary" id="cGo">إرسال الآن</button><button class="btn" id="cNo">إلغاء</button></div></div>` : ''}
-    ${why ? `<div class="alert ${why.cls}" role="status"><h3>${ic('alert')}${why.h}</h3><p>${why.p}</p><p><b>ماذا تفعل:</b> ${why.todo}</p><span class="code">رمز الخطأ: <span class="mono ltr">${why.code}</span></span>
+    ${why ? `<div class="alert ${why.cls}" role="status"><h3>${ic('alert')}${why.h}</h3><p>${why.p}</p><p><b>ماذا تفعل:</b> ${why.todo}</p>
       <div class="do">${why.acts.map(([a, l]) => a === 'editor' ? `<a class="btn" href="editor-comp.html">${l}</a>` : `<button class="btn" data-act="${a}"${busy ? ' disabled' : ''}>${l}</button>`).join('')}</div>${U.tested[s.id] ? `<p class="done">${st('ok').replace('أُرسل', 'الاتصال يعمل الآن')}</p>` : ''}</div>` : ''}
     <dl class="meta"><dt>الإرسال التالي</dt><dd>${s.paused ? `موقوف منذ ${dayName(s.paused)}` : when(nx)}</dd><dt>البطاقات</dt><dd><span class="num">${shown}</span> من <span class="num">${D.cards.length}</span></dd><dt>أنشأه</dt><dd>${esc(s.by)}، ${span(s.since, s.since)}</dd></dl>
     <section class="i-sec"><h3>آخر الإرسالات</h3><ol class="hist">${k === 'sending' ? `<li><span class="h-t">${when(NOW)} · يدوياً</span>${st('sending')}<span class="h-d">إلى ${plural(s.rec.length, W.peopleN)}</span></li>` : ''}${s.runs.slice(0, 5).map((r) => histLine(s, r)).join('')}${!s.runs.length && k !== 'sending' ? `<li><span class="h-d">لم يُرسل بعد. أول إرسال ${s.paused ? 'بعد الاستئناف' : when(nx)}.</span></li>` : ''}</ol><p class="i-foot">يبقى السجل 90 يوماً.</p></section>
@@ -1093,7 +1087,6 @@ const openPop = (chip, code, base, onApply, sched) => {
   $('presets').innerHTML = PRESETS.map(([k, n, l]) => `<button type="button" class="preset" role="radio" aria-checked="${k === r.code && !!r.name}" data-p="${k}">${l}<small>${span(base - (n - 1) * DAY, base)}</small></button>`).join('');
   $('perPrev').textContent = span(pv.start, pv.end);
   $('perLink').textContent = sched ? (r.name ? `تتقدم «${r.name}» مع كل إرسال. للتاريخين ثابتين اختر «من» و«إلى».` : 'التاريخان ثابتان، فكل تقرير يحمل الأرقام نفسها.') : (r.name ? `الرابط يحمل «${r.name}»، فيتقدم مع الأيام. للتاريخين ثابتين اختر «من» و«إلى».` : 'الرابط يحمل التاريخين كما هما.');
-  $('perVars').innerHTML = `<span><i>{{period.start}}</i> ${iso(r.start)}</span><span><i>{{period.end}}</i> ${iso(r.end + DAY)}</span><span><i>{{period.prev_start}}</i> ${iso(pv.start)}</span>`;
   $('dFrom').value = iso(r.start); $('dTo').value = iso(r.end); $('dFrom').max = $('dTo').max = iso(sod(NOW)); validate();
   const pop = $('perPop'); pop.hidden = false; chip.setAttribute('aria-expanded', 'true');
   if (!phone()) {
