@@ -1,4 +1,4 @@
-# خطة مِجهَر (Mijhar)، أداة التحليل واستعراض الجداول: الإصدار 2.12
+# خطة مِجهَر (Mijhar)، أداة التحليل واستعراض الجداول: الإصدار 2.13
 
 > **الغرض:** هذه الوثيقة مصدر الحقيقة الوحيد (SSOT) للمشروع، ومكتوبة لتوجيه وكلاء AI. احفظها باسم `PROJECT_PLAN.md` في جذر المشروع.
 > **الإصدار 2.5 (2026-12-06):** الاسم مِجهَر والملف التنفيذي `mijhar`، وSQLPage مصدر مفتوح معتمد للاقتباس.
@@ -17,9 +17,24 @@
 
 > **الإصدار 2.12 (2026-12-08):** SQL في محرر البطاقة وحده: لا عمود جانبي بالاستعلام بجانب اللوحة، ولا رمز خطأ تقني في الواجهة.
 
+> **الإصدار 2.13 (2026-12-08):** البطاقة تحمل مشروعها، فاللوحة الواحدة تجمع بطاقات من أكثر من مشروع.
+
 ---
 
 ## 0. ما تغيّر
+
+### في الإصدار 2.13
+تجربة النقل على Metabase الحقيقي (2026-12-08): 4 لوحات من 14 تجمع أرقام مشروع مع أرقام قاعدة التحليلات. اللوحة كانت تتبع مشروعاً واحداً، فكانت هذه اللوحات تُرفض كاملة.
+
+| البند | الإصدار 2.12 | الإصدار 2.13 |
+| --- | --- | --- |
+| مشروع البطاقة | مشروع مجلد لوحتها دائماً | حقل `widgets.project_id` (القسم 6، `003_widget_project.sql`). `NULL` = مشروع اللوحة |
+| صلاحية تشغيل البطاقة | صلاحية مجلد اللوحة | صلاحية مجلد اللوحة، **ومعها** صف في `project_permissions` لمشروع البطاقة إن اختلف عن مشروع اللوحة. بدونه `403 forbidden` لتلك البطاقة وحدها |
+| حدود التنفيذ والـpool والكاش والسجل | من مشروع اللوحة | من مشروع البطاقة |
+| الاستعلام الواحد | على قاعدة واحدة | كما هو: لا `JOIN` بين مشروعين |
+| فلاتر اللوحة | تصل إلى كل بطاقة بالاسم | كما هي |
+| محرر البطاقة | بلا اختيار مشروع | قائمة "المشروع"، وافتراضها مشروع اللوحة. المعاينة وشجرة الجداول تتبعان المختار |
+| نقل لوحة Metabase بطاقاتها من قاعدتين | تُرفض | تُنقل إلى مشروع أكثر بطاقاتها (عند التساوي: الأصغر رقماً في Metabase)، وكل بطاقة تحمل مشروعها |
 
 ### في الإصدار 2.12
 طلب المالك واجهة نظيفة بلا SQL ظاهر (2026-12-08).
@@ -477,6 +492,16 @@ ALTER TABLE widgets ADD COLUMN height INTEGER NOT NULL DEFAULT 2
 UPDATE widgets SET height = 1 WHERE chart_type = 'kpi';
 ```
 
+### `003_widget_project.sql`
+```sql
+-- مشروع البطاقة حين يختلف عن مشروع لوحتها. NULL = مشروع اللوحة.
+-- RESTRICT: المشروع لا يُحذف وبطاقة في لوحة مشروع آخر تقرأ منه.
+ALTER TABLE widgets ADD COLUMN project_id INTEGER REFERENCES projects(id) ON DELETE RESTRICT;
+```
+البطاقة التي يساوي مشروعها مشروع لوحتها تُحفظ `NULL` دائماً، حتى لا يكون للحالة الواحدة شكلان.
+
+**صلاحية البطاقة من مشروع آخر:** من يفتح اللوحة يشغّل بطاقة من مشروع آخر إن كان مديراً، أو كان له صف في `project_permissions` لذلك المشروع والمشروع مفعّل. غير ذلك `403 forbidden` للبطاقة وحدها، وبقية اللوحة تعمل. القاعدة في `rbac.rs` وحده.
+
 **قاعدة الصلاحية:** المستخدم يرى مجلداً إن كان له صف في `project_permissions` بـ`all_folders = 1`، أو صف في `folder_permissions` لذلك المجلد مع صف في `project_permissions` لمشروعه. المستعرض يتبع `can_browse_tables` فقط. هذه القاعدة في `rbac.rs` وحده.
 
 **حذف صلاحية المشروع:** حذف صف من `project_permissions` يحذف صفوف المستخدم نفسه في `folder_permissions` لمجلدات ذلك المشروع، في المعاملة (transaction) نفسها. هكذا لا تعود صلاحيات قديمة حين يُضاف المستخدم للمشروع من جديد.
@@ -585,7 +610,9 @@ UPDATE widgets SET height = 1 WHERE chart_type = 'kpi';
 { "id": 1, "folder_id": 1, "title": "…", "description": "…", "layout": "seamed",
   "filters": [ { "name": "city", "label": "…", "kind": "text", "multiple": false, "allowed_values": [] } ],
   "widgets": [ { "id": 1, "dashboard_id": 1, "title": "…", "chart_type": "bar", "sql_query": "SELECT …",
-                 "visual_config": { "x": "day", "y": ["total"] }, "position": 0, "width": 2, "height": 2 } ] }
+                 "visual_config": { "x": "day", "y": ["total"] }, "position": 0, "width": 2, "height": 2,
+                 "project_id": 1 } ] }
+// widgets[].project_id: مشروع البطاقة الفعلي دائماً (رقم، لا null)، ولو كان مشروع اللوحة.
 // filters[].kind: "text" | "number" | "date"
 // layout: "seamed" | "spaced"
 // chart_type: "kpi" | "line" | "bar" | "area" | "pie" | "table"
@@ -651,7 +678,9 @@ UPDATE widgets SET height = 1 WHERE chart_type = 'kpi';
 // Widget. القائمة من GET /dashboards/:id.
 // POST /admin/widgets يرد 201 مع البطاقة بشكل widgets[] في GET /dashboards/:id، ومعها sql_query.
 { "dashboard_id": 1, "title": "…", "chart_type": "bar", "sql_query": "SELECT …",
-  "visual_config": { "x": "day", "y": ["total"], "money": ["total"] }, "position": 0, "width": 2, "height": 2 }
+  "visual_config": { "x": "day", "y": ["total"], "money": ["total"] }, "position": 0, "width": 2, "height": 2,
+  "project_id": 2 }
+// project_id اختياري في POST وPUT: غيابه أو null = مشروع اللوحة. مشروع غير موجود: 422 invalid_input.
 // visual_config.money اختياري (غيابه = قائمة فارغة): أسماء أعمدة تُعرض مبالغ بالريال. كل اسم غير فارغ وغير مكرر، وإلا 422 invalid_input.
 // PUT /admin/widgets/:id يرد 200. الجسم نفسه بلا dashboard_id: البطاقة لا تنتقل إلى لوحة أخرى.
 // title وsql_query غير فارغين، وwidth من 1 إلى 4، وheight من 1 إلى 3، وchart_type من القائمة أعلاه، وإلا 422 invalid_input.
@@ -661,7 +690,8 @@ UPDATE widgets SET height = 1 WHERE chart_type = 'kpi';
 **التنفيذ والتصدير والمعاينة واختبار الاتصال:**
 
 ```jsonc
-// POST /widgets/:id/run و POST /widgets/:id/export.csv. الصلاحية: المجلد (كما في GET /dashboards/:id).
+// POST /widgets/:id/run و POST /widgets/:id/export.csv. الصلاحية: المجلد (كما في GET /dashboards/:id)،
+// ومعها صلاحية مشروع البطاقة إن اختلف عن مشروع اللوحة (القسم 6).
 // filters: قيم فلاتر لوحة البطاقة بالاسم، والقيم نصوص دائماً. فلتر غائب أو قائمة فارغة = بلا قيمة.
 // اسم ليس من فلاتر اللوحة، أو قيمة خارج allowed_values حين لا تكون فارغة: 422 invalid_input.
 { "filters": { "city": ["الرياض"], "from": ["2024-01-01"] } }
@@ -795,6 +825,7 @@ UPDATE widgets SET height = 1 WHERE chart_type = 'kpi';
 ### المرحلة 7: نقل Metabase (`tools/metabase-import`)
 * أداة مستقلة تقرأ ملفات تصدير Metabase وتكتب عبر `bi-store` كمكتبة: أسئلة SQL تصير بطاقات، ولوحات Metabase تصير لوحات بالترتيب نفسه، وفلاترها المربوطة تصير فلاتر اللوحة.
 * Field Filters من الأنواع `date/range` و`date/month-year` و`string/=` تُحوَّل إلى كتل اختيارية على العمود الحقيقي (الخطة 2.11). الأسئلة المبنية بالواجهة، وField Filters من نوع آخر، تُدرج في تقرير للتحويل اليدوي.
+* لوحة بطاقاتها من أكثر من قاعدة تُنقل إلى مشروع أكثر بطاقاتها، وكل بطاقة تحمل مشروعها (الخطة 2.13).
 * **القبول:** كل لوحة منقولة تعرض الأرقام نفسها التي في Metabase.
 
 ### المرحلة 8: التغليف والنشر
