@@ -1,0 +1,31 @@
+# A local MariaDB for trying mijhar on fake data (docs/deploy/local-trial.md).
+# Bound to 127.0.0.1 only. The data stays in a volume after `down` and goes
+# with `down -v`.
+#
+#   docker compose -f scripts/fake-fill.compose.yml up -d --wait
+#
+# root (password `trial`) loads the schemas and runs scripts/fake-fill.sh;
+# `reader` (password `reader`) is the account mijhar connects with, and gets
+# SELECT on each trial database as it is created.
+name: mijhar-trial-db
+
+services:
+  mariadb:
+    image: mariadb:11.4
+    environment:
+      MARIADB_ROOT_PASSWORD: trial
+    # Arabic text in schemas without an explicit charset.
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    ports:
+      - "127.0.0.1:${TRIAL_DB_PORT:-33301}:3306"
+    volumes:
+      - data:/var/lib/mysql
+      - ./fake-fill.init.sql:/docker-entrypoint-initdb.d/reader.sql:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 2s
+      timeout: 5s
+      retries: 60
+
+volumes:
+  data:
