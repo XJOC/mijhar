@@ -86,11 +86,14 @@ async fn deleting_the_widget_keeps_the_row() {
                 x: None,
                 y: vec![],
                 money: vec![],
+                ..Default::default()
             },
             position: 0,
             width: 2,
             height: 2,
             project_id: None,
+            tab_id: None,
+            body: None,
         },
     )
     .await

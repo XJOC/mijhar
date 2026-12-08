@@ -20,11 +20,14 @@ fn input(project_id: Option<i64>) -> WidgetInput {
             x: None,
             y: Vec::new(),
             money: Vec::new(),
+            ..Default::default()
         },
         position: 0,
         width: 2,
         height: 2,
         project_id,
+        tab_id: None,
+        body: None,
     }
 }
 

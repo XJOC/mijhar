@@ -160,6 +160,7 @@ fn filter(name: &str, label: &str, kind: FilterKind) -> DashboardFilter {
         kind,
         multiple: false,
         allowed_values: vec![],
+        values_query: None,
     }
 }
 
@@ -237,6 +238,7 @@ async fn apply_writes_the_dashboard_and_a_second_run_adds_nothing() {
             x: Some("day".to_owned()),
             y: vec!["total".to_owned()],
             money: vec![],
+            ..Default::default()
         }
     );
     assert!(

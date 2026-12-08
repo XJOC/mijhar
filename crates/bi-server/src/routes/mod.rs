@@ -1,12 +1,23 @@
 mod admin;
 mod dashboards;
 mod explorer;
+mod filter_values;
 mod health;
 pub(crate) mod input;
 mod preview;
 mod widgets;
 mod workspace;
 
+#[cfg(test)]
+mod card_tab_tests;
+#[cfg(test)]
+mod tab_delete_tests;
+#[cfg(test)]
+mod tab_tests;
+#[cfg(test)]
+mod text_card_tests;
+#[cfg(test)]
+mod visual_config_tests;
 #[cfg(test)]
 mod widget_project_tests;
 
@@ -33,6 +44,10 @@ fn api_v1(state: &AppState) -> Router<AppState> {
         .nest("/admin", admin::router())
         .route("/workspace/tree", get(workspace::tree))
         .route("/dashboards/{id}", get(dashboards::get))
+        .route(
+            "/dashboards/{id}/filters/{name}/values",
+            get(filter_values::values),
+        )
         .route("/widgets/{id}/run", post(widgets::run))
         .route("/widgets/{id}/export.csv", post(widgets::export))
         .route("/projects/{id}/preview-sql", post(preview::preview))
