@@ -19,7 +19,6 @@ interface WidgetHeaderProps {
   onShowSql?: (() => void) | undefined;
   /** KPI and bar cells: the figure leads, so the time moves to the foot and the tools show on hover. */
   compact: boolean;
-  selected: boolean;
 }
 
 /**
@@ -41,10 +40,9 @@ export function Freshness({ run, inHeader = false }: { run: UseQueryResult<Query
 }
 
 // On KPI and bar cells the tools fade in on hover or focus, floating over the
-// title's end on the cell's own fill; on the selected cell they take their
-// place in the row, so the title is cut before them. Without hover and on
-// phones the row gives way to one menu button (DESIGN.md, Header). Written
-// out in full so Tailwind finds every class in the source.
+// title's end on the cell's own fill. Without hover and on phones the row
+// gives way to one menu button (DESIGN.md, Header). Written out in full so
+// Tailwind finds every class in the source.
 const FLOATING =
   'absolute end-2.5 top-3 bg-panel ps-1.5 opacity-0 transition-opacity duration-150 ease-standard group-hover:bg-cell-hover group-hover:opacity-100 group-focus-within:opacity-100';
 const ROW_HIDDEN = '[@media(hover:none)]:hidden max-phone:hidden';
@@ -53,13 +51,12 @@ const MENU_SHOWN = 'ms-auto hidden [@media(hover:none)]:flex max-phone:flex';
 interface ToolsProps {
   tools: CardTool[];
   compact: boolean;
-  selected: boolean;
   /** The editor's preview draws the tools as the board would, but they do nothing there. */
   inert: boolean;
 }
 
-function Tools({ tools, compact, selected, inert }: ToolsProps) {
-  const floating = compact && !selected ? FLOATING : 'ms-auto';
+function Tools({ tools, compact, inert }: ToolsProps) {
+  const floating = compact ? FLOATING : 'ms-auto';
   return (
     <>
       <div role="group" aria-label={t('widget.actions')} inert={inert} className={`flex items-center gap-px ${floating} ${ROW_HIDDEN}`}>
@@ -68,10 +65,8 @@ function Tools({ tools, compact, selected, inert }: ToolsProps) {
             key={tool.id}
             size="card"
             label={tool.label}
-            aria-pressed={tool.pressed}
             onClick={tool.onSelect}
             disabled={tool.disabled || inert}
-            className={tool.pressed === true ? 'bg-accent-wash text-accent-text' : ''}
           >
             <Icon name={tool.icon} size={15} className={tool.spinning ? 'animate-spin' : ''} />
           </IconButton>
@@ -90,7 +85,6 @@ interface CardHeaderProps {
   truncated: boolean;
   /** KPI and bar cells: the figure leads, so the time moves to the foot and the tools show on hover. */
   compact: boolean;
-  selected: boolean;
   /** How fresh the result is, shown in the header unless the cell is compact. */
   stamp: ReactNode;
   tools: CardTool[];
@@ -98,7 +92,7 @@ interface CardHeaderProps {
 }
 
 /** The title, how fresh and complete the result is, and the card's actions. */
-export function CardHeader({ title, headingId, truncated, compact, selected, stamp, tools, inert = false }: CardHeaderProps) {
+export function CardHeader({ title, headingId, truncated, compact, stamp, tools, inert = false }: CardHeaderProps) {
   return (
     <header className="flex min-h-7 items-center gap-2">
       <h2
@@ -117,16 +111,15 @@ export function CardHeader({ title, headingId, truncated, compact, selected, sta
         </span>
       )}
       {!compact && stamp}
-      <Tools tools={tools} compact={compact} selected={selected} inert={inert} />
+      <Tools tools={tools} compact={compact} inert={inert} />
     </header>
   );
 }
 
 /** The board's header for a card that runs on its own. */
-export function WidgetHeader({ title, headingId, run, onExport, exporting, onShowSql, compact, selected }: WidgetHeaderProps) {
+export function WidgetHeader({ title, headingId, run, onExport, exporting, onShowSql, compact }: WidgetHeaderProps) {
   const tools = cardTools({
     onShowSql,
-    selected,
     onRefresh: () => void run.refetch(),
     refreshing: run.isRefetching,
     fetching: run.isFetching,
@@ -139,7 +132,6 @@ export function WidgetHeader({ title, headingId, run, onExport, exporting, onSho
       headingId={headingId}
       truncated={run.data?.truncated === true}
       compact={compact}
-      selected={selected}
       stamp={<Freshness run={run} inHeader />}
       tools={tools}
     />

@@ -1,5 +1,5 @@
 import { useMutation, type UseQueryResult } from '@tanstack/react-query';
-import { useId, type MouseEvent } from 'react';
+import { useId } from 'react';
 
 import type { FilterValues, Layout, QueryResult, Widget } from '../../api/types';
 import { drawsBarList } from './charts/barLayout';
@@ -17,22 +17,11 @@ interface WidgetCardProps {
   layout: Layout;
   filters: FilterValues;
   actions: CardActions;
-  selected: boolean;
-  /** Set for admins: a click on the cell selects it and shows its query. */
-  onSelect?: (() => void) | undefined;
 }
 
-/**
- * Seamed cells draw their seam as an outline over the 1px gap and mark
- * selection inside (DESIGN.md, Inset Selection Rule); spaced cells carry
- * their own frame and turn it to the accent. Below 1240px the inspector is a
- * sheet, so no cell shows as selected.
- */
-export function cellFrame(layout: Layout, selected: boolean): string {
-  if (layout === 'spaced') {
-    return `rounded-md border ${selected ? 'border-accent max-sheet:border-seam' : 'border-seam'}`;
-  }
-  return `outline-1 outline-seam ${selected ? 'shadow-[inset_0_0_0_1px_var(--color-accent)] max-sheet:shadow-none' : ''}`;
+/** Seamed cells draw their seam as an outline over the 1px gap; spaced cells carry their own frame. */
+export function cellFrame(layout: Layout): string {
+  return layout === 'spaced' ? 'rounded-md border border-seam' : 'outline-1 outline-seam';
 }
 
 function CardBody({ widget, run, actions }: { widget: Widget; run: UseQueryResult<QueryResult>; actions: CardActions }) {
@@ -54,27 +43,17 @@ function CardBody({ widget, run, actions }: { widget: Widget; run: UseQueryResul
 }
 
 /** One board cell: it runs on its own, so a slow or failing card leaves the others alone. */
-export function WidgetCard({ widget, layout, filters, actions, selected, onSelect }: WidgetCardProps) {
+export function WidgetCard({ widget, layout, filters, actions }: WidgetCardProps) {
   const run = useWidgetRun(widget.id, filters);
   const exported = useMutation({ mutationFn: () => exportWidgetCsv(widget, filters) });
   const headingId = useId();
   // A bar list shares the KPI's compact header.
   const compact = widget.chart_type === 'kpi' || drawsBarList(widget.chart_type, widget.visual_config, run.data);
 
-  // Buttons and links inside the cell keep their own meaning, and so does the card's
-  // menu, which sits over the page; a click anywhere else selects the cell.
-  function selectFromCell(event: MouseEvent<HTMLElement>) {
-    if (onSelect !== undefined && !(event.target instanceof Element && event.target.closest('a, button, input, select, [popover]'))) {
-      onSelect();
-    }
-  }
-
   return (
     <section
       aria-labelledby={headingId}
-      data-selected={selected}
-      onClick={selectFromCell}
-      className={`group @container relative flex min-h-0 min-w-0 flex-col overflow-hidden bg-panel px-3.5 pt-3 pb-3.5 transition-colors duration-150 ease-standard hover:bg-cell-hover ${onSelect === undefined ? '' : 'cursor-pointer'} ${cellFrame(layout, selected)} ${spanClass(widget.width, widget.chart_type)} ${rowSpanClass(widget.height)}`}
+      className={`group @container relative flex min-h-0 min-w-0 flex-col overflow-hidden bg-panel px-3.5 pt-3 pb-3.5 transition-colors duration-150 ease-standard hover:bg-cell-hover ${cellFrame(layout)} ${spanClass(widget.width, widget.chart_type)} ${rowSpanClass(widget.height)}`}
     >
       <WidgetHeader
         title={widget.title}
@@ -84,7 +63,6 @@ export function WidgetCard({ widget, layout, filters, actions, selected, onSelec
         exporting={exported.isPending}
         onShowSql={actions.onShowSql}
         compact={compact}
-        selected={selected}
       />
       <ExportNotice exported={exported} />
       {/* A table with rows bleeds to the cell's edges and scrolls itself; other content

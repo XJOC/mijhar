@@ -104,10 +104,9 @@ export function CardMenu({ tools }: { tools: CardTool[] }) {
             key={tool.id}
             type="button"
             data-card-tool={tool.id}
-            aria-pressed={tool.pressed}
             disabled={tool.disabled}
             onClick={() => choose(tool)}
-            className={`flex h-11 w-full items-center gap-2.5 rounded-sm px-3 text-start text-control transition-colors duration-150 ease-standard hover:bg-panel hover:text-ink disabled:cursor-not-allowed disabled:opacity-60 ${tool.pressed === true ? 'text-accent-text' : ''}`}
+            className="flex h-11 w-full items-center gap-2.5 rounded-sm px-3 text-start text-control transition-colors duration-150 ease-standard hover:bg-panel hover:text-ink disabled:cursor-not-allowed disabled:opacity-60"
           >
             <Icon name={tool.icon} size={15} className={tool.spinning ? 'animate-spin' : ''} />
             <span>{tool.label}</span>

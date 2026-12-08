@@ -10,8 +10,6 @@ export interface CardTool {
   icon: IconName;
   onSelect: () => void;
   disabled: boolean;
-  /** Whether the query is open beside the board; undefined for tools that are not toggles. */
-  pressed: boolean | undefined;
   /** The icon turns while the result reloads. */
   spinning: boolean;
 }
@@ -20,7 +18,6 @@ export interface CardTool {
 export interface CardToolState {
   /** Set for admins; opens the card's query beside the board. */
   onShowSql: (() => void) | undefined;
-  selected: boolean;
   onRefresh: () => void;
   refreshing: boolean;
   fetching: boolean;
@@ -41,7 +38,6 @@ export function cardTools(state: CardToolState): CardTool[] {
       icon: 'sql',
       onSelect: state.onShowSql,
       disabled: false,
-      pressed: state.selected,
       spinning: false,
     });
   }
@@ -52,7 +48,6 @@ export function cardTools(state: CardToolState): CardTool[] {
       icon: 'refresh',
       onSelect: state.onRefresh,
       disabled: state.fetching,
-      pressed: undefined,
       spinning: state.refreshing,
     },
     {
@@ -61,7 +56,6 @@ export function cardTools(state: CardToolState): CardTool[] {
       icon: 'download',
       onSelect: state.onExport,
       disabled: state.exporting,
-      pressed: undefined,
       spinning: false,
     },
   );

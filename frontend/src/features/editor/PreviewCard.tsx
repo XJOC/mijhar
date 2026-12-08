@@ -30,7 +30,6 @@ interface PreviewCardProps {
 // The board's tools, drawn in the board's order but doing nothing here.
 const INERT_TOOLS = cardTools({
   onShowSql: () => undefined,
-  selected: false,
   onRefresh: () => undefined,
   refreshing: false,
   fetching: false,
@@ -100,14 +99,13 @@ export function PreviewCard({ form, preview, layout, filtered, stale, onRun }: P
   return (
     <section
       aria-labelledby={headingId}
-      className={`group @container relative flex min-h-0 min-w-0 flex-col overflow-hidden bg-panel px-3.5 pt-3 pb-3.5 ${cellFrame(layout, false)} ${spanClass(form.width, form.chart_type)} ${rowSpanClass(form.height)}`}
+      className={`group @container relative flex min-h-0 min-w-0 flex-col overflow-hidden bg-panel px-3.5 pt-3 pb-3.5 ${cellFrame(layout)} ${spanClass(form.width, form.chart_type)} ${rowSpanClass(form.height)}`}
     >
       <CardHeader
         title={form.title.trim() === '' ? t('widgets.new_title') : form.title}
         headingId={headingId}
         truncated={result?.truncated === true}
         compact={compact}
-        selected={false}
         stamp={stamp}
         tools={INERT_TOOLS}
         inert

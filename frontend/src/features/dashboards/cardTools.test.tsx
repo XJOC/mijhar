@@ -7,7 +7,6 @@ import { cardTools, type CardToolState } from './cardTools';
 
 const idle: CardToolState = {
   onShowSql: undefined,
-  selected: false,
   onRefresh: () => undefined,
   refreshing: false,
   fetching: false,
