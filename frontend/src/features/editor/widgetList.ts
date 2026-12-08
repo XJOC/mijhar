@@ -1,4 +1,5 @@
-import type { Widget, WidgetUpdate } from '../../api/types';
+import type { Tab, TextCardType, VisualConfig, Widget, WidgetUpdate } from '../../api/types';
+import { cardOf } from '../dashboards/cardKind';
 
 /** The grid has four columns (PROJECT_PLAN.md section 9). */
 export const WIDTHS: readonly number[] = [1, 2, 3, 4];
@@ -6,31 +7,77 @@ export const WIDTHS: readonly number[] = [1, 2, 3, 4];
 /** A card spans one to three rows of the board's fixed row height. */
 export const HEIGHTS: readonly number[] = [1, 2, 3];
 
-export interface WidgetChange {
-  id: number;
-  body: WidgetUpdate;
+/**
+ * PUT of a query card. A dashboard with tabs refuses a card with no `tab_id`
+ * (PROJECT_PLAN.md section 8), so it goes back with every save.
+ */
+export interface QueryUpdate extends WidgetUpdate {
+  tab_id: number | null;
 }
 
+/** PUT of a text or heading card: no SQL, no project, and no axes. */
+export interface TextCardUpdate {
+  title: '';
+  chart_type: TextCardType;
+  sql_query: '';
+  body: string;
+  visual_config: Pick<VisualConfig, 'x' | 'y'>;
+  position: number;
+  width: number;
+  height: number;
+  tab_id: number | null;
+}
+
+export type CardUpdate = QueryUpdate | TextCardUpdate;
+
+export interface WidgetChange {
+  id: number;
+  body: CardUpdate;
+}
+
+/** What a list action may change; everything else goes back as saved. */
+type Change = Partial<Pick<WidgetUpdate, 'position' | 'width' | 'height'>> & { tab_id?: number | null };
+
 /** PUT replaces the whole widget, so everything not changed goes back as saved. */
-export function toWidgetUpdate(widget: Widget, change: Partial<Pick<WidgetUpdate, 'position' | 'width' | 'height'>>): WidgetUpdate {
+export function toWidgetUpdate(widget: Widget, change: Change): CardUpdate {
+  const place = {
+    position: change.position ?? widget.position,
+    tab_id: change.tab_id === undefined ? widget.tab_id : change.tab_id,
+  };
+  const card = cardOf(widget);
+  if (card.kind === 'text') {
+    const heading = card.widget.chart_type === 'heading';
+    return {
+      title: '',
+      chart_type: card.widget.chart_type,
+      sql_query: '',
+      body: widget.body ?? '',
+      visual_config: { x: null, y: [] },
+      // A heading spans the board in one row, whatever was asked.
+      width: heading ? widget.width : (change.width ?? widget.width),
+      height: heading ? widget.height : (change.height ?? widget.height),
+      ...place,
+    };
+  }
   return {
     title: widget.title,
-    chart_type: widget.chart_type,
+    chart_type: card.widget.chart_type,
     // Admins always receive the SQL. Were it missing, the server refuses the
     // blank value with 422 instead of saving an empty query.
     sql_query: widget.sql_query ?? '',
     visual_config: widget.visual_config,
-    position: change.position ?? widget.position,
     width: change.width ?? widget.width,
     height: change.height ?? widget.height,
     project_id: widget.project_id,
+    ...place,
   };
 }
 
 /**
  * Moves the widget at `index` one step up (-1) or down (+1). Positions may
  * repeat (they default to 0), so the list is renumbered 0, 1, 2… and only
- * the widgets whose number changed are sent, as the folders screen does.
+ * the widgets whose number changed are sent, as the folders screen does. On
+ * a dashboard with tabs the list is one tab's cards.
  */
 export function moveWidget(widgets: readonly Widget[], index: number, step: -1 | 1): WidgetChange[] {
   const moving = widgets[index];
@@ -49,4 +96,9 @@ export function moveWidget(widgets: readonly Widget[], index: number, step: -1 |
 /** A new widget goes after the last one. */
 export function nextPosition(widgets: readonly Widget[]): number {
   return widgets.reduce((next, widget) => Math.max(next, widget.position + 1), 0);
+}
+
+/** A card moved to another tab goes to the end of it, at its own size. */
+export function moveToTab(widget: Widget, target: Tab, targetWidgets: readonly Widget[]): WidgetChange {
+  return { id: widget.id, body: toWidgetUpdate(widget, { tab_id: target.id, position: nextPosition(targetWidgets) }) };
 }
