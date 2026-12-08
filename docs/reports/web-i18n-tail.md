@@ -28,3 +28,8 @@
 ## افتراضات وأسئلة
 * لم أفحص بالنظر ولا شغّلت خادماً، كما طلب ملف المسار. لفّ البلاطة مبني على التخطيط ولم يُشاهد.
 * فاصل الآلاف يعتمد على `NUMBER_LOCALE`، وهي ثابتة 'en-US' للعربية والإنجليزية، فلا يتغير شيء فيهما؛ الأثر للغات المجتمع.
+
+## الجولة الثانية
+* `cardLabels.ts` (`cardSizeWords` عبر `joinList`) و`WidgetRow.tsx` و`PreviewCard.tsx` و`QueryPanel.tsx` و`ValuesQueryEditor.tsx` (الفاصلة من `t('list.comma')`): لا عربية ثابتة في الكود. `TextEditorSettings.tsx`: كلمتا المثال من المفتاحين الجديدين `text_editor.format_sample` و`text_editor.format_sample_url` في `ar.json` و`en.json`.
+* `scripts/check-rules.sh`: حُذفت المداخل الستة من `arabic_allowed`، فبقيت الثلاثة التي هي بيانات عن العربية (`valueSearch.ts` و`filters.ts` و`initial.ts`).
+* النتيجة في العربية لم تتغير، فلم أضف اختباراً فاشلاً جديداً؛ الاختبارات الحالية (847) والفحص الذاتي نجحت. لم يُفحص بالنظر.

@@ -84,7 +84,7 @@ function RowTitle({ widget }: { widget: Widget }) {
         </Link>
         <span className="text-label-small text-muted">
           {t(cardTypeLabel(widget))}
-          {widget.chart_type === 'heading' ? '' : `، ${cardSizeWords(widget)}`}
+          {widget.chart_type === 'heading' ? '' : `${t('list.comma')} ${cardSizeWords(widget)}`}
         </span>
       </span>
     </span>

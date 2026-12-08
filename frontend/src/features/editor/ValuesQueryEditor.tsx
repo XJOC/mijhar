@@ -41,8 +41,8 @@ function RunMeta({ preview, stale }: { preview: Preview; stale: boolean }) {
       <time dateTime={new Date(shown.at).toISOString()} dir="ltr" className="font-mono text-mono-small">
         {formatRunTime(shown.at)}
       </time>
-      {read.ok && `، ${plural('filters.picked', read.list.options.length, formatNumber(read.list.options.length))}`}
-      {stale && `، ${t('editor.before_edit')}`}
+      {read.ok && `${t('list.comma')} ${plural('filters.picked', read.list.options.length, formatNumber(read.list.options.length))}`}
+      {stale && `${t('list.comma')} ${t('editor.before_edit')}`}
     </span>
   );
 }

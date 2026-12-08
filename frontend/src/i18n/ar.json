@@ -694,5 +694,7 @@
   "editor.reader": "لقارئ الشاشة",
   "editor.reader_hint": "يُكتب من نتيجة الاستعلام تلقائياً.",
   "editor.reader_none": "لا نص بعد، الإعداد لا يطابق النتيجة.",
-  "list.comma": "،"
+  "list.comma": "،",
+  "text_editor.format_sample": "نص",
+  "text_editor.format_sample_url": "الرابط"
 }

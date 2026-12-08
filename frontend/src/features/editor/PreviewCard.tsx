@@ -83,7 +83,7 @@ function Stamp({ at, stale }: { at: number; stale: boolean }) {
       <time dateTime={new Date(at).toISOString()} dir="ltr" className="font-mono text-mono-small">
         {formatRunTime(at)}
       </time>
-      {stale && `، ${t('editor.before_edit')}`}
+      {stale && `${t('list.comma')} ${t('editor.before_edit')}`}
     </span>
   );
 }

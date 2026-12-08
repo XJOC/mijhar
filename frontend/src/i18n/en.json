@@ -642,5 +642,7 @@
   "editor.reader": "For screen readers",
   "editor.reader_hint": "Written automatically from the query result.",
   "editor.reader_none": "No text yet. The setup does not match the result.",
-  "list.comma": ","
+  "list.comma": ",",
+  "text_editor.format_sample": "text",
+  "text_editor.format_sample_url": "link"
 }

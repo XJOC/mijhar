@@ -240,20 +240,13 @@ i18n_report() {
 
 # Files that may hold Arabic letters in code, each with its reason. A shown
 # string belongs in the translation files, so an entry is for text that is
-# data about Arabic itself, or a debt another track pays off.
+# data about Arabic itself.
 arabic_allowed() {
   case $1 in
     # Data about Arabic, not words shown to a person.
     frontend/src/features/dashboards/valueSearch.ts) return 0 ;;  # letter folding table for searching values
     frontend/src/features/dashboards/filters.ts) return 0 ;;      # "،" also separates typed filter values
     frontend/src/features/workspace/initial.ts) return 0 ;;       # the article "ال" is skipped for a monogram
-    # Still shown in every language; moving them needs files outside the track that added this rule.
-    frontend/src/features/editor/TextEditorSettings.tsx) return 0 ;;   # sample words in the formatting help
-    frontend/src/features/editor/cardLabels.ts) return 0 ;;            # "و" between a card's width and rows
-    frontend/src/features/editor/WidgetRow.tsx) return 0 ;;            # "،" before the card size
-    frontend/src/features/editor/PreviewCard.tsx) return 0 ;;          # "،" before the stale note
-    frontend/src/features/editor/QueryPanel.tsx) return 0 ;;           # "،" in the status line
-    frontend/src/features/editor/ValuesQueryEditor.tsx) return 0 ;;    # "،" in the status line
   esac
   return 1
 }
