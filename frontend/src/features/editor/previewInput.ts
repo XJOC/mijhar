@@ -1,5 +1,5 @@
 import type { ChartType, DashboardFilter, FilterValues, PreviewSqlBody, QueryResult, VisualConfig } from '../../api/types';
-import { isNumericCell } from '../dashboards/charts/format';
+import { isNumericColumn } from '../dashboards/charts/axes';
 
 /**
  * Trial values from the filter chips. Blank values are left out, and a filter
@@ -27,18 +27,6 @@ export function needsAxes(type: ChartType): boolean {
  */
 export function xColumns(columns: readonly string[], visual: VisualConfig): string[] {
   return visual.x === null || columns.includes(visual.x) ? [...columns] : [...columns, visual.x];
-}
-
-/**
- * A column the chart can draw: every cell besides NULL is a number or
- * DECIMAL text. A column of only NULLs (or of no rows) passes, since its
- * type is unknown.
- */
-function isNumericColumn(result: QueryResult, index: number): boolean {
-  return result.rows.every((row) => {
-    const cell = row[index] ?? null;
-    return cell === null || isNumericCell(cell);
-  });
 }
 
 /**
