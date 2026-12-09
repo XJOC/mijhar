@@ -10,6 +10,7 @@ use axum::response::Response;
 use bi_engine::executor::{Format, Query};
 use bi_engine::limits::Output;
 use bi_engine::source::ProjectSource;
+use bi_engine::xlsx::Sheet;
 use bi_store::json_fields::DashboardFilter;
 use bi_store::models::{QuerySource, User, Widget};
 use bi_store::repos::{dashboards, folders, permissions, projects, widgets};
@@ -29,7 +30,7 @@ use crate::state::AppState;
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RunBody {
-    filters: FilterValues,
+    pub(super) filters: FilterValues,
 }
 
 pub async fn run(
@@ -131,16 +132,40 @@ impl Target {
             vars: &vars,
             format,
         };
-        let run = RunContext {
+        let source = match format {
+            Format::Json => QuerySource::Dashboard,
+            Format::Csv => QuerySource::Export,
+        };
+        query::run_logged(state, &self.source, &query, self.run_context(user, source)).await
+    }
+
+    /// `execute` for an Excel export: the rows go into `sheet`, and the log
+    /// row says `export`, as for a CSV.
+    pub(super) async fn execute_sheet(
+        &self,
+        state: &AppState,
+        user: &User,
+        values: &FilterValues,
+        sheet: &mut Sheet,
+    ) -> Result<Output, AppError> {
+        let vars = filters::variables(&self.filters, values)?;
+        // The sheet decides how cells are written; `format` is not read.
+        let query = Query {
+            sql: &self.widget.sql_query,
+            vars: &vars,
+            format: Format::Csv,
+        };
+        let run = self.run_context(user, QuerySource::Export);
+        query::run_logged_sheet(state, &self.source, &query, sheet, run).await
+    }
+
+    fn run_context(&self, user: &User, source: QuerySource) -> RunContext {
+        RunContext {
             user_id: user.id,
             project_id: self.project_id,
             widget_id: Some(self.widget.id),
-            source: match format {
-                Format::Json => QuerySource::Dashboard,
-                Format::Csv => QuerySource::Export,
-            },
-        };
-        query::run_logged(state, &self.source, &query, run).await
+            source,
+        }
     }
 }
 

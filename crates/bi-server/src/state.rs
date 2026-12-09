@@ -9,6 +9,7 @@ use crate::auth::password::Hasher;
 use crate::cleanup;
 use crate::config::Config;
 use crate::query::cache::ResultCache;
+use crate::query::exports::Exports;
 use crate::query::slot::Slots;
 
 /// Shared by every handler. Cloning is cheap: everything inside is
@@ -26,6 +27,8 @@ pub struct AppState {
     pub slots: Slots,
     /// Recent widget results; shared, since the cache is a handle.
     pub cache: ResultCache,
+    /// Dashboard workbooks, one at a time, and where they are made.
+    pub exports: Exports,
     /// Password hashing, one at a time.
     pub hasher: Hasher,
     /// Password sign-ins per email, capped at 1000 emails.
@@ -44,6 +47,7 @@ impl AppState {
             slots: Slots::new(config.max_concurrent_queries),
             sources: Arc::new(Sources::new()),
             cache,
+            exports: Exports::new(std::env::temp_dir()),
             hasher: Hasher::new(),
             attempts: Attempts::new(),
             config: Arc::new(config),

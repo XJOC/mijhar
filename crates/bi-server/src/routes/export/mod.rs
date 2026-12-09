@@ -1,0 +1,178 @@
+//! `POST /widgets/:id/export.xlsx` and `POST /dashboards/:id/export.xlsx`.
+//! The card's workbook has the one sheet of its rows; the dashboard's has an
+//! overview and a sheet per query card. Both run through the same checks as
+//! the CSV export and write the rows straight into a file on disk.
+
+mod about;
+mod cards;
+mod file;
+mod report;
+#[cfg(test)]
+mod tests;
+mod words;
+
+use std::time::Duration;
+
+use axum::extract::State;
+use axum::http::HeaderMap;
+use axum::response::Response;
+use bi_store::models::{Dashboard, User};
+use bi_store::repos::{dashboards, folders, permissions, projects, tabs, widgets};
+use serde::Deserialize;
+use tokio::time::Instant;
+
+use self::cards::{Done, Line};
+use self::file::Work;
+use self::report::{Cut, Failed, Report};
+use crate::auth::CurrentUser;
+use crate::error::AppError;
+use crate::query::count_headers;
+use crate::query::filters::{self, FilterValues};
+use crate::query::slot::hold;
+use crate::rbac;
+use crate::routes::input::{JsonBody, PathParams};
+use crate::routes::widgets::{RunBody, Target};
+use crate::state::AppState;
+
+/// The whole of a dashboard workbook: its cards, and zipping the file.
+const DASHBOARD_BUDGET: Duration = Duration::from_secs(120);
+
+pub async fn widget(
+    CurrentUser(user): CurrentUser,
+    State(state): State<AppState>,
+    PathParams(id): PathParams<i64>,
+    JsonBody(body): JsonBody<RunBody>,
+) -> Result<Response, AppError> {
+    let target = Target::open(&state, &user, id).await?;
+    let slot = state.slots.take().await?;
+    let mut work = Work::new(&state)?;
+    let mut sheet = work.book.sheet(&target.widget.title)?;
+    let output = target
+        .execute_sheet(&state, &user, &body.filters, &mut sheet)
+        .await?;
+    work.book.add(sheet);
+    let mut headers = HeaderMap::new();
+    count_headers(&mut headers, &output);
+    let disposition = format!("attachment; filename=\"widget-{id}.xlsx\"");
+    let response = work.save().await?.respond(headers, &disposition, None)?;
+    Ok(hold(response, slot))
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DashboardBody {
+    filters: FilterValues,
+    tab_id: Option<i64>,
+}
+
+pub async fn dashboard(
+    CurrentUser(user): CurrentUser,
+    State(state): State<AppState>,
+    PathParams(id): PathParams<i64>,
+    JsonBody(body): JsonBody<DashboardBody>,
+) -> Result<Response, AppError> {
+    let began = Instant::now();
+    let permit = state.exports.try_take()?;
+    let (dashboard, scope) = open(&state, &user, id, body.tab_id).await?;
+    // The filters are the board's, so a name it does not define is refused
+    // once, here, as a run refuses it, and not once per card.
+    filters::variables(&dashboard.filters, &body.filters)?;
+    let slot = state.slots.take().await?;
+    let mut work = Work::new(&state)?;
+    work.book.start_overview(words::ABOUT_SHEET)?;
+    let lines = tokio::time::timeout_at(
+        began + DASHBOARD_BUDGET,
+        cards::run(&state, &user, &body.filters, scope.cards, &mut work),
+    )
+    .await
+    .map_err(|_| AppError::ExportTimeout)?;
+    if lines
+        .iter()
+        .all(|line| matches!(line.done, Done::Failed { .. }))
+    {
+        return Err(AppError::ExportAllFailed);
+    }
+    let overview = about::overview(
+        &dashboard.title,
+        &user,
+        &dashboard.filters,
+        &body.filters,
+        &lines,
+        scope.left_out,
+    );
+    work.book.write_overview(&overview)?;
+    let saved = tokio::time::timeout_at(began + DASHBOARD_BUDGET, work.save())
+        .await
+        .map_err(|_| AppError::ExportTimeout)??;
+    let (headers, disposition) = dashboard_headers(&dashboard, id, &lines);
+    Ok(hold(
+        saved.respond(headers, &disposition, Some(permit))?,
+        slot,
+    ))
+}
+
+/// The dashboard if the user may open its folder, and the cards in scope.
+async fn open(
+    state: &AppState,
+    user: &User,
+    id: i64,
+    tab_id: Option<i64>,
+) -> Result<(Dashboard, cards::Selection), AppError> {
+    let pool = &state.pool;
+    let dashboard = dashboards::get(pool, id).await?;
+    let folder = folders::get(pool, dashboard.folder_id).await?;
+    let project = projects::get(pool, folder.project_id).await?;
+    let perms = permissions::for_user(pool, user.id).await?;
+    if !rbac::can_open_folder(user.role, &perms, &project, &folder) {
+        return Err(AppError::Forbidden);
+    }
+    let tabs = tabs::list(pool, id).await?;
+    let scope = cards::select(&tabs, widgets::list(pool, id).await?, tab_id)?;
+    Ok((dashboard, scope))
+}
+
+/// The report of what the file lacks, and the file's name.
+fn dashboard_headers(dashboard: &Dashboard, id: i64, lines: &[Line]) -> (HeaderMap, String) {
+    let mut headers = HeaderMap::new();
+    let report = Report {
+        sheets: 1 + lines
+            .iter()
+            .filter(|line| matches!(line.done, Done::Sheet { .. }))
+            .count(),
+        failed: lines
+            .iter()
+            .filter_map(|line| match line.done {
+                Done::Failed { code } => Some(Failed {
+                    id: line.card.id,
+                    title: line.card.title.clone(),
+                    code,
+                }),
+                Done::Sheet { .. } => None,
+            })
+            .collect(),
+        truncated: lines
+            .iter()
+            .filter_map(|line| match line.done {
+                Done::Sheet {
+                    rows,
+                    truncated: true,
+                    ..
+                } => Some(Cut {
+                    id: line.card.id,
+                    title: line.card.title.clone(),
+                    rows,
+                }),
+                _ => None,
+            })
+            .collect(),
+    };
+    if let Some(value) = report.header() {
+        headers.insert(report::REPORT, value);
+    }
+    let stem = report::file_stem(&dashboard.title, &format!("dashboard-{id}"));
+    let disposition = format!(
+        "attachment; filename*=UTF-8''{}.xlsx",
+        report::percent_encode(&stem)
+    );
+    (headers, disposition)
+}
