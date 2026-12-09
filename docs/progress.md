@@ -176,3 +176,5 @@
 | v2 | [`sec-pg-functions`](tracks/sec-pg-functions.md) | إصلاح أمان: الحارس يرفض دوال PostgreSQL التي تقرأ جدولاً بالاسم أو تشغّل SQL من نص | v2، مدموج |
 | v2 | [`sec-session-mode`](tracks/sec-session-mode.md) | إصلاح أمان: مِجهَر يضبط طريقة قراءة النصوص في كل اتصال، فيطابق الحارسُ القاعدة | v2، مدموج |
 | v2 | [`sec-sqlx-log`](tracks/sec-sqlx-log.md) | إصلاح أمان: لا يُكتب نص الاستعلام البطيء في السجل | v2، مدموج |
+| v2 | [`sec-csv-separator`](tracks/sec-csv-separator.md) | إصلاح أمان: حماية CSV من الصيغ بعد `;` أو سطر جديد في الخلية | v2، مدموج |
+| 1.0 | `sec-backport-1.0` | الإصلاحات 3 و4 و5 في فرع `release/1.0`، إصدار 1.0.3 | مدموج في `release/1.0` |
