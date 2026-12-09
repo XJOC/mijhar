@@ -27,7 +27,8 @@ function Actions({ folder, siblings }: { folder: WorkspaceFolder; siblings: read
   const { editing, edit } = useEditing();
   const groups = useFolderMenu(folder.id, placeAmong(siblings, folder.id), false);
   return (
-    <>
+    // One row, on phones too: the two buttons share it and the menu ends it.
+    <div className="flex items-center gap-2 max-phone:[&>button]:flex-1">
       {editing.kind !== 'new-folder' && (
         <Button onClick={() => edit({ kind: 'new-folder', parentId: folder.id })}>
           <Icon name="folder" />
@@ -41,7 +42,7 @@ function Actions({ folder, siblings }: { folder: WorkspaceFolder; siblings: read
         </Button>
       )}
       <RowMenu label={t('browse.actions_of').replace('{name}', folder.name)} groups={groups} className="[&>button]:size-8" />
-    </>
+    </div>
   );
 }
 

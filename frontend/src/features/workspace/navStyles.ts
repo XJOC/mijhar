@@ -11,7 +11,7 @@ export const leafItemClass = `${navItemClass} aria-[current=page]:bg-accent-wash
  * A folder row: a link whose start is kept free for the chevron button laid
  * over it, so the wash of the current page covers the whole row.
  */
-export const folderItemClass = `${ROW} ps-7 aria-[current=page]:bg-accent-wash aria-[current=page]:font-medium aria-[current=page]:text-ink`;
+export const folderItemClass = `${ROW} ps-6 aria-[current=page]:bg-accent-wash aria-[current=page]:font-medium aria-[current=page]:text-ink`;
 
 /** A project's row: a folder row in the weight of a heading. */
 export const projectItemClass = `${ROW} ps-7 font-medium text-ink aria-[current=page]:bg-accent-wash`;

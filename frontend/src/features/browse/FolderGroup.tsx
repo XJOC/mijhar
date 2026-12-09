@@ -33,7 +33,8 @@ function Head({ folder, place }: { folder: WorkspaceFolder; place: FolderPlace }
           {folder.name}
         </Link>
       </h2>
-      <span className="font-mono text-mono-small text-muted">{folder.dashboards.length}</span>
+      {/* A folder named only as the way down has no dashboards to count. */}
+      {!folder.path_only && <span className="font-mono text-mono-small text-muted">{folder.dashboards.length}</span>}
       {canEdit && <RowMenu label={t('browse.actions_of').replace('{name}', folder.name)} groups={groups} />}
     </div>
   );

@@ -5,8 +5,9 @@ import type { Trace } from './treeModel';
 // The location trace (DESIGN.md, Navigation): a 1px guide at inline-start
 // joins each child to its parent with a 10px tick, and the path down to the
 // open item is drawn in accent-text. --tick is where the tick meets the line.
+// A level indents 20px, so folders several deep keep room for their names.
 const BRANCH =
-  "relative ps-3.5 [--tick:16px] max-phone:[--tick:20px] before:absolute before:inset-y-0 before:start-0 before:w-px before:content-[''] after:absolute after:start-0 after:top-(--tick) after:h-px after:w-2.5 after:content-[''] last:before:bottom-auto last:before:h-(--tick)";
+  "relative ps-2.5 [--tick:16px] max-phone:[--tick:20px] before:absolute before:inset-y-0 before:start-0 before:w-px before:content-[''] after:absolute after:start-0 after:top-(--tick) after:h-px after:w-2.5 after:content-[''] last:before:bottom-auto last:before:h-(--tick)";
 
 // Each state sets both colours, so none of them fights a default of the base.
 const TRACE: Record<Trace, string> = {
@@ -17,7 +18,7 @@ const TRACE: Record<Trace, string> = {
 
 /** The children of an open container, each joined to it by the guide line. */
 export function Branches({ children }: { children: ReactNode }) {
-  return <ul className="ms-3.5">{children}</ul>;
+  return <ul className="ms-2.5">{children}</ul>;
 }
 
 export function Branch({ trace, children }: { trace: Trace; children: ReactNode }) {
