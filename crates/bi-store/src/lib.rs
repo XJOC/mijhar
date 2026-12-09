@@ -1,5 +1,6 @@
 //! Application storage: the SQLite database, its migrations and repositories.
 
+pub mod builder;
 pub mod db;
 mod decimal;
 pub mod error;
