@@ -180,13 +180,13 @@ fn date_conditions_take_whole_days() {
 }
 
 #[test]
-fn the_last_periods_carry_their_count_and_whether_the_current_one_counts() {
+fn the_last_periods_count_the_current_one_in_their_number_when_it_is_included() {
     let stage = |amount: Value, unit: &str, include: bool| json!(["time-interval", {"include-current": include}, fld(4), amount, unit]);
     let got = conditions_of(vec![
-        stage(json!(-7), "day", true),
+        stage(json!(-6), "day", true),
         stage(json!(-30), "day", false),
         stage(json!("current"), "month", false),
-        stage(json!(-2), "quarter", true),
+        stage(json!(-1), "quarter", true),
         stage(json!(-1), "year", false),
     ]);
     let shown: Vec<(&str, u64, bool)> = got

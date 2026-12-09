@@ -179,12 +179,15 @@ impl Draft<'_, '_> {
         include_current: bool,
     ) -> Result<Condition, Unfit> {
         let (column, _) = self.typed(operand)?;
+        // Metabase counts the periods before the current one and then adds
+        // it when `include-current` is set; the builder's `count` holds the
+        // current one in its number, so that case is one more.
         let (count, current) = match amount {
             Amount::Current => (1, true),
             Amount::Periods(n) if n < 0 => {
-                let count = u32::try_from(n.unsigned_abs())
+                let before = u32::try_from(n.unsigned_abs())
                     .map_err(|_| Unfit::Shape("a period count past what the builder holds"))?;
-                (count, include_current)
+                (before + u32::from(include_current), include_current)
             }
             Amount::Periods(_) => return Err(Unfit::Shape("a period that has not come yet")),
         };

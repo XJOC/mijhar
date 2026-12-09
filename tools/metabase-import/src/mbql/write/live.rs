@@ -12,6 +12,7 @@ use bi_engine::source::{Connection as Link, ProjectSource, SourceKind, Sources};
 use serde_json::{Value, json};
 use sqlx::{Connection, MySqlConnection};
 
+mod builder_cases;
 mod cases;
 mod filters;
 
