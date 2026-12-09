@@ -24,6 +24,19 @@ describe('filterTables', () => {
   });
 });
 
+describe('filterTables with names', () => {
+  const labelOf = (name: string) => (name === 'orders' ? 'الطلبات' : null);
+
+  it('matches the written name as well as the original', () => {
+    expect(filterTables(tables, 'الطلب', labelOf).map((t) => t.name)).toEqual(['orders']);
+    expect(filterTables(tables, 'ord', labelOf).map((t) => t.name)).toEqual(['orders']);
+  });
+
+  it('ignores names when none is given', () => {
+    expect(filterTables(tables, 'الطلب')).toEqual([]);
+  });
+});
+
 describe('findTable', () => {
   it('matches the exact name only', () => {
     const schema = { tables };

@@ -6,12 +6,14 @@ import { Button } from '../../components/Button';
 import { CellText, DataTable } from '../../components/DataTable';
 import { Skeleton } from '../../components/Skeleton';
 import { t } from '../../i18n';
+import { columnLabel, displayName, type LabelIndex } from '../builder/labels';
 import { ExplorerQueryView } from './ExplorerQueryView';
 import { FilterBadge } from './FilterBadge';
 import { Pager } from './Pager';
 import { SearchBar } from './SearchBar';
 import { TableExport } from './TableExport';
 import { TableHeader } from './TableHeader';
+import { plainName } from './plainName';
 import { jumpPath, nextSort } from './tableState';
 import { useTableRows } from './useTableRows';
 import { useTableState } from './useTableState';
@@ -27,7 +29,7 @@ function relationsByColumn(relations: SchemaRelation[]): Map<string, SchemaRelat
   return byColumn;
 }
 
-export function TableView({ projectId, table }: { projectId: number; table: SchemaTable }) {
+export function TableView({ projectId, table, labels }: { projectId: number; table: SchemaTable; labels: LabelIndex }) {
   const columns = useMemo(() => new Set(table.columns.map((column) => column.name)), [table.columns]);
   const relations = useMemo(() => relationsByColumn(table.relations), [table.relations]);
   const keyColumns = useMemo(
@@ -57,7 +59,7 @@ export function TableView({ projectId, table }: { projectId: number; table: Sche
   // On a wider screen the view takes the page's height, so the table can fill what is left.
   return (
     <div className="flex h-full flex-col gap-4 max-phone:h-auto">
-      <TableHeader projectId={projectId} table={table}>
+      <TableHeader projectId={projectId} table={table} labels={labels}>
         {goBack !== null && <Button onClick={goBack}>{t('explorer.back')}</Button>}
         <TableExport projectId={projectId} table={table.name} state={state} />
       </TableHeader>
@@ -68,6 +70,7 @@ export function TableView({ projectId, table }: { projectId: number; table: Sche
         // Keyed by the applied search, so going back restarts the draft from the URL.
         key={JSON.stringify(state.search)}
         columns={table.columns.map((column) => column.name)}
+        columnText={(column) => plainName(displayName(columnLabel(labels, table.name, column), column))}
         applied={state.search}
         onSearch={(search) => update({ ...state, page: 1, search })}
       />

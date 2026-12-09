@@ -8,13 +8,16 @@ import { inputClass } from '../../components/form';
 import { Skeleton } from '../../components/Skeleton';
 import { bodyCellClass, bodyRowClass, headCellClass, tableFrameClass } from '../../components/tableStyles';
 import { t } from '../../i18n';
+import { displayName, tableLabel, type LabelIndex } from '../builder/labels';
 import { ApproxRows } from './ApproxRows';
 import { ExplorerQueryView } from './ExplorerQueryView';
+import { useLabelIndex } from './labelsQuery';
+import { NamePair } from './NamePair';
 import { filterTables, parseProjectId, tablesPath, useSchema } from './schema';
 
-function TableList({ projectId, tables }: { projectId: number; tables: SchemaTable[] }) {
+function TableList({ projectId, tables, labels }: { projectId: number; tables: SchemaTable[]; labels: LabelIndex }) {
   const [text, setText] = useState('');
-  const shown = filterTables(tables, text);
+  const shown = filterTables(tables, text, (name) => tableLabel(labels, name));
   return (
     <div className="flex flex-col gap-3">
       <input
@@ -46,9 +49,9 @@ function TableList({ projectId, tables }: { projectId: number; tables: SchemaTab
                 <td className={bodyCellClass}>
                   <Link
                     to={`${tablesPath(projectId)}/${encodeURIComponent(table.name)}`}
-                    className="break-all font-mono text-figure text-accent-text"
+                    className="break-all text-accent-text"
                   >
-                    {table.name}
+                    <NamePair name={displayName(tableLabel(labels, table.name), table.name)} monoAlone />
                   </Link>
                 </td>
                 <td className={`${bodyCellClass} text-end whitespace-nowrap`}>
@@ -67,6 +70,8 @@ function TableList({ projectId, tables }: { projectId: number; tables: SchemaTab
 export function TablesPage() {
   const projectId = parseProjectId(useParams().id);
   const schema = useSchema(projectId ?? 0, projectId !== null);
+  // Asked beside the schema, not after it, so the names cost no extra wait.
+  const labels = useLabelIndex(projectId ?? 0, schema.data, projectId !== null);
 
   if (projectId === null) {
     return <NotFound message={t('page.not_found')} />;
@@ -80,7 +85,7 @@ export function TablesPage() {
         loading={<Skeleton lines={8} />}
         empty={{ when: (data) => data.tables.length === 0, message: t('explorer.no_tables') }}
       >
-        {(data) => <TableList projectId={projectId} tables={data.tables} />}
+        {(data) => <TableList projectId={projectId} tables={data.tables} labels={labels} />}
       </ExplorerQueryView>
     </div>
   );
