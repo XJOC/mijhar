@@ -60,6 +60,9 @@ export function useCardIndex(only: readonly number[] | null) {
   });
   return {
     index: indexCards(loaded),
+    /** The dashboards asked for, in the tree's order, whether or not they have loaded. */
+    places,
+    views: new Map(loaded.map(({ place, view }) => [place.dashboard.id, view])),
     /** True while the tree or any wanted dashboard is still on its way, so a missing card may yet appear. */
     pending: tree.isPending || views.some((view) => view.isPending),
     failed: tree.isError,

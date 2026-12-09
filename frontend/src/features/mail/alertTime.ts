@@ -36,12 +36,24 @@ const DATE_FORMAT = new Intl.DateTimeFormat(DATE_LOCALE, { day: 'numeric', month
 
 /** "اليوم 7:00 م", "أمس 7:00 م", or "27 نوفمبر", by the days of the server's zone. */
 export function whenLabel(text: string, now: Date, offset: string): string {
-  const at = parseServerTime(text);
+  return whenAt(parseServerTime(text), now, offset);
+}
+
+/** `whenLabel` for a moment that is already a date. A time still to come keeps its hour: "غداً 9:00 ص", "8 ديسمبر 9:00 ص". */
+export function whenAt(at: Date, now: Date, offset: string): string {
   const apart = dayNumber(now, offset) - dayNumber(at, offset);
-  if (apart === 0 || apart === 1) {
-    return `${apart === 0 ? t('time.today') : t('time.yesterday')} ${clockLabel(at, offset)}`;
+  const clock = clockLabel(at, offset);
+  if (apart === 0) {
+    return `${t('time.today')} ${clock}`;
   }
-  return DATE_FORMAT.format(inZone(at, offset));
+  if (apart === 1) {
+    return `${t('time.yesterday')} ${clock}`;
+  }
+  if (apart === -1) {
+    return `${t('time.tomorrow')} ${clock}`;
+  }
+  const day = DATE_FORMAT.format(inZone(at, offset));
+  return apart < 0 ? `${day} ${clock}` : day;
 }
 
 /** "قبل 20 دقيقة", "قبل ساعتين", "قبل 3 أيام", or "الآن" for under a minute. */
@@ -60,4 +72,25 @@ export function agoLabel(text: string, now: Date): string {
   }
   const days = Math.floor(apart / DAY_MS);
   return plural('time.ago_days', days, String(days));
+}
+
+const SECONDS_PER_HOUR = 3600;
+const SECONDS_PER_DAY = 86_400;
+
+/**
+ * The next `count` checks of an alert, by the server's own rule (dates.rs, `next_check`): every full hour for an
+ * hourly alert, the chosen o'clock each day for a daily one, by the clock of the server's offset, always after `now`.
+ */
+export function nextChecks(frequency: 'hourly' | 'daily', hour: number | null, now: Date, offset: string, count: number): Date[] {
+  const shift = offsetMinutes(offset) * 60;
+  const local = Math.floor(now.getTime() / 1000) + shift;
+  const first =
+    frequency === 'daily' && hour !== null
+      ? (() => {
+          const today = Math.floor(local / SECONDS_PER_DAY) * SECONDS_PER_DAY + hour * SECONDS_PER_HOUR;
+          return today > local ? today : today + SECONDS_PER_DAY;
+        })()
+      : (Math.floor(local / SECONDS_PER_HOUR) + 1) * SECONDS_PER_HOUR;
+  const step = frequency === 'daily' && hour !== null ? SECONDS_PER_DAY : SECONDS_PER_HOUR;
+  return Array.from({ length: count }, (_, index) => new Date((first + index * step - shift) * 1000));
 }

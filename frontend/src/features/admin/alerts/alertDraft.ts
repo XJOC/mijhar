@@ -1,5 +1,5 @@
 import type { AlertBody } from '../../../api/alerts';
-import type { Alert, AlertPick, ChartType, FilterValues, VisualConfig } from '../../../api/types';
+import type { Alert, AlertPick, ChartType, DashboardFilter, FilterValues, VisualConfig } from '../../../api/types';
 import { t, type MessageKey } from '../../../i18n';
 import { isKpiLike } from '../../dashboards/cardKind';
 
@@ -183,4 +183,35 @@ export function bodyFromAlert(alert: Alert, change: Partial<Pick<AlertBody, 'pau
     paused: alert.paused,
     ...change,
   };
+}
+
+/** The limit with its thousands separators, as the field shows it once it loses focus: "1250000.5" reads "1,250,000.5". */
+export function groupLimit(text: string): string {
+  const clean = normalizeLimit(text);
+  const match = /^(-?)(\d+)(\.\d+)?$/.exec(clean);
+  if (match === null) {
+    return text;
+  }
+  return `${match[1] ?? ''}${(match[2] ?? '').replace(/\B(?=(\d{3})+$)/g, ',')}${match[3] ?? ''}`;
+}
+
+/**
+ * "تحت" with "اليوم": today's number starts at zero and only grows, so a "below" condition holds every morning.
+ * The editor warns, and saving stays possible (docs/design/alerts.md, Editor).
+ */
+export function underWithToday(op: Op, filters: FilterValues): boolean {
+  return op === 'lt' && Object.values(filters).some((values) => values.includes('@day:0'));
+}
+
+/**
+ * The filter values for every filter the dashboard has, and for none it does not have: a name the dashboard lacks
+ * is refused by the server, and a filter with no value is sent as an empty list, as the board sends it.
+ */
+export function fillFilters(defs: readonly DashboardFilter[], values: FilterValues): FilterValues {
+  return Object.fromEntries(defs.map((filter) => [filter.name, values[filter.name] ?? []]));
+}
+
+/** An alert with no card yet, from "تنبيه جديد" in the list: the card is chosen in the editor. */
+export function blankDraft(meId: number): AlertDraft {
+  return { name: '', nameTouched: false, column: '', pick: 'last', op: 'gt', limit: '', filters: {}, frequency: 'hourly', hour: DEFAULT_HOUR, repeat: 'once', recipients: [meId], paused: false };
 }

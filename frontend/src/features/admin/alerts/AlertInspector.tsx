@@ -11,7 +11,7 @@ import { SkeletonBar } from '../../../components/Skeleton';
 import { plural, t } from '../../../i18n';
 import { fill } from '../../dashboards/drill';
 import { cadenceWords } from '../../mail/alertText';
-import { whenLabel } from '../../mail/alertTime';
+import { agoLabel, whenLabel } from '../../mail/alertTime';
 import { bodyFromAlert } from './alertDraft';
 import { filterWords } from './alertSentence';
 import { sentenceOf } from './alertView';
@@ -82,6 +82,32 @@ function MetaList({ alert, now, offset }: { alert: AlertDetail; now: Date; offse
   );
 }
 
+interface FootProps {
+  alert: AlertDetail;
+  deleting: boolean;
+  error: unknown;
+  onDelete: () => void;
+}
+
+/** The message on its own, and the danger zone: "حذف التنبيه" says who it stops reaching and what goes with it. */
+function InspectorFoot({ alert, deleting, error, onDelete }: FootProps) {
+  const people = alert.recipients.filter((recipient) => !recipient.left).length;
+  return (
+    <>
+      <div className="px-4">
+        <Link to={`/admin/alerts/${String(alert.id)}/message`} className={`${buttonClass()} no-underline`}>
+          <Icon name="eye" />
+          {t('alert.preview_message')}
+        </Link>
+      </div>
+      <section className="mx-4 flex flex-col gap-2 border-t border-seam pt-3.5">
+        <ConfirmAction label={t('alert.delete')} question={t('alert.delete_question')} pending={deleting} error={error} onConfirm={onDelete} />
+        <p className="text-label-small text-muted text-pretty">{fill(t('alert.delete_note'), { people: plural('alert.people', people, String(people)) })}</p>
+      </section>
+    </>
+  );
+}
+
 interface AlertInspectorProps {
   id: number;
   place: CardPlace | undefined;
@@ -110,7 +136,6 @@ export function AlertInspector({ id, place, mailOn, now, offset, onClose }: Aler
     );
   }
   const alert = detail.data;
-  const people = alert.recipients.filter((recipient) => !recipient.left).length;
   const runCheck = () => {
     check.start();
     actions.check.mutate(alert.id, { onSuccess: check.end, onError: () => check.end(null) });
@@ -119,7 +144,16 @@ export function AlertInspector({ id, place, mailOn, now, offset, onClose }: Aler
   return (
     <div className="flex animate-swap flex-col gap-4 py-4" key={alert.id}>
       <InspectorHead alert={alert} place={place} onClose={onClose} />
-      <NumberPanel alert={alert} now={now} result={check.result} />
+      <div className="mx-4">
+        <NumberPanel
+          value={alert.last_value}
+          op={alert.op}
+          limit={alert.limit}
+          failed={alert.state === 'failed' && !alert.paused}
+          note={alert.last_checked_at === null ? t('alert.never_checked') : fill(t('alert.checked_ago'), { ago: agoLabel(alert.last_checked_at, now) })}
+          result={check.result}
+        />
+      </div>
       <InspectorActions alert={alert} mailOn={mailOn} checking={check.checking} onCheckStart={check.start} onChecked={check.end} />
       <ProblemBlock
         alert={alert}
@@ -133,22 +167,7 @@ export function AlertInspector({ id, place, mailOn, now, offset, onClose }: Aler
       <MetaList alert={alert} now={now} offset={offset} />
       <EventList alert={alert} events={alert.events} now={now} offset={offset} checking={check.checking} />
       <RecipientList alert={alert} />
-      <div className="px-4">
-        <Link to={`/admin/alerts/${String(alert.id)}/message`} className={`${buttonClass()} no-underline`}>
-          <Icon name="eye" />
-          {t('alert.preview_message')}
-        </Link>
-      </div>
-      <section className="mx-4 flex flex-col gap-2 border-t border-seam pt-3.5">
-        <ConfirmAction
-          label={t('alert.delete')}
-          question={t('alert.delete_question')}
-          pending={actions.remove.isPending}
-          error={actions.remove.error}
-          onConfirm={() => actions.remove.mutate(alert.id)}
-        />
-        <p className="text-label-small text-muted text-pretty">{fill(t('alert.delete_note'), { people: plural('alert.people', people, String(people)) })}</p>
-      </section>
+      <InspectorFoot alert={alert} deleting={actions.remove.isPending} error={actions.remove.error} onDelete={() => actions.remove.mutate(alert.id)} />
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 
 import type { Alert, VisualConfig } from '../../../api/types';
-import { autoName, bodyFromAlert, columnSuggestions, draftFromAlert, emptyDraft, isLimit, normalizeLimit, opsFor, picksFor, previewKey, saveProblem, toBody, type CardRef } from './alertDraft';
+import { autoName, blankDraft, bodyFromAlert, columnSuggestions, draftFromAlert, emptyDraft, fillFilters, groupLimit, isLimit, normalizeLimit, opsFor, picksFor, previewKey, saveProblem, toBody, underWithToday, type CardRef } from './alertDraft';
 
 const VISUAL: VisualConfig = { x: 'day', y: ['revenue'], money: ['revenue'] };
 
@@ -120,4 +120,36 @@ test('a saved alert goes back as the body it came from, with only what changed',
   expect(same).toEqual({ widget_id: 41, name: 'a', value: {}, op: 'gt', limit: '50', filters: { day: ['@day:0'] }, frequency: 'hourly', hour: null, repeat: 'once', recipients: [2, 5], paused: false });
   expect(bodyFromAlert(alert, { paused: true }).paused).toBe(true);
   expect(bodyFromAlert(alert, { recipients: [2] }).recipients).toEqual([2]);
+});
+
+test('the limit gets its thousands separators when the field loses focus, and anything else is left alone', () => {
+  expect(groupLimit('1250000.5')).toBe('1,250,000.5');
+  expect(groupLimit('50')).toBe('50');
+  expect(groupLimit('-12000')).toBe('-12,000');
+  expect(groupLimit('abc')).toBe('abc');
+  expect(groupLimit('')).toBe('');
+  expect(normalizeLimit(groupLimit('1250000.5'))).toBe('1250000.5');
+});
+
+test('"below" with today in a date filter is the case the editor warns about', () => {
+  expect(underWithToday('lt', { day: ['@day:0'] })).toBe(true);
+  expect(underWithToday('lt', { from: ['@day:7'], to: ['@day:1'] })).toBe(false);
+  expect(underWithToday('gt', { day: ['@day:0'] })).toBe(false);
+  expect(underWithToday('rows', { day: ['@day:0'] })).toBe(false);
+});
+
+test('filters are sent for exactly the dashboard\'s filters, empty where the draft has no value', () => {
+  const defs = [
+    { name: 'from', label: 'من', kind: 'date' as const, multiple: false, allowed_values: [] },
+    { name: 'city', label: 'المدينة', kind: 'text' as const, multiple: false, allowed_values: [] },
+  ];
+  expect(fillFilters(defs, { from: ['@day:7'], gone: ['x'] })).toEqual({ from: ['@day:7'], city: [] });
+  expect(fillFilters([], { a: ['b'] })).toEqual({});
+});
+
+test('a blank draft has no card, the admin as its only recipient, and nothing to save yet', () => {
+  const blank = blankDraft(9);
+  expect(blank.recipients).toEqual([9]);
+  expect(blank.name).toBe('');
+  expect(blank.nameTouched).toBe(false);
 });

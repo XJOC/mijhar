@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 
-import { agoLabel, clockLabel, hourLabel, parseServerTime, whenLabel } from './alertTime';
+import { agoLabel, clockLabel, hourLabel, nextChecks, parseServerTime, whenAt, whenLabel } from './alertTime';
 
 const NOW = new Date('2026-12-06T17:20:00Z'); // 20:20 at +03:00
 
@@ -35,4 +35,20 @@ test('how long ago takes the plural of the unit', () => {
   expect(agoLabel('2026-12-06 15:20:00', NOW)).toBe('قبل ساعتين');
   expect(agoLabel('2026-12-06 14:20:00', NOW)).toBe('قبل 3 ساعات');
   expect(agoLabel('2026-12-03 17:20:00', NOW)).toBe('قبل 3 أيام');
+});
+
+test('the next checks follow the server: full hours, or the chosen hour each day, after now, in its offset', () => {
+  // 20:20 at +03:00: the next full hour is 21:00, which is 18:00 UTC.
+  expect(nextChecks('hourly', null, NOW, '+03:00', 3).map((date) => date.toISOString())).toEqual(['2026-12-06T18:00:00.000Z', '2026-12-06T19:00:00.000Z', '2026-12-06T20:00:00.000Z']);
+  // 8:00 at +03:00 has passed today, so the first is tomorrow: 05:00 UTC on the 7th.
+  expect(nextChecks('daily', 8, NOW, '+03:00', 2).map((date) => date.toISOString())).toEqual(['2026-12-07T05:00:00.000Z', '2026-12-08T05:00:00.000Z']);
+  // 21:00 is still ahead today.
+  expect(nextChecks('daily', 21, NOW, '+03:00', 1)[0]?.toISOString()).toBe('2026-12-06T18:00:00.000Z');
+  // Exactly on the hour is not "after now".
+  expect(nextChecks('hourly', null, new Date('2026-12-06T18:00:00Z'), '+03:00', 1)[0]?.toISOString()).toBe('2026-12-06T19:00:00.000Z');
+});
+
+test('a time still to come says tomorrow, or the date with its hour', () => {
+  expect(whenAt(new Date('2026-12-07T05:00:00Z'), NOW, '+03:00')).toBe('غداً 8:00 ص');
+  expect(whenAt(new Date('2026-12-09T05:00:00Z'), NOW, '+03:00')).toBe('9 ديسمبر 8:00 ص');
 });

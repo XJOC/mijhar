@@ -1,9 +1,10 @@
-import type { Alert } from '../../../api/types';
+import type { Alert, DashboardFilter } from '../../../api/types';
 import { fill } from '../../dashboards/drill';
 import { codeMessage } from '../../../api/errors';
 import { t } from '../../../i18n';
 import { shownNumber } from '../../mail/alertText';
 import { conditionHolds } from '../../mail/trackGeometry';
+import { isNumberCard, type AlertDraft, type CardRef } from './alertDraft';
 import { alertSentence, filterWords, type Part } from './alertSentence';
 import { distance } from './alertOrder';
 import type { CardPlace } from './cardIndex';
@@ -56,4 +57,22 @@ export function checkResult(alert: Pick<Alert, 'state' | 'last_value' | 'last_er
   }
   const verdict = alert.state === 'met' ? t('alert.verdict_holds') : t('alert.verdict_not');
   return fill(t('alert.check_result'), { value: shownNumber(alert.last_value ?? ''), verdict });
+}
+
+/** The sentence under the editor's title, from the draft as it stands; it is re-written at every change. */
+export function draftSentence(draft: AlertDraft, card: CardRef | null, defs: readonly DashboardFilter[]): Part[] {
+  const watchesColumn = card !== null && !isNumberCard(card.chart_type) && draft.op !== 'rows' && draft.column !== '';
+  return alertSentence({
+    cardTitle: card?.title ?? t('alert.card_unknown'),
+    column: watchesColumn ? draft.column : null,
+    pick: draft.pick,
+    op: draft.op,
+    limit: draft.limit,
+    people: draft.recipients.length,
+    filters: filterWords(defs, draft.filters),
+    frequency: draft.frequency,
+    hour: draft.frequency === 'daily' ? draft.hour : null,
+    repeat: draft.repeat,
+    paused: draft.paused,
+  });
 }
