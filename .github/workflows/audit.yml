@@ -1,0 +1,38 @@
+# Checks the Rust and npm dependencies against the public advisory databases
+# on every push. A dependency with a known vulnerability fails the run. The
+# one accepted exception, and its reason, is in deny.toml.
+name: audit
+
+on:
+  push:
+
+permissions:
+  contents: read
+
+jobs:
+  rust:
+    name: rust dependencies
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      # The action of cargo-deny's own authors; it fetches the RustSec
+      # database on each run, so an advisory published today fails today.
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check advisories
+
+  npm:
+    name: npm dependencies
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # Reads package-lock.json alone; nothing is installed.
+      - name: npm audit
+        working-directory: frontend
+        run: npm audit
