@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { Link } from 'react-router';
 
 import type { Cell, SchemaRelation, SchemaTable } from '../../api/types';
@@ -9,7 +9,7 @@ import { t } from '../../i18n';
 import { columnLabel, displayName, type LabelIndex } from '../builder/labels';
 import { ExplorerQueryView } from './ExplorerQueryView';
 import { FilterBadge } from './FilterBadge';
-import { LazyLabelsPanel } from './LazyLabelsPanel';
+import { LabelsSlot } from './LazyLabelsPanel';
 import { Pager } from './Pager';
 import { SearchBar } from './SearchBar';
 import { TableAdminActions } from './TableAdminActions';
@@ -17,6 +17,7 @@ import { TableExport } from './TableExport';
 import { TableHeader } from './TableHeader';
 import { plainName } from './plainName';
 import { jumpPath, nextSort } from './tableState';
+import { useLabelsEditing } from './useLabelsEditing';
 import { useTableRows } from './useTableRows';
 import { useTableState } from './useTableState';
 
@@ -44,7 +45,7 @@ function useTableShape(table: SchemaTable) {
 
 export function TableView({ projectId, table, labels }: { projectId: number; table: SchemaTable; labels: LabelIndex }) {
   const { columns, relations, keyColumns } = useTableShape(table);
-  const [editingNames, setEditingNames] = useState(false);
+  const names = useLabelsEditing();
   const { state, update, jumpState, goBack } = useTableState(columns);
   const rows = useTableRows(projectId, table.name, state);
 
@@ -66,10 +67,10 @@ export function TableView({ projectId, table, labels }: { projectId: number; tab
     <div className="flex h-full flex-col gap-4 max-phone:h-auto">
       <TableHeader projectId={projectId} table={table} labels={labels}>
         {goBack !== null && <Button onClick={goBack}>{t('explorer.back')}</Button>}
-        <TableAdminActions projectId={projectId} table={table.name} editing={editingNames} onToggleEditing={() => setEditingNames((open) => !open)} />
+        <TableAdminActions projectId={projectId} table={table.name} editing={names.editing} onToggleEditing={names.toggle} />
         <TableExport projectId={projectId} table={table.name} state={state} />
       </TableHeader>
-      {editingNames && <LazyLabelsPanel projectId={projectId} table={table} onClose={() => setEditingNames(false)} />}
+      <LabelsSlot projectId={projectId} table={table} names={names} />
       {state.filter !== null && (
         <FilterBadge filter={state.filter} onRemove={() => update({ ...state, page: 1, filter: null })} />
       )}
