@@ -4,15 +4,16 @@
 mod draft;
 mod email;
 mod format;
+#[cfg(test)]
+#[cfg(feature = "live-db")]
+mod live_tests;
 mod machine;
 mod measure;
 mod notify;
 mod run;
-#[cfg(all(test, feature = "live-db"))]
-mod live_tests;
+mod scan;
 #[cfg(test)]
 mod tests;
-mod scan;
 mod value;
 
 pub use draft::{Preview, preview_draft, send_test};
@@ -36,7 +37,6 @@ pub struct Failure {
 pub struct Rule<'a> {
     pub op: Op,
     pub value: &'a AlertValue,
-    pub limit: Option<&'a str>,
     pub filters: &'a PublicFilters,
 }
 
@@ -45,7 +45,6 @@ impl<'a> Rule<'a> {
         Self {
             op: alert.op,
             value: &alert.value,
-            limit: alert.limit.as_deref(),
             filters: &alert.filters,
         }
     }

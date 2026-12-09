@@ -65,16 +65,27 @@ pub struct About<'a> {
     pub added_by: &'a str,
 }
 
+/// The card a message is about, and what reads it.
+#[derive(Clone, Copy)]
+pub struct Scope<'a> {
+    pub state: &'a AppState,
+    pub card: &'a Card,
+    pub target: &'a Target,
+}
+
 pub fn compose(
-    state: &AppState,
-    card: &Card,
-    target: &Target,
+    scope: &Scope<'_>,
     rule: &Rule<'_>,
     about: &About<'_>,
     measured: &Measured,
     previous: Option<Previous>,
     now: NaiveDateTime,
 ) -> AlertMail {
+    let Scope {
+        state,
+        card,
+        target,
+    } = *scope;
     let money = match shape(rule, target) {
         Shape::Column { name, .. } => card
             .found

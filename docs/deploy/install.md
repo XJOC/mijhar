@@ -37,6 +37,10 @@ Copy `.env.example` from the repository and fill it in. Every variable is docume
 | `ALLOWED_EMAIL_DOMAINS` | Optional: the allowed email domains. |
 | `MAX_CONCURRENT_QUERIES` | Optional: how many queries run at once on the whole server. Default 4. |
 | `SECRET_KEY` | Optional: the key that encrypts the database passwords you type in the admin screen. Exactly 64 hexadecimal characters; make one with `openssl rand -hex 32`. Without it, projects that use a URL variable work as before, but a password cannot be saved. Keep it out of the backup: `mijhar backup` never contains it, so a copy of the data alone opens no project database. Changing it makes every saved password unreadable until you enter it again in the admin screen. |
+| `SMTP_URL` | Optional: your organization's mail server, which alerts send through: `smtps://mail.example.com:465` (TLS from the first byte) or `smtp://mail.example.com:587` (STARTTLS, required whenever `SMTP_USER` is set so a password never crosses the network in the clear; optional for an internal relay without a login). No user name or password inside the URL: Mijhar refuses to start, naming the variable. Without it alerts stay off and the screens say how to turn them on. The server's certificate must be signed by a public authority. |
+| `SMTP_USER`, `SMTP_PASSWORD` | Optional, together: the mail login. The password never appears in a log, an error or a backup. |
+| `REPORTS_FROM` | Required with `SMTP_URL`: the sender, such as `reports@example.com` or `Mijhar <reports@example.com>`. |
+| `REPORTS_UTC_OFFSET` | Optional: the clock alerts use for "every day at 9" and for "today", as a fixed distance from UTC such as `+03:00`. Default `+00:00`. A zone with daylight saving needs its offset changed twice a year. |
 | `BIND_ADDR`, `DATABASE_PATH` | Listen address and SQLite path. The Docker image and the systemd unit set both, so leave them out of the settings file. |
 
 **The database URL of each project** is a variable in the same file. Its name is whatever you type in the "environment variable" field when you add the project in the admin screen. For a project whose variable is `SALES_DB_URL`:

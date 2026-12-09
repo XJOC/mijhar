@@ -425,10 +425,10 @@ async fn events_come_newest_first_and_stop_at_the_limit() {
 
 /// Rows in a table; the name is a literal of the tests, never user input.
 async fn count(pool: &SqlitePool, table: &'static str) -> i64 {
-    sqlx::query_scalar(AssertSqlSafe(format!("SELECT COUNT(*) FROM {table}")))
+    let counted = sqlx::query_scalar(AssertSqlSafe(format!("SELECT COUNT(*) FROM {table}")))
         .fetch_one(pool)
-        .await
-        .unwrap()
+        .await;
+    counted.unwrap_or(-1)
 }
 
 fn plus_hours(time: NaiveDateTime, hours: i64) -> NaiveDateTime {

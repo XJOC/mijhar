@@ -319,6 +319,18 @@ mod tests {
                 StatusCode::CONFLICT,
                 "project_permission_required",
             ),
+        ];
+        for (err, status, code) in cases {
+            assert_eq!(
+                render(err).await,
+                (status, serde_json::json!({ "code": code }))
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn mail_errors_use_their_codes() {
+        let cases = [
             (
                 AppError::MailNotConfigured,
                 StatusCode::CONFLICT,

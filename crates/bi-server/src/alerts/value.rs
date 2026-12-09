@@ -77,10 +77,10 @@ impl Reading {
                 else {
                     return false;
                 };
-                match (value.cmp(&limit), op) {
-                    (Ordering::Greater, Op::Gt) | (Ordering::Less, Op::Lt) => true,
-                    _ => false,
-                }
+                matches!(
+                    (value.cmp(&limit), op),
+                    (Ordering::Greater, Op::Gt) | (Ordering::Less, Op::Lt)
+                )
             }
             _ => false,
         }

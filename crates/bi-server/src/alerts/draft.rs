@@ -6,11 +6,11 @@ use bi_store::models::User;
 use bi_store::repos::alerts::AlertInput;
 use sqlx::types::chrono::NaiveDateTime;
 
+use super::Rule;
 use super::email::{self, Rendered};
 use super::measure::{self, Measured};
-use super::notify::{self, About};
+use super::notify::{self, About, Scope};
 use super::value::Reading;
-use super::{Rule};
 use crate::error::AppError;
 use crate::mail::config::MailConfig;
 use crate::mail::{self, Content};
@@ -38,7 +38,6 @@ async fn compose(
     let rule = Rule {
         op: input.op,
         value: &input.value,
-        limit: input.limit.as_deref(),
         filters: &input.filters,
     };
     let measured = measure::measure(state, &rule, &target, now).await?;
@@ -50,7 +49,12 @@ async fn compose(
         leave_url: format!("{}admin/alerts", state.config.public_url),
         added_by,
     };
-    let message = notify::compose(state, card, &target, &rule, &about, &measured, None, now);
+    let scope = Scope {
+        state,
+        card,
+        target: &target,
+    };
+    let message = notify::compose(&scope, &rule, &about, &measured, None, now);
     Ok((email::render(&message), measured))
 }
 

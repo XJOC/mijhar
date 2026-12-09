@@ -55,7 +55,11 @@ pub async fn test(
     State(state): State<AppState>,
     JsonBody(draft): JsonBody<AlertDraft>,
 ) -> Result<StatusCode, AppError> {
-    let mail = state.config.mail.as_ref().ok_or(AppError::MailNotConfigured)?;
+    let mail = state
+        .config
+        .mail
+        .as_ref()
+        .ok_or(AppError::MailNotConfigured)?;
     let now = dates::now();
     let checked = draft.check_rule(&state, now).await?;
     let turn = state.mail_turn.take_within(TURN_WAIT).await?;

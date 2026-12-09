@@ -1,8 +1,8 @@
 //! `/admin/*`: every handler takes `AdminUser` first, so the admin check
 //! lives in that extractor and nowhere else.
 
-pub(super) mod dashboards;
 pub(super) mod alerts;
+pub(super) mod dashboards;
 mod folders;
 mod labels;
 mod mail;

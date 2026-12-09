@@ -1,5 +1,7 @@
 //! Helpers shared by the unit tests of several modules.
 
+pub mod cards;
+pub use cards::{SECRET_KEY, state_with_key};
 pub mod smtp;
 
 use std::error::Error;
@@ -15,7 +17,6 @@ use tempfile::TempDir;
 use tower::ServiceExt;
 
 use crate::config::Config;
-use crate::secret::SecretKey;
 use crate::state::AppState;
 
 pub type TestResult<T> = Result<T, Box<dyn Error>>;
@@ -34,27 +35,6 @@ pub fn config(dir: &TempDir) -> TestResult<Config> {
         mail: None,
         utc_offset: crate::dates::UtcOffset::UTC,
     })
-}
-
-/// A 64-digit key for tests that save or read a project password.
-pub const SECRET_KEY: &str = "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
-
-/// A state over a fresh database, with `SECRET_KEY` set to `key`.
-pub async fn state_with_key(key: &str) -> TestResult<(TempDir, AppState)> {
-    let dir = tempfile::tempdir()?;
-    let mut config = config(&dir)?;
-    config.secret_key = SecretKey::from_hex(key);
-    let pool = bi_store::db::open(&config.database_path).await?;
-    Ok((dir, AppState::new(pool, config)))
-}
-
-/// A state over a fresh database whose server mails through `mail`.
-pub async fn state_with_mail(mail: crate::mail::config::MailConfig) -> TestResult<(TempDir, AppState)> {
-    let dir = tempfile::tempdir()?;
-    let mut config = config(&dir)?;
-    config.mail = Some(mail);
-    let pool = bi_store::db::open(&config.database_path).await?;
-    Ok((dir, AppState::new(pool, config)))
 }
 
 /// A state over a fresh database. The directory must outlive the pool.
@@ -318,19 +298,6 @@ pub mod fixtures {
         widgets::update(pool, id, &input).await.unwrap()
     }
 
-    /// A card of `chart_type` that runs `SELECT 1`.
-    pub async fn widget_of(pool: &SqlitePool, dashboard_id: i64, chart_type: ChartType) -> Widget {
-        let widget = widget(pool, dashboard_id, "Card", 0).await;
-        let id = widget.id;
-        let input = WidgetInput {
-            chart_type,
-            body: chart_type.is_text().then(|| "text".to_owned()),
-            sql_query: if chart_type.is_text() { String::new() } else { "SELECT 1".to_owned() },
-            ..input_of(widget)
-        };
-        widgets::update(pool, id, &input).await.unwrap()
-    }
-
     /// A `sql_widget` that also has `rows_sql` as its rows source.
     pub async fn rows_widget(
         pool: &SqlitePool,
@@ -364,7 +331,7 @@ pub mod fixtures {
         widgets::update(pool, id, &input).await.unwrap()
     }
 
-    fn input_of(widget: Widget) -> WidgetInput {
+    pub(super) fn input_of(widget: Widget) -> WidgetInput {
         WidgetInput {
             builder: widget.builder,
             title: widget.title,

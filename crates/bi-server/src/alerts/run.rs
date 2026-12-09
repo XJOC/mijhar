@@ -10,7 +10,7 @@ use tokio::sync::OwnedSemaphorePermit;
 use super::email::{self, Previous};
 use super::machine::{self, Decision, Found};
 use super::measure::{self, Measured};
-use super::notify::{self, About, Audience};
+use super::notify::{self, About, Audience, Scope};
 use super::value::Reading;
 use super::{Failure, Rule};
 use crate::dates;
@@ -140,7 +140,12 @@ async fn send(
         .zip(alert.last_checked_at)
         .map(|(value, at)| Previous { value, at });
     let rule = Rule::of(alert);
-    let message = notify::compose(state, card, target, &rule, &about, measured, previous, now);
+    let scope = Scope {
+        state,
+        card,
+        target,
+    };
+    let message = notify::compose(&scope, &rule, &about, measured, previous, now);
     let rendered = email::render(&message);
     let content = Content {
         subject: rendered.subject.replace(['\r', '\n'], " "),

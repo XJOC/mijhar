@@ -71,7 +71,10 @@ pub async fn create(
     let checked = draft.check_rule(&state, dates::now()).await?;
     checked.check_recipients(&state).await?;
     let alert = alerts::create(&state.pool, &checked.input, admin.id).await?;
-    Ok((StatusCode::CREATED, Json(with_recipients(&state, alert).await?)))
+    Ok((
+        StatusCode::CREATED,
+        Json(with_recipients(&state, alert).await?),
+    ))
 }
 
 pub async fn update(
@@ -116,7 +119,11 @@ pub async fn check_now(
 
 /// The mail settings, or `409 mail_not_configured`.
 fn require_mail(state: &AppState) -> Result<&MailConfig, AppError> {
-    state.config.mail.as_ref().ok_or(AppError::MailNotConfigured)
+    state
+        .config
+        .mail
+        .as_ref()
+        .ok_or(AppError::MailNotConfigured)
 }
 
 async fn with_recipients(state: &AppState, alert: Alert) -> Result<AlertBody, AppError> {

@@ -60,7 +60,11 @@ pub async fn get(
             .map(|widget| {
                 let project_id = widget.project_in(project.id);
                 let body = WidgetBody::new(widget, project_id, show_sql);
-                if show_sql { body.with_alerts(&counts) } else { body }
+                if show_sql {
+                    body.with_alerts(&counts)
+                } else {
+                    body
+                }
             })
             .collect(),
     }))

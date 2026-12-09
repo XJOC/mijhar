@@ -36,7 +36,10 @@ impl Received {
     /// The decoded body of the part with this content type (`text/html`),
     /// whatever transfer encoding the message gave it.
     pub fn part(&self, content_type: &str) -> String {
-        let Some((_, rest)) = self.data.split_once(&format!("Content-Type: {content_type}")) else {
+        let Some((_, rest)) = self
+            .data
+            .split_once(&format!("Content-Type: {content_type}"))
+        else {
             return String::new();
         };
         let (head, body) = rest.split_once("\r\n\r\n").unwrap_or((rest, ""));
@@ -57,7 +60,9 @@ fn decode_quoted_printable(text: &str) -> String {
     let mut out = Vec::with_capacity(bytes.len());
     let mut at = 0;
     while at < bytes.len() {
-        let hex = joined.get(at + 1..at + 3).and_then(|h| u8::from_str_radix(h, 16).ok());
+        let hex = joined
+            .get(at + 1..at + 3)
+            .and_then(|h| u8::from_str_radix(h, 16).ok());
         match (bytes[at], hex) {
             (b'=', Some(byte)) => {
                 out.push(byte);
@@ -213,11 +218,14 @@ impl Session {
         if upper.starts_with("RCPT TO:") {
             let to = address(line);
             let mut state = lock(shared);
-            if let Some(left) = state.behaviour.refuse.get_mut(&to) {
-                if *left > 0 {
-                    *left = left.saturating_sub(1);
-                    return "550 5.1.1 no such mailbox\r\n".to_owned();
-                }
+            if let Some(left) = state
+                .behaviour
+                .refuse
+                .get_mut(&to)
+                .filter(|left| **left > 0)
+            {
+                *left = left.saturating_sub(1);
+                return "550 5.1.1 no such mailbox\r\n".to_owned();
             }
             self.to.push(to);
             return "250 2.1.5 ok\r\n".to_owned();
@@ -310,7 +318,7 @@ impl Session {
         Received {
             from: std::mem::take(&mut self.from),
             to: std::mem::take(&mut self.to),
-            data: self.data.drain(..).collect::<Vec<_>>().join("\r\n"),
+            data: std::mem::take(&mut self.data).join("\r\n"),
         }
     }
 }

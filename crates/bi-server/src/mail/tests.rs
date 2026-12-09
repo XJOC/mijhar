@@ -1,3 +1,4 @@
+use super::send::Delivery;
 use super::*;
 use crate::log_capture::Capture;
 use crate::mail::config::{Login, Security, SmtpPassword};
@@ -76,7 +77,10 @@ async fn a_message_is_text_and_html_with_an_encoded_subject_and_the_leave_header
     deliver(&smtp.config(), &[target(1, "a@x.com")], &content())
         .await
         .unwrap();
-    let data = &smtp.messages()[0].data;
+    let message = &smtp.messages()[0];
+    let data = &message.data;
+    assert_eq!(message.part("text/plain").trim(), "plain-marker 53");
+    assert_eq!(message.part("text/html").trim(), "<p>html-marker 53</p>");
     assert!(data.contains("multipart/alternative"), "{data}");
     assert!(
         data.contains("text/plain") && data.contains("text/html"),

@@ -107,10 +107,7 @@ impl WidgetBody {
 
     /// Fills the alert counts of a card that runs a query; `found` is the
     /// dashboard's counts, and a card with none has zeros.
-    pub fn with_alerts(
-        mut self,
-        found: &[bi_store::repos::alerts::CardAlerts],
-    ) -> Self {
+    pub fn with_alerts(mut self, found: &[bi_store::repos::alerts::CardAlerts]) -> Self {
         if !self.chart_type.is_text() {
             let own = found.iter().find(|c| c.widget_id == self.id);
             self.alerts = Some(own.map_or_else(CardAlerts::default, |c| (*c).into()));

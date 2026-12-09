@@ -3,6 +3,7 @@
 
 use std::collections::HashSet;
 
+use bi_store::StoreError;
 use bi_store::decimal::Decimal;
 use bi_store::json_fields::{AlertValue, PublicFilters};
 use bi_store::models::ChartType;
@@ -10,7 +11,6 @@ use bi_store::repos::alerts::{
     Alert, AlertInput, Event, EventKind, Frequency, MAX_RECIPIENTS, Op, Recipient, Repeat, State,
 };
 use bi_store::repos::{permissions, users};
-use bi_store::StoreError;
 use serde::{Deserialize, Serialize};
 use sqlx::types::chrono::NaiveDateTime;
 
@@ -171,8 +171,12 @@ impl AlertDraft {
         require(value_fits(kind, self.op, &self.value))?;
         require(limit_fits(self.op, self.limit.as_deref()))?;
         require(schedule_fits(self.frequency, self.hour))?;
-        let resolved =
-            filters::resolve_relative(&card.dashboard.filters, &self.filters, now, state.config.utc_offset)?;
+        let resolved = filters::resolve_relative(
+            &card.dashboard.filters,
+            &self.filters,
+            now,
+            state.config.utc_offset,
+        )?;
         filters::variables(&card.dashboard.filters, &resolved)?;
         let hour = self.hour;
         let input = AlertInput {
@@ -220,7 +224,10 @@ impl Checked {
 /// A card that is a number has no value to choose; any other card names a
 /// column and how its rows become one number. "Rows appear" is for tables.
 fn value_fits(kind: ChartType, op: Op, value: &AlertValue) -> bool {
-    let is_number_card = matches!(kind, ChartType::Kpi | ChartType::Progress | ChartType::Gauge);
+    let is_number_card = matches!(
+        kind,
+        ChartType::Kpi | ChartType::Progress | ChartType::Gauge
+    );
     match (op, value) {
         (Op::Rows, AlertValue::Card(_)) => kind == ChartType::Table,
         (Op::Rows, AlertValue::Column(_)) => false,
@@ -263,7 +270,12 @@ mod tests {
             assert!(!value_fits(kind, Op::Gt, &column("a")));
             assert!(!value_fits(kind, Op::Rows, &none));
         }
-        for kind in [ChartType::Bar, ChartType::Line, ChartType::Pie, ChartType::Table] {
+        for kind in [
+            ChartType::Bar,
+            ChartType::Line,
+            ChartType::Pie,
+            ChartType::Table,
+        ] {
             assert!(!value_fits(kind, Op::Lt, &none));
             assert!(value_fits(kind, Op::Lt, &column("a")));
             assert!(!value_fits(kind, Op::Lt, &column("  ")));

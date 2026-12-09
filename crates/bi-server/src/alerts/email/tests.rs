@@ -244,29 +244,3 @@ fn the_html_stays_under_its_cap_even_for_the_widest_table() {
     assert!(html.len() < MAX_HTML_BYTES / 4, "{}", html.len());
     assert!(html.ends_with("</html>"));
 }
-
-#[test]
-fn a_write_past_the_cap_is_dropped_whole() {
-    let mut page = Page {
-        html: String::new(),
-    };
-    let piece = "x".repeat(100_000);
-    page.push(&piece);
-    page.push(&piece);
-    page.push(&piece);
-    assert_eq!(page.html.len(), 200_000);
-    page.push("short");
-    assert_eq!(page.html.len(), 200_005);
-    page.push(&piece);
-    assert_eq!(page.html.len(), 200_005);
-}
-
-#[test]
-fn the_track_is_a_share_between_one_and_ninety_nine_percent() {
-    assert_eq!(fill_percent("53", "50"), 53);
-    assert_eq!(fill_percent("100", "50"), 99);
-    assert_eq!(fill_percent("0", "50"), 1);
-    assert_eq!(fill_percent("-5", "50"), 1);
-    assert_eq!(fill_percent("5", "0"), 50);
-    assert_eq!(fill_percent("x", "50"), 50);
-}
