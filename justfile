@@ -50,3 +50,7 @@ mem-linux quiet="60" cases="arena2":
 # اختبارات المحرك الحية على MySQL 8 وMariaDB 11 في Docker، ثم تُحذف الحاويتان
 test-db *args:
     scripts/test-db.sh {{args}}
+
+# تصدير Metabase بأمر واحد على Mac: العنوان ومفتاح API يُسألان أول مرة ويُحفظان في سلسلة المفاتيح (--forget يحذفهما)
+metabase-export *args:
+    scripts/metabase-export-easy.sh {{args}}
