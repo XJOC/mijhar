@@ -8,6 +8,8 @@ pub mod explorer;
 pub mod guard;
 pub mod json;
 pub mod limits;
+#[cfg(all(test, feature = "live-db"))]
+mod log_probe;
 mod mysql;
 pub mod source;
 pub mod template;
