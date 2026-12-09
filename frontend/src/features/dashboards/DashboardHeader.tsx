@@ -13,6 +13,7 @@ import { filtersSummary } from '../export/summary';
 import { useDashboardExport } from '../export/useDashboardExport';
 import { DashboardMenu, DashboardStar } from '../browse/DashboardTitleControls';
 import { useDashboardCrumbs } from '../workspace/useDashboardCrumbs';
+import { ReportsMenuItem } from './ReportsMenuItem';
 import { PublicTag } from './share/PublicTag';
 import { SharePanel } from './share/SharePanel';
 import { hasTabs, openTabLink } from './tabs';
@@ -111,7 +112,7 @@ export function DashboardHeader({
               <Icon name="refresh" />
             </IconButton>
           )}
-          {canEdit && <DashboardMenu dashboard={dashboard} />}
+          {canEdit && <DashboardMenu dashboard={dashboard} leading={(close) => <ReportsMenuItem dashboard={dashboard} applied={applied} close={close} />} />}
         </div>
       </div>
       <ReceiptStrip

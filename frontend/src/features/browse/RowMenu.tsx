@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react';
+
 import { Popover, popoverItemClass } from '../../components/Popover';
 import { Icon, type IconName } from '../../components/icons';
 
@@ -20,11 +22,23 @@ const TRIGGER =
  * of actions on the raised surface, a bottom sheet on phones. Its trigger sits
  * above the stretched link of the tile it belongs to.
  */
-export function RowMenu({ label, groups, className = '' }: { label: string; groups: readonly MenuGroup[]; className?: string }) {
+export function RowMenu({
+  label,
+  groups,
+  className = '',
+  leading,
+}: {
+  label: string;
+  groups: readonly MenuGroup[];
+  className?: string;
+  /** Rows of their own above the groups, for an item that holds more than a label. Drawn only while the menu is open. */
+  leading?: ((close: () => void) => ReactNode) | undefined;
+}) {
   return (
     <Popover label={label} trigger={<Icon name="more" size={16} />} triggerClassName={TRIGGER} align="end" sheet className={`z-10 ${className}`}>
       {(close) => (
         <div role="menu" aria-label={label}>
+          {leading !== undefined && <div className="mb-1 border-b border-seam pb-1">{leading(close)}</div>}
           {groups.map((group, index) => (
             <div key={index} className={index > 0 ? 'mt-1 border-t border-seam pt-1' : ''}>
               {group.map((item) => (

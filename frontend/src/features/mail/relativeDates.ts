@@ -1,20 +1,21 @@
 import { plural, t } from '../../i18n';
 
 /**
- * One value of a date filter as the alert editor shows it. The server takes `@day:N` (today minus N
- * days) and `@month:N` (the first day of the month N months back) next to a plain `YYYY-MM-DD`
- * (PROJECT_PLAN.md, 2.25), and works them out each time the alert runs.
+ * One value of a date filter as the alert and report editors show it. The server takes `@day:N` (today
+ * minus N days), `@month:N` (the first day of the month N months back) and `@month_end:N` (its last day)
+ * next to a plain `YYYY-MM-DD` (PROJECT_PLAN.md, 2.25 and 2.26), and works them out at each run.
  */
 export type DateChoice =
   | { kind: 'none' }
   | { kind: 'days'; n: number }
   | { kind: 'months'; n: number }
+  | { kind: 'monthEnds'; n: number }
   | { kind: 'fixed'; date: string };
 
 export const MAX_DAYS = 366;
 export const MAX_MONTHS = 24;
 
-const RELATIVE = /^@(day|month):(\d{1,3})$/;
+const RELATIVE = /^@(day|month|month_end):(\d{1,3})$/;
 
 /** The choice a filter's saved values stand for; a value the server would refuse stays as typed. */
 export function parseDateValue(values: readonly string[] | undefined): DateChoice {
@@ -30,7 +31,11 @@ export function parseDateValue(values: readonly string[] | undefined): DateChoic
   if (match[1] === 'day') {
     return n <= MAX_DAYS ? { kind: 'days', n } : { kind: 'fixed', date: raw };
   }
-  return n <= MAX_MONTHS ? { kind: 'months', n } : { kind: 'fixed', date: raw };
+  if (match[1] === 'month') {
+    return n <= MAX_MONTHS ? { kind: 'months', n } : { kind: 'fixed', date: raw };
+  }
+  // The current month has not ended, so the server counts month ends from 1.
+  return n >= 1 && n <= MAX_MONTHS ? { kind: 'monthEnds', n } : { kind: 'fixed', date: raw };
 }
 
 /** What the request carries for the choice: no value is an empty list, as the dashboard sends it. */
@@ -42,15 +47,17 @@ export function dateValue(choice: DateChoice): string[] {
       return [`@day:${String(choice.n)}`];
     case 'months':
       return [`@month:${String(choice.n)}`];
+    case 'monthEnds':
+      return [`@month_end:${String(choice.n)}`];
     case 'fixed':
       return choice.date === '' ? [] : [choice.date];
   }
 }
 
-export type PresetId = 'none' | 'today' | 'yesterday' | 'days7' | 'days30' | 'days90' | 'month0' | 'month1' | 'days' | 'fixed';
+export type PresetId = 'none' | 'today' | 'yesterday' | 'days7' | 'days30' | 'days90' | 'month0' | 'month1' | 'monthEnd1' | 'days' | 'fixed';
 
 /** The select's options, in the order they are shown. */
-export const PRESET_IDS: readonly PresetId[] = ['none', 'today', 'yesterday', 'days7', 'days30', 'days90', 'month0', 'month1', 'days', 'fixed'];
+export const PRESET_IDS: readonly PresetId[] = ['none', 'today', 'yesterday', 'days7', 'days30', 'days90', 'month0', 'month1', 'monthEnd1', 'days', 'fixed'];
 
 const DAY_PRESETS: Record<number, PresetId> = { 0: 'today', 1: 'yesterday', 7: 'days7', 30: 'days30', 90: 'days90' };
 
@@ -65,6 +72,8 @@ export function presetOf(choice: DateChoice): PresetId {
       return DAY_PRESETS[choice.n] ?? 'days';
     case 'months':
       return choice.n === 0 ? 'month0' : 'month1';
+    case 'monthEnds':
+      return 'monthEnd1';
   }
 }
 
@@ -89,6 +98,8 @@ export function choiceOfPreset(id: PresetId, previous: DateChoice): DateChoice {
       return { kind: 'months', n: 0 };
     case 'month1':
       return { kind: 'months', n: 1 };
+    case 'monthEnd1':
+      return { kind: 'monthEnds', n: 1 };
     case 'days':
       return previous.kind === 'days' ? previous : { kind: 'days', n: DEFAULT_CUSTOM_DAYS };
     case 'fixed':
@@ -110,6 +121,8 @@ export function describeChoice(choice: DateChoice): string {
       return choice.n === 1 ? t('rel.yesterday') : plural('rel.days_ago', choice.n, String(choice.n));
     case 'months':
       return choice.n === 0 ? t('rel.month0') : plural('rel.months_ago', choice.n, String(choice.n));
+    case 'monthEnds':
+      return plural('rel.month_ends_ago', choice.n, String(choice.n));
   }
 }
 

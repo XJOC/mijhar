@@ -14,7 +14,7 @@ export interface DashboardPlace {
   project: WorkspaceProject;
 }
 
-/** Where a card lives: what an alert's list row and inspector say about it, and what its recipients' permissions follow. */
+/** Where a card lives, as the editor needs it: its words, and what its recipients' permissions follow. */
 export interface CardPlace extends DashboardPlace {
   card: CardRef;
   /** The dashboard as the board shows it, with its filters. */
@@ -26,7 +26,12 @@ export function dashboardsOf(tree: WorkspaceTree): DashboardPlace[] {
   return tree.projects.flatMap((project) => project.folders.flatMap((folder) => folder.dashboards.map((dashboard) => ({ dashboard, folder, project }))));
 }
 
-/** The cards that run a query, by id. The alert reaches its card only through this: the alert holds an id and nothing else. */
+/** Every dashboard of the tree by id: an alert names its dashboard, and this says where that is. */
+export function placesByDashboard(tree: WorkspaceTree | undefined): ReadonlyMap<number, DashboardPlace> {
+  return new Map(tree === undefined ? [] : dashboardsOf(tree).map((place) => [place.dashboard.id, place]));
+}
+
+/** The cards that run a query, by id: how the editor reaches a card's columns and filters from its id. */
 export function indexCards(entries: readonly { place: DashboardPlace; view: DashboardView }[]): Map<number, CardPlace> {
   const index = new Map<number, CardPlace>();
   for (const { place, view } of entries) {
@@ -41,9 +46,8 @@ export function indexCards(entries: readonly { place: DashboardPlace; view: Dash
 }
 
 /**
- * The cards of the given dashboards (all of them when `only` is null). The server's alert carries a card id and
- * no card, so the list reads the dashboards, which are cached under the key the board uses; a dashboard
- * the admin has seen costs nothing.
+ * The cards of the given dashboards (all of them when `only` is null), for the editor to choose among and to
+ * read. The dashboards are cached under the key the board uses, so one the admin has seen costs nothing.
  */
 export function useCardIndex(only: readonly number[] | null) {
   const tree = useWorkspaceTree();

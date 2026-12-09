@@ -3,13 +3,28 @@ import { Link, useParams } from 'react-router';
 
 import { fetchLeaveName, leaveAlert } from '../../api/alerts';
 import { ApiError } from '../../api/client';
+import { fetchReportLeaveName, leaveReport } from '../../api/reports';
 import { Button, buttonClass } from '../../components/Button';
 import { RequestError } from '../../components/form';
 import { Icon } from '../../components/icons';
 import { Skeleton } from '../../components/Skeleton';
-import { t } from '../../i18n';
+import { t, type MessageKey } from '../../i18n';
 import { fill } from '../dashboards/drill';
 import { StateNote } from './StateNote';
+
+export type LeaveKind = 'alerts' | 'schedules';
+
+interface Words {
+  ask_text: MessageKey;
+  done_text: MessageKey;
+  not_found: MessageKey;
+}
+
+// An alert and a scheduled report are stopped the same way and told apart only in words.
+const KINDS: Record<LeaveKind, { name: typeof fetchLeaveName; leave: typeof leaveAlert; words: Words }> = {
+  alerts: { name: fetchLeaveName, leave: leaveAlert, words: { ask_text: 'leave.ask_text', done_text: 'leave.done_text', not_found: 'leave.not_found' } },
+  schedules: { name: fetchReportLeaveName, leave: leaveReport, words: { ask_text: 'report.leave.ask_text', done_text: 'report.leave.done_text', not_found: 'report.leave.not_found' } },
+};
 
 function HomeLink({ label }: { label: string }) {
   return (
@@ -20,20 +35,22 @@ function HomeLink({ label }: { label: string }) {
 }
 
 /**
- * `/alerts/:id/leave`, where the email's "أوقف وصوله إليّ" and its List-Unsubscribe header point. It needs a
- * signed-in session, so a link in a forwarded message stops nothing for anyone else: the server acts on the
- * person who is signed in, and a person who is not a recipient gets "not found". It asks first, then stops.
+ * `/alerts/:id/leave` and `/schedules/:id/leave`, where the email's "أوقف وصوله إليّ" and its List-Unsubscribe
+ * header point. It needs a signed-in session, so a link in a forwarded message stops nothing for anyone else:
+ * the server acts on the person who is signed in, and a person who is not a recipient gets "not found". It asks
+ * first, then stops.
  */
-export function AlertLeavePage() {
+export function LeavePage({ kind }: { kind: LeaveKind }) {
   const id = Number(useParams().id);
   const valid = Number.isSafeInteger(id) && id > 0;
-  const named = useQuery({ queryKey: ['alerts', 'leave', id], queryFn: ({ signal }) => fetchLeaveName(id, signal), enabled: valid, retry: false });
-  const leave = useMutation({ mutationFn: () => leaveAlert(id) });
+  const { name, leave: stop, words } = KINDS[kind];
+  const named = useQuery({ queryKey: [kind, 'leave', id], queryFn: ({ signal }) => name(id, signal), enabled: valid, retry: false });
+  const leave = useMutation({ mutationFn: () => stop(id) });
 
   let content = <Skeleton lines={3} />;
   if (!valid || (named.isError && named.error instanceof ApiError && named.error.status === 404)) {
     content = (
-      <StateNote title={t('leave.not_found')} glyph={<Icon name="info" className="text-muted" />} actions={<HomeLink label={t('action.home')} />}>
+      <StateNote title={t(words.not_found)} glyph={<Icon name="info" className="text-muted" />} actions={<HomeLink label={t('action.home')} />}>
         <p>{t('leave.not_found_text')}</p>
       </StateNote>
     );
@@ -46,7 +63,7 @@ export function AlertLeavePage() {
   } else if (leave.isSuccess && named.isSuccess) {
     content = (
       <StateNote title={fill(t('leave.done'), { name: named.data.name })} glyph={<Icon name="check" className="text-up" />} actions={<HomeLink label={t('action.home')} />}>
-        <p>{t('leave.done_text')}</p>
+        <p>{t(words.done_text)}</p>
       </StateNote>
     );
   } else if (named.isSuccess) {
@@ -64,7 +81,7 @@ export function AlertLeavePage() {
           </>
         }
       >
-        <p>{t('leave.ask_text')}</p>
+        <p>{t(words.ask_text)}</p>
       </StateNote>
     );
   }

@@ -2,12 +2,12 @@
 //! before anything is stored or run.
 
 use bi_store::decimal::Decimal;
-use bi_store::json_fields::{AlertValue, PublicFilters};
+use bi_store::json_fields::{AlertValue, DashboardFilter, PublicFilters};
 use bi_store::models::ChartType;
 use bi_store::repos::alerts::{
     Alert, AlertInput, Event, EventKind, Frequency, Op, Recipient, Repeat, State,
 };
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Serialize, Serializer};
 use sqlx::types::chrono::NaiveDateTime;
 
 use crate::dates::{self, timestamp};
@@ -15,7 +15,7 @@ use crate::error::AppError;
 use crate::query::filters::{self, FilterValues};
 use crate::routes::admin::recipients::{self, RecipientBody};
 use crate::routes::card::Card;
-use crate::routes::input::require;
+use crate::routes::input::{not_blank, require};
 use crate::state::AppState;
 
 /// The body of `POST /admin/alerts`, `PUT /admin/alerts/:id` and the draft
@@ -60,10 +60,16 @@ pub struct AlertBody {
     last_checked_at: Option<String>,
     last_error_code: Option<String>,
     next_check_at: Option<String>,
+    // Read only, so that a list of alerts needs no dashboard: `AlertDraft`
+    // does not take them.
+    card_title: String,
+    dashboard_id: i64,
+    filter_labels: FilterLabels,
 }
 
 impl AlertBody {
     pub fn new(alert: Alert, recipients: Vec<Recipient>) -> Self {
+        let filter_labels = FilterLabels::of(&alert.dashboard_filters, &alert.filters.0);
         Self {
             id: alert.id,
             widget_id: alert.widget_id,
@@ -83,7 +89,37 @@ impl AlertBody {
             last_checked_at: alert.last_checked_at.map(timestamp),
             last_error_code: alert.last_error_code,
             next_check_at: alert.next_check_at.map(timestamp),
+            card_title: alert.card_title,
+            dashboard_id: alert.dashboard_id,
+            filter_labels,
         }
+    }
+}
+
+/// The label of each filter the alert sets, by filter name: an object whose
+/// keys keep the dashboard's order, which is the order the email lists them in.
+#[derive(Debug)]
+struct FilterLabels(Vec<(String, String)>);
+
+impl FilterLabels {
+    /// A filter with only blank values is not set, and one the dashboard no
+    /// longer defines has no label to give.
+    fn of(defined: &[DashboardFilter], values: &FilterValues) -> Self {
+        let set = defined.iter().filter(|filter| {
+            values
+                .get(&filter.name)
+                .is_some_and(|held| held.iter().any(|value| not_blank(value)))
+        });
+        Self(
+            set.map(|filter| (filter.name.clone(), filter.label.clone()))
+                .collect(),
+        )
+    }
+}
+
+impl Serialize for FilterLabels {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_map(self.0.iter().map(|(name, label)| (name, label)))
     }
 }
 
@@ -257,6 +293,21 @@ mod tests {
         assert!(!limit_fits(Op::Gt, None));
         assert!(limit_fits(Op::Rows, None));
         assert!(!limit_fits(Op::Rows, Some("5")));
+    }
+
+    #[test]
+    fn the_labels_go_out_as_an_object_in_the_dashboards_order() {
+        let filter = |name: &str| DashboardFilter {
+            name: name.to_owned(),
+            label: name.to_uppercase(),
+            ..crate::test_support::fixtures::text_filter(name)
+        };
+        let set = ["end", "start"].map(|name| (name.to_owned(), vec!["x".to_owned()]));
+        let labels = FilterLabels::of(&[filter("start"), filter("end")], &set.into());
+        assert_eq!(
+            serde_json::to_string(&labels).unwrap(),
+            r#"{"start":"START","end":"END"}"#
+        );
     }
 
     #[test]

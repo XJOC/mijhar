@@ -1,11 +1,12 @@
-import { expect, test } from 'vitest';
+import { QueryClient } from '@tanstack/react-query';
+import { afterEach, expect, test, vi } from 'vitest';
 
 import type { AlertDetail, AlertEvent } from '../../../api/types';
-import { blockOf, rejectedPeople } from './ProblemBlock';
+import { blockOf, cardProject, rejectedPeople } from './ProblemBlock';
 
 function detail(partial: Partial<AlertDetail>): AlertDetail {
   return {
-    id: 1, widget_id: 1, name: 'a', value: {}, op: 'gt', limit: '50', filters: {}, frequency: 'hourly', hour: null, repeat: 'once',
+    id: 1, widget_id: 1, card_title: 'c', dashboard_id: 100, filter_labels: {}, name: 'a', value: {}, op: 'gt', limit: '50', filters: {}, frequency: 'hourly', hour: null, repeat: 'once',
     recipients: [{ user_id: 1, name: 'بدر', email: 'b@x', left: false }, { user_id: 2, name: 'نورة', email: 'n@x', left: false }, { user_id: 3, name: 'سارة', email: 's@x', left: true }],
     paused: false, state: 'met', state_since: null, last_value: '57', last_checked_at: null, last_error_code: null, next_check_at: null, events: [],
     ...partial,
@@ -42,4 +43,19 @@ test('a refused address of someone who has since stopped the alert is not offere
 test('a healthy alert has no block, and the block leaves once the alert is no longer met', () => {
   expect(blockOf(detail({}))).toBeNull();
   expect(blockOf(detail({ state: 'ok', events: [fired([2])] }))).toBeNull();
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+test('the connection test goes to the project of the card, read from its dashboard when asked and not as an opening', async () => {
+  const asked: string[] = [];
+  vi.stubGlobal('fetch', (url: string) => {
+    asked.push(url);
+    const widgets = [{ id: 40, chart_type: 'kpi', project_id: 3 }, { id: 41, chart_type: 'kpi', project_id: 7 }];
+    return Promise.resolve(new Response(JSON.stringify({ widgets }), { headers: { 'content-type': 'application/json' } }));
+  });
+  expect(await cardProject(new QueryClient(), { widget_id: 41, dashboard_id: 100 })).toBe(7);
+  expect(asked).toEqual(['/api/v1/dashboards/100?peek=1']);
 });

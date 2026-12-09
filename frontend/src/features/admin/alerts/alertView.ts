@@ -5,9 +5,8 @@ import { t } from '../../../i18n';
 import { shownNumber } from '../../mail/alertText';
 import { conditionHolds } from '../../mail/trackGeometry';
 import { isNumberCard, type AlertDraft, type CardRef } from './alertDraft';
-import { alertSentence, filterWords, type Part } from './alertSentence';
+import { alertSentence, filterWords, savedFilterWords, type Part } from './alertSentence';
 import { distance } from './alertOrder';
-import type { CardPlace } from './cardIndex';
 
 /**
  * How far the number is from its limit, in a word and a gap, never a sign (a sign moves to the wrong side in a
@@ -31,18 +30,18 @@ export function distanceWords(alert: Pick<Alert, 'op' | 'limit' | 'last_value'>)
   return { text: fill(t(key), { gap: shownNumber(gap) }), holds };
 }
 
-/** The alert's one sentence. Until the card is known the alert's own name stands in for the card's title. */
-export function sentenceOf(alert: Alert, place: CardPlace | undefined): Part[] {
+/** The saved alert's one sentence, from what the alert itself carries. */
+export function sentenceOf(alert: Alert): Part[] {
   const column = 'column' in alert.value ? alert.value.column : null;
   const pick = 'pick' in alert.value ? alert.value.pick : 'last';
   return alertSentence({
-    cardTitle: place?.card.title ?? alert.name,
+    cardTitle: alert.card_title,
     column,
     pick,
     op: alert.op,
     limit: alert.limit ?? '',
     people: alert.recipients.filter((recipient) => !recipient.left).length,
-    filters: filterWords(place?.view.filters ?? [], alert.filters),
+    filters: savedFilterWords(alert.filter_labels, alert.filters),
     frequency: alert.frequency,
     hour: alert.hour,
     repeat: alert.repeat,

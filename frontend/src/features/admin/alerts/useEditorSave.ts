@@ -5,13 +5,9 @@ import { errorMessage } from '../../../api/errors';
 import { t, type MessageKey } from '../../../i18n';
 import { fill } from '../../dashboards/drill';
 import { clockLabel } from '../../mail/alertTime';
+import type { EditorNote } from '../EditorHeader';
 import { useAlertActions } from './useAlertActions';
 import { useTestSend } from './useAlertPreview';
-
-export interface EditorNote {
-  tone: 'ok' | 'problem' | 'plain';
-  text: string;
-}
 
 interface SaveInput {
   editingId: number | null;
