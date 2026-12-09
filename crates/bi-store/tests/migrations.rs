@@ -116,18 +116,16 @@ async fn the_checks_reject_values_outside_their_range() {
 }
 
 #[tokio::test]
-async fn widgets_written_before_they_had_a_project_follow_their_dashboard() {
+async fn widgets_written_before_they_had_a_project_get_their_dashboards() {
     let (_dir, pool) = upgraded_from(2).await.unwrap();
 
     let stored: Vec<Option<i64>> = sqlx::query_scalar("SELECT project_id FROM widgets ORDER BY id")
         .fetch_all(&pool)
         .await
         .unwrap();
-    assert_eq!(stored, [None, None]);
+    assert_eq!(stored, [Some(1), Some(1)]);
     for widget in widgets::list(&pool, 1).await.unwrap() {
-        assert_eq!(widget.project_id, None);
-        let found = widgets::get(&pool, widget.id).await.unwrap();
-        assert_eq!((found.dashboard_project_id, found.project_id), (1, 1));
+        assert_eq!(widget.project_id, Some(1));
     }
 }
 
@@ -181,7 +179,15 @@ async fn the_rebuild_keeps_every_card_by_its_number_and_its_log_links() {
         .fetch_all(&pool)
         .await
         .unwrap();
-    assert_eq!(cards, cards_before);
+    // The split writes down the database each card read by default.
+    let cards_after: Vec<StoredWidget> = cards_before
+        .into_iter()
+        .map(|mut card| {
+            card.9 = Some(1);
+            card
+        })
+        .collect();
+    assert_eq!(cards, cards_after);
     let links: Vec<(i64, Option<i64>)> = sqlx::query_as(LOG_LINKS).fetch_all(&pool).await.unwrap();
     assert_eq!(links, links_before);
     for widget in widgets::list(&pool, 1).await.unwrap() {
@@ -436,10 +442,19 @@ async fn the_projects_rebuild_keeps_every_row_and_every_link() {
     conn.close().await.unwrap();
     assert_eq!(before[0].1.len(), 2);
 
-    let pool = bi_store::db::open(&path).await.unwrap();
-    let mut conn = pool.acquire().await.unwrap();
+    // Compared before `014_split.sql`, which changes these tables on purpose
+    // and is tested in `split_migration.rs`.
+    let mut conn = SqliteConnectOptions::new()
+        .filename(&path)
+        .foreign_keys(true)
+        .connect()
+        .await
+        .unwrap();
+    MIGRATOR.run_to(13, &mut conn).await.unwrap();
     assert_eq!(dump(&mut conn).await.unwrap(), before);
-    drop(conn);
+    conn.close().await.unwrap();
+
+    let pool = bi_store::db::open(&path).await.unwrap();
 
     let broken: Vec<(String,)> = sqlx::query_as("SELECT \"table\" FROM pragma_foreign_key_check")
         .fetch_all(&pool)

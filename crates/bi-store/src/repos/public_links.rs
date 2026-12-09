@@ -7,7 +7,9 @@ use sqlx::SqlitePool;
 use sqlx::types::chrono::NaiveDateTime;
 
 use crate::error::StoreError;
+use crate::folder_tree::FolderTree;
 use crate::json_fields::{self, PublicFilters};
+use crate::repos::folders;
 
 /// Links one dashboard may have.
 pub const MAX_PER_DASHBOARD: i64 = 20;
@@ -75,7 +77,9 @@ pub struct PublicLinkListing {
     pub id: i64,
     pub dashboard_id: i64,
     pub dashboard_title: String,
+    /// The folder the dashboard is in.
     pub folder_name: String,
+    /// The root folder above it, which is its own for a dashboard in a root.
     pub project_name: String,
     pub filters: PublicFilters,
     pub created_by_name: String,
@@ -88,28 +92,28 @@ struct ListingRow {
     id: i64,
     dashboard_id: i64,
     dashboard_title: String,
-    folder_name: String,
-    project_name: String,
+    folder_id: i64,
     filters_json: String,
     created_by_name: String,
     created_at: NaiveDateTime,
     last_opened_at: Option<NaiveDateTime>,
 }
 
-impl TryFrom<ListingRow> for PublicLinkListing {
-    type Error = StoreError;
-
-    fn try_from(row: ListingRow) -> Result<Self, StoreError> {
-        Ok(Self {
-            id: row.id,
-            dashboard_id: row.dashboard_id,
-            dashboard_title: row.dashboard_title,
-            folder_name: row.folder_name,
-            project_name: row.project_name,
-            filters: json_fields::decode(&row.filters_json)?,
-            created_by_name: row.created_by_name,
-            created_at: row.created_at,
-            last_opened_at: row.last_opened_at,
+impl ListingRow {
+    fn named(self, tree: &FolderTree) -> Result<PublicLinkListing, StoreError> {
+        let name = |folder: Option<&crate::models::Folder>| {
+            folder.map(|f| f.name.clone()).unwrap_or_default()
+        };
+        Ok(PublicLinkListing {
+            id: self.id,
+            dashboard_id: self.dashboard_id,
+            dashboard_title: self.dashboard_title,
+            folder_name: name(tree.get(self.folder_id)),
+            project_name: name(tree.project_of(self.folder_id)),
+            filters: json_fields::decode(&self.filters_json)?,
+            created_by_name: self.created_by_name,
+            created_at: self.created_at,
+            last_opened_at: self.last_opened_at,
         })
     }
 }
@@ -119,13 +123,10 @@ impl TryFrom<ListingRow> for PublicLinkListing {
 macro_rules! listing_sql {
     ($tail:literal) => {
         concat!(
-            "SELECT l.id, l.dashboard_id, d.title AS dashboard_title, \
-             f.name AS folder_name, p.name AS project_name, l.filters_json, \
-             u.name AS created_by_name, l.created_at, l.last_opened_at \
+            "SELECT l.id, l.dashboard_id, d.title AS dashboard_title, d.folder_id, \
+             l.filters_json, u.name AS created_by_name, l.created_at, l.last_opened_at \
              FROM public_links l \
              JOIN dashboards d ON d.id = l.dashboard_id \
-             JOIN folders f ON f.id = d.folder_id \
-             JOIN projects p ON p.id = f.project_id \
              JOIN users u ON u.id = l.created_by ",
             $tail
         )
@@ -170,7 +171,8 @@ async fn listing(pool: &SqlitePool, id: i64) -> Result<PublicLinkListing, StoreE
         .bind(id)
         .fetch_optional(pool)
         .await?;
-    row.ok_or(StoreError::NotFound)?.try_into()
+    let row = row.ok_or(StoreError::NotFound)?;
+    row.named(&folders::tree(pool).await?)
 }
 
 /// Newest first; `dashboard_id` narrows the list to one dashboard. At most
@@ -185,7 +187,8 @@ pub async fn list(
     .bind(dashboard_id)
     .fetch_all(pool)
     .await?;
-    rows.into_iter().map(TryInto::try_into).collect()
+    let tree = folders::tree(pool).await?;
+    rows.into_iter().map(|row| row.named(&tree)).collect()
 }
 
 /// Revoking deletes the row; a missing link is `NotFound`.

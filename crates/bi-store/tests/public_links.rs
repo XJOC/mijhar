@@ -15,11 +15,11 @@ fn filters(city: &str) -> PublicFilters {
     PublicFilters([("city".to_owned(), vec![city.to_owned()])].into())
 }
 
-/// A user and a dashboard in a folder of a project named "Project alpha".
+/// A user and a dashboard in folder "Sales" of project "Retail".
 async fn seed(pool: &SqlitePool) -> common::TestResult<(i64, i64)> {
     let user = users::create(pool, "admin@x.com", "Maker", Role::Admin).await?;
-    let project = common::project(pool, "alpha").await?;
-    let folder = common::folder(pool, project.id, "Sales").await?;
+    let project = common::folder(pool, "Retail").await?;
+    let folder = common::subfolder(pool, project.id, "Sales").await?;
     let dashboard = common::dashboard(pool, folder.id).await?;
     Ok((user.id, dashboard))
 }
@@ -49,7 +49,7 @@ async fn a_link_is_listed_with_the_names_of_what_it_opens_and_who_made_it() {
             made.project_name.as_str(),
             made.created_by_name.as_str()
         ),
-        ("d", "Sales", "Project alpha", "Maker")
+        ("d", "Sales", "Retail", "Maker")
     );
     assert_eq!(made.filters, filters("Riyadh"));
     assert_eq!(made.last_opened_at, None);
@@ -62,7 +62,7 @@ async fn a_link_is_listed_with_the_names_of_what_it_opens_and_who_made_it() {
 async fn the_list_is_newest_first_and_can_be_narrowed_to_one_dashboard() {
     let (_dir, pool) = common::fresh_db().await.unwrap();
     let (user, first) = seed(&pool).await.unwrap();
-    let folder = common::folder(&pool, 1, "Other").await.unwrap();
+    let folder = common::folder(&pool, "Other").await.unwrap();
     let second = common::dashboard(&pool, folder.id).await.unwrap();
     for (n, dashboard) in [(1, first), (2, second), (3, first)] {
         assert!(make(&pool, dashboard, n, user).await.unwrap().is_some());
@@ -94,7 +94,7 @@ async fn the_twenty_first_link_of_a_dashboard_is_refused_and_another_dashboard_i
     }
     assert!(make(&pool, dashboard, 99, user).await.unwrap().is_none());
 
-    let folder = common::folder(&pool, 1, "Other").await.unwrap();
+    let folder = common::folder(&pool, "Other").await.unwrap();
     let other = common::dashboard(&pool, folder.id).await.unwrap();
     assert!(make(&pool, other, 99, user).await.unwrap().is_some());
 }
@@ -106,7 +106,7 @@ async fn the_two_hundred_and_first_link_of_the_instance_is_refused() {
     let mut dashboard = first;
     for n in 0..MAX_TOTAL {
         if n % MAX_PER_DASHBOARD == 0 && n > 0 {
-            let folder = common::folder(&pool, 1, &format!("F{n}")).await.unwrap();
+            let folder = common::folder(&pool, &format!("F{n}")).await.unwrap();
             dashboard = common::dashboard(&pool, folder.id).await.unwrap();
         }
         assert!(
@@ -114,7 +114,7 @@ async fn the_two_hundred_and_first_link_of_the_instance_is_refused() {
             "link {n}"
         );
     }
-    let folder = common::folder(&pool, 1, "Last").await.unwrap();
+    let folder = common::folder(&pool, "Last").await.unwrap();
     let fresh = common::dashboard(&pool, folder.id).await.unwrap();
     assert!(make(&pool, fresh, 999, user).await.unwrap().is_none());
 }

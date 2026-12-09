@@ -18,8 +18,8 @@ fn at(text: &str) -> NaiveDateTime {
 /// (admin id, dashboard id, viewer ids).
 async fn seed(pool: &SqlitePool, viewers: usize) -> common::TestResult<(i64, i64, Vec<i64>)> {
     let admin = users::create(pool, "admin@x.com", "Maker", Role::Admin).await?;
-    let project = common::project(pool, "alpha").await?;
-    let folder = common::folder(pool, project.id, "Sales").await?;
+    common::project(pool, "alpha").await?;
+    let folder = common::folder(pool, "Sales").await?;
     let dashboard = common::dashboard(pool, folder.id).await?;
     let mut ids = Vec::new();
     for n in 0..viewers {

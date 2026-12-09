@@ -1,39 +1,110 @@
-use sqlx::SqlitePool;
+//! Folders nest without limit up to `MAX_DEPTH`, and a folder without a
+//! parent is a project. This file is the only writer of `folders`, and keeps
+//! the tree a tree: no folder inside itself, no deeper than the limit, and at
+//! most `MAX_FOLDERS` of them.
+
+use sqlx::{Sqlite, SqliteExecutor, SqlitePool, Transaction};
 
 use crate::error::{StoreError, restricted};
+use crate::folder_tree::{FolderTree, MAX_DEPTH, MAX_FOLDERS};
 use crate::models::Folder;
 
-/// A missing project is `NotFound`.
-pub async fn create(
-    pool: &SqlitePool,
-    project_id: i64,
-    name: &str,
-    sort_order: i64,
-) -> Result<Folder, StoreError> {
+/// The editable fields of a folder, for both create and move.
+#[derive(Debug, Clone)]
+pub struct FolderInput {
+    /// `None` makes it a project.
+    pub parent_id: Option<i64>,
+    pub name: String,
+    pub sort_order: i64,
+}
+
+/// Why a folder was not saved.
+#[derive(Debug, thiserror::Error)]
+pub enum FolderError {
+    /// The request is well formed but would break the tree. Nothing was
+    /// written. The text says which rule, for the log.
+    #[error("breaks the folder rules: {0}")]
+    Refused(&'static str),
+    #[error(transparent)]
+    Store(#[from] StoreError),
+}
+
+impl From<sqlx::Error> for FolderError {
+    fn from(err: sqlx::Error) -> Self {
+        Self::Store(err.into())
+    }
+}
+
+/// A missing parent, a tree already holding `MAX_FOLDERS`, or a place deeper
+/// than `MAX_DEPTH` is `Refused`.
+pub async fn create(pool: &SqlitePool, input: &FolderInput) -> Result<Folder, FolderError> {
+    let mut tx = begin_save(pool).await?;
+    let tree = read_tree(&mut *tx).await?;
+    if tree.len() >= MAX_FOLDERS {
+        return Err(FolderError::Refused("the folder limit is reached"));
+    }
+    check_place(&tree, input.parent_id, 1)?;
     let folder = sqlx::query_as(
-        "INSERT INTO folders (project_id, name, sort_order) VALUES (?, ?, ?) RETURNING *",
+        "INSERT INTO folders (parent_id, name, sort_order) VALUES (?, ?, ?) RETURNING *",
     )
-    .bind(project_id)
-    .bind(name)
-    .bind(sort_order)
-    .fetch_one(pool)
+    .bind(input.parent_id)
+    .bind(&input.name)
+    .bind(input.sort_order)
+    .fetch_one(&mut *tx)
     .await?;
+    tx.commit().await?;
     Ok(folder)
 }
 
+/// Renames, reorders and moves, with everything in the folder. A missing
+/// folder is `NotFound`; a missing parent, the folder itself or one under it,
+/// or a depth past `MAX_DEPTH` is `Refused`.
 pub async fn update(
     pool: &SqlitePool,
     id: i64,
-    name: &str,
-    sort_order: i64,
-) -> Result<Folder, StoreError> {
-    sqlx::query_as("UPDATE folders SET name = ?, sort_order = ? WHERE id = ? RETURNING *")
-        .bind(name)
-        .bind(sort_order)
-        .bind(id)
-        .fetch_optional(pool)
-        .await?
-        .ok_or(StoreError::NotFound)
+    input: &FolderInput,
+) -> Result<Folder, FolderError> {
+    let mut tx = begin_save(pool).await?;
+    let tree = read_tree(&mut *tx).await?;
+    if tree.get(id).is_none() {
+        return Err(StoreError::NotFound.into());
+    }
+    if let Some(parent) = input.parent_id
+        && tree.path(parent).any(|folder| folder.id == id)
+    {
+        return Err(FolderError::Refused("a folder cannot go inside itself"));
+    }
+    check_place(&tree, input.parent_id, tree.height(id))?;
+    let folder = sqlx::query_as(
+        "UPDATE folders SET parent_id = ?, name = ?, sort_order = ? WHERE id = ? RETURNING *",
+    )
+    .bind(input.parent_id)
+    .bind(&input.name)
+    .bind(input.sort_order)
+    .bind(id)
+    .fetch_one(&mut *tx)
+    .await?;
+    tx.commit().await?;
+    Ok(folder)
+}
+
+/// Whether a subtree of `height` levels may go under `parent`.
+fn check_place(tree: &FolderTree, parent: Option<i64>, height: usize) -> Result<(), FolderError> {
+    let above = match parent {
+        None => 0,
+        Some(parent) if tree.get(parent).is_some() => tree.depth(parent),
+        Some(_) => return Err(FolderError::Refused("no such parent folder")),
+    };
+    if above + height > MAX_DEPTH {
+        return Err(FolderError::Refused("the folder would be too deep"));
+    }
+    Ok(())
+}
+
+// The write lock is taken before the tree is read, so two admins cannot move
+// two folders into each other.
+async fn begin_save(pool: &SqlitePool) -> Result<Transaction<'static, Sqlite>, sqlx::Error> {
+    pool.begin_with("BEGIN IMMEDIATE").await
 }
 
 pub async fn get(pool: &SqlitePool, id: i64) -> Result<Folder, StoreError> {
@@ -44,25 +115,28 @@ pub async fn get(pool: &SqlitePool, id: i64) -> Result<Folder, StoreError> {
         .ok_or(StoreError::NotFound)
 }
 
-pub async fn list(pool: &SqlitePool, project_id: i64) -> Result<Vec<Folder>, StoreError> {
-    let folders =
-        sqlx::query_as("SELECT * FROM folders WHERE project_id = ? ORDER BY sort_order, id")
-            .bind(project_id)
-            .fetch_all(pool)
-            .await?;
-    Ok(folders)
-}
-
-/// Every folder of every project, in display order within its project, for
-/// the workspace tree.
-pub async fn list_all(pool: &SqlitePool) -> Result<Vec<Folder>, StoreError> {
-    let folders = sqlx::query_as("SELECT * FROM folders ORDER BY project_id, sort_order, id")
+/// Every folder, ordered by parent and then by place, for the admin screens.
+pub async fn list(pool: &SqlitePool) -> Result<Vec<Folder>, StoreError> {
+    let folders = sqlx::query_as("SELECT * FROM folders ORDER BY parent_id, sort_order, name, id")
         .fetch_all(pool)
         .await?;
     Ok(folders)
 }
 
-/// A folder that still has dashboards is `NotEmpty`.
+/// The whole tree, in one query. At most `MAX_FOLDERS` rows exist.
+pub async fn tree(pool: &SqlitePool) -> Result<FolderTree, StoreError> {
+    Ok(read_tree(pool).await?)
+}
+
+async fn read_tree<'e>(executor: impl SqliteExecutor<'e>) -> Result<FolderTree, sqlx::Error> {
+    let folders = sqlx::query_as("SELECT * FROM folders ORDER BY sort_order, name, id")
+        .fetch_all(executor)
+        .await?;
+    Ok(FolderTree::new(folders))
+}
+
+/// A folder that still has folders or dashboards in it is `NotEmpty`. Grants
+/// on it go with it.
 pub async fn delete(pool: &SqlitePool, id: i64) -> Result<(), StoreError> {
     let done = sqlx::query("DELETE FROM folders WHERE id = ?")
         .bind(id)

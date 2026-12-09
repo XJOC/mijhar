@@ -1,4 +1,5 @@
-//! A widget that reads from another project than its dashboard's.
+//! A card names the database it reads from, whatever folder its dashboard is
+//! in.
 
 mod common;
 
@@ -17,12 +18,7 @@ fn input(project_id: Option<i64>) -> WidgetInput {
         title: "W".to_owned(),
         chart_type: ChartType::Table,
         sql_query: "SELECT 1".to_owned(),
-        visual_config: VisualConfig {
-            x: None,
-            y: Vec::new(),
-            money: Vec::new(),
-            ..Default::default()
-        },
+        visual_config: VisualConfig::default(),
         position: 0,
         width: 2,
         height: 2,
@@ -33,8 +29,7 @@ fn input(project_id: Option<i64>) -> WidgetInput {
     }
 }
 
-/// A dashboard in project "sales", and a second project "analytics" with no
-/// folder of its own.
+/// A dashboard, and two databases.
 struct Place {
     sales: i64,
     analytics: i64,
@@ -45,7 +40,7 @@ struct Place {
 async fn place(pool: &SqlitePool) -> common::TestResult<Place> {
     let sales = common::project(pool, "sales").await?;
     let analytics = common::project(pool, "analytics").await?;
-    let folder = common::folder(pool, sales.id, "F").await?;
+    let folder = common::folder(pool, "F").await?;
     let dashboard_id = common::dashboard(pool, folder.id).await?;
     Ok(Place {
         sales: sales.id,
@@ -55,16 +50,8 @@ async fn place(pool: &SqlitePool) -> common::TestResult<Place> {
     })
 }
 
-async fn stored_project(pool: &SqlitePool, widget_id: i64) -> common::TestResult<Option<i64>> {
-    let stored = sqlx::query_scalar("SELECT project_id FROM widgets WHERE id = ?")
-        .bind(widget_id)
-        .fetch_one(pool)
-        .await?;
-    Ok(stored)
-}
-
 #[tokio::test]
-async fn another_project_is_saved_and_read_back() {
+async fn the_database_is_saved_and_read_back() {
     let (_dir, pool) = common::fresh_db().await.unwrap();
     let place = place(&pool).await.unwrap();
     let created = widgets::create(&pool, place.dashboard_id, &input(Some(place.analytics)))
@@ -75,38 +62,17 @@ async fn another_project_is_saved_and_read_back() {
     let found = widgets::get(&pool, created.id).await.unwrap();
     assert_eq!(found.widget, created);
     assert_eq!(found.folder_id, place.folder_id);
-    assert_eq!(found.dashboard_project_id, place.sales);
-    assert_eq!(found.project_id, place.analytics);
     let listed = widgets::list(&pool, place.dashboard_id).await.unwrap();
-    assert_eq!(listed, [created]);
+    assert_eq!(listed, std::slice::from_ref(&created));
+
+    let moved = widgets::update(&pool, created.id, &input(Some(place.sales)))
+        .await
+        .unwrap();
+    assert_eq!(moved.project_id, Some(place.sales));
 }
 
 #[tokio::test]
-async fn the_dashboard_project_is_stored_as_null() {
-    let (_dir, pool) = common::fresh_db().await.unwrap();
-    let place = place(&pool).await.unwrap();
-    let created = widgets::create(&pool, place.dashboard_id, &input(Some(place.sales)))
-        .await
-        .unwrap();
-    assert_eq!(created.project_id, None);
-    assert_eq!(stored_project(&pool, created.id).await.unwrap(), None);
-    let found = widgets::get(&pool, created.id).await.unwrap();
-    assert_eq!(found.project_id, place.sales);
-
-    // An update moves it out and back; back is `NULL` again.
-    let moved = widgets::update(&pool, created.id, &input(Some(place.analytics)))
-        .await
-        .unwrap();
-    assert_eq!(moved.project_id, Some(place.analytics));
-    let back = widgets::update(&pool, created.id, &input(Some(place.sales)))
-        .await
-        .unwrap();
-    assert_eq!(back.project_id, None);
-    assert_eq!(stored_project(&pool, created.id).await.unwrap(), None);
-}
-
-#[tokio::test]
-async fn written_with_its_dashboard_it_keeps_the_same_rule() {
+async fn one_dashboard_holds_cards_of_several_databases() {
     let (_dir, pool) = common::fresh_db().await.unwrap();
     let place = place(&pool).await.unwrap();
     let dashboard = DashboardInput {
@@ -114,25 +80,21 @@ async fn written_with_its_dashboard_it_keeps_the_same_rule() {
         description: String::new(),
         filters: Vec::new(),
     };
-    let inputs = [
-        input(None),
-        input(Some(place.sales)),
-        input(Some(place.analytics)),
-    ];
+    let inputs = [input(Some(place.sales)), input(Some(place.analytics))];
     let created = dashboards::create_with_widgets(&pool, place.folder_id, &dashboard, &inputs)
         .await
         .unwrap();
-    let projects: Vec<_> = widgets::list(&pool, created.id)
+    let databases: Vec<_> = widgets::list(&pool, created.id)
         .await
         .unwrap()
         .iter()
         .map(|widget| widget.project_id)
         .collect();
-    assert_eq!(projects, [None, None, Some(place.analytics)]);
+    assert_eq!(databases, [Some(place.sales), Some(place.analytics)]);
 }
 
 #[tokio::test]
-async fn a_missing_project_is_not_found_and_nothing_is_written() {
+async fn a_missing_database_is_not_found_and_nothing_is_written() {
     let (_dir, pool) = common::fresh_db().await.unwrap();
     let place = place(&pool).await.unwrap();
     let orphan = widgets::create(&pool, place.dashboard_id, &input(Some(999))).await;
@@ -144,16 +106,17 @@ async fn a_missing_project_is_not_found_and_nothing_is_written() {
             .is_empty()
     );
 
-    let created = widgets::create(&pool, place.dashboard_id, &input(None))
+    let created = widgets::create(&pool, place.dashboard_id, &input(Some(place.sales)))
         .await
         .unwrap();
     let moved = widgets::update(&pool, created.id, &input(Some(999))).await;
     assert!(matches!(moved, Err(TabError::Store(StoreError::NotFound))));
-    assert_eq!(stored_project(&pool, created.id).await.unwrap(), None);
+    let kept = widgets::get(&pool, created.id).await.unwrap();
+    assert_eq!(kept.widget.project_id, Some(place.sales));
 }
 
 #[tokio::test]
-async fn a_project_a_widget_elsewhere_reads_from_is_not_empty() {
+async fn a_database_cards_read_from_is_not_empty() {
     let (_dir, pool) = common::fresh_db().await.unwrap();
     let place = place(&pool).await.unwrap();
     let created = widgets::create(&pool, place.dashboard_id, &input(Some(place.analytics)))

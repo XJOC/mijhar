@@ -19,8 +19,8 @@ fn at(text: &str) -> NaiveDateTime {
 /// (admin id, widget id, viewer ids).
 async fn seed(pool: &SqlitePool, viewers: usize) -> common::TestResult<(i64, i64, Vec<i64>)> {
     let admin = users::create(pool, "admin@x.com", "Maker", Role::Admin).await?;
-    let project = common::project(pool, "alpha").await?;
-    let folder = common::folder(pool, project.id, "Sales").await?;
+    common::project(pool, "alpha").await?;
+    let folder = common::folder(pool, "Sales").await?;
     let dashboard = common::dashboard(pool, folder.id).await?;
     let widget: i64 = sqlx::query_scalar(
         "INSERT INTO widgets (dashboard_id, title, chart_type, sql_query, visual_config_json) \

@@ -103,11 +103,12 @@ type FolderRow = (i64, Option<i64>, String, i64, String);
 #[tokio::test]
 async fn each_project_with_folders_becomes_a_root_and_folders_keep_their_ids() {
     let (_dir, pool) = upgraded().await.unwrap();
-    let folders: Vec<FolderRow> =
-        sqlx::query_as("SELECT id, parent_id, name, sort_order, created_at FROM folders ORDER BY id")
-            .fetch_all(&pool)
-            .await
-            .unwrap();
+    let folders: Vec<FolderRow> = sqlx::query_as(
+        "SELECT id, parent_id, name, sort_order, created_at FROM folders ORDER BY id",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
     let row = |id, parent, name: &str, sort, day: &str| {
         (id, parent, name.to_owned(), sort, format!("{day} 00:00:00"))
     };
@@ -130,11 +131,10 @@ async fn each_project_with_folders_becomes_a_root_and_folders_keep_their_ids() {
         [(1, Some(1)), (2, Some(2)), (3, Some(3)), (4, Some(4))]
     );
     // The next folder comes after every id ever given.
-    let next: i64 =
-        sqlx::query_scalar("INSERT INTO folders (name) VALUES ('new') RETURNING id")
-            .fetch_one(&pool)
-            .await
-            .unwrap();
+    let next: i64 = sqlx::query_scalar("INSERT INTO folders (name) VALUES ('new') RETURNING id")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
     assert_eq!(next, 9);
 }
 
@@ -145,7 +145,13 @@ async fn every_query_card_ends_on_a_database_and_keeps_its_logs() {
         pairs(&pool, "SELECT id, project_id FROM widgets ORDER BY id")
             .await
             .unwrap(),
-        [(1, Some(1)), (2, Some(2)), (3, Some(1)), (4, None), (5, Some(2))]
+        [
+            (1, Some(1)),
+            (2, Some(2)),
+            (3, Some(1)),
+            (4, None),
+            (5, Some(2))
+        ]
     );
     assert_eq!(
         pairs(&pool, "SELECT id, widget_id FROM query_logs ORDER BY id")

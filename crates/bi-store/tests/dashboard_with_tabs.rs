@@ -43,8 +43,8 @@ fn tab(name: &str, widgets: Vec<WidgetInput>) -> TabInput {
 }
 
 async fn folder_id(pool: &SqlitePool) -> common::TestResult<i64> {
-    let project = common::project(pool, "sales").await?;
-    Ok(common::folder(pool, project.id, "F").await?.id)
+    common::project(pool, "sales").await?;
+    Ok(common::folder(pool, "F").await?.id)
 }
 
 async fn counts(pool: &SqlitePool) -> common::TestResult<(i64, i64, i64)> {
