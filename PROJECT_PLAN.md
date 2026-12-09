@@ -1,4 +1,4 @@
-# خطة مِجهَر (Mijhar)، أداة التحليل واستعراض الجداول: الإصدار 2.30
+# خطة مِجهَر (Mijhar)، أداة التحليل واستعراض الجداول: الإصدار 2.31
 
 > **الغرض:** هذه الوثيقة مصدر الحقيقة الوحيد (SSOT) للمشروع، ومكتوبة لتوجيه وكلاء AI. احفظها باسم `PROJECT_PLAN.md` في جذر المشروع.
 > **الإصدار 2.5 (2026-12-06):** الاسم مِجهَر والملف التنفيذي `mijhar`، وSQLPage مصدر مفتوح معتمد للاقتباس.
@@ -53,9 +53,37 @@
 > **الإصدار 2.29 (2026-12-10):** عقد ترتيب البطاقات على اللوحة بالسحب (وبلا سحب في الجوال)، ومعه اسم البطاقة ولوحتها في رد التنبيه.
 
 > **الإصدار 2.30 (2026-12-10):** عقد بحث ⌘K وزر "جديد"، وهوية المؤسسة (الاسم والشعار واللون وألوان الرسوم)، وسجل الاستعلامات.
+
+> **الإصدار 2.31 (2026-12-10):** المشاريع تنفصل عن قواعد البيانات على طريقة Metabase: المشروع مجموعة فيها مجلدات متداخلة بلا حد ولوحات، والقاعدة كيان مستقل تختاره كل بطاقة.
 ---
 
 ## 0. ما تغيّر
+
+### في الإصدار 2.31: المشاريع منفصلة عن قواعد البيانات
+المالك (2026-12-10) بعد تجربة القائمة الجانبية: "ليش المشاريع اعتبرتها نفس قواعد البيانات؟ … Metabase حاط Collections وأقدر أحط مجلدات. قاعدة البيانات الواحدة أقدر أحط فيها أكثر، كأكثر من مشروع. هذه تعطي حرية". والمجلدات "نعم، بلا حد". منذ الإصدار الأول كان المشروع قاعدة واحدة ومحتوى معاً، وصار يظهر قائمتين بالأسماء نفسها.
+
+| البند | قبل | الإصدار 2.31 |
+| --- | --- | --- |
+| المشروع | قاعدة بيانات ومجلدات ولوحات معاً | مجموعة للمحتوى فقط: مجلد جذر، تحته مجلدات متداخلة بلا حد ولوحات. لا قاعدة له |
+| قاعدة البيانات | هي المشروع | صف `projects` نفسه: الاتصال والحدود. الاسم `projects` يبقى في الجداول والـAPI، والواجهة تسميه "قاعدة بيانات" |
+| المجلد | مستوى واحد داخل مشروع (`folders.project_id`) | `folders.parent_id`، و`NULL` = مشروع. عمق 20 على الأكثر، و5,000 مجلد في النسخة |
+| البطاقة | `widgets.project_id` قاعدتها (الخطة 2.13) | كما هي. اللوحة لا قاعدة لها، وبطاقاتها من قواعد مختلفة |
+| الرؤية والتشغيل | منحة على المشروع، ثم `all_folders` أو منح مجلدات | منحة على مجلد تشمل كل ما تحته، والمشروع مجلد جذر. من يرى لوحة يشغّل بطاقاتها أياً كانت قاعدتها |
+| تصفح الجداول | `can_browse_tables` في منحة المشروع | منحة على القاعدة نفسها، مستقلة عن المجلدات |
+| أداة النقل | قاعدة Metabase تصير مشروعاً، ومجموعاتها مجلدات فيه | قاعدة Metabase تصير قاعدة، ومجموعات Metabase العليا مشاريع، والمتداخلة مجلدات تحتها |
+| الجداول | لا شيء | `014_split.sql`: إعادة بناء `folders` و`project_permissions`، ونقل المنح، وكذلك `role_projects` إن سبقه `011_roles.sql` |
+
+**قرارات:**
+* **المشروع مجلد جذر، لا جدول جديد:** المجموعات في Metabase شجرة واحدة، والمشروع أعلاها. جدول واحد بـ`parent_id` يكفي للتداخل والصلاحية الموروثة والنقل.
+* **التشغيل يتبع رؤية اللوحة** كما في Metabase: البطاقة كتبها المدير وراجعها، فمن يرى اللوحة يرى أرقامها. والكتابة الحرة على القاعدة (المستعرض، ثم المنشئ للأدوار في 2.28) تتبع منحة القاعدة.
+* **قاعدة معطّلة** (`is_active = 0`): بطاقاتها تظهر بحالة خطأ "القاعدة معطّلة" لغير المدير، ولا تظهر في البيانات. المجلدات واللوحات لا تختفي.
+* **ما ليس له منحة لا يظهر**، إلا أسماء المجلدات الأعلى من مجلد ممنوح، لتُفهم مكانه (`path_only`).
+* **بلا جذر "تحليلاتنا" إجباري:** أي مجلد بلا أب مشروع. لوحات Metabase في المجموعة الجذر تنقلها الأداة إلى مشروع اسمه "تحليلاتنا".
+
+**ما يتغير للمحادثات الأخرى:**
+* **الأدوار (2.28):** أهداف الصلاحية هي سطرا الرؤية والتصفح في الجدول أعلاه. "يبني" منحة على مجلد تشمل ما تحته، فلا `can_build` ولا `all_folders` على المشروع. الدور يحمل منح مجلدات (مع `can_build`) ومنح قواعد (`can_browse_tables`). `014_split.sql` ينقل `role_projects` كما ينقل `project_permissions`.
+* **اللوحة والبطاقة (2.29 وما بعدها):** شكل `GET /dashboards/:id` وبطاقاتها لا يتغير، و`widgets.project_id` قاعدة البطاقة كما هو. الذي يتغير: شكل `GET /workspace/tree`، و`/admin/folders`، و`/admin/permissions`، وعنصر اللوحة في `GET /me/recent` (بلا `project_id`). ادمج `main` بعد هذا العقد قبل مسار يمسها.
+* **البحث (2.30):** شكل `GET /search/index` بالمجلدات والقواعد كما في القسم 8.
 
 ### في الإصدار 2.30: البحث وزر "جديد" والهوية وسجل الاستعلامات
 التصاميم في `docs/design/find.md` و`identity.md` و`querylog.md`، وتسكن في القائمة الجانبية الواحدة (الخطة 2.26). المالك وافق على البدء ("ابدأ"، عبر المدير 2026-12-10)، والأسئلة المفتوحة في التصاميم الثلاثة محسومة هنا.
@@ -845,11 +873,11 @@ ALTER TABLE widgets ADD COLUMN project_id INTEGER REFERENCES projects(id) ON DEL
 ```
 البطاقة التي يساوي مشروعها مشروع لوحتها تُحفظ `NULL` دائماً، حتى لا يكون للحالة الواحدة شكلان.
 
-**صلاحية البطاقة من مشروع آخر:** من يفتح اللوحة يشغّل بطاقة من مشروع آخر إن كان مديراً، أو كان له صف في `project_permissions` لذلك المشروع والمشروع مفعّل. غير ذلك `403 forbidden` للبطاقة وحدها، وبقية اللوحة تعمل. القاعدة في `rbac.rs` وحده.
+**صلاحية البطاقة من مشروع آخر:** من يفتح اللوحة يشغّل بطاقة من مشروع آخر إن كان مديراً، أو كان له صف في `project_permissions` لذلك المشروع والمشروع مفعّل. غير ذلك `403 forbidden` للبطاقة وحدها، وبقية اللوحة تعمل. القاعدة في `rbac.rs` وحده. **(حلّ محلها القسم 7 البند 17، الخطة 2.31.)**
 
-**قاعدة الصلاحية:** المستخدم يرى مجلداً إن كان له صف في `project_permissions` بـ`all_folders = 1`، أو صف في `folder_permissions` لذلك المجلد مع صف في `project_permissions` لمشروعه. المستعرض يتبع `can_browse_tables` فقط. هذه القاعدة في `rbac.rs` وحده.
+**قاعدة الصلاحية:** المستخدم يرى مجلداً إن كان له صف في `project_permissions` بـ`all_folders = 1`، أو صف في `folder_permissions` لذلك المجلد مع صف في `project_permissions` لمشروعه. المستعرض يتبع `can_browse_tables` فقط. هذه القاعدة في `rbac.rs` وحده. **(حلّ محلها القسم 7 البند 17، الخطة 2.31.)**
 
-**حذف صلاحية المشروع:** حذف صف من `project_permissions` يحذف صفوف المستخدم نفسه في `folder_permissions` لمجلدات ذلك المشروع، في المعاملة (transaction) نفسها. هكذا لا تعود صلاحيات قديمة حين يُضاف المستخدم للمشروع من جديد.
+**حذف صلاحية المشروع:** حذف صف من `project_permissions` يحذف صفوف المستخدم نفسه في `folder_permissions` لمجلدات ذلك المشروع، في المعاملة (transaction) نفسها. هكذا لا تعود صلاحيات قديمة حين يُضاف المستخدم للمشروع من جديد. **(حلّ محلها القسم 7 البند 17، الخطة 2.31.)**
 
 ### `004_tabs_cards.sql`
 التبويبات، وبطاقتا النص والعنوان، وأنواع الرسم الجديدة (الخطة 2.17). SQLite لا يعدّل `CHECK` في مكانه، فيُعاد بناء `widgets` مرة واحدة، وتخرج قائمة `chart_type` من `CHECK`: مكانها `enum ChartType` وحده، والعمود يُقرأ ويُكتب عبره.
@@ -1269,6 +1297,38 @@ CREATE INDEX idx_query_logs_project ON query_logs(project_id, created_at);
 * **اختبار الترحيل:** قاعدة على آخر ترحيل قبله فيها سجلات، تُرحَّل إلى 013 ثم: الفهارس الثلاثة موجودة، و`PRAGMA foreign_key_check` فارغ، وشعار بـ524,289 بايت يُرفض.
 
 
+### `014_split.sql`
+(الخطة 2.31) المشروع مجلد جذر، والمنح على المجلدات والقواعد. الشكل بعد الترحيل:
+
+```sql
+CREATE TABLE folders (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    -- NULL = مشروع (مجلد جذر)
+    parent_id INTEGER REFERENCES folders(id) ON DELETE RESTRICT,
+    name TEXT NOT NULL CHECK (length(trim(name)) > 0),
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX idx_folders_parent ON folders(parent_id, sort_order);
+
+-- منح القاعدة: التصفح وحده. لا صف = لا تصفح.
+CREATE TABLE project_permissions (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    PRIMARY KEY (user_id, project_id)
+);
+-- folder_permissions كما هو: (user_id, folder_id)، والمنحة تشمل ما تحت المجلد.
+```
+* **النقل، بالترتيب، في معاملة واحدة:**
+  1. كل مجلد يبقى بمعرّفه واسمه وترتيبه (`dashboards.folder_id` و`folder_permissions` و`role_folders` لا تتغير).
+  2. لكل مشروع له مجلدات: مجلد جذر جديد باسم المشروع، ومجلداته تصير تحته.
+  3. منحة مشروع فيها `all_folders = 1`: منحة على جذره في `folder_permissions`.
+  4. منحة مشروع فيها `can_browse_tables = 1`: صف في `project_permissions` الجديد. المنح الأخرى تسقط (كانت شرطاً لمنح المجلدات فقط).
+  5. إن وُجد `role_projects` (الخطة 2.28): الخطوتان 3 و4 نفسهما للأدوار، و`can_build` على المشروع يصير `can_build` على منحة الجذر في `role_folders`، ثم يُعاد بناء `role_projects` إلى `(role_id, project_id)` للتصفح.
+* **القواعد في المستودع لا في `CHECK`:** لا دورة في الأب، والعمق 20، و5,000 مجلد، ومجلد فيه لوحات أو مجلدات لا يُحذف (`409 not_empty`)، وقاعدة لها بطاقات لا تُحذف (`409 not_empty`).
+* **اختبار الترحيل:** قاعدة على آخر ترحيل قبله فيها مشروعان بمجلدات ولوحات، ومستخدم بـ`all_folders`، وآخر بمنح مجلدات وتصفح، (ودور إن وُجد 011)، تُرحَّل إلى 014 ثم: كل لوحة في مجلدها، وكل مستخدم يرى ما كان يراه بالضبط، ويتصفح ما كان يتصفحه، والمعرّفات القديمة باقية، و`PRAGMA foreign_key_check` فارغ.
+
+
 ## 7. نموذج الأمان
 
 1. **المحرك هو الحد الحقيقي:** لكل مشروع مستخدم قراءة خاص، ورابطه في `.env` تحت `env_url_key` أو حقوله من شاشة الإدارة (الخطة 2.22). مشروعان لا يشتركان في مستخدم ولا في pool.
@@ -1392,6 +1452,12 @@ CREATE INDEX idx_query_logs_project ON query_logs(project_id, created_at);
       7. من يبني ما زال `403` على كل مسار `/admin/*` خارج مسارات البناء.
       8. مدير ومشاهد من قبل الترحيل يريان الشجرة نفسها بعده.
 
+17. **الرؤية والتشغيل والتصفح (الخطة 2.31):** هذه أهداف الصلاحية التي تبني عليها الأدوار.
+    * **رؤية مجلد:** منحة عليه أو على أي مجلد فوقه. ورؤية لوحة: رؤية مجلدها. المدير يرى كل شيء.
+    * **تشغيل بطاقة** (run والتصدير والصفوف وقيم الفلتر): رؤية لوحتها، وقاعدتها مفعّلة. لا منحة على القاعدة.
+    * **التصفح** (المستعرض وفهرسه وصفوفه وتصديره، والجداول في البحث): منحة على القاعدة، وهي مفعّلة.
+    * **مكان واحد:** هذه الثلاثة في `rbac.rs` وحده، والوراثة تُحسب من شجرة واحدة تُقرأ مرة للطلب.
+
 ---
 
 ## 8. عقود الـAPI
@@ -1427,7 +1493,7 @@ CREATE INDEX idx_query_logs_project ON query_logs(project_id, created_at);
 | **Admin** | `PUT /admin/projects/:id/labels/:table` | `admin` | أسماء جدول وأعمدته (الخطة 2.23) |
 | **Admin** | `/admin/projects`, `/admin/folders`, `/admin/dashboards`, `/admin/widgets`, `/admin/users`, `/admin/permissions` | `admin` | إدارة الكيانات، و`POST /admin/projects/:id/test` لاختبار الاتصال |
 
-حذف مشروع أو مجلد غير فارغ يرد `409` برمز `not_empty`.
+حذف مجلد فيه لوحات أو مجلدات، أو قاعدة لها بطاقات، يرد `409` برمز `not_empty` (الخطة 2.31).
 
 **أشكال مشتركة** (الخادم والواجهة يلتزمان بها حرفياً؛ أي شكل جديد يُكتب هنا قبل استعماله):
 
@@ -1438,15 +1504,17 @@ CREATE INDEX idx_query_logs_project ON query_logs(project_id, created_at);
 // GET /auth/me
 { "id": 1, "email": "a@x.com", "name": "…", "role": "admin" }   // role: "admin" | "viewer"
 
-// GET /workspace/tree: المسموح للمستخدم فقط، مرتباً
-// المشاريع بالاسم، والمجلدات بـsort_order، واللوحات بالعنوان. مشروع معطّل لا يظهر لغير المدير.
-// المدير يرى كل المشاريع والمجلدات، و can_browse_tables عنده true دائماً.
+// GET /workspace/tree: المسموح للمستخدم فقط، مرتباً (الخطة 2.31).
+// projects: المجلدات الجذر بـsort_order ثم الاسم، وكل مجلد فيه مجلداته بالترتيب نفسه ثم لوحاته بالعنوان.
+// path_only: true لمجلد أعلى من مجلد ممنوح: اسمه فقط، بلا لوحات ولا مجلدات غير الطريق إلى الممنوح.
+// databases: القواعد التي يتصفحها المستخدم ومفعّلة. المدير: كل القواعد، ومعها is_active.
 { "projects": [
-    { "id": 1, "name": "…", "slug": "…", "can_browse_tables": true,
-      "folders": [ { "id": 1, "name": "…", "dashboards": [ { "id": 1, "title": "…", "card_count": 4,
-                                                             "updated_at": "2026-12-09 10:00:00", "favorite": true,
-                                                             "outline": [ [1, 1, "kpi"], [3, 2, "line"] ] } ] } ] }
-] }
+    { "id": 1, "name": "…", "path_only": false,
+      "folders": [ { "id": 4, "name": "…", "path_only": false, "folders": [], "dashboards": [] } ],
+      "dashboards": [ { "id": 1, "title": "…", "card_count": 4,
+                        "updated_at": "2026-12-09 10:00:00", "favorite": true,
+                        "outline": [ [1, 1, "kpi"], [3, 2, "line"] ] } ] } ],
+  "databases": [ { "id": 1, "name": "…", "kind": "mysql", "is_active": true } ] }
 // (الخطة 2.26) card_count: بطاقات query وحدها. favorite: من favorites للمستخدم الحالي، فالمفضلة تُقرأ من الشجرة بلا طلب آخر.
 // outline: اللوحة مصغّرة، أول 12 بطاقة بـposition في أول تبويب (أو كلها بلا تبويبات): [width, height, chart_type].
 //   من الأعمدة المحفوظة وحدها، بلا SQL على قاعدة المشروع. المتصفح يرسمها بقواعد شبكة اللوحة نفسها ويقص بعد ثلاثة صفوف.
@@ -1478,12 +1546,12 @@ CREATE INDEX idx_query_logs_project ON query_logs(project_id, created_at);
 **البحث والهوية والسجل (الخطة 2.30):**
 ```jsonc
 // GET /search/index: المسموح للمستخدم بقواعد الشجرة نفسها. أسماء فقط، بلا SQL ولا قيم. لا يكتب في query_logs.
-{ "projects": [ { "id": 1, "name": "…",
-    "folders": [ { "id": 1, "name": "…" } ],
-    "dashboards": [ { "id": 9, "folder_id": 1, "title": "…" } ],
-    "cards": [ { "id": 31, "dashboard_id": 9, "title": "…", "chart_type": "line" } ],   // بطاقات query وحدها
-    "tables": [ { "name": "orders", "approx_rows": 1920 } ],   // null بلا can_browse_tables
-    "tables_unavailable": false } ],                            // true حين لم تُقرأ قاعدة المشروع
+// (الخطة 2.31) المجلدات مسطّحة بـparent_id، والمشروع مجلد بلا أب. الجداول تحت القواعد التي يتصفحها.
+{ "folders": [ { "id": 1, "parent_id": null, "name": "…" } ],
+  "dashboards": [ { "id": 9, "folder_id": 1, "title": "…" } ],
+  "cards": [ { "id": 31, "dashboard_id": 9, "title": "…", "chart_type": "line" } ],   // بطاقات query وحدها
+  "databases": [ { "id": 2, "name": "…", "tables": [ { "name": "orders", "approx_rows": 1920 } ],
+                   "tables_unavailable": false } ],                                     // true حين لم تُقرأ القاعدة
   "truncated": false }
 // الحد: 20,000 بطاقة في الرد كله، وما زاد يسقط و truncated = true. الجداول من فهرس القاعدة نفسه في /schema،
 // مشروعاً مشروعاً بخانة التزامن المشتركة ومهلة المشروع. المتصفح يطلبه عند أول فتح للبحث وبعد كل إنشاء.
@@ -1529,7 +1597,7 @@ CREATE INDEX idx_query_logs_project ON query_logs(project_id, created_at);
 **التنقل (الخطة 2.26):**
 ```jsonc
 // GET /me/recent: الأحدث أولاً، 8 على الأكثر، وما لم يعد مسموحاً أو موجوداً يسقط.
-[ { "kind": "dashboard", "id": 9, "title": "…", "project_id": 1, "folder_id": 2, "viewed_at": "…" },
+[ { "kind": "dashboard", "id": 9, "title": "…", "folder_id": 2, "viewed_at": "…" },   // (الخطة 2.31) بلا project_id: المكان من الشجرة
   { "kind": "table", "project_id": 6, "table": "orders", "viewed_at": "…" } ]
 // تُكتب بلا طلب جديد: GET /dashboards/:id، وأول صفحة من GET /projects/:id/tables/:table/rows (page=1 بلا بحث).
 //   GET /dashboards/:id?peek=1 يقرأ اللوحة ولا يكتب في آخر ما فُتح: لإعادة التسمية والنقل من صفحات التصفح.
@@ -1606,26 +1674,19 @@ CREATE INDEX idx_query_logs_project ON query_logs(project_id, created_at);
 // kind غير "mysql" و"postgres" (الخطة 2.21): 422 source_kind_unsupported. slug أو env_url_key مكرر: 409 conflict.
 // DELETE مشروع فيه مجلدات: 409 not_empty.
 
-// Folder. GET /admin/folders?project_id=1 يعيد [Folder] مرتبة بـsort_order
-{ "id": 1, "project_id": 1, "name": "…", "sort_order": 0 }
-// POST /admin/folders. name غير فارغ.
-{ "project_id": 1, "name": "…", "sort_order": 0 }
-// PUT /admin/folders/:id. المجلد لا ينتقل إلى مشروع آخر.
-{ "name": "…", "sort_order": 0 }
-// DELETE مجلد فيه لوحات: 409 not_empty.
+// Folder (الخطة 2.31). GET /admin/folders يعيد كل المجلدات مسطّحة: [Folder] بـparent_id ثم sort_order.
+{ "id": 4, "parent_id": 1, "name": "…", "sort_order": 0 }   // parent_id null = مشروع
+// POST /admin/folders يرد 201. PUT /admin/folders/:id يرد 200، وparent_id ينقل المجلد بما تحته.
+{ "parent_id": 1, "name": "…", "sort_order": 0 }
+// name غير فارغ. parent_id موجود، ولا يكون المجلد نفسه ولا ما تحته، والعمق بعد النقل 20 على الأكثر، و5,000 مجلد في النسخة. وإلا 422 invalid_input.
+// DELETE مجلد فيه لوحات أو مجلدات: 409 not_empty.
 
-// Permissions. GET /admin/permissions?user_id=1
-{ "projects": [ { "user_id": 1, "project_id": 1, "all_folders": false, "can_browse_tables": true } ],
-  "folders": [ { "user_id": 1, "folder_id": 3, "project_id": 1 } ] }
-// POST /admin/permissions/projects يرد 201 مع الصف نفسه. صف مكرر: 409 conflict.
-{ "user_id": 1, "project_id": 1, "all_folders": false, "can_browse_tables": true }
-// PUT /admin/permissions/projects/:user_id/:project_id يرد 200 مع الصف كاملاً
-{ "all_folders": true, "can_browse_tables": false }
-// DELETE /admin/permissions/projects/:user_id/:project_id يحذف معه صلاحيات المستخدم على مجلدات المشروع.
-// POST /admin/permissions/folders يرد 201 مع { "user_id", "folder_id", "project_id" }.
-// بلا صف في project_permissions لمشروع المجلد: 409 project_permission_required. صف مكرر: 409 conflict.
-{ "user_id": 1, "folder_id": 3 }
-// DELETE /admin/permissions/folders/:user_id/:folder_id
+// Permissions (الخطة 2.31). GET /admin/permissions?user_id=1
+{ "folders": [ { "user_id": 1, "folder_id": 3 } ], "databases": [ { "user_id": 1, "project_id": 2 } ] }
+// POST /admin/permissions/folders يرد 201 مع الصف. POST /admin/permissions/databases يرد 201 مع الصف. صف مكرر: 409 conflict.
+{ "user_id": 1, "folder_id": 3 }   // أو { "user_id": 1, "project_id": 2 }
+// DELETE /admin/permissions/folders/:user_id/:folder_id و DELETE /admin/permissions/databases/:user_id/:project_id يردان 204.
+// منحة مجلد تحت مجلد ممنوح مسموحة ولا تضيف شيئاً. project_permission_required لم يعد يُستعمل.
 
 // Dashboard. القائمة من GET /workspace/tree، والقراءة من GET /dashboards/:id.
 // POST /admin/dashboards يرد 201 مع اللوحة بلا widgets: { "id", "folder_id", "title", "description", "filters" }
