@@ -6,6 +6,8 @@
 mod body;
 mod draft;
 #[cfg(test)]
+mod rules_tests;
+#[cfg(test)]
 mod tests;
 
 use axum::Json;

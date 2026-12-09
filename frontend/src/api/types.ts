@@ -549,3 +549,42 @@ export interface AlertEvent {
 
 /** GET /admin/alerts/:id: the alert and its last 20 events, newest first. */
 export interface AlertDetail extends Alert { events: AlertEvent[] }
+
+export type ReportCadence = 'daily' | 'weekly' | 'monthly';
+export type ReportRunStatus = 'sending' | 'sent' | 'partial' | 'failed' | 'missed';
+export type ReportRunTrigger = 'schedule' | 'manual' | 'retry';
+
+/** The last run of a report, as GET /admin/schedules gives it. Times are UTC, `YYYY-MM-DD HH:MM:SS`. */
+export interface ReportLastRun {
+  id: number; status: ReportRunStatus; trigger: ReportRunTrigger; started_at: string;
+  sent_count: number; recipient_count: number; error_code: string | null;
+}
+
+/**
+ * A scheduled report. `weekdays` are 0 (Sunday) to 6 (Saturday): one or more for daily, exactly one for weekly,
+ * none for monthly, which has `month_day` instead (1 to 28, or -1 for the last day).
+ */
+export interface ReportSchedule {
+  id: number; dashboard_id: number; name: string; cadence: ReportCadence;
+  weekdays: number[]; month_day: number | null; hour: number;
+  /** By filter name; a date filter may hold `@day:N` or `@month:N`. */
+  filters: FilterValues;
+  /** Cards left out. A card added to the dashboard later is in the report. */
+  hidden_widgets: number[];
+  recipients: AlertRecipient[]; paused: boolean;
+  next_run_at: string | null; last_run: ReportLastRun | null;
+}
+
+export interface ReportRun extends ReportLastRun {
+  failed_widgets: { widget_id: number; code: string }[];
+  rejected_user_ids: number[];
+  /** The dates the relative filters came to at that send. */
+  resolved_filters: FilterValues;
+  finished_at: string | null;
+}
+
+/** GET /admin/schedules/:id: the report and its last 20 runs, newest first. */
+export interface ReportDetail extends ReportSchedule { runs: ReportRun[] }
+
+/** POST /admin/schedules/preview and GET /admin/schedules/:id/runs/:run_id/html: the message as sent. */
+export interface ReportPreview { subject: string; preheader: string; html: string }

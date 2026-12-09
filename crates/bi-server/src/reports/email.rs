@@ -5,6 +5,8 @@
 
 mod html;
 #[cfg(test)]
+mod layout_tests;
+#[cfg(test)]
 mod tests;
 mod text;
 

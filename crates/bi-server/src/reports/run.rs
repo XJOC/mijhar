@@ -5,6 +5,7 @@
 
 use bi_store::json_fields::{FailedWidget, PublicFilters};
 use bi_store::models::User;
+use bi_store::repos::dashboards;
 use bi_store::repos::reports::{self, Report, RunEnd, RunStatus, RunTrigger};
 use bi_store::repos::users;
 use sqlx::types::chrono::NaiveDateTime;
@@ -74,9 +75,10 @@ pub(crate) async fn begin(
     trigger: RunTrigger,
     now: NaiveDateTime,
 ) -> Result<i64, AppError> {
-    let loaded = load::load(&state.pool, report.dashboard_id, &[]).await?;
+    let dashboard = dashboards::get(&state.pool, report.dashboard_id).await?;
     // A filter that cannot be resolved fails the send itself, with its code.
-    let values = compose::resolve(state, &loaded, &report.filters, now).unwrap_or_default();
+    let values =
+        compose::resolve(state, &dashboard.filters, &report.filters, now).unwrap_or_default();
     let id =
         reports::start_run(&state.pool, report.id, trigger, now, &PublicFilters(values)).await?;
     Ok(id)
@@ -124,7 +126,7 @@ async fn attempt(
     if audience.targets.is_empty() {
         return Ok(nobody(audience.members));
     }
-    let values = compose::resolve(state, &loaded, &report.filters, now)?;
+    let values = compose::resolve(state, &loaded.dashboard.filters, &report.filters, now)?;
     let gathered = gather(state, &loaded, &values).await;
     if gathered.queried == 0 || gathered.all_failed() {
         return Ok(all_failed(gathered, audience.members));

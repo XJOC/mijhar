@@ -241,6 +241,7 @@
   "errors.recipient_forbidden": "A recipient is not allowed to run this card or is deactivated",
   "errors.alert_column_missing": "The card no longer has the column the alert reads",
   "errors.alert_value_empty": "The card returned no number for the alert to read",
+  "errors.report_all_cards_failed": "Every card of the report failed at send time, so nothing was sent",
   "errors.network": "Could not reach the server",
   "errors.unknown": "An unexpected error occurred",
   "editor.edit_widgets": "Edit filters and cards",

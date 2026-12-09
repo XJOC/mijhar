@@ -121,7 +121,7 @@ async fn a_number_card_reads_one_row_and_a_series_card_the_last_seven() {
     .await;
     let report = w.report(dashboard, "2026-12-13 08:00:00", |_| {}).await;
     send_now(&w, &report, "2026-12-13 09:00:00").await;
-    let text = w.mail()[0].part("text/plain");
+    let text = w.mail()[0].part("text/plain").replace("\r\n", "\n");
     // The first row, the last row with its change, and the last seven.
     assert!(text.contains("Many rows\n1\n"), "{text}");
     assert!(text.contains("Series\n1,000\nأعلى بـ 1 من 999"), "{text}");

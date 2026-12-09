@@ -27,7 +27,7 @@ async fn compose_draft(
     added_by: &str,
     now: NaiveDateTime,
 ) -> Result<Rendered, AppError> {
-    let values = compose::resolve(state, loaded, &input.filters, now)?;
+    let values = compose::resolve(state, &loaded.dashboard.filters, &input.filters, now)?;
     let gathered = gather(state, loaded, &values).await;
     let about = About {
         name: &input.name,

@@ -2,7 +2,7 @@
 //! cards read with them, and the sentences around them. The send, the
 //! preview, the test and "how it arrived" all go through here.
 
-use bi_store::json_fields::{FilterKind, PublicFilters};
+use bi_store::json_fields::{DashboardFilter, FilterKind, PublicFilters};
 use sqlx::types::chrono::NaiveDateTime;
 
 use super::email::{self, ReportMail};
@@ -29,16 +29,11 @@ pub(crate) struct About<'a> {
 /// The filter values with every relative date worked out as of `now`.
 pub(crate) fn resolve(
     state: &AppState,
-    loaded: &Loaded,
+    defined: &[DashboardFilter],
     stored: &PublicFilters,
     now: NaiveDateTime,
 ) -> Result<FilterValues, AppError> {
-    filters::resolve_relative(
-        &loaded.dashboard.filters,
-        &stored.0,
-        now,
-        state.config.utc_offset,
-    )
+    filters::resolve_relative(defined, &stored.0, now, state.config.utc_offset)
 }
 
 pub(crate) fn page_url(state: &AppState, path: &str) -> String {

@@ -44,17 +44,22 @@ fn input(dashboard_id: i64, recipients: Vec<i64>) -> ReportInput {
     }
 }
 
-async fn make(pool: &SqlitePool, dashboard: i64, admin: i64, to: Vec<i64>) -> Report {
-    reports::create(pool, &input(dashboard, to), admin)
-        .await
-        .unwrap()
+async fn make(
+    pool: &SqlitePool,
+    dashboard: i64,
+    admin: i64,
+    to: Vec<i64>,
+) -> Result<Report, StoreError> {
+    reports::create(pool, &input(dashboard, to), admin).await
 }
 
 #[tokio::test]
 async fn a_report_is_stored_with_its_recipients_and_json_columns() {
     let (_dir, pool) = common::fresh_db().await.unwrap();
     let (admin, dashboard, viewers) = seed(&pool, 2).await.unwrap();
-    let made = make(&pool, dashboard, admin, viewers.clone()).await;
+    let made = make(&pool, dashboard, admin, viewers.clone())
+        .await
+        .unwrap();
     assert_eq!(made.cadence, Cadence::Weekly);
     assert_eq!(made.weekdays.days(), [0]);
     assert_eq!(made.hidden_widgets, [3, 5]);
@@ -107,7 +112,7 @@ async fn the_instance_holds_200_reports_and_a_report_50_recipients() {
     assert_eq!(reports::list(&pool).await.unwrap().len(), 1);
 
     for _ in 1..MAX_REPORTS {
-        make(&pool, dashboard, admin, vec![admin]).await;
+        make(&pool, dashboard, admin, vec![admin]).await.unwrap();
     }
     let one_more = reports::create(&pool, &input(dashboard, vec![admin]), admin).await;
     assert!(matches!(one_more, Err(StoreError::Conflict)));
@@ -117,7 +122,7 @@ async fn the_instance_holds_200_reports_and_a_report_50_recipients() {
 async fn an_update_keeps_who_left_and_drops_who_was_removed() {
     let (_dir, pool) = common::fresh_db().await.unwrap();
     let (admin, dashboard, v) = seed(&pool, 3).await.unwrap();
-    let made = make(&pool, dashboard, admin, v.clone()).await;
+    let made = make(&pool, dashboard, admin, v.clone()).await.unwrap();
     reports::leave(&pool, made.id, v[0]).await.unwrap();
     reports::leave(&pool, made.id, v[0]).await.unwrap();
     sqlx::query("UPDATE report_schedules SET retry_at = ?, retry_attempt = 1")
@@ -157,7 +162,7 @@ async fn an_update_keeps_who_left_and_drops_who_was_removed() {
 async fn the_page_that_stops_a_report_answers_only_its_recipient() {
     let (_dir, pool) = common::fresh_db().await.unwrap();
     let (admin, dashboard, v) = seed(&pool, 2).await.unwrap();
-    let made = make(&pool, dashboard, admin, vec![v[0]]).await;
+    let made = make(&pool, dashboard, admin, vec![v[0]]).await.unwrap();
     assert_eq!(
         reports::name_for_recipient(&pool, made.id, v[0])
             .await
@@ -210,7 +215,7 @@ async fn due_reports_come_oldest_first_and_skip_paused_and_future_ones() {
 async fn a_claim_moves_the_next_send_once_and_a_retry_is_due_on_its_own() {
     let (_dir, pool) = common::fresh_db().await.unwrap();
     let (admin, dashboard, _) = seed(&pool, 0).await.unwrap();
-    let made = make(&pool, dashboard, admin, vec![admin]).await;
+    let made = make(&pool, dashboard, admin, vec![admin]).await.unwrap();
     let now = at("2026-12-13 05:00:30");
     let next = at("2026-12-20 05:00:00");
     assert!(reports::claim(&pool, made.id, now, next).await.unwrap());
@@ -256,7 +261,7 @@ fn end(status: RunStatus) -> RunEnd {
 async fn a_run_is_opened_sending_and_closed_with_its_counts() {
     let (_dir, pool) = common::fresh_db().await.unwrap();
     let (admin, dashboard, _) = seed(&pool, 0).await.unwrap();
-    let made = make(&pool, dashboard, admin, vec![admin]).await;
+    let made = make(&pool, dashboard, admin, vec![admin]).await.unwrap();
     let started = at("2026-12-13 05:00:01");
     let resolved = PublicFilters([("from".to_owned(), vec!["2026-12-06".to_owned()])].into());
     let id = reports::start_run(&pool, made.id, RunTrigger::Schedule, started, &resolved)
@@ -322,8 +327,8 @@ async fn a_run_is_opened_sending_and_closed_with_its_counts() {
 async fn runs_list_newest_first_with_the_latest_of_each_report_and_old_ones_are_cleaned() {
     let (_dir, pool) = common::fresh_db().await.unwrap();
     let (admin, dashboard, _) = seed(&pool, 0).await.unwrap();
-    let a = make(&pool, dashboard, admin, vec![admin]).await;
-    let b = make(&pool, dashboard, admin, vec![admin]).await;
+    let a = make(&pool, dashboard, admin, vec![admin]).await.unwrap();
+    let b = make(&pool, dashboard, admin, vec![admin]).await.unwrap();
     for day in 1..=3 {
         reports::record_missed(&pool, a.id, at(&format!("2026-12-0{day} 05:00:00")))
             .await
@@ -358,7 +363,7 @@ async fn runs_list_newest_first_with_the_latest_of_each_report_and_old_ones_are_
 async fn deleting_a_report_takes_its_recipients_and_runs() {
     let (_dir, pool) = common::fresh_db().await.unwrap();
     let (admin, dashboard, _) = seed(&pool, 0).await.unwrap();
-    let made = make(&pool, dashboard, admin, vec![admin]).await;
+    let made = make(&pool, dashboard, admin, vec![admin]).await.unwrap();
     reports::record_missed(&pool, made.id, at("2026-12-01 05:00:00"))
         .await
         .unwrap();
