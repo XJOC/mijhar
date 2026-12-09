@@ -88,14 +88,16 @@ button.tag { color: var(--ink-2); } button.tag:hover { background: var(--panel-2
 .col-head { display: flex; align-items: center; gap: 6px; height: 44px; flex: none; padding-inline: 16px 8px; font-weight: 600; }
 .col-head .ib { margin-inline-start: auto; }
 .col-body { flex: 1; overflow: auto; padding: 0 10px 12px; overscroll-behavior: contain; }
-.col-foot { flex: none; padding: 10px 16px 12px; font-size: calc(13px * var(--fs)); color: var(--muted); }
+.col-foot { flex: none; padding: 10px 16px 12px; border-top: 1px solid var(--seam); font-size: calc(13px * var(--fs)); color: var(--muted); }
+/* the credit shows once per screen: in the column foot when a column shows, otherwise in the page foot */
+.app:not(.nocol) .page-foot .credit { display: none; }
 .grp { margin-top: 12px; }
 .grp:first-child { margin-top: 2px; }
 .grp-h { display: flex; align-items: center; justify-content: space-between; padding-inline: 10px 6px; margin-bottom: 2px; font-size: calc(13px * var(--fs)); color: var(--muted); }
 .grp-h a { font-size: calc(12px * var(--fs)); color: var(--accent-text); }
 .it { display: flex; align-items: center; gap: 8px; min-height: 32px; padding-inline: 10px 8px; border-radius: var(--r); color: var(--ink-2); min-width: 0; }
 .it > .nm { min-width: 0; flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-a.it:hover, .it-row:hover > a.it { background: var(--panel-2); color: var(--ink); }
+a.it:hover { background: var(--panel-2); color: var(--ink); }
 .it .count { margin-inline-start: auto; font: 12px var(--font-mono); color: var(--muted); }
 .it[aria-current="page"] { background: var(--soft); color: var(--ink); font-weight: 500; }
 .it.sel { background: var(--panel-2); color: var(--ink); font-weight: 500; }
@@ -109,14 +111,15 @@ a.it:hover, .it-row:hover > a.it { background: var(--panel-2); color: var(--ink)
 .filter-in:focus-within { border-color: var(--accent); }
 .col-note { padding: 8px 10px; font-size: calc(13px * var(--fs)); color: var(--muted); text-wrap: pretty; }
 
-/* the tree and its location trace */
-.tree .it-row { display: flex; align-items: center; border-radius: var(--r); }
-.tree .tw { display: grid; place-items: center; width: 22px; height: 32px; flex: none; color: var(--muted); border-radius: var(--r); }
-.tree .tw:hover { color: var(--ink); }
-.tree .tw .ic { width: 14px; height: 14px; transition: transform .15s var(--ease); }
-.tree .tw[aria-expanded="true"] .ic { transform: rotate(-90deg); }
-.tree .it-row > a.it { flex: 1; padding-inline-start: 4px; }
-.tree .kids { position: relative; margin-inline-start: 21px; }
+/* the tree and its location trace: project, folder and database rows only open and close */
+button.it { width: 100%; text-align: start; }
+button.it:hover { background: var(--panel-2); color: var(--ink); }
+.it.tg { gap: 6px; padding-inline-start: 6px; }
+.it.tg .chev { width: 14px; height: 14px; color: var(--muted); transition: transform .15s var(--ease); }
+.it.tg:hover .chev { color: var(--ink); }
+.it.tg[aria-expanded="true"] .chev { transform: rotate(-90deg); }
+.tree > li > .it.tg { font-weight: 500; color: var(--ink); }
+.tree .kids { position: relative; margin-inline-start: 13px; }
 .tree .kids > li { position: relative; padding-inline-start: 14px; }
 .tree .kids > li::before { content: ""; position: absolute; inset-block: 0; inset-inline-start: 0; width: 1px; background: var(--seam-strong); }
 .tree .kids > li:last-child::before { inset-block-end: auto; height: 16px; }
@@ -125,9 +128,10 @@ a.it:hover, .it-row:hover > a.it { background: var(--panel-2); color: var(--ink)
 .tree .kids > li.on::before { background: linear-gradient(to bottom, var(--accent-text) 0 16px, var(--seam-strong) 16px); }
 .tree .kids > li.on:last-child::before { background: var(--accent-text); }
 .tree .kids > li.on::after { background: var(--accent-text); }
-.tree .kids .it-row > a.it { padding-inline-start: 6px; }
-.tree .proj-row > a.it { font-weight: 500; color: var(--ink); }
-.tree .on-path > .it-row > a.it { color: var(--ink); }
+.tree .kids .it { padding-inline-start: 6px; }
+.tree .on-path > .it { color: var(--ink); }
+/* a table name reads left to right, starts at the line's start in either language, and loses its end when cut */
+.tname { display: inline-block; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; vertical-align: bottom; direction: ltr; unicode-bidi: isolate; font-size: 13px; }
 
 /* ---------- main ---------- */
 .main { grid-row: 2; grid-column: 3; overflow: auto; padding: 18px 24px 24px; min-width: 0; }
@@ -160,57 +164,109 @@ a.lrow:hover, .lrow.hov:hover { background: var(--panel-2); }
 .lrow .who b.mono { font-size: 13px; }
 .lrow .who small { font-size: calc(13px * var(--fs)); color: var(--muted); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .lrow .when { flex: none; font-size: calc(13px * var(--fs)); color: var(--muted); white-space: nowrap; }
-.lrow .kind { flex: none; font-size: calc(12px * var(--fs)); color: var(--muted); }
 
 /* home */
-.home-grid { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 0 24px; }
-.proj-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; background: var(--seam); border: 1px solid var(--seam); border-radius: var(--r-m); overflow: hidden; }
+.home-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 24px; }
+.proj-grid { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 1px; background: var(--seam); border: 1px solid var(--seam); border-radius: var(--r-m); overflow: hidden; }
 .pcell { display: flex; align-items: center; gap: 12px; min-height: 68px; padding: 12px 14px; background: var(--panel); transition: background-color .15s var(--ease); }
 a.pcell:hover { background: var(--panel-2); }
 .pcell > span:not(.mark) { display: flex; flex-direction: column; min-width: 0; }
 .pcell b { font-weight: 500; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .pcell small { font-size: calc(13px * var(--fs)); color: var(--muted); }
-.pcell.blank { background: var(--panel); }
 .empty { padding: 22px 18px; font-size: calc(14px * var(--fs)); color: var(--ink-2); text-wrap: pretty; }
 .empty p + p { margin-top: 4px; font-size: calc(13px * var(--fs)); color: var(--muted); }
 .empty .btn { margin-top: 12px; }
 .empty .ic.inl { display: inline-block; vertical-align: -3px; color: var(--accent-text); }
-.sk { height: 12px; border-radius: var(--r); background: var(--skel); animation: pulse 1.4s ease-in-out infinite; }
+.sk { display: block; height: 12px; border-radius: var(--r); background: var(--skel); animation: pulse 1.4s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: .55; } }
 .sk-row { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 14px; border-top: 1px solid var(--grid); }
 .sk-row:first-child { border-top: 0; }
+.sk.mbx { height: auto; aspect-ratio: 5 / 2; }
 .err { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 22px 18px; }
 .err b { display: flex; align-items: center; gap: 8px; font-weight: 500; }
 .err b .ic { color: var(--down); }
 .err small { font-size: calc(13px * var(--fs)); color: var(--muted); }
 .err .btn { margin-top: 10px; }
 
-/* browse tables */
-.tbl { width: 100%; border-collapse: collapse; font-size: calc(14px * var(--fs)); }
-.tbl th { padding: 9px 14px; text-align: start; font-weight: 500; font-size: calc(13px * var(--fs)); color: var(--muted); border-bottom: 1px solid var(--seam); white-space: nowrap; }
-.tbl td { padding: 8px 14px; border-bottom: 1px solid var(--grid); vertical-align: middle; }
-.tbl tr:last-child td { border-bottom: 0; }
-.tbl tbody tr { transition: background-color .15s var(--ease); }
-.tbl tbody tr.r:hover { background: var(--panel-2); }
-.tbl .nmcell { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.tbl .nmcell > .ic { color: var(--muted); }
-.tbl .nmcell a { font-weight: 500; }
-.tbl .nmcell a:hover { color: var(--accent-text); }
-.tbl .nmcell small { display: block; font-size: calc(13px * var(--fs)); color: var(--muted); }
-.tbl .n { font-size: calc(13px * var(--fs)); color: var(--ink-2); white-space: nowrap; }
-.tbl .n .num { font-size: 13px; }
-.tbl .m { font-size: calc(13px * var(--fs)); color: var(--muted); white-space: nowrap; }
-.tbl .act { width: 1%; white-space: nowrap; text-align: end; }
-.tbl .w-star { width: 44px; padding-inline-end: 0; }
-.tbl tr.confirm td { background: var(--panel-2); border-bottom: 1px solid var(--seam); }
+/* map pages: seamed grids of panels and tiles, never a table */
+.page-q { width: 260px; margin: 0; }
+.panels, .tiles { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 1px; background: var(--seam); border: 1px solid var(--seam); border-radius: var(--r-m); overflow: hidden; }
+.panels { margin-top: 18px; }
+/* a short last row is its own strip under the start side of the grid, so no empty cell is drawn */
+.panels.has-tail, .tiles.has-tail, .proj-grid.has-tail { border-end-start-radius: 0; }
+.panels.tail, .tiles.tail, .proj-grid.tail { margin-top: -1px; border-start-start-radius: 0; border-start-end-radius: 0; }
+.panel { position: relative; display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 14px 16px 16px; background: var(--panel); transition: background-color .15s var(--ease); }
+.panel:hover, .tile:hover, a.tcell:hover { background: var(--panel-2); }
+.panel-h { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.pw { display: flex; flex-direction: column; min-width: 0; }
+.pw a { font-size: calc(16px * var(--fs)); font-weight: 600; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pw small { font-size: calc(13px * var(--fs)); color: var(--muted); }
+.stretch::after { content: ""; position: absolute; inset: 0; }
+.stretch:focus-visible { outline: none; }
+.panel:has(.stretch:focus-visible), .tile:has(.stretch:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
+.boards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.boards.none { display: block; padding: 14px; border: 1px solid var(--seam); border-radius: var(--r); background: var(--bg); font-size: calc(13px * var(--fs)); color: var(--muted); }
+.sub { font-size: calc(13px * var(--fs)); color: var(--muted); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.sub a { position: relative; z-index: 1; color: var(--accent-text); }
+.sub a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.peek { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: calc(13px * var(--fs)); color: var(--muted); }
+.peek .mono { padding-inline: 6px; border: 1px solid var(--seam); border-radius: var(--r); font-size: 12px; line-height: 20px; color: var(--ink-2); }
+.fgroup { margin-top: 26px; min-width: 0; }
+.fgroup.solo { margin-top: 18px; }
+/* the project map packs folders in order: a folder takes as many columns as it has boards, so short folders share a row */
+.fmap { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 26px 16px; margin-top: 18px; }
+.fmap > .fgroup { grid-column: span var(--span); margin-top: 0; }
+.fgroup-h { display: flex; align-items: center; gap: 8px; min-height: 32px; margin-bottom: 8px; }
+.fgroup-h > .ic { color: var(--muted); }
+.fgroup-h h2 { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: calc(16px * var(--fs)); font-weight: 600; }
+.fgroup-h h2 a:hover { color: var(--accent-text); }
+.fgroup-h .n { font: 12px var(--font-mono); color: var(--muted); }
+.tile { position: relative; display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 12px; background: var(--panel); transition: background-color .15s var(--ease); }
+.tile.doomed { box-shadow: inset 0 0 0 1px var(--down); }
+.t-row { display: flex; align-items: flex-start; gap: 2px; min-width: 0; }
+.t-name { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.t-name a { font-weight: 500; color: var(--ink); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.t-name small { font-size: calc(13px * var(--fs)); color: var(--muted); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.t-row .ib { position: relative; z-index: 1; flex: none; }
+.tcell { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; min-height: 76px; padding: 12px 14px 14px; background: var(--panel); transition: background-color .15s var(--ease); }
+a.tcell:focus-visible { outline-offset: -2px; }
+.tcell b { align-self: flex-start; max-width: 100%; font-weight: 500; font-size: 14px; color: var(--ink); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.tcell small { font-size: calc(12px * var(--fs)); color: var(--muted); }
+/* rows on a log scale against the largest table here: 58 rows and 588,000 rows read apart at a glance */
+.tcell .size { align-self: stretch; height: 2px; margin-top: auto; background: var(--seam); }
+.tcell .size i { display: block; height: 100%; background: var(--muted); }
+.strip { margin-bottom: 10px; padding: 10px 14px; border: 1px solid var(--seam); border-radius: var(--r-m); background: var(--panel-2); }
+.confirm-strip { margin-top: 10px; padding: 12px 14px; border: 1px solid var(--seam-strong); border-radius: var(--r-m); background: var(--panel-2); }
+.fgroup-h + .confirm-strip { margin: 0 0 10px; }
 .confirm-in { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .confirm-in p { flex: 1 1 300px; font-size: calc(14px * var(--fs)); color: var(--ink); }
 .confirm-in p small { display: block; font-size: calc(13px * var(--fs)); color: var(--muted); }
-.inline-new { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.inline-new, .rename-in { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.rename-in .field { flex: 1 1 160px; }
+.tile .rename-in .field { flex-basis: 100%; }
+.fgroup-h .rename-in { flex: 1; }
 .field { height: 32px; padding-inline: 10px; border: 1px solid var(--seam-strong); border-radius: var(--r); background: var(--bg); font-size: calc(14px * var(--fs)); color: var(--ink); min-width: 0; }
 .field:focus { outline: none; border-color: var(--accent); }
 .field-hint { flex-basis: 100%; min-height: 18px; font-size: calc(12px * var(--fs)); color: var(--muted); }
 .field-hint.bad { color: var(--down); }
+
+/* the board in miniature: drawn from the card positions, no data */
+.mb { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(6, minmax(0, 1fr)); gap: 1px; aspect-ratio: 5 / 2; background: var(--seam-strong); border: 1px solid var(--seam-strong); border-radius: var(--r); overflow: hidden; }
+.mb:empty { background: var(--bg); border-color: var(--seam); }
+.mb > i { position: relative; min-width: 0; min-height: 0; background: var(--bg); }
+.mb.spaced { gap: 3px; background: none; border: 0; }
+.mb.spaced > i { border: 1px solid var(--seam-strong); border-radius: 2px; }
+.mb .k::before, .mb .k::after, .mb .p::before { content: ""; position: absolute; }
+.mb .k::before { top: 28%; inset-inline-start: 14%; width: 46%; height: 3px; background: var(--muted); }
+.mb .k::after { top: 60%; inset-inline-start: 14%; width: 26%; height: 2px; background: var(--seam-strong); }
+.mb .l svg { position: absolute; inset: 22% 8% 16%; width: 84%; height: 62%; overflow: visible; }
+.mb .l polyline { fill: none; stroke: var(--muted); stroke-width: 1.4; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.mb .b, .mb .t { display: flex; flex-direction: column; justify-content: center; gap: 14%; padding-inline: 12%; }
+.mb .b span { height: 3px; background: var(--muted); }
+.mb .t { gap: 20%; padding-inline: 10%; }
+.mb .t span { height: 1px; background: var(--muted); }
+.mb .b span:nth-child(1) { width: 82%; } .mb .b span:nth-child(2) { width: 58%; } .mb .b span:nth-child(3) { width: 36%; }
+.mb .p::before { top: 50%; inset-inline-start: 50%; height: 56%; aspect-ratio: 1; translate: 50% -50%; border: 2px solid var(--muted); border-radius: 50%; }
 
 /* menus and popovers */
 .menu { position: absolute; top: calc(100% + 6px); inset-inline-end: 0; z-index: 30; width: 280px; padding: 4px; border: 1px solid var(--seam-strong); border-radius: var(--r-m); background: var(--panel-2); }
@@ -335,7 +391,7 @@ dialog::backdrop { background: none; backdrop-filter: brightness(.5); }
 .review output { max-width: 420px; color: var(--ink-2); font: 12px var(--font-mono); direction: ltr; unicode-bidi: isolate; }
 .clean .review { display: none; }
 
-@media (max-width: 1240px) { :root { --col: 228px; } .proj-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 1240px) { :root { --col: 228px; } }
 @media (max-width: 1060px) { .home-grid { grid-template-columns: minmax(0, 1fr); } .fresh { display: none; } }
 @media (max-width: 760px) {
   .app, .app.nocol { display: block; height: auto; }
@@ -354,14 +410,18 @@ dialog::backdrop { background: none; backdrop-filter: brightness(.5); }
   .rail .foot { margin-top: 0; }
   .rail .dotted::after { inset-inline-end: 10px; }
   .col { top: 132px; bottom: 0; border-top: 0; }
-  .col-head .ib.hide { display: none; }
+  .col-head, .col-foot { display: none; }
+  .app:not(.nocol) .page-foot .credit { display: inline; }
   .drawer-x { display: grid !important; position: fixed; z-index: 31; top: 10px; inset-inline-start: calc(min(320px, 88vw) - 50px); width: 40px; height: 40px; opacity: 0; pointer-events: none; transition: opacity .2s var(--ease); }
-  .rail, .col, .app.nocol .col { visibility: hidden; transition: transform .24s var(--ease), visibility 0s linear .24s; }
-  .drawer-open .rail, .drawer-open .col, .app.nocol.drawer-open .col { transform: none; visibility: visible; transition: transform .24s var(--ease); }
+  .rail, .col { visibility: hidden; transition: transform .24s var(--ease), visibility 0s linear .24s; }
+  .drawer-open .rail, .drawer-open .col { transform: none; visibility: visible; transition: transform .24s var(--ease); }
+  /* a page without a column: the drawer holds the sections alone */
+  .app.nocol .rail { height: auto; padding-bottom: 12px; border-bottom: 1px solid var(--seam-strong); }
+  .app.nocol .col { display: none; }
   .drawer-open .drawer-x { opacity: 1; pointer-events: auto; }
   .drawer-brand { display: flex !important; position: fixed; z-index: 31; top: 16px; inset-inline-start: 18px; font-weight: 600; opacity: 0; pointer-events: none; transition: opacity .2s var(--ease); }
   .drawer-open .drawer-brand { opacity: 1; }
-  .it, .tree .tw { min-height: 40px; height: auto; }
+  .it { min-height: 40px; height: auto; }
   .tree .kids > li::after { top: 20px; }
   .tree .kids > li:last-child::before { height: 20px; }
   .tree .kids > li.on::before { background: linear-gradient(to bottom, var(--accent-text) 0 20px, var(--seam-strong) 20px); }
@@ -378,21 +438,16 @@ dialog::backdrop { background: none; backdrop-filter: brightness(.5); }
   .board { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .span-3, .bars { grid-column: span 2; }
   .kpi-v .num { font-size: 22px; }
-  .proj-grid { grid-template-columns: minmax(0, 1fr); }
   .lrow { min-height: 56px; }
-  .lrow .kind { display: none; }
-  .tbl thead { display: none; }
-  .tbl, .tbl tbody, .tbl tr, .tbl td { display: block; width: 100%; }
-  .tbl tr.r { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; grid-template-areas: "s n a" "s m a"; align-items: center; padding: 8px 6px 8px 0; border-bottom: 1px solid var(--grid); }
-  .tbl tr.r.nostar { grid-template-columns: minmax(0, 1fr) 44px; grid-template-areas: "n a" "m a"; padding-inline-start: 14px; }
-  .tbl tr.r td { padding: 0; border: 0; }
-  .tbl tr.r .w-star { grid-area: s; display: grid; place-items: center; }
-  .tbl tr.r .c-n { grid-area: n; }
-  .tbl tr.r .c-m { grid-area: m; display: inline; padding-inline-start: 26px; }
-  .tbl tr.r .c-m2 { display: none; }
-  .tbl tr.r .act { grid-area: a; width: auto; }
-  .tbl tr.r .act .ib { width: 40px; height: 40px; }
-  .tbl tr.r .c-m::after { content: attr(data-more); }
+  .home-grid { grid-template-columns: minmax(0, 1fr); }
+  .title-row .actions:has(.page-q) { width: 100%; }
+  .page-q { flex: 1; width: auto; height: 40px; }
+  .tile { flex-direction: row; align-items: center; gap: 12px; padding-block: 10px; padding-inline: 12px 4px; }
+  .tile .mb { width: 96px; flex: none; }
+  .tile .t-row { flex: 1; align-items: center; }
+  .tile .rename-in { flex: 1; }
+  .t-row .ib { width: 40px; height: 40px; }
+  .fgroup-h .ib { width: 40px; height: 40px; }
   .menu { position: fixed; top: auto; bottom: 0; inset-inline: 0; z-index: 35; width: auto; max-height: 86vh; overflow-y: auto; padding: 4px 8px 14px; border-radius: 10px 10px 0 0; border-bottom: 0; }
   .grab { display: block; width: 36px; height: 4px; margin: 8px auto 6px; border-radius: 2px; background: var(--seam-strong); }
   .mi, .preset { min-height: 48px; }
@@ -523,10 +578,11 @@ function buildProjects(n) {
     return { id, name, mark: MARKS[i], engine: ENGINES[i % 3], tables: [48, 22, 31, 17, 12, 26][i % 6], viewerHidden: i % 3 === 1 && id !== 1, viewerBrowse: id === 1 || id === 3, folders: folders.map((f) => ({ ...f, project: id })) };
   });
 }
-const TABLES = { 1: [['orders', 128400], ['order_items', 412000], ['customers', 31800], ['products', 2140], ['returns', 1920], ['shipments', 126900], ['coupons', 340], ['campaigns', 58]], 3: [['stock_moves', 288000], ['warehouses', 6], ['items', 4120], ['receipts', 9600]] };
+const TABLES = { 1: [['orders', 128400], ['order_items', 412000], ['customers', 31800], ['customer_addresses', 36200], ['products', 2140], ['product_variants', 6900], ['categories', 84], ['returns', 1920], ['shipments', 126900], ['shipment_events', 588000], ['coupons', 340], ['campaigns', 58], ['payments', 131700], ['reviews', 22400]], 3: [['stock_moves', 288000], ['warehouses', 6], ['items', 4120], ['receipts', 9600]] };
 const tablesOf = (pid) => TABLES[pid] || [['records', 18400], ['people', 920], ['events', 64000], ['settings', 14]];
+const sortT = (ts) => [...ts].sort((a, b) => a[0].localeCompare(b[0]));
 
-const S = { role: params.get('role') || 'admin', n: +(params.get('projects') || 6), state: params.get('state') || 'data', fav: new Set([11, 31, 21, 51]), exp: new Set(), shut: new Set(), colHidden: false, period: '30d', shape: 'seamed', savedShape: 'seamed', moved: {}, renamed: {}, deleted: new Set(), newFolders: {}, newDash: {}, drawer: false };
+const S = { role: params.get('role') || 'admin', n: +(params.get('projects') || 6), state: params.get('state') || 'data', fav: new Set([11, 31, 21, 51]), exp: new Set(), shut: new Set(), q: {}, path: '/', colHidden: false, period: '30d', shape: 'seamed', savedShape: 'seamed', moved: {}, renamed: {}, deleted: new Set(), newFolders: {}, newDash: {}, drawer: false };
 let P = buildProjects(S.n);
 const admin = () => S.role === 'admin';
 const projects = () => P.filter((p) => admin() || !p.viewerHidden).map((p) => ({ ...p, folders: p.folders.filter((f) => admin() || !(p.id === 1 && f.id === 3)).concat(S.newFolders[p.id] || []) }));
@@ -565,60 +621,71 @@ function renderRail(sec) {
   $('rail').innerHTML = h;
 }
 
-/* ---------- column ---------- */
+/* ---------- column: only on work pages (a dashboard, a table, a settings page) ---------- */
 const colHead = (t) => `<div class="col-head"><span>${t}</span><button class="ib sm hide" data-act="hide-col" aria-label="إخفاء القائمة" title="إخفاء القائمة">${ic('side')}</button></div>`;
 const colFoot = '<div class="col-foot">بواسطة مجهر</div>';
 function colSkeleton(t) { return colHead(t) + `<div class="col-body">${Array.from({ length: 7 }, (_, i) => `<div class="it"><span class="sk" style="width:${[70, 54, 62, 48, 66, 40, 58][i]}%"></span></div>`).join('')}</div>` + colFoot; }
 function colError(t) { return colHead(t) + `<div class="col-body"><div class="err" style="padding:12px 10px"><b>${ic('warn')}تعذّر تحميل القائمة</b><small>تحقق من الاتصال ثم أعد المحاولة.</small><button class="btn" data-act="retry">إعادة المحاولة</button></div></div>` + colFoot; }
+// A container row only opens and closes: a click inside the column never lands on a map page, where the column is gone.
+const toggleRow = (k, open, inner) => `<button class="it tg" data-act="tw" data-k="${k}" aria-expanded="${open}">${ic('chevS', 'chev')}${inner}</button>`;
+const isOpen = (k, cur) => (S.exp.has(k) || cur) && !S.shut.has(k);
+const trace = (onPath, i, idx) => (onPath && idx >= 0 ? (i < idx ? 'pre' : i === idx ? 'on' : '') : '');
 
 function renderTreeCol(ctx) {
-  const ps = projects();
-  const one = ps.length === 1;
-  const curDash = ctx.dash ? dashById(ctx.dash) : null;
-  const curFolder = curDash ? curDash.folder : ctx.folder;
-  const curProj = curFolder ? projOfFolder(curFolder)?.id : ctx.project;
+  const ps = projects(), one = ps.length === 1;
+  const curDash = dashById(ctx.dash);
+  const curFolder = curDash ? curDash.folder : null;
+  const curProj = curFolder ? projOfFolder(curFolder)?.id : null;
   const q = (S.filter || '').trim();
   let h = colHead('اللوحات') + '<div class="col-body">';
   if (ps.length > 8) h += `<label class="filter-in">${ic('search')}<input id="treeQ" placeholder="تصفية المشاريع واللوحات" aria-label="تصفية المشاريع واللوحات" value="${esc(q)}" autocomplete="off"></label>`;
   const favs = allDash().filter((d) => S.fav.has(d.id));
-  if (favs.length && !q) h += `<div class="grp"><div class="grp-h">المفضلة</div><ul>${favs.map((d) => `<li><a class="it" href="#/dashboards/${d.id}" ${ctx.dash === d.id ? 'aria-current="page"' : ''}>${ic('star', 'star')}<span class="nm">${esc(d.t)}</span></a></li>`).join('')}</ul></div>`;
+  // The open dashboard is marked once, in the tree; its star row stays plain.
+  if (favs.length && !q) h += `<div class="grp"><div class="grp-h">المفضلة</div><ul>${favs.map((d) => `<li><a class="it" href="#/dashboards/${d.id}">${ic('star', 'star')}<span class="nm">${esc(d.t)}</span></a></li>`).join('')}</ul></div>`;
   const dashRows = (f, onPath) => {
     const ds = dashIn(f.id).filter((d) => !q || d.t.includes(q));
     const idx = ds.findIndex((d) => d.id === ctx.dash);
-    return `<ul class="kids">${ds.map((d, i) => `<li class="${onPath && idx >= 0 ? (i < idx ? 'pre' : i === idx ? 'on' : '') : ''}"><div class="it-row"><a class="it" href="#/dashboards/${d.id}" ${ctx.dash === d.id ? 'aria-current="page"' : ''}><span class="nm">${esc(d.t)}</span></a></div></li>`).join('') || '<li><span class="col-note">لا لوحات بعد</span></li>'}</ul>`;
+    return `<ul class="kids">${ds.map((d, i) => `<li class="${trace(onPath, i, idx)}"><a class="it" href="#/dashboards/${d.id}" ${ctx.dash === d.id ? 'aria-current="page"' : ''}><span class="nm">${esc(d.t)}</span></a></li>`).join('') || '<li><span class="col-note">لا لوحات بعد</span></li>'}</ul>`;
   };
   const folderRows = (p, onPath) => {
     const fs = p.folders.filter((f) => !q || p.name.includes(q) || dashIn(f.id).some((d) => d.t.includes(q)));
     const idx = fs.findIndex((f) => f.id === curFolder);
     return fs.map((f, i) => {
-      const open = !!q || ((S.exp.has('f' + f.id) || f.id === curFolder) && !S.shut.has('f' + f.id));
+      const open = !!q || isOpen('f' + f.id, f.id === curFolder);
       const here = onPath && f.id === curFolder;
-      const cls = one ? '' : (onPath && idx >= 0 ? (i < idx ? 'pre' : i === idx ? 'on' : '') : '');
-      return `<li class="${cls} ${here ? 'on-path' : ''}"><div class="it-row"><button class="tw" data-act="tw" data-k="f${f.id}" aria-expanded="${open}" aria-label="${open ? 'طي' : 'فتح'} ${esc(f.name)}">${ic('chevS')}</button><a class="it" href="#/folders/${f.id}" ${ctx.folder === f.id && !ctx.dash ? 'aria-current="page"' : ''}><span class="nm">${esc(f.name)}</span><span class="count">${dashIn(f.id).length}</span></a></div>${open ? dashRows(f, here) : ''}</li>`;
+      return `<li class="${one ? '' : trace(onPath, i, idx)} ${here ? 'on-path' : ''}">${toggleRow('f' + f.id, open, `<span class="nm">${esc(f.name)}</span><span class="count">${dashIn(f.id).length}</span>`)}${open ? dashRows(f, here) : ''}</li>`;
     }).join('');
   };
   if (one) {
-    h += `<div class="grp"><div class="grp-h">${esc(ps[0].name)}</div><ul class="tree">${folderRows(ps[0], true)}</ul></div>`;
+    h += `<div class="grp"><div class="grp-h"><span>${esc(ps[0].name)}</span><a href="#/dashboards">عرض الكل</a></div><ul class="tree">${folderRows(ps[0], true)}</ul></div>`;
   } else {
     const shown = ps.filter((p) => !q || p.name.includes(q) || p.folders.some((f) => dashIn(f.id).some((d) => d.t.includes(q))));
-    h += `<div class="grp"><div class="grp-h"><span>المشاريع</span><a href="#/dashboards">الكل</a></div><ul class="tree">`;
+    h += `<div class="grp"><div class="grp-h"><span>المشاريع</span><a href="#/dashboards">عرض الكل</a></div><ul class="tree">`;
     h += shown.map((p) => {
-      const open = !!q || ((S.exp.has('p' + p.id) || p.id === curProj) && !S.shut.has('p' + p.id));
+      const open = !!q || isOpen('p' + p.id, p.id === curProj);
       const count = p.folders.reduce((a, f) => a + dashIn(f.id).length, 0);
-      return `<li class="${p.id === curProj ? 'on-path' : ''}"><div class="it-row proj-row"><button class="tw" data-act="tw" data-k="p${p.id}" aria-expanded="${open}" aria-label="${open ? 'طي' : 'فتح'} ${esc(p.name)}">${ic('chevS')}</button><a class="it" href="#/projects/${p.id}" ${ctx.project === p.id && !ctx.folder && !ctx.dash ? 'aria-current="page"' : ''}><span class="mark" aria-hidden="true">${p.mark}</span><span class="nm">${esc(p.name)}</span><span class="count">${count}</span></a></div>${open ? `<ul class="kids">${folderRows(p, p.id === curProj)}</ul>` : ''}</li>`;
+      return `<li class="${p.id === curProj ? 'on-path' : ''}">${toggleRow('p' + p.id, open, `<span class="mark" aria-hidden="true">${p.mark}</span><span class="nm">${esc(p.name)}</span><span class="count">${count}</span>`)}${open ? `<ul class="kids">${folderRows(p, p.id === curProj)}</ul>` : ''}</li>`;
     }).join('') || '<li class="col-note">لا مشروع ولا لوحة بهذا الاسم.</li>';
     h += '</ul></div>';
   }
   return h + '</div>' + colFoot;
 }
 function renderDataCol(ctx) {
-  const dbs = browseDbs();
+  const dbs = browseDbs(), cur = dbs.find((x) => x.id === ctx.db);
+  const q = (S.colQ || '').trim();
   let h = colHead('البيانات') + '<div class="col-body">';
-  if (dbs.length > 1) h += `<div class="grp"><div class="grp-h">قواعد البيانات</div><ul>${dbs.map((p) => `<li><a class="it ${ctx.db === p.id ? 'sel' : ''}" href="#/data/${p.id}" ${ctx.db === p.id && !ctx.table ? 'aria-current="page"' : ''}><span class="mark" aria-hidden="true">${p.mark}</span><span class="nm">${esc(p.name)}</span></a></li>`).join('')}</ul></div>`;
-  if (ctx.db) {
-    const p = dbs.find((x) => x.id === ctx.db);
-    h += `<div class="grp"><div class="grp-h">${dbs.length > 1 ? 'الجداول' : esc(p.name)}</div><ul>${tablesOf(ctx.db).map(([t, n]) => `<li><a class="it" href="#/data/${ctx.db}/${t}" ${ctx.table === t ? 'aria-current="page"' : ''}>${ic('table')}<span class="nm"><span class="mono ltr" style="font-size:13px">${t}</span></span><span class="count">${fmt(n)}</span></a></li>`).join('')}</ul></div>`;
-  }
+  if (tablesOf(ctx.db).length > 12) h += `<label class="filter-in">${ic('search')}<input id="colQ" placeholder="تصفية الجداول" aria-label="تصفية الجداول" value="${esc(q)}" autocomplete="off"></label>`;
+  const tableRows = (db, onPath) => {
+    const ts = sortT(tablesOf(db)).filter(([t]) => !q || t.includes(q));
+    const idx = ts.findIndex(([t]) => t === ctx.table);
+    return ts.map(([t, n], i) => `<li class="${trace(onPath, i, idx)}"><a class="it" href="#/data/${db}/${t}" ${ctx.table === t && ctx.db === db ? 'aria-current="page"' : ''}><span class="nm"><span class="mono tname">${t}</span></span><span class="count">${fmt(n)}</span></a></li>`).join('') || '<li><span class="col-note">لا جدول بهذا الاسم.</span></li>';
+  };
+  if (dbs.length > 1) {
+    h += `<div class="grp"><div class="grp-h"><span>قواعد البيانات</span><a href="#/data">عرض الكل</a></div><ul class="tree">${dbs.map((p) => {
+      const open = isOpen('d' + p.id, p.id === ctx.db);
+      return `<li class="${p.id === ctx.db ? 'on-path' : ''}">${toggleRow('d' + p.id, open, `<span class="mark" aria-hidden="true">${p.mark}</span><span class="nm">${esc(p.name)}</span><span class="count">${tablesOf(p.id).length}</span>`)}${open ? `<ul class="kids">${tableRows(p.id, p.id === ctx.db)}</ul>` : ''}</li>`;
+    }).join('')}</ul></div>`;
+  } else if (cur) h += `<div class="grp"><div class="grp-h"><span>${esc(cur.name)}</span><a href="#/data/${cur.id}">عرض الكل</a></div><ul>${tableRows(cur.id, false)}</ul></div>`;
   return h + '</div>' + colFoot;
 }
 const SET = [
@@ -637,109 +704,170 @@ function renderSetCol(ctx) {
 }
 
 /* ---------- main: shared bits ---------- */
-const foot = () => `<div class="page-foot"><span>البيانات المعروضة تجريبية</span><span>بواسطة مجهر</span></div>`;
-const showCol = (sec) => sec !== 'home' && S.colHidden ? `<button class="ib sm" data-act="show-col" aria-label="إظهار القائمة" title="إظهار القائمة">${ic('side')}</button>` : '';
-const crumbs = (sec, parts) => `<nav class="crumbs" aria-label="المسار">${showCol(sec)}${parts.map(([l, href], i) => (i ? '<span class="sep" aria-hidden="true">›</span>' : '') + (href ? `<a href="#${href}">${esc(l)}</a>` : `<span>${esc(l)}</span>`)).join('')}</nav>`;
+const foot = () => `<div class="page-foot"><span>البيانات المعروضة تجريبية</span><span class="credit">بواسطة مجهر</span></div>`;
+const showCol = () => S.colHidden && !phone() ? `<button class="ib sm" data-act="show-col" aria-label="إظهار القائمة" title="إظهار القائمة">${ic('side')}</button>` : '';
+// work pages carry the column, so only their crumbs offer to bring it back
+const crumbs = (parts, work = false) => `<nav class="crumbs" aria-label="المسار">${work ? showCol() : ''}${parts.map(([l, href], i) => (i ? '<span class="sep" aria-hidden="true">›</span>' : '') + (href ? `<a href="#${href}">${esc(l)}</a>` : `<span>${esc(l)}</span>`)).join('')}</nav>`;
 const skRows = (n) => `<div class="sheet">${Array.from({ length: n }, (_, i) => `<div class="sk-row"><span class="sk" style="width:16px;height:16px"></span><span style="flex:1;display:flex;flex-direction:column;gap:7px"><span class="sk" style="width:${[38, 30, 44, 26, 34, 40][i % 6]}%"></span><span class="sk" style="width:${[22, 18, 26, 20][i % 4]}%;height:9px"></span></span><span class="sk" style="width:60px;height:9px"></span></div>`).join('')}</div>`;
 const errBox = (what) => `<div class="sheet"><div class="err" role="alert"><b>${ic('warn')}تعذّر تحميل ${what}</b><small>لم يصل الخادم. بياناتك لم تتغير.</small><button class="btn" data-act="retry">${ic('refresh')}إعادة المحاولة</button></div></div>`;
 const dashPath = (d) => { const f = folderById(d.folder); return f ? `${f.p.name} › ${f.name}` : ''; };
 const plural = (n, w) => { const m = n % 100; const word = n === 1 ? w[0] : n === 2 ? w[1] : m >= 3 && m <= 10 ? w[2] : w[3]; return n <= 2 ? word : `<span class="num">${fmt(n)}</span> ${word}`; };
-const W = { dash: ['لوحة واحدة', 'لوحتان', 'لوحات', 'لوحة'], folder: ['مجلد واحد', 'مجلدان', 'مجلدات', 'مجلداً'], proj: ['مشروع واحد', 'مشروعان', 'مشاريع', 'مشروعاً'], card: ['بطاقة واحدة', 'بطاقتان', 'بطاقات', 'بطاقة'], table: ['جدول واحد', 'جدولان', 'جداول', 'جدولاً'] };
+const W = { dash: ['لوحة واحدة', 'لوحتان', 'لوحات', 'لوحة'], folder: ['مجلد واحد', 'مجلدان', 'مجلدات', 'مجلداً'], proj: ['مشروع واحد', 'مشروعان', 'مشاريع', 'مشروعاً'], card: ['بطاقة واحدة', 'بطاقتان', 'بطاقات', 'بطاقة'], table: ['جدول واحد', 'جدولان', 'جداول', 'جدولاً'], db: ['قاعدة واحدة', 'قاعدتان', 'قواعد', 'قاعدة'] };
+const cardsWord = (n) => (n ? plural(n, W.card) : 'لا بطاقات');
+const projDash = (p) => p.folders.flatMap((f) => dashIn(f.id));
+const tileCols = () => (phone() ? 1 : innerWidth > 1240 ? 5 : innerWidth > 1060 ? 4 : 3);
+const panelCols = () => (phone() ? 1 : innerWidth > 1240 ? 3 : 2);
+// A seamed grid as wide as its cells: a folder of two is two cells wide, and a short last row ends where its cells end.
+function seamGrid(cls, cells, cols) {
+  const n = Math.max(1, Math.min(cells.length, cols)), full = cells.length - (cells.length % n), rest = cells.slice(full);
+  const part = (c, k, extra) => `<div class="${cls}${extra}" style="--n:${k}${k < cols ? `;width:calc((100% + 1px) * ${k} / ${cols} - 1px)` : ''}">${c.join('')}</div>`;
+  return part(cells.slice(0, full), n, rest.length ? ' has-tail' : '') + (rest.length ? part(rest, rest.length, ' tail') : '');
+}
+const qOf = () => S.q[S.path] || '';
+const qField = (label) => `<label class="filter-in page-q">${ic('search')}<input id="pageQ" placeholder="${label}" aria-label="${label}" value="${esc(qOf())}" autocomplete="off"></label>`;
+const noMatch = (what) => `<div class="sheet" style="margin-top:18px"><div class="empty" role="status"><p>لا ${what} باسم «${esc(qOf().trim())}».</p><button class="btn" data-act="clear-q">مسح التصفية</button></div></div>`;
+const statusLine = '<p class="status-line" role="status" id="rowStatus"></p>';
+// counts come with the data: while it loads or after it fails, the headline stands alone
+const counted = (html) => (S.state === 'loading' || S.state === 'error' ? '' : html);
 
-/* ---------- home ---------- */
+/* ---------- the board in miniature: positions only, so a map page runs no query ---------- */
+const PAIRS = [[['l', 3], ['b', 1]], [['l', 2], ['p', 2]], [['b', 2], ['l', 2]]];
+const LINES = ['0,70 20,52 40,60 60,30 80,38 100,14', '0,40 20,58 40,34 60,48 80,22 100,30', '0,80 25,62 50,66 75,40 100,28'];
+function layoutOf(d) {
+  const out = [];
+  let left = d.cards, unit = 0, s = d.id;
+  const kpis = d.id % 3 === 2 ? 0 : Math.min(4, Math.max(0, left - 1));
+  if (kpis) { const w = [0, 4, 2, 1, 1][kpis]; for (let i = 0; i < kpis; i++) out.push(['k', i === kpis - 1 ? 4 - w * (kpis - 1) : w, 2]); left -= kpis; unit = 2; }
+  // the preview is the first six row units of the board: a KPI row is two, a chart row four
+  while (left > 0 && unit < 6) {
+    const pair = left >= 2 && s % 4 !== 3, last = left - (pair ? 2 : 1) === 0;
+    const h = last ? 6 - unit : Math.min(4, 6 - unit);
+    if (pair) { PAIRS[s % 3].forEach(([k, w]) => out.push([k, w, h])); left -= 2; } else { out.push([s % 5 === 4 ? 't' : 'l', 4, h]); left -= 1; }
+    unit += 4; s++;
+  }
+  return out;
+}
+const MARK = { l: (i) => `<svg viewBox="0 0 100 100" preserveAspectRatio="none"><polyline points="${LINES[i % 3]}"/></svg>`, b: () => '<span></span><span></span><span></span>', t: () => '<span></span><span></span><span></span>' };
+const mini = (d) => `<span class="mb${S.savedShape === 'spaced' ? ' spaced' : ''}" aria-hidden="true">${layoutOf(d).map(([k, w, h], i) => `<i class="${k}" style="grid-column:span ${w};grid-row:span ${h}">${MARK[k] ? MARK[k](d.id + i) : ''}</i>`).join('')}</span>`;
+const favBtn = (d) => `<button class="ib sm fav" data-act="fav" data-id="${d.id}" aria-pressed="${S.fav.has(d.id)}" aria-label="${S.fav.has(d.id) ? 'إزالة من المفضلة' : 'إضافة إلى المفضلة'}: ${esc(d.t)}" title="${S.fav.has(d.id) ? 'في المفضلة' : 'إضافة إلى المفضلة'}">${ic('star')}</button>`;
+function rowMenuBtn(kind, id, name) { return admin() ? `<button class="ib sm" data-act="rowmenu" data-kind="${kind}" data-id="${id}" aria-haspopup="menu" aria-expanded="false" aria-label="إجراءات «${esc(name)}»">${ic('more')}</button>` : ''; }
+function tile(d, meta, menu = true) {
+  if (S.rename?.kind === 'dash' && S.rename.id === d.id) return `<div class="tile" data-row="dash-${d.id}">${mini(d)}${renameForm('dash', d.id, d.t)}</div>`;
+  const doomed = S.confirm?.kind === 'dash' && S.confirm.id === d.id;
+  return `<div class="tile${doomed ? ' doomed' : ''}" data-row="dash-${d.id}">${mini(d)}<div class="t-row"><span class="t-name"><a class="stretch" href="#/dashboards/${d.id}">${esc(d.t)}</a>${meta || `<small>${cardsWord(d.cards)} · ${d.when}</small>`}</span>${favBtn(d)}${menu ? rowMenuBtn('dash', d.id, d.t) : ''}</div></div>`;
+}
+const skTiles = (n, cols) => seamGrid('tiles', Array.from({ length: n }, () => '<div class="tile"><span class="sk mbx"></span><span class="sk" style="width:60%"></span><span class="sk" style="width:40%;height:9px"></span></div>'), cols);
+const skPanels = (n) => seamGrid('panels', Array.from({ length: n }, () => '<div class="panel"><div class="panel-h"><span class="sk" style="width:32px;height:32px"></span><span style="flex:1;display:flex;flex-direction:column;gap:7px"><span class="sk" style="width:50%"></span><span class="sk" style="width:30%;height:9px"></span></span></div><span class="sk" style="height:46px"></span></div>'), panelCols());
+
+/* ---------- home: no column; the home page is itself the overview ---------- */
 function renderHome() {
   const ps = projects();
-  let h = `<h1>الرئيسية</h1><p class="lede">ما فتحته مؤخراً وما ميّزته بنجمة، ثم كل المشاريع.</p>`;
-  const recentHtml = () => {
-    if (S.state === 'loading') return skRows(6);
-    if (S.state === 'error') return errBox('الرئيسية');
-    const rec = S.state === 'empty' ? [] : RECENT.map(([k, ref, when]) => {
-      if (k === 'dash') { const d = dashById(ref); return d && { href: `/dashboards/${d.id}`, icon: 'dash', name: esc(d.t), path: dashPath(d), when, kind: 'لوحة' }; }
-      const p = browseDbs().find((x) => x.id === ref[0]); return p && { href: `/data/${p.id}/${ref[1]}`, icon: 'table', name: ref[1], mono: true, path: p.name, when, kind: 'جدول' };
-    }).filter(Boolean);
-    if (!rec.length) return `<div class="sheet"><div class="empty"><p>لم تفتح شيئاً بعد.</p><p>تظهر هنا آخر ثماني لوحات وجداول فتحتها، من هذا الجهاز ومن غيره. ابدأ من مشروع في الأسفل.</p></div></div>`;
-    return `<div class="sheet">${rec.map((r) => `<a class="lrow" href="#${r.href}">${ic(r.icon)}<span class="who"><b>${r.mono ? `<span class="mono ltr">${r.name}</span>` : r.name}</b><small>${esc(r.path)}</small></span><span class="kind">${r.kind}</span><span class="when">${r.when}</span></a>`).join('')}</div>`;
-  };
+  const favs = S.state === 'empty' ? [] : allDash().filter((d) => S.fav.has(d.id));
+  const openedWhen = (id) => RECENT.find(([k, ref]) => k === 'dash' && ref === id)?.[2];
+  const favCols = phone() ? 1 : innerWidth > 1240 ? 4 : 3;
+  let h = '<h1>الرئيسية</h1>';
   const favHtml = () => {
-    if (S.state === 'loading') return skRows(3);
-    if (S.state === 'error') return `<div class="sheet"><div class="empty"><p>المفضلة تنتظر تحميل الرئيسية.</p></div></div>`;
-    const favs = S.state === 'empty' ? [] : allDash().filter((d) => S.fav.has(d.id));
-    if (!favs.length) return `<div class="sheet"><div class="empty"><p>لا لوحات مفضلة.</p><p>اضغط ${ic('star', 'inl')} بجانب عنوان أي لوحة لتجدها هنا وفي أعلى قائمة اللوحات.</p></div></div>`;
-    return `<div class="sheet">${favs.map((d) => `<div class="lrow hov"><a href="#/dashboards/${d.id}" class="who"><b>${esc(d.t)}</b><small>${esc(dashPath(d))}</small></a><button class="ib sm fav" aria-pressed="true" data-act="fav" data-id="${d.id}" aria-label="إزالة «${esc(d.t)}» من المفضلة">${ic('star')}</button></div>`).join('')}</div>`;
+    if (S.state === 'loading') return skTiles(4, favCols);
+    if (S.state === 'error') return errBox('الرئيسية');
+    if (!favs.length) return `<div class="sheet"><div class="empty"><p>لا لوحات مفضلة.</p><p>اضغط ${ic('star', 'inl')} بجانب عنوان أي لوحة لتجدها هنا بشكلها، وفي أعلى قائمة اللوحات.</p></div></div>`;
+    // the favourite carries its own last-open time, so "آخر ما فتحت" need not list it again
+    return seamGrid('tiles', favs.map((d) => tile(d, `<small>${esc(dashPath(d))}</small>${openedWhen(d.id) ? `<small>فتحتها ${openedWhen(d.id)}</small>` : ''}`, false)), favCols);
   };
-  h += `<div class="home-grid"><section><div class="sec-h"><h2>آخر ما فتحت</h2></div>${recentHtml()}</section><section><div class="sec-h"><h2>المفضلة</h2></div>${favHtml()}</section></div>`;
-  const cap = 8, shown = ps.slice(0, cap);
-  h += `<section><div class="sec-h"><h2>كل المشاريع</h2><a href="#/dashboards">${ps.length > cap ? `عرض الكل (${ps.length})` : 'كل اللوحات'}</a></div>`;
-  if (S.state === 'loading') h += `<div class="proj-grid">${Array.from({ length: 4 }, () => `<div class="pcell"><span class="sk" style="width:32px;height:32px"></span><span style="flex:1;gap:7px"><span class="sk" style="width:60%"></span><span class="sk" style="width:40%;height:9px"></span></span></div>`).join('')}</div>`;
-  else if (S.state === 'error') h += `<div class="sheet"><div class="empty"><p>المشاريع تنتظر تحميل الرئيسية.</p></div></div>`;
-  else {
-    const cells = shown.map((p) => { const dc = p.folders.reduce((a, f) => a + dashIn(f.id).length, 0); return `<a class="pcell" href="#/projects/${p.id}"><span class="mark lg" aria-hidden="true">${p.mark}</span><span><b>${esc(p.name)}</b><small>${plural(p.folders.length, W.folder)} · ${plural(dc, W.dash)}</small></span></a>`; });
-    const cols = phone() ? 1 : innerWidth <= 1240 ? 3 : 4;
-    while (cells.length % cols) cells.push('<span class="pcell blank" aria-hidden="true"></span>');
-    h += `<div class="proj-grid">${cells.join('')}</div>`;
-  }
-  h += '</section>';
-  return h + foot();
+  const recentHtml = () => {
+    if (S.state === 'loading') return skRows(5);
+    if (S.state === 'error') return '<div class="sheet"><div class="empty"><p>آخر ما فتحت ينتظر تحميل الرئيسية.</p></div></div>';
+    const rec = S.state === 'empty' ? [] : RECENT.filter(([k, ref]) => !(k === 'dash' && S.fav.has(ref))).map(([k, ref, when]) => {
+      if (k === 'dash') { const d = dashById(ref); return d && { href: `/dashboards/${d.id}`, icon: 'dash', name: esc(d.t), path: dashPath(d), when }; }
+      const p = browseDbs().find((x) => x.id === ref[0]); return p && { href: `/data/${p.id}/${ref[1]}`, icon: 'table', name: `<span class="mono ltr">${ref[1]}</span>`, path: p.name, when };
+    }).filter(Boolean);
+    if (!rec.length) return `<div class="sheet"><div class="empty"><p>${S.state === 'empty' ? 'لم تفتح شيئاً بعد.' : 'كل ما فتحته مؤخراً في مفضلتك.'}</p><p>${S.state === 'empty' ? 'تظهر هنا آخر اللوحات والجداول التي فتحتها، من هذا الجهاز ومن غيره. ابدأ من مشروع في الأسفل.' : 'تظهر هنا اللوحات والجداول التي تفتحها ولم تضعها في المفضلة.'}</p></div></div>`;
+    return `<div class="sheet">${rec.map((r) => `<a class="lrow" href="#${r.href}">${ic(r.icon)}<span class="who"><b>${r.name}</b><small>${esc(r.path)}</small></span><span class="when">${r.when}</span></a>`).join('')}</div>`;
+  };
+  // favourites lead across the page; what was opened lately and the way into every project share the row under them
+  h += `<section aria-labelledby="favH"><div class="sec-h"><h2 id="favH">المفضلة</h2></div>${favHtml()}</section>`;
+  const cap = 8, pcols = phone() ? 1 : innerWidth <= 1060 ? 3 : 2;
+  let ph = `<section aria-labelledby="projH"><div class="sec-h"><h2 id="projH">كل المشاريع</h2>${ps.length > cap ? `<a href="#/dashboards">عرض الكل (${ps.length})</a>` : ''}</div>`;
+  if (S.state === 'loading') ph += seamGrid('proj-grid', Array.from({ length: 4 }, () => '<div class="pcell"><span class="sk" style="width:32px;height:32px"></span><span style="flex:1;gap:7px"><span class="sk" style="width:60%"></span><span class="sk" style="width:40%;height:9px"></span></span></div>'), pcols);
+  else if (S.state === 'error') ph += '<div class="sheet"><div class="empty"><p>المشاريع تنتظر تحميل الرئيسية.</p></div></div>';
+  else ph += seamGrid('proj-grid', ps.slice(0, cap).map((p) => `<a class="pcell" href="#/projects/${p.id}"><span class="mark lg" aria-hidden="true">${p.mark}</span><span><b>${esc(p.name)}</b><small>${plural(p.folders.length, W.folder)} · ${plural(projDash(p).length, W.dash)}</small></span></a>`), pcols);
+  h += `<div class="home-grid"><section aria-labelledby="recH"><div class="sec-h"><h2 id="recH">آخر ما فتحت</h2></div>${recentHtml()}</section>${ph}</section></div>`;
+  return h + statusLine + foot();
 }
 
-/* ---------- dashboards browse ---------- */
-function rowMenuBtn(kind, id, name) { return admin() ? `<button class="ib sm" data-act="rowmenu" data-kind="${kind}" data-id="${id}" aria-haspopup="menu" aria-expanded="false" aria-label="إجراءات «${esc(name)}»">${ic('more')}</button>` : ''; }
-function renderAll() {
+/* ---------- dashboards map: projects, then a project's folders and their boards ---------- */
+function renderProjects() {
   const ps = projects();
-  if (ps.length === 1) return renderProject(ps[0].id, true);
-  const total = ps.reduce((a, p) => a + p.folders.length, 0), dc = allDash().length;
-  let h = crumbs('dashboards', [['اللوحات']]) + `<div class="title-row"><div><h1>اللوحات</h1><p class="lede">${plural(ps.length, W.proj)}، ${plural(total, W.folder)}، ${plural(dc, W.dash)}. لكل مشروع قاعدة بيانات واحدة، ولوحاته في مجلداته.</p></div></div>`;
-  if (S.state === 'loading') return h + `<div style="margin-top:18px">${skRows(6)}</div>`;
-  if (S.state === 'error') return h + `<div style="margin-top:18px">${errBox('المشاريع')}</div>`;
-  h += `<div class="sheet" style="margin-top:18px"><table class="tbl"><thead><tr><th>المشروع</th><th>المجلدات</th><th>اللوحات</th><th>القاعدة</th></tr></thead><tbody>`;
-  h += ps.map((p) => { const d = p.folders.reduce((a, f) => a + dashIn(f.id).length, 0); return `<tr class="r nostar"><td class="c-n"><span class="nmcell"><span class="mark" aria-hidden="true">${p.mark}</span><a href="#/projects/${p.id}">${esc(p.name)}</a></span></td><td class="n c-m" data-more=" مجلدات · ${d} لوحات"><span class="num">${p.folders.length}</span></td><td class="n c-m2"><span class="num">${d}</span></td><td class="m c-m2"><span class="mono ltr">${p.engine}</span></td></tr>`; }).join('');
-  return h + '</tbody></table></div>' + foot();
+  if (ps.length === 1) return renderProjectMap(ps[0].id, true);
+  const q = qOf().trim();
+  let h = `<div class="title-row"><div><h1>اللوحات</h1>${counted(`<p class="lede">${plural(ps.length, W.proj)} · ${plural(allDash().length, W.dash)}</p>`)}</div><div class="actions">${qField('تصفية المشاريع واللوحات')}</div></div>`;
+  if (S.state === 'loading') return h + skPanels(6) + foot();
+  if (S.state === 'error') return h + `<div style="margin-top:18px">${errBox('المشاريع')}</div>` + foot();
+  const shown = ps.map((p) => {
+    const ds = projDash(p), hits = q && !p.name.includes(q) ? ds.filter((d) => d.t.includes(q)) : null;
+    return (!hits || hits.length) && { p, ds, hits };
+  }).filter(Boolean);
+  if (!shown.length) return h + noMatch('مشروع ولا لوحة') + foot();
+  return h + seamGrid('panels', shown.map(({ p, ds, hits }) => {
+    const boards = ds.length ? `<span class="boards" aria-hidden="true">${(hits || ds).slice(0, 3).map(mini).join('')}</span>` : '<span class="boards none">لا لوحات بعد</span>';
+    const sub = hits ? `فيه: ${hits.slice(0, 3).map((d) => `<a href="#/dashboards/${d.id}">${esc(d.t)}</a>`).join('، ')}` : esc(p.folders.map((f) => f.name).join(' · ') || 'لا مجلدات بعد');
+    return `<div class="panel"><div class="panel-h"><span class="mark lg" aria-hidden="true">${p.mark}</span><span class="pw"><a class="stretch" href="#/projects/${p.id}">${esc(p.name)}</a><small>${plural(p.folders.length, W.folder)} · ${plural(ds.length, W.dash)}</small></span></div>${boards}<p class="sub">${sub}</p></div>`;
+  }), panelCols()) + foot();
 }
-function renderProject(pid, asAll) {
+function renderProjectMap(pid, asAll) {
   const p = projects().find((x) => x.id === pid);
   if (!p) return renderMissing();
-  const parts = asAll ? [['اللوحات']] : [['اللوحات', '/dashboards'], [p.name]];
-  const dc = p.folders.reduce((a, f) => a + dashIn(f.id).length, 0);
-  let h = crumbs('dashboards', parts) + `<div class="title-row"><div class="h1-row">${asAll ? '' : `<span class="mark lg" aria-hidden="true">${p.mark}</span>`}<div><h1>${asAll ? 'اللوحات' : esc(p.name)}</h1><p class="lede">${plural(p.folders.length, W.folder)}، ${plural(dc, W.dash)}${asAll ? ` في ${esc(p.name)}` : ''}.</p></div></div>${admin() ? `<div class="actions"><button class="btn" data-act="new-folder" data-p="${p.id}">${ic('folder')}مجلد جديد</button></div>` : ''}</div>`;
-  if (S.state === 'loading') return h + `<div style="margin-top:18px">${skRows(4)}</div>`;
-  if (S.state === 'error') return h + `<div style="margin-top:18px">${errBox('المجلدات')}</div>`;
-  const rows = [];
-  if (S.newRow?.kind === 'folder' && S.newRow.p === p.id) rows.push(`<tr><td colspan="4"><form class="inline-new" data-form="new-folder" data-p="${p.id}">${ic('folder')}<input class="field" id="newName" placeholder="اسم المجلد" aria-label="اسم المجلد الجديد" maxlength="80" autocomplete="off" style="width:260px"><button class="btn primary">إنشاء</button><button class="btn" type="button" data-act="cancel-new">إلغاء</button><span class="field-hint" id="newHint">يظهر لمن يملك صلاحية المشروع كله. الصلاحية لكل مجلد من الإعدادات ← الصلاحيات.</span></form></td></tr>`);
-  p.folders.forEach((f) => {
-    const n = dashIn(f.id).length;
-    if (S.rename?.kind === 'folder' && S.rename.id === f.id) { rows.push(renameRow('folder', f.id, f.name, 4)); return; }
-    rows.push(`<tr class="r nostar" data-row="folder-${f.id}"><td class="c-n"><span class="nmcell">${ic('folder')}<a href="#/folders/${f.id}">${esc(f.name)}</a></span></td><td class="n c-m" data-more=" لوحات · عُدّل ${f.d[0]?.[3] || 'اليوم'}"><span class="num">${n}</span></td><td class="m c-m2">${f.d[0]?.[3] || 'اليوم'}</td><td class="act">${rowMenuBtn('folder', f.id, f.name)}</td></tr>`);
-    if (S.confirm?.kind === 'folder' && S.confirm.id === f.id) rows.push(confirmRow('folder', f, 4));
-  });
-  if (!p.folders.length) return h + `<div class="sheet" style="margin-top:18px">${rows.join('') ? `<table class="tbl"><tbody>${rows.join('')}</tbody></table>` : ''}<div class="empty"><p>لا مجلدات في هذا المشروع.</p><p>${admin() ? 'اللوحات تعيش في مجلدات. أنشئ مجلداً ثم أضف إليه لوحة.' : 'لا شيء مشترك معك هنا بعد. اطلب من المسؤول صلاحية مجلد.'}</p>${admin() && !rows.length ? `<button class="btn" data-act="new-folder" data-p="${p.id}">${ic('folder')}مجلد جديد</button>` : ''}</div></div>` + foot();
-  return h + `<div class="sheet" style="margin-top:18px"><table class="tbl"><thead><tr><th>المجلد</th><th>اللوحات</th><th>آخر تعديل</th><th class="act"><span class="sr">إجراءات</span></th></tr></thead><tbody>${rows.join('')}</tbody></table></div><p class="status-line" role="status" id="rowStatus"></p>` + foot();
+  const ds = projDash(p), q = qOf().trim();
+  let h = asAll ? '' : crumbs([['اللوحات', '/dashboards'], [p.name]]);
+  h += `<div class="title-row"><div class="h1-row">${asAll ? '' : `<span class="mark lg" aria-hidden="true">${p.mark}</span>`}<div><h1>${asAll ? 'اللوحات' : esc(p.name)}</h1>${counted(`<p class="lede">${plural(p.folders.length, W.folder)} · ${plural(ds.length, W.dash)}${asAll ? ` في ${esc(p.name)}` : ''}</p>`)}</div></div><div class="actions">${ds.length > 8 ? qField('تصفية اللوحات') : ''}${admin() ? `<button class="btn" data-act="new-folder" data-p="${p.id}">${ic('folder')}مجلد جديد</button>` : ''}</div></div>`;
+  if (S.state === 'loading') return h + [4, 3].map((n) => `<div class="fgroup"><div class="fgroup-h"><span class="sk" style="width:120px"></span></div>${skTiles(n, tileCols())}</div>`).join('') + foot();
+  if (S.state === 'error') return h + `<div style="margin-top:18px">${errBox('المجلدات')}</div>` + foot();
+  let body = S.newRow?.kind === 'folder' && S.newRow.p === p.id ? `<div class="fgroup">${newFolderStrip(p.id)}</div>` : '';
+  const groups = p.folders.map((f) => group(f, true, q)).join('');
+  const packed = `<div class="fmap" style="--cols:${tileCols()}">${groups}</div>`;
+  if (!p.folders.length) body += `<div class="sheet" style="margin-top:18px"><div class="empty"><p>لا مجلدات في هذا المشروع.</p><p>${admin() ? 'اللوحات تعيش في مجلدات. أنشئ مجلداً ثم أضف إليه لوحة.' : 'لا شيء مشترك معك هنا بعد. اطلب من المسؤول صلاحية مجلد.'}</p>${admin() && !body ? `<button class="btn" data-act="new-folder" data-p="${p.id}">${ic('folder')}مجلد جديد</button>` : ''}</div></div>`;
+  else body += q && !groups ? noMatch('لوحة') : packed;
+  return h + body + statusLine + foot();
 }
-function renameRow(kind, id, name, span) { return `<tr><td colspan="${span}"><form class="inline-new" data-form="rename" data-kind="${kind}" data-id="${id}">${ic(kind === 'folder' ? 'folder' : 'dash')}<input class="field" id="renameIn" value="${esc(name)}" aria-label="الاسم الجديد" maxlength="80" autocomplete="off" style="width:280px"><button class="btn primary">حفظ</button><button class="btn" type="button" data-act="cancel-rename">إلغاء</button><span class="field-hint" id="renameHint">Enter للحفظ، Esc للإلغاء. الرابط لا يتغير.</span></form></td></tr>`; }
-function confirmRow(kind, obj, span) {
-  if (kind === 'folder') {
-    const n = dashIn(obj.id).length;
-    return `<tr class="confirm"><td colspan="${span}"><div class="confirm-in">${n ? `<p>لا يُحذف «${esc(obj.name)}» وفيه ${plural(n, W.dash)}.<small>انقل لوحاته إلى مجلد آخر أولاً، فلا تضيع لوحة بحذف مجلد.</small></p><button class="btn" data-act="cancel-confirm">حسناً</button>` : `<p>حذف المجلد «${esc(obj.name)}»؟<small>المجلد فارغ، وتُحذف معه صلاحياته.</small></p><button class="btn danger" data-act="do-delete" data-kind="folder" data-id="${obj.id}">حذف المجلد</button><button class="btn" data-act="cancel-confirm">إلغاء</button>`}</div></td></tr>`;
-  }
-  return `<tr class="confirm"><td colspan="${span}"><div class="confirm-in"><p>حذف «${esc(obj.t)}» و${plural(obj.cards, W.card)} نهائياً؟<small>لا يمكن التراجع. الروابط العامة والتقارير المجدولة لهذه اللوحة تتوقف معها.</small></p><button class="btn danger" data-act="do-delete" data-kind="dash" data-id="${obj.id}">حذف اللوحة</button><button class="btn" data-act="cancel-confirm">إلغاء</button></div></td></tr>`;
-}
-function renderFolder(fid) {
+function renderFolderMap(fid) {
   const f = folderById(fid);
   if (!f) return renderMissing();
   const one = projects().length === 1;
   const parts = one ? [['اللوحات', '/dashboards'], [f.name]] : [['اللوحات', '/dashboards'], [f.p.name, `/projects/${f.p.id}`], [f.name]];
-  const ds = S.state === 'empty' ? [] : dashIn(fid);
-  let h = crumbs('dashboards', parts) + `<div class="title-row"><div><h1>${esc(f.name)}</h1><p class="lede">${ds.length ? plural(ds.length, W.dash) : 'مجلد فارغ'} في ${esc(f.p.name)}.</p></div>${admin() ? `<div class="actions"><button class="btn" data-act="new-dash" data-f="${fid}">${ic('plus')}لوحة جديدة</button></div>` : ''}</div>`;
-  if (S.state === 'loading') return h + `<div style="margin-top:18px">${skRows(4)}</div>`;
-  if (S.state === 'error') return h + `<div style="margin-top:18px">${errBox('اللوحات')}</div>`;
-  const rows = [];
-  if (S.newRow?.kind === 'dash' && S.newRow.f === fid) rows.push(`<tr><td colspan="5"><form class="inline-new" data-form="new-dash" data-f="${fid}">${ic('dash')}<input class="field" id="newName" placeholder="اسم اللوحة" aria-label="اسم اللوحة الجديدة" maxlength="80" autocomplete="off" style="width:260px"><button class="btn primary">إنشاء وفتحها</button><button class="btn" type="button" data-act="cancel-new">إلغاء</button><span class="field-hint" id="newHint">تُفتح فارغة، وتضيف إليها البطاقات من «تعديل».</span></form></td></tr>`);
-  ds.forEach((d) => {
-    if (S.rename?.kind === 'dash' && S.rename.id === d.id) { rows.push(renameRow('dash', d.id, d.t, 5)); return; }
-    rows.push(`<tr class="r" data-row="dash-${d.id}"><td class="w-star"><button class="ib sm fav" data-act="fav" data-id="${d.id}" aria-pressed="${S.fav.has(d.id)}" aria-label="${S.fav.has(d.id) ? 'إزالة من المفضلة' : 'إضافة إلى المفضلة'}: ${esc(d.t)}">${ic('star')}</button></td><td class="c-n"><span class="nmcell"><a href="#/dashboards/${d.id}">${esc(d.t)}</a></span></td><td class="n c-m" data-more=" · ${d.when}">${plural(d.cards, W.card)}</td><td class="m c-m2">${d.when}</td><td class="act">${rowMenuBtn('dash', d.id, d.t)}</td></tr>`);
-    if (S.confirm?.kind === 'dash' && S.confirm.id === d.id) rows.push(confirmRow('dash', d, 5));
-  });
-  if (!ds.length && !rows.length) return h + `<div class="sheet" style="margin-top:18px"><div class="empty"><p>لا لوحات في هذا المجلد.</p><p>${admin() ? 'أنشئ لوحة هنا، أو انقل إليه لوحة من مجلد آخر من قائمة «…» بجانبها.' : 'لم يُشارك معك شيء هنا بعد.'}</p>${admin() ? `<button class="btn" data-act="new-dash" data-f="${fid}">${ic('plus')}لوحة جديدة</button>` : ''}</div></div>` + foot();
-  return h + `<div class="sheet" style="margin-top:18px"><table class="tbl"><thead><tr><th class="w-star"><span class="sr">المفضلة</span></th><th>اللوحة</th><th>البطاقات</th><th>آخر تعديل</th><th class="act"><span class="sr">إجراءات</span></th></tr></thead><tbody>${rows.join('')}</tbody></table></div><p class="status-line" role="status" id="rowStatus"></p>` + foot();
+  const n = S.state === 'empty' ? 0 : dashIn(fid).length;
+  let h = crumbs(parts) + `<div class="title-row"><div><h1>${esc(f.name)}</h1>${counted(`<p class="lede">${n ? plural(n, W.dash) : 'مجلد فارغ'} في ${esc(f.p.name)}.</p>`)}</div>${admin() ? `<div class="actions"><button class="btn" data-act="new-dash" data-f="${fid}">${ic('plus')}لوحة جديدة</button></div>` : ''}</div>`;
+  if (S.state === 'loading') return h + `<div class="fgroup solo">${skTiles(4, tileCols())}</div>` + foot();
+  if (S.state === 'error') return h + `<div style="margin-top:18px">${errBox('اللوحات')}</div>` + foot();
+  return h + group(f, false, '') + statusLine + foot();
+}
+// One folder: its heading (on the project page), the inline forms, its boards, and the delete confirmation under them.
+function group(f, withHead, q) {
+  let ds = S.state === 'empty' && !withHead ? [] : dashIn(f.id);
+  if (q) { ds = ds.filter((d) => d.t.includes(q)); if (!ds.length) return ''; }
+  let h = '';
+  if (withHead) {
+    h += S.rename?.kind === 'folder' && S.rename.id === f.id ? `<div class="fgroup-h">${ic('folder')}${renameForm('folder', f.id, f.name)}</div>` : `<div class="fgroup-h">${ic('folder')}<h2><a href="#/folders/${f.id}">${esc(f.name)}</a></h2><span class="n">${dashIn(f.id).length}</span>${rowMenuBtn('folder', f.id, f.name)}</div>`;
+    if (S.confirm?.kind === 'folder' && S.confirm.id === f.id) h += confirmStrip('folder', f);
+  }
+  if (S.newRow?.kind === 'dash' && S.newRow.f === f.id) h += newDashStrip(f.id);
+  const cols = tileCols(), busy = withHead && (S.rename?.kind === 'folder' && S.rename.id === f.id || S.confirm?.kind === 'folder' && S.confirm.id === f.id) || S.newRow?.kind === 'dash' && S.newRow.f === f.id || S.confirm?.kind === 'dash' && ds.some((d) => d.id === S.confirm.id);
+  // a folder spans its board count; one being edited or confirmed takes the whole row
+  const span = !withHead || busy ? cols : Math.min(cols, ds.length || 2);
+  if (!ds.length) h += `<div class="sheet"><div class="empty"><p>لا لوحات في هذا المجلد.</p><p>${admin() ? 'أنشئ لوحة هنا، أو انقل إليه لوحة من قائمة «…» على بلاطتها.' : 'لم يُشارك معك شيء هنا بعد.'}</p>${admin() && !S.newRow ? `<button class="btn" data-act="new-dash" data-f="${f.id}">${ic('plus')}لوحة جديدة</button>` : ''}</div></div>`;
+  else h += seamGrid('tiles', ds.map((d) => tile(d)), withHead ? span : cols);
+  const doomed = S.confirm?.kind === 'dash' && ds.find((d) => d.id === S.confirm.id);
+  if (doomed) h += confirmStrip('dash', doomed);
+  return `<section class="fgroup${withHead ? '' : ' solo'}" style="--span:${span}" aria-label="${esc(f.name)}">${h}</section>`;
+}
+const newFolderStrip = (pid) => `<form class="inline-new strip" data-form="new-folder" data-p="${pid}">${ic('folder')}<input class="field" id="newName" placeholder="اسم المجلد" aria-label="اسم المجلد الجديد" aria-describedby="newHint" maxlength="80" autocomplete="off" style="width:260px"><button class="btn primary">إنشاء</button><button class="btn" type="button" data-act="cancel-new">إلغاء</button><span class="field-hint" id="newHint">يظهر لمن يملك صلاحية المشروع كله. الصلاحية لكل مجلد من الإعدادات ← الصلاحيات.</span></form>`;
+const newDashStrip = (fid) => `<form class="inline-new strip" data-form="new-dash" data-f="${fid}">${ic('dash')}<input class="field" id="newName" placeholder="اسم اللوحة" aria-label="اسم اللوحة الجديدة" aria-describedby="newHint" maxlength="80" autocomplete="off" style="width:260px"><button class="btn primary">إنشاء وفتحها</button><button class="btn" type="button" data-act="cancel-new">إلغاء</button><span class="field-hint" id="newHint">تُفتح فارغة، وتضيف إليها البطاقات من «تعديل».</span></form>`;
+const renameForm = (kind, id, name) => `<form class="rename-in" data-form="rename" data-kind="${kind}" data-id="${id}"><input class="field" id="renameIn" value="${esc(name)}" aria-label="الاسم الجديد" aria-describedby="renameHint" maxlength="80" autocomplete="off"><button class="btn primary">حفظ</button><button class="btn" type="button" data-act="cancel-rename">إلغاء</button><span class="field-hint" id="renameHint">Enter للحفظ، Esc للإلغاء. الرابط لا يتغير.</span></form>`;
+function confirmStrip(kind, obj) {
+  let inner;
+  if (kind === 'folder') {
+    const n = dashIn(obj.id).length;
+    inner = n ? `<p>لا يُحذف «${esc(obj.name)}» وفيه ${plural(n, W.dash)}.<small>انقل لوحاته إلى مجلد آخر أولاً، فلا تضيع لوحة بحذف مجلد.</small></p><button class="btn" data-act="cancel-confirm">حسناً</button>` : `<p>حذف المجلد «${esc(obj.name)}»؟<small>المجلد فارغ، وتُحذف معه صلاحياته.</small></p><button class="btn danger" data-act="do-delete" data-kind="folder" data-id="${obj.id}">حذف المجلد</button><button class="btn" data-act="cancel-confirm">إلغاء</button>`;
+  } else inner = `<p>حذف «${esc(obj.t)}» و${cardsWord(obj.cards)} نهائياً؟<small>لا يمكن التراجع. الروابط العامة والتقارير المجدولة لهذه اللوحة تتوقف معها.</small></p><button class="btn danger" data-act="do-delete" data-kind="dash" data-id="${obj.id}">حذف اللوحة</button><button class="btn" data-act="cancel-confirm">إلغاء</button>`;
+  return `<div class="confirm-strip" role="group" aria-label="تأكيد الحذف"><div class="confirm-in">${inner}</div></div>`;
 }
 const renderMissing = () => `<h1>لم نجد هذه الصفحة</h1><p class="lede">ربما نُقلت أو حُذفت، أو ليست لك صلاحية عليها.</p><p style="margin-top:14px"><a class="btn" href="#/">العودة إلى الرئيسية</a></p>`;
 
@@ -759,7 +887,7 @@ function renderDash(id, q) {
   const parts = one ? [[f.name, `/folders/${f.id}`]] : [[f.p.name, `/projects/${f.p.id}`], [f.name, `/folders/${f.id}`]];
   const k = days / 30;
   const fav = S.fav.has(id);
-  let h = crumbs('dashboards', parts) + `<div class="title-row"><div class="h1-row"><h1>${esc(d.t)}</h1><button class="ib sm fav" data-act="fav" data-id="${id}" aria-pressed="${fav}" aria-label="${fav ? 'إزالة من المفضلة' : 'إضافة إلى المفضلة'}" title="${fav ? 'في المفضلة' : 'إضافة إلى المفضلة'}">${ic('star')}</button>${admin() && id === 11 ? `<button class="tag" data-act="more" aria-label="رابطان عامان لهذه اللوحة، إدارتهما">${ic('globe')}رابطان عامان</button>` : ''}<span class="tag">بيانات تجريبية</span></div>`;
+  let h = crumbs(parts, true) + `<div class="title-row"><div class="h1-row"><h1>${esc(d.t)}</h1><button class="ib sm fav" data-act="fav" data-id="${id}" aria-pressed="${fav}" aria-label="${fav ? 'إزالة من المفضلة' : 'إضافة إلى المفضلة'}" title="${fav ? 'في المفضلة' : 'إضافة إلى المفضلة'}">${ic('star')}</button>${admin() && id === 11 ? `<button class="tag" data-act="more" aria-label="رابطان عامان لهذه اللوحة، إدارتهما">${ic('globe')}رابطان عامان</button>` : ''}<span class="tag">بيانات تجريبية</span></div>`;
   h += `<div class="actions" role="group" aria-label="إجراءات اللوحة"><button class="btn" data-act="copy">${ic('link')}<span class="lbl-d" id="copyLbl">نسخ الرابط مع الفلاتر</span></button><button class="btn" aria-haspopup="dialog">${ic('down')}<span class="lbl-d">تصدير</span>${ic('chev')}</button>${admin() ? `<a class="btn edit" href="#/dashboards/${id}/edit">${ic('edit')}تعديل</a>` : ''}<button class="ib" aria-label="تحديث كل البطاقات" title="تحديث كل البطاقات">${ic('refresh')}</button>${admin() ? `<button class="ib" id="moreBtn" data-act="more" aria-haspopup="menu" aria-expanded="false" aria-label="إجراءات أخرى للوحة">${ic('more')}</button>` : ''}</div></div>`;
   const pName = PRESETS.find((p) => p[0] === S.period)[1];
   h += `<div class="filters" role="toolbar" aria-label="الفلاتر"><button class="chip" id="perChip" data-act="period" aria-haspopup="dialog" aria-expanded="false" aria-controls="perPop"><span><span class="f-l">الفترة</span> ${pName} <span class="f-d ltr">${a.getTime() === b.getTime() ? iso(a) : `${iso(a)} – ${iso(b)}`}</span></span>${ic('chev')}</button><button class="chip city"><span><span class="f-l">المدينة</span> كل المدن</span>${ic('chev')}</button><span class="fresh">${ic('clock')}آخر تحديث قبل 3 دقائق</span>
@@ -774,27 +902,33 @@ function renderDash(id, q) {
   h += `<div class="cell bars"><div class="c-head"><h2>الطلبات حسب المدينة</h2></div><div class="bar-list">${cities.map(([c, v]) => `<div class="bar"><span>${c}</span><span class="bar-track"><span class="bar-fill" style="width:${v * 1.9}%"></span><span class="bar-val">${fmt(8412 * k * v / 100)}</span></span></div>`).join('')}</div></div></div>`;
   return h + `<p class="status-line" role="status" id="rowStatus"></p>` + foot();
 }
-function renderEdit(id) { const d = dashById(id); return crumbs('dashboards', [[d ? d.t : 'لوحة', `/dashboards/${id}`]]) + `<h1 style="margin-top:8px">تعديل اللوحة</h1><p class="lede">الفلاتر والتبويبات ومكان البطاقات وحجمها، في وضع التعديل على اللوحة نفسها (المرحلة الثالثة، arrange-comp.html). هذا الرابط يحل محل <span class="mono ltr">/admin/dashboards/${id}</span>.</p>` + foot(); }
+function renderEdit(id) { const d = dashById(id); return crumbs([[d ? d.t : 'لوحة', `/dashboards/${id}`]], true) + `<h1 style="margin-top:8px">تعديل اللوحة</h1><p class="lede">الفلاتر والتبويبات ومكان البطاقات وحجمها، في وضع التعديل على اللوحة نفسها (المرحلة الثالثة، arrange-comp.html). هذا الرابط يحل محل <span class="mono ltr">/admin/dashboards/${id}</span>.</p>` + foot(); }
 
-/* ---------- data ---------- */
+/* ---------- data: databases, then a database's tables, then the table (a work page) ---------- */
 function renderData(db, table) {
   const dbs = browseDbs();
   if (!db) {
-    let h = crumbs('data', [['البيانات']]) + `<h1 style="margin-top:8px">البيانات</h1><p class="lede">اختر قاعدة لتتصفح جداولها وتبحث عن سجل. ترى القواعد التي تملك فيها صلاحية تصفح الجداول.</p>`;
-    if (S.state === 'loading') return h + `<div style="margin-top:18px">${skRows(4)}</div>`;
-    if (S.state === 'error') return h + `<div style="margin-top:18px">${errBox('القواعد')}</div>`;
-    return h + `<div class="sheet" style="margin-top:18px">${dbs.map((p) => `<a class="lrow" href="#/data/${p.id}"><span class="mark" aria-hidden="true">${p.mark}</span><span class="who"><b>${esc(p.name)}</b><small><span class="mono ltr">${p.engine}</span></small></span><span class="kind">${plural(tablesOf(p.id).length, W.table)}</span>${ic('chevS')}</a>`).join('')}</div>` + foot();
+    const h = `<div class="title-row"><div><h1>البيانات</h1>${counted(`<p class="lede">${plural(dbs.length, W.db)} تملك فيها صلاحية تصفح الجداول.</p>`)}</div></div>`;
+    if (S.state === 'loading') return h + skPanels(4) + foot();
+    if (S.state === 'error') return h + `<div style="margin-top:18px">${errBox('القواعد')}</div>` + foot();
+    return h + seamGrid('panels', dbs.map((p) => {
+      const ts = tablesOf(p.id), big = [...ts].sort((a, b) => b[1] - a[1]).slice(0, 3);
+      return `<div class="panel"><div class="panel-h"><span class="mark lg" aria-hidden="true">${p.mark}</span><span class="pw"><a class="stretch" href="#/data/${p.id}">${esc(p.name)}</a><small><span class="mono ltr">${p.engine}</span> · ${plural(ts.length, W.table)}</small></span></div><p class="peek"><span>الأكبر</span>${big.map(([t]) => `<span class="mono ltr">${t}</span>`).join('')}</p></div>`;
+    }), panelCols()) + foot();
   }
   const p = dbs.find((x) => x.id === db);
   if (!p) return renderMissing();
-  const parts = dbs.length > 1 ? [['البيانات', '/data'], [p.name, table ? `/data/${db}` : null]] : [['البيانات', table ? `/data/${db}` : null]];
-  if (table) parts.push([table]);
-  let h = crumbs('data', parts);
-  if (table) return h + `<h1 style="margin-top:8px"><span class="mono ltr" style="font-size:20px">${esc(table)}</span></h1><div class="sheet" style="margin-top:18px"><div class="empty"><p>الجدول والسجل يصممهما مسار لاحق.</p><p>هنا يبدأ مستعرض البيانات: فلاتر بأكثر من شرط، والسجل في لوحة جانبية، والأعمدة المرتبطة روابط (المعتمد في مراجعة التجربة).</p></div></div>` + foot();
-  h += `<h1 style="margin-top:8px">${esc(p.name)}</h1><p class="lede">${plural(tablesOf(db).length, W.table)} في <span class="mono ltr">${p.engine}</span>.${dbs.length === 1 ? ' قاعدة واحدة، فلا خطوة لاختيارها.' : ''}</p>`;
-  if (S.state === 'loading') return h + `<div style="margin-top:18px">${skRows(5)}</div>`;
-  if (S.state === 'error') return h + `<div style="margin-top:18px">${errBox('الجداول')}</div>`;
-  return h + `<div class="sheet" style="margin-top:18px"><table class="tbl"><thead><tr><th>الجدول</th><th>الصفوف تقريباً</th></tr></thead><tbody>${tablesOf(db).map(([t, n]) => `<tr class="r nostar"><td class="c-n"><span class="nmcell">${ic('table')}<a class="mono ltr" style="font-size:13px" href="#/data/${db}/${t}">${t}</a></span></td><td class="n c-m" data-more=" صف"><span class="num">${fmt(n)}</span></td></tr>`).join('')}</tbody></table></div>` + foot();
+  if (table) {
+    const parts = dbs.length > 1 ? [['البيانات', '/data'], [p.name, `/data/${db}`], [table]] : [['البيانات', `/data/${db}`], [table]];
+    return crumbs(parts, true) + `<h1 style="margin-top:8px"><span class="mono ltr" style="font-size:20px">${esc(table)}</span></h1><div class="sheet" style="margin-top:18px"><div class="empty"><p>الجدول والسجل يصممهما مسار لاحق.</p><p>هنا يبدأ مستعرض البيانات: فلاتر بأكثر من شرط، والسجل في لوحة جانبية، والأعمدة المرتبطة روابط (المعتمد في مراجعة التجربة). جداول القاعدة في العمود بجانبه.</p></div></div>` + foot();
+  }
+  const ts = sortT(tablesOf(db)), q = qOf().trim(), shown = ts.filter(([t]) => !q || t.includes(q));
+  let h = (dbs.length > 1 ? crumbs([['البيانات', '/data'], [p.name]]) : '') + `<div class="title-row"><div class="h1-row"><span class="mark lg" aria-hidden="true">${p.mark}</span><div><h1>${esc(p.name)}</h1>${counted(`<p class="lede">${plural(ts.length, W.table)} · <span class="mono ltr">${p.engine}</span></p>`)}</div></div><div class="actions">${qField('تصفية الجداول')}</div></div>`;
+  if (S.state === 'loading') return h + `<div style="margin-top:18px">${seamGrid('tiles', Array.from({ length: 8 }, () => '<div class="tcell"><span class="sk" style="width:60%"></span></div>'), tileCols())}</div>` + foot();
+  if (S.state === 'error') return h + `<div style="margin-top:18px">${errBox('الجداول')}</div>` + foot();
+  if (!shown.length) return h + noMatch('جدول') + foot();
+  const top = Math.log10(Math.max(...ts.map(([, n]) => n)) + 1);
+  return h + `<div style="margin-top:18px">${seamGrid('tiles', shown.map(([t, n]) => `<a class="tcell" href="#/data/${db}/${t}"><b class="mono ltr">${t}</b><small><span class="num">${fmt(n)}</span> صف تقريباً</small><span class="size" aria-hidden="true"><i style="width:${Math.max(3, Math.round((Math.log10(n + 1) / top) * 100))}%"></i></span></a>`), tileCols())}</div>` + foot();
 }
 
 /* ---------- settings ---------- */
@@ -811,33 +945,34 @@ const WHERE = {
 function renderSettings(page) {
   if (page === 'general') {
     const ch = S.shape !== S.savedShape;
-    return crumbs('settings', [['الإعدادات'], ['عام']]) + `<h1 style="margin-top:8px">عام</h1><p class="lede">ما يخص المؤسسة كلها. ما يخصك أنت (المظهر واللغة) في قائمة حسابك.</p>
+    return crumbs([['الإعدادات'], ['عام']], true) + `<h1 style="margin-top:8px">عام</h1><p class="lede">ما يخص المؤسسة كلها. ما يخصك أنت (المظهر واللغة) في قائمة حسابك.</p>
     <section class="set-sec" style="margin-top:8px"><h2 id="shapeH">شكل البطاقات</h2><p>ينطبق على كل اللوحات معاً، فلا تختلف لوحة عن أخرى. لا تتغير البيانات ولا ترتيب البطاقات.</p>
     <div class="shape-pick" role="radiogroup" aria-labelledby="shapeH">${[['seamed', 'متلاصقة', 'خلايا يفصلها خط رفيع. أكثف، وهي الافتراضي.'], ['spaced', 'منفصلة', 'لكل بطاقة إطارها، وبينها فراغ صغير.']].map(([k, l, s]) => `<button class="shape" role="radio" aria-checked="${S.shape === k}" data-act="shape" data-k="${k}"><span class="mini ${k === 'spaced' ? 'spaced' : ''}" aria-hidden="true"><i></i><i></i><i></i><i></i><i class="w3"></i><i class="h2"></i></span><b>${l}</b><small>${s}</small></button>`).join('')}</div>
     <div class="save-row"><button class="btn ${ch ? 'primary' : ''}" data-act="save-shape" ${ch ? '' : 'disabled'}>حفظ</button><span role="status" id="shapeNote">${ch ? 'تغيير غير محفوظ' : S.savedNote || 'لا تغييرات'}</span></div></section>` + foot();
   }
   const w = WHERE[page];
   if (!w) return renderMissing();
-  return crumbs('settings', [['الإعدادات'], [w[0]]]) + `<h1 style="margin-top:8px">${w[0]}</h1><p class="lede">${w[1]}</p><dl class="where"><dt>الرابط</dt><dd><span class="mono ltr">${w[2]}</span></dd><dt>يحل محل</dt><dd>${w[3] === 'جديد' ? 'لا شيء، صفحة جديدة' : `<span class="mono ltr">${w[3]}</span> (يُحوَّل تلقائياً)`}</dd><dt>تصميمها</dt><dd>${w[4].endsWith('.html') ? `<a class="link" href="${w[4]}">${w[4]}</a>` : w[4]}</dd></dl>` + foot();
+  return crumbs([['الإعدادات'], [w[0]]], true) + `<h1 style="margin-top:8px">${w[0]}</h1><p class="lede">${w[1]}</p><dl class="where"><dt>الرابط</dt><dd><span class="mono ltr">${w[2]}</span></dd><dt>يحل محل</dt><dd>${w[3] === 'جديد' ? 'لا شيء، صفحة جديدة' : `<span class="mono ltr">${w[3]}</span> (يُحوَّل تلقائياً)`}</dd><dt>تصميمها</dt><dd>${w[4].endsWith('.html') ? `<a class="link" href="${w[4]}">${w[4]}</a>` : w[4]}</dd></dl>` + foot();
 }
 
 /* ---------- render ---------- */
 function render() {
   const { path, q } = current();
+  S.path = path;
   const sec = section(path);
-  let m, ctx = {}, html = '', colSec = sec, title = 'مِجهَر';
+  let m, ctx = {}, html = '', colSec = null;
   if (sec === 'settings' && !admin()) { history.replaceState(null, '', '#/'); note = `${path} → / (للمسؤول وحده)`; return render(); }
   if (sec === 'data' && !browseDbs().length) { history.replaceState(null, '', '#/'); note = `${path} → / (بلا صلاحية تصفح)`; return render(); }
   if (path === '/data' && browseDbs().length === 1) { const to = `/data/${browseDbs()[0].id}`; note = `/data → ${to} (قاعدة واحدة)`; history.replaceState(null, '', '#' + to); return render(); }
   if (path === '/settings') { history.replaceState(null, '', '#/settings/general'); return render(); }
-  if (path === '/') { html = renderHome(); colSec = phone() ? 'dashboards' : null; }
-  else if (path === '/dashboards') { html = renderAll(); }
-  else if ((m = path.match(/^\/projects\/(\d+)$/))) { ctx.project = +m[1]; html = renderProject(+m[1]); }
-  else if ((m = path.match(/^\/folders\/(\d+)$/))) { ctx.folder = +m[1]; html = renderFolder(+m[1]); }
-  else if ((m = path.match(/^\/dashboards\/(\d+)\/edit$/))) { ctx.dash = +m[1]; html = renderEdit(+m[1]); }
-  else if ((m = path.match(/^\/dashboards\/(\d+)$/))) { ctx.dash = +m[1]; html = renderDash(+m[1], q); }
-  else if ((m = path.match(/^\/data(?:\/(\d+))?(?:\/(\w+))?$/))) { ctx.db = m[1] ? +m[1] : null; ctx.table = m[2]; html = renderData(ctx.db, ctx.table); }
-  else if ((m = path.match(/^\/settings\/([\w-]+)(?:\/\d+)?$/))) { ctx.page = m[1]; html = renderSettings(m[1]); }
+  if (path === '/') html = renderHome();
+  else if (path === '/dashboards') html = renderProjects();
+  else if ((m = path.match(/^\/projects\/(\d+)$/))) { ctx.project = +m[1]; html = renderProjectMap(+m[1]); }
+  else if ((m = path.match(/^\/folders\/(\d+)$/))) { ctx.folder = +m[1]; html = renderFolderMap(+m[1]); }
+  else if ((m = path.match(/^\/dashboards\/(\d+)\/edit$/))) { ctx.dash = +m[1]; colSec = 'dashboards'; html = renderEdit(+m[1]); }
+  else if ((m = path.match(/^\/dashboards\/(\d+)$/))) { ctx.dash = +m[1]; colSec = 'dashboards'; html = renderDash(+m[1], q); }
+  else if ((m = path.match(/^\/data(?:\/(\d+))?(?:\/(\w+))?$/))) { ctx.db = m[1] ? +m[1] : null; ctx.table = m[2]; colSec = ctx.table ? 'data' : null; html = renderData(ctx.db, ctx.table); }
+  else if ((m = path.match(/^\/settings\/([\w-]+)(?:\/\d+)?$/))) { ctx.page = m[1]; colSec = 'settings'; html = renderSettings(m[1]); }
   else html = renderMissing();
   renderRail(sec);
   const colState = S.state === 'loading' || S.state === 'error' ? S.state : 'data';
@@ -850,7 +985,7 @@ function render() {
   $('rRoute').textContent = (note ? note + '  ·  ' : '') + path + (q.toString() ? '?' + q : '');
   note = '';
   renderNewMenu(ctx);
-  const tq = $('treeQ'); if (tq && S.filterFocus) { tq.focus(); tq.setSelectionRange(tq.value.length, tq.value.length); }
+  const fq = S.focusQ && $(S.focusQ); if (fq) { fq.focus(); fq.setSelectionRange(fq.value.length, fq.value.length); }
   const ni = $('newName') || $('renameIn'); if (ni) ni.focus();
   S.ctx = ctx;
 }
@@ -893,7 +1028,7 @@ function rowMenu(btn) {
   const kind = btn.dataset.kind, id = +btn.dataset.id;
   if (kind === 'folder') {
     const f = folderById(id), n = dashIn(id).length;
-    floatMenu(btn, `<div class="menu-h">${esc(f.name)}</div><button class="mi" role="menuitem" data-act="rename" data-kind="folder" data-id="${id}">${ic('edit')}إعادة تسمية</button><button class="mi danger" role="menuitem" data-act="confirm" data-kind="folder" data-id="${id}">${ic('trash')}حذف المجلد${n ? `<small style="margin-inline-start:auto">فيه ${n}</small>` : ''}</button>`);
+    floatMenu(btn, `<div class="menu-h">${esc(f.name)}</div><button class="mi" role="menuitem" data-act="new-dash" data-f="${id}">${ic('plus')}لوحة جديدة هنا</button><button class="mi" role="menuitem" data-act="rename" data-kind="folder" data-id="${id}">${ic('edit')}إعادة تسمية</button><button class="mi danger" role="menuitem" data-act="confirm" data-kind="folder" data-id="${id}">${ic('trash')}حذف المجلد${n ? `<small style="margin-inline-start:auto">فيه ${n}</small>` : ''}</button>`);
   } else {
     const d = dashById(id);
     floatMenu(btn, `<div class="menu-h">${esc(d.t)}</div><button class="mi" role="menuitem" data-act="rename" data-kind="dash" data-id="${id}">${ic('edit')}إعادة تسمية</button><button class="mi" role="menuitem" data-act="move" data-id="${id}">${ic('move')}نقل إلى مجلد…</button><hr><button class="mi danger" role="menuitem" data-act="confirm" data-kind="dash" data-id="${id}">${ic('trash')}حذف اللوحة</button>`);
@@ -950,7 +1085,6 @@ document.addEventListener('click', (e) => {
   if (t.id === 'menuBtn') { S.drawer = !S.drawer; app.classList.toggle('drawer-open', S.drawer); $('scrim').classList.toggle('on', S.drawer); t.setAttribute('aria-expanded', S.drawer); if (S.drawer) ($('rail').querySelector('[aria-current="page"]') || $('rail').querySelector('a')).focus(); return; }
   if (t.id === 'drawerX') { S.drawer = false; app.classList.remove('drawer-open'); $('scrim').classList.remove('on'); $('menuBtn').setAttribute('aria-expanded', 'false'); $('menuBtn').focus(); return; }
   if (t.dataset.themePick) { const v = t.dataset.themePick; document.querySelectorAll('[data-theme-pick]').forEach((b) => b.setAttribute('aria-checked', b === t)); setTheme(v === 'auto' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : v, v); return; }
-  if (t.matches('.rail a') && t.getAttribute('aria-current') === 'page' && section(current().path) !== 'home' && !phone()) { e.preventDefault(); S.colHidden = !S.colHidden; render(); return; }
   if (t.matches('a[href^="#"]') && !t.dataset.act) { if (S.drawer || openMenu) { e.preventDefault(); go(t.getAttribute('href').slice(1)); } return; }
   const a = t.dataset.act, id = +t.dataset.id;
   switch (a) {
@@ -963,7 +1097,8 @@ document.addEventListener('click', (e) => {
     case 'more': if (openBtn === t && $('floatMenu')) closeAll(); else moreMenu($('moreBtn') || t); break;
     case 'rename': closeAll(); S.rename = { kind: t.dataset.kind, id }; S.confirm = null; render(); $('renameIn')?.select(); break;
     case 'cancel-rename': { const r = S.rename; S.rename = null; render(); focusRowMenu(r); break; }
-    case 'confirm': closeAll(); S.confirm = { kind: t.dataset.kind, id }; S.rename = null; render(); $('main').querySelector('tr.confirm .btn')?.focus(); break;
+    case 'confirm': closeAll(); S.confirm = { kind: t.dataset.kind, id }; S.rename = null; render(); $('main').querySelector('.confirm-strip .btn')?.focus(); break;
+    case 'clear-q': S.q[S.path] = ''; render(); $('pageQ')?.focus(); break;
     case 'cancel-confirm': { const c = S.confirm; S.confirm = null; render(); focusRowMenu(c); break; }
     case 'confirm-dash-page': { closeAll(); const d = dashById(id); S.confirm = { kind: 'dash', id }; go(`/folders/${d.folder}`); break; }
     case 'do-delete': { const kind = t.dataset.kind; if (kind === 'dash') { const d = dashById(id); S.deleted.add(id); S.fav.delete(id); S.confirm = null; render(); toast(`حُذفت «${d.t}»`); } else { const f = folderById(id); P.forEach((p) => { p.folders = p.folders.filter((x) => x.id !== id); }); if (S.newFolders[f.p.id]) S.newFolders[f.p.id] = S.newFolders[f.p.id].filter((x) => x.id !== id); S.confirm = null; render(); toast(`حُذف المجلد «${f.name}»`); } break; }
@@ -997,7 +1132,11 @@ document.addEventListener('submit', (e) => {
     S.rename = null; render(); focusRowMenu({ id }); const st = $('rowStatus'); if (st) st.textContent = `صار اسمها «${v}».`;
   }
 });
-document.addEventListener('input', (e) => { if (e.target.id === 'treeQ') { S.filter = e.target.value; S.filterFocus = true; render(); S.filterFocus = false; } });
+document.addEventListener('input', (e) => {
+  const id = e.target.id;
+  if (id === 'treeQ') S.filter = e.target.value; else if (id === 'colQ') S.colQ = e.target.value; else if (id === 'pageQ') S.q[S.path] = e.target.value; else return;
+  S.focusQ = id; render(); S.focusQ = null;
+});
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     if (S.rename) { const r = S.rename; S.rename = null; render(); focusRowMenu(r); return; }
@@ -1014,7 +1153,7 @@ document.addEventListener('keydown', (e) => {
 });
 $('scrim').addEventListener('click', () => { if (S.drawer) $('drawerX').click(); else closeAll(); });
 addEventListener('hashchange', () => { S.newRow = S.newRow && current().path.match(/folders|projects|dashboards$/) ? S.newRow : null; render(); $('main').scrollTop = 0; scrollTo(0, 0); });
-let rw = innerWidth; addEventListener('resize', () => { if ((rw <= 760) !== (innerWidth <= 760) || (rw <= 1240) !== (innerWidth <= 1240)) render(); rw = innerWidth; });
+let rw = innerWidth; addEventListener('resize', () => { if ([760, 1060, 1240].some((b) => (rw <= b) !== (innerWidth <= b))) render(); rw = innerWidth; });
 
 /* ---------- review controls ---------- */
 function setTheme(v, pick) { document.documentElement.dataset.theme = v; $('rTheme').value = v; const k = pick || v; document.querySelectorAll('[data-theme-pick]').forEach((b) => b.setAttribute('aria-checked', b.dataset.themePick === k)); }
