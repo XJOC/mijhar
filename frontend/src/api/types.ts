@@ -261,8 +261,11 @@ export interface Widget {
   visual_config: VisualConfig;
   /** Admins only, like `sql_query`: the query behind a clicked mark, or null when the card has none. */
   rows_sql?: string | null;
-  /** True when a click on a mark can open rows: the card has a rows source and `click` is not "off". Viewers get it too. */
-  rows: boolean;
+  /**
+   * True when a click on a mark can open rows: the card has a rows source and `click` is not "off".
+   * Viewers get it too. The server always sends it; it is optional here only so older fixtures still type-check.
+   */
+  rows?: boolean;
   position: number;
   width: number;
   /** 1 to 3 rows of the board's fixed row height. */
