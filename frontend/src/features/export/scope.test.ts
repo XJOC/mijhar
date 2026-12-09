@@ -6,7 +6,7 @@ import { countScope, exportScope } from './scope';
 function widget(id: number, tabId: number | null, type: Widget['chart_type'] = 'bar', position = id): Widget {
   return {
     id, dashboard_id: 1, tab_id: tabId, title: `w${String(id)}`, chart_type: type, body: null,
-    visual_config: { x: null, y: [], money: [] }, position, width: 1, height: 1, project_id: 1,
+    visual_config: { x: null, y: [], money: [] }, position, width: 1, height: 1, col: null, row: null, project_id: 1,
   };
 }
 const tabs = [{ id: 10, name: 'A', position: 0 }, { id: 11, name: 'B', position: 1 }];

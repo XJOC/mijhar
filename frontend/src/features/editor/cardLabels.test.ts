@@ -16,6 +16,8 @@ function card(kind: Widget['chart_type'], extra: Partial<Widget> = {}): Widget {
     position: 0,
     width: 2,
     height: 1,
+    col: null,
+    row: null,
     project_id: 1,
     ...extra,
   };

@@ -22,6 +22,8 @@ function card(id: number, tabId: number | null, kind: Widget['chart_type'] = 'ta
     position: id,
     width: kind === 'heading' ? 4 : 2,
     height: 1,
+    col: null,
+    row: null,
     project_id: 1,
   };
 }

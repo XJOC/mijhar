@@ -4,7 +4,7 @@ import type { Widget } from '../../../api/types';
 import { exposure, exposureLines } from './exposure';
 
 function card(id: number, chart: Widget['chart_type'], project: number, tab: number | null = null): Widget {
-  return { id, dashboard_id: 3, tab_id: tab, title: `card ${String(id)}`, chart_type: chart, body: null, visual_config: { x: null, y: [], money: [] }, position: id, width: 1, height: 1, project_id: project };
+  return { id, dashboard_id: 3, tab_id: tab, title: `card ${String(id)}`, chart_type: chart, body: null, visual_config: { x: null, y: [], money: [] }, position: id, width: 1, height: 1, col: null, row: null, project_id: project };
 }
 
 const databases = [

@@ -19,7 +19,7 @@ const result: QueryResult = { columns: ['city', 'orders'], rows: [['الرياض
 type QueryCard = PublicWidget & { chart_type: 'table' | 'kpi' };
 
 function card(type: QueryCard['chart_type']): QueryCard {
-  return { id: 5, tab_id: null, title: 'الطلبات', chart_type: type, body: null, visual_config: { x: null, y: ['orders'], money: [] }, position: 0, width: 2, height: 2 };
+  return { id: 5, tab_id: null, title: 'الطلبات', chart_type: type, body: null, visual_config: { x: null, y: ['orders'], money: [] }, position: 0, width: 2, height: 2, col: null, row: null };
 }
 
 function render(widget: QueryCard, settle: (client: QueryClient) => void = (client) => client.setQueryData(publicRunKey(TOKEN, widget.id), result)): string {

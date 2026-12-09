@@ -27,6 +27,8 @@ function saved(kind: 'text' | 'heading', tabId: number | null): Widget {
     position: 5,
     width: kind === 'text' ? 3 : 4,
     height: kind === 'text' ? 1 : 1,
+    col: null,
+    row: null,
     project_id: 1,
   };
 }
