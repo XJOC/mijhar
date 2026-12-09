@@ -150,6 +150,72 @@ mod tests {
         }
     }
 
+    const FORMULA_STARTS: [char; 6] = ['=', '+', '-', '@', '\t', '\r'];
+
+    #[test]
+    fn formula_after_a_semicolon_is_guarded() {
+        // Excel splits on `;` when that is the machine's list separator, and
+        // the text after it starts a new cell. A `;` alone does not force
+        // quoting; a CR in the cell does.
+        for c in FORMULA_STARTS {
+            let raw = format!("a;{c}x");
+            let field = format!("a;'{c}x");
+            let want = if c == '\r' {
+                format!("\"{field}\"")
+            } else {
+                field
+            };
+            assert_eq!(
+                body(&one_row(&[Cell::Text(&raw)])),
+                format!("{want}\r\n"),
+                "after ; then {c:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn formula_after_a_line_break_is_guarded() {
+        for brk in ['\n', '\r'] {
+            for c in FORMULA_STARTS {
+                let raw = format!("a{brk}{c}x");
+                let got = body(&one_row(&[Cell::Text(&raw)]));
+                assert_eq!(got, format!("\"a{brk}'{c}x\"\r\n"), "{brk:?} then {c:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn separators_before_ordinary_text_or_at_the_end_are_unchanged() {
+        let output = one_row(&[
+            Cell::Text("a;b"),
+            Cell::Text("a;"),
+            Cell::Text("a;;b"),
+            Cell::Text("a;1=1"),
+        ]);
+        assert_eq!(body(&output), "a;b,a;,a;;b,a;1=1\r\n");
+        let output = one_row(&[Cell::Text("a\nb"), Cell::Text("a\n")]);
+        assert_eq!(body(&output), "\"a\nb\",\"a\n\"\r\n");
+    }
+
+    #[test]
+    fn only_the_character_after_each_break_is_guarded() {
+        let output = one_row(&[Cell::Text("a;;=1\n\n+2\r\n@3")]);
+        assert_eq!(body(&output), "\"a;;'=1\n\n'+2\r\n'@3\"\r\n");
+    }
+
+    #[test]
+    fn separators_in_numbers_and_dates_are_left_alone() {
+        let output = one_row(&[Cell::Decimal("-1.5"), Cell::Date("2026-01-02")]);
+        assert_eq!(body(&output), "-1.5,2026-01-02\r\n");
+    }
+
+    #[test]
+    fn column_names_guard_formulas_after_separators() {
+        let w = CsvWriter::new(ROOMY, ["a;=x", "b\n@y"]).unwrap();
+        let out = text(&w.finish());
+        assert_eq!(out, "\u{feff}a;'=x,\"b\n'@y\"\r\n");
+    }
+
     #[test]
     fn negative_numbers_are_left_alone() {
         let output = one_row(&[
