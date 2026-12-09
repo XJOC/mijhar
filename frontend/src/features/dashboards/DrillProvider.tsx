@@ -1,12 +1,14 @@
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
 
 import type { DashboardFilter, FilterValues } from '../../api/types';
-import { t } from '../../i18n';
-import { fill, isChosen, valuesAfterClick } from './drill';
-import { DrillContext, NoteContext, type DrillApi, type DrillNoteState, type NoteApi, type PickRequest } from './drillContext';
+import { actionsOf, type DrillAction } from './drill';
+import { DrillContext, NoteContext, type DrillApi, type PickRequest } from './drillContext';
 import { MarkMenu } from './MarkMenu';
+import { useFilterNote } from './useFilterNote';
+import { useShowRows } from './useShowRows';
 
 interface DrillProviderProps {
+  dashboardId: number;
   filters: readonly DashboardFilter[];
   /** The values in the address. */
   applied: FilterValues;
@@ -15,55 +17,34 @@ interface DrillProviderProps {
   children: ReactNode;
 }
 
-function holds(applied: FilterValues, note: DrillNoteState): boolean {
-  const list = applied[note.filter.name] ?? [];
-  return list.length === 1 && list[0] === note.value;
-}
-
 /**
- * Makes the dashboard's filters the target of the cards' marks. A mouse click
- * runs at once; a touch opens a one-item menu. The same value twice clears
- * the filter. Nothing here runs a query: the filter changes and the cards that
- * use it run as for any filter change.
+ * Makes the dashboard's filters and the cards' rows the target of the marks. A
+ * mouse click runs its one action at once; two actions, or a touch, open a
+ * menu. The same value twice clears the filter. Nothing here runs a query:
+ * the filter changes and the cards that use it run as for any filter change,
+ * and the rows page asks for its own rows when it opens.
  */
-export function DrillProvider({ filters, applied, onChange, children }: DrillProviderProps) {
-  const [note, setNote] = useState<DrillNoteState | null>(null);
+export function DrillProvider({ dashboardId, filters, applied, onChange, children }: DrillProviderProps) {
   const [menu, setMenu] = useState<PickRequest | null>(null);
-  const [announcement, setAnnouncement] = useState('');
-
+  const { filterBy, noteApi } = useFilterNote(applied, onChange);
+  const showRows = useShowRows(dashboardId, filters, applied);
   const run = useCallback(
-    ({ target, source }: PickRequest) => {
-      onChange(valuesAfterClick(target, applied));
-      if (isChosen(target, applied)) {
-        setNote(null);
-        setAnnouncement(fill(t('drill.removed'), { filter: target.filter.label }));
-      } else {
-        setNote({ filter: target.filter, value: target.value, source, before: applied[target.filter.name] ?? [] });
-        setAnnouncement('');
+    (request: PickRequest, action: DrillAction) => (action === 'filter' ? filterBy(request) : showRows(request)),
+    [filterBy, showRows],
+  );
+  const pick = useCallback(
+    (request: PickRequest) => {
+      const actions = actionsOf(request.target);
+      if (actions.length === 1 && !request.point.touch) {
+        run(request, actions[0] ?? 'filter');
+      } else if (actions.length > 0) {
+        setMenu(request);
       }
     },
-    [applied, onChange],
+    [run],
   );
-  const pick = useCallback((request: PickRequest) => (request.point.touch ? setMenu(request) : run(request)), [run]);
   const closeMenu = useCallback(() => setMenu(null), []);
-
   const drill = useMemo<DrillApi>(() => ({ filters, applied, pick }), [filters, applied, pick]);
-  const shown = note !== null && holds(applied, note) ? note : null;
-  const noteApi = useMemo<NoteApi>(
-    () => ({
-      note: shown,
-      announcement,
-      undo() {
-        if (shown !== null) {
-          onChange({ ...applied, [shown.filter.name]: shown.before });
-          setNote(null);
-          setAnnouncement(fill(t('drill.undone'), { filter: shown.filter.label }));
-        }
-      },
-      close: () => setNote(null),
-    }),
-    [shown, announcement, applied, onChange],
-  );
 
   return (
     <DrillContext value={drill}>
@@ -73,10 +54,12 @@ export function DrillProvider({ filters, applied, onChange, children }: DrillPro
           request={menu}
           applied={applied}
           onClose={closeMenu}
-          onChoose={() => {
+          onChoose={(action) => {
             closeMenu();
-            run(menu);
-            menu.returnTo?.focus();
+            run(menu, action);
+            if (action === 'filter') {
+              menu.returnTo?.focus();
+            }
           }}
         />
       )}

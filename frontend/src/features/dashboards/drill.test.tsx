@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { DashboardFilter, FilterValues, QueryResult } from '../../api/types';
 import { BarList } from './charts/BarList';
 import { toChartData } from './charts/chartData';
-import { columnTargets, drillTarget, fill, isChosen, isLit, pointOf, stepIndex, valuesAfterClick } from './drill';
+import { actionsOf, canSendRows, columnTargets, drillTarget, fill, isChosen, isLit, pointOf, stepIndex, valuesAfterClick, type MarkTarget } from './drill';
 import { DrillContext, useMarks } from './drillContext';
 
 function filter(name: string, extra: Partial<DashboardFilter> = {}): DashboardFilter {
@@ -15,7 +15,7 @@ const filters = [filter('city'), filter('tier', { allowed_values: ['gold'] })];
 
 describe('which marks can filter', () => {
   it('takes the filter whose name is the column, and nothing else', () => {
-    expect(drillTarget('city', 'الرياض', filters)?.filter.name).toBe('city');
+    expect(drillTarget('city', 'الرياض', filters)?.filter?.name).toBe('city');
     expect(drillTarget('region', 'x', filters)).toBeNull();
     expect(drillTarget(null, 'x', filters)).toBeNull();
   });
@@ -39,8 +39,52 @@ describe('which marks can filter', () => {
   });
 });
 
+describe('which marks can show rows', () => {
+  it('opens rows from a column no filter is named after, when the card has a rows source', () => {
+    expect(drillTarget('region', 'x', filters)).toBeNull();
+    expect(drillTarget('region', 'x', filters, true)).toEqual({ column: 'region', value: 'x', filter: null, rows: true });
+    expect(actionsOf(drillTarget('region', 'x', filters, true) as MarkTarget)).toEqual(['rows']);
+  });
+
+  it('offers the filter first and rows second when a mark can do both', () => {
+    const both = drillTarget('city', 'جدة', filters, true);
+    expect(actionsOf(both as MarkTarget)).toEqual(['filter', 'rows']);
+  });
+
+  it('keeps rows for a value the filter does not accept, and gives none for NULL or blank', () => {
+    const silver = drillTarget('tier', 'silver', filters, true);
+    expect(silver?.filter).toBeNull();
+    expect(actionsOf(silver as MarkTarget)).toEqual(['rows']);
+    expect(drillTarget('city', null, filters, true)).toBeNull();
+    expect(drillTarget('city', '   ', filters, true)).toBeNull();
+  });
+
+  it('refuses a value or a column name the rows route would refuse', () => {
+    expect(canSendRows('city', 'x'.repeat(1000))).toBe(true);
+    expect(canSendRows('city', 'x'.repeat(1001))).toBe(false);
+    expect(canSendRows('c'.repeat(64), 'x')).toBe(true);
+    expect(canSendRows('c'.repeat(65), 'x')).toBe(false);
+    expect(canSendRows('', 'x')).toBe(false);
+    expect(canSendRows('ci\nty', 'x')).toBe(false);
+    expect(canSendRows('المدينة', 'الرياض')).toBe(true);
+  });
+
+  it('gives targets for rows alone, and still none when the card can do nothing', () => {
+    const result: QueryResult = { columns: ['region', 'n'], rows: [['a', 1], ['b', 2]], truncated: false };
+    expect(columnTargets(result, 'region', filters)).toEqual([]);
+    expect(columnTargets(result, 'region', filters, undefined, true).map((one) => one?.value)).toEqual(['a', 'b']);
+  });
+
+  it('never filters or lights a rows-only mark', () => {
+    const rowsOnly = drillTarget('region', 'a', filters, true) as MarkTarget;
+    expect(isLit(rowsOnly, { region: ['a'] })).toBe(false);
+    expect(isChosen(rowsOnly, { region: ['a'] })).toBe(false);
+    expect(valuesAfterClick(rowsOnly, { city: ['x'] })).toEqual({ city: ['x'] });
+  });
+});
+
 describe('what a click writes', () => {
-  const target = { filter: filters[0] as DashboardFilter, value: 'جدة' };
+  const target: MarkTarget = { column: 'city', filter: filters[0] as DashboardFilter, value: 'جدة', rows: false };
 
   it('replaces the filter value, and a second click on the same value clears it', () => {
     const before: FilterValues = { city: ['الرياض'], tier: [] };

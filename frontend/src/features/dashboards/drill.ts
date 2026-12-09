@@ -1,10 +1,22 @@
 import type { Cell, DashboardFilter, FilterValues, QueryResult } from '../../api/types';
 
-/** The filter a mark sets and the value it sets it to. */
+/** What one mark can do: set the dashboard filter of its column's name, and/or open the rows behind it. */
 export interface MarkTarget {
-  filter: DashboardFilter;
+  /** The card's category column the value belongs to. */
+  column: string;
   value: string;
+  /** The dashboard filter with the column's name, when it accepts the value. */
+  filter: DashboardFilter | null;
+  /** The card has a rows source and the value can be sent to the rows route. */
+  rows: boolean;
 }
+
+/** The two things a click can do, in the order a menu lists them (PROJECT_PLAN 2.24). */
+export type DrillAction = 'filter' | 'rows';
+
+// The rows route's bounds on `by` (PROJECT_PLAN section 8): a longer value or name is refused there.
+const MAX_ROWS_COLUMN = 64;
+const MAX_ROWS_VALUE = 1000;
 
 /** Where a click happened, and whether a finger made it. */
 export interface Point {
@@ -18,55 +30,86 @@ export function fill(text: string, values: Readonly<Record<string, string>>): st
   return text.replace(/\{(\w+)\}/g, (whole, name: string) => values[name] ?? whole);
 }
 
+/** Whether the rows route can take this column and value: sent as text, so only their length and the name's characters matter. */
+export function canSendRows(column: string, value: string): boolean {
+  const name = [...column];
+  const plain = name.every((char) => {
+    const code = char.codePointAt(0) ?? 0;
+    return code >= 0x20 && code !== 0x7f;
+  });
+  return name.length > 0 && name.length <= MAX_ROWS_COLUMN && plain && [...value].length <= MAX_ROWS_VALUE;
+}
+
 /**
- * The filter a mark of `column` with this value sets: the dashboard filter that
- * has the column's name, when it accepts the value. NULL and blank have no
- * filter that can say them. The name is the whole mapping.
+ * What a mark of `column` with this value can do. The filter is the dashboard
+ * filter that has the column's name, when it accepts the value; rows need the
+ * card to have a rows source. NULL and blank have no filter and no rows that
+ * can say them. The name is the whole mapping.
  */
-export function drillTarget(column: string | null, value: Cell, filters: readonly DashboardFilter[]): MarkTarget | null {
+export function drillTarget(
+  column: string | null,
+  value: Cell,
+  filters: readonly DashboardFilter[],
+  rows = false,
+): MarkTarget | null {
   if (column === null || value === null) {
     return null;
   }
   const text = String(value);
-  const filter = filters.find((one) => one.name === column);
-  if (filter === undefined || text.trim() === '') {
+  if (text.trim() === '') {
     return null;
   }
-  return filter.allowed_values.length === 0 || filter.allowed_values.includes(text) ? { filter, value: text } : null;
+  const found = filters.find((one) => one.name === column);
+  const filter = found !== undefined && (found.allowed_values.length === 0 || found.allowed_values.includes(text)) ? found : null;
+  const canRows = rows && canSendRows(column, text);
+  return filter === null && !canRows ? null : { column, value: text, filter, rows: canRows };
+}
+
+/** The actions of a mark: the filter first, the rows second. */
+export function actionsOf(target: MarkTarget): DrillAction[] {
+  return [...(target.filter === null ? [] : (['filter'] as const)), ...(target.rows ? (['rows'] as const) : [])];
 }
 
 /**
- * One target per row of `column`, or none at all when no filter has its name,
- * so a card that cannot filter does no per-row work. A pie's folded slice is
- * `folded` (the number of real rows before it): a total of many values is no value.
+ * One target per row of `column`, or none at all when the card can do nothing
+ * with its marks, so a card that cannot do anything does no per-row work. A
+ * pie's folded slice is `folded` (the number of real rows before it): a total
+ * of many values is no value.
  */
 export function columnTargets(
   result: QueryResult,
   column: string | null,
   filters: readonly DashboardFilter[],
   folded?: number,
+  rows = false,
 ): (MarkTarget | null)[] {
   const index = column === null ? -1 : result.columns.indexOf(column);
-  if (index < 0 || !filters.some((filter) => filter.name === column)) {
+  if (index < 0 || !(rows || filters.some((filter) => filter.name === column))) {
     return [];
   }
-  const targets = result.rows.map((row) => drillTarget(column, row[index] ?? null, filters));
+  const targets = result.rows.map((row) => drillTarget(column, row[index] ?? null, filters, rows));
   return folded === undefined ? targets : [...targets.slice(0, folded), null];
 }
 
 /** Whether the filter holds exactly this one value: a second click then clears it. */
 export function isChosen(target: MarkTarget, applied: FilterValues): boolean {
+  if (target.filter === null) {
+    return false;
+  }
   const list = applied[target.filter.name] ?? [];
   return list.length === 1 && list[0] === target.value;
 }
 
 /** Whether the value is among the filter's values: the mark stays lit even beside others. */
 export function isLit(target: MarkTarget, applied: FilterValues): boolean {
-  return (applied[target.filter.name] ?? []).includes(target.value);
+  return target.filter !== null && (applied[target.filter.name] ?? []).includes(target.value);
 }
 
 /** The values after a click: the mark's value replaces the filter's, or clears it when it was the only one. */
 export function valuesAfterClick(target: MarkTarget, applied: FilterValues): FilterValues {
+  if (target.filter === null) {
+    return applied;
+  }
   return { ...applied, [target.filter.name]: isChosen(target, applied) ? [] : [target.value] };
 }
 
