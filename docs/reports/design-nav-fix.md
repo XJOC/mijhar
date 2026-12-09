@@ -224,7 +224,14 @@
   * لوحة جديدة باسم فارغ ثم باسم. وإعادة التسمية في البلاطة. والنقل مع التراجع. والحذف بالتأكيد. ورفض حذف مجلد فيه لوحات.
   * تصفية الجداول في الصفحة والعمود. وإخفاء العمود وإظهاره.
   * حارسا المشاهد. ودرجا الجوال.
-* **`just check`:** (يُملأ بعد الدمج من `main`).
+* **`just check`:** نجح بعد `git merge main`، في المجلد المشترك (`CARGO_TARGET_DIR="$PWD/../target"`)، وبعد `cargo clean -p` للحزم الأربع. شمل:
+  * `check-rules`، و`cargo fmt`، و`cargo clippy`.
+  * `cargo test`: 1078 اختباراً ناجحاً.
+  * `npm run typecheck` و`npm run lint`.
+  * اختبارات الواجهة: 1311 ناجحاً في 150 ملفاً.
+  * `npm run build`.
+
+  المحاولة الأولى توقفت عند `tsc: command not found`، لأن `frontend/node_modules` لم يكن مثبتاً في هذا الـworktree. ثبّتُه بـ`npm ci` (لم يتغير `package-lock.json`) وأعدتُ الفحص كاملاً.
 
 ## ما تغيّر، ملفاً ملفاً
 * `docs/design/navigation-comp.html`: الصفحة المرجعية نفسها، أُعيد تصميم ما يلزم:
