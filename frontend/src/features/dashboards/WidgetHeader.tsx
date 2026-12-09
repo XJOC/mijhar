@@ -7,10 +7,12 @@ import type { QueryResult } from '../../api/types';
 import { IconButton } from '../../components/Button';
 import { Icon } from '../../components/icons';
 import { t } from '../../i18n';
+import { AlertBell } from './AlertBell';
 import { CardMenu } from './CardMenu';
 import { DownloadMenu } from './DownloadMenu';
-import { cardTools, type CardTool } from './cardTools';
+import { cardTools, type CardTool, type CardToolState } from './cardTools';
 import { formatRunTime } from './runTime';
+import { LINK_ICON } from './toolStyles';
 
 interface WidgetHeaderProps {
   title: string;
@@ -28,6 +30,8 @@ interface WidgetHeaderProps {
   projectName: string | null;
   /** A KPI series' period ("ديسمبر 2026"), shown beside the title. */
   period?: string | null;
+  /** Set for admins on a card that runs a query: the bell and what it opens. */
+  alert?: CardToolState['alert'];
 }
 
 /**
@@ -56,10 +60,6 @@ const FLOATING =
   'absolute end-2.5 top-3 bg-panel ps-1.5 opacity-0 transition-opacity duration-150 ease-standard group-hover:bg-cell-hover group-hover:opacity-100 group-focus-within:opacity-100';
 const ROW_HIDDEN = '[@media(hover:none)]:hidden max-phone:hidden';
 const MENU_SHOWN = 'ms-auto hidden [@media(hover:none)]:flex max-phone:flex';
-// IconButton's card size, for the one tool that is a link.
-const LINK_ICON =
-  'grid size-6.5 shrink-0 place-items-center rounded-sm text-muted no-underline transition-colors duration-150 ease-standard hover:bg-panel-2 hover:text-ink';
-
 interface ToolsProps {
   tools: CardTool[];
   compact: boolean;
@@ -67,34 +67,52 @@ interface ToolsProps {
   inert: boolean;
 }
 
+function ToolButton({ tool, inert }: { tool: CardTool; inert: boolean }) {
+  switch (tool.id) {
+    case 'edit':
+      // Dimmed when inert, like the disabled buttons beside it; inert already stops the click.
+      return (
+        <Link to={tool.to} aria-label={tool.label} title={tool.label} className={`${LINK_ICON} ${inert ? 'opacity-60' : ''}`}>
+          <Icon name={tool.icon} size={15} />
+        </Link>
+      );
+    case 'download':
+      return <DownloadMenu tool={tool} />;
+    case 'alert':
+      return <AlertBell tool={tool} />;
+    case 'refresh':
+      return (
+        <IconButton size="card" label={tool.label} onClick={tool.onSelect} disabled={tool.disabled || inert}>
+          <Icon name={tool.icon} size={15} className={tool.spinning ? 'animate-spin' : ''} />
+        </IconButton>
+      );
+  }
+}
+
 function Tools({ tools, compact, inert }: ToolsProps) {
   // A running download keeps the tools on show, even on a card that hides them until hover.
   const busy = tools.some((tool) => tool.id === 'download' && tool.disabled);
-  const floating = compact ? (busy ? FLOATING.replace('opacity-0', 'opacity-100') : FLOATING) : 'ms-auto';
+  // A card that has alerts shows its bell always (docs/design/alerts.md), so on a card whose tools fade in on
+  // hover the bell stands apart at the end and the faded tools make room for it.
+  const bell = tools.find((tool) => tool.id === 'alert');
+  const pinned = compact && bell !== undefined && bell.summary.count > 0;
+  const shown = pinned ? tools.filter((tool) => tool.id !== 'alert') : tools;
+  const faded = busy ? FLOATING.replace('opacity-0', 'opacity-100') : FLOATING;
+  const floating = compact ? (pinned ? faded.replace('end-2.5', 'end-10') : faded) : 'ms-auto';
   if (tools.length === 0) {
     return null;
   }
   return (
     <>
+      {pinned && (
+        <div inert={inert} className={`absolute end-2.5 top-3 ${ROW_HIDDEN}`}>
+          <AlertBell tool={bell} />
+        </div>
+      )}
       <div role="group" aria-label={t('widget.actions')} inert={inert} className={`flex items-center gap-px ${floating} ${ROW_HIDDEN}`}>
-        {tools.map((tool) => {
-          if (tool.id === 'edit') {
-            // Dimmed when inert, like the disabled buttons beside it; inert already stops the click.
-            return (
-              <Link key={tool.id} to={tool.to} aria-label={tool.label} title={tool.label} className={`${LINK_ICON} ${inert ? 'opacity-60' : ''}`}>
-                <Icon name={tool.icon} size={15} />
-              </Link>
-            );
-          }
-          if (tool.id === 'download') {
-            return <DownloadMenu key={tool.id} tool={tool} />;
-          }
-          return (
-            <IconButton key={tool.id} size="card" label={tool.label} onClick={tool.onSelect} disabled={tool.disabled || inert}>
-              <Icon name={tool.icon} size={15} className={tool.spinning ? 'animate-spin' : ''} />
-            </IconButton>
-          );
-        })}
+        {shown.map((tool) => (
+          <ToolButton key={tool.id} tool={tool} inert={inert} />
+        ))}
       </div>
       <div inert={inert} className={MENU_SHOWN}>
         <CardMenu tools={tools} />
@@ -160,7 +178,7 @@ export function CardHeader({ title, headingId, truncated, compact, stamp, tools,
 }
 
 /** The board's header for a card that runs on its own. */
-export function WidgetHeader({ title, headingId, run, onExport, onExportXlsx, onExportPdf, exporting, editTo, compact, projectName, period = null }: WidgetHeaderProps) {
+export function WidgetHeader({ title, headingId, run, onExport, onExportXlsx, onExportPdf, exporting, editTo, compact, projectName, period = null, alert }: WidgetHeaderProps) {
   const tools = cardTools({
     editTo,
     onRefresh: () => void run.refetch(),
@@ -171,6 +189,7 @@ export function WidgetHeader({ title, headingId, run, onExport, onExportXlsx, on
     onExportPdf,
     exporting,
     forbidden: run.isError && isForbidden(run.error),
+    alert,
   });
   return (
     <CardHeader

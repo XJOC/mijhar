@@ -36,6 +36,10 @@ const PATHS = {
   info: 'M20.5 12a8.5 8.5 0 1 1-17 0 8.5 8.5 0 0 1 17 0zM12 11v5M12 8h.01',
   search: 'M4.5 11a6.5 6.5 0 1 0 13 0 6.5 6.5 0 1 0-13 0zM16 16l4 4',
   warn: 'M12 4l9 16H3zM12 10v4M12 17h.01',
+  // The alert bell: a card's way to its alerts, and the admin list's icon.
+  bell: 'M6 16v-4.5a6 6 0 0 1 12 0V16l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0',
+  eye: 'M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM12 14.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
+  send: 'M4 12l16-7-6 16-3-7z',
   // Card types and the text editor's tools.
   kpi: 'M3 9h10M3 14h6M15 16l3-5.5 3 5.5z',
   line: 'M3 17l5-6 4 3 8-8',
