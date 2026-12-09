@@ -73,11 +73,19 @@ impl CsvWriter {
     }
 }
 
+/// The characters Excel reads as the start of a formula.
+fn is_formula_start(b: u8) -> bool {
+    matches!(b, b'=' | b'+' | b'-' | b'@' | b'\t' | b'\r')
+}
+
 /// Writes one field, quoted only when it holds a separator, a quote or a line
-/// break. With `guard`, a field Excel would run as a formula gets a leading
-/// `'`, which Excel shows as plain text.
+/// break. With `guard`, text Excel would run as a formula gets a leading `'`,
+/// which Excel shows as plain text. Excel splits a line on the machine's list
+/// separator (`;` on many machines) and honours a quote only at the start of a
+/// cell, and a `\n` or `\r` inside a quoted cell can also start a new one, so
+/// the text after each of them is guarded the same way as the start.
 fn push_field(buf: &mut RowBuffer, s: &str, guard: bool) {
-    let formula = guard && s.starts_with(['=', '+', '-', '@', '\t', '\r']);
+    let formula = guard && s.as_bytes().first().copied().is_some_and(is_formula_start);
     let quoted = s.contains([',', '"', '\r', '\n']);
     if quoted {
         buf.push(b"\"");
@@ -85,12 +93,25 @@ fn push_field(buf: &mut RowBuffer, s: &str, guard: bool) {
     if formula {
         buf.push(b"'");
     }
-    for (i, part) in s.split('"').enumerate() {
-        if i > 0 {
+    // Every byte that triggers a write is ASCII, so cutting the text at one
+    // never splits a multi-byte character.
+    let bytes = s.as_bytes();
+    let mut start = 0;
+    for (i, &b) in bytes.iter().enumerate() {
+        if b == b'"' {
+            buf.push(&bytes[start..i]);
             buf.push(b"\"\"");
+            start = i + 1;
+        } else if guard
+            && matches!(b, b';' | b'\n' | b'\r')
+            && bytes.get(i + 1).copied().is_some_and(is_formula_start)
+        {
+            buf.push(&bytes[start..=i]);
+            buf.push(b"'");
+            start = i + 1;
         }
-        buf.push(part.as_bytes());
     }
+    buf.push(&bytes[start..]);
     if quoted {
         buf.push(b"\"");
     }
