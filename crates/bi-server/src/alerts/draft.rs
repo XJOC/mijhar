@@ -1,0 +1,98 @@
+//! An alert not saved yet, run once: its message as it would be written, and
+//! the same message sent to the one admin who asked. Both read the number
+//! now, through the same path a scheduled check takes.
+
+use bi_store::models::User;
+use bi_store::repos::alerts::AlertInput;
+use sqlx::types::chrono::NaiveDateTime;
+
+use super::email::{self, Rendered};
+use super::measure::{self, Measured};
+use super::notify::{self, About};
+use super::value::Reading;
+use super::{Rule};
+use crate::error::AppError;
+use crate::mail::config::MailConfig;
+use crate::mail::{self, Content};
+use crate::routes::card::Card;
+use crate::routes::widgets::Target;
+use crate::state::AppState;
+
+#[derive(Debug)]
+pub struct Preview {
+    pub rendered: Rendered,
+    /// The number now, or how many rows there are.
+    pub value: String,
+}
+
+/// A draft has no page where its recipients could stop it, so the link
+/// goes to the list of alerts.
+async fn compose(
+    state: &AppState,
+    input: &AlertInput,
+    card: &Card,
+    added_by: &str,
+    now: NaiveDateTime,
+) -> Result<(Rendered, Measured), AppError> {
+    let target = Target::of(state, card).await?;
+    let rule = Rule {
+        op: input.op,
+        value: &input.value,
+        limit: input.limit.as_deref(),
+        filters: &input.filters,
+    };
+    let measured = measure::measure(state, &rule, &target, now).await?;
+    let about = About {
+        name: &input.name,
+        op: input.op,
+        limit: input.limit.as_deref(),
+        repeat: input.repeat,
+        leave_url: format!("{}admin/alerts", state.config.public_url),
+        added_by,
+    };
+    let message = notify::compose(state, card, &target, &rule, &about, &measured, None, now);
+    Ok((email::render(&message), measured))
+}
+
+pub async fn preview_draft(
+    state: &AppState,
+    input: &AlertInput,
+    card: &Card,
+    added_by: &str,
+    now: NaiveDateTime,
+) -> Result<Preview, AppError> {
+    let (rendered, measured) = compose(state, input, card, added_by, now).await?;
+    let value = match measured.reading {
+        Reading::Number(text) => text,
+        Reading::Rows(sample) => sample.count.to_string(),
+    };
+    Ok(Preview { rendered, value })
+}
+
+/// Sends the draft to `admin` alone, whoever the alert's recipients are.
+pub async fn send_test(
+    state: &AppState,
+    config: &MailConfig,
+    input: &AlertInput,
+    card: &Card,
+    admin: &User,
+    now: NaiveDateTime,
+) -> Result<(), AppError> {
+    let (rendered, _) = compose(state, input, card, &admin.name, now).await?;
+    let content = Content {
+        subject: rendered.subject.replace(['\r', '\n'], " "),
+        text: rendered.text,
+        html: rendered.html,
+        unsubscribe_url: format!("{}admin/alerts", state.config.public_url),
+    };
+    let target = mail::Target {
+        user_id: admin.id,
+        name: admin.name.clone(),
+        email: admin.email.clone(),
+    };
+    let delivery = mail::deliver(config, &[target], &content).await?;
+    if delivery.sent == 0 {
+        return Err(AppError::SmtpRecipientRejected);
+    }
+    Ok(())
+}

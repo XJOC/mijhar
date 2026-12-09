@@ -7,6 +7,7 @@ mod export;
 mod filter_values;
 mod health;
 pub(crate) mod input;
+mod leave;
 mod preview;
 pub(crate) mod public;
 pub(crate) mod widgets;
@@ -65,6 +66,7 @@ fn api_v1(state: &AppState) -> Router<AppState> {
         .nest("/public", public::router())
         .route("/workspace/tree", get(workspace::tree))
         .route("/dashboards/{id}", get(dashboards::get))
+        .route("/alerts/{id}/leave", get(leave::name).post(leave::leave))
         .route(
             "/dashboards/{id}/filters/{name}/values",
             get(filter_values::values),

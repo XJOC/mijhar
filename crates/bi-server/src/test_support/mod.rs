@@ -48,6 +48,15 @@ pub async fn state_with_key(key: &str) -> TestResult<(TempDir, AppState)> {
     Ok((dir, AppState::new(pool, config)))
 }
 
+/// A state over a fresh database whose server mails through `mail`.
+pub async fn state_with_mail(mail: crate::mail::config::MailConfig) -> TestResult<(TempDir, AppState)> {
+    let dir = tempfile::tempdir()?;
+    let mut config = config(&dir)?;
+    config.mail = Some(mail);
+    let pool = bi_store::db::open(&config.database_path).await?;
+    Ok((dir, AppState::new(pool, config)))
+}
+
 /// A state over a fresh database. The directory must outlive the pool.
 pub async fn state() -> TestResult<(TempDir, AppState)> {
     let dir = tempfile::tempdir()?;
@@ -304,6 +313,19 @@ pub mod fixtures {
         let id = widget.id;
         let input = WidgetInput {
             sql_query: sql.to_owned(),
+            ..input_of(widget)
+        };
+        widgets::update(pool, id, &input).await.unwrap()
+    }
+
+    /// A card of `chart_type` that runs `SELECT 1`.
+    pub async fn widget_of(pool: &SqlitePool, dashboard_id: i64, chart_type: ChartType) -> Widget {
+        let widget = widget(pool, dashboard_id, "Card", 0).await;
+        let id = widget.id;
+        let input = WidgetInput {
+            chart_type,
+            body: chart_type.is_text().then(|| "text".to_owned()),
+            sql_query: if chart_type.is_text() { String::new() } else { "SELECT 1".to_owned() },
             ..input_of(widget)
         };
         widgets::update(pool, id, &input).await.unwrap()

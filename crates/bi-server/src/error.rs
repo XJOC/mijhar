@@ -83,6 +83,10 @@ pub enum AppError {
     /// The mail server refused the address a message was for.
     #[error("the mail server refused the recipient")]
     SmtpRecipientRejected,
+    /// A card's result has no usable number for an alert: no row, a `NULL`,
+    /// or a column the result does not have.
+    #[error(transparent)]
+    AlertValue(#[from] crate::alerts::ValueError),
     /// A recipient who is inactive or may not run the card.
     #[error("recipient may not see the card")]
     RecipientForbidden,
@@ -133,6 +137,7 @@ impl AppError {
             Self::SmtpUnavailable => (StatusCode::SERVICE_UNAVAILABLE, "smtp_unavailable"),
             Self::SmtpAuthFailed => (StatusCode::BAD_GATEWAY, "smtp_auth_failed"),
             Self::SmtpRecipientRejected => (StatusCode::BAD_GATEWAY, "smtp_recipient_rejected"),
+            Self::AlertValue(err) => (StatusCode::UNPROCESSABLE_ENTITY, err.code()),
             Self::RecipientForbidden => (StatusCode::UNPROCESSABLE_ENTITY, "recipient_forbidden"),
             Self::Engine(err) => (engine_status(err), err.code()),
             Self::Store(err) => {

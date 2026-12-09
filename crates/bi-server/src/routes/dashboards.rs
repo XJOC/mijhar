@@ -4,7 +4,7 @@
 
 use axum::Json;
 use axum::extract::State;
-use bi_store::repos::{dashboards, folders, permissions, projects, tabs, widgets};
+use bi_store::repos::{alerts, dashboards, folders, permissions, projects, tabs, widgets};
 use serde::Serialize;
 
 use crate::auth::CurrentUser;
@@ -46,6 +46,12 @@ pub async fn get(
     } else {
         widgets::list(pool, id).await?
     };
+    // One query for the whole board, and only for the admin who sees them.
+    let counts = if show_sql {
+        alerts::counts_for_dashboard(pool, id).await?
+    } else {
+        Vec::new()
+    };
     Ok(Json(DashboardView {
         dashboard: DashboardBody::new(dashboard, show_sql),
         tabs: tabs.into_iter().map(TabBody::from).collect(),
@@ -53,7 +59,8 @@ pub async fn get(
             .into_iter()
             .map(|widget| {
                 let project_id = widget.project_in(project.id);
-                WidgetBody::new(widget, project_id, show_sql)
+                let body = WidgetBody::new(widget, project_id, show_sql);
+                if show_sql { body.with_alerts(&counts) } else { body }
             })
             .collect(),
     }))

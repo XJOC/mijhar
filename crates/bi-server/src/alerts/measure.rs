@@ -34,7 +34,7 @@ pub async fn measure(
     rule: &Rule<'_>,
     target: &Target,
     now: NaiveDateTime,
-) -> Result<Measured, Failure> {
+) -> Result<Measured, AppError> {
     let values = filters::resolve_relative(
         &target.filters,
         &as_values(rule.filters),
@@ -43,10 +43,7 @@ pub async fn measure(
     )?;
     let output = run(state, target, rule, &values).await?;
     let shape = shape(rule, target);
-    let reading = value::read(&output, shape).map_err(|why| Failure {
-        code: why.code(),
-        retryable: false,
-    })?;
+    let reading = value::read(&output, shape).map_err(AppError::AlertValue)?;
     Ok(Measured { reading, values })
 }
 

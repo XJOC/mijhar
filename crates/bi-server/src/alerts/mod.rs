@@ -1,6 +1,7 @@
 //! Alerts: the number a card gives, the rules that turn it into a state, and
 //! the checks that run on a schedule and by hand.
 
+mod draft;
 mod email;
 mod format;
 mod machine;
@@ -10,7 +11,9 @@ mod run;
 mod scan;
 mod value;
 
+pub use draft::{Preview, preview_draft, send_test};
 pub use run::{Trigger, check};
+pub use value::ValueError;
 
 use bi_store::json_fields::{AlertValue, PublicFilters};
 use bi_store::repos::alerts::{Alert, Op};
