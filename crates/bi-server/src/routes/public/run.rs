@@ -37,6 +37,11 @@ pub async fn run(
     // such run of all the links goes at a time, so visitors cannot hold more
     // than one of the shared slots.
     let _turn = take_turn(&state, TURN_WAIT).await?;
+    // The visitors ahead in the line may have run this very card: the filters
+    // are fixed, so the next one is served from what they left.
+    if let Some(chunks) = state.cache.get(widget_id, &values) {
+        return Ok(json_response(chunks));
+    }
     let slot = state.slots.take().await?;
     let output = target
         .execute_as(&state, None, QuerySource::Public, &values, Format::Json)

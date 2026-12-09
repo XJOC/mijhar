@@ -326,3 +326,36 @@ async fn no_log_line_holds_a_token() {
     assert!(!log.contains("/public/"), "{log}");
     assert!(!log.contains("/p/"), "{log}");
 }
+
+/// Visitors wait for the public turn one by one; the one who gets it after
+/// another visitor ran the same card answers from the cache and does not
+/// query the database again.
+#[tokio::test]
+async fn a_visitor_who_waited_for_the_turn_is_served_from_what_the_one_before_left() {
+    let (_dir, state) = test_support::state().await.unwrap();
+    let (project, dashboard, widget) = board(&state).await;
+    let (_id, token) = make_link(&state, dashboard, json!({ "city": ["Riyadh"] })).await;
+    let turn = state.public_turn.take().await.unwrap();
+
+    let waiting = {
+        let (state, token) = (state.clone(), token.clone());
+        tokio::spawn(async move { run(&state, &token, widget).await })
+    };
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    let owner = Owner {
+        widget_id: widget,
+        dashboard_id: dashboard,
+        project_id: project,
+    };
+    cached(
+        owner,
+        [("city".to_owned(), vec!["Riyadh".to_owned()])].into(),
+        &state,
+    );
+    drop(turn);
+
+    let sent = waiting.await.unwrap();
+    assert_eq!(sent.status, StatusCode::OK);
+    assert_eq!(sent.body["rows"], json!([[7]]));
+    assert!(fixtures::query_logs(&state.pool).await.is_empty());
+}
