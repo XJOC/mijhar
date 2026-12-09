@@ -277,6 +277,12 @@ export interface DashboardFilter {
    * server refuses both lists at once.
    */
   values_query?: ValuesQuery | null;
+  /**
+   * On a `date` filter: the name of the other `date` filter that ends the
+   * period this one starts, so the viewer sees one Period chip over the two.
+   * Absent for a filter with none.
+   */
+  range_to?: string;
 }
 
 /** One widget in GET /dashboards/:id. `sql_query` is sent to admins only. */
