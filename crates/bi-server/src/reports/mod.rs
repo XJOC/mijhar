@@ -10,6 +10,8 @@ mod gather;
 mod load;
 mod rows;
 mod run;
+#[cfg(test)]
+mod tests;
 
 pub use draft::{how_it_arrived, preview_draft, send_test};
 pub(crate) use load::{Loaded, load};

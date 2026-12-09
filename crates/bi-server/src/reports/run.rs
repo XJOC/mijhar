@@ -96,7 +96,7 @@ pub(crate) async fn execute(
         Ok(outcome) => outcome,
         Err(failure) => failure.into(),
     };
-    let end = end_of(report, trigger, outcome, dates::now());
+    let end = end_of(report, trigger, outcome, (now, dates::now()));
     tracing::info!(
         report_id = report.id,
         run_id,
@@ -199,14 +199,19 @@ fn delivered(failed: Vec<FailedWidget>, delivery: mail::Delivery, members: usize
 
 /// What to write for a send that ended as it did. A regular send starts a
 /// new run of tries; only a retry carries on the count of the one before.
-fn end_of(report: &Report, trigger: RunTrigger, outcome: Outcome, at: NaiveDateTime) -> RunEnd {
+fn end_of(
+    report: &Report,
+    trigger: RunTrigger,
+    outcome: Outcome,
+    (now, finished_at): (NaiveDateTime, NaiveDateTime),
+) -> RunEnd {
     let tried = if trigger == RunTrigger::Retry {
         report.retry_attempt
     } else {
         0
     };
     let retry = (outcome.retryable && trigger != RunTrigger::Manual && tried < MAX_RETRIES)
-        .then(|| (dates::plus_seconds(at, RETRY_AFTER_SECONDS), tried + 1));
+        .then(|| (dates::plus_seconds(now, RETRY_AFTER_SECONDS), tried + 1));
     RunEnd {
         status: outcome.status,
         error_code: outcome.error_code,
@@ -214,7 +219,7 @@ fn end_of(report: &Report, trigger: RunTrigger, outcome: Outcome, at: NaiveDateT
         rejected_user_ids: outcome.rejected,
         sent_count: to_count(outcome.sent),
         recipient_count: to_count(outcome.members),
-        finished_at: at,
+        finished_at,
         retry,
     }
 }

@@ -16,7 +16,7 @@ use crate::test_support::cards;
 use crate::test_support::smtp::{Behaviour, FakeSmtp};
 use crate::test_support::{self, fixtures, signed_in};
 
-pub fn at(text: &str) -> NaiveDateTime {
+pub(crate) fn at(text: &str) -> NaiveDateTime {
     NaiveDateTime::parse_from_str(text, "%Y-%m-%d %H:%M:%S").unwrap()
 }
 
@@ -154,7 +154,7 @@ async fn a_paused_alert_is_not_checked_and_a_tick_takes_ten_at_most() {
 
 /// A project on a port nothing listens on: its pool cannot connect, which is
 /// worth trying again.
-async fn unreachable(state: &AppState) -> i64 {
+pub(crate) async fn unreachable(state: &AppState) -> i64 {
     let input = ProjectInput {
         name: "down".to_owned(),
         slug: "down".to_owned(),

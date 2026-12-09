@@ -11,7 +11,7 @@ mod measure;
 mod notify;
 mod run;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 mod value;
 
 pub use draft::{Preview, preview_draft, send_test};
