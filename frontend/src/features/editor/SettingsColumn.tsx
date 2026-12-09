@@ -3,6 +3,7 @@ import { useId, type KeyboardEvent, type ReactNode } from 'react';
 import type { DashboardFilter, FilterValues, Project, QueryResult } from '../../api/types';
 import { t, type MessageKey } from '../../i18n';
 import { FilterField } from '../dashboards/FilterField';
+import { ClickGroup } from './ClickGroup';
 import { ColumnsGroup } from './ColumnsGroup';
 import { SETTINGS_SELECT } from './columnControls';
 import { HEIGHT_LABEL } from './layoutInput';
@@ -122,6 +123,14 @@ export function SettingsColumn({ form, onForm, isNew, projects, onProject, resul
         visual={form.visual_config}
         result={result}
         onVisual={(visual_config) => onForm({ ...form, visual_config })}
+      />
+      <ClickGroup
+        type={form.chart_type}
+        visual={form.visual_config}
+        onVisual={(visual_config) => onForm({ ...form, visual_config })}
+        result={result}
+        filters={filters}
+        hasRows={form.rows_sql.trim() !== ''}
       />
       <SettingsGroup title="editor.size">
         <Segmented
