@@ -12,6 +12,7 @@ import { EmptyState } from './components/EmptyState';
 import { NotFound } from './components/ErrorState';
 import { initTheme } from './components/theme';
 import { AdminGuard } from './features/admin/AdminGuard';
+import { LazyAlertEditorPage, LazyAlertMessagePage, LazyAlertsPage } from './features/admin/alerts/lazyRoute';
 import { DashboardsAdminPage } from './features/admin/dashboards/DashboardsAdminPage';
 import { LazyPublicLinksPage } from './features/admin/links/lazyRoute';
 import { PermissionsPage } from './features/admin/permissions/PermissionsPage';
@@ -25,6 +26,7 @@ import { LazyRowsPage } from './features/dashboards/lazyRows';
 import { LazyDashboardEditorPage, LazyEditWidgetPage, LazyNewFromTablePage, LazyNewWidgetPage } from './features/editor/lazyRoutes';
 import { TablesPage } from './features/explorer/TablesPage';
 import { TablePage } from './features/explorer/TablePage';
+import { LazyAlertLeavePage } from './features/mail/lazyRoutes';
 import { LazyPublicPage } from './features/public/lazyRoutes';
 import { t } from './i18n';
 
@@ -53,6 +55,8 @@ const router = createBrowserRouter(
         <Route index element={<EmptyState message={t('page.home')} />} />
         <Route path="dashboards/:id" element={<DashboardPage />} />
         <Route path="dashboards/:id/rows" element={<LazyRowsPage />} />
+        {/* The email's "stop it for me" link: any signed-in recipient, not an admin's page. */}
+        <Route path="alerts/:id/leave" element={<LazyAlertLeavePage />} />
         <Route path="projects/:id/tables" element={<TablesPage />} />
         <Route path="projects/:id/tables/:table" element={<TablePage />} />
         <Route element={<AdminGuard />}>
@@ -66,6 +70,11 @@ const router = createBrowserRouter(
           <Route path="permissions" element={<PermissionsPage />} />
           <Route path="dashboards" element={<DashboardsAdminPage />} />
           <Route path="public-links" element={<LazyPublicLinksPage />} />
+          <Route path="alerts" element={<LazyAlertsPage />} />
+          <Route path="alerts/new" element={<LazyAlertEditorPage />} />
+          <Route path="alerts/:id" element={<LazyAlertsPage />} />
+          <Route path="alerts/:id/edit" element={<LazyAlertEditorPage />} />
+          <Route path="alerts/:id/message" element={<LazyAlertMessagePage />} />
           <Route path="dashboards/:id" element={<LazyDashboardEditorPage />} />
           <Route path="dashboards/:id/widgets/new" element={<LazyNewWidgetPage />} />
           <Route path="widgets/:id" element={<LazyEditWidgetPage />} />
