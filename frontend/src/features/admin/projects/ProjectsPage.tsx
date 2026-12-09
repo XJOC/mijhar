@@ -32,10 +32,11 @@ export function ProjectsPage() {
       <AdminSection title={t('projects.add')}>
         <ProjectForm
           initial={EMPTY_PROJECT}
+          hasPassword={false}
           submitLabel={t('projects.add')}
           pending={create.isPending}
           error={create.error}
-          onSubmit={(body, reset) => create.mutate(body, { onSuccess: reset })}
+          onSubmit={(body, saved) => create.mutate(body, { onSuccess: saved.reset })}
         />
       </AdminSection>
     </AdminPage>
@@ -54,7 +55,7 @@ function ProjectsTable({ projects }: { projects: Project[] }) {
             {project.slug}
           </code>
           <code dir="ltr" className="text-control text-muted">
-            {project.env_url_key}
+            {project.connection === null ? project.env_url_key : `${project.connection.host}:${String(project.connection.port)}`}
           </code>
           {!project.is_active && <span className="text-control text-down">{t('projects.inactive')}</span>}
         </li>

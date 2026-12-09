@@ -30,6 +30,7 @@ fn input(project_id: Option<i64>) -> WidgetInput {
         project_id,
         tab_id: None,
         body: None,
+        rows_sql: None,
     }
 }
 

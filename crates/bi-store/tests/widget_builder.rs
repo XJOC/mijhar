@@ -53,6 +53,7 @@ fn input(builder: Option<BuilderDef>) -> WidgetInput {
         sql_query: "SELECT COUNT(*) AS n FROM `orders`".to_owned(),
         body: None,
         visual_config: VisualConfig::default(),
+        rows_sql: None,
         position: 0,
         width: 2,
         height: 1,

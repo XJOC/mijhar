@@ -39,6 +39,8 @@ async fn inserts_a_row_for_every_status_and_source() {
         (QueryStatus::Timeout, QuerySource::Editor),
         (QueryStatus::Blocked, QuerySource::Export),
         (QueryStatus::Truncated, QuerySource::Dashboard),
+        (QueryStatus::Ok, QuerySource::Drill),
+        (QueryStatus::Ok, QuerySource::Public),
     ];
     for (status, source) in all {
         let mut entry = log(project.id, status);
@@ -50,7 +52,7 @@ async fn inserts_a_row_for_every_status_and_source() {
 
     assert_eq!(
         statuses(&pool).await.unwrap(),
-        ["ok", "error", "timeout", "blocked", "truncated"]
+        ["ok", "error", "timeout", "blocked", "truncated", "ok", "ok"]
     );
     let sources: Vec<String> = sqlx::query_scalar("SELECT source FROM query_logs ORDER BY id")
         .fetch_all(&pool)
@@ -58,7 +60,15 @@ async fn inserts_a_row_for_every_status_and_source() {
         .unwrap();
     assert_eq!(
         sources,
-        ["dashboard", "explorer", "editor", "export", "dashboard"]
+        [
+            "dashboard",
+            "explorer",
+            "editor",
+            "export",
+            "dashboard",
+            "drill",
+            "public"
+        ]
     );
     let (user_id, rows, ms, code): (Option<i64>, i64, i64, Option<String>) = sqlx::query_as(
         "SELECT user_id, row_count, duration_ms, error_code FROM query_logs ORDER BY id LIMIT 1",
@@ -95,6 +105,7 @@ async fn deleting_the_widget_keeps_the_row() {
             project_id: None,
             tab_id: None,
             body: None,
+            rows_sql: None,
         },
     )
     .await

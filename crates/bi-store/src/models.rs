@@ -62,6 +62,32 @@ pub struct ActiveSession {
     pub user: User,
 }
 
+/// A project database password after the server encrypted it: the nonce, then
+/// the ciphertext and its tag. The store only keeps the bytes; it never sees
+/// the password or the key. `Debug` hides the bytes, so no log line or panic
+/// message can carry them.
+#[derive(Clone, PartialEq, Eq, sqlx::Type)]
+#[sqlx(transparent)]
+pub struct SealedPassword(Vec<u8>);
+
+impl SealedPassword {
+    pub fn new(bytes: Vec<u8>) -> Self {
+        Self(bytes)
+    }
+
+    pub fn as_bytes(&self) -> &[u8] {
+        &self.0
+    }
+}
+
+impl std::fmt::Debug for SealedPassword {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("SealedPassword(..)")
+    }
+}
+
+/// `env_url_key` and the `db_*` columns are two ways to reach the project
+/// database; the schema allows exactly one of them to be set.
 #[derive(Debug, Clone, PartialEq, Eq, FromRow)]
 pub struct Project {
     pub id: i64,
@@ -69,7 +95,13 @@ pub struct Project {
     pub slug: String,
     /// Kept as text: the engine decides which kinds it supports.
     pub kind: String,
-    pub env_url_key: String,
+    /// Name of the environment variable that holds the URL.
+    pub env_url_key: Option<String>,
+    pub db_host: Option<String>,
+    pub db_port: Option<i64>,
+    pub db_user: Option<String>,
+    /// `None` until a password is entered.
+    pub db_password_enc: Option<SealedPassword>,
     pub db_name: String,
     pub max_connections: i64,
     pub max_rows: i64,
@@ -224,6 +256,9 @@ pub struct Widget {
     /// The text of a `Text` or `Heading` card, and `None` for every other type.
     pub body: Option<String>,
     pub visual_config: VisualConfig,
+    /// The query behind a clicked mark, run with the mark's value as a
+    /// condition; `None` means a click only filters the board.
+    pub rows_sql: Option<String>,
     pub position: i64,
     pub width: i64,
     pub height: i64,
@@ -257,6 +292,7 @@ pub(crate) struct WidgetRow {
     sql_query: String,
     body: Option<String>,
     visual_config_json: String,
+    rows_sql: Option<String>,
     position: i64,
     width: i64,
     height: i64,
@@ -279,6 +315,7 @@ impl TryFrom<WidgetRow> for Widget {
             sql_query: row.sql_query,
             body: row.body,
             visual_config: json_fields::decode(&row.visual_config_json)?,
+            rows_sql: row.rows_sql,
             position: row.position,
             width: row.width,
             height: row.height,
@@ -328,7 +365,8 @@ impl TryFrom<WidgetInProjectRow> for WidgetInProject {
     }
 }
 
-/// Matches the `CHECK` on `query_logs.source`.
+/// The one list of query sources: `query_logs.source` has no `CHECK` since
+/// `008_drill_share.sql`, so a new source is a variant here and no migration.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type)]
 #[sqlx(rename_all = "lowercase")]
 pub enum QuerySource {
@@ -336,6 +374,10 @@ pub enum QuerySource {
     Explorer,
     Editor,
     Export,
+    /// The rows behind a clicked mark.
+    Drill,
+    /// A run on behalf of a public link, which has no user.
+    Public,
 }
 
 /// Matches the `CHECK` on `query_logs.status`.

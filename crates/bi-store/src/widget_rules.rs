@@ -30,14 +30,17 @@ pub fn visual_config_fits(chart_type: ChartType, config: &VisualConfig) -> bool 
     money_is_valid(&config.money) && settings_fit(chart_type, config)
 }
 
-/// What the type says the card carries: a chart has a title and SQL and no
-/// body, and a builder definition that passes `builder::validate` when it has
-/// one. A text card or heading has a body and nothing else.
+/// What the type says the card carries: a chart has a title and SQL, maybe a
+/// rows source, no body, and a builder definition that passes
+/// `builder::validate` when it has one; a text card or heading has a body and
+/// nothing else. SQLite's `trim` strips spaces only, so blank rows SQL is
+/// judged here and not by the column's `CHECK`.
 pub fn content_fits(input: &WidgetInput) -> bool {
     if !input.chart_type.is_text() {
         return not_blank(&input.title)
             && not_blank(&input.sql_query)
             && input.body.is_none()
+            && input.rows_sql.as_deref().is_none_or(not_blank)
             && input
                 .builder
                 .as_ref()
@@ -60,6 +63,7 @@ pub fn content_fits(input: &WidgetInput) -> bool {
         && input.title.is_empty()
         && input.sql_query.is_empty()
         && input.project_id.is_none()
+        && input.rows_sql.is_none()
         && input.builder.is_none()
         && input.visual_config == VisualConfig::default()
 }

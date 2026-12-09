@@ -85,6 +85,7 @@ fn input(dashcard: &DashCard, chart_type: ChartType, body: &str) -> WidgetInput 
         width,
         height,
         project_id: None,
+        rows_sql: None,
     }
 }
 

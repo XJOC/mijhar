@@ -26,6 +26,7 @@ fn input(title: &str, position: i64) -> WidgetInput {
         project_id: None,
         tab_id: None,
         body: None,
+        rows_sql: None,
     }
 }
 
@@ -381,4 +382,38 @@ async fn missing_dashboard_or_widget_is_not_found() {
         widgets::delete(&pool, created.id).await,
         Err(StoreError::NotFound)
     ));
+}
+
+#[tokio::test]
+async fn the_rows_source_is_saved_changed_and_cleared_with_the_card() {
+    let (_dir, pool) = common::fresh_db().await.unwrap();
+    let place = place(&pool).await.unwrap();
+    let mut card = input("W", 0);
+    let none = widgets::create(&pool, place.dashboard_id, &card)
+        .await
+        .unwrap();
+    assert_eq!(none.rows_sql, None);
+
+    card.rows_sql = Some("SELECT * FROM orders".to_owned());
+    let created = widgets::create(&pool, place.dashboard_id, &card)
+        .await
+        .unwrap();
+    assert_eq!(created.rows_sql.as_deref(), Some("SELECT * FROM orders"));
+    let found = widgets::get(&pool, created.id).await.unwrap().widget;
+    assert_eq!(found.rows_sql, created.rows_sql);
+    let listed = widgets::list(&pool, place.dashboard_id).await.unwrap();
+    assert_eq!(
+        listed
+            .iter()
+            .map(|w| w.rows_sql.as_deref())
+            .collect::<Vec<_>>(),
+        [None, Some("SELECT * FROM orders")]
+    );
+
+    card.rows_sql = Some("SELECT id FROM orders".to_owned());
+    let changed = widgets::update(&pool, created.id, &card).await.unwrap();
+    assert_eq!(changed.rows_sql.as_deref(), Some("SELECT id FROM orders"));
+    card.rows_sql = None;
+    let cleared = widgets::update(&pool, created.id, &card).await.unwrap();
+    assert_eq!(cleared.rows_sql, None);
 }

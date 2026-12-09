@@ -6,6 +6,7 @@ use std::time::{Duration, Instant};
 
 use crate::EngineError;
 use crate::csv::CsvWriter;
+use crate::drill::{self, RowsBy};
 use crate::guard;
 use crate::json::JsonWriter;
 use crate::limits::{Cell, Limits, Output, QueryLimiter};
@@ -69,7 +70,22 @@ pub async fn execute(
     query: &Query<'_>,
 ) -> Execution {
     let started = Instant::now();
-    let result = run(sources, limiter, project, query).await;
+    let result = run(sources, limiter, project, query, None).await;
+    finish(project, started, result)
+}
+
+/// `execute` for the rows behind a clicked mark: the query is the card's
+/// rows source, and `by` is the condition wrapped around it after the
+/// template and before the guard, so the guard reads what the database runs.
+pub async fn execute_by(
+    sources: &Sources,
+    limiter: &QueryLimiter,
+    project: &ProjectSource,
+    query: &Query<'_>,
+    by: &RowsBy<'_>,
+) -> Execution {
+    let started = Instant::now();
+    let result = run(sources, limiter, project, query, Some(by)).await;
     finish(project, started, result)
 }
 
@@ -117,8 +133,12 @@ async fn run(
     limiter: &QueryLimiter,
     project: &ProjectSource,
     query: &Query<'_>,
+    by: Option<&RowsBy<'_>>,
 ) -> Result<Output, EngineError> {
-    let rendered = template::render_for(query.sql, query.vars, project.kind)?;
+    let mut rendered = template::render_for(query.sql, query.vars, project.kind)?;
+    if let Some(by) = by {
+        rendered = drill::wrap(rendered, by, project.kind)?;
+    }
     guard::check_for(&rendered.sql, &project.db_name, project.kind)?;
     let _slot = limiter.acquire().await?;
     let pool = sources.pool(project)?;
@@ -217,7 +237,7 @@ impl Writer {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::source::SourceKind;
+    use crate::source::{Connection, SourceKind};
 
     fn project() -> ProjectSource {
         ProjectSource {
@@ -225,7 +245,7 @@ mod tests {
             kind: SourceKind::MySql,
             // Never set: a query that got past the guard would fail with
             // `source_not_configured`, not with the guard's code.
-            env_url_key: "MIJHAR_TEST_VARIABLE_THAT_IS_NEVER_SET".to_owned(),
+            connection: Connection::EnvUrl("MIJHAR_TEST_VARIABLE_THAT_IS_NEVER_SET".to_owned()),
             db_name: "shop".to_owned(),
             max_connections: 1,
             limits: Limits {
@@ -268,6 +288,47 @@ mod tests {
         let execution = run_sql("SELECT 1").await;
         assert_eq!(execution.status, Status::Error);
         assert_eq!(execution.error, Some(EngineError::SourceNotConfigured));
+    }
+
+    async fn run_by(sql: &str, column: &str) -> Execution {
+        let query = Query {
+            sql,
+            vars: &[],
+            format: Format::Json,
+        };
+        let by = RowsBy { column, value: "x" };
+        execute_by(
+            &Sources::new(),
+            &QueryLimiter::new(1),
+            &project(),
+            &query,
+            &by,
+        )
+        .await
+    }
+
+    #[tokio::test]
+    async fn rows_pass_through_the_guard_wrapped_and_reach_the_source() {
+        let execution = run_by("SELECT city FROM orders;  ", "city").await;
+        assert_eq!(execution.error, Some(EngineError::SourceNotConfigured));
+    }
+
+    #[tokio::test]
+    async fn a_rows_source_that_is_not_one_select_is_blocked_whatever_it_hides() {
+        for (sql, expected) in [
+            ("DELETE FROM orders", EngineError::SqlNotSelect),
+            ("SELECT 1; DELETE FROM orders", EngineError::SqlUnsupported),
+            (
+                "SELECT * FROM other.orders",
+                EngineError::SqlForeignDatabase,
+            ),
+            ("SELECT SLEEP(5) AS a", EngineError::SqlForbiddenFunction),
+            ("", EngineError::SqlEmpty),
+        ] {
+            let execution = run_by(sql, "a").await;
+            assert_eq!(execution.error, Some(expected), "{sql:?}");
+            assert_eq!(execution.status, Status::Blocked, "{sql:?}");
+        }
     }
 
     #[test]

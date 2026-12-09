@@ -5,7 +5,7 @@ mod cookie;
 #[cfg(feature = "dev-login")]
 mod dev_login;
 mod flow;
-mod hex;
+pub(crate) mod hex;
 mod identity;
 mod oidc;
 mod origin;

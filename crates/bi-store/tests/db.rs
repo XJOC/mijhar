@@ -19,6 +19,7 @@ async fn creates_schema_in_empty_file() {
             "folders",
             "project_permissions",
             "projects",
+            "public_links",
             "query_logs",
             "schema_labels",
             "sessions",

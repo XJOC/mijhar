@@ -138,7 +138,7 @@ async fn browsable_source(
     project_id: i64,
 ) -> Result<ProjectSource, AppError> {
     let project = browsable_project(state, user, project_id).await?;
-    query::runnable_source(&project)
+    query::runnable_source(state, &project)
 }
 
 #[cfg(test)]

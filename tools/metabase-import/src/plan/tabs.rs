@@ -151,6 +151,7 @@ mod tests {
                 width: 2,
                 height: 2,
                 project_id: None,
+                rows_sql: None,
             },
             tab,
             row,

@@ -36,6 +36,7 @@ Copy `.env.example` from the repository and fill it in. Every variable is docume
 | `OIDC_ISSUER_URL`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | The sign-in provider. Register `<PUBLIC_URL>/api/v1/auth/oidc/callback` as the redirect URL with it. |
 | `ALLOWED_EMAIL_DOMAINS` | Optional: the allowed email domains. |
 | `MAX_CONCURRENT_QUERIES` | Optional: how many queries run at once on the whole server. Default 4. |
+| `SECRET_KEY` | Optional: the key that encrypts the database passwords you type in the admin screen. Exactly 64 hexadecimal characters; make one with `openssl rand -hex 32`. Without it, projects that use a URL variable work as before, but a password cannot be saved. Keep it out of the backup: `mijhar backup` never contains it, so a copy of the data alone opens no project database. Changing it makes every saved password unreadable until you enter it again in the admin screen. |
 | `BIND_ADDR`, `DATABASE_PATH` | Listen address and SQLite path. The Docker image and the systemd unit set both, so leave them out of the settings file. |
 
 **The database URL of each project** is a variable in the same file. Its name is whatever you type in the "environment variable" field when you add the project in the admin screen. For a project whose variable is `SALES_DB_URL`:

@@ -19,7 +19,7 @@ Read-only SQL dashboards and a table explorer for MySQL and MariaDB, in one bina
 
 <br />
 
-<a href="#roadmap"><img src="docs/assets/progress-en.svg" width="720" alt="Progress: version 1 100%, Metabase feature parity 44%, databases 33%, one-command install and languages 0%, rest of version 2 0%" /></a>
+<a href="#roadmap"><img src="docs/assets/progress-en.svg" width="720" alt="Progress: version 1 100%, Metabase feature parity 44%, databases 67%, one-command install and languages 83%, rest of version 2 50%" /></a>
 
 <br /><br />
 
@@ -118,10 +118,10 @@ Percentages in the card above count finished items, not the size of each item. W
 
 <br />
 
-- [ ] One-command install: a Docker image and a ready binary with every release
-- [ ] First-run setup in the browser, and password sign-in
-- [ ] Add a project database from the admin screen
-- [ ] English interface, and languages added by the community
+- [x] One-command install: a Docker image and a ready binary with every release
+- [x] First-run setup in the browser, and password sign-in
+- [x] Add a project database from the admin screen
+- [x] English interface, and languages added by the community
 - [ ] Drag and resize cards on the dashboard
 - [ ] Organization identity: name, logo and colour
 - [ ] Scheduled reports and a query log

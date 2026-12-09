@@ -7,7 +7,7 @@ use axum::extract::State;
 use axum::http::StatusCode;
 use bi_store::StoreError;
 use bi_store::builder::BuilderDef;
-use bi_store::json_fields::VisualConfig;
+use bi_store::json_fields::{Click, VisualConfig};
 use bi_store::models::{ChartType, Widget};
 use bi_store::repos::projects;
 use bi_store::repos::widgets::{self, WidgetInput};
@@ -40,6 +40,14 @@ pub struct WidgetBody {
     /// dashboard; `null` for every other type.
     body: Option<String>,
     visual_config: VisualConfig,
+    /// Admins only, like `sql_query`: left out for everyone else. The inner
+    /// `None` is a card without a rows source, written as `null`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    rows_sql: Option<Option<String>>,
+    /// Whether a click on a mark can open rows: a rows source exists and the
+    /// card's click setting is not `off`. Everyone who opens the board gets
+    /// it, so the browser decides what is clickable without the SQL.
+    rows: bool,
     position: i64,
     width: i64,
     height: i64,
@@ -64,6 +72,8 @@ impl WidgetBody {
             chart_type: widget.chart_type,
             sql_query: for_admin.then_some(widget.sql_query),
             body: widget.body,
+            rows: widget.rows_sql.is_some() && widget.visual_config.click != Some(Click::Off),
+            rows_sql: for_admin.then_some(widget.rows_sql),
             visual_config: widget.visual_config,
             position: widget.position,
             width: widget.width,
@@ -91,6 +101,8 @@ pub struct NewWidget {
     tab_id: Option<i64>,
     #[serde(default)]
     body: Option<String>,
+    #[serde(default)]
+    rows_sql: Option<String>,
     /// Missing or `null` means a card written as SQL.
     #[serde(default)]
     builder: Option<BuilderDef>,
@@ -114,6 +126,9 @@ pub struct WidgetUpdate {
     tab_id: Option<i64>,
     #[serde(default)]
     body: Option<String>,
+    /// Missing or `null` means no rows source.
+    #[serde(default)]
+    rows_sql: Option<String>,
     /// Missing or `null` detaches the card from the builder.
     #[serde(default)]
     builder: Option<BuilderDef>,
@@ -132,6 +147,7 @@ impl WidgetUpdate {
             project_id: self.project_id,
             tab_id: self.tab_id,
             body: self.body,
+            rows_sql: self.rows_sql,
             builder: self.builder,
         };
         require(
@@ -177,6 +193,7 @@ pub async fn create(
         project_id: body.project_id,
         tab_id: body.tab_id,
         body: body.body,
+        rows_sql: body.rows_sql,
         builder: body.builder,
     };
     let input = fields.validate()?;
@@ -257,6 +274,8 @@ mod tests {
         expected["project_id"] = json!(project.id);
         expected["tab_id"] = Value::Null;
         expected["body"] = Value::Null;
+        expected["rows_sql"] = Value::Null;
+        expected["rows"] = json!(false);
         expected["builder"] = Value::Null;
         assert_eq!(sent.body, expected);
 

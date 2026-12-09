@@ -65,19 +65,20 @@ pub async fn export(
     Ok(hold(csv_response(id, output)?, slot))
 }
 
-/// A widget the user may run, with what running it needs.
-struct Target {
-    widget: Widget,
+/// A widget the user may run, with what running it needs. The rows routes
+/// open a card the same way.
+pub(super) struct Target {
+    pub(super) widget: Widget,
     /// The project the widget reads from.
-    project_id: i64,
-    source: ProjectSource,
-    filters: Vec<DashboardFilter>,
+    pub(super) project_id: i64,
+    pub(super) source: ProjectSource,
+    pub(super) filters: Vec<DashboardFilter>,
 }
 
 impl Target {
     /// A widget the user may not run is `403` whether or not its project is
     /// active; an admin running an inactive project gets `project_inactive`.
-    async fn open(state: &AppState, user: &User, id: i64) -> Result<Self, AppError> {
+    pub(super) async fn open(state: &AppState, user: &User, id: i64) -> Result<Self, AppError> {
         let pool = &state.pool;
         let found = widgets::get(pool, id).await?;
         let folder = folders::get(pool, found.folder_id).await?;
@@ -98,7 +99,7 @@ impl Target {
         if found.widget.chart_type.is_text() {
             return Err(AppError::InvalidInput);
         }
-        let source = query::runnable_source(&project)?;
+        let source = query::runnable_source(state, &project)?;
         let dashboard = dashboards::get(pool, found.widget.dashboard_id).await?;
         Ok(Self {
             widget: found.widget,

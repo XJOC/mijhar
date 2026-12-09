@@ -6,9 +6,10 @@
 use std::time::Duration;
 
 use bi_engine::EngineError;
-use bi_engine::executor::{Execution, Format, Query, Status, execute};
+use bi_engine::drill::RowsBy;
+use bi_engine::executor::{Execution, Format, Query, Status, execute, execute_by};
 use bi_engine::limits::{Limits, QueryLimiter};
-use bi_engine::source::{ProjectSource, SourceKind, Sources};
+use bi_engine::source::{Connection, ProjectSource, SourceKind, Sources};
 use bi_engine::template::{VarKind, Variable};
 use serde_json::{Value, json};
 
@@ -16,7 +17,7 @@ fn project(max_rows: u64, max_bytes: usize, timeout: Duration) -> ProjectSource 
     ProjectSource {
         id: 1,
         kind: SourceKind::Postgres,
-        env_url_key: "MIJHAR_TEST_URL".to_owned(),
+        connection: Connection::EnvUrl("MIJHAR_TEST_URL".to_owned()),
         db_name: "shop".to_owned(),
         // One connection: if a cut connection went back dirty, the next
         // query on the same pool would get it.
@@ -224,7 +225,7 @@ async fn a_slow_query_ends_as_a_timeout() {
 #[tokio::test]
 async fn a_missing_url_variable_is_not_configured() {
     let mut missing = roomy();
-    missing.env_url_key = "MIJHAR_TEST_URL_THAT_IS_NEVER_SET".to_owned();
+    missing.connection = Connection::EnvUrl("MIJHAR_TEST_URL_THAT_IS_NEVER_SET".to_owned());
     let execution = run_with(&missing, "SELECT 1", &[], Format::Json).await;
     assert_eq!(execution.error, Some(EngineError::SourceNotConfigured));
 }
@@ -236,4 +237,64 @@ async fn a_schema_name_with_quotes_cannot_add_a_statement() {
     odd.db_name = "x\", \"other_schema".to_owned();
     let execution = run_with(&odd, "SELECT * FROM secret", &[], Format::Json).await;
     assert_ne!(execution.status, Status::Ok);
+}
+
+/// `sql` has the number filter `upto`; `upto` empty means the filter is unset.
+async fn rows_by(sql: &str, column: &str, value: &str, upto: &str) -> Execution {
+    let upto = vec![upto.to_owned()];
+    let vars = [Variable {
+        name: "upto",
+        kind: VarKind::Number,
+        multiple: false,
+        values: &upto,
+    }];
+    let query = Query {
+        sql,
+        vars: &vars,
+        format: Format::Json,
+    };
+    let by = RowsBy { column, value };
+    execute_by(
+        &Sources::new(),
+        &QueryLimiter::new(4),
+        &roomy(),
+        &query,
+        &by,
+    )
+    .await
+}
+
+#[tokio::test]
+async fn the_clicked_value_is_compared_as_text_whatever_the_column_holds() {
+    let sql = "SELECT id, customer_id, note FROM orders [[WHERE id <= {{upto}}]] ORDER BY id;";
+    // An integer column, with a variable before the wrapper's own marker.
+    let value = json_rows(&rows_by(sql, "customer_id", "3", "50").await);
+    let ids: Vec<_> = value["rows"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|row| row[0].clone())
+        .collect();
+    assert_eq!(ids, [json!(2), json!(12), json!(22), json!(32), json!(42)]);
+    // A text column, a note with `%`, and values that are not SQL.
+    let value = json_rows(&rows_by(sql, "note", "50% off", "").await);
+    assert_eq!(value["rows"].as_array().unwrap().len(), 4);
+    for hostile in ["x' OR '1'='1", "'; DROP TABLE orders; --", "\\"] {
+        let value = json_rows(&rows_by(sql, "note", hostile, "").await);
+        assert_eq!(value["rows"], json!([]), "{hostile}");
+    }
+    // A column the source does not return is the database's error.
+    let missing = rows_by(sql, "nope", "1", "").await;
+    assert_eq!(missing.error, Some(EngineError::QueryFailed));
+    // A line comment on the last line does not swallow the wrapper.
+    let commented = "SELECT id FROM orders -- end";
+    let value = json_rows(&rows_by(commented, "id", "7", "").await);
+    assert_eq!(value["rows"], json!([[7]]));
+}
+
+#[tokio::test]
+async fn a_date_column_is_clicked_by_its_text() {
+    let sql = "SELECT generate_series(1, 3) AS n, DATE '2024-02-29' + generate_series(0, 2) AS day";
+    let value = json_rows(&rows_by(sql, "day", "2024-03-01", "").await);
+    assert_eq!(value["rows"], json!([[2, "2024-03-01"]]));
 }

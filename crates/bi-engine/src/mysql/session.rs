@@ -24,13 +24,34 @@ const TIMEOUT_ERRORS: [u16; 2] = [3024, 1969];
 pub(crate) fn connect_options(url: &str) -> Result<MySqlConnectOptions, EngineError> {
     let options =
         MySqlConnectOptions::from_str(url).map_err(|_| EngineError::SourceNotConfigured)?;
+    Ok(tuned(options))
+}
+
+/// Options from the fields themselves, so the password is never part of a
+/// string that could be parsed, printed or logged.
+pub(crate) fn field_options(
+    host: &str,
+    port: u16,
+    user: &str,
+    password: &str,
+) -> MySqlConnectOptions {
+    tuned(
+        MySqlConnectOptions::new()
+            .host(host)
+            .port(port)
+            .username(user)
+            .password(password),
+    )
+}
+
+fn tuned(options: MySqlConnectOptions) -> MySqlConnectOptions {
     // sqlx adds PIPES_AS_CONCAT to sql_mode and forces time_zone to +00:00 by
     // default. Both change what a query means (`||`, NOW(), TIMESTAMP), so
     // queries would no longer match a plain MySQL client or Metabase.
-    Ok(options
+    options
         .pipes_as_concat(false)
         .timezone(None)
-        .statement_cache_capacity(STATEMENT_CACHE))
+        .statement_cache_capacity(STATEMENT_CACHE)
 }
 
 /// A pool that connects on first use. Every new connection runs `prepare`

@@ -203,6 +203,7 @@ fn widget(title: &str, position: i64, width: i64) -> WidgetInput {
         project_id: None,
         tab_id: None,
         body: None,
+        rows_sql: None,
     }
 }
 

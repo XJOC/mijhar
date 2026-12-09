@@ -1,5 +1,6 @@
 mod admin;
 mod dashboards;
+mod drill;
 mod explorer;
 mod filter_values;
 mod health;
@@ -13,9 +14,16 @@ mod builder_card_tests;
 #[cfg(test)]
 mod card_tab_tests;
 #[cfg(test)]
+#[cfg(feature = "live-db")]
+mod drill_live_tests;
+#[cfg(test)]
+mod drill_tests;
+#[cfg(test)]
 mod labels_limit_tests;
 #[cfg(test)]
 mod labels_tests;
+#[cfg(test)]
+mod rows_source_tests;
 #[cfg(test)]
 mod tab_delete_tests;
 #[cfg(test)]
@@ -56,6 +64,8 @@ fn api_v1(state: &AppState) -> Router<AppState> {
         )
         .route("/widgets/{id}/run", post(widgets::run))
         .route("/widgets/{id}/export.csv", post(widgets::export))
+        .route("/widgets/{id}/rows", post(drill::rows))
+        .route("/widgets/{id}/rows.csv", post(drill::rows_csv))
         .route("/projects/{id}/preview-sql", post(preview::preview))
         .route("/projects/{id}/schema", get(explorer::schema))
         .route("/projects/{id}/labels", get(explorer::labels))

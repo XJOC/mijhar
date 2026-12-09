@@ -4,7 +4,7 @@
 
 ## التقدم نحو v1
 
-**آخر تحديث:** 2026-12-08
+**آخر تحديث:** 2026-12-09
 
 **الإجمالي: 68 من 68 مساراً مدموجاً (100%).** مسارات الإصدار الثاني (الصفوف `v2` في الجدول) خارج هذه النسبة.
 
@@ -132,3 +132,16 @@
 | v2 | [`import-mbql-joins`](tracks/import-mbql-joins.md) | تكملة الترجمة: حالات الربط وأعمدة JSON والجداول المؤرشفة التي ظهرت في التصدير الحقيقي | v2، مدموج |
 | v2 | [`web-pie-total`](tracks/web-pie-total.md) | الدائرة حلقة وفي وسطها المجموع، كما في Metabase | v2، مدموج |
 | v2 | [`web-pie-legend`](tracks/web-pie-legend.md) | أسماء الدائرة ونسبها بجانب الحلقة حين تتسع البطاقة | v2، مدموج |
+| v2 | [`release-ci`](tracks/release-ci.md) | كل إصدار يبني صورة Docker وملفاً تنفيذياً لـLinux على amd64 وarm64 | v2، مدموج |
+| v2 | [`release-prerelease`](tracks/release-prerelease.md) | النسخة التجريبية لا تأخذ وسم `latest` في الصورة ولا "Latest" في GitHub | v2، مدموج |
+| v2 | [`web-i18n`](tracks/web-i18n.md) | الواجهة بالإنجليزية، ومبدّل اللغة، وملف اللغة المختارة وحده يُحمَّل | v2، مدموج |
+| v2 | [`web-i18n-tail`](tracks/web-i18n-tail.md) | تتمة اللغات: ربط القوائم والأحجام بلغة الصفحة | v2، مدموج |
+| v2 | [`design-setup`](tracks/design-setup.md) | تصميم: الإعداد الأول وصفحة الدخول بكلمة مرور | تصميم v2، مدموج |
+| v2 | [`server-password`](tracks/server-password.md) | الإعداد الأول والدخول بكلمة مرور: الخادم | v2، مدموج |
+| v2 | [`server-password-fix`](tracks/server-password-fix.md) | عدّاد المحاولات بحد 1000 بريد، وhash كلمة المرور لا يظهر في السجل | v2، مدموج |
+| v2 | [`web-password`](tracks/web-password.md) | الإعداد الأول والدخول بكلمة مرور: الواجهة | v2، مدموج |
+| v2 | [`engine-postgres`](tracks/engine-postgres.md) | قواعد PostgreSQL بجانب MySQL وMariaDB | v2، مدموج |
+| v2 | [`web-drill-filter`](tracks/web-drill-filter.md) | النقر على الرسم يفلتر اللوحة | v2، مدموج |
+| v2 | [`builder-sql`](tracks/builder-sql.md) | منشئ الأسئلة: توليد SQL من التعريف في المتصفح | v2، مدموج |
+| v2 | [`db-server`](tracks/db-server.md) | قاعدة المشروع من شاشة الإدارة: الخادم، وكلمة القاعدة مشفّرة | v2، مدموج |
+| v2 | [`db-web`](tracks/db-web.md) | قاعدة المشروع من شاشة الإدارة: الواجهة | v2، مدموج |
