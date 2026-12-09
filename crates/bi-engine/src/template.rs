@@ -4,13 +4,13 @@
 //! variable inside quotes is an error instead: a bind marker cannot go there,
 //! and leaving it as text would run the query with a silently wrong filter.
 
+use std::fmt::Write as _;
+
 use crate::EngineError;
+use crate::source::SourceKind;
 
 /// Matches the UI's list filter limit; also caps the bind count per variable.
 const MAX_LIST_VALUES: usize = 100;
-
-/// MySQL's bind marker. Other engines get their own marker in their folder.
-const MARKER: &str = "?";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum VarKind {
@@ -34,7 +34,8 @@ pub enum BindValue {
     Text(String),
     Int(i64),
     Float(f64),
-    /// Validated `YYYY-MM-DD`; MySQL compares it with `DATE` columns directly.
+    /// Validated `YYYY-MM-DD`. MySQL compares the text with `DATE` columns
+    /// directly; PostgreSQL binds it as a date.
     Date(String),
 }
 
@@ -52,7 +53,19 @@ struct Block {
     has_empty: bool,
 }
 
+/// `render_for` for MySQL, which is what the Metabase import reads.
 pub fn render(sql: &str, vars: &[Variable<'_>]) -> Result<Rendered, EngineError> {
+    render_for(sql, vars, SourceKind::MySql)
+}
+
+/// `kind` decides the bind marker and how the lexer reads quotes, escapes and
+/// comments, which differ between the engines.
+pub fn render_for(
+    sql: &str,
+    vars: &[Variable<'_>],
+    kind: SourceKind,
+) -> Result<Rendered, EngineError> {
+    let postgres = kind == SourceKind::Postgres;
     let bytes = sql.as_bytes();
     let mut out = Rendered {
         sql: String::with_capacity(sql.len()),
@@ -65,17 +78,11 @@ pub fn render(sql: &str, vars: &[Variable<'_>]) -> Result<Rendered, EngineError>
     let mut i = 0;
     while let Some(&byte) = bytes.get(i) {
         let next = bytes.get(i + 1).copied();
+        if let Some(end) = skip_literal(sql, i, vars, postgres)? {
+            i = end;
+            continue;
+        }
         match (byte, next) {
-            (b'\'' | b'"' | b'`', _) => {
-                let end = skip_quoted(bytes, i);
-                if names_defined_variable(sql.get(i..end).unwrap_or_default(), vars) {
-                    return Err(EngineError::TemplateVariableInString);
-                }
-                i = end;
-            }
-            (b'#', _) => i = skip_line(bytes, i),
-            (b'-', Some(b'-')) if is_dash_comment(bytes, i) => i = skip_line(bytes, i),
-            (b'/', Some(b'*')) => i = skip_block_comment(bytes, i),
             (b'[', Some(b'[')) => {
                 out.sql.push_str(&sql[copied..i]);
                 if block.is_some() {
@@ -102,7 +109,7 @@ pub fn render(sql: &str, vars: &[Variable<'_>]) -> Result<Rendered, EngineError>
             }
             (b'{', Some(b'{')) => {
                 out.sql.push_str(&sql[copied..i]);
-                i = replace_variable(sql, i, vars, block.as_mut(), &mut out)?;
+                i = replace_variable(sql, i, vars, block.as_mut(), &mut out, kind)?;
                 copied = i;
             }
             _ => i += 1,
@@ -115,6 +122,40 @@ pub fn render(sql: &str, vars: &[Variable<'_>]) -> Result<Rendered, EngineError>
     Ok(out)
 }
 
+/// The index just past the string, quoted name or comment that starts at `i`,
+/// or `None` when `i` starts none. Nothing inside one is template syntax; a
+/// defined variable inside a string or a quoted name is an error.
+fn skip_literal(
+    sql: &str,
+    i: usize,
+    vars: &[Variable<'_>],
+    postgres: bool,
+) -> Result<Option<usize>, EngineError> {
+    let bytes = sql.as_bytes();
+    let Some(&byte) = bytes.get(i) else {
+        return Ok(None);
+    };
+    let next = bytes.get(i + 1).copied();
+    let quoted_end = match (byte, next) {
+        (b'\'' | b'"', _) => Some(skip_quoted(bytes, i, backslash_escapes(bytes, i, postgres))),
+        (b'`', _) if !postgres => Some(skip_quoted(bytes, i, false)),
+        (b'$', _) if postgres => dollar_quote_end(bytes, i),
+        _ => None,
+    };
+    if let Some(end) = quoted_end {
+        if names_defined_variable(sql.get(i..end).unwrap_or_default(), vars) {
+            return Err(EngineError::TemplateVariableInString);
+        }
+        return Ok(Some(end));
+    }
+    Ok(match (byte, next) {
+        (b'#', _) if !postgres => Some(skip_line(bytes, i)),
+        (b'-', Some(b'-')) if postgres || is_dash_comment(bytes, i) => Some(skip_line(bytes, i)),
+        (b'/', Some(b'*')) => Some(skip_block_comment(bytes, i, postgres)),
+        _ => None,
+    })
+}
+
 /// Handles the `{{` at `start` and returns the index just past its `}}`.
 fn replace_variable(
     sql: &str,
@@ -122,6 +163,7 @@ fn replace_variable(
     vars: &[Variable<'_>],
     block: Option<&mut Block>,
     out: &mut Rendered,
+    kind: SourceKind,
 ) -> Result<usize, EngineError> {
     let end = find_close(sql.as_bytes(), start + 2).ok_or(EngineError::TemplateUnclosedVariable)?;
     let name = sql[start + 2..end].trim();
@@ -129,7 +171,7 @@ fn replace_variable(
         .iter()
         .find(|v| v.name == name)
         .ok_or(EngineError::TemplateUndefinedVariable)?;
-    if !substitute(var, out)? {
+    if !substitute(var, out, kind)? {
         match block {
             Some(open) => open.has_empty = true,
             None => return Err(EngineError::TemplateMissingValue),
@@ -140,7 +182,11 @@ fn replace_variable(
 
 /// Writes the markers and binds for one variable. Returns false when the
 /// variable has no value, leaving `out` untouched.
-fn substitute(var: &Variable<'_>, out: &mut Rendered) -> Result<bool, EngineError> {
+fn substitute(
+    var: &Variable<'_>,
+    out: &mut Rendered,
+    kind: SourceKind,
+) -> Result<bool, EngineError> {
     let count = var.values.iter().filter(|v| !v.is_empty()).count();
     if count == 0 {
         return Ok(false);
@@ -155,7 +201,14 @@ fn substitute(var: &Variable<'_>, out: &mut Rendered) -> Result<bool, EngineErro
         if n > 0 {
             out.sql.push_str(", ");
         }
-        out.sql.push_str(MARKER);
+        // PostgreSQL numbers its markers; the number comes from the binds
+        // already kept, so a dropped optional block leaves no gap.
+        match kind {
+            SourceKind::MySql => out.sql.push('?'),
+            SourceKind::Postgres => {
+                let _ = write!(out.sql, "${}", out.binds.len() + 1);
+            }
+        }
         out.binds.push(parse_value(var.kind, raw)?);
     }
     Ok(true)
@@ -214,13 +267,32 @@ fn is_valid_date(s: &str) -> bool {
     year > 0 && (1..=days_in_month).contains(&day)
 }
 
-/// Index just past the closing quote. `''` doubles a quote everywhere; a
-/// backslash escapes only inside string literals, as in MySQL's default mode.
-fn skip_quoted(bytes: &[u8], start: usize) -> usize {
+/// True when a backslash escapes inside the quote that starts at `start`:
+/// MySQL's string literals, and PostgreSQL's `E'...'` strings only.
+fn backslash_escapes(bytes: &[u8], start: usize, postgres: bool) -> bool {
+    match (bytes.get(start).copied(), postgres) {
+        (Some(b'`'), _) => false,
+        (_, false) => true,
+        (Some(b'\''), true) => {
+            let prefix = start.checked_sub(1).and_then(|i| bytes.get(i));
+            let before = start.checked_sub(2).and_then(|i| bytes.get(i));
+            matches!(prefix, Some(b'e' | b'E')) && !before.is_some_and(|&b| is_identifier_byte(b))
+        }
+        (_, true) => false,
+    }
+}
+
+fn is_identifier_byte(byte: u8) -> bool {
+    byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'$') || byte >= 0x80
+}
+
+/// Index just past the closing quote. `''` doubles a quote everywhere;
+/// `backslash` says whether a backslash escapes the next byte.
+fn skip_quoted(bytes: &[u8], start: usize, backslash: bool) -> usize {
     let quote = bytes.get(start).copied();
     let mut i = start + 1;
     while let Some(&byte) = bytes.get(i) {
-        if byte == b'\\' && quote != Some(b'`') {
+        if byte == b'\\' && backslash {
             i += 2;
         } else if Some(byte) == quote {
             if bytes.get(i + 1).copied() == quote {
@@ -267,12 +339,59 @@ fn skip_line(bytes: &[u8], start: usize) -> usize {
         .map_or(bytes.len(), |n| start + n + 1)
 }
 
-fn skip_block_comment(bytes: &[u8], start: usize) -> usize {
-    bytes
-        .windows(2)
-        .skip(start + 2)
-        .position(|w| w == b"*/")
-        .map_or(bytes.len(), |n| start + 2 + n + 2)
+/// PostgreSQL block comments nest; MySQL's end at the first `*/`.
+fn skip_block_comment(bytes: &[u8], start: usize, nested: bool) -> usize {
+    let mut depth = 1;
+    let mut i = start + 2;
+    while let Some(pair) = bytes.get(i..i + 2) {
+        match pair {
+            b"*/" => {
+                depth -= 1;
+                i += 2;
+                if depth == 0 || !nested {
+                    return i;
+                }
+            }
+            b"/*" if nested => {
+                depth += 1;
+                i += 2;
+            }
+            _ => i += 1,
+        }
+    }
+    bytes.len()
+}
+
+/// Index just past a PostgreSQL dollar-quoted string (`$$...$$` or
+/// `$tag$...$tag$`) that starts at `start`, or `None` when the `$` starts
+/// something else: a `$1` marker, or the middle of an identifier.
+fn dollar_quote_end(bytes: &[u8], start: usize) -> Option<usize> {
+    if start
+        .checked_sub(1)
+        .and_then(|i| bytes.get(i))
+        .is_some_and(|&b| is_identifier_byte(b))
+    {
+        return None;
+    }
+    let tag_len = bytes
+        .iter()
+        .skip(start + 1)
+        .enumerate()
+        .take_while(|&(n, &b)| {
+            b == b'_' || b >= 0x80 || b.is_ascii_alphabetic() || (n > 0 && b.is_ascii_digit())
+        })
+        .count();
+    let open_end = start + 1 + tag_len;
+    if bytes.get(open_end) != Some(&b'$') {
+        return None;
+    }
+    let tag = bytes.get(start..=open_end)?;
+    let body = bytes.get(open_end + 1..)?;
+    let end = body
+        .windows(tag.len())
+        .position(|w| w == tag)
+        .map_or(bytes.len(), |n| open_end + 1 + n + tag.len());
+    Some(end)
 }
 
 fn find_close(bytes: &[u8], from: usize) -> Option<usize> {
@@ -286,6 +405,10 @@ fn find_close(bytes: &[u8], from: usize) -> Option<usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn render_pg(sql: &str, vars: &[Variable<'_>]) -> Result<Rendered, EngineError> {
+        render_for(sql, vars, SourceKind::Postgres)
+    }
 
     fn vals(items: &[&str]) -> Vec<String> {
         items.iter().map(|s| (*s).to_owned()).collect()
@@ -626,5 +749,121 @@ mod tests {
                 text("Riyadh"),
             ]
         );
+    }
+
+    #[test]
+    fn postgres_numbers_its_markers_in_order() {
+        let a = vals(&["1"]);
+        let ids = vals(&["2", "3"]);
+        let vars = [
+            var("a", VarKind::Number, &a),
+            list("ids", VarKind::Number, &ids),
+        ];
+        let out = render_pg("WHERE a = {{a}} AND id IN ({{ids}}) AND b = {{a}}", &vars).unwrap();
+        assert_eq!(out.sql, "WHERE a = $1 AND id IN ($2, $3) AND b = $4");
+        assert_eq!(out.binds.len(), 4);
+    }
+
+    #[test]
+    fn a_dropped_postgres_block_leaves_no_gap_in_the_numbers() {
+        let a = vals(&["1"]);
+        let none = vals(&[""]);
+        let b = vals(&["2"]);
+        let vars = [
+            var("a", VarKind::Number, &a),
+            var("none", VarKind::Number, &none),
+            var("b", VarKind::Number, &b),
+        ];
+        let out = render_pg(
+            "WHERE a = {{a}} [[ AND x = {{b}} AND y = {{none}} ]] AND z = {{b}}",
+            &vars,
+        )
+        .unwrap();
+        assert_eq!(out.sql, "WHERE a = $1  AND z = $2");
+        assert_eq!(out.binds, vec![BindValue::Int(1), BindValue::Int(2)]);
+    }
+
+    #[test]
+    fn postgres_skips_dollar_quoted_text() {
+        for sql in [
+            "SELECT $$ {{a}} [[ ' $$",
+            "SELECT $tag$ {{a}} $$ still inside $tag$",
+            "SELECT $_t1$ {{a}} $_t1$",
+        ] {
+            assert_eq!(render_pg(sql, &[]).unwrap().sql, sql);
+        }
+        let v = vals(&["1"]);
+        let vars = [var("a", VarKind::Number, &v)];
+        assert_eq!(
+            render_pg("SELECT $$ {{a}} $$", &vars),
+            Err(EngineError::TemplateVariableInString)
+        );
+        // The first `$$` inside `$a$` does not close it.
+        assert_eq!(
+            render_pg("SELECT $a$ $$ {{a}} $a$", &vars),
+            Err(EngineError::TemplateVariableInString)
+        );
+        let out = render_pg("SELECT $$x$$ || {{a}}", &vars).unwrap();
+        assert_eq!(out.sql, "SELECT $$x$$ || $1");
+    }
+
+    #[test]
+    fn a_dollar_marker_or_identifier_tail_is_not_a_quote() {
+        let v = vals(&["1"]);
+        let vars = [var("a", VarKind::Number, &v)];
+        let out = render_pg("SELECT a$b$, $1 + {{a}}", &vars).unwrap();
+        assert_eq!(out.sql, "SELECT a$b$, $1 + $1");
+    }
+
+    #[test]
+    fn postgres_backslash_escapes_only_in_e_strings() {
+        let v = vals(&["1"]);
+        let vars = [var("a", VarKind::Number, &v)];
+        // Plain string: the backslash is a character, so the quote closes it.
+        let out = render_pg(r"SELECT 'a\' || {{a}}", &vars).unwrap();
+        assert_eq!(out.sql, r"SELECT 'a\' || $1");
+        // E string: the backslash hides the quote, the string goes on.
+        assert_eq!(
+            render_pg(r"SELECT E'it\'s {{a}}'", &vars),
+            Err(EngineError::TemplateVariableInString)
+        );
+        // `e` at the end of an identifier is not an E prefix.
+        let out = render_pg(r"SELECT name'a\' || {{a}}", &vars).unwrap();
+        assert_eq!(out.sql, r"SELECT name'a\' || $1");
+    }
+
+    #[test]
+    fn postgres_has_no_hash_comment_or_backtick_quote() {
+        let v = vals(&["1"]);
+        let vars = [var("a", VarKind::Number, &v)];
+        let out = render_pg("SELECT '{}'::jsonb #> '{a}' = {{a}}", &vars).unwrap();
+        assert_eq!(out.sql, "SELECT '{}'::jsonb #> '{a}' = $1");
+        let out = render_pg("SELECT `x {{a}}", &vars).unwrap();
+        assert_eq!(out.sql, "SELECT `x $1");
+    }
+
+    #[test]
+    fn postgres_dash_dash_is_always_a_comment_and_block_comments_nest() {
+        let v = vals(&["1"]);
+        let vars = [var("a", VarKind::Number, &v)];
+        let sql = "SELECT 5--{{a}}\n, 1";
+        assert_eq!(render_pg(sql, &vars).unwrap().sql, sql);
+        let sql = "SELECT /* a /* {{a}} */ {{a}} */ 1";
+        assert_eq!(render_pg(sql, &vars).unwrap().sql, sql);
+        // Closed after the inner comment: the variable is live again.
+        let out = render_pg("SELECT /* /* */ */ {{a}}", &vars).unwrap();
+        assert_eq!(out.sql, "SELECT /* /* */ */ $1");
+    }
+
+    #[test]
+    fn postgres_double_quotes_are_identifiers() {
+        let v = vals(&["1"]);
+        let vars = [var("a", VarKind::Number, &v)];
+        assert_eq!(
+            render_pg("SELECT \"col {{a}}\"", &vars),
+            Err(EngineError::TemplateVariableInString)
+        );
+        let out = render_pg("SELECT \"a\"\"b\" = {{a}}", &vars).unwrap();
+        assert_eq!(out.sql, "SELECT \"a\"\"b\" = $1");
     }
 }

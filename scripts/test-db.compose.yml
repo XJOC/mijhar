@@ -1,4 +1,4 @@
-# Throwaway MySQL and MariaDB servers for the live engine tests
+# Throwaway MySQL, MariaDB and PostgreSQL servers for the live engine tests
 # (crates/bi-engine, feature `live-db`). Started and removed by
 # scripts/test-db.sh; nothing is kept on disk.
 #
@@ -37,6 +37,23 @@ services:
       - /var/lib/mysql
     healthcheck:
       test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 2s
+      timeout: 5s
+      retries: 60
+
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_PASSWORD: root
+      POSTGRES_DB: mijhar_test
+    command: ["-c", "timezone=Asia/Riyadh"]
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-33063}:5432"
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      # TCP, not the socket, for the same reason as MySQL above.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "mijhar_test"]
       interval: 2s
       timeout: 5s
       retries: 60

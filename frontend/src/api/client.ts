@@ -4,13 +4,22 @@ export class ApiError extends Error {
   readonly status: number;
   /** The stable `code` from the error body, or null when the body has none (e.g. a proxy error page). */
   readonly code: string | null;
+  /** Seconds from a `Retry-After` header (429 `too_many_attempts`), or null when the response has none. */
+  readonly retryAfterSeconds: number | null;
 
-  constructor(status: number, code: string | null) {
+  constructor(status: number, code: string | null, retryAfterSeconds: number | null = null) {
     super(`request failed with status ${String(status)}${code === null ? '' : ` (${code})`}`);
     this.name = 'ApiError';
     this.status = status;
     this.code = code;
+    this.retryAfterSeconds = retryAfterSeconds;
   }
+}
+
+/** Only the seconds form of the header; an HTTP date or a junk value reads as absent. */
+function readRetryAfter(response: Response): number | null {
+  const value = response.headers.get('Retry-After');
+  return value !== null && /^\d+$/.test(value.trim()) ? Number(value.trim()) : null;
 }
 
 async function readErrorCode(response: Response): Promise<string | null> {
@@ -28,7 +37,7 @@ async function readErrorCode(response: Response): Promise<string | null> {
 async function request(path: string, init: RequestInit): Promise<Response> {
   const response = await fetch(`${API_BASE}${path}`, { ...init, credentials: 'same-origin' });
   if (!response.ok) {
-    throw new ApiError(response.status, await readErrorCode(response));
+    throw new ApiError(response.status, await readErrorCode(response), readRetryAfter(response));
   }
   return response;
 }
