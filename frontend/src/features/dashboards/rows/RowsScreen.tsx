@@ -47,7 +47,7 @@ function Failure({ error, board, cardId, onRetry }: { error: unknown; board: str
         <>
           {canRetry(error) && <Button onClick={onRetry}>{t('action.retry')}</Button>}
           {admin && (
-            <Link to={`/admin/widgets/${String(cardId)}`} className={`${buttonClass()} no-underline`}>
+            <Link to={`/cards/${String(cardId)}/edit`} className={`${buttonClass()} no-underline`}>
               {t('rows.open_editor')}
             </Link>
           )}

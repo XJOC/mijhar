@@ -1,24 +1,55 @@
 import { matchPath } from 'react-router';
 
+export type SectionId = 'home' | 'dashboards' | 'data' | 'settings';
+
+/**
+ * A map page is the map itself and has no column. A work page keeps the
+ * column beside the board, the rows or the settings. A bare page is a work
+ * page whose workbench takes the whole width: no rail and no column above
+ * 760px, though the phone drawer still offers them.
+ */
+export type PageKind = 'map' | 'work' | 'bare';
+
 export interface PageLayout {
+  /** The section the rail marks; null on a page no section owns, such as "not found". */
+  section: SectionId | null;
+  kind: PageKind;
   /** The page lays out its own columns edge to edge, without the main padding. */
   fullBleed: boolean;
-  /** Above 760px the tree column is dropped; on phones the drawer still opens. */
-  treeless: boolean;
 }
 
-// The card editor is a workbench that needs the full width, and its breadcrumb
-// is the way back (DESIGN.md, Card editor, Focus). The dashboard and its
-// editor keep the tree, because moving between dashboards happens there.
-// `/editor/new` is the same editor opened from the table explorer, with no dashboard yet.
-const CARD_EDITOR = ['/admin/widgets/:id', '/admin/dashboards/:id/widgets/new', '/editor/new'];
-const FULL_BLEED_WITH_TREE = ['/dashboards/:id'];
-
-function matchesAny(patterns: readonly string[], pathname: string): boolean {
-  return patterns.some((pattern) => matchPath(pattern, pathname) !== null);
+interface Page {
+  pattern: string;
+  section: SectionId;
+  kind: PageKind;
+  fullBleed?: boolean;
 }
+
+// The One List Rule (DESIGN.md, Navigation) decides `kind`: a page that lists
+// projects or databases has no column. The card editors are workbenches that
+// need the full width, and their breadcrumb is the way back. `/editor/new` is
+// the same editor opened from a table, with no dashboard yet.
+const PAGES: readonly Page[] = [
+  { pattern: '/', section: 'home', kind: 'map' },
+  { pattern: '/dashboards', section: 'dashboards', kind: 'map' },
+  { pattern: '/projects/:id', section: 'dashboards', kind: 'map' },
+  { pattern: '/folders/:id', section: 'dashboards', kind: 'map' },
+  { pattern: '/dashboards/:id', section: 'dashboards', kind: 'work', fullBleed: true },
+  { pattern: '/dashboards/:id/rows', section: 'dashboards', kind: 'work' },
+  { pattern: '/dashboards/:id/edit', section: 'dashboards', kind: 'work' },
+  { pattern: '/dashboards/:id/cards/new', section: 'dashboards', kind: 'bare' },
+  { pattern: '/cards/:id/edit', section: 'dashboards', kind: 'bare' },
+  { pattern: '/data', section: 'data', kind: 'map' },
+  { pattern: '/data/:id', section: 'data', kind: 'map' },
+  { pattern: '/data/:id/:table', section: 'data', kind: 'work' },
+  { pattern: '/editor/new', section: 'data', kind: 'bare' },
+  { pattern: '/settings/*', section: 'settings', kind: 'work' },
+];
 
 export function pageLayout(pathname: string): PageLayout {
-  const treeless = matchesAny(CARD_EDITOR, pathname);
-  return { treeless, fullBleed: treeless || matchesAny(FULL_BLEED_WITH_TREE, pathname) };
+  const page = PAGES.find((candidate) => matchPath(candidate.pattern, pathname) !== null);
+  if (page === undefined) {
+    return { section: null, kind: 'map', fullBleed: false };
+  }
+  return { section: page.section, kind: page.kind, fullBleed: page.kind === 'bare' || page.fullBleed === true };
 }

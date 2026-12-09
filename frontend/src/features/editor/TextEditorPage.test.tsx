@@ -58,8 +58,8 @@ function render(path: string, view: DashboardView = tabbed): string {
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[path]}>
         <Routes>
-          <Route path="/admin/dashboards/:id/widgets/new" element={<NewTextPage />} />
-          <Route path="/admin/widgets/:id" element={<EditTextPage />} />
+          <Route path="/dashboards/:id/cards/new" element={<NewTextPage />} />
+          <Route path="/cards/:id/edit" element={<EditTextPage />} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -71,7 +71,7 @@ function text(html: string): string {
 }
 
 test('a new text card starts empty in the tab it was opened from, and Save says why it is off', () => {
-  const html = render('/admin/dashboards/3/widgets/new?kind=text&tab=12');
+  const html = render('/dashboards/3/cards/new?kind=text&tab=12');
   expect(text(html)).toContain(t('text_editor.new_text'));
   expect(html).toMatch(/<option value="12" selected="">المدن<\/option>/);
   expect(text(html)).toContain(t('text_editor.note_empty_text'));
@@ -80,7 +80,7 @@ test('a new text card starts empty in the tab it was opened from, and Save says 
 });
 
 test('has the toolbar, the kind toggle for a new card, and the marks allowed', () => {
-  const html = render('/admin/dashboards/3/widgets/new?kind=text');
+  const html = render('/dashboards/3/cards/new?kind=text');
   for (const label of ['text_editor.tool_heading', 'text_editor.tool_bold', 'text_editor.tool_italic', 'text_editor.tool_link', 'text_editor.tool_bullets', 'text_editor.tool_numbers'] as const) {
     expect(html).toContain(`aria-label="${t(label)}"`);
   }
@@ -91,7 +91,7 @@ test('has the toolbar, the kind toggle for a new card, and the marks allowed', (
 });
 
 test('runs nothing and asks for nothing a query needs: no SQL, no project, no run', () => {
-  const html = render('/admin/dashboards/3/widgets/new?kind=text');
+  const html = render('/dashboards/3/cards/new?kind=text');
   const shown = text(html);
   expect(shown).not.toContain(t('editor.run'));
   expect(shown).not.toContain(t('editor.project'));
@@ -101,7 +101,7 @@ test('runs nothing and asks for nothing a query needs: no SQL, no project, no ru
 });
 
 test('a new heading is one line of up to 120 characters with no toolbar, no size and no kind to change after', () => {
-  const html = render('/admin/dashboards/3/widgets/new?kind=heading');
+  const html = render('/dashboards/3/cards/new?kind=heading');
   expect(text(html)).toContain(t('text_editor.new_heading'));
   expect(html).not.toContain('<textarea');
   expect(html).not.toContain('role="toolbar"');
@@ -111,7 +111,7 @@ test('a new heading is one line of up to 120 characters with no toolbar, no size
 });
 
 test('an existing text card opens with its text, its size and its tab, and no kind to choose', () => {
-  const html = render('/admin/widgets/3?dashboard=3');
+  const html = render('/cards/3/edit?dashboard=3');
   expect(text(html)).toContain(t('text_editor.edit_text'));
   expect(html).toContain('### كيف تُحسب');
   expect(html).toMatch(/<option value="11" selected="">نظرة عامة<\/option>/);
@@ -119,13 +119,13 @@ test('an existing text card opens with its text, its size and its tab, and no ki
 });
 
 test('previews the card beside the cards of its row, by title only', () => {
-  const html = render('/admin/widgets/3?dashboard=3');
+  const html = render('/cards/3/edit?dashboard=3');
   expect(text(html)).toContain(t('text_editor.where_tab').replace('{name}', 'نظرة عامة'));
   expect(text(html)).toContain('الإيرادات و');
   expect(html).not.toContain('SELECT');
 });
 
 test('a card that is not a text card is not found here', () => {
-  expect(text(render('/admin/widgets/1?dashboard=3'))).toContain(t('state.not_found'));
-  expect(text(render('/admin/widgets/99?dashboard=3'))).toContain(t('state.not_found'));
+  expect(text(render('/cards/1/edit?dashboard=3'))).toContain(t('state.not_found'));
+  expect(text(render('/cards/99/edit?dashboard=3'))).toContain(t('state.not_found'));
 });

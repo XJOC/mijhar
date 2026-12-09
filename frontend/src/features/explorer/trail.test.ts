@@ -21,10 +21,10 @@ describe('readTrail', () => {
 
 describe('pushTrail and popTrail', () => {
   it('go back to the table before, carrying the rest of the trail', () => {
-    const state = pushTrail(['/projects/1/tables/a'], '/projects/1/tables/b?page=2');
+    const state = pushTrail(['/data/1/a'], '/data/1/b?page=2');
     expect(popTrail(state.explorerTrail)).toEqual({
-      to: '/projects/1/tables/b?page=2',
-      state: { explorerTrail: ['/projects/1/tables/a'] },
+      to: '/data/1/b?page=2',
+      state: { explorerTrail: ['/data/1/a'] },
     });
   });
 

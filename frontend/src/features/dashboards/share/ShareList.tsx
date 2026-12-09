@@ -81,7 +81,7 @@ export function ShareList({ links, labelOf, onNew }: ShareListProps) {
           <Icon name="link" />
           {t('share.new')}
         </button>
-        <Link to="/admin/public-links" className="text-label text-accent-text max-phone:py-2.5">
+        <Link to="/settings/public-links" className="text-label text-accent-text max-phone:py-2.5">
           {t('share.all_links')}
         </Link>
       </div>

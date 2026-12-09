@@ -21,7 +21,7 @@ export function ListEmpty() {
       title={t('alert.empty_title')}
       glyph={<Icon name="bell" className="text-muted" />}
       actions={
-        <Link to="/admin/dashboards" className={`${buttonClass()} no-underline`}>
+        <Link to="/dashboards" className={`${buttonClass()} no-underline`}>
           {t('alert.empty_go')}
         </Link>
       }

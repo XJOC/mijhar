@@ -8,7 +8,7 @@ import { CardMenu } from './CardMenu';
 import { cardTools, type AlertTool, type CardToolState } from './cardTools';
 
 const idle: CardToolState = {
-  editTo: '/admin/widgets/41?dashboard=11',
+  editTo: '/cards/41/edit?dashboard=11',
   onRefresh: () => undefined,
   refreshing: false,
   fetching: false,
@@ -17,7 +17,7 @@ const idle: CardToolState = {
   forbidden: false,
 };
 
-const NEW_TO = '/admin/alerts/new?card=41&dashboard=11';
+const NEW_TO = '/settings/alerts/new?card=41&dashboard=11';
 
 function bell(count: number, met = 0, failed = 0): AlertTool {
   const tools = cardTools({ ...idle, alert: { widgetId: 41, cardTitle: 'الطلبات', summary: { count, met, failed }, newTo: NEW_TO, filtersNote: '' } });

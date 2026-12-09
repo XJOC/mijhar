@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 
 import { t } from '../i18n';
 import { Icon } from './icons';
+import { ShowColumnButton } from './ShowColumnButton';
 
 export interface Crumb {
   label: string;
@@ -10,10 +11,14 @@ export interface Crumb {
   to?: string;
 }
 
-/** Where the page sits: project, then folder or section. */
+/**
+ * Where the page sits: project, then folder or section. When the person hid
+ * the column of a work page, the button that brings it back starts the trail.
+ */
 export function Breadcrumbs({ items }: { items: Crumb[] }) {
   return (
     <nav aria-label={t('workspace.breadcrumbs')} className="flex flex-wrap items-center gap-1.5 text-label text-muted">
+      <ShowColumnButton />
       {items.map((item, index) => (
         <Fragment key={`${String(index)}-${item.label}`}>
           {index > 0 && <Icon name="chevronForward" size={12} className="rtl:-scale-x-100" />}

@@ -44,7 +44,7 @@ function ProjectDetails({ project }: { project: Project }) {
   const remove = useAdminMutation(
     () => apiSend<never>('DELETE', path),
     [adminKeys.projects, adminKeys.allPermissions, WORKSPACE_TREE_KEY],
-    () => void navigate('/admin/projects'),
+    () => void navigate('/settings/databases'),
   );
 
   return (

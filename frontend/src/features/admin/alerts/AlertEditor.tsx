@@ -105,7 +105,7 @@ export function AlertEditor(props: AlertEditorProps) {
   const preview = useAlertPreview(model.previewBody);
   const saving = useEditorSave({ editingId, body: model.saveBody, problem: model.problem, email: me.email, offset });
   const defs = place?.view.filters ?? model.dashboardView?.filters ?? [];
-  const header = { note: saving.note, cancelTo: editingId === null ? '/admin/alerts' : `/admin/alerts/${String(editingId)}`, canSave: model.problem === null, saving: saving.saving, onSave: saving.save };
+  const header = { note: saving.note, cancelTo: editingId === null ? '/settings/alerts' : `/settings/alerts/${String(editingId)}`, canSave: model.problem === null, saving: saving.saving, onSave: saving.save };
 
   return (
     <div className="flex min-h-full flex-col">

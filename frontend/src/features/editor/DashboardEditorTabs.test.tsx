@@ -45,9 +45,9 @@ function render(view: DashboardView, search = ''): string {
   client.setQueryData(WORKSPACE_TREE_KEY, tree);
   return renderToStaticMarkup(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={[`/admin/dashboards/3${search}`]}>
+      <MemoryRouter initialEntries={[`/dashboards/3/edit${search}`]}>
         <Routes>
-          <Route path="/admin/dashboards/:id" element={<DashboardEditorPage />} />
+          <Route path="/dashboards/:id/edit" element={<DashboardEditorPage />} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,

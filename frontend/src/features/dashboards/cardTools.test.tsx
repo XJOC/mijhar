@@ -6,7 +6,7 @@ import { t } from '../../i18n';
 import { CardMenu } from './CardMenu';
 import { cardEditorPath, cardTools, type CardToolState } from './cardTools';
 
-const EDITOR = '/admin/widgets/4?dashboard=3';
+const EDITOR = '/cards/4/edit?dashboard=3';
 
 const idle: CardToolState = {
   editTo: undefined,
@@ -37,7 +37,7 @@ test('an admin menu holds edit card, refresh, then CSV, Excel and PDF, in that o
 
 test('edit card is a link to the card editor', () => {
   const html = renderMenu({ ...idle, editTo: EDITOR });
-  expect(html).toMatch(/<a[^>]*data-card-tool="edit"[^>]*href="\/admin\/widgets\/4\?dashboard=3"|<a[^>]*href="\/admin\/widgets\/4\?dashboard=3"[^>]*data-card-tool="edit"/);
+  expect(html).toMatch(/<a[^>]*data-card-tool="edit"[^>]*href="\/cards\/4\/edit\?dashboard=3"|<a[^>]*href="\/cards\/4\/edit\?dashboard=3"[^>]*data-card-tool="edit"/);
 });
 
 test('the card editor opens at the card, beside its dashboard', () => {

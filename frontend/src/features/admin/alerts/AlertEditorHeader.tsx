@@ -23,7 +23,7 @@ const NOTE_TONE = { ok: 'text-up', problem: 'text-ink-2', plain: 'text-muted' } 
 export function AlertEditorHeader({ title, sentence, note, cancelTo, canSave, saving, onSave }: AlertEditorHeaderProps) {
   return (
     <header className="flex flex-col gap-2 border-b border-seam px-5 py-4 max-phone:px-4">
-      <Breadcrumbs items={[{ label: t('alert.title'), to: '/admin/alerts' }, { label: title }]} />
+      <Breadcrumbs items={[{ label: t('alert.title'), to: '/settings/alerts' }, { label: title }]} />
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div className="flex min-w-0 max-w-[70ch] flex-col gap-1.5">
           <h1 className="text-headline font-semibold text-pretty">{title}</h1>

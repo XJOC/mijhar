@@ -74,5 +74,5 @@ test('a link already made has no address to copy or open: it names who made it a
   expect(html).toContain('بدر العمري');
   expect(html).toContain(t('share.row_never'));
   expect(html).toContain('إلغاء الرابط');
-  expect(html).toContain('/admin/public-links');
+  expect(html).toContain('/settings/public-links');
 });

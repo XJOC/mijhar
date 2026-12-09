@@ -75,8 +75,8 @@ function render(path: string, view: DashboardView = dashboard, list: Project[] =
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[path]}>
         <Routes>
-          <Route path="/admin/widgets/:id" element={<EditWidgetPage />} />
-          <Route path="/admin/dashboards/:id/widgets/new" element={<NewWidgetPage />} />
+          <Route path="/cards/:id/edit" element={<EditWidgetPage />} />
+          <Route path="/dashboards/:id/cards/new" element={<NewWidgetPage />} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -90,11 +90,11 @@ function expectHomeLink(html: string) {
 }
 
 test('a widget gone from its dashboard links back home without asking for a refresh', () => {
-  expectHomeLink(render('/admin/widgets/9?dashboard=3'));
+  expectHomeLink(render('/cards/9/edit?dashboard=3'));
 });
 
 test('a widget link without its dashboard links back home', () => {
-  expectHomeLink(render('/admin/widgets/9'));
+  expectHomeLink(render('/cards/9/edit'));
 });
 
 /** The project list's options as [label, selected], in the order drawn. */
@@ -108,7 +108,7 @@ function projectOptions(html: string): [string, boolean][] {
 }
 
 test('a saved card opens on its own project, and an inactive project is marked in the list', () => {
-  const html = render('/admin/widgets/9?dashboard=3', { ...dashboard, widgets: [fromAnalytics] });
+  const html = render('/cards/9/edit?dashboard=3', { ...dashboard, widgets: [fromAnalytics] });
   expect(projectOptions(html)).toEqual([
     ['Analytics', true],
     [`Archive (${t('projects.inactive')})`, false],
@@ -119,7 +119,7 @@ test('a saved card opens on its own project, and an inactive project is marked i
 test("a new card starts on the dashboard's project", () => {
   // On a MySQL project the builder shows its question first, and the project select sits with the display groups.
   const postgres = projects.map((item) => ({ ...item, kind: 'postgres' as const }));
-  const html = render('/admin/dashboards/3/widgets/new', dashboard, postgres);
+  const html = render('/dashboards/3/cards/new', dashboard, postgres);
   expect(projectOptions(html).filter(([, selected]) => selected)).toEqual([['Shop', true]]);
 });
 
@@ -128,25 +128,25 @@ const OVERVIEW = { id: 11, name: 'Overview', position: 0 };
 const tabbed: DashboardView = { ...dashboard, tabs: [OVERVIEW, CITIES], widgets: [{ ...fromAnalytics, tab_id: 12 }] };
 
 test('cancel returns to the tab a saved card sits in', () => {
-  expect(render('/admin/widgets/9?dashboard=3', tabbed)).toContain('href="/admin/dashboards/3?tab=12"');
+  expect(render('/cards/9/edit?dashboard=3', tabbed)).toContain('href="/dashboards/3/edit?tab=12"');
 });
 
 test('cancel returns to the tab a new card was added to, and to the first tab when the address names none', () => {
-  expect(render('/admin/dashboards/3/widgets/new?tab=12', tabbed)).toContain('href="/admin/dashboards/3?tab=12"');
-  expect(render('/admin/dashboards/3/widgets/new', tabbed)).toContain('href="/admin/dashboards/3?tab=11"');
+  expect(render('/dashboards/3/cards/new?tab=12', tabbed)).toContain('href="/dashboards/3/edit?tab=12"');
+  expect(render('/dashboards/3/cards/new', tabbed)).toContain('href="/dashboards/3/edit?tab=11"');
 });
 
 test('a dashboard without tabs keeps its plain way back', () => {
-  expect(render('/admin/dashboards/3/widgets/new')).toContain('href="/admin/dashboards/3"');
+  expect(render('/dashboards/3/cards/new')).toContain('href="/dashboards/3/edit"');
 });
 
 test('a text card is not opened here, where there is no SQL for it', () => {
   const note = { ...fromAnalytics, id: 10, title: '', chart_type: 'text' as const, sql_query: '', body: 'ملاحظة' };
-  expectHomeLink(render('/admin/widgets/10?dashboard=3', { ...dashboard, widgets: [note] }));
+  expectHomeLink(render('/cards/10/edit?dashboard=3', { ...dashboard, widgets: [note] }));
 });
 
 test('a new card on a MySQL project opens in the question builder, with its switch and its first step', () => {
-  const html = render('/admin/dashboards/3/widgets/new');
+  const html = render('/dashboards/3/cards/new');
   expect(html).toContain(t('builder.side_question'));
   expect(html).toContain(t('builder.side_display'));
   expect(html).toContain(t('builder.sql_by_builder'));
@@ -154,14 +154,14 @@ test('a new card on a MySQL project opens in the question builder, with its swit
 
 test('a new card on any other kind of project starts as SQL, with no switch', () => {
   const postgres = projects.map((item) => ({ ...item, kind: 'postgres' as const }));
-  const html = render('/admin/dashboards/3/widgets/new', dashboard, postgres);
+  const html = render('/dashboards/3/cards/new', dashboard, postgres);
   expect(html).not.toContain(t('builder.side_question'));
   expect(html).not.toContain(t('builder.sql_by_builder'));
   expect(html).toContain(t('editor.sql_label'));
 });
 
 test('a saved SQL card stays a SQL card even on a MySQL project', () => {
-  const html = render('/admin/widgets/9?dashboard=3', { ...dashboard, widgets: [fromAnalytics] });
+  const html = render('/cards/9/edit?dashboard=3', { ...dashboard, widgets: [fromAnalytics] });
   expect(html).not.toContain(t('builder.side_question'));
 });
 
@@ -170,7 +170,7 @@ test('a saved builder card opens in the builder, with the SQL block its question
     ...fromAnalytics,
     builder: { version: 1, table: 'orders', joins: [], computed: [], conditions: [], measures: [], breakdowns: [], columns: [], sort: [], limit: null },
   };
-  const html = render('/admin/widgets/9?dashboard=3', { ...dashboard, widgets: [builderCard] });
+  const html = render('/cards/9/edit?dashboard=3', { ...dashboard, widgets: [builderCard] });
   expect(html).toContain(t('builder.side_question'));
   expect(html).toContain(t('builder.sql_by_builder'));
 });

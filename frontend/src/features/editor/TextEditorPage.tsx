@@ -74,7 +74,7 @@ function TextEditor({ dashboard, widget, kind, tabParam }: TextEditorProps) {
   const [form, setForm] = useState(saved);
   const save = useSaveText(dashboard, widget);
   const status = textEditorStatus(form, JSON.stringify(form) !== JSON.stringify(saved));
-  const back = `/admin/dashboards/${String(dashboard.id)}${form.tab_id === null ? '' : `?${TAB_PARAM}=${String(form.tab_id)}`}`;
+  const back = `/dashboards/${String(dashboard.id)}/edit${form.tab_id === null ? '' : `?${TAB_PARAM}=${String(form.tab_id)}`}`;
   const headline = HEADLINE[form.kind][widget === null ? 'new' : 'edit'];
 
   return (
@@ -159,14 +159,14 @@ function TextLoader({ dashboardId, widgetId, kind }: LoaderProps) {
   );
 }
 
-/** `/admin/dashboards/:id/widgets/new?kind=text|heading&tab=<id>` */
+/** `/dashboards/:id/cards/new?kind=text|heading&tab=<id>` */
 export function NewTextPage() {
   const dashboardId = Number(useParams().id);
   const [search] = useSearchParams();
   return <TextLoader dashboardId={dashboardId} widgetId={null} kind={search.get('kind') === 'heading' ? 'heading' : 'text'} />;
 }
 
-/** `/admin/widgets/:id?dashboard=<id>` for a text or heading card. */
+/** `/cards/:id/edit?dashboard=<id>` for a text or heading card. */
 export function EditTextPage() {
   const widgetId = Number(useParams().id);
   const [search] = useSearchParams();

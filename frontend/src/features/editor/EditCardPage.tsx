@@ -14,7 +14,7 @@ import { useDashboard } from '../dashboards/useDashboard';
 const EditWidgetPage = lazy(() => import('./WidgetEditorPage').then((module) => ({ default: module.EditWidgetPage })));
 const EditTextPage = lazy(() => import('./TextEditorPage').then((module) => ({ default: module.EditTextPage })));
 
-/** `/admin/widgets/:id?dashboard=<id>`: tells a text card from a query card, which only the dashboard knows. */
+/** `/cards/:id/edit?dashboard=<id>`: tells a text card from a query card, which only the dashboard knows. */
 export function EditCardPage() {
   const widgetId = Number(useParams().id);
   const dashboardId = Number(useSearchParams()[0].get('dashboard'));

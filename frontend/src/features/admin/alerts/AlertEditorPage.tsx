@@ -16,8 +16,8 @@ function Notice({ children }: { children: ReactNode }) {
 }
 
 /**
- * `/admin/alerts/new` (a card and its dashboard's filters in the link when it opened from the bell, none when it
- * opened from the list) and `/admin/alerts/:id/edit`. It says plainly when mail is off or the card is gone, before
+ * `/settings/alerts/new` (a card and its dashboard's filters in the link when it opened from the bell, none when it
+ * opened from the list) and `/settings/alerts/:id/edit`. It says plainly when mail is off or the card is gone, before
  * the editor itself draws.
  */
 function AlertEditorPage({ me }: { me: Me }) {
@@ -40,7 +40,7 @@ function AlertEditorPage({ me }: { me: Me }) {
         <Notice>
           <MailOff
             actions={
-              <Link to="/admin/alerts" className={`${buttonClass()} no-underline`}>
+              <Link to="/settings/alerts" className={`${buttonClass()} no-underline`}>
                 {t('alert.back_to_list')}
               </Link>
             }
