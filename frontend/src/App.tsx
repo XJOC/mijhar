@@ -13,6 +13,7 @@ import { NotFound } from './components/ErrorState';
 import { initTheme } from './components/theme';
 import { AdminGuard } from './features/admin/AdminGuard';
 import { DashboardsAdminPage } from './features/admin/dashboards/DashboardsAdminPage';
+import { PublicLinksPage } from './features/admin/links/PublicLinksPage';
 import { PermissionsPage } from './features/admin/permissions/PermissionsPage';
 import { ProjectPage } from './features/admin/projects/ProjectPage';
 import { ProjectsPage } from './features/admin/projects/ProjectsPage';
@@ -64,6 +65,7 @@ const router = createBrowserRouter(
           <Route path="projects/:id" element={<ProjectPage />} />
           <Route path="permissions" element={<PermissionsPage />} />
           <Route path="dashboards" element={<DashboardsAdminPage />} />
+          <Route path="public-links" element={<PublicLinksPage />} />
           <Route path="dashboards/:id" element={<LazyDashboardEditorPage />} />
           <Route path="dashboards/:id/widgets/new" element={<LazyNewWidgetPage />} />
           <Route path="widgets/:id" element={<LazyEditWidgetPage />} />
