@@ -5,7 +5,7 @@ import { Button } from '../../../components/Button';
 import { SkeletonBar } from '../../../components/Skeleton';
 import { plural, t } from '../../../i18n';
 import { formatNumber } from '../../dashboards/charts/format';
-import { useSchema } from '../../explorer/schema';
+import { useBuilderSchema } from '../../builder/useBuilderData';
 import { Monogram } from '../Monogram';
 import { summarize } from './dataModel';
 import { seamedCellClass } from './grids';
@@ -24,8 +24,9 @@ function Largest({ names }: { names: readonly string[] }) {
 }
 
 function Details({ project, engine }: { project: WorkspaceProject; engine: string | null }) {
-  // Asked for each database on its own, so one that fails does not hide the rest.
-  const schema = useSchema(project.id);
+  // The schema entry the builder and the table pages share, kept five minutes. Asked for each
+  // database on its own, so one that fails does not hide the rest.
+  const schema = useBuilderSchema(project.id, true);
   if (schema.isPending) {
     return (
       <div role="status" aria-label={t('state.loading')} className="flex flex-col gap-2.5">

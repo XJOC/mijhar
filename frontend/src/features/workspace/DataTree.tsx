@@ -6,7 +6,8 @@ import { Button } from '../../components/Button';
 import { Skeleton } from '../../components/Skeleton';
 import { plural, t } from '../../i18n';
 import { formatNumber } from '../dashboards/charts/format';
-import { filterTables, useSchema } from '../explorer/schema';
+import { useBuilderSchema } from '../builder/useBuilderData';
+import { filterTables } from '../explorer/schema';
 import { FilterField } from './FilterField';
 import { Monogram } from './Monogram';
 import { countClass, groupHeadClass, groupLinkClass, leafItemClass } from './navStyles';
@@ -78,7 +79,7 @@ function Tables({ projectId, tables, place, hung }: TablesProps) {
 
 /** The tables of one database, asked for only once the database is open (the schema cache serves the rest). */
 function TablesOf({ project, place, filter, hung }: { project: WorkspaceProject; place: Place; filter: string; hung: boolean }) {
-  const schema = useSchema(project.id);
+  const schema = useBuilderSchema(project.id, true);
   if (schema.isPending) {
     return (
       <div className="px-2.5 py-2">
@@ -104,7 +105,7 @@ function TablesOf({ project, place, filter, hung }: { project: WorkspaceProject;
 /** A database row: monogram, name and, once its tables have been read, how many. */
 function DatabaseRow({ project, place, filter, expanded, onToggle }: { project: WorkspaceProject; place: Place; filter: string; expanded: boolean; onToggle: () => void }) {
   // Read when open, and served from the cache when the data map already did.
-  const schema = useSchema(project.id, expanded);
+  const schema = useBuilderSchema(project.id, expanded);
   const count = schema.data?.tables.length;
   return (
     <li>
@@ -132,7 +133,7 @@ export function DataTree({ projects, place }: { projects: readonly WorkspaceProj
   const only = projects.length === 1 ? projects[0] : undefined;
   const current = place.projectId ?? only?.id ?? null;
   const open = useOpen(new Set(current === null ? [] : [projectKey(current)]), text.trim() !== '');
-  const size = useSchema(current ?? 0, current !== null).data?.tables.length ?? 0;
+  const size = useBuilderSchema(current ?? 0, current !== null).data?.tables.length ?? 0;
 
   return (
     <div className="flex flex-col">
