@@ -19,7 +19,7 @@ Read-only SQL dashboards and a table explorer for MySQL and MariaDB, in one bina
 
 <br />
 
-<a href="#roadmap"><img src="docs/assets/progress-en.svg" width="720" alt="Progress: version 1 100%, Metabase feature parity 56%, databases 67%, one-command install and languages 83%, rest of version 2 50%" /></a>
+<a href="#roadmap"><img src="docs/assets/progress-en.svg" width="720" alt="Progress: version 1 100%, Metabase feature parity 67%, databases 67%, one-command install and languages 100%, rest of version 2 50%" /></a>
 
 <br /><br />
 
@@ -97,7 +97,7 @@ Each organization runs its own copy on its own server. No hosted service, and no
 Percentages in the card above count finished items, not the size of each item. Work finished after 1.0.0 is in the code and ships with version 2.
 
 <details>
-<summary><b>Metabase parity, item by item</b> (5 of 9)</summary>
+<summary><b>Metabase parity, item by item</b> (6 of 9)</summary>
 
 <br />
 
@@ -105,7 +105,7 @@ Percentages in the card above count finished items, not the size of each item. W
 - [x] Five more chart types (horizontal bar, combo, funnel, gauge, progress) and a number with comparison
 - [x] Filter value lists read from the database
 - [x] Import of questions built without SQL: 70 of 81 in a real Metabase move become SQL cards
-- [ ] A question builder inside Mijhar
+- [x] A question builder inside Mijhar
 - [x] Click a chart to filter the dashboard or open the detail rows
 - [ ] Alerts when a number crosses a limit
 - [ ] Excel and PDF export, and a public share link for a dashboard
