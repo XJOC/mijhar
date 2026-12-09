@@ -7,7 +7,7 @@ import { formatNumber } from '../../dashboards/charts/format';
 import { formatRunTime } from '../../dashboards/runTime';
 import { barsBody, funnelBody, gaugeBody, kpiBody, kpiSeriesBody, progressBody, sentence, tableBody, TABLE_ROW, type Box, type Paint } from './bodies';
 import { cardHeight, cardWidth, type BoardLayout } from './geometry';
-import { div, isolate, span, txt, type Html } from './html';
+import { div, isolate, smart, span, txt, type Html } from './html';
 import { comboBody, plotBody } from './plots';
 import { textBody } from './textBody';
 
@@ -48,7 +48,7 @@ function header(card: PdfCard, ctx: CardContext): Html {
       ? span(`font-size:10.5px;color:${colors.muted};border:1px solid ${colors.seamStrong};border-radius:3px;padding:1px 6px`, txt(t('widget.truncated')))
       : null;
   return div(`display:flex;align-items:center;gap:8px;height:${String(HEAD)}px`, [
-    div(`display:flex;flex:1;min-width:0;overflow:hidden;white-space:nowrap;font-size:13.5px;font-weight:600;color:${colors.ink}`, txt(card.widget.title)),
+    div(`display:flex;flex:1;min-width:0;overflow:hidden;white-space:nowrap;font-size:13.5px;font-weight:600;color:${colors.ink}`, smart(card.widget.title)),
     cut,
     stamp,
   ]);
@@ -95,7 +95,7 @@ function queryBody(widget: QueryWidget, result: QueryResult, box: Box, ctx: Card
     case 'bar':
     case 'area':
     case 'pie':
-      return type === 'bar' && drawsBarList(type, visual, result) ? barsBody(result, visual, box, ctx.paint) : plotBody(type, result, visual, box, rows, ctx.paint, ctx.theme);
+      return type === 'bar' && drawsBarList(type, visual, result) ? barsBody(result, visual, box, ctx.paint) : plotBody(type, result, visual, box, { cols: widget.width, rows }, ctx.paint, ctx.theme);
   }
 }
 

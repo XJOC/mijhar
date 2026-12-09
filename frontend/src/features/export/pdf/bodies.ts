@@ -1,6 +1,6 @@
 import type { Cell, QueryResult, VisualConfig } from '../../../api/types';
 import { t } from '../../../i18n';
-import { formatCell, formatFixed, formatPercent, isDateTimeCell, formatDateTime, isNumericCell } from '../../dashboards/charts/format';
+import { formatCell, formatDateTime, formatFixed, formatPercent, formatShare, isDateTimeCell, isNumericCell } from '../../dashboards/charts/format';
 import { changeTone, computeKpi, type ChangeTone } from '../../dashboards/charts/kpi';
 import { computeKpiSeries } from '../../dashboards/charts/kpiSeries';
 import { computeFunnel } from '../../dashboards/charts/funnel';
@@ -9,7 +9,7 @@ import { computeHBar } from '../../dashboards/charts/hbar';
 import { problemMessage, type ChartProblem } from '../../dashboards/charts/problem';
 import { computeProgress } from '../../dashboards/charts/progress';
 import { FONT_MONO } from './fonts';
-import { div, isolate, raw, span, txt, type Html } from './html';
+import { div, isolate, raw, smart, span, txt, type Html } from './html';
 import type { PdfColors } from './palette';
 import { riyalMark } from './riyal';
 
@@ -40,7 +40,11 @@ export function problemBody(problem: ChartProblem, paint: Paint): Html {
 
 /** A figure; an amount carries the riyal symbol on its left, in any direction (SAMA rule 2). */
 function figure(text: string, amount: boolean, color: string, size: number): Html {
-  return isolate([amount ? riyalMark(color, size) : null, amount ? raw('&#160;') : null, txt(text)], `${MONO};font-size:${String(size)}px;font-weight:500;color:${color}`);
+  const style = `${MONO};font-size:${String(size)}px;font-weight:500;color:${color}`;
+  if (!amount) {
+    return isolate(txt(text), style);
+  }
+  return div(`display:flex;direction:ltr;align-items:center;gap:${String(Math.round(size * 0.25))}px;${style}`, [riyalMark(color, size), span('', txt(text))]);
 }
 
 function triangle(up: boolean, color: string): Html {
@@ -62,7 +66,7 @@ function change(ratio: number, better: VisualConfig['better'], colors: PdfColors
 }
 
 function versus(previous: Html, colors: PdfColors): Html {
-  return span(`font-size:12px;color:${colors.muted}`, [txt(`${t('kpi.versus')} `), previous]);
+  return div(`display:flex;align-items:center;gap:4px;font-size:12px;color:${colors.muted};white-space:nowrap`, [span('', txt(t('kpi.versus'))), previous]);
 }
 
 function kpiLayout(figureHtml: Html, line: Html | null): Html {
@@ -80,7 +84,7 @@ export function kpiBody(result: QueryResult, visual: VisualConfig, paint: Paint)
   const line =
     ratio === null
       ? null
-      : div('display:flex;align-items:center;gap:10px', [
+      : div('display:flex;flex-wrap:wrap;align-items:center;column-gap:10px;row-gap:2px', [
           change(ratio, visual.better, colors),
           versus(figure(formatCell(previous), amount, colors.muted, 12), colors),
         ]);
@@ -108,7 +112,7 @@ function bar(share: number, color: string, track: string, height: number): Html 
 
 function rowLine(label: string, track: Html, value: Html, colors: PdfColors, labelWidth: number): Html {
   return div('display:flex;align-items:center;gap:10px;height:22px', [
-    div(`display:flex;width:${String(labelWidth)}px;font-size:12px;color:${colors.ink2};overflow:hidden;white-space:nowrap`, txt(label)),
+    div(`display:flex;width:${String(labelWidth)}px;font-size:12px;color:${colors.ink2};overflow:hidden;white-space:nowrap`, smart(label)),
     div('display:flex;flex:1', track),
     div(`display:flex;${MONO};font-size:12px;color:${colors.ink}`, value),
   ]);
@@ -154,9 +158,9 @@ export function funnelBody(result: QueryResult, visual: VisualConfig, box: Box, 
   const steps = computed.funnel.steps.slice(0, fit);
   const rows = steps.map((step) => {
     const text = formatCell(step.cell);
-    const rate = step.conversion === null ? '' : ` · ${formatPercent(step.conversion)}`;
+    const rate = step.conversion === null ? '' : ` · ${formatShare(step.conversion)}`;
     return div('display:flex;align-items:center;gap:10px;height:24px', [
-      div(`display:flex;width:110px;font-size:12px;color:${colors.ink2};overflow:hidden;white-space:nowrap`, txt(step.name)),
+      div(`display:flex;width:110px;font-size:12px;color:${colors.ink2};overflow:hidden;white-space:nowrap`, smart(step.name)),
       div('display:flex;flex:1', bar(step.share, colors.accent, colors.panel2, 14)),
       div(`display:flex;${MONO};font-size:12px;color:${colors.ink}`, isolate(txt(`${text}${rate}`))),
     ]);
@@ -172,13 +176,17 @@ export function progressBody(result: QueryResult, visual: VisualConfig, paint: P
   const { progress } = computed;
   const { colors } = paint;
   const toneFill = progress.tone === 'bad' ? colors.down : progress.tone === 'good' ? colors.up : colors.accent;
-  const goal = formatCell(progress.goalCell);
-  const detail = `${t('progress.of')} ${goal}${progress.ratio === null ? '' : ` · ${formatPercent(progress.ratio)}`}`;
+  const detail = [
+    txt(`${t('progress.of')} `),
+    isolate(txt(formatCell(progress.goalCell))),
+    progress.ratio === null ? null : txt(' · '),
+    progress.ratio === null ? null : isolate(txt(formatShare(progress.ratio))),
+  ];
   return kpiLayout(
     figure(formatCell(progress.value), progress.money && progress.valueNumber !== null, colors.ink, 34),
     div('display:flex;flex-direction:column;gap:8px', [
       bar(progress.fill, toneFill, colors.panel2, 10),
-      span(`font-size:12px;color:${colors.muted}`, isolate(txt(detail))),
+      span(`font-size:12px;color:${colors.muted}`, detail),
     ]),
   );
 }
@@ -193,13 +201,13 @@ export function gaugeBody(result: QueryResult, visual: VisualConfig, paint: Pain
   const tones = { bad: colors.down, warn: colors.warn, good: colors.up };
   const band = gauge.band === null ? null : gauge.bands[gauge.band];
   const name = band === null ? null : span(`font-size:13px;font-weight:600;color:${tones[band.tone]}`, txt(t(band.name)));
-  const scale = `${formatCell(gauge.min)} – ${formatCell(gauge.max)}`;
+  const scale = [isolate(txt(formatCell(gauge.min))), txt(' – '), isolate(txt(formatCell(gauge.max)))];
   return kpiLayout(
     figure(formatCell(gauge.value), gauge.money && gauge.valueNumber !== null, colors.ink, 34),
     div('display:flex;flex-direction:column;gap:8px', [
       name,
       bar(gauge.fraction, band === null ? colors.accent : tones[band.tone], colors.panel2, 10),
-      span(`font-size:12px;color:${colors.muted}`, isolate(txt(scale))),
+      span(`font-size:12px;color:${colors.muted}`, scale),
     ]),
   );
 }
@@ -212,7 +220,7 @@ function cellText(cell: Cell): string {
 function tableCell(cell: Cell, colors: PdfColors, head: boolean): Html {
   const numeric = !head && isNumericCell(cell);
   const font = numeric ? `${MONO};font-size:11px;justify-content:flex-end` : 'font-size:11.5px';
-  return div(`display:flex;flex:1;min-width:0;padding:0 8px;overflow:hidden;white-space:nowrap;${font};${head ? 'font-weight:600;' : ''}color:${head ? colors.ink2 : colors.ink}`, numeric ? isolate(txt(cellText(cell))) : txt(cellText(cell)));
+  return div(`display:flex;flex:1;min-width:0;padding:0 8px;overflow:hidden;white-space:nowrap;${font};${head ? 'font-weight:600;' : ''}color:${head ? colors.ink2 : colors.ink}`, numeric ? isolate(txt(cellText(cell))) : smart(cellText(cell)));
 }
 
 function tableRow(cells: readonly Cell[], colors: PdfColors, head: boolean): Html {

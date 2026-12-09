@@ -51,6 +51,14 @@ export function isolate(children: Children, extra = ''): Html {
   return span(`unicode-bidi:isolate;direction:ltr;${extra}`, children);
 }
 
+// Any letter of the Arabic blocks: text with none reads left to right ("2026-12-06", "A-17"), however the line around it runs.
+const ARABIC = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/;
+
+/** Text for a cell or a label: kept in reading order when it holds no Arabic, so a date or a code is never turned around. */
+export function smart(text: string, extra = ''): Html {
+  return ARABIC.test(text) ? txt(text) : isolate(txt(text), extra);
+}
+
 /**
  * A message with `{name}` holes: the message's own words are escaped, each
  * hole takes markup the caller built.

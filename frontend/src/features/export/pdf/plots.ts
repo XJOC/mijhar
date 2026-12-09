@@ -1,6 +1,6 @@
 import type { QueryResult, VisualConfig } from '../../../api/types';
 import { toChartData, type ChartData, type PlotType } from '../../dashboards/charts/chartData';
-import { chartConfig, chartRoom, type ChartTheme, type PlotConfig } from '../../dashboards/charts/chartConfig';
+import { chartConfig, chartRoom, pieNames as pieNamesFor, type ChartTheme, type PieNames, type PlotConfig } from '../../dashboards/charts/chartConfig';
 import { computeCombo, type Combo } from '../../dashboards/charts/combo';
 import { comboConfig, NARROW_PLOT } from '../../dashboards/charts/comboConfig';
 import { formatFixed } from '../../dashboards/charts/format';
@@ -8,7 +8,7 @@ import { plotColors } from '../../dashboards/charts/palette';
 import { pieShares } from '../../dashboards/charts/pieSum';
 import { Chart } from '../../dashboards/charts/register';
 import { problemBody, type Box, type Paint } from './bodies';
-import { div, img, span, txt, type Html } from './html';
+import { div, img, isolate, smart, span, txt, type Html } from './html';
 import { riyalMark } from './riyal';
 
 /** Charts are drawn at twice their size, so lines stay sharp on paper. */
@@ -47,7 +47,7 @@ function legendRow(items: readonly { name: string; color: string; line?: boolean
   return div(`display:flex;align-items:center;justify-content:space-between;height:${String(LEGEND_HEIGHT)}px;font-size:11px;color:${paint.colors.ink2}`, [
     div(
       'display:flex;gap:12px',
-      items.map((item) => div('display:flex;align-items:center;gap:5px', [swatch(item.color, item.line === true), span('', txt(item.name))])),
+      items.map((item) => div('display:flex;align-items:center;gap:5px', [swatch(item.color, item.line === true), span('', smart(item.name))])),
     ),
     money ? riyalMark(paint.colors.muted, 11) : null,
   ]);
@@ -57,7 +57,8 @@ function axisPlot(data: ChartData, type: PlotType, config: PlotConfig, box: Box,
   const showLegend = chartRoom(rows).legend;
   const money = data.series.length > 0 && data.series.every((series) => series.money);
   const colors = plotColors(theme, data, type);
-  const legend = showLegend ? legendRow(data.series.map((series, index) => ({ name: series.name, color: colors[index] ?? theme.accent })), money, paint) : null;
+  const named = data.series.length >= 2;
+  const legend = showLegend && (named || money) ? legendRow(named ? data.series.map((series, index) => ({ name: series.name, color: colors[index] ?? theme.accent })) : [], money, paint) : null;
   const height = box.height - (legend === null ? 0 : LEGEND_HEIGHT + 4);
   const size = { width: box.width, height: Math.max(height, 60) };
   return div('display:flex;flex-direction:column;gap:4px', [legend, img(drawChart(config, size), size.width, size.height)]);
@@ -66,31 +67,37 @@ function axisPlot(data: ChartData, type: PlotType, config: PlotConfig, box: Box,
 function pieNames(data: ChartData, colors: readonly string[], height: number, paint: Paint): Html {
   const first = data.series[0];
   const shares = pieShares(data);
+  const mono = "font-family:'JetBrains Mono';font-size:11px";
   const rows = data.shown.slice(0, Math.max(Math.floor(height / 22), 1)).map((name, index) =>
-    div('display:flex;align-items:center;gap:6px;height:22px;font-size:12px', [
+    div('display:flex;align-items:center;gap:8px;height:22px;width:100%;font-size:12px', [
       swatch(colors[index] ?? paint.colors.prev, false),
-      div(`display:flex;flex:1;color:${paint.colors.ink2};overflow:hidden;white-space:nowrap`, txt(name)),
-      span(`font-family:'JetBrains Mono';font-size:11px;color:${paint.colors.ink}`, txt(formatFixed(first?.values[index] ?? 0, first?.decimals ?? null))),
-      span(`font-family:'JetBrains Mono';font-size:11px;color:${paint.colors.muted};width:44px`, txt(shares[index] ?? '')),
+      div(`display:flex;flex:1;min-width:0;color:${paint.colors.ink2};overflow:hidden;white-space:nowrap`, smart(name)),
+      div(`display:flex;${mono};color:${paint.colors.ink}`, isolate(txt(formatFixed(first?.values[index] ?? 0, first?.decimals ?? null)))),
+      div(`display:flex;width:46px;justify-content:flex-end;${mono};color:${paint.colors.muted}`, isolate(txt(shares[index] ?? ''))),
     ]),
   );
-  return div('display:flex;flex-direction:column;flex:1', rows);
+  return div('display:flex;flex-direction:column;flex:1;min-width:0', rows);
 }
 
-function piePlot(data: ChartData, config: PlotConfig, box: Box, paint: Paint, theme: ChartTheme): Html {
-  const side = Math.floor(Math.min(box.height, box.width * 0.5));
+function piePlot(data: ChartData, config: PlotConfig, box: Box, names: PieNames, paint: Paint, theme: ChartTheme): Html {
   const colors = plotColors(theme, data, 'pie');
-  return div('display:flex;align-items:center;gap:16px;width:100%', [img(drawChart(config, { width: side, height: side }), side, side), pieNames(data, colors, box.height, paint)]);
+  if (names === 'side') {
+    const side = Math.floor(Math.min(box.height, box.width * 0.45));
+    return div('display:flex;align-items:center;gap:16px;width:100%;min-width:0', [img(drawChart(config, { width: side, height: side }), side, side), pieNames(data, colors, box.height, paint)]);
+  }
+  const room = names === 'below' ? Math.floor(box.height * 0.6) : box.height;
+  const side = Math.floor(Math.min(room, box.width));
+  return div('display:flex;flex-direction:column;align-items:center;gap:8px;width:100%', [img(drawChart(config, { width: side, height: side }), side, side), names === 'below' ? pieNames(data, colors, box.height - side, paint) : null]);
 }
 
 /** Line, bar, area and pie cards: Chart.js draws the plot into an image, the legend is written beside it. */
-export function plotBody(type: PlotType, result: QueryResult, visual: VisualConfig, box: Box, rows: number, paint: Paint, theme: ChartTheme): Html {
+export function plotBody(type: PlotType, result: QueryResult, visual: VisualConfig, box: Box, size: { cols: number; rows: number }, paint: Paint, theme: ChartTheme): Html {
   const checked = toChartData(result, visual, type);
   if (!checked.ok) {
     return problemBody(checked.problem, paint);
   }
-  const config = chartConfig(checked.data, type, theme, () => undefined, rows);
-  return type === 'pie' ? piePlot(checked.data, config, box, paint, theme) : axisPlot(checked.data, type, config, box, rows, paint, theme);
+  const config = chartConfig(checked.data, type, theme, () => undefined, size.rows);
+  return type === 'pie' ? piePlot(checked.data, config, box, pieNamesFor(size.cols, size.rows), paint, theme) : axisPlot(checked.data, type, config, box, size.rows, paint, theme);
 }
 
 function comboLegend(combo: Combo, theme: ChartTheme, paint: Paint): Html {

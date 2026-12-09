@@ -1,0 +1,44 @@
+import { renderToStaticMarkup } from 'react-dom/server';
+import { expect, test } from 'vitest';
+
+import { t } from '../../i18n';
+import { cardTools, type DownloadTool } from './cardTools';
+import { DownloadMenu } from './DownloadMenu';
+
+const state = {
+  editTo: undefined,
+  onRefresh: () => undefined,
+  refreshing: false,
+  fetching: false,
+  onExport: () => undefined,
+  exporting: false,
+  forbidden: false,
+};
+
+function download(exporting: boolean): DownloadTool {
+  const tool = cardTools({ ...state, exporting }).find((one) => one.id === 'download');
+  if (tool?.id !== 'download') {
+    throw new Error('no download tool');
+  }
+  return tool;
+}
+
+test('the button carries its Arabic name and says it opens a menu', () => {
+  const html = renderToStaticMarkup(<DownloadMenu tool={download(false)} />);
+  expect(html).toContain(`aria-label="${t('download.menu')}"`);
+  expect(html).toContain('aria-haspopup="menu"');
+});
+
+test('the menu lists each format by name with its extension, as menu items', () => {
+  const html = renderToStaticMarkup(<DownloadMenu tool={download(false)} />);
+  expect(html).toContain('role="menu"');
+  expect(html.match(/role="menuitem"/g)).toHaveLength(2);
+  expect(html).toMatch(/CSV<\/span><span[^>]*>\.csv/);
+  expect(html).toMatch(/PDF<\/span><span[^>]*>\.pdf/);
+});
+
+test('while a download runs the button is disabled and says so', () => {
+  const html = renderToStaticMarkup(<DownloadMenu tool={download(true)} />);
+  expect(html).toContain(`aria-label="${t('widget.exporting')}"`);
+  expect(html).toMatch(/<button[^>]*disabled/);
+});
