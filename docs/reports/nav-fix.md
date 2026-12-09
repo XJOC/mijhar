@@ -30,7 +30,16 @@
 5. **`mem-load.sh`:** شُغّل (انظر أدناه).
 
 ## نتائج الفحوص
-PLACEHOLDER_CHECKS
+كلها من `just check` واحد بعد `git merge main`، وانتهى بنجاح (رمز الخروج 0).
+* `scripts/check-rules.sh --self-test` ثم `scripts/check-rules.sh`: نجح (`check-rules: OK`).
+* `cargo fmt --all -- --check`: نجح.
+* `cargo clippy --workspace --all-targets -- -D warnings`: نجح بلا تحذير.
+* `cargo test --workspace`: نجح، 1263 اختباراً ولا فاشل.
+* `npm run typecheck`: نجح.
+* `npm run lint`: نجح (`--max-warnings 0`).
+* `npm run test`: نجح، 191 ملفاً و1545 اختباراً.
+* `npm run build`: نجح.
+* لم يُشغَّل: `just mem` الكامل (المسار لا يمس مسار الاستعلام؛ شُغّل `mem-load.sh` وحده كما فوق) و`just test-db` (خارج `just check`).
 
 ## الفحص البصري والوظيفي
 خادم على 8211 وVite على 5251، على قاعدة SQLite مؤقتة جديدة في مجلد الجلسة المؤقت، ومدير بكلمة مرور فحص خاصة، ومشروع وهمي واحد بثلاثة مجلدات وأربع لوحات (لوحة بفلتري تاريخ مقترنين وبطاقة). لا نسخة من `target/trial.db` ولا لمس لـ`target/metabase-export` ولا للخادم على 8080. اللقطات في `docs/reports/nav-fix/` بعرض 1440 و390 بعد تحميل الخطوط: حقل الوصف (`description-*` و`description-edited-*` بعد الكتابة)، وقائمة المجلد (`folder-menu-*`)، وملخص التصدير بفترة جاهزة (`export-period-*`: "الفترة آخر 30 يوماً (10 نوفمبر – 9 ديسمبر)").
