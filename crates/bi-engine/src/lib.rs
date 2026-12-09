@@ -2,6 +2,8 @@
 //! project databases. This crate knows nothing about HTTP.
 
 pub mod csv;
+mod dialect;
+pub mod drill;
 pub mod error;
 pub mod executor;
 pub mod explorer;

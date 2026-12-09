@@ -6,6 +6,7 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use crate::EngineError;
+use crate::dialect::{marker, quote};
 use crate::executor::{self, Execution, Fetched, Format};
 use crate::limits::QueryLimiter;
 use crate::source::{ProjectSource, SourceKind, Sources};
@@ -281,14 +282,6 @@ fn build(
     Ok(Rendered { sql, binds })
 }
 
-/// The bind marker for the value after `bound` earlier ones.
-fn marker(kind: SourceKind, bound: usize) -> String {
-    match kind {
-        SourceKind::MySql => "?".to_owned(),
-        SourceKind::Postgres => format!("${}", bound + 1),
-    }
-}
-
 /// The user's column first, then the primary key, so rows with equal values
 /// keep their place and no row moves between pages. A table without a
 /// primary key and without a sort has no fixed order.
@@ -329,17 +322,6 @@ fn column<'t>(table: &'t Table, name: &str) -> Result<&'t Column, EngineError> {
         .iter()
         .find(|column| column.name == name)
         .ok_or(EngineError::ExplorerUnknownColumn)
-}
-
-/// An identifier: in backticks for MySQL and double quotes for PostgreSQL,
-/// with every closing quote doubled.
-fn quote(name: &str, kind: SourceKind) -> String {
-    let quote = match kind {
-        SourceKind::MySql => '`',
-        SourceKind::Postgres => '"',
-    };
-    let doubled = format!("{quote}{quote}");
-    format!("{quote}{}{quote}", name.replace(quote, &doubled))
 }
 
 /// Makes `%`, `_` and the escape character itself match literally.
