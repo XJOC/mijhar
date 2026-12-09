@@ -6,6 +6,7 @@ use std::str::FromStr;
 use std::sync::Arc;
 use std::time::Duration;
 
+use sqlx::ConnectOptions;
 use sqlx::postgres::{PgConnectOptions, PgConnection, PgDatabaseError, PgPool, PgPoolOptions};
 
 use crate::EngineError;
@@ -22,7 +23,12 @@ const QUERY_CANCELED: &str = "57014";
 /// URL, which holds the password.
 pub(crate) fn connect_options(url: &str) -> Result<PgConnectOptions, EngineError> {
     let options = PgConnectOptions::from_str(url).map_err(|_| EngineError::SourceNotConfigured)?;
-    Ok(options.statement_cache_capacity(STATEMENT_CACHE))
+    // The SQL here is the administrator's query text. sqlx would write it to
+    // the log at DEBUG, and at WARN when a statement runs over a second; the
+    // server logs the result of each run without the SQL.
+    Ok(options
+        .statement_cache_capacity(STATEMENT_CACHE)
+        .disable_statement_logging())
 }
 
 /// A pool that connects on first use. Every new connection runs `prepare`
@@ -193,6 +199,45 @@ mod tests {
                 .try_get(0)
                 .unwrap();
             assert_eq!(n, 1000);
+        }
+
+        /// sqlx logs a statement slower than a second at WARN with its whole
+        /// SQL, which for a project is the administrator's query text.
+        #[tokio::test]
+        async fn a_slow_statement_leaves_no_sql_in_the_log() {
+            use crate::log_probe::{MARKER, capture};
+
+            let sql = "SELECT /* MIJHAR_LOG_MARKER */ pg_sleep(1.2)";
+
+            // The control: options as sqlx makes them log the marker, so the
+            // capture is known to see this line when it is there.
+            let (log, guard) = capture();
+            let plain = PgConnectOptions::from_str(&url()).unwrap();
+            let mut conn = PgConnection::connect_with(&plain).await.unwrap();
+            conn.fetch_one(sql).await.unwrap();
+            drop(guard);
+            assert!(log.text().contains(MARKER), "{}", log.text());
+
+            let (log, _guard) = capture();
+            let mut conn = session_as(&url(), Duration::from_secs(5)).await;
+            let started = std::time::Instant::now();
+            conn.fetch_one(sql).await.unwrap();
+            assert!(started.elapsed() >= Duration::from_secs(1));
+            println!("log of the slow statement: {:?}", log.text());
+            assert!(!log.text().contains(MARKER), "{}", log.text());
+        }
+
+        #[tokio::test]
+        async fn a_run_still_logs_its_result_line_without_the_sql() {
+            use crate::executor::Status;
+            use crate::log_probe::{MARKER, run_logged};
+            use crate::source::SourceKind;
+
+            let (execution, log) = run_logged(SourceKind::Postgres, "shop").await;
+            assert_eq!(execution.status, Status::Ok, "{:?}", execution.error);
+            assert!(log.contains("query finished"), "{log}");
+            assert!(log.contains("project_id=7"), "{log}");
+            assert!(!log.contains(MARKER), "{log}");
         }
 
         #[tokio::test]
