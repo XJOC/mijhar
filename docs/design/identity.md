@@ -48,7 +48,7 @@ Add a **Tab icon** entry: the square logo, or for a wide logo or no logo, the fi
 
 The owner approved this screen in `docs/design/identity-comp.html`. It is a stepper beside a live preview, not a long form.
 
-- **Header:** the headline الهوية and a muted description, with no label above the headline (the sidebar already names الإدارة). At inline-end: the status note, "إلغاء", and "حفظ الهوية".
+- **Header:** the headline الهوية and a muted description, with no label above the headline (the settings menu beside it already names الإعدادات). The route is `/settings/identity`, in the group عام (`navigation.md`). At inline-end: the status note, "إلغاء", and "حفظ الهوية".
 - **Step column:** 400px on the panel at inline-start, 360px at 1240px and below. It holds four steps as a vertical stepper. Any step opens directly, one at a time; it is not a locked wizard.
   - *Step header:* a 24px numbered circle, the step title (14px, 600), and a muted 12px summary of the current value. At inline-end sit an unsaved marker (a warn dot and "لم يُحفظ") and a chevron.
   - *Circle:* a strong-seam ring with the step number by default; a drawn ink-2 check once the step holds a set, valid value; the accent fill with an on-accent number while open; a coral ring and coral summary while the step holds a refused value.
@@ -88,7 +88,7 @@ The owner approved this screen in `docs/design/identity-comp.html`. It is a step
   - The steps fill the width.
   - A fixed bottom bar holds the note on its own line, then "معاينة", "إلغاء", and "حفظ الهوية" (40px tall).
   - "معاينة" opens the preview as the bottom sheet (82vh, a grab handle, the scrim). With الوضعان, the two frames sit side by side in a horizontal scroll-snap row, one frame per screen width, under the hint "اسحب أفقياً لترى الوضع الآخر."; داكن or فاتح shows one frame.
-- **The credit** "بواسطة مجهر" is never editable and appears in the sidebar foot, the preview foot, and the login page.
+- **The credit** "بواسطة مجهر" is never editable and appears in the context column's foot, the preview foot, and the login page.
 
 ## API and database needs (proposal)
 

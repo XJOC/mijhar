@@ -19,6 +19,9 @@ export function DashboardsAdminPage() {
   const tree = useWorkspaceTree();
   return (
     <AdminPage title={t('admin.dashboards')}>
+      <Link to="/admin/public-links" className="self-start text-control text-accent-text">
+        {t('admin.public_links')}
+      </Link>
       <QueryView
         query={tree}
         empty={{ when: (data) => data.projects.length === 0, message: t('projects.empty') }}

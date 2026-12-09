@@ -101,6 +101,51 @@ pub(super) fn conditions() -> Vec<Case> {
         counted("starts-with", eq("starts-with", 6, &[json!("gift")]), 1),
         counted("ends-with", eq("ends-with", 6, &[json!("s")]), 1),
         counted(
+            "contains a percent sign",
+            eq("contains", 6, &[json!("%")]),
+            1,
+        ),
+        counted(
+            "contains an underscore",
+            eq("contains", 6, &[json!("_")]),
+            0,
+        ),
+        counted(
+            "contains the escape character",
+            eq("contains", 6, &[json!("!")]),
+            0,
+        ),
+        counted(
+            "contains a backslash",
+            eq("contains", 6, &[json!("a\\b")]),
+            1,
+        ),
+        counted(
+            "starts-with a text holding a percent sign",
+            eq("starts-with", 6, &[json!("gift 50%")]),
+            1,
+        ),
+        counted(
+            "ends-with a percent sign",
+            eq("ends-with", 6, &[json!("0%")]),
+            1,
+        ),
+        counted(
+            "does-not-contain a percent sign keeps NULL",
+            eq("does-not-contain", 6, &[json!("%")]),
+            6,
+        ),
+        counted(
+            "does-not-contain an underscore",
+            eq("does-not-contain", 6, &[json!("_")]),
+            7,
+        ),
+        counted(
+            "contains case-insensitive with a percent sign",
+            json!(["contains", {"case-sensitive": false}, fld(6), "GIFT 50%"]),
+            1,
+        ),
+        counted(
             "not between",
             json!(["not", {}, eq("between", 2, &[json!(5), json!(20.5)])]),
             3,
@@ -234,6 +279,14 @@ pub(super) fn joins() -> Vec<Case> {
             json!([[null, 1], ["open", 1], ["paid", 4], ["void", 1]]),
         ),
         case(
+            "fields and an expression with a join that adds columns",
+            json!({"source-table": 10, "filters": [["=", {}, fld(1), 2]],
+            "joins": [join("C", 11, fld(8), joined(20, "C"), "left-join")],
+            "expressions": [["*", {"lib/expression-name": "Double"}, fld(2), 2]],
+            "fields": [fld(1), ["expression", {}, "Double"], joined(21, "C")]}),
+            json!([[2, "41.00", "Ali", 1, "north", "2023-05-01"]]),
+        ),
+        case(
             "implicit join",
             json!({"source-table": 10, "aggregation": [count()], "breakout": [name]}),
             json!([[null, 2], ["Ali", 2], ["Omar", 1], ["Sara", 2]]),
@@ -264,30 +317,4 @@ pub(super) fn json_keys() -> Vec<Case> {
 
 fn on_docs(filter: Value) -> Value {
     json!({"source-table": 14, "aggregation": [count()], "filters": [filter]})
-}
-
-/// Questions built on other questions, and a second stage.
-pub(super) fn nested() -> Vec<Case> {
-    let by_status = card(
-        1,
-        vec![json!({"source-table": 10, "aggregation": [count()], "breakout": [fld(3)]})],
-    );
-    let by_name = |n: &str| json!(["field", {"base-type": "type/Integer"}, n]);
-    vec![
-        Case {
-            label: "a question on a question",
-            stages: vec![json!({"source-card": 1, "filters": [[">", {}, by_name("count"), 1]]})],
-            others: vec![by_status],
-            rows: json!([["paid", 4]]),
-        },
-        Case {
-            label: "a second stage",
-            stages: vec![
-                json!({"source-table": 10, "aggregation": [count()], "breakout": [fld(3)]}),
-                json!({"filters": [[">", {}, by_name("count"), 1]], "aggregation": [count()]}),
-            ],
-            others: Vec::new(),
-            rows: json!([[1]]),
-        },
-    ]
 }

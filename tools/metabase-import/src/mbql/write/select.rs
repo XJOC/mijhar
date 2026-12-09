@@ -2,6 +2,7 @@
 
 use std::collections::HashSet;
 
+use super::coltype::ColType;
 use super::ident::quote;
 use super::scope::{Base, OutCol, Scope};
 use crate::mbql::ast::{Expr, FieldTarget, JoinFields, Stage};
@@ -21,21 +22,26 @@ impl Column {
 
 /// The columns of a stage that neither groups nor summarises.
 pub(super) fn rows(scope: &mut Scope<'_>, stage: &Stage) -> Result<Vec<Column>, Refusal> {
-    // A join's own columns are listed by the join, or by the stage's own
-    // `fields`; which of the two Metabase means when both exist is not in
-    // the rules.
-    let joined = scope
-        .joins
-        .iter()
-        .any(|j| !matches!(j.fields, JoinFields::None));
-    if joined {
-        return Err(Refusal::Cannot("a join that adds columns to rows"));
-    }
+    // The order is Metabase's `returned-columns-method ::stage`: with
+    // `fields`, those in their order and then what each join adds that they
+    // do not already list; without, the source's columns, the expressions,
+    // then what each join adds.
     let mut columns = Vec::new();
     match &stage.fields {
         Some(fields) => {
             for field in fields {
                 columns.push(named(scope, field)?);
+            }
+            for index in 0..scope.joins.len() {
+                let alias = scope.joins[index].alias.clone();
+                let listed: HashSet<String> = fields
+                    .iter()
+                    .zip(&columns)
+                    .filter(|(f, _)| matches!(f, Expr::Field(f) if f.join_alias.as_deref() == Some(alias.as_str())))
+                    .map(|(_, c)| c.out.name.clone())
+                    .collect();
+                let added = join_columns(scope, index)?;
+                columns.extend(added.into_iter().filter(|c| !listed.contains(&c.out.name)));
             }
         }
         None => {
@@ -43,10 +49,51 @@ pub(super) fn rows(scope: &mut Scope<'_>, stage: &Stage) -> Result<Vec<Column>, 
             for expression in stage.expressions.iter() {
                 columns.push(named(scope, &Expr::Expression(expression.name.clone()))?);
             }
+            for index in 0..scope.joins.len() {
+                columns.extend(join_columns(scope, index)?);
+            }
         }
     }
     unique(&mut columns);
     Ok(columns)
+}
+
+/// What one join adds to the rows: every column of its table the export
+/// lists (the export leaves out the sensitive and retired ones), or the
+/// ones the join lists, each named `<join>__<column>` as Metabase names it.
+fn join_columns(scope: &mut Scope<'_>, index: usize) -> Result<Vec<Column>, Refusal> {
+    let join = &scope.joins[index];
+    match &join.fields {
+        JoinFields::None => Ok(Vec::new()),
+        JoinFields::List(fields) => fields
+            .iter()
+            .map(|f| named(scope, &Expr::Field(f.clone())))
+            .collect(),
+        JoinFields::All | JoinFields::Unset => {
+            let alias = quote(&join.alias)?;
+            let table = scope.catalog.columns_of(join.table);
+            if table.is_empty() {
+                return Err(Refusal::Cannot(
+                    "a join's columns, as the export does not list its table's",
+                ));
+            }
+            table
+                .into_iter()
+                .map(|info| {
+                    Ok(Column {
+                        sql: format!("{alias}.{}", quote(&info.name)?),
+                        out: OutCol {
+                            name: format!("{}__{}", join.alias, info.name),
+                            ty: info
+                                .base_type
+                                .as_deref()
+                                .map_or(ColType::Other, ColType::of),
+                        },
+                    })
+                })
+                .collect()
+        }
+    }
 }
 
 /// All the columns of a source whose columns are known.
@@ -80,11 +127,15 @@ pub(super) fn named(scope: &mut Scope<'_>, expr: &Expr) -> Result<Column, Refusa
         Expr::Expression(name) => name.clone(),
         Expr::Field(field) => match &field.target {
             FieldTarget::Name(name) => name.clone(),
-            FieldTarget::Id(id) => scope
-                .catalog
-                .field(*id)
-                .map(|info| info.name.clone())
-                .ok_or(Refusal::UnknownField(*id))?,
+            FieldTarget::Id(id) => {
+                let info = scope.catalog.field(*id).ok_or(Refusal::UnknownField(*id))?;
+                // Metabase names a column of an explicit join after the
+                // join, so a question built on this one finds it by that name.
+                match &field.join_alias {
+                    Some(alias) => format!("{alias}__{}", info.name),
+                    None => info.name.clone(),
+                }
+            }
         },
         _ => {
             return Err(Refusal::Cannot(

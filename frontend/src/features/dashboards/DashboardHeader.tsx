@@ -12,6 +12,8 @@ import { ReceiptStrip } from '../export/ReceiptStrip';
 import { filtersSummary } from '../export/summary';
 import { useDashboardExport } from '../export/useDashboardExport';
 import { useDashboardCrumbs } from '../workspace/useDashboardCrumbs';
+import { PublicTag } from './share/PublicTag';
+import { SharePanel } from './share/SharePanel';
 import { hasTabs, openTabLink } from './tabs';
 
 // How long "copied" stays on the button, and how long the line naming the tab stays beside it.
@@ -46,6 +48,19 @@ function CopyLink({ tab }: { tab: Tab | null }) {
   );
 }
 
+/** What only an admin does to a dashboard: share it, and edit it (not on phones). */
+function AdminActions({ dashboard, applied, tab, shareOpen, onShareOpen }: { dashboard: DashboardView; applied: FilterValues; tab: Tab | null; shareOpen: boolean; onShareOpen: (open: boolean) => void }) {
+  return (
+    <>
+      <SharePanel dashboard={dashboard} applied={applied} open={shareOpen} onOpenChange={onShareOpen} />
+      <Link to={`/admin/dashboards/${String(dashboard.id)}${tab === null ? '' : `?tab=${String(tab.id)}`}`} className={`${buttonClass()} no-underline max-phone:hidden`}>
+        <Icon name="edit" />
+        {t('dashboard.edit')}
+      </Link>
+    </>
+  );
+}
+
 /** Where the dashboard sits, its title and description, and what can be done to all of it. */
 export function DashboardHeader({
   dashboard,
@@ -66,12 +81,16 @@ export function DashboardHeader({
   const crumbs = useDashboardCrumbs(dashboard.id);
   const queryClient = useQueryClient();
   const exporter = useDashboardExport(dashboard, applied, tab);
+  const [shareOpen, setShareOpen] = useState(false);
   return (
     <>
       <Breadcrumbs items={crumbs} />
       <div className="mt-2 flex flex-wrap items-end justify-between gap-x-5 gap-y-3">
         <div>
-          <h1 className="text-headline font-semibold text-balance">{dashboard.title}</h1>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <h1 className="text-headline font-semibold text-balance">{dashboard.title}</h1>
+            {canEdit && <PublicTag dashboardId={dashboard.id} onOpen={() => setShareOpen(true)} />}
+          </div>
           {dashboard.description !== '' && (
             <p className="mt-0.5 text-control text-muted text-pretty">{dashboard.description}</p>
           )}
@@ -79,12 +98,7 @@ export function DashboardHeader({
         <div role="group" aria-label={t('dashboard.actions')} className="flex flex-wrap gap-2">
           <CopyLink tab={tab} />
           <ExportPanel dashboard={dashboard} openTab={tab} applied={applied} busy={exporter.state.phase === 'running'} onStart={exporter.start} />
-          {canEdit && (
-            <Link to={`/admin/dashboards/${String(dashboard.id)}${tab === null ? '' : `?tab=${String(tab.id)}`}`} className={`${buttonClass()} no-underline max-phone:hidden`}>
-              <Icon name="edit" />
-              {t('dashboard.edit')}
-            </Link>
-          )}
+          {canEdit && <AdminActions dashboard={dashboard} applied={applied} tab={tab} shareOpen={shareOpen} onShareOpen={setShareOpen} />}
           {canRefresh && (
             // Only the open tab's cards are mounted, so only they refetch; the other tabs' results
             // are marked old and run again when their tab is next opened.

@@ -194,7 +194,7 @@ mod tests {
 
     #[test]
     fn two_joins_a_grouping_and_a_condition_on_joined_columns() {
-        let expected = "SELECT `Customers`.`region` AS `region`, SUM(`Items`.`qty`) AS `sum`\n\
+        let expected = "SELECT `Customers`.`region` AS `Customers__region`, SUM(`Items`.`qty`) AS `sum`\n\
             FROM `orders`\n\
             LEFT JOIN `customers` AS `Customers` ON `orders`.`customer_id` = `Customers`.`id`\n\
             INNER JOIN `order items` AS `Items` ON `Items`.`order_id` = `orders`.`id`\n\
@@ -203,24 +203,141 @@ mod tests {
         assert_eq!(sql(two_joins()), expected);
     }
 
+    fn listed_with_join(fields: &str, stage_fields: Value) -> Value {
+        let mut j = join(
+            "Customers",
+            11,
+            fld(8),
+            joined(20, "Customers"),
+            "left-join",
+        );
+        j["fields"] = json!(fields);
+        json!({"source-table": 10, "joins": [j],
+               "expressions": [["*", {"lib/expression-name": "Double"}, fld(2), 2]],
+               "fields": stage_fields})
+    }
+
+    const LISTED_FROM: &str = "\nFROM `orders`\n\
+        LEFT JOIN `customers` AS `Customers` ON `orders`.`customer_id` = `Customers`.`id`";
+
     #[test]
-    fn a_join_that_adds_columns_to_rows_is_not_translated_but_none_is() {
-        let listed = |fields: &str| {
-            let mut j = join(
-                "Customers",
-                11,
-                fld(8),
-                joined(20, "Customers"),
-                "left-join",
-            );
-            j["fields"] = json!(fields);
-            json!({"source-table": 10, "joins": [j], "fields": [fld(1), joined(21, "Customers")]})
-        };
-        assert!(matches!(run(vec![listed("all")]), Err(Refusal::Cannot(_))));
-        let expected = "SELECT `orders`.`id` AS `id`, `Customers`.`name` AS `name`\n\
-            FROM `orders`\n\
-            LEFT JOIN `customers` AS `Customers` ON `orders`.`customer_id` = `Customers`.`id`";
-        assert_eq!(sql(listed("none")), expected);
+    fn a_join_that_adds_no_columns_leaves_the_listed_ones_alone() {
+        let stage = listed_with_join("none", json!([fld(1), joined(21, "Customers")]));
+        let expected = format!(
+            "SELECT `orders`.`id` AS `id`, `Customers`.`name` AS `Customers__name`{LISTED_FROM}"
+        );
+        assert_eq!(sql(stage), expected);
+    }
+
+    #[test]
+    fn a_stages_fields_come_first_then_what_the_join_adds_that_they_do_not_list() {
+        let stage = listed_with_join(
+            "all",
+            json!([
+                fld(1),
+                ["expression", {}, "Double"],
+                joined(21, "Customers")
+            ]),
+        );
+        let expected = format!(
+            "SELECT `orders`.`id` AS `id`, (`orders`.`total` * 2) AS `Double`, \
+            `Customers`.`name` AS `Customers__name`, `Customers`.`id` AS `Customers__id`, \
+            `Customers`.`region` AS `Customers__region`, \
+            `Customers`.`joined_on` AS `Customers__joined_on`{LISTED_FROM}"
+        );
+        assert_eq!(sql(stage), expected);
+    }
+
+    #[test]
+    fn a_join_that_lists_columns_adds_them_after_the_stages_fields() {
+        let mut stage = listed_with_join("all", json!([fld(1)]));
+        stage["joins"][0]["fields"] = json!([joined(22, "Customers"), joined(21, "Customers")]);
+        let expected = format!(
+            "SELECT `orders`.`id` AS `id`, `Customers`.`region` AS `Customers__region`, \
+            `Customers`.`name` AS `Customers__name`{LISTED_FROM}"
+        );
+        assert_eq!(sql(stage), expected);
+    }
+
+    /// Question 2000 lists the orders' id and customer; the question under
+    /// test joins customers to its rows.
+    fn rows_joined_to_customers(fields: Option<&str>) -> crate::mbql::Translated {
+        let source = card(
+            2000,
+            vec![json!({"source-table": 10, "fields": [fld(1), fld(8)]})],
+        );
+        let key = by_name("customer_id", "type/Integer");
+        let mut j = join("Customers", 11, key, joined(20, "Customers"), "left-join");
+        match fields {
+            Some(word) => j["fields"] = json!(word),
+            None => {
+                j.as_object_mut().unwrap().remove("fields");
+            }
+        }
+        let outer = json!({"source-card": 2000, "joins": [j]});
+        run_with(vec![outer], vec![source]).unwrap()
+    }
+
+    #[test]
+    fn a_join_adds_its_tables_visible_columns_named_after_the_join() {
+        let expected = "SELECT `question 2000`.`id` AS `id`, `question 2000`.`customer_id` AS `customer_id`, \
+            `Customers`.`id` AS `Customers__id`, `Customers`.`name` AS `Customers__name`, \
+            `Customers`.`region` AS `Customers__region`, `Customers`.`joined_on` AS `Customers__joined_on`";
+        for fields in [Some("all"), None] {
+            let translated = rows_joined_to_customers(fields);
+            assert!(translated.sql.starts_with(expected), "{}", translated.sql);
+            let names: Vec<_> = translated
+                .columns
+                .unwrap()
+                .into_iter()
+                .map(|c| c.name)
+                .collect();
+            assert_eq!(names.len(), 6);
+            assert_eq!(names[2], "Customers__id");
+        }
+        let none = rows_joined_to_customers(Some("none"));
+        assert!(!none.sql.contains("Customers__"), "{}", none.sql);
+    }
+
+    #[test]
+    fn without_fields_the_expressions_come_before_what_a_join_adds() {
+        let source = card(
+            2000,
+            vec![json!({"source-table": 10, "fields": [fld(1), fld(8)]})],
+        );
+        let key = by_name("customer_id", "type/Integer");
+        let id = by_name("id", "type/Integer");
+        let mut j = join("Customers", 11, key, joined(20, "Customers"), "left-join");
+        j["fields"] = json!([joined(21, "Customers")]);
+        let outer = json!({"source-card": 2000, "joins": [j],
+            "expressions": [["+", {"lib/expression-name": "Next"}, id, 1]]});
+        let sql = run_with(vec![outer], vec![source]).unwrap().sql;
+        let order: Vec<_> = ["`id`", "`customer_id`", "`Next`", "`Customers__name`"]
+            .iter()
+            .map(|n| sql.find(&format!("AS {n}")).unwrap())
+            .collect();
+        assert!(order.windows(2).all(|w| w[0] < w[1]), "{sql}");
+    }
+
+    #[test]
+    fn a_question_built_on_another_finds_a_joined_column_by_the_joins_name() {
+        let mut j = join(
+            "Customers",
+            11,
+            fld(8),
+            joined(20, "Customers"),
+            "left-join",
+        );
+        j["fields"] = json!("none");
+        let source = card(
+            2000,
+            vec![json!({"source-table": 10, "joins": [j],
+                        "fields": [fld(1), joined(21, "Customers")]})],
+        );
+        let outer = json!({"source-card": 2000,
+                           "fields": [["field", {"base-type": "type/Text"}, "Customers__name"]]});
+        let sql = run_with(vec![outer], vec![source]).unwrap().sql;
+        assert!(sql.contains("`Customers__name`"), "{sql}");
     }
 
     #[test]
@@ -264,7 +381,7 @@ mod tests {
         let stage = json!({"source-table": 10, "aggregation": [count()],
             "joins": [join("Orders", 10, fld(1), joined(1, "Orders"), "left-join")],
             "breakout": [joined(2, "Orders")]});
-        let expected = "SELECT `Orders`.`total` AS `total`, COUNT(*) AS `count`\n\
+        let expected = "SELECT `Orders`.`total` AS `Orders__total`, COUNT(*) AS `count`\n\
             FROM `orders` AS `orders (base)`\n\
             LEFT JOIN `orders` AS `Orders` ON `orders (base)`.`id` = `Orders`.`id`\n\
             GROUP BY `Orders`.`total`\nORDER BY `Orders`.`total`";

@@ -65,10 +65,10 @@ An alert watches one number on one card and emails the recipients when a conditi
 - **Starting limit:** a progress card's goal, or a gauge's band boundary, is offered as the first limit.
 - **Mail not configured:** the item is disabled and its second line reads "البريد غير مُعدّ في هذه النسخة".
 - **Viewers:** no bell, no dot, no menu.
-- **The dashboard header** keeps "جدولة" for reports, which is a dashboard-level action. The two actions are different jobs and sit at different levels.
+- **The dashboard header** keeps "التقارير المجدولة" for reports, in its "…" menu (`navigation.md`), which is a dashboard-level action. The two actions are different jobs and sit at different levels.
 
 ### List
-- **Where:** "التنبيهات" in the tree's sections, after "التقارير المجدولة", for admins. The item shows a coral dot with the count of alerts whose check failed, and an amber dot with the count of alerts whose condition holds, each only when it is not zero, with an `aria-label` such as "تنبيه واحد تعذّر فحصه، تنبيهان تحقق شرطهما".
+- **Where:** "التنبيهات" in the settings menu, group المشاركة والمتابعة, after "التقارير المجدولة", for admins, at `/settings/alerts` (`navigation.md`). The rail's الإعدادات carries a coral dot while any check failed. The item shows a coral dot with the count of alerts whose check failed, and an amber dot with the count of alerts whose condition holds, each only when it is not zero, with an `aria-label` such as "تنبيه واحد تعذّر فحصه، تنبيهان تحقق شرطهما".
 - **Header:** the title, then the same muted line as the scheduled reports ("تصل بالبريد من ... وتُفحص بتوقيت الرياض (+03:00)"). "تنبيه جديد" is the one primary.
 - **Filter:** a segmented control: "الكل", "تحقق شرطه", "تعذّر فحصه", "موقوفة", each with a mono count. "مرتبة بحالتها، ثم بقربها من الحد" sits beside it in muted text.
 - **Table:** a seamed panel with four columns, each cell two lines:

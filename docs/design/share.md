@@ -30,10 +30,10 @@ The CSV icon button becomes a download button: the same 26px icon button, in the
 
 ### Dashboard header
 
-The actions after the title are, in order: "نسخ الرابط مع الفلاتر", **"تصدير"**, **"رابط عام"** (admins), "تعديل" (admins), refresh.
+The actions after the title are, in order: "نسخ الرابط مع الفلاتر", **"تصدير"**, "تعديل" (admins), refresh, "…" (admins). **"الروابط العامة"** is an item of "…" (the title-row order in `navigation.md`).
 
 - **"تصدير":** a 32px secondary button with the download glyph and a chevron; it opens the export panel. Every viewer has it.
-- **"رابط عام":** a 32px secondary button with a globe glyph, for admins only. It opens the share panel.
+- **"الروابط العامة":** an item in the "…" menu with a globe glyph and the count of open links, for admins only. It opens the share panel.
 - **The tag:** when the dashboard has at least one public link, admins see a 22px outlined tag beside the title with a 12px globe glyph and ink-2 text: "رابط عام واحد", "رابطان عامان", "3 روابط عامة". It is a button that opens the share panel. Viewers never see it.
 - **Phones:** "نسخ الرابط مع الفلاتر" is icon-only (its `aria-label` keeps the words) so the row holds four controls; "تعديل" stays hidden as today.
 
@@ -110,8 +110,8 @@ For admins only. The panel has one body per state, and a dashboard with no query
   - *What the visitor sees:* three lines with 14px glyphs. The board is read-only, with its tabs and data as it is now. The filters are frozen on what is on screen, shown as 28px chips and not changeable by the visitor. There is no tree, no edit tools and no export, and no project or folder names.
   - *The confirmation:* a checkbox "أفهم أن أي شخص يملك الرابط سيرى هذه البيانات". The primary "إنشاء الرابط العام" is disabled until it is ticked, and the line "علّم المربع أولاً لتنشئ الرابط." says why. The box starts unticked every time.
   - *Failure:* a coral block above the warning, "تعذّر إنشاء الرابط. لم يُنشأ شيء، فلا رابط يعمل الآن."
-- **Ready:** a check and "تم إنشاء الرابط العام"; a read-only LTR mono field with the primary "نسخ الرابط" (it becomes a check and "نُسخ" for 3 seconds, and a status line says so); a line that says the link stays open until revoked and where it is managed ("أي شخص يملك هذا الرابط يفتح اللوحة الآن، وتبقى مفتوحة له حتى تلغيه. تراه في «الإدارة › الروابط العامة»، وتلغيه من هناك أو من هنا."); the frozen filters; "تم".
-- **List (when the dashboard has links):** the panel is headed "الروابط العامة لهذه اللوحة". Each row has the link shortened in mono LTR (`…/p/Hk3x9T…6iN0`) with copy and open-in-new-tab icon buttons, its frozen filters as chips, "أنشأه بدر العمري، 2 ديسمبر · فُتح قبل ساعتين" in 13px muted, and a ghost coral "إلغاء الرابط". Below the rows: "رابط جديد بالفلاتر الحالية" and the link "كل الروابط العامة في الإدارة".
+- **Ready:** a check and "تم إنشاء الرابط العام"; a read-only LTR mono field with the primary "نسخ الرابط" (it becomes a check and "نُسخ" for 3 seconds, and a status line says so); a line that says the link stays open until revoked and where it is managed ("أي شخص يملك هذا الرابط يفتح اللوحة الآن، وتبقى مفتوحة له حتى تلغيه. تراه في «الإعدادات › الروابط العامة»، وتلغيه من هناك أو من هنا."); the frozen filters; "تم".
+- **List (when the dashboard has links):** the panel is headed "الروابط العامة لهذه اللوحة". Each row has the link shortened in mono LTR (`…/p/Hk3x9T…6iN0`) with copy and open-in-new-tab icon buttons, its frozen filters as chips, "أنشأه بدر العمري، 2 ديسمبر · فُتح قبل ساعتين" in 13px muted, and a ghost coral "إلغاء الرابط". Below the rows: "رابط جديد بالفلاتر الحالية" and the link "كل الروابط العامة في الإعدادات".
 - **Revoking:** the row opens a confirmation inside itself (bordered, on the ground): "إلغاء هذا الرابط؟ يتوقف فوراً. من يفتحه بعد الآن يرى صفحة تقول إنه لم يعد يعمل، والروابط الأخرى لا تتأثر." with the danger "إلغاء الرابط" and "تراجع". A failure adds "تعذّر إلغاء الرابط. ما زال يعمل. حاول مرة أخرى." in coral. On success the row collapses over 160ms and a status line says "أُلغي الرابط. من يفتحه الآن يرى صفحة تقول إنه لم يعد يعمل."
 - **States of the list itself:** loading (four skeleton lines), error ("تعذّر تحميل الروابط" with "إعادة المحاولة"; nothing changed and existing links still work), empty (the create body).
 - **Focus:** the first harmless control, never the revoke button.
@@ -119,7 +119,7 @@ For admins only. The panel has one body per state, and a dashboard with no query
 
 ### Public links list (Admin)
 
-- **Navigation:** the admin sidebar gains **الروابط العامة** after الصلاحيات, with a globe glyph and the number of open links in mono at inline-end.
+- **Navigation:** the settings menu gains **الروابط العامة**, first in the group المشاركة والمتابعة, at `/settings/public-links`, with a globe glyph and the number of open links in mono at inline-end (`navigation.md`).
 - **Header:** the headline "الروابط العامة", the sample-data tag, and "روابط تفتح لوحة لأي شخص يملكها بلا تسجيل دخول. ألغِ ما لم تعد تحتاجه." At inline-end: the freshness line (time in mono) and a refresh icon button.
 - **Toolbar:** a segmented control "كل الروابط 5 | لم تُفتح منذ 30 يوماً 2" with mono counts, and a muted count line ("5 روابط عامة على 4 لوحات"). A stale link is one whose last open, or its creation when it was never opened, is 30 days ago or more.
 - **Table:** a seamed sheet on the panel with the data table's header and row rules. Columns:
@@ -155,7 +155,7 @@ One page for a revoked link, a link that never existed and a deleted dashboard, 
 
 - **Cards / Containers, Header:** "for an admin 'تعديل البطاقة', then refresh and CSV" becomes "…then refresh and the download menu", and the phone menu lists the three formats.
 - **Colors:** Pending Amber also marks the exposure warning and a partial export; Coral Fall also marks a failed export and the revoke action. Both are always paired with a glyph or a word.
-- **Layout:** the receipt strip sits under the title row. The admin sidebar gains "الروابط العامة".
+- **Layout:** the receipt strip sits under the title row. The settings menu gains "الروابط العامة".
 - **Tabs (`docs/design/tabs.md`):** an export covers all tabs or the open one; a public link opens the first tab and honours `?tab=<id>` but never filter values from the address.
 - **Not built in v1:** the comp shows no ⌘K trigger or "جديد" button, in line with that section.
 

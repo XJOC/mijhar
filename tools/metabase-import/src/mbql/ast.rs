@@ -183,6 +183,16 @@ pub(crate) enum Filter {
         unit: Unit,
         include_current: bool,
     },
+    /// `relative-time-interval`: the `periods` before (negative) or after
+    /// (positive) the current period of `unit`, the whole range moved by
+    /// `offset` periods of `offset_unit`.
+    RelativeInterval {
+        operand: Expr,
+        periods: i64,
+        unit: Unit,
+        offset: i64,
+        offset_unit: Unit,
+    },
     And(Vec<Filter>),
     Or(Vec<Filter>),
     Not(Box<Filter>),
