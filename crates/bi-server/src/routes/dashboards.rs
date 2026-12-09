@@ -4,6 +4,7 @@
 
 use axum::Json;
 use axum::extract::State;
+use bi_store::repos::recent_views::Kind;
 use bi_store::repos::{alerts, permissions, tabs, widgets};
 use serde::Serialize;
 
@@ -15,6 +16,7 @@ use crate::routes::admin::dashboards::DashboardBody;
 use crate::routes::admin::tabs::TabBody;
 use crate::routes::admin::widgets::WidgetBody;
 use crate::routes::input::PathParams;
+use crate::routes::me;
 use crate::state::AppState;
 
 #[derive(Debug, Serialize)]
@@ -33,6 +35,7 @@ pub async fn get(
     let pool = &state.pool;
     let perms = permissions::for_user(pool, user.id).await?;
     let OpenDashboard { dashboard, project } = open_dashboard(pool, &user, &perms, id).await?;
+    me::note_view(&state, user.id, Kind::Dashboard, &id.to_string()).await;
     let show_sql = rbac::is_admin(user.role);
     let tabs = tabs::list(pool, id).await?;
     // The builder definitions are the admin's: for anyone else the column is
