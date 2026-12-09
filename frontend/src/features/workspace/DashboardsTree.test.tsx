@@ -6,6 +6,8 @@ import type { WorkspaceProject } from '../../api/types';
 import { t } from '../../i18n';
 import { DashboardsTree } from './DashboardsTree';
 
+const SHOWN = { card_count: 2, updated_at: '2026-12-09 10:00:00', favorite: false, outline: [] };
+
 function project(id: number, folders: Array<[number, string, Array<[number, string]>]>): WorkspaceProject {
   return {
     id,
@@ -15,7 +17,7 @@ function project(id: number, folders: Array<[number, string, Array<[number, stri
     folders: folders.map(([folderId, name, dashboards]) => ({
       id: folderId,
       name,
-      dashboards: dashboards.map(([dashboardId, title]) => ({ id: dashboardId, title })),
+      dashboards: dashboards.map(([dashboardId, title]) => ({ id: dashboardId, title, ...SHOWN })),
     })),
   };
 }
