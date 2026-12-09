@@ -1263,5 +1263,19 @@
   "mail.off_how": "Whoever installed Mijhar sets mail up as the install guide describes, and this page then works.",
   "mail.frame_width": "Message width",
   "mail.frame_phone": "Phone",
-  "mail.frame_desktop": "Desktop"
+  "mail.frame_desktop": "Desktop",
+  "rel.preset.today": "Today",
+  "rel.preset.yesterday": "Yesterday",
+  "rel.preset.days7": "7 days ago",
+  "rel.preset.days30": "30 days ago",
+  "rel.preset.days90": "90 days ago",
+  "rel.preset.month0": "The 1st of this month",
+  "rel.preset.month1": "The 1st of last month",
+  "rel.preset.days": "Another number of days ago",
+  "rel.preset.fixed": "A fixed date",
+  "rel.days_label": "Days before today",
+  "rel.fixed_label": "Date",
+  "rel.make_relative": "Make it relative",
+  "rel.fixed_hint": "A fixed date does not move: the same days are counted at every check.",
+  "rel.relative_hint": "Worked out again at every check."
 }

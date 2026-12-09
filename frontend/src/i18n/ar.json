@@ -1359,5 +1359,19 @@
   "mail.off_how": "من ثبّت مجهر يُعدّ البريد كما يصف دليل التثبيت، وبعدها تعمل هذه الصفحة.",
   "mail.frame_width": "عرض الرسالة",
   "mail.frame_phone": "الجوال",
-  "mail.frame_desktop": "الحاسوب"
+  "mail.frame_desktop": "الحاسوب",
+  "rel.preset.today": "اليوم",
+  "rel.preset.yesterday": "أمس",
+  "rel.preset.days7": "قبل 7 أيام",
+  "rel.preset.days30": "قبل 30 يوماً",
+  "rel.preset.days90": "قبل 90 يوماً",
+  "rel.preset.month0": "أول هذا الشهر",
+  "rel.preset.month1": "أول الشهر الماضي",
+  "rel.preset.days": "قبل عدد أيام آخر",
+  "rel.preset.fixed": "تاريخ ثابت",
+  "rel.days_label": "عدد الأيام قبل اليوم",
+  "rel.fixed_label": "التاريخ",
+  "rel.make_relative": "اجعله نسبياً",
+  "rel.fixed_hint": "التاريخ الثابت لا يتحرك: الأيام نفسها تُحسب في كل فحص.",
+  "rel.relative_hint": "يُحسب من جديد عند كل فحص."
 }

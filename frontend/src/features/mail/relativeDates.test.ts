@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 
 import { t } from '../../i18n';
-import { choiceOfPreset, dateValue, describeChoice, parseDateValue, presetOf, relativeFromFixed } from './relativeDates';
+import { choiceOfPreset, dateValue, describeChoice, offsetMinutes, parseDateValue, presetOf, relativeFromFixed, todayIn } from './relativeDates';
 
 test('a relative value reads back as the choice that wrote it', () => {
   expect(parseDateValue(['@day:0'])).toEqual({ kind: 'days', n: 0 });
@@ -69,4 +69,14 @@ test('a fixed date becomes the day count that keeps today\'s window, and a futur
   expect(relativeFromFixed('2026-12-10', '2026-12-09')).toBeNull();
   expect(relativeFromFixed('2024-01-01', '2026-12-09')).toBeNull();
   expect(relativeFromFixed('not a date', '2026-12-09')).toBeNull();
+});
+
+test('today is counted in the server\'s offset, not the browser\'s', () => {
+  expect(offsetMinutes('+03:00')).toBe(180);
+  expect(offsetMinutes('-05:30')).toBe(-330);
+  expect(offsetMinutes('junk')).toBe(0);
+  // 22:30 UTC on the 8th is already the 9th at +03:00.
+  expect(todayIn('+03:00', new Date('2026-12-08T22:30:00Z'))).toBe('2026-12-09');
+  expect(todayIn('+00:00', new Date('2026-12-08T22:30:00Z'))).toBe('2026-12-08');
+  expect(todayIn('-05:00', new Date('2026-12-09T03:00:00Z'))).toBe('2026-12-08');
 });

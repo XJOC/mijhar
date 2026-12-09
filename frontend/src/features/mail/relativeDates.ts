@@ -138,3 +138,18 @@ export function relativeFromFixed(date: string, today: string): DateChoice | nul
   const n = to - from;
   return n >= 0 && n <= MAX_DAYS ? { kind: 'days', n } : null;
 }
+
+/** "+03:00" as minutes east of UTC; a value that is not an offset reads as UTC. */
+export function offsetMinutes(offset: string): number {
+  const match = /^([+-])(\d{2}):(\d{2})$/.exec(offset);
+  if (match === null) {
+    return 0;
+  }
+  const minutes = Number(match[2]) * 60 + Number(match[3]);
+  return match[1] === '-' ? -minutes : minutes;
+}
+
+/** Today's date, `YYYY-MM-DD`, where the server counts days: its fixed offset from UTC. */
+export function todayIn(offset: string, now: Date): string {
+  return new Date(now.getTime() + offsetMinutes(offset) * 60_000).toISOString().slice(0, 10);
+}
