@@ -1,4 +1,4 @@
-# خطة مِجهَر (Mijhar)، أداة التحليل واستعراض الجداول: الإصدار 2.21
+# خطة مِجهَر (Mijhar)، أداة التحليل واستعراض الجداول: الإصدار 2.22
 
 > **الغرض:** هذه الوثيقة مصدر الحقيقة الوحيد (SSOT) للمشروع، ومكتوبة لتوجيه وكلاء AI. احفظها باسم `PROJECT_PLAN.md` في جذر المشروع.
 > **الإصدار 2.5 (2026-12-06):** الاسم مِجهَر والملف التنفيذي `mijhar`، وSQLPage مصدر مفتوح معتمد للاقتباس.
@@ -35,9 +35,19 @@
 
 > **الإصدار 2.21 (2026-12-09):** عقد الإعداد الأول والدخول بكلمة مرور: الجدول والـAPI وأمر استعادة المدير.
 
+> **الإصدار 2.22 (2026-12-09):** PostgreSQL مصدراً ثانياً، والنقر على الرسم يفلتر اللوحة (بلا صفحة الصفوف بعد).
+
 ---
 
 ## 0. ما تغيّر
+
+### في الإصدار 2.22
+| البند | الإصدار 2.21 | الإصدار 2.22 |
+| --- | --- | --- |
+| نوع المشروع | `mysql` وحده، وغيره `422 source_kind_unsupported` | `mysql` و`postgres`. `sqlite` يبقى مرفوضاً حتى مرحلته |
+| ميزة `postgres` في `sqlx` | مؤجلة | تُضاف إلى سطر `sqlx` الموجود في `Cargo.toml` (القسم 3 أذن بها لهذه المرحلة) |
+| النقر على الرسم | لا شيء | يفلتر اللوحة حين يحمل عمود الفئة اسم فلتر من فلاتر اللوحة. القواعد في `docs/design/drill.md` أقسام "Clickable marks" و"What a click does" و"The mark menu" و"Filtering from a mark" و"Keyboard" و"Touch" و"Screen readers". لا تغيير في الخادم |
+| صفحة الصفوف ومصدرها وزر الإيقاف | مقترحة | مؤجلة: تحتاج عموداً وعقداً في الخادم |
 
 ### في الإصدار 2.21
 عقد البندين 2 و3 من "سهولة التثبيت" (القسم 10، بعد v1، البند 6)، مكتوباً في القسمين 6 و8 قبل فتح مساراتهما.
@@ -873,7 +883,7 @@ ALTER TABLE users ADD COLUMN password_hash TEXT;
   "max_connections": 3, "max_rows": 5000, "max_bytes": 8388608, "query_timeout_ms": 10000, "is_active": true }
 // POST /admin/projects و PUT /admin/projects/:id: الجسم هو Project بلا id.
 // name وdb_name غير فارغين. slug من [a-z0-9-]، وenv_url_key من [A-Z0-9_]. الحدود الأربعة أكبر من صفر.
-// kind غير "mysql": 422 source_kind_unsupported. slug أو env_url_key مكرر: 409 conflict.
+// kind غير "mysql" و"postgres" (الخطة 2.22): 422 source_kind_unsupported. slug أو env_url_key مكرر: 409 conflict.
 // DELETE مشروع فيه مجلدات: 409 not_empty.
 
 // Folder. GET /admin/folders?project_id=1 يعيد [Folder] مرتبة بـsort_order
