@@ -1,4 +1,4 @@
-# خطة مِجهَر (Mijhar)، أداة التحليل واستعراض الجداول: الإصدار 2.24
+# خطة مِجهَر (Mijhar)، أداة التحليل واستعراض الجداول: الإصدار 2.25
 
 > **الغرض:** هذه الوثيقة مصدر الحقيقة الوحيد (SSOT) للمشروع، ومكتوبة لتوجيه وكلاء AI. احفظها باسم `PROJECT_PLAN.md` في جذر المشروع.
 > **الإصدار 2.5 (2026-12-06):** الاسم مِجهَر والملف التنفيذي `mijhar`، وSQLPage مصدر مفتوح معتمد للاقتباس.
@@ -41,9 +41,36 @@
 
 > **الإصدار 2.24 (2026-12-09):** عقد صفحة الصفوف عند النقر على الرسم، وتصدير Excel وPDF للبطاقة واللوحة، والرابط العام للوحة وقواعد أمانه. مكتبتان جديدتان بموافقة المالك: `rust_xlsxwriter` و`takumi-pdf`.
 
+> **الإصدار 2.25 (2026-12-09):** عقد التنبيهات والتقارير المجدولة: إرسال البريد من خادم الجهة بمكتبة `lettre` (بموافقة المالك)، والمؤقت في الخادم، والجداول والمسارات، وتواريخ نسبية في فلاتر التاريخ.
+
 ---
 
 ## 0. ما تغيّر
+
+### في الإصدار 2.25: التنبيهات والتقارير المجدولة
+عقد البند 6 من مطابقة Metabase، ومعه "التقارير المجدولة" من البند 5 في القسم 10 (بعد v1)، لأنهما يقومان على أساس واحد: البريد والمؤقت والمستلمون. التصاميم في `docs/design/alerts.md` و`docs/design/schedule.md`. المالك (2026-12-09): "معاً"، و`lettre` موافق عليها.
+
+| البند | الإصدار 2.24 | الإصدار 2.25 |
+| --- | --- | --- |
+| البريد | لا شيء | SMTP خادم الجهة نفسها بمكتبة `lettre`. بلا `SMTP_URL` تبقى الميزتان مطفأتين وتقولان كيف تُفعَّلان |
+| المؤقت | مهمة التنظيف وحدها | مهمة ثانية على runtime نفسه، كل 60 ثانية: التقارير ثم التنبيهات، 10 من كل نوع في الدورة على الأكثر |
+| التنبيه | لا شيء | رقم بطاقة واحد، وشرط (فوق، تحت، ظهرت صفوف)، وكل ساعة أو كل يوم، وبريد حين يصير الشرط صحيحاً |
+| التقرير المجدول | لا شيء | بطاقات لوحة بالبريد يومياً أو أسبوعياً أو شهرياً، أرقاماً وجداول قصيرة بلا صور رسوم |
+| فلتر التاريخ في التنبيه والتقرير | قيمة ثابتة | قيمة ثابتة أو نسبية (`@day:N` و`@month:N`) تُحسب وقت الإرسال، لأن فلتر الفترة الجاهز لم يُبنَ |
+| الجداول | لا شيء | `009_alerts_reports.sql`: ستة جداول. `query_logs` لا يُعاد بناؤه: المصدران `schedule` و`alert` يُضافان إلى `QuerySource` وحده (الخطة 2.24) |
+
+**قرارات الأسئلة المفتوحة في تقريري التصميم:**
+* **المدير وحده ينشئ، والمستلمون مستخدمو مِجهَر الذين يحق لهم تشغيل البطاقة**، ولا عناوين خارجية: البريد نسخة من البيانات، والصلاحية هي ما يقرر من يراها. والمشاهد لا يشترك بنفسه.
+* **البريد وحده**، بلا Slack أو واتساب: يحتاجان اتصالاً خارجياً من الخادم.
+* **التواريخ النسبية بدل فلتر الفترة وأزراره:** `@day:N` (اليوم ناقص N يوماً) و`@month:N` (أول يوم في الشهر قبل N شهراً)، في فلاتر النوع `date` وحدها. "اليوم" `@day:0`، و"حتى أمس" `@day:1`، فلا عمود "استثنِ يوم الإرسال".
+* **منطقة زمنية بإزاحة ثابتة** (`REPORTS_UTC_OFFSET`، مثل `+03:00`) بلا مكتبة. منطقة بتوقيت صيفي تحتاج `chrono-tz`، وتُضاف حين يطلبها مستخدم.
+* **ساعات كاملة، وأصغر خطوة للتنبيه ساعة:** دقائق أقل تضاعف الحمل على قاعدة المشروع.
+* **لا بريد عن الفشل ولا عن العودة إلى الطبيعي ولا ساعات هدوء:** الحالة في القائمة وفي جرس البطاقة. تُبنى إن طُلبت.
+* **"جرّب الحد" (14 استعلاماً لكل ضغطة) لا يُبنى الآن:** أغلى نداء في التصميم، ولوحة الرقم والمعاينة تكفيان.
+* **لا تُحفظ نسخة الرسائل المرسلة:** "كيف وصل" تعيد رسمها ببيانات اليوم وتقول ذلك.
+* **الريال في البريد "ر.س"**، والمقارنة صارمة: "فوق 50" تعني `> 50`.
+* **حذف البطاقة يحذف تنبيهاتها،** وتأكيد الحذف في المحرر يذكر عددها.
+* **رمز واحد للمستلم الممنوع** في الميزتين: `recipient_forbidden`.
 
 ### في الإصدار 2.24: صفوف النقر والتصدير والرابط العام
 عقد البندين 5 و7 من مطابقة Metabase (القسم 10، بعد v1، البند 5)، مكتوباً في الأقسام 3 و6 و7 و8 قبل فتح مساراتهما. التصاميم في `docs/design/drill.md` و`docs/design/share.md`.
@@ -414,6 +441,7 @@ MySQL أم MariaDB ليس قراراً: المحرك يكشفه عند الات�
 * **الكاش:** `moka` بحد 8 MB (القسم 7، البند 9).
 * **كلمات المرور والأسرار (الخطة 2.19):** `argon2` لكلمة مرور المستخدم، و`chacha20poly1305` لكلمة مرور قاعدة المشروع. العشوائية من `getrandom` الموجودة.
 * **Excel (الخطة 2.24، بموافقة المالك):** `rust_xlsxwriter` بلا الميزات الافتراضية ومعه `constant_memory` وحدها: كل صف يُكتب إلى ملف مؤقت على القرص، فلا يبقى المصنّف في الذاكرة. يزيد الملف التنفيذي نحو 1.4 MB. `tempfile` يصير تبعية إنتاج لهذا وحده: الملفات المؤقتة للتصدير.
+* **البريد (الخطة 2.25، بموافقة المالك):** `lettre` بلا الميزات الافتراضية، ومعه `smtp-transport` و`tokio1` و`tokio1-rustls` و`ring` و`webpki-roots` و`builder` و`hostname` فقط: SMTP مع STARTTLS وTLS والمصادقة وترميز العناوين العربية. يتصل بخادم بريد الجهة وحده. يزيد الملف التنفيذي أقل من 1.4 MB، لأن أغلب تبعياته موجودة.
 * **للاختبارات فقط (dev-dependency):** `tempfile`.
 
 ### مصادر مفتوحة نقتبس منها
@@ -898,6 +926,122 @@ CREATE INDEX idx_query_logs_created ON query_logs(created_at DESC);
 * **`filters_json` في `public_links`:** يُقرأ ويُكتب عبر نوع واحد بـ`serde` (خريطة من اسم الفلتر إلى قائمة نصوص، بشكل `filters` في run). فلتر حُذف من اللوحة بعد إنشاء الرابط يُتجاهل عند التشغيل، ولا يُعاد حفظ الرابط.
 * **اختبار الترحيل:** قاعدة على آخر ترحيل قبله فيها سجلات بالمصادر الأربعة القديمة، تُرحَّل إلى 008 ثم: كل الصفوف باقية بمعرّفاتها ومصادرها، والفهرس موجود، و`PRAGMA foreign_key_check` فارغ، وسجل جديد بالمصدر `drill` يُقبل، وسجل جديد يأخذ معرّفاً أكبر من أي معرّف سابق.
 
+
+### `009_alerts_reports.sql`
+(الخطة 2.25) الأوقات كلها UTC بصيغة `datetime('now')`. `REPORTS_UTC_OFFSET` يدخل حساب الموعد التالي وحده.
+
+```sql
+CREATE TABLE report_schedules (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    dashboard_id INTEGER NOT NULL REFERENCES dashboards(id) ON DELETE CASCADE,
+    name TEXT NOT NULL CHECK (length(trim(name)) BETWEEN 1 AND 120),
+    cadence TEXT NOT NULL CHECK (cadence IN ('daily', 'weekly', 'monthly')),
+    -- البت 0 الأحد ... البت 6 السبت. daily: يوم أو أكثر، weekly: يوم واحد بالضبط، monthly: 0
+    weekdays INTEGER NOT NULL DEFAULT 0 CHECK (weekdays BETWEEN 0 AND 127),
+    -- monthly وحده: من 1 إلى 28، أو -1 لآخر الشهر
+    month_day INTEGER CHECK (month_day = -1 OR month_day BETWEEN 1 AND 28),
+    hour INTEGER NOT NULL CHECK (hour BETWEEN 0 AND 23),
+    -- قيم الفلاتر بالاسم، بشكل filters في run، وقيمة فلتر التاريخ قد تكون نسبية
+    filters_json TEXT NOT NULL DEFAULT '{}',
+    -- معرّفات البطاقات المستثناة، فبطاقة تُضاف لاحقاً تدخل التقرير
+    hidden_widgets_json TEXT NOT NULL DEFAULT '[]',
+    paused_at TEXT,
+    -- NULL ما دام موقوفاً
+    next_run_at TEXT,
+    -- إعادة محاولة بعد فشل يُعاد (اتصال أو مهلة): بعد 10 دقائق، مرتين على الأكثر
+    retry_at TEXT,
+    retry_attempt INTEGER NOT NULL DEFAULT 0 CHECK (retry_attempt BETWEEN 0 AND 2),
+    created_by INTEGER NOT NULL REFERENCES users(id),
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX idx_report_schedules_next ON report_schedules(next_run_at);
+
+CREATE TABLE report_recipients (
+    schedule_id INTEGER NOT NULL REFERENCES report_schedules(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL REFERENCES users(id),
+    -- حين أوقف المستلم وصوله من البريد
+    left_at TEXT,
+    PRIMARY KEY (schedule_id, user_id)
+) WITHOUT ROWID;
+
+CREATE TABLE report_runs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    schedule_id INTEGER NOT NULL REFERENCES report_schedules(id) ON DELETE CASCADE,
+    trigger TEXT NOT NULL CHECK (trigger IN ('schedule', 'manual', 'retry')),
+    status TEXT NOT NULL CHECK (status IN ('sending', 'sent', 'partial', 'failed', 'missed')),
+    error_code TEXT,
+    -- [{ "widget_id": 5, "code": "query_timeout" }]
+    failed_widgets_json TEXT NOT NULL DEFAULT '[]',
+    rejected_user_ids_json TEXT NOT NULL DEFAULT '[]',
+    sent_count INTEGER NOT NULL DEFAULT 0,
+    recipient_count INTEGER NOT NULL DEFAULT 0,
+    -- التواريخ التي حُسبت للفلاتر النسبية، ليعيد "كيف وصل" رسمها
+    resolved_filters_json TEXT NOT NULL DEFAULT '{}',
+    started_at TEXT NOT NULL DEFAULT (datetime('now')),
+    finished_at TEXT
+);
+CREATE INDEX idx_report_runs_schedule ON report_runs(schedule_id, started_at DESC);
+
+CREATE TABLE alerts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    widget_id INTEGER NOT NULL REFERENCES widgets(id) ON DELETE CASCADE,
+    name TEXT NOT NULL CHECK (length(trim(name)) BETWEEN 1 AND 120),
+    -- {} لبطاقة kpi وprogress وgauge، و{ "column": "revenue", "pick": "last" } لغيرها
+    value_json TEXT NOT NULL DEFAULT '{}',
+    op TEXT NOT NULL CHECK (op IN ('gt', 'lt', 'rows')),
+    -- رقم عشري نصاً، وNULL في rows
+    limit_text TEXT,
+    filters_json TEXT NOT NULL DEFAULT '{}',
+    frequency TEXT NOT NULL CHECK (frequency IN ('hourly', 'daily')),
+    -- daily وحده
+    hour INTEGER CHECK (hour BETWEEN 0 AND 23),
+    repeat TEXT NOT NULL DEFAULT 'once' CHECK (repeat IN ('once', 'daily')),
+    state TEXT NOT NULL DEFAULT 'new' CHECK (state IN ('new', 'ok', 'met', 'failed')),
+    state_since TEXT,
+    last_value_text TEXT,
+    last_checked_at TEXT,
+    last_error_code TEXT,
+    last_sent_at TEXT,
+    paused_at TEXT,
+    next_check_at TEXT,
+    retry_at TEXT,
+    retry_attempt INTEGER NOT NULL DEFAULT 0 CHECK (retry_attempt BETWEEN 0 AND 2),
+    created_by INTEGER NOT NULL REFERENCES users(id),
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+    CHECK ((op = 'rows') = (limit_text IS NULL)),
+    CHECK ((frequency = 'daily') = (hour IS NOT NULL))
+);
+CREATE INDEX idx_alerts_next ON alerts(next_check_at);
+CREATE INDEX idx_alerts_widget ON alerts(widget_id);
+
+CREATE TABLE alert_recipients (
+    alert_id INTEGER NOT NULL REFERENCES alerts(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL REFERENCES users(id),
+    left_at TEXT,
+    PRIMARY KEY (alert_id, user_id)
+) WITHOUT ROWID;
+
+CREATE TABLE alert_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    alert_id INTEGER NOT NULL REFERENCES alerts(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL CHECK (kind IN ('fired', 'reminded', 'recovered', 'failed', 'resumed')),
+    value_text TEXT,
+    error_code TEXT,
+    manual INTEGER NOT NULL DEFAULT 0,
+    sent_count INTEGER NOT NULL DEFAULT 0,
+    recipient_count INTEGER NOT NULL DEFAULT 0,
+    rejected_user_ids_json TEXT NOT NULL DEFAULT '[]',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX idx_alert_events_alert ON alert_events(alert_id, created_at DESC);
+```
+* **حقول JSON** (`filters_json` و`hidden_widgets_json` و`value_json` و`failed_widgets_json` و`rejected_user_ids_json` و`resolved_filters_json`) تُقرأ وتُكتب عبر `struct` بـ`serde` و`deny_unknown_fields` (القسم 4-ب). نوع الفلاتر نوع واحد للميزتين وللرابط العام.
+* **المستخدم لا يُحذف** (يُعطَّل)، فلا `ON DELETE` على `user_id` و`created_by`. مستلم معطّل يُتخطى عند الإرسال ويُعدّ.
+* **التنظيف الدوري** يحذف `report_runs` و`alert_events` الأقدم من 90 يوماً، مع `query_logs`.
+* **الحدود في المستودع:** 200 تقرير و200 تنبيه في النسخة، و50 مستلماً لكل واحد. تجاوزها `409 conflict`.
+
 ---
 
 ## 7. نموذج الأمان
@@ -987,6 +1131,14 @@ CREATE INDEX idx_query_logs_created ON query_logs(created_at DESC);
       10. الرمز لا يظهر في `GET /admin/public-links`، وما في القاعدة hash لا يساوي الرمز.
       11. سطر في `query_logs` بالمصدر `public` بلا مستخدم.
 
+14. **البريد (الخطة 2.25):**
+    * **الإعداد من البيئة:** `SMTP_URL` (`smtps://host:465` بـTLS، أو `smtp://host:587` بـSTARTTLS: إلزامي حين يُضبط `SMTP_USER` فلا تمر كلمة بلا تشفير، واختياري بلا مصادقة لخادم بريد داخلي؛ بلا اسم ولا كلمة داخل الرابط، وإلا يُرفض الإقلاع برسالة تذكر الاسم لا القيمة)، و`SMTP_USER` و`SMTP_PASSWORD` اختياريان، و`REPORTS_FROM` (إلزامي مع `SMTP_URL`)، و`REPORTS_UTC_OFFSET` (الافتراضي `+00:00`). كلمة SMTP لا تُطبع في `Debug` ولا في السجل ولا في رسالة خطأ، كما في كلمة قاعدة المشروع (الخطة 2.22).
+    * **الصلاحية وقت الإرسال، لا وقت الحفظ وحده:** كل مستلم يُفحص عند كل إرسال بقاعدة `run` في `rbac.rs` (المجلد، ومعه مشروع البطاقة إن اختلف). من فقدها، أو عُطّل، أو أوقف الوصول بنفسه، يُتخطى ويُعدّ.
+    * **رسالة لكل مستلم،** `To:` هو وحده، فلا يرى أحد القائمة. المحتوى واحد للجميع فيُرسم مرة.
+    * **لا شيء بعيد في الرسالة:** لا صور خارجية ولا تتبع. كل قيمة من القاعدة تمر بالـescape في HTML. الروابط إلى `PUBLIC_URL` وحده.
+    * **الإيقاف من البريد:** رابط "أوقف وصوله إليّ" وترويسة `List-Unsubscribe` إلى صفحة في مِجهَر تتطلب الدخول، فلا رمز في الرابط يُوقف بالنيابة عن أحد.
+    * **التشغيل:** كل بطاقة تمر بالقالب والحارس والمنفّذ وحدود مشروعها وخانة التزامن المشتركة، بمستخدم القراءة الخاص بالمشروع. التنبيه لا يقرأ الكاش (رقم قديم يُخطئ)، والتقرير ومعاينته يقرآنه.
+
 ---
 
 ## 8. عقود الـAPI
@@ -1005,6 +1157,8 @@ CREATE INDEX idx_query_logs_created ON query_logs(created_at DESC);
 | **Export** | `POST /widgets/:id/export.xlsx`, `POST /dashboards/:id/export.xlsx` | المجلد | Excel للبطاقة وللوحة (الخطة 2.24) |
 | **Public** | `GET /public/:token`, `POST /public/:token/widgets/:id/run` | عام، بلا جلسة | الصفحة العامة وتشغيل بطاقاتها (الخطة 2.24، القسم 7 البند 13) |
 | **Admin** | `GET /admin/public-links`, `POST /admin/dashboards/:id/public-links`, `DELETE /admin/public-links/:id` | `admin` | الروابط العامة (الخطة 2.24) |
+| **Admin** | `/admin/mail`, `/admin/schedules`, `/admin/alerts` | `admin` | البريد والتقارير المجدولة والتنبيهات (الخطة 2.25) |
+| **Mail** | `GET`/`POST /schedules/:id/leave`, `GET`/`POST /alerts/:id/leave` | المستلم نفسه | إيقاف وصول البريد إليه (الخطة 2.25) |
 | **Editor** | `POST /projects/:id/preview-sql` | `admin` | معاينة SQL قبل حفظه |
 | **Explorer** | `GET /projects/:id/schema` | المستعرض | الجداول والأعمدة والعلاقات (وللإكمال التلقائي) |
 | **Explorer** | `GET /projects/:id/tables/:table/rows` | المستعرض | `page`, `per_page`, `sort_by`, `sort_dir`, `search_col`, `search`, `filter_col`, `filter_val` |
@@ -1512,7 +1666,67 @@ ORDER BY `month` ASC
 
 **رموز أخطاء الخطة 2.24:** `404 public_link_not_found`، و`409 public_link_limit`، و`429 rate_limited`، و`429 export_busy`، و`504 export_timeout`، و`422 export_all_failed`، و`export_too_large` (سبب في تقرير المصنّف، لا رد). لكل رمز سطر `errors.<code>` في `ar.json` و`en.json`، يضيفه المسار الذي يضيف الرمز.
 
-**مصادر `query_logs` (`enum QuerySource`):** `dashboard` و`explorer` و`editor` و`export` (الإصدار الأول)، و`drill` و`public` (الخطة 2.24).
+**البريد والتنبيهات والتقارير المجدولة (الخطة 2.25):** القواعد في القسم 7 البند 14. كل المسارات للمدير وحده بقواعد `/admin/*` (لا `PATCH`، و`422 invalid_input` للدخل الخاطئ)، إلا مسارَي الإيقاف.
+
+```jsonc
+// GET /admin/mail
+{ "configured": true, "from": "reports@example.com", "utc_offset": "+03:00" }   // بلا SMTP_URL: { "configured": false }
+// بلا SMTP_URL: الإنشاء والتعديل والإرسال والفحص والتجربة ترد 409 mail_not_configured. القراءة والحذف والمعاينة تعمل.
+
+// قيم فلتر التاريخ في filters (للتقرير والتنبيه وحدهما): نص التاريخ "2026-12-01"، أو نسبي:
+//   "@day:N" = اليوم ناقص N يوماً (N من 0 إلى 366)، و"@month:N" = أول يوم في الشهر قبل N شهراً (N من 0 إلى 24).
+//   "اليوم" بتوقيت REPORTS_UTC_OFFSET وقت التشغيل. تُحسب قبل القالب إلى "YYYY-MM-DD"، والقالب لا يعرفها.
+//   نسبي في فلتر ليس date: 422 invalid_input. باقي القيم بقواعد run.
+
+// ReportSchedule. GET /admin/schedules يعيد [ReportSchedule] بالاسم، و GET /admin/schedules/:id يضيف "runs": آخر 20 تشغيلاً.
+{ "id": 1, "dashboard_id": 11, "name": "مبيعات الأسبوع",
+  "cadence": "weekly", "weekdays": [0], "month_day": null, "hour": 8,
+  "filters": { "from": ["@day:7"], "to": ["@day:1"] }, "hidden_widgets": [],
+  "recipients": [ { "user_id": 1, "name": "…", "email": "…", "left": false } ],
+  "paused": false, "next_run_at": "2026-12-13 05:00:00",
+  "last_run": { "id": 9, "status": "sent", "trigger": "schedule", "started_at": "2026-12-06 05:00:00",
+                "sent_count": 6, "recipient_count": 6, "error_code": null } }
+// POST /admin/schedules (201) و PUT /admin/schedules/:id (200). الجسم ReportSchedule بلا id وnext_run_at وlast_run،
+//   وrecipients قائمة معرّفات: [1, 2]. weekdays أرقام من 0 (الأحد) إلى 6.
+// القواعد: الاسم غير فارغ. weekdays تطابق cadence، وmonth_day في monthly وحده. مستلم واحد إلى 50.
+//   كل مستلم فعّال ويحق له تشغيل بطاقات اللوحة، وإلا 422 recipient_forbidden. بطاقة استعلام واحدة على الأقل تبقى بعد hidden_widgets.
+//   PUT يحفظ left لمن بقي في القائمة: المدير لا يعيد من أوقف الوصول بنفسه.
+// DELETE /admin/schedules/:id (204) يحذف تشغيلاته.
+// POST /admin/schedules/:id/send بلا جسم: 202 مع { "run_id": 10 }. يعمل في الخلفية بخانة البريد، ولا يغيّر next_run_at.
+// POST /admin/schedules/preview، الجسم تقرير غير محفوظ: 200 { "subject", "preheader", "html" } بالكود الذي يرسل نفسه.
+// POST /admin/schedules/test، الجسم تقرير غير محفوظ: يرسل إلى الطالب وحده الآن. 204، أو خطأ البريد.
+// GET /admin/schedules/:id/runs/:run_id/html: رسالة ذلك التشغيل بتواريخه المحفوظة وبيانات اليوم ("كيف وصل").
+
+// Alert. GET /admin/alerts يعيد [Alert] بالاسم، ومع ?widget_id=41 تنبيهات بطاقة. GET /admin/alerts/:id يضيف "events": آخر 20.
+{ "id": 1, "widget_id": 41, "name": "الطلبات الملغاة اليوم فوق 50",
+  "value": {}, "op": "gt", "limit": "50", "filters": { "day": ["@day:0"] },
+  "frequency": "hourly", "hour": null, "repeat": "once",
+  "recipients": [ { "user_id": 1, "name": "…", "email": "…", "left": false } ], "paused": false,
+  "state": "met", "state_since": "2026-12-06 16:00:00", "last_value": "57",
+  "last_checked_at": "2026-12-06 17:00:00", "last_error_code": null, "next_check_at": "2026-12-06 18:00:00" }
+// POST /admin/alerts (201) و PUT /admin/alerts/:id (200)، الجسم Alert بلا id وحقول الحالة، وrecipients معرّفات.
+// القواعد: الاسم غير فارغ. limit رقم عشري نصاً في gt وlt، وغائب في rows. rows لبطاقة table وحدها.
+//   value: {} لـkpi وprogress وgauge، وإلا { "column": اسم غير فارغ، "pick": "last" | "sum" | "max" | "min" }.
+//   hour في daily وحده. المستلمون كما في التقرير، والصلاحية على البطاقة. بطاقة text أو heading: 422 invalid_input.
+// DELETE /admin/alerts/:id (204).
+// POST /admin/alerts/:id/check بلا جسم: يفحص الآن بلا إعادة محاولة، ويرسل إن تغيّرت الحالة إلى met. 200 مع Alert.
+// POST /admin/alerts/preview: 200 { "subject", "preheader", "html", "value" }. POST /admin/alerts/test: 204 أو خطأ البريد.
+// GET /dashboards/:id للمدير وحده يضيف لكل بطاقة استعلام: "alerts": { "count": 2, "met": 1, "failed": 0 }،
+//   باستعلام SQLite واحد للوحة كلها.
+
+// الإيقاف من البريد، لمستلم مسجّل الدخول: GET /schedules/:id/leave و GET /alerts/:id/leave تعيد { "name" } لصفحة التأكيد،
+//   و POST بالمسار نفسه يضع left_at (204). من ليس مستلماً: 404 not_found.
+```
+* **المؤقت:** مهمة واحدة على runtime نفسه (`schedule::spawn` بجانب مهمة التنظيف)، كل 60 ثانية بـ`MissedTickBehavior::Delay`. في كل دورة: حتى 10 تقارير مستحقة (`next_run_at` أو `retry_at` مضى، وغير موقوف) الأقدم أولاً، ثم حتى 10 تنبيهات كذلك. يكتب الموعد التالي قبل الإرسال، فالانهيار لا يرسل مرتين.
+* **خانة البريد:** `Semaphore` بخانة واحدة لكل عمل بريد (المؤقت، والإرسال اليدوي، والتجربة)، فعمل واحد في كل لحظة. البطاقات داخله تأخذ خانة التزامن المشتركة واحدة بعد أخرى.
+* **التأخر:** تقرير تأخر حتى 6 ساعات (الخادم كان متوقفاً) يُرسل فوراً، وما قبلها يُسجَّل `missed` وينتقل إلى موعده التالي. تنبيه فاتته فحوص يُفحص مرة واحدة.
+* **إعادة المحاولة:** فشل الاتصال بالبريد أو بالقاعدة أو المهلة يضع `retry_at` بعد 10 دقائق، مرتين على الأكثر، وكل محاولة تشغيل جديد (`trigger = retry`). فشل المصادقة والإعداد وعمود مفقود لا يُعاد.
+* **حالة التنبيه:** `new` أو `ok` والشرط صحيح: `met` وبريد وحدث `fired`. `met` والشرط صحيح: لا شيء، أو بريد وحدث `reminded` إن كان `repeat = daily` ومضت 24 ساعة على آخر بريد. `met` والشرط خاطئ: `ok` وحدث `recovered` بلا بريد. فشل الفحص: `failed` وحدث `failed` مرة لكل سلسلة فشل، بلا بريد. `failed` ثم نجاح: الحالة الجديدة وحدث `resumed`.
+* **الرقم صفاً صفاً:** الفحص يقرأ الصفوف بـ`fetch` ولا يحفظ إلا ما يلزم: أول صف (kpi وprogress وgauge)، أو آخر قيمة، أو مجموع جارٍ بـ`DECIMAL`، أو أكبر أو أصغر قيمة، أو عدّاد يقف عند 1 (`rows`). يقارن بـ`DECIMAL` لا بـ`f64`. قيمة `NULL`: فشل `alert_value_empty`. عمود غير موجود: `alert_column_missing`.
+* **رسم التقرير صفاً صفاً:** بطاقة الرقم وprogress وgauge: أول صف. bar وhbar وpie وfunnel: أعلى 5 ومجموع جارٍ لـ"أخرى". line وarea وcombo: آخر 7 صفوف في حلقة. table: أول 5 صفوف و4 أعمدة ثم عدّاد حتى `max_rows`. heading: عنوان قسم. text: لا يُرسل. الرسالة في مخزن واحد بحد 256 KB، ومعها نص عادي (`multipart/alternative`). بطاقة فشلت تُذكر بسببها، وكل البطاقات فشلت: `failed` بالرمز `report_all_cards_failed`.
+* **رموز الخطة 2.25:** `409 mail_not_configured`، و`503 smtp_unavailable`، و`502 smtp_auth_failed`، و`422 recipient_forbidden`، و`smtp_recipient_rejected` و`report_all_cards_failed` و`alert_column_missing` و`alert_value_empty` (أسباب في التشغيلات والأحداث). لكل رمز سطر `errors.<code>` في `ar.json` و`en.json`.
+
+**مصادر `query_logs` (`enum QuerySource`):** `dashboard` و`explorer` و`editor` و`export` (الإصدار الأول)، و`drill` و`public` (الخطة 2.24)، و`schedule` و`alert` (الخطة 2.25، بلا مستخدم).
 
 بلا جلسة صالحة: `401` برمز `unauthenticated`. بلا صلاحية: `403` برمز `forbidden`.
 
@@ -1656,6 +1870,8 @@ ORDER BY `month` ASC
         * الفلترة في الخطة 2.21، والصفوف ومصدرها ومفتاح النقر في الخطة 2.24 (القسمان 6 و8).
         * أداة النقل: `click_behavior` من نوع "الذهاب إلى لوحة أو سؤال أو رابط" لا يُنقل، ويُسمّى في التقرير. سؤال SQL لا مصدر صفوف له بعد النقل، والتقرير يعدّها. مفاتيح `click_behavior` تُؤكَّد على التصدير الحقيقي قبل البناء.
      6. **التنبيهات:** رسالة حين يتجاوز رقم بطاقة حداً، مع التقارير المجدولة.
+        * العقد في الخطة 2.25: القسم 3 (`lettre`)، والقسم 6 (`009_alerts_reports.sql`)، والقسم 7 البند 14، والقسم 8. التقارير المجدولة من البند 5 تُبنى معها.
+        * أداة النقل: تنبيهات Metabase واشتراكات لوحاته تُنقل موقوفة، حتى لا يصل أول نقل إلى عشرات الأشخاص دفعة واحدة، والتقرير يعدّها. "ظهرت نتائج" تصير `rows`، وهدف الرسم يصير `gt` أو `lt`، وما لا يقابله شيء (أسبوعي للتنبيه، وقنوات Slack، وعناوين ليست مستخدمين) يُذكر في التقرير. أسماء الحقول تُؤكَّد على التصدير الحقيقي قبل بنائها.
      7. **تصدير Excel وPDF** للبطاقة واللوحة، و**رابط مشاركة عام** للوحة يُلغى من الإدارة.
         * العقد في الخطة 2.24: القسم 3 (المكتبتان)، والقسم 6 (`008_drill_share.sql`)، والقسم 7 البند 13، والقسم 8.
         * أداة النقل لا تنشئ رابطاً عاماً: رابط Metabase يشير إلى الخادم القديم، وفتح البيانات تلقائياً افتراض خاطئ. التقرير يعدّ اللوحات التي كان لها `public_uuid` بأسمائها، ليعيد المدير إنشاءها عمداً. سكربت التصدير يحفظ لذلك حقلاً منطقياً (`has_public_link`)، ولا يكتب الـUUID نفسه لأنه يفتح بيانات Metabase. إعدادات التضمين (embedding) وصلاحيات التنزيل لا تُنقل، ويقول التقرير ذلك مرة.

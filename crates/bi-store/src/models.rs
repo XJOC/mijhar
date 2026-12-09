@@ -17,7 +17,7 @@ pub enum Role {
     Viewer,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, FromRow)]
+#[derive(Clone, PartialEq, Eq, FromRow)]
 pub struct User {
     pub id: i64,
     pub email: String,
@@ -30,6 +30,27 @@ pub struct User {
     pub is_active: bool,
     pub created_at: NaiveDateTime,
     pub updated_at: NaiveDateTime,
+}
+
+// Written by hand so the password hash can never reach a log line.
+impl std::fmt::Debug for User {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("User")
+            .field("id", &self.id)
+            .field("email", &self.email)
+            .field("name", &self.name)
+            .field("oidc_issuer", &self.oidc_issuer)
+            .field("oidc_sub", &self.oidc_sub)
+            .field(
+                "password_hash",
+                &self.password_hash.as_ref().map(|_| "<redacted>"),
+            )
+            .field("role", &self.role)
+            .field("is_active", &self.is_active)
+            .field("created_at", &self.created_at)
+            .field("updated_at", &self.updated_at)
+            .finish()
+    }
 }
 
 /// An unexpired session together with its active user.
@@ -315,4 +336,29 @@ pub enum QueryStatus {
     Timeout,
     Blocked,
     Truncated,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn user_debug_hides_the_password_hash() {
+        let at = NaiveDateTime::default();
+        let user = User {
+            id: 1,
+            email: "a@x.com".into(),
+            name: "A".into(),
+            oidc_issuer: None,
+            oidc_sub: None,
+            password_hash: Some("$argon2id$secret-hash".into()),
+            role: Role::Admin,
+            is_active: true,
+            created_at: at,
+            updated_at: at,
+        };
+        let printed = format!("{user:?}");
+        assert!(!printed.contains("argon2id"), "{printed}");
+        assert!(printed.contains("<redacted>"));
+    }
 }
