@@ -4,7 +4,7 @@
 use std::error::Error;
 
 use bi_store::models::{Folder, Project, Role, User};
-use bi_store::repos::projects::ProjectInput;
+use bi_store::repos::projects::{ConnectionInput, ProjectInput};
 use bi_store::repos::{folders, projects, users};
 use sqlx::SqlitePool;
 use tempfile::TempDir;
@@ -26,7 +26,7 @@ pub fn project_input(slug: &str) -> ProjectInput {
         name: format!("Project {slug}"),
         slug: slug.to_owned(),
         kind: "mysql".to_owned(),
-        env_url_key: format!("DB_URL_{}", slug.to_uppercase()),
+        connection: ConnectionInput::EnvUrl(format!("DB_URL_{}", slug.to_uppercase())),
         db_name: slug.to_owned(),
         max_connections: 3,
         max_rows: 5000,
