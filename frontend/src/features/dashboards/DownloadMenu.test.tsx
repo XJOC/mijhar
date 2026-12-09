@@ -32,8 +32,9 @@ test('the button carries its Arabic name and says it opens a menu', () => {
 test('the menu lists each format by name with its extension, as menu items', () => {
   const html = renderToStaticMarkup(<DownloadMenu tool={download(false)} />);
   expect(html).toContain('role="menu"');
-  expect(html.match(/role="menuitem"/g)).toHaveLength(2);
+  expect(html.match(/role="menuitem"/g)).toHaveLength(3);
   expect(html).toMatch(/CSV<\/span><span[^>]*>\.csv/);
+  expect(html).toMatch(/Excel<\/span><span[^>]*>\.xlsx/);
   expect(html).toMatch(/PDF<\/span><span[^>]*>\.pdf/);
 });
 

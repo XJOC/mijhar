@@ -384,6 +384,24 @@ export interface RunRequest {
   filters: FilterValues;
 }
 
+/** The body of POST /dashboards/:id/export.xlsx. `tab_id` is null for every tab. */
+export interface DashboardExportRequest {
+  filters: FilterValues;
+  tab_id: number | null;
+}
+
+/**
+ * The `X-Export-Report` header of a dashboard workbook, URL-encoded JSON: what
+ * the file lacks (PROJECT_PLAN.md section 8). A card that failed has no sheet;
+ * a card that was cut has one, with `rows` rows.
+ */
+export interface ExportReport {
+  /** Sheets in the file, the overview included. */
+  sheets: number;
+  failed: { id: number; title: string; code: string }[];
+  truncated: { id: number; title: string; rows: number }[];
+}
+
 /** POST /admin/projects/:id/test. A failure is an error code instead, like any other. */
 export interface ConnectionTestResult {
   ok: boolean;

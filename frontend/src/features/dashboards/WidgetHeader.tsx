@@ -17,6 +17,7 @@ interface WidgetHeaderProps {
   headingId: string;
   run: UseQueryResult<QueryResult>;
   onExport: () => void;
+  onExportXlsx: () => void;
   onExportPdf: () => void;
   exporting: boolean;
   /** Set for admins: the card editor's address. */
@@ -159,13 +160,14 @@ export function CardHeader({ title, headingId, truncated, compact, stamp, tools,
 }
 
 /** The board's header for a card that runs on its own. */
-export function WidgetHeader({ title, headingId, run, onExport, onExportPdf, exporting, editTo, compact, projectName, period = null }: WidgetHeaderProps) {
+export function WidgetHeader({ title, headingId, run, onExport, onExportXlsx, onExportPdf, exporting, editTo, compact, projectName, period = null }: WidgetHeaderProps) {
   const tools = cardTools({
     editTo,
     onRefresh: () => void run.refetch(),
     refreshing: run.isRefetching,
     fetching: run.isFetching,
     onExport,
+    onExportXlsx,
     onExportPdf,
     exporting,
     forbidden: run.isError && isForbidden(run.error),

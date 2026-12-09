@@ -8,12 +8,14 @@ import { loadPdf } from '../export/loadPdf';
 import { useExportJob, type ExportOutcome, type Job } from '../export/useExportJob';
 import { formatNumber } from './charts/format';
 import { DrillContext } from './drillContext';
-import { csvFileName, exportWidgetCsv } from './exportCsv';
+import { csvFileName, exportWidgetCsv, type ExportSummary } from './exportCsv';
+import { exportWidgetXlsx } from './exportXlsx';
+import { cardXlsxName } from '../export/fileName';
 
 /** How long the "downloaded" line stays before it leaves (docs/design/share.md, "Card tools"). */
 const DONE_MS = 4000;
 
-export type CardFormat = 'csv' | 'pdf';
+export type CardFormat = 'csv' | 'xlsx' | 'pdf';
 
 /** What the receipt under the card header says. */
 export type Receipt =
@@ -22,24 +24,29 @@ export type Receipt =
   | { kind: 'cut'; text: string }
   | { kind: 'failed'; text: string };
 
-/** The CSV as a finished job: the file name, and the cut notice when the server stopped at its row limit. */
-function csvOutcome(widget: Widget, filters: FilterValues): Job {
-  return async () => {
-    const summary = await exportWidgetCsv(widget, filters);
-    const cut = summary.rowCount === null ? t('export.truncated') : plural('export.truncated_rows', summary.rowCount, formatNumber(summary.rowCount));
-    const outcome: ExportOutcome = {
-      fileName: csvFileName(widget.title, widget.id),
-      pages: 0,
-      cards: 1,
-      tabs: 1,
-      lost: summary.truncated ? [{ id: widget.id, title: widget.title, cause: `${cut}. ${t('receipt.cut_tail')}` }] : [],
-    };
-    return outcome;
+/** A file of the card's rows as a finished job: its name, and the cut notice when the server stopped at its row limit. */
+function rowsOutcome(widget: Widget, summary: ExportSummary, fileName: string, sheets: number): ExportOutcome {
+  const cut = summary.rowCount === null ? t('export.truncated') : plural('export.truncated_rows', summary.rowCount, formatNumber(summary.rowCount));
+  return {
+    fileName,
+    pages: 0,
+    sheets,
+    cards: 1,
+    tabs: 1,
+    lost: summary.truncated ? [{ id: widget.id, title: widget.title, cause: `${cut}. ${t('receipt.cut_tail')}` }] : [],
   };
 }
 
+function csvOutcome(widget: Widget, filters: FilterValues): Job {
+  return async () => rowsOutcome(widget, await exportWidgetCsv(widget, filters), csvFileName(widget.title, widget.id), 0);
+}
+
+function xlsxOutcome(widget: Widget, filters: FilterValues): Job {
+  return async (signal) => rowsOutcome(widget, await exportWidgetXlsx(widget, filters, signal), cardXlsxName(widget.title, widget.id), 1);
+}
+
 /**
- * Downloading one card as CSV or PDF, and the receipt line that says how it
+ * Downloading one card as CSV, Excel or PDF, and the receipt line that says how it
  * went. One download at a time; a new one replaces the line.
  */
 export function useCardExport(widget: Widget, filters: FilterValues) {
@@ -52,6 +59,11 @@ export function useCardExport(widget: Widget, filters: FilterValues) {
   const startCsv = useCallback(() => {
     setFormat('csv');
     void job.run(csvOutcome(widget, filters));
+  }, [job, widget, filters]);
+
+  const startXlsx = useCallback(() => {
+    setFormat('xlsx');
+    void job.run(xlsxOutcome(widget, filters));
   }, [job, widget, filters]);
 
   const startPdf = useCallback(() => {
@@ -81,6 +93,6 @@ export function useCardExport(widget: Widget, filters: FilterValues) {
   } else if (state.phase === 'failed') {
     receipt = { kind: 'failed', text: state.cause };
   }
-  return { receipt, startCsv, startPdf, cancel: job.cancel, retry: job.retry, close: job.dismiss };
+  return { receipt, startCsv, startXlsx, startPdf, cancel: job.cancel, retry: job.retry, close: job.dismiss };
 }
 

@@ -4,7 +4,8 @@ import { useCallback, useState } from 'react';
 import type { DashboardView, FilterValues, Tab } from '../../api/types';
 import { useMe } from '../auth/useMe';
 import { loadPdf } from './loadPdf';
-import { useExportJob } from './useExportJob';
+import { useExportJob, type ExportFormat } from './useExportJob';
+import { exportDashboardXlsx } from './xlsx';
 
 type Source = Pick<DashboardView, 'id' | 'title' | 'layout' | 'filters' | 'tabs' | 'widgets'>;
 
@@ -18,12 +19,19 @@ export function useDashboardExport(dashboard: Source, applied: FilterValues, ope
   const me = useMe();
   // The tab the running or last export covers, so the strip names it.
   const [covered, setCovered] = useState<Tab | null>(null);
+  // What the running or last export makes, so the strip words it.
+  const [format, setFormat] = useState<ExportFormat>('pdf');
   const { run } = job;
   const by = me.data?.name ?? '';
 
   const start = useCallback(
-    (_format: 'pdf', openTabId: number | null) => {
+    (chosen: ExportFormat, openTabId: number | null) => {
       setCovered(openTabId === null ? null : openTab);
+      setFormat(chosen);
+      if (chosen === 'xlsx') {
+        void run((signal) => exportDashboardXlsx({ dashboard, applied, openTabId, signal }));
+        return;
+      }
       void run(async (signal, onProgress) => {
         const { exportDashboardPdf } = await loadPdf();
         return exportDashboardPdf({ client, dashboard, applied, openTabId, by, signal, onProgress });
@@ -32,5 +40,5 @@ export function useDashboardExport(dashboard: Source, applied: FilterValues, ope
     [run, client, dashboard, applied, openTab, by],
   );
 
-  return { ...job, start, covered };
+  return { ...job, start, covered, format };
 }

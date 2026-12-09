@@ -1,14 +1,16 @@
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, useEffect, useState, type ReactNode } from 'react';
 
 import type { Tab } from '../../api/types';
 import { Icon } from '../../components/icons';
 import { plural, t } from '../../i18n';
 import { formatNumber } from '../dashboards/charts/format';
 import { cardsSummary } from './summary';
-import type { ExportOutcome, JobState } from './useExportJob';
+import type { ExportFormat, ExportOutcome, JobState } from './useExportJob';
 
 interface ReceiptStripProps {
   state: JobState;
+  /** What the export makes, which words the strip. */
+  format: ExportFormat;
   /** The applied filters as one line, for the ready detail. */
   filters: string;
   /** The dashboard has tabs, and the one tab the file covered when it covered one. */
@@ -66,6 +68,27 @@ function LostList({ lost }: { lost: ExportOutcome['lost'] }) {
   );
 }
 
+/** A workbook is prepared by the server, which answers once: only the time passing can be shown. */
+function RunningFile({ onCancel }: { onCancel: () => void }) {
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    const timer = window.setInterval(() => setSeconds((passed) => passed + 1), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+  return (
+    <Row
+      icon={<Icon name="refresh" className="animate-spin text-muted" />}
+      title={t('strip.running_xlsx')}
+      detail={t('strip.running_xlsx_detail').replace('{time}', plural('strip.seconds', seconds, formatNumber(seconds)))}
+      actions={
+        <button type="button" onClick={onCancel} className={BUTTON}>
+          {t('receipt.cancel')}
+        </button>
+      }
+    />
+  );
+}
+
 function Running({ done, total, onCancel }: { done: number; total: number; onCancel: () => void }) {
   const share = total === 0 ? 0 : Math.round((done / total) * 100);
   return (
@@ -86,7 +109,7 @@ function Running({ done, total, onCancel }: { done: number; total: number; onCan
   );
 }
 
-function Finished({ state, filters, tabbed, tab, onRebuild, onClose }: Omit<ReceiptStripProps, 'onCancel'> & { state: Extract<JobState, { phase: 'ready' | 'partial' }> }) {
+function Finished({ state, format, filters, tabbed, tab, onRebuild, onClose }: Omit<ReceiptStripProps, 'onCancel'> & { state: Extract<JobState, { phase: 'ready' | 'partial' }> }) {
   const { outcome } = state;
   const close = (
     <button type="button" onClick={onClose} className={BUTTON}>
@@ -99,7 +122,11 @@ function Finished({ state, filters, tabbed, tab, onRebuild, onClose }: Omit<Rece
       <Row
         icon={<Icon name="check" className="text-up" />}
         title={t('strip.ready_title').replace('{name}', outcome.fileName)}
-        detail={t('strip.ready_detail').replace('{pages}', plural('export.pages', outcome.pages, formatNumber(outcome.pages))).replace('{cards}', cards).replace('{filters}', filters)}
+        detail={
+          format === 'xlsx'
+            ? t('strip.ready_detail_xlsx').replace('{sheets}', plural('export.sheets', outcome.sheets, formatNumber(outcome.sheets))).replace('{filters}', filters)
+            : t('strip.ready_detail').replace('{pages}', plural('export.pages', outcome.pages, formatNumber(outcome.pages))).replace('{cards}', cards).replace('{filters}', filters)
+        }
         actions={close}
       />
     );
@@ -112,7 +139,7 @@ function Finished({ state, filters, tabbed, tab, onRebuild, onClose }: Omit<Rece
           {t('strip.partial_lead')} <span className="font-semibold text-warn">{t('strip.partial_word')}</span>
         </>
       }
-      detail={t('strip.partial_detail')}
+      detail={t(format === 'xlsx' ? 'strip.partial_detail_xlsx' : 'strip.partial_detail')}
       actions={
         <>
           <button type="button" onClick={onRebuild} className={BUTTON}>
@@ -132,12 +159,12 @@ function Finished({ state, filters, tabbed, tab, onRebuild, onClose }: Omit<Rece
  * it finished, or what it lost. It stays until closed or replaced, and is
  * never a clean success for a file that lost something.
  */
-export function ReceiptStrip({ state, filters, tabbed, tab, onCancel, onRebuild, onClose }: ReceiptStripProps) {
+export function ReceiptStrip({ state, format, filters, tabbed, tab, onCancel, onRebuild, onClose }: ReceiptStripProps) {
   if (state.phase === 'idle') {
     return null;
   }
   if (state.phase === 'running') {
-    return <Running done={state.done} total={state.total} onCancel={onCancel} />;
+    return format === 'xlsx' ? <RunningFile onCancel={onCancel} /> : <Running done={state.done} total={state.total} onCancel={onCancel} />;
   }
   if (state.phase === 'failed') {
     return (
@@ -146,7 +173,7 @@ export function ReceiptStrip({ state, filters, tabbed, tab, onCancel, onRebuild,
         icon={<Icon name="warn" className="text-down" />}
         title={
           <>
-            <span className="font-semibold text-down">{t('strip.failed_lead')}</span> {t('strip.failed_title')}
+            <span className="font-semibold text-down">{t('strip.failed_lead')}</span> {t(format === 'xlsx' ? 'strip.failed_title_xlsx' : 'strip.failed_title')}
           </>
         }
         detail={state.cause}
@@ -163,5 +190,5 @@ export function ReceiptStrip({ state, filters, tabbed, tab, onCancel, onRebuild,
       />
     );
   }
-  return <Finished state={state} filters={filters} tabbed={tabbed} tab={tab} onRebuild={onRebuild} onClose={onClose} />;
+  return <Finished state={state} format={format} filters={filters} tabbed={tabbed} tab={tab} onRebuild={onRebuild} onClose={onClose} />;
 }

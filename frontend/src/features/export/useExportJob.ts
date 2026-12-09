@@ -3,10 +3,16 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { errorMessage } from '../../api/errors';
 import { ExportFailure } from './failure';
 
+/** The files a dashboard can be exported as. */
+export type ExportFormat = 'pdf' | 'xlsx';
+
 /** What a finished file tells the viewer. */
 export interface ExportOutcome {
   fileName: string;
+  /** Pages of a PDF; 0 for a workbook. */
   pages: number;
+  /** Sheets of a workbook, its overview included; 0 for a PDF. */
+  sheets: number;
   cards: number;
   tabs: number;
   /** Cards the file shows without their data: they failed, or their rows were cut. */

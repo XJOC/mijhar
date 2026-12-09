@@ -9,6 +9,8 @@ interface CardReceiptProps {
   onClose: () => void;
 }
 
+const RUNNING = { csv: 'receipt.running_csv', xlsx: 'receipt.running_xlsx', pdf: 'receipt.running_pdf' } as const;
+
 const ACTION =
   'shrink-0 rounded-sm px-1.5 text-label text-accent-text underline-offset-2 hover:underline focus-visible:underline';
 
@@ -26,11 +28,11 @@ export function CardReceipt({ receipt, onCancel, onRetry, onClose }: CardReceipt
       {receipt.kind === 'cut' && <Icon name="warn" size={14} className="shrink-0 text-warn" />}
       {failed && <Icon name="warn" size={14} className="shrink-0 text-down" />}
       <span className="min-w-0 flex-1 truncate">
-        {receipt.kind === 'running' && t(receipt.format === 'pdf' ? 'receipt.running_pdf' : 'receipt.running_csv')}
+        {receipt.kind === 'running' && t(RUNNING[receipt.format])}
         {receipt.kind === 'done' && t('receipt.done').replace('{name}', receipt.name)}
         {(receipt.kind === 'cut' || failed) && receipt.text}
       </span>
-      {receipt.kind === 'running' && receipt.format === 'pdf' && (
+      {receipt.kind === 'running' && receipt.format !== 'csv' && (
         <button type="button" onClick={onCancel} className={ACTION}>
           {t('receipt.cancel')}
         </button>
