@@ -858,6 +858,7 @@
   "builder.note_blank": "اختر جدولاً واكتب عنواناً قبل الحفظ",
   "builder.note_broken": "في السؤال جزء محذوف. أصلحه قبل الحفظ",
   "builder.note_dashboard": "اختر اللوحة التي تُحفظ فيها البطاقة",
+  "builder.note_detached": "مفصولة عن المنشئ، لم تُحفظ بعد",
   "builder.op.after": "بعد",
   "builder.op.before": "قبل",
   "builder.op.between": "بين",

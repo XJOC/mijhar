@@ -34,6 +34,14 @@ interface Latest {
   current: { lines: readonly SqlLine[]; onLit: (key: string | null) => void; onEditAttempt: () => void };
 }
 
+/** The placeholder is a sentence in the page's language, so it keeps its own direction inside the left-to-right block. */
+function placeholderNode(text: string): HTMLElement {
+  const node = document.createElement('span');
+  node.dir = 'auto';
+  node.textContent = text;
+  return node;
+}
+
 /** Hovering a line lights its choice; a key, a paste or a drop in the read-only text asks to edit it. */
 function linkHandlers(latest: Latest): Extension {
   let hovered: number | null = null;
@@ -87,7 +95,7 @@ export function LinkedSql({ lines, labelId, lit, onLit, fresh, goneKeys, onEditA
       EditorView.contentAttributes.of({ 'aria-readonly': 'true' }),
       lineMarks,
       handlers,
-      placeholderText(initial.current.placeholder),
+      placeholderText(placeholderNode(initial.current.placeholder)),
     ];
     const editor = new EditorView({ parent, state: EditorState.create({ doc: initial.current.text, extensions }) });
     view.current = editor;

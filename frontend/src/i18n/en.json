@@ -806,6 +806,7 @@
   "builder.note_blank": "Pick a table and write a title before saving",
   "builder.note_broken": "The question has a part that is gone. Fix it before saving",
   "builder.note_dashboard": "Pick the dashboard the card is saved in",
+  "builder.note_detached": "Detached from the builder, not saved yet",
   "builder.op.after": "after",
   "builder.op.before": "before",
   "builder.op.between": "between",

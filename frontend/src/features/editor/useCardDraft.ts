@@ -84,7 +84,9 @@ function draftStatus({ form, saved, preview, builder, entry, sqlNewerThanRun }: 
   const status = builder.active
     ? builderStatus(state, { auto: builder.verdict?.auto === true, broken: builder.broken, needsDashboard: entry.needsDashboard })
     : editorStatus(state);
-  return holdSave(status, setupProblem(form));
+  // A card taken out of the builder says so until it is saved, since going back is still possible.
+  const detached = !builder.active && builder.canReattach && status.note === 'editor.note_dirty';
+  return holdSave(detached ? { ...status, note: 'builder.note_detached' } : status, setupProblem(form));
 }
 
 /**

@@ -35,10 +35,13 @@ export function TableName({ table }: { table: string }) {
   return <NameView name={displayName(tableLabel(labels, table), table)} />;
 }
 
-/** The name of a column of a table, with the admin's name for it when there is one. */
-export function TableColumnName({ table, name, struck = false }: { table: string; name: string; struck?: boolean }) {
+/**
+ * The name of a column of a table, with the admin's name for it when there is one. `qualified` writes the
+ * original with its table ("customers.city"), as a column of a joined table is named.
+ */
+export function TableColumnName({ table, name, struck = false, qualified = false }: { table: string; name: string; struck?: boolean; qualified?: boolean }) {
   const { labels } = useBuilderEnv();
-  return <NameView name={displayName(columnLabel(labels, table, name), name)} struck={struck} />;
+  return <NameView name={displayName(columnLabel(labels, table, name), qualified ? `${table}.${name}` : name)} struck={struck} />;
 }
 
 /**
@@ -53,12 +56,7 @@ export function RefName({ column, struck = false }: { column: ColumnRef; struck?
   if (column.table === def.table) {
     return <TableColumnName table={column.table} name={column.name} struck={struck} />;
   }
-  return (
-    <>
-      <Id className={`text-muted ${struck ? 'line-through decoration-1' : ''}`}>{column.table}.</Id>
-      <TableColumnName table={column.table} name={column.name} struck={struck} />
-    </>
-  );
+  return <TableColumnName table={column.table} name={column.name} struck={struck} qualified />;
 }
 
 const TYPE_WORD: Record<TypeWord, MessageKey> = {

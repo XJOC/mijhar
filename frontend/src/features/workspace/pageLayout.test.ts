@@ -2,9 +2,10 @@ import { expect, test } from 'vitest';
 
 import { pageLayout } from './pageLayout';
 
-test('both card editor routes drop the tree and go edge to edge', () => {
+test('the card editor routes drop the tree and go edge to edge', () => {
   expect(pageLayout('/admin/widgets/7')).toEqual({ treeless: true, fullBleed: true });
   expect(pageLayout('/admin/dashboards/3/widgets/new')).toEqual({ treeless: true, fullBleed: true });
+  expect(pageLayout('/editor/new')).toEqual({ treeless: true, fullBleed: true });
 });
 
 test('the dashboard keeps its tree and stays edge to edge', () => {
