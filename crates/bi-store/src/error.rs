@@ -10,6 +10,12 @@ pub enum StoreError {
     NotEmpty,
     #[error("record conflicts with an existing one")]
     Conflict,
+    /// A written role that a user still holds cannot be deleted.
+    #[error("role still has users")]
+    RoleInUse,
+    /// Values that are each well formed but break a rule of their record.
+    #[error("record is not valid")]
+    InvalidInput,
     #[error("database error")]
     Database(#[source] sqlx::Error),
     #[error("migration failed")]
@@ -22,6 +28,8 @@ impl StoreError {
             Self::NotFound => "not_found",
             Self::NotEmpty => "not_empty",
             Self::Conflict => "conflict",
+            Self::RoleInUse => "role_in_use",
+            Self::InvalidInput => "invalid_input",
             Self::Database(_) | Self::Migrate(_) => "internal",
         }
     }
@@ -56,6 +64,20 @@ pub(crate) fn restricted(err: sqlx::Error) -> StoreError {
             || db.code().as_deref() == Some(SQLITE_CONSTRAINT_TRIGGER))
     {
         return StoreError::NotEmpty;
+    }
+    StoreError::from(err)
+}
+
+/// Maps a failed write of a user's written role: the schema refuses one on an
+/// admin (`CHECK`) and one that does not exist (foreign key).
+pub(crate) fn invalid_role(err: sqlx::Error) -> StoreError {
+    if let sqlx::Error::Database(db) = &err
+        && matches!(
+            db.kind(),
+            ErrorKind::CheckViolation | ErrorKind::ForeignKeyViolation
+        )
+    {
+        return StoreError::InvalidInput;
     }
     StoreError::from(err)
 }

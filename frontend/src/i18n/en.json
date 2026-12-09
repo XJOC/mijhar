@@ -175,6 +175,7 @@
   "errors.conflict": "The value is used by another item. Pick a different one",
   "errors.invalid_input": "Some fields are not valid. Check them and try again",
   "errors.project_permission_required": "Grant the user permission on the project first, then on the folder",
+  "errors.role_in_use": "People still hold this role. Give them another role first",
   "errors.project_inactive": "This project is disabled. Enable it in the project settings and try again",
   "errors.invalid_credentials": "The email or password is not correct",
   "errors.too_many_attempts": "Too many failed attempts. Wait 15 minutes and try again",

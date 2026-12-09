@@ -130,7 +130,7 @@ async fn recipients_are_judged_at_send_time() {
     alerts::leave(&w.state.pool, alert.id, left.id)
         .await
         .unwrap();
-    users::update(&w.state.pool, off.id, Role::Viewer, false)
+    users::update(&w.state.pool, off.id, Role::Viewer, false, None)
         .await
         .unwrap();
     permissions::revoke_project(&w.state.pool, stripped.id, w.project)

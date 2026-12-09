@@ -163,7 +163,7 @@ async fn a_recipient_who_may_not_run_the_card_is_recipient_forbidden() {
     assert_eq!(sent.status, StatusCode::UNPROCESSABLE_ENTITY);
     assert_eq!(sent.body, json!({ "code": "recipient_forbidden" }));
 
-    bi_store::repos::users::update(&state.pool, viewer, Role::Viewer, false)
+    bi_store::repos::users::update(&state.pool, viewer, Role::Viewer, false, None)
         .await
         .unwrap();
     let off = create(&state, &cookie, body(widget, &[viewer])).await;

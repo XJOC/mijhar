@@ -85,7 +85,7 @@ pub async fn update(
     if id == me.id && (role != Role::Admin || !input.is_active) {
         return Err(AppError::Conflict);
     }
-    let user = users::update(&state.pool, id, role, input.is_active).await?;
+    let user = users::update(&state.pool, id, role, input.is_active, None).await?;
     Ok(Json(user.into()))
 }
 

@@ -12,6 +12,7 @@ pub mod public_links;
 pub mod query_logs;
 pub mod recent_views;
 pub mod reports;
+pub mod roles;
 pub mod schema_labels;
 pub mod sessions;
 pub mod settings;
