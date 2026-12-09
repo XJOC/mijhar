@@ -104,6 +104,7 @@ async fn deleting_the_widget_keeps_the_row() {
             project_id: None,
             tab_id: None,
             body: None,
+            rows_sql: None,
         },
     )
     .await

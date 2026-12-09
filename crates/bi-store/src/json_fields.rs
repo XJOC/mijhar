@@ -73,6 +73,18 @@ pub struct VisualConfig {
     /// values of the series differ by more than ten times.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub second_axis: Option<bool>,
+    /// Every type but `text` and `heading`. Absent means `Auto`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub click: Option<Click>,
+}
+
+/// What clicking a mark does. `Off` turns both the board filter and the rows
+/// page off for the card.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Click {
+    Auto,
+    Off,
 }
 
 /// How a `kpi` card reads its rows: the first one, or a time series whose

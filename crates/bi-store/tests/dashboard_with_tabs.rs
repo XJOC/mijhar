@@ -31,6 +31,7 @@ fn widget(title: &str, position: i64, width: i64) -> WidgetInput {
         width,
         height: 2,
         project_id: None,
+        rows_sql: None,
     }
 }
 
