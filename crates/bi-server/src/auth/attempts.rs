@@ -99,7 +99,7 @@ mod tests {
     fn the_cache_has_a_written_limit() {
         let attempts = Attempts::new();
         for n in 0..3000 {
-            attempts.begin(&format!("user{n}@x.com"));
+            let _ = attempts.begin(&format!("user{n}@x.com"));
         }
         attempts.0.run_pending_tasks();
         assert!(attempts.0.entry_count() <= MAX_EMAILS);
