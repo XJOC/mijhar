@@ -12,7 +12,8 @@ use crate::charts::Ignored;
 use crate::classify::{self, NativeCard, Skip, Target, Targets};
 use crate::export::{Card, DashCard, Dashboard, Export};
 use crate::filter_values::ValueNotes;
-use crate::mbql;
+use crate::labels::{self, Labels};
+use crate::mbql::{self, Unfit};
 use crate::projects::Resolved;
 use crate::text_cards::TextSkip;
 use crate::{convert, dashboard_filters};
@@ -33,6 +34,8 @@ pub(crate) struct Existing {
     pub(crate) folders: HashMap<(i64, String), i64>,
     /// `(project id, folder name, dashboard title)`.
     pub(crate) titles: HashSet<(i64, String, String)>,
+    /// The names each mapped project already gives its tables and columns.
+    pub(crate) labels: labels::Held,
 }
 
 #[derive(Debug)]
@@ -114,12 +117,21 @@ pub(crate) struct Plan {
     /// finds, and the databases it made none for. Set by `main`, because
     /// the plan is made with what it decides.
     pub(crate) projects: Resolved,
+    /// Of those, the ones that also carry a builder definition.
+    pub(crate) with_definition: usize,
+    /// Why each of the rest has none: their SQL is all they carry.
+    pub(crate) without_definition: Vec<Unfit>,
+    /// The table and column names Metabase's people wrote.
+    pub(crate) labels: Labels,
 }
 
 pub(crate) fn plan(export: &Export, targets: &Targets, existing: &Existing) -> Plan {
     let cards: HashMap<i64, &Card> = export.cards.iter().map(|c| (c.id, c)).collect();
     let ctx = mbql::Context::new(&export.catalog, &export.cards);
-    let mut out = Plan::default();
+    let mut out = Plan {
+        labels: labels::plan(&export.catalog, targets, &existing.labels),
+        ..Plan::default()
+    };
     // Titles planned in this run count as existing, so two Metabase
     // dashboards with one title land the same way on every run.
     let mut titles = existing.titles.clone();
@@ -204,7 +216,16 @@ fn plan_dashboard(
         return out.skipped_dashboards.push(skipped);
     }
     convert::sort_by_grid(dashboard, &mut moved);
-    out.translated += moved.iter().filter(|(_, n)| n.builder.is_some()).count();
+    for (_, native) in &moved {
+        let Some(output) = &native.builder else {
+            continue;
+        };
+        out.translated += 1;
+        match &output.definition {
+            Ok(_) => out.with_definition += 1,
+            Err(why) => out.without_definition.push(why.clone()),
+        }
+    }
     out.widgets_with_field_filters += moved.iter().filter(|(_, n)| n.field_filters > 0).count();
     out.widgets_with_field_filters_in_block += moved
         .iter()
@@ -368,6 +389,7 @@ mod tests {
         let existing = Existing {
             folders: HashMap::from([((1, "Sales".to_owned()), 7)]),
             titles: HashSet::from([(1, "Sales".to_owned(), "Sales".to_owned())]),
+            labels: HashMap::new(),
         };
         let cards = json!([sql_card(1, 2, "line")]);
         let out = plan(

@@ -1,6 +1,7 @@
 //! One stage as one `SELECT`.
 
 use super::Translated;
+use super::definition::{self, Parts};
 use super::ident::quote;
 use super::scope::{Base, ImplicitJoin, OutCol, Scope};
 use super::select::{self, Column};
@@ -41,41 +42,68 @@ pub(super) fn build(
     }
     let mut blocks = Vec::with_capacity(params.len());
     let mut variables = Vec::new();
+    let mut by_param = Vec::with_capacity(params.len());
     for param in params {
         let (text, vars) = scope.param_blocks(param)?;
         blocks.push(text);
+        by_param.push((*param, variables.len()..variables.len() + vars.len()));
         variables.extend(vars);
     }
     let orders = order_by(&mut scope, stage, &groups, &summaries)?;
     let mut lines = vec![select_line(&columns)?, from];
     lines.extend(joins);
     lines.extend(scope.implicit.iter().map(implicit_line));
-    if !wheres.is_empty() || !blocks.is_empty() {
-        // A block starts with `AND`, so it needs a condition before it.
-        let first = if wheres.is_empty() {
-            "1 = 1".to_owned()
-        } else {
-            wheres.join(" AND ")
-        };
-        let optional: String = blocks.iter().map(|b| format!(" {b}")).collect();
-        lines.push(format!("WHERE {first}{optional}"));
-    }
-    if !groups.is_empty() {
-        lines.push(format!("GROUP BY {}", groups.join(", ")));
-    }
-    if !orders.is_empty() {
-        lines.push(format!("ORDER BY {}", orders.join(", ")));
-    }
-    if let Some(rows) = stage.limit {
-        lines.push(format!("LIMIT {rows}"));
-    }
+    // After the SQL's own joins are written, so that nothing the definition
+    // looks at again can add one.
+    let definition = definition::of(
+        &mut scope,
+        &Parts {
+            stage,
+            names: columns.iter().map(|c| c.out.name.clone()).collect(),
+            params: &by_param,
+            variables: &variables,
+        },
+    );
+    lines.extend(where_line(&wheres, &blocks));
+    lines.extend(closing_lines(&groups, &orders, stage.limit));
     Ok(Translated {
         sql: lines.join("\n"),
         columns: Some(columns.into_iter().map(|c| c.out).collect::<Vec<OutCol>>()),
         breakouts: stage.breakouts.len(),
         aggregations: stage.aggregations.len(),
         variables,
+        definition,
     })
+}
+
+/// `GROUP BY`, `ORDER BY` and `LIMIT`, each only when the stage has it.
+fn closing_lines(groups: &[String], orders: &[String], limit: Option<u64>) -> Vec<String> {
+    let mut lines = Vec::new();
+    if !groups.is_empty() {
+        lines.push(format!("GROUP BY {}", groups.join(", ")));
+    }
+    if !orders.is_empty() {
+        lines.push(format!("ORDER BY {}", orders.join(", ")));
+    }
+    if let Some(rows) = limit {
+        lines.push(format!("LIMIT {rows}"));
+    }
+    lines
+}
+
+/// `WHERE` with the stage's conditions, then the dashboard filters' blocks.
+fn where_line(wheres: &[String], blocks: &[String]) -> Option<String> {
+    if wheres.is_empty() && blocks.is_empty() {
+        return None;
+    }
+    // A block starts with `AND`, so it needs a condition before it.
+    let first = if wheres.is_empty() {
+        "1 = 1".to_owned()
+    } else {
+        wheres.join(" AND ")
+    };
+    let optional: String = blocks.iter().map(|b| format!(" {b}")).collect();
+    Some(format!("WHERE {first}{optional}"))
 }
 
 /// The stage's own order, then each breakout it does not already order by,

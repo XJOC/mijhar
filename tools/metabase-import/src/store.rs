@@ -4,6 +4,7 @@
 use std::collections::HashMap;
 
 use bi_store::StoreError;
+use bi_store::repos::schema_labels::{self, LabelsError};
 use bi_store::repos::tabs::TabError;
 use bi_store::repos::{dashboards, folders, projects};
 use sqlx::SqlitePool;
@@ -20,6 +21,8 @@ pub(crate) enum StoreStepError {
     Store(#[from] StoreError),
     #[error(transparent)]
     Tabs(#[from] TabError),
+    #[error(transparent)]
+    Labels(#[from] LabelsError),
 }
 
 /// Resolves each `--map` slug to its project.
@@ -66,6 +69,8 @@ pub(crate) async fn existing(pool: &SqlitePool, targets: &Targets) -> Result<Exi
     project_ids.dedup();
     let mut out = Existing::default();
     for project_id in project_ids {
+        out.labels
+            .insert(project_id, schema_labels::list(pool, project_id).await?);
         for folder in folders::list(pool, project_id).await? {
             let key = (project_id, folder.name.clone());
             out.folders.entry(key).or_insert(folder.id);
@@ -88,6 +93,25 @@ pub(crate) async fn apply(
     for planned in &plan.dashboards {
         let folder_id = folder_id(pool, planned, &mut folder_ids).await?;
         write_dashboard(pool, folder_id, planned).await?;
+    }
+    write_labels(pool, plan).await
+}
+
+/// One transaction per table, which holds all that table's names. A name
+/// the project already has is in the plan as it was, so rewriting the table
+/// changes nothing but what is new.
+async fn write_labels(pool: &SqlitePool, plan: &Plan) -> Result<(), StoreStepError> {
+    for project in &plan.labels.projects {
+        for table in &project.tables {
+            schema_labels::replace_table(
+                pool,
+                project.project_id,
+                &table.name,
+                table.label.as_deref(),
+                &table.columns,
+            )
+            .await?;
+        }
     }
     Ok(())
 }

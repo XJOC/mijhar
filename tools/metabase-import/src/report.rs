@@ -2,6 +2,7 @@
 
 mod builder;
 mod field_filters;
+mod labels;
 mod parity;
 mod projects;
 
@@ -31,6 +32,7 @@ impl Display for Report<'_> {
         projects::section(f, &self.plan.projects, self.applied)?;
         field_filters::section(f, self.plan)?;
         builder::section(f, self.plan)?;
+        labels::section(f, self.plan)?;
         self.new_dashboards(f)?;
         self.skipped_dashboards(f, true)?;
         self.skipped_dashboards(f, false)?;
@@ -282,6 +284,9 @@ mod tests {
             translated: 0,
             moved_into: Default::default(),
             projects: Resolved::default(),
+            with_definition: 0,
+            without_definition: Vec::new(),
+            labels: crate::labels::Labels::default(),
         }
     }
 
