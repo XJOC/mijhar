@@ -78,7 +78,7 @@ export function DashboardTile({ dashboard, lines, menu = true }: DashboardTilePr
             {dashboard.title}
           </Link>
           {(lines ?? [tileMeta(dashboard)]).map((line) => (
-            <small key={line} className="truncate text-label text-muted">
+            <small key={line} className="text-label text-muted text-pretty">
               {line}
             </small>
           ))}

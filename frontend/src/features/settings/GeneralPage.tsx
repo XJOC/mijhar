@@ -53,7 +53,7 @@ function Shape({ saved }: { saved: Layout }) {
     },
   });
   return (
-    <section aria-labelledby="shape-title" className="border-t border-seam pt-4.5">
+    <section aria-labelledby="shape-title">
       <h2 id="shape-title" className="text-title font-semibold">
         {t('general.cards_shape')}
       </h2>
