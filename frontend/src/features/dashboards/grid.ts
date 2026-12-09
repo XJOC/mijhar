@@ -20,7 +20,7 @@ export function boardClass(layout: Layout, { fitText = false }: { fitText?: bool
 }
 
 /** Widgets in grid order: by position, then by id, as the server orders them. */
-export function orderWidgets(widgets: readonly Widget[]): Widget[] {
+export function orderWidgets<W extends Pick<Widget, 'position' | 'id'>>(widgets: readonly W[]): W[] {
   return [...widgets].sort((a, b) => a.position - b.position || a.id - b.id);
 }
 

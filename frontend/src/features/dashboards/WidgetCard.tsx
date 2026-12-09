@@ -1,5 +1,5 @@
 import type { UseQueryResult } from '@tanstack/react-query';
-import { useId, useMemo } from 'react';
+import { useId, useMemo, type ReactNode } from 'react';
 
 import type { FilterValues, Layout, QueryResult } from '../../api/types';
 import { isCompactCard, isKpiLike, type QueryWidget } from './cardKind';
@@ -24,12 +24,15 @@ interface WidgetCardProps {
   projectName: string | null;
 }
 
+/** What a cell draws of its card: the board's cards and a public page's cards both have it. */
+export type CardFace = Pick<QueryWidget, 'id' | 'title' | 'chart_type' | 'visual_config' | 'width' | 'height'>;
+
 /** Seamed cells draw their seam as an outline over the 1px gap; spaced cells carry their own frame. */
 export function cellFrame(layout: Layout): string {
   return layout === 'spaced' ? 'rounded-md border border-seam' : 'outline-1 outline-seam';
 }
 
-function CardBody({ widget, run, actions }: { widget: QueryWidget; run: UseQueryResult<QueryResult>; actions: CardActions }) {
+function CardBody({ widget, run, actions }: { widget: CardFace; run: UseQueryResult<QueryResult>; actions: CardActions }) {
   const kind = widget.chart_type;
   if (run.isPending) {
     return <CardSkeleton kind={kind} bars={drawsBarList(kind, widget.visual_config, undefined)} rows={widget.height} />;
@@ -47,13 +50,22 @@ function CardBody({ widget, run, actions }: { widget: QueryWidget; run: UseQuery
   );
 }
 
-/** One board cell: it runs on its own, so a slow or failing card leaves the others alone. */
-export function WidgetCard({ widget, layout, filters, actions, projectName }: WidgetCardProps) {
-  const run = useWidgetRun(widget.id, filters);
-  const download = useCardExport(widget, filters);
+interface CardCellProps {
+  widget: CardFace;
+  layout: Layout;
+  run: UseQueryResult<QueryResult>;
+  actions: CardActions;
+  /** What a click on a mark may do; a card with `off` set draws marks that do nothing. */
+  info: CardInfo;
+  /** The header, with or without tools: the board's has them, a public page's has none. */
+  header: (headingId: string, compact: boolean) => ReactNode;
+  /** The strip under the header, such as a download's receipt. */
+  receipt?: ReactNode;
+}
+
+/** The cell itself, from the card's run to its states: shared by the board and the public page. */
+export function CardCell({ widget, layout, run, actions, info, header, receipt = null }: CardCellProps) {
   const headingId = useId();
-  const off = widget.visual_config.click === 'off';
-  const card = useMemo<CardInfo>(() => ({ id: widget.id, title: widget.title, rows: widget.rows === true, off }), [widget.id, widget.title, widget.rows, off]);
   const compact = isCompactCard(widget.chart_type, widget.visual_config, run.data);
 
   return (
@@ -62,26 +74,12 @@ export function WidgetCard({ widget, layout, filters, actions, projectName }: Wi
       data-card={widget.id}
       className={`group @container relative flex min-h-0 min-w-0 flex-col overflow-hidden bg-panel px-3.5 pt-3 pb-3.5 transition-colors duration-150 ease-standard hover:bg-cell-hover ${cellFrame(layout)} ${spanClass(widget.width, widget.chart_type)} ${rowSpanClass(widget.height, widget.chart_type)}`}
     >
-      <WidgetHeader
-        title={widget.title}
-        headingId={headingId}
-        run={run}
-        onExport={download.startCsv}
-        onExportXlsx={download.startXlsx}
-        onExportPdf={download.startPdf}
-        exporting={download.receipt?.kind === 'running'}
-        editTo={actions.editTo}
-        compact={compact}
-        projectName={projectName}
-        period={headerPeriod(widget.chart_type, widget.visual_config, run.data)}
-      />
-      {download.receipt !== null && (
-        <CardReceipt receipt={download.receipt} onCancel={download.cancel} onRetry={download.retry} onClose={download.close} />
-      )}
+      {header(headingId, compact)}
+      {receipt}
       {/* A table with rows bleeds to the cell's edges and scrolls itself; other content
           taller than the card scrolls inside it. */}
       <div className={`flex min-h-0 flex-1 flex-col ${widget.chart_type === 'table' && run.isSuccess && run.data.rows.length > 0 ? '-mx-3.5 -mb-3.5 mt-2.5' : 'mt-1 overflow-auto'}`}>
-        <CardContext value={card}>
+        <CardContext value={info}>
           <CardBody widget={widget} run={run} actions={actions} />
         </CardContext>
       </div>
@@ -91,5 +89,39 @@ export function WidgetCard({ widget, layout, filters, actions, projectName }: Wi
         </div>
       )}
     </section>
+  );
+}
+
+/** One board cell: it runs on its own, so a slow or failing card leaves the others alone. */
+export function WidgetCard({ widget, layout, filters, actions, projectName }: WidgetCardProps) {
+  const run = useWidgetRun(widget.id, filters);
+  const download = useCardExport(widget, filters);
+  const off = widget.visual_config.click === 'off';
+  const info = useMemo<CardInfo>(() => ({ id: widget.id, title: widget.title, rows: widget.rows === true, off }), [widget.id, widget.title, widget.rows, off]);
+
+  return (
+    <CardCell
+      widget={widget}
+      layout={layout}
+      run={run}
+      actions={actions}
+      info={info}
+      header={(headingId, compact) => (
+        <WidgetHeader
+          title={widget.title}
+          headingId={headingId}
+          run={run}
+          onExport={download.startCsv}
+          onExportXlsx={download.startXlsx}
+          onExportPdf={download.startPdf}
+          exporting={download.receipt?.kind === 'running'}
+          editTo={actions.editTo}
+          compact={compact}
+          projectName={projectName}
+          period={headerPeriod(widget.chart_type, widget.visual_config, run.data)}
+        />
+      )}
+      receipt={download.receipt !== null && <CardReceipt receipt={download.receipt} onCancel={download.cancel} onRetry={download.retry} onClose={download.close} />}
+    />
   );
 }
