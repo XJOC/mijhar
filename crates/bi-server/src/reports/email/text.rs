@@ -13,7 +13,11 @@ pub(super) fn build(mail: &ReportMail, facts: &Facts, shown: usize) -> String {
     let mut lines = vec![clip(&mail.report_name, MAX_CELL_CHARS)];
     lines.extend(Some(facts.dates_line.clone()).filter(|line| !line.is_empty()));
     lines.extend(Some(facts.filters_line.clone()).filter(|line| !line.is_empty()));
-    lines.push(format!("افتح اللوحة بهذه الأرقام: {}", mail.open_url));
+    lines.push(format!(
+        "افتح «{}» بهذه الأرقام: {}",
+        clip(&mail.dashboard_title, MAX_CELL_CHARS),
+        mail.open_url
+    ));
     for section in mail.sections.iter().take(shown) {
         lines.push(String::new());
         match section {

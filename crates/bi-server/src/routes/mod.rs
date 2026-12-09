@@ -68,6 +68,10 @@ fn api_v1(state: &AppState) -> Router<AppState> {
         .route("/dashboards/{id}", get(dashboards::get))
         .route("/alerts/{id}/leave", get(leave::name).post(leave::leave))
         .route(
+            "/schedules/{id}/leave",
+            get(leave::schedule_name).post(leave::schedule_leave),
+        )
+        .route(
             "/dashboards/{id}/filters/{name}/values",
             get(filter_values::values),
         )

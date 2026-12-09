@@ -3,5 +3,14 @@
 //! may still see them.
 
 mod blocks;
+mod compose;
+mod draft;
 mod email;
+mod gather;
+mod load;
 mod rows;
+mod run;
+
+pub use draft::{how_it_arrived, preview_draft, send_test};
+pub(crate) use load::{Loaded, load};
+pub(crate) use run::{begin, execute};

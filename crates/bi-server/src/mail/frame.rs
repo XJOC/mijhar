@@ -85,11 +85,6 @@ impl Page {
         self.push(&format!("<{tag} style=\"{style}\">{inner}</{tag}>"));
     }
 
-    /// Whether the cap has been reached, so a caller can stop adding blocks.
-    pub fn is_full(&self) -> bool {
-        self.html.len() + CLOSE.len() >= MAX_HTML_BYTES
-    }
-
     /// Whether `bytes` more still fit, with the closing tags after them.
     pub fn has_room(&self, bytes: usize) -> bool {
         self.html.len() + bytes + CLOSE.len() <= MAX_HTML_BYTES
@@ -129,7 +124,7 @@ mod tests {
         // bytes then fill what is left.
         for size in [997, 1] {
             let mut guard = 0;
-            while !page.is_full() && guard < MAX_HTML_BYTES {
+            while page.has_room(1) && guard < MAX_HTML_BYTES {
                 let before = page.html.len();
                 page.push(&"y".repeat(size));
                 guard += 1;
