@@ -378,6 +378,10 @@ pub enum QuerySource {
     Drill,
     /// A run on behalf of a public link, which has no user.
     Public,
+    /// A card of a scheduled report; no user ran it.
+    Schedule,
+    /// An alert's check; no user ran it.
+    Alert,
 }
 
 /// Matches the `CHECK` on `query_logs.status`.

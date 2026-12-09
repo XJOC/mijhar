@@ -27,6 +27,7 @@ chacha20poly1305.workspace = true
 futures-util.workspace = true
 clap.workspace = true
 getrandom.workspace = true
+lettre.workspace = true
 moka.workspace = true
 openidconnect.workspace = true
 # The built web UI (`frontend/dist`), embedded at release build time.

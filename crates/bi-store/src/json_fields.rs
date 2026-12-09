@@ -133,6 +133,38 @@ pub struct Range {
 #[serde(transparent)]
 pub struct PublicFilters(pub BTreeMap<String, Vec<String>>);
 
+/// `alerts.value_json`: which number of a card an alert watches. A card that
+/// is itself a number (`kpi`, `progress`, `gauge`) has none to choose.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum AlertValue {
+    Column(ColumnPick),
+    Card(NoColumn),
+}
+
+/// A column of the card's result and how its rows become one number.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ColumnPick {
+    pub column: String,
+    pub pick: Pick,
+}
+
+/// The empty object `{}`: the card's own number is the value.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NoColumn {}
+
+/// How the rows of a column become one number.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Pick {
+    Last,
+    Sum,
+    Max,
+    Min,
+}
+
 // Reported the way sqlx reports its own `Json<T>` columns, so a mismatch is
 // an internal error and never the caller's fault.
 pub(crate) fn encode<T: Serialize>(value: &T) -> Result<String, StoreError> {
@@ -181,6 +213,31 @@ mod tests {
         );
         let filter: DashboardFilter = serde_json::from_str(&null).unwrap();
         assert_eq!(filter.values_query, None);
+    }
+
+    #[test]
+    fn an_alert_value_is_empty_or_a_column_with_a_rule() {
+        let none: AlertValue = serde_json::from_str("{}").unwrap();
+        assert_eq!(none, AlertValue::Card(NoColumn {}));
+        let column: AlertValue =
+            serde_json::from_str(r#"{"column":"revenue","pick":"last"}"#).unwrap();
+        assert_eq!(
+            column,
+            AlertValue::Column(ColumnPick {
+                column: "revenue".to_owned(),
+                pick: Pick::Last
+            })
+        );
+        assert_eq!(serde_json::to_string(&none).unwrap(), "{}");
+        for bad in [
+            r#"{"column":"revenue"}"#,
+            r#"{"pick":"sum"}"#,
+            r#"{"column":"a","pick":"avg"}"#,
+            r#"{"column":"a","pick":"sum","extra":1}"#,
+            r#"{"extra":1}"#,
+        ] {
+            assert!(serde_json::from_str::<AlertValue>(bad).is_err(), "{bad}");
+        }
     }
 
     #[test]

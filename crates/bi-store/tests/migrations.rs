@@ -10,7 +10,7 @@ use bi_store::repos::{dashboards, projects, widgets};
 use sqlx::error::ErrorKind;
 use sqlx::migrate::Migrator;
 use sqlx::sqlite::{SqliteConnectOptions, SqliteQueryResult};
-use sqlx::{ConnectOptions, Connection, SqliteConnection, SqlitePool};
+use sqlx::{AssertSqlSafe, ConnectOptions, Connection, SqliteConnection, SqlitePool};
 use tempfile::TempDir;
 
 // The same files `db::open` embeds, so what runs here counts as applied
@@ -599,4 +599,105 @@ async fn public_links_hold_a_hash_and_follow_their_dashboard() {
         .await
         .unwrap();
     assert_eq!(left, 0);
+}
+
+#[tokio::test]
+async fn the_alerts_migration_leaves_every_earlier_row_and_key_intact() {
+    let (_dir, pool) = upgraded_from(8).await.unwrap();
+    sqlx::raw_sql(
+        "INSERT INTO users (email, name, role) VALUES ('a@x.com', 'a', 'admin');
+         INSERT INTO report_schedules (dashboard_id, name, cadence, hour, created_by)
+             VALUES (1, 'weekly', 'daily', 8, 1);
+         INSERT INTO report_recipients (schedule_id, user_id) VALUES (1, 1);
+         INSERT INTO report_runs (schedule_id, trigger, status) VALUES (1, 'manual', 'sending');
+         INSERT INTO alerts (widget_id, name, op, limit_text, frequency, created_by)
+             VALUES (1, 'a', 'gt', '5', 'hourly', 1);
+         INSERT INTO alert_recipients (alert_id, user_id) VALUES (1, 1);
+         INSERT INTO alert_events (alert_id, kind) VALUES (1, 'fired');",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    let broken: Vec<(String,)> = sqlx::query_as("SELECT \"table\" FROM pragma_foreign_key_check")
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+    assert!(broken.is_empty(), "{broken:?}");
+    let (dashboards, widgets, logs): (i64, i64, i64) = sqlx::query_as(
+        "SELECT (SELECT COUNT(*) FROM dashboards), (SELECT COUNT(*) FROM widgets), \
+         (SELECT COUNT(*) FROM query_logs)",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!((dashboards, widgets, logs), (1, 2, 3));
+
+    // Deleting the dashboard takes its reports and, through its cards, the
+    // alerts, with everything that hangs from them.
+    sqlx::query("DELETE FROM dashboards WHERE id = 1")
+        .execute(&pool)
+        .await
+        .unwrap();
+    for table in [
+        "report_schedules",
+        "report_recipients",
+        "report_runs",
+        "alerts",
+        "alert_recipients",
+        "alert_events",
+    ] {
+        let left: i64 = sqlx::query_scalar(AssertSqlSafe(format!("SELECT COUNT(*) FROM {table}")))
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(left, 0, "{table}");
+    }
+}
+
+#[tokio::test]
+async fn the_alerts_checks_reject_what_the_contract_forbids() {
+    let (_dir, pool) = upgraded_from(8).await.unwrap();
+    sqlx::raw_sql("INSERT INTO users (email, name, role) VALUES ('a@x.com', 'a', 'admin');")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let report = |cadence: &'static str, weekdays: i64, month_day: Option<i64>, hour: i64| {
+        let pool = pool.clone();
+        async move {
+            sqlx::query(
+                "INSERT INTO report_schedules \
+                 (dashboard_id, name, cadence, weekdays, month_day, hour, created_by) \
+                 VALUES (1, 'r', ?, ?, ?, ?, 1)",
+            )
+            .bind(cadence)
+            .bind(weekdays)
+            .bind(month_day)
+            .bind(hour)
+            .execute(&pool)
+            .await
+        }
+    };
+    assert!(check_failed(report("yearly", 0, None, 8).await));
+    assert!(check_failed(report("daily", 128, None, 8).await));
+    assert!(check_failed(report("monthly", 0, Some(29), 8).await));
+    assert!(check_failed(report("daily", 1, None, 24).await));
+    report("monthly", 0, Some(-1), 23).await.unwrap();
+
+    let alert = |sql: &'static str| {
+        let pool = pool.clone();
+        async move { sqlx::query(sql).execute(&pool).await }
+    };
+    assert!(check_failed(alert("INSERT INTO alerts (widget_id, name, op, frequency, created_by) VALUES (1, ' ', 'rows', 'hourly', 1)").await));
+    assert!(check_failed(alert("INSERT INTO alerts (widget_id, name, op, limit_text, frequency, created_by) VALUES (1, 'a', 'rows', '5', 'hourly', 1)").await));
+    assert!(check_failed(alert("INSERT INTO alerts (widget_id, name, op, frequency, created_by) VALUES (1, 'a', 'gt', 'hourly', 1)").await));
+    assert!(check_failed(alert("INSERT INTO alerts (widget_id, name, op, limit_text, frequency, hour, created_by) VALUES (1, 'a', 'gt', '5', 'daily', 24, 1)").await));
+    assert!(check_failed(alert("INSERT INTO alerts (widget_id, name, op, limit_text, frequency, created_by) VALUES (1, 'a', 'gt', '5', 'daily', 1)").await));
+    assert!(check_failed(alert("INSERT INTO alerts (widget_id, name, op, limit_text, frequency, retry_attempt, created_by) VALUES (1, 'a', 'gt', '5', 'hourly', 3, 1)").await));
+    alert("INSERT INTO alerts (widget_id, name, op, limit_text, frequency, hour, created_by) VALUES (1, 'a', 'lt', '5.5', 'daily', 23, 1)")
+        .await
+        .unwrap();
+    assert!(check_failed(
+        alert("INSERT INTO alert_events (alert_id, kind) VALUES (1, 'sent')").await
+    ));
 }

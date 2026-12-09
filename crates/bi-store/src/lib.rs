@@ -2,7 +2,7 @@
 
 pub mod builder;
 pub mod db;
-mod decimal;
+pub mod decimal;
 pub mod error;
 pub mod json_fields;
 pub mod models;
