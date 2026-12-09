@@ -1,6 +1,6 @@
 # تقرير المسار db-web
 
-الحالة: الشرائح 1 إلى 5 منجزة ومُلتزَم بها. **الفحص بالنظر ينتظر دمج `db-server`** (لا يوجد `docs/reports/db-server.md` على `main` حتى الآن). لم يُدمج المسار، ولم يُشغَّل `just check` كاملاً بعد. يُستأنف بعد دمج الخادم.
+الحالة: كل الشرائح منجزة، والفحص بالنظر أُجري بعد دمج `db-server` (انظر القسم الأخير)، ودُمج `main` في الفرع قبل الإغلاق.
 
 ## قرار التصميم (الشريحة 1)
 
@@ -17,28 +17,32 @@
 
 ## الملفات
 
-* `frontend/src/api/types.ts`: `ProjectConnection` و`ProjectConnectionInput`، و`ProjectFields` و`Project` بشكل العقد (`env_url_key` قد يكون null، و`connection`).
+* `frontend/src/api/types.ts`: تعريف واحد لـ`ProjectConnection` و`ProjectConnectionInput` (بأسماء `db-server`)، و`ProjectFields.connection` إلزامي في الطلب، و`Project.connection` إلزامي (كائن أو null) في الرد كما في العقد، و`env_url_key` قد يكون null. حُلّ تعارض الدمج بإبقاء جانبي حقيقي واحد.
 * `frontend/src/features/admin/projects/projectInput.ts`: حالة النموذج بالطريقة والحقول الأربعة الجديدة، والتحويل إلى الجسم، وفحص حدود العقد (العنوان 1-255 بلا مسافات، المنفذ 1-65535، المستخدم 1-80، الكلمة حتى 256 حرفاً)، و`password: null` حين يُترك الحقل فارغاً.
 * `frontend/src/features/admin/projects/projectInput.test.ts`: اختبارات التحويل والفحص والحدود وفتح مشروع على طريقته.
-* `frontend/src/features/admin/projects/ConnectionFields.tsx`: جديد، اختيار الطريقة والحقول وحقل الكلمة.
+* `frontend/src/features/admin/projects/ConnectionFields.tsx`: جديد، اختيار الطريقة والحقول وحقل الكلمة؛ وحقل اسم القاعدة يصير "اسم المخطط" لـPostgreSQL كما في `main`.
 * `frontend/src/features/admin/projects/ProjectRequestError.tsx`: جديد، رسالة الخطأ، وجملة العلاج لرمزي `secret_key_*`.
-* `frontend/src/features/admin/projects/ProjectForm.tsx`: يستعمل المكوّنين الجديدين، ويمرّر `reset` و`clearPassword` بعد الحفظ.
+* `frontend/src/features/admin/projects/ProjectForm.tsx`: بعد دمج `main` يجمع حقل نوع القاعدة (`KindField` من `main`) مع بنيتي؛ اختيار `postgres` يحوّل الطريقة إلى متغير بيئة تلقائياً. يستعمل المكوّنين الجديدين، ويمرّر `reset` و`clearPassword` بعد الحفظ.
 * `frontend/src/features/admin/projects/ProjectForm.test.tsx`: جديد، حالات النموذج وحقل الكلمة والخطأين.
 * `frontend/src/features/admin/projects/ProjectPage.tsx`: يمرّر `hasPassword` ويفرّغ الكلمة بعد النجاح، ويمرّر طريقة الاتصال لاختبار الاتصال.
 * `frontend/src/features/admin/projects/ProjectsPage.tsx`: القائمة تعرض `host:port` لمشروع الشاشة واسم المتغير للآخر.
 * `frontend/src/features/admin/projects/ConnectionTest.tsx`: تلميح بحسب الطريقة، والخطأ عبر `ProjectRequestError`.
 * `frontend/src/i18n/ar.json` و`frontend/src/i18n/en.json`: 20 مفتاحاً تحت `projects.*` باللغتين. لم أضف `errors.secret_key_*` (هي لـ`db-server`).
-* **خارج الملفات المسموحة (اضطراراً):** `frontend/src/features/editor/ValuesQueryEditor.test.tsx` و`frontend/src/features/editor/WidgetEditorPage.test.tsx`: سطر واحد في كل منهما `connection: null` في بيانات مشروع تجريبية، لأن `Project.connection` صار إلزامياً بالعقد وبدونه يفشل `typecheck`. إن أضافهما `db-server` بصيغة أخرى فعند الدمج يُبقى سطر واحد فقط (حقل مكرر يكسر الأنواع).
+* **خارج الملفات المسموحة (اضطراراً):** `frontend/src/features/editor/ValuesQueryEditor.test.tsx` و`frontend/src/features/editor/WidgetEditorPage.test.tsx`: سطر واحد في كل منهما `connection: null` في بيانات مشروع تجريبية، لأن `Project.connection` صار إلزامياً بالعقد وبدونه يفشل `typecheck`. `db-server` لم يضف هذين السطرين، فلا تعارض.
 
 ## الفحوص
 
-* `npm run typecheck`: نجح.
-* `npm run lint`: نجح (بلا تحذيرات).
-* `npx vitest run`: نجح، 867 اختباراً قبل إضافة `ProjectForm.test.tsx` و26 في مجلد projects بعدها كلها ناجحة.
-* `npm run build`: نجح.
+* `npm run typecheck` و`npm run lint` و`npx vitest run` (1072 اختباراً) و`npm run build`: نجحت بعد دمج `main`.
 * `scripts/check-rules.sh`: OK.
-* `just check` كاملاً: **لم يُشغَّل بعد** (يُشغَّل بعد `git merge main` عند الاستئناف، بعد `cargo clean -p ...`).
-* الفحص بالنظر: **لم يُجرَ**، ينتظر دمج `db-server` (خادم 8162، MySQL 33504، Vite 5211).
+* `just check` كاملاً بعد `git merge main` (بعد `cargo clean -p bi-engine -p bi-store -p bi-server -p metabase-import`): نجح (exit 0): `cargo fmt --check` و`clippy -D warnings` و`cargo test --workspace` و`check-rules` و`typecheck` و`lint` واختبارات الواجهة و`build`.
+* الفحص بالنظر: أُجري. خادم خاص على 8162 بنسخة خاصة من الملف التنفيذي وSQLite في مجلد مؤقت وSECRET_KEY مولَّد، وMySQL 8.4 مؤقتة على 33504 (الحاوية `mijhar-db-web-mysql`)، وVite على 5211. أُوقفت كلها بعد ذلك والحاوية حُذفت. لم أمسّ الخادم على 8080.
+  * مشروع جديد: الافتراضي "إدخال الاتصال هنا" والمنفذ 3306، وحقل الكلمة `type=password` و`autocomplete=new-password` وقيمته فارغة.
+  * تعديل مشروع محفوظ الكلمة: الحقل فارغ وplaceholder "محفوظة. اكتب لاستبدالها". الحفظ بحقل فارغ أرسل `password: null`، واختبار الاتصال بعده نجح على MySQL الحقيقية (الكلمة فيها `@` و`/` و`:`).
+  * كلمة خاطئة: اختبار الاتصال يرد "تعذّر الوصول إلى قاعدة بيانات المشروع"، والحقل فُرِّغ بعد الحفظ. ثم كلمة صحيحة فنجح الاختبار.
+  * بإعادة تشغيل الخادم بمفتاح مختلف: الاختبار يعرض جملة `secret_key_mismatch` (ما العمل: اكتب الكلمة من جديد واحفظ).
+  * مشروع بمتغير بيئة يفتح على طريقته بلا حقول الشاشة. مشروع بلا كلمة يعرض تلميح أنه لن يعمل حتى تُدخل.
+  * اللقطات (ست، كل واحدة تحت 150 KB) في `docs/reports/db-web/`: `01` نموذج جديد بالعربية 1440، `02` تعديل ناجح مع اختبار، `03` فشل الاختبار بكلمة خاطئة، `04` مشروع متغير بيئة، `05` الهاتف 390 لمشروع بلا كلمة، `06` أخطاء الفحص بالإنجليزية.
+* `scripts/mem-load.sh` على `main` يرسل `"connection":null` في جسم إنشاء المشروع: تأكدت منه ولم أعدّله.
 
 ## حجم الحزمة (النقص/الزيادة، من `vite build`)
 
@@ -51,9 +55,10 @@
 
 صفحات الإدارة ليست مقسّمة اليوم إلى حزمة مستقلة في الإنشاء الحالي، فكود النموذج الجديد دخل في `index.js` (زيادة نحو 1.1 kB مضغوطة). لا مكتبة جديدة ولا طلب جديد.
 
+بعد دمج `main`، حجم `index.js` في البناء الكامل 273.50 kB (gzip 82.83)، والفرق عن الجدول أعلاه من تغييرات `main` الأخرى لا من هذا المسار (الجدول قيس على الأساس نفسه قبل الدمج).
+
 ## الافتراضات والأسئلة المفتوحة
 
-* أنواع `Project` مبنية على العقد قبل دمج `db-server`؛ إن اختلفت صيغة أسماء الحقول عند الدمج يُصلح ذلك في `types.ts`.
 * خيار "إدخال الاتصال هنا" معطّل لمشروع `postgres` مع سطر يشرح السبب (العقد: `connection` مع postgres يرد 422).
 * الخيار الافتراضي للمشروع الجديد "من هذه الشاشة"، ومشروع موجود يفتح على طريقته.
 * كلمة المرور لا تُقصّ مسافاتها (قد تكون جزءاً منها)؛ العنوان والمستخدم يُقصّان.
