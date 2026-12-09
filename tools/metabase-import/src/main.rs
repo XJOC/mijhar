@@ -9,6 +9,7 @@ mod dashboard_filters;
 mod export;
 mod field_filter;
 mod filter_values;
+mod labels;
 mod mbql;
 mod plan;
 mod report;
