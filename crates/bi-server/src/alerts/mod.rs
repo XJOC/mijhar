@@ -8,6 +8,10 @@ mod machine;
 mod measure;
 mod notify;
 mod run;
+#[cfg(all(test, feature = "live-db"))]
+mod live_tests;
+#[cfg(test)]
+mod tests;
 mod scan;
 mod value;
 

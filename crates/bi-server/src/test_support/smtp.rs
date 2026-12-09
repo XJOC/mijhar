@@ -32,6 +32,46 @@ pub struct Received {
     pub data: String,
 }
 
+impl Received {
+    /// The decoded body of the part with this content type (`text/html`),
+    /// whatever transfer encoding the message gave it.
+    pub fn part(&self, content_type: &str) -> String {
+        let Some((_, rest)) = self.data.split_once(&format!("Content-Type: {content_type}")) else {
+            return String::new();
+        };
+        let (head, body) = rest.split_once("\r\n\r\n").unwrap_or((rest, ""));
+        let body = body.split("\r\n--").next().unwrap_or_default();
+        if head.contains("base64") {
+            decode_base64(body)
+        } else if head.contains("quoted-printable") {
+            decode_quoted_printable(body)
+        } else {
+            body.to_owned()
+        }
+    }
+}
+
+fn decode_quoted_printable(text: &str) -> String {
+    let joined = text.replace("=\r\n", "");
+    let bytes = joined.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut at = 0;
+    while at < bytes.len() {
+        let hex = joined.get(at + 1..at + 3).and_then(|h| u8::from_str_radix(h, 16).ok());
+        match (bytes[at], hex) {
+            (b'=', Some(byte)) => {
+                out.push(byte);
+                at += 3;
+            }
+            (byte, _) => {
+                out.push(byte);
+                at += 1;
+            }
+        }
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
 #[derive(Debug, Default)]
 struct Shared {
     behaviour: Behaviour,
