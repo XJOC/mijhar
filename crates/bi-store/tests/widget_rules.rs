@@ -1,7 +1,7 @@
 //! The rules a card must meet before it is saved, which the admin routes and
 //! the Metabase import both apply through `bi_store::widget_rules`.
 
-use bi_store::json_fields::{Better, Goal, KpiMode, Range, VisualConfig};
+use bi_store::json_fields::{Better, Click, Goal, KpiMode, Range, VisualConfig};
 use bi_store::models::ChartType;
 use bi_store::repos::widgets::WidgetInput;
 use bi_store::widget_rules::{content_fits, visual_config_fits};
@@ -88,6 +88,10 @@ fn each_setting_is_accepted_in_its_own_types_and_refused_in_the_others() {
         &[ChartType::Gauge],
     );
     only_in(|c| c.lines = Some(strings(&["total"])), &[ChartType::Combo]);
+    // Every chart can turn clicking off or say "auto" outright; text cards
+    // are held to the default config by `content_fits`.
+    only_in(|c| c.click = Some(Click::Off), &CHARTS);
+    only_in(|c| c.click = Some(Click::Auto), &CHARTS);
 }
 
 #[test]
@@ -232,6 +236,7 @@ fn card(chart_type: ChartType, body: Option<String>, width: i64, height: i64) ->
         width,
         height,
         project_id: None,
+        rows_sql: None,
     }
 }
 
@@ -295,4 +300,32 @@ fn a_text_card_carries_nothing_but_its_text_and_a_chart_carries_no_text() {
     let mut no_sql = card(ChartType::Bar, None, 2, 2);
     no_sql.sql_query = String::new();
     assert!(!content_fits(&no_sql));
+}
+
+#[test]
+fn a_rows_source_is_a_chart_s_and_not_blank() {
+    let with = |chart_type, rows_sql: Option<&str>| {
+        let mut input = card(chart_type, None, 2, 2);
+        input.rows_sql = rows_sql.map(str::to_owned);
+        input
+    };
+    assert!(content_fits(&with(ChartType::Bar, None)));
+    assert!(content_fits(&with(
+        ChartType::Bar,
+        Some("SELECT * FROM orders")
+    )));
+    assert!(content_fits(&with(ChartType::Table, Some("  SELECT 1"))));
+    for blank in ["", " ", " \n\t "] {
+        assert!(
+            !content_fits(&with(ChartType::Bar, Some(blank))),
+            "{blank:?}"
+        );
+    }
+
+    let mut note = text("a");
+    note.rows_sql = Some("SELECT 1".to_owned());
+    assert!(!content_fits(&note));
+    let mut title = heading("a");
+    title.rows_sql = Some("SELECT 1".to_owned());
+    assert!(!content_fits(&title));
 }

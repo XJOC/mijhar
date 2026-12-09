@@ -304,13 +304,14 @@ const TABLES_ON_PROJECTS: [&str; 7] = [
 ];
 
 /// Every row of the tables above as JSON text, over the columns the table
-/// had at schema 5, so the dump taken before and after is comparable.
+/// had at schema 5 (the columns later migrations add are left out), so the
+/// dump taken before and after is comparable.
 async fn dump(conn: &mut SqliteConnection) -> Result<Vec<(String, Vec<String>)>, sqlx::Error> {
     let mut dumped = Vec::new();
     for table in TABLES_ON_PROJECTS {
         let columns: Vec<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
             "SELECT name FROM pragma_table_info('{table}') \
-             WHERE name NOT IN ('db_host', 'db_port', 'db_user', 'db_password_enc')"
+             WHERE name NOT IN ('db_host', 'db_port', 'db_user', 'db_password_enc', 'rows_sql')"
         )))
         .fetch_all(&mut *conn)
         .await?;
@@ -372,4 +373,141 @@ async fn the_projects_rebuild_keeps_every_row_and_every_link() {
         .unwrap();
     assert_eq!(fresh.id, 4);
     assert_eq!((fresh.db_host, fresh.db_password_enc), (None, None));
+}
+
+/// `008_drill_share.sql` rebuilds `query_logs` to take its source list out of
+/// the `CHECK`. Nothing that was logged may change, and the next row must
+/// not reuse a number a deleted row held.
+#[tokio::test]
+async fn the_drill_migration_keeps_every_log_and_its_numbering() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("app.db");
+    write_schema(&path, 6).await.unwrap();
+    let mut conn = SqliteConnectOptions::new()
+        .filename(&path)
+        .connect()
+        .await
+        .unwrap();
+    // The newest row is deleted, as the cleanup task deletes old ones, so
+    // the counter stands above the largest row that is left.
+    sqlx::raw_sql(
+        "INSERT INTO query_logs (project_id, widget_id, source, duration_ms, status)
+             VALUES (1, 1, 'explorer', 3, 'ok'), (1, 2, 'dashboard', 4, 'ok');
+         DELETE FROM query_logs WHERE id = 5;",
+    )
+    .execute(&mut conn)
+    .await
+    .unwrap();
+    let before: Vec<(i64, Option<i64>, String, i64, String, String)> =
+        sqlx::query_as(LOGS).fetch_all(&mut conn).await.unwrap();
+    conn.close().await.unwrap();
+    let sources: Vec<&str> = before.iter().map(|log| log.2.as_str()).collect();
+    assert_eq!(sources, ["dashboard", "export", "editor", "explorer"]);
+
+    let pool = bi_store::db::open(&path).await.unwrap();
+    let after: Vec<(i64, Option<i64>, String, i64, String, String)> =
+        sqlx::query_as(LOGS).fetch_all(&pool).await.unwrap();
+    assert_eq!(after, before);
+
+    let index: Option<String> = sqlx::query_scalar(
+        "SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'idx_query_logs_created'",
+    )
+    .fetch_optional(&pool)
+    .await
+    .unwrap();
+    assert!(index.is_some());
+    let broken: Vec<(String, Option<i64>, String, Option<i64>)> =
+        sqlx::query_as("PRAGMA foreign_key_check")
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+    assert!(broken.is_empty());
+
+    // The list of sources is the enum's now, so a new one needs no migration.
+    for source in ["drill", "public"] {
+        let logged = sqlx::query(
+            "INSERT INTO query_logs (project_id, source, duration_ms, status) \
+             VALUES (1, ?, 1, 'ok')",
+        )
+        .bind(source)
+        .execute(&pool)
+        .await;
+        assert!(logged.is_ok(), "{source}");
+    }
+    let ids: Vec<i64> = sqlx::query_scalar("SELECT id FROM query_logs WHERE id > 4 ORDER BY id")
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+    assert_eq!(ids, [6, 7]);
+    let status = sqlx::query(
+        "INSERT INTO query_logs (project_id, source, duration_ms, status) \
+         VALUES (1, 'drill', 1, 'lost')",
+    )
+    .execute(&pool)
+    .await;
+    assert!(check_failed(status));
+}
+
+const LOGS: &str = "SELECT id, widget_id, source, duration_ms, status, created_at \
+    FROM query_logs ORDER BY id";
+
+#[tokio::test]
+async fn a_card_gets_a_rows_source_that_is_null_or_not_blank() {
+    let (_dir, pool) = upgraded_from(6).await.unwrap();
+
+    let stored: Vec<Option<String>> = sqlx::query_scalar("SELECT rows_sql FROM widgets")
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+    assert_eq!(stored, [None, None]);
+    // SQLite's `trim` strips spaces only; the repository's `not_blank` covers the rest.
+    for blank in ["", "   "] {
+        let result = sqlx::query("UPDATE widgets SET rows_sql = ? WHERE id = 1")
+            .bind(blank)
+            .execute(&pool)
+            .await;
+        assert!(check_failed(result), "{blank:?}");
+    }
+    sqlx::query("UPDATE widgets SET rows_sql = 'SELECT 1' WHERE id = 1")
+        .execute(&pool)
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn public_links_hold_a_hash_and_follow_their_dashboard() {
+    let (_dir, pool) = upgraded_from(6).await.unwrap();
+    sqlx::raw_sql("INSERT INTO users (email, name, role) VALUES ('a@x.com', 'a', 'admin');")
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    let link = |hash: String| async {
+        sqlx::query(
+            "INSERT INTO public_links (dashboard_id, token_hash, created_by) VALUES (1, ?, 1)",
+        )
+        .bind(hash)
+        .execute(&pool)
+        .await
+    };
+    assert!(check_failed(link("short".to_owned()).await));
+    link("a".repeat(64)).await.unwrap();
+    assert!(link("a".repeat(64)).await.is_err());
+
+    let defaults: (String, Option<String>) =
+        sqlx::query_as("SELECT filters_json, last_opened_at FROM public_links")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(defaults, ("{}".to_owned(), None));
+
+    sqlx::query("DELETE FROM dashboards WHERE id = 1")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let left: i64 = sqlx::query_scalar("SELECT count(*) FROM public_links")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(left, 0);
 }

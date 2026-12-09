@@ -37,6 +37,7 @@ fn card_input(title: &str, position: i64, tab_id: Option<i64>) -> WidgetInput {
         width: 2,
         height: 2,
         project_id: None,
+        rows_sql: None,
     }
 }
 

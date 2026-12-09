@@ -89,6 +89,7 @@ pub(crate) fn widget(
         project_id: (project != dashboard_project).then_some(project),
         tab_id: None,
         body: None,
+        rows_sql: None,
     }
 }
 

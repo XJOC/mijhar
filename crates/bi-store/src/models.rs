@@ -255,6 +255,9 @@ pub struct Widget {
     /// The text of a `Text` or `Heading` card, and `None` for every other type.
     pub body: Option<String>,
     pub visual_config: VisualConfig,
+    /// The query behind a clicked mark, run with the mark's value as a
+    /// condition; `None` means a click only filters the board.
+    pub rows_sql: Option<String>,
     pub position: i64,
     pub width: i64,
     pub height: i64,
@@ -284,6 +287,7 @@ pub(crate) struct WidgetRow {
     sql_query: String,
     body: Option<String>,
     visual_config_json: String,
+    rows_sql: Option<String>,
     position: i64,
     width: i64,
     height: i64,
@@ -305,6 +309,7 @@ impl TryFrom<WidgetRow> for Widget {
             sql_query: row.sql_query,
             body: row.body,
             visual_config: json_fields::decode(&row.visual_config_json)?,
+            rows_sql: row.rows_sql,
             position: row.position,
             width: row.width,
             height: row.height,
@@ -349,7 +354,8 @@ impl TryFrom<WidgetInProjectRow> for WidgetInProject {
     }
 }
 
-/// Matches the `CHECK` on `query_logs.source`.
+/// The one list of query sources: `query_logs.source` has no `CHECK` since
+/// `008_drill_share.sql`, so a new source is a variant here and no migration.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type)]
 #[sqlx(rename_all = "lowercase")]
 pub enum QuerySource {
@@ -357,6 +363,10 @@ pub enum QuerySource {
     Explorer,
     Editor,
     Export,
+    /// The rows behind a clicked mark.
+    Drill,
+    /// A run on behalf of a public link, which has no user.
+    Public,
 }
 
 /// Matches the `CHECK` on `query_logs.status`.
