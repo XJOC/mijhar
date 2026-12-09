@@ -305,7 +305,7 @@ const TABLES_ON_PROJECTS: [&str; 7] = [
 
 /// Every row of the tables above as JSON text, over the columns the table
 /// had at schema 5, so the dump taken before and after is comparable.
-async fn dump(conn: &mut SqliteConnection) -> Vec<(String, Vec<String>)> {
+async fn dump(conn: &mut SqliteConnection) -> Result<Vec<(String, Vec<String>)>, sqlx::Error> {
     let mut dumped = Vec::new();
     for table in TABLES_ON_PROJECTS {
         let columns: Vec<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
@@ -313,19 +313,17 @@ async fn dump(conn: &mut SqliteConnection) -> Vec<(String, Vec<String>)> {
              WHERE name NOT IN ('db_host', 'db_port', 'db_user', 'db_password_enc')"
         )))
         .fetch_all(&mut *conn)
-        .await
-        .unwrap();
+        .await?;
         let pairs: Vec<String> = columns.iter().map(|c| format!("'{c}', \"{c}\"")).collect();
         let rows: Vec<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
             "SELECT json_object({}) FROM {table} ORDER BY rowid",
             pairs.join(", ")
         )))
         .fetch_all(&mut *conn)
-        .await
-        .unwrap();
+        .await?;
         dumped.push((table.to_owned(), rows));
     }
-    dumped
+    Ok(dumped)
 }
 
 #[tokio::test]
@@ -340,13 +338,13 @@ async fn the_projects_rebuild_keeps_every_row_and_every_link() {
         .await
         .unwrap();
     sqlx::raw_sql(EXTRA_ROWS).execute(&mut conn).await.unwrap();
-    let before = dump(&mut conn).await;
+    let before = dump(&mut conn).await.unwrap();
     conn.close().await.unwrap();
     assert_eq!(before[0].1.len(), 2);
 
     let pool = bi_store::db::open(&path).await.unwrap();
     let mut conn = pool.acquire().await.unwrap();
-    assert_eq!(dump(&mut conn).await, before);
+    assert_eq!(dump(&mut conn).await.unwrap(), before);
     drop(conn);
 
     let broken: Vec<(String,)> = sqlx::query_as("SELECT \"table\" FROM pragma_foreign_key_check")
