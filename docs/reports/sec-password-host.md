@@ -12,7 +12,7 @@
 * `frontend/src/features/admin/projects/projectInput.test.ts` و`ProjectForm.test.tsx`: اختبارات `passwordRequired` (تغيّر كل حقل، `trim`، بلا كلمة محفوظة، طريقة البيئة) ورفض الإرسال وقبوله، واختبار أن الجملة لا تظهر والعنوان كما هو محفوظ.
 * `frontend/src/i18n/ar.json` و`en.json`: المفتاح `projects.password_new_address`.
 * `Cargo.lock`: `serde` و`serde_core` و`serde_derive` من 1.0.229 (مسحوبة) إلى 1.0.230.
-* `SECURITY.md`: سطر 1.0.x صار "Security fixes until three months after 2.0.0 is released".
+* `SECURITY.md`: سطر 1.0.x صار "Yes, until three months after 2.0.0 is released".
 * `docs/reports/sec-password-host.md`: هذا التقرير.
 
 ## الاختبار قبل الإصلاح وبعده
