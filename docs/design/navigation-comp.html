@@ -197,7 +197,8 @@ a.pcell:hover { background: var(--panel-2); }
 .tbl .nmcell a { font-weight: 500; }
 .tbl .nmcell a:hover { color: var(--accent-text); }
 .tbl .nmcell small { display: block; font-size: calc(13px * var(--fs)); color: var(--muted); }
-.tbl .n { font: 13px var(--font-mono); color: var(--ink-2); white-space: nowrap; }
+.tbl .n { font-size: calc(13px * var(--fs)); color: var(--ink-2); white-space: nowrap; }
+.tbl .n .num { font-size: 13px; }
 .tbl .m { font-size: calc(13px * var(--fs)); color: var(--muted); white-space: nowrap; }
 .tbl .act { width: 1%; white-space: nowrap; text-align: end; }
 .tbl .w-star { width: 44px; padding-inline-end: 0; }
@@ -691,7 +692,7 @@ function renderAll() {
   if (S.state === 'loading') return h + `<div style="margin-top:18px">${skRows(6)}</div>`;
   if (S.state === 'error') return h + `<div style="margin-top:18px">${errBox('المشاريع')}</div>`;
   h += `<div class="sheet" style="margin-top:18px"><table class="tbl"><thead><tr><th>المشروع</th><th>المجلدات</th><th>اللوحات</th><th>القاعدة</th></tr></thead><tbody>`;
-  h += ps.map((p) => { const d = p.folders.reduce((a, f) => a + dashIn(f.id).length, 0); return `<tr class="r nostar"><td class="c-n"><span class="nmcell"><span class="mark" aria-hidden="true">${p.mark}</span><a href="#/projects/${p.id}">${esc(p.name)}</a></span></td><td class="n c-m" data-more=" · ${d} لوحات">${p.folders.length}</td><td class="n c-m2">${d}</td><td class="m c-m2"><span class="mono ltr">${p.engine}</span></td></tr>`; }).join('');
+  h += ps.map((p) => { const d = p.folders.reduce((a, f) => a + dashIn(f.id).length, 0); return `<tr class="r nostar"><td class="c-n"><span class="nmcell"><span class="mark" aria-hidden="true">${p.mark}</span><a href="#/projects/${p.id}">${esc(p.name)}</a></span></td><td class="n c-m" data-more=" مجلدات · ${d} لوحات"><span class="num">${p.folders.length}</span></td><td class="n c-m2"><span class="num">${d}</span></td><td class="m c-m2"><span class="mono ltr">${p.engine}</span></td></tr>`; }).join('');
   return h + '</tbody></table></div>' + foot();
 }
 function renderProject(pid, asAll) {
@@ -707,7 +708,7 @@ function renderProject(pid, asAll) {
   p.folders.forEach((f) => {
     const n = dashIn(f.id).length;
     if (S.rename?.kind === 'folder' && S.rename.id === f.id) { rows.push(renameRow('folder', f.id, f.name, 4)); return; }
-    rows.push(`<tr class="r nostar" data-row="folder-${f.id}"><td class="c-n"><span class="nmcell">${ic('folder')}<a href="#/folders/${f.id}">${esc(f.name)}</a></span></td><td class="n c-m" data-more=" لوحات · عُدّل ${f.d[0]?.[3] || 'اليوم'}">${n}</td><td class="m c-m2">${f.d[0]?.[3] || 'اليوم'}</td><td class="act">${rowMenuBtn('folder', f.id, f.name)}</td></tr>`);
+    rows.push(`<tr class="r nostar" data-row="folder-${f.id}"><td class="c-n"><span class="nmcell">${ic('folder')}<a href="#/folders/${f.id}">${esc(f.name)}</a></span></td><td class="n c-m" data-more=" لوحات · عُدّل ${f.d[0]?.[3] || 'اليوم'}"><span class="num">${n}</span></td><td class="m c-m2">${f.d[0]?.[3] || 'اليوم'}</td><td class="act">${rowMenuBtn('folder', f.id, f.name)}</td></tr>`);
     if (S.confirm?.kind === 'folder' && S.confirm.id === f.id) rows.push(confirmRow('folder', f, 4));
   });
   if (!p.folders.length) return h + `<div class="sheet" style="margin-top:18px">${rows.join('') ? `<table class="tbl"><tbody>${rows.join('')}</tbody></table>` : ''}<div class="empty"><p>لا مجلدات في هذا المشروع.</p><p>${admin() ? 'اللوحات تعيش في مجلدات. أنشئ مجلداً ثم أضف إليه لوحة.' : 'لا شيء مشترك معك هنا بعد. اطلب من المسؤول صلاحية مجلد.'}</p>${admin() && !rows.length ? `<button class="btn" data-act="new-folder" data-p="${p.id}">${ic('folder')}مجلد جديد</button>` : ''}</div></div>` + foot();
@@ -793,7 +794,7 @@ function renderData(db, table) {
   h += `<h1 style="margin-top:8px">${esc(p.name)}</h1><p class="lede">${plural(tablesOf(db).length, W.table)} في <span class="mono ltr">${p.engine}</span>.${dbs.length === 1 ? ' قاعدة واحدة، فلا خطوة لاختيارها.' : ''}</p>`;
   if (S.state === 'loading') return h + `<div style="margin-top:18px">${skRows(5)}</div>`;
   if (S.state === 'error') return h + `<div style="margin-top:18px">${errBox('الجداول')}</div>`;
-  return h + `<div class="sheet" style="margin-top:18px"><table class="tbl"><thead><tr><th>الجدول</th><th>الصفوف تقريباً</th></tr></thead><tbody>${tablesOf(db).map(([t, n]) => `<tr class="r nostar"><td class="c-n"><span class="nmcell">${ic('table')}<a class="mono ltr" style="font-size:13px" href="#/data/${db}/${t}">${t}</a></span></td><td class="n c-m" data-more=" صف">${fmt(n)}</td></tr>`).join('')}</tbody></table></div>` + foot();
+  return h + `<div class="sheet" style="margin-top:18px"><table class="tbl"><thead><tr><th>الجدول</th><th>الصفوف تقريباً</th></tr></thead><tbody>${tablesOf(db).map(([t, n]) => `<tr class="r nostar"><td class="c-n"><span class="nmcell">${ic('table')}<a class="mono ltr" style="font-size:13px" href="#/data/${db}/${t}">${t}</a></span></td><td class="n c-m" data-more=" صف"><span class="num">${fmt(n)}</span></td></tr>`).join('')}</tbody></table></div>` + foot();
 }
 
 /* ---------- settings ---------- */
