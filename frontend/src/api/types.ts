@@ -376,6 +376,17 @@ export interface PreviewSqlBody {
   values: FilterValues;
 }
 
+/** The mark a rows request is about: the card's category column and the clicked value, sent as text and bound by the server. */
+export interface RowsBy {
+  column: string;
+  value: string;
+}
+
+/** The body of POST /widgets/:id/rows and POST /widgets/:id/rows.csv (PROJECT_PLAN 2.24). The reply is a `QueryResult`. */
+export interface RowsRequest extends RunRequest {
+  by: RowsBy;
+}
+
 /** Filter values by name, always strings. An absent filter or an empty list means "no value". */
 export type FilterValues = Record<string, string[]>;
 

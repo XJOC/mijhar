@@ -20,6 +20,7 @@ import { UsersPage } from './features/admin/users/UsersPage';
 import { AuthGuard } from './features/auth/AuthGuard';
 import { LazyLoginPage, LazySetupPage } from './features/auth/lazyRoutes';
 import { DashboardPage } from './features/dashboards/DashboardPage';
+import { LazyRowsPage } from './features/dashboards/lazyRows';
 import { LazyDashboardEditorPage, LazyEditWidgetPage, LazyNewWidgetPage } from './features/editor/lazyRoutes';
 import { TablesPage } from './features/explorer/TablesPage';
 import { TablePage } from './features/explorer/TablePage';
@@ -47,6 +48,7 @@ const router = createBrowserRouter(
       <Route element={<AuthGuard />}>
         <Route index element={<EmptyState message={t('page.home')} />} />
         <Route path="dashboards/:id" element={<DashboardPage />} />
+        <Route path="dashboards/:id/rows" element={<LazyRowsPage />} />
         <Route path="projects/:id/tables" element={<TablesPage />} />
         <Route path="projects/:id/tables/:table" element={<TablePage />} />
         <Route path="admin" element={<AdminGuard />}>

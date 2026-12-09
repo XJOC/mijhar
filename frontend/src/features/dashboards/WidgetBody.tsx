@@ -43,7 +43,7 @@ export function WidgetBody({ widget, result, stamp }: WidgetBodyProps) {
         <KpiCard result={result} money={visual.money} better={visual.better} />
       );
     case 'table':
-      return <MarkTable result={result} money={visual.money} />;
+      return <MarkTable result={result} money={visual.money} category={visual.x} />;
     case 'progress':
       return (
         <Loaded kind={type}>

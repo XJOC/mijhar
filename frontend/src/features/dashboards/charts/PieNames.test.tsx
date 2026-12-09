@@ -14,6 +14,7 @@ const inert: Marks = {
   tabIndex: () => -1,
   focused: () => undefined,
   hint: () => null,
+  menu: () => false,
   label: (_index, name) => name,
   pick: () => undefined,
 };

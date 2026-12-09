@@ -1,14 +1,19 @@
 import { useCallback, useContext, useRef } from 'react';
 
-import type { Cell, QueryResult } from '../../api/types';
+import type { Cell, DashboardFilter, QueryResult } from '../../api/types';
 import { CellText, DataTable } from '../../components/DataTable';
 import { t } from '../../i18n';
-import { drillTarget, fill, isChosen, isLit, moveMarkFocus, pointOf } from './drill';
-import { DrillContext, SourceContext } from './drillContext';
+import { drillTarget, moveMarkFocus, isLit, pointOf } from './drill';
+import { CardContext, cardRows, DrillContext, hintKey } from './drillContext';
+import { fill } from './drill';
+
+const NO_FILTERS: readonly DashboardFilter[] = [];
 
 interface MarkTableProps {
   result: QueryResult;
   money: readonly string[];
+  /** The card's category column, when it sets one: its cells can open rows even if no filter has its name. */
+  category: string | null;
 }
 
 /**
@@ -17,11 +22,16 @@ interface MarkTableProps {
  * columns and rows in the table's window exist, so the one tab stop is kept
  * on the DOM, where it survives rows scrolling in and out.
  */
-export function MarkTable({ result, money }: MarkTableProps) {
-  const { filters, applied, pick } = useContext(DrillContext);
-  const source = useContext(SourceContext);
+export function MarkTable({ result, money, category }: MarkTableProps) {
+  const drill = useContext(DrillContext);
+  const card = useContext(CardContext);
+  const { applied, pick } = drill;
+  const filters = card.off ? NO_FILTERS : drill.filters;
+  const rows = cardRows(card);
   const stop = useRef<HTMLElement | null>(null);
-  const connected = result.columns.some((column) => filters.some((filter) => filter.name === column));
+  // A table has no category column of its own: the columns a filter is named after, and the card's x when it sets one, open rows.
+  const opensRows = (column: string) => rows && (column === category || filters.some((filter) => filter.name === column));
+  const connected = result.columns.some((column) => opensRows(column) || filters.some((filter) => filter.name === column));
 
   const claim = useCallback((element: HTMLElement, lit: boolean) => {
     const current = stop.current;
@@ -39,26 +49,29 @@ export function MarkTable({ result, money }: MarkTableProps) {
   }
 
   function renderCell(column: string, cell: Cell, raw: boolean) {
-    const target = drillTarget(column, cell, filters);
+    const target = drillTarget(column, cell, filters, opensRows(column));
     const text = <CellText cell={cell} raw={raw} money={money.includes(column)} />;
-    if (target === null) {
+    if (target === null || card.id === null) {
       return text;
     }
     const lit = isLit(target, applied);
+    const cardId = card.id;
     return (
       <button
         type="button"
         data-mark
+        data-value={target.value}
         ref={(element) => {
           if (element !== null) {
             claim(element, lit);
           }
         }}
-        title={fill(t(isChosen(target, applied) ? 'drill.hint_remove' : 'drill.hint_filter'), { value: target.value })}
+        title={fill(t(hintKey(target, applied)), { value: target.value })}
+        aria-haspopup={target.filter !== null && target.rows ? 'menu' : undefined}
         aria-current={lit ? 'true' : undefined}
         onFocus={(event) => claim(event.currentTarget, true)}
         onClick={(event) =>
-          pick({ target, source, point: pointOf(event.nativeEvent, event.currentTarget), figure: null, returnTo: event.currentTarget })
+          pick({ target, source: card.title, cardId, point: pointOf(event.nativeEvent, event.currentTarget), figure: null, returnTo: event.currentTarget })
         }
         className={`max-w-full cursor-pointer truncate rounded-sm px-1 underline decoration-dotted underline-offset-4 transition-colors duration-150 ease-standard hover:bg-panel-2 max-phone:min-h-11 ${lit ? 'font-semibold ring-1 ring-accent ring-inset' : ''}`}
       >

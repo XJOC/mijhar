@@ -6,6 +6,7 @@ import { useSchema } from '../explorer/schema';
 import { EditorHeader } from './EditorHeader';
 import { PreviewArea } from './PreviewArea';
 import { QueryPanel } from './QueryPanel';
+import { SourceTabs } from './SourceTabs';
 import { SettingsColumn } from './SettingsColumn';
 import { useCardDraft } from './useCardDraft';
 
@@ -88,15 +89,22 @@ export function WidgetEditor({ dashboard, widget, projectId, projects }: WidgetE
   );
   return (
     <Workbench onSubmit={draft.submit} header={header} settings={settings}>
-      <QueryPanel
-        sql={form.sql_query}
-        onSql={(sql_query) => setForm((current) => ({ ...current, sql_query }))}
-        filterNames={dashboard.filters.map((filter) => filter.name)}
+      <SourceTabs
+        dashboard={dashboard}
+        draft={draft}
         schema={schema.data}
-        preview={preview}
-        onRun={draft.run}
-        runPrimary={draft.status.primary === 'run'}
-        sqlNewerThanRun={draft.sqlNewerThanRun}
+        sql={
+          <QueryPanel
+            sql={form.sql_query}
+            onSql={(sql_query) => setForm((current) => ({ ...current, sql_query }))}
+            filterNames={dashboard.filters.map((filter) => filter.name)}
+            schema={schema.data}
+            preview={preview}
+            onRun={draft.run}
+            runPrimary={draft.status.primary === 'run'}
+            sqlNewerThanRun={draft.sqlNewerThanRun}
+          />
+        }
       />
       <PreviewArea dashboard={dashboard} widgetId={widget?.id ?? null} draft={draft} runPrimary={draft.status.primary === 'run'} />
     </Workbench>
