@@ -57,6 +57,20 @@ pub enum AppError {
     /// Every card of a dashboard workbook failed, so there is nothing to send.
     #[error("no card could be exported")]
     ExportAllFailed,
+    /// A public link token that is malformed, unknown or revoked, or a card
+    /// that is not on the link's dashboard. One error for every cause, so the
+    /// answer does not say whether the link ever existed.
+    #[error("public link not found")]
+    PublicLinkNotFound,
+    /// A dashboard has 20 public links, or the instance 200.
+    #[error("too many public links")]
+    PublicLinkLimit,
+    /// A public link served 120 requests in the last minute.
+    #[error("too many requests for this link")]
+    RateLimited {
+        /// Seconds until the window ends, sent as `Retry-After`.
+        retry_after: u64,
+    },
     #[error(transparent)]
     Store(#[from] StoreError),
     #[error(transparent)]
@@ -97,6 +111,9 @@ impl AppError {
             Self::ExportBusy => (StatusCode::TOO_MANY_REQUESTS, "export_busy"),
             Self::ExportTimeout => (StatusCode::GATEWAY_TIMEOUT, "export_timeout"),
             Self::ExportAllFailed => (StatusCode::UNPROCESSABLE_ENTITY, "export_all_failed"),
+            Self::PublicLinkNotFound => (StatusCode::NOT_FOUND, "public_link_not_found"),
+            Self::PublicLinkLimit => (StatusCode::CONFLICT, "public_link_limit"),
+            Self::RateLimited { .. } => (StatusCode::TOO_MANY_REQUESTS, "rate_limited"),
             Self::Engine(err) => (engine_status(err), err.code()),
             Self::Store(err) => {
                 let status = match err {
@@ -161,7 +178,7 @@ impl IntoResponse for AppError {
             tracing::error!(error = %self, source, "request failed");
         }
         let mut response = (status, Json(ErrorBody { code })).into_response();
-        if let Self::TooManyAttempts { retry_after } = self {
+        if let Self::TooManyAttempts { retry_after } | Self::RateLimited { retry_after } = self {
             response
                 .headers_mut()
                 .insert(header::RETRY_AFTER, HeaderValue::from(retry_after));
@@ -180,6 +197,27 @@ mod tests {
     async fn too_many_attempts_says_how_long_to_wait() {
         let response = AppError::TooManyAttempts { retry_after: 42 }.into_response();
         assert_eq!(response.headers().get(header::RETRY_AFTER).unwrap(), "42");
+    }
+
+    #[tokio::test]
+    async fn public_link_errors_use_the_contract_codes() {
+        let limited = AppError::RateLimited { retry_after: 9 }.into_response();
+        assert_eq!(limited.status(), StatusCode::TOO_MANY_REQUESTS);
+        assert_eq!(limited.headers().get(header::RETRY_AFTER).unwrap(), "9");
+        assert_eq!(
+            render(AppError::PublicLinkNotFound).await,
+            (
+                StatusCode::NOT_FOUND,
+                serde_json::json!({ "code": "public_link_not_found" })
+            )
+        );
+        assert_eq!(
+            render(AppError::PublicLinkLimit).await,
+            (
+                StatusCode::CONFLICT,
+                serde_json::json!({ "code": "public_link_limit" })
+            )
+        );
     }
 
     async fn render(err: AppError) -> (StatusCode, serde_json::Value) {
