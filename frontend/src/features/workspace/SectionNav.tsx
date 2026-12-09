@@ -16,6 +16,7 @@ const ADMIN_SECTIONS: Section[] = [
   { to: '/admin/projects', label: 'admin.projects', icon: 'database' },
   { to: '/admin/permissions', label: 'admin.permissions', icon: 'lock' },
   { to: '/admin/dashboards', label: 'admin.dashboards', icon: 'grid' },
+  { to: '/admin/alerts', label: 'admin.alerts', icon: 'bell' },
 ];
 
 interface SectionNavProps {

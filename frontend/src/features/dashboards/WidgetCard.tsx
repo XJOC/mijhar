@@ -2,10 +2,13 @@ import type { UseQueryResult } from '@tanstack/react-query';
 import { useId, useMemo, type ReactNode } from 'react';
 
 import type { FilterValues, Layout, QueryResult } from '../../api/types';
+import { t } from '../../i18n';
+import { newAlertPath } from './alertLinks';
 import { isCompactCard, isKpiLike, type QueryWidget } from './cardKind';
 import { drawsBarList } from './charts/barLayout';
 import { CardReceipt } from './CardReceipt';
 import { CardEmpty, CardError, CardRenderFailed, CardSkeleton, type CardActions } from './CardStates';
+import type { CardToolState } from './cardTools';
 import { CardContext, type CardInfo } from './drillContext';
 import { ErrorBoundary } from './ErrorBoundary';
 import { rowSpanClass, spanClass } from './grid';
@@ -92,6 +95,21 @@ export function CardCell({ widget, layout, run, actions, info, header, receipt =
   );
 }
 
+/** The bell's entry, for an admin on a card that has the server's alert counts (a viewer's dashboard carries none). */
+function alertEntry(widget: QueryWidget, filters: FilterValues): CardToolState['alert'] {
+  if (widget.alerts === undefined) {
+    return undefined;
+  }
+  const filtered = Object.values(filters).some((values) => values.length > 0);
+  return {
+    widgetId: widget.id,
+    cardTitle: widget.title,
+    summary: widget.alerts,
+    newTo: newAlertPath(widget, filters),
+    filtersNote: filtered ? t('alert.bell_filters') : t('alert.bell_no_filters'),
+  };
+}
+
 /** One board cell: it runs on its own, so a slow or failing card leaves the others alone. */
 export function WidgetCard({ widget, layout, filters, actions, projectName }: WidgetCardProps) {
   const run = useWidgetRun(widget.id, filters);
@@ -119,6 +137,7 @@ export function WidgetCard({ widget, layout, filters, actions, projectName }: Wi
           compact={compact}
           projectName={projectName}
           period={headerPeriod(widget.chart_type, widget.visual_config, run.data)}
+          alert={alertEntry(widget, filters)}
         />
       )}
       receipt={download.receipt !== null && <CardReceipt receipt={download.receipt} onCancel={download.cancel} onRetry={download.retry} onClose={download.close} />}
