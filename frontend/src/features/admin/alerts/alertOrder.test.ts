@@ -5,7 +5,7 @@ import { alertCounts, closeness, distance, filterAlerts, sortAlerts } from './al
 
 function alert(partial: Partial<Alert> & { id: number }): Alert {
   return {
-    widget_id: 1, name: `a${String(partial.id)}`, value: {}, op: 'gt', limit: '50', filters: {}, frequency: 'hourly', hour: null, repeat: 'once',
+    widget_id: 1, card_title: 'c', dashboard_id: 100, filter_labels: {}, name: `a${String(partial.id)}`, value: {}, op: 'gt', limit: '50', filters: {}, frequency: 'hourly', hour: null, repeat: 'once',
     recipients: [], paused: false, state: 'ok', state_since: null, last_value: '10', last_checked_at: null, last_error_code: null, next_check_at: null,
     ...partial,
   };

@@ -85,7 +85,7 @@ test('save says the first thing that is missing, and nothing when it is complete
 
 test('an alert opens as the draft that saves it back unchanged', () => {
   const alert: Alert = {
-    id: 3, widget_id: 41, name: 'a', value: { column: 'revenue', pick: 'max' }, op: 'lt', limit: '10.50', filters: { day: ['@day:7'] },
+    id: 3, widget_id: 41, card_title: 'c', dashboard_id: 100, filter_labels: {}, name: 'a', value: { column: 'revenue', pick: 'max' }, op: 'lt', limit: '10.50', filters: { day: ['@day:7'] },
     frequency: 'daily', hour: 9, repeat: 'daily', recipients: [{ user_id: 2, name: 'n', email: 'e', left: false }, { user_id: 5, name: 'm', email: 'f', left: true }],
     paused: true, state: 'ok', state_since: null, last_value: null, last_checked_at: null, last_error_code: null, next_check_at: null,
   };
@@ -112,7 +112,7 @@ test('the column suggestions are the card\'s own columns, once each', () => {
 
 test('a saved alert goes back as the body it came from, with only what changed', () => {
   const alert: Alert = {
-    id: 3, widget_id: 41, name: 'a', value: {}, op: 'gt', limit: '50', filters: { day: ['@day:0'] }, frequency: 'hourly', hour: null, repeat: 'once',
+    id: 3, widget_id: 41, card_title: 'c', dashboard_id: 100, filter_labels: {}, name: 'a', value: {}, op: 'gt', limit: '50', filters: { day: ['@day:0'] }, frequency: 'hourly', hour: null, repeat: 'once',
     recipients: [{ user_id: 2, name: 'n', email: 'e', left: false }, { user_id: 5, name: 'm', email: 'f', left: false }],
     paused: false, state: 'met', state_since: null, last_value: '57', last_checked_at: null, last_error_code: null, next_check_at: null,
   };

@@ -11,7 +11,7 @@ import { cadenceWords, limitWords, shownNumber } from '../../mail/alertText';
 import { conditionHolds } from '../../mail/trackGeometry';
 import { LimitTrack, trackSentence } from '../../mail/LimitTrack';
 import { StateMark } from '../../mail/StateMark';
-import type { CardPlace } from './cardIndex';
+import type { DashboardPlace } from './cardIndex';
 
 // The one grid of the table and of its skeleton, so nothing moves when the data arrives.
 const COLUMNS = ['w-[27%]', 'w-[29%]', 'w-[19%]', 'w-[25%]'] as const;
@@ -23,8 +23,8 @@ interface Clock {
   offset: string;
 }
 
-/** "الطلبات اليومية" under the name; the folder and the dashboard come from the board once it has loaded. */
-function PathLine({ place }: { place: CardPlace | undefined }) {
+/** "الطلبات اليومية" under the name; the folder and the dashboard come from the workspace tree once it has loaded. */
+function PathLine({ place }: { place: DashboardPlace | undefined }) {
   return (
     <span className="text-label text-muted">
       {place === undefined ? ' ' : `${place.folder.name} › ${place.dashboard.title}`}
@@ -105,7 +105,7 @@ function CheckCell({ alert, clock }: { alert: Alert; clock: Clock }) {
 
 interface RowProps {
   alert: Alert;
-  place: CardPlace | undefined;
+  place: DashboardPlace | undefined;
   selected: boolean;
   clock: Clock;
 }
@@ -156,7 +156,8 @@ function AlertCard({ alert, place, selected, clock }: RowProps) {
 
 interface AlertTableProps {
   alerts: readonly Alert[];
-  places: ReadonlyMap<number, CardPlace>;
+  /** By dashboard id. */
+  places: ReadonlyMap<number, DashboardPlace>;
   selectedId: number | null;
   now: Date;
   offset: string;
@@ -179,13 +180,13 @@ export function AlertTable({ alerts, places, selectedId, now, offset }: AlertTab
         </thead>
         <tbody>
           {alerts.map((alert) => (
-            <AlertRow key={alert.id} alert={alert} place={places.get(alert.widget_id)} selected={alert.id === selectedId} clock={clock} />
+            <AlertRow key={alert.id} alert={alert} place={places.get(alert.dashboard_id)} selected={alert.id === selectedId} clock={clock} />
           ))}
         </tbody>
       </table>
       <ul aria-label={t('alert.table_label')} className="hidden max-phone:block">
         {alerts.map((alert) => (
-          <AlertCard key={alert.id} alert={alert} place={places.get(alert.widget_id)} selected={alert.id === selectedId} clock={clock} />
+          <AlertCard key={alert.id} alert={alert} place={places.get(alert.dashboard_id)} selected={alert.id === selectedId} clock={clock} />
         ))}
       </ul>
     </div>

@@ -1,4 +1,4 @@
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router';
 
 import { codeMessage } from '../../../api/errors';
@@ -8,9 +8,10 @@ import { Button, buttonClass } from '../../../components/Button';
 import { RequestError } from '../../../components/form';
 import { Icon } from '../../../components/icons';
 import { t, type MessageKey } from '../../../i18n';
+import { isQueryCard } from '../../dashboards/cardKind';
 import { fill } from '../../dashboards/drill';
 import { cardEditorPath } from '../../dashboards/cardTools';
-import type { CardPlace } from './cardIndex';
+import { peekDashboard, peekQueryKey } from '../../dashboards/useDashboard';
 
 interface Block {
   tone: 'failed' | 'partial';
@@ -53,7 +54,6 @@ export function blockOf(alert: AlertDetail): Block | null {
 
 interface ProblemBlockProps {
   alert: AlertDetail;
-  place: CardPlace | undefined;
   mailOn: boolean;
   checking: boolean;
   onCheck: () => void;
@@ -61,8 +61,22 @@ interface ProblemBlockProps {
   removing: boolean;
 }
 
-function TestConnection({ projectId }: { projectId: number }) {
-  const test = useMutation({ mutationFn: () => apiSend<ConnectionTestResult>('POST', `/admin/projects/${String(projectId)}/test`) });
+/**
+ * The project the alert's card reads from, which the alert does not name and may not be its dashboard's. The
+ * dashboard is read when the test is asked for and not before, as a peek so it does not count as opened.
+ */
+export async function cardProject(client: QueryClient, alert: Pick<AlertDetail, 'widget_id' | 'dashboard_id'>): Promise<number> {
+  const view = await client.fetchQuery({ queryKey: peekQueryKey(alert.dashboard_id), queryFn: ({ signal }) => peekDashboard(alert.dashboard_id, signal) });
+  const card = view.widgets.filter(isQueryCard).find((widget) => widget.id === alert.widget_id);
+  if (card === undefined) {
+    throw new Error('the card of the alert is not on its dashboard');
+  }
+  return card.project_id;
+}
+
+function TestConnection({ alert }: { alert: AlertDetail }) {
+  const client = useQueryClient();
+  const test = useMutation({ mutationFn: async () => apiSend<ConnectionTestResult>('POST', `/admin/projects/${String(await cardProject(client, alert))}/test`) });
   return (
     <>
       <Button disabled={test.isPending} onClick={() => test.mutate()}>
@@ -75,7 +89,7 @@ function TestConnection({ projectId }: { projectId: number }) {
 }
 
 /** The failed check or the message that did not fully arrive: what happened, why, what to do, and the way to do it. */
-export function ProblemBlock({ alert, place, mailOn, checking, onCheck, onRemove, removing }: ProblemBlockProps) {
+export function ProblemBlock({ alert, mailOn, checking, onCheck, onRemove, removing }: ProblemBlockProps) {
   const block = blockOf(alert);
   if (block === null) {
     return null;
@@ -97,8 +111,8 @@ export function ProblemBlock({ alert, place, mailOn, checking, onCheck, onRemove
         </p>
       )}
       <div className="flex flex-wrap items-center gap-2">
-        {block.tone === 'failed' && alert.last_error_code === 'alert_column_missing' && place !== undefined && (
-          <Link to={cardEditorPath(place.card)} className={`${buttonClass()} no-underline`}>
+        {block.tone === 'failed' && alert.last_error_code === 'alert_column_missing' && (
+          <Link to={cardEditorPath({ id: alert.widget_id, dashboard_id: alert.dashboard_id })} className={`${buttonClass()} no-underline`}>
             {t('alert.open_card')}
           </Link>
         )}
@@ -107,7 +121,7 @@ export function ProblemBlock({ alert, place, mailOn, checking, onCheck, onRemove
             {t('alert.change_watched')}
           </Link>
         )}
-        {block.tone === 'failed' && alert.last_error_code !== 'alert_column_missing' && place !== undefined && <TestConnection projectId={place.card.project_id} />}
+        {block.tone === 'failed' && alert.last_error_code !== 'alert_column_missing' && <TestConnection alert={alert} />}
         {block.tone === 'failed' && alert.last_error_code !== 'alert_column_missing' && (
           <Button disabled={!mailOn || checking} onClick={onCheck}>
             {t('alert.check_now')}
