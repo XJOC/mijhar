@@ -11,6 +11,8 @@ workspace = true
 # Tests against real MySQL and MariaDB servers; `just test-db` starts them and
 # sets MIJHAR_TEST_URL. Off by default, so `just check` needs no network.
 live-db = []
+# The same against a PostgreSQL server, started by the same script.
+live-postgres = []
 
 [dependencies]
 futures-util.workspace = true

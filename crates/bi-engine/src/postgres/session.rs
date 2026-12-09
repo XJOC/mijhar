@@ -107,4 +107,71 @@ mod tests {
         assert_eq!(error, EngineError::SourceNotConfigured);
         assert!(!error.to_string().contains("s3cret"));
     }
+
+    #[cfg(feature = "live-postgres")]
+    mod live {
+        use sqlx::pool::PoolConnection;
+        use sqlx::{Connection, Executor, Postgres, Row};
+
+        use super::*;
+
+        fn url() -> String {
+            std::env::var("MIJHAR_TEST_URL").expect("MIJHAR_TEST_URL")
+        }
+
+        async fn session_as(url: &str, timeout: Duration) -> PoolConnection<Postgres> {
+            let pool = pool(connect_options(url).unwrap(), 1, timeout, "shop");
+            pool.acquire().await.unwrap()
+        }
+
+        async fn one_string(conn: &mut PoolConnection<Postgres>, sql: &'static str) -> String {
+            conn.fetch_one(sql).await.unwrap().try_get(0).unwrap()
+        }
+
+        /// The writer role may INSERT, so only the session's own read-only
+        /// setting can stop it.
+        #[tokio::test]
+        async fn writes_fail_on_the_server_even_for_a_role_that_may_write() {
+            let writer = url().replace("reader:reader", "writer:writer");
+            let mut conn = session_as(&writer, Duration::from_secs(5)).await;
+            let error = conn
+                .execute("INSERT INTO shop.numbers (n) VALUES (5000)")
+                .await
+                .unwrap_err();
+            let code = error.as_database_error().and_then(|db| db.code());
+            // read_only_sql_transaction
+            assert_eq!(code.as_deref(), Some("25006"), "{error}");
+            assert_eq!(
+                one_string(&mut conn, "SHOW default_transaction_read_only").await,
+                "on"
+            );
+        }
+
+        #[tokio::test]
+        async fn the_search_path_is_the_project_schema_alone() {
+            let mut conn = session_as(&url(), Duration::from_secs(5)).await;
+            assert_eq!(one_string(&mut conn, "SHOW search_path").await, "\"shop\"");
+            // An unqualified name resolves in the schema, with no prefix.
+            let n: i64 = conn
+                .fetch_one("SELECT count(*) FROM numbers")
+                .await
+                .unwrap()
+                .try_get(0)
+                .unwrap();
+            assert_eq!(n, 1000);
+        }
+
+        #[tokio::test]
+        async fn the_server_stops_a_long_query() {
+            let mut conn = session_as(&url(), Duration::from_millis(500)).await;
+            let started = std::time::Instant::now();
+            let error = conn
+                .fetch_one("SELECT sum(a.n * b.n + c.n) FROM numbers a, numbers b, numbers c")
+                .await
+                .unwrap_err();
+            assert!(is_timeout(&error), "{error}");
+            assert!(started.elapsed() < Duration::from_secs(5));
+            conn.detach().close().await.ok();
+        }
+    }
 }
