@@ -698,6 +698,34 @@ Each filter of the dashboard editor's filter list carries a source for the value
 - **Phone:** the source control stacks its label over the tray, and the form and the preview stay in one column.
 - **Workbench:** the editor is the reference comp's three columns: a 300px filter list (260px at 1240px and below), the selected filter's form, and for a query a 420px preview column (340px). On phones the list is a row of 44px items and the rest stacks. The preview button and "حفظ الفلاتر" are never both primary: the preview leads before the first preview, after an edit of the SQL, and after a failure; otherwise save leads while there are unsaved changes. Not built: the sticky bottom bar on phones, and the status note in the header (it sits beside "إلغاء" under the workbench).
 
+### Auth card (first-run setup and sign-in)
+One centred card serves both pages, so a second visit looks like the first with fewer fields. No split screen, no illustration. The reference is `docs/design/setup-comp.html`.
+- **Card:** 400px wide (full width minus 12px margins on the phone), panel fill, 1px seam, 6px radius, 28px padding (20px on the phone). It sits centred on the ground; the "بواسطة مجهر" credit is 13px muted under it, always visible.
+- **Lockup:** the brand glyph and wordmark at the top (22px), then the page headline (22px, 600) and one muted 14px sentence.
+- **Fields:** 40px inputs on the ground fill, label above, hint or error below at 6px. Email and password inputs are LTR in both languages, the email in JetBrains Mono. The password field carries a 32px show/hide toggle at its physical right (the wrapper is LTR). The toggle has one constant `aria-label` ("إظهار كلمة المرور") and `aria-pressed` carries the state; the label never flips. A revealed password uses JetBrains Mono. Autocomplete is mandatory so password managers work: `username` on the email, `new-password` on setup and in the admin dialog, `current-password` on sign-in. Placeholders use `muted`. A field's hint and error live in its field group; validating on blur changes only that note, never remounts the input, so focus the user just moved is not dropped.
+- **One primary button** per card, full width, 40px. While sending it keeps its place, reads "<verb>…", and takes `aria-disabled` and `aria-busy` (never `disabled`, so it stays focusable).
+- **Divider and OIDC button:** when `/auth/methods` says `oidc`, a divider with "أو" and a secondary full-width button sit under the form. The password form is always shown.
+- **Errors speak once:** a single alert block above the button (coral icon, bold sentence, one plain follow-up line), `role="alert"`. Field errors (bad email, blank name, password length) sit under their field with the same icon and colour. A failed setup submit moves focus to the first invalid field in form order, the password field included.
+- **States:** a skeleton card while `/auth/methods` loads; "could not reach the server" with a retry button on failure; setup already done (also the server's 404) shows a card with a link to sign-in. `/auth/methods` is asked once per visit; `setup: true` sends the sign-in page to setup.
+
+### Auth rules
+**The Same-Answer Rule.** A wrong email, a disabled account, an account without a password, and a wrong password show one sentence and mark no single field, mirroring the server's identical 401.
+
+**The Lock-Only-the-Button Rule.** Too many attempts disables the primary button only. The fields and the OIDC button stay usable, because the lock is per email and the user may have mistyped it. The alert gives a mm:ss countdown from `Retry-After` in JetBrains Mono (the whole 15 minutes when the header is absent). The clock is `aria-hidden`; the whole minutes are written once for screen readers, so the live region never re-announces each second. Enter does nothing while locked. At zero the alert goes, the button re-enables, and the typed email stays. A `503 server_busy` relabels the button "أعد المحاولة".
+
+**The Password-Length Rule.** The hint "10 to 128 characters" and a mono `n/128` counter stay visible beside any length error. Length counts characters (code points), as the server does. No strength meter, no composition rules, no confirm field.
+
+**The Session-Consequence Rule.** Any action that ends sessions says so before the button: for another user "signed out of every device, signs in with the new password"; for the admin's own account "signed out of your other devices, this session stays". The row then shows a green check line with the same fact.
+
+**The Plural-Minutes Rule.** Minutes use the language's plural forms, not a hand-built switch: Arabic "دقيقة" (1), "دقيقتين" (2, written after "بعد"), "3 دقائق" to "10 دقائق", "11 دقيقة"; English "1 minute", "n minutes".
+
+### Set-password dialog (Users screen)
+- **Password column** between Status and Actions: a dot and a word ("معيّنة" with the up dot, "غير معيّنة" with the muted dot), never colour alone. The row action is "تعيين كلمة مرور" (or "تغيير كلمة المرور" when one exists), a secondary button in the wrapping row of "تعطيل"; the admin may set their own password.
+- **Dialog:** a native modal `<dialog>`, 440px on a `brightness(.5)` scrim, a real `<form>` (Enter saves). Title, the user's name and email (mono), the password field with quiet "توليد كلمة" (and "نسخ" once generated) in the label row, the length hint and counter, the session line, then "حفظ كلمة المرور" (primary) and "إلغاء". A generated password (20 characters in four hyphen-joined groups, from an unambiguous alphabet, via `crypto.getRandomValues`) is shown unmasked with "copy it now, it is not shown again".
+- **Focus:** the trap holds in every state. Tab from outside the dialog (focus dropped by a disabled control) goes to the first control, Shift+Tab to the last. Closing returns focus to the row button that opened it.
+- **While saving:** the input is read-only (not disabled) and focus rests on the Save button, which is `aria-disabled` and still focusable. Esc and "إلغاء" are ignored until the request ends, so a closed dialog can never report a success the user did not see. A failure shows an alert in the dialog and the button reads "إعادة المحاولة".
+- **Phone:** the dialog is a bottom sheet (10px top radius) with full-width 44px buttons, the primary at the bottom within thumb reach and "إلغاء" above it.
+
 ### Not built in v1
 The reference comp shows these, but v1 does not build them (owner, PROJECT_PLAN 2.9):
 - After v1: the ⌘K search trigger and the global "جديد" button in the top bar, and the segmented period control.
