@@ -4,8 +4,10 @@
 
 use axum::body::{Bytes, to_bytes};
 use axum::http::{HeaderMap, Method, StatusCode};
-use bi_store::models::Role;
+use bi_store::models::{Project, Role};
+use bi_store::repos::projects::{self, ConnectionInput, ProjectInput};
 use serde_json::{Value, json};
+use sqlx::SqlitePool;
 use tempfile::TempDir;
 use tower::ServiceExt;
 
@@ -101,10 +103,28 @@ async fn a_card_is_exported_cut_at_the_projects_rows_and_logged() {
     assert_eq!(std::fs::read_dir(&exports).unwrap().count(), 0);
 }
 
+/// The live project, stopping a query after half a second.
+async fn quick_project(pool: &SqlitePool) -> Project {
+    let project = fixtures::live_project(pool, 5000).await;
+    let input = ProjectInput {
+        name: project.name.clone(),
+        slug: project.slug.clone(),
+        kind: project.kind.clone(),
+        connection: ConnectionInput::EnvUrl("MIJHAR_TEST_URL".to_owned()),
+        db_name: project.db_name.clone(),
+        max_connections: project.max_connections,
+        max_rows: project.max_rows,
+        max_bytes: project.max_bytes,
+        query_timeout_ms: 500,
+        is_active: true,
+    };
+    projects::update(pool, project.id, &input).await.unwrap()
+}
+
 /// A dashboard of three cards on a project that stops a query after half
 /// a second: a short one, one that never ends, and one over the `types` table.
 async fn timed_board(state: &AppState) -> (i64, [i64; 3]) {
-    let project = fixtures::live_project_timed(&state.pool, 5000, 500).await;
+    let project = quick_project(&state.pool).await;
     let folder = fixtures::folder(&state.pool, project.id, "A", 0).await;
     let dashboard = fixtures::dashboard(&state.pool, folder.id, "مبيعات: الشهر").await;
     let pool = &state.pool;
