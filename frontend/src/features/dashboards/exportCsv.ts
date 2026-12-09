@@ -11,13 +11,17 @@ export interface ExportSummary {
   rowCount: number | null;
 }
 
-/** The file name from the widget title, with characters file systems refuse replaced by a dash. */
-export function csvFileName(title: string, widgetId: number): string {
+/** A file name from a title, with characters file systems refuse replaced by a dash; `fallback` stands in for an empty title. */
+export function exportFileName(title: string, fallback: string, extension: string): string {
   const safe = [...title]
     .map((char) => (char < ' ' || UNSAFE_FILE_CHARS.includes(char) ? '-' : char))
     .join('')
     .trim();
-  return `${safe === '' ? `widget-${String(widgetId)}` : safe}.csv`;
+  return `${safe === '' ? fallback : safe}.${extension}`;
+}
+
+export function csvFileName(title: string, widgetId: number): string {
+  return exportFileName(title, `widget-${String(widgetId)}`, 'csv');
 }
 
 export function readExportHeaders(headers: Headers): ExportSummary {
@@ -29,7 +33,8 @@ export function readExportHeaders(headers: Headers): ExportSummary {
   };
 }
 
-function saveBlob(blob: Blob, fileName: string): void {
+/** Hands the file to the browser as a download. */
+export function saveBlob(blob: Blob, fileName: string): void {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;

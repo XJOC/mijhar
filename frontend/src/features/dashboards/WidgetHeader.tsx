@@ -8,6 +8,7 @@ import { IconButton } from '../../components/Button';
 import { Icon } from '../../components/icons';
 import { t } from '../../i18n';
 import { CardMenu } from './CardMenu';
+import { DownloadMenu } from './DownloadMenu';
 import { cardTools, type CardTool } from './cardTools';
 import { formatRunTime } from './runTime';
 
@@ -16,6 +17,7 @@ interface WidgetHeaderProps {
   headingId: string;
   run: UseQueryResult<QueryResult>;
   onExport: () => void;
+  onExportPdf: () => void;
   exporting: boolean;
   /** Set for admins: the card editor's address. */
   editTo?: string | undefined;
@@ -65,31 +67,33 @@ interface ToolsProps {
 }
 
 function Tools({ tools, compact, inert }: ToolsProps) {
-  const floating = compact ? FLOATING : 'ms-auto';
+  // A running download keeps the tools on show, even on a card that hides them until hover.
+  const busy = tools.some((tool) => tool.id === 'download' && tool.disabled);
+  const floating = compact ? (busy ? FLOATING.replace('opacity-0', 'opacity-100') : FLOATING) : 'ms-auto';
   if (tools.length === 0) {
     return null;
   }
   return (
     <>
       <div role="group" aria-label={t('widget.actions')} inert={inert} className={`flex items-center gap-px ${floating} ${ROW_HIDDEN}`}>
-        {tools.map((tool) =>
-          tool.id === 'edit' ? (
+        {tools.map((tool) => {
+          if (tool.id === 'edit') {
             // Dimmed when inert, like the disabled buttons beside it; inert already stops the click.
-            <Link key={tool.id} to={tool.to} aria-label={tool.label} title={tool.label} className={`${LINK_ICON} ${inert ? 'opacity-60' : ''}`}>
-              <Icon name={tool.icon} size={15} />
-            </Link>
-          ) : (
-            <IconButton
-              key={tool.id}
-              size="card"
-              label={tool.label}
-              onClick={tool.onSelect}
-              disabled={tool.disabled || inert}
-            >
+            return (
+              <Link key={tool.id} to={tool.to} aria-label={tool.label} title={tool.label} className={`${LINK_ICON} ${inert ? 'opacity-60' : ''}`}>
+                <Icon name={tool.icon} size={15} />
+              </Link>
+            );
+          }
+          if (tool.id === 'download') {
+            return <DownloadMenu key={tool.id} tool={tool} />;
+          }
+          return (
+            <IconButton key={tool.id} size="card" label={tool.label} onClick={tool.onSelect} disabled={tool.disabled || inert}>
               <Icon name={tool.icon} size={15} className={tool.spinning ? 'animate-spin' : ''} />
             </IconButton>
-          ),
-        )}
+          );
+        })}
       </div>
       <div inert={inert} className={MENU_SHOWN}>
         <CardMenu tools={tools} />
@@ -155,13 +159,14 @@ export function CardHeader({ title, headingId, truncated, compact, stamp, tools,
 }
 
 /** The board's header for a card that runs on its own. */
-export function WidgetHeader({ title, headingId, run, onExport, exporting, editTo, compact, projectName, period = null }: WidgetHeaderProps) {
+export function WidgetHeader({ title, headingId, run, onExport, onExportPdf, exporting, editTo, compact, projectName, period = null }: WidgetHeaderProps) {
   const tools = cardTools({
     editTo,
     onRefresh: () => void run.refetch(),
     refreshing: run.isRefetching,
     fetching: run.isFetching,
     onExport,
+    onExportPdf,
     exporting,
     forbidden: run.isError && isForbidden(run.error),
   });

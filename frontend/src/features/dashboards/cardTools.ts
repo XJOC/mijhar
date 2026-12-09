@@ -16,14 +16,32 @@ export interface LinkTool extends ToolFace {
 
 /** Acts on the card where it stands. */
 export interface ActionTool extends ToolFace {
-  id: 'refresh' | 'csv';
+  id: 'refresh';
   onSelect: () => void;
   disabled: boolean;
   /** The icon turns while the result reloads. */
   spinning: boolean;
 }
 
-export type CardTool = LinkTool | ActionTool;
+/** One file format the card can be downloaded as. */
+export interface FormatChoice {
+  id: 'csv' | 'pdf';
+  /** The format's own name, set in Latin, and its extension (docs/design/share.md, "Card tools"). */
+  name: string;
+  extension: string;
+  /** The phone menu's row: "تنزيل CSV". */
+  label: string;
+  onSelect: () => void;
+}
+
+/** One button that opens the formats; a third format is one more entry in `formats`. */
+export interface DownloadTool extends ToolFace {
+  id: 'download';
+  disabled: boolean;
+  formats: FormatChoice[];
+}
+
+export type CardTool = LinkTool | ActionTool | DownloadTool;
 
 /** What the card knows about its result and export, as plain values. */
 export interface CardToolState {
@@ -32,7 +50,10 @@ export interface CardToolState {
   onRefresh: () => void;
   refreshing: boolean;
   fetching: boolean;
+  /** Downloads the CSV. */
   onExport: () => void;
+  /** Downloads the PDF; absent where the tools only draw (the editor's preview). */
+  onExportPdf?: (() => void) | undefined;
   exporting: boolean;
   /** The run was refused for this user (403): refresh and CSV would be refused too. */
   forbidden: boolean;
@@ -45,7 +66,7 @@ export function cardEditorPath(widget: Pick<Widget, 'id' | 'dashboard_id'>): str
 
 /**
  * The card's actions in the one order both the header and the menu use
- * (DESIGN.md, Header): edit card for admins, then refresh, then CSV.
+ * (DESIGN.md, Header): edit card for admins, then refresh, then the download menu.
  */
 export function cardTools(state: CardToolState): CardTool[] {
   const tools: CardTool[] = [];
@@ -65,12 +86,14 @@ export function cardTools(state: CardToolState): CardTool[] {
       spinning: state.refreshing,
     },
     {
-      id: 'csv',
-      label: state.exporting ? t('widget.exporting') : t('widget.export_csv'),
+      id: 'download',
+      label: state.exporting ? t('widget.exporting') : t('download.menu'),
       icon: 'download',
-      onSelect: state.onExport,
       disabled: state.exporting,
-      spinning: false,
+      formats: [
+        { id: 'csv', name: 'CSV', extension: '.csv', label: t('widget.download_csv'), onSelect: state.onExport },
+        { id: 'pdf', name: 'PDF', extension: '.pdf', label: t('widget.download_pdf'), onSelect: state.onExportPdf ?? (() => undefined) },
+      ],
     },
   );
   return tools;

@@ -14,8 +14,7 @@ const LABEL_SMALL_PX = 12;
 // the theme changes, not on every render.
 const looks = new Map<Theme, ChartLook>();
 
-function readChartLook(mode: Theme): ChartLook {
-  const style = getComputedStyle(document.documentElement);
+function readChartLook(mode: Theme, style: CSSStyleDeclaration): ChartLook {
   const read = (name: string) => style.getPropertyValue(name).trim();
   return {
     mode,
@@ -35,6 +34,28 @@ function readChartLook(mode: Theme): ChartLook {
   };
 }
 
+/**
+ * Reads token values as the light theme gives them, whatever theme the page
+ * is in: a PDF is printed, so it is always light (docs/design/share.md, "The
+ * PDF page"). The probe sits in the document only while `read` runs.
+ */
+export function readInLight<T>(read: (style: CSSStyleDeclaration) => T): T {
+  const probe = document.createElement('div');
+  probe.dataset.theme = 'light';
+  probe.hidden = true;
+  document.body.append(probe);
+  try {
+    return read(getComputedStyle(probe));
+  } finally {
+    probe.remove();
+  }
+}
+
+/** The chart colors and the page direction in the light theme. */
+export function readLightLook(): ChartLook {
+  return readInLight((style) => readChartLook('light', style));
+}
+
 /** The chart colors from tokens.css and the page direction, as the canvas cannot use CSS itself. */
 export function useChartLook(): ChartLook {
   const mode = useTheme();
@@ -42,7 +63,7 @@ export function useChartLook(): ChartLook {
   if (cached !== undefined) {
     return cached;
   }
-  const look = readChartLook(mode);
+  const look = readChartLook(mode, getComputedStyle(document.documentElement));
   looks.set(mode, look);
   return look;
 }
