@@ -1,25 +1,16 @@
 import { useState } from 'react';
 
-import { apiSend } from '../../api/client';
-import type { Dashboard, DashboardUpdate, DashboardView } from '../../api/types';
+import type { DashboardView } from '../../api/types';
 import type { MessageKey } from '../../i18n';
-import { useAdminMutation } from '../admin/adminQueries';
-import { dashboardQueryKey } from '../dashboards/useDashboard';
-import { WORKSPACE_TREE_KEY, useWorkspaceTree } from '../workspace/useWorkspaceTree';
+import { useWorkspaceTree } from '../workspace/useWorkspaceTree';
 import { EMPTY_FILTER, toDrafts, toFiltersUpdate, validateFilterNames, validateRange, validateValuesSource, type FilterDraft } from './filterInput';
 import { usePreview } from './usePreview';
+import { useSaveDashboard } from './useSaveDashboard';
 
 /** A new values query starts on the project the dashboard belongs to. */
 function useDashboardProject(dashboard: DashboardView): number | null {
   const tree = useWorkspaceTree();
   return tree.data?.projects.find((project) => project.folders.some((folder) => folder.id === dashboard.folder_id))?.id ?? null;
-}
-
-function useSaveDashboard(id: number) {
-  return useAdminMutation(
-    (body: DashboardUpdate) => apiSend<Dashboard>('PUT', `/admin/dashboards/${String(id)}`, body),
-    [dashboardQueryKey(id), WORKSPACE_TREE_KEY],
-  );
 }
 
 /** The filter list's drafts, which one is open, and what saving, cancelling and previewing do to them. */

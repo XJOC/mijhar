@@ -7,6 +7,7 @@ import { Skeleton } from '../../components/Skeleton';
 import { t } from '../../i18n';
 import { AdminPage } from '../admin/AdminPage';
 import { useDashboard } from '../dashboards/useDashboard';
+import { DescriptionSection } from './DescriptionSection';
 import { FiltersSection } from './FiltersSection';
 import { WidgetsSection } from './WidgetsSection';
 
@@ -24,6 +25,7 @@ export function DashboardEditorPage() {
 function DashboardEditor({ dashboard }: { dashboard: DashboardView }) {
   return (
     <AdminPage title={dashboard.title}>
+      <DescriptionSection dashboard={dashboard} />
       <nav className="flex flex-wrap items-center gap-4 text-control">
         <ShowColumnButton />
         <Link to="/dashboards" className="text-accent-text">
