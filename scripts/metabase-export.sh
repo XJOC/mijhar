@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Saves Metabase cards, dashboards, collections, the connection fields of its
-# databases (never a password), and the fields and tables they name, to
-# target/metabase-export/ for the risk report
+# Saves Metabase cards, dashboards, collections, alerts, dashboard
+# subscriptions, the connection fields of its databases (never a password),
+# and the fields and tables they name, to target/metabase-export/ for the risk report
 # (`cargo run -p bi-engine --example metabase_risk`) and the import
 # (`cargo run -p metabase-import`), which names folders after the collections. Steps for the owner: docs/deploy/metabase.md.
 #
@@ -44,6 +44,14 @@ request() {
         curl --silent --show-error --fail --header @- "${METABASE_URL%/}/api/$1"
 }
 
+# Prints the HTTP status of one API path and discards the body, to tell a
+# route this Metabase lacks (404) from a request that failed.
+status() {
+    printf '%s: %s\n' "$auth_header" "$auth_secret" |
+        curl --silent --show-error --header @- --output /dev/null \
+            --write-out '%{http_code}' "${METABASE_URL%/}/api/$1"
+}
+
 # Writes the filtered response of one API path to a file. The filtered body
 # waits in memory until jq succeeds, so a failed request or an unexpected
 # shape stops the script without leaving a half-written file.
@@ -81,6 +89,26 @@ save dashboard dashboards "$out/dashboards.json"
 save collection collections "$out/collections.json"
 save database databases "$out/databases.json"
 
+# Metabase 0.65 keeps card alerts under /api/notification, and its older
+# /api/alert no longer says which card an alert watches. Older versions have
+# only /api/alert, or both with the alerts still in it, so it is read when the
+# newer route is missing or holds no card alert. Dashboard subscriptions are
+# under /api/pulse in every version.
+alerts_from=
+if [[ "$(status notification)" != 404 ]]; then
+    save notification notification-alerts "$out/alerts.json"
+    [[ "$(jq length "$out/alerts.json")" == 0 ]] || alerts_from=/api/notification
+fi
+if [[ -z "$alerts_from" && "$(status alert)" != 404 ]]; then
+    save alert legacy-alerts "$out/alerts.json"
+    alerts_from=/api/alert
+fi
+if [[ -z "$alerts_from" && ! -f "$out/alerts.json" ]]; then
+    echo "this Metabase answers neither /api/notification nor /api/alert" >&2
+    exit 1
+fi
+save pulse subscriptions "$out/subscriptions.json"
+
 count=0
 for id in $(jq -r '.[].id' "$out/dashboards.json"); do
     save "dashboard/$id" dashboard "$out/dashboards/$id.json"
@@ -110,3 +138,4 @@ printf '%s\n' "$fields" "$targets" "$table_fields" |
 fetch tables table "$table_ids"
 
 echo "saved $(jq length "$out/cards.json") cards, $count dashboards, $(jq length "$out/collections.json") collections, $(jq length "$out/fields.json") fields and $(jq length "$out/tables.json") tables, plus $(jq length "$out/databases.json") databases, to $out"
+echo "saved $(jq length "$out/alerts.json") alerts (from ${alerts_from:-/api/notification}) and $(jq length "$out/subscriptions.json") dashboard subscriptions"

@@ -1,0 +1,154 @@
+[
+ {
+  "id": 1,
+  "name": "Orders today",
+  "display": "progress",
+  "database_id": 2,
+  "collection_id": null,
+  "visualization_settings": {
+   "progress.goal": 50
+  },
+  "dataset_query": {
+   "lib/type": "mbql/query",
+   "database": 2,
+   "stages": [
+    {
+     "lib/type": "mbql.stage/native",
+     "native": "SELECT 1 AS n"
+    }
+   ]
+  }
+ },
+ {
+  "id": 2,
+  "name": "Revenue by day",
+  "display": "line",
+  "database_id": 2,
+  "collection_id": null,
+  "visualization_settings": {
+   "graph.dimensions": [
+    "day"
+   ],
+   "graph.metrics": [
+    "total"
+   ],
+   "graph.goal_value": 1000
+  },
+  "dataset_query": {
+   "lib/type": "mbql/query",
+   "database": 2,
+   "stages": [
+    {
+     "lib/type": "mbql.stage/native",
+     "native": "SELECT day, total FROM sales"
+    }
+   ]
+  }
+ },
+ {
+  "id": 3,
+  "name": "Late orders",
+  "display": "table",
+  "database_id": 2,
+  "collection_id": null,
+  "visualization_settings": {},
+  "dataset_query": {
+   "lib/type": "mbql/query",
+   "database": 2,
+   "stages": [
+    {
+     "lib/type": "mbql.stage/native",
+     "native": "SELECT id FROM orders [[WHERE created_at >= {{since}}]]",
+     "template-tags": {
+      "since": {
+       "type": "date",
+       "name": "since",
+       "display-name": "Since"
+      }
+     }
+    }
+   ]
+  }
+ },
+ {
+  "id": 4,
+  "name": "Orders by city",
+  "display": "bar",
+  "database_id": 2,
+  "collection_id": null,
+  "visualization_settings": {
+   "graph.dimensions": [
+    "city"
+   ],
+   "graph.metrics": [
+    "n"
+   ]
+  },
+  "dataset_query": {
+   "lib/type": "mbql/query",
+   "database": 2,
+   "stages": [
+    {
+     "lib/type": "mbql.stage/native",
+     "native": "SELECT city, COUNT(*) AS n FROM orders WHERE city = {{city}} GROUP BY city",
+     "template-tags": {
+      "city": {
+       "type": "text",
+       "name": "city",
+       "display-name": "City"
+      }
+     }
+    }
+   ]
+  }
+ },
+ {
+  "id": 5,
+  "name": "Lonely",
+  "display": "table",
+  "database_id": 2,
+  "collection_id": null,
+  "visualization_settings": {},
+  "dataset_query": {
+   "lib/type": "mbql/query",
+   "database": 2,
+   "stages": [
+    {
+     "lib/type": "mbql.stage/native",
+     "native": "SELECT 5"
+    }
+   ]
+  }
+ },
+ {
+  "id": 6,
+  "name": "Orders in period",
+  "display": "table",
+  "database_id": 2,
+  "collection_id": null,
+  "visualization_settings": {},
+  "dataset_query": {
+   "lib/type": "mbql/query",
+   "database": 2,
+   "stages": [
+    {
+     "lib/type": "mbql.stage/native",
+     "native": "SELECT id FROM orders WHERE {{created}}",
+     "template-tags": {
+      "created": {
+       "type": "dimension",
+       "name": "created",
+       "display-name": "Created",
+       "widget-type": "date/range",
+       "dimension": [
+        "field",
+        {},
+        31
+       ]
+      }
+     }
+    }
+   ]
+  }
+ }
+]

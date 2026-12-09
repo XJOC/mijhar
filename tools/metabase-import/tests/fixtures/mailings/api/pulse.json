@@ -1,0 +1,245 @@
+[
+ {
+  "id": 21,
+  "name": "Weekly sales",
+  "dashboard_id": 1,
+  "archived": false,
+  "skip_if_empty": false,
+  "creator": {
+   "id": 1,
+   "email": "creator@example.com",
+   "first_name": "Made",
+   "last_name": "Up",
+   "common_name": "Made Up",
+   "is_superuser": true
+  },
+  "parameters": [
+   {
+    "id": "p-city",
+    "name": "Filter",
+    "slug": "f",
+    "type": "string/=",
+    "value": [
+     "Riyadh"
+    ]
+   },
+   {
+    "id": "p-period",
+    "name": "Filter",
+    "slug": "f",
+    "type": "string/=",
+    "value": "past7days"
+   }
+  ],
+  "cards": [
+   {
+    "id": 1,
+    "name": "Card"
+   }
+  ],
+  "channels": [
+   {
+    "id": 1,
+    "channel_type": "email",
+    "enabled": true,
+    "schedule_type": "weekly",
+    "schedule_hour": 7,
+    "schedule_day": "sun",
+    "schedule_frame": null,
+    "recipients": [
+     {
+      "email": "viewer@example.com"
+     },
+     {
+      "email": "outsider@example.net"
+     }
+    ],
+    "details": {
+     "emails": [
+      "outsider@example.net"
+     ]
+    }
+   },
+   {
+    "id": 1,
+    "channel_type": "slack",
+    "enabled": true,
+    "schedule_type": "weekly",
+    "schedule_hour": 7,
+    "schedule_day": "sun",
+    "schedule_frame": null,
+    "recipients": [],
+    "details": {
+     "channel": "#secret-slack-room"
+    }
+   }
+  ]
+ },
+ {
+  "id": 22,
+  "name": "First Monday",
+  "dashboard_id": 1,
+  "archived": false,
+  "skip_if_empty": false,
+  "creator": {
+   "id": 1,
+   "email": "creator@example.com",
+   "first_name": "Made",
+   "last_name": "Up",
+   "common_name": "Made Up",
+   "is_superuser": true
+  },
+  "parameters": [],
+  "cards": [
+   {
+    "id": 1,
+    "name": "Card"
+   }
+  ],
+  "channels": [
+   {
+    "id": 1,
+    "channel_type": "email",
+    "enabled": true,
+    "schedule_type": "monthly",
+    "schedule_hour": 6,
+    "schedule_day": "mon",
+    "schedule_frame": "first",
+    "recipients": [
+     {
+      "email": "viewer@example.com"
+     }
+    ],
+    "details": {}
+   },
+   {
+    "id": 1,
+    "channel_type": "slack",
+    "enabled": false,
+    "schedule_type": "daily",
+    "schedule_hour": 6,
+    "schedule_day": null,
+    "schedule_frame": null,
+    "recipients": [],
+    "details": {}
+   }
+  ]
+ },
+ {
+  "id": 23,
+  "name": "Gone board",
+  "dashboard_id": 99,
+  "archived": false,
+  "skip_if_empty": false,
+  "creator": {
+   "id": 1,
+   "email": "creator@example.com",
+   "first_name": "Made",
+   "last_name": "Up",
+   "common_name": "Made Up",
+   "is_superuser": true
+  },
+  "parameters": [],
+  "cards": [
+   {
+    "id": 1,
+    "name": "Card"
+   }
+  ],
+  "channels": [
+   {
+    "id": 1,
+    "channel_type": "email",
+    "enabled": true,
+    "schedule_type": "daily",
+    "schedule_hour": 6,
+    "schedule_day": null,
+    "schedule_frame": null,
+    "recipients": [
+     {
+      "email": "viewer@example.com"
+     }
+    ],
+    "details": {}
+   }
+  ]
+ },
+ {
+  "id": 24,
+  "name": "Old pulse",
+  "dashboard_id": null,
+  "archived": false,
+  "skip_if_empty": false,
+  "creator": {
+   "id": 1,
+   "email": "creator@example.com",
+   "first_name": "Made",
+   "last_name": "Up",
+   "common_name": "Made Up",
+   "is_superuser": true
+  },
+  "parameters": [],
+  "cards": [
+   {
+    "id": 1,
+    "name": "Card"
+   }
+  ],
+  "channels": [
+   {
+    "id": 1,
+    "channel_type": "email",
+    "enabled": true,
+    "schedule_type": "daily",
+    "schedule_hour": 6,
+    "schedule_day": null,
+    "schedule_frame": null,
+    "recipients": [
+     {
+      "email": "viewer@example.com"
+     }
+    ],
+    "details": {}
+   }
+  ]
+ },
+ {
+  "id": 25,
+  "name": "Archived",
+  "dashboard_id": 1,
+  "archived": true,
+  "skip_if_empty": false,
+  "creator": {
+   "id": 1,
+   "email": "creator@example.com",
+   "first_name": "Made",
+   "last_name": "Up",
+   "common_name": "Made Up",
+   "is_superuser": true
+  },
+  "parameters": [],
+  "cards": [
+   {
+    "id": 1,
+    "name": "Card"
+   }
+  ],
+  "channels": [
+   {
+    "id": 1,
+    "channel_type": "email",
+    "enabled": true,
+    "schedule_type": "daily",
+    "schedule_hour": 6,
+    "schedule_day": null,
+    "schedule_frame": null,
+    "recipients": [
+     {
+      "email": "viewer@example.com"
+     }
+    ],
+    "details": {}
+   }
+  ]
+ }
+]

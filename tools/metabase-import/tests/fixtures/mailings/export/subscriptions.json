@@ -1,0 +1,119 @@
+[
+ {
+  "id": 21,
+  "name": "Weekly sales",
+  "dashboard_id": 1,
+  "parameters": [
+   {
+    "id": "p-city",
+    "value": [
+     "Riyadh"
+    ]
+   },
+   {
+    "id": "p-period",
+    "value": "past7days"
+   }
+  ],
+  "channels": [
+   {
+    "type": "email",
+    "recipients": [
+     "outsider@example.net",
+     "viewer@example.com"
+    ],
+    "unresolved": 0,
+    "schedules": [
+     {
+      "every": "weekly",
+      "hour": 7,
+      "day": "sun",
+      "frame": null
+     }
+    ]
+   },
+   {
+    "type": "slack",
+    "recipients": [],
+    "unresolved": 0,
+    "schedules": [
+     {
+      "every": "weekly",
+      "hour": 7,
+      "day": "sun",
+      "frame": null
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": 22,
+  "name": "First Monday",
+  "dashboard_id": 1,
+  "parameters": [],
+  "channels": [
+   {
+    "type": "email",
+    "recipients": [
+     "viewer@example.com"
+    ],
+    "unresolved": 0,
+    "schedules": [
+     {
+      "every": "monthly",
+      "hour": 6,
+      "day": "mon",
+      "frame": "first"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": 23,
+  "name": "Gone board",
+  "dashboard_id": 99,
+  "parameters": [],
+  "channels": [
+   {
+    "type": "email",
+    "recipients": [
+     "viewer@example.com"
+    ],
+    "unresolved": 0,
+    "schedules": [
+     {
+      "every": "daily",
+      "hour": 6,
+      "day": null,
+      "frame": null
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": 24,
+  "name": "Old pulse",
+  "dashboard_id": null,
+  "parameters": [],
+  "channels": [
+   {
+    "type": "email",
+    "recipients": [
+     "viewer@example.com"
+    ],
+    "unresolved": 0,
+    "schedules": [
+     {
+      "every": "daily",
+      "hour": 6,
+      "day": null,
+      "frame": null
+     }
+    ]
+   }
+  ]
+ }
+]
