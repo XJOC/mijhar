@@ -80,3 +80,15 @@ test('today is counted in the server\'s offset, not the browser\'s', () => {
   expect(todayIn('+00:00', new Date('2026-12-08T22:30:00Z'))).toBe('2026-12-08');
   expect(todayIn('-05:00', new Date('2026-12-09T03:00:00Z'))).toBe('2026-12-08');
 });
+
+test('the end of an earlier month is read, written back and said, so "last month" has its end date', () => {
+  expect(parseDateValue(['@month_end:1'])).toEqual({ kind: 'monthEnds', n: 1 });
+  expect(dateValue({ kind: 'monthEnds', n: 3 })).toEqual(['@month_end:3']);
+  // The server takes 1 to 24 months back: the current month has not ended.
+  expect(parseDateValue(['@month_end:0'])).toEqual({ kind: 'fixed', date: '@month_end:0' });
+  expect(parseDateValue(['@month_end:25'])).toEqual({ kind: 'fixed', date: '@month_end:25' });
+  expect(presetOf({ kind: 'monthEnds', n: 1 })).toBe('monthEnd1');
+  expect(choiceOfPreset('monthEnd1', { kind: 'none' })).toEqual({ kind: 'monthEnds', n: 1 });
+  expect(describeChoice({ kind: 'monthEnds', n: 1 })).toBe('آخر يوم في الشهر الماضي');
+  expect(describeChoice({ kind: 'monthEnds', n: 3 })).toBe('آخر يوم في الشهر قبل 3 أشهر');
+});
