@@ -1,0 +1,375 @@
+[
+  {
+    "name": "contract example",
+    "filters": [{"name": "city", "kind": "text"}],
+    "def": {"version": 1, "table": "orders", "joins": [{"table": "customers", "kind": "left", "from": "orders", "column": "customer_id", "ref_column": "id"}], "computed": [{"name": "net", "expr": "`orders`.`total` - `orders`.`discount`", "type": "number"}], "conditions": [{"column": {"table": "orders", "name": "status"}, "op": "is", "values": ["completed"]}, {"column": {"table": "orders", "name": "created_at"}, "op": "last", "unit": "month", "count": 12, "current": true}, {"column": {"table": "customers", "name": "city"}, "op": "filter", "filter": "city"}], "measures": [{"fn": "sum", "column": {"computed": "net"}, "as": "revenue"}, {"fn": "count", "as": "orders_count"}], "breakdowns": [{"column": {"table": "orders", "name": "created_at"}, "bucket": "month", "as": "month"}], "columns": [], "sort": [{"by": {"result": "month"}, "dir": "asc"}], "limit": null},
+    "sql": "SELECT CAST(DATE_FORMAT(`orders`.`created_at`, '%Y-%m-01') AS DATE) AS `month`,\n       SUM(`orders`.`total` - `orders`.`discount`) AS `revenue`,\n       COUNT(*) AS `orders_count`\nFROM `orders`\nLEFT JOIN `customers` ON `customers`.`id` = `orders`.`customer_id`\nWHERE `orders`.`status` = 'completed'\n  AND `orders`.`created_at` >= CAST(DATE_FORMAT(CURDATE(), '%Y-%m-01') AS DATE) - INTERVAL 11 MONTH\n  AND `orders`.`created_at` < CAST(DATE_FORMAT(CURDATE(), '%Y-%m-01') AS DATE) + INTERVAL 1 MONTH\n  [[AND `customers`.`city` IN ({{city}})]]\nGROUP BY CAST(DATE_FORMAT(`orders`.`created_at`, '%Y-%m-01') AS DATE)\nORDER BY `month` ASC"
+  },
+  {
+    "name": "a table alone",
+    "def": {"version": 1, "table": "orders", "joins": [], "computed": [], "conditions": [], "measures": [], "breakdowns": [], "columns": [], "sort": [], "limit": null},
+    "sql": "SELECT `orders`.*\nFROM `orders`"
+  },
+  {
+    "name": "a table with an Arabic name",
+    "def": {"version": 1, "table": "طلبات", "joins": [], "computed": [], "conditions": [], "measures": [], "breakdowns": [], "columns": [], "sort": [], "limit": null},
+    "sql": "SELECT `طلبات`.*\nFROM `طلبات`"
+  },
+  {
+    "name": "a name with a space",
+    "def": {"version": 1, "table": "order items", "joins": [], "computed": [], "conditions": [], "measures": [], "breakdowns": [], "columns": [], "sort": [], "limit": null},
+    "sql": "SELECT `order items`.*\nFROM `order items`"
+  },
+  {
+    "name": "is, one value",
+    "def": {"version": 1, "table": "orders", "joins": [], "computed": [], "conditions": [{"column": {"table": "orders", "name": "status"}, "op": "is", "values": ["completed"]}], "measures": [], "breakdowns": [], "columns": [], "sort": [], "limit": null},
+    "sql": "SELECT `orders`.*\nFROM `orders`\nWHERE `orders`.`status` = 'completed'"
+  },
+  {
+    "name": "is, several values",
+    "def": {"version": 1, "table": "orders", "joins": [], "computed": [], "conditions": [{"column": {"table": "orders", "name": "status"}, "op": "is", "values": ["a", "b", "c"]}], "measures": [], "breakdowns": [], "columns": [], "sort": [], "limit": null},
+    "sql": "SELECT `orders`.*\nFROM `orders`\nWHERE `orders`.`status` IN ('a', 'b', 'c')"
+  },
+  {
+    "name": "is doubles a quote",
+    "def": {"version": 1, "table": "orders", "joins": [], "computed": [], "conditions": [{"column": {"table": "orders", "name": "status"}, "op": "is", "values": ["it's"]}], "measures": [], "breakdowns": [], "columns": [], "sort": [], "limit": null},
+    "sql": "SELECT `orders`.*\nFROM `orders`\nWHERE `orders`.`status` = 'it''s'"
+  },
+  {
+    "name": "is keeps Arabic and a percent sign",
+    "def": {"version": 1, "table": "orders", "joins": [], "computed": [], "conditions": [{"column": {"table": "orders", "name": "status"}, "op": "is", "values": ["مكتمل 50%"]}], "measures": [], "breakdowns": [], "columns": [], "sort": [], "limit": null},
+    "sql": "SELECT `orders`.*\nFROM `orders`\nWHERE `orders`.`status` = 'مكتمل 50%'"
+  },
+  {
+    "name": "is_not, one value",
+    "def": {"version": 1, "table": "orders", "joins": [], "computed": [], "conditions": [{"column": {"table": "orders", "name": "status"}, "op": "is_not", "values": ["void"]}], "measures": [], "breakdowns": [], "columns": [], "sort": [], "limit": null},
+    "sql": "SELECT `orders`.*\nFROM `orders`\nWHERE (`orders`.`status` <> 'void' OR `orders`.`status` IS NULL)"
+  },
+  {
+    "name": "is_not, several values",
+    "def": {"version": 1, "table": "orders", "joins": [], "computed": [], "conditions": [{"column": {"table": "orders", "name": "status"}, "op": "is_not", "values": ["a", "b"]}], "measures": [], "breakdowns": [], "columns": [], "sort": [], "limit": null},
+    "sql": "SELECT `orders`.*\nFROM `orders`\nWHERE (`orders`.`status` NOT IN ('a', 'b') OR `orders`.`status` IS NULL)"
+  },
+  {
+    "name": "contains",
+    "def": {"version": 1, "table": "orders", "joins": [], "computed": [], "conditions": [{"column": {"table": "orders", "name": "status"}, "op": "contains", "values": ["pen"]}], "measures": [], "breakdowns": [], "columns": [], "sort": [], "limit": null},
+    "sql": "SELECT `orders`.*\nFROM `orders`\nWHERE `orders`.`status` LIKE '%pen%'"
+  },
+  {
+    "name": "starts_with",
+    "def": {"version": 1, "table": "orders", "joins": [], "computed": [], "conditions": [{"column": {"table": "orders", "name": "status"}, "op": "starts_with", "values": ["pen"]}], "measures": [], "breakdowns": [], "columns": [], "sort": [], "limit": null},
+    "sql": "SELECT `orders`.*\nFROM `orders`\nWHERE `orders`.`status` LIKE 'pen%'"
+  },
+  {
+    "name": "contains doubles a quote",
+    "def": {"version": 1, "table": "orders", "joins": [], "computed": [], "conditions": [{"column": {"table": "orders", "name": "status"}, "op": "contains", "values": ["o'k"]}], "measures": [], "breakdowns": [], "columns": [], "sort": [], "limit": null},
+    "sql": "SELECT `orders`.*\nFROM `orders`\nWHERE `orders`.`status` LIKE '%o''k%'"
+  },
+  {
+    "name": "empty",
+    "def": {"version": 1, "table": "orders", "joins": [], "computed": [], "conditions": [{"column": {"table": "orders", "name": "status"}, "op": "empty"}], "measures": [], "breakdowns": [], "columns": [], "sort": [], "limit": null},
+    "sql": "SELECT `orders`.*\nFROM `orders`\nWHERE (`orders`.`status` IS NULL OR `orders`.`status` = '')"
+  },
+  {
+    "name": "not_empty",
+    "def": {"version": 1, "table": "orders", "joins": [], "computed": [], "conditions": [{"column": {"table": "orders", "name": "status"}, "op": "not_empty"}], "measures": [], "breakdowns": [], "columns": [], "sort": [], "limit": null},
+    "sql": "SELECT `orders`.*\nFROM `orders`\nWHERE (`orders`.`status` IS NOT NULL AND `orders`.`status` <> '')"
+  },
+  {
+    "name": "null",
+    "def": {"version": 1, "table": "orders", "joins": [], "computed": [], "conditions": [{"column": {"table": "orders", "name": "status"}, "op": "null"}], "measures": [], "breakdowns": [], "columns": [], "sort": [], "limit": null},
+    "sql": "SELECT `orders`.*\nFROM `orders`\nWHERE `orders`.`status` IS NULL"
+  },
+  {
+    "name": "not_null",
+    "def": {"version": 1, "table": "orders", "joins": [], "computed": [], "conditions": [{"column": {"table": "orders", "name": "status"}, "op": "not_null"}], "measures": [], "breakdowns": [], "columns": [], "sort": [], "limit": null},
+    "sql": "SELECT `orders`.*\nFROM `orders`\nWHERE `orders`.`status` IS NOT NULL"
+  },
+  {
+    "name": "eq, one value",
+    "def": {"version": 1, "table": "orders", "joins": [], "computed": [], "conditions": [{"column": {"table": "orders", "name": "total"}, "op": "eq", "values": ["5"]}], "measures": [], "breakdowns": [], "columns": [], "sort": [], "limit": null},
+    "sql": "SELECT `orders`.*\nFROM `orders`\nWHERE `orders`.`total` = 5"
+  },
+  {
+    "name": "eq, several values",
+    "def": {"version": 1, "table": "orders", "joins": [], "computed": [], "conditions": [{"column": {"table": "orders", "name": "total"}, "op": "eq", "values": ["1", "2.5", "-3"]}], "measures": [], "breakdowns": [], "columns": [], "sort": [], "limit": null},
+    "sql": "SELECT `orders`.*\nFROM `orders`\nWHERE `orders`.`total` IN (1, 2.5, -3)"
+  },
+  {
+    "name": "ne, one value",
+    "def": {"version": 1, "table": "orders", "joins": [], "computed": [], "conditions": [{"column": {"table": "orders", "name": "total"}, "op": "ne", "values": ["5"]}], "measures": [], "breakdowns": [], "columns": [], "sort": [], "limit": null},
+    "sql": "SELECT `orders`.*\nFROM `orders`\nWHERE (`orders`.`total` <> 5 OR `orders`.`total` IS NULL)"
+  },
+  {
+    "name": "ne, several values",
+    "def": {"version": 1, "table": "orders", "joins": [], "computed": [], "conditions": [{"column": {"table": "orders", "name": "total"}, "op": "ne", "values": ["1", "2"]}], "measures": [], "breakdowns": [], "columns": [], "sort": [], "limit": null},
+    "sql": "SELECT `orders`.*\nFROM `orders`\nWHERE (`orders`.`total` NOT IN (1, 2) OR `orders`.`total` IS NULL)"
+  },
+  {
+    "name": "gt",
+    "def": {"version": 1, "table": "orders", "joins": [], "computed": [], "conditions": [{"column": {"table": "orders", "name": "total"}, "op": "gt", "values": ["10"]}], "measures": [], "breakdowns": [], "columns": [], "sort": [], "limit": null},
+    "sql": "SELECT `orders`.*\nFROM `orders`\nWHERE `orders`.`total` > 10"
+  },
+  {
+    "name": "gte",
+    "def": {"version": 1, "table": "orders", "joins": [], "computed": [], "conditions": [{"column": {"table": "orders", "name": "total"}, "op": "gte", "values": ["10.50"]}], "measures": [], "breakdowns": [], "columns": [], "sort": [], "limit": null},
+    "sql": "SELECT `orders`.*\nFROM `orders`\nWHERE `orders`.`total` >= 10.50"
+  },
+  {
+    "name": "lt",
+    "def": {"version": 1, "table": "orders", "joins": [], "computed": [], "conditions": [{"column": {"table": "orders", "name": "total"}, "op": "lt", "values": ["-1"]}], "measures": [], "breakdowns": [], "columns": [], "sort": [], "limit": null},
+    "sql": "SELECT `orders`.*\nFROM `orders`\nWHERE `orders`.`total` < -1"
+  },
+  {
+    "name": "lte",
+    "def": {"version": 1, "table": "orders", "joins": [], "computed": [], "conditions": [{"column": {"table": "orders", "name": "total"}, "op": "lte", "values": ["0"]}], "measures": [], "breakdowns": [], "columns": [], "sort": [], "limit": null},
+    "sql": "SELECT `orders`.*\nFROM `orders`\nWHERE `orders`.`total` <= 0"
+  },
+  {
+    "name": "between numbers",
+    "def": {"version": 1, "table": "orders", "joins": [], "computed": [], "conditions": [{"column": {"table": "orders", "name": "total"}, "op": "between", "values": ["1", "10"]}], "measures": [], "breakdowns": [], "columns": [], "sort": [], "limit": null},
+    "sql": "SELECT `orders`.*\nFROM `orders`\nWHERE `orders`.`total` BETWEEN 1 AND 10"
+  },
+  {
+    "name": "on a day",
+    "def": {"version": 1, "table": "orders", "joins": [], "computed": [], "conditions": [{"column": {"table": "orders", "name": "created_at"}, "op": "on", "values": ["2024-03-05"]}], "measures": [], "breakdowns": [], "columns": [], "sort": [], "limit": null},
+    "sql": "SELECT `orders`.*\nFROM `orders`\nWHERE `orders`.`created_at` >= '2024-03-05'\n  AND `orders`.`created_at` < '2024-03-05' + INTERVAL 1 DAY"
+  },
+  {
+    "name": "before a day",
+    "def": {"version": 1, "table": "orders", "joins": [], "computed": [], "conditions": [{"column": {"table": "orders", "name": "created_at"}, "op": "before", "values": ["2024-03-05"]}], "measures": [], "breakdowns": [], "columns": [], "sort": [], "limit": null},
+    "sql": "SELECT `orders`.*\nFROM `orders`\nWHERE `orders`.`created_at` < '2024-03-05'"
+  },
+  {
+    "name": "after a day",
+    "def": {"version": 1, "table": "orders", "joins": [], "computed": [], "conditions": [{"column": {"table": "orders", "name": "created_at"}, "op": "after", "values": ["2024-03-05"]}], "measures": [], "breakdowns": [], "columns": [], "sort": [], "limit": null},
+    "sql": "SELECT `orders`.*\nFROM `orders`\nWHERE `orders`.`created_at` >= '2024-03-05' + INTERVAL 1 DAY"
+  },
+  {
+    "name": "between two days",
+    "def": {"version": 1, "table": "orders", "joins": [], "computed": [], "conditions": [{"column": {"table": "orders", "name": "created_at"}, "op": "between", "values": ["2024-01-01", "2024-01-31"]}], "measures": [], "breakdowns": [], "columns": [], "sort": [], "limit": null},
+    "sql": "SELECT `orders`.*\nFROM `orders`\nWHERE `orders`.`created_at` >= '2024-01-01'\n  AND `orders`.`created_at` < '2024-01-31' + INTERVAL 1 DAY"
+  },
+  {
+    "name": "last 7 days, with today",
+    "def": {"version": 1, "table": "orders", "joins": [], "computed": [], "conditions": [{"column": {"table": "orders", "name": "created_at"}, "op": "last", "unit": "day", "count": 7, "current": true}], "measures": [], "breakdowns": [], "columns": [], "sort": [], "limit": null},
+    "sql": "SELECT `orders`.*\nFROM `orders`\nWHERE `orders`.`created_at` >= CURDATE() - INTERVAL 6 DAY\n  AND `orders`.`created_at` < CURDATE() + INTERVAL 1 DAY"
+  },
+  {
+    "name": "last 1 day, with today is today",
+    "def": {"version": 1, "table": "orders", "joins": [], "computed": [], "conditions": [{"column": {"table": "orders", "name": "created_at"}, "op": "last", "unit": "day", "count": 1, "current": true}], "measures": [], "breakdowns": [], "columns": [], "sort": [], "limit": null},
+    "sql": "SELECT `orders`.*\nFROM `orders`\nWHERE `orders`.`created_at` >= CURDATE()\n  AND `orders`.`created_at` < CURDATE() + INTERVAL 1 DAY"
+  },
+  {
+    "name": "last 30 days, without today",
+    "def": {"version": 1, "table": "orders", "joins": [], "computed": [], "conditions": [{"column": {"table": "orders", "name": "created_at"}, "op": "last", "unit": "day", "count": 30, "current": false}], "measures": [], "breakdowns": [], "columns": [], "sort": [], "limit": null},
+    "sql": "SELECT `orders`.*\nFROM `orders`\nWHERE `orders`.`created_at` >= CURDATE() - INTERVAL 30 DAY\n  AND `orders`.`created_at` < CURDATE()"
+  },
+  {
+    "name": "last 1 day, without today is yesterday",
+    "def": {"version": 1, "table": "orders", "joins": [], "computed": [], "conditions": [{"column": {"table": "orders", "name": "created_at"}, "op": "last", "unit": "day", "count": 1, "current": false}], "measures": [], "breakdowns": [], "columns": [], "sort": [], "limit": null},
+    "sql": "SELECT `orders`.*\nFROM `orders`\nWHERE `orders`.`created_at` >= CURDATE() - INTERVAL 1 DAY\n  AND `orders`.`created_at` < CURDATE()"
+  },
+  {
+    "name": "last 3 months, with this month",
+    "def": {"version": 1, "table": "orders", "joins": [], "computed": [], "conditions": [{"column": {"table": "orders", "name": "created_at"}, "op": "last", "unit": "month", "count": 3, "current": true}], "measures": [], "breakdowns": [], "columns": [], "sort": [], "limit": null},
+    "sql": "SELECT `orders`.*\nFROM `orders`\nWHERE `orders`.`created_at` >= CAST(DATE_FORMAT(CURDATE(), '%Y-%m-01') AS DATE) - INTERVAL 2 MONTH\n  AND `orders`.`created_at` < CAST(DATE_FORMAT(CURDATE(), '%Y-%m-01') AS DATE) + INTERVAL 1 MONTH"
+  },
+  {
+    "name": "last 1 month, without this month",
+    "def": {"version": 1, "table": "orders", "joins": [], "computed": [], "conditions": [{"column": {"table": "orders", "name": "created_at"}, "op": "last", "unit": "month", "count": 1, "current": false}], "measures": [], "breakdowns": [], "columns": [], "sort": [], "limit": null},
+    "sql": "SELECT `orders`.*\nFROM `orders`\nWHERE `orders`.`created_at` >= CAST(DATE_FORMAT(CURDATE(), '%Y-%m-01') AS DATE) - INTERVAL 1 MONTH\n  AND `orders`.`created_at` < CAST(DATE_FORMAT(CURDATE(), '%Y-%m-01') AS DATE)"
+  },
+  {
+    "name": "last 2 quarters, with this quarter",
+    "def": {"version": 1, "table": "orders", "joins": [], "computed": [], "conditions": [{"column": {"table": "orders", "name": "created_at"}, "op": "last", "unit": "quarter", "count": 2, "current": true}], "measures": [], "breakdowns": [], "columns": [], "sort": [], "limit": null},
+    "sql": "SELECT `orders`.*\nFROM `orders`\nWHERE `orders`.`created_at` >= MAKEDATE(YEAR(CURDATE()), 1) + INTERVAL (QUARTER(CURDATE()) - 1) QUARTER - INTERVAL 1 QUARTER\n  AND `orders`.`created_at` < MAKEDATE(YEAR(CURDATE()), 1) + INTERVAL (QUARTER(CURDATE()) - 1) QUARTER + INTERVAL 1 QUARTER"
+  },
+  {
+    "name": "last 4 quarters, without this quarter",
+    "def": {"version": 1, "table": "orders", "joins": [], "computed": [], "conditions": [{"column": {"table": "orders", "name": "created_at"}, "op": "last", "unit": "quarter", "count": 4, "current": false}], "measures": [], "breakdowns": [], "columns": [], "sort": [], "limit": null},
+    "sql": "SELECT `orders`.*\nFROM `orders`\nWHERE `orders`.`created_at` >= MAKEDATE(YEAR(CURDATE()), 1) + INTERVAL (QUARTER(CURDATE()) - 1) QUARTER - INTERVAL 4 QUARTER\n  AND `orders`.`created_at` < MAKEDATE(YEAR(CURDATE()), 1) + INTERVAL (QUARTER(CURDATE()) - 1) QUARTER"
+  },
+  {
+    "name": "last 1 year, with this year",
+    "def": {"version": 1, "table": "orders", "joins": [], "computed": [], "conditions": [{"column": {"table": "orders", "name": "created_at"}, "op": "last", "unit": "year", "count": 1, "current": true}], "measures": [], "breakdowns": [], "columns": [], "sort": [], "limit": null},
+    "sql": "SELECT `orders`.*\nFROM `orders`\nWHERE `orders`.`created_at` >= MAKEDATE(YEAR(CURDATE()), 1)\n  AND `orders`.`created_at` < MAKEDATE(YEAR(CURDATE()), 1) + INTERVAL 1 YEAR"
+  },
+  {
+    "name": "last 2 years, without this year",
+    "def": {"version": 1, "table": "orders", "joins": [], "computed": [], "conditions": [{"column": {"table": "orders", "name": "created_at"}, "op": "last", "unit": "year", "count": 2, "current": false}], "measures": [], "breakdowns": [], "columns": [], "sort": [], "limit": null},
+    "sql": "SELECT `orders`.*\nFROM `orders`\nWHERE `orders`.`created_at` >= MAKEDATE(YEAR(CURDATE()), 1) - INTERVAL 2 YEAR\n  AND `orders`.`created_at` < MAKEDATE(YEAR(CURDATE()), 1)"
+  },
+  {
+    "name": "filter on a text filter, nothing fixed",
+    "filters": [{"name": "city", "kind": "text"}],
+    "def": {"version": 1, "table": "orders", "joins": [{"table": "customers", "kind": "left", "from": "orders", "column": "customer_id", "ref_column": "id"}], "computed": [], "conditions": [{"column": {"table": "customers", "name": "city"}, "op": "filter", "filter": "city"}], "measures": [], "breakdowns": [], "columns": [], "sort": [], "limit": null},
+    "sql": "SELECT `orders`.*\nFROM `orders`\nLEFT JOIN `customers` ON `customers`.`id` = `orders`.`customer_id`\nWHERE 1 = 1\n  [[AND `customers`.`city` IN ({{city}})]]"
+  },
+  {
+    "name": "filter on a number filter",
+    "filters": [{"name": "min_total", "kind": "number"}],
+    "def": {"version": 1, "table": "orders", "joins": [], "computed": [], "conditions": [{"column": {"table": "orders", "name": "total"}, "op": "filter", "filter": "min_total"}], "measures": [], "breakdowns": [], "columns": [], "sort": [], "limit": null},
+    "sql": "SELECT `orders`.*\nFROM `orders`\nWHERE 1 = 1\n  [[AND `orders`.`total` IN ({{min_total}})]]"
+  },
+  {
+    "name": "filter_range with both ends",
+    "filters": [{"name": "from", "kind": "date"}, {"name": "to", "kind": "date"}],
+    "def": {"version": 1, "table": "orders", "joins": [], "computed": [], "conditions": [{"column": {"table": "orders", "name": "created_at"}, "op": "filter_range", "from": "from", "to": "to"}], "measures": [], "breakdowns": [], "columns": [], "sort": [], "limit": null},
+    "sql": "SELECT `orders`.*\nFROM `orders`\nWHERE 1 = 1\n  [[AND `orders`.`created_at` >= {{from}}]]\n  [[AND `orders`.`created_at` < {{to}} + INTERVAL 1 DAY]]"
+  },
+  {
+    "name": "filter_range with a start only",
+    "filters": [{"name": "from", "kind": "date"}],
+    "def": {"version": 1, "table": "orders", "joins": [], "computed": [], "conditions": [{"column": {"table": "orders", "name": "created_at"}, "op": "filter_range", "from": "from"}], "measures": [], "breakdowns": [], "columns": [], "sort": [], "limit": null},
+    "sql": "SELECT `orders`.*\nFROM `orders`\nWHERE 1 = 1\n  [[AND `orders`.`created_at` >= {{from}}]]"
+  },
+  {
+    "name": "filter_range with an end only",
+    "filters": [{"name": "to", "kind": "date"}],
+    "def": {"version": 1, "table": "orders", "joins": [], "computed": [], "conditions": [{"column": {"table": "orders", "name": "created_at"}, "op": "filter_range", "to": "to"}], "measures": [], "breakdowns": [], "columns": [], "sort": [], "limit": null},
+    "sql": "SELECT `orders`.*\nFROM `orders`\nWHERE 1 = 1\n  [[AND `orders`.`created_at` < {{to}} + INTERVAL 1 DAY]]"
+  },
+  {
+    "name": "filter_month",
+    "filters": [{"name": "month", "kind": "date"}],
+    "def": {"version": 1, "table": "orders", "joins": [], "computed": [], "conditions": [{"column": {"table": "orders", "name": "created_at"}, "op": "filter_month", "filter": "month"}], "measures": [], "breakdowns": [], "columns": [], "sort": [], "limit": null},
+    "sql": "SELECT `orders`.*\nFROM `orders`\nWHERE 1 = 1\n  [[AND `orders`.`created_at` >= DATE_FORMAT({{month}}, '%Y-%m-01') AND `orders`.`created_at` < DATE_FORMAT({{month}}, '%Y-%m-01') + INTERVAL 1 MONTH]]"
+  },
+  {
+    "name": "fixed conditions come before filter blocks, in order",
+    "filters": [{"name": "city", "kind": "text"}, {"name": "from", "kind": "date"}],
+    "def": {"version": 1, "table": "orders", "joins": [{"table": "customers", "kind": "left", "from": "orders", "column": "customer_id", "ref_column": "id"}], "computed": [], "conditions": [{"column": {"table": "customers", "name": "city"}, "op": "filter", "filter": "city"}, {"column": {"table": "orders", "name": "status"}, "op": "is", "values": ["a"]}, {"column": {"table": "orders", "name": "created_at"}, "op": "filter_range", "from": "from"}, {"column": {"table": "orders", "name": "total"}, "op": "gt", "values": ["5"]}], "measures": [], "breakdowns": [], "columns": [], "sort": [], "limit": null},
+    "sql": "SELECT `orders`.*\nFROM `orders`\nLEFT JOIN `customers` ON `customers`.`id` = `orders`.`customer_id`\nWHERE `orders`.`status` = 'a'\n  AND `orders`.`total` > 5\n  [[AND `customers`.`city` IN ({{city}})]]\n  [[AND `orders`.`created_at` >= {{from}}]]"
+  },
+  {
+    "name": "a left join",
+    "def": {"version": 1, "table": "orders", "joins": [{"table": "customers", "kind": "left", "from": "orders", "column": "customer_id", "ref_column": "id"}], "computed": [], "conditions": [], "measures": [], "breakdowns": [], "columns": [], "sort": [], "limit": null},
+    "sql": "SELECT `orders`.*\nFROM `orders`\nLEFT JOIN `customers` ON `customers`.`id` = `orders`.`customer_id`"
+  },
+  {
+    "name": "an inner join",
+    "def": {"version": 1, "table": "orders", "joins": [{"table": "customers", "kind": "inner", "from": "orders", "column": "customer_id", "ref_column": "id"}], "computed": [], "conditions": [], "measures": [], "breakdowns": [], "columns": [], "sort": [], "limit": null},
+    "sql": "SELECT `orders`.*\nFROM `orders`\nINNER JOIN `customers` ON `customers`.`id` = `orders`.`customer_id`"
+  },
+  {
+    "name": "a join from an earlier join, and a condition on it",
+    "def": {"version": 1, "table": "orders", "joins": [{"table": "customers", "kind": "left", "from": "orders", "column": "customer_id", "ref_column": "id"}, {"table": "order_items", "kind": "inner", "from": "customers", "column": "id", "ref_column": "customer_id"}], "computed": [], "conditions": [{"column": {"table": "order_items", "name": "sku"}, "op": "is", "values": ["x"]}], "measures": [], "breakdowns": [], "columns": [], "sort": [], "limit": null},
+    "sql": "SELECT `orders`.*\nFROM `orders`\nLEFT JOIN `customers` ON `customers`.`id` = `orders`.`customer_id`\nINNER JOIN `order_items` ON `order_items`.`customer_id` = `customers`.`id`\nWHERE `order_items`.`sku` = 'x'"
+  },
+  {
+    "name": "count",
+    "def": {"version": 1, "table": "orders", "joins": [], "computed": [], "conditions": [], "measures": [{"fn": "count", "as": "v"}], "breakdowns": [], "columns": [], "sort": [], "limit": null},
+    "sql": "SELECT COUNT(*) AS `v`\nFROM `orders`"
+  },
+  {
+    "name": "distinct",
+    "def": {"version": 1, "table": "orders", "joins": [], "computed": [], "conditions": [], "measures": [{"fn": "distinct", "as": "v", "column": {"table": "orders", "name": "total"}}], "breakdowns": [], "columns": [], "sort": [], "limit": null},
+    "sql": "SELECT COUNT(DISTINCT `orders`.`total`) AS `v`\nFROM `orders`"
+  },
+  {
+    "name": "sum",
+    "def": {"version": 1, "table": "orders", "joins": [], "computed": [], "conditions": [], "measures": [{"fn": "sum", "as": "v", "column": {"table": "orders", "name": "total"}}], "breakdowns": [], "columns": [], "sort": [], "limit": null},
+    "sql": "SELECT SUM(`orders`.`total`) AS `v`\nFROM `orders`"
+  },
+  {
+    "name": "avg",
+    "def": {"version": 1, "table": "orders", "joins": [], "computed": [], "conditions": [], "measures": [{"fn": "avg", "as": "v", "column": {"table": "orders", "name": "total"}}], "breakdowns": [], "columns": [], "sort": [], "limit": null},
+    "sql": "SELECT AVG(`orders`.`total`) AS `v`\nFROM `orders`"
+  },
+  {
+    "name": "min",
+    "def": {"version": 1, "table": "orders", "joins": [], "computed": [], "conditions": [], "measures": [{"fn": "min", "as": "v", "column": {"table": "orders", "name": "total"}}], "breakdowns": [], "columns": [], "sort": [], "limit": null},
+    "sql": "SELECT MIN(`orders`.`total`) AS `v`\nFROM `orders`"
+  },
+  {
+    "name": "max",
+    "def": {"version": 1, "table": "orders", "joins": [], "computed": [], "conditions": [], "measures": [{"fn": "max", "as": "v", "column": {"table": "orders", "name": "total"}}], "breakdowns": [], "columns": [], "sort": [], "limit": null},
+    "sql": "SELECT MAX(`orders`.`total`) AS `v`\nFROM `orders`"
+  },
+  {
+    "name": "breakdown by day",
+    "def": {"version": 1, "table": "orders", "joins": [], "computed": [], "conditions": [], "measures": [{"fn": "count", "as": "n"}], "breakdowns": [{"column": {"table": "orders", "name": "created_at"}, "bucket": "day", "as": "d"}], "columns": [], "sort": [], "limit": null},
+    "sql": "SELECT DATE(`orders`.`created_at`) AS `d`,\n       COUNT(*) AS `n`\nFROM `orders`\nGROUP BY DATE(`orders`.`created_at`)"
+  },
+  {
+    "name": "breakdown by week",
+    "def": {"version": 1, "table": "orders", "joins": [], "computed": [], "conditions": [], "measures": [{"fn": "count", "as": "n"}], "breakdowns": [{"column": {"table": "orders", "name": "created_at"}, "bucket": "week", "as": "d"}], "columns": [], "sort": [], "limit": null},
+    "sql": "SELECT DATE(`orders`.`created_at`) - INTERVAL (DAYOFWEEK(`orders`.`created_at`) - 1) DAY AS `d`,\n       COUNT(*) AS `n`\nFROM `orders`\nGROUP BY DATE(`orders`.`created_at`) - INTERVAL (DAYOFWEEK(`orders`.`created_at`) - 1) DAY"
+  },
+  {
+    "name": "breakdown by month",
+    "def": {"version": 1, "table": "orders", "joins": [], "computed": [], "conditions": [], "measures": [{"fn": "count", "as": "n"}], "breakdowns": [{"column": {"table": "orders", "name": "created_at"}, "bucket": "month", "as": "d"}], "columns": [], "sort": [], "limit": null},
+    "sql": "SELECT CAST(DATE_FORMAT(`orders`.`created_at`, '%Y-%m-01') AS DATE) AS `d`,\n       COUNT(*) AS `n`\nFROM `orders`\nGROUP BY CAST(DATE_FORMAT(`orders`.`created_at`, '%Y-%m-01') AS DATE)"
+  },
+  {
+    "name": "breakdown by quarter",
+    "def": {"version": 1, "table": "orders", "joins": [], "computed": [], "conditions": [], "measures": [{"fn": "count", "as": "n"}], "breakdowns": [{"column": {"table": "orders", "name": "created_at"}, "bucket": "quarter", "as": "d"}], "columns": [], "sort": [], "limit": null},
+    "sql": "SELECT MAKEDATE(YEAR(`orders`.`created_at`), 1) + INTERVAL (QUARTER(`orders`.`created_at`) - 1) QUARTER AS `d`,\n       COUNT(*) AS `n`\nFROM `orders`\nGROUP BY MAKEDATE(YEAR(`orders`.`created_at`), 1) + INTERVAL (QUARTER(`orders`.`created_at`) - 1) QUARTER"
+  },
+  {
+    "name": "breakdown by year",
+    "def": {"version": 1, "table": "orders", "joins": [], "computed": [], "conditions": [], "measures": [{"fn": "count", "as": "n"}], "breakdowns": [{"column": {"table": "orders", "name": "created_at"}, "bucket": "year", "as": "d"}], "columns": [], "sort": [], "limit": null},
+    "sql": "SELECT MAKEDATE(YEAR(`orders`.`created_at`), 1) AS `d`,\n       COUNT(*) AS `n`\nFROM `orders`\nGROUP BY MAKEDATE(YEAR(`orders`.`created_at`), 1)"
+  },
+  {
+    "name": "breakdown by a column without a bucket",
+    "def": {"version": 1, "table": "orders", "joins": [], "computed": [], "conditions": [], "measures": [{"fn": "sum", "column": {"table": "orders", "name": "total"}, "as": "total"}], "breakdowns": [{"column": {"table": "orders", "name": "status"}, "bucket": null, "as": "status"}], "columns": [], "sort": [], "limit": null},
+    "sql": "SELECT `orders`.`status` AS `status`,\n       SUM(`orders`.`total`) AS `total`\nFROM `orders`\nGROUP BY `orders`.`status`"
+  },
+  {
+    "name": "breakdowns without measures",
+    "def": {"version": 1, "table": "orders", "joins": [], "computed": [], "conditions": [], "measures": [], "breakdowns": [{"column": {"table": "orders", "name": "status"}, "bucket": null, "as": "status"}], "columns": [], "sort": [], "limit": null},
+    "sql": "SELECT `orders`.`status` AS `status`\nFROM `orders`\nGROUP BY `orders`.`status`"
+  },
+  {
+    "name": "two breakdowns and two measures keep one item per line",
+    "def": {"version": 1, "table": "orders", "joins": [{"table": "customers", "kind": "left", "from": "orders", "column": "customer_id", "ref_column": "id"}], "computed": [], "conditions": [], "measures": [{"fn": "count", "as": "n"}, {"fn": "avg", "column": {"table": "orders", "name": "total"}, "as": "avg_total"}], "breakdowns": [{"column": {"table": "customers", "name": "city"}, "bucket": null, "as": "city"}, {"column": {"table": "orders", "name": "created_at"}, "bucket": "year", "as": "year"}], "columns": [], "sort": [{"by": {"result": "n"}, "dir": "desc"}, {"by": {"result": "city"}, "dir": "asc"}], "limit": 20},
+    "sql": "SELECT `customers`.`city` AS `city`,\n       MAKEDATE(YEAR(`orders`.`created_at`), 1) AS `year`,\n       COUNT(*) AS `n`,\n       AVG(`orders`.`total`) AS `avg_total`\nFROM `orders`\nLEFT JOIN `customers` ON `customers`.`id` = `orders`.`customer_id`\nGROUP BY `customers`.`city`,\n         MAKEDATE(YEAR(`orders`.`created_at`), 1)\nORDER BY `n` DESC,\n         `city` ASC\nLIMIT 20"
+  },
+  {
+    "name": "an Arabic result name",
+    "def": {"version": 1, "table": "orders", "joins": [], "computed": [], "conditions": [], "measures": [{"fn": "count", "as": "عدد الطلبات"}], "breakdowns": [], "columns": [], "sort": [{"by": {"result": "عدد الطلبات"}, "dir": "desc"}], "limit": null},
+    "sql": "SELECT COUNT(*) AS `عدد الطلبات`\nFROM `orders`\nORDER BY `عدد الطلبات` DESC"
+  },
+  {
+    "name": "a computed column in a condition is parenthesised",
+    "def": {"version": 1, "table": "orders", "joins": [], "computed": [{"name": "net", "expr": "`orders`.`total` - `orders`.`discount`", "type": "number"}], "conditions": [{"column": {"computed": "net"}, "op": "gt", "values": ["100"]}], "measures": [], "breakdowns": [], "columns": [], "sort": [], "limit": null},
+    "sql": "SELECT `orders`.*\nFROM `orders`\nWHERE (`orders`.`total` - `orders`.`discount`) > 100"
+  },
+  {
+    "name": "a computed column in a measure is written bare inside the function",
+    "def": {"version": 1, "table": "orders", "joins": [], "computed": [{"name": "net", "expr": "`orders`.`total` - `orders`.`discount`", "type": "number"}], "conditions": [], "measures": [{"fn": "sum", "column": {"computed": "net"}, "as": "revenue"}, {"fn": "distinct", "column": {"computed": "net"}, "as": "kinds"}], "breakdowns": [], "columns": [], "sort": [], "limit": null},
+    "sql": "SELECT SUM(`orders`.`total` - `orders`.`discount`) AS `revenue`,\n       COUNT(DISTINCT `orders`.`total` - `orders`.`discount`) AS `kinds`\nFROM `orders`"
+  },
+  {
+    "name": "a computed column in a breakdown, without a bucket",
+    "def": {"version": 1, "table": "orders", "joins": [], "computed": [{"name": "net", "expr": "`orders`.`total` - `orders`.`discount`", "type": "number"}], "conditions": [], "measures": [{"fn": "count", "as": "n"}], "breakdowns": [{"column": {"computed": "net"}, "bucket": null, "as": "net"}], "columns": [], "sort": [], "limit": null},
+    "sql": "SELECT (`orders`.`total` - `orders`.`discount`) AS `net`,\n       COUNT(*) AS `n`\nFROM `orders`\nGROUP BY (`orders`.`total` - `orders`.`discount`)"
+  },
+  {
+    "name": "a computed column in a breakdown, with a bucket",
+    "def": {"version": 1, "table": "orders", "joins": [], "computed": [{"name": "day_of_sale", "expr": "`orders`.`created_at` + INTERVAL 1 DAY", "type": "date"}], "conditions": [], "measures": [{"fn": "count", "as": "n"}], "breakdowns": [{"column": {"computed": "day_of_sale"}, "bucket": "week", "as": "w"}], "columns": [], "sort": [], "limit": null},
+    "sql": "SELECT DATE((`orders`.`created_at` + INTERVAL 1 DAY)) - INTERVAL (DAYOFWEEK((`orders`.`created_at` + INTERVAL 1 DAY)) - 1) DAY AS `w`,\n       COUNT(*) AS `n`\nFROM `orders`\nGROUP BY DATE((`orders`.`created_at` + INTERVAL 1 DAY)) - INTERVAL (DAYOFWEEK((`orders`.`created_at` + INTERVAL 1 DAY)) - 1) DAY"
+  },
+  {
+    "name": "rows with chosen columns, a sort and a limit",
+    "def": {"version": 1, "table": "orders", "joins": [], "computed": [], "conditions": [], "measures": [], "breakdowns": [], "columns": [{"table": "orders", "name": "status"}, {"table": "orders", "name": "total"}], "sort": [{"by": {"table": "orders", "name": "total"}, "dir": "desc"}], "limit": 100},
+    "sql": "SELECT `orders`.`status`,\n       `orders`.`total`\nFROM `orders`\nORDER BY `orders`.`total` DESC\nLIMIT 100"
+  },
+  {
+    "name": "rows with a joined column and a computed column",
+    "def": {"version": 1, "table": "orders", "joins": [{"table": "customers", "kind": "left", "from": "orders", "column": "customer_id", "ref_column": "id"}], "computed": [{"name": "net", "expr": "`orders`.`total` - `orders`.`discount`", "type": "number"}], "conditions": [], "measures": [], "breakdowns": [], "columns": [{"table": "customers", "name": "city"}, {"computed": "net"}], "sort": [{"by": {"computed": "net"}, "dir": "asc"}], "limit": null},
+    "sql": "SELECT `customers`.`city`,\n       (`orders`.`total` - `orders`.`discount`) AS `net`\nFROM `orders`\nLEFT JOIN `customers` ON `customers`.`id` = `orders`.`customer_id`\nORDER BY (`orders`.`total` - `orders`.`discount`) ASC"
+  },
+  {
+    "name": "rows with one column",
+    "def": {"version": 1, "table": "orders", "joins": [], "computed": [], "conditions": [], "measures": [], "breakdowns": [], "columns": [{"table": "orders", "name": "status"}], "sort": [], "limit": null},
+    "sql": "SELECT `orders`.`status`\nFROM `orders`"
+  },
+  {
+    "name": "every column with a limit",
+    "def": {"version": 1, "table": "orders", "joins": [], "computed": [], "conditions": [], "measures": [], "breakdowns": [], "columns": [], "sort": [], "limit": 1000000},
+    "sql": "SELECT `orders`.*\nFROM `orders`\nLIMIT 1000000"
+  }
+]
