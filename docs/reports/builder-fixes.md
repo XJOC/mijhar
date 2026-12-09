@@ -9,7 +9,7 @@
 * `docs/reports/builder-fixes/*.png`: أربع لقطات داكنة: `table-dark-1440` و`form-dark-1440` و`table-dark-390` و`form-dark-390` (الأكبر 88 KB).
 
 ## الفحوص
-* `just check` كاملاً بعد `git merge main`: انظر السطر الأخير من هذا القسم.
+* `just check` كاملاً بعد `git merge main` (كان الفرع محدّثاً أصلاً): نجح بكل مراحله (check-rules وfmt وclippy وcargo test وtypecheck وlint وvitest وbuild)، ورمز الخروج 0.
 * قبل الدمج، على الفرع: `cargo test -p metabase-import --test export_script` نجح (11 اختباراً)، و`npm run typecheck` و`npm run lint` نظيفان، و`vitest`: 143 ملفاً و1277 اختباراً نجحت.
 * بالنظر (MariaDB 11.4 خاص على 33511، خادم debug مع `dev-login` على 8171 بقاعدة SQLite مؤقتة، Vite على 5221، العربية، الوضع الداكن، عرض 1440 و390): رؤوس الأعمدة تعرض "المبلغ الإجمالي total" و"العميل customer_id" والعمود بلا اسم يبقى أصلياً وحده. الضغط على رأس "المبلغ الإجمالي" فرز بـ`sort_by=total` و`aria-sort="ascending"` على `total`. نموذج التسمية في الداكن سليم: الألوان والتباين والتركيز وحدود الحقول والأزرار، على 1440 و390. لم أجد عيباً يظهر في الوضع الداكن، فلم أعدّل شيئاً في `features/explorer` بخلاف `TableView.tsx` أعلاه.
 * أُوقف الخادم وVite بالـPID وحُذفت الحاوية والملف المؤقت. لم ألمس 8080.
