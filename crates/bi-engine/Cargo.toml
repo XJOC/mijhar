@@ -17,7 +17,7 @@ futures-util.workspace = true
 sqlparser = { workspace = true, features = ["visitor"] }
 # DECIMAL and JSON are read as the text the server sends, so the
 # `rust_decimal` and `json` features are not needed.
-sqlx = { workspace = true, features = ["mysql", "tls-rustls"] }
+sqlx = { workspace = true, features = ["mysql", "postgres", "tls-rustls"] }
 thiserror.workspace = true
 tokio.workspace = true
 tracing.workspace = true
