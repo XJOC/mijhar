@@ -223,6 +223,46 @@ mod tests {
         assert_eq!(sql(listed("none")), expected);
     }
 
+    /// Question 2000 lists the orders' id and customer; the question under
+    /// test joins customers to its rows.
+    fn rows_joined_to_customers(fields: Option<&str>) -> crate::mbql::Translated {
+        let source = card(
+            2000,
+            vec![json!({"source-table": 10, "fields": [fld(1), fld(8)]})],
+        );
+        let key = by_name("customer_id", "type/Integer");
+        let mut j = join("Customers", 11, key, joined(20, "Customers"), "left-join");
+        match fields {
+            Some(word) => j["fields"] = json!(word),
+            None => {
+                j.as_object_mut().unwrap().remove("fields");
+            }
+        }
+        let outer = json!({"source-card": 2000, "joins": [j]});
+        run_with(vec![outer], vec![source]).unwrap()
+    }
+
+    #[test]
+    fn a_join_adds_its_tables_visible_columns_named_after_the_join() {
+        let expected = "SELECT `question 2000`.`id` AS `id`, `question 2000`.`customer_id` AS `customer_id`, \
+            `Customers`.`id` AS `Customers__id`, `Customers`.`name` AS `Customers__name`, \
+            `Customers`.`region` AS `Customers__region`, `Customers`.`joined_on` AS `Customers__joined_on`";
+        for fields in [Some("all"), None] {
+            let translated = rows_joined_to_customers(fields);
+            assert!(translated.sql.starts_with(expected), "{}", translated.sql);
+            let names: Vec<_> = translated
+                .columns
+                .unwrap()
+                .into_iter()
+                .map(|c| c.name)
+                .collect();
+            assert_eq!(names.len(), 6);
+            assert_eq!(names[2], "Customers__id");
+        }
+        let none = rows_joined_to_customers(Some("none"));
+        assert!(!none.sql.contains("Customers__"), "{}", none.sql);
+    }
+
     #[test]
     fn a_question_built_on_another_finds_a_joined_column_by_the_joins_name() {
         let mut j = join(
