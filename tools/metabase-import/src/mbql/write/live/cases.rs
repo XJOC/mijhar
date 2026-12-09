@@ -329,7 +329,8 @@ pub(super) fn nested() -> Vec<Case> {
         "conditions": [["=", {}, by_name("customer_id"), joined(20, "Customers")]],
         "stages": [{"lib/type": "mbql.stage/mbql", "source-table": 11}]}]});
     let by_customer = |column: &str, value: &str| {
-        let filter = json!(["=", {}, by_name(column), value]);
+        let text = json!(["field", {"base-type": "type/Text"}, column]);
+        let filter = json!(["=", {}, text, value]);
         json!({"filters": [filter], "aggregation": [count()]})
     };
     vec![

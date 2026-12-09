@@ -293,6 +293,11 @@ async fn years(url: &str) {
 #[tokio::test]
 async fn generated_sql_returns_the_numbers_worked_out_by_hand() {
     let url = std::env::var("MIJHAR_TEST_URL").unwrap();
+    // `scripts/test-db.sh` runs the same cargo arguments a third time against
+    // PostgreSQL, which this MySQL SQL is not written for.
+    if !url.starts_with("mysql://") {
+        return;
+    }
     setup(&url).await;
     let all = conditions()
         .into_iter()
