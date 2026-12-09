@@ -13,6 +13,7 @@ use std::time::Duration;
 use axum::body::{Body, Bytes};
 use axum::http::{HeaderMap, HeaderName, HeaderValue, header};
 use axum::response::{IntoResponse, Response};
+use bi_engine::drill::RowsBy;
 use bi_engine::executor::{self, Execution, Format, Query};
 use bi_engine::limits::{Limits, Output};
 use bi_engine::source::{ProjectSource, SourceKind};
@@ -50,18 +51,21 @@ pub fn runnable_source(project: &Project) -> Result<ProjectSource, AppError> {
     project_source(project)
 }
 
-/// The most a value list reads, whatever its project allows: the page takes
-/// the whole list in at once, so a longer one is cut.
-const VALUES_MAX_ROWS: u64 = 1000;
-const VALUES_MAX_BYTES: usize = 256 * 1024;
+/// The most a value list or a page of rows reads, whatever its project
+/// allows: the page takes the whole answer in at once, so a longer one is cut.
+const PAGE_MAX_ROWS: u64 = 1000;
+const PAGE_MAX_BYTES: usize = 256 * 1024;
 
-/// `runnable_source` with the limits of a value list, or the project's own
-/// when they are tighter.
+/// `source` with the limits of a page, or its own when they are tighter.
+pub fn capped_to_page(mut source: ProjectSource) -> ProjectSource {
+    source.limits.max_rows = source.limits.max_rows.min(PAGE_MAX_ROWS);
+    source.limits.max_bytes = source.limits.max_bytes.min(PAGE_MAX_BYTES);
+    source
+}
+
+/// `runnable_source` with the limits of a value list.
 pub fn values_source(project: &Project) -> Result<ProjectSource, AppError> {
-    let mut source = runnable_source(project)?;
-    source.limits.max_rows = source.limits.max_rows.min(VALUES_MAX_ROWS);
-    source.limits.max_bytes = source.limits.max_bytes.min(VALUES_MAX_BYTES);
-    Ok(source)
+    runnable_source(project).map(capped_to_page)
 }
 
 /// Runs one query, writes its `query_logs` row, and returns its output or
@@ -73,6 +77,18 @@ pub async fn run_logged(
     run: RunContext,
 ) -> Result<Output, AppError> {
     let execution = executor::execute(&state.sources, &state.limiter, source, query).await;
+    logged(state, run, execution).await
+}
+
+/// `run_logged` for the rows behind a clicked mark.
+pub async fn run_logged_by(
+    state: &AppState,
+    source: &ProjectSource,
+    query: &Query<'_>,
+    by: &RowsBy<'_>,
+    run: RunContext,
+) -> Result<Output, AppError> {
+    let execution = executor::execute_by(&state.sources, &state.limiter, source, query, by).await;
     logged(state, run, execution).await
 }
 
@@ -112,6 +128,11 @@ pub fn json_response(chunks: Vec<Bytes>) -> Response {
         chunked_body(chunks),
     )
         .into_response()
+}
+
+/// `json_response` for an output that is not kept in the cache.
+pub fn json_output(output: Output) -> Response {
+    json_response(output.chunks.into_iter().map(Bytes::from).collect())
 }
 
 const ROW_COUNT: HeaderName = HeaderName::from_static("x-row-count");

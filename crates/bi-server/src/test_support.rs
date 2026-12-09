@@ -276,6 +276,22 @@ pub mod fixtures {
         widgets::update(pool, id, &input).await.unwrap()
     }
 
+    /// A `sql_widget` that also has `rows_sql` as its rows source.
+    pub async fn rows_widget(
+        pool: &SqlitePool,
+        dashboard_id: i64,
+        sql: &str,
+        rows_sql: &str,
+    ) -> Widget {
+        let widget = sql_widget(pool, dashboard_id, sql).await;
+        let id = widget.id;
+        let input = WidgetInput {
+            rows_sql: Some(rows_sql.to_owned()),
+            ..input_of(widget)
+        };
+        widgets::update(pool, id, &input).await.unwrap()
+    }
+
     /// `sql_widget` reading from `project_id` instead of its dashboard's
     /// project.
     pub async fn sql_widget_on(
