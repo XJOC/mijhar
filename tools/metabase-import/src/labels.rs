@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, HashMap};
 use bi_store::repos::schema_labels::{self, ColumnLabel, TableLabels};
 
 use crate::classify::Targets;
-use crate::mbql::Catalog;
+use crate::mbql::{Catalog, FieldInfo, TableInfo};
 
 /// A label is 1 to 60 characters; a longer one is cut at the sixtieth.
 const LABEL_CHARS: usize = 60;
@@ -52,86 +52,130 @@ struct Draft {
 }
 
 pub(crate) fn plan(catalog: &Catalog, targets: &Targets, held: &Held) -> Labels {
-    let mut out = Labels::default();
-    let mut drafts: BTreeMap<(i64, String), Draft> = BTreeMap::new();
-    let mut totals: HashMap<i64, usize> = held
-        .iter()
-        .map(|(project, tables)| (*project, count(tables)))
-        .collect();
+    let mut planner = Planner {
+        held,
+        drafts: BTreeMap::new(),
+        totals: held
+            .iter()
+            .map(|(project, tables)| (*project, count(tables)))
+            .collect(),
+        out: Labels::default(),
+    };
     for (table_id, table) in catalog.tables() {
         let Some(target) = table.database.and_then(|db| targets.get(&db)) else {
             continue;
         };
-        let project = target.project_id;
-        let key = (project, table.name.clone());
-        let draft = drafts.entry(key).or_insert_with(|| Draft {
-            table: held
-                .get(&project)
-                .and_then(|tables| tables.iter().find(|t| t.name == table.name))
-                .cloned()
-                .unwrap_or_else(|| TableLabels {
-                    name: table.name.clone(),
-                    label: None,
-                    columns: Vec::new(),
-                }),
-            changed: false,
-        });
-        let total = totals.entry(project).or_default();
-        out.examined += 1;
-        match candidate(&table.name, table.display_name.as_deref()) {
-            Candidate::Same => {}
-            Candidate::Label { text, cut } => {
-                if draft.table.label.is_some() {
-                    out.kept += 1;
-                } else if !fits(&table.name) || *total >= project_cap() {
-                    out.left_out += 1;
-                } else {
-                    draft.table.label = Some(text);
-                    draft.changed = true;
-                    *total += 1;
-                    out.moved += 1;
-                    out.truncated += usize::from(cut);
-                }
-            }
-        }
+        planner.table(target.project_id, table);
         for column in catalog.columns_of(table_id) {
-            out.examined += 1;
-            let Candidate::Label { text, cut } =
-                candidate(&column.name, column.display_name.as_deref())
-            else {
-                continue;
-            };
-            if draft.table.columns.iter().any(|c| c.name == column.name) {
-                out.kept += 1;
-            } else if !fits(&column.name)
-                || !fits(&table.name)
-                || draft.table.columns.len() >= MAX_COLUMNS
-                || *total >= project_cap()
-            {
-                out.left_out += 1;
-            } else {
-                draft.table.columns.push(ColumnLabel {
-                    name: column.name.clone(),
-                    label: text,
-                });
-                draft.changed = true;
-                *total += 1;
-                out.moved += 1;
-                out.truncated += usize::from(cut);
+            planner.column(target.project_id, &table.name, column);
+        }
+    }
+    planner.finish()
+}
+
+struct Planner<'h> {
+    held: &'h Held,
+    drafts: BTreeMap<(i64, String), Draft>,
+    /// The names each project holds now, with the ones planned.
+    totals: HashMap<i64, usize>,
+    out: Labels,
+}
+
+impl Planner<'_> {
+    /// The table's draft: what the project has for it, or nothing.
+    fn draft(&mut self, project: i64, table: &str) -> &mut Draft {
+        let held = self.held;
+        self.drafts
+            .entry((project, table.to_owned()))
+            .or_insert_with(|| Draft {
+                table: held
+                    .get(&project)
+                    .and_then(|tables| tables.iter().find(|t| t.name == table))
+                    .cloned()
+                    .unwrap_or_else(|| TableLabels {
+                        name: table.to_owned(),
+                        label: None,
+                        columns: Vec::new(),
+                    }),
+                changed: false,
+            })
+    }
+
+    /// Whether the project's index takes one more name.
+    fn room(&self, project: i64) -> bool {
+        self.totals.get(&project).copied().unwrap_or(0) < project_cap()
+    }
+
+    fn table(&mut self, project: i64, table: &TableInfo) {
+        self.out.examined += 1;
+        let Candidate::Label { text, cut } = candidate(&table.name, table.display_name.as_deref())
+        else {
+            return;
+        };
+        let (has, fits) = (
+            self.draft(project, &table.name).table.label.is_some(),
+            fits(&table.name) && self.room(project),
+        );
+        if has {
+            self.out.kept += 1;
+        } else if !fits {
+            self.out.left_out += 1;
+        } else {
+            let draft = self.draft(project, &table.name);
+            draft.table.label = Some(text);
+            draft.changed = true;
+            self.added(project, cut);
+        }
+    }
+
+    fn column(&mut self, project: i64, table: &str, column: &FieldInfo) {
+        self.out.examined += 1;
+        let Candidate::Label { text, cut } =
+            candidate(&column.name, column.display_name.as_deref())
+        else {
+            return;
+        };
+        let room = self.room(project);
+        let draft = self.draft(project, table);
+        if draft.table.columns.iter().any(|c| c.name == column.name) {
+            self.out.kept += 1;
+        } else if !fits(&column.name)
+            || !fits(table)
+            || draft.table.columns.len() >= MAX_COLUMNS
+            || !room
+        {
+            self.out.left_out += 1;
+        } else {
+            draft.table.columns.push(ColumnLabel {
+                name: column.name.clone(),
+                label: text,
+            });
+            draft.changed = true;
+            self.added(project, cut);
+        }
+    }
+
+    fn added(&mut self, project: i64, cut: bool) {
+        *self.totals.entry(project).or_default() += 1;
+        self.out.moved += 1;
+        self.out.truncated += usize::from(cut);
+    }
+
+    /// The tables that gained a name, by project.
+    fn finish(self) -> Labels {
+        let mut by_project: BTreeMap<i64, Vec<TableLabels>> = BTreeMap::new();
+        for ((project, _), draft) in self.drafts {
+            if draft.changed {
+                by_project.entry(project).or_default().push(draft.table);
             }
         }
+        let mut out = self.out;
+        out.projects = by_project
+            .into_iter()
+            .map(|(project_id, tables)| ProjectLabels { project_id, tables })
+            .collect();
+        out
     }
-    let mut by_project: BTreeMap<i64, Vec<TableLabels>> = BTreeMap::new();
-    for ((project, _), draft) in drafts {
-        if draft.changed {
-            by_project.entry(project).or_default().push(draft.table);
-        }
-    }
-    out.projects = by_project
-        .into_iter()
-        .map(|(project_id, tables)| ProjectLabels { project_id, tables })
-        .collect();
-    out
 }
 
 /// How many names a project holds at most, as the store counts them.
@@ -221,7 +265,9 @@ mod tests {
         )
     }
 
-    fn written(labels: &Labels) -> Vec<(String, Option<String>, Vec<(String, String)>)> {
+    type Written = (String, Option<String>, Vec<(String, String)>);
+
+    fn written(labels: &Labels) -> Vec<Written> {
         labels.projects[0]
             .tables
             .iter()

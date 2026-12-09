@@ -77,12 +77,12 @@ impl Draft<'_, '_> {
                 "a calculation on a column through a foreign key",
             ));
         }
-        if let Some(alias) = &field.join_alias {
-            if self.aliases.get(alias) != Some(alias) {
-                return Err(Unfit::Shape(
-                    "a calculation on a joined table under another name",
-                ));
-            }
+        if let Some(alias) = &field.join_alias
+            && self.aliases.get(alias) != Some(alias)
+        {
+            return Err(Unfit::Shape(
+                "a calculation on a joined table under another name",
+            ));
         }
         super::columns::plain_info(self.scope.catalog, field)?;
         Ok(())

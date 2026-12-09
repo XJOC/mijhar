@@ -7,23 +7,23 @@ use super::Unfit;
 use crate::mbql::ParamKind;
 use crate::mbql::write::testing::{fld, joined, param, run, run_params, target};
 
-fn count() -> Value {
+pub(super) fn count() -> Value {
     json!(["count", {"lib/uuid": "c"}])
 }
 
-fn by_unit(field: i64, unit: &str) -> Value {
+pub(super) fn by_unit(field: i64, unit: &str) -> Value {
     let mut f = fld(field);
     f[1]["temporal-unit"] = json!(unit);
     f
 }
 
 /// The definition of a one-stage question, as the JSON the store keeps.
-fn def(stage: Value) -> Value {
+pub(super) fn def(stage: Value) -> Value {
     let translated = run(vec![stage]).unwrap();
     serde_json::to_value(translated.definition.unwrap()).unwrap()
 }
 
-fn unfit(stage: Value) -> String {
+pub(super) fn unfit(stage: Value) -> String {
     run(vec![stage])
         .unwrap()
         .definition
@@ -31,7 +31,7 @@ fn unfit(stage: Value) -> String {
         .to_string()
 }
 
-fn orders(extra: Value) -> Value {
+pub(super) fn orders(extra: Value) -> Value {
     let mut stage = json!({"source-table": 10, "fields": [fld(1)]});
     for (key, value) in extra.as_object().unwrap() {
         stage[key] = value.clone();
@@ -39,11 +39,11 @@ fn orders(extra: Value) -> Value {
     stage
 }
 
-fn conditions_of(filters: Vec<Value>) -> Value {
+pub(super) fn conditions_of(filters: Vec<Value>) -> Value {
     def(orders(json!({"filters": filters})))["conditions"].clone()
 }
 
-fn column(table: &str, name: &str) -> Value {
+pub(super) fn column(table: &str, name: &str) -> Value {
     json!({"table": table, "name": name})
 }
 
@@ -75,159 +75,6 @@ fn a_summary_by_a_month_with_a_join_and_a_filter_gets_the_contract_shape() {
         "limit": null
     });
     assert_eq!(def(stage), expected);
-}
-
-#[test]
-fn text_conditions_keep_their_values_and_negation() {
-    let status = || fld(3);
-    let got = conditions_of(vec![
-        json!(["=", {}, status(), "a", "b"]),
-        json!(["!=", {}, status(), "void"]),
-        json!(["contains", {"case-sensitive": false}, status(), "pen"]),
-        json!(["starts-with", {}, status(), "pen"]),
-        json!(["is-empty", {}, status()]),
-        json!(["not-empty", {}, status()]),
-        json!(["is-null", {}, status()]),
-        json!(["not-null", {}, status()]),
-    ]);
-    let ops: Vec<(&str, Option<&Value>)> = got
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|c| (c["op"].as_str().unwrap(), c.get("values")))
-        .collect();
-    let a_b = json!(["a", "b"]);
-    let void = json!(["void"]);
-    let pen = json!(["pen"]);
-    assert_eq!(
-        ops,
-        [
-            ("is", Some(&a_b)),
-            ("is_not", Some(&void)),
-            ("contains", Some(&pen)),
-            ("starts_with", Some(&pen)),
-            ("empty", None),
-            ("not_empty", None),
-            ("null", None),
-            ("not_null", None),
-        ]
-    );
-}
-
-#[test]
-fn number_conditions_use_the_number_operations() {
-    let total = || fld(2);
-    let got = conditions_of(vec![
-        json!(["=", {}, total(), 5, 6]),
-        json!(["!=", {}, total(), 5]),
-        json!([">", {}, total(), 10]),
-        json!([">=", {}, total(), 10.5]),
-        json!(["<", {}, total(), -1]),
-        json!(["<=", {}, total(), 0]),
-        json!(["between", {}, total(), 1, 10]),
-        json!(["is-empty", {}, total()]),
-    ]);
-    let shown: Vec<(String, Value)> = got
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|c| (c["op"].as_str().unwrap().to_owned(), c["values"].clone()))
-        .collect();
-    let expected = [
-        ("eq", json!(["5", "6"])),
-        ("ne", json!(["5"])),
-        ("gt", json!(["10"])),
-        ("gte", json!(["10.5"])),
-        ("lt", json!(["-1"])),
-        ("lte", json!(["0"])),
-        ("between", json!(["1", "10"])),
-        // A number is empty when it is NULL, as the translator writes it.
-        ("null", Value::Null),
-    ];
-    let expected: Vec<(String, Value)> = expected
-        .into_iter()
-        .map(|(op, values)| (op.to_owned(), values))
-        .collect();
-    assert_eq!(shown, expected);
-}
-
-#[test]
-fn date_conditions_take_whole_days() {
-    let created = || fld(4);
-    let got = conditions_of(vec![
-        json!(["=", {}, created(), "2024-03-05"]),
-        json!(["<", {}, created(), "2024-03-05"]),
-        json!([">", {}, created(), "2024-03-05"]),
-        json!(["between", {}, created(), "2024-01-01", "2024-01-31"]),
-    ]);
-    let shown: Vec<(&str, &Value)> = got
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|c| (c["op"].as_str().unwrap(), &c["values"]))
-        .collect();
-    let day = json!(["2024-03-05"]);
-    let month = json!(["2024-01-01", "2024-01-31"]);
-    assert_eq!(
-        shown,
-        [
-            ("on", &day),
-            ("before", &day),
-            ("after", &day),
-            ("between", &month)
-        ]
-    );
-}
-
-#[test]
-fn the_last_periods_count_the_current_one_in_their_number_when_it_is_included() {
-    let stage = |amount: Value, unit: &str, include: bool| json!(["time-interval", {"include-current": include}, fld(4), amount, unit]);
-    let got = conditions_of(vec![
-        stage(json!(-6), "day", true),
-        stage(json!(-30), "day", false),
-        stage(json!("current"), "month", false),
-        stage(json!(-1), "quarter", true),
-        stage(json!(-1), "year", false),
-    ]);
-    let shown: Vec<(&str, u64, bool)> = got
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|c| {
-            (
-                c["unit"].as_str().unwrap(),
-                c["count"].as_u64().unwrap(),
-                c["current"].as_bool().unwrap(),
-            )
-        })
-        .collect();
-    assert_eq!(
-        shown,
-        [
-            ("day", 7, true),
-            ("day", 30, false),
-            ("month", 1, true),
-            ("quarter", 2, true),
-            ("year", 1, false)
-        ]
-    );
-}
-
-#[test]
-fn and_is_flattened_and_a_calculation_is_named_and_typed() {
-    let both = json!(["and", {}, ["=", {}, fld(3), "a"], ["is-null", {}, fld(6)]]);
-    let net = json!(["-", {"lib/expression-name": "net"}, fld(2), fld(2)]);
-    let stage = orders(json!({
-        "expressions": [net],
-        "filters": [both, [">", {}, ["expression", {"base-type": "type/Decimal"}, "net"], 100]],
-    }));
-    let got = def(stage);
-    assert_eq!(got["conditions"].as_array().unwrap().len(), 3);
-    assert_eq!(
-        got["computed"],
-        json!([{"name": "net", "expr": "`orders`.`total` - `orders`.`total`", "type": "number"}])
-    );
-    assert_eq!(got["conditions"][2]["column"], json!({"computed": "net"}));
 }
 
 #[test]
@@ -316,53 +163,6 @@ fn a_filter_through_a_foreign_key_has_no_definition() {
 }
 
 #[test]
-fn what_the_builder_cannot_write_gives_the_first_reason() {
-    let reason = |filter: Value| unfit(orders(json!({"filters": [filter]})));
-    let or = json!(["or", {}, ["is-null", {}, fld(6)], ["not-null", {}, fld(3)]]);
-    assert_eq!(reason(or), "an OR or a NOT between conditions");
-    assert_eq!(
-        reason(json!(["not", {}, ["is-null", {}, fld(6)]])),
-        "an OR or a NOT between conditions"
-    );
-    assert_eq!(
-        reason(json!(["does-not-contain", {}, fld(3), "x"])),
-        "a text condition the builder does not write"
-    );
-    assert_eq!(
-        reason(json!(["ends-with", {}, fld(3), "x"])),
-        "a text condition the builder does not write"
-    );
-    assert_eq!(
-        reason(json!(["contains", {}, fld(3), "x", "y"])),
-        "a text condition with several values"
-    );
-    assert_eq!(
-        reason(json!(["!=", {}, fld(4), "2024-01-01"])),
-        "a date that is not equal to a day"
-    );
-    assert_eq!(
-        reason(json!([">=", {}, fld(4), "2024-01-01"])),
-        "a date compared with the day itself included"
-    );
-    assert_eq!(
-        reason(json!(["=", {}, fld(4), "2024-01-01 10:00:00"])),
-        "a date with a time of day"
-    );
-    assert_eq!(
-        reason(json!(["time-interval", {}, fld(4), 3, "day"])),
-        "a period that has not come yet"
-    );
-    assert_eq!(
-        reason(json!(["=", {}, fld(2), 1e30])),
-        "a number the builder does not write"
-    );
-    assert_eq!(
-        reason(json!(["=", {}, fld(5), true])),
-        "a condition the builder has no operation for"
-    );
-}
-
-#[test]
 fn a_question_with_a_second_stage_has_no_definition() {
     let first = json!({"source-table": 10, "aggregation": [count()], "breakout": [fld(3)]});
     let count_column = json!(["field", {"base-type": "type/Integer"}, "count"]);
@@ -432,4 +232,52 @@ fn a_definition_survives_the_store_round_trip() {
     let value = def(stage);
     let again: BuilderDef = serde_json::from_value(value.clone()).unwrap();
     assert_eq!(serde_json::to_value(again).unwrap(), value);
+}
+
+#[test]
+fn a_calculation_on_a_join_under_another_name_has_no_definition_but_under_its_own_it_does() {
+    let join = |alias: &str| {
+        json!({"alias": alias, "strategy": "left-join", "fields": "none",
+            "conditions": [["=", {}, fld(8), joined(20, alias)]],
+            "stages": [{"lib/type": "mbql.stage/mbql", "source-table": 11}]})
+    };
+    let stage = |alias: &str| {
+        let upper = json!(["coalesce", {"lib/expression-name": "r"}, joined(22, alias), "none"]);
+        json!({"source-table": 10, "joins": [join(alias)], "expressions": [upper],
+            "fields": [["expression", {"base-type": "type/Text"}, "r"]]})
+    };
+    assert_eq!(
+        unfit(stage("Customers")),
+        "a calculation on a joined table under another name"
+    );
+    let got = def(stage("customers"));
+    assert_eq!(
+        got["computed"],
+        json!([{"name": "r", "expr": "COALESCE(`customers`.`region`, 'none')", "type": "text"}])
+    );
+}
+
+#[test]
+fn rows_need_their_columns_listed_once_each() {
+    let twice = json!({"source-table": 10, "fields": [fld(1), fld(1)]});
+    assert_eq!(unfit(twice), "the same column listed twice");
+}
+
+#[test]
+fn a_join_starting_from_a_later_join_or_naming_a_constant_has_no_definition() {
+    let on = |left: Value, right: Value| {
+        json!({"alias": "C", "strategy": "left-join", "fields": "none",
+            "conditions": [["=", {}, left, right]],
+            "stages": [{"lib/type": "mbql.stage/mbql", "source-table": 11}]})
+    };
+    let constant = json!(["value", {"base-type": "type/Text"}, "x"]);
+    let stage = json!({"source-table": 10, "aggregation": [count()],
+        "joins": [on(constant, joined(22, "C"))]});
+    assert_eq!(
+        unfit(stage),
+        "a join that compares a column with a constant"
+    );
+    let stage = json!({"source-table": 10, "aggregation": [count()],
+        "joins": [on(joined(21, "C"), joined(22, "C"))]});
+    assert_eq!(unfit(stage), "a join that does not compare its own table");
 }

@@ -15,6 +15,8 @@ mod cases_tests;
 #[cfg(test)]
 pub(super) mod cases_fixtures;
 #[cfg(test)]
+mod condition_tests;
+#[cfg(test)]
 mod tests;
 
 use std::collections::HashMap;

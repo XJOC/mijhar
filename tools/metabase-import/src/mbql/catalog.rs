@@ -165,6 +165,37 @@ mod tests {
     }
 
     #[test]
+    fn the_names_metabase_shows_and_the_database_of_a_table_are_kept() {
+        let fields = json!([
+            {"id": 1, "name": "created_at", "table_id": 10, "display_name": "Day of sale"},
+            {"id": 2, "name": "id", "table_id": 10},
+            {"id": 3, "name": "x", "table_id": 11, "display_name": null}
+        ]);
+        let tables = json!([
+            {"id": 11, "name": "b", "db_id": 3},
+            {"id": 10, "name": "orders", "db_id": 2, "display_name": "Sales"}
+        ]);
+        let catalog = Catalog::from_json(fields, tables);
+        let shown = |id| catalog.field(id).and_then(|f| f.display_name.as_deref());
+        assert_eq!(
+            (shown(1), shown(2), shown(3)),
+            (Some("Day of sale"), None, None)
+        );
+        let tables: Vec<_> = catalog
+            .tables()
+            .into_iter()
+            .map(|(id, t)| (id, t.database, t.display_name.as_deref()))
+            .collect();
+        assert_eq!(tables, [(10, Some(2), Some("Sales")), (11, Some(3), None)]);
+        let columns: Vec<_> = catalog
+            .columns_of(10)
+            .iter()
+            .map(|f| f.name.as_str())
+            .collect();
+        assert_eq!(columns, ["created_at", "id"]);
+    }
+
+    #[test]
     fn an_export_without_the_files_gives_an_empty_catalog() {
         let dir = tempfile::tempdir().unwrap();
         let catalog = Catalog::read(dir.path()).unwrap();

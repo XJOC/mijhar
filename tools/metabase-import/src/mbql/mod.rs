@@ -15,7 +15,7 @@ mod write;
 
 use std::collections::HashMap;
 
-pub(crate) use self::catalog::Catalog;
+pub(crate) use self::catalog::{Catalog, FieldInfo, TableInfo};
 pub(crate) use self::params::{Param, ParamKind};
 pub(crate) use self::refusal::Refusal;
 pub(crate) use self::write::{Translated, Unfit};
