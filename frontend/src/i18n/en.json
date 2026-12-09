@@ -705,5 +705,19 @@
   "pwdialog.saved_other": "Password set. The user was signed out of their devices.",
   "pwdialog.saved_self": "Your password is set. You were signed out of your other devices.",
   "pwdialog.busy": "The server is busy with other sign-ins. Try again in a moment.",
-  "pwdialog.failed": "Could not save the password. Nothing changed."
+  "pwdialog.failed": "Could not save the password. Nothing changed.",
+  "drill.hint_filter": "Click to filter the dashboard by \"{value}\"",
+  "drill.hint_remove": "Click to remove the \"{value}\" filter",
+  "drill.mark_label": "{name}, {figure}",
+  "drill.plot_role": "clickable chart",
+  "drill.menu_label": "Actions for \"{value}\"",
+  "drill.menu_filter": "Filter the dashboard by \"{value}\"",
+  "drill.menu_filter_hint": "Sets the \"{filter}\" filter for the dashboard's cards",
+  "drill.menu_remove": "Remove the \"{value}\" filter",
+  "drill.menu_remove_hint": "Clears the \"{filter}\" filter so the cards show every value",
+  "drill.note": "The dashboard is filtered: {filter} {value}, from \"{card}\".",
+  "drill.undo": "Undo",
+  "drill.note_close": "Close the note",
+  "drill.removed": "The \"{filter}\" filter was removed.",
+  "drill.undone": "Undid the \"{filter}\" filter change."
 }

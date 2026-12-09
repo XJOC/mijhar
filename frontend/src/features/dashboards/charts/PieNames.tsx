@@ -1,3 +1,6 @@
+import { MarkButton, markRowClass } from '../MarkButton';
+import { moveMarkFocus } from '../drill';
+import type { Marks } from '../drillContext';
 import type { PieNames as Place } from './chartConfig';
 
 interface PieNamesProps {
@@ -9,6 +12,10 @@ interface PieNamesProps {
   shares: readonly string[];
   place: Exclude<Place, 'none'>;
   dir: 'rtl' | 'ltr';
+  /** A slice and its name are one target: the name is a button when the slice filters. */
+  marks: Marks;
+  /** One per name: the slice's value as the card writes it. */
+  figures: readonly (string | null)[];
 }
 
 // Beside the ring the names take a fixed share of the card, so the ring keeps the rest.
@@ -24,11 +31,12 @@ const PLACE: Record<PieNamesProps['place'], string> = {
  * ring). HTML, not canvas, so a name takes the page's font and a long one is cut
  * with an ellipsis by CSS; the tooltip shows it whole.
  */
-export function PieNames({ names, colors, shares, place, dir }: PieNamesProps) {
+export function PieNames({ names, colors, shares, place, dir, marks, figures }: PieNamesProps) {
   return (
-    <ul dir={dir} className={`shrink-0 flex-col gap-1.5 self-center overflow-y-auto text-label text-ink-2 ${PLACE[place]}`} data-testid="pie-names">
+    <ul dir={dir} onKeyDown={(event) => moveMarkFocus(event, 'y')} className={`shrink-0 flex-col gap-1.5 self-center overflow-y-auto text-label text-ink-2 ${PLACE[place]}`} data-testid="pie-names">
       {names.map((name, index) => (
-        <li key={index} className="flex min-w-0 items-center gap-1.5">
+        <li key={index} className={`flex min-w-0 items-center gap-1.5 ${markRowClass(marks, index)}`}>
+          <MarkButton marks={marks} index={index} name={name} figure={figures[index] ?? null} />
           <span aria-hidden="true" className="size-2.5 shrink-0 rounded-hair" style={{ backgroundColor: colors[index] }} />
           <span className="min-w-0 flex-1 truncate" title={name}>
             {name}

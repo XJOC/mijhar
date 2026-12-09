@@ -5,6 +5,7 @@ import type { FilterValues, Layout, QueryResult } from '../../api/types';
 import { isCompactCard, isKpiLike, type QueryWidget } from './cardKind';
 import { drawsBarList } from './charts/barLayout';
 import { CardEmpty, CardError, CardRenderFailed, CardSkeleton, type CardActions } from './CardStates';
+import { SourceContext } from './drillContext';
 import { ErrorBoundary } from './ErrorBoundary';
 import { exportWidgetCsv } from './exportCsv';
 import { ExportNotice } from './ExportNotice';
@@ -73,7 +74,9 @@ export function WidgetCard({ widget, layout, filters, actions, projectName }: Wi
       {/* A table with rows bleeds to the cell's edges and scrolls itself; other content
           taller than the card scrolls inside it. */}
       <div className={`flex min-h-0 flex-1 flex-col ${widget.chart_type === 'table' && run.isSuccess && run.data.rows.length > 0 ? '-mx-3.5 -mb-3.5 mt-2.5' : 'mt-1 overflow-auto'}`}>
-        <CardBody widget={widget} run={run} actions={actions} />
+        <SourceContext value={widget.title}>
+          <CardBody widget={widget} run={run} actions={actions} />
+        </SourceContext>
       </div>
       {isKpiLike(widget.chart_type) && run.isSuccess && (
         <div className="mt-2">

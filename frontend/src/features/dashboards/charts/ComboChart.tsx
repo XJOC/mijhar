@@ -1,9 +1,13 @@
 import { useCallback, useMemo, useState } from 'react';
 
 import type { QueryResult, VisualConfig } from '../../../api/types';
+import { useMarks } from '../drillContext';
 import { RiyalSymbol } from '../../../components/Riyal';
 import { t } from '../../../i18n';
+import { resolveAxes } from './axes';
+import { CanvasMarks } from './CanvasMarks';
 import { ChartCanvas } from './ChartCanvas';
+import { figureText } from './figure';
 import { chartRoom } from './chartConfig';
 import { ChartProblemView } from './ChartProblemView';
 import { ChartTooltip } from './ChartTooltip';
@@ -18,6 +22,8 @@ import { useSize } from './useSize';
 interface ComboChartProps {
   result: QueryResult;
   visual: VisualConfig;
+  /** The card's title: the name of its keyboard group. */
+  title: string;
   /** The card's height in board rows: one row has no legend and fewer axis labels. */
   rows: number;
 }
@@ -80,14 +86,28 @@ function AxisMarks({ combo, colors }: { combo: Combo; colors: readonly string[] 
   ) : null;
 }
 
-function Body({ combo, rows }: { combo: Combo; rows: number }) {
+function Body({ combo, rows, result, visual, title }: { combo: Combo; rows: number; result: QueryResult; visual: VisualConfig; title: string }) {
   const look = useChartLook();
   const [tip, setTip] = useState<ChartTip | null>(null);
   // Chart.js reports on every pointer move; an unchanged tooltip keeps its render.
   const onTip = useCallback((next: ChartTip | null) => setTip((shown) => (sameTip(shown, next) ? shown : next)), []);
   const { ref, size } = useSize<HTMLDivElement>();
   const narrow = size !== null && size.width - AXES_WIDTH < NARROW_PLOT;
-  const config = useMemo(() => comboConfig(combo, look.theme, onTip, rows, narrow), [combo, look, onTip, rows, narrow]);
+  const [active, setActive] = useState<number | null>(null);
+  const marks = useMarks(result, resolveAxes(result, 'combo', visual).x);
+  const first = combo.data.series[0];
+  const drill = useMemo(
+    () =>
+      marks.active
+        ? {
+            clickable: (index: number) => marks.target(index) !== null,
+            pick: (index: number, native: Event | null, canvas: HTMLCanvasElement) => marks.pick(index, native, canvas, figureText(first, index)),
+            lit: marks.litIndex,
+          }
+        : undefined,
+    [marks, first],
+  );
+  const config = useMemo(() => comboConfig(combo, look.theme, onTip, rows, narrow, drill), [combo, look, onTip, rows, narrow, drill]);
   const colors = plotColors(look.theme, combo.data, 'bar');
   const { legend } = chartRoom(rows);
   return (
@@ -97,18 +117,19 @@ function Body({ combo, rows }: { combo: Combo; rows: number }) {
       {/* Chart.js sizes the canvas to its parent, which needs its own height. Keyed by theme
           because its plugins keep the colors they were made with. */}
       <div ref={ref} dir="ltr" className={`relative w-full flex-1 ${legend ? 'min-h-30' : 'min-h-0'}`} onPointerLeave={() => setTip(null)}>
-        <ChartCanvas key={look.mode} config={config} label={comboText(combo)} />
-        {tip !== null && <ChartTooltip tip={tip} data={combo.data} colors={colors} pie={false} dir={look.dir} squares={combo.kinds.map((kind) => kind === 'bar')} />}
+        <ChartCanvas key={look.mode} config={config} label={comboText(combo)} activeIndex={marks.active ? active : undefined} />
+        {marks.active && <CanvasMarks marks={marks} label={title} names={combo.data.shown} figure={(index) => figureText(first, index)} onActive={setActive} />}
+        {tip !== null && <ChartTooltip tip={tip} data={combo.data} colors={colors} pie={false} dir={look.dir} squares={combo.kinds.map((kind) => kind === 'bar')} hint={marks.hint(tip.points[0]?.index ?? -1)} />}
       </div>
     </div>
   );
 }
 
 /** Bars with a line over one shared x axis, in one Chart.js plot (charts.md, "Bars with a line"). */
-export function ComboChart({ result, visual, rows }: ComboChartProps) {
+export function ComboChart({ result, visual, title, rows }: ComboChartProps) {
   const computed = computeCombo(result, visual);
   if (!computed.ok) {
     return <ChartProblemView problem={computed.problem} />;
   }
-  return <Body combo={computed.combo} rows={rows} />;
+  return <Body combo={computed.combo} rows={rows} result={result} visual={visual} title={title} />;
 }

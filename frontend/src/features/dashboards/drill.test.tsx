@@ -1,0 +1,120 @@
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+
+import type { DashboardFilter, FilterValues, QueryResult } from '../../api/types';
+import { BarList } from './charts/BarList';
+import { toChartData } from './charts/chartData';
+import { columnTargets, drillTarget, fill, isChosen, isLit, pointOf, stepIndex, valuesAfterClick } from './drill';
+import { DrillContext, useMarks } from './drillContext';
+
+function filter(name: string, extra: Partial<DashboardFilter> = {}): DashboardFilter {
+  return { name, label: name, kind: 'text', multiple: false, allowed_values: [], ...extra };
+}
+
+const filters = [filter('city'), filter('tier', { allowed_values: ['gold'] })];
+
+describe('which marks can filter', () => {
+  it('takes the filter whose name is the column, and nothing else', () => {
+    expect(drillTarget('city', 'الرياض', filters)?.filter.name).toBe('city');
+    expect(drillTarget('region', 'x', filters)).toBeNull();
+    expect(drillTarget(null, 'x', filters)).toBeNull();
+  });
+
+  it('refuses NULL, blank and a value the filter does not accept', () => {
+    expect(drillTarget('city', null, filters)).toBeNull();
+    expect(drillTarget('city', '  ', filters)).toBeNull();
+    expect(drillTarget('tier', 'silver', filters)).toBeNull();
+    expect(drillTarget('tier', 'gold', filters)?.value).toBe('gold');
+  });
+
+  it('writes a number as text', () => {
+    expect(drillTarget('city', 7, filters)?.value).toBe('7');
+  });
+
+  it('gives no targets when no filter has the name, and none for a folded slice', () => {
+    const result: QueryResult = { columns: ['city', 'n'], rows: [['a', 1], ['b', 2], ['c', 3]], truncated: false };
+    expect(columnTargets(result, 'n', filters)).toEqual([]);
+    expect(columnTargets(result, 'city', filters).map((one) => one?.value)).toEqual(['a', 'b', 'c']);
+    expect(columnTargets(result, 'city', filters, 2).map((one) => one?.value ?? null)).toEqual(['a', 'b', null]);
+  });
+});
+
+describe('what a click writes', () => {
+  const target = { filter: filters[0] as DashboardFilter, value: 'جدة' };
+
+  it('replaces the filter value, and a second click on the same value clears it', () => {
+    const before: FilterValues = { city: ['الرياض'], tier: [] };
+    expect(valuesAfterClick(target, before)).toEqual({ city: ['جدة'], tier: [] });
+    const after = valuesAfterClick(target, { city: ['جدة'] });
+    expect(after).toEqual({ city: [] });
+    expect(isChosen(target, { city: ['جدة'] })).toBe(true);
+  });
+
+  it('sets one value on a multiple filter, which stays lit beside others', () => {
+    expect(valuesAfterClick(target, { city: ['جدة', 'مكة'] })).toEqual({ city: ['جدة'] });
+    expect(isLit(target, { city: ['جدة', 'مكة'] })).toBe(true);
+    expect(isChosen(target, { city: ['جدة', 'مكة'] })).toBe(false);
+  });
+});
+
+describe('the click', () => {
+  it('reads a touch from the pointer type and a keyboard click from the missing position', () => {
+    const tap = Object.assign(new Event('click'), { clientX: 10, clientY: 20, detail: 1, pointerType: 'touch' });
+    expect(pointOf(tap, null)).toEqual({ x: 10, y: 20, touch: true });
+    const mouse = Object.assign(new Event('click'), { clientX: 3, clientY: 4, detail: 1, pointerType: 'mouse' });
+    expect(pointOf(mouse, null).touch).toBe(false);
+    expect(pointOf(new Event('keydown'), null).touch).toBe(false);
+  });
+
+  it('moves along a row by arrows and jumps with Home and End', () => {
+    expect(stepIndex('ArrowRight', 0, 3, 'x')).toBe(1);
+    expect(stepIndex('ArrowRight', 2, 3, 'x')).toBe(2);
+    expect(stepIndex('ArrowUp', 1, 3, 'y')).toBe(0);
+    expect(stepIndex('End', 0, 3, 'y')).toBe(2);
+    expect(stepIndex('a', 0, 3, 'y')).toBeNull();
+  });
+
+  it('fills placeholders without reading the value as a pattern', () => {
+    expect(fill('x {a} y', { a: '$&' })).toBe('x $& y');
+  });
+});
+
+const result: QueryResult = { columns: ['city', 'n'], rows: [['الرياض', 5], ['جدة', 3]], truncated: false };
+
+function List({ applied }: { applied: FilterValues }) {
+  const marks = useMarks(result, 'city');
+  const chart = toChartData(result, { x: 'city', y: ['n'], money: [] }, 'bar');
+  return chart.ok ? (
+    <DrillContext value={{ filters, applied, pick: () => undefined }}>
+      <BarList data={chart.data} marks={marks} />
+    </DrillContext>
+  ) : null;
+}
+
+function Wrapped({ applied, provide }: { applied: FilterValues; provide: boolean }) {
+  return provide ? (
+    <DrillContext value={{ filters, applied, pick: () => undefined }}>
+      <List applied={applied} />
+    </DrillContext>
+  ) : (
+    <List applied={applied} />
+  );
+}
+
+describe('a bar list with a connected column', () => {
+  it('has no button without a filter of the column name', () => {
+    expect(renderToStaticMarkup(<Wrapped applied={{}} provide={false} />)).not.toContain('data-mark');
+  });
+
+  it('puts a button on every row, one tab stop, and lights the chosen row beside the dimmed rest', () => {
+    const html = renderToStaticMarkup(<Wrapped applied={{ city: ['جدة'] }} provide />);
+    expect(html.match(/data-mark/g)).toHaveLength(2);
+    expect(html.match(/aria-current="true"/g)).toHaveLength(1);
+    expect(html.match(/tabindex="0"/g)).toHaveLength(1);
+    expect(html).toContain('opacity-55');
+  });
+
+  it('dims nothing while the filter is empty', () => {
+    expect(renderToStaticMarkup(<Wrapped applied={{ city: [] }} provide />)).not.toContain('opacity-55');
+  });
+});

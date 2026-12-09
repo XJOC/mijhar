@@ -761,5 +761,19 @@
   "pwdialog.saved_other": "عُيّنت كلمة المرور، وخرج المستخدم من أجهزته.",
   "pwdialog.saved_self": "عُيّنت كلمة مرورك، وخرجت من أجهزتك الأخرى.",
   "pwdialog.busy": "الخادم مشغول بطلبات دخول أخرى. أعد المحاولة بعد لحظات.",
-  "pwdialog.failed": "تعذّر حفظ كلمة المرور، ولم يتغير شيء."
+  "pwdialog.failed": "تعذّر حفظ كلمة المرور، ولم يتغير شيء.",
+  "drill.hint_filter": "انقر لفلترة اللوحة بـ «{value}»",
+  "drill.hint_remove": "انقر لإزالة فلتر «{value}»",
+  "drill.mark_label": "{name}، {figure}",
+  "drill.plot_role": "رسم قابل للنقر",
+  "drill.menu_label": "إجراءات «{value}»",
+  "drill.menu_filter": "فلترة اللوحة بـ «{value}»",
+  "drill.menu_filter_hint": "يضبط فلتر «{filter}» لبطاقات اللوحة",
+  "drill.menu_remove": "إزالة فلتر «{value}»",
+  "drill.menu_remove_hint": "يُفرغ فلتر «{filter}» فتعود البطاقات إلى كل القيم",
+  "drill.note": "فُلترت اللوحة: {filter} {value}، من «{card}».",
+  "drill.undo": "تراجع",
+  "drill.note_close": "إغلاق الملاحظة",
+  "drill.removed": "أُزيل فلتر «{filter}».",
+  "drill.undone": "تراجعت عن فلترة اللوحة بفلتر «{filter}»."
 }
