@@ -238,6 +238,7 @@ a.tcell:focus-visible { outline-offset: -2px; }
 .confirm-in p small { display: block; font-size: calc(13px * var(--fs)); color: var(--muted); }
 .inline-new, .rename-in { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
 .rename-in .field { flex: 1 1 160px; }
+.tile .rename-in .field { flex-basis: 100%; }
 .fgroup-h .rename-in { flex: 1; }
 .field { height: 32px; padding-inline: 10px; border: 1px solid var(--seam-strong); border-radius: var(--r); background: var(--bg); font-size: calc(14px * var(--fs)); color: var(--ink); min-width: 0; }
 .field:focus { outline: none; border-color: var(--accent); }
@@ -250,16 +251,17 @@ a.tcell:focus-visible { outline-offset: -2px; }
 .mb > i { position: relative; min-width: 0; min-height: 0; background: var(--bg); }
 .mb.spaced { gap: 3px; background: none; border: 0; }
 .mb.spaced > i { border: 1px solid var(--seam-strong); border-radius: 2px; }
-.mb .k::before, .mb .k::after, .mb .p::before, .mb .t::before { content: ""; position: absolute; }
-.mb .k::before { top: 28%; inset-inline-start: 14%; width: 46%; height: 3px; border-radius: 1px; background: var(--muted); }
-.mb .k::after { top: 60%; inset-inline-start: 14%; width: 26%; height: 2px; border-radius: 1px; background: var(--seam-strong); }
+.mb .k::before, .mb .k::after, .mb .p::before { content: ""; position: absolute; }
+.mb .k::before { top: 28%; inset-inline-start: 14%; width: 46%; height: 3px; background: var(--muted); }
+.mb .k::after { top: 60%; inset-inline-start: 14%; width: 26%; height: 2px; background: var(--seam-strong); }
 .mb .l svg { position: absolute; inset: 22% 8% 16%; width: 84%; height: 62%; overflow: visible; }
 .mb .l polyline { fill: none; stroke: var(--muted); stroke-width: 1.4; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
-.mb .b { display: flex; flex-direction: column; justify-content: center; gap: 14%; padding-inline: 12%; }
-.mb .b span { height: 3px; background: var(--muted); border-start-end-radius: 1px; border-end-end-radius: 1px; }
+.mb .b, .mb .t { display: flex; flex-direction: column; justify-content: center; gap: 14%; padding-inline: 12%; }
+.mb .b span { height: 3px; background: var(--muted); }
+.mb .t { gap: 20%; padding-inline: 10%; }
+.mb .t span { height: 1px; background: var(--muted); }
 .mb .b span:nth-child(1) { width: 82%; } .mb .b span:nth-child(2) { width: 58%; } .mb .b span:nth-child(3) { width: 36%; }
 .mb .p::before { top: 50%; inset-inline-start: 50%; height: 56%; aspect-ratio: 1; translate: 50% -50%; border: 2px solid var(--muted); border-radius: 50%; }
-.mb .t::before { inset: 24% 12% 16%; background: repeating-linear-gradient(to bottom, var(--muted) 0 1px, transparent 1px 30%); opacity: .6; }
 
 /* menus and popovers */
 .menu { position: absolute; top: calc(100% + 6px); inset-inline-end: 0; z-index: 30; width: 280px; padding: 4px; border: 1px solid var(--seam-strong); border-radius: var(--r-m); background: var(--panel-2); }
@@ -408,7 +410,7 @@ dialog::backdrop { background: none; backdrop-filter: brightness(.5); }
   .rail, .col { visibility: hidden; transition: transform .24s var(--ease), visibility 0s linear .24s; }
   .drawer-open .rail, .drawer-open .col { transform: none; visibility: visible; transition: transform .24s var(--ease); }
   /* a page without a column: the drawer holds the sections alone */
-  .app.nocol .rail { height: auto; bottom: 0; }
+  .app.nocol .rail { height: auto; padding-bottom: 12px; border-bottom: 1px solid var(--seam-strong); }
   .app.nocol .col { display: none; }
   .drawer-open .drawer-x { opacity: 1; pointer-events: auto; }
   .drawer-brand { display: flex !important; position: fixed; z-index: 31; top: 16px; inset-inline-start: 18px; font-weight: 600; opacity: 0; pointer-events: none; transition: opacity .2s var(--ease); }
@@ -737,7 +739,7 @@ function layoutOf(d) {
   }
   return out;
 }
-const MARK = { l: (i) => `<svg viewBox="0 0 100 100" preserveAspectRatio="none"><polyline points="${LINES[i % 3]}"/></svg>`, b: () => '<span></span><span></span><span></span>' };
+const MARK = { l: (i) => `<svg viewBox="0 0 100 100" preserveAspectRatio="none"><polyline points="${LINES[i % 3]}"/></svg>`, b: () => '<span></span><span></span><span></span>', t: () => '<span></span><span></span><span></span>' };
 const mini = (d) => `<span class="mb${S.savedShape === 'spaced' ? ' spaced' : ''}" aria-hidden="true">${layoutOf(d).map(([k, w, h], i) => `<i class="${k}" style="grid-column:span ${w};grid-row:span ${h}">${MARK[k] ? MARK[k](d.id + i) : ''}</i>`).join('')}</span>`;
 const favBtn = (d) => `<button class="ib sm fav" data-act="fav" data-id="${d.id}" aria-pressed="${S.fav.has(d.id)}" aria-label="${S.fav.has(d.id) ? 'إزالة من المفضلة' : 'إضافة إلى المفضلة'}: ${esc(d.t)}" title="${S.fav.has(d.id) ? 'في المفضلة' : 'إضافة إلى المفضلة'}">${ic('star')}</button>`;
 function rowMenuBtn(kind, id, name) { return admin() ? `<button class="ib sm" data-act="rowmenu" data-kind="${kind}" data-id="${id}" aria-haspopup="menu" aria-expanded="false" aria-label="إجراءات «${esc(name)}»">${ic('more')}</button>` : ''; }
