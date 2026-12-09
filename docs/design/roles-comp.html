@@ -236,7 +236,7 @@ h3 { font-size: calc(14px * var(--fs)); font-weight: 600; }
 .sheet-empty { padding: 28px 16px; display: grid; gap: 8px; justify-items: start; }
 .sheet-empty p { max-width: 56ch; font-size: calc(14px * var(--fs)); color: var(--ink-2); text-wrap: pretty; }
 .browse { display: flex; flex-direction: column; align-items: flex-start; gap: 0; min-width: 0; }
-.dbs li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 10px; margin-top: 8px; }
+.side-col .dbs li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 10px; margin-top: 8px; }
 .dbs .db-n { min-width: 0; font-size: calc(14px * var(--fs)); line-height: 1.4; }
 .dbs .db-n small { display: block; font-size: calc(12px * var(--fs)); color: var(--muted); }
 .dbs .sw span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -254,6 +254,11 @@ h3 { font-size: calc(14px * var(--fs)); font-weight: 600; }
 .side-col .can .ic { margin-top: 3px; color: var(--accent-text); width: 14px; height: 14px; }
 .side-col .cannot .ic { margin-top: 3px; color: var(--muted); width: 14px; height: 14px; }
 .side-col p { margin-top: 8px; font-size: calc(13px * var(--fs)); color: var(--muted); text-wrap: pretty; }
+.stickyhead { position: sticky; top: -18px; z-index: 6; margin-inline: -24px; padding: 8px 24px 10px; background: var(--bg); border-bottom: 1px solid transparent; }
+.stickyhead.stuck { border-bottom-color: var(--seam); }
+.stickyhead .say { margin-top: 10px; }
+.stickyhead .consequence { margin-top: 10px; }
+.stickyhead + .editor { margin-top: 4px; }
 .name-field { display: flex; flex: 1 1 280px; align-items: center; gap: 10px; min-width: 0; }
 .name-input { flex: 0 1 380px; min-width: 0; height: 42px; padding-inline: 10px; border: 1px solid var(--seam); border-radius: var(--r-m); background: var(--panel); font-size: calc(22px * var(--fs)); font-weight: 600; line-height: 1.35; color: var(--ink); text-overflow: ellipsis; }
 .name-input:hover { border-color: var(--seam-strong); }
@@ -275,11 +280,11 @@ h3 { font-size: calc(14px * var(--fs)); font-weight: 600; }
 .person-head .role-of { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-inline-start: auto; font-size: calc(14px * var(--fs)); color: var(--muted); }
 .person-head .role-of b { color: var(--ink); }
 .frow.p { grid-template-columns: minmax(0, 1fr) 84px minmax(0, 290px); }
-.frow .level { display: inline-flex; align-items: center; gap: 6px; font-size: calc(13px * var(--fs)); color: var(--ink-2); white-space: nowrap; }
-.frow .level .ic { color: var(--muted); width: 14px; height: 14px; }
-.frow .level.build { color: var(--accent-text); font-weight: 500; }
-.frow .level.build .ic { color: var(--accent-text); }
-.frow .level.none { color: var(--muted); }
+.level { display: inline-flex; align-items: center; gap: 6px; font-size: calc(13px * var(--fs)); color: var(--ink-2); white-space: nowrap; }
+.level .ic { color: var(--muted); width: 14px; height: 14px; }
+.level.build { color: var(--accent-text); font-weight: 500; }
+.level.build .ic { color: var(--accent-text); }
+.level.none { color: var(--muted); }
 .hits li { padding: 12px 14px; border-top: 1px solid var(--grid); }
 .hits li:first-child { border-top: 0; }
 .hits .path { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: calc(14px * var(--fs)); }
@@ -407,6 +412,15 @@ table.t { width: 100%; border-collapse: collapse; font-size: calc(14px * var(--f
 .crow b { display: block; font-weight: 500; font-size: calc(14px * var(--fs)); }
 .crow small { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: calc(12px * var(--fs)); color: var(--muted); }
 .crow .acts { display: flex; align-items: center; gap: 4px; }
+.tabrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 16px; border-bottom: 1px solid var(--grid); }
+.tabrow .tabs { border-bottom: 0; }
+.card.arr { padding-bottom: 36px; }
+.card.arr[draggable="true"] { cursor: grab; }
+.card.arr header h3 { flex: 1; }
+.card.arr .size { position: absolute; inset-block-end: 4px; inset-inline-end: 4px; color: var(--muted); }
+.card.arr.held { background: color-mix(in oklab, var(--panel) 55%, var(--bg)); }
+.fixed-note { display: inline-flex; align-items: center; gap: 5px; order: 3; font-size: calc(12px * var(--fs)); color: var(--muted); white-space: nowrap; }
+.column > section.dim { opacity: .55; }
 .filters-row { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 12px 16px; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--grid); font-size: calc(14px * var(--fs)); }
 .filters-row:last-child { border-bottom: 0; }
 
@@ -497,6 +511,8 @@ table.t { width: 100%; border-collapse: collapse; font-size: calc(14px * var(--f
   .name-field { flex-basis: 100%; }
   .name-input { flex: 1 1 auto; height: 44px; }
   .editor .head-acts, .head-acts.role-acts { display: none; }
+  .stickyhead { position: static; margin: 0; padding: 0; }
+  .save-bar .note.loses { color: var(--warn); }
   .save-bar { position: sticky; bottom: 0; z-index: 15; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 14px -14px -24px; padding: 10px 14px; border-top: 1px solid var(--seam); background: var(--bg); }
   .save-bar .note { flex-basis: 100%; }
   .save-bar .btn { flex: 1; min-height: 44px; }
@@ -533,6 +549,7 @@ table.t { width: 100%; border-collapse: collapse; font-size: calc(14px * var(--f
   .board { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .card.w2, .card.w3, .card.w4 { grid-column: span 2; }
   .card header .fresh { display: none; }
+  .fixed-note { white-space: normal; }
   .card header .tools .wide { display: none; }
   .card header .tools .narrow { display: inline-grid; width: 40px; height: 40px; margin-block: -8px; margin-inline-end: -10px; }
   .btn .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -579,7 +596,7 @@ table.t { width: 100%; border-collapse: collapse; font-size: calc(14px * var(--f
   <span>معاينة التصميم، البيانات تجريبية</span>
   <select id="rAs" aria-label="من يفتح الصفحة"><option value="admin">مدير</option><option value="builder">من يبني</option><option value="builder0">يبني ولا يتصفح قاعدة</option><option value="viewer">مشاهد</option></select>
   <select id="rScreen" aria-label="الشاشة"></select>
-  <select id="rData" aria-label="البيانات"><option value="normal">ثلاثة مشاريع</option><option value="empty">لا أدوار مكتوبة بعد</option><option value="one">مشروع واحد</option><option value="twenty">عشرون مشروعاً</option></select>
+  <select id="rData" aria-label="البيانات"><option value="normal">ثلاثة مشاريع</option><option value="empty">لا أدوار مكتوبة بعد</option><option value="one">مشروع واحد</option><option value="twenty">عشرون مشروعاً</option><option value="full">مئة دور</option></select>
   <select id="rState" aria-label="الحالة"><option value="data">البيانات</option><option value="loading">التحميل</option><option value="error">خطأ</option></select>
   <select id="rTheme" aria-label="الوضع"><option value="dark">داكن</option><option value="light">فاتح</option></select>
   <button class="ib toggle" data-act="review-min" aria-label="طي أدوات المعاينة" aria-expanded="true"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
@@ -619,6 +636,8 @@ const PATHS = {
   area: '<path d="M4 19V15l5-6 4 3 7-7v14Z"/>',
   bar: '<path d="M6 20v-8M12 20V5M18 20v-5"/>',
   kpi: '<path d="M5 8h9M5 13h14M5 18h6"/>',
+  grip: '<path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01"/>',
+  size: '<path d="M6 12v6h6M18 12V6h-6"/>',
   pie: '<path d="M12 4a8 8 0 1 0 8 8h-8Z"/><path d="M15 3.5V9h5.5A6.5 6.5 0 0 0 15 3.5Z"/>',
   sidebar: '<rect x="3.5" y="5" width="17" height="14" rx="1.5"/><path d="M14.5 5v14"/>',
 };
@@ -687,6 +706,7 @@ function rolesFor(mode) {
     { id: 5, name: 'محلل البيانات', g: G({ 1: 'view', 2: 'view', 3: 'view' }, [1, 2, 3]) },
     { id: 6, name: 'محررو التسويق', g: G({ 3: 'build' }) },
   ];
+  if (mode === 'full') return roles.concat(Array.from({ length: 100 - roles.length }, (_, i) => ({ id: i + 7, name: `دور تجريبي ${i + 7}`, g: G({ 3: 'view' }) })));
   if (mode === 'one') return roles.slice(0, 3).map((r) => ({ ...r, g: r.id === 2 ? G({ 13: 'build' }, [1]) : r.g }));
   if (mode === 'twenty') Object.assign(roles[0].g.f, { 40: 'view', 42: 'view', 4501: 'view', 4502: 'build', 4601: 'view', 4701: 'view' });
   return roles;
@@ -725,7 +745,7 @@ const S = {
   state: params.get('state') || 'data', theme: params.get('theme') || 'dark',
   role: params.get('role') || '1', user: +(params.get('user') || 2), folder: +(params.get('folder') || 11), dash: params.get('dash') || 'sales',
   find: params.get('find') || '', draft: null, saved: null, open: {}, touched: new Set(), view: 'granted', fsearch: '',
-  strip: null, status: null, rowStatus: {}, newDash: false, gone: {}, tab: 'q',
+  strip: null, status: null, rowStatus: {}, newDash: false, gone: {}, tab: 'q', card: '', order: null, wide: {}, tabbed: false,
 };
 let DB = null;
 function load() {
@@ -828,11 +848,11 @@ const canBrowse = (did) => S.as === 'admin' || mine().d.includes(did);
 
 /* ---------- shell ---------- */
 const SETTINGS = ['roles', 'role', 'new', 'people', 'person'];
-const BARE = ['card', 'cardlock', 'sqlcard'];
+const BARE = ['card', 'cardlock', 'sqlcard', 'arrange'];
 const SCREENS = {
-  admin: [['roles', 'الأدوار'], ['role', 'محرر الدور'], ['new', 'دور جديد'], ['people', 'الأشخاص'], ['person', 'صلاحيات شخص'], ['folder', 'صفحة مجلد'], ['dash', 'لوحة']],
-  builder: [['folder', 'مجلد يبني فيه'], ['dash', 'لوحة'], ['edit', 'تعديل اللوحة'], ['card', 'محرر بطاقة المنشئ'], ['cardlock', 'بطاقة على قاعدة لا يتصفحها'], ['sqlcard', 'بطاقة SQL للمدير']],
-  builder0: [['folder', 'مجلد يبني فيه'], ['dash', 'لوحة'], ['edit', 'تعديل اللوحة']],
+  admin: [['roles', 'الأدوار'], ['role', 'محرر الدور'], ['new', 'دور جديد'], ['people', 'الأشخاص'], ['person', 'صلاحيات شخص'], ['folder', 'صفحة مجلد'], ['dash', 'لوحة'], ['edit', 'تعديل اللوحة'], ['arrange', 'ترتيب البطاقات']],
+  builder: [['folder', 'مجلد يبني فيه'], ['dash', 'لوحة'], ['edit', 'تعديل اللوحة'], ['arrange', 'ترتيب البطاقات'], ['card', 'محرر بطاقة المنشئ'], ['cardlock', 'بطاقة على قاعدة لا يتصفحها'], ['sqlcard', 'بطاقة SQL للمدير']],
+  builder0: [['folder', 'مجلد يبني فيه'], ['dash', 'لوحة'], ['edit', 'تعديل اللوحة'], ['arrange', 'ترتيب البطاقات'], ['cardlock', 'بطاقة على قاعدة لا يتصفحها'], ['sqlcard', 'بطاقة SQL للمدير']],
   viewer: [['folder', 'صفحة مجلد'], ['dash', 'لوحة']],
 };
 const DASHES = [
@@ -844,7 +864,7 @@ const DASHES = [
   { id: 'stock', folder: 21, t: 'حركة المخزون', when: 'عُدّلت أمس', cards: 4 },
 ];
 const dash = () => DASHES.find((d) => d.id === S.dash) || DASHES[0];
-const here = () => (S.screen === 'folder' ? (DB.node[S.folder] ? S.folder : DB.roots[0]) : ['dash', 'edit'].includes(S.screen) ? dash().folder : null);
+const here = () => (S.screen === 'folder' ? (DB.node[S.folder] ? S.folder : DB.roots[0]) : ['dash', 'edit', 'arrange'].includes(S.screen) ? dash().folder : null);
 
 function sideFolder(id, cur, depth) {
   const g = mine();
@@ -878,7 +898,7 @@ const skRows = (n, w = [38, 62, 48, 70, 54]) => Array.from({ length: n }, (_, i)
 const errorBox = (title, text) => `<div class="state" role="alert"><h2>${ic('warn')}${title}</h2><p>${text}</p><button class="btn" data-act="retry">${ic('refresh')}إعادة المحاولة</button></div>`;
 
 /* ---------- roles list ---------- */
-const titleRoles = (canAdd) => `<div class="title-row"><div><h1>الأدوار</h1><p class="lede">الدور يحدد ما يراه صاحبه وأين يبني وما يتصفحه. لكل شخص دور واحد، وتستطيع أن تزيد لشخص بعينه.</p></div>${canAdd ? `<div class="actions"><button class="btn primary" data-go="role" data-role="new" ${DB.roles.length >= 100 ? 'aria-disabled="true"' : ''}>${ic('plus')}دور جديد</button></div>` : ''}</div>`;
+const titleRoles = (canAdd) => `<div class="title-row"><div><h1>الأدوار</h1><p class="lede">الدور يحدد ما يراه صاحبه وأين يبني وما يتصفحه. لكل شخص دور واحد، وتستطيع أن تزيد لشخص بعينه.</p></div>${canAdd ? `<div class="actions">${DB.roles.length >= 100 ? '<span class="note" id="fullNote">بلغت 100 دور. احذف دوراً لتكتب آخر.</span>' : ''}<button class="btn primary" data-go="role" data-role="new" ${DB.roles.length >= 100 ? 'aria-disabled="true" aria-describedby="fullNote"' : ''}>${ic('plus')}دور جديد</button></div>` : ''}</div>`;
 function holdersCell(list) {
   if (!list.length) return '<div class="holders"><b>لا أحد</b></div>';
   return `<div class="holders"><b>${many(list.length, 'person')}</b><span>${list.map((u) => esc(u.name.split(' ')[0])).join('، ')}</span></div>`;
@@ -1023,8 +1043,7 @@ function saveState() {
 function editorHead() {
   const { note, off, changed } = saveState();
   const bad = nameError();
-  return `<nav class="crumbs" aria-label="المسار"><a href="#" data-go="roles">الأدوار</a><span aria-hidden="true">/</span><span>${S.draft.id === 'new' ? 'دور جديد' : esc(S.saved.name)}</span></nav>
-    <div class="title-row"><div class="name-field"><label class="vh" for="roleName">اسم الدور</label><input id="roleName" class="name-input${bad ? ' bad' : ''}" value="${esc(S.draft.name)}" maxlength="60" placeholder="اسم الدور، مثل: قسم المبيعات" autocomplete="off" ${bad ? 'aria-invalid="true" aria-describedby="nameErr"' : ''}><span class="counter"><span id="count">${S.draft.name.length}</span>/60</span></div>
+  return `<div class="title-row"><div class="name-field"><label class="vh" for="roleName">اسم الدور</label><input id="roleName" class="name-input${bad ? ' bad' : ''}" value="${esc(S.draft.name)}" maxlength="60" placeholder="اسم الدور، مثل: قسم المبيعات" autocomplete="off" ${bad ? 'aria-invalid="true" aria-describedby="nameErr"' : ''}><span class="counter"><span id="count">${S.draft.name.length}</span>/60</span></div>
     <div class="actions head-acts role-acts"><span class="note" id="saveNote">${note}</span><button class="btn" data-act="cancel-role">إلغاء</button><button class="btn${changed ? ' primary' : ''}" id="saveBtn" data-act="save-role" ${off ? 'aria-disabled="true"' : ''}>حفظ الدور</button></div></div>
     <p class="field-err" id="nameErr" ${bad ? '' : 'hidden'}>${ic('warn', 's')}<span>${bad}</span></p>`;
 }
@@ -1039,11 +1058,15 @@ function losses() {
   const dbs = DB.dbs.filter((d) => a.d.includes(d.id) && !b.d.includes(d.id));
   return [see.length && named(see, 'رؤية'), build.length && named(build, 'البناء في'), dbs.length && `تصفح ${joinAr(dbs.map((d) => q(d.n)))}`].filter(Boolean);
 }
-function consequence() {
+function lossText() {
   const list = S.draft.id === 'new' ? [] : holders(S.draft.id);
   const lost = losses();
   if (!list.length || !lost.length) return '';
-  return `<div class="consequence" role="status">${ic('warn')}<span>عند الحفظ ${list.length === 1 ? 'يفقد شخص واحد' : list.length === 2 ? 'يفقد شخصان' : `يفقد ${many(list.length, 'person')}`}: ${joinAr(lost)}. ما زيد لأحدهم بنفسه يبقى له.</span></div>`;
+  return `عند الحفظ ${list.length === 1 ? 'يفقد شخص واحد' : list.length === 2 ? 'يفقد شخصان' : `يفقد ${many(list.length, 'person')}`}: ${joinAr(lost)}.`;
+}
+function consequence() {
+  const text = lossText();
+  return text ? `<div class="consequence" role="status">${ic('warn')}<span>${text} ما زيد لأحدهم بنفسه يبقى له.</span></div>` : '';
 }
 function roleScreen() {
   const back = '<nav class="crumbs"><a href="#" data-go="roles">الأدوار</a></nav>';
@@ -1051,11 +1074,13 @@ function roleScreen() {
   if (S.state === 'error') return `<div class="wrap">${back}${errorBox('تعذّر تحميل الدور', 'لم تصل المجلدات وقواعد البيانات من الخادم، ولا يُعدَّل الدور دونها. لم يتغير شيء.')}</div>`;
   if (!S.draft) openDraft();
   const { note, off, changed } = saveState();
-  return `<div class="wrap editor-page">${editorHead()}
+  const lost = lossText();
+  return `<div class="wrap editor-page"><nav class="crumbs" aria-label="المسار"><a href="#" data-go="roles">الأدوار</a><span aria-hidden="true">/</span><span>${S.draft.id === 'new' ? 'دور جديد' : esc(S.saved.name)}</span></nav>
+    <div class="stickyhead">${editorHead()}
     ${S.status ? `<p class="status${S.status.err ? ' err' : ''}" role="status" style="margin-top:10px">${ic(S.status.err ? 'warn' : 'check', 's')}<span>${S.status.text}</span></p>` : ''}
-    ${sayStrip(S.draft.g)}<div id="conseq">${consequence()}</div>
+    ${sayStrip(S.draft.g)}<div id="conseq">${consequence()}</div></div>
     <div class="editor"><div id="treeBox">${treePanel()}</div>${sideColumn()}</div>
-    <div class="save-bar"><span class="note" id="saveNote2">${note}</span><button class="btn" data-act="cancel-role">إلغاء</button><button class="btn${changed ? ' primary' : ''}" id="saveBtn2" data-act="save-role" ${off ? 'aria-disabled="true"' : ''}>حفظ الدور</button></div>
+    <div class="save-bar"><span class="note${lost ? ' loses' : ''}" id="saveNote2">${lost || note}</span><button class="btn" data-act="cancel-role">إلغاء</button><button class="btn${changed ? ' primary' : ''}" id="saveBtn2" data-act="save-role" ${off ? 'aria-disabled="true"' : ''}>حفظ الدور</button></div>
     ${foot()}</div>`;
 }
 
@@ -1177,7 +1202,7 @@ function personScreen() {
 
 /* ---------- what a builder sees ---------- */
 const mini = (n) => { const shapes = { 7: 'aaaabc', 5: 'aaaaf', 4: 'aagf', 3: 'dee' }; return `<div class="mini" aria-hidden="true">${[...shapes[n]].map((k) => `<i class="${k}"></i>`).join('')}</div>`; };
-const deleteLock = (d) => (S.as === 'admin' ? '' : d.link ? 'مقفلة: لها رابط عام.' : d.alert ? 'إحدى بطاقاتها عليها تنبيه.' : d.report ? 'لها تقرير مجدول.' : '');
+const deleteLock = (d) => (S.as === 'admin' ? '' : d.link ? 'لها رابط عام.' : d.alert ? 'إحدى بطاقاتها عليها تنبيه.' : d.report ? 'لها تقرير مجدول.' : '');
 const guides = (depth) => `<span class="guides" aria-hidden="true">${'<i></i>'.repeat(depth)}</span>`;
 const dashCount = (n) => (n === 0 ? 'لا لوحات' : n === 1 ? 'لوحة واحدة' : n === 2 ? 'لوحتان' : `<span class="mono">${n}</span> لوحات`);
 const crumbs = (ids) => ids.map((a) => `<a href="#" data-go="folder" data-folder="${a}">${esc(nameOf(a))}</a>`).join('<span aria-hidden="true">/</span>');
@@ -1219,11 +1244,18 @@ const CARDS = [
   { k: 'daily', t: 'الإيرادات اليومية', kind: 'line', w: 3, made: 'sql', db: 1 },
   { k: 'city', t: 'الطلبات حسب المدينة', kind: 'bar', made: 'builder', db: 1 },
 ];
-const editorFor = (c) => (S.as === 'admin' ? 'card' : c.made === 'sql' ? 'sqlcard' : canBrowse(c.db) ? 'card' : 'cardlock');
+const editorFor = (c) => (c.made === 'sql' ? 'sqlcard' : canBrowse(c.db) ? 'card' : 'cardlock');
+const adminEditor = (c) => (c.made === 'sql' ? 'editor-comp.html' : 'builder-comp.html');
+/* a card's edit control: the admin's editors are unchanged and drawn in their own pages */
+const editControl = (c, cls, inner, label) => (S.as === 'admin'
+  ? `<a class="${cls}" href="${adminEditor(c)}" aria-label="${esc(label)}">${inner}</a>`
+  : `<button type="button" class="${cls}" data-go="${editorFor(c)}" data-card="${c.k}" aria-label="${esc(label)}">${inner}</button>`);
+/* the alert and the report in this sample sit on one dashboard each */
+const cardsOf = (d) => (d.alert ? CARDS : CARDS.map((c) => ({ ...c, alert: false })));
 function cardTools(c, editable) {
   let edit = '';
   if (editable && c.alert && S.as !== 'admin') edit = `<button class="ib sm" data-act="why-locked" data-why="card" aria-haspopup="dialog" aria-label="البطاقة مقفلة: عليها تنبيه">${ic('lock')}</button>`;
-  else if (editable) edit = `<button class="ib sm" data-go="${editorFor(c)}" aria-label="تعديل بطاقة ${esc(c.t)}" title="تعديل البطاقة">${ic('build')}</button>`;
+  else if (editable) edit = editControl(c, 'ib sm', ic('build'), `تعديل بطاقة ${c.t}`);
   return `<div class="tools"><span class="wide">${edit}<button class="ib sm" aria-label="تحديث ${esc(c.t)}">${ic('refresh')}</button><button class="ib sm" aria-label="تنزيل نتائج ${esc(c.t)}">${ic('download')}</button></span><button class="ib sm narrow" data-act="card-menu" data-card="${c.k}" data-edit="${editable ? 1 : ''}" aria-haspopup="menu" aria-label="إجراءات البطاقة ${esc(c.t)}">${ic('more')}</button></div>`;
 }
 function cardBody(c) {
@@ -1244,51 +1276,91 @@ function dashScreen() {
   if (S.state === 'error') return `<div class="wrap">${head}${errorBox('تعذّر تحميل اللوحة', 'لم يصل رد من الخادم. تحقق من اتصالك، ثم أعد المحاولة.')}</div>`;
   return `<div class="wrap">${head}
     ${locked ? `<p class="lockline">${ic('lock')}<span>لوحة مقفلة لأن لها رابطاً عاماً: ما يتغير فيها يراه من ليس له حساب. تعديلها للمدير وحده.</span></p>` : ''}
-    <div class="board">${CARDS.map((c) => cardHtml(c, builds && !locked)).join('')}</div>${foot()}</div>`;
+    <div class="board">${cardsOf(d).map((c) => cardHtml(c, builds && !locked)).join('')}</div>${foot()}</div>`;
 }
 const noDb = () => S.as !== 'admin' && !DB.dbs.some((d) => canBrowse(d.id));
 const NO_DB = 'لا تتصفح أي قاعدة بيانات، فلا تنشئ بطاقة بالمنشئ. اطلب من المدير تصفح قاعدة.';
+const kindName = { kpi: 'مؤشر', line: 'خطي', bar: 'أعمدة أفقية' };
+function editRow(c) {
+  const locked = c.alert && S.as !== 'admin';
+  const tags = c.alert ? `<span class="tag">${ic('lock')}عليها تنبيه</span>` : c.made === 'sql' && S.as !== 'admin' ? '<span class="tag">استعلام المدير</span>' : '';
+  const acts = locked ? `<button class="ib" data-act="why-locked" data-why="card" aria-haspopup="dialog" aria-label="${esc(c.t)} مقفلة: عليها تنبيه">${ic('lock')}</button>` : `${editControl(c, 'ib', ic('build'), `تعديل ${c.t}`)}<button class="ib" data-act="drop-card" data-card="${c.k}" aria-haspopup="dialog" aria-label="حذف ${esc(c.t)}">${ic('trash')}</button>`;
+  return `<div class="crow">${ic(c.kind)}<div><b>${c.t}</b><small>${kindName[c.kind]}${tags}</small></div><div class="acts">${acts}</div></div>`;
+}
+const tabStrip = () => (S.tabbed
+  ? `<div class="tabrow"><div class="tabs" role="tablist" aria-label="تبويبات اللوحة"><button role="tab" aria-selected="true">عام</button><button role="tab" aria-selected="false">تبويب 2</button></div><button class="ib sm" data-act="tab-menu" aria-haspopup="menu" aria-label="إجراءات تبويب عام">${ic('more')}</button><button class="btn quiet" data-act="split-tabs">${ic('plus', 's')}تبويب جديد</button></div>`
+  : '<div class="tabrow"><span class="note">اللوحة بلا تبويبات.</span><button class="btn" data-act="split-tabs">تقسيم إلى تبويبات</button></div>');
+function filterSource(admin) {
+  const query = admin ? '<button type="button" role="radio" aria-checked="false" data-act="source">من استعلام</button>' : `<button type="button" role="radio" aria-checked="false" data-act="why-locked" data-why="values" aria-haspopup="dialog" aria-disabled="true">${ic('lock', 's')}من استعلام</button>`;
+  return `<div class="seg" role="radiogroup" aria-label="مصدر قيم فلتر المدينة"><button type="button" role="radio" aria-checked="false" data-act="source">يكتبها المشاهد</button><button type="button" role="radio" aria-checked="true" data-act="source">قائمة ثابتة</button>${query}</div>`;
+}
 function editScreen() {
-  const d = dash();
+  const d = dash(), cards = cardsOf(d), lock = deleteLock(d), admin = S.as === 'admin';
   const head = `<nav class="crumbs" aria-label="المسار">${crumbs(chain(d.folder).reverse())}<span aria-hidden="true">/</span><a href="#" data-go="dash" data-dash="${d.id}">${esc(d.t)}</a></nav>
     <div class="title-row"><h1>تعديل اللوحة</h1><div class="actions"><button class="btn" data-go="dash">تم</button></div></div>`;
   if (S.state === 'loading') return `<div class="wrap">${head}<div class="edit-sec" aria-busy="true" aria-label="جارٍ تحميل اللوحة">${skRows(6)}</div></div>`;
   if (S.state === 'error') return `<div class="wrap">${head}${errorBox('تعذّر تحميل اللوحة للتعديل', 'لم يصل رد من الخادم. لم يتغير شيء.')}</div>`;
-  const rows = CARDS.map((c) => {
-    const tags = c.alert ? `<span class="tag">${ic('lock')}عليها تنبيه</span>` : c.made === 'sql' ? '<span class="tag">استعلام المدير</span>' : '';
-    const acts = c.alert ? `<button class="ib" data-act="why-locked" data-why="card" aria-haspopup="dialog" aria-label="${esc(c.t)} مقفلة: عليها تنبيه">${ic('lock')}</button>` : `<button class="ib" data-go="${editorFor(c)}" aria-label="تعديل ${esc(c.t)}">${ic('build')}</button><button class="ib" aria-label="حذف ${esc(c.t)}">${ic('trash')}</button>`;
-    return `<div class="crow">${ic(c.kind === 'kpi' ? 'kpi' : c.kind === 'line' ? 'line' : 'bar')}<div><b>${c.t}</b><small>${c.kind === 'kpi' ? 'مؤشر' : c.kind === 'line' ? 'خطي' : 'أعمدة أفقية'}${tags}</small></div><div class="acts">${acts}</div></div>`;
-  }).join('');
+  if (!admin && d.link) return `<div class="wrap">${head}<p class="lockline">${ic('lock')}<span>${LOCKS.dash}</span></p></div>`;
+  const remove = lock
+    ? `<span class="note">لا تُحذف: ${lock} اطلب من المدير.</span><button class="btn" aria-disabled="true">${ic('lock')}حذف اللوحة</button>`
+    : `<span class="note">تُحذف معها بطاقاتها.</span><button class="btn danger" data-act="ask-delete-dash" data-dash="${d.id}" aria-haspopup="dialog">حذف اللوحة</button>`;
   return `<div class="wrap">${head}
-    <section class="edit-sec"><header><h2>الفلاتر</h2></header>
-      <div class="filters-row"><span>المدينة</span><div><div class="seg" role="radiogroup" aria-label="مصدر قيم فلتر المدينة"><button type="button" role="radio" aria-checked="false">يكتبها المشاهد</button><button type="button" role="radio" aria-checked="true">قائمة ثابتة</button><button type="button" role="radio" aria-checked="false" data-act="why-locked" data-why="values" aria-haspopup="dialog" aria-disabled="true">${ic('lock', 's')}من استعلام</button></div></div></div></section>
-    <section class="edit-sec"><header><h2>البطاقات</h2><span class="note"><span class="mono">${CARDS.length}</span></span><button class="btn primary" data-act="add-card" aria-haspopup="menu">${ic('plus')}إضافة بطاقة</button></header>${rows}</section>
-    <section class="edit-sec"><header><h2>حذف اللوحة</h2><span class="note">لا تُحذف: إحدى بطاقاتها عليها تنبيه. اطلب من المدير.</span><button class="btn" aria-disabled="true">${ic('lock')}حذف اللوحة</button></header></section>
+    <section class="edit-sec"><header><h2>الفلاتر</h2></header><div class="filters-row"><span>المدينة</span><div>${filterSource(admin)}</div></div></section>
+    <section class="edit-sec"><header><h2>التبويبات والبطاقات</h2><span class="note"><span class="mono">${cards.length}</span></span><button class="btn primary" data-act="add-card" aria-haspopup="menu">${ic('plus')}إضافة بطاقة</button></header>${tabStrip()}${cards.map(editRow).join('')}</section>
+    <section class="edit-sec"><header><h2>حذف اللوحة</h2>${remove}</header></section>
     ${foot()}</div>`;
+}
+/* arranging is the board's own mode: the same for a builder, and an SQL card moves like any other */
+function arrangeScreen() {
+  const d = dash();
+  S.order ||= CARDS.map((c) => c.k);
+  const cards = S.order.map((k) => cardsOf(d).find((c) => c.k === k)).filter(Boolean);
+  const head = `<div class="title-row"><div><nav class="crumbs" aria-label="المسار"><a href="#" data-go="dash" data-dash="${d.id}">${esc(d.t)}</a></nav><div class="h1-row"><h1>ترتيب البطاقات</h1><span class="tag">بيانات تجريبية</span></div></div><div class="actions"><button class="btn" data-act="arrange-cancel">إلغاء</button><button class="btn primary" data-go="dash">حفظ الترتيب</button></div></div>`;
+  if (S.state === 'loading') return `<div class="wrap">${head}<div class="board" aria-busy="true" aria-label="جارٍ تحميل اللوحة">${'<div class="card"><span class="sk" style="width:50%"></span></div>'.repeat(4)}</div></div>`;
+  if (S.state === 'error') return `<div class="wrap">${head}${errorBox('تعذّر تحميل اللوحة', 'لم يصل رد من الخادم. لم يتغير شيء.')}</div>`;
+  const tile = (c) => {
+    const w = S.wide[c.k] || c.w || 1, tall = c.kind !== 'kpi', fixed = c.alert && S.as !== 'admin';
+    const grip = fixed ? `<span class="fixed-note">${ic('lock', 's')}عليها تنبيه، فلا تتحرك</span>` : `<button class="ib sm grip" data-grip="${c.k}" aria-label="انقل ${esc(c.t)}: اسحبها أو استعمل الأسهم">${ic('grip')}</button>`;
+    const size = fixed ? '' : `<button class="ib sm size" data-act="resize" data-card="${c.k}" aria-label="غيّر عرض ${esc(c.t)}، وهو الآن ${w} من 4">${ic('size')}</button>`;
+    return `<article class="card arr${w > 1 ? ` w${w}` : ''}${tall ? ' h2' : ''}${fixed ? ' held' : ''}" ${fixed ? '' : `draggable="true" data-drag="${c.k}"`} aria-label="${esc(c.t)}"><header>${grip}<h3>${c.t}</h3></header>${cardBody(c)}${size}</article>`;
+  };
+  return `<div class="wrap">${head}<p class="lede">اسحب البطاقة من مقبضها أو حرّكها بالأسهم، وغيّر عرضها من زاويتها.${S.as === 'admin' ? '' : ' بطاقة SQL تتحرك كغيرها، واستعلامها لا يظهر.'}</p><div class="board">${cards.map(tile).join('')}</div></div>`;
 }
 
 /* ---------- the builder's editors: no SQL anywhere ---------- */
-const workHead = (title) => `<div class="work-head"><div><nav class="crumbs" aria-label="المسار"><a href="#" data-go="dash" data-dash="sales">مبيعات الشهر</a><span aria-hidden="true">/</span><span>تعديل بطاقة</span></nav><div class="name-field" style="margin-top:4px"><label class="vh" for="cardName">عنوان البطاقة</label><input class="name-input" id="cardName" value="${title}"></div></div><div class="actions"><button class="btn" data-go="dash">إلغاء</button><button class="btn primary">حفظ البطاقة</button></div></div>`;
-const pill = (html, cls = '', act = '') => `<button type="button" class="pill ${cls}" ${act}>${html}</button>`;
-const typeTiles = (active) => `<section><h2>نوع العرض</h2><div class="tiles-type">${[['kpi', 'مؤشر'], ['line', 'خطي'], ['area', 'مساحة'], ['bar', 'أعمدة'], ['pie', 'دائري'], ['table', 'جدول']].map(([i, t]) => `<button type="button" aria-pressed="${i === active}">${ic(i)}${t}</button>`).join('')}</div></section>`;
+const workHead = (title) => `<div class="work-head"><div><nav class="crumbs" aria-label="المسار"><a href="#" data-go="dash" data-dash="sales">مبيعات الشهر</a><span aria-hidden="true">/</span><span>تعديل بطاقة</span></nav><div class="name-field" style="margin-top:4px"><label class="vh" for="cardName">عنوان البطاقة</label><input class="name-input" id="cardName" value="${title}" placeholder="عنوان البطاقة"><span class="tag">بيانات تجريبية</span></div></div><div class="actions">${title ? '' : '<span class="note">اكتب عنواناً للبطاقة</span>'}<button class="btn" data-go="dash">إلغاء</button><button class="btn${title ? ' primary" data-go="dash' : '" aria-disabled="true'}">حفظ البطاقة</button></div></div>`;
+const pill = (html, cls = '', act = 'data-act="edit-pill" aria-haspopup="dialog"') => (cls.includes('fixed') ? `<span class="pill ${cls}">${html}</span>` : `<button type="button" class="pill ${cls}" ${act}>${html}</button>`);
+const addBtn = (text) => `<button type="button" class="add" data-act="add-part" aria-haspopup="dialog">${ic('plus', 's')}${text}</button>`;
+const COLUMNS = ['status', 'created_at', 'total', 'customers.city'];
+const typeTiles = (active) => `<section><h2>نوع العرض</h2><div class="tiles-type">${[['kpi', 'مؤشر'], ['line', 'خطي'], ['area', 'مساحة'], ['bar', 'أعمدة'], ['pie', 'دائري'], ['table', 'جدول']].map(([i, t]) => `<button type="button" data-act="type" aria-pressed="${i === active}">${ic(i)}${t}</button>`).join('')}</div></section>`;
 const sizeGroup = (w, h) => `<section><h2>العرض في اللوحة</h2><div class="seg" role="radiogroup" aria-label="العرض" style="grid-template-columns:repeat(4,1fr)">${[1, 2, 3, 4].map((n) => `<button role="radio" aria-checked="${n === w}">${n}</button>`).join('')}</div><h2>الارتفاع</h2><div class="seg" role="radiogroup" aria-label="الارتفاع" style="grid-template-columns:repeat(3,1fr)">${['صغير', 'متوسط', 'كبير'].map((t, i) => `<button role="radio" aria-checked="${i + 1 === h}">${t}</button>`).join('')}</div></section>`;
 const preview = (c, meta) => `<div class="tabs" role="tablist" aria-label="المعاينة"><button role="tab" aria-selected="true">البطاقة</button><button role="tab" aria-selected="false">الصفوف <span class="mono">1</span></button></div>
   <p class="note">في اللوحة: عمود واحد من 4 وصف واحد.</p>
   <div class="frame" style="height:174px;max-width:300px"><article class="card"><header><h3>${c.t}</h3></header>${cardBody(c)}</article></div>
   <div class="run-meta"><span>${meta}</span><button class="btn">${ic('refresh', 's')}تشغيل</button></div>`;
 const workSkeleton = (title) => `<div class="work">${workHead(title)}<div class="column" aria-busy="true" aria-label="جارٍ قراءة الجداول">${'<section><span class="sk" style="width:30%"></span><span class="sk" style="height:32px"></span></section>'.repeat(4)}</div><div class="canvas"><div class="frame"><div class="card"><span class="sk" style="width:40%"></span><span class="sk" style="height:24px;width:60%;margin-top:60px"></span></div></div></div></div>`;
+/* a new card starts as the builder does: pick a table first */
+function newCardScreen() {
+  const dbs = DB.dbs.filter((d) => canBrowse(d.id));
+  const dim = (title) => `<section class="dim"><h2>${title}</h2><span class="note">بعد اختيار الجدول</span></section>`;
+  return `<div class="work">${workHead('')}
+    <div class="column"><section><h2>قاعدة البيانات</h2><span class="sel-wrap"><select class="field" aria-label="قاعدة البيانات">${dbs.map((d) => `<option>${esc(d.n)}</option>`).join('')}</select>${ic('down')}</span><span class="note">القواعد التي تتصفحها فقط.</span></section>
+      <section><h2>البيانات</h2>${pill(`${ic('table', 's')}اختر جدولاً`, 'big', 'data-act="pick-table" aria-haspopup="dialog"')}</section>${dim('الشروط')}${dim('التلخيص')}${dim('الترتيب والحد')}</div>
+    <div class="canvas"><p class="note">تظهر المعاينة بعد اختيار الجدول.</p></div></div>`;
+}
 function cardScreen() {
-  const c = CARDS[0];
+  if (S.card === 'new' && S.state === 'data') return newCardScreen();
+  const c = CARDS.find((x) => x.k === S.card && x.made === 'builder') || CARDS[0];
   if (S.state === 'loading') return workSkeleton(c.t);
   const dbs = DB.dbs.filter((d) => canBrowse(d.id));
   const steps = S.state === 'error'
     ? `<section>${errorBox('تعذّر قراءة الجداول', 'لم ترد قاعدة «متجر الإنتاج». أعد المحاولة، وإن تكرر فأبلغ المدير.')}</section>`
     : S.tab === 'q' ? `<section><h2>قاعدة البيانات</h2><span class="sel-wrap"><select class="field" aria-label="قاعدة البيانات">${dbs.map((d) => `<option>${esc(d.n)}</option>`).join('')}</select>${ic('down')}</span><span class="note">القواعد التي تتصفحها فقط.</span></section>
       <section><h2>البيانات</h2>${pill(`${ic('table', 's')}<span class="id">orders</span><span class="rows">128,400</span>`, 'big', 'data-act="pick-table" aria-haspopup="dialog"')}
-        <div class="pills">${pill('<span class="id">net</span><span class="w">عمود محسوب أضافه المدير</span>', 'fixed', 'tabindex="-1"')}</div><div class="pills"><button type="button" class="add">${ic('plus', 's')}ربط جدول</button></div></section>
-      <section><h2>الشروط</h2><div class="pills">${pill('<span class="id">status</span><span class="w">هو</span><span class="id">completed</span>')}${pill('<span class="id">created_at</span><span class="w">في</span>هذا الشهر')}<button type="button" class="add">${ic('plus', 's')}شرط آخر</button></div></section>
-      <section><h2>التلخيص</h2><span class="note">احسب</span><div class="pills">${pill('<span class="w">مجموع</span><span class="id">net</span>')}<button type="button" class="add">${ic('plus', 's')}حساب</button></div><span class="note">مقسّماً حسب</span><div class="pills"><button type="button" class="add">${ic('plus', 's')}تقسيم</button></div></section>
-      <section><h2>الترتيب والحد</h2><div class="pills"><button type="button" class="add">${ic('plus', 's')}ترتيب</button>${pill('<span class="w">الحد</span>بلا حد')}</div></section>`
+        <div class="pills">${pill('<span class="id">net</span><span class="w">عمود محسوب أضافه المدير</span>', 'fixed')}</div><div class="pills">${addBtn('ربط جدول')}</div></section>
+      <section><h2>الشروط</h2><div class="pills">${pill('<span class="id">status</span><span class="w">هو</span><span class="id">completed</span>')}${pill('<span class="id">created_at</span><span class="w">في</span>هذا الشهر')}${addBtn('شرط آخر')}</div></section>
+      <section><h2>التلخيص</h2><span class="note">احسب</span><div class="pills">${pill('<span class="w">مجموع</span><span class="id">net</span>')}${addBtn('حساب')}</div><span class="note">مقسّماً حسب</span><div class="pills">${addBtn('تقسيم')}</div></section>
+      <section><h2>الترتيب والحد</h2><div class="pills">${addBtn('ترتيب')}${pill('<span class="w">الحد</span>بلا حد')}</div></section>`
       : typeTiles('kpi') + sizeGroup(1, 1);
   const canvas = S.state === 'error' ? '<p class="note">لا معاينة حتى تُقرأ الجداول.</p>' : preview(c, 'تحدّثت وحدها <span class="mono">09:14</span>، صف واحد');
   return `<div class="work">${workHead(c.t)}
@@ -1297,7 +1369,7 @@ function cardScreen() {
 }
 /* a builder card on a database the person does not browse: its look is theirs, its question is not */
 function cardLockScreen() {
-  const c = CARDS[3];
+  const c = CARDS.find((x) => x.k === S.card && x.made === 'builder') || CARDS[3];
   if (S.state === 'loading') return workSkeleton(c.t);
   const db = DB.dbs.find((d) => d.id === c.db) || { n: 'أرشيف التسويق' };
   return `<div class="work">${workHead(c.t)}
@@ -1306,18 +1378,18 @@ function cardLockScreen() {
       ${S.state === 'error' ? errorBox('تعذّر تشغيل البطاقة', 'حاول بعد قليل.') : preview(c, 'آخر تشغيل <span class="mono">09:14</span>')}</div></div>`;
 }
 function sqlScreen() {
-  const c = CARDS[4];
+  const c = CARDS.find((x) => x.k === S.card && x.made === 'sql') || CARDS[4];
   const body = S.state === 'loading' ? '<div class="card w3"><span class="sk" style="height:200px;margin-top:40px"></span></div>' : S.state === 'error' ? `<div class="card"><p class="note">تعذّر تشغيل البطاقة. حاول بعد قليل.</p><div style="margin-top:12px"><button class="btn" data-act="retry">${ic('refresh', 's')}إعادة المحاولة</button></div></div>` : `<article class="card"><header><h3>${c.t}</h3><span class="fresh">حُدّث قبل 3 دقائق</span></header>${lineChart()}</article>`;
   return `<div class="work">${workHead(c.t)}
     <div class="column">${typeTiles('line')}
-      <section><h2>الأعمدة</h2><span class="sel-wrap"><select class="field" aria-label="المحور الأفقي"><option>المحور الأفقي: day</option></select>${ic('down')}</span><span class="sel-wrap"><select class="field" aria-label="القيمة"><option>القيمة: revenue</option></select>${ic('down')}</span></section>
+      <section><h2>الأعمدة</h2><span class="sel-wrap"><select class="field" aria-label="المحور الأفقي"><option>المحور الأفقي: day</option><option>المحور الأفقي: month</option></select>${ic('down')}</span><span class="sel-wrap"><select class="field" aria-label="القيمة"><option>القيمة: revenue</option><option>القيمة: orders</option></select>${ic('down')}</span></section>
       ${sizeGroup(3, 2)}<section><button class="btn danger">${ic('trash', 's')}حذف البطاقة</button></section></div>
     <div class="canvas"><p class="lockline" style="margin-top:0">${ic('lock')}<span>استعلام هذه البطاقة كتبه المدير، فلا يظهر لك ولا يُعدَّل. تغيّر عنوانها وشكلها وحجمها، أو تحذفها.</span></p>
       <div class="frame">${body}</div></div></div>`;
 }
 
 /* ---------- render ---------- */
-const VIEWS = { roles: rolesScreen, role: roleScreen, new: roleScreen, people: peopleScreen, person: personScreen, folder: folderScreen, dash: dashScreen, edit: editScreen, card: cardScreen, cardlock: cardLockScreen, sqlcard: sqlScreen };
+const VIEWS = { roles: rolesScreen, role: roleScreen, new: roleScreen, people: peopleScreen, person: personScreen, folder: folderScreen, dash: dashScreen, edit: editScreen, arrange: arrangeScreen, card: cardScreen, cardlock: cardLockScreen, sqlcard: sqlScreen };
 function keyOf(el) {
   if (el.id) return `#${el.id}`;
   const d = el.dataset;
@@ -1392,9 +1464,10 @@ function folderPicker(u) {
     <div class="pop-f"><span class="note" id="popCount">لم تختر شيئاً</span><button class="btn primary" id="popOk" data-act="confirm-folders" aria-disabled="true">إضافة</button></div>`;
 }
 function cardMenu(anchor) {
-  const c = CARDS.find((x) => x.k === anchor.dataset.card);
+  const c = cardsOf(dash()).find((x) => x.k === anchor.dataset.card);
   const locked = anchor.dataset.edit && c.alert && S.as !== 'admin';
-  const edit = !anchor.dataset.edit ? '' : locked ? `<button class="mi" role="menuitem" aria-disabled="true">${ic('lock')}<span>تعديل البطاقة<small>${LOCKS.card}</small></span></button>` : `<button class="mi" role="menuitem" data-go="${editorFor(c)}">${ic('build')}<span>تعديل البطاقة</span></button>`;
+  const inner = `${ic('build')}<span>تعديل البطاقة</span>`;
+  const edit = !anchor.dataset.edit ? '' : locked ? `<button class="mi" role="menuitem" aria-disabled="true">${ic('lock')}<span>تعديل البطاقة<small>${LOCKS.card}</small></span></button>` : S.as === 'admin' ? `<a class="mi" role="menuitem" href="${adminEditor(c)}">${inner}</a>` : `<button class="mi" role="menuitem" data-go="${editorFor(c)}" data-card="${c.k}">${inner}</button>`;
   openPop(anchor, `<div class="pop-b">${edit}<button class="mi" role="menuitem" data-act="pop-close">${ic('refresh')}<span>تحديث</span></button><button class="mi" role="menuitem" data-act="pop-close">${ic('download')}<span>تنزيل CSV</span></button></div>`, `إجراءات ${c.t}`, 'menu');
 }
 const LOCKS = {
@@ -1402,7 +1475,11 @@ const LOCKS = {
   dash: 'لوحة مقفلة لأن لها رابطاً عاماً: ما يتغير فيها يراه من ليس له حساب. تعديلها للمدير وحده.',
   values: 'قيم الفلتر من استعلام يضبطها المدير، لأنها SQL. تستعمل قائمة ثابتة أو قيمة يكتبها المشاهد.',
 };
-const builderCardItem = (sub) => (noDb() ? `<button class="mi" role="menuitem" aria-disabled="true">${ic('lock')}<span>${sub}<small>${NO_DB}</small></span></button>` : `<button class="mi" role="menuitem" data-go="card">${ic('build')}<span>${sub}<small>${S.as === 'admin' ? 'بالمنشئ أو SQL' : 'بالمنشئ، من قاعدة تتصفحها'}</small></span></button>`);
+const builderCardItem = (sub) => {
+  if (noDb()) return `<button class="mi" role="menuitem" aria-disabled="true">${ic('lock')}<span>${sub}<small>${NO_DB}</small></span></button>`;
+  if (S.as === 'admin') return `<a class="mi" role="menuitem" href="builder-comp.html">${ic('build')}<span>${sub}<small>بالمنشئ أو SQL</small></span></a>`;
+  return `<button class="mi" role="menuitem" data-go="card" data-card="new">${ic('build')}<span>${sub}<small>بالمنشئ، من قاعدة تتصفحها</small></span></button>`;
+};
 function newMenu(anchor) {
   const onDash = ['dash', 'edit'].includes(S.screen);
   const f = here();
@@ -1412,6 +1489,13 @@ function newMenu(anchor) {
   openPop(anchor, `<div class="pop-b"><button class="mi" role="menuitem" data-act="menu-new-dash">${ic('table')}<span>لوحة جديدة<small>${S.as === 'admin' && !f ? 'تختار مجلدها بعد الاسم' : where}</small></span></button>
     ${card}${S.as === 'admin' ? `<button class="mi" role="menuitem">${ic('folder')}<span>مجلد جديد<small>أو مشروع جديد، للمدير وحده</small></span></button>` : ''}</div>`, 'جديد', 'menu');
 }
+/* only the folders where the person builds, each with its place */
+function folderChoice() {
+  const ok = DB.roots.flatMap((r) => [r, ...below(r)]).filter(canBuild);
+  const place = (id) => chain(id).slice(1).reverse().map((a) => esc(nameOf(a))).join(' / ');
+  return `<div class="pop-h">لوحة جديدة في أي مجلد؟<small>${S.as === 'admin' ? 'كل المجلدات' : 'المجلدات التي تبني فيها'}</small></div><div class="pop-b">${ok.map((id) => `<button class="mi" data-act="new-dash-in" data-f="${id}">${ic('folder')}<span>${esc(nameOf(id))}${place(id) ? `<small>${place(id)}</small>` : ''}</span></button>`).join('')}</div>`;
+}
+function newDashIn(id) { go('folder', { folder: id }); S.newDash = true; render(false); $('dashTitle')?.focus(); }
 /* a builder moves a dashboard only between folders of the same project where they build */
 const moveTargets = (d) => [DB.node[d.folder].root, ...below(DB.node[d.folder].root)].filter(canBuild);
 function tileMenu(anchor, id) {
@@ -1419,7 +1503,8 @@ function tileMenu(anchor, id) {
   const edit = S.as !== 'admin' && d.link ? 'مقفلة: لها رابط عام.' : '';
   const move = edit || (moveTargets(d).length > 1 ? '' : 'لا تبني في مجلد آخر من هذا المشروع.');
   const item = (act, icon, text, why, sub = '', danger = false) => `<button class="mi${danger ? ' danger' : ''}" role="menuitem" ${why ? 'aria-disabled="true"' : `data-act="${act}" data-dash="${d.id}"`}>${ic(why ? 'lock' : icon)}<span>${text}${why || sub ? `<small>${why || sub}</small>` : ''}</span></button>`;
-  openPop(anchor, `<div class="pop-b">${item('rename', 'build', 'إعادة تسمية', edit)}${item('move', 'folder', 'نقل إلى مجلد…', move, S.as === 'admin' ? '' : 'إلى مجلد تبني فيه في المشروع نفسه')}<div class="menu-sep"></div>${item('ask-delete-dash', 'trash', 'حذف اللوحة', deleteLock(d), '', true)}</div>`, `إجراءات ${d.t}`, 'menu');
+  const arrange = S.screen === 'dash' ? item('arrange', 'grip', 'ترتيب البطاقات', edit) : '';
+  openPop(anchor, `<div class="pop-b">${arrange}${item('rename', 'build', 'إعادة تسمية', edit)}${item('move', 'folder', 'نقل إلى مجلد…', move, S.as === 'admin' ? '' : 'إلى مجلد تبني فيه في المشروع نفسه')}<div class="menu-sep"></div>${item('ask-delete-dash', 'trash', 'حذف اللوحة', deleteLock(d), '', true)}</div>`, `إجراءات ${d.t}`, 'menu');
 }
 
 /* ---------- actions ---------- */
@@ -1438,6 +1523,7 @@ function go(screen, d = {}) {
   if (d.user) S.user = +d.user;
   if (d.folder) S.folder = +d.folder;
   if (d.dash) S.dash = d.dash;
+  S.card = d.card || '';
   if (screen === 'role' || screen === 'new') S.draft = null;
   if (screen === 'person') S.find = '';
   $('app').classList.remove('drawer');
@@ -1516,7 +1602,8 @@ const ACTIONS = {
   'why-locked': (el) => openPop(el, message(LOCKS[el.dataset.why]), 'سبب القفل'),
   'card-menu': (el) => cardMenu(el),
   'new-menu': (el) => newMenu(el),
-  'menu-new-dash': () => { const f = S.screen === 'folder' && canBuild(S.folder) ? S.folder : 11; go('folder', { folder: f }); S.newDash = true; render(false); $('dashTitle')?.focus(); },
+  'menu-new-dash': () => { const f = here(); if (f && canBuild(f)) newDashIn(f); else openPop(popFrom.el, folderChoice(), 'اختر مجلداً للوحة'); },
+  'new-dash-in': (el) => newDashIn(+el.dataset.f),
   'new-dash': () => { S.newDash = true; S.status = null; render(false); $('dashTitle')?.focus(); },
   'new-dash-cancel': () => { S.newDash = false; render(false); document.querySelector('[data-act="new-dash"]')?.focus(); },
   'tile-menu': (el) => tileMenu(el, el.dataset.dash),
@@ -1531,6 +1618,21 @@ const ACTIONS = {
   'add-card': (el) => openPop(el, `<div class="pop-b">${builderCardItem('بطاقة سؤال')}<button class="mi" role="menuitem">${ic('text')}<span>نص</span></button><button class="mi" role="menuitem">${ic('head')}<span>عنوان</span></button></div>`, 'إضافة بطاقة', 'menu'),
   'pick-table': (el) => openPop(el, `<div class="pop-h">الجدول<small>من ${q(DB.dbs.find((d) => canBrowse(d.id)).n)}</small></div><div class="pop-b">${DB.dbs.find((d) => canBrowse(d.id)).tables.map(([t, n]) => `<button class="mi" data-act="pop-close">${ic('table')}<span><span class="id">${t}</span><small><span class="mono">${n}</span> صف تقريباً</small></span></button>`).join('')}</div>`, 'اختيار الجدول'),
   tab: (el) => { S.tab = el.dataset.v; render(); },
+  arrange: () => { S.order = null; S.wide = {}; go('arrange'); },
+  'arrange-cancel': () => { S.order = null; S.wide = {}; go('dash'); },
+  resize: (el) => { const c = CARDS.find((x) => x.k === el.dataset.card), w = S.wide[c.k] || c.w || 1; S.wide[c.k] = (w % 4) + 1; render(); say(`عرض ${c.t} الآن ${S.wide[c.k]} من 4`); },
+  type: (el) => { el.parentElement.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b === el)); },
+  'edit-pill': (el) => openPop(el, `<div class="pop-h">تعديل الاختيار<small><span class="id">${esc(el.textContent.trim())}</span></small></div><div class="pop-f"><button class="btn danger" data-act="pop-close">إزالة</button><button class="btn primary" data-act="pop-close" data-first>تم</button></div>`, 'تعديل الاختيار'),
+  'add-part': (el) => openPop(el, `<div class="pop-h">${esc(el.textContent.trim())}<small>اختر عموداً</small></div><div class="pop-b">${COLUMNS.map((c) => `<button class="mi" data-act="pop-close">${ic('table')}<span class="id">${c}</span></button>`).join('')}</div>`, el.textContent.trim()),
+  source: (el) => { el.parentElement.querySelectorAll('[role="radio"]').forEach((b) => b.setAttribute('aria-checked', b === el)); },
+  'split-tabs': () => { S.tabbed = true; render(false); },
+  'tab-menu': (el) => openPop(el, `<div class="pop-b"><button class="mi" role="menuitem" data-act="ask-drop-tab">${ic('trash')}<span>حذف التبويب</span></button></div>`, 'إجراءات التبويب', 'menu'),
+  'ask-drop-tab': () => {
+    const held = S.as !== 'admin' && dash().alert;
+    openPop(popFrom.el, `<p>حذف تبويب «عام»؟ ينتقل ما فيه إلى «تبويب 2».</p>${held ? `<p class="note">لا يُحذف مع بطاقاته: فيه بطاقة عليها تنبيه.</p>` : ''}<div class="pop-f"><button class="btn danger" data-act="drop-tab">حذف التبويب</button><button class="btn" data-act="pop-close" data-first>إلغاء</button></div>`, 'تأكيد حذف التبويب');
+  },
+  'drop-tab': () => { closePop(false); S.tabbed = false; render(false); },
+  'drop-card': (el) => { const c = CARDS.find((x) => x.k === el.dataset.card); openPop(el, `<p>حذف بطاقة ${q(c.t)} نهائياً؟</p><div class="pop-f"><button class="btn danger" data-act="pop-close">حذف البطاقة</button><button class="btn" data-act="pop-close" data-first>إلغاء</button></div>`, 'تأكيد حذف البطاقة'); },
 };
 
 document.addEventListener('click', (e) => {
@@ -1595,7 +1697,23 @@ document.addEventListener('submit', (e) => {
     S.newDash = false; S.status = { text: `أُنشئت ${q(name)} وتُفتح فارغة.` }; render(false);
   }
 });
+function moveCard(key, to) {
+  const from = S.order.indexOf(key);
+  if (to < 0 || to >= S.order.length || to === from) return;
+  S.order.splice(from, 1);
+  S.order.splice(to, 0, key);
+  render(false);
+  document.querySelector(`[data-grip="${key}"]`)?.focus();
+  say(`نُقلت ${CARDS.find((c) => c.k === key).t} إلى الموضع ${to + 1}`);
+}
+document.addEventListener('dragstart', (e) => { const c = e.target.closest?.('[data-drag]'); if (c) e.dataTransfer.setData('text/plain', c.dataset.drag); });
+document.addEventListener('dragover', (e) => { if (e.target.closest?.('[data-drag]')) e.preventDefault(); });
+document.addEventListener('drop', (e) => { const c = e.target.closest?.('[data-drag]'); if (!c) return; e.preventDefault(); moveCard(e.dataTransfer.getData('text/plain'), S.order.indexOf(c.dataset.drag)); });
 document.addEventListener('keydown', (e) => {
+  const grip = e.target.closest?.('[data-grip]');
+  /* right to left: the right arrow is the earlier place */
+  const step = grip && { ArrowRight: -1, ArrowUp: -1, ArrowLeft: 1, ArrowDown: 1 }[e.key];
+  if (step) { e.preventDefault(); moveCard(grip.dataset.grip, S.order.indexOf(grip.dataset.grip) + step); return; }
   if (e.key === 'Escape') {
     if ($('pop')) { closePop(); return; }
     if ($('app').classList.contains('drawer')) ACTIONS.drawer();
