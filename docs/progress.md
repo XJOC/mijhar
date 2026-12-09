@@ -166,5 +166,8 @@
 | v2 | [`import-mbql-tail`](tracks/import-mbql-tail.md) | آخر الأسئلة المبنية بالواجهة في أداة النقل | v2، مدموج |
 | v2 | [`import-mbql-last`](tracks/import-mbql-last.md) | الربط الذي يضيف أعمدة مع حقول أو تعابير في أداة النقل، بترتيب Metabase | v2، مدموج |
 | v2 | [`share-links`](tracks/share-links.md) | الرابط العام للوحة: الخادم، وأداة النقل تعدّ لوحات Metabase العامة | v2، مدموج |
+| v2 | [`share-links-web`](tracks/share-links-web.md) | الرابط العام للوحة: الواجهة، وصفحة اللوحة العامة، وقائمة الروابط في الإدارة | v2، مدموج |
 | v2 | [`alert-server`](tracks/alert-server.md) | أساس البريد والتنبيهات في الخادم: إعداد SMTP، والفحص الدوري، والإرسال | v2، مدموج |
+| v2 | [`alert-web`](tracks/alert-web.md) | التنبيهات في الواجهة: إنشاؤها من البطاقة، وقائمتها في الإدارة، وإعداد البريد | v2، مدموج |
+| v2 | [`alert-reports-server`](tracks/alert-reports-server.md) | التقارير المجدولة: الخادم | v2، موقوف بطلب المالك قبل الدمج، الفرع محفوظ |
 | v2 | `sec-review` | مراجعة أمان مستقلة، وفحص المكتبات مع كل push، و`SECURITY.md` | v2، مدموج |
