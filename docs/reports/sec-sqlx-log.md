@@ -4,8 +4,9 @@
 
 ## ما تغيّر
 
-* `crates/bi-engine/src/mysql/session.rs`: `tuned` (المكان الوحيد الذي تُبنى فيه خيارات MySQL وMariaDB، للرابط وللحقول) يستدعي `disable_statement_logging()`، وهي في `sqlx` تساوي `log_statements(Off)` ثم `log_slow_statements(Off, ...)`. أضيف في الملف `log_probe` للاختبار فقط (مستقبِل `tracing` صغير يلتقط كل حدث بكل المستويات)، واختباران حيان. `prepare` لم يتغيّر.
+* `crates/bi-engine/src/mysql/session.rs`: `tuned` (المكان الوحيد الذي تُبنى فيه خيارات MySQL وMariaDB، للرابط وللحقول) يستدعي `disable_statement_logging()`، وهي في `sqlx` تساوي `log_statements(Off)` ثم `log_slow_statements(Off, ...)`. واختباران حيان يستعملان `log_probe`. `prepare` لم يتغيّر.
 * `crates/bi-engine/src/postgres/session.rs`: `connect_options` (مكان بناء خيارات PostgreSQL الوحيد) يستدعي `disable_statement_logging()`. اختباران حيان يستعملان `log_probe` أعلاه. `prepare` لم يتغيّر.
+* `crates/bi-engine/src/log_probe.rs` (جديد) وسطر `mod` في `crates/bi-engine/src/lib.rs`: مستقبِل `tracing` للاختبار وتشغيل الاستعلام الكامل (`run_logged`).
 * `docs/reports/sec-sqlx-log.md`: هذا التقرير.
 
 pool قاعدة التطبيق (SQLite) لم يُمس.
@@ -13,7 +14,7 @@ pool قاعدة التطبيق (SQLite) لم يُمس.
 ## قرارات
 
 * **مكان الاختبار:** المحرك وليس `bi-server`، لأن `connect_options` و`pool` و`prepare` خاصة بالـcrate (`pub(crate)`). المحرك بلا `tracing-subscriber`، فكتبت أصغر ملتقط يلزم (`Subscriber` من `tracing` وحده، بلا مكتبة جديدة). `log_capture.rs` في الخادم لم يُعدَّل.
-* **ملف الملتقط:** وضعته في `mysql/session.rs` (وحدة `log_probe` مشروطة بـ`cfg(all(test, any(feature = "live-db", feature = "live-postgres")))`) ويستعملها اختبار PostgreSQL، حتى لا أضيف ملفاً ولا أعدّل `lib.rs` خارج الملفات المسموحة. يبدو غريباً أن PostgreSQL يستورد من وحدة MySQL؛ إن فضّل المراجع ملفاً مستقلاً في المحرك فنقلها سطر `mod` واحد.
+* **ملف الملتقط:** `crates/bi-engine/src/log_probe.rs` (للاختبار فقط، وسطر `mod` واحد في `lib.rs` بموافقة المراجع) يستعمله اختبارا MySQL وPostgreSQL، وكان أولاً داخل `mysql/session.rs` ثم نُقل لتقسيم الملف حسب المسؤولية (القاعدة أ-2).
 * **الشاهد:** كل اختبار بطيء يشغّل أولاً اتصالاً بخيارات `sqlx` الافتراضية (بلا ضبطنا) ويتأكد أن العلامة تظهر في الالتقاط، ثم يكرر بخيارات المحرك ويتوقع غيابها. فغياب العلامة لا يعني أن الالتقاط لا يرى شيئاً.
 
 ## الاختبار قبل الإصلاح وبعده

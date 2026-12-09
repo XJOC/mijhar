@@ -205,7 +205,7 @@ mod tests {
         /// SQL, which for a project is the administrator's query text.
         #[tokio::test]
         async fn a_slow_statement_leaves_no_sql_in_the_log() {
-            use crate::mysql::session::log_probe::{MARKER, capture};
+            use crate::log_probe::{MARKER, capture};
 
             let sql = "SELECT /* MIJHAR_LOG_MARKER */ pg_sleep(1.2)";
 
@@ -230,7 +230,7 @@ mod tests {
         #[tokio::test]
         async fn a_run_still_logs_its_result_line_without_the_sql() {
             use crate::executor::Status;
-            use crate::mysql::session::log_probe::{MARKER, run_logged};
+            use crate::log_probe::{MARKER, run_logged};
             use crate::source::SourceKind;
 
             let (execution, log) = run_logged(SourceKind::Postgres, "shop").await;
