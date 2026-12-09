@@ -13,8 +13,8 @@ import { useWorkspaceTree } from '../workspace/useWorkspaceTree';
 import { DashboardPick } from './DashboardPick';
 import { WidgetEditor } from './WidgetEditor';
 
-/** What the editor shows before a dashboard is picked: no cards, no filters, the default layout. */
-const NO_DASHBOARD: DashboardView = { id: 0, folder_id: 0, title: '', description: '', layout: 'seamed', filters: [], tabs: [], widgets: [] };
+/** What the editor shows before a dashboard is picked: no cards and no filters. */
+const NO_DASHBOARD: DashboardView = { id: 0, folder_id: 0, title: '', description: '', filters: [], tabs: [], widgets: [] };
 
 /**
  * `/editor/new?project=<id>&table=<name>`: a new card in the question builder with the table chosen, and no

@@ -9,7 +9,7 @@ function project(id: number, dashboards: number[], tables = false): WorkspacePro
     name: `p${String(id)}`,
     slug: `p${String(id)}`,
     can_browse_tables: tables,
-    folders: [{ id: id * 10, name: 'f', dashboards: dashboards.map((d) => ({ id: d, title: `d${String(d)}` })) }],
+    folders: [{ id: id * 10, name: 'f', dashboards: dashboards.map((d) => ({ id: d, title: `d${String(d)}`, card_count: 2, updated_at: '2026-12-09 10:00:00', favorite: false, outline: [] })) }],
   };
 }
 

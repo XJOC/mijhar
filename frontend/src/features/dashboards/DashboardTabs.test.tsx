@@ -58,7 +58,7 @@ const admin: Me = { id: 1, email: 'a@example.com', name: '', role: 'admin' };
 const viewer: Me = { id: 2, email: 'v@example.com', name: '', role: 'viewer' };
 
 const tree: WorkspaceTree = {
-  projects: [{ id: 1, name: 'Shop', slug: 'shop', can_browse_tables: true, folders: [{ id: 1, name: 'Main', dashboards: [{ id: 3, title: 'Sales' }] }] }],
+  projects: [{ id: 1, name: 'Shop', slug: 'shop', can_browse_tables: true, folders: [{ id: 1, name: 'Main', dashboards: [{ id: 3, title: 'Sales', card_count: 2, updated_at: '2026-12-09 10:00:00', favorite: false, outline: [] }] }] }],
 };
 
 interface Options {
@@ -70,7 +70,7 @@ interface Options {
 
 function render({ tabs = [OVERVIEW, CITIES, NOTES], widgets = THREE_TABS, me = admin, search = '' }: Options = {}): string {
   const client = new QueryClient();
-  const view: DashboardView = { id: 3, folder_id: 1, title: 'Sales', description: '', layout: 'seamed', filters: [], tabs, widgets };
+  const view: DashboardView = { id: 3, folder_id: 1, title: 'Sales', description: '', filters: [], tabs, widgets };
   client.setQueryData(ME_QUERY_KEY, me);
   client.setQueryData(dashboardQueryKey(3), view);
   client.setQueryData(WORKSPACE_TREE_KEY, tree);

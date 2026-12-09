@@ -12,26 +12,22 @@ export function validateDashboard(form: DashboardForm): FieldErrors<keyof Dashbo
   return isBlank(form.title) ? { title: 'form.required' } : {};
 }
 
-/**
- * Filters and the board's shape are edited on the dashboard screen, so a new
- * dashboard starts without filters and seamed, DESIGN.md's default.
- */
+/** Filters are edited on the dashboard screen, so a new dashboard starts without any. */
 export function toNewDashboard(folderId: number, form: DashboardForm): NewDashboard {
   return {
     folder_id: folderId,
     title: form.title.trim(),
     description: form.description.trim(),
-    layout: 'seamed',
     filters: [],
   };
 }
 
-/** PUT replaces the filters and the layout too, so the saved ones are sent back unchanged. */
+/** PUT replaces the filters and the folder too, so the saved ones are sent back unchanged. */
 export function toDashboardUpdate(current: Dashboard, form: DashboardForm): DashboardUpdate {
   return {
+    folder_id: current.folder_id,
     title: form.title.trim(),
     description: form.description.trim(),
-    layout: current.layout,
     filters: current.filters,
   };
 }

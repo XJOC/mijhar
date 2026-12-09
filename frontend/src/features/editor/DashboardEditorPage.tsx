@@ -7,7 +7,6 @@ import { t } from '../../i18n';
 import { AdminPage } from '../admin/AdminPage';
 import { useDashboard } from '../dashboards/useDashboard';
 import { FiltersSection } from './FiltersSection';
-import { LayoutSection } from './LayoutSection';
 import { WidgetsSection } from './WidgetsSection';
 
 /** `/admin/dashboards/:id`: the dashboard's filters and its widgets. */
@@ -32,7 +31,6 @@ function DashboardEditor({ dashboard }: { dashboard: DashboardView }) {
           {t('editor.open_dashboard')}
         </Link>
       </nav>
-      <LayoutSection dashboard={dashboard} />
       <WidgetsSection dashboard={dashboard} />
       <FiltersSection dashboard={dashboard} />
     </AdminPage>

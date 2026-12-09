@@ -1,6 +1,7 @@
 import type { DashboardView } from '../../api/types';
 import { DataTable } from '../../components/DataTable';
 import { t } from '../../i18n';
+import { useBoardLayout } from '../dashboards/useBoardLayout';
 import { PreviewBoard } from './PreviewBoard';
 import { PreviewCard, type BuilderCardState } from './PreviewCard';
 import { PreviewTabs } from './PreviewTabs';
@@ -35,11 +36,12 @@ function builderState(draft: CardDraft): BuilderCardState | undefined {
 export function PreviewArea({ dashboard, widgetId, draft, runPrimary, needsDashboard = false }: PreviewAreaProps) {
   const { form, preview } = draft;
   const state = builderState(draft);
+  const layout = useBoardLayout();
   const card = (
     <PreviewCard
       form={form}
       preview={preview}
-      layout={dashboard.layout}
+      layout={layout}
       filtered={draft.filtered}
       stale={draft.sqlNewerThanRun}
       onRun={draft.run}

@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
 
-import type { DashboardView, Widget } from '../../api/types';
+import type { DashboardView, Layout, Widget } from '../../api/types';
 import { t } from '../../i18n';
 import { joinList, sizeWords } from '../../i18n/list';
 import { boardClass, orderWidgets, rowSpanClass, spanClass } from '../dashboards/grid';
 import { boardSegments, tabWidgets } from '../dashboards/tabs';
+import { useBoardLayout } from '../dashboards/useBoardLayout';
 import { HeadingCard, TextCard } from '../dashboards/TextCards';
 import { cellFrame } from '../dashboards/WidgetCard';
 import { editedRow } from './boardRow';
@@ -13,7 +14,7 @@ import type { TextForm } from './textCardInput';
 import { useRowUnit } from './useRowUnit';
 
 /** A neighbour in the edited card's row: a dimmed cell with its title and two faint bars. */
-function Ghost({ title, width, height, layout, onPhone = false }: { title: string; width: number; height: number; layout: DashboardView['layout']; onPhone?: boolean }) {
+function Ghost({ title, width, height, layout, onPhone = false }: { title: string; width: number; height: number; layout: Layout; onPhone?: boolean }) {
   return (
     <div
       aria-hidden="true"
@@ -87,6 +88,7 @@ function WhereLine({ form, tabName, beside, overflows }: { form: TextForm; tabNa
 export function TextPreview({ dashboard, widgetId, form }: TextPreviewProps) {
   const { board, unit } = useRowUnit();
   const cell = useRef<HTMLElement>(null);
+  const layout = useBoardLayout();
   const text = form.kind === 'text';
   const overflows = useOverflows(cell, text);
   const tab = dashboard.tabs.find((item) => item.id === form.tab_id) ?? null;
@@ -104,17 +106,17 @@ export function TextPreview({ dashboard, widgetId, form }: TextPreviewProps) {
       <p className="text-label text-muted">
         <WhereLine form={form} tabName={tab?.name ?? null} beside={beside} overflows={text && overflows} />
       </p>
-      <div ref={board} style={style} className={text ? boardClass(dashboard.layout) : ''}>
+      <div ref={board} style={style} className={text ? boardClass(layout) : ''}>
         {text ? (
           row.map((item) =>
             item.widget === null ? (
-              <TextCard key="edited" ref={cell} widget={{ ...preview, width: form.width }} layout={dashboard.layout} editTo={undefined} />
+              <TextCard key="edited" ref={cell} widget={{ ...preview, width: form.width }} layout={layout} editTo={undefined} />
             ) : (
-              <Ghost key={item.widget.id} title={cardListTitle(item.widget)} width={item.width} height={form.height} layout={dashboard.layout} />
+              <Ghost key={item.widget.id} title={cardListTitle(item.widget)} width={item.width} height={form.height} layout={layout} />
             ),
           )
         ) : (
-          <HeadingGhosts layout={dashboard.layout} text={form.heading} titles={cards.filter((widget) => widget.chart_type !== 'heading').slice(-3).map(cardListTitle)} />
+          <HeadingGhosts layout={layout} text={form.heading} titles={cards.filter((widget) => widget.chart_type !== 'heading').slice(-3).map(cardListTitle)} />
         )}
       </div>
     </section>
@@ -122,7 +124,7 @@ export function TextPreview({ dashboard, widgetId, form }: TextPreviewProps) {
 }
 
 /** A heading previews between two ghost boards, so the break it makes shows. The rows are half height: the ghosts only mark the places. */
-function HeadingGhosts({ layout, text, titles }: { layout: DashboardView['layout']; text: string; titles: readonly string[] }) {
+function HeadingGhosts({ layout, text, titles }: { layout: Layout; text: string; titles: readonly string[] }) {
   const style = { '--board-row': 'calc(var(--preview-row) / 2)' } as CSSProperties;
   return (
     <>
