@@ -203,24 +203,60 @@ mod tests {
         assert_eq!(sql(two_joins()), expected);
     }
 
+    fn listed_with_join(fields: &str, stage_fields: Value) -> Value {
+        let mut j = join(
+            "Customers",
+            11,
+            fld(8),
+            joined(20, "Customers"),
+            "left-join",
+        );
+        j["fields"] = json!(fields);
+        json!({"source-table": 10, "joins": [j],
+               "expressions": [["*", {"lib/expression-name": "Double"}, fld(2), 2]],
+               "fields": stage_fields})
+    }
+
+    const LISTED_FROM: &str = "\nFROM `orders`\n\
+        LEFT JOIN `customers` AS `Customers` ON `orders`.`customer_id` = `Customers`.`id`";
+
     #[test]
-    fn a_join_that_adds_columns_to_rows_is_not_translated_but_none_is() {
-        let listed = |fields: &str| {
-            let mut j = join(
-                "Customers",
-                11,
-                fld(8),
-                joined(20, "Customers"),
-                "left-join",
-            );
-            j["fields"] = json!(fields);
-            json!({"source-table": 10, "joins": [j], "fields": [fld(1), joined(21, "Customers")]})
-        };
-        assert!(matches!(run(vec![listed("all")]), Err(Refusal::Cannot(_))));
-        let expected = "SELECT `orders`.`id` AS `id`, `Customers`.`name` AS `Customers__name`\n\
-            FROM `orders`\n\
-            LEFT JOIN `customers` AS `Customers` ON `orders`.`customer_id` = `Customers`.`id`";
-        assert_eq!(sql(listed("none")), expected);
+    fn a_join_that_adds_no_columns_leaves_the_listed_ones_alone() {
+        let stage = listed_with_join("none", json!([fld(1), joined(21, "Customers")]));
+        let expected = format!(
+            "SELECT `orders`.`id` AS `id`, `Customers`.`name` AS `Customers__name`{LISTED_FROM}"
+        );
+        assert_eq!(sql(stage), expected);
+    }
+
+    #[test]
+    fn a_stages_fields_come_first_then_what_the_join_adds_that_they_do_not_list() {
+        let stage = listed_with_join(
+            "all",
+            json!([
+                fld(1),
+                ["expression", {}, "Double"],
+                joined(21, "Customers")
+            ]),
+        );
+        let expected = format!(
+            "SELECT `orders`.`id` AS `id`, (`orders`.`total` * 2) AS `Double`, \
+            `Customers`.`name` AS `Customers__name`, `Customers`.`id` AS `Customers__id`, \
+            `Customers`.`region` AS `Customers__region`, \
+            `Customers`.`joined_on` AS `Customers__joined_on`{LISTED_FROM}"
+        );
+        assert_eq!(sql(stage), expected);
+    }
+
+    #[test]
+    fn a_join_that_lists_columns_adds_them_after_the_stages_fields() {
+        let mut stage = listed_with_join("all", json!([fld(1)]));
+        stage["joins"][0]["fields"] = json!([joined(22, "Customers"), joined(21, "Customers")]);
+        let expected = format!(
+            "SELECT `orders`.`id` AS `id`, `Customers`.`region` AS `Customers__region`, \
+            `Customers`.`name` AS `Customers__name`{LISTED_FROM}"
+        );
+        assert_eq!(sql(stage), expected);
     }
 
     /// Question 2000 lists the orders' id and customer; the question under
@@ -261,6 +297,26 @@ mod tests {
         }
         let none = rows_joined_to_customers(Some("none"));
         assert!(!none.sql.contains("Customers__"), "{}", none.sql);
+    }
+
+    #[test]
+    fn without_fields_the_expressions_come_before_what_a_join_adds() {
+        let source = card(
+            2000,
+            vec![json!({"source-table": 10, "fields": [fld(1), fld(8)]})],
+        );
+        let key = by_name("customer_id", "type/Integer");
+        let id = by_name("id", "type/Integer");
+        let mut j = join("Customers", 11, key, joined(20, "Customers"), "left-join");
+        j["fields"] = json!([joined(21, "Customers")]);
+        let outer = json!({"source-card": 2000, "joins": [j],
+            "expressions": [["+", {"lib/expression-name": "Next"}, id, 1]]});
+        let sql = run_with(vec![outer], vec![source]).unwrap().sql;
+        let order: Vec<_> = ["`id`", "`customer_id`", "`Next`", "`Customers__name`"]
+            .iter()
+            .map(|n| sql.find(&format!("AS {n}")).unwrap())
+            .collect();
+        assert!(order.windows(2).all(|w| w[0] < w[1]), "{sql}");
     }
 
     #[test]

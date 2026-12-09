@@ -15,8 +15,10 @@ use sqlx::{Connection, MySqlConnection};
 mod builder_cases;
 mod cases;
 mod filters;
+mod nested;
 
-use self::cases::{Case, calculated, case, conditions, count, joins, json_keys, nested, summaries};
+use self::cases::{Case, calculated, case, conditions, count, joins, json_keys, summaries};
+use self::nested::nested;
 use super::testing::{fld, run_with};
 
 const DB: &str = "mbql_live";
