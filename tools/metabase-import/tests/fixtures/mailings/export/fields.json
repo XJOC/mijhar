@@ -1,0 +1,11 @@
+[
+ {
+  "id": 31,
+  "name": "created_at",
+  "base_type": "type/DateTime",
+  "table_id": 10,
+  "table": {
+   "name": "orders"
+  }
+ }
+]

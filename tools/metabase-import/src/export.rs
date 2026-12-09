@@ -10,6 +10,7 @@ use serde::de::{DeserializeOwned, IgnoredAny};
 use serde::{Deserialize, Deserializer};
 use serde_json::Value;
 
+use crate::mailings::{self, Mailings};
 use crate::mbql::Catalog;
 use crate::tags::{self, Tag};
 
@@ -116,6 +117,9 @@ pub(crate) struct VisualizationSettings {
     pub(crate) gauge_segments: Option<Value>,
     #[serde(rename = "progress.goal")]
     pub(crate) progress_goal: Option<Value>,
+    /// The goal line of a line, area or bar chart.
+    #[serde(rename = "graph.goal_value")]
+    pub(crate) graph_goal_value: Option<Value>,
     #[serde(rename = "scalar.comparisons")]
     pub(crate) scalar_comparisons: Option<Value>,
     #[serde(rename = "scalar.switch_positive_negative")]
@@ -271,6 +275,9 @@ pub(crate) struct Export {
     /// `None` for an export made before the script saved `databases.json`,
     /// which then needs `--map` for every database.
     pub(crate) databases: Option<Vec<Database>>,
+    /// `None` for an export made before the script saved alerts and
+    /// dashboard subscriptions.
+    pub(crate) mailings: Option<Mailings>,
 }
 
 impl Mapping {
@@ -286,7 +293,8 @@ impl Mapping {
 }
 
 /// Reads `cards.json`, every `dashboards/<id>.json` and, when present,
-/// `collections.json`, `databases.json` and `fields.json`.
+/// `collections.json`, `databases.json`, `fields.json`, `alerts.json` and
+/// `subscriptions.json`.
 pub(crate) fn read(dir: &Path) -> Result<Export, ExportError> {
     let cards = read_json(&dir.join("cards.json"))?;
     let collections = read_collections(&dir.join("collections.json"))?;
@@ -314,6 +322,7 @@ pub(crate) fn read(dir: &Path) -> Result<Export, ExportError> {
         collections,
         catalog: Catalog::read(dir)?,
         databases: read_optional(&dir.join("databases.json"))?,
+        mailings: mailings::read(dir)?,
     };
     tags::attach(&dir.join("fields.json"), &mut export)?;
     Ok(export)
