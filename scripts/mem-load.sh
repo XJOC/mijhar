@@ -89,7 +89,7 @@ create() {
 }
 
 widget() {
-  create widgets "{\"dashboard_id\":$DASHBOARD,\"title\":\"$1\",\"chart_type\":\"table\",
+  create widgets "{\"dashboard_id\":$DASHBOARD,\"project_id\":$project,\"title\":\"$1\",\"chart_type\":\"table\",
     \"sql_query\":\"$2\",\"visual_config\":{\"x\":null,\"y\":[]},\"position\":0,\"width\":2,\"height\":2}"
 }
 
@@ -107,7 +107,7 @@ prepare() {
   project=$(create projects "{\"name\":\"mem\",\"slug\":\"mem\",\"kind\":\"${MEM_KIND:-mysql}\",
     \"env_url_key\":\"MEM_DB_URL\",\"connection\":null,\"db_name\":\"${MEM_DB_NAME:-memdb}\",\"max_connections\":4,
     \"max_rows\":1000000,\"max_bytes\":8388608,\"query_timeout_ms\":30000,\"is_active\":true}")
-  folder=$(create folders "{\"project_id\":$project,\"name\":\"mem\",\"sort_order\":0}")
+  folder=$(create folders "{\"parent_id\":null,\"name\":\"mem\",\"sort_order\":0}")
   DASHBOARD=$(create dashboards "{\"folder_id\":$folder,\"title\":\"mem\",\"description\":\"\",
     \"filters\":[{\"name\":\"n\",\"label\":\"n\",\"kind\":\"number\",\"multiple\":false,\"allowed_values\":[]},
     {\"name\":\"whole\",\"label\":\"whole\",\"kind\":\"number\",\"multiple\":false,\"allowed_values\":[],
@@ -129,7 +129,7 @@ prepare() {
   public_token=$(printf '%s' "$public_out" | grep -o '"token":"[0-9a-f]*"' | cut -d'"' -f4)
   [ -n "$public_token" ] || { echo "mem-load: no public link was made" >&2; return 1; }
   local rows_widget
-  rows_widget=$(create widgets "{\"dashboard_id\":$DASHBOARD,\"title\":\"rows\",\"chart_type\":\"bar\",
+  rows_widget=$(create widgets "{\"dashboard_id\":$DASHBOARD,\"project_id\":$project,\"title\":\"rows\",\"chart_type\":\"bar\",
     \"sql_query\":\"SELECT id % 2 AS half, COUNT(*) AS c FROM big GROUP BY half\",
     \"rows_sql\":\"SELECT id, label, amount, id % 2 AS half FROM big\",
     \"visual_config\":{\"x\":\"half\",\"y\":[\"c\"]},\"position\":1,\"width\":2,\"height\":2}")

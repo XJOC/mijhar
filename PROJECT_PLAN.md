@@ -1530,7 +1530,7 @@ CREATE TABLE project_permissions (
   "widgets": [ { "id": 1, "dashboard_id": 1, "tab_id": 1, "title": "…", "chart_type": "bar", "sql_query": "SELECT …",
                  "body": null, "visual_config": { "x": "day", "y": ["total"] }, "position": 0, "width": 2, "height": 2,
                  "project_id": 1 } ] }
-// widgets[].project_id: مشروع البطاقة الفعلي دائماً (رقم، لا null)، ولو كان مشروع اللوحة.
+// widgets[].project_id (الخطة 2.31): قاعدة بيانات البطاقة (رقم)، وnull في بطاقتي text وheading وحدهما لأنهما لا تقرآن قاعدة.
 // filters[].kind: "text" | "number" | "date"
 // filters[].range_to (الخطة 2.26): اختياري، في فلتر date وحده: اسم فلتر date آخر في اللوحة يكمل الفترة،
 //   فيظهران للمشاهد شريحة فترة واحدة. الطرفان multiple=false بلا allowed_values ولا values_query،
