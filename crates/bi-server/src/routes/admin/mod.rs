@@ -18,6 +18,7 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .route("/users", get(users::list).post(users::create))
         .route("/users/{id}", put(users::update))
+        .route("/users/{id}/password", put(users::set_password))
         .route("/users/{id}/unlink", post(users::unlink))
         .route("/projects", get(projects::list).post(projects::create))
         .route(

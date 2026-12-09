@@ -24,6 +24,8 @@ pub struct User {
     pub name: String,
     pub oidc_issuer: Option<String>,
     pub oidc_sub: Option<String>,
+    /// PHC string of an argon2id hash; `None` means no password sign-in.
+    pub password_hash: Option<String>,
     pub role: Role,
     pub is_active: bool,
     pub created_at: NaiveDateTime,

@@ -32,13 +32,23 @@ csv 10
 csvcut 5
 guard 5
 values 30
-valuescut 10"
+valuescut 10
+signin 4
+signinbad 6"
+
+# Password sign-in: `signin` is the admin with the right password, `signinbad`
+# an unknown email each time (a wrong answer, and a fresh counter per email, so
+# the five-attempts rule never blocks the mix). Each hash takes 9 MiB, one at a
+# time, so these requests test that the peak does not grow with the crowd.
+MEM_PASSWORD="mem-check-password"
 
 # Expected answer per class: HTTP status and whether the result is cut.
 expected() {
   case "$1" in
   cut | csvcut | valuescut) echo "200 yes" ;;
   guard) echo "422 no" ;;
+  signin) echo "200 no" ;;
+  signinbad) echo "401 no" ;;
   *) echo "200 no" ;;
   esac
 }
@@ -72,6 +82,7 @@ widget() {
 
 prepare() {
   "$BIN" create-admin --email "$ADMIN_EMAIL" >/dev/null
+  printf '%s\n' "$MEM_PASSWORD" | "$BIN" set-password "$ADMIN_EMAIL" >/dev/null
   # The cookie holds the raw id and the table its SHA-256, as a sign-in would
   # leave them; the release binary has no dev-login route.
   TOKEN=$(od -An -tx1 -N16 /dev/urandom | tr -d ' \n')
@@ -101,7 +112,7 @@ prepare() {
   } >"$STATE"
 
   local class failed=0
-  for class in cached small near cut csv csvcut guard; do
+  for class in cached small near cut csv csvcut guard signin signinbad; do
     check_one "$class" "$("$0" one "$class" 0)" || failed=1
   done
   return "$failed"
@@ -111,7 +122,7 @@ prepare() {
 one() {
   # shellcheck source=/dev/null
   . "$STATE"
-  local class=$1 k=$2 url filters='{}' send=(-X GET)
+  local class=$1 k=$2 url body filters='{}' send=(-X GET)
   case "$class" in
   cached) url="widgets/$W_CACHED/run" ;;
   small) url="widgets/$W_SMALL/run" filters="{\"n\":[\"$((100 + k))\"]}" ;;
@@ -122,10 +133,13 @@ one() {
   guard) url="widgets/$W_GUARD/run" ;;
   values) url="dashboards/$DASHBOARD/filters/whole/values" ;;
   valuescut) url="dashboards/$DASHBOARD/filters/cut/values" ;;
+  signin) url="auth/password" body="{\"email\":\"$ADMIN_EMAIL\",\"password\":\"$MEM_PASSWORD\"}" ;;
+  signinbad) url="auth/password" body="{\"email\":\"nobody-$k@example.com\",\"password\":\"$MEM_PASSWORD\"}" ;;
   *) echo "mem-load: unknown class $class" >&2 && return 2 ;;
   esac
   case "$class" in
   values | valuescut) ;;
+  signin | signinbad) send=(-X POST -H 'Content-Type: application/json' -d "$body") ;;
   *) send=(-X POST -H 'Content-Type: application/json' -d "{\"filters\":$filters}") ;;
   esac
   local tmp meta cut=no

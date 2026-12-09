@@ -4,6 +4,7 @@
 # or frontend/package.json that is not listed here.
 
 # Rust crates (PROJECT_PLAN.md section 3).
+cargo argon2
 cargo axum
 cargo axum-extra
 cargo clap
