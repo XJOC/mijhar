@@ -1,0 +1,125 @@
+import { useMutation } from '@tanstack/react-query';
+import { Link } from 'react-router';
+
+import { codeMessage } from '../../../api/errors';
+import { apiSend } from '../../../api/client';
+import type { AlertDetail, ConnectionTestResult } from '../../../api/types';
+import { Button, buttonClass } from '../../../components/Button';
+import { RequestError } from '../../../components/form';
+import { Icon } from '../../../components/icons';
+import { t, type MessageKey } from '../../../i18n';
+import { fill } from '../../dashboards/drill';
+import { cardEditorPath } from '../../dashboards/cardTools';
+import type { CardPlace } from './cardIndex';
+
+interface Block {
+  tone: 'failed' | 'partial';
+  heading: MessageKey;
+  cause: string;
+  fix: MessageKey | null;
+  /** Said at the end of the failed blocks: no message will come about this number until the cause is fixed. */
+  silent: boolean;
+}
+
+/** The names of the people whose address the mail server refused, from the newest event that reached out. */
+export function rejectedPeople(alert: AlertDetail): { id: number; name: string }[] {
+  const latest = alert.events.find((event) => event.kind === 'fired' || event.kind === 'reminded');
+  if (latest === undefined || alert.state !== 'met') {
+    return [];
+  }
+  return latest.rejected_user_ids.flatMap((id) => {
+    const person = alert.recipients.find((recipient) => recipient.user_id === id);
+    return person === undefined || person.left ? [] : [{ id, name: person.name }];
+  });
+}
+
+const FIX: Record<string, MessageKey> = {
+  alert_column_missing: 'alert.fix_column',
+  alert_value_empty: 'alert.fix_empty',
+};
+
+/** What the problem block says, or null when the alert has no problem to show. */
+export function blockOf(alert: AlertDetail): Block | null {
+  if (alert.paused) {
+    return null;
+  }
+  if (alert.state === 'failed') {
+    return { tone: 'failed', heading: 'alert.state.failed', cause: codeMessage(alert.last_error_code), fix: FIX[alert.last_error_code ?? ''] ?? 'alert.fix_connection', silent: true };
+  }
+  return rejectedPeople(alert).length > 0
+    ? { tone: 'partial', heading: 'alert.partial_heading', cause: t('alert.partial_cause'), fix: null, silent: false }
+    : null;
+}
+
+interface ProblemBlockProps {
+  alert: AlertDetail;
+  place: CardPlace | undefined;
+  mailOn: boolean;
+  checking: boolean;
+  onCheck: () => void;
+  onRemove: (userId: number) => void;
+  removing: boolean;
+}
+
+function TestConnection({ projectId }: { projectId: number }) {
+  const test = useMutation({ mutationFn: () => apiSend<ConnectionTestResult>('POST', `/admin/projects/${String(projectId)}/test`) });
+  return (
+    <>
+      <Button disabled={test.isPending} onClick={() => test.mutate()}>
+        {t('alert.test_connection')}
+      </Button>
+      {test.isSuccess && test.data?.ok === true && <span role="status" className="text-label text-up">{t('alert.connection_ok')}</span>}
+      <RequestError error={test.error} />
+    </>
+  );
+}
+
+/** The failed check or the message that did not fully arrive: what happened, why, what to do, and the way to do it. */
+export function ProblemBlock({ alert, place, mailOn, checking, onCheck, onRemove, removing }: ProblemBlockProps) {
+  const block = blockOf(alert);
+  if (block === null) {
+    return null;
+  }
+  const tone = block.tone === 'failed' ? 'border-down-line bg-down-wash' : 'border-warn/60 bg-warn/10';
+  const rejected = rejectedPeople(alert);
+  return (
+    <section role="status" aria-label={t(block.heading)} className={`mx-4 flex flex-col gap-2 rounded-md border px-3.5 py-3 ${tone}`}>
+      <h3 className={`flex items-center gap-1.5 text-control font-semibold ${block.tone === 'failed' ? 'text-down' : 'text-warn'}`}>
+        <Icon name="warn" size={15} />
+        {t(block.heading)}
+      </h3>
+      <p className="text-label text-ink-2 text-pretty">{block.cause}</p>
+      {block.silent && <p className="text-label font-medium text-ink text-pretty">{t('alert.no_message_until_fixed')}</p>}
+      {block.fix !== null && (
+        <p className="text-label text-ink-2 text-pretty">
+          <span className="font-medium text-ink">{t('alert.what_to_do')} </span>
+          {t(block.fix)}
+        </p>
+      )}
+      <div className="flex flex-wrap items-center gap-2">
+        {block.tone === 'failed' && alert.last_error_code === 'alert_column_missing' && place !== undefined && (
+          <Link to={cardEditorPath(place.card)} className={`${buttonClass()} no-underline`}>
+            {t('alert.open_card')}
+          </Link>
+        )}
+        {block.tone === 'failed' && alert.last_error_code === 'alert_column_missing' && (
+          <Link to={`/settings/alerts/${String(alert.id)}/edit`} className={`${buttonClass()} no-underline`}>
+            {t('alert.change_watched')}
+          </Link>
+        )}
+        {block.tone === 'failed' && alert.last_error_code !== 'alert_column_missing' && place !== undefined && <TestConnection projectId={place.card.project_id} />}
+        {block.tone === 'failed' && alert.last_error_code !== 'alert_column_missing' && (
+          <Button disabled={!mailOn || checking} onClick={onCheck}>
+            {t('alert.check_now')}
+          </Button>
+        )}
+        {block.tone === 'partial' &&
+          rejected.map((person) => (
+            <Button key={person.id} disabled={removing} onClick={() => onRemove(person.id)}>
+              {fill(t('alert.remove_recipient'), { name: person.name })}
+            </Button>
+          ))}
+      </div>
+    </section>
+  );
+}

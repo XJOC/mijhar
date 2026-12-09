@@ -24,6 +24,14 @@ test('every old admin address goes to its place under settings or dashboards', (
   expect(target('/admin/dashboards')).toBe('/dashboards');
 });
 
+test('the alert addresses move under settings', () => {
+  expect(target('/admin/alerts')).toBe('/settings/alerts');
+  expect(target('/admin/alerts/new')).toBe('/settings/alerts/new');
+  expect(target('/admin/alerts/4')).toBe('/settings/alerts/4');
+  expect(target('/admin/alerts/4/edit')).toBe('/settings/alerts/4/edit');
+  expect(target('/admin/alerts/4/message')).toBe('/settings/alerts/4/message');
+});
+
 test('the editor addresses move to the dashboard and its cards', () => {
   expect(target('/admin/dashboards/7')).toBe('/dashboards/7/edit');
   expect(target('/admin/dashboards/7/widgets/new')).toBe('/dashboards/7/cards/new');

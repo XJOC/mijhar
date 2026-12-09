@@ -12,6 +12,7 @@ import { t } from '../../i18n';
 import { useAdminMutation } from '../admin/adminQueries';
 import { cardEditorPath } from '../dashboards/cardTools';
 import { cardListTitle, cardSizeWords, cardTypeLabel } from './cardLabels';
+import { deleteQuestion } from './deleteQuestion';
 import { HEIGHT_LABEL } from './layoutInput';
 import { SizeSelect } from './SizeSelect';
 import { HEIGHTS, toWidgetUpdate, WIDTHS, type WidgetChange } from './widgetList';
@@ -138,7 +139,7 @@ export function WidgetRow({ widget, tabs, invalidate, first, last, saving, onSav
       </Button>
       <ConfirmAction
         label={t('action.delete')}
-        question={t('widgets.delete_question')}
+        question={deleteQuestion(widget.alerts)}
         pending={remove.isPending}
         error={remove.error}
         onConfirm={() => remove.mutate(undefined)}

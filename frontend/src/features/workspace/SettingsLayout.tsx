@@ -2,7 +2,7 @@ import { Outlet, useLocation } from 'react-router';
 
 import { Breadcrumbs, type Crumb } from '../../components/Breadcrumbs';
 import { t } from '../../i18n';
-import { settingsItemOf } from './settingsPages';
+import { hasOwnHeader, settingsItemOf } from './settingsPages';
 
 /** The settings pages under one trail: "الإعدادات" then the page. A database's own page links back to the list. */
 export function SettingsLayout() {
@@ -14,7 +14,7 @@ export function SettingsLayout() {
   }
   return (
     <div className="flex flex-col gap-3">
-      <Breadcrumbs items={crumbs} />
+      {!hasOwnHeader(pathname) && <Breadcrumbs items={crumbs} />}
       <Outlet />
     </div>
   );

@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 
-import { settingsItemOf } from './settingsPages';
+import { hasOwnHeader, settingsItemOf } from './settingsPages';
 
 test('a settings page is found by its address, a database page under databases', () => {
   expect(settingsItemOf('/settings/people')?.label).toBe('admin.users');
@@ -12,4 +12,18 @@ test('a settings page is found by its address, a database page under databases',
 test('an address with no item names none', () => {
   expect(settingsItemOf('/settings/general')).toBeUndefined();
   expect(settingsItemOf('/dashboards')).toBeUndefined();
+});
+
+test('alerts are a settings page, their list and inspector too', () => {
+  expect(settingsItemOf('/settings/alerts')?.label).toBe('admin.alerts');
+  expect(settingsItemOf('/settings/alerts/4')?.label).toBe('admin.alerts');
+});
+
+test('the alert editor and the email preview carry their own header', () => {
+  expect(hasOwnHeader('/settings/alerts/new')).toBe(true);
+  expect(hasOwnHeader('/settings/alerts/4/edit')).toBe(true);
+  expect(hasOwnHeader('/settings/alerts/4/message')).toBe(true);
+  expect(hasOwnHeader('/settings/alerts')).toBe(false);
+  expect(hasOwnHeader('/settings/alerts/4')).toBe(false);
+  expect(hasOwnHeader('/settings/people')).toBe(false);
 });
