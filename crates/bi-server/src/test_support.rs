@@ -13,6 +13,7 @@ use tempfile::TempDir;
 use tower::ServiceExt;
 
 use crate::config::Config;
+use crate::secret::SecretKey;
 use crate::state::AppState;
 
 pub type TestResult<T> = Result<T, Box<dyn Error>>;
@@ -27,7 +28,20 @@ pub fn config(dir: &TempDir) -> TestResult<Config> {
         oidc: None,
         allowed_email_domains: Vec::new(),
         max_concurrent_queries: 4,
+        secret_key: None,
     })
+}
+
+/// A 64-digit key for tests that save or read a project password.
+pub const SECRET_KEY: &str = "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
+
+/// A state over a fresh database, with `SECRET_KEY` set to `key`.
+pub async fn state_with_key(key: &str) -> TestResult<(TempDir, AppState)> {
+    let dir = tempfile::tempdir()?;
+    let mut config = config(&dir)?;
+    config.secret_key = SecretKey::from_hex(key);
+    let pool = bi_store::db::open(&config.database_path).await?;
+    Ok((dir, AppState::new(pool, config)))
 }
 
 /// A state over a fresh database. The directory must outlive the pool.
@@ -148,7 +162,7 @@ pub mod fixtures {
     use bi_store::models::{ChartType, Dashboard, Folder, Layout, Project, Widget};
     use bi_store::repos::dashboards::{self, DashboardInput};
     use bi_store::repos::folders;
-    use bi_store::repos::projects::{self, ProjectInput};
+    use bi_store::repos::projects::{self, ConnectionInput, ProjectInput};
     use bi_store::repos::widgets::{self, WidgetInput};
     use sqlx::SqlitePool;
 
@@ -159,7 +173,10 @@ pub mod fixtures {
             name: slug.to_owned(),
             slug: slug.to_owned(),
             kind: "mysql".to_owned(),
-            env_url_key: format!("{}_URL", slug.to_uppercase().replace('-', "_")),
+            connection: ConnectionInput::EnvUrl(format!(
+                "{}_URL",
+                slug.to_uppercase().replace('-', "_")
+            )),
             db_name: slug.to_owned(),
             max_connections: 3,
             max_rows: 5000,
@@ -176,7 +193,7 @@ pub mod fixtures {
     pub async fn live_project(pool: &SqlitePool, max_rows: i64) -> Project {
         let project = project(pool, "live", true).await;
         let input = ProjectInput {
-            env_url_key: "MIJHAR_TEST_URL".to_owned(),
+            connection: ConnectionInput::EnvUrl("MIJHAR_TEST_URL".to_owned()),
             db_name: "mijhar_test".to_owned(),
             max_rows,
             ..input(&project)
@@ -189,7 +206,11 @@ pub mod fixtures {
     pub fn project_fields(project: &Project) -> serde_json::Value {
         serde_json::json!({
             "name": project.name, "slug": project.slug, "kind": project.kind,
-            "env_url_key": project.env_url_key, "db_name": project.db_name,
+            "env_url_key": project.env_url_key,
+            "connection": project.db_host.as_ref().map(|host| serde_json::json!({
+                "host": host, "port": project.db_port, "user": project.db_user, "password": null,
+            })),
+            "db_name": project.db_name,
             "max_connections": project.max_connections, "max_rows": project.max_rows,
             "max_bytes": project.max_bytes, "query_timeout_ms": project.query_timeout_ms,
             "is_active": project.is_active,
@@ -202,7 +223,15 @@ pub mod fixtures {
             name: project.name.clone(),
             slug: project.slug.clone(),
             kind: project.kind.clone(),
-            env_url_key: project.env_url_key.clone(),
+            connection: match (&project.env_url_key, &project.db_host) {
+                (Some(key), _) => ConnectionInput::EnvUrl(key.clone()),
+                (None, host) => ConnectionInput::Fields {
+                    host: host.clone().unwrap_or_default(),
+                    port: project.db_port.unwrap_or(3306),
+                    user: project.db_user.clone().unwrap_or_default(),
+                    password: None,
+                },
+            },
             db_name: project.db_name.clone(),
             max_connections: project.max_connections,
             max_rows: project.max_rows,

@@ -81,7 +81,7 @@ impl Target {
         Ok(Self {
             dashboard_id: id,
             project_id: project.id,
-            source: query::values_source(project)?,
+            source: query::values_source(state, project)?,
             sql: query.sql,
         })
     }

@@ -7,7 +7,7 @@ use std::time::Duration;
 use bi_engine::EngineError;
 use bi_engine::executor::{Execution, Format, Query, Status, execute};
 use bi_engine::limits::{Limits, QueryLimiter};
-use bi_engine::source::{ProjectSource, SourceKind, Sources};
+use bi_engine::source::{Connection, ProjectSource, SourceKind, Sources};
 use bi_engine::template::{VarKind, Variable};
 
 const FILTERED: &str = "SELECT n FROM numbers WHERE n <= {{max}} [[AND n >= {{min}}]] ORDER BY n";
@@ -16,7 +16,7 @@ fn project(max_rows: u64, max_bytes: usize, timeout: Duration) -> ProjectSource 
     ProjectSource {
         id: 1,
         kind: SourceKind::MySql,
-        env_url_key: "MIJHAR_TEST_URL".to_owned(),
+        connection: Connection::EnvUrl("MIJHAR_TEST_URL".to_owned()),
         db_name: "mijhar_test".to_owned(),
         // One connection: if a cut connection went back dirty, the next
         // query on the same pool would get it.

@@ -22,6 +22,7 @@ axum.workspace = true
 axum-extra.workspace = true
 bi-engine = { path = "../bi-engine" }
 bi-store = { path = "../bi-store" }
+chacha20poly1305.workspace = true
 # Sends a result's chunks as body frames without joining them.
 futures-util.workspace = true
 clap.workspace = true

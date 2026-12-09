@@ -9,7 +9,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use sqlx::mysql::MySqlPool;
+use sqlx::mysql::{MySqlConnectOptions, MySqlPool};
 use sqlx::postgres::PgPool;
 use tokio::time::Instant;
 
@@ -45,14 +45,46 @@ impl SourceKind {
 pub struct ProjectSource {
     pub id: i64,
     pub kind: SourceKind,
-    /// Name of the environment variable that holds the connection URL.
-    pub env_url_key: String,
+    pub connection: Connection,
     /// The only database the project's queries may name. For PostgreSQL the
     /// connection URL names the database, so this is the only schema.
     pub db_name: String,
     pub max_connections: u32,
     pub limits: Limits,
     pub query_timeout: Duration,
+}
+
+/// A database password. `Debug` hides it and there is no `Serialize`, so it
+/// cannot reach a log line or a response by accident.
+#[derive(Clone, PartialEq, Eq)]
+pub struct Password(String);
+
+impl Password {
+    pub fn new(password: String) -> Self {
+        Self(password)
+    }
+}
+
+impl std::fmt::Debug for Password {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Password(..)")
+    }
+}
+
+/// How a project's database is reached.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Connection {
+    /// Name of the environment variable that holds the connection URL.
+    EnvUrl(String),
+    /// The fields are used one by one, never joined into a URL, so a password
+    /// with `@` or `/` works and no string holds it with the rest. A missing
+    /// password means the project is not configured yet.
+    Fields {
+        host: String,
+        port: u16,
+        user: String,
+        password: Option<Password>,
+    },
 }
 
 /// A project's pool. Cloning shares the same connections.
@@ -209,17 +241,11 @@ impl Sources {
 }
 
 fn open(project: &ProjectSource) -> Result<Pool, EngineError> {
-    let Ok(url) = std::env::var(&project.env_url_key) else {
-        // The variable's name stays out of the error: the admin knows it from
-        // the project settings, and the user has no use for it.
-        tracing::warn!(project_id = project.id, "project connection URL is not set");
-        return Err(EngineError::SourceNotConfigured);
-    };
     match project.kind {
         SourceKind::MySql => {
             // The catalog and the guard read `db_name`, so the connection
             // must use it too, whatever database the URL names, if any.
-            let options = mysql::session::connect_options(&url)?.database(&project.db_name);
+            let options = mysql_options(project)?.database(&project.db_name);
             Ok(Pool::MySql(mysql::session::pool(
                 options,
                 project.max_connections,
@@ -229,11 +255,51 @@ fn open(project: &ProjectSource) -> Result<Pool, EngineError> {
         // The URL names the database; `db_name` is the schema, which goes
         // into the session's search path.
         SourceKind::Postgres => Ok(Pool::Postgres(postgres::session::pool(
-            postgres::session::connect_options(&url)?,
+            postgres::session::connect_options(&postgres_url(project)?)?,
             project.max_connections,
             project.query_timeout,
             &project.db_name,
         ))),
+    }
+}
+
+/// The URL in the project's environment variable. Neither the variable's name
+/// nor anything else about the connection goes into an error: the admin knows
+/// it from the project settings, and the user has no use for it.
+fn env_url(project: &ProjectSource, key: &str) -> Result<String, EngineError> {
+    std::env::var(key).map_err(|_| {
+        tracing::warn!(project_id = project.id, "project connection URL is not set");
+        EngineError::SourceNotConfigured
+    })
+}
+
+/// PostgreSQL connects through its URL alone: it needs a database name apart
+/// from the schema, which the fields do not have (plan 2.22).
+fn postgres_url(project: &ProjectSource) -> Result<String, EngineError> {
+    match &project.connection {
+        Connection::EnvUrl(key) => env_url(project, key),
+        Connection::Fields { .. } => Err(EngineError::SourceKindUnsupported),
+    }
+}
+
+fn mysql_options(project: &ProjectSource) -> Result<MySqlConnectOptions, EngineError> {
+    match &project.connection {
+        Connection::EnvUrl(key) => mysql::session::connect_options(&env_url(project, key)?),
+        Connection::Fields {
+            host,
+            port,
+            user,
+            password: Some(password),
+        } => Ok(mysql::session::field_options(
+            host,
+            *port,
+            user,
+            &password.0,
+        )),
+        Connection::Fields { password: None, .. } => {
+            tracing::warn!(project_id = project.id, "project has no database password");
+            Err(EngineError::SourceNotConfigured)
+        }
     }
 }
 
@@ -245,7 +311,7 @@ mod tests {
         ProjectSource {
             id,
             kind: SourceKind::MySql,
-            env_url_key: env_url_key.to_owned(),
+            connection: Connection::EnvUrl(env_url_key.to_owned()),
             db_name: "mijhar_test".to_owned(),
             max_connections,
             limits: Limits {
@@ -275,6 +341,46 @@ mod tests {
         assert_eq!(error, EngineError::SourceNotConfigured);
         assert!(!error.to_string().contains(key));
         assert!(!error.code().contains(key));
+    }
+
+    fn with_fields(password: Option<&str>) -> ProjectSource {
+        ProjectSource {
+            connection: Connection::Fields {
+                host: "127.0.0.1".to_owned(),
+                port: 1,
+                user: "reader".to_owned(),
+                password: password.map(|p| Password::new(p.to_owned())),
+            },
+            ..project(1, "UNUSED", 1)
+        }
+    }
+
+    #[test]
+    fn a_connection_from_fields_without_a_password_is_not_configured() {
+        let error = Sources::new().pool(&with_fields(None)).unwrap_err();
+        assert_eq!(error, EngineError::SourceNotConfigured);
+    }
+
+    #[tokio::test]
+    async fn fields_open_a_pool_without_connecting() {
+        // Port 1 refuses connections, so only a lazy pool can open here.
+        let source = with_fields(Some("p@ss/w:rd"));
+        assert!(Sources::new().pool(&source).is_ok());
+    }
+
+    #[tokio::test]
+    async fn debug_never_shows_the_password() {
+        let source = with_fields(Some("marker-password"));
+        let sources = Sources::new();
+        let pool = sources.pool(&source).unwrap();
+        for shown in [
+            format!("{source:?}"),
+            format!("{sources:?}"),
+            format!("{pool:?}"),
+        ] {
+            assert!(!shown.contains("marker-password"), "{shown}");
+        }
+        assert!(format!("{source:?}").contains("Password(..)"));
     }
 
     #[cfg(feature = "live-db")]

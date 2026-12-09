@@ -11,7 +11,7 @@ use std::time::Duration;
 use bi_engine::executor::{Format, Query, Status, execute};
 use bi_engine::explorer::{PageRequest, TableQuery, browse, schema};
 use bi_engine::limits::{Limits, QueryLimiter};
-use bi_engine::source::{ProjectSource, SourceKind, Sources};
+use bi_engine::source::{Connection, ProjectSource, SourceKind, Sources};
 
 const NO_DB_KEY: &str = "MIJHAR_TEST_URL_NO_DB";
 const OTHER_DB_KEY: &str = "MIJHAR_TEST_URL_OTHER_DB";
@@ -20,7 +20,7 @@ fn project(id: i64, env_url_key: &str) -> ProjectSource {
     ProjectSource {
         id,
         kind: SourceKind::MySql,
-        env_url_key: env_url_key.to_owned(),
+        connection: Connection::EnvUrl(env_url_key.to_owned()),
         db_name: "mijhar_test".to_owned(),
         max_connections: 1,
         limits: Limits {

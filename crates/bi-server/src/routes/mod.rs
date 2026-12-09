@@ -11,7 +11,8 @@ mod workspace;
 
 #[cfg(test)]
 mod card_tab_tests;
-#[cfg(all(test, feature = "live-db"))]
+#[cfg(test)]
+#[cfg(feature = "live-db")]
 mod drill_live_tests;
 #[cfg(test)]
 mod drill_tests;
