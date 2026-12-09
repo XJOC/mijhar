@@ -90,6 +90,11 @@ impl Page {
         self.html.len() + CLOSE.len() >= MAX_HTML_BYTES
     }
 
+    /// Whether `bytes` more still fit, with the closing tags after them.
+    pub fn has_room(&self, bytes: usize) -> bool {
+        self.html.len() + bytes + CLOSE.len() <= MAX_HTML_BYTES
+    }
+
     pub fn finish(mut self) -> String {
         self.html.push_str(CLOSE);
         self.html

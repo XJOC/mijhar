@@ -3,4 +3,5 @@
 //! may still see them.
 
 mod blocks;
+mod email;
 mod rows;
