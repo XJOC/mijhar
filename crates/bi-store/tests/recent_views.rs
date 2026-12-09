@@ -15,13 +15,12 @@ async fn tick() {
     tokio::time::sleep(Duration::from_millis(5)).await;
 }
 
-async fn targets(pool: &SqlitePool, user_id: i64) -> Vec<(Kind, String)> {
-    recent_views::list(pool, user_id)
-        .await
-        .unwrap()
+async fn targets(pool: &SqlitePool, user_id: i64) -> common::TestResult<Vec<(Kind, String)>> {
+    let views = recent_views::list(pool, user_id).await?;
+    Ok(views
         .into_iter()
         .map(|view| (view.kind, view.target))
-        .collect()
+        .collect())
 }
 
 #[tokio::test]
@@ -38,7 +37,7 @@ async fn the_latest_is_first_and_a_repeat_moves_to_the_front_without_a_second_ro
         tick().await;
     }
     assert_eq!(
-        targets(&pool, me).await,
+        targets(&pool, me).await.unwrap(),
         [
             (Kind::Dashboard, "1".to_owned()),
             (Kind::Dashboard, "2".to_owned()),
@@ -61,14 +60,14 @@ async fn only_the_latest_eight_stay_for_each_user() {
             .unwrap();
         tick().await;
     }
-    let mine = targets(&pool, me).await;
+    let mine = targets(&pool, me).await.unwrap();
     assert_eq!(mine.len(), MAX_PER_USER as usize);
     let expected: Vec<_> = (4..12)
         .rev()
         .map(|n| (Kind::Dashboard, n.to_string()))
         .collect();
     assert_eq!(mine, expected);
-    assert_eq!(targets(&pool, other).await.len(), 1);
+    assert_eq!(targets(&pool, other).await.unwrap().len(), 1);
 
     let stored: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM recent_views WHERE user_id = ?")
         .bind(me)
@@ -88,5 +87,5 @@ async fn a_target_past_its_length_is_an_error_and_writes_nothing() {
             .await
             .is_err()
     );
-    assert!(targets(&pool, me).await.is_empty());
+    assert!(targets(&pool, me).await.unwrap().is_empty());
 }
