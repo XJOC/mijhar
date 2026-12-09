@@ -69,6 +69,7 @@ button.tag { color: var(--ink-2); } button.tag:hover { background: var(--panel-2
 .avatar { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--panel-2); border: 1px solid var(--seam); font-size: calc(13px * var(--fs)); font-weight: 600; }
 .avatar:hover, .avatar[aria-expanded="true"] { border-color: var(--seam-strong); }
 .menu-btn, .new-ib { display: none; }
+[data-role^="viewer"] .admin-only { display: none !important; }
 .anchor { position: relative; }
 
 /* rail: the four sections */
@@ -100,7 +101,7 @@ a.it:hover, .it-row:hover > a.it { background: var(--panel-2); color: var(--ink)
 .it.sel { background: var(--panel-2); color: var(--ink); font-weight: 500; }
 .it.sel .ic { color: var(--accent-text); }
 .it .ic { color: var(--muted); }
-.it .star { color: var(--accent-text); }
+.it .star { color: var(--accent-text); fill: currentColor; }
 .mark { display: grid; place-items: center; width: 22px; height: 22px; flex: none; border-radius: var(--r); background: var(--soft); color: var(--accent-text); font-size: calc(12px * var(--fs)); font-weight: 600; }
 .mark.lg { width: 32px; height: 32px; font-size: calc(15px * var(--fs)); }
 .filter-in { display: flex; align-items: center; gap: 8px; height: 32px; margin: 0 0 8px; padding-inline: 10px; border: 1px solid var(--seam); border-radius: var(--r); background: var(--panel); color: var(--muted); }
@@ -158,7 +159,7 @@ a.lrow:hover, .lrow.hov:hover { background: var(--panel-2); }
 .lrow .who b { font-weight: 500; color: var(--ink); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .lrow .who b.mono { font-size: 13px; }
 .lrow .who small { font-size: calc(13px * var(--fs)); color: var(--muted); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.lrow .when { flex: none; font: 12px var(--font-mono); color: var(--muted); }
+.lrow .when { flex: none; font-size: calc(13px * var(--fs)); color: var(--muted); white-space: nowrap; }
 .lrow .kind { flex: none; font-size: calc(12px * var(--fs)); color: var(--muted); }
 
 /* home */
@@ -166,7 +167,7 @@ a.lrow:hover, .lrow.hov:hover { background: var(--panel-2); }
 .proj-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; background: var(--seam); border: 1px solid var(--seam); border-radius: var(--r-m); overflow: hidden; }
 .pcell { display: flex; align-items: center; gap: 12px; min-height: 68px; padding: 12px 14px; background: var(--panel); transition: background-color .15s var(--ease); }
 a.pcell:hover { background: var(--panel-2); }
-.pcell span { display: flex; flex-direction: column; min-width: 0; }
+.pcell > span:not(.mark) { display: flex; flex-direction: column; min-width: 0; }
 .pcell b { font-weight: 500; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .pcell small { font-size: calc(13px * var(--fs)); color: var(--muted); }
 .pcell.blank { background: var(--panel); }
@@ -498,7 +499,7 @@ const ic = (k, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hid
 
 /* ---------- sample data (what GET /workspace/tree and the proposed home routes return) ---------- */
 const NAMES = ['المتجر الإلكتروني', 'متجر الجملة', 'المستودع', 'خدمة العملاء', 'الموارد البشرية', 'المالية', 'التوصيل', 'التسويق الرقمي', 'نقاط البيع', 'الاشتراكات', 'الموقع', 'التطبيق', 'الحجوزات', 'الفروع', 'المشتريات', 'الصيانة', 'العقود', 'التدريب', 'الجودة', 'المبادرات'];
-const mono = (n) => { const w = n.split(' ')[0].replace(/^ال/, ''); return w[0]; };
+const MARKS = ['م', 'ج', 'س', 'خ', 'ب', 'ل', 'ت', 'ق', 'ن', 'ش', 'و', 'ط', 'ح', 'ف', 'ر', 'ص', 'ع', 'د', 'ة', 'ا'];
 const RICH = {
   1: [{ id: 1, name: 'المبيعات', d: [[11, 'مبيعات الشهر', 7, 'عُدّلت أمس'], [12, 'أداء المدن', 3, 'قبل 4 أيام'], [13, 'المرتجعات', 4, 'قبل أسبوعين'], [14, 'العملاء الجدد', 3, 'قبل شهر']] },
       { id: 2, name: 'التسويق', d: [[21, 'الحملات', 3, 'قبل 3 أيام'], [22, 'القسائم', 2, 'قبل 3 أسابيع'], [23, 'البريد', 2, 'قبل شهرين']] },
@@ -517,7 +518,7 @@ function buildProjects(n) {
       const fc = 1 + (i % 3);
       folders = Array.from({ length: fc }, (_, f) => ({ id: 100 + id * 10 + f, name: FOLDER_POOL[f], d: Array.from({ length: 1 + ((i + f) % 3) }, (_, k) => [1000 + id * 100 + f * 10 + k, DASH_POOL[(f + k) % 4], 2 + ((i + k) % 5), ['أمس', 'قبل أسبوع', 'قبل شهر'][(f + k) % 3]]) }));
     }
-    return { id, name, mark: mono(name), engine: ENGINES[i % 3], tables: [48, 22, 31, 17, 12, 26][i % 6], viewerHidden: i % 3 === 1 && id !== 1, viewerBrowse: id === 1 || id === 3, folders: folders.map((f) => ({ ...f, project: id })) };
+    return { id, name, mark: MARKS[i], engine: ENGINES[i % 3], tables: [48, 22, 31, 17, 12, 26][i % 6], viewerHidden: i % 3 === 1 && id !== 1, viewerBrowse: id === 1 || id === 3, folders: folders.map((f) => ({ ...f, project: id })) };
   });
 }
 const TABLES = { 1: [['orders', 128400], ['order_items', 412000], ['customers', 31800], ['products', 2140], ['returns', 1920], ['shipments', 126900], ['coupons', 340], ['campaigns', 58]], 3: [['stock_moves', 288000], ['warehouses', 6], ['items', 4120], ['receipts', 9600]] };
@@ -614,7 +615,7 @@ function renderDataCol(ctx) {
   if (dbs.length > 1) h += `<div class="grp"><div class="grp-h">قواعد البيانات</div><ul>${dbs.map((p) => `<li><a class="it ${ctx.db === p.id ? 'sel' : ''}" href="#/data/${p.id}" ${ctx.db === p.id && !ctx.table ? 'aria-current="page"' : ''}><span class="mark" aria-hidden="true">${p.mark}</span><span class="nm">${esc(p.name)}</span></a></li>`).join('')}</ul></div>`;
   if (ctx.db) {
     const p = dbs.find((x) => x.id === ctx.db);
-    h += `<div class="grp"><div class="grp-h">${dbs.length > 1 ? 'الجداول' : esc(p.name)}</div><ul>${tablesOf(ctx.db).map(([t, n]) => `<li><a class="it" href="#/data/${ctx.db}/${t}" ${ctx.table === t ? 'aria-current="page"' : ''}>${ic('table')}<span class="nm mono ltr" style="font-size:13px">${t}</span><span class="count">${fmt(n)}</span></a></li>`).join('')}</ul></div>`;
+    h += `<div class="grp"><div class="grp-h">${dbs.length > 1 ? 'الجداول' : esc(p.name)}</div><ul>${tablesOf(ctx.db).map(([t, n]) => `<li><a class="it" href="#/data/${ctx.db}/${t}" ${ctx.table === t ? 'aria-current="page"' : ''}>${ic('table')}<span class="nm"><span class="mono ltr" style="font-size:13px">${t}</span></span><span class="count">${fmt(n)}</span></a></li>`).join('')}</ul></div>`;
   }
   return h + '</div>' + colFoot;
 }
@@ -655,7 +656,7 @@ function renderHome() {
       const p = browseDbs().find((x) => x.id === ref[0]); return p && { href: `/data/${p.id}/${ref[1]}`, icon: 'table', name: ref[1], mono: true, path: p.name, when, kind: 'جدول' };
     }).filter(Boolean);
     if (!rec.length) return `<div class="sheet"><div class="empty"><p>لم تفتح شيئاً بعد.</p><p>تظهر هنا آخر ثماني لوحات وجداول فتحتها، من هذا الجهاز ومن غيره. ابدأ من مشروع في الأسفل.</p></div></div>`;
-    return `<div class="sheet">${rec.map((r) => `<a class="lrow" href="#${r.href}">${ic(r.icon)}<span class="who"><b class="${r.mono ? 'mono ltr' : ''}">${r.name}</b><small>${esc(r.path)}</small></span><span class="kind">${r.kind}</span><span class="when">${r.when}</span></a>`).join('')}</div>`;
+    return `<div class="sheet">${rec.map((r) => `<a class="lrow" href="#${r.href}">${ic(r.icon)}<span class="who"><b>${r.mono ? `<span class="mono ltr">${r.name}</span>` : r.name}</b><small>${esc(r.path)}</small></span><span class="kind">${r.kind}</span><span class="when">${r.when}</span></a>`).join('')}</div>`;
   };
   const favHtml = () => {
     if (S.state === 'loading') return skRows(3);
@@ -689,7 +690,7 @@ function renderAll() {
   if (S.state === 'loading') return h + `<div style="margin-top:18px">${skRows(6)}</div>`;
   if (S.state === 'error') return h + `<div style="margin-top:18px">${errBox('المشاريع')}</div>`;
   h += `<div class="sheet" style="margin-top:18px"><table class="tbl"><thead><tr><th>المشروع</th><th>المجلدات</th><th>اللوحات</th><th>القاعدة</th></tr></thead><tbody>`;
-  h += ps.map((p) => { const d = p.folders.reduce((a, f) => a + dashIn(f.id).length, 0); return `<tr class="r nostar"><td class="c-n"><span class="nmcell"><span class="mark" aria-hidden="true">${p.mark}</span><a href="#/projects/${p.id}">${esc(p.name)}</a></span></td><td class="n c-m" data-more=" · ${d} لوحات">${p.folders.length}</td><td class="n c-m2">${d}</td><td class="m c-m2 mono ltr" style="text-align:start">${p.engine}</td></tr>`; }).join('');
+  h += ps.map((p) => { const d = p.folders.reduce((a, f) => a + dashIn(f.id).length, 0); return `<tr class="r nostar"><td class="c-n"><span class="nmcell"><span class="mark" aria-hidden="true">${p.mark}</span><a href="#/projects/${p.id}">${esc(p.name)}</a></span></td><td class="n c-m" data-more=" · ${d} لوحات">${p.folders.length}</td><td class="n c-m2">${d}</td><td class="m c-m2"><span class="mono ltr">${p.engine}</span></td></tr>`; }).join('');
   return h + '</tbody></table></div>' + foot();
 }
 function renderProject(pid, asAll) {
@@ -779,14 +780,14 @@ function renderData(db, table) {
     let h = crumbs('data', [['البيانات']]) + `<h1 style="margin-top:8px">البيانات</h1><p class="lede">اختر قاعدة لتتصفح جداولها وتبحث عن سجل. ترى القواعد التي تملك فيها صلاحية تصفح الجداول.</p>`;
     if (S.state === 'loading') return h + `<div style="margin-top:18px">${skRows(4)}</div>`;
     if (S.state === 'error') return h + `<div style="margin-top:18px">${errBox('القواعد')}</div>`;
-    return h + `<div class="sheet" style="margin-top:18px">${dbs.map((p) => `<a class="lrow" href="#/data/${p.id}"><span class="mark" aria-hidden="true">${p.mark}</span><span class="who"><b>${esc(p.name)}</b><small class="mono ltr" style="text-align:start">${p.engine}</small></span><span class="kind">${plural(tablesOf(p.id).length, W.table)}</span>${ic('chevS')}</a>`).join('')}</div>` + foot();
+    return h + `<div class="sheet" style="margin-top:18px">${dbs.map((p) => `<a class="lrow" href="#/data/${p.id}"><span class="mark" aria-hidden="true">${p.mark}</span><span class="who"><b>${esc(p.name)}</b><small><span class="mono ltr">${p.engine}</span></small></span><span class="kind">${plural(tablesOf(p.id).length, W.table)}</span>${ic('chevS')}</a>`).join('')}</div>` + foot();
   }
   const p = dbs.find((x) => x.id === db);
   if (!p) return renderMissing();
   const parts = dbs.length > 1 ? [['البيانات', '/data'], [p.name, table ? `/data/${db}` : null]] : [['البيانات', table ? `/data/${db}` : null]];
   if (table) parts.push([table]);
   let h = crumbs('data', parts);
-  if (table) return h + `<h1 class="mono ltr" style="margin-top:8px;text-align:start;font-size:20px">${esc(table)}</h1><div class="sheet" style="margin-top:18px"><div class="empty"><p>الجدول والسجل يصممهما مسار لاحق.</p><p>هنا يبدأ مستعرض البيانات: فلاتر بأكثر من شرط، والسجل في لوحة جانبية، والأعمدة المرتبطة روابط (المعتمد في مراجعة التجربة).</p></div></div>` + foot();
+  if (table) return h + `<h1 style="margin-top:8px"><span class="mono ltr" style="font-size:20px">${esc(table)}</span></h1><div class="sheet" style="margin-top:18px"><div class="empty"><p>الجدول والسجل يصممهما مسار لاحق.</p><p>هنا يبدأ مستعرض البيانات: فلاتر بأكثر من شرط، والسجل في لوحة جانبية، والأعمدة المرتبطة روابط (المعتمد في مراجعة التجربة).</p></div></div>` + foot();
   h += `<h1 style="margin-top:8px">${esc(p.name)}</h1><p class="lede">${plural(tablesOf(db).length, W.table)} في <span class="mono ltr">${p.engine}</span>.${dbs.length === 1 ? ' قاعدة واحدة، فلا خطوة لاختيارها.' : ''}</p>`;
   if (S.state === 'loading') return h + `<div style="margin-top:18px">${skRows(5)}</div>`;
   if (S.state === 'error') return h + `<div style="margin-top:18px">${errBox('الجداول')}</div>`;
@@ -809,12 +810,12 @@ function renderSettings(page) {
     const ch = S.shape !== S.savedShape;
     return crumbs('settings', [['الإعدادات'], ['عام']]) + `<h1 style="margin-top:8px">عام</h1><p class="lede">ما يخص المؤسسة كلها. ما يخصك أنت (المظهر واللغة) في قائمة حسابك.</p>
     <section class="set-sec" style="margin-top:8px"><h2 id="shapeH">شكل البطاقات</h2><p>ينطبق على كل اللوحات معاً، فلا تختلف لوحة عن أخرى. لا تتغير البيانات ولا ترتيب البطاقات.</p>
-    <div class="shape-pick" role="radiogroup" aria-labelledby="shapeH">${[['seamed', 'متلاصقة', 'خلايا يفصلها خط رفيع. أكثف، وهي الافتراضي.'], ['spaced', 'منفصلة', 'لكل بطاقة إطارها، وبينها فراغ 12px.']].map(([k, l, s]) => `<button class="shape" role="radio" aria-checked="${S.shape === k}" data-act="shape" data-k="${k}"><span class="mini ${k === 'spaced' ? 'spaced' : ''}" aria-hidden="true"><i></i><i></i><i></i><i></i><i class="w3"></i><i class="h2"></i></span><b>${l}</b><small>${s}</small></button>`).join('')}</div>
+    <div class="shape-pick" role="radiogroup" aria-labelledby="shapeH">${[['seamed', 'متلاصقة', 'خلايا يفصلها خط رفيع. أكثف، وهي الافتراضي.'], ['spaced', 'منفصلة', 'لكل بطاقة إطارها، وبينها فراغ صغير.']].map(([k, l, s]) => `<button class="shape" role="radio" aria-checked="${S.shape === k}" data-act="shape" data-k="${k}"><span class="mini ${k === 'spaced' ? 'spaced' : ''}" aria-hidden="true"><i></i><i></i><i></i><i></i><i class="w3"></i><i class="h2"></i></span><b>${l}</b><small>${s}</small></button>`).join('')}</div>
     <div class="save-row"><button class="btn ${ch ? 'primary' : ''}" data-act="save-shape" ${ch ? '' : 'disabled'}>حفظ</button><span role="status" id="shapeNote">${ch ? 'تغيير غير محفوظ' : S.savedNote || 'لا تغييرات'}</span></div></section>` + foot();
   }
   const w = WHERE[page];
   if (!w) return renderMissing();
-  return crumbs('settings', [['الإعدادات'], [w[0]]]) + `<h1 style="margin-top:8px">${w[0]}</h1><p class="lede">${w[1]}</p><dl class="where"><dt>الرابط</dt><dd class="mono ltr" style="text-align:start">${w[2]}</dd><dt>يحل محل</dt><dd>${w[3] === 'جديد' ? 'لا شيء، صفحة جديدة' : `<span class="mono ltr">${w[3]}</span> (يُحوَّل تلقائياً)`}</dd><dt>تصميمها</dt><dd>${w[4].endsWith('.html') ? `<a class="link" href="${w[4]}">${w[4]}</a>` : w[4]}</dd></dl>` + foot();
+  return crumbs('settings', [['الإعدادات'], [w[0]]]) + `<h1 style="margin-top:8px">${w[0]}</h1><p class="lede">${w[1]}</p><dl class="where"><dt>الرابط</dt><dd><span class="mono ltr">${w[2]}</span></dd><dt>يحل محل</dt><dd>${w[3] === 'جديد' ? 'لا شيء، صفحة جديدة' : `<span class="mono ltr">${w[3]}</span> (يُحوَّل تلقائياً)`}</dd><dt>تصميمها</dt><dd>${w[4].endsWith('.html') ? `<a class="link" href="${w[4]}">${w[4]}</a>` : w[4]}</dd></dl>` + foot();
 }
 
 /* ---------- render ---------- */
@@ -897,7 +898,7 @@ function rowMenu(btn) {
 }
 function moreMenu(btn) {
   const id = S.ctx.dash;
-  floatMenu(btn, `<button class="mi" role="menuitem">${ic('mail')}جدولة تقرير<span class="pill">2</span></button><button class="mi" role="menuitem">${ic('globe')}الروابط العامة<span class="pill">2</span></button><button class="mi" role="menuitem">${ic('arrange')}ترتيب البطاقات</button><hr><button class="mi" role="menuitem" data-act="move" data-id="${id}">${ic('move')}نقل إلى مجلد…</button><button class="mi danger" role="menuitem" data-act="confirm-dash-page" data-id="${id}">${ic('trash')}حذف اللوحة</button>`);
+  floatMenu(btn, `<a class="mi" role="menuitem" href="schedule-comp.html">${ic('mail')}التقارير المجدولة<span class="pill">2</span></a><a class="mi" role="menuitem" href="share-comp.html">${ic('globe')}الروابط العامة<span class="pill">2</span></a><a class="mi" role="menuitem" href="arrange-comp.html">${ic('arrange')}ترتيب البطاقات</a><hr><button class="mi" role="menuitem" data-act="move" data-id="${id}">${ic('move')}نقل إلى مجلد…</button><button class="mi danger" role="menuitem" data-act="confirm-dash-page" data-id="${id}">${ic('trash')}حذف اللوحة</button>`);
 }
 
 /* ---------- move dialog ---------- */
@@ -945,7 +946,7 @@ document.addEventListener('click', (e) => {
   if (t.id === 'signOut') { closeAll(); toast('في المنتج: تسجيل الخروج ثم صفحة الدخول.'); return; }
   if (t.id === 'menuBtn') { S.drawer = !S.drawer; app.classList.toggle('drawer-open', S.drawer); $('scrim').classList.toggle('on', S.drawer); t.setAttribute('aria-expanded', S.drawer); if (S.drawer) $('rail').querySelector('a').focus(); return; }
   if (t.id === 'drawerX') { S.drawer = false; app.classList.remove('drawer-open'); $('scrim').classList.remove('on'); $('menuBtn').setAttribute('aria-expanded', 'false'); $('menuBtn').focus(); return; }
-  if (t.dataset.themePick) { const v = t.dataset.themePick; document.querySelectorAll('[data-theme-pick]').forEach((b) => b.setAttribute('aria-checked', b === t)); setTheme(v === 'auto' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : v); return; }
+  if (t.dataset.themePick) { const v = t.dataset.themePick; document.querySelectorAll('[data-theme-pick]').forEach((b) => b.setAttribute('aria-checked', b === t)); setTheme(v === 'auto' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : v, v); return; }
   if (t.matches('.rail a') && t.getAttribute('aria-current') === 'page' && section(current().path) !== 'home' && !phone()) { e.preventDefault(); S.colHidden = !S.colHidden; render(); return; }
   if (t.matches('a[href^="#"]') && !t.dataset.act) { if (S.drawer || openMenu) { e.preventDefault(); go(t.getAttribute('href').slice(1)); } return; }
   const a = t.dataset.act, id = +t.dataset.id;
@@ -1013,7 +1014,7 @@ addEventListener('hashchange', () => { S.newRow = S.newRow && current().path.mat
 let rw = innerWidth; addEventListener('resize', () => { if ((rw <= 760) !== (innerWidth <= 760) || (rw <= 1240) !== (innerWidth <= 1240)) render(); rw = innerWidth; });
 
 /* ---------- review controls ---------- */
-function setTheme(v) { document.documentElement.dataset.theme = v; $('rTheme').value = v; }
+function setTheme(v, pick) { document.documentElement.dataset.theme = v; $('rTheme').value = v; const k = pick || v; document.querySelectorAll('[data-theme-pick]').forEach((b) => b.setAttribute('aria-checked', b.dataset.themePick === k)); }
 $('rRole').value = S.role; $('rProj').value = String(S.n); $('rState').value = S.state;
 $('rRole').addEventListener('change', (e) => { S.role = e.target.value; app.dataset.role = S.role; $('acctRole').textContent = S.role === 'admin' ? 'مسؤول' : 'مشاهد'; render(); });
 $('rProj').addEventListener('change', (e) => { S.n = +e.target.value; P = buildProjects(S.n); go(location.hash.slice(1).startsWith('/projects') ? '/dashboards' : location.hash.slice(1) || '/'); render(); });
