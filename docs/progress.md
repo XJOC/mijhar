@@ -171,3 +171,7 @@
 | v2 | [`alert-web`](tracks/alert-web.md) | التنبيهات في الواجهة: إنشاؤها من البطاقة، وقائمتها في الإدارة، وإعداد البريد | v2، مدموج |
 | v2 | [`alert-reports-server`](tracks/alert-reports-server.md) | التقارير المجدولة: الخادم | v2، موقوف بطلب المالك قبل الدمج، الفرع محفوظ |
 | v2 | `sec-review` | مراجعة أمان مستقلة، وفحص المكتبات مع كل push، و`SECURITY.md` | v2، مدموج |
+| v2 | [`sec-password-host`](tracks/sec-password-host.md) | إصلاح أمان: تغيير عنوان القاعدة يطلب كلمة مرورها من جديد | v2، مدموج |
+| v2 | [`sec-pg-functions`](tracks/sec-pg-functions.md) | إصلاح أمان: الحارس يرفض دوال PostgreSQL التي تقرأ جدولاً بالاسم أو تشغّل SQL من نص | v2، مدموج |
+| v2 | [`sec-session-mode`](tracks/sec-session-mode.md) | إصلاح أمان: مِجهَر يضبط طريقة قراءة النصوص في كل اتصال، فيطابق الحارسُ القاعدة | v2، مدموج |
+| v2 | [`sec-sqlx-log`](tracks/sec-sqlx-log.md) | إصلاح أمان: لا يُكتب نص الاستعلام البطيء في السجل | v2، مدموج |
