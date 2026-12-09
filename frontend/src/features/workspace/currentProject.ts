@@ -1,7 +1,5 @@
 import { matchPath } from 'react-router';
 
-import type { WorkspaceProject } from '../../api/types';
-
 /** What the route says about where the person is. */
 export interface RoutePlace {
   dashboardId: number | null;
@@ -9,16 +7,13 @@ export interface RoutePlace {
   projectId: number | null;
   /** The table a table page names, as written in the address. */
   table: string | null;
-  /** The project whose page (`/projects/:id`) is open. */
-  browseProjectId: number | null;
   /** The folder whose page (`/folders/:id`) is open. */
   folderId: number | null;
 }
 
 const DASHBOARD_ROUTES = ['/dashboards/:id', '/dashboards/:id/rows', '/dashboards/:id/edit', '/dashboards/:id/cards/new'];
 // The card editor's own id is the card's, so the dashboard it was opened from
-// rides in the query. A card may read another project than its dashboard's;
-// the column still follows the dashboard, and the editor shows the card's.
+// rides in the query. The tree follows that dashboard.
 const CARD_EDITOR = '/cards/:id/edit';
 const NEW_CARD_FROM_TABLE = '/editor/new';
 
@@ -57,26 +52,12 @@ function decoded(value: string | undefined): string | null {
   }
 }
 
-/** The dashboard, folder, project or database a URL names; an id that is not a positive integer names none. */
+/** The dashboard, folder or database a URL names; an id that is not a positive integer names none. */
 export function routePlace(pathname: string, search: string): RoutePlace {
   return {
     dashboardId: dashboardOf(pathname, search),
     projectId: projectOf(pathname, search),
     table: decoded(matchPath('/data/:id/:table', pathname)?.params.table),
-    browseProjectId: positiveId(matchPath('/projects/:id', pathname)?.params.id),
     folderId: positiveId(matchPath('/folders/:id', pathname)?.params.id),
   };
-}
-
-/** The project holding a dashboard, with the folder it sits in. */
-export function findDashboard(projects: readonly WorkspaceProject[], dashboardId: number) {
-  for (const project of projects) {
-    for (const folder of project.folders) {
-      const dashboard = folder.dashboards.find((item) => item.id === dashboardId);
-      if (dashboard !== undefined) {
-        return { project, folder, dashboard };
-      }
-    }
-  }
-  return null;
 }

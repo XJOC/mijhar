@@ -1,40 +1,17 @@
-import type { WorkspaceDashboard, WorkspaceFolder, WorkspaceProject, WorkspaceTree } from '../../api/types';
+import type { WorkspaceDashboard, WorkspaceFolder, WorkspaceTree } from '../../api/types';
+import { pathName, type FolderPath } from '../workspace/treeModel';
 
-/** A dashboard with the project and folder that hold it. */
-export interface Placed {
-  dashboard: WorkspaceDashboard;
-  folder: WorkspaceFolder;
-  project: WorkspaceProject;
-}
-
-/** Every dashboard of the tree, in tree order. */
-export function allDashboards(projects: readonly WorkspaceProject[]): Placed[] {
-  return projects.flatMap((project) =>
-    project.folders.flatMap((folder) => folder.dashboards.map((dashboard) => ({ dashboard, folder, project }))),
-  );
-}
-
-export function findFolder(projects: readonly WorkspaceProject[], folderId: number) {
-  for (const project of projects) {
-    const folder = project.folders.find((item) => item.id === folderId);
-    if (folder !== undefined) {
-      return { project, folder };
-    }
-  }
-  return null;
+function marked(folder: WorkspaceFolder, dashboardId: number, favorite: boolean): WorkspaceFolder {
+  return {
+    ...folder,
+    folders: folder.folders.map((inner) => marked(inner, dashboardId, favorite)),
+    dashboards: folder.dashboards.map((dashboard) => (dashboard.id === dashboardId ? { ...dashboard, favorite } : dashboard)),
+  };
 }
 
 /** The same tree with one dashboard's star set, so a toggle needs no reload. */
 export function withFavorite(tree: WorkspaceTree, dashboardId: number, favorite: boolean): WorkspaceTree {
-  return {
-    projects: tree.projects.map((project) => ({
-      ...project,
-      folders: project.folders.map((folder) => ({
-        ...folder,
-        dashboards: folder.dashboards.map((dashboard) => (dashboard.id === dashboardId ? { ...dashboard, favorite } : dashboard)),
-      })),
-    })),
-  };
+  return { ...tree, projects: tree.projects.map((project) => marked(project, dashboardId, favorite)) };
 }
 
 function holds(value: string, needle: string): boolean {
@@ -47,10 +24,10 @@ export function dashboardsMatching(folder: WorkspaceFolder, text: string): Works
   return needle === '' ? folder.dashboards : folder.dashboards.filter((dashboard) => holds(dashboard.title, needle));
 }
 
-/** The place of a dashboard on one line: "project › folder", or the folder alone when there is one project. */
-export function placeLine(project: WorkspaceProject, folder: WorkspaceFolder, onlyProject: boolean): string {
-  return onlyProject ? folder.name : `${project.name} › ${folder.name}`;
+/** The place of a dashboard on one line: "project › folder", without the project's name when there is one project. */
+export function placeLine(path: FolderPath, onlyProject: boolean): string {
+  return pathName(onlyProject && path.length > 1 ? path.slice(1) : path);
 }
 
-/** Past this many dashboards a project's map offers the filter field. */
+/** Past this many dashboards a folder's page offers the filter field. */
 export const FILTER_DASHBOARDS_OVER = 8;

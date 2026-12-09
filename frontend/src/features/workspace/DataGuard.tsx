@@ -2,7 +2,6 @@ import { Navigate, Outlet } from 'react-router';
 
 import { ErrorState } from '../../components/ErrorState';
 import { Skeleton } from '../../components/Skeleton';
-import { browsableProjects } from './browsable';
 import { useWorkspaceTree } from './useWorkspaceTree';
 
 /**
@@ -18,5 +17,5 @@ export function DataGuard() {
   if (tree.isError) {
     return <ErrorState error={tree.error} onRetry={() => void tree.refetch()} />;
   }
-  return browsableProjects(tree.data).length === 0 ? <Navigate to="/" replace /> : <Outlet />;
+  return tree.data.databases.length === 0 ? <Navigate to="/" replace /> : <Outlet />;
 }

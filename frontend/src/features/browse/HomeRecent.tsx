@@ -4,9 +4,9 @@ import type { RecentView } from '../../api/navigation';
 import type { WorkspaceDashboard, WorkspaceTree } from '../../api/types';
 import { Icon } from '../../components/icons';
 import { t } from '../../i18n';
-import { findDashboard } from '../workspace/currentProject';
 import { seamedCellClass, seamedGridClass } from '../workspace/data/grids';
 import { Monogram } from '../workspace/Monogram';
+import { allDashboards } from '../workspace/treeModel';
 import { placeLine } from './browseModel';
 import { DashboardTile } from './DashboardTile';
 import { agoWords } from './when';
@@ -24,19 +24,20 @@ export type RecentCard =
 /** The recent list as cards. What the tree no longer holds is left out. */
 export function recentCards(recent: readonly RecentView[], tree: WorkspaceTree): RecentCard[] {
   const single = tree.projects.length === 1;
+  const dashboards = new Map(allDashboards(tree.projects).map((placed) => [placed.dashboard.id, placed]));
   return recent.flatMap((view): RecentCard[] => {
     if (view.kind === 'dashboard') {
-      const found = findDashboard(tree.projects, view.id);
-      if (found === null) {
+      const found = dashboards.get(view.id);
+      if (found === undefined) {
         return [];
       }
-      return [{ kind: 'dashboard', key: `d${String(view.id)}`, dashboard: found.dashboard, place: placeLine(found.project, found.folder, single), when: agoWords(view.viewed_at) }];
+      return [{ kind: 'dashboard', key: `d${String(view.id)}`, dashboard: found.dashboard, place: placeLine(found.path, single), when: agoWords(view.viewed_at) }];
     }
-    const project = tree.projects.find((item) => item.id === view.project_id);
-    if (project === undefined) {
+    const database = tree.databases.find((item) => item.id === view.project_id);
+    if (database === undefined) {
       return [];
     }
-    return [{ kind: 'table', key: `t${String(view.project_id)}:${view.table}`, table: view.table, projectId: project.id, place: project.name, when: agoWords(view.viewed_at) }];
+    return [{ kind: 'table', key: `t${String(view.project_id)}:${view.table}`, table: view.table, projectId: database.id, place: database.name, when: agoWords(view.viewed_at) }];
   });
 }
 
@@ -77,7 +78,7 @@ function Empty({ tree }: { tree: WorkspaceTree }) {
           {first.map((project) => (
             <li key={project.id}>
               <Link
-                to={`/projects/${String(project.id)}`}
+                to={`/folders/${String(project.id)}`}
                 className="flex items-center gap-2 rounded-sm border border-seam bg-bg py-1 ps-1.5 pe-3 text-ink no-underline transition-colors duration-150 ease-standard hover:bg-panel-2"
               >
                 <Monogram name={project.name} />

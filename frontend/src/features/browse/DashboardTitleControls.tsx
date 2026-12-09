@@ -2,7 +2,7 @@ import { useNavigate } from 'react-router';
 
 import type { DashboardView } from '../../api/types';
 import { t } from '../../i18n';
-import { findDashboard } from '../workspace/currentProject';
+import { findDashboard } from '../workspace/treeModel';
 import { useWorkspaceTree } from '../workspace/useWorkspaceTree';
 import { EditingScope } from './EditingScope';
 import { useEditing } from './editing';

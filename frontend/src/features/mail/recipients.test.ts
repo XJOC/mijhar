@@ -3,35 +3,28 @@ import { expect, test } from 'vitest';
 import type { User, UserPermissions } from '../../api/types';
 import { eligibility, matchUsers, type Reach } from './recipients';
 
-const reach: Reach = { folderId: 5, folderName: 'المبيعات', homeProjectId: 1, projectId: 1 };
+// Folder 5 in folder 3 in project 1.
+const reach: Reach = { path: [1, 3, 5], folderName: 'المبيعات' };
 
 function user(partial: Partial<User> & { id: number }): User {
   return { email: `u${String(partial.id)}@x.test`, name: `User ${String(partial.id)}`, role: 'viewer', is_active: true, is_linked: true, has_password: true, ...partial };
 }
 
-const NO_GRANTS: UserPermissions = { projects: [], folders: [] };
-const project = (all: boolean, id = 1) => ({ user_id: 2, project_id: id, all_folders: all, can_browse_tables: false });
+const NO_GRANTS: UserPermissions = { folders: [], databases: [] };
+const granted = (...folders: number[]): UserPermissions => ({ ...NO_GRANTS, folders: folders.map((folder_id) => ({ user_id: 2, folder_id })) });
 
 test('an admin may open everything and needs no grants', () => {
   expect(eligibility(user({ id: 1, role: 'admin' }), undefined, reach)).toEqual({ ok: true });
 });
 
-test('a viewer needs a grant on the project and either all its folders or the folder', () => {
+test('a viewer needs a grant on the folder or one above it', () => {
   const viewer = user({ id: 2 });
-  expect(eligibility(viewer, NO_GRANTS, reach).ok).toBe(false);
-  expect(eligibility(viewer, { projects: [project(true)], folders: [] }, reach)).toEqual({ ok: true });
-  expect(eligibility(viewer, { projects: [project(false)], folders: [] }, reach).ok).toBe(false);
-  const folderGrant = { user_id: 2, folder_id: 5, project_id: 1 };
-  expect(eligibility(viewer, { projects: [project(false)], folders: [folderGrant] }, reach)).toEqual({ ok: true });
-  // A folder grant counts only next to a grant on its project.
-  expect(eligibility(viewer, { projects: [], folders: [folderGrant] }, reach).ok).toBe(false);
-});
-
-test('a card that reads another project also needs a grant on that project', () => {
-  const viewer = user({ id: 2 });
-  const other: Reach = { ...reach, projectId: 2 };
-  expect(eligibility(viewer, { projects: [project(true)], folders: [] }, other).ok).toBe(false);
-  expect(eligibility(viewer, { projects: [project(true), project(false, 2)], folders: [] }, other)).toEqual({ ok: true });
+  for (const folder of [1, 3, 5]) {
+    expect(eligibility(viewer, granted(folder), reach)).toEqual({ ok: true });
+  }
+  expect(eligibility(viewer, granted(7), reach).ok).toBe(false);
+  // A database grant opens no folder.
+  expect(eligibility(viewer, { folders: [], databases: [{ user_id: 2, project_id: 1 }] }, reach).ok).toBe(false);
 });
 
 test('permissions that have not arrived leave a viewer pending, not refused', () => {

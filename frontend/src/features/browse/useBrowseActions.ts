@@ -1,49 +1,66 @@
 import { apiGet, apiSend } from '../../api/client';
-import type { Dashboard, Folder, FolderUpdate } from '../../api/types';
+import type { Dashboard, Folder, FolderFields } from '../../api/types';
 import { adminKeys, useAdminMutation } from '../admin/adminQueries';
 import { peekDashboard } from '../dashboards/useDashboard';
 import { toDashboardUpdate, toNewDashboard } from '../admin/dashboards/dashboardInput';
-import { moveFolder, toNewFolder, type FolderMove } from '../admin/projects/folderInput';
+import { reorderFolder, toMovedFolder, toNewFolder, type FolderMove } from '../admin/projects/folderInput';
 import { WORKSPACE_TREE_KEY } from '../workspace/useWorkspaceTree';
 
-// Every change here reloads the tree, which is the one list the maps and the column draw.
-const TREE = [WORKSPACE_TREE_KEY, adminKeys.allFolders] as const;
+// Every change here reloads the tree, which is the one list the pages and the column draw.
+const TREE = [WORKSPACE_TREE_KEY] as const;
 // A dashboard that was renamed, moved or deleted may be open or cached under `['dashboards', id]`.
 const TREE_AND_BOARDS = [WORKSPACE_TREE_KEY, ['dashboards']] as const;
 
-async function folderRows(projectId: number): Promise<Folder[]> {
-  return apiGet<Folder[]>(`/admin/folders?project_id=${String(projectId)}`);
+/** The tree does not carry the folders' order numbers, so a change reads them first. */
+async function folderRows(): Promise<Folder[]> {
+  return apiGet<Folder[]>('/admin/folders');
 }
 
-/** A new folder goes after the last one, whose number the tree does not carry. */
+async function savedFolder(id: number): Promise<{ folder: Folder; all: Folder[] }> {
+  const all = await folderRows();
+  const folder = all.find((item) => item.id === id) ?? { id, parent_id: null, name: '', sort_order: 0 };
+  return { folder, all };
+}
+
+function putFolder(id: number, body: FolderFields): Promise<Folder | null> {
+  return apiSend<Folder>('PUT', `/admin/folders/${String(id)}`, body);
+}
+
+/** A new project (`parentId` null) or a folder in one, after its last sibling. */
 export function useCreateFolder() {
-  return useAdminMutation(async ({ projectId, name }: { projectId: number; name: string }) => {
-    const body = toNewFolder(projectId, name, await folderRows(projectId));
-    return apiSend<Folder>('POST', '/admin/folders', body);
+  return useAdminMutation(async ({ parentId, name }: { parentId: number | null; name: string }) => {
+    return apiSend<Folder>('POST', '/admin/folders', toNewFolder(parentId, name, await folderRows()));
   }, TREE);
 }
 
-/** PUT replaces the folder's order too, so the saved one is read and sent back. */
+/** PUT replaces the parent and the order too, so the saved ones are read and sent back. */
 export function useRenameFolder() {
-  return useAdminMutation(async ({ projectId, id, name }: { projectId: number; id: number; name: string }) => {
-    const saved = (await folderRows(projectId)).find((folder) => folder.id === id);
-    const body: FolderUpdate = { name: name.trim(), sort_order: saved?.sort_order ?? 0 };
-    return apiSend<Folder>('PUT', `/admin/folders/${String(id)}`, body);
+  return useAdminMutation(async ({ id, name }: { id: number; name: string }) => {
+    const { folder } = await savedFolder(id);
+    return putFolder(id, { parent_id: folder.parent_id, name: name.trim(), sort_order: folder.sort_order });
   }, TREE);
 }
 
-/** Moves a folder one place by renumbering the folders that change; each is its own PUT, which replaces the name too. */
+/** Moves a folder, and what is in it, under another one or to the top. */
 export function useMoveFolder() {
-  return useAdminMutation(async ({ projectId, id, move }: { projectId: number; id: number; move: FolderMove }) => {
-    for (const { id: folderId, ...body } of moveFolder(await folderRows(projectId), id, move)) {
-      await apiSend<Folder>('PUT', `/admin/folders/${String(folderId)}`, body);
+  return useAdminMutation(async ({ id, parentId }: { id: number; parentId: number | null }) => {
+    const { folder, all } = await savedFolder(id);
+    return putFolder(id, toMovedFolder(folder, parentId, all));
+  }, TREE);
+}
+
+/** Moves a folder one place among its siblings by renumbering those that change; each is its own PUT. */
+export function useReorderFolder() {
+  return useAdminMutation(async ({ id, move }: { id: number; move: FolderMove }) => {
+    for (const { id: folderId, ...body } of reorderFolder(await folderRows(), id, move)) {
+      await putFolder(folderId, body);
     }
   }, TREE);
 }
 
-/** A folder that still holds dashboards answers 409 `not_empty`; the screen says move them first. */
+/** A folder that still holds folders or dashboards answers 409 `not_empty`; the screen says move them first. */
 export function useDeleteFolder(before: () => void) {
-  return useAdminMutation((id: number) => apiSend<never>('DELETE', `/admin/folders/${String(id)}`), TREE, before);
+  return useAdminMutation((id: number) => apiSend<never>('DELETE', `/admin/folders/${String(id)}`), [...TREE, adminKeys.allPermissions], before);
 }
 
 /** Opens empty; its cards are added from the editor. */
@@ -69,7 +86,7 @@ export function useRenameDashboard() {
   );
 }
 
-/** Moving to another project is allowed; permissions follow the folder. */
+/** Moving to a folder of another project is allowed; permissions follow the folder. */
 export function useMoveDashboard() {
   return useAdminMutation(({ id, folderId }: { id: number; folderId: number }) => putDashboard(id, { folderId }), TREE_AND_BOARDS);
 }

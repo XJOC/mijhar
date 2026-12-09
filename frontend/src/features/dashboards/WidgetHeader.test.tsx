@@ -4,7 +4,7 @@ import { expect, test } from 'vitest';
 import { t } from '../../i18n';
 import { CardHeader } from './WidgetHeader';
 
-function header(projectName: string | null, period: string | null = null): string {
+function header(databaseName: string | null, period: string | null = null): string {
   return renderToStaticMarkup(
     <CardHeader
       title="Visits"
@@ -13,7 +13,7 @@ function header(projectName: string | null, period: string | null = null): strin
       compact={false}
       stamp={null}
       tools={[]}
-      projectName={projectName}
+      databaseName={databaseName}
       period={period}
     />,
   );
@@ -22,11 +22,11 @@ function header(projectName: string | null, period: string | null = null): strin
 test("the header names the card's project when the board passes one", () => {
   const html = header('Analytics');
   expect(html).toContain('Analytics');
-  expect(html).toContain(t('widget.from_project'));
+  expect(html).toContain(t('widget.from_database'));
 });
 
 test('the header names no project otherwise', () => {
-  expect(header(null)).not.toContain(t('widget.from_project'));
+  expect(header(null)).not.toContain(t('widget.from_database'));
 });
 
 test('a KPI series names its period in muted text after the title', () => {

@@ -19,8 +19,8 @@ interface SettingsColumnProps {
   form: WidgetForm;
   onForm: (form: WidgetForm) => void;
   isNew: boolean;
-  projects: readonly Project[];
-  onProject: (projectId: number) => void;
+  databases: readonly Project[];
+  onDatabase: (databaseId: number) => void;
   /** The last successful preview; null before one ran. */
   result: QueryResult | null;
   filters: readonly DashboardFilter[];
@@ -88,21 +88,21 @@ function ReaderGroup({ form, result }: { form: WidgetForm; result: QueryResult |
 }
 
 /**
- * The database the card reads (PROJECT_PLAN 2.13). An inactive project stays
- * in the list, marked, so a card already on one opens as it is; its preview
- * then says why it does not run.
+ * The database the card reads (PROJECT_PLAN 2.13). One that is off stays in
+ * the list, marked, so a card already on it opens as it is; its preview then
+ * says why it does not run.
  */
-function ProjectGroup({ value, projects, onChange }: { value: number; projects: readonly Project[]; onChange: (id: number) => void }) {
+function DatabaseGroup({ value, databases, onChange }: { value: number; databases: readonly Project[]; onChange: (id: number) => void }) {
   const id = useId();
   return (
     <section className="flex flex-col gap-2 border-b border-seam px-4 pt-2.5 pb-3">
       <label htmlFor={id} className="text-label font-medium text-ink-2">
-        {t('editor.project')}
+        {t('editor.database')}
       </label>
       <select id={id} value={value} onChange={(event) => onChange(Number(event.target.value))} className={SETTINGS_SELECT}>
-        {projects.map((project) => (
-          <option key={project.id} value={project.id}>
-            {project.is_active ? project.name : `${project.name} (${t('projects.inactive')})`}
+        {databases.map((database) => (
+          <option key={database.id} value={database.id}>
+            {database.is_active ? database.name : `${database.name} (${t('projects.inactive')})`}
           </option>
         ))}
       </select>
@@ -111,10 +111,10 @@ function ProjectGroup({ value, projects, onChange }: { value: number; projects: 
 }
 
 /** The groups of the display side, which is the whole column of a SQL card. */
-function DisplayGroups({ form, onForm, isNew, projects, onProject, result, filters, values, onValues, onRun, builder }: SettingsColumnProps) {
+function DisplayGroups({ form, onForm, isNew, databases, onDatabase, result, filters, values, onValues, onRun, builder }: SettingsColumnProps) {
   return (
     <>
-      <ProjectGroup value={form.project_id} projects={projects} onChange={onProject} />
+      <DatabaseGroup value={form.project_id} databases={databases} onChange={onDatabase} />
       <SettingsGroup title="widgets.chart_type">
         <TypeTiles value={form.chart_type} onChange={(type) => onForm(withType(form, type, isNew))} />
         {builder.active && <SuggestionLine builder={builder} form={form} />}

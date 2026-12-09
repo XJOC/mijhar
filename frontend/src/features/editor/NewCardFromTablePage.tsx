@@ -51,8 +51,8 @@ export function NewCardFromTablePage() {
       key="new"
       dashboard={dashboardId === null ? NO_DASHBOARD : (chosen.data ?? NO_DASHBOARD)}
       widget={null}
-      projectId={projectId}
-      projects={projects.data}
+      databaseId={projectId}
+      databases={projects.data}
       entry={{ builder: true, table, needsDashboard: dashboardId === null || chosen.data === undefined }}
       chrome={{
         crumbs,

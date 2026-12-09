@@ -34,9 +34,8 @@ function dashboardFor(me: Me): DashboardView {
 }
 
 const tree: WorkspaceTree = {
-  projects: [
-    { id: 1, name: 'Shop', slug: 'shop', can_browse_tables: true, folders: [{ id: 1, name: 'Main', dashboards: [{ id: 3, title: 'Sales', card_count: 2, updated_at: '2026-12-09 10:00:00', favorite: false, outline: [] }] }] },
-  ],
+  projects: [{ id: 2, name: 'Shop', path_only: false, dashboards: [], folders: [{ id: 1, name: 'Main', path_only: false, folders: [], dashboards: [{ id: 3, title: 'Sales', card_count: 2, updated_at: '2026-12-09 10:00:00', favorite: false, outline: [] }] }] }],
+  databases: [{ id: 1, name: 'Shop', kind: 'mysql', is_active: true }],
 };
 
 const admin: Me = { id: 1, email: 'admin@example.com', name: '', role: 'admin' };

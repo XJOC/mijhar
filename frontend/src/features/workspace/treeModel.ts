@@ -1,29 +1,71 @@
-import type { WorkspaceFolder, WorkspaceProject } from '../../api/types';
-import { findFolder } from '../browse/browseModel';
-import { findDashboard } from './currentProject';
+import type { WorkspaceDashboard, WorkspaceFolder } from '../../api/types';
 
 /** The filter field heads the projects group past this many projects (DESIGN.md, Navigation). */
 export const FILTER_PROJECTS_OVER = 8;
 /** And the databases group past this many tables in the open database. */
 export const FILTER_TABLES_OVER = 12;
 
-export function projectKey(id: number): string {
-  return `project:${String(id)}`;
+export function folderKey(id: number): string {
+  return `folder:${String(id)}`;
 }
 
-/** What the route says of the projects tree: the open dashboard, folder page or project page. */
+/** A folder and the folders above it: its project first, the folder itself last. Never empty. */
+export type FolderPath = readonly [WorkspaceFolder, ...WorkspaceFolder[]];
+
+export function projectOf(path: FolderPath): WorkspaceFolder {
+  return path[0];
+}
+
+export function folderOf(path: FolderPath): WorkspaceFolder {
+  return path[path.length - 1] ?? path[0];
+}
+
+/** "المتجر › المبيعات › الرياض": where a folder is, in words. */
+export function pathName(path: readonly WorkspaceFolder[]): string {
+  return path.map((folder) => folder.name).join(' › ');
+}
+
+/** The path of every folder, in tree order: a folder comes before what is in it. */
+export function folderPaths(projects: readonly WorkspaceFolder[]): FolderPath[] {
+  const walk = (path: FolderPath): FolderPath[] => [path, ...folderOf(path).folders.flatMap((inner) => walk([...path, inner]))];
+  return projects.flatMap((project) => walk([project]));
+}
+
+export function findFolder(projects: readonly WorkspaceFolder[], folderId: number): FolderPath | null {
+  return folderPaths(projects).find((path) => folderOf(path).id === folderId) ?? null;
+}
+
+/** A dashboard with the folders that hold it. */
+export interface Placed {
+  dashboard: WorkspaceDashboard;
+  path: FolderPath;
+}
+
+/** Every dashboard of the tree, folder by folder in tree order. */
+export function allDashboards(projects: readonly WorkspaceFolder[]): Placed[] {
+  return folderPaths(projects).flatMap((path) => folderOf(path).dashboards.map((dashboard) => ({ dashboard, path })));
+}
+
+export function findDashboard(projects: readonly WorkspaceFolder[], dashboardId: number): Placed | null {
+  return allDashboards(projects).find((placed) => placed.dashboard.id === dashboardId) ?? null;
+}
+
+/** The dashboards in the folder and in every folder under it. */
+export function dashboardCount(folder: WorkspaceFolder): number {
+  return folder.folders.reduce((sum, inner) => sum + dashboardCount(inner), folder.dashboards.length);
+}
+
+/** What the route says of the projects tree: the open dashboard or folder page. */
 export interface TreePlace {
   dashboardId: number | null;
   folderId: number | null;
-  browseProjectId: number | null;
 }
 
-/** The project the person is in, if any: the one that holds the open dashboard or folder, or whose page is open. The only one that starts open. */
-export function defaultOpen(projects: readonly WorkspaceProject[], place: TreePlace): Set<string> {
-  const byDashboard = place.dashboardId === null ? null : findDashboard(projects, place.dashboardId)?.project;
-  const byFolder = place.folderId === null ? null : findFolder(projects, place.folderId)?.project;
-  const current = byDashboard ?? byFolder ?? projects.find((project) => project.id === place.browseProjectId);
-  return new Set(current === undefined ? [] : [projectKey(current.id)]);
+/** The ids on the way to the open dashboard or folder, its own folder included; empty when neither is open. */
+export function openPath(projects: readonly WorkspaceFolder[], place: TreePlace): Set<number> {
+  const byDashboard = place.dashboardId === null ? null : findDashboard(projects, place.dashboardId)?.path;
+  const byFolder = place.folderId === null ? null : findFolder(projects, place.folderId);
+  return new Set((byDashboard ?? byFolder ?? []).map((folder) => folder.id));
 }
 
 /** A folder lists its dashboards in the sidebar only while one of them is open. */
@@ -31,37 +73,31 @@ export function holdsOpenDashboard(folder: WorkspaceFolder, dashboardId: number 
   return dashboardId !== null && folder.dashboards.some((dashboard) => dashboard.id === dashboardId);
 }
 
-export function dashboardCount(folders: readonly WorkspaceFolder[]): number {
-  return folders.reduce((sum, folder) => sum + folder.dashboards.length, 0);
-}
-
 function holds(value: string, needle: string): boolean {
   return value.toLocaleLowerCase().includes(needle);
 }
 
+/** The folder cut down to what holds the text: all of it when its own name does. Null when nothing does. */
+function pruned(folder: WorkspaceFolder, needle: string): WorkspaceFolder | null {
+  if (holds(folder.name, needle)) {
+    return folder;
+  }
+  const folders = folder.folders.flatMap((inner) => pruned(inner, needle) ?? []);
+  const dashboards = folder.dashboards.filter((dashboard) => holds(dashboard.title, needle));
+  return folders.length === 0 && dashboards.length === 0 ? null : { ...folder, folders, dashboards };
+}
+
 /**
- * Projects, folders and dashboards whose name holds the text. A project or
- * folder that matches keeps everything in it; otherwise only what matches
- * stays, with the folders that hold it.
+ * Folders and dashboards whose name holds the text, at any depth. A folder
+ * that matches keeps everything in it; otherwise only what matches stays,
+ * with the folders that hold it.
  */
-export function filterProjects(projects: readonly WorkspaceProject[], text: string): WorkspaceProject[] {
+export function filterProjects(projects: readonly WorkspaceFolder[], text: string): WorkspaceFolder[] {
   const needle = text.trim().toLocaleLowerCase();
   if (needle === '') {
     return [...projects];
   }
-  return projects.flatMap((project) => {
-    if (holds(project.name, needle)) {
-      return [project];
-    }
-    const folders = project.folders.flatMap((folder) => {
-      if (holds(folder.name, needle)) {
-        return [folder];
-      }
-      const dashboards = folder.dashboards.filter((dashboard) => holds(dashboard.title, needle));
-      return dashboards.length === 0 ? [] : [{ ...folder, dashboards }];
-    });
-    return folders.length === 0 ? [] : [{ ...project, folders }];
-  });
+  return projects.flatMap((project) => pruned(project, needle) ?? []);
 }
 
 /** Where a row sits against the path down to the open item: before it, on it, or off it. */

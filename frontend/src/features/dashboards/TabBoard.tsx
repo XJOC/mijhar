@@ -15,14 +15,14 @@ interface TabBoardProps {
   onClearFilters: (() => void) | undefined;
   admin: boolean;
   /** The project a card reads, for admins; null where it is the dashboard's own. */
-  projectName: (projectId: number) => string | null;
+  databaseName: (databaseId: number | null) => string | null;
 }
 
 /**
  * The cards as boards, one per run of cards between headings. Only the cards
  * drawn here run, so a tab's queries start when the tab opens.
  */
-export function TabBoard({ widgets, layout, filters, onClearFilters, admin, projectName }: TabBoardProps) {
+export function TabBoard({ widgets, layout, filters, onClearFilters, admin, databaseName }: TabBoardProps) {
   return (
     <>
       {boardSegments(widgets).map((segment) =>
@@ -42,7 +42,7 @@ export function TabBoard({ widgets, layout, filters, onClearFilters, admin, proj
                   filters={filters}
                   actions={{ onClearFilters, editTo: admin ? cardEditorPath(widget) : undefined }}
                   // The project is an admin's concern; a viewer sees the card as part of the board.
-                  projectName={admin ? projectName(widget.project_id) : null}
+                  databaseName={admin ? databaseName(widget.project_id) : null}
                 />
               );
             })}

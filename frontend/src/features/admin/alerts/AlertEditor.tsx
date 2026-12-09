@@ -10,6 +10,7 @@ import { useNow } from '../../public/useNow';
 import type { AlertDraft } from './alertDraft';
 import { draftSentence } from './alertView';
 import { AlertEditorBar, AlertEditorHeader } from './AlertEditorHeader';
+import { folderOf } from '../../workspace/treeModel';
 import type { CardPlace, DashboardPlace } from './cardIndex';
 import { EditorSettings } from './EditorSettings';
 import { EmailPreview } from './EmailPreview';
@@ -34,7 +35,7 @@ export interface AlertEditorProps {
 }
 
 function reachOf(place: CardPlace | undefined): Reach | null {
-  return place === undefined ? null : { folderId: place.folder.id, folderName: place.folder.name, homeProjectId: place.project.id, projectId: place.card.project_id };
+  return place === undefined ? null : { path: place.path.map((folder) => folder.id), folderName: folderOf(place.path).name };
 }
 
 function titleOf(editingId: number | null, draft: AlertDraft, place: CardPlace | undefined): string {

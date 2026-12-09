@@ -24,7 +24,7 @@ interface WidgetCardProps {
   filters: FilterValues;
   actions: CardActions;
   /** Set for admins when the card reads another project than its dashboard's. */
-  projectName: string | null;
+  databaseName: string | null;
 }
 
 /** What a cell draws of its card: the board's cards and a public page's cards both have it. */
@@ -111,7 +111,7 @@ function alertEntry(widget: QueryWidget, filters: FilterValues): CardToolState['
 }
 
 /** One board cell: it runs on its own, so a slow or failing card leaves the others alone. */
-export function WidgetCard({ widget, layout, filters, actions, projectName }: WidgetCardProps) {
+export function WidgetCard({ widget, layout, filters, actions, databaseName }: WidgetCardProps) {
   const run = useWidgetRun(widget.id, filters);
   const download = useCardExport(widget, filters);
   const off = widget.visual_config.click === 'off';
@@ -135,7 +135,7 @@ export function WidgetCard({ widget, layout, filters, actions, projectName }: Wi
           exporting={download.receipt?.kind === 'running'}
           editTo={actions.editTo}
           compact={compact}
-          projectName={projectName}
+          databaseName={databaseName}
           period={headerPeriod(widget.chart_type, widget.visual_config, run.data)}
           alert={alertEntry(widget, filters)}
         />

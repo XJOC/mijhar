@@ -11,6 +11,7 @@ import { cadenceWords, limitWords, shownNumber } from '../../mail/alertText';
 import { conditionHolds } from '../../mail/trackGeometry';
 import { LimitTrack, trackSentence } from '../../mail/LimitTrack';
 import { StateMark } from '../../mail/StateMark';
+import { folderOf } from '../../workspace/treeModel';
 import type { CardPlace } from './cardIndex';
 
 // The one grid of the table and of its skeleton, so nothing moves when the data arrives.
@@ -27,7 +28,7 @@ interface Clock {
 function PathLine({ place }: { place: CardPlace | undefined }) {
   return (
     <span className="text-label text-muted">
-      {place === undefined ? ' ' : `${place.folder.name} › ${place.dashboard.title}`}
+      {place === undefined ? ' ' : `${folderOf(place.path).name} › ${place.dashboard.title}`}
     </span>
   );
 }

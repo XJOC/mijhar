@@ -42,13 +42,16 @@ interface CheckboxProps {
   checked: boolean;
   disabled?: boolean;
   onChange: (checked: boolean) => void;
+  /** What a screen reader hears, when the visible label alone does not say which row it is. */
+  name?: string;
 }
 
-export function Checkbox({ label, checked, disabled = false, onChange }: CheckboxProps) {
+export function Checkbox({ label, checked, disabled = false, onChange, name }: CheckboxProps) {
   return (
     <label className="flex items-center gap-2 text-control">
       <input
         type="checkbox"
+        aria-label={name}
         checked={checked}
         disabled={disabled}
         onChange={(event) => onChange(event.target.checked)}

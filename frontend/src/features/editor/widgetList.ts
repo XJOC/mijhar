@@ -1,5 +1,5 @@
 import type { Tab, TextCardType, VisualConfig, Widget, WidgetUpdate } from '../../api/types';
-import { cardOf } from '../dashboards/cardKind';
+import { cardOf, databaseOf } from '../dashboards/cardKind';
 
 /** The grid has four columns (PROJECT_PLAN.md section 9). */
 export const WIDTHS: readonly number[] = [1, 2, 3, 4];
@@ -60,7 +60,7 @@ export function toWidgetUpdate(widget: Widget, change: Change): CardUpdate {
     visual_config: widget.visual_config,
     width: change.width ?? widget.width,
     height: change.height ?? widget.height,
-    project_id: widget.project_id,
+    project_id: databaseOf(widget),
     ...place,
   };
 }

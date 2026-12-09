@@ -1,18 +1,15 @@
 import { useQueries } from '@tanstack/react-query';
 
 import { apiGet } from '../../../api/client';
-import type { DashboardView, WorkspaceDashboard, WorkspaceFolder, WorkspaceProject, WorkspaceTree } from '../../../api/types';
+import type { DashboardView, WorkspaceTree } from '../../../api/types';
 import { isQueryCard } from '../../dashboards/cardKind';
 import { dashboardQueryKey } from '../../dashboards/useDashboard';
+import { allDashboards, type Placed } from '../../workspace/treeModel';
 import { useWorkspaceTree } from '../../workspace/useWorkspaceTree';
 import type { CardRef } from './alertDraft';
 
-/** A dashboard with the folder and project that hold it, from the workspace tree. */
-export interface DashboardPlace {
-  dashboard: WorkspaceDashboard;
-  folder: WorkspaceFolder;
-  project: WorkspaceProject;
-}
+/** A dashboard with the folders that hold it, from the workspace tree. */
+export type DashboardPlace = Placed;
 
 /** Where a card lives: what an alert's list row and inspector say about it, and what its recipients' permissions follow. */
 export interface CardPlace extends DashboardPlace {
@@ -23,7 +20,7 @@ export interface CardPlace extends DashboardPlace {
 
 /** Every dashboard in the tree, in the tree's order. */
 export function dashboardsOf(tree: WorkspaceTree): DashboardPlace[] {
-  return tree.projects.flatMap((project) => project.folders.flatMap((folder) => folder.dashboards.map((dashboard) => ({ dashboard, folder, project }))));
+  return allDashboards(tree.projects);
 }
 
 /** The cards that run a query, by id. The alert reaches its card only through this: the alert holds an id and nothing else. */
@@ -31,7 +28,8 @@ export function indexCards(entries: readonly { place: DashboardPlace; view: Dash
   const index = new Map<number, CardPlace>();
   for (const { place, view } of entries) {
     for (const widget of view.widgets) {
-      if (isQueryCard(widget)) {
+      // A query card names its database; a text card reads none and takes no alert.
+      if (isQueryCard(widget) && widget.project_id !== null) {
         const { id, dashboard_id, project_id, title, chart_type, visual_config } = widget;
         index.set(id, { ...place, view, card: { id, dashboard_id, project_id, title, chart_type, visual_config } });
       }

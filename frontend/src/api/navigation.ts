@@ -5,7 +5,7 @@ export type OutlineCard = [width: number, height: number, chartType: ChartType |
 
 /** GET /me/recent: newest first, 8 at most, and what the user may no longer open is left out. */
 export type RecentView =
-  | { kind: 'dashboard'; id: number; title: string; project_id: number; folder_id: number; viewed_at: string }
+  | { kind: 'dashboard'; id: number; title: string; folder_id: number; viewed_at: string }
   | { kind: 'table'; project_id: number; table: string; viewed_at: string };
 
 /** GET /settings and the reply of PUT /admin/settings: choices that are the organization's. */

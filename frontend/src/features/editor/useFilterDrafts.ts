@@ -2,15 +2,18 @@ import { useState } from 'react';
 
 import type { DashboardView } from '../../api/types';
 import type { MessageKey } from '../../i18n';
+import { databasesRead } from '../dashboards/cardDatabase';
 import { useWorkspaceTree } from '../workspace/useWorkspaceTree';
 import { EMPTY_FILTER, toDrafts, toFiltersUpdate, validateFilterNames, validateRange, validateValuesSource, type FilterDraft } from './filterInput';
+import { readLastDatabase, startingDatabase } from './startingDatabase';
 import { usePreview } from './usePreview';
 import { useSaveDashboard } from './useSaveDashboard';
 
-/** A new values query starts on the project the dashboard belongs to. */
-function useDashboardProject(dashboard: DashboardView): number | null {
+/** A new values query starts on the database the board's first card reads, else where a new card would start. */
+function useDefaultDatabase(dashboard: DashboardView): number | null {
   const tree = useWorkspaceTree();
-  return tree.data?.projects.find((project) => project.folders.some((folder) => folder.id === dashboard.folder_id))?.id ?? null;
+  const first = databasesRead(dashboard.widgets)[0];
+  return first ?? startingDatabase(tree.data?.databases ?? [], readLastDatabase());
 }
 
 /** The filter list's drafts, which one is open, and what saving, cancelling and previewing do to them. */
@@ -19,7 +22,7 @@ export function useFilterDrafts(dashboard: DashboardView) {
   const [nameErrors, setNameErrors] = useState<(MessageKey | undefined)[]>([]);
   const [sourceErrors, setSourceErrors] = useState<(MessageKey | undefined)[]>([]);
   const [rangeErrors, setRangeErrors] = useState<(MessageKey | undefined)[]>([]);
-  const defaultProjectId = useDashboardProject(dashboard);
+  const defaultProjectId = useDefaultDatabase(dashboard);
   const [saved, setSaved] = useState(false);
   const [selected, setSelected] = useState(0);
   // What the server holds, so "dirty" and "cancel" know what to compare with and return to.

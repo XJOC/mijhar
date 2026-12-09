@@ -15,6 +15,7 @@ import { agoLabel, whenLabel } from '../../mail/alertTime';
 import { bodyFromAlert } from './alertDraft';
 import { filterWords } from './alertSentence';
 import { sentenceOf } from './alertView';
+import { pathName } from '../../workspace/treeModel';
 import type { CardPlace } from './cardIndex';
 import { EventList } from './EventList';
 import { InspectorActions } from './InspectorActions';
@@ -51,7 +52,7 @@ function InspectorHead({ alert, place, onClose }: { alert: AlertDetail; place: C
       </div>
       {place !== undefined && (
         <Link to={`/dashboards/${String(place.dashboard.id)}`} className="text-label text-muted no-underline hover:text-ink">
-          {`${place.project.name} › ${place.folder.name} › ${place.dashboard.title}`}
+          {`${pathName(place.path)} › ${place.dashboard.title}`}
         </Link>
       )}
       <SentenceView parts={sentenceOf(alert, place)} />

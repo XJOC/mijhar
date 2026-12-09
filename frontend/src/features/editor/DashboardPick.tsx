@@ -2,6 +2,7 @@ import { useId } from 'react';
 
 import type { WorkspaceTree } from '../../api/types';
 import { t } from '../../i18n';
+import { folderOf, folderPaths, pathName } from '../workspace/treeModel';
 
 interface DashboardPickProps {
   tree: WorkspaceTree;
@@ -29,19 +30,17 @@ export function DashboardPick({ tree, value, onChange }: DashboardPickProps) {
         className="bg-transparent text-ink outline-none"
       >
         <option value="">{t('builder.dashboard_pick')}</option>
-        {tree.projects.flatMap((project) =>
-          project.folders
-            .filter((folder) => folder.dashboards.length > 0)
-            .map((folder) => (
-              <optgroup key={folder.id} label={`${project.name} / ${folder.name}`}>
-                {folder.dashboards.map((dashboard) => (
-                  <option key={dashboard.id} value={dashboard.id}>
-                    {dashboard.title}
-                  </option>
-                ))}
-              </optgroup>
-            )),
-        )}
+        {folderPaths(tree.projects)
+          .filter((path) => folderOf(path).dashboards.length > 0)
+          .map((path) => (
+            <optgroup key={folderOf(path).id} label={pathName(path)}>
+              {folderOf(path).dashboards.map((dashboard) => (
+                <option key={dashboard.id} value={dashboard.id}>
+                  {dashboard.title}
+                </option>
+              ))}
+            </optgroup>
+          ))}
       </select>
     </label>
   );

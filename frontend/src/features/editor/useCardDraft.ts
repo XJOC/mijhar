@@ -12,6 +12,7 @@ import { dashboardQueryKey } from '../dashboards/useDashboard';
 import { WORKSPACE_TREE_KEY } from '../workspace/useWorkspaceTree';
 import { builderStatus, editorStatus, type EditorStatus } from './editorStatus';
 import { toPreviewBody } from './previewInput';
+import { saveLastDatabase } from './startingDatabase';
 import { holdSave } from './typeConfig';
 import { useBuilderCard, type BuilderCard } from './useBuilderCard';
 import { usePreview, type Preview } from './usePreview';
@@ -40,16 +41,16 @@ function useSaveWidget(dashboard: DashboardView, widget: Widget | null, newCardT
 }
 
 /** The card as saved: a saved card as it is, a new one empty, in the builder when it starts there. */
-function startingForm(widget: Widget | null, projectId: number, entry: CardEntry): WidgetForm {
+function startingForm(widget: Widget | null, databaseId: number, entry: CardEntry): WidgetForm {
   const card = widget === null ? null : cardOf(widget);
   if (card?.kind === 'query') {
     return widgetToForm(card.widget);
   }
   if (!entry.builder) {
-    return emptyWidget(projectId);
+    return emptyWidget(databaseId);
   }
   const def = entry.table === null ? emptyDef() : withTable(emptyDef(), entry.table);
-  return { ...emptyWidget(projectId, def), sql_query: builderSql(def) };
+  return { ...emptyWidget(databaseId, def), sql_query: builderSql(def) };
 }
 
 /**
@@ -91,13 +92,13 @@ function draftStatus({ form, saved, preview, builder, entry, sqlNewerThanRun }: 
 
 /**
  * The card being edited, its trial filter values, its preview, and saving it.
- * `projectId` is the dashboard's project, where a new card starts.
+ * `databaseId` is where a new card starts.
  */
-export function useCardDraft(dashboard: DashboardView, widget: Widget | null, projectId: number, entry: CardEntry) {
+export function useCardDraft(dashboard: DashboardView, widget: Widget | null, databaseId: number, entry: CardEntry) {
   const navigate = useNavigate();
   // A new card goes into the tab the editor was opened from; a saved card keeps its own.
   const openTab = resolveOpenTab(dashboard.tabs, useSearchParams()[0].get(TAB_PARAM)).tab;
-  const [saved] = useState<WidgetForm>(() => startingForm(widget, projectId, entry));
+  const [saved] = useState<WidgetForm>(() => startingForm(widget, databaseId, entry));
   const [form, setForm] = useState<WidgetForm>(() => openedForm(saved));
   const [values, setValues] = useState<FilterValues>({});
   const preview = usePreview();
@@ -110,7 +111,7 @@ export function useCardDraft(dashboard: DashboardView, widget: Widget | null, pr
   const shownSql = builder.active ? (builder.previewSql ?? '') : form.sql_query;
   const sqlNewerThanRun = preview.ranSql !== null && preview.ranSql !== shownSql;
   const status = draftStatus({ form, saved, preview, builder, entry, sqlNewerThanRun });
-  const runOn = (project: number) => preview.run(project, toPreviewBody(form.sql_query, dashboard.filters, values));
+  const runOn = (database: number) => preview.run(database, toPreviewBody(form.sql_query, dashboard.filters, values));
   const run = () => (builder.active ? builder.runNow() : runOn(form.project_id));
 
   // A saved SQL card opens showing itself in its row, as the board would run it with no filter values. Once:
@@ -137,20 +138,25 @@ export function useCardDraft(dashboard: DashboardView, widget: Widget | null, pr
     builder,
     run,
     /**
-     * Another project: the shown result came from the old one, so the
+     * Another database: the shown result came from the old one, so the
      * preview runs again at once when there is SQL to run.
      */
-    setProject: (project: number) => {
-      setForm((current) => ({ ...current, project_id: project }));
+    setDatabase: (database: number) => {
+      setForm((current) => ({ ...current, project_id: database }));
       if (form.sql_query.trim() !== '' && !builder.active) {
-        runOn(project);
+        runOn(database);
       }
     },
     save,
     backTo,
     submit: () => {
       if (!status.saveDisabled) {
-        save.mutate(form, { onSuccess: () => void navigate(backTo) });
+        save.mutate(form, {
+          onSuccess: () => {
+            saveLastDatabase(form.project_id);
+            void navigate(backTo);
+          },
+        });
       }
     },
   };

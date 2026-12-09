@@ -1,15 +1,13 @@
 import { useState } from 'react';
 import { useParams } from 'react-router';
 
-import type { Schema, WorkspaceProject } from '../../../api/types';
+import type { Schema, WorkspaceDatabase } from '../../../api/types';
 import { Breadcrumbs } from '../../../components/Breadcrumbs';
 import { EmptyState } from '../../../components/EmptyState';
 import { ErrorState, NotFound } from '../../../components/ErrorState';
 import { inputClass } from '../../../components/form';
 import { SkeletonBar } from '../../../components/Skeleton';
 import { plural, t } from '../../../i18n';
-import { useProjects } from '../../admin/adminQueries';
-import { useMe } from '../../auth/useMe';
 import { tableLabel, type LabelIndex } from '../../builder/labels';
 import { formatNumber } from '../../dashboards/charts/format';
 import { useBuilderSchema } from '../../builder/useBuilderData';
@@ -19,7 +17,7 @@ import { filterTables, parseProjectId } from '../../explorer/schema';
 import { Monogram } from '../Monogram';
 import { byName } from '../OpenTables';
 import { useWorkspaceTree } from '../useWorkspaceTree';
-import { engineOf, mostRows } from './dataModel';
+import { engineLabel, mostRows } from './dataModel';
 import { CELL_COLUMNS, seamedGridClass } from './grids';
 import { TableCell } from './TableCell';
 
@@ -38,16 +36,16 @@ function Cells({ projectId, schema, labels, text }: { projectId: number; schema:
   );
 }
 
-function Headline({ project, count, engine, text, onText }: { project: WorkspaceProject | undefined; count: number | null; engine: string | null; text: string; onText: (text: string) => void }) {
+function Headline({ database, count, text, onText }: { database: WorkspaceDatabase | undefined; count: number | null; text: string; onText: (text: string) => void }) {
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-      {project === undefined ? <SkeletonBar className="h-6 w-48" /> : <Monogram name={project.name} size="lg" />}
+      {database === undefined ? <SkeletonBar className="h-6 w-48" /> : <Monogram name={database.name} size="lg" />}
       <div className="min-w-0 flex-1">
-        <h1 className="truncate text-headline font-semibold">{project?.name}</h1>
+        <h1 className="truncate text-headline font-semibold">{database?.name}</h1>
         {count !== null && (
           <p className="text-control text-muted">
             {plural('data.tables_count', count, formatNumber(count))}
-            {engine !== null && <span className="font-mono text-mono-small"> · {engine}</span>}
+            {database !== undefined && <span className="font-mono text-mono-small"> · {engineLabel(database.kind)}</span>}
           </p>
         )}
       </div>
@@ -81,13 +79,12 @@ function CellSkeletons() {
 export function DatabasePage() {
   const projectId = parseProjectId(useParams().id);
   const tree = useWorkspaceTree();
-  const engines = useProjects(useMe().data?.role === 'admin');
   const schema = useBuilderSchema(projectId ?? 0, projectId !== null);
   const labels = useLabelIndex(projectId ?? 0, schema.data, projectId !== null);
   const [text, setText] = useState('');
-  const project = tree.data?.projects.find((item) => item.id === projectId);
+  const database = tree.data?.databases.find((item) => item.id === projectId);
 
-  if (projectId === null || (tree.isSuccess && project === undefined)) {
+  if (projectId === null || (tree.isSuccess && database === undefined)) {
     return <NotFound message={t('page.not_found')} />;
   }
   if (tree.isError) {
@@ -96,7 +93,7 @@ export function DatabasePage() {
   return (
     <div className="flex flex-col gap-4">
       <Breadcrumbs items={[{ label: t('nav.data') }]} />
-      <Headline project={project} count={schema.data?.tables.length ?? null} engine={engineOf(engines.data, projectId)} text={text} onText={setText} />
+      <Headline database={database} count={schema.data?.tables.length ?? null} text={text} onText={setText} />
       <ExplorerQueryView
         query={schema}
         projectId={projectId}

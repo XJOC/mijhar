@@ -10,18 +10,19 @@ const tree: WorkspaceTree = {
     {
       id: 1,
       name: 'Shop',
-      slug: 'shop',
-      can_browse_tables: true,
-      folders: [{ id: 10, name: 'Sales', dashboards: [{ id: 100, title: 'Monthly', favorite: false, ...BASE }, { id: 101, title: 'Starred', favorite: true, ...BASE }] }],
+      path_only: false,
+      dashboards: [],
+      folders: [{ id: 10, name: 'Sales', path_only: false, folders: [], dashboards: [{ id: 100, title: 'Monthly', favorite: false, ...BASE }, { id: 101, title: 'Starred', favorite: true, ...BASE }] }],
     },
   ],
+  databases: [{ id: 1, name: 'Orders db', kind: 'mysql', is_active: true }],
 };
 const at = '2026-12-09 10:00:00';
 const views: RecentView[] = [
-  { kind: 'dashboard', id: 101, title: 'Starred', project_id: 1, folder_id: 10, viewed_at: at },
+  { kind: 'dashboard', id: 101, title: 'Starred', folder_id: 10, viewed_at: at },
   { kind: 'table', project_id: 1, table: 'orders', viewed_at: at },
-  { kind: 'dashboard', id: 100, title: 'Monthly', project_id: 1, folder_id: 10, viewed_at: at },
-  { kind: 'dashboard', id: 999, title: 'Gone', project_id: 1, folder_id: 10, viewed_at: at },
+  { kind: 'dashboard', id: 100, title: 'Monthly', folder_id: 10, viewed_at: at },
+  { kind: 'dashboard', id: 999, title: 'Gone', folder_id: 10, viewed_at: at },
   { kind: 'table', project_id: 7, table: 'x', viewed_at: at },
 ];
 
@@ -32,10 +33,10 @@ describe('recentCards', () => {
 
   it('puts the place of a table on the card: its database', () => {
     const [table] = recentCards([{ kind: 'table', project_id: 1, table: 'a b', viewed_at: at }], tree);
-    expect(table).toMatchObject({ kind: 'table', table: 'a b', projectId: 1, place: 'Shop' });
+    expect(table).toMatchObject({ kind: 'table', table: 'a b', projectId: 1, place: 'Orders db' });
   });
 
-  it('puts the folder alone as the place of a dashboard when there is one project', () => {
+  it('puts the folder without the project as the place of a dashboard when there is one project', () => {
     const [card] = recentCards([views[2] as RecentView], tree);
     expect(card?.place).toBe('Sales');
   });

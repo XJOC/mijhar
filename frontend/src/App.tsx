@@ -30,7 +30,6 @@ import {
   LazyGeneralSettingsPage,
   LazyHomePage,
   LazyPermissionsPage,
-  LazyProjectBrowsePage,
   LazyProjectPage,
   LazyProjectsPage,
   LazyUsersPage,
@@ -63,9 +62,9 @@ const router = createBrowserRouter(
       <Route path="/p/:token" element={<LazyPublicPage />} />
       <Route element={<AuthGuard />}>
         <Route index element={<LazyHomePage />} />
-        {/* Every project is in the sidebar now. */}
+        {/* Every project is in the sidebar now, and a project is a folder. */}
         <Route path="dashboards" element={<Navigate to="/" replace />} />
-        <Route path="projects/:id" element={<LazyProjectBrowsePage />} />
+        <Route path="projects/:id" element={<Navigate to="/" replace />} />
         <Route path="folders/:id" element={<LazyFolderBrowsePage />} />
         <Route path="dashboards/:id" element={<DashboardPage />} />
         <Route path="dashboards/:id/rows" element={<LazyRowsPage />} />
