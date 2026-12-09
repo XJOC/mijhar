@@ -161,6 +161,112 @@ pub(crate) fn is_timeout(error: &sqlx::Error) -> bool {
         .is_some_and(|db| TIMEOUT_ERRORS.contains(&db.number()))
 }
 
+/// Catches every tracing event of the current thread, at every level and from
+/// every library, so a live test can search the log for text that must not be
+/// in it. The engine has no `tracing-subscriber` to do it with, and the
+/// PostgreSQL tests reuse this one. It lives here only because this file and
+/// `postgres/session.rs` hold the tests of the connection options.
+#[cfg(all(test, any(feature = "live-db", feature = "live-postgres")))]
+pub(crate) mod log_probe {
+    use std::fmt::{self, Write as _};
+    use std::sync::{Arc, Mutex, PoisonError};
+
+    use tracing::field::{Field, Visit};
+    use tracing::span::{Attributes, Id, Record};
+    use tracing::subscriber::DefaultGuard;
+    use tracing::{Event, Metadata, Subscriber};
+
+    use crate::executor::{Execution, Format, Query, execute};
+    use crate::limits::{Limits, QueryLimiter};
+    use crate::source::{Connection, ProjectSource, SourceKind, Sources};
+
+    /// What a test searches for. A comment, so it changes no result.
+    pub(crate) const MARKER: &str = "MIJHAR_LOG_MARKER";
+
+    struct Lines(Arc<Mutex<String>>);
+
+    impl Visit for Lines {
+        fn record_debug(&mut self, field: &Field, value: &dyn fmt::Debug) {
+            let mut text = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+            let _ = write!(text, " {}={value:?}", field.name());
+        }
+    }
+
+    pub(crate) struct Probe(Arc<Mutex<String>>);
+
+    impl Subscriber for Probe {
+        fn enabled(&self, _: &Metadata<'_>) -> bool {
+            true
+        }
+
+        fn new_span(&self, _: &Attributes<'_>) -> Id {
+            Id::from_u64(1)
+        }
+
+        fn record(&self, _: &Id, _: &Record<'_>) {}
+
+        fn record_follows_from(&self, _: &Id, _: &Id) {}
+
+        fn event(&self, event: &Event<'_>) {
+            let meta = event.metadata();
+            let mut text = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+            let _ = write!(text, "\n{} {}:", meta.level(), meta.target());
+            drop(text);
+            event.record(&mut Lines(Arc::clone(&self.0)));
+        }
+
+        fn enter(&self, _: &Id) {}
+
+        fn exit(&self, _: &Id) {}
+    }
+
+    /// Captures what this thread logs until the guard drops. The tests that
+    /// use it run on a single-threaded runtime, so the pool's tasks log from
+    /// this thread too.
+    pub(crate) fn capture() -> (Log, DefaultGuard) {
+        let text = Arc::new(Mutex::new(String::new()));
+        let guard = tracing::subscriber::set_default(Probe(Arc::clone(&text)));
+        (Log(text), guard)
+    }
+
+    pub(crate) struct Log(Arc<Mutex<String>>);
+
+    impl Log {
+        pub(crate) fn text(&self) -> String {
+            self.0
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .clone()
+        }
+    }
+
+    /// One run through the whole engine path, as the server makes it, and
+    /// the log it wrote.
+    pub(crate) async fn run_logged(kind: SourceKind, db_name: &str) -> (Execution, String) {
+        let (log, _guard) = capture();
+        let project = ProjectSource {
+            id: 7,
+            kind,
+            connection: Connection::EnvUrl("MIJHAR_TEST_URL".to_owned()),
+            db_name: db_name.to_owned(),
+            max_connections: 1,
+            limits: Limits {
+                max_rows: 10,
+                max_bytes: 1 << 16,
+            },
+            query_timeout: std::time::Duration::from_secs(5),
+        };
+        let sql = format!("SELECT /* {MARKER} */ n FROM numbers WHERE n <= 3");
+        let query = Query {
+            sql: &sql,
+            vars: &[],
+            format: Format::Json,
+        };
+        let execution = execute(&Sources::new(), &QueryLimiter::new(4), &project, &query).await;
+        (execution, log.text())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -357,6 +463,46 @@ mod tests {
         async fn the_session_drops_db2_and_maxdb_on_mariadb() {
             assert_mariadb_combination_dropped("DB2").await;
             assert_mariadb_combination_dropped("MAXDB").await;
+        }
+
+        /// sqlx logs a statement slower than a second at WARN with its whole
+        /// SQL, which for a project is the administrator's query text.
+        #[tokio::test]
+        async fn a_slow_statement_leaves_no_sql_in_the_log() {
+            use super::super::log_probe::{MARKER, capture};
+
+            let sql = "SELECT /* MIJHAR_LOG_MARKER */ SLEEP(1.2)";
+            let url = std::env::var("MIJHAR_TEST_URL").expect("MIJHAR_TEST_URL");
+
+            // The control: options as sqlx makes them log the marker, so the
+            // capture is known to see this line when it is there.
+            let (log, guard) = capture();
+            let plain = MySqlConnectOptions::from_str(&url).unwrap();
+            let mut conn = MySqlConnection::connect_with(&plain).await.unwrap();
+            conn.fetch_one(sql).await.unwrap();
+            drop(guard);
+            assert!(log.text().contains(MARKER), "{}", log.text());
+
+            let (log, _guard) = capture();
+            let mut conn = session(Duration::from_secs(5)).await;
+            let started = std::time::Instant::now();
+            conn.fetch_one(sql).await.unwrap();
+            assert!(started.elapsed() >= Duration::from_secs(1));
+            println!("log of the slow statement: {:?}", log.text());
+            assert!(!log.text().contains(MARKER), "{}", log.text());
+        }
+
+        #[tokio::test]
+        async fn a_run_still_logs_its_result_line_without_the_sql() {
+            use super::super::log_probe::{MARKER, run_logged};
+            use crate::executor::Status;
+            use crate::source::SourceKind;
+
+            let (execution, log) = run_logged(SourceKind::MySql, "mijhar_test").await;
+            assert_eq!(execution.status, Status::Ok, "{:?}", execution.error);
+            assert!(log.contains("query finished"), "{log}");
+            assert!(log.contains("project_id=7"), "{log}");
+            assert!(!log.contains(MARKER), "{log}");
         }
 
         #[tokio::test]

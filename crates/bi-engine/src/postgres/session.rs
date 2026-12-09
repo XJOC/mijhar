@@ -195,6 +195,45 @@ mod tests {
             assert_eq!(n, 1000);
         }
 
+        /// sqlx logs a statement slower than a second at WARN with its whole
+        /// SQL, which for a project is the administrator's query text.
+        #[tokio::test]
+        async fn a_slow_statement_leaves_no_sql_in_the_log() {
+            use crate::mysql::session::log_probe::{MARKER, capture};
+
+            let sql = "SELECT /* MIJHAR_LOG_MARKER */ pg_sleep(1.2)";
+
+            // The control: options as sqlx makes them log the marker, so the
+            // capture is known to see this line when it is there.
+            let (log, guard) = capture();
+            let plain = PgConnectOptions::from_str(&url()).unwrap();
+            let mut conn = PgConnection::connect_with(&plain).await.unwrap();
+            conn.fetch_one(sql).await.unwrap();
+            drop(guard);
+            assert!(log.text().contains(MARKER), "{}", log.text());
+
+            let (log, _guard) = capture();
+            let mut conn = session_as(&url(), Duration::from_secs(5)).await;
+            let started = std::time::Instant::now();
+            conn.fetch_one(sql).await.unwrap();
+            assert!(started.elapsed() >= Duration::from_secs(1));
+            println!("log of the slow statement: {:?}", log.text());
+            assert!(!log.text().contains(MARKER), "{}", log.text());
+        }
+
+        #[tokio::test]
+        async fn a_run_still_logs_its_result_line_without_the_sql() {
+            use crate::executor::Status;
+            use crate::mysql::session::log_probe::{MARKER, run_logged};
+            use crate::source::SourceKind;
+
+            let (execution, log) = run_logged(SourceKind::Postgres, "shop").await;
+            assert_eq!(execution.status, Status::Ok, "{:?}", execution.error);
+            assert!(log.contains("query finished"), "{log}");
+            assert!(log.contains("project_id=7"), "{log}");
+            assert!(!log.contains(MARKER), "{log}");
+        }
+
         #[tokio::test]
         async fn the_server_stops_a_long_query() {
             let mut conn = session_as(&url(), Duration::from_millis(500)).await;
