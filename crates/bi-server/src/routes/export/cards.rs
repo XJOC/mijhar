@@ -11,10 +11,6 @@ use crate::query::filters::FilterValues;
 use crate::routes::widgets::Target;
 use crate::state::AppState;
 
-/// What the cells of one workbook may add up to: 64 MB of text, counted as
-/// CSV counts, which is also what the zipped file holds.
-const WORKBOOK_BYTES: usize = 64 * 1024 * 1024;
-
 /// A card with a query, in the scope asked for.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Card {
@@ -98,7 +94,7 @@ pub(super) async fn run(
     cards: Vec<Card>,
     work: &mut Work,
 ) -> Vec<Line> {
-    let mut room = WORKBOOK_BYTES;
+    let mut room = state.exports.room;
     let mut lines = Vec::with_capacity(cards.len());
     for card in cards {
         let done = match one(state, user, values, &card, work, &mut room).await {
@@ -124,12 +120,18 @@ async fn one(
     }
     // A card may use what is left of the workbook's room, and no more than
     // its project allows a CSV.
+    let limited_by_room = *room < target.source.limits.max_bytes;
     target.source.limits.max_bytes = target.source.limits.max_bytes.min(*room);
     let mut sheet = work.book.sheet(&card.title)?;
     let output = target
         .execute_sheet(state, user, values, &mut sheet)
         .await?;
-    *room = room.saturating_sub(sheet.bytes());
+    // A card cut by the room has used it all; the cards after it are left out.
+    *room = if limited_by_room && sheet.is_full() {
+        0
+    } else {
+        room.saturating_sub(sheet.bytes())
+    };
     let name = sheet.name().to_owned();
     work.book.add(sheet);
     Ok(Done::Sheet {

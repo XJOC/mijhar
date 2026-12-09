@@ -245,6 +245,26 @@ fn a_row_that_does_not_fit_is_dropped_whole() {
 }
 
 #[test]
+fn a_sheet_cut_by_size_says_so_and_one_cut_by_rows_does_not() {
+    let (by_rows, _) = write_rows(
+        Limits {
+            max_rows: 3,
+            max_bytes: 1 << 20,
+        },
+        10,
+    );
+    assert!(!by_rows.is_full());
+    let (by_bytes, _) = write_rows(
+        Limits {
+            max_rows: 1000,
+            max_bytes: 40,
+        },
+        10,
+    );
+    assert!(by_bytes.is_full());
+}
+
+#[test]
 fn column_names_over_the_limit_are_an_error() {
     let dir = tempfile::tempdir().unwrap();
     let mut book = Book::new(dir.path()).unwrap();

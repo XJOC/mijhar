@@ -14,8 +14,6 @@ mod report;
 mod tests;
 mod words;
 
-use std::time::Duration;
-
 use axum::extract::State;
 use axum::http::HeaderMap;
 use axum::response::Response;
@@ -36,9 +34,6 @@ use crate::rbac;
 use crate::routes::input::{JsonBody, PathParams};
 use crate::routes::widgets::{RunBody, Target};
 use crate::state::AppState;
-
-/// The whole of a dashboard workbook: its cards, and zipping the file.
-const DASHBOARD_BUDGET: Duration = Duration::from_secs(120);
 
 pub async fn widget(
     CurrentUser(user): CurrentUser,
@@ -84,7 +79,7 @@ pub async fn dashboard(
     let mut work = Work::new(&state)?;
     work.book.start_overview(words::ABOUT_SHEET)?;
     let lines = tokio::time::timeout_at(
-        began + DASHBOARD_BUDGET,
+        began + state.exports.budget,
         cards::run(&state, &user, &body.filters, scope.cards, &mut work),
     )
     .await
@@ -104,7 +99,7 @@ pub async fn dashboard(
         scope.left_out,
     );
     work.book.write_overview(&overview)?;
-    let saved = tokio::time::timeout_at(began + DASHBOARD_BUDGET, work.save())
+    let saved = tokio::time::timeout_at(began + state.exports.budget, work.save())
         .await
         .map_err(|_| AppError::ExportTimeout)??;
     let (headers, disposition) = dashboard_headers(&dashboard, id, &lines);

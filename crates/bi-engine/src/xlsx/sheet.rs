@@ -53,6 +53,8 @@ pub struct Sheet {
     next: u32,
     rows: u64,
     truncated: bool,
+    /// A row did not fit in `max_bytes`: the sheet was cut by size, not by rows.
+    full: bool,
     overflow: bool,
     held: Vec<Held>,
     text: String,
@@ -96,6 +98,7 @@ impl Sheet {
             next: 1,
             rows: 0,
             truncated: false,
+            full: false,
             overflow: false,
             held: Vec::new(),
             text: String::new(),
@@ -113,6 +116,11 @@ impl Sheet {
     /// Bytes of cell text written, for the workbook's own size cap.
     pub fn bytes(&self) -> usize {
         self.used
+    }
+
+    /// Whether the sheet was cut because a row did not fit in `max_bytes`.
+    pub fn is_full(&self) -> bool {
+        self.full
     }
 
     /// Writes the header row. Fails when the names alone are over the limit,
@@ -175,6 +183,7 @@ impl Sheet {
     pub(crate) fn end_row(&mut self) -> bool {
         if self.overflow || self.write_row().is_err() {
             self.used = self.row_start;
+            self.full = self.overflow;
             self.overflow = false;
             self.truncated = true;
             return false;

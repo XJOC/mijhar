@@ -4,6 +4,7 @@
 
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::time::Duration;
 
 use tokio::sync::{OwnedSemaphorePermit, Semaphore, TryAcquireError};
 
@@ -14,13 +15,24 @@ pub struct Exports {
     gate: Arc<Semaphore>,
     /// The folder each export makes its own temporary folder in.
     pub dir: PathBuf,
+    /// The whole of a dashboard workbook: its cards, and zipping the file.
+    pub budget: Duration,
+    /// What the cells of one workbook may add up to, counted as CSV counts.
+    pub room: usize,
 }
+
+/// Past this a dashboard workbook is given up (`504 export_timeout`).
+const BUDGET: Duration = Duration::from_secs(120);
+/// 64 MB of cell text: a workbook holds about that much before it is zipped.
+const ROOM: usize = 64 * 1024 * 1024;
 
 impl Exports {
     pub fn new(dir: PathBuf) -> Self {
         Self {
             gate: Arc::new(Semaphore::new(1)),
             dir,
+            budget: BUDGET,
+            room: ROOM,
         }
     }
 

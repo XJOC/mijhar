@@ -234,3 +234,65 @@ async fn a_workbook_of_many_cards_holds_one_folder_while_it_is_made() {
     assert_eq!(std::fs::read_dir(&exports).unwrap().count(), 0);
     assert!(state.exports.try_take().is_ok());
 }
+
+#[tokio::test]
+async fn a_workbook_past_its_ceiling_is_a_gateway_timeout_and_leaves_nothing() {
+    let (_dir, mut state, exports) = state().await;
+    state.exports.budget = std::time::Duration::from_millis(800);
+    let (_me, cookie) = signed_in(&state.pool, "a@x.com", Role::Admin, 3600)
+        .await
+        .unwrap();
+    // The project allows 10 seconds, so only the ceiling can stop this card.
+    let project = fixtures::live_project(&state.pool, 5000).await;
+    let folder = fixtures::folder(&state.pool, project.id, "A", 0).await;
+    let dashboard = fixtures::dashboard(&state.pool, folder.id, "Board").await;
+    let sql = "SELECT SUM(a.n * b.n + c.n) AS s FROM numbers a, numbers b, numbers c";
+    fixtures::sql_widget(&state.pool, dashboard.id, sql).await;
+    let uri = format!("/api/v1/dashboards/{}/export.xlsx", dashboard.id);
+    let (status, _, body) = post(
+        &state,
+        &cookie,
+        &uri,
+        json!({ "filters": {}, "tab_id": null }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::GATEWAY_TIMEOUT);
+    assert_eq!(
+        serde_json::from_slice::<Value>(&body).unwrap(),
+        json!({ "code": "export_timeout" })
+    );
+    assert_eq!(std::fs::read_dir(&exports).unwrap().count(), 0);
+    assert!(state.exports.try_take().is_ok(), "the place is free again");
+}
+
+#[tokio::test]
+async fn a_card_past_the_workbooks_room_is_cut_and_the_next_is_left_out() {
+    let (_dir, mut state, _exports) = state().await;
+    state.exports.room = 2000;
+    let (_me, cookie) = signed_in(&state.pool, "a@x.com", Role::Admin, 3600)
+        .await
+        .unwrap();
+    let project = fixtures::live_project(&state.pool, 5000).await;
+    let folder = fixtures::folder(&state.pool, project.id, "A", 0).await;
+    let dashboard = fixtures::dashboard(&state.pool, folder.id, "Board").await;
+    let sql = "SELECT n FROM numbers ORDER BY n";
+    let first = fixtures::sql_widget(&state.pool, dashboard.id, sql).await;
+    let second = fixtures::sql_widget(&state.pool, dashboard.id, sql).await;
+    let uri = format!("/api/v1/dashboards/{}/export.xlsx", dashboard.id);
+    let (status, headers, _) = post(
+        &state,
+        &cookie,
+        &uri,
+        json!({ "filters": {}, "tab_id": null }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let report = report(&headers);
+    assert_eq!(report["truncated"][0]["id"], json!(first.id));
+    assert_eq!(
+        report["failed"],
+        json!([{ "id": second.id, "title": "Query", "code": "export_too_large" }])
+    );
+    // Only the first card has a sheet, besides the overview.
+    assert_eq!(report["sheets"], json!(2));
+}
