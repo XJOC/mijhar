@@ -147,6 +147,37 @@ mod tests {
             );
         }
 
+        /// A connection whose session an administrator's default left with
+        /// backslash-escaping strings, taken through `prepare`.
+        #[tokio::test]
+        async fn the_session_forces_standard_conforming_strings() {
+            let mut conn = PgConnection::connect_with(&connect_options(&url()).unwrap())
+                .await
+                .unwrap();
+            conn.execute("SET standard_conforming_strings = off")
+                .await
+                .unwrap();
+            prepare(&mut conn, Duration::from_secs(5), "shop")
+                .await
+                .unwrap();
+            let on: String = conn
+                .fetch_one("SHOW standard_conforming_strings")
+                .await
+                .unwrap()
+                .try_get(0)
+                .unwrap();
+            println!("standard_conforming_strings after prepare: {on}");
+            assert_eq!(on, "on");
+            // With the setting on a backslash is an ordinary character; off, `\b` is a backspace.
+            let text: String = conn
+                .fetch_one(r"SELECT 'a\b'")
+                .await
+                .unwrap()
+                .try_get(0)
+                .unwrap();
+            assert_eq!(text, r"a\b");
+        }
+
         #[tokio::test]
         async fn the_search_path_is_the_project_schema_alone() {
             let mut conn = session_as(&url(), Duration::from_secs(5)).await;

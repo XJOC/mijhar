@@ -190,6 +190,53 @@ mod tests {
             assert_eq!(one_i64(&mut conn, sql).await, 180);
         }
 
+        /// A connection whose session an administrator's default (or a
+        /// `SET` from the connection options) left in `mode`, taken through
+        /// the same `prepare` every pooled connection goes through.
+        async fn prepared_session_with(mode: &str) -> Vec<String> {
+            let url = std::env::var("MIJHAR_TEST_URL").expect("MIJHAR_TEST_URL");
+            let mut conn = MySqlConnection::connect_with(&connect_options(&url).unwrap())
+                .await
+                .unwrap();
+            conn.execute(sqlx::AssertSqlSafe(format!(
+                "SET SESSION sql_mode = '{mode}'"
+            )))
+            .await
+            .unwrap();
+            prepare(&mut conn, Duration::from_secs(5)).await.unwrap();
+            let row = conn.fetch_one("SELECT @@SESSION.sql_mode").await.unwrap();
+            let modes: String = row.try_get(0).unwrap();
+            println!("sql_mode after prepare, from `{mode}`: {modes}");
+            modes.split(',').map(str::to_owned).collect()
+        }
+
+        async fn assert_string_modes_dropped(start: &str) {
+            let modes = prepared_session_with(start).await;
+            for banned in ["NO_BACKSLASH_ESCAPES", "ANSI_QUOTES", "ANSI"] {
+                assert!(!modes.iter().any(|m| m == banned), "{start}: {modes:?}");
+            }
+            // Only those go; the administrator's other choices stay.
+            assert!(
+                modes.iter().any(|m| m == "STRICT_TRANS_TABLES"),
+                "{start}: {modes:?}"
+            );
+        }
+
+        #[tokio::test]
+        async fn the_session_drops_no_backslash_escapes() {
+            assert_string_modes_dropped("STRICT_TRANS_TABLES,NO_BACKSLASH_ESCAPES").await;
+        }
+
+        #[tokio::test]
+        async fn the_session_drops_ansi_quotes() {
+            assert_string_modes_dropped("STRICT_TRANS_TABLES,ANSI_QUOTES").await;
+        }
+
+        #[tokio::test]
+        async fn the_session_drops_ansi_which_brings_ansi_quotes() {
+            assert_string_modes_dropped("STRICT_TRANS_TABLES,ANSI").await;
+        }
+
         #[tokio::test]
         async fn the_server_stops_a_long_query() {
             let mut conn = session(Duration::from_millis(500)).await;
