@@ -42,6 +42,7 @@ function UsersTable({ users }: { users: User[] }) {
             <th className={headCellClass}>{t('users.name')}</th>
             <th className={headCellClass}>{t('users.role')}</th>
             <th className={headCellClass}>{t('users.status')}</th>
+            <th className={headCellClass}>{t('users.password')}</th>
             <th className={headCellClass}>
               <span className="sr-only">{t('users.actions')}</span>
             </th>

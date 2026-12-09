@@ -1,10 +1,14 @@
+import { useRef, useState } from 'react';
+
 import { apiSend } from '../../../api/client';
-import type { User, UserUpdate } from '../../../api/types';
-import { Button } from '../../../components/Button';
+import type { Role, User, UserUpdate } from '../../../api/types';
+import { Button, buttonClass } from '../../../components/Button';
 import { RequestError, inputClass } from '../../../components/form';
 import { bodyCellClass, bodyRowClass } from '../../../components/tableStyles';
 import { t } from '../../../i18n';
 import { adminKeys, useAdminMutation } from '../adminQueries';
+import { SuccessLine } from '../../auth/authUi';
+import { PasswordDialog } from './PasswordDialog';
 import { UnlinkAction } from './UnlinkAction';
 import { ROLE_LABELS, ROLES, toRole, userUpdate } from './userInput';
 
@@ -21,6 +25,76 @@ function ActiveStatus({ active }: { active: boolean }) {
       <span aria-hidden="true" className={`size-1.75 rounded-full ${active ? 'bg-up' : 'bg-muted'}`} />
       {t(active ? 'users.active' : 'users.inactive')}
     </span>
+  );
+}
+
+function PasswordStatus({ isSet }: { isSet: boolean }) {
+  return (
+    <span className="inline-flex items-center gap-1.75 whitespace-nowrap text-ink-2">
+      <span aria-hidden="true" className={`size-1.75 rounded-full ${isSet ? 'bg-up' : 'bg-muted'}`} />
+      {t(isSet ? 'users.password_set' : 'users.password_unset')}
+    </span>
+  );
+}
+
+/** The set-password button, its dialog, and the line that says what the save did. */
+function PasswordAction({ user, isSelf }: { user: User; isSelf: boolean }) {
+  const opener = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  const [saved, setSaved] = useState(false);
+  return (
+    <>
+      <button ref={opener} type="button" onClick={() => setOpen(true)} className={buttonClass()}>
+        {t(user.has_password ? 'users.change_password' : 'users.set_password')}
+      </button>
+      {open && (
+        <PasswordDialog
+          user={user}
+          isSelf={isSelf}
+          onClose={() => {
+            setOpen(false);
+            opener.current?.focus();
+          }}
+          onSaved={() => {
+            setSaved(true);
+            setOpen(false);
+            opener.current?.focus();
+          }}
+        />
+      )}
+      {saved && <SuccessLine>{t(isSelf ? 'pwdialog.saved_self' : 'pwdialog.saved_other')}</SuccessLine>}
+    </>
+  );
+}
+
+interface RoleSelectProps {
+  role: Role;
+  locked: boolean;
+  hint: string | undefined;
+  onChange: (role: Role) => void;
+}
+
+function RoleSelect({ role, locked, hint, onChange }: RoleSelectProps) {
+  return (
+    <select
+      aria-label={t('users.role')}
+      value={role}
+      disabled={locked}
+      title={hint}
+      onChange={(event) => {
+        const picked = toRole(event.target.value);
+        if (picked !== undefined) {
+          onChange(picked);
+        }
+      }}
+      className={inputClass}
+    >
+      {ROLES.map((option) => (
+        <option key={option} value={option}>
+          {t(ROLE_LABELS[option])}
+        </option>
+      ))}
+    </select>
   );
 }
 
@@ -42,39 +116,27 @@ export function UserRow({ user, isSelf }: UserRowProps) {
         {isSelf && <span className="ms-2 text-label-small text-muted">({t('users.self')})</span>}
       </td>
       <td className={bodyCellClass}>
-        <select
-          aria-label={t('users.role')}
-          value={user.role}
-          disabled={locked}
-          title={lockHint}
-          onChange={(event) => {
-            const role = toRole(event.target.value);
-            if (role !== undefined) {
-              update.mutate(userUpdate(user, { role }));
-            }
-          }}
-          className={inputClass}
-        >
-          {ROLES.map((role) => (
-            <option key={role} value={role}>
-              {t(ROLE_LABELS[role])}
-            </option>
-          ))}
-        </select>
+        <RoleSelect role={user.role} locked={locked} hint={lockHint} onChange={(role) => update.mutate(userUpdate(user, { role }))} />
       </td>
       <td className={bodyCellClass}>
         <ActiveStatus active={user.is_active} />
       </td>
       <td className={bodyCellClass}>
+        <PasswordStatus isSet={user.has_password} />
+      </td>
+      <td className={bodyCellClass}>
         <div className="flex flex-col items-start gap-1">
-          <Button
-            variant={user.is_active ? 'danger' : 'secondary'}
-            disabled={locked}
-            title={lockHint}
-            onClick={() => update.mutate(userUpdate(user, { is_active: !user.is_active }))}
-          >
-            {t(user.is_active ? 'users.deactivate' : 'users.activate')}
-          </Button>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <PasswordAction user={user} isSelf={isSelf} />
+            <Button
+              variant={user.is_active ? 'danger' : 'secondary'}
+              disabled={locked}
+              title={lockHint}
+              onClick={() => update.mutate(userUpdate(user, { is_active: !user.is_active }))}
+            >
+              {t(user.is_active ? 'users.deactivate' : 'users.activate')}
+            </Button>
+          </div>
           <RequestError error={update.error} />
           <UnlinkAction userId={user.id} isLinked={user.is_linked} isSelf={isSelf} />
           {isSelf && <span className="text-label-small text-muted">{t('users.self_locked')}</span>}
