@@ -3,10 +3,12 @@ import { CHIP } from '../filterChip';
 import type { Condition } from '../rowsText';
 
 const READ_ONLY_CHIP = CHIP.replace('relative ', '').replace(' max-phone:flex-1', '');
+// The clicked condition's border is the accent one instead of the seam, never both.
+const CLICKED_CHIP = READ_ONLY_CHIP.replace('border-seam', 'border-accent');
 
 function Chip({ condition, clicked = false }: { condition: Condition; clicked?: boolean }) {
   return (
-    <li className={`${READ_ONLY_CHIP} ${clicked ? 'border-accent' : ''}`}>
+    <li className={clicked ? CLICKED_CHIP : READ_ONLY_CHIP}>
       <span className="text-muted">{condition.label}</span>
       <span className="truncate">{condition.text}</span>
     </li>

@@ -105,7 +105,8 @@ export function MarkMenu({ request, applied, onChoose, onClose }: MarkMenuProps)
   }, [point]);
   const values = { value: target.value, filter: target.filter?.label ?? '' };
   const choose = (action: DrillAction) => () => {
-    if (performance.now() - openedAt.current >= GHOST_CLICK_MS) {
+    // Only a menu opened by touch has a click on the way; a mouse or keyboard open has no such delay.
+    if (!point.touch || performance.now() - openedAt.current >= GHOST_CLICK_MS) {
       onChoose(action);
     }
   };

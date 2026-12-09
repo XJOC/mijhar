@@ -33,8 +33,8 @@ export function RowsLoading() {
       <div role="status" aria-label={t('rows.loading')} aria-busy="true" className={`flex flex-col ${TABLE_HEIGHT}`}>
         {Array.from({ length: SKELETON_ROWS }, (_, row) => (
           <div key={row} className="flex h-11 shrink-0 items-center gap-6 border-b border-grid px-3.5">
-            {SKELETON_COLUMNS.map((width) => (
-              <SkeletonBar key={width} className={width} />
+            {SKELETON_COLUMNS.map((width, column) => (
+              <SkeletonBar key={column} className={width} />
             ))}
           </div>
         ))}
