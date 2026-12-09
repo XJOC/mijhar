@@ -39,7 +39,7 @@
 * `cargo test --workspace`: نجح، 923 اختباراً، لا فاشل.
 * `scripts/check-rules.sh`: نجح.
 * `npm run typecheck` و`npm run lint` و`npm run test` و`npm run build`: نجحت (لم أعدّل الواجهة).
-* `just check` كاملاً: يُذكر نتيجته في رد المسار بعد الدمج؛ لا يُدمج المسار إلا بعد نجاحه.
+* `just check` كاملاً بعد آخر دمج لـ`main`: نجح (قواعد المشروع، ثم fmt وclippy واختبارات Rust، ثم typecheck وlint واختبارات الواجهة وbuild).
 * اختبارات `live-db` (MySQL حقيقي): لم تُشغَّل، فالمسار لا يمس قواعد المشاريع.
 * `just mem`: لم يلزم، فمسار التشغيل لم يتغير: `run` و`export` و`preview-sql` لا تقرأ `builder_json` ولا تعرف `schema_labels`.
 
