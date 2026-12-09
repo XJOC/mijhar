@@ -11,6 +11,7 @@ use sqlx::types::chrono::NaiveDateTime;
 use crate::dates::{self, UtcOffset};
 use crate::error::AppError;
 use crate::routes::input::not_blank;
+use crate::state::AppState;
 
 /// Values by filter name, as the client sends them. Ordered, so equal values
 /// always make the same cache key.
@@ -79,7 +80,7 @@ pub fn variables<'a>(
         .collect()
 }
 
-/// `values` with every relative date (`@day:N`, `@month:N`) replaced by the
+/// `values` with every relative date (`@day:N`, `@month:N`, `@month_end:N`) replaced by the
 /// date it means at `now`. Only a `date` filter may hold one, and it must be
 /// well formed: anything else is the caller's mistake. Values that are not
 /// relative, and filters this dashboard does not define, pass through; the
@@ -108,6 +109,17 @@ pub fn resolve_relative(
         resolved.insert(name.clone(), out);
     }
     Ok(resolved)
+}
+
+/// `resolve_relative` for today: the one call every route makes before it
+/// reads the cache or builds the template, so the cache key holds the date
+/// and not the words that stand for it.
+pub fn resolve_today(
+    state: &AppState,
+    defined: &[DashboardFilter],
+    values: &FilterValues,
+) -> Result<FilterValues, AppError> {
+    resolve_relative(defined, values, dates::now(), state.config.utc_offset)
 }
 
 fn var_kind(kind: FilterKind) -> VarKind {
@@ -203,14 +215,14 @@ mod tests {
         let defined = [date_filter("from"), date_filter("to"), filter("city", &[])];
         let sent = values(&[
             ("from", &["@day:7"]),
-            ("to", &["@month:1"]),
+            ("to", &["@month_end:1"]),
             ("city", &["Riyadh"]),
         ]);
         let now = at("2026-12-09 22:30:00");
         let resolved =
             resolve_relative(&defined, &sent, now, UtcOffset::parse("+03:00").unwrap()).unwrap();
         assert_eq!(resolved["from"], ["2026-12-03"]);
-        assert_eq!(resolved["to"], ["2026-11-01"]);
+        assert_eq!(resolved["to"], ["2026-11-30"]);
         assert_eq!(resolved["city"], ["Riyadh"]);
 
         let plain = values(&[("from", &["2026-12-01"])]);

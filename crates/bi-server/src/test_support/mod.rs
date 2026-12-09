@@ -261,6 +261,15 @@ pub mod fixtures {
         }
     }
 
+    /// A date filter that takes one value.
+    pub fn date_filter(name: &str) -> DashboardFilter {
+        DashboardFilter {
+            kind: FilterKind::Date,
+            multiple: false,
+            ..text_filter(name)
+        }
+    }
+
     /// A text filter whose list of values is `sql` run on project `project_id`.
     pub fn values_filter(name: &str, project_id: i64, sql: &str) -> DashboardFilter {
         DashboardFilter {

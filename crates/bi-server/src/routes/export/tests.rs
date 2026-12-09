@@ -143,6 +143,21 @@ async fn a_card_export_checks_the_folder_and_is_logged_as_export() {
 }
 
 #[tokio::test]
+async fn a_relative_date_in_a_text_filter_is_refused_by_both_exports() {
+    let (_dir, state, _exports) = state().await;
+    let cookie = admin(&state).await;
+    let board = board(&state.pool, 1).await;
+    let body = json!({ "filters": { "city": ["@day:0"] }, "tab_id": null });
+    let card = format!("/api/v1/widgets/{}/export.xlsx", board.cards[0]);
+    for uri in [card, dashboard_uri(board.dashboard)] {
+        let sent = post(&state, &cookie, &uri, body.clone()).await;
+        assert_eq!(sent.status, StatusCode::UNPROCESSABLE_ENTITY, "{uri}");
+        assert_eq!(sent.body, json!({ "code": "invalid_input" }));
+    }
+    assert!(fixtures::query_logs(&state.pool).await.is_empty());
+}
+
+#[tokio::test]
 async fn a_text_card_has_nothing_to_export() {
     let (_dir, state, _exports) = state().await;
     let cookie = admin(&state).await;

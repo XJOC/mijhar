@@ -91,7 +91,9 @@ pub async fn create(
         .any(|widget| !widget.chart_type.is_text());
     require(runs_a_query)?;
     // The values a visitor will run with must be values a viewer could send.
-    filters::variables(&dashboard.filters, &body.filters)?;
+    // A relative date is kept as written, so the link moves with the days.
+    let resolved = filters::resolve_today(&state, &dashboard.filters, &body.filters)?;
+    filters::variables(&dashboard.filters, &resolved)?;
 
     let token = new_session_id()?;
     let saved = PublicFilters(body.filters);

@@ -70,6 +70,9 @@ pub enum Relative {
     Day(i64),
     /// The first day of the month this many months back, 0 to 24.
     Month(i64),
+    /// The last day of the month this many months back, 1 to 24. There is no
+    /// 0: the month in progress has not ended.
+    MonthEnd(i64),
 }
 
 const MAX_DAYS: i64 = 366;
@@ -89,11 +92,13 @@ pub fn relative(value: &str) -> Result<Option<Relative>, BadRelative> {
     match unit {
         "day" if count <= MAX_DAYS => Ok(Some(Relative::Day(count))),
         "month" if count <= MAX_MONTHS => Ok(Some(Relative::Month(count))),
+        "month_end" if (1..=MAX_MONTHS).contains(&count) => Ok(Some(Relative::MonthEnd(count))),
         _ => Err(BadRelative),
     }
 }
 
-/// An `@` value that is not `@day:N` or `@month:N` within its limits.
+/// An `@` value that is not `@day:N`, `@month:N` or `@month_end:N` within
+/// its limits.
 #[derive(Debug, PartialEq, Eq)]
 pub struct BadRelative;
 
@@ -105,12 +110,33 @@ impl Relative {
         let (year, month, day) = match self {
             Self::Day(count) => civil_from_days(today - count),
             Self::Month(count) => {
-                let (year, month, _) = civil_from_days(today);
-                let months = year * 12 + (month - 1) - count;
-                (months.div_euclid(12), months.rem_euclid(12) + 1, 1)
+                let (year, month) = months_back(today, count);
+                (year, month, 1)
+            }
+            Self::MonthEnd(count) => {
+                let (year, month) = months_back(today, count);
+                (year, month, days_in_month(year, month))
             }
         };
         format!("{year:04}-{month:02}-{day:02}")
+    }
+}
+
+/// The year and month (1 to 12) `count` months before the month `today`
+/// (days since 1970-01-01) falls in.
+fn months_back(today: i64, count: i64) -> (i64, i64) {
+    let (year, month, _) = civil_from_days(today);
+    let months = year * 12 + (month - 1) - count;
+    (months.div_euclid(12), months.rem_euclid(12) + 1)
+}
+
+fn days_in_month(year: i64, month: i64) -> i64 {
+    let leap = (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
+    match month {
+        2 if leap => 29,
+        2 => 28,
+        4 | 6 | 9 | 11 => 30,
+        _ => 31,
     }
 }
 
@@ -207,6 +233,10 @@ mod tests {
         Relative::Month(n).resolve(at(now), off(offset))
     }
 
+    fn month_end(n: i64, now: &str, offset: &str) -> String {
+        Relative::MonthEnd(n).resolve(at(now), off(offset))
+    }
+
     #[test]
     fn offsets_are_a_sign_hours_and_minutes() {
         for (text, label) in [
@@ -245,9 +275,16 @@ mod tests {
         assert_eq!(relative("@day:366"), Ok(Some(Relative::Day(366))));
         assert_eq!(relative("@month:0"), Ok(Some(Relative::Month(0))));
         assert_eq!(relative("@month:24"), Ok(Some(Relative::Month(24))));
+        assert_eq!(relative("@month_end:1"), Ok(Some(Relative::MonthEnd(1))));
+        assert_eq!(relative("@month_end:24"), Ok(Some(Relative::MonthEnd(24))));
         for bad in [
             "@day:367",
             "@month:25",
+            "@month_end:0",
+            "@month_end:25",
+            "@month_end:",
+            "@month_end",
+            "@monthend:1",
             "@day:",
             "@day",
             "@day:-1",
@@ -310,6 +347,22 @@ mod tests {
         assert_eq!(month(2, "2026-01-15 10:00:00", "+00:00"), "2025-11-01");
         assert_eq!(month(1, "2026-03-31 10:00:00", "+00:00"), "2026-02-01");
         assert_eq!(month(1, "2024-03-31 10:00:00", "+00:00"), "2024-02-01");
+    }
+
+    #[test]
+    fn a_month_end_is_the_last_day_of_the_month_that_many_back() {
+        assert_eq!(month_end(1, "2026-12-09 10:00:00", "+00:00"), "2026-11-30");
+        assert_eq!(month_end(2, "2026-12-09 10:00:00", "+00:00"), "2026-10-31");
+        assert_eq!(month_end(24, "2026-12-09 10:00:00", "+00:00"), "2024-12-31");
+        // Across a year, and into a short February in a leap and a common year.
+        assert_eq!(month_end(1, "2026-01-15 10:00:00", "+00:00"), "2025-12-31");
+        assert_eq!(month_end(1, "2026-03-31 10:00:00", "+00:00"), "2026-02-28");
+        assert_eq!(month_end(1, "2024-03-31 10:00:00", "+00:00"), "2024-02-29");
+        assert_eq!(month_end(1, "2100-03-01 10:00:00", "+00:00"), "2100-02-28");
+        assert_eq!(month_end(1, "2000-03-01 10:00:00", "+00:00"), "2000-02-29");
+        // The month in progress is the one the offset says.
+        assert_eq!(month_end(1, "2026-11-30 22:00:00", "+03:00"), "2026-11-30");
+        assert_eq!(month_end(1, "2026-11-30 22:00:00", "+00:00"), "2026-10-31");
     }
 
     #[test]

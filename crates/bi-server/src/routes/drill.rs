@@ -129,7 +129,8 @@ impl<'a> Click<'a> {
         format: Format,
         run: RunContext,
     ) -> Result<Output, AppError> {
-        let vars = filters::variables(&target.filters, &body.filters)?;
+        let values = target.resolve(state, &body.filters)?;
+        let vars = filters::variables(&target.filters, &values)?;
         let query = Query {
             sql: self.sql,
             vars: &vars,
