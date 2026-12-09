@@ -13,8 +13,7 @@ const VIEW = { id: 11, folder_id: 5, title: 'd', description: '', tabs: [], widg
 const PLACE: CardPlace = {
   card: { id: 41, dashboard_id: 11, project_id: 1, title: 'c', chart_type: 'kpi', visual_config: {} as VisualConfig },
   view: VIEW,
-  project: { id: 1, name: 'p', slug: 'p', can_browse_tables: true, folders: [] },
-  folder: { id: 5, name: 'f', dashboards: [] },
+  path: [{ id: 5, name: 'f', path_only: false, folders: [], dashboards: [] }],
   dashboard: { id: 11, title: 'd', card_count: 1, updated_at: '2026-12-09 10:00:00', favorite: false, outline: [] },
 };
 
