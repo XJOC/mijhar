@@ -25,11 +25,11 @@ function PublicBar() {
 export function PublicShell({ children }: { children: ReactNode }) {
   const theme = usePublicTheme();
   return (
-    <div className="min-h-dvh bg-bg text-ink">
+    <div className="flex min-h-dvh flex-col bg-bg text-ink">
       <PublicBar />
-      <main key={theme} className="mx-auto max-w-[1600px] px-6 pt-4.5 pb-6 max-phone:px-3.5 max-phone:pt-3.5">
+      <main key={theme} className="mx-auto flex w-full max-w-[1600px] flex-1 flex-col px-6 pt-4.5 pb-6 max-phone:px-3.5 max-phone:pt-3.5">
         {children}
-        <p className="mt-3.5 text-end text-label text-muted">{t('workspace.credit')}</p>
+        <p className="mt-auto pt-3.5 text-end text-label text-muted">{t('workspace.credit')}</p>
       </main>
     </div>
   );
