@@ -1,0 +1,45 @@
+/*
+ * Motion for the question builder (docs/design/builder.md). Colours and the easing come from the tokens.
+ * Reduced motion keeps every state and drops the movement.
+ */
+@keyframes builder-rise {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@keyframes builder-sheet {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+
+/* A line of SQL that a choice just wrote: the accent wash fades out over 1.4 seconds. */
+@keyframes builder-wash {
+  from {
+    background-color: color-mix(in oklab, var(--color-accent) 30%, transparent);
+  }
+}
+
+.builder-panel {
+  animation: builder-rise 180ms var(--ease-standard);
+}
+
+@media (max-width: 760px) {
+  .builder-panel {
+    animation: builder-sheet 240ms var(--ease-standard);
+  }
+}
+
+.cm-builder-wash {
+  animation: builder-wash 1.4s var(--ease-standard);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .builder-panel,
+  .cm-builder-wash {
+    animation: none;
+  }
+}

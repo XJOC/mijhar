@@ -37,6 +37,14 @@ export function hasSummary(def: BuilderDef): boolean {
   return def.measures.length + def.breakdowns.length > 0;
 }
 
+/** Nothing is chosen beyond the base table. */
+export function isBare(def: BuilderDef): boolean {
+  return (
+    def.joins.length + def.computed.length + def.conditions.length + def.measures.length + def.breakdowns.length + def.columns.length + def.sort.length === 0 &&
+    def.limit === null
+  );
+}
+
 /** A different base table starts a new question: the old joins, conditions and columns belong to the old table. */
 export function withTable(def: BuilderDef, table: string): BuilderDef {
   return def.table === table ? def : { ...emptyDef(), table };
