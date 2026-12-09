@@ -36,6 +36,12 @@ export function usePreview() {
   });
   return {
     run: (projectId: number, body: PreviewSqlBody) => preview.mutate({ projectId, body }),
+    /** Resolves true when the preview succeeded and false when it failed, so a scheduler can wait for it. */
+    runAsync: (projectId: number, body: PreviewSqlBody) =>
+      preview.mutateAsync({ projectId, body }).then(
+        () => true,
+        () => false,
+      ),
     /** Forgets the last run, so a preview of one project or filter never shows beside another's. */
     reset: () => {
       preview.reset();

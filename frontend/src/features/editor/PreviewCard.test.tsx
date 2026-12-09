@@ -17,10 +17,12 @@ const form: WidgetForm = {
   width: 2,
   height: 2,
   project_id: 1,
+  builder: null,
 };
 
 const timedOut: Preview = {
   run: () => undefined,
+  runAsync: () => Promise.resolve(true),
   reset: () => undefined,
   pending: false,
   error: new ApiError(504, 'query_timeout'),

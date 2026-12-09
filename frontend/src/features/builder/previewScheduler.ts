@@ -51,6 +51,11 @@ export class PreviewScheduler<R> {
     this.waiting = null;
   }
 
+  /** The editor is open (again): React runs an effect's setup, cleanup and setup once in development. */
+  start(): void {
+    this.stopped = false;
+  }
+
   /** The editor closed: nothing is sent after this. */
   stop(): void {
     this.stopped = true;

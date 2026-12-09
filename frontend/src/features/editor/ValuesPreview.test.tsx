@@ -13,6 +13,7 @@ function preview(state: Partial<PreviewState>): Preview {
   const result = state.result ?? null;
   return {
     run: () => undefined,
+    runAsync: () => Promise.resolve(true),
     reset: () => undefined,
     pending: false,
     error: null,
