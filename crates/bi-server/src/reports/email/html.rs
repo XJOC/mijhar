@@ -356,7 +356,7 @@ fn foot(page: &mut Page, mail: &ReportMail, facts: &Facts) {
     page.element("div", "", &escape(&facts.schedule_line));
     page.push(&format!(
         "<div>{} <a href=\"{}\" style=\"color:{ACCENT};\">أوقف وصوله إليّ</a></div>",
-        escape(&format!("أضافك إليه {}.", clip(&mail.added_by, 80))),
+        escape(&facts.added_line),
         escape(&mail.leave_url)
     ));
     page.element("div", "", &escape(&facts.foot_line));

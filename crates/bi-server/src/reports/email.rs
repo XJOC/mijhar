@@ -60,6 +60,7 @@ pub(super) struct Facts {
     pub(super) dates_line: String,
     pub(super) filters_line: String,
     pub(super) schedule_line: String,
+    pub(super) added_line: String,
     pub(super) foot_line: String,
 }
 
@@ -88,6 +89,7 @@ impl Facts {
             dates_line,
             filters_line: filters_line(&mail.filters),
             schedule_line: schedule_line(mail.when),
+            added_line: added_line(&mail.added_by),
             foot_line: format!(
                 "أُعدّ {} الساعة {} من مشروع «{}». بواسطة مجهر",
                 day(mail.sent_at, mail.offset),
@@ -181,5 +183,13 @@ fn schedule_line(time: ReportTime) -> String {
             }
             format!("يصلك أيام {} الساعة {hour}", names.join("، "))
         }
+    }
+}
+
+/// Who added the reader to the report; a user with no name is the admin.
+fn added_line(name: &str) -> String {
+    match name.trim() {
+        "" => "أضافك إليه مدير مِجهَر.".to_owned(),
+        name => format!("أضافك إليه {}.", clip(name, 80)),
     }
 }

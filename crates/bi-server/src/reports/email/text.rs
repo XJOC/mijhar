@@ -37,9 +37,8 @@ pub(super) fn build(mail: &ReportMail, facts: &Facts, shown: usize) -> String {
     lines.push(String::new());
     lines.push(facts.schedule_line.clone());
     lines.push(format!(
-        "أضافك إليه {}. أوقف وصوله إليّ: {}",
-        clip(&mail.added_by, 80),
-        mail.leave_url
+        "{} أوقف وصوله إليّ: {}",
+        facts.added_line, mail.leave_url
     ));
     lines.push(facts.foot_line.clone());
     lines.join("\n")
