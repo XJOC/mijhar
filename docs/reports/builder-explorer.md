@@ -21,7 +21,7 @@
 * الزر: مُتحقَّق منه بالمتصفح أن المشاهد (viewer) يرى الأسماء ولا يرى الزرين.
 
 ## الفحوص
-* `just check` كاملاً: نجح (check-rules وfmt وclippy وcargo test وtypecheck وlint وvitest: 126 ملفاً و1139 اختباراً، وbuild).
+* `just check` كاملاً بعد `git merge main`: نجح (check-rules وfmt وclippy وcargo test وtypecheck وlint وvitest: 131 ملفاً و1179 اختباراً، وbuild). في تشغيل سابق لنفس الحالة فشل مرة اختبار `a_name_outside_one_to_sixty_characters_fails_the_schema` في `bi-store/tests/tabs.rs` بـ"database is locked" (SQLite، تحميل متزامن من مسارات أخرى، ولا أعدّل Rust)، ونجح في ثلاث إعادات منفردة وفي التشغيل الكامل التالي.
 * كاشف Impeccable على `frontend/src/features/explorer`: صفر نتائج.
 * فحص بالنظر (MariaDB 11.4 على 33513، خادم debug مع `dev-login` على 8172 بقاعدة SQLite مؤقتة، Vite على 5222): اللقطات في `docs/reports/builder-explorer/` وهي `tables-ar-1440` و`table-ar-1440` و`form-ar-1440` و`form-en-1440` و`table-ar-390` و`form-ar-390`، كلها تحت 100 KB. جُرّب بالمتصفح: الفتح والتركيز، وEnter، والعدّاد، وتأكيد التجاهل، وإعادة التركيز، والحفظ بـCtrl+Enter، وسطر النجاح. لم أفحص الوضع الداكن.
 
