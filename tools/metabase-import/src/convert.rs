@@ -68,16 +68,9 @@ pub(crate) fn sort_by_grid(dashboard: &Dashboard, cards: &mut [(&DashCard, Nativ
     cards.sort_by_key(|(c, _)| (tab_position(c), c.row, c.col));
 }
 
-/// `dashboard_project` is the project the dashboard goes to; a card that
-/// reads it keeps `project_id` empty, as the store saves it. The position
-/// is set once the dashboard's cards are in order.
-pub(crate) fn widget(
-    dashcard: &DashCard,
-    native: &NativeCard<'_>,
-    dashboard_project: i64,
-    chart: Chart,
-) -> WidgetInput {
-    let project = native.target.project_id;
+/// Every card names the database it reads. The position is set once the
+/// dashboard's cards are in order.
+pub(crate) fn widget(dashcard: &DashCard, native: &NativeCard<'_>, chart: Chart) -> WidgetInput {
     let builder = native
         .builder
         .as_ref()
@@ -91,7 +84,7 @@ pub(crate) fn widget(
         position: 0,
         width: width(dashcard.size_x),
         height: height(dashcard.size_y),
-        project_id: (project != dashboard_project).then_some(project),
+        project_id: Some(native.target.project_id),
         tab_id: None,
         body: None,
         rows_sql: None,
@@ -153,20 +146,17 @@ mod tests {
         let input = widget(
             &dashcard(json!({"size_x": 12, "size_y": 9})),
             &native_for(&funnel),
-            1,
             charts::chart(&funnel, None),
         );
         assert_eq!(input.chart_type, ChartType::Table);
         assert_eq!((input.width, input.height), (2, 3));
-        assert_eq!(input.project_id, None);
     }
 
     #[test]
-    fn a_card_from_another_project_names_it() {
+    fn every_card_names_the_database_it_reads() {
         let input = widget(
             &dashcard(json!({})),
             &native_for(&BLANK),
-            2,
             charts::chart(&BLANK, None),
         );
         assert_eq!(input.project_id, Some(1));
@@ -195,7 +185,7 @@ mod tests {
             ..native_for(&BLANK)
         };
         let make = |native: &NativeCard<'_>| {
-            widget(&dashcard(json!({})), native, 1, charts::chart(&BLANK, None)).builder
+            widget(&dashcard(json!({})), native, charts::chart(&BLANK, None)).builder
         };
         assert_eq!(make(&with), Some(def));
         assert_eq!(make(&without), None);

@@ -8,9 +8,9 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 use bi_store::models::Project;
+use bi_store::repos::dashboards;
 use bi_store::repos::projects::{self, ConnectionInput, ProjectInput};
-use bi_store::repos::{dashboards, folders};
-use common::{TestResult, create_project, stdout};
+use common::{TestResult, create_project, folders_of, stdout};
 use sqlx::SqlitePool;
 use tempfile::TempDir;
 
@@ -105,7 +105,7 @@ fn expected(name: &str, host: &str, port: i64, user: &str, db_name: &str) -> Sto
 /// The dashboards of one project, as `folder / title`.
 async fn titles(pool: &SqlitePool, project_id: i64) -> TestResult<Vec<String>> {
     let mut out = Vec::new();
-    for folder in folders::list(pool, project_id).await? {
+    for folder in folders_of(pool, project_id).await? {
         for summary in dashboards::list(pool, folder.id).await? {
             out.push(format!("{} / {}", folder.name, summary.title));
         }

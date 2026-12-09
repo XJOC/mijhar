@@ -1,12 +1,16 @@
-//! Everything that touches the mijhar database: reading the projects and
-//! what an earlier run wrote, and writing the plan with `--apply`.
+//! Everything that touches the mijhar database: reading the databases and
+//! what an earlier run wrote, and writing the plan with `--apply`. Each
+//! database's dashboards go under a project named after it, one folder per
+//! Metabase collection.
 
 use std::collections::HashMap;
 
 use bi_store::StoreError;
+use bi_store::folder_tree::FolderTree;
+use bi_store::repos::folders::{self, FolderError, FolderInput};
 use bi_store::repos::schema_labels::{self, LabelsError};
 use bi_store::repos::tabs::TabError;
-use bi_store::repos::{dashboards, folders, projects};
+use bi_store::repos::{dashboards, projects};
 use sqlx::SqlitePool;
 
 use crate::classify::{Target, Targets};
@@ -21,6 +25,8 @@ pub(crate) enum StoreStepError {
     Store(#[from] StoreError),
     #[error(transparent)]
     Tabs(#[from] TabError),
+    #[error(transparent)]
+    Folders(#[from] FolderError),
     #[error(transparent)]
     Labels(#[from] LabelsError),
 }
@@ -62,16 +68,21 @@ pub(crate) async fn create_projects(
     Ok(())
 }
 
-/// The folders and dashboard titles of every mapped project.
+/// The folders and dashboard titles under the project of every mapped
+/// database. A database not written yet, in a trial run, has none.
 pub(crate) async fn existing(pool: &SqlitePool, targets: &Targets) -> Result<Existing, StoreError> {
     let mut project_ids: Vec<i64> = targets.values().map(|t| t.project_id).collect();
     project_ids.sort_unstable();
     project_ids.dedup();
+    let tree = folders::tree(pool).await?;
     let mut out = Existing::default();
     for project_id in project_ids {
         out.labels
             .insert(project_id, schema_labels::list(pool, project_id).await?);
-        for folder in folders::list(pool, project_id).await? {
+        let Some(root) = root_of(pool, &tree, project_id).await? else {
+            continue;
+        };
+        for folder in tree.children(root) {
             let key = (project_id, folder.name.clone());
             out.folders.entry(key).or_insert(folder.id);
             for dashboard in dashboards::list(pool, folder.id).await? {
@@ -81,6 +92,23 @@ pub(crate) async fn existing(pool: &SqlitePool, targets: &Targets) -> Result<Exi
         }
     }
     Ok(out)
+}
+
+/// The project named after database `project_id`, if there is one yet.
+async fn root_of(
+    pool: &SqlitePool,
+    tree: &FolderTree,
+    project_id: i64,
+) -> Result<Option<i64>, StoreError> {
+    let name = match projects::get(pool, project_id).await {
+        Ok(database) => database.name,
+        Err(StoreError::NotFound) => return Ok(None),
+        Err(other) => return Err(other),
+    };
+    Ok(tree
+        .roots()
+        .find(|root| root.name == name)
+        .map(|root| root.id))
 }
 
 /// Writes every planned dashboard, creating folders as needed.
@@ -120,20 +148,37 @@ async fn folder_id(
     pool: &SqlitePool,
     planned: &PlannedDashboard,
     folder_ids: &mut HashMap<(i64, String), i64>,
-) -> Result<i64, StoreError> {
+) -> Result<i64, StoreStepError> {
     let project_id = planned.target.project_id;
     let key = (project_id, planned.folder.clone());
     if let Some(id) = folder_ids.get(&key) {
         return Ok(*id);
     }
+    let tree = folders::tree(pool).await?;
+    let root = match root_of(pool, &tree, project_id).await? {
+        Some(root) => root,
+        None => {
+            let name = projects::get(pool, project_id).await?.name;
+            let input = FolderInput {
+                parent_id: None,
+                name,
+                sort_order: 0,
+            };
+            folders::create(pool, &input).await?.id
+        }
+    };
     // New folders go after the ones the admin already ordered.
-    let sort_order = folders::list(pool, project_id)
-        .await?
-        .iter()
+    let sort_order = tree
+        .children(root)
         .map(|f| f.sort_order + 1)
         .max()
         .unwrap_or(0);
-    let folder = folders::create(pool, project_id, &planned.folder, sort_order).await?;
+    let input = FolderInput {
+        parent_id: Some(root),
+        name: planned.folder.clone(),
+        sort_order,
+    };
+    let folder = folders::create(pool, &input).await?;
     folder_ids.insert(key, folder.id);
     Ok(folder.id)
 }

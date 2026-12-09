@@ -4,7 +4,8 @@ use std::error::Error;
 use std::io;
 use std::process::Output;
 
-use bi_store::models::Project;
+use bi_store::models::{Folder, Project};
+use bi_store::repos::folders;
 use bi_store::repos::projects::{self, ConnectionInput, ProjectInput};
 use sqlx::SqlitePool;
 
@@ -36,4 +37,17 @@ pub fn stdout(output: io::Result<Output>) -> TestResult<String> {
         return Err(String::from_utf8_lossy(&output.stderr).into());
     }
     Ok(String::from_utf8(output.stdout)?)
+}
+
+/// The folders the import made for database `project_id`: those in the
+/// project named after it.
+// Each test file compiles this module, and not every one reads folders.
+#[allow(dead_code)]
+pub async fn folders_of(pool: &SqlitePool, project_id: i64) -> TestResult<Vec<Folder>> {
+    let name = projects::get(pool, project_id).await?.name;
+    let tree = folders::tree(pool).await?;
+    let project = tree.roots().find(|root| root.name == name);
+    Ok(project
+        .map(|root| tree.children(root.id).cloned().collect())
+        .unwrap_or_default())
 }

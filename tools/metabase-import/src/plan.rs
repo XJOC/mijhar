@@ -45,8 +45,7 @@ pub(crate) struct PlannedDashboard {
     pub(crate) target: Target,
     pub(crate) folder: String,
     pub(crate) input: DashboardInput,
-    /// The cards of a dashboard without tabs, each carrying its project
-    /// when that is not the dashboard's.
+    /// The cards of a dashboard without tabs.
     pub(crate) widgets: Vec<WidgetInput>,
     /// The tabs of a dashboard with tabs, each with its cards. Empty when
     /// `widgets` holds them.
@@ -249,7 +248,7 @@ fn build(
     moved: &[(&DashCard, NativeCard<'_>)],
 ) -> PlannedDashboard {
     let filters = dashboard_filters::filters(dashboard, moved);
-    let cards = cards::build(dashboard, moved, target.project_id);
+    let cards = cards::build(dashboard, moved);
     PlannedDashboard {
         metabase_id: dashboard.id,
         target,

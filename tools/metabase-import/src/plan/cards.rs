@@ -23,11 +23,7 @@ pub(super) struct Cards {
     pub(super) headings_as_text: usize,
 }
 
-pub(super) fn build(
-    dashboard: &Dashboard,
-    moved: &[(&DashCard, NativeCard<'_>)],
-    dashboard_project: i64,
-) -> Cards {
+pub(super) fn build(dashboard: &Dashboard, moved: &[(&DashCard, NativeCard<'_>)]) -> Cards {
     let mut out = Cards::default();
     let mut placed = Vec::new();
     for (dashcard, native) in moved {
@@ -41,7 +37,7 @@ pub(super) fn build(
         }
         out.ignored
             .extend(chart.ignored.iter().map(|kind| (card.name.clone(), *kind)));
-        let input = convert::widget(dashcard, native, dashboard_project, chart);
+        let input = convert::widget(dashcard, native, chart);
         placed.push(place(dashcard, input));
     }
     for dashcard in dashboard.dashcards.iter().filter(|c| c.card_id.is_none()) {
