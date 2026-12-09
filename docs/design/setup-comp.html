@@ -113,6 +113,7 @@ form { display: flex; flex-direction: column; gap: 16px; margin: 0; }
 .nav[aria-current] .ic { color: var(--accent-text); }
 .side-foot { margin-top: auto; padding-inline: 10px; font-size: calc(13px * var(--fs)); color: var(--muted); }
 .main { min-width: 0; }
+.page-foot { display: none; padding: 0 14px 120px; }
 .head { padding: 16px 24px 14px; border-bottom: 1px solid var(--seam); }
 .head h1 { font-size: calc(22px * var(--fs)); font-weight: 600; line-height: 1.35; }
 .head .desc { margin-top: 2px; font-size: calc(14px * var(--fs)); color: var(--muted); }
@@ -155,16 +156,16 @@ html[dir="ltr"] .users .em { text-align: start; }
   html[dir="ltr"] .side { transform: translateX(-100%); }
   .drawer .side { transform: none; visibility: visible; }
   .head { padding: 14px; }
-  .body { padding: 8px 14px 140px; }
+  .body { padding: 8px 14px 24px; }
+  .page-foot { display: block; }
   table.users, .users tbody, .users tr, .users td { display: block; }
   .users thead { display: none; }
   .users tr { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; padding: 14px 0; border-bottom: 1px solid var(--seam); }
   .users td { padding: 0; border: 0; }
   .users td.c-em, .users td.c-act { grid-column: 1 / -1; }
-  .users .em { text-align: start; }
   .users td[data-l]::before { content: attr(data-l); display: block; font-size: calc(12px * var(--fs)); color: var(--muted); }
   .scrim { place-items: end stretch; padding: 0; }
-  .dlg { width: 100%; border-end-start-radius: 0; border-end-end-radius: 0; border-start-start-radius: 12px; border-start-end-radius: 12px; padding: 18px 16px 22px; max-height: 92dvh; animation: sheet .24s var(--ease); }
+  .dlg { width: 100%; border-end-start-radius: 0; border-end-end-radius: 0; border-start-start-radius: 10px; border-start-end-radius: 10px; padding: 18px 16px 22px; max-height: 92dvh; animation: sheet .24s var(--ease); }
   @keyframes sheet { from { transform: translateY(40px); opacity: 0; } }
   .dlg .acts-row { flex-direction: column-reverse; }
   .dlg .acts-row .btn { width: 100%; height: 44px; }
@@ -178,6 +179,7 @@ html[dir="ltr"] .users .em { text-align: start; }
 <div class="review" id="review">
   <label>الواجهة <select id="rSurface"><option value="setup">الإعداد الأول</option><option value="login">الدخول</option><option value="users">المستخدمون</option></select></label>
   <label>الحالة <select id="rState"></select></label>
+  <label>OIDC <select id="rOidc"><option value="0">بلا</option><option value="1">مضبوط</option></select></label>
   <label>الوضع <select id="rTheme"><option value="dark">داكن</option><option value="light">فاتح</option></select></label>
   <label>اللغة <select id="rLang"><option value="ar">العربية</option><option value="en">English</option></select></label>
   <span>بيانات تجريبية</span>
@@ -189,7 +191,7 @@ const params = new URLSearchParams(location.search);
 const STR = {
   ar: {
     name: 'مِجهَر', credit: 'بواسطة مجهر', menu: 'القائمة', account: 'الحساب',
-    show: 'إظهار كلمة المرور', hide: 'إخفاء كلمة المرور', retry: 'إعادة المحاولة',
+    show: 'إظهار كلمة المرور', retry: 'إعادة المحاولة',
     email: 'البريد', pass: 'كلمة المرور', fullname: 'الاسم',
     pwCount: (n) => `${n}/128`, pwRule: '10 أحرف على الأقل، و128 على الأكثر.', pwOk: 'الطول مناسب.',
     setupTitle: 'إعداد مِجهَر', setupSub: 'هذا الحساب سيكون مدير مِجهَر، ويضيف بعده بقية المستخدمين.',
@@ -203,7 +205,7 @@ const STR = {
     loginTitle: 'تسجيل الدخول', loginSub: 'ادخل ببريدك وكلمة مرورك.', loginBtn: 'الدخول', loginBusy: 'جارٍ الدخول', loginDone: 'دخلت. جارٍ فتح الصفحة الرئيسية.',
     or: 'أو', oidc: 'الدخول بحساب المؤسسة',
     wrong: 'البريد أو كلمة المرور غير صحيحة.', wrongHint: 'راجعهما وأعد المحاولة. إن نسيت كلمة المرور، اطلب من المدير تعيين كلمة جديدة.',
-    locked: 'محاولات كثيرة. جرّب بعد', minutes: 'دقيقة', lockedHint: 'يُقفل الدخول لهذا البريد مؤقتاً، حتى لو كتبت الكلمة الصحيحة.',
+    locked: 'محاولات كثيرة. جرّب بعد', minutes: (n) => (n === 1 ? 'دقيقة' : n === 2 ? 'دقيقتان' : n <= 10 ? `${n} دقائق` : `${n} دقيقة`), lockedHint: 'يُقفل الدخول لهذا البريد مؤقتاً، حتى لو كتبت الكلمة الصحيحة.',
     busy: 'الخادم مشغول بطلبات دخول أخرى.', busyHint: 'انتظر لحظات ثم أعد المحاولة.', busyBtn: 'أعد المحاولة',
     oidcErr: 'لا يوجد حساب نشط بهذا البريد، اطلب من المسؤول إضافتك',
     loadErr: 'تعذّر الاتصال بالخادم.', loadErrHint: 'تحقق من الاتصال ثم أعد المحاولة.',
@@ -223,7 +225,7 @@ const STR = {
   },
   en: {
     name: 'Mijhar', credit: 'Powered by Mijhar', menu: 'Menu', account: 'Account',
-    show: 'Show password', hide: 'Hide password', retry: 'Retry',
+    show: 'Show password', retry: 'Retry',
     email: 'Email', pass: 'Password', fullname: 'Name',
     pwCount: (n) => `${n}/128`, pwRule: 'At least 10 characters, at most 128.', pwOk: 'Length is fine.',
     setupTitle: 'Set up Mijhar', setupSub: 'This account becomes the Mijhar admin and adds everyone else afterwards.',
@@ -237,7 +239,7 @@ const STR = {
     loginTitle: 'Sign in', loginSub: 'Enter your email and password.', loginBtn: 'Sign in', loginBusy: 'Signing in', loginDone: 'Signed in. Opening the home page.',
     or: 'or', oidc: 'Sign in with your organization account',
     wrong: 'The email or password is wrong.', wrongHint: 'Check both and try again. If you forgot the password, ask an admin to set a new one.',
-    locked: 'Too many attempts. Try again in', minutes: 'minutes', lockedHint: 'Sign-in is locked for this email for a while, even with the right password.',
+    locked: 'Too many attempts. Try again in', minutes: (n) => (n === 1 ? '1 minute' : `${n} minutes`), lockedHint: 'Sign-in is locked for this email for a while, even with the right password.',
     busy: 'The server is busy with other sign-ins.', busyHint: 'Wait a moment, then try again.', busyBtn: 'Try again',
     oidcErr: 'There is no active account for this email. Ask an admin to add you.',
     loadErr: 'Could not reach the server.', loadErrHint: 'Check the connection, then retry.',
@@ -258,7 +260,7 @@ const STR = {
 };
 const STATES = {
   setup: ['ready', 'loading', 'loaderror', 'short', 'busy', 'saving', 'success', 'done'],
-  login: ['login', 'wide', 'oidc', 'loading', 'loaderror', 'wrong', 'locked', 'busy', 'saving', 'success', 'oidcerr'],
+  login: ['login', 'wide', 'loading', 'loaderror', 'wrong', 'locked', 'busy', 'saving', 'success', 'oidcerr'],
   users: ['list', 'dlg', 'dlggen', 'dlgshort', 'dlgbusy', 'dlgfail', 'dlgsaving', 'dlgself', 'rowdone', 'uloading', 'uerror'],
 };
 const ui = { surface: 'setup', state: 'ready', lang: 'ar', pw: '', email: '', name: '', show: false, left: 720, timer: null, dlgUser: 1, gen: false, drawer: false };
@@ -275,14 +277,15 @@ const I = {
   lock: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
 };
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const minutesText = (n) => T().minutes(n);
 const mmss = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 
-function pwField(id, { autocomplete, invalid, disabled, describedby, extraHead = '' }) {
+function pwField(id, { autocomplete, invalid, disabled, describedby, extraHead = '', tail = '' }) {
   const t = T();
   const type = ui.show ? 'text' : 'password';
   return `<div class="fld"><div class="fld-h"><label class="lbl" for="${id}">${t.pass}</label>${extraHead}</div>
-  <div class="wrap"><input class="input pw" id="${id}" type="${type}" name="password" autocomplete="${autocomplete}" value="${esc(ui.pw)}" ${invalid ? 'aria-invalid="true"' : ''} ${disabled ? 'disabled' : ''} aria-describedby="${describedby}" autocapitalize="none" spellcheck="false">
-  <button type="button" class="eye" id="eye" aria-label="${ui.show ? t.hide : t.show}" aria-pressed="${ui.show}">${ui.show ? I.eyeOff : I.eye}</button></div></div>`;
+  <div class="wrap"><input class="input pw ${ui.show ? 'revealed' : ''}" id="${id}" type="${type}" name="password" autocomplete="${autocomplete}" value="${esc(ui.pw)}" ${invalid ? 'aria-invalid="true"' : ''} ${disabled ? 'disabled' : ''} aria-describedby="${describedby}" autocapitalize="none" spellcheck="false">
+  <button type="button" class="eye" id="eye" aria-label="${t.show}" aria-pressed="${ui.show}">${ui.show ? I.eyeOff : I.eye}</button></div>${tail}</div>`;
 }
 function emailField(id, { invalid, disabled, err }) {
   const t = T();
@@ -302,27 +305,28 @@ function cardLoadError() {
 }
 
 /* ---------- setup ---------- */
+function setupPwHint() {
+  const t = T(), s = ui.state;
+  const n = [...ui.pw].length;
+  const short = s === 'short' || (ui.touched && n > 0 && n < 10 && !ui.typing);
+  const pwErr = n > 128 ? t.longErr : short ? t.shortErr : '';
+  const ruleOk = n >= 10 && n <= 128;
+  return pwErr ? `<p class="line bad" id="pwd" role="alert">${I.alert}<span>${pwErr} <span class="mono ltr">${t.pwCount(n)}</span></span></p>` : `<p class="hint ${ruleOk ? 'ok' : ''}" id="pwd">${ruleOk ? t.pwOk : t.pwRule} <span class="mono ltr">${t.pwCount(n)}</span></p>`;
+}
 function setupView() {
   const t = T(), s = ui.state;
   if (s === 'loading') return cardSkeleton();
   if (s === 'loaderror') return cardLoadError();
   if (s === 'done') return shell(`<div class="card">${lockup()}<div><h1>${t.already}</h1><p class="sub">${t.alreadySub}</p></div><a class="btn primary block" href="#" data-act="toLogin">${t.toLogin}</a></div>`);
   if (s === 'success') return shell(`<div class="card" role="status">${lockup()}<span class="done-ic">${I.check}</span><div><h1>${t.doneTitle}</h1><p class="sub">${t.doneSub}</p></div><div class="next-steps">${t.nextA}</div></div>`);
-  const n = [...ui.pw].length;
-  const short = s === 'short' || (ui.touched && n > 0 && n < 10 && !ui.typing);
-  const long = n > 128;
   const saving = s === 'saving', busy = s === 'busy';
-  const pwErr = long ? t.longErr : short ? t.shortErr : '';
-  const ruleOk = n >= 10 && n <= 128;
-  const desc = pwErr ? `<p class="line bad" id="pwd" role="alert">${I.alert}<span>${pwErr} <span class="mono ltr">${t.pwCount(n)}</span></span></p>` : `<p class="hint ${ruleOk ? 'ok' : ''}" id="pwd">${ruleOk ? t.pwOk : t.pwRule} <span class="mono ltr">${t.pwCount(n)}</span></p>`;
+  const desc = setupPwHint();
   const alertBox = busy ? `<div class="alert" role="alert">${I.alert}<div><b>${t.busy}</b><br>${t.busyHint}</div></div>` : '';
   return shell(`<div class="card">${lockup()}<div><h1>${t.setupTitle}</h1><p class="sub">${t.setupSub}</p></div>
   <form id="f" novalidate>
     <div class="fld"><label class="lbl" for="name">${t.fullname}</label><input class="input" id="name" name="name" autocomplete="name" value="${esc(ui.name)}" ${ui.nameBad ? 'aria-invalid="true"' : ''} ${saving ? 'disabled' : ''} aria-describedby="nameh">${ui.nameBad ? `<p class="line bad" id="nameh" role="alert">${I.alert}${t.nameErr}</p>` : `<p class="hint" id="nameh">${t.setupNameHint}</p>`}</div>
     ${emailField('email', { disabled: saving, invalid: ui.emailBad, err: ui.emailBad ? t.emailErr : '' })}
-    ${pwField('pw', { autocomplete: 'new-password', invalid: !!pwErr, disabled: saving, describedby: 'pwd' })}
-    ${desc}
-    <p class="hint">${t.pwHelp}</p>
+    ${pwField('pw', { autocomplete: 'new-password', invalid: /line bad/.test(desc), disabled: saving, describedby: 'pwd', tail: desc + `<p class="hint">${t.pwHelp}</p>` })}
     ${alertBox}
     <button class="btn primary block" type="submit" ${saving ? 'aria-disabled="true" aria-busy="true"' : ''}>${saving ? t.setupBusyBtn + '…' : busy ? t.busyBtn : t.setupBtn}</button>
   </form></div>`);
@@ -334,11 +338,11 @@ function loginView() {
   if (s === 'loading') return cardSkeleton();
   if (s === 'loaderror') return cardLoadError();
   if (s === 'success') return shell(`<div class="card" role="status">${lockup()}<span class="done-ic">${I.check}</span><div><h1>${t.loginDone}</h1></div></div>`);
-  const withOidc = s !== 'login' && s !== 'busy' ? true : ui.oidc;
+  const withOidc = ui.oidc;
   const locked = s === 'locked', saving = s === 'saving', wrong = s === 'wrong', busy = s === 'busy';
   let box = '';
   if (wrong) box = `<div class="alert" role="alert">${I.alert}<div><b>${t.wrong}</b><br>${t.wrongHint}</div></div>`;
-  if (locked) box = `<div class="alert warn" role="alert">${I.alert}<div><b>${t.locked} <span class="vh">${Math.ceil(ui.left / 60)} ${t.minutes}</span><span class="clock" id="clock" aria-hidden="true">${mmss(ui.left)}</span></b><br>${t.lockedHint}</div></div>`;
+  if (locked) box = `<div class="alert warn" role="alert">${I.alert}<div><b>${t.locked} <span class="vh">${minutesText(Math.ceil(ui.left / 60))}</span><span class="clock" id="clock" aria-hidden="true">${mmss(ui.left)}</span></b><br>${t.lockedHint}</div></div>`;
   if (busy) box = `<div class="alert" role="alert">${I.alert}<div><b>${t.busy}</b><br>${t.busyHint}</div></div>`;
   if (s === 'oidcerr') box = `<div class="alert" role="alert">${I.alert}<div>${t.oidcErr}</div></div>`;
   const off = saving, btnOff = saving || locked;
@@ -385,15 +389,15 @@ function dialog() {
   const box = s === 'dlgbusy' ? `<div class="alert" role="alert">${I.alert}<div>${t.dlgBusy}</div></div>` : s === 'dlgfail' ? `<div class="alert" role="alert">${I.alert}<div>${t.dlgFail}</div></div>` : '';
   const gen = `<button type="button" class="btn quiet" data-act="gen">${t.gen}</button>`;
   const hint = err ? `<p class="line bad" id="dpw" role="alert">${I.alert}${err}</p>` : `<p class="hint" id="dpw">${ui.gen ? t.genHint : t.pwRule} <span class="mono ltr">${t.pwCount(n)}</span></p>`;
-  return `<div class="scrim" id="scrim"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dt">
+  return `<div class="scrim" id="scrim"><form class="dlg" id="dlgform" role="dialog" aria-modal="true" aria-labelledby="dt" novalidate>
     <div><h2 id="dt">${t.dlgTitle}</h2><p class="who">${u[1]} <span class="mono ltr">${u[0]}</span></p></div>
     <div class="fld"><div class="fld-h"><label class="lbl" for="dpwi">${t.dlgNew}</label>${gen}</div>
-      <div class="wrap"><input class="input pw ${ui.gen ? 'revealed' : ''}" id="dpwi" type="${ui.show || ui.gen ? 'text' : 'password'}" autocomplete="new-password" value="${esc(ui.pw)}" ${err ? 'aria-invalid="true"' : ''} ${saving ? 'disabled' : ''} aria-describedby="dpw" autocapitalize="none" spellcheck="false">
-      <button type="button" class="eye" id="eye" aria-label="${ui.show ? t.hide : t.show}" aria-pressed="${ui.show}">${ui.show ? I.eyeOff : I.eye}</button></div>${hint}</div>
+      <div class="wrap"><input class="input pw ${ui.gen || ui.show ? 'revealed' : ''}" id="dpwi" type="${ui.show || ui.gen ? 'text' : 'password'}" autocomplete="new-password" value="${esc(ui.pw)}" ${err ? 'aria-invalid="true"' : ''} ${saving ? 'disabled' : ''} aria-describedby="dpw" autocapitalize="none" spellcheck="false">
+      <button type="button" class="eye" id="eye" aria-label="${t.show}" aria-pressed="${ui.show}">${ui.show ? I.eyeOff : I.eye}</button></div>${hint}</div>
     <p class="line">${I.lock}${self ? t.sessSelf : t.sessOther}</p>
     ${box}
-    <div class="acts-row"><button class="btn primary" data-act="saveDlg" ${saving ? 'aria-disabled="true" aria-busy="true"' : ''}>${saving ? t.savingBtn + '…' : s === 'dlgbusy' || s === 'dlgfail' ? t.retry : t.saveBtn}</button><button class="btn" data-act="closeDlg">${t.cancel}</button></div>
-  </div></div>`;
+    <div class="acts-row"><button class="btn primary" type="submit" ${saving ? 'aria-disabled="true" aria-busy="true"' : ''}>${saving ? t.savingBtn + '…' : s === 'dlgbusy' || s === 'dlgfail' ? t.retry : t.saveBtn}</button><button class="btn" type="button" data-act="closeDlg">${t.cancel}</button></div>
+  </form></div>`;
 }
 function usersView() {
   const t = T(), s = ui.state;
@@ -405,7 +409,7 @@ function usersView() {
   const nav = (ic, label, cur) => `<a class="nav" href="#" ${cur ? 'aria-current="page"' : ''}>${ic}${label}</a>`;
   return `<div class="app ${ui.drawer ? 'drawer' : ''}"><header class="top"><button class="ib" id="menuBtn" aria-label="${t.menu}">${I.menu}</button><span class="brand">${GLYPH}<span>${t.name}</span></span><span class="av" aria-label="${t.account}">${ui.lang === 'ar' ? 'ر' : 'R'}</span></header>
   <aside class="side"><div class="side-h">${ui.lang === 'ar' ? 'الإدارة' : 'Admin'}</div>${nav(I.users, t.uTitle, true)}${nav(I.db, ui.lang === 'ar' ? 'المشاريع' : 'Projects')}<div class="side-foot">${t.credit}</div></aside>
-  <main class="main"><div class="head"><h1>${t.uTitle}</h1><p class="desc">${t.uDesc}</p></div><div class="body">${content}</div></main></div>${dlg}`;
+  <main class="main"><div class="head"><h1>${t.uTitle}</h1><p class="desc">${t.uDesc}</p></div><div class="body">${content}</div><p class="credit page-foot">${t.credit}</p></main></div>${dlg}`;
 }
 
 /* ---------- render and events ---------- */
@@ -427,8 +431,7 @@ function render() {
 function setState(surface, state) {
   clearInterval(ui.timer);
   ui.surface = surface; ui.state = state; ui.touched = false; ui.typing = false; ui.nameBad = false; ui.emailBad = false; ui.gen = false; ui.show = false;
-  ui.oidc = state === 'oidc' || state === 'wrong' || state === 'locked' || state === 'oidcerr' || state === 'busy' && surface === 'login' && false;
-  ui.pw = ''; ui.email = ''; ui.name = '';
+    ui.pw = ''; ui.email = ''; ui.name = '';
   ui.dlgUser = 1; ui.left = 12 * 60 + 40;
   if (surface === 'setup') {
     if (state === 'short') { ui.pw = 'kitab2026'; ui.name = 'رهف'; ui.email = 'rahaf@example.com'; if (ui.lang === 'en') ui.name = 'Rahaf'; }
@@ -436,10 +439,9 @@ function setState(surface, state) {
   }
   if (surface === 'login') {
     if (['wrong', 'locked', 'busy', 'saving'].includes(state)) { ui.email = 'sami@example.com'; }
-    if (state === 'locked') ui.timer = setInterval(() => { ui.left = Math.max(0, ui.left - 1); const c = $('clock'); if (c) c.textContent = mmss(ui.left); if (ui.left === 0) { clearInterval(ui.timer); const em = ui.email; ui.state = 'login'; ui.oidc = true; ui.email = em; render(); } }, 1000);
+    if (state === 'locked') ui.timer = setInterval(() => { ui.left = Math.max(0, ui.left - 1); const c = $('clock'); if (c) c.textContent = mmss(ui.left); if (ui.left === 0) { clearInterval(ui.timer); ui.state = 'login'; render(); } }, 1000);
     if (state === 'saving') ui.pw = 'x'.repeat(14);
     if (state === 'busy') ui.pw = 'x'.repeat(14);
-    if (state === 'oidc') ui.oidc = true;
   }
   if (surface === 'users') {
     if (state === 'dlggen') { ui.gen = true; ui.pw = 'tamar-q7-nasim-4kdr'; }
@@ -447,7 +449,6 @@ function setState(surface, state) {
     if (['dlgbusy', 'dlgfail', 'dlgsaving'].includes(state)) ui.pw = 'Barid-9-sahab-22';
     if (state === 'dlgself') ui.dlgUser = 0;
   }
-  if (surface === 'login' && (state === 'busy')) ui.oidc = false;
   render();
 }
 document.addEventListener('input', (e) => {
@@ -455,7 +456,12 @@ document.addEventListener('input', (e) => {
   else if (e.target.id === 'email') ui.email = e.target.value;
   else if (e.target.id === 'name') ui.name = e.target.value;
 });
-document.addEventListener('focusout', (e) => { if (e.target.id === 'pw') { ui.typing = false; if (ui.surface === 'setup') { const k = $('root').querySelector('#pw'); if (!e.relatedTarget || e.relatedTarget.id !== 'eye') { ui.touched = true; render(); } } } });
+document.addEventListener('focusout', (e) => {
+  if (e.target.id !== 'pw' || ui.surface !== 'setup') return;
+  ui.typing = false; ui.touched = true;
+  // Only the hint node changes: a re-render here would drop the focus the user just moved to.
+  const h = $('pwd'); if (h) { h.outerHTML = setupPwHint(); const inp = $('pw'); if (inp) inp.setAttribute('aria-invalid', /line bad/.test(setupPwHint()) ? 'true' : 'false'); }
+});
 document.addEventListener('submit', (e) => {
   e.preventDefault();
   if (ui.surface === 'setup') {
@@ -464,10 +470,16 @@ document.addEventListener('submit', (e) => {
     if (ui.nameBad || ui.emailBad) { ui.touched = true; render(); $(ui.nameBad ? 'name' : 'email').focus(); return; }
     if (n < 10) { ui.touched = true; ui.state = 'short'; render(); return; }
     if (n > 128) { ui.touched = true; render(); return; }
+    if (ui.state === 'saving') return;
     ui.state = 'saving'; render(); setTimeout(() => { ui.state = 'success'; render(); }, 900);
+  } else if (ui.surface === 'users') {
+    if (ui.state === 'dlgsaving') return;
+    if ([...ui.pw].length < 10) { ui.state = 'dlgshort'; render(); return; }
+    ui.state = 'dlgsaving'; render();
+    setTimeout(() => { closeDlg('rowdone'); }, 800);
   } else if (ui.surface === 'login') {
     if (ui.state === 'locked' || ui.state === 'saving') return;
-    ui.state = 'saving'; render(); setTimeout(() => { ui.oidc = true; ui.state = 'wrong'; ui.pw = ''; render(); $('pw').focus(); }, 800);
+    ui.state = 'saving'; render(); setTimeout(() => { ui.state = 'wrong'; ui.pw = ''; render(); $('pw').focus(); }, 800);
   }
 });
 document.addEventListener('click', (e) => {
@@ -475,20 +487,36 @@ document.addEventListener('click', (e) => {
   if (b.id === 'eye') { ui.show = !ui.show; render(); }
   else if (b.id === 'menuBtn') { ui.drawer = !ui.drawer; render(); }
   else if (b.dataset.act === 'retryLoad') { const st = ui.state; ui.state = 'loading'; render(); setTimeout(() => { ui.state = ui.surface === 'users' ? 'list' : ui.surface === 'login' ? 'login' : 'ready'; render(); }, 700); }
-  else if (b.dataset.act === 'openPw') { ui.dlgUser = +b.dataset.i; ui.pw = ''; ui.gen = false; ui.show = false; ui.state = ui.dlgUser === 0 ? 'dlgself' : 'dlg'; render(); }
-  else if (b.dataset.act === 'closeDlg') { ui.state = 'list'; ui.pw = ''; render(); }
+  else if (b.dataset.act === 'openPw') { ui.dlgUser = +b.dataset.i; ui.opener = ui.dlgUser; ui.pw = ''; ui.gen = false; ui.show = false; ui.state = ui.dlgUser === 0 ? 'dlgself' : 'dlg'; render(); }
+  else if (b.dataset.act === 'closeDlg') closeDlg('list');
   else if (b.dataset.act === 'gen') { const a = new Uint32Array(20); crypto.getRandomValues(a); const cs = 'abcdefghjkmnpqrstuvwxyz23456789'; ui.pw = [...a].map((x) => cs[x % cs.length]).join('').replace(/(.{5})(?=.)/g, '$1-'); ui.gen = true; if (ui.state === 'dlgshort') ui.state = 'dlg'; render(); }
-  else if (b.dataset.act === 'saveDlg') { if ([...ui.pw].length < 10) { ui.state = 'dlgshort'; render(); return; } ui.state = 'dlgsaving'; render(); setTimeout(() => { ui.state = 'rowdone'; ui.pw = ''; render(); }, 800); }
   else if (b.dataset.act === 'oidc' || b.dataset.act === 'toLogin') e.preventDefault();
 });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('scrim')) { ui.state = 'list'; ui.pw = ''; render(); } if (e.key === 'Escape' && ui.drawer) { ui.drawer = false; render(); } });
+// Closing returns focus to the row button that opened the dialog.
+function closeDlg(next) {
+  ui.state = next; ui.pw = '';
+  render();
+  const b = document.querySelector(`[data-act="openPw"][data-i="${ui.opener}"]`);
+  if (b) b.focus();
+}
+document.addEventListener('keydown', (e) => {
+  const d = $('dlgform');
+  if (d && e.key === 'Tab') {
+    const els = [...d.querySelectorAll('button:not([aria-disabled="true"]), input:not(:disabled)')];
+    const first = els[0], last = els[els.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  }
+  if (e.key === 'Escape' && $('scrim')) closeDlg('list'); if (e.key === 'Escape' && ui.drawer) { ui.drawer = false; render(); } });
 $('rSurface').addEventListener('change', (e) => setState(e.target.value, STATES[e.target.value][0]));
 $('rState').addEventListener('change', (e) => setState(ui.surface, e.target.value));
+$('rOidc').addEventListener('change', (e) => { ui.oidc = e.target.value === '1'; render(); });
 $('rTheme').addEventListener('change', (e) => { document.documentElement.dataset.theme = e.target.value; });
 $('rLang').addEventListener('change', (e) => { ui.lang = e.target.value; setState(ui.surface, ui.state); });
 
 if (params.has('clean')) document.body.classList.add('clean');
 if (params.get('theme')) { document.documentElement.dataset.theme = params.get('theme'); $('rTheme').value = params.get('theme'); }
+if (params.get('oidc') === '1') { ui.oidc = true; $('rOidc').value = '1'; }
 if (params.get('lang') === 'en') { ui.lang = 'en'; $('rLang').value = 'en'; }
 const s0 = STATES[params.get('surface')] ? params.get('surface') : 'setup';
 $('rSurface').value = s0;
