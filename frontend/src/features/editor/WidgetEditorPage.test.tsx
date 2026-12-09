@@ -40,6 +40,7 @@ function project(id: number, name: string, isActive: boolean): Project {
     slug: name.toLowerCase(),
     kind: 'mysql',
     env_url_key: `${name.toUpperCase()}_DB_URL`,
+    connection: null,
     db_name: name.toLowerCase(),
     max_connections: 3,
     max_rows: 5000,

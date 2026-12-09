@@ -124,13 +124,33 @@ export interface UserUpdate {
 /** Matches the `projects.kind` CHECK; the server accepts only "mysql" for now. */
 export type SourceKind = 'mysql' | 'postgres' | 'sqlite';
 
-/** The body of POST /admin/projects and PUT /admin/projects/:id: a project without its id. */
+/** What the screen saved for a project that connects from its own fields; the password is never returned. */
+export interface ProjectConnection {
+  host: string;
+  port: number;
+  user: string;
+  has_password: boolean;
+}
+
+/** The same fields in a request. `password: null` leaves the saved password as it is. */
+export interface ProjectConnectionInput {
+  host: string;
+  port: number;
+  user: string;
+  password: string | null;
+}
+
+/**
+ * The body of POST /admin/projects and PUT /admin/projects/:id: a project without its id.
+ * Exactly one of `env_url_key` and `connection` is set (PROJECT_PLAN.md, 2.22).
+ */
 export interface ProjectFields {
   name: string;
   slug: string;
   kind: SourceKind;
   /** The name of the environment variable that holds the connection URL, never the URL itself. */
-  env_url_key: string;
+  env_url_key: string | null;
+  connection: ProjectConnectionInput | null;
   db_name: string;
   max_connections: number;
   max_rows: number;
@@ -140,8 +160,9 @@ export interface ProjectFields {
 }
 
 /** GET /admin/projects, ordered by name. */
-export interface Project extends ProjectFields {
+export interface Project extends Omit<ProjectFields, 'connection'> {
   id: number;
+  connection: ProjectConnection | null;
 }
 
 /** GET /admin/folders?project_id=, ordered by sort_order. */
