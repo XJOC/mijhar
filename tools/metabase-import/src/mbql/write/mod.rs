@@ -194,7 +194,7 @@ mod tests {
 
     #[test]
     fn two_joins_a_grouping_and_a_condition_on_joined_columns() {
-        let expected = "SELECT `Customers`.`region` AS `region`, SUM(`Items`.`qty`) AS `sum`\n\
+        let expected = "SELECT `Customers`.`region` AS `Customers__region`, SUM(`Items`.`qty`) AS `sum`\n\
             FROM `orders`\n\
             LEFT JOIN `customers` AS `Customers` ON `orders`.`customer_id` = `Customers`.`id`\n\
             INNER JOIN `order items` AS `Items` ON `Items`.`order_id` = `orders`.`id`\n\
@@ -217,10 +217,31 @@ mod tests {
             json!({"source-table": 10, "joins": [j], "fields": [fld(1), joined(21, "Customers")]})
         };
         assert!(matches!(run(vec![listed("all")]), Err(Refusal::Cannot(_))));
-        let expected = "SELECT `orders`.`id` AS `id`, `Customers`.`name` AS `name`\n\
+        let expected = "SELECT `orders`.`id` AS `id`, `Customers`.`name` AS `Customers__name`\n\
             FROM `orders`\n\
             LEFT JOIN `customers` AS `Customers` ON `orders`.`customer_id` = `Customers`.`id`";
         assert_eq!(sql(listed("none")), expected);
+    }
+
+    #[test]
+    fn a_question_built_on_another_finds_a_joined_column_by_the_joins_name() {
+        let mut j = join(
+            "Customers",
+            11,
+            fld(8),
+            joined(20, "Customers"),
+            "left-join",
+        );
+        j["fields"] = json!("none");
+        let source = card(
+            2000,
+            vec![json!({"source-table": 10, "joins": [j],
+                        "fields": [fld(1), joined(21, "Customers")]})],
+        );
+        let outer = json!({"source-card": 2000,
+                           "fields": [["field", {"base-type": "type/Text"}, "Customers__name"]]});
+        let sql = run_with(vec![outer], vec![source]).unwrap().sql;
+        assert!(sql.contains("`Customers__name`"), "{sql}");
     }
 
     #[test]
@@ -264,7 +285,7 @@ mod tests {
         let stage = json!({"source-table": 10, "aggregation": [count()],
             "joins": [join("Orders", 10, fld(1), joined(1, "Orders"), "left-join")],
             "breakout": [joined(2, "Orders")]});
-        let expected = "SELECT `Orders`.`total` AS `total`, COUNT(*) AS `count`\n\
+        let expected = "SELECT `Orders`.`total` AS `Orders__total`, COUNT(*) AS `count`\n\
             FROM `orders` AS `orders (base)`\n\
             LEFT JOIN `orders` AS `Orders` ON `orders (base)`.`id` = `Orders`.`id`\n\
             GROUP BY `Orders`.`total`\nORDER BY `Orders`.`total`";

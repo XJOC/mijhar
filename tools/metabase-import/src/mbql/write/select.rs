@@ -80,11 +80,15 @@ pub(super) fn named(scope: &mut Scope<'_>, expr: &Expr) -> Result<Column, Refusa
         Expr::Expression(name) => name.clone(),
         Expr::Field(field) => match &field.target {
             FieldTarget::Name(name) => name.clone(),
-            FieldTarget::Id(id) => scope
-                .catalog
-                .field(*id)
-                .map(|info| info.name.clone())
-                .ok_or(Refusal::UnknownField(*id))?,
+            FieldTarget::Id(id) => {
+                let info = scope.catalog.field(*id).ok_or(Refusal::UnknownField(*id))?;
+                // Metabase names a column of an explicit join after the
+                // join, so a question built on this one finds it by that name.
+                match &field.join_alias {
+                    Some(alias) => format!("{alias}__{}", info.name),
+                    None => info.name.clone(),
+                }
+            }
         },
         _ => {
             return Err(Refusal::Cannot(
