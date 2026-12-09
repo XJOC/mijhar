@@ -101,6 +101,51 @@ pub(super) fn conditions() -> Vec<Case> {
         counted("starts-with", eq("starts-with", 6, &[json!("gift")]), 1),
         counted("ends-with", eq("ends-with", 6, &[json!("s")]), 1),
         counted(
+            "contains a percent sign",
+            eq("contains", 6, &[json!("%")]),
+            1,
+        ),
+        counted(
+            "contains an underscore",
+            eq("contains", 6, &[json!("_")]),
+            0,
+        ),
+        counted(
+            "contains the escape character",
+            eq("contains", 6, &[json!("!")]),
+            0,
+        ),
+        counted(
+            "contains a backslash",
+            eq("contains", 6, &[json!("a\\b")]),
+            1,
+        ),
+        counted(
+            "starts-with a text holding a percent sign",
+            eq("starts-with", 6, &[json!("gift 50%")]),
+            1,
+        ),
+        counted(
+            "ends-with a percent sign",
+            eq("ends-with", 6, &[json!("0%")]),
+            1,
+        ),
+        counted(
+            "does-not-contain a percent sign keeps NULL",
+            eq("does-not-contain", 6, &[json!("%")]),
+            6,
+        ),
+        counted(
+            "does-not-contain an underscore",
+            eq("does-not-contain", 6, &[json!("_")]),
+            7,
+        ),
+        counted(
+            "contains case-insensitive with a percent sign",
+            json!(["contains", {"case-sensitive": false}, fld(6), "GIFT 50%"]),
+            1,
+        ),
+        counted(
             "not between",
             json!(["not", {}, eq("between", 2, &[json!(5), json!(20.5)])]),
             3,
