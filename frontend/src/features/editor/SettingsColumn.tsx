@@ -110,9 +110,10 @@ function ProjectGroup({ value, projects, onChange }: { value: number; projects: 
 }
 
 /** The groups of the display side, which is the whole column of a SQL card. */
-function DisplayGroups({ form, onForm, isNew, result, filters, values, onValues, onRun, builder }: SettingsColumnProps) {
+function DisplayGroups({ form, onForm, isNew, projects, onProject, result, filters, values, onValues, onRun, builder }: SettingsColumnProps) {
   return (
     <>
+      <ProjectGroup value={form.project_id} projects={projects} onChange={onProject} />
       <SettingsGroup title="widgets.chart_type">
         <TypeTiles value={form.chart_type} onChange={(type) => onForm(withType(form, type, isNew))} />
         {builder.active && <SuggestionLine builder={builder} form={form} />}
@@ -160,7 +161,6 @@ export function SettingsColumn(props: SettingsColumnProps) {
       className="overflow-auto border-e border-seam bg-panel max-phone:order-3 max-phone:overflow-visible max-phone:border-y max-phone:border-e-0"
     >
       {builder.active && <BuilderSwitch side={side} onSide={setSide} />}
-      <ProjectGroup value={form.project_id} projects={props.projects} onChange={props.onProject} />
       {builder.active && side === 'question' ? (
         <QuestionSide builder={builder} filters={filters} projectId={form.project_id} />
       ) : (

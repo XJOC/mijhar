@@ -8,6 +8,11 @@ import { Word } from './Pill';
 import { isResultRef } from './refs';
 import { Id, RefName } from './ui';
 
+/** "Last 12 months" reads as "in last 12 months" after a joining word; Arabic has no case, so it is unchanged. */
+function lowerFirst(text: string): string {
+  return text.charAt(0).toLocaleLowerCase() + text.slice(1);
+}
+
 function FilterLabel({ name }: { name: string | null | undefined }) {
   const { filters } = useBuilderEnv();
   if (name === null || name === undefined) {
@@ -52,7 +57,7 @@ function ConditionRest({ condition }: { condition: BuilderCondition }) {
       return (
         <>
           <Word>{t('builder.in')}</Word>{' '}
-          {preset === null ? `${t('builder.last_n')} ${String(condition.count)} ${t(`builder.unit.${condition.unit}`)}` : t(`builder.preset.${preset}`)}
+          {preset === null ? `${t('builder.last_n')} ${String(condition.count)} ${t(`builder.unit.${condition.unit}`)}` : lowerFirst(t(`builder.preset.${preset}`))}
         </>
       );
     }

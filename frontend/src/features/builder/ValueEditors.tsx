@@ -79,6 +79,7 @@ export function ChipsField({ label, type, values, onChange }: ListProps) {
               dir="ltr"
               spellCheck={false}
               inputMode={INPUT_MODE[type]}
+              placeholder={t('builder.values_placeholder')}
               aria-invalid={problem !== null}
               className={MONO_INPUT}
             />

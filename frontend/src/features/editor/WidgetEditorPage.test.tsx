@@ -118,7 +118,9 @@ test('a saved card opens on its own project, and an inactive project is marked i
 });
 
 test("a new card starts on the dashboard's project", () => {
-  const html = render('/admin/dashboards/3/widgets/new');
+  // On a MySQL project the builder shows its question first, and the project select sits with the display groups.
+  const postgres = projects.map((item) => ({ ...item, kind: 'postgres' as const }));
+  const html = render('/admin/dashboards/3/widgets/new', dashboard, postgres);
   expect(projectOptions(html).filter(([, selected]) => selected)).toEqual([['Shop', true]]);
 });
 

@@ -19,7 +19,7 @@ export function Id({ children, className = '' }: { children: ReactNode; classNam
 
 /** The admin's name with the original beside it in mono, or the original alone. */
 export function NameView({ name, struck = false }: { name: DisplayName; struck?: boolean }) {
-  const strike = struck ? 'line-through decoration-1' : '';
+  const strike = struck ? 'text-down line-through decoration-1' : '';
   if (name.original === null) {
     return <Id className={strike}>{name.text}</Id>;
   }
@@ -30,9 +30,9 @@ export function NameView({ name, struck = false }: { name: DisplayName; struck?:
   );
 }
 
-export function TableName({ table }: { table: string }) {
+export function TableName({ table, struck = false }: { table: string; struck?: boolean }) {
   const { labels } = useBuilderEnv();
-  return <NameView name={displayName(tableLabel(labels, table), table)} />;
+  return <NameView name={displayName(tableLabel(labels, table), table)} struck={struck} />;
 }
 
 /**
@@ -51,7 +51,7 @@ export function TableColumnName({ table, name, struck = false, qualified = false
 export function RefName({ column, struck = false }: { column: ColumnRef; struck?: boolean }) {
   const { def } = useBuilderEnv();
   if (isComputedRef(column)) {
-    return <Id className={struck ? 'line-through decoration-1' : ''}>{column.computed}</Id>;
+    return <Id className={struck ? 'text-down line-through decoration-1' : ''}>{column.computed}</Id>;
   }
   if (column.table === def.table) {
     return <TableColumnName table={column.table} name={column.name} struck={struck} />;

@@ -1,7 +1,7 @@
 import { Icon } from '../../components/icons';
 import { t } from '../../i18n';
 import { formatNumber } from '../dashboards/charts/format';
-import { useBuilderEnv } from './BuilderContext';
+import { useBuilderEnv, useLink } from './BuilderContext';
 import { BuilderIcon } from './builderIcons';
 import { hasSummary } from './defOps';
 import { joinDirection } from './joinDirection';
@@ -21,8 +21,24 @@ interface StepProps {
   missing: Missing[];
 }
 
+/** Hover and focus light the lines of SQL a row wrote, and the lit line lights the row (the pill-to-SQL link). */
+function useRowLink(key: string, bad: boolean) {
+  const link = useLink();
+  const frame = bad ? 'border-down-line' : link.lit === key ? 'border-seam-strong bg-panel-2' : 'border-seam';
+  return {
+    frame,
+    handlers: {
+      onMouseEnter: () => link.setLit(key),
+      onMouseLeave: () => link.setLit(null),
+      onFocus: () => link.setLit(key),
+      onBlur: () => link.setLit(null),
+    },
+  };
+}
+
 function BaseTable({ openKey, onOpen, bad }: Pick<StepProps, 'openKey' | 'onOpen'> & { bad: boolean }) {
   const { def, schema } = useBuilderEnv();
+  const row = useRowLink('table', bad);
   const rows = schema.tables.find((table) => table.name === def.table)?.approx_rows ?? null;
   return (
     <button
@@ -30,10 +46,11 @@ function BaseTable({ openKey, onOpen, bad }: Pick<StepProps, 'openKey' | 'onOpen
       aria-haspopup="dialog"
       aria-expanded={openKey === 'table'}
       onClick={(event) => onOpen({ kind: 'table' }, event.currentTarget)}
-      className={`flex min-h-9 w-full items-center gap-2 rounded-sm border bg-bg px-2.5 text-start text-control transition-colors duration-150 ease-standard hover:border-seam-strong hover:bg-panel-2 aria-expanded:border-accent aria-expanded:shadow-[inset_0_0_0_1px_var(--color-accent)] max-phone:min-h-11 ${bad ? 'border-down-line' : 'border-seam'}`}
+      {...row.handlers}
+      className={`flex min-h-9 w-full items-center gap-2 rounded-sm border bg-bg px-2.5 text-start text-control transition-colors duration-150 ease-standard hover:border-seam-strong hover:bg-panel-2 aria-expanded:border-accent aria-expanded:shadow-[inset_0_0_0_1px_var(--color-accent)] max-phone:min-h-11 ${row.frame}`}
     >
       <Icon name="table" size={14} className="text-muted" />
-      <TableName table={def.table} />
+      <TableName table={def.table} struck={bad} />
       {bad ? (
         <span className="ms-auto text-label text-down">{t('builder.gone')}</span>
       ) : (
@@ -49,6 +66,7 @@ function BaseTable({ openKey, onOpen, bad }: Pick<StepProps, 'openKey' | 'onOpen
 function JoinRow({ index, openKey, onOpen, bad }: Pick<StepProps, 'openKey' | 'onOpen'> & { index: number; bad: boolean }) {
   const { def, schema } = useBuilderEnv();
   const join = def.joins[index];
+  const row = useRowLink(`join:${String(index)}`, bad);
   if (join === undefined) {
     return null;
   }
@@ -59,12 +77,13 @@ function JoinRow({ index, openKey, onOpen, bad }: Pick<StepProps, 'openKey' | 'o
       aria-haspopup="dialog"
       aria-expanded={openKey === `join:${String(index)}`}
       onClick={(event) => onOpen({ kind: 'join-edit', index }, event.currentTarget)}
-      className={`flex w-full flex-col items-start gap-0.5 rounded-sm border bg-bg px-2.5 py-1.75 text-start transition-colors duration-150 ease-standard hover:border-seam-strong hover:bg-panel-2 aria-expanded:border-accent aria-expanded:shadow-[inset_0_0_0_1px_var(--color-accent)] max-phone:min-h-11 ${bad ? 'border-down-line' : 'border-seam'}`}
+      {...row.handlers}
+      className={`flex w-full flex-col items-start gap-0.5 rounded-sm border bg-bg px-2.5 py-1.75 text-start transition-colors duration-150 ease-standard hover:border-seam-strong hover:bg-panel-2 aria-expanded:border-accent aria-expanded:shadow-[inset_0_0_0_1px_var(--color-accent)] max-phone:min-h-11 ${row.frame}`}
     >
       <span className="flex items-center gap-1.5 text-label">
         <Icon name="link" size={14} className="text-muted" />
-        <TableName table={join.table} />
-        <Word>{kind}</Word>
+        <TableName table={join.table} struck={bad} />
+        {bad ? <span className="text-down">{t('builder.gone')}</span> : <Word>{kind}</Word>}
       </span>
       <span className="text-label text-ink-2 text-pretty">
         <JoinSentence join={join} direction={joinDirection(join, schema)} />

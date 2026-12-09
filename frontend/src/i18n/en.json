@@ -908,6 +908,7 @@
   "builder.values_label": "Values, press Enter after each",
   "builder.values_loading": "Reading",
   "builder.values_none": "This column has no values.",
+  "builder.values_placeholder": "Type a value, then Enter",
   "builder.via": "via",
   "builder.view": "view",
   "builder.wait_large": "The tables in the question are large (over about a million rows), so the preview does not run by itself. Press Run when the question is ready.",
