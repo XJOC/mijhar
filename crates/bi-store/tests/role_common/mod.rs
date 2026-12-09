@@ -1,24 +1,22 @@
 //! Helpers the role tests share: a role's input, written briefly.
+// Each test binary compiles this module but uses only some of its helpers.
 #![allow(dead_code)]
 
-use bi_store::repos::roles::{RoleFolder, RoleInput, RoleProject};
+use bi_store::repos::roles::{RoleDatabase, RoleFolder, RoleGrants, RoleInput};
 
-pub fn role(name: &str, projects: Vec<RoleProject>, folders: Vec<RoleFolder>) -> RoleInput {
+pub fn role(name: &str, folders: Vec<RoleFolder>, databases: &[i64]) -> RoleInput {
     RoleInput {
         name: name.to_owned(),
-        projects,
-        folders,
+        grants: grants(folders, databases),
     }
 }
 
-/// A project row that shows the project and nothing more.
-pub fn on(project_id: i64) -> RoleProject {
-    RoleProject {
-        project_id,
-        all_folders: false,
-        can_browse_tables: false,
-        can_build: false,
-    }
+pub fn grants(folders: Vec<RoleFolder>, databases: &[i64]) -> RoleGrants {
+    let databases = databases
+        .iter()
+        .map(|&project_id| RoleDatabase { project_id })
+        .collect();
+    RoleGrants { folders, databases }
 }
 
 pub fn see(folder_id: i64) -> RoleFolder {

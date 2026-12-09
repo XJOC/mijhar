@@ -68,9 +68,10 @@ pub(crate) fn restricted(err: sqlx::Error) -> StoreError {
     StoreError::from(err)
 }
 
-/// Maps a failed write of a user's written role: the schema refuses one on an
-/// admin (`CHECK`) and one that does not exist (foreign key).
-pub(crate) fn invalid_role(err: sqlx::Error) -> StoreError {
+/// Maps a failed write of values that name other records: one that does not
+/// exist (foreign key), and a written role on an admin (`CHECK`), break a rule
+/// of the record being written.
+pub(crate) fn invalid_reference(err: sqlx::Error) -> StoreError {
     if let sqlx::Error::Database(db) = &err
         && matches!(
             db.kind(),

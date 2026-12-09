@@ -55,18 +55,6 @@ INSERT INTO project_permissions (user_id, project_id, all_folders, can_browse_ta
     (5, 1, 0, 0);
 INSERT INTO folder_permissions (user_id, folder_id) VALUES
     (2, 2), (3, 2), (3, 3), (4, 1);
--- The roles tables of `011_roles.sql`, when it has not run yet.
-CREATE TABLE IF NOT EXISTS roles (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    name TEXT NOT NULL UNIQUE COLLATE NOCASE,
-    created_at TEXT NOT NULL DEFAULT (datetime('now'))
-);
-CREATE TABLE IF NOT EXISTS role_folders (
-    role_id INTEGER NOT NULL REFERENCES roles(id) ON DELETE CASCADE,
-    folder_id INTEGER NOT NULL REFERENCES folders(id) ON DELETE CASCADE,
-    can_build INTEGER NOT NULL DEFAULT 0,
-    PRIMARY KEY (role_id, folder_id)
-);
 INSERT INTO roles (id, name) VALUES (1, 'Analyst');
 INSERT INTO role_folders (role_id, folder_id, can_build) VALUES (1, 2, 1);
 ";

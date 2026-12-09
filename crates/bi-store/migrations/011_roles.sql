@@ -4,21 +4,19 @@ CREATE TABLE roles (
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
-CREATE TABLE role_projects (
-    role_id INTEGER NOT NULL REFERENCES roles(id) ON DELETE CASCADE,
-    project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
-    all_folders INTEGER NOT NULL DEFAULT 0,
-    can_browse_tables INTEGER NOT NULL DEFAULT 0,
-    -- البناء في كل مجلدات المشروع، ومنها ما يُنشأ لاحقاً
-    can_build INTEGER NOT NULL DEFAULT 0 CHECK (can_build = 0 OR all_folders = 1),
-    PRIMARY KEY (role_id, project_id)
-);
-
+-- منح المجلدات: الرؤية، ومعها البناء بـcan_build. المنحة تشمل ما تحت المجلد (القسم 7 البند 17).
 CREATE TABLE role_folders (
     role_id INTEGER NOT NULL REFERENCES roles(id) ON DELETE CASCADE,
     folder_id INTEGER NOT NULL REFERENCES folders(id) ON DELETE CASCADE,
     can_build INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (role_id, folder_id)
+);
+
+-- منح القواعد: تصفح الجداول وحده، كما في project_permissions. لا صف = لا تصفح.
+CREATE TABLE role_projects (
+    role_id INTEGER NOT NULL REFERENCES roles(id) ON DELETE CASCADE,
+    project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    PRIMARY KEY (role_id, project_id)
 );
 
 ALTER TABLE users ADD COLUMN role_id INTEGER REFERENCES roles(id) ON DELETE RESTRICT

@@ -1,6 +1,6 @@
 use sqlx::SqlitePool;
 
-use crate::error::{StoreError, invalid_role};
+use crate::error::{StoreError, invalid_reference};
 use crate::models::{Role, User};
 
 /// Creates a user with no written role. The email is stored lowercased; the
@@ -31,7 +31,7 @@ pub async fn create_with_role(
         .bind(role_id)
         .fetch_one(pool)
         .await
-        .map_err(invalid_role)
+        .map_err(invalid_reference)
 }
 
 pub async fn get(pool: &SqlitePool, id: i64) -> Result<User, StoreError> {
@@ -114,7 +114,7 @@ pub async fn update(
     .bind(id)
     .fetch_optional(pool)
     .await
-    .map_err(invalid_role)?
+    .map_err(invalid_reference)?
     .ok_or(StoreError::NotFound)
 }
 

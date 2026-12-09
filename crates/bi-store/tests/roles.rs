@@ -5,41 +5,41 @@ mod role_common;
 
 use bi_store::StoreError;
 use bi_store::models::Role;
-use bi_store::repos::roles::{self, CustomRole, RoleInput, RoleProject};
-use bi_store::repos::{folders, sessions, users};
-use role_common::{build, on, role, see};
+use bi_store::repos::roles::{self, RoleFolder, RoleGrants, RoleInput, WrittenRole};
+use bi_store::repos::{folders, projects, sessions, users};
+use role_common::{build, grants, role, see};
 use sqlx::SqlitePool;
 use sqlx::types::chrono::{NaiveDate, NaiveTime};
 use tempfile::TempDir;
 
-/// Two projects with a folder each.
+/// Two databases, and two projects (root folders) with nothing to do with them.
 struct World {
     _dir: TempDir,
     pool: SqlitePool,
-    sales: i64,
-    hr: i64,
+    sales_db: i64,
+    hr_db: i64,
     s: i64,
     h: i64,
 }
 
 async fn world() -> common::TestResult<World> {
     let (dir, pool) = common::fresh_db().await?;
-    let sales = common::project(&pool, "sales").await?.id;
-    let hr = common::project(&pool, "hr").await?.id;
-    let s = common::folder(&pool, sales, "S").await?.id;
-    let h = common::folder(&pool, hr, "H").await?.id;
+    let sales_db = common::project(&pool, "sales").await?.id;
+    let hr_db = common::project(&pool, "hr").await?.id;
+    let s = common::folder(&pool, "S").await?.id;
+    let h = common::folder(&pool, "H").await?.id;
     Ok(World {
         _dir: dir,
         pool,
-        sales,
-        hr,
+        sales_db,
+        hr_db,
         s,
         h,
     })
 }
 
 fn named(name: &str) -> RoleInput {
-    role(name, vec![], vec![])
+    role(name, vec![], &[])
 }
 
 async fn count(pool: &SqlitePool, table: &str) -> common::TestResult<i64> {
@@ -50,26 +50,19 @@ async fn count(pool: &SqlitePool, table: &str) -> common::TestResult<i64> {
 }
 
 #[tokio::test]
-async fn a_role_reads_back_with_its_rows_in_order_and_its_holders_counted() {
+async fn a_role_reads_back_with_its_grants_in_order_and_its_holders_counted() {
     let w = world().await.unwrap();
-    let everything = RoleProject {
-        all_folders: true,
-        can_browse_tables: true,
-        can_build: true,
-        ..on(w.hr)
-    };
     let input = role(
         "  المبيعات  ",
-        vec![everything.clone(), on(w.sales)],
-        vec![see(w.h), build(w.s)],
+        vec![build(w.h), see(w.s)],
+        &[w.hr_db, w.sales_db],
     );
     let created = roles::create(&w.pool, &input).await.unwrap();
-    let expected = CustomRole {
+    let expected = WrittenRole {
         id: created.id,
         name: "المبيعات".to_owned(),
         users: 0,
-        projects: vec![on(w.sales), everything],
-        folders: vec![build(w.s), see(w.h)],
+        grants: grants(vec![see(w.s), build(w.h)], &[w.sales_db, w.hr_db]),
     };
     assert_eq!(created, expected);
     assert_eq!(roles::get(&w.pool, created.id).await.unwrap(), expected);
@@ -84,24 +77,45 @@ async fn a_role_reads_back_with_its_rows_in_order_and_its_holders_counted() {
 }
 
 #[tokio::test]
-async fn the_list_is_by_name_with_each_role_holding_its_own_rows() {
+async fn the_list_is_by_name_with_each_role_holding_its_own_grants() {
     let w = world().await.unwrap();
     assert!(roles::list(&w.pool).await.unwrap().is_empty());
     for input in [
-        role("beta", vec![on(w.hr)], vec![see(w.h)]),
-        role("Alpha", vec![on(w.sales)], vec![build(w.s)]),
+        role("beta", vec![see(w.h)], &[w.hr_db]),
+        role("Alpha", vec![build(w.s)], &[]),
         named("gamma"),
+        role("delta", vec![], &[w.sales_db]),
     ] {
         roles::create(&w.pool, &input).await.unwrap();
     }
     let listed = roles::list(&w.pool).await.unwrap();
-    let names: Vec<&str> = listed.iter().map(|r| r.name.as_str()).collect();
-    assert_eq!(names, ["Alpha", "beta", "gamma"]);
-    assert_eq!(listed[0].projects, vec![on(w.sales)]);
-    assert_eq!(listed[0].folders, vec![build(w.s)]);
-    assert_eq!(listed[1].projects, vec![on(w.hr)]);
-    assert_eq!(listed[1].folders, vec![see(w.h)]);
-    assert!(listed[2].projects.is_empty() && listed[2].folders.is_empty());
+    let read: Vec<(&str, &RoleGrants)> = listed
+        .iter()
+        .map(|r| (r.name.as_str(), &r.grants))
+        .collect();
+    assert_eq!(
+        read,
+        [
+            ("Alpha", &grants(vec![build(w.s)], &[])),
+            ("beta", &grants(vec![see(w.h)], &[w.hr_db])),
+            ("delta", &grants(vec![], &[w.sales_db])),
+            ("gamma", &RoleGrants::default()),
+        ]
+    );
+}
+
+#[tokio::test]
+async fn one_roles_grants_read_alone() {
+    let w = world().await.unwrap();
+    let input = role("Sales", vec![build(w.s)], &[w.sales_db]);
+    let id = roles::create(&w.pool, &input).await.unwrap().id;
+    let other = role("HR", vec![see(w.h)], &[w.hr_db]);
+    roles::create(&w.pool, &other).await.unwrap();
+    assert_eq!(roles::grants(&w.pool, id).await.unwrap(), input.grants);
+    assert_eq!(
+        roles::grants(&w.pool, 999).await.unwrap(),
+        RoleGrants::default()
+    );
 }
 
 #[tokio::test]
@@ -121,23 +135,36 @@ async fn a_name_is_taken_in_any_case() {
 }
 
 #[tokio::test]
-async fn rows_that_break_a_rule_are_refused_and_nothing_is_stored() {
+async fn the_names_of_the_built_in_roles_are_taken() {
     let w = world().await.unwrap();
-    let builds_without_all = RoleProject {
-        can_build: true,
-        ..on(w.sales)
-    };
+    let id = roles::create(&w.pool, &named("Sales")).await.unwrap().id;
+    for name in ["مدير", "مشاهد", "admin", "viewer", " Admin ", "VIEWER"] {
+        let made = roles::create(&w.pool, &named(name)).await;
+        assert!(
+            matches!(made, Err(StoreError::Conflict)),
+            "{name}: {made:?}"
+        );
+        let renamed = roles::update(&w.pool, id, &named(name)).await;
+        assert!(matches!(renamed, Err(StoreError::Conflict)), "{name}");
+    }
+    assert_eq!(count(&w.pool, "roles").await.unwrap(), 1);
+    // A longer name that holds one of them is its own name.
+    roles::create(&w.pool, &named("مدير المبيعات"))
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn values_that_break_a_rule_are_refused_and_nothing_is_stored() {
+    let w = world().await.unwrap();
     let refused = [
         named("   "),
         named(&"x".repeat(61)),
-        role("r", vec![on(w.sales), on(w.sales)], vec![]),
-        role("r", vec![on(w.sales)], vec![see(w.s), build(w.s)]),
-        role("r", vec![builds_without_all], vec![]),
-        role("r", vec![on(999)], vec![]),
-        role("r", vec![on(w.sales)], vec![see(999)]),
-        // A folder of a project the role has no row for.
-        role("r", vec![on(w.sales)], vec![see(w.h)]),
-        role("r", vec![], vec![see(w.s)]),
+        role("r", vec![see(w.s), build(w.s)], &[]),
+        role("r", vec![], &[w.sales_db, w.sales_db]),
+        role("r", vec![see(w.s), see(999)], &[]),
+        // The folders are written first, and must go when a database fails.
+        role("r", vec![see(w.s)], &[999]),
     ];
     for input in &refused {
         let result = roles::create(&w.pool, input).await;
@@ -146,7 +173,7 @@ async fn rows_that_break_a_rule_are_refused_and_nothing_is_stored() {
             "{input:?}: {result:?}"
         );
     }
-    for table in ["roles", "role_projects", "role_folders"] {
+    for table in ["roles", "role_folders", "role_projects"] {
         assert_eq!(count(&w.pool, table).await.unwrap(), 0, "{table}");
     }
     // Sixty characters of any script fit.
@@ -156,23 +183,22 @@ async fn rows_that_break_a_rule_are_refused_and_nothing_is_stored() {
 }
 
 #[tokio::test]
-async fn an_update_replaces_every_row_or_changes_nothing() {
+async fn an_update_replaces_every_grant_or_changes_nothing() {
     let w = world().await.unwrap();
-    let before = role("Sales", vec![on(w.sales)], vec![see(w.s)]);
+    let before = role("Sales", vec![see(w.s)], &[w.sales_db]);
     let created = roles::create(&w.pool, &before).await.unwrap();
 
-    let bad = role("Renamed", vec![on(w.sales)], vec![see(w.h)]);
+    let bad = role("Renamed", vec![see(w.h)], &[999]);
     let refused = roles::update(&w.pool, created.id, &bad).await;
     assert!(matches!(refused, Err(StoreError::InvalidInput)));
     assert_eq!(roles::get(&w.pool, created.id).await.unwrap(), created);
 
-    let after = role("People", vec![on(w.hr)], vec![build(w.h)]);
+    let after = role("People", vec![build(w.h)], &[w.hr_db]);
     let updated = roles::update(&w.pool, created.id, &after).await.unwrap();
     assert_eq!(updated.name, "People");
-    assert_eq!(updated.projects, vec![on(w.hr)]);
-    assert_eq!(updated.folders, vec![build(w.h)]);
-    assert_eq!(count(&w.pool, "role_projects").await.unwrap(), 1);
+    assert_eq!(updated.grants, after.grants);
     assert_eq!(count(&w.pool, "role_folders").await.unwrap(), 1);
+    assert_eq!(count(&w.pool, "role_projects").await.unwrap(), 1);
 
     let missing = roles::update(&w.pool, 999, &named("x")).await;
     assert!(matches!(missing, Err(StoreError::NotFound)));
@@ -183,7 +209,7 @@ async fn an_update_replaces_every_row_or_changes_nothing() {
 #[tokio::test]
 async fn a_role_with_a_holder_stays_even_when_they_are_disabled() {
     let w = world().await.unwrap();
-    let input = role("Sales", vec![on(w.sales)], vec![see(w.s)]);
+    let input = role("Sales", vec![see(w.s)], &[w.sales_db]);
     let id = roles::create(&w.pool, &input).await.unwrap().id;
     let user = users::create_with_role(&w.pool, "v@x.com", "", Role::Viewer, Some(id))
         .await
@@ -200,7 +226,7 @@ async fn a_role_with_a_holder_stays_even_when_they_are_disabled() {
         .await
         .unwrap();
     roles::delete(&w.pool, id).await.unwrap();
-    for table in ["roles", "role_projects", "role_folders"] {
+    for table in ["roles", "role_folders", "role_projects"] {
         assert_eq!(count(&w.pool, table).await.unwrap(), 0, "{table}");
     }
     let missing = roles::delete(&w.pool, id).await;
@@ -208,12 +234,16 @@ async fn a_role_with_a_holder_stays_even_when_they_are_disabled() {
 }
 
 #[tokio::test]
-async fn deleting_a_folder_takes_its_role_rows() {
+async fn deleting_a_folder_or_a_database_takes_its_role_rows() {
     let w = world().await.unwrap();
-    let input = role("Sales", vec![on(w.sales)], vec![see(w.s)]);
+    let input = role("Sales", vec![see(w.s)], &[w.sales_db]);
     let id = roles::create(&w.pool, &input).await.unwrap().id;
     folders::delete(&w.pool, w.s).await.unwrap();
-    assert!(roles::get(&w.pool, id).await.unwrap().folders.is_empty());
+    projects::delete(&w.pool, w.sales_db).await.unwrap();
+    assert_eq!(
+        roles::get(&w.pool, id).await.unwrap().grants,
+        RoleGrants::default()
+    );
 }
 
 #[tokio::test]
@@ -256,32 +286,32 @@ async fn a_user_takes_a_role_with_the_rest_of_the_change() {
     assert_eq!((promoted.role, promoted.role_id), (Role::Admin, None));
 }
 
-/// Projects and folders beyond a role's limits, written in one statement each.
+/// Folders and databases beyond a role's limits, in one statement each.
 const MANY: &str = "
+    WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2001)
+    INSERT INTO folders (id, name) SELECT 10000 + i, 'f' FROM n;
     WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 201)
     INSERT INTO projects (id, name, slug, env_url_key, db_name)
-    SELECT 1000 + i, 'p', 'p' || i, 'P' || i, 'p' FROM n;
-    WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2001)
-    INSERT INTO folders (id, project_id, name) SELECT 10000 + i, 1001, 'f' FROM n;";
+    SELECT 1000 + i, 'p', 'p' || i, 'P' || i, 'p' FROM n;";
 
 #[tokio::test]
-async fn one_role_holds_200_projects_and_2000_folders_at_most() {
+async fn one_role_holds_2000_folders_and_200_databases_at_most() {
     let w = world().await.unwrap();
     sqlx::raw_sql(MANY).execute(&w.pool).await.unwrap();
-    let projects: Vec<RoleProject> = (1001..=1201).map(on).collect();
-    let folders: Vec<_> = (10001..=12001).map(see).collect();
+    let folders: Vec<RoleFolder> = (10001..=12001).map(see).collect();
+    let databases: Vec<i64> = (1001..=1201).collect();
 
-    let too_many = role("r", projects.clone(), vec![]);
-    let refused = roles::create(&w.pool, &too_many).await;
-    assert!(matches!(refused, Err(StoreError::InvalidInput)));
-    let too_many = role("r", projects[..1].to_vec(), folders.clone());
-    let refused = roles::create(&w.pool, &too_many).await;
-    assert!(matches!(refused, Err(StoreError::InvalidInput)));
+    for too_many in [
+        role("r", folders.clone(), &[]),
+        role("r", vec![], &databases),
+    ] {
+        let refused = roles::create(&w.pool, &too_many).await;
+        assert!(matches!(refused, Err(StoreError::InvalidInput)));
+    }
 
-    let most = role("r", projects[..200].to_vec(), folders[..2000].to_vec());
+    let most = role("r", folders[..2000].to_vec(), &databases[..200]);
     let created = roles::create(&w.pool, &most).await.unwrap();
-    assert_eq!(created.projects.len(), 200);
-    assert_eq!(created.folders.len(), 2000);
+    assert_eq!(created.grants, most.grants);
 }
 
 #[tokio::test]
