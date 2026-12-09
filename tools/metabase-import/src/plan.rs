@@ -21,9 +21,11 @@ use crate::{convert, dashboard_filters};
 mod cards;
 mod folder;
 mod project;
+mod share;
 mod tabs;
 
 pub(crate) use project::ProjectCards;
+pub(crate) use share::Share;
 pub(crate) use tabs::TabSkip;
 
 /// Folders and dashboards already in mijhar, keyed by names because a
@@ -123,6 +125,8 @@ pub(crate) struct Plan {
     pub(crate) without_definition: Vec<Unfit>,
     /// The table and column names Metabase's people wrote.
     pub(crate) labels: Labels,
+    /// What Metabase had for sharing and clicking that is not moved.
+    pub(crate) share: Share,
 }
 
 pub(crate) fn plan(export: &Export, targets: &Targets, existing: &Existing) -> Plan {
@@ -165,6 +169,7 @@ pub(crate) fn plan(export: &Export, targets: &Targets, existing: &Existing) -> P
             .filter(|c| !on_dashboards.contains(&c.id))
             .map(|c| skipped_card(c.id, &c.name, None, Skip::NoDashboard)),
     );
+    out.share = share::plan(export, &cards, &out.dashboards);
     out
 }
 

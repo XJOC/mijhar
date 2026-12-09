@@ -213,16 +213,25 @@ def fk_target_ids:
 def table_ids:
   [ each(.dataset_query) | .. | objects | .["source-table"] | numbers ] | unique | .[];
 
+# Whether Metabase gave the dashboard a public link, and whether it allows
+# embedding. The link's UUID is never kept: it opens the dashboard's data on
+# the old server, so only the fact that one existed reaches the disk.
+def share_flags:
+  {has_public_link: ((.public_uuid | type) == "string" and (.public_uuid | length) > 0),
+   enable_embedding: (.enable_embedding == true)};
+
 # Older Metabase versions call the dashcards list ordered_cards.
 def dashboard:
   if type != "object" then error("expected a dashboard object, got \(type)") else . end
+  | . as $raw
   | keep(["id", "name", "description", "collection_id", "collection", "parameters",
           "dashcards", "ordered_cards", "tabs"])
   | edit("collection"; keep(["name"]))
   | edit("parameters"; each(parameter))
   | edit("dashcards"; each(dashcard))
   | edit("ordered_cards"; each(dashcard))
-  | edit("tabs"; each(keep(["id", "name", "position"])));
+  | edit("tabs"; each(keep(["id", "name", "position"])))
+  | . + ($raw | share_flags);
 
 if $kind == "cards" then each(card)
 # The script splits this into cards.json and viz-keys.json.
