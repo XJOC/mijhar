@@ -1,4 +1,4 @@
-import { lazy, Suspense, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 
 import { apiSend } from '../../../api/client';
 import type { Role, User, UserUpdate } from '../../../api/types';
@@ -44,6 +44,14 @@ function PasswordAction({ user, isSelf }: { user: User; isSelf: boolean }) {
   const opener = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const [saved, setSaved] = useState(false);
+  // The dialog is modal until it unmounts, so focus can only go back once it is gone.
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (!open && wasOpen.current) {
+      opener.current?.focus({ preventScroll: true });
+    }
+    wasOpen.current = open;
+  }, [open]);
   return (
     <>
       <button ref={opener} type="button" onClick={() => setOpen(true)} className={buttonClass()}>
@@ -56,12 +64,10 @@ function PasswordAction({ user, isSelf }: { user: User; isSelf: boolean }) {
             isSelf={isSelf}
             onClose={() => {
               setOpen(false);
-              opener.current?.focus();
             }}
             onSaved={() => {
               setSaved(true);
               setOpen(false);
-              opener.current?.focus();
             }}
           />
         </Suspense>

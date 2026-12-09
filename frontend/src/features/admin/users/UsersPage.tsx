@@ -34,7 +34,8 @@ function UsersTable({ users }: { users: User[] }) {
   const me = useMe();
   return (
     // Inside its section the table bleeds to the edges, so it is not a frame within a frame.
-    <div className="-mx-4 -mb-4 overflow-x-auto">
+    // `relative` holds the header's sr-only text inside the scrolling box; outside it, it would widen the page on a phone.
+    <div className="relative -mx-4 -mb-4 overflow-x-auto">
       <table className="w-full border-separate border-spacing-0 text-control">
         <thead>
           <tr>
