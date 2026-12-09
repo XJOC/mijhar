@@ -25,6 +25,33 @@ function FormatRows({ tool, disabled, onChoose }: { tool: DownloadTool; disabled
   );
 }
 
+interface ToolRowProps {
+  tool: CardTool;
+  onChoose: (tool: ActionTool) => void;
+  onChooseFormat: (format: FormatChoice) => void;
+}
+
+/** One tool as its menu row: a link, the format rows after a seam, or a button. */
+function ToolRow({ tool, onChoose, onChooseFormat }: ToolRowProps) {
+  if (tool.id === 'edit') {
+    return (
+      <Link to={tool.to} data-card-tool={tool.id} className={ROW}>
+        <Icon name={tool.icon} size={15} />
+        <span>{tool.label}</span>
+      </Link>
+    );
+  }
+  if (tool.id === 'download') {
+    return <FormatRows tool={tool} disabled={tool.disabled} onChoose={onChooseFormat} />;
+  }
+  return (
+    <button type="button" data-card-tool={tool.id} disabled={tool.disabled} onClick={() => onChoose(tool)} className={ROW}>
+      <Icon name={tool.icon} size={15} className={tool.spinning ? 'animate-spin' : ''} />
+      <span>{tool.label}</span>
+    </button>
+  );
+}
+
 /**
  * The card's actions behind one "⋯" button, for phones and screens without
  * hover (DESIGN.md, Header). The menu is a native popover: it sits in the top
@@ -73,32 +100,9 @@ export function CardMenu({ tools }: { tools: CardTool[] }) {
         popover="auto"
         className="fixed inset-auto m-0 min-w-48 rounded-md border border-seam-strong bg-panel-2 p-1 text-ink-2"
       >
-        {tools.map((tool) => {
-          if (tool.id === 'edit') {
-            return (
-              <Link key={tool.id} to={tool.to} data-card-tool={tool.id} className={ROW}>
-                <Icon name={tool.icon} size={15} />
-                <span>{tool.label}</span>
-              </Link>
-            );
-          }
-          if (tool.id === 'download') {
-            return <FormatRows key={tool.id} tool={tool} disabled={tool.disabled} onChoose={chooseFormat} />;
-          }
-          return (
-            <button
-              key={tool.id}
-              type="button"
-              data-card-tool={tool.id}
-              disabled={tool.disabled}
-              onClick={() => choose(tool)}
-              className={ROW}
-            >
-              <Icon name={tool.icon} size={15} className={tool.spinning ? 'animate-spin' : ''} />
-              <span>{tool.label}</span>
-            </button>
-          );
-        })}
+        {tools.map((tool) => (
+          <ToolRow key={tool.id} tool={tool} onChoose={choose} onChooseFormat={chooseFormat} />
+        ))}
       </div>
     </>
   );
