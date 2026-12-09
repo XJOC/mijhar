@@ -5,6 +5,8 @@ use std::path::PathBuf;
 use openidconnect::url::Url;
 use openidconnect::{ClientId, ClientSecret, IssuerUrl};
 
+use crate::secret::SecretKey;
+
 const BIND_ADDR_VAR: &str = "BIND_ADDR";
 const DATABASE_PATH_VAR: &str = "DATABASE_PATH";
 const PUBLIC_URL_VAR: &str = "PUBLIC_URL";
@@ -13,6 +15,7 @@ const OIDC_CLIENT_ID_VAR: &str = "OIDC_CLIENT_ID";
 const OIDC_CLIENT_SECRET_VAR: &str = "OIDC_CLIENT_SECRET";
 const ALLOWED_DOMAINS_VAR: &str = "ALLOWED_EMAIL_DOMAINS";
 const MAX_QUERIES_VAR: &str = "MAX_CONCURRENT_QUERIES";
+const SECRET_KEY_VAR: &str = "SECRET_KEY";
 
 /// Loopback by default: the server is meant to sit behind a reverse proxy.
 const DEFAULT_BIND_ADDR: &str = "127.0.0.1:8080";
@@ -49,6 +52,9 @@ pub struct Config {
     pub allowed_email_domains: Vec<String>,
     /// Queries on project databases running at once, server-wide.
     pub max_concurrent_queries: usize,
+    /// Protects project database passwords. `None` is allowed: projects that
+    /// connect through `env_url_key` need no key.
+    pub secret_key: Option<SecretKey>,
 }
 
 /// `ClientSecret` redacts itself in `Debug`, so the config can be logged.
@@ -90,6 +96,12 @@ impl Config {
                     invalid(MAX_QUERIES_VAR, "expected a whole number above zero")
                 })?,
             };
+        let secret_key = var(SECRET_KEY_VAR)?
+            .map(|raw| {
+                SecretKey::from_hex(&raw)
+                    .ok_or_else(|| invalid(SECRET_KEY_VAR, "expected 64 hexadecimal characters"))
+            })
+            .transpose()?;
         Ok(Self {
             bind_addr,
             database_path,
@@ -97,6 +109,7 @@ impl Config {
             oidc,
             allowed_email_domains,
             max_concurrent_queries,
+            secret_key,
         })
     }
 
@@ -192,6 +205,31 @@ mod tests {
         assert!(config.oidc.is_none());
         assert!(config.allowed_email_domains.is_empty());
         assert_eq!(config.max_concurrent_queries, DEFAULT_MAX_QUERIES);
+    }
+
+    const KEY: &str = "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
+
+    #[test]
+    fn the_secret_key_is_optional_but_must_be_well_formed() {
+        assert!(config_from(&[]).unwrap().secret_key.is_none());
+        assert!(
+            config_from(&[(SECRET_KEY_VAR, KEY)])
+                .unwrap()
+                .secret_key
+                .is_some()
+        );
+        for raw in [
+            "short",
+            &KEY[1..],
+            &format!("{KEY}0"),
+            &KEY.replace('0', "z"),
+        ] {
+            let err = config_from(&[(SECRET_KEY_VAR, raw)]).unwrap_err();
+            assert!(matches!(err, ConfigError::Invalid { name, .. } if name == SECRET_KEY_VAR));
+            // The message names the variable and never what was typed.
+            assert!(err.to_string().contains(SECRET_KEY_VAR));
+            assert!(!err.to_string().contains(raw), "{raw}");
+        }
     }
 
     #[test]
