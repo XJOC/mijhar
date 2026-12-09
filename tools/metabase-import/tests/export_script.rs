@@ -31,6 +31,7 @@ fn fake_metabase(dir: &Path) -> TestResult<PathBuf> {
     fs::create_dir_all(api.join("field"))?;
     fs::create_dir(api.join("table"))?;
     fs::write(api.join("dashboard"), "[]")?;
+    fs::write(api.join("database"), r#"{"data": [], "total": 0}"#)?;
     let collections = json!([
         {"id": "root", "name": "Our analytics"},
         {"id": 5, "name": "Sales", "location": "/", "personal_owner_id": 3}
@@ -130,7 +131,7 @@ fn a_session_export_saves_only_the_filtered_fields() {
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(output.status.success(), "{stderr}");
     assert!(
-        stdout.contains("saved 13 cards, 0 dashboards, 2 collections, 4 fields and 1 tables"),
+        stdout.contains("saved 13 cards, 0 dashboards, 2 collections, 4 fields and 1 tables, plus 0 databases"),
         "{stdout}"
     );
     assert!(!stdout.contains(secret) && !stderr.contains(secret));
@@ -543,6 +544,7 @@ fn the_field_a_foreign_key_points_at_is_saved_once() {
         "collections.json",
         "dashboards",
         "dashboards.json",
+        "databases.json",
         "fields.json",
         "tables.json",
         "viz-keys.json",
@@ -567,4 +569,145 @@ fn a_foreign_key_target_that_fails_to_load_fails_the_export() {
     assert!(!output.status.success());
     let out = dir.path().join("target/metabase-export");
     assert!(!out.join("fields.json").exists());
+}
+
+/// `GET /api/database` as Metabase sends it: every secret a database holds,
+/// each with a value no other field shares, so one leaking anywhere shows.
+fn raw_databases() -> Value {
+    json!({"total": 4, "data": [
+        {"id": 2, "name": "Shop", "engine": "mysql", "is_sample": false,
+         "creator_id": 1, "features": ["basic-aggregations"],
+         "created_at": "2024-05-01T10:00:00Z", "timezone": "UTC",
+         "details": {
+            "host": "db.example.com", "port": 3307, "dbname": "shop", "user": "reader",
+            "password": "pw-sentinel-7731", "ssl": true,
+            "ssl-key-value": "ssl-key-sentinel-1042",
+            "ssl-client-key-value": "ssl-client-key-sentinel-5518",
+            "ssl-root-cert-value": "ssl-root-sentinel-2290",
+            "additional-options": "sessionVariables=opt-sentinel-6604",
+            "tunnel-enabled": true, "tunnel-host": "bastion-sentinel.example.com",
+            "tunnel-user": "tunnel-user-sentinel-3317",
+            "tunnel-pass": "tunnel-pass-sentinel-8826",
+            "tunnel-private-key": "tunnel-key-sentinel-9953",
+            "tunnel-private-key-passphrase": "tunnel-phrase-sentinel-4471"}},
+        {"id": 3, "name": "", "engine": "postgres",
+         "details": {"host": "pg.example.com", "port": null, "dbname": "crm",
+                     "user": "analyst", "password": "pg-pw-sentinel-1187"}},
+        {"id": 4, "name": "Odd", "engine": "mysql",
+         "details": {"host": 12, "port": "3306", "ssl": "yes", "tunnel-enabled": 1,
+                     "password": "odd-pw-sentinel-6402"}},
+        {"id": 5, "name": "Limited", "engine": "h2"}
+    ]})
+}
+
+/// The secrets `raw_databases` holds.
+const DATABASE_SECRETS: [&str; 12] = [
+    "pw-sentinel-7731",
+    "ssl-key-sentinel-1042",
+    "ssl-client-key-sentinel-5518",
+    "ssl-root-sentinel-2290",
+    "opt-sentinel-6604",
+    "bastion-sentinel",
+    "tunnel-user-sentinel-3317",
+    "tunnel-pass-sentinel-8826",
+    "tunnel-key-sentinel-9953",
+    "tunnel-phrase-sentinel-4471",
+    "pg-pw-sentinel-1187",
+    "odd-pw-sentinel-6402",
+];
+
+/// Every file the export saved, each with its path.
+fn saved_files(out: &Path) -> TestResult<Vec<(PathBuf, String)>> {
+    let mut files = Vec::new();
+    for entry in fs::read_dir(out)?.chain(fs::read_dir(out.join("dashboards"))?) {
+        let path = entry?.path();
+        if path.is_file() {
+            let text = fs::read_to_string(&path)?;
+            files.push((path, text));
+        }
+    }
+    Ok(files)
+}
+
+#[test]
+fn database_passwords_tunnel_keys_and_ssl_secrets_never_reach_the_export() {
+    let dir = tempfile::tempdir().unwrap();
+    let script = copy_script(dir.path()).unwrap();
+    let api = fake_metabase(dir.path()).unwrap();
+    fs::write(api.join("card"), "[]").unwrap();
+    fs::write(api.join("database"), raw_databases().to_string()).unwrap();
+
+    let output = export(&script, dir.path(), "session-secret-4821").unwrap();
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "{stderr}");
+    assert!(stdout.contains("plus 4 databases"), "{stdout}");
+
+    let out = dir.path().join("target/metabase-export");
+    let saved = read_saved(&out, "databases.json").unwrap();
+    // Only the named fields, and ssl and tunnel as true or false: a value of
+    // another type reads as false instead of passing through.
+    let expected = json!([
+        {"id": 2, "name": "Shop", "engine": "mysql", "host": "db.example.com",
+         "port": 3307, "dbname": "shop", "user": "reader", "ssl": true, "tunnel": true},
+        {"id": 3, "name": "", "engine": "postgres", "host": "pg.example.com",
+         "port": null, "dbname": "crm", "user": "analyst", "ssl": false, "tunnel": false},
+        {"id": 4, "name": "Odd", "engine": "mysql", "host": null, "port": 3306,
+         "dbname": null, "user": null, "ssl": false, "tunnel": false},
+        {"id": 5, "name": "Limited", "engine": "h2", "host": null, "port": null,
+         "dbname": null, "user": null, "ssl": false, "tunnel": false}
+    ]);
+    assert_eq!(saved, expected);
+
+    let forbidden = [
+        "password",
+        "tunnel-pass",
+        "tunnel-private-key",
+        "ssl-key-value",
+        "ssl-client-key-value",
+        "ssl-root-cert-value",
+        "additional-options",
+        "creator_id",
+    ];
+    for (path, text) in saved_files(&out).unwrap() {
+        for needle in forbidden.iter().chain(&DATABASE_SECRETS) {
+            assert!(!text.contains(needle), "{needle} reached {}", path.display());
+        }
+    }
+    for text in [&stdout, &stderr] {
+        for secret in DATABASE_SECRETS {
+            assert!(!text.contains(secret), "{secret} was printed");
+        }
+    }
+}
+
+#[test]
+fn the_database_list_reads_as_a_bare_array_too() {
+    // Metabase versions before 0.41 answer with the array itself.
+    let dir = tempfile::tempdir().unwrap();
+    let script = copy_script(dir.path()).unwrap();
+    let api = fake_metabase(dir.path()).unwrap();
+    fs::write(api.join("card"), "[]").unwrap();
+    let bare = raw_databases()["data"].take();
+    fs::write(api.join("database"), bare.to_string()).unwrap();
+
+    let output = export(&script, dir.path(), "session-secret-4821").unwrap();
+    assert!(output.status.success());
+    let out = dir.path().join("target/metabase-export");
+    let saved = read_saved(&out, "databases.json").unwrap();
+    let ids: Vec<_> = saved.as_array().unwrap().iter().map(|d| &d["id"]).collect();
+    assert_eq!(ids, [2, 3, 4, 5]);
+}
+
+#[test]
+fn a_database_list_of_the_wrong_shape_fails_the_export() {
+    let dir = tempfile::tempdir().unwrap();
+    let script = copy_script(dir.path()).unwrap();
+    let api = fake_metabase(dir.path()).unwrap();
+    fs::write(api.join("card"), "[]").unwrap();
+    fs::write(api.join("database"), r#"{"data": "oops"}"#).unwrap();
+    let output = export(&script, dir.path(), "session-secret-4821").unwrap();
+    assert!(!output.status.success());
+    let out = dir.path().join("target/metabase-export");
+    assert!(!out.join("databases.json").exists());
 }
