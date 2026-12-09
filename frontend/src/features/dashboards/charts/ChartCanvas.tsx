@@ -7,6 +7,8 @@ interface ChartCanvasProps {
   config: PlotConfig;
   /** Read by screen readers in place of the drawing; the widget title. */
   label: string;
+  /** A row the keyboard is on: its tooltip and highlight show as under a pointer. Absent leaves the pointer in charge. */
+  activeIndex?: number | null;
 }
 
 /**
@@ -14,7 +16,7 @@ interface ChartCanvasProps {
  * place when the configuration changes, destroyed on unmount. Pass a memoized
  * configuration, or every render redraws the chart.
  */
-export function ChartCanvas({ config, label }: ChartCanvasProps) {
+export function ChartCanvas({ config, label, activeIndex }: ChartCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   // The type is kept beside the chart because Chart.js types `chart.config` without it.
   const chartRef = useRef<{ chart: Chart; type: PlotConfig['type'] } | null>(null);
@@ -36,6 +38,18 @@ export function ChartCanvas({ config, label }: ChartCanvasProps) {
     current?.chart.destroy();
     chartRef.current = { chart: new Chart(canvas, config), type: config.type };
   }, [config]);
+
+  // Runs after the configuration's effect, so a rebuilt chart is told again where the keyboard is.
+  useEffect(() => {
+    const chart = chartRef.current?.chart;
+    if (chart === undefined || activeIndex === undefined) {
+      return;
+    }
+    const elements = activeIndex === null ? [] : chart.data.datasets.map((_, datasetIndex) => ({ datasetIndex, index: activeIndex }));
+    chart.setActiveElements(elements);
+    chart.tooltip?.setActiveElements(elements, { x: 0, y: 0 });
+    chart.update('none');
+  }, [activeIndex, config]);
 
   useEffect(
     () => () => {

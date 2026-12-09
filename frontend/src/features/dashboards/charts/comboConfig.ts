@@ -1,7 +1,8 @@
 import type { ChartConfiguration, ChartDataset, Plugin, Scale } from 'chart.js';
 
 import type { ChartData } from './chartData';
-import { barDataset, chartRoom, crosshair, lineDataset, withAlpha, xTicks, type AxisType, type ChartTheme } from './chartConfig';
+import { barDataset, chartRoom, crosshair, DIMMED_ALPHA, dimOthers, lineDataset, withAlpha, xTicks, type AxisType, type ChartTheme } from './chartConfig';
+import { drillOptions, type ChartDrill } from './chartDrill';
 import { axisBounds, type Combo } from './combo';
 import { formatAxisValue, NUMBER_LOCALE } from './format';
 import { plotColors } from './palette';
@@ -16,9 +17,6 @@ const LINES_LAST = 1;
 
 // A line over a bar gets this much of the panel colour around its 2px stroke.
 const HALO_WIDTH = 5;
-
-// The hovered bar stays whole; the others show through at 55%.
-const DIMMED_ALPHA = '73';
 
 /** A panel-coloured stroke under each line, so it reads where it crosses a bar. */
 function halo(color: string): Plugin<AxisType> {
@@ -45,31 +43,6 @@ function halo(color: string): Plugin<AxisType> {
         }
       }
       ctx.stroke();
-      ctx.restore();
-    },
-  };
-}
-
-/** Under the pointer one row of bars stays whole and every other bar is veiled with the panel colour. */
-function dimOthers(color: string): Plugin<AxisType> {
-  return {
-    id: 'dimOthers',
-    afterDatasetDraw(chart, args) {
-      const active = chart.tooltip?.getActiveElements()[0];
-      if (active === undefined || args.meta.type !== 'bar') {
-        return;
-      }
-      const { ctx } = chart;
-      ctx.save();
-      ctx.fillStyle = color;
-      args.meta.data.forEach((bar, index) => {
-        if (index !== active.index) {
-          const { x, y, base, width } = bar.getProps(['x', 'y', 'base', 'width'], true);
-          ctx.beginPath();
-          ctx.roundRect(x - width / 2, Math.min(y, base), width, Math.abs(base - y), [3, 3, 0, 0]);
-          ctx.fill();
-        }
-      });
       ctx.restore();
     },
   };
@@ -117,7 +90,7 @@ function valuesOf(data: ChartData, combo: Combo, kind: 'bar' | 'line' | 'all'): 
  * tall. Both axes have the same number of steps, so the right axis's labels
  * sit on the gridlines of the left one.
  */
-export function comboConfig(combo: Combo, theme: ChartTheme, onTip: OnTip, rows: number, narrow: boolean): ChartConfiguration<AxisType> {
+export function comboConfig(combo: Combo, theme: ChartTheme, onTip: OnTip, rows: number, narrow: boolean, drill?: ChartDrill): ChartConfiguration<AxisType> {
   const { data, kinds, secondAxis } = combo;
   const colors = plotColors(theme, data, 'bar');
   const steps = rows <= 1 ? 2 : 4;
@@ -138,6 +111,7 @@ export function comboConfig(combo: Combo, theme: ChartTheme, onTip: OnTip, rows:
       maintainAspectRatio: false,
       locale: NUMBER_LOCALE,
       interaction: { mode: 'index', intersect: false },
+      ...drillOptions(drill, false),
       plugins: { legend: { display: false }, tooltip: htmlTooltip(onTip, false) },
       scales: {
         x: { ticks: narrow ? narrowTicks(ticks) : ticks, grid: { display: false }, border: { color: theme.baseline } },
@@ -145,6 +119,6 @@ export function comboConfig(combo: Combo, theme: ChartTheme, onTip: OnTip, rows:
         ...(secondAxis ? { y1: valueScale('right', valuesOf(data, combo, 'line'), steps, theme, valueLabels) } : {}),
       },
     },
-    plugins: [halo(theme.panel), dimOthers(withAlpha(theme.panel, DIMMED_ALPHA)), crosshair(theme.baseline)],
+    plugins: [halo(theme.panel), dimOthers(withAlpha(theme.panel, DIMMED_ALPHA), drill?.lit ?? null), crosshair(theme.baseline)],
   };
 }

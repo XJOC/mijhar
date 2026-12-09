@@ -155,7 +155,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 test('combo: the drawing carries the sentence for readers, and the legend names a line on the second axis', () => {
   const days = result(['day', 'revenue', 'rate'], [['2026-12-01', 37900, 2.5], ['2026-12-02', 49000, 3.1]]);
-  const html = renderToStaticMarkup(<ComboChart result={days} visual={{ x: 'day', y: ['revenue', 'rate'], money: [], lines: ['rate'] }} rows={2} />);
+  const html = renderToStaticMarkup(<ComboChart title="t" result={days} visual={{ x: 'day', y: ['revenue', 'rate'], money: [], lines: ['rate'] }} rows={2} />);
   expect(html).toContain('role="img"');
   expect(html).toContain('رسم مركّب: revenue أعمدة وrate خط على محور ثانٍ');
   expect(html).toContain(t('combo.right_axis'));
@@ -163,7 +163,7 @@ test('combo: the drawing carries the sentence for readers, and the legend names 
 
 test('combo with only bars asks for a line as well', () => {
   const days = result(['day', 'revenue', 'rate'], [['2026-12-01', 1, 2]]);
-  const html = renderToStaticMarkup(<ComboChart result={days} visual={{ x: 'day', y: ['revenue', 'rate'], money: [], lines: [] }} rows={2} />);
+  const html = renderToStaticMarkup(<ComboChart title="t" result={days} visual={{ x: 'day', y: ['revenue', 'rate'], money: [], lines: [] }} rows={2} />);
   expect(html).toContain(t('chart.combo_kinds'));
 });
 
