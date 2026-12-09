@@ -1,7 +1,11 @@
 import type { QueryResult, VisualConfig } from '../../../api/types';
 import { t } from '../../../i18n';
+import { MarkButton, markRowClass } from '../MarkButton';
+import { moveMarkFocus } from '../drill';
+import { useMarks, type Marks } from '../drillContext';
+import { resolveAxes } from './axes';
 import { ChartProblemView } from './ChartProblemView';
-import { formatShare } from './format';
+import { formatNumber, formatShare } from './format';
 import { computeFunnel, type Funnel, type FunnelStep } from './funnel';
 import { Figure, Triangle } from './kpiParts';
 import { funnelText } from './readerText';
@@ -24,6 +28,12 @@ interface StepProps {
   index: number;
   funnel: Funnel;
   layout: Layout;
+  marks: Marks;
+}
+
+/** The step's count as the card writes it, for the sentence a screen reader gets. */
+function figureOf(step: FunnelStep): string | null {
+  return step.value === null ? null : formatNumber(step.value);
 }
 
 /** The step's full-width track in `grid`, with its accent fill: the empty rest is what was lost since the first step. */
@@ -70,13 +80,14 @@ function Between({ step, worst }: { step: FunnelStep; worst: boolean }) {
   );
 }
 
-function RowStep({ step, index, funnel, layout }: StepProps) {
+function RowStep({ step, index, funnel, layout, marks }: StepProps) {
   const dense = layout === 'dense';
   const worst = funnel.worst === index;
   return (
     <>
       {index > 0 && !dense && <Between step={step} worst={worst} />}
-      <li className={`flex flex-col ${dense ? 'mt-3 gap-0.5 first-of-type:mt-0' : 'gap-1'}`}>
+      <li className={`flex flex-col ${markRowClass(marks, index)} ${dense ? 'mt-3 gap-0.5 first-of-type:mt-0' : 'gap-1'}`}>
+        <MarkButton marks={marks} index={index} name={step.name} figure={figureOf(step)} />
         <div className="flex items-baseline gap-2.5 text-control">
           <span className="min-w-0 flex-1 truncate" title={step.name}>
             {step.name}
@@ -105,10 +116,11 @@ function DenseHead() {
   );
 }
 
-function AcrossStep({ step, index, funnel }: Omit<StepProps, 'layout'>) {
+function AcrossStep({ step, index, funnel, marks }: Omit<StepProps, 'layout'>) {
   const worst = funnel.worst === index;
   return (
-    <li className="flex min-w-0 flex-1 flex-col justify-end gap-1 border-s border-seam px-2.5 first:border-s-0 first:ps-0">
+    <li className={`${markRowClass(marks, index)} flex min-w-0 flex-1 flex-col justify-end gap-1 border-s border-seam px-2.5 first:border-s-0 first:ps-0`}>
+      <MarkButton marks={marks} index={index} name={step.name} figure={figureOf(step)} />
       <span className={`flex min-h-5 items-center gap-1 text-label-small ${worst ? 'text-down' : 'text-muted'}`}>
         {index > 0 && (
           <>
@@ -139,7 +151,7 @@ function Chevron() {
   );
 }
 
-function Body({ funnel, rows }: { funnel: Funnel; rows: number }) {
+function Body({ funnel, rows, marks }: { funnel: Funnel; rows: number; marks: Marks }) {
   const { ref, size } = useSize<HTMLDivElement>();
   const across = rows === 1 && (size?.width ?? 0) >= ACROSS_WIDTH;
   const { ref: list, overflowing: dense } = useOverflowing<HTMLOListElement>(
@@ -151,14 +163,15 @@ function Body({ funnel, rows }: { funnel: Funnel; rows: number }) {
       <ol
         ref={list}
         aria-label={funnelText(funnel)}
+        onKeyDown={(event) => moveMarkFocus(event, across ? 'x' : 'y')}
         className={`flex min-h-0 flex-1 pt-0.5 ${across ? 'flex-row items-stretch' : 'flex-col overflow-y-auto'}`}
       >
         {layout === 'dense' && <DenseHead />}
         {funnel.steps.map((step, index) =>
           across ? (
-            <AcrossStep key={`${String(index)}-${step.name}`} step={step} index={index} funnel={funnel} />
+            <AcrossStep key={`${String(index)}-${step.name}`} step={step} index={index} funnel={funnel} marks={marks} />
           ) : (
-            <RowStep key={`${String(index)}-${step.name}`} step={step} index={index} funnel={funnel} layout={layout} />
+            <RowStep key={`${String(index)}-${step.name}`} step={step} index={index} funnel={funnel} layout={layout} marks={marks} />
           ),
         )}
       </ol>
@@ -169,8 +182,9 @@ function Body({ funnel, rows }: { funnel: Funnel; rows: number }) {
 /** A funnel: each step's count and share of the first, and the conversion between steps (charts.md, "Funnel"). */
 export function FunnelChart({ result, visual, rows }: FunnelChartProps) {
   const computed = computeFunnel(result, visual);
+  const marks = useMarks(result, resolveAxes(result, 'funnel', visual).x);
   if (!computed.ok) {
     return <ChartProblemView problem={computed.problem} />;
   }
-  return <Body funnel={computed.funnel} rows={rows} />;
+  return <Body funnel={computed.funnel} rows={rows} marks={marks} />;
 }

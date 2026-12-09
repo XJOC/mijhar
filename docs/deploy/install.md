@@ -108,9 +108,13 @@ built without frontend/dist: only /api is served
 
 ## 5. First admin
 
-For now the first admin is created from the command line, and sign-in is through OIDC only. A first-run setup page in the browser and password sign-in are planned but do not exist yet.
+Open `<PUBLIC_URL>` in a browser on a new install. While no user exists, the setup page asks for the first admin's email, name and a password (10 to 128 characters). It creates the admin and signs them in. After that the page is closed for good, and the admin adds the other users in the admin screen.
 
-Nobody can sign in until an admin's email is added. Add the first admin with the email they will use at the OIDC provider:
+Anyone who can reach the address before you do can take the first admin account, so do this right after the first start, before you publish the address.
+
+Sign-in is by email and password, plus the OIDC provider when it is configured. Five failed attempts for one email block that email for 15 minutes.
+
+**Command-line alternatives.** Add an admin with the email they will use at the OIDC provider:
 
 * **systemd:**
   ```sh
@@ -121,7 +125,15 @@ Nobody can sign in until an admin's email is added. Add the first admin with the
   docker exec mijhar mijhar create-admin --email you@example.com
   ```
 
-The answer is `admin created: you@example.com`. A duplicate email is rejected. The admin adds the other users in the admin screen.
+The answer is `admin created: you@example.com`. A duplicate email is rejected.
+
+**Lost password.** `mijhar set-password <email>` reads the new password as one line from standard input, saves it and ends all of that user's sessions. It is also the way to give a password to a user created by `create-admin`:
+
+```sh
+docker exec -i mijhar mijhar set-password you@example.com
+```
+
+Type or pipe the password on one line. The answer is `password set: you@example.com`; an unknown email fails with a message and a non-zero exit code.
 
 ## 6. HTTPS
 

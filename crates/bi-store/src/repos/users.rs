@@ -123,6 +123,70 @@ pub async fn unlink_oidc(pool: &SqlitePool, id: i64) -> Result<User, StoreError>
     Ok(user)
 }
 
+/// Stores a password hash and ends the user's sessions except `keep_session`
+/// (the stored id of the session that asked), in one transaction: a session
+/// opened with the old password must not outlive it.
+pub async fn set_password_hash(
+    pool: &SqlitePool,
+    id: i64,
+    hash: &str,
+    keep_session: Option<&str>,
+) -> Result<User, StoreError> {
+    let mut tx = pool.begin().await?;
+    let user = sqlx::query_as(
+        "UPDATE users SET password_hash = ?, updated_at = datetime('now') \
+         WHERE id = ? RETURNING *",
+    )
+    .bind(hash)
+    .bind(id)
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or(StoreError::NotFound)?;
+    sqlx::query("DELETE FROM sessions WHERE user_id = ? AND id IS NOT ?")
+        .bind(id)
+        .bind(keep_session)
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await?;
+    Ok(user)
+}
+
+/// Creates the first admin, with a password, only while no user exists.
+/// `BEGIN IMMEDIATE` takes the write lock before the emptiness check, so two
+/// concurrent calls cannot both see an empty table; the loser gets `None`.
+pub async fn create_first_admin(
+    pool: &SqlitePool,
+    email: &str,
+    name: &str,
+    hash: &str,
+) -> Result<Option<User>, StoreError> {
+    let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
+    let any: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM users)")
+        .fetch_one(&mut *tx)
+        .await?;
+    if any {
+        return Ok(None);
+    }
+    let user = sqlx::query_as(
+        "INSERT INTO users (email, name, role, password_hash) VALUES (?, ?, 'admin', ?) RETURNING *",
+    )
+    .bind(email.to_lowercase())
+    .bind(name)
+    .bind(hash)
+    .fetch_one(&mut *tx)
+    .await?;
+    tx.commit().await?;
+    Ok(Some(user))
+}
+
+/// Whether no user exists yet: the state in which first-run setup is open.
+pub async fn is_empty(pool: &SqlitePool) -> Result<bool, StoreError> {
+    let any: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM users)")
+        .fetch_one(pool)
+        .await?;
+    Ok(!any)
+}
+
 async fn exists(pool: &SqlitePool, id: i64) -> Result<bool, StoreError> {
     let found = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM users WHERE id = ?)")
         .bind(id)

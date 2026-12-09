@@ -16,6 +16,8 @@ interface ChartTooltipProps {
   dir: Direction;
   /** Per series: drawn as bars, so its swatch is a square instead of a short line. */
   squares?: readonly boolean[];
+  /** The last line, after a seam: what a click on this mark does. Absent where the mark does nothing. */
+  hint?: string | null;
 }
 
 interface TipRow {
@@ -99,6 +101,7 @@ export function ChartTooltip(props: ChartTooltipProps) {
           </span>
         </p>
       ))}
+      {props.hint !== undefined && props.hint !== null && <p className="border-t border-seam pt-1.5 text-label-small text-muted">{props.hint}</p>}
     </div>
   );
 }

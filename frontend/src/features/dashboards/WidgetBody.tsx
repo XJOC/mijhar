@@ -1,11 +1,11 @@
 import { lazy, Suspense, type ReactNode } from 'react';
 
 import type { ChartType, QueryResult } from '../../api/types';
-import { DataTable } from '../../components/DataTable';
 import type { QueryWidget } from './cardKind';
 import { ChartSkeleton } from './charts/ChartSkeleton';
 import { KpiCard } from './charts/KpiCard';
 import { ResultChart } from './charts/ResultChart';
+import { MarkTable } from './MarkTable';
 
 // Each new type loads when a card of its type shows, so none of them is in the
 // first bundle (PROJECT_PLAN 2.17, rule 8). The line and the bar list stay
@@ -43,7 +43,7 @@ export function WidgetBody({ widget, result, stamp }: WidgetBodyProps) {
         <KpiCard result={result} money={visual.money} better={visual.better} />
       );
     case 'table':
-      return <DataTable result={result} money={visual.money} variant="card" />;
+      return <MarkTable result={result} money={visual.money} />;
     case 'progress':
       return (
         <Loaded kind={type}>
@@ -71,7 +71,7 @@ export function WidgetBody({ widget, result, stamp }: WidgetBodyProps) {
     case 'combo':
       return (
         <Loaded kind={type}>
-          <ComboChart result={result} visual={visual} rows={rows} />
+          <ComboChart result={result} visual={visual} title={title} rows={rows} />
         </Loaded>
       );
     case 'line':

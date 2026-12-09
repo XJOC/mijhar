@@ -2,11 +2,16 @@ import { useCallback, useMemo, useState, type ReactNode } from 'react';
 
 import type { QueryResult, VisualConfig } from '../../../api/types';
 import { RiyalSymbol } from '../../../components/Riyal';
+import { useMarks, type Marks } from '../drillContext';
 import { BarList } from './BarList';
 import { drawsBarList } from './barLayout';
+import { resolveAxes } from './axes';
+import { CanvasMarks } from './CanvasMarks';
 import { ChartCanvas } from './ChartCanvas';
+import type { ChartDrill } from './chartDrill';
+import { figureText } from './figure';
 import { chartConfig, chartRoom, pieNames } from './chartConfig';
-import { toChartData, type ChartData, type PlotType } from './chartData';
+import { toChartData, type ChartData, type PlotType, type Series } from './chartData';
 import { ChartLegend } from './ChartLegend';
 import { ChartProblemView } from './ChartProblemView';
 import { ChartTooltip } from './ChartTooltip';
@@ -36,6 +41,15 @@ function axisInRiyals(data: ChartData, type: PlotType): boolean {
   return type !== 'pie' && data.series.length > 0 && data.series.every((series) => series.money);
 }
 
+/** What the plot reads of the marks: which rows filter, which is lit, and the click. */
+function chartDrill(marks: Marks, series: Series | undefined): ChartDrill {
+  return {
+    clickable: (index) => marks.target(index) !== null,
+    pick: (index, native, canvas) => marks.pick(index, native, canvas, figureText(series, index)),
+    lit: marks.litIndex,
+  };
+}
+
 /**
  * A line, bar, area or pie chart of a query result, or the reason it cannot
  * be drawn. One series of bars over a few categories is a bar list (DESIGN.md,
@@ -47,21 +61,27 @@ export function ResultChart({ result, visual, type, label, cols, rows, stamp }: 
   const [tip, setTip] = useState<ChartTip | null>(null);
   // Chart.js reports on every pointer move; an unchanged tooltip keeps its render.
   const onTip = useCallback((next: ChartTip | null) => setTip((shown) => (sameTip(shown, next) ? shown : next)), []);
+  const [active, setActive] = useState<number | null>(null);
+  const checked = useMemo(() => toChartData(result, visual, type), [result, visual, type]);
+  const folded = checked.ok && type === 'pie' && checked.data.other ? checked.data.labels.length - 1 : undefined;
+  const marks = useMarks(result, resolveAxes(result, type, visual).x, folded);
+  const firstSeries = checked.ok ? checked.data.series[0] : undefined;
+  const drill = useMemo(() => (marks.active ? chartDrill(marks, firstSeries) : undefined), [marks, firstSeries]);
   const built = useMemo(() => {
-    const data = toChartData(result, visual, type);
-    if (!data.ok) {
-      return data;
+    if (!checked.ok) {
+      return checked;
     }
-    const total = type === 'pie' ? pieSum(data.data) : null;
-    const shares = type === 'pie' ? pieShares(data.data) : [];
-    return { ok: true as const, data: data.data, total, shares, config: chartConfig(data.data, type, look.theme, onTip, rows) };
-  }, [result, visual, type, look, onTip, rows]);
+    const { data } = checked;
+    const total = type === 'pie' ? pieSum(data) : null;
+    const shares = type === 'pie' ? pieShares(data) : [];
+    return { ok: true as const, data, total, shares, config: chartConfig(data, type, look.theme, onTip, rows, drill) };
+  }, [checked, type, look, onTip, rows, drill]);
 
   if (!built.ok) {
     return <ChartProblemView problem={built.problem} />;
   }
   if (drawsBarList(type, visual, result)) {
-    return <BarList data={built.data} stamp={stamp} />;
+    return <BarList data={built.data} marks={marks} stamp={stamp} />;
   }
   const { data, total, shares } = built;
   const [first] = data.series;
@@ -90,11 +110,12 @@ export function ResultChart({ result, visual, type, label, cols, rows, stamp }: 
           parent, never inside it, so the ring stays centred in it, under its total. */}
       <div dir="ltr" className={pie ? `flex min-h-0 flex-1 gap-3 ${names === 'side' ? 'max-phone:flex-col' : 'flex-col'}` : 'contents'}>
         <div className={`relative min-w-0 flex-1 ${legend ? 'min-h-30' : 'min-h-0'} ${pie ? '' : 'w-full'}`} onPointerLeave={() => setTip(null)}>
-          <ChartCanvas key={look.mode} config={built.config} label={label} />
+          <ChartCanvas key={look.mode} config={built.config} label={label} activeIndex={marks.active ? active : undefined} />
+          {marks.active && <CanvasMarks marks={marks} label={label} names={data.shown} figure={(index) => figureText(first, index)} onActive={setActive} />}
           {pie && total !== null && <PieTotal total={total} money={first?.money === true} decimals={first?.decimals ?? null} />}
-          {tip !== null && <ChartTooltip tip={tip} data={data} colors={colors} pie={pie} dir={look.dir} />}
+          {tip !== null && <ChartTooltip tip={tip} data={data} colors={colors} pie={pie} dir={look.dir} hint={marks.hint(tip.points[0]?.index ?? -1)} />}
         </div>
-        {pie && names !== 'none' && <PieNames names={data.shown} colors={colors} shares={shares} place={names} dir={look.dir} />}
+        {pie && names !== 'none' && <PieNames names={data.shown} colors={colors} shares={shares} place={names} dir={look.dir} marks={marks} figures={data.shown.map((_, index) => figureText(first, index))} />}
       </div>
     </div>
   );

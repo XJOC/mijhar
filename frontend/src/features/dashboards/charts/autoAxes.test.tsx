@@ -82,7 +82,7 @@ const cases: { type: ChartType; from: QueryResult; saved: VisualConfig; draw: Dr
     type: 'combo',
     from: months,
     saved: { x: 'month', y: ['orders', 'revenue'], money: [], lines: ['revenue'] },
-    draw: (from, visual) => <ComboChart result={from} visual={visual} rows={2} />,
+    draw: (from, visual) => <ComboChart title="t" result={from} visual={visual} rows={2} />,
   },
   {
     type: 'funnel',
@@ -129,7 +129,7 @@ test('a card saved with an x or with value columns keeps them, whatever the pick
 });
 
 test('the sentence a screen reader gets names the picked columns', () => {
-  const html = renderToStaticMarkup(<ComboChart result={months} visual={{ ...blank, lines: ['revenue'] }} rows={2} />);
+  const html = renderToStaticMarkup(<ComboChart title="t" result={months} visual={{ ...blank, lines: ['revenue'] }} rows={2} />);
   expect(html).toContain('role="img"');
   expect(html).toContain('orders');
   expect(html).toContain('revenue');

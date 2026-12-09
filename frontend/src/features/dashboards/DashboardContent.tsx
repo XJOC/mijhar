@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router';
 
 import type { DashboardView, FilterValues, Tab } from '../../api/types';
@@ -6,6 +6,8 @@ import { EmptyState } from '../../components/EmptyState';
 import { t } from '../../i18n';
 import { useMe } from '../auth/useMe';
 import { DashboardHeader } from './DashboardHeader';
+import { DrillNote } from './DrillNote';
+import { DrillProvider } from './DrillProvider';
 import { FilterBar } from './FilterBar';
 import { readFilterValues, writeFilterValues } from './filters';
 import { orderWidgets } from './grid';
@@ -47,6 +49,11 @@ export function DashboardContent({ dashboard }: { dashboard: DashboardView }) {
   const shown = useMemo(() => tabWidgets(widgets, tab), [widgets, tab]);
 
   const apply = (values: FilterValues) => setParams(writeFilterValues(dashboard.filters, values, params));
+  // A click on a mark is its own history entry (the default), so Back undoes it.
+  const applyFromMark = useCallback(
+    (values: FilterValues) => setParams((current) => writeFilterValues(dashboard.filters, values, current)),
+    [dashboard.filters, setParams],
+  );
   const onClearFilters = hasValues(applied) ? () => apply({}) : undefined;
 
   let board = <TabBoard widgets={shown} layout={dashboard.layout} filters={applied} onClearFilters={onClearFilters} admin={admin} projectName={projectName} />;
@@ -55,21 +62,24 @@ export function DashboardContent({ dashboard }: { dashboard: DashboardView }) {
   }
 
   return (
-    <div className="h-full overflow-auto px-6 pt-4.5 pb-6 max-phone:h-auto max-phone:overflow-visible max-phone:px-3.5 max-phone:pt-3.5">
-      <DashboardHeader dashboard={dashboard} canEdit={admin} tab={tab} canRefresh={runsQueries(shown)} />
-      {dashboard.filters.length > 0 ? (
-        // Keyed by the applied values, so going back or forward restarts the draft from them,
-        // while opening another tab leaves a draft alone.
-        <FilterBar key={JSON.stringify(applied)} filters={dashboard.filters} applied={applied} onApply={apply} />
-      ) : (
-        <div className="h-4.5" />
-      )}
-      {tab !== null && <TabStrip tabs={dashboard.tabs} openId={tab.id} onOpen={(next) => setParams(withOpenTab(params, next))} />}
-      {tab !== null && missing && !noticeClosed && <MissingTabNotice onClose={() => setNoticeClosed(true)} />}
-      <Panel dashboard={dashboard} tab={tab}>
-        {board}
-      </Panel>
-      <p className="mt-3.5 text-end text-label text-muted">{t('workspace.credit')}</p>
-    </div>
+    <DrillProvider filters={dashboard.filters} applied={applied} onChange={applyFromMark}>
+      <div className="h-full overflow-auto px-6 pt-4.5 pb-6 max-phone:h-auto max-phone:overflow-visible max-phone:px-3.5 max-phone:pt-3.5">
+        <DashboardHeader dashboard={dashboard} canEdit={admin} tab={tab} canRefresh={runsQueries(shown)} />
+        {dashboard.filters.length > 0 ? (
+          // Keyed by the applied values, so going back or forward restarts the draft from them,
+          // while opening another tab leaves a draft alone.
+          <FilterBar key={JSON.stringify(applied)} filters={dashboard.filters} applied={applied} onApply={apply} />
+        ) : (
+          <div className="h-4.5" />
+        )}
+        <DrillNote />
+        {tab !== null && <TabStrip tabs={dashboard.tabs} openId={tab.id} onOpen={(next) => setParams(withOpenTab(params, next))} />}
+        {tab !== null && missing && !noticeClosed && <MissingTabNotice onClose={() => setNoticeClosed(true)} />}
+        <Panel dashboard={dashboard} tab={tab}>
+          {board}
+        </Panel>
+        <p className="mt-3.5 text-end text-label text-muted">{t('workspace.credit')}</p>
+      </div>
+    </DrillProvider>
   );
 }

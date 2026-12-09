@@ -21,7 +21,7 @@ use clap::Parser;
 use tokio::net::TcpListener;
 
 use crate::backup::BackupError;
-use crate::cli::{Cli, Command, CreateAdminError};
+use crate::cli::{Cli, Command, CreateAdminError, SetPasswordError};
 use crate::config::{Config, ConfigError};
 use crate::state::AppState;
 
@@ -55,6 +55,8 @@ enum StartupError {
     Serve(#[source] std::io::Error),
     #[error(transparent)]
     CreateAdmin(#[from] CreateAdminError),
+    #[error(transparent)]
+    SetPassword(#[from] SetPasswordError),
     #[error(transparent)]
     Backup(#[from] BackupError),
 }
@@ -90,6 +92,15 @@ fn run() -> Result<(), StartupError> {
             let pool = open_database(&config).await?;
             Ok(cli::create_admin(&pool, &email).await?)
         }),
+        Some(Command::SetPassword { email }) => {
+            // Read before the runtime starts: a missing line must fail
+            // without opening the database.
+            let password = cli::read_password_line(&mut std::io::stdin().lock())?;
+            runtime.block_on(async {
+                let pool = open_database(&config).await?;
+                Ok(cli::set_password(&pool, &email, password).await?)
+            })
+        }
         // Opens its own read-only connection: a backup must not create or
         // migrate the database.
         Some(Command::Backup { path }) => {

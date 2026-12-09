@@ -1,3 +1,4 @@
+use std::io::BufRead;
 use std::path::{Path, PathBuf};
 
 use bi_store::StoreError;
@@ -6,7 +7,9 @@ use bi_store::repos::users;
 use clap::{Parser, Subcommand};
 use sqlx::SqlitePool;
 
+use crate::auth::password::{self, Hasher};
 use crate::backup::{self, BackupError};
+use crate::error::AppError;
 
 /// Without a command, `mijhar` runs the server.
 #[derive(Debug, Parser)]
@@ -23,6 +26,9 @@ pub enum Command {
         #[arg(long)]
         email: String,
     },
+    /// Set a user's password, read as one line from standard input, and end
+    /// all of the user's sessions.
+    SetPassword { email: String },
     /// Copy the whole database to a new file, while the server keeps running.
     Backup {
         /// The new file. Its folder must exist, and an existing file is
@@ -60,6 +66,59 @@ pub async fn create_admin(pool: &SqlitePool, email: &str) -> Result<(), CreateAd
     Ok(())
 }
 
+#[derive(Debug, thiserror::Error)]
+pub enum SetPasswordError {
+    #[error("no password on standard input")]
+    NoPassword,
+    #[error("the password must be at least 10 characters")]
+    TooShort,
+    #[error("the password must be at most 128 characters")]
+    TooLong,
+    #[error("no user with this email")]
+    NoUser,
+    #[error("could not hash the password")]
+    Hash,
+    #[error("could not save the password")]
+    Store(#[source] StoreError),
+}
+
+/// One line, without its line ending. Everything else in the line, spaces
+/// included, is the password.
+pub fn read_password_line(input: &mut impl BufRead) -> Result<String, SetPasswordError> {
+    let mut line = String::new();
+    let read = input
+        .read_line(&mut line)
+        .map_err(|_| SetPasswordError::NoPassword)?;
+    if read == 0 {
+        return Err(SetPasswordError::NoPassword);
+    }
+    Ok(line.trim_end_matches(['\n', '\r']).to_owned())
+}
+
+pub async fn set_password(
+    pool: &SqlitePool,
+    email: &str,
+    new_password: String,
+) -> Result<(), SetPasswordError> {
+    password::validate(&new_password).map_err(|err| match err {
+        AppError::PasswordTooShort => SetPasswordError::TooShort,
+        _ => SetPasswordError::TooLong,
+    })?;
+    let user = users::find_by_email(pool, email.trim())
+        .await
+        .map_err(SetPasswordError::Store)?
+        .ok_or(SetPasswordError::NoUser)?;
+    let hash = Hasher::new()
+        .hash(new_password)
+        .await
+        .map_err(|_| SetPasswordError::Hash)?;
+    users::set_password_hash(pool, user.id, &hash, None)
+        .await
+        .map_err(SetPasswordError::Store)?;
+    println!("password set: {}", user.email);
+    Ok(())
+}
+
 pub async fn backup(database: &Path, dest: &Path) -> Result<(), BackupError> {
     let written = backup::write(database, dest).await?;
     println!("{}\t{} bytes", written.path.display(), written.bytes);
@@ -90,6 +149,76 @@ mod tests {
             Some(Command::Backup { path }) if path == Path::new("/backups/a.db")
         ));
         assert!(Cli::try_parse_from(["mijhar", "backup"]).is_err());
+    }
+
+    #[test]
+    fn parses_set_password() {
+        let cli = Cli::try_parse_from(["mijhar", "set-password", "a@x.com"]).unwrap();
+        assert!(matches!(
+            cli.command,
+            Some(Command::SetPassword { email }) if email == "a@x.com"
+        ));
+        assert!(Cli::try_parse_from(["mijhar", "set-password"]).is_err());
+    }
+
+    #[test]
+    fn reads_one_line_and_drops_only_the_line_ending() {
+        let mut input = &b" two words \r\nsecond line\n"[..];
+        assert_eq!(read_password_line(&mut input).unwrap(), " two words ");
+        let mut empty = &b""[..];
+        assert!(matches!(
+            read_password_line(&mut empty),
+            Err(SetPasswordError::NoPassword)
+        ));
+    }
+
+    #[tokio::test]
+    async fn set_password_hashes_and_ends_all_sessions() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        let (user, cookie) = test_support::signed_in(&state.pool, "a@x.com", Role::Viewer, 3600)
+            .await
+            .unwrap();
+        set_password(&state.pool, "A@x.com", "long enough password".to_owned())
+            .await
+            .unwrap();
+        let stored = users::find_by_email(&state.pool, "a@x.com")
+            .await
+            .unwrap()
+            .unwrap();
+        assert!(
+            stored
+                .password_hash
+                .is_some_and(|h| h.starts_with("$argon2id$"))
+        );
+        let id = cookie.trim_start_matches("mijhar_session=");
+        let session =
+            bi_store::repos::sessions::find_active(&state.pool, &crate::auth::stored_id(id))
+                .await
+                .unwrap();
+        assert!(session.is_none(), "{}", user.id);
+    }
+
+    #[tokio::test]
+    async fn set_password_refuses_unknown_users_and_bad_passwords() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        create_admin(&state.pool, "a@x.com").await.unwrap();
+        assert!(matches!(
+            set_password(
+                &state.pool,
+                "ghost@x.com",
+                "long enough password".to_owned()
+            )
+            .await,
+            Err(SetPasswordError::NoUser)
+        ));
+        assert!(matches!(
+            set_password(&state.pool, "a@x.com", "short".to_owned()).await,
+            Err(SetPasswordError::TooShort)
+        ));
+        assert!(matches!(
+            set_password(&state.pool, "a@x.com", "a".repeat(129)).await,
+            Err(SetPasswordError::TooLong)
+        ));
     }
 
     #[tokio::test]

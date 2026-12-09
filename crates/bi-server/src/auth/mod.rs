@@ -1,5 +1,6 @@
 //! Sign-in, sessions and the `Origin` check.
 
+mod attempts;
 mod cookie;
 #[cfg(feature = "dev-login")]
 mod dev_login;
@@ -8,17 +9,21 @@ mod hex;
 mod identity;
 mod oidc;
 mod origin;
+pub(crate) mod password;
 mod session;
+mod signin;
 
 use axum::extract::State;
 use axum::http::StatusCode;
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use axum_extra::extract::cookie::CookieJar;
-use bi_store::models::Role;
+use bi_store::models::{Role, User};
 use serde::{Deserialize, Serialize};
 
+pub(crate) use attempts::Attempts;
 pub use origin::require_same_origin;
+pub(crate) use session::current_stored_id;
 #[cfg(test)]
 pub(crate) use session::stored_id;
 pub use session::{AdminUser, CurrentUser};
@@ -30,6 +35,9 @@ pub fn router() -> Router<AppState> {
     let router = Router::new()
         .route("/oidc/start", get(oidc::start))
         .route("/oidc/callback", get(oidc::callback))
+        .route("/methods", get(signin::methods))
+        .route("/setup", post(signin::setup))
+        .route("/password", post(signin::sign_in))
         .route("/me", get(me))
         .route("/logout", post(logout));
     #[cfg(feature = "dev-login")]
@@ -39,20 +47,26 @@ pub fn router() -> Router<AppState> {
 
 /// `GET /auth/me`, as fixed in section 8 of the plan.
 #[derive(Debug, Serialize)]
-struct MeResponse {
+pub(super) struct MeResponse {
     id: i64,
     email: String,
     name: String,
     role: RoleName,
 }
 
+impl From<User> for MeResponse {
+    fn from(user: User) -> Self {
+        Self {
+            id: user.id,
+            email: user.email,
+            name: user.name,
+            role: user.role.into(),
+        }
+    }
+}
+
 async fn me(CurrentUser(user): CurrentUser) -> Json<MeResponse> {
-    Json(MeResponse {
-        id: user.id,
-        email: user.email,
-        name: user.name,
-        role: user.role.into(),
-    })
+    Json(user.into())
 }
 
 async fn logout(

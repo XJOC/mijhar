@@ -33,16 +33,29 @@
 
 > **الإصدار 2.20 (2026-12-08):** اللغات يترجمها المجتمع: ملف لكل لغة، وما لم يُترجم يظهر بالإنجليزية.
 
-> **الإصدار 2.21 (2026-12-09):** عقد الإعداد الأول والدخول بكلمة مرور: الجدول والـAPI وأمر استعادة المدير.
+> **الإصدار 2.21 (2026-12-09):** عقد الإعداد الأول والدخول بكلمة مرور: الجدول والـAPI وأمر استعادة المدير. وPostgreSQL مصدراً ثانياً، والنقر على الرسم يفلتر اللوحة (بلا صفحة الصفوف بعد).
 
-> **الإصدار 2.22 (2026-12-09):** PostgreSQL مصدراً ثانياً، والنقر على الرسم يفلتر اللوحة (بلا صفحة الصفوف بعد).
+> **الإصدار 2.22 (2026-12-09):** عقد قاعدة المشروع من شاشة الإدارة: أعمدة الاتصال وكلمة المرور المشفّرة، وشكل المشروع في الـAPI، ورمزا خطأ، وما يحدث بلا `SECRET_KEY`.
 
 ---
 
 ## 0. ما تغيّر
 
-### في الإصدار 2.22
+### في الإصدار 2.22: قاعدة المشروع من الشاشة
+عقد البند 6 فرع 4 من القسم 10 (بعد v1)، مكتوباً في القسمين 6 و8 قبل فتح مساراته.
+
 | البند | الإصدار 2.21 | الإصدار 2.22 |
+| --- | --- | --- |
+| اتصال المشروع | `env_url_key` إلزامي، والرابط في البيئة | طريقة واحدة من اثنتين: حقول من الشاشة (العنوان والمنفذ والمستخدم وكلمة المرور)، أو `env_url_key` كما هو |
+| كلمة مرور القاعدة | في رابط البيئة وحده | من الشاشة: مشفّرة بـ`ChaCha20-Poly1305` بمفتاح `SECRET_KEY` من البيئة. لا يعيدها الـAPI، ولا تُسجَّل، ولا تظهر في رسالة خطأ |
+| جدول `projects` | `env_url_key NOT NULL` | `006_project_connection.sql` يعيد بناءه: `env_url_key` اختياري، وأربعة أعمدة للاتصال |
+| شكل Project | `env_url_key` نص | `env_url_key` نص أو `null`، و`connection` كائن أو `null`، واحد منهما بالضبط |
+| بلا `SECRET_KEY` | لا معنى له | حفظ كلمة مرور يُرفض بـ`503 secret_key_missing`، وتشغيل مشروع بكلمة محفوظة كذلك. مشاريع `env_url_key` تعمل |
+| مفتاح تغيّر | لا معنى له | `503 secret_key_mismatch` حتى يُعيد المدير إدخال كلمة المرور |
+| PostgreSQL من الشاشة | لا معنى له | لا: `postgres` يتصل بـ`env_url_key` وحده، لأنه يحتاج اسم قاعدة غير المخطط (`db_name`). يُضاف حين يُطلب، بعمود جديد بلا إعادة بناء |
+
+### في الإصدار 2.21: PostgreSQL والنقر على الرسم
+| البند | قبل | بعد |
 | --- | --- | --- |
 | نوع المشروع | `mysql` وحده، وغيره `422 source_kind_unsupported` | `mysql` و`postgres`. `sqlite` يبقى مرفوضاً حتى مرحلته |
 | ميزة `postgres` في `sqlx` | مؤجلة | تُضاف إلى سطر `sqlx` الموجود في `Cargo.toml` (القسم 3 أذن بها لهذه المرحلة) |
@@ -712,11 +725,59 @@ ALTER TABLE users ADD COLUMN password_hash TEXT;
 * لا جدول لمحاولات الدخول: العدّاد في الذاكرة بحد 1000 بريد، ويضيع عند إعادة التشغيل عمداً.
 * تغيير كلمة المرور يحذف كل جلسات المستخدم إلا الجلسة التي غيّرتها.
 
+### `006_project_connection.sql`
+(الخطة 2.22)
+```sql
+-- no-transaction
+-- env_url_key يصير اختيارياً، وتغيير NOT NULL في SQLite يتطلب إعادة بناء الجدول.
+-- projects جدول أب: حذفه والمفاتيح الأجنبية مفعّلة يحذف صلاحياته وسجلاته (CASCADE) أو يفشل (RESTRICT).
+-- لذلك يعمل الترحيل خارج معاملة sqlx، ويطفئ المفاتيح، ويبني الجدول في معاملته هو، ثم يعيدها.
+PRAGMA foreign_keys = OFF;
+BEGIN IMMEDIATE;
+CREATE TABLE projects_new (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    slug TEXT NOT NULL UNIQUE,
+    kind TEXT NOT NULL DEFAULT 'mysql' CHECK (kind IN ('mysql', 'postgres', 'sqlite')),
+    -- الطريقة الثانية: اسم متغير البيئة الذي يحوي الرابط. NULL = الاتصال من الشاشة
+    env_url_key TEXT UNIQUE,
+    -- الاتصال من الشاشة: الثلاثة معاً أو لا شيء
+    db_host TEXT,
+    db_port INTEGER CHECK (db_port BETWEEN 1 AND 65535),
+    db_user TEXT,
+    -- nonce من 12 بايت ثم النص المشفّر ووسمه (ChaCha20-Poly1305، مفتاح SECRET_KEY).
+    -- NULL = لم تُدخل بعد (مشروع أنشأته أداة النقل مثلاً)، والتشغيل يرد source_not_configured
+    db_password_enc BLOB,
+    db_name TEXT NOT NULL,
+    max_connections INTEGER NOT NULL DEFAULT 3,
+    max_rows INTEGER NOT NULL DEFAULT 5000,
+    max_bytes INTEGER NOT NULL DEFAULT 8388608,
+    query_timeout_ms INTEGER NOT NULL DEFAULT 10000,
+    is_active INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    CHECK ((env_url_key IS NULL) <> (db_host IS NULL)),
+    CHECK ((db_host IS NULL) = (db_port IS NULL) AND (db_host IS NULL) = (db_user IS NULL)),
+    CHECK (db_host IS NOT NULL OR db_password_enc IS NULL)
+);
+INSERT INTO projects_new (id, name, slug, kind, env_url_key, db_name, max_connections,
+                          max_rows, max_bytes, query_timeout_ms, is_active, created_at)
+    SELECT id, name, slug, kind, env_url_key, db_name, max_connections,
+           max_rows, max_bytes, query_timeout_ms, is_active, created_at FROM projects;
+DROP TABLE projects;
+ALTER TABLE projects_new RENAME TO projects;
+COMMIT;
+PRAGMA foreign_keys = ON;
+```
+* **رقم آخر معرّف** في `sqlite_sequence` يُنقل إلى الجدول الجديد قبل الحذف، فلا يعود معرّف مشروع محذوف.
+* **اختبار الترحيل:** قاعدة على 005 فيها مشروعان ومجلدات ولوحات وبطاقات وصلاحيات وسجلات، تُرحَّل إلى 006 ثم: كل الصفوف باقية بمعرّفاتها، و`PRAGMA foreign_key_check` فارغ، و`PRAGMA foreign_keys` يعود 1 على كل اتصال، ومشروع جديد يأخذ معرّفاً أكبر من أي معرّف سابق.
+* **لا مفتاح في القاعدة:** `SECRET_KEY` لا يُكتب في SQLite ولا في أي ملف يكتبه مِجهَر. نسخة احتياطية بلا المفتاح لا تفتح أي قاعدة مشروع.
+* **لا ربط للنص المشفّر بالمشروع (AAD):** نقل النص المشفّر بين صفين يتطلب كتابة في SQLite، ومن يكتب فيها يملك أكثر من ذلك.
+
 ---
 
 ## 7. نموذج الأمان
 
-1. **المحرك هو الحد الحقيقي:** لكل مشروع مستخدم قراءة خاص ورابطه في `.env` تحت `env_url_key`. مشروعان لا يشتركان في مستخدم ولا في pool.
+1. **المحرك هو الحد الحقيقي:** لكل مشروع مستخدم قراءة خاص، ورابطه في `.env` تحت `env_url_key` أو حقوله من شاشة الإدارة (الخطة 2.22). مشروعان لا يشتركان في مستخدم ولا في pool.
 
    | المحرك | مستخدم القراءة | الجلسة | قتل الاستعلام البطيء |
    | --- | --- | --- | --- |
@@ -846,14 +907,18 @@ ALTER TABLE users ADD COLUMN password_hash TEXT;
 // بريد غير موجود، أو معطّل، أو بلا كلمة مرور، أو كلمة خاطئة: 401 invalid_credentials، الرد نفسه والزمن نفسه تقريباً
 // (يُحسب hash وهمي للبريد غير الموجود)، فلا يكشف الرد أي البريدات موجودة.
 // خمس محاولات فاشلة للبريد الواحد في 15 دقيقة: 429 too_many_attempts حتى تنقضي الدقائق، ولو صحّت الكلمة.
+// الرد 429 يحمل ترويسة Retry-After بالثواني الباقية، فتعرض الواجهة عدّاداً تنازلياً.
 
 // PUT /admin/users/:id/password: للمدير. 204 بلا جسم. يحذف جلسات المستخدم إلا جلسة الطالب.
 { "password": "…" }
 // User في /admin/users يضيف: "has_password": true
 ```
 * **كلمة المرور:** من 10 إلى 128 حرفاً (أحرف لا بايتات). أقصر: `422 password_too_short`. أطول: `422 invalid_input`، لأن الحد الأعلى يحمي زمن الـhash.
-* **argon2id:** ذاكرة 9 MiB، و4 دورات، وخيط واحد. عملية hash واحدة في كل لحظة (`Semaphore` بخانة واحدة)، والانتظار عليها 5 ثوانٍ على الأكثر ثم `503 server_busy`. يمر بـ`just mem` ومعه طلبات دخول.
-* **العدّاد:** `moka` بحد 1000 بريد وعمر 15 دقيقة من أول فشل. البريد يُخزَّن بأحرف صغيرة. دخول ناجح يصفّر عدّاد بريده.
+* **argon2id:** ذاكرة 9 MiB، و4 دورات، وخيط واحد. عملية hash واحدة في كل لحظة (`Semaphore` بخانة واحدة)، والانتظار عليها 5 ثوانٍ على الأكثر ثم `503 server_busy`، في المسارات الثلاثة التي تحسب hash (`/auth/setup` و`/auth/password` و`PUT /admin/users/:id/password`). يمر بـ`just mem` ومعه طلبات دخول.
+* **العدّاد:** بحد 1000 بريد وعمر 15 دقيقة من أول فشل. البريد يُخزَّن بأحرف صغيرة. دخول ناجح يصفّر عدّاد بريده.
+  * **يفشل مغلقاً:** حين يمتلئ العدّاد ولا مكان لبريد جديد بعد حذف المنتهي، يُرفض دخول ذلك البريد بـ`429 too_many_attempts` حتى يفرغ مكان. لا يُقبل بريد لا يُعدّ، وإلا ملأ المهاجم العدّاد ببريدات وهمية ثم جرّب كلمات بريد حقيقي بلا حد.
+* **`password_hash` لا يُطبع:** نوع المستخدم في `bi-store` لا يطبع الـhash في `Debug`.
+* **التحقق من الحقول في الواجهة:** البريد والاسم وطول الكلمة تُفحص في المتصفح قبل الإرسال، فلا حقل `field` في `422 invalid_input`.
 * **السجل:** لا كلمة مرور ولا hash في السجل ولا في رسالة خطأ. محاولة فاشلة تُسجَّل بسطر `info` بلا البريد.
 * **`mijhar set-password <email>`:** أمر CLI يقرأ الكلمة من stdin (سطر واحد)، بالقواعد نفسها، ويحذف كل جلسات المستخدم. مستخدم غير موجود: رسالة وexit غير صفري.
 * **الواجهة:** `AuthGuard` يسأل `/auth/methods` حين لا جلسة: `setup` تحوّل إلى صفحة الإعداد، وإلا صفحة الدخول بنموذج كلمة المرور وزر OIDC إن كان `oidc`. شاشة المستخدمين تعرض `has_password` وزر "تعيين كلمة مرور".
@@ -879,11 +944,15 @@ ALTER TABLE users ADD COLUMN password_hash TEXT;
 // مستخدم غير موجود: 404 not_found. المدير على نفسه: 409 conflict، حتى لا يُخرج نفسه دون طريق عودة مضمون.
 
 // Project. GET /admin/projects يعيد [Project] مرتبة بالاسم. env_url_key اسم المتغير لا قيمته.
-{ "id": 1, "name": "…", "slug": "sales", "kind": "mysql", "env_url_key": "SALES_DB_URL", "db_name": "sales",
-  "max_connections": 3, "max_rows": 5000, "max_bytes": 8388608, "query_timeout_ms": 10000, "is_active": true }
-// POST /admin/projects و PUT /admin/projects/:id: الجسم هو Project بلا id.
+// الاتصال بطريقة واحدة بالضبط (الخطة 2.22): connection من الشاشة وenv_url_key null، أو العكس.
+{ "id": 1, "name": "…", "slug": "sales", "kind": "mysql", "env_url_key": null,
+  "connection": { "host": "db.example.com", "port": 3306, "user": "reader", "has_password": true },
+  "db_name": "sales", "max_connections": 3, "max_rows": 5000, "max_bytes": 8388608, "query_timeout_ms": 10000,
+  "is_active": true }
+// POST /admin/projects و PUT /admin/projects/:id: الجسم هو Project بلا id، وconnection فيه password بدل has_password.
+// قواعد connection وpassword في فقرة "قاعدة المشروع من الشاشة" بعد هذه الأشكال.
 // name وdb_name غير فارغين. slug من [a-z0-9-]، وenv_url_key من [A-Z0-9_]. الحدود الأربعة أكبر من صفر.
-// kind غير "mysql" و"postgres" (الخطة 2.22): 422 source_kind_unsupported. slug أو env_url_key مكرر: 409 conflict.
+// kind غير "mysql" و"postgres" (الخطة 2.21): 422 source_kind_unsupported. slug أو env_url_key مكرر: 409 conflict.
 // DELETE مشروع فيه مجلدات: 409 not_empty.
 
 // Folder. GET /admin/folders?project_id=1 يعيد [Folder] مرتبة بـsort_order
@@ -958,6 +1027,35 @@ ALTER TABLE users ADD COLUMN password_hash TEXT;
 //   second_axis: true | false، في combo فقط. غيابه = تلقائي: محور ثانٍ حين يختلف أكبر القيم بأكثر من 10 مرات.
 ```
 
+**قاعدة المشروع من الشاشة (الخطة 2.22):**
+```jsonc
+// connection في POST وPUT /admin/projects:
+"connection": { "host": "db.example.com", "port": 3306, "user": "reader", "password": "…" }
+// password نص أو null. null = لا تغيير: تبقى الكلمة المحفوظة إن وُجدت، وإلا يبقى المشروع بلا كلمة (has_password: false).
+// "env_url_key": "SALES_DB_URL" مع "connection": null = الطريقة الثانية، ويُحذف معها ما حُفظ من اتصال وكلمة.
+```
+* **طريقة واحدة:** `env_url_key` و`connection` كلاهما `null` أو كلاهما غير `null`: `422 invalid_input`. `connection` مع `kind = "postgres"`: `422 invalid_input` (القسم 0، الإصدار 2.22).
+* **الحقول:** `host` من 1 إلى 255 حرفاً بلا مسافات، و`port` من 1 إلى 65535، و`user` من 1 إلى 80 حرفاً غير فارغ، و`password` من 1 إلى 256 حرفاً. مخالفة: `422 invalid_input`. الواجهة تفحصها قبل الإرسال.
+* **`SECRET_KEY`:** 64 حرفاً hex، أي 32 بايت (`openssl rand -hex 32`)، يُقرأ عند الإقلاع. قيمة بصيغة أخرى: الخادم لا يبدأ، ورسالته تذكر اسم المتغير لا قيمته. غيابه لا يمنع الإقلاع.
+* **بلا `SECRET_KEY`:**
+  * طلب فيه `password` نصاً: `503 secret_key_missing`، ولا يُحفظ شيء.
+  * حفظ بلا كلمة جديدة (`password: null`) يعمل، لأنه لا يشفّر شيئاً.
+  * تشغيل مشروع له كلمة محفوظة: `503 secret_key_missing`.
+  * مشاريع `env_url_key` تعمل كما هي.
+* **مفتاح تغيّر:** فك التشفير يفشل: `503 secret_key_mismatch`، وسطر `warn` فيه `project_id` وحده. العلاج إدخال الكلمة من جديد. لا تدوير للمفتاح.
+* **بلا كلمة:** `connection` و`has_password: false`: التشغيل `503 source_not_configured`، كمتغير بيئة غير مضبوط.
+* **أين تُفك:** حيث يصير صف المشروع `ProjectSource` للمحرك، وهو مكان واحد. فكل طريق تنفيذ (run وexport وpreview-sql وtest والمستعرض وقيم الفلاتر) يمر بالقواعد نفسها. التشفير وفكه في وحدة واحدة في `bi-server`. المحرك و`bi-store` لا يعرفان التشفير.
+* **الاتصال من الحقول:** المحرك يبني خيارات الاتصال من الحقول مباشرة (`host` و`port` و`username` و`password`، و`database` من `db_name`)، لا من رابط نصي. فكلمة فيها `@` أو `/` تعمل، ولا يوجد نص فيه الكلمة قد يُطبع. TLS بافتراض `sqlx` (`preferred`). خيار آخر (`ssl-mode` أو socket) عبر `env_url_key`.
+* **الحفظ يبطل الـpool:** كل `PUT` ناجح و`DELETE` يُسقط pool المشروع وكاش نتائجه كما اليوم (القسم 7، البند 2)، ولو تغيّرت الكلمة وحدها، فالطلب التالي يتصل بالقيم الجديدة. `POST` لا pool له بعد. طلب مرفوض (`422` أو `503`) لا يغيّر شيئاً ولا يُسقط شيئاً.
+* **لا تخرج الكلمة أبداً:** لا يعيدها أي رد (لا حقل `password` في أي رد)، ولا تُكتب في السجل بأي مستوى، ولا في رسالة خطأ، ولا تُخزَّن نصاً في SQLite. أنواع Rust التي تحمل الكلمة أو نصها المشفّر أو المفتاح لا تطبعها في `Debug`، ولا تُشتق لها `Serialize`.
+* **اختبار الأمان (قبول المسار):** كلمة مميزة تُحفظ، ثم يُثبت الاختبار أنها:
+  1. لا تظهر في جسم أي رد من `POST` و`PUT` و`GET /admin/projects` و`test` و`run` الفاشل.
+  2. لا تظهر في السجل، ملتقطاً بمستوى `trace` لكل المكتبات، أثناء الحفظ واختبار اتصال فاشل (عنوان لا يرد) واختبار بكلمة خاطئة على MySQL حقيقي.
+  3. لا تظهر في بايتات ملف SQLite ولا في ملف `mijhar backup`.
+  4. لا تظهر في `Debug` لـ`Project` و`ProjectSource` و`Config`، ولا يظهر المفتاح.
+  * والكلمة نفسها تُشفَّر مرتين بنصين مختلفين (nonce عشوائي من `getrandom`).
+* **الواجهة:** نموذج المشروع يختار الطريقة: "من هذه الشاشة" افتراضياً، و"متغير بيئة" للمتقدم. حقل الكلمة `type="password"` و`autocomplete="new-password"`، ولا يُملأ أبداً بقيمة. عند التعديل وللمشروع كلمة: الحقل الفارغ يعني بقاءها (`password: null`). المنفذ الافتراضي 3306.
+
 **التنفيذ والتصدير والمعاينة واختبار الاتصال:**
 
 ```jsonc
@@ -1000,7 +1098,8 @@ ALTER TABLE users ADD COLUMN password_hash TEXT;
 
 // رموز حالة أخطاء التنفيذ (run وexport.csv وpreview-sql وtest):
 //   422: template_* و sql_* و query_failed و column_unreadable و output_too_small و source_kind_unsupported
-//   503: source_not_configured و source_unavailable و unavailable.   504: query_timeout
+//   503: source_not_configured و source_unavailable و unavailable و secret_key_missing و secret_key_mismatch (الخطة 2.22).
+//   504: query_timeout
 //   409 project_inactive: تنفيذ على مشروع معطّل (المدير؛ غيره يرى 403 forbidden كما في اللوحة).
 ```
 
@@ -1197,6 +1296,7 @@ ALTER TABLE users ADD COLUMN password_hash TEXT;
       * كلمة المرور تُشفَّر بـ`ChaCha20-Poly1305` بمفتاح `SECRET_KEY` من البيئة (32 بايت)، ولا يعيدها الـAPI أبداً، ولا تُكتب في السجل.
       * بلا `SECRET_KEY` تُرفض الإضافة من الشاشة برمز خطأ واضح، ويبقى `env_url_key` يعمل.
       * الحفظ يبطل الـpool كما اليوم. نسخة احتياطية بلا المفتاح لا تفتح أي قاعدة.
+      * العقد في القسم 6 (`006_project_connection.sql`) والقسم 8 فقرة "قاعدة المشروع من الشاشة" (الخطة 2.22). MySQL وMariaDB وحدهما من الشاشة الآن.
    5. **أداة النقل تنشئ المشاريع:** سكربت التصدير يحفظ لكل قاعدة في Metabase المحرك والعنوان والمنفذ واسم القاعدة واسم المستخدم، بلا كلمة المرور. الأداة تنشئ مشروعاً لكل قاعدة فيها أسئلة، و`--map` يبقى لمن يريد مشروعاً موجوداً. لا يُفتح مساره قبل دمج `import-parity` و`import-mbql`، لأنهما يعدّلان الملفات نفسها.
    6. **اللغات:**
       * `en.json` ومبدّل لغة في الشريط العلوي. الاختيار يُحفظ في المتصفح، و`dir` يتبع اللغة.

@@ -1,6 +1,7 @@
 import type { ChartConfiguration, ChartDataset, Plugin, Scale } from 'chart.js';
 
 import { isTime } from './barLayout';
+import { drillOptions, type ChartDrill } from './chartDrill';
 import type { ChartData, PlotType, Series } from './chartData';
 import { formatAxisValue, NUMBER_LOCALE } from './format';
 import { isQuietSeries, plotColors, type Palette } from './palette';
@@ -177,6 +178,60 @@ export function crosshair(color: string): Plugin<AxisType> {
   };
 }
 
+// The mark that is not kept shows through at 55%: the veil is the panel colour at this alpha.
+export const DIMMED_ALPHA = '73';
+
+/**
+ * Under the pointer, or at the lit mark when the pointer is away, one row of
+ * bars stays whole and every other bar is veiled with the panel colour.
+ */
+export function dimOthers(color: string, lit: number | null): Plugin<AxisType> {
+  return {
+    id: 'dimOthers',
+    afterDatasetDraw(chart, args) {
+      const keep = chart.tooltip?.getActiveElements()[0]?.index ?? lit;
+      if (keep === null || args.meta.type !== 'bar') {
+        return;
+      }
+      const { ctx } = chart;
+      ctx.save();
+      ctx.fillStyle = color;
+      args.meta.data.forEach((bar, index) => {
+        if (index !== keep) {
+          const { x, y, base, width } = bar.getProps(['x', 'y', 'base', 'width'], true);
+          ctx.beginPath();
+          ctx.roundRect(x - width / 2, Math.min(y, base), width, Math.abs(base - y), [3, 3, 0, 0]);
+          ctx.fill();
+        }
+      });
+      ctx.restore();
+    },
+  };
+}
+
+/** The point a filter holds, kept as the 9px dot a hovered point shows. */
+function litPoint(color: string, ring: string, lit: number | null): Plugin<AxisType> {
+  return {
+    id: 'litPoint',
+    afterDatasetsDraw(chart) {
+      const point = lit === null ? undefined : chart.getDatasetMeta(0).data[lit];
+      if (point === undefined) {
+        return;
+      }
+      const { ctx } = chart;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(point.x, point.y, 4.5, 0, 2 * Math.PI);
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = ring;
+      ctx.stroke();
+      ctx.restore();
+    },
+  };
+}
+
 export function lineDataset(series: Series, color: string, primary: boolean, type: PlotType, theme: ChartTheme): ChartDataset<'line'> {
   return {
     type: 'line',
@@ -207,7 +262,7 @@ export function barDataset(series: Series, color: string): ChartDataset<'bar'> {
   };
 }
 
-function axisConfig(data: ChartData, type: PlotType, theme: ChartTheme, onTip: OnTip, room: ChartRoom): ChartConfiguration<AxisType> {
+function axisConfig(data: ChartData, type: PlotType, theme: ChartTheme, onTip: OnTip, room: ChartRoom, drill?: ChartDrill): ChartConfiguration<AxisType> {
   const font = { family: theme.font, size: theme.fontSize };
   const colors = plotColors(theme, data, type);
   const datasets = data.series.map((series, index): ChartDataset<AxisType> => {
@@ -223,6 +278,7 @@ function axisConfig(data: ChartData, type: PlotType, theme: ChartTheme, onTip: O
       locale: NUMBER_LOCALE,
       // The tooltip picks the point under the pointer's x, so a thin line is easy to read.
       interaction: { mode: 'index', intersect: false },
+      ...drillOptions(drill, false),
       // The legend is drawn above the plot by the card, in the page's own text.
       plugins: { legend: { display: false }, tooltip: htmlTooltip(onTip, false) },
       scales: {
@@ -243,8 +299,16 @@ function axisConfig(data: ChartData, type: PlotType, theme: ChartTheme, onTip: O
         },
       },
     },
-    plugins: type === 'bar' ? [] : [crosshair(theme.baseline)],
+    plugins: axisPlugins(type, theme, drill),
   };
+}
+
+/** Bars dim beside a hovered or lit one when they can be clicked; lines keep their crosshair and the lit dot. */
+function axisPlugins(type: PlotType, theme: ChartTheme, drill?: ChartDrill): Plugin<AxisType>[] {
+  if (type === 'bar') {
+    return drill === undefined ? [] : [dimOthers(withAlpha(theme.panel, DIMMED_ALPHA), drill.lit)];
+  }
+  return [crosshair(theme.baseline), ...(drill === undefined ? [] : [litPoint(theme.accent, theme.panel, drill.lit)])];
 }
 
 /** The share of the pie's radius left empty, where the total is written. */
@@ -268,8 +332,12 @@ const ringMiddle: Plugin<'pie'> = {
   },
 };
 
-function pieConfig(data: ChartData, theme: ChartTheme, onTip: OnTip): ChartConfiguration<'pie'> {
+// A slice beside the lit one shows through at 55%.
+const DIMMED_SLICE = '8c';
+
+function pieConfig(data: ChartData, theme: ChartTheme, onTip: OnTip, drill?: ChartDrill): ChartConfiguration<'pie'> {
   const series = data.series[0];
+  const lit = drill?.lit ?? null;
   return {
     type: 'pie',
     data: {
@@ -279,7 +347,7 @@ function pieConfig(data: ChartData, theme: ChartTheme, onTip: OnTip): ChartConfi
           label: series?.name,
           // A pie has no gaps: a NULL slice has no size, and its label stays in the legend.
           data: (series?.values ?? []).map((value) => value ?? 0),
-          backgroundColor: plotColors(theme, data, 'pie'),
+          backgroundColor: plotColors(theme, data, 'pie').map((color, index) => (lit === null || index === lit ? color : withAlpha(color, DIMMED_SLICE))),
           borderColor: theme.panel,
           borderWidth: 2,
         },
@@ -290,6 +358,7 @@ function pieConfig(data: ChartData, theme: ChartTheme, onTip: OnTip): ChartConfi
       maintainAspectRatio: false,
       locale: NUMBER_LOCALE,
       cutout: `${RING_CUTOUT * 100}%`,
+      ...drillOptions(drill, true),
       plugins: {
         // The names are drawn by the card as HTML, with each slice's share.
         legend: { display: false },
@@ -307,7 +376,7 @@ export type PlotConfig = ChartConfiguration<AxisType> | ChartConfiguration<'pie'
  * in a card `rows` board rows tall. The tooltip is drawn by the card from what
  * `onTip` receives.
  */
-export function chartConfig(data: ChartData, type: PlotType, theme: ChartTheme, onTip: OnTip, rows: number): PlotConfig {
+export function chartConfig(data: ChartData, type: PlotType, theme: ChartTheme, onTip: OnTip, rows: number, drill?: ChartDrill): PlotConfig {
   const room = chartRoom(rows);
-  return type === 'pie' ? pieConfig(data, theme, onTip) : axisConfig(data, type, theme, onTip, room);
+  return type === 'pie' ? pieConfig(data, theme, onTip, drill) : axisConfig(data, type, theme, onTip, room, drill);
 }

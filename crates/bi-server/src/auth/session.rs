@@ -75,6 +75,11 @@ pub async fn end(pool: &SqlitePool, jar: CookieJar) -> Result<CookieJar, AppErro
     Ok(jar.add(cookie::removal(SESSION_COOKIE, SESSION_PATH)))
 }
 
+/// The stored id of the session the request came with, if any.
+pub(crate) fn current_stored_id(jar: &CookieJar) -> Option<String> {
+    jar.get(SESSION_COOKIE).map(|c| stored_id(c.value()))
+}
+
 /// The value `sessions.id` holds for a cookie value: its SHA-256 in hex.
 /// The cookie alone opens a session, so the database and its backups hold
 /// nothing that does. The id is 256 random bits, so a fast unsalted hash is
