@@ -145,6 +145,9 @@ pub struct FolderPermission {
 pub struct UserPermissions {
     pub folders: Vec<FolderPermission>,
     pub databases: Vec<DatabasePermission>,
+    /// The folders of `folders` where the user builds, with everything under
+    /// them. Only a written role gives this.
+    pub build_folders: Vec<i64>,
 }
 
 /// How the cards of every dashboard are set apart: `Seamed` lets them touch
