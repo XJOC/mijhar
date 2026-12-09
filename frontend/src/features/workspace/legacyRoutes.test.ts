@@ -15,7 +15,7 @@ function target(path: string): string | null {
 }
 
 test('every old admin address goes to its place under settings or dashboards', () => {
-  expect(target('/admin')).toBe('/settings/people');
+  expect(target('/admin')).toBe('/settings/general');
   expect(target('/admin/users')).toBe('/settings/people');
   expect(target('/admin/projects')).toBe('/settings/databases');
   expect(target('/admin/projects/3')).toBe('/settings/databases/3');

@@ -1598,5 +1598,12 @@
   "browse.move_reads_old.other": "{count} cards on this dashboard read from “{project}” and will keep reading from it after the move.",
   "browse.move": "Move",
   "browse.moved": "Moved “{name}” to “{folder}”",
-  "browse.undo": "Undo"
+  "browse.undo": "Undo",
+  "settings.general": "General",
+  "general.cards_shape": "Card shape",
+  "general.cards_hint": "Applies to every dashboard at once, so none differs from another. Neither the data nor the order of cards changes.",
+  "general.seamed_hint": "Cells parted by a thin line. Denser, and the default.",
+  "general.spaced_hint": "Each card has its own frame, with a small gap between them.",
+  "general.unsaved": "Unsaved change",
+  "general.saved": "Saved"
 }

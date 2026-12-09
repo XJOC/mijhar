@@ -12,6 +12,7 @@ import { ShellContext, type Shell } from '../features/workspace/shell';
 import { TopBar } from '../features/workspace/TopBar';
 import { useDrawer } from '../features/workspace/useDrawer';
 import { useWorkspaceTree } from '../features/workspace/useWorkspaceTree';
+import { ToastHost } from './ToastHost';
 
 // The grid under the 48px top bar: the 72px rail, then on a work page the
 // 240px column (228px at 1240px and below), then the page. A bare page has
@@ -62,6 +63,7 @@ export function AppLayout({ user }: { user: Me }) {
           {!fullBleed && <PageCredit className="mt-6" />}
         </main>
       </ShellContext>
+      <ToastHost />
     </div>
   );
 }

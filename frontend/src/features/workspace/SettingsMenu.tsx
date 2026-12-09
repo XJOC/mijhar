@@ -10,8 +10,8 @@ export function SettingsMenu() {
   return (
     <div className="flex flex-col gap-3">
       {SETTINGS_MENU.map((group) => (
-        <section key={group.label} aria-label={t(group.label)}>
-          <h2 className="mb-0.5 ps-2.5 text-label text-muted">{t(group.label)}</h2>
+        <section key={group.label ?? 'first'} {...(group.label === null ? {} : { 'aria-label': t(group.label) })}>
+          {group.label !== null && <h2 className="mb-0.5 ps-2.5 text-label text-muted">{t(group.label)}</h2>}
           <ul>
             {group.items.map((item) => (
               <li key={item.to}>
