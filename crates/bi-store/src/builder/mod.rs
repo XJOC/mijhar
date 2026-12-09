@@ -1,18 +1,23 @@
 //! `widgets.builder_json`: the question a card was built from in the query
 //! builder, kept beside the SQL it produced. The shape is the browser's
-//! `BuilderDef` (`frontend/src/api/builder.ts`), and `validate` holds every
-//! rule the contract puts on it (PROJECT_PLAN section 8).
+//! `BuilderDef` (`frontend/src/api/builder.ts`), `validate` holds every rule
+//! the contract puts on it, and `generate_sql` writes its SQL (PROJECT_PLAN
+//! section 8).
 //!
 //! Unknown fields are refused everywhere. A field that belongs to another
 //! operation is refused by `validate`, since one condition struct serves all
 //! of the operations.
 
 mod condition;
+mod condition_sql;
+mod generate;
+mod sql_text;
 mod text;
 mod validate;
 
 use serde::{Deserialize, Serialize};
 
+pub use generate::generate_sql;
 pub use validate::{BuilderIssue, Rule, validate};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
