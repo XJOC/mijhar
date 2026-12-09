@@ -16,13 +16,21 @@ export function useSchema(projectId: number, enabled = true) {
   });
 }
 
-/** Tables whose name holds the typed text, ignoring case and surrounding spaces. */
-export function filterTables(tables: SchemaTable[], text: string): SchemaTable[] {
+/**
+ * Tables whose name holds the typed text, ignoring case and surrounding spaces.
+ * With `labelOf`, the name the admin wrote is searched too.
+ */
+export function filterTables(
+  tables: SchemaTable[],
+  text: string,
+  labelOf?: (table: string) => string | null,
+): SchemaTable[] {
   const needle = text.trim().toLocaleLowerCase();
   if (needle === '') {
     return tables;
   }
-  return tables.filter((table) => table.name.toLocaleLowerCase().includes(needle));
+  const holds = (value: string | null | undefined) => value?.toLocaleLowerCase().includes(needle) === true;
+  return tables.filter((table) => holds(table.name) || holds(labelOf?.(table.name)));
 }
 
 /** The table with exactly this name: the server matches names case-sensitively too. */

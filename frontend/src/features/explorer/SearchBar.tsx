@@ -7,13 +7,15 @@ import type { TableState } from './tableState';
 
 interface SearchBarProps {
   columns: string[];
+  /** How a column reads in the list; the original name by default. */
+  columnText?: (column: string) => string;
   applied: TableState['search'];
   /** Null clears the search. */
   onSearch: (search: TableState['search']) => void;
 }
 
 /** One column and the text to look for in it. Nothing is sent until the search button or Enter. */
-export function SearchBar({ columns, applied, onSearch }: SearchBarProps) {
+export function SearchBar({ columns, columnText = (column) => column, applied, onSearch }: SearchBarProps) {
   const [column, setColumn] = useState(applied?.column ?? columns[0] ?? '');
   const [text, setText] = useState(applied?.text ?? '');
 
@@ -32,7 +34,7 @@ export function SearchBar({ columns, applied, onSearch }: SearchBarProps) {
       >
         {columns.map((name) => (
           <option key={name} value={name}>
-            {name}
+            {columnText(name)}
           </option>
         ))}
       </select>

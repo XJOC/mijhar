@@ -1,12 +1,12 @@
 import type { UseQueryResult } from '@tanstack/react-query';
-import { useId } from 'react';
+import { useId, useMemo } from 'react';
 
 import type { FilterValues, Layout, QueryResult } from '../../api/types';
 import { isCompactCard, isKpiLike, type QueryWidget } from './cardKind';
 import { drawsBarList } from './charts/barLayout';
 import { CardReceipt } from './CardReceipt';
 import { CardEmpty, CardError, CardRenderFailed, CardSkeleton, type CardActions } from './CardStates';
-import { SourceContext } from './drillContext';
+import { CardContext, type CardInfo } from './drillContext';
 import { ErrorBoundary } from './ErrorBoundary';
 import { rowSpanClass, spanClass } from './grid';
 import { headerPeriod } from './headerPeriod';
@@ -52,11 +52,14 @@ export function WidgetCard({ widget, layout, filters, actions, projectName }: Wi
   const run = useWidgetRun(widget.id, filters);
   const download = useCardExport(widget, filters);
   const headingId = useId();
+  const off = widget.visual_config.click === 'off';
+  const card = useMemo<CardInfo>(() => ({ id: widget.id, title: widget.title, rows: widget.rows === true, off }), [widget.id, widget.title, widget.rows, off]);
   const compact = isCompactCard(widget.chart_type, widget.visual_config, run.data);
 
   return (
     <section
       aria-labelledby={headingId}
+      data-card={widget.id}
       className={`group @container relative flex min-h-0 min-w-0 flex-col overflow-hidden bg-panel px-3.5 pt-3 pb-3.5 transition-colors duration-150 ease-standard hover:bg-cell-hover ${cellFrame(layout)} ${spanClass(widget.width, widget.chart_type)} ${rowSpanClass(widget.height, widget.chart_type)}`}
     >
       <WidgetHeader
@@ -77,9 +80,9 @@ export function WidgetCard({ widget, layout, filters, actions, projectName }: Wi
       {/* A table with rows bleeds to the cell's edges and scrolls itself; other content
           taller than the card scrolls inside it. */}
       <div className={`flex min-h-0 flex-1 flex-col ${widget.chart_type === 'table' && run.isSuccess && run.data.rows.length > 0 ? '-mx-3.5 -mb-3.5 mt-2.5' : 'mt-1 overflow-auto'}`}>
-        <SourceContext value={widget.title}>
+        <CardContext value={card}>
           <CardBody widget={widget} run={run} actions={actions} />
-        </SourceContext>
+        </CardContext>
       </div>
       {isKpiLike(widget.chart_type) && run.isSuccess && (
         <div className="mt-2">

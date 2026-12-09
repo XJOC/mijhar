@@ -6,13 +6,18 @@ import { Button } from '../../components/Button';
 import { CellText, DataTable } from '../../components/DataTable';
 import { Skeleton } from '../../components/Skeleton';
 import { t } from '../../i18n';
+import { columnLabel, displayName, type LabelIndex } from '../builder/labels';
 import { ExplorerQueryView } from './ExplorerQueryView';
 import { FilterBadge } from './FilterBadge';
+import { LabelsSlot } from './LazyLabelsPanel';
 import { Pager } from './Pager';
 import { SearchBar } from './SearchBar';
+import { TableAdminActions } from './TableAdminActions';
 import { TableExport } from './TableExport';
 import { TableHeader } from './TableHeader';
+import { plainName } from './plainName';
 import { jumpPath, nextSort } from './tableState';
+import { useLabelsEditing } from './useLabelsEditing';
 import { useTableRows } from './useTableRows';
 import { useTableState } from './useTableState';
 
@@ -27,19 +32,22 @@ function relationsByColumn(relations: SchemaRelation[]): Map<string, SchemaRelat
   return byColumn;
 }
 
-export function TableView({ projectId, table }: { projectId: number; table: SchemaTable }) {
+/** The column names, the relation of each column, and the key columns whose numbers read as stored. */
+function useTableShape(table: SchemaTable) {
   const columns = useMemo(() => new Set(table.columns.map((column) => column.name)), [table.columns]);
   const relations = useMemo(() => relationsByColumn(table.relations), [table.relations]);
   const keyColumns = useMemo(
     () => new Set([...table.columns.filter((column) => column.primary_key).map((column) => column.name), ...relations.keys()]),
     [table.columns, relations],
   );
+  return { columns, relations, keyColumns };
+}
+
+export function TableView({ projectId, table, labels }: { projectId: number; table: SchemaTable; labels: LabelIndex }) {
+  const { columns, relations, keyColumns } = useTableShape(table);
+  const names = useLabelsEditing();
   const { state, update, jumpState, goBack } = useTableState(columns);
   const rows = useTableRows(projectId, table.name, state);
-
-  function sortBy(column: string) {
-    update({ ...state, page: 1, sort: nextSort(state.sort, column) });
-  }
 
   function renderCell(column: string, cell: Cell, raw: boolean) {
     const relation = relations.get(column);
@@ -57,10 +65,12 @@ export function TableView({ projectId, table }: { projectId: number; table: Sche
   // On a wider screen the view takes the page's height, so the table can fill what is left.
   return (
     <div className="flex h-full flex-col gap-4 max-phone:h-auto">
-      <TableHeader projectId={projectId} table={table}>
+      <TableHeader projectId={projectId} table={table} labels={labels}>
         {goBack !== null && <Button onClick={goBack}>{t('explorer.back')}</Button>}
+        <TableAdminActions projectId={projectId} table={table.name} editing={names.editing} onToggleEditing={names.toggle} />
         <TableExport projectId={projectId} table={table.name} state={state} />
       </TableHeader>
+      <LabelsSlot projectId={projectId} table={table} names={names} />
       {state.filter !== null && (
         <FilterBadge filter={state.filter} onRemove={() => update({ ...state, page: 1, filter: null })} />
       )}
@@ -68,6 +78,7 @@ export function TableView({ projectId, table }: { projectId: number; table: Sche
         // Keyed by the applied search, so going back restarts the draft from the URL.
         key={JSON.stringify(state.search)}
         columns={table.columns.map((column) => column.name)}
+        columnText={(column) => plainName(displayName(columnLabel(labels, table.name, column), column))}
         applied={state.search}
         onSearch={(search) => update({ ...state, page: 1, search })}
       />
@@ -81,7 +92,7 @@ export function TableView({ projectId, table }: { projectId: number; table: Sche
           <DataTable
             result={page.result}
             sort={state.sort}
-            onSort={sortBy}
+            onSort={(column) => update({ ...state, page: 1, sort: nextSort(state.sort, column) })}
             renderCell={renderCell}
             keyColumns={keyColumns}
             emptyMessage="explorer.no_rows"
