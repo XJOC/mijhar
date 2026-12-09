@@ -3,7 +3,7 @@ import { useId, useState } from 'react';
 import { errorMessage } from '../../api/errors';
 import type { Schema } from '../../api/types';
 import { Button } from '../../components/Button';
-import { plural, t } from '../../i18n';
+import { plural, t, type MessageKey } from '../../i18n';
 import { formatNumber } from '../dashboards/charts/format';
 import { formatRunTime } from '../dashboards/runTime';
 import { RunButton } from './RunButton';
@@ -19,10 +19,12 @@ interface QueryPanelProps {
   onRun: () => void;
   runPrimary: boolean;
   sqlNewerThanRun: boolean;
+  /** A builder card that was detached and not yet saved can go back to its question. */
+  onReattach?: () => void;
 }
 
 /** When the shown result arrived and how many rows it has. */
-function RunMeta({ preview, stale }: { preview: Preview; stale: boolean }) {
+export function RunMeta({ preview, stale, label = 'editor.last_run', capped = false }: { preview: Preview; stale: boolean; label?: MessageKey; capped?: boolean }) {
   if (preview.pending) {
     return <span className="text-label text-muted">{t('editor.running')}</span>;
   }
@@ -33,25 +35,26 @@ function RunMeta({ preview, stale }: { preview: Preview; stale: boolean }) {
   const rows = shown.result.rows.length;
   return (
     <span className="text-label text-muted">
-      {t('editor.last_run')}{' '}
+      {t(label)}{' '}
       <time dateTime={new Date(shown.at).toISOString()} dir="ltr" className="font-mono text-mono-small text-ink-2">
         {formatRunTime(shown.at)}
       </time>
       {t('list.comma')}{' '}
-      {plural('table.rows', rows, formatNumber(rows))}
+      {capped ? t('builder.first_rows') : plural('table.rows', rows, formatNumber(rows))}
       {stale && `${t('list.comma')} ${t('editor.before_edit')}`}
     </span>
   );
 }
 
 /** Under the SQL: how filters are written, or why the last run failed. */
-function QueryFoot({ error }: { error: unknown }) {
+function QueryFoot({ error, onReattach }: { error: unknown; onReattach?: () => void }) {
   if (error !== null) {
     // The server names the cause by code only, so no token is underlined (DESIGN.md, Card editor).
     return <p role="alert" className="text-label text-down">{errorMessage(error)}</p>;
   }
   return (
-    <p className="text-label-small text-muted">
+    <p className="flex flex-wrap justify-between gap-x-4 text-label-small text-muted">
+      <span>
       {t('editor.sql_hint_name')}{' '}
       <code dir="ltr" className="font-mono text-mono-small">
         {'{{city}}'}
@@ -61,6 +64,12 @@ function QueryFoot({ error }: { error: unknown }) {
         [[ ]]
       </code>{' '}
       {t('editor.sql_hint_end')}
+      </span>
+      {onReattach !== undefined && (
+        <button type="button" onClick={onReattach} className="text-accent-text underline underline-offset-3">
+          {t('builder.reattach')}
+        </button>
+      )}
     </p>
   );
 }
@@ -69,7 +78,7 @@ function QueryFoot({ error }: { error: unknown }) {
  * On phones the SQL is not the focus (owner): it folds behind a toggle that
  * says how long it is, and the run button moves beside the size line.
  */
-function PhoneToggle({ open, onToggle, lines, controls }: { open: boolean; onToggle: () => void; lines: number; controls: string }) {
+export function PhoneToggle({ open, onToggle, lines, controls }: { open: boolean; onToggle: () => void; lines: number; controls: string }) {
   return (
     <span className="hidden max-phone:block">
       <Button aria-expanded={open} aria-controls={controls} onClick={onToggle}>
@@ -81,7 +90,7 @@ function PhoneToggle({ open, onToggle, lines, controls }: { open: boolean; onTog
 }
 
 /** The SQL block with its run bar (DESIGN.md, Card editor: SQL editor). */
-export function QueryPanel({ sql, onSql, filterNames, schema, preview, onRun, runPrimary, sqlNewerThanRun }: QueryPanelProps) {
+export function QueryPanel({ sql, onSql, filterNames, schema, preview, onRun, runPrimary, sqlNewerThanRun, onReattach }: QueryPanelProps) {
   const labelId = useId();
   const bodyId = useId();
   const [open, setOpen] = useState(false);
@@ -99,7 +108,7 @@ export function QueryPanel({ sql, onSql, filterNames, schema, preview, onRun, ru
       </div>
       <div id={bodyId} className={`flex flex-col gap-2 ${open ? '' : 'max-phone:hidden'}`}>
         <SqlEditor value={sql} onChange={onSql} labelId={labelId} filterNames={filterNames} schema={schema} onRun={onRun} />
-        <QueryFoot error={preview.error} />
+        <QueryFoot error={preview.error} {...(onReattach === undefined ? {} : { onReattach })} />
       </div>
     </section>
   );

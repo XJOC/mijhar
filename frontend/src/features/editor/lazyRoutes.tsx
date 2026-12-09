@@ -11,6 +11,7 @@ const DashboardEditorPage = lazy(() =>
 const NewWidgetPage = lazy(() => import('./WidgetEditorPage').then((module) => ({ default: module.NewWidgetPage })));
 // Which editor a card opens in depends on the card, so the choice is made inside this chunk.
 const EditCardPage = lazy(() => import('./EditCardPage').then((module) => ({ default: module.EditCardPage })));
+const NewFromTablePage = lazy(() => import('./NewCardFromTablePage').then((module) => ({ default: module.NewCardFromTablePage })));
 const NewTextPage = lazy(() => import('./TextEditorPage').then((module) => ({ default: module.NewTextPage })));
 
 function Loading({ children }: { children: ReactNode }) {
@@ -35,6 +36,15 @@ export function LazyEditWidgetPage() {
   return (
     <Loading>
       <EditCardPage />
+    </Loading>
+  );
+}
+
+/** `/editor/new?project=&table=`: a new card in the question builder, opened from the table explorer. */
+export function LazyNewFromTablePage() {
+  return (
+    <Loading>
+      <NewFromTablePage />
     </Loading>
   );
 }

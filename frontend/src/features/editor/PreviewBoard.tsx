@@ -32,7 +32,11 @@ function GhostCell({ cell, width, layout, height }: GhostCellProps) {
 }
 
 /** "On the board: 3 of 4 columns and 2 rows, beside ..." and, on phones, how the card sits there. */
-function WhereLine({ form, neighbours }: { form: WidgetForm; neighbours: readonly Widget[] }) {
+function WhereLine({ form, neighbours, needsDashboard }: { form: WidgetForm; neighbours: readonly Widget[]; needsDashboard: boolean }) {
+  if (needsDashboard) {
+    // A card from the explorer has no dashboard yet, so there are no neighbours to name.
+    return <span>{t('builder.size_pick_dashboard').replace('{size}', sizeWords(form.width, form.height))}</span>;
+  }
   let beside: ReactNode = t('editor.alone');
   if (form.width >= 4) {
     beside = t('editor.full_width');
@@ -62,10 +66,12 @@ interface PreviewBoardProps {
   card: ReactNode;
   /** Beside the size line on phones, where the run bar is folded away. */
   runButton: ReactNode;
+  /** The card is on no dashboard yet. */
+  needsDashboard?: boolean;
 }
 
 /** The card inside a ghost of its dashboard row, at the board's proportions. */
-export function PreviewBoard({ dashboard, widgetId, form, card, runButton }: PreviewBoardProps) {
+export function PreviewBoard({ dashboard, widgetId, form, card, runButton, needsDashboard = false }: PreviewBoardProps) {
   const { board, unit } = useRowUnit();
   const row = editedRow(dashboard.widgets, widgetId, form.width);
   const neighbours = row.flatMap((cell) => (cell.widget === null ? [] : [cell.widget]));
@@ -73,7 +79,7 @@ export function PreviewBoard({ dashboard, widgetId, form, card, runButton }: Pre
   return (
     <>
       <div className="flex min-h-8 items-center justify-between gap-3 text-label text-muted">
-        <WhereLine form={form} neighbours={neighbours} />
+        <WhereLine form={form} neighbours={neighbours} needsDashboard={needsDashboard} />
         {runButton}
       </div>
       <div ref={board} style={style} className={boardClass(dashboard.layout)}>

@@ -1,4 +1,4 @@
-import { EditorState } from '@codemirror/state';
+import { EditorState, type Extension } from '@codemirror/state';
 import { EditorView, placeholder as placeholderText } from '@codemirror/view';
 import { useEffect, useRef, type CSSProperties } from 'react';
 
@@ -30,6 +30,35 @@ function keyOf(line: SqlLine | undefined): string | null {
   return line === undefined || line.source === null ? null : sourceKey(line.source);
 }
 
+interface Latest {
+  current: { lines: readonly SqlLine[]; onLit: (key: string | null) => void; onEditAttempt: () => void };
+}
+
+/** Hovering a line lights its choice; a key, a paste or a drop in the read-only text asks to edit it. */
+function linkHandlers(latest: Latest): Extension {
+  let hovered: number | null = null;
+  const hover = (index: number | null) => {
+    if (index !== hovered) {
+      hovered = index;
+      latest.current.onLit(index === null ? null : keyOf(latest.current.lines[index]));
+    }
+  };
+  const attempt = () => {
+    latest.current.onEditAttempt();
+    return false;
+  };
+  return EditorView.domEventHandlers({
+    mousemove: (event, editor) => {
+      const pos = editor.posAtCoords({ x: event.clientX, y: event.clientY });
+      hover(pos === null ? null : editor.state.doc.lineAt(pos).number - 1);
+    },
+    mouseleave: () => hover(null),
+    keydown: (event) => (!event.metaKey && !event.ctrlKey && !event.altKey && EDITING_KEY.test(event.key) ? attempt() : false),
+    paste: attempt,
+    drop: attempt,
+  });
+}
+
 /**
  * The generated SQL, read-only, with its lines tied to the choices that wrote them (docs/design/builder.md,
  * "The pill-to-SQL link"): a lit choice washes its lines, hovering a line lights its choice, a choice that just
@@ -51,34 +80,7 @@ export function LinkedSql({ lines, labelId, lit, onLit, fresh, goneKeys, onEditA
     if (parent === null) {
       return undefined;
     }
-    let hovered: number | null = null;
-    const hover = (index: number | null) => {
-      if (index !== hovered) {
-        hovered = index;
-        latest.current.onLit(index === null ? null : keyOf(latest.current.lines[index]));
-      }
-    };
-    const handlers = EditorView.domEventHandlers({
-      mousemove: (event, editor) => {
-        const pos = editor.posAtCoords({ x: event.clientX, y: event.clientY });
-        hover(pos === null ? null : editor.state.doc.lineAt(pos).number - 1);
-      },
-      mouseleave: () => hover(null),
-      keydown: (event) => {
-        if (!event.metaKey && !event.ctrlKey && !event.altKey && EDITING_KEY.test(event.key)) {
-          latest.current.onEditAttempt();
-        }
-        return false;
-      },
-      paste: () => {
-        latest.current.onEditAttempt();
-        return false;
-      },
-      drop: () => {
-        latest.current.onEditAttempt();
-        return false;
-      },
-    });
+    const handlers = linkHandlers(latest);
     const extensions = [
       ...sqlEditorExtensions(labelId, { filterNames: () => [], schema: () => undefined, run: () => undefined }),
       EditorState.readOnly.of(true),
