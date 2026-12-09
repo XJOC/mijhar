@@ -457,6 +457,7 @@ table.t { width: 100%; border-collapse: collapse; font-size: calc(14px * var(--f
   .lvl.two { grid-template-columns: 62px 56px; margin: 0; }
   .lvl button { min-height: 40px; }
   .given-build { width: 58px; margin: 0; min-height: 40px; }
+  .fname .twist { width: 32px; height: 40px; }
   .wide-only { display: none; }
   .frow.p { grid-template-columns: minmax(0, 1fr) auto; }
   .frow.p .c-src { grid-column: 1 / -1; padding-inline-start: 30px; }
@@ -506,6 +507,8 @@ table.t { width: 100%; border-collapse: collapse; font-size: calc(14px * var(--f
   .role-row .acts { grid-column: 2; grid-row: 1 / span 2; flex-direction: column; justify-content: center; }
   .list-h { padding-inline: 12px; }
   .sw { min-height: 40px; }
+  .dbs .sw { min-width: 44px; justify-content: center; }
+  .crumbs a, .side-col li a, .person-head .role-of a { display: inline-block; padding-block: 8px; }
   .person-head .role-of { margin-inline-start: 0; flex-basis: 100%; }
   .person-pick { max-width: none; }
   .add-form { grid-template-columns: minmax(0, 1fr); }
@@ -544,8 +547,8 @@ table.t { width: 100%; border-collapse: collapse; font-size: calc(14px * var(--f
   .pill, .add { min-height: 40px; }
   .subfolders, .subfolders.short { grid-template-columns: minmax(0, 1fr); width: auto; }
   .tree-bar .search, .tree-bar h2 + .search { flex-basis: 100%; max-width: none; }
-  .tree-bar .seg { width: 100%; }
-  .tree-bar .seg button { flex: 1; min-height: 38px; }
+  .tree-bar .seg button { min-height: 38px; }
+  .tree-bar { row-gap: 8px; }
   .review { inset-inline: 8px; bottom: 8px; justify-content: center; }
   .review.min { inset-inline-start: auto; padding: 2px; }
   .app.has-savebar ~ .review { bottom: 128px; }
@@ -789,7 +792,10 @@ function sentence(g) {
 }
 const oneLine = (g) => {
   const x = sentence(g);
-  const parts = [x.view, x.build, x.browse].filter(Boolean);
+  const n = normal(g), ids = Object.keys(n.f).map(Number);
+  const both = ids.length === 1 && n.f[ids[0]] === 'build';
+  const view = both ? `يشاهد ${folderName(ids[0])}${DB.node[ids[0]].kids.length ? ' كله' : ''} ويبني فيه` : x.view;
+  const parts = [view, both ? '' : x.build, x.browse].filter(Boolean);
   return parts.length ? parts.join('، و') : 'لا يعطي شيئاً بعد';
 };
 const sayStrip = (g) => {
@@ -862,7 +868,7 @@ function sidebar() {
     <button class="it">${ic('home')}<span class="nm">الرئيسية</span></button>
     ${canSee(11) ? `<div class="grp-h">المفضلة</div><button class="it" data-go="dash" data-dash="sales">${ic('star')}<span class="nm">مبيعات الشهر</span></button>` : ''}
     <div class="grp-h">المشاريع</div><ul>${roots.slice(0, limit).map((r) => sideFolder(r, cur, 0)).join('')}</ul>${roots.length > limit ? `<button class="it"><span class="nm">كل المشاريع</span><span class="count">${roots.length}</span></button>` : ''}
-    ${dbs.length && !settings ? `<div class="grp-h">البيانات</div>${dbs.slice(0, 3).map((d) => `<button class="it">${ic('db')}<span class="nm">${esc(d.n)}</span></button>`).join('')}` : ''}
+    ${dbs.length && !settings ? `<div class="grp-h">البيانات</div>${dbs.slice(0, 3).map((d) => `<button class="it"><span class="mark" aria-hidden="true">${d.n.replace(/^ال/, '')[0]}</span><span class="nm">${esc(d.n)}</span></button>`).join('')}` : ''}
     ${S.as === 'admin' ? `<div class="side-set"><button class="it" data-go="roles">${ic('gear')}<span class="nm">الإعدادات</span></button>${sub}</div>` : ''}
     <div class="side-foot">بواسطة مجهر</div>`;
 }
@@ -937,7 +943,8 @@ function levelControl(g, id) {
   if (up === 'build') return `<span class="given-build" role="img" aria-label="يبني، من ${esc(nameOf(source(g, id)))}" title="من «${esc(nameOf(source(g, id)))}»">${ic('build', 's')}يبني</span>`;
   const value = g.f[id] === 'build' ? 'build' : up === 'view' || g.f[id] === 'view' ? 'view' : 'no';
   const under = up === 'view';
-  return `<div class="lvl${under ? ' two' : ''}" role="radiogroup" aria-label="${esc(nameOf(id))}">${LEVELS.filter(([v]) => !(under && v === 'no')).map(([v, t, i]) => `<button type="button" role="radio"${under && v === 'view' ? ' class="inherit"' : ''} aria-checked="${v === value}" tabindex="${v === value ? 0 : -1}" data-act="level" data-f="${id}" data-v="${v}">${i ? ic(i, 's') : ''}${t}</button>`).join('')}</div>`;
+  const from = under ? ` title="يشاهده من «${esc(nameOf(source(g, DB.node[id].parent)))}»"` : '';
+  return `<div class="lvl${under ? ' two' : ''}" role="radiogroup" aria-label="${esc(nameOf(id))}"${from}>${LEVELS.filter(([v]) => !(under && v === 'no')).map(([v, t, i]) => `<button type="button" role="radio"${under && v === 'view' ? ' class="inherit"' : ''} aria-checked="${v === value}" tabindex="${v === value ? 0 : -1}" data-act="level" data-f="${id}" data-v="${v}">${i ? ic(i, 's') : ''}${t}</button>`).join('')}</div>`;
 }
 
 const matches = (id) => !!S.fsearch && nameOf(id).includes(S.fsearch);
@@ -973,8 +980,8 @@ function treePanel() {
   const body = roots.length
     ? `<ul class="ftree">${roots.map((r) => treeNode(g, r)).join('')}</ul>`
     : `<div class="sheet-empty"><p>${S.fsearch ? `لا مجلد باسم ${q(S.fsearch)}.` : 'لا يمنح هذا الدور أي مجلد. صاحبه لا يرى لوحة من دوره.'}</p></div>`;
-  let note = 'المنحة على مجلد تشمل كل ما تحته، ومنه ما يُنشأ لاحقاً.';
-  if (S.view === 'granted' && !S.fsearch && out) note = `${nom(out, 'project')} خارج هذا الدور. <button class="btn quiet" data-act="view" data-v="all">أظهر كل المجلدات</button>`;
+  let note = '<span>المنحة على مجلد تشمل كل ما تحته، ومنه ما يُنشأ لاحقاً.</span>';
+  if (S.view === 'granted' && !S.fsearch && out) note += `<span>${nom(out, 'project')} خارج هذا الدور. <button class="btn quiet" data-act="view" data-v="all">أظهر كل المجلدات</button></span>`;
   return `<section class="sheet" aria-label="المجلدات">
     <div class="tree-bar"><h2>المجلدات</h2>
       <div class="seg" role="radiogroup" aria-label="ما يُعرض من المجلدات">${[['granted', 'ما يمنحه'], ['all', 'كل المجلدات']].map(([v, t]) => `<button type="button" role="radio" aria-checked="${S.view === v}" tabindex="${S.view === v ? 0 : -1}" data-act="view" data-v="${v}">${t}</button>`).join('')}</div>
@@ -1011,14 +1018,14 @@ function saveState() {
   if (S.saving) note = 'جارٍ الحفظ…';
   else if (empty) note = 'اكتب اسماً للدور';
   else if (changed) note = n ? `يسري على ${n === 2 ? 'شخصين' : many(n, 'person')} فور الحفظ` : 'تغييرات لم تُحفظ';
-  return { note, off: !!bad || empty || !changed || S.saving };
+  return { note, off: !!bad || empty || S.saving, changed };
 }
 function editorHead() {
-  const { note, off } = saveState();
+  const { note, off, changed } = saveState();
   const bad = nameError();
   return `<nav class="crumbs" aria-label="المسار"><a href="#" data-go="roles">الأدوار</a><span aria-hidden="true">/</span><span>${S.draft.id === 'new' ? 'دور جديد' : esc(S.saved.name)}</span></nav>
     <div class="title-row"><div class="name-field"><label class="vh" for="roleName">اسم الدور</label><input id="roleName" class="name-input${bad ? ' bad' : ''}" value="${esc(S.draft.name)}" maxlength="60" placeholder="اسم الدور، مثل: قسم المبيعات" autocomplete="off" ${bad ? 'aria-invalid="true" aria-describedby="nameErr"' : ''}><span class="counter"><span id="count">${S.draft.name.length}</span>/60</span></div>
-    <div class="actions head-acts role-acts"><span class="note" id="saveNote">${note}</span><button class="btn" data-act="cancel-role">إلغاء</button><button class="btn primary" id="saveBtn" data-act="save-role" ${off ? 'aria-disabled="true"' : ''}>حفظ الدور</button></div></div>
+    <div class="actions head-acts role-acts"><span class="note" id="saveNote">${note}</span><button class="btn" data-act="cancel-role">إلغاء</button><button class="btn${changed ? ' primary' : ''}" id="saveBtn" data-act="save-role" ${off ? 'aria-disabled="true"' : ''}>حفظ الدور</button></div></div>
     <p class="field-err" id="nameErr" ${bad ? '' : 'hidden'}>${ic('warn', 's')}<span>${bad}</span></p>`;
 }
 /* what holders lose on save, named at the highest folder it is lost at */
@@ -1043,12 +1050,12 @@ function roleScreen() {
   if (S.state === 'loading') return `<div class="wrap">${back}<div style="margin-top:12px" aria-busy="true" aria-label="جارٍ تحميل الدور"><span class="sk" style="width:240px;height:24px"></span><div class="say"><div><span class="sk" style="width:70%"></span></div><div><span class="sk" style="width:55%"></span></div><div><span class="sk" style="width:62%"></span></div></div><div class="editor"><div class="sheet">${skRows(7)}</div><div class="side-col"><section><span class="sk" style="width:60%"></span><span class="sk" style="width:80%;margin-top:14px"></span></section></div></div></div></div>`;
   if (S.state === 'error') return `<div class="wrap">${back}${errorBox('تعذّر تحميل الدور', 'لم تصل المجلدات وقواعد البيانات من الخادم، ولا يُعدَّل الدور دونها. لم يتغير شيء.')}</div>`;
   if (!S.draft) openDraft();
-  const { note, off } = saveState();
+  const { note, off, changed } = saveState();
   return `<div class="wrap editor-page">${editorHead()}
     ${S.status ? `<p class="status${S.status.err ? ' err' : ''}" role="status" style="margin-top:10px">${ic(S.status.err ? 'warn' : 'check', 's')}<span>${S.status.text}</span></p>` : ''}
     ${sayStrip(S.draft.g)}<div id="conseq">${consequence()}</div>
     <div class="editor"><div id="treeBox">${treePanel()}</div>${sideColumn()}</div>
-    <div class="save-bar"><span class="note" id="saveNote2">${note}</span><button class="btn" data-act="cancel-role">إلغاء</button><button class="btn primary" id="saveBtn2" data-act="save-role" ${off ? 'aria-disabled="true"' : ''}>حفظ الدور</button></div>
+    <div class="save-bar"><span class="note" id="saveNote2">${note}</span><button class="btn" data-act="cancel-role">إلغاء</button><button class="btn${changed ? ' primary' : ''}" id="saveBtn2" data-act="save-role" ${off ? 'aria-disabled="true"' : ''}>حفظ الدور</button></div>
     ${foot()}</div>`;
 }
 
@@ -1172,6 +1179,7 @@ function personScreen() {
 const mini = (n) => { const shapes = { 7: 'aaaabc', 5: 'aaaaf', 4: 'aagf', 3: 'dee' }; return `<div class="mini" aria-hidden="true">${[...shapes[n]].map((k) => `<i class="${k}"></i>`).join('')}</div>`; };
 const deleteLock = (d) => (S.as === 'admin' ? '' : d.link ? 'مقفلة: لها رابط عام.' : d.alert ? 'إحدى بطاقاتها عليها تنبيه.' : d.report ? 'لها تقرير مجدول.' : '');
 const guides = (depth) => `<span class="guides" aria-hidden="true">${'<i></i>'.repeat(depth)}</span>`;
+const dashCount = (n) => (n === 0 ? 'لا لوحات' : n === 1 ? 'لوحة واحدة' : n === 2 ? 'لوحتان' : `<span class="mono">${n}</span> لوحات`);
 const crumbs = (ids) => ids.map((a) => `<a href="#" data-go="folder" data-folder="${a}">${esc(nameOf(a))}</a>`).join('<span aria-hidden="true">/</span>');
 function folderScreen() {
   let id = here();
@@ -1180,14 +1188,14 @@ function folderScreen() {
   const subs = DB.node[id].kids.filter(canSee);
   const list = path ? [] : DASHES.filter((d) => d.folder === id && !S.gone[d.id]);
   const buildsAnywhere = Object.values(g.f).includes('build') && S.as !== 'admin';
-  const count = `${subs.length ? `${nom(subs.length, 'folder')}، ` : ''}${list.length ? (list.length === 1 ? 'لوحة واحدة' : list.length === 2 ? 'لوحتان' : `<span class="mono">${list.length}</span> لوحات`) : 'لا لوحات'}`;
+  const count = `${subs.length ? `${nom(subs.length, 'folder')}، ` : ''}${dashCount(list.length)}`;
   const why = path ? 'ترى اسمه فقط، لتصل إلى ما تحته.' : !builds && buildsAnywhere ? `${count}. تشاهد هذا المجلد، ولا تبني فيه.` : `${count}.`;
   const head = `<nav class="crumbs" aria-label="المسار"><span>الرئيسية</span>${chain(id).length > 1 ? `<span aria-hidden="true">/</span>${crumbs(chain(id).slice(1).reverse())}` : ''}</nav>
     <div class="title-row"><div><div class="h1-row"><h1>${esc(nameOf(id))}</h1>${builds && S.as !== 'admin' ? `<span class="tag build">${ic('build')}تبني هنا</span>` : ''}</div><p class="lede">${S.state === 'data' ? why : ''}</p></div>
     ${builds && S.state === 'data' ? `<div class="actions"><button class="btn" data-act="new-dash">${ic('plus')}لوحة جديدة</button></div>` : ''}</div>`;
   if (S.state === 'loading') return `<div class="wrap">${head}<div class="grid-tiles" style="--k:4" aria-busy="true" aria-label="جارٍ تحميل اللوحات">${Array(4).fill('<div class="tile"><span class="sk" style="height:76px"></span><span class="sk" style="width:60%"></span></div>').join('')}</div></div>`;
   if (S.state === 'error') return `<div class="wrap">${head}${errorBox('تعذّر تحميل المجلد', 'لم يصل رد من الخادم. تحقق من اتصالك، ثم أعد المحاولة.')}</div>`;
-  const folders = subs.length ? `<div class="subfolders${subs.length < 4 ? ' short' : ''}" style="--k:${subs.length}">${subs.map((k) => `<button class="sub" data-go="folder" data-folder="${k}">${ic('folder')}<span><b>${esc(nameOf(k))}</b><small>${level(g, k) === 'no' && S.as !== 'admin' ? 'اسمه فقط' : DB.node[k].kids.length ? nom(DB.node[k].kids.length, 'folder') : 'مجلد'}</small></span></button>`).join('')}</div>` : '';
+  const folders = subs.length ? `<div class="subfolders${subs.length < 4 ? ' short' : ''}" style="--k:${subs.length}">${subs.map((k) => `<button class="sub" data-go="folder" data-folder="${k}">${ic('folder')}<span><b>${esc(nameOf(k))}</b><small>${level(g, k) === 'no' && S.as !== 'admin' ? 'اسمه فقط' : DB.node[k].kids.length ? nom(DB.node[k].kids.length, 'folder') : dashCount(DASHES.filter((d) => d.folder === k).length)}</small></span></button>`).join('')}</div>` : '';
   const tiles = list.map((d) => `<article class="tile">${mini(d.cards)}<div class="nm"><div><a href="#" data-go="dash" data-dash="${d.id}">${esc(d.t)}</a><small>${many(d.cards, 'card')}، ${d.when}${d.link && builds ? '، لها رابط عام' : ''}</small></div>${builds ? `<button class="ib sm" data-act="tile-menu" data-dash="${d.id}" aria-haspopup="menu" aria-label="إجراءات ${esc(d.t)}">${ic('more')}</button>` : ''}</div></article>`).join('');
   return `<div class="wrap">${head}
     ${S.newDash && builds ? `<form class="new-strip" id="newDash">${ic('table')}<label class="vh" for="dashTitle">اسم اللوحة</label><input class="field" id="dashTitle" placeholder="اسم اللوحة"><button class="btn primary" type="submit">إنشاء وفتحها</button><button class="btn" type="button" data-act="new-dash-cancel">إلغاء</button><span class="note" id="dashNote">تُنشأ في ${q(nameOf(id))}، ويراها كل من يشاهد هذا المجلد.</span></form>` : ''}
@@ -1415,6 +1423,14 @@ function tileMenu(anchor, id) {
 }
 
 /* ---------- actions ---------- */
+/* leaving the editor with a draft asks first, in the words the explorer already uses */
+function guard(anchor, screen, d) {
+  const editing = (S.screen === 'role' || S.screen === 'new') && S.state === 'data' && S.draft && dirty();
+  if (!editing) return false;
+  S.pending = { screen, d: { ...d } };
+  openPop(anchor, `<p>تجاهل التعديلات التي لم تُحفظ في هذا الدور؟</p><div class="pop-f"><button class="btn danger" data-act="leave">تجاهلها</button><button class="btn" data-act="pop-close" data-first>ابقَ هنا</button></div>`, 'تعديلات لم تُحفظ');
+  return true;
+}
 function go(screen, d = {}) {
   closePop(false);
   S.screen = screen; S.state = 'data'; S.strip = null; S.status = null; S.rowStatus = {}; S.newDash = false;
@@ -1439,9 +1455,12 @@ function setLevel(id, v) {
   if (v === 'no' || (v === 'view' && above(g, id) === 'view')) delete g.f[id];
   else g.f[id] = v;
   S.status = null;
+  announce(g);
 }
+const announce = (g) => say(oneLine(g).replace(/<[^>]+>/g, ''));
 function saveRole() {
   if (saveState().off) { $('roleName')?.focus(); return; }
+  if (!dirty()) { S.status = { text: 'لم يتغير شيء، فلا شيء يُحفظ.' }; render(); return; }
   S.saving = true; render();
   setTimeout(() => {
     S.saving = false;
@@ -1466,6 +1485,7 @@ function extraChange(change, text) {
 
 const ACTIONS = {
   retry: () => { S.state = 'data'; render(false); },
+  leave: () => { S.draft = null; const { screen, d } = S.pending; go(screen, d); },
   drawer: () => { const open = !$('app').classList.contains('drawer'); $('app').classList.toggle('drawer', open); $('menuBtn').setAttribute('aria-expanded', open); if (open) $('side').querySelector('[aria-current], button')?.focus(); else $('menuBtn').focus(); },
   'review-min': (el) => { const min = $('review').classList.toggle('min'); el.setAttribute('aria-expanded', !min); },
   'pop-close': () => closePop(),
@@ -1475,7 +1495,7 @@ const ACTIONS = {
   level: (el) => { setLevel(+el.dataset.f, el.dataset.v); render(); },
   fold: (el) => { S.open[+el.dataset.f] = el.getAttribute('aria-expanded') !== 'true'; render(); },
   view: (el) => { S.view = el.dataset.v; S.fsearch = ''; render(); document.querySelector(`.tree-bar [data-v="${S.view}"]`)?.focus(); },
-  db: (el) => { const id = +el.dataset.db, d = S.draft.g.d; S.draft.g.d = d.includes(id) ? d.filter((x) => x !== id) : [...d, id]; S.status = null; render(); },
+  db: (el) => { const id = +el.dataset.db, d = S.draft.g.d; S.draft.g.d = d.includes(id) ? d.filter((x) => x !== id) : [...d, id]; S.status = null; announce(S.draft.g); render(); },
   'cancel-role': () => { if (dirty()) { openDraft(); S.status = { text: 'أُلغيت التغييرات.' }; render(false); } else go('roles'); },
   'save-role': () => saveRole(),
   'undo-role': (el) => { const u = userById(el.dataset.user); u.role = S.rowStatus[u.id].was; delete S.rowStatus[u.id]; render(); },
@@ -1517,7 +1537,7 @@ document.addEventListener('click', (e) => {
   const act = e.target.closest('[data-act]');
   const nav = e.target.closest('[data-go]');
   if (act && act.tagName !== 'SELECT') { e.preventDefault(); ACTIONS[act.dataset.act]?.(act); return; }
-  if (nav) { e.preventDefault(); if (nav.getAttribute('aria-disabled') !== 'true') go(nav.dataset.go, nav.dataset); return; }
+  if (nav) { e.preventDefault(); if (nav.getAttribute('aria-disabled') !== 'true' && !guard(nav, nav.dataset.go, nav.dataset)) go(nav.dataset.go, nav.dataset); return; }
   if ($('pop') && !e.target.closest('#pop')) closePop(false);
 });
 document.addEventListener('change', (e) => {
@@ -1546,12 +1566,12 @@ document.addEventListener('input', (e) => {
   const t = e.target;
   if (t.id === 'roleName') {
     S.draft.name = t.value;
-    const bad = nameError(), { note, off } = saveState();
+    const bad = nameError(), { note, off, changed } = saveState();
     t.classList.toggle('bad', !!bad); t.toggleAttribute('aria-invalid', !!bad);
     $('count').textContent = t.value.length;
     $('nameErr').hidden = !bad; $('nameErr').querySelector('span').textContent = bad;
     ['saveNote', 'saveNote2'].forEach((id) => { $(id).innerHTML = note; });
-    ['saveBtn', 'saveBtn2'].forEach((id) => $(id).setAttribute('aria-disabled', off));
+    ['saveBtn', 'saveBtn2'].forEach((id) => { $(id).setAttribute('aria-disabled', off); $(id).classList.toggle('primary', changed); });
   }
   if (t.id === 'fsearch') { S.fsearch = t.value.trim(); const pos = t.selectionStart; $('treeBox').innerHTML = treePanel(); $('fsearch').focus(); $('fsearch').setSelectionRange(pos, pos); }
   if (t.id === 'find') { S.find = t.value.trim(); const pos = t.selectionStart; render(false); $('find').focus(); $('find').setSelectionRange(pos, pos); }
