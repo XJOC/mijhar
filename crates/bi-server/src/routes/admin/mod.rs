@@ -65,6 +65,20 @@ pub fn router() -> Router<AppState> {
             "/dashboards/{id}",
             put(dashboards::update).delete(dashboards::delete),
         )
+        .merge(sending_routes())
+        .route("/public-links", get(public_links::list))
+        .route("/dashboards/{id}/public-links", post(public_links::create))
+        .route("/public-links/{id}", delete(public_links::delete))
+        .route("/widgets", post(widgets::create))
+        .route(
+            "/widgets/{id}",
+            put(widgets::update).delete(widgets::delete),
+        )
+}
+
+/// What needs the mail settings: the status, alerts and scheduled reports.
+fn sending_routes() -> Router<AppState> {
+    Router::new()
         .route("/mail", get(mail::status))
         .route("/alerts", get(alerts::list).post(alerts::create))
         .route("/alerts/preview", post(alerts::preview))
@@ -87,14 +101,6 @@ pub fn router() -> Router<AppState> {
         .route(
             "/schedules/{id}/runs/{run_id}/html",
             get(schedules::run_html),
-        )
-        .route("/public-links", get(public_links::list))
-        .route("/dashboards/{id}/public-links", post(public_links::create))
-        .route("/public-links/{id}", delete(public_links::delete))
-        .route("/widgets", post(widgets::create))
-        .route(
-            "/widgets/{id}",
-            put(widgets::update).delete(widgets::delete),
         )
 }
 

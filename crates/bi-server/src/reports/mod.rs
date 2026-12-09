@@ -7,6 +7,9 @@ mod compose;
 mod draft;
 mod email;
 mod gather;
+#[cfg(test)]
+#[cfg(feature = "live-db")]
+mod live_tests;
 mod load;
 mod rows;
 mod run;
