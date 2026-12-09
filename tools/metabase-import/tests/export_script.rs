@@ -461,6 +461,9 @@ fn curl_shim(dir: &Path) -> TestResult<String> {
     Ok(format!("{}:{}", bin.display(), path.to_string_lossy()))
 }
 
+/// The `public_uuid` of `parity/dashboard.json`.
+const PUBLIC_UUID: &str = "9f1c6d52-7a4e-4b8e-a3c1-5d2f0b7e6a11";
+
 /// `parity/dashboard.kept.json` holds what the filter keeps of
 /// `parity/dashboard.json`.
 #[test]
@@ -505,6 +508,14 @@ fn tabs_dashboard_cards_and_filter_sources_are_kept_and_their_fields_saved() {
     assert_eq!(saved_data_keys(&out).unwrap(), Vec::<&str>::new());
     let kept = parity_fixture("dashboard.kept.json").unwrap();
     assert_eq!(read_saved(&out, "dashboards/1.json").unwrap(), kept);
+    // The link's UUID opens the dashboard on the old server: it is not on
+    // the disk in any file, only the flag that there was one.
+    for (path, text) in saved_files(&out).unwrap() {
+        assert!(
+            !text.contains(PUBLIC_UUID),
+            "the UUID was saved in {path:?}"
+        );
+    }
     let fields = read_saved(&out, "fields.json").unwrap();
     let ids: Vec<&Value> = fields
         .as_array()
@@ -789,4 +800,51 @@ fn the_columns_of_each_table_a_question_reads_are_saved_with_four_keys_and_no_hi
     for leaked in ["SECRET", "OLD", "private note", "fingerprint", "Shown"] {
         assert!(!saved.contains(leaked), "{leaked} was saved");
     }
+}
+
+/// What the filter writes for a raw dashboard, as the script's `jq` call does.
+fn filtered_dashboard(raw: &Value) -> TestResult<Value> {
+    let filter = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../scripts/metabase-export.jq");
+    let mut jq = Command::new("jq")
+        .args(["--arg", "kind", "dashboard", "--from-file"])
+        .arg(filter)
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .spawn()?;
+    std::io::Write::write_all(
+        &mut jq.stdin.take().ok_or("no stdin")?,
+        raw.to_string().as_bytes(),
+    )?;
+    let output = jq.wait_with_output()?;
+    assert!(output.status.success());
+    Ok(serde_json::from_slice(&output.stdout)?)
+}
+
+#[test]
+fn a_public_link_is_kept_as_a_flag_and_never_as_its_uuid() {
+    let with = |extra: Value| {
+        let mut raw = json!({"id": 4, "name": "Ops"});
+        raw.as_object_mut()
+            .unwrap()
+            .extend(extra.as_object().unwrap().clone());
+        filtered_dashboard(&raw).unwrap()
+    };
+    let linked = with(json!({"public_uuid": PUBLIC_UUID, "enable_embedding": true}));
+    assert_eq!(linked["has_public_link"], json!(true));
+    assert_eq!(linked["enable_embedding"], json!(true));
+    assert!(!linked.to_string().contains(PUBLIC_UUID));
+    // Nothing, null and an empty string are all "no link"; a dashboard
+    // always gets both flags, so a reader never has to guess a missing one.
+    for none in [
+        json!({}),
+        json!({"public_uuid": null}),
+        json!({"public_uuid": ""}),
+    ] {
+        let kept = with(none);
+        assert_eq!(kept["has_public_link"], json!(false));
+        assert_eq!(kept["enable_embedding"], json!(false));
+    }
+    let off = with(json!({"enable_embedding": false, "embedding_params": {"x": "locked"}}));
+    assert_eq!(off["enable_embedding"], json!(false));
+    assert!(off.get("embedding_params").is_none());
 }

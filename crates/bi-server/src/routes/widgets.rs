@@ -7,10 +7,12 @@
 
 use axum::extract::State;
 use axum::response::Response;
+use bi_engine::EngineError;
 use bi_engine::executor::{Format, Query};
 use bi_engine::limits::Output;
 use bi_engine::source::ProjectSource;
 use bi_engine::xlsx::Sheet;
+use bi_store::StoreError;
 use bi_store::json_fields::DashboardFilter;
 use bi_store::models::{QuerySource, User, Widget};
 use bi_store::repos::{dashboards, folders, permissions, projects, widgets};
@@ -110,7 +112,40 @@ impl Target {
         })
     }
 
-    fn owner(&self) -> Owner {
+    /// A card of the dashboard a public link opens. There is no user and no
+    /// permission check: the link is the permission its admin gave. A card
+    /// that is missing or on another dashboard is the link's own not-found,
+    /// so the answer does not tell which cards exist. An inactive project is
+    /// `unavailable` rather than `project_inactive`, which is for admins.
+    pub(super) async fn open_public(
+        state: &AppState,
+        dashboard_id: i64,
+        id: i64,
+    ) -> Result<Self, AppError> {
+        let pool = &state.pool;
+        let found = match widgets::get(pool, id).await {
+            Ok(found) if found.widget.dashboard_id == dashboard_id => found,
+            Ok(_) | Err(StoreError::NotFound) => return Err(AppError::PublicLinkNotFound),
+            Err(error) => return Err(error.into()),
+        };
+        if found.widget.chart_type.is_text() {
+            return Err(AppError::InvalidInput);
+        }
+        let project = projects::get(pool, found.project_id).await?;
+        let source = match query::runnable_source(state, &project) {
+            Err(AppError::ProjectInactive) => return Err(EngineError::Unavailable.into()),
+            other => other?,
+        };
+        let dashboard = dashboards::get(pool, dashboard_id).await?;
+        Ok(Self {
+            widget: found.widget,
+            project_id: project.id,
+            source,
+            filters: dashboard.filters,
+        })
+    }
+
+    pub(super) fn owner(&self) -> Owner {
         Owner {
             widget_id: self.widget.id,
             dashboard_id: self.widget.dashboard_id,
@@ -118,11 +153,29 @@ impl Target {
         }
     }
 
-    /// Runs the widget's query and writes its `query_logs` row.
+    /// Runs the widget's query for a signed-in user and writes its
+    /// `query_logs` row.
     async fn execute(
         &self,
         state: &AppState,
         user: &User,
+        values: &FilterValues,
+        format: Format,
+    ) -> Result<Output, AppError> {
+        let source = match format {
+            Format::Json => QuerySource::Dashboard,
+            Format::Csv => QuerySource::Export,
+        };
+        self.execute_as(state, Some(user.id), source, values, format)
+            .await
+    }
+
+    /// `execute` for a run that may have no user, such as a public link's.
+    pub(super) async fn execute_as(
+        &self,
+        state: &AppState,
+        user_id: Option<i64>,
+        source: QuerySource,
         values: &FilterValues,
         format: Format,
     ) -> Result<Output, AppError> {
@@ -132,11 +185,13 @@ impl Target {
             vars: &vars,
             format,
         };
-        let source = match format {
-            Format::Json => QuerySource::Dashboard,
-            Format::Csv => QuerySource::Export,
-        };
-        query::run_logged(state, &self.source, &query, self.run_context(user, source)).await
+        query::run_logged(
+            state,
+            &self.source,
+            &query,
+            self.run_context(user_id, source),
+        )
+        .await
     }
 
     /// `execute` for an Excel export: the rows go into `sheet`, and the log
@@ -155,13 +210,13 @@ impl Target {
             vars: &vars,
             format: Format::Csv,
         };
-        let run = self.run_context(user, QuerySource::Export);
+        let run = self.run_context(Some(user.id), QuerySource::Export);
         query::run_logged_sheet(state, &self.source, &query, sheet, run).await
     }
 
-    fn run_context(&self, user: &User, source: QuerySource) -> RunContext {
+    fn run_context(&self, user_id: Option<i64>, source: QuerySource) -> RunContext {
         RunContext {
-            user_id: user.id,
+            user_id,
             project_id: self.project_id,
             widget_id: Some(self.widget.id),
             source,

@@ -43,7 +43,9 @@ guard 5
 values 30
 valuescut 10
 signin 4
-signinbad 6"
+signinbad 6
+publicpage 20
+publicrun 30"
 
 # Password sign-in: `signin` is the admin with the right password, `signinbad`
 # an unknown email each time (a wrong answer, and a fresh counter per email, so
@@ -117,6 +119,15 @@ prepare() {
   for card in 1 2 3 4 5; do
     DASHBOARD=$export_dashboard widget "export $card" 'SELECT id, label, amount FROM big WHERE id <= 5000' >/dev/null
   done
+  # A public link on the dashboard, with the card its visitors run. Its 50
+  # requests in the burst stay under the 120 a minute one link may make.
+  local public_widget public_out public_token
+  public_widget=$(widget public 'SELECT COUNT(*) AS c FROM big WHERE id <= {{n}}')
+  public_out=$(curl -sS -X POST -H "Origin: $PUBLIC_URL" -H "Cookie: mijhar_session=$TOKEN" \
+    -H 'Content-Type: application/json' -d '{"filters":{"n":["777"]}}' \
+    "$PUBLIC_URL/api/v1/admin/dashboards/$DASHBOARD/public-links")
+  public_token=$(printf '%s' "$public_out" | grep -o '"token":"[0-9a-f]*"' | cut -d'"' -f4)
+  [ -n "$public_token" ] || { echo "mem-load: no public link was made" >&2; return 1; }
   local rows_widget
   rows_widget=$(create widgets "{\"dashboard_id\":$DASHBOARD,\"title\":\"rows\",\"chart_type\":\"bar\",
     \"sql_query\":\"SELECT id % 2 AS half, COUNT(*) AS c FROM big GROUP BY half\",
@@ -132,10 +143,12 @@ prepare() {
     echo "W_BIG=$(widget big 'SELECT id, label, amount FROM big')"
     echo "W_GUARD=$(widget guard 'DELETE FROM big WHERE id = 0')"
     echo "W_ROWS=$rows_widget"
+    echo "W_PUBLIC=$public_widget"
+    echo "PUBLIC_TOKEN=$public_token"
   } >"$STATE"
 
   local class failed=0
-  for class in cached small near cut csv csvcut xlsx xlsxcut dashx rows guard signin signinbad; do
+  for class in cached small near cut csv csvcut xlsx xlsxcut dashx rows guard signin signinbad publicpage publicrun; do
     check_one "$class" "$("$0" one "$class" 0)" || failed=1
   done
   return "$failed"
@@ -158,6 +171,8 @@ one() {
   dashx) url="dashboards/$EXPORT_DASHBOARD/export.xlsx" ;;
   rows) url="widgets/$W_ROWS/rows" ;;
   guard) url="widgets/$W_GUARD/run" ;;
+  publicpage) url="public/$PUBLIC_TOKEN" ;;
+  publicrun) url="public/$PUBLIC_TOKEN/widgets/$W_PUBLIC/run" ;;
   values) url="dashboards/$DASHBOARD/filters/whole/values" ;;
   valuescut) url="dashboards/$DASHBOARD/filters/cut/values" ;;
   signin) url="auth/password" body="{\"email\":\"$ADMIN_EMAIL\",\"password\":\"$MEM_PASSWORD\"}" ;;
@@ -165,7 +180,8 @@ one() {
   *) echo "mem-load: unknown class $class" >&2 && return 2 ;;
   esac
   case "$class" in
-  values | valuescut) ;;
+  values | valuescut | publicpage) ;;
+  publicrun) send=(-X POST) ;;
   signin | signinbad) send=(-X POST -H 'Content-Type: application/json' -d "$body") ;;
   rows) send=(-X POST -H 'Content-Type: application/json' -d '{"filters":{},"by":{"column":"half","value":"1"}}') ;;
   dashx) send=(-X POST -H 'Content-Type: application/json' -d '{"filters":{},"tab_id":null}') ;;

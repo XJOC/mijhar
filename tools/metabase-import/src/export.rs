@@ -141,6 +141,14 @@ pub(crate) struct Dashboard {
     pub(crate) dashcards: Vec<DashCard>,
     #[serde(default)]
     pub(crate) tabs: Vec<Tab>,
+    /// Whether Metabase had a public link for it. The link itself is never
+    /// exported. An export made before the script kept the flag has none,
+    /// which reads as `false`.
+    #[serde(default)]
+    pub(crate) has_public_link: bool,
+    /// Whether the dashboard allowed embedding; absent in older exports too.
+    #[serde(default)]
+    pub(crate) enable_embedding: bool,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -194,6 +202,14 @@ pub(crate) struct DashCard {
 pub(crate) struct DashCardSettings {
     pub(crate) text: Option<String>,
     pub(crate) virtual_card: Option<VirtualCard>,
+    /// The title the dashboard gives the card, in place of its question's.
+    #[serde(rename = "card.title")]
+    pub(crate) title: Option<Value>,
+    /// What clicking the card does, kept raw: only its `type` and
+    /// `linkType` are read.
+    pub(crate) click_behavior: Option<Value>,
+    /// Keyed by column; each column may have a `click_behavior` of its own.
+    pub(crate) column_settings: Option<Value>,
 }
 
 #[derive(Debug, Clone, Deserialize)]

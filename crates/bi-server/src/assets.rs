@@ -159,7 +159,7 @@ fn not_found() -> Response {
 #[cfg(test)]
 mod tests {
     use axum::body::{Body, Bytes, to_bytes};
-    use axum::http::{HeaderMap, Method, Request, StatusCode, header};
+    use axum::http::{HeaderMap, HeaderName, Method, Request, StatusCode, header};
     use tower::ServiceExt;
 
     use crate::routes::router;
@@ -278,6 +278,29 @@ mod tests {
                 )
             );
         }
+    }
+
+    /// `/p/:token` is the app's own page, so it is `index.html`, but its
+    /// address holds a link token: it must not leave in a `Referer`, be
+    /// indexed or be cached.
+    #[tokio::test]
+    async fn the_page_of_a_public_link_is_the_index_that_is_never_cached_or_indexed() {
+        let token = "ab".repeat(32);
+        for path in [format!("/p/{token}"), format!("/p/{token}?tab=2")] {
+            let reply = get(&path).await;
+            assert!(reply.is_index(), "{path}");
+            assert_eq!(reply.header(header::REFERRER_POLICY), Some("no-referrer"));
+            assert_eq!(
+                reply.header(HeaderName::from_static("x-robots-tag")),
+                Some("noindex, nofollow")
+            );
+            assert_eq!(reply.header(header::CACHE_CONTROL), Some("no-store"));
+            // The rest of the page's headers are kept.
+            assert!(reply.header(header::CONTENT_SECURITY_POLICY).is_some());
+        }
+        let other = get("/dashboards/3").await;
+        assert_eq!(other.header(HeaderName::from_static("x-robots-tag")), None);
+        assert_eq!(other.header(header::CACHE_CONTROL), Some("no-cache"));
     }
 
     /// The PDF export compiles a WebAssembly module in the page; only that

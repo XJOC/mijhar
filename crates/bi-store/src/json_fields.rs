@@ -2,6 +2,8 @@
 //! value that drifted from its struct surfaces as an error instead of being
 //! read back as a silent default.
 
+use std::collections::BTreeMap;
+
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
@@ -123,6 +125,13 @@ pub struct Range {
     pub max: String,
     pub cuts: Vec<String>,
 }
+
+/// `public_links.filters_json`: the filter values a public link runs its
+/// cards with, by filter name, in the shape of `filters` in a run request.
+/// Anything but an object of string lists fails to read.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct PublicFilters(pub BTreeMap<String, Vec<String>>);
 
 // Reported the way sqlx reports its own `Json<T>` columns, so a mismatch is
 // an internal error and never the caller's fault.

@@ -1,0 +1,5 @@
+{"id": 2, "name": "Private board", "description": null, "collection_id": null,
+ "has_public_link": false, "enable_embedding": false,
+ "dashcards": [
+   {"id": 200, "card_id": 3, "row": 0, "col": 0, "size_x": 12, "size_y": 4,
+    "visualization_settings": {"click_behavior": {"type": "crossfilter", "parameterMapping": {}}}}]}

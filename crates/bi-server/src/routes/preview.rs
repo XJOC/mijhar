@@ -43,7 +43,7 @@ pub async fn preview(
         format: Format::Json,
     };
     let run = RunContext {
-        user_id: admin.id,
+        user_id: Some(admin.id),
         project_id: project.id,
         widget_id: None,
         source: QuerySource::Editor,

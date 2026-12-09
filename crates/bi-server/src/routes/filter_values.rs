@@ -103,7 +103,7 @@ impl Target {
             format: Format::Json,
         };
         let run = RunContext {
-            user_id: user.id,
+            user_id: Some(user.id),
             project_id: self.project_id,
             widget_id: None,
             source: QuerySource::Dashboard,

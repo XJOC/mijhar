@@ -6,6 +6,7 @@ pub mod cache;
 pub mod exports;
 pub mod filters;
 pub mod log;
+pub mod rate;
 pub mod slot;
 
 use std::convert::Infallible;
