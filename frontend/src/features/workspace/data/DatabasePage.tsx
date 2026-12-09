@@ -17,7 +17,7 @@ import { ExplorerQueryView } from '../../explorer/ExplorerQueryView';
 import { useLabelIndex } from '../../explorer/labelsQuery';
 import { filterTables, parseProjectId } from '../../explorer/schema';
 import { Monogram } from '../Monogram';
-import { byName } from '../DataTree';
+import { byName } from '../OpenTables';
 import { useWorkspaceTree } from '../useWorkspaceTree';
 import { engineOf, mostRows } from './dataModel';
 import { CELL_COLUMNS, seamedGridClass } from './grids';

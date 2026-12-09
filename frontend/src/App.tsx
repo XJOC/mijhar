@@ -21,9 +21,9 @@ import { LazyDashboardEditorPage, LazyEditWidgetPage, LazyNewFromTablePage, Lazy
 import { LazyAlertLeavePage } from './features/mail/lazyRoutes';
 import { LazyPublicPage } from './features/public/lazyRoutes';
 import { DataGuard } from './features/workspace/DataGuard';
-import { DataEntry } from './features/workspace/data/DataEntry';
 import { LEGACY_ROUTES } from './features/workspace/legacyRoutes';
 import {
+  LazyDataEntry,
   LazyDatabasePage,
   LazyDataTablePage,
   LazyFolderBrowsePage,
@@ -78,7 +78,7 @@ const router = createBrowserRouter(
           <Route path="editor/new" element={<LazyNewFromTablePage />} />
         </Route>
         <Route path="data" element={<DataGuard />}>
-          <Route index element={<DataEntry />} />
+          <Route index element={<LazyDataEntry />} />
           <Route path=":id" element={<LazyDatabasePage />} />
           <Route path=":id/:table" element={<LazyDataTablePage />} />
         </Route>
