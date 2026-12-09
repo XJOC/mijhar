@@ -325,3 +325,21 @@ async fn a_stored_password_is_opened_in_one_place_with_the_current_key() {
         "source_not_configured",
     );
 }
+
+#[tokio::test]
+async fn postgres_connects_through_its_url_variable_only() {
+    let (_dir, state) = test_support::state_with_key(SECRET_KEY).await.unwrap();
+    let cookie = admin(&state).await;
+
+    let mut fields = body("pg", json!("pw"));
+    fields["kind"] = json!("postgres");
+    let sent = send(&state, &cookie, Method::POST, URI, Some(fields)).await;
+    error(&sent, StatusCode::UNPROCESSABLE_ENTITY, "invalid_input");
+
+    let mut env = body("pg", Value::Null);
+    env["kind"] = json!("postgres");
+    env["connection"] = Value::Null;
+    env["env_url_key"] = json!("PG_URL");
+    let sent = send(&state, &cookie, Method::POST, URI, Some(env)).await;
+    assert_eq!(sent.status, StatusCode::CREATED);
+}

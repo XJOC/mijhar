@@ -21,7 +21,7 @@ describe('loginPageUrl', () => {
   });
 
   it('sends nothing without a path, for the login page itself, or for what is not a local path', () => {
-    for (const path of [undefined, '', '/login', '/login?error=oidc_failed', 'https://evil.example/x']) {
+    for (const path of [undefined, '', '/login', '/login?error=oidc_failed', 'https://evil.example/x', '//evil.example', '/\\evil.example']) {
       expect(loginPageUrl(path)).toBe('/login');
     }
   });

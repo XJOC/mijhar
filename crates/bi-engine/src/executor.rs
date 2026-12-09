@@ -118,8 +118,8 @@ async fn run(
     project: &ProjectSource,
     query: &Query<'_>,
 ) -> Result<Output, EngineError> {
-    let rendered = template::render(query.sql, query.vars)?;
-    guard::check(&rendered.sql, &project.db_name)?;
+    let rendered = template::render_for(query.sql, query.vars, project.kind)?;
+    guard::check_for(&rendered.sql, &project.db_name, project.kind)?;
     let _slot = limiter.acquire().await?;
     let pool = sources.pool(project)?;
     let fetched = pool

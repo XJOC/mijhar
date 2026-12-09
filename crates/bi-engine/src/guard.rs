@@ -6,25 +6,44 @@ use std::fmt::Display;
 use std::ops::ControlFlow;
 
 use sqlparser::ast::{
-    Expr, Ident, ObjectName, ObjectNamePart, Query, Select, SetExpr, Statement, Visit, Visitor,
+    Expr, Ident, ObjectName, ObjectNamePart, Query, Select, SetExpr, Statement, TableFactor, Visit,
+    Visitor,
 };
+use sqlparser::dialect::Dialect;
 use sqlparser::parser::Parser;
 use sqlparser::tokenizer::{Token, TokenWithSpan, Tokenizer, Whitespace};
 
 use crate::EngineError;
-use crate::mysql::dialect;
+use crate::source::SourceKind;
+use crate::{mysql, postgres};
+
+fn dialect(kind: SourceKind) -> &'static dyn Dialect {
+    match kind {
+        SourceKind::MySql => &mysql::dialect::DIALECT,
+        SourceKind::Postgres => &postgres::dialect::DIALECT,
+    }
+}
+
+/// `check_for` for MySQL, which is what the Metabase import reads.
+pub fn check(sql: &str, project_db: &str) -> Result<(), EngineError> {
+    check_for(sql, project_db, SourceKind::MySql)
+}
 
 /// Accepts `sql` only if it is one read-only query that touches no database
-/// other than `project_db`.
-pub fn check(sql: &str, project_db: &str) -> Result<(), EngineError> {
+/// (MySQL) or schema (PostgreSQL) other than `project_db`, which is the
+/// project's `db_name`.
+pub fn check_for(sql: &str, project_db: &str, kind: SourceKind) -> Result<(), EngineError> {
     // One tokenizer pass serves both the comment check and the parser.
-    let tokens = Tokenizer::new(&dialect::DIALECT, sql)
+    let tokens = Tokenizer::new(dialect(kind), sql)
         .tokenize_with_location()
         .map_err(unsupported)?;
-    if tokens.iter().any(is_executable_comment) {
+    if tokens
+        .iter()
+        .any(|token| is_executable_comment(token, kind))
+    {
         return Err(EngineError::SqlExecutableComment);
     }
-    let statements = Parser::new(&dialect::DIALECT)
+    let statements = Parser::new(dialect(kind))
         .with_tokens_with_locations(tokens)
         .parse_statements()
         .map_err(unsupported)?;
@@ -33,7 +52,7 @@ pub fn check(sql: &str, project_db: &str) -> Result<(), EngineError> {
         [statement] => statement,
         _ => return Err(EngineError::SqlMultipleStatements),
     };
-    match statement.visit(&mut Guard { project_db }) {
+    match statement.visit(&mut Guard { project_db, kind }) {
         ControlFlow::Break(error) => Err(error),
         ControlFlow::Continue(()) => Ok(()),
     }
@@ -46,11 +65,12 @@ fn unsupported(error: impl Display) -> EngineError {
     EngineError::SqlUnsupported
 }
 
-fn is_executable_comment(token: &TokenWithSpan) -> bool {
-    match &token.token {
-        Token::Whitespace(Whitespace::MultiLineComment(body)) => {
-            dialect::is_executable_comment(body)
+fn is_executable_comment(token: &TokenWithSpan, kind: SourceKind) -> bool {
+    match (&token.token, kind) {
+        (Token::Whitespace(Whitespace::MultiLineComment(body)), SourceKind::MySql) => {
+            mysql::dialect::is_executable_comment(body)
         }
+        // PostgreSQL runs nothing that is inside a comment.
         _ => false,
     }
 }
@@ -59,6 +79,7 @@ fn is_executable_comment(token: &TokenWithSpan) -> bool {
 /// `UNION` branch without listing them.
 struct Guard<'a> {
     project_db: &'a str,
+    kind: SourceKind,
 }
 
 impl Visitor for Guard<'_> {
@@ -91,19 +112,32 @@ impl Visitor for Guard<'_> {
     }
 
     fn pre_visit_relation(&mut self, relation: &ObjectName) -> ControlFlow<EngineError> {
-        self.check_qualified(relation)?;
+        let name = self.check_qualified(relation)?;
+        if self.kind == SourceKind::Postgres
+            && relation.0.len() == 1
+            && postgres::dialect::is_system_relation(&name.value)
+        {
+            return ControlFlow::Break(EngineError::SqlForeignDatabase);
+        }
         ControlFlow::Continue(())
+    }
+
+    fn pre_visit_table_factor(&mut self, factor: &TableFactor) -> ControlFlow<EngineError> {
+        // `FROM pg_ls_dir('/')` is a relation with arguments, not an `Expr`.
+        match factor {
+            TableFactor::Table {
+                name,
+                args: Some(_),
+                ..
+            }
+            | TableFactor::Function { name, .. } => self.check_function(name),
+            _ => ControlFlow::Continue(()),
+        }
     }
 
     fn pre_visit_expr(&mut self, expr: &Expr) -> ControlFlow<EngineError> {
         match expr {
-            Expr::Function(function) => {
-                let name = self.check_qualified(&function.name)?;
-                if dialect::is_forbidden_function(&name.value) {
-                    return ControlFlow::Break(EngineError::SqlForbiddenFunction);
-                }
-                ControlFlow::Continue(())
-            }
+            Expr::Function(function) => self.check_function(&function.name),
             // `db.table.column`; two parts are `table.column`.
             Expr::CompoundIdentifier(parts) => match parts.as_slice() {
                 [_] | [_, _] => ControlFlow::Continue(()),
@@ -116,6 +150,18 @@ impl Visitor for Guard<'_> {
 }
 
 impl Guard<'_> {
+    fn check_function(&self, name: &ObjectName) -> ControlFlow<EngineError> {
+        let name = self.check_qualified(name)?;
+        let forbidden = match self.kind {
+            SourceKind::MySql => mysql::dialect::is_forbidden_function(&name.value),
+            SourceKind::Postgres => postgres::dialect::is_forbidden_function(&name.value),
+        };
+        if forbidden {
+            return ControlFlow::Break(EngineError::SqlForbiddenFunction);
+        }
+        ControlFlow::Continue(())
+    }
+
     /// Accepts `name` or `db.name` with the project database, and returns the
     /// last part so callers can inspect the bare name.
     fn check_qualified<'n>(&self, name: &'n ObjectName) -> ControlFlow<EngineError, &'n Ident> {
@@ -133,9 +179,14 @@ impl Guard<'_> {
         }
     }
 
-    /// Exact match: MySQL on Linux treats database names case-sensitively.
+    /// MySQL on Linux treats database names case-sensitively, so the match is
+    /// exact. PostgreSQL folds an unquoted schema name to lower case first.
     fn check_database(&self, db: &Ident) -> ControlFlow<EngineError> {
-        if db.value == self.project_db {
+        let same = match self.kind {
+            SourceKind::MySql => db.value == self.project_db,
+            SourceKind::Postgres => postgres::dialect::folded(db) == self.project_db,
+        };
+        if same {
             ControlFlow::Continue(())
         } else {
             ControlFlow::Break(EngineError::SqlForeignDatabase)
@@ -492,5 +543,225 @@ mod tests {
             "SELECT /*+ MAX_EXECUTION_TIME(100000000) */ * FROM orders",
             EngineError::SqlExecutableComment,
         );
+    }
+
+    mod postgres {
+        use super::*;
+
+        const SCHEMA: &str = "sales";
+
+        fn accepts(sql: &str) {
+            assert_eq!(
+                check_for(sql, SCHEMA, SourceKind::Postgres),
+                Ok(()),
+                "{sql}"
+            );
+        }
+
+        fn rejects(sql: &str, expected: EngineError) {
+            assert_eq!(
+                check_for(sql, SCHEMA, SourceKind::Postgres),
+                Err(expected),
+                "{sql}"
+            );
+        }
+
+        #[test]
+        fn accepts_ordinary_reads() {
+            accepts("SELECT id, name FROM customers WHERE id > $1 ORDER BY name LIMIT $2");
+            accepts("SELECT 1;");
+            accepts("WITH r AS (SELECT id FROM orders) SELECT * FROM r");
+            accepts("SELECT id FROM a UNION ALL SELECT id FROM b");
+            accepts(
+                "SELECT id, ROW_NUMBER() OVER (PARTITION BY s ORDER BY t) FROM orders \
+                 WHERE note ILIKE '%x%' AND tags @> ARRAY['a'] AND j ->> 'k' = 'v'",
+            );
+            accepts("SELECT date_trunc('month', created_at), created_at::date FROM orders");
+            accepts("SELECT count(*) FILTER (WHERE paid) FROM orders");
+            accepts("SELECT * FROM generate_series(1, 10) AS g(n)");
+            accepts("SELECT pg_typeof(1), pg_size_pretty(1024)");
+            accepts("SELECT * FROM orders -- comment\n");
+            accepts("SELECT j #> '{a}' FROM orders");
+        }
+
+        #[test]
+        fn accepts_the_project_schema_only() {
+            accepts("SELECT * FROM sales.orders");
+            accepts("SELECT sales.orders.id FROM sales.orders");
+            accepts("SELECT * FROM \"sales\".\"orders\"");
+            accepts("SELECT * FROM SALES.orders");
+            rejects(
+                "SELECT * FROM \"SALES\".orders",
+                EngineError::SqlForeignDatabase,
+            );
+            rejects(
+                "SELECT * FROM other.orders",
+                EngineError::SqlForeignDatabase,
+            );
+            rejects(
+                "SELECT * FROM information_schema.tables",
+                EngineError::SqlForeignDatabase,
+            );
+            rejects(
+                "SELECT * FROM pg_catalog.pg_class",
+                EngineError::SqlForeignDatabase,
+            );
+            rejects(
+                "SELECT * FROM db.sales.orders",
+                EngineError::SqlForeignDatabase,
+            );
+            rejects(
+                "SELECT other.orders.id FROM sales.orders",
+                EngineError::SqlForeignDatabase,
+            );
+            rejects(
+                "SELECT * FROM orders WHERE id IN (SELECT id FROM other.t)",
+                EngineError::SqlForeignDatabase,
+            );
+        }
+
+        #[test]
+        fn a_schema_with_capitals_must_be_quoted() {
+            let check = |sql| check_for(sql, "Sales", SourceKind::Postgres);
+            assert_eq!(check("SELECT * FROM \"Sales\".orders"), Ok(()));
+            assert_eq!(
+                check("SELECT * FROM Sales.orders"),
+                Err(EngineError::SqlForeignDatabase)
+            );
+        }
+
+        #[test]
+        fn the_system_catalogs_are_another_schema() {
+            for sql in [
+                "SELECT * FROM pg_user",
+                "SELECT * FROM pg_tables",
+                "SELECT * FROM PG_CLASS",
+                "SELECT * FROM \"pg_shadow\"",
+                "SELECT * FROM orders o JOIN pg_roles r ON true",
+            ] {
+                rejects(sql, EngineError::SqlForeignDatabase);
+            }
+        }
+
+        #[test]
+        fn rejects_anything_but_one_select() {
+            rejects("SELECT 1; SELECT 2", EngineError::SqlMultipleStatements);
+            rejects("DELETE FROM orders", EngineError::SqlNotSelect);
+            rejects("INSERT INTO orders VALUES (1)", EngineError::SqlNotSelect);
+            rejects(
+                "SET default_transaction_read_only = off",
+                EngineError::SqlNotSelect,
+            );
+            rejects("COPY orders TO '/tmp/x'", EngineError::SqlNotSelect);
+            rejects("DO $$ BEGIN PERFORM 1; END $$", EngineError::SqlUnsupported);
+            rejects("EXPLAIN ANALYZE SELECT 1", EngineError::SqlNotSelect);
+            rejects("", EngineError::SqlEmpty);
+            rejects(
+                "WITH d AS (DELETE FROM orders RETURNING id) SELECT * FROM d",
+                EngineError::SqlNotSelect,
+            );
+            rejects("SELECT * INTO copy FROM orders", EngineError::SqlInto);
+            rejects("SELECT * FROM orders FOR UPDATE", EngineError::SqlLocking);
+            rejects(
+                "SELECT * FROM orders FOR SHARE SKIP LOCKED",
+                EngineError::SqlLocking,
+            );
+        }
+
+        #[test]
+        fn rejects_dangerous_functions_in_any_case_and_place() {
+            for sql in [
+                "SELECT pg_sleep(10)",
+                "SELECT PG_SLEEP(10)",
+                "SELECT \"pg_sleep\"(10)",
+                "SELECT pg_sleep_for('5 minutes')",
+                "SELECT pg_read_file('/etc/passwd')",
+                "SELECT pg_read_binary_file('/etc/passwd')",
+                "SELECT pg_ls_dir('/')",
+                "SELECT pg_ls_logdir()",
+                "SELECT pg_stat_file('/etc/passwd')",
+                "SELECT lo_import('/etc/passwd')",
+                "SELECT lo_get(1)",
+                "SELECT dblink('host=x', 'select 1')",
+                "SELECT dblink_connect('x')",
+                "SELECT set_config('default_transaction_read_only', 'off', false)",
+                "SELECT pg_advisory_lock(1)",
+                "SELECT pg_terminate_backend(1)",
+                "SELECT query_to_xml('select * from other.t', true, true, '')",
+                "SELECT * FROM pg_ls_dir('/')",
+                "SELECT * FROM pg_sleep(5)",
+                "SELECT * FROM orders WHERE id = (SELECT pg_sleep(1)::text::int)",
+                "SELECT sales.pg_sleep(1)",
+            ] {
+                rejects(sql, EngineError::SqlForbiddenFunction);
+            }
+        }
+
+        #[test]
+        fn names_in_double_quotes_are_names_not_text() {
+            accepts("SELECT \"order id\", \"select\" FROM \"order items\" AS \"t\"");
+            // A quoted word is a column, never a function.
+            accepts("SELECT \"pg_sleep\" FROM orders");
+        }
+
+        #[test]
+        fn dollar_quoted_and_escape_strings_are_text() {
+            accepts("SELECT $$; DROP TABLE orders; --$$");
+            accepts("SELECT $tag$ pg_sleep(1) ; $$ $tag$");
+            accepts("SELECT E'it\\'s; DROP TABLE x'");
+            accepts("SELECT E'\\n' || 'a'");
+            // Without the E prefix the backslash is a character, so the quote
+            // closes the string and the rest is a second statement.
+            rejects(
+                "SELECT 'it\\'; DROP TABLE x; --'",
+                EngineError::SqlMultipleStatements,
+            );
+        }
+
+        #[test]
+        fn block_comments_nest_and_hide_nothing() {
+            accepts("SELECT /* a /* b */ c */ 1");
+            // The server reads all of this as one comment, so it is one here.
+            accepts("SELECT /* a /* b */ , pg_sleep(1) */ 1");
+            // Once both are closed the rest is code again.
+            rejects(
+                "SELECT /* a /* b */ */ pg_sleep(1)",
+                EngineError::SqlForbiddenFunction,
+            );
+            // MariaDB's executable comment is only a comment here.
+            accepts("SELECT 1 /*M! , SLEEP(5) */");
+        }
+
+        #[test]
+        fn accepts_a_rendered_template() {
+            use crate::template::{VarKind, Variable, render_for};
+            let from = vec!["2024-01-01".to_owned()];
+            let ids = vec!["1".to_owned(), "2".to_owned()];
+            let vars = [
+                Variable {
+                    name: "from",
+                    kind: VarKind::Date,
+                    multiple: false,
+                    values: &from,
+                },
+                Variable {
+                    name: "ids",
+                    kind: VarKind::Number,
+                    multiple: true,
+                    values: &ids,
+                },
+            ];
+            let out = render_for(
+                "SELECT * FROM orders WHERE d >= {{from}} AND id IN ({{ids}})",
+                &vars,
+                SourceKind::Postgres,
+            )
+            .unwrap();
+            assert_eq!(
+                out.sql,
+                "SELECT * FROM orders WHERE d >= $1 AND id IN ($2, $3)"
+            );
+            accepts(&out.sql);
+        }
     }
 }

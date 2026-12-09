@@ -1,15 +1,17 @@
 //! Failed password sign-ins per email, in memory: a restart clears them on
 //! purpose, and nothing about an attempt reaches the database.
 
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
-
-use moka::sync::Cache;
 
 /// Attempts allowed per email inside the window; the next one is refused.
 const MAX_ATTEMPTS: u32 = 5;
 const WINDOW: Duration = Duration::from_secs(15 * 60);
-/// At most this many emails are tracked; the cache drops others beyond it.
-const MAX_EMAILS: u64 = 1000;
+/// At most this many emails are tracked. When full, an untracked email is
+/// refused instead of evicting another, so filling the counter with fake
+/// emails cannot buy unlimited guesses for a real one.
+const MAX_EMAILS: usize = 1000;
 
 #[derive(Debug, Clone, Copy)]
 struct Count {
@@ -19,56 +21,60 @@ struct Count {
 }
 
 #[derive(Clone)]
-pub struct Attempts(Cache<String, Count>);
+pub struct Attempts(Arc<Mutex<HashMap<String, Count>>>);
 
 impl Attempts {
     pub fn new() -> Self {
-        Self(
-            Cache::builder()
-                .max_capacity(MAX_EMAILS)
-                .time_to_live(WINDOW)
-                .build(),
-        )
+        Self(Arc::new(Mutex::new(HashMap::new())))
     }
 
     /// Counts an attempt before it is checked, so concurrent requests cannot
     /// all slip under the limit. Returns the seconds left in the window when
-    /// the email has used up its attempts; a refused request does not count
-    /// again.
+    /// the email has used up its attempts, or when the counter is full and
+    /// cannot track it; a refused request does not count again.
     pub fn begin(&self, email: &str) -> Result<(), u64> {
-        let mut retry_after = None;
-        self.0
-            .entry(email.trim().to_lowercase())
-            .and_upsert_with(|existing| {
-                let now = Instant::now();
-                let current = existing
-                    .map(|entry| entry.into_value())
-                    .filter(|count| now.duration_since(count.since) < WINDOW);
-                match current {
-                    Some(count) if count.attempts >= MAX_ATTEMPTS => {
-                        retry_after = Some(WINDOW.saturating_sub(now.duration_since(count.since)));
-                        count
-                    }
-                    Some(count) => Count {
-                        attempts: count.attempts + 1,
-                        ..count
-                    },
-                    None => Count {
-                        attempts: 1,
-                        since: now,
-                    },
-                }
-            });
-        match retry_after {
-            // Rounded up, so a client that waits this long is let in.
-            Some(left) => Err(left.as_secs() + 1),
-            None => Ok(()),
+        let now = Instant::now();
+        let key = email.trim().to_lowercase();
+        // The map holds plain counters, so a poisoned lock is still usable.
+        let mut map = self.0.lock().unwrap_or_else(|e| e.into_inner());
+
+        if let Some(count) = map.get_mut(&key) {
+            let age = now.duration_since(count.since);
+            if age >= WINDOW {
+                *count = Count {
+                    attempts: 1,
+                    since: now,
+                };
+            } else if count.attempts >= MAX_ATTEMPTS {
+                // Rounded up, so a client that waits this long is let in.
+                return Err(WINDOW.saturating_sub(age).as_secs() + 1);
+            } else {
+                count.attempts += 1;
+            }
+            return Ok(());
         }
+
+        if map.len() >= MAX_EMAILS {
+            map.retain(|_, count| now.duration_since(count.since) < WINDOW);
+        }
+        if map.len() >= MAX_EMAILS {
+            tracing::warn!("password sign-in refused: attempt counter is full");
+            return Err(WINDOW.as_secs());
+        }
+        map.insert(
+            key,
+            Count {
+                attempts: 1,
+                since: now,
+            },
+        );
+        Ok(())
     }
 
     /// A successful sign-in clears the email's count.
     pub fn succeeded(&self, email: &str) {
-        self.0.invalidate(&email.trim().to_lowercase());
+        let mut map = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        map.remove(&email.trim().to_lowercase());
     }
 }
 
@@ -101,7 +107,44 @@ mod tests {
         for n in 0..3000 {
             let _ = attempts.begin(&format!("user{n}@x.com"));
         }
-        attempts.0.run_pending_tasks();
-        assert!(attempts.0.entry_count() <= MAX_EMAILS);
+        let tracked = attempts.0.lock().unwrap().len();
+        assert!(tracked <= MAX_EMAILS);
+    }
+
+    #[test]
+    fn a_full_counter_refuses_an_untracked_email() {
+        let attempts = Attempts::new();
+        for n in 0..MAX_EMAILS {
+            assert!(attempts.begin(&format!("user{n}@x.com")).is_ok());
+        }
+        assert!(
+            attempts.begin("new@x.com").is_err(),
+            "an email that cannot be counted must not be let in"
+        );
+        assert!(
+            attempts.begin("user0@x.com").is_ok(),
+            "tracked emails keep counting"
+        );
+    }
+
+    #[test]
+    fn expired_entries_are_dropped_to_make_room() {
+        let attempts = Attempts::new();
+        let old = Instant::now()
+            .checked_sub(WINDOW + Duration::from_secs(1))
+            .unwrap();
+        {
+            let mut map = attempts.0.lock().unwrap();
+            for n in 0..MAX_EMAILS {
+                map.insert(
+                    format!("user{n}@x.com"),
+                    Count {
+                        attempts: 1,
+                        since: old,
+                    },
+                );
+            }
+        }
+        assert!(attempts.begin("new@x.com").is_ok());
     }
 }

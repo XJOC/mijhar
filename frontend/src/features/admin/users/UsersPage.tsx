@@ -34,7 +34,8 @@ function UsersTable({ users }: { users: User[] }) {
   const me = useMe();
   return (
     // Inside its section the table bleeds to the edges, so it is not a frame within a frame.
-    <div className="-mx-4 -mb-4 overflow-x-auto">
+    // `relative` holds the header's sr-only text inside the scrolling box; outside it, it would widen the page on a phone.
+    <div className="relative -mx-4 -mb-4 overflow-x-auto">
       <table className="w-full border-separate border-spacing-0 text-control">
         <thead>
           <tr>
@@ -42,6 +43,7 @@ function UsersTable({ users }: { users: User[] }) {
             <th className={headCellClass}>{t('users.name')}</th>
             <th className={headCellClass}>{t('users.role')}</th>
             <th className={headCellClass}>{t('users.status')}</th>
+            <th className={headCellClass}>{t('users.password')}</th>
             <th className={headCellClass}>
               <span className="sr-only">{t('users.actions')}</span>
             </th>

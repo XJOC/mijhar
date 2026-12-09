@@ -9,6 +9,7 @@ pub mod guard;
 pub mod json;
 pub mod limits;
 mod mysql;
+mod postgres;
 pub mod source;
 pub mod template;
 
