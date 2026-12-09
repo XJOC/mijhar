@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 use sqlx::FromRow;
 use sqlx::types::chrono::NaiveDateTime;
 
+use crate::builder::BuilderDef;
 use crate::error::StoreError;
 use crate::json_fields::{self, DashboardFilter, VisualConfig};
 
@@ -229,6 +230,10 @@ pub struct Widget {
     /// The project it reads from when that is not its dashboard's. `None`
     /// means the dashboard's project; the two are never stored equal.
     pub project_id: Option<i64>,
+    /// The question the card was built from, kept beside its SQL. Only the
+    /// `*_with_builder` reads fill it: every other read leaves the column
+    /// unread and this `None`, since only an admin sees the definition.
+    pub builder: Option<BuilderDef>,
     pub created_at: NaiveDateTime,
     pub updated_at: NaiveDateTime,
 }
@@ -256,6 +261,7 @@ pub(crate) struct WidgetRow {
     width: i64,
     height: i64,
     project_id: Option<i64>,
+    builder_json: Option<String>,
     created_at: NaiveDateTime,
     updated_at: NaiveDateTime,
 }
@@ -277,6 +283,11 @@ impl TryFrom<WidgetRow> for Widget {
             width: row.width,
             height: row.height,
             project_id: row.project_id,
+            builder: row
+                .builder_json
+                .as_deref()
+                .map(json_fields::decode)
+                .transpose()?,
             created_at: row.created_at,
             updated_at: row.updated_at,
         })

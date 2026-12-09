@@ -9,6 +9,8 @@ mod widgets;
 mod workspace;
 
 #[cfg(test)]
+mod builder_card_tests;
+#[cfg(test)]
 mod card_tab_tests;
 #[cfg(test)]
 mod tab_delete_tests;

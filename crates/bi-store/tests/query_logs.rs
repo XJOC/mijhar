@@ -79,6 +79,7 @@ async fn deleting_the_widget_keeps_the_row() {
         &pool,
         dashboard,
         &WidgetInput {
+            builder: None,
             title: "W".to_owned(),
             chart_type: ChartType::Table,
             sql_query: "SELECT 1".to_owned(),

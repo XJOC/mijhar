@@ -1,6 +1,6 @@
 //! `GET /dashboards/:id`: a dashboard and its widgets, for anyone who may see
-//! its folder. The SQL of each widget, and of each filter's values query, is
-//! for admins only.
+//! its folder. The SQL of each widget, its builder definition, and the SQL of
+//! each filter's values query are for admins only.
 
 use axum::Json;
 use axum::extract::State;
@@ -39,7 +39,13 @@ pub async fn get(
     }
     let show_sql = rbac::is_admin(user.role);
     let tabs = tabs::list(pool, id).await?;
-    let widgets = widgets::list(pool, id).await?;
+    // The builder definitions are the admin's: for anyone else the column is
+    // not read at all.
+    let widgets = if show_sql {
+        widgets::list_with_builder(pool, id).await?
+    } else {
+        widgets::list(pool, id).await?
+    };
     Ok(Json(DashboardView {
         dashboard: DashboardBody::new(dashboard, show_sql),
         tabs: tabs.into_iter().map(TabBody::from).collect(),

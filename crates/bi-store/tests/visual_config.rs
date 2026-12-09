@@ -100,6 +100,7 @@ async fn a_card_stored_before_the_settings_is_read_as_it_was_and_the_settings_su
     let (_dir, pool) = common::fresh_db().await.unwrap();
     let dashboard_id = place(&pool).await.unwrap();
     let input = WidgetInput {
+        builder: None,
         tab_id: None,
         title: "Gauge".to_owned(),
         chart_type: ChartType::Gauge,

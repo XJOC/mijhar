@@ -186,6 +186,7 @@ async fn deleting_a_dashboard_deletes_its_widgets() {
 
 fn widget(title: &str, position: i64, width: i64) -> WidgetInput {
     WidgetInput {
+        builder: None,
         title: title.to_owned(),
         chart_type: ChartType::Line,
         sql_query: format!("SELECT day, total FROM sales -- {title}"),

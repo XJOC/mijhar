@@ -214,6 +214,7 @@ fn amount_columns_are_named_once_each() {
 fn card(chart_type: ChartType, body: Option<String>, width: i64, height: i64) -> WidgetInput {
     let text = chart_type.is_text();
     WidgetInput {
+        builder: None,
         tab_id: None,
         title: if text {
             String::new()

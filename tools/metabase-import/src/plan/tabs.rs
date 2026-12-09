@@ -140,6 +140,7 @@ mod tests {
     fn card(title: &str, tab: Option<i64>, row: i64, col: i64) -> Placed {
         Placed {
             input: WidgetInput {
+                builder: None,
                 tab_id: None,
                 title: title.to_owned(),
                 chart_type: ChartType::Table,

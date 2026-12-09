@@ -79,6 +79,7 @@ pub(crate) fn widget(
 ) -> WidgetInput {
     let project = native.target.project_id;
     WidgetInput {
+        builder: None,
         title: native.card.name.clone(),
         chart_type: chart.chart_type,
         sql_query: native.sql.to_string(),

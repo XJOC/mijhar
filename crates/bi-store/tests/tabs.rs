@@ -27,6 +27,7 @@ async fn place(pool: &SqlitePool) -> common::TestResult<Place> {
 
 fn card_input(title: &str, position: i64, tab_id: Option<i64>) -> WidgetInput {
     WidgetInput {
+        builder: None,
         tab_id,
         title: title.to_owned(),
         chart_type: ChartType::Table,

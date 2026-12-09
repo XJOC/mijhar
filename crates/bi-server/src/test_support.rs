@@ -295,6 +295,7 @@ pub mod fixtures {
 
     fn input_of(widget: Widget) -> WidgetInput {
         WidgetInput {
+            builder: widget.builder,
             title: widget.title,
             chart_type: widget.chart_type,
             sql_query: widget.sql_query,
@@ -337,6 +338,7 @@ pub mod fixtures {
         position: i64,
     ) -> Widget {
         let input = WidgetInput {
+            builder: None,
             title: title.to_owned(),
             chart_type: ChartType::Table,
             sql_query: "SELECT 1".to_owned(),

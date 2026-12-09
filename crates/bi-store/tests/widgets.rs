@@ -9,6 +9,7 @@ use sqlx::SqlitePool;
 
 fn input(title: &str, position: i64) -> WidgetInput {
     WidgetInput {
+        builder: None,
         title: title.to_owned(),
         chart_type: ChartType::Bar,
         sql_query: "SELECT city, SUM(total) FROM orders GROUP BY city".to_owned(),
