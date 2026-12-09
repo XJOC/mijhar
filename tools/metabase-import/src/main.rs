@@ -11,6 +11,7 @@ mod field_filter;
 mod filter_values;
 mod mbql;
 mod plan;
+mod projects;
 mod report;
 mod sql_scan;
 mod store;
