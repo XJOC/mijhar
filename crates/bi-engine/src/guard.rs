@@ -698,6 +698,53 @@ mod tests {
         }
 
         #[test]
+        fn rejects_functions_that_read_a_table_by_name_or_run_sql_text() {
+            let names = [
+                "table_to_xml",
+                "table_to_xmlschema",
+                "table_to_xml_and_xmlschema",
+                "schema_to_xml",
+                "schema_to_xmlschema",
+                "schema_to_xml_and_xmlschema",
+                "database_to_xml",
+                "database_to_xmlschema",
+                "database_to_xml_and_xmlschema",
+                "query_to_xml",
+                "query_to_xmlschema",
+                "query_to_xml_and_xmlschema",
+                "cursor_to_xml",
+                "cursor_to_xmlschema",
+                "ts_stat",
+                "ts_rewrite",
+            ];
+            for name in names {
+                let upper = name.to_uppercase();
+                for sql in [
+                    format!("SELECT {name}('other.t', true, true, '')"),
+                    format!("SELECT pg_catalog.{name}('other.t', true, true, '')"),
+                    format!("SELECT {upper}('other.t', true, true, '')"),
+                    format!("SELECT \"{name}\"('other.t', true, true, '')"),
+                    format!("SELECT * FROM {name}('other.t')"),
+                    format!("SELECT * FROM pg_catalog.{name}('other.t')"),
+                    format!("SELECT * FROM {upper}('other.t') AS x"),
+                ] {
+                    rejects(&sql, EngineError::SqlForbiddenFunction);
+                }
+            }
+        }
+
+        #[test]
+        fn accepts_xml_and_text_search_functions_that_only_read_their_arguments() {
+            // `xmlelement(name x, ...)` is not parsed by sqlparser and stays
+            // `SqlUnsupported`, as before; these are the ones it does parse.
+            accepts("SELECT xmlforest(id, name) FROM orders");
+            accepts("SELECT xmlconcat(xmlcomment(note), xmlcomment(note)) FROM orders");
+            accepts("SELECT to_tsvector('english', note) FROM orders");
+            accepts("SELECT ts_rank(to_tsvector(note), to_tsquery('a')) FROM orders");
+            accepts("SELECT * FROM sales.orders WHERE to_tsvector(note) @@ to_tsquery('a')");
+        }
+
+        #[test]
         fn names_in_double_quotes_are_names_not_text() {
             accepts("SELECT \"order id\", \"select\" FROM \"order items\" AS \"t\"");
             // A quoted word is a column, never a function.
