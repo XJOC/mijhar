@@ -58,23 +58,4 @@ async fn open_link(state: &AppState, token: &str) -> Result<public_links::Public
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn only_64_lowercase_hex_characters_have_the_shape() {
-        let token = "0123456789abcdef".repeat(4);
-        assert!(has_token_shape(&token));
-        for bad in [
-            "",
-            &token[..63],
-            &format!("{token}0"),
-            &token.to_uppercase(),
-            &token.replacen('0', "g", 1),
-            &token.replacen('0', " ", 1),
-            &token.replacen('0', "é", 1),
-        ] {
-            assert!(!has_token_shape(bad), "{bad:?}");
-        }
-    }
-}
+mod tests;

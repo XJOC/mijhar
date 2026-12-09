@@ -1,4 +1,4 @@
-use axum::extract::{Request, State};
+use axum::extract::{NestedPath, Request, State};
 use axum::http::{Method, header};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
@@ -24,8 +24,15 @@ pub async fn require_same_origin(
     if safe || same_origin {
         return next.run(request).await;
     }
-    // A public path holds a link token, which must never reach a log.
-    let path = if public::is_public_path(request.uri().path()) {
+    // A public path holds a link token, which must never reach a log. This
+    // runs inside the nested `/api/v1` router, which strips its prefix from
+    // the URI, so the whole path is put back together first.
+    let nested = request
+        .extensions()
+        .get::<NestedPath>()
+        .map_or("", NestedPath::as_str);
+    let whole = format!("{nested}{}", request.uri().path());
+    let path = if public::is_public_path(&whole) {
         "public"
     } else {
         request.uri().path()

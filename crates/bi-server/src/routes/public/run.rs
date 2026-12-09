@@ -14,7 +14,7 @@ use bi_store::repos::public_links::PublicLink;
 use crate::error::AppError;
 use crate::query::filters::FilterValues;
 use crate::query::json_response;
-use crate::query::slot::hold;
+use crate::query::slot::{Slot, hold};
 use crate::routes::input::PathParams;
 use crate::routes::public::open_link;
 use crate::routes::widgets::Target;
@@ -36,15 +36,20 @@ pub async fn run(
     // Only a run that misses the cache reaches the database, and only one
     // such run of all the links goes at a time, so visitors cannot hold more
     // than one of the shared slots.
-    let _turn = tokio::time::timeout(TURN_WAIT, state.public_turn.take())
-        .await
-        .map_err(|_| AppError::ServerBusy)??;
+    let _turn = take_turn(&state, TURN_WAIT).await?;
     let slot = state.slots.take().await?;
     let output = target
         .execute_as(&state, None, QuerySource::Public, &values, Format::Json)
         .await?;
     let chunks = state.cache.keep(target.owner(), values, output);
     Ok(hold(json_response(chunks), slot))
+}
+
+/// The one place for a visitor's query to wait in, for `wait` at most.
+pub(super) async fn take_turn(state: &AppState, wait: Duration) -> Result<Slot, AppError> {
+    tokio::time::timeout(wait, state.public_turn.take())
+        .await
+        .map_err(|_| AppError::ServerBusy)?
 }
 
 /// The link's values for the filters the dashboard still has. A filter

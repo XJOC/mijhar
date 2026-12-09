@@ -14,6 +14,8 @@ mod project_live_tests;
 mod project_secrecy_tests;
 mod projects;
 mod public_links;
+#[cfg(test)]
+mod public_links_tests;
 pub(super) mod tabs;
 mod users;
 pub(super) mod widgets;
@@ -105,6 +107,9 @@ mod tests {
         (Method::POST, "/api/v1/admin/dashboards/1/tabs"),
         (Method::PUT, "/api/v1/admin/tabs/1"),
         (Method::DELETE, "/api/v1/admin/tabs/1"),
+        (Method::GET, "/api/v1/admin/public-links"),
+        (Method::POST, "/api/v1/admin/dashboards/1/public-links"),
+        (Method::DELETE, "/api/v1/admin/public-links/1"),
         (Method::POST, "/api/v1/admin/widgets"),
         (Method::PUT, "/api/v1/admin/widgets/1"),
         (Method::DELETE, "/api/v1/admin/widgets/1"),
