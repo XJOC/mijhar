@@ -170,6 +170,32 @@ pub enum Pick {
     Min,
 }
 
+/// A period is two `date` filters that the viewer sees as one chip. Only one
+/// pair may exist on a dashboard, and both halves take one plain date: a list
+/// of allowed values, a values query or several values would not fit a chip
+/// of two dates. The second half is a plain filter, so a chain of three
+/// cannot form.
+pub fn pairing_is_valid(filters: &[DashboardFilter]) -> bool {
+    let mut pairs = filters.iter().filter(|filter| filter.range_to.is_some());
+    let Some(start) = pairs.next() else {
+        return true;
+    };
+    if pairs.next().is_some() {
+        return false;
+    }
+    let is_half = |filter: &DashboardFilter| {
+        filter.kind == FilterKind::Date
+            && !filter.multiple
+            && filter.allowed_values.is_empty()
+            && filter.values_query.is_none()
+    };
+    let end = filters
+        .iter()
+        .find(|filter| Some(&filter.name) == start.range_to.as_ref());
+    end.is_some_and(|end| end.name != start.name && end.range_to.is_none() && is_half(end))
+        && is_half(start)
+}
+
 // Reported the way sqlx reports its own `Json<T>` columns, so a mismatch is
 // an internal error and never the caller's fault.
 pub(crate) fn encode<T: Serialize>(value: &T) -> Result<String, StoreError> {
@@ -192,6 +218,90 @@ mod tests {
         ValuesQuery {
             project_id,
             sql: sql.to_owned(),
+        }
+    }
+
+    fn date(name: &str) -> DashboardFilter {
+        DashboardFilter {
+            name: name.to_owned(),
+            label: name.to_owned(),
+            kind: FilterKind::Date,
+            multiple: false,
+            allowed_values: Vec::new(),
+            values_query: None,
+            range_to: None,
+        }
+    }
+
+    fn text(name: &str) -> DashboardFilter {
+        DashboardFilter {
+            kind: FilterKind::Text,
+            ..date(name)
+        }
+    }
+
+    fn paired(name: &str, to: &str) -> DashboardFilter {
+        DashboardFilter {
+            range_to: Some(to.to_owned()),
+            ..date(name)
+        }
+    }
+
+    #[test]
+    fn a_period_is_one_date_filter_ended_by_another() {
+        let to = date("to");
+        assert!(pairing_is_valid(&[]));
+        assert!(pairing_is_valid(&[date("from"), to.clone()]));
+        assert!(pairing_is_valid(&[paired("from", "to"), to.clone()]));
+        // The order on the dashboard does not matter.
+        assert!(pairing_is_valid(&[
+            text("city"),
+            to.clone(),
+            paired("from", "to")
+        ]));
+
+        let many = DashboardFilter {
+            multiple: true,
+            ..date("to")
+        };
+        let listed = DashboardFilter {
+            allowed_values: vec!["2026-01-01".to_owned()],
+            ..date("to")
+        };
+        let queried = DashboardFilter {
+            values_query: Some(query(1, "SELECT 1")),
+            ..date("to")
+        };
+        for bad in [
+            // A name that is not on the dashboard, itself, or not a date.
+            vec![paired("from", "gone")],
+            vec![paired("from", "from")],
+            vec![paired("from", "city"), text("city")],
+            // Either half with several values, a list or a query.
+            vec![paired("from", "to"), many.clone()],
+            vec![paired("from", "to"), listed.clone()],
+            vec![paired("from", "to"), queried.clone()],
+            vec![
+                DashboardFilter {
+                    multiple: true,
+                    ..paired("from", "to")
+                },
+                to.clone(),
+            ],
+            vec![
+                DashboardFilter {
+                    allowed_values: vec!["2026-01-01".to_owned()],
+                    ..paired("from", "to")
+                },
+                to.clone(),
+            ],
+            // A second pair, a chain, and a pair that ends in itself.
+            vec![paired("a", "b"), paired("c", "d"), date("b"), date("d")],
+            vec![paired("a", "b"), paired("b", "c"), date("c")],
+            vec![paired("a", "b"), paired("b", "a")],
+            vec![paired("a", "b"), paired("c", "b"), date("b")],
+        ] {
+            assert!(!pairing_is_valid(&bad), "{bad:?}");
         }
     }
 

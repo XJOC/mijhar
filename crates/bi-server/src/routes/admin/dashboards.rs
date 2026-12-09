@@ -6,7 +6,7 @@ use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
 use bi_store::StoreError;
-use bi_store::json_fields::{DashboardFilter, FilterKind};
+use bi_store::json_fields::{DashboardFilter, FilterKind, pairing_is_valid};
 use bi_store::models::Dashboard;
 use bi_store::repos::dashboards::{self, DashboardInput};
 use bi_store::repos::folders;
@@ -152,7 +152,7 @@ fn validate(
         not_blank(&title)
             && filters::names_are_valid(&filters)
             && filters::values_queries_are_valid(&filters)
-            && filters::pairing_is_valid(&filters),
+            && pairing_is_valid(&filters),
     )?;
     Ok(DashboardInput {
         title,
