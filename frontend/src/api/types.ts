@@ -106,7 +106,12 @@ export interface VisualConfig {
   lines?: string[];
   /** combo only. Absent means automatic: on when the largest values differ by more than 10 times. */
   second_axis?: boolean;
+  /** Every chart type. Absent means "auto"; "off" turns off both the board filter and the rows page for the card. */
+  click?: ClickMode;
 }
+
+/** Matches `Click` in bi-store. */
+export type ClickMode = 'auto' | 'off';
 
 /** Matches `ChartType` in bi-store. */
 export type ChartType = 'kpi' | 'line' | 'bar' | 'area' | 'pie' | 'table' | 'hbar' | 'combo' | 'funnel' | 'gauge' | 'progress';
@@ -143,13 +148,33 @@ export interface UserUpdate {
 /** Matches the `projects.kind` CHECK; the server accepts only "mysql" for now. */
 export type SourceKind = 'mysql' | 'postgres' | 'sqlite';
 
-/** The body of POST /admin/projects and PUT /admin/projects/:id: a project without its id. */
+/** What the screen saved for a project that connects from its own fields; the password is never returned. */
+export interface ProjectConnection {
+  host: string;
+  port: number;
+  user: string;
+  has_password: boolean;
+}
+
+/** The same fields in a request. `password: null` leaves the saved password as it is. */
+export interface ProjectConnectionInput {
+  host: string;
+  port: number;
+  user: string;
+  password: string | null;
+}
+
+/**
+ * The body of POST /admin/projects and PUT /admin/projects/:id: a project without its id.
+ * Exactly one of `env_url_key` and `connection` is set (PROJECT_PLAN.md, 2.22).
+ */
 export interface ProjectFields {
   name: string;
   slug: string;
   kind: SourceKind;
   /** The name of the environment variable that holds the connection URL, never the URL itself. */
-  env_url_key: string;
+  env_url_key: string | null;
+  connection: ProjectConnectionInput | null;
   db_name: string;
   max_connections: number;
   max_rows: number;
@@ -159,8 +184,9 @@ export interface ProjectFields {
 }
 
 /** GET /admin/projects, ordered by name. */
-export interface Project extends ProjectFields {
+export interface Project extends Omit<ProjectFields, 'connection'> {
   id: number;
+  connection: ProjectConnection | null;
 }
 
 /** GET /admin/folders?project_id=, ordered by sort_order. */
@@ -254,6 +280,13 @@ export interface Widget {
   /** The text of a `text` or `heading` card, and null for every other card. Viewers get it too. */
   body: string | null;
   visual_config: VisualConfig;
+  /** Admins only, like `sql_query`: the query behind a clicked mark, or null when the card has none. */
+  rows_sql?: string | null;
+  /**
+   * True when a click on a mark can open rows: the card has a rows source and `click` is not "off".
+   * Viewers get it too. The server always sends it; it is optional here only so older fixtures still type-check.
+   */
+  rows?: boolean;
   position: number;
   width: number;
   /** 1 to 3 rows of the board's fixed row height. */
@@ -312,6 +345,8 @@ export interface WidgetUpdate {
   chart_type: ChartType;
   sql_query: string;
   visual_config: VisualConfig;
+  /** Absent or null saves the card without a rows source: the body is the whole card. */
+  rows_sql?: string | null;
   position: number;
   /** 1 to 4: the grid has four columns. */
   width: number;

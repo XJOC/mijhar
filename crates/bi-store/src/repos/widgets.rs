@@ -16,6 +16,9 @@ pub struct WidgetInput {
     /// The text of a `Text` or `Heading` card; `None` for every other type.
     pub body: Option<String>,
     pub visual_config: VisualConfig,
+    /// The query behind a clicked mark; `None` for a card without rows and
+    /// for every `Text` and `Heading` card.
+    pub rows_sql: Option<String>,
     pub position: i64,
     pub width: i64,
     pub height: i64,
@@ -64,9 +67,9 @@ pub(crate) async fn insert<'e>(
     // state never has two shapes.
     let row: WidgetRow = sqlx::query_as(
         "INSERT INTO widgets (dashboard_id, title, chart_type, sql_query, visual_config_json, \
-         position, width, height, project_id, tab_id, body) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, \
-         ?8, NULLIF(?9, (SELECT f.project_id FROM dashboards d \
-         JOIN folders f ON f.id = d.folder_id WHERE d.id = ?1)), ?10, ?11) RETURNING *",
+         position, width, height, project_id, tab_id, body, rows_sql) VALUES (?1, ?2, ?3, ?4, ?5, \
+         ?6, ?7, ?8, NULLIF(?9, (SELECT f.project_id FROM dashboards d \
+         JOIN folders f ON f.id = d.folder_id WHERE d.id = ?1)), ?10, ?11, ?12) RETURNING *",
     )
     .bind(dashboard_id)
     .bind(&input.title)
@@ -79,6 +82,7 @@ pub(crate) async fn insert<'e>(
     .bind(input.project_id)
     .bind(input.tab_id)
     .bind(&input.body)
+    .bind(&input.rows_sql)
     .fetch_one(executor)
     .await?;
     row.try_into()
@@ -102,7 +106,8 @@ pub async fn update(pool: &SqlitePool, id: i64, input: &WidgetInput) -> Result<W
          visual_config_json = ?4, position = ?5, width = ?6, height = ?7, \
          project_id = NULLIF(?8, (SELECT f.project_id FROM dashboards d \
          JOIN folders f ON f.id = d.folder_id WHERE d.id = widgets.dashboard_id)), \
-         tab_id = ?9, body = ?10, updated_at = datetime('now') WHERE id = ?11 RETURNING *",
+         tab_id = ?9, body = ?10, rows_sql = ?11, updated_at = datetime('now') \
+         WHERE id = ?12 RETURNING *",
     )
     .bind(&input.title)
     .bind(input.chart_type)
@@ -114,6 +119,7 @@ pub async fn update(pool: &SqlitePool, id: i64, input: &WidgetInput) -> Result<W
     .bind(input.project_id)
     .bind(input.tab_id)
     .bind(&input.body)
+    .bind(&input.rows_sql)
     .bind(id)
     .fetch_optional(&mut *tx)
     .await?;

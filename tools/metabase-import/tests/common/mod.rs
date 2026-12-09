@@ -5,7 +5,7 @@ use std::io;
 use std::process::Output;
 
 use bi_store::models::Project;
-use bi_store::repos::projects::{self, ProjectInput};
+use bi_store::repos::projects::{self, ConnectionInput, ProjectInput};
 use sqlx::SqlitePool;
 
 // Helpers return `Result` because clippy allows `unwrap` only inside the
@@ -18,7 +18,7 @@ pub async fn create_project(pool: &SqlitePool, slug: &str) -> TestResult<Project
         name: slug.to_owned(),
         slug: slug.to_owned(),
         kind: "mysql".to_owned(),
-        env_url_key: format!("{}_DB_URL", slug.to_uppercase()),
+        connection: ConnectionInput::EnvUrl(format!("{}_DB_URL", slug.to_uppercase())),
         db_name: slug.to_owned(),
         max_connections: 3,
         max_rows: 5000,

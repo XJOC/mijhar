@@ -33,6 +33,7 @@ near 15
 cut 15
 csv 10
 csvcut 5
+rows 10
 guard 5
 values 30
 valuescut 10
@@ -45,10 +46,12 @@ signinbad 6"
 # time, so these requests test that the peak does not grow with the crowd.
 MEM_PASSWORD="mem-check-password"
 
+# `rows` asks for the rows behind a clicked mark: half of `big` matches, so
+# every answer is cut at a page's 1000 rows, and none of them is cached.
 # Expected answer per class: HTTP status and whether the result is cut.
 expected() {
   case "$1" in
-  cut | csvcut | valuescut) echo "200 yes" ;;
+  cut | csvcut | valuescut | rows) echo "200 yes" ;;
   guard) echo "422 no" ;;
   signin) echo "200 no" ;;
   signinbad) echo "401 no" ;;
@@ -95,7 +98,7 @@ prepare() {
 
   local project folder
   project=$(create projects "{\"name\":\"mem\",\"slug\":\"mem\",\"kind\":\"${MEM_KIND:-mysql}\",
-    \"env_url_key\":\"MEM_DB_URL\",\"db_name\":\"${MEM_DB_NAME:-memdb}\",\"max_connections\":4,
+    \"env_url_key\":\"MEM_DB_URL\",\"connection\":null,\"db_name\":\"${MEM_DB_NAME:-memdb}\",\"max_connections\":4,
     \"max_rows\":1000000,\"max_bytes\":8388608,\"query_timeout_ms\":30000,\"is_active\":true}")
   folder=$(create folders "{\"project_id\":$project,\"name\":\"mem\",\"sort_order\":0}")
   DASHBOARD=$(create dashboards "{\"folder_id\":$folder,\"title\":\"mem\",\"description\":\"\",\"layout\":\"seamed\",
@@ -104,6 +107,11 @@ prepare() {
      \"values_query\":{\"project_id\":$project,\"sql\":\"SELECT id, label FROM big WHERE id <= 500\"}},
     {\"name\":\"cut\",\"label\":\"cut\",\"kind\":\"number\",\"multiple\":false,\"allowed_values\":[],
      \"values_query\":{\"project_id\":$project,\"sql\":\"SELECT id, label FROM big\"}}]}")
+  local rows_widget
+  rows_widget=$(create widgets "{\"dashboard_id\":$DASHBOARD,\"title\":\"rows\",\"chart_type\":\"bar\",
+    \"sql_query\":\"SELECT id % 2 AS half, COUNT(*) AS c FROM big GROUP BY half\",
+    \"rows_sql\":\"SELECT id, label, amount, id % 2 AS half FROM big\",
+    \"visual_config\":{\"x\":\"half\",\"y\":[\"c\"]},\"position\":1,\"width\":2,\"height\":2}")
   {
     echo "TOKEN=$TOKEN"
     echo "DASHBOARD=$DASHBOARD"
@@ -112,10 +120,11 @@ prepare() {
     echo "W_NEAR=$(widget near 'SELECT id, label, amount FROM big WHERE id <= {{n}}')"
     echo "W_BIG=$(widget big 'SELECT id, label, amount FROM big')"
     echo "W_GUARD=$(widget guard 'DELETE FROM big WHERE id = 0')"
+    echo "W_ROWS=$rows_widget"
   } >"$STATE"
 
   local class failed=0
-  for class in cached small near cut csv csvcut guard signin signinbad; do
+  for class in cached small near cut csv csvcut rows guard signin signinbad; do
     check_one "$class" "$("$0" one "$class" 0)" || failed=1
   done
   return "$failed"
@@ -133,6 +142,7 @@ one() {
   cut) url="widgets/$W_BIG/run" ;;
   csv) url="widgets/$W_NEAR/export.csv" filters="{\"n\":[\"$((8000 + k))\"]}" ;;
   csvcut) url="widgets/$W_BIG/export.csv" ;;
+  rows) url="widgets/$W_ROWS/rows" ;;
   guard) url="widgets/$W_GUARD/run" ;;
   values) url="dashboards/$DASHBOARD/filters/whole/values" ;;
   valuescut) url="dashboards/$DASHBOARD/filters/cut/values" ;;
@@ -143,6 +153,7 @@ one() {
   case "$class" in
   values | valuescut) ;;
   signin | signinbad) send=(-X POST -H 'Content-Type: application/json' -d "$body") ;;
+  rows) send=(-X POST -H 'Content-Type: application/json' -d '{"filters":{},"by":{"column":"half","value":"1"}}') ;;
   *) send=(-X POST -H 'Content-Type: application/json' -d "{\"filters\":$filters}") ;;
   esac
   local tmp meta cut=no
@@ -197,8 +208,8 @@ burst() {
   cached_logged=$(sql "SELECT COUNT(*) FROM query_logs WHERE id > $before AND widget_id = $W_CACHED;")
   truncated_logged=$(sql "SELECT COUNT(*) FROM query_logs WHERE id > $before AND widget_id IS NOT NULL AND status = 'truncated';")
   echo "  reached the engine: $after; cache hits: $((20 - cached_logged)) of 20; logged as truncated: $truncated_logged"
-  if [ "$cached_logged" -ne 0 ] || [ "$after" -ne 80 ]; then
-    echo "mem-load: expected 80 engine runs and 20 cache hits" >&2
+  if [ "$cached_logged" -ne 0 ] || [ "$after" -ne 90 ]; then
+    echo "mem-load: expected 90 engine runs and 20 cache hits" >&2
     failed=1
   fi
 

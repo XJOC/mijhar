@@ -52,13 +52,14 @@ function ProjectDetails({ project }: { project: Project }) {
       <AdminSection title={t('projects.edit')}>
         <ProjectForm
           initial={projectToForm(project)}
+          hasPassword={project.connection?.has_password ?? false}
           submitLabel={t('action.save')}
           pending={update.isPending}
           error={update.error}
-          onSubmit={(body) => update.mutate(body)}
+          onSubmit={(body, saved) => update.mutate(body, { onSuccess: saved.clearPassword })}
         />
       </AdminSection>
-      <ConnectionTest projectId={project.id} />
+      <ConnectionTest projectId={project.id} fromScreen={project.connection !== null} />
       <FoldersSection projectId={project.id} />
       <AdminSection title={t('projects.delete')}>
         <p className="text-control text-muted">{t('projects.delete_hint')}</p>

@@ -5,9 +5,12 @@ mod cleanup;
 mod cli;
 mod config;
 mod error;
+#[cfg(test)]
+mod log_capture;
 mod query;
 mod rbac;
 mod routes;
+mod secret;
 mod state;
 #[cfg(test)]
 mod test_support;

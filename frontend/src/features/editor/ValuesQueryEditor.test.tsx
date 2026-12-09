@@ -15,6 +15,7 @@ const SHOP: Project = {
   slug: 'shop',
   kind: 'mysql',
   env_url_key: 'SHOP_DB_URL',
+  connection: null,
   db_name: 'shop',
   max_connections: 3,
   max_rows: 5000,

@@ -3,7 +3,7 @@
 
 mod common;
 
-use bi_store::json_fields::{Better, Goal, KpiMode, Range, VisualConfig};
+use bi_store::json_fields::{Better, Click, Goal, KpiMode, Range, VisualConfig};
 use bi_store::models::ChartType;
 use bi_store::repos::widgets::{self, WidgetInput};
 use serde_json::json;
@@ -26,6 +26,7 @@ fn a_config_saved_before_the_settings_reads_with_none_of_them_and_writes_back_un
         assert_eq!(config.range, None);
         assert_eq!(config.lines, None);
         assert_eq!(config.second_axis, None);
+        assert_eq!(config.click, None);
         assert_eq!(serde_json::to_string(&config).unwrap(), text);
     }
     let older = parse(r#"{"x":"city","y":["total"]}"#).unwrap();
@@ -39,7 +40,7 @@ fn every_setting_reads_and_writes_in_the_shape_the_api_names() {
         "kpi_mode": "series", "better": "down",
         "goal": { "value": "500000" },
         "range": { "min": "0", "max": "100", "cuts": ["60", "80"] },
-        "lines": ["rate"], "second_axis": false
+        "lines": ["rate"], "second_axis": false, "click": "off"
     });
     let config: VisualConfig = serde_json::from_value(text.clone()).unwrap();
     assert_eq!(config.kpi_mode, Some(KpiMode::Series));
@@ -58,6 +59,7 @@ fn every_setting_reads_and_writes_in_the_shape_the_api_names() {
     assert_eq!(config.range, Some(range));
     assert_eq!(config.lines, Some(vec!["rate".to_owned()]));
     assert_eq!(config.second_axis, Some(false));
+    assert_eq!(config.click, Some(Click::Off));
     assert_eq!(serde_json::to_value(&config).unwrap(), text);
 
     let by_column = parse(r#"{"x":null,"y":[],"goal":{"column":"monthly_target"}}"#).unwrap();
@@ -83,6 +85,8 @@ fn a_setting_that_does_not_match_its_shape_is_an_error() {
         r#"{"x":null,"y":[],"range":{"min":"0","max":"1","cuts":[],"mid":"0"}}"#,
         r#"{"x":null,"y":[],"lines":"rate"}"#,
         r#"{"x":null,"y":[],"second_axis":"yes"}"#,
+        r#"{"x":null,"y":[],"click":"on"}"#,
+        r#"{"x":null,"y":[],"click":false}"#,
     ];
     for text in bad {
         assert!(parse(text).is_err(), "{text}");
@@ -113,6 +117,7 @@ async fn a_card_stored_before_the_settings_is_read_as_it_was_and_the_settings_su
         width: 2,
         height: 2,
         project_id: None,
+        rows_sql: None,
     };
     let created = widgets::create(&pool, dashboard_id, &input).await.unwrap();
     assert_eq!(created.visual_config, input.visual_config);

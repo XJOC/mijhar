@@ -13,9 +13,10 @@ use std::time::Duration;
 use axum::body::{Body, Bytes};
 use axum::http::{HeaderMap, HeaderName, HeaderValue, header};
 use axum::response::{IntoResponse, Response};
+use bi_engine::drill::RowsBy;
 use bi_engine::executor::{self, Execution, Format, Query};
 use bi_engine::limits::{Limits, Output};
-use bi_engine::source::{ProjectSource, SourceKind};
+use bi_engine::source::{Connection, Password, ProjectSource, SourceKind};
 use bi_store::models::Project;
 
 use crate::error::AppError;
@@ -24,12 +25,16 @@ use crate::state::AppState;
 
 /// The project's settings as the engine takes them. The admin routes only
 /// store values above zero, so a value that does not fit is a broken row.
-pub fn project_source(project: &Project) -> Result<ProjectSource, AppError> {
+///
+/// This is the one place a stored password is decrypted, so every way of
+/// running a query (run, export, preview, test, explorer, value lists) meets
+/// the same rules about the key.
+pub fn project_source(state: &AppState, project: &Project) -> Result<ProjectSource, AppError> {
     let out_of_range = |_| AppError::Internal("project limits out of range");
     Ok(ProjectSource {
         id: project.id,
         kind: SourceKind::from_name(&project.kind)?,
-        env_url_key: project.env_url_key.clone(),
+        connection: connection(state, project)?,
         db_name: project.db_name.clone(),
         max_connections: u32::try_from(project.max_connections).map_err(out_of_range)?,
         limits: Limits {
@@ -42,26 +47,61 @@ pub fn project_source(project: &Project) -> Result<ProjectSource, AppError> {
     })
 }
 
+fn connection(state: &AppState, project: &Project) -> Result<Connection, AppError> {
+    if let Some(key) = &project.env_url_key {
+        return Ok(Connection::EnvUrl(key.clone()));
+    }
+    let (Some(host), Some(port), Some(user)) =
+        (&project.db_host, project.db_port, &project.db_user)
+    else {
+        return Err(AppError::Internal("project has no connection"));
+    };
+    let password = match &project.db_password_enc {
+        None => None,
+        Some(sealed) => {
+            let key = state
+                .config
+                .secret_key
+                .as_ref()
+                .ok_or(AppError::SecretKeyMissing)?;
+            let plain = key.open(sealed).map_err(|_| {
+                tracing::warn!(project_id = project.id, "stored password cannot be opened");
+                AppError::SecretKeyMismatch
+            })?;
+            Some(Password::new(plain))
+        }
+    };
+    Ok(Connection::Fields {
+        host: host.clone(),
+        port: u16::try_from(port).map_err(|_| AppError::Internal("project port out of range"))?,
+        user: user.clone(),
+        password,
+    })
+}
+
 /// The source of a project that may run queries: an inactive one runs none.
-pub fn runnable_source(project: &Project) -> Result<ProjectSource, AppError> {
+pub fn runnable_source(state: &AppState, project: &Project) -> Result<ProjectSource, AppError> {
     if !project.is_active {
         return Err(AppError::ProjectInactive);
     }
-    project_source(project)
+    project_source(state, project)
 }
 
-/// The most a value list reads, whatever its project allows: the page takes
-/// the whole list in at once, so a longer one is cut.
-const VALUES_MAX_ROWS: u64 = 1000;
-const VALUES_MAX_BYTES: usize = 256 * 1024;
+/// The most a value list or a page of rows reads, whatever its project
+/// allows: the page takes the whole answer in at once, so a longer one is cut.
+const PAGE_MAX_ROWS: u64 = 1000;
+const PAGE_MAX_BYTES: usize = 256 * 1024;
 
-/// `runnable_source` with the limits of a value list, or the project's own
-/// when they are tighter.
-pub fn values_source(project: &Project) -> Result<ProjectSource, AppError> {
-    let mut source = runnable_source(project)?;
-    source.limits.max_rows = source.limits.max_rows.min(VALUES_MAX_ROWS);
-    source.limits.max_bytes = source.limits.max_bytes.min(VALUES_MAX_BYTES);
-    Ok(source)
+/// `source` with the limits of a page, or its own when they are tighter.
+pub fn capped_to_page(mut source: ProjectSource) -> ProjectSource {
+    source.limits.max_rows = source.limits.max_rows.min(PAGE_MAX_ROWS);
+    source.limits.max_bytes = source.limits.max_bytes.min(PAGE_MAX_BYTES);
+    source
+}
+
+/// `runnable_source` with the limits of a value list.
+pub fn values_source(state: &AppState, project: &Project) -> Result<ProjectSource, AppError> {
+    runnable_source(state, project).map(capped_to_page)
 }
 
 /// Runs one query, writes its `query_logs` row, and returns its output or
@@ -73,6 +113,18 @@ pub async fn run_logged(
     run: RunContext,
 ) -> Result<Output, AppError> {
     let execution = executor::execute(&state.sources, &state.limiter, source, query).await;
+    logged(state, run, execution).await
+}
+
+/// `run_logged` for the rows behind a clicked mark.
+pub async fn run_logged_by(
+    state: &AppState,
+    source: &ProjectSource,
+    query: &Query<'_>,
+    by: &RowsBy<'_>,
+    run: RunContext,
+) -> Result<Output, AppError> {
+    let execution = executor::execute_by(&state.sources, &state.limiter, source, query, by).await;
     logged(state, run, execution).await
 }
 
@@ -114,6 +166,11 @@ pub fn json_response(chunks: Vec<Bytes>) -> Response {
         .into_response()
 }
 
+/// `json_response` for an output that is not kept in the cache.
+pub fn json_output(output: Output) -> Response {
+    json_response(output.chunks.into_iter().map(Bytes::from).collect())
+}
+
 const ROW_COUNT: HeaderName = HeaderName::from_static("x-row-count");
 const TRUNCATED: HeaderName = HeaderName::from_static("x-truncated");
 
@@ -140,7 +197,7 @@ pub fn csv_response(disposition: &str, output: Output) -> Result<Response, AppEr
 /// Runs `SELECT 1` through the full query path, so a pass means the URL, the
 /// network, the login and the session setup all work.
 pub async fn test_connection(state: &AppState, project: &Project) -> Result<(), AppError> {
-    let source = project_source(project)?;
+    let source = project_source(state, project)?;
     let query = Query {
         sql: "SELECT 1",
         vars: &[],
@@ -176,9 +233,12 @@ mod tests {
     async fn project_limits_reach_the_engine() {
         let (_dir, state) = test_support::state().await.unwrap();
         let project = fixtures::project(&state.pool, "alpha", true).await;
-        let source = project_source(&project).unwrap();
+        let source = project_source(&state, &project).unwrap();
         assert_eq!(source.kind, SourceKind::MySql);
-        assert_eq!(source.env_url_key, "ALPHA_URL");
+        assert_eq!(
+            source.connection,
+            Connection::EnvUrl("ALPHA_URL".to_owned())
+        );
         assert_eq!(source.max_connections, 3);
         assert_eq!(source.limits.max_rows, 5000);
         assert_eq!(source.limits.max_bytes, 8_388_608);
@@ -189,7 +249,7 @@ mod tests {
     async fn a_value_list_reads_at_most_a_thousand_rows_and_256_kb() {
         let (_dir, state) = test_support::state().await.unwrap();
         let project = fixtures::project(&state.pool, "alpha", true).await;
-        let source = values_source(&project).unwrap();
+        let source = values_source(&state, &project).unwrap();
         assert_eq!(source.limits.max_rows, 1000);
         assert_eq!(source.limits.max_bytes, 256 * 1024);
         assert_eq!(source.max_connections, 3);
@@ -198,7 +258,7 @@ mod tests {
         let mut tight = project.clone();
         tight.max_rows = 20;
         tight.max_bytes = 4096;
-        let source = values_source(&tight).unwrap();
+        let source = values_source(&state, &tight).unwrap();
         assert_eq!(
             (source.limits.max_rows, source.limits.max_bytes),
             (20, 4096)
@@ -206,7 +266,7 @@ mod tests {
 
         tight.is_active = false;
         assert!(matches!(
-            values_source(&tight),
+            values_source(&state, &tight),
             Err(AppError::ProjectInactive)
         ));
     }
@@ -216,14 +276,14 @@ mod tests {
         let (_dir, state) = test_support::state().await.unwrap();
         let project = fixtures::project(&state.pool, "alpha", false).await;
         assert!(matches!(
-            runnable_source(&project),
+            runnable_source(&state, &project),
             Err(AppError::ProjectInactive)
         ));
         let mut broken = project;
         broken.is_active = true;
         broken.max_rows = -1;
         assert!(matches!(
-            runnable_source(&broken),
+            runnable_source(&state, &broken),
             Err(AppError::Internal(_))
         ));
     }
@@ -241,7 +301,12 @@ mod tests {
             .unwrap();
         assert_eq!(sent.status, StatusCode::SERVICE_UNAVAILABLE);
         assert_eq!(sent.body, json!({ "code": "source_not_configured" }));
-        assert!(!sent.body.to_string().contains(&project.env_url_key));
+        assert!(
+            !sent
+                .body
+                .to_string()
+                .contains(project.env_url_key.as_deref().unwrap())
+        );
 
         let sent = call(
             &state,
