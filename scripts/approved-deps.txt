@@ -43,6 +43,7 @@ npm react
 npm react-dom
 npm react-router
 npm tailwindcss
+npm takumi-pdf
 npm typescript
 npm vite
 npm vitest
