@@ -27,7 +27,7 @@
 ## نتائج الفحوص
 * قبل الدمج الأخير: `cargo fmt --all -- --check` و`cargo clippy --workspace --all-targets -- -D warnings` و`scripts/check-rules.sh` (والاختبار الذاتي) نجحت. `cargo test -p metabase-import`: 263 اختباراً نجحت، 0 فشل.
 * اختبار التكافؤ على MariaDB 11.4 (حاوية على 33512 بمنطقة زمنية +03:00): `cargo test -p metabase-import --features live-db`: 263 اختباراً نجحت، منها اختبار التكافؤ واختباران قديمان على القواعد الحية.
-* النتيجة النهائية لـ`just check` بعد الدمج: في القسم الأخير من هذا الملف.
+* `just check` كاملاً بعد `git merge main` (دمج بلا تعارض): نجح (خروج 0): قواعد المشروع واختبارها الذاتي، وfmt وclippy، و`cargo test --workspace` (959 اختباراً نجحت، 0 فشل)، و`npm run typecheck` و`lint` و`test` (131 ملفاً، 1179 اختباراً) و`build`. اختبار `live-db` لا يدخل `just check` (يحتاج حاوية)، وشُغّل يدوياً كما فوق.
 
 ## التكافؤ: ما قورن وكيف
 * **كل SQL في `cases.json` (73):** يمر بالقالب والحارس بقيم فلاتر فارغة ومملوءة (اختبار عادي يعمل في `just check`)، ويعمل على MariaDB بالحالتين (146 تشغيلاً).
