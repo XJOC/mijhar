@@ -410,7 +410,7 @@ async fn dump(conn: &mut SqliteConnection) -> Result<Vec<(String, Vec<String>)>,
         let columns: Vec<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
             "SELECT name FROM pragma_table_info('{table}') \
              WHERE name NOT IN ('db_host', 'db_port', 'db_user', 'db_password_enc', 'rows_sql', \
-             'builder_json')"
+             'builder_json', 'grid_col', 'grid_row')"
         )))
         .fetch_all(&mut *conn)
         .await?;
