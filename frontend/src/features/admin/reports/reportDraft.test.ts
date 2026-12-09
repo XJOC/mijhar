@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 
 import type { DashboardView, ReportSchedule, Widget } from '../../../api/types';
-import { blankDraft, bodyFromReport, bodyOf, canPreview, copiedFilters, daysFor, goneFilters, queryCards, saveProblem } from './reportDraft';
+import { blankDraft, bodyFromReport, bodyOf, canPreview, copiedFilters, daysFor, queryCards, saveProblem } from './reportDraft';
 
 const widget = (id: number, chart_type: Widget['chart_type'], position: number, tab_id: number | null = null): Widget => ({
   id, dashboard_id: 11, tab_id, title: `w${String(id)}`, chart_type, body: null, visual_config: {} as Widget['visual_config'], position, width: 1, height: 1, project_id: 1,
@@ -82,9 +82,4 @@ test('a change from the list never drops a filter the dashboard lost: the saved 
   for (const change of [{ paused: true }, { paused: false }, { recipients: [9] }]) {
     expect(bodyFromReport(saved, VIEW, change).filters).toEqual(filters);
   }
-});
-
-test('the filters the dashboard lost are named only when they hold a value', () => {
-  expect(goneFilters(VIEW, { city: ['جدة'], country: ['SA'], region: [''], zone: [] })).toEqual(['country']);
-  expect(goneFilters(VIEW, { city: ['جدة'] })).toEqual([]);
 });

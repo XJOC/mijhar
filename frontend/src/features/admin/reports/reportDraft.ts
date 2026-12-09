@@ -102,12 +102,6 @@ export function bodyFromReport(report: ReportSchedule, view: DashboardView, chan
   return { ...bodyOf(draftFromReport(report), view), filters: report.filters, ...change };
 }
 
-/** Names that hold a value and that the dashboard has no filter for: `bodyOf` leaves them out. */
-export function goneFilters(view: DashboardView, filters: FilterValues): string[] {
-  const known = new Set(view.filters.map((filter) => filter.name));
-  return Object.keys(filters).filter((name) => !known.has(name) && (filters[name] ?? []).some((value) => value !== ''));
-}
-
 /** Two plain dates with the first after the last: the report would be empty every time. */
 export function periodReversed(view: DashboardView, filters: FilterValues): boolean {
   const pair = findPeriod(view.filters);
