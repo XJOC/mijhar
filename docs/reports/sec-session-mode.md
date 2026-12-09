@@ -4,7 +4,7 @@
 
 ## ما تغيّر
 
-* `crates/bi-engine/src/mysql/session.rs`: `prepare` يقرأ `VERSION()` و`@@SESSION.sql_mode` في استعلام واحد، ثم يرسل أمر `SET` واحداً يجمع القراءة فقط و`sql_mode` والمهلة. دالة `without_string_modes` تحذف `NO_BACKSLASH_ESCAPES` و`ANSI_QUOTES` و`ANSI` و`ORACLE` وتُبقي الباقي بترتيبه. `kill_statement` صارت تعيد التعيين وحده (`max_execution_time = N`) بلا `SET SESSION`. اختبارات وحدة وأربعة اختبارات حية.
+* `crates/bi-engine/src/mysql/session.rs`: `prepare` يقرأ `VERSION()` و`@@SESSION.sql_mode` في استعلام واحد، ثم `SET SESSION TRANSACTION READ ONLY` كما كان، ثم `SET SESSION sql_mode = '...', max_*_time = N` واحد يجمع الوضع والمهلة. دالة `without_string_modes` تحذف `NO_BACKSLASH_ESCAPES` و`ANSI_QUOTES` و`ANSI` و`ORACLE` و`MSSQL` و`POSTGRESQL` و`DB2` و`MAXDB` وتُبقي الباقي بترتيبه. `kill_statement` صارت تعيد التعيين وحده (`max_execution_time = N`) بلا `SET SESSION`. اختبارات وحدة وأربعة اختبارات حية.
 * `crates/bi-engine/src/postgres/session.rs`: أضيف `set_config('standard_conforming_strings', 'on', false)` إلى الاستعلام الموجود. اختبار حي واحد.
 * `docs/reports/sec-session-mode.md`: هذا التقرير.
 
@@ -28,23 +28,23 @@ standard_conforming_strings after prepare: on
 
 حالات MySQL/MariaDB: `NO_BACKSLASH_ESCAPES` و`ANSI_QUOTES` و`ANSI`، كل واحد في اختبار، مع التوقع ألا تبقى الثلاثة وأن يبقى `STRICT_TRANS_TABLES`. وحالة رابعة على MariaDB فقط (تُتخطى على MySQL) هي `ORACLE`.
 
-## قرار اتخذته بنفسي: حذف `ORACLE`
+## حذف أوضاع MariaDB المركّبة (`ORACLE` و`MSSQL` و`POSTGRESQL` و`DB2` و`MAXDB`)
 
-جربت على MariaDB 11.4 أن `sql_mode='...,ORACLE'` يُوسَّع إلى قائمة فيها `ANSI_QUOTES`، وأن إعادة تعيين القائمة بلا `ANSI_QUOTES` وبـ`ORACLE` فيها يُعيد `ANSI_QUOTES` من جديد. أي أن حذف الثلاثة المطلوبة وحدها يترك ثغرة في MariaDB. فأضفت `ORACLE` إلى القائمة المحذوفة (لا وجود له في MySQL). الثمن: مدير قاعدة MariaDB ضبط `ORACLE` يفقده في جلسات مِجهَر، وهو وضع لا يفهمه الحارس أصلاً. باقي الأوضاع التي يجلبها `ORACLE` (مثل `NO_KEY_OPTIONS`) تبقى. إن رأى المراجع غير ذلك فهو سطر واحد في `STRING_MODES`.
+جربت على MariaDB 11.4 أن `sql_mode='...,ORACLE'` يُوسَّع إلى قائمة فيها `ANSI_QUOTES`، وأن إعادة تعيين القائمة بلا `ANSI_QUOTES` وبـ`ORACLE` فيها يُعيد `ANSI_QUOTES` من جديد. المراجع نبّه إلى أن `MSSQL` و`POSTGRESQL` و`DB2` و`MAXDB` مثلها (أوضاع مركّبة تجلب `ANSI_QUOTES` كما يفعل `ANSI`). فالخمسة كلها في `STRING_MODES` مع شرح في التعليق. لا وجود لها في MySQL 8. الثمن: مدير قاعدة MariaDB ضبط أحدها يفقده في جلسات مِجهَر، وهي أوضاع لا يفهمها الحارس أصلاً. باقي الأوضاع التي تجلبها (مثل `NO_KEY_OPTIONS`) تبقى. اختبار حي على MariaDB فقط (يُتخطى على MySQL) لكل واحد منها.
 
 ملاحظة: `ANSI` يجلب معه `PIPES_AS_CONCAT` و`IGNORE_SPACE` و`ONLY_FULL_GROUP_BY` و`REAL_AS_FLOAT`؛ تبقى كما ضبطها المدير لأن العقد يحذف الثلاثة فقط، وهي لا تغيّر حدود النص.
 
 ## الذهاب إلى القاعدة عند فتح اتصال
 
 * قبل: 3 في MySQL وMariaDB (`SELECT VERSION()` ثم `SET SESSION TRANSACTION READ ONLY` ثم `SET max_*_time`). وفي PostgreSQL: 1.
-* بعد: 2 في MySQL وMariaDB (قراءة الإصدار والوضع، ثم `SET` واحد). وفي PostgreSQL: 1 بلا تغيير (الإعداد أضيف إلى `set_config` الموجود).
-* لا شيء مع كل استعلام. قراءة `sql_mode` هنا لحذف ثلاثة أوضاع منه، لا لتمريره إلى الحارس، فلا يخالف العقد.
-* استعملت `transaction_read_only = 1` بدل `SET SESSION TRANSACTION READ ONLY` لأن الثاني لا يقبل الجمع مع غيره في أمر واحد؛ المتغير نفسه الذي يضبطه، وما زال اختبار `writes_fail_on_the_server` يقرأه وينجح على الخادمين.
+* بعد: 3 في MySQL وMariaDB أيضاً (`SELECT VERSION(), @@SESSION.sql_mode` ثم `SET SESSION TRANSACTION READ ONLY` ثم `SET sql_mode = ..., max_*_time = ...`). فالوضع طُوي في أمر المهلة بلا ذهاب إضافي. وفي PostgreSQL: 1 بلا تغيير (الإعداد أضيف إلى `set_config` الموجود).
+* لا شيء مع كل استعلام. قراءة `sql_mode` هنا لحذف أوضاع منه، لا لتمريره إلى الحارس، فلا يخالف العقد.
+* تعديل بعد المراجعة: في نسخة أولى جمعتُ القراءة فقط في أمر `SET` بالمتغير `transaction_read_only`، فصار العدد 2. المراجع نبّه إلى أن هذا المتغير غير موجود في MariaDB قبل 11.1 (كان `tx_read_only`)، فكان كل اتصال سيفشل على MariaDB 10.6 و10.11. أعدتُ `SET SESSION TRANSACTION READ ONLY` أمراً مستقلاً، فرجع العدد إلى 3 كما قبل الإصلاح.
 
 ## الفحوص
 
-* `just test-db` (`MYSQL_PORT=33533 MARIADB_PORT=33534 POSTGRES_PORT=33535`): نجح كله على MySQL 8 وMariaDB 11 وPostgreSQL 17، وكل الاختبارات الحية الموجودة نجحت كما هي.
-* `just mem` بـ`PORT=8203` وMySQL مؤقتة على 33536 (حمل query-mix، 216 طلباً، كلها ردّت كما هو متوقع). القياس على macOS فيدل على الاتجاه فقط (الحد الرسمي على Linux):
+* `just test-db` بعد تعديلي المراجعة (`MYSQL_PORT=33533 MARIADB_PORT=33534 POSTGRES_PORT=33535`): نجح كله على MySQL 8 وMariaDB 11 وPostgreSQL 17، وكل الاختبارات الحية الموجودة نجحت كما هي.
+* `just mem` (قبل تعديلي المراجعة، ولم يُعد تشغيله بطلب المراجع؛ التعديلان لا يضيفان حالة في الذاكرة) بـ`PORT=8203` وMySQL مؤقتة على 33536 (حمل query-mix، 216 طلباً، كلها ردّت كما هو متوقع). القياس على macOS يدل على الاتجاه فقط (الحد الرسمي على Linux):
 
   | | بعد البدء | بعد الحمل | بعد 60 ثانية هدوء |
   | --- | --- | --- | --- |
@@ -52,7 +52,7 @@ standard_conforming_strings after prepare: on
   | بعد الإصلاح | 13.0 MB | 63.5 MB | 13.5 MB |
 
   الفرق ضمن تذبذب القياس: الإصلاح لا يضيف ذاكرة. حُذف `target/release` والحاوية `mijhar-sec-session-mem` بعد القياس.
-* `just check` بعد `git merge main`: نجح كاملاً (خرج 0).
+* `just check` بعد تعديلي المراجعة وبعد `git merge main`: نجح كاملاً (خرج 0).
 
 ## هل المشكلة في 1.0.x؟
 
@@ -60,6 +60,5 @@ standard_conforming_strings after prepare: on
 
 ## افتراضات وأسئلة مفتوحة
 
-* أخذت أن `ORACLE` يُحذف (انظر أعلاه).
 * لم أتحقق من نسخ أقدم من MySQL 8.4 وMariaDB 11.4 (صور `test-db`).
 * `target/` باقٍ للمراجع، ولم أنفذ `--ff-only`.

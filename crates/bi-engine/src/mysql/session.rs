@@ -70,26 +70,40 @@ pub(crate) fn pool(
 
 /// Makes the session read-only, sets the server's own statement timeout,
 /// which stops the query on the server and not only the wait in Rust, and
-/// takes the string-changing modes out of `sql_mode`. All of it is one `SET`
-/// after the one query that reads the version and the current mode, so a new
-/// connection costs two round trips.
+/// takes the string-changing modes out of `sql_mode`. The mode and the timeout
+/// share one `SET`, after the query that reads the version and the current
+/// mode, so a new connection costs three round trips.
 async fn prepare(conn: &mut MySqlConnection, timeout: Duration) -> Result<(), sqlx::Error> {
     let row = conn
         .fetch_one("SELECT VERSION(), @@SESSION.sql_mode")
         .await?;
     let version: &str = row.try_get(0)?;
     let mode: &str = row.try_get(1)?;
-    let set = session_settings(version.contains("MariaDB"), timeout, mode)?;
+    let set = mode_and_timeout(version.contains("MariaDB"), timeout, mode)?;
+    // Its own statement: MariaDB before 11.1 has no `transaction_read_only`
+    // variable to put in the list below, and this form works everywhere.
+    conn.execute("SET SESSION TRANSACTION READ ONLY").await?;
     conn.execute(sqlx::AssertSqlSafe(set)).await?;
     Ok(())
 }
 
 /// The `sql_mode` entries that change where a string literal ends or what
 /// `"` means. The guard and the template parser assume neither is on, so the
-/// session never runs with them, whatever the administrator set. `ANSI` and
-/// MariaDB's `ORACLE` are combinations that include `ANSI_QUOTES`; left in the
-/// list, the server would switch `ANSI_QUOTES` back on.
-const STRING_MODES: [&str; 4] = ["NO_BACKSLASH_ESCAPES", "ANSI_QUOTES", "ANSI", "ORACLE"];
+/// session never runs with them, whatever the administrator set. The other
+/// entries are combination modes that include `ANSI_QUOTES`: `ANSI` in MySQL
+/// and MariaDB, and `ORACLE`, `MSSQL`, `POSTGRESQL`, `DB2` and `MAXDB` in
+/// MariaDB. Left in the list, the server expands them and switches
+/// `ANSI_QUOTES` back on, so they go too.
+const STRING_MODES: [&str; 8] = [
+    "NO_BACKSLASH_ESCAPES",
+    "ANSI_QUOTES",
+    "ANSI",
+    "ORACLE",
+    "MSSQL",
+    "POSTGRESQL",
+    "DB2",
+    "MAXDB",
+];
 
 /// `sql_mode` without `STRING_MODES`, in the order the server reported it.
 /// Fails on an entry that is not a plain mode name, because the result goes
@@ -110,19 +124,15 @@ fn without_string_modes(mode: &str) -> Result<String, sqlx::Error> {
     Ok(kept.join(","))
 }
 
-/// The one `SET` of a new session. `transaction_read_only` is the variable
-/// behind `SET SESSION TRANSACTION READ ONLY`, which cannot share a statement
-/// with other assignments.
-fn session_settings(
+/// The `SET` that applies the mode without `STRING_MODES` and the timeout.
+fn mode_and_timeout(
     mariadb: bool,
     timeout: Duration,
     sql_mode: &str,
 ) -> Result<String, sqlx::Error> {
     let modes = without_string_modes(sql_mode)?;
     let kill = kill_statement(mariadb, timeout);
-    Ok(format!(
-        "SET SESSION transaction_read_only = 1, sql_mode = '{modes}', {kill}"
-    ))
+    Ok(format!("SET SESSION sql_mode = '{modes}', {kill}"))
 }
 
 /// The timeout assignment. MySQL takes milliseconds in `max_execution_time`;
@@ -193,7 +203,11 @@ mod tests {
             "STRICT_TRANS_TABLES,ONLY_FULL_GROUP_BY"
         );
         // Entries that merely contain a banned name stay.
-        assert_eq!(strip("ANSI_QUOTES,ANSI,ORACLE,MY_ANSI"), "MY_ANSI");
+        assert_eq!(strip("ANSI_QUOTES,ANSI,MY_ANSI"), "MY_ANSI");
+        assert_eq!(
+            strip("ORACLE,MSSQL,POSTGRESQL,DB2,MAXDB,STRICT_ALL_TABLES"),
+            "STRICT_ALL_TABLES"
+        );
     }
 
     #[test]
@@ -202,11 +216,10 @@ mod tests {
     }
 
     #[test]
-    fn one_statement_sets_read_only_mode_and_timeout() {
+    fn one_statement_sets_mode_and_timeout() {
         assert_eq!(
-            session_settings(false, Duration::from_secs(2), "STRICT_TRANS_TABLES,ANSI").unwrap(),
-            "SET SESSION transaction_read_only = 1, \
-             sql_mode = 'STRICT_TRANS_TABLES', max_execution_time = 2000"
+            mode_and_timeout(false, Duration::from_secs(2), "STRICT_TRANS_TABLES,ANSI").unwrap(),
+            "SET SESSION sql_mode = 'STRICT_TRANS_TABLES', max_execution_time = 2000"
         );
     }
 
@@ -310,8 +323,9 @@ mod tests {
             assert_string_modes_dropped("STRICT_TRANS_TABLES,ANSI").await;
         }
 
-        #[tokio::test]
-        async fn the_session_drops_oracle_which_brings_ansi_quotes_on_mariadb() {
+        /// MariaDB's combination modes expand to a list with `ANSI_QUOTES`;
+        /// MySQL 8 has none of them, so the case is skipped there.
+        async fn assert_mariadb_combination_dropped(combination: &str) {
             let mut conn = session(Duration::from_secs(5)).await;
             let version: String = conn
                 .fetch_one("SELECT VERSION()")
@@ -319,10 +333,30 @@ mod tests {
                 .unwrap()
                 .try_get(0)
                 .unwrap();
-            if !version.contains("MariaDB") {
-                return; // MySQL has no ORACLE mode.
+            if version.contains("MariaDB") {
+                assert_string_modes_dropped(&format!("STRICT_TRANS_TABLES,{combination}")).await;
             }
-            assert_string_modes_dropped("STRICT_TRANS_TABLES,ORACLE").await;
+        }
+
+        #[tokio::test]
+        async fn the_session_drops_oracle_on_mariadb() {
+            assert_mariadb_combination_dropped("ORACLE").await;
+        }
+
+        #[tokio::test]
+        async fn the_session_drops_mssql_on_mariadb() {
+            assert_mariadb_combination_dropped("MSSQL").await;
+        }
+
+        #[tokio::test]
+        async fn the_session_drops_postgresql_on_mariadb() {
+            assert_mariadb_combination_dropped("POSTGRESQL").await;
+        }
+
+        #[tokio::test]
+        async fn the_session_drops_db2_and_maxdb_on_mariadb() {
+            assert_mariadb_combination_dropped("DB2").await;
+            assert_mariadb_combination_dropped("MAXDB").await;
         }
 
         #[tokio::test]
