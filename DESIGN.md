@@ -325,11 +325,11 @@ The UI sizes below are nominal. Every UI font-size renders as `calc(<nominal> * 
 
 ## Layout
 
-The app is a two-column grid: a 240px start-side tree and the board, under a 48px top bar. Each region scrolls on its own. Every placement uses logical properties: the tree sits at inline-start, and dividers use `border-inline-start` and `border-inline-end`. Left and right are never used.
+The app is a three-column grid under a 48px top bar: a 72px section rail, a 240px context column (the dashboards tree, the data's databases and tables, or the settings menu), and the main area. The home page has no context column, and a person may hide it on any section. Each region scrolls on its own. Every placement uses logical properties: the rail and the column sit at inline-start, and dividers use `border-inline-start` and `border-inline-end`. Left and right are never used. The reference is `docs/design/navigation-comp.html`.
 
 The board is a 4-column grid of cells, with a 1px gap that shows the seam colour behind it. The whole board has one 1px seam border and a 6px outer radius. Cards take 1, 3, or 4 columns: KPI cells take 1, a line chart takes 3 beside a 1-column bar card, and a table takes the full width.
 
-Each dashboard picks one of two board layouts (the `layout` field, PROJECT_PLAN 2.7):
+The organisation picks one of two board layouts for every dashboard at once, in settings › general (owner decision, 2026-12-09, `docs/reports/ux-review.md`). It replaces the per-dashboard `layout` field of PROJECT_PLAN 2.7, and no dashboard differs from another:
 
 - **Seamed** (default): the board described above. Cells touch, and the seam colour shows through the 1px gaps.
 - **Spaced**: a 12px gap, no board background or outer border, and each cell carries its own 1px seam border and 6px radius. Still no shadows.
@@ -341,8 +341,8 @@ Card size comes from the editor, never from dragging (dragging is planned for th
 The spacing rhythm is small and even: 4, 6, 8, 12, 14, 16, 18, and 24px. Cells have 12px top padding and 14px on the other sides. The main area has 18px top padding and 24px on the other sides. The filter bar sits 18px below the title row and 14px above the board. Control heights are 32px (buttons, search, nav items), 36px (filters), 28px (segmented options), and 26px (card actions).
 
 Responsive behaviour:
-- **1240px and below:** the tree narrows to 228px.
-- **760px and below:** the page scrolls as one document. The top bar becomes sticky at 52px, the tree becomes an inline-start drawer (up to 300px wide or 86vw), and search collapses to a 36px icon. The segmented period control spans the full width. The board drops to 2 columns, so KPIs sit two per row and charts and tables span both. A 1-wide KPI, progress or gauge takes one of the two columns; every other new type spans both. Legends and freshness are hidden, and the KPI figure drops to 22px.
+- **1240px and below:** the context column narrows to 228px.
+- **760px and below:** the page scrolls as one document. The top bar becomes sticky at 52px, the rail and the context column become one inline-start drawer (up to 320px wide or 88vw: the sections as a row of tiles over the column), and search collapses to a 40px icon. The segmented period control spans the full width. The board drops to 2 columns, so KPIs sit two per row and charts and tables span both. A 1-wide KPI, progress or gauge takes one of the two columns; every other new type spans both. Legends and freshness are hidden, and the KPI figure drops to 22px.
 
 Direction: the page is RTL. The SQL block, result previews, keyboard hints, and the chart area (plot, x axis, and y axis order) are wrapped in `direction: ltr`, so time runs left to right. Tooltips and y-axis labels inside the chart switch back to RTL for their Arabic text.
 
@@ -655,13 +655,24 @@ Text and heading cards have their own editor (`/admin/dashboards/:id/widgets/new
 Only the card editor and the dashboard editor's filter source show it. The SQL block uses the graphite ground inside a 6px seam-bordered frame. It is always LTR, 13px mono with 1.75 line height, has muted line numbers in a 30px gutter, and scrolls horizontally instead of wrapping. It uses the syntax token set.
 
 ### Navigation
-- **Top bar:** 48px tall on the ground with a seam bottom rule. It carries the brand mark (a magnifier with an accent pupil) and the wordmark, the project switcher (a 22px monogram tile in an accent wash), a centred search trigger (a panel field showing a ⌘K hint), "جديد", and the avatar.
+The full rules, routes and needs are in `docs/design/navigation.md`; the reference is `docs/design/navigation-comp.html`. One rule moves a person everywhere: the rail picks the section, the context column moves inside it, and the main area does the work.
+
+- **Top bar:** 48px tall on the ground with a seam bottom rule. It carries the brand mark (a magnifier with an accent pupil) and the wordmark, a centred search trigger (a panel field up to 420px showing a ⌘K hint), "جديد" for admins (a secondary button; viewers do not see it), and the avatar. There is no project switcher: everything a person may open, in every project, is one tree.
+- **"جديد":** "لوحة جديدة" (in the current folder), "بطاقة في هذه اللوحة" (on a dashboard only), and "مجلد جديد" (in the current project). Each opens its inline row on the page where the thing will live.
+- **Account menu:** the avatar opens it: the name, the email in Latin, the role; "المظهر" as a three-way segmented control (داكن | فاتح | حسب الجهاز); the languages; a seam; "تسجيل الخروج". Personal settings live here and nowhere else.
 - **Language switcher:** inside the avatar's menu, between the account lines and sign out, one 32px row per language in the menu-item shape. Each name is written in its own language and script ("العربية", "English") with its own `lang` and `dir`, so it can be found whatever language is current; the current one carries a check at inline-end. Choosing one saves it in the browser and reloads the page: `lang` and `dir` on `<html>` follow it, and every surface mirrors through logical properties alone. Numbers stay Latin digits in every language. Chart pie names stay on the inline-start side of the ring in both directions (owner decision).
-- **Tree:** a 32px item height and 4px radius, with ink-2 text that turns ink on hover over the raised panel. The current section takes the raised panel, ink text, weight 500, and an accent-text icon. The current dashboard inside a folder takes the accent wash. Folder counts are mono small at inline-end. A group label such as "المجلدات" is 13px muted. The tree's foot carries the "بواسطة مجهر" credit in 13px muted, pushed to the bottom of the column.
+- **Rail:** 72px on the ground with a seam at inline-end. One 60px item per section, a 20px line icon over a 12px label: الرئيسية, اللوحات, البيانات, and الإعدادات pushed to the foot. The current section takes the raised panel, ink text, weight 500, an accent-text icon, and `aria-current`. البيانات shows only to a person who may browse the tables of at least one project; الإعدادات only to admins. الإعدادات carries a 7px coral dot when a report's last send or an alert's check failed, said in words in its `aria-label`. Clicking the current section again hides or shows its column.
+- **Context column:** a 44px head with the section's name and a 26px "إخفاء القائمة" button; when hidden, a "إظهار القائمة" button starts the breadcrumb, and the choice is kept in the browser. Items are 32px with a 4px radius, ink-2 text that turns ink on hover over the raised panel; the current page takes the accent wash. Counts are mono small at inline-end. A group label such as "المفضلة" is 13px muted. The foot carries the "بواسطة مجهر" credit in 13px muted.
+- **Tree (dashboards column):** "المفضلة" first, each with a filled accent-text star; then "المشاريع" with a "الكل" link, then every project the person may see: a chevron, the 22px monogram tile, the name at 500 in ink, the dashboard count; under it its folders, under them their dashboards. Only the current project and folder open by default; a chevron choice wins over that default. With one project the project level is skipped. With more than eight, a filter field heads the column.
+- **Location trace:** 1px guide lines in seam-strong join each child to its parent (a vertical line at inline-start and a 10px tick into the item). The path from the project down to the current folder or dashboard is drawn in accent-text, so where you are reads at a glance among twenty projects.
+- **Home:** no column. "آخر ما فتحت" (the last eight dashboards and tables, from every device) beside "المفضلة", then "كل المشاريع" as a seamed grid of project cells. First visit, loading, and error each have their own state, and the projects grid always shows.
+- **Browse pages:** `/dashboards` (projects), `/projects/:id` (folders), `/folders/:id` (dashboards with a star toggle) are seamed tables. Admins create with an inline row at the top of the table, rename inline, move through a dialog followed by an undo toast, and delete through a confirmation row. A folder holding dashboards is not deleted.
+- **Dashboard title row:** after the title, the favourite star, then (admins) the public-link tag, then the sample-data tag. At inline-end: "نسخ الرابط مع الفلاتر", "تصدير", "تعديل" (admins), refresh, "…" (admins). "…" holds the monthly work: التقارير المجدولة, الروابط العامة, ترتيب البطاقات, then نقل إلى مجلد and حذف اللوحة.
+- **Settings:** the column is the menu, in groups: عام (عام, الهوية), الأشخاص والصلاحيات (الأشخاص, الصلاحيات), البيانات (قواعد البيانات), المشاركة والمتابعة (الروابط العامة, التقارير المجدولة, التنبيهات, سجل الاستعلامات). An item appears when its feature is built. Folders are managed on the browse pages, not on a database's page.
 
 ### Sample-data tag
 A 22px outlined tag (strong-seam border, 4px radius, 8px inline padding, label-small muted text) beside the page title reads "بيانات تجريبية" whenever the board shows demonstration data. The page foot repeats it in words ("البيانات المعروضة تجريبية") at inline-start, with the "بواسطة مجهر" credit at inline-end. The credit appears in both the sidebar foot and the page foot, and a white-label build keeps it.
-- **Mobile:** a menu button opens the tree as a drawer behind the scrim, and the drawer has its own close button.
+- **Mobile:** a menu button opens the drawer behind the scrim: the brand and its own close button, the sections as a row of 56px tiles, then the current section's column (the dashboards column on the home page). Choosing a link closes it; closed, it is hidden from focus.
 
 ### Card editor
 The owner approved this screen in `docs/design/editor-comp.html`. It is a workbench, not a long form.
@@ -898,7 +909,8 @@ The file is made in the browser (takumi-pdf, loaded only when "PDF" is first pre
 
 ### Not built in v1
 The reference comp shows these, but v1 does not build them (owner, PROJECT_PLAN 2.9):
-- After v1: the ⌘K search trigger and the global "جديد" button in the top bar, and the segmented period control.
+- After v1: the segmented period control.
+- Second phase of the navigation work (`docs/reports/ux-review.md`): the ⌘K search and the global "جديد" button in the top bar.
 - Not planned: the sample-data tag, because Mijhar ships no demonstration data.
 - Removed (owner, PROJECT_PLAN 2.12): the end-side inspector, the cards' "عرض الاستعلام" action, and the "رمز الخطأ" line. The reference comps are updated to match.
 
