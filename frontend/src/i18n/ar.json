@@ -1626,5 +1626,11 @@
   "leave.done_text": "لن يصلك بريد عن هذا التنبيه. لم يتغير شيء لغيرك.",
   "leave.not_found": "هذا التنبيه غير موجود أو لست من مستلميه.",
   "leave.not_found_text": "قد يكون حُذف، أو أُوقف وصوله إليك من قبل. لا شيء يلزم فعله.",
-  "leave.failed": "تعذّر فتح هذه الصفحة."
+  "leave.failed": "تعذّر فتح هذه الصفحة.",
+  "widgets.delete_alerts.zero": "",
+  "widgets.delete_alerts.one": "يحذف أيضاً تنبيهاً واحداً عليها.",
+  "widgets.delete_alerts.two": "يحذف أيضاً تنبيهين عليها.",
+  "widgets.delete_alerts.few": "يحذف أيضاً {count} تنبيهات عليها.",
+  "widgets.delete_alerts.many": "يحذف أيضاً {count} تنبيهاً عليها.",
+  "widgets.delete_alerts.other": "يحذف أيضاً {count} تنبيه عليها."
 }

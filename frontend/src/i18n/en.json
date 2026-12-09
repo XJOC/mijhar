@@ -1530,5 +1530,11 @@
   "leave.done_text": "You will get no mail about this alert. Nothing changed for anyone else.",
   "leave.not_found": "This alert does not exist, or you are not one of its recipients.",
   "leave.not_found_text": "It may have been deleted, or already stopped for you. There is nothing to do.",
-  "leave.failed": "This page could not be opened."
+  "leave.failed": "This page could not be opened.",
+  "widgets.delete_alerts.zero": "",
+  "widgets.delete_alerts.one": "It also deletes 1 alert on it.",
+  "widgets.delete_alerts.two": "It also deletes 2 alerts on it.",
+  "widgets.delete_alerts.few": "It also deletes {count} alerts on it.",
+  "widgets.delete_alerts.many": "It also deletes {count} alerts on it.",
+  "widgets.delete_alerts.other": "It also deletes {count} alerts on it."
 }
