@@ -10,7 +10,7 @@ use tokio::sync::OwnedSemaphorePermit;
 use super::email::{self, Previous};
 use super::machine::{self, Decision, Found};
 use super::measure::{self, Measured};
-use super::notify::{self, About, Audience, Scope};
+use super::notify::{self, About, Scope};
 use super::value::Reading;
 use super::{Failure, Rule};
 use crate::dates;
@@ -122,7 +122,7 @@ async fn send(
     let recipients = alerts::recipients(&state.pool, alert.id)
         .await
         .map_err(AppError::from)?;
-    let audience: Audience = notify::audience(state, card, &recipients).await?;
+    let audience = mail::audience::audience(state, std::slice::from_ref(card), &recipients).await?;
     let author = users::get(&state.pool, alert.created_by)
         .await
         .map_err(AppError::from)?;

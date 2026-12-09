@@ -2,7 +2,11 @@
 //! delivery of a batch over one connection. Alerts and scheduled reports both
 //! send through here.
 
+pub mod audience;
 pub mod config;
+pub mod format;
+pub mod frame;
+pub mod links;
 mod message;
 mod send;
 #[cfg(test)]

@@ -12,7 +12,7 @@ use bi_store::decimal::Decimal;
 use bi_store::json_fields::Pick;
 use bi_store::repos::alerts::Op;
 
-use super::scan::{Cell, Handlers, scan};
+use crate::query::scan::{Cell, Handlers, scan};
 
 /// Rows and columns a table alert keeps for its message.
 pub const SAMPLE_ROWS: usize = 5;

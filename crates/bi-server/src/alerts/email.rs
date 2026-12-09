@@ -8,23 +8,13 @@ use bi_store::decimal::Decimal;
 use bi_store::repos::alerts::{Op, Repeat};
 use sqlx::types::chrono::NaiveDateTime;
 
-use super::format::{clip, clock, day, grouped};
 use super::value::{Reading, Sample};
 use crate::dates::UtcOffset;
+use crate::mail::format::{clip, clock, day, grouped};
 
-/// The most a message's HTML may take.
-pub const MAX_HTML_BYTES: usize = 256 * 1024;
-pub(super) const MAX_CELL_CHARS: usize = 120;
-
-// The light palette, always: a mail client does not follow the app's theme.
-pub(super) const INK: &str = "#15181d";
-pub(super) const INK_2: &str = "#3a414b";
-pub(super) const MUTED: &str = "#5f6672";
-pub(super) const SEAM: &str = "#e2e5e9";
-pub(super) const GROUND: &str = "#f3f4f6";
-pub(super) const PANEL_2: &str = "#f6f7f9";
-pub(super) const ACCENT: &str = "#0e7799";
-pub(super) const WARN: &str = "#946200";
+pub(super) use crate::mail::frame::{
+    ACCENT, INK_2, MAX_CELL_CHARS, MUTED, PANEL_2, Rendered, SEAM, WARN,
+};
 
 /// The number before this one, for "which way is it moving".
 #[derive(Debug, Clone)]
@@ -56,14 +46,6 @@ pub struct AlertMail {
     pub added_by: String,
     pub checked_at: NaiveDateTime,
     pub offset: UtcOffset,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Rendered {
-    pub subject: String,
-    pub preheader: String,
-    pub html: String,
-    pub text: String,
 }
 
 pub fn render(mail: &AlertMail) -> Rendered {
