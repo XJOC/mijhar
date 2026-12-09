@@ -13,6 +13,8 @@ mod builder_card_tests;
 #[cfg(test)]
 mod card_tab_tests;
 #[cfg(test)]
+mod labels_limit_tests;
+#[cfg(test)]
 mod labels_tests;
 #[cfg(test)]
 mod tab_delete_tests;
