@@ -4,7 +4,7 @@
   "name": "Weekly sales",
   "dashboard_id": 1,
   "archived": false,
-  "skip_if_empty": false,
+  "skip_if_empty": true,
   "creator": {
    "id": 1,
    "email": "creator@example.com",
@@ -34,7 +34,15 @@
   "cards": [
    {
     "id": 1,
-    "name": "Card"
+    "name": "Card",
+    "include_csv": false,
+    "include_xls": false
+   },
+   {
+    "id": 2,
+    "name": "Card",
+    "include_csv": true,
+    "include_xls": false
    }
   ],
   "channels": [
@@ -93,7 +101,9 @@
   "cards": [
    {
     "id": 1,
-    "name": "Card"
+    "name": "Card",
+    "include_csv": false,
+    "include_xls": true
    }
   ],
   "channels": [

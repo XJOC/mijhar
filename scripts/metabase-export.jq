@@ -332,7 +332,10 @@ def subscription:
    name: (.name | text_or_null),
    dashboard_id: (.dashboard_id | numbers // null),
    parameters: [.parameters[]? | {id: .id, value: (.value | filter_value)}],
-   channels: pulse_channels};
+   channels: pulse_channels,
+   skip_if_empty: (.skip_if_empty == true),
+   csv: ([.cards[]? | .include_csv == true] | any),
+   xlsx: ([.cards[]? | .include_xls == true] | any)};
 
 def subscriptions: each(select(.archived != true) | subscription);
 

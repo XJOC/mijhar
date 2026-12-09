@@ -45,7 +45,10 @@
      }
     ]
    }
-  ]
+  ],
+  "skip_if_empty": true,
+  "csv": true,
+  "xlsx": false
  },
  {
   "id": 22,
@@ -68,7 +71,10 @@
      }
     ]
    }
-  ]
+  ],
+  "skip_if_empty": false,
+  "csv": false,
+  "xlsx": true
  },
  {
   "id": 23,
@@ -91,7 +97,10 @@
      }
     ]
    }
-  ]
+  ],
+  "skip_if_empty": false,
+  "csv": false,
+  "xlsx": false
  },
  {
   "id": 24,
@@ -114,6 +123,9 @@
      }
     ]
    }
-  ]
+  ],
+  "skip_if_empty": false,
+  "csv": false,
+  "xlsx": false
  }
 ]

@@ -80,7 +80,10 @@ async fn skip_if_empty_and_attachments_are_named_on_every_run() {
         assert!(!named.contains("Plain"), "{named}");
     }
 
-    // An export that says nothing about them gets no section.
-    let text = import(&from, &db).unwrap();
+    // An export made before the script saved them gets no section.
+    let before = r#"[{"id": 24, "name": "Old pulse", "dashboard_id": null,
+                      "parameters": [], "channels": []}]"#;
+    fs::write(export.join("subscriptions.json"), before).unwrap();
+    let text = import(&export, &db).unwrap();
     assert!(!text.contains(HEADING), "{text}");
 }
