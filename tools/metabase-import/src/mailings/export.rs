@@ -30,6 +30,14 @@ pub(crate) struct Subscription {
     pub(crate) dashboard_id: Option<i64>,
     pub(crate) parameters: Vec<ParameterValue>,
     pub(crate) channels: Vec<Channel>,
+    /// Metabase held the mail back when the results were empty.
+    #[serde(default)]
+    pub(crate) skip_if_empty: bool,
+    /// A card of it came attached as CSV, or as Excel.
+    #[serde(default)]
+    pub(crate) csv: bool,
+    #[serde(default)]
+    pub(crate) xlsx: bool,
 }
 
 /// What the subscription sets one dashboard filter to.

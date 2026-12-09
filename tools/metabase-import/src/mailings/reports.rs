@@ -5,7 +5,9 @@ use bi_store::repos::reports::{Cadence, MAX_REPORTS, Weekdays};
 
 use super::board::Key;
 use super::export::Subscription;
-use super::{Lost, Mailed, SkipReason, Skipped, Sources, recipients, timing, values};
+use super::{
+    Lost, MailOption, Mailed, SkipReason, Skipped, Sources, Unmoved, recipients, timing, values,
+};
 
 #[derive(Debug)]
 pub(crate) struct PlannedReport {
@@ -32,6 +34,14 @@ pub(super) fn plan(sources: &Sources<'_>, subscriptions: &[Subscription], out: &
         let title = dashboard.map_or("تقرير", |dashboard| dashboard.name.as_str());
         let name = subscription.name.as_deref().unwrap_or(title);
         let name = super::name(name, title);
+        let options = options(subscription);
+        if !options.is_empty() {
+            out.unmoved.push(Unmoved {
+                metabase_id: subscription.id,
+                name: name.clone(),
+                options,
+            });
+        }
         let skip = |reason, lost| Skipped {
             report: true,
             metabase_id: subscription.id,
@@ -59,6 +69,17 @@ pub(super) fn plan(sources: &Sources<'_>, subscriptions: &[Subscription], out: &
             out.reports.push(planned);
         }
     }
+}
+
+fn options(subscription: &Subscription) -> Vec<MailOption> {
+    [
+        (subscription.skip_if_empty, MailOption::SkipIfEmpty),
+        (subscription.csv, MailOption::Csv),
+        (subscription.xlsx, MailOption::Xlsx),
+    ]
+    .into_iter()
+    .filter_map(|(set, option)| set.then_some(option))
+    .collect()
 }
 
 /// The report as mijhar would store it, and its dashboard's id when written.

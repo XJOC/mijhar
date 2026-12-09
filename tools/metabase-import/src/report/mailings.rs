@@ -3,7 +3,7 @@
 
 use std::fmt::{self, Formatter};
 
-use crate::mailings::{Changed, Lost, Mailed, SkipReason};
+use crate::mailings::{Changed, Lost, MailOption, Mailed, SkipReason};
 
 pub(super) fn section(f: &mut Formatter<'_>, mailed: &Mailed, applied: bool) -> fmt::Result {
     writeln!(f, "\n## التنبيهات والتقارير المجدولة\n")?;
@@ -15,7 +15,8 @@ pub(super) fn section(f: &mut Formatter<'_>, mailed: &Mailed, applied: bool) -> 
     }
     totals(f, mailed, applied)?;
     losses(f, mailed)?;
-    skipped(f, mailed)
+    skipped(f, mailed)?;
+    unmoved(f, mailed)
 }
 
 fn totals(f: &mut Formatter<'_>, mailed: &Mailed, applied: bool) -> fmt::Result {
@@ -105,6 +106,35 @@ fn skipped(f: &mut Formatter<'_>, mailed: &Mailed) -> fmt::Result {
         }
     }
     Ok(())
+}
+
+/// Written only when there is something to name: an export that does not
+/// carry the options cannot say that no subscription had them.
+fn unmoved(f: &mut Formatter<'_>, mailed: &Mailed) -> fmt::Result {
+    if mailed.unmoved.is_empty() {
+        return Ok(());
+    }
+    writeln!(f, "\n### خيارات لا تُنقل\n")?;
+    writeln!(f, "تقرير مِجهَر يُرسل ولو كانت نتائجه فارغة، وبلا مرفقات.\n")?;
+    for item in &mailed.unmoved {
+        let options: Vec<&str> = item.options.iter().map(|o| mail_option(*o)).collect();
+        writeln!(
+            f,
+            "* اشتراك «{}» (رقم {}): {}",
+            item.name,
+            item.metabase_id,
+            options.join("، ")
+        )?;
+    }
+    Ok(())
+}
+
+fn mail_option(option: MailOption) -> &'static str {
+    match option {
+        MailOption::SkipIfEmpty => "لا ترسل إن كانت النتائج فارغة",
+        MailOption::Csv => "مرفقات CSV",
+        MailOption::Xlsx => "مرفقات Excel",
+    }
 }
 
 fn channel(kind: &str) -> &str {

@@ -71,6 +71,22 @@ pub(crate) enum Lost {
     NeedsValue(String),
 }
 
+/// Something a subscription asks of the mail that no report here does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum MailOption {
+    SkipIfEmpty,
+    Csv,
+    Xlsx,
+}
+
+/// A subscription with such options, named whether or not it is created now.
+#[derive(Debug)]
+pub(crate) struct Unmoved {
+    pub(crate) metabase_id: i64,
+    pub(crate) name: String,
+    pub(crate) options: Vec<MailOption>,
+}
+
 /// Why an alert or subscription is not created.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum SkipReason {
@@ -108,6 +124,7 @@ pub(crate) struct Mailed {
     pub(crate) alerts: Vec<PlannedAlert>,
     pub(crate) reports: Vec<PlannedReport>,
     pub(crate) skipped: Vec<Skipped>,
+    pub(crate) unmoved: Vec<Unmoved>,
     pub(crate) existing_alerts: usize,
     pub(crate) existing_reports: usize,
     /// The admin they are recorded as made by.
