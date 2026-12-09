@@ -4,7 +4,9 @@
 
 ## ما تغيّر
 * `crates/bi-server/src/routes/admin/projects.rs`: في `update` يُقرأ الصف المحفوظ بـ`projects::get` (استعلام واحد، كان `update` يقرأ الصف أصلاً بعده) وتفحصه الدالة الجديدة `refuse_stored_password_for_new_address`: `host` أو `port` أو `user` مختلف (مقارنة نصية) مع `password: null` ومشروع له كلمة محفوظة يعطي `422 invalid_input` قبل أي كتابة وقبل `forget_project`. بلا رمز خطأ جديد.
-* `crates/bi-server/src/routes/admin/project_connection_tests.rs`: اختبار جديد لكل من `host` و`port` و`user` (422 والصف لم يتغير)، واختبار أن عنوانا جديداً مع كلمة جديدة يُحفظ، واختبار أن عنوانا جديداً لمشروع بلا كلمة محفوظة حرّ، وتعديل اختبار `null` ليتحقق أن الاسم و`db_name` والحدود تُبقي الكلمة (200 والنص المشفّر نفسه).
+* `crates/bi-server/src/routes/admin/project_address_tests.rs` (جديد): اختبار لكل من `host` و`port` و`user` (422 والصف لم يتغير)، واختبار أن عنواناً جديداً مع كلمة جديدة يُحفظ، واختبار أن عنواناً جديداً لمشروع بلا كلمة محفوظة حرّ.
+* `crates/bi-server/src/routes/admin/project_connection_tests.rs`: تعديل اختبار `null` ليتحقق أن الاسم و`db_name` والحدود تُبقي الكلمة (200 والنص المشفّر نفسه)، و`saved` و`error` صارتا `pub(super)` ليستعملهما الملف الجديد.
+* `crates/bi-server/src/routes/admin/mod.rs`: سطر `mod project_address_tests;`. خرجتُ بهذين الملفين عن قائمة الملفات المسموحة لأن `check-rules` يمنع ملفاً فوق 350 سطراً، وكان ملف الاختبارات سيصير 397، فوضعت الاختبارات الجديدة في ملف مستقل.
 * `frontend/src/features/admin/projects/projectInput.ts`: الدالة `passwordRequired` (تقارن ما سيُرسل: `host` و`user` بعد `trim`، والمنفذ رقماً) و`parseProjectForm` يأخذ العنوان المحفوظ ويرفض كلمة فارغة عند تغيّره.
 * `frontend/src/features/admin/projects/ProjectForm.tsx` و`ConnectionFields.tsx`: تمرير العنوان المحفوظ (من `initial` حين يكون للمشروع كلمة)، وحين تلزم الكلمة تظهر جملة العقد تحت الحقل ويزول نص "محفوظة. اكتب لاستبدالها".
 * `frontend/src/features/admin/projects/projectInput.test.ts` و`ProjectForm.test.tsx`: اختبارات `passwordRequired` (تغيّر كل حقل، `trim`، بلا كلمة محفوظة، طريقة البيئة) ورفض الإرسال وقبوله، واختبار أن الجملة لا تظهر والعنوان كما هو محفوظ.
@@ -24,7 +26,7 @@
 لا. في `v1.0.2` لا يوجد `db_host` ولا `db_password` في `crates` (`git grep` فارغ): المشروع يتصل بـ`env_url_key` فقط، وحقول الاتصال من الشاشة جاءت في الخطة 2.22. فلا إصدار 1.0.x يحتاج إصلاحاً لهذه المشكلة.
 
 ## الفحوص
-النتائج النهائية في قسم "ما بعد الدمج" أدناه.
+بعد آخر `git merge main` (كان "Already up to date"): `just check` كاملاً نجح (`check-rules` واختبارها الذاتي، و`cargo fmt` و`clippy` و`cargo test --workspace`، و`typecheck` و`lint` و`vitest` و`build`). لم يُشغَّل `just mem` (لا يمس مسار الاستعلام) ولا اختبارات `live-db` (لا قاعدة حية).
 
 ## افتراضات
 * الرفض يسبقه التحقق من الحقول (`validate`) ثم قراءة الصف، فمشروع غير موجود يبقى `404` كما كان، وطلب غير صالح يبقى `422`.
