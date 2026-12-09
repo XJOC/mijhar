@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import type { ProjectFields } from '../../../api/types';
+import type { ProjectFields, SourceKind } from '../../../api/types';
 import { Checkbox, Field, Form, inputClass } from '../../../components/form';
 import { t, type MessageKey } from '../../../i18n';
 import type { FieldErrors } from '../validate';
@@ -21,12 +21,43 @@ const TEXT_FIELDS: readonly TextField[] = [
   { key: 'db_name', label: 'projects.db_name', hint: 'projects.db_name_hint', ltr: true },
 ];
 
+/** The kinds a project can have today; the server refuses the rest. */
+const KINDS: readonly { kind: SourceKind; label: MessageKey }[] = [
+  { kind: 'mysql', label: 'projects.kind_mysql' },
+  { kind: 'postgres', label: 'projects.kind_postgres' },
+];
+
+function toKind(value: string): SourceKind | undefined {
+  return KINDS.find((entry) => entry.kind === value)?.kind;
+}
+
 const LIMIT_LABELS: Record<LimitKey, MessageKey> = {
   max_connections: 'projects.max_connections',
   max_rows: 'projects.max_rows',
   max_bytes: 'projects.max_bytes',
   query_timeout_ms: 'projects.query_timeout_ms',
 };
+
+function KindField({ value, onChange }: { value: SourceKind; onChange: (kind: SourceKind) => void }) {
+  return (
+    <Field label={t('projects.kind')}>
+      {(props) => (
+        <select
+          {...props}
+          value={value}
+          onChange={(event) => onChange(toKind(event.target.value) ?? value)}
+          className={inputClass}
+        >
+          {KINDS.map((entry) => (
+            <option key={entry.kind} value={entry.kind}>
+              {t(entry.label)}
+            </option>
+          ))}
+        </select>
+      )}
+    </Field>
+  );
+}
 
 interface ProjectFormProps {
   initial: FormState;
@@ -65,13 +96,22 @@ export function ProjectForm({ initial, submitLabel, pending, error, onSubmit }: 
   return (
     <Form onSubmit={submit} submitLabel={submitLabel} pending={pending} error={error}>
       <div className="grid gap-3 sm:grid-cols-2">
-        {TEXT_FIELDS.map((field) => (
-          <Field key={field.key} label={t(field.label)} hint={t(field.hint)} error={errors[field.key]}>
-            {input(field.key, field.ltr)}
-          </Field>
-        ))}
+        <KindField value={form.kind} onChange={(kind) => setForm({ ...form, kind })} />
+        {TEXT_FIELDS.map((field) => {
+          // PostgreSQL's connection URL names the database, so this field is a schema there.
+          const schema = field.key === 'db_name' && form.kind === 'postgres';
+          return (
+            <Field
+              key={field.key}
+              label={t(schema ? 'projects.db_name_postgres' : field.label)}
+              hint={t(schema ? 'projects.db_name_hint_postgres' : field.hint)}
+              error={errors[field.key]}
+            >
+              {input(field.key, field.ltr)}
+            </Field>
+          );
+        })}
       </div>
-      <p className="text-control text-muted">{t('projects.kind_mysql')}</p>
       <div className="grid gap-3 sm:grid-cols-4">
         {LIMIT_KEYS.map((key) => (
           <Field key={key} label={t(LIMIT_LABELS[key])} error={errors[key]}>

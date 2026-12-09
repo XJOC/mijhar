@@ -2,7 +2,8 @@
 # Starts the release binary, puts it under load, waits for a quiet period,
 # then fails if resident memory (RSS) is above the budget.
 #
-# With MEM_DB_URL set (a MySQL database holding scripts/mem-seed.sql), the
+# With MEM_DB_URL set (a MySQL database holding scripts/mem-seed.sql, or with
+# MEM_KIND=postgres a PostgreSQL schema holding scripts/mem-seed.postgres.sql), the
 # load is the query-path mix of scripts/mem-load.sh, widget runs and value
 # lists (the dashboard filters whose values come from a query), all at once.
 # Without it, the load is REQUESTS concurrent calls to /health, which measures
