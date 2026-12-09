@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { BuilderDef } from '../../api/builder';
 import type { DashboardFilter } from '../../api/types';
 import rawCases from './cases.json';
+import { filterProblems } from './filterCheck';
 import { generateSql } from './generate';
 import { validateBuilderDef } from './validate';
 
@@ -20,6 +21,7 @@ const cases = rawCases as unknown as BuilderCase[];
 describe('cases.json', () => {
   it.each(cases.map((c) => [c.name, c] as const))('%s', (_name, c) => {
     expect(validateBuilderDef(c.def)).toEqual([]);
+    expect(filterProblems(c.def, c.filters ?? [])).toEqual([]);
     expect(generateSql(c.def).sql).toBe(c.sql);
   });
 
