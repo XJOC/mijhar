@@ -121,6 +121,7 @@ mod tests {
                 "id",
                 "position",
                 "project_id",
+                "rows",
                 "tab_id",
                 "title",
                 "visual_config",

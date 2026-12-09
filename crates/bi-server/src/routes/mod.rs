@@ -11,6 +11,8 @@ mod workspace;
 #[cfg(test)]
 mod card_tab_tests;
 #[cfg(test)]
+mod rows_source_tests;
+#[cfg(test)]
 mod tab_delete_tests;
 #[cfg(test)]
 mod tab_tests;

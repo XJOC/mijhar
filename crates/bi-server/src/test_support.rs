@@ -305,6 +305,7 @@ pub mod fixtures {
             project_id: widget.project_id,
             tab_id: widget.tab_id,
             body: widget.body,
+            rows_sql: widget.rows_sql,
         }
     }
 
@@ -352,6 +353,7 @@ pub mod fixtures {
             project_id: None,
             tab_id: None,
             body: None,
+            rows_sql: None,
         };
         widgets::create(pool, dashboard_id, &input).await.unwrap()
     }
