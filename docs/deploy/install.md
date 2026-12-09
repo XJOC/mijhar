@@ -76,7 +76,7 @@ sudo systemctl daemon-reload
 sudo systemctl enable --now mijhar
 ```
 
-The server listens on `127.0.0.1:8080` and keeps its database in `/var/lib/mijhar/mijhar.db` (systemd creates the folder). To check:
+The server listens on `127.0.0.1:8080` and keeps its database in `/var/lib/mijhar/mijhar.db` (systemd creates the folder). The unit also sets `MALLOC_ARENA_MAX=2` and `MALLOC_MMAP_THRESHOLD_=131072`, which keep memory under 50 MB; if you start the binary some other way, set both variables yourself. To check:
 
 ```sh
 curl http://127.0.0.1:8080/api/v1/health

@@ -8,7 +8,9 @@
 #
 # MALLOC_CASES picks the allocator settings to measure, each in a fresh
 # server against the same database (default: arena2):
-#   arena2   the image as shipped (MALLOC_ARENA_MAX=2)
+#   arena2   the image as shipped (MALLOC_ARENA_MAX=2, fixed mmap threshold)
+#   dynamic  arena2 with MALLOC_MMAP_THRESHOLD_ removed: glibc raises the
+#            threshold itself after a big free, which is what this case shows
 #   glibc    MALLOC_ARENA_MAX removed: glibc's own default
 #   trim     arena2 plus MALLOC_TRIM_THRESHOLD_=$TRIM_THRESHOLD
 # Exit status is the worst case's: 1 if any is above the budget.
@@ -87,10 +89,11 @@ for case_name in $MALLOC_CASES; do
   run=(docker run --rm --network "$net" -e MEM_DB_URL -e BUDGET_MB -e QUIET_SECONDS)
   case "$case_name" in
   arena2) run+=("$IMAGE") ;;
+  dynamic) run+=(--entrypoint env "$IMAGE" -u MALLOC_MMAP_THRESHOLD_ /usr/local/bin/mem-check.sh) ;;
   glibc) run+=(--entrypoint env "$IMAGE" -u MALLOC_ARENA_MAX /usr/local/bin/mem-check.sh) ;;
   trim) run+=(-e "MALLOC_TRIM_THRESHOLD_=$TRIM_THRESHOLD" "$IMAGE") ;;
   *)
-    echo "mem-linux: unknown case $case_name (arena2, glibc, trim)" >&2
+    echo "mem-linux: unknown case $case_name (arena2, dynamic, glibc, trim)" >&2
     exit 2
     ;;
   esac

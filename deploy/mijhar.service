@@ -25,6 +25,10 @@ EnvironmentFile=/etc/mijhar/mijhar.env
 # Every thread opens its own glibc arena that stays reserved after a peak;
 # two arenas keep that inside the 50 MB budget (PROJECT_PLAN.md 7-12).
 Environment=MALLOC_ARENA_MAX=2
+# A fixed mmap threshold (128 KiB) keeps glibc from raising it after the first
+# big free, so the 9 MiB argon2 blocks and large result buffers go back to the
+# system when released instead of staying resident.
+Environment=MALLOC_MMAP_THRESHOLD_=131072
 # Creates /var/lib/mijhar owned by the service user; the SQLite file and its
 # WAL live there.
 StateDirectory=mijhar
