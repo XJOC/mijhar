@@ -1,6 +1,7 @@
 import { apiGet, apiSend } from '../../api/client';
-import type { Dashboard, DashboardView, Folder, FolderUpdate } from '../../api/types';
+import type { Dashboard, Folder, FolderUpdate } from '../../api/types';
 import { adminKeys, useAdminMutation } from '../admin/adminQueries';
+import { peekDashboard } from '../dashboards/useDashboard';
 import { toDashboardUpdate, toNewDashboard } from '../admin/dashboards/dashboardInput';
 import { toNewFolder } from '../admin/projects/folderInput';
 import { WORKSPACE_TREE_KEY } from '../workspace/useWorkspaceTree';
@@ -47,7 +48,7 @@ export function useCreateDashboard() {
 
 /** PUT replaces the filters and the description too, so the dashboard is read fresh and sent back with the change. */
 async function putDashboard(id: number, change: { title?: string; folderId?: number }): Promise<Dashboard | null> {
-  const current = await apiGet<DashboardView>(`/dashboards/${String(id)}`);
+  const current = await peekDashboard(id);
   const body = toDashboardUpdate(current, { title: change.title ?? current.title, description: current.description });
   return apiSend<Dashboard>('PUT', `/admin/dashboards/${String(id)}`, change.folderId === undefined ? body : { ...body, folder_id: change.folderId });
 }

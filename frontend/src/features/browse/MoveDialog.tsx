@@ -4,7 +4,7 @@ import { Button } from '../../components/Button';
 import { RequestError } from '../../components/form';
 import { Icon } from '../../components/icons';
 import { plural, t } from '../../i18n';
-import { useDashboard } from '../dashboards/useDashboard';
+import { usePeekDashboard } from '../dashboards/useDashboard';
 import { Monogram } from '../workspace/Monogram';
 import type { Placed } from './browseModel';
 import { cardsReading, moveChoices, type ProjectChoices } from './moveModel';
@@ -86,7 +86,7 @@ export function MoveDialog({ placed, projects, pending, error, onMove, onClose }
   const target = choices.flatMap((group) => group.folders.map((choice) => ({ ...choice, project: group.project }))).find((choice) => choice.folder.id === chosen);
   const otherProject = target !== undefined && target.project.id !== placed.project.id;
   // The cards' databases are known only from the dashboard itself, so it is read when the choice makes it matter.
-  const board = useDashboard(placed.dashboard.id, otherProject);
+  const board = usePeekDashboard(placed.dashboard.id, otherProject);
   const reading = otherProject && board.data !== undefined ? cardsReading(board.data.widgets, placed.project.id) : 0;
 
   useEffect(() => {
