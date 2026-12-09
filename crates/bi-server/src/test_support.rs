@@ -388,12 +388,7 @@ pub mod fixtures {
             title: title.to_owned(),
             chart_type: ChartType::Table,
             sql_query: "SELECT 1".to_owned(),
-            visual_config: VisualConfig {
-                x: None,
-                y: Vec::new(),
-                money: Vec::new(),
-                ..Default::default()
-            },
+            visual_config: VisualConfig::default(),
             position,
             width: 2,
             height: 2,
