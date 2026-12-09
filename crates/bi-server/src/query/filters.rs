@@ -6,6 +6,9 @@ use std::collections::{BTreeMap, HashSet};
 use bi_engine::template::{VarKind, Variable};
 use bi_store::json_fields::{DashboardFilter, FilterKind};
 
+use sqlx::types::chrono::NaiveDateTime;
+
+use crate::dates::{self, UtcOffset};
 use crate::error::AppError;
 use crate::routes::input::not_blank;
 
@@ -74,6 +77,37 @@ pub fn variables<'a>(
             })
         })
         .collect()
+}
+
+/// `values` with every relative date (`@day:N`, `@month:N`) replaced by the
+/// date it means at `now`. Only a `date` filter may hold one, and it must be
+/// well formed: anything else is the caller's mistake. Values that are not
+/// relative, and filters this dashboard does not define, pass through; the
+/// next step, `variables`, judges them.
+pub fn resolve_relative(
+    defined: &[DashboardFilter],
+    values: &FilterValues,
+    now: NaiveDateTime,
+    offset: UtcOffset,
+) -> Result<FilterValues, AppError> {
+    let mut resolved = FilterValues::new();
+    for (name, list) in values {
+        let kind = defined
+            .iter()
+            .find(|filter| filter.name == *name)
+            .map(|filter| filter.kind);
+        let mut out = Vec::with_capacity(list.len());
+        for value in list {
+            let moved = dates::relative(value).map_err(|_| AppError::InvalidInput)?;
+            out.push(match moved {
+                None => value.clone(),
+                Some(_) if kind != Some(FilterKind::Date) => return Err(AppError::InvalidInput),
+                Some(relative) => relative.resolve(now, offset),
+            });
+        }
+        resolved.insert(name.clone(), out);
+    }
+    Ok(resolved)
 }
 
 fn var_kind(kind: FilterKind) -> VarKind {
@@ -150,6 +184,56 @@ mod tests {
         assert_eq!(vars.len(), 2);
         assert_eq!((vars[0].name, vars[0].values.len()), ("city", 2));
         assert_eq!((vars[1].name, vars[1].values.len()), ("day", 0));
+    }
+
+    fn date_filter(name: &str) -> DashboardFilter {
+        DashboardFilter {
+            kind: FilterKind::Date,
+            multiple: false,
+            ..filter(name, &[])
+        }
+    }
+
+    fn at(text: &str) -> NaiveDateTime {
+        NaiveDateTime::parse_from_str(text, "%Y-%m-%d %H:%M:%S").unwrap()
+    }
+
+    #[test]
+    fn relative_dates_become_dates_in_date_filters_only() {
+        let defined = [date_filter("from"), date_filter("to"), filter("city", &[])];
+        let sent = values(&[
+            ("from", &["@day:7"]),
+            ("to", &["@month:1"]),
+            ("city", &["Riyadh"]),
+        ]);
+        let now = at("2026-12-09 22:30:00");
+        let resolved =
+            resolve_relative(&defined, &sent, now, UtcOffset::parse("+03:00").unwrap()).unwrap();
+        assert_eq!(resolved["from"], ["2026-12-03"]);
+        assert_eq!(resolved["to"], ["2026-11-01"]);
+        assert_eq!(resolved["city"], ["Riyadh"]);
+
+        let plain = values(&[("from", &["2026-12-01"])]);
+        let same = resolve_relative(&defined, &plain, now, UtcOffset::UTC).unwrap();
+        assert_eq!(same, plain);
+    }
+
+    #[test]
+    fn a_relative_value_in_another_kind_of_filter_or_a_bad_one_is_refused() {
+        let defined = [date_filter("from"), filter("city", &[])];
+        let now = at("2026-12-09 10:00:00");
+        for sent in [
+            values(&[("city", &["@day:1"])]),
+            values(&[("from", &["@day:367"])]),
+            values(&[("from", &["@month:25"])]),
+            values(&[("from", &["@week:1"])]),
+            values(&[("from", &["2026-12-01", "@day"])]),
+            // A name the dashboard does not define has no kind to allow it.
+            values(&[("gone", &["@day:1"])]),
+        ] {
+            let result = resolve_relative(&defined, &sent, now, UtcOffset::UTC);
+            assert!(matches!(result, Err(AppError::InvalidInput)), "{sent:?}");
+        }
     }
 
     #[test]

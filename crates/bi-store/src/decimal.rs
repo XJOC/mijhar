@@ -6,7 +6,7 @@ use std::cmp::Ordering;
 /// API. Kept as digits, never as a float, so two of them compare without
 /// losing any. Leading zeros of the whole part and trailing zeros of the
 /// fraction are dropped, so equal numbers are equal values.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Decimal {
     negative: bool,
     whole: String,

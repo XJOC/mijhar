@@ -7,12 +7,18 @@
 //! which is exact for every proleptic Gregorian date, leap years included.
 
 use bi_store::repos::alerts::Frequency;
-use sqlx::types::chrono::{DateTime, NaiveDateTime};
+use sqlx::types::chrono::{DateTime, NaiveDateTime, Utc};
 
 const DAY: i64 = 86_400;
 const HOUR: i64 = 3_600;
 /// Largest offset any time zone has.
 const MAX_OFFSET: i64 = 14 * HOUR;
+
+/// The clock, to the second: the one place that reads it, so every other
+/// function here can take the time as an argument.
+pub fn now() -> NaiveDateTime {
+    from_seconds(Utc::now().timestamp())
+}
 
 /// `REPORTS_UTC_OFFSET`: a fixed distance from UTC, with no daylight saving.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -1,3 +1,4 @@
+mod alerts;
 mod assets;
 mod auth;
 mod backup;
@@ -12,6 +13,7 @@ mod mail;
 mod query;
 mod rbac;
 mod routes;
+mod schedule;
 mod secret;
 mod state;
 #[cfg(test)]
@@ -134,6 +136,7 @@ async fn serve(config: Config) -> Result<(), StartupError> {
         tracing::warn!("built without frontend/dist: only /api is served");
     }
     let state = AppState::new(pool.clone(), config);
+    schedule::spawn(state.clone());
     let listener = TcpListener::bind(addr)
         .await
         .map_err(|source| StartupError::Bind { addr, source })?;

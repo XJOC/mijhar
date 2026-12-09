@@ -1,4 +1,5 @@
 mod admin;
+pub(crate) mod card;
 mod dashboards;
 mod drill;
 mod explorer;
@@ -8,7 +9,7 @@ mod health;
 pub(crate) mod input;
 mod preview;
 pub(crate) mod public;
-mod widgets;
+pub(crate) mod widgets;
 mod workspace;
 
 #[cfg(test)]

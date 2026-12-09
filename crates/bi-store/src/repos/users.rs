@@ -20,6 +20,14 @@ pub async fn create(
     Ok(user)
 }
 
+pub async fn get(pool: &SqlitePool, id: i64) -> Result<User, StoreError> {
+    let user: Option<User> = sqlx::query_as("SELECT * FROM users WHERE id = ?")
+        .bind(id)
+        .fetch_optional(pool)
+        .await?;
+    user.ok_or(StoreError::NotFound)
+}
+
 pub async fn find_by_email(pool: &SqlitePool, email: &str) -> Result<Option<User>, StoreError> {
     let user = sqlx::query_as("SELECT * FROM users WHERE email = ?")
         .bind(email.to_lowercase())

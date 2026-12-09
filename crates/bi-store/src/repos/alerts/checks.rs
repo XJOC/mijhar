@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use sqlx::types::chrono::NaiveDateTime;
 use sqlx::{FromRow, SqlitePool};
 
-use super::State;
+use super::{Frequency, State};
 use crate::error::StoreError;
 use crate::json_fields;
 
@@ -98,11 +98,14 @@ pub async fn events(
     rows.into_iter().map(TryInto::try_into).collect()
 }
 
-/// An alert whose time has come, and whether it is a retry of a failed check.
+/// An alert whose time has come, whether it is a retry of a failed check,
+/// and what the next regular check is worked out from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, FromRow)]
 pub struct Due {
     pub id: i64,
     pub retry: bool,
+    pub frequency: Frequency,
+    pub hour: Option<i64>,
 }
 
 /// At most `limit` alerts that are not paused and whose check or retry time
@@ -114,7 +117,7 @@ pub async fn due(
     limit: i64,
 ) -> Result<Vec<Due>, StoreError> {
     let rows = sqlx::query_as(
-        "SELECT id, NOT COALESCE(next_check_at <= ?1, 0) AS retry FROM alerts \
+        "SELECT id, NOT COALESCE(next_check_at <= ?1, 0) AS retry, frequency, hour FROM alerts \
          WHERE paused_at IS NULL AND (next_check_at <= ?1 OR retry_at <= ?1) \
          ORDER BY MIN(COALESCE(next_check_at, retry_at), COALESCE(retry_at, next_check_at)), id \
          LIMIT ?2",
