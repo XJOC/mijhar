@@ -60,9 +60,9 @@ export function columnSuggestions(card: CardRef): string[] {
 /** The limit as the server reads it: Latin digits, "." for the decimal point, no separators or spaces. */
 export function normalizeLimit(text: string): string {
   return text
-    .replace(/[٠-٩]/g, (digit) => String((digit.codePointAt(0) ?? ARABIC_INDIC_ZERO) - ARABIC_INDIC_ZERO))
-    .replace(/٫/g, '.')
-    .replace(/[,٬\s]/g, '');
+    .replace(/[\u0660-\u0669]/g, (digit) => String((digit.codePointAt(0) ?? ARABIC_INDIC_ZERO) - ARABIC_INDIC_ZERO))
+    .replace(/\u066b/g, '.')
+    .replace(/[,\u066c\s]/g, '');
 }
 
 export function isLimit(text: string): boolean {
