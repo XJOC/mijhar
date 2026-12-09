@@ -18,6 +18,8 @@ interface Block {
   heading: MessageKey;
   cause: string;
   fix: MessageKey | null;
+  /** Which way out the buttons lead to; none on a message that did not fully arrive. */
+  remedy: 'column' | 'filters' | 'connection' | null;
   /** Said at the end of the failed blocks: no message will come about this number until the cause is fixed. */
   silent: boolean;
 }
@@ -34,10 +36,15 @@ export function rejectedPeople(alert: AlertDetail): { id: number; name: string }
   });
 }
 
-const FIX: Record<string, MessageKey> = {
-  alert_column_missing: 'alert.fix_column',
-  alert_value_empty: 'alert.fix_empty',
+/** What a failed check asks for, by its cause. Any cause not named here is the connection. */
+const REMEDIES: Record<string, Pick<Block, 'fix' | 'remedy'>> = {
+  alert_column_missing: { fix: 'alert.fix_column', remedy: 'column' },
+  alert_value_empty: { fix: 'alert.fix_empty', remedy: 'connection' },
+  // Its cause already says what to do, in the words every screen uses for it.
+  saved_filter_missing: { fix: null, remedy: 'filters' },
 };
+
+const CONNECTION: Pick<Block, 'fix' | 'remedy'> = { fix: 'alert.fix_connection', remedy: 'connection' };
 
 /** What the problem block says, or null when the alert has no problem to show. */
 export function blockOf(alert: AlertDetail): Block | null {
@@ -45,10 +52,10 @@ export function blockOf(alert: AlertDetail): Block | null {
     return null;
   }
   if (alert.state === 'failed') {
-    return { tone: 'failed', heading: 'alert.state.failed', cause: codeMessage(alert.last_error_code), fix: FIX[alert.last_error_code ?? ''] ?? 'alert.fix_connection', silent: true };
+    return { tone: 'failed', heading: 'alert.state.failed', cause: codeMessage(alert.last_error_code), ...(REMEDIES[alert.last_error_code ?? ''] ?? CONNECTION), silent: true };
   }
   return rejectedPeople(alert).length > 0
-    ? { tone: 'partial', heading: 'alert.partial_heading', cause: t('alert.partial_cause'), fix: null, silent: false }
+    ? { tone: 'partial', heading: 'alert.partial_heading', cause: t('alert.partial_cause'), fix: null, remedy: null, silent: false }
     : null;
 }
 
@@ -116,18 +123,18 @@ export function ProblemBlock({ alert, mailOn, checking, onCheck, onRemove, remov
         </p>
       )}
       <div className="flex flex-wrap items-center gap-2">
-        {block.tone === 'failed' && alert.last_error_code === 'alert_column_missing' && (
+        {block.remedy === 'column' && (
           <Link to={cardEditorPath({ id: alert.widget_id, dashboard_id: alert.dashboard_id })} className={`${buttonClass()} no-underline`}>
             {t('alert.open_card')}
           </Link>
         )}
-        {block.tone === 'failed' && alert.last_error_code === 'alert_column_missing' && (
+        {(block.remedy === 'column' || block.remedy === 'filters') && (
           <Link to={`/settings/alerts/${String(alert.id)}/edit`} className={`${buttonClass()} no-underline`}>
-            {t('alert.change_watched')}
+            {t(block.remedy === 'column' ? 'alert.change_watched' : 'action.edit')}
           </Link>
         )}
-        {block.tone === 'failed' && alert.last_error_code !== 'alert_column_missing' && <CardConnection alert={alert} />}
-        {block.tone === 'failed' && alert.last_error_code !== 'alert_column_missing' && (
+        {block.remedy === 'connection' && <CardConnection alert={alert} />}
+        {(block.remedy === 'connection' || block.remedy === 'filters') && (
           <Button disabled={!mailOn || checking} onClick={onCheck}>
             {t('alert.check_now')}
           </Button>

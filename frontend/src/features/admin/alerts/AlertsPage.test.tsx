@@ -54,6 +54,10 @@ test('the row and the inspector say where the card is and which filters are set,
   expect(html).toContain(`اليوم: ${t('rel.yesterday')}`);
 });
 
+test('the sign of the server offset is isolated, so it stays in front inside the Arabic line', () => {
+  expect(open().html).toContain('<bdi dir="ltr" class="whitespace-nowrap">+03:00</bdi>');
+});
+
 test('the project of a failed alert can be tested without the dashboard having been read', () => {
   expect(open().html).toContain(t('alert.test_connection'));
 });

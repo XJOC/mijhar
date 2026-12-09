@@ -7,8 +7,8 @@ import type { Alert, MailStatus } from '../../../api/types';
 import { Button, buttonClass } from '../../../components/Button';
 import { Icon } from '../../../components/icons';
 import { t, type MessageKey } from '../../../i18n';
-import { fill } from '../../dashboards/drill';
 import { formatNumber } from '../../dashboards/charts/format';
+import { fillLtr } from '../../mail/fillLtr';
 import { MailOff } from '../../mail/MailOff';
 import { useMailStatus } from '../../mail/useMailStatus';
 import { useNow } from '../../public/useNow';
@@ -63,7 +63,7 @@ function Header({ mail, count }: { mail: UseQueryResult<MailStatus>; count: numb
         <h1 id="alerts-title" className="text-headline font-semibold">
           {t('alert.title')}
         </h1>
-        {mail.isSuccess && mail.data.configured && <p className="text-label text-muted">{fill(t('alert.mail_line'), { from: mail.data.from, offset: mail.data.utc_offset })}</p>}
+        {mail.isSuccess && mail.data.configured && <p className="text-label text-muted">{fillLtr(t('alert.mail_line'), { from: mail.data.from, offset: mail.data.utc_offset })}</p>}
         {mail.isSuccess && !mail.data.configured && count !== null && count > 0 && <p className="text-label text-muted">{t('alert.mail_off_note')}</p>}
       </div>
       {configured ? (

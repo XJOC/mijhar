@@ -25,6 +25,10 @@ test('a cause the screen has words for gets its own fix, and any other is the co
   expect(blockOf(detail({ state: 'failed', last_error_code: 'unavailable' }))?.fix).toBe('alert.fix_connection');
 });
 
+test('a saved filter that is gone is fixed in the editor, not by testing the connection', () => {
+  expect(blockOf(detail({ state: 'failed', last_error_code: 'saved_filter_missing' }))).toMatchObject({ fix: null, remedy: 'filters' });
+});
+
 test('a paused alert shows no problem: nothing is being checked', () => {
   expect(blockOf(detail({ state: 'failed', paused: true }))).toBeNull();
 });

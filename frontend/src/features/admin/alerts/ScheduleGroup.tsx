@@ -1,7 +1,7 @@
 import { Field, inputClass } from '../../../components/form';
 import { t } from '../../../i18n';
-import { fill } from '../../dashboards/drill';
 import { hourLabel, nextChecks, whenAt } from '../../mail/alertTime';
+import { fillLtr } from '../../mail/fillLtr';
 import type { AlertDraft } from './alertDraft';
 import { Group, Hint, SegmentedField } from './GroupShell';
 
@@ -40,7 +40,7 @@ export function ScheduleGroup({ draft, now, offset, onChange }: ScheduleGroupPro
           )}
         </Field>
       )}
-      <Hint>{fill(t('alert.hint_zone'), { offset })}</Hint>
+      <Hint>{fillLtr(t('alert.hint_zone'), { offset })}</Hint>
       <div className="flex flex-col gap-1">
         <span className="text-label font-medium text-ink-2">{t('alert.next_checks')}</span>
         <ol className="flex flex-col gap-0.5 text-label text-muted">
