@@ -28,6 +28,9 @@ pub struct User {
     /// PHC string of an argon2id hash; `None` means no password sign-in.
     pub password_hash: Option<String>,
     pub role: Role,
+    /// The written role of a viewer. `None` for an admin and for a viewer
+    /// with only the built-in role.
+    pub role_id: Option<i64>,
     pub is_active: bool,
     pub created_at: NaiveDateTime,
     pub updated_at: NaiveDateTime,
@@ -47,6 +50,7 @@ impl std::fmt::Debug for User {
                 &self.password_hash.as_ref().map(|_| "<redacted>"),
             )
             .field("role", &self.role)
+            .field("role_id", &self.role_id)
             .field("is_active", &self.is_active)
             .field("created_at", &self.created_at)
             .field("updated_at", &self.updated_at)
@@ -136,11 +140,14 @@ pub struct FolderPermission {
     pub folder_id: i64,
 }
 
-/// Everything granted to one user, as stored.
+/// What one user is granted, as `repos::permissions` reads it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UserPermissions {
     pub folders: Vec<FolderPermission>,
     pub databases: Vec<DatabasePermission>,
+    /// The folders of `folders` where the user builds, with everything under
+    /// them. Only a written role gives this.
+    pub build_folders: Vec<i64>,
 }
 
 /// How the cards of every dashboard are set apart: `Seamed` lets them touch
@@ -407,6 +414,7 @@ mod tests {
             oidc_sub: None,
             password_hash: Some("$argon2id$secret-hash".into()),
             role: Role::Admin,
+            role_id: None,
             is_active: true,
             created_at: at,
             updated_at: at,

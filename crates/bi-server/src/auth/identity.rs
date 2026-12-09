@@ -261,7 +261,7 @@ mod tests {
         let user = users::create(&state.pool, "a@x.com", "", Role::Viewer)
             .await
             .unwrap();
-        users::update(&state.pool, user.id, Role::Viewer, false)
+        users::update(&state.pool, user.id, Role::Viewer, false, None)
             .await
             .unwrap();
         let result = sign_in(&state.pool, &identity("s", "a@x.com"), &[]).await;
@@ -339,7 +339,7 @@ mod tests {
         sign_in(&state.pool, &identity("sub-1", "a@x.com"), &[])
             .await
             .unwrap();
-        users::update(&state.pool, user.id, Role::Viewer, false)
+        users::update(&state.pool, user.id, Role::Viewer, false, None)
             .await
             .unwrap();
         let result = sign_in(&state.pool, &identity("sub-1", "a@x.com"), &[]).await;

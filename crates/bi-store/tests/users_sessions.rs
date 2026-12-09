@@ -74,12 +74,12 @@ async fn update_role_and_active() {
     let user = users::create(&pool, "a@x.com", "", Role::Viewer)
         .await
         .unwrap();
-    let updated = users::update(&pool, user.id, Role::Admin, false)
+    let updated = users::update(&pool, user.id, Role::Admin, false, None)
         .await
         .unwrap();
     assert_eq!(updated.role, Role::Admin);
     assert!(!updated.is_active);
-    let missing = users::update(&pool, 999, Role::Admin, true).await;
+    let missing = users::update(&pool, 999, Role::Admin, true, None).await;
     assert!(matches!(missing, Err(StoreError::NotFound)));
 }
 
@@ -172,7 +172,7 @@ async fn session_of_disabled_user_is_not_returned() {
     sessions::create(&pool, "s1", user.id, in_future(HOUR))
         .await
         .unwrap();
-    users::update(&pool, user.id, Role::Viewer, false)
+    users::update(&pool, user.id, Role::Viewer, false, None)
         .await
         .unwrap();
     assert!(sessions::find_active(&pool, "s1").await.unwrap().is_none());

@@ -1,23 +1,37 @@
 use sqlx::SqlitePool;
 
-use crate::error::StoreError;
+use crate::error::{StoreError, invalid_reference};
 use crate::models::{Role, User};
 
-/// Creates a user. The email is stored lowercased; the column is also
-/// `COLLATE NOCASE`, so a different case of an existing email is a `Conflict`.
+/// Creates a user with no written role. The email is stored lowercased; the
+/// column is also `COLLATE NOCASE`, so a different case of an existing email
+/// is a `Conflict`.
 pub async fn create(
     pool: &SqlitePool,
     email: &str,
     name: &str,
     role: Role,
 ) -> Result<User, StoreError> {
-    let user = sqlx::query_as("INSERT INTO users (email, name, role) VALUES (?, ?, ?) RETURNING *")
+    create_with_role(pool, email, name, role, None).await
+}
+
+/// `create` with the written role a viewer may hold. An admin with one, or a
+/// role that does not exist, is `InvalidInput`.
+pub async fn create_with_role(
+    pool: &SqlitePool,
+    email: &str,
+    name: &str,
+    role: Role,
+    role_id: Option<i64>,
+) -> Result<User, StoreError> {
+    sqlx::query_as("INSERT INTO users (email, name, role, role_id) VALUES (?, ?, ?, ?) RETURNING *")
         .bind(email.to_lowercase())
         .bind(name)
         .bind(role)
+        .bind(role_id)
         .fetch_one(pool)
-        .await?;
-    Ok(user)
+        .await
+        .map_err(invalid_reference)
 }
 
 pub async fn get(pool: &SqlitePool, id: i64) -> Result<User, StoreError> {
@@ -81,21 +95,26 @@ pub async fn list(pool: &SqlitePool) -> Result<Vec<User>, StoreError> {
     Ok(users)
 }
 
+/// Replaces the role, the written role and whether the user is active, all in
+/// one statement. Refuses a written role as `create_with_role` does.
 pub async fn update(
     pool: &SqlitePool,
     id: i64,
     role: Role,
     is_active: bool,
+    role_id: Option<i64>,
 ) -> Result<User, StoreError> {
     sqlx::query_as(
-        "UPDATE users SET role = ?, is_active = ?, updated_at = datetime('now') \
+        "UPDATE users SET role = ?, is_active = ?, role_id = ?, updated_at = datetime('now') \
          WHERE id = ? RETURNING *",
     )
     .bind(role)
     .bind(is_active)
+    .bind(role_id)
     .bind(id)
     .fetch_optional(pool)
-    .await?
+    .await
+    .map_err(invalid_reference)?
     .ok_or(StoreError::NotFound)
 }
 

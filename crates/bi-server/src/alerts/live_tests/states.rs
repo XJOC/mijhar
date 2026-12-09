@@ -122,7 +122,7 @@ async fn recipients_are_judged_at_send_time() {
     alerts::leave(&w.state.pool, alert.id, left.id)
         .await
         .unwrap();
-    users::update(&w.state.pool, off.id, Role::Viewer, false)
+    users::update(&w.state.pool, off.id, Role::Viewer, false, None)
         .await
         .unwrap();
     bi_store::repos::permissions::revoke_folder(&w.state.pool, stripped.id, w.folder)

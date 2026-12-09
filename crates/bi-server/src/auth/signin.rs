@@ -237,7 +237,7 @@ mod tests {
         let (_dir, state) = test_support::state().await.unwrap();
         user_with_password(&state, "a@x.com", Role::Viewer).await;
         let off = user_with_password(&state, "off@x.com", Role::Viewer).await;
-        users::update(&state.pool, off, Role::Viewer, false)
+        users::update(&state.pool, off, Role::Viewer, false, None)
             .await
             .unwrap();
         users::create(&state.pool, "none@x.com", "", Role::Viewer)
