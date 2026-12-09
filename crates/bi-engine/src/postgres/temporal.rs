@@ -51,7 +51,13 @@ pub(super) fn temporal<'c>(
         }
         _ => return Err(unreadable()),
     }
-    Ok(Cell::Text(buf))
+    // "infinity" is no date, and a zone does not fit a date cell.
+    let finite = !buf.ends_with("infinity");
+    Ok(match kind {
+        Scalar::Date if finite => Cell::Date(buf),
+        Scalar::Timestamp if finite => Cell::DateTime(buf),
+        _ => Cell::Text(buf),
+    })
 }
 
 /// Days from 0001-01-01 (day 1) to 2000-01-01, which PostgreSQL counts from.
@@ -170,7 +176,7 @@ mod tests {
     fn text_of(kind: Scalar, bytes: &[u8], format: Format) -> String {
         let mut buf = String::new();
         match temporal(kind, bytes, format, &mut buf).unwrap() {
-            Cell::Text(t) => t.to_owned(),
+            Cell::Text(t) | Cell::Date(t) | Cell::DateTime(t) => t.to_owned(),
             other => format!("{other:?}"),
         }
     }

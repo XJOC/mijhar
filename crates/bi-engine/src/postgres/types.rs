@@ -359,7 +359,7 @@ fn array_element(
     let bytes = reader.take(length)?;
     let mut buf = String::new();
     let (text, quotable) = match cell(element, bytes, format, &mut buf)? {
-        Cell::Text(text) => (Cow::Borrowed(text), true),
+        Cell::Text(text) | Cell::Date(text) | Cell::DateTime(text) => (Cow::Borrowed(text), true),
         Cell::Decimal(text) => (Cow::Borrowed(text), false),
         Cell::Int(v) => (Cow::Owned(v.to_string()), false),
         Cell::UInt(v) => (Cow::Owned(v.to_string()), false),
@@ -450,7 +450,7 @@ mod tests {
     fn text_of(kind: Scalar, bytes: &[u8], format: Format) -> String {
         let mut buf = String::new();
         match cell(kind, bytes, format, &mut buf).unwrap() {
-            Cell::Text(t) | Cell::Decimal(t) => t.to_owned(),
+            Cell::Text(t) | Cell::Date(t) | Cell::DateTime(t) | Cell::Decimal(t) => t.to_owned(),
             other => format!("{other:?}"),
         }
     }

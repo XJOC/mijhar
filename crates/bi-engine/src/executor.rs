@@ -12,6 +12,7 @@ use crate::json::JsonWriter;
 use crate::limits::{Cell, Limits, Output, QueryLimiter};
 use crate::source::{ProjectSource, Sources};
 use crate::template::{self, Variable};
+use crate::xlsx::Sheet;
 
 /// The server stops a query at the project's timeout. Rust stops waiting this
 /// much later, for a server that did not.
@@ -70,7 +71,23 @@ pub async fn execute(
     query: &Query<'_>,
 ) -> Execution {
     let started = Instant::now();
-    let result = run(sources, limiter, project, query, None).await;
+    let sink = Sink::Buffer(query.format);
+    let result = run(sources, limiter, project, query, None, sink).await;
+    finish(project, started, result)
+}
+
+/// `execute` with the rows written into `sheet`, which keeps them; the
+/// `Output` of the `Execution` carries the row count and whether the sheet
+/// was cut, and no chunks. The query's `format` is not read.
+pub async fn execute_sheet(
+    sources: &Sources,
+    limiter: &QueryLimiter,
+    project: &ProjectSource,
+    query: &Query<'_>,
+    sheet: &mut Sheet,
+) -> Execution {
+    let started = Instant::now();
+    let result = run(sources, limiter, project, query, None, Sink::Sheet(sheet)).await;
     finish(project, started, result)
 }
 
@@ -85,7 +102,8 @@ pub async fn execute_by(
     by: &RowsBy<'_>,
 ) -> Execution {
     let started = Instant::now();
-    let result = run(sources, limiter, project, query, Some(by)).await;
+    let sink = Sink::Buffer(query.format);
+    let result = run(sources, limiter, project, query, Some(by), sink).await;
     finish(project, started, result)
 }
 
@@ -134,6 +152,7 @@ async fn run(
     project: &ProjectSource,
     query: &Query<'_>,
     by: Option<&RowsBy<'_>>,
+    sink: Sink<'_>,
 ) -> Result<Output, EngineError> {
     let mut rendered = template::render_for(query.sql, query.vars, project.kind)?;
     if let Some(by) = by {
@@ -143,13 +162,7 @@ async fn run(
     let _slot = limiter.acquire().await?;
     let pool = sources.pool(project)?;
     let fetched = pool
-        .read(
-            &rendered,
-            project.limits,
-            query.format,
-            None,
-            deadline(project),
-        )
+        .read(&rendered, project.limits, sink, None, deadline(project))
         .await?;
     Ok(fetched.output)
 }
@@ -184,30 +197,55 @@ pub(crate) struct Fetched {
     pub(crate) has_next: bool,
 }
 
-/// The output being written, in the format the caller asked for.
+/// Where a read puts its rows: into a buffer in one of the formats, or into
+/// a sheet the caller owns.
 #[derive(Debug)]
-pub(crate) enum Writer {
-    Json(JsonWriter),
-    Csv(CsvWriter),
+pub(crate) enum Sink<'a> {
+    Buffer(Format),
+    Sheet(&'a mut Sheet),
 }
 
-impl Writer {
-    pub(crate) fn new<'c>(
-        format: Format,
-        limits: Limits,
-        columns: impl IntoIterator<Item = &'c str>,
-    ) -> Result<Self, EngineError> {
-        Ok(match format {
-            Format::Json => Self::Json(JsonWriter::new(limits, columns)?),
-            Format::Csv => Self::Csv(CsvWriter::new(limits, columns)?),
-        })
+impl<'a> Sink<'a> {
+    /// How dates are spelled while reading: a sheet takes the CSV spelling,
+    /// with a space, which its date cells parse.
+    pub(crate) fn format(&self) -> Format {
+        match self {
+            Self::Buffer(format) => *format,
+            Self::Sheet(_) => Format::Csv,
+        }
     }
 
+    pub(crate) fn writer<'c>(
+        self,
+        limits: Limits,
+        columns: impl IntoIterator<Item = &'c str>,
+    ) -> Result<Writer<'a>, EngineError> {
+        Ok(match self {
+            Self::Buffer(Format::Json) => Writer::Json(JsonWriter::new(limits, columns)?),
+            Self::Buffer(Format::Csv) => Writer::Csv(CsvWriter::new(limits, columns)?),
+            Self::Sheet(sheet) => {
+                sheet.begin(limits, columns)?;
+                Writer::Sheet(sheet)
+            }
+        })
+    }
+}
+
+/// The output being written.
+#[derive(Debug)]
+pub(crate) enum Writer<'a> {
+    Json(JsonWriter),
+    Csv(CsvWriter),
+    Sheet(&'a mut Sheet),
+}
+
+impl Writer<'_> {
     /// Returns false when the output is cut: stop reading rows.
     pub(crate) fn begin_row(&mut self) -> bool {
         match self {
             Self::Json(w) => w.begin_row(),
             Self::Csv(w) => w.begin_row(),
+            Self::Sheet(w) => w.begin_row(),
         }
     }
 
@@ -215,6 +253,7 @@ impl Writer {
         match self {
             Self::Json(w) => w.cell(cell),
             Self::Csv(w) => w.cell(cell),
+            Self::Sheet(w) => w.cell(cell),
         }
     }
 
@@ -223,6 +262,7 @@ impl Writer {
         match self {
             Self::Json(w) => w.end_row(),
             Self::Csv(w) => w.end_row(),
+            Self::Sheet(w) => w.end_row(),
         }
     }
 
@@ -230,6 +270,7 @@ impl Writer {
         match self {
             Self::Json(w) => w.finish(),
             Self::Csv(w) => w.finish(),
+            Self::Sheet(w) => w.finish(),
         }
     }
 }

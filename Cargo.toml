@@ -30,6 +30,9 @@ openidconnect = { version = "4.1", default-features = false, features = ["reqwes
 # No default features: `mime-guess` would bring a crate outside the approved
 # list, so the server maps the few extensions it ships itself.
 rust-embed = { version = "8", default-features = false }
+# The Excel export. No default features, and `constant_memory` alone: each row
+# goes to a temporary file, so a workbook never sits whole in memory.
+rust_xlsxwriter = { version = "0.105", default-features = false, features = ["constant_memory"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # 0.10 is already in the tree through `openidconnect`; no second copy.

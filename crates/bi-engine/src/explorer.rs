@@ -7,7 +7,7 @@ use std::time::Instant;
 
 use crate::EngineError;
 use crate::dialect::{marker, quote};
-use crate::executor::{self, Execution, Fetched, Format};
+use crate::executor::{self, Execution, Fetched, Format, Sink};
 use crate::limits::QueryLimiter;
 use crate::source::{ProjectSource, SourceKind, Sources};
 use crate::template::{BindValue, Rendered};
@@ -145,8 +145,14 @@ async fn run(
     let deadline = executor::deadline(project);
     let rendered = build(&*sources.catalog(project, deadline).await?)?;
     let pool = sources.pool(project)?;
-    pool.read(&rendered, project.limits, format, page_rows, deadline)
-        .await
+    pool.read(
+        &rendered,
+        project.limits,
+        Sink::Buffer(format),
+        page_rows,
+        deadline,
+    )
+    .await
 }
 
 /// Largest page the explorer serves.

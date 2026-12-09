@@ -14,5 +14,6 @@ mod mysql;
 mod postgres;
 pub mod source;
 pub mod template;
+pub mod xlsx;
 
 pub use error::EngineError;

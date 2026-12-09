@@ -79,11 +79,11 @@ pub(crate) fn with_cell<R>(
         Kind::Double => Cell::Float(decode(value)?),
         // `decode` is not used for the first try: it logs every failure.
         Kind::Date => match <NaiveDate as Decode<MySql>>::decode(value.clone()) {
-            Ok(d) => Cell::Text(scratch.date(d)?),
+            Ok(d) => Cell::Date(scratch.date(d)?),
             Err(_) => invalid_date(decode(value)?, false, &mut scratch)?,
         },
         Kind::DateTime => match <NaiveDateTime as Decode<MySql>>::decode(value.clone()) {
-            Ok(dt) => Cell::Text(scratch.datetime(dt, format)?),
+            Ok(dt) => Cell::DateTime(scratch.datetime(dt, format)?),
             Err(_) => invalid_date(decode(value)?, true, &mut scratch)?,
         },
         Kind::Time => Cell::Text(scratch.time(&decode(value)?)?),

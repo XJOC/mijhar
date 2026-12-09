@@ -15,6 +15,7 @@ cargo moka
 cargo openidconnect
 cargo reqwest
 cargo rust-embed
+cargo rust_xlsxwriter
 cargo serde
 cargo serde_json
 cargo sha2

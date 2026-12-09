@@ -14,7 +14,7 @@ use sqlx::postgres::PgPool;
 use tokio::time::Instant;
 
 use crate::EngineError;
-use crate::executor::{Fetched, Format};
+use crate::executor::{Fetched, Sink};
 use crate::explorer::Catalog;
 use crate::limits::Limits;
 use crate::template::Rendered;
@@ -95,23 +95,23 @@ pub(crate) enum Pool {
 }
 
 impl Pool {
-    /// Runs the rendered query and writes its rows in `format`. Stops at
+    /// Runs the rendered query and writes its rows into `sink`. Stops at
     /// `deadline` even if the server has not stopped the query. `page_rows`
     /// is set for an explorer page, whose query asks for one extra row.
     pub(crate) async fn read(
         &self,
         rendered: &Rendered,
         limits: Limits,
-        format: Format,
+        sink: Sink<'_>,
         page_rows: Option<u64>,
         deadline: Instant,
     ) -> Result<Fetched, EngineError> {
         match self {
             Self::MySql(pool) => {
-                mysql::read::read(pool, rendered, limits, format, page_rows, deadline).await
+                mysql::read::read(pool, rendered, limits, sink, page_rows, deadline).await
             }
             Self::Postgres(pool) => {
-                postgres::read::read(pool, rendered, limits, format, page_rows, deadline).await
+                postgres::read::read(pool, rendered, limits, sink, page_rows, deadline).await
             }
         }
     }
