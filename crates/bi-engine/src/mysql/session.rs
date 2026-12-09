@@ -7,7 +7,7 @@ use std::time::Duration;
 use sqlx::mysql::{
     MySqlConnectOptions, MySqlConnection, MySqlDatabaseError, MySqlPool, MySqlPoolOptions,
 };
-use sqlx::{Executor, Row};
+use sqlx::{ConnectOptions, Executor, Row};
 
 use crate::EngineError;
 
@@ -52,6 +52,10 @@ fn tuned(options: MySqlConnectOptions) -> MySqlConnectOptions {
         .pipes_as_concat(false)
         .timezone(None)
         .statement_cache_capacity(STATEMENT_CACHE)
+        // The SQL here is the administrator's query text. sqlx would write it
+        // to the log at DEBUG, and at WARN when a statement runs over a
+        // second; the server logs the result of each run without the SQL.
+        .disable_statement_logging()
 }
 
 /// A pool that connects on first use. Every new connection runs `prepare`

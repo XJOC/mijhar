@@ -6,6 +6,7 @@ use std::str::FromStr;
 use std::sync::Arc;
 use std::time::Duration;
 
+use sqlx::ConnectOptions;
 use sqlx::postgres::{PgConnectOptions, PgConnection, PgDatabaseError, PgPool, PgPoolOptions};
 
 use crate::EngineError;
@@ -22,7 +23,12 @@ const QUERY_CANCELED: &str = "57014";
 /// URL, which holds the password.
 pub(crate) fn connect_options(url: &str) -> Result<PgConnectOptions, EngineError> {
     let options = PgConnectOptions::from_str(url).map_err(|_| EngineError::SourceNotConfigured)?;
-    Ok(options.statement_cache_capacity(STATEMENT_CACHE))
+    // The SQL here is the administrator's query text. sqlx would write it to
+    // the log at DEBUG, and at WARN when a statement runs over a second; the
+    // server logs the result of each run without the SQL.
+    Ok(options
+        .statement_cache_capacity(STATEMENT_CACHE)
+        .disable_statement_logging())
 }
 
 /// A pool that connects on first use. Every new connection runs `prepare`
