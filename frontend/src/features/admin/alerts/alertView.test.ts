@@ -17,6 +17,10 @@ test('the distance is said in words and says whether the condition holds', () =>
   expect(distanceWords({ ...ALERT, last_value: '50' })).toEqual({ text: 'عند الحد تماماً', holds: false });
 });
 
+test('a long distance carries its thousands separators', () => {
+  expect(distanceWords({ op: 'lt', limit: '900000', last_value: '275650.00' })?.text).toBe('تحت الحد بـ 624,350');
+});
+
 test('there is no distance for rows, for a missing number, or for text', () => {
   expect(distanceWords({ ...ALERT, op: 'rows', limit: null })).toBeNull();
   expect(distanceWords({ ...ALERT, last_value: null })).toBeNull();

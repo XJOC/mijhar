@@ -28,7 +28,7 @@ export function distanceWords(alert: Pick<Alert, 'op' | 'limit' | 'last_value'>)
   }
   const holds = conditionHolds(value, limit, alert.op);
   const key = alert.op === 'gt' ? (holds ? 'alert.over_by' : 'alert.short_by') : holds ? 'alert.under_by' : 'alert.above_by';
-  return { text: fill(t(key), { gap }), holds };
+  return { text: fill(t(key), { gap: shownNumber(gap) }), holds };
 }
 
 /** The alert's one sentence. Until the card is known the alert's own name stands in for the card's title. */

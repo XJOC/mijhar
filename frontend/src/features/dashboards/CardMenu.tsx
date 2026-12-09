@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router';
 
 import { Icon } from '../../components/icons';
@@ -7,7 +7,7 @@ import { StateMark } from '../mail/StateMark';
 import { AlertRows } from './AlertRows';
 import { bellState } from './alertLinks';
 import type { ActionTool, AlertTool, CardTool, DownloadTool, FormatChoice } from './cardTools';
-import { useMenuFollowsButton } from './menuPlacement';
+import { placeMenu, useMenuFollowsButton } from './menuPlacement';
 
 // One 44px row per tool; links take the menu's ink rather than the link colour.
 const ROW =
@@ -34,6 +34,15 @@ function FormatRows({ tool, disabled, onChoose }: { tool: DownloadTool; disabled
  */
 function AlertSection({ tool }: { tool: AlertTool }) {
   const [open, setOpen] = useState(false);
+  const section = useRef<HTMLDivElement>(null);
+  // The alerts widen the menu, which was placed at its narrow width: place it again so it stays on screen.
+  useEffect(() => {
+    const panel = section.current?.closest<HTMLElement>('[popover]');
+    const trigger = panel === null || panel === undefined ? null : document.querySelector<HTMLElement>(`[popovertarget="${panel.id}"]`);
+    if (open && panel && trigger) {
+      placeMenu(trigger, panel);
+    }
+  }, [open]);
   if (tool.summary.count === 0) {
     return (
       <Link to={tool.newTo} data-card-tool={tool.id} className={ROW}>
@@ -44,14 +53,18 @@ function AlertSection({ tool }: { tool: AlertTool }) {
   }
   const state = bellState(tool.summary);
   return (
-    <>
+    <div ref={section}>
       <button type="button" data-card-tool={tool.id} aria-expanded={open} onClick={() => setOpen(!open)} className={ROW}>
         <Icon name={tool.icon} size={15} />
         <span>{tool.label}</span>
         {state !== null && <StateMark state={state} size={10} className="ms-auto" />}
       </button>
-      {open && <AlertRows tool={tool} />}
-    </>
+      {open && (
+        <div className="w-[min(20rem,calc(100vw-1.5rem))]">
+          <AlertRows tool={tool} />
+        </div>
+      )}
+    </div>
   );
 }
 
