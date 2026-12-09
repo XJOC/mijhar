@@ -5,6 +5,8 @@ use std::path::PathBuf;
 use openidconnect::url::Url;
 use openidconnect::{ClientId, ClientSecret, IssuerUrl};
 
+use crate::dates::UtcOffset;
+use crate::mail::config::{FROM_VAR, MailConfig, SMTP_PASSWORD_VAR, SMTP_URL_VAR, SMTP_USER_VAR};
 use crate::secret::SecretKey;
 
 const BIND_ADDR_VAR: &str = "BIND_ADDR";
@@ -16,6 +18,7 @@ const OIDC_CLIENT_SECRET_VAR: &str = "OIDC_CLIENT_SECRET";
 const ALLOWED_DOMAINS_VAR: &str = "ALLOWED_EMAIL_DOMAINS";
 const MAX_QUERIES_VAR: &str = "MAX_CONCURRENT_QUERIES";
 const SECRET_KEY_VAR: &str = "SECRET_KEY";
+const UTC_OFFSET_VAR: &str = "REPORTS_UTC_OFFSET";
 
 /// Loopback by default: the server is meant to sit behind a reverse proxy.
 const DEFAULT_BIND_ADDR: &str = "127.0.0.1:8080";
@@ -55,6 +58,11 @@ pub struct Config {
     /// Protects project database passwords. `None` is allowed: projects that
     /// connect through `env_url_key` need no key.
     pub secret_key: Option<SecretKey>,
+    /// `None` leaves alerts and reports unable to send, and the routes that
+    /// would send answer `mail_not_configured`.
+    pub mail: Option<MailConfig>,
+    /// The zone the hours of alerts and reports are read in.
+    pub utc_offset: UtcOffset,
 }
 
 /// `ClientSecret` redacts itself in `Debug`, so the config can be logged.
@@ -102,6 +110,17 @@ impl Config {
                     .ok_or_else(|| invalid(SECRET_KEY_VAR, "expected 64 hexadecimal characters"))
             })
             .transpose()?;
+        let mail = MailConfig::parse(
+            var(SMTP_URL_VAR)?.as_deref(),
+            var(SMTP_USER_VAR)?,
+            var(SMTP_PASSWORD_VAR)?,
+            var(FROM_VAR)?.as_deref(),
+        )?;
+        let utc_offset = match var(UTC_OFFSET_VAR)? {
+            None => UtcOffset::UTC,
+            Some(raw) => UtcOffset::parse(&raw)
+                .ok_or_else(|| invalid(UTC_OFFSET_VAR, "expected an offset such as +03:00"))?,
+        };
         Ok(Self {
             bind_addr,
             database_path,
@@ -110,6 +129,8 @@ impl Config {
             allowed_email_domains,
             max_concurrent_queries,
             secret_key,
+            mail,
+            utc_offset,
         })
     }
 
@@ -129,7 +150,7 @@ fn env_var(name: &'static str) -> Result<Option<String>, ConfigError> {
     }
 }
 
-fn invalid(name: &'static str, reason: &'static str) -> ConfigError {
+pub(crate) fn invalid(name: &'static str, reason: &'static str) -> ConfigError {
     ConfigError::Invalid { name, reason }
 }
 
@@ -230,6 +251,35 @@ mod tests {
             assert!(err.to_string().contains(SECRET_KEY_VAR));
             assert!(!err.to_string().contains(raw), "{raw}");
         }
+    }
+
+    #[test]
+    fn mail_is_off_without_a_url_and_the_offset_defaults_to_utc() {
+        let config = config_from(&[]).unwrap();
+        assert!(config.mail.is_none());
+        assert_eq!(config.utc_offset.label(), "+00:00");
+    }
+
+    #[test]
+    fn the_mail_variables_make_one_group() {
+        let config = config_from(&[
+            (SMTP_URL_VAR, "smtps://mail.example.com"),
+            (SMTP_USER_VAR, "reports"),
+            (SMTP_PASSWORD_VAR, "pa55-marker"),
+            (FROM_VAR, "reports@example.com"),
+            (UTC_OFFSET_VAR, "+03:00"),
+        ])
+        .unwrap();
+        assert_eq!(config.utc_offset.label(), "+03:00");
+        let mail = config.mail.as_ref().unwrap();
+        assert_eq!(mail.host, "mail.example.com");
+        assert!(!format!("{config:?}").contains("pa55-marker"));
+
+        // The sender is required once there is a URL.
+        let err = config_from(&[(SMTP_URL_VAR, "smtps://mail.example.com")]).unwrap_err();
+        assert!(err.to_string().contains(FROM_VAR), "{err}");
+        let err = config_from(&[(UTC_OFFSET_VAR, "3")]).unwrap_err();
+        assert!(matches!(err, ConfigError::Invalid { name, .. } if name == UTC_OFFSET_VAR));
     }
 
     #[test]

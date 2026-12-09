@@ -1,5 +1,7 @@
 //! Helpers shared by the unit tests of several modules.
 
+pub mod smtp;
+
 use std::error::Error;
 use std::time::Duration;
 
@@ -29,6 +31,8 @@ pub fn config(dir: &TempDir) -> TestResult<Config> {
         allowed_email_domains: Vec::new(),
         max_concurrent_queries: 4,
         secret_key: None,
+        mail: None,
+        utc_offset: crate::dates::UtcOffset::UTC,
     })
 }
 

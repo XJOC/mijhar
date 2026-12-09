@@ -4,9 +4,11 @@ mod backup;
 mod cleanup;
 mod cli;
 mod config;
+mod dates;
 mod error;
 #[cfg(test)]
 mod log_capture;
+mod mail;
 mod query;
 mod rbac;
 mod routes;

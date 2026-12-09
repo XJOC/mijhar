@@ -71,6 +71,21 @@ pub enum AppError {
         /// Seconds until the window ends, sent as `Retry-After`.
         retry_after: u64,
     },
+    /// The server has no `SMTP_URL`, so nothing can be sent.
+    #[error("mail is not configured")]
+    MailNotConfigured,
+    /// The mail server cannot be reached, or took too long.
+    #[error("the mail server is unavailable")]
+    SmtpUnavailable,
+    /// The mail server did not accept the login.
+    #[error("the mail server refused the login")]
+    SmtpAuthFailed,
+    /// The mail server refused the address a message was for.
+    #[error("the mail server refused the recipient")]
+    SmtpRecipientRejected,
+    /// A recipient who is inactive or may not run the card.
+    #[error("recipient may not see the card")]
+    RecipientForbidden,
     #[error(transparent)]
     Store(#[from] StoreError),
     #[error(transparent)]
@@ -114,6 +129,11 @@ impl AppError {
             Self::PublicLinkNotFound => (StatusCode::NOT_FOUND, "public_link_not_found"),
             Self::PublicLinkLimit => (StatusCode::CONFLICT, "public_link_limit"),
             Self::RateLimited { .. } => (StatusCode::TOO_MANY_REQUESTS, "rate_limited"),
+            Self::MailNotConfigured => (StatusCode::CONFLICT, "mail_not_configured"),
+            Self::SmtpUnavailable => (StatusCode::SERVICE_UNAVAILABLE, "smtp_unavailable"),
+            Self::SmtpAuthFailed => (StatusCode::BAD_GATEWAY, "smtp_auth_failed"),
+            Self::SmtpRecipientRejected => (StatusCode::BAD_GATEWAY, "smtp_recipient_rejected"),
+            Self::RecipientForbidden => (StatusCode::UNPROCESSABLE_ENTITY, "recipient_forbidden"),
             Self::Engine(err) => (engine_status(err), err.code()),
             Self::Store(err) => {
                 let status = match err {
@@ -293,6 +313,31 @@ mod tests {
                 AppError::ProjectPermissionRequired,
                 StatusCode::CONFLICT,
                 "project_permission_required",
+            ),
+            (
+                AppError::MailNotConfigured,
+                StatusCode::CONFLICT,
+                "mail_not_configured",
+            ),
+            (
+                AppError::SmtpUnavailable,
+                StatusCode::SERVICE_UNAVAILABLE,
+                "smtp_unavailable",
+            ),
+            (
+                AppError::SmtpAuthFailed,
+                StatusCode::BAD_GATEWAY,
+                "smtp_auth_failed",
+            ),
+            (
+                AppError::SmtpRecipientRejected,
+                StatusCode::BAD_GATEWAY,
+                "smtp_recipient_rejected",
+            ),
+            (
+                AppError::RecipientForbidden,
+                StatusCode::UNPROCESSABLE_ENTITY,
+                "recipient_forbidden",
             ),
         ];
         for (err, status, code) in cases {
