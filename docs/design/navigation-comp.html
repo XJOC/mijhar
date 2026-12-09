@@ -1,0 +1,1048 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مجهر: التنقل والرئيسية والإعدادات</title>
+<meta name="description" content="الصفحة المرجعية لتنقل مجهر: الشريط العلوي، والقائمة الجانبية، والرئيسية، وصفحة اللوحات، ومدخل البيانات، والإعدادات. بيانات تجريبية.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alyamama:wght@400;500;600&family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root, [data-theme="dark"] {
+  --bg: #101216; --panel: #16191e; --panel-2: #1c2026; --seam: #262a31; --seam-strong: #343943;
+  --ink: #e8eaed; --ink-2: #b9bfc8; --muted: #8d949e;
+  --accent: #4cb5d5; --accent-text: #6cc6e2; --on-accent: #08161b;
+  --up: #6cc48a; --down: #f08a7c; --warn: #e3b341; --prev: #6b727d; --grid: #21252c; --skel: #22262d;
+  color-scheme: dark;
+}
+[data-theme="light"] {
+  --bg: #f3f4f6; --panel: #ffffff; --panel-2: #f6f7f9; --seam: #e2e5e9; --seam-strong: #cfd4da;
+  --ink: #15181d; --ink-2: #3a414b; --muted: #5f6672;
+  --accent: #0e7799; --accent-text: #0b6f8f; --on-accent: #ffffff;
+  --up: #1c7a45; --down: #c0392b; --warn: #946200; --prev: #878e98; --grid: #eceef1; --skel: #eceef1;
+  color-scheme: light;
+}
+:root { --fs: 1.1; --font-ui: "Alyamama", "IBM Plex Sans Arabic", system-ui, sans-serif; --font-mono: "JetBrains Mono", ui-monospace, monospace; --soft: color-mix(in oklab, var(--accent) 15%, transparent); --ease: cubic-bezier(.22,1,.36,1); --r: 4px; --r-m: 6px; --rail: 72px; --col: 240px; }
+* { box-sizing: border-box; }
+html { scrollbar-color: var(--seam-strong) transparent; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 calc(15px * var(--fs))/1.6 var(--font-ui); font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; caret-color: var(--accent); }
+::selection { background: color-mix(in oklab, var(--accent) 35%, transparent); color: var(--ink); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button, input, select { font: inherit; color: inherit; }
+button { background: none; border: 0; cursor: pointer; padding: 0; }
+a { color: inherit; text-decoration: none; }
+h1, h2, h3, p { margin: 0; }
+ul { list-style: none; margin: 0; padding: 0; }
+.num, .mono { font-family: var(--font-mono); font-feature-settings: "tnum" 1; }
+.lat { font-family: "IBM Plex Sans Arabic", system-ui, sans-serif; }
+.ltr { direction: ltr; unicode-bidi: isolate; }
+.ic { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+kbd { font: 500 12px/1.4 var(--font-mono); padding: 0 6px; border: 1px solid var(--seam-strong); border-radius: var(--r); color: var(--muted); direction: ltr; unicode-bidi: isolate; }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 32px; padding-inline: 11px; border: 1px solid var(--seam-strong); border-radius: var(--r); font-size: calc(14px * var(--fs)); font-weight: 500; white-space: nowrap; transition: background-color .15s var(--ease), border-color .15s var(--ease); }
+.btn:hover:not(:disabled), .btn[aria-expanded="true"] { background: var(--panel-2); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.btn.primary:hover:not(:disabled) { background: color-mix(in oklab, var(--accent) 86%, var(--ink)); }
+.btn.danger { border-color: var(--down); color: var(--down); }
+.btn.danger:hover { background: color-mix(in oklab, var(--down) 12%, transparent); }
+.btn:disabled { color: var(--muted); background: none; border-color: var(--seam); cursor: default; }
+.ib { display: grid; place-items: center; width: 32px; height: 32px; border-radius: var(--r); color: var(--ink-2); transition: background-color .15s var(--ease); }
+.ib:hover, .ib[aria-expanded="true"] { background: var(--panel-2); color: var(--ink); }
+.ib.sm { width: 26px; height: 26px; }
+.pill { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding-inline: 5px; border-radius: 10px; background: var(--panel-2); font: 500 12px var(--font-mono); color: var(--ink-2); }
+.tag { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding-inline: 8px; border: 1px solid var(--seam-strong); border-radius: var(--r); font-size: calc(12px * var(--fs)); color: var(--muted); white-space: nowrap; }
+button.tag { color: var(--ink-2); } button.tag:hover { background: var(--panel-2); }
+.tag .ic { width: 12px; height: 12px; }
+
+/* ---------- shell ---------- */
+.app { display: grid; grid-template-columns: var(--rail) var(--col) minmax(0, 1fr); grid-template-rows: 48px minmax(0, 1fr); height: 100vh; }
+.app.nocol { grid-template-columns: var(--rail) 0 minmax(0, 1fr); }
+.app.nocol .col { visibility: hidden; border: 0; }
+.top { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; padding-inline: 14px 16px; border-bottom: 1px solid var(--seam); background: var(--bg); position: relative; z-index: 20; }
+.brand { display: flex; align-items: center; gap: 8px; padding-inline-end: 8px; font-weight: 600; font-size: calc(16px * var(--fs)); }
+.trigger { display: flex; align-items: center; gap: 10px; width: min(420px, 40vw); height: 32px; margin-inline: auto; padding-inline: 10px 6px; border: 1px solid var(--seam); border-radius: var(--r); background: var(--panel); color: var(--muted); font-size: calc(14px * var(--fs)); text-align: start; transition: border-color .15s var(--ease); }
+.trigger:hover { border-color: var(--seam-strong); }
+.trigger span { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.top-end { display: flex; align-items: center; gap: 8px; }
+.avatar { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--panel-2); border: 1px solid var(--seam); font-size: calc(13px * var(--fs)); font-weight: 600; }
+.avatar:hover, .avatar[aria-expanded="true"] { border-color: var(--seam-strong); }
+.menu-btn, .new-ib { display: none; }
+[data-role^="viewer"] .admin-only { display: none !important; }
+.anchor { position: relative; }
+
+/* rail: the four sections */
+.rail { grid-row: 2; display: flex; flex-direction: column; align-items: center; gap: 4px; padding-block: 10px 12px; border-inline-end: 1px solid var(--seam); background: var(--bg); overflow: auto; }
+.rail a { display: flex; flex-direction: column; align-items: center; gap: 3px; width: 60px; padding-block: 8px 6px; border-radius: var(--r-m); font-size: calc(12px * var(--fs)); line-height: 1.3; color: var(--ink-2); transition: background-color .15s var(--ease), color .15s var(--ease); }
+.rail a .ic { width: 20px; height: 20px; }
+.rail a:hover { background: var(--panel-2); color: var(--ink); }
+.rail a[aria-current="page"] { background: var(--panel-2); color: var(--ink); font-weight: 500; }
+.rail a[aria-current="page"] .ic { color: var(--accent-text); }
+.rail .foot { margin-top: auto; }
+.rail .dotted { position: relative; }
+.rail .dotted::after { content: ""; position: absolute; top: 7px; inset-inline-end: 14px; width: 7px; height: 7px; border-radius: 50%; background: var(--down); box-shadow: 0 0 0 2px var(--bg); }
+
+/* context column */
+.col { grid-row: 2; display: flex; flex-direction: column; min-height: 0; border-inline-end: 1px solid var(--seam); background: var(--bg); font-size: calc(14px * var(--fs)); }
+.col-head { display: flex; align-items: center; gap: 6px; height: 44px; flex: none; padding-inline: 16px 8px; font-weight: 600; }
+.col-head .ib { margin-inline-start: auto; }
+.col-body { flex: 1; overflow: auto; padding: 0 10px 12px; overscroll-behavior: contain; }
+.col-foot { flex: none; padding: 10px 16px 12px; font-size: calc(13px * var(--fs)); color: var(--muted); }
+.grp { margin-top: 12px; }
+.grp:first-child { margin-top: 2px; }
+.grp-h { display: flex; align-items: center; justify-content: space-between; padding-inline: 10px 6px; margin-bottom: 2px; font-size: calc(13px * var(--fs)); color: var(--muted); }
+.grp-h a { font-size: calc(12px * var(--fs)); color: var(--accent-text); }
+.it { display: flex; align-items: center; gap: 8px; min-height: 32px; padding-inline: 10px 8px; border-radius: var(--r); color: var(--ink-2); min-width: 0; }
+.it > .nm { min-width: 0; flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+a.it:hover, .it-row:hover > a.it { background: var(--panel-2); color: var(--ink); }
+.it .count { margin-inline-start: auto; font: 12px var(--font-mono); color: var(--muted); }
+.it[aria-current="page"] { background: var(--soft); color: var(--ink); font-weight: 500; }
+.it.sel { background: var(--panel-2); color: var(--ink); font-weight: 500; }
+.it.sel .ic { color: var(--accent-text); }
+.it .ic { color: var(--muted); }
+.it .star { color: var(--accent-text); fill: currentColor; }
+.mark { display: grid; place-items: center; width: 22px; height: 22px; flex: none; border-radius: var(--r); background: var(--soft); color: var(--accent-text); font-size: calc(12px * var(--fs)); font-weight: 600; }
+.mark.lg { width: 32px; height: 32px; font-size: calc(15px * var(--fs)); }
+.filter-in { display: flex; align-items: center; gap: 8px; height: 32px; margin: 0 0 8px; padding-inline: 10px; border: 1px solid var(--seam); border-radius: var(--r); background: var(--panel); color: var(--muted); }
+.filter-in input { flex: 1; min-width: 0; border: 0; background: none; outline: none; font-size: calc(14px * var(--fs)); color: var(--ink); }
+.filter-in:focus-within { border-color: var(--accent); }
+.col-note { padding: 8px 10px; font-size: calc(13px * var(--fs)); color: var(--muted); text-wrap: pretty; }
+
+/* the tree and its location trace */
+.tree .it-row { display: flex; align-items: center; border-radius: var(--r); }
+.tree .tw { display: grid; place-items: center; width: 22px; height: 32px; flex: none; color: var(--muted); border-radius: var(--r); }
+.tree .tw:hover { color: var(--ink); }
+.tree .tw .ic { width: 14px; height: 14px; transition: transform .15s var(--ease); }
+.tree .tw[aria-expanded="true"] .ic { transform: rotate(-90deg); }
+.tree .it-row > a.it { flex: 1; padding-inline-start: 4px; }
+.tree .kids { position: relative; margin-inline-start: 21px; }
+.tree .kids > li { position: relative; padding-inline-start: 14px; }
+.tree .kids > li::before { content: ""; position: absolute; inset-block: 0; inset-inline-start: 0; width: 1px; background: var(--seam-strong); }
+.tree .kids > li:last-child::before { inset-block-end: auto; height: 16px; }
+.tree .kids > li::after { content: ""; position: absolute; top: 16px; inset-inline-start: 0; width: 10px; height: 1px; background: var(--seam-strong); }
+.tree .kids > li.pre::before { background: var(--accent-text); }
+.tree .kids > li.on::before { background: linear-gradient(to bottom, var(--accent-text) 0 16px, var(--seam-strong) 16px); }
+.tree .kids > li.on:last-child::before { background: var(--accent-text); }
+.tree .kids > li.on::after { background: var(--accent-text); }
+.tree .kids .it-row > a.it { padding-inline-start: 6px; }
+.tree .proj-row > a.it { font-weight: 500; color: var(--ink); }
+.tree .on-path > .it-row > a.it { color: var(--ink); }
+
+/* ---------- main ---------- */
+.main { grid-row: 2; grid-column: 3; overflow: auto; padding: 18px 24px 24px; min-width: 0; }
+.crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: calc(13px * var(--fs)); color: var(--muted); }
+.crumbs a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.crumbs .sep { opacity: .7; }
+.title-row { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 20px; margin-top: 8px; }
+.h1-row { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; min-width: 0; }
+h1 { font-size: calc(22px * var(--fs)); font-weight: 600; line-height: 1.35; text-wrap: balance; }
+.lede { margin-top: 2px; font-size: calc(14px * var(--fs)); color: var(--muted); text-wrap: pretty; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.fav { color: var(--muted); }
+.fav[aria-pressed="true"] { color: var(--accent-text); }
+.fav[aria-pressed="true"] .ic { fill: currentColor; }
+.status-line { min-height: 20px; margin-top: 6px; font-size: calc(13px * var(--fs)); color: var(--up); }
+.page-foot { display: flex; justify-content: space-between; gap: 12px; margin-top: 18px; font-size: calc(13px * var(--fs)); color: var(--muted); }
+.sec-h { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 26px 0 10px; }
+.sec-h h2 { font-size: calc(16px * var(--fs)); font-weight: 600; }
+.sec-h a, .link { color: var(--accent-text); font-size: calc(13px * var(--fs)); }
+.sec-h a:hover, .link:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+/* sheets: seamed list panels */
+.sheet { border: 1px solid var(--seam); border-radius: var(--r-m); background: var(--panel); overflow: hidden; }
+.lrow { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 14px; border-top: 1px solid var(--grid); font-size: calc(14px * var(--fs)); transition: background-color .15s var(--ease); }
+.lrow:first-child { border-top: 0; }
+a.lrow:hover, .lrow.hov:hover { background: var(--panel-2); }
+.lrow > .ic { color: var(--muted); }
+.lrow .who { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.lrow .who b { font-weight: 500; color: var(--ink); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.lrow .who b.mono { font-size: 13px; }
+.lrow .who small { font-size: calc(13px * var(--fs)); color: var(--muted); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.lrow .when { flex: none; font-size: calc(13px * var(--fs)); color: var(--muted); white-space: nowrap; }
+.lrow .kind { flex: none; font-size: calc(12px * var(--fs)); color: var(--muted); }
+
+/* home */
+.home-grid { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 0 24px; }
+.proj-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; background: var(--seam); border: 1px solid var(--seam); border-radius: var(--r-m); overflow: hidden; }
+.pcell { display: flex; align-items: center; gap: 12px; min-height: 68px; padding: 12px 14px; background: var(--panel); transition: background-color .15s var(--ease); }
+a.pcell:hover { background: var(--panel-2); }
+.pcell > span:not(.mark) { display: flex; flex-direction: column; min-width: 0; }
+.pcell b { font-weight: 500; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pcell small { font-size: calc(13px * var(--fs)); color: var(--muted); }
+.pcell.blank { background: var(--panel); }
+.empty { padding: 22px 18px; font-size: calc(14px * var(--fs)); color: var(--ink-2); text-wrap: pretty; }
+.empty p + p { margin-top: 4px; font-size: calc(13px * var(--fs)); color: var(--muted); }
+.empty .btn { margin-top: 12px; }
+.empty .ic.inl { display: inline-block; vertical-align: -3px; color: var(--accent-text); }
+.sk { height: 12px; border-radius: var(--r); background: var(--skel); animation: pulse 1.4s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: .55; } }
+.sk-row { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 14px; border-top: 1px solid var(--grid); }
+.sk-row:first-child { border-top: 0; }
+.err { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 22px 18px; }
+.err b { display: flex; align-items: center; gap: 8px; font-weight: 500; }
+.err b .ic { color: var(--down); }
+.err small { font-size: calc(13px * var(--fs)); color: var(--muted); }
+.err .btn { margin-top: 10px; }
+
+/* browse tables */
+.tbl { width: 100%; border-collapse: collapse; font-size: calc(14px * var(--fs)); }
+.tbl th { padding: 9px 14px; text-align: start; font-weight: 500; font-size: calc(13px * var(--fs)); color: var(--muted); border-bottom: 1px solid var(--seam); white-space: nowrap; }
+.tbl td { padding: 8px 14px; border-bottom: 1px solid var(--grid); vertical-align: middle; }
+.tbl tr:last-child td { border-bottom: 0; }
+.tbl tbody tr { transition: background-color .15s var(--ease); }
+.tbl tbody tr.r:hover { background: var(--panel-2); }
+.tbl .nmcell { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.tbl .nmcell > .ic { color: var(--muted); }
+.tbl .nmcell a { font-weight: 500; }
+.tbl .nmcell a:hover { color: var(--accent-text); }
+.tbl .nmcell small { display: block; font-size: calc(13px * var(--fs)); color: var(--muted); }
+.tbl .n { font-size: calc(13px * var(--fs)); color: var(--ink-2); white-space: nowrap; }
+.tbl .n .num { font-size: 13px; }
+.tbl .m { font-size: calc(13px * var(--fs)); color: var(--muted); white-space: nowrap; }
+.tbl .act { width: 1%; white-space: nowrap; text-align: end; }
+.tbl .w-star { width: 44px; padding-inline-end: 0; }
+.tbl tr.confirm td { background: var(--panel-2); border-bottom: 1px solid var(--seam); }
+.confirm-in { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.confirm-in p { flex: 1 1 300px; font-size: calc(14px * var(--fs)); color: var(--ink); }
+.confirm-in p small { display: block; font-size: calc(13px * var(--fs)); color: var(--muted); }
+.inline-new { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.field { height: 32px; padding-inline: 10px; border: 1px solid var(--seam-strong); border-radius: var(--r); background: var(--bg); font-size: calc(14px * var(--fs)); color: var(--ink); min-width: 0; }
+.field:focus { outline: none; border-color: var(--accent); }
+.field-hint { flex-basis: 100%; min-height: 18px; font-size: calc(12px * var(--fs)); color: var(--muted); }
+.field-hint.bad { color: var(--down); }
+
+/* menus and popovers */
+.menu { position: absolute; top: calc(100% + 6px); inset-inline-end: 0; z-index: 30; width: 280px; padding: 4px; border: 1px solid var(--seam-strong); border-radius: var(--r-m); background: var(--panel-2); }
+.menu[hidden], .pop[hidden] { display: none; }
+.menu.start { inset-inline-end: auto; inset-inline-start: 0; }
+.menu-h { padding: 8px 10px 4px; font-size: calc(13px * var(--fs)); color: var(--muted); }
+.mi { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 36px; padding: 6px 10px; border-radius: var(--r); text-align: start; font-size: calc(14px * var(--fs)); color: var(--ink); }
+.mi > .ic { color: var(--ink-2); }
+.mi:hover, .mi:focus-visible { background: var(--panel); outline: none; }
+.mi.tall { align-items: flex-start; }
+.mi.tall > .ic { margin-top: 4px; }
+.mi small { display: block; font-size: calc(12px * var(--fs)); color: var(--muted); }
+.mi .pill { margin-inline-start: auto; }
+.mi.danger, .mi.danger > .ic { color: var(--down); }
+.mi[aria-disabled="true"] { color: var(--muted); cursor: default; }
+.mi[aria-disabled="true"]:hover { background: none; }
+.mi .chk { margin-inline-start: auto; color: var(--accent-text); }
+.menu hr { height: 1px; margin: 4px 0; border: 0; background: var(--seam); }
+.acct-id { padding: 10px 10px 8px; }
+.acct-id b { display: block; font-weight: 600; }
+.acct-id small { display: block; font-size: calc(13px * var(--fs)); color: var(--muted); }
+.seg { display: flex; gap: 2px; padding: 3px; border: 1px solid var(--seam); border-radius: var(--r-m); background: var(--bg); }
+.seg button { flex: 1; height: 28px; padding-inline: 8px; white-space: nowrap; border-radius: var(--r); font-size: calc(13px * var(--fs)); color: var(--ink-2); }
+.seg button[aria-checked="true"] { background: var(--panel-2); color: var(--ink); font-weight: 500; box-shadow: inset 0 0 0 1px var(--seam-strong); }
+.acct-row { padding: 4px 10px 10px; }
+.acct-row > span { display: block; margin-bottom: 6px; font-size: calc(13px * var(--fs)); color: var(--muted); }
+.grab { display: none; }
+
+/* dashboard */
+.filters { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-block: 18px 14px; }
+.chip { display: flex; align-items: center; gap: 8px; height: 36px; padding-inline: 11px 9px; border: 1px solid var(--seam); border-radius: var(--r-m); background: var(--panel); font-size: calc(14px * var(--fs)); white-space: nowrap; transition: border-color .15s var(--ease); }
+.chip:hover { border-color: var(--seam-strong); }
+.chip[aria-expanded="true"] { border-color: var(--accent); }
+.chip .f-l, .chip .f-d { color: var(--muted); }
+.chip .f-d { font: 13px var(--font-mono); }
+.chip .ic { width: 14px; color: var(--muted); }
+.fresh { display: flex; align-items: center; gap: 6px; margin-inline-start: auto; font-size: calc(13px * var(--fs)); color: var(--muted); }
+.pop { position: absolute; top: 42px; inset-inline-start: 0; z-index: 25; width: 240px; padding: 4px; border: 1px solid var(--seam-strong); border-radius: var(--r-m); background: var(--panel-2); }
+.preset { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 34px; padding-inline: 10px; border-radius: var(--r); text-align: start; font-size: calc(14px * var(--fs)); color: var(--ink-2); }
+.preset small { font: 12px var(--font-mono); color: var(--muted); }
+.preset:hover { background: var(--panel); color: var(--ink); }
+.preset[aria-checked="true"] { background: var(--soft); color: var(--ink); font-weight: 500; }
+.board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; background: var(--seam); border: 1px solid var(--seam); border-radius: var(--r-m); overflow: hidden; }
+.cell { min-width: 0; padding: 12px 14px 14px; background: var(--panel); min-height: 128px; }
+.span-3 { grid-column: span 3; }
+.c-head { display: flex; align-items: center; gap: 8px; min-height: 26px; }
+.c-head h2 { min-width: 0; font-size: calc(14px * var(--fs)); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kpi .c-head h2 { font-weight: 500; color: var(--ink-2); }
+.c-meta { margin-inline-start: auto; font-size: calc(13px * var(--fs)); color: var(--muted); white-space: nowrap; }
+.kpi-v { display: flex; align-items: baseline; gap: 6px; margin-top: 4px; }
+.kpi-v .num { font-size: 26px; font-weight: 500; letter-spacing: -0.02em; line-height: 1.2; }
+.kpi-v .u { font-size: calc(13px * var(--fs)); color: var(--muted); }
+.kpi-d { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; margin-top: 6px; font-size: calc(13px * var(--fs)); color: var(--muted); }
+.delta { display: inline-flex; align-items: center; gap: 3px; font: 500 13px var(--font-mono); }
+.delta.up { color: var(--up); } .delta.down { color: var(--down); }
+.chart { display: flex; gap: 10px; margin-top: 12px; direction: ltr; }
+.y { display: flex; flex-direction: column-reverse; justify-content: space-between; width: 46px; height: 196px; margin-block: -8px; font: 12px var(--font-mono); color: var(--muted); text-align: end; }
+.plot { position: relative; flex: 1; min-width: 0; height: 180px; }
+.plot svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.x { display: flex; justify-content: space-between; margin-top: 8px; padding-inline-start: 56px; font: 12px var(--font-mono); color: var(--muted); direction: ltr; }
+.bar-list { display: flex; flex-direction: column; gap: 11px; margin-top: 12px; }
+.bar { display: grid; grid-template-columns: 52px minmax(0, 1fr); align-items: center; gap: 10px; font-size: calc(14px * var(--fs)); }
+.bar-track { display: flex; align-items: center; gap: 8px; }
+.bar-fill { height: 16px; background: var(--accent); border-start-end-radius: 3px; border-end-end-radius: 3px; }
+.bar-val { font: 13px var(--font-mono); color: var(--ink-2); }
+
+/* settings */
+.set-sec { padding: 18px 0; border-top: 1px solid var(--seam); }
+.set-sec:first-of-type { border-top: 0; }
+.set-sec h2 { font-size: calc(16px * var(--fs)); font-weight: 600; }
+.set-sec > p { margin-top: 2px; font-size: calc(14px * var(--fs)); color: var(--muted); max-width: 64ch; text-wrap: pretty; }
+.shape-pick { display: grid; grid-template-columns: repeat(2, minmax(0, 220px)); gap: 12px; margin-top: 14px; }
+.shape { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid var(--seam); border-radius: var(--r-m); background: var(--panel); text-align: start; transition: border-color .15s var(--ease); }
+.shape:hover { border-color: var(--seam-strong); }
+.shape[aria-checked="true"] { box-shadow: inset 0 0 0 1px var(--accent); border-color: var(--accent); }
+.shape b { font-weight: 500; font-size: calc(14px * var(--fs)); }
+.shape small { font-size: calc(13px * var(--fs)); color: var(--muted); }
+.mini { display: grid; grid-template-columns: repeat(4, 1fr); grid-auto-rows: 18px; gap: 1px; padding: 0; border: 1px solid var(--seam-strong); border-radius: var(--r); background: var(--seam-strong); overflow: hidden; }
+.mini i { background: var(--panel-2); }
+.mini i.w3 { grid-column: span 3; grid-row: span 2; } .mini i.h2 { grid-row: span 2; }
+.mini.spaced { gap: 4px; border: 0; background: none; }
+.mini.spaced i { border: 1px solid var(--seam-strong); border-radius: 2px; }
+.save-row { display: flex; align-items: center; gap: 12px; margin-top: 14px; }
+.save-row span { font-size: calc(13px * var(--fs)); color: var(--muted); }
+.where { display: grid; grid-template-columns: 150px minmax(0, 1fr); margin-top: 16px; max-width: 760px; font-size: calc(14px * var(--fs)); }
+.where dt, .where dd { margin: 0; padding: 10px 14px; border-top: 1px solid var(--grid); }
+.where dt { color: var(--muted); font-size: calc(13px * var(--fs)); }
+.where dd { color: var(--ink-2); }
+.where dt:first-of-type, .where dt:first-of-type + dd { border-top: 0; }
+.mi-dot { width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--down); }
+.mi-tri { width: 0; height: 0; flex: none; border-inline: 4px solid transparent; border-bottom: 7px solid var(--warn); }
+
+/* dialog */
+dialog { padding: 0; color: var(--ink); }
+dialog::backdrop { background: none; backdrop-filter: brightness(.5); }
+.dlg { width: min(460px, calc(100vw - 32px)); max-height: min(620px, calc(100vh - 64px)); border: 1px solid var(--seam-strong); border-radius: var(--r-m); background: var(--panel); }
+.dlg[open] { display: flex; flex-direction: column; }
+.dlg-form { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.dlg-h { padding: 16px 16px 4px; }
+.dlg-h h2 { font-size: calc(16px * var(--fs)); font-weight: 600; }
+.dlg-h p { font-size: calc(13px * var(--fs)); color: var(--muted); }
+.dlg-b { flex: 1; overflow: auto; padding: 10px 16px; }
+.dlg-f { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--seam); }
+.dlg-f .note { margin-inline-end: auto; font-size: calc(13px * var(--fs)); color: var(--muted); }
+.pick-h { display: flex; align-items: center; gap: 8px; padding: 10px 4px 4px; font-size: calc(13px * var(--fs)); color: var(--muted); }
+.pick { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 36px; padding-inline: 10px; border-radius: var(--r); text-align: start; font-size: calc(14px * var(--fs)); }
+.pick:hover { background: var(--panel-2); }
+.pick[aria-checked="true"] { background: var(--panel-2); box-shadow: inset 0 0 0 1px var(--accent); }
+.pick[aria-disabled="true"] { color: var(--muted); cursor: default; }
+.pick[aria-disabled="true"]:hover { background: none; }
+.pick .ic { color: var(--muted); }
+.pick small { margin-inline-start: auto; font-size: calc(12px * var(--fs)); color: var(--muted); }
+.undo { position: fixed; bottom: 18px; inset-inline-start: 50%; translate: 50% 0; z-index: 35; display: flex; align-items: center; gap: 14px; padding-block: 8px; padding-inline: 14px 8px; border: 1px solid var(--seam-strong); border-radius: var(--r-m); background: var(--panel-2); font-size: calc(14px * var(--fs)); }
+.undo[hidden] { display: none; }
+.undo .ic { color: var(--up); }
+
+.scrim { position: fixed; inset: 0; z-index: 25; backdrop-filter: brightness(.5); opacity: 0; pointer-events: none; transition: opacity .2s var(--ease); }
+.scrim.on { opacity: 1; pointer-events: auto; }
+
+.review { position: fixed; inset-inline-end: 16px; bottom: 16px; z-index: 40; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; max-width: calc(100vw - 32px); padding: 8px 10px; border: 1px solid var(--seam-strong); border-radius: var(--r-m); background: var(--panel-2); font-size: calc(12px * var(--fs)); color: var(--muted); }
+.review select { height: 28px; border: 1px solid var(--seam); border-radius: var(--r); background: var(--panel); color: var(--ink); font-size: calc(12px * var(--fs)); }
+.review output { max-width: 420px; color: var(--ink-2); font: 12px var(--font-mono); direction: ltr; unicode-bidi: isolate; }
+.clean .review { display: none; }
+
+@media (max-width: 1240px) { :root { --col: 228px; } .proj-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 1060px) { .home-grid { grid-template-columns: minmax(0, 1fr); } .fresh { display: none; } }
+@media (max-width: 760px) {
+  .app, .app.nocol { display: block; height: auto; }
+  .top { position: sticky; top: 0; height: 52px; padding-inline: 6px 10px; gap: 4px; }
+  .menu-btn { display: grid; width: 40px; height: 40px; }
+  .brand { padding-inline-end: 0; }
+  .trigger { width: 40px; height: 40px; margin-inline: auto 0; padding: 0; justify-content: center; border: 0; background: none; color: var(--ink-2); }
+  .trigger span, .trigger kbd { display: none; }
+  .new-btn { display: none; }
+  .new-ib { display: grid; width: 40px; height: 40px; }
+  .avatar { width: 32px; height: 32px; margin-inline-start: 4px; }
+  /* the drawer: the four sections in a row over the section's column */
+  .rail, .col { position: fixed; z-index: 30; inset-inline-start: 0; width: min(320px, 88vw); border-inline-end: 1px solid var(--seam-strong); transform: translateX(102%); transition: transform .24s var(--ease); visibility: visible; }
+  .rail { top: 0; height: 132px; flex-direction: row; flex-wrap: wrap; align-content: flex-start; align-items: flex-start; gap: 4px; padding: 64px 10px 8px; border-bottom: 1px solid var(--seam); }
+  .rail a { flex: 1; width: auto; min-height: 56px; }
+  .rail .foot { margin-top: 0; }
+  .rail .dotted::after { inset-inline-end: 10px; }
+  .col { top: 132px; bottom: 0; border-top: 0; }
+  .col-head .ib.hide { display: none; }
+  .drawer-x { display: grid !important; position: fixed; z-index: 31; top: 10px; inset-inline-start: calc(min(320px, 88vw) - 50px); width: 40px; height: 40px; opacity: 0; pointer-events: none; transition: opacity .2s var(--ease); }
+  .rail, .col, .app.nocol .col { visibility: hidden; transition: transform .24s var(--ease), visibility 0s linear .24s; }
+  .drawer-open .rail, .drawer-open .col, .app.nocol.drawer-open .col { transform: none; visibility: visible; transition: transform .24s var(--ease); }
+  .drawer-open .drawer-x { opacity: 1; pointer-events: auto; }
+  .drawer-brand { display: flex !important; position: fixed; z-index: 31; top: 16px; inset-inline-start: 18px; font-weight: 600; opacity: 0; pointer-events: none; transition: opacity .2s var(--ease); }
+  .drawer-open .drawer-brand { opacity: 1; }
+  .it, .tree .tw { min-height: 40px; height: auto; }
+  .tree .kids > li::after { top: 20px; }
+  .tree .kids > li:last-child::before { height: 20px; }
+  .tree .kids > li.on::before { background: linear-gradient(to bottom, var(--accent-text) 0 20px, var(--seam-strong) 20px); }
+  .main { padding: 14px 14px 104px; }
+  .title-row { align-items: flex-start; }
+  .actions .btn .lbl-d { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .actions .btn { height: 40px; padding-inline: 11px; }
+  .actions .ib { width: 40px; height: 40px; }
+  .actions .edit { display: none; }
+  .filters { gap: 6px; }
+  .chip { flex: 1 1 100%; justify-content: space-between; height: auto; min-height: 40px; }
+  .chip.city { flex-basis: auto; }
+  .fresh { display: none; }
+  .board { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .span-3, .bars { grid-column: span 2; }
+  .kpi-v .num { font-size: 22px; }
+  .proj-grid { grid-template-columns: minmax(0, 1fr); }
+  .lrow { min-height: 56px; }
+  .lrow .kind { display: none; }
+  .tbl thead { display: none; }
+  .tbl, .tbl tbody, .tbl tr, .tbl td { display: block; width: 100%; }
+  .tbl tr.r { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; grid-template-areas: "s n a" "s m a"; align-items: center; padding: 8px 6px 8px 0; border-bottom: 1px solid var(--grid); }
+  .tbl tr.r.nostar { grid-template-columns: minmax(0, 1fr) 44px; grid-template-areas: "n a" "m a"; padding-inline-start: 14px; }
+  .tbl tr.r td { padding: 0; border: 0; }
+  .tbl tr.r .w-star { grid-area: s; display: grid; place-items: center; }
+  .tbl tr.r .c-n { grid-area: n; }
+  .tbl tr.r .c-m { grid-area: m; display: inline; padding-inline-start: 26px; }
+  .tbl tr.r .c-m2 { display: none; }
+  .tbl tr.r .act { grid-area: a; width: auto; }
+  .tbl tr.r .act .ib { width: 40px; height: 40px; }
+  .tbl tr.r .c-m::after { content: attr(data-more); }
+  .menu { position: fixed; top: auto; bottom: 0; inset-inline: 0; z-index: 35; width: auto; max-height: 86vh; overflow-y: auto; padding: 4px 8px 14px; border-radius: 10px 10px 0 0; border-bottom: 0; }
+  .grab { display: block; width: 36px; height: 4px; margin: 8px auto 6px; border-radius: 2px; background: var(--seam-strong); }
+  .mi, .preset { min-height: 48px; }
+  .pop { position: fixed; top: auto; bottom: 0; inset-inline: 0; z-index: 35; width: auto; padding: 4px 8px 14px; border-radius: 10px 10px 0 0; border-bottom: 0; }
+  .shape-pick { grid-template-columns: 1fr 1fr; }
+  .where { grid-template-columns: 1fr; }
+  .where dd { border-top: 0; padding-top: 0; }
+  .btn { min-height: 40px; }
+  .dlg { width: 100%; max-width: 100%; max-height: 90vh; margin: auto 0 0; border-radius: 10px 10px 0 0; }
+  .undo { inset-inline: 10px; translate: none; bottom: 12px; }
+  .review { inset-inline: 10px; bottom: 10px; justify-content: center; }
+}
+.drawer-x, .drawer-brand { display: none; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<div class="app" id="app" data-role="admin">
+  <header class="top">
+    <button class="ib menu-btn" id="menuBtn" aria-label="القائمة" aria-expanded="false" aria-controls="rail"><svg class="ic" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    <a class="brand" href="#/" data-go="/"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="10.5" cy="10.5" r="2.2" fill="var(--accent)"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>مِجهَر</a>
+    <button class="trigger" id="trigger" aria-label="بحث" aria-haspopup="dialog"><svg class="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg><span>ابحث عن لوحة أو بطاقة أو جدول أو مجلد</span><kbd>⌘K</kbd></button>
+    <div class="top-end">
+      <div class="anchor admin-only" id="newWrap">
+        <button class="btn new-btn" id="newBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="newMenu"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>جديد</button>
+        <button class="ib new-ib" id="newIb" aria-label="جديد" aria-haspopup="menu" aria-expanded="false" aria-controls="newMenu"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+        <div class="menu" id="newMenu" role="menu" aria-label="جديد" hidden></div>
+      </div>
+      <div class="anchor">
+        <button class="avatar" id="acctBtn" aria-label="حسابك: بدر العمري" aria-haspopup="menu" aria-expanded="false" aria-controls="acctMenu">ب</button>
+        <div class="menu" id="acctMenu" role="menu" aria-label="حسابك" hidden>
+          <div class="grab" aria-hidden="true"></div>
+          <div class="acct-id"><b>بدر العمري</b><small class="lat ltr">badr@example.com</small><small id="acctRole">مسؤول</small></div>
+          <hr>
+          <div class="acct-row"><span id="themeLbl">المظهر</span><div class="seg" role="radiogroup" aria-labelledby="themeLbl" id="themeSeg"><button role="radio" data-theme-pick="dark" aria-checked="true">داكن</button><button role="radio" data-theme-pick="light" aria-checked="false">فاتح</button><button role="radio" data-theme-pick="auto" aria-checked="false">تلقائي</button></div></div>
+          <div class="menu-h">اللغة</div>
+          <button class="mi" role="menuitemradio" aria-checked="true" lang="ar" dir="rtl">العربية<svg class="ic chk" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></button>
+          <button class="mi lat" role="menuitemradio" aria-checked="false" lang="en" dir="ltr" id="langEn">English</button>
+          <hr>
+          <button class="mi" role="menuitem" id="signOut"><svg class="ic" viewBox="0 0 24 24"><path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10"/></svg>تسجيل الخروج</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <nav class="rail" id="rail" aria-label="الأقسام"></nav>
+  <span class="drawer-brand" aria-hidden="true">مِجهَر</span>
+  <button class="ib drawer-x" id="drawerX" aria-label="إغلاق القائمة"><svg class="ic" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  <nav class="col" id="col" aria-label="داخل القسم"></nav>
+  <main class="main" id="main" tabindex="-1"></main>
+</div>
+<div class="scrim" id="scrim"></div>
+<div class="undo" id="undo" role="status" hidden></div>
+
+<dialog class="dlg" id="moveDlg" aria-labelledby="moveTitle">
+  <form method="dialog" class="dlg-form">
+    <div class="dlg-h"><h2 id="moveTitle"></h2><p>اختر المجلد الذي تنتقل إليه. تراها بعد النقل من يملك صلاحية المجلد الجديد.</p></div>
+    <div class="dlg-b">
+      <label class="filter-in" style="margin:0"><svg class="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg><input id="moveQ" placeholder="ابحث عن مجلد" aria-label="ابحث عن مجلد" autocomplete="off"></label>
+      <div id="moveList" role="radiogroup" aria-label="المجلدات"></div>
+    </div>
+    <div class="dlg-f"><span class="note" id="moveNote"></span><button class="btn" value="cancel" formnovalidate>إلغاء</button><button class="btn primary" id="moveGo" value="go" disabled>نقل</button></div>
+  </form>
+</dialog>
+
+<div class="review" aria-label="أدوات المعاينة">
+  <span>معاينة · بيانات تجريبية</span>
+  <select id="rRole" aria-label="الدور"><option value="admin">مسؤول</option><option value="viewer">مشاهد</option><option value="viewer-nb">مشاهد بلا تصفح الجداول</option></select>
+  <select id="rProj" aria-label="عدد المشاريع"><option value="1">مشروع واحد</option><option value="6" selected>ستة مشاريع</option><option value="20">عشرون مشروعاً</option></select>
+  <select id="rState" aria-label="حالة الصفحة"><option value="data">بيانات</option><option value="empty">رئيسية فارغة (أول دخول)</option><option value="loading">تحميل</option><option value="error">خطأ</option></select>
+  <select id="rTheme" aria-label="الوضع"><option value="dark">داكن</option><option value="light">فاتح</option></select>
+  <select id="rOld" aria-label="رابط قديم"><option value="">رابط قديم…</option><option>/admin/users</option><option>/admin/projects</option><option>/admin/projects/1</option><option>/admin/permissions</option><option>/admin/dashboards</option><option>/projects/1/tables</option><option>/projects/1/tables/orders</option></select>
+  <output id="rRoute"></output>
+</div>
+<script>
+const $ = (id) => document.getElementById(id);
+const app = $('app'), params = new URLSearchParams(location.search);
+const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const fmt = (n) => Math.round(n).toLocaleString('en-US');
+const phone = () => matchMedia('(max-width: 760px)').matches;
+
+/* ---------- icons ---------- */
+const I = {
+  home: '<path d="M4 11l8-6 8 6v8.5h-5.5v-5h-5v5H4z"/>',
+  dash: '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
+  data: '<ellipse cx="12" cy="6" rx="7" ry="2.8"/><path d="M5 6v12c0 1.6 3.1 2.8 7 2.8s7-1.2 7-2.8V6M5 12c0 1.6 3.1 2.8 7 2.8s7-1.2 7-2.8"/>',
+  settings: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+  folder: '<path d="M3 7h6l2 2h10v10H3z"/>', table: '<rect x="4" y="5" width="16" height="14" rx="1.5"/><path d="M4 10h16M10 10v9"/>',
+  star: '<path d="M12 4.2l2.4 4.9 5.4.8-3.9 3.8.9 5.4L12 16.6l-4.8 2.5.9-5.4-3.9-3.8 5.4-.8z"/>',
+  link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+  down: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>', edit: '<path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/>',
+  refresh: '<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4h-4"/>', more: '<circle cx="6" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="18" cy="12" r="1.2"/>',
+  mail: '<rect x="4" y="6" width="16" height="12" rx="1.5"/><path d="M4.5 7l7.5 6 7.5-6"/>', globe: '<circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4c2.6 2.6 2.6 13.4 0 16M12 4c-2.6 2.6-2.6 13.4 0 16"/>',
+  arrange: '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/><path d="M15 4h5v5M9 20H4v-5"/>',
+  move: '<path d="M3 7h6l2 2h10v10H3zM9 14h7M13 11l3 3-3 3"/>', trash: '<path d="M5 7h14M10 7V5h4v2M7 7l1 13h8l1-13"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>', check: '<path d="M5 12l5 5 9-10"/>',
+  side: '<rect x="4" y="5" width="16" height="14" rx="1.5"/><path d="M14 5v14"/>',
+  users: '<circle cx="9" cy="8.5" r="3"/><path d="M3.5 19c.4-3 2.7-5 5.5-5s5.1 2 5.5 5M15.5 5.5a3 3 0 0 1 0 6M17.5 14.2c1.7.6 2.8 2.3 3 4.8"/>',
+  lock: '<rect x="5" y="11" width="14" height="9" rx="1.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  brand: '<path d="M12 4a8 8 0 1 0 0 16c1.1 0 1.6-.9 1.2-1.7-.5-1.1.3-2.3 1.5-2.3H17a3 3 0 0 0 3-3c0-5-3.6-9-8-9z"/><circle cx="8" cy="11" r="1"/><circle cx="11.5" cy="8" r="1"/><circle cx="15.5" cy="9.5" r="1"/>',
+  pulse: '<path d="M3 12h4l2.2-5 4.6 10 2.2-5h5"/>', bell: '<path d="M6.5 16v-5a5.5 5.5 0 0 1 11 0v5l1.5 2H5zM10 20.5h4"/>',
+  clock: '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l2.5 2"/>', chev: '<path d="M6 9l6 6 6-6"/>', chevS: '<path d="M15 6l-6 6 6 6"/>',
+  warn: '<path d="M12 4l9 16H3zM12 10v4M12 17v.5"/>', search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/>'
+};
+const ic = (k, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true">${I[k]}</svg>`;
+
+/* ---------- sample data (what GET /workspace/tree and the proposed home routes return) ---------- */
+const NAMES = ['المتجر الإلكتروني', 'متجر الجملة', 'المستودع', 'خدمة العملاء', 'الموارد البشرية', 'المالية', 'التوصيل', 'التسويق الرقمي', 'نقاط البيع', 'الاشتراكات', 'الموقع', 'التطبيق', 'الحجوزات', 'الفروع', 'المشتريات', 'الصيانة', 'العقود', 'التدريب', 'الجودة', 'المبادرات'];
+const MARKS = ['م', 'ج', 'س', 'خ', 'ب', 'ل', 'ت', 'ق', 'ن', 'ش', 'و', 'ط', 'ح', 'ف', 'ر', 'ص', 'ع', 'د', 'ة', 'ا'];
+const RICH = {
+  1: [{ id: 1, name: 'المبيعات', d: [[11, 'مبيعات الشهر', 7, 'عُدّلت أمس'], [12, 'أداء المدن', 3, 'قبل 4 أيام'], [13, 'المرتجعات', 4, 'قبل أسبوعين'], [14, 'العملاء الجدد', 3, 'قبل شهر']] },
+      { id: 2, name: 'التسويق', d: [[21, 'الحملات', 3, 'قبل 3 أيام'], [22, 'القسائم', 2, 'قبل 3 أسابيع'], [23, 'البريد', 2, 'قبل شهرين']] },
+      { id: 3, name: 'العمليات', d: [[31, 'الشحن', 3, 'اليوم'], [32, 'المخزون', 2, 'قبل 5 أيام']] }],
+  2: [{ id: 4, name: 'التقارير', d: [[41, 'مرتجعات الموردين', 2, 'قبل أسبوع'], [42, 'طلبات الجملة', 2, 'قبل 10 أيام']] }, { id: 5, name: 'الموردون', d: [[51, 'أداء الموردين', 2, 'قبل شهر']] }],
+  3: [{ id: 6, name: 'المخزون', d: [[61, 'حركة المخزون', 5, 'أمس'], [62, 'الجرد الشهري', 3, 'قبل 3 أسابيع']] }, { id: 7, name: 'الاستلام', d: [[71, 'الشحنات الواردة', 4, 'قبل أسبوع']] }]
+};
+const FOLDER_POOL = ['المتابعة اليومية', 'التقارير الشهرية', 'الإدارة'];
+const DASH_POOL = ['نظرة عامة', 'الأداء الشهري', 'الطلبات المفتوحة', 'المؤشرات'];
+const ENGINES = ['MySQL 8.0', 'MariaDB 10.11', 'MySQL 8.4'];
+function buildProjects(n) {
+  return NAMES.slice(0, n).map((name, i) => {
+    const id = i + 1;
+    let folders = RICH[id];
+    if (!folders) {
+      const fc = 1 + (i % 3);
+      folders = Array.from({ length: fc }, (_, f) => ({ id: 100 + id * 10 + f, name: FOLDER_POOL[f], d: Array.from({ length: 1 + ((i + f) % 3) }, (_, k) => [1000 + id * 100 + f * 10 + k, DASH_POOL[(f + k) % 4], 2 + ((i + k) % 5), ['أمس', 'قبل أسبوع', 'قبل شهر'][(f + k) % 3]]) }));
+    }
+    return { id, name, mark: MARKS[i], engine: ENGINES[i % 3], tables: [48, 22, 31, 17, 12, 26][i % 6], viewerHidden: i % 3 === 1 && id !== 1, viewerBrowse: id === 1 || id === 3, folders: folders.map((f) => ({ ...f, project: id })) };
+  });
+}
+const TABLES = { 1: [['orders', 128400], ['order_items', 412000], ['customers', 31800], ['products', 2140], ['returns', 1920], ['shipments', 126900], ['coupons', 340], ['campaigns', 58]], 3: [['stock_moves', 288000], ['warehouses', 6], ['items', 4120], ['receipts', 9600]] };
+const tablesOf = (pid) => TABLES[pid] || [['records', 18400], ['people', 920], ['events', 64000], ['settings', 14]];
+
+const S = { role: params.get('role') || 'admin', n: +(params.get('projects') || 6), state: params.get('state') || 'data', fav: new Set([11, 31, 21, 51]), exp: new Set(), shut: new Set(), colHidden: false, period: '30d', shape: 'seamed', savedShape: 'seamed', moved: {}, renamed: {}, deleted: new Set(), newFolders: {}, newDash: {}, drawer: false };
+let P = buildProjects(S.n);
+const admin = () => S.role === 'admin';
+const projects = () => P.filter((p) => admin() || !p.viewerHidden).map((p) => ({ ...p, folders: p.folders.filter((f) => admin() || !(p.id === 1 && f.id === 3)).concat(S.newFolders[p.id] || []) }));
+const browseDbs = () => projects().filter((p) => admin() || (S.role === 'viewer' && p.viewerBrowse));
+function allDash() {
+  const out = [];
+  projects().forEach((p) => p.folders.forEach((f) => f.d.forEach(([id, t, cards, when]) => out.push({ id, t: S.renamed[id] || t, cards, when, folder: S.moved[id] ?? f.id, home: f.id, project: p.id }))));
+  (Object.values(S.newDash).flat()).forEach((d) => out.push(d));
+  return out.filter((d) => !S.deleted.has(d.id));
+}
+const folderById = (id) => { for (const p of projects()) { const f = p.folders.find((x) => x.id === id); if (f) return { ...f, p, ref: f }; } return null; };
+const dashIn = (fid) => allDash().filter((d) => d.folder === fid);
+const dashById = (id) => allDash().find((d) => d.id === id);
+const projOfFolder = (fid) => folderById(fid)?.p;
+const RECENT = [['dash', 11, 'قبل 20 دقيقة'], ['table', [1, 'orders'], 'قبل ساعتين'], ['dash', 31, 'اليوم 09:12'], ['dash', 13, 'أمس'], ['table', [3, 'stock_moves'], 'أمس'], ['dash', 61, 'قبل 3 أيام'], ['dash', 41, 'قبل 4 أيام'], ['table', [1, 'customers'], 'قبل أسبوع']];
+
+/* ---------- routes ---------- */
+const OLD = [[/^\/admin\/?$/, () => '/settings/general'], [/^\/admin\/users$/, () => '/settings/people'], [/^\/admin\/projects$/, () => '/settings/databases'], [/^\/admin\/projects\/(\d+)$/, (m) => `/settings/databases/${m[1]}`], [/^\/admin\/permissions$/, () => '/settings/permissions'], [/^\/admin\/dashboards$/, () => '/dashboards'], [/^\/admin\/dashboards\/(\d+)$/, (m) => `/dashboards/${m[1]}/edit`], [/^\/admin\/query-log$/, () => '/settings/query-log'], [/^\/projects\/(\d+)\/tables$/, (m) => `/data/${m[1]}`], [/^\/projects\/(\d+)\/tables\/([\w]+)$/, (m) => `/data/${m[1]}/${m[2]}`]];
+let note = '';
+function current() {
+  let path = (location.hash.slice(1) || params.get('r') || '/');
+  const [p0, q = ''] = path.split('?');
+  let p = p0;
+  for (const [re, to] of OLD) { const m = p.match(re); if (m) { note = `${p} → ${to(m)}`; p = to(m); history.replaceState(null, '', '#' + p); break; } }
+  return { path: p, q: new URLSearchParams(q) };
+}
+function go(path) { closeAll(); S.drawer = false; app.classList.remove('drawer-open'); $('scrim').classList.remove('on'); if (location.hash.slice(1) === path) render(); else location.hash = path; }
+function section(path) { if (path.startsWith('/settings')) return 'settings'; if (path.startsWith('/data')) return 'data'; if (path === '/' || path === '') return 'home'; return 'dashboards'; }
+
+/* ---------- rail ---------- */
+function renderRail(sec) {
+  const items = [['home', '/', 'الرئيسية', I.home], ['dashboards', '/dashboards', 'اللوحات', I.dash]];
+  if (browseDbs().length) items.push(['data', '/data', 'البيانات', I.data]);
+  let h = items.map(([k, href, l, svg]) => `<a href="#${href}" data-sec="${k}" ${sec === k ? 'aria-current="page"' : ''}><svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${svg}</svg>${l}</a>`).join('');
+  if (admin()) h += `<a href="#/settings/general" data-sec="settings" class="foot dotted" aria-label="الإعدادات، تقرير واحد لم يُرسل" ${sec === 'settings' ? 'aria-current="page"' : ''}>${ic('settings')}الإعدادات</a>`;
+  $('rail').innerHTML = h;
+}
+
+/* ---------- column ---------- */
+const colHead = (t) => `<div class="col-head"><span>${t}</span><button class="ib sm hide" data-act="hide-col" aria-label="إخفاء القائمة" title="إخفاء القائمة">${ic('side')}</button></div>`;
+const colFoot = '<div class="col-foot">بواسطة مجهر</div>';
+function colSkeleton(t) { return colHead(t) + `<div class="col-body">${Array.from({ length: 7 }, (_, i) => `<div class="it"><span class="sk" style="width:${[70, 54, 62, 48, 66, 40, 58][i]}%"></span></div>`).join('')}</div>` + colFoot; }
+function colError(t) { return colHead(t) + `<div class="col-body"><div class="err" style="padding:12px 10px"><b>${ic('warn')}تعذّر تحميل القائمة</b><small>تحقق من الاتصال ثم أعد المحاولة.</small><button class="btn" data-act="retry">إعادة المحاولة</button></div></div>` + colFoot; }
+
+function renderTreeCol(ctx) {
+  const ps = projects();
+  const one = ps.length === 1;
+  const curDash = ctx.dash ? dashById(ctx.dash) : null;
+  const curFolder = curDash ? curDash.folder : ctx.folder;
+  const curProj = curFolder ? projOfFolder(curFolder)?.id : ctx.project;
+  const q = (S.filter || '').trim();
+  let h = colHead('اللوحات') + '<div class="col-body">';
+  if (ps.length > 8) h += `<label class="filter-in">${ic('search')}<input id="treeQ" placeholder="تصفية المشاريع واللوحات" aria-label="تصفية المشاريع واللوحات" value="${esc(q)}" autocomplete="off"></label>`;
+  const favs = allDash().filter((d) => S.fav.has(d.id));
+  if (favs.length && !q) h += `<div class="grp"><div class="grp-h">المفضلة</div><ul>${favs.map((d) => `<li><a class="it" href="#/dashboards/${d.id}" ${ctx.dash === d.id ? 'aria-current="page"' : ''}>${ic('star', 'star')}<span class="nm">${esc(d.t)}</span></a></li>`).join('')}</ul></div>`;
+  const dashRows = (f, onPath) => {
+    const ds = dashIn(f.id).filter((d) => !q || d.t.includes(q));
+    const idx = ds.findIndex((d) => d.id === ctx.dash);
+    return `<ul class="kids">${ds.map((d, i) => `<li class="${onPath && idx >= 0 ? (i < idx ? 'pre' : i === idx ? 'on' : '') : ''}"><div class="it-row"><a class="it" href="#/dashboards/${d.id}" ${ctx.dash === d.id ? 'aria-current="page"' : ''}><span class="nm">${esc(d.t)}</span></a></div></li>`).join('') || '<li><span class="col-note">لا لوحات بعد</span></li>'}</ul>`;
+  };
+  const folderRows = (p, onPath) => {
+    const fs = p.folders.filter((f) => !q || p.name.includes(q) || dashIn(f.id).some((d) => d.t.includes(q)));
+    const idx = fs.findIndex((f) => f.id === curFolder);
+    return fs.map((f, i) => {
+      const open = !!q || ((S.exp.has('f' + f.id) || f.id === curFolder) && !S.shut.has('f' + f.id));
+      const here = onPath && f.id === curFolder;
+      const cls = one ? '' : (onPath && idx >= 0 ? (i < idx ? 'pre' : i === idx ? 'on' : '') : '');
+      return `<li class="${cls} ${here ? 'on-path' : ''}"><div class="it-row"><button class="tw" data-act="tw" data-k="f${f.id}" aria-expanded="${open}" aria-label="${open ? 'طي' : 'فتح'} ${esc(f.name)}">${ic('chevS')}</button><a class="it" href="#/folders/${f.id}" ${ctx.folder === f.id && !ctx.dash ? 'aria-current="page"' : ''}><span class="nm">${esc(f.name)}</span><span class="count">${dashIn(f.id).length}</span></a></div>${open ? dashRows(f, here) : ''}</li>`;
+    }).join('');
+  };
+  if (one) {
+    h += `<div class="grp"><div class="grp-h">${esc(ps[0].name)}</div><ul class="tree">${folderRows(ps[0], true)}</ul></div>`;
+  } else {
+    const shown = ps.filter((p) => !q || p.name.includes(q) || p.folders.some((f) => dashIn(f.id).some((d) => d.t.includes(q))));
+    h += `<div class="grp"><div class="grp-h"><span>المشاريع</span><a href="#/dashboards">الكل</a></div><ul class="tree">`;
+    h += shown.map((p) => {
+      const open = !!q || ((S.exp.has('p' + p.id) || p.id === curProj) && !S.shut.has('p' + p.id));
+      const count = p.folders.reduce((a, f) => a + dashIn(f.id).length, 0);
+      return `<li class="${p.id === curProj ? 'on-path' : ''}"><div class="it-row proj-row"><button class="tw" data-act="tw" data-k="p${p.id}" aria-expanded="${open}" aria-label="${open ? 'طي' : 'فتح'} ${esc(p.name)}">${ic('chevS')}</button><a class="it" href="#/projects/${p.id}" ${ctx.project === p.id && !ctx.folder && !ctx.dash ? 'aria-current="page"' : ''}><span class="mark" aria-hidden="true">${p.mark}</span><span class="nm">${esc(p.name)}</span><span class="count">${count}</span></a></div>${open ? `<ul class="kids">${folderRows(p, p.id === curProj)}</ul>` : ''}</li>`;
+    }).join('') || '<li class="col-note">لا مشروع ولا لوحة بهذا الاسم.</li>';
+    h += '</ul></div>';
+  }
+  return h + '</div>' + colFoot;
+}
+function renderDataCol(ctx) {
+  const dbs = browseDbs();
+  let h = colHead('البيانات') + '<div class="col-body">';
+  if (dbs.length > 1) h += `<div class="grp"><div class="grp-h">قواعد البيانات</div><ul>${dbs.map((p) => `<li><a class="it ${ctx.db === p.id ? 'sel' : ''}" href="#/data/${p.id}" ${ctx.db === p.id && !ctx.table ? 'aria-current="page"' : ''}><span class="mark" aria-hidden="true">${p.mark}</span><span class="nm">${esc(p.name)}</span></a></li>`).join('')}</ul></div>`;
+  if (ctx.db) {
+    const p = dbs.find((x) => x.id === ctx.db);
+    h += `<div class="grp"><div class="grp-h">${dbs.length > 1 ? 'الجداول' : esc(p.name)}</div><ul>${tablesOf(ctx.db).map(([t, n]) => `<li><a class="it" href="#/data/${ctx.db}/${t}" ${ctx.table === t ? 'aria-current="page"' : ''}>${ic('table')}<span class="nm"><span class="mono ltr" style="font-size:13px">${t}</span></span><span class="count">${fmt(n)}</span></a></li>`).join('')}</ul></div>`;
+  }
+  return h + '</div>' + colFoot;
+}
+const SET = [
+  ['', [['general', 'عام', 'settings'], ['identity', 'الهوية', 'brand']]],
+  ['الأشخاص والصلاحيات', [['people', 'الأشخاص', 'users', '14'], ['permissions', 'الصلاحيات', 'lock']]],
+  ['البيانات', [['databases', 'قواعد البيانات', 'data', () => String(P.length)]]],
+  ['المشاركة والمتابعة', [['public-links', 'الروابط العامة', 'globe', '5'], ['reports', 'التقارير المجدولة', 'mail', 'dot'], ['alerts', 'التنبيهات', 'bell', 'tri'], ['query-log', 'سجل الاستعلامات', 'pulse']]]
+];
+function renderSetCol(ctx) {
+  let h = colHead('الإعدادات') + '<div class="col-body">';
+  h += SET.map(([g, items]) => `<div class="grp">${g ? `<div class="grp-h">${g}</div>` : ''}<ul>${items.map(([k, l, icon, b]) => {
+    const badge = b === 'dot' ? '<span class="mi-dot" role="img" aria-label="تقرير واحد لم يُرسل"></span>' : b === 'tri' ? '<span class="mi-tri" role="img" aria-label="تنبيهان تحقق شرطهما"></span>' : b ? `<span class="count">${typeof b === 'function' ? b() : b}</span>` : '';
+    return `<li><a class="it ${ctx.page === k ? 'sel' : ''}" href="#/settings/${k}" ${ctx.page === k ? 'aria-current="page"' : ''}>${ic(icon)}<span class="nm">${l}</span>${badge}</a></li>`;
+  }).join('')}</ul></div>`).join('');
+  return h + '</div>' + colFoot;
+}
+
+/* ---------- main: shared bits ---------- */
+const foot = () => `<div class="page-foot"><span>البيانات المعروضة تجريبية</span><span>بواسطة مجهر</span></div>`;
+const showCol = (sec) => sec !== 'home' && S.colHidden ? `<button class="ib sm" data-act="show-col" aria-label="إظهار القائمة" title="إظهار القائمة">${ic('side')}</button>` : '';
+const crumbs = (sec, parts) => `<nav class="crumbs" aria-label="المسار">${showCol(sec)}${parts.map(([l, href], i) => (i ? '<span class="sep" aria-hidden="true">›</span>' : '') + (href ? `<a href="#${href}">${esc(l)}</a>` : `<span>${esc(l)}</span>`)).join('')}</nav>`;
+const skRows = (n) => `<div class="sheet">${Array.from({ length: n }, (_, i) => `<div class="sk-row"><span class="sk" style="width:16px;height:16px"></span><span style="flex:1;display:flex;flex-direction:column;gap:7px"><span class="sk" style="width:${[38, 30, 44, 26, 34, 40][i % 6]}%"></span><span class="sk" style="width:${[22, 18, 26, 20][i % 4]}%;height:9px"></span></span><span class="sk" style="width:60px;height:9px"></span></div>`).join('')}</div>`;
+const errBox = (what) => `<div class="sheet"><div class="err" role="alert"><b>${ic('warn')}تعذّر تحميل ${what}</b><small>لم يصل الخادم. بياناتك لم تتغير.</small><button class="btn" data-act="retry">${ic('refresh')}إعادة المحاولة</button></div></div>`;
+const dashPath = (d) => { const f = folderById(d.folder); return f ? `${f.p.name} › ${f.name}` : ''; };
+const plural = (n, w) => { const m = n % 100; const word = n === 1 ? w[0] : n === 2 ? w[1] : m >= 3 && m <= 10 ? w[2] : w[3]; return n <= 2 ? word : `<span class="num">${fmt(n)}</span> ${word}`; };
+const W = { dash: ['لوحة واحدة', 'لوحتان', 'لوحات', 'لوحة'], folder: ['مجلد واحد', 'مجلدان', 'مجلدات', 'مجلداً'], proj: ['مشروع واحد', 'مشروعان', 'مشاريع', 'مشروعاً'], card: ['بطاقة واحدة', 'بطاقتان', 'بطاقات', 'بطاقة'], table: ['جدول واحد', 'جدولان', 'جداول', 'جدولاً'] };
+
+/* ---------- home ---------- */
+function renderHome() {
+  const ps = projects();
+  let h = `<h1>الرئيسية</h1><p class="lede">ما فتحته مؤخراً وما ميّزته بنجمة، ثم كل المشاريع.</p>`;
+  const recentHtml = () => {
+    if (S.state === 'loading') return skRows(6);
+    if (S.state === 'error') return errBox('الرئيسية');
+    const rec = S.state === 'empty' ? [] : RECENT.map(([k, ref, when]) => {
+      if (k === 'dash') { const d = dashById(ref); return d && { href: `/dashboards/${d.id}`, icon: 'dash', name: esc(d.t), path: dashPath(d), when, kind: 'لوحة' }; }
+      const p = browseDbs().find((x) => x.id === ref[0]); return p && { href: `/data/${p.id}/${ref[1]}`, icon: 'table', name: ref[1], mono: true, path: p.name, when, kind: 'جدول' };
+    }).filter(Boolean);
+    if (!rec.length) return `<div class="sheet"><div class="empty"><p>لم تفتح شيئاً بعد.</p><p>تظهر هنا آخر ثماني لوحات وجداول فتحتها، من هذا الجهاز ومن غيره. ابدأ من مشروع في الأسفل.</p></div></div>`;
+    return `<div class="sheet">${rec.map((r) => `<a class="lrow" href="#${r.href}">${ic(r.icon)}<span class="who"><b>${r.mono ? `<span class="mono ltr">${r.name}</span>` : r.name}</b><small>${esc(r.path)}</small></span><span class="kind">${r.kind}</span><span class="when">${r.when}</span></a>`).join('')}</div>`;
+  };
+  const favHtml = () => {
+    if (S.state === 'loading') return skRows(3);
+    if (S.state === 'error') return `<div class="sheet"><div class="empty"><p>المفضلة تنتظر تحميل الرئيسية.</p></div></div>`;
+    const favs = S.state === 'empty' ? [] : allDash().filter((d) => S.fav.has(d.id));
+    if (!favs.length) return `<div class="sheet"><div class="empty"><p>لا لوحات مفضلة.</p><p>اضغط ${ic('star', 'inl')} بجانب عنوان أي لوحة لتجدها هنا وفي أعلى قائمة اللوحات.</p></div></div>`;
+    return `<div class="sheet">${favs.map((d) => `<div class="lrow hov"><a href="#/dashboards/${d.id}" class="who"><b>${esc(d.t)}</b><small>${esc(dashPath(d))}</small></a><button class="ib sm fav" aria-pressed="true" data-act="fav" data-id="${d.id}" aria-label="إزالة «${esc(d.t)}» من المفضلة">${ic('star')}</button></div>`).join('')}</div>`;
+  };
+  h += `<div class="home-grid"><section><div class="sec-h"><h2>آخر ما فتحت</h2></div>${recentHtml()}</section><section><div class="sec-h"><h2>المفضلة</h2></div>${favHtml()}</section></div>`;
+  const cap = 8, shown = ps.slice(0, cap);
+  h += `<section><div class="sec-h"><h2>كل المشاريع</h2><a href="#/dashboards">${ps.length > cap ? `عرض الكل (${ps.length})` : 'كل اللوحات'}</a></div>`;
+  if (S.state === 'loading') h += `<div class="proj-grid">${Array.from({ length: 4 }, () => `<div class="pcell"><span class="sk" style="width:32px;height:32px"></span><span style="flex:1;gap:7px"><span class="sk" style="width:60%"></span><span class="sk" style="width:40%;height:9px"></span></span></div>`).join('')}</div>`;
+  else if (S.state === 'error') h += `<div class="sheet"><div class="empty"><p>المشاريع تنتظر تحميل الرئيسية.</p></div></div>`;
+  else {
+    const cells = shown.map((p) => { const dc = p.folders.reduce((a, f) => a + dashIn(f.id).length, 0); return `<a class="pcell" href="#/projects/${p.id}"><span class="mark lg" aria-hidden="true">${p.mark}</span><span><b>${esc(p.name)}</b><small>${plural(p.folders.length, W.folder)} · ${plural(dc, W.dash)}</small></span></a>`; });
+    const cols = phone() ? 1 : innerWidth <= 1240 ? 3 : 4;
+    while (cells.length % cols) cells.push('<span class="pcell blank" aria-hidden="true"></span>');
+    h += `<div class="proj-grid">${cells.join('')}</div>`;
+  }
+  h += '</section>';
+  return h + foot();
+}
+
+/* ---------- dashboards browse ---------- */
+function rowMenuBtn(kind, id, name) { return admin() ? `<button class="ib sm" data-act="rowmenu" data-kind="${kind}" data-id="${id}" aria-haspopup="menu" aria-expanded="false" aria-label="إجراءات «${esc(name)}»">${ic('more')}</button>` : ''; }
+function renderAll() {
+  const ps = projects();
+  if (ps.length === 1) return renderProject(ps[0].id, true);
+  const total = ps.reduce((a, p) => a + p.folders.length, 0), dc = allDash().length;
+  let h = crumbs('dashboards', [['اللوحات']]) + `<div class="title-row"><div><h1>اللوحات</h1><p class="lede">${plural(ps.length, W.proj)}، ${plural(total, W.folder)}، ${plural(dc, W.dash)}. لكل مشروع قاعدة بيانات واحدة، ولوحاته في مجلداته.</p></div></div>`;
+  if (S.state === 'loading') return h + `<div style="margin-top:18px">${skRows(6)}</div>`;
+  if (S.state === 'error') return h + `<div style="margin-top:18px">${errBox('المشاريع')}</div>`;
+  h += `<div class="sheet" style="margin-top:18px"><table class="tbl"><thead><tr><th>المشروع</th><th>المجلدات</th><th>اللوحات</th><th>القاعدة</th></tr></thead><tbody>`;
+  h += ps.map((p) => { const d = p.folders.reduce((a, f) => a + dashIn(f.id).length, 0); return `<tr class="r nostar"><td class="c-n"><span class="nmcell"><span class="mark" aria-hidden="true">${p.mark}</span><a href="#/projects/${p.id}">${esc(p.name)}</a></span></td><td class="n c-m" data-more=" مجلدات · ${d} لوحات"><span class="num">${p.folders.length}</span></td><td class="n c-m2"><span class="num">${d}</span></td><td class="m c-m2"><span class="mono ltr">${p.engine}</span></td></tr>`; }).join('');
+  return h + '</tbody></table></div>' + foot();
+}
+function renderProject(pid, asAll) {
+  const p = projects().find((x) => x.id === pid);
+  if (!p) return renderMissing();
+  const parts = asAll ? [['اللوحات']] : [['اللوحات', '/dashboards'], [p.name]];
+  const dc = p.folders.reduce((a, f) => a + dashIn(f.id).length, 0);
+  let h = crumbs('dashboards', parts) + `<div class="title-row"><div class="h1-row">${asAll ? '' : `<span class="mark lg" aria-hidden="true">${p.mark}</span>`}<div><h1>${asAll ? 'اللوحات' : esc(p.name)}</h1><p class="lede">${plural(p.folders.length, W.folder)}، ${plural(dc, W.dash)}${asAll ? ` في ${esc(p.name)}` : ''}.</p></div></div>${admin() ? `<div class="actions"><button class="btn" data-act="new-folder" data-p="${p.id}">${ic('folder')}مجلد جديد</button></div>` : ''}</div>`;
+  if (S.state === 'loading') return h + `<div style="margin-top:18px">${skRows(4)}</div>`;
+  if (S.state === 'error') return h + `<div style="margin-top:18px">${errBox('المجلدات')}</div>`;
+  const rows = [];
+  if (S.newRow?.kind === 'folder' && S.newRow.p === p.id) rows.push(`<tr><td colspan="4"><form class="inline-new" data-form="new-folder" data-p="${p.id}">${ic('folder')}<input class="field" id="newName" placeholder="اسم المجلد" aria-label="اسم المجلد الجديد" maxlength="80" autocomplete="off" style="width:260px"><button class="btn primary">إنشاء</button><button class="btn" type="button" data-act="cancel-new">إلغاء</button><span class="field-hint" id="newHint">يظهر لمن يملك صلاحية المشروع كله. الصلاحية لكل مجلد من الإعدادات ← الصلاحيات.</span></form></td></tr>`);
+  p.folders.forEach((f) => {
+    const n = dashIn(f.id).length;
+    if (S.rename?.kind === 'folder' && S.rename.id === f.id) { rows.push(renameRow('folder', f.id, f.name, 4)); return; }
+    rows.push(`<tr class="r nostar" data-row="folder-${f.id}"><td class="c-n"><span class="nmcell">${ic('folder')}<a href="#/folders/${f.id}">${esc(f.name)}</a></span></td><td class="n c-m" data-more=" لوحات · عُدّل ${f.d[0]?.[3] || 'اليوم'}"><span class="num">${n}</span></td><td class="m c-m2">${f.d[0]?.[3] || 'اليوم'}</td><td class="act">${rowMenuBtn('folder', f.id, f.name)}</td></tr>`);
+    if (S.confirm?.kind === 'folder' && S.confirm.id === f.id) rows.push(confirmRow('folder', f, 4));
+  });
+  if (!p.folders.length) return h + `<div class="sheet" style="margin-top:18px">${rows.join('') ? `<table class="tbl"><tbody>${rows.join('')}</tbody></table>` : ''}<div class="empty"><p>لا مجلدات في هذا المشروع.</p><p>${admin() ? 'اللوحات تعيش في مجلدات. أنشئ مجلداً ثم أضف إليه لوحة.' : 'لا شيء مشترك معك هنا بعد. اطلب من المسؤول صلاحية مجلد.'}</p>${admin() && !rows.length ? `<button class="btn" data-act="new-folder" data-p="${p.id}">${ic('folder')}مجلد جديد</button>` : ''}</div></div>` + foot();
+  return h + `<div class="sheet" style="margin-top:18px"><table class="tbl"><thead><tr><th>المجلد</th><th>اللوحات</th><th>آخر تعديل</th><th class="act"><span class="sr">إجراءات</span></th></tr></thead><tbody>${rows.join('')}</tbody></table></div><p class="status-line" role="status" id="rowStatus"></p>` + foot();
+}
+function renameRow(kind, id, name, span) { return `<tr><td colspan="${span}"><form class="inline-new" data-form="rename" data-kind="${kind}" data-id="${id}">${ic(kind === 'folder' ? 'folder' : 'dash')}<input class="field" id="renameIn" value="${esc(name)}" aria-label="الاسم الجديد" maxlength="80" autocomplete="off" style="width:280px"><button class="btn primary">حفظ</button><button class="btn" type="button" data-act="cancel-rename">إلغاء</button><span class="field-hint" id="renameHint">Enter للحفظ، Esc للإلغاء. الرابط لا يتغير.</span></form></td></tr>`; }
+function confirmRow(kind, obj, span) {
+  if (kind === 'folder') {
+    const n = dashIn(obj.id).length;
+    return `<tr class="confirm"><td colspan="${span}"><div class="confirm-in">${n ? `<p>لا يُحذف «${esc(obj.name)}» وفيه ${plural(n, W.dash)}.<small>انقل لوحاته إلى مجلد آخر أولاً، فلا تضيع لوحة بحذف مجلد.</small></p><button class="btn" data-act="cancel-confirm">حسناً</button>` : `<p>حذف المجلد «${esc(obj.name)}»؟<small>المجلد فارغ، وتُحذف معه صلاحياته.</small></p><button class="btn danger" data-act="do-delete" data-kind="folder" data-id="${obj.id}">حذف المجلد</button><button class="btn" data-act="cancel-confirm">إلغاء</button>`}</div></td></tr>`;
+  }
+  return `<tr class="confirm"><td colspan="${span}"><div class="confirm-in"><p>حذف «${esc(obj.t)}» و${plural(obj.cards, W.card)} نهائياً؟<small>لا يمكن التراجع. الروابط العامة والتقارير المجدولة لهذه اللوحة تتوقف معها.</small></p><button class="btn danger" data-act="do-delete" data-kind="dash" data-id="${obj.id}">حذف اللوحة</button><button class="btn" data-act="cancel-confirm">إلغاء</button></div></td></tr>`;
+}
+function renderFolder(fid) {
+  const f = folderById(fid);
+  if (!f) return renderMissing();
+  const one = projects().length === 1;
+  const parts = one ? [['اللوحات', '/dashboards'], [f.name]] : [['اللوحات', '/dashboards'], [f.p.name, `/projects/${f.p.id}`], [f.name]];
+  const ds = S.state === 'empty' ? [] : dashIn(fid);
+  let h = crumbs('dashboards', parts) + `<div class="title-row"><div><h1>${esc(f.name)}</h1><p class="lede">${ds.length ? plural(ds.length, W.dash) : 'مجلد فارغ'} في ${esc(f.p.name)}.</p></div>${admin() ? `<div class="actions"><button class="btn" data-act="new-dash" data-f="${fid}">${ic('plus')}لوحة جديدة</button></div>` : ''}</div>`;
+  if (S.state === 'loading') return h + `<div style="margin-top:18px">${skRows(4)}</div>`;
+  if (S.state === 'error') return h + `<div style="margin-top:18px">${errBox('اللوحات')}</div>`;
+  const rows = [];
+  if (S.newRow?.kind === 'dash' && S.newRow.f === fid) rows.push(`<tr><td colspan="5"><form class="inline-new" data-form="new-dash" data-f="${fid}">${ic('dash')}<input class="field" id="newName" placeholder="اسم اللوحة" aria-label="اسم اللوحة الجديدة" maxlength="80" autocomplete="off" style="width:260px"><button class="btn primary">إنشاء وفتحها</button><button class="btn" type="button" data-act="cancel-new">إلغاء</button><span class="field-hint" id="newHint">تُفتح فارغة، وتضيف إليها البطاقات من «تعديل».</span></form></td></tr>`);
+  ds.forEach((d) => {
+    if (S.rename?.kind === 'dash' && S.rename.id === d.id) { rows.push(renameRow('dash', d.id, d.t, 5)); return; }
+    rows.push(`<tr class="r" data-row="dash-${d.id}"><td class="w-star"><button class="ib sm fav" data-act="fav" data-id="${d.id}" aria-pressed="${S.fav.has(d.id)}" aria-label="${S.fav.has(d.id) ? 'إزالة من المفضلة' : 'إضافة إلى المفضلة'}: ${esc(d.t)}">${ic('star')}</button></td><td class="c-n"><span class="nmcell"><a href="#/dashboards/${d.id}">${esc(d.t)}</a></span></td><td class="n c-m" data-more=" · ${d.when}">${plural(d.cards, W.card)}</td><td class="m c-m2">${d.when}</td><td class="act">${rowMenuBtn('dash', d.id, d.t)}</td></tr>`);
+    if (S.confirm?.kind === 'dash' && S.confirm.id === d.id) rows.push(confirmRow('dash', d, 5));
+  });
+  if (!ds.length && !rows.length) return h + `<div class="sheet" style="margin-top:18px"><div class="empty"><p>لا لوحات في هذا المجلد.</p><p>${admin() ? 'أنشئ لوحة هنا، أو انقل إليه لوحة من مجلد آخر من قائمة «…» بجانبها.' : 'لم يُشارك معك شيء هنا بعد.'}</p>${admin() ? `<button class="btn" data-act="new-dash" data-f="${fid}">${ic('plus')}لوحة جديدة</button>` : ''}</div></div>` + foot();
+  return h + `<div class="sheet" style="margin-top:18px"><table class="tbl"><thead><tr><th class="w-star"><span class="sr">المفضلة</span></th><th>اللوحة</th><th>البطاقات</th><th>آخر تعديل</th><th class="act"><span class="sr">إجراءات</span></th></tr></thead><tbody>${rows.join('')}</tbody></table></div><p class="status-line" role="status" id="rowStatus"></p>` + foot();
+}
+const renderMissing = () => `<h1>لم نجد هذه الصفحة</h1><p class="lede">ربما نُقلت أو حُذفت، أو ليست لك صلاحية عليها.</p><p style="margin-top:14px"><a class="btn" href="#/">العودة إلى الرئيسية</a></p>`;
+
+/* ---------- dashboard ---------- */
+const TODAY = new Date(Date.UTC(2026, 11, 6));
+const iso = (d) => d.toISOString().slice(0, 10);
+const addD = (d, n) => new Date(d.getTime() + n * 864e5);
+const PRESETS = [['today', 'اليوم', () => [TODAY, TODAY]], ['yesterday', 'أمس', () => [addD(TODAY, -1), addD(TODAY, -1)]], ['7d', 'آخر 7 أيام', () => [addD(TODAY, -6), TODAY]], ['30d', 'آخر 30 يوماً', () => [addD(TODAY, -29), TODAY]], ['90d', 'آخر 90 يوماً', () => [addD(TODAY, -89), TODAY]], ['mtd', 'هذا الشهر', () => [new Date(Date.UTC(2026, 11, 1)), TODAY]], ['lm', 'الشهر الماضي', () => [new Date(Date.UTC(2026, 10, 1)), new Date(Date.UTC(2026, 10, 30))]], ['ytd', 'هذه السنة', () => [new Date(Date.UTC(2026, 0, 1)), TODAY]]];
+const range = (k) => { const [a, b] = PRESETS.find((p) => p[0] === k)[2](); return [a, b, Math.round((b - a) / 864e5) + 1]; };
+function renderDash(id, q) {
+  const d = dashById(id);
+  if (!d) return renderMissing();
+  S.period = q.get('period') || S.period;
+  const f = folderById(d.folder);
+  const [a, b, days] = range(S.period);
+  const one = projects().length === 1;
+  const parts = one ? [[f.name, `/folders/${f.id}`]] : [[f.p.name, `/projects/${f.p.id}`], [f.name, `/folders/${f.id}`]];
+  const k = days / 30;
+  const fav = S.fav.has(id);
+  let h = crumbs('dashboards', parts) + `<div class="title-row"><div class="h1-row"><h1>${esc(d.t)}</h1><button class="ib sm fav" data-act="fav" data-id="${id}" aria-pressed="${fav}" aria-label="${fav ? 'إزالة من المفضلة' : 'إضافة إلى المفضلة'}" title="${fav ? 'في المفضلة' : 'إضافة إلى المفضلة'}">${ic('star')}</button>${admin() && id === 11 ? `<button class="tag" data-act="more" aria-label="رابطان عامان لهذه اللوحة، إدارتهما">${ic('globe')}رابطان عامان</button>` : ''}<span class="tag">بيانات تجريبية</span></div>`;
+  h += `<div class="actions" role="group" aria-label="إجراءات اللوحة"><button class="btn" data-act="copy">${ic('link')}<span class="lbl-d" id="copyLbl">نسخ الرابط مع الفلاتر</span></button><button class="btn" aria-haspopup="dialog">${ic('down')}<span class="lbl-d">تصدير</span>${ic('chev')}</button>${admin() ? `<a class="btn edit" href="#/dashboards/${id}/edit">${ic('edit')}تعديل</a>` : ''}<button class="ib" aria-label="تحديث كل البطاقات" title="تحديث كل البطاقات">${ic('refresh')}</button>${admin() ? `<button class="ib" id="moreBtn" data-act="more" aria-haspopup="menu" aria-expanded="false" aria-label="إجراءات أخرى للوحة">${ic('more')}</button>` : ''}</div></div>`;
+  const pName = PRESETS.find((p) => p[0] === S.period)[1];
+  h += `<div class="filters" role="toolbar" aria-label="الفلاتر"><button class="chip" id="perChip" data-act="period" aria-haspopup="dialog" aria-expanded="false" aria-controls="perPop"><span><span class="f-l">الفترة</span> ${pName} <span class="f-d ltr">${a.getTime() === b.getTime() ? iso(a) : `${iso(a)} – ${iso(b)}`}</span></span>${ic('chev')}</button><button class="chip city"><span><span class="f-l">المدينة</span> كل المدن</span>${ic('chev')}</button><span class="fresh">${ic('clock')}آخر تحديث قبل 3 دقائق</span>
+  <div class="pop" id="perPop" role="dialog" aria-label="الفترة" hidden><div class="grab" aria-hidden="true"></div><div role="radiogroup" aria-label="فترات جاهزة">${PRESETS.map(([key, l]) => { const [x, y] = range(key); return `<button class="preset" role="radio" aria-checked="${key === S.period}" data-act="preset" data-k="${key}"><span>${l}</span><small class="ltr">${x.getTime() === y.getTime() ? iso(x).slice(5) : `${iso(x).slice(5)} – ${iso(y).slice(5)}`}</small></button>`; }).join('')}</div></div></div>`;
+  if (!d.cards) return h.replace(/<div class="filters"[\s\S]*$/, '') + `<div class="sheet" style="margin-top:18px"><div class="empty"><p>لوحة فارغة.</p><p>${admin() ? 'أضف أول بطاقة من «تعديل»، أو من «جديد» في الشريط العلوي.' : 'لم تُضف إليها بطاقات بعد.'}</p>${admin() ? `<a class="btn" href="editor-comp.html?state=new">${ic('plus')}بطاقة جديدة</a>` : ''}</div></div>` + foot();
+  const kpis = [['الإيرادات', 1284500 * k, 'ر.س', 6.5], ['الطلبات', 8412 * k, '', 3.1], ['متوسط السلة', 152.7, 'ر.س', -1.4], ['المرتجعات', 214 * k, '', -0.8]];
+  h += '<div class="board">' + kpis.map(([t, v, u, dl]) => `<div class="cell kpi"><div class="c-head"><h2>${t}</h2></div><div class="kpi-v"><span class="num">${t === 'متوسط السلة' ? v.toFixed(1) : fmt(v)}</span>${u ? `<span class="u">${u}</span>` : ''}</div><div class="kpi-d"><span class="delta ${dl > 0 ? 'up' : 'down'}">${dl > 0 ? '▲' : '▼'} ${Math.abs(dl)}%</span><span>مقابل الفترة السابقة</span></div></div>`).join('');
+  const n = Math.min(days, 30), pts = Array.from({ length: Math.max(n, 2) }, (_, i) => 120 + 40 * Math.sin(i * .7) + i * 2.2 + ((i * 37) % 17));
+  const max = Math.max(...pts) * 1.08, path = pts.map((v, i) => `${(i / (pts.length - 1)) * 100},${100 - (v / max) * 100}`).join(' ');
+  h += `<div class="cell span-3"><div class="c-head"><h2>الإيرادات اليومية</h2><span class="c-meta">قبل 3 دقائق</span></div><div class="chart"><div class="y"><span>0</span><span>25K</span><span>50K</span><span>75K</span></div><div class="plot"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-label="خط الإيرادات اليومية"><g stroke="var(--grid)" stroke-width="1" vector-effect="non-scaling-stroke"><line x1="0" x2="100" y1="0" y2="0" vector-effect="non-scaling-stroke"/><line x1="0" x2="100" y1="33" y2="33" vector-effect="non-scaling-stroke"/><line x1="0" x2="100" y1="66" y2="66" vector-effect="non-scaling-stroke"/></g><polyline points="${path}" fill="none" stroke="var(--accent)" stroke-width="1.75" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg></div></div><div class="x"><span>${iso(a).slice(5)}</span><span>${iso(addD(a, Math.floor(days / 2))).slice(5)}</span><span>${iso(b).slice(5)}</span></div></div>`;
+  const cities = [['الرياض', 41], ['جدة', 28], ['الدمام', 14], ['مكة', 10], ['المدينة', 7]];
+  h += `<div class="cell bars"><div class="c-head"><h2>الطلبات حسب المدينة</h2></div><div class="bar-list">${cities.map(([c, v]) => `<div class="bar"><span>${c}</span><span class="bar-track"><span class="bar-fill" style="width:${v * 1.9}%"></span><span class="bar-val">${fmt(8412 * k * v / 100)}</span></span></div>`).join('')}</div></div></div>`;
+  return h + `<p class="status-line" role="status" id="rowStatus"></p>` + foot();
+}
+function renderEdit(id) { const d = dashById(id); return crumbs('dashboards', [[d ? d.t : 'لوحة', `/dashboards/${id}`]]) + `<h1 style="margin-top:8px">تعديل اللوحة</h1><p class="lede">الفلاتر والتبويبات ومكان البطاقات وحجمها، في وضع التعديل على اللوحة نفسها (المرحلة الثالثة، arrange-comp.html). هذا الرابط يحل محل <span class="mono ltr">/admin/dashboards/${id}</span>.</p>` + foot(); }
+
+/* ---------- data ---------- */
+function renderData(db, table) {
+  const dbs = browseDbs();
+  if (!db) {
+    let h = crumbs('data', [['البيانات']]) + `<h1 style="margin-top:8px">البيانات</h1><p class="lede">اختر قاعدة لتتصفح جداولها وتبحث عن سجل. ترى القواعد التي تملك فيها صلاحية تصفح الجداول.</p>`;
+    if (S.state === 'loading') return h + `<div style="margin-top:18px">${skRows(4)}</div>`;
+    if (S.state === 'error') return h + `<div style="margin-top:18px">${errBox('القواعد')}</div>`;
+    return h + `<div class="sheet" style="margin-top:18px">${dbs.map((p) => `<a class="lrow" href="#/data/${p.id}"><span class="mark" aria-hidden="true">${p.mark}</span><span class="who"><b>${esc(p.name)}</b><small><span class="mono ltr">${p.engine}</span></small></span><span class="kind">${plural(tablesOf(p.id).length, W.table)}</span>${ic('chevS')}</a>`).join('')}</div>` + foot();
+  }
+  const p = dbs.find((x) => x.id === db);
+  if (!p) return renderMissing();
+  const parts = dbs.length > 1 ? [['البيانات', '/data'], [p.name, table ? `/data/${db}` : null]] : [['البيانات', table ? `/data/${db}` : null]];
+  if (table) parts.push([table]);
+  let h = crumbs('data', parts);
+  if (table) return h + `<h1 style="margin-top:8px"><span class="mono ltr" style="font-size:20px">${esc(table)}</span></h1><div class="sheet" style="margin-top:18px"><div class="empty"><p>الجدول والسجل يصممهما مسار لاحق.</p><p>هنا يبدأ مستعرض البيانات: فلاتر بأكثر من شرط، والسجل في لوحة جانبية، والأعمدة المرتبطة روابط (المعتمد في مراجعة التجربة).</p></div></div>` + foot();
+  h += `<h1 style="margin-top:8px">${esc(p.name)}</h1><p class="lede">${plural(tablesOf(db).length, W.table)} في <span class="mono ltr">${p.engine}</span>.${dbs.length === 1 ? ' قاعدة واحدة، فلا خطوة لاختيارها.' : ''}</p>`;
+  if (S.state === 'loading') return h + `<div style="margin-top:18px">${skRows(5)}</div>`;
+  if (S.state === 'error') return h + `<div style="margin-top:18px">${errBox('الجداول')}</div>`;
+  return h + `<div class="sheet" style="margin-top:18px"><table class="tbl"><thead><tr><th>الجدول</th><th>الصفوف تقريباً</th></tr></thead><tbody>${tablesOf(db).map(([t, n]) => `<tr class="r nostar"><td class="c-n"><span class="nmcell">${ic('table')}<a class="mono ltr" style="font-size:13px" href="#/data/${db}/${t}">${t}</a></span></td><td class="n c-m" data-more=" صف"><span class="num">${fmt(n)}</span></td></tr>`).join('')}</tbody></table></div>` + foot();
+}
+
+/* ---------- settings ---------- */
+const WHERE = {
+  identity: ['الهوية', 'اسم المنتج، والشعار، ولون الواجهة، ولون المخططات.', '/settings/identity', 'جديد', 'identity-comp.html'],
+  people: ['الأشخاص', 'إضافة الأشخاص بالبريد، والدور، وكلمة المرور، وفك ربط الدخول.', '/settings/people', '/admin/users', 'الشاشة الحالية كما هي'],
+  permissions: ['الصلاحيات', 'صلاحية كل شخص على كل مشروع ومجلد، وتصفح الجداول لكل مشروع.', '/settings/permissions', '/admin/permissions', 'الشاشة الحالية كما هي'],
+  databases: ['قواعد البيانات', 'الاتصال، واختباره، والمهلة، وحد الصفوف لكل قاعدة. المجلدات خرجت من هنا إلى صفحة اللوحات.', '/settings/databases', '/admin/projects', 'الشاشة الحالية بلا قسم المجلدات'],
+  'public-links': ['الروابط العامة', 'كل رابط عام مفتوح، ومن أنشأه، وآخر فتح، وإلغاؤه.', '/settings/public-links', 'جديد', 'share-comp.html'],
+  reports: ['التقارير المجدولة', 'كل تقرير بالبريد، وموعده، ومستلموه، وآخر إرسال.', '/settings/reports', 'جديد', 'schedule-comp.html'],
+  alerts: ['التنبيهات', 'كل تنبيه على رقم بطاقة، وحالته، وقربه من حده.', '/settings/alerts', 'جديد', 'alerts-comp.html'],
+  'query-log': ['سجل الاستعلامات', 'تشغيلات البطاقات، والبطيء منها، وما فشل ولماذا.', '/settings/query-log', 'جديد', 'querylog-comp.html']
+};
+function renderSettings(page) {
+  if (page === 'general') {
+    const ch = S.shape !== S.savedShape;
+    return crumbs('settings', [['الإعدادات'], ['عام']]) + `<h1 style="margin-top:8px">عام</h1><p class="lede">ما يخص المؤسسة كلها. ما يخصك أنت (المظهر واللغة) في قائمة حسابك.</p>
+    <section class="set-sec" style="margin-top:8px"><h2 id="shapeH">شكل البطاقات</h2><p>ينطبق على كل اللوحات معاً، فلا تختلف لوحة عن أخرى. لا تتغير البيانات ولا ترتيب البطاقات.</p>
+    <div class="shape-pick" role="radiogroup" aria-labelledby="shapeH">${[['seamed', 'متلاصقة', 'خلايا يفصلها خط رفيع. أكثف، وهي الافتراضي.'], ['spaced', 'منفصلة', 'لكل بطاقة إطارها، وبينها فراغ صغير.']].map(([k, l, s]) => `<button class="shape" role="radio" aria-checked="${S.shape === k}" data-act="shape" data-k="${k}"><span class="mini ${k === 'spaced' ? 'spaced' : ''}" aria-hidden="true"><i></i><i></i><i></i><i></i><i class="w3"></i><i class="h2"></i></span><b>${l}</b><small>${s}</small></button>`).join('')}</div>
+    <div class="save-row"><button class="btn ${ch ? 'primary' : ''}" data-act="save-shape" ${ch ? '' : 'disabled'}>حفظ</button><span role="status" id="shapeNote">${ch ? 'تغيير غير محفوظ' : S.savedNote || 'لا تغييرات'}</span></div></section>` + foot();
+  }
+  const w = WHERE[page];
+  if (!w) return renderMissing();
+  return crumbs('settings', [['الإعدادات'], [w[0]]]) + `<h1 style="margin-top:8px">${w[0]}</h1><p class="lede">${w[1]}</p><dl class="where"><dt>الرابط</dt><dd><span class="mono ltr">${w[2]}</span></dd><dt>يحل محل</dt><dd>${w[3] === 'جديد' ? 'لا شيء، صفحة جديدة' : `<span class="mono ltr">${w[3]}</span> (يُحوَّل تلقائياً)`}</dd><dt>تصميمها</dt><dd>${w[4].endsWith('.html') ? `<a class="link" href="${w[4]}">${w[4]}</a>` : w[4]}</dd></dl>` + foot();
+}
+
+/* ---------- render ---------- */
+function render() {
+  const { path, q } = current();
+  const sec = section(path);
+  let m, ctx = {}, html = '', colSec = sec, title = 'مِجهَر';
+  if (sec === 'settings' && !admin()) { history.replaceState(null, '', '#/'); note = `${path} → / (للمسؤول وحده)`; return render(); }
+  if (sec === 'data' && !browseDbs().length) { history.replaceState(null, '', '#/'); note = `${path} → / (بلا صلاحية تصفح)`; return render(); }
+  if (path === '/data' && browseDbs().length === 1) { const to = `/data/${browseDbs()[0].id}`; note = `/data → ${to} (قاعدة واحدة)`; history.replaceState(null, '', '#' + to); return render(); }
+  if (path === '/settings') { history.replaceState(null, '', '#/settings/general'); return render(); }
+  if (path === '/') { html = renderHome(); colSec = phone() ? 'dashboards' : null; }
+  else if (path === '/dashboards') { html = renderAll(); }
+  else if ((m = path.match(/^\/projects\/(\d+)$/))) { ctx.project = +m[1]; html = renderProject(+m[1]); }
+  else if ((m = path.match(/^\/folders\/(\d+)$/))) { ctx.folder = +m[1]; html = renderFolder(+m[1]); }
+  else if ((m = path.match(/^\/dashboards\/(\d+)\/edit$/))) { ctx.dash = +m[1]; html = renderEdit(+m[1]); }
+  else if ((m = path.match(/^\/dashboards\/(\d+)$/))) { ctx.dash = +m[1]; html = renderDash(+m[1], q); }
+  else if ((m = path.match(/^\/data(?:\/(\d+))?(?:\/(\w+))?$/))) { ctx.db = m[1] ? +m[1] : null; ctx.table = m[2]; html = renderData(ctx.db, ctx.table); }
+  else if ((m = path.match(/^\/settings\/([\w-]+)(?:\/\d+)?$/))) { ctx.page = m[1]; html = renderSettings(m[1]); }
+  else html = renderMissing();
+  renderRail(sec);
+  const colState = S.state === 'loading' || S.state === 'error' ? S.state : 'data';
+  const colTitle = { dashboards: 'اللوحات', data: 'البيانات', settings: 'الإعدادات' }[colSec];
+  if (colSec) $('col').innerHTML = colState === 'loading' && colSec !== 'settings' ? colSkeleton(colTitle) : colState === 'error' && colSec !== 'settings' ? colError(colTitle) : colSec === 'dashboards' ? renderTreeCol(ctx) : colSec === 'data' ? renderDataCol(ctx) : renderSetCol(ctx);
+  else $('col').innerHTML = '';
+  app.classList.toggle('nocol', !colSec || (S.colHidden && !phone()));
+  $('main').innerHTML = html;
+  const h1 = $('main').querySelector('h1'); document.title = `${h1 ? h1.textContent : 'مجهر'} · مِجهَر`;
+  $('rRoute').textContent = (note ? note + '  ·  ' : '') + path + (q.toString() ? '?' + q : '');
+  note = '';
+  renderNewMenu(ctx);
+  const tq = $('treeQ'); if (tq && S.filterFocus) { tq.focus(); tq.setSelectionRange(tq.value.length, tq.value.length); }
+  const ni = $('newName') || $('renameIn'); if (ni) ni.focus();
+  S.ctx = ctx;
+}
+
+/* ---------- menus ---------- */
+function renderNewMenu(ctx) {
+  const d = ctx.dash && dashById(ctx.dash), f = d ? folderById(d.folder) : ctx.folder ? folderById(ctx.folder) : null;
+  const p = f ? f.p : ctx.project ? projects().find((x) => x.id === ctx.project) : projects().length === 1 ? projects()[0] : null;
+  $('newMenu').innerHTML = `<div class="grab" aria-hidden="true"></div><button class="mi tall" role="menuitem" data-act="new-dash" data-f="${f ? f.id : p ? p.folders[0]?.id : projects()[0].folders[0].id}">${ic('dash')}<span>لوحة جديدة<small>${f ? `في «${esc(f.name)}»` : 'تختار مجلدها بعد الاسم'}</small></span></button>${d ? `<a class="mi tall" role="menuitem" href="editor-comp.html?state=new">${ic('edit')}<span>بطاقة في هذه اللوحة<small>${esc(d.t)}، تُفتح في المحرر</small></span></a>` : ''}<button class="mi tall" role="menuitem" data-act="new-folder" data-p="${p ? p.id : projects()[0].id}">${ic('folder')}<span>مجلد جديد<small>${p ? `في «${esc(p.name)}»` : 'تختار مشروعه بعد الاسم'}</small></span></button>`;
+}
+let openMenu = null, openBtn = null;
+function closeAll() {
+  document.querySelectorAll('.menu:not([hidden]), .pop:not([hidden])').forEach((m) => { m.hidden = true; });
+  document.querySelectorAll('[aria-expanded="true"]').forEach((b) => { if (b.id !== 'menuBtn' && !b.classList.contains('tw')) b.setAttribute('aria-expanded', 'false'); });
+  const fm = $('floatMenu'); if (fm) fm.remove();
+  if (!S.drawer) $('scrim').classList.remove('on');
+  openMenu = null;
+}
+function toggle(menu, btn) {
+  const was = !menu.hidden; closeAll(); if (was) return;
+  menu.hidden = false; btn.setAttribute('aria-expanded', 'true'); openMenu = menu; openBtn = btn;
+  if (phone()) $('scrim').classList.add('on');
+  const first = menu.querySelector('[role="radio"][aria-checked="true"]') || menu.querySelector('[role^="menuitem"], [role="radio"]'); if (first) first.focus();
+}
+function floatMenu(btn, html) {
+  closeAll();
+  const m = document.createElement('div'); m.className = 'menu'; m.id = 'floatMenu'; m.setAttribute('role', 'menu'); m.innerHTML = '<div class="grab" aria-hidden="true"></div>' + html;
+  document.body.appendChild(m);
+  if (!phone()) {
+    const r = btn.getBoundingClientRect();
+    m.style.position = 'fixed'; m.style.insetInlineEnd = 'auto'; m.style.insetInlineStart = 'auto';
+    const below = r.bottom + 6 + m.offsetHeight < innerHeight;
+    m.style.top = (below ? r.bottom + 6 : r.top - 6 - m.offsetHeight) + 'px';
+    m.style.insetInlineEnd = Math.max(8, r.left) + 'px';
+  } else $('scrim').classList.add('on');
+  btn.setAttribute('aria-expanded', 'true'); openMenu = m; openBtn = btn;
+  const first = m.querySelector('[role="menuitem"]:not([aria-disabled="true"])'); if (first) first.focus();
+}
+function rowMenu(btn) {
+  const kind = btn.dataset.kind, id = +btn.dataset.id;
+  if (kind === 'folder') {
+    const f = folderById(id), n = dashIn(id).length;
+    floatMenu(btn, `<div class="menu-h">${esc(f.name)}</div><button class="mi" role="menuitem" data-act="rename" data-kind="folder" data-id="${id}">${ic('edit')}إعادة تسمية</button><button class="mi danger" role="menuitem" data-act="confirm" data-kind="folder" data-id="${id}">${ic('trash')}حذف المجلد${n ? `<small style="margin-inline-start:auto">فيه ${n}</small>` : ''}</button>`);
+  } else {
+    const d = dashById(id);
+    floatMenu(btn, `<div class="menu-h">${esc(d.t)}</div><button class="mi" role="menuitem" data-act="rename" data-kind="dash" data-id="${id}">${ic('edit')}إعادة تسمية</button><button class="mi" role="menuitem" data-act="move" data-id="${id}">${ic('move')}نقل إلى مجلد…</button><hr><button class="mi danger" role="menuitem" data-act="confirm" data-kind="dash" data-id="${id}">${ic('trash')}حذف اللوحة</button>`);
+  }
+}
+function moreMenu(btn) {
+  const id = S.ctx.dash;
+  floatMenu(btn, `<a class="mi" role="menuitem" href="schedule-comp.html">${ic('mail')}التقارير المجدولة<span class="pill">2</span></a><a class="mi" role="menuitem" href="share-comp.html">${ic('globe')}الروابط العامة<span class="pill">2</span></a><a class="mi" role="menuitem" href="arrange-comp.html">${ic('arrange')}ترتيب البطاقات</a><hr><button class="mi" role="menuitem" data-act="move" data-id="${id}">${ic('move')}نقل إلى مجلد…</button><button class="mi danger" role="menuitem" data-act="confirm-dash-page" data-id="${id}">${ic('trash')}حذف اللوحة</button>`);
+}
+
+/* ---------- move dialog ---------- */
+let moveId = null, moveTo = null;
+function openMove(id) {
+  closeAll(); moveId = id; moveTo = null;
+  const d = dashById(id);
+  $('moveTitle').textContent = `نقل «${d.t}»`; $('moveQ').value = ''; $('moveGo').disabled = true; $('moveNote').textContent = '';
+  drawMove(); $('moveDlg').showModal(); $('moveQ').focus();
+}
+function drawMove() {
+  const d = dashById(moveId), q = $('moveQ').value.trim();
+  $('moveList').innerHTML = projects().map((p) => {
+    const fs = p.folders.filter((f) => !q || f.name.includes(q) || p.name.includes(q));
+    if (!fs.length) return '';
+    return `<div class="pick-h"><span class="mark" aria-hidden="true">${p.mark}</span>${esc(p.name)}</div>` + fs.map((f) => { const cur = f.id === d.folder; return `<button type="button" class="pick" role="radio" data-act="pick" data-id="${f.id}" aria-checked="${moveTo === f.id}" ${cur ? 'aria-disabled="true"' : ''}>${ic('folder')}${esc(f.name)}${cur ? '<small>المجلد الحالي</small>' : `<small class="num">${dashIn(f.id).length}</small>`}</button>`; }).join('');
+  }).join('') || '<p class="col-note">لا مجلد بهذا الاسم.</p>';
+}
+$('moveQ').addEventListener('input', drawMove);
+$('moveDlg').addEventListener('close', () => {
+  if ($('moveDlg').returnValue !== 'go' || !moveTo) return;
+  const d = dashById(moveId), from = d.folder, to = folderById(moveTo);
+  S.moved[moveId] = moveTo;
+  const id = moveId;
+  toast(`نُقلت «${d.t}» إلى «${to.name}»`, () => { S.moved[id] = from; render(); });
+  render();
+});
+let toastT;
+function toast(text, undo) {
+  const u = $('undo'); clearTimeout(toastT);
+  u.innerHTML = `${ic('check')}<span>${esc(text)}</span>${undo ? '<button class="btn" id="undoBtn">تراجع</button>' : ''}`; u.hidden = false;
+  if (undo) $('undoBtn').onclick = () => { undo(); u.hidden = true; };
+  toastT = setTimeout(() => { u.hidden = true; }, 8000);
+}
+
+/* ---------- events ---------- */
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('[data-act], [data-theme-pick], #newBtn, #newIb, #acctBtn, #menuBtn, #drawerX, #trigger, #langEn, #signOut, .rail a, a[href^="#"]');
+  if (openMenu && !e.target.closest('.menu, .pop') && t !== openBtn) closeAll();
+  if (!t) return;
+  if (t.id === 'newBtn' || t.id === 'newIb') return toggle($('newMenu'), t);
+  if (t.id === 'acctBtn') return toggle($('acctMenu'), t);
+  if (t.id === 'trigger') { location.href = 'find-comp.html'; return; }
+  if (t.id === 'langEn') { closeAll(); toast('تُحفظ اللغة في هذا المتصفح، وتُعاد الصفحة بالإنجليزية.'); return; }
+  if (t.id === 'signOut') { closeAll(); toast('في المنتج: تسجيل الخروج ثم صفحة الدخول.'); return; }
+  if (t.id === 'menuBtn') { S.drawer = !S.drawer; app.classList.toggle('drawer-open', S.drawer); $('scrim').classList.toggle('on', S.drawer); t.setAttribute('aria-expanded', S.drawer); if (S.drawer) ($('rail').querySelector('[aria-current="page"]') || $('rail').querySelector('a')).focus(); return; }
+  if (t.id === 'drawerX') { S.drawer = false; app.classList.remove('drawer-open'); $('scrim').classList.remove('on'); $('menuBtn').setAttribute('aria-expanded', 'false'); $('menuBtn').focus(); return; }
+  if (t.dataset.themePick) { const v = t.dataset.themePick; document.querySelectorAll('[data-theme-pick]').forEach((b) => b.setAttribute('aria-checked', b === t)); setTheme(v === 'auto' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : v, v); return; }
+  if (t.matches('.rail a') && t.getAttribute('aria-current') === 'page' && section(current().path) !== 'home' && !phone()) { e.preventDefault(); S.colHidden = !S.colHidden; render(); return; }
+  if (t.matches('a[href^="#"]') && !t.dataset.act) { if (S.drawer || openMenu) { e.preventDefault(); go(t.getAttribute('href').slice(1)); } return; }
+  const a = t.dataset.act, id = +t.dataset.id;
+  switch (a) {
+    case 'hide-col': S.colHidden = true; render(); $('main').querySelector('[data-act="show-col"]')?.focus(); break;
+    case 'show-col': S.colHidden = false; render(); $('col').querySelector('[data-act="hide-col"]')?.focus(); break;
+    case 'tw': { const k = t.dataset.k; const open = t.getAttribute('aria-expanded') === 'true'; if (open) { S.exp.delete(k); S.shut.add(k); } else { S.exp.add(k); S.shut.delete(k); } renderKeepFocus(`[data-k="${k}"]`); break; }
+    case 'fav': { const on = !S.fav.has(id); on ? S.fav.add(id) : S.fav.delete(id); const name = dashById(id)?.t; renderKeepFocus(`[data-act="fav"][data-id="${id}"]`); const st = $('rowStatus'); if (st) st.textContent = on ? `أُضيفت «${name}» إلى المفضلة.` : `أُزيلت «${name}» من المفضلة.`; break; }
+    case 'retry': S.state = 'data'; $('rState').value = 'data'; render(); break;
+    case 'rowmenu': if (openBtn === t && $('floatMenu')) closeAll(); else rowMenu(t); break;
+    case 'more': if (openBtn === t && $('floatMenu')) closeAll(); else moreMenu($('moreBtn') || t); break;
+    case 'rename': closeAll(); S.rename = { kind: t.dataset.kind, id }; S.confirm = null; render(); $('renameIn')?.select(); break;
+    case 'cancel-rename': { const r = S.rename; S.rename = null; render(); focusRowMenu(r); break; }
+    case 'confirm': closeAll(); S.confirm = { kind: t.dataset.kind, id }; S.rename = null; render(); $('main').querySelector('tr.confirm .btn')?.focus(); break;
+    case 'cancel-confirm': { const c = S.confirm; S.confirm = null; render(); focusRowMenu(c); break; }
+    case 'confirm-dash-page': { closeAll(); const d = dashById(id); S.confirm = { kind: 'dash', id }; go(`/folders/${d.folder}`); break; }
+    case 'do-delete': { const kind = t.dataset.kind; if (kind === 'dash') { const d = dashById(id); S.deleted.add(id); S.fav.delete(id); S.confirm = null; render(); toast(`حُذفت «${d.t}»`); } else { const f = folderById(id); P.forEach((p) => { p.folders = p.folders.filter((x) => x.id !== id); }); if (S.newFolders[f.p.id]) S.newFolders[f.p.id] = S.newFolders[f.p.id].filter((x) => x.id !== id); S.confirm = null; render(); toast(`حُذف المجلد «${f.name}»`); } break; }
+    case 'move': openMove(id); break;
+    case 'pick': if (t.getAttribute('aria-disabled') === 'true') break; moveTo = id; const fp = projOfFolder(id), dp = projOfFolder(dashById(moveId).folder); $('moveNote').textContent = fp.id !== dp.id ? `إلى مشروع آخر: ${fp.name}` : ''; $('moveGo').disabled = false; drawMove(); $('moveList').querySelector(`[data-id="${id}"]`).focus(); break;
+    case 'new-folder': { closeAll(); const pid = +t.dataset.p; S.newRow = { kind: 'folder', p: pid }; const target = projects().length === 1 ? '/dashboards' : `/projects/${pid}`; if (current().path === target) render(); else go(target); break; }
+    case 'new-dash': { closeAll(); const fid = +t.dataset.f; S.newRow = { kind: 'dash', f: fid }; if (current().path === `/folders/${fid}`) render(); else go(`/folders/${fid}`); break; }
+    case 'cancel-new': S.newRow = null; render(); break;
+    case 'copy': { const l = $('copyLbl'); l.textContent = 'نُسخ الرابط'; t.setAttribute('aria-live', 'polite'); setTimeout(() => { if ($('copyLbl')) $('copyLbl').textContent = 'نسخ الرابط مع الفلاتر'; }, 2000); break; }
+    case 'period': { const pop = $('perPop'); toggle(pop, t); break; }
+    case 'preset': { S.period = t.dataset.k; closeAll(); go(`/dashboards/${S.ctx.dash}?period=${S.period}`); $('perChip')?.focus(); break; }
+    case 'shape': S.shape = t.dataset.k; S.savedNote = ''; renderKeepFocus(`[data-k="${S.shape}"]`); break;
+    case 'save-shape': S.savedShape = S.shape; S.savedNote = 'حُفظ. تظهر كل اللوحات بالشكل الجديد.'; renderKeepFocus('[data-act="shape"][aria-checked="true"]'); break;
+  }
+});
+function focusRowMenu(r) { if (!r) return; const b = $('main').querySelector(`[data-act="rowmenu"][data-id="${r.id}"]`); if (b) b.focus(); }
+function renderKeepFocus(sel) { render(); const el = document.querySelector(sel); if (el) el.focus(); }
+document.addEventListener('submit', (e) => {
+  const f = e.target.closest('form[data-form]'); if (!f) return; e.preventDefault();
+  const kind = f.dataset.form;
+  if (kind === 'new-folder' || kind === 'new-dash') {
+    const v = $('newName').value.trim(), hint = $('newHint');
+    if (!v) { hint.textContent = kind === 'new-folder' ? 'اكتب اسم المجلد.' : 'اكتب اسم اللوحة.'; hint.classList.add('bad'); $('newName').setAttribute('aria-invalid', 'true'); $('newName').focus(); return; }
+    if (kind === 'new-folder') { const pid = +f.dataset.p; const nf = { id: 9000 + Math.floor(performance.now()), name: v, d: [], project: pid }; (S.newFolders[pid] = S.newFolders[pid] || []).push(nf); S.newRow = null; render(); toast(`أُنشئ المجلد «${v}»`); }
+    else { const fid = +f.dataset.f; const p = projOfFolder(fid); const nd = { id: 8000 + Math.floor(performance.now() % 999), t: v, cards: 0, when: 'الآن', folder: fid, home: fid, project: p.id }; (S.newDash[fid] = S.newDash[fid] || []).push(nd); S.newRow = null; go(`/dashboards/${nd.id}`); }
+  }
+  if (kind === 'rename') {
+    const v = $('renameIn').value.trim(), id = +f.dataset.id;
+    if (!v) { $('renameHint').textContent = 'الاسم لا يكون فارغاً.'; $('renameHint').classList.add('bad'); $('renameIn').setAttribute('aria-invalid', 'true'); return; }
+    if (f.dataset.kind === 'dash') S.renamed[id] = v; else { const fo = folderById(id); if (fo) fo.ref.name = v; }
+    S.rename = null; render(); focusRowMenu({ id }); const st = $('rowStatus'); if (st) st.textContent = `صار اسمها «${v}».`;
+  }
+});
+document.addEventListener('input', (e) => { if (e.target.id === 'treeQ') { S.filter = e.target.value; S.filterFocus = true; render(); S.filterFocus = false; } });
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    if (S.rename) { const r = S.rename; S.rename = null; render(); focusRowMenu(r); return; }
+    if (S.newRow) { S.newRow = null; render(); return; }
+    if (openMenu) { const b = openBtn; closeAll(); b?.focus(); return; }
+    if (S.drawer) { $('drawerX').click(); return; }
+  }
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); location.href = 'find-comp.html'; }
+  if (openMenu && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+    const items = [...openMenu.querySelectorAll('[role^="menuitem"]:not([aria-disabled="true"]), [role="radio"]')];
+    const i = items.indexOf(document.activeElement); if (!items.length) return; e.preventDefault();
+    items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length].focus();
+  }
+});
+$('scrim').addEventListener('click', () => { if (S.drawer) $('drawerX').click(); else closeAll(); });
+addEventListener('hashchange', () => { S.newRow = S.newRow && current().path.match(/folders|projects|dashboards$/) ? S.newRow : null; render(); $('main').scrollTop = 0; scrollTo(0, 0); });
+let rw = innerWidth; addEventListener('resize', () => { if ((rw <= 760) !== (innerWidth <= 760) || (rw <= 1240) !== (innerWidth <= 1240)) render(); rw = innerWidth; });
+
+/* ---------- review controls ---------- */
+function setTheme(v, pick) { document.documentElement.dataset.theme = v; $('rTheme').value = v; const k = pick || v; document.querySelectorAll('[data-theme-pick]').forEach((b) => b.setAttribute('aria-checked', b.dataset.themePick === k)); }
+$('rRole').value = S.role; $('rProj').value = String(S.n); $('rState').value = S.state;
+$('rRole').addEventListener('change', (e) => { S.role = e.target.value; app.dataset.role = S.role; $('acctRole').textContent = S.role === 'admin' ? 'مسؤول' : 'مشاهد'; render(); });
+$('rProj').addEventListener('change', (e) => { S.n = +e.target.value; P = buildProjects(S.n); go(location.hash.slice(1).startsWith('/projects') ? '/dashboards' : location.hash.slice(1) || '/'); render(); });
+$('rState').addEventListener('change', (e) => { S.state = e.target.value; render(); });
+$('rTheme').addEventListener('change', (e) => setTheme(e.target.value));
+$('rOld').addEventListener('change', (e) => { if (e.target.value) { location.hash = e.target.value; e.target.value = ''; } });
+app.dataset.role = S.role; $('acctRole').textContent = S.role === 'admin' ? 'مسؤول' : 'مشاهد';
+if (params.get('theme')) setTheme(params.get('theme'));
+if (params.get('clean')) document.body.classList.add('clean');
+if (params.get('hidecol')) S.colHidden = true;
+if (params.get('r') && !location.hash) history.replaceState(null, '', location.search + '#' + params.get('r'));
+render();
+const open = params.get('open');
+if (open === 'drawer') $('menuBtn').click();
+if (open === 'acct') $('acctBtn').click();
+if (open === 'new') (phone() ? $('newIb') : $('newBtn')).click();
+if (open === 'more') $('moreBtn')?.click();
+if (open === 'period') $('perChip')?.click();
+if (open === 'row') $('main').querySelector('[data-act="rowmenu"]')?.click();
+if (open === 'move') openMove(+(params.get('id') || 11));
+if (open === 'confirm') { S.confirm = { kind: 'dash', id: +(params.get('id') || 13) }; render(); }
+if (open === 'rename') { S.rename = { kind: 'dash', id: +(params.get('id') || 12) }; render(); }
+if (open === 'newfolder') { S.newRow = { kind: 'folder', p: 1 }; render(); }
+requestAnimationFrame(() => document.body.classList.add('ready'));
+</script>
+
+</body>
+</html>

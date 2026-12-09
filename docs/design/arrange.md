@@ -13,12 +13,12 @@ Owner decisions this proposal rests on (design-arrange track, 2026-12-07):
 The text below is written for the Components section of `DESIGN.md`, after "Card editor".
 
 ### Arrange mode
-An admin arranges a dashboard's cards on the board itself. The board is the same 4-column grid with 174px rows. Arrange mode lets the admin choose each card's column and row, its width (1 to 4 columns), and its height (1 to 3 rows), and the board shape. The approved reference is `docs/design/arrange-comp.html`.
+An admin arranges a dashboard's cards on the board itself. The board is the same 4-column grid with 174px rows. Arrange mode lets the admin choose each card's column and row, its width (1 to 4 columns) and its height (1 to 3 rows). The approved reference is `docs/design/arrange-comp.html`.
 
-- **Entry:** a secondary "ترتيب" button in the title row, after "نسخ الرابط مع الفلاتر", for admins only. It stays enabled on an empty dashboard, where the mode explains how to add a card.
+- **Entry:** "ترتيب البطاقات" in the dashboard's "…" menu, for admins only, until arrange joins the dashboard's edit mode (`navigation.md`, title-row order). It stays enabled on an empty dashboard, where the mode explains how to add a card.
 - **Focus:** as in the card editor, the tree column leaves the screen above 760px, and the filter bar is hidden. The board keeps the data of the current filters. Next to the title, a muted 13px "ترتيب البطاقات" names the mode.
-- **Header:** at inline-end the change note ("تغييران غير محفوظين"), "إلغاء", and "حفظ الترتيب". "حفظ الترتيب" is primary only when there is at least one change. Otherwise it is disabled and the note reads "لا تغييرات بعد". The note counts the cards whose place or size changed, plus one for a board-shape change.
-- **Toolbar** (where the filter bar was): a segmented "البيانات | المخطط" switch, a segmented "متلاصقة | منفصلة" switch for the dashboard's `layout`, and a secondary "تراجع" button (⌘Z or Ctrl Z). At inline-end, a muted hint: "اسحب البطاقة، أو اخترها ثم اختر خانة فارغة. الحجم من زاويتها." The hint is hidden at 1240px and below.
+- **Header:** at inline-end the change note ("تغييران غير محفوظين"), "إلغاء", and "حفظ الترتيب". "حفظ الترتيب" is primary only when there is at least one change. Otherwise it is disabled and the note reads "لا تغييرات بعد". The note counts the cards whose place or size changed.
+- **Toolbar** (where the filter bar was): a segmented "البيانات | المخطط" switch and a secondary "تراجع" button (⌘Z or Ctrl Z). At inline-end, a muted hint: "اسحب البطاقة، أو اخترها ثم اختر خانة فارغة. الحجم من زاويتها." The hint is hidden at 1240px and below.
 - **Cards in arrange mode:**
   - Every card shows a 6-dot grip at the start of its title and a resize corner at block-end inline-end. The corner is a 10px L of two 2px strokes in a 26px hit area, with a `nesw-resize` cursor.
   - Card tools ("تعديل البطاقة", refresh, CSV) are hidden.
@@ -57,7 +57,7 @@ An admin arranges a dashboard's cards on the board itself. The board is the same
   - The page shows the title, a one-line hint ("المس بطاقة، ثم المس خانة في الخريطة لتنقلها إليها."), and the map. The map is pinned under the top bar on the panel. It drops the row ruler, uses 36px rows, and scrolls inside itself past 38vh.
   - Below the map is the card list in phone reading order. Each row is 54px or taller and holds the type glyph, the title, and the desktop size in mono.
   - Tapping a row selects it. Under it appear the hint, width and height as full segmented controls (32px options), and the phone line. A tap on a free map cell moves the card. A tap on a map block selects it.
-  - The board shape switch closes the list.
+  - The board shape is no longer chosen here: it is one setting for the organisation in settings › عام (owner decision, `navigation.md`).
   - A sticky bottom bar holds the note, "تراجع" (icon, 40px), "إلغاء", and "حفظ الترتيب".
 - **Motion:** displaced cards glide over 200ms with the standard ease. Nothing else animates. Reduced motion turns this off.
 

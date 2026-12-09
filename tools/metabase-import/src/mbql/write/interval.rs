@@ -27,12 +27,43 @@ pub(super) fn bounds(
     Ok((start(unit, first), start(unit, after)))
 }
 
+/// `[from, to)` of `relative-time-interval`, as Metabase's own desugaring
+/// builds it: the periods before the current one (or after it, not counting
+/// it), both edges then moved by the offset. Zero periods is refused for
+/// the same reason `time-interval` refuses it.
+pub(super) fn relative_bounds(
+    periods: i64,
+    unit: Unit,
+    offset: i64,
+    offset_unit: Unit,
+) -> Result<(String, String), Refusal> {
+    if offset.abs() > MAX_PERIODS {
+        return Err(Refusal::Cannot("relative-time-interval offset too large"));
+    }
+    let (from, to) = bounds(Amount::Periods(periods), unit, false)?;
+    let moved = |edge: String| match offset {
+        0 => edge,
+        n if n > 0 => format!("{edge} + INTERVAL {n} {}", unit_name(offset_unit)),
+        n => format!("{edge} - INTERVAL {} {}", -n, unit_name(offset_unit)),
+    };
+    Ok((moved(from), moved(to)))
+}
+
+fn unit_name(unit: Unit) -> &'static str {
+    match unit {
+        Unit::Day => "DAY",
+        Unit::Month => "MONTH",
+        Unit::Quarter => "QUARTER",
+        Unit::Year => "YEAR",
+    }
+}
+
 /// The first day of the current period of `unit`, moved by `shift` periods.
 fn start(unit: Unit, shift: i64) -> String {
-    let (base, name) = match unit {
-        Unit::Day => ("CURDATE()", "DAY"),
-        Unit::Month => ("CAST(DATE_FORMAT(CURDATE(), '%Y-%m-01') AS DATE)", "MONTH"),
-        Unit::Year => ("MAKEDATE(YEAR(CURDATE()), 1)", "YEAR"),
+    let base = match unit {
+        Unit::Day => "CURDATE()",
+        Unit::Month => "CAST(DATE_FORMAT(CURDATE(), '%Y-%m-01') AS DATE)",
+        Unit::Year => "MAKEDATE(YEAR(CURDATE()), 1)",
         Unit::Quarter => {
             // The quarter's own number is part of the interval, since MySQL
             // has no first-day-of-quarter function.
@@ -44,6 +75,7 @@ fn start(unit: Unit, shift: i64) -> String {
             return format!("MAKEDATE(YEAR(CURDATE()), 1) + INTERVAL ({count}) QUARTER");
         }
     };
+    let name = unit_name(unit);
     match shift {
         0 => base.to_owned(),
         n if n > 0 => format!("{base} + INTERVAL {n} {name}"),
@@ -126,6 +158,26 @@ mod tests {
             (from, to),
             (format!("{year} - INTERVAL 1 YEAR"), year.to_owned())
         );
+    }
+
+    #[test]
+    fn a_relative_interval_moves_both_edges_by_the_offset() {
+        // Metabase: the last 7 days, moved back a month.
+        let (from, to) = relative_bounds(-7, Unit::Day, -1, Unit::Month).unwrap();
+        assert_eq!(from, "CURDATE() - INTERVAL 7 DAY - INTERVAL 1 MONTH");
+        assert_eq!(to, "CURDATE() - INTERVAL 1 MONTH");
+        // The next 3 days start after today, moved forward 2 years.
+        let (from, to) = relative_bounds(3, Unit::Day, 2, Unit::Year).unwrap();
+        assert_eq!(from, "CURDATE() + INTERVAL 1 DAY + INTERVAL 2 YEAR");
+        assert_eq!(to, "CURDATE() + INTERVAL 4 DAY + INTERVAL 2 YEAR");
+        // No offset adds nothing.
+        let (from, to) = relative_bounds(-1, Unit::Day, 0, Unit::Day).unwrap();
+        assert_eq!(
+            (from.as_str(), to.as_str()),
+            ("CURDATE() - INTERVAL 1 DAY", "CURDATE()")
+        );
+        assert!(relative_bounds(0, Unit::Day, 0, Unit::Day).is_err());
+        assert!(relative_bounds(-1, Unit::Day, 100_001, Unit::Day).is_err());
     }
 
     #[test]

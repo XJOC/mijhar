@@ -101,7 +101,12 @@ fields=$(fetch_body fields field "$field_ids")
 target_ids=$(printf '%s\n' "$fields" |
     jq -r --arg kind fk-target-ids --from-file "$filter")
 targets=$(fetch_body fields field "$target_ids")
-printf '%s\n' "$fields" "$targets" | jq --slurp 'add' >"$out/fields.json"
+# A join that adds all its table's columns needs them, though no question
+# names each one.
+table_fields=$(for id in $table_ids; do request "table/$id/query_metadata" || exit 1; done |
+    jq --slurp --arg kind table-fields --from-file "$filter")
+printf '%s\n' "$fields" "$targets" "$table_fields" |
+    jq --slurp --arg kind merge-fields --from-file "$filter" >"$out/fields.json"
 fetch tables table "$table_ids"
 
 echo "saved $(jq length "$out/cards.json") cards, $count dashboards, $(jq length "$out/collections.json") collections, $(jq length "$out/fields.json") fields and $(jq length "$out/tables.json") tables, plus $(jq length "$out/databases.json") databases, to $out"

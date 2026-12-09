@@ -85,7 +85,8 @@ fn in_filter<'e>(
         }
         Filter::Null { operand, .. }
         | Filter::Empty { operand, .. }
-        | Filter::Interval { operand, .. } => walk(operand, named, out, depth)?,
+        | Filter::Interval { operand, .. }
+        | Filter::RelativeInterval { operand, .. } => walk(operand, named, out, depth)?,
         Filter::And(parts) | Filter::Or(parts) => {
             for part in parts {
                 in_filter(part, named, out, depth + 1)?;

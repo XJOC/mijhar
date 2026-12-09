@@ -33,7 +33,7 @@ pub(super) fn filter(value: &Value) -> Result<Filter, Refusal> {
         "is-null" | "not-null" | "is-empty" | "not-empty" => null_check(&c),
         "contains" | "does-not-contain" | "starts-with" | "ends-with" => text(&c),
         "time-interval" => interval(&c),
-        "relative-time-interval" => Err(Refusal::Unsupported(c.name.to_owned())),
+        "relative-time-interval" => relative_interval(&c),
         other => Err(Refusal::UnknownClause(other.to_owned())),
     }
 }
@@ -139,5 +139,28 @@ fn interval(c: &Clause<'_>) -> Result<Filter, Refusal> {
         amount,
         unit: unit(unit_name)?,
         include_current: c.bool_opt("include-current", false)?,
+    })
+}
+
+fn relative_interval(c: &Clause<'_>) -> Result<Filter, Refusal> {
+    c.allow(&[])?;
+    let shape = "a column, a whole number, a unit, a whole number and a unit";
+    let [
+        column,
+        Value::Number(periods),
+        Value::String(unit_name),
+        Value::Number(offset),
+        Value::String(offset_unit),
+    ] = c.args_between(5, 5, shape)?
+    else {
+        return Err(c.shape(shape));
+    };
+    let whole = |n: &serde_json::Number| n.as_i64().ok_or_else(|| c.shape("a whole number"));
+    Ok(Filter::RelativeInterval {
+        operand: Expr::Field(field(column)?),
+        periods: whole(periods)?,
+        unit: unit(unit_name)?,
+        offset: whole(offset)?,
+        offset_unit: unit(offset_unit)?,
     })
 }
