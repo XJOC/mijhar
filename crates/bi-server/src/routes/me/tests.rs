@@ -1,8 +1,7 @@
 use axum::http::{Method, StatusCode};
-use bi_store::models::{ProjectPermission, Role};
-use bi_store::repos::{dashboards, favorites, permissions, recent_views};
+use bi_store::models::Role;
+use bi_store::repos::{dashboards, favorites, recent_views};
 use serde_json::{Value, json};
-use sqlx::SqlitePool;
 
 use crate::state::AppState;
 use crate::test_support::{self, Sent, api_request, call, fixtures, send, signed_in};
@@ -26,24 +25,11 @@ async fn recent(state: &AppState, cookie: &str) -> Value {
     sent.body
 }
 
-async fn grant(pool: &SqlitePool, user: i64, project: i64, folder: Option<i64>, browse: bool) {
-    let perm = ProjectPermission {
-        user_id: user,
-        project_id: project,
-        all_folders: folder.is_none(),
-        can_browse_tables: browse,
-    };
-    permissions::grant_project(pool, &perm).await.unwrap();
-    if let Some(folder) = folder {
-        permissions::grant_folder(pool, user, folder).await.unwrap();
-    }
-}
-
 /// `count` dashboards in folder "A" of project "alpha". Returns
 /// (project, folder, dashboard ids).
 async fn boards(state: &AppState, count: usize) -> (i64, i64, Vec<i64>) {
-    let project = fixtures::project(&state.pool, "alpha", true).await;
-    let folder = fixtures::folder(&state.pool, project.id, "A", 0).await;
+    let project = fixtures::folder(&state.pool, "alpha", 0).await;
+    let folder = fixtures::subfolder(&state.pool, project.id, "A", 0).await;
     let mut ids = Vec::new();
     for n in 0..count {
         let title = format!("Board {n}");
@@ -141,7 +127,7 @@ async fn opening_dashboards_fills_the_recent_list_newest_first() {
         .await
         .unwrap();
     assert_eq!(recent(&state, &cookie).await, json!([]));
-    let (project, folder, ids) = boards(&state, 2).await;
+    let (_project, folder, ids) = boards(&state, 2).await;
 
     for id in [ids[0], ids[1], ids[0]] {
         assert_eq!(open(&state, &cookie, id).await.status, StatusCode::OK);
@@ -154,10 +140,9 @@ async fn opening_dashboards_fills_the_recent_list_newest_first() {
         (list[0]["kind"].as_str(), &list[0]["id"], &list[0]["title"]),
         (Some("dashboard"), &json!(ids[0]), &json!("Board 0"))
     );
-    assert_eq!(
-        (&list[0]["project_id"], &list[0]["folder_id"]),
-        (&json!(project), &json!(folder))
-    );
+    // No database and no project: the place is read from the tree.
+    assert_eq!(list[0]["folder_id"], json!(folder));
+    assert!(list[0].get("project_id").is_none());
     assert_eq!(list[1]["id"], json!(ids[1]));
     assert!(list[0]["viewed_at"].as_str().unwrap().len() >= 19);
 }
@@ -218,9 +203,9 @@ async fn a_dashboard_the_user_cannot_open_is_not_recorded_and_one_lost_later_dro
         .await
         .unwrap();
     let (project, folder, ids) = boards(&state, 3).await;
-    let other = fixtures::folder(&state.pool, project, "B", 1).await;
+    let other = fixtures::subfolder(&state.pool, project, "B", 1).await;
     let hidden = fixtures::dashboard(&state.pool, other.id, "Hidden").await;
-    grant(&state.pool, viewer.id, project, None, false).await;
+    fixtures::grant_folder(&state.pool, viewer.id, project).await;
 
     assert_eq!(
         open(&state, &cookie, hidden.id).await.status,
@@ -231,7 +216,7 @@ async fn a_dashboard_the_user_cannot_open_is_not_recorded_and_one_lost_later_dro
     let (limited, limited_cookie) = signed_in(&state.pool, "l@x.com", Role::Viewer, 3600)
         .await
         .unwrap();
-    grant(&state.pool, limited.id, project, Some(folder), false).await;
+    fixtures::grant_folder(&state.pool, limited.id, folder).await;
     assert_eq!(
         open(&state, &limited_cookie, hidden.id).await.status,
         StatusCode::FORBIDDEN
@@ -261,8 +246,7 @@ async fn a_table_is_listed_while_its_project_may_still_be_browsed() {
         .unwrap();
     let alpha = fixtures::project(&state.pool, "alpha", true).await;
     let beta = fixtures::project(&state.pool, "beta", true).await;
-    grant(&state.pool, viewer.id, alpha.id, None, true).await;
-    grant(&state.pool, viewer.id, beta.id, None, false).await;
+    fixtures::grant_database(&state.pool, viewer.id, alpha.id).await;
     for target in [
         format!("{}/orders", alpha.id),
         format!("{}/secrets", beta.id),

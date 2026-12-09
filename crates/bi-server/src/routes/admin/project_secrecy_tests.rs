@@ -62,9 +62,9 @@ async fn exercise(state: &AppState, cookie: &str) -> Vec<Sent> {
     sent.push(send(state, cookie, Method::GET, URI, None).await);
     sent.push(send(state, cookie, Method::POST, &format!("{uri}/test"), None).await);
 
-    let folder = fixtures::folder(&state.pool, id, "F", 0).await;
+    let folder = fixtures::folder(&state.pool, "F", 0).await;
     let dashboard = fixtures::dashboard(&state.pool, folder.id, "D").await;
-    let widget = fixtures::widget(&state.pool, dashboard.id, "w", 0).await;
+    let widget = fixtures::widget(&state.pool, dashboard.id, id, "w", 0).await;
     let run = format!("/api/v1/widgets/{}/run", widget.id);
     sent.push(
         send(

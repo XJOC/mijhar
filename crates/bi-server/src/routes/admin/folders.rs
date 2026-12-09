@@ -1,23 +1,23 @@
-//! `/admin/folders`. A folder stays in the project it was created in:
-//! `bi-store` has no move, and moving would carry its dashboards across
-//! databases.
+//! `/admin/folders`: the whole tree as a flat list, and creating, renaming,
+//! moving and deleting folders. A folder without a parent is a project. The
+//! rules that keep the tree a tree are `bi-store`'s.
 
 use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
 use bi_store::models::Folder;
-use bi_store::repos::folders;
+use bi_store::repos::folders::{self, FolderError, FolderInput};
 use serde::{Deserialize, Serialize};
 
 use crate::auth::AdminUser;
 use crate::error::AppError;
-use crate::routes::input::{JsonBody, PathParams, QueryParams, not_blank, require};
+use crate::routes::input::{JsonBody, PathParams, not_blank, require};
 use crate::state::AppState;
 
 #[derive(Debug, Serialize)]
 pub struct FolderBody {
     id: i64,
-    project_id: i64,
+    parent_id: Option<i64>,
     name: String,
     sort_order: i64,
 }
@@ -26,51 +26,64 @@ impl From<Folder> for FolderBody {
     fn from(folder: Folder) -> Self {
         Self {
             id: folder.id,
-            project_id: folder.project_id,
+            parent_id: folder.parent_id,
             name: folder.name,
             sort_order: folder.sort_order,
         }
     }
 }
 
+/// The body of both create and update: a `PUT` with another parent moves the
+/// folder and everything in it.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct FolderQuery {
-    project_id: i64,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct NewFolder {
-    project_id: i64,
+pub struct FolderFields {
+    // Naming a function makes the field required: `null` is a project, and a
+    // body that leaves it out is refused rather than read as one.
+    #[serde(deserialize_with = "Option::deserialize")]
+    parent_id: Option<i64>,
     name: String,
     sort_order: i64,
 }
 
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct FolderUpdate {
-    name: String,
-    sort_order: i64,
+impl FolderFields {
+    fn checked(self) -> Result<FolderInput, AppError> {
+        require(not_blank(&self.name))?;
+        Ok(FolderInput {
+            parent_id: self.parent_id,
+            name: self.name,
+            sort_order: self.sort_order,
+        })
+    }
+}
+
+/// A change that would break the tree is a bad value in the body.
+fn refused(error: FolderError) -> AppError {
+    match error {
+        FolderError::Refused(rule) => {
+            tracing::debug!(rule, "folder not saved");
+            AppError::InvalidInput
+        }
+        FolderError::Store(error) => error.into(),
+    }
 }
 
 pub async fn list(
     _admin: AdminUser,
     State(state): State<AppState>,
-    QueryParams(query): QueryParams<FolderQuery>,
 ) -> Result<Json<Vec<FolderBody>>, AppError> {
-    let folders = folders::list(&state.pool, query.project_id).await?;
+    let folders = folders::list(&state.pool).await?;
     Ok(Json(folders.into_iter().map(FolderBody::from).collect()))
 }
 
 pub async fn create(
     _admin: AdminUser,
     State(state): State<AppState>,
-    JsonBody(input): JsonBody<NewFolder>,
+    JsonBody(body): JsonBody<FolderFields>,
 ) -> Result<(StatusCode, Json<FolderBody>), AppError> {
-    require(not_blank(&input.name))?;
-    let folder =
-        folders::create(&state.pool, input.project_id, &input.name, input.sort_order).await?;
+    let folder = folders::create(&state.pool, &body.checked()?)
+        .await
+        .map_err(refused)?;
     Ok((StatusCode::CREATED, Json(folder.into())))
 }
 
@@ -78,10 +91,11 @@ pub async fn update(
     _admin: AdminUser,
     State(state): State<AppState>,
     PathParams(id): PathParams<i64>,
-    JsonBody(input): JsonBody<FolderUpdate>,
+    JsonBody(body): JsonBody<FolderFields>,
 ) -> Result<Json<FolderBody>, AppError> {
-    require(not_blank(&input.name))?;
-    let folder = folders::update(&state.pool, id, &input.name, input.sort_order).await?;
+    let folder = folders::update(&state.pool, id, &body.checked()?)
+        .await
+        .map_err(refused)?;
     Ok(Json(folder.into()))
 }
 
@@ -100,95 +114,118 @@ mod tests {
     use bi_store::models::Role;
     use serde_json::{Value, json};
 
-    use crate::test_support::{self, call, fixtures, signed_in};
+    use crate::state::AppState;
+    use crate::test_support::{self, Sent, call, fixtures, signed_in};
 
     const URI: &str = "/api/v1/admin/folders";
 
-    #[tokio::test]
-    async fn create_update_list_and_delete() {
-        let (_dir, state) = test_support::state().await.unwrap();
+    async fn admin() -> (tempfile::TempDir, AppState, String) {
+        let (dir, state) = test_support::state().await.unwrap();
         let (_me, cookie) = signed_in(&state.pool, "a@x.com", Role::Admin, 3600)
             .await
             .unwrap();
-        let project = fixtures::project(&state.pool, "sales", true).await;
-        let body = json!({ "project_id": project.id, "name": "Second", "sort_order": 2 });
-        let sent = call(&state, Method::POST, URI, &cookie, Some(body))
-            .await
-            .unwrap();
-        assert_eq!(sent.status, StatusCode::CREATED);
-        let id = sent.body["id"].as_i64().unwrap();
-        assert_eq!(
-            sent.body,
-            json!({ "id": id, "project_id": project.id, "name": "Second", "sort_order": 2 })
-        );
-        fixtures::folder(&state.pool, project.id, "First", 1).await;
+        (dir, state, cookie)
+    }
 
-        let uri = format!("{URI}/{id}");
-        let body = json!({ "name": "Renamed", "sort_order": 0 });
-        let sent = call(&state, Method::PUT, &uri, &cookie, Some(body))
-            .await
-            .unwrap();
-        assert_eq!(sent.status, StatusCode::OK);
-        assert_eq!(sent.body["name"], json!("Renamed"));
+    fn fields(parent_id: Option<i64>, name: &str, sort_order: i64) -> Value {
+        json!({ "parent_id": parent_id, "name": name, "sort_order": sort_order })
+    }
 
-        let list_uri = format!("{URI}?project_id={}", project.id);
-        let list = call(&state, Method::GET, &list_uri, &cookie, None)
+    async fn post(state: &AppState, cookie: &str, body: Value) -> Sent {
+        call(state, Method::POST, URI, cookie, Some(body))
             .await
-            .unwrap();
-        let names: Vec<_> = list
-            .body
-            .as_array()
             .unwrap()
-            .iter()
-            .map(|f| f["name"].clone())
-            .collect();
-        assert_eq!(names, [json!("Renamed"), json!("First")]);
+    }
 
-        let sent = call(&state, Method::DELETE, &uri, &cookie, None)
+    async fn put(state: &AppState, cookie: &str, id: i64, body: Value) -> Sent {
+        let uri = format!("{URI}/{id}");
+        call(state, Method::PUT, &uri, cookie, Some(body))
             .await
-            .unwrap();
-        assert_eq!(sent.status, StatusCode::NO_CONTENT);
-        assert_eq!(sent.body, Value::Null);
+            .unwrap()
     }
 
     #[tokio::test]
-    async fn folder_with_a_dashboard_is_not_empty() {
-        let (_dir, state) = test_support::state().await.unwrap();
-        let (_me, cookie) = signed_in(&state.pool, "a@x.com", Role::Admin, 3600)
-            .await
-            .unwrap();
-        let project = fixtures::project(&state.pool, "sales", true).await;
-        let folder = fixtures::folder(&state.pool, project.id, "Main", 0).await;
-        fixtures::dashboard(&state.pool, folder.id, "Revenue").await;
-        let uri = format!("{URI}/{}", folder.id);
+    async fn create_move_list_and_delete() {
+        let (_dir, state, cookie) = admin().await;
+        let sent = post(&state, &cookie, fields(None, "Retail", 0)).await;
+        assert_eq!(sent.status, StatusCode::CREATED);
+        let retail = sent.body["id"].as_i64().unwrap();
+        assert_eq!(
+            sent.body,
+            json!({ "id": retail, "parent_id": null, "name": "Retail", "sort_order": 0 })
+        );
+        let people = fixtures::folder(&state.pool, "People", 1).await.id;
+        let sent = post(&state, &cookie, fields(Some(people), "Sales", 2)).await;
+        assert_eq!(sent.status, StatusCode::CREATED);
+        let sales = sent.body["id"].as_i64().unwrap();
+
+        // Moved into the other project, renamed on the way.
+        let sent = put(&state, &cookie, sales, fields(Some(retail), "Shops", 3)).await;
+        assert_eq!(sent.status, StatusCode::OK);
+        assert_eq!(
+            sent.body,
+            json!({ "id": sales, "parent_id": retail, "name": "Shops", "sort_order": 3 })
+        );
+
+        let list = call(&state, Method::GET, URI, &cookie, None).await.unwrap();
+        assert_eq!(
+            list.body,
+            json!([
+                { "id": retail, "parent_id": null, "name": "Retail", "sort_order": 0 },
+                { "id": people, "parent_id": null, "name": "People", "sort_order": 1 },
+                { "id": sales, "parent_id": retail, "name": "Shops", "sort_order": 3 },
+            ])
+        );
+
+        let uri = format!("{URI}/{sales}");
         let sent = call(&state, Method::DELETE, &uri, &cookie, None)
             .await
             .unwrap();
-        assert_eq!(sent.status, StatusCode::CONFLICT);
-        assert_eq!(sent.body, json!({ "code": "not_empty" }));
+        assert_eq!(
+            (sent.status, sent.body),
+            (StatusCode::NO_CONTENT, Value::Null)
+        );
+    }
+
+    #[tokio::test]
+    async fn a_folder_with_a_dashboard_or_a_folder_in_it_is_not_empty() {
+        let (_dir, state, cookie) = admin().await;
+        let project = fixtures::folder(&state.pool, "Retail", 0).await;
+        let folder = fixtures::subfolder(&state.pool, project.id, "Main", 0).await;
+        fixtures::dashboard(&state.pool, folder.id, "Revenue").await;
+        for id in [project.id, folder.id] {
+            let uri = format!("{URI}/{id}");
+            let sent = call(&state, Method::DELETE, &uri, &cookie, None)
+                .await
+                .unwrap();
+            assert_eq!(sent.status, StatusCode::CONFLICT, "{id}");
+            assert_eq!(sent.body, json!({ "code": "not_empty" }));
+        }
     }
 
     #[tokio::test]
     async fn bad_folder_input_is_rejected() {
-        let (_dir, state) = test_support::state().await.unwrap();
-        let (_me, cookie) = signed_in(&state.pool, "a@x.com", Role::Admin, 3600)
-            .await
-            .unwrap();
-        let project = fixtures::project(&state.pool, "sales", true).await;
-        let blank = json!({ "project_id": project.id, "name": "  ", "sort_order": 0 });
-        let sent = call(&state, Method::POST, URI, &cookie, Some(blank))
-            .await
-            .unwrap();
-        assert_eq!(sent.status, StatusCode::UNPROCESSABLE_ENTITY);
-
-        let no_project = call(&state, Method::GET, URI, &cookie, None).await.unwrap();
-        assert_eq!(no_project.status, StatusCode::UNPROCESSABLE_ENTITY);
-        assert_eq!(no_project.body, json!({ "code": "invalid_input" }));
-
-        let missing = json!({ "project_id": 99, "name": "Main", "sort_order": 0 });
-        let sent = call(&state, Method::POST, URI, &cookie, Some(missing))
-            .await
-            .unwrap();
-        assert_eq!(sent.status, StatusCode::NOT_FOUND);
+        let (_dir, state, cookie) = admin().await;
+        let project = fixtures::folder(&state.pool, "Retail", 0).await;
+        let child = fixtures::subfolder(&state.pool, project.id, "Main", 0).await;
+        let refused = [
+            fields(None, "  ", 0),
+            fields(Some(999), "Main", 0),
+            json!({ "name": "no parent field", "sort_order": 0 }),
+            json!({ "parent_id": null, "name": "no order" }),
+            json!({ "parent_id": null, "name": "extra", "sort_order": 0, "project_id": 1 }),
+        ];
+        for body in refused {
+            let sent = post(&state, &cookie, body.clone()).await;
+            assert_eq!(sent.status, StatusCode::UNPROCESSABLE_ENTITY, "{body}");
+            assert_eq!(sent.body, json!({ "code": "invalid_input" }), "{body}");
+        }
+        for parent in [project.id, child.id] {
+            let body = fields(Some(parent), "Retail", 0);
+            let sent = put(&state, &cookie, project.id, body).await;
+            assert_eq!(sent.status, StatusCode::UNPROCESSABLE_ENTITY, "{parent}");
+        }
+        let missing = put(&state, &cookie, 999, fields(None, "Main", 0)).await;
+        assert_eq!(missing.status, StatusCode::NOT_FOUND);
     }
 }

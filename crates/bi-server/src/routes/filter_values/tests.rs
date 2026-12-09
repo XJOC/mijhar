@@ -3,8 +3,8 @@
 
 use axum::http::{Method, StatusCode};
 use bi_engine::limits::Output;
-use bi_store::models::{ProjectPermission, Role};
-use bi_store::repos::{dashboards, permissions};
+use bi_store::models::Role;
+use bi_store::repos::dashboards;
 use serde_json::json;
 use sqlx::SqlitePool;
 
@@ -15,10 +15,10 @@ use crate::test_support::{self, Sent, call, fixtures, signed_in};
 #[cfg(feature = "live-db")]
 mod live;
 
-/// Project "alpha" with a dashboard in its folder "A", and an active project
-/// "beta" with no folder. The `city` filter's list is `sql`, run on alpha, or
-/// on beta when `on_beta`.
+/// A dashboard in folder "A", and the databases "alpha" and "beta". The
+/// `city` filter's list is `sql`, run on alpha, or on beta when `on_beta`.
 struct Board {
+    folder: i64,
     alpha: i64,
     beta: i64,
     dashboard: i64,
@@ -27,7 +27,7 @@ struct Board {
 async fn board(pool: &SqlitePool, sql: &str, on_beta: bool) -> Board {
     let alpha = fixtures::project(pool, "alpha", true).await;
     let beta = fixtures::project(pool, "beta", true).await;
-    let folder = fixtures::folder(pool, alpha.id, "A", 0).await;
+    let folder = fixtures::folder(pool, "A", 0).await;
     let reads = if on_beta { beta.id } else { alpha.id };
     let filters = vec![
         fixtures::values_filter("city", reads, sql),
@@ -35,20 +35,11 @@ async fn board(pool: &SqlitePool, sql: &str, on_beta: bool) -> Board {
     ];
     let dashboard = fixtures::dashboard_with_filters(pool, folder.id, filters).await;
     Board {
+        folder: folder.id,
         alpha: alpha.id,
         beta: beta.id,
         dashboard: dashboard.id,
     }
-}
-
-async fn grant(pool: &SqlitePool, user_id: i64, project_id: i64, all_folders: bool) {
-    let perm = ProjectPermission {
-        user_id,
-        project_id,
-        all_folders,
-        can_browse_tables: false,
-    };
-    permissions::grant_project(pool, &perm).await.unwrap();
 }
 
 async fn values(state: &AppState, cookie: &str, dashboard: i64, filter: &str) -> Sent {
@@ -94,22 +85,16 @@ async fn a_viewer_without_the_folder_is_forbidden_and_nothing_runs() {
 }
 
 #[tokio::test]
-async fn a_list_from_another_project_needs_a_grant_on_that_project_too() {
+async fn a_list_from_any_database_reads_for_whoever_sees_the_board() {
     let (_dir, state) = test_support::state().await.unwrap();
     let pool = &state.pool;
     let (viewer, cookie) = signed_in(pool, "v@x.com", Role::Viewer, 3600)
         .await
         .unwrap();
     let board = board(pool, "SELECT 1", true).await;
-    grant(pool, viewer.id, board.alpha, true).await;
+    fixtures::grant_folder(pool, viewer.id, board.folder).await;
     prefill(&state, board.dashboard, board.beta, "city");
 
-    let sent = values(&state, &cookie, board.dashboard, "city").await;
-    assert_eq!(sent.status, StatusCode::FORBIDDEN);
-    assert!(fixtures::query_logs(pool).await.is_empty());
-
-    // A row for the project is enough: it has no folder to be granted.
-    grant(pool, viewer.id, board.beta, false).await;
     let sent = values(&state, &cookie, board.dashboard, "city").await;
     assert_eq!(sent.status, StatusCode::OK);
     assert_eq!(sent.body["rows"], json!([["cached"]]));
@@ -141,7 +126,7 @@ async fn a_name_with_spaces_and_arabic_letters_is_found() {
         .await
         .unwrap();
     let alpha = fixtures::project(&state.pool, "alpha", true).await;
-    let folder = fixtures::folder(&state.pool, alpha.id, "A", 0).await;
+    let folder = fixtures::folder(&state.pool, "A", 0).await;
     let name = "مدينة العميل";
     let filters = vec![fixtures::values_filter(name, alpha.id, "SELECT 1")];
     let dashboard = fixtures::dashboard_with_filters(&state.pool, folder.id, filters).await;
@@ -288,7 +273,7 @@ async fn a_blocked_list_is_logged_without_a_widget() {
 }
 
 #[tokio::test]
-async fn an_inactive_query_project_runs_nothing() {
+async fn a_list_of_a_database_that_is_off_runs_nothing() {
     let (_dir, state) = test_support::state().await.unwrap();
     let pool = &state.pool;
     let (viewer, viewer_cookie) = signed_in(pool, "v@x.com", Role::Viewer, 3600)
@@ -296,18 +281,17 @@ async fn an_inactive_query_project_runs_nothing() {
         .unwrap();
     let (_admin, admin_cookie) = signed_in(pool, "a@x.com", Role::Admin, 3600).await.unwrap();
     let board = board(pool, "SELECT 1", true).await;
-    grant(pool, viewer.id, board.alpha, true).await;
-    grant(pool, viewer.id, board.beta, false).await;
+    fixtures::grant_folder(pool, viewer.id, board.folder).await;
     sqlx::query("UPDATE projects SET is_active = 0 WHERE id = ?")
         .bind(board.beta)
         .execute(pool)
         .await
         .unwrap();
 
-    let sent = values(&state, &viewer_cookie, board.dashboard, "city").await;
-    assert_eq!(sent.status, StatusCode::FORBIDDEN);
-    let sent = values(&state, &admin_cookie, board.dashboard, "city").await;
-    assert_eq!(sent.status, StatusCode::CONFLICT);
-    assert_eq!(sent.body, json!({ "code": "project_inactive" }));
+    for cookie in [&viewer_cookie, &admin_cookie] {
+        let sent = values(&state, cookie, board.dashboard, "city").await;
+        assert_eq!(sent.status, StatusCode::CONFLICT);
+        assert_eq!(sent.body, json!({ "code": "project_inactive" }));
+    }
     assert!(fixtures::query_logs(pool).await.is_empty());
 }

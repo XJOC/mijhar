@@ -51,9 +51,9 @@ pub struct WidgetBody {
     position: i64,
     width: i64,
     height: i64,
-    /// The project the widget reads from: always a number, the dashboard's
-    /// project when the widget names none.
-    project_id: i64,
+    /// The database the widget reads from; `null` for a text or heading
+    /// card, which reads none.
+    project_id: Option<i64>,
     /// Admins only: the definition, or `null` for a SQL card. The field is
     /// left out, not `null`, for everyone else.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -84,7 +84,7 @@ impl From<bi_store::repos::alerts::CardAlerts> for CardAlerts {
 impl WidgetBody {
     /// `for_admin` is true for admins only: the SQL and the builder definition
     /// are theirs.
-    pub fn new(widget: Widget, project_id: i64, for_admin: bool) -> Self {
+    pub fn new(widget: Widget, for_admin: bool) -> Self {
         Self {
             id: widget.id,
             dashboard_id: widget.dashboard_id,
@@ -99,7 +99,7 @@ impl WidgetBody {
             position: widget.position,
             width: widget.width,
             height: widget.height,
-            project_id,
+            project_id: widget.project_id,
             builder: for_admin.then_some(widget.builder),
             alerts: None,
         }
@@ -150,7 +150,7 @@ pub struct WidgetUpdate {
     position: i64,
     width: i64,
     height: i64,
-    /// Missing or `null` means the dashboard's project.
+    /// The database a query card reads; missing or `null` for a text card.
     #[serde(default)]
     project_id: Option<i64>,
     /// Missing or `null` means no tab, which only a dashboard without tabs allows.
@@ -203,10 +203,10 @@ pub(super) async fn project_must_exist(state: &AppState, project_id: i64) -> Res
     }
 }
 
-/// The saved widget as the routes answer it, with the project it reads from.
+/// The saved widget as the routes answer it.
 async fn saved(state: &AppState, id: i64) -> Result<Json<WidgetBody>, AppError> {
     let found = widgets::get_with_builder(&state.pool, id).await?;
-    Ok(Json(WidgetBody::new(found.widget, found.project_id, true)))
+    Ok(Json(WidgetBody::new(found.widget, true)))
 }
 
 pub async fn create(
@@ -279,11 +279,14 @@ mod tests {
 
     const URI: &str = "/api/v1/admin/widgets";
 
+    /// The one database each test creates first, which its cards read.
+    const DATABASE: i64 = 1;
+
     fn body(dashboard_id: i64) -> Value {
         json!({
             "dashboard_id": dashboard_id, "title": "Total", "chart_type": "bar",
             "sql_query": "SELECT 1", "visual_config": { "x": "day", "y": ["total"], "money": ["total"] },
-            "position": 0, "width": 2, "height": 3
+            "position": 0, "width": 2, "height": 3, "project_id": DATABASE
         })
     }
 
@@ -293,8 +296,8 @@ mod tests {
         let (_me, cookie) = signed_in(&state.pool, "a@x.com", Role::Admin, 3600)
             .await
             .unwrap();
-        let project = fixtures::project(&state.pool, "sales", true).await;
-        let folder = fixtures::folder(&state.pool, project.id, "Main", 0).await;
+        fixtures::project(&state.pool, "sales", true).await;
+        let folder = fixtures::folder(&state.pool, "Main", 0).await;
         let dashboard = fixtures::dashboard(&state.pool, folder.id, "Revenue").await;
         let sent = call(&state, Method::POST, URI, &cookie, Some(body(dashboard.id)))
             .await
@@ -303,7 +306,7 @@ mod tests {
         let id = sent.body["id"].as_i64().unwrap();
         let mut expected = body(dashboard.id);
         expected["id"] = json!(id);
-        expected["project_id"] = json!(project.id);
+        expected["project_id"] = json!(DATABASE);
         expected["tab_id"] = Value::Null;
         expected["body"] = Value::Null;
         expected["rows_sql"] = Value::Null;
@@ -384,9 +387,9 @@ mod tests {
             .await
             .unwrap();
         let project = fixtures::project(&state.pool, "sales", true).await;
-        let folder = fixtures::folder(&state.pool, project.id, "Main", 0).await;
+        let folder = fixtures::folder(&state.pool, "Main", 0).await;
         let dashboard = fixtures::dashboard(&state.pool, folder.id, "Revenue").await;
-        let widget = fixtures::widget(&state.pool, dashboard.id, "Total", 0).await;
+        let widget = fixtures::widget(&state.pool, dashboard.id, project.id, "Total", 0).await;
         let mut fields = body(dashboard.id);
         fields.as_object_mut().unwrap().remove("dashboard_id");
         let put_uri = format!("{URI}/{}", widget.id);
@@ -435,6 +438,7 @@ mod tests {
         let (_me, cookie) = signed_in(&state.pool, "a@x.com", Role::Admin, 3600)
             .await
             .unwrap();
+        fixtures::project(&state.pool, "sales", true).await;
         let sent = call(&state, Method::POST, URI, &cookie, Some(body(999)))
             .await
             .unwrap();

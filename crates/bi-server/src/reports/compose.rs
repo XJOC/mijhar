@@ -57,14 +57,9 @@ pub(crate) fn compose(
         .filter(|value| !value.is_empty())
         .map(|value| date_label(value))
         .collect();
-    let project_name = loaded
-        .cards
-        .first()
-        .map(|card| card.home().name.clone())
-        .unwrap_or_default();
     email::render(&ReportMail {
         report_name: about.name.to_owned(),
-        project_name,
+        project_name: loaded.project_name.clone(),
         dashboard_title: dashboard.title.clone(),
         sections: gathered.sections,
         filters: links::filter_lines(dashboard, values),

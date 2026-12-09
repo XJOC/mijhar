@@ -8,6 +8,7 @@ use super::file::Work;
 use super::words::TOO_LARGE;
 use crate::error::AppError;
 use crate::query::filters::FilterValues;
+use crate::rbac::FolderAccess;
 use crate::routes::widgets::Target;
 use crate::state::AppState;
 
@@ -84,12 +85,13 @@ pub(super) fn select(
     })
 }
 
-/// Runs `cards` in order into `work`, each under its project's limits and
+/// Runs `cards` in order into `work`, each under its database's limits and
 /// timeout, through the same permission check and template and guard and
 /// log row as a run. No cache: an export is a fresh read.
 pub(super) async fn run(
     state: &AppState,
     user: &User,
+    access: &FolderAccess,
     values: &FilterValues,
     cards: Vec<Card>,
     work: &mut Work,
@@ -97,7 +99,7 @@ pub(super) async fn run(
     let mut room = state.exports.room;
     let mut lines = Vec::with_capacity(cards.len());
     for card in cards {
-        let done = match one(state, user, values, &card, work, &mut room).await {
+        let done = match one(state, (user, access), values, &card, work, &mut room).await {
             Ok(done) => done,
             Err(error) => Done::Failed { code: error.code() },
         };
@@ -108,13 +110,13 @@ pub(super) async fn run(
 
 async fn one(
     state: &AppState,
-    user: &User,
+    (user, access): (&User, &FolderAccess),
     values: &FilterValues,
     card: &Card,
     work: &mut Work,
     room: &mut usize,
 ) -> Result<Done, AppError> {
-    let mut target = Target::open(state, user, card.id).await?;
+    let mut target = Target::open_with(state, user.role, access, card.id).await?;
     if *room == 0 {
         return Ok(Done::Failed { code: TOO_LARGE });
     }

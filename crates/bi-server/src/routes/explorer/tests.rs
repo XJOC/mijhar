@@ -1,23 +1,10 @@
 use axum::http::{Method, StatusCode};
-use bi_store::models::{ProjectPermission, Role};
+use bi_store::models::Role;
 use serde_json::json;
-use sqlx::SqlitePool;
 
 use crate::state::AppState;
 use crate::test_support::fixtures::LogRow;
 use crate::test_support::{Sent, api_request, call, fixtures, send, signed_in};
-
-async fn grant(pool: &SqlitePool, user_id: i64, project_id: i64, can_browse_tables: bool) {
-    let perm = ProjectPermission {
-        user_id,
-        project_id,
-        all_folders: true,
-        can_browse_tables,
-    };
-    bi_store::repos::permissions::grant_project(pool, &perm)
-        .await
-        .unwrap();
-}
 
 pub(super) async fn get(state: &AppState, cookie: &str, uri: &str) -> Sent {
     call(state, Method::GET, uri, cookie, None).await.unwrap()
@@ -43,7 +30,8 @@ async fn a_viewer_who_sees_the_dashboards_but_may_not_browse_is_forbidden() {
     let (viewer, cookie) = signed_in(&state.pool, "v@x.com", Role::Viewer, 3600)
         .await
         .unwrap();
-    grant(&state.pool, viewer.id, project.id, false).await;
+    let folder = fixtures::folder(&state.pool, "A", 0).await;
+    fixtures::grant_folder(&state.pool, viewer.id, folder.id).await;
     let sent = get(&state, &cookie, &schema_uri(project.id)).await;
     assert_eq!(
         (sent.status, sent.body),
@@ -58,19 +46,19 @@ async fn a_viewer_who_may_browse_reaches_the_engine() {
     let (viewer, cookie) = signed_in(&state.pool, "v@x.com", Role::Viewer, 3600)
         .await
         .unwrap();
-    grant(&state.pool, viewer.id, project.id, true).await;
+    fixtures::grant_database(&state.pool, viewer.id, project.id).await;
     let sent = get(&state, &cookie, &schema_uri(project.id)).await;
     assert_eq!(outcome(&sent), REACHED_THE_ENGINE);
 }
 
 #[tokio::test]
-async fn an_inactive_project_is_forbidden_to_a_viewer_and_inactive_to_an_admin() {
+async fn a_database_that_is_off_is_forbidden_to_a_viewer_and_inactive_to_an_admin() {
     let (_dir, state) = crate::test_support::state().await.unwrap();
     let project = fixtures::project(&state.pool, "alpha", false).await;
     let (viewer, viewer_cookie) = signed_in(&state.pool, "v@x.com", Role::Viewer, 3600)
         .await
         .unwrap();
-    grant(&state.pool, viewer.id, project.id, true).await;
+    fixtures::grant_database(&state.pool, viewer.id, project.id).await;
     let sent = get(&state, &viewer_cookie, &schema_uri(project.id)).await;
     assert_eq!(outcome(&sent), (StatusCode::FORBIDDEN, "forbidden"));
 
@@ -130,7 +118,8 @@ async fn rows_follow_the_same_checks() {
     let (viewer, cookie) = signed_in(&state.pool, "v@x.com", Role::Viewer, 3600)
         .await
         .unwrap();
-    grant(&state.pool, viewer.id, project.id, false).await;
+    let folder = fixtures::folder(&state.pool, "A", 0).await;
+    fixtures::grant_folder(&state.pool, viewer.id, folder.id).await;
     let uri = rows_uri(project.id, "orders", "page=1&per_page=50");
     let sent = get(&state, &cookie, &uri).await;
     assert_eq!(outcome(&sent), (StatusCode::FORBIDDEN, "forbidden"));
@@ -214,7 +203,8 @@ async fn an_export_follows_the_same_checks_and_is_logged_as_export() {
     let (viewer, viewer_cookie) = signed_in(&state.pool, "v@x.com", Role::Viewer, 3600)
         .await
         .unwrap();
-    grant(&state.pool, viewer.id, project.id, false).await;
+    let folder = fixtures::folder(&state.pool, "A", 0).await;
+    fixtures::grant_folder(&state.pool, viewer.id, folder.id).await;
     let uri = format!("/api/v1/projects/{}/tables/orders/export.csv", project.id);
     let sent = get(&state, &viewer_cookie, &uri).await;
     assert_eq!(outcome(&sent), (StatusCode::FORBIDDEN, "forbidden"));

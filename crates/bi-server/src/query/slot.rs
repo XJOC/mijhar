@@ -153,9 +153,9 @@ mod tests {
             .await
             .unwrap();
         let project = fixtures::project(&state.pool, "alpha", true).await;
-        let folder = fixtures::folder(&state.pool, project.id, "A", 0).await;
+        let folder = fixtures::folder(&state.pool, "A", 0).await;
         let dashboard = fixtures::dashboard(&state.pool, folder.id, "D").await;
-        let widget = fixtures::sql_widget(&state.pool, dashboard.id, "SELECT 1").await;
+        let widget = fixtures::sql_widget(&state.pool, dashboard.id, project.id, "SELECT 1").await;
         let owner = Owner {
             widget_id: widget.id,
             dashboard_id: dashboard.id,
@@ -198,9 +198,10 @@ mod tests {
             .await
             .unwrap();
         let project = fixtures::live_project(&state.pool, 5000).await;
-        let folder = fixtures::folder(&state.pool, project.id, "A", 0).await;
+        let folder = fixtures::folder(&state.pool, "A", 0).await;
         let dashboard = fixtures::dashboard(&state.pool, folder.id, "D").await;
-        let widget = fixtures::sql_widget(&state.pool, dashboard.id, "SELECT 1 AS n").await;
+        let widget =
+            fixtures::sql_widget(&state.pool, dashboard.id, project.id, "SELECT 1 AS n").await;
         let uri = format!("/api/v1/widgets/{}/export.csv", widget.id);
         let export = || {
             let request = api_request(

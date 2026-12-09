@@ -19,9 +19,10 @@ use std::time::Duration;
 use bi_store::json_fields::{DashboardFilter, FilterKind, ValuesQuery, VisualConfig};
 use bi_store::models::{ChartType, Role};
 use bi_store::repos::dashboards::{self, DashboardInput};
+use bi_store::repos::folders::{self, FolderInput};
 use bi_store::repos::projects::{self, ConnectionInput, ProjectInput};
 use bi_store::repos::widgets::{self, WidgetInput};
-use bi_store::repos::{folders, sessions, users};
+use bi_store::repos::{sessions, users};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use sqlx::SqlitePool;
@@ -333,7 +334,18 @@ async fn dashboard(
     Ok(dashboards::create(pool, folder, &input).await?.id)
 }
 
-fn card(chart_type: ChartType, sql: &str) -> WidgetInput {
+/// A project named `name`, and the folder id.
+async fn folder(pool: &SqlitePool, parent_id: Option<i64>, name: &str) -> R<i64> {
+    let input = FolderInput {
+        parent_id,
+        name: name.to_owned(),
+        sort_order: 0,
+    };
+    Ok(folders::create(pool, &input).await?.id)
+}
+
+/// A card on `database`; a text card names none.
+fn card(database: i64, chart_type: ChartType, sql: &str) -> WidgetInput {
     WidgetInput {
         builder: None,
         tab_id: None,
@@ -346,7 +358,7 @@ fn card(chart_type: ChartType, sql: &str) -> WidgetInput {
         position: 0,
         width: 2,
         height: 2,
-        project_id: None,
+        project_id: (!chart_type.is_text()).then_some(database),
     }
 }
 
@@ -358,11 +370,11 @@ async fn widget(pool: &SqlitePool, dashboard: i64, input: &WidgetInput) -> R<i64
 /// own. Returns the dashboard and its cards, in order.
 async fn board(pool: &SqlitePool, slug: &str, sqls: &[&str]) -> R<(i64, Vec<i64>)> {
     let project = project(pool, slug, slug, 10_000).await?;
-    let folder = folders::create(pool, project, "Folder", 0).await?.id;
+    let folder = folder(pool, None, "Folder").await?;
     let dashboard = dashboard(pool, folder, "Board", Vec::new()).await?;
     let mut cards = Vec::new();
     for sql in sqls {
-        cards.push(widget(pool, dashboard, &card(ChartType::Table, sql)).await?);
+        cards.push(widget(pool, dashboard, &card(project, ChartType::Table, sql)).await?);
     }
     Ok((dashboard, cards))
 }
@@ -395,20 +407,26 @@ fn is_code_only(reply: &Reply, code: &str) -> R<()> {
 async fn marked_board(pool: &SqlitePool) -> R<(i64, i64, i64)> {
     let alpha = project(pool, "MIJHAR_PROJECT_ALPHA", "alpha", 10_000).await?;
     let beta = project(pool, "MIJHAR_PROJECT_BETA", "beta", 10_000).await?;
-    let folder = folders::create(pool, alpha, "MIJHAR_FOLDER_NAME", 0)
-        .await?
-        .id;
+    let root = folder(pool, None, "MIJHAR_PROJECT_ROOT").await?;
+    let folder = folder(pool, Some(root), "MIJHAR_FOLDER_NAME").await?;
     let values = ValuesQuery {
         project_id: beta,
         sql: format!("SELECT 1 /* {MARKER} */"),
     };
     let filters = vec![text_filter("mijhar_var_city", Some(values))];
     let dashboard = dashboard(pool, folder, "Board", filters).await?;
-    let mut with_rows = card(ChartType::Table, &format!("SELECT 1 AS n /* {MARKER} */"));
+    let mut with_rows = card(
+        alpha,
+        ChartType::Table,
+        &format!("SELECT 1 AS n /* {MARKER} */"),
+    );
     with_rows.rows_sql = Some(format!("SELECT 2 AS n /* {MARKER} rows */"));
     let first = widget(pool, dashboard, &with_rows).await?;
-    let mut other = card(ChartType::Table, &format!("SELECT 3 AS n /* {MARKER} */"));
-    other.project_id = Some(beta);
+    let other = card(
+        beta,
+        ChartType::Table,
+        &format!("SELECT 3 AS n /* {MARKER} */"),
+    );
     let second = widget(pool, dashboard, &other).await?;
     Ok((dashboard, first, second))
 }
@@ -495,15 +513,15 @@ async fn a_timeout_and_a_failed_query_are_a_code_and_nothing_else() {
     let (_, cookie) = server.admin().await.unwrap();
     let pool = &server.pool;
     let slow = project(pool, "slow", "slow", 300).await.unwrap();
-    let folder = folders::create(pool, slow, "Folder", 0).await.unwrap().id;
+    let folder = folder(pool, None, "Folder").await.unwrap();
     let dashboard = dashboard(pool, folder, "Board", Vec::new()).await.unwrap();
     let heavy =
         format!("SELECT SUM(a.n * b.n + c.n) FROM numbers a, numbers b, numbers c /* {MARKER} */");
     let missing = format!("SELECT * FROM no_such_table /* {MARKER} */");
-    let timeout = widget(pool, dashboard, &card(ChartType::Table, &heavy))
+    let timeout = widget(pool, dashboard, &card(slow, ChartType::Table, &heavy))
         .await
         .unwrap();
-    let failed = widget(pool, dashboard, &card(ChartType::Table, &missing))
+    let failed = widget(pool, dashboard, &card(slow, ChartType::Table, &missing))
         .await
         .unwrap();
     let (_, token) = server.link(&cookie, dashboard, &json!({})).unwrap();
@@ -610,14 +628,11 @@ async fn a_body_cannot_change_the_saved_filters() {
     let (_, cookie) = server.admin().await.unwrap();
     let pool = &server.pool;
     let project = project(pool, "alpha", "alpha", 10_000).await.unwrap();
-    let folder = folders::create(pool, project, "Folder", 0)
-        .await
-        .unwrap()
-        .id;
+    let folder = folder(pool, None, "Folder").await.unwrap();
     let filters = vec![text_filter("city", None), text_filter("other", None)];
     let dashboard = dashboard(pool, folder, "Board", filters).await.unwrap();
     let sql = "SELECT {{city}} AS city";
-    let run_card = widget(pool, dashboard, &card(ChartType::Table, sql))
+    let run_card = widget(pool, dashboard, &card(project, ChartType::Table, sql))
         .await
         .unwrap();
     let (_, token) = server
@@ -653,7 +668,8 @@ async fn a_card_of_another_dashboard_is_not_found_with_a_valid_token() {
     let (_, other) = board(pool, "beta", &["SELECT 2"]).await.unwrap();
     let text = WidgetInput {
         body: Some("hello".to_owned()),
-        ..card(ChartType::Text, "")
+        // A text card names no database.
+        ..card(0, ChartType::Text, "")
     };
     let text = widget(pool, dashboard, &text).await.unwrap();
     let (_, token) = server.link(&cookie, dashboard, &json!({})).unwrap();

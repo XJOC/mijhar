@@ -56,7 +56,7 @@ async fn board(pool: &SqlitePool, folder: i64, title: &str, cards: &[WidgetInput
 async fn first_dashboard(state: &AppState, cookie: &str) -> Value {
     let sent = call(state, Method::GET, URI, cookie, None).await.unwrap();
     assert_eq!(sent.status, StatusCode::OK);
-    sent.body["projects"][0]["folders"][0]["dashboards"][0].clone()
+    sent.body["projects"][0]["dashboards"][0].clone()
 }
 
 #[tokio::test]
@@ -65,8 +65,8 @@ async fn a_dashboard_carries_its_count_time_favorite_and_outline() {
     let (me, cookie) = signed_in(&state.pool, "a@x.com", Role::Admin, 3600)
         .await
         .unwrap();
-    let project = fixtures::project(&state.pool, "alpha", true).await;
-    let folder = fixtures::folder(&state.pool, project.id, "A", 0).await;
+    fixtures::project(&state.pool, "alpha", true).await;
+    let folder = fixtures::folder(&state.pool, "A", 0).await;
     let cards = [
         card(ChartType::Heading, 0, 4, 1),
         card(ChartType::Kpi, 1, 1, 1),
@@ -106,8 +106,8 @@ async fn the_favorite_flag_is_the_current_users_own() {
     let (_other, other_cookie) = signed_in(&state.pool, "b@x.com", Role::Admin, 3600)
         .await
         .unwrap();
-    let project = fixtures::project(&state.pool, "alpha", true).await;
-    let folder = fixtures::folder(&state.pool, project.id, "A", 0).await;
+    fixtures::project(&state.pool, "alpha", true).await;
+    let folder = fixtures::folder(&state.pool, "A", 0).await;
     let id = board(&state.pool, folder.id, "Revenue", &[]).await;
     favorites::add(&state.pool, admin.id, id).await.unwrap();
 
@@ -128,8 +128,8 @@ async fn the_outline_stops_at_twelve_cards_and_with_tabs_holds_the_first_tab() {
     let (_me, cookie) = signed_in(&state.pool, "a@x.com", Role::Admin, 3600)
         .await
         .unwrap();
-    let project = fixtures::project(&state.pool, "alpha", true).await;
-    let folder = fixtures::folder(&state.pool, project.id, "A", 0).await;
+    fixtures::project(&state.pool, "alpha", true).await;
+    let folder = fixtures::folder(&state.pool, "A", 0).await;
     let many: Vec<_> = (0..15).map(|n| card(ChartType::Bar, n, 2, 2)).collect();
     let big = board(&state.pool, folder.id, "A big", &many).await;
     let tabbed = board(
@@ -153,7 +153,7 @@ async fn the_outline_stops_at_twelve_cards_and_with_tabs_holds_the_first_tab() {
     widgets::create(&state.pool, tabbed, &placed).await.unwrap();
 
     let sent = call(&state, Method::GET, URI, &cookie, None).await.unwrap();
-    let boards = &sent.body["projects"][0]["folders"][0]["dashboards"];
+    let boards = &sent.body["projects"][0]["dashboards"];
     assert_eq!(boards[0]["id"], json!(big));
     assert_eq!(boards[0]["outline"].as_array().unwrap().len(), 12);
     assert_eq!(boards[0]["card_count"], json!(15));
@@ -191,16 +191,17 @@ async fn queries_of_a_tree_request(state: &AppState, cookie: &str) -> usize {
 }
 
 #[tokio::test]
-async fn the_number_of_queries_does_not_grow_with_the_dashboards() {
+async fn the_number_of_queries_does_not_grow_with_the_folders_or_dashboards() {
     let (_dir, state) = test_support::state().await.unwrap();
-    let (me, cookie) = signed_in(&state.pool, "a@x.com", Role::Admin, 3600)
+    // A viewer, so that grants and inheritance are on the path measured.
+    let (me, cookie) = signed_in(&state.pool, "v@x.com", Role::Viewer, 3600)
         .await
         .unwrap();
-    let project = fixtures::project(&state.pool, "alpha", true).await;
-    let folder = fixtures::folder(&state.pool, project.id, "A", 0).await;
+    let project = fixtures::folder(&state.pool, "alpha", 0).await;
+    fixtures::grant_folder(&state.pool, me.id, project.id).await;
     let cards = [card(ChartType::Kpi, 0, 1, 1), card(ChartType::Bar, 1, 2, 2)];
     for n in 0..5 {
-        board(&state.pool, folder.id, &format!("D{n}"), &cards).await;
+        board(&state.pool, project.id, &format!("D{n}"), &cards).await;
     }
     let counted = counting(&state).await;
     // The first request on a new pool also opens connections.
@@ -209,20 +210,28 @@ async fn the_number_of_queries_does_not_grow_with_the_dashboards() {
     assert!(few > 0, "the capture saw no statement");
 
     for n in 5..50 {
-        let id = board(&state.pool, folder.id, &format!("D{n}"), &cards).await;
+        let id = board(&state.pool, project.id, &format!("D{n}"), &cards).await;
         favorites::add(&state.pool, me.id, id).await.unwrap();
     }
-    let second = fixtures::folder(&state.pool, project.id, "B", 1).await;
-    board(&state.pool, second.id, "Elsewhere", &cards).await;
+    // A chain six deep, and thirty folders beside it, each with a dashboard.
+    let mut inner = project.id;
+    for n in 0..6 {
+        inner = fixtures::subfolder(&state.pool, inner, &format!("in{n}"), 0)
+            .await
+            .id;
+        board(&state.pool, inner, "Deep", &cards).await;
+    }
+    for n in 0..30 {
+        let side = fixtures::subfolder(&state.pool, project.id, &format!("side{n}"), 1).await;
+        board(&state.pool, side.id, "Side", &cards).await;
+    }
     let many = queries_of_a_tree_request(&counted, &cookie).await;
     assert_eq!(many, few);
 
     let sent = call(&counted, Method::GET, URI, &cookie, None)
         .await
         .unwrap();
-    let shown = sent.body["projects"][0]["folders"][0]["dashboards"]
-        .as_array()
-        .unwrap()
-        .len();
-    assert_eq!(shown, 50);
+    let alpha = &sent.body["projects"][0];
+    assert_eq!(alpha["dashboards"].as_array().unwrap().len(), 50);
+    assert_eq!(alpha["folders"].as_array().unwrap().len(), 31);
 }

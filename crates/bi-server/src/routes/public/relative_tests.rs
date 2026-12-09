@@ -15,10 +15,10 @@ use crate::test_support::{self, call, fixtures, signed_in};
 async fn a_link_with_a_relative_date_moves_with_the_days() {
     let (_dir, state) = test_support::state().await.unwrap();
     let project = fixtures::project(&state.pool, "alpha", true).await;
-    let folder = fixtures::folder(&state.pool, project.id, "A", 0).await;
+    let folder = fixtures::folder(&state.pool, "A", 0).await;
     let filters = vec![fixtures::date_filter("day"), fixtures::text_filter("city")];
     let dashboard = fixtures::dashboard_with_filters(&state.pool, folder.id, filters).await;
-    let widget = fixtures::sql_widget(&state.pool, dashboard.id, "SELECT 1 AS n").await;
+    let widget = fixtures::sql_widget(&state.pool, dashboard.id, project.id, "SELECT 1 AS n").await;
 
     // The words are kept as the admin wrote them, and must be well formed.
     let (_admin, cookie) = signed_in(&state.pool, "b@x.com", Role::Admin, 3600)

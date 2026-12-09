@@ -4,8 +4,7 @@
 //! in `drill_live_tests`.
 
 use axum::http::{Method, StatusCode};
-use bi_store::models::{ProjectPermission, Role};
-use bi_store::repos::permissions;
+use bi_store::models::Role;
 use serde_json::{Value, json};
 use sqlx::SqlitePool;
 
@@ -15,24 +14,14 @@ use crate::state::AppState;
 use crate::test_support::{self, Sent, call, fixtures, signed_in};
 
 /// A card with a rows source on a dashboard with a `city` filter, in folder
-/// "A" of project "alpha". Returns (project id, widget id).
-async fn seed(pool: &SqlitePool, rows_sql: &str, active: bool) -> (i64, i64) {
+/// "A" of project "alpha". Returns (database id, folder id, widget id).
+async fn seed(pool: &SqlitePool, rows_sql: &str, active: bool) -> (i64, i64, i64) {
     let project = fixtures::project(pool, "alpha", active).await;
-    let folder = fixtures::folder(pool, project.id, "A", 0).await;
+    let folder = fixtures::folder(pool, "A", 0).await;
     let filters = vec![fixtures::text_filter("city")];
     let dashboard = fixtures::dashboard_with_filters(pool, folder.id, filters).await;
-    let widget = fixtures::rows_widget(pool, dashboard.id, "SELECT 1", rows_sql).await;
-    (project.id, widget.id)
-}
-
-async fn grant_all_folders(pool: &SqlitePool, user_id: i64, project_id: i64) {
-    let perm = ProjectPermission {
-        user_id,
-        project_id,
-        all_folders: true,
-        can_browse_tables: false,
-    };
-    permissions::grant_project(pool, &perm).await.unwrap();
+    let widget = fixtures::rows_widget(pool, dashboard.id, project.id, "SELECT 1", rows_sql).await;
+    (project.id, folder.id, widget.id)
 }
 
 fn body() -> Value {
@@ -61,7 +50,7 @@ fn invalid() -> Value {
 async fn a_relative_date_in_a_text_filter_is_refused_before_a_database_is_read() {
     let (_dir, state) = test_support::state().await.unwrap();
     let cookie = admin(&state).await;
-    let (_project, widget) = seed(&state.pool, "SELECT 1 AS city", true).await;
+    let (_project, _folder, widget) = seed(&state.pool, "SELECT 1 AS city", true).await;
     let mut sent_body = body();
     sent_body["filters"] = json!({ "city": ["@day:0"] });
     for route in ["rows", "rows.csv"] {
@@ -78,7 +67,7 @@ async fn a_viewer_without_the_folder_is_forbidden_and_a_missing_card_is_not_foun
     let (viewer, cookie) = signed_in(&state.pool, "v@x.com", Role::Viewer, 3600)
         .await
         .unwrap();
-    let (project, widget) = seed(&state.pool, "SELECT 1 AS city", true).await;
+    let (_project, folder, widget) = seed(&state.pool, "SELECT 1 AS city", true).await;
     for route in ["rows", "rows.csv"] {
         let sent = post(&state, &cookie, route, widget, body()).await;
         assert_eq!(sent.status, StatusCode::FORBIDDEN, "{route}");
@@ -89,7 +78,7 @@ async fn a_viewer_without_the_folder_is_forbidden_and_a_missing_card_is_not_foun
     assert!(fixtures::query_logs(&state.pool).await.is_empty());
 
     // A grant on the folder is what `run` asks for, and so is all rows asks.
-    grant_all_folders(&state.pool, viewer.id, project).await;
+    fixtures::grant_folder(&state.pool, viewer.id, folder).await;
     let sent = post(&state, &cookie, "rows", widget, body()).await;
     assert_eq!(sent.status, StatusCode::SERVICE_UNAVAILABLE);
 }
@@ -98,7 +87,7 @@ async fn a_viewer_without_the_folder_is_forbidden_and_a_missing_card_is_not_foun
 async fn a_body_without_a_valid_by_is_refused_before_anything_runs() {
     let (_dir, state) = test_support::state().await.unwrap();
     let cookie = admin(&state).await;
-    let (_project, widget) = seed(&state.pool, "SELECT 1 AS city", true).await;
+    let (_project, _folder, widget) = seed(&state.pool, "SELECT 1 AS city", true).await;
     let long_value = "ب".repeat(1001);
     let long_name = "c".repeat(65);
     let cases = [
@@ -146,9 +135,9 @@ async fn a_card_without_a_rows_source_is_not_found_and_a_text_card_is_invalid() 
     let (_dir, state) = test_support::state().await.unwrap();
     let cookie = admin(&state).await;
     let project = fixtures::project(&state.pool, "alpha", true).await;
-    let folder = fixtures::folder(&state.pool, project.id, "A", 0).await;
+    let folder = fixtures::folder(&state.pool, "A", 0).await;
     let dashboard = fixtures::dashboard(&state.pool, folder.id, "D").await;
-    let plain = fixtures::sql_widget(&state.pool, dashboard.id, "SELECT 1").await;
+    let plain = fixtures::sql_widget(&state.pool, dashboard.id, project.id, "SELECT 1").await;
     let note = json!({
         "dashboard_id": dashboard.id, "title": "", "chart_type": "text", "sql_query": "",
         "body": "note", "visual_config": { "x": null, "y": [] }, "position": 1,
@@ -180,7 +169,7 @@ async fn a_card_without_a_rows_source_is_not_found_and_a_text_card_is_invalid() 
 async fn an_inactive_project_runs_no_rows() {
     let (_dir, state) = test_support::state().await.unwrap();
     let cookie = admin(&state).await;
-    let (_project, widget) = seed(&state.pool, "SELECT 1 AS city", false).await;
+    let (_project, _folder, widget) = seed(&state.pool, "SELECT 1 AS city", false).await;
     let sent = post(&state, &cookie, "rows", widget, body()).await;
     assert_eq!(sent.status, StatusCode::CONFLICT);
     assert_eq!(sent.body, json!({ "code": "project_inactive" }));
@@ -193,7 +182,7 @@ async fn the_wrapped_query_goes_through_the_guard_and_is_logged_as_drill() {
     let (me, cookie) = signed_in(&state.pool, "a@x.com", Role::Admin, 3600)
         .await
         .unwrap();
-    let (project, widget) = seed(&state.pool, "DELETE FROM orders", true).await;
+    let (project, _folder, widget) = seed(&state.pool, "DELETE FROM orders", true).await;
     let sent = post(&state, &cookie, "rows", widget, body()).await;
     assert_eq!(sent.status, StatusCode::UNPROCESSABLE_ENTITY);
     assert_eq!(sent.body, json!({ "code": "sql_not_select" }));
@@ -216,7 +205,7 @@ async fn the_wrapped_query_goes_through_the_guard_and_is_logged_as_drill() {
 async fn a_run_that_reaches_the_engine_is_logged_drill_and_its_file_export() {
     let (_dir, state) = test_support::state().await.unwrap();
     let cookie = admin(&state).await;
-    let (_project, widget) = seed(&state.pool, "SELECT 1 AS city", true).await;
+    let (_project, _folder, widget) = seed(&state.pool, "SELECT 1 AS city", true).await;
     for route in ["rows", "rows.csv"] {
         let sent = post(&state, &cookie, route, widget, body()).await;
         assert_eq!(sent.status, StatusCode::SERVICE_UNAVAILABLE, "{route}");
@@ -240,7 +229,7 @@ async fn a_run_that_reaches_the_engine_is_logged_drill_and_its_file_export() {
 async fn a_cached_run_of_the_card_never_answers_for_its_rows() {
     let (_dir, state) = test_support::state().await.unwrap();
     let cookie = admin(&state).await;
-    let (project, widget) = seed(&state.pool, "SELECT 1 AS city", true).await;
+    let (project, _folder, widget) = seed(&state.pool, "SELECT 1 AS city", true).await;
     let owner = Owner {
         widget_id: widget,
         dashboard_id: 1,

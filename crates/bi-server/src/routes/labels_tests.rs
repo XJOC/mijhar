@@ -2,10 +2,8 @@
 //! who may call them, what they answer and what they refuse.
 
 use axum::http::{Method, StatusCode};
-use bi_store::models::{ProjectPermission, Role};
-use bi_store::repos::permissions;
+use bi_store::models::Role;
 use serde_json::{Value, json};
-use sqlx::SqlitePool;
 
 use crate::state::AppState;
 use crate::test_support::{self, Sent, api_request, call, fixtures, send, signed_in};
@@ -16,16 +14,6 @@ pub(super) fn read_uri(project_id: i64) -> String {
 
 pub(super) fn write_uri(project_id: i64, table: &str) -> String {
     format!("/api/v1/admin/projects/{project_id}/labels/{table}")
-}
-
-async fn grant(pool: &SqlitePool, user_id: i64, project_id: i64, can_browse_tables: bool) {
-    let perm = ProjectPermission {
-        user_id,
-        project_id,
-        all_folders: true,
-        can_browse_tables,
-    };
-    permissions::grant_project(pool, &perm).await.unwrap();
 }
 
 pub(super) async fn request(
@@ -226,7 +214,7 @@ async fn only_an_admin_writes() {
     let (viewer, cookie) = signed_in(&state.pool, "v@x.com", Role::Viewer, 3600)
         .await
         .unwrap();
-    grant(&state.pool, viewer.id, project.id, true).await;
+    fixtures::grant_database(&state.pool, viewer.id, project.id).await;
     let sent = request(
         &state,
         Method::PUT,
@@ -270,10 +258,11 @@ async fn reading_is_checked_like_the_schema() {
     let status = |sent: &Sent| (sent.status, sent.body["code"].as_str().map(str::to_owned));
     let forbidden = (StatusCode::FORBIDDEN, Some("forbidden".to_owned()));
 
-    // No grant, then a grant that does not allow browsing.
-    for browse in [None, Some(false)] {
-        if let Some(allowed) = browse {
-            grant(&state.pool, viewer.id, project.id, allowed).await;
+    // No grant, then a grant on a folder, which does not allow browsing.
+    let folder = fixtures::folder(&state.pool, "A", 0).await;
+    for folder_grant in [false, true] {
+        if folder_grant {
+            fixtures::grant_folder(&state.pool, viewer.id, folder.id).await;
         }
         let sent = request(
             &state,
@@ -285,10 +274,7 @@ async fn reading_is_checked_like_the_schema() {
         .await;
         assert_eq!(status(&sent), forbidden);
     }
-    sqlx::query("UPDATE project_permissions SET can_browse_tables = 1")
-        .execute(&state.pool)
-        .await
-        .unwrap();
+    fixtures::grant_database(&state.pool, viewer.id, project.id).await;
     let sent = request(
         &state,
         Method::GET,

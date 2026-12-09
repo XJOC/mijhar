@@ -100,8 +100,8 @@ async fn six_cards_one_failing_reach_two_recipients_and_not_the_third() {
     let w = world(Db::Live, 3).await;
     let (dashboard, broken) = six_cards(&w).await;
     let report = w.report(dashboard, DUE, |_| {}).await;
-    // The third lost the right to see the project after the report was made.
-    permissions::revoke_project(&w.state.pool, w.viewers[2].id, w.project.id)
+    // The third lost the right to see the folder after the report was made.
+    permissions::revoke_folder(&w.state.pool, w.viewers[2].id, w.folder)
         .await
         .unwrap();
 

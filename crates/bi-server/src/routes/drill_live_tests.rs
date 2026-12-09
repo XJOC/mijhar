@@ -18,13 +18,13 @@ async fn seed(state: &AppState, rows_sql: &str, max_rows: i64) -> (String, i64) 
         .await
         .unwrap();
     let project = fixtures::live_project(&state.pool, max_rows).await;
-    let folder = fixtures::folder(&state.pool, project.id, "A", 0).await;
+    let folder = fixtures::folder(&state.pool, "A", 0).await;
     let mut upto = fixtures::text_filter("upto");
     upto.kind = FilterKind::Number;
     upto.multiple = false;
     let dashboard = fixtures::dashboard_with_filters(&state.pool, folder.id, vec![upto]).await;
     let sql = "SELECT customer_id, COUNT(*) AS orders FROM orders GROUP BY customer_id";
-    let widget = fixtures::rows_widget(&state.pool, dashboard.id, sql, rows_sql).await;
+    let widget = fixtures::rows_widget(&state.pool, dashboard.id, project.id, sql, rows_sql).await;
     (cookie, widget.id)
 }
 

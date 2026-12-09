@@ -8,6 +8,7 @@ use axum::http::StatusCode;
 use bi_store::StoreError;
 use bi_store::models::{User, UserPermissions};
 use bi_store::repos::favorites::{self, FavoriteError};
+use bi_store::repos::folders;
 use bi_store::repos::recent_views::{self, Kind, RecentView};
 use bi_store::repos::{permissions, projects};
 use serde::Serialize;
@@ -15,8 +16,8 @@ use serde::Serialize;
 use crate::auth::CurrentUser;
 use crate::dates::timestamp;
 use crate::error::AppError;
-use crate::rbac;
-use crate::routes::access::open_dashboard;
+use crate::rbac::{self, FolderAccess};
+use crate::routes::access::{folder_access, open_dashboard};
 use crate::routes::input::PathParams;
 use crate::state::AppState;
 
@@ -27,7 +28,6 @@ pub enum RecentBody {
     Dashboard {
         id: i64,
         title: String,
-        project_id: i64,
         folder_id: i64,
         viewed_at: String,
     },
@@ -45,8 +45,8 @@ pub async fn add_favorite(
     State(state): State<AppState>,
     PathParams(dashboard_id): PathParams<i64>,
 ) -> Result<StatusCode, AppError> {
-    let perms = permissions::for_user(&state.pool, user.id).await?;
-    open_dashboard(&state.pool, &user, &perms, dashboard_id).await?;
+    let access = folder_access(&state.pool, user.role, user.id).await?;
+    open_dashboard(&state.pool, &access, dashboard_id).await?;
     match favorites::add(&state.pool, user.id, dashboard_id).await {
         Ok(()) => Ok(StatusCode::NO_CONTENT),
         Err(FavoriteError::Full) => Err(AppError::InvalidInput),
@@ -69,9 +69,12 @@ pub async fn recent(
     State(state): State<AppState>,
 ) -> Result<Json<Vec<RecentBody>>, AppError> {
     let perms = permissions::for_user(&state.pool, user.id).await?;
+    // One tree for every entry, not one per dashboard.
+    let tree = folders::tree(&state.pool).await?;
+    let access = FolderAccess::new(user.role, &perms, &tree);
     let mut shown = Vec::new();
     for view in recent_views::list(&state.pool, user.id).await? {
-        if let Some(body) = still_open(&state, &user, &perms, view).await? {
+        if let Some(body) = still_open(&state, &user, (&perms, &access), view).await? {
             shown.push(body);
         }
     }
@@ -82,7 +85,7 @@ pub async fn recent(
 async fn still_open(
     state: &AppState,
     user: &User,
-    perms: &UserPermissions,
+    (perms, access): (&UserPermissions, &FolderAccess),
     view: RecentView,
 ) -> Result<Option<RecentBody>, AppError> {
     let viewed_at = timestamp(view.viewed_at);
@@ -91,12 +94,11 @@ async fn still_open(
             let Ok(id) = view.target.parse::<i64>() else {
                 return Ok(None);
             };
-            match open_dashboard(&state.pool, user, perms, id).await {
-                Ok(open) => Ok(Some(RecentBody::Dashboard {
+            match open_dashboard(&state.pool, access, id).await {
+                Ok(dashboard) => Ok(Some(RecentBody::Dashboard {
                     id,
-                    title: open.dashboard.title,
-                    project_id: open.project.id,
-                    folder_id: open.dashboard.folder_id,
+                    title: dashboard.title,
+                    folder_id: dashboard.folder_id,
                     viewed_at,
                 })),
                 Err(AppError::Forbidden | AppError::Store(StoreError::NotFound)) => Ok(None),
@@ -112,7 +114,7 @@ async fn still_open(
                 Err(StoreError::NotFound) => return Ok(None),
                 Err(other) => return Err(other.into()),
             };
-            if !rbac::can_browse_project(user.role, perms, &project) {
+            if !rbac::can_browse(user.role, perms, &project) {
                 return Ok(None);
             }
             Ok(Some(RecentBody::Table {

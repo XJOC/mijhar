@@ -7,6 +7,7 @@ use bi_store::repos::{dashboards, tabs, widgets};
 use sqlx::SqlitePool;
 
 use crate::error::AppError;
+use crate::routes::access::project_name;
 use crate::routes::card::Card;
 
 /// One piece of the message, before its rows are read.
@@ -20,7 +21,9 @@ pub(crate) enum Item {
 #[derive(Debug)]
 pub(crate) struct Loaded {
     pub dashboard: Dashboard,
-    /// The cards that run a query, each with its folder and projects.
+    /// The name of the project the dashboard is in.
+    pub project_name: String,
+    /// The cards that run a query, each with its database.
     pub cards: Vec<Card>,
     pub items: Vec<Item>,
 }
@@ -56,6 +59,7 @@ pub(crate) async fn load(
         }
     }
     Ok(Loaded {
+        project_name: project_name(pool, dashboard.folder_id).await?,
         dashboard,
         cards,
         items,

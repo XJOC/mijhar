@@ -2,8 +2,7 @@
 //! who may open the folder, and a dashboard to put cards and reports on.
 
 use bi_store::json_fields::{DashboardFilter, PublicFilters, VisualConfig};
-use bi_store::models::{ChartType, Dashboard, Project, ProjectPermission, Role, User, Widget};
-use bi_store::repos::permissions;
+use bi_store::models::{ChartType, Dashboard, Project, Role, User, Widget};
 use bi_store::repos::reports::{
     self, Cadence, Report, ReportInput, Run, RunEnd, RunStatus, RunTrigger, Weekdays,
 };
@@ -67,22 +66,14 @@ pub async fn world_with(db: Db, viewers: usize, behaviour: Behaviour) -> World {
         #[cfg(feature = "live-db")]
         Db::Live => fixtures::live_project(&state.pool, 5000).await,
     };
-    let folder = fixtures::folder(&state.pool, project.id, "A", 0).await;
+    let folder = fixtures::folder(&state.pool, "A", 0).await;
     let mut people = Vec::new();
     for n in 0..viewers {
         let email = format!("v{n}@x.com");
         let (viewer, _) = signed_in(&state.pool, &email, Role::Viewer, 3600)
             .await
             .unwrap();
-        let grant = ProjectPermission {
-            user_id: viewer.id,
-            project_id: project.id,
-            all_folders: true,
-            can_browse_tables: false,
-        };
-        permissions::grant_project(&state.pool, &grant)
-            .await
-            .unwrap();
+        fixtures::grant_folder(&state.pool, viewer.id, folder.id).await;
         people.push(viewer);
     }
     World {
@@ -128,7 +119,7 @@ impl World {
             position: self.next_position(dashboard).await,
             width: 2,
             height: 2,
-            project_id: None,
+            project_id: (!kind.is_text()).then_some(self.project.id),
             tab_id: None,
             body: kind.is_text().then(|| title.to_owned()),
             rows_sql: None,

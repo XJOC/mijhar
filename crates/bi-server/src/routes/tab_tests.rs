@@ -16,10 +16,10 @@ pub(super) async fn seed(state: &AppState) -> (String, i64, i64) {
         .await
         .unwrap();
     let project = fixtures::project(&state.pool, "sales", true).await;
-    let folder = fixtures::folder(&state.pool, project.id, "Main", 0).await;
+    let folder = fixtures::folder(&state.pool, "Main", 0).await;
     let dashboard = fixtures::dashboard(&state.pool, folder.id, "Revenue").await;
-    fixtures::widget(&state.pool, dashboard.id, "first", 0).await;
-    fixtures::widget(&state.pool, dashboard.id, "second", 1).await;
+    fixtures::widget(&state.pool, dashboard.id, project.id, "first", 0).await;
+    fixtures::widget(&state.pool, dashboard.id, project.id, "second", 1).await;
     (cookie, folder.id, dashboard.id)
 }
 
@@ -268,21 +268,7 @@ async fn a_viewer_reads_the_tabs_and_may_not_change_them() {
     let (viewer, viewer_cookie) = signed_in(&state.pool, "v@x.com", Role::Viewer, 3600)
         .await
         .unwrap();
-    let project = bi_store::repos::folders::get(&state.pool, folder)
-        .await
-        .unwrap()
-        .project_id;
-    bi_store::repos::permissions::grant_project(
-        &state.pool,
-        &bi_store::models::ProjectPermission {
-            user_id: viewer.id,
-            project_id: project,
-            all_folders: true,
-            can_browse_tables: false,
-        },
-    )
-    .await
-    .unwrap();
+    fixtures::grant_folder(&state.pool, viewer.id, folder).await;
 
     let read = dashboard(&state, &viewer_cookie, dashboard_id).await;
     assert_eq!(read["tabs"].as_array().unwrap().len(), 2);

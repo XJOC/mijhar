@@ -28,9 +28,9 @@ async fn unconfigured(state: &AppState, admin: i64, viewer: i64) -> Alert {
 }
 
 async fn on_project(state: &AppState, project: i64, admin: i64, viewer: i64) -> Alert {
-    let folder = fixtures::folder(&state.pool, project, "A", 0).await;
+    let folder = fixtures::folder(&state.pool, "A", 0).await;
     let dashboard = fixtures::dashboard(&state.pool, folder.id, "D").await;
-    let widget = cards::widget_of(&state.pool, dashboard.id, ChartType::Kpi).await;
+    let widget = cards::widget_of(&state.pool, dashboard.id, project, ChartType::Kpi).await;
     let input = AlertInput {
         widget_id: widget.id,
         name: "n".to_owned(),

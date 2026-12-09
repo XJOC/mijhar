@@ -2,8 +2,8 @@
 //! it does to who may open the dashboard.
 
 use axum::http::{Method, StatusCode};
-use bi_store::models::{ProjectPermission, Role};
-use bi_store::repos::{dashboards, permissions};
+use bi_store::models::Role;
+use bi_store::repos::dashboards;
 use serde_json::{Value, json};
 
 use crate::state::AppState;
@@ -11,17 +11,18 @@ use crate::test_support::{self, Sent, call, fixtures, signed_in};
 
 const URI: &str = "/api/v1/admin/dashboards";
 
-/// Project "alpha" with folders A (holding "Revenue" and a card) and B, and
-/// project "beta" with folder C. Returns (dashboard, a, b, c, alpha, beta).
-async fn seed(state: &AppState) -> (i64, i64, i64, i64, i64, i64) {
-    let alpha = fixtures::project(&state.pool, "alpha", true).await;
-    let beta = fixtures::project(&state.pool, "beta", true).await;
-    let a = fixtures::folder(&state.pool, alpha.id, "A", 0).await;
-    let b = fixtures::folder(&state.pool, alpha.id, "B", 1).await;
-    let c = fixtures::folder(&state.pool, beta.id, "C", 0).await;
+/// Projects "alpha", with folders A (holding "Revenue" and a card) and B,
+/// and "beta", with folder C. Returns (dashboard, a, b, c).
+async fn seed(state: &AppState) -> (i64, i64, i64, i64) {
+    let database = fixtures::project(&state.pool, "sales", true).await;
+    let alpha = fixtures::folder(&state.pool, "alpha", 0).await;
+    let beta = fixtures::folder(&state.pool, "beta", 1).await;
+    let a = fixtures::subfolder(&state.pool, alpha.id, "A", 0).await;
+    let b = fixtures::subfolder(&state.pool, alpha.id, "B", 1).await;
+    let c = fixtures::subfolder(&state.pool, beta.id, "C", 0).await;
     let dashboard = fixtures::dashboard(&state.pool, a.id, "Revenue").await;
-    fixtures::widget(&state.pool, dashboard.id, "Total", 0).await;
-    (dashboard.id, a.id, b.id, c.id, alpha.id, beta.id)
+    fixtures::widget(&state.pool, dashboard.id, database.id, "Total", 0).await;
+    (dashboard.id, a.id, b.id, c.id)
 }
 
 async fn put(state: &AppState, cookie: &str, id: i64, body: Value) -> Sent {
@@ -92,21 +93,9 @@ async fn who_may_open_the_dashboard_follows_the_folder_it_is_in_now() {
     let (new, new_cookie) = signed_in(&state.pool, "new@x.com", Role::Viewer, 3600)
         .await
         .unwrap();
-    let (dashboard, a, _b, c, alpha, beta) = seed(&state).await;
-    for (user, project, folder) in [(old.id, alpha, a), (new.id, beta, c)] {
-        let grant = ProjectPermission {
-            user_id: user,
-            project_id: project,
-            all_folders: false,
-            can_browse_tables: false,
-        };
-        permissions::grant_project(&state.pool, &grant)
-            .await
-            .unwrap();
-        permissions::grant_folder(&state.pool, user, folder)
-            .await
-            .unwrap();
-    }
+    let (dashboard, a, _b, c) = seed(&state).await;
+    fixtures::grant_folder(&state.pool, old.id, a).await;
+    fixtures::grant_folder(&state.pool, new.id, c).await;
     assert_eq!(
         open(&state, &old_cookie, dashboard).await.status,
         StatusCode::OK

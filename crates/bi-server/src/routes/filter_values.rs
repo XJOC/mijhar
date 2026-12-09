@@ -1,7 +1,7 @@
 //! `GET /dashboards/:id/filters/:name/values`: the list of values of a
 //! dashboard filter whose values come from a query. The list is a run like a
 //! widget's, with no filter values: the same checks in the same order (the
-//! session, the folder and the query's project through `rbac`, the result
+//! session, the folder and the query's database through `rbac`, the result
 //! cache, then the engine), the same cache, the same log. The answer is the
 //! engine's output as it is; the page reads it.
 
@@ -12,7 +12,7 @@ use bi_engine::limits::Output;
 use bi_engine::source::ProjectSource;
 use bi_store::StoreError;
 use bi_store::models::{QuerySource, User};
-use bi_store::repos::{dashboards, folders, permissions, projects};
+use bi_store::repos::{dashboards, projects};
 
 use crate::auth::CurrentUser;
 use crate::error::AppError;
@@ -21,6 +21,7 @@ use crate::query::log::RunContext;
 use crate::query::slot::hold;
 use crate::query::{self, json_response};
 use crate::rbac;
+use crate::routes::access::folder_access;
 use crate::routes::input::PathParams;
 use crate::state::AppState;
 
@@ -42,46 +43,34 @@ pub async fn values(
 /// A list the user may read, with what running its query needs.
 struct Target {
     dashboard_id: i64,
-    /// The project the query reads from, which may not be the dashboard's.
+    /// The database the query reads from.
     project_id: i64,
     source: ProjectSource,
     sql: String,
 }
 
 impl Target {
-    /// A list the user may not read is `403` whether or not its project is
-    /// active; an admin asking for an inactive project gets
-    /// `project_inactive`.
+    /// A list on a dashboard the user does not see is `403`; one whose
+    /// database is off is `project_inactive`.
     async fn open(state: &AppState, user: &User, id: i64, name: &str) -> Result<Self, AppError> {
         let pool = &state.pool;
         let dashboard = dashboards::get(pool, id).await?;
-        let folder = folders::get(pool, dashboard.folder_id).await?;
-        let home = projects::get(pool, folder.project_id).await?;
-        let perms = permissions::for_user(pool, user.id).await?;
+        let access = folder_access(pool, user.role, user.id).await?;
         // Before the filter is looked up, so someone who may not open the
         // dashboard learns nothing about which filters it has.
-        if !rbac::can_open_folder(user.role, &perms, &home, &folder) {
-            return Err(AppError::Forbidden);
-        }
+        rbac::run_check(user.role, &access, dashboard.folder_id, None)?;
         let query = dashboard
             .filters
             .into_iter()
             .find(|filter| filter.name == name)
             .and_then(|filter| filter.values_query)
             .ok_or(StoreError::NotFound)?;
-        let away = if query.project_id == home.id {
-            None
-        } else {
-            Some(projects::get(pool, query.project_id).await?)
-        };
-        let project = away.as_ref().unwrap_or(&home);
-        if !rbac::can_run_widget(user.role, &perms, &home, &folder, project) {
-            return Err(AppError::Forbidden);
-        }
+        let database = projects::get(pool, query.project_id).await?;
+        rbac::run_check(user.role, &access, dashboard.folder_id, Some(&database))?;
         Ok(Self {
             dashboard_id: id,
-            project_id: project.id,
-            source: query::values_source(state, project)?,
+            project_id: database.id,
+            source: query::values_source(state, &database)?,
             sql: query.sql,
         })
     }

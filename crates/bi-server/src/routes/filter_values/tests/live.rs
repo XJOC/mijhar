@@ -1,6 +1,6 @@
-//! Needs `just test-db`: lists read from a real database. Project "alpha",
-//! which the dashboard sits in, has no URL, so a list can only be answered by
-//! the project its query names.
+//! Needs `just test-db`: lists read from a real database. The other database,
+//! "alpha", has no URL, so a list can only be answered by the database its
+//! query names.
 
 use serde_json::Value;
 use tower::ServiceExt;
@@ -9,15 +9,15 @@ use super::*;
 
 const THREE: &str = "SELECT n, CONCAT('n', n) AS label FROM numbers WHERE n <= 3 ORDER BY n";
 
-/// A dashboard in project "alpha" whose `city` list is `sql`, run on the live
-/// project that cuts at `max_rows`. Returns (dashboard, live project, alpha).
+/// A dashboard whose `city` list is `sql`, run on the live database that
+/// cuts at `max_rows`. Returns (dashboard, live database, folder).
 async fn live_board(pool: &SqlitePool, sql: &str, max_rows: i64) -> (i64, i64, i64) {
-    let alpha = fixtures::project(pool, "alpha", true).await;
+    fixtures::project(pool, "alpha", true).await;
     let live = fixtures::live_project(pool, max_rows).await;
-    let folder = fixtures::folder(pool, alpha.id, "A", 0).await;
+    let folder = fixtures::folder(pool, "A", 0).await;
     let filters = vec![fixtures::values_filter("city", live.id, sql)];
     let dashboard = fixtures::dashboard_with_filters(pool, folder.id, filters).await;
-    (dashboard.id, live.id, alpha.id)
+    (dashboard.id, live.id, folder.id)
 }
 
 /// The status and the whole body of an answer, which `call` cuts at 64 KB.
@@ -43,9 +43,8 @@ async fn a_list_is_the_engine_output_and_two_requests_run_it_once() {
         .await
         .unwrap();
     let (_admin, admin_cookie) = signed_in(pool, "a@x.com", Role::Admin, 3600).await.unwrap();
-    let (dashboard, live, alpha) = live_board(pool, THREE, 5000).await;
-    grant(pool, viewer.id, alpha, true).await;
-    grant(pool, viewer.id, live, false).await;
+    let (dashboard, live, folder) = live_board(pool, THREE, 5000).await;
+    fixtures::grant_folder(pool, viewer.id, folder).await;
 
     let whole_list = json!({
         "columns": ["n", "label"],
@@ -100,7 +99,7 @@ async fn a_list_past_a_thousand_rows_is_cut_and_kept_so_the_engine_runs_it_once(
         .unwrap();
     // A million rows, of which a thousand are read: the project allows 5000.
     let sql = "SELECT a.n FROM numbers a, numbers b";
-    let (dashboard, _live, _alpha) = live_board(&state.pool, sql, 5000).await;
+    let (dashboard, _live, _folder) = live_board(&state.pool, sql, 5000).await;
 
     let mut bodies = Vec::new();
     for _ in 0..2 {
@@ -129,7 +128,7 @@ async fn a_list_stops_at_256_kb() {
         .unwrap();
     // A thousand rows of about a kilobyte each: the project allows 8 MB.
     let sql = "SELECT REPEAT('x', 1000) AS v FROM numbers";
-    let (dashboard, _live, _alpha) = live_board(&state.pool, sql, 5000).await;
+    let (dashboard, _live, _folder) = live_board(&state.pool, sql, 5000).await;
 
     let (status, body) = whole(&state, &cookie, dashboard).await;
     assert_eq!(status, StatusCode::OK);
@@ -146,7 +145,7 @@ async fn a_project_that_allows_less_than_a_list_keeps_its_own_limit() {
     let (_me, cookie) = signed_in(&state.pool, "a@x.com", Role::Admin, 3600)
         .await
         .unwrap();
-    let (dashboard, _live, _alpha) =
+    let (dashboard, _live, _folder) =
         live_board(&state.pool, "SELECT n FROM numbers ORDER BY n", 2).await;
     let sent = values(&state, &cookie, dashboard, "city").await;
     assert_eq!(

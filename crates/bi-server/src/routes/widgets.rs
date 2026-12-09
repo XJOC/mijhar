@@ -1,9 +1,9 @@
 //! `POST /widgets/:id/run` and `POST /widgets/:id/export.csv`: a widget's
 //! query with the dashboard's filter values. The checks run in a fixed order:
-//! the session (the extractor), the folder and the widget's project through
+//! the session (the extractor), the folder and the card's database through
 //! `rbac`, the result cache (run only), then the engine. The pool, the
-//! limits, the cache owner and the log row all follow the project the widget
-//! reads from, which may not be its dashboard's.
+//! limits, the cache owner and the log row all follow the database the widget
+//! reads from.
 
 use axum::extract::State;
 use axum::response::Response;
@@ -14,8 +14,8 @@ use bi_engine::source::ProjectSource;
 use bi_engine::xlsx::Sheet;
 use bi_store::StoreError;
 use bi_store::json_fields::DashboardFilter;
-use bi_store::models::{QuerySource, User, Widget};
-use bi_store::repos::{dashboards, permissions, projects, widgets};
+use bi_store::models::{QuerySource, Role, User, Widget};
+use bi_store::repos::{dashboards, projects, widgets};
 use serde::Deserialize;
 
 use crate::auth::CurrentUser;
@@ -25,6 +25,8 @@ use crate::query::filters::{self, FilterValues};
 use crate::query::log::RunContext;
 use crate::query::slot::hold;
 use crate::query::{self, json_response};
+use crate::rbac::FolderAccess;
+use crate::routes::access::folder_access;
 use crate::routes::card::Card;
 use crate::routes::input::{JsonBody, PathParams};
 use crate::state::AppState;
@@ -70,36 +72,44 @@ pub async fn export(
 /// open a card the same way.
 pub(crate) struct Target {
     pub(crate) widget: Widget,
-    /// The project the widget reads from.
+    /// The database the widget reads from.
     pub(crate) project_id: i64,
     pub(crate) source: ProjectSource,
     pub(crate) filters: Vec<DashboardFilter>,
 }
 
 impl Target {
-    /// A widget the user may not run is `403` whether or not its project is
-    /// active; an admin running an inactive project gets `project_inactive`.
+    /// A widget on a dashboard the user does not see is `403`; one whose
+    /// database is off is `project_inactive`.
     pub(super) async fn open(state: &AppState, user: &User, id: i64) -> Result<Self, AppError> {
+        let access = folder_access(&state.pool, user.role, user.id).await?;
+        Self::open_with(state, user.role, &access, id).await
+    }
+
+    /// `open` for a caller that has read the user's access already.
+    pub(super) async fn open_with(
+        state: &AppState,
+        role: Role,
+        access: &FolderAccess,
+        id: i64,
+    ) -> Result<Self, AppError> {
         let card = Card::load(&state.pool, id).await?;
-        let perms = permissions::for_user(&state.pool, user.id).await?;
-        if !card.can_run(user.role, &perms) {
-            return Err(AppError::Forbidden);
-        }
+        card.check_run(role, access)?;
         Self::of(state, &card).await
     }
 
     /// The target of a card whose permission was settled by the caller.
     /// A text card has no query. This comes after the permission check so
-    /// a stranger learns nothing about the card, and before the project is
-    /// looked at so an inactive or unconfigured project cannot answer for it.
+    /// a stranger learns nothing about the card.
     pub(crate) async fn of(state: &AppState, card: &Card) -> Result<Self, AppError> {
         if card.found.widget.chart_type.is_text() {
             return Err(AppError::InvalidInput);
         }
-        let source = query::runnable_source(state, &card.project)?;
+        let database = card.database()?;
+        let source = query::runnable_source(state, database)?;
         Ok(Self {
             widget: card.found.widget.clone(),
-            project_id: card.project.id,
+            project_id: database.id,
             source,
             filters: card.dashboard.filters.clone(),
         })
@@ -124,7 +134,10 @@ impl Target {
         if found.widget.chart_type.is_text() {
             return Err(AppError::InvalidInput);
         }
-        let project = projects::get(pool, found.project_id).await?;
+        let Some(project_id) = found.widget.project_id else {
+            return Err(AppError::Internal("a query card names no database"));
+        };
+        let project = projects::get(pool, project_id).await?;
         let source = match query::runnable_source(state, &project) {
             Err(AppError::ProjectInactive) => return Err(EngineError::Unavailable.into()),
             other => other?,
@@ -236,7 +249,7 @@ fn csv_response(widget_id: i64, output: Output) -> Result<Response, AppError> {
 #[cfg(test)]
 mod tests {
     use axum::http::{Method, StatusCode};
-    use bi_store::models::{ProjectPermission, Role};
+    use bi_store::models::Role;
     use serde_json::{Value, json};
     use sqlx::SqlitePool;
 
@@ -250,23 +263,11 @@ mod tests {
     /// folder "A" of project "alpha". Returns (project id, folder id, widget id).
     async fn seed(pool: &SqlitePool, sql: &str, active: bool) -> (i64, i64, i64) {
         let project = fixtures::project(pool, "alpha", active).await;
-        let folder = fixtures::folder(pool, project.id, "A", 0).await;
+        let folder = fixtures::folder(pool, "A", 0).await;
         let filters = vec![fixtures::text_filter("city")];
         let dashboard = fixtures::dashboard_with_filters(pool, folder.id, filters).await;
-        let widget = fixtures::sql_widget(pool, dashboard.id, sql).await;
+        let widget = fixtures::sql_widget(pool, dashboard.id, project.id, sql).await;
         (project.id, folder.id, widget.id)
-    }
-
-    async fn grant_all_folders(pool: &SqlitePool, user_id: i64, project_id: i64) {
-        let perm = ProjectPermission {
-            user_id,
-            project_id,
-            all_folders: true,
-            can_browse_tables: false,
-        };
-        bi_store::repos::permissions::grant_project(pool, &perm)
-            .await
-            .unwrap();
     }
 
     async fn run(state: &crate::state::AppState, cookie: &str, widget: i64, body: Value) -> Sent {
@@ -321,8 +322,8 @@ mod tests {
         let (viewer, cookie) = signed_in(&state.pool, "v@x.com", Role::Viewer, 3600)
             .await
             .unwrap();
-        let (project, _folder, widget) = seed(&state.pool, "DELETE FROM orders", true).await;
-        grant_all_folders(&state.pool, viewer.id, project).await;
+        let (project, folder, widget) = seed(&state.pool, "DELETE FROM orders", true).await;
+        fixtures::grant_folder(&state.pool, viewer.id, folder).await;
         let sent = run(&state, &cookie, widget, no_filters()).await;
         assert_eq!(sent.status, StatusCode::UNPROCESSABLE_ENTITY);
         assert_eq!(sent.body, json!({ "code": "sql_not_select" }));
@@ -375,14 +376,14 @@ mod tests {
         let (_admin, admin_cookie) = signed_in(&state.pool, "a@x.com", Role::Admin, 3600)
             .await
             .unwrap();
-        let (project, _folder, widget) = seed(&state.pool, "SELECT 1", false).await;
-        grant_all_folders(&state.pool, viewer.id, project).await;
+        let (_project, folder, widget) = seed(&state.pool, "SELECT 1", false).await;
+        fixtures::grant_folder(&state.pool, viewer.id, folder).await;
 
-        let sent = run(&state, &viewer_cookie, widget, no_filters()).await;
-        assert_eq!(sent.status, StatusCode::FORBIDDEN);
-        let sent = run(&state, &admin_cookie, widget, no_filters()).await;
-        assert_eq!(sent.status, StatusCode::CONFLICT);
-        assert_eq!(sent.body, json!({ "code": "project_inactive" }));
+        for cookie in [&viewer_cookie, &admin_cookie] {
+            let sent = run(&state, cookie, widget, no_filters()).await;
+            assert_eq!(sent.status, StatusCode::CONFLICT);
+            assert_eq!(sent.body, json!({ "code": "project_inactive" }));
+        }
         assert!(fixtures::query_logs(&state.pool).await.is_empty());
     }
 
@@ -445,14 +446,14 @@ mod tests {
         let (viewer, cookie) = signed_in(&state.pool, "v@x.com", Role::Viewer, 3600)
             .await
             .unwrap();
-        let (project, _folder, widget) = seed(&state.pool, "SELECT 1", true).await;
+        let (_project, folder, widget) = seed(&state.pool, "SELECT 1", true).await;
         let uri = format!("/api/v1/widgets/{widget}/export.csv");
         let sent = call(&state, Method::POST, &uri, &cookie, Some(no_filters()))
             .await
             .unwrap();
         assert_eq!(sent.status, StatusCode::FORBIDDEN);
 
-        grant_all_folders(&state.pool, viewer.id, project).await;
+        fixtures::grant_folder(&state.pool, viewer.id, folder).await;
         let sent = call(&state, Method::POST, &uri, &cookie, Some(no_filters()))
             .await
             .unwrap();
@@ -517,10 +518,10 @@ mod tests {
             .await
             .unwrap();
         let project = fixtures::project(&state.pool, "alpha", true).await;
-        let folder = fixtures::folder(&state.pool, project.id, "A", 0).await;
+        let folder = fixtures::folder(&state.pool, "A", 0).await;
         let filters = vec![fixtures::date_filter("day"), fixtures::text_filter("city")];
         let dashboard = fixtures::dashboard_with_filters(&state.pool, folder.id, filters).await;
-        let widget = fixtures::sql_widget(&state.pool, dashboard.id, "SELECT 1").await;
+        let widget = fixtures::sql_widget(&state.pool, dashboard.id, project.id, "SELECT 1").await;
 
         let on = |relative: crate::dates::Relative| {
             relative.resolve(crate::dates::now(), state.config.utc_offset)
@@ -584,7 +585,8 @@ mod tests {
         prefill(&state, project, widget, "a");
         let edit = json!({
             "title": "Query", "chart_type": "table", "sql_query": "SELECT 2",
-            "visual_config": { "x": null, "y": [] }, "position": 0, "width": 2, "height": 2
+            "visual_config": { "x": null, "y": [] }, "position": 0, "width": 2, "height": 2,
+            "project_id": project
         });
         let uri = format!("/api/v1/admin/widgets/{widget}");
         let sent = call(&state, Method::PUT, &uri, &cookie, Some(edit))
@@ -605,13 +607,13 @@ mod tests {
             .await
             .unwrap();
         let project = fixtures::live_project(&state.pool, 5000).await;
-        let folder = fixtures::folder(&state.pool, project.id, "A", 0).await;
+        let folder = fixtures::folder(&state.pool, "A", 0).await;
         let mut filter = fixtures::text_filter("max");
         filter.kind = bi_store::json_fields::FilterKind::Number;
         let dashboard =
             fixtures::dashboard_with_filters(&state.pool, folder.id, vec![filter]).await;
         let sql = "SELECT n FROM numbers WHERE n <= {{max}} ORDER BY n";
-        let widget = fixtures::sql_widget(&state.pool, dashboard.id, sql).await;
+        let widget = fixtures::sql_widget(&state.pool, dashboard.id, project.id, sql).await;
 
         let sent = run(
             &state,
@@ -650,10 +652,10 @@ mod tests {
             .await
             .unwrap();
         let project = fixtures::live_project(&state.pool, 2).await;
-        let folder = fixtures::folder(&state.pool, project.id, "A", 0).await;
+        let folder = fixtures::folder(&state.pool, "A", 0).await;
         let dashboard = fixtures::dashboard(&state.pool, folder.id, "D").await;
         let sql = "SELECT n FROM numbers ORDER BY n";
-        let widget = fixtures::sql_widget(&state.pool, dashboard.id, sql).await;
+        let widget = fixtures::sql_widget(&state.pool, dashboard.id, project.id, sql).await;
 
         let uri = format!("/api/v1/widgets/{}/export.csv", widget.id);
         let request =

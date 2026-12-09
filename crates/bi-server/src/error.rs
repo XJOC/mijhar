@@ -20,9 +20,6 @@ pub enum AppError {
     /// A change the rules forbid even though every value is well formed.
     #[error("change conflicts with the current state")]
     Conflict,
-    /// A folder grant needs a grant on the folder's project first.
-    #[error("folder grant without a project grant")]
-    ProjectPermissionRequired,
     /// A query on a project whose `is_active` is off.
     #[error("project is inactive")]
     ProjectInactive,
@@ -123,9 +120,6 @@ impl AppError {
             Self::ServerBusy => (StatusCode::SERVICE_UNAVAILABLE, "server_busy"),
             Self::SecretKeyMissing => (StatusCode::SERVICE_UNAVAILABLE, "secret_key_missing"),
             Self::SecretKeyMismatch => (StatusCode::SERVICE_UNAVAILABLE, "secret_key_mismatch"),
-            Self::ProjectPermissionRequired => {
-                (StatusCode::CONFLICT, "project_permission_required")
-            }
             Self::ProjectInactive => (StatusCode::CONFLICT, "project_inactive"),
             Self::ExportBusy => (StatusCode::TOO_MANY_REQUESTS, "export_busy"),
             Self::ExportTimeout => (StatusCode::GATEWAY_TIMEOUT, "export_timeout"),
@@ -313,11 +307,6 @@ mod tests {
                 AppError::SecretKeyMismatch,
                 StatusCode::SERVICE_UNAVAILABLE,
                 "secret_key_mismatch",
-            ),
-            (
-                AppError::ProjectPermissionRequired,
-                StatusCode::CONFLICT,
-                "project_permission_required",
             ),
         ];
         for (err, status, code) in cases {

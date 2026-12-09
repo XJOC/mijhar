@@ -16,13 +16,16 @@ const CHARTS: [&str; 11] = [
     "kpi", "line", "bar", "area", "pie", "table", "hbar", "combo", "funnel", "gauge", "progress",
 ];
 
+/// The one database each test creates first, which its cards read.
+const DATABASE: i64 = 1;
+
 /// An admin session and a dashboard. Returns the cookie and the dashboard id.
 async fn seed(state: &AppState) -> (String, i64) {
     let (_me, cookie) = signed_in(&state.pool, "a@x.com", Role::Admin, 3600)
         .await
         .unwrap();
-    let project = fixtures::project(&state.pool, "sales", true).await;
-    let folder = fixtures::folder(&state.pool, project.id, "Main", 0).await;
+    fixtures::project(&state.pool, "sales", true).await;
+    let folder = fixtures::folder(&state.pool, "Main", 0).await;
     let dashboard = fixtures::dashboard(&state.pool, folder.id, "Revenue").await;
     (cookie, dashboard.id)
 }
@@ -48,7 +51,8 @@ fn card(dashboard_id: i64, chart_type: &str, extra: Value) -> Value {
     }
     json!({
         "dashboard_id": dashboard_id, "title": "Card", "chart_type": chart_type,
-        "sql_query": "SELECT 1", "visual_config": config, "position": 0, "width": 2, "height": 2
+        "sql_query": "SELECT 1", "visual_config": config, "position": 0, "width": 2, "height": 2,
+        "project_id": DATABASE
     })
 }
 

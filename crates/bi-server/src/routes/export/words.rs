@@ -35,7 +35,7 @@ pub(super) fn cut_note(rows: u64) -> String {
 pub(super) fn failure_note(code: &str) -> &'static str {
     match code {
         "forbidden" => "لا تملك صلاحية هذه البطاقة",
-        "project_inactive" => "مشروع البطاقة معطّل",
+        "project_inactive" => "القاعدة معطّلة",
         "query_timeout" => "استغرق الاستعلام أكثر من المسموح",
         "source_unavailable" | "source_not_configured" => "تعذّر الوصول إلى قاعدة بيانات البطاقة",
         TOO_LARGE => "بلغ الملف الحد الأقصى لحجمه فتُركت البطاقة",

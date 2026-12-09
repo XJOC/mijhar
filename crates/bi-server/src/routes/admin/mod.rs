@@ -51,15 +51,15 @@ pub fn router() -> Router<AppState> {
             put(folders::update).delete(folders::delete),
         )
         .route("/permissions", get(permissions::for_user))
-        .route("/permissions/projects", post(permissions::grant_project))
-        .route(
-            "/permissions/projects/{user_id}/{project_id}",
-            put(permissions::update_project).delete(permissions::revoke_project),
-        )
         .route("/permissions/folders", post(permissions::grant_folder))
         .route(
             "/permissions/folders/{user_id}/{folder_id}",
             delete(permissions::revoke_folder),
+        )
+        .route("/permissions/databases", post(permissions::grant_database))
+        .route(
+            "/permissions/databases/{user_id}/{project_id}",
+            delete(permissions::revoke_database),
         )
         .route("/dashboards", post(dashboards::create))
         .route("/dashboards/{id}/tabs", post(tabs::create))
@@ -128,14 +128,13 @@ mod tests {
         (Method::DELETE, "/api/v1/admin/projects/1"),
         (Method::POST, "/api/v1/admin/projects/1/test"),
         (Method::PUT, "/api/v1/admin/projects/1/labels/orders"),
-        (Method::GET, "/api/v1/admin/folders?project_id=1"),
+        (Method::GET, "/api/v1/admin/folders"),
         (Method::POST, "/api/v1/admin/folders"),
         (Method::PUT, "/api/v1/admin/folders/1"),
         (Method::DELETE, "/api/v1/admin/folders/1"),
         (Method::GET, "/api/v1/admin/permissions?user_id=1"),
-        (Method::POST, "/api/v1/admin/permissions/projects"),
-        (Method::PUT, "/api/v1/admin/permissions/projects/1/1"),
-        (Method::DELETE, "/api/v1/admin/permissions/projects/1/1"),
+        (Method::POST, "/api/v1/admin/permissions/databases"),
+        (Method::DELETE, "/api/v1/admin/permissions/databases/1/1"),
         (Method::POST, "/api/v1/admin/permissions/folders"),
         (Method::DELETE, "/api/v1/admin/permissions/folders/1/1"),
         (Method::POST, "/api/v1/admin/dashboards"),

@@ -36,8 +36,8 @@ async fn a_pair_is_saved_and_read_back_and_a_bad_one_is_refused() {
     let (_me, cookie) = signed_in(&state.pool, "a@x.com", Role::Admin, 3600)
         .await
         .unwrap();
-    let project = fixtures::project(&state.pool, "alpha", true).await;
-    let folder = fixtures::folder(&state.pool, project.id, "A", 0).await;
+    fixtures::project(&state.pool, "alpha", true).await;
+    let folder = fixtures::folder(&state.pool, "A", 0).await;
 
     let pair = [
         date("from", json!({ "range_to": "to" })),

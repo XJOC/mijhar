@@ -30,6 +30,8 @@ pub struct Scope<'a> {
     pub state: &'a AppState,
     pub card: &'a Card,
     pub target: &'a Target,
+    /// The name of the project the card's dashboard is in.
+    pub project_name: &'a str,
 }
 
 pub fn compose(
@@ -44,6 +46,7 @@ pub fn compose(
         state,
         card,
         target,
+        project_name,
     } = *scope;
     let money = match shape(rule, target) {
         Shape::Column { name, .. } => card
@@ -65,7 +68,7 @@ pub fn compose(
     };
     AlertMail {
         alert_name: about.name.to_owned(),
-        project_name: card.project.name.clone(),
+        project_name: project_name.to_owned(),
         dashboard_title: card.dashboard.title.clone(),
         op: about.op,
         limit: about.limit.map(str::to_owned),

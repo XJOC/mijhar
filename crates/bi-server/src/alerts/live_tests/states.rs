@@ -109,15 +109,7 @@ async fn recipients_are_judged_at_send_time() {
         .await
         .unwrap();
     for user in [&left, &off, &stripped] {
-        let grant = ProjectPermission {
-            user_id: user.id,
-            project_id: w.project,
-            all_folders: true,
-            can_browse_tables: false,
-        };
-        permissions::grant_project(&w.state.pool, &grant)
-            .await
-            .unwrap();
+        fixtures::grant_folder(&w.state.pool, user.id, w.folder).await;
     }
     let everyone = vec![w.viewer.id, left.id, off.id, stripped.id];
     let alert = w
@@ -133,7 +125,7 @@ async fn recipients_are_judged_at_send_time() {
     users::update(&w.state.pool, off.id, Role::Viewer, false)
         .await
         .unwrap();
-    permissions::revoke_project(&w.state.pool, stripped.id, w.project)
+    bi_store::repos::permissions::revoke_folder(&w.state.pool, stripped.id, w.folder)
         .await
         .unwrap();
 

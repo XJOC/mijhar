@@ -5,10 +5,11 @@ use std::collections::HashSet;
 
 use bi_store::StoreError;
 use bi_store::repos::alerts::{MAX_RECIPIENTS, Recipient};
-use bi_store::repos::{permissions, users};
+use bi_store::repos::{folders, permissions, users};
 use serde::Serialize;
 
 use crate::error::AppError;
+use crate::rbac::FolderAccess;
 use crate::routes::card::Card;
 use crate::routes::input::require;
 use crate::state::AppState;
@@ -40,6 +41,7 @@ pub async fn check(state: &AppState, ids: &[i64], cards: &[Card]) -> Result<(), 
         return Err(AppError::Conflict);
     }
     require(!ids.is_empty() && ids.iter().collect::<HashSet<_>>().len() == ids.len())?;
+    let tree = folders::tree(&state.pool).await?;
     for id in ids {
         let user = match users::get(&state.pool, *id).await {
             Ok(user) => user,
@@ -47,7 +49,9 @@ pub async fn check(state: &AppState, ids: &[i64], cards: &[Card]) -> Result<(), 
             Err(err) => return Err(err.into()),
         };
         let perms = permissions::for_user(&state.pool, user.id).await?;
-        if !user.is_active || !cards.iter().all(|card| card.can_run(user.role, &perms)) {
+        let access = FolderAccess::new(user.role, &perms, &tree);
+        let may_run = |card: &Card| card.check_run(user.role, &access).is_ok();
+        if !user.is_active || !cards.iter().all(may_run) {
             return Err(AppError::RecipientForbidden);
         }
     }

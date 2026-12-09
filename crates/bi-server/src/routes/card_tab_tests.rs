@@ -7,9 +7,13 @@ use serde_json::{Value, json};
 use super::tab_tests::{seed, send, two_tabs};
 use crate::test_support::{self, fixtures};
 
+/// The one database each test creates first, which its cards read.
+const DATABASE: i64 = 1;
+
 fn card(dashboard_id: i64, tab_id: Value) -> Value {
     json!({
         "dashboard_id": dashboard_id, "tab_id": tab_id, "title": "Total", "chart_type": "bar",
+        "project_id": DATABASE,
         "sql_query": "SELECT 1", "visual_config": { "x": "day", "y": ["total"] },
         "position": 5, "width": 2, "height": 2
     })

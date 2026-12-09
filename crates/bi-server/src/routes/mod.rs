@@ -1,4 +1,4 @@
-mod access;
+pub(crate) mod access;
 mod admin;
 pub(crate) mod card;
 mod dashboards;

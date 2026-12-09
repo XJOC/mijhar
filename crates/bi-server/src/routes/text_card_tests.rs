@@ -3,8 +3,8 @@
 //! database is touched.
 
 use axum::http::{Method, StatusCode};
-use bi_store::models::{ProjectPermission, Role};
-use bi_store::repos::{permissions, widgets};
+use bi_store::models::Role;
+use bi_store::repos::widgets;
 use serde_json::{Value, json};
 
 use crate::state::AppState;
@@ -19,7 +19,7 @@ async fn seed(state: &AppState, project_active: bool) -> (String, i64, i64, i64)
         .await
         .unwrap();
     let project = fixtures::project(&state.pool, "sales", project_active).await;
-    let folder = fixtures::folder(&state.pool, project.id, "Main", 0).await;
+    let folder = fixtures::folder(&state.pool, "Main", 0).await;
     let dashboard = fixtures::dashboard(&state.pool, folder.id, "Revenue").await;
     (cookie, project.id, folder.id, dashboard.id)
 }
@@ -61,7 +61,7 @@ async fn assert_all_invalid(state: &AppState, cookie: &str, cards: Vec<Value>) {
 #[tokio::test]
 async fn a_text_card_and_a_heading_are_saved_with_their_body() {
     let (_dir, state) = test_support::state().await.unwrap();
-    let (cookie, project, _folder, dashboard) = seed(&state, true).await;
+    let (cookie, _project, _folder, dashboard) = seed(&state, true).await;
 
     for card in [
         text(dashboard, "Notes\n- one\n- **two**"),
@@ -72,7 +72,8 @@ async fn a_text_card_and_a_heading_are_saved_with_their_body() {
         assert_eq!(sent.body["body"], card["body"]);
         assert_eq!(sent.body["chart_type"], card["chart_type"]);
         assert_eq!(sent.body["sql_query"], json!(""));
-        assert_eq!(sent.body["project_id"], json!(project));
+        // A text card reads no database.
+        assert_eq!(sent.body["project_id"], Value::Null);
         assert_eq!(sent.body["tab_id"], Value::Null);
     }
 }
@@ -157,10 +158,11 @@ async fn a_heading_that_breaks_a_rule_is_invalid() {
 #[tokio::test]
 async fn a_chart_cannot_carry_a_body() {
     let (_dir, state) = test_support::state().await.unwrap();
-    let (cookie, _project, _folder, dashboard) = seed(&state, true).await;
+    let (cookie, project, _folder, dashboard) = seed(&state, true).await;
     let chart = json!({
         "dashboard_id": dashboard, "title": "Total", "chart_type": "bar", "sql_query": "SELECT 1",
-        "visual_config": { "x": "day", "y": ["total"] }, "position": 0, "width": 2, "height": 2
+        "visual_config": { "x": "day", "y": ["total"] }, "position": 0, "width": 2, "height": 2,
+        "project_id": project
     });
 
     let sent = send(&state, Method::POST, URI, &cookie, chart.clone()).await;
@@ -180,7 +182,7 @@ async fn a_chart_cannot_carry_a_body() {
 #[tokio::test]
 async fn an_update_keeps_the_same_rules_and_may_change_the_kind() {
     let (_dir, state) = test_support::state().await.unwrap();
-    let (cookie, _project, _folder, dashboard) = seed(&state, true).await;
+    let (cookie, project, _folder, dashboard) = seed(&state, true).await;
     let sent = send(&state, Method::POST, URI, &cookie, text(dashboard, "first")).await;
     let id = sent.body["id"].as_i64().unwrap();
     let uri = format!("{URI}/{id}");
@@ -214,6 +216,7 @@ async fn an_update_keeps_the_same_rules_and_may_change_the_kind() {
     chart["title"] = json!("Total");
     chart["sql_query"] = json!("SELECT 1");
     chart["body"] = Value::Null;
+    chart["project_id"] = json!(project);
     let sent = send(&state, Method::PUT, &uri, &cookie, chart).await;
     assert_eq!(sent.status, StatusCode::OK);
     assert_eq!(sent.body["body"], Value::Null);
@@ -222,7 +225,7 @@ async fn an_update_keeps_the_same_rules_and_may_change_the_kind() {
 #[tokio::test]
 async fn everyone_who_opens_the_dashboard_gets_the_body() {
     let (_dir, state) = test_support::state().await.unwrap();
-    let (cookie, project, folder, dashboard) = seed(&state, true).await;
+    let (cookie, _project, folder, dashboard) = seed(&state, true).await;
     send(
         &state,
         Method::POST,
@@ -242,18 +245,7 @@ async fn everyone_who_opens_the_dashboard_gets_the_body() {
     let (viewer, viewer_cookie) = signed_in(&state.pool, "v@x.com", Role::Viewer, 3600)
         .await
         .unwrap();
-    let grant = ProjectPermission {
-        user_id: viewer.id,
-        project_id: project,
-        all_folders: false,
-        can_browse_tables: false,
-    };
-    permissions::grant_project(&state.pool, &grant)
-        .await
-        .unwrap();
-    permissions::grant_folder(&state.pool, viewer.id, folder)
-        .await
-        .unwrap();
+    fixtures::grant_folder(&state.pool, viewer.id, folder).await;
 
     let uri = format!("/api/v1/dashboards/{dashboard}");
     let sent = send(&state, Method::GET, &uri, &viewer_cookie, Value::Null).await;

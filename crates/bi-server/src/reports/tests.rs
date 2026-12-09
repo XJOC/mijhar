@@ -216,10 +216,10 @@ async fn recipients_who_stopped_it_or_lost_the_right_get_nothing_and_no_card_is_
     stored::leave(&w.state.pool, report.id, stopped)
         .await
         .unwrap();
-    permissions::revoke_project(&w.state.pool, lost, w.project.id)
+    permissions::revoke_folder(&w.state.pool, lost, w.folder)
         .await
         .unwrap();
-    permissions::revoke_project(&w.state.pool, w.viewers[2].id, w.project.id)
+    permissions::revoke_folder(&w.state.pool, w.viewers[2].id, w.folder)
         .await
         .unwrap();
     tick(&w.state, at("2026-12-13 08:00:30")).await;
