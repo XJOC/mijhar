@@ -4,7 +4,6 @@
 //! a minute old, and an alert is about the number now).
 
 use bi_engine::EngineError;
-use bi_engine::executor::{Format, Query};
 use bi_store::json_fields::{AlertValue, KpiMode, PublicFilters};
 use bi_store::models::{ChartType, QuerySource};
 use bi_store::repos::alerts::Op;
@@ -14,8 +13,7 @@ use super::value::{self, Reading, SAMPLE_ROWS, Shape};
 use super::{Failure, Rule};
 use crate::error::AppError;
 use crate::query::filters::{self, FilterValues};
-use crate::query::log::RunContext;
-use crate::query::{self};
+use crate::query::unattended;
 use crate::routes::widgets::Target;
 use crate::state::AppState;
 
@@ -57,25 +55,12 @@ async fn run(
     rule: &Rule<'_>,
     values: &FilterValues,
 ) -> Result<bi_engine::limits::Output, AppError> {
-    let vars = filters::variables(&target.filters, values)?;
-    // One number needs one row, and a table needs its first few: the read
-    // stops there instead of at the project's limit.
-    let mut source = target.source.clone();
-    source.limits.max_rows = source.limits.max_rows.min(rows_wanted(rule, target));
-    let query = Query {
-        sql: &target.widget.sql_query,
-        vars: &vars,
-        format: Format::Json,
-    };
-    let context = RunContext {
-        user_id: None,
-        project_id: target.project_id,
-        widget_id: Some(target.widget.id),
-        source: QuerySource::Alert,
-    };
-    // The result is held in memory until it is read, like any run.
+    // The result is held in memory until it is read, like any run. One
+    // number needs one row, and a table needs its first few: the read stops
+    // there instead of at the project's limit.
     let _slot = state.slots.take().await?;
-    query::run_logged(state, &source, &query, context).await
+    let rows = rows_wanted(rule, target);
+    unattended::run(state, target, QuerySource::Alert, values, rows).await
 }
 
 /// A card that is a number, or an alert on whether rows appear, reads the
