@@ -867,5 +867,6 @@
   "pdf.page_of": "{page} من {total}",
   "pdf.table_note": "تظهر أول {shown} من {total}. الملف الكامل في CSV.",
   "pdf.and_more": "و{count} أخرى",
-  "export.render_failed": "تعذّر رسم الملف في المتصفح. أعد المحاولة."
+  "export.render_failed": "تعذّر رسم الملف في المتصفح. أعد المحاولة.",
+  "pdf.when": "{date}، {time}"
 }

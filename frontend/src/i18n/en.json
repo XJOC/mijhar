@@ -799,5 +799,6 @@
   "pdf.page_of": "{page} of {total}",
   "pdf.table_note": "Showing the first {shown} of {total}. The full file is in CSV.",
   "pdf.and_more": "and {count} more",
-  "export.render_failed": "The browser could not draw the file. Try again."
+  "export.render_failed": "The browser could not draw the file. Try again.",
+  "pdf.when": "{date}, {time}"
 }

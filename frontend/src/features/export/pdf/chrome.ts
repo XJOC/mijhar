@@ -20,7 +20,8 @@ const clockFormat = new Intl.DateTimeFormat(CLOCK_LOCALE, { hour: '2-digit', min
 
 /** "صُدِّر الأحد 6 ديسمبر 2026، 09:34": the time in mono, kept in reading order inside the line. */
 function exportedAt(at: Date): Html {
-  const when = span('', [txt(`${dateFormat.format(at)}، `), isolate(txt(clockFormat.format(at)), `font-family:'${FONT_MONO}';font-size:12px`)]);
+  const time = isolate(txt(clockFormat.format(at)), `font-family:'${FONT_MONO}';font-size:12px`);
+  const when = fill(t('pdf.when'), { date: txt(dateFormat.format(at)), time });
   return fill(t('pdf.exported'), { when });
 }
 
