@@ -11,7 +11,7 @@ One centred card for both setup and sign-in, so a second visit looks like the fi
 ### Components: Auth card (new section; replaces the Login page entry added by identity)
 
 - **Card:** 400px wide (full width minus 12px margins on the phone), panel fill, 1px seam, 6px radius, 28px padding (20px on the phone). It sits centred on the bg; the "بواسطة مجهر" credit is 13px muted under it, always visible.
-- **Lockup:** the brand at the top of the card, 22px, followed by the page headline (22px, 600) and one muted 14px sentence. A saved wide logo stands alone at 48px tall, up to 240px wide.
+- **Lockup:** the brand at the top of the card, 22px, followed by the page headline (22px, 600) and one muted 14px sentence. A saved wide logo stands alone at 48px tall (the comp's sample is 200px wide; the cap is 240px).
 - **Fields:** 40px inputs, label above, hint or error line below. Email and password inputs are LTR (the email in JetBrains Mono) in both languages. The password field carries a 32px show/hide toggle at its physical right (the wrapper is LTR), an `aria-label` that names the action, and `aria-pressed`. Autocomplete attributes are mandatory so password managers work: `username` on the email, `new-password` on setup and the admin dialog, `current-password` on sign-in. Placeholders use `muted` (never the browser default, which fails AA).
 - **One primary button** per card, full width, 40px. While sending it keeps its place, reads "<verb>…", and takes `aria-disabled` and `aria-busy`.
 - **Divider and OIDC button:** when OIDC is configured, a divider with "أو" and a secondary full-width button sit under the form. The password form is always shown, because the contract keeps password sign-in always available.
@@ -21,7 +21,7 @@ One centred card for both setup and sign-in, so a second visit looks like the fi
 
 **The Same-Answer Rule.** A wrong email, a disabled account, an account without a password, and a wrong password all show one sentence and mark no single field. The page never hints which half was wrong, mirroring the server's identical 401.
 
-**The Lock-Only-the-Button Rule.** Too many attempts disables the primary button only. Email, password, and the OIDC button stay usable, because the lock is per email and the user may have mistyped it. The alert says when to retry with a mm:ss countdown in JetBrains Mono. The countdown is `aria-hidden`, with the whole minutes written for screen readers once, so the live region does not re-announce every second. At zero the button re-enables and the typed email stays.
+**The Lock-Only-the-Button Rule.** Too many attempts disables the primary button only. Email, password, and the OIDC button stay usable, because the lock is per email and the user may have mistyped it. The alert says when to retry with a mm:ss countdown in JetBrains Mono. The countdown is `aria-hidden`, with the whole minutes written for screen readers once, so the live region does not re-announce every second. Enter in a field does nothing while locked. At zero the button re-enables and the typed email stays.
 
 **The Password-Length Rule.** The hint "10 to 128 characters" and a mono `n/128` counter stay visible beside any length error. Length counts characters, as the server does. No strength meter, no composition rules.
 
@@ -31,7 +31,7 @@ One centred card for both setup and sign-in, so a second visit looks like the fi
 
 - A **كلمة المرور** column between الحالة and إجراءات: a dot and a word ("معيّنة" with the up dot, "غير معيّنة" with the muted dot), never colour alone.
 - Row action "تعيين كلمة مرور" (or "تغيير كلمة المرور" when one exists) is a secondary 30px button, in the same wrapping row as "تعطيل". "تعطيل" takes the dashed coral Danger style, set apart by 6px. The admin may set their own password; only the self-lock on role and disabling remains.
-- **Dialog:** 440px panel on a `brightness(.5)` scrim, Esc and "إلغاء" close it. Title, the user's name and email (mono), the password field with a quiet "توليد كلمة" action in the label row, the length hint, the session line, then "حفظ كلمة المرور" (primary) and "إلغاء". A generated password (20 characters, unambiguous alphabet, grouped by hyphens, made with `crypto.getRandomValues`) is shown in the field unmasked with "copy it now, it is not shown again". On the phone the dialog is a bottom sheet with full-width 44px buttons, the primary on top.
+- **Dialog:** 440px panel on a `brightness(.5)` scrim, Esc and "إلغاء" close it. Title, the user's name and email (mono), the password field with a quiet "توليد كلمة" action in the label row, the length hint, the session line, then "حفظ كلمة المرور" (primary) and "إلغاء". A generated password (20 characters, unambiguous alphabet, grouped by hyphens, made with `crypto.getRandomValues`) is shown in the field unmasked with "copy it now, it is not shown again" (the field text is selectable; a copy button is left to the build). On the phone the dialog is a bottom sheet with full-width 44px buttons, the primary at the bottom within thumb reach and "إلغاء" above it.
 - Phone: table rows become two-column cards with labelled cells.
 
 ### States (every surface)

@@ -287,8 +287,8 @@ function pwField(id, { autocomplete, invalid, disabled, describedby, extraHead =
 function emailField(id, { invalid, disabled, err }) {
   const t = T();
   return `<div class="fld"><label class="lbl" for="${id}">${t.email}</label>
-  <input class="input ltr" id="${id}" type="email" name="email" inputmode="email" autocomplete="username" placeholder="name@example.com" value="${esc(ui.email)}" ${invalid ? 'aria-invalid="true"' : ''} ${disabled ? 'disabled' : ''} autocapitalize="none" spellcheck="false">
-  ${err ? `<p class="line bad" role="alert">${I.alert}${err}</p>` : ''}</div>`;
+  <input class="input ltr" id="${id}" type="email" name="email" inputmode="email" autocomplete="username" placeholder="name@example.com" value="${esc(ui.email)}" ${err ? 'aria-describedby="emailerr"' : ''} ${invalid ? 'aria-invalid="true"' : ''} ${disabled ? 'disabled' : ''} autocapitalize="none" spellcheck="false">
+  ${err ? `<p class="line bad" id="emailerr" role="alert">${I.alert}${err}</p>` : ''}</div>`;
 }
 const WIDE = '<svg class="wide" viewBox="0 0 200 48" role="img" aria-label="sample logo"><rect x="2" y="8" width="32" height="32" rx="6" fill="var(--accent)"/><path d="M10 32l6-16 6 10 4-6 6 12z" fill="var(--on-accent)"/><text x="44" y="32" font-size="22" font-weight="600" fill="currentColor" font-family="IBM Plex Sans Arabic, sans-serif">Rawasi Group</text></svg>';
 const lockup = () => ui.state === 'wide' ? `<div class="lockup">${WIDE}</div>` : `<div class="lockup">${GLYPH}<span>${T().name}</span></div>`;
@@ -461,11 +461,12 @@ document.addEventListener('submit', (e) => {
   if (ui.surface === 'setup') {
     const n = [...ui.pw].length;
     ui.nameBad = ui.name.trim() === ''; ui.emailBad = !/^[^@\s]+@[^@\s]+$/.test(ui.email);
-    if (ui.nameBad || ui.emailBad) { ui.touched = true; render(); return; }
+    if (ui.nameBad || ui.emailBad) { ui.touched = true; render(); $(ui.nameBad ? 'name' : 'email').focus(); return; }
     if (n < 10) { ui.touched = true; ui.state = 'short'; render(); return; }
     if (n > 128) { ui.touched = true; render(); return; }
     ui.state = 'saving'; render(); setTimeout(() => { ui.state = 'success'; render(); }, 900);
   } else if (ui.surface === 'login') {
+    if (ui.state === 'locked' || ui.state === 'saving') return;
     ui.state = 'saving'; render(); setTimeout(() => { ui.oidc = true; ui.state = 'wrong'; ui.pw = ''; render(); $('pw').focus(); }, 800);
   }
 });

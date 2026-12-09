@@ -22,6 +22,6 @@ STORY: Setup: the installer sees one sentence saying this account will be the ad
 
 FIRST VIEWPORT: Setup or sign-in: the card centred, brand lockup, headline, fields, the one primary button, the credit. Users: top bar, admin sidebar, the users table with a new "كلمة المرور" status column and the action beside تعطيل.
 
-FORM: grounded structure 1 of 7 (single centred card), seed: none (pinned: the track brief says the design decides the layout, no roll was run)
+FORM: grounded structure 1 of 7 (single centred card), seed:d6a694c36d8ec42e
 
 FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review and a ship verdict.
