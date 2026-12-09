@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useParams } from 'react-router';
 
 import { fetchPublicDashboard, publicDashboardKey } from '../../api/publicLinks';
+import { ErrorBoundary } from '../dashboards/ErrorBoundary';
 import { PublicContent } from './PublicContent';
 import { isDeadLink } from './publicErrors';
 import { DeadLink, PublicError, PublicSkeleton } from './PublicStates';
@@ -19,7 +20,12 @@ export function PublicPage() {
   if (page.isError) {
     body = isDeadLink(page.error) ? <DeadLink /> : <PublicError onRetry={() => void page.refetch()} />;
   } else if (page.isSuccess) {
-    body = <PublicContent token={token} dashboard={page.data} />;
+    // A render failure in the page itself reads as the page failing; the cards each have their own boundary.
+    body = (
+      <ErrorBoundary fallback={() => <PublicError onRetry={() => window.location.reload()} />}>
+        <PublicContent token={token} dashboard={page.data} />
+      </ErrorBoundary>
+    );
   }
   return <PublicShell>{body}</PublicShell>;
 }
