@@ -150,7 +150,7 @@
   * لوحة جديدة باسم فارغ ثم باسم، ومجلد جديد، ورفض حذف مجلد فيه لوحات.
   * حفظ شكل البطاقات، والروابط القديمة، وحارس الإعدادات للمشاهد، وتخطي القاعدة الواحدة.
   * الدرج وقوائم الجوال.
-* **`just check`:** نجح بعد `git merge main`، في المجلد المشترك (`CARGO_TARGET_DIR="$PWD/../target"`) وبعد `cargo clean -p` للحزم الأربع. شمل: `check-rules`، و`cargo fmt`، و`cargo clippy`، و`cargo test` (659 اختباراً ناجحاً)، واختبارات الواجهة (1277 ناجحاً)، و`npm run typecheck` و`npm run lint` و`npm run build`.
+* **`just check`:** نجح بعد `git merge main` (مرتين، لأن `main` تقدّم قبل الدمج الأول)، في المجلد المشترك (`CARGO_TARGET_DIR="$PWD/../target"`) وبعد `cargo clean -p` للحزم الأربع. شمل: `check-rules`، و`cargo fmt`، و`cargo clippy`، و`cargo test` (1075 اختباراً ناجحاً)، واختبارات الواجهة (1277 ناجحاً)، و`npm run typecheck` و`npm run lint` و`npm run build`.
 
 ## الافتراضات
 * "اليوم" في الصفحة 6 ديسمبر 2026، ليطابق صفحتي اللوحة والبحث.
