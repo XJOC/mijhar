@@ -63,7 +63,7 @@ export interface CardToolState {
 
 /** The card editor's address; the dashboard id tells the editor which board the card sits on. */
 export function cardEditorPath(widget: Pick<Widget, 'id' | 'dashboard_id'>): string {
-  return `/admin/widgets/${String(widget.id)}?dashboard=${String(widget.dashboard_id)}`;
+  return `/cards/${String(widget.id)}/edit?dashboard=${String(widget.dashboard_id)}`;
 }
 
 /**

@@ -66,7 +66,7 @@ function Body({ links, filter, onFilter, now }: { links: readonly PublicLink[]; 
         title={t('links.empty_title')}
         glyph={<Icon name="check" className="text-up" />}
         actions={
-          <Link to="/admin/dashboards" className={`${buttonClass()} no-underline`}>
+          <Link to="/dashboards" className={`${buttonClass()} no-underline`}>
             {t('links.empty_go')}
           </Link>
         }

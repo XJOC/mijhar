@@ -105,7 +105,7 @@ export function useCardDraft(dashboard: DashboardView, widget: Widget | null, pr
   const save = useSaveWidget(dashboard, widget, openTab?.id ?? null);
   // Back to the tab the card is on, or the tab the new card was added to.
   const tabId = widget === null ? (openTab?.id ?? null) : widget.tab_id;
-  const backTo = `/admin/dashboards/${String(dashboard.id)}${tabId === null ? '' : `?${TAB_PARAM}=${String(tabId)}`}`;
+  const backTo = `/dashboards/${String(dashboard.id)}/edit${tabId === null ? '' : `?${TAB_PARAM}=${String(tabId)}`}`;
   // The text a run sent is compared with the text now: a builder card sends its own, capped when it shows rows.
   const shownSql = builder.active ? (builder.previewSql ?? '') : form.sql_query;
   const sqlNewerThanRun = preview.ranSql !== null && preview.ranSql !== shownSql;

@@ -4,14 +4,15 @@ import { t } from '../../i18n';
 import { LogoutButton } from '../auth/LogoutButton';
 import { LanguageSwitch } from './LanguageSwitch';
 import { initialOf } from './initial';
+import { ThemeChoice } from './ThemeChoice';
 
-/** The avatar, opening who is signed in and the way out. */
+/** The avatar: who is signed in, the theme, the language and the way out. It is the only place for personal settings. */
 export function AccountMenu({ user }: { user: Me }) {
   return (
     <Popover
       label={t('workspace.account')}
       align="end"
-      triggerClassName="grid size-7 place-items-center rounded-full border border-seam bg-panel-2 text-label font-semibold"
+      triggerClassName="grid size-7 place-items-center rounded-full border border-seam bg-panel-2 text-label font-semibold transition-colors duration-150 ease-standard hover:border-seam-strong max-phone:size-10"
       trigger={<span aria-hidden="true">{initialOf(user.name, user.email)}</span>}
     >
       {() => (
@@ -23,6 +24,7 @@ export function AccountMenu({ user }: { user: Me }) {
             </span>
           </div>
           <div className="mb-1 border-t border-seam" />
+          <ThemeChoice />
           <LanguageSwitch />
           <div className="my-1 border-t border-seam" />
           <LogoutButton />

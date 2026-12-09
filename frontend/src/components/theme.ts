@@ -1,11 +1,17 @@
 import { useSyncExternalStore } from 'react';
 
 export type Theme = 'dark' | 'light';
+/** What the person picked: a fixed theme, or "auto", which follows the device. */
+export type ThemeChoice = Theme | 'auto';
 
 const STORAGE_KEY = 'mijhar.theme';
 const LIGHT_QUERY = '(prefers-color-scheme: light)';
 
 const listeners = new Set<() => void>();
+
+// Kept here as well as in storage, so a blocked storage still lets the choice
+// hold until the page reloads.
+let choice: ThemeChoice = 'auto';
 
 // Storage can be blocked (private windows, strict settings); the theme then
 // follows the system for this visit only.
@@ -32,9 +38,10 @@ function apply(theme: Theme) {
  * system's, else dark. Without a saved choice it keeps following the system.
  */
 export function initTheme() {
-  apply(storedTheme() ?? systemTheme());
+  choice = storedTheme() ?? 'auto';
+  apply(choice === 'auto' ? systemTheme() : choice);
   window.matchMedia(LIGHT_QUERY).addEventListener('change', () => {
-    if (storedTheme() === null) {
+    if (choice === 'auto') {
       apply(systemTheme());
     }
   });
@@ -44,13 +51,19 @@ export function currentTheme(): Theme {
   return document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
 }
 
-export function setTheme(theme: Theme) {
+/** "auto" forgets the saved theme, so the device decides again. */
+export function setThemeChoice(next: ThemeChoice) {
+  choice = next;
   try {
-    window.localStorage.setItem(STORAGE_KEY, theme);
+    if (next === 'auto') {
+      window.localStorage.removeItem(STORAGE_KEY);
+    } else {
+      window.localStorage.setItem(STORAGE_KEY, next);
+    }
   } catch {
     // Not saved; the switch still holds until the page reloads.
   }
-  apply(theme);
+  apply(next === 'auto' ? systemTheme() : next);
 }
 
 function subscribe(listener: () => void) {
@@ -63,4 +76,8 @@ function subscribe(listener: () => void) {
 /** The active theme; components that draw with token colors re-read them when it changes. */
 export function useTheme(): Theme {
   return useSyncExternalStore(subscribe, currentTheme, () => 'dark');
+}
+
+export function useThemeChoice(): ThemeChoice {
+  return useSyncExternalStore(subscribe, () => choice, () => 'auto');
 }

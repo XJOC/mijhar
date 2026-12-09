@@ -25,9 +25,9 @@ interface AddEntry {
 }
 
 const ADD_ENTRIES: readonly AddEntry[] = [
-  { glyph: 'line', label: 'tabs.add_card_query', hint: 'tabs.add_card_query_hint', to: (id, tab) => `/admin/dashboards/${String(id)}/widgets/new${tab === '' ? '' : `?${tab}`}` },
-  { glyph: 'text', label: 'tabs.add_card_text', hint: 'tabs.add_card_text_hint', to: (id, tab) => `/admin/dashboards/${String(id)}/widgets/new?kind=text${tab === '' ? '' : `&${tab}`}` },
-  { glyph: 'heading', label: 'tabs.add_card_heading', hint: 'tabs.add_card_heading_hint', to: (id, tab) => `/admin/dashboards/${String(id)}/widgets/new?kind=heading${tab === '' ? '' : `&${tab}`}` },
+  { glyph: 'line', label: 'tabs.add_card_query', hint: 'tabs.add_card_query_hint', to: (id, tab) => `/dashboards/${String(id)}/cards/new${tab === '' ? '' : `?${tab}`}` },
+  { glyph: 'text', label: 'tabs.add_card_text', hint: 'tabs.add_card_text_hint', to: (id, tab) => `/dashboards/${String(id)}/cards/new?kind=text${tab === '' ? '' : `&${tab}`}` },
+  { glyph: 'heading', label: 'tabs.add_card_heading', hint: 'tabs.add_card_heading_hint', to: (id, tab) => `/dashboards/${String(id)}/cards/new?kind=heading${tab === '' ? '' : `&${tab}`}` },
 ];
 
 /** The region's one primary action: a query card, a text, or a heading, added to the open tab. */

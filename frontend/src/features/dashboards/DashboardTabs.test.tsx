@@ -180,9 +180,9 @@ describe('text and heading cards', () => {
   it('draws the text with its marks, and gives an admin a way to edit it', () => {
     const html = render();
     expect(html).toContain('<strong class="font-semibold text-ink">مهمة</strong>');
-    expect(html).toContain('href="/admin/widgets/4?dashboard=3"');
+    expect(html).toContain('href="/cards/4/edit?dashboard=3"');
     expect(html).toContain(t('text_card.edit'));
-    expect(render({ me: viewer })).not.toContain('/admin/widgets/4');
+    expect(render({ me: viewer })).not.toContain('/cards/4/edit');
   });
 
   it('shows the viewer no query tools on a text card', () => {
@@ -199,7 +199,7 @@ describe('an empty tab', () => {
   it('says so, and gives an admin the way to add to it', () => {
     const html = render({ tabs: [OVERVIEW, CITIES, EMPTY], widgets, search: '?tab=14' });
     expect(html).toContain(t('tabs.empty_title'));
-    expect(html).toContain('href="/admin/dashboards/3?tab=14"');
+    expect(html).toContain('href="/dashboards/3/edit?tab=14"');
     expect(html).toContain('إضافة إلى «فارغ»');
     expect(html).not.toContain(t('tabs.refresh'));
   });
@@ -207,6 +207,6 @@ describe('an empty tab', () => {
   it('gives a viewer the sentence and no link', () => {
     const html = render({ tabs: [OVERVIEW, CITIES, EMPTY], widgets, search: '?tab=14', me: viewer });
     expect(html).toContain(t('tabs.empty_title'));
-    expect(html).not.toContain('/admin/dashboards/3');
+    expect(html).not.toContain('/dashboards/3/edit');
   });
 });
