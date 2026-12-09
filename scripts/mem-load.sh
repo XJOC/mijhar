@@ -108,14 +108,14 @@ prepare() {
     \"env_url_key\":\"MEM_DB_URL\",\"connection\":null,\"db_name\":\"${MEM_DB_NAME:-memdb}\",\"max_connections\":4,
     \"max_rows\":1000000,\"max_bytes\":8388608,\"query_timeout_ms\":30000,\"is_active\":true}")
   folder=$(create folders "{\"project_id\":$project,\"name\":\"mem\",\"sort_order\":0}")
-  DASHBOARD=$(create dashboards "{\"folder_id\":$folder,\"title\":\"mem\",\"description\":\"\",\"layout\":\"seamed\",
+  DASHBOARD=$(create dashboards "{\"folder_id\":$folder,\"title\":\"mem\",\"description\":\"\",
     \"filters\":[{\"name\":\"n\",\"label\":\"n\",\"kind\":\"number\",\"multiple\":false,\"allowed_values\":[]},
     {\"name\":\"whole\",\"label\":\"whole\",\"kind\":\"number\",\"multiple\":false,\"allowed_values\":[],
      \"values_query\":{\"project_id\":$project,\"sql\":\"SELECT id, label FROM big WHERE id <= 500\"}},
     {\"name\":\"cut\",\"label\":\"cut\",\"kind\":\"number\",\"multiple\":false,\"allowed_values\":[],
      \"values_query\":{\"project_id\":$project,\"sql\":\"SELECT id, label FROM big\"}}]}")
   local export_dashboard
-  export_dashboard=$(create dashboards "{\"folder_id\":$folder,\"title\":\"export\",\"description\":\"\",\"layout\":\"seamed\",\"filters\":[]}")
+  export_dashboard=$(create dashboards "{\"folder_id\":$folder,\"title\":\"export\",\"description\":\"\",\"filters\":[]}")
   for card in 1 2 3 4 5; do
     DASHBOARD=$export_dashboard widget "export $card" 'SELECT id, label, amount FROM big WHERE id <= 5000' >/dev/null
   done
