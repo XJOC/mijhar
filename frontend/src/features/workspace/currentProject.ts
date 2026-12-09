@@ -9,6 +9,10 @@ export interface RoutePlace {
   projectId: number | null;
   /** The table a table page names, as written in the address. */
   table: string | null;
+  /** The project whose page (`/projects/:id`) is open. */
+  browseProjectId: number | null;
+  /** The folder whose page (`/folders/:id`) is open. */
+  folderId: number | null;
 }
 
 const DASHBOARD_ROUTES = ['/dashboards/:id', '/dashboards/:id/rows', '/dashboards/:id/edit', '/dashboards/:id/cards/new'];
@@ -53,12 +57,14 @@ function decoded(value: string | undefined): string | null {
   }
 }
 
-/** The dashboard or database a URL names; an id that is not a positive integer names none. */
+/** The dashboard, folder, project or database a URL names; an id that is not a positive integer names none. */
 export function routePlace(pathname: string, search: string): RoutePlace {
   return {
     dashboardId: dashboardOf(pathname, search),
     projectId: projectOf(pathname, search),
     table: decoded(matchPath('/data/:id/:table', pathname)?.params.table),
+    browseProjectId: positiveId(matchPath('/projects/:id', pathname)?.params.id),
+    folderId: positiveId(matchPath('/folders/:id', pathname)?.params.id),
   };
 }
 

@@ -21,7 +21,7 @@ function Loaded({ folderId }: { folderId: number }) {
     return <NotFound message={t('state.not_found')} />;
   }
   const { project, folder } = found;
-  const crumbs: Crumb[] = [{ label: t('nav.dashboards'), to: '/dashboards' }];
+  const crumbs: Crumb[] = [{ label: t('nav.home'), to: '/' }];
   if (projects.length > 1) {
     crumbs.push({ label: project.name, to: `/projects/${String(project.id)}` });
   }

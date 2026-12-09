@@ -2,7 +2,7 @@ import { Navigate, Outlet } from 'react-router';
 
 import { ErrorState } from '../../components/ErrorState';
 import { Skeleton } from '../../components/Skeleton';
-import { browsableProjects } from './sections';
+import { browsableProjects } from './browsable';
 import { useWorkspaceTree } from './useWorkspaceTree';
 
 /**

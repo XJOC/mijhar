@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 
 import type { WorkspaceProject } from '../../api/types';
-import { defaultOpen, filterProjects, folderKey, projectKey, traces } from './treeModel';
+import { defaultOpen, filterProjects, holdsOpenDashboard, projectKey, traces } from './treeModel';
 
 const SHOWN = { card_count: 2, updated_at: '2026-12-09 10:00:00', favorite: false, outline: [] };
 
@@ -24,11 +24,25 @@ const projects = [
   project(2, 'Warehouse', [[20, 'Stock', ['Moves']]]),
 ];
 
-test('only the project and folder of the open dashboard start open', () => {
-  expect(defaultOpen(projects, 1000)).toEqual(new Set([projectKey(1), folderKey(10)]));
-  expect(defaultOpen(projects, 2000)).toEqual(new Set([projectKey(2), folderKey(20)]));
-  expect(defaultOpen(projects, 99)).toEqual(new Set());
-  expect(defaultOpen(projects, null)).toEqual(new Set());
+const NONE = { dashboardId: null, folderId: null, browseProjectId: null };
+
+test('only the project the person is in starts open', () => {
+  expect(defaultOpen(projects, { ...NONE, dashboardId: 1000 })).toEqual(new Set([projectKey(1)]));
+  expect(defaultOpen(projects, { ...NONE, dashboardId: 2000 })).toEqual(new Set([projectKey(2)]));
+  expect(defaultOpen(projects, { ...NONE, folderId: 20 })).toEqual(new Set([projectKey(2)]));
+  expect(defaultOpen(projects, { ...NONE, browseProjectId: 1 })).toEqual(new Set([projectKey(1)]));
+  expect(defaultOpen(projects, { ...NONE, dashboardId: 99 })).toEqual(new Set());
+  expect(defaultOpen(projects, NONE)).toEqual(new Set());
+});
+
+test('a folder lists its dashboards only while one of them is open', () => {
+  const folder = projects[0]?.folders[0];
+  if (folder === undefined) {
+    throw new Error('fixture');
+  }
+  expect(holdsOpenDashboard(folder, 1000)).toBe(true);
+  expect(holdsOpenDashboard(folder, 1100)).toBe(false);
+  expect(holdsOpenDashboard(folder, null)).toBe(false);
 });
 
 test('an empty filter keeps everything', () => {
@@ -37,6 +51,12 @@ test('an empty filter keeps everything', () => {
 
 test('a project that matches keeps all of its dashboards', () => {
   expect(filterProjects(projects, 'ware')).toEqual([projects[1]]);
+});
+
+test('a folder that matches keeps all of its dashboards', () => {
+  const [kept] = filterProjects(projects, 'sales');
+  expect(kept?.folders.map((folder) => folder.name)).toEqual(['Sales']);
+  expect(kept?.folders[0]?.dashboards).toHaveLength(2);
 });
 
 test('a dashboard that matches keeps its folder and project, and drops the rest', () => {

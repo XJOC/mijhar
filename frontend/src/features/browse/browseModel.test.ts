@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { WorkspaceProject, WorkspaceTree } from '../../api/types';
-import { allDashboards, dashboardsMatching, findFolder, matchPanels, placeLine, withFavorite } from './browseModel';
+import { allDashboards, dashboardsMatching, findFolder, placeLine, withFavorite } from './browseModel';
 
 const BASE = { card_count: 1, updated_at: '2026-12-09 10:00:00', favorite: false, outline: [] };
 
@@ -48,26 +48,6 @@ describe('withFavorite', () => {
     const next = withFavorite(tree, 101, true);
     expect(allDashboards(next.projects).map((item) => item.dashboard.favorite)).toEqual([false, true, false]);
     expect(allDashboards(tree.projects).some((item) => item.dashboard.favorite)).toBe(false);
-  });
-});
-
-describe('matchPanels', () => {
-  it('keeps everything without text', () => {
-    expect(matchPanels(tree.projects, '  ').map((item) => item.hits)).toEqual([null, null]);
-  });
-
-  it('keeps a project whose name matches, with no hits', () => {
-    expect(matchPanels(tree.projects, 'shop')).toEqual([{ project: tree.projects[0], hits: null }]);
-  });
-
-  it('keeps a project for the dashboards whose names match', () => {
-    const [match] = matchPanels(tree.projects, 'fuel');
-    expect(match?.project.id).toBe(2);
-    expect(match?.hits?.map((dashboard) => dashboard.id)).toEqual([200]);
-  });
-
-  it('keeps nothing when nothing matches', () => {
-    expect(matchPanels(tree.projects, 'zzz')).toEqual([]);
   });
 });
 

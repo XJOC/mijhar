@@ -14,10 +14,6 @@ export function allDashboards(projects: readonly WorkspaceProject[]): Placed[] {
   );
 }
 
-export function projectDashboards(project: WorkspaceProject): WorkspaceDashboard[] {
-  return project.folders.flatMap((folder) => folder.dashboards);
-}
-
 export function findFolder(projects: readonly WorkspaceProject[], folderId: number) {
   for (const project of projects) {
     const folder = project.folders.find((item) => item.id === folderId);
@@ -41,30 +37,8 @@ export function withFavorite(tree: WorkspaceTree, dashboardId: number, favorite:
   };
 }
 
-/** What a filter keeps of one project: the project as it is, or the dashboards that matched. */
-export interface PanelMatch {
-  project: WorkspaceProject;
-  /** Null when the project's own name matched; otherwise the dashboards whose names did. */
-  hits: WorkspaceDashboard[] | null;
-}
-
 function holds(value: string, needle: string): boolean {
   return value.toLocaleLowerCase().includes(needle);
-}
-
-/** Projects whose name holds the text, or that hold a dashboard whose name does. */
-export function matchPanels(projects: readonly WorkspaceProject[], text: string): PanelMatch[] {
-  const needle = text.trim().toLocaleLowerCase();
-  if (needle === '') {
-    return projects.map((project) => ({ project, hits: null }));
-  }
-  return projects.flatMap((project): PanelMatch[] => {
-    if (holds(project.name, needle)) {
-      return [{ project, hits: null }];
-    }
-    const hits = projectDashboards(project).filter((dashboard) => holds(dashboard.title, needle));
-    return hits.length === 0 ? [] : [{ project, hits }];
-  });
 }
 
 /** The dashboards of a folder whose names hold the text; all of them when the text is empty. */
@@ -80,7 +54,3 @@ export function placeLine(project: WorkspaceProject, folder: WorkspaceFolder, on
 
 /** Past this many dashboards a project's map offers the filter field. */
 export const FILTER_DASHBOARDS_OVER = 8;
-/** The home page lists this many projects before "عرض الكل". */
-export const HOME_PROJECTS = 8;
-/** Boards in miniature on a project's panel. */
-export const PANEL_BOARDS = 3;

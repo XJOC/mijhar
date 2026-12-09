@@ -1,81 +1,110 @@
 import { Link } from 'react-router';
 
 import type { RecentView } from '../../api/navigation';
-import type { WorkspaceTree } from '../../api/types';
-import { Icon, type IconName } from '../../components/icons';
+import type { WorkspaceDashboard, WorkspaceTree } from '../../api/types';
+import { Icon } from '../../components/icons';
 import { t } from '../../i18n';
 import { findDashboard } from '../workspace/currentProject';
+import { seamedCellClass, seamedGridClass } from '../workspace/data/grids';
+import { Monogram } from '../workspace/Monogram';
 import { placeLine } from './browseModel';
+import { DashboardTile } from './DashboardTile';
 import { agoWords } from './when';
 
-interface Row {
-  key: string;
-  to: string;
-  icon: IconName;
-  name: string;
-  /** Tables are named in monospace. */
-  mono: boolean;
-  place: string;
-  when: string;
-}
+/** Four across, three at 1240px and below, one on phones. */
+export const RECENT_COLUMNS = 'grid-cols-4 max-sheet:grid-cols-3 max-phone:grid-cols-1';
 
-/**
- * The recent list as rows. Starred dashboards are left out: they sit right above
- * with their own time, so no dashboard shows twice on the page. What the tree no
- * longer holds is left out too.
- */
-export function recentRows(recent: readonly RecentView[], tree: WorkspaceTree): Row[] {
+/** How many of the first projects the empty state offers as links. */
+const START_PROJECTS = 3;
+
+export type RecentCard =
+  | { kind: 'dashboard'; key: string; dashboard: WorkspaceDashboard; place: string; when: string }
+  | { kind: 'table'; key: string; table: string; projectId: number; place: string; when: string };
+
+/** The recent list as cards. What the tree no longer holds is left out. */
+export function recentCards(recent: readonly RecentView[], tree: WorkspaceTree): RecentCard[] {
   const single = tree.projects.length === 1;
-  return recent.flatMap((view): Row[] => {
+  return recent.flatMap((view): RecentCard[] => {
     if (view.kind === 'dashboard') {
       const found = findDashboard(tree.projects, view.id);
-      if (found === null || found.dashboard.favorite) {
+      if (found === null) {
         return [];
       }
-      return [{ key: `d${String(view.id)}`, to: `/dashboards/${String(view.id)}`, icon: 'grid', name: found.dashboard.title, mono: false, place: placeLine(found.project, found.folder, single), when: agoWords(view.viewed_at) }];
+      return [{ kind: 'dashboard', key: `d${String(view.id)}`, dashboard: found.dashboard, place: placeLine(found.project, found.folder, single), when: agoWords(view.viewed_at) }];
     }
     const project = tree.projects.find((item) => item.id === view.project_id);
     if (project === undefined) {
       return [];
     }
-    return [{ key: `t${String(view.project_id)}:${view.table}`, to: `/data/${String(view.project_id)}/${encodeURIComponent(view.table)}`, icon: 'table', name: view.table, mono: true, place: project.name, when: agoWords(view.viewed_at) }];
+    return [{ kind: 'table', key: `t${String(view.project_id)}:${view.table}`, table: view.table, projectId: project.id, place: project.name, when: agoWords(view.viewed_at) }];
   });
 }
 
-function Empty({ everyOneStarred }: { everyOneStarred: boolean }) {
+/** A table: the same 5:2 frame as a board, holding the table mark, then the name in monospace and its database. */
+function TableTile({ card }: { card: Extract<RecentCard, { kind: 'table' }> }) {
+  return (
+    <li
+      className={`${seamedCellClass} flex min-w-0 flex-col gap-2.5 p-3 has-[a:focus-visible]:outline-2 has-[a:focus-visible]:-outline-offset-2 has-[a:focus-visible]:outline-accent max-phone:flex-row max-phone:items-center max-phone:gap-3 max-phone:py-2.5`}
+    >
+      <span aria-hidden="true" className="grid aspect-[5/2] place-items-center rounded-sm border border-seam bg-bg text-muted max-phone:w-24 max-phone:shrink-0">
+        <Icon name="table" size={20} />
+      </span>
+      <span className="flex min-w-0 flex-col">
+        <Link
+          to={`/data/${String(card.projectId)}/${encodeURIComponent(card.table)}`}
+          className="truncate font-medium text-ink no-underline outline-none after:absolute after:inset-0 after:content-['']"
+        >
+          <bdi dir="ltr" className="font-mono text-figure">
+            {card.table}
+          </bdi>
+        </Link>
+        <small className="truncate text-label text-muted">{card.place}</small>
+        <small className="text-label text-muted">{t('home.opened').replace('{when}', card.when)}</small>
+      </span>
+    </li>
+  );
+}
+
+/** Nothing opened yet: the way to start is the sidebar, and the first projects are one click here. */
+function Empty({ tree }: { tree: WorkspaceTree }) {
+  const first = tree.projects.slice(0, START_PROJECTS);
   return (
     <div className="rounded-md border border-seam bg-panel px-4.5 py-5.5 text-control text-ink-2">
-      <p>{everyOneStarred ? t('home.recent_all_starred') : t('home.recent_none')}</p>
-      <p className="mt-1 text-label text-muted">{everyOneStarred ? t('home.recent_all_starred_hint') : t('home.recent_none_hint')}</p>
+      <p>{t('home.recent_none')}</p>
+      <p className="mt-1 text-label text-muted">{t('home.recent_none_hint')}</p>
+      {first.length > 0 && (
+        <ul className="mt-3 flex flex-wrap gap-2">
+          {first.map((project) => (
+            <li key={project.id}>
+              <Link
+                to={`/projects/${String(project.id)}`}
+                className="flex items-center gap-2 rounded-sm border border-seam bg-bg py-1 ps-1.5 pe-3 text-ink no-underline transition-colors duration-150 ease-standard hover:bg-panel-2"
+              >
+                <Monogram name={project.name} />
+                {project.name}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
 
 export function HomeRecent({ recent, tree }: { recent: readonly RecentView[]; tree: WorkspaceTree }) {
-  const rows = recentRows(recent, tree);
-  if (rows.length === 0) {
-    return <Empty everyOneStarred={recent.length > 0} />;
+  const cards = recentCards(recent, tree);
+  if (cards.length === 0) {
+    return <Empty tree={tree} />;
   }
   return (
-    <ul className="overflow-hidden rounded-md border border-seam bg-panel">
-      {rows.map((row) => (
-        <li key={row.key} className="border-t border-grid first:border-t-0">
-          <Link to={row.to} className="flex min-h-13 items-center gap-3 px-3.5 py-2 text-control no-underline transition-colors duration-150 ease-standard hover:bg-panel-2">
-            <Icon name={row.icon} className="text-muted" />
-            <span className="flex min-w-0 flex-1 flex-col">
-              {row.mono ? (
-                <bdi dir="ltr" className="truncate text-start font-mono text-figure font-medium text-ink">
-                  {row.name}
-                </bdi>
-              ) : (
-                <span className="truncate font-medium text-ink">{row.name}</span>
-              )}
-              <small className="truncate text-label text-muted">{row.place}</small>
-            </span>
-            <span className="shrink-0 text-label text-muted">{row.when}</span>
-          </Link>
-        </li>
-      ))}
+    <ul className={`${seamedGridClass} ${RECENT_COLUMNS}`}>
+      {cards.map((card) =>
+        card.kind === 'dashboard' ? (
+          <DashboardTile key={card.key} dashboard={card.dashboard} lines={[card.place, t('home.opened').replace('{when}', card.when)]} menu={false} />
+        ) : (
+          <TableTile key={card.key} card={card} />
+        ),
+      )}
     </ul>
   );
 }

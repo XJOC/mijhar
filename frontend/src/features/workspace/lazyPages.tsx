@@ -9,11 +9,9 @@ const ProjectsPage = lazy(() => import('../admin/projects/ProjectsPage').then((m
 const ProjectPage = lazy(() => import('../admin/projects/ProjectPage').then((module) => ({ default: module.ProjectPage })));
 const PermissionsPage = lazy(() => import('../admin/permissions/PermissionsPage').then((module) => ({ default: module.PermissionsPage })));
 const HomePage = lazy(() => import('../browse/HomePage').then((module) => ({ default: module.HomePage })));
-const DashboardsBrowsePage = lazy(() => import('../browse/DashboardsMapPage').then((module) => ({ default: module.DashboardsMapPage })));
 const ProjectBrowsePage = lazy(() => import('../browse/ProjectMapPage').then((module) => ({ default: module.ProjectMapPage })));
 const FolderBrowsePage = lazy(() => import('../browse/FolderMapPage').then((module) => ({ default: module.FolderMapPage })));
 const GeneralSettingsPage = lazy(() => import('../settings/GeneralPage').then((module) => ({ default: module.GeneralPage })));
-const DataMapPage = lazy(() => import('./data/DataMapPage').then((module) => ({ default: module.DataMapPage })));
 const DatabasePage = lazy(() => import('./data/DatabasePage').then((module) => ({ default: module.DatabasePage })));
 const DataTablePage = lazy(() => import('./data/DataTablePage').then((module) => ({ default: module.DataTablePage })));
 
@@ -27,9 +25,7 @@ export const LazyProjectPage = () => <Loading><ProjectPage /></Loading>;
 export const LazyPermissionsPage = () => <Loading><PermissionsPage /></Loading>;
 export const LazyHomePage = () => <Loading><HomePage /></Loading>;
 export const LazyGeneralSettingsPage = () => <Loading><GeneralSettingsPage /></Loading>;
-export const LazyDashboardsBrowsePage = () => <Loading><DashboardsBrowsePage /></Loading>;
 export const LazyProjectBrowsePage = () => <Loading><ProjectBrowsePage /></Loading>;
 export const LazyFolderBrowsePage = () => <Loading><FolderBrowsePage /></Loading>;
-export const LazyDataMapPage = () => <Loading><DataMapPage /></Loading>;
 export const LazyDatabasePage = () => <Loading><DatabasePage /></Loading>;
 export const LazyDataTablePage = () => <Loading><DataTablePage /></Loading>;

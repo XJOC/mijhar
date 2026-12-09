@@ -1,26 +1,15 @@
 import { expect, test } from 'vitest';
 
 import type { Project, SchemaTable } from '../../../api/types';
-import { engineLabel, engineOf, largestTables, mostRows, ruleLength, summarize } from './dataModel';
+import type { RecentView } from '../../../api/navigation';
+import type { WorkspaceProject } from '../../../api/types';
+import { engineLabel, engineOf, entryDatabase, mostRows, ruleLength } from './dataModel';
 
 function table(name: string, rows: number | null): SchemaTable {
   return { name, approx_rows: rows, columns: [], relations: [] };
 }
 
-const tables = [table('b', 10), table('a', 10), table('big', 588000), table('view', null), table('mid', 4200), table('small', 58)];
-
-test('the three largest tables lead the summary, views never', () => {
-  expect(summarize(tables)).toEqual({ tableCount: 6, largest: ['big', 'mid', 'small'] });
-});
-
-test('a tie in rows goes by name, and a view comes last', () => {
-  expect(largestTables(tables).map((item) => item.name)).toEqual(['big', 'mid', 'small', 'a', 'b', 'view']);
-});
-
-test('a database with fewer than three tables lists what it has', () => {
-  expect(summarize([table('only', 5)])).toEqual({ tableCount: 1, largest: ['only'] });
-  expect(summarize([])).toEqual({ tableCount: 0, largest: [] });
-});
+const tables = [table('b', 10), table('big', 588000), table('view', null), table('small', 58)];
 
 test('the engine is named from the kind', () => {
   expect(engineLabel('mysql')).toBe('MySQL');
@@ -46,4 +35,24 @@ test('the rule is on a log scale against the largest table', () => {
 test('the most rows ignores tables with no estimate', () => {
   expect(mostRows(tables)).toBe(588000);
   expect(mostRows([table('v', null)])).toBe(0);
+});
+
+function database(id: number, name: string): WorkspaceProject {
+  return { id, name, slug: name, can_browse_tables: true, folders: [] };
+}
+
+const at = '2026-12-09 10:00:00';
+
+test('/data opens the only database, or the one a table was last opened from, or the first by name', () => {
+  const two = [database(1, 'Warehouse'), database(2, 'Shop')];
+  expect(entryDatabase([database(5, 'Only')], undefined)).toBe(5);
+  expect(entryDatabase(two, undefined)).toBe(2);
+  const recent: RecentView[] = [
+    { kind: 'dashboard', id: 9, title: 'D', project_id: 2, folder_id: 1, viewed_at: at },
+    { kind: 'table', project_id: 7, table: 'gone', viewed_at: at },
+    { kind: 'table', project_id: 1, table: 'orders', viewed_at: at },
+    { kind: 'table', project_id: 2, table: 'items', viewed_at: at },
+  ];
+  expect(entryDatabase(two, recent)).toBe(1);
+  expect(entryDatabase([], recent)).toBeNull();
 });

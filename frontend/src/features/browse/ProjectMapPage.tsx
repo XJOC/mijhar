@@ -18,11 +18,10 @@ import { MapHead, NoMatch, PageFilter, TileSkeletons } from './MapParts';
 import { MAP_COLUMNS } from './spans';
 import { NewFolderStrip } from './Strips';
 
-function countLine(project: WorkspaceProject, asAll: boolean): string {
+function countLine(project: WorkspaceProject): string {
   const folders = plural('browse.folders_count', project.folders.length, String(project.folders.length));
   const dashboards = dashboardCount(project.folders);
-  const line = `${folders} · ${plural('browse.dashboards_count', dashboards, String(dashboards))}`;
-  return asAll ? `${line} ${t('browse.in_project').replace('{project}', project.name)}` : line;
+  return `${folders} · ${plural('browse.dashboards_count', dashboards, String(dashboards))}`;
 }
 
 function NoFolders() {
@@ -71,19 +70,15 @@ function Folders({ project, filter, onClear }: { project: WorkspaceProject; filt
   );
 }
 
-function Loaded({ project, asAll }: { project: WorkspaceProject; asAll: boolean }) {
+function Loaded({ project }: { project: WorkspaceProject }) {
   const { editing, edit, canEdit } = useEditing();
   const [filter, setFilter] = useState('');
-  const crumbs = [{ label: t('nav.dashboards'), to: '/dashboards' }, { label: project.name }];
+  const crumbs = [{ label: t('nav.home'), to: '/' }, { label: project.name }];
   return (
     <>
-      {!asAll && <Breadcrumbs items={crumbs} />}
-      <div className={asAll ? '' : 'mt-2'}>
-        <MapHead
-          lead={asAll ? undefined : <Monogram name={project.name} size="lg" />}
-          title={asAll ? t('nav.dashboards') : project.name}
-          line={countLine(project, asAll)}
-        >
+      <Breadcrumbs items={crumbs} />
+      <div className="mt-2">
+        <MapHead lead={<Monogram name={project.name} size="lg" />} title={project.name} line={countLine(project)}>
           {dashboardCount(project.folders) > FILTER_DASHBOARDS_OVER && (
             <PageFilter label={t('browse.filter_dashboards')} value={filter} onChange={setFilter} />
           )}
@@ -100,12 +95,8 @@ function Loaded({ project, asAll }: { project: WorkspaceProject; asAll: boolean 
   );
 }
 
-/**
- * A project's map: its folders packed on the page, each over its dashboards in
- * miniature. With one project in the whole tree, `/dashboards` shows this too,
- * under the headline "اللوحات".
- */
-export function ProjectMap({ projectId, asAll = false }: { projectId: number; asAll?: boolean }) {
+/** A project's map: its folders packed on the page, each over its dashboards in miniature. */
+export function ProjectMap({ projectId }: { projectId: number }) {
   const tree = useWorkspaceTree();
   const project = tree.data?.projects.find((item) => item.id === projectId);
   return (
@@ -124,7 +115,7 @@ export function ProjectMap({ projectId, asAll = false }: { projectId: number; as
           <ErrorState error={tree.error} onRetry={() => void tree.refetch()} />
         </>
       )}
-      {tree.isSuccess && (project === undefined ? <NotFound message={t('state.not_found')} /> : <Loaded project={project} asAll={asAll} />)}
+      {tree.isSuccess && (project === undefined ? <NotFound message={t('state.not_found')} /> : <Loaded project={project} />)}
     </EditingScope>
   );
 }

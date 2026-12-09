@@ -1,27 +1,5 @@
-import type { Project, SchemaTable, SourceKind } from '../../../api/types';
-
-/** What the data map shows of one database, read from its schema. */
-export interface DatabaseSummary {
-  tableCount: number;
-  /** The three tables with the most rows, the largest first. */
-  largest: string[];
-}
-
-const LARGEST_SHOWN = 3;
-
-/** Tables by approximate rows, most first; views (no estimate) last, ties by name. */
-export function largestTables(tables: readonly SchemaTable[]): SchemaTable[] {
-  return [...tables].sort((a, b) => (b.approx_rows ?? -1) - (a.approx_rows ?? -1) || a.name.localeCompare(b.name));
-}
-
-export function summarize(tables: readonly SchemaTable[]): DatabaseSummary {
-  return {
-    tableCount: tables.length,
-    largest: largestTables(tables)
-      .slice(0, LARGEST_SHOWN)
-      .map((table) => table.name),
-  };
-}
+import type { RecentView } from '../../../api/navigation';
+import type { Project, SchemaTable, SourceKind, WorkspaceProject } from '../../../api/types';
 
 const ENGINES: Record<SourceKind, string> = { mysql: 'MySQL', postgres: 'PostgreSQL', sqlite: 'SQLite' };
 
@@ -51,4 +29,16 @@ export function ruleLength(rows: number | null, largest: number): number {
 /** The largest row estimate among the tables; 0 when none has one. */
 export function mostRows(tables: readonly SchemaTable[]): number {
   return tables.reduce((most, table) => Math.max(most, table.approx_rows ?? 0), 0);
+}
+
+/**
+ * The database `/data` opens: the only one, else the last one a table was
+ * opened from (the recent list is newest first), else the first by name.
+ */
+export function entryDatabase(databases: readonly WorkspaceProject[], recent: readonly RecentView[] | undefined): number | null {
+  const lastTable = recent?.find((view) => view.kind === 'table' && databases.some((project) => project.id === view.project_id));
+  if (databases.length === 1 || lastTable === undefined) {
+    return [...databases].sort((a, b) => a.name.localeCompare(b.name))[0]?.id ?? null;
+  }
+  return lastTable.kind === 'table' ? lastTable.project_id : null;
 }

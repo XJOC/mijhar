@@ -1,7 +1,5 @@
 import type { ReactNode } from 'react';
 
-import { Icon } from '../../components/icons';
-import { containerItemClass } from './navStyles';
 import type { Trace } from './treeModel';
 
 // The location trace (DESIGN.md, Navigation): a 1px guide at inline-start
@@ -24,20 +22,4 @@ export function Branches({ children }: { children: ReactNode }) {
 
 export function Branch({ trace, children }: { trace: Trace; children: ReactNode }) {
   return <li className={`${BRANCH} ${TRACE[trace]}`}>{children}</li>;
-}
-
-interface ContainerRowProps {
-  open: boolean;
-  onToggle: () => void;
-  children: ReactNode;
-}
-
-/** A row that holds others: the whole row opens and closes it, and never navigates. */
-export function ContainerRow({ open, onToggle, children }: ContainerRowProps) {
-  return (
-    <button type="button" aria-expanded={open} onClick={onToggle} className={containerItemClass}>
-      <Icon name={open ? 'chevronDown' : 'chevronForward'} size={14} className={`text-muted group-hover:text-ink ${open ? '' : 'rtl:-scale-x-100'}`} />
-      {children}
-    </button>
-  );
 }

@@ -21,11 +21,10 @@ import { LazyDashboardEditorPage, LazyEditWidgetPage, LazyNewFromTablePage, Lazy
 import { LazyAlertLeavePage } from './features/mail/lazyRoutes';
 import { LazyPublicPage } from './features/public/lazyRoutes';
 import { DataGuard } from './features/workspace/DataGuard';
+import { DataEntry } from './features/workspace/data/DataEntry';
 import { LEGACY_ROUTES } from './features/workspace/legacyRoutes';
 import {
-  LazyDashboardsBrowsePage,
   LazyDatabasePage,
-  LazyDataMapPage,
   LazyDataTablePage,
   LazyFolderBrowsePage,
   LazyGeneralSettingsPage,
@@ -64,7 +63,8 @@ const router = createBrowserRouter(
       <Route path="/p/:token" element={<LazyPublicPage />} />
       <Route element={<AuthGuard />}>
         <Route index element={<LazyHomePage />} />
-        <Route path="dashboards" element={<LazyDashboardsBrowsePage />} />
+        {/* Every project is in the sidebar now. */}
+        <Route path="dashboards" element={<Navigate to="/" replace />} />
         <Route path="projects/:id" element={<LazyProjectBrowsePage />} />
         <Route path="folders/:id" element={<LazyFolderBrowsePage />} />
         <Route path="dashboards/:id" element={<DashboardPage />} />
@@ -78,7 +78,7 @@ const router = createBrowserRouter(
           <Route path="editor/new" element={<LazyNewFromTablePage />} />
         </Route>
         <Route path="data" element={<DataGuard />}>
-          <Route index element={<LazyDataMapPage />} />
+          <Route index element={<DataEntry />} />
           <Route path=":id" element={<LazyDatabasePage />} />
           <Route path=":id/:table" element={<LazyDataTablePage />} />
         </Route>

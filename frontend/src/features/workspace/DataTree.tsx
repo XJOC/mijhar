@@ -8,21 +8,16 @@ import { plural, t } from '../../i18n';
 import { formatNumber } from '../dashboards/charts/format';
 import { useBuilderSchema } from '../builder/useBuilderData';
 import { filterTables } from '../explorer/schema';
+import type { RoutePlace } from './currentProject';
 import { FilterField } from './FilterField';
 import { Monogram } from './Monogram';
-import { countClass, groupHeadClass, groupLinkClass, leafItemClass } from './navStyles';
-import { Branch, Branches, ContainerRow } from './TreeRows';
-import { projectKey, traces, FILTER_TABLES_OVER } from './treeModel';
-import { useOpen } from './useOpen';
+import { countClass, groupHeadClass, leafItemClass } from './navStyles';
+import { Branch, Branches } from './TreeRows';
+import { FILTER_TABLES_OVER, traces } from './treeModel';
 
-/** Tables by name, as the data column and the database page list them. */
+/** Tables by name, as the sidebar and the database page list them. */
 export function byName(tables: readonly SchemaTable[]): SchemaTable[] {
   return [...tables].sort((a, b) => a.name.localeCompare(b.name));
-}
-
-interface Place {
-  projectId: number | null;
-  table: string | null;
 }
 
 function TableLink({ projectId, table, current }: { projectId: number; table: SchemaTable; current: boolean }) {
@@ -43,43 +38,23 @@ function TableLink({ projectId, table, current }: { projectId: number; table: Sc
   );
 }
 
-interface TablesProps {
-  projectId: number;
-  tables: readonly SchemaTable[];
-  place: Place;
-  /** Under a database row the tables hang on its guide line; a lone database lists them plain. */
-  hung: boolean;
-}
-
-function Tables({ projectId, tables, place, hung }: TablesProps) {
-  const link = (table: SchemaTable) => (
-    <TableLink projectId={projectId} table={table} current={place.projectId === projectId && place.table === table.name} />
-  );
-  if (!hung) {
-    return (
-      <ul>
-        {tables.map((table) => (
-          <li key={table.name}>{link(table)}</li>
-        ))}
-      </ul>
-    );
-  }
-  const onIndex = place.projectId === projectId ? tables.findIndex((table) => table.name === place.table) : -1;
-  const marks = traces(tables.length, onIndex);
+function Tables({ projectId, tables, openTable }: { projectId: number; tables: readonly SchemaTable[]; openTable: string | null }) {
+  const marks = traces(tables.length, tables.findIndex((table) => table.name === openTable));
   return (
     <Branches>
       {tables.map((table, index) => (
         <Branch key={table.name} trace={marks[index] ?? 'none'}>
-          {link(table)}
+          <TableLink projectId={projectId} table={table} current={table.name === openTable} />
         </Branch>
       ))}
     </Branches>
   );
 }
 
-/** The tables of one database, asked for only once the database is open (the schema cache serves the rest). */
-function TablesOf({ project, place, filter, hung }: { project: WorkspaceProject; place: Place; filter: string; hung: boolean }) {
-  const schema = useBuilderSchema(project.id, true);
+/** The tables of the database holding the open table, from the schema the table page already asked for. */
+function OpenTables({ projectId, openTable }: { projectId: number; openTable: string }) {
+  const schema = useBuilderSchema(projectId, true);
+  const [text, setText] = useState('');
   if (schema.isPending) {
     return (
       <div className="px-2.5 py-2">
@@ -95,21 +70,29 @@ function TablesOf({ project, place, filter, hung }: { project: WorkspaceProject;
       </div>
     );
   }
-  const tables = byName(filterTables(schema.data.tables, filter));
-  if (tables.length === 0) {
-    return <p className="px-2.5 py-2 text-label text-muted">{t(filter.trim() === '' ? 'explorer.no_tables' : 'tree.no_match')}</p>;
-  }
-  return <Tables projectId={project.id} tables={tables} place={place} hung={hung} />;
+  const all = schema.data.tables;
+  const tables = byName(filterTables(all, text));
+  return (
+    <>
+      {all.length > FILTER_TABLES_OVER && <FilterField label={t('data.filter_tables')} value={text} onChange={setText} />}
+      {tables.length === 0 ? (
+        <p className="px-2.5 py-2 text-label text-muted">{t(text.trim() === '' ? 'explorer.no_tables' : 'tree.no_match')}</p>
+      ) : (
+        <Tables projectId={projectId} tables={tables} openTable={openTable} />
+      )}
+    </>
+  );
 }
 
-/** A database row: monogram, name and, once its tables have been read, how many. */
-function DatabaseRow({ project, place, filter, expanded, onToggle }: { project: WorkspaceProject; place: Place; filter: string; expanded: boolean; onToggle: () => void }) {
-  // Read when open, and served from the cache when the data map already did.
-  const schema = useBuilderSchema(project.id, expanded);
-  const count = schema.data?.tables.length;
+/** A database is a link to its page; its tables hang under it only while one of them is open. */
+function DatabaseRow({ project, place }: { project: WorkspaceProject; place: RoutePlace }) {
+  const here = place.projectId === project.id;
+  const openTable = here ? place.table : null;
+  // Asked for only while a table is open; the schema cache serves the rest.
+  const count = useBuilderSchema(project.id, openTable !== null).data?.tables.length;
   return (
     <li>
-      <ContainerRow open={expanded} onToggle={onToggle}>
+      <Link to={`/data/${String(project.id)}`} aria-current={here && openTable === null ? 'page' : undefined} className={leafItemClass}>
         <Monogram name={project.name} />
         <span className="min-w-0 flex-1 truncate">{project.name}</span>
         {count !== undefined && (
@@ -117,49 +100,24 @@ function DatabaseRow({ project, place, filter, expanded, onToggle }: { project: 
             {count}
           </span>
         )}
-      </ContainerRow>
-      {expanded && <TablesOf project={project} place={place} filter={filter} hung />}
+      </Link>
+      {openTable !== null && <OpenTables projectId={project.id} openTable={openTable} />}
     </li>
   );
 }
 
-/**
- * The databases the person may browse, and the tables of the one they are in.
- * With one database its tables sit under its name as a plain list. Past twelve
- * tables in the current database a filter field heads the column.
- */
-export function DataTree({ projects, place }: { projects: readonly WorkspaceProject[]; place: Place }) {
-  const [text, setText] = useState('');
-  const only = projects.length === 1 ? projects[0] : undefined;
-  const current = place.projectId ?? only?.id ?? null;
-  const open = useOpen(new Set(current === null ? [] : [projectKey(current)]), text.trim() !== '');
-  const size = useBuilderSchema(current ?? 0, current !== null).data?.tables.length ?? 0;
-
+/** "البيانات": the databases the person may browse. */
+export function DataTree({ projects, place }: { projects: readonly WorkspaceProject[]; place: RoutePlace }) {
   return (
-    <div className="flex flex-col">
-      {size > FILTER_TABLES_OVER && <FilterField label={t('data.filter_tables')} value={text} onChange={setText} />}
+    <section aria-label={t('tree.databases')}>
       <div className={groupHeadClass}>
-        <h2 className="min-w-0 truncate">{only === undefined ? t('tree.databases') : only.name}</h2>
-        <Link to={only === undefined ? '/data' : `/data/${String(only.id)}`} className={groupLinkClass}>
-          {t('tree.all')}
-        </Link>
+        <h2>{t('tree.databases')}</h2>
       </div>
-      {only === undefined ? (
-        <ul>
-          {projects.map((project) => (
-            <DatabaseRow
-              key={project.id}
-              project={project}
-              place={place}
-              filter={text}
-              expanded={open.isOpen(projectKey(project.id))}
-              onToggle={() => open.toggle(projectKey(project.id))}
-            />
-          ))}
-        </ul>
-      ) : (
-        <TablesOf project={only} place={place} filter={text} hung={false} />
-      )}
-    </div>
+      <ul>
+        {projects.map((project) => (
+          <DatabaseRow key={project.id} project={project} place={place} />
+        ))}
+      </ul>
+    </section>
   );
 }

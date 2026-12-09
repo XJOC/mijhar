@@ -3,7 +3,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 /**
  * The phone drawer. It remembers the page it was opened on, so following any
  * link closes it without an effect watching the route. Focus goes to the
- * current section's tile when it opens and back to the menu button when it
+ * current item of the sidebar when it opens and back to the menu button when it
  * closes by Escape or its close button.
  */
 export function useDrawer(pageKey: string) {
@@ -22,8 +22,8 @@ export function useDrawer(pageKey: string) {
       return undefined;
     }
     const drawer = document.getElementById(id);
-    const tile = drawer?.querySelector<HTMLElement>('[aria-current="page"]') ?? drawer?.querySelector<HTMLElement>('a');
-    tile?.focus();
+    const current = drawer?.querySelector<HTMLElement>('[aria-current="page"]') ?? drawer?.querySelector<HTMLElement>('a');
+    current?.focus();
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         setOpenedOn(null);

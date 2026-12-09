@@ -17,7 +17,6 @@ import { ExplorerQueryView } from '../../explorer/ExplorerQueryView';
 import { useLabelIndex } from '../../explorer/labelsQuery';
 import { filterTables, parseProjectId } from '../../explorer/schema';
 import { Monogram } from '../Monogram';
-import { browsableProjects } from '../sections';
 import { byName } from '../DataTree';
 import { useWorkspaceTree } from '../useWorkspaceTree';
 import { engineOf, mostRows } from './dataModel';
@@ -76,8 +75,8 @@ function CellSkeletons() {
 
 /**
  * `/data/:id`: the tables of one database as a seamed grid sorted by name,
- * each with a rule of its row count. It is a map page, so there is no column;
- * the crumbs lead back to the databases when there is more than one.
+ * each with a rule of its row count. The sidebar lists the database without
+ * its tables here, so the page is the only list of them.
  */
 export function DatabasePage() {
   const projectId = parseProjectId(useParams().id);
@@ -96,7 +95,7 @@ export function DatabasePage() {
   }
   return (
     <div className="flex flex-col gap-4">
-      {browsableProjects(tree.data).length > 1 && <Breadcrumbs items={[{ label: t('nav.data'), to: '/data' }]} />}
+      <Breadcrumbs items={[{ label: t('nav.data') }]} />
       <Headline project={project} count={schema.data?.tables.length ?? null} engine={engineOf(engines.data, projectId)} text={text} onText={setText} />
       <ExplorerQueryView
         query={schema}
