@@ -39,11 +39,11 @@ pub(super) async fn send(
     call(state, method, uri, cookie, body).await.unwrap()
 }
 
-async fn saved(state: &AppState, id: i64) -> Project {
+pub(super) async fn saved(state: &AppState, id: i64) -> Project {
     projects::get(&state.pool, id).await.unwrap()
 }
 
-fn error(sent: &Sent, status: StatusCode, code: &str) {
+pub(super) fn error(sent: &Sent, status: StatusCode, code: &str) {
     assert_eq!(sent.status, status, "{code}");
     assert_eq!(sent.body, json!({ "code": code }));
 }
@@ -235,9 +235,12 @@ async fn a_null_password_keeps_the_stored_one_and_the_other_method_drops_it() {
     let uri = format!("{URI}/{id}");
     let first = saved(&state, id).await.db_password_enc;
 
-    let mut changed = body("sales", Value::Null);
-    changed["connection"]["host"] = json!("db.example.com");
-    let sent = send(&state, &cookie, Method::PUT, &uri, Some(changed)).await;
+    // Same address, other name, database and limits: the password stays.
+    let mut renamed = body("sales", Value::Null);
+    renamed["name"] = json!("Sales 2");
+    renamed["db_name"] = json!("sales2");
+    renamed["max_rows"] = json!(10);
+    let sent = send(&state, &cookie, Method::PUT, &uri, Some(renamed)).await;
     assert_eq!(sent.status, StatusCode::OK);
     assert_eq!(sent.body["connection"]["has_password"], json!(true));
     assert_eq!(saved(&state, id).await.db_password_enc, first);

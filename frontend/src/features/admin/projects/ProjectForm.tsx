@@ -5,7 +5,7 @@ import { Checkbox, Field, Form, inputClass } from '../../../components/form';
 import { t, type MessageKey } from '../../../i18n';
 import { ConnectionFields, textInput, type FormErrors } from './ConnectionFields';
 import { ProjectRequestError } from './ProjectRequestError';
-import { LIMIT_KEYS, parseProjectForm, type LimitKey, type ProjectForm as FormState } from './projectInput';
+import { LIMIT_KEYS, parseProjectForm, passwordRequired, type LimitKey, type ProjectForm as FormState } from './projectInput';
 
 const LIMIT_LABELS: Record<LimitKey, MessageKey> = {
   max_connections: 'projects.max_connections',
@@ -68,9 +68,11 @@ export function ProjectForm({ initial, hasPassword, submitLabel, pending, error,
   const [form, setForm] = useState<FormState>(initial);
   const [errors, setErrors] = useState<FormErrors>({});
   const binding = { form, setForm };
+  // `initial` holds the saved values on the edit form, the only one where a password can already exist.
+  const savedAddress = hasPassword ? { host: initial.host, port: initial.port, user: initial.user } : null;
 
   function submit() {
-    const result = parseProjectForm(form);
+    const result = parseProjectForm(form, savedAddress);
     setErrors(result.ok ? {} : result.errors);
     if (result.ok) {
       onSubmit(result.body, {
@@ -98,6 +100,7 @@ export function ProjectForm({ initial, hasPassword, submitLabel, pending, error,
         {...binding}
         errors={errors}
         hasPassword={hasPassword}
+        passwordNeeded={passwordRequired(form, savedAddress)}
         kind={form.kind}
       />
       <div className="grid gap-3 sm:grid-cols-4">

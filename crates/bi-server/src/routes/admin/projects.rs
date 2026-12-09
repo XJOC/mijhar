@@ -226,9 +226,33 @@ pub async fn update(
     JsonBody(fields): JsonBody<ProjectFields>,
 ) -> Result<Json<ProjectBody>, AppError> {
     let input = fields.validate(state.config.secret_key.as_ref())?;
+    let stored = projects::get(&state.pool, id).await?;
+    refuse_stored_password_for_new_address(&stored, &input)?;
     let project = projects::update(&state.pool, id, &input).await?;
     query::forget_project(&state, id);
     Ok(Json(project.into()))
+}
+
+/// A saved password only ever goes to the address it was entered for. Without
+/// this, an admin session could point `host` elsewhere and have the server
+/// send the stored password to a machine of their choosing.
+fn refuse_stored_password_for_new_address(
+    stored: &Project,
+    input: &ProjectInput,
+) -> Result<(), AppError> {
+    let ConnectionInput::Fields {
+        host,
+        port,
+        user,
+        password: None,
+    } = &input.connection
+    else {
+        return Ok(());
+    };
+    let same_address = stored.db_host.as_ref() == Some(host)
+        && stored.db_port == Some(*port)
+        && stored.db_user.as_ref() == Some(user);
+    require(same_address || stored.db_password_enc.is_none())
 }
 
 pub async fn delete(

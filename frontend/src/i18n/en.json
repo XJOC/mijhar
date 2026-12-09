@@ -143,6 +143,7 @@
   "projects.password_saved_hint": "A password is saved. Leave this empty to keep it, or type a new one to replace it",
   "projects.password_missing_hint": "No password is saved, so the project will not run until you enter one. The saved password is never shown again",
   "projects.password_kept": "Saved. Type to replace it",
+  "projects.password_new_address": "You changed the connection address, so enter the password again",
   "projects.password_invalid": "The password can be up to 256 characters",
   "projects.secret_key_missing": "The server has no SECRET_KEY, so it cannot save or read a password. Set SECRET_KEY in the server's environment file (a 64-character hex value, from openssl rand -hex 32), restart the server, then try again",
   "projects.secret_key_mismatch": "SECRET_KEY has changed since this password was saved, so it can no longer be read. Type the password again and save the project",
