@@ -118,8 +118,8 @@ async fn run(
     project: &ProjectSource,
     query: &Query<'_>,
 ) -> Result<Output, EngineError> {
-    let rendered = template::render(query.sql, query.vars)?;
-    guard::check(&rendered.sql, &project.db_name)?;
+    let rendered = template::render_for(query.sql, query.vars, project.kind)?;
+    guard::check_for(&rendered.sql, &project.db_name, project.kind)?;
     let _slot = limiter.acquire().await?;
     let pool = sources.pool(project)?;
     let fetched = pool
@@ -217,7 +217,7 @@ impl Writer {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::source::SourceKind;
+    use crate::source::{Connection, SourceKind};
 
     fn project() -> ProjectSource {
         ProjectSource {
@@ -225,7 +225,7 @@ mod tests {
             kind: SourceKind::MySql,
             // Never set: a query that got past the guard would fail with
             // `source_not_configured`, not with the guard's code.
-            env_url_key: "MIJHAR_TEST_VARIABLE_THAT_IS_NEVER_SET".to_owned(),
+            connection: Connection::EnvUrl("MIJHAR_TEST_VARIABLE_THAT_IS_NEVER_SET".to_owned()),
             db_name: "shop".to_owned(),
             max_connections: 1,
             limits: Limits {

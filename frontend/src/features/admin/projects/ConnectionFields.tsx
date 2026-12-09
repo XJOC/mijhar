@@ -1,5 +1,6 @@
 import { useId, type Dispatch, type SetStateAction } from 'react';
 
+import type { SourceKind } from '../../../api/types';
 import { Field, inputClass } from '../../../components/form';
 import { t, type MessageKey } from '../../../i18n';
 import type { FieldErrors } from '../validate';
@@ -56,17 +57,17 @@ interface ConnectionFieldsProps extends Binding {
   /** The project already stores a password, which the server never sends back. */
   hasPassword: boolean;
   /** Only MySQL and MariaDB projects can connect from these fields (PROJECT_PLAN.md, 2.22). */
-  screenAllowed: boolean;
+  kind: SourceKind;
 }
 
 /** How the project reaches its database: a choice of method, then only the fields that method needs. */
-export function ConnectionFields({ form, setForm, errors, hasPassword, screenAllowed }: ConnectionFieldsProps) {
+export function ConnectionFields({ form, setForm, errors, hasPassword, kind }: ConnectionFieldsProps) {
   const binding = { form, setForm };
   const onScreen = form.method === 'screen';
   return (
     <fieldset className="m-0 flex min-w-0 flex-col gap-3 border-0 p-0">
       <legend className="mb-1 p-0 text-label font-medium text-ink-2">{t('projects.connection')}</legend>
-      <MethodChoice form={form} setForm={setForm} screenAllowed={screenAllowed} />
+      <MethodChoice form={form} setForm={setForm} screenAllowed={kind === 'mysql'} />
       <div className="grid gap-3 sm:grid-cols-4">
         {onScreen ? (
           <>
@@ -95,7 +96,12 @@ export function ConnectionFields({ form, setForm, errors, hasPassword, screenAll
           </div>
         )}
         <div className="sm:col-span-2">
-          <Field label={t('projects.db_name')} hint={t('projects.db_name_hint')} error={errors.db_name}>
+          {/* PostgreSQL's connection URL names the database, so this field is a schema there. */}
+          <Field
+            label={t(kind === 'postgres' ? 'projects.db_name_postgres' : 'projects.db_name')}
+            hint={t(kind === 'postgres' ? 'projects.db_name_hint_postgres' : 'projects.db_name_hint')}
+            error={errors.db_name}
+          >
             {textInput(binding, 'db_name', true)}
           </Field>
         </div>

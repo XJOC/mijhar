@@ -1,4 +1,4 @@
-# خطة مِجهَر (Mijhar)، أداة التحليل واستعراض الجداول: الإصدار 2.22
+# خطة مِجهَر (Mijhar)، أداة التحليل واستعراض الجداول: الإصدار 2.25
 
 > **الغرض:** هذه الوثيقة مصدر الحقيقة الوحيد (SSOT) للمشروع، ومكتوبة لتوجيه وكلاء AI. احفظها باسم `PROJECT_PLAN.md` في جذر المشروع.
 > **الإصدار 2.5 (2026-12-06):** الاسم مِجهَر والملف التنفيذي `mijhar`، وSQLPage مصدر مفتوح معتمد للاقتباس.
@@ -37,9 +37,93 @@
 
 > **الإصدار 2.22 (2026-12-09):** عقد قاعدة المشروع من شاشة الإدارة: أعمدة الاتصال وكلمة المرور المشفّرة، وشكل المشروع في الـAPI، ورمزا خطأ، وما يحدث بلا `SECRET_KEY`.
 
+> **الإصدار 2.23 (2026-12-09):** عقد منشئ الأسئلة: تعريفه المحفوظ وقواعد SQL الذي يولّده، وأسماء للجداول والأعمدة يكتبها المدير، وحدود المعاينة التلقائية. والأدوار التي يكتبها المدير بند مستقل بعده.
+
+> **الإصدار 2.24 (2026-12-09):** عقد صفحة الصفوف عند النقر على الرسم، وتصدير Excel وPDF للبطاقة واللوحة، والرابط العام للوحة وقواعد أمانه. مكتبتان جديدتان بموافقة المالك: `rust_xlsxwriter` و`takumi-pdf`.
+
+> **الإصدار 2.25 (2026-12-09):** عقد التنبيهات والتقارير المجدولة: إرسال البريد من خادم الجهة بمكتبة `lettre` (بموافقة المالك)، والمؤقت في الخادم، والجداول والمسارات، وتواريخ نسبية في فلاتر التاريخ.
+
 ---
 
 ## 0. ما تغيّر
+
+### في الإصدار 2.25: التنبيهات والتقارير المجدولة
+عقد البند 6 من مطابقة Metabase، ومعه "التقارير المجدولة" من البند 5 في القسم 10 (بعد v1)، لأنهما يقومان على أساس واحد: البريد والمؤقت والمستلمون. التصاميم في `docs/design/alerts.md` و`docs/design/schedule.md`. المالك (2026-12-09): "معاً"، و`lettre` موافق عليها.
+
+| البند | الإصدار 2.24 | الإصدار 2.25 |
+| --- | --- | --- |
+| البريد | لا شيء | SMTP خادم الجهة نفسها بمكتبة `lettre`. بلا `SMTP_URL` تبقى الميزتان مطفأتين وتقولان كيف تُفعَّلان |
+| المؤقت | مهمة التنظيف وحدها | مهمة ثانية على runtime نفسه، كل 60 ثانية: التقارير ثم التنبيهات، 10 من كل نوع في الدورة على الأكثر |
+| التنبيه | لا شيء | رقم بطاقة واحد، وشرط (فوق، تحت، ظهرت صفوف)، وكل ساعة أو كل يوم، وبريد حين يصير الشرط صحيحاً |
+| التقرير المجدول | لا شيء | بطاقات لوحة بالبريد يومياً أو أسبوعياً أو شهرياً، أرقاماً وجداول قصيرة بلا صور رسوم |
+| فلتر التاريخ في التنبيه والتقرير | قيمة ثابتة | قيمة ثابتة أو نسبية (`@day:N` و`@month:N`) تُحسب وقت الإرسال، لأن فلتر الفترة الجاهز لم يُبنَ |
+| الجداول | لا شيء | `009_alerts_reports.sql`: ستة جداول. `query_logs` لا يُعاد بناؤه: المصدران `schedule` و`alert` يُضافان إلى `QuerySource` وحده (الخطة 2.24) |
+
+**قرارات الأسئلة المفتوحة في تقريري التصميم:**
+* **المدير وحده ينشئ، والمستلمون مستخدمو مِجهَر الذين يحق لهم تشغيل البطاقة**، ولا عناوين خارجية: البريد نسخة من البيانات، والصلاحية هي ما يقرر من يراها. والمشاهد لا يشترك بنفسه.
+* **البريد وحده**، بلا Slack أو واتساب: يحتاجان اتصالاً خارجياً من الخادم.
+* **التواريخ النسبية بدل فلتر الفترة وأزراره:** `@day:N` (اليوم ناقص N يوماً) و`@month:N` (أول يوم في الشهر قبل N شهراً)، في فلاتر النوع `date` وحدها. "اليوم" `@day:0`، و"حتى أمس" `@day:1`، فلا عمود "استثنِ يوم الإرسال".
+* **منطقة زمنية بإزاحة ثابتة** (`REPORTS_UTC_OFFSET`، مثل `+03:00`) بلا مكتبة. منطقة بتوقيت صيفي تحتاج `chrono-tz`، وتُضاف حين يطلبها مستخدم.
+* **ساعات كاملة، وأصغر خطوة للتنبيه ساعة:** دقائق أقل تضاعف الحمل على قاعدة المشروع.
+* **لا بريد عن الفشل ولا عن العودة إلى الطبيعي ولا ساعات هدوء:** الحالة في القائمة وفي جرس البطاقة. تُبنى إن طُلبت.
+* **"جرّب الحد" (14 استعلاماً لكل ضغطة) لا يُبنى الآن:** أغلى نداء في التصميم، ولوحة الرقم والمعاينة تكفيان.
+* **لا تُحفظ نسخة الرسائل المرسلة:** "كيف وصل" تعيد رسمها ببيانات اليوم وتقول ذلك.
+* **الريال في البريد "ر.س"**، والمقارنة صارمة: "فوق 50" تعني `> 50`.
+* **حذف البطاقة يحذف تنبيهاتها،** وتأكيد الحذف في المحرر يذكر عددها.
+* **رمز واحد للمستلم الممنوع** في الميزتين: `recipient_forbidden`.
+
+### في الإصدار 2.24: صفوف النقر والتصدير والرابط العام
+عقد البندين 5 و7 من مطابقة Metabase (القسم 10، بعد v1، البند 5)، مكتوباً في الأقسام 3 و6 و7 و8 قبل فتح مساراتهما. التصاميم في `docs/design/drill.md` و`docs/design/share.md`.
+
+| البند | الإصدار 2.22 | الإصدار 2.24 |
+| --- | --- | --- |
+| النقر على علامة في الرسم | يفلتر اللوحة وحده (2.21) | يفتح أيضاً صفحة الصفوف حين يكون للبطاقة مصدر صفوف |
+| مصدر الصفوف | لا شيء | `widgets.rows_sql`: استعلام ثانٍ اختياري يكتبه المدير في المحرر، والخادم يضيف إليه شرط القيمة المنقورة |
+| مفتاح النقر | لا شيء | `visual_config.click`: `"auto"` (الافتراضي) أو `"off"` يطفئ الفلترة والصفوف معاً في البطاقة |
+| سجل الاستعلامات | `source` في `CHECK` | `008_drill_share.sql` يعيد بناء `query_logs` مرة واحدة، وتخرج قائمة `source` من `CHECK` إلى `enum QuerySource` وحده (كما خرج `chart_type` في 004). المصادر الجديدة: `drill` و`public`، ومصادر 2.25 تُضاف بلا ترحيل |
+| التصدير | CSV وحده | CSV وExcel للبطاقة، وExcel وPDF للوحة كلها أو لتبويبها. Excel في الخادم، وPDF في المتصفح |
+| الرابط العام | لا شيء | جدول `public_links`، ومسارات إدارة للمدير وحده، ومسارات عامة بلا جلسة. القواعد في القسم 7 البند 13 |
+
+**قرارات الأسئلة المفتوحة في تقريري التصميم** (المالك أجاب عن ما يغيّر النطاق، والباقي قرار هذه الخطة):
+* **مصدر صفوف بـSQL ثانٍ (المالك):** نعم، اختياري لكل بطاقة. بطاقة بلا مصدر يفلتر النقر عليها اللوحة فقط. بطاقات المنشئ تشتق صفوفها من تعريفها حين يُبنى، وهذا خارج هذا الإصدار.
+* **نقطة زمنية لا تضبط الفترة، والنقر يستبدل القيمة ولا يضيفها، ولا تلميح إضافي لأول مرة، ومفتاح واحد لكل بطاقة:** كما في المقترح. السبب: كلها تضيف حالات بلا طلب، وفلتر الفترة الجاهز لم يُبنَ بعد.
+* **صفحة الصفوف بلا ترتيب وبلا صفحات بعد 1,000 صف:** الترتيب على المحمَّل وحده يوهم بأنه ترتيب الكل، والصفحة الثانية قراءة ثانية لبيانات تحرّكت. ملف CSV يحمل الصفوف حتى `max_rows`.
+* **PDF (المالك):** يصنعه المتصفح بمكتبة `takumi-pdf` ملفاً حقيقياً بأرقام صفحاته، لا نافذة الطباعة. أول شريحة في مساره تثبت العربية بخط اليمامة، وإن فشلت يرجع المسار إلى نافذة الطباعة كما في `share.md` ويكتب السبب.
+* **Excel (المالك):** بمكتبة `rust_xlsxwriter`. القيم خام كما في CSV، والأرقام والتواريخ خلايا من نوعها.
+* **الرابط العام:** فلاتره ثابتة على ما كان على الشاشة وقت إنشائه، لأنها تحصر ما يشغّله زائر بلا حساب في مجموعة محفوظة يخدمها الكاش. حتى 20 رابطاً للوحة و200 للنسخة. بلا انتهاء ولا إيقاف مؤقت: الإلغاء هو النهاية. بلا تصدير ولا نقر في الصفحة العامة.
+* **رمز الرابط يُحفظ مجزّأً (SHA-256) لا نصاً صريحاً:** كما تُحفظ الجلسات، فنسخة احتياطية مسرّبة من SQLite لا تفتح أي لوحة. الثمن: الرابط يظهر للمدير مرة واحدة عند إنشائه، ومن أضاعه يلغيه وينشئ غيره.
+* **من يصدّر:** من يقرأ البطاقة، بفحص CSV نفسه. والصفحة العامة تتبع سمة نظام الزائر.
+
+### في الإصدار 2.23: منشئ الأسئلة وأسماء الأعمدة
+عقد البند 5، مطابقة Metabase 4، من القسم 10 (بعد v1)، من اقتراح `docs/design/builder.md`. شكل المنشئ في `docs/design/builder-comp.html`، وعقده هنا.
+
+| البند | الإصدار 2.22 | الإصدار 2.23 |
+| --- | --- | --- |
+| تعريف المنشئ | لا شيء | `widgets.builder_json` (`007_builder.sql`)، و`builder` في شكل البطاقة للمدير وحده (القسم 8) |
+| من يولّد SQL | المترجم في أداة النقل وحده | المتصفح للمنشئ، والمترجم للنقل. قواعد التوليد في القسم 8، وملف حالات واحد يختبره الطرفان |
+| أسماء الجداول والأعمدة | كما في القاعدة | اسم يكتبه المدير لكل جدول وعمود في المشروع (`schema_labels`)، يظهر بجانب الاسم الأصلي في المنشئ والمستعرض. أداة النقل تجلب ما كُتب في Metabase |
+| الخادم | "لا يتغير" للمنشئ | يحفظ التعريف ويفحص شكله، ويحفظ الأسماء. لا يولّد SQL، ولا يتغير مسار التشغيل |
+| من يبني | المدير | المدير. الأدوار التي يكتبها المدير (قرار المالك 2026-12-09) بند مستقل بعد المنشئ، بحجز جديد |
+| قواعد المنشئ | `MySQL` وMariaDB | كما هي. مشروع `postgres` تبدأ بطاقته الجديدة بـSQL، ولا يظهر له زر المستعرض |
+
+**ما اختلف فيه العقد عن اقتراح التصميم، ولماذا:**
+* **الأسماء بأسماء المدير:** قرار المالك. الاسم الأصلي يبقى بجانبه بخط mono، وSQL يكتب الأصلي دائماً. اسم واحد لكل جدول أو عمود بلغة الفريق، لا اسم لكل لغة: Metabase يفعل ذلك، وما ننقله منه اسم واحد. اسم لكل لغة يُضاف بعمود جديد إن طُلب.
+* **SQL المولَّد يطابق المترجم:** كل اسم بين `` ` `` دائماً (لا قائمة كلمات محجوزة في المتصفح)، والتقسيم بالتاريخ يعيد أول يوم في الفترة، و`is_not` و`ne` تُبقيان صفوف `NULL`، و`WHERE 1 = 1` حين لا شرط ثابتاً. السبب: البطاقة المنقولة تُفتح في المنشئ، فيجب أن يعطي SQL المنشئ أرقام المترجم نفسها.
+* **الفترة المتحركة عامة:** `{unit, count, current}` بدل قائمة أسماء ثابتة. الأزرار التسعة في التصميم تبقى، وتُكتب بهذا الشكل. السبب: "آخر 30 يوماً" في Metabase لا تشمل اليوم، وفي `find.md` تشمله، والشكل العام يحمل الاثنين فتُنقل البطاقة بلا تغيير معنى.
+* **إضافات للنقل:** `distinct` في التلخيص، والربع في التقسيم والفترات، و`gte` و`lte` و`on` و`not_empty` في الشروط. كلها يكتبها المترجم اليوم.
+* **لا نوع "نعم أو لا":** الفهرس (`/schema`) يحذف حجم النوع، فلا يُعرف `TINYINT(1)` من `TINYINT`. يبقى رقماً بشرط "يساوي 1". إصلاحه يغيّر `/schema`، وهذا خارج المنشئ.
+* **العمود المحسوب يحمل نوعه** (`number` أو `text` أو `date`)، لأن شروطه تتبع النوع، ولا يعرفه المتصفح من التعبير.
+* **المعاينة التلقائية بحدود** (القسم 8، "المعاينة في المنشئ").
+* **اقتراح القيم في الشرط النصي:** بزر داخل محرر الشرط، لا وحده. استعلام واحد بحد 200 قيمة عند الطلب.
+
+**الأسئلة المفتوحة في `docs/reports/design-builder.md`:**
+1. الدور الثالث: المالك يريد أدواراً يكتبها المدير. بند مستقل (القسم 10). حتى يُبنى، المنشئ للمدير، وفحص "من يعدّل البطاقة" في `rbac.rs` وحده كما اليوم.
+2. اقتراح القيم: نعم عند الطلب (أعلاه)، عبر `preview-sql`، بلا مسار جديد. لا يشترك مع `values_query`: ذاك لفلتر اللوحة ويُحفظ، وهذا للحظة البناء.
+3. الأسماء العربية: نعم (أعلاه).
+4. القواعد البطيئة: لا إعداد لكل مشروع. المعاينة التلقائية تتوقف وحدها حين تتجاوز جداول السؤال مليون صف تقديراً.
+5. بداية الأسبوع: الأحد، ثابتة. تُضاف إعداداً إن طلبها عميل.
+6. الجدول نفسه مرتين: خارج المنشئ. أداة النقل تكتب SQL لمثل هذه الأسئلة، وتقريرها يعدّها.
+7. "أو" بين الشروط: خارج المنشئ للسبب نفسه.
 
 ### في الإصدار 2.22: قاعدة المشروع من الشاشة
 عقد البند 6 فرع 4 من القسم 10 (بعد v1)، مكتوباً في القسمين 6 و8 قبل فتح مساراته.
@@ -356,6 +440,8 @@ MySQL أم MariaDB ليس قراراً: المحرك يكشفه عند الات�
 * **أخرى:** `rust-embed`، و`clap`، و`tracing` + `tracing-subscriber`، و`thiserror`، و`serde` + `serde_json`، و`futures-util` (قراءة صفوف `sqlx` واحداً واحداً).
 * **الكاش:** `moka` بحد 8 MB (القسم 7، البند 9).
 * **كلمات المرور والأسرار (الخطة 2.19):** `argon2` لكلمة مرور المستخدم، و`chacha20poly1305` لكلمة مرور قاعدة المشروع. العشوائية من `getrandom` الموجودة.
+* **Excel (الخطة 2.24، بموافقة المالك):** `rust_xlsxwriter` بلا الميزات الافتراضية ومعه `constant_memory` وحدها: كل صف يُكتب إلى ملف مؤقت على القرص، فلا يبقى المصنّف في الذاكرة. يزيد الملف التنفيذي نحو 1.4 MB. `tempfile` يصير تبعية إنتاج لهذا وحده: الملفات المؤقتة للتصدير.
+* **البريد (الخطة 2.25، بموافقة المالك):** `lettre` بلا الميزات الافتراضية، ومعه `smtp-transport` و`tokio1` و`tokio1-rustls` و`ring` و`webpki-roots` و`builder` و`hostname` فقط: SMTP مع STARTTLS وTLS والمصادقة وترميز العناوين العربية. يتصل بخادم بريد الجهة وحده. يزيد الملف التنفيذي أقل من 1.4 MB، لأن أغلب تبعياته موجودة.
 * **للاختبارات فقط (dev-dependency):** `tempfile`.
 
 ### مصادر مفتوحة نقتبس منها
@@ -367,6 +453,7 @@ MySQL أم MariaDB ليس قراراً: المحرك يكشفه عند الات�
 * `Vite` + `React 19` + `TypeScript` (`strict: true`).
 * `Tailwind CSS` بالخصائص المنطقية فقط (`ms-`, `me-`, `ps-`, `pe-`, `start`, `end`)، لا `left` ولا `right`.
 * `Chart.js` (الحزمة `chart.js` مباشرة، بلا غلاف React)، و`CodeMirror 6` (`@codemirror/lang-sql`)، و`@tanstack/react-table` + `@tanstack/react-virtual`، و`@tanstack/react-query`، و`react-router`.
+* **PDF (الخطة 2.24، بموافقة المالك):** `takumi-pdf` (MIT أو Apache-2.0)، يحوّل تخطيطاً من HTML وCSS إلى PDF في المتصفح عبر WebAssembly، بنص عربي قابل للنسخ وخطوط مضمَّنة. يُحمَّل في جزء خاص حين يُضغط "تنزيل PDF" فقط (نحو 2 MB مضغوطاً)، ولا يدخل الحزمة الأولى. لا يعمل في الخادم.
 * **لاختبارات الواجهة فقط (devDependency):** `vitest`، للدوال الصافية (تحويل النتائج إلى رسوم، وحساب KPI، والتنسيق). بلا `jsdom` وبلا مكتبة اختبار مكونات.
 * **إعداد React Query الإلزامي:** `refetchOnWindowFocus: false` و`staleTime` بين 3 و5 دقائق، حتى لا يتضاعف الحمل على MySQL مع كل تنقل. و`retry: false`، لأن الافتراضي يعيد الاستعلام الفاشل 3 مرات، فيصير الاستعلام المنتهية مهلته أربعة؛ زر الإعادة في الواجهة يكفي.
 
@@ -490,7 +577,7 @@ mijhar/
         ├── api/                # عميل HTTP + الأنواع
         ├── i18n/               # ar.json (en.json بعد v1)
         ├── components/
-        ├── features/{auth, dashboards, editor, explorer, admin}/
+        ├── features/{auth, dashboards, editor, builder, explorer, admin}/
         └── styles/             # tokens
 ```
 
@@ -773,6 +860,188 @@ PRAGMA foreign_keys = ON;
 * **لا مفتاح في القاعدة:** `SECRET_KEY` لا يُكتب في SQLite ولا في أي ملف يكتبه مِجهَر. نسخة احتياطية بلا المفتاح لا تفتح أي قاعدة مشروع.
 * **لا ربط للنص المشفّر بالمشروع (AAD):** نقل النص المشفّر بين صفين يتطلب كتابة في SQLite، ومن يكتب فيها يملك أكثر من ذلك.
 
+### `007_builder.sql`
+(الخطة 2.23)
+```sql
+-- تعريف منشئ الأسئلة بجانب SQL الذي ولّده. NULL = بطاقة SQL.
+-- JSON يطابق struct BuilderDef (القسم 8). اللوحة تشغّل sql_query دائماً، ولا تقرأ هذا العمود.
+ALTER TABLE widgets ADD COLUMN builder_json TEXT;
+
+-- أسماء يكتبها المدير لجداول المشروع وأعمدته. لا تُفحص على القاعدة: اسم لعمود حُذف يبقى ولا يظهر.
+CREATE TABLE schema_labels (
+    project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    table_name TEXT NOT NULL CHECK (length(table_name) BETWEEN 1 AND 64),
+    -- '' = اسم الجدول نفسه
+    column_name TEXT NOT NULL DEFAULT '' CHECK (length(column_name) <= 64),
+    label TEXT NOT NULL CHECK (length(trim(label)) BETWEEN 1 AND 60),
+    PRIMARY KEY (project_id, table_name, column_name)
+) WITHOUT ROWID;
+```
+* **`builder_json`:** يُقرأ ويُكتب عبر `struct BuilderDef` بـ`deny_unknown_fields` (القسم 4-ب)، وحجمه بعد الكتابة 64 KB على الأكثر. بطاقة `text` أو `heading` قيمتها `NULL` دائماً، والقاعدة في المستودع.
+* **`schema_labels`:** 21000 صف على الأكثر لكل مشروع (حدود الفهرس: 1000 جدول و20000 عمود)، والحد في المستودع. حذف المشروع يحذف أسماءه.
+
+### `008_drill_share.sql`
+(الخطة 2.24) مصدر الصفوف، والروابط العامة، وإخراج مصادر السجل من `CHECK`.
+
+```sql
+-- مصدر صفوف البطاقة عند النقر. NULL = لا صفوف، والنقر يفلتر اللوحة فقط.
+ALTER TABLE widgets ADD COLUMN rows_sql TEXT CHECK (rows_sql IS NULL OR length(trim(rows_sql)) > 0);
+
+-- رابط عام للوحة. الرمز نفسه لا يُحفظ أبداً: token_hash = SHA-256 بالـhex، كمعرّف الجلسة.
+CREATE TABLE public_links (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    dashboard_id INTEGER NOT NULL REFERENCES dashboards(id) ON DELETE CASCADE,
+    token_hash TEXT NOT NULL UNIQUE CHECK (length(token_hash) = 64),
+    -- قيم الفلاتر الثابتة بالاسم، بشكل filters في run
+    filters_json TEXT NOT NULL DEFAULT '{}',
+    -- المستخدم لا يُحذف (يُعطَّل فقط)، فلا نسخة من اسمه هنا
+    created_by INTEGER NOT NULL REFERENCES users(id),
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    -- يُكتب مرة كل 10 دقائق على الأكثر، فزيارة الصفحة لا تكتب في القاعدة كل مرة
+    last_opened_at TEXT
+);
+CREATE INDEX idx_public_links_dashboard ON public_links(dashboard_id);
+
+-- قائمة source تخرج من CHECK: مكانها enum QuerySource وحده، فمصدر جديد لا يحتاج ترحيلاً.
+CREATE TABLE query_logs_new (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+    widget_id INTEGER REFERENCES widgets(id) ON DELETE SET NULL,
+    source TEXT NOT NULL,
+    duration_ms INTEGER NOT NULL,
+    row_count INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL CHECK (status IN ('ok', 'error', 'timeout', 'blocked', 'truncated')),
+    error_code TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+INSERT INTO query_logs_new SELECT id, user_id, project_id, widget_id, source, duration_ms,
+                                  row_count, status, error_code, created_at FROM query_logs;
+DROP TABLE query_logs;
+ALTER TABLE query_logs_new RENAME TO query_logs;
+CREATE INDEX idx_query_logs_created ON query_logs(created_at DESC);
+```
+* **`query_logs`:** لا جدول يشير إليه، فإعادة بنائه لا تمس المفاتيح الأجنبية. رقم آخر معرّف في `sqlite_sequence` يُنقل كما في 006. `QuerySource` يكتب `drill` و`public` (والقائمة الكاملة في القسم 8).
+* **`rows_sql`:** `NULL` إلزامي في بطاقتي `text` و`heading`، والقاعدة في المستودع (`422 invalid_input`)، لا في `CHECK`.
+* **`filters_json` في `public_links`:** يُقرأ ويُكتب عبر نوع واحد بـ`serde` (خريطة من اسم الفلتر إلى قائمة نصوص، بشكل `filters` في run). فلتر حُذف من اللوحة بعد إنشاء الرابط يُتجاهل عند التشغيل، ولا يُعاد حفظ الرابط.
+* **اختبار الترحيل:** قاعدة على آخر ترحيل قبله فيها سجلات بالمصادر الأربعة القديمة، تُرحَّل إلى 008 ثم: كل الصفوف باقية بمعرّفاتها ومصادرها، والفهرس موجود، و`PRAGMA foreign_key_check` فارغ، وسجل جديد بالمصدر `drill` يُقبل، وسجل جديد يأخذ معرّفاً أكبر من أي معرّف سابق.
+
+
+### `009_alerts_reports.sql`
+(الخطة 2.25) الأوقات كلها UTC بصيغة `datetime('now')`. `REPORTS_UTC_OFFSET` يدخل حساب الموعد التالي وحده.
+
+```sql
+CREATE TABLE report_schedules (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    dashboard_id INTEGER NOT NULL REFERENCES dashboards(id) ON DELETE CASCADE,
+    name TEXT NOT NULL CHECK (length(trim(name)) BETWEEN 1 AND 120),
+    cadence TEXT NOT NULL CHECK (cadence IN ('daily', 'weekly', 'monthly')),
+    -- البت 0 الأحد ... البت 6 السبت. daily: يوم أو أكثر، weekly: يوم واحد بالضبط، monthly: 0
+    weekdays INTEGER NOT NULL DEFAULT 0 CHECK (weekdays BETWEEN 0 AND 127),
+    -- monthly وحده: من 1 إلى 28، أو -1 لآخر الشهر
+    month_day INTEGER CHECK (month_day = -1 OR month_day BETWEEN 1 AND 28),
+    hour INTEGER NOT NULL CHECK (hour BETWEEN 0 AND 23),
+    -- قيم الفلاتر بالاسم، بشكل filters في run، وقيمة فلتر التاريخ قد تكون نسبية
+    filters_json TEXT NOT NULL DEFAULT '{}',
+    -- معرّفات البطاقات المستثناة، فبطاقة تُضاف لاحقاً تدخل التقرير
+    hidden_widgets_json TEXT NOT NULL DEFAULT '[]',
+    paused_at TEXT,
+    -- NULL ما دام موقوفاً
+    next_run_at TEXT,
+    -- إعادة محاولة بعد فشل يُعاد (اتصال أو مهلة): بعد 10 دقائق، مرتين على الأكثر
+    retry_at TEXT,
+    retry_attempt INTEGER NOT NULL DEFAULT 0 CHECK (retry_attempt BETWEEN 0 AND 2),
+    created_by INTEGER NOT NULL REFERENCES users(id),
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX idx_report_schedules_next ON report_schedules(next_run_at);
+
+CREATE TABLE report_recipients (
+    schedule_id INTEGER NOT NULL REFERENCES report_schedules(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL REFERENCES users(id),
+    -- حين أوقف المستلم وصوله من البريد
+    left_at TEXT,
+    PRIMARY KEY (schedule_id, user_id)
+) WITHOUT ROWID;
+
+CREATE TABLE report_runs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    schedule_id INTEGER NOT NULL REFERENCES report_schedules(id) ON DELETE CASCADE,
+    trigger TEXT NOT NULL CHECK (trigger IN ('schedule', 'manual', 'retry')),
+    status TEXT NOT NULL CHECK (status IN ('sending', 'sent', 'partial', 'failed', 'missed')),
+    error_code TEXT,
+    -- [{ "widget_id": 5, "code": "query_timeout" }]
+    failed_widgets_json TEXT NOT NULL DEFAULT '[]',
+    rejected_user_ids_json TEXT NOT NULL DEFAULT '[]',
+    sent_count INTEGER NOT NULL DEFAULT 0,
+    recipient_count INTEGER NOT NULL DEFAULT 0,
+    -- التواريخ التي حُسبت للفلاتر النسبية، ليعيد "كيف وصل" رسمها
+    resolved_filters_json TEXT NOT NULL DEFAULT '{}',
+    started_at TEXT NOT NULL DEFAULT (datetime('now')),
+    finished_at TEXT
+);
+CREATE INDEX idx_report_runs_schedule ON report_runs(schedule_id, started_at DESC);
+
+CREATE TABLE alerts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    widget_id INTEGER NOT NULL REFERENCES widgets(id) ON DELETE CASCADE,
+    name TEXT NOT NULL CHECK (length(trim(name)) BETWEEN 1 AND 120),
+    -- {} لبطاقة kpi وprogress وgauge، و{ "column": "revenue", "pick": "last" } لغيرها
+    value_json TEXT NOT NULL DEFAULT '{}',
+    op TEXT NOT NULL CHECK (op IN ('gt', 'lt', 'rows')),
+    -- رقم عشري نصاً، وNULL في rows
+    limit_text TEXT,
+    filters_json TEXT NOT NULL DEFAULT '{}',
+    frequency TEXT NOT NULL CHECK (frequency IN ('hourly', 'daily')),
+    -- daily وحده
+    hour INTEGER CHECK (hour BETWEEN 0 AND 23),
+    repeat TEXT NOT NULL DEFAULT 'once' CHECK (repeat IN ('once', 'daily')),
+    state TEXT NOT NULL DEFAULT 'new' CHECK (state IN ('new', 'ok', 'met', 'failed')),
+    state_since TEXT,
+    last_value_text TEXT,
+    last_checked_at TEXT,
+    last_error_code TEXT,
+    last_sent_at TEXT,
+    paused_at TEXT,
+    next_check_at TEXT,
+    retry_at TEXT,
+    retry_attempt INTEGER NOT NULL DEFAULT 0 CHECK (retry_attempt BETWEEN 0 AND 2),
+    created_by INTEGER NOT NULL REFERENCES users(id),
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+    CHECK ((op = 'rows') = (limit_text IS NULL)),
+    CHECK ((frequency = 'daily') = (hour IS NOT NULL))
+);
+CREATE INDEX idx_alerts_next ON alerts(next_check_at);
+CREATE INDEX idx_alerts_widget ON alerts(widget_id);
+
+CREATE TABLE alert_recipients (
+    alert_id INTEGER NOT NULL REFERENCES alerts(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL REFERENCES users(id),
+    left_at TEXT,
+    PRIMARY KEY (alert_id, user_id)
+) WITHOUT ROWID;
+
+CREATE TABLE alert_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    alert_id INTEGER NOT NULL REFERENCES alerts(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL CHECK (kind IN ('fired', 'reminded', 'recovered', 'failed', 'resumed')),
+    value_text TEXT,
+    error_code TEXT,
+    manual INTEGER NOT NULL DEFAULT 0,
+    sent_count INTEGER NOT NULL DEFAULT 0,
+    recipient_count INTEGER NOT NULL DEFAULT 0,
+    rejected_user_ids_json TEXT NOT NULL DEFAULT '[]',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX idx_alert_events_alert ON alert_events(alert_id, created_at DESC);
+```
+* **حقول JSON** (`filters_json` و`hidden_widgets_json` و`value_json` و`failed_widgets_json` و`rejected_user_ids_json` و`resolved_filters_json`) تُقرأ وتُكتب عبر `struct` بـ`serde` و`deny_unknown_fields` (القسم 4-ب). نوع الفلاتر نوع واحد للميزتين وللرابط العام.
+* **المستخدم لا يُحذف** (يُعطَّل)، فلا `ON DELETE` على `user_id` و`created_by`. مستلم معطّل يُتخطى عند الإرسال ويُعدّ.
+* **التنظيف الدوري** يحذف `report_runs` و`alert_events` الأقدم من 90 يوماً، مع `query_logs`.
+* **الحدود في المستودع:** 200 تقرير و200 تنبيه في النسخة، و50 مستلماً لكل واحد. تجاوزها `409 conflict`.
+
 ---
 
 ## 7. نموذج الأمان
@@ -832,12 +1101,49 @@ PRAGMA foreign_keys = ON;
     * **الهدف:** RSS أقل من 50 MB على Linux بعد 100 طلب متزامن ثم 60 ثانية هدوء (`just mem`). القياس على macOS يبيّن الاتجاه فقط، لأن مخصص الذاكرة هناك مختلف.
     * **الخيوط:** خيطا عمل (`worker_threads = 2`) و4 خيوط blocking. على glibc يفتح كل خيط arena خاصة به في المخصص، وتبقى محجوزة بعد الذروة؛ فعدد الخيوط جزء من ميزانية الذاكرة. ملفا النشر (systemd وDocker) يضبطان `MALLOC_ARENA_MAX=2`.
     * **المخصص:** مخصص النظام حتى يثبت القياس غير ذلك. آخر المرحلة 3 يُقارَن على Linux: glibc مع `MALLOC_ARENA_MAX=2`، و`mimalloc`، و`jemalloc` مع `background_thread` (بدونه ينتظر التنظيف نشاط تخصيص جديداً، فلا يحدث في الهدوء). يُعتمد الأقل RSS بعد الهدوء، ويُكتب سطر موافقته في القسم 3.
+13. **الرابط العام (الخطة 2.24):** أخطر سطح في المنتج، لأنه يفتح لوحة لمن لا حساب له. القواعد كلها هنا، والمسارات في القسم 8.
+    * **الرمز:** 32 بايتاً من `getrandom` بالـhex (64 حرفاً)، بدالة معرّف الجلسة نفسها. يُحفظ SHA-256 له وحده (`token_hash`). الرمز يظهر مرة واحدة في رد الإنشاء، ولا يعود في أي رد آخر ولا في القائمة. مسار برمز ليس 64 حرفاً من `[0-9a-f]` يرد 404 دون قراءة القاعدة.
+    * **رمز مجهول أو ملغى أو مشوّه:** الرد نفسه دائماً، `404 public_link_not_found`، فلا يكشف الرد هل كان الرابط موجوداً.
+    * **الإلغاء فوري:** كل طلب عام يقرأ الرابط من SQLite بالـhash، ولا نسخة منه في الذاكرة. حذف الصف يوقف الصفحة والتشغيل من الطلب التالي، ولو بقيت نتيجة البطاقة في الكاش. حذف اللوحة يحذف روابطها.
+    * **لا هوية في المسارات العامة:** لا تقرأ الكوكي ولا الجلسة، فمدير مسجّل يفتح الرابط يرى ما يراه الزائر. ولا تمر بفحص الصلاحيات: الرابط نفسه هو الإذن الذي أعطاه المدير، ومشروع البطاقة يُقرأ بمستخدم القراءة الخاص به كأي تشغيل.
+    * **SQL لا يظهر أبداً:** رد الصفحة العامة يُبنى من نوع خاص به (`PublicDashboard`)، لا من نوع اللوحة مع حذف حقول، فحقل جديد في اللوحة لا يتسرب إليه. لا `sql_query` ولا `rows_sql` ولا `values_query` ولا `project_id` ولا اسم مشروع أو مجلد ولا معرّف اللوحة ولا أسماء الفلاتر (اسمها اسم متغير SQL): الفلتر تسميته وقيمه فقط. ورد الخطأ رمز وحده كما في كل الخادم.
+    * **الفلاتر ثابتة:** التشغيل العام لا يقبل جسماً، ويشغّل البطاقة بفلاتر الرابط المحفوظة. لا قائمة قيم ولا صفوف ولا تصدير في المسارات العامة.
+    * **الحدود:**
+      * 120 طلباً عاماً في الدقيقة لكل رابط (الصفحة والتشغيل معاً)، ثم `429 rate_limited` مع `Retry-After`. العدّاد في الذاكرة بمفتاح معرّف الرابط، فحدّه حد الروابط نفسه (200).
+      * التشغيل العام الذي لا يجده في الكاش يأخذ خانة من `Semaphore` عام بخانة واحدة قبل خانة التزامن المشتركة، وينتظرها 10 ثوانٍ على الأكثر ثم `503 server_busy`. فزوار الروابط لا يأخذون أكثر من خانة واحدة من خانات `MAX_CONCURRENT_QUERIES` الأربع مهما كثروا.
+      * الكاش نفسه (60 ثانية، ضمن 8 MB): الفلاتر ثابتة، فالزائر الثاني في الدقيقة نفسها لا يصل إلى القاعدة.
+      * حدود المشروع كما هي: `max_rows` و`max_bytes` و`query_timeout_ms`.
+      * 20 رابطاً للوحة و200 للنسخة، ثم `409 public_link_limit`.
+    * **الترويسات:** كل رد من مسار عام، والصفحة `/p/:token` نفسها (`index.html`)، يحمل `Referrer-Policy: no-referrer` و`X-Robots-Tag: noindex, nofollow` و`Cache-Control: no-store`. فرابط خارجي في بطاقة نص لا يحمل الرمز إلى موقع آخر، ومحركات البحث لا تفهرس الصفحة.
+    * **الرمز لا يُسجَّل:** لا سطر سجل يحمل مسار `/p/` أو `/api/v1/public/`. سطر "cross-origin request rejected" في `origin.rs` يكتب `public` بدل المسار في هذه المسارات. السجل يعرف الرابط بمعرّفه (`link_id`) وحده.
+    * **سجل الاستعلامات:** تشغيل عام يُكتب بالمصدر `public` و`user_id = NULL` و`widget_id` البطاقة.
+    * **الإنشاء والإلغاء للمدير وحده**، والإنشاء يرفض لوحة بلا بطاقة استعلام (`422 invalid_input`). المستخدم الذي أنشأه لا يؤثر تعطيله في الرابط: الرابط للوحة لا لشخص، والقائمة في الإدارة تذكر منشئه.
+    * **اختبارات تثبت ما سبق** (في `crates/bi-server/tests/`، إلزامية قبل دمج مسار الرابط العام):
+      1. لوحة فيها بطاقة SQL ومصدر صفوف واستعلام قيم وبطاقة من مشروع آخر، كلها تحوي نصاً مميّزاً (`MIJHAR_SQL_MARKER`) واسم مشروع مميّزاً: رد الصفحة وردود التشغيل لا تحوي أياً منهما، ولا المفاتيح `sql_query` و`rows_sql` و`values_query` و`project_id` و`name`.
+      2. ردود الأخطاء العامة (خطأ قالب، ورفض الحارس، ومهلة، وعمود لا يُقرأ) رمز وحده بلا النص المميّز.
+      3. رمز مجهول، ورمز مشوّه، ورمز ملغى: الرد نفسه حرفاً بحرف، و404.
+      4. إلغاء الرابط ثم تشغيل بطاقة كانت نتيجتها في الكاش: 404.
+      5. جسم فيه فلاتر أخرى يُتجاهل، وتعمل الفلاتر المحفوظة (بطاقة تعيد قيمة الفلتر نفسها).
+      6. بطاقة من لوحة أخرى عبر رمز صحيح: `404 public_link_not_found`.
+      7. كوكي جلسة مدير مع طلب عام: الرد مطابق لرد بلا كوكي.
+      8. الطلب 121 في الدقيقة للرابط نفسه: 429، ورابط آخر يعمل.
+      9. الترويسات الثلاث في كل رد عام، والأخطاء منها، وفي `/p/:token`.
+      10. الرمز لا يظهر في `GET /admin/public-links`، وما في القاعدة hash لا يساوي الرمز.
+      11. سطر في `query_logs` بالمصدر `public` بلا مستخدم.
+
+14. **البريد (الخطة 2.25):**
+    * **الإعداد من البيئة:** `SMTP_URL` (`smtps://host:465` بـTLS، أو `smtp://host:587` بـSTARTTLS: إلزامي حين يُضبط `SMTP_USER` فلا تمر كلمة بلا تشفير، واختياري بلا مصادقة لخادم بريد داخلي؛ بلا اسم ولا كلمة داخل الرابط، وإلا يُرفض الإقلاع برسالة تذكر الاسم لا القيمة)، و`SMTP_USER` و`SMTP_PASSWORD` اختياريان، و`REPORTS_FROM` (إلزامي مع `SMTP_URL`)، و`REPORTS_UTC_OFFSET` (الافتراضي `+00:00`). كلمة SMTP لا تُطبع في `Debug` ولا في السجل ولا في رسالة خطأ، كما في كلمة قاعدة المشروع (الخطة 2.22).
+    * **الصلاحية وقت الإرسال، لا وقت الحفظ وحده:** كل مستلم يُفحص عند كل إرسال بقاعدة `run` في `rbac.rs` (المجلد، ومعه مشروع البطاقة إن اختلف). من فقدها، أو عُطّل، أو أوقف الوصول بنفسه، يُتخطى ويُعدّ.
+    * **رسالة لكل مستلم،** `To:` هو وحده، فلا يرى أحد القائمة. المحتوى واحد للجميع فيُرسم مرة.
+    * **لا شيء بعيد في الرسالة:** لا صور خارجية ولا تتبع. كل قيمة من القاعدة تمر بالـescape في HTML. الروابط إلى `PUBLIC_URL` وحده.
+    * **الإيقاف من البريد:** رابط "أوقف وصوله إليّ" وترويسة `List-Unsubscribe` إلى صفحة في مِجهَر تتطلب الدخول، فلا رمز في الرابط يُوقف بالنيابة عن أحد.
+    * **التشغيل:** كل بطاقة تمر بالقالب والحارس والمنفّذ وحدود مشروعها وخانة التزامن المشتركة، بمستخدم القراءة الخاص بالمشروع. التنبيه لا يقرأ الكاش (رقم قديم يُخطئ)، والتقرير ومعاينته يقرآنه.
 
 ---
 
 ## 8. عقود الـAPI
 
-كل المسارات تحت `/api/v1`، وتتطلب جلسة صالحة إلا مسارات الدخول.
+كل المسارات تحت `/api/v1`، وتتطلب جلسة صالحة إلا مسارات الدخول والمسارات العامة (`/public/*`، الخطة 2.24).
 
 | المجموعة | المسار | الصلاحية | الوظيفة |
 | :--- | :--- | :--- | :--- |
@@ -847,10 +1153,18 @@ PRAGMA foreign_keys = ON;
 | **Dashboards** | `GET /dashboards/:id` | المجلد | اللوحة وبطاقاتها |
 | **Execution** | `POST /widgets/:id/run` | المجلد | تنفيذ البطاقة مع الفلاتر |
 | **Export** | `POST /widgets/:id/export.csv` | المجلد | تصدير البطاقة مع الفلاتر |
+| **Drill** | `POST /widgets/:id/rows`, `POST /widgets/:id/rows.csv` | المجلد | الصفوف خلف قيمة منقورة، وملفها (الخطة 2.24) |
+| **Export** | `POST /widgets/:id/export.xlsx`, `POST /dashboards/:id/export.xlsx` | المجلد | Excel للبطاقة وللوحة (الخطة 2.24) |
+| **Public** | `GET /public/:token`, `POST /public/:token/widgets/:id/run` | عام، بلا جلسة | الصفحة العامة وتشغيل بطاقاتها (الخطة 2.24، القسم 7 البند 13) |
+| **Admin** | `GET /admin/public-links`, `POST /admin/dashboards/:id/public-links`, `DELETE /admin/public-links/:id` | `admin` | الروابط العامة (الخطة 2.24) |
+| **Admin** | `/admin/mail`, `/admin/schedules`, `/admin/alerts` | `admin` | البريد والتقارير المجدولة والتنبيهات (الخطة 2.25) |
+| **Mail** | `GET`/`POST /schedules/:id/leave`, `GET`/`POST /alerts/:id/leave` | المستلم نفسه | إيقاف وصول البريد إليه (الخطة 2.25) |
 | **Editor** | `POST /projects/:id/preview-sql` | `admin` | معاينة SQL قبل حفظه |
 | **Explorer** | `GET /projects/:id/schema` | المستعرض | الجداول والأعمدة والعلاقات (وللإكمال التلقائي) |
 | **Explorer** | `GET /projects/:id/tables/:table/rows` | المستعرض | `page`, `per_page`, `sort_by`, `sort_dir`, `search_col`, `search`, `filter_col`, `filter_val` |
 | **Explorer** | `GET /projects/:id/tables/:table/export.csv` | المستعرض | تصدير الجدول بالمعاملات نفسها |
+| **Explorer** | `GET /projects/:id/labels` | المستعرض | أسماء الجداول والأعمدة التي كتبها المدير (الخطة 2.23) |
+| **Admin** | `PUT /admin/projects/:id/labels/:table` | `admin` | أسماء جدول وأعمدته (الخطة 2.23) |
 | **Admin** | `/admin/projects`, `/admin/folders`, `/admin/dashboards`, `/admin/widgets`, `/admin/users`, `/admin/permissions` | `admin` | إدارة الكيانات، و`POST /admin/projects/:id/test` لاختبار الاتصال |
 
 حذف مشروع أو مجلد غير فارغ يرد `409` برمز `not_empty`.
@@ -888,6 +1202,7 @@ PRAGMA foreign_keys = ON;
 // chart_type: "kpi" | "line" | "bar" | "area" | "pie" | "table" | "hbar" | "combo" | "funnel" | "gauge" | "progress" | "text" | "heading"
 // tabs (الخطة 2.17): مرتبة بـposition ثم id، وفارغة للوحة بلا تبويبات. widgets[].tab_id: null للوحة بلا تبويبات.
 // widgets[].body: نص بطاقة text أو heading، وnull لغيرهما. يصل لكل من يفتح اللوحة.
+// widgets[].builder (الخطة 2.23): تعريف المنشئ أو null لبطاقة SQL. للمدير فقط؛ يغيب كلياً لغيره، ولا يُقرأ عموده لغيره.
 // filters[].values_query: null حين لا استعلام للقيم. sql داخله للمدير فقط؛ يغيب لغيره كما يغيب sql_query.
 ```
 
@@ -1025,6 +1340,19 @@ PRAGMA foreign_keys = ON;
 //          أرقام عشرية مكتوبة نصاً، وحدّان بالضبط، وmin < cuts[0] < cuts[1] < max.
 //   lines: ["rate"]، إلزامي في combo وممنوع في غيره: أعمدة من y تُرسم خطوطاً، غير فارغة وليست كل y.
 //   second_axis: true | false، في combo فقط. غيابه = تلقائي: محور ثانٍ حين يختلف أكبر القيم بأكثر من 10 مرات.
+//   click: "auto" | "off" (الخطة 2.24)، في كل نوع غير text وheading. الافتراضي "auto". "off" يطفئ الفلترة والصفوف معاً.
+
+// حقل الخطة 2.24 في POST وPUT، وكل مخالفة فيه 422 invalid_input:
+// rows_sql اختياري (غيابه أو null = بلا صفوف): نص غير فارغ، وممنوع في text وheading.
+//   لا يُشغَّل عند الحفظ، كما لا يُشغَّل sql_query؛ المعاينة عبر preview-sql.
+// الرد في POST وPUT، وGET /dashboards/:id للمدير، يحمل rows_sql (نص أو null). يغيب لغيره كما يغيب sql_query.
+// GET /dashboards/:id يضيف لكل بطاقة لكل من يفتحها: "rows": true | false، وهو true حين rows_sql ليس null وclick ليس "off".
+//   المتصفح يقرر ما يُنقر من rows ومن أعمدة النتيجة وأسماء filters[].name وvisual_config.click، فلا مسار آخر.
+//   صلاحية تشغيل الصفوف يفحصها مسار الصفوف نفسه.
+
+// حقل الخطة 2.23: builder اختياري (غيابه أو null = بطاقة SQL، وحفظه null يفصل البطاقة عن المنشئ).
+//   شكله وقواعده في فقرة "منشئ الأسئلة" أدناه. ممنوع في text وheading. مخالفة: 422 invalid_input.
+//   الخادم يحفظ sql_query كما وصل، ولا يولّد SQL من التعريف ولا يقارنهما.
 ```
 
 **قاعدة المشروع من الشاشة (الخطة 2.22):**
@@ -1055,6 +1383,118 @@ PRAGMA foreign_keys = ON;
   4. لا تظهر في `Debug` لـ`Project` و`ProjectSource` و`Config`، ولا يظهر المفتاح.
   * والكلمة نفسها تُشفَّر مرتين بنصين مختلفين (nonce عشوائي من `getrandom`).
 * **الواجهة:** نموذج المشروع يختار الطريقة: "من هذه الشاشة" افتراضياً، و"متغير بيئة" للمتقدم. حقل الكلمة `type="password"` و`autocomplete="new-password"`، ولا يُملأ أبداً بقيمة. عند التعديل وللمشروع كلمة: الحقل الفارغ يعني بقاءها (`password: null`). المنفذ الافتراضي 3306.
+
+**منشئ الأسئلة (الخطة 2.23):**
+```jsonc
+// BuilderDef: widgets[].builder، وعمود widgets.builder_json. struct في bi-store بـdeny_unknown_fields، ونوع TypeScript مطابق.
+{ "version": 1,
+  "table": "orders",
+  "joins": [ { "table": "customers", "kind": "left", "from": "orders", "column": "customer_id", "ref_column": "id" } ],
+  "computed": [ { "name": "net", "expr": "`orders`.`total` - `orders`.`discount`", "type": "number" } ],
+  "conditions": [
+    { "column": { "table": "orders", "name": "status" }, "op": "is", "values": ["completed"] },
+    { "column": { "table": "orders", "name": "created_at" }, "op": "last", "unit": "month", "count": 12, "current": true },
+    { "column": { "table": "customers", "name": "city" }, "op": "filter", "filter": "city" }
+  ],
+  "measures": [ { "fn": "sum", "column": { "computed": "net" }, "as": "revenue" },
+                { "fn": "count", "as": "orders_count" } ],
+  "breakdowns": [ { "column": { "table": "orders", "name": "created_at" }, "bucket": "month", "as": "month" } ],
+  "columns": [],
+  "sort": [ { "by": { "result": "month" }, "dir": "asc" } ],
+  "limit": null }
+```
+* **الحقول:**
+  * `version`: 1. المولّد يقرأه، فتغيير لاحق في قواعد التوليد لا يغيّر بطاقة محفوظة بصمت.
+  * `table` و`joins[].table`: أسماء من الفهرس. الجدول مرة واحدة في السؤال. `kind`: `left` أو `inner`. `from` الجدول الأساسي أو ربط قبله، و`column` منه و`ref_column` من `table`.
+  * **مرجع العمود:** `{ "table", "name" }` لجدول في السؤال، أو `{ "computed": "<name>" }`.
+  * `computed[]`: `name` فريد، و`expr` تعبير صف واحد، و`type`: `number` أو `text` أو `date`.
+  * `measures[].fn`: `count` (بلا `column`) و`distinct` و`sum` و`avg` و`min` و`max` (بـ`column`).
+  * `breakdowns[].bucket`: `null` لعمود بلا تقسيم زمني، أو `day` أو `week` أو `month` أو `quarter` أو `year`.
+  * `as`: اسم عمود في النتيجة، فريد بين التلخيص والتقسيم.
+  * `columns`: أعمدة الصفوف حين لا تلخيص ولا تقسيم، و`[]` = كل أعمدة الجدول الأساسي. مع تلخيص أو تقسيم يجب أن تكون `[]`.
+  * `sort[].by`: `{ "result": "<as>" }`، أو مرجع عمود حين لا تلخيص. `dir`: `asc` أو `desc`.
+  * `limit`: `null` أو عدد من 1 إلى 1000000.
+* **الشروط** (`op` وحقوله، وحقل لا يخص العملية يُرفض). القيم نصوص دائماً، كقيم الفلاتر:
+  * نص: `is` و`is_not` (`values` من 1 إلى 100)، و`contains` و`starts_with` (`values` قيمة واحدة)، و`empty` و`not_empty` (بلا قيم: `NULL` أو نص فارغ).
+  * رقم: `eq` و`ne` (من 1 إلى 100)، و`gt` و`gte` و`lt` و`lte` (واحدة)، و`between` (اثنتان). القيمة `-?[0-9]+(\.[0-9]+)?`.
+  * تاريخ: `on` و`before` و`after` (واحدة)، و`between` (اثنتان، واليومان داخلان)، و`last` (`unit`: `day` أو `month` أو `quarter` أو `year`، و`count` من 1 إلى 1000، و`current`). القيمة `YYYY-MM-DD` صحيحة.
+  * لأي نوع: `null` و`not_null` (بلا قيم).
+  * من فلتر اللوحة: `filter` (`filter` اسم فلتر نص أو رقم)، و`filter_range` (`from` و`to` اسما فلتري تاريخ، أحدهما على الأقل)، و`filter_month` (`filter` اسم فلتر تاريخ يختار شهراً).
+* **الحدود** (مخالفة أي منها `422 invalid_input`): الربط 10، والمحسوبة 20، والشروط 30، والتلخيص 20، والتقسيم 5، والأعمدة 200، والترتيب 10. القيمة من 1 إلى 500 حرف، و`expr` من 1 إلى 2000، وكل اسم (جدول أو عمود أو `as` أو محسوب أو فلتر) من 1 إلى 64 حرفاً. التعريف كله 64 KB.
+* **ما يُرفض في النص:** `` ` `` في أي اسم. `{{` و`}}` و`[[` و`]]` في أي اسم أو قيمة أو تعبير. `\` في أي قيمة. `%` و`_` في قيمة `contains` و`starts_with`. `;` و`--` و`/*` وكلمة `SELECT` في `expr`. هكذا يكتب المولّد كل تعريف محفوظ بلا تهريب يختلف بين أوضاع MySQL.
+* **ما يفحصه الخادم:** الشكل والقيم والحدود أعلاه، وأن كل مرجع داخل التعريف موجود فيه (جدول في السؤال، ومحسوب معرَّف، و`result` من `as`، و`from` قبل ربطه). لا يفحص الفهرس ولا فلاتر اللوحة، لأنهما يتغيران بعد الحفظ: المحرر يعلّم ما غاب (القسم 0، الإصدار 2.23، وحالة "حُذف" في `docs/design/builder.md`).
+
+**قواعد SQL المولَّد.** المولّد في المتصفح (`frontend/src/features/builder/`)، وحالاته في `frontend/src/features/builder/cases.json` (تعريف وSQL المتوقع حرفياً). اختبارات الواجهة تولّد كل حالة، واختبارات أداة النقل تقرأ الملف نفسه. هو المرجع حين يختلف الطرفان.
+```sql
+SELECT CAST(DATE_FORMAT(`orders`.`created_at`, '%Y-%m-01') AS DATE) AS `month`,
+       SUM(`orders`.`total` - `orders`.`discount`) AS `revenue`,
+       COUNT(*) AS `orders_count`
+FROM `orders`
+LEFT JOIN `customers` ON `customers`.`id` = `orders`.`customer_id`
+WHERE `orders`.`status` = 'completed'
+  AND `orders`.`created_at` >= CAST(DATE_FORMAT(CURDATE(), '%Y-%m-01') AS DATE) - INTERVAL 11 MONTH
+  AND `orders`.`created_at` < CAST(DATE_FORMAT(CURDATE(), '%Y-%m-01') AS DATE) + INTERVAL 1 MONTH
+  [[AND `customers`.`city` IN ({{city}})]]
+GROUP BY CAST(DATE_FORMAT(`orders`.`created_at`, '%Y-%m-01') AS DATE)
+ORDER BY `month` ASC
+```
+* **الترتيب:** جملة في كل سطر بترتيب ثابت، فيربط المحرر كل اختيار بسطوره. التقسيم قبل التلخيص في `SELECT`. لا `;` في الآخر.
+* **الأسماء:** كل اسم بين `` ` ``، والعمود مع جدوله. العمود المحسوب يُكتب تعبيره: داخل الدالة في التلخيص، وبين قوسين في الشرط والتقسيم.
+* **القيم:** النص بين `'` مع مضاعفة `'`. الرقم كما كُتب بعد فحصه. التاريخ `'YYYY-MM-DD'`.
+* **الشروط:** الثابتة أولاً بترتيبها (`WHERE` ثم `AND`)، ثم المربوطة بالفلاتر كل واحدة في `[[AND …]]`. بلا شرط ثابت ومع فلاتر يبدأ `WHERE 1 = 1`، وبلا شروط أبداً لا `WHERE`. القوائم بعنصر في كل سطر، وحد الشرط كل واحد في سطر `AND`، كما في `cases.json`.
+
+  | `op` | SQL |
+  | --- | --- |
+  | `is` و`eq` | `c = v`، وأكثر من قيمة `c IN (v1, v2)` |
+  | `is_not` و`ne` | `(c <> v OR c IS NULL)`، و`(c NOT IN (…) OR c IS NULL)`، كما في Metabase |
+  | `contains` و`starts_with` | `c LIKE '%v%'` و`c LIKE 'v%'` |
+  | `empty` و`not_empty` | `(c IS NULL OR c = '')` و`(c IS NOT NULL AND c <> '')` |
+  | `null` و`not_null` | `c IS NULL` و`c IS NOT NULL` |
+  | `gt` `gte` `lt` `lte` / `between` (رقم) | `>` `>=` `<` `<=` / `c BETWEEN v1 AND v2` |
+  | `on` / `before` / `after` | `c >= 'd' AND c < 'd' + INTERVAL 1 DAY` / `c < 'd'` / `c >= 'd' + INTERVAL 1 DAY` |
+  | `between` (تاريخ) | `c >= 'd1' AND c < 'd2' + INTERVAL 1 DAY` |
+  | `last`، `current: true` | `c >= S - INTERVAL (count - 1) UNIT AND c < S + INTERVAL 1 UNIT` (والفرق يُكتب رقماً، وصفر يحذف الطرح) |
+  | `last`، `current: false` | `c >= S - INTERVAL count UNIT AND c < S` |
+  | `filter` | `[[AND c IN ({{f}})]]` |
+  | `filter_range` | `[[AND c >= {{from}}]]` و`[[AND c < {{to}} + INTERVAL 1 DAY]]`، كل واحد إن وُجد |
+  | `filter_month` | `[[AND c >= DATE_FORMAT({{f}}, '%Y-%m-01') AND c < DATE_FORMAT({{f}}, '%Y-%m-01') + INTERVAL 1 MONTH]]` |
+
+  `S` بداية الفترة الحالية: `CURDATE()`، و`CAST(DATE_FORMAT(CURDATE(), '%Y-%m-01') AS DATE)`، و`MAKEDATE(YEAR(CURDATE()), 1) + INTERVAL (QUARTER(CURDATE()) - 1) QUARTER`، و`MAKEDATE(YEAR(CURDATE()), 1)`.
+* **التقسيم الزمني** (أول يوم في الفترة، كما يكتبه المترجم): `DATE(c)`، والأسبوع من الأحد `DATE(c) - INTERVAL (DAYOFWEEK(c) - 1) DAY`، و`CAST(DATE_FORMAT(c, '%Y-%m-01') AS DATE)`، و`MAKEDATE(YEAR(c), 1) + INTERVAL (QUARTER(c) - 1) QUARTER`، و`MAKEDATE(YEAR(c), 1)`.
+* **التلخيص:** `COUNT(*)` و`COUNT(DISTINCT c)` و`SUM` و`AVG` و`MIN` و`MAX`. `GROUP BY` يكرر تعابير التقسيم لا أسماءها، لأن MySQL يبحث في `GROUP BY` عن أعمدة الجداول قبل أسماء النتيجة. `ORDER BY` بأسماء النتيجة.
+* **الحد:** لا `LIMIT` إلا إن اختاره الشخص، وحد المشروع يسري كأي استعلام. النص بعدها يمر بالقالب والحارس والحدود كالمكتوب باليد، ولا يتغير شيء في مسار التشغيل.
+
+**المحرر والمنشئ:**
+* **أين:** وضع في محرر البطاقة (`docs/design/builder.md`). البطاقة الجديدة على مشروع `mysql` تبدأ في المنشئ. بطاقة لها `builder` تُفتح فيه، فيعيد المحرر توليد SQL من التعريف والفهرس، ويعرض النص الجديد، ويحفظه مع الحفظ التالي.
+* **الفهرس والأسماء:** `GET /projects/:id/schema` و`GET /projects/:id/labels` مرة لكل فتح للمحرر، بالتوازي، بكاش React Query لخمس دقائق.
+* **من المستعرض:** زر "سؤال من هذا الجدول" للمدير، على مشاريع `mysql`، يفتح `/editor/new?project=<id>&table=<name>` (مسار واجهة): بطاقة جديدة في المنشئ، والجدول مختار، واللوحة تُختار قبل الحفظ، والحفظ بـ`POST /admin/widgets` الموجود.
+* **الفصل:** تحرير النص يفصل البطاقة، والحفظ يرسل `builder: null`. قبل الحفظ يرجع "رجوع إلى المنشئ" إلى التعريف.
+
+**المعاينة في المنشئ** (الحدود، لأن كل معاينة استعلام على قاعدة المشروع عبر `preview-sql`، ولا يمر بالكاش):
+* **متى:** بعد كل تغيير مؤكَّد (`تم`، أو اختيار جدول أو عمود)، بعد 400 ms بلا تغيير آخر، فتصير الاختيارات المتتالية طلباً واحداً. لا تشغيل مع الكتابة.
+* **طلب واحد في كل لحظة:** إلغاء الطلب في المتصفح لا يوقف الاستعلام في MySQL، فلا يُرسل طلب وآخر قائم. تغيير أثناء التشغيل ينتظر انتهاءه، ثم يُرسل الأحدث وحده.
+* **لا تكرار:** نص SQL يطابق آخر معاينة ناجحة لا يُرسل. تغيير نوع الرسم أو الحجم لا يغيّر النص.
+* **الجداول الكبيرة:** حين يتجاوز مجموع `approx_rows` لجداول السؤال 1000000، أو كان فيها view (تقديره `null`)، تتوقف المعاينة التلقائية: "تشغيل" زر أساسي، وتحته جملة تقول السبب.
+* **الصفوف بلا تلخيص:** نص المعاينة وحده يضيف `LIMIT 100` حين لا حد أو الحد أكبر، والبطاقة تقول "أول 100 صف". SQL المحفوظ لا يتغير.
+* **اقتراح القيم:** في محرر شرط نصي (`is` و`is_not`) زر "القيم الموجودة" يرسل عبر `preview-sql`: `SELECT DISTINCT c FROM t WHERE c IS NOT NULL ORDER BY 1 LIMIT 200`. عند الطلب فقط، وتُحفظ القوائم في المحرر لـ20 عموداً على الأكثر (الأقدم يخرج).
+
+**أسماء الجداول والأعمدة (الخطة 2.23):**
+```jsonc
+// GET /projects/:id/labels. الصلاحية والأخطاء كما في /schema، ولا يصل قاعدة المشروع ولا يُسجَّل في query_logs.
+// الجداول بالاسم، والأعمدة بالاسم. label الجدول null حين لأعمدته أسماء وليس له اسم.
+{ "tables": [ { "name": "orders", "label": "الطلبات",
+                "columns": [ { "name": "created_at", "label": "تاريخ الإنشاء" } ] } ] }
+
+// PUT /admin/projects/:id/labels/:table يستبدل أسماء الجدول وأعمدته كلها في معاملة واحدة، ويرد 200 بعنصر واحد من tables أعلاه.
+// :table بترميز URL. label: null مع columns: [] يحذف أسماء الجدول.
+{ "label": "الطلبات", "columns": [ { "name": "created_at", "label": "تاريخ الإنشاء" } ] }
+// label بعد قص المسافات من 1 إلى 60 حرفاً بلا سطر جديد. الأسماء من 1 إلى 64 حرفاً، والعمود غير مكرر، و1000 عمود على الأكثر.
+// مشروع يتجاوز 21000 اسم بعد الحفظ: 422 invalid_input، ولا يُحفظ شيء. مشروع غير موجود: 404 not_found.
+// الأسماء لا تُفحص على الفهرس: الواجهة تتجاهل اسماً لجدول أو عمود غير موجود في /schema.
+```
+* **العرض:** الاسم إن وُجد، والاسم الأصلي بجانبه بخط mono، في قوائم المنشئ واختياراته، وقائمة جداول المستعرض ورؤوس أعمدته. SQL والنتائج تبقى بالأسماء الأصلية و`as`. دالة واحدة في الواجهة تختار ما يُعرض.
+* **التحرير:** للمدير، من صفحة الجدول في المستعرض: الجدول وأعمدته وحقل لكل واحد، وحفظ واحد بـ`PUT`.
+* **لا لغة للاسم:** يكتبه المدير بلغة فريقه، ويظهر كما هو في كل لغات الواجهة (القسم 0، الإصدار 2.23).
 
 **التنفيذ والتصدير والمعاينة واختبار الاتصال:**
 
@@ -1143,6 +1583,150 @@ PRAGMA foreign_keys = ON;
 //   422: explorer_unknown_column و explorer_invalid_page (page 0، أو per_page 0 أو فوق 200) و catalog_too_large.
 //   وباقي أخطاء التنفيذ (503 و504) كما في الجدول أعلاه.
 ```
+
+**صفوف النقر (الخطة 2.24):**
+
+```jsonc
+// POST /widgets/:id/rows و POST /widgets/:id/rows.csv. الصلاحية وفحص Origin كما في run.
+{ "filters": { "city": ["الرياض"] }, "by": { "column": "city", "value": "الرياض" } }
+// filters بقواعد run نفسها. by إلزامي:
+//   column: من 1 إلى 64 حرفاً، بلا محرف تحكم. يقتبسه bi-engine بدالة اقتباس المعرّف التي يستعملها المستعرض
+//   (MySQL `…` وPostgreSQL "…"، وعلامة الاقتباس داخل الاسم تُضاعَف)، فلا دالة اقتباس ثانية.
+//   value: نص من 0 إلى 1000 حرف، يُربط (bind) ولا يُلصق في النص. null مرفوض: العلامة الفارغة لا تُنقر.
+// بطاقة text أو heading: 422 invalid_input. بطاقة بلا rows_sql: 404 not_found.
+// الاستعلام: rows_sql يمر بالقالب بفلاتر الطلب، وتُحذف المسافات و; من آخره، ثم يلفّه bi-engine بلهجة المحرك:
+//   SELECT * FROM (\n<rows_sql>\n) AS mijhar_rows WHERE mijhar_rows.<column> = <علامة المتغير التالية>
+//   السطر الجديد قبل القوس يُنهي تعليق "--" في آخر النص. ثم الحارس والمنفّذ وخانة التزامن كأي تشغيل.
+// عمود ليس في مصدر الصفوف: خطأ القاعدة كما هو (422 query_failed)، وسطر المحرر يقول للمدير أي عمود يلزم.
+// ترتيب الصفوف ترتيب مصدرها ما أمكن: MySQL قد يتجاهل ORDER BY داخل الاستعلام الملفوف، فالصفحة لا تعد بترتيب.
+
+// رد rows (200) بشكل رد run. الحد 1000 صف أو 256 KB أو max_rows، أيها أقل، وtruncated: true عند القطع.
+//   بلا كاش: القيم كثيرة ونادراً ما تتكرر، والصفحة تعرض وقت قراءتها. سجل الاستعلامات: source = drill وwidget_id البطاقة.
+// رد rows.csv (200) كرد export.csv حرفاً (max_rows وmax_bytes والـBOM وحماية المعادلات وX-Row-Count وX-Truncated)،
+//   واسم الملف widget-<id>-rows.csv. سجل الاستعلامات: source = export.
+// صفحة الصفوف في الواجهة: /dashboards/:id/rows?card=<id>&col=<column>&value=<value> مع فلاتر اللوحة كما في رابطها.
+```
+
+**التصدير إلى Excel وPDF (الخطة 2.24):**
+
+```jsonc
+// POST /widgets/:id/export.xlsx. الجسم والصلاحية وفحص Origin والحدود وX-Row-Count وX-Truncated كما في export.csv.
+// Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+// Content-Disposition: attachment; filename="widget-<id>.xlsx". ورقة واحدة بصفوف البطاقة. سجل الاستعلامات: source = export.
+
+// POST /dashboards/:id/export.xlsx. الصلاحية: المجلد. يمر بفحص Origin.
+{ "filters": { "city": ["الرياض"] }, "tab_id": null }
+// filters بقواعد run. tab_id: null = كل التبويبات، أو تبويب من اللوحة نفسها، وإلا 422 invalid_input.
+// لا بطاقة استعلام في النطاق: 422 invalid_input.
+// الورقة الأولى "عن الملف": عنوان اللوحة، ووقت التصدير، ومن صدّر، والفلاتر، ثم جدول (الورقة، التبويب، الصفوف، ملاحظة)،
+//   وسطر بعدد بطاقات النص والعنوان التي لا تُصدَّر. بعدها ورقة لكل بطاقة استعلام بترتيب التبويب ثم position.
+// البطاقات تعمل واحدة بعد أخرى، كل واحدة بحدود مشروعها ومهلته، عبر القالب والحارس والمنفّذ وخانة التزامن، بلا كاش.
+// بطاقة فشلت، أو بلا صلاحية على مشروعها: تُترك وتُذكر في "عن الملف" وفي الترويسة، والملف يصل.
+// كل البطاقات فشلت: 422 export_all_failed. مصنّف لوحة واحد في كل لحظة على الخادم (Semaphore بخانة): غيره 429 export_busy.
+// سقف المصنّف 120 ثانية: 504 export_timeout. وسقف نص خلاياه 64 MB: البطاقات بعده تُترك بالسبب export_too_large.
+// Content-Disposition: attachment; filename*=UTF-8''<عنوان اللوحة بترميز النسبة المئوية>.xlsx
+// X-Export-Report: JSON بترميز النسبة المئوية، حتى 4 KB، والعناوين مقصوصة عند 60 حرفاً:
+{ "sheets": 12, "failed": [ { "id": 5, "title": "…", "code": "query_timeout" } ], "truncated": [ { "id": 7, "title": "…", "rows": 5000 } ] }
+// سجل الاستعلامات: سطر لكل بطاقة بالمصدر export.
+```
+* **الخلايا:** القيم خام كما في CSV، بلا فواصل آلاف ولا رمز ريال. الرقم خلية رقمية، إلا `DECIMAL` أو عدداً صحيحاً بأكثر من 15 خانة معنوية فيُكتب نصاً حتى لا تضيع خانة. `DATE` و`DATETIME` و`TIMESTAMP` خلايا تاريخ بصيغة `yyyy-mm-dd` أو `yyyy-mm-dd hh:mm:ss`. `NULL` خلية فارغة. النص خلية نصية، فلا تعمل فيه معادلة ولا تلزمه حماية CSV. `max_bytes` يُحسب على نص الخلايا كما يُحسب على CSV.
+* **الورقة:** من اليمين لليسار، والصف الأول أسماء الأعمدة بخط عريض ومثبَّت. عرض العمود من رأسه وأول 50 صفاً، حتى 40 حرفاً. اسمها عنوان البطاقة حتى 31 حرفاً، و`[ ] : * ? / \` تصير `-`، والمكرر يأخذ " (2)".
+* **الذاكرة:** كل صف يُقرأ بـ`fetch` ويُكتب في ملف الورقة المؤقت (`constant_memory`)، والكتابة مخزّنة فتجري في خيط العمل. ضغط المصنّف وحده في `spawn_blocking` إلى ملف مؤقت، ثم يُرسل الرد منه قطعاً من 64 KB. الملفات المؤقتة تُحذف حين ينتهي الرد أو يفشل أو يُقطع. يمر بـ`just mem` ومعه تصدير لوحة.
+* **PDF بلا مسار في الخادم:** المتصفح يشغّل البطاقات بـ`run` (ومنها بطاقات التبويبات التي لم تُفتح)، ويرسم رسوم Chart.js صوراً، ويبني الصفحات بـ`takumi-pdf`. القواعد في `docs/design/share.md` قسم "The PDF page"، وأرقام الصفحات منها. إلغاء التصدير يوقف التشغيلات الجارية.
+
+**الروابط العامة (الخطة 2.24):** القواعد في القسم 7 البند 13.
+
+```jsonc
+// PublicLink. GET /admin/public-links يعيد [PublicLink] الأحدث أولاً، ومع ?dashboard_id=3 روابط لوحة واحدة.
+{ "id": 4, "dashboard_id": 3, "dashboard_title": "…", "folder_name": "…", "project_name": "…",
+  "filters": { "city": ["الرياض"] }, "created_by_name": "…", "created_at": "2026-12-09 10:00:00",
+  "last_opened_at": null }
+// POST /admin/dashboards/:id/public-links يرد 201 مع PublicLink ومعه "token" (64 حرفاً بالـhex)، في هذا الرد وحده.
+{ "filters": { "city": ["الرياض"] } }
+// filters بقواعد run (أسماء من فلاتر اللوحة، والقيم في allowed_values حين لا تكون فارغة)، وغيرها 422 invalid_input.
+// لوحة بلا بطاقة استعلام: 422 invalid_input. لوحة غير موجودة: 404 not_found. 20 للوحة أو 200 للنسخة: 409 public_link_limit.
+// DELETE /admin/public-links/:id يرد 204. غير موجود: 404 not_found.
+// الواجهة تبني الرابط من عنوانها: <origin>/p/<token>.
+
+// المسارات العامة: بلا جلسة. :token أي نص ليس 64 حرفاً من [0-9a-f]: 404 public_link_not_found بلا قراءة القاعدة.
+// GET /public/:token (200). نوع خاص بالصفحة العامة، لا نوع اللوحة:
+{ "title": "…", "description": "…", "layout": "seamed",
+  "filters": [ { "label": "المدينة", "values": ["الرياض"] } ],
+  "tabs": [ { "id": 1, "name": "…", "position": 0 } ],
+  "widgets": [ { "id": 1, "tab_id": 1, "title": "…", "chart_type": "bar", "body": null,
+                 "visual_config": { "x": "city", "y": ["orders"] }, "position": 0, "width": 2, "height": 2 } ] }
+// filters: فلاتر اللوحة التي لها قيمة في الرابط، بتسميتها وقيمها المحفوظة. widgets: بطاقات اللوحة الآن، فبطاقة أضيفت بعد
+//   الرابط تظهر فيه. لا rows ولا نقر في الصفحة العامة. يكتب last_opened_at إن مضت 10 دقائق على آخر كتابة.
+// POST /public/:token/widgets/:id/run بلا جسم (جسم موجود يُتجاهل)، ويمر بفحص Origin كأي POST. الرد بشكل رد run.
+// بطاقة ليست في لوحة الرابط: 404 public_link_not_found. text أو heading: 422 invalid_input.
+// مشروع البطاقة معطّل: 503 unavailable. باقي أخطاء التنفيذ برموزها كما في run.
+// الحدود: 429 rate_limited مع Retry-After، و503 server_busy.
+// صفحة الواجهة: /p/:token، بلا الشريط العلوي ولا الشجرة، وسمتها سمة نظام الزائر.
+```
+
+**رموز أخطاء الخطة 2.24:** `404 public_link_not_found`، و`409 public_link_limit`، و`429 rate_limited`، و`429 export_busy`، و`504 export_timeout`، و`422 export_all_failed`، و`export_too_large` (سبب في تقرير المصنّف، لا رد). لكل رمز سطر `errors.<code>` في `ar.json` و`en.json`، يضيفه المسار الذي يضيف الرمز.
+
+**البريد والتنبيهات والتقارير المجدولة (الخطة 2.25):** القواعد في القسم 7 البند 14. كل المسارات للمدير وحده بقواعد `/admin/*` (لا `PATCH`، و`422 invalid_input` للدخل الخاطئ)، إلا مسارَي الإيقاف.
+
+```jsonc
+// GET /admin/mail
+{ "configured": true, "from": "reports@example.com", "utc_offset": "+03:00" }   // بلا SMTP_URL: { "configured": false }
+// بلا SMTP_URL: الإنشاء والتعديل والإرسال والفحص والتجربة ترد 409 mail_not_configured. القراءة والحذف والمعاينة تعمل.
+
+// قيم فلتر التاريخ في filters (للتقرير والتنبيه وحدهما): نص التاريخ "2026-12-01"، أو نسبي:
+//   "@day:N" = اليوم ناقص N يوماً (N من 0 إلى 366)، و"@month:N" = أول يوم في الشهر قبل N شهراً (N من 0 إلى 24).
+//   "اليوم" بتوقيت REPORTS_UTC_OFFSET وقت التشغيل. تُحسب قبل القالب إلى "YYYY-MM-DD"، والقالب لا يعرفها.
+//   نسبي في فلتر ليس date: 422 invalid_input. باقي القيم بقواعد run.
+
+// ReportSchedule. GET /admin/schedules يعيد [ReportSchedule] بالاسم، و GET /admin/schedules/:id يضيف "runs": آخر 20 تشغيلاً.
+{ "id": 1, "dashboard_id": 11, "name": "مبيعات الأسبوع",
+  "cadence": "weekly", "weekdays": [0], "month_day": null, "hour": 8,
+  "filters": { "from": ["@day:7"], "to": ["@day:1"] }, "hidden_widgets": [],
+  "recipients": [ { "user_id": 1, "name": "…", "email": "…", "left": false } ],
+  "paused": false, "next_run_at": "2026-12-13 05:00:00",
+  "last_run": { "id": 9, "status": "sent", "trigger": "schedule", "started_at": "2026-12-06 05:00:00",
+                "sent_count": 6, "recipient_count": 6, "error_code": null } }
+// POST /admin/schedules (201) و PUT /admin/schedules/:id (200). الجسم ReportSchedule بلا id وnext_run_at وlast_run،
+//   وrecipients قائمة معرّفات: [1, 2]. weekdays أرقام من 0 (الأحد) إلى 6.
+// القواعد: الاسم غير فارغ. weekdays تطابق cadence، وmonth_day في monthly وحده. مستلم واحد إلى 50.
+//   كل مستلم فعّال ويحق له تشغيل بطاقات اللوحة، وإلا 422 recipient_forbidden. بطاقة استعلام واحدة على الأقل تبقى بعد hidden_widgets.
+//   PUT يحفظ left لمن بقي في القائمة: المدير لا يعيد من أوقف الوصول بنفسه.
+// DELETE /admin/schedules/:id (204) يحذف تشغيلاته.
+// POST /admin/schedules/:id/send بلا جسم: 202 مع { "run_id": 10 }. يعمل في الخلفية بخانة البريد، ولا يغيّر next_run_at.
+// POST /admin/schedules/preview، الجسم تقرير غير محفوظ: 200 { "subject", "preheader", "html" } بالكود الذي يرسل نفسه.
+// POST /admin/schedules/test، الجسم تقرير غير محفوظ: يرسل إلى الطالب وحده الآن. 204، أو خطأ البريد.
+// GET /admin/schedules/:id/runs/:run_id/html: رسالة ذلك التشغيل بتواريخه المحفوظة وبيانات اليوم ("كيف وصل").
+
+// Alert. GET /admin/alerts يعيد [Alert] بالاسم، ومع ?widget_id=41 تنبيهات بطاقة. GET /admin/alerts/:id يضيف "events": آخر 20.
+{ "id": 1, "widget_id": 41, "name": "الطلبات الملغاة اليوم فوق 50",
+  "value": {}, "op": "gt", "limit": "50", "filters": { "day": ["@day:0"] },
+  "frequency": "hourly", "hour": null, "repeat": "once",
+  "recipients": [ { "user_id": 1, "name": "…", "email": "…", "left": false } ], "paused": false,
+  "state": "met", "state_since": "2026-12-06 16:00:00", "last_value": "57",
+  "last_checked_at": "2026-12-06 17:00:00", "last_error_code": null, "next_check_at": "2026-12-06 18:00:00" }
+// POST /admin/alerts (201) و PUT /admin/alerts/:id (200)، الجسم Alert بلا id وحقول الحالة، وrecipients معرّفات.
+// القواعد: الاسم غير فارغ. limit رقم عشري نصاً في gt وlt، وغائب في rows. rows لبطاقة table وحدها.
+//   value: {} لـkpi وprogress وgauge، وإلا { "column": اسم غير فارغ، "pick": "last" | "sum" | "max" | "min" }.
+//   hour في daily وحده. المستلمون كما في التقرير، والصلاحية على البطاقة. بطاقة text أو heading: 422 invalid_input.
+// DELETE /admin/alerts/:id (204).
+// POST /admin/alerts/:id/check بلا جسم: يفحص الآن بلا إعادة محاولة، ويرسل إن تغيّرت الحالة إلى met. 200 مع Alert.
+// POST /admin/alerts/preview: 200 { "subject", "preheader", "html", "value" }. POST /admin/alerts/test: 204 أو خطأ البريد.
+// GET /dashboards/:id للمدير وحده يضيف لكل بطاقة استعلام: "alerts": { "count": 2, "met": 1, "failed": 0 }،
+//   باستعلام SQLite واحد للوحة كلها.
+
+// الإيقاف من البريد، لمستلم مسجّل الدخول: GET /schedules/:id/leave و GET /alerts/:id/leave تعيد { "name" } لصفحة التأكيد،
+//   و POST بالمسار نفسه يضع left_at (204). من ليس مستلماً: 404 not_found.
+```
+* **المؤقت:** مهمة واحدة على runtime نفسه (`schedule::spawn` بجانب مهمة التنظيف)، كل 60 ثانية بـ`MissedTickBehavior::Delay`. في كل دورة: حتى 10 تقارير مستحقة (`next_run_at` أو `retry_at` مضى، وغير موقوف) الأقدم أولاً، ثم حتى 10 تنبيهات كذلك. يكتب الموعد التالي قبل الإرسال، فالانهيار لا يرسل مرتين.
+* **خانة البريد:** `Semaphore` بخانة واحدة لكل عمل بريد (المؤقت، والإرسال اليدوي، والتجربة)، فعمل واحد في كل لحظة. البطاقات داخله تأخذ خانة التزامن المشتركة واحدة بعد أخرى.
+* **التأخر:** تقرير تأخر حتى 6 ساعات (الخادم كان متوقفاً) يُرسل فوراً، وما قبلها يُسجَّل `missed` وينتقل إلى موعده التالي. تنبيه فاتته فحوص يُفحص مرة واحدة.
+* **إعادة المحاولة:** فشل الاتصال بالبريد أو بالقاعدة أو المهلة يضع `retry_at` بعد 10 دقائق، مرتين على الأكثر، وكل محاولة تشغيل جديد (`trigger = retry`). فشل المصادقة والإعداد وعمود مفقود لا يُعاد.
+* **حالة التنبيه:** `new` أو `ok` والشرط صحيح: `met` وبريد وحدث `fired`. `met` والشرط صحيح: لا شيء، أو بريد وحدث `reminded` إن كان `repeat = daily` ومضت 24 ساعة على آخر بريد. `met` والشرط خاطئ: `ok` وحدث `recovered` بلا بريد. فشل الفحص: `failed` وحدث `failed` مرة لكل سلسلة فشل، بلا بريد. `failed` ثم نجاح: الحالة الجديدة وحدث `resumed`.
+* **الرقم صفاً صفاً:** الفحص يقرأ الصفوف بـ`fetch` ولا يحفظ إلا ما يلزم: أول صف (kpi وprogress وgauge)، أو آخر قيمة، أو مجموع جارٍ بـ`DECIMAL`، أو أكبر أو أصغر قيمة، أو عدّاد يقف عند 1 (`rows`). يقارن بـ`DECIMAL` لا بـ`f64`. قيمة `NULL`: فشل `alert_value_empty`. عمود غير موجود: `alert_column_missing`.
+* **رسم التقرير صفاً صفاً:** بطاقة الرقم وprogress وgauge: أول صف. bar وhbar وpie وfunnel: أعلى 5 ومجموع جارٍ لـ"أخرى". line وarea وcombo: آخر 7 صفوف في حلقة. table: أول 5 صفوف و4 أعمدة ثم عدّاد حتى `max_rows`. heading: عنوان قسم. text: لا يُرسل. الرسالة في مخزن واحد بحد 256 KB، ومعها نص عادي (`multipart/alternative`). بطاقة فشلت تُذكر بسببها، وكل البطاقات فشلت: `failed` بالرمز `report_all_cards_failed`.
+* **رموز الخطة 2.25:** `409 mail_not_configured`، و`503 smtp_unavailable`، و`502 smtp_auth_failed`، و`422 recipient_forbidden`، و`smtp_recipient_rejected` و`report_all_cards_failed` و`alert_column_missing` و`alert_value_empty` (أسباب في التشغيلات والأحداث). لكل رمز سطر `errors.<code>` في `ar.json` و`en.json`.
+
+**مصادر `query_logs` (`enum QuerySource`):** `dashboard` و`explorer` و`editor` و`export` (الإصدار الأول)، و`drill` و`public` (الخطة 2.24)، و`schedule` و`alert` (الخطة 2.25، بلا مستخدم).
 
 بلا جلسة صالحة: `401` برمز `unauthenticated`. بلا صلاحية: `403` برمز `forbidden`.
 
@@ -1273,14 +1857,24 @@ PRAGMA foreign_keys = ON;
      2. **أنواع رسم:** رقم مع مقارنة بالفترة السابقة (16)، وأعمدة أفقية (14)، ورسم مركّب أعمدة مع خط (3)، وقمع (3)، وعدّاد وشريط تقدم (3). كلها بـChart.js دون مكتبة جديدة.
      3. **قائمة قيم الفلتر من القاعدة:** استعلام يحدده المدير للفلتر، بحدود المشروع والكاش، بدل كتابة القيم يدوياً.
      4. **مترجم الأسئلة المبنية بالواجهة** في أداة النقل (122 سؤالاً) ثم **منشئ الأسئلة (الخطة 2.15)**. الترتيب انعكس في الخطة 2.18.
-        * المنشئ يعمل في المتصفح ويولّد نص SQL لـMySQL وMariaDB يمر بالحارس والقالب والحدود كأي استعلام. الخادم لا يتغير.
+        * المنشئ يعمل في المتصفح ويولّد نص SQL لـMySQL وMariaDB يمر بالحارس والقالب والحدود كأي استعلام. الخادم يحفظ التعريف وأسماء الأعمدة فقط، ولا يتغير مسار التشغيل (الخطة 2.23، العقد في القسمين 6 و8).
         * يغطي: جدولاً وربط جداول أخرى (مع اقتراح الربط من المفاتيح الأجنبية)، وشروطاً حسب نوع العمود ومنها فلاتر اللوحة، وتلخيصاً (عدد ومجموع ومتوسط وأصغر وأكبر) مقسّماً حسب عمود أو تاريخ (يوم وأسبوع وشهر وسنة)، وعموداً محسوباً بتعبير SQL، وترتيباً وحداً للصفوف.
         * البطاقة تحفظ تعريف المنشئ (JSON بـ`struct` و`deny_unknown_fields`) بجانب SQL المولَّد، فتُفتح في المنشئ من جديد. تعديل النص باليد يفصلها عن المنشئ وتصير SQL فقط.
         * زر في مستعرض الجداول يفتح المنشئ على الجدول المعروض.
         * المترجم يكتب SQL، وقواعده في المرحلة 7. حين يُبنى المنشئ يُضاف تعريفه إلى البطاقات المترجمة التي يكفيها، وما لا يُترجم يبقى في التقرير.
+        * **أسماء الجداول والأعمدة (الخطة 2.23):** يكتبها المدير من المستعرض، وتظهر بجانب الأسماء الأصلية في المنشئ والمستعرض. أداة النقل تجلب `display_name` من `tables.json` و`fields.json` حين يختلف عن الاسم الأصلي بعد حذف الرموز وتوحيد حالة الأحرف (أي حين كتبه فريقنا لا Metabase)، ولا تستبدل اسماً موجوداً، وتقص ما فوق 60 حرفاً وتذكره في التقرير.
+        * **النقل إلى المنشئ (الخطة 2.23):** المترجم يكتب `builder` بجانب SQL حين يُكتب السؤال كله بالتعريف: مرحلة واحدة على جدول، وكل جدول مرة، وروابط مساواة بعمود واحد (والضمني `left`)، وشروط بـAND من عمليات القسم 8، وتلخيص وتقسيم وترتيب وحد منها، وفلاتر لوحة مربوطة بعمود في السؤال نفسه، وتعابير يعرف نوعها. غير ذلك SQL وحده كما اليوم، والتقرير يعدّ البطاقات بالتعريف وبلا تعريف وأول سبب. بلا ترتيب صريح يُكتب ترتيب تصاعدي لكل تقسيم، كما يرتّب المترجم.
+        * **قبول النقل:** لكل حالة في `cases.json` لها سؤال Metabase مقابل، يُعطي SQL المترجم وSQL الحالة الصفوف نفسها على MariaDB في اختبار تكامل. وبعد الدمج يعيد المدير النقل التجريبي ويعدّ البطاقات بالتعريف.
+        * **أدوار يكتبها المدير (قرار المالك 2026-12-09):** بدل دورين ثابتين، أدوار بصلاحيات يحددها المدير، ومنها بناء البطاقات بالمنشئ في مجلدات بعينها. بند مستقل بعد المنشئ، بعقد وحجز (migration وإصدار خطة) من المدير. حتى يُبنى يبقى المنشئ للمدير.
      5. **النقر على الرسم:** يفلتر اللوحة بالقيمة، أو يفتح صفوف التفصيل.
+        * الفلترة في الخطة 2.21، والصفوف ومصدرها ومفتاح النقر في الخطة 2.24 (القسمان 6 و8).
+        * أداة النقل: `click_behavior` من نوع "الذهاب إلى لوحة أو سؤال أو رابط" لا يُنقل، ويُسمّى في التقرير. سؤال SQL لا مصدر صفوف له بعد النقل، والتقرير يعدّها. مفاتيح `click_behavior` تُؤكَّد على التصدير الحقيقي قبل البناء.
      6. **التنبيهات:** رسالة حين يتجاوز رقم بطاقة حداً، مع التقارير المجدولة.
+        * العقد في الخطة 2.25: القسم 3 (`lettre`)، والقسم 6 (`009_alerts_reports.sql`)، والقسم 7 البند 14، والقسم 8. التقارير المجدولة من البند 5 تُبنى معها.
+        * أداة النقل: تنبيهات Metabase واشتراكات لوحاته تُنقل موقوفة، حتى لا يصل أول نقل إلى عشرات الأشخاص دفعة واحدة، والتقرير يعدّها. "ظهرت نتائج" تصير `rows`، وهدف الرسم يصير `gt` أو `lt`، وما لا يقابله شيء (أسبوعي للتنبيه، وقنوات Slack، وعناوين ليست مستخدمين) يُذكر في التقرير. أسماء الحقول تُؤكَّد على التصدير الحقيقي قبل بنائها.
      7. **تصدير Excel وPDF** للبطاقة واللوحة، و**رابط مشاركة عام** للوحة يُلغى من الإدارة.
+        * العقد في الخطة 2.24: القسم 3 (المكتبتان)، والقسم 6 (`008_drill_share.sql`)، والقسم 7 البند 13، والقسم 8.
+        * أداة النقل لا تنشئ رابطاً عاماً: رابط Metabase يشير إلى الخادم القديم، وفتح البيانات تلقائياً افتراض خاطئ. التقرير يعدّ اللوحات التي كان لها `public_uuid` بأسمائها، ليعيد المدير إنشاءها عمداً. سكربت التصدير يحفظ لذلك حقلاً منطقياً (`has_public_link`)، ولا يكتب الـUUID نفسه لأنه يفتح بيانات Metabase. إعدادات التضمين (embedding) وصلاحيات التنزيل لا تُنقل، ويقول التقرير ذلك مرة.
      8. **أنواع نادرة عندنا** (Sankey 2، وشلال 1، وخريطة 1، وجدول محوري 1): تُبنى إن بقيت مطلوبة بعد ما سبق، وقد تحتاج مكتبة تُضاف إلى القسم 3 حينها.
 
 6. **سهولة التثبيت واللغات (الخطة 2.19):**

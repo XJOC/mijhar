@@ -14,6 +14,9 @@ publish = false
 argon2 = { version = "0.5", default-features = false, features = ["alloc", "password-hash"] }
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "query", "tokio"] }
 axum-extra = { version = "0.12", default-features = false, features = ["cookie"] }
+# Project database passwords only. Nonces come from `getrandom` and the key from
+# the environment, so no `rand_core` and no default `getrandom` feature.
+chacha20poly1305 = { version = "0.11", default-features = false, features = ["alloc"] }
 clap = { version = "4", default-features = false, features = ["std", "derive", "help", "usage", "error-context"] }
 # Reads `sqlx` rows one at a time (`TryStreamExt`); nothing else is needed.
 futures-util = { version = "0.3", default-features = false }

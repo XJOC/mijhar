@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
-import type { ProjectFields } from '../../../api/types';
-import { Checkbox, Field, Form } from '../../../components/form';
+import type { ProjectFields, SourceKind } from '../../../api/types';
+import { Checkbox, Field, Form, inputClass } from '../../../components/form';
 import { t, type MessageKey } from '../../../i18n';
 import { ConnectionFields, textInput, type FormErrors } from './ConnectionFields';
 import { ProjectRequestError } from './ProjectRequestError';
@@ -13,6 +13,37 @@ const LIMIT_LABELS: Record<LimitKey, MessageKey> = {
   max_bytes: 'projects.max_bytes',
   query_timeout_ms: 'projects.query_timeout_ms',
 };
+
+/** The kinds a project can have today; the server refuses the rest. */
+const KINDS: readonly { kind: SourceKind; label: MessageKey }[] = [
+  { kind: 'mysql', label: 'projects.kind_mysql' },
+  { kind: 'postgres', label: 'projects.kind_postgres' },
+];
+
+function toKind(value: string): SourceKind | undefined {
+  return KINDS.find((entry) => entry.kind === value)?.kind;
+}
+
+function KindField({ value, onChange }: { value: SourceKind; onChange: (kind: SourceKind) => void }) {
+  return (
+    <Field label={t('projects.kind')}>
+      {(props) => (
+        <select
+          {...props}
+          value={value}
+          onChange={(event) => onChange(toKind(event.target.value) ?? value)}
+          className={inputClass}
+        >
+          {KINDS.map((entry) => (
+            <option key={entry.kind} value={entry.kind}>
+              {t(entry.label)}
+            </option>
+          ))}
+        </select>
+      )}
+    </Field>
+  );
+}
 
 /** What the page does once the server has accepted the body. */
 export interface SavedActions {
@@ -51,21 +82,24 @@ export function ProjectForm({ initial, hasPassword, submitLabel, pending, error,
 
   return (
     <Form onSubmit={submit} submitLabel={submitLabel} pending={pending} error={null} actions={<ProjectRequestError error={error} />}>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-3 sm:grid-cols-3">
         <Field label={t('projects.name')} hint={t('projects.name_hint')} error={errors.name}>
           {textInput(binding, 'name', false)}
         </Field>
         <Field label={t('projects.slug')} hint={t('projects.slug_hint')} error={errors.slug}>
           {textInput(binding, 'slug', true)}
         </Field>
+        <KindField
+          value={form.kind}
+          onChange={(kind) => setForm((current) => ({ ...current, kind, method: kind === 'mysql' ? current.method : 'env' }))}
+        />
       </div>
       <ConnectionFields
         {...binding}
         errors={errors}
         hasPassword={hasPassword}
-        screenAllowed={form.kind === 'mysql'}
+        kind={form.kind}
       />
-      <p className="text-control text-muted">{t('projects.kind_mysql')}</p>
       <div className="grid gap-3 sm:grid-cols-4">
         {LIMIT_KEYS.map((key) => (
           <Field key={key} label={t(LIMIT_LABELS[key])} error={errors[key]}>

@@ -9,6 +9,25 @@ export interface Me {
   role: 'admin' | 'viewer';
 }
 
+/** GET /auth/methods: public. `setup` is true while no user exists; `oidc` when sign-in with a provider is configured. */
+export interface AuthMethods {
+  setup: boolean;
+  oidc: boolean;
+}
+
+/** POST /auth/setup */
+export interface SetupRequest {
+  email: string;
+  name: string;
+  password: string;
+}
+
+/** POST /auth/password */
+export interface PasswordLogin {
+  email: string;
+  password: string;
+}
+
 /** GET /workspace/tree: only what the user may see, already ordered. */
 export interface WorkspaceTree {
   projects: WorkspaceProject[];

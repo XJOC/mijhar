@@ -36,6 +36,7 @@ Copy `.env.example` from the repository and fill it in. Every variable is docume
 | `OIDC_ISSUER_URL`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | The sign-in provider. Register `<PUBLIC_URL>/api/v1/auth/oidc/callback` as the redirect URL with it. |
 | `ALLOWED_EMAIL_DOMAINS` | Optional: the allowed email domains. |
 | `MAX_CONCURRENT_QUERIES` | Optional: how many queries run at once on the whole server. Default 4. |
+| `SECRET_KEY` | Optional: the key that encrypts the database passwords you type in the admin screen. Exactly 64 hexadecimal characters; make one with `openssl rand -hex 32`. Without it, projects that use a URL variable work as before, but a password cannot be saved. Keep it out of the backup: `mijhar backup` never contains it, so a copy of the data alone opens no project database. Changing it makes every saved password unreadable until you enter it again in the admin screen. |
 | `BIND_ADDR`, `DATABASE_PATH` | Listen address and SQLite path. The Docker image and the systemd unit set both, so leave them out of the settings file. |
 
 **The database URL of each project** is a variable in the same file. Its name is whatever you type in the "environment variable" field when you add the project in the admin screen. For a project whose variable is `SALES_DB_URL`:
@@ -46,7 +47,11 @@ SALES_DB_URL=mysql://reader:password@db.internal:3306/sales
 
 **The database name at the end of the URL is optional** (`/sales` above). The database the server connects to is always the one you type in the project's "database name" field, even if the URL names another. Queries refer to tables without a database name (`SELECT * FROM orders`), so they read from the field's database. The table browser lists its tables, and it is the only database a query may name.
 
-Give the `reader` user `SELECT` on the project's database only. After any change to the settings file, restart the server.
+Give the `reader` user `SELECT` on the project's database only.
+
+**PostgreSQL projects** use a URL that starts with `postgres://` and names the database: `SALES_DB_URL=postgres://reader:password@db.internal:5432/sales`. Choose "PostgreSQL" as the project's type, and type the **schema** in the "schema name" field (for example `public`). Queries read only that schema, and the session is read-only. Give the user `CONNECT` on the database, `USAGE` on the schema and `SELECT` on its tables (`GRANT USAGE ON SCHEMA public TO reader; GRANT SELECT ON ALL TABLES IN SCHEMA public TO reader;`). A table the user cannot select does not appear in the table browser.
+
+After any change to the settings file, restart the server.
 
 The file holds secrets: only root and the `mijhar` group should be able to read it.
 

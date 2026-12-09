@@ -225,7 +225,7 @@ async fn saving_the_dashboard_or_its_project_drops_the_cached_list() {
 
     prefill(&state, board.dashboard, board.alpha, "city");
     let project = json!({
-        "name": "alpha", "slug": "alpha", "kind": "mysql", "env_url_key": "ALPHA_URL",
+        "name": "alpha", "slug": "alpha", "kind": "mysql", "env_url_key": "ALPHA_URL", "connection": null,
         "db_name": "alpha", "max_connections": 3, "max_rows": 10, "max_bytes": 8_388_608,
         "query_timeout_ms": 10_000, "is_active": true
     });

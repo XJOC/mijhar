@@ -126,7 +126,7 @@ async fn browsable_source(
     if !rbac::can_browse_project(user.role, &perms, &project) {
         return Err(AppError::Forbidden);
     }
-    query::runnable_source(&project)
+    query::runnable_source(state, &project)
 }
 
 #[cfg(test)]

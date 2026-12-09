@@ -38,6 +38,13 @@ pub enum AppError {
     },
     #[error("password is too short")]
     PasswordTooShort,
+    /// A project password is stored, or being saved, and the server has no
+    /// `SECRET_KEY` to encrypt or decrypt it with.
+    #[error("secret key is not set")]
+    SecretKeyMissing,
+    /// The stored password does not open with the current `SECRET_KEY`.
+    #[error("stored password does not match the secret key")]
+    SecretKeyMismatch,
     /// Password hashing is busy and did not free up in time.
     #[error("server is busy")]
     ServerBusy,
@@ -66,6 +73,8 @@ impl AppError {
             Self::TooManyAttempts { .. } => (StatusCode::TOO_MANY_REQUESTS, "too_many_attempts"),
             Self::PasswordTooShort => (StatusCode::UNPROCESSABLE_ENTITY, "password_too_short"),
             Self::ServerBusy => (StatusCode::SERVICE_UNAVAILABLE, "server_busy"),
+            Self::SecretKeyMissing => (StatusCode::SERVICE_UNAVAILABLE, "secret_key_missing"),
+            Self::SecretKeyMismatch => (StatusCode::SERVICE_UNAVAILABLE, "secret_key_mismatch"),
             Self::ProjectPermissionRequired => {
                 (StatusCode::CONFLICT, "project_permission_required")
             }
@@ -212,6 +221,16 @@ mod tests {
                 AppError::ServerBusy,
                 StatusCode::SERVICE_UNAVAILABLE,
                 "server_busy",
+            ),
+            (
+                AppError::SecretKeyMissing,
+                StatusCode::SERVICE_UNAVAILABLE,
+                "secret_key_missing",
+            ),
+            (
+                AppError::SecretKeyMismatch,
+                StatusCode::SERVICE_UNAVAILABLE,
+                "secret_key_mismatch",
             ),
             (
                 AppError::ProjectPermissionRequired,

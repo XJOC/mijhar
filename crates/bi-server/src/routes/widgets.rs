@@ -98,7 +98,7 @@ impl Target {
         if found.widget.chart_type.is_text() {
             return Err(AppError::InvalidInput);
         }
-        let source = query::runnable_source(&project)?;
+        let source = query::runnable_source(state, &project)?;
         let dashboard = dashboards::get(pool, found.widget.dashboard_id).await?;
         Ok(Self {
             widget: found.widget,

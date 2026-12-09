@@ -11,7 +11,10 @@
 #
 # Needs BIN, DATABASE_PATH, PUBLIC_URL (the server's address) and MEM_WORK (a
 # private directory). The project reads its database URL from MEM_DB_URL,
-# which only the server's environment holds.
+# which only the server's environment holds. MEM_KIND (mysql or postgres,
+# default mysql) and MEM_DB_NAME (default memdb: the database for MySQL, the
+# schema for PostgreSQL) say which engine MEM_DB_URL points at; the data is
+# scripts/mem-seed.sql or scripts/mem-seed.postgres.sql.
 set -euo pipefail
 
 : "${BIN:?}" "${DATABASE_PATH:?}" "${PUBLIC_URL:?}" "${MEM_WORK:?}"
@@ -91,9 +94,9 @@ prepare() {
        FROM users WHERE email = '$ADMIN_EMAIL';"
 
   local project folder
-  project=$(create projects '{"name":"mem","slug":"mem","kind":"mysql",
-    "env_url_key":"MEM_DB_URL","db_name":"memdb","max_connections":4,
-    "max_rows":1000000,"max_bytes":8388608,"query_timeout_ms":30000,"is_active":true}')
+  project=$(create projects "{\"name\":\"mem\",\"slug\":\"mem\",\"kind\":\"${MEM_KIND:-mysql}\",
+    \"env_url_key\":\"MEM_DB_URL\",\"connection\":null,\"db_name\":\"${MEM_DB_NAME:-memdb}\",\"max_connections\":4,
+    \"max_rows\":1000000,\"max_bytes\":8388608,\"query_timeout_ms\":30000,\"is_active\":true}")
   folder=$(create folders "{\"project_id\":$project,\"name\":\"mem\",\"sort_order\":0}")
   DASHBOARD=$(create dashboards "{\"folder_id\":$folder,\"title\":\"mem\",\"description\":\"\",\"layout\":\"seamed\",
     \"filters\":[{\"name\":\"n\",\"label\":\"n\",\"kind\":\"number\",\"multiple\":false,\"allowed_values\":[]},
