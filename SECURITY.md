@@ -7,7 +7,7 @@ Mijhar reads databases that often hold sensitive data. If you find a way to read
 | Version | Security fixes |
 | --- | --- |
 | 2.0 pre-releases (`2.0.0-beta.x`) | Yes, in the next pre-release |
-| 1.0.x | Yes, in a new 1.0.x release |
+| 1.0.x | Security fixes until three months after 2.0.0 is released |
 | Before 1.0.0 | No |
 
 Fixes go into the latest release of each supported line. Before you report, check that the problem is still there in that release.
