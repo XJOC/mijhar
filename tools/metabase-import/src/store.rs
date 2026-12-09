@@ -10,6 +10,7 @@ use sqlx::SqlitePool;
 
 use crate::classify::{Target, Targets};
 use crate::plan::{Existing, Plan, PlannedDashboard};
+use crate::projects::Resolved;
 
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum StoreStepError {
@@ -42,6 +43,20 @@ pub(crate) async fn targets(
         targets.insert(*database, target);
     }
     Ok(targets)
+}
+
+/// Writes the new projects some question moves into, with their connection
+/// fields and no password, and gives each its real id. They are written
+/// before any dashboard, and a failed dashboard leaves them: the next run
+/// finds each one by its connection.
+pub(crate) async fn create_projects(
+    pool: &SqlitePool,
+    resolved: &mut Resolved,
+) -> Result<(), StoreError> {
+    for project in resolved.new_projects_mut() {
+        project.project_id = projects::create(pool, &project.input()).await?.id;
+    }
+    Ok(())
 }
 
 /// The folders and dashboard titles of every mapped project.

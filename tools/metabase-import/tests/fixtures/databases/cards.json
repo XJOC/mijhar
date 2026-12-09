@@ -1,0 +1,21 @@
+[
+ {"id": 1, "name": "Shop orders", "display": "bar", "database_id": 2, "collection_id": 5,
+  "collection": {"id": 5, "name": "Sales"},
+  "dataset_query": {"type": "native", "database": 2, "native": {
+    "query": "SELECT status, COUNT(*) AS orders FROM orders GROUP BY status"}}},
+ {"id": 2, "name": "Shop revenue", "display": "scalar", "database_id": 2, "collection_id": 5,
+  "dataset_query": {"type": "native", "database": 2, "native": {
+    "query": "SELECT SUM(total) AS revenue FROM orders"}}},
+ {"id": 3, "name": "New leads", "display": "scalar", "database_id": 3, "collection_id": 5,
+  "dataset_query": {"type": "native", "database": 3, "native": {
+    "query": "SELECT COUNT(*) AS leads FROM leads"}}},
+ {"id": 4, "name": "Report runs", "display": "scalar", "database_id": 4, "collection_id": 5,
+  "dataset_query": {"type": "native", "database": 4, "native": {
+    "query": "SELECT COUNT(*) AS runs FROM runs"}}},
+ {"id": 5, "name": "Stock", "display": "scalar", "database_id": 5, "collection_id": 5,
+  "dataset_query": {"type": "native", "database": 5, "native": {
+    "query": "SELECT SUM(qty) AS stock FROM stock"}}},
+ {"id": 6, "name": "Broken count", "display": "scalar", "database_id": 7, "collection_id": 5,
+  "dataset_query": {"type": "native", "database": 7, "native": {
+    "query": "SELECT COUNT(*) AS n FROM t"}}}
+]

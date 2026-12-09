@@ -24,6 +24,12 @@ use std::process::ExitCode;
 
 use clap::Parser;
 
+use bi_store::repos::projects as project_repo;
+use sqlx::SqlitePool;
+
+use crate::classify::Targets;
+use crate::export::Export;
+use crate::plan::{Existing, Plan};
 use crate::report::Report;
 use crate::store::StoreStepError;
 
@@ -96,21 +102,7 @@ fn run(cli: Cli) -> Result<(), ImportError> {
         .enable_all()
         .build()
         .map_err(ImportError::Runtime)?;
-    let plan = runtime.block_on(async {
-        let pool = bi_store::db::open(&cli.db)
-            .await
-            .map_err(ImportError::Open)?;
-        let targets = store::targets(&pool, &cli.maps).await?;
-        let existing = store::existing(&pool, &targets)
-            .await
-            .map_err(StoreStepError::from)?;
-        let plan = plan::plan(&export, &targets, &existing);
-        if cli.apply {
-            store::apply(&pool, &plan, &existing).await?;
-        }
-        pool.close().await;
-        Ok::<_, ImportError>(plan)
-    })?;
+    let plan = runtime.block_on(import(&cli, &export))?;
     let text = Report {
         plan: &plan,
         applied: cli.apply,
@@ -123,6 +115,47 @@ fn run(cli: Cli) -> Result<(), ImportError> {
     // a closed pipe is not worth failing the import over.
     let _ = io::stdout().lock().write_all(text.as_bytes());
     Ok(())
+}
+
+/// Plans against the database, and with `--apply` writes the new projects
+/// and then the dashboards. The plan is made twice then: the first time the
+/// new projects have placeholder ids, which says which of them a dashboard
+/// moves into; the second has their real ids, so no placeholder is written.
+async fn import(cli: &Cli, export: &Export) -> Result<Plan, ImportError> {
+    let pool = bi_store::db::open(&cli.db)
+        .await
+        .map_err(ImportError::Open)?;
+    let mut targets = store::targets(&pool, &cli.maps).await?;
+    let known = project_repo::list(&pool)
+        .await
+        .map_err(StoreStepError::from)?;
+    let mut resolved = projects::resolve(export, &targets, &known);
+    targets.extend(resolved.targets());
+    let (mut plan, _) = planned(&pool, export, &targets).await?;
+    resolved.mark_used(&plan);
+    if cli.apply {
+        store::create_projects(&pool, &mut resolved)
+            .await
+            .map_err(StoreStepError::from)?;
+        targets.extend(resolved.targets());
+        let (written, existing) = planned(&pool, export, &targets).await?;
+        store::apply(&pool, &written, &existing).await?;
+        plan = written;
+    }
+    pool.close().await;
+    plan.projects = resolved;
+    Ok(plan)
+}
+
+async fn planned(
+    pool: &SqlitePool,
+    export: &Export,
+    targets: &Targets,
+) -> Result<(Plan, Existing), ImportError> {
+    let existing = store::existing(pool, targets)
+        .await
+        .map_err(StoreStepError::from)?;
+    Ok((plan::plan(export, targets, &existing), existing))
 }
 
 fn save(path: &Path, text: &str) -> Result<(), ImportError> {

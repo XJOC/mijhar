@@ -13,6 +13,7 @@ use crate::classify::{self, NativeCard, Skip, Target, Targets};
 use crate::export::{Card, DashCard, Dashboard, Export};
 use crate::filter_values::ValueNotes;
 use crate::mbql;
+use crate::projects::Resolved;
 use crate::text_cards::TextSkip;
 use crate::{convert, dashboard_filters};
 
@@ -106,6 +107,13 @@ pub(crate) struct Plan {
     pub(crate) widgets_with_field_filter_alias: usize,
     /// Cards translated from questions built in the query builder.
     pub(crate) translated: usize,
+    /// Slugs of the projects some card moves into, on a dashboard that is
+    /// written or one that already exists.
+    pub(crate) moved_into: HashSet<String>,
+    /// The projects the dashboards move into that the import creates or
+    /// finds, and the databases it made none for. Set by `main`, because
+    /// the plan is made with what it decides.
+    pub(crate) projects: Resolved,
 }
 
 pub(crate) fn plan(export: &Export, targets: &Targets, existing: &Existing) -> Plan {
@@ -183,6 +191,8 @@ fn plan_dashboard(
         let skipped = skipped_dashboard(dashboard, DashboardSkip::NoCards);
         return out.skipped_dashboards.push(skipped);
     };
+    out.moved_into
+        .extend(projects.iter().map(|p| p.slug.clone()));
     let target = target.clone();
     let key = (target.project_id, folder.clone(), dashboard.name.clone());
     if !titles.insert(key) {

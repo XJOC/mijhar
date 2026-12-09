@@ -1,0 +1,4 @@
+{"id": 1, "name": "Shop overview", "collection_id": 5,
+ "dashcards": [
+   {"id": 10, "card_id": 1, "row": 0, "col": 0, "size_x": 12, "size_y": 6},
+   {"id": 11, "card_id": 2, "row": 0, "col": 12, "size_x": 12, "size_y": 6}]}
