@@ -1,3 +1,4 @@
+import type { BuilderDef } from '../../api/builder';
 import type { ChartType, NewWidget, VisualConfig, Widget, WidgetUpdate } from '../../api/types';
 import type { ChartProblem } from '../dashboards/charts/problem';
 import { isBlank, type FieldErrors } from '../admin/validate';
@@ -20,6 +21,8 @@ export interface WidgetForm {
   height: number;
   /** The project the SQL runs on; the preview, the tables and completion follow it. */
   project_id: number;
+  /** The question builder's definition, or null for a SQL card. The builder writes `sql_query` from it. */
+  builder: BuilderDef | null;
 }
 
 /** The default width of `widgets.width` in the schema. */
@@ -34,7 +37,7 @@ export function defaultHeight(chartType: ChartType): number {
  * A table shows any result as it is, so a new widget needs no axes to start
  * with. It runs on the dashboard's project until the admin picks another.
  */
-export function emptyWidget(projectId: number): WidgetForm {
+export function emptyWidget(projectId: number, builder: BuilderDef | null = null): WidgetForm {
   return {
     title: '',
     chart_type: 'table',
@@ -44,6 +47,7 @@ export function emptyWidget(projectId: number): WidgetForm {
     width: NEW_WIDGET_WIDTH,
     height: defaultHeight('table'),
     project_id: projectId,
+    builder,
   };
 }
 
@@ -73,6 +77,7 @@ export function widgetToForm(widget: QueryWidget): WidgetForm {
     width: widget.width,
     height: widget.height,
     project_id: widget.project_id,
+    builder: widget.builder ?? null,
   };
 }
 
@@ -109,6 +114,8 @@ function fields(form: WidgetForm, tabId: number | null): Omit<WidgetUpdate, 'pos
     height: form.height,
     project_id: form.project_id,
     tab_id: tabId,
+    // null detaches a builder card, and is what a SQL card sends.
+    builder: form.builder,
   };
 }
 

@@ -1,0 +1,143 @@
+import { useState } from 'react';
+
+import type { BuilderCondition, ConditionOp } from '../../api/builder';
+import { t } from '../../i18n';
+import { useBuilderEnv } from './BuilderContext';
+import { columnInfo } from './columnInfo';
+import { isFilterOp, listValues, OPS_BY_KIND, withOp } from './conditionModel';
+import { saveCondition } from './defOps';
+import { FilterSource, filtersFor } from './FilterSource';
+import { Field, FullSegmented, SELECT_CLASS } from './Options';
+import { Panel, PanelBody, PanelFooter } from './Panel';
+import { SuggestedValues } from './SuggestedValues';
+import { RefName } from './ui';
+import type { ValueSuggestions } from './useValueSuggestions';
+import { validateBuilderDef } from './validate';
+import { BetweenFields, ChipsField, LastFields, OneValueField, type ValueType } from './ValueEditors';
+
+interface ConditionPanelProps {
+  anchor: HTMLElement | null;
+  /** null for a new condition. */
+  index: number | null;
+  initial: BuilderCondition;
+  suggestions: ValueSuggestions;
+  onSave: (condition: BuilderCondition) => void;
+  onRemove?: () => void;
+  onBack?: () => void;
+  onClose: () => void;
+}
+
+const SINGLE: Partial<Record<ConditionOp, ValueType>> = {
+  contains: 'like',
+  starts_with: 'like',
+  gt: 'number',
+  gte: 'number',
+  lt: 'number',
+  lte: 'number',
+  on: 'date',
+  before: 'date',
+  after: 'date',
+};
+
+function opLabel(op: ConditionOp, kind: string): string {
+  return op === 'between' && kind === 'date' ? t('builder.op.between_dates') : t(`builder.op.${op}`);
+}
+
+interface ValuesProps {
+  draft: BuilderCondition;
+  kind: string;
+  onChange: (next: BuilderCondition) => void;
+  suggestions: ValueSuggestions;
+  projectId: number;
+}
+
+/** The fields the chosen operation needs. */
+function ValueArea({ draft, kind, onChange, suggestions, projectId }: ValuesProps) {
+  const values = 'values' in draft ? draft.values : [];
+  const setValues = (next: string[]) => onChange({ ...draft, values: next } as BuilderCondition);
+  const single = SINGLE[draft.op];
+  if (draft.op === 'is' || draft.op === 'is_not') {
+    return (
+      <>
+        <ChipsField label={t('builder.values_label')} type="text" values={values} onChange={setValues} />
+        <p className="px-3 text-label text-muted text-pretty">{t('builder.values_as_stored')}</p>
+        <SuggestedValues projectId={projectId} column={draft.column} suggestions={suggestions} chosen={values} onChange={setValues} />
+      </>
+    );
+  }
+  if (draft.op === 'eq' || draft.op === 'ne') {
+    return <ChipsField label={t('builder.values_label')} type="number" values={values} onChange={setValues} />;
+  }
+  if (single !== undefined) {
+    const label = single === 'date' ? t('builder.date_label') : t('builder.value_label');
+    return <OneValueField label={label} type={single} value={values[0] ?? ''} onChange={(value) => setValues([value])} />;
+  }
+  if (draft.op === 'between') {
+    return <BetweenFields type={kind === 'date' ? 'date' : 'number'} values={values} onChange={setValues} />;
+  }
+  if (draft.op === 'last') {
+    return <LastFields condition={draft} onChange={onChange} />;
+  }
+  return null;
+}
+
+/** The editor of one condition (docs/design/builder.md, Conditions by column type). */
+export function ConditionPanel({ anchor, index, initial, suggestions, onSave, onRemove, onBack, onClose }: ConditionPanelProps) {
+  const env = useBuilderEnv();
+  const [draft, setDraft] = useState<BuilderCondition>(initial);
+  const info = columnInfo(env.def, env.schema, draft.column);
+  const kind = info?.kind ?? 'other';
+  const filters = filtersFor(kind, env.filters);
+  const fromFilter = isFilterOp(draft.op);
+  const at = index ?? env.def.conditions.length;
+  const issues = validateBuilderDef(saveCondition(env.def, index, draft)).filter((issue) => issue.path.startsWith(`conditions[${String(at)}]`));
+  const ready = issues.length === 0;
+  const done = () => ready && onSave(draft.op === 'is' || draft.op === 'is_not' ? { ...draft, values: listValues(draft) } : draft);
+  const ops = OPS_BY_KIND[kind];
+  return (
+    <Panel
+      title={
+        <>
+          {t('builder.condition_on')} <RefName column={draft.column} />
+        </>
+      }
+      anchor={anchor}
+      onClose={onClose}
+      onDone={done}
+      {...(onBack === undefined ? {} : { onBack })}
+    >
+      <PanelBody>
+        {kind !== 'other' && (
+          <FullSegmented
+            label={t('builder.value_source')}
+            value={fromFilter ? 'filter' : 'fixed'}
+            options={[
+              { value: 'fixed', label: t('builder.source_fixed') },
+              { value: 'filter', label: t('builder.source_filter'), disabled: filters.length === 0 },
+            ]}
+            onChange={(source) => setDraft(source === 'filter' ? withOp(draft, kind === 'date' ? 'filter_range' : 'filter') : withOp(draft, ops[0] ?? 'null'))}
+          />
+        )}
+        {fromFilter ? (
+          <FilterSource kind={kind} filters={env.filters} condition={draft} onChange={setDraft} />
+        ) : (
+          <>
+            <Field label={t('builder.condition_op')}>
+              {(id) => (
+                <select id={id} value={draft.op} onChange={(event) => setDraft(withOp(draft, event.target.value as ConditionOp))} className={SELECT_CLASS}>
+                  {ops.map((op) => (
+                    <option key={op} value={op}>
+                      {opLabel(op, kind)}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </Field>
+            <ValueArea draft={draft} kind={kind} onChange={setDraft} suggestions={suggestions} projectId={env.projectId} />
+          </>
+        )}
+      </PanelBody>
+      <PanelFooter {...(onRemove === undefined ? {} : { onRemove })} onDone={done} doneDisabled={!ready} />
+    </Panel>
+  );
+}

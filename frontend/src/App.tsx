@@ -21,7 +21,7 @@ import { AuthGuard } from './features/auth/AuthGuard';
 import { LazyLoginPage, LazySetupPage } from './features/auth/lazyRoutes';
 import { DashboardPage } from './features/dashboards/DashboardPage';
 import { LazyRowsPage } from './features/dashboards/lazyRows';
-import { LazyDashboardEditorPage, LazyEditWidgetPage, LazyNewWidgetPage } from './features/editor/lazyRoutes';
+import { LazyDashboardEditorPage, LazyEditWidgetPage, LazyNewFromTablePage, LazyNewWidgetPage } from './features/editor/lazyRoutes';
 import { TablesPage } from './features/explorer/TablesPage';
 import { TablePage } from './features/explorer/TablePage';
 import { t } from './i18n';
@@ -51,6 +51,9 @@ const router = createBrowserRouter(
         <Route path="dashboards/:id/rows" element={<LazyRowsPage />} />
         <Route path="projects/:id/tables" element={<TablesPage />} />
         <Route path="projects/:id/tables/:table" element={<TablePage />} />
+        <Route element={<AdminGuard />}>
+          <Route path="editor/new" element={<LazyNewFromTablePage />} />
+        </Route>
         <Route path="admin" element={<AdminGuard />}>
           <Route index element={<Navigate to="users" replace />} />
           <Route path="users" element={<UsersPage />} />

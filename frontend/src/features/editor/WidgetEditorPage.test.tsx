@@ -67,11 +67,11 @@ const fromAnalytics: Widget = {
   project_id: 2,
 };
 
-function render(path: string, view: DashboardView = dashboard): string {
+function render(path: string, view: DashboardView = dashboard, list: Project[] = projects): string {
   const client = new QueryClient();
   client.setQueryData(dashboardQueryKey(view.id), view);
   client.setQueryData(WORKSPACE_TREE_KEY, tree);
-  client.setQueryData(adminKeys.projects, projects);
+  client.setQueryData(adminKeys.projects, list);
   return renderToStaticMarkup(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[path]}>
@@ -118,7 +118,9 @@ test('a saved card opens on its own project, and an inactive project is marked i
 });
 
 test("a new card starts on the dashboard's project", () => {
-  const html = render('/admin/dashboards/3/widgets/new');
+  // On a MySQL project the builder shows its question first, and the project select sits with the display groups.
+  const postgres = projects.map((item) => ({ ...item, kind: 'postgres' as const }));
+  const html = render('/admin/dashboards/3/widgets/new', dashboard, postgres);
   expect(projectOptions(html).filter(([, selected]) => selected)).toEqual([['Shop', true]]);
 });
 
@@ -142,4 +144,34 @@ test('a dashboard without tabs keeps its plain way back', () => {
 test('a text card is not opened here, where there is no SQL for it', () => {
   const note = { ...fromAnalytics, id: 10, title: '', chart_type: 'text' as const, sql_query: '', body: 'ملاحظة' };
   expectHomeLink(render('/admin/widgets/10?dashboard=3', { ...dashboard, widgets: [note] }));
+});
+
+test('a new card on a MySQL project opens in the question builder, with its switch and its first step', () => {
+  const html = render('/admin/dashboards/3/widgets/new');
+  expect(html).toContain(t('builder.side_question'));
+  expect(html).toContain(t('builder.side_display'));
+  expect(html).toContain(t('builder.sql_by_builder'));
+});
+
+test('a new card on any other kind of project starts as SQL, with no switch', () => {
+  const postgres = projects.map((item) => ({ ...item, kind: 'postgres' as const }));
+  const html = render('/admin/dashboards/3/widgets/new', dashboard, postgres);
+  expect(html).not.toContain(t('builder.side_question'));
+  expect(html).not.toContain(t('builder.sql_by_builder'));
+  expect(html).toContain(t('editor.sql_label'));
+});
+
+test('a saved SQL card stays a SQL card even on a MySQL project', () => {
+  const html = render('/admin/widgets/9?dashboard=3', { ...dashboard, widgets: [fromAnalytics] });
+  expect(html).not.toContain(t('builder.side_question'));
+});
+
+test('a saved builder card opens in the builder, with the SQL block its question writes', () => {
+  const builderCard: Widget = {
+    ...fromAnalytics,
+    builder: { version: 1, table: 'orders', joins: [], computed: [], conditions: [], measures: [], breakdowns: [], columns: [], sort: [], limit: null },
+  };
+  const html = render('/admin/widgets/9?dashboard=3', { ...dashboard, widgets: [builderCard] });
+  expect(html).toContain(t('builder.side_question'));
+  expect(html).toContain(t('builder.sql_by_builder'));
 });

@@ -24,7 +24,7 @@ const SHOP: Project = {
   is_active: true,
 };
 
-const IDLE: Preview = { run: () => undefined, reset: () => undefined, pending: false, error: null, result: null, lastGood: null, ranSql: null };
+const IDLE: Preview = { run: () => undefined, runAsync: () => Promise.resolve(true), reset: () => undefined, pending: false, error: null, result: null, lastGood: null, ranSql: null };
 
 const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 

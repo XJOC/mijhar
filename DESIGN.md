@@ -701,6 +701,122 @@ The owner approved this screen in `docs/design/editor-comp.html`. It is a workbe
 
   Cancel, Save, and the note sit in a sticky bottom bar. The size line adds how the card renders on the phone.
 
+### Question builder
+A person who does not know SQL builds a card's question from four steps, and the browser writes the SQL (PROJECT_PLAN 2.23). A developer reads that SQL at all times and can take it over as text. The reference comp is `docs/design/builder-comp.html`.
+- **Where:** a mode of the card editor, not a new screen. A card is either a builder card or a SQL card, and the builder is on MySQL and MariaDB projects only.
+  - A builder card's settings column opens with a segmented control spanning the column: "السؤال" and "العرض". "العرض" holds the editor's groups (project, type, columns, size, preview filter values) unchanged. "السؤال" holds the project and the four steps.
+  - A SQL card has no switch: its column is the settings column above.
+- **A new card on a MySQL project starts in the builder.** Its first step is one wide "اختر جدولاً" button, and the SQL footnote offers "اكتب SQL بنفسك". Moving from an empty builder to SQL loses nothing, so it asks nothing.
+- **Steps:** four groups in fixed order, separated by seams, each with a 13px ink-2 heading. All four always show, so a newcomer sees the whole shape of a question; an unused step shows only its add button. Before a table is chosen, the other three dim to 55% and say "بعد اختيار الجدول".
+  1. **البيانات:** the table as a full-width 36px pill (table icon, name, approximate rows in mono at inline-end, "عرض" for a view); one row per join; "ربط جدول" with the count of suggested joins; the computed columns with their add button; and, when the question has no summary, "الأعمدة" (all, or a count).
+  2. **الشروط:** one pill per condition, then "إضافة شرط" (or "شرط آخر"). With two or more, a hint says "تتحقق الشروط كلها معاً". Conditions are always joined with AND; OR across columns stays in SQL.
+  3. **التلخيص:** two labelled rows, "احسب" (measures) and "مقسّماً حسب" (breakdowns). With neither, a hint says the card shows rows as they are.
+  4. **الترتيب والحد:** sort pills, "ترتيب", and the limit pill ("الحد بلا حد" or "الحد 100 صف"). With no limit, a hint says the server cuts at the project's limit.
+- **Pills:** each choice is a button, 32px tall (40px on phones), on the ground colour with a 1px seam border and a 4px radius.
+  - Raw table and column names are JetBrains Mono, LTR and isolated. The joining words between them ("هو", "في", "من فلتر", "مجموع") are Arabic in muted text.
+  - **Names the admin wrote** (PROJECT_PLAN 2.23) show in the UI face with the original beside them in mono. One function picks what to show, so a pill, a picker row, and the explorer agree. SQL and results always use the original name.
+  - A column from a joined table carries its table ("customers.city"); a base-table column does not.
+  - Hover and the linked state fill with the raised panel and a strong seam. The pill whose editor is open takes the inset accent ring.
+  - A pill is removed from inside its editor ("إزالة"), never by a small "×" on the pill.
+- **Result names:** measures and breakdowns get a default result name in English snake case (`sum_total`, `month`), which the person may rename, in Arabic too.
+- **Type marks:** every column in a picker carries a 14px drawn icon and an Arabic type word: نص، رقم، تاريخ، JSON، غير ذلك. There is no "نعم أو لا" type: the schema does not tell `TINYINT(1)` from `TINYINT`, so it reads as a number. `JSON` and other types take only empty and not empty.
+- **Pickers and editors:** a panel popover with a strong-seam border and a 6px radius, 340px wide.
+  - On desktop it opens beside the settings column, level with its pill, so the steps stay readable while it is open. It rises 4px over 180ms. It is drawn in `body`, outside the card form, so Enter inside it never saves the card.
+  - On phones it is a bottom sheet with a 10px top radius, 44px rows, and the scrim.
+  - Esc and a click outside close it without changing anything, and "تم" or "إزالة" give focus back to the pill. Enter in a field confirms.
+  - An editor keeps its own copy of the choice until "تم", so the SQL and the preview change only after a confirmed choice.
+  - Its footer has "إزالة" (the danger button) at start and "تم" (primary) at end. A popover is its own region, so its "تم" does not compete with the header's save.
+- **Column picker:**
+  - A search field over groups: the base table, each joined table ("مربوط"), computed columns, then "من جداول مرتبطة".
+  - The related group lists each table that a foreign key reaches but that is not joined yet, headed by its key ("coupons عبر coupon_id"), with its columns indented. Picking one of those columns adds the join and the condition, measure, or breakdown in one step, when its editor says "تم". This is how a person who does not know what a join is still reaches the customer's city from an order.
+  - A sum or an average lists only numeric columns, a minimum or maximum numeric and date columns, and a count of different values any column. A breakdown hides JSON columns.
+- **Joins:**
+  - "ربط جدول" lists the foreign-key suggestions, each with its table name and one sentence:
+    - many to one: "كل صف من orders مع صفه في customers، عبر customer_id"
+    - one to many: "صفوف order_items لكل صف من orders، عبر order_id. قد تتكرر صفوف orders"
+  - Suggestions come from the base table and every joined table, in both directions, each table once.
+  - Under them, "ربط يدوي": the new table, a table of the question and its column, and the matching column of the new table.
+  - Two kinds only, each named by what it keeps: "يُبقي كل صفوف orders" (LEFT JOIN, the default) and "ما له مطابق فقط" (INNER JOIN), each with one line on what happens to unmatched rows. MySQL has no FULL JOIN, and RIGHT is LEFT from the other side.
+  - A joined table shows as a full-width row: its name and kind, then the sentence in 13px ink-2 text, the size of every explanation in the builder. Removing a join removes the joins that hang from it and the conditions, measures, breakdowns, and sorts that used its columns.
+- **Conditions by column type:**
+  - *Text:* هو، ليس (several values, entered as chips with Enter)، يحتوي، يبدأ بـ، فارغ، غير فارغ. Values compare as stored; the field says so. "ليس" keeps rows where the column is empty (NULL), as Metabase does.
+  - *Number:* يساوي، لا يساوي (several values)، أكبر من، أكبر من أو يساوي، أصغر من، أصغر من أو يساوي، بين، فارغ، غير فارغ.
+  - *Date:* فترة، بين تاريخين، في يوم، قبل، بعد، فارغ، غير فارغ. The nine period buttons (اليوم، أمس، آخر 7 أيام، آخر 30 يوماً، آخر 90 يوماً، هذا الشهر، الشهر الماضي، آخر 12 شهراً، هذه السنة) are written as one general period (`last`: a unit, a count, and whether the running unit is the first of them), and "فترة أخرى" writes any count of days, months, quarters, or years. A period moves with the days and counts from the database's date. "آخر N أيام" is today and the N − 1 days before it, as in `find.md`; "آخر 12 شهراً" is this month and the 11 before it.
+  - *Other types:* فارغ، غير فارغ.
+  - *Value source:* a segmented "قيمة ثابتة / من فلتر اللوحة" heads the editor of a condition when the dashboard has a filter the column can read.
+    - A text or number column picks one filter by its label.
+    - A date column uses the "من" and "إلى" pair (either one alone is enough), or one date filter that picks a month.
+    - The pill shows a funnel icon and "من فلتر المدينة".
+    - The editor says that the condition is skipped when the viewer picks no value. The `{{name}}` syntax shows only in the generated SQL.
+  - *Existing values:* in a text condition, a "القيم الموجودة" button reads the column's distinct values on demand (one query, 200 values at most) as a checklist; nothing is read until it is pressed, and the lists of the last 20 columns are kept in the editor.
+  - Every field checks its text as the server does (no backtick, `{{ }}`, `[[ ]]`, or backslash in a value; no `%` or `_` in a search; real dates from year 1 to 9999), and "تم" waits until the condition is valid.
+- **Summary:**
+  - Measures: عدد الصفوف، عدد القيم المختلفة في، مجموع، متوسط، أصغر قيمة في، أكبر قيمة في. A measure's editor holds the function, the column, and "الاسم في النتيجة".
+  - Breakdowns by a column, or by a date at يوم، أسبوع، شهر، ربع، سنة (a segmented control, month by default). The week starts on Sunday.
+  - The first date breakdown also adds a sort on it, ascending, as a visible pill.
+  - Removing a measure or a breakdown removes the sort that used its name. One summary stage only: no question on a question.
+- **Computed column:** a name, a one-row SQL expression (`` `orders`.`total` - `orders`.`discount` ``), and its type (number, text, or date), written by someone who knows SQL.
+  - Everyone else sees a pill with its name and "عمود محسوب", and uses it in conditions and measures like any column, listed under "أعمدة محسوبة" in the picker. Its type decides the operations of its conditions.
+  - The editor refuses `;`, `--`, `/*`, and `SELECT`; everything else is left to the guard when the query runs.
+- **Generated SQL:** the main area keeps the SQL block, read-only, titled "SQL المولَّد" with "يكتبه المنشئ، للقراءة".
+  - Its bar holds the run meta, "تحرير SQL", and "تشغيل". Its footnote reads "مرّر المؤشر على أي اختيار في السؤال ليظهر سطره هنا".
+  - Every name is between backticks. The block fits its lines up to 236px (resizable) on desktop, and folds behind "عرض الاستعلام" with its line count on phones, as in the editor.
+- **The pill-to-SQL link (signature):**
+  - Hovering or focusing a pill washes the SQL lines it wrote with the accent wash, and hovering a SQL line lights its pill.
+  - When a choice changes, its new lines wash once over 1.4s.
+  - Reduced motion keeps the wash on hover and drops the fade.
+- **Preview:** the builder reruns the preview by itself after a confirmed change, under the contract's limits, because every preview is a query on the project's database (PROJECT_PLAN 2.23).
+  - **When:** after "تم", a picked column, or a picked table, once 400ms pass with no other change, so a run of choices is one request. It never runs on a keystroke.
+  - **One at a time:** cancelling in the browser does not stop the query in MySQL, so no request is sent while one is open. A change during a run waits for it, and then only the newest is sent.
+  - **No repeats:** a text equal to the last successful preview is not sent. A change of type or size does not change the text.
+  - **Big tables:** over about a million rows in the question's tables together, or with a view among them, the preview does not run by itself. "تشغيل" becomes primary and a line under the SQL says why.
+  - **Rows:** a question with no summary previews its first 100 rows, and the card's stamp says "أول 100 صف". The saved SQL is not changed.
+  - The meta reads "تحدّثت وحدها 09:14، 12 صفاً". "تشغيل" stays as a secondary button to refresh and always sends.
+  - A SQL card keeps the manual run and the editor's one-primary rule.
+- **Suggested type:**
+  - The rule follows the summary's shape:
+    - a date breakdown suggests خطي
+    - a text or number breakdown suggests أعمدة
+    - one measure and no breakdown suggests مؤشر
+    - two breakdowns, several measures with no breakdown, or no summary, suggest جدول
+  - Until the person picks a type, the suggestion is applied, and "العرض" says why ("اختير خطي لأن التلخيص مقسّم بتاريخ").
+  - After they pick, the line reads "المقترح: أعمدة" with "استعمله", and nothing changes on its own. A saved card has been picked already.
+  - The x axis follows the first breakdown, the values the first measure, and amounts the money measures (sums, averages, minimums, and maximums of `DECIMAL` columns and of computed numbers).
+- **Moving to SQL:**
+  - "تحرير SQL", or typing in the read-only block, opens an inline warning band above the SQL. It uses the warn colour at 55% for its border and 7% for its fill, with a warning glyph: "تحرير النص يفصل البطاقة عن المنشئ. بعد الحفظ تبقى استعلام SQL فقط، ولا تُفتح في المنشئ مرة أخرى."
+  - The band's buttons are "البقاء في المنشئ" and "فصل وتحرير SQL". It is not a modal.
+  - After detaching:
+    - the column loses the switch and shows the display groups
+    - the SQL becomes editable, with the manual run
+    - the note reads "مفصولة عن المنشئ، لم تُحفظ بعد"
+    - the footnote offers "رجوع إلى المنشئ"
+  - Until the card is saved, "رجوع إلى المنشئ" throws away the hand edits and restores the question. Saving sends no definition, so the card is a plain SQL card and carries no mark of where it came from.
+- **From the table explorer:**
+  - The table header gains "سؤال من هذا الجدول" (secondary, before "تصدير CSV"), for admins, on MySQL projects.
+  - It opens `/editor/new?project=&table=`: a new card in the builder, the table chosen, and no summary, so the preview shows the table's rows.
+  - The breadcrumb reads "مستعرض الجداول / orders". A required "اللوحة" select sits beside the title, warn-bordered until chosen. Save stays disabled with the note "اختر اللوحة التي تُحفظ فيها البطاقة", and the size line says to choose a dashboard to see the neighbours. Cancel goes back to the table.
+- **States:**
+  - *Loading the schema:* each step shows skeleton bars, the pickers stay closed, and the meta reads "جارٍ قراءة الجداول". The schema and the admin's names are read together once for each opening of the editor and kept for five minutes.
+  - *Schema error:* the cause with "إعادة المحاولة" in place of the steps.
+  - *Running:* the editor's card skeleton.
+  - *Database error:* the cause in one Arabic sentence under the SQL, with the next step ("انتهت مهلة قاعدة البيانات بعد 30 ثانية قبل أن تُرجع النتيجة. ضيّق الفترة في الشروط، أو أزل ربط جدول لا تحتاجه، ثم أعد التشغيل."). "تشغيل" becomes primary, and the card offers "إعادة المحاولة". No machine code (the Editor-Only SQL Rule).
+  - *No rows:* "لا صفوف تطابق الشروط. جرّب فترة أطول، أو أزل شرطاً من السؤال."
+  - *No foreign keys:* "ربط جدول" shows no count. The data step says the table has no foreign keys and nothing points to it, and offers the manual join.
+  - *Definition out of step with the schema or the dashboard:*
+    - A pill whose table, column, or dashboard filter is gone turns coral: its name is struck through and it reads "حُذف".
+    - The step explains it in coral ("العمود channel لم يعد في orders، فلا يعمل السؤال. أزل الشرط أو اختر له عموداً آخر.").
+    - The line in the SQL takes the wavy coral underline, the card says the question cannot run, and "تشغيل" and save are disabled until it is fixed. The server checks neither the schema nor the filters, since both change after saving.
+- **Phone:**
+  - Building works on the phone, because the builder is the path for people without SQL, and they use phones as much as desktops.
+  - The order is the editor's: the preview, then the switch and the steps, then the folded SQL.
+  - Pickers and editors are bottom sheets, and pills and rows grow to 40 and 44px. Cancel and save stay in the sticky bottom bar.
+- **Who:** whoever may edit cards; today that is the admin.
+
+### Card editor (update)
+- The SQL block in a builder card is read-only and carries the builder's title, as above. Typing in it, or "تحرير SQL", opens the warning band instead of editing.
+- The column switch "السؤال / العرض" sits above the existing groups, for builder cards only.
+- The "one primary at a time" rule gains a builder clause: a builder card has no stale SQL, so "حفظ البطاقة" is primary whenever there are unsaved changes and the last run did not fail. "تشغيل" is primary after a failed run, and before the first run when the preview does not run by itself. A question that cannot run holds both back and the note says why.
+
 ### Filter values source (dashboard editor)
 Each filter of the dashboard editor's filter list carries a source for the values the viewer picks from. The filter's own fields come first: "العنوان الظاهر للمشاهد", "الاسم في SQL" (mono, LTR, with the hint "تكتبه البطاقات `{{city}}`"), "نوع القيمة" and "يقبل أكثر من قيمة".
 - **The source group:** a segmented control with "يكتبها المشاهد", "قائمة ثابتة", and "من استعلام", and one line under it on what each source means. A filter sends only the source it shows: the fixed values or the query, never both. Switching source keeps what the other sources held until the filter is saved.

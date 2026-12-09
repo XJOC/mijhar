@@ -1,0 +1,107 @@
+import type { ReactNode } from 'react';
+
+import type { ColumnRef } from '../../api/builder';
+import { t, type MessageKey } from '../../i18n';
+import { useBuilderEnv } from './BuilderContext';
+import { BuilderIcon } from './builderIcons';
+import type { ColumnInfo, TypeWord } from './columnInfo';
+import { columnLabel, displayName, tableLabel, type DisplayName } from './labels';
+import { isComputedRef } from './refs';
+
+/** A raw table or column name: JetBrains Mono, left to right and isolated inside Arabic text. */
+export function Id({ children, className = '' }: { children: ReactNode; className?: string }) {
+  return (
+    <bdi dir="ltr" className={`font-mono text-mono-small ${className}`}>
+      {children}
+    </bdi>
+  );
+}
+
+/** The admin's name with the original beside it in mono, or the original alone. */
+export function NameView({ name, struck = false }: { name: DisplayName; struck?: boolean }) {
+  const strike = struck ? 'text-down line-through decoration-1' : '';
+  if (name.original === null) {
+    return <Id className={strike}>{name.text}</Id>;
+  }
+  return (
+    <>
+      <span className={strike}>{name.text}</span> <Id className={`text-muted ${strike}`}>{name.original}</Id>
+    </>
+  );
+}
+
+export function TableName({ table, struck = false }: { table: string; struck?: boolean }) {
+  const { labels } = useBuilderEnv();
+  return <NameView name={displayName(tableLabel(labels, table), table)} struck={struck} />;
+}
+
+/**
+ * The name of a column of a table, with the admin's name for it when there is one. `qualified` writes the
+ * original with its table ("customers.city"), as a column of a joined table is named.
+ */
+export function TableColumnName({ table, name, struck = false, qualified = false }: { table: string; name: string; struck?: boolean; qualified?: boolean }) {
+  const { labels } = useBuilderEnv();
+  return <NameView name={displayName(columnLabel(labels, table, name), qualified ? `${table}.${name}` : name)} struck={struck} />;
+}
+
+/**
+ * A column of the question as a pill words it: a column of the base table by its name, a column of a joined
+ * table with its table before it ("customers.city"), a computed column by its name.
+ */
+export function RefName({ column, struck = false }: { column: ColumnRef; struck?: boolean }) {
+  const { def } = useBuilderEnv();
+  if (isComputedRef(column)) {
+    return <Id className={struck ? 'text-down line-through decoration-1' : ''}>{column.computed}</Id>;
+  }
+  if (column.table === def.table) {
+    return <TableColumnName table={column.table} name={column.name} struck={struck} />;
+  }
+  return <TableColumnName table={column.table} name={column.name} struck={struck} qualified />;
+}
+
+const TYPE_WORD: Record<TypeWord, MessageKey> = {
+  text: 'builder.type.text',
+  number: 'builder.type.number',
+  date: 'builder.type.date',
+  json: 'builder.type.json',
+  other: 'builder.type.other',
+};
+
+export function typeWord(info: ColumnInfo): string {
+  return info.computed ? t('builder.type.computed') : t(TYPE_WORD[info.word]);
+}
+
+export function TypeIcon({ info }: { info: ColumnInfo }) {
+  return <BuilderIcon name={info.computed ? 'computed' : info.word} className="text-muted" />;
+}
+
+/** A 13px explanation under a step, the size of every explanation in the builder. */
+export function Hint({ children }: { children: ReactNode }) {
+  return <p className="text-label text-muted text-pretty">{children}</p>;
+}
+
+/** A step's own error in the coral colour, with its warning mark. */
+export function StepError({ children }: { children: ReactNode }) {
+  return (
+    <p role="alert" className="flex items-start gap-1.5 text-label text-down text-pretty">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="mt-1 shrink-0">
+        <path d="M12 4l9 16H3zM12 10v4M12 17h.01" />
+      </svg>
+      <span>{children}</span>
+    </p>
+  );
+}
+
+/** Text with `{name}` slots filled by elements, so a sentence stays one translatable string. */
+export function Sentence({ text, slots }: { text: string; slots: Record<string, ReactNode> }) {
+  const parts = text.split(/(\{[a-z_]+\})/);
+  return (
+    <>
+      {parts.map((part, index) => {
+        const slot = /^\{([a-z_]+)\}$/.exec(part)?.[1];
+        // The text is split at the same places on every render, so the position is a stable key.
+        return <span key={index}>{slot === undefined ? part : (slots[slot] ?? part)}</span>;
+      })}
+    </>
+  );
+}

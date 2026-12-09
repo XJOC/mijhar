@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Widget } from '../../api/types';
+import { emptyDef } from '../builder/defOps';
+import { bareDef } from '../builder/testDefs';
 import type { QueryWidget } from '../dashboards/cardKind';
 import { defaultHeight, emptyWidget, setupProblem, toNewWidget, toWidgetBody, validateWidget, widgetToForm, withType } from './widgetInput';
 
@@ -47,6 +49,25 @@ describe('emptyWidget', () => {
 
 });
 
+describe('the question builder field', () => {
+  it('reads the definition of a builder card and nothing for a SQL card', () => {
+    expect(widgetToForm(saved).builder).toBeNull();
+    expect(widgetToForm({ ...saved, builder: bareDef() }).builder).toEqual(bareDef());
+  });
+
+  it('is sent with every save, and null when the card was detached', () => {
+    const built = { ...widgetToForm({ ...saved, builder: bareDef() }), sql_query: 'SELECT `orders`.* FROM `orders`' };
+    expect(toWidgetBody(saved, built).builder).toEqual(bareDef());
+    expect(toWidgetBody(saved, { ...built, builder: null }).builder).toBeNull();
+    expect(toNewWidget(3, built, [saved], null).builder).toEqual(bareDef());
+  });
+
+  it('starts a new card with the empty question when the project is a MySQL one', () => {
+    expect(emptyWidget(1, emptyDef()).builder).toEqual(emptyDef());
+    expect(emptyWidget(1).builder).toBeNull();
+  });
+});
+
 describe('widgetToForm', () => {
   it("opens a saved card on its own project, not the dashboard's", () => {
     expect(widgetToForm(saved).project_id).toBe(2);
@@ -68,6 +89,7 @@ describe('toNewWidget', () => {
       height: 1,
       project_id: 1,
       tab_id: null,
+      builder: null,
     });
   });
 
@@ -115,6 +137,7 @@ describe('toWidgetBody', () => {
       height: 2,
       project_id: 2,
       tab_id: null,
+      builder: null,
     });
   });
 

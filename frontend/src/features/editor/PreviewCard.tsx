@@ -25,7 +25,14 @@ interface PreviewCardProps {
   /** The SQL changed after this result: the stamp warns and the body dims. */
   stale: boolean;
   onRun: () => void;
+  /** Set for a builder card: what its question allows the card to show before and instead of a result. */
+  builder?: BuilderCardState;
+  /** The preview shows the first 100 rows of a question with no summary, and the stamp says so. */
+  capped?: boolean;
 }
+
+/** `no_table` and `broken` hold the question back; `loading` is the schema still being read. */
+export type BuilderCardState = 'no_table' | 'broken' | 'loading' | 'ready';
 
 // The board's tools, drawn in the board's order but doing nothing here.
 const INERT_TOOLS = cardTools({
@@ -50,9 +57,15 @@ function Message({ children, action }: { children: ReactNode; action?: ReactNode
   );
 }
 
-function PreviewBody({ form, preview, filtered, onRun }: Omit<PreviewCardProps, 'layout' | 'stale'>) {
+function PreviewBody({ form, preview, filtered, onRun, builder }: Omit<PreviewCardProps, 'layout' | 'stale' | 'capped'>) {
   const kind = form.chart_type;
-  if (preview.pending) {
+  if (builder === 'no_table') {
+    return <Message>{t('builder.card_no_table')}</Message>;
+  }
+  if (builder === 'broken') {
+    return <Message>{t('builder.card_broken')}</Message>;
+  }
+  if (preview.pending || builder === 'loading') {
     return NEW_TYPES.includes(kind) ? <ChartSkeleton kind={kind} /> : <CardSkeleton kind={kind} bars={drawsBarList(kind, form.visual_config, undefined)} />;
   }
   if (preview.error !== null) {
@@ -63,10 +76,10 @@ function PreviewBody({ form, preview, filtered, onRun }: Omit<PreviewCardProps, 
     );
   }
   if (preview.result === null) {
-    return <Message>{t('editor.card_not_run')}</Message>;
+    return <Message>{t(builder === undefined ? 'editor.card_not_run' : 'builder.card_not_run')}</Message>;
   }
   if (preview.result.rows.length === 0) {
-    return <Message>{filtered ? t('editor.empty_values') : t('widget.empty')}</Message>;
+    return <Message>{filtered ? t('editor.empty_values') : t(builder === undefined ? 'widget.empty' : 'builder.card_empty')}</Message>;
   }
   return (
     <ErrorBoundary fallback={(reset) => <CardRenderFailed kind={kind} onRetry={reset} />}>
@@ -76,13 +89,14 @@ function PreviewBody({ form, preview, filtered, onRun }: Omit<PreviewCardProps, 
 }
 
 /** "معاينة 09:14:03": when the shown result arrived, and in warn when the SQL moved on since. */
-function Stamp({ at, stale }: { at: number; stale: boolean }) {
+function Stamp({ at, stale, capped }: { at: number; stale: boolean; capped: boolean }) {
   return (
     <span className={`text-label whitespace-nowrap ${stale ? 'text-warn' : 'text-muted'}`}>
       {t('editor.stamp')}{' '}
       <time dateTime={new Date(at).toISOString()} dir="ltr" className="font-mono text-mono-small">
         {formatRunTime(at)}
       </time>
+      {capped && `${t('list.comma')} ${t('builder.first_rows')}`}
       {stale && `${t('list.comma')} ${t('editor.before_edit')}`}
     </span>
   );
@@ -92,12 +106,12 @@ function Stamp({ at, stale }: { at: number; stale: boolean }) {
  * The card as the board draws it, from the board's own parts, with the
  * preview's result in place of the card's run (DESIGN.md, Card editor: Preview).
  */
-export function PreviewCard({ form, preview, layout, filtered, stale, onRun }: PreviewCardProps) {
+export function PreviewCard({ form, preview, layout, filtered, stale, onRun, builder, capped = false }: PreviewCardProps) {
   const headingId = useId();
   const result = preview.pending || preview.error !== null ? null : preview.result;
   const compact = form.chart_type === 'kpi' || drawsBarList(form.chart_type, form.visual_config, result ?? undefined);
   const shownAt = result === null ? null : (preview.lastGood?.at ?? null);
-  const stamp = shownAt === null ? null : <Stamp at={shownAt} stale={stale} />;
+  const stamp = shownAt === null ? null : <Stamp at={shownAt} stale={stale} capped={capped} />;
   const bleed = form.chart_type === 'table' && result !== null && result.rows.length > 0;
   return (
     <section
@@ -114,7 +128,7 @@ export function PreviewCard({ form, preview, layout, filtered, stale, onRun }: P
         inert
       />
       <div className={`flex min-h-0 flex-1 flex-col ${bleed ? '-mx-3.5 -mb-3.5 mt-2.5' : 'mt-1 overflow-auto'} ${stale && result !== null ? 'opacity-50' : ''}`}>
-        <PreviewBody form={form} preview={preview} filtered={filtered} onRun={onRun} />
+        <PreviewBody form={form} preview={preview} filtered={filtered} onRun={onRun} {...(builder === undefined ? {} : { builder })} />
       </div>
       {form.chart_type === 'kpi' && stamp !== null && <div className="mt-2">{stamp}</div>}
     </section>

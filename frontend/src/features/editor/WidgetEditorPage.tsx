@@ -82,7 +82,10 @@ function WidgetLoader({ dashboardId, widgetId }: WidgetLoaderProps) {
       </PagePadding>
     );
   }
+  // A new card on a MySQL project starts in the question builder; any other starts as SQL.
+  const kind = projects.data.find((item) => item.id === project.id)?.kind;
+  const entry = { builder: kind === 'mysql', table: null, needsDashboard: false };
   return (
-    <WidgetEditor key={widgetId ?? 'new'} dashboard={view} widget={widget} projectId={project.id} projects={projects.data} />
+    <WidgetEditor key={widgetId ?? 'new'} dashboard={view} widget={widget} projectId={project.id} projects={projects.data} entry={entry} />
   );
 }

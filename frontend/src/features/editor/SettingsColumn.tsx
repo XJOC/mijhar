@@ -1,8 +1,9 @@
-import { useId, type KeyboardEvent, type ReactNode } from 'react';
+import { useId, useState, type KeyboardEvent, type ReactNode } from 'react';
 
 import type { DashboardFilter, FilterValues, Project, QueryResult } from '../../api/types';
 import { t, type MessageKey } from '../../i18n';
 import { FilterField } from '../dashboards/FilterField';
+import { BuilderSwitch, QuestionSide, SuggestionLine, type Side } from './BuilderSide';
 import { ClickGroup } from './ClickGroup';
 import { ColumnsGroup } from './ColumnsGroup';
 import { SETTINGS_SELECT } from './columnControls';
@@ -10,6 +11,7 @@ import { HEIGHT_LABEL } from './layoutInput';
 import { readerPreview } from './readerPreview';
 import { Segmented } from './Segmented';
 import { TypeTiles } from './TypeTiles';
+import type { BuilderCard } from './useBuilderCard';
 import { withType, type WidgetForm } from './widgetInput';
 import { HEIGHTS, WIDTHS } from './widgetList';
 
@@ -25,6 +27,7 @@ interface SettingsColumnProps {
   values: FilterValues;
   onValues: (values: FilterValues) => void;
   onRun: () => void;
+  builder: BuilderCard;
 }
 
 /** One group of the column under a 13px ink-2 heading, with a seam below. */
@@ -107,16 +110,14 @@ function ProjectGroup({ value, projects, onChange }: { value: number; projects: 
   );
 }
 
-/** The fixed column at inline-start: project, type, columns, size, and trial filter values. */
-export function SettingsColumn({ form, onForm, isNew, projects, onProject, result, filters, values, onValues, onRun }: SettingsColumnProps) {
+/** The groups of the display side, which is the whole column of a SQL card. */
+function DisplayGroups({ form, onForm, isNew, projects, onProject, result, filters, values, onValues, onRun, builder }: SettingsColumnProps) {
   return (
-    <aside
-      aria-label={t('editor.settings')}
-      className="overflow-auto border-e border-seam bg-panel max-phone:order-3 max-phone:overflow-visible max-phone:border-y max-phone:border-e-0"
-    >
+    <>
       <ProjectGroup value={form.project_id} projects={projects} onChange={onProject} />
       <SettingsGroup title="widgets.chart_type">
         <TypeTiles value={form.chart_type} onChange={(type) => onForm(withType(form, type, isNew))} />
+        {builder.active && <SuggestionLine builder={builder} form={form} />}
       </SettingsGroup>
       <ColumnsGroup
         type={form.chart_type}
@@ -152,6 +153,28 @@ export function SettingsColumn({ form, onForm, isNew, projects, onProject, resul
       </SettingsGroup>
       {filters.length > 0 && <PreviewFilters filters={filters} values={values} onValues={onValues} onRun={onRun} />}
       <ReaderGroup form={form} result={result} />
+    </>
+  );
+}
+
+/**
+ * The fixed column at inline-start. A SQL card shows the display groups. A builder card heads them with
+ * "السؤال / العرض" and shows the four steps of the question under the first.
+ */
+export function SettingsColumn(props: SettingsColumnProps) {
+  const { builder, filters, form } = props;
+  const [side, setSide] = useState<Side>('question');
+  return (
+    <aside
+      aria-label={t('editor.settings')}
+      className="overflow-auto border-e border-seam bg-panel max-phone:order-3 max-phone:overflow-visible max-phone:border-y max-phone:border-e-0"
+    >
+      {builder.active && <BuilderSwitch side={side} onSide={setSide} />}
+      {builder.active && side === 'question' ? (
+        <QuestionSide builder={builder} filters={filters} projectId={form.project_id} />
+      ) : (
+        <DisplayGroups {...props} onForm={builder.active ? builder.onUserForm : props.onForm} />
+      )}
     </aside>
   );
 }

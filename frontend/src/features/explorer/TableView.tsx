@@ -10,6 +10,7 @@ import { columnLabel, displayName, type LabelIndex } from '../builder/labels';
 import { ExplorerQueryView } from './ExplorerQueryView';
 import { FilterBadge } from './FilterBadge';
 import { LabelsSlot } from './LazyLabelsPanel';
+import { NamePair } from './NamePair';
 import { Pager } from './Pager';
 import { SearchBar } from './SearchBar';
 import { TableAdminActions } from './TableAdminActions';
@@ -95,6 +96,7 @@ export function TableView({ projectId, table, labels }: { projectId: number; tab
             onSort={(column) => update({ ...state, page: 1, sort: nextSort(state.sort, column) })}
             renderCell={renderCell}
             keyColumns={keyColumns}
+            columnHeader={(column) => <NamePair name={displayName(columnLabel(labels, table.name, column), column)} />}
             emptyMessage="explorer.no_rows"
             variant="page"
           />

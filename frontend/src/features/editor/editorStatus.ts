@@ -51,3 +51,45 @@ export function editorStatus(state: EditorState): EditorStatus {
   }
   return { primary, saveDisabled: blank, note, noteWarn: runFirst };
 }
+
+/** What the builder adds to the editor's facts (docs/design/builder.md, "Card editor (update)"). */
+export interface BuilderFacts {
+  /** The preview runs by itself after a confirmed change; false for big tables and views. */
+  auto: boolean;
+  /** The question has no table yet, or names a table, column or filter that is gone: it cannot run. */
+  broken: boolean;
+  /** A card opened from the table explorer has no dashboard until one is picked. */
+  needsDashboard: boolean;
+}
+
+/**
+ * The builder's own version of the one-primary rule. A builder card has no stale SQL, since the browser
+ * writes it, so Save is primary whenever there are unsaved changes and the last run did not fail. Run is
+ * primary after a failure, and while the preview waits for it on a big table. A question that cannot run
+ * holds both back and says why.
+ */
+export function builderStatus(state: EditorState, facts: BuilderFacts): EditorStatus {
+  const waits = !facts.auto && (!state.ran || state.sqlNewerThanRun);
+  const runFirst = state.lastRunFailed || waits;
+  const blank = state.titleBlank || state.sqlBlank;
+  const saveDisabled = blank || facts.broken || facts.needsDashboard;
+  let note: MessageKey = state.dirty ? 'editor.note_dirty' : 'editor.note_saved';
+  if (blank) {
+    note = 'builder.note_blank';
+  } else if (facts.broken) {
+    note = 'builder.note_broken';
+  } else if (facts.needsDashboard) {
+    note = 'builder.note_dashboard';
+  } else if (state.lastRunFailed) {
+    note = 'editor.note_failed';
+  } else if (waits) {
+    note = state.ran ? 'editor.note_stale' : 'editor.note_not_run';
+  }
+  let primary: EditorStatus['primary'] = null;
+  if (runFirst && !facts.broken && !state.sqlBlank) {
+    primary = 'run';
+  } else if (state.dirty && !saveDisabled && !runFirst) {
+    primary = 'save';
+  }
+  return { primary, saveDisabled, note, noteWarn: runFirst || facts.broken || facts.needsDashboard };
+}

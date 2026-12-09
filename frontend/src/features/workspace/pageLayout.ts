@@ -10,7 +10,8 @@ export interface PageLayout {
 // The card editor is a workbench that needs the full width, and its breadcrumb
 // is the way back (DESIGN.md, Card editor, Focus). The dashboard and its
 // editor keep the tree, because moving between dashboards happens there.
-const CARD_EDITOR = ['/admin/widgets/:id', '/admin/dashboards/:id/widgets/new'];
+// `/editor/new` is the same editor opened from the table explorer, with no dashboard yet.
+const CARD_EDITOR = ['/admin/widgets/:id', '/admin/dashboards/:id/widgets/new', '/editor/new'];
 const FULL_BLEED_WITH_TREE = ['/dashboards/:id'];
 
 function matchesAny(patterns: readonly string[], pathname: string): boolean {

@@ -1,14 +1,17 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 
-import type { DashboardView, Project, Widget } from '../../api/types';
+import type { DashboardView, Project, Schema, Widget } from '../../api/types';
+import type { Crumb } from '../../components/Breadcrumbs';
 import { t } from '../../i18n';
+import { LinkProvider } from '../builder/BuilderContext';
 import { useSchema } from '../explorer/schema';
+import { BuilderQueryPanel } from './BuilderQueryPanel';
 import { EditorHeader } from './EditorHeader';
 import { PreviewArea } from './PreviewArea';
 import { QueryPanel } from './QueryPanel';
 import { SourceTabs } from './SourceTabs';
 import { SettingsColumn } from './SettingsColumn';
-import { useCardDraft } from './useCardDraft';
+import { useCardDraft, type CardDraft, type CardEntry } from './useCardDraft';
 
 interface WidgetEditorProps {
   dashboard: DashboardView;
@@ -18,6 +21,10 @@ interface WidgetEditorProps {
   projectId: number;
   /** Every project, from the admin's list; the card may run on any of them. */
   projects: readonly Project[];
+  /** How a new card starts: in the question builder, from which table, and whether it still needs a dashboard. */
+  entry: CardEntry;
+  /** For a card opened from the table explorer: where it came from, where cancel goes, and the dashboard select. */
+  chrome?: { crumbs: Crumb[]; cancelTo: string; dashboardPick: ReactNode };
 }
 
 interface WorkbenchProps {
@@ -52,11 +59,42 @@ function Workbench({ onSubmit, header, settings, children }: WorkbenchProps) {
   );
 }
 
-export function WidgetEditor({ dashboard, widget, projectId, projects }: WidgetEditorProps) {
-  const draft = useCardDraft(dashboard, widget, projectId);
-  const { form, setForm, preview } = draft;
+interface CardQueryProps {
+  draft: CardDraft;
+  filterNames: readonly string[];
+  schema: Schema | undefined;
+  runPrimary: boolean;
+}
+
+/** The card's query area: the generated SQL of a builder card, or the SQL editor of any other. */
+function CardQuery({ draft, filterNames, schema, runPrimary }: CardQueryProps) {
+  const { form, setForm, preview, builder } = draft;
+  if (builder.active) {
+    return <BuilderQueryPanel builder={builder} preview={preview} onRun={draft.run} runPrimary={runPrimary} />;
+  }
+  return (
+    <QueryPanel
+      sql={form.sql_query}
+      onSql={(sql_query) => setForm((current) => ({ ...current, sql_query }))}
+      filterNames={filterNames}
+      schema={schema}
+      preview={preview}
+      onRun={draft.run}
+      runPrimary={runPrimary}
+      sqlNewerThanRun={draft.sqlNewerThanRun}
+      {...(builder.canReattach ? { onReattach: builder.reattach } : {})}
+    />
+  );
+}
+
+export function WidgetEditor({ dashboard, widget, projectId, projects, entry, chrome }: WidgetEditorProps) {
+  const draft = useCardDraft(dashboard, widget, projectId, entry);
+  const { form, setForm, preview, builder } = draft;
+  // The choice lit in the question and the lines it wrote light together, so both sides read one state.
+  const [lit, setLit] = useState<string | null>(null);
   // A failure here (such as catalog_too_large) only costs table completion, so it is not shown.
   const schema = useSchema(form.project_id);
+  const runPrimary = draft.status.primary === 'run';
 
   const header = (
     <EditorHeader
@@ -71,6 +109,7 @@ export function WidgetEditor({ dashboard, widget, projectId, projects }: WidgetE
       saveDisabled={draft.status.saveDisabled}
       saving={draft.save.isPending}
       saveError={draft.save.error}
+      {...chrome}
     />
   );
   const settings = (
@@ -85,28 +124,15 @@ export function WidgetEditor({ dashboard, widget, projectId, projects }: WidgetE
       values={draft.values}
       onValues={draft.setValues}
       onRun={draft.run}
+      builder={builder}
     />
   );
   return (
-    <Workbench onSubmit={draft.submit} header={header} settings={settings}>
-      <SourceTabs
-        dashboard={dashboard}
-        draft={draft}
-        schema={schema.data}
-        sql={
-          <QueryPanel
-            sql={form.sql_query}
-            onSql={(sql_query) => setForm((current) => ({ ...current, sql_query }))}
-            filterNames={dashboard.filters.map((filter) => filter.name)}
-            schema={schema.data}
-            preview={preview}
-            onRun={draft.run}
-            runPrimary={draft.status.primary === 'run'}
-            sqlNewerThanRun={draft.sqlNewerThanRun}
-          />
-        }
-      />
-      <PreviewArea dashboard={dashboard} widgetId={widget?.id ?? null} draft={draft} runPrimary={draft.status.primary === 'run'} />
-    </Workbench>
+    <LinkProvider value={{ lit, setLit }}>
+      <Workbench onSubmit={draft.submit} header={header} settings={settings}>
+        <SourceTabs dashboard={dashboard} draft={draft} schema={schema.data} sql={<CardQuery draft={draft} filterNames={dashboard.filters.map((filter) => filter.name)} schema={schema.data} runPrimary={runPrimary} />} />
+        <PreviewArea dashboard={dashboard} widgetId={widget?.id ?? null} draft={draft} runPrimary={runPrimary} needsDashboard={entry.needsDashboard} />
+      </Workbench>
+    </LinkProvider>
   );
 }
