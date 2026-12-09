@@ -266,12 +266,12 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn kind_other_than_mysql_is_unsupported() {
+    async fn kind_other_than_mysql_and_postgres_is_unsupported() {
         let (_dir, state) = test_support::state().await.unwrap();
         let (_me, cookie) = signed_in(&state.pool, "a@x.com", Role::Admin, 3600)
             .await
             .unwrap();
-        for kind in ["postgres", "sqlite", "oracle", ""] {
+        for kind in ["sqlite", "oracle", "Postgres", ""] {
             let mut body = fields("sales", "SALES_URL");
             body["kind"] = json!(kind);
             let sent = call(&state, Method::POST, URI, &cookie, Some(body))
@@ -280,6 +280,23 @@ mod tests {
             assert_eq!(sent.status, StatusCode::UNPROCESSABLE_ENTITY, "{kind}");
             assert_eq!(sent.body, json!({ "code": "source_kind_unsupported" }));
         }
+    }
+
+    #[tokio::test]
+    async fn a_postgres_project_is_created_with_its_schema_as_db_name() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        let (_me, cookie) = signed_in(&state.pool, "a@x.com", Role::Admin, 3600)
+            .await
+            .unwrap();
+        let mut body = fields("sales", "SALES_URL");
+        body["kind"] = json!("postgres");
+        body["db_name"] = json!("public");
+        let sent = call(&state, Method::POST, URI, &cookie, Some(body))
+            .await
+            .unwrap();
+        assert_eq!(sent.status, StatusCode::CREATED);
+        assert_eq!(sent.body["kind"], "postgres");
+        assert_eq!(sent.body["db_name"], "public");
     }
 
     #[tokio::test]

@@ -46,7 +46,11 @@ SALES_DB_URL=mysql://reader:password@db.internal:3306/sales
 
 **The database name at the end of the URL is optional** (`/sales` above). The database the server connects to is always the one you type in the project's "database name" field, even if the URL names another. Queries refer to tables without a database name (`SELECT * FROM orders`), so they read from the field's database. The table browser lists its tables, and it is the only database a query may name.
 
-Give the `reader` user `SELECT` on the project's database only. After any change to the settings file, restart the server.
+Give the `reader` user `SELECT` on the project's database only.
+
+**PostgreSQL projects** use a URL that starts with `postgres://` and names the database: `SALES_DB_URL=postgres://reader:password@db.internal:5432/sales`. Choose "PostgreSQL" as the project's type, and type the **schema** in the "schema name" field (for example `public`). Queries read only that schema, and the session is read-only. Give the user `CONNECT` on the database, `USAGE` on the schema and `SELECT` on its tables (`GRANT USAGE ON SCHEMA public TO reader; GRANT SELECT ON ALL TABLES IN SCHEMA public TO reader;`). A table the user cannot select does not appear in the table browser.
+
+After any change to the settings file, restart the server.
 
 The file holds secrets: only root and the `mijhar` group should be able to read it.
 

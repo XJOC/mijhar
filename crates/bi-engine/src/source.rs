@@ -10,19 +10,21 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use sqlx::mysql::MySqlPool;
+use sqlx::postgres::PgPool;
 use tokio::time::Instant;
 
 use crate::EngineError;
 use crate::executor::{Fetched, Format};
 use crate::explorer::Catalog;
 use crate::limits::Limits;
-use crate::mysql::{self, session};
 use crate::template::Rendered;
+use crate::{mysql, postgres};
 
 /// Engines a project can use. A variant is added when its engine is built.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SourceKind {
     MySql,
+    Postgres,
 }
 
 impl SourceKind {
@@ -31,6 +33,7 @@ impl SourceKind {
     pub fn from_name(kind: &str) -> Result<Self, EngineError> {
         match kind {
             "mysql" => Ok(Self::MySql),
+            "postgres" => Ok(Self::Postgres),
             _ => Err(EngineError::SourceKindUnsupported),
         }
     }
@@ -44,7 +47,8 @@ pub struct ProjectSource {
     pub kind: SourceKind,
     /// Name of the environment variable that holds the connection URL.
     pub env_url_key: String,
-    /// The only database the project's queries may name.
+    /// The only database the project's queries may name. For PostgreSQL the
+    /// connection URL names the database, so this is the only schema.
     pub db_name: String,
     pub max_connections: u32,
     pub limits: Limits,
@@ -55,6 +59,7 @@ pub struct ProjectSource {
 #[derive(Debug, Clone)]
 pub(crate) enum Pool {
     MySql(MySqlPool),
+    Postgres(PgPool),
 }
 
 impl Pool {
@@ -73,18 +78,23 @@ impl Pool {
             Self::MySql(pool) => {
                 mysql::read::read(pool, rendered, limits, format, page_rows, deadline).await
             }
+            Self::Postgres(pool) => {
+                postgres::read::read(pool, rendered, limits, format, page_rows, deadline).await
+            }
         }
     }
 
     async fn catalog(&self, db_name: &str, deadline: Instant) -> Result<Catalog, EngineError> {
         match self {
             Self::MySql(pool) => mysql::catalog::load(pool, db_name, deadline).await,
+            Self::Postgres(pool) => postgres::catalog::load(pool, db_name, deadline).await,
         }
     }
 
     async fn close(&self) {
         match self {
             Self::MySql(pool) => pool.close().await,
+            Self::Postgres(pool) => pool.close().await,
         }
     }
 }
@@ -209,13 +219,21 @@ fn open(project: &ProjectSource) -> Result<Pool, EngineError> {
         SourceKind::MySql => {
             // The catalog and the guard read `db_name`, so the connection
             // must use it too, whatever database the URL names, if any.
-            let options = session::connect_options(&url)?.database(&project.db_name);
-            Ok(Pool::MySql(session::pool(
+            let options = mysql::session::connect_options(&url)?.database(&project.db_name);
+            Ok(Pool::MySql(mysql::session::pool(
                 options,
                 project.max_connections,
                 project.query_timeout,
             )))
         }
+        // The URL names the database; `db_name` is the schema, which goes
+        // into the session's search path.
+        SourceKind::Postgres => Ok(Pool::Postgres(postgres::session::pool(
+            postgres::session::connect_options(&url)?,
+            project.max_connections,
+            project.query_timeout,
+            &project.db_name,
+        ))),
     }
 }
 
@@ -241,7 +259,8 @@ mod tests {
     #[test]
     fn engines_not_built_yet_are_refused() {
         assert_eq!(SourceKind::from_name("mysql"), Ok(SourceKind::MySql));
-        for kind in ["postgres", "sqlite", "MYSQL", ""] {
+        assert_eq!(SourceKind::from_name("postgres"), Ok(SourceKind::Postgres));
+        for kind in ["sqlite", "MYSQL", "Postgres", "postgresql", ""] {
             assert_eq!(
                 SourceKind::from_name(kind),
                 Err(EngineError::SourceKindUnsupported)
@@ -267,6 +286,7 @@ mod tests {
         fn mysql(pool: Pool) -> MySqlPool {
             match pool {
                 Pool::MySql(pool) => pool,
+                Pool::Postgres(_) => panic!("expected a MySQL pool"),
             }
         }
 

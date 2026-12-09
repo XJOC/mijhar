@@ -7,8 +7,9 @@ const LOGIN_PATH = '/login';
  * keeping. The server refuses anything that is not a local path; this only
  * avoids sending what can never be one, and never sends /login back to itself.
  */
-function returnPath(path: string | null | undefined): string | null {
-  if (path === null || path === undefined || !path.startsWith('/')) {
+export function returnPath(path: string | null | undefined): string | null {
+  // "//host" and "/\host" are read by a browser as another site.
+  if (path === null || path === undefined || !path.startsWith('/') || path.startsWith('//') || path.startsWith('/\\')) {
     return null;
   }
   const [pathname] = path.split('?', 1);

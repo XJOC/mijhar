@@ -8,7 +8,7 @@ use std::time::Instant;
 use crate::EngineError;
 use crate::executor::{self, Execution, Fetched, Format};
 use crate::limits::QueryLimiter;
-use crate::source::{ProjectSource, Sources};
+use crate::source::{ProjectSource, SourceKind, Sources};
 use crate::template::{BindValue, Rendered};
 
 /// The project's tables and views, sorted by name.
@@ -100,7 +100,7 @@ pub async fn browse(
     page: PageRequest,
 ) -> Page {
     let started = Instant::now();
-    let build = |catalog: &Catalog| page_sql(catalog, query, page);
+    let build = |catalog: &Catalog| page_sql(catalog, query, page, project.kind);
     let result = run(
         sources,
         limiter,
@@ -126,7 +126,8 @@ pub async fn export(
     query: &TableQuery<'_>,
 ) -> Execution {
     let started = Instant::now();
-    let build = |catalog: &Catalog| export_sql(catalog, query, project.limits.max_rows);
+    let build =
+        |catalog: &Catalog| export_sql(catalog, query, project.limits.max_rows, project.kind);
     let result = run(sources, limiter, project, build, Format::Csv, None).await;
     executor::finish(project, started, result.map(|f| f.output))
 }
@@ -199,6 +200,7 @@ pub(crate) fn page_sql(
     catalog: &Catalog,
     query: &TableQuery<'_>,
     page: PageRequest,
+    kind: SourceKind,
 ) -> Result<Rendered, EngineError> {
     if page.number == 0 || page.size == 0 || page.size > MAX_PAGE_SIZE {
         return Err(EngineError::ExplorerInvalidPage);
@@ -206,7 +208,7 @@ pub(crate) fn page_sql(
     let offset = (page.number - 1)
         .checked_mul(page.size)
         .ok_or(EngineError::ExplorerInvalidPage)?;
-    build(catalog, query, page.size + 1, Some(offset))
+    build(catalog, query, page.size + 1, Some(offset), kind)
 }
 
 /// The query for an export. One row past `max_rows` lets the read mark the
@@ -215,8 +217,9 @@ pub(crate) fn export_sql(
     catalog: &Catalog,
     query: &TableQuery<'_>,
     max_rows: u64,
+    kind: SourceKind,
 ) -> Result<Rendered, EngineError> {
-    build(catalog, query, max_rows.saturating_add(1), None)
+    build(catalog, query, max_rows.saturating_add(1), None, kind)
 }
 
 fn build(
@@ -224,41 +227,77 @@ fn build(
     query: &TableQuery<'_>,
     limit: u64,
     offset: Option<u64>,
+    kind: SourceKind,
 ) -> Result<Rendered, EngineError> {
     let table = catalog
         .table(query.table)
         .ok_or(EngineError::ExplorerUnknownTable)?;
-    let mut sql = format!("SELECT * FROM {}", quote(&table.name));
+    let mut sql = format!("SELECT * FROM {}", quote(&table.name, kind));
     let mut binds = Vec::new();
     let mut keyword = " WHERE ";
     if let Some(search) = query.search.filter(|search| !search.text.is_empty()) {
         let column = column(table, search.column)?;
-        // `!` and not the default `\`, whose meaning depends on the
-        // server's sql_mode.
-        sql.push_str(&format!("{keyword}{} LIKE ? ESCAPE '!'", quote(column)));
+        // `!` and not the default `\`, whose meaning depends on the server's
+        // settings. MySQL compares case-insensitively by collation; PostgreSQL
+        // needs `ILIKE`, and a cast, since `LIKE` takes only text.
+        let target = match kind {
+            SourceKind::MySql => quote(&column.name, kind),
+            SourceKind::Postgres => format!("CAST({} AS text)", quote(&column.name, kind)),
+        };
+        let operator = match kind {
+            SourceKind::MySql => "LIKE",
+            SourceKind::Postgres => "ILIKE",
+        };
+        let marker = marker(kind, binds.len());
+        sql.push_str(&format!("{keyword}{target} {operator} {marker} ESCAPE '!'"));
         binds.push(BindValue::Text(format!("%{}%", escape_like(search.text))));
         keyword = " AND ";
     }
     if let Some(filter) = query.filter {
         let column = column(table, filter.column)?;
-        sql.push_str(&format!("{keyword}{} = ?", quote(column)));
+        let name = quote(&column.name, kind);
+        let marker = marker(kind, binds.len());
+        match kind {
+            SourceKind::MySql => sql.push_str(&format!("{keyword}{name} = {marker}")),
+            // A text value does not compare with a number or a date column
+            // in PostgreSQL, so the bound text is cast to the column's own
+            // type, which the server's catalog spelled. The column stays bare
+            // on its side, so an index on it still serves the lookup.
+            SourceKind::Postgres => sql.push_str(&format!(
+                "{keyword}{name} = CAST({marker} AS {})",
+                column.data_type
+            )),
+        }
         binds.push(BindValue::Text(filter.value.to_owned()));
     }
-    order_by(&mut sql, table, query.sort)?;
-    sql.push_str(" LIMIT ?");
+    order_by(&mut sql, table, query.sort, kind)?;
+    sql.push_str(&format!(" LIMIT {}", marker(kind, binds.len())));
     binds.push(BindValue::Int(i64::try_from(limit).unwrap_or(i64::MAX)));
     if let Some(offset) = offset {
-        sql.push_str(" OFFSET ?");
+        sql.push_str(&format!(" OFFSET {}", marker(kind, binds.len())));
         let offset = i64::try_from(offset).map_err(|_| EngineError::ExplorerInvalidPage)?;
         binds.push(BindValue::Int(offset));
     }
     Ok(Rendered { sql, binds })
 }
 
+/// The bind marker for the value after `bound` earlier ones.
+fn marker(kind: SourceKind, bound: usize) -> String {
+    match kind {
+        SourceKind::MySql => "?".to_owned(),
+        SourceKind::Postgres => format!("${}", bound + 1),
+    }
+}
+
 /// The user's column first, then the primary key, so rows with equal values
 /// keep their place and no row moves between pages. A table without a
 /// primary key and without a sort has no fixed order.
-fn order_by(sql: &mut String, table: &Table, sort: Option<Sort<'_>>) -> Result<(), EngineError> {
+fn order_by(
+    sql: &mut String,
+    table: &Table,
+    sort: Option<Sort<'_>>,
+    kind: SourceKind,
+) -> Result<(), EngineError> {
     let mut separator = " ORDER BY ";
     let mut sorted = None;
     if let Some(sort) = sort {
@@ -267,13 +306,16 @@ fn order_by(sql: &mut String, table: &Table, sort: Option<Sort<'_>>) -> Result<(
             SortDirection::Asc => "ASC",
             SortDirection::Desc => "DESC",
         };
-        sql.push_str(&format!("{separator}{} {direction}", quote(column)));
+        sql.push_str(&format!(
+            "{separator}{} {direction}",
+            quote(&column.name, kind)
+        ));
         separator = ", ";
-        sorted = Some(column);
+        sorted = Some(column.name.as_str());
     }
     for key in table.columns.iter().filter(|column| column.primary_key) {
         if sorted != Some(key.name.as_str()) {
-            sql.push_str(&format!("{separator}{} ASC", quote(&key.name)));
+            sql.push_str(&format!("{separator}{} ASC", quote(&key.name, kind)));
             separator = ", ";
         }
     }
@@ -281,18 +323,23 @@ fn order_by(sql: &mut String, table: &Table, sort: Option<Sort<'_>>) -> Result<(
 }
 
 /// Exact, case-sensitive match against the catalog.
-fn column<'t>(table: &'t Table, name: &str) -> Result<&'t str, EngineError> {
+fn column<'t>(table: &'t Table, name: &str) -> Result<&'t Column, EngineError> {
     table
         .columns
         .iter()
         .find(|column| column.name == name)
-        .map(|column| column.name.as_str())
         .ok_or(EngineError::ExplorerUnknownColumn)
 }
 
-/// A MySQL identifier: in backticks, with every backtick doubled.
-fn quote(name: &str) -> String {
-    format!("`{}`", name.replace('`', "``"))
+/// An identifier: in backticks for MySQL and double quotes for PostgreSQL,
+/// with every closing quote doubled.
+fn quote(name: &str, kind: SourceKind) -> String {
+    let quote = match kind {
+        SourceKind::MySql => '`',
+        SourceKind::Postgres => '"',
+    };
+    let doubled = format!("{quote}{quote}");
+    format!("{quote}{}{quote}", name.replace(quote, &doubled))
 }
 
 /// Makes `%`, `_` and the escape character itself match literally.
@@ -364,7 +411,7 @@ mod tests {
     };
 
     fn page(query: &TableQuery<'_>, page: PageRequest) -> Result<Rendered, EngineError> {
-        page_sql(&catalog(), query, page)
+        page_sql(&catalog(), query, page, SourceKind::MySql)
     }
 
     fn text(value: &str) -> BindValue {
@@ -590,13 +637,82 @@ mod tests {
             column: "note",
             text: "off",
         });
-        let rendered = export_sql(&catalog(), &searched, 5000).unwrap();
+        let rendered = export_sql(&catalog(), &searched, 5000, SourceKind::MySql).unwrap();
         assert_eq!(
             rendered.sql,
             "SELECT * FROM `orders` WHERE `note` LIKE ? ESCAPE '!' ORDER BY `id` ASC LIMIT ?"
         );
         assert_eq!(rendered.binds, [text("%off%"), BindValue::Int(5001)]);
-        let huge = export_sql(&catalog(), &query("orders"), u64::MAX).unwrap();
+        let huge = export_sql(&catalog(), &query("orders"), u64::MAX, SourceKind::MySql).unwrap();
         assert_eq!(huge.binds, [BindValue::Int(i64::MAX)]);
+    }
+
+    fn page_pg(query: &TableQuery<'_>) -> Result<Rendered, EngineError> {
+        page_sql(&catalog(), query, FIRST, SourceKind::Postgres)
+    }
+
+    #[test]
+    fn a_postgres_page_numbers_its_markers_and_quotes_with_double_quotes() {
+        let rendered = page_pg(&query("orders")).unwrap();
+        assert_eq!(
+            rendered.sql,
+            "SELECT * FROM \"orders\" ORDER BY \"id\" ASC LIMIT $1 OFFSET $2"
+        );
+        assert_eq!(rendered.binds, [BindValue::Int(51), BindValue::Int(0)]);
+    }
+
+    #[test]
+    fn a_postgres_search_ignores_case_and_a_filter_casts_to_the_column_type() {
+        let mut searched = query("orders");
+        searched.search = Some(Search {
+            column: "note",
+            text: "50%",
+        });
+        searched.filter = Some(Filter {
+            column: "customer_id",
+            value: "3",
+        });
+        let rendered = page_pg(&searched).unwrap();
+        assert_eq!(
+            rendered.sql,
+            "SELECT * FROM \"orders\" WHERE CAST(\"note\" AS text) ILIKE $1 ESCAPE '!' \
+             AND \"customer_id\" = CAST($2 AS int) ORDER BY \"id\" ASC LIMIT $3 OFFSET $4"
+        );
+        assert_eq!(
+            rendered.binds,
+            [
+                text("%50!%%"),
+                text("3"),
+                BindValue::Int(51),
+                BindValue::Int(0)
+            ]
+        );
+    }
+
+    #[test]
+    fn a_double_quote_in_a_postgres_name_is_doubled() {
+        let catalog = Catalog::new(vec![table("odd\"name", vec![column("odd\"col", true)])]);
+        let mut odd = query("odd\"name");
+        odd.filter = Some(Filter {
+            column: "odd\"col",
+            value: "1",
+        });
+        let rendered = page_sql(&catalog, &odd, FIRST, SourceKind::Postgres).unwrap();
+        assert_eq!(
+            rendered.sql,
+            "SELECT * FROM \"odd\"\"name\" WHERE \"odd\"\"col\" = CAST($1 AS int) \
+             ORDER BY \"odd\"\"col\" ASC LIMIT $2 OFFSET $3"
+        );
+    }
+
+    #[test]
+    fn a_postgres_export_has_no_offset() {
+        let rendered =
+            export_sql(&catalog(), &query("orders"), 5000, SourceKind::Postgres).unwrap();
+        assert_eq!(
+            rendered.sql,
+            "SELECT * FROM \"orders\" ORDER BY \"id\" ASC LIMIT $1"
+        );
+        assert_eq!(rendered.binds, [BindValue::Int(5001)]);
     }
 }
