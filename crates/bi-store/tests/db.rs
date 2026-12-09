@@ -13,6 +13,9 @@ async fn creates_schema_in_empty_file() {
     assert_eq!(
         tables,
         [
+            "alert_events",
+            "alert_recipients",
+            "alerts",
             "dashboard_tabs",
             "dashboards",
             "folder_permissions",
@@ -21,6 +24,9 @@ async fn creates_schema_in_empty_file() {
             "projects",
             "public_links",
             "query_logs",
+            "report_recipients",
+            "report_runs",
+            "report_schedules",
             "schema_labels",
             "sessions",
             "users",
