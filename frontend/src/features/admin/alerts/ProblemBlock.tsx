@@ -1,4 +1,4 @@
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router';
 
 import { codeMessage } from '../../../api/errors';
@@ -8,15 +8,18 @@ import { Button, buttonClass } from '../../../components/Button';
 import { RequestError } from '../../../components/form';
 import { Icon } from '../../../components/icons';
 import { t, type MessageKey } from '../../../i18n';
+import { isQueryCard } from '../../dashboards/cardKind';
 import { fill } from '../../dashboards/drill';
 import { cardEditorPath } from '../../dashboards/cardTools';
-import type { CardPlace } from './cardIndex';
+import { peekDashboard, peekQueryKey } from '../../dashboards/useDashboard';
 
 interface Block {
   tone: 'failed' | 'partial';
   heading: MessageKey;
   cause: string;
   fix: MessageKey | null;
+  /** Which way out the buttons lead to; none on a message that did not fully arrive. */
+  remedy: 'column' | 'filters' | 'connection' | null;
   /** Said at the end of the failed blocks: no message will come about this number until the cause is fixed. */
   silent: boolean;
 }
@@ -33,10 +36,15 @@ export function rejectedPeople(alert: AlertDetail): { id: number; name: string }
   });
 }
 
-const FIX: Record<string, MessageKey> = {
-  alert_column_missing: 'alert.fix_column',
-  alert_value_empty: 'alert.fix_empty',
+/** What a failed check asks for, by its cause. Any cause not named here is the connection. */
+const REMEDIES: Record<string, Pick<Block, 'fix' | 'remedy'>> = {
+  alert_column_missing: { fix: 'alert.fix_column', remedy: 'column' },
+  alert_value_empty: { fix: 'alert.fix_empty', remedy: 'connection' },
+  // Its cause already says what to do, in the words every screen uses for it.
+  saved_filter_missing: { fix: null, remedy: 'filters' },
 };
+
+const CONNECTION: Pick<Block, 'fix' | 'remedy'> = { fix: 'alert.fix_connection', remedy: 'connection' };
 
 /** What the problem block says, or null when the alert has no problem to show. */
 export function blockOf(alert: AlertDetail): Block | null {
@@ -44,16 +52,15 @@ export function blockOf(alert: AlertDetail): Block | null {
     return null;
   }
   if (alert.state === 'failed') {
-    return { tone: 'failed', heading: 'alert.state.failed', cause: codeMessage(alert.last_error_code), fix: FIX[alert.last_error_code ?? ''] ?? 'alert.fix_connection', silent: true };
+    return { tone: 'failed', heading: 'alert.state.failed', cause: codeMessage(alert.last_error_code), ...(REMEDIES[alert.last_error_code ?? ''] ?? CONNECTION), silent: true };
   }
   return rejectedPeople(alert).length > 0
-    ? { tone: 'partial', heading: 'alert.partial_heading', cause: t('alert.partial_cause'), fix: null, silent: false }
+    ? { tone: 'partial', heading: 'alert.partial_heading', cause: t('alert.partial_cause'), fix: null, remedy: null, silent: false }
     : null;
 }
 
 interface ProblemBlockProps {
   alert: AlertDetail;
-  place: CardPlace | undefined;
   mailOn: boolean;
   checking: boolean;
   onCheck: () => void;
@@ -61,8 +68,23 @@ interface ProblemBlockProps {
   removing: boolean;
 }
 
-function TestConnection({ projectId }: { projectId: number }) {
-  const test = useMutation({ mutationFn: () => apiSend<ConnectionTestResult>('POST', `/admin/projects/${String(projectId)}/test`) });
+/**
+ * The database the alert's card reads from, which the alert does not name. The
+ * dashboard is read when the test is asked for and not before, as a peek so it does not count as opened.
+ */
+export async function cardProject(client: QueryClient, alert: Pick<AlertDetail, 'widget_id' | 'dashboard_id'>): Promise<number> {
+  const view = await client.fetchQuery({ queryKey: peekQueryKey(alert.dashboard_id), queryFn: ({ signal }) => peekDashboard(alert.dashboard_id, signal) });
+  const card = view.widgets.filter(isQueryCard).find((widget) => widget.id === alert.widget_id);
+  // A query card always names its database.
+  if (card === undefined || card.project_id === null) {
+    throw new Error('the card of the alert is not on its dashboard');
+  }
+  return card.project_id;
+}
+
+/** Tries the connection of the database a failed query reads from, which is looked up when the button is pressed. */
+export function TestConnection({ project }: { project: () => number | Promise<number> }) {
+  const test = useMutation({ mutationFn: async () => apiSend<ConnectionTestResult>('POST', `/admin/projects/${String(await project())}/test`) });
   return (
     <>
       <Button disabled={test.isPending} onClick={() => test.mutate()}>
@@ -74,8 +96,13 @@ function TestConnection({ projectId }: { projectId: number }) {
   );
 }
 
+function CardConnection({ alert }: { alert: AlertDetail }) {
+  const client = useQueryClient();
+  return <TestConnection project={() => cardProject(client, alert)} />;
+}
+
 /** The failed check or the message that did not fully arrive: what happened, why, what to do, and the way to do it. */
-export function ProblemBlock({ alert, place, mailOn, checking, onCheck, onRemove, removing }: ProblemBlockProps) {
+export function ProblemBlock({ alert, mailOn, checking, onCheck, onRemove, removing }: ProblemBlockProps) {
   const block = blockOf(alert);
   if (block === null) {
     return null;
@@ -97,18 +124,18 @@ export function ProblemBlock({ alert, place, mailOn, checking, onCheck, onRemove
         </p>
       )}
       <div className="flex flex-wrap items-center gap-2">
-        {block.tone === 'failed' && alert.last_error_code === 'alert_column_missing' && place !== undefined && (
-          <Link to={cardEditorPath(place.card)} className={`${buttonClass()} no-underline`}>
+        {block.remedy === 'column' && (
+          <Link to={cardEditorPath({ id: alert.widget_id, dashboard_id: alert.dashboard_id })} className={`${buttonClass()} no-underline`}>
             {t('alert.open_card')}
           </Link>
         )}
-        {block.tone === 'failed' && alert.last_error_code === 'alert_column_missing' && (
+        {(block.remedy === 'column' || block.remedy === 'filters') && (
           <Link to={`/settings/alerts/${String(alert.id)}/edit`} className={`${buttonClass()} no-underline`}>
-            {t('alert.change_watched')}
+            {t(block.remedy === 'column' ? 'alert.change_watched' : 'action.edit')}
           </Link>
         )}
-        {block.tone === 'failed' && alert.last_error_code !== 'alert_column_missing' && place !== undefined && <TestConnection projectId={place.card.project_id} />}
-        {block.tone === 'failed' && alert.last_error_code !== 'alert_column_missing' && (
+        {block.remedy === 'connection' && <CardConnection alert={alert} />}
+        {(block.remedy === 'connection' || block.remedy === 'filters') && (
           <Button disabled={!mailOn || checking} onClick={onCheck}>
             {t('alert.check_now')}
           </Button>

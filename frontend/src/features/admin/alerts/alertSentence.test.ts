@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 
-import { alertSentence, filterWords, sentenceText, type SentenceInput } from './alertSentence';
+import { alertSentence, filterWords, savedFilterWords, sentenceText, type SentenceInput } from './alertSentence';
 
 const BASE: SentenceInput = {
   cardTitle: 'الطلبات الملغاة',
@@ -66,4 +66,16 @@ test('filters are said by label, with a relative date in words and a list joined
     { label: 'المدينة', value: 'الرياض، جدة' },
   ]);
   expect(filterWords(defs, {})).toEqual([]);
+});
+
+test('a saved alert is worded from its labels, and a relative value says it is a date', () => {
+  const labels = { from: 'من', to: 'إلى', city: 'المدينة', handle: 'الحساب' };
+  const values = { from: ['@day:7'], to: ['2026-12-01'], city: ['', 'الرياض', 'جدة'], handle: ['@omar', '@sara'], unlabelled: ['x'] };
+  expect(savedFilterWords(labels, values)).toEqual([
+    { label: 'من', value: 'قبل 7 أيام' },
+    { label: 'إلى', value: '2026-12-01' },
+    { label: 'المدينة', value: 'الرياض، جدة' },
+    { label: 'الحساب', value: '@omar، @sara' },
+  ]);
+  expect(savedFilterWords({ to: 'إلى' }, { to: ['@month_end:1'] })).toEqual([{ label: 'إلى', value: 'آخر يوم في الشهر الماضي' }]);
 });

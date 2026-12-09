@@ -33,7 +33,7 @@ pub(crate) fn resolve(
     stored: &PublicFilters,
     now: NaiveDateTime,
 ) -> Result<FilterValues, AppError> {
-    filters::resolve_relative(defined, &stored.0, now, state.config.utc_offset)
+    filters::resolve_saved(defined, &stored.0, now, state.config.utc_offset)
 }
 
 pub(crate) fn page_url(state: &AppState, path: &str) -> String {

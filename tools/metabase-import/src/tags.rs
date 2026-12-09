@@ -179,6 +179,7 @@ mod tests {
             collections: HashMap::new(),
             catalog: Catalog::default(),
             databases: None,
+            mailings: None,
         }
     }
 

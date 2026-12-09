@@ -61,6 +61,7 @@ fn invalid() -> Value {
     json!({ "code": "invalid_input" })
 }
 
+mod fields;
 mod rules;
 
 #[tokio::test]

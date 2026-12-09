@@ -95,7 +95,7 @@ pub(crate) async fn existing(pool: &SqlitePool, targets: &Targets) -> Result<Exi
 }
 
 /// The project named after database `project_id`, if there is one yet.
-async fn root_of(
+pub(crate) async fn root_of(
     pool: &SqlitePool,
     tree: &FolderTree,
     project_id: i64,

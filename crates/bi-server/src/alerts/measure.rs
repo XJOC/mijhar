@@ -33,7 +33,7 @@ pub async fn measure(
     target: &Target,
     now: NaiveDateTime,
 ) -> Result<Measured, AppError> {
-    let values = filters::resolve_relative(
+    let values = filters::resolve_saved(
         &target.filters,
         &as_values(rule.filters),
         now,

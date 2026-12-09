@@ -1,6 +1,6 @@
 import type { User, UserPermissions } from '../../api/types';
 
-/** Where a message's content comes from, as far as permissions go (rbac.rs, run_check). */
+/** Where a message's content comes from, as far as permissions go: its dashboard's folder (rbac.rs, run_check). */
 export interface Reach {
   /** The card's folder and every folder above it. */
   path: readonly number[];

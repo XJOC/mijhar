@@ -13,10 +13,10 @@ import { fill } from '../../dashboards/drill';
 import { cadenceWords } from '../../mail/alertText';
 import { agoLabel, whenLabel } from '../../mail/alertTime';
 import { bodyFromAlert } from './alertDraft';
-import { filterWords } from './alertSentence';
+import { savedFilterWords } from './alertSentence';
 import { sentenceOf } from './alertView';
 import { pathName } from '../../workspace/treeModel';
-import type { CardPlace } from './cardIndex';
+import type { DashboardPlace } from './cardIndex';
 import { EventList } from './EventList';
 import { InspectorActions } from './InspectorActions';
 import { NumberPanel } from './NumberPanel';
@@ -38,8 +38,8 @@ export function InspectorSkeleton() {
   );
 }
 
-function InspectorHead({ alert, place, onClose }: { alert: AlertDetail; place: CardPlace | undefined; onClose: (() => void) | undefined }) {
-  const tags = filterWords(place?.view.filters ?? [], alert.filters);
+function InspectorHead({ alert, place, onClose }: { alert: AlertDetail; place: DashboardPlace | undefined; onClose: (() => void) | undefined }) {
+  const tags = savedFilterWords(alert.filter_labels, alert.filters);
   return (
     <header className="flex flex-col gap-1.5 px-4">
       <div className="flex items-start justify-between gap-2">
@@ -55,7 +55,7 @@ function InspectorHead({ alert, place, onClose }: { alert: AlertDetail; place: C
           {`${pathName(place.path)} › ${place.dashboard.title}`}
         </Link>
       )}
-      <SentenceView parts={sentenceOf(alert, place)} />
+      <SentenceView parts={sentenceOf(alert)} />
       {tags.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
           {tags.map((tag) => (
@@ -111,7 +111,8 @@ function InspectorFoot({ alert, deleting, error, onDelete }: FootProps) {
 
 interface AlertInspectorProps {
   id: number;
-  place: CardPlace | undefined;
+  /** Where the alert's dashboard sits in the tree, once the tree has loaded. */
+  place: DashboardPlace | undefined;
   mailOn: boolean;
   now: Date;
   offset: string;
@@ -158,7 +159,6 @@ export function AlertInspector({ id, place, mailOn, now, offset, onClose }: Aler
       <InspectorActions alert={alert} mailOn={mailOn} checking={check.checking} onCheckStart={check.start} onChecked={check.end} />
       <ProblemBlock
         alert={alert}
-        place={place}
         mailOn={mailOn}
         checking={check.checking}
         removing={actions.update.isPending}

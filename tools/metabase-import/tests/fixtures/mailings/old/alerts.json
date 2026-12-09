@@ -1,0 +1,86 @@
+[
+ {
+  "id": 11,
+  "card_id": 1,
+  "condition": "goal_above",
+  "send_once": true,
+  "channels": [
+   {
+    "type": "email",
+    "recipients": [
+     "outsider@example.net",
+     "viewer@example.com"
+    ],
+    "unresolved": 0,
+    "schedules": [
+     {
+      "every": "daily",
+      "hour": 9,
+      "day": null,
+      "frame": null
+     }
+    ]
+   },
+   {
+    "type": "slack",
+    "recipients": [],
+    "unresolved": 0,
+    "schedules": [
+     {
+      "every": "daily",
+      "hour": 9,
+      "day": null,
+      "frame": null
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": 12,
+  "card_id": 2,
+  "condition": "goal_below",
+  "send_once": false,
+  "channels": [
+   {
+    "type": "email",
+    "recipients": [
+     "viewer@example.com"
+    ],
+    "unresolved": 0,
+    "schedules": [
+     {
+      "every": "weekly",
+      "hour": 8,
+      "day": "mon",
+      "frame": null
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": 13,
+  "card_id": 3,
+  "condition": "has_result",
+  "send_once": false,
+  "channels": [
+   {
+    "type": "email",
+    "recipients": [
+     "admin@example.com",
+     "viewer@example.com"
+    ],
+    "unresolved": 0,
+    "schedules": [
+     {
+      "every": "hourly",
+      "hour": null,
+      "day": null,
+      "frame": null
+     }
+    ]
+   }
+  ]
+ }
+]

@@ -10,8 +10,8 @@
 # a new field, add it here too, or the export will not carry it.
 #
 # Usage: jq --arg kind <kind> --from-file metabase-export.jq, where kind is
-# cards, card-files, dashboards, collections, dashboard, fields, tables or
-# databases.
+# cards, card-files, dashboards, collections, dashboard, fields, tables,
+# databases, notification-alerts, legacy-alerts or subscriptions.
 # The kinds field-ids and table-ids read the saved files instead,
 # fk-target-ids the filtered fields array, table-fields the responses of
 # /api/table/<id>/query_metadata and merge-fields the filtered fields,
@@ -256,6 +256,89 @@ def dashboard:
   | edit("tabs"; each(keep(["id", "name", "position"])))
   | . + ($raw | share_flags);
 
+# Alerts and dashboard subscriptions. Metabase answers them with whole
+# records: the Slack channel, the webhook with its address and headers, the
+# creator, the card's results. Nothing is copied whole here. Each field is
+# built by name, and of a recipient only the email address is read, from an
+# email channel only, so no token or address of another kind can follow.
+
+def emails($list): [$list[] | strings | select(contains("@"))] | unique;
+
+# "channel/email" in the newer API, "email" in the older one.
+def channel_name: (text_or_null // "unknown") | ltrimstr("channel/");
+
+# The addresses one recipient of the newer API stands for: a user, an
+# address typed by hand, or the members of a group.
+def recipient_emails:
+  emails([.user.email?, .details.value?, .permissions_group.members[]?.email]);
+
+# One channel of the newer API. A recipient that gives no address, such as a
+# group whose members the response does not list, is counted.
+def handler($schedules):
+  (.channel_type | channel_name) as $type
+  | (if $type == "email" then [.recipients[]? | recipient_emails] else [] end) as $found
+  | {type: $type,
+     recipients: ($found | add // [] | unique),
+     unresolved: ([$found[] | select(length == 0)] | length),
+     schedules: $schedules};
+
+def notification_alert:
+  ([.subscriptions[]?
+    | select(.type == "notification-subscription/cron")
+    | {cron: (.cron_schedule | text_or_null)}]) as $schedules
+  | {id: .id,
+     card_id: (.payload.card_id // error("an alert names no card")),
+     condition: (.payload.send_condition | text_or_null),
+     send_once: (.payload.send_once == true),
+     channels: [.handlers[]? | select(.active != false) | handler($schedules)]};
+
+# The newer list also holds Metabase's own mails and, in time, other kinds.
+def notification_alerts:
+  each(select(.payload_type == "notification/card" and .active != false)
+       | notification_alert);
+
+# One channel of the older API, with its own schedule.
+def pulse_channel:
+  (.channel_type | channel_name) as $type
+  | {type: $type,
+     recipients: (if $type == "email" then emails([.recipients[]?.email]) else [] end),
+     unresolved: 0,
+     schedules: [{every: (.schedule_type | text_or_null),
+                  hour: (.schedule_hour | numbers // null),
+                  day: (.schedule_day | text_or_null),
+                  frame: (.schedule_frame | text_or_null)}]};
+
+def pulse_channels: [.channels[]? | select(.enabled != false) | pulse_channel];
+
+def legacy_alert:
+  {id: .id,
+   card_id: (.card.id // error("an alert names no card")),
+   condition: (if .alert_condition == "rows" then "has_result"
+               elif .alert_above_goal == true then "goal_above"
+               else "goal_below" end),
+   send_once: (.alert_first_only == true),
+   channels: pulse_channels};
+
+def legacy_alerts: each(select(.archived != true) | legacy_alert);
+
+# A filter value is text, a number or a list of them.
+def filter_value:
+  if type == "array" then map(select(type | IN("string", "number", "boolean")))
+  elif type | IN("string", "number", "boolean") then .
+  else null end;
+
+def subscription:
+  {id: .id,
+   name: (.name | text_or_null),
+   dashboard_id: (.dashboard_id | numbers // null),
+   parameters: [.parameters[]? | {id: .id, value: (.value | filter_value)}],
+   channels: pulse_channels,
+   skip_if_empty: (.skip_if_empty == true),
+   csv: ([.cards[]? | .include_csv == true] | any),
+   xlsx: ([.cards[]? | .include_xls == true] | any)};
+
+def subscriptions: each(select(.archived != true) | subscription);
+
 if $kind == "cards" then each(card)
 # The script splits this into cards.json and viz-keys.json.
 elif $kind == "card-files" then {cards: each(card), "viz-keys": viz_keys}
@@ -267,6 +350,9 @@ elif $kind == "dashboard" then dashboard
 elif $kind == "fields" then each(field)
 elif $kind == "tables" then each(table)
 elif $kind == "databases" then databases
+elif $kind == "notification-alerts" then notification_alerts
+elif $kind == "legacy-alerts" then legacy_alerts
+elif $kind == "subscriptions" then subscriptions
 elif $kind == "field-ids" then field_ids
 elif $kind == "fk-target-ids" then fk_target_ids
 elif $kind == "table-ids" then table_ids

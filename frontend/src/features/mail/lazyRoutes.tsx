@@ -1,14 +1,18 @@
 import { lazy, Suspense } from 'react';
 
 import { Skeleton } from '../../components/Skeleton';
+import type { LeaveKind } from './LeavePage';
 
 // A recipient opens this once, from an email; it stays out of the first bundle.
-const AlertLeavePage = lazy(() => import('./AlertLeavePage').then((module) => ({ default: module.AlertLeavePage })));
+const LeavePage = lazy(() => import('./LeavePage').then((module) => ({ default: module.LeavePage })));
 
-export function LazyAlertLeavePage() {
+function Leave({ kind }: { kind: LeaveKind }) {
   return (
     <Suspense fallback={<Skeleton lines={3} />}>
-      <AlertLeavePage />
+      <LeavePage kind={kind} />
     </Suspense>
   );
 }
+
+export const LazyAlertLeavePage = () => <Leave kind="alerts" />;
+export const LazyReportLeavePage = () => <Leave kind="schedules" />;

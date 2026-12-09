@@ -5,12 +5,13 @@ import { expect, test } from 'vitest';
 import type { Alert } from '../../../api/types';
 import { t } from '../../../i18n';
 import { AlertTable, AlertTableSkeleton } from './AlertTable';
+import type { DashboardPlace } from './cardIndex';
 
 const NOW = new Date('2026-12-06T17:20:00Z');
 
 function alert(partial: Partial<Alert> & { id: number }): Alert {
   return {
-    widget_id: 1, name: `alert ${String(partial.id)}`, value: {}, op: 'gt', limit: '50', filters: {}, frequency: 'hourly', hour: null, repeat: 'once',
+    widget_id: 1, card_title: 'c', dashboard_id: 100, filter_labels: {}, name: `alert ${String(partial.id)}`, value: {}, op: 'gt', limit: '50', filters: {}, frequency: 'hourly', hour: null, repeat: 'once',
     recipients: [{ user_id: 1, name: 'a', email: 'a@x', left: false }], paused: false, state: 'met', state_since: '2026-12-06 16:00:00', last_value: '57',
     last_checked_at: '2026-12-06 17:00:00', last_error_code: null, next_check_at: null, ...partial,
   };
@@ -29,6 +30,18 @@ test('every row says its state in a word as well as a mark, and links to the ale
   expect(html).toContain(t('alert.state.ok'));
   expect(html).toContain('href="/settings/alerts/1"');
   expect(html).toContain('href="/settings/alerts/2"');
+});
+
+test('the row says the folder and dashboard of the dashboard the alert names', () => {
+  const folder = (id: number, name: string) => ({ id, name, path_only: false, folders: [], dashboards: [] });
+  const dashboard = { id: 100, title: 'الطلبات اليومية', card_count: 1, updated_at: '', favorite: false, outline: [] };
+  const places = new Map<number, DashboardPlace>([[100, { dashboard, path: [folder(1, 'المتجر'), folder(10, 'المبيعات')] }]]);
+  const html = renderToStaticMarkup(
+    <MemoryRouter>
+      <AlertTable alerts={[alert({ id: 1 })]} places={places} selectedId={null} now={NOW} offset="+03:00" />
+    </MemoryRouter>,
+  );
+  expect(html).toContain('المبيعات › الطلبات اليومية');
 });
 
 test('the selected row is marked for assistive technology', () => {

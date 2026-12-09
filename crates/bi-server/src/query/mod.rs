@@ -7,6 +7,8 @@ pub mod exports;
 pub mod filters;
 pub mod log;
 pub mod rate;
+#[cfg(test)]
+mod saved_filter_tests;
 pub mod scan;
 pub mod slot;
 pub mod unattended;

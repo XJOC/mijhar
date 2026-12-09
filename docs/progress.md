@@ -108,6 +108,7 @@
 | v2 | [`design-find`](tracks/design-find.md) | تصميم: بحث ⌘K، وزر "جديد"، وفلتر الفترة الجاهز | تصميم v2، مدموج |
 | v2 | [`design-identity`](tracks/design-identity.md) | تصميم: شاشة إعدادات هوية المؤسسة | تصميم v2، مدموج |
 | v2 | [`design-querylog`](tracks/design-querylog.md) | تصميم: شاشة سجل الاستعلامات | تصميم v2، مدموج |
+| v2 | [`design-roles`](tracks/design-roles.md) | تصميم: أدوار يكتبها المدير بمنح على المجلدات وقواعد البيانات، وما يراه من يبني | تصميم v2، مدموج |
 | v2 | [`design-schedule`](tracks/design-schedule.md) | تصميم: التقارير المجدولة (لوحة تصل إلى أشخاص في موعد ثابت) | تصميم v2، مدموج |
 | v2 | [`design-clean`](tracks/design-clean.md) | تصميم: الصفحات المرجعية بلا SQL ظاهر (الخطة 2.12) | تصميم v2، مدموج |
 | v2 | [`design-tabs`](tracks/design-tabs.md) | تصميم: تبويبات اللوحة وبطاقات النص والعناوين | تصميم v2، مدموج |
@@ -180,6 +181,9 @@
 | v2 | [`alert-server`](tracks/alert-server.md) | أساس البريد والتنبيهات في الخادم: إعداد SMTP، والفحص الدوري، والإرسال | v2، مدموج |
 | v2 | [`alert-web`](tracks/alert-web.md) | التنبيهات في الواجهة: إنشاؤها من البطاقة، وقائمتها في الإدارة، وإعداد البريد | v2، مدموج |
 | v2 | [`alert-reports-server`](tracks/alert-reports-server.md) | التقارير المجدولة: الخادم | v2، مدموج |
+| v2 | [`alert-reports-web`](tracks/alert-reports-web.md) | التقارير المجدولة: الواجهة | v2، مدموج |
+| v2 | [`alert-fields`](tracks/alert-fields.md) | التنبيه يحمل عنوان بطاقته ولوحته وتسميات فلاتره | v2، مدموج |
+| v2 | [`alert-import`](tracks/alert-import.md) | أداة النقل تنقل تنبيهات Metabase واشتراكات لوحاته موقوفة | v2، مدموج |
 | v2 | `sec-review` | مراجعة أمان مستقلة، وفحص المكتبات مع كل push، و`SECURITY.md` | v2، مدموج |
 | v2 | [`sec-password-host`](tracks/sec-password-host.md) | إصلاح أمان: تغيير عنوان القاعدة يطلب كلمة مرورها من جديد | v2، مدموج |
 | v2 | [`sec-pg-functions`](tracks/sec-pg-functions.md) | إصلاح أمان: الحارس يرفض دوال PostgreSQL التي تقرأ جدولاً بالاسم أو تشغّل SQL من نص | v2، مدموج |

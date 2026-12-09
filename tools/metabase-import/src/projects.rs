@@ -230,6 +230,7 @@ mod tests {
             collections: HashMap::new(),
             catalog: Catalog::default(),
             databases: databases.map(|d| serde_json::from_value(d).unwrap()),
+            mailings: None,
         }
     }
 

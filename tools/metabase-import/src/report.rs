@@ -3,6 +3,7 @@
 mod builder;
 mod field_filters;
 mod labels;
+mod mailings;
 mod parity;
 mod projects;
 mod share;
@@ -35,6 +36,7 @@ impl Display for Report<'_> {
         builder::section(f, self.plan)?;
         labels::section(f, self.plan)?;
         share::section(f, self.plan)?;
+        mailings::section(f, &self.plan.mailed, self.applied)?;
         self.new_dashboards(f)?;
         self.skipped_dashboards(f, true)?;
         self.skipped_dashboards(f, false)?;
@@ -288,6 +290,8 @@ mod tests {
             without_definition: Vec::new(),
             labels: crate::labels::Labels::default(),
             share: crate::plan::Share::default(),
+            boards: Vec::new(),
+            mailed: crate::mailings::Mailed::default(),
         }
     }
 
