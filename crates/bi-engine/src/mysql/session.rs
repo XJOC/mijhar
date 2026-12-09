@@ -68,30 +68,76 @@ pub(crate) fn pool(
         .connect_lazy_with(options)
 }
 
-/// Makes the session read-only and sets the server's own statement timeout,
-/// which stops the query on the server and not only the wait in Rust.
+/// Makes the session read-only, sets the server's own statement timeout,
+/// which stops the query on the server and not only the wait in Rust, and
+/// takes the string-changing modes out of `sql_mode`. All of it is one `SET`
+/// after the one query that reads the version and the current mode, so a new
+/// connection costs two round trips.
 async fn prepare(conn: &mut MySqlConnection, timeout: Duration) -> Result<(), sqlx::Error> {
-    let row = conn.fetch_one("SELECT VERSION()").await?;
+    let row = conn
+        .fetch_one("SELECT VERSION(), @@SESSION.sql_mode")
+        .await?;
     let version: &str = row.try_get(0)?;
-    let kill = kill_statement(version.contains("MariaDB"), timeout);
-    conn.execute("SET SESSION TRANSACTION READ ONLY").await?;
-    conn.execute(sqlx::AssertSqlSafe(kill)).await?;
+    let mode: &str = row.try_get(1)?;
+    let set = session_settings(version.contains("MariaDB"), timeout, mode)?;
+    conn.execute(sqlx::AssertSqlSafe(set)).await?;
     Ok(())
 }
 
-/// MySQL takes milliseconds in `max_execution_time`; MariaDB takes seconds,
-/// fractions allowed, in `max_statement_time`. Zero means "no limit" to both,
-/// so the timeout is at least one millisecond.
+/// The `sql_mode` entries that change where a string literal ends or what
+/// `"` means. The guard and the template parser assume neither is on, so the
+/// session never runs with them, whatever the administrator set. `ANSI` and
+/// MariaDB's `ORACLE` are combinations that include `ANSI_QUOTES`; left in the
+/// list, the server would switch `ANSI_QUOTES` back on.
+const STRING_MODES: [&str; 4] = ["NO_BACKSLASH_ESCAPES", "ANSI_QUOTES", "ANSI", "ORACLE"];
+
+/// `sql_mode` without `STRING_MODES`, in the order the server reported it.
+/// Fails on an entry that is not a plain mode name, because the result goes
+/// into a quoted literal.
+fn without_string_modes(mode: &str) -> Result<String, sqlx::Error> {
+    let mut kept = Vec::new();
+    for entry in mode.split(',').filter(|entry| !entry.is_empty()) {
+        if !entry
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_')
+        {
+            return Err(sqlx::Error::Protocol("unexpected sql_mode entry".into()));
+        }
+        if !STRING_MODES.contains(&entry) {
+            kept.push(entry);
+        }
+    }
+    Ok(kept.join(","))
+}
+
+/// The one `SET` of a new session. `transaction_read_only` is the variable
+/// behind `SET SESSION TRANSACTION READ ONLY`, which cannot share a statement
+/// with other assignments.
+fn session_settings(
+    mariadb: bool,
+    timeout: Duration,
+    sql_mode: &str,
+) -> Result<String, sqlx::Error> {
+    let modes = without_string_modes(sql_mode)?;
+    let kill = kill_statement(mariadb, timeout);
+    Ok(format!(
+        "SET SESSION transaction_read_only = 1, sql_mode = '{modes}', {kill}"
+    ))
+}
+
+/// The timeout assignment. MySQL takes milliseconds in `max_execution_time`;
+/// MariaDB takes seconds, fractions allowed, in `max_statement_time`. Zero
+/// means "no limit" to both, so the timeout is at least one millisecond.
 fn kill_statement(mariadb: bool, timeout: Duration) -> String {
     let millis = timeout.as_millis().max(1);
     if mariadb {
         format!(
-            "SET SESSION max_statement_time = {}.{:03}",
+            "max_statement_time = {}.{:03}",
             millis / 1000,
             millis % 1000
         )
     } else {
-        format!("SET SESSION max_execution_time = {millis}")
+        format!("max_execution_time = {millis}")
     }
 }
 
@@ -113,7 +159,7 @@ mod tests {
     fn mysql_takes_milliseconds() {
         assert_eq!(
             kill_statement(false, Duration::from_millis(10_500)),
-            "SET SESSION max_execution_time = 10500"
+            "max_execution_time = 10500"
         );
     }
 
@@ -121,7 +167,7 @@ mod tests {
     fn mariadb_takes_seconds() {
         assert_eq!(
             kill_statement(true, Duration::from_millis(10_050)),
-            "SET SESSION max_statement_time = 10.050"
+            "max_statement_time = 10.050"
         );
     }
 
@@ -129,11 +175,38 @@ mod tests {
     fn a_zero_timeout_still_limits_the_query() {
         assert_eq!(
             kill_statement(false, Duration::ZERO),
-            "SET SESSION max_execution_time = 1"
+            "max_execution_time = 1"
         );
         assert_eq!(
             kill_statement(true, Duration::ZERO),
-            "SET SESSION max_statement_time = 0.001"
+            "max_statement_time = 0.001"
+        );
+    }
+
+    #[test]
+    fn only_the_string_modes_are_removed() {
+        let strip = |mode| without_string_modes(mode).unwrap();
+        assert_eq!(strip(""), "");
+        assert_eq!(strip("NO_BACKSLASH_ESCAPES"), "");
+        assert_eq!(
+            strip("STRICT_TRANS_TABLES,ANSI_QUOTES,ONLY_FULL_GROUP_BY"),
+            "STRICT_TRANS_TABLES,ONLY_FULL_GROUP_BY"
+        );
+        // Entries that merely contain a banned name stay.
+        assert_eq!(strip("ANSI_QUOTES,ANSI,ORACLE,MY_ANSI"), "MY_ANSI");
+    }
+
+    #[test]
+    fn a_mode_that_is_not_a_name_is_refused() {
+        assert!(without_string_modes("A',@x:='").is_err());
+    }
+
+    #[test]
+    fn one_statement_sets_read_only_mode_and_timeout() {
+        assert_eq!(
+            session_settings(false, Duration::from_secs(2), "STRICT_TRANS_TABLES,ANSI").unwrap(),
+            "SET SESSION transaction_read_only = 1, \
+             sql_mode = 'STRICT_TRANS_TABLES', max_execution_time = 2000"
         );
     }
 
@@ -212,7 +285,7 @@ mod tests {
 
         async fn assert_string_modes_dropped(start: &str) {
             let modes = prepared_session_with(start).await;
-            for banned in ["NO_BACKSLASH_ESCAPES", "ANSI_QUOTES", "ANSI"] {
+            for banned in STRING_MODES {
                 assert!(!modes.iter().any(|m| m == banned), "{start}: {modes:?}");
             }
             // Only those go; the administrator's other choices stay.
@@ -235,6 +308,21 @@ mod tests {
         #[tokio::test]
         async fn the_session_drops_ansi_which_brings_ansi_quotes() {
             assert_string_modes_dropped("STRICT_TRANS_TABLES,ANSI").await;
+        }
+
+        #[tokio::test]
+        async fn the_session_drops_oracle_which_brings_ansi_quotes_on_mariadb() {
+            let mut conn = session(Duration::from_secs(5)).await;
+            let version: String = conn
+                .fetch_one("SELECT VERSION()")
+                .await
+                .unwrap()
+                .try_get(0)
+                .unwrap();
+            if !version.contains("MariaDB") {
+                return; // MySQL has no ORACLE mode.
+            }
+            assert_string_modes_dropped("STRICT_TRANS_TABLES,ORACLE").await;
         }
 
         #[tokio::test]

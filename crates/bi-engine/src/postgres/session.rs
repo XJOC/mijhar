@@ -46,7 +46,9 @@ pub(crate) fn pool(
 
 /// Makes the session read-only, sets the server's own statement timeout,
 /// which stops the query on the server and not only the wait in Rust, and
-/// narrows `search_path` to the project's schema. The values are bound, so a
+/// narrows `search_path` to the project's schema. It also turns
+/// `standard_conforming_strings` on, which the guard assumes: with it off a
+/// backslash would escape inside a plain string. The values are bound, so a
 /// schema name cannot add a statement.
 async fn prepare(
     conn: &mut PgConnection,
@@ -56,7 +58,8 @@ async fn prepare(
     sqlx::query(
         "SELECT set_config('default_transaction_read_only', 'on', false), \
                 set_config('statement_timeout', $1, false), \
-                set_config('search_path', $2, false)",
+                set_config('search_path', $2, false), \
+                set_config('standard_conforming_strings', 'on', false)",
     )
     .bind(timeout_setting(timeout))
     .bind(search_path(schema))
