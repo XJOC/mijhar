@@ -88,7 +88,7 @@
 | `scripts/check-rules.sh` (ومعه `--self-test`) | نجح |
 | `cargo fmt --all -- --check` | نجح |
 | `cargo clippy --workspace --all-targets -- -D warnings` | نجح |
-| `cargo test --workspace` | نجح: 1336 اختباراً بلا فشل |
+| `cargo test --workspace` | نجح: 1357 اختباراً بلا فشل |
 | `npm run typecheck` | نجح |
 | `npm run lint` | نجح |
 | `npm run test` | نجح: 201 ملفاً و1590 اختباراً |
