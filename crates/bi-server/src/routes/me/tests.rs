@@ -163,6 +163,33 @@ async fn opening_dashboards_fills_the_recent_list_newest_first() {
 }
 
 #[tokio::test]
+async fn peeking_reads_the_dashboard_without_noting_it_and_other_values_are_refused() {
+    let (_dir, state) = test_support::state().await.unwrap();
+    let (_me, cookie) = signed_in(&state.pool, "a@x.com", Role::Admin, 3600)
+        .await
+        .unwrap();
+    let (_project, _folder, ids) = boards(&state, 1).await;
+
+    let uri = format!("/api/v1/dashboards/{}?peek=1", ids[0]);
+    let peeked = call(&state, Method::GET, &uri, &cookie, None)
+        .await
+        .unwrap();
+    assert_eq!(peeked.status, StatusCode::OK);
+    assert_eq!(recent(&state, &cookie).await, json!([]));
+    assert_eq!(peeked.body, open(&state, &cookie, ids[0]).await.body);
+    assert_eq!(recent(&state, &cookie).await.as_array().unwrap().len(), 1);
+
+    for bad in ["peek=0", "peek=yes", "peek=", "peek=1&x=1"] {
+        let uri = format!("/api/v1/dashboards/{}?{bad}", ids[0]);
+        let sent = call(&state, Method::GET, &uri, &cookie, None)
+            .await
+            .unwrap();
+        assert_eq!(sent.status, StatusCode::UNPROCESSABLE_ENTITY, "{bad}");
+        assert_eq!(sent.body, json!({ "code": "invalid_input" }), "{bad}");
+    }
+}
+
+#[tokio::test]
 async fn only_the_last_eight_openings_are_kept() {
     let (_dir, state) = test_support::state().await.unwrap();
     let (_me, cookie) = signed_in(&state.pool, "a@x.com", Role::Admin, 3600)

@@ -6,7 +6,7 @@ use axum::Json;
 use axum::extract::State;
 use bi_store::repos::recent_views::Kind;
 use bi_store::repos::{alerts, permissions, tabs, widgets};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::auth::CurrentUser;
 use crate::error::AppError;
@@ -15,7 +15,7 @@ use crate::routes::access::{OpenDashboard, open_dashboard};
 use crate::routes::admin::dashboards::DashboardBody;
 use crate::routes::admin::tabs::TabBody;
 use crate::routes::admin::widgets::WidgetBody;
-use crate::routes::input::PathParams;
+use crate::routes::input::{PathParams, QueryParams};
 use crate::routes::me;
 use crate::state::AppState;
 
@@ -27,15 +27,33 @@ pub struct DashboardView {
     widgets: Vec<WidgetBody>,
 }
 
+/// `?peek=1` reads the dashboard without noting it as opened, for the browse
+/// pages that rename or move a dashboard on the user's behalf. Any other value
+/// is refused, like every malformed parameter.
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct OpenParams {
+    peek: Option<Peek>,
+}
+
+#[derive(Debug, Clone, Copy, Deserialize)]
+enum Peek {
+    #[serde(rename = "1")]
+    On,
+}
+
 pub async fn get(
     CurrentUser(user): CurrentUser,
     State(state): State<AppState>,
     PathParams(id): PathParams<i64>,
+    QueryParams(params): QueryParams<OpenParams>,
 ) -> Result<Json<DashboardView>, AppError> {
     let pool = &state.pool;
     let perms = permissions::for_user(pool, user.id).await?;
     let OpenDashboard { dashboard, project } = open_dashboard(pool, &user, &perms, id).await?;
-    me::note_view(&state, user.id, Kind::Dashboard, &id.to_string()).await;
+    if params.peek.is_none() {
+        me::note_view(&state, user.id, Kind::Dashboard, &id.to_string()).await;
+    }
     let show_sql = rbac::is_admin(user.role);
     let tabs = tabs::list(pool, id).await?;
     // The builder definitions are the admin's: for anyone else the column is
