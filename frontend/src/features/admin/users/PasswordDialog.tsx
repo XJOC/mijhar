@@ -76,10 +76,10 @@ interface ButtonsProps {
 function DialogButtons({ pending, failed, saveRef, onCancel }: ButtonsProps) {
   return (
     <div className="flex gap-2 max-phone:flex-col-reverse">
-      <button ref={saveRef} type="submit" aria-disabled={pending} aria-busy={pending} className={`${authButtonClass} sm:w-auto`}>
+      <button ref={saveRef} type="submit" aria-disabled={pending} aria-busy={pending} className={`${authButtonClass} phone:w-auto max-phone:h-11`}>
         {pending ? t('pwdialog.saving') : failed ? t('pwdialog.retry') : t('pwdialog.save')}
       </button>
-      <button type="button" aria-disabled={pending} onClick={() => !pending && onCancel()} className={`${authSecondaryButtonClass} sm:w-auto`}>
+      <button type="button" aria-disabled={pending} onClick={() => !pending && onCancel()} className={`${authSecondaryButtonClass} phone:w-auto max-phone:h-11`}>
         {t('action.cancel')}
       </button>
     </div>

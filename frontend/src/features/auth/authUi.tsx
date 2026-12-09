@@ -44,7 +44,7 @@ const EYE_OFF_PATH = `${EYE_PATH}M4 4l16 16`;
 /** The page: one centred card, and the credit that stays visible under it. */
 export function AuthPage({ children }: { children: ReactNode }) {
   return (
-    <main className="flex min-h-dvh flex-col items-center justify-center gap-5 px-3 py-6 sm:px-4">
+    <main className="flex min-h-dvh flex-col items-center justify-center gap-5 px-3 py-6 phone:px-4">
       {children}
       <p className="text-label text-muted">{t('workspace.credit')}</p>
     </main>
@@ -59,7 +59,7 @@ interface AuthCardProps {
 
 export function AuthCard({ title, subtitle, children }: AuthCardProps) {
   return (
-    <div className="flex w-full max-w-100 flex-col gap-4.5 rounded-md border border-seam bg-panel p-5 sm:p-7">
+    <div className="flex w-full max-w-100 flex-col gap-4.5 rounded-md border border-seam bg-panel p-5 phone:p-7">
       <div className="flex items-center gap-2.5 text-headline font-semibold">
         <BrandGlyph size={30} />
         {t('app.name')}
@@ -75,7 +75,7 @@ export function AuthCard({ title, subtitle, children }: AuthCardProps) {
 
 export function AuthCardSkeleton() {
   return (
-    <div role="status" aria-label={t('state.loading')} aria-busy="true" className="flex w-full max-w-100 flex-col gap-4 rounded-md border border-seam bg-panel p-5 sm:p-7">
+    <div role="status" aria-label={t('state.loading')} aria-busy="true" className="flex w-full max-w-100 flex-col gap-4 rounded-md border border-seam bg-panel p-5 phone:p-7">
       <SkeletonBar className="h-7.5 w-1/3" />
       <SkeletonBar className="h-5 w-2/3" />
       <SkeletonBar className="h-10 w-full" />
