@@ -13,6 +13,8 @@ export interface WidgetForm {
   chart_type: ChartType;
   sql_query: string;
   visual_config: VisualConfig;
+  /** The query behind a clicked mark; blank means the card has none (saved as null). */
+  rows_sql: string;
   /** 1 to 4 board columns. */
   width: number;
   /** 1 to 3 board rows. */
@@ -41,6 +43,7 @@ export function emptyWidget(projectId: number, builder: BuilderDef | null = null
     chart_type: 'table',
     sql_query: '',
     visual_config: { x: null, y: [], money: [] },
+    rows_sql: '',
     width: NEW_WIDGET_WIDTH,
     height: defaultHeight('table'),
     project_id: projectId,
@@ -70,6 +73,7 @@ export function widgetToForm(widget: QueryWidget): WidgetForm {
     chart_type: widget.chart_type,
     sql_query: widget.sql_query ?? '',
     visual_config: widget.visual_config,
+    rows_sql: widget.rows_sql ?? '',
     width: widget.width,
     height: widget.height,
     project_id: widget.project_id,
@@ -105,6 +109,7 @@ function fields(form: WidgetForm, tabId: number | null): Omit<WidgetUpdate, 'pos
     chart_type: form.chart_type,
     sql_query: form.sql_query,
     visual_config: visualFor(form.chart_type, form.visual_config),
+    rows_sql: isBlank(form.rows_sql) ? null : form.rows_sql,
     width: form.width,
     height: form.height,
     project_id: form.project_id,

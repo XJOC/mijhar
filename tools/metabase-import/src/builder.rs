@@ -4,11 +4,12 @@
 
 use std::borrow::Cow;
 
+use bi_store::builder::BuilderDef;
 use bi_store::json_fields::VisualConfig;
 
 use crate::classify::{self, NativeCard, Skip, Targets};
 use crate::export::{Card, DashCard, Dashboard, Parameter};
-use crate::mbql::{self, Context, Param, ParamKind, Refusal};
+use crate::mbql::{self, Context, Param, ParamKind, Refusal, Unfit};
 
 /// What a translated question returns, for choosing the chart's axes.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -17,6 +18,9 @@ pub(crate) struct Output {
     /// How many of the first columns group the rows; the summaries follow.
     pub(crate) breakouts: usize,
     pub(crate) aggregations: usize,
+    /// The question as the builder writes it, or why it cannot. The card's
+    /// SQL is the translator's either way.
+    pub(crate) definition: Result<BuilderDef, Unfit>,
 }
 
 pub(crate) fn classify<'a>(
@@ -47,6 +51,7 @@ pub(crate) fn classify<'a>(
             columns,
             breakouts: translated.breakouts,
             aggregations: translated.aggregations,
+            definition: translated.definition,
         }),
     })
 }
@@ -136,6 +141,7 @@ mod tests {
             columns: columns.iter().map(|c| (*c).to_owned()).collect(),
             breakouts,
             aggregations,
+            definition: Err(Unfit::Shape("a test question")),
         }
     }
 

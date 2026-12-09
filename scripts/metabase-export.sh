@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Saves Metabase cards, dashboards, collections, and the fields and tables
-# they name, to target/metabase-export/ for the risk report (`cargo run -p bi-engine --example metabase_risk`)
-# and the import (`cargo run -p metabase-import`), which names folders after
-# the collections. Steps for the owner: docs/deploy/metabase.md.
+# Saves Metabase cards, dashboards, collections, the connection fields of its
+# databases (never a password), and the fields and tables they name, to
+# target/metabase-export/ for the risk report
+# (`cargo run -p bi-engine --example metabase_risk`) and the import
+# (`cargo run -p metabase-import`), which names folders after the collections. Steps for the owner: docs/deploy/metabase.md.
 #
 # Signs in with METABASE_SESSION, the metabase.SESSION cookie of a browser
 # that is already signed in, or with METABASE_API_KEY. The secret reaches curl
@@ -78,6 +79,7 @@ for part in cards viz-keys; do
 done
 save dashboard dashboards "$out/dashboards.json"
 save collection collections "$out/collections.json"
+save database databases "$out/databases.json"
 
 count=0
 for id in $(jq -r '.[].id' "$out/dashboards.json"); do
@@ -102,4 +104,4 @@ targets=$(fetch_body fields field "$target_ids")
 printf '%s\n' "$fields" "$targets" | jq --slurp 'add' >"$out/fields.json"
 fetch tables table "$table_ids"
 
-echo "saved $(jq length "$out/cards.json") cards, $count dashboards, $(jq length "$out/collections.json") collections, $(jq length "$out/fields.json") fields and $(jq length "$out/tables.json") tables to $out"
+echo "saved $(jq length "$out/cards.json") cards, $count dashboards, $(jq length "$out/collections.json") collections, $(jq length "$out/fields.json") fields and $(jq length "$out/tables.json") tables, plus $(jq length "$out/databases.json") databases, to $out"

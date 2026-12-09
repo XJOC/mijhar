@@ -178,6 +178,7 @@ mod tests {
             .unwrap(),
             collections: HashMap::new(),
             catalog: Catalog::default(),
+            databases: None,
         }
     }
 

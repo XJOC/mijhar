@@ -29,8 +29,10 @@ export function MarkButton({ marks, index, name, figure }: MarkButtonProps) {
     <button
       type="button"
       data-mark
+      data-value={marks.target(index)?.value}
       title={marks.hint(index) ?? undefined}
       aria-label={marks.label(index, name, figure)}
+      aria-haspopup={marks.menu(index) ? 'menu' : undefined}
       aria-current={marks.lit(index) ? 'true' : undefined}
       tabIndex={marks.tabIndex(index)}
       onFocus={() => marks.focused(index)}

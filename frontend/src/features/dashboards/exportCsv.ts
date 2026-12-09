@@ -1,5 +1,5 @@
 import { apiDownload } from '../../api/client';
-import type { FilterValues, RunRequest, Widget } from '../../api/types';
+import type { FilterValues, RowsBy, RowsRequest, RunRequest, Widget } from '../../api/types';
 
 // Refused in file names on Windows or macOS.
 const UNSAFE_FILE_CHARS = '\\/:*?"<>|';
@@ -56,5 +56,12 @@ export async function exportWidgetCsv(widget: Widget, filters: FilterValues): Pr
     { filters } satisfies RunRequest,
   );
   saveBlob(blob, csvFileName(widget.title, widget.id));
+  return readExportHeaders(headers);
+}
+
+/** The rows behind a clicked mark as a file: every row up to the project's limit, not only the ones the page loaded. */
+export async function exportRowsCsv(widget: Pick<Widget, 'id' | 'title'>, filters: FilterValues, by: RowsBy): Promise<ExportSummary> {
+  const { blob, headers } = await apiDownload(`/widgets/${String(widget.id)}/rows.csv`, { filters, by } satisfies RowsRequest);
+  saveBlob(blob, csvFileName(`${widget.title} ${by.value}`, widget.id));
   return readExportHeaders(headers);
 }

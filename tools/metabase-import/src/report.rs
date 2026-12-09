@@ -2,7 +2,9 @@
 
 mod builder;
 mod field_filters;
+mod labels;
 mod parity;
+mod projects;
 
 use std::fmt::{self, Display, Formatter};
 
@@ -27,8 +29,10 @@ impl Display for Report<'_> {
             )?;
         }
         self.totals(f)?;
+        projects::section(f, &self.plan.projects, self.applied)?;
         field_filters::section(f, self.plan)?;
         builder::section(f, self.plan)?;
+        labels::section(f, self.plan)?;
         self.new_dashboards(f)?;
         self.skipped_dashboards(f, true)?;
         self.skipped_dashboards(f, false)?;
@@ -218,6 +222,7 @@ mod tests {
     use crate::classify::Target;
     use crate::filter_values::ValueNotes;
     use crate::plan::{ProjectCards, SkippedCard, SkippedDashboard};
+    use crate::projects::Resolved;
     use crate::text_cards::TextSkip;
 
     fn cards(slug: &str, cards: usize) -> ProjectCards {
@@ -277,6 +282,11 @@ mod tests {
             widgets_with_field_filters_in_block: 0,
             widgets_with_field_filter_alias: 0,
             translated: 0,
+            moved_into: Default::default(),
+            projects: Resolved::default(),
+            with_definition: 0,
+            without_definition: Vec::new(),
+            labels: crate::labels::Labels::default(),
         }
     }
 

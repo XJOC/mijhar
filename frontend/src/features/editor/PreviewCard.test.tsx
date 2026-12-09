@@ -14,6 +14,7 @@ const form: WidgetForm = {
   chart_type: 'line',
   sql_query: 'SELECT 1',
   visual_config: { x: null, y: [], money: [] },
+  rows_sql: '',
   width: 2,
   height: 2,
   project_id: 1,

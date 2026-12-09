@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 
-import type { DashboardView, Project, Widget } from '../../api/types';
+import type { DashboardView, Project, Schema, Widget } from '../../api/types';
 import type { Crumb } from '../../components/Breadcrumbs';
 import { t } from '../../i18n';
 import { LinkProvider } from '../builder/BuilderContext';
@@ -9,8 +9,9 @@ import { BuilderQueryPanel } from './BuilderQueryPanel';
 import { EditorHeader } from './EditorHeader';
 import { PreviewArea } from './PreviewArea';
 import { QueryPanel } from './QueryPanel';
+import { SourceTabs } from './SourceTabs';
 import { SettingsColumn } from './SettingsColumn';
-import { useCardDraft, type CardEntry } from './useCardDraft';
+import { useCardDraft, type CardDraft, type CardEntry } from './useCardDraft';
 
 interface WidgetEditorProps {
   dashboard: DashboardView;
@@ -58,6 +59,34 @@ function Workbench({ onSubmit, header, settings, children }: WorkbenchProps) {
   );
 }
 
+interface CardQueryProps {
+  draft: CardDraft;
+  filterNames: readonly string[];
+  schema: Schema | undefined;
+  runPrimary: boolean;
+}
+
+/** The card's query area: the generated SQL of a builder card, or the SQL editor of any other. */
+function CardQuery({ draft, filterNames, schema, runPrimary }: CardQueryProps) {
+  const { form, setForm, preview, builder } = draft;
+  if (builder.active) {
+    return <BuilderQueryPanel builder={builder} preview={preview} onRun={draft.run} runPrimary={runPrimary} />;
+  }
+  return (
+    <QueryPanel
+      sql={form.sql_query}
+      onSql={(sql_query) => setForm((current) => ({ ...current, sql_query }))}
+      filterNames={filterNames}
+      schema={schema}
+      preview={preview}
+      onRun={draft.run}
+      runPrimary={runPrimary}
+      sqlNewerThanRun={draft.sqlNewerThanRun}
+      {...(builder.canReattach ? { onReattach: builder.reattach } : {})}
+    />
+  );
+}
+
 export function WidgetEditor({ dashboard, widget, projectId, projects, entry, chrome }: WidgetEditorProps) {
   const draft = useCardDraft(dashboard, widget, projectId, entry);
   const { form, setForm, preview, builder } = draft;
@@ -101,21 +130,7 @@ export function WidgetEditor({ dashboard, widget, projectId, projects, entry, ch
   return (
     <LinkProvider value={{ lit, setLit }}>
       <Workbench onSubmit={draft.submit} header={header} settings={settings}>
-        {builder.active ? (
-          <BuilderQueryPanel builder={builder} preview={preview} onRun={draft.run} runPrimary={runPrimary} />
-        ) : (
-          <QueryPanel
-            sql={form.sql_query}
-            onSql={(sql_query) => setForm((current) => ({ ...current, sql_query }))}
-            filterNames={dashboard.filters.map((filter) => filter.name)}
-            schema={schema.data}
-            preview={preview}
-            onRun={draft.run}
-            runPrimary={runPrimary}
-            sqlNewerThanRun={draft.sqlNewerThanRun}
-            {...(builder.canReattach ? { onReattach: builder.reattach } : {})}
-          />
-        )}
+        <SourceTabs dashboard={dashboard} draft={draft} schema={schema.data} sql={<CardQuery draft={draft} filterNames={dashboard.filters.map((filter) => filter.name)} schema={schema.data} runPrimary={runPrimary} />} />
         <PreviewArea dashboard={dashboard} widgetId={widget?.id ?? null} draft={draft} runPrimary={runPrimary} needsDashboard={entry.needsDashboard} />
       </Workbench>
     </LinkProvider>

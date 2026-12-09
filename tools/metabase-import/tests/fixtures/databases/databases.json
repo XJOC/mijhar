@@ -1,0 +1,14 @@
+[
+ {"id": 2, "name": "Shop", "engine": "mysql", "host": "db.example.com", "port": null,
+  "dbname": "shop", "user": "reader", "ssl": false, "tunnel": false},
+ {"id": 3, "name": "CRM", "engine": "mysql", "host": "crm.example.com", "port": 3307,
+  "dbname": "crm", "user": "analyst", "ssl": true, "tunnel": true},
+ {"id": 4, "name": "Reports", "engine": "postgres", "host": "pg.example.com", "port": 5432,
+  "dbname": "reports", "user": "analyst", "ssl": false, "tunnel": false},
+ {"id": 5, "name": "Warehouse", "engine": "mysql", "host": "wh.example.com", "port": 3306,
+  "dbname": "warehouse", "user": "reader", "ssl": false, "tunnel": false},
+ {"id": 6, "name": "Idle", "engine": "mysql", "host": "idle.example.com", "port": 3306,
+  "dbname": "idle", "user": "reader", "ssl": false, "tunnel": false},
+ {"id": 7, "name": "Broken", "engine": "mysql", "host": null, "port": null,
+  "dbname": "broken", "user": "reader", "ssl": false, "tunnel": false}
+]

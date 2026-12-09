@@ -44,6 +44,8 @@ interface DataTableProps {
    * `page` is framed and takes the height its page leaves it.
    */
   variant?: 'card' | 'framed' | 'page';
+  /** False when the screen writes its own footer, as the rows page does. */
+  footer?: boolean;
 }
 
 const FRAMED = 'rounded-md border border-seam bg-panel';
@@ -294,6 +296,7 @@ export function DataTable({
   money,
   emptyMessage = 'result.empty',
   variant = 'framed',
+  footer = true,
 }: DataTableProps) {
   const viewRef = useRef<HTMLDivElement>(null);
   const headRef = useRef<HTMLTableRowElement>(null);
@@ -337,7 +340,7 @@ export function DataTable({
           </tbody>
         </table>
       </div>
-      <TableFooter result={result} variant={variant} />
+      {footer && <TableFooter result={result} variant={variant} />}
     </div>
   );
 }

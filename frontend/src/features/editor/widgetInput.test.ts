@@ -83,6 +83,7 @@ describe('toNewWidget', () => {
       chart_type: 'table',
       sql_query: '  SELECT 1\n',
       visual_config: { x: null, y: [], money: [] },
+      rows_sql: null,
       position: 5,
       width: 4,
       height: 1,
@@ -100,6 +101,28 @@ describe('toNewWidget', () => {
   });
 });
 
+describe('the rows query and the click switch in a save', () => {
+  const form = widgetToForm(saved);
+
+  it('opens a card without a rows query as an empty box, and a card with one as its text', () => {
+    expect(form.rows_sql).toBe('');
+    expect(widgetToForm({ ...saved, rows_sql: 'SELECT * FROM orders' }).rows_sql).toBe('SELECT * FROM orders');
+    expect(widgetToForm({ ...saved, rows_sql: null }).rows_sql).toBe('');
+  });
+
+  it('sends the rows query as written, and null for a blank one', () => {
+    expect(toWidgetBody(saved, { ...form, rows_sql: '  SELECT * FROM orders\n' }).rows_sql).toBe('  SELECT * FROM orders\n');
+    expect(toWidgetBody(saved, { ...form, rows_sql: ' \n ' }).rows_sql).toBeNull();
+    expect(toNewWidget(3, { ...form, rows_sql: '' }, [], null).rows_sql).toBeNull();
+  });
+
+  it('sends click off, and nothing when clicks are on', () => {
+    const off = { ...form, visual_config: { ...form.visual_config, click: 'off' as const } };
+    expect(toWidgetBody(saved, off).visual_config.click).toBe('off');
+    expect('click' in toWidgetBody(saved, form).visual_config).toBe(false);
+  });
+});
+
 describe('toWidgetBody', () => {
   it('keeps the saved position and sends the chosen width and height', () => {
     const form = { ...widgetToForm(saved), chart_type: 'line' as const, width: 1, height: 2 };
@@ -108,6 +131,7 @@ describe('toWidgetBody', () => {
       chart_type: 'line',
       sql_query: 'SELECT day, total FROM t',
       visual_config: { x: 'day', y: ['total'], money: [] },
+      rows_sql: null,
       position: 4,
       width: 1,
       height: 2,

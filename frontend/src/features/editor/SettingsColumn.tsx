@@ -4,6 +4,7 @@ import type { DashboardFilter, FilterValues, Project, QueryResult } from '../../
 import { t, type MessageKey } from '../../i18n';
 import { FilterField } from '../dashboards/FilterField';
 import { BuilderSwitch, QuestionSide, SuggestionLine, type Side } from './BuilderSide';
+import { ClickGroup } from './ClickGroup';
 import { ColumnsGroup } from './ColumnsGroup';
 import { SETTINGS_SELECT } from './columnControls';
 import { HEIGHT_LABEL } from './layoutInput';
@@ -123,6 +124,14 @@ function DisplayGroups({ form, onForm, isNew, projects, onProject, result, filte
         visual={form.visual_config}
         result={result}
         onVisual={(visual_config) => onForm({ ...form, visual_config })}
+      />
+      <ClickGroup
+        type={form.chart_type}
+        visual={form.visual_config}
+        onVisual={(visual_config) => onForm({ ...form, visual_config })}
+        result={result}
+        filters={filters}
+        hasRows={form.rows_sql.trim() !== ''}
       />
       <SettingsGroup title="editor.size">
         <Segmented

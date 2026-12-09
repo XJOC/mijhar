@@ -2,13 +2,15 @@ import { createContext, useContext, useMemo, useState } from 'react';
 
 import type { DashboardFilter, FilterValues, QueryResult } from '../../api/types';
 import { t } from '../../i18n';
-import { columnTargets, fill, isChosen, isLit, pointOf, type MarkTarget, type Point } from './drill';
+import { actionsOf, columnTargets, fill, isChosen, isLit, pointOf, type MarkTarget, type Point } from './drill';
 
-/** What a click asks of the dashboard: one value for one filter, said by one card. */
+/** What a click asks of the dashboard: one value, said by one card, and what it can do. */
 export interface PickRequest {
   target: MarkTarget;
   /** The card's title, for the note. */
   source: string;
+  /** The card whose rows the click can open. */
+  cardId: number;
   point: Point;
   /** The card's figure for the value, shown over a touch menu's actions. */
   figure: string | null;
@@ -46,8 +48,22 @@ export interface NoteApi {
 
 export const NoteContext = createContext<NoteApi>({ note: null, announcement: '', undo: () => undefined, close: () => undefined });
 
-/** The title of the card a mark belongs to. */
-export const SourceContext = createContext('');
+/** The card a mark belongs to: its title for the note, and what a click on it may do. */
+export interface CardInfo {
+  id: number | null;
+  title: string;
+  /** The card has a rows source (`rows` of the dashboard reply). */
+  rows: boolean;
+  /** `click: "off"`: the card's marks do nothing at all. */
+  off: boolean;
+}
+
+export const CardContext = createContext<CardInfo>({ id: null, title: '', rows: false, off: false });
+
+/** Whether the card's rows can be opened from a click: it has a source, has not turned clicks off, and is a saved card. */
+export function cardRows(card: CardInfo): boolean {
+  return card.rows && !card.off && card.id !== null;
+}
 
 /** The clickable state of one card's category column, for its drawing to read. */
 export interface Marks {
@@ -65,9 +81,24 @@ export interface Marks {
   focused: (index: number) => void;
   /** The tooltip's last line, or null when the mark does nothing. */
   hint: (index: number) => string | null;
+  /** The mark opens a menu: it has two actions. */
+  menu: (index: number) => boolean;
   /** The sentence a screen reader gets for the mark. */
   label: (index: number, name: string, figure: string | null) => string;
   pick: (index: number, event: Event | null, anchor: Element | null, figure: string | null) => void;
+}
+
+const NO_FILTERS: readonly DashboardFilter[] = [];
+
+/** The tooltip's last line: what a click does, or that it opens a choice (DESIGN.md, Click on a mark). */
+export function hintKey(target: MarkTarget, applied: FilterValues): 'drill.hint_filter' | 'drill.hint_remove' | 'drill.hint_rows' | 'drill.hint_options' {
+  if (actionsOf(target).length > 1) {
+    return 'drill.hint_options';
+  }
+  if (target.filter === null) {
+    return 'drill.hint_rows';
+  }
+  return isChosen(target, applied) ? 'drill.hint_remove' : 'drill.hint_filter';
 }
 
 /**
@@ -77,9 +108,11 @@ export interface Marks {
  */
 export function useMarks(result: QueryResult, column: string | null, folded?: number): Marks {
   const { filters, applied, pick } = useContext(DrillContext);
-  const source = useContext(SourceContext);
+  const card = useContext(CardContext);
   const [stop, setStop] = useState<number | null>(null);
-  const targets = useMemo(() => columnTargets(result, column, filters, folded), [result, column, filters, folded]);
+  const named = card.off ? NO_FILTERS : filters;
+  const rows = cardRows(card);
+  const targets = useMemo(() => columnTargets(result, column, named, folded, rows), [result, column, named, folded, rows]);
   return useMemo(() => {
     const at = (index: number) => targets[index] ?? null;
     const lit = (index: number) => {
@@ -103,15 +136,19 @@ export function useMarks(result: QueryResult, column: string | null, folded?: nu
         if (target === null) {
           return null;
         }
-        return fill(t(isChosen(target, applied) ? 'drill.hint_remove' : 'drill.hint_filter'), { value: target.value });
+        return fill(t(hintKey(target, applied)), { value: target.value });
+      },
+      menu: (index) => {
+        const target = at(index);
+        return target !== null && actionsOf(target).length > 1;
       },
       label: (index, name, figure) => (figure === null || at(index) === null ? name : fill(t('drill.mark_label'), { name, figure })),
       pick(index, event, anchor, figure) {
         const target = at(index);
-        if (target !== null) {
-          pick({ target, source, point: pointOf(event, anchor), figure, returnTo: anchor instanceof HTMLElement ? anchor : null });
+        if (target !== null && card.id !== null) {
+          pick({ target, source: card.title, cardId: card.id, point: pointOf(event, anchor), figure, returnTo: anchor instanceof HTMLElement ? anchor : null });
         }
       },
     };
-  }, [targets, applied, pick, source, stop]);
+  }, [targets, applied, pick, card, stop]);
 }

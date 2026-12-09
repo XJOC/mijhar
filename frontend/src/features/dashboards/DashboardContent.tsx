@@ -13,6 +13,7 @@ import { readFilterValues, writeFilterValues } from './filters';
 import { orderWidgets } from './grid';
 import { TabBoard } from './TabBoard';
 import { EmptyTab, MissingTabNotice } from './TabNotices';
+import { useReturnFocus } from './rowsReturn';
 import { resolveOpenTab, runsQueries, TAB_PANEL_ID, tabButtonId, tabWidgets, withOpenTab } from './tabs';
 import { TabStrip } from './TabStrip';
 import { useProjectNames } from './widgetProject';
@@ -48,6 +49,8 @@ export function DashboardContent({ dashboard }: { dashboard: DashboardView }) {
   const projectName = useProjectNames(dashboard.id);
   const shown = useMemo(() => tabWidgets(widgets, tab), [widgets, tab]);
 
+  useReturnFocus(dashboard.id);
+
   const apply = (values: FilterValues) => setParams(writeFilterValues(dashboard.filters, values, params));
   // A click on a mark is its own history entry (the default), so Back undoes it.
   const applyFromMark = useCallback(
@@ -62,7 +65,7 @@ export function DashboardContent({ dashboard }: { dashboard: DashboardView }) {
   }
 
   return (
-    <DrillProvider filters={dashboard.filters} applied={applied} onChange={applyFromMark}>
+    <DrillProvider dashboardId={dashboard.id} filters={dashboard.filters} applied={applied} onChange={applyFromMark}>
       <div className="h-full overflow-auto px-6 pt-4.5 pb-6 max-phone:h-auto max-phone:overflow-visible max-phone:px-3.5 max-phone:pt-3.5">
         <DashboardHeader dashboard={dashboard} canEdit={admin} tab={tab} canRefresh={runsQueries(shown)} applied={applied} />
         {dashboard.filters.length > 0 ? (

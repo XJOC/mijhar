@@ -10,7 +10,8 @@
 # a new field, add it here too, or the export will not carry it.
 #
 # Usage: jq --arg kind <kind> --from-file metabase-export.jq, where kind is
-# cards, card-files, dashboards, collections, dashboard, fields or tables.
+# cards, card-files, dashboards, collections, dashboard, fields, tables or
+# databases.
 # The kinds field-ids and table-ids read the saved files instead, and
 # fk-target-ids the filtered fields array.
 #
@@ -152,6 +153,38 @@ def field:
 
 def table: keep(["id", "name", "schema", "db_id"]);
 
+def text_or_null: if type == "string" then . else null end;
+
+# A port is a number, or digits in a string in some versions.
+def port_or_null:
+  if type == "number" then .
+  elif type == "string" and test("^[0-9]+$") then tonumber
+  else null end;
+
+# Where the import finds or creates a project. Each field is picked by its
+# name from `details`, and none is copied whole: the password, the SSH tunnel
+# keys, the SSL keys and certificates and the extra connection options live
+# there and must never reach the disk. ssl and tunnel say only whether the
+# database uses them, always as true or false.
+def database:
+  if type != "object" then error("expected a database object, got \(type)") else . end
+  | ((.details | objects) // {}) as $details
+  | {id: (.id | numbers // error("a database has no numeric id")),
+     name: (.name | text_or_null),
+     engine: (.engine | text_or_null),
+     host: ($details.host | text_or_null),
+     port: ($details.port | port_or_null),
+     dbname: ($details.dbname | text_or_null),
+     user: ($details.user | text_or_null),
+     ssl: ($details.ssl == true),
+     tunnel: ($details["tunnel-enabled"] == true)};
+
+# Metabase answers {data: [...], total: n}; versions before 0.41 answer with
+# the array itself.
+def databases:
+  (if type == "object" then .data else . end)
+  | each(database);
+
 # The field ids a clause names, in either shape: ["field", 123, {...}] or
 # MBQL 5's ["field", {...}, 123], and the foreign key an implicit join goes
 # through (source-field). A column named instead of numbered gives nothing.
@@ -201,6 +234,7 @@ elif $kind == "dashboard" then dashboard
 # The script slurps the field and table responses into one array each.
 elif $kind == "fields" then each(field)
 elif $kind == "tables" then each(table)
+elif $kind == "databases" then databases
 elif $kind == "field-ids" then field_ids
 elif $kind == "fk-target-ids" then fk_target_ids
 elif $kind == "table-ids" then table_ids
