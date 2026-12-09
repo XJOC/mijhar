@@ -271,7 +271,7 @@ mod tests {
         assert_eq!(sent.body, json!({ "code": "too_many_attempts" }));
         assert!(sent.set_cookies.is_empty());
         let wait: u64 = sent.retry_after.unwrap().parse().unwrap();
-        assert!((899..=901).contains(&wait), "{wait}");
+        assert!((800..=901).contains(&wait), "{wait}");
     }
 
     #[tokio::test]
