@@ -1017,6 +1017,24 @@ A scheduled report emails one dashboard's cards on a fixed rhythm, with the filt
 - **The period in a report.** A dashboard with a period pair shows one 36px select: "الأسبوع الماضي (آخر 7 أيام)", 30 and 90 days, this and last month, yesterday, today, all time, two fixed dates. "استبعد يوم الإرسال" is on for the 7, 30 and 90 day periods, because the report arrives before its day ends. The line under it names the dates the next report will cover. Other date filters take the relative values of Alerts, "آخر يوم في الشهر الماضي" included.
 - **Stop page** (`/schedules/<id>/leave`): the alerts' stop page with the report's words.
 
+### Roles
+Written roles replace the two fixed ones (PROJECT_PLAN 2.28 and 2.31): folder grants ("يشاهد" or "يبني", covering everything under the folder) and, apart from them, table browsing per database. The reference is `docs/design/roles-comp.html`; the screens, locks and API needs are in `docs/design/roles.md`.
+
+**The Said-Once Rule.** A grant is chosen on one folder and shown there. Everything under it reads as inherited and quiet, and is not listed again on a person's screen. The same holds for a source: an extra grant that adds nothing to the role shows once, as the role's, with a way to remove it.
+
+**The Build Mark Rule.** Building is one glyph, the pencil on a square, wherever it appears: the level control, the sidebar row where building starts, the folder head's "تبني هنا" tag, and the edit buttons. Viewing is the eye. A selected "يبني" takes the accent wash; an inherited view carries no icon.
+
+**The Role Sentence Rule.** What a role or a person can do is one sentence in three parts, views, builds and browses, naming one or two folders or databases and counting from three. It is a seamed three-cell strip in the editor and on a person's screen, and one line in lists and under a role select.
+
+- **Folder tree.** One nested tree with a level control per row: "لا | يشاهد | يبني" where nothing above is granted, "يشاهد | يبني" under a view, a still "يبني" under a build. Projects are tinted rows with a monogram; each level indents by one guide line (22px, 12px on phones). A switch "ما يمنحه | كل المجلدات" filters to the granted branches without changing any control, and a search shows matches with the folders above them.
+- **Databases.** A list of switches under "تصفح الجداول", beside the tree, never nested in it. Building without any database is allowed and warned.
+- **Role editor.** The name is a 22px field in the header. The header, the sentence and the loss warning stick to the top on desktop; on phones a sticky bottom bar carries save, cancel and the loss. A save that takes something from holders says how many lose what. Leaving with a draft asks first.
+- **Roles list.** Two-line rows (name, role sentence), holders by count and first name, the two ready roles in their own locked group. Delete confirms in a strip under the row; with holders the same strip refuses and lists them.
+- **One person's permissions.** The tree of grant points only, each with its level and a source tag, "من دوره" filled or "زيادة له" outlined with a plus. Searching a folder answers why: its path with the granting folder underlined in the accent, and one sentence.
+- **Builders.** Create and edit controls appear only where they build. They never see SQL: the card editor is the builder alone, an SQL card offers display, size, title and delete, and a card on a database they do not browse offers the display groups alone.
+- **Locks** (public link, alert, scheduled report) are always a lock glyph and one sentence in the place of the control, never a missing button and never a machine code.
+- **States.** Every screen has skeleton, empty that teaches, error with retry (nothing partial is shown for permissions) and data.
+
 ### Not built in v1
 The reference comp shows these, but v1 does not build them (owner, PROJECT_PLAN 2.9):
 - Second phase of the navigation work (`docs/reports/ux-review.md`): the ⌘K search and the global "جديد" button in the top bar.

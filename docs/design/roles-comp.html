@@ -414,12 +414,6 @@ table.t { width: 100%; border-collapse: collapse; font-size: calc(14px * var(--f
 .crow .acts { display: flex; align-items: center; gap: 4px; }
 .tabrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 16px; border-bottom: 1px solid var(--grid); }
 .tabrow .tabs { border-bottom: 0; }
-.card.arr { padding-bottom: 36px; }
-.card.arr[draggable="true"] { cursor: grab; }
-.card.arr header h3 { flex: 1; }
-.card.arr .size { position: absolute; inset-block-end: 4px; inset-inline-end: 4px; color: var(--muted); }
-.card.arr.held { background: color-mix(in oklab, var(--panel) 55%, var(--bg)); }
-.fixed-note { display: inline-flex; align-items: center; gap: 5px; order: 3; font-size: calc(12px * var(--fs)); color: var(--muted); white-space: nowrap; }
 .column > section.dim { opacity: .55; }
 .filters-row { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 12px 16px; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--grid); font-size: calc(14px * var(--fs)); }
 .filters-row:last-child { border-bottom: 0; }
@@ -549,7 +543,6 @@ table.t { width: 100%; border-collapse: collapse; font-size: calc(14px * var(--f
   .board { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .card.w2, .card.w3, .card.w4 { grid-column: span 2; }
   .card header .fresh { display: none; }
-  .fixed-note { white-space: normal; }
   .card header .tools .wide { display: none; }
   .card header .tools .narrow { display: inline-grid; width: 40px; height: 40px; margin-block: -8px; margin-inline-end: -10px; }
   .btn .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -637,7 +630,6 @@ const PATHS = {
   bar: '<path d="M6 20v-8M12 20V5M18 20v-5"/>',
   kpi: '<path d="M5 8h9M5 13h14M5 18h6"/>',
   grip: '<path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01"/>',
-  size: '<path d="M6 12v6h6M18 12V6h-6"/>',
   pie: '<path d="M12 4a8 8 0 1 0 8 8h-8Z"/><path d="M15 3.5V9h5.5A6.5 6.5 0 0 0 15 3.5Z"/>',
   sidebar: '<rect x="3.5" y="5" width="17" height="14" rx="1.5"/><path d="M14.5 5v14"/>',
 };
@@ -745,7 +737,7 @@ const S = {
   state: params.get('state') || 'data', theme: params.get('theme') || 'dark',
   role: params.get('role') || '1', user: +(params.get('user') || 2), folder: +(params.get('folder') || 11), dash: params.get('dash') || 'sales',
   find: params.get('find') || '', draft: null, saved: null, open: {}, touched: new Set(), view: 'granted', fsearch: '',
-  strip: null, status: null, rowStatus: {}, newDash: false, gone: {}, tab: 'q', card: '', order: null, wide: {}, tabbed: false,
+  strip: null, status: null, rowStatus: {}, newDash: false, gone: {}, tab: 'q', card: '', tabbed: false,
 };
 let DB = null;
 function load() {
@@ -848,11 +840,11 @@ const canBrowse = (did) => S.as === 'admin' || mine().d.includes(did);
 
 /* ---------- shell ---------- */
 const SETTINGS = ['roles', 'role', 'new', 'people', 'person'];
-const BARE = ['card', 'cardlock', 'sqlcard', 'arrange'];
+const BARE = ['card', 'cardlock', 'sqlcard'];
 const SCREENS = {
-  admin: [['roles', 'الأدوار'], ['role', 'محرر الدور'], ['new', 'دور جديد'], ['people', 'الأشخاص'], ['person', 'صلاحيات شخص'], ['folder', 'صفحة مجلد'], ['dash', 'لوحة'], ['edit', 'تعديل اللوحة'], ['arrange', 'ترتيب البطاقات']],
-  builder: [['folder', 'مجلد يبني فيه'], ['dash', 'لوحة'], ['edit', 'تعديل اللوحة'], ['arrange', 'ترتيب البطاقات'], ['card', 'محرر بطاقة المنشئ'], ['cardlock', 'بطاقة على قاعدة لا يتصفحها'], ['sqlcard', 'بطاقة SQL للمدير']],
-  builder0: [['folder', 'مجلد يبني فيه'], ['dash', 'لوحة'], ['edit', 'تعديل اللوحة'], ['arrange', 'ترتيب البطاقات'], ['cardlock', 'بطاقة على قاعدة لا يتصفحها'], ['sqlcard', 'بطاقة SQL للمدير']],
+  admin: [['roles', 'الأدوار'], ['role', 'محرر الدور'], ['new', 'دور جديد'], ['people', 'الأشخاص'], ['person', 'صلاحيات شخص'], ['folder', 'صفحة مجلد'], ['dash', 'لوحة'], ['edit', 'تعديل اللوحة']],
+  builder: [['folder', 'مجلد يبني فيه'], ['dash', 'لوحة'], ['edit', 'تعديل اللوحة'], ['card', 'محرر بطاقة المنشئ'], ['cardlock', 'بطاقة على قاعدة لا يتصفحها'], ['sqlcard', 'بطاقة SQL للمدير']],
+  builder0: [['folder', 'مجلد يبني فيه'], ['dash', 'لوحة'], ['edit', 'تعديل اللوحة'], ['cardlock', 'بطاقة على قاعدة لا يتصفحها'], ['sqlcard', 'بطاقة SQL للمدير']],
   viewer: [['folder', 'صفحة مجلد'], ['dash', 'لوحة']],
 };
 const DASHES = [
@@ -864,7 +856,7 @@ const DASHES = [
   { id: 'stock', folder: 21, t: 'حركة المخزون', when: 'عُدّلت أمس', cards: 4 },
 ];
 const dash = () => DASHES.find((d) => d.id === S.dash) || DASHES[0];
-const here = () => (S.screen === 'folder' ? (DB.node[S.folder] ? S.folder : DB.roots[0]) : ['dash', 'edit', 'arrange'].includes(S.screen) ? dash().folder : null);
+const here = () => (S.screen === 'folder' ? (DB.node[S.folder] ? S.folder : DB.roots[0]) : ['dash', 'edit'].includes(S.screen) ? dash().folder : null);
 
 function sideFolder(id, cur, depth) {
   const g = mine();
@@ -1310,23 +1302,6 @@ function editScreen() {
     <section class="edit-sec"><header><h2>حذف اللوحة</h2>${remove}</header></section>
     ${foot()}</div>`;
 }
-/* arranging is the board's own mode: the same for a builder, and an SQL card moves like any other */
-function arrangeScreen() {
-  const d = dash();
-  S.order ||= CARDS.map((c) => c.k);
-  const cards = S.order.map((k) => cardsOf(d).find((c) => c.k === k)).filter(Boolean);
-  const head = `<div class="title-row"><div><nav class="crumbs" aria-label="المسار"><a href="#" data-go="dash" data-dash="${d.id}">${esc(d.t)}</a></nav><div class="h1-row"><h1>ترتيب البطاقات</h1><span class="tag">بيانات تجريبية</span></div></div><div class="actions"><button class="btn" data-act="arrange-cancel">إلغاء</button><button class="btn primary" data-go="dash">حفظ الترتيب</button></div></div>`;
-  if (S.state === 'loading') return `<div class="wrap">${head}<div class="board" aria-busy="true" aria-label="جارٍ تحميل اللوحة">${'<div class="card"><span class="sk" style="width:50%"></span></div>'.repeat(4)}</div></div>`;
-  if (S.state === 'error') return `<div class="wrap">${head}${errorBox('تعذّر تحميل اللوحة', 'لم يصل رد من الخادم. لم يتغير شيء.')}</div>`;
-  const tile = (c) => {
-    const w = S.wide[c.k] || c.w || 1, tall = c.kind !== 'kpi', fixed = c.alert && S.as !== 'admin';
-    const grip = fixed ? `<span class="fixed-note">${ic('lock', 's')}عليها تنبيه، فلا تتحرك</span>` : `<button class="ib sm grip" data-grip="${c.k}" aria-label="انقل ${esc(c.t)}: اسحبها أو استعمل الأسهم">${ic('grip')}</button>`;
-    const size = fixed ? '' : `<button class="ib sm size" data-act="resize" data-card="${c.k}" aria-label="غيّر عرض ${esc(c.t)}، وهو الآن ${w} من 4">${ic('size')}</button>`;
-    return `<article class="card arr${w > 1 ? ` w${w}` : ''}${tall ? ' h2' : ''}${fixed ? ' held' : ''}" ${fixed ? '' : `draggable="true" data-drag="${c.k}"`} aria-label="${esc(c.t)}"><header>${grip}<h3>${c.t}</h3></header>${cardBody(c)}${size}</article>`;
-  };
-  return `<div class="wrap">${head}<p class="lede">اسحب البطاقة من مقبضها أو حرّكها بالأسهم، وغيّر عرضها من زاويتها.${S.as === 'admin' ? '' : ' بطاقة SQL تتحرك كغيرها، واستعلامها لا يظهر.'}</p><div class="board">${cards.map(tile).join('')}</div></div>`;
-}
-
 /* ---------- the builder's editors: no SQL anywhere ---------- */
 const workHead = (title) => `<div class="work-head"><div><nav class="crumbs" aria-label="المسار"><a href="#" data-go="dash" data-dash="sales">مبيعات الشهر</a><span aria-hidden="true">/</span><span>تعديل بطاقة</span></nav><div class="name-field" style="margin-top:4px"><label class="vh" for="cardName">عنوان البطاقة</label><input class="name-input" id="cardName" value="${title}" placeholder="عنوان البطاقة"><span class="tag">بيانات تجريبية</span></div></div><div class="actions">${title ? '' : '<span class="note">اكتب عنواناً للبطاقة</span>'}<button class="btn" data-go="dash">إلغاء</button><button class="btn${title ? ' primary" data-go="dash' : '" aria-disabled="true'}">حفظ البطاقة</button></div></div>`;
 const pill = (html, cls = '', act = 'data-act="edit-pill" aria-haspopup="dialog"') => (cls.includes('fixed') ? `<span class="pill ${cls}">${html}</span>` : `<button type="button" class="pill ${cls}" ${act}>${html}</button>`);
@@ -1389,7 +1364,7 @@ function sqlScreen() {
 }
 
 /* ---------- render ---------- */
-const VIEWS = { roles: rolesScreen, role: roleScreen, new: roleScreen, people: peopleScreen, person: personScreen, folder: folderScreen, dash: dashScreen, edit: editScreen, arrange: arrangeScreen, card: cardScreen, cardlock: cardLockScreen, sqlcard: sqlScreen };
+const VIEWS = { roles: rolesScreen, role: roleScreen, new: roleScreen, people: peopleScreen, person: personScreen, folder: folderScreen, dash: dashScreen, edit: editScreen, card: cardScreen, cardlock: cardLockScreen, sqlcard: sqlScreen };
 function keyOf(el) {
   if (el.id) return `#${el.id}`;
   const d = el.dataset;
@@ -1503,7 +1478,7 @@ function tileMenu(anchor, id) {
   const edit = S.as !== 'admin' && d.link ? 'مقفلة: لها رابط عام.' : '';
   const move = edit || (moveTargets(d).length > 1 ? '' : 'لا تبني في مجلد آخر من هذا المشروع.');
   const item = (act, icon, text, why, sub = '', danger = false) => `<button class="mi${danger ? ' danger' : ''}" role="menuitem" ${why ? 'aria-disabled="true"' : `data-act="${act}" data-dash="${d.id}"`}>${ic(why ? 'lock' : icon)}<span>${text}${why || sub ? `<small>${why || sub}</small>` : ''}</span></button>`;
-  const arrange = S.screen === 'dash' ? item('arrange', 'grip', 'ترتيب البطاقات', edit) : '';
+  const arrange = S.screen !== 'dash' ? '' : edit ? item('', 'grip', 'ترتيب البطاقات', edit) : `<a class="mi" role="menuitem" href="arrange-comp.html">${ic('grip')}<span>ترتيب البطاقات</span></a>`;
   openPop(anchor, `<div class="pop-b">${arrange}${item('rename', 'build', 'إعادة تسمية', edit)}${item('move', 'folder', 'نقل إلى مجلد…', move, S.as === 'admin' ? '' : 'إلى مجلد تبني فيه في المشروع نفسه')}<div class="menu-sep"></div>${item('ask-delete-dash', 'trash', 'حذف اللوحة', deleteLock(d), '', true)}</div>`, `إجراءات ${d.t}`, 'menu');
 }
 
@@ -1613,17 +1588,11 @@ const ACTIONS = {
     const path = [root, ...below(root)].filter((id) => ok.some((t) => chain(t).includes(id)));
     openPop(popFrom.el, `<div class="pop-h">نقل ${q(d.t)}<small>المجلدات التي تبني فيها في ${esc(nameOf(root))}</small></div><div class="pop-b">${path.map((id) => `<button class="mi" style="padding-inline-start:${10 + DB.node[id].depth * 20}px" ${ok.includes(id) && id !== d.folder ? `data-act="pop-close"` : 'aria-disabled="true"'}>${ic('folder')}<span>${esc(nameOf(id))}${id === d.folder ? '<small>المجلد الحالي</small>' : ''}</span></button>`).join('')}</div>`, 'نقل اللوحة');
   },
-  'ask-delete-dash': (el) => { const d = DASHES.find((x) => x.id === el.dataset.dash); openPop(popFrom.el, `<p>حذف ${q(d.t)} و${many(d.cards, 'card')} نهائياً؟</p><div class="pop-f"><button class="btn danger" data-act="delete-dash" data-dash="${d.id}">حذف اللوحة</button><button class="btn" data-act="pop-close" data-first>إلغاء</button></div>`, 'تأكيد الحذف'); },
+  'ask-delete-dash': (el) => { const d = DASHES.find((x) => x.id === el.dataset.dash); openPop(el.closest('#pop') ? popFrom.el : el, `<p>حذف ${q(d.t)} و${many(d.cards, 'card')} نهائياً؟</p><div class="pop-f"><button class="btn danger" data-act="delete-dash" data-dash="${d.id}">حذف اللوحة</button><button class="btn" data-act="pop-close" data-first>إلغاء</button></div>`, 'تأكيد الحذف'); },
   'delete-dash': (el) => { const d = DASHES.find((x) => x.id === el.dataset.dash); S.gone[d.id] = true; closePop(false); go('folder', { folder: d.folder }); S.status = { text: `حُذفت ${q(d.t)}.` }; render(false); },
   'add-card': (el) => openPop(el, `<div class="pop-b">${builderCardItem('بطاقة سؤال')}<button class="mi" role="menuitem">${ic('text')}<span>نص</span></button><button class="mi" role="menuitem">${ic('head')}<span>عنوان</span></button></div>`, 'إضافة بطاقة', 'menu'),
   'pick-table': (el) => openPop(el, `<div class="pop-h">الجدول<small>من ${q(DB.dbs.find((d) => canBrowse(d.id)).n)}</small></div><div class="pop-b">${DB.dbs.find((d) => canBrowse(d.id)).tables.map(([t, n]) => `<button class="mi" data-act="pop-close">${ic('table')}<span><span class="id">${t}</span><small><span class="mono">${n}</span> صف تقريباً</small></span></button>`).join('')}</div>`, 'اختيار الجدول'),
   tab: (el) => { S.tab = el.dataset.v; render(); },
-  arrange: () => { S.order = null; S.wide = {}; go('arrange'); },
-  'arrange-cancel': () => { S.order = null; S.wide = {}; go('dash'); },
-  resize: (el) => { const c = CARDS.find((x) => x.k === el.dataset.card), w = S.wide[c.k] || c.w || 1; S.wide[c.k] = (w % 4) + 1; render(); say(`عرض ${c.t} الآن ${S.wide[c.k]} من 4`); },
-  type: (el) => { el.parentElement.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b === el)); },
-  'edit-pill': (el) => openPop(el, `<div class="pop-h">تعديل الاختيار<small><span class="id">${esc(el.textContent.trim())}</span></small></div><div class="pop-f"><button class="btn danger" data-act="pop-close">إزالة</button><button class="btn primary" data-act="pop-close" data-first>تم</button></div>`, 'تعديل الاختيار'),
-  'add-part': (el) => openPop(el, `<div class="pop-h">${esc(el.textContent.trim())}<small>اختر عموداً</small></div><div class="pop-b">${COLUMNS.map((c) => `<button class="mi" data-act="pop-close">${ic('table')}<span class="id">${c}</span></button>`).join('')}</div>`, el.textContent.trim()),
   source: (el) => { el.parentElement.querySelectorAll('[role="radio"]').forEach((b) => b.setAttribute('aria-checked', b === el)); },
   'split-tabs': () => { S.tabbed = true; render(false); },
   'tab-menu': (el) => openPop(el, `<div class="pop-b"><button class="mi" role="menuitem" data-act="ask-drop-tab">${ic('trash')}<span>حذف التبويب</span></button></div>`, 'إجراءات التبويب', 'menu'),
@@ -1697,23 +1666,7 @@ document.addEventListener('submit', (e) => {
     S.newDash = false; S.status = { text: `أُنشئت ${q(name)} وتُفتح فارغة.` }; render(false);
   }
 });
-function moveCard(key, to) {
-  const from = S.order.indexOf(key);
-  if (to < 0 || to >= S.order.length || to === from) return;
-  S.order.splice(from, 1);
-  S.order.splice(to, 0, key);
-  render(false);
-  document.querySelector(`[data-grip="${key}"]`)?.focus();
-  say(`نُقلت ${CARDS.find((c) => c.k === key).t} إلى الموضع ${to + 1}`);
-}
-document.addEventListener('dragstart', (e) => { const c = e.target.closest?.('[data-drag]'); if (c) e.dataTransfer.setData('text/plain', c.dataset.drag); });
-document.addEventListener('dragover', (e) => { if (e.target.closest?.('[data-drag]')) e.preventDefault(); });
-document.addEventListener('drop', (e) => { const c = e.target.closest?.('[data-drag]'); if (!c) return; e.preventDefault(); moveCard(e.dataTransfer.getData('text/plain'), S.order.indexOf(c.dataset.drag)); });
 document.addEventListener('keydown', (e) => {
-  const grip = e.target.closest?.('[data-grip]');
-  /* right to left: the right arrow is the earlier place */
-  const step = grip && { ArrowRight: -1, ArrowUp: -1, ArrowLeft: 1, ArrowDown: 1 }[e.key];
-  if (step) { e.preventDefault(); moveCard(grip.dataset.grip, S.order.indexOf(grip.dataset.grip) + step); return; }
   if (e.key === 'Escape') {
     if ($('pop')) { closePop(); return; }
     if ($('app').classList.contains('drawer')) ACTIONS.drawer();
