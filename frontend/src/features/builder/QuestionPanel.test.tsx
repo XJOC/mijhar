@@ -1,0 +1,126 @@
+import type { UseQueryResult } from '@tanstack/react-query';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { MemoryRouter } from 'react-router';
+import { expect, test } from 'vitest';
+
+import { ApiError } from '../../api/client';
+import type { BuilderDef } from '../../api/builder';
+import type { DashboardFilter, Schema } from '../../api/types';
+import { t } from '../../i18n';
+import { emptyDef } from './defOps';
+import { buildLabelIndex } from './labels';
+import { findMissing } from './missing';
+import QuestionPanel from './QuestionPanel';
+import { shopSchema } from './testSchema';
+import { bareDef, contractDef } from './testDefs';
+
+const filters: DashboardFilter[] = [{ name: 'city', label: 'المدينة', kind: 'text', multiple: true, allowed_values: [] }];
+
+function query(state: 'ready' | 'loading' | 'failed', schema: Schema = shopSchema()): UseQueryResult<Schema> {
+  // Only the fields the view reads; the rest of a query result is not needed to draw it.
+  return {
+    isPending: state === 'loading',
+    isError: state === 'failed',
+    data: state === 'ready' ? schema : undefined,
+    error: state === 'failed' ? new ApiError(503, 'source_unreachable') : null,
+    refetch: () => Promise.resolve({}),
+  } as unknown as UseQueryResult<Schema>;
+}
+
+function render(def: BuilderDef, state: 'ready' | 'loading' | 'failed' = 'ready', labels = buildLabelIndex(undefined, shopSchema())): string {
+  const schema = shopSchema();
+  return renderToStaticMarkup(
+    <MemoryRouter>
+      <QuestionPanel
+        def={def}
+        onDef={() => undefined}
+        projectId={1}
+        filters={filters}
+        schema={query(state)}
+        labels={labels}
+        missing={findMissing(def, schema, filters)}
+      />
+    </MemoryRouter>,
+  );
+}
+
+const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+
+test('a new question offers a table and dims the later steps, saying why', () => {
+  const html = render(emptyDef());
+  expect(html).toContain(t('builder.pick_table'));
+  expect(html.match(/aria-disabled="true"/g)).toHaveLength(3);
+  expect(text(html).split(t('builder.after_table'))).toHaveLength(4);
+  expect(html).not.toContain(t('builder.join_add'));
+});
+
+test('a question shows its four steps with a pill for each choice', () => {
+  const html = render(contractDef());
+  for (const title of ['builder.step.data', 'builder.step.conditions', 'builder.step.summary', 'builder.step.order'] as const) {
+    expect(html).toContain(`aria-label="${t(title)}"`);
+  }
+  const words = text(html);
+  expect(words).toContain('orders');
+  expect(words).toContain('completed');
+  expect(words).toContain(t('builder.preset.last_12_months'));
+  expect(words).toContain(t('builder.fn.count'));
+  expect(words).toContain(t('builder.by_bucket.month'));
+  // Two or more conditions say they hold together.
+  expect(words).toContain(t('builder.conditions_all'));
+});
+
+test('every pill opens a dialog and none has a remove mark of its own', () => {
+  const html = render(contractDef());
+  expect(html).toContain('aria-haspopup="dialog"');
+  expect(html).not.toContain('aria-label="×"');
+});
+
+test('a table with no foreign keys says so and still offers the manual join', () => {
+  const schema = shopSchema();
+  schema.tables.push({ name: 'lonely', approx_rows: 20, columns: [{ name: 'id', type: 'int', primary_key: true }], relations: [] });
+  const html = renderToStaticMarkup(
+    <MemoryRouter>
+      <QuestionPanel def={bareDef('lonely')} onDef={() => undefined} projectId={1} filters={[]} schema={query('ready', schema)} labels={new Map()} missing={[]} />
+    </MemoryRouter>,
+  );
+  expect(text(html)).toContain(t('builder.no_fk_before'));
+  expect(html).toContain(t('builder.join_add'));
+  // No count of suggestions beside "ربط جدول".
+  expect(text(html)).not.toContain(t('builder.join_count').replace('{count}', '0'));
+});
+
+test('a column that left the table turns its pill coral, struck through, and the step explains it', () => {
+  const def: BuilderDef = { ...bareDef(), conditions: [{ column: { table: 'orders', name: 'channel' }, op: 'is', values: ['web'] }] };
+  const html = render(def);
+  expect(html).toContain('border-down-line');
+  expect(html).toContain('line-through');
+  expect(text(html)).toContain(t('builder.gone'));
+  expect(text(html)).toContain(t('builder.missing_column').split('{column}')[0] ?? '');
+  expect(text(html)).toContain(t('builder.remedy.condition'));
+});
+
+test('a filter the dashboard lost is marked the same way', () => {
+  const def: BuilderDef = { ...bareDef(), conditions: [{ column: { table: 'orders', name: 'status' }, op: 'filter', filter: 'region' }] };
+  const html = render(def);
+  expect(text(html)).toContain(t('builder.missing_filter').split('{filter}')[0] ?? '');
+});
+
+test('the admin names show beside the originals, and the original alone when there is none', () => {
+  const schema = shopSchema();
+  const labels = buildLabelIndex({ tables: [{ name: 'orders', label: 'الطلبات', columns: [{ name: 'status', label: 'الحالة' }] }] }, schema);
+  const def: BuilderDef = { ...bareDef(), conditions: [{ column: { table: 'orders', name: 'status' }, op: 'is', values: ['paid'] }] };
+  const words = text(render(def, 'ready', labels));
+  expect(words).toContain('الطلبات orders');
+  expect(words).toContain('الحالة status');
+  const plain = text(render(def));
+  expect(plain).not.toContain('الطلبات');
+});
+
+test('while the tables are read each step is a skeleton, and a failure has its message and a retry', () => {
+  const loading = render(bareDef(), 'loading');
+  expect(loading).toContain('aria-busy="true"');
+  expect(loading).not.toContain(t('builder.join_add'));
+  const failed = render(bareDef(), 'failed');
+  expect(failed).toContain('role="alert"');
+  expect(failed).toContain(t('action.retry'));
+});

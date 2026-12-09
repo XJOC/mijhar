@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 
 import { Button, IconButton } from '../../components/Button';
@@ -73,7 +73,14 @@ function usePanelBehavior(panel: RefObject<HTMLDivElement | null>, anchor: HTMLE
     firstField(element)?.focus({ preventScroll: true });
     const observer = new ResizeObserver(() => place(element, anchor));
     observer.observe(element);
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      // Closed by "تم" or "إزالة", the focus would be lost with the panel: it goes back to the pill.
+      const active = document.activeElement;
+      if (anchor?.isConnected === true && (active === document.body || element.contains(active))) {
+        anchor.focus({ preventScroll: true });
+      }
+    };
   }, [panel, anchor]);
 
   useEffect(() => {
@@ -102,6 +109,7 @@ function usePanelBehavior(panel: RefObject<HTMLDivElement | null>, anchor: HTMLE
 
 export function Panel({ title, anchor, onClose, onBack, onDone, children }: PanelProps) {
   const panel = useRef<HTMLDivElement>(null);
+  const titleId = useId();
   usePanelBehavior(panel, anchor, onClose);
   const confirmOnEnter = (event: KeyboardEvent) => {
     if (event.key === 'Enter' && !event.defaultPrevented && event.target instanceof HTMLInputElement) {
@@ -116,7 +124,7 @@ export function Panel({ title, anchor, onClose, onBack, onDone, children }: Pane
       <div
         ref={panel}
         role="dialog"
-        aria-label={typeof title === 'string' ? title : undefined}
+        aria-labelledby={titleId}
         onKeyDown={confirmOnEnter}
         className="builder-panel fixed z-50 flex max-h-[min(540px,calc(100vh-24px))] w-85 flex-col rounded-md border border-seam-strong bg-panel max-phone:inset-x-0 max-phone:top-auto max-phone:bottom-0 max-phone:max-h-[82vh] max-phone:w-auto max-phone:rounded-t-sheet max-phone:rounded-b-none max-phone:border-b-0"
       >
@@ -126,7 +134,9 @@ export function Panel({ title, anchor, onClose, onBack, onDone, children }: Pane
               <BuilderIcon name="back" className="rtl:rotate-0 ltr:rotate-180" />
             </IconButton>
           )}
-          <h3 className="min-w-0 flex-1 text-control font-semibold text-pretty">{title}</h3>
+          <h3 id={titleId} className="min-w-0 flex-1 text-control font-semibold text-pretty">
+            {title}
+          </h3>
           <IconButton label={t('builder.close')} onClick={onClose} className="size-7 max-phone:size-10">
             <Icon name="close" size={14} />
           </IconButton>
