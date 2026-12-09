@@ -4,11 +4,13 @@
 use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
+use axum_extra::extract::cookie::CookieJar;
 use bi_store::models::{Role, User};
 use bi_store::repos::users;
 use serde::{Deserialize, Serialize};
 
-use crate::auth::{AdminUser, RoleName};
+use crate::auth::password::{self, is_email};
+use crate::auth::{AdminUser, RoleName, current_stored_id};
 use crate::error::AppError;
 use crate::routes::input::{JsonBody, PathParams, require};
 use crate::state::AppState;
@@ -22,6 +24,7 @@ pub struct UserBody {
     is_active: bool,
     /// Only whether an identity is bound; the `sub` and issuer stay server-side.
     is_linked: bool,
+    has_password: bool,
 }
 
 impl From<User> for UserBody {
@@ -33,6 +36,7 @@ impl From<User> for UserBody {
             role: user.role.into(),
             is_active: user.is_active,
             is_linked: user.oidc_sub.is_some(),
+            has_password: user.password_hash.is_some(),
         }
     }
 }
@@ -85,6 +89,28 @@ pub async fn update(
     Ok(Json(user.into()))
 }
 
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NewPassword {
+    password: String,
+}
+
+/// Sets a user's password and ends their other sessions; the asker's own
+/// session survives, so an admin changing their own password stays signed in.
+pub async fn set_password(
+    _admin: AdminUser,
+    State(state): State<AppState>,
+    jar: CookieJar,
+    PathParams(id): PathParams<i64>,
+    JsonBody(input): JsonBody<NewPassword>,
+) -> Result<StatusCode, AppError> {
+    password::validate(&input.password)?;
+    let hash = state.hasher.hash(input.password).await?;
+    let keep = current_stored_id(&jar);
+    users::set_password_hash(&state.pool, id, &hash, keep.as_deref()).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
 /// Frees the user's OIDC link so their next sign-in binds a new identity
 /// (section 7, item 10). Their sessions end with it.
 pub async fn unlink(
@@ -101,37 +127,13 @@ pub async fn unlink(
     Ok(Json(user.into()))
 }
 
-/// One `@` between two non-empty parts, and no whitespace. The provider
-/// verifies the address at sign-in; this only catches typing mistakes.
-fn is_email(text: &str) -> bool {
-    if text.chars().any(char::is_whitespace) {
-        return false;
-    }
-    text.split_once('@').is_some_and(|(local, domain)| {
-        !local.is_empty() && !domain.is_empty() && !domain.contains('@')
-    })
-}
-
 #[cfg(test)]
 mod tests {
     use axum::http::{Method, StatusCode};
     use bi_store::models::Role;
     use serde_json::json;
 
-    use super::is_email;
     use crate::test_support::{self, call, signed_in};
-
-    #[test]
-    fn email_needs_one_at_between_two_parts() {
-        for good in ["a@x.com", "A.B@x"] {
-            assert!(is_email(good), "{good}");
-        }
-        for bad in [
-            "", "ax.com", "@x.com", "a@", "a@b@c", "a @x.com", "a@x.com ",
-        ] {
-            assert!(!is_email(bad), "{bad}");
-        }
-    }
 
     #[tokio::test]
     async fn create_and_list_users() {
@@ -153,7 +155,7 @@ mod tests {
         let id = sent.body["id"].clone();
         assert_eq!(
             sent.body,
-            json!({ "id": id, "email": "new@x.com", "name": "", "role": "viewer", "is_active": true, "is_linked": false })
+            json!({ "id": id, "email": "new@x.com", "name": "", "role": "viewer", "is_active": true, "is_linked": false, "has_password": false })
         );
 
         let list = call(&state, Method::GET, "/api/v1/admin/users", &cookie, None)
@@ -306,7 +308,7 @@ mod tests {
         assert_eq!(sent.status, StatusCode::OK);
         assert_eq!(
             sent.body,
-            json!({ "id": viewer.id, "email": "v@x.com", "name": "Test", "role": "viewer", "is_active": true, "is_linked": false })
+            json!({ "id": viewer.id, "email": "v@x.com", "name": "Test", "role": "viewer", "is_active": true, "is_linked": false, "has_password": false })
         );
         let me = call(&state, Method::GET, "/api/v1/auth/me", &viewer_cookie, None)
             .await

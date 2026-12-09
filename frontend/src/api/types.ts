@@ -105,6 +105,7 @@ export interface User {
   role: Role;
   is_active: boolean;
   is_linked: boolean;
+  has_password: boolean;
 }
 
 /** POST /admin/users */

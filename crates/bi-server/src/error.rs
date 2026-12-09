@@ -26,6 +26,18 @@ pub enum AppError {
     /// A query on a project whose `is_active` is off.
     #[error("project is inactive")]
     ProjectInactive,
+    /// Wrong or unknown email or password; one error for every cause, so the
+    /// answer does not say which emails exist.
+    #[error("invalid credentials")]
+    InvalidCredentials,
+    /// Too many failed sign-ins for one email in the attempt window.
+    #[error("too many sign-in attempts")]
+    TooManyAttempts,
+    #[error("password is too short")]
+    PasswordTooShort,
+    /// Password hashing is busy and did not free up in time.
+    #[error("server is busy")]
+    ServerBusy,
     #[error(transparent)]
     Store(#[from] StoreError),
     #[error(transparent)]
@@ -47,6 +59,10 @@ impl AppError {
             Self::Forbidden => (StatusCode::FORBIDDEN, "forbidden"),
             Self::InvalidInput => (StatusCode::UNPROCESSABLE_ENTITY, "invalid_input"),
             Self::Conflict => (StatusCode::CONFLICT, "conflict"),
+            Self::InvalidCredentials => (StatusCode::UNAUTHORIZED, "invalid_credentials"),
+            Self::TooManyAttempts => (StatusCode::TOO_MANY_REQUESTS, "too_many_attempts"),
+            Self::PasswordTooShort => (StatusCode::UNPROCESSABLE_ENTITY, "password_too_short"),
+            Self::ServerBusy => (StatusCode::SERVICE_UNAVAILABLE, "server_busy"),
             Self::ProjectPermissionRequired => {
                 (StatusCode::CONFLICT, "project_permission_required")
             }
@@ -162,6 +178,26 @@ mod tests {
                 "source_kind_unsupported",
             ),
             (AppError::Conflict, StatusCode::CONFLICT, "conflict"),
+            (
+                AppError::InvalidCredentials,
+                StatusCode::UNAUTHORIZED,
+                "invalid_credentials",
+            ),
+            (
+                AppError::TooManyAttempts,
+                StatusCode::TOO_MANY_REQUESTS,
+                "too_many_attempts",
+            ),
+            (
+                AppError::PasswordTooShort,
+                StatusCode::UNPROCESSABLE_ENTITY,
+                "password_too_short",
+            ),
+            (
+                AppError::ServerBusy,
+                StatusCode::SERVICE_UNAVAILABLE,
+                "server_busy",
+            ),
             (
                 AppError::ProjectPermissionRequired,
                 StatusCode::CONFLICT,
