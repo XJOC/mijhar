@@ -1,0 +1,37 @@
+import type { Layout, PublicWidget } from '../../api/types';
+import { cardOf, isTextCard } from '../dashboards/cardKind';
+import { boardClass } from '../dashboards/grid';
+import { boardSegments } from '../dashboards/tabs';
+import { HeadingCard, TextCard } from '../dashboards/TextCards';
+import { PublicCard } from './PublicCard';
+
+interface PublicBoardProps {
+  token: string;
+  /** The open tab's cards in board order, or every card on a dashboard without tabs. */
+  widgets: readonly PublicWidget[];
+  layout: Layout;
+}
+
+/** The board as the dashboard draws it, one grid per run of cards between headings; only these cards run. */
+export function PublicBoard({ token, widgets, layout }: PublicBoardProps) {
+  return (
+    <>
+      {boardSegments(widgets).map((segment) =>
+        segment.kind === 'heading' ? (
+          <HeadingCard key={segment.widget.id} text={segment.widget.body ?? ''} />
+        ) : (
+          <div key={segment.widgets[0]?.id} className={boardClass(layout, { fitText: segment.widgets.some(isTextCard) })}>
+            {segment.widgets.map((widget) => {
+              const card = cardOf(widget);
+              return card.kind === 'text' ? (
+                <TextCard key={widget.id} widget={card.widget} layout={layout} editTo={undefined} />
+              ) : (
+                <PublicCard key={widget.id} token={token} widget={card.widget} layout={layout} />
+              );
+            })}
+          </div>
+        ),
+      )}
+    </>
+  );
+}

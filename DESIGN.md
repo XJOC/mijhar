@@ -292,7 +292,7 @@ A sixth series and beyond fold into one "أخرى" series in the prev grey. A co
 
 **The Three-Token Accent Rule.** The accent is never one value. Each theme carries a fill, a text variant, and an on-accent colour, and a client-chosen accent is accepted only when all three pass WCAG AA in both themes.
 
-**The Syntax State Rule.** State is told by the colours of syntax highlighting: green for up, coral for down, amber for pending. Each state colour is always paired with a glyph or a label (a triangle and a signed percentage, or a dot and a word), and never colour alone.
+**The Syntax State Rule.** State is told by the colours of syntax highlighting: green for up, coral for down, amber for pending. Each state colour is always paired with a glyph or a label (a triangle and a signed percentage, or a dot and a word), and never colour alone. Pending Amber also marks the exposure warning of a public link and a link shown once; Coral Fall also marks revoking.
 
 ## Typography
 
@@ -892,7 +892,7 @@ The card's file is one button with a menu, not one button per format.
 - **Receipt:** a line right under the card header, 13px ink-2, a 14px glyph at inline-start. The card grows by this one line and nothing is covered. *Running:* a turning glyph and "جارٍ تجهيز PDF…", with "إلغاء" for a PDF (a CSV cannot be stopped once the browser has it). *Done:* an up-green check and "نُزّل «الإيرادات اليومية.pdf»", which leaves after 4 seconds. *Cut:* a warn triangle and the cut sentence ("تم تصدير أول 5,000 صف فقط. الملف لا يحوي بقية الصفوف.") with "إغلاق"; it stays, because the file exists and is incomplete. *Failed:* a coral triangle, the cause in the card's own error sentence, and "إعادة المحاولة". A card the viewer may not read has no download button, as it has no refresh.
 
 ### Panels and sheets
-Export uses one container, which later panels may share.
+Export and the public link share one container; the share panel is 440px wide where the export panel is 380px.
 
 - **Popover (above 760px):** 380px wide on the raised panel, strong-seam border, 6px radius, no shadow. It opens 6px under its button with their inline-end edges lined up. It is non-modal: Escape, a click outside, or its own "إلغاء" closes it, and focus returns to the button.
 - **Head:** the Title (16px, 600) and a 13px muted line with the dashboard's name. Body padding is 12px 16px 16px with 14px between blocks.
@@ -914,6 +914,40 @@ The file is made in the browser (takumi-pdf, loaded only when "PDF" is first pre
 - **Page breaks:** a card is never cut between pages: one that does not fit moves whole to the next page. Each tab starts a new page. A heading card moves to the next page with the card after it.
 - **A card's own PDF:** the same page with the card's title as the header and the card across the full width. A table continues across pages with its header row repeated, for every row its run returned.
 - **Reading order:** any run without Arabic in it (a date, a code, a time, a figure) is isolated left to right, because the PDF engine turns "2026-12-06" into "06-12-2026" inside an Arabic line otherwise.
+
+### Public link: the share panel
+For admins only; the button and the tag sit in the dashboard header, and the panel uses the container of Panels and sheets at 440px.
+
+- **Header:** after "تصدير" an admin has "رابط عام", a 32px secondary button with a globe glyph. When the dashboard has at least one link, a 22px outlined tag beside the title (12px globe, ink-2 text: "رابط عام واحد", "رابطان عامان", "3 روابط عامة") opens the same panel. Viewers see neither.
+- **One body at a time:** the panel shows the link just made, else the dashboard's links, else the way to make the first. "رابط جديد بالفلاتر الحالية" opens the create body again. A dashboard with no query card has nothing to share: the primary stays off beside "اللوحة بلا بطاقات استعلام، فلا شيء فيها يُشارَك."
+- **Create:** an amber block with a triangle and words, never colour alone. Its title is "يفتح هذا الرابط اللوحة لأي شخص يملكه", and it says there is no sign-in and no permission check, how many query cards and tabs open, how many of the cards are tables ("منها جدول واحد يعرض صفوفاً حقيقية", because a table shows real rows), and which data sources they read, by name and in the board's order: "من مصدري بيانات: المتجر الإلكتروني والمستودع، حتى لو لم تكن لمن يفتحه صلاحية عليهما." A source whose name is not known is counted, so the sentence never shows fewer sources than there are. Then "البيانات حيّة: كل من يفتح الرابط يرى آخر بيانات. والرابط لا ينتهي حتى تلغيه." Then three 14px-glyph lines on what the visitor gets (a read-only board with its tabs, filters fixed to what is on screen, no tree, tools, export or project names). The confirmation box "أفهم أن أي شخص يملك الرابط سيرى هذه البيانات" starts empty every time the panel opens, and the primary "إنشاء الرابط العام" stays off until it is ticked, with "علّم المربع أولاً لتنشئ الرابط." beside it. A failure is a coral block above the warning: "تعذّر إنشاء الرابط. لم يُنشأ شيء، فلا رابط يعمل الآن."; a full dashboard says so in the limit's own sentence.
+- **Ready:** the server keeps only a hash of the token, so this is the one place the link exists. A check and "تم إنشاء الرابط العام"; a read-only LTR mono field with the primary "نسخ الرابط" (it becomes a check and "نُسخ" for 3 seconds, and a `role="status"` line says so); an amber line "انسخه الآن: لن يظهر مرة أخرى. إن أضعته فألغه وأنشئ غيره."; the fixed filters as chips; "تم". A click outside does not close the panel while the link is on screen, because closing loses it for good; Escape and "تم" do, and closing drops the token from memory.
+- **List:** headed "الروابط العامة لهذه اللوحة". A row has no address, copy or open action. It holds the fixed filters as 28px chips, "أنشأه بدر العمري، 2 ديسمبر 10:00 · فُتح قبل ساعتين" (or "لم يُفتح بعد") in 13px muted, and a ghost coral "إلغاء الرابط" (40px on phones). Below the rows: "رابط جديد بالفلاتر الحالية" and the link "كل الروابط العامة في الإدارة".
+- **Revoking:** the row opens a confirmation inside itself (a seam-bordered group on the ground): "إلغاء هذا الرابط؟ يتوقف فوراً. من يفتحه بعد الآن يرى صفحة تقول إنه لم يعد يعمل، والروابط الأخرى لا تتأثر." with the danger "إلغاء الرابط" and "تراجع". Focus lands on "تراجع", never on the button that revokes. Escape asks nothing further and leaves the row as it was. A failure adds "تعذّر إلغاء الرابط. ما زال يعمل. حاول مرة أخرى." in coral. On success the row closes over 160ms and a `role="status"` line says the link was revoked.
+- **States:** loading is four skeleton lines; an error is a coral block ("تعذّر تحميل الروابط") with "إعادة المحاولة"; empty is the create body.
+- **Focus:** the first harmless control of each body (the box, the copy button, "رابط جديد"), never a destructive one. Escape closes the panel and returns focus to the button.
+
+### Public links list (Admin)
+- **Page:** "الروابط العامة" with "روابط تفتح لوحة لأي شخص يملكها بلا تسجيل دخول. ألغِ ما لم تعد تحتاجه." At inline-end the time the list was read (mono) and a refresh icon button. Until the admin sidebar gains the entry, the page is reached from the share panel and from the dashboards list in Admin.
+- **Toolbar:** a segmented control "كل الروابط | لم تُفتح منذ 30 يوماً" with mono counts (`aria-pressed`), and a muted count line ("رابطان عامان على لوحة واحدة"). A stale link is one last opened, or created when never opened, 30 days ago or more. The address holds `?filter=stale`.
+- **Table:** a seamed sheet with the data table's header and row rules: the dashboard (title 600, "المشروع › المجلد" in 13px muted, a link to the dashboard), the fixed filters as one line with each pair kept whole (a filter is named by its variable name here, because a link does not keep the dashboard's titles), the creator, the date with the time in mono and the age under it, and the last open ("لم يُفتح بعد", or "لم يُفتح قط" once it is 30 days old, or its age). A stale link adds an amber dot and "لم يُفتح منذ أكثر من 30 يوماً". The action is the ghost coral "إلغاء الرابط". There is no copy or open action.
+- **Revoking:** the row takes the raised panel and a full-width confirmation row opens under it with the same text, buttons and focus rule as in the panel. Escape closes it and returns focus to the row's "إلغاء الرابط". The row fades over 160ms on success.
+- **Phones:** the table keeps its first and last cells: the first stacks the dashboard, the path, the filters and "من · متى · آخر فتح", and the action is 40px.
+- **States:** loading (four skeleton rows in the table's shape), empty ("لا روابط عامة مفتوحة" with a check, and where links are made), empty under the stale filter ("لا روابط راكدة" with "عرض كل الروابط"), error ("تعذّر تحميل الروابط العامة" with "إعادة المحاولة").
+
+### The public page
+The page at `/p/<token>`, outside the sign-in guard, in its own chunk. It reads no session and no saved preference.
+
+- **Shell:** no tree. A sticky 48px bar (52px on phones) with the brand (not a link) at inline-start and a 22px outlined tag "عرض عام للقراءة فقط" with an eye glyph at inline-end. No project switcher, search, theme toggle or account. The foot carries "بواسطة مجهر" at inline-end, pinned to the bottom of the screen.
+- **Theme:** the visitor's system theme, dark when the system says nothing. A theme saved in this browser for the signed-in app is not read.
+- **Header:** the dashboard's title and description. No breadcrumb, because project and folder names stay private, and no copy-link button: the address is the link.
+- **Fixed filters:** one line under the title, "الفلاتر مثبّتة من صاحب الرابط:", then 28px chips with a 12px lock glyph (the name in muted, its value in ink). They have no chevron and no hover, so they do not read as controls. A filter the owner never titled reads "فلتر", never its variable name.
+- **Tabs and board:** the tab strip works as on the dashboard and the address holds `?tab=<id>` and nothing else: a filter value written into it changes nothing. The board is the board's own cells without tools: no edit, refresh or download, and the marks of a chart or a table do nothing (no pointer, no tab stop, no menu). Only the open tab's cards run.
+- **Card states:** the four states as usual. A failed card reads "تعذّر تحميل هذه البطاقة. جرّب مرة أخرى بعد قليل." with "إعادة المحاولة", and never a cause, never "فتح في المحرر". A card refused for rate or load says so in its own sentence ("الخادم مشغول الآن. أعد المحاولة بعد لحظات.").
+- **Page states:** loading (the title, three chips, three tabs and the board's cells as skeletons) and error ("تعذّر فتح اللوحة" with "إعادة المحاولة").
+
+### The page behind a dead link
+One page for a revoked link, a link that never existed and a deleted dashboard, so it reveals nothing. A 440px panel centred in the bare shell: a crossed-link glyph, "هذا الرابط لم يعد يعمل", "أُلغي الرابط، أو حُذفت اللوحة. اطلب رابطاً جديداً من الشخص الذي أرسله لك.", and a quiet "لديك حساب؟ سجّل الدخول" that loads the sign-in page afresh. It has no retry, because nothing changes by trying again.
 
 ### Not built in v1
 The reference comp shows these, but v1 does not build them (owner, PROJECT_PLAN 2.9):

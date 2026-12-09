@@ -7,7 +7,7 @@ export type QueryWidget = Widget & { chart_type: ChartType };
 /** A text or heading card: its text came with the dashboard, and it never runs. */
 export type TextWidget = Widget & { chart_type: TextCardType };
 
-export function isTextCard(widget: Widget): widget is TextWidget {
+export function isTextCard<W extends Pick<Widget, 'chart_type'>>(widget: W): widget is W & { chart_type: TextCardType } {
   return widget.chart_type === 'text' || widget.chart_type === 'heading';
 }
 
@@ -15,10 +15,12 @@ export function isQueryCard(widget: Widget): widget is QueryWidget {
   return !isTextCard(widget);
 }
 
-export type Card = { kind: 'query'; widget: QueryWidget } | { kind: 'text'; widget: TextWidget };
+export type Card<W extends Pick<Widget, 'chart_type'> = Widget> =
+  | { kind: 'query'; widget: W & { chart_type: ChartType } }
+  | { kind: 'text'; widget: W & { chart_type: TextCardType } };
 
-/** The widget as the kind of card it is, so a screen draws each kind from its own type. */
-export function cardOf(widget: Widget): Card {
+/** The widget as the kind of card it is, so a screen draws each kind from its own type. The public page's cards are one too. */
+export function cardOf<W extends Pick<Widget, 'chart_type'>>(widget: W): Card<W> {
   const type = widget.chart_type;
   if (type === 'text' || type === 'heading') {
     return { kind: 'text', widget: { ...widget, chart_type: type } };

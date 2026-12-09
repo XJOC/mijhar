@@ -160,4 +160,5 @@
 | v2 | [`db-import`](tracks/db-import.md) | أداة النقل تنشئ مشروعاً لكل قاعدة في Metabase، والمدير يُدخل كلمة المرور فقط | v2، مدموج |
 | v2 | `db-export-paste` | سكربت تصدير Metabase يسأل سؤالاً واحداً يقبل الجلسة أو مفتاح API | v2، مدموج |
 | v2 | [`import-mbql-tail`](tracks/import-mbql-tail.md) | آخر الأسئلة المبنية بالواجهة في أداة النقل | v2، مدموج |
+| v2 | [`import-mbql-last`](tracks/import-mbql-last.md) | الربط الذي يضيف أعمدة مع حقول أو تعابير في أداة النقل، بترتيب Metabase | v2، مدموج |
 | v2 | [`share-links`](tracks/share-links.md) | الرابط العام للوحة: الخادم، وأداة النقل تعدّ لوحات Metabase العامة | v2، مدموج |

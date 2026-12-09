@@ -16,6 +16,8 @@ export interface CardActions {
   onClearFilters?: (() => void) | undefined;
   /** Set for admins: the card editor's address. */
   editTo?: string | undefined;
+  /** Words for a failed run when the board's own do not fit: a public page names no cause. */
+  describeError?: ((error: unknown) => string) | undefined;
 }
 
 // Rows have a fixed height, so a state fills its card and sits in the middle of it.
@@ -128,7 +130,7 @@ export function CardError({
         </>
       }
     >
-      <span role="alert">{isForbidden(error) ? t('widget.forbidden') : errorMessage(error)}</span>
+      <span role="alert">{isForbidden(error) ? t('widget.forbidden') : (actions.describeError ?? errorMessage)(error)}</span>
     </StateMessage>
   );
 }
