@@ -1,4 +1,4 @@
-# خطة مِجهَر (Mijhar)، أداة التحليل واستعراض الجداول: الإصدار 2.25
+# خطة مِجهَر (Mijhar)، أداة التحليل واستعراض الجداول: الإصدار 2.26
 
 > **الغرض:** هذه الوثيقة مصدر الحقيقة الوحيد (SSOT) للمشروع، ومكتوبة لتوجيه وكلاء AI. احفظها باسم `PROJECT_PLAN.md` في جذر المشروع.
 > **الإصدار 2.5 (2026-12-06):** الاسم مِجهَر والملف التنفيذي `mijhar`، وSQLPage مصدر مفتوح معتمد للاقتباس.
@@ -43,9 +43,36 @@
 
 > **الإصدار 2.25 (2026-12-09):** عقد التنبيهات والتقارير المجدولة: إرسال البريد من خادم الجهة بمكتبة `lettre` (بموافقة المالك)، والمؤقت في الخادم، والجداول والمسارات، وتواريخ نسبية في فلاتر التاريخ.
 
+> **الإصدار 2.26 (2026-12-09):** عقد التنقل الجديد بعد مراجعة التجربة: شريط أقسام بدل مبدّل المشروع، ورئيسية بآخر ما فُتح والمفضلة، وتصفح كل المشاريع، وصفحة إعدادات واحدة، وشكل البطاقات للمؤسسة، وفلتر فترة جاهز فوق فلتري التاريخ.
+
 ---
 
 ## 0. ما تغيّر
+
+### في الإصدار 2.26: التنقل والرئيسية وفلتر الفترة
+مراجعة التجربة في `docs/reports/ux-review.md` (اعتمدها المالك 2026-12-09)، والتصميم في `docs/design/navigation.md` و`navigation-comp.html`، وفلتر الفترة في `docs/design/find.md`. المالك: "اعتمد الأفضل" في الأسئلة المفتوحة.
+
+| البند | الإصدار 2.25 | الإصدار 2.26 |
+| --- | --- | --- |
+| التنقل | شجرة مشروع واحد ومبدّل مشروع في الشريط، وروابط الإدارة فوق المجلدات | شريط أقسام (الرئيسية، اللوحات، البيانات، الإعدادات) وعمود بجانبه، وكل المشاريع في شجرة واحدة. لا مبدّل مشروع |
+| الرئيسية | "اختر لوحة من القائمة" | آخر 8 لوحات وجداول فُتحت (من الخادم، لكل الأجهزة)، والمفضلة، وشبكة المشاريع |
+| المجلدات واللوحات | تُنشأ من صفحة المشروع في الإدارة، واللوحة لا تنتقل | صفحات تصفح: إنشاء وإعادة تسمية ونقل وحذف. اللوحة تنتقل إلى مجلد آخر ولو في مشروع آخر |
+| الإعدادات | `/admin/*` | `/settings/*` بقائمة واحدة، والروابط القديمة تتحول. الشخصي في قائمة الحساب وحدها |
+| شكل البطاقات | `dashboards.layout` لكل لوحة | `board_layout` واحد للمؤسسة. العمود يبقى في SQLite بلا قارئ، ويخرج من الـAPI |
+| فلتر الفترة | فلترا تاريخ بحقلين وزر تطبيق | شريحة واحدة فوق فلتري `date` مقترنين (`range_to`)، بفترات جاهزة تُكتب في الرابط نسبية (`@day:N`) فتتحرك مع الأيام |
+| التواريخ النسبية | للتقارير والتنبيهات وحدها | في كل تشغيل: البطاقة، والتصدير، والصفوف، والرابط العام، والمعاينة |
+| الجداول | لا شيء | `010_navigation.sql`: `favorites` و`recent_views` و`app_settings` |
+
+**قرارات:**
+* **فلتر الفترة فوق فلتري تاريخ، لا نوع فلتر جديد.** لوحات Metabase المنقولة تستعمل فلترين (`date_from` و`date_to`) في SQL كتبه أصحابه، ونوع `period` بمتغيرات `.start` و`.end` يتطلب إعادة كتابة كل استعلام. الاقتران يعمل عليها فوراً بلا مساس بـSQL. يسقط سطر "تُقارن بـ" من تصميم الفترة، لأن الفلترين لا يحملان فترة سابقة.
+* **آخر ما فُتح في الخادم لا في المتصفح** (يخالف `find.md`): المالك يستعمل الجوال والحاسوب بالتساوي. والبحث ⌘K يقرأ القائمة نفسها حين يُبنى.
+* **المفضلة للوحات وحدها**، 50 لكل مستخدم. ولا زر لمسح آخر ما فُتح، ولا لوحة بداية يختارها المدير.
+* **نقل لوحة إلى مشروع آخر مسموح بتنبيه في نافذة النقل** حين تستعلم بطاقاتها قاعدة المشروع القديم، لأن البطاقة تحمل مشروعها (الخطة 2.13). الصلاحية تتبع المجلد الجديد.
+* **محرر البطاقة والنص بلا شريط أقسام** فوق 760px، كما هما.
+* **قاعدة القائمة الواحدة** (`DESIGN.md`، من ملاحظة المالك على التصميم الأول): لا تعرض منطقتان على الشاشة القائمة نفسها. صفحات التصفح (الرئيسية واللوحات والمشروع والمجلد والبيانات) بلا عمود جانبي، وكل لوحة فيها مصغّرة لشكلها. صفحات العمل (اللوحة والجدول والإعدادات) لها العمود.
+* **خريطة البيانات بلا مسار جديد:** `/data` يقرأ `GET /projects/:id/schema` الموجود لكل قاعدة مسموحة (بكاش المتصفح خمس دقائق، مشترك مع المستعرض والمحرر)، ويحسب منه عدد الجداول وأكبر ثلاثة. نوع القاعدة من `kind` المشروع، بلا رقم إصدار.
+* **لا علامة على المصغّرة لتقرير فشل أو تنبيه قائم** الآن: الميزتان لم تُبنيا.
+* **البحث ⌘K وزر "جديد" ومستعرض الجدول والسجل** في الإصدار التالي من هذه الخطة. مكانهما في الشريط يبقى فارغاً حتى يُبنيا.
 
 ### في الإصدار 2.25: التنبيهات والتقارير المجدولة
 عقد البند 6 من مطابقة Metabase، ومعه "التقارير المجدولة" من البند 5 في القسم 10 (بعد v1)، لأنهما يقومان على أساس واحد: البريد والمؤقت والمستلمون. التصاميم في `docs/design/alerts.md` و`docs/design/schedule.md`. المالك (2026-12-09): "معاً"، و`lettre` موافق عليها.
@@ -1045,6 +1072,40 @@ CREATE INDEX idx_alert_events_alert ON alert_events(alert_id, created_at DESC);
 
 ---
 
+### `010_navigation.sql`
+(الخطة 2.26) المفضلة، وآخر ما فُتح، وإعدادات المؤسسة.
+
+```sql
+CREATE TABLE favorites (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    dashboard_id INTEGER NOT NULL REFERENCES dashboards(id) ON DELETE CASCADE,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    PRIMARY KEY (user_id, dashboard_id)
+);
+
+-- آخر 8 لكل مستخدم: الكتابة تحذف ما زاد في المعاملة نفسها.
+CREATE TABLE recent_views (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL CHECK (kind IN ('dashboard', 'table')),
+    -- اللوحة: معرّفها نصاً. الجدول: "<project_id>/<table>"
+    target TEXT NOT NULL CHECK (length(target) BETWEEN 1 AND 200),
+    viewed_at TEXT NOT NULL DEFAULT (datetime('now')),
+    PRIMARY KEY (user_id, kind, target)
+);
+CREATE INDEX idx_recent_views_user ON recent_views(user_id, viewed_at DESC);
+
+-- إعدادات المؤسسة: مفتاح وقيمة، والمفاتيح المسموحة في enum بالكود لا في CHECK.
+CREATE TABLE app_settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
+INSERT INTO app_settings (key, value) VALUES ('board_layout', 'seamed');
+```
+* **`recent_views`:** لا مفتاح أجنبي للوحة أو الجدول: لوحة حُذفت أو جدول اختفى يسقط عند القراءة، وأقدم صف يُحذف عند الكتابة التالية. الحد 8 لكل مستخدم.
+* **`dashboards.layout`:** يبقى العمود (حذفه يعيد بناء الجدول بلا فائدة)، ولا يقرؤه أحد ولا يكتبه بعد 2.26.
+* **اختبار الترحيل:** قاعدة على 009 فيها مستخدمان ولوحات، تُرحَّل إلى 010 ثم: `board_layout` = `seamed`، وحذف مستخدم يحذف مفضلته وآخر ما فتح، وحذف لوحة يحذفها من المفضلة، و`PRAGMA foreign_key_check` فارغ.
+
+
 ## 7. نموذج الأمان
 
 1. **المحرك هو الحد الحقيقي:** لكل مشروع مستخدم قراءة خاص، ورابطه في `.env` تحت `env_url_key` أو حقوله من شاشة الإدارة (الخطة 2.22). مشروعان لا يشتركان في مستخدم ولا في pool.
@@ -1151,6 +1212,8 @@ CREATE INDEX idx_alert_events_alert ON alert_events(alert_id, created_at DESC);
 | **Auth** | `GET /auth/oidc/start`, `GET /auth/oidc/callback`, `POST /auth/logout`, `GET /auth/me` | عام / مستخدم | الدخول والخروج والمستخدم الحالي |
 | **Auth** | `GET /auth/methods`, `POST /auth/setup`, `POST /auth/password` | عام | طرق الدخول، والإعداد الأول، والدخول بكلمة مرور (الخطة 2.21) |
 | **Workspace** | `GET /workspace/tree` | مستخدم | المشاريع والمجلدات واللوحات المسموحة فقط، و`can_browse_tables` |
+| **Me** | `GET /me/recent`, `PUT /me/favorites/:dashboard_id`, `DELETE /me/favorites/:dashboard_id` | مستخدم | آخر ما فُتح، والمفضلة (الخطة 2.26) |
+| **Settings** | `GET /settings`, `PUT /admin/settings` | مستخدم / `admin` | إعدادات المؤسسة: `board_layout` (الخطة 2.26) |
 | **Dashboards** | `GET /dashboards/:id` | المجلد | اللوحة وبطاقاتها |
 | **Execution** | `POST /widgets/:id/run` | المجلد | تنفيذ البطاقة مع الفلاتر |
 | **Export** | `POST /widgets/:id/export.csv` | المجلد | تصدير البطاقة مع الفلاتر |
@@ -1184,13 +1247,19 @@ CREATE INDEX idx_alert_events_alert ON alert_events(alert_id, created_at DESC);
 // المدير يرى كل المشاريع والمجلدات، و can_browse_tables عنده true دائماً.
 { "projects": [
     { "id": 1, "name": "…", "slug": "…", "can_browse_tables": true,
-      "folders": [ { "id": 1, "name": "…", "dashboards": [ { "id": 1, "title": "…" } ] } ] }
+      "folders": [ { "id": 1, "name": "…", "dashboards": [ { "id": 1, "title": "…", "card_count": 4,
+                                                             "updated_at": "2026-12-09 10:00:00", "favorite": true,
+                                                             "outline": [ [1, 1, "kpi"], [3, 2, "line"] ] } ] } ] }
 ] }
+// (الخطة 2.26) card_count: بطاقات query وحدها. favorite: من favorites للمستخدم الحالي، فالمفضلة تُقرأ من الشجرة بلا طلب آخر.
+// outline: اللوحة مصغّرة، أول 12 بطاقة بـposition في أول تبويب (أو كلها بلا تبويبات): [width, height, chart_type].
+//   من الأعمدة المحفوظة وحدها، بلا SQL على قاعدة المشروع. المتصفح يرسمها بقواعد شبكة اللوحة نفسها ويقص بعد ثلاثة صفوف.
+// العدد والمفضلة والمصغّرة: ثلاثة استعلامات مجمّعة لكل الشجرة، لا استعلام لكل لوحة.
 
 // GET /dashboards/:id: اللوحة وبطاقاتها مرتبة بـposition.
 // sql_query للمدير فقط؛ الحقل يغيب كلياً لغيره.
 // مجلد غير مسموح، أو مشروع معطّل لغير المدير: 403 forbidden. لوحة غير موجودة: 404 not_found.
-{ "id": 1, "folder_id": 1, "title": "…", "description": "…", "layout": "seamed",
+{ "id": 1, "folder_id": 1, "title": "…", "description": "…",
   "filters": [ { "name": "city", "label": "…", "kind": "text", "multiple": false, "allowed_values": [],
                  "values_query": { "project_id": 1, "sql": "SELECT id, name FROM cities" } } ],
   "tabs": [ { "id": 1, "name": "…", "position": 0 } ],
@@ -1199,12 +1268,30 @@ CREATE INDEX idx_alert_events_alert ON alert_events(alert_id, created_at DESC);
                  "project_id": 1 } ] }
 // widgets[].project_id: مشروع البطاقة الفعلي دائماً (رقم، لا null)، ولو كان مشروع اللوحة.
 // filters[].kind: "text" | "number" | "date"
-// layout: "seamed" | "spaced"
+// filters[].range_to (الخطة 2.26): اختياري، في فلتر date وحده: اسم فلتر date آخر في اللوحة يكمل الفترة،
+//   فيظهران للمشاهد شريحة فترة واحدة. الطرفان multiple=false بلا allowed_values ولا values_query،
+//   والفلتر الثاني لا يقترن بغيره. أكثر من اقتران في اللوحة، أو اسم غير موجود أو ليس date: 422 invalid_input.
+// (الخطة 2.26) layout خرج من اللوحة إلى board_layout في GET /settings.
 // chart_type: "kpi" | "line" | "bar" | "area" | "pie" | "table" | "hbar" | "combo" | "funnel" | "gauge" | "progress" | "text" | "heading"
 // tabs (الخطة 2.17): مرتبة بـposition ثم id، وفارغة للوحة بلا تبويبات. widgets[].tab_id: null للوحة بلا تبويبات.
 // widgets[].body: نص بطاقة text أو heading، وnull لغيرهما. يصل لكل من يفتح اللوحة.
 // widgets[].builder (الخطة 2.23): تعريف المنشئ أو null لبطاقة SQL. للمدير فقط؛ يغيب كلياً لغيره، ولا يُقرأ عموده لغيره.
 // filters[].values_query: null حين لا استعلام للقيم. sql داخله للمدير فقط؛ يغيب لغيره كما يغيب sql_query.
+```
+
+**التنقل (الخطة 2.26):**
+```jsonc
+// GET /me/recent: الأحدث أولاً، 8 على الأكثر، وما لم يعد مسموحاً أو موجوداً يسقط.
+[ { "kind": "dashboard", "id": 9, "title": "…", "project_id": 1, "folder_id": 2, "viewed_at": "…" },
+  { "kind": "table", "project_id": 6, "table": "orders", "viewed_at": "…" } ]
+// تُكتب بلا طلب جديد: GET /dashboards/:id، وأول صفحة من GET /projects/:id/tables/:table/rows (page=1 بلا بحث).
+// الكتابة INSERT … ON CONFLICT DO UPDATE ثم حذف ما بعد الثامن، في معاملة واحدة.
+
+// PUT /me/favorites/:dashboard_id يرد 204، ومكرر بلا خطأ. لوحة غير مسموحة: 403 forbidden. الحادية والخمسون: 422 invalid_input.
+// DELETE /me/favorites/:dashboard_id يرد 204، ولو لم تكن مفضلة.
+
+// GET /settings: لكل مستخدم مسجّل. PUT /admin/settings يرد 200 بالشكل نفسه.
+{ "board_layout": "seamed" }   // "seamed" | "spaced"، وغيرهما 422 invalid_input
 ```
 
 **الإعداد الأول والدخول بكلمة مرور (الخطة 2.21):**
@@ -1293,11 +1380,11 @@ CREATE INDEX idx_alert_events_alert ON alert_events(alert_id, created_at DESC);
 // DELETE /admin/permissions/folders/:user_id/:folder_id
 
 // Dashboard. القائمة من GET /workspace/tree، والقراءة من GET /dashboards/:id.
-// POST /admin/dashboards يرد 201 مع اللوحة بلا widgets: { "id", "folder_id", "title", "description", "layout", "filters" }
-{ "folder_id": 1, "title": "…", "description": "", "layout": "seamed", "filters": [ … ] }   // filters بشكل GET /dashboards/:id
-// PUT /admin/dashboards/:id يرد 200. اللوحة لا تنتقل إلى مجلد آخر.
-{ "title": "…", "description": "", "layout": "seamed", "filters": [ … ] }
-// title غير فارغ، وlayout من "seamed" و"spaced". كل filters[].name غير فارغ وفريد داخل اللوحة، وإلا 422 invalid_input.
+// POST /admin/dashboards يرد 201 مع اللوحة بلا widgets: { "id", "folder_id", "title", "description", "filters" }
+{ "folder_id": 1, "title": "…", "description": "", "filters": [ … ] }   // filters بشكل GET /dashboards/:id
+// PUT /admin/dashboards/:id يرد 200. folder_id (الخطة 2.26) ينقل اللوحة، ولو إلى مجلد في مشروع آخر.
+{ "folder_id": 1, "title": "…", "description": "", "filters": [ … ] }
+// title غير فارغ، وfolder_id مجلد موجود (وإلا 422 invalid_input). كل filters[].name غير فارغ وفريد داخل اللوحة، وإلا 422 invalid_input.
 // الاسم tab محجوز لرابط التبويب (?tab=) ويُرفض بالرمز نفسه (الخطة 2.18).
 // filters[].values_query اختياري (غيابه أو null = بلا استعلام): { "project_id": 1, "sql": "SELECT …" }.
 // sql غير فارغ، والمشروع موجود، وallowed_values فارغة معه، وإلا 422 invalid_input.
@@ -1653,7 +1740,7 @@ ORDER BY `month` ASC
 
 // المسارات العامة: بلا جلسة. :token أي نص ليس 64 حرفاً من [0-9a-f]: 404 public_link_not_found بلا قراءة القاعدة.
 // GET /public/:token (200). نوع خاص بالصفحة العامة، لا نوع اللوحة:
-{ "title": "…", "description": "…", "layout": "seamed",
+{ "title": "…", "description": "…", "layout": "seamed",   // (الخطة 2.26) من board_layout، لأن الزائر بلا جلسة لا يقرأ /settings
   "filters": [ { "label": "المدينة", "values": ["الرياض"] } ],
   "tabs": [ { "id": 1, "name": "…", "position": 0 } ],
   "widgets": [ { "id": 1, "tab_id": 1, "title": "…", "chart_type": "bar", "body": null,
@@ -1676,8 +1763,10 @@ ORDER BY `month` ASC
 { "configured": true, "from": "reports@example.com", "utc_offset": "+03:00" }   // بلا SMTP_URL: { "configured": false }
 // بلا SMTP_URL: الإنشاء والتعديل والإرسال والفحص والتجربة ترد 409 mail_not_configured. القراءة والحذف والمعاينة تعمل.
 
-// قيم فلتر التاريخ في filters (للتقرير والتنبيه وحدهما): نص التاريخ "2026-12-01"، أو نسبي:
+// قيم فلتر التاريخ في filters: نص التاريخ "2026-12-01"، أو نسبي. (الخطة 2.26) النسبي يُقبل في كل تشغيل:
+//   run والتصدير والصفوف والرابط العام والمعاينة، بدالة واحدة قبل القالب، ومفتاح الكاش يُبنى من التاريخ المحسوب.
 //   "@day:N" = اليوم ناقص N يوماً (N من 0 إلى 366)، و"@month:N" = أول يوم في الشهر قبل N شهراً (N من 0 إلى 24).
+//   (الخطة 2.26) "@month_end:N" = آخر يوم في الشهر قبل N شهراً (N من 1 إلى 24)، لفترة "الشهر الماضي".
 //   "اليوم" بتوقيت REPORTS_UTC_OFFSET وقت التشغيل. تُحسب قبل القالب إلى "YYYY-MM-DD"، والقالب لا يعرفها.
 //   نسبي في فلتر ليس date: 422 invalid_input. باقي القيم بقواعد run.
 
@@ -1742,8 +1831,9 @@ ORDER BY `month` ASC
 * **الشبكة:** 4 أعمدة ثابتة (عمودان في الجوال)، وصفوف بارتفاع ثابت. البطاقات مرتبة بـ`position`، وتمتد `width` عموداً و`height` صفاً. البطاقة التي يزيد محتواها على ارتفاعها تمرّر داخلها.
 * **الأرقام:** فاصل الآلاف في كل رقم معروض (المؤشر، ومحاور الرسوم وتلميحاتها، والجداول، والمستعرض)، وتبقى خانات `DECIMAL` كما هي ("1,786.80"). يُستثنى عمود معرّف: اسمه `id` أو ينتهي بـ`_id`، أو مفتاح أساسي أو أجنبي في المستعرض. ملفات CSV تبقى أرقاماً خاماً بلا فاصل ولا رمز.
 * **الريال:** أعمدة `visual_config.money` تُعرض برمز الريال السعودي الرسمي (رمز ساما 2025)، رسماً SVG مضمّناً لا حرفاً قد لا يوجد في الخط، ومكانه ومسافته حسب دليل ساما، ونصه البديل "ريال سعودي" لقارئ الشاشة.
-* **شكل اللوحة:** `layout` يختاره صاحب اللوحة من المحرر: متلاصقة (خط رفيع بين البطاقات) أو منفصلة (مسافة وإطار لكل بطاقة). العرض والارتفاع يُضبطان من المحرر بقوائم، لا بالسحب.
+* **شكل اللوحة:** `board_layout` واحد للمؤسسة في "الإعدادات › عام" (الخطة 2.26): متلاصقة (خط رفيع بين البطاقات) أو منفصلة (مسافة وإطار لكل بطاقة). العرض والارتفاع يُضبطان من المحرر بقوائم، لا بالسحب.
 * **بطاقة KPI:** عمود واحد = القيمة. عمودان (`current_value`, `previous_value`) = نسبة التغير بسهم ولون أخضر أو أحمر.
+* **التنقل (الخطة 2.26):** المسارات وتحويل القديمة منها في `docs/design/navigation.md` (قسم Routes and redirects)، وقواعده في `DESIGN.md`. مسارات الخادم لا تتغير.
 * **FK Jump:** خلية عمودها مرتبط بجدول آخر تصير رابطاً لذلك الجدول مفلتراً على قيمتها، مع زر رجوع.
 * **الفلاتر في الرابط:** قيم الفلاتر تُكتب في URL لمشاركة اللوحة كما هي.
 * **حداثة البيانات:** كل بطاقة تعرض وقت آخر تنفيذ وزر تحديث وزر CSV.
