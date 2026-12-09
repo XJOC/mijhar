@@ -24,13 +24,13 @@ fn copy_script(dir: &Path) -> TestResult<PathBuf> {
 }
 
 /// A folder that stands in for Metabase: curl reads file:// URLs. The
-/// dashboard list stays empty: `api/dashboard` cannot be both that list and
+/// dashboard list stays empty and is read from `api/dashboard-list` by the curl shim, as `api/dashboard` cannot be both that list and
 /// the folder of single dashboards. Returns the `api` folder.
 fn fake_metabase(dir: &Path) -> TestResult<PathBuf> {
     let api = dir.join("metabase/api");
     fs::create_dir_all(api.join("field"))?;
     fs::create_dir(api.join("table"))?;
-    fs::write(api.join("dashboard"), "[]")?;
+    fs::write(api.join("dashboard-list"), "[]")?;
     fs::write(api.join("database"), r#"{"data": [], "total": 0}"#)?;
     let collections = json!([
         {"id": "root", "name": "Our analytics"},
@@ -54,25 +54,44 @@ fn raw_field(id: i64, name: &str, base_type: &str) -> String {
     .to_string()
 }
 
-/// `GET /api/table/<id>` as Metabase sends it, with the column statistics
-/// and database details the filter has to drop.
+/// `GET /api/table/<id>/query_metadata` as Metabase sends it (the curl shim
+/// serves it from `table/<id>`), with the column statistics and database
+/// details the filter has to drop. Column `id * 100 + 1` is sensitive and
+/// `id * 100 + 2` retired, so neither may be saved.
 fn raw_table(id: i64, name: &str) -> String {
     json!({
         "id": id, "name": name, "schema": "PUBLIC", "db_id": 2,
         "display_name": format!("Shown {name}"),
         "description": "Every row", "entity_type": "entity/GenericTable", "active": true,
         "db": {"id": 2, "engine": "mysql"},
-        "fields": [{"id": 1, "name": "ID", "fingerprint": {"global": {"distinct-count": 9}}}]
+        "fields": [
+            raw_column(id * 100, id, "ID", "normal"),
+            raw_column(id * 100 + 1, id, "SECRET", "sensitive"),
+            raw_column(id * 100 + 2, id, "OLD", "retired"),
+            raw_column(id * 100 + 3, id, "HIDDEN_BUT_KEPT", "hidden")
+        ]
     })
     .to_string()
+}
+
+fn raw_column(id: i64, table: i64, name: &str, visibility: &str) -> Value {
+    json!({"id": id, "name": name, "table_id": table, "base_type": "type/Text",
+           "display_name": format!("Shown {name}"), "visibility_type": visibility,
+           "fingerprint": {"global": {"distinct-count": 9}}, "has_field_values": "list",
+           "semantic_type": "type/Category", "description": "private note"})
 }
 
 /// Runs the script against the folder `fake_metabase` made in `dir`.
 fn export(script: &Path, dir: &Path, secret: &str) -> TestResult<Output> {
     let url = format!("file://{}", dir.join("metabase").display());
+    let path = curl_shim(dir)?;
     run(
         script,
-        &[("METABASE_URL", &url), ("METABASE_SESSION", secret)],
+        &[
+            ("METABASE_URL", &url),
+            ("METABASE_SESSION", secret),
+            ("PATH", &path),
+        ],
     )
 }
 
@@ -133,7 +152,7 @@ fn a_session_export_saves_only_the_filtered_fields() {
     assert!(output.status.success(), "{stderr}");
     assert!(
         stdout.contains(
-            "saved 13 cards, 0 dashboards, 2 collections, 4 fields and 1 tables, plus 0 databases"
+            "saved 13 cards, 0 dashboards, 2 collections, 6 fields and 1 tables, plus 0 databases"
         ),
         "{stdout}"
     );
@@ -359,7 +378,7 @@ fn builder_questions_and_chart_settings_are_kept_and_what_they_name_is_saved_onc
         "{}",
         String::from_utf8_lossy(&output.stderr)
     );
-    let line = "saved 4 cards, 0 dashboards, 2 collections, 7 fields and 3 tables";
+    let line = "saved 4 cards, 0 dashboards, 2 collections, 13 fields and 3 tables";
     assert!(stdout.contains(line), "{stdout}");
 
     let out = dir.path().join("target/metabase-export");
@@ -399,6 +418,13 @@ fn builder_questions_and_chart_settings_are_kept_and_what_they_name_is_saved_onc
         })
         .collect();
     fields[0]["fk_target_field_id"] = json!(41);
+    // Then the columns of each table, as `query_metadata` lists them.
+    for (table, _) in PARITY_TABLES {
+        for (offset, name) in [(0, "ID"), (3, "HIDDEN_BUT_KEPT")] {
+            fields.push(json!({"id": table * 100 + offset, "name": name,
+                               "base_type": "type/Text", "table_id": table}));
+        }
+    }
     assert_eq!(read_saved(&out, "fields.json").unwrap(), json!(fields));
     let tables: Vec<Value> = PARITY_TABLES
         .iter()
@@ -412,7 +438,9 @@ fn builder_questions_and_chart_settings_are_kept_and_what_they_name_is_saved_onc
 
 /// Puts a `curl` in front of the real one that reads the dashboard list
 /// from `api/dashboard-list`: on disk, `api/dashboard` cannot be both that
-/// list and the folder of single dashboards. Returns the `PATH` to run with.
+/// list and the folder of single dashboards. The same for
+/// `api/table/<id>/query_metadata`, read from `api/table/<id>`. Returns the
+/// `PATH` to run with.
 fn curl_shim(dir: &Path) -> TestResult<String> {
     let path = std::env::var_os("PATH").unwrap_or_default();
     let real = std::env::split_paths(&path)
@@ -420,10 +448,11 @@ fn curl_shim(dir: &Path) -> TestResult<String> {
         .find(|c| c.is_file())
         .ok_or("curl is not on PATH")?;
     let bin = dir.join("bin");
-    fs::create_dir(&bin)?;
+    fs::create_dir_all(&bin)?;
     let shim = format!(
         "#!/bin/bash\nargs=(\"$@\")\nlast=$(($# - 1))\n\
-         case ${{args[$last]}} in */api/dashboard) args[$last]=${{args[$last]}}-list ;; esac\n\
+         case ${{args[$last]}} in */api/dashboard) args[$last]=${{args[$last]}}-list ;; \
+         */query_metadata) args[$last]=${{args[$last]%/query_metadata}} ;; esac\n\
          exec '{}' \"${{args[@]}}\"\n",
         real.display()
     );
@@ -440,13 +469,12 @@ fn tabs_dashboard_cards_and_filter_sources_are_kept_and_their_fields_saved() {
     let script = copy_script(dir.path()).unwrap();
     let api = fake_metabase(dir.path()).unwrap();
     fs::write(api.join("card"), "[]").unwrap();
-    fs::remove_file(api.join("dashboard")).unwrap();
-    fs::create_dir(api.join("dashboard")).unwrap();
     fs::write(
         api.join("dashboard-list"),
         r#"[{"id": 1, "name": "Sales"}]"#,
     )
     .unwrap();
+    fs::create_dir(api.join("dashboard")).unwrap();
     let dashboard = parity_fixture("dashboard.json").unwrap();
     fs::write(api.join("dashboard/1"), dashboard.to_string()).unwrap();
     // Field 47 is the column a filter is mapped to on two builder questions,
@@ -720,4 +748,45 @@ fn a_database_list_of_the_wrong_shape_fails_the_export() {
     assert!(!output.status.success());
     let out = dir.path().join("target/metabase-export");
     assert!(!out.join("databases.json").exists());
+}
+
+#[test]
+fn the_columns_of_each_table_a_question_reads_are_saved_with_four_keys_and_no_hidden_kinds() {
+    let dir = tempfile::tempdir().unwrap();
+    let script = copy_script(dir.path()).unwrap();
+    let api = fake_metabase(dir.path()).unwrap();
+    // Question 3 reads table 10 and joins table 11.
+    let query = json!({"source-table": 10, "joins": [{"source-table": 11, "alias": "P"}]});
+    let cards =
+        json!([{"id": 3, "dataset_query": {"type": "query", "database": 2, "query": query}}]);
+    fs::write(api.join("card"), cards.to_string()).unwrap();
+    for (id, name) in [(10, "ORDERS"), (11, "PRODUCTS")] {
+        fs::write(api.join(format!("table/{id}")), raw_table(id, name)).unwrap();
+    }
+    let output = export(&script, dir.path(), "session-secret-4821").unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let out = dir.path().join("target/metabase-export");
+    let fields = read_saved(&out, "fields.json").unwrap();
+    let ids: Vec<i64> = fields
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|f| f["id"].as_i64())
+        .collect();
+    // The sensitive (x01) and retired (x02) columns are not saved.
+    assert_eq!(ids, [1000, 1003, 1100, 1103]);
+    for field in fields.as_array().unwrap() {
+        let mut keys: Vec<&String> = field.as_object().unwrap().keys().collect();
+        keys.sort();
+        assert_eq!(keys, ["base_type", "id", "name", "table_id"]);
+    }
+    assert_eq!(fields[2]["table_id"], json!(11));
+    let saved = fs::read_to_string(out.join("fields.json")).unwrap();
+    for leaked in ["SECRET", "OLD", "private note", "fingerprint", "Shown"] {
+        assert!(!saved.contains(leaked), "{leaked} was saved");
+    }
 }

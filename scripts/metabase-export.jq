@@ -12,8 +12,10 @@
 # Usage: jq --arg kind <kind> --from-file metabase-export.jq, where kind is
 # cards, card-files, dashboards, collections, dashboard, fields, tables or
 # databases.
-# The kinds field-ids and table-ids read the saved files instead, and
-# fk-target-ids the filtered fields array.
+# The kinds field-ids and table-ids read the saved files instead,
+# fk-target-ids the filtered fields array, table-fields the responses of
+# /api/table/<id>/query_metadata and merge-fields the filtered fields,
+# their foreign key targets and the table-fields output.
 #
 # A key is kept only when present and never added as null: the tools give
 # some missing fields a default but reject null for them. Errors name the
@@ -215,6 +217,25 @@ def fk_target_ids:
 def table_ids:
   [ each(.dataset_query) | .. | objects | .["source-table"] | numbers ] | unique | .[];
 
+# Reads the table responses with their fields: the columns of each table a
+# question reads or joins, for a join that adds all its table's columns.
+# Only what names a column, its type and its table is kept, and the
+# columns Metabase marks sensitive or retired are left out.
+def table_fields:
+  [ .[] | (.id | numbers // error("a table has no numeric id")) as $table
+    | (.fields | arrays // error("a table response has no fields list"))[]
+    | select((.visibility_type // "") | IN("sensitive", "retired") | not)
+    | keep(["id", "name", "base_type", "table_id"])
+    | .table_id //= $table ];
+
+# Reads three arrays: the fields questions name, the fields their foreign
+# keys point at, and the table-fields output. A field a question names keeps
+# its fuller record.
+def merge_fields:
+  (.[0] + .[1]) as $named
+  | ([$named[].id]) as $held
+  | $named + [.[2][] | select(.id | IN($held[]) | not)];
+
 # Older Metabase versions call the dashcards list ordered_cards.
 def dashboard:
   if type != "object" then error("expected a dashboard object, got \(type)") else . end
@@ -240,4 +261,6 @@ elif $kind == "databases" then databases
 elif $kind == "field-ids" then field_ids
 elif $kind == "fk-target-ids" then fk_target_ids
 elif $kind == "table-ids" then table_ids
+elif $kind == "table-fields" then table_fields
+elif $kind == "merge-fields" then merge_fields
 else error("unknown kind \($kind)") end
