@@ -103,7 +103,7 @@ pub async fn for_user(
     State(state): State<AppState>,
     QueryParams(query): QueryParams<PermissionsQuery>,
 ) -> Result<Json<PermissionsBody>, AppError> {
-    let perms = permissions::for_user(&state.pool, query.user_id).await?;
+    let perms = permissions::own(&state.pool, query.user_id).await?;
     Ok(Json(perms.into()))
 }
 
@@ -149,7 +149,7 @@ pub async fn grant_folder(
     JsonBody(grant): JsonBody<NewFolderGrant>,
 ) -> Result<(StatusCode, Json<FolderGrant>), AppError> {
     let folder = folders::get(&state.pool, grant.folder_id).await?;
-    let perms = permissions::for_user(&state.pool, grant.user_id).await?;
+    let perms = permissions::own(&state.pool, grant.user_id).await?;
     if !rbac::has_project_grant(&perms, folder.project_id) {
         return Err(AppError::ProjectPermissionRequired);
     }

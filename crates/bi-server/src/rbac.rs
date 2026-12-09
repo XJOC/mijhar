@@ -133,7 +133,12 @@ mod tests {
     }
 
     fn perms(projects: Vec<ProjectPermission>, folders: Vec<FolderPermission>) -> UserPermissions {
-        UserPermissions { projects, folders }
+        UserPermissions {
+            projects,
+            folders,
+            build_projects: Vec::new(),
+            build_folders: Vec::new(),
+        }
     }
 
     #[test]

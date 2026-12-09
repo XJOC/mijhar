@@ -141,11 +141,16 @@ pub struct FolderPermission {
     pub project_id: i64,
 }
 
-/// Everything granted to one user, as stored.
+/// What one user is granted, as `repos::permissions` reads it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UserPermissions {
     pub projects: Vec<ProjectPermission>,
     pub folders: Vec<FolderPermission>,
+    /// Projects where the user builds in every folder, those added later
+    /// included. Only a written role gives this.
+    pub build_projects: Vec<i64>,
+    /// Folders the user builds in one by one. Only a written role gives this.
+    pub build_folders: Vec<i64>,
 }
 
 /// How the cards of every dashboard are set apart: `Seamed` lets them touch
