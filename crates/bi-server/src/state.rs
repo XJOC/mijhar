@@ -4,6 +4,8 @@ use bi_engine::limits::QueryLimiter;
 use bi_engine::source::Sources;
 use sqlx::SqlitePool;
 
+use crate::auth::Attempts;
+use crate::auth::password::Hasher;
 use crate::cleanup;
 use crate::config::Config;
 use crate::query::cache::ResultCache;
@@ -24,6 +26,10 @@ pub struct AppState {
     pub slots: Slots,
     /// Recent widget results; shared, since the cache is a handle.
     pub cache: ResultCache,
+    /// Password hashing, one at a time.
+    pub hasher: Hasher,
+    /// Password sign-ins per email, capped at 1000 emails.
+    pub attempts: Attempts,
 }
 
 impl AppState {
@@ -38,6 +44,8 @@ impl AppState {
             slots: Slots::new(config.max_concurrent_queries),
             sources: Arc::new(Sources::new()),
             cache,
+            hasher: Hasher::new(),
+            attempts: Attempts::new(),
             config: Arc::new(config),
         }
     }

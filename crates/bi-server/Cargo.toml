@@ -17,6 +17,7 @@ dev-login = []
 live-db = []
 
 [dependencies]
+argon2.workspace = true
 axum.workspace = true
 axum-extra.workspace = true
 bi-engine = { path = "../bi-engine" }
