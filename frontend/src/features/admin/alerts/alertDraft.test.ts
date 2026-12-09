@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 
 import type { Alert, VisualConfig } from '../../../api/types';
-import { autoName, columnSuggestions, draftFromAlert, emptyDraft, isLimit, normalizeLimit, opsFor, picksFor, previewKey, saveProblem, toBody, type CardRef } from './alertDraft';
+import { autoName, bodyFromAlert, columnSuggestions, draftFromAlert, emptyDraft, isLimit, normalizeLimit, opsFor, picksFor, previewKey, saveProblem, toBody, type CardRef } from './alertDraft';
 
 const VISUAL: VisualConfig = { x: 'day', y: ['revenue'], money: ['revenue'] };
 
@@ -108,4 +108,16 @@ test('the preview key ignores what does not change the message, and follows what
 
 test('the column suggestions are the card\'s own columns, once each', () => {
   expect(columnSuggestions(card('bar'))).toEqual(['revenue', 'day']);
+});
+
+test('a saved alert goes back as the body it came from, with only what changed', () => {
+  const alert: Alert = {
+    id: 3, widget_id: 41, name: 'a', value: {}, op: 'gt', limit: '50', filters: { day: ['@day:0'] }, frequency: 'hourly', hour: null, repeat: 'once',
+    recipients: [{ user_id: 2, name: 'n', email: 'e', left: false }, { user_id: 5, name: 'm', email: 'f', left: false }],
+    paused: false, state: 'met', state_since: null, last_value: '57', last_checked_at: null, last_error_code: null, next_check_at: null,
+  };
+  const same = bodyFromAlert(alert, {});
+  expect(same).toEqual({ widget_id: 41, name: 'a', value: {}, op: 'gt', limit: '50', filters: { day: ['@day:0'] }, frequency: 'hourly', hour: null, repeat: 'once', recipients: [2, 5], paused: false });
+  expect(bodyFromAlert(alert, { paused: true }).paused).toBe(true);
+  expect(bodyFromAlert(alert, { recipients: [2] }).recipients).toEqual([2]);
 });

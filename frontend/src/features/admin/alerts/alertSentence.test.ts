@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 
-import { alertSentence, sentenceText, type SentenceInput } from './alertSentence';
+import { alertSentence, filterWords, sentenceText, type SentenceInput } from './alertSentence';
 
 const BASE: SentenceInput = {
   cardTitle: 'الطلبات الملغاة',
@@ -51,4 +51,19 @@ test('a paused alert says it was', () => {
 
 test('an empty limit leaves the sentence readable', () => {
   expect(sentenceText(alertSentence({ ...BASE, limit: '' }))).toContain('على الحد');
+});
+
+test('filters are said by label, with a relative date in words and a list joined', () => {
+  const defs = [
+    { name: 'from', label: 'من', kind: 'date' as const, multiple: false, allowed_values: [] },
+    { name: 'to', label: 'إلى', kind: 'date' as const, multiple: false, allowed_values: [] },
+    { name: 'city', label: 'المدينة', kind: 'text' as const, multiple: true, allowed_values: [] },
+    { name: 'empty', label: 'فارغ', kind: 'text' as const, multiple: false, allowed_values: [] },
+  ];
+  expect(filterWords(defs, { from: ['@day:7'], to: ['@day:1'], city: ['الرياض', 'جدة'], empty: [''] })).toEqual([
+    { label: 'من', value: 'قبل 7 أيام' },
+    { label: 'إلى', value: 'أمس' },
+    { label: 'المدينة', value: 'الرياض، جدة' },
+  ]);
+  expect(filterWords(defs, {})).toEqual([]);
 });

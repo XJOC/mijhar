@@ -166,3 +166,21 @@ export function retarget(draft: AlertDraft, card: CardRef): AlertDraft {
   };
   return draft.nameTouched ? next : { ...next, name: autoName(card.title, op, draft.limit) };
 }
+
+/** A saved alert as a request body, with some fields changed: pausing, resuming, or dropping a recipient who is rejected. */
+export function bodyFromAlert(alert: Alert, change: Partial<Pick<AlertBody, 'paused' | 'recipients'>>): AlertBody {
+  return {
+    widget_id: alert.widget_id,
+    name: alert.name,
+    value: alert.value,
+    op: alert.op,
+    limit: alert.limit,
+    filters: alert.filters,
+    frequency: alert.frequency,
+    hour: alert.hour,
+    repeat: alert.repeat,
+    recipients: alert.recipients.map((recipient) => recipient.user_id),
+    paused: alert.paused,
+    ...change,
+  };
+}

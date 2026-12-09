@@ -1,6 +1,7 @@
-import type { AlertPick } from '../../../api/types';
+import type { AlertPick, DashboardFilter, FilterValues } from '../../../api/types';
 import { plural, t, type MessageKey } from '../../../i18n';
 import { hourLabel } from '../../mail/alertTime';
+import { describeChoice, parseDateValue } from '../../mail/relativeDates';
 
 /** One run of the sentence: the settings are strong (ink, 600) and the joining words are muted (The Alert Sentence Rule). */
 export interface Part {
@@ -106,4 +107,15 @@ export function alertSentence(input: SentenceInput): Part[] {
 
 export function sentenceText(parts: readonly Part[]): string {
   return parts.map((part) => part.text).join('');
+}
+
+/** Each dashboard filter that holds a value, as its label and the value in words: a date is "قبل 7 أيام" or "أمس", not `@day:7`. */
+export function filterWords(defs: readonly DashboardFilter[], values: FilterValues): { label: string; value: string }[] {
+  return defs.flatMap((filter) => {
+    const held = (values[filter.name] ?? []).filter((value) => value.trim() !== '');
+    if (held.length === 0) {
+      return [];
+    }
+    return [{ label: filter.label, value: filter.kind === 'date' ? describeChoice(parseDateValue(held)) : held.join(t('alert.s.comma')) }];
+  });
 }

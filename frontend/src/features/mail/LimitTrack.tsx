@@ -1,5 +1,5 @@
 import { t } from '../../i18n';
-import { trackOf, type Direction } from './limitTrack';
+import { trackOf, type Direction } from './trackGeometry';
 
 interface LimitTrackProps {
   value: number;

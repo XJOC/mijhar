@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 
-import { conditionHolds, trackOf } from './limitTrack';
+import { conditionHolds, trackOf } from './trackGeometry';
 
 test('the condition is strict: the limit itself does not hold it', () => {
   expect(conditionHolds(57, 50, 'gt')).toBe(true);

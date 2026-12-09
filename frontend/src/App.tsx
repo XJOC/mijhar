@@ -12,6 +12,7 @@ import { EmptyState } from './components/EmptyState';
 import { NotFound } from './components/ErrorState';
 import { initTheme } from './components/theme';
 import { AdminGuard } from './features/admin/AdminGuard';
+import { LazyAlertsPage } from './features/admin/alerts/lazyRoute';
 import { DashboardsAdminPage } from './features/admin/dashboards/DashboardsAdminPage';
 import { LazyPublicLinksPage } from './features/admin/links/lazyRoute';
 import { PermissionsPage } from './features/admin/permissions/PermissionsPage';
@@ -66,6 +67,8 @@ const router = createBrowserRouter(
           <Route path="permissions" element={<PermissionsPage />} />
           <Route path="dashboards" element={<DashboardsAdminPage />} />
           <Route path="public-links" element={<LazyPublicLinksPage />} />
+          <Route path="alerts" element={<LazyAlertsPage />} />
+          <Route path="alerts/:id" element={<LazyAlertsPage />} />
           <Route path="dashboards/:id" element={<LazyDashboardEditorPage />} />
           <Route path="dashboards/:id/widgets/new" element={<LazyNewWidgetPage />} />
           <Route path="widgets/:id" element={<LazyEditWidgetPage />} />
