@@ -353,11 +353,11 @@ dialog::backdrop { background: none; backdrop-filter: brightness(.5); }
   .rail a { flex: 1; width: auto; min-height: 56px; }
   .rail .foot { margin-top: 0; }
   .rail .dotted::after { inset-inline-end: 10px; }
-  .app.nocol .col { visibility: visible; }
   .col { top: 132px; bottom: 0; border-top: 0; }
   .col-head .ib.hide { display: none; }
   .drawer-x { display: grid !important; position: fixed; z-index: 31; top: 10px; inset-inline-start: calc(min(320px, 88vw) - 50px); width: 40px; height: 40px; opacity: 0; pointer-events: none; transition: opacity .2s var(--ease); }
-  .drawer-open .rail, .drawer-open .col { transform: none; }
+  .rail, .col, .app.nocol .col { visibility: hidden; transition: transform .24s var(--ease), visibility 0s linear .24s; }
+  .drawer-open .rail, .drawer-open .col, .app.nocol.drawer-open .col { transform: none; visibility: visible; transition: transform .24s var(--ease); }
   .drawer-open .drawer-x { opacity: 1; pointer-events: auto; }
   .drawer-brand { display: flex !important; position: fixed; z-index: 31; top: 16px; inset-inline-start: 18px; font-weight: 600; opacity: 0; pointer-events: none; transition: opacity .2s var(--ease); }
   .drawer-open .drawer-brand { opacity: 1; }
