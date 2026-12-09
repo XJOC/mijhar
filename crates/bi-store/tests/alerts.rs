@@ -533,3 +533,76 @@ async fn the_cleanup_removes_history_past_90_days_and_nothing_else() {
     }
     assert_eq!(alerts::list(&pool, None).await.unwrap().len(), 1);
 }
+
+/// A second card, on a new dashboard in the same folder as `beside`. Returns
+/// (dashboard id, widget id).
+async fn card_on_a_new_dashboard(pool: &SqlitePool, beside: i64) -> common::TestResult<(i64, i64)> {
+    let folder: i64 = sqlx::query_scalar("SELECT folder_id FROM dashboards WHERE id = ?")
+        .bind(beside)
+        .fetch_one(pool)
+        .await?;
+    let dashboard = common::dashboard(pool, folder).await?;
+    let widget: i64 = sqlx::query_scalar(
+        "INSERT INTO widgets (dashboard_id, title, chart_type, sql_query, visual_config_json) \
+         VALUES (?, 'other', 'kpi', 'SELECT 1', '{\"x\":null,\"y\":[]}') RETURNING id",
+    )
+    .bind(dashboard)
+    .fetch_one(pool)
+    .await?;
+    Ok((dashboard, widget))
+}
+
+#[tokio::test]
+async fn an_alert_reads_with_its_cards_title_dashboard_and_filters() {
+    let (_dir, pool) = common::fresh_db().await.unwrap();
+    let (admin, widget, _) = seed(&pool, 0).await.unwrap();
+    let dashboard: i64 = sqlx::query_scalar("SELECT dashboard_id FROM widgets WHERE id = ?")
+        .bind(widget)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    sqlx::query(
+        "UPDATE dashboards SET filters_json = '[{\"name\":\"day\",\"label\":\"اليوم\",\
+         \"kind\":\"date\",\"multiple\":false,\"allowed_values\":[]}]' WHERE id = ?",
+    )
+    .bind(dashboard)
+    .execute(&pool)
+    .await
+    .unwrap();
+    let (other_dashboard, other_widget) = card_on_a_new_dashboard(&pool, dashboard).await.unwrap();
+
+    let made = make(&pool, widget, admin, vec![admin]).await.unwrap();
+    make(&pool, other_widget, admin, vec![admin]).await.unwrap();
+    assert_eq!(made.card_title, "w");
+    assert_eq!(made.dashboard_id, dashboard);
+    assert_eq!(made.dashboard_filters.len(), 1);
+    assert_eq!(made.dashboard_filters[0].label, "اليوم");
+
+    // The title is read from the card each time, not copied onto the alert.
+    sqlx::query("UPDATE widgets SET title = 'Orders' WHERE id = ?")
+        .bind(widget)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let got = alerts::get(&pool, made.id).await.unwrap();
+    assert_eq!(got.card_title, "Orders");
+    assert_eq!(
+        alerts::list(&pool, Some(widget)).await.unwrap(),
+        std::slice::from_ref(&got)
+    );
+    let all = alerts::list(&pool, None).await.unwrap();
+    let places: Vec<_> = all
+        .iter()
+        .map(|alert| {
+            (
+                alert.card_title.as_str(),
+                alert.dashboard_id,
+                alert.dashboard_filters.len(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        places,
+        [("Orders", dashboard, 1), ("other", other_dashboard, 0)]
+    );
+}
