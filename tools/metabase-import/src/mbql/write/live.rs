@@ -140,9 +140,9 @@ async fn periods(url: &str) {
             1,
         ),
         (
-            "2 days ahead, moved back a day",
+            "today and 2 days ahead, moved back a day",
             relative(3, "day", -1, "day"),
-            1,
+            2,
         ),
         (
             "2 days ahead, moved forward a day",
