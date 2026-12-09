@@ -5,7 +5,7 @@ import type { DashboardFilter, FilterValues, QueryResult } from '../../api/types
 import { BarList } from './charts/BarList';
 import { toChartData } from './charts/chartData';
 import { actionsOf, canSendRows, columnTargets, drillTarget, fill, isChosen, isLit, pointOf, stepIndex, valuesAfterClick, type MarkTarget } from './drill';
-import { DrillContext, useMarks } from './drillContext';
+import { CardContext, DrillContext, useMarks } from './drillContext';
 
 function filter(name: string, extra: Partial<DashboardFilter> = {}): DashboardFilter {
   return { name, label: name, kind: 'text', multiple: false, allowed_values: [], ...extra };
@@ -160,5 +160,57 @@ describe('a bar list with a connected column', () => {
 
   it('dims nothing while the filter is empty', () => {
     expect(renderToStaticMarkup(<Wrapped applied={{ city: [] }} provide />)).not.toContain('opacity-55');
+  });
+});
+
+function Card({ rows, off, applied = {} }: { rows: boolean; off: boolean; applied?: FilterValues }) {
+  return (
+    <CardContext value={{ id: 5, title: 'الطلبات', rows, off }}>
+      <DrillContext value={{ filters: [], applied, pick: () => undefined }}>
+        <Plain />
+      </DrillContext>
+    </CardContext>
+  );
+}
+
+function Plain() {
+  const marks = useMarks(result, 'city');
+  const chart = toChartData(result, { x: 'city', y: ['n'], money: [] }, 'bar');
+  return chart.ok ? <BarList data={chart.data} marks={marks} /> : null;
+}
+
+describe('a card with a rows source and no filter of its column name', () => {
+  it('has a button on every row that opens rows, one tab stop, never lit', () => {
+    const html = renderToStaticMarkup(<Card rows off={false} />);
+    expect(html.match(/data-mark/g)).toHaveLength(2);
+    expect(html).toContain('انقر لعرض الصفوف');
+    expect(html.match(/tabindex="0"/g)).toHaveLength(1);
+    expect(html).not.toContain('aria-current');
+  });
+
+  it('has no button without a rows source, and none when the card turned clicking off', () => {
+    expect(renderToStaticMarkup(<Card rows={false} off={false} />)).not.toContain('data-mark');
+    expect(renderToStaticMarkup(<Card rows off />)).not.toContain('data-mark');
+  });
+});
+
+describe('a card that can filter and show rows', () => {
+  it('says it offers options and opens a menu', () => {
+    const html = renderToStaticMarkup(
+      <CardContext value={{ id: 5, title: 'x', rows: true, off: false }}>
+        <Wrapped applied={{}} provide />
+      </CardContext>,
+    );
+    expect(html).toContain('انقر لعرض الخيارات');
+    expect(html).toContain('aria-haspopup="menu"');
+  });
+
+  it('with click off, the filter is off as well', () => {
+    const html = renderToStaticMarkup(
+      <CardContext value={{ id: 5, title: 'x', rows: true, off: true }}>
+        <Wrapped applied={{}} provide />
+      </CardContext>,
+    );
+    expect(html).not.toContain('data-mark');
   });
 });

@@ -12,7 +12,7 @@ const NO_FILTERS: readonly DashboardFilter[] = [];
 interface MarkTableProps {
   result: QueryResult;
   money: readonly string[];
-  /** The card's category column, the one whose cells can open rows when no filter has its name. */
+  /** The card's category column, when it sets one: its cells can open rows even if no filter has its name. */
   category: string | null;
 }
 
@@ -29,7 +29,8 @@ export function MarkTable({ result, money, category }: MarkTableProps) {
   const filters = card.off ? NO_FILTERS : drill.filters;
   const rows = cardRows(card);
   const stop = useRef<HTMLElement | null>(null);
-  const opensRows = (column: string) => rows && column === category;
+  // A table has no category column of its own: the columns a filter is named after, and the card's x when it sets one, open rows.
+  const opensRows = (column: string) => rows && (column === category || filters.some((filter) => filter.name === column));
   const connected = result.columns.some((column) => opensRows(column) || filters.some((filter) => filter.name === column));
 
   const claim = useCallback((element: HTMLElement, lit: boolean) => {
