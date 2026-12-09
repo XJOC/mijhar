@@ -1,6 +1,6 @@
 # تقرير إغلاق: alert-fixes
 
-المسار: `track/alert-fixes`. الهدف: أربعة إصلاحات ظهرت من بناء التقارير ونقلها (الخطة 2.29). **ثلاثة منها تعمل كاملة، والثالثة (أداة النقل) نصفها فقط:** انظر السؤال المفتوح 1.
+المسار: `track/alert-fixes`. الهدف: أربعة إصلاحات ظهرت من بناء التقارير ونقلها (الخطة 2.29). **ثلاثة منها تعمل كاملة، والثالثة (أداة النقل) نصفها فقط:** انظر السؤال المفتوح 1. (أُكملت لاحقاً: انظر "المتابعة" في آخر الملف.)
 
 ## ما تغيّر
 
@@ -51,3 +51,35 @@
 5. **"كيف وصل" لتشغيل قديم** فيه فلتر حُذف بعده يبقى كما كان: كل بطاقة تقول إن الحقول غير صحيحة. لم يطلبه البند، و"افحصه واحفظه" لا تنفع فيه.
 6. **قيمة لم تعد في القائمة الثابتة لفلتر** (`allowed_values`) ما زالت تفشل بـ`invalid_input`.
 7. `docs/progress.md` ليس في ملفات المسار فلم أعدّله.
+
+## المتابعة
+
+وسّع المدير ملفات المسار (`features/admin/reports/**` و`scripts/metabase-export.jq` وعينات الأداة) وطلب أربعة بنود. أُغلقت بها الأسئلة 1 و2 و3 أعلاه.
+
+### ما تغيّر
+* `crates/bi-server/src/query/filters.rs`: دالة `check_saved` لقواعد الفلاتر عند الحفظ: الموقوف (`paused = true`) لا يرفضه فلتر مفقود ويُحفظ بفلاتره كما أُرسلت، وبقية القواعد تبقى. الاستئناف والمعاينة والتجربة والتشغيل ترفضه.
+* `crates/bi-server/src/routes/admin/schedules/body.rs` و`alerts/body.rs`: تستعملانها.
+* `crates/bi-server/src/query/saved_filter_tests.rs`: اختبار الإيقاف ثم الاستئناف للتقرير والتنبيه.
+* `frontend/src/features/admin/reports/reportDraft.ts`: الإيقاف والاستئناف وحذف مستلم ومعاينة الرسالة المحفوظة ترسل الفلاتر كما حُفظت. ومعها `goneFilters`.
+* `.../reports/GoneFiltersNotice.tsx` (جديد) و`ReportEditor.tsx`: المحرر يسمّي الفلتر المفقود ويقول إن الحفظ يحذفه.
+* `.../reports/reportProblem.ts` و`ReportProblemBlock.tsx`: مع `saved_filter_missing` "تعديل" بلا "أعد الإرسال".
+* `.../reports/ReportEditor.test.tsx` (جديد) و`reportDraft.test.ts` و`reportProblem.test.ts`: اختباراتها.
+* `frontend/src/i18n/ar.json` و`en.json`: `report.gone_filters`.
+* `scripts/metabase-export.jq`: `skip_if_empty` و`csv` و`xlsx` في الاشتراك.
+* `tools/metabase-import/tests/fixtures/mailings/api/pulse.json` و`export/subscriptions.json` و`tests/mailings_options.rs`: العينات بالقيم الثلاث.
+* `docs/deploy/metabase.md`: حُذفت جملة "لا يسمّي التقرير"، وأضيفت القيم الثلاث إلى ما يُحفظ.
+
+### أسماء Metabase
+`skip_if_empty` و`include_csv` و`include_xls` تحقّقت منها في كود Metabase المنشور (`pulse/models/pulse.clj`) على v0.55.1 وعلى `master`. لم أراجع v0.50، ولم أجرّب على نسخة تعمل.
+
+### الفحوص
+| الفحص | النتيجة |
+| --- | --- |
+| `just check` كاملاً | نجح: check-rules، وfmt، وclippy `-D warnings`، و1363 اختبار Rust (0 فشلت)، وtypecheck، وlint، و1598 اختبار واجهة (203 ملفات)، وbuild |
+| الاختبارات الحية `reports alerts schedules` | نجحت: 122 على MySQL 8، و122 على MariaDB 11 |
+
+لم يُشغَّل: `just mem`، ولا فحص بالنظر في متصفح.
+
+### أسئلة مفتوحة
+1. **محرر التنبيه ما زال يحذف الفلتر المفقود عند الحفظ بلا تسمية** (`fillFilters`). رسالة الخطأ تقول "راجع فلاتره"، لكنه لا يقول أيها حُذف. البند طلب التقارير وحدها.
+2. **الإيقاف ما زال يُرفض لأعطال غير الفلتر:** مستلم فقد صلاحيته (`recipient_forbidden`)، أو قيمة خرجت من القائمة الثابتة أو لوحة بلا بطاقات استعلام (`invalid_input`)، أو بريد غير مُعدّ. سلوك سابق.
