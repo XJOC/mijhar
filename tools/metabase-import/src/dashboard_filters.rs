@@ -77,6 +77,7 @@ pub(crate) fn filters(dashboard: &Dashboard, cards: &[(&DashCard, NativeCard<'_>
                 multiple: variable.multiple,
                 allowed_values: Vec::new(),
                 values_query: None,
+                range_to: None,
             });
             linked.push(parameter);
             let mut source = Source::default();
@@ -187,6 +188,7 @@ mod tests {
             multiple,
             allowed_values: vec![],
             values_query: None,
+            range_to: None,
         }
     }
 
@@ -210,6 +212,7 @@ mod tests {
                 multiple: false,
                 allowed_values: vec![],
                 values_query: None,
+                range_to: None,
             }]
         );
         assert_eq!(out.dropped, ["Unused"]);

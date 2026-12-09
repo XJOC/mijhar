@@ -112,6 +112,7 @@ async fn apply_writes_a_mixed_dashboard_into_the_project_with_most_cards() {
         multiple: false,
         allowed_values: vec![],
         values_query: None,
+        range_to: None,
     };
     assert_eq!(
         dashboard.filters,

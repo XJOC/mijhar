@@ -243,16 +243,8 @@ mod tests {
     fn today_and_tomorrow_are_two_keys_for_the_same_relative_value() {
         use crate::dates::{self, UtcOffset};
         use crate::query::filters::resolve_relative;
-        use bi_store::json_fields::{DashboardFilter, FilterKind};
 
-        let defined = [DashboardFilter {
-            name: "day".to_owned(),
-            label: "day".to_owned(),
-            kind: FilterKind::Date,
-            multiple: false,
-            allowed_values: Vec::new(),
-            values_query: None,
-        }];
+        let defined = [crate::test_support::fixtures::date_filter("day")];
         let sent = FilterValues::from([("day".to_owned(), vec!["@day:0".to_owned()])]);
         let time = |text: &str| {
             sqlx::types::chrono::NaiveDateTime::parse_from_str(text, "%Y-%m-%d %H:%M:%S").unwrap()

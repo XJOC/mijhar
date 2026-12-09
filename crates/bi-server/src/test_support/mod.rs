@@ -258,6 +258,7 @@ pub mod fixtures {
             multiple: true,
             allowed_values: Vec::new(),
             values_query: None,
+            range_to: None,
         }
     }
 

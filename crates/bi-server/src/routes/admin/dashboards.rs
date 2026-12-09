@@ -56,6 +56,8 @@ struct FilterBody {
     multiple: bool,
     allowed_values: Vec<String>,
     values_query: Option<ValuesQueryBody>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    range_to: Option<String>,
 }
 
 impl FilterBody {
@@ -66,6 +68,7 @@ impl FilterBody {
             kind: filter.kind,
             multiple: filter.multiple,
             allowed_values: filter.allowed_values,
+            range_to: filter.range_to,
             values_query: filter.values_query.map(|query| ValuesQueryBody {
                 project_id: query.project_id,
                 sql: show_sql.then_some(query.sql),
@@ -148,7 +151,8 @@ fn validate(
     require(
         not_blank(&title)
             && filters::names_are_valid(&filters)
-            && filters::values_queries_are_valid(&filters),
+            && filters::values_queries_are_valid(&filters)
+            && filters::pairing_is_valid(&filters),
     )?;
     Ok(DashboardInput {
         title,
@@ -182,6 +186,8 @@ async fn values_queries_name_known_projects(
 
 #[cfg(test)]
 mod move_tests;
+#[cfg(test)]
+mod range_to_tests;
 #[cfg(test)]
 mod values_query_tests;
 

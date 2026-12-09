@@ -31,6 +31,11 @@ pub struct DashboardFilter {
     /// the key.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub values_query: Option<ValuesQuery>,
+    /// On a `date` filter: the name of the other `date` filter that ends the
+    /// period this one starts. The two show as one period chip. A filter
+    /// saved before plan 2.26 has none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub range_to: Option<String>,
 }
 
 /// The SQL behind a filter's list of values, and the project it runs on.
@@ -213,6 +218,20 @@ mod tests {
         );
         let filter: DashboardFilter = serde_json::from_str(&null).unwrap();
         assert_eq!(filter.values_query, None);
+    }
+
+    #[test]
+    fn a_range_end_round_trips_and_an_unknown_key_is_still_refused() {
+        let with = OLD.replace("\"text\"", "\"date\"").replace(
+            "\"allowed_values\":[]",
+            "\"allowed_values\":[],\"range_to\":\"to\"",
+        );
+        let filter: DashboardFilter = serde_json::from_str(&with).unwrap();
+        assert_eq!(filter.range_to.as_deref(), Some("to"));
+        assert_eq!(serde_json::to_string(&filter).unwrap(), with);
+
+        let unknown = OLD.replace("\"allowed_values\":[]", "\"allowed_values\":[],\"range\":1");
+        assert!(serde_json::from_str::<DashboardFilter>(&unknown).is_err());
     }
 
     #[test]
