@@ -177,3 +177,50 @@ async fn session_of_disabled_user_is_not_returned() {
         .unwrap();
     assert!(sessions::find_active(&pool, "s1").await.unwrap().is_none());
 }
+
+#[tokio::test]
+async fn password_hash_is_stored_and_ends_other_sessions() {
+    let (_dir, pool) = common::fresh_db().await.unwrap();
+    let user = users::create(&pool, "a@x.com", "", Role::Viewer)
+        .await
+        .unwrap();
+    assert!(user.password_hash.is_none());
+    sessions::create(&pool, "keep", user.id, in_future(HOUR))
+        .await
+        .unwrap();
+    sessions::create(&pool, "drop", user.id, in_future(HOUR))
+        .await
+        .unwrap();
+
+    let updated = users::set_password_hash(&pool, user.id, "$argon2id$x", Some("keep"))
+        .await
+        .unwrap();
+    assert_eq!(updated.password_hash.as_deref(), Some("$argon2id$x"));
+    assert!(sessions::find_active(&pool, "keep").await.unwrap().is_some());
+    assert!(sessions::find_active(&pool, "drop").await.unwrap().is_none());
+
+    users::set_password_hash(&pool, user.id, "$argon2id$y", None)
+        .await
+        .unwrap();
+    assert!(sessions::find_active(&pool, "keep").await.unwrap().is_none());
+    assert!(matches!(
+        users::set_password_hash(&pool, 999, "h", None).await,
+        Err(StoreError::NotFound)
+    ));
+}
+
+#[tokio::test]
+async fn first_admin_is_created_once_even_when_concurrent() {
+    let (_dir, pool) = common::fresh_db().await.unwrap();
+    assert!(users::is_empty(&pool).await.unwrap());
+    let (a, b) = tokio::join!(
+        users::create_first_admin(&pool, "A@x.com", "A", "h1"),
+        users::create_first_admin(&pool, "b@x.com", "B", "h2"),
+    );
+    let created: Vec<_> = [a.unwrap(), b.unwrap()].into_iter().flatten().collect();
+    assert_eq!(created.len(), 1);
+    assert_eq!(created[0].role, Role::Admin);
+    assert!(created[0].password_hash.is_some());
+    assert_eq!(users::list(&pool).await.unwrap().len(), 1);
+    assert!(!users::is_empty(&pool).await.unwrap());
+}
