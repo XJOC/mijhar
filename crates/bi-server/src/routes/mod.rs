@@ -2,6 +2,7 @@ mod admin;
 mod dashboards;
 mod drill;
 mod explorer;
+mod export;
 mod filter_values;
 mod health;
 pub(crate) mod input;
@@ -64,6 +65,8 @@ fn api_v1(state: &AppState) -> Router<AppState> {
         )
         .route("/widgets/{id}/run", post(widgets::run))
         .route("/widgets/{id}/export.csv", post(widgets::export))
+        .route("/widgets/{id}/export.xlsx", post(export::widget))
+        .route("/dashboards/{id}/export.xlsx", post(export::dashboard))
         .route("/widgets/{id}/rows", post(drill::rows))
         .route("/widgets/{id}/rows.csv", post(drill::rows_csv))
         .route("/projects/{id}/preview-sql", post(preview::preview))

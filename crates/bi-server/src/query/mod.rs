@@ -3,6 +3,7 @@
 //! body here, and a project's pool is dropped here when the project changes.
 
 pub mod cache;
+pub mod exports;
 pub mod filters;
 pub mod log;
 pub mod slot;
@@ -17,6 +18,7 @@ use bi_engine::drill::RowsBy;
 use bi_engine::executor::{self, Execution, Format, Query};
 use bi_engine::limits::{Limits, Output};
 use bi_engine::source::{Connection, Password, ProjectSource, SourceKind};
+use bi_engine::xlsx::Sheet;
 use bi_store::models::Project;
 
 use crate::error::AppError;
@@ -116,6 +118,20 @@ pub async fn run_logged(
     logged(state, run, execution).await
 }
 
+/// `run_logged` with the rows written into `sheet`. The returned output
+/// carries the row count and the cut flag, and no chunks.
+pub async fn run_logged_sheet(
+    state: &AppState,
+    source: &ProjectSource,
+    query: &Query<'_>,
+    sheet: &mut Sheet,
+    run: RunContext,
+) -> Result<Output, AppError> {
+    let execution =
+        executor::execute_sheet(&state.sources, &state.limiter, source, query, sheet).await;
+    logged(state, run, execution).await
+}
+
 /// `run_logged` for the rows behind a clicked mark.
 pub async fn run_logged_by(
     state: &AppState,
@@ -174,6 +190,15 @@ pub fn json_output(output: Output) -> Response {
 const ROW_COUNT: HeaderName = HeaderName::from_static("x-row-count");
 const TRUNCATED: HeaderName = HeaderName::from_static("x-truncated");
 
+/// `X-Row-Count`, and `X-Truncated` when the export was cut. Every export
+/// says the same, whatever its format.
+pub fn count_headers(headers: &mut HeaderMap, output: &Output) {
+    headers.insert(ROW_COUNT, HeaderValue::from(output.rows));
+    if output.truncated {
+        headers.insert(TRUNCATED, HeaderValue::from_static("true"));
+    }
+}
+
 /// A CSV export under `disposition`. The file holds the data only; a cut
 /// export says so in `X-Truncated`, which the page reads because it
 /// downloads through `fetch`.
@@ -186,10 +211,7 @@ pub fn csv_response(disposition: &str, output: Output) -> Result<Response, AppEr
         HeaderValue::from_static("text/csv; charset=utf-8"),
     );
     headers.insert(header::CONTENT_DISPOSITION, disposition);
-    headers.insert(ROW_COUNT, HeaderValue::from(output.rows));
-    if output.truncated {
-        headers.insert(TRUNCATED, HeaderValue::from_static("true"));
-    }
+    count_headers(&mut headers, &output);
     let chunks = output.chunks.into_iter().map(Bytes::from).collect();
     Ok((headers, chunked_body(chunks)).into_response())
 }

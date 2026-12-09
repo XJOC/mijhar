@@ -16,6 +16,7 @@ live-postgres = []
 
 [dependencies]
 futures-util.workspace = true
+rust_xlsxwriter.workspace = true
 sqlparser = { workspace = true, features = ["visitor"] }
 # DECIMAL and JSON are read as the text the server sends, so the
 # `rust_decimal` and `json` features are not needed.
@@ -27,3 +28,4 @@ tracing.workspace = true
 [dev-dependencies]
 serde.workspace = true
 serde_json.workspace = true
+tempfile.workspace = true

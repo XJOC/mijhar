@@ -71,7 +71,7 @@ impl JsonWriter {
             Cell::Decimal(v) => push_string(&mut self.buf, v),
             Cell::Float(v) if v.is_finite() => self.buf.push_display(v),
             Cell::Float(_) => self.buf.push(b"null"),
-            Cell::Text(v) => push_string(&mut self.buf, v),
+            Cell::Text(v) | Cell::Date(v) | Cell::DateTime(v) => push_string(&mut self.buf, v),
             Cell::Bool(true) => self.buf.push(b"true"),
             Cell::Bool(false) => self.buf.push(b"false"),
         }

@@ -29,12 +29,14 @@ const CACHE_HASHED: &str = "public, max-age=31536000, immutable";
 /// The page itself is revalidated on every load, so a new release reaches the
 /// browser at once and pulls in the new hashed files.
 const CACHE_PAGE: &str = "no-cache";
-/// Everything from this origin only, with one exception: inline styles.
+/// Everything from this origin only, with two exceptions. Inline styles:
 /// CodeMirror adds its theme as a `<style>` element (it uses constructed
 /// stylesheets only inside a shadow root), and without it the SQL editor
 /// loses its layout. Allowing it with a nonce would mean rewriting
-/// `index.html` per request and a frontend change; scripts stay `'self'`.
-const CSP: &str = "default-src 'self'; style-src 'self' 'unsafe-inline'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'";
+/// `index.html` per request and a frontend change. WebAssembly: the PDF
+/// export compiles a module in the page, which `'wasm-unsafe-eval'` allows
+/// without allowing `eval` of strings; scripts stay `'self'`.
+const CSP: &str = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'";
 
 /// Whether this binary carries the UI, so startup can say when it does not.
 pub(crate) fn is_embedded() -> bool {
@@ -144,6 +146,7 @@ fn content_type(name: &str) -> &'static str {
         Some("png") => "image/png",
         Some("ico") => "image/x-icon",
         Some("woff2") => "font/woff2",
+        Some("wasm") => "application/wasm",
         Some("txt") => "text/plain; charset=utf-8",
         _ => "application/octet-stream",
     }
@@ -271,10 +274,27 @@ mod tests {
             assert_eq!(
                 reply.header(header::CONTENT_SECURITY_POLICY),
                 Some(
-                    "default-src 'self'; style-src 'self' 'unsafe-inline'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
+                    "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
                 )
             );
         }
+    }
+
+    /// The PDF export compiles a WebAssembly module in the page; only that
+    /// is allowed, never `eval` of strings.
+    #[tokio::test]
+    async fn the_policy_allows_webassembly_and_not_eval() {
+        let reply = get("/").await;
+        let csp = reply.header(header::CONTENT_SECURITY_POLICY).unwrap();
+        assert!(csp.contains("script-src 'self' 'wasm-unsafe-eval';"));
+        assert!(!csp.contains("'unsafe-eval'"));
+    }
+
+    #[tokio::test]
+    async fn a_wasm_file_is_served_as_wasm() {
+        let reply = get("/assets/engine-0a1b2c3d.wasm").await;
+        assert_eq!(reply.status, StatusCode::OK);
+        assert_eq!(reply.header(header::CONTENT_TYPE), Some("application/wasm"));
     }
 
     #[tokio::test]

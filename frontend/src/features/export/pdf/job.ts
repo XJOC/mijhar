@@ -95,7 +95,7 @@ export async function exportDashboardPdf(request: DashboardRequest): Promise<Exp
   const fileName = dashboardPdfName(dashboard.title, request.openTabId === null ? null : (scope[0]?.tab?.name ?? null), dashboard.id);
   const pages = await finish(build, meta, fileName, signal);
   const { queries: cards, tabs: tabCount } = countScope(scope);
-  return { fileName, pages, cards, tabs: tabCount, lost: lostCards(tabs.flatMap((tab) => tab.cards)) };
+  return { fileName, pages, sheets: 0, cards, tabs: tabCount, lost: lostCards(tabs.flatMap((tab) => tab.cards)) };
 }
 
 /** One card as a PDF: the page's title is the card's, and the card takes the full width. */
@@ -119,5 +119,5 @@ export async function exportCardPdf(request: CardRequest): Promise<ExportOutcome
   const build = () => buildCardDocument(card, meta, { colors: readPdfColors() }, readLightLook().theme);
   const fileName = cardPdfName(widget.title, widget.id);
   const pages = await finish(build, meta, fileName, signal);
-  return { fileName, pages, cards: 1, tabs: 1, lost: lostCards([card]) };
+  return { fileName, pages, sheets: 0, cards: 1, tabs: 1, lost: lostCards([card]) };
 }

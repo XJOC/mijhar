@@ -12,7 +12,7 @@ use sqlx::{Arguments, AssertSqlSafe, Column, Executor, MySql, Row, SqlSafeStr, S
 use tokio::time::{Instant, timeout, timeout_at};
 
 use crate::EngineError;
-use crate::executor::{Fetched, Format, Writer};
+use crate::executor::{Fetched, Sink};
 use crate::limits::Limits;
 use crate::mysql::{session, types};
 use crate::template::{BindValue, Rendered};
@@ -27,12 +27,12 @@ pub(crate) async fn read(
     pool: &MySqlPool,
     rendered: &Rendered,
     limits: Limits,
-    format: Format,
+    sink: Sink<'_>,
     page_rows: Option<u64>,
     deadline: Instant,
 ) -> Result<Fetched, EngineError> {
     let mut conn = acquire(pool, deadline).await?;
-    let reading = read_rows(&mut conn, rendered, limits, format, page_rows);
+    let reading = read_rows(&mut conn, rendered, limits, sink, page_rows);
     let result = timeout_at(deadline, reading)
         .await
         .unwrap_or(Err(EngineError::QueryTimeout));
@@ -65,7 +65,7 @@ async fn read_rows(
     conn: &mut PoolConnection<MySql>,
     rendered: &Rendered,
     limits: Limits,
-    format: Format,
+    sink: Sink<'_>,
     page_rows: Option<u64>,
 ) -> Result<Fetched, EngineError> {
     // Preparing first gives the column names even when no row comes back.
@@ -74,7 +74,8 @@ async fn read_rows(
     let sql = AssertSqlSafe(rendered.sql.as_str()).into_sql_str();
     let statement = conn.prepare(sql).await.map_err(|e| query_error(&e))?;
     let names = statement.columns().iter().map(|column| column.name());
-    let mut writer = Writer::new(format, limits, names)?;
+    let format = sink.format();
+    let mut writer = sink.writer(limits, names)?;
     let mut rows = statement
         .query_with(arguments(&rendered.binds)?)
         .fetch(&mut **conn);

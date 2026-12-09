@@ -6,12 +6,19 @@ import { Icon } from '../../components/icons';
 import { t } from '../../i18n';
 import { hasTabs } from '../dashboards/tabs';
 import { countScope, exportScope, type ExportScope } from './scope';
+import type { ExportFormat } from './useExportJob';
 import { Segmented } from './Segmented';
 import { cardsSummary, filtersSummary } from './summary';
 
 /** The formats an export can make. A third format is one more entry here, and its text in the two message files. */
-const FORMATS = [{ id: 'pdf', name: 'PDF', hint: 'export.format_pdf_hint', prep: 'export.prep_pdf', run: 'export.run_pdf' }] as const;
-type FormatId = (typeof FORMATS)[number]['id'];
+const FORMATS = [
+  { id: 'pdf', name: 'PDF', hint: 'export.format_pdf_hint', prep: 'export.prep_pdf', run: 'export.run_pdf' },
+  { id: 'xlsx', name: 'Excel', hint: 'export.format_xlsx_hint', prep: 'export.prep_xlsx', run: 'export.run_xlsx' },
+] as const satisfies readonly { id: ExportFormat; name: string; hint: string; prep: string; run: string }[];
+type FormatId = ExportFormat;
+
+// The last format chosen, kept while the page stays open (docs/design/share.md, "Export panel").
+let lastFormat: FormatId = 'pdf';
 
 interface ExportPanelProps {
   dashboard: Pick<DashboardView, 'title' | 'tabs' | 'widgets' | 'filters'>;
@@ -72,15 +79,31 @@ interface SheetProps extends Omit<ExportPanelProps, 'busy'> {
   onClose: () => void;
 }
 
+function Head({ title, onClose }: { title: string; onClose: () => void }) {
+  return (
+    <header className="flex items-start justify-between gap-3">
+      <div className="min-w-0">
+        <h2 className="text-title font-semibold">{t('export.panel_title')}</h2>
+        <p className="truncate text-label text-muted">{title}</p>
+      </div>
+      <button type="button" aria-label={t('receipt.close')} onClick={onClose} className="hidden size-10 shrink-0 place-items-center rounded-sm text-ink-2 hover:bg-panel max-phone:grid">
+        <Icon name="close" />
+      </button>
+    </header>
+  );
+}
+
 /** The panel's content: format, scope, what the file will hold, and the buttons. */
 function Sheet({ id, dashboard, openTab, applied, disabled, onStart, onClose }: SheetProps) {
-  const [format, setFormat] = useState<FormatId>('pdf');
+  const [format, setFormat] = useState<FormatId>(lastFormat);
   const [scope, setScope] = useState<ExportScope>('all');
   const tabbed = hasTabs(dashboard.tabs);
   const openId = tabbed && scope === 'open' ? (openTab?.id ?? null) : null;
   const inScope = exportScope(dashboard, openId);
   const chosen = FORMATS.find((one) => one.id === format) ?? FORMATS[0];
-  const empty = inScope.every((entry) => entry.widgets.length === 0);
+  const count = countScope(inScope);
+  // A workbook holds query cards only: text and heading cards have no rows.
+  const empty = format === 'xlsx' ? count.queries === 0 : inScope.every((entry) => entry.widgets.length === 0);
   const scopes = [
     { id: 'all', label: t('export.scope_all') },
     { id: 'open', label: t('export.scope_open') },
@@ -91,21 +114,17 @@ function Sheet({ id, dashboard, openTab, applied, disabled, onStart, onClose }: 
       <div aria-hidden="true" className="hidden max-phone:fixed max-phone:inset-0 max-phone:z-40 max-phone:block max-phone:backdrop-brightness-50" />
       <div id={id} role="dialog" aria-label={t('export.panel_title')} className={PANEL}>
         <div className="mx-auto hidden h-1 w-9 rounded-full bg-seam-strong max-phone:block" aria-hidden="true" />
-        <header className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h2 className="text-title font-semibold">{t('export.panel_title')}</h2>
-            <p className="truncate text-label text-muted">{dashboard.title}</p>
-          </div>
-          <button type="button" aria-label={t('receipt.close')} onClick={onClose} className="hidden size-10 shrink-0 place-items-center rounded-sm text-ink-2 hover:bg-panel max-phone:grid">
-            <Icon name="close" />
-          </button>
-        </header>
-        <Segmented label={t('export.format')} value={format} options={FORMATS.map((one) => ({ id: one.id, label: one.name }))} onChange={setFormat} />
+        <Head title={dashboard.title} onClose={onClose} />
+        <Segmented label={t('export.format')} value={format} options={FORMATS.map((one) => ({ id: one.id, label: one.name }))} onChange={(next) => {
+            lastFormat = next;
+            setFormat(next);
+          }}
+        />
         <p className="-mt-1.5 text-label text-muted text-pretty">{t(chosen.hint)}</p>
         {tabbed && <Segmented label={t('export.scope')} value={scope} options={scopes} onChange={setScope} />}
         <Summary
           rows={[
-            [t('export.summary_cards'), cardsSummary(countScope(inScope), scope === 'open' ? openTab : null, tabbed)],
+            [t('export.summary_cards'), cardsSummary(count, scope === 'open' ? openTab : null, tabbed)],
             [t('export.summary_filters'), filtersSummary(dashboard.filters, applied)],
             [t('export.summary_prep'), t(chosen.prep)],
           ]}
@@ -125,7 +144,7 @@ function Sheet({ id, dashboard, openTab, applied, disabled, onStart, onClose }: 
           <button type="button" onClick={onClose} className={`${buttonClass()} max-phone:h-11`}>
             {t('export.cancel')}
           </button>
-          {empty && <p className="w-full text-label text-muted">{t('export.no_cards')}</p>}
+          {empty && <p className="w-full text-label text-muted">{t(format === 'xlsx' ? 'export.no_query_cards' : 'export.no_cards')}</p>}
         </div>
       </div>
     </>

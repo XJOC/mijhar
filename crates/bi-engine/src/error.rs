@@ -60,6 +60,10 @@ pub enum EngineError {
     QueryTimeout,
     #[error("a column value could not be read")]
     ColumnUnreadable,
+    /// The workbook could not be written: its folder is full or unwritable,
+    /// or the sheet is past what Excel allows.
+    #[error("the Excel file could not be written")]
+    ExportUnwritable,
     #[error("the project database has too many tables or columns to browse")]
     CatalogTooLarge,
     #[error("the table does not exist")]
@@ -101,6 +105,7 @@ impl EngineError {
             Self::QueryFailed => "query_failed",
             Self::QueryTimeout => "query_timeout",
             Self::ColumnUnreadable => "column_unreadable",
+            Self::ExportUnwritable => "export_unwritable",
             Self::CatalogTooLarge => "catalog_too_large",
             Self::ExplorerUnknownTable => "explorer_unknown_table",
             Self::ExplorerUnknownColumn => "explorer_unknown_column",

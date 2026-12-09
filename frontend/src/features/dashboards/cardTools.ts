@@ -25,7 +25,7 @@ export interface ActionTool extends ToolFace {
 
 /** One file format the card can be downloaded as. */
 export interface FormatChoice {
-  id: 'csv' | 'pdf';
+  id: 'csv' | 'xlsx' | 'pdf';
   /** The format's own name, set in Latin, and its extension (docs/design/share.md, "Card tools"). */
   name: string;
   extension: string;
@@ -52,6 +52,8 @@ export interface CardToolState {
   fetching: boolean;
   /** Downloads the CSV. */
   onExport: () => void;
+  /** Downloads the workbook; absent where the tools only draw (the editor's preview). */
+  onExportXlsx?: (() => void) | undefined;
   /** Downloads the PDF; absent where the tools only draw (the editor's preview). */
   onExportPdf?: (() => void) | undefined;
   exporting: boolean;
@@ -92,6 +94,7 @@ export function cardTools(state: CardToolState): CardTool[] {
       disabled: state.exporting,
       formats: [
         { id: 'csv', name: 'CSV', extension: '.csv', label: t('widget.download_csv'), onSelect: state.onExport },
+        { id: 'xlsx', name: 'Excel', extension: '.xlsx', label: t('widget.download_xlsx'), onSelect: state.onExportXlsx ?? (() => undefined) },
         { id: 'pdf', name: 'PDF', extension: '.pdf', label: t('widget.download_pdf'), onSelect: state.onExportPdf ?? (() => undefined) },
       ],
     },

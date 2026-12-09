@@ -31,6 +31,12 @@ pub enum Cell<'a> {
     Decimal(&'a str),
     Float(f64),
     Text(&'a str),
+    /// A `DATE` as `2024-02-29`. CSV and JSON write it as text; Excel makes a
+    /// date cell of it.
+    Date(&'a str),
+    /// A `DATETIME` or `TIMESTAMP` as `2024-02-29 07:08:09`, with a fraction
+    /// only when it is not zero.
+    DateTime(&'a str),
     Bool(bool),
 }
 

@@ -48,6 +48,15 @@ pub enum AppError {
     /// Password hashing is busy and did not free up in time.
     #[error("server is busy")]
     ServerBusy,
+    /// A dashboard workbook is being prepared already; one at a time.
+    #[error("another export is running")]
+    ExportBusy,
+    /// A dashboard workbook did not finish within its ceiling.
+    #[error("the export took too long")]
+    ExportTimeout,
+    /// Every card of a dashboard workbook failed, so there is nothing to send.
+    #[error("no card could be exported")]
+    ExportAllFailed,
     #[error(transparent)]
     Store(#[from] StoreError),
     #[error(transparent)]
@@ -63,6 +72,12 @@ struct ErrorBody {
 }
 
 impl AppError {
+    /// The code the client translates, also the cause of a card an export
+    /// left out.
+    pub fn code(&self) -> &'static str {
+        self.status_and_code().1
+    }
+
     fn status_and_code(&self) -> (StatusCode, &'static str) {
         match self {
             Self::Unauthenticated => (StatusCode::UNAUTHORIZED, "unauthenticated"),
@@ -79,6 +94,9 @@ impl AppError {
                 (StatusCode::CONFLICT, "project_permission_required")
             }
             Self::ProjectInactive => (StatusCode::CONFLICT, "project_inactive"),
+            Self::ExportBusy => (StatusCode::TOO_MANY_REQUESTS, "export_busy"),
+            Self::ExportTimeout => (StatusCode::GATEWAY_TIMEOUT, "export_timeout"),
+            Self::ExportAllFailed => (StatusCode::UNPROCESSABLE_ENTITY, "export_all_failed"),
             Self::Engine(err) => (engine_status(err), err.code()),
             Self::Store(err) => {
                 let status = match err {
@@ -102,6 +120,7 @@ fn engine_status(err: &EngineError) -> StatusCode {
     match err {
         SourceNotConfigured | SourceUnavailable | Unavailable => StatusCode::SERVICE_UNAVAILABLE,
         QueryTimeout => StatusCode::GATEWAY_TIMEOUT,
+        ExportUnwritable => StatusCode::INTERNAL_SERVER_ERROR,
         // A table that is not in the catalog is a missing thing, like a
         // missing dashboard; a column is an input error within a table.
         ExplorerUnknownTable => StatusCode::NOT_FOUND,

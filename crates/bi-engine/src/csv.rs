@@ -54,6 +54,8 @@ impl CsvWriter {
             Cell::Float(v) if v.is_finite() => self.buf.push_display(v),
             Cell::Float(_) => {}
             Cell::Text(v) => push_field(&mut self.buf, v, true),
+            // Digits and separators only, so nothing can run as a formula.
+            Cell::Date(v) | Cell::DateTime(v) => push_field(&mut self.buf, v, false),
             Cell::Bool(true) => self.buf.push(b"true"),
             Cell::Bool(false) => self.buf.push(b"false"),
         }

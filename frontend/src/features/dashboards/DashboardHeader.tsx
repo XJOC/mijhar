@@ -99,6 +99,7 @@ export function DashboardHeader({
       </div>
       <ReceiptStrip
         state={exporter.state}
+        format={exporter.format}
         filters={filtersSummary(dashboard.filters, applied)}
         tabbed={hasTabs(dashboard.tabs)}
         tab={exporter.covered}

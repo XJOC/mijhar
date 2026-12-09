@@ -79,11 +79,12 @@ export async function apiPost<T>(path: string, body: unknown, signal?: AbortSign
 }
 
 /** A POST whose reply is a file: the body as a Blob, and the headers that describe it. */
-export async function apiDownload(path: string, body: unknown): Promise<{ blob: Blob; headers: Headers }> {
+export async function apiDownload(path: string, body: unknown, signal?: AbortSignal): Promise<{ blob: Blob; headers: Headers }> {
   const response = await request(path, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
+    signal: signal ?? null,
   });
   return { blob: await response.blob(), headers: response.headers };
 }

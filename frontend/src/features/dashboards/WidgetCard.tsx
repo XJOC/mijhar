@@ -67,6 +67,7 @@ export function WidgetCard({ widget, layout, filters, actions, projectName }: Wi
         headingId={headingId}
         run={run}
         onExport={download.startCsv}
+        onExportXlsx={download.startXlsx}
         onExportPdf={download.startPdf}
         exporting={download.receipt?.kind === 'running'}
         editTo={actions.editTo}
