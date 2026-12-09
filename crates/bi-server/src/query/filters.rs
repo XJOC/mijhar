@@ -122,15 +122,46 @@ pub fn resolve_saved(
     now: NaiveDateTime,
     offset: UtcOffset,
 ) -> Result<FilterValues, AppError> {
+    let (held, lost) = on_dashboard(defined, values);
+    if lost {
+        return Err(AppError::SavedFilterMissing);
+    }
+    resolve_relative(defined, &held, now, offset)
+}
+
+/// The filter rules for a report or an alert being saved. A paused one sends
+/// nothing, so a gone filter does not stop it from being saved as it is:
+/// something broken can always be switched off, and only switching it on is
+/// refused. Every other rule holds either way.
+pub fn check_saved(
+    defined: &[DashboardFilter],
+    values: &FilterValues,
+    paused: bool,
+    now: NaiveDateTime,
+    offset: UtcOffset,
+) -> Result<(), AppError> {
+    let (held, lost) = on_dashboard(defined, values);
+    if lost && !paused {
+        return Err(AppError::SavedFilterMissing);
+    }
+    let resolved = resolve_relative(defined, &held, now, offset)?;
+    variables(defined, &resolved)?;
+    Ok(())
+}
+
+/// `values` under the names the dashboard has, and whether a name it does not
+/// have held a value.
+fn on_dashboard(defined: &[DashboardFilter], values: &FilterValues) -> (FilterValues, bool) {
     let mut held = FilterValues::new();
+    let mut lost = false;
     for (name, list) in values {
         if defined.iter().any(|filter| filter.name == *name) {
             held.insert(name.clone(), list.clone());
-        } else if list.iter().any(|value| !value.is_empty()) {
-            return Err(AppError::SavedFilterMissing);
+        } else {
+            lost |= list.iter().any(|value| !value.is_empty());
         }
     }
-    resolve_relative(defined, &held, now, offset)
+    (held, lost)
 }
 
 /// `resolve_relative` for today: the one call every route makes before it

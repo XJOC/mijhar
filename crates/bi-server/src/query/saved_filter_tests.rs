@@ -65,6 +65,29 @@ async fn post(w: &World, uri: &str, body: Option<Value>) -> Sent {
         .unwrap()
 }
 
+async fn put(w: &World, uri: &str, body: Value) -> Sent {
+    call(&w.state, Method::PUT, uri, &w.admin_cookie, Some(body))
+        .await
+        .unwrap()
+}
+
+/// What the routes take, with a value for a filter the board does not have.
+fn report_body(w: &World, dashboard: i64) -> Value {
+    json!({
+        "dashboard_id": dashboard, "name": "Weekly", "cadence": "weekly", "weekdays": [0],
+        "month_day": null, "hour": 8, "filters": { "country": ["SA"] },
+        "hidden_widgets": [], "recipients": w.viewer_ids(),
+    })
+}
+
+fn alert_body(w: &World, card: i64) -> Value {
+    json!({
+        "widget_id": card, "name": "Over 50", "value": {}, "op": "gt", "limit": "50",
+        "filters": { "country": ["SA"] }, "frequency": "hourly", "hour": null,
+        "repeat": "once", "recipients": w.viewer_ids(),
+    })
+}
+
 async fn nothing_was_read_or_sent(w: &World) {
     assert!(w.mail().is_empty());
     assert!(fixtures::query_logs(&w.state.pool).await.is_empty());
@@ -131,16 +154,8 @@ async fn a_due_and_a_manual_check_fail_once_without_reading_the_card() {
 #[tokio::test]
 async fn the_preview_and_the_test_of_both_say_why() {
     let (w, dashboard, card) = seed().await;
-    let report = json!({
-        "dashboard_id": dashboard, "name": "Weekly", "cadence": "weekly", "weekdays": [0],
-        "month_day": null, "hour": 8, "filters": { "country": ["SA"] },
-        "hidden_widgets": [], "recipients": w.viewer_ids(),
-    });
-    let alert = json!({
-        "widget_id": card, "name": "Over 50", "value": {}, "op": "gt", "limit": "50",
-        "filters": { "country": ["SA"] }, "frequency": "hourly", "hour": null,
-        "repeat": "once", "recipients": w.viewer_ids(),
-    });
+    let report = report_body(&w, dashboard);
+    let alert = alert_body(&w, card);
     for (kind, body) in [("schedules", report), ("alerts", alert)] {
         for route in ["preview", "test"] {
             let uri = format!("/api/v1/admin/{kind}/{route}");
@@ -148,6 +163,47 @@ async fn the_preview_and_the_test_of_both_say_why() {
             assert_eq!(sent.status, StatusCode::UNPROCESSABLE_ENTITY, "{uri}");
             assert_eq!(sent.body, json!({ "code": CODE }), "{uri}");
         }
+    }
+    nothing_was_read_or_sent(&w).await;
+}
+
+#[tokio::test]
+async fn a_broken_report_or_alert_can_be_paused_with_its_filters_but_not_resumed() {
+    let (w, dashboard, card) = seed().await;
+    let report = w
+        .report(dashboard, DUE, |r| r.filters = held("country", "SA"))
+        .await;
+    let made = alert(&w, card, held("country", "SA")).await;
+    let cases = [
+        ("schedules", report.id, report_body(&w, dashboard)),
+        ("alerts", made.id, alert_body(&w, card)),
+    ];
+    for (kind, id, mut body) in cases {
+        let uri = format!("/api/v1/admin/{kind}/{id}");
+
+        body["paused"] = json!(true);
+        let paused = put(&w, &uri, body.clone()).await;
+        assert_eq!(paused.status, StatusCode::OK, "{uri} {}", paused.body);
+        assert_eq!(paused.body["paused"], json!(true));
+        assert_eq!(paused.body["filters"], body["filters"]);
+
+        // Running it is still refused, paused or not.
+        for route in ["preview", "test"] {
+            let draft = format!("/api/v1/admin/{kind}/{route}");
+            let sent = post(&w, &draft, Some(body.clone())).await;
+            assert_eq!(sent.body, json!({ "code": CODE }), "{draft}");
+        }
+
+        // Pausing excuses the gone name and nothing else.
+        let mut wrong = body.clone();
+        wrong["filters"]["city"] = json!(["@day:1"]);
+        let refused = put(&w, &uri, wrong).await;
+        assert_eq!(refused.body, json!({ "code": "invalid_input" }), "{uri}");
+
+        body["paused"] = json!(false);
+        let resumed = put(&w, &uri, body).await;
+        assert_eq!(resumed.status, StatusCode::UNPROCESSABLE_ENTITY, "{uri}");
+        assert_eq!(resumed.body, json!({ "code": CODE }), "{uri}");
     }
     nothing_was_read_or_sent(&w).await;
 }

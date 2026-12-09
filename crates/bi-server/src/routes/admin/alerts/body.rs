@@ -181,13 +181,13 @@ impl AlertDraft {
         require(value_fits(kind, self.op, &self.value))?;
         require(limit_fits(self.op, self.limit.as_deref()))?;
         require(schedule_fits(self.frequency, self.hour))?;
-        let resolved = filters::resolve_saved(
+        filters::check_saved(
             &card.dashboard.filters,
             &self.filters,
+            self.paused,
             now,
             state.config.utc_offset,
         )?;
-        filters::variables(&card.dashboard.filters, &resolved)?;
         let hour = self.hour;
         let input = AlertInput {
             widget_id: self.widget_id,
