@@ -1502,7 +1502,7 @@
   "column.hide": "Hide the menu",
   "column.show": "Show the menu",
   "tree.projects": "Projects",
-  "tree.filter_projects": "Filter projects and dashboards",
+  "tree.filter_projects": "Filter projects",
   "tree.no_match": "Nothing matches this filter",
   "tree.tables_failed": "The tables could not be loaded",
   "data.filter_tables": "Filter tables",
