@@ -1,13 +1,15 @@
 //! `/admin/dashboards`. The list is the workspace tree and the full read is
-//! `GET /dashboards/:id`, so only writes live here. A dashboard stays in the
-//! folder it was created in.
+//! `GET /dashboards/:id`, so only writes live here. Saving a dashboard with
+//! another `folder_id` moves it, even to a folder of another project.
 
 use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
+use bi_store::StoreError;
 use bi_store::json_fields::{DashboardFilter, FilterKind};
 use bi_store::models::Dashboard;
 use bi_store::repos::dashboards::{self, DashboardInput};
+use bi_store::repos::folders;
 use serde::{Deserialize, Serialize};
 
 use crate::auth::AdminUser;
@@ -93,6 +95,7 @@ pub struct NewDashboard {
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct DashboardUpdate {
+    folder_id: i64,
     title: String,
     description: String,
     filters: Vec<DashboardFilter>,
@@ -120,7 +123,8 @@ pub async fn update(
 ) -> Result<Json<DashboardBody>, AppError> {
     let input = validate(body.title, body.description, body.filters)?;
     values_queries_name_known_projects(&state, &input.filters).await?;
-    let dashboard = dashboards::update(&state.pool, id, &input).await?;
+    folder_must_exist(&state, body.folder_id).await?;
+    let dashboard = dashboards::update(&state.pool, id, body.folder_id, &input).await?;
     state.cache.forget_dashboard(id);
     Ok(Json(DashboardBody::new(dashboard, true)))
 }
@@ -153,6 +157,16 @@ fn validate(
     })
 }
 
+/// A folder that does not exist is a bad value in the body, not a missing
+/// entity: the store alone would answer `not_found`, like a missing dashboard.
+async fn folder_must_exist(state: &AppState, folder_id: i64) -> Result<(), AppError> {
+    match folders::get(&state.pool, folder_id).await {
+        Ok(_) => Ok(()),
+        Err(StoreError::NotFound) => Err(AppError::InvalidInput),
+        Err(other) => Err(other.into()),
+    }
+}
+
 async fn values_queries_name_known_projects(
     state: &AppState,
     filters: &[DashboardFilter],
@@ -166,6 +180,8 @@ async fn values_queries_name_known_projects(
     Ok(())
 }
 
+#[cfg(test)]
+mod move_tests;
 #[cfg(test)]
 mod values_query_tests;
 
@@ -209,7 +225,9 @@ mod tests {
             })
         );
 
-        let update = json!({ "title": "Sales", "description": "d", "filters": [] });
+        let update = json!({
+            "folder_id": folder.id, "title": "Sales", "description": "d", "filters": []
+        });
         let uri = format!("{URI}/{id}");
         let sent = call(&state, Method::PUT, &uri, &cookie, Some(update))
             .await
@@ -231,9 +249,10 @@ mod tests {
         let project = fixtures::project(&state.pool, "sales", true).await;
         let folder = fixtures::folder(&state.pool, project.id, "Main", 0).await;
         let dashboard = fixtures::dashboard(&state.pool, folder.id, "Revenue").await;
-        let fields = json!({ "title": "T", "description": "", "layout": "seamed", "filters": [] });
-        let mut new = fields.clone();
-        new["folder_id"] = json!(folder.id);
+        let fields = json!({
+            "folder_id": folder.id, "title": "T", "description": "", "layout": "seamed", "filters": []
+        });
+        let new = fields.clone();
         let put_uri = format!("{URI}/{}", dashboard.id);
         for (method, uri, body) in [
             (Method::POST, URI, new),

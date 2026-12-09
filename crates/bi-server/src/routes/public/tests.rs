@@ -175,7 +175,7 @@ async fn a_filter_deleted_from_the_dashboard_is_ignored_and_a_new_card_shows() {
         description: current.description,
         filters: Vec::new(),
     };
-    dashboards::update(&state.pool, dashboard, &input)
+    dashboards::update(&state.pool, dashboard, current.folder_id, &input)
         .await
         .unwrap();
     let added = fixtures::widget(&state.pool, dashboard, "Later", 1).await;

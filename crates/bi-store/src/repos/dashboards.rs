@@ -96,17 +96,21 @@ async fn insert<'e>(
     Ok(row)
 }
 
-/// A repeated filter name is `Conflict`.
+/// Saves the fields and puts the dashboard in `folder_id`, which may belong
+/// to another project. A missing dashboard or folder is `NotFound`; a
+/// repeated filter name is `Conflict`.
 pub async fn update(
     pool: &SqlitePool,
     id: i64,
+    folder_id: i64,
     input: &DashboardInput,
 ) -> Result<Dashboard, StoreError> {
     let filters = filters_json(&input.filters)?;
     let row: Option<DashboardRow> = sqlx::query_as(
-        "UPDATE dashboards SET title = ?, description = ?, filters_json = ?, \
+        "UPDATE dashboards SET folder_id = ?, title = ?, description = ?, filters_json = ?, \
          updated_at = datetime('now') WHERE id = ? RETURNING *",
     )
+    .bind(folder_id)
     .bind(&input.title)
     .bind(&input.description)
     .bind(filters)
