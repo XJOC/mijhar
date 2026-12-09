@@ -64,6 +64,23 @@ export function projectToForm(project: Project): ProjectForm {
   };
 }
 
+/** The host, port and user a saved password was entered for, as the form shows them. */
+export type SavedAddress = Pick<ProjectForm, 'host' | 'port' | 'user'>;
+
+/**
+ * A saved password goes only to the address it was entered for (PROJECT_PLAN.md, 2.27), so changing
+ * host, port or user makes the password field required. `saved` is null when no password is saved.
+ * The comparison uses what will be sent, so spaces around a field are not a change.
+ */
+export function passwordRequired(form: ProjectForm, saved: SavedAddress | null): boolean {
+  if (saved === null || form.method !== 'screen') return false;
+  return (
+    form.host.trim() !== saved.host ||
+    parsePositiveInt(form.port) !== parsePositiveInt(saved.port) ||
+    form.user.trim() !== saved.user
+  );
+}
+
 export type ProjectFormResult =
   | { ok: true; body: ProjectFields }
   | { ok: false; errors: FieldErrors<TextKey | LimitKey> };
@@ -73,7 +90,11 @@ function characters(text: string): number {
 }
 
 /** The screen's own fields, checked with the server's limits (PROJECT_PLAN.md, 2.22). */
-function connectionErrors(form: ProjectForm, errors: FieldErrors<TextKey | LimitKey>): ProjectConnectionInput | null {
+function connectionErrors(
+  form: ProjectForm,
+  errors: FieldErrors<TextKey | LimitKey>,
+  saved: SavedAddress | null,
+): ProjectConnectionInput | null {
   const host = form.host.trim();
   const user = form.user.trim();
   const port = parsePositiveInt(form.port);
@@ -83,6 +104,7 @@ function connectionErrors(form: ProjectForm, errors: FieldErrors<TextKey | Limit
   if (user === '') errors.user = 'form.required';
   else if (characters(user) > MAX_USER) errors.user = 'projects.user_invalid';
   if (characters(form.password) > MAX_PASSWORD) errors.password = 'projects.password_invalid';
+  else if (form.password === '' && passwordRequired(form, saved)) errors.password = 'projects.password_new_address';
   if (errors.host !== undefined || errors.port !== undefined || errors.user !== undefined || errors.password !== undefined) {
     return null;
   }
@@ -91,7 +113,7 @@ function connectionErrors(form: ProjectForm, errors: FieldErrors<TextKey | Limit
 }
 
 /** Checks the form the way the server does and builds the request body when nothing is wrong. */
-export function parseProjectForm(form: ProjectForm): ProjectFormResult {
+export function parseProjectForm(form: ProjectForm, saved: SavedAddress | null = null): ProjectFormResult {
   const errors: FieldErrors<TextKey | LimitKey> = {};
   const slug = form.slug.trim();
   const envKey = form.env_url_key.trim();
@@ -105,7 +127,7 @@ export function parseProjectForm(form: ProjectForm): ProjectFormResult {
     if (envKey === '') errors.env_url_key = 'form.required';
     else if (!isEnvKey(envKey)) errors.env_url_key = 'projects.env_key_invalid';
   } else {
-    connection = connectionErrors(form, errors);
+    connection = connectionErrors(form, errors, saved);
   }
 
   const limits = {} as Record<LimitKey, number>;

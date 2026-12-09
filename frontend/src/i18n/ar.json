@@ -151,6 +151,7 @@
   "projects.password_saved_hint": "كلمة المرور محفوظة. اترك الحقل فارغاً لإبقائها، أو اكتب كلمة جديدة لاستبدالها",
   "projects.password_missing_hint": "لا توجد كلمة مرور محفوظة، فلن يعمل المشروع حتى تُدخلها. الكلمة المحفوظة لا تظهر مرة أخرى",
   "projects.password_kept": "محفوظة. اكتب لاستبدالها",
+  "projects.password_new_address": "غيّرت عنوان الاتصال، فأدخل كلمة المرور من جديد",
   "projects.password_invalid": "كلمة المرور حتى 256 حرفاً",
   "projects.secret_key_missing": "لا يملك الخادم SECRET_KEY، فلا يستطيع حفظ كلمة مرور ولا قراءتها. اضبط SECRET_KEY في ملف البيئة على الخادم (64 حرفاً بنظام hex، من الأمر openssl rand -hex 32)، ثم أعد تشغيل الخادم وحاول من جديد",
   "projects.secret_key_mismatch": "تغيّر SECRET_KEY بعد حفظ هذه الكلمة، فلم تعد قابلة للقراءة. اكتب كلمة المرور من جديد واحفظ المشروع",
