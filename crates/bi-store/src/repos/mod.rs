@@ -11,6 +11,7 @@ pub mod public_links;
 pub mod query_logs;
 pub mod schema_labels;
 pub mod sessions;
+pub mod settings;
 pub mod tabs;
 pub mod users;
 pub mod widgets;

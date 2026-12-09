@@ -76,7 +76,7 @@ async fn a_list_is_the_engine_output_and_two_requests_run_it_once() {
 
     // Saving the dashboard puts the next request back on the database.
     let save = json!({
-        "title": "Filtered", "description": "", "layout": "seamed",
+        "title": "Filtered", "description": "",
         "filters": [{ "name": "city", "label": "City", "kind": "text", "multiple": true,
                       "allowed_values": [],
                       "values_query": { "project_id": live, "sql": THREE } }]

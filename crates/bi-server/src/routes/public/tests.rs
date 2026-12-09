@@ -173,7 +173,6 @@ async fn a_filter_deleted_from_the_dashboard_is_ignored_and_a_new_card_shows() {
     let input = dashboards::DashboardInput {
         title: current.title,
         description: current.description,
-        layout: current.layout,
         filters: Vec::new(),
     };
     dashboards::update(&state.pool, dashboard, &input)
@@ -358,4 +357,17 @@ async fn a_visitor_who_waited_for_the_turn_is_served_from_what_the_one_before_le
     assert_eq!(sent.status, StatusCode::OK);
     assert_eq!(sent.body["rows"], json!([[7]]));
     assert!(fixtures::query_logs(&state.pool).await.is_empty());
+}
+
+#[tokio::test]
+async fn the_page_takes_its_layout_from_the_organization_setting() {
+    let (_dir, state) = test_support::state().await.unwrap();
+    let (_project, dashboard, _widget) = board(&state).await;
+    let (_id, token) = make_link(&state, dashboard, json!({})).await;
+    assert_eq!(open(&state, &token).await.body["layout"], json!("seamed"));
+
+    bi_store::repos::settings::set_board_layout(&state.pool, bi_store::models::Layout::Spaced)
+        .await
+        .unwrap();
+    assert_eq!(open(&state, &token).await.body["layout"], json!("spaced"));
 }

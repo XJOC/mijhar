@@ -17,7 +17,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use bi_store::json_fields::{DashboardFilter, FilterKind, ValuesQuery, VisualConfig};
-use bi_store::models::{ChartType, Layout, Role};
+use bi_store::models::{ChartType, Role};
 use bi_store::repos::dashboards::{self, DashboardInput};
 use bi_store::repos::projects::{self, ConnectionInput, ProjectInput};
 use bi_store::repos::widgets::{self, WidgetInput};
@@ -327,7 +327,6 @@ async fn dashboard(
     let input = DashboardInput {
         title: title.to_owned(),
         description: String::new(),
-        layout: Layout::Seamed,
         filters,
     };
     Ok(dashboards::create(pool, folder, &input).await?.id)

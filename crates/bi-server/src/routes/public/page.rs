@@ -10,7 +10,7 @@ use bi_store::StoreError;
 use bi_store::json_fields::{DashboardFilter, VisualConfig};
 use bi_store::models::{ChartType, Dashboard, Layout, Tab, Widget};
 use bi_store::repos::public_links::{self, PublicLink};
-use bi_store::repos::{dashboards, tabs, widgets};
+use bi_store::repos::{dashboards, settings, tabs, widgets};
 use serde::Serialize;
 
 use crate::error::AppError;
@@ -57,12 +57,18 @@ struct PublicWidget {
 }
 
 impl PublicDashboard {
-    fn new(link: &PublicLink, dashboard: Dashboard, tabs: Vec<Tab>, widgets: Vec<Widget>) -> Self {
+    fn new(
+        link: &PublicLink,
+        layout: Layout,
+        dashboard: Dashboard,
+        tabs: Vec<Tab>,
+        widgets: Vec<Widget>,
+    ) -> Self {
         Self {
             filters: shown_filters(link, &dashboard.filters),
             title: dashboard.title,
             description: dashboard.description,
-            layout: dashboard.layout,
+            layout,
             tabs: tabs
                 .into_iter()
                 .map(|tab| PublicTab {
@@ -128,9 +134,12 @@ pub async fn get(
         .map_err(gone)?;
     let tabs = tabs::list(pool, link.dashboard_id).await?;
     let widgets = widgets::list(pool, link.dashboard_id).await?;
+    let layout = settings::board_layout(pool).await?;
     // A failed note must not fail the page.
     if let Err(error) = public_links::touch_opened(pool, link.id).await {
         tracing::warn!(link_id = link.id, %error, "public link open not noted");
     }
-    Ok(Json(PublicDashboard::new(&link, dashboard, tabs, widgets)))
+    Ok(Json(PublicDashboard::new(
+        &link, layout, dashboard, tabs, widgets,
+    )))
 }

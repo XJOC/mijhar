@@ -6,7 +6,7 @@ use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
 use bi_store::json_fields::{DashboardFilter, FilterKind};
-use bi_store::models::{Dashboard, Layout};
+use bi_store::models::Dashboard;
 use bi_store::repos::dashboards::{self, DashboardInput};
 use serde::{Deserialize, Serialize};
 
@@ -23,7 +23,6 @@ pub struct DashboardBody {
     folder_id: i64,
     title: String,
     description: String,
-    layout: Layout,
     filters: Vec<FilterBody>,
 }
 
@@ -36,7 +35,6 @@ impl DashboardBody {
             folder_id: dashboard.folder_id,
             title: dashboard.title,
             description: dashboard.description,
-            layout: dashboard.layout,
             filters: dashboard
                 .filters
                 .into_iter()
@@ -89,7 +87,6 @@ pub struct NewDashboard {
     folder_id: i64,
     title: String,
     description: String,
-    layout: Layout,
     filters: Vec<DashboardFilter>,
 }
 
@@ -98,7 +95,6 @@ pub struct NewDashboard {
 pub struct DashboardUpdate {
     title: String,
     description: String,
-    layout: Layout,
     filters: Vec<DashboardFilter>,
 }
 
@@ -107,7 +103,7 @@ pub async fn create(
     State(state): State<AppState>,
     JsonBody(body): JsonBody<NewDashboard>,
 ) -> Result<(StatusCode, Json<DashboardBody>), AppError> {
-    let input = validate(body.title, body.description, body.layout, body.filters)?;
+    let input = validate(body.title, body.description, body.filters)?;
     values_queries_name_known_projects(&state, &input.filters).await?;
     let dashboard = dashboards::create(&state.pool, body.folder_id, &input).await?;
     Ok((
@@ -122,7 +118,7 @@ pub async fn update(
     PathParams(id): PathParams<i64>,
     JsonBody(body): JsonBody<DashboardUpdate>,
 ) -> Result<Json<DashboardBody>, AppError> {
-    let input = validate(body.title, body.description, body.layout, body.filters)?;
+    let input = validate(body.title, body.description, body.filters)?;
     values_queries_name_known_projects(&state, &input.filters).await?;
     let dashboard = dashboards::update(&state.pool, id, &input).await?;
     state.cache.forget_dashboard(id);
@@ -143,7 +139,6 @@ pub async fn delete(
 fn validate(
     title: String,
     description: String,
-    layout: Layout,
     filters: Vec<DashboardFilter>,
 ) -> Result<DashboardInput, AppError> {
     require(
@@ -154,7 +149,6 @@ fn validate(
     Ok(DashboardInput {
         title,
         description,
-        layout,
         filters,
     })
 }
@@ -199,7 +193,7 @@ mod tests {
         let project = fixtures::project(&state.pool, "sales", true).await;
         let folder = fixtures::folder(&state.pool, project.id, "Main", 0).await;
         let body = json!({
-            "folder_id": folder.id, "title": "Revenue", "description": "", "layout": "spaced",
+            "folder_id": folder.id, "title": "Revenue", "description": "",
             "filters": [filter("city")]
         });
         let sent = call(&state, Method::POST, URI, &cookie, Some(body))
@@ -211,24 +205,25 @@ mod tests {
             sent.body,
             json!({
                 "id": id, "folder_id": folder.id, "title": "Revenue", "description": "",
-                "layout": "spaced", "filters": [filter("city")]
+                "filters": [filter("city")]
             })
         );
 
-        let update =
-            json!({ "title": "Sales", "description": "d", "layout": "seamed", "filters": [] });
+        let update = json!({ "title": "Sales", "description": "d", "filters": [] });
         let uri = format!("{URI}/{id}");
         let sent = call(&state, Method::PUT, &uri, &cookie, Some(update))
             .await
             .unwrap();
         assert_eq!(sent.status, StatusCode::OK);
         assert_eq!(sent.body["title"], json!("Sales"));
-        assert_eq!(sent.body["layout"], json!("seamed"));
+        assert!(sent.body.get("layout").is_none());
         assert_eq!(sent.body["filters"], json!([]));
     }
 
+    /// The layout is the organization's setting now, so a dashboard that
+    /// still sends one is refused like any unknown field.
     #[tokio::test]
-    async fn unknown_or_missing_layout_is_invalid() {
+    async fn a_layout_field_is_rejected() {
         let (_dir, state) = test_support::state().await.unwrap();
         let (_me, cookie) = signed_in(&state.pool, "a@x.com", Role::Admin, 3600)
             .await
@@ -244,25 +239,11 @@ mod tests {
             (Method::POST, URI, new),
             (Method::PUT, put_uri.as_str(), fields),
         ] {
-            let mut unknown = body.clone();
-            unknown["layout"] = json!("grid");
-            let mut missing = body;
-            missing.as_object_mut().unwrap().remove("layout");
-            for bad in [unknown, missing] {
-                let sent = call(&state, method.clone(), uri, &cookie, Some(bad.clone()))
-                    .await
-                    .unwrap();
-                assert_eq!(
-                    sent.status,
-                    StatusCode::UNPROCESSABLE_ENTITY,
-                    "{method} {bad}"
-                );
-                assert_eq!(
-                    sent.body,
-                    json!({ "code": "invalid_input" }),
-                    "{method} {bad}"
-                );
-            }
+            let sent = call(&state, method.clone(), uri, &cookie, Some(body))
+                .await
+                .unwrap();
+            assert_eq!(sent.status, StatusCode::UNPROCESSABLE_ENTITY, "{method}");
+            assert_eq!(sent.body, json!({ "code": "invalid_input" }), "{method}");
         }
     }
 
@@ -282,7 +263,7 @@ mod tests {
         ];
         for filters in cases {
             let body = json!({
-                "folder_id": folder.id, "title": "T", "description": "", "layout": "seamed",
+                "folder_id": folder.id, "title": "T", "description": "",
                 "filters": filters
             });
             let sent = call(&state, Method::POST, URI, &cookie, Some(body))
@@ -292,7 +273,7 @@ mod tests {
             assert_eq!(sent.body, json!({ "code": "invalid_input" }));
         }
         let blank_title = json!({
-            "folder_id": folder.id, "title": "", "description": "", "layout": "seamed", "filters": []
+            "folder_id": folder.id, "title": "", "description": "", "filters": []
         });
         let sent = call(&state, Method::POST, URI, &cookie, Some(blank_title))
             .await

@@ -10,6 +10,7 @@ pub(crate) mod input;
 mod leave;
 mod preview;
 pub(crate) mod public;
+mod settings;
 pub(crate) mod widgets;
 mod workspace;
 
@@ -65,6 +66,7 @@ fn api_v1(state: &AppState) -> Router<AppState> {
         .nest("/admin", admin::router())
         .nest("/public", public::router())
         .route("/workspace/tree", get(workspace::tree))
+        .route("/settings", get(settings::get))
         .route("/dashboards/{id}", get(dashboards::get))
         .route("/alerts/{id}/leave", get(leave::name).post(leave::leave))
         .route(

@@ -3,7 +3,6 @@
 
 use std::collections::{HashMap, HashSet};
 
-use bi_store::models::Layout;
 use bi_store::repos::dashboards::{DashboardInput, TabInput};
 use bi_store::repos::widgets::WidgetInput;
 
@@ -260,7 +259,6 @@ fn build(
             description: dashboard.description.clone().unwrap_or_default(),
             // The export says nothing about spacing between cards, so a
             // moved dashboard takes mijhar's own default look.
-            layout: Layout::Seamed,
             filters: filters.filters,
         },
         widgets: cards.arranged.widgets,

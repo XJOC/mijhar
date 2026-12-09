@@ -18,7 +18,7 @@ fn city(values_query: Value) -> Value {
 
 /// A dashboard body for `POST` (with `folder_id`) or `PUT` (without).
 fn body(folder_id: Option<i64>, filters: &[Value]) -> Value {
-    let mut body = json!({ "title": "Revenue", "description": "", "layout": "seamed",
+    let mut body = json!({ "title": "Revenue", "description": "",
                            "filters": filters });
     if let Some(folder_id) = folder_id {
         body["folder_id"] = json!(folder_id);

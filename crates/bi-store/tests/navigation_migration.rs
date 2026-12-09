@@ -41,11 +41,10 @@ async fn write_schema(path: &Path) -> common::TestResult<()> {
     Ok(())
 }
 
-async fn count(pool: &SqlitePool, sql: &str) -> i64 {
-    sqlx::query_scalar(sqlx::AssertSqlSafe(sql.to_owned()))
+async fn count(pool: &SqlitePool, sql: &str) -> common::TestResult<i64> {
+    Ok(sqlx::query_scalar(sqlx::AssertSqlSafe(sql.to_owned()))
         .fetch_one(pool)
-        .await
-        .unwrap()
+        .await?)
 }
 
 #[tokio::test]
@@ -62,8 +61,13 @@ async fn the_board_layout_starts_as_seamed_and_keys_are_unique() {
         .await;
     assert!(again.is_err());
     // The old column stays, with its old values, and nothing else is lost.
-    assert_eq!(count(&pool, "SELECT COUNT(*) FROM dashboards").await, 2);
-    assert_eq!(count(&pool, "SELECT COUNT(*) FROM users").await, 2);
+    assert_eq!(
+        count(&pool, "SELECT COUNT(*) FROM dashboards")
+            .await
+            .unwrap(),
+        2
+    );
+    assert_eq!(count(&pool, "SELECT COUNT(*) FROM users").await.unwrap(), 2);
 }
 
 #[tokio::test]
@@ -82,16 +86,36 @@ async fn deleting_a_user_or_a_dashboard_deletes_what_points_at_it() {
         .execute(&pool)
         .await
         .unwrap();
-    assert_eq!(count(&pool, "SELECT COUNT(*) FROM favorites").await, 2);
+    assert_eq!(
+        count(&pool, "SELECT COUNT(*) FROM favorites")
+            .await
+            .unwrap(),
+        2
+    );
     // A view names its target by text with no key, so the row stays until read.
-    assert_eq!(count(&pool, "SELECT COUNT(*) FROM recent_views").await, 3);
+    assert_eq!(
+        count(&pool, "SELECT COUNT(*) FROM recent_views")
+            .await
+            .unwrap(),
+        3
+    );
 
     sqlx::raw_sql("DELETE FROM users WHERE id = 1")
         .execute(&pool)
         .await
         .unwrap();
-    assert_eq!(count(&pool, "SELECT COUNT(*) FROM favorites").await, 1);
-    assert_eq!(count(&pool, "SELECT COUNT(*) FROM recent_views").await, 1);
+    assert_eq!(
+        count(&pool, "SELECT COUNT(*) FROM favorites")
+            .await
+            .unwrap(),
+        1
+    );
+    assert_eq!(
+        count(&pool, "SELECT COUNT(*) FROM recent_views")
+            .await
+            .unwrap(),
+        1
+    );
 
     let broken = sqlx::query("PRAGMA foreign_key_check")
         .fetch_all(&pool)

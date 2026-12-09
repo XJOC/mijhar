@@ -122,7 +122,7 @@ mod tests {
         assert_eq!(sent.status, StatusCode::OK);
         assert_eq!(sent.body["title"], json!("Revenue"));
         assert_eq!(sent.body["folder_id"], json!(a));
-        assert_eq!(sent.body["layout"], json!("seamed"));
+        assert!(sent.body.get("layout").is_none());
         let widgets = sent.body["widgets"].as_array().unwrap();
         let titles: Vec<_> = widgets.iter().map(|w| w["title"].clone()).collect();
         assert_eq!(titles, [json!("first"), json!("second"), json!("third")]);
@@ -148,7 +148,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn layout_and_height_read_back_as_written() {
+    async fn height_reads_back_as_written() {
         let (_dir, state) = test_support::state().await.unwrap();
         let (_me, cookie) = signed_in(&state.pool, "a@x.com", Role::Admin, 3600)
             .await
@@ -156,7 +156,7 @@ mod tests {
         let project = fixtures::project(&state.pool, "alpha", true).await;
         let folder = fixtures::folder(&state.pool, project.id, "A", 0).await;
         let dashboard = json!({
-            "folder_id": folder.id, "title": "Revenue", "description": "", "layout": "spaced",
+            "folder_id": folder.id, "title": "Revenue", "description": "",
             "filters": []
         });
         let sent = call(
@@ -190,7 +190,6 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(sent.status, StatusCode::OK);
-        assert_eq!(sent.body["layout"], json!("spaced"));
         assert_eq!(sent.body["widgets"][0]["height"], json!(3));
     }
 

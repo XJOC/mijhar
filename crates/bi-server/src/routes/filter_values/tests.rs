@@ -210,7 +210,7 @@ async fn saving_the_dashboard_or_its_project_drops_the_cached_list() {
     assert_eq!(sent.status, StatusCode::OK);
 
     let save = json!({
-        "title": "Filtered", "description": "", "layout": "seamed",
+        "title": "Filtered", "description": "",
         "filters": [{ "name": "city", "label": "City", "kind": "text", "multiple": true,
                       "allowed_values": [],
                       "values_query": { "project_id": board.alpha, "sql": "SELECT 2" } }]

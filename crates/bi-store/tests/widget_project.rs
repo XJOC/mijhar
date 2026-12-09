@@ -5,7 +5,6 @@ mod common;
 use bi_store::StoreError;
 use bi_store::json_fields::VisualConfig;
 use bi_store::models::ChartType;
-use bi_store::models::Layout;
 use bi_store::repos::dashboards::{self, DashboardInput};
 use bi_store::repos::projects;
 use bi_store::repos::tabs::TabError;
@@ -113,7 +112,6 @@ async fn written_with_its_dashboard_it_keeps_the_same_rule() {
     let dashboard = DashboardInput {
         title: "D".to_owned(),
         description: String::new(),
-        layout: Layout::Seamed,
         filters: Vec::new(),
     };
     let inputs = [
