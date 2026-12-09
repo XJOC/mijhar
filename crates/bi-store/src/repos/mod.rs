@@ -4,13 +4,17 @@
 pub mod alerts;
 pub mod cleanup;
 pub mod dashboards;
+pub mod favorites;
 pub mod folders;
 pub mod permissions;
 pub mod projects;
 pub mod public_links;
 pub mod query_logs;
+pub mod recent_views;
 pub mod schema_labels;
 pub mod sessions;
+pub mod settings;
 pub mod tabs;
+pub mod tree;
 pub mod users;
 pub mod widgets;

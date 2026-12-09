@@ -5,8 +5,8 @@ mod common;
 
 use std::path::Path;
 
-use bi_store::models::{ChartType, Layout};
-use bi_store::repos::{dashboards, projects, widgets};
+use bi_store::models::ChartType;
+use bi_store::repos::{projects, widgets};
 use sqlx::error::ErrorKind;
 use sqlx::migrate::Migrator;
 use sqlx::sqlite::{SqliteConnectOptions, SqliteQueryResult};
@@ -59,14 +59,21 @@ fn check_failed(result: Result<SqliteQueryResult, sqlx::Error>) -> bool {
     matches!(result, Err(sqlx::Error::Database(db)) if db.kind() == ErrorKind::CheckViolation)
 }
 
+// The column has no reader in the code since the layout became one setting
+// for the organization, so the tests read it directly.
+async fn stored_layout(pool: &SqlitePool) -> common::TestResult<String> {
+    Ok(
+        sqlx::query_scalar("SELECT layout FROM dashboards WHERE id = 1")
+            .fetch_one(pool)
+            .await?,
+    )
+}
+
 #[tokio::test]
 async fn kpi_widgets_get_one_row_and_dashboards_are_seamed() {
     let (_dir, pool) = upgraded_from_first_schema().await.unwrap();
 
-    assert_eq!(
-        dashboards::get(&pool, 1).await.unwrap().layout,
-        Layout::Seamed
-    );
+    assert_eq!(stored_layout(&pool).await.unwrap(), "seamed");
     let sizes: Vec<_> = widgets::list(&pool, 1)
         .await
         .unwrap()
@@ -105,10 +112,7 @@ async fn the_checks_reject_values_outside_their_range() {
         .execute(&pool)
         .await
         .unwrap();
-    assert_eq!(
-        dashboards::get(&pool, 1).await.unwrap().layout,
-        Layout::Spaced
-    );
+    assert_eq!(stored_layout(&pool).await.unwrap(), "spaced");
 }
 
 #[tokio::test]

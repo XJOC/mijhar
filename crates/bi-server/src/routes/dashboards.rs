@@ -4,16 +4,19 @@
 
 use axum::Json;
 use axum::extract::State;
-use bi_store::repos::{alerts, dashboards, folders, permissions, projects, tabs, widgets};
+use bi_store::repos::recent_views::Kind;
+use bi_store::repos::{alerts, permissions, tabs, widgets};
 use serde::Serialize;
 
 use crate::auth::CurrentUser;
 use crate::error::AppError;
 use crate::rbac;
+use crate::routes::access::{OpenDashboard, open_dashboard};
 use crate::routes::admin::dashboards::DashboardBody;
 use crate::routes::admin::tabs::TabBody;
 use crate::routes::admin::widgets::WidgetBody;
 use crate::routes::input::PathParams;
+use crate::routes::me;
 use crate::state::AppState;
 
 #[derive(Debug, Serialize)]
@@ -30,13 +33,9 @@ pub async fn get(
     PathParams(id): PathParams<i64>,
 ) -> Result<Json<DashboardView>, AppError> {
     let pool = &state.pool;
-    let dashboard = dashboards::get(pool, id).await?;
-    let folder = folders::get(pool, dashboard.folder_id).await?;
-    let project = projects::get(pool, folder.project_id).await?;
     let perms = permissions::for_user(pool, user.id).await?;
-    if !rbac::can_open_folder(user.role, &perms, &project, &folder) {
-        return Err(AppError::Forbidden);
-    }
+    let OpenDashboard { dashboard, project } = open_dashboard(pool, &user, &perms, id).await?;
+    me::note_view(&state, user.id, Kind::Dashboard, &id.to_string()).await;
     let show_sql = rbac::is_admin(user.role);
     let tabs = tabs::list(pool, id).await?;
     // The builder definitions are the admin's: for anyone else the column is
@@ -122,7 +121,7 @@ mod tests {
         assert_eq!(sent.status, StatusCode::OK);
         assert_eq!(sent.body["title"], json!("Revenue"));
         assert_eq!(sent.body["folder_id"], json!(a));
-        assert_eq!(sent.body["layout"], json!("seamed"));
+        assert!(sent.body.get("layout").is_none());
         let widgets = sent.body["widgets"].as_array().unwrap();
         let titles: Vec<_> = widgets.iter().map(|w| w["title"].clone()).collect();
         assert_eq!(titles, [json!("first"), json!("second"), json!("third")]);
@@ -148,7 +147,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn layout_and_height_read_back_as_written() {
+    async fn height_reads_back_as_written() {
         let (_dir, state) = test_support::state().await.unwrap();
         let (_me, cookie) = signed_in(&state.pool, "a@x.com", Role::Admin, 3600)
             .await
@@ -156,7 +155,7 @@ mod tests {
         let project = fixtures::project(&state.pool, "alpha", true).await;
         let folder = fixtures::folder(&state.pool, project.id, "A", 0).await;
         let dashboard = json!({
-            "folder_id": folder.id, "title": "Revenue", "description": "", "layout": "spaced",
+            "folder_id": folder.id, "title": "Revenue", "description": "",
             "filters": []
         });
         let sent = call(
@@ -190,7 +189,6 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(sent.status, StatusCode::OK);
-        assert_eq!(sent.body["layout"], json!("spaced"));
         assert_eq!(sent.body["widgets"][0]["height"], json!(3));
     }
 

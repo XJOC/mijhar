@@ -57,12 +57,12 @@ describe('toFilters', () => {
 });
 
 describe('toFiltersUpdate', () => {
-  it('keeps the title, description and layout as they are', () => {
-    const dashboard: Dashboard = { id: 1, folder_id: 2, title: 'Sales', description: 'Daily', layout: 'spaced', filters: [] };
+  it('keeps the folder, title and description as they are', () => {
+    const dashboard: Dashboard = { id: 1, folder_id: 2, title: 'Sales', description: 'Daily', filters: [] };
     expect(toFiltersUpdate(dashboard, [draft('city')])).toEqual({
+      folder_id: 2,
       title: 'Sales',
       description: 'Daily',
-      layout: 'spaced',
       filters: [{ name: 'city', label: 'city', kind: 'text', multiple: false, allowed_values: [] }],
     });
   });
@@ -127,7 +127,7 @@ describe('the three sources of a filter', () => {
   });
 
   it('puts the query in the dashboard update', () => {
-    const dashboard: Dashboard = { id: 1, folder_id: 2, title: 'S', description: '', layout: 'seamed', filters: [] };
+    const dashboard: Dashboard = { id: 1, folder_id: 2, title: 'S', description: '', filters: [] };
     const update = toFiltersUpdate(dashboard, [draft('c', { source: 'query', queryProjectId: 3, querySql: QUERY.sql })]);
     expect(update.filters[0]?.values_query).toEqual(QUERY);
   });

@@ -32,7 +32,7 @@ function card(id: number, tab: Tab | null, kind: Widget['chart_type'], extra: Pa
 }
 
 const tree: WorkspaceTree = {
-  projects: [{ id: 1, name: 'Shop', slug: 'shop', can_browse_tables: true, folders: [{ id: 1, name: 'Main', dashboards: [{ id: 3, title: 'Sales' }] }] }],
+  projects: [{ id: 1, name: 'Shop', slug: 'shop', can_browse_tables: true, folders: [{ id: 1, name: 'Main', dashboards: [{ id: 3, title: 'Sales', card_count: 2, updated_at: '2026-12-09 10:00:00', favorite: false, outline: [] }] }] }],
 };
 
 const tabbed: DashboardView = {
@@ -40,7 +40,6 @@ const tabbed: DashboardView = {
   folder_id: 1,
   title: 'Sales',
   description: '',
-  layout: 'seamed',
   filters: [],
   tabs: [OVERVIEW, CITIES],
   widgets: [

@@ -10,7 +10,7 @@ use std::process::{Command, Output, Stdio};
 use bi_engine::guard;
 use bi_engine::template::{self, VarKind, Variable};
 use bi_store::json_fields::{DashboardFilter, FilterKind, VisualConfig};
-use bi_store::models::{ChartType, Layout, Project, Widget};
+use bi_store::models::{ChartType, Project, Widget};
 use bi_store::repos::{dashboards, folders, widgets};
 use common::{TestResult, create_project, stdout};
 use sqlx::SqlitePool;
@@ -116,8 +116,8 @@ async fn written(pool: &SqlitePool, project_id: i64) -> TestResult<Vec<String>> 
         for summary in dashboards::list(pool, folder.id).await? {
             let d = dashboards::get(pool, summary.id).await?;
             out.push(format!(
-                "{} / {} {:?} {:?} {:?}",
-                folder.name, d.title, d.description, d.layout, d.filters
+                "{} / {} {:?} {:?}",
+                folder.name, d.title, d.description, d.filters
             ));
             for w in widgets::list(pool, d.id).await? {
                 out.push(format!(
@@ -262,9 +262,6 @@ async fn apply_lays_the_cards_out_on_mijhar_grid() {
     let (_dir, db, pool, project) = setup().await.unwrap();
     stdout(import(&db, &["--apply"])).unwrap();
     let sales = dashboard_id(&pool, project.id, "Sales").await.unwrap();
-    let dashboard = dashboards::get(&pool, sales).await.unwrap();
-    assert_eq!(dashboard.layout, Layout::Seamed);
-
     let widget_list = widgets::list(&pool, sales).await.unwrap();
     let grid: Vec<_> = widget_list
         .iter()

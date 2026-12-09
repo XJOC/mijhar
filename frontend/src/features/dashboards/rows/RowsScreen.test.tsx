@@ -22,7 +22,6 @@ const dashboard: DashboardView = {
   folder_id: 1,
   title: 'مبيعات الشهر',
   description: '',
-  layout: 'seamed',
   filters,
   tabs: [],
   widgets: [card(5, true), card(6, false), card(7, undefined)],

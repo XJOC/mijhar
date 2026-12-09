@@ -2,7 +2,7 @@ mod common;
 
 use bi_store::StoreError;
 use bi_store::json_fields::{DashboardFilter, FilterKind, VisualConfig};
-use bi_store::models::{ChartType, Layout, Widget};
+use bi_store::models::{ChartType, Widget};
 use bi_store::repos::dashboards::{self, DashboardInput};
 use bi_store::repos::widgets::{self, WidgetInput};
 use sqlx::SqlitePool;
@@ -22,7 +22,6 @@ fn input(title: &str, filters: Vec<DashboardFilter>) -> DashboardInput {
     DashboardInput {
         title: title.to_owned(),
         description: String::new(),
-        layout: Layout::Seamed,
         filters,
     }
 }
@@ -50,29 +49,12 @@ async fn filters_round_trip() {
 
     let mut changed = input("Sales 2", vec![filter("city", FilterKind::Date)]);
     changed.description = "monthly".to_owned();
-    let updated = dashboards::update(&pool, created.id, &changed)
+    let updated = dashboards::update(&pool, created.id, folder, &changed)
         .await
         .unwrap();
     assert_eq!(updated.title, "Sales 2");
     assert_eq!(updated.description, "monthly");
     assert_eq!(updated.filters, changed.filters);
-    assert_eq!(dashboards::get(&pool, created.id).await.unwrap(), updated);
-}
-
-#[tokio::test]
-async fn layout_round_trip() {
-    let (_dir, pool) = common::fresh_db().await.unwrap();
-    let folder = folder_id(&pool).await.unwrap();
-    let mut spaced = input("D", vec![]);
-    spaced.layout = Layout::Spaced;
-    let created = dashboards::create(&pool, folder, &spaced).await.unwrap();
-    assert_eq!(created.layout, Layout::Spaced);
-    assert_eq!(dashboards::get(&pool, created.id).await.unwrap(), created);
-
-    let updated = dashboards::update(&pool, created.id, &input("D", vec![]))
-        .await
-        .unwrap();
-    assert_eq!(updated.layout, Layout::Seamed);
     assert_eq!(dashboards::get(&pool, created.id).await.unwrap(), updated);
 }
 
@@ -117,7 +99,7 @@ async fn duplicate_filter_name_is_rejected() {
     let created = dashboards::create(&pool, folder, &input("D", vec![]))
         .await
         .unwrap();
-    let err = dashboards::update(&pool, created.id, &input("D", twice))
+    let err = dashboards::update(&pool, created.id, folder, &input("D", twice))
         .await
         .unwrap_err();
     assert!(matches!(err, StoreError::Conflict));
@@ -134,7 +116,7 @@ async fn missing_folder_or_dashboard_is_not_found() {
 
     let missing = dashboards::get(&pool, 999).await;
     assert!(matches!(missing, Err(StoreError::NotFound)));
-    let missing = dashboards::update(&pool, 999, &input("D", vec![])).await;
+    let missing = dashboards::update(&pool, 999, 1, &input("D", vec![])).await;
     assert!(matches!(missing, Err(StoreError::NotFound)));
     let missing = dashboards::delete(&pool, 999).await;
     assert!(matches!(missing, Err(StoreError::NotFound)));
@@ -288,4 +270,29 @@ async fn writing_together_keeps_the_create_errors() {
         .unwrap_err();
     assert!(matches!(err, StoreError::NotFound));
     assert_eq!(widget_count(&pool).await.unwrap(), 0);
+}
+
+#[tokio::test]
+async fn an_update_moves_the_dashboard_to_a_folder_of_another_project() {
+    let (_dir, pool) = common::fresh_db().await.unwrap();
+    let folder = folder_id(&pool).await.unwrap();
+    let other = common::project(&pool, "ops").await.unwrap();
+    let elsewhere = common::folder(&pool, other.id, "G").await.unwrap().id;
+    let created = dashboards::create(&pool, folder, &input("D", vec![]))
+        .await
+        .unwrap();
+
+    let moved = dashboards::update(&pool, created.id, elsewhere, &input("D", vec![]))
+        .await
+        .unwrap();
+    assert_eq!(moved.folder_id, elsewhere);
+    assert!(dashboards::list(&pool, folder).await.unwrap().is_empty());
+    assert_eq!(dashboards::list(&pool, elsewhere).await.unwrap().len(), 1);
+
+    let missing = dashboards::update(&pool, created.id, 999, &input("D", vec![])).await;
+    assert!(matches!(missing, Err(StoreError::NotFound)));
+    assert_eq!(
+        dashboards::get(&pool, created.id).await.unwrap().folder_id,
+        elsewhere
+    );
 }

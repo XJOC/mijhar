@@ -14,7 +14,7 @@ use bi_store::repos::{permissions, users};
 use serde::{Deserialize, Serialize};
 use sqlx::types::chrono::NaiveDateTime;
 
-use crate::dates;
+use crate::dates::{self, timestamp};
 use crate::error::AppError;
 use crate::query::filters::{self, FilterValues};
 use crate::routes::card::Card;
@@ -142,10 +142,6 @@ pub struct AlertDetail {
     #[serde(flatten)]
     pub alert: AlertBody,
     pub events: Vec<EventBody>,
-}
-
-pub fn timestamp(at: NaiveDateTime) -> String {
-    at.format("%Y-%m-%d %H:%M:%S").to_string()
 }
 
 /// A draft that passed every rule, with the card it is about.

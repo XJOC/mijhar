@@ -27,6 +27,7 @@ pub(super) mod widgets;
 use axum::Router;
 use axum::routing::{delete, get, post, put};
 
+use super::settings;
 use crate::state::AppState;
 
 pub fn router() -> Router<AppState> {
@@ -66,6 +67,7 @@ pub fn router() -> Router<AppState> {
             put(dashboards::update).delete(dashboards::delete),
         )
         .route("/mail", get(mail::status))
+        .route("/settings", put(settings::update))
         .route("/alerts", get(alerts::list).post(alerts::create))
         .route("/alerts/preview", post(alerts::preview))
         .route("/alerts/test", post(alerts::test))
@@ -126,6 +128,7 @@ mod tests {
         (Method::POST, "/api/v1/admin/widgets"),
         (Method::PUT, "/api/v1/admin/widgets/1"),
         (Method::DELETE, "/api/v1/admin/widgets/1"),
+        (Method::PUT, "/api/v1/admin/settings"),
     ];
 
     #[tokio::test]

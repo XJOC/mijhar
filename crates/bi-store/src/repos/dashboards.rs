@@ -4,7 +4,7 @@ use sqlx::{SqliteExecutor, SqlitePool};
 
 use crate::error::StoreError;
 use crate::json_fields::{self, DashboardFilter};
-use crate::models::{Dashboard, DashboardRow, DashboardSummary, Layout};
+use crate::models::{Dashboard, DashboardRow, DashboardSummary};
 use crate::repos::tabs::{self, TabError};
 use crate::repos::widgets::{self, WidgetInput};
 
@@ -13,7 +13,6 @@ use crate::repos::widgets::{self, WidgetInput};
 pub struct DashboardInput {
     pub title: String,
     pub description: String,
-    pub layout: Layout,
     pub filters: Vec<DashboardFilter>,
 }
 
@@ -85,33 +84,35 @@ async fn insert<'e>(
 ) -> Result<DashboardRow, StoreError> {
     let filters = filters_json(&input.filters)?;
     let row = sqlx::query_as(
-        "INSERT INTO dashboards (folder_id, title, description, layout, filters_json) \
-         VALUES (?, ?, ?, ?, ?) RETURNING *",
+        "INSERT INTO dashboards (folder_id, title, description, filters_json) \
+         VALUES (?, ?, ?, ?) RETURNING *",
     )
     .bind(folder_id)
     .bind(&input.title)
     .bind(&input.description)
-    .bind(input.layout)
     .bind(filters)
     .fetch_one(executor)
     .await?;
     Ok(row)
 }
 
-/// A repeated filter name is `Conflict`.
+/// Saves the fields and puts the dashboard in `folder_id`, which may belong
+/// to another project. A missing dashboard or folder is `NotFound`; a
+/// repeated filter name is `Conflict`.
 pub async fn update(
     pool: &SqlitePool,
     id: i64,
+    folder_id: i64,
     input: &DashboardInput,
 ) -> Result<Dashboard, StoreError> {
     let filters = filters_json(&input.filters)?;
     let row: Option<DashboardRow> = sqlx::query_as(
-        "UPDATE dashboards SET title = ?, description = ?, layout = ?, filters_json = ?, \
+        "UPDATE dashboards SET folder_id = ?, title = ?, description = ?, filters_json = ?, \
          updated_at = datetime('now') WHERE id = ? RETURNING *",
     )
+    .bind(folder_id)
     .bind(&input.title)
     .bind(&input.description)
-    .bind(input.layout)
     .bind(filters)
     .bind(id)
     .fetch_optional(pool)

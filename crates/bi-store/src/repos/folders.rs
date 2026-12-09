@@ -53,6 +53,15 @@ pub async fn list(pool: &SqlitePool, project_id: i64) -> Result<Vec<Folder>, Sto
     Ok(folders)
 }
 
+/// Every folder of every project, in display order within its project, for
+/// the workspace tree.
+pub async fn list_all(pool: &SqlitePool) -> Result<Vec<Folder>, StoreError> {
+    let folders = sqlx::query_as("SELECT * FROM folders ORDER BY project_id, sort_order, id")
+        .fetch_all(pool)
+        .await?;
+    Ok(folders)
+}
+
 /// A folder that still has dashboards is `NotEmpty`.
 pub async fn delete(pool: &SqlitePool, id: i64) -> Result<(), StoreError> {
     let done = sqlx::query("DELETE FROM folders WHERE id = ?")

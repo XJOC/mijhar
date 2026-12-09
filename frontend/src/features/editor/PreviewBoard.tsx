@@ -1,9 +1,10 @@
 import { Fragment, type CSSProperties, type ReactNode } from 'react';
 
-import type { DashboardView, Widget } from '../../api/types';
+import type { DashboardView, Layout, Widget } from '../../api/types';
 import { t } from '../../i18n';
 import { joinList, sizeWords } from '../../i18n/list';
 import { boardClass, rowSpanClass, spanClass } from '../dashboards/grid';
+import { useBoardLayout } from '../dashboards/useBoardLayout';
 import { cellFrame } from '../dashboards/WidgetCard';
 import { editedRow } from './boardRow';
 import { useRowUnit } from './useRowUnit';
@@ -13,7 +14,7 @@ import type { WidgetForm } from './widgetInput';
 interface GhostCellProps {
   cell: Widget;
   width: number;
-  layout: DashboardView['layout'];
+  layout: Layout;
   /** The edited card's height: the ghost shows the row, not the neighbour's own height. */
   height: number;
 }
@@ -73,6 +74,7 @@ interface PreviewBoardProps {
 /** The card inside a ghost of its dashboard row, at the board's proportions. */
 export function PreviewBoard({ dashboard, widgetId, form, card, runButton, needsDashboard = false }: PreviewBoardProps) {
   const { board, unit } = useRowUnit();
+  const layout = useBoardLayout();
   const row = editedRow(dashboard.widgets, widgetId, form.width);
   const neighbours = row.flatMap((cell) => (cell.widget === null ? [] : [cell.widget]));
   const style = { '--board-row': `${String(unit)}px` } as CSSProperties;
@@ -82,12 +84,12 @@ export function PreviewBoard({ dashboard, widgetId, form, card, runButton, needs
         <WhereLine form={form} neighbours={neighbours} needsDashboard={needsDashboard} />
         {runButton}
       </div>
-      <div ref={board} style={style} className={boardClass(dashboard.layout)}>
+      <div ref={board} style={style} className={boardClass(layout)}>
         {row.map((cell) =>
           cell.widget === null ? (
             <Fragment key="edited">{card}</Fragment>
           ) : (
-            <GhostCell key={cell.widget.id} cell={cell.widget} width={cell.width} layout={dashboard.layout} height={form.height} />
+            <GhostCell key={cell.widget.id} cell={cell.widget} width={cell.width} layout={layout} height={form.height} />
           ),
         )}
       </div>

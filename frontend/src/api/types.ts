@@ -2,6 +2,7 @@
 // which the server follows too. Change the plan first, then this file.
 
 import type { BuilderDef } from './builder';
+import type { OutlineCard } from './navigation';
 
 /** GET /auth/me */
 export interface Me {
@@ -52,6 +53,14 @@ export interface WorkspaceFolder {
 export interface WorkspaceDashboard {
   id: number;
   title: string;
+  /** Cards that run a query; text and heading cards are not counted. */
+  card_count: number;
+  /** "2026-12-09 10:00:00", as the server stores it. */
+  updated_at: string;
+  /** Whether the signed-in user marked it, so the favorites come with the tree. */
+  favorite: boolean;
+  /** The first 12 cards by position (the first tab's, with tabs), for a thumbnail. */
+  outline: OutlineCard[];
 }
 
 /**
@@ -317,7 +326,6 @@ export interface Dashboard {
   folder_id: number;
   title: string;
   description: string;
-  layout: Layout;
   filters: DashboardFilter[];
 }
 
@@ -340,15 +348,14 @@ export interface NewDashboard {
   folder_id: number;
   title: string;
   description: string;
-  layout: Layout;
   filters: DashboardFilter[];
 }
 
-/** PUT /admin/dashboards/:id. A dashboard does not move to another folder. */
+/** PUT /admin/dashboards/:id. A `folder_id` other than the saved one moves the dashboard, even to another project. */
 export interface DashboardUpdate {
+  folder_id: number;
   title: string;
   description: string;
-  layout: Layout;
   filters: DashboardFilter[];
 }
 

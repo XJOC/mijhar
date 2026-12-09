@@ -1,14 +1,19 @@
 //! `GET /workspace/tree`: the projects, folders and dashboards the user may
-//! see, in display order. What is visible is decided in `rbac.rs`.
+//! see, in display order. What is visible is decided in `rbac.rs`. The data
+//! for all of them is read in a fixed number of queries, not one per folder
+//! or dashboard.
+
+use std::collections::{HashMap, HashSet};
 
 use axum::Json;
 use axum::extract::State;
-use bi_store::models::{DashboardSummary, Project, User, UserPermissions};
-use bi_store::repos::{dashboards, folders, permissions, projects};
+use bi_store::models::{ChartType, Folder, Project, User, UserPermissions};
+use bi_store::repos::tree::{self, OutlineCard, TreeDashboard as StoredDashboard};
+use bi_store::repos::{favorites, folders, permissions, projects};
 use serde::Serialize;
-use sqlx::SqlitePool;
 
 use crate::auth::CurrentUser;
+use crate::dates::timestamp;
 use crate::error::AppError;
 use crate::rbac;
 use crate::state::AppState;
@@ -38,14 +43,56 @@ struct TreeFolder {
 struct TreeDashboard {
     id: i64,
     title: String,
+    card_count: i64,
+    updated_at: String,
+    favorite: bool,
+    /// `[width, height, chart_type]` for each of the first cards.
+    outline: Vec<(i64, i64, ChartType)>,
 }
 
-impl From<DashboardSummary> for TreeDashboard {
-    fn from(summary: DashboardSummary) -> Self {
-        Self {
-            id: summary.id,
-            title: summary.title,
+/// What the tree shows of the dashboards, read once for every folder.
+struct Dashboards {
+    by_folder: HashMap<i64, Vec<StoredDashboard>>,
+    outlines: HashMap<i64, Vec<OutlineCard>>,
+    favorites: HashSet<i64>,
+}
+
+impl Dashboards {
+    async fn read(state: &AppState, user: &User, folder_ids: &[i64]) -> Result<Self, AppError> {
+        let pool = &state.pool;
+        let mut by_folder: HashMap<i64, Vec<StoredDashboard>> = HashMap::new();
+        for dashboard in tree::dashboards_in(pool, folder_ids).await? {
+            by_folder
+                .entry(dashboard.folder_id)
+                .or_default()
+                .push(dashboard);
         }
+        Ok(Self {
+            by_folder,
+            outlines: tree::outlines_in(pool, folder_ids).await?,
+            favorites: favorites::ids(pool, user.id).await?,
+        })
+    }
+
+    fn of(&mut self, folder_id: i64) -> Vec<TreeDashboard> {
+        let stored = self.by_folder.remove(&folder_id).unwrap_or_default();
+        stored
+            .into_iter()
+            .map(|dashboard| TreeDashboard {
+                favorite: self.favorites.contains(&dashboard.id),
+                outline: self
+                    .outlines
+                    .remove(&dashboard.id)
+                    .unwrap_or_default()
+                    .into_iter()
+                    .map(|card| (card.width, card.height, card.chart_type))
+                    .collect(),
+                id: dashboard.id,
+                title: dashboard.title,
+                card_count: dashboard.card_count,
+                updated_at: timestamp(dashboard.updated_at),
+            })
+            .collect()
     }
 }
 
@@ -53,42 +100,62 @@ pub async fn tree(
     CurrentUser(user): CurrentUser,
     State(state): State<AppState>,
 ) -> Result<Json<Tree>, AppError> {
-    let perms = permissions::for_user(&state.pool, user.id).await?;
-    let mut nodes = Vec::new();
-    for project in projects::list(&state.pool).await? {
-        if rbac::can_see_project(user.role, &perms, &project) {
-            nodes.push(project_node(&state.pool, &user, &perms, project).await?);
-        }
-    }
+    let pool = &state.pool;
+    let perms = permissions::for_user(pool, user.id).await?;
+    let shown: Vec<Project> = projects::list(pool)
+        .await?
+        .into_iter()
+        .filter(|project| rbac::can_see_project(user.role, &perms, project))
+        .collect();
+    let mut by_project = visible_folders(&user, &perms, &shown, folders::list_all(pool).await?);
+    let folder_ids: Vec<i64> = by_project.values().flatten().map(|f| f.id).collect();
+    let mut dashboards = Dashboards::read(&state, &user, &folder_ids).await?;
+
+    let nodes = shown
+        .into_iter()
+        .map(|project| TreeProject {
+            can_browse_tables: rbac::can_browse_tables(user.role, &perms, project.id),
+            folders: by_project
+                .remove(&project.id)
+                .unwrap_or_default()
+                .into_iter()
+                .map(|folder| TreeFolder {
+                    dashboards: dashboards.of(folder.id),
+                    id: folder.id,
+                    name: folder.name,
+                })
+                .collect(),
+            id: project.id,
+            name: project.name,
+            slug: project.slug,
+        })
+        .collect();
     Ok(Json(Tree { projects: nodes }))
 }
 
-async fn project_node(
-    pool: &SqlitePool,
+/// The folders the user may see, by project. `all` is in display order, and
+/// grouping keeps that order.
+fn visible_folders(
     user: &User,
     perms: &UserPermissions,
-    project: Project,
-) -> Result<TreeProject, AppError> {
-    let mut nodes = Vec::new();
-    for folder in folders::list(pool, project.id).await? {
-        if !rbac::can_see_folder(user.role, perms, &folder) {
-            continue;
+    shown: &[Project],
+    all: Vec<Folder>,
+) -> HashMap<i64, Vec<Folder>> {
+    let shown: HashSet<i64> = shown.iter().map(|project| project.id).collect();
+    let mut by_project: HashMap<i64, Vec<Folder>> = HashMap::new();
+    for folder in all {
+        if shown.contains(&folder.project_id) && rbac::can_see_folder(user.role, perms, &folder) {
+            by_project
+                .entry(folder.project_id)
+                .or_default()
+                .push(folder);
         }
-        let dashboards = dashboards::list(pool, folder.id).await?;
-        nodes.push(TreeFolder {
-            id: folder.id,
-            name: folder.name,
-            dashboards: dashboards.into_iter().map(TreeDashboard::from).collect(),
-        });
     }
-    Ok(TreeProject {
-        can_browse_tables: rbac::can_browse_tables(user.role, perms, project.id),
-        id: project.id,
-        name: project.name,
-        slug: project.slug,
-        folders: nodes,
-    })
+    by_project
 }
+
+#[cfg(test)]
+mod nav_tests;
 
 #[cfg(test)]
 mod tests {
@@ -153,13 +220,17 @@ mod tests {
 
         let sent = call(&state, Method::GET, URI, &cookie, None).await.unwrap();
         assert_eq!(sent.status, StatusCode::OK);
+        let dashboards = sent.body["projects"][0]["folders"][0]["dashboards"].clone();
         assert_eq!(
             sent.body,
             json!({ "projects": [ {
                 "id": alpha, "name": "alpha", "slug": "alpha", "can_browse_tables": false,
-                "folders": [ { "id": a, "name": "A", "dashboards": [ { "id": revenue, "title": "Revenue" } ] } ]
+                "folders": [ { "id": a, "name": "A", "dashboards": dashboards } ]
             } ] })
         );
+        assert_eq!(dashboards.as_array().unwrap().len(), 1);
+        assert_eq!(dashboards[0]["id"], json!(revenue));
+        assert_eq!(dashboards[0]["title"], json!("Revenue"));
     }
 
     #[tokio::test]

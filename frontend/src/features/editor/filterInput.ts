@@ -132,7 +132,7 @@ export function validateValuesSource(drafts: readonly FilterDraft[]): (MessageKe
   });
 }
 
-/** PUT replaces the whole dashboard, so the title, description and layout go back unchanged. */
+/** PUT replaces the whole dashboard, so the folder, title and description go back unchanged. */
 export function toFiltersUpdate(dashboard: Dashboard, drafts: readonly FilterDraft[]): DashboardUpdate {
-  return { title: dashboard.title, description: dashboard.description, layout: dashboard.layout, filters: toFilters(drafts) };
+  return { folder_id: dashboard.folder_id, title: dashboard.title, description: dashboard.description, filters: toFilters(drafts) };
 }

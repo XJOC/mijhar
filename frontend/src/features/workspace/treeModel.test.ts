@@ -3,6 +3,8 @@ import { expect, test } from 'vitest';
 import type { WorkspaceProject } from '../../api/types';
 import { defaultOpen, filterProjects, folderKey, projectKey, traces } from './treeModel';
 
+const SHOWN = { card_count: 2, updated_at: '2026-12-09 10:00:00', favorite: false, outline: [] };
+
 function project(id: number, name: string, folders: Array<[number, string, string[]]>): WorkspaceProject {
   return {
     id,
@@ -12,7 +14,7 @@ function project(id: number, name: string, folders: Array<[number, string, strin
     folders: folders.map(([folderId, folderName, titles]) => ({
       id: folderId,
       name: folderName,
-      dashboards: titles.map((title, index) => ({ id: folderId * 100 + index, title })),
+      dashboards: titles.map((title, index) => ({ id: folderId * 100 + index, title, ...SHOWN })),
     })),
   };
 }

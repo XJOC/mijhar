@@ -1,3 +1,4 @@
+mod access;
 mod admin;
 pub(crate) mod card;
 mod dashboards;
@@ -8,8 +9,10 @@ mod filter_values;
 mod health;
 pub(crate) mod input;
 mod leave;
+mod me;
 mod preview;
 pub(crate) mod public;
+mod settings;
 pub(crate) mod widgets;
 mod workspace;
 
@@ -41,7 +44,7 @@ mod widget_project_tests;
 
 use axum::Router;
 use axum::middleware;
-use axum::routing::{get, post};
+use axum::routing::{get, post, put};
 
 use crate::state::AppState;
 use crate::{assets, auth};
@@ -65,6 +68,12 @@ fn api_v1(state: &AppState) -> Router<AppState> {
         .nest("/admin", admin::router())
         .nest("/public", public::router())
         .route("/workspace/tree", get(workspace::tree))
+        .route("/settings", get(settings::get))
+        .route("/me/recent", get(me::recent))
+        .route(
+            "/me/favorites/{dashboard_id}",
+            put(me::add_favorite).delete(me::remove_favorite),
+        )
         .route("/dashboards/{id}", get(dashboards::get))
         .route("/alerts/{id}/leave", get(leave::name).post(leave::leave))
         .route(
