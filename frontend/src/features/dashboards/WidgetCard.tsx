@@ -1,16 +1,16 @@
-import { useMutation, type UseQueryResult } from '@tanstack/react-query';
+import type { UseQueryResult } from '@tanstack/react-query';
 import { useId, useMemo } from 'react';
 
 import type { FilterValues, Layout, QueryResult } from '../../api/types';
 import { isCompactCard, isKpiLike, type QueryWidget } from './cardKind';
 import { drawsBarList } from './charts/barLayout';
+import { CardReceipt } from './CardReceipt';
 import { CardEmpty, CardError, CardRenderFailed, CardSkeleton, type CardActions } from './CardStates';
 import { CardContext, type CardInfo } from './drillContext';
 import { ErrorBoundary } from './ErrorBoundary';
-import { exportWidgetCsv } from './exportCsv';
-import { ExportNotice } from './ExportNotice';
 import { rowSpanClass, spanClass } from './grid';
 import { headerPeriod } from './headerPeriod';
+import { useCardExport } from './useCardExport';
 import { useWidgetRun } from './useWidgetRun';
 import { WidgetBody } from './WidgetBody';
 import { Freshness, WidgetHeader } from './WidgetHeader';
@@ -50,7 +50,7 @@ function CardBody({ widget, run, actions }: { widget: QueryWidget; run: UseQuery
 /** One board cell: it runs on its own, so a slow or failing card leaves the others alone. */
 export function WidgetCard({ widget, layout, filters, actions, projectName }: WidgetCardProps) {
   const run = useWidgetRun(widget.id, filters);
-  const exported = useMutation({ mutationFn: () => exportWidgetCsv(widget, filters) });
+  const download = useCardExport(widget, filters);
   const headingId = useId();
   const off = widget.visual_config.click === 'off';
   const card = useMemo<CardInfo>(() => ({ id: widget.id, title: widget.title, rows: widget.rows === true, off }), [widget.id, widget.title, widget.rows, off]);
@@ -66,14 +66,17 @@ export function WidgetCard({ widget, layout, filters, actions, projectName }: Wi
         title={widget.title}
         headingId={headingId}
         run={run}
-        onExport={() => exported.mutate()}
-        exporting={exported.isPending}
+        onExport={download.startCsv}
+        onExportPdf={download.startPdf}
+        exporting={download.receipt?.kind === 'running'}
         editTo={actions.editTo}
         compact={compact}
         projectName={projectName}
         period={headerPeriod(widget.chart_type, widget.visual_config, run.data)}
       />
-      <ExportNotice exported={exported} />
+      {download.receipt !== null && (
+        <CardReceipt receipt={download.receipt} onCancel={download.cancel} onRetry={download.retry} onClose={download.close} />
+      )}
       {/* A table with rows bleeds to the cell's edges and scrolls itself; other content
           taller than the card scrolls inside it. */}
       <div className={`flex min-h-0 flex-1 flex-col ${widget.chart_type === 'table' && run.isSuccess && run.data.rows.length > 0 ? '-mx-3.5 -mb-3.5 mt-2.5' : 'mt-1 overflow-auto'}`}>

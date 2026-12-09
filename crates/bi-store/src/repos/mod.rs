@@ -7,6 +7,7 @@ pub mod folders;
 pub mod permissions;
 pub mod projects;
 pub mod query_logs;
+pub mod schema_labels;
 pub mod sessions;
 pub mod tabs;
 pub mod users;

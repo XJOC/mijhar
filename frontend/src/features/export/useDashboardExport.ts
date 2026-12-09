@@ -1,0 +1,36 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { useCallback, useState } from 'react';
+
+import type { DashboardView, FilterValues, Tab } from '../../api/types';
+import { useMe } from '../auth/useMe';
+import { loadPdf } from './loadPdf';
+import { useExportJob } from './useExportJob';
+
+type Source = Pick<DashboardView, 'id' | 'title' | 'layout' | 'filters' | 'tabs' | 'widgets'>;
+
+/**
+ * Starts a dashboard export and keeps its state for the strip. The cards run
+ * through the board's own queries, with the filters that are applied now.
+ */
+export function useDashboardExport(dashboard: Source, applied: FilterValues, openTab: Tab | null) {
+  const job = useExportJob();
+  const client = useQueryClient();
+  const me = useMe();
+  // The tab the running or last export covers, so the strip names it.
+  const [covered, setCovered] = useState<Tab | null>(null);
+  const { run } = job;
+  const by = me.data?.name ?? '';
+
+  const start = useCallback(
+    (_format: 'pdf', openTabId: number | null) => {
+      setCovered(openTabId === null ? null : openTab);
+      void run(async (signal, onProgress) => {
+        const { exportDashboardPdf } = await loadPdf();
+        return exportDashboardPdf({ client, dashboard, applied, openTabId, by, signal, onProgress });
+      });
+    },
+    [run, client, dashboard, applied, openTab, by],
+  );
+
+  return { ...job, start, covered };
+}

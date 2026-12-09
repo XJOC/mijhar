@@ -31,8 +31,8 @@ function menuRows(state: CardToolState): string[] {
   return [...renderMenu(state).matchAll(/<(a|button)[^>]*data-card-tool="[a-z]+"[^>]*>.*?<span>([^<]*)<\/span><\/\1>/g)].map((match) => match[2] ?? '');
 }
 
-test('an admin menu holds edit card, refresh and CSV, in that order', () => {
-  expect(menuRows({ ...idle, editTo: EDITOR })).toEqual([t('widget.edit'), t('widget.refresh'), t('widget.export_csv')]);
+test('an admin menu holds edit card, refresh, then CSV and PDF, in that order', () => {
+  expect(menuRows({ ...idle, editTo: EDITOR })).toEqual([t('widget.edit'), t('widget.refresh'), t('widget.download_csv'), t('widget.download_pdf')]);
 });
 
 test('edit card is a link to the card editor', () => {
@@ -44,8 +44,8 @@ test('the card editor opens at the card, beside its dashboard', () => {
   expect(cardEditorPath({ id: 4, dashboard_id: 3 })).toBe(EDITOR);
 });
 
-test('anyone else gets refresh and CSV only', () => {
-  expect(menuRows(idle)).toEqual([t('widget.refresh'), t('widget.export_csv')]);
+test('anyone else gets refresh and the two downloads only', () => {
+  expect(menuRows(idle)).toEqual([t('widget.refresh'), t('widget.download_csv'), t('widget.download_pdf')]);
 });
 
 test('the menu button carries its Arabic name and points at the menu', () => {
@@ -59,12 +59,30 @@ test('busy tools stay in the menu, disabled', () => {
   const tools = cardTools({ ...idle, fetching: true, refreshing: true, exporting: true });
   expect(tools.map((tool) => [tool.id, tool.id !== 'edit' && tool.disabled])).toEqual([
     ['refresh', true],
-    ['csv', true],
+    ['download', true],
   ]);
   expect(tools.map((tool) => tool.label)).toEqual([t('widget.refreshing'), t('widget.exporting')]);
 });
 
-test('a card the viewer may not read offers neither refresh nor CSV, since both would be refused', () => {
+test('a card the viewer may not read offers neither refresh nor a download, since both would be refused', () => {
   expect(cardTools({ ...idle, forbidden: true })).toEqual([]);
   expect(renderToStaticMarkup(<CardMenu tools={[]} />)).toBe('');
+});
+
+test('the download tool lists CSV then PDF, each with its extension, and a third format would be one more entry', () => {
+  const tool = cardTools(idle).find((one) => one.id === 'download');
+  expect(tool?.id === 'download' ? tool.formats.map((format) => [format.id, format.name, format.extension]) : []).toEqual([
+    ['csv', 'CSV', '.csv'],
+    ['pdf', 'PDF', '.pdf'],
+  ]);
+});
+
+test('choosing a format runs that format only', () => {
+  const calls: string[] = [];
+  const tool = cardTools({ ...idle, onExport: () => calls.push('csv'), onExportPdf: () => calls.push('pdf') }).find((one) => one.id === 'download');
+  if (tool?.id === 'download') {
+    tool.formats[1]?.onSelect();
+    tool.formats[0]?.onSelect();
+  }
+  expect(calls).toEqual(['pdf', 'csv']);
 });

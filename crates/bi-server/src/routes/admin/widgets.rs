@@ -6,6 +6,7 @@ use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
 use bi_store::StoreError;
+use bi_store::builder::BuilderDef;
 use bi_store::json_fields::{Click, VisualConfig};
 use bi_store::models::{ChartType, Widget};
 use bi_store::repos::projects;
@@ -53,25 +54,32 @@ pub struct WidgetBody {
     /// The project the widget reads from: always a number, the dashboard's
     /// project when the widget names none.
     project_id: i64,
+    /// Admins only: the definition, or `null` for a SQL card. The field is
+    /// left out, not `null`, for everyone else.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    builder: Option<Option<BuilderDef>>,
 }
 
 impl WidgetBody {
-    pub fn new(widget: Widget, project_id: i64, show_sql: bool) -> Self {
+    /// `for_admin` is true for admins only: the SQL and the builder definition
+    /// are theirs.
+    pub fn new(widget: Widget, project_id: i64, for_admin: bool) -> Self {
         Self {
             id: widget.id,
             dashboard_id: widget.dashboard_id,
             tab_id: widget.tab_id,
             title: widget.title,
             chart_type: widget.chart_type,
-            sql_query: show_sql.then_some(widget.sql_query),
+            sql_query: for_admin.then_some(widget.sql_query),
             body: widget.body,
             rows: widget.rows_sql.is_some() && widget.visual_config.click != Some(Click::Off),
-            rows_sql: show_sql.then_some(widget.rows_sql),
+            rows_sql: for_admin.then_some(widget.rows_sql),
             visual_config: widget.visual_config,
             position: widget.position,
             width: widget.width,
             height: widget.height,
             project_id,
+            builder: for_admin.then_some(widget.builder),
         }
     }
 }
@@ -95,6 +103,9 @@ pub struct NewWidget {
     body: Option<String>,
     #[serde(default)]
     rows_sql: Option<String>,
+    /// Missing or `null` means a card written as SQL.
+    #[serde(default)]
+    builder: Option<BuilderDef>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -118,6 +129,9 @@ pub struct WidgetUpdate {
     /// Missing or `null` means no rows source.
     #[serde(default)]
     rows_sql: Option<String>,
+    /// Missing or `null` detaches the card from the builder.
+    #[serde(default)]
+    builder: Option<BuilderDef>,
 }
 
 impl WidgetUpdate {
@@ -134,6 +148,7 @@ impl WidgetUpdate {
             tab_id: self.tab_id,
             body: self.body,
             rows_sql: self.rows_sql,
+            builder: self.builder,
         };
         require(
             WIDTHS.contains(&input.width)
@@ -158,7 +173,7 @@ pub(super) async fn project_must_exist(state: &AppState, project_id: i64) -> Res
 
 /// The saved widget as the routes answer it, with the project it reads from.
 async fn saved(state: &AppState, id: i64) -> Result<Json<WidgetBody>, AppError> {
-    let found = widgets::get(&state.pool, id).await?;
+    let found = widgets::get_with_builder(&state.pool, id).await?;
     Ok(Json(WidgetBody::new(found.widget, found.project_id, true)))
 }
 
@@ -179,6 +194,7 @@ pub async fn create(
         tab_id: body.tab_id,
         body: body.body,
         rows_sql: body.rows_sql,
+        builder: body.builder,
     };
     let input = fields.validate()?;
     if let Some(project_id) = input.project_id {
@@ -260,6 +276,7 @@ mod tests {
         expected["body"] = Value::Null;
         expected["rows_sql"] = Value::Null;
         expected["rows"] = json!(false);
+        expected["builder"] = Value::Null;
         assert_eq!(sent.body, expected);
 
         let mut update = body(dashboard.id);

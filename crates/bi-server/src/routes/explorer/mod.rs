@@ -3,6 +3,7 @@
 //! `can_browse_tables` through `rbac`, the project being active, then the
 //! engine. Nothing here is cached; the engine keeps the catalog itself.
 
+mod names;
 mod params;
 mod schema;
 
@@ -13,7 +14,7 @@ use axum::response::{IntoResponse, Response};
 use bi_engine::explorer;
 use bi_engine::source::ProjectSource;
 use bi_store::StoreError;
-use bi_store::models::{QuerySource, User};
+use bi_store::models::{Project, QuerySource, User};
 use bi_store::repos::{permissions, projects};
 
 use crate::auth::CurrentUser;
@@ -25,6 +26,7 @@ use crate::rbac;
 use crate::routes::input::{PathParams, QueryParams};
 use crate::state::AppState;
 
+pub use self::names::labels;
 use self::params::TableParams;
 use self::schema::SchemaBody;
 
@@ -108,14 +110,14 @@ fn run_context(user: &User, source: &ProjectSource, kind: QuerySource) -> RunCon
     }
 }
 
-/// The source of a project the user may browse. A project the user may not
-/// browse is `403` whether or not it exists, so a viewer cannot tell which
-/// ids are taken; only an admin sees `404`.
-async fn browsable_source(
+/// The project the user may browse. A project the user may not browse is
+/// `403` whether or not it exists, so a viewer cannot tell which ids are
+/// taken; only an admin sees `404`.
+async fn browsable_project(
     state: &AppState,
     user: &User,
     project_id: i64,
-) -> Result<ProjectSource, AppError> {
+) -> Result<Project, AppError> {
     let perms = permissions::for_user(&state.pool, user.id).await?;
     let project = match projects::get(&state.pool, project_id).await {
         Err(StoreError::NotFound) if !rbac::is_admin(user.role) => {
@@ -126,6 +128,16 @@ async fn browsable_source(
     if !rbac::can_browse_project(user.role, &perms, &project) {
         return Err(AppError::Forbidden);
     }
+    Ok(project)
+}
+
+/// The source of a project the user may browse, and that may run queries.
+async fn browsable_source(
+    state: &AppState,
+    user: &User,
+    project_id: i64,
+) -> Result<ProjectSource, AppError> {
+    let project = browsable_project(state, user, project_id).await?;
     query::runnable_source(state, &project)
 }
 

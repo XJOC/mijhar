@@ -278,6 +278,94 @@ async fn the_checks_hold_text_and_heading_cards_to_their_shape() {
     assert_eq!(widgets::list(&pool, 1).await.unwrap().len(), 5);
 }
 
+#[tokio::test]
+async fn cards_written_before_the_builder_stay_and_carry_no_definition() {
+    let (_dir, pool) = upgraded_from(5).await.unwrap();
+
+    let stored: Vec<(i64, Option<String>)> =
+        sqlx::query_as("SELECT id, builder_json FROM widgets ORDER BY id")
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+    assert_eq!(stored, [(1, None), (2, None)]);
+    assert_eq!(widgets::list(&pool, 1).await.unwrap().len(), 2);
+
+    let labels: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM schema_labels")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(labels, 0);
+}
+
+async fn label(
+    pool: &SqlitePool,
+    table: &str,
+    column: &str,
+    text: &str,
+) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "INSERT INTO schema_labels (project_id, table_name, column_name, label) VALUES (1, ?, ?, ?)",
+    )
+    .bind(table)
+    .bind(column)
+    .bind(text)
+    .execute(pool)
+    .await
+    .map(|_| ())
+}
+
+#[tokio::test]
+async fn the_label_checks_hold_names_to_their_lengths() {
+    let (_dir, pool) = upgraded_from(5).await.unwrap();
+
+    label(&pool, "orders", "", "Orders").await.unwrap();
+    label(&pool, "orders", "created_at", &"c".repeat(60))
+        .await
+        .unwrap();
+    label(&pool, &"t".repeat(64), &"c".repeat(64), "long names")
+        .await
+        .unwrap();
+
+    for (table, column, text) in [
+        ("", "", "empty table name"),
+        ("orders", "x", ""),
+        ("orders", "x", "   "),
+    ] {
+        let result = label(&pool, table, column, text).await;
+        assert!(
+            matches!(&result, Err(sqlx::Error::Database(db)) if db.kind() == ErrorKind::CheckViolation),
+            "{table:?} {column:?} {text:?}"
+        );
+    }
+    let too_long = [
+        label(&pool, &"t".repeat(65), "", "table").await,
+        label(&pool, "orders", &"c".repeat(65), "column").await,
+        label(&pool, "orders", "y", &"l".repeat(61)).await,
+    ];
+    assert!(too_long.iter().all(|result| result.is_err()));
+    // The same table and column twice is one name, not two.
+    assert!(label(&pool, "orders", "", "Again").await.is_err());
+}
+
+#[tokio::test]
+async fn deleting_a_project_deletes_its_labels() {
+    let (_dir, pool) = upgraded_from(5).await.unwrap();
+    sqlx::raw_sql(
+        "INSERT INTO projects (name, slug, env_url_key, db_name) VALUES ('q', 'q', 'Q_URL', 'q');
+         INSERT INTO schema_labels (project_id, table_name, label) VALUES (1, 'orders', 'Orders'), (2, 'orders', 'Orders');
+         DELETE FROM projects WHERE id = 2;",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    let left: Vec<i64> = sqlx::query_scalar("SELECT project_id FROM schema_labels")
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+    assert_eq!(left, [1]);
+}
+
 /// Rows in every table that points at `projects`, plus a project that was
 /// created and deleted, so the id counter is ahead of the last row.
 const EXTRA_ROWS: &str = "
@@ -311,7 +399,8 @@ async fn dump(conn: &mut SqliteConnection) -> Result<Vec<(String, Vec<String>)>,
     for table in TABLES_ON_PROJECTS {
         let columns: Vec<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
             "SELECT name FROM pragma_table_info('{table}') \
-             WHERE name NOT IN ('db_host', 'db_port', 'db_user', 'db_password_enc', 'rows_sql')"
+             WHERE name NOT IN ('db_host', 'db_port', 'db_user', 'db_password_enc', 'rows_sql', \
+             'builder_json')"
         )))
         .fetch_all(&mut *conn)
         .await?;

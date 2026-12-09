@@ -21,6 +21,7 @@ async fn creates_schema_in_empty_file() {
             "projects",
             "public_links",
             "query_logs",
+            "schema_labels",
             "sessions",
             "users",
             "widgets",

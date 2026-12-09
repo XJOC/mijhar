@@ -74,6 +74,7 @@ fn input(dashcard: &DashCard, chart_type: ChartType, body: &str) -> WidgetInput 
         ),
     };
     WidgetInput {
+        builder: None,
         tab_id: None,
         title: String::new(),
         chart_type,

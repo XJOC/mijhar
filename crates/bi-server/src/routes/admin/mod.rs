@@ -3,6 +3,7 @@
 
 pub(super) mod dashboards;
 mod folders;
+mod labels;
 mod permissions;
 #[cfg(test)]
 mod project_connection_tests;
@@ -33,6 +34,7 @@ pub fn router() -> Router<AppState> {
             put(projects::update).delete(projects::delete),
         )
         .route("/projects/{id}/test", post(projects::test))
+        .route("/projects/{id}/labels/{table}", put(labels::replace))
         .route("/folders", get(folders::list).post(folders::create))
         .route(
             "/folders/{id}",
@@ -82,6 +84,7 @@ mod tests {
         (Method::PUT, "/api/v1/admin/projects/1"),
         (Method::DELETE, "/api/v1/admin/projects/1"),
         (Method::POST, "/api/v1/admin/projects/1/test"),
+        (Method::PUT, "/api/v1/admin/projects/1/labels/orders"),
         (Method::GET, "/api/v1/admin/folders?project_id=1"),
         (Method::POST, "/api/v1/admin/folders"),
         (Method::PUT, "/api/v1/admin/folders/1"),

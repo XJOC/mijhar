@@ -14,6 +14,7 @@
 **العقد:** `PROJECT_PLAN.md` القسم 3 (سطر Excel)، والقسم 8 فقرة "التصدير إلى Excel وPDF" بكل بنودها (المساران، والخلايا، والورقة، والذاكرة، والترويسات)، ورموز أخطاء الخطة 2.24 الخاصة بالتصدير. التصميم: `docs/design/share.md` أقسام "The Excel workbook" وما يخص Excel في "Export panel" و"The receipt strip".
 
 ## الشرائح (اختبار فاشل أولاً في كل واحدة)
+0. **إصلاح PDF على الخادم الحقيقي (من تقرير `share-pdf`):** `CSP` في `crates/bi-server/src/assets.rs` يمنع WebAssembly، فزر PDF يفشل خارج Vite. أضف `script-src 'self' 'wasm-unsafe-eval'` (لا `unsafe-eval`)، و`application/wasm` لامتداد `wasm` في `content_type`، وحدّث اختبار الترويسة. تحقق مرة على الخادم الحقيقي بـ`frontend/dist` أن PDF لوحة ينزل.
 1. **المكتبة والكاتب:** `rust_xlsxwriter` في `[workspace.dependencies]` بلا الميزات الافتراضية ومعه `constant_memory`، و`tempfile` تبعية إنتاج لـ`bi-engine` أو `bi-server` بحسب مكان الكاتب، وسطر المكتبة في `scripts/approved-deps.txt`. كاتب Excel مخرج ثالث بجانب `csv.rs` و`json.rs` في `bi-engine`، بقواعد الخلايا في العقد: أنواع MySQL الشائعة كلها (AGENTS.md ب) وPostgreSQL، و`DECIMAL` بأكثر من 15 خانة نصاً، والتواريخ خلايا تاريخ، و`NULL` فارغة، ونص يبدأ بـ`=` يبقى نصاً. `max_rows` و`max_bytes` كما في CSV.
 2. **تصدير البطاقة:** `POST /widgets/:id/export.xlsx` بكل ما في `export.csv` (الصلاحية والحدود والترويسات والسجل)، بلا تكرار: افصل ما يشترك فيه المساران في دالة واحدة.
 3. **تصدير اللوحة:** `POST /dashboards/:id/export.xlsx`: "عن الملف"، والبطاقات واحدة بعد أخرى، وبطاقة فاشلة تُترك وتُذكر، و`X-Export-Report`، و`Semaphore` بخانة (`429 export_busy`)، وسقف 120 ثانية (`504 export_timeout`) و64 MB (`export_too_large`)، و`422 export_all_failed`. أسماء الأوراق (31 حرفاً، والمحارف الممنوعة، والمكرر). الضغط في `spawn_blocking`، والرد من الملف المؤقت قطعاً، والملفات تُحذف في كل نهاية (نجاح وفشل وانقطاع العميل)، واختبار لكل نهاية.
@@ -28,7 +29,7 @@
 
 ## الملفات المسموح تعديلها
 * `crates/bi-engine/src/**` (الكاتب) و`crates/bi-engine/Cargo.toml`.
-* `crates/bi-server/src/**` (المساران، والقفل، والرموز) و`crates/bi-server/Cargo.toml` و`crates/bi-server/tests/**`.
+* `crates/bi-server/src/**` (المساران، والقفل، والرموز، وسطر `CSP` في `assets.rs`) و`crates/bi-server/Cargo.toml` و`crates/bi-server/tests/**`.
 * `Cargo.toml` في الجذر (سطر `rust_xlsxwriter`، وسطر `tempfile` إن احتاج تبعية إنتاج) و`Cargo.lock`، و`scripts/approved-deps.txt`.
 * `frontend/src/features/dashboards/**` و`frontend/src/features/export/**` (خيار Excel فقط) و`frontend/src/api/**`.
 * `frontend/src/i18n/ar.json` و`frontend/src/i18n/en.json`.

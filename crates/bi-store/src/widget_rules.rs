@@ -4,6 +4,7 @@
 use std::collections::HashSet;
 use std::ops::RangeInclusive;
 
+use crate::builder;
 use crate::decimal::Decimal;
 use crate::json_fields::{Goal, Range, VisualConfig};
 use crate::models::ChartType;
@@ -30,15 +31,20 @@ pub fn visual_config_fits(chart_type: ChartType, config: &VisualConfig) -> bool 
 }
 
 /// What the type says the card carries: a chart has a title and SQL, maybe a
-/// rows source, and no body; a text card or heading has a body and nothing
-/// else. SQLite's `trim` strips spaces only, so blank rows SQL is judged here
-/// and not by the column's `CHECK`.
+/// rows source, no body, and a builder definition that passes
+/// `builder::validate` when it has one; a text card or heading has a body and
+/// nothing else. SQLite's `trim` strips spaces only, so blank rows SQL is
+/// judged here and not by the column's `CHECK`.
 pub fn content_fits(input: &WidgetInput) -> bool {
     if !input.chart_type.is_text() {
         return not_blank(&input.title)
             && not_blank(&input.sql_query)
             && input.body.is_none()
-            && input.rows_sql.as_deref().is_none_or(not_blank);
+            && input.rows_sql.as_deref().is_none_or(not_blank)
+            && input
+                .builder
+                .as_ref()
+                .is_none_or(|definition| builder::validate(definition).is_ok());
     }
     let Some(body) = input.body.as_deref() else {
         return false;
@@ -58,6 +64,7 @@ pub fn content_fits(input: &WidgetInput) -> bool {
         && input.sql_query.is_empty()
         && input.project_id.is_none()
         && input.rows_sql.is_none()
+        && input.builder.is_none()
         && input.visual_config == VisualConfig::default()
 }
 
