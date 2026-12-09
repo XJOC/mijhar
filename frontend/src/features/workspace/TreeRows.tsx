@@ -8,11 +8,12 @@ import type { Trace } from './treeModel';
 // joins each child to its parent with a 10px tick, and the path down to the
 // open item is drawn in accent-text. --tick is where the tick meets the line.
 const BRANCH =
-  "relative ps-3.5 [--tick:16px] max-phone:[--tick:20px] before:absolute before:inset-y-0 before:start-0 before:w-px before:bg-seam-strong before:content-[''] after:absolute after:start-0 after:top-(--tick) after:h-px after:w-2.5 after:bg-seam-strong after:content-[''] last:before:bottom-auto last:before:h-(--tick)";
+  "relative ps-3.5 [--tick:16px] max-phone:[--tick:20px] before:absolute before:inset-y-0 before:start-0 before:w-px before:content-[''] after:absolute after:start-0 after:top-(--tick) after:h-px after:w-2.5 after:content-[''] last:before:bottom-auto last:before:h-(--tick)";
 
+// Each state sets both colours, so none of them fights a default of the base.
 const TRACE: Record<Trace, string> = {
-  none: '',
-  pre: 'before:bg-accent-text',
+  none: 'before:bg-seam-strong after:bg-seam-strong',
+  pre: 'before:bg-accent-text after:bg-seam-strong',
   on: 'before:bg-[linear-gradient(to_bottom,var(--color-accent-text)_var(--tick),var(--color-seam-strong)_var(--tick))] after:bg-accent-text',
 };
 
