@@ -1,0 +1,180 @@
+[
+ {
+  "id": 11,
+  "archived": false,
+  "alert_condition": "goal",
+  "alert_above_goal": true,
+  "alert_first_only": true,
+  "creator": {
+   "id": 1,
+   "email": "creator@example.com",
+   "first_name": "Made",
+   "last_name": "Up",
+   "common_name": "Made Up",
+   "is_superuser": true
+  },
+  "card": {
+   "id": 1,
+   "name": "Card"
+  },
+  "channels": [
+   {
+    "id": 1,
+    "channel_type": "email",
+    "enabled": true,
+    "schedule_type": "daily",
+    "schedule_hour": 9,
+    "schedule_day": null,
+    "schedule_frame": null,
+    "recipients": [
+     {
+      "email": "viewer@example.com"
+     },
+     {
+      "email": "outsider@example.net"
+     }
+    ],
+    "details": {
+     "emails": [
+      "outsider@example.net"
+     ]
+    }
+   },
+   {
+    "id": 1,
+    "channel_type": "slack",
+    "enabled": true,
+    "schedule_type": "daily",
+    "schedule_hour": 9,
+    "schedule_day": null,
+    "schedule_frame": null,
+    "recipients": [],
+    "details": {
+     "channel": "#secret-slack-room"
+    }
+   }
+  ]
+ },
+ {
+  "id": 12,
+  "archived": false,
+  "alert_condition": "goal",
+  "alert_above_goal": false,
+  "alert_first_only": false,
+  "creator": {
+   "id": 1,
+   "email": "creator@example.com",
+   "first_name": "Made",
+   "last_name": "Up",
+   "common_name": "Made Up",
+   "is_superuser": true
+  },
+  "card": {
+   "id": 2,
+   "name": "Card"
+  },
+  "channels": [
+   {
+    "id": 1,
+    "channel_type": "email",
+    "enabled": true,
+    "schedule_type": "weekly",
+    "schedule_hour": 8,
+    "schedule_day": "mon",
+    "schedule_frame": null,
+    "recipients": [
+     {
+      "email": "viewer@example.com"
+     }
+    ],
+    "details": {}
+   }
+  ]
+ },
+ {
+  "id": 13,
+  "archived": false,
+  "alert_condition": "rows",
+  "alert_above_goal": null,
+  "alert_first_only": false,
+  "creator": {
+   "id": 1,
+   "email": "creator@example.com",
+   "first_name": "Made",
+   "last_name": "Up",
+   "common_name": "Made Up",
+   "is_superuser": true
+  },
+  "card": {
+   "id": 3,
+   "name": "Card"
+  },
+  "channels": [
+   {
+    "id": 1,
+    "channel_type": "email",
+    "enabled": true,
+    "schedule_type": "hourly",
+    "schedule_hour": null,
+    "schedule_day": null,
+    "schedule_frame": null,
+    "recipients": [
+     {
+      "email": "admin@example.com"
+     },
+     {
+      "email": "viewer@example.com"
+     }
+    ],
+    "details": {}
+   },
+   {
+    "id": 1,
+    "channel_type": "slack",
+    "enabled": false,
+    "schedule_type": "hourly",
+    "schedule_hour": null,
+    "schedule_day": null,
+    "schedule_frame": null,
+    "recipients": [],
+    "details": {}
+   }
+  ]
+ },
+ {
+  "id": 18,
+  "archived": true,
+  "alert_condition": "rows",
+  "alert_above_goal": null,
+  "alert_first_only": false,
+  "creator": {
+   "id": 1,
+   "email": "creator@example.com",
+   "first_name": "Made",
+   "last_name": "Up",
+   "common_name": "Made Up",
+   "is_superuser": true
+  },
+  "card": {
+   "id": 1,
+   "name": "Card"
+  },
+  "channels": [
+   {
+    "id": 1,
+    "channel_type": "email",
+    "enabled": true,
+    "schedule_type": "daily",
+    "schedule_hour": 8,
+    "schedule_day": null,
+    "schedule_frame": null,
+    "recipients": [
+     {
+      "email": "viewer@example.com"
+     }
+    ],
+    "details": {}
+   }
+  ]
+ }
+]
