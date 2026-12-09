@@ -13,6 +13,7 @@ mod project_live_tests;
 #[cfg(test)]
 mod project_secrecy_tests;
 mod projects;
+mod public_links;
 pub(super) mod tabs;
 mod users;
 pub(super) mod widgets;
@@ -58,6 +59,9 @@ pub fn router() -> Router<AppState> {
             "/dashboards/{id}",
             put(dashboards::update).delete(dashboards::delete),
         )
+        .route("/public-links", get(public_links::list))
+        .route("/dashboards/{id}/public-links", post(public_links::create))
+        .route("/public-links/{id}", delete(public_links::delete))
         .route("/widgets", post(widgets::create))
         .route(
             "/widgets/{id}",

@@ -1,0 +1,136 @@
+//! `GET /public/:token`: the dashboard a link opens, as its own type.
+//!
+//! `PublicDashboard` is built field by field and never from the dashboard
+//! type, so a field added to a dashboard or a card cannot reach a visitor
+//! unless it is added here on purpose.
+
+use axum::Json;
+use axum::extract::State;
+use bi_store::StoreError;
+use bi_store::json_fields::{DashboardFilter, VisualConfig};
+use bi_store::models::{ChartType, Dashboard, Layout, Tab, Widget};
+use bi_store::repos::public_links::{self, PublicLink};
+use bi_store::repos::{dashboards, tabs, widgets};
+use serde::Serialize;
+
+use crate::error::AppError;
+use crate::routes::input::PathParams;
+use crate::routes::public::open_link;
+use crate::state::AppState;
+
+#[derive(Debug, Serialize)]
+pub struct PublicDashboard {
+    title: String,
+    description: String,
+    layout: Layout,
+    filters: Vec<PublicFilter>,
+    tabs: Vec<PublicTab>,
+    widgets: Vec<PublicWidget>,
+}
+
+/// A filter the link fixed, by its title and values. Its name is the name of
+/// a SQL variable, which stays with the admin.
+#[derive(Debug, Serialize)]
+struct PublicFilter {
+    label: String,
+    values: Vec<String>,
+}
+
+#[derive(Debug, Serialize)]
+struct PublicTab {
+    id: i64,
+    name: String,
+    position: i64,
+}
+
+#[derive(Debug, Serialize)]
+struct PublicWidget {
+    id: i64,
+    tab_id: Option<i64>,
+    title: String,
+    chart_type: ChartType,
+    body: Option<String>,
+    visual_config: VisualConfig,
+    position: i64,
+    width: i64,
+    height: i64,
+}
+
+impl PublicDashboard {
+    fn new(link: &PublicLink, dashboard: Dashboard, tabs: Vec<Tab>, widgets: Vec<Widget>) -> Self {
+        Self {
+            filters: shown_filters(link, &dashboard.filters),
+            title: dashboard.title,
+            description: dashboard.description,
+            layout: dashboard.layout,
+            tabs: tabs
+                .into_iter()
+                .map(|tab| PublicTab {
+                    id: tab.id,
+                    name: tab.name,
+                    position: tab.position,
+                })
+                .collect(),
+            widgets: widgets
+                .into_iter()
+                .map(|widget| PublicWidget {
+                    id: widget.id,
+                    tab_id: widget.tab_id,
+                    title: widget.title,
+                    chart_type: widget.chart_type,
+                    body: widget.body,
+                    visual_config: widget.visual_config,
+                    position: widget.position,
+                    width: widget.width,
+                    height: widget.height,
+                })
+                .collect(),
+        }
+    }
+}
+
+/// The dashboard's filters that have a saved value in the link. A filter
+/// deleted from the dashboard since is not shown.
+fn shown_filters(link: &PublicLink, defined: &[DashboardFilter]) -> Vec<PublicFilter> {
+    defined
+        .iter()
+        .filter_map(|filter| {
+            let values: Vec<String> = link
+                .filters
+                .0
+                .get(&filter.name)?
+                .iter()
+                .filter(|value| !value.is_empty())
+                .cloned()
+                .collect();
+            (!values.is_empty()).then(|| PublicFilter {
+                label: filter.label.clone(),
+                values,
+            })
+        })
+        .collect()
+}
+
+pub async fn get(
+    State(state): State<AppState>,
+    PathParams(token): PathParams<String>,
+) -> Result<Json<PublicDashboard>, AppError> {
+    let link = open_link(&state, &token).await?;
+    let pool = &state.pool;
+    // The link has a dashboard because deleting it deletes the link, but a
+    // delete between the two reads still answers as a cancelled link.
+    let gone = |error: StoreError| match error {
+        StoreError::NotFound => AppError::PublicLinkNotFound,
+        other => other.into(),
+    };
+    let dashboard = dashboards::get(pool, link.dashboard_id)
+        .await
+        .map_err(gone)?;
+    let tabs = tabs::list(pool, link.dashboard_id).await?;
+    let widgets = widgets::list(pool, link.dashboard_id).await?;
+    // A failed note must not fail the page.
+    if let Err(error) = public_links::touch_opened(pool, link.id).await {
+        tracing::warn!(link_id = link.id, %error, "public link open not noted");
+    }
+    Ok(Json(PublicDashboard::new(&link, dashboard, tabs, widgets)))
+}

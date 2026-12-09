@@ -4,6 +4,7 @@ use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 
 use crate::error::AppError;
+use crate::routes::public;
 use crate::state::AppState;
 
 /// Rejects every request that may change state (anything but `GET` and
@@ -23,6 +24,12 @@ pub async fn require_same_origin(
     if safe || same_origin {
         return next.run(request).await;
     }
-    tracing::warn!(method = %request.method(), path = request.uri().path(), "cross-origin request rejected");
+    // A public path holds a link token, which must never reach a log.
+    let path = if public::is_public_path(request.uri().path()) {
+        "public"
+    } else {
+        request.uri().path()
+    };
+    tracing::warn!(method = %request.method(), path, "cross-origin request rejected");
     AppError::Forbidden.into_response()
 }
