@@ -90,6 +90,14 @@ describe('names and text', () => {
     expect(problems({ ...bareDef(), computed })).toContain('computed[0].expr:forbidden_text');
   });
 
+  it('refuses a closing brace pair in a name, a value and an expression, as the server does', () => {
+    expect(problems(bareDef('a}}b'))).toContain('table:forbidden_text');
+    expect(problems(withCondition({ column, op: 'is', values: ['a}}b'] }))).toContain('conditions[0].values[0]:forbidden_text');
+    const computed = [{ name: 'x', expr: 'a }} b', type: 'text' as const }];
+    expect(problems({ ...bareDef(), computed })).toContain('computed[0].expr:forbidden_text');
+    expect(problems(withCondition({ column, op: 'filter', filter: 'city}}' }))).toContain('conditions[0].filter:forbidden_text');
+  });
+
   it('counts name length in characters, from 1 to 64', () => {
     expect(problems(bareDef(''))).toContain('table:bad_length');
     expect(problems(bareDef('x'.repeat(65)))).toContain('table:bad_length');
@@ -151,6 +159,16 @@ describe('conditions by operation', () => {
     for (const value of ['2023-02-29', '2024-13-01', '24-01-01', '2024-1-1']) {
       expect(problems(withCondition({ column, op: 'before', values: [value] }))).toContain('conditions[0].values[0]:bad_value');
     }
+  });
+
+  it('accepts the years 1 to 9999 as the server does, and refuses year 0', () => {
+    for (const value of ['0001-01-01', '0099-12-31', '0100-03-01', '9999-12-31']) {
+      expect(problems(withCondition({ column, op: 'after', values: [value] }))).toEqual([]);
+    }
+    expect(problems(withCondition({ column, op: 'on', values: ['0000-01-01'] }))).toContain('conditions[0].values[0]:bad_value');
+    // Year 4 is a leap year and year 1 is not, in the calendar the server uses too.
+    expect(problems(withCondition({ column, op: 'on', values: ['0004-02-29'] }))).toEqual([]);
+    expect(problems(withCondition({ column, op: 'on', values: ['0001-02-29'] }))).toContain('conditions[0].values[0]:bad_value');
   });
 
   it('takes between as two numbers or two days, not a mix', () => {

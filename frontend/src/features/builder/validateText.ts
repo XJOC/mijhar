@@ -19,7 +19,7 @@ export const LIMITS = {
 } as const;
 
 // Text that would end or open a template block, so no saved text needs escaping.
-const TEMPLATE_MARKS = ['{{', '[[', ']]'];
+const TEMPLATE_MARKS = ['{{', '}}', '[[', ']]'];
 
 const NUMBER = /^-?[0-9]+(\.[0-9]+)?$/;
 const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -69,13 +69,18 @@ export function isNumberText(value: string): boolean {
   return NUMBER.test(value);
 }
 
-/** `YYYY-MM-DD` naming a day that exists. */
+/** `YYYY-MM-DD` naming a day that exists, in the years 1 to 9999 as the server accepts them. */
 export function isDateText(value: string): boolean {
   const match = DATE.exec(value);
   if (match === null) {
     return false;
   }
   const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
-  const date = new Date(Date.UTC(year, month - 1, day));
+  if (year < 1) {
+    return false;
+  }
+  // `Date.UTC` reads the years 0 to 99 as 1900 to 1999, so the year is set apart from the constructor.
+  const date = new Date(0);
+  date.setUTCFullYear(year, month - 1, day);
   return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
 }
