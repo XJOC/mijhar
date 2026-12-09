@@ -52,9 +52,51 @@ async fn builder_questions_move_with_their_filters_and_the_rest_are_reported() -
     assert!(all_builder[0].sql_query.starts_with("SELECT "));
     assert!(!all_builder[0].sql_query.contains("[["));
 
+    definitions(&pool, &boards).await?;
+
     for text in [&trial, &report] {
         reports_what_was_translated_and_what_was_not(text);
     }
+    Ok(())
+}
+
+/// The cards a builder can open carry their definition; the one whose
+/// dashboard filter goes through a foreign key carries SQL alone.
+async fn definitions(
+    pool: &SqlitePool,
+    boards: &[bi_store::models::DashboardSummary],
+) -> TestResult<()> {
+    let sales = widgets::list_with_builder(pool, boards[1].id).await?;
+    let held: Vec<_> = sales
+        .iter()
+        .map(|w| (w.title.as_str(), w.builder.is_some()))
+        .collect();
+    assert_eq!(
+        held,
+        [
+            ("Orders count", false),
+            ("Revenue by month", true),
+            ("Orders by region", false)
+        ]
+    );
+    let revenue = serde_json::to_value(&sales[1].builder)?;
+    assert_eq!(revenue["table"], "orders");
+    assert_eq!(revenue["measures"][0]["fn"], "sum");
+    assert_eq!(revenue["breakdowns"][0]["bucket"], "month");
+    assert_eq!(revenue["conditions"][0]["op"], "filter_range");
+    assert_eq!(revenue["conditions"][0]["from"], "date_range_from");
+    let only = widgets::list_with_builder(pool, boards[0].id).await?;
+    assert!(only.iter().all(|w| w.builder.is_some()));
+    let by_region = serde_json::to_value(&only[1].builder)?;
+    assert_eq!(by_region["joins"][0]["table"], "customers");
+    assert_eq!(by_region["joins"][0]["kind"], "left");
+    // What a viewer reads never carries it.
+    assert!(
+        widgets::list(pool, boards[0].id)
+            .await?
+            .iter()
+            .all(|w| w.builder.is_none())
+    );
     Ok(())
 }
 
@@ -124,6 +166,13 @@ fn reports_what_was_translated_and_what_was_not(report: &str) {
     assert!(report.contains("## الأسئلة المبنية بالواجهة"), "{report}");
     assert!(report.contains("* بطاقات تُرجمت إلى SQL: 4"), "{report}");
     assert!(report.contains("* بطاقات رُفضت: 3"), "{report}");
+    assert!(report.contains("* بطاقات بتعريف للمنشئ: 3\n"), "{report}");
+    assert!(
+        report.contains("* بطاقات بلا تعريف، SQL وحده: 1\n"),
+        "{report}"
+    );
+    let why = "  * 1 بسبب: a dashboard filter on a column through a foreign key";
+    assert!(report.contains(why), "{report}");
     let lines = [
         "* بطاقة رقم 4 «Uses a metric» في لوحة «Sales»: سؤال مبني بالواجهة لا يُترجم: \
          `metric` is not translated",

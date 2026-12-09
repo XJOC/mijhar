@@ -18,7 +18,7 @@ use std::collections::HashMap;
 pub(crate) use self::catalog::Catalog;
 pub(crate) use self::params::{Param, ParamKind};
 pub(crate) use self::refusal::Refusal;
-pub(crate) use self::write::Translated;
+pub(crate) use self::write::{Translated, Unfit};
 use crate::export::Card;
 
 /// What a translation needs besides the question: the columns and tables

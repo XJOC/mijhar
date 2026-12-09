@@ -12,7 +12,7 @@ use crate::charts::Ignored;
 use crate::classify::{self, NativeCard, Skip, Target, Targets};
 use crate::export::{Card, DashCard, Dashboard, Export};
 use crate::filter_values::ValueNotes;
-use crate::mbql;
+use crate::mbql::{self, Unfit};
 use crate::text_cards::TextSkip;
 use crate::{convert, dashboard_filters};
 
@@ -106,6 +106,10 @@ pub(crate) struct Plan {
     pub(crate) widgets_with_field_filter_alias: usize,
     /// Cards translated from questions built in the query builder.
     pub(crate) translated: usize,
+    /// Of those, the ones that also carry a builder definition.
+    pub(crate) with_definition: usize,
+    /// Why each of the rest has none: their SQL is all they carry.
+    pub(crate) without_definition: Vec<Unfit>,
 }
 
 pub(crate) fn plan(export: &Export, targets: &Targets, existing: &Existing) -> Plan {
@@ -194,7 +198,16 @@ fn plan_dashboard(
         return out.skipped_dashboards.push(skipped);
     }
     convert::sort_by_grid(dashboard, &mut moved);
-    out.translated += moved.iter().filter(|(_, n)| n.builder.is_some()).count();
+    for (_, native) in &moved {
+        let Some(output) = &native.builder else {
+            continue;
+        };
+        out.translated += 1;
+        match &output.definition {
+            Ok(_) => out.with_definition += 1,
+            Err(why) => out.without_definition.push(why.clone()),
+        }
+    }
     out.widgets_with_field_filters += moved.iter().filter(|(_, n)| n.field_filters > 0).count();
     out.widgets_with_field_filters_in_block += moved
         .iter()

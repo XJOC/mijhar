@@ -277,6 +277,8 @@ mod tests {
             widgets_with_field_filters_in_block: 0,
             widgets_with_field_filter_alias: 0,
             translated: 0,
+            with_definition: 0,
+            without_definition: Vec::new(),
         }
     }
 
