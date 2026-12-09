@@ -1520,5 +1520,15 @@
   "alert.tab_settings": "Settings",
   "alert.tab_preview": "Preview",
   "alert.back_to_list": "Back to the alerts",
-  "alert.card_gone": "The card this alert watches is gone, or is on no dashboard."
+  "alert.card_gone": "The card this alert watches is gone, or is on no dashboard.",
+  "alert.message_title": "\"{name}\" with the numbers of this moment, as it will arrive",
+  "alert.back_to_alert": "Back to the alert",
+  "leave.ask": "Stop \"{name}\" reaching you?",
+  "leave.ask_text": "You will get no more mail about this alert. It keeps working for everyone else, and an admin can add you back.",
+  "leave.confirm": "Stop it for me",
+  "leave.done": "\"{name}\" no longer reaches you.",
+  "leave.done_text": "You will get no mail about this alert. Nothing changed for anyone else.",
+  "leave.not_found": "This alert does not exist, or you are not one of its recipients.",
+  "leave.not_found_text": "It may have been deleted, or already stopped for you. There is nothing to do.",
+  "leave.failed": "This page could not be opened."
 }
