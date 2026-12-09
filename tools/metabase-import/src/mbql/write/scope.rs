@@ -208,7 +208,7 @@ impl Scope<'_> {
 
 /// What Metabase puts between a JSON column and the key it unfolds from it,
 /// and again between keys of a deeper path.
-const JSON_KEY_ARROW: &str = " \u{2192} ";
+pub(super) const JSON_KEY_ARROW: &str = " \u{2192} ";
 
 /// The text at a path of keys inside a JSON column.
 fn json_text(qualifier: &str, column: &str, path: &str) -> Result<String, Refusal> {

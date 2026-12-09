@@ -1,6 +1,7 @@
 //! One stage as one `SELECT`.
 
 use super::Translated;
+use super::definition::{self, Parts};
 use super::ident::quote;
 use super::scope::{Base, ImplicitJoin, OutCol, Scope};
 use super::select::{self, Column};
@@ -41,12 +42,23 @@ pub(super) fn build(
     }
     let mut blocks = Vec::with_capacity(params.len());
     let mut variables = Vec::new();
+    let mut by_param = Vec::with_capacity(params.len());
     for param in params {
         let (text, vars) = scope.param_blocks(param)?;
         blocks.push(text);
+        by_param.push((*param, variables.len()..variables.len() + vars.len()));
         variables.extend(vars);
     }
     let orders = order_by(&mut scope, stage, &groups, &summaries)?;
+    let definition = definition::of(
+        &mut scope,
+        &Parts {
+            stage,
+            names: columns.iter().map(|c| c.out.name.clone()).collect(),
+            params: &by_param,
+            variables: &variables,
+        },
+    );
     let mut lines = vec![select_line(&columns)?, from];
     lines.extend(joins);
     lines.extend(scope.implicit.iter().map(implicit_line));
@@ -75,6 +87,7 @@ pub(super) fn build(
         breakouts: stage.breakouts.len(),
         aggregations: stage.aggregations.len(),
         variables,
+        definition,
     })
 }
 
