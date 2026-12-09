@@ -8,6 +8,8 @@ mod labels;
 mod mail;
 mod permissions;
 #[cfg(test)]
+mod project_address_tests;
+#[cfg(test)]
 mod project_connection_tests;
 #[cfg(test)]
 #[cfg(feature = "live-db")]

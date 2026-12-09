@@ -1,0 +1,11 @@
+# Read by `cargo deny check advisories` in .github/workflows/audit.yml. Only
+# the advisories check runs: a dependency with a known vulnerability in the
+# RustSec database fails the push.
+
+[advisories]
+# An "unmaintained" notice is not a vulnerability. It is weighed when the
+# dependency is next upgraded, not on every push.
+unmaintained = "none"
+ignore = [
+    { id = "RUSTSEC-2023-0071", reason = "No fix reaches us: rsa 0.9 comes only through openidconnect 4.1, which has no release on rsa 0.10. It only verifies the sign-in provider's token signatures with a public key, and the timing attack needs private-key decryption, which Mijhar never does. Remove this line when openidconnect moves to rsa 0.10." },
+]

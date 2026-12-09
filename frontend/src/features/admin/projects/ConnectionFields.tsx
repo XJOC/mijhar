@@ -56,12 +56,14 @@ interface ConnectionFieldsProps extends Binding {
   errors: FormErrors;
   /** The project already stores a password, which the server never sends back. */
   hasPassword: boolean;
+  /** The address changed since the password was saved, so the field must be filled in again. */
+  passwordNeeded: boolean;
   /** Only MySQL and MariaDB projects can connect from these fields (PROJECT_PLAN.md, 2.22). */
   kind: SourceKind;
 }
 
 /** How the project reaches its database: a choice of method, then only the fields that method needs. */
-export function ConnectionFields({ form, setForm, errors, hasPassword, kind }: ConnectionFieldsProps) {
+export function ConnectionFields({ form, setForm, errors, hasPassword, passwordNeeded, kind }: ConnectionFieldsProps) {
   const binding = { form, setForm };
   const onScreen = form.method === 'screen';
   return (
@@ -85,7 +87,7 @@ export function ConnectionFields({ form, setForm, errors, hasPassword, kind }: C
               </Field>
             </div>
             <div className="sm:col-span-2">
-              <PasswordField {...binding} error={errors.password} hasPassword={hasPassword} />
+              <PasswordField {...binding} error={errors.password} hasPassword={hasPassword} needed={passwordNeeded} />
             </div>
           </>
         ) : (
@@ -116,15 +118,21 @@ function PasswordField({
   setForm,
   error,
   hasPassword,
-}: Binding & { error: MessageKey | undefined; hasPassword: boolean }) {
+  needed,
+}: Binding & { error: MessageKey | undefined; hasPassword: boolean; needed: boolean }) {
   const input = textInput({ form, setForm }, 'password', true, {
     type: 'password',
-    placeholder: hasPassword ? t('projects.password_kept') : undefined,
+    placeholder: hasPassword && !needed ? t('projects.password_kept') : undefined,
   });
+  const hint = needed
+    ? 'projects.password_new_address'
+    : hasPassword
+      ? 'projects.password_saved_hint'
+      : 'projects.password_missing_hint';
   return (
     <Field
       label={t('projects.password')}
-      hint={t(hasPassword ? 'projects.password_saved_hint' : 'projects.password_missing_hint')}
+      hint={t(hint)}
       error={error}
     >
       {input}

@@ -49,6 +49,10 @@ test('the password field is a new-password field and never carries a value', () 
   expect(html).toContain('value="db.example.com"');
 });
 
+test('the password hint changes only once the address differs from the saved one', () => {
+  expect(render(saved, true)).not.toContain(t('projects.password_new_address'));
+});
+
 test('an environment project opens on its own method without the screen fields', () => {
   const html = render({ ...saved, method: 'env', env_url_key: 'SALES_DB_URL' }, false);
   expect(radio(html, 'env')).toContain('checked');

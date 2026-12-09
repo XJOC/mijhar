@@ -166,3 +166,5 @@
 | v2 | [`import-mbql-tail`](tracks/import-mbql-tail.md) | آخر الأسئلة المبنية بالواجهة في أداة النقل | v2، مدموج |
 | v2 | [`import-mbql-last`](tracks/import-mbql-last.md) | الربط الذي يضيف أعمدة مع حقول أو تعابير في أداة النقل، بترتيب Metabase | v2، مدموج |
 | v2 | [`share-links`](tracks/share-links.md) | الرابط العام للوحة: الخادم، وأداة النقل تعدّ لوحات Metabase العامة | v2، مدموج |
+| v2 | [`alert-server`](tracks/alert-server.md) | أساس البريد والتنبيهات في الخادم: إعداد SMTP، والفحص الدوري، والإرسال | v2، مدموج |
+| v2 | `sec-review` | مراجعة أمان مستقلة، وفحص المكتبات مع كل push، و`SECURITY.md` | v2، مدموج |

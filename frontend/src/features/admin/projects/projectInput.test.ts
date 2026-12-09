@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Project } from '../../../api/types';
-import { EMPTY_PROJECT, parseProjectForm, projectToForm } from './projectInput';
+import { EMPTY_PROJECT, parseProjectForm, passwordRequired, projectToForm } from './projectInput';
 
 const screen = {
   ...EMPTY_PROJECT,
@@ -167,5 +167,40 @@ describe('projectToForm', () => {
     const { id, ...fields } = project;
     expect(id).toBe(7);
     expect(parseProjectForm(form)).toEqual({ ok: true, body: { ...fields, connection: null } });
+  });
+});
+
+describe('a saved password is only kept for the address it was entered for', () => {
+  const stored = { host: 'db.example.com', port: '3307', user: 'reader' };
+  const form = { ...EMPTY_PROJECT, ...stored, name: 'Sales', slug: 'sales', db_name: 'sales' };
+
+  it('asks for the password again when host, port or user changes', () => {
+    expect(passwordRequired(form, stored)).toBe(false);
+    expect(passwordRequired({ ...form, host: 'other.example.com' }, stored)).toBe(true);
+    expect(passwordRequired({ ...form, port: '3308' }, stored)).toBe(true);
+    expect(passwordRequired({ ...form, user: 'writer' }, stored)).toBe(true);
+  });
+
+  it('compares what will be sent, so stray spaces around the host are not a change', () => {
+    expect(passwordRequired({ ...form, host: ' db.example.com ' }, stored)).toBe(false);
+  });
+
+  it('does not ask when no password is saved, or on the environment method', () => {
+    expect(passwordRequired({ ...form, host: 'other.example.com' }, null)).toBe(false);
+    expect(passwordRequired({ ...form, method: 'env', host: 'other.example.com' }, stored)).toBe(false);
+  });
+
+  it('refuses to send a changed address with an empty password field', () => {
+    expect(parseProjectForm({ ...form, host: 'other.example.com' }, stored)).toMatchObject({
+      ok: false,
+      errors: { password: 'projects.password_new_address' },
+    });
+  });
+
+  it('sends the changed address with a new password, and the same address without one', () => {
+    const moved = parseProjectForm({ ...form, host: 'other.example.com', password: 'new' }, stored);
+    expect(moved.ok && moved.body.connection).toEqual({ host: 'other.example.com', port: 3307, user: 'reader', password: 'new' });
+    const same = parseProjectForm({ ...form, name: 'Sales 2' }, stored);
+    expect(same.ok && same.body.connection?.password).toBeNull();
   });
 });
