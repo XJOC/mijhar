@@ -74,6 +74,9 @@ impl Draft<'_, '_> {
                 unit,
                 include_current,
             } => self.interval(operand, *amount, *unit, *include_current)?,
+            Filter::RelativeInterval { .. } => {
+                return Err(Unfit::Shape("a relative-time-interval"));
+            }
         };
         out.push(condition);
         Ok(())

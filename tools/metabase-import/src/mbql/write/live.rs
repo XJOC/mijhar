@@ -129,7 +129,38 @@ async fn periods(url: &str) {
         let got = rows_of(&case).await;
         assert_eq!(got, case.rows, "{label}");
     }
+    let relative = |n: i64, unit: &str, offset: i64, offset_unit: &str| {
+        json!({"source-table": 13, "aggregation": [count()],
+               "filters": [["relative-time-interval", {}, fld(40), n, unit, offset, offset_unit]]})
+    };
+    let by_days = [
+        (
+            "40 days ago, a window of 10 days",
+            relative(-10, "day", -30, "day"),
+            1,
+        ),
+        (
+            "today and 2 days ahead, moved back a day",
+            relative(3, "day", -1, "day"),
+            2,
+        ),
+        (
+            "2 days ahead, moved forward a day",
+            relative(3, "day", 1, "day"),
+            1,
+        ),
+        (
+            "moved past the only future event",
+            relative(3, "day", 3, "day"),
+            0,
+        ),
+    ];
+    for (label, stage, expected) in by_days {
+        let case = case("", stage, json!([[expected]]));
+        assert_eq!(rows_of(&case).await, case.rows, "{label}");
+    }
     calendar(&mut conn).await;
+    offsets(&mut conn).await;
 }
 
 /// The same periods counted by calendar arithmetic instead of dates.
@@ -181,15 +212,62 @@ async fn calendar(conn: &mut MySqlConnection) {
     for (label, amount, unit, test) in calendar {
         let stage = json!({"source-table": 13, "aggregation": [count()],
             "filters": [["time-interval", {}, fld(40), amount, unit]]});
-        let (expected,): (i64,) = sqlx::query_as(sqlx::AssertSqlSafe(format!(
-            "SELECT COUNT(*) FROM mbql_live.events WHERE {test}"
-        )))
-        .fetch_one(&mut *conn)
-        .await
-        .unwrap();
-        let case = case("", stage, json!([[expected]]));
-        assert_eq!(rows_of(&case).await, case.rows, "{label}");
+        counted_by_sql(conn, label, stage, test).await;
     }
+}
+
+/// The same periods reached by an offset instead of the amount.
+async fn offsets(conn: &mut MySqlConnection) {
+    let moved = [
+        (
+            "last month moved forward a month",
+            json!([
+                "relative-time-interval",
+                {},
+                fld(40),
+                -1,
+                "month",
+                1,
+                "month"
+            ]),
+            "YEAR(happened_at) * 12 + MONTH(happened_at) = YEAR(CURDATE()) * 12 + MONTH(CURDATE())",
+        ),
+        (
+            "next year moved back 2 years",
+            json!(["relative-time-interval", {}, fld(40), 1, "year", -2, "year"]),
+            "YEAR(happened_at) = YEAR(CURDATE()) - 1",
+        ),
+        (
+            "last 2 quarters moved forward a quarter",
+            json!([
+                "relative-time-interval",
+                {},
+                fld(40),
+                -2,
+                "quarter",
+                1,
+                "quarter"
+            ]),
+            "YEAR(happened_at) * 4 + QUARTER(happened_at) BETWEEN YEAR(CURDATE()) * 4 + QUARTER(CURDATE()) - 1 AND YEAR(CURDATE()) * 4 + QUARTER(CURDATE())",
+        ),
+    ];
+    for (label, filter, test) in moved {
+        let stage = json!({"source-table": 13, "aggregation": [count()], "filters": [filter]});
+        counted_by_sql(conn, label, stage, test).await;
+    }
+}
+
+/// The rows a question counts, against a count of the same rows by SQL
+/// written by hand.
+async fn counted_by_sql(conn: &mut MySqlConnection, label: &str, stage: Value, test: &str) {
+    let (expected,): (i64,) = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        "SELECT COUNT(*) FROM mbql_live.events WHERE {test}"
+    )))
+    .fetch_one(conn)
+    .await
+    .unwrap();
+    let case = case("", stage, json!([[expected]]));
+    assert_eq!(rows_of(&case).await, case.rows, "{label}");
 }
 
 /// Whole years from each order to now, counted by comparing the dates.
@@ -215,6 +293,11 @@ async fn years(url: &str) {
 #[tokio::test]
 async fn generated_sql_returns_the_numbers_worked_out_by_hand() {
     let url = std::env::var("MIJHAR_TEST_URL").unwrap();
+    // `scripts/test-db.sh` runs the same cargo arguments a third time against
+    // PostgreSQL, which this MySQL SQL is not written for.
+    if !url.starts_with("mysql://") {
+        return;
+    }
     setup(&url).await;
     let all = conditions()
         .into_iter()
