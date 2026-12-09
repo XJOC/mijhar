@@ -151,14 +151,19 @@ impl Visitor for Guard<'_> {
 
 impl Guard<'_> {
     fn check_function(&self, name: &ObjectName) -> ControlFlow<EngineError> {
-        let name = self.check_qualified(name)?;
-        let forbidden = match self.kind {
-            SourceKind::MySql => mysql::dialect::is_forbidden_function(&name.value),
-            SourceKind::Postgres => postgres::dialect::is_forbidden_function(&name.value),
-        };
-        if forbidden {
-            return ControlFlow::Break(EngineError::SqlForbiddenFunction);
+        // The last part is judged before the schema, so `pg_catalog.pg_sleep`
+        // is a forbidden function and not only a foreign schema.
+        let last = name.0.last().and_then(ObjectNamePart::as_ident);
+        if let Some(last) = last {
+            let forbidden = match self.kind {
+                SourceKind::MySql => mysql::dialect::is_forbidden_function(&last.value),
+                SourceKind::Postgres => postgres::dialect::is_forbidden_function(&last.value),
+            };
+            if forbidden {
+                return ControlFlow::Break(EngineError::SqlForbiddenFunction);
+            }
         }
+        self.check_qualified(name)?;
         ControlFlow::Continue(())
     }
 
@@ -692,6 +697,7 @@ mod tests {
                 "SELECT * FROM pg_sleep(5)",
                 "SELECT * FROM orders WHERE id = (SELECT pg_sleep(1)::text::int)",
                 "SELECT sales.pg_sleep(1)",
+                "SELECT pg_catalog.pg_sleep(1)",
             ] {
                 rejects(sql, EngineError::SqlForbiddenFunction);
             }
@@ -716,6 +722,12 @@ mod tests {
                 "cursor_to_xmlschema",
                 "ts_stat",
                 "ts_rewrite",
+                // Contrib functions with the same two shapes.
+                "crosstab",
+                "crosstab3",
+                "connectby",
+                "get_raw_page",
+                "heap_page_items",
             ];
             for name in names {
                 let upper = name.to_uppercase();
