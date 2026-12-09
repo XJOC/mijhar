@@ -151,3 +151,10 @@
 | v2 | [`drill-server`](tracks/drill-server.md) | النقر على الرسم يفتح صفوف التفصيل: الخادم | v2، مدموج |
 | v2 | [`drill-web`](tracks/drill-web.md) | النقر على الرسم يفتح صفوف التفصيل: الواجهة | v2، مدموج |
 | v2 | [`share-pdf`](tracks/share-pdf.md) | تصدير PDF للبطاقة واللوحة، وقائمة التنزيل | v2، مدموج |
+| v2 | [`share-xlsx`](tracks/share-xlsx.md) | تصدير Excel من الخادم صفاً صفاً، وخياره في الواجهة | v2، مدموج |
+| v2 | [`builder-web`](tracks/builder-web.md) | منشئ الأسئلة في محرر البطاقة | v2، مدموج |
+| v2 | [`builder-import`](tracks/builder-import.md) | البطاقات المنقولة من Metabase تُفتح في المنشئ، والأسماء منه | v2، مدموج |
+| v2 | [`builder-fixes`](tracks/builder-fixes.md) | ما بقي من المنشئ والأسماء بعد المراجعة | v2، مدموج |
+| v2 | [`db-import`](tracks/db-import.md) | أداة النقل تنشئ مشروعاً لكل قاعدة في Metabase، والمدير يُدخل كلمة المرور فقط | v2، مدموج |
+| v2 | `db-export-paste` | سكربت تصدير Metabase يسأل سؤالاً واحداً يقبل الجلسة أو مفتاح API | v2، مدموج |
+| v2 | [`import-mbql-tail`](tracks/import-mbql-tail.md) | آخر الأسئلة المبنية بالواجهة في أداة النقل | v2، مدموج |
