@@ -189,6 +189,8 @@
   "errors.sql_locking": "Locking rows while reading is not allowed. Remove the locking clause from the query",
   "errors.sql_executable_comment": "The query has a comment that starts with /*! or /*+. Remove it",
   "errors.source_kind_unsupported": "This project's database type is not supported yet",
+  "errors.secret_key_missing": "The server has no secret key set, so a database password cannot be saved or used. Contact an admin",
+  "errors.secret_key_mismatch": "The saved database password cannot be read with the server's current secret key. Enter the password again",
   "errors.source_not_configured": "The project's database connection is not set up. Contact an admin",
   "errors.source_unavailable": "Could not reach the project's database. Try again in a moment",
   "errors.query_failed": "The database rejected the query. Check the table and column names",

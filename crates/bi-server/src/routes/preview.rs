@@ -35,7 +35,7 @@ pub async fn preview(
 ) -> Result<Response, AppError> {
     require(filters::names_are_valid(&body.filters))?;
     let project = projects::get(&state.pool, id).await?;
-    let source = query::runnable_source(&project)?;
+    let source = query::runnable_source(&state, &project)?;
     let vars = filters::variables(&body.filters, &body.values)?;
     let query = Query {
         sql: &body.sql,

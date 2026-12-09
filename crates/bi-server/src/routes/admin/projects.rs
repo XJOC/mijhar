@@ -1,20 +1,31 @@
-//! `/admin/projects`. `env_url_key` is the name of the environment variable
-//! that holds the connection URL. Its value is never read here, so it can
-//! never reach a response.
+//! `/admin/projects`. A project reaches its database in one of two ways:
+//! `env_url_key`, the name of the environment variable that holds the URL
+//! (its value is never read here), or `connection`, fields entered on the
+//! admin screen whose password is encrypted before it is stored. No response
+//! carries a password; `connection` answers `has_password` instead.
 
 use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
 use bi_engine::source::SourceKind;
 use bi_store::models::Project;
-use bi_store::repos::projects::{self, ProjectInput};
-use serde::{Deserialize, Serialize};
+use bi_store::repos::projects::{self, ConnectionInput, ProjectInput};
+use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::auth::AdminUser;
 use crate::error::AppError;
 use crate::query;
 use crate::routes::input::{JsonBody, PathParams, not_blank, require};
+use crate::secret::SecretKey;
 use crate::state::AppState;
+
+#[derive(Debug, Serialize)]
+pub struct ConnectionBody {
+    host: String,
+    port: i64,
+    user: String,
+    has_password: bool,
+}
 
 #[derive(Debug, Serialize)]
 pub struct ProjectBody {
@@ -22,7 +33,8 @@ pub struct ProjectBody {
     name: String,
     slug: String,
     kind: String,
-    env_url_key: String,
+    env_url_key: Option<String>,
+    connection: Option<ConnectionBody>,
     db_name: String,
     max_connections: i64,
     max_rows: i64,
@@ -33,12 +45,24 @@ pub struct ProjectBody {
 
 impl From<Project> for ProjectBody {
     fn from(project: Project) -> Self {
+        // The schema keeps the three fields together; a half-filled row
+        // would show as no connection rather than as a wrong one.
+        let connection = match (project.db_host, project.db_port, project.db_user) {
+            (Some(host), Some(port), Some(user)) => Some(ConnectionBody {
+                host,
+                port,
+                user,
+                has_password: project.db_password_enc.is_some(),
+            }),
+            _ => None,
+        };
         Self {
             id: project.id,
             name: project.name,
             slug: project.slug,
             kind: project.kind,
             env_url_key: project.env_url_key,
+            connection,
             db_name: project.db_name,
             max_connections: project.max_connections,
             max_rows: project.max_rows,
@@ -49,6 +73,38 @@ impl From<Project> for ProjectBody {
     }
 }
 
+/// A field that must be present but may be `null`: serde would otherwise
+/// read a missing `Option` as `None`, and the contract has no optional keys.
+fn present<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
+where
+    D: Deserializer<'de>,
+    T: Deserialize<'de>,
+{
+    Option::deserialize(deserializer)
+}
+
+/// The request's `connection`. Not `Debug`-derived, so the password cannot
+/// reach a log line through a struct dump.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ConnectionFields {
+    host: String,
+    port: i64,
+    user: String,
+    #[serde(deserialize_with = "present")]
+    password: Option<String>,
+}
+
+impl std::fmt::Debug for ConnectionFields {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ConnectionFields")
+            .field("host", &self.host)
+            .field("port", &self.port)
+            .field("user", &self.user)
+            .finish_non_exhaustive()
+    }
+}
+
 /// The body of both `POST` and `PUT`: a project without its id.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -56,7 +112,10 @@ pub struct ProjectFields {
     name: String,
     slug: String,
     kind: String,
-    env_url_key: String,
+    #[serde(deserialize_with = "present")]
+    env_url_key: Option<String>,
+    #[serde(deserialize_with = "present")]
+    connection: Option<ConnectionFields>,
     db_name: String,
     max_connections: i64,
     max_rows: i64,
@@ -66,7 +125,12 @@ pub struct ProjectFields {
 }
 
 impl ProjectFields {
-    fn validate(self) -> Result<ProjectInput, AppError> {
+    /// Checks every field, then seals the password. A request that fails
+    /// either way has written nothing yet.
+    fn validate(self, key: Option<&SecretKey>) -> Result<ProjectInput, AppError> {
+        // Fields from the screen are for MySQL and MariaDB only: PostgreSQL
+        // needs a database name other than the schema (plan 2.22).
+        require(!(self.kind == "postgres" && self.connection.is_some()))?;
         // The schema accepts every planned kind (section 6 of the plan), so
         // the engine is what refuses those it cannot run yet.
         SourceKind::from_name(&self.kind)?;
@@ -80,20 +144,59 @@ impl ProjectFields {
             not_blank(&self.name)
                 && not_blank(&self.db_name)
                 && is_slug(&self.slug)
-                && is_env_key(&self.env_url_key)
                 && limits.iter().all(|limit| *limit > 0),
         )?;
+        let connection = match (self.env_url_key, self.connection) {
+            (Some(key), None) => {
+                require(is_env_key(&key))?;
+                ConnectionInput::EnvUrl(key)
+            }
+            (None, Some(fields)) => fields.checked(key)?,
+            _ => return Err(AppError::InvalidInput),
+        };
         Ok(ProjectInput {
             name: self.name,
             slug: self.slug,
             kind: self.kind,
-            env_url_key: self.env_url_key,
+            connection,
             db_name: self.db_name,
             max_connections: self.max_connections,
             max_rows: self.max_rows,
             max_bytes: self.max_bytes,
             query_timeout_ms: self.query_timeout_ms,
             is_active: self.is_active,
+        })
+    }
+}
+
+impl ConnectionFields {
+    fn checked(self, key: Option<&SecretKey>) -> Result<ConnectionInput, AppError> {
+        require(
+            (1..=255).contains(&self.host.chars().count())
+                && !self.host.chars().any(char::is_whitespace)
+                && (1..=65535).contains(&self.port)
+                && not_blank(&self.user)
+                && self.user.chars().count() <= 80
+                && self
+                    .password
+                    .as_ref()
+                    .is_none_or(|password| (1..=256).contains(&password.chars().count())),
+        )?;
+        let password = match self.password {
+            None => None,
+            Some(password) => {
+                let key = key.ok_or(AppError::SecretKeyMissing)?;
+                Some(
+                    key.seal(&password)
+                        .map_err(|_| AppError::Internal("password could not be sealed"))?,
+                )
+            }
+        };
+        Ok(ConnectionInput::Fields {
+            host: self.host,
+            port: self.port,
+            user: self.user,
+            password,
         })
     }
 }
@@ -111,7 +214,8 @@ pub async fn create(
     State(state): State<AppState>,
     JsonBody(fields): JsonBody<ProjectFields>,
 ) -> Result<(StatusCode, Json<ProjectBody>), AppError> {
-    let project = projects::create(&state.pool, &fields.validate()?).await?;
+    let input = fields.validate(state.config.secret_key.as_ref())?;
+    let project = projects::create(&state.pool, &input).await?;
     Ok((StatusCode::CREATED, Json(project.into())))
 }
 
@@ -121,7 +225,8 @@ pub async fn update(
     PathParams(id): PathParams<i64>,
     JsonBody(fields): JsonBody<ProjectFields>,
 ) -> Result<Json<ProjectBody>, AppError> {
-    let project = projects::update(&state.pool, id, &fields.validate()?).await?;
+    let input = fields.validate(state.config.secret_key.as_ref())?;
+    let project = projects::update(&state.pool, id, &input).await?;
     query::forget_project(&state, id);
     Ok(Json(project.into()))
 }
@@ -182,7 +287,7 @@ mod tests {
     fn fields(slug: &str, env_url_key: &str) -> Value {
         json!({
             "name": "Sales", "slug": slug, "kind": "mysql", "env_url_key": env_url_key,
-            "db_name": "sales", "max_connections": 3, "max_rows": 5000,
+            "connection": null, "db_name": "sales", "max_connections": 3, "max_rows": 5000,
             "max_bytes": 8_388_608, "query_timeout_ms": 10_000, "is_active": true
         })
     }

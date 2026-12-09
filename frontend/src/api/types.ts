@@ -124,7 +124,29 @@ export interface UserUpdate {
 /** Matches the `projects.kind` CHECK; the server accepts only "mysql" for now. */
 export type SourceKind = 'mysql' | 'postgres' | 'sqlite';
 
-/** The body of POST /admin/projects and PUT /admin/projects/:id: a project without its id. */
+/** A connection typed on the admin screen, as GET /admin/projects returns it. The password never comes back. */
+export interface ProjectConnection {
+  host: string;
+  port: number;
+  user: string;
+  has_password: boolean;
+}
+
+/** The same connection in a request body. `password: null` keeps the stored one. */
+export interface ProjectConnectionInput {
+  host: string;
+  port: number;
+  user: string;
+  password: string | null;
+}
+
+/**
+ * The body of POST /admin/projects and PUT /admin/projects/:id: a project without its id.
+ * The server takes exactly one of `env_url_key` and `connection` (the other `null`), and
+ * wants both keys in the body. This type is still the environment-variable way only, which
+ * is all the project form sends; the form adds `connection` (a `ProjectConnectionInput`)
+ * and makes `env_url_key` nullable.
+ */
 export interface ProjectFields {
   name: string;
   slug: string;
@@ -142,6 +164,8 @@ export interface ProjectFields {
 /** GET /admin/projects, ordered by name. */
 export interface Project extends ProjectFields {
   id: number;
+  /** `null` when the project reads its URL from `env_url_key`. */
+  connection?: ProjectConnection | null;
 }
 
 /** GET /admin/folders?project_id=, ordered by sort_order. */
