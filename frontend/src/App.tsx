@@ -24,6 +24,7 @@ import { LazyRowsPage } from './features/dashboards/lazyRows';
 import { LazyDashboardEditorPage, LazyEditWidgetPage, LazyNewFromTablePage, LazyNewWidgetPage } from './features/editor/lazyRoutes';
 import { TablesPage } from './features/explorer/TablesPage';
 import { TablePage } from './features/explorer/TablePage';
+import { LazyPublicPage } from './features/public/lazyRoutes';
 import { t } from './i18n';
 
 // Before the first render, so the page never paints in the wrong theme.
@@ -45,6 +46,8 @@ const router = createBrowserRouter(
     <Route element={<Root />}>
       <Route path="/login" element={<LazyLoginPage />} />
       <Route path="/setup" element={<LazySetupPage />} />
+      {/* A visitor with a link has no account: this page sits outside AuthGuard and reads no session. */}
+      <Route path="/p/:token" element={<LazyPublicPage />} />
       <Route element={<AuthGuard />}>
         <Route index element={<EmptyState message={t('page.home')} />} />
         <Route path="dashboards/:id" element={<DashboardPage />} />

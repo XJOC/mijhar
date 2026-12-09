@@ -44,7 +44,7 @@ export function openTabLink(href: string, tab: Tab): string {
 }
 
 /** The cards of the open tab, in board order; every card on a dashboard without tabs. */
-export function tabWidgets(widgets: readonly Widget[], tab: Pick<Tab, 'id'> | null): Widget[] {
+export function tabWidgets<W extends Pick<Widget, 'tab_id'>>(widgets: readonly W[], tab: Pick<Tab, 'id'> | null): W[] {
   return tab === null ? [...widgets] : widgets.filter((widget) => widget.tab_id === tab.id);
 }
 
@@ -53,16 +53,16 @@ export function runsQueries(widgets: readonly Widget[]): boolean {
   return widgets.some((widget) => !isTextCard(widget));
 }
 
-export type Segment = { kind: 'heading'; widget: Widget } | { kind: 'cards'; widgets: Widget[] };
+export type Segment<W extends Pick<Widget, 'chart_type'> = Widget> = { kind: 'heading'; widget: W } | { kind: 'cards'; widgets: W[] };
 
 /**
  * The board breaks at each heading: the cards before it close one board, the
  * heading sits between them on the ground, and the cards after it open the
  * next (docs/design/tabs.md, Heading card).
  */
-export function boardSegments(widgets: readonly Widget[]): Segment[] {
-  const segments: Segment[] = [];
-  let cards: Widget[] = [];
+export function boardSegments<W extends Pick<Widget, 'chart_type'>>(widgets: readonly W[]): Segment<W>[] {
+  const segments: Segment<W>[] = [];
+  let cards: W[] = [];
   for (const widget of widgets) {
     if (widget.chart_type !== 'heading') {
       cards.push(widget);
