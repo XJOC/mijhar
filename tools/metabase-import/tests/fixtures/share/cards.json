@@ -1,0 +1,12 @@
+[{"id": 1, "name": "Daily sales", "display": "table", "database_id": 2, "collection_id": null,
+  "dataset_query": {"type": "native", "database": 2,
+    "native": {"query": "SELECT 1 AS total", "template-tags": {}}},
+  "visualization_settings": {}},
+ {"id": 2, "name": "Orders by city", "display": "bar", "database_id": 2, "collection_id": null,
+  "dataset_query": {"type": "native", "database": 2,
+    "native": {"query": "SELECT 'a' AS city, 2 AS orders", "template-tags": {}}},
+  "visualization_settings": {"graph.dimensions": ["city"], "graph.metrics": ["orders"]}},
+ {"id": 3, "name": "Plain card", "display": "table", "database_id": 2, "collection_id": null,
+  "dataset_query": {"type": "native", "database": 2,
+    "native": {"query": "SELECT 3 AS n", "template-tags": {}}},
+  "visualization_settings": {}}]

@@ -1,0 +1,229 @@
+//! Public links: an address that opens one dashboard to someone with no
+//! account. The token itself is never stored; a row holds its SHA-256, and
+//! the server decides how a token becomes that hash.
+
+use sqlx::FromRow;
+use sqlx::SqlitePool;
+use sqlx::types::chrono::NaiveDateTime;
+
+use crate::error::StoreError;
+use crate::json_fields::{self, PublicFilters};
+
+/// Links one dashboard may have.
+pub const MAX_PER_DASHBOARD: i64 = 20;
+/// Links the whole instance may have.
+pub const MAX_TOTAL: i64 = 200;
+
+/// A `public_links` row. `Debug` leaves the hash out: it names the row a
+/// token opens, and a log line has no use for it.
+#[derive(Clone, PartialEq, Eq)]
+pub struct PublicLink {
+    pub id: i64,
+    pub dashboard_id: i64,
+    pub token_hash: String,
+    pub filters: PublicFilters,
+    pub created_by: i64,
+    pub created_at: NaiveDateTime,
+    pub last_opened_at: Option<NaiveDateTime>,
+}
+
+impl std::fmt::Debug for PublicLink {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("PublicLink")
+            .field("id", &self.id)
+            .field("dashboard_id", &self.dashboard_id)
+            .field("token_hash", &"<redacted>")
+            .field("filters", &self.filters)
+            .field("created_by", &self.created_by)
+            .field("created_at", &self.created_at)
+            .field("last_opened_at", &self.last_opened_at)
+            .finish()
+    }
+}
+
+#[derive(FromRow)]
+struct PublicLinkRow {
+    id: i64,
+    dashboard_id: i64,
+    token_hash: String,
+    filters_json: String,
+    created_by: i64,
+    created_at: NaiveDateTime,
+    last_opened_at: Option<NaiveDateTime>,
+}
+
+impl TryFrom<PublicLinkRow> for PublicLink {
+    type Error = StoreError;
+
+    fn try_from(row: PublicLinkRow) -> Result<Self, StoreError> {
+        Ok(Self {
+            id: row.id,
+            dashboard_id: row.dashboard_id,
+            token_hash: row.token_hash,
+            filters: json_fields::decode(&row.filters_json)?,
+            created_by: row.created_by,
+            created_at: row.created_at,
+            last_opened_at: row.last_opened_at,
+        })
+    }
+}
+
+/// A link as the admin list shows it: with the names of what it opens and of
+/// who made it, and no hash.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PublicLinkListing {
+    pub id: i64,
+    pub dashboard_id: i64,
+    pub dashboard_title: String,
+    pub folder_name: String,
+    pub project_name: String,
+    pub filters: PublicFilters,
+    pub created_by_name: String,
+    pub created_at: NaiveDateTime,
+    pub last_opened_at: Option<NaiveDateTime>,
+}
+
+#[derive(FromRow)]
+struct ListingRow {
+    id: i64,
+    dashboard_id: i64,
+    dashboard_title: String,
+    folder_name: String,
+    project_name: String,
+    filters_json: String,
+    created_by_name: String,
+    created_at: NaiveDateTime,
+    last_opened_at: Option<NaiveDateTime>,
+}
+
+impl TryFrom<ListingRow> for PublicLinkListing {
+    type Error = StoreError;
+
+    fn try_from(row: ListingRow) -> Result<Self, StoreError> {
+        Ok(Self {
+            id: row.id,
+            dashboard_id: row.dashboard_id,
+            dashboard_title: row.dashboard_title,
+            folder_name: row.folder_name,
+            project_name: row.project_name,
+            filters: json_fields::decode(&row.filters_json)?,
+            created_by_name: row.created_by_name,
+            created_at: row.created_at,
+            last_opened_at: row.last_opened_at,
+        })
+    }
+}
+
+/// The list query with `$tail` appended. A macro, not a `format!`, because
+/// `sqlx` takes only literal SQL.
+macro_rules! listing_sql {
+    ($tail:literal) => {
+        concat!(
+            "SELECT l.id, l.dashboard_id, d.title AS dashboard_title, \
+             f.name AS folder_name, p.name AS project_name, l.filters_json, \
+             u.name AS created_by_name, l.created_at, l.last_opened_at \
+             FROM public_links l \
+             JOIN dashboards d ON d.id = l.dashboard_id \
+             JOIN folders f ON f.id = d.folder_id \
+             JOIN projects p ON p.id = f.project_id \
+             JOIN users u ON u.id = l.created_by ",
+            $tail
+        )
+    };
+}
+
+/// Stores a link for `token_hash` unless the dashboard already has 20 links
+/// or the instance 200: then nothing is written and the answer is `None`.
+/// The counts and the insert are one statement, so two requests at once
+/// cannot both take the last place. A missing dashboard or user is `NotFound`.
+pub async fn create(
+    pool: &SqlitePool,
+    dashboard_id: i64,
+    token_hash: &str,
+    filters: &PublicFilters,
+    created_by: i64,
+) -> Result<Option<PublicLinkListing>, StoreError> {
+    let filters_json = json_fields::encode(filters)?;
+    let id: Option<i64> = sqlx::query_scalar(
+        "INSERT INTO public_links (dashboard_id, token_hash, filters_json, created_by) \
+         SELECT ?1, ?2, ?3, ?4 \
+         WHERE (SELECT COUNT(*) FROM public_links WHERE dashboard_id = ?1) < ?5 \
+           AND (SELECT COUNT(*) FROM public_links) < ?6 \
+         RETURNING id",
+    )
+    .bind(dashboard_id)
+    .bind(token_hash)
+    .bind(filters_json)
+    .bind(created_by)
+    .bind(MAX_PER_DASHBOARD)
+    .bind(MAX_TOTAL)
+    .fetch_optional(pool)
+    .await?;
+    match id {
+        None => Ok(None),
+        Some(id) => listing(pool, id).await.map(Some),
+    }
+}
+
+async fn listing(pool: &SqlitePool, id: i64) -> Result<PublicLinkListing, StoreError> {
+    let row: Option<ListingRow> = sqlx::query_as(listing_sql!("WHERE l.id = ?"))
+        .bind(id)
+        .fetch_optional(pool)
+        .await?;
+    row.ok_or(StoreError::NotFound)?.try_into()
+}
+
+/// Newest first; `dashboard_id` narrows the list to one dashboard. At most
+/// `MAX_TOTAL` rows exist, so the list is read whole.
+pub async fn list(
+    pool: &SqlitePool,
+    dashboard_id: Option<i64>,
+) -> Result<Vec<PublicLinkListing>, StoreError> {
+    let rows: Vec<ListingRow> = sqlx::query_as(listing_sql!(
+        "WHERE (?1 IS NULL OR l.dashboard_id = ?1) ORDER BY l.created_at DESC, l.id DESC"
+    ))
+    .bind(dashboard_id)
+    .fetch_all(pool)
+    .await?;
+    rows.into_iter().map(TryInto::try_into).collect()
+}
+
+/// Revoking deletes the row; a missing link is `NotFound`.
+pub async fn delete(pool: &SqlitePool, id: i64) -> Result<(), StoreError> {
+    let done = sqlx::query("DELETE FROM public_links WHERE id = ?")
+        .bind(id)
+        .execute(pool)
+        .await?;
+    if done.rows_affected() == 0 {
+        return Err(StoreError::NotFound);
+    }
+    Ok(())
+}
+
+/// The link a token opens, by the unique index on its hash. Every public
+/// request reads here, so a revoked link stops working at once.
+pub async fn find_by_hash(
+    pool: &SqlitePool,
+    token_hash: &str,
+) -> Result<Option<PublicLink>, StoreError> {
+    let row: Option<PublicLinkRow> =
+        sqlx::query_as("SELECT * FROM public_links WHERE token_hash = ?")
+            .bind(token_hash)
+            .fetch_optional(pool)
+            .await?;
+    row.map(TryInto::try_into).transpose()
+}
+
+/// Notes that the link was opened. Written only when none is noted or the
+/// last one is over 10 minutes old, by the condition of the statement itself,
+/// so a busy link costs one write per 10 minutes however it is opened.
+pub async fn touch_opened(pool: &SqlitePool, id: i64) -> Result<(), StoreError> {
+    sqlx::query(
+        "UPDATE public_links SET last_opened_at = datetime('now') \
+         WHERE id = ? AND (last_opened_at IS NULL OR last_opened_at <= datetime('now', '-10 minutes'))",
+    )
+    .bind(id)
+    .execute(pool)
+    .await?;
+    Ok(())
+}

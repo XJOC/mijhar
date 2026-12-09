@@ -144,3 +144,34 @@ test('a table that starts at zero height draws its rows once it grows', () => {
   stop();
   vi.unstubAllGlobals();
 });
+
+describe('columnHeader draws the header content; the stored name stays on title, aria-sort and the sort call', () => {
+  const result = { columns: ['total', 'note'], rows: [['1500.50', 'Tabuk']], truncated: false };
+  const header = (name: string) => <em data-header={name}>{name} shown</em>;
+
+  test('a plain header shows the drawn content under the stored name as its title', () => {
+    const html = renderToStaticMarkup(<DataTable result={result} columnHeader={header} />);
+    expect(html).toContain('<th scope="col" title="total"');
+    expect(html).toContain('<em data-header="total">total shown</em>');
+    expect(html).toContain('<em data-header="note">note shown</em>');
+  });
+
+  test('a sortable header keeps aria-sort on the stored name', () => {
+    const html = renderToStaticMarkup(
+      <DataTable result={result} sort={{ column: 'note', dir: 'asc' }} onSort={() => undefined} columnHeader={header} />,
+    );
+    expect(html).toMatch(/title="note" aria-sort="ascending"[^>]*>.*<em data-header="note">/);
+    expect(html).toMatch(/title="total" aria-sort="none"[^>]*>.*<em data-header="total">/);
+  });
+
+  test('the header of a table with no rows is drawn too', () => {
+    const html = renderToStaticMarkup(<DataTable result={noRows} columnHeader={header} />);
+    expect(html).toContain('<em data-header="note">note shown</em>');
+  });
+
+  test('without the prop the header is the stored name', () => {
+    const html = renderToStaticMarkup(<DataTable result={result} />);
+    expect(html).not.toContain('<em');
+    expect(html).toContain('>total</th>');
+  });
+});

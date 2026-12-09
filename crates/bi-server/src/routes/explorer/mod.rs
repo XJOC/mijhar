@@ -103,7 +103,7 @@ fn disposition(table: &str) -> String {
 
 fn run_context(user: &User, source: &ProjectSource, kind: QuerySource) -> RunContext {
     RunContext {
-        user_id: user.id,
+        user_id: Some(user.id),
         project_id: source.id,
         widget_id: None,
         source: kind,

@@ -10,6 +10,7 @@ use crate::cleanup;
 use crate::config::Config;
 use crate::query::cache::ResultCache;
 use crate::query::exports::Exports;
+use crate::query::rate::LinkRates;
 use crate::query::slot::Slots;
 
 /// Shared by every handler. Cloning is cheap: everything inside is
@@ -33,6 +34,12 @@ pub struct AppState {
     pub hasher: Hasher,
     /// Password sign-ins per email, capped at 1000 emails.
     pub attempts: Attempts,
+    /// Public link requests per minute, by link.
+    pub link_rates: LinkRates,
+    /// The one place public visitors' queries wait in before they take a
+    /// result slot, so however many links are open they use one of the
+    /// shared slots at a time.
+    pub public_turn: Slots,
 }
 
 impl AppState {
@@ -50,6 +57,8 @@ impl AppState {
             exports: Exports::new(std::env::temp_dir()),
             hasher: Hasher::new(),
             attempts: Attempts::new(),
+            link_rates: LinkRates::new(),
+            public_turn: Slots::new(1),
             config: Arc::new(config),
         }
     }

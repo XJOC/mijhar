@@ -93,7 +93,7 @@ pub async fn rows_csv(
 
 fn run_context(target: &Target, user_id: i64, source: QuerySource) -> RunContext {
     RunContext {
-        user_id,
+        user_id: Some(user_id),
         project_id: target.project_id,
         widget_id: Some(target.widget.id),
         source,

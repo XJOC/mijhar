@@ -102,7 +102,7 @@ start=$(reading)
 
 if [ -n "${MEM_DB_URL:-}" ]; then
   load="query-mix"
-  echo "load: query-path mix of 166 requests (100 widget runs, 15 card workbooks, 1 dashboard workbook, 40 value lists, 10 password sign-ins)"
+  echo "load: query-path mix of 216 requests (100 widget runs, 15 card workbooks, 1 dashboard workbook, 40 value lists, 10 password sign-ins, 50 public link requests)"
   "$here/mem-load.sh" prepare || fail_setup "the setup requests did not answer as expected"
   began=$(date +%s)
   "$here/mem-load.sh" burst || fail_setup "the burst did not answer as expected"

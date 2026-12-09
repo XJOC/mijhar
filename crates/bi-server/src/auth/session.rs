@@ -80,7 +80,8 @@ pub(crate) fn current_stored_id(jar: &CookieJar) -> Option<String> {
     jar.get(SESSION_COOKIE).map(|c| stored_id(c.value()))
 }
 
-/// The value `sessions.id` holds for a cookie value: its SHA-256 in hex.
+/// The value `sessions.id` holds for a cookie value: its SHA-256 in hex. A
+/// public link token is stored the same way, as `public_links.token_hash`.
 /// The cookie alone opens a session, so the database and its backups hold
 /// nothing that does. The id is 256 random bits, so a fast unsalted hash is
 /// enough; there is nothing to brute-force.
@@ -88,7 +89,9 @@ pub(crate) fn stored_id(cookie_value: &str) -> String {
     hex::encode(&Sha256::digest(cookie_value.as_bytes()))
 }
 
-fn new_session_id() -> Result<String, AppError> {
+/// 256 random bits as hex. Public link tokens are made the same way, so the
+/// server has one generator for every secret a visitor carries.
+pub(crate) fn new_session_id() -> Result<String, AppError> {
     let mut bytes = [0_u8; SESSION_ID_BYTES];
     getrandom::fill(&mut bytes).map_err(|_| AppError::Internal("system random source failed"))?;
     Ok(hex::encode(&bytes))

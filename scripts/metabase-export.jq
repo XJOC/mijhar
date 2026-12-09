@@ -147,11 +147,13 @@ def parameter:
 
 # fingerprint holds column statistics and has_field_values hints at the
 # values, so only what names the column, its type and its table is kept.
+# display_name is what the owner wrote in Metabase's data model; the import
+# turns it into the column's label.
 def field:
-  keep(["id", "name", "base_type", "table", "table_id", "fk_target_field_id"])
+  keep(["id", "name", "display_name", "base_type", "table", "table_id", "fk_target_field_id"])
   | edit("table"; keep(["name", "schema"]));
 
-def table: keep(["id", "name", "schema", "db_id"]);
+def table: keep(["id", "name", "display_name", "schema", "db_id"]);
 
 def text_or_null: if type == "string" then . else null end;
 
@@ -213,16 +215,25 @@ def fk_target_ids:
 def table_ids:
   [ each(.dataset_query) | .. | objects | .["source-table"] | numbers ] | unique | .[];
 
+# Whether Metabase gave the dashboard a public link, and whether it allows
+# embedding. The link's UUID is never kept: it opens the dashboard's data on
+# the old server, so only the fact that one existed reaches the disk.
+def share_flags:
+  {has_public_link: ((.public_uuid | type) == "string" and (.public_uuid | length) > 0),
+   enable_embedding: (.enable_embedding == true)};
+
 # Older Metabase versions call the dashcards list ordered_cards.
 def dashboard:
   if type != "object" then error("expected a dashboard object, got \(type)") else . end
+  | . as $raw
   | keep(["id", "name", "description", "collection_id", "collection", "parameters",
           "dashcards", "ordered_cards", "tabs"])
   | edit("collection"; keep(["name"]))
   | edit("parameters"; each(parameter))
   | edit("dashcards"; each(dashcard))
   | edit("ordered_cards"; each(dashcard))
-  | edit("tabs"; each(keep(["id", "name", "position"])));
+  | edit("tabs"; each(keep(["id", "name", "position"])))
+  | . + ($raw | share_flags);
 
 if $kind == "cards" then each(card)
 # The script splits this into cards.json and viz-keys.json.

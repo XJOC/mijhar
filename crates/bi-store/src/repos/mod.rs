@@ -6,6 +6,7 @@ pub mod dashboards;
 pub mod folders;
 pub mod permissions;
 pub mod projects;
+pub mod public_links;
 pub mod query_logs;
 pub mod schema_labels;
 pub mod sessions;

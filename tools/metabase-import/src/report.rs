@@ -5,6 +5,7 @@ mod field_filters;
 mod labels;
 mod parity;
 mod projects;
+mod share;
 
 use std::fmt::{self, Display, Formatter};
 
@@ -33,6 +34,7 @@ impl Display for Report<'_> {
         field_filters::section(f, self.plan)?;
         builder::section(f, self.plan)?;
         labels::section(f, self.plan)?;
+        share::section(f, self.plan)?;
         self.new_dashboards(f)?;
         self.skipped_dashboards(f, true)?;
         self.skipped_dashboards(f, false)?;
@@ -287,6 +289,7 @@ mod tests {
             with_definition: 0,
             without_definition: Vec::new(),
             labels: crate::labels::Labels::default(),
+            share: crate::plan::Share::default(),
         }
     }
 

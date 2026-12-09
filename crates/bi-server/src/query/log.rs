@@ -9,7 +9,8 @@ use sqlx::SqlitePool;
 /// Who ran what; the outcome comes from the `Execution`.
 #[derive(Debug, Clone, Copy)]
 pub struct RunContext {
-    pub user_id: i64,
+    /// `None` for a run nobody signed in made, such as a public link's.
+    pub user_id: Option<i64>,
     pub project_id: i64,
     pub widget_id: Option<i64>,
     pub source: QuerySource,
@@ -18,7 +19,7 @@ pub struct RunContext {
 /// A failed write is logged and dropped: the user still gets the result.
 pub async fn write(pool: &SqlitePool, run: RunContext, execution: &Execution) {
     let log = NewQueryLog {
-        user_id: Some(run.user_id),
+        user_id: run.user_id,
         project_id: run.project_id,
         widget_id: run.widget_id,
         source: run.source,

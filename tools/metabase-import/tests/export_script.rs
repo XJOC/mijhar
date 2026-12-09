@@ -44,7 +44,7 @@ fn fake_metabase(dir: &Path) -> TestResult<PathBuf> {
 /// and table details the filter has to drop.
 fn raw_field(id: i64, name: &str, base_type: &str) -> String {
     json!({
-        "id": id, "name": name, "display_name": name, "base_type": base_type,
+        "id": id, "name": name, "display_name": format!("Shown {name}"), "base_type": base_type,
         "effective_type": base_type, "semantic_type": null, "has_field_values": "list",
         "fingerprint": {"global": {"distinct-count": 812, "nil%": 0.0}},
         "table_id": 10,
@@ -58,7 +58,8 @@ fn raw_field(id: i64, name: &str, base_type: &str) -> String {
 /// and database details the filter has to drop.
 fn raw_table(id: i64, name: &str) -> String {
     json!({
-        "id": id, "name": name, "schema": "PUBLIC", "db_id": 2, "display_name": name,
+        "id": id, "name": name, "schema": "PUBLIC", "db_id": 2,
+        "display_name": format!("Shown {name}"),
         "description": "Every row", "entity_type": "entity/GenericTable", "active": true,
         "db": {"id": 2, "engine": "mysql"},
         "fields": [{"id": 1, "name": "ID", "fingerprint": {"global": {"distinct-count": 9}}}]
@@ -209,10 +210,10 @@ fn each_field_a_variable_names_is_requested_once_and_saved_with_allowed_keys() {
         serde_json::from_str(&fs::read_to_string(out.join("fields.json")).unwrap()).unwrap();
     let table = json!({"name": "ORDERS", "schema": "PUBLIC"});
     let expected = json!([
-        {"id": 31, "name": "CREATED_AT", "base_type": "type/DateTime", "table": table,
-         "table_id": 10},
-        {"id": 42, "name": "TOTAL", "base_type": "type/Decimal", "table": table,
-         "table_id": 10}
+        {"id": 31, "name": "CREATED_AT", "display_name": "Shown CREATED_AT",
+         "base_type": "type/DateTime", "table": table, "table_id": 10},
+        {"id": 42, "name": "TOTAL", "display_name": "Shown TOTAL",
+         "base_type": "type/Decimal", "table": table, "table_id": 10}
     ]);
     assert_eq!(fields, expected);
 
@@ -393,15 +394,18 @@ fn builder_questions_and_chart_settings_are_kept_and_what_they_name_is_saved_onc
     let mut fields: Vec<Value> = PARITY_FIELDS
         .iter()
         .map(|&(id, name)| {
-            json!({"id": id, "name": name, "base_type": "type/Integer",
-                                  "table": table, "table_id": 10})
+            json!({"id": id, "name": name, "display_name": format!("Shown {name}"),
+                   "base_type": "type/Integer", "table": table, "table_id": 10})
         })
         .collect();
     fields[0]["fk_target_field_id"] = json!(41);
     assert_eq!(read_saved(&out, "fields.json").unwrap(), json!(fields));
     let tables: Vec<Value> = PARITY_TABLES
         .iter()
-        .map(|&(id, name)| json!({"id": id, "name": name, "schema": "PUBLIC", "db_id": 2}))
+        .map(|&(id, name)| {
+            json!({"id": id, "name": name, "schema": "PUBLIC", "db_id": 2,
+                   "display_name": format!("Shown {name}")})
+        })
         .collect();
     assert_eq!(read_saved(&out, "tables.json").unwrap(), json!(tables));
 }
@@ -427,6 +431,9 @@ fn curl_shim(dir: &Path) -> TestResult<String> {
     fs::set_permissions(bin.join("curl"), fs::Permissions::from_mode(0o755))?;
     Ok(format!("{}:{}", bin.display(), path.to_string_lossy()))
 }
+
+/// The `public_uuid` of `parity/dashboard.json`.
+const PUBLIC_UUID: &str = "9f1c6d52-7a4e-4b8e-a3c1-5d2f0b7e6a11";
 
 /// `parity/dashboard.kept.json` holds what the filter keeps of
 /// `parity/dashboard.json`.
@@ -473,6 +480,14 @@ fn tabs_dashboard_cards_and_filter_sources_are_kept_and_their_fields_saved() {
     assert_eq!(saved_data_keys(&out).unwrap(), Vec::<&str>::new());
     let kept = parity_fixture("dashboard.kept.json").unwrap();
     assert_eq!(read_saved(&out, "dashboards/1.json").unwrap(), kept);
+    // The link's UUID opens the dashboard on the old server: it is not on
+    // the disk in any file, only the flag that there was one.
+    for (path, text) in saved_files(&out).unwrap() {
+        assert!(
+            !text.contains(PUBLIC_UUID),
+            "the UUID was saved in {path:?}"
+        );
+    }
     let fields = read_saved(&out, "fields.json").unwrap();
     let ids: Vec<&Value> = fields
         .as_array()
@@ -716,4 +731,51 @@ fn a_database_list_of_the_wrong_shape_fails_the_export() {
     assert!(!output.status.success());
     let out = dir.path().join("target/metabase-export");
     assert!(!out.join("databases.json").exists());
+}
+
+/// What the filter writes for a raw dashboard, as the script's `jq` call does.
+fn filtered_dashboard(raw: &Value) -> TestResult<Value> {
+    let filter = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../scripts/metabase-export.jq");
+    let mut jq = Command::new("jq")
+        .args(["--arg", "kind", "dashboard", "--from-file"])
+        .arg(filter)
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .spawn()?;
+    std::io::Write::write_all(
+        &mut jq.stdin.take().ok_or("no stdin")?,
+        raw.to_string().as_bytes(),
+    )?;
+    let output = jq.wait_with_output()?;
+    assert!(output.status.success());
+    Ok(serde_json::from_slice(&output.stdout)?)
+}
+
+#[test]
+fn a_public_link_is_kept_as_a_flag_and_never_as_its_uuid() {
+    let with = |extra: Value| {
+        let mut raw = json!({"id": 4, "name": "Ops"});
+        raw.as_object_mut()
+            .unwrap()
+            .extend(extra.as_object().unwrap().clone());
+        filtered_dashboard(&raw).unwrap()
+    };
+    let linked = with(json!({"public_uuid": PUBLIC_UUID, "enable_embedding": true}));
+    assert_eq!(linked["has_public_link"], json!(true));
+    assert_eq!(linked["enable_embedding"], json!(true));
+    assert!(!linked.to_string().contains(PUBLIC_UUID));
+    // Nothing, null and an empty string are all "no link"; a dashboard
+    // always gets both flags, so a reader never has to guess a missing one.
+    for none in [
+        json!({}),
+        json!({"public_uuid": null}),
+        json!({"public_uuid": ""}),
+    ] {
+        let kept = with(none);
+        assert_eq!(kept["has_public_link"], json!(false));
+        assert_eq!(kept["enable_embedding"], json!(false));
+    }
+    let off = with(json!({"enable_embedding": false, "embedding_params": {"x": "locked"}}));
+    assert_eq!(off["enable_embedding"], json!(false));
+    assert!(off.get("embedding_params").is_none());
 }

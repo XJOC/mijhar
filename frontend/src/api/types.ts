@@ -419,6 +419,65 @@ export interface ExportReport {
   truncated: { id: number; title: string; rows: number }[];
 }
 
+/**
+ * GET /admin/public-links, newest first. The token is never in it: the
+ * server keeps only its hash, and shows the token once, in the reply that
+ * creates the link.
+ */
+export interface PublicLink {
+  id: number;
+  dashboard_id: number;
+  dashboard_title: string;
+  folder_name: string;
+  project_name: string;
+  /** The values the link runs every card with, by filter name. */
+  filters: FilterValues;
+  created_by_name: string;
+  /** UTC, `YYYY-MM-DD HH:MM:SS`. */
+  created_at: string;
+  /** Noted at most once every 10 minutes, so it can lag; null until the first visit. */
+  last_opened_at: string | null;
+}
+
+/** The reply of POST /admin/dashboards/:id/public-links: the link, and its 64-digit hex token, this once. */
+export interface CreatedPublicLink extends PublicLink {
+  token: string;
+}
+
+/** The body of POST /admin/dashboards/:id/public-links, with the rules of `RunRequest.filters`. */
+export interface NewPublicLink {
+  filters: FilterValues;
+}
+
+/** A filter a link fixed, by its title and values; its name stays with the admin. */
+export interface PublicFilter {
+  label: string;
+  values: string[];
+}
+
+/** One card in GET /public/:token: no SQL, no project and no rows source. */
+export interface PublicWidget {
+  id: number;
+  tab_id: number | null;
+  title: string;
+  chart_type: ChartType | TextCardType;
+  body: string | null;
+  visual_config: VisualConfig;
+  position: number;
+  width: number;
+  height: number;
+}
+
+/** GET /public/:token, a type of its own and not `DashboardView` with fields removed. */
+export interface PublicDashboard {
+  title: string;
+  description: string;
+  layout: Layout;
+  filters: PublicFilter[];
+  tabs: Tab[];
+  widgets: PublicWidget[];
+}
+
 /** POST /admin/projects/:id/test. A failure is an error code instead, like any other. */
 export interface ConnectionTestResult {
   ok: boolean;

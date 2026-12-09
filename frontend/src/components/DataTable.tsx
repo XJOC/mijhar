@@ -37,6 +37,11 @@ interface DataTableProps {
   keyColumns?: ReadonlySet<string>;
   /** Columns whose numbers are riyal amounts (`visual_config.money`). */
   money?: readonly string[];
+  /**
+   * Draws a column's header in place of its stored name, such as a written name with the
+   * original beside it. The stored name stays the header's `title`, its `aria-sort` and what `onSort` gets.
+   */
+  columnHeader?: (name: string) => ReactNode;
   /** Shown under the header when there are no rows. */
   emptyMessage?: MessageKey;
   /**
@@ -82,7 +87,7 @@ export function columnAlign(numeric: boolean) {
   return numeric ? { text: 'text-end', flex: 'justify-end' } : { text: 'text-start', flex: 'justify-start' };
 }
 
-function SortButton({ name, numeric, sort, onSort }: { name: string; numeric: boolean } & SortProps) {
+function SortButton({ name, header, numeric, sort, onSort }: { name: string; header: ReactNode; numeric: boolean } & SortProps) {
   const order = ariaSort(sort, name);
   return (
     <button
@@ -90,7 +95,7 @@ function SortButton({ name, numeric, sort, onSort }: { name: string; numeric: bo
       onClick={() => onSort(name)}
       className={`flex w-full items-center gap-1 font-medium text-ink-2 hover:text-ink ${columnAlign(numeric).flex}`}
     >
-      <span className="truncate">{name}</span>
+      <span className="truncate">{header}</span>
       {order !== 'none' && (
         <Icon name="chevronDown" size={12} className={order === 'ascending' ? 'rotate-180' : ''} />
       )}
@@ -184,23 +189,27 @@ interface TableHeadProps {
   wide?: boolean[];
   rowRef: Ref<HTMLTableRowElement>;
   sorting: SortProps | null;
+  columnHeader?: DataTableProps['columnHeader'];
 }
 
-function TableHead({ columns, numeric = [], wide = [], rowRef, sorting }: TableHeadProps) {
+function TableHead({ columns, numeric = [], wide = [], rowRef, sorting, columnHeader }: TableHeadProps) {
   return (
     <thead className="sticky top-0 z-1 bg-panel">
       <tr ref={rowRef}>
-        {columns.map((name, index) => (
-          <th
-            key={index}
-            scope="col"
-            title={name}
-            aria-sort={sorting === null ? undefined : ariaSort(sorting.sort, name)}
-            className={`h-9 ${wide[index] === true ? 'w-48' : 'w-40'} truncate border-b border-seam px-3.5 text-label font-medium text-muted ${columnAlign(numeric[index] === true).text}`}
-          >
-            {sorting === null ? name : <SortButton name={name} numeric={numeric[index] === true} {...sorting} />}
-          </th>
-        ))}
+        {columns.map((name, index) => {
+          const header = columnHeader === undefined ? name : columnHeader(name);
+          return (
+            <th
+              key={index}
+              scope="col"
+              title={name}
+              aria-sort={sorting === null ? undefined : ariaSort(sorting.sort, name)}
+              className={`h-9 ${wide[index] === true ? 'w-48' : 'w-40'} truncate border-b border-seam px-3.5 text-label font-medium text-muted ${columnAlign(numeric[index] === true).text}`}
+            >
+              {sorting === null ? header : <SortButton name={name} header={header} numeric={numeric[index] === true} {...sorting} />}
+            </th>
+          );
+        })}
       </tr>
     </thead>
   );
@@ -212,10 +221,11 @@ interface EmptyTableProps {
   sorting: SortProps | null;
   message: MessageKey;
   frame: string;
+  columnHeader: DataTableProps['columnHeader'];
 }
 
 /** The header stays when there are columns, so a search with no match keeps its sort in view and undoable. */
-function EmptyTable({ columns, width, sorting, message, frame }: EmptyTableProps) {
+function EmptyTable({ columns, width, sorting, message, frame, columnHeader }: EmptyTableProps) {
   if (columns.length === 0) {
     return <EmptyState message={t(message)} />;
   }
@@ -223,7 +233,7 @@ function EmptyTable({ columns, width, sorting, message, frame }: EmptyTableProps
     <div className="flex flex-col gap-2">
       <div className={`overflow-auto ${frame}`}>
         <table className="min-w-full table-fixed border-separate border-spacing-0 text-control" style={{ width }}>
-          <TableHead columns={columns} rowRef={null} sorting={sorting} />
+          <TableHead columns={columns} rowRef={null} sorting={sorting} columnHeader={columnHeader} />
         </table>
       </div>
       <EmptyState message={t(message)} />
@@ -294,6 +304,7 @@ export function DataTable({
   renderCell,
   keyColumns,
   money,
+  columnHeader,
   emptyMessage = 'result.empty',
   variant = 'framed',
   footer = true,
@@ -319,7 +330,7 @@ export function DataTable({
   }, [result]);
 
   if (result.rows.length === 0) {
-    return <EmptyTable columns={result.columns} width={width} sorting={sorting} message={emptyMessage} frame={FRAME[variant]} />;
+    return <EmptyTable columns={result.columns} width={width} sorting={sorting} message={emptyMessage} frame={FRAME[variant]} columnHeader={columnHeader} />;
   }
 
   const visible = rowWindow(viewport, result.rows.length, OVERSCAN_ROWS);
@@ -332,7 +343,7 @@ export function DataTable({
         className={`overflow-auto ${VIEW[variant]} ${FRAME[variant]}`}
       >
         <table className="min-w-full table-fixed border-separate border-spacing-0 text-control" style={{ width }}>
-          <TableHead columns={result.columns} numeric={numeric} wide={wide} rowRef={headRef} sorting={sorting} />
+          <TableHead columns={result.columns} numeric={numeric} wide={wide} rowRef={headRef} sorting={sorting} columnHeader={columnHeader} />
           <tbody>
             {visible.before > 0 && <tr aria-hidden="true" style={{ height: visible.before }} />}
             <TableRows result={result} numeric={numeric} kinds={kinds} first={visible.first} last={visible.last} rowRef={rowRef} renderCell={renderCell} />

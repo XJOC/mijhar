@@ -7,6 +7,7 @@ mod filter_values;
 mod health;
 pub(crate) mod input;
 mod preview;
+pub(crate) mod public;
 mod widgets;
 mod workspace;
 
@@ -49,6 +50,9 @@ pub fn router(state: AppState) -> Router {
         // The nested API router has no fallback of its own, so an unknown
         // `/api/v1/*` path lands here too; `assets::serve` answers it as API.
         .fallback(assets::serve)
+        // Outermost, so every answer on a public path carries the headers,
+        // the page and a refusal by the `Origin` check included.
+        .layer(middleware::from_fn(public::public_headers))
         .with_state(state)
 }
 
@@ -57,6 +61,7 @@ fn api_v1(state: &AppState) -> Router<AppState> {
         .route("/health", get(health::health))
         .nest("/auth", auth::router())
         .nest("/admin", admin::router())
+        .nest("/public", public::router())
         .route("/workspace/tree", get(workspace::tree))
         .route("/dashboards/{id}", get(dashboards::get))
         .route(
