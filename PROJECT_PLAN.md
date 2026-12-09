@@ -1,4 +1,4 @@
-# خطة مِجهَر (Mijhar)، أداة التحليل واستعراض الجداول: الإصدار 2.27
+# خطة مِجهَر (Mijhar)، أداة التحليل واستعراض الجداول: الإصدار 2.30
 
 > **الغرض:** هذه الوثيقة مصدر الحقيقة الوحيد (SSOT) للمشروع، ومكتوبة لتوجيه وكلاء AI. احفظها باسم `PROJECT_PLAN.md` في جذر المشروع.
 > **الإصدار 2.5 (2026-12-06):** الاسم مِجهَر والملف التنفيذي `mijhar`، وSQLPage مصدر مفتوح معتمد للاقتباس.
@@ -47,9 +47,31 @@
 
 > **الإصدار 2.27 (2026-12-09):** مراجعة أمان مستقلة (`docs/reports/security-review.md`)، وفحص المكتبات في CI مع كل push، وسياسة الأمان `SECURITY.md`، وعقود إصلاحاتها الخمسة: كلمة قاعدة المشروع، ودوال PostgreSQL، ووضع النصوص في الجلسة، وسجل `sqlx`، وحماية CSV.
 
+
+> **الإصدار 2.30 (2026-12-10):** عقد بحث ⌘K وزر "جديد"، وهوية المؤسسة (الاسم والشعار واللون وألوان الرسوم)، وسجل الاستعلامات.
 ---
 
 ## 0. ما تغيّر
+
+### في الإصدار 2.30: البحث وزر "جديد" والهوية وسجل الاستعلامات
+التصاميم في `docs/design/find.md` و`identity.md` و`querylog.md`، وتسكن في القائمة الجانبية الواحدة (الخطة 2.26). المالك وافق على البدء ("ابدأ"، عبر المدير 2026-12-10)، والأسئلة المفتوحة في التصاميم الثلاثة محسومة هنا.
+
+| البند | قبل | الإصدار 2.30 |
+| --- | --- | --- |
+| البحث | لا شيء | حقل في الشريط العلوي و⌘K: لوحات وبطاقات وجداول ومجلدات بالاسم، من فهرس واحد يُطلب عند أول فتح، والتصفية في المتصفح |
+| "جديد" | المجلد يُنشأ من صفحة المشروع، واللوحة من صفحة المجلد | زر للمسؤول في الشريط: لوحة جديدة، وبطاقة في هذه اللوحة، ومجلد جديد، بالمسارات الموجودة |
+| الهوية | اسم مِجهَر ولونه ثابتان | اسم وشعاران ولون علامة ولون ثانٍ ووضع ألوان الرسوم، من "الإعدادات › الهوية"، وتصل الصفحة الأولى بلونها بلا وميض |
+| سجل الاستعلامات | الجدول يُكتب ولا يُقرأ في الواجهة | "الإعدادات › سجل الاستعلامات": البطاقات التي تحتاج انتباهاً أولاً، وشريط آخر 40 تشغيلاً، والتشغيلات واحداً واحداً |
+| الجداول | لا شيء | `013_identity_querylog.sql`: `brand_logos`، وثلاثة فهارس على `query_logs`. نصوص الهوية مفاتيح في `app_settings` (الخطة 2.26) |
+
+**قرارات:**
+* **"آخر ما فتحته" في البحث من `GET /me/recent`** (الخطة 2.26)، لا من المتصفح كما في `find.md`.
+* **الهوية تُحفظ مدخلاتها وحدها** (الاسم والألوان والوضع)، والرموز المشتقة تُحسب عند القراءة. الحساب نفسه في Rust وفي المتصفح، وجدول اختبار واحد يشتركان فيه (`crates/bi-server/tests/fixtures/identity_vectors.json`) فلا يختلفان.
+* **SVG:** يُعرض عبر `<img>` وحده بترويسة CSP صارمة، ويُرفض عند الرفع إن حمل نصاً نشطاً (القسم 7 البند 15). لا تحويل إلى صورة نقطية: يحتاج مكتبة.
+* **تحذير الشعار على الخلفية الداكنة** يحسبه المتصفح من الصورة، لا الخادم: الخادم يقرأ أبعاد PNG وWebP من الترويسة وحدها، بلا فك الصورة.
+* **`GET /identity` عام**، لأن صفحة الدخول تحتاجه: الاسم والألوان وروابط الشعارين فقط.
+* **لا تحذير لِلون علامة قريب من ألوان الحالة**، لأن كل حالة تحمل رمزاً وكلمة. والاسم حقل واحد حتى تُترجم الواجهة.
+* **سجل الاستعلامات:** الفترة الافتراضية 7 أيام، و"بطيئة" = نصف مهلة المشروع، والنتيجة المقطوعة تحتاج انتباهاً (تحذير)، ولا عمود لاسم الجدول (`target`). المصادر الثمانية كلها في الفلتر، وكل تشغيل له بطاقة يدخل مجموعة بطاقته.
 
 ### في الإصدار 2.27: مراجعة الأمان وفحص المكتبات
 المراجعة في `docs/reports/security-review.md`: مشكلتان مؤكدتان وثلاث محتملة، مرتبة بالخطورة، ولكل واحدة مكانها في الكود واختبارها.
@@ -1128,6 +1150,29 @@ INSERT INTO app_settings (key, value) VALUES ('board_layout', 'seamed');
 * **اختبار الترحيل:** قاعدة على 009 فيها مستخدمان ولوحات، تُرحَّل إلى 010 ثم: `board_layout` = `seamed`، وحذف مستخدم يحذف مفضلته وآخر ما فتح، وحذف لوحة يحذفها من المفضلة، و`PRAGMA foreign_key_check` فارغ.
 
 
+### `013_identity_querylog.sql`
+(الخطة 2.30) شعارا الهوية، وفهارس سجل الاستعلامات. نصوص الهوية في `app_settings` بالمفاتيح `product_name` و`primary_color` و`second_color` و`chart_mode`، وغياب المفتاح = هوية مِجهَر.
+
+```sql
+CREATE TABLE brand_logos (
+    slot TEXT PRIMARY KEY CHECK (slot IN ('light', 'dark')),
+    mime TEXT NOT NULL CHECK (mime IN ('image/svg+xml', 'image/png', 'image/webp')),
+    bytes BLOB NOT NULL CHECK (length(bytes) BETWEEN 1 AND 524288),
+    width INTEGER NOT NULL CHECK (width > 0),
+    height INTEGER NOT NULL CHECK (height > 0),
+    -- SHA-256 بالـhex، لكسر كاش المتصفح
+    hash TEXT NOT NULL CHECK (length(hash) = 64),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX idx_query_logs_widget ON query_logs(widget_id, created_at);
+CREATE INDEX idx_query_logs_user ON query_logs(user_id, created_at);
+CREATE INDEX idx_query_logs_project ON query_logs(project_id, created_at);
+```
+* **الشعار الداكن بلا الفاتح:** القاعدة في المستودع: رفع `dark` بلا `light` يُرفض، وحذف `light` يحذف `dark` في المعاملة نفسها.
+* **اختبار الترحيل:** قاعدة على آخر ترحيل قبله فيها سجلات، تُرحَّل إلى 013 ثم: الفهارس الثلاثة موجودة، و`PRAGMA foreign_key_check` فارغ، وشعار بـ524,289 بايت يُرفض.
+
+
 ## 7. نموذج الأمان
 
 1. **المحرك هو الحد الحقيقي:** لكل مشروع مستخدم قراءة خاص، ورابطه في `.env` تحت `env_url_key` أو حقوله من شاشة الإدارة (الخطة 2.22). مشروعان لا يشتركان في مستخدم ولا في pool.
@@ -1227,6 +1272,12 @@ INSERT INTO app_settings (key, value) VALUES ('board_layout', 'seamed');
     * **الإيقاف من البريد:** رابط "أوقف وصوله إليّ" وترويسة `List-Unsubscribe` إلى صفحة في مِجهَر تتطلب الدخول، فلا رمز في الرابط يُوقف بالنيابة عن أحد.
     * **التشغيل:** كل بطاقة تمر بالقالب والحارس والمنفّذ وحدود مشروعها وخانة التزامن المشتركة، بمستخدم القراءة الخاص بالمشروع. التنبيه لا يقرأ الكاش (رقم قديم يُخطئ)، والتقرير ومعاينته يقرآنه.
 
+15. **الهوية (الخطة 2.30):**
+    * **`GET /identity` وصورة الشعار عامّان** بلا جلسة: الاسم والألوان ووضع الرسوم وروابط الشعارين فقط.
+    * **نوع الملف من أول بايتاته** لا من الاسم ولا من `Content-Type`: `<svg` أو `<?xml` لـSVG، و`\x89PNG` لـPNG، و`RIFF....WEBP` لـWebP. الحد 512 KB، وارتفاع PNG وWebP 112px على الأقل، من الترويسة.
+    * **SVG يُرفض** إن احتوى (بلا اعتبار لحالة الأحرف) `<script` أو `<foreignObject` أو `javascript:` أو خاصية `on…=` أو `href` لا يبدأ بـ`#`. ويُقدَّم كل شعار بـ`Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'` و`X-Content-Type-Options: nosniff`، ويُعرض في الواجهة عبر `<img>` وحده.
+    * **حقن `index.html`:** الاسم يمر بالـescape، والألوان تُقبل `#RRGGBB` وحدها قبل أن تُكتب في `<style>`.
+
 ---
 
 ## 8. عقود الـAPI
@@ -1238,6 +1289,10 @@ INSERT INTO app_settings (key, value) VALUES ('board_layout', 'seamed');
 | **Auth** | `GET /auth/oidc/start`, `GET /auth/oidc/callback`, `POST /auth/logout`, `GET /auth/me` | عام / مستخدم | الدخول والخروج والمستخدم الحالي |
 | **Auth** | `GET /auth/methods`, `POST /auth/setup`, `POST /auth/password` | عام | طرق الدخول، والإعداد الأول، والدخول بكلمة مرور (الخطة 2.21) |
 | **Workspace** | `GET /workspace/tree` | مستخدم | المشاريع والمجلدات واللوحات المسموحة فقط، و`can_browse_tables` |
+| **Search** | `GET /search/index` | مستخدم | فهرس البحث: المسموح فقط (الخطة 2.30) |
+| **Identity** | `GET /identity`, `GET /identity/logo/:slot` | عام | الهوية وشعاراها (الخطة 2.30) |
+| **Admin** | `PUT /admin/identity`, `PUT`/`DELETE /admin/identity/logo/:slot` | `admin` | حفظ الهوية والشعارين (الخطة 2.30) |
+| **Admin** | `GET /admin/query-logs`, `GET /admin/query-logs/groups`, `GET /admin/query-logs/:id/around` | `admin` | سجل الاستعلامات (الخطة 2.30) |
 | **Me** | `GET /me/recent`, `PUT /me/favorites/:dashboard_id`, `DELETE /me/favorites/:dashboard_id` | مستخدم | آخر ما فُتح، والمفضلة (الخطة 2.26) |
 | **Settings** | `GET /settings`, `PUT /admin/settings` | مستخدم / `admin` | إعدادات المؤسسة: `board_layout` (الخطة 2.26) |
 | **Dashboards** | `GET /dashboards/:id` | المجلد | اللوحة وبطاقاتها |
@@ -1303,6 +1358,57 @@ INSERT INTO app_settings (key, value) VALUES ('board_layout', 'seamed');
 // widgets[].body: نص بطاقة text أو heading، وnull لغيرهما. يصل لكل من يفتح اللوحة.
 // widgets[].builder (الخطة 2.23): تعريف المنشئ أو null لبطاقة SQL. للمدير فقط؛ يغيب كلياً لغيره، ولا يُقرأ عموده لغيره.
 // filters[].values_query: null حين لا استعلام للقيم. sql داخله للمدير فقط؛ يغيب لغيره كما يغيب sql_query.
+```
+
+**البحث والهوية والسجل (الخطة 2.30):**
+```jsonc
+// GET /search/index: المسموح للمستخدم بقواعد الشجرة نفسها. أسماء فقط، بلا SQL ولا قيم. لا يكتب في query_logs.
+{ "projects": [ { "id": 1, "name": "…",
+    "folders": [ { "id": 1, "name": "…" } ],
+    "dashboards": [ { "id": 9, "folder_id": 1, "title": "…" } ],
+    "cards": [ { "id": 31, "dashboard_id": 9, "title": "…", "chart_type": "line" } ],   // بطاقات query وحدها
+    "tables": [ { "name": "orders", "approx_rows": 1920 } ],   // null بلا can_browse_tables
+    "tables_unavailable": false } ],                            // true حين لم تُقرأ قاعدة المشروع
+  "truncated": false }
+// الحد: 20,000 بطاقة في الرد كله، وما زاد يسقط و truncated = true. الجداول من فهرس القاعدة نفسه في /schema،
+// مشروعاً مشروعاً بخانة التزامن المشتركة ومهلة المشروع. المتصفح يطلبه عند أول فتح للبحث وبعد كل إنشاء.
+
+// GET /identity: عام.
+{ "product_name": "مِجهَر", "primary_color": null, "second_color": null, "chart_mode": "follow",
+  "tokens": null,   // أو { "dark": { "accent": "#…", "accent_text": "#…", "on_accent": "#…" }, "light": { … } }
+  "logos": { "light": { "url": "/api/v1/identity/logo/light?v=<hash>", "width": 512, "height": 128, "wide": true },
+             "dark": null } }
+// tokens null = هوية مِجهَر (رموز DESIGN.md المضبوطة باليد). wide = العرض على الارتفاع أكبر من 1.5.
+// PUT /admin/identity يرد 200 بالشكل نفسه:
+{ "product_name": "…", "primary_color": "#2747A8", "second_color": null, "chart_mode": "follow" }
+// product_name من 1 إلى 40 حرفاً بعد القص. الألوان "#RRGGBB" أو null. chart_mode: "follow" | "fixed".
+// الاستعادة: PUT بقيم مِجهَر (الاسم "مِجهَر" والألوان null و"follow") ثم DELETE /admin/identity/logo/light.
+// PUT /admin/identity/logo/:slot: الجسم الملف نفسه، slot من "light" و"dark". يرد 200 بـ logos. DELETE يرد 204.
+// GET /identity/logo/:slot: Cache-Control: public, max-age=31536000, immutable، وغير موجود 404 not_found.
+// الرموز (كلها 422، ولكل منها errors.<code>): identity_name_empty وidentity_name_too_long وidentity_color_invalid
+//   وidentity_color_grey وidentity_second_color_grey وidentity_second_color_close وidentity_logo_type
+//   وidentity_logo_too_large وidentity_logo_too_small وidentity_logo_unsafe وidentity_logo_dark_without_light.
+// index.html: الخادم يكتب فيه عند تقديمه <title> باسم المنتج، ورابط الأيقونة، و<style> بمتغيرات الرموز للوضعين.
+
+// GET /admin/query-logs: صفحة تشغيلات. المعاملات: period ("24h"|"7d"|"30d"|"90d"، الافتراضي "7d")، status وsource
+//   (قوائم بفواصل)، user (رقم، أو 0 لمستخدم محذوف)، project، group (مفتاح مجموعة)، sort ("time"|"duration")،
+//   cursor، limit (50، وحتى 200).
+{ "runs": [ { "id": 1, "created_at": "…", "status": "error", "error_code": "query_failed", "source": "dashboard",
+              "duration_ms": 120, "row_count": 0,
+              "user": { "id": 1, "name": "…", "email": "…" },          // أو null
+              "project": { "id": 1, "name": "…", "query_timeout_ms": 10000 },
+              "card": { "id": 31, "title": "…", "chart_type": "line", "dashboard_id": 9,
+                        "dashboard_title": "…", "folder_name": "…", "updated_at": "…" } } ],   // أو null
+  "total": 1916, "next_cursor": "…" }
+// GET /admin/query-logs/groups: بالفلاتر نفسها، مجموعة لكل بطاقة أو مصدر، 500 على الأكثر.
+//   المفاتيح: "w<widget_id>"، و"explorer:<project_id>" و"export:<project_id>" و"editor:<project_id>" و"deleted:<project_id>".
+//   لكل مجموعة الأرقام في docs/design/querylog.md (runs وfailed وerrors وtimeouts وtruncated وavg_ok_ms وmax_ms
+//   وusers وعدد كل مصدر وكل رمز، وأوقات آخر تشغيل وآخر نجاح وآخر فشل وآخر مهلة، وstreak وstreak_started_at)،
+//   وstate من "failing"|"timeout"|"errors"|"slow"|"cut" أو null (قواعد الانتباه في مكان واحد في الخادم)،
+//   وstrip: آخر 40 تشغيلاً [id, created_at, status, duration_ms]، وmatches_status. ومعها facets: عدد كل قيمة
+//   لكل فلتر تحت الفلاتر الأخرى.
+// GET /admin/query-logs/:id/around: التشغيل و40 تشغيلاً من مجموعته حوله.
+// الأوقات UTC. لا رمز خطأ جديد للسجل: فشل القراءة internal.
 ```
 
 **التنقل (الخطة 2.26):**
