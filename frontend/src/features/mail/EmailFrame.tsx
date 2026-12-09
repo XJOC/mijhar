@@ -19,7 +19,7 @@ interface EmailFrameProps {
  * the preview is the email. The message is always on a light page, because the reader's client decides the
  * theme and not Mijhar.
  */
-export function EmailFrame({ html, title, width, height = 640 }: EmailFrameProps) {
+export function EmailFrame({ html, title, width, height = 600 }: EmailFrameProps) {
   return (
     <iframe
       sandbox=""

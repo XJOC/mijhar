@@ -29,7 +29,9 @@ export function EmailPreview({ query, updating, holdsNow, onTest, testing, canTe
           {updating && <Icon name="refresh" size={13} className="animate-spin motion-reduce:animate-none" />}
           {updating && t('alert.preview_updating')}
         </span>
-        <FrameWidthControl value={width} onChange={setWidth} />
+        <div className="max-phone:hidden">
+          <FrameWidthControl value={width} onChange={setWidth} />
+        </div>
         <Button disabled={!canTest || testing} onClick={onTest}>
           <Icon name="send" />
           {testing ? t('alert.test_sending') : t('alert.test_send')}
@@ -41,7 +43,7 @@ export function EmailPreview({ query, updating, holdsNow, onTest, testing, canTe
             <span className="font-medium text-ink">{query.data.subject}</span>
             <span className="text-muted">{query.data.preheader}</span>
           </p>
-          <EmailFrame html={query.data.html} title={query.data.subject} width={width} />
+          <EmailFrame html={query.data.html} title={query.data.subject} width={width} height={560} />
         </>
       )}
     </section>

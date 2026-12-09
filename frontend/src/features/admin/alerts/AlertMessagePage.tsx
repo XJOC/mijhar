@@ -31,7 +31,7 @@ export function AlertMessagePage() {
     const failed = alert.isError ? alert : message;
     body = <ErrorState error={failed.error} onRetry={() => void failed.refetch()} />;
   } else if (message.isSuccess) {
-    body = <EmailFrame html={message.data.html} title={message.data.subject} width="desktop" height={720} />;
+    body = <EmailFrame html={message.data.html} title={message.data.subject} width="desktop" height={600} />;
   }
   return (
     <div className="flex min-h-full flex-col">

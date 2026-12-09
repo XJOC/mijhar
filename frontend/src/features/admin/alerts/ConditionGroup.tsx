@@ -9,7 +9,7 @@ const OP_LABEL: Record<AlertDraft['op'], MessageKey> = { gt: 'alert.op_gt', lt: 
 const PICK_LABEL: Record<AlertPick, MessageKey> = { last: 'alert.pick_last', sum: 'alert.pick_sum', max: 'alert.pick_max', min: 'alert.pick_min' };
 
 function opHint(draft: AlertDraft): string {
-  const limit = draft.limit.trim() === '' ? '…' : draft.limit.trim();
+  const limit = draft.limit.trim() === '' ? t('alert.limit') : draft.limit.trim();
   if (draft.op === 'rows') {
     return t('alert.hint_rows');
   }
