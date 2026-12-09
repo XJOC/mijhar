@@ -21,9 +21,10 @@ interface ReportProblemBlockProps {
 
 function Actions({ reportId, problem, sendOff, removing, onResend, onRemove }: ReportProblemBlockProps) {
   const link = `${buttonClass()} no-underline`;
+  const project = problem.testProjectId;
   return (
     <div className="flex flex-wrap items-center gap-2">
-      {problem.testProjectId !== null && <TestConnection projectId={problem.testProjectId} />}
+      {project !== null && <TestConnection project={() => project} />}
       {problem.openCard !== null && (
         <Link to={cardEditorPath(problem.openCard)} className={link}>
           {t('alert.open_card')}
