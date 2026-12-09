@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { Link, useLocation } from 'react-router';
 
 import type { Me } from '../../api/types';
@@ -12,6 +13,7 @@ import { Favorites } from './Favorites';
 import { leafItemClass } from './navStyles';
 import { ProjectsTree } from './ProjectsTree';
 import { SettingsGroup } from './SettingsGroup';
+import { useRevealCurrent } from './useRevealCurrent';
 import type { useWorkspaceTree } from './useWorkspaceTree';
 
 type Tree = ReturnType<typeof useWorkspaceTree>;
@@ -52,6 +54,8 @@ interface SidebarProps {
  */
 export function Sidebar({ user, tree, onHide, hidden }: SidebarProps) {
   const { pathname } = useLocation();
+  const body = useRef<HTMLDivElement>(null);
+  useRevealCurrent(body, pathname);
   return (
     <nav
       aria-label={t('nav.sidebar')}
@@ -69,7 +73,7 @@ export function Sidebar({ user, tree, onHide, hidden }: SidebarProps) {
           <Icon name="panelStart" className="ltr:-scale-x-100" />
         </button>
       </div>
-      <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-auto overscroll-contain px-2.5 pb-3 max-phone:pt-2">
+      <div ref={body} className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-auto overscroll-contain px-2.5 pb-3 max-phone:pt-2">
         <Link to="/" aria-current={pathname === '/' ? 'page' : undefined} className={leafItemClass}>
           <Icon name="home" size={16} />
           {t('nav.home')}

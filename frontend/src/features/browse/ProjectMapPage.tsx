@@ -6,6 +6,7 @@ import { Breadcrumbs } from '../../components/Breadcrumbs';
 import { Button } from '../../components/Button';
 import { ErrorState, NotFound } from '../../components/ErrorState';
 import { Icon } from '../../components/icons';
+import { SkeletonBar } from '../../components/Skeleton';
 import { plural, t } from '../../i18n';
 import { Monogram } from '../workspace/Monogram';
 import { dashboardCount } from '../workspace/treeModel';
@@ -103,18 +104,13 @@ export function ProjectMap({ projectId }: { projectId: number }) {
     <EditingScope>
       {tree.isPending && (
         <>
-          <MapHead title={t('nav.dashboards')} />
+          <SkeletonBar className="h-7 w-48" />
           <div className="mt-4.5">
             <TileSkeletons count={4} />
           </div>
         </>
       )}
-      {tree.isError && (
-        <>
-          <MapHead title={t('nav.dashboards')} />
-          <ErrorState error={tree.error} onRetry={() => void tree.refetch()} />
-        </>
-      )}
+      {tree.isError && <ErrorState error={tree.error} onRetry={() => void tree.refetch()} />}
       {tree.isSuccess && (project === undefined ? <NotFound message={t('state.not_found')} /> : <Loaded project={project} />)}
     </EditingScope>
   );

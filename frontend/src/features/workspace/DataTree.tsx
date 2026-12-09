@@ -109,9 +109,9 @@ function DatabaseRow({ project, place }: { project: WorkspaceProject; place: Rou
 /** "البيانات": the databases the person may browse. */
 export function DataTree({ projects, place }: { projects: readonly WorkspaceProject[]; place: RoutePlace }) {
   return (
-    <section aria-label={t('tree.databases')}>
+    <section aria-label={t('nav.data')}>
       <div className={groupHeadClass}>
-        <h2>{t('tree.databases')}</h2>
+        <h2>{t('nav.data')}</h2>
       </div>
       <ul>
         {projects.map((project) => (

@@ -4,6 +4,7 @@ import { ApiError } from '../api/client';
 import { canRetry, errorMessage } from '../api/errors';
 import { t } from '../i18n';
 import { Button, buttonClass } from './Button';
+import { ShowColumnButton } from './ShowColumnButton';
 
 interface ErrorStateProps {
   error: unknown;
@@ -25,7 +26,10 @@ function HomeLink() {
 export function NotFound({ message }: { message: string }) {
   return (
     <div className="flex flex-col gap-3 py-6">
-      <p className="text-control text-ink-2 text-pretty">{message}</p>
+      <div className="flex items-center gap-2">
+        <ShowColumnButton />
+        <p className="text-control text-ink-2 text-pretty">{message}</p>
+      </div>
       <HomeLink />
     </div>
   );

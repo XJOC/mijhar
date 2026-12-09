@@ -4,6 +4,7 @@ import { Breadcrumbs, type Crumb } from '../../components/Breadcrumbs';
 import { Button } from '../../components/Button';
 import { ErrorState, NotFound } from '../../components/ErrorState';
 import { Icon } from '../../components/icons';
+import { SkeletonBar } from '../../components/Skeleton';
 import { plural, t } from '../../i18n';
 import { useWorkspaceTree } from '../workspace/useWorkspaceTree';
 import { findFolder } from './browseModel';
@@ -61,18 +62,13 @@ export function FolderMapPage() {
     <EditingScope initial={initial}>
       {tree.isPending && (
         <>
-          <MapHead title={t('nav.dashboards')} />
+          <SkeletonBar className="h-7 w-48" />
           <div className="mt-4.5">
             <TileSkeletons count={4} />
           </div>
         </>
       )}
-      {tree.isError && (
-        <>
-          <MapHead title={t('nav.dashboards')} />
-          <ErrorState error={tree.error} onRetry={() => void tree.refetch()} />
-        </>
-      )}
+      {tree.isError && <ErrorState error={tree.error} onRetry={() => void tree.refetch()} />}
       {tree.isSuccess && <Loaded folderId={id} />}
     </EditingScope>
   );
