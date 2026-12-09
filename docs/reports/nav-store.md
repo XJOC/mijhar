@@ -42,7 +42,7 @@
 * جُرّب على نسخة من `target/trial.db` في مجلد الجلسة المؤقت، وخادم على 8211 ببناء `dev-login`: فتح لوحتين ثم `GET /me/recent` أعاد اللوحتين الأحدث أولاً، والمفضلة ظهرت في الشجرة، و`PUT /admin/settings` أعاد `{"board_layout":"spaced"}`. أُوقف الخادم وحُذفت النسخة.
 
 ## الفحوص
-* `just check` كاملاً بعد آخر `git merge main` ("Already up to date"): نجح (`check-rules` واختبارها الذاتي، و`cargo fmt` و`clippy -D warnings` و`cargo test --workspace`، و`typecheck` و`lint` و`vitest` (1430 اختباراً) و`build`). ظهر في أول تشغيل بعد دمج `main` فشل `typecheck` في اختبار جديد من `alert-web` (`cardIndex.test.ts`) لأن بياناته تحمل `layout` وشجرة بالشكل القديم، فأُصلحت.
+* `just check` كاملاً بعد آخر `git merge main` ("Already up to date"): نجح (`check-rules` واختبارها الذاتي، و`cargo fmt` و`clippy -D warnings` و`cargo test --workspace`، و`typecheck` و`lint` و`vitest` (1430 اختباراً) و`build`). بعد الدمجين الأخيرين من `main` فشل `typecheck` في ثلاثة ملفات اختبار جاءت من `alert-web` و`nav-shell` (`cardIndex.test.ts` و`DashboardsTree.test.tsx` و`treeModel.test.ts`) لأن بياناتها تحمل `layout` أو شجرة بالشكل القديم، فأُكملت حقولها. وتعارض في `docs/progress.md` و`currentProject.test.ts` حُلّ بإبقاء سطري الطرفين.
 * `just test-db` بـ`MYSQL_PORT=33541 MARIADB_PORT=33542 POSTGRES_PORT=33543 COMPOSE_PROJECT_NAME=mijhar-nav-store`: نجح على MySQL وMariaDB وPostgreSQL، ومنه الاختبار الحي الجديد `opening_a_table_is_noted_but_paging_and_searching_are_not` (يسجّل فتح الجدول ولا يسجّل الصفحة الثانية ولا البحث ولا جدولاً غير موجود). المنفذ 33543 لم يكن محجوزاً لي، فاخترته لأنه غير مستعمل في `docs/tracks` ولا في Docker.
 * `just mem`: لم يُشغَّل، فالمسار لا يمس مسار الاستعلام على قواعد المشاريع.
 
