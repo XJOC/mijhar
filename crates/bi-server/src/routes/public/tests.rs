@@ -48,7 +48,7 @@ async fn board(state: &AppState) -> (i64, i64, i64) {
 
 /// Makes a link through the admin route, as the page does, and returns its
 /// id and token.
-async fn make_link(state: &AppState, dashboard: i64, filters: Value) -> (i64, String) {
+pub(super) async fn make_link(state: &AppState, dashboard: i64, filters: Value) -> (i64, String) {
     let (_admin, cookie) = signed_in(&state.pool, "a@x.com", Role::Admin, 3600)
         .await
         .unwrap();
@@ -63,21 +63,21 @@ async fn make_link(state: &AppState, dashboard: i64, filters: Value) -> (i64, St
     (id, token)
 }
 
-async fn open(state: &AppState, token: &str) -> Sent {
+pub(super) async fn open(state: &AppState, token: &str) -> Sent {
     let uri = format!("/api/v1/public/{token}");
     send(state, api_request(Method::GET, &uri, None, None))
         .await
         .unwrap()
 }
 
-async fn run(state: &AppState, token: &str, widget: i64) -> Sent {
+pub(super) async fn run(state: &AppState, token: &str, widget: i64) -> Sent {
     let uri = format!("/api/v1/public/{token}/widgets/{widget}/run");
     send(state, api_request(Method::POST, &uri, None, None))
         .await
         .unwrap()
 }
 
-fn cached(owner: Owner, filters: FilterValues, state: &AppState) {
+pub(super) fn cached(owner: Owner, filters: FilterValues, state: &AppState) {
     let output = Output {
         chunks: vec![br#"{"columns":["n"],"rows":[[7]],"truncated":false}"#.to_vec()],
         rows: 1,

@@ -36,7 +36,8 @@ pub async fn preview(
     require(filters::names_are_valid(&body.filters))?;
     let project = projects::get(&state.pool, id).await?;
     let source = query::runnable_source(&state, &project)?;
-    let vars = filters::variables(&body.filters, &body.values)?;
+    let values = filters::resolve_today(&state, &body.filters, &body.values)?;
+    let vars = filters::variables(&body.filters, &values)?;
     let query = Query {
         sql: &body.sql,
         vars: &vars,
@@ -90,6 +91,42 @@ mod tests {
         .unwrap();
         assert_eq!(sent.status, StatusCode::FORBIDDEN);
         assert!(fixtures::query_logs(&state.pool).await.is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_relative_date_is_resolved_for_a_date_filter_only() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        let (_admin, cookie) = signed_in(&state.pool, "a@x.com", Role::Admin, 3600)
+            .await
+            .unwrap();
+        let project = fixtures::project(&state.pool, "alpha", true).await;
+        let uri = format!("/api/v1/projects/{}/preview-sql", project.id);
+        let with = |kind: &str, value: &str| {
+            json!({
+                "sql": "SELECT 1 [[WHERE d >= {{d}}]]",
+                "filters": [{ "name": "d", "label": "d", "kind": kind,
+                              "multiple": false, "allowed_values": [] }],
+                "values": { "d": [value] },
+            })
+        };
+        // The date reaches the engine, which has no URL for this project.
+        let sent = call(
+            &state,
+            Method::POST,
+            &uri,
+            &cookie,
+            Some(with("date", "@month_end:1")),
+        )
+        .await
+        .unwrap();
+        assert_eq!(sent.body, json!({ "code": "source_not_configured" }));
+        for bad in [with("text", "@day:0"), with("date", "@day:367")] {
+            let sent = call(&state, Method::POST, &uri, &cookie, Some(bad))
+                .await
+                .unwrap();
+            assert_eq!(sent.status, StatusCode::UNPROCESSABLE_ENTITY);
+            assert_eq!(sent.body, json!({ "code": "invalid_input" }));
+        }
     }
 
     #[tokio::test]

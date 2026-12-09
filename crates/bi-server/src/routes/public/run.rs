@@ -29,7 +29,7 @@ pub async fn run(
 ) -> Result<Response, AppError> {
     let link = open_link(&state, &token).await?;
     let target = Target::open_public(&state, link.dashboard_id, widget_id).await?;
-    let values = saved_filters(&link, &target.filters);
+    let values = target.resolve(&state, &saved_filters(&link, &target.filters))?;
     if let Some(chunks) = state.cache.get(widget_id, &values) {
         return Ok(json_response(chunks));
     }
@@ -59,7 +59,7 @@ pub(super) async fn take_turn(state: &AppState, wait: Duration) -> Result<Slot, 
 
 /// The link's values for the filters the dashboard still has. A filter
 /// deleted since is dropped, and the link is not saved again.
-fn saved_filters(link: &PublicLink, defined: &[DashboardFilter]) -> FilterValues {
+pub(super) fn saved_filters(link: &PublicLink, defined: &[DashboardFilter]) -> FilterValues {
     defined
         .iter()
         .filter_map(|filter| {

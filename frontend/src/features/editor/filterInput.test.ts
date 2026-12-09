@@ -5,7 +5,9 @@ import {
   EMPTY_FILTER,
   toDrafts,
   toFilters,
+  rangeChoices,
   toFiltersUpdate,
+  validateRange,
   validateFilterNames,
   validateValuesSource,
   withSource,
@@ -158,5 +160,51 @@ describe('withSource', () => {
     const had = draft('c', { queryProjectId: 2, querySql: 'SELECT 1', allowedText: 'a' });
     expect(withSource(had, 'query', 5)).toMatchObject({ queryProjectId: 2, querySql: 'SELECT 1', allowedText: 'a' });
     expect(withSource(had, 'fixed', 5).source).toBe('fixed');
+  });
+});
+
+describe('a period of two date filters', () => {
+  const date = (name: string, extra: Partial<FilterDraft> = {}) => draft(name, { kind: 'date', ...extra });
+
+  it('is written and read as range_to on the start filter only', () => {
+    const sent = toFilters([date('from', { rangeTo: ' to ' }), date('to'), draft('city', { rangeTo: 'to' })]);
+    expect(sent.map((filter) => filter.range_to)).toEqual(['to', undefined, undefined]);
+    expect('range_to' in (sent[1] ?? {})).toBe(false);
+    expect(toDrafts(sent).map((item) => item.rangeTo)).toEqual(['to', '', '']);
+  });
+
+  it('offers the other date filters that take one typed value', () => {
+    const drafts = [date('from'), date('to'), date('many', { multiple: true }), date('listed', { source: 'fixed' }), draft('city')];
+    expect(rangeChoices(drafts, 0)).toEqual(['to']);
+    expect(rangeChoices(drafts, 4)).toEqual([]);
+    expect(rangeChoices(drafts, 2)).toEqual([]);
+  });
+
+  it('offers nothing once a pair exists, except to its start and not to its end', () => {
+    const drafts = [date('from', { rangeTo: 'to' }), date('to'), date('other'), date('more')];
+    expect(rangeChoices(drafts, 0)).toEqual(['to', 'other', 'more']);
+    expect(rangeChoices(drafts, 1)).toEqual([]);
+    expect(rangeChoices(drafts, 2)).toEqual([]);
+  });
+
+  it('refuses what the server refuses', () => {
+    const ok = [date('from', { rangeTo: 'to' }), date('to')];
+    expect(validateRange(ok)).toEqual([undefined, undefined]);
+    for (const bad of [
+      [date('from', { rangeTo: 'gone' })],
+      [date('from', { rangeTo: 'from' })],
+      [date('from', { rangeTo: 'city' }), draft('city')],
+      [date('from', { rangeTo: 'to' }), date('to', { multiple: true })],
+      [date('from', { rangeTo: 'to' }), date('to', { source: 'fixed' })],
+      [date('from', { rangeTo: 'to' }), date('to', { rangeTo: 'from' })],
+    ]) {
+      expect(validateRange(bad).some((error) => error === 'filters.range_invalid')).toBe(true);
+    }
+    const second = [date('a', { rangeTo: 'b' }), date('b'), date('c', { rangeTo: 'd' }), date('d')];
+    expect(validateRange(second)).toEqual([undefined, undefined, 'filters.range_invalid', undefined]);
+  });
+
+  it('ignores a range left on a filter that is no longer a date', () => {
+    expect(validateRange([draft('city', { rangeTo: 'gone' })])).toEqual([undefined]);
   });
 });

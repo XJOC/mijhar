@@ -161,6 +161,7 @@ fn filter(name: &str, label: &str, kind: FilterKind) -> DashboardFilter {
         multiple: false,
         allowed_values: vec![],
         values_query: None,
+        range_to: None,
     }
 }
 
@@ -411,7 +412,10 @@ async fn apply_rewrites_field_filters_into_sql_the_engine_accepts() {
     assert_eq!(
         dashboard.filters,
         [
-            filter("created_from", "Created (من)", FilterKind::Date),
+            DashboardFilter {
+                range_to: Some("created_to".to_owned()),
+                ..filter("created_from", "Created (من)", FilterKind::Date)
+            },
             filter("created_to", "Created (إلى)", FilterKind::Date),
             status,
             filter("month", "Month", FilterKind::Date),

@@ -7,7 +7,7 @@
 
 use bi_store::json_fields::FilterKind;
 
-use crate::classify::CardVariable;
+use crate::classify::{CardVariable, RangeEnd};
 use crate::tags::Column;
 
 /// The three widgets in use; any other is skipped.
@@ -58,10 +58,20 @@ impl<'t> Conversion<'t> {
             label_suffix,
             ..CardVariable::plain(&name, kind, label.clone())
         };
+        let end = |end, variable: CardVariable| CardVariable {
+            range_end: Some(end),
+            ..variable
+        };
         match self.widget {
             Widget::Range => vec![
-                variable(self.range_end(FROM), FilterKind::Date, " (من)"),
-                variable(self.range_end(TO), FilterKind::Date, " (إلى)"),
+                end(
+                    RangeEnd::From,
+                    variable(self.range_end(FROM), FilterKind::Date, " (من)"),
+                ),
+                end(
+                    RangeEnd::To,
+                    variable(self.range_end(TO), FilterKind::Date, " (إلى)"),
+                ),
             ],
             Widget::Month => vec![variable(self.tag.to_owned(), FilterKind::Date, "")],
             Widget::Text => vec![CardVariable {

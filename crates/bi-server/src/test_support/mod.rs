@@ -258,6 +258,16 @@ pub mod fixtures {
             multiple: true,
             allowed_values: Vec::new(),
             values_query: None,
+            range_to: None,
+        }
+    }
+
+    /// A date filter that takes one value.
+    pub fn date_filter(name: &str) -> DashboardFilter {
+        DashboardFilter {
+            kind: FilterKind::Date,
+            multiple: false,
+            ..text_filter(name)
         }
     }
 

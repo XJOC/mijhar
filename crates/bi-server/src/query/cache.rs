@@ -240,6 +240,29 @@ mod tests {
     }
 
     #[test]
+    fn today_and_tomorrow_are_two_keys_for_the_same_relative_value() {
+        use crate::dates::{self, UtcOffset};
+        use crate::query::filters::resolve_relative;
+
+        let defined = [crate::test_support::fixtures::date_filter("day")];
+        let sent = FilterValues::from([("day".to_owned(), vec!["@day:0".to_owned()])]);
+        let time = |text: &str| {
+            sqlx::types::chrono::NaiveDateTime::parse_from_str(text, "%Y-%m-%d %H:%M:%S").unwrap()
+        };
+        let today = time("2026-12-09 10:00:00");
+        let key = |now| resolve_relative(&defined, &sent, now, UtcOffset::UTC).unwrap();
+
+        let cache = ResultCache::new();
+        cache.keep(OWNER, key(today), output(10, false));
+        assert!(cache.get(1, &key(today)).is_some());
+        assert!(
+            cache
+                .get(1, &key(dates::plus_seconds(today, 86_400)))
+                .is_none()
+        );
+    }
+
+    #[test]
     fn cut_and_large_results_are_sent_but_not_kept() {
         let cache = ResultCache::new();
         let body = cache.keep(OWNER, filters("a"), output(10, true));

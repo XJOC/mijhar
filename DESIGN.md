@@ -381,6 +381,17 @@ Quiet and outlined: a button is a seam-bordered label until it is the one primar
 ### Filter select
 - **Style:** a 36px panel chip with a 6px radius and a 1px seam border. The muted field name comes first and the current value second ("المدينة كل المدن"), followed by a muted chevron at the end. On phones, filters stretch to share a row.
 
+### Period filter
+Two `date` filters of a dashboard that the admin paired (`range_to`) show as one chip, first in the filter bar. Pairing changes nothing in the cards' SQL: the two filters keep their names, so a Metabase dashboard works as moved. A dashboard without a pair keeps its two date fields.
+
+- **Chip:** the Filter select chip. The muted "الفترة", the name of the period, then its dates in muted text ("الفترة آخر 30 يوماً 11 نوفمبر – 9 ديسمبر"). A custom period shows its dates alone, and no value reads "كل الوقت". The open chip takes the accent border. On phones it spans the row and hides the dates.
+- **Panel:** 520px under the chip, aligned to its inline-start edge, in the panel colour with a strong-seam border and no shadow. A 200px column of radio rows, each with its name and its dates muted below it, the checked row on the accent wash; ArrowUp and ArrowDown walk them. Beside it the custom column: "من" and "إلى" as native date inputs (LTR, mono) and the primary "تطبيق التاريخين". Both dates are required and the start may not come after the end; a broken rule shows one coral line and disables the button. The footer is one line about the link: a ready-made period moves with the days, two dates stay fixed. It shows no SQL variable or value (the Editor-Only SQL Rule).
+- **Phones:** a bottom sheet over a scrim, with a grab bar, 48px preset rows, the two dates side by side and a full-width apply button.
+- **Ready-made periods apply at once and close the panel;** the custom dates apply with the button or Enter. Every card that uses the two filters runs again; the others do not.
+- **Meanings** (the link holds the words, and the server counts them on the day of the run): اليوم `@day:0`..`@day:0`, أمس `@day:1`..`@day:1`, آخر 7 أيام `@day:6`..`@day:0`, آخر 30 يوماً `@day:29`..`@day:0`, آخر 90 يوماً `@day:89`..`@day:0`, هذا الشهر `@month:0`..`@day:0`, الشهر الماضي `@month:1`..`@month_end:1`. "آخر N أيام" is today and the N − 1 days before it. The end date is inclusive. "كل الوقت" is both values empty. Two values that match none of these are a custom period.
+- **Dates shown** are counted by the browser from its own date, in Gregorian months with Western digits, joined by a spaced en dash ("7 نوفمبر – 6 ديسمبر", "1 – 31 أكتوبر" within a month); the year appears only when a range spans two years.
+- **Editor:** a date filter that takes one typed value has "يكمل فترة مع", a list of the other such filters. The line under it says the end includes its last day. A dashboard holds one pair.
+
 ### Filter value list
 A filter whose values come from a query opens a panel of values under its chip. The list is asked for only when a viewer opens the filter, never when the dashboard opens. A filter with a fixed list keeps its checklist or select, and a filter without a list stays a typed field.
 
@@ -992,7 +1003,6 @@ An alert watches one number on one card and emails its recipients when a conditi
 
 ### Not built in v1
 The reference comp shows these, but v1 does not build them (owner, PROJECT_PLAN 2.9):
-- After v1: the segmented period control.
 - Second phase of the navigation work (`docs/reports/ux-review.md`): the ⌘K search and the global "جديد" button in the top bar.
 - Not planned: the sample-data tag, because Mijhar ships no demonstration data.
 - Removed (owner, PROJECT_PLAN 2.12): the end-side inspector, the cards' "عرض الاستعلام" action, and the "رمز الخطأ" line. The reference comps are updated to match.
