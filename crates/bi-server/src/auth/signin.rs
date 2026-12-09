@@ -70,9 +70,9 @@ pub(super) async fn sign_in(
     jar: CookieJar,
     JsonBody(input): JsonBody<Credentials>,
 ) -> Result<(CookieJar, Json<MeResponse>), AppError> {
-    if !state.attempts.begin(&input.email) {
+    if let Err(retry_after) = state.attempts.begin(&input.email) {
         tracing::info!("password sign-in refused: too many attempts");
-        return Err(AppError::TooManyAttempts);
+        return Err(AppError::TooManyAttempts { retry_after });
     }
     let user = check(&state, &input).await?;
     state.attempts.succeeded(&input.email);
@@ -270,6 +270,8 @@ mod tests {
         assert_eq!(sent.status, StatusCode::TOO_MANY_REQUESTS);
         assert_eq!(sent.body, json!({ "code": "too_many_attempts" }));
         assert!(sent.set_cookies.is_empty());
+        let wait: u64 = sent.retry_after.unwrap().parse().unwrap();
+        assert!((899..=901).contains(&wait), "{wait}");
     }
 
     #[tokio::test]

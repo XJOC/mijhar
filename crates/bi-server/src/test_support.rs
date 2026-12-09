@@ -77,6 +77,11 @@ pub async fn send(state: &AppState, request: Request<Body>) -> TestResult<Sent> 
         .get(header::LOCATION)
         .map(|value| value.to_str().map(str::to_owned))
         .transpose()?;
+    let retry_after = response
+        .headers()
+        .get(header::RETRY_AFTER)
+        .map(|value| value.to_str().map(str::to_owned))
+        .transpose()?;
     let bytes = to_bytes(response.into_body(), 64 * 1024).await?;
     let body = if bytes.is_empty() {
         serde_json::Value::Null
@@ -86,6 +91,7 @@ pub async fn send(state: &AppState, request: Request<Body>) -> TestResult<Sent> 
     Ok(Sent {
         status,
         location,
+        retry_after,
         set_cookies,
         body,
     })
@@ -131,6 +137,7 @@ pub async fn call(
 pub struct Sent {
     pub status: StatusCode,
     pub location: Option<String>,
+    pub retry_after: Option<String>,
     pub set_cookies: Vec<String>,
     pub body: serde_json::Value,
 }

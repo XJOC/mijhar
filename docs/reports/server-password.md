@@ -13,8 +13,9 @@
 * `crates/bi-server/src/auth/signin.rs` (جديد): `GET /auth/methods` و`POST /auth/setup` و`POST /auth/password` مع اختباراتها (بما فيها طلبا إعداد متزامنان، والمحاولة السادسة، وتطابق رد كل أنواع الفشل).
 * `crates/bi-server/src/auth/mod.rs`: تسجيل المسارات، و`MeResponse` من `User` (مكان واحد لشكل `/auth/me`).
 * `crates/bi-server/src/auth/session.rs`: `current_stored_id` لجلسة الطالب.
+* `crates/bi-server/src/test_support.rs`: حقل `retry_after` في `Sent`.
 * `crates/bi-server/src/state.rs`: `hasher` و`attempts` في `AppState`.
-* `crates/bi-server/src/error.rs`: `InvalidCredentials` (401) و`TooManyAttempts` (429) و`PasswordTooShort` (422) و`ServerBusy` (503)، مع اختباراتها. لا رمز قائم لامتلاء الخادم، فاستُعمل `server_busy`.
+* `crates/bi-server/src/error.rs`: ترويسة `Retry-After` على `429` (ثوانٍ باقية، تُقرَّب لأعلى، مع اختبار)؛ وكذلك `InvalidCredentials` (401) و`TooManyAttempts` (429) و`PasswordTooShort` (422) و`ServerBusy` (503)، مع اختباراتها. لا رمز قائم لامتلاء الخادم، فاستُعمل `server_busy`.
 * `crates/bi-server/src/routes/admin/mod.rs` و`users.rs`: `PUT /admin/users/:id/password` (204)، و`has_password` في User.
 * `crates/bi-server/src/cli.rs` و`main.rs`: الأمر `mijhar set-password <email>`: يقرأ سطراً من stdin قبل فتح قاعدة البيانات، بقواعد الكلمة نفسها، ويحذف كل الجلسات. مستخدم غير موجود: رسالة وexit غير صفري.
 * `frontend/src/i18n/ar.json` و`en.json`: أربعة أسطر `errors.<code>`.

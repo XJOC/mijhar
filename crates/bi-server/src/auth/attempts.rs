@@ -32,10 +32,11 @@ impl Attempts {
     }
 
     /// Counts an attempt before it is checked, so concurrent requests cannot
-    /// all slip under the limit. Returns false when the email has used up
-    /// its attempts; a refused request does not count again.
-    pub fn begin(&self, email: &str) -> bool {
-        let mut allowed = true;
+    /// all slip under the limit. Returns the seconds left in the window when
+    /// the email has used up its attempts; a refused request does not count
+    /// again.
+    pub fn begin(&self, email: &str) -> Result<(), u64> {
+        let mut retry_after = None;
         self.0
             .entry(email.trim().to_lowercase())
             .and_upsert_with(|existing| {
@@ -45,7 +46,7 @@ impl Attempts {
                     .filter(|count| now.duration_since(count.since) < WINDOW);
                 match current {
                     Some(count) if count.attempts >= MAX_ATTEMPTS => {
-                        allowed = false;
+                        retry_after = Some(WINDOW.saturating_sub(now.duration_since(count.since)));
                         count
                     }
                     Some(count) => Count {
@@ -58,7 +59,11 @@ impl Attempts {
                     },
                 }
             });
-        allowed
+        match retry_after {
+            // Rounded up, so a client that waits this long is let in.
+            Some(left) => Err(left.as_secs() + 1),
+            None => Ok(()),
+        }
     }
 
     /// A successful sign-in clears the email's count.
@@ -75,12 +80,19 @@ mod tests {
     fn the_sixth_attempt_is_refused_until_success_clears_it() {
         let attempts = Attempts::new();
         for _ in 0..5 {
-            assert!(attempts.begin("A@x.com"));
+            assert!(attempts.begin("A@x.com").is_ok());
         }
-        assert!(!attempts.begin("a@x.com"), "same email, any case");
-        assert!(attempts.begin("b@x.com"), "another email is unaffected");
+        let left = attempts.begin("a@x.com").unwrap_err();
+        assert!(
+            (1..=15 * 60 + 1).contains(&left),
+            "same email, any case: {left}"
+        );
+        assert!(
+            attempts.begin("b@x.com").is_ok(),
+            "another email is unaffected"
+        );
         attempts.succeeded("a@x.com");
-        assert!(attempts.begin("a@x.com"));
+        assert!(attempts.begin("a@x.com").is_ok());
     }
 
     #[test]

@@ -1,5 +1,5 @@
 use axum::Json;
-use axum::http::StatusCode;
+use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use bi_engine::EngineError;
 use bi_store::StoreError;
@@ -32,7 +32,10 @@ pub enum AppError {
     InvalidCredentials,
     /// Too many failed sign-ins for one email in the attempt window.
     #[error("too many sign-in attempts")]
-    TooManyAttempts,
+    TooManyAttempts {
+        /// Seconds until the window ends, sent as `Retry-After`.
+        retry_after: u64,
+    },
     #[error("password is too short")]
     PasswordTooShort,
     /// Password hashing is busy and did not free up in time.
@@ -60,7 +63,7 @@ impl AppError {
             Self::InvalidInput => (StatusCode::UNPROCESSABLE_ENTITY, "invalid_input"),
             Self::Conflict => (StatusCode::CONFLICT, "conflict"),
             Self::InvalidCredentials => (StatusCode::UNAUTHORIZED, "invalid_credentials"),
-            Self::TooManyAttempts => (StatusCode::TOO_MANY_REQUESTS, "too_many_attempts"),
+            Self::TooManyAttempts { .. } => (StatusCode::TOO_MANY_REQUESTS, "too_many_attempts"),
             Self::PasswordTooShort => (StatusCode::UNPROCESSABLE_ENTITY, "password_too_short"),
             Self::ServerBusy => (StatusCode::SERVICE_UNAVAILABLE, "server_busy"),
             Self::ProjectPermissionRequired => {
@@ -129,7 +132,13 @@ impl IntoResponse for AppError {
             let source = std::error::Error::source(&self).map(ToString::to_string);
             tracing::error!(error = %self, source, "request failed");
         }
-        (status, Json(ErrorBody { code })).into_response()
+        let mut response = (status, Json(ErrorBody { code })).into_response();
+        if let Self::TooManyAttempts { retry_after } = self {
+            response
+                .headers_mut()
+                .insert(header::RETRY_AFTER, HeaderValue::from(retry_after));
+        }
+        response
     }
 }
 
@@ -138,6 +147,12 @@ mod tests {
     use axum::body::to_bytes;
 
     use super::*;
+
+    #[tokio::test]
+    async fn too_many_attempts_says_how_long_to_wait() {
+        let response = AppError::TooManyAttempts { retry_after: 42 }.into_response();
+        assert_eq!(response.headers().get(header::RETRY_AFTER).unwrap(), "42");
+    }
 
     async fn render(err: AppError) -> (StatusCode, serde_json::Value) {
         let response = err.into_response();
@@ -184,7 +199,7 @@ mod tests {
                 "invalid_credentials",
             ),
             (
-                AppError::TooManyAttempts,
+                AppError::TooManyAttempts { retry_after: 7 },
                 StatusCode::TOO_MANY_REQUESTS,
                 "too_many_attempts",
             ),
