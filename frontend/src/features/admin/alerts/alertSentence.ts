@@ -135,7 +135,7 @@ export function savedFilterWords(labels: Readonly<Record<string, string>>, value
       return [];
     }
     const choice = parseDateValue(held);
-    const relative = choice.kind === 'days' || choice.kind === 'months';
+    const relative = choice.kind === 'days' || choice.kind === 'months' || choice.kind === 'monthEnds';
     return [{ label, value: relative ? describeChoice(choice) : held.join(t('alert.s.comma')) }];
   });
 }

@@ -3,7 +3,7 @@ import { expect, test } from 'vitest';
 import type { User, UserPermissions } from '../../api/types';
 import { eligibility, matchUsers, type Reach } from './recipients';
 
-const reach: Reach = { folderId: 5, folderName: 'المبيعات', homeProjectId: 1, projectId: 1 };
+const reach: Reach = { folderId: 5, folderName: 'المبيعات', homeProjectId: 1, projectIds: [1] };
 
 function user(partial: Partial<User> & { id: number }): User {
   return { email: `u${String(partial.id)}@x.test`, name: `User ${String(partial.id)}`, role: 'viewer', is_active: true, is_linked: true, has_password: true, ...partial };
@@ -29,7 +29,7 @@ test('a viewer needs a grant on the project and either all its folders or the fo
 
 test('a card that reads another project also needs a grant on that project', () => {
   const viewer = user({ id: 2 });
-  const other: Reach = { ...reach, projectId: 2 };
+  const other: Reach = { ...reach, projectIds: [1, 2] };
   expect(eligibility(viewer, { projects: [project(true)], folders: [] }, other).ok).toBe(false);
   expect(eligibility(viewer, { projects: [project(true), project(false, 2)], folders: [] }, other)).toEqual({ ok: true });
 });

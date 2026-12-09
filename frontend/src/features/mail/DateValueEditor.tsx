@@ -15,6 +15,7 @@ const PRESET_LABEL: Record<PresetId, MessageKey> = {
   days90: 'rel.preset.days90',
   month0: 'rel.preset.month0',
   month1: 'rel.preset.month1',
+  monthEnd1: 'rel.preset.month_end1',
   days: 'rel.preset.days',
   fixed: 'rel.preset.fixed',
 };
@@ -94,7 +95,7 @@ export function DateValueEditor({ label, value, today, onChange }: DateValueEdit
       </label>
       {choice.kind === 'days' && presetOf(choice) === 'days' && <CustomDays choice={choice} onChange={set} />}
       {choice.kind === 'fixed' && <FixedDate choice={choice} today={today} onChange={set} />}
-      {(choice.kind === 'days' || choice.kind === 'months') && (
+      {(choice.kind === 'days' || choice.kind === 'months' || choice.kind === 'monthEnds') && (
         <p className="text-label-small text-muted">
           {describeChoice(choice)}. {t('rel.relative_hint')}
         </p>

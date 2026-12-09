@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 
-import { hasOwnHeader, settingsItemOf } from './settingsPages';
+import { hasOwnHeader, SETTINGS_MENU, settingsItemOf } from './settingsPages';
 
 test('a settings page is found by its address, a database page under databases', () => {
   expect(settingsItemOf('/settings/people')?.label).toBe('admin.users');
@@ -30,4 +30,14 @@ test('the alert editor and the email preview carry their own header', () => {
   expect(hasOwnHeader('/settings/alerts')).toBe(false);
   expect(hasOwnHeader('/settings/alerts/4')).toBe(false);
   expect(hasOwnHeader('/settings/people')).toBe(false);
+});
+
+test('scheduled reports sit before alerts, and their editor and messages carry their own header', () => {
+  const sharing = SETTINGS_MENU.find((group) => group.label === 'settings.group_sharing')?.items.map((item) => item.label);
+  expect(sharing).toEqual(['admin.public_links', 'admin.reports', 'admin.alerts']);
+  expect(settingsItemOf('/settings/reports/4')?.label).toBe('admin.reports');
+  for (const path of ['/settings/reports/new', '/settings/reports/4/edit', '/settings/reports/4/message', '/settings/reports/4/runs/9']) {
+    expect(hasOwnHeader(path)).toBe(true);
+  }
+  expect(hasOwnHeader('/settings/reports/4')).toBe(false);
 });

@@ -74,9 +74,9 @@ export async function cardProject(client: QueryClient, alert: Pick<AlertDetail, 
   return card.project_id;
 }
 
-function TestConnection({ alert }: { alert: AlertDetail }) {
-  const client = useQueryClient();
-  const test = useMutation({ mutationFn: async () => apiSend<ConnectionTestResult>('POST', `/admin/projects/${String(await cardProject(client, alert))}/test`) });
+/** Tries the connection of the project a failed query reads from; the project is looked up when the button is pressed. */
+export function TestConnection({ project }: { project: () => number | Promise<number> }) {
+  const test = useMutation({ mutationFn: async () => apiSend<ConnectionTestResult>('POST', `/admin/projects/${String(await project())}/test`) });
   return (
     <>
       <Button disabled={test.isPending} onClick={() => test.mutate()}>
@@ -86,6 +86,11 @@ function TestConnection({ alert }: { alert: AlertDetail }) {
       <RequestError error={test.error} />
     </>
   );
+}
+
+function CardConnection({ alert }: { alert: AlertDetail }) {
+  const client = useQueryClient();
+  return <TestConnection project={() => cardProject(client, alert)} />;
 }
 
 /** The failed check or the message that did not fully arrive: what happened, why, what to do, and the way to do it. */
@@ -121,7 +126,7 @@ export function ProblemBlock({ alert, mailOn, checking, onCheck, onRemove, remov
             {t('alert.change_watched')}
           </Link>
         )}
-        {block.tone === 'failed' && alert.last_error_code !== 'alert_column_missing' && <TestConnection alert={alert} />}
+        {block.tone === 'failed' && alert.last_error_code !== 'alert_column_missing' && <CardConnection alert={alert} />}
         {block.tone === 'failed' && alert.last_error_code !== 'alert_column_missing' && (
           <Button disabled={!mailOn || checking} onClick={onCheck}>
             {t('alert.check_now')}

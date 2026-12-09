@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 
-import { bellState, newAlertParams, newAlertPath } from './alertLinks';
+import { bellState, newAlertParams, newAlertPath, newReportPath } from './alertLinks';
 
 test('a new alert on a card opens the editor with the card, its dashboard and the filters in view', () => {
   const path = newAlertPath({ id: 41, dashboard_id: 11 }, { city: ['الرياض'], day: [] });
@@ -28,4 +28,10 @@ test('the bell shows the loudest state among the card\'s alerts, and nothing whe
   expect(bellState({ count: 2, met: 0, failed: 0 })).toBe('ok');
   expect(bellState({ count: 2, met: 1, failed: 0 })).toBe('met');
   expect(bellState({ count: 2, met: 1, failed: 1 })).toBe('failed');
+});
+
+test('a new report of a dashboard carries the dashboard and the filters in view', () => {
+  const url = new URL(newReportPath(11, { city: ['الرياض'], day: [] }), 'http://x.test');
+  expect(url.pathname).toBe('/settings/reports/new');
+  expect(newAlertParams(url.searchParams)).toEqual({ card: null, dashboard: 11, filters: { city: ['الرياض'] } });
 });

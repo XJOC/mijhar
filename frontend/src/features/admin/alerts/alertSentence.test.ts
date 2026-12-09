@@ -77,4 +77,5 @@ test('a saved alert is worded from its labels, and a relative value says it is a
     { label: 'المدينة', value: 'الرياض، جدة' },
     { label: 'الحساب', value: '@omar، @sara' },
   ]);
+  expect(savedFilterWords({ to: 'إلى' }, { to: ['@month_end:1'] })).toEqual([{ label: 'إلى', value: 'آخر يوم في الشهر الماضي' }]);
 });
