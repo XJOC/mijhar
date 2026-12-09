@@ -131,7 +131,9 @@ fn a_session_export_saves_only_the_filtered_fields() {
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(output.status.success(), "{stderr}");
     assert!(
-        stdout.contains("saved 13 cards, 0 dashboards, 2 collections, 4 fields and 1 tables, plus 0 databases"),
+        stdout.contains(
+            "saved 13 cards, 0 dashboards, 2 collections, 4 fields and 1 tables, plus 0 databases"
+        ),
         "{stdout}"
     );
     assert!(!stdout.contains(secret) && !stderr.contains(secret));
@@ -671,7 +673,11 @@ fn database_passwords_tunnel_keys_and_ssl_secrets_never_reach_the_export() {
     ];
     for (path, text) in saved_files(&out).unwrap() {
         for needle in forbidden.iter().chain(&DATABASE_SECRETS) {
-            assert!(!text.contains(needle), "{needle} reached {}", path.display());
+            assert!(
+                !text.contains(needle),
+                "{needle} reached {}",
+                path.display()
+            );
         }
     }
     for text in [&stdout, &stderr] {
