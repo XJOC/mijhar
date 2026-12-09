@@ -7,7 +7,9 @@ pub mod exports;
 pub mod filters;
 pub mod log;
 pub mod rate;
+pub mod scan;
 pub mod slot;
+pub mod unattended;
 
 use std::convert::Infallible;
 use std::time::Duration;

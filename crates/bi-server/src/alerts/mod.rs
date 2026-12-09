@@ -3,7 +3,6 @@
 
 mod draft;
 mod email;
-mod format;
 #[cfg(test)]
 #[cfg(feature = "live-db")]
 mod live_tests;
@@ -11,9 +10,8 @@ mod machine;
 mod measure;
 mod notify;
 mod run;
-mod scan;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 mod value;
 
 pub use draft::{Preview, preview_draft, send_test};

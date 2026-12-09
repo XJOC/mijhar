@@ -81,8 +81,9 @@ pub struct Handlers<C, R> {
 /// Scans the chunks of one result into `handlers`. Returns the `truncated`
 /// flag, or `None` when a handler stopped the scan or the JSON is not a
 /// result.
-pub fn scan<C, R>(chunks: &[Vec<u8>], mut handlers: Handlers<C, R>) -> Option<bool>
+pub fn scan<B, C, R>(chunks: &[B], mut handlers: Handlers<C, R>) -> Option<bool>
 where
+    B: AsRef<[u8]>,
     C: FnMut(Vec<String>) -> Result<(), ()>,
     R: FnMut(Vec<Cell>) -> Result<(), ()>,
 {
@@ -95,15 +96,15 @@ where
 }
 
 /// The chunks read as one stream, without joining them.
-struct Chunks<'a> {
-    chunks: &'a [Vec<u8>],
+struct Chunks<'a, B> {
+    chunks: &'a [B],
     at: usize,
 }
 
-impl Read for Chunks<'_> {
+impl<B: AsRef<[u8]>> Read for Chunks<'_, B> {
     fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
         while let Some(chunk) = self.chunks.first() {
-            let rest = chunk.get(self.at..).unwrap_or_default();
+            let rest = chunk.as_ref().get(self.at..).unwrap_or_default();
             if rest.is_empty() {
                 self.chunks = self.chunks.get(1..).unwrap_or_default();
                 self.at = 0;

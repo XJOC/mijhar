@@ -1,65 +1,22 @@
 //! The HTML of the alert message: tables and inline styles only, which every
 //! mail client draws, written into a buffer with a cap.
 
-use super::super::format::{clip, escape};
 use super::super::value::{Reading, Sample};
 use super::{
-    ACCENT, AlertMail, Facts, GROUND, INK, INK_2, MAX_CELL_CHARS, MAX_HTML_BYTES, MUTED, PANEL_2,
-    SEAM, WARN, rows_phrase,
+    ACCENT, AlertMail, Facts, INK_2, MAX_CELL_CHARS, MUTED, PANEL_2, SEAM, WARN, rows_phrase,
 };
-
-/// The buffer the HTML is written into. A write that would pass the cap is
-/// dropped whole, so the message ends early instead of growing.
-pub(super) struct Page {
-    html: String,
-}
-
-impl Page {
-    fn push(&mut self, piece: &str) {
-        if self.html.len() + piece.len() <= MAX_HTML_BYTES {
-            self.html.push_str(piece);
-        }
-    }
-
-    /// An element with an inline style, and `inner` already escaped.
-    fn element(&mut self, tag: &str, style: &str, inner: &str) {
-        self.push(&format!("<{tag} style=\"{style}\">{inner}</{tag}>"));
-    }
-}
+use crate::mail::format::{clip, escape};
+use crate::mail::frame::Page;
 
 pub(super) fn build(mail: &AlertMail, facts: &Facts) -> String {
-    let mut page = Page {
-        html: String::with_capacity(8 * 1024),
-    };
-    page.push(&format!(
-        "<!DOCTYPE html><html lang=\"ar\" dir=\"rtl\"><head><meta charset=\"utf-8\">\
-         <meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\
-         <title>{}</title></head>\
-         <body style=\"margin:0;padding:0;background:{GROUND};\">",
-        escape(&facts.subject)
-    ));
-    // The preview text a mail client shows beside the subject; it stays out
-    // of the page itself.
-    page.element(
-        "div",
-        "display:none;max-height:0;overflow:hidden;opacity:0;",
-        &escape(&facts.preheader),
-    );
-    page.push(&format!(
-        "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" dir=\"rtl\" \
-         style=\"background:{GROUND};\"><tr><td align=\"center\" style=\"padding:24px 12px;\">\
-         <table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" dir=\"rtl\" \
-         style=\"max-width:600px;background:#ffffff;border:1px solid {SEAM};border-radius:8px;\
-         font-family:Tahoma,Arial,sans-serif;color:{INK};\"><tr><td style=\"padding:24px;text-align:right;\">"
-    ));
+    let mut page = Page::open(&facts.subject, &facts.preheader);
     head(&mut page, mail, facts);
     match &mail.reading {
         Reading::Number(_) => number_block(&mut page, mail, facts),
         Reading::Rows(sample) => rows_block(&mut page, sample),
     }
     foot(&mut page, mail, facts);
-    page.push("</td></tr></table></td></tr></table></body></html>");
-    page.html
+    page.finish()
 }
 
 fn head(page: &mut Page, mail: &AlertMail, facts: &Facts) {
@@ -218,22 +175,6 @@ fn foot(page: &mut Page, mail: &AlertMail, facts: &Facts) {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn a_write_past_the_cap_is_dropped_whole() {
-        let mut page = Page {
-            html: String::new(),
-        };
-        let piece = "x".repeat(100_000);
-        page.push(&piece);
-        page.push(&piece);
-        page.push(&piece);
-        assert_eq!(page.html.len(), 200_000);
-        page.push("short");
-        assert_eq!(page.html.len(), 200_005);
-        page.push(&piece);
-        assert_eq!(page.html.len(), 200_005);
-    }
 
     #[test]
     fn the_track_is_a_share_between_one_and_ninety_nine_percent() {

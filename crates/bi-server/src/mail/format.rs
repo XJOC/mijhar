@@ -88,12 +88,32 @@ pub fn day(time: NaiveDateTime, offset: UtcOffset) -> String {
 /// `7:00 م`: the hour of a twelve-hour clock, the minutes, and ص or م.
 pub fn clock(time: NaiveDateTime, offset: UtcOffset) -> String {
     let (hour, minute) = dates::local_clock(time, offset);
+    hour_minute(hour, minute)
+}
+
+/// `clock` for a time given as hour (0 to 23) and minute.
+pub fn hour_minute(hour: i64, minute: i64) -> String {
     let twelve = match hour % 12 {
         0 => 12,
         other => other,
     };
     let part = if hour < 12 { "ص" } else { "م" };
     format!("{twelve}:{minute:02} {part}")
+}
+
+/// A `YYYY-MM-DD` date as `9 ديسمبر`; text that is not one is left as it is.
+pub fn date_label(date: &str) -> String {
+    let parts: Vec<&str> = date.split('-').collect();
+    let named = match parts.as_slice() {
+        [_, month, day] => month
+            .parse::<usize>()
+            .ok()
+            .and_then(|month| month.checked_sub(1))
+            .and_then(|at| MONTHS.get(at))
+            .zip(day.parse::<u32>().ok()),
+        _ => None,
+    };
+    named.map_or_else(|| date.to_owned(), |(name, day)| format!("{day} {name}"))
 }
 
 /// `value` for a query string or a path piece: letters, digits and `-_.~`
@@ -162,6 +182,18 @@ mod tests {
         assert_eq!(clock(at("2026-12-09 09:00:00"), off), "12:00 م");
         assert_eq!(clock(at("2026-12-09 00:30:00"), UtcOffset::UTC), "12:30 ص");
         assert_eq!(day(at("2026-01-31 22:00:00"), off), "1 فبراير");
+    }
+
+    #[test]
+    fn a_stored_date_reads_as_day_and_month() {
+        assert_eq!(date_label("2026-12-09"), "9 ديسمبر");
+        assert_eq!(date_label("2027-01-31"), "31 يناير");
+        for odd in ["", "x", "2026-13-01", "2026-00-01", "2026-12-xx", "@day:1"] {
+            assert_eq!(date_label(odd), odd);
+        }
+        assert_eq!(hour_minute(8, 0), "8:00 ص");
+        assert_eq!(hour_minute(0, 0), "12:00 ص");
+        assert_eq!(hour_minute(23, 5), "11:05 م");
     }
 
     #[test]

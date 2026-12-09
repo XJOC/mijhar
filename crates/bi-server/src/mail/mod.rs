@@ -2,7 +2,11 @@
 //! delivery of a batch over one connection. Alerts and scheduled reports both
 //! send through here.
 
+pub mod audience;
 pub mod config;
+pub mod format;
+pub mod frame;
+pub mod links;
 mod message;
 mod send;
 #[cfg(test)]
@@ -16,7 +20,7 @@ use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 use crate::error::AppError;
 
 pub use message::Content;
-pub use send::{Target, deliver};
+pub use send::{Delivery, Target, deliver};
 
 /// Why a batch did not go out, as the two codes the sender can know. A
 /// recipient the server refuses is not one of these: it is counted in the

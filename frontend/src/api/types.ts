@@ -533,32 +533,4 @@ export interface SchemaRelation {
   ref_column: string;
 }
 
-/** GET /admin/mail: without `SMTP_URL` only `configured` is there, and alerts cannot be created or checked. */
-export type MailStatus = { configured: false } | { configured: true; from: string; utc_offset: string };
-
-export type AlertState = 'new' | 'ok' | 'met' | 'failed';
-export type AlertPick = 'last' | 'sum' | 'max' | 'min';
-/** `{}` for a card that is a number (kpi, progress, gauge); a column and a rule for every other card. */
-export type AlertValue = Record<string, never> | { column: string; pick: AlertPick };
-export interface AlertRecipient { user_id: number; name: string; email: string; left: boolean }
-
-/** An alert as GET /admin/alerts gives it. Times are UTC, `YYYY-MM-DD HH:MM:SS`; `limit` is decimal text, null for `rows`. */
-export interface Alert {
-  id: number; widget_id: number; name: string; value: AlertValue;
-  op: 'gt' | 'lt' | 'rows'; limit: string | null;
-  /** By filter name; a date filter may hold `@day:N` or `@month:N`. */
-  filters: FilterValues;
-  frequency: 'hourly' | 'daily'; hour: number | null; repeat: 'once' | 'daily';
-  recipients: AlertRecipient[]; paused: boolean;
-  state: AlertState; state_since: string | null; last_value: string | null;
-  last_checked_at: string | null; last_error_code: string | null; next_check_at: string | null;
-}
-
-export interface AlertEvent {
-  kind: 'fired' | 'reminded' | 'recovered' | 'failed' | 'resumed';
-  value: string | null; error_code: string | null; manual: boolean;
-  sent_count: number; recipient_count: number; rejected_user_ids: number[]; created_at: string;
-}
-
-/** GET /admin/alerts/:id: the alert and its last 20 events, newest first. */
-export interface AlertDetail extends Alert { events: AlertEvent[] }
+export type * from './mailTypes';

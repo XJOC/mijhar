@@ -1,22 +1,19 @@
 //! What the alert routes send and take, and the rules a body must meet
 //! before anything is stored or run.
 
-use std::collections::HashSet;
-
-use bi_store::StoreError;
 use bi_store::decimal::Decimal;
 use bi_store::json_fields::{AlertValue, PublicFilters};
 use bi_store::models::ChartType;
 use bi_store::repos::alerts::{
-    Alert, AlertInput, Event, EventKind, Frequency, MAX_RECIPIENTS, Op, Recipient, Repeat, State,
+    Alert, AlertInput, Event, EventKind, Frequency, Op, Recipient, Repeat, State,
 };
-use bi_store::repos::{permissions, users};
 use serde::{Deserialize, Serialize};
 use sqlx::types::chrono::NaiveDateTime;
 
 use crate::dates::{self, timestamp};
 use crate::error::AppError;
 use crate::query::filters::{self, FilterValues};
+use crate::routes::admin::recipients::{self, RecipientBody};
 use crate::routes::card::Card;
 use crate::routes::input::require;
 use crate::state::AppState;
@@ -41,25 +38,6 @@ pub struct AlertDraft {
     pub recipients: Vec<i64>,
     #[serde(default)]
     pub paused: bool,
-}
-
-#[derive(Debug, Serialize)]
-pub struct RecipientBody {
-    user_id: i64,
-    name: String,
-    email: String,
-    left: bool,
-}
-
-impl From<Recipient> for RecipientBody {
-    fn from(recipient: Recipient) -> Self {
-        Self {
-            user_id: recipient.user_id,
-            name: recipient.name,
-            email: recipient.email,
-            left: recipient.left_at.is_some(),
-        }
-    }
 }
 
 #[derive(Debug, Serialize)]
@@ -197,23 +175,12 @@ impl Checked {
     /// The recipients: one to 50, each a user who is active and may run the
     /// card, once. More than 50 is `409 conflict`, the store's limit.
     pub async fn check_recipients(&self, state: &AppState) -> Result<(), AppError> {
-        let ids = &self.input.recipients;
-        if ids.len() > MAX_RECIPIENTS {
-            return Err(AppError::Conflict);
-        }
-        require(!ids.is_empty() && ids.iter().collect::<HashSet<_>>().len() == ids.len())?;
-        for id in ids {
-            let user = match users::get(&state.pool, *id).await {
-                Ok(user) => user,
-                Err(StoreError::NotFound) => return Err(AppError::InvalidInput),
-                Err(err) => return Err(err.into()),
-            };
-            let perms = permissions::for_user(&state.pool, user.id).await?;
-            if !user.is_active || !self.card.can_run(user.role, &perms) {
-                return Err(AppError::RecipientForbidden);
-            }
-        }
-        Ok(())
+        recipients::check(
+            state,
+            &self.input.recipients,
+            std::slice::from_ref(&self.card),
+        )
+        .await
     }
 }
 

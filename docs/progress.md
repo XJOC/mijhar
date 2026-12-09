@@ -126,12 +126,14 @@
 | v2 | [`nav-period`](tracks/nav-period.md) | فلتر الفترة الجاهز فوق فلتري التاريخ، والتواريخ النسبية في كل تشغيل | v2، مدموج |
 | v2 | [`nav-fix`](tracks/nav-fix.md) | التنقل: وصف اللوحة، وترتيب المجلدات، والتواريخ النسبية في العرض، و`?peek=1` لآخر ما فُتح | v2، مدموج |
 | v2 | [`nav-sidebar`](tracks/nav-sidebar.md) | التنقل: قائمة جانبية واحدة دائمة على طريقة Metabase (طلب المالك بعد تجربة البناء الأول) | v2، مدموج |
-| v2 | [`find-server`](tracks/find-server.md) | البحث: فهرس واحد بالأسماء المسموحة (الخطة 2.30) | جاهز |
+| v2 | [`find-server`](tracks/find-server.md) | البحث: فهرس واحد بالأسماء المسموحة (الخطة 2.30) | ينتظر |
 | v2 | [`find-web`](tracks/find-web.md) | البحث ⌘K وزر "جديد" في الواجهة | ينتظر |
 | v2 | [`identity-server`](tracks/identity-server.md) | الهوية: الحفظ والشعاران وحساب الألوان والصفحة الأولى، وترحيل 013 | ينتظر |
 | v2 | [`identity-web`](tracks/identity-web.md) | الهوية: شاشة الإعدادات، والهوية في الشريط والدخول والرسوم | ينتظر |
 | v2 | [`querylog-server`](tracks/querylog-server.md) | سجل الاستعلامات: المسارات وقواعد الانتباه | ينتظر |
 | v2 | [`querylog-web`](tracks/querylog-web.md) | سجل الاستعلامات: الشاشة | ينتظر |
+| v2 | [`split-core`](tracks/split-core.md) | المشاريع منفصلة عن قواعد البيانات: مجلدات متداخلة، وصلاحيات بالمجلد والقاعدة، والواجهة (الخطة 2.31) | جاهز |
+| v2 | [`split-import`](tracks/split-import.md) | أداة النقل: مجموعات Metabase مشاريع ومجلدات متداخلة | ينتظر |
 | v2 | [`parity-census`](tracks/parity-census.md) | قياس: التصدير وأداة القياس يعدّان أسئلة الواجهة وأنواع الرسم والتبويبات والفلاتر قبل بناء المطابقة | v2، مدموج |
 | v2 | [`store-tabs`](tracks/store-tabs.md) | تبويبات اللوحة وبطاقات النص والعناوين وأنواع الرسم الجديدة: المخزن والخادم | v2، مدموج |
 | v2 | [`web-tabs`](tracks/web-tabs.md) | تبويبات اللوحة وبطاقات النص والعناوين في الواجهة | v2، مدموج |
@@ -177,7 +179,7 @@
 | v2 | [`share-links-web`](tracks/share-links-web.md) | الرابط العام للوحة: الواجهة، وصفحة اللوحة العامة، وقائمة الروابط في الإدارة | v2، مدموج |
 | v2 | [`alert-server`](tracks/alert-server.md) | أساس البريد والتنبيهات في الخادم: إعداد SMTP، والفحص الدوري، والإرسال | v2، مدموج |
 | v2 | [`alert-web`](tracks/alert-web.md) | التنبيهات في الواجهة: إنشاؤها من البطاقة، وقائمتها في الإدارة، وإعداد البريد | v2، مدموج |
-| v2 | [`alert-reports-server`](tracks/alert-reports-server.md) | التقارير المجدولة: الخادم | v2، موقوف بطلب المالك قبل الدمج، الفرع محفوظ |
+| v2 | [`alert-reports-server`](tracks/alert-reports-server.md) | التقارير المجدولة: الخادم | v2، مدموج |
 | v2 | `sec-review` | مراجعة أمان مستقلة، وفحص المكتبات مع كل push، و`SECURITY.md` | v2، مدموج |
 | v2 | [`sec-password-host`](tracks/sec-password-host.md) | إصلاح أمان: تغيير عنوان القاعدة يطلب كلمة مرورها من جديد | v2، مدموج |
 | v2 | [`sec-pg-functions`](tracks/sec-pg-functions.md) | إصلاح أمان: الحارس يرفض دوال PostgreSQL التي تقرأ جدولاً بالاسم أو تشغّل SQL من نص | v2، مدموج |

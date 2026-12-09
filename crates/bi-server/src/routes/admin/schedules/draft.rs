@@ -1,0 +1,78 @@
+//! `POST /admin/schedules/preview` and `/test`, and "how it arrived": a
+//! report not saved yet, or one that was sent, drawn once. The preview
+//! returns the message as it would be written; the test sends it to the admin
+//! who asked and to nobody else.
+
+use std::time::Duration;
+
+use axum::Json;
+use axum::extract::State;
+use axum::http::StatusCode;
+use bi_store::repos::reports as stored;
+use serde::Serialize;
+
+use super::body::ScheduleDraft;
+use super::require_mail;
+use crate::auth::AdminUser;
+use crate::dates;
+use crate::error::AppError;
+use crate::mail::frame::Rendered;
+use crate::reports::{how_it_arrived, preview_draft, send_test};
+use crate::routes::input::{JsonBody, PathParams};
+use crate::state::AppState;
+
+const TURN_WAIT: Duration = Duration::from_secs(10);
+
+#[derive(Debug, Serialize)]
+pub struct PreviewBody {
+    subject: String,
+    preheader: String,
+    html: String,
+}
+
+impl From<Rendered> for PreviewBody {
+    fn from(rendered: Rendered) -> Self {
+        Self {
+            subject: rendered.subject,
+            preheader: rendered.preheader,
+            html: rendered.html,
+        }
+    }
+}
+
+pub async fn preview(
+    AdminUser(admin): AdminUser,
+    State(state): State<AppState>,
+    JsonBody(draft): JsonBody<ScheduleDraft>,
+) -> Result<Json<PreviewBody>, AppError> {
+    let now = dates::now();
+    let checked = draft.check_rule(&state, now).await?;
+    let rendered = preview_draft(&state, &checked.input, &checked.loaded, &admin.name, now).await?;
+    Ok(Json(rendered.into()))
+}
+
+pub async fn test(
+    AdminUser(admin): AdminUser,
+    State(state): State<AppState>,
+    JsonBody(draft): JsonBody<ScheduleDraft>,
+) -> Result<StatusCode, AppError> {
+    let mail = require_mail(&state)?;
+    let now = dates::now();
+    let checked = draft.check_rule(&state, now).await?;
+    let turn = state.mail_turn.take_within(TURN_WAIT).await?;
+    send_test(&state, mail, &checked.input, &checked.loaded, &admin, now).await?;
+    drop(turn);
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// One run's message with its saved dates and today's numbers.
+pub async fn run_html(
+    _admin: AdminUser,
+    State(state): State<AppState>,
+    PathParams((id, run_id)): PathParams<(i64, i64)>,
+) -> Result<Json<PreviewBody>, AppError> {
+    let report = stored::get(&state.pool, id).await?;
+    let run = stored::run(&state.pool, id, run_id).await?;
+    let rendered = how_it_arrived(&state, &report, &run).await?;
+    Ok(Json(rendered.into()))
+}

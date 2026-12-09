@@ -12,6 +12,7 @@ mod log_capture;
 mod mail;
 mod query;
 mod rbac;
+mod reports;
 mod routes;
 mod schedule;
 mod secret;

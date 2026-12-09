@@ -245,6 +245,7 @@
   "errors.recipient_forbidden": "أحد المستلمين لا يحق له تشغيل هذه البطاقة أو أنه معطّل",
   "errors.alert_column_missing": "لم يعد في البطاقة العمود الذي يقرؤه التنبيه",
   "errors.alert_value_empty": "لم ترجع البطاقة رقماً يقرؤه التنبيه",
+  "errors.report_all_cards_failed": "تعذّرت كل بطاقات التقرير وقت الإرسال فلم يُرسل شيء",
   "errors.network": "تعذّر الاتصال بالخادم",
   "errors.unknown": "حدث خطأ غير متوقع",
   "editor.edit_widgets": "تحرير الفلاتر والبطاقات",

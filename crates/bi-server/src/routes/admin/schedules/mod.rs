@@ -1,0 +1,164 @@
+//! `/admin/schedules`: making, listing, changing and sending scheduled
+//! reports. Only the admin makes them, and every recipient is a Mijhar user
+//! who may run every card the report keeps. Without mail configured nothing
+//! that sends can start.
+
+mod body;
+mod draft;
+#[cfg(test)]
+mod rules_tests;
+#[cfg(test)]
+mod tests;
+
+use axum::Json;
+use axum::extract::State;
+use axum::http::StatusCode;
+use bi_store::repos::reports::{self as stored, Report, RunTrigger};
+use serde::Serialize;
+
+use self::body::{ReportBody, ScheduleDetail, ScheduleDraft};
+pub use self::draft::{preview, run_html, test};
+use crate::auth::AdminUser;
+use crate::dates;
+use crate::error::AppError;
+use crate::mail::config::MailConfig;
+use crate::reports;
+use crate::routes::input::{JsonBody, PathParams};
+use crate::state::AppState;
+
+/// Runs the detail shows.
+const RUNS_SHOWN: i64 = 20;
+/// A run that has been `sending` this long never finished (the server went
+/// down), and must not stop the next manual send.
+const STUCK_AFTER_SECONDS: i64 = 3600;
+
+pub async fn list(
+    _admin: AdminUser,
+    State(state): State<AppState>,
+) -> Result<Json<Vec<ReportBody>>, AppError> {
+    let found = stored::list(&state.pool).await?;
+    let last = stored::last_runs(&state.pool).await?;
+    let mut out = Vec::with_capacity(found.len());
+    for report in found {
+        let latest = last.iter().find(|run| run.schedule_id == report.id);
+        let recipients = stored::recipients(&state.pool, report.id).await?;
+        out.push(ReportBody::new(report, recipients, latest));
+    }
+    Ok(Json(out))
+}
+
+pub async fn get(
+    _admin: AdminUser,
+    State(state): State<AppState>,
+    PathParams(id): PathParams<i64>,
+) -> Result<Json<ScheduleDetail>, AppError> {
+    let report = stored::get(&state.pool, id).await?;
+    let runs = stored::runs(&state.pool, id, RUNS_SHOWN).await?;
+    let recipients = stored::recipients(&state.pool, id).await?;
+    let body = ReportBody::new(report, recipients, runs.first());
+    Ok(Json(ScheduleDetail {
+        report: body,
+        runs: runs.into_iter().map(Into::into).collect(),
+    }))
+}
+
+pub async fn create(
+    AdminUser(admin): AdminUser,
+    State(state): State<AppState>,
+    JsonBody(draft): JsonBody<ScheduleDraft>,
+) -> Result<(StatusCode, Json<ReportBody>), AppError> {
+    require_mail(&state)?;
+    let checked = draft.check_rule(&state, dates::now()).await?;
+    checked.check_recipients(&state).await?;
+    let report = stored::create(&state.pool, &checked.input, admin.id).await?;
+    Ok((StatusCode::CREATED, Json(saved(&state, report).await?)))
+}
+
+pub async fn update(
+    _admin: AdminUser,
+    State(state): State<AppState>,
+    PathParams(id): PathParams<i64>,
+    JsonBody(draft): JsonBody<ScheduleDraft>,
+) -> Result<Json<ReportBody>, AppError> {
+    require_mail(&state)?;
+    // A missing report is a 404 before the body is judged.
+    stored::get(&state.pool, id).await?;
+    let checked = draft.check_rule(&state, dates::now()).await?;
+    checked.check_recipients(&state).await?;
+    let report = stored::update(&state.pool, id, &checked.input).await?;
+    Ok(Json(saved(&state, report).await?))
+}
+
+pub async fn delete(
+    _admin: AdminUser,
+    State(state): State<AppState>,
+    PathParams(id): PathParams<i64>,
+) -> Result<StatusCode, AppError> {
+    stored::delete(&state.pool, id).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+#[derive(Debug, Serialize)]
+pub struct Started {
+    run_id: i64,
+}
+
+/// Starts a send now and answers at once. The send runs in the background
+/// when the mail turn is free, and does not move the next scheduled time.
+pub async fn send(
+    _admin: AdminUser,
+    State(state): State<AppState>,
+    PathParams(id): PathParams<i64>,
+) -> Result<(StatusCode, Json<Started>), AppError> {
+    require_mail(&state)?;
+    let report = stored::get(&state.pool, id).await?;
+    let now = dates::now();
+    let since = dates::plus_seconds(now, -STUCK_AFTER_SECONDS);
+    if stored::is_sending(&state.pool, id, since).await? {
+        return Err(AppError::Conflict);
+    }
+    let run_id = reports::begin(&state, &report, RunTrigger::Manual, now).await?;
+    tokio::spawn(background(state, report, run_id, now));
+    Ok((StatusCode::ACCEPTED, Json(Started { run_id })))
+}
+
+async fn background(
+    state: AppState,
+    report: Report,
+    run_id: i64,
+    now: sqlx::types::chrono::NaiveDateTime,
+) {
+    let Some(mail) = state.config.mail.as_ref() else {
+        return;
+    };
+    let turn = match state.mail_turn.take().await {
+        Ok(turn) => turn,
+        Err(error) => {
+            tracing::warn!(%error, "mail turn unavailable");
+            return;
+        }
+    };
+    let job = (run_id, RunTrigger::Manual);
+    if let Err(error) = reports::execute(&state, mail, &turn, &report, job, now).await {
+        tracing::warn!(
+            report_id = report.id,
+            code = error.code(),
+            "manual send could not be saved"
+        );
+    }
+}
+
+/// The mail settings, or `409 mail_not_configured`.
+fn require_mail(state: &AppState) -> Result<&MailConfig, AppError> {
+    state
+        .config
+        .mail
+        .as_ref()
+        .ok_or(AppError::MailNotConfigured)
+}
+
+async fn saved(state: &AppState, report: Report) -> Result<ReportBody, AppError> {
+    let recipients = stored::recipients(&state.pool, report.id).await?;
+    let last = stored::runs(&state.pool, report.id, 1).await?;
+    Ok(ReportBody::new(report, recipients, last.first()))
+}

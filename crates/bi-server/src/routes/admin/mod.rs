@@ -20,6 +20,8 @@ mod projects;
 mod public_links;
 #[cfg(test)]
 mod public_links_tests;
+mod recipients;
+pub(super) mod schedules;
 pub(super) mod tabs;
 mod users;
 pub(super) mod widgets;
@@ -66,6 +68,20 @@ pub fn router() -> Router<AppState> {
             "/dashboards/{id}",
             put(dashboards::update).delete(dashboards::delete),
         )
+        .merge(sending_routes())
+        .route("/public-links", get(public_links::list))
+        .route("/dashboards/{id}/public-links", post(public_links::create))
+        .route("/public-links/{id}", delete(public_links::delete))
+        .route("/widgets", post(widgets::create))
+        .route(
+            "/widgets/{id}",
+            put(widgets::update).delete(widgets::delete),
+        )
+}
+
+/// What needs the mail settings: the status, alerts and scheduled reports.
+fn sending_routes() -> Router<AppState> {
+    Router::new()
         .route("/mail", get(mail::status))
         .route("/settings", put(settings::update))
         .route("/alerts", get(alerts::list).post(alerts::create))
@@ -76,13 +92,19 @@ pub fn router() -> Router<AppState> {
             get(alerts::get).put(alerts::update).delete(alerts::delete),
         )
         .route("/alerts/{id}/check", post(alerts::check_now))
-        .route("/public-links", get(public_links::list))
-        .route("/dashboards/{id}/public-links", post(public_links::create))
-        .route("/public-links/{id}", delete(public_links::delete))
-        .route("/widgets", post(widgets::create))
+        .route("/schedules", get(schedules::list).post(schedules::create))
+        .route("/schedules/preview", post(schedules::preview))
+        .route("/schedules/test", post(schedules::test))
         .route(
-            "/widgets/{id}",
-            put(widgets::update).delete(widgets::delete),
+            "/schedules/{id}",
+            get(schedules::get)
+                .put(schedules::update)
+                .delete(schedules::delete),
+        )
+        .route("/schedules/{id}/send", post(schedules::send))
+        .route(
+            "/schedules/{id}/runs/{run_id}/html",
+            get(schedules::run_html),
         )
 }
 
@@ -122,6 +144,15 @@ mod tests {
         (Method::POST, "/api/v1/admin/dashboards/1/tabs"),
         (Method::PUT, "/api/v1/admin/tabs/1"),
         (Method::DELETE, "/api/v1/admin/tabs/1"),
+        (Method::GET, "/api/v1/admin/schedules"),
+        (Method::POST, "/api/v1/admin/schedules"),
+        (Method::POST, "/api/v1/admin/schedules/preview"),
+        (Method::POST, "/api/v1/admin/schedules/test"),
+        (Method::GET, "/api/v1/admin/schedules/1"),
+        (Method::PUT, "/api/v1/admin/schedules/1"),
+        (Method::DELETE, "/api/v1/admin/schedules/1"),
+        (Method::POST, "/api/v1/admin/schedules/1/send"),
+        (Method::GET, "/api/v1/admin/schedules/1/runs/1/html"),
         (Method::GET, "/api/v1/admin/public-links"),
         (Method::POST, "/api/v1/admin/dashboards/1/public-links"),
         (Method::DELETE, "/api/v1/admin/public-links/1"),

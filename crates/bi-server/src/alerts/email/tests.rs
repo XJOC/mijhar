@@ -1,4 +1,5 @@
 use super::*;
+use crate::mail::frame::MAX_HTML_BYTES;
 
 fn at(text: &str) -> NaiveDateTime {
     NaiveDateTime::parse_from_str(text, "%Y-%m-%d %H:%M:%S").unwrap()

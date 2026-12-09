@@ -170,6 +170,15 @@ pub enum Pick {
     Min,
 }
 
+/// One entry of `report_runs.failed_widgets_json`: a card the report went
+/// out without, and why.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FailedWidget {
+    pub widget_id: i64,
+    pub code: String,
+}
+
 /// A period is two `date` filters that the viewer sees as one chip. Only one
 /// pair may exist on a dashboard, and both halves take one plain date: a list
 /// of allowed values, a values query or several values would not fit a chip

@@ -6,8 +6,12 @@
 //! days are counted here. The algorithm is Howard Hinnant's civil-from-days,
 //! which is exact for every proleptic Gregorian date, leap years included.
 
+mod report;
+
 use bi_store::repos::alerts::Frequency;
 use sqlx::types::chrono::{DateTime, NaiveDateTime, Utc};
+
+pub use report::{ReportTime, is_missed, next_run};
 
 const DAY: i64 = 86_400;
 const HOUR: i64 = 3_600;
