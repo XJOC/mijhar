@@ -108,6 +108,7 @@
 | v2 | [`design-find`](tracks/design-find.md) | تصميم: بحث ⌘K، وزر "جديد"، وفلتر الفترة الجاهز | تصميم v2، مدموج |
 | v2 | [`design-identity`](tracks/design-identity.md) | تصميم: شاشة إعدادات هوية المؤسسة | تصميم v2، مدموج |
 | v2 | [`design-querylog`](tracks/design-querylog.md) | تصميم: شاشة سجل الاستعلامات | تصميم v2، مدموج |
+| v2 | [`design-roles`](tracks/design-roles.md) | تصميم: أدوار يكتبها المدير بمنح على المجلدات وقواعد البيانات، وما يراه من يبني | تصميم v2، مدموج |
 | v2 | [`design-schedule`](tracks/design-schedule.md) | تصميم: التقارير المجدولة (لوحة تصل إلى أشخاص في موعد ثابت) | تصميم v2، مدموج |
 | v2 | [`design-clean`](tracks/design-clean.md) | تصميم: الصفحات المرجعية بلا SQL ظاهر (الخطة 2.12) | تصميم v2، مدموج |
 | v2 | [`design-tabs`](tracks/design-tabs.md) | تصميم: تبويبات اللوحة وبطاقات النص والعناوين | تصميم v2، مدموج |
