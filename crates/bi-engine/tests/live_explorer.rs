@@ -12,13 +12,13 @@ use bi_engine::explorer::{
     browse, export, schema,
 };
 use bi_engine::limits::{Limits, QueryLimiter};
-use bi_engine::source::{ProjectSource, SourceKind, Sources};
+use bi_engine::source::{Connection, ProjectSource, SourceKind, Sources};
 
 fn project(db_name: &str, max_rows: u64) -> ProjectSource {
     ProjectSource {
         id: 1,
         kind: SourceKind::MySql,
-        env_url_key: "MIJHAR_TEST_URL".to_owned(),
+        connection: Connection::EnvUrl("MIJHAR_TEST_URL".to_owned()),
         db_name: db_name.to_owned(),
         // One connection: a dirty connection back in the pool would break
         // the next request.
