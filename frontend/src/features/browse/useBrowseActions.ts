@@ -3,7 +3,7 @@ import type { Dashboard, Folder, FolderUpdate } from '../../api/types';
 import { adminKeys, useAdminMutation } from '../admin/adminQueries';
 import { peekDashboard } from '../dashboards/useDashboard';
 import { toDashboardUpdate, toNewDashboard } from '../admin/dashboards/dashboardInput';
-import { toNewFolder } from '../admin/projects/folderInput';
+import { moveFolder, toNewFolder, type FolderMove } from '../admin/projects/folderInput';
 import { WORKSPACE_TREE_KEY } from '../workspace/useWorkspaceTree';
 
 // Every change here reloads the tree, which is the one list the maps and the column draw.
@@ -29,6 +29,15 @@ export function useRenameFolder() {
     const saved = (await folderRows(projectId)).find((folder) => folder.id === id);
     const body: FolderUpdate = { name: name.trim(), sort_order: saved?.sort_order ?? 0 };
     return apiSend<Folder>('PUT', `/admin/folders/${String(id)}`, body);
+  }, TREE);
+}
+
+/** Moves a folder one place by renumbering the folders that change; each is its own PUT, which replaces the name too. */
+export function useMoveFolder() {
+  return useAdminMutation(async ({ projectId, id, move }: { projectId: number; id: number; move: FolderMove }) => {
+    for (const { id: folderId, ...body } of moveFolder(await folderRows(projectId), id, move)) {
+      await apiSend<Folder>('PUT', `/admin/folders/${String(folderId)}`, body);
+    }
   }, TREE);
 }
 

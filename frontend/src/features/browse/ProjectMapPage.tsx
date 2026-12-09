@@ -55,8 +55,15 @@ function Folders({ project, filter, onClear }: { project: WorkspaceProject; filt
       {filter.trim() !== '' && !matches && <NoMatch message={t('browse.no_dashboard_match').replace('{text}', filter.trim())} onClear={onClear} />}
       {project.folders.length > 0 && (matches || filter.trim() === '') && (
         <div className={`mt-4.5 grid gap-x-4 gap-y-6.5 ${MAP_COLUMNS}`}>
-          {project.folders.map((folder) => (
-            <FolderGroup key={folder.id} folder={folder} projectId={project.id} withHead filter={filter} />
+          {project.folders.map((folder, index) => (
+            <FolderGroup
+              key={folder.id}
+              folder={folder}
+              projectId={project.id}
+              withHead
+              place={{ first: index === 0, last: index === project.folders.length - 1 }}
+              filter={filter}
+            />
           ))}
         </div>
       )}

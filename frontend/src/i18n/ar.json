@@ -1738,6 +1738,8 @@
   "browse.new_dashboard": "لوحة جديدة",
   "browse.new_dashboard_here": "لوحة جديدة هنا",
   "browse.new_folder": "مجلد جديد",
+  "browse.move_up": "تحريك للأعلى",
+  "browse.move_down": "تحريك للأسفل",
   "browse.delete_folder": "حذف المجلد",
   "browse.dashboard_name": "اسم اللوحة",
   "browse.folder_name": "اسم المجلد",

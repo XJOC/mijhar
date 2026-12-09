@@ -1582,6 +1582,8 @@
   "browse.new_dashboard": "New dashboard",
   "browse.new_dashboard_here": "New dashboard here",
   "browse.new_folder": "New folder",
+  "browse.move_up": "Move up",
+  "browse.move_down": "Move down",
   "browse.delete_folder": "Delete folder",
   "browse.dashboard_name": "Dashboard name",
   "browse.folder_name": "Folder name",

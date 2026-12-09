@@ -5,6 +5,7 @@ export interface MenuItem {
   label: string;
   icon?: IconName;
   danger?: boolean;
+  disabled?: boolean;
   run: () => void;
 }
 
@@ -31,6 +32,7 @@ export function RowMenu({ label, groups, className = '' }: { label: string; grou
                   key={item.label}
                   type="button"
                   role="menuitem"
+                  disabled={item.disabled === true}
                   onClick={() => {
                     close();
                     item.run();

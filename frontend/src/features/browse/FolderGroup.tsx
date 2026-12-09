@@ -1,9 +1,12 @@
 import { Link } from 'react-router';
 
 import type { WorkspaceFolder } from '../../api/types';
+import { errorMessage } from '../../api/errors';
 import { Button } from '../../components/Button';
 import { Icon } from '../../components/icons';
+import { showToast } from '../../components/toast';
 import { t } from '../../i18n';
+import type { FolderMove } from '../admin/projects/folderInput';
 import { seamedGridClass } from '../workspace/data/grids';
 import { dashboardsMatching } from './browseModel';
 import { DeleteDashboardStrip, DeleteFolderStrip } from './ConfirmStrips';
@@ -13,7 +16,9 @@ import { NameForm } from './NameForm';
 import { RowMenu } from './RowMenu';
 import { folderColumns, folderSpan, MAP_COLUMNS } from './spans';
 import { NewDashboardStrip } from './Strips';
-import { useRenameFolder } from './useBrowseActions';
+import { useMoveFolder, useRenameFolder } from './useBrowseActions';
+
+const ONLY: FolderPlace = { first: true, last: true };
 
 function RenameHead({ folder, projectId }: { folder: WorkspaceFolder; projectId: number }) {
   const { edit } = useEditing();
@@ -37,8 +42,11 @@ function RenameHead({ folder, projectId }: { folder: WorkspaceFolder; projectId:
 }
 
 /** The folder's name as a link to its page, its count, and for an admin the "…" menu. */
-function Head({ folder, projectId }: { folder: WorkspaceFolder; projectId: number }) {
+function Head({ folder, projectId, place }: { folder: WorkspaceFolder; projectId: number; place: FolderPlace }) {
   const { editing, edit, canEdit } = useEditing();
+  const move = useMoveFolder();
+  const shift = (direction: FolderMove) =>
+    move.mutate({ projectId, id: folder.id, move: direction }, { onError: (error) => showToast({ text: errorMessage(error) }) });
   if (editing.kind === 'rename-folder' && editing.folderId === folder.id) {
     return <RenameHead folder={folder} projectId={projectId} />;
   }
@@ -46,6 +54,10 @@ function Head({ folder, projectId }: { folder: WorkspaceFolder; projectId: numbe
     [
       { label: t('browse.new_dashboard_here'), icon: 'plus' as const, run: () => edit({ kind: 'new-dashboard', folderId: folder.id }) },
       { label: t('browse.rename'), icon: 'edit' as const, run: () => edit({ kind: 'rename-folder', folderId: folder.id }) },
+    ],
+    [
+      { label: t('browse.move_up'), disabled: place.first, run: () => shift('up') },
+      { label: t('browse.move_down'), disabled: place.last, run: () => shift('down') },
     ],
     [{ label: t('browse.delete_folder'), danger: true, run: () => edit({ kind: 'confirm-folder', folderId: folder.id }) }],
   ];
@@ -79,11 +91,19 @@ function EmptyFolder({ folderId }: { folderId: number }) {
   );
 }
 
+/** Whether the folder is the first or the last of its project, which decides what "move" offers. */
+export interface FolderPlace {
+  first: boolean;
+  last: boolean;
+}
+
 interface FolderGroupProps {
   folder: WorkspaceFolder;
   projectId: number;
   /** On a project's map the folder has a heading and a share of the page; on its own page, neither. */
   withHead: boolean;
+  /** Needed with `withHead`: the folder's menu moves it among its project's folders. */
+  place?: FolderPlace;
   /** The project map's filter text. */
   filter?: string;
 }
@@ -92,7 +112,7 @@ interface FolderGroupProps {
  * One folder: its heading, the inline rows (new dashboard, delete), its tiles in
  * a seamed grid, and the dashboard's delete confirmation under them.
  */
-export function FolderGroup({ folder, projectId, withHead, filter = '' }: FolderGroupProps) {
+export function FolderGroup({ folder, projectId, withHead, place = ONLY, filter = '' }: FolderGroupProps) {
   const { editing } = useEditing();
   const shown = dashboardsMatching(folder, filter);
   if (filter.trim() !== '' && shown.length === 0) {
@@ -104,7 +124,7 @@ export function FolderGroup({ folder, projectId, withHead, filter = '' }: Folder
   const busy = changing || doomed !== undefined;
   return (
     <section aria-label={folder.name} className={`min-w-0 ${withHead ? folderSpan(shown.length, busy) : ''}`}>
-      {withHead && <Head folder={folder} projectId={projectId} />}
+      {withHead && <Head folder={folder} projectId={projectId} place={place} />}
       {withHead && editing.kind === 'confirm-folder' && editing.folderId === folder.id && (
         <div className="mb-2.5">
           <DeleteFolderStrip folder={folder} />
