@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { lazy, Suspense, useRef, useState } from 'react';
 
 import { apiSend } from '../../../api/client';
 import type { Role, User, UserUpdate } from '../../../api/types';
@@ -8,7 +8,6 @@ import { bodyCellClass, bodyRowClass } from '../../../components/tableStyles';
 import { t } from '../../../i18n';
 import { adminKeys, useAdminMutation } from '../adminQueries';
 import { SuccessLine } from '../../auth/authUi';
-import { PasswordDialog } from './PasswordDialog';
 import { UnlinkAction } from './UnlinkAction';
 import { ROLE_LABELS, ROLES, toRole, userUpdate } from './userInput';
 
@@ -27,6 +26,9 @@ function ActiveStatus({ active }: { active: boolean }) {
     </span>
   );
 }
+
+// Only an admin who opens it downloads the dialog.
+const PasswordDialog = lazy(() => import('./PasswordDialog').then((module) => ({ default: module.PasswordDialog })));
 
 function PasswordStatus({ isSet }: { isSet: boolean }) {
   return (
@@ -48,19 +50,21 @@ function PasswordAction({ user, isSelf }: { user: User; isSelf: boolean }) {
         {t(user.has_password ? 'users.change_password' : 'users.set_password')}
       </button>
       {open && (
-        <PasswordDialog
-          user={user}
-          isSelf={isSelf}
-          onClose={() => {
-            setOpen(false);
-            opener.current?.focus();
-          }}
-          onSaved={() => {
-            setSaved(true);
-            setOpen(false);
-            opener.current?.focus();
-          }}
-        />
+        <Suspense fallback={null}>
+          <PasswordDialog
+            user={user}
+            isSelf={isSelf}
+            onClose={() => {
+              setOpen(false);
+              opener.current?.focus();
+            }}
+            onSaved={() => {
+              setSaved(true);
+              setOpen(false);
+              opener.current?.focus();
+            }}
+          />
+        </Suspense>
       )}
       {saved && <SuccessLine>{t(isSelf ? 'pwdialog.saved_self' : 'pwdialog.saved_other')}</SuccessLine>}
     </>
@@ -98,11 +102,44 @@ function RoleSelect({ role, locked, hint, onChange }: RoleSelectProps) {
   );
 }
 
-export function UserRow({ user, isSelf }: UserRowProps) {
-  const update = useAdminMutation(
+function useUserUpdate(user: User) {
+  return useAdminMutation(
     (body: UserUpdate) => apiSend<User>('PUT', `/admin/users/${String(user.id)}`, body),
     [adminKeys.users],
   );
+}
+
+interface RowActionsProps {
+  user: User;
+  isSelf: boolean;
+  update: ReturnType<typeof useUserUpdate>;
+}
+
+function RowActions({ user, isSelf, update }: RowActionsProps) {
+  const locked = isSelf || update.isPending;
+  const lockHint = isSelf ? t('users.self_locked') : undefined;
+  return (
+    <div className="flex flex-col items-start gap-1">
+      <div className="flex flex-wrap items-center gap-1.5">
+        <PasswordAction user={user} isSelf={isSelf} />
+        <Button
+          variant={user.is_active ? 'danger' : 'secondary'}
+          disabled={locked}
+          title={lockHint}
+          onClick={() => update.mutate(userUpdate(user, { is_active: !user.is_active }))}
+        >
+          {t(user.is_active ? 'users.deactivate' : 'users.activate')}
+        </Button>
+      </div>
+      <RequestError error={update.error} />
+      <UnlinkAction userId={user.id} isLinked={user.is_linked} isSelf={isSelf} />
+      {isSelf && <span className="text-label-small text-muted">{t('users.self_locked')}</span>}
+    </div>
+  );
+}
+
+export function UserRow({ user, isSelf }: UserRowProps) {
+  const update = useUserUpdate(user);
   const locked = isSelf || update.isPending;
   const lockHint = isSelf ? t('users.self_locked') : undefined;
 
@@ -125,22 +162,7 @@ export function UserRow({ user, isSelf }: UserRowProps) {
         <PasswordStatus isSet={user.has_password} />
       </td>
       <td className={bodyCellClass}>
-        <div className="flex flex-col items-start gap-1">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <PasswordAction user={user} isSelf={isSelf} />
-            <Button
-              variant={user.is_active ? 'danger' : 'secondary'}
-              disabled={locked}
-              title={lockHint}
-              onClick={() => update.mutate(userUpdate(user, { is_active: !user.is_active }))}
-            >
-              {t(user.is_active ? 'users.deactivate' : 'users.activate')}
-            </Button>
-          </div>
-          <RequestError error={update.error} />
-          <UnlinkAction userId={user.id} isLinked={user.is_linked} isSelf={isSelf} />
-          {isSelf && <span className="text-label-small text-muted">{t('users.self_locked')}</span>}
-        </div>
+        <RowActions user={user} isSelf={isSelf} update={update} />
       </td>
     </tr>
   );
