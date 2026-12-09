@@ -4,8 +4,8 @@ use bi_engine::limits::QueryLimiter;
 use bi_engine::source::Sources;
 use sqlx::SqlitePool;
 
-use crate::auth::password::Hasher;
 use crate::auth::Attempts;
+use crate::auth::password::Hasher;
 use crate::cleanup;
 use crate::config::Config;
 use crate::query::cache::ResultCache;

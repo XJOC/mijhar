@@ -196,13 +196,28 @@ async fn password_hash_is_stored_and_ends_other_sessions() {
         .await
         .unwrap();
     assert_eq!(updated.password_hash.as_deref(), Some("$argon2id$x"));
-    assert!(sessions::find_active(&pool, "keep").await.unwrap().is_some());
-    assert!(sessions::find_active(&pool, "drop").await.unwrap().is_none());
+    assert!(
+        sessions::find_active(&pool, "keep")
+            .await
+            .unwrap()
+            .is_some()
+    );
+    assert!(
+        sessions::find_active(&pool, "drop")
+            .await
+            .unwrap()
+            .is_none()
+    );
 
     users::set_password_hash(&pool, user.id, "$argon2id$y", None)
         .await
         .unwrap();
-    assert!(sessions::find_active(&pool, "keep").await.unwrap().is_none());
+    assert!(
+        sessions::find_active(&pool, "keep")
+            .await
+            .unwrap()
+            .is_none()
+    );
     assert!(matches!(
         users::set_password_hash(&pool, 999, "h", None).await,
         Err(StoreError::NotFound)

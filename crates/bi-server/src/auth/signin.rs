@@ -90,10 +90,7 @@ async fn check(state: &AppState, input: &Credentials) -> Result<User, AppError> 
         .filter(|user| user.is_active);
     let stored = user.as_ref().and_then(|user| user.password_hash.clone());
     let right = if password::within_limit(&input.password) {
-        state
-            .hasher
-            .verify(input.password.clone(), stored)
-            .await?
+        state.hasher.verify(input.password.clone(), stored).await?
     } else {
         false
     };
@@ -214,10 +211,7 @@ mod tests {
         let (_dir, state) = test_support::state().await.unwrap();
         let first = json!({ "email": "a@x.com", "name": "", "password": PASSWORD });
         let second = json!({ "email": "b@x.com", "name": "", "password": PASSWORD });
-        let (a, b) = tokio::join!(
-            post(&state, "setup", first),
-            post(&state, "setup", second)
-        );
+        let (a, b) = tokio::join!(post(&state, "setup", first), post(&state, "setup", second));
         let mut statuses = [a.status, b.status];
         statuses.sort();
         assert_eq!(statuses, [StatusCode::CREATED, StatusCode::NOT_FOUND]);
@@ -231,7 +225,11 @@ mod tests {
         let sent = post(&state, "password", login("A@X.com", PASSWORD)).await;
         assert_eq!(sent.status, StatusCode::OK);
         assert_eq!(sent.body["id"], id);
-        assert!(sent.set_cookies.iter().any(|c| c.starts_with("mijhar_session=")));
+        assert!(
+            sent.set_cookies
+                .iter()
+                .any(|c| c.starts_with("mijhar_session="))
+        );
     }
 
     #[tokio::test]
@@ -301,13 +299,24 @@ mod tests {
         let uri = |id: i64| format!("/api/v1/admin/users/{id}/password");
         let body = json!({ "password": PASSWORD });
 
-        let sent = call(&state, Method::PUT, &uri(viewer.id), &cookie, Some(body.clone()))
-            .await
-            .unwrap();
+        let sent = call(
+            &state,
+            Method::PUT,
+            &uri(viewer.id),
+            &cookie,
+            Some(body.clone()),
+        )
+        .await
+        .unwrap();
         assert_eq!(sent.status, StatusCode::NO_CONTENT);
         let gone = viewer_cookie.trim_start_matches("mijhar_session=");
         let stored = crate::auth::stored_id(gone);
-        assert!(sessions::find_active(&state.pool, &stored).await.unwrap().is_none());
+        assert!(
+            sessions::find_active(&state.pool, &stored)
+                .await
+                .unwrap()
+                .is_none()
+        );
         let signed = post(&state, "password", login("v@x.com", PASSWORD)).await;
         assert_eq!(signed.status, StatusCode::OK);
 
@@ -333,18 +342,30 @@ mod tests {
             .unwrap();
         let uri = format!("/api/v1/admin/users/{}/password", admin.id);
         let body = json!({ "password": PASSWORD });
-        let sent = call(&state, Method::PUT, &uri, &viewer_cookie, Some(body.clone()))
-            .await
-            .unwrap();
+        let sent = call(
+            &state,
+            Method::PUT,
+            &uri,
+            &viewer_cookie,
+            Some(body.clone()),
+        )
+        .await
+        .unwrap();
         assert_eq!(sent.status, StatusCode::FORBIDDEN);
         let short = json!({ "password": "short" });
         let sent = call(&state, Method::PUT, &uri, &cookie, Some(short))
             .await
             .unwrap();
         assert_eq!(sent.body, json!({ "code": "password_too_short" }));
-        let sent = call(&state, Method::PUT, "/api/v1/admin/users/999/password", &cookie, Some(body))
-            .await
-            .unwrap();
+        let sent = call(
+            &state,
+            Method::PUT,
+            "/api/v1/admin/users/999/password",
+            &cookie,
+            Some(body),
+        )
+        .await
+        .unwrap();
         assert_eq!(sent.status, StatusCode::NOT_FOUND);
     }
 
@@ -358,7 +379,13 @@ mod tests {
         let sent = call(&state, Method::GET, "/api/v1/admin/users", &cookie, None)
             .await
             .unwrap();
-        let flags: Vec<_> = sent.body.as_array().unwrap().iter().map(|u| u["has_password"].clone()).collect();
+        let flags: Vec<_> = sent
+            .body
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|u| u["has_password"].clone())
+            .collect();
         assert_eq!(flags, [json!(false), json!(true)]);
     }
 }

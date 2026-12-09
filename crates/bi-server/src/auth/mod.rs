@@ -23,9 +23,9 @@ use serde::{Deserialize, Serialize};
 
 pub(crate) use attempts::Attempts;
 pub use origin::require_same_origin;
+pub(crate) use session::current_stored_id;
 #[cfg(test)]
 pub(crate) use session::stored_id;
-pub(crate) use session::current_stored_id;
 pub use session::{AdminUser, CurrentUser};
 
 use crate::error::AppError;

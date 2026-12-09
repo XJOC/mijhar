@@ -142,7 +142,10 @@ mod tests {
 
     #[test]
     fn length_counts_characters_not_bytes() {
-        assert!(matches!(validate("123456789"), Err(AppError::PasswordTooShort)));
+        assert!(matches!(
+            validate("123456789"),
+            Err(AppError::PasswordTooShort)
+        ));
         assert!(validate("1234567890").is_ok());
         // Ten Arabic letters are 20 bytes but ten characters.
         assert!(validate("ابتثجحخدذرز").is_ok());
@@ -171,8 +174,18 @@ mod tests {
         let hasher = Hasher::new();
         let hash = hasher.hash("correct horse".to_owned()).await.unwrap();
         assert!(hash.starts_with("$argon2id$v=19$m=9216,t=4,p=1$"), "{hash}");
-        assert!(hasher.verify("correct horse".to_owned(), Some(hash.clone())).await.unwrap());
-        assert!(!hasher.verify("wrong horse".to_owned(), Some(hash.clone())).await.unwrap());
+        assert!(
+            hasher
+                .verify("correct horse".to_owned(), Some(hash.clone()))
+                .await
+                .unwrap()
+        );
+        assert!(
+            !hasher
+                .verify("wrong horse".to_owned(), Some(hash.clone()))
+                .await
+                .unwrap()
+        );
         let other = hasher.hash("correct horse".to_owned()).await.unwrap();
         assert_ne!(hash, other, "each hash has its own salt");
     }
@@ -180,9 +193,19 @@ mod tests {
     #[tokio::test]
     async fn no_stored_hash_never_matches() {
         let hasher = Hasher::new();
-        assert!(!hasher.verify("anything at all".to_owned(), None).await.unwrap());
+        assert!(
+            !hasher
+                .verify("anything at all".to_owned(), None)
+                .await
+                .unwrap()
+        );
         let garbage = Some("not a phc string".to_owned());
-        assert!(!hasher.verify("anything at all".to_owned(), garbage).await.unwrap());
+        assert!(
+            !hasher
+                .verify("anything at all".to_owned(), garbage)
+                .await
+                .unwrap()
+        );
     }
 
     #[tokio::test]
