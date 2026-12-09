@@ -1,6 +1,8 @@
 // Every shape here is copied from "Shared shapes" in PROJECT_PLAN.md section 8,
 // which the server follows too. Change the plan first, then this file.
 
+import type { BuilderDef } from './builder';
+
 /** GET /auth/me */
 export interface Me {
   id: number;
@@ -282,6 +284,8 @@ export interface Widget {
   visual_config: VisualConfig;
   /** Admins only, like `sql_query`: the query behind a clicked mark, or null when the card has none. */
   rows_sql?: string | null;
+  /** Admins only, like `sql_query`: the question builder's definition, or null for a SQL card. */
+  builder?: BuilderDef | null;
   /**
    * True when a click on a mark can open rows: the card has a rows source and `click` is not "off".
    * Viewers get it too. The server always sends it; it is optional here only so older fixtures still type-check.
@@ -347,6 +351,8 @@ export interface WidgetUpdate {
   visual_config: VisualConfig;
   /** Absent or null saves the card without a rows source: the body is the whole card. */
   rows_sql?: string | null;
+  /** The question builder's definition. Absent or null saves a SQL card, and so detaches a builder card. */
+  builder?: BuilderDef | null;
   position: number;
   /** 1 to 4: the grid has four columns. */
   width: number;
