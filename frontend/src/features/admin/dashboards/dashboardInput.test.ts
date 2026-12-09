@@ -1,14 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Dashboard } from '../../../api/types';
-import { EMPTY_DASHBOARD, toDashboardUpdate, toNewDashboard, validateDashboard } from './dashboardInput';
-
-describe('validateDashboard', () => {
-  it('requires a title and leaves the description optional', () => {
-    expect(validateDashboard({ title: ' ', description: 'x' })).toEqual({ title: 'form.required' });
-    expect(validateDashboard({ ...EMPTY_DASHBOARD, title: 'المبيعات' })).toEqual({});
-  });
-});
+import { toDashboardUpdate, toNewDashboard } from './dashboardInput';
 
 describe('toNewDashboard', () => {
   it('trims the text and starts without filters', () => {

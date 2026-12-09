@@ -73,3 +73,20 @@ it('says so when there are no projects', () => {
 it('leads to the map from the heading', () => {
   expect(render(two, null)).toContain('href="/dashboards"');
 });
+
+it('lists the starred dashboards first, under their own heading', () => {
+  const starred = project(3, [[30, 'Docs', [[300, 'Starred one']]]]);
+  const folder = starred.folders[0];
+  const dashboard = folder?.dashboards[0];
+  if (dashboard === undefined) {
+    throw new Error('fixture');
+  }
+  dashboard.favorite = true;
+  const html = render([...two, starred], null);
+  expect(html).toContain('Starred one');
+  expect(html.indexOf('Starred one')).toBeLessThan(html.indexOf('Project 1'));
+});
+
+it('draws no favorites heading when nothing is starred', () => {
+  expect(render(two, null)).not.toContain(t('home.favorites'));
+});

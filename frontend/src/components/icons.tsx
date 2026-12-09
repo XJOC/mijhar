@@ -39,6 +39,8 @@ const PATHS = {
   // Three dots in a row, as rings of radius 1 so the stroke fills them.
   more: 'M4 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0zM11 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0zM18 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0z',
   check: 'M5 12.5l4.5 4.5L19 7.5',
+  // The favourite mark: drawn open, filled by the caller (fill="currentColor") when on.
+  star: 'M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z',
   info: 'M20.5 12a8.5 8.5 0 1 1-17 0 8.5 8.5 0 0 1 17 0zM12 11v5M12 8h.01',
   search: 'M4.5 11a6.5 6.5 0 1 0 13 0 6.5 6.5 0 1 0-13 0zM16 16l4 4',
   warn: 'M12 4l9 16H3zM12 10v4M12 17h.01',

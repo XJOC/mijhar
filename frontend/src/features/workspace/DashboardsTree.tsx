@@ -2,10 +2,11 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 
 import type { WorkspaceFolder, WorkspaceProject } from '../../api/types';
+import { Icon } from '../../components/icons';
 import { t } from '../../i18n';
 import { FilterField } from './FilterField';
 import { Monogram } from './Monogram';
-import { countClass, groupHeadClass, groupLinkClass, leafItemClass } from './navStyles';
+import { countClass, groupHeadClass, groupLinkClass, leafItemClass, navItemClass } from './navStyles';
 import { Branch, Branches, ContainerRow } from './TreeRows';
 import { useOpen, type Open } from './useOpen';
 import { dashboardCount, defaultOpen, filterProjects, FILTER_PROJECTS_OVER, folderKey, projectKey, traces } from './treeModel';
@@ -107,6 +108,31 @@ function Heading({ label, to }: { label: string; to: string }) {
   );
 }
 
+/** "المفضلة": the starred dashboards, each with a filled star. The open one is marked once, in the tree below. */
+function Favorites({ projects }: { projects: readonly WorkspaceProject[] }) {
+  const favorites = projects.flatMap((project) => project.folders.flatMap((folder) => folder.dashboards.filter((dashboard) => dashboard.favorite)));
+  if (favorites.length === 0) {
+    return null;
+  }
+  return (
+    <section aria-label={t('home.favorites')} className="mb-2.5">
+      <div className={groupHeadClass}>
+        <h2>{t('home.favorites')}</h2>
+      </div>
+      <ul>
+        {favorites.map((dashboard) => (
+          <li key={dashboard.id}>
+            <Link to={`/dashboards/${String(dashboard.id)}`} className={navItemClass}>
+              <Icon name="star" size={14} fill="currentColor" className="text-accent-text" />
+              <span className="truncate">{dashboard.title}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 /**
  * Every project the person may see in one tree. With one project its level is
  * skipped and its folders sit under its name. Past eight projects a filter
@@ -124,6 +150,7 @@ export function DashboardsTree({ projects, dashboardId }: { projects: readonly W
   return (
     <div className="flex flex-col">
       {projects.length > FILTER_PROJECTS_OVER && <FilterField label={t('tree.filter_projects')} value={text} onChange={setText} />}
+      <Favorites projects={projects} />
       {only === undefined ? (
         <>
           <Heading label={t('tree.projects')} to="/dashboards" />

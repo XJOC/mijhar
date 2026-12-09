@@ -11,6 +11,7 @@ import { ExportPanel } from '../export/ExportPanel';
 import { ReceiptStrip } from '../export/ReceiptStrip';
 import { filtersSummary } from '../export/summary';
 import { useDashboardExport } from '../export/useDashboardExport';
+import { DashboardMenu, DashboardStar } from '../browse/DashboardTitleControls';
 import { useDashboardCrumbs } from '../workspace/useDashboardCrumbs';
 import { PublicTag } from './share/PublicTag';
 import { SharePanel } from './share/SharePanel';
@@ -89,6 +90,7 @@ export function DashboardHeader({
         <div>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <h1 className="text-headline font-semibold text-balance">{dashboard.title}</h1>
+            <DashboardStar dashboard={dashboard} />
             {canEdit && <PublicTag dashboardId={dashboard.id} onOpen={() => setShareOpen(true)} />}
           </div>
           {dashboard.description !== '' && (
@@ -109,6 +111,7 @@ export function DashboardHeader({
               <Icon name="refresh" />
             </IconButton>
           )}
+          {canEdit && <DashboardMenu dashboard={dashboard} />}
         </div>
       </div>
       <ReceiptStrip

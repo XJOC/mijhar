@@ -1,0 +1,46 @@
+import { useNavigate } from 'react-router';
+
+import type { DashboardView } from '../../api/types';
+import { t } from '../../i18n';
+import { findDashboard } from '../workspace/currentProject';
+import { useWorkspaceTree } from '../workspace/useWorkspaceTree';
+import { EditingScope } from './EditingScope';
+import { useEditing } from './editing';
+import { RowMenu } from './RowMenu';
+import { StarButton } from './StarButton';
+
+/** The favourite star beside the title; it waits for the tree, which carries the flag. */
+export function DashboardStar({ dashboard }: { dashboard: Pick<DashboardView, 'id' | 'title'> }) {
+  const tree = useWorkspaceTree();
+  const found = tree.data === undefined ? null : findDashboard(tree.data.projects, dashboard.id);
+  if (found === null) {
+    return null;
+  }
+  return <StarButton id={dashboard.id} title={dashboard.title} favorite={found.dashboard.favorite} />;
+}
+
+function Menu({ dashboard }: { dashboard: Pick<DashboardView, 'id' | 'title' | 'folder_id'> }) {
+  const { edit } = useEditing();
+  const navigate = useNavigate();
+  const groups = [
+    [{ label: t('browse.move_to'), icon: 'folder' as const, run: () => edit({ kind: 'move', dashboardId: dashboard.id }) }],
+    [
+      {
+        label: t('browse.delete_dashboard'),
+        danger: true,
+        // Deleting is irreversible, so it confirms on the folder page, under the tile it removes.
+        run: () => void navigate(`/folders/${String(dashboard.folder_id)}`, { state: { confirmDashboard: dashboard.id } }),
+      },
+    ],
+  ];
+  return <RowMenu label={t('browse.actions_of').replace('{name}', dashboard.title)} groups={groups} className="[&>button]:size-8" />;
+}
+
+/** "…" at the end of the title row, for admins: what is used monthly or less. */
+export function DashboardMenu({ dashboard }: { dashboard: Pick<DashboardView, 'id' | 'title' | 'folder_id'> }) {
+  return (
+    <EditingScope>
+      <Menu dashboard={dashboard} />
+    </EditingScope>
+  );
+}

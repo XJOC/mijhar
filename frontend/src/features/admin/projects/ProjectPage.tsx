@@ -11,7 +11,6 @@ import { WORKSPACE_TREE_KEY } from '../../workspace/useWorkspaceTree';
 import { AdminPage, AdminSection } from '../AdminPage';
 import { adminKeys, useAdminMutation, useProjects } from '../adminQueries';
 import { ConnectionTest } from './ConnectionTest';
-import { FoldersSection } from './FoldersSection';
 import { ProjectForm } from './ProjectForm';
 import { projectToForm } from './projectInput';
 
@@ -60,7 +59,6 @@ function ProjectDetails({ project }: { project: Project }) {
         />
       </AdminSection>
       <ConnectionTest projectId={project.id} fromScreen={project.connection !== null} />
-      <FoldersSection projectId={project.id} />
       <AdminSection title={t('projects.delete')}>
         <p className="text-control text-muted">{t('projects.delete_hint')}</p>
         <ConfirmAction
