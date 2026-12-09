@@ -13,6 +13,8 @@ mod builder_card_tests;
 #[cfg(test)]
 mod card_tab_tests;
 #[cfg(test)]
+mod labels_tests;
+#[cfg(test)]
 mod tab_delete_tests;
 #[cfg(test)]
 mod tab_tests;
@@ -54,6 +56,7 @@ fn api_v1(state: &AppState) -> Router<AppState> {
         .route("/widgets/{id}/export.csv", post(widgets::export))
         .route("/projects/{id}/preview-sql", post(preview::preview))
         .route("/projects/{id}/schema", get(explorer::schema))
+        .route("/projects/{id}/labels", get(explorer::labels))
         .route("/projects/{id}/tables/{table}/rows", get(explorer::rows))
         .route(
             "/projects/{id}/tables/{table}/export.csv",
