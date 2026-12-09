@@ -20,13 +20,14 @@ interface DrawerProps {
  * as a row of tiles, then the column. Closed, it is hidden from focus.
  */
 export function Drawer({ id, open, tall, onClose, children }: DrawerProps) {
+  // Opening shows it at once, so focus can enter; closing hides it only after it has slid away.
   const position = open
-    ? 'max-phone:translate-x-0'
-    : 'max-phone:invisible max-phone:translate-x-full rtl:max-phone:translate-x-full ltr:max-phone:-translate-x-full';
+    ? 'max-phone:visible max-phone:translate-x-0 max-phone:[transition:translate_240ms_var(--ease-standard)]'
+    : 'max-phone:invisible max-phone:translate-x-full rtl:max-phone:translate-x-full ltr:max-phone:-translate-x-full max-phone:[transition:translate_240ms_var(--ease-standard),visibility_0s_linear_240ms]';
   return (
     <div
       id={id}
-      className={`phone:contents max-phone:fixed max-phone:start-0 max-phone:top-0 max-phone:z-20 max-phone:flex max-phone:w-[min(320px,88vw)] max-phone:flex-col max-phone:border-e max-phone:border-seam-strong max-phone:bg-bg max-phone:transition-[translate,visibility] max-phone:duration-240 max-phone:ease-standard ${tall ? 'max-phone:bottom-0' : ''} ${position}`}
+      className={`phone:contents max-phone:fixed max-phone:start-0 max-phone:top-0 max-phone:z-20 max-phone:flex max-phone:w-[min(320px,88vw)] max-phone:flex-col max-phone:border-e max-phone:border-seam-strong max-phone:bg-bg ${tall ? 'max-phone:bottom-0' : ''} ${position}`}
     >
       <div className="hidden h-14 shrink-0 items-center justify-between ps-3.5 pe-2 max-phone:flex">
         <BrandMark />
