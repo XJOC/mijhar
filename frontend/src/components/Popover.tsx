@@ -8,15 +8,22 @@ interface PopoverProps {
   triggerClassName: string;
   /** Which inline edge the panel lines up with. */
   align?: 'start' | 'end';
+  /** Classes for the wrapper, such as a stacking order that lifts the trigger over a stretched link. */
+  className?: string;
+  /** On phones the panel is a bottom sheet instead of a dropdown (DESIGN.md, Navigation). */
+  sheet?: boolean;
   children: (close: () => void) => ReactNode;
 }
+
+const SHEET_PHONE =
+  'max-phone:fixed max-phone:inset-x-0 max-phone:bottom-0 max-phone:top-auto max-phone:mt-0 max-phone:rounded-b-none max-phone:rounded-t-sheet max-phone:p-2 max-phone:pb-5';
 
 /**
  * A button that opens a small panel under it, closed by Escape, by a click
  * outside, or by the panel's own actions. Flat like every surface: the raised
  * panel and a strong seam, no shadow (DESIGN.md, Elevation).
  */
-export function Popover({ trigger, label, triggerClassName, align = 'start', children }: PopoverProps) {
+export function Popover({ trigger, label, triggerClassName, align = 'start', className = '', sheet = false, children }: PopoverProps) {
   const [open, setOpen] = useState(false);
   const panelId = useId();
   const root = useRef<HTMLDivElement>(null);
@@ -46,7 +53,7 @@ export function Popover({ trigger, label, triggerClassName, align = 'start', chi
   }, [open]);
 
   return (
-    <div ref={root} className="relative">
+    <div ref={root} className={`relative ${className}`}>
       <button
         ref={button}
         type="button"
@@ -61,7 +68,7 @@ export function Popover({ trigger, label, triggerClassName, align = 'start', chi
       {open && (
         <div
           id={panelId}
-          className={`absolute top-full z-30 mt-1 min-w-56 rounded-md border border-seam-strong bg-panel-2 p-1 ${align === 'start' ? 'start-0' : 'end-0'}`}
+          className={`absolute top-full z-30 mt-1 min-w-56 rounded-md border border-seam-strong bg-panel-2 p-1 ${align === 'start' ? 'start-0' : 'end-0'} ${sheet ? SHEET_PHONE : ''}`}
         >
           {children(() => setOpen(false))}
         </div>

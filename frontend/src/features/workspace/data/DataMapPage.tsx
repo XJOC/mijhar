@@ -15,7 +15,7 @@ function Skeletons() {
   return (
     <div role="status" aria-label={t('state.loading')} aria-busy="true" className={`${seamedGridClass} ${PANEL_COLUMNS}`}>
       {[0, 1, 2].map((index) => (
-        <div key={index} className="flex flex-col gap-3 border-b border-e border-seam bg-panel p-4">
+        <div key={index} className="flex flex-col gap-3 -ms-px -mt-px border border-seam bg-panel p-4">
           <SkeletonBar className="h-8 w-2/3" />
           <SkeletonBar className="w-1/2" />
           <SkeletonBar className="w-4/5" />

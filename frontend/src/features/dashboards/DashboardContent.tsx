@@ -5,6 +5,7 @@ import type { DashboardView, FilterValues, Tab } from '../../api/types';
 import { EmptyState } from '../../components/EmptyState';
 import { t } from '../../i18n';
 import { useMe } from '../auth/useMe';
+import { PageCredit } from '../workspace/PageCredit';
 import { DashboardHeader } from './DashboardHeader';
 import { DrillNote } from './DrillNote';
 import { DrillProvider } from './DrillProvider';
@@ -83,7 +84,7 @@ export function DashboardContent({ dashboard }: { dashboard: DashboardView }) {
         <Panel dashboard={dashboard} tab={tab}>
           {board}
         </Panel>
-        <p className="mt-3.5 text-end text-label text-muted">{t('workspace.credit')}</p>
+        <PageCredit className="mt-3.5" />
       </div>
     </DrillProvider>
   );

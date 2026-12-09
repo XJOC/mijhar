@@ -68,7 +68,7 @@ function CellSkeletons() {
   return (
     <div role="status" aria-label={t('state.loading')} aria-busy="true" className={`${seamedGridClass} ${CELL_COLUMNS}`}>
       {Array.from({ length: 10 }, (_, index) => (
-        <div key={index} className="h-24 border-b border-e border-seam bg-panel" />
+        <div key={index} className="h-24 -ms-px -mt-px border border-seam bg-panel" />
       ))}
     </div>
   );

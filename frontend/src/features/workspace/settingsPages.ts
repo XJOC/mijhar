@@ -8,14 +8,15 @@ export interface SettingsItem {
 }
 
 export interface SettingsGroup {
-  /** The group's heading; the first group of the design has none and is built later. */
-  label: MessageKey;
+  /** The group's heading; the first group has none, so "عام" is not stuttered under a heading of the same word. */
+  label: MessageKey | null;
   items: readonly SettingsItem[];
 }
 
 // An item appears when its feature is built (docs/design/navigation.md,
-// Settings): general, identity, reports and the query log are not yet.
+// Settings): identity, reports and the query log are not yet.
 export const SETTINGS_MENU: readonly SettingsGroup[] = [
+  { label: null, items: [{ to: '/settings/general', label: 'settings.general' }] },
   {
     label: 'settings.group_people',
     items: [

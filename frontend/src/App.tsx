@@ -21,7 +21,6 @@ import { LazyDashboardEditorPage, LazyEditWidgetPage, LazyNewFromTablePage, Lazy
 import { LazyAlertLeavePage } from './features/mail/lazyRoutes';
 import { LazyPublicPage } from './features/public/lazyRoutes';
 import { DataGuard } from './features/workspace/DataGuard';
-import { HomePlaceholder } from './features/workspace/HomePlaceholder';
 import { LEGACY_ROUTES } from './features/workspace/legacyRoutes';
 import {
   LazyDashboardsBrowsePage,
@@ -29,6 +28,8 @@ import {
   LazyDataMapPage,
   LazyDataTablePage,
   LazyFolderBrowsePage,
+  LazyGeneralSettingsPage,
+  LazyHomePage,
   LazyPermissionsPage,
   LazyProjectBrowsePage,
   LazyProjectPage,
@@ -62,7 +63,7 @@ const router = createBrowserRouter(
       {/* A visitor with a link has no account: this page sits outside AuthGuard and reads no session. */}
       <Route path="/p/:token" element={<LazyPublicPage />} />
       <Route element={<AuthGuard />}>
-        <Route index element={<HomePlaceholder />} />
+        <Route index element={<LazyHomePage />} />
         <Route path="dashboards" element={<LazyDashboardsBrowsePage />} />
         <Route path="projects/:id" element={<LazyProjectBrowsePage />} />
         <Route path="folders/:id" element={<LazyFolderBrowsePage />} />
@@ -83,7 +84,8 @@ const router = createBrowserRouter(
         </Route>
         <Route path="settings" element={<SettingsGuard />}>
           <Route element={<SettingsLayout />}>
-            <Route index element={<Navigate to="people" replace />} />
+            <Route index element={<Navigate to="general" replace />} />
+            <Route path="general" element={<LazyGeneralSettingsPage />} />
             <Route path="people" element={<LazyUsersPage />} />
             <Route path="permissions" element={<LazyPermissionsPage />} />
             <Route path="databases" element={<LazyProjectsPage />} />

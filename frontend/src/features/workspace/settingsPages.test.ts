@@ -9,8 +9,12 @@ test('a settings page is found by its address, a database page under databases',
   expect(settingsItemOf('/settings/public-links')?.label).toBe('admin.public_links');
 });
 
+test('general is the first item', () => {
+  expect(settingsItemOf('/settings/general')?.label).toBe('settings.general');
+});
+
 test('an address with no item names none', () => {
-  expect(settingsItemOf('/settings/general')).toBeUndefined();
+  expect(settingsItemOf('/settings/identity')).toBeUndefined();
   expect(settingsItemOf('/dashboards')).toBeUndefined();
 });
 
