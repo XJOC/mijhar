@@ -46,6 +46,11 @@ function Opened({ link, now }: { link: PublicLink; now: number }) {
   );
 }
 
+/** A dashboard in a project itself has one name to show, not the same one twice. */
+function placeOf({ project_name: project, folder_name: folder }: PublicLink): string {
+  return project === folder ? folder : fill(t('links.path'), { project, folder });
+}
+
 interface LinkRowProps {
   link: PublicLink;
   now: number;
@@ -78,10 +83,7 @@ export function LinkRow({ link, now, onRevoked }: LinkRowProps) {
           <Link to={`/dashboards/${String(link.dashboard_id)}`} className="font-semibold text-ink no-underline hover:text-accent-text">
             {link.dashboard_title}
           </Link>
-          {/* A dashboard in a project itself has one name to show, not the same one twice. */}
-          <span className="block text-label text-muted">
-            {link.project_name === link.folder_name ? link.folder_name : fill(t('links.path'), { project: link.project_name, folder: link.folder_name })}
-          </span>
+          <span className="block text-label text-muted">{placeOf(link)}</span>
           <span className="mt-1 hidden text-label text-ink-2 max-phone:block">
             <Fixed link={link} />
           </span>
