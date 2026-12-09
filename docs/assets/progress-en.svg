@@ -32,10 +32,10 @@
   <rect class="track" x="28" y="96" width="664" height="8" rx="4" />
   <rect class="fill done" x="28" y="96" width="664" height="8" rx="4" />
 
-  <text class="label" x="28" y="136">Metabase feature parity <tspan class="note">· 4 of 9</tspan></text>
-  <text class="pct" x="692" y="136" text-anchor="end">44%</text>
+  <text class="label" x="28" y="136">Metabase feature parity <tspan class="note">· 5 of 9</tspan></text>
+  <text class="pct" x="692" y="136" text-anchor="end">56%</text>
   <rect class="track" x="28" y="148" width="664" height="8" rx="4" />
-  <rect class="fill r2" x="28" y="148" width="295" height="8" rx="4" />
+  <rect class="fill r2" x="28" y="148" width="369" height="8" rx="4" />
 
   <text class="label" x="28" y="188">Databases <tspan class="note">· MySQL, MariaDB and PostgreSQL now, SQLite next</tspan></text>
   <text class="pct" x="692" y="188" text-anchor="end">67%</text>

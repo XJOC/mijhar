@@ -145,3 +145,9 @@
 | v2 | [`builder-sql`](tracks/builder-sql.md) | منشئ الأسئلة: توليد SQL من التعريف في المتصفح | v2، مدموج |
 | v2 | [`db-server`](tracks/db-server.md) | قاعدة المشروع من شاشة الإدارة: الخادم، وكلمة القاعدة مشفّرة | v2، مدموج |
 | v2 | [`db-web`](tracks/db-web.md) | قاعدة المشروع من شاشة الإدارة: الواجهة | v2، مدموج |
+| v2 | [`mem-argon2`](tracks/mem-argon2.md) | الذاكرة تحت 50 MB بعد الدخول بكلمة مرور: عتبة `mmap` ثابتة في الصورة ووحدة systemd | v2، مدموج |
+| v2 | [`builder-store`](tracks/builder-store.md) | منشئ الأسئلة: حفظ التعريف وأسماء الأعمدة في الخادم | v2، مدموج |
+| v2 | [`builder-explorer`](tracks/builder-explorer.md) | أسماء الأعمدة وزر المنشئ في مستعرض الجداول | v2، مدموج |
+| v2 | [`drill-server`](tracks/drill-server.md) | النقر على الرسم يفتح صفوف التفصيل: الخادم | v2، مدموج |
+| v2 | [`drill-web`](tracks/drill-web.md) | النقر على الرسم يفتح صفوف التفصيل: الواجهة | v2، مدموج |
+| v2 | [`share-pdf`](tracks/share-pdf.md) | تصدير PDF للبطاقة واللوحة، وقائمة التنزيل | v2، مدموج |
