@@ -207,11 +207,7 @@ impl Scope<'_> {
                     "the value must be a typed text",
                 ));
             };
-            // Whether Metabase reads `%` and `_` in a typed text as wildcards
-            // is not in the rules, so such a text is not translated.
-            if typed.contains(['%', '_', '\\']) {
-                return Err(Refusal::Cannot("a LIKE wildcard in a typed text"));
-            }
+            let typed = escape_like(typed);
             let pattern = match kind {
                 TextMatch::Contains => format!("%{typed}%"),
                 TextMatch::StartsWith => format!("{typed}%"),
@@ -220,9 +216,9 @@ impl Scope<'_> {
             let pattern = text(&pattern)?;
             let like = if negated { "NOT LIKE" } else { "LIKE" };
             terms.push(if case_sensitive {
-                format!("{c} {like} {pattern}")
+                format!("{c} {like} {pattern} ESCAPE '!'")
             } else {
-                format!("LOWER({c}) {like} LOWER({pattern})")
+                format!("LOWER({c}) {like} LOWER({pattern}) ESCAPE '!'")
             });
         }
         Ok(match (negated, terms.as_slice()) {
@@ -232,6 +228,20 @@ impl Scope<'_> {
             (true, many) => format!("(({}) OR {c} IS NULL)", many.join(" AND ")),
         })
     }
+}
+
+/// What the author typed is text to find, so the characters a LIKE
+/// pattern reads specially get `!` in front. `!` rather than `\` because
+/// a backslash escape depends on the server's `sql_mode`.
+fn escape_like(typed: &str) -> String {
+    let mut out = String::with_capacity(typed.len());
+    for c in typed.chars() {
+        if matches!(c, '!' | '%' | '_') {
+            out.push('!');
+        }
+        out.push(c);
+    }
+    out
 }
 
 fn not(negated: bool) -> &'static str {
@@ -517,50 +527,73 @@ mod tests {
         let note = "`orders`.`note`";
         assert_eq!(
             cond(op("contains", 6, &[json!("ab")])),
-            format!("{note} LIKE '%ab%'")
+            format!("{note} LIKE '%ab%' ESCAPE '!'")
         );
         assert_eq!(
             cond(op("starts-with", 6, &[json!("ab")])),
-            format!("{note} LIKE 'ab%'")
+            format!("{note} LIKE 'ab%' ESCAPE '!'")
         );
         assert_eq!(
             cond(op("ends-with", 6, &[json!("ab")])),
-            format!("{note} LIKE '%ab'")
+            format!("{note} LIKE '%ab' ESCAPE '!'")
         );
         let both = op("contains", 6, &[json!("a"), json!("b")]);
         assert_eq!(
             cond(both),
-            format!("({note} LIKE '%a%' OR {note} LIKE '%b%')")
+            format!("({note} LIKE '%a%' ESCAPE '!' OR {note} LIKE '%b%' ESCAPE '!')")
         );
         let none = op("does-not-contain", 6, &[json!("a")]);
         assert_eq!(
             cond(none),
-            format!("({note} NOT LIKE '%a%' OR {note} IS NULL)")
+            format!("({note} NOT LIKE '%a%' ESCAPE '!' OR {note} IS NULL)")
         );
         let neither = op("does-not-contain", 6, &[json!("a"), json!("b")]);
-        let expected =
-            format!("(({note} NOT LIKE '%a%' AND {note} NOT LIKE '%b%') OR {note} IS NULL)");
+        let expected = format!(
+            "(({note} NOT LIKE '%a%' ESCAPE '!' AND {note} NOT LIKE '%b%' ESCAPE '!') OR {note} IS NULL)"
+        );
         assert_eq!(cond(neither), expected);
         let loose = json!(["contains", {"case-sensitive": false}, fld(6), "Ab"]);
-        assert_eq!(cond(loose), format!("LOWER({note}) LIKE LOWER('%Ab%')"));
+        assert_eq!(
+            cond(loose),
+            format!("LOWER({note}) LIKE LOWER('%Ab%') ESCAPE '!'")
+        );
         let loose_not = json!(["does-not-contain", {"case-sensitive": false}, fld(6), "Ab"]);
-        let expected = format!("(LOWER({note}) NOT LIKE LOWER('%Ab%') OR {note} IS NULL)");
+        let expected =
+            format!("(LOWER({note}) NOT LIKE LOWER('%Ab%') ESCAPE '!' OR {note} IS NULL)");
         assert_eq!(cond(loose_not), expected);
     }
 
     #[test]
-    fn a_like_wildcard_in_a_typed_text_is_not_translated() {
-        for typed in ["50%", "a_b", r"a\b"] {
-            let err = condition(op("contains", 6, &[json!(typed)])).unwrap_err();
+    fn like_wildcards_and_the_escape_character_in_a_typed_text_are_escaped() {
+        let note = "`orders`.`note`";
+        let cases = [
+            ("50%", "%50!%%"),
+            ("a_b", "%a!_b%"),
+            ("a!b", "%a!!b%"),
+            (r"a\b", r"%a\\b%"),
+        ];
+        for (typed, pattern) in cases {
             assert_eq!(
-                err,
-                Refusal::Cannot("a LIKE wildcard in a typed text"),
+                cond(op("contains", 6, &[json!(typed)])),
+                format!("{note} LIKE '{pattern}' ESCAPE '!'"),
                 "{typed}"
             );
         }
+        assert_eq!(
+            cond(op("starts-with", 6, &[json!("_x")])),
+            format!("{note} LIKE '!_x%' ESCAPE '!'")
+        );
+        assert_eq!(
+            cond(op("does-not-contain", 6, &[json!("%")])),
+            format!("({note} NOT LIKE '%!%%' ESCAPE '!' OR {note} IS NULL)")
+        );
+        let loose = json!(["ends-with", {"case-sensitive": false}, fld(6), "A_"]);
+        assert_eq!(
+            cond(loose),
+            format!("LOWER({note}) LIKE LOWER('%A!_') ESCAPE '!'")
+        );
     }
 
-    #[test]
     fn typed_values_are_escaped_and_placeholders_refused() {
         let tricky = r"it's a\b 50%_";
         assert_eq!(
