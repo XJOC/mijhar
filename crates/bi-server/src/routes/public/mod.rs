@@ -58,4 +58,6 @@ async fn open_link(state: &AppState, token: &str) -> Result<public_links::Public
 }
 
 #[cfg(test)]
+mod relative_tests;
+#[cfg(test)]
 mod tests;

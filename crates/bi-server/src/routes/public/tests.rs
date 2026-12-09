@@ -48,7 +48,7 @@ async fn board(state: &AppState) -> (i64, i64, i64) {
 
 /// Makes a link through the admin route, as the page does, and returns its
 /// id and token.
-async fn make_link(state: &AppState, dashboard: i64, filters: Value) -> (i64, String) {
+pub(super) async fn make_link(state: &AppState, dashboard: i64, filters: Value) -> (i64, String) {
     let (_admin, cookie) = signed_in(&state.pool, "a@x.com", Role::Admin, 3600)
         .await
         .unwrap();
@@ -63,81 +63,27 @@ async fn make_link(state: &AppState, dashboard: i64, filters: Value) -> (i64, St
     (id, token)
 }
 
-async fn open(state: &AppState, token: &str) -> Sent {
+pub(super) async fn open(state: &AppState, token: &str) -> Sent {
     let uri = format!("/api/v1/public/{token}");
     send(state, api_request(Method::GET, &uri, None, None))
         .await
         .unwrap()
 }
 
-async fn run(state: &AppState, token: &str, widget: i64) -> Sent {
+pub(super) async fn run(state: &AppState, token: &str, widget: i64) -> Sent {
     let uri = format!("/api/v1/public/{token}/widgets/{widget}/run");
     send(state, api_request(Method::POST, &uri, None, None))
         .await
         .unwrap()
 }
 
-fn cached(owner: Owner, filters: FilterValues, state: &AppState) {
+pub(super) fn cached(owner: Owner, filters: FilterValues, state: &AppState) {
     let output = Output {
         chunks: vec![br#"{"columns":["n"],"rows":[[7]],"truncated":false}"#.to_vec()],
         rows: 1,
         truncated: false,
     };
     state.cache.keep(owner, filters, output);
-}
-
-#[tokio::test]
-async fn a_link_with_a_relative_date_moves_with_the_days() {
-    let (_dir, state) = test_support::state().await.unwrap();
-    let project = fixtures::project(&state.pool, "alpha", true).await;
-    let folder = fixtures::folder(&state.pool, project.id, "A", 0).await;
-    let filters = vec![fixtures::date_filter("day"), fixtures::text_filter("city")];
-    let dashboard = fixtures::dashboard_with_filters(&state.pool, folder.id, filters).await;
-    let widget = fixtures::sql_widget(&state.pool, dashboard.id, "SELECT 1 AS n").await;
-
-    // The words are kept as the admin wrote them, and must be well formed.
-    let (_admin, cookie) = signed_in(&state.pool, "b@x.com", Role::Admin, 3600)
-        .await
-        .unwrap();
-    let uri = format!("/api/v1/admin/dashboards/{}/public-links", dashboard.id);
-    for bad in [
-        json!({ "city": ["@day:1"] }),
-        json!({ "day": ["@day:400"] }),
-    ] {
-        let body = json!({ "filters": bad });
-        let sent = call(&state, Method::POST, &uri, &cookie, Some(body))
-            .await
-            .unwrap();
-        assert_eq!(sent.status, StatusCode::UNPROCESSABLE_ENTITY);
-    }
-    let (id, token) = make_link(&state, dashboard.id, json!({ "day": ["@day:0"] })).await;
-    let stored = public_links::list(&state.pool, Some(dashboard.id))
-        .await
-        .unwrap();
-    assert_eq!(stored[0].id, id);
-    assert_eq!(stored[0].filters.0["day"], ["@day:0"]);
-
-    // The visitor sees today's date, and the run's cache key holds it.
-    let today =
-        crate::dates::Relative::Day(0).resolve(crate::dates::now(), state.config.utc_offset);
-    let sent = open(&state, &token).await;
-    assert_eq!(
-        sent.body["filters"],
-        json!([{ "label": "day", "values": [today] }])
-    );
-    let owner = Owner {
-        widget_id: widget.id,
-        dashboard_id: dashboard.id,
-        project_id: project.id,
-    };
-    cached(
-        owner,
-        FilterValues::from([("day".to_owned(), vec![today])]),
-        &state,
-    );
-    let sent = run(&state, &token, widget.id).await;
-    assert_eq!(sent.status, StatusCode::OK);
-    assert_eq!(sent.body["rows"], json!([[7]]));
 }
 
 #[tokio::test]
