@@ -78,9 +78,10 @@
 
 * `cargo fmt --all -- --check`: نجح (ضمن `just check`).
 * `cargo clippy --workspace --all-targets -- -D warnings`: نجح (ضمن `just check`).
-* `cargo test --workspace`: نجح (ضمن `just check`: 1068 اختباراً بلا فشل قبل آخر إضافتين، ثم أعيد التشغيل كاملاً في الفحص الأخير بعد الدمج، النتيجة في آخر هذا القسم).
+* `cargo test --workspace`: نجح (ضمن `just check`، وأُعيد كاملاً بعد `git merge main`: كل سطور `test result` بلا فشل).
 * `npm run typecheck` و`lint` و`test` و`build`: نجحت (ضمن `just check`، بعد `npm ci` في هذا المجلد).
 * `check-rules.sh` (ذاتي ثم فعلي، ويشمل أن لكل رمز خطأ سطر ترجمة): نجح ضمن `just check`.
+* `just check` كاملاً بعد دمج `main` فيه: نجح (رمز الخروج 0).
 * `just test-db` (`MYSQL_PORT=33521 MARIADB_PORT=33522 POSTGRES_PORT=33523 COMPOSE_PROJECT_NAME=mijhar-share-links`): نجح كاملاً على MySQL 8.4 وMariaDB 11.4 وPostgreSQL 17. ملف `tests/public_links.rs` فيه 13 اختباراً حياً نجحت كلها على كل من MySQL وMariaDB.
 * `just mem` بـ`PORT=8181` وMySQL مؤقتة على 33523 (حاوية `mijhar-links-mem-mysql`): انظر القسم التالي. حذفت `target/release` والحاوية والصورة بعده. لم ألمس 8080.
 
