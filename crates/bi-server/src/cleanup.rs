@@ -1,5 +1,5 @@
 //! Periodic deletes from section 6: expired sessions and query logs older
-//! than 90 days, at startup and then every hour. And expired results leave
+//! than 90 days, alert events and report runs older than 90 days, at startup and then every hour. And expired results leave
 //! the result cache every few seconds, so a quiet server gives back what a
 //! busy minute kept.
 
@@ -51,6 +51,10 @@ async fn run_once(pool: &SqlitePool) {
         Ok(removed) => tracing::debug!(removed, "old query logs removed"),
         Err(err) => tracing::warn!(error = %err, "query log cleanup failed"),
     }
+    match cleanup::delete_old_history(pool).await {
+        Ok(removed) => tracing::debug!(removed, "old alert events and report runs removed"),
+        Err(err) => tracing::warn!(error = %err, "history cleanup failed"),
+    }
 }
 
 #[cfg(test)]
@@ -85,5 +89,41 @@ mod tests {
                 .unwrap()
                 .is_some()
         );
+    }
+
+    #[tokio::test]
+    async fn removes_alert_events_and_report_runs_older_than_90_days() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        let (me, _) = signed_in(&state.pool, "a@x.com", Role::Admin, 3600)
+            .await
+            .unwrap();
+        let project = test_support::fixtures::project(&state.pool, "alpha", true).await;
+        let folder = test_support::fixtures::folder(&state.pool, project.id, "A", 0).await;
+        let dashboard = test_support::fixtures::dashboard(&state.pool, folder.id, "D").await;
+        let widget = test_support::fixtures::widget(&state.pool, dashboard.id, "W", 0).await;
+        sqlx::query(
+            "INSERT INTO alerts (widget_id, name, op, limit_text, frequency, created_by) \
+             VALUES (?, 'a', 'gt', '1', 'hourly', ?)",
+        )
+        .bind(widget.id)
+        .bind(me.id)
+        .execute(&state.pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO alert_events (alert_id, kind, created_at) VALUES \
+             (1, 'fired', datetime('now', '-91 days')), (1, 'fired', datetime('now', '-1 days'))",
+        )
+        .execute(&state.pool)
+        .await
+        .unwrap();
+
+        run_once(&state.pool).await;
+
+        let left: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM alert_events")
+            .fetch_one(&state.pool)
+            .await
+            .unwrap();
+        assert_eq!(left, 1);
     }
 }

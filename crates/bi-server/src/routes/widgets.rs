@@ -15,7 +15,7 @@ use bi_engine::xlsx::Sheet;
 use bi_store::StoreError;
 use bi_store::json_fields::DashboardFilter;
 use bi_store::models::{QuerySource, User, Widget};
-use bi_store::repos::{dashboards, folders, permissions, projects, widgets};
+use bi_store::repos::{dashboards, permissions, projects, widgets};
 use serde::Deserialize;
 
 use crate::auth::CurrentUser;
@@ -25,7 +25,7 @@ use crate::query::filters::{self, FilterValues};
 use crate::query::log::RunContext;
 use crate::query::slot::hold;
 use crate::query::{self, json_response};
-use crate::rbac;
+use crate::routes::card::Card;
 use crate::routes::input::{JsonBody, PathParams};
 use crate::state::AppState;
 
@@ -70,45 +70,40 @@ pub async fn export(
 
 /// A widget the user may run, with what running it needs. The rows routes
 /// open a card the same way.
-pub(super) struct Target {
-    pub(super) widget: Widget,
+pub(crate) struct Target {
+    pub(crate) widget: Widget,
     /// The project the widget reads from.
-    pub(super) project_id: i64,
-    pub(super) source: ProjectSource,
-    pub(super) filters: Vec<DashboardFilter>,
+    pub(crate) project_id: i64,
+    pub(crate) source: ProjectSource,
+    pub(crate) filters: Vec<DashboardFilter>,
 }
 
 impl Target {
     /// A widget the user may not run is `403` whether or not its project is
     /// active; an admin running an inactive project gets `project_inactive`.
     pub(super) async fn open(state: &AppState, user: &User, id: i64) -> Result<Self, AppError> {
-        let pool = &state.pool;
-        let found = widgets::get(pool, id).await?;
-        let folder = folders::get(pool, found.folder_id).await?;
-        let project = projects::get(pool, found.project_id).await?;
-        let home = if found.project_id == found.dashboard_project_id {
-            None
-        } else {
-            Some(projects::get(pool, found.dashboard_project_id).await?)
-        };
-        let home = home.as_ref().unwrap_or(&project);
-        let perms = permissions::for_user(pool, user.id).await?;
-        if !rbac::can_run_widget(user.role, &perms, home, &folder, &project) {
+        let card = Card::load(&state.pool, id).await?;
+        let perms = permissions::for_user(&state.pool, user.id).await?;
+        if !card.can_run(user.role, &perms) {
             return Err(AppError::Forbidden);
         }
-        // A text card has no query. This comes after the permission check so
-        // a stranger learns nothing about the card, and before the project is
-        // looked at so an inactive or unconfigured project cannot answer for it.
-        if found.widget.chart_type.is_text() {
+        Self::of(state, &card).await
+    }
+
+    /// The target of a card whose permission was settled by the caller.
+    /// A text card has no query. This comes after the permission check so
+    /// a stranger learns nothing about the card, and before the project is
+    /// looked at so an inactive or unconfigured project cannot answer for it.
+    pub(crate) async fn of(state: &AppState, card: &Card) -> Result<Self, AppError> {
+        if card.found.widget.chart_type.is_text() {
             return Err(AppError::InvalidInput);
         }
-        let source = query::runnable_source(state, &project)?;
-        let dashboard = dashboards::get(pool, found.widget.dashboard_id).await?;
+        let source = query::runnable_source(state, &card.project)?;
         Ok(Self {
-            widget: found.widget,
-            project_id: project.id,
+            widget: card.found.widget.clone(),
+            project_id: card.project.id,
             source,
-            filters: dashboard.filters,
+            filters: card.dashboard.filters.clone(),
         })
     }
 
@@ -145,7 +140,7 @@ impl Target {
         })
     }
 
-    pub(super) fn owner(&self) -> Owner {
+    pub(crate) fn owner(&self) -> Owner {
         Owner {
             widget_id: self.widget.id,
             dashboard_id: self.widget.dashboard_id,

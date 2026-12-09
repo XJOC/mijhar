@@ -21,6 +21,10 @@ clap = { version = "4", default-features = false, features = ["std", "derive", "
 # Reads `sqlx` rows one at a time (`TryStreamExt`); nothing else is needed.
 futures-util = { version = "0.3", default-features = false }
 getrandom = "0.3"
+# Alert and report mail over the organization's own SMTP server: STARTTLS or
+# TLS with rustls (ring, no OpenSSL), authentication, and encoded Arabic
+# headers. No `pool`: one job sends on one connection it opens itself.
+lettre = { version = "0.11", default-features = false, features = ["smtp-transport", "tokio1", "tokio1-rustls", "ring", "webpki-roots", "builder", "hostname"] }
 # The widget result cache. `sync` only: no async runtime of its own, and
 # housekeeping runs on the threads that use the cache.
 moka = { version = "0.12", default-features = false, features = ["sync"] }

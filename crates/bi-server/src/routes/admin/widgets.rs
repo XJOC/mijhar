@@ -58,6 +58,27 @@ pub struct WidgetBody {
     /// left out, not `null`, for everyone else.
     #[serde(skip_serializing_if = "Option::is_none")]
     builder: Option<Option<BuilderDef>>,
+    /// Admins only, on cards that run a query: how many alerts the card has.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    alerts: Option<CardAlerts>,
+}
+
+/// What the dashboard shows beside a card that has alerts.
+#[derive(Debug, Clone, Copy, Default, Serialize)]
+pub struct CardAlerts {
+    count: i64,
+    met: i64,
+    failed: i64,
+}
+
+impl From<bi_store::repos::alerts::CardAlerts> for CardAlerts {
+    fn from(found: bi_store::repos::alerts::CardAlerts) -> Self {
+        Self {
+            count: found.count,
+            met: found.met,
+            failed: found.failed,
+        }
+    }
 }
 
 impl WidgetBody {
@@ -80,7 +101,18 @@ impl WidgetBody {
             height: widget.height,
             project_id,
             builder: for_admin.then_some(widget.builder),
+            alerts: None,
         }
+    }
+
+    /// Fills the alert counts of a card that runs a query; `found` is the
+    /// dashboard's counts, and a card with none has zeros.
+    pub fn with_alerts(mut self, found: &[bi_store::repos::alerts::CardAlerts]) -> Self {
+        if !self.chart_type.is_text() {
+            let own = found.iter().find(|c| c.widget_id == self.id);
+            self.alerts = Some(own.map_or_else(CardAlerts::default, |c| (*c).into()));
+        }
+        self
     }
 }
 

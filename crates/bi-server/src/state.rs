@@ -8,6 +8,7 @@ use crate::auth::Attempts;
 use crate::auth::password::Hasher;
 use crate::cleanup;
 use crate::config::Config;
+use crate::mail::Turn;
 use crate::query::cache::ResultCache;
 use crate::query::exports::Exports;
 use crate::query::rate::LinkRates;
@@ -40,6 +41,8 @@ pub struct AppState {
     /// result slot, so however many links are open they use one of the
     /// shared slots at a time.
     pub public_turn: Slots,
+    /// One mail job at a time: a scheduled check, a manual one, a test send.
+    pub mail_turn: Turn,
 }
 
 impl AppState {
@@ -59,6 +62,7 @@ impl AppState {
             attempts: Attempts::new(),
             link_rates: LinkRates::new(),
             public_turn: Slots::new(1),
+            mail_turn: Turn::new(),
             config: Arc::new(config),
         }
     }

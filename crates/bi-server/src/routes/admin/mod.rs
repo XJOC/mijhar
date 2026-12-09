@@ -1,9 +1,11 @@
 //! `/admin/*`: every handler takes `AdminUser` first, so the admin check
 //! lives in that extractor and nowhere else.
 
+pub(super) mod alerts;
 pub(super) mod dashboards;
 mod folders;
 mod labels;
+mod mail;
 mod permissions;
 #[cfg(test)]
 mod project_connection_tests;
@@ -61,6 +63,15 @@ pub fn router() -> Router<AppState> {
             "/dashboards/{id}",
             put(dashboards::update).delete(dashboards::delete),
         )
+        .route("/mail", get(mail::status))
+        .route("/alerts", get(alerts::list).post(alerts::create))
+        .route("/alerts/preview", post(alerts::preview))
+        .route("/alerts/test", post(alerts::test))
+        .route(
+            "/alerts/{id}",
+            get(alerts::get).put(alerts::update).delete(alerts::delete),
+        )
+        .route("/alerts/{id}/check", post(alerts::check_now))
         .route("/public-links", get(public_links::list))
         .route("/dashboards/{id}/public-links", post(public_links::create))
         .route("/public-links/{id}", delete(public_links::delete))

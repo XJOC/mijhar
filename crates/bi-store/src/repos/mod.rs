@@ -1,6 +1,7 @@
 //! Repositories return stored data as-is. Whether a user may see a record is
 //! decided by the caller (`rbac.rs` in `bi-server`), not here.
 
+pub mod alerts;
 pub mod cleanup;
 pub mod dashboards;
 pub mod folders;

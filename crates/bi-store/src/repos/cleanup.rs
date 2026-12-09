@@ -19,3 +19,17 @@ pub async fn delete_old_query_logs(pool: &SqlitePool) -> Result<u64, StoreError>
         .await?;
     Ok(done.rows_affected())
 }
+
+/// Removes alert events and report runs older than 90 days, and returns how
+/// many rows went. They are history kept for the screens, not for the logic.
+pub async fn delete_old_history(pool: &SqlitePool) -> Result<u64, StoreError> {
+    let events =
+        sqlx::query("DELETE FROM alert_events WHERE created_at < datetime('now', '-90 days')")
+            .execute(pool)
+            .await?;
+    let runs =
+        sqlx::query("DELETE FROM report_runs WHERE started_at < datetime('now', '-90 days')")
+            .execute(pool)
+            .await?;
+    Ok(events.rows_affected() + runs.rows_affected())
+}
