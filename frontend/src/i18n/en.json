@@ -1605,5 +1605,6 @@
   "general.seamed_hint": "Cells parted by a thin line. Denser, and the default.",
   "general.spaced_hint": "Each card has its own frame, with a small gap between them.",
   "general.unsaved": "Unsaved change",
-  "general.saved": "Saved"
+  "general.saved": "Saved",
+  "browse.list_separator": ", "
 }

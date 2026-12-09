@@ -28,7 +28,7 @@ function Foot({ match }: { match: PanelMatch }) {
         {t('browse.found_in')}{' '}
         {match.hits.slice(0, PANEL_BOARDS).map((dashboard, index) => (
           <span key={dashboard.id}>
-            {index > 0 && '، '}
+            {index > 0 && t('browse.list_separator')}
             <Link to={`/dashboards/${String(dashboard.id)}`} className="relative z-10 text-accent-text hover:underline">
               {dashboard.title}
             </Link>

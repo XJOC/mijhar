@@ -1773,5 +1773,6 @@
   "general.seamed_hint": "خلايا يفصلها خط رفيع. أكثف، وهي الافتراضي.",
   "general.spaced_hint": "لكل بطاقة إطارها، وبينها فراغ صغير.",
   "general.unsaved": "تغيير غير محفوظ",
-  "general.saved": "تم الحفظ"
+  "general.saved": "تم الحفظ",
+  "browse.list_separator": "، "
 }
