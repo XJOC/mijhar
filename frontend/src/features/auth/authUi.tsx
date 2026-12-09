@@ -249,7 +249,6 @@ export function PasswordField({
           id={id}
           name={name}
           onBlur={onBlur}
-        onBlur={onBlur}
           type={visible ? 'text' : 'password'}
           value={value}
           readOnly={readOnly}
