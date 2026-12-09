@@ -5,6 +5,7 @@ mod bucket;
 mod civil;
 mod coltype;
 mod cond;
+mod definition;
 mod expr;
 mod ident;
 mod interval;
@@ -21,6 +22,7 @@ mod summary;
 #[cfg(test)]
 mod testing;
 
+pub(crate) use self::definition::Unfit;
 use self::scope::Base;
 pub(crate) use self::scope::OutCol;
 use super::ast::{Query, Source};
@@ -30,6 +32,7 @@ use super::source::{self, Definition};
 use super::{Context, Param};
 use crate::classify::CardVariable;
 use crate::export::Card;
+use bi_store::builder::BuilderDef;
 
 /// A question may be built on a question that is built on a question; past
 /// this many it is refused, so a loop cannot run away.
@@ -46,6 +49,9 @@ pub(crate) struct Translated {
     pub(crate) aggregations: usize,
     /// The variables of the dashboard filters mapped to the question.
     pub(crate) variables: Vec<CardVariable>,
+    /// The question as the builder writes it, or why it does not fit. The
+    /// SQL above is what the card runs either way.
+    pub(crate) definition: Result<BuilderDef, Unfit>,
 }
 
 /// `level` counts the questions from the top one (1) down to this one.
@@ -71,6 +77,7 @@ pub(super) fn translate_card(
             breakouts: 0,
             aggregations: 0,
             variables: Vec::new(),
+            definition: Err(Unfit::Shape("a SQL question")),
         }),
     }
 }
@@ -124,6 +131,9 @@ fn translate_query(
     }
     let mut last = previous.ok_or_else(|| Refusal::shape("stages", "at least one stage"))?;
     last.variables = variables;
+    if query.stages.len() > 1 {
+        last.definition = Err(Unfit::Shape("a question with more than one stage"));
+    }
     Ok(last)
 }
 

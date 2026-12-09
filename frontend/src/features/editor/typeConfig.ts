@@ -42,6 +42,9 @@ export function visualFor(type: ChartType, visual: VisualConfig): VisualConfig {
   if (type === 'combo' && present(visual.second_axis)) {
     out.second_axis = visual.second_axis;
   }
+  if (present(visual.click)) {
+    out.click = visual.click;
+  }
   return out;
 }
 
@@ -94,6 +97,9 @@ export function setKpiMode(visual: VisualConfig, mode: KpiMode): VisualConfig {
   const single: VisualConfig = { x: null, y: [], money: visual.money };
   if (present(visual.better)) {
     single.better = visual.better;
+  }
+  if (present(visual.click)) {
+    single.click = visual.click;
   }
   return single;
 }

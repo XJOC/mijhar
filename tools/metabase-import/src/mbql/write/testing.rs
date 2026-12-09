@@ -120,9 +120,18 @@ pub(super) fn translate_params(
     top: i64,
     params: &[Param],
 ) -> Result<Translated, Refusal> {
-    let catalog = catalog();
+    translate_in(&catalog(), cards, top, params)
+}
+
+/// The same on a catalog of the caller's.
+pub(super) fn translate_in(
+    catalog: &Catalog,
+    cards: Vec<Value>,
+    top: i64,
+    params: &[Param],
+) -> Result<Translated, Refusal> {
     let cards: Vec<Card> = serde_json::from_value(Value::Array(cards)).unwrap();
-    let ctx = Context::new(&catalog, &cards);
+    let ctx = Context::new(catalog, &cards);
     let card = cards.iter().find(|c| c.id == top).unwrap();
     let translated = translate(&ctx, card, params)?;
     accepted(&translated);

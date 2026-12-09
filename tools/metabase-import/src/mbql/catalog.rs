@@ -16,6 +16,7 @@ struct RawField {
     table_id: Option<i64>,
     table: Option<RawFieldTable>,
     fk_target_field_id: Option<i64>,
+    display_name: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -27,6 +28,8 @@ struct RawFieldTable {
 struct RawTable {
     id: i64,
     name: String,
+    db_id: Option<i64>,
+    display_name: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -39,12 +42,23 @@ pub(crate) struct FieldInfo {
     pub(crate) base_type: Option<String>,
     /// The column a foreign key points at.
     pub(crate) target: Option<i64>,
+    /// The name Metabase shows for the column.
+    pub(crate) display_name: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct TableInfo {
+    pub(crate) name: String,
+    /// The Metabase database the table is in.
+    pub(crate) database: Option<i64>,
+    /// The name Metabase shows for the table.
+    pub(crate) display_name: Option<String>,
 }
 
 #[derive(Debug, Default)]
 pub(crate) struct Catalog {
     fields: HashMap<i64, FieldInfo>,
-    tables: HashMap<i64, String>,
+    tables: HashMap<i64, TableInfo>,
 }
 
 impl Catalog {
@@ -70,11 +84,22 @@ impl Catalog {
                         table_name: f.table.map(|t| t.name),
                         base_type: f.base_type,
                         target: f.fk_target_field_id,
+                        display_name: f.display_name,
                     };
                     (f.id, info)
                 })
                 .collect(),
-            tables: tables.into_iter().map(|t| (t.id, t.name)).collect(),
+            tables: tables
+                .into_iter()
+                .map(|t| {
+                    let info = TableInfo {
+                        name: t.name,
+                        database: t.db_id,
+                        display_name: t.display_name,
+                    };
+                    (t.id, info)
+                })
+                .collect(),
         }
     }
 
@@ -83,7 +108,25 @@ impl Catalog {
     }
 
     pub(crate) fn table(&self, id: i64) -> Option<&str> {
-        self.tables.get(&id).map(String::as_str)
+        self.tables.get(&id).map(|t| t.name.as_str())
+    }
+
+    /// Every table the export holds, in the order of their numbers.
+    pub(crate) fn tables(&self) -> Vec<(i64, &TableInfo)> {
+        let mut all: Vec<_> = self.tables.iter().map(|(id, t)| (*id, t)).collect();
+        all.sort_by_key(|(id, _)| *id);
+        all
+    }
+
+    /// The columns of one table, in the order of their numbers.
+    pub(crate) fn columns_of(&self, table: i64) -> Vec<&FieldInfo> {
+        let mut found: Vec<_> = self
+            .fields
+            .iter()
+            .filter(|(_, f)| f.table == Some(table))
+            .collect();
+        found.sort_by_key(|(id, _)| **id);
+        found.into_iter().map(|(_, f)| f).collect()
     }
 }
 
@@ -119,6 +162,37 @@ mod tests {
         assert_eq!(catalog.field(2).and_then(|f| f.table), Some(11));
         assert_eq!(catalog.table(10), Some("orders"));
         assert_eq!((catalog.field(3), catalog.table(11)), (None, None));
+    }
+
+    #[test]
+    fn the_names_metabase_shows_and_the_database_of_a_table_are_kept() {
+        let fields = json!([
+            {"id": 1, "name": "created_at", "table_id": 10, "display_name": "Day of sale"},
+            {"id": 2, "name": "id", "table_id": 10},
+            {"id": 3, "name": "x", "table_id": 11, "display_name": null}
+        ]);
+        let tables = json!([
+            {"id": 11, "name": "b", "db_id": 3},
+            {"id": 10, "name": "orders", "db_id": 2, "display_name": "Sales"}
+        ]);
+        let catalog = Catalog::from_json(fields, tables);
+        let shown = |id| catalog.field(id).and_then(|f| f.display_name.as_deref());
+        assert_eq!(
+            (shown(1), shown(2), shown(3)),
+            (Some("Day of sale"), None, None)
+        );
+        let tables: Vec<_> = catalog
+            .tables()
+            .into_iter()
+            .map(|(id, t)| (id, t.database, t.display_name.as_deref()))
+            .collect();
+        assert_eq!(tables, [(10, Some(2), Some("Sales")), (11, Some(3), None)]);
+        let columns: Vec<_> = catalog
+            .columns_of(10)
+            .iter()
+            .map(|f| f.name.as_str())
+            .collect();
+        assert_eq!(columns, ["created_at", "id"]);
     }
 
     #[test]

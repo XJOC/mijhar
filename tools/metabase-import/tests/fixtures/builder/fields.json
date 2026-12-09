@@ -7,7 +7,8 @@
    "name": "orders",
    "schema": null
   },
-  "table_id": 10
+  "table_id": 10,
+  "display_name": "اااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااااا"
  },
  {
   "id": 3,
@@ -17,7 +18,8 @@
    "name": "orders",
    "schema": null
   },
-  "table_id": 10
+  "table_id": 10,
+  "display_name": "حالة الطلب"
  },
  {
   "id": 4,
@@ -27,7 +29,8 @@
    "name": "orders",
    "schema": null
   },
-  "table_id": 10
+  "table_id": 10,
+  "display_name": "Created At"
  },
  {
   "id": 8,
@@ -58,6 +61,7 @@
    "name": "customers",
    "schema": null
   },
-  "table_id": 11
+  "table_id": 11,
+  "display_name": "منطقة العميل"
  }
 ]

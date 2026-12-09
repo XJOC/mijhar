@@ -78,7 +78,12 @@ pub(crate) fn widget(
     chart: Chart,
 ) -> WidgetInput {
     let project = native.target.project_id;
+    let builder = native
+        .builder
+        .as_ref()
+        .and_then(|output| output.definition.as_ref().ok());
     WidgetInput {
+        builder: builder.cloned(),
         title: native.card.name.clone(),
         chart_type: chart.chart_type,
         sql_query: native.sql.to_string(),
@@ -165,6 +170,36 @@ mod tests {
             charts::chart(&BLANK, None),
         );
         assert_eq!(input.project_id, Some(1));
+    }
+
+    #[test]
+    fn a_definition_goes_with_its_card_and_a_card_without_one_has_none() {
+        let def: bi_store::builder::BuilderDef = serde_json::from_value(json!({
+            "version": 1, "table": "orders", "joins": [], "computed": [], "conditions": [],
+            "measures": [{"fn": "count", "as": "count"}], "breakdowns": [], "columns": [],
+            "sort": [], "limit": null
+        }))
+        .unwrap();
+        let output = |definition| crate::builder::Output {
+            columns: vec!["count".to_owned()],
+            breakouts: 0,
+            aggregations: 1,
+            definition,
+        };
+        let with = NativeCard {
+            builder: Some(output(Ok(def.clone()))),
+            ..native_for(&BLANK)
+        };
+        let without = NativeCard {
+            builder: Some(output(Err(crate::mbql::Unfit::Shape("an OR")))),
+            ..native_for(&BLANK)
+        };
+        let make = |native: &NativeCard<'_>| {
+            widget(&dashcard(json!({})), native, 1, charts::chart(&BLANK, None)).builder
+        };
+        assert_eq!(make(&with), Some(def));
+        assert_eq!(make(&without), None);
+        assert_eq!(make(&native_for(&BLANK)), None);
     }
 
     #[test]

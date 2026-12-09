@@ -21,6 +21,7 @@ fn input() -> DashboardInput {
 
 fn widget(title: &str, position: i64, width: i64) -> WidgetInput {
     WidgetInput {
+        builder: None,
         tab_id: None,
         title: title.to_owned(),
         chart_type: ChartType::Table,
