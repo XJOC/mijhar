@@ -2,13 +2,17 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router';
 
-import type { DashboardView, Tab } from '../../api/types';
+import type { DashboardView, FilterValues, Tab } from '../../api/types';
 import { Breadcrumbs } from '../../components/Breadcrumbs';
 import { buttonClass, IconButton } from '../../components/Button';
 import { Icon } from '../../components/icons';
 import { t } from '../../i18n';
+import { ExportPanel } from '../export/ExportPanel';
+import { ReceiptStrip } from '../export/ReceiptStrip';
+import { filtersSummary } from '../export/summary';
+import { useDashboardExport } from '../export/useDashboardExport';
 import { useDashboardCrumbs } from '../workspace/useDashboardCrumbs';
-import { openTabLink } from './tabs';
+import { hasTabs, openTabLink } from './tabs';
 
 // How long "copied" stays on the button, and how long the line naming the tab stays beside it.
 const COPIED_MS = 2000;
@@ -35,7 +39,8 @@ function CopyLink({ tab }: { tab: Tab | null }) {
       )}
       <button type="button" onClick={() => void copy()} className={buttonClass()}>
         <Icon name="link" />
-        <span aria-live={tab === null ? 'polite' : 'off'}>{copied && tab === null ? t('dashboard.link_copied') : t('dashboard.copy_link')}</span>
+        {/* An icon alone on phones, so the row holds four controls; the words stay for screen readers. */}
+        <span aria-live={tab === null ? 'polite' : 'off'} className="max-phone:sr-only">{copied && tab === null ? t('dashboard.link_copied') : t('dashboard.copy_link')}</span>
       </button>
     </>
   );
@@ -47,9 +52,12 @@ export function DashboardHeader({
   canEdit,
   tab,
   canRefresh,
+  applied,
 }: {
   dashboard: DashboardView;
   canEdit: boolean;
+  /** The applied filter values, which an export carries. */
+  applied: FilterValues;
   /** The open tab; null on a dashboard without tabs. */
   tab: Tab | null;
   /** The cards on show run queries, so there is something to refresh. */
@@ -57,6 +65,7 @@ export function DashboardHeader({
 }) {
   const crumbs = useDashboardCrumbs(dashboard.id);
   const queryClient = useQueryClient();
+  const exporter = useDashboardExport(dashboard, applied, tab);
   return (
     <>
       <Breadcrumbs items={crumbs} />
@@ -69,6 +78,7 @@ export function DashboardHeader({
         </div>
         <div role="group" aria-label={t('dashboard.actions')} className="flex flex-wrap gap-2">
           <CopyLink tab={tab} />
+          <ExportPanel dashboard={dashboard} openTab={tab} applied={applied} busy={exporter.state.phase === 'running'} onStart={exporter.start} />
           {canEdit && (
             <Link to={`/admin/dashboards/${String(dashboard.id)}${tab === null ? '' : `?tab=${String(tab.id)}`}`} className={`${buttonClass()} no-underline max-phone:hidden`}>
               <Icon name="edit" />
@@ -87,6 +97,15 @@ export function DashboardHeader({
           )}
         </div>
       </div>
+      <ReceiptStrip
+        state={exporter.state}
+        filters={filtersSummary(dashboard.filters, applied)}
+        tabbed={hasTabs(dashboard.tabs)}
+        tab={exporter.covered}
+        onCancel={exporter.cancel}
+        onRebuild={exporter.retry}
+        onClose={exporter.dismiss}
+      />
     </>
   );
 }

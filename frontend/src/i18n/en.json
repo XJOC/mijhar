@@ -749,7 +749,7 @@
   "export.prep_pdf": "Cards that were never opened run first, then the pages are laid out.",
   "export.run_pdf": "Export PDF",
   "export.cancel": "Cancel",
-  "export.no_cards": "No query cards in this scope",
+  "export.no_cards": "No cards in this scope",
   "export.cards.one": "1 query card",
   "export.cards.other": "{count} query cards",
   "export.tabs.one": "1 tab",

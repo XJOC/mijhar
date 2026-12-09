@@ -64,7 +64,7 @@ export function DashboardContent({ dashboard }: { dashboard: DashboardView }) {
   return (
     <DrillProvider filters={dashboard.filters} applied={applied} onChange={applyFromMark}>
       <div className="h-full overflow-auto px-6 pt-4.5 pb-6 max-phone:h-auto max-phone:overflow-visible max-phone:px-3.5 max-phone:pt-3.5">
-        <DashboardHeader dashboard={dashboard} canEdit={admin} tab={tab} canRefresh={runsQueries(shown)} />
+        <DashboardHeader dashboard={dashboard} canEdit={admin} tab={tab} canRefresh={runsQueries(shown)} applied={applied} />
         {dashboard.filters.length > 0 ? (
           // Keyed by the applied values, so going back or forward restarts the draft from them,
           // while opening another tab leaves a draft alone.

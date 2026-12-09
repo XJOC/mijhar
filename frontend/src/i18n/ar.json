@@ -805,7 +805,7 @@
   "export.prep_pdf": "تعمل البطاقات التي لم تُفتح بعد، ثم تُرتَّب الصفحات.",
   "export.run_pdf": "تصدير PDF",
   "export.cancel": "إلغاء",
-  "export.no_cards": "لا بطاقات استعلام في هذا النطاق",
+  "export.no_cards": "لا بطاقات في هذا النطاق",
   "export.cards.zero": "لا بطاقات استعلام",
   "export.cards.one": "بطاقة استعلام واحدة",
   "export.cards.two": "بطاقتا استعلام",
