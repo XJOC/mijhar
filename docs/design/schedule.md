@@ -54,7 +54,7 @@ A send that did not fully arrive names its cause, says what to do, and offers th
 **The Same-Numbers Link Rule.** The email's links carry the report's resolved dates (`?period=2026-11-29..2026-12-05`), never the rolling preset, so the dashboard shows the numbers the email showed.
 
 ### Entry from the dashboard
-- **Button:** admins see a secondary "جدولة" in the dashboard's title-row actions, after "نسخ الرابط مع الفلاتر", with an envelope icon and a mono count of this dashboard's reports in a 20px pill. Viewers see nothing in its place.
+- **Button:** admins see "التقارير المجدولة" in the dashboard's "…" menu (the title-row order in `navigation.md`), with an envelope icon and a mono count of this dashboard's reports in a 20px pill. It opens the menu below. Viewers see nothing in its place.
 - **Menu:** a 340px panel under the button, aligned to its inline-end edge (a bottom sheet on phones). It has:
   1. the heading "تقارير هذه اللوحة"
   2. one row per report: name, the short cadence with recipients ("أسبوعياً، الأحد، 8:00 ص، إلى 6 أشخاص"), and the delivery status
@@ -63,7 +63,7 @@ A send that did not fully arrive names its cause, says what to do, and offers th
   A report row opens the list with that report selected. The last item opens the editor with the dashboard fixed and the filter values on screen copied in.
 
 ### List
-- **Where:** "التقارير المجدولة" in the tree's sections, after "مستعرض الجداول", for admins. When any report's last send failed, the item shows a coral dot and the count at inline-end, with an `aria-label` such as "تقرير واحد لم يُرسل".
+- **Where:** "التقارير المجدولة" in the settings menu, group المشاركة والمتابعة, after "الروابط العامة", for admins, at `/settings/reports` (`navigation.md`). The rail's الإعدادات carries a coral dot while any last send failed. When any report's last send failed, the item shows a coral dot and the count at inline-end, with an `aria-label` such as "تقرير واحد لم يُرسل".
 - **Header:** the title, then a muted line with the sender address (mono, LTR) and the instance time zone: "تصل بالبريد من reports@… بتوقيت الرياض (+03:00)". "تقرير جديد" is the one primary.
 - **Filter:** a segmented control: "الكل", "تحتاج انتباهاً" (last send failed or partial), and "موقوفة", each with a mono count. "مرتبة بموعد الإرسال التالي" sits beside it in muted text.
 - **Table:** a seamed panel with four columns, each cell two lines. The time and the recipients share one column, because five columns did not fit beside the 360px inspector at 1280px without cutting the report's name, and "8:00 ص، إلى 6 أشخاص" reads as part of the schedule, as in the sentence:

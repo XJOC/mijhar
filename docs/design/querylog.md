@@ -15,7 +15,7 @@ The screen uses only what `query_logs` stores today (user, project, card, source
 
 ### Navigation
 
-Add to the admin sidebar, after الهوية: **سجل الاستعلامات**, with a pulse-line icon.
+Add to the settings menu, last in the group المشاركة والمتابعة: **سجل الاستعلامات**, with a pulse-line icon (`navigation.md`).
 
 ### Components: Query log (new section)
 
@@ -97,7 +97,7 @@ The reference page is `docs/design/querylog-comp.html`. It is a triage queue, no
 
 #### Phone (760px and below)
 
-- The page scrolls as one document under the sticky 52px top bar, and the sidebar is the drawer.
+- The page scrolls as one document under the sticky 52px top bar, and the settings menu is in the drawer.
 - The period control spans the width, and the four chips share two rows of two.
 - The tabs share the width. The summary hides.
 - **Card rows** take three lines: the title and the state word; the path and the state's second line; the counts ("134 تشغيلاً · فشل 14 · 0.42 ث") and a 140px strip at inline-end.
@@ -107,7 +107,7 @@ The reference page is `docs/design/querylog-comp.html`. It is a triage queue, no
 
 ## API and database needs (proposal)
 
-- **Route:** `/admin/query-log` in the web app, admin only, with the filters in the query string as above.
+- **Route:** `/settings/query-log` in the web app, admin only, with the filters in the query string as above. `/admin/query-log` redirects to it (`navigation.md`).
 - **`GET /api/v1/admin/query-logs`** (admin only): one page of runs, newest first or by duration.
   - Parameters: `period` (`24h`, `7d`, `30d`, `90d`), `status` and `source` (comma lists), `user` (an id, or `0` for deleted users), `project`, `group` (a group key, below), `sort` (`time` or `duration`), `cursor`, and `limit` (50, at most 200).
   - Each row: `id`, `created_at`, `status`, `error_code`, `source`, `duration_ms`, `row_count`, the user (`id`, `name`, `email`) or null, the project (`id`, `name`, `query_timeout_ms`), and the card (`id`, `title`, `chart_type`, `dashboard_id`, `dashboard_title`, `folder_name`, `updated_at`) or null. Plus `total` and `next_cursor`.
