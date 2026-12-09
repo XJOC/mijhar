@@ -1442,5 +1442,15 @@
   "alert.problem_name": "اكتب اسماً للتنبيه.",
   "alert.problem_column": "اختر العمود الذي يراقبه التنبيه.",
   "alert.problem_limit": "اكتب الحد رقماً.",
-  "alert.problem_recipients": "أضف مستلماً واحداً على الأقل."
+  "alert.problem_recipients": "أضف مستلماً واحداً على الأقل.",
+  "alert.op_rows": "تظهر صفوف",
+  "alert.cadence_daily": "يومياً",
+  "alert.bell": "التنبيهات",
+  "alert.bell_new": "تنبيه جديد على هذه البطاقة",
+  "alert.bell_state": "تنبيهات هذه البطاقة: {state}",
+  "alert.bell_heading": "تنبيهات «{card}»",
+  "alert.bell_none": "لا تنبيهات على هذه البطاقة بعد.",
+  "alert.bell_mail_off": "البريد غير مُعدّ في هذه النسخة",
+  "alert.bell_filters": "بفلاتر اللوحة كما هي الآن",
+  "alert.bell_no_filters": "بلا فلاتر مطبّقة"
 }

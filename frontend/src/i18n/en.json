@@ -1346,5 +1346,15 @@
   "alert.problem_name": "Give the alert a name.",
   "alert.problem_column": "Choose the column the alert watches.",
   "alert.problem_limit": "Write the limit as a number.",
-  "alert.problem_recipients": "Add at least one recipient."
+  "alert.problem_recipients": "Add at least one recipient.",
+  "alert.op_rows": "rows appear",
+  "alert.cadence_daily": "daily",
+  "alert.bell": "Alerts",
+  "alert.bell_new": "New alert on this card",
+  "alert.bell_state": "This card's alerts: {state}",
+  "alert.bell_heading": "Alerts on \"{card}\"",
+  "alert.bell_none": "No alerts on this card yet.",
+  "alert.bell_mail_off": "Mail is not set up on this instance",
+  "alert.bell_filters": "With the dashboard's filters as they are now",
+  "alert.bell_no_filters": "With no filters applied"
 }

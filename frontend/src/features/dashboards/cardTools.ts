@@ -1,4 +1,4 @@
-import type { Widget } from '../../api/types';
+import type { CardAlerts, Widget } from '../../api/types';
 import type { IconName } from '../../components/icons';
 import { t } from '../../i18n';
 
@@ -41,7 +41,23 @@ export interface DownloadTool extends ToolFace {
   formats: FormatChoice[];
 }
 
-export type CardTool = LinkTool | ActionTool | DownloadTool;
+/**
+ * The bell, for admins on a card that runs a query. A card with no alert opens the editor straight away; a card
+ * with alerts opens a menu of them, with a way to add one (docs/design/alerts.md, "Entry from the card").
+ */
+export interface AlertTool extends ToolFace {
+  id: 'alert';
+  widgetId: number;
+  /** The card's title, for the menu's heading. */
+  cardTitle: string;
+  summary: CardAlerts;
+  /** The editor for a new alert on this card, with the dashboard's filters copied in. */
+  newTo: string;
+  /** The filters the new alert would take, in words, for the menu item's second line. */
+  filtersNote: string;
+}
+
+export type CardTool = LinkTool | ActionTool | DownloadTool | AlertTool;
 
 /** What the card knows about its result and export, as plain values. */
 export interface CardToolState {
@@ -59,6 +75,8 @@ export interface CardToolState {
   exporting: boolean;
   /** The run was refused for this user (403): refresh and CSV would be refused too. */
   forbidden: boolean;
+  /** Set for admins on a card that runs a query. */
+  alert?: Omit<AlertTool, 'id' | 'label' | 'icon'> | undefined;
 }
 
 /** The card editor's address; the dashboard id tells the editor which board the card sits on. */
@@ -68,7 +86,7 @@ export function cardEditorPath(widget: Pick<Widget, 'id' | 'dashboard_id'>): str
 
 /**
  * The card's actions in the one order both the header and the menu use
- * (DESIGN.md, Header): edit card for admins, then refresh, then the download menu.
+ * (DESIGN.md, Header): edit card for admins, then refresh, then the download menu, then the bell.
  */
 export function cardTools(state: CardToolState): CardTool[] {
   const tools: CardTool[] = [];
@@ -99,5 +117,8 @@ export function cardTools(state: CardToolState): CardTool[] {
       ],
     },
   );
+  if (state.alert !== undefined) {
+    tools.push({ id: 'alert', label: state.alert.summary.count === 0 ? t('alert.bell_new') : t('alert.bell'), icon: 'bell', ...state.alert });
+  }
   return tools;
 }

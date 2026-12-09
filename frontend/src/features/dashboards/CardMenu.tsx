@@ -1,9 +1,12 @@
-import { useId, useRef } from 'react';
+import { useId, useRef, useState } from 'react';
 import { Link } from 'react-router';
 
 import { Icon } from '../../components/icons';
 import { t } from '../../i18n';
-import type { ActionTool, CardTool, DownloadTool, FormatChoice } from './cardTools';
+import { StateMark } from '../mail/StateMark';
+import { AlertRows } from './AlertRows';
+import { bellState } from './alertLinks';
+import type { ActionTool, AlertTool, CardTool, DownloadTool, FormatChoice } from './cardTools';
 import { useMenuFollowsButton } from './menuPlacement';
 
 // One 44px row per tool; links take the menu's ink rather than the link colour.
@@ -21,6 +24,33 @@ function FormatRows({ tool, disabled, onChoose }: { tool: DownloadTool; disabled
           <span>{format.label}</span>
         </button>
       ))}
+    </>
+  );
+}
+
+/**
+ * The bell inside the phone menu, under the card's other tools: a link to a new alert when the card has none,
+ * else a row that opens the card's alerts in place.
+ */
+function AlertSection({ tool }: { tool: AlertTool }) {
+  const [open, setOpen] = useState(false);
+  if (tool.summary.count === 0) {
+    return (
+      <Link to={tool.newTo} data-card-tool={tool.id} className={ROW}>
+        <Icon name={tool.icon} size={15} />
+        <span>{tool.label}</span>
+      </Link>
+    );
+  }
+  const state = bellState(tool.summary);
+  return (
+    <>
+      <button type="button" data-card-tool={tool.id} aria-expanded={open} onClick={() => setOpen(!open)} className={ROW}>
+        <Icon name={tool.icon} size={15} />
+        <span>{tool.label}</span>
+        {state !== null && <StateMark state={state} size={10} className="ms-auto" />}
+      </button>
+      {open && <AlertRows tool={tool} />}
     </>
   );
 }
@@ -44,6 +74,9 @@ function ToolRow({ tool, onChoose, onChooseFormat }: ToolRowProps) {
   if (tool.id === 'download') {
     return <FormatRows tool={tool} disabled={tool.disabled} onChoose={onChooseFormat} />;
   }
+  if (tool.id === 'alert') {
+    return <AlertSection tool={tool} />;
+  }
   return (
     <button type="button" data-card-tool={tool.id} disabled={tool.disabled} onClick={() => onChoose(tool)} className={ROW}>
       <Icon name={tool.icon} size={15} className={tool.spinning ? 'animate-spin' : ''} />
@@ -64,6 +97,7 @@ export function CardMenu({ tools }: { tools: CardTool[] }) {
   const menu = useRef<HTMLDivElement>(null);
   useMenuFollowsButton(button, menu);
 
+  const bell = tools.find((tool) => tool.id === 'alert');
   // A card with no action left, such as one the viewer may not read, gets no button.
   if (tools.length === 0) {
     return null;
@@ -93,6 +127,7 @@ export function CardMenu({ tools }: { tools: CardTool[] }) {
         className="relative grid size-6.5 shrink-0 place-items-center rounded-sm text-muted transition-colors duration-150 ease-standard after:absolute after:-inset-1.75 hover:bg-panel-2 hover:text-ink"
       >
         <Icon name="more" size={15} />
+        {bell !== undefined && bellState(bell.summary) !== null && <StateMark state={bellState(bell.summary) ?? 'ok'} outlined className="absolute end-0 top-0" />}
       </button>
       <div
         ref={menu}
