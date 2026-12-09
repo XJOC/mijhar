@@ -2,8 +2,8 @@
 # `just metabase-export` on a Mac: asks for the Metabase address and an API
 # key once, keeps them in the login Keychain, and runs metabase-export.sh with
 # them on every later run, so the owner types nothing after the first time.
-# Without an API key it asks for the browser session value on each run and
-# keeps nothing, because that value expires.
+# Without a stored key it asks for one pasted value: an API key is kept, a
+# browser session value is used for that run only, because it expires.
 #
 # The key reaches the Keychain through `security -i` on stdin, so it never
 # appears in a process's arguments. `--forget` deletes both items.
@@ -46,26 +46,23 @@ if [[ -z "$url" ]]; then
 fi
 
 key=$(stored api-key)
-if [[ -z "$key" ]]; then
-    echo "الصق مفتاح API من Metabase ثم Enter (لن يظهر على الشاشة، ويُحفظ في سلسلة المفاتيح فلا يُطلب مرة أخرى)."
-    echo "بلا مفتاح؟ اضغط Enter وحده، ثم الصق قيمة الجلسة من المتصفح لهذه المرة فقط."
-    read -r -s -p "> " key
-    echo
-    # API keys are letters, digits, `_` and `-`; anything else would break the
-    # quoting of the Keychain command, so it is refused.
-    if [[ -n "$key" && ! "$key" =~ ^[A-Za-z0-9_+/=-]+$ ]]; then
-        echo "هذا لا يشبه مفتاح API من Metabase. انسخه من جديد." >&2
-        exit 1
-    fi
-    if [[ -n "$key" ]]; then
-        store api-key "$key"
-    fi
-fi
-
 if [[ -n "$key" ]]; then
     METABASE_URL="$url" METABASE_API_KEY="$key" exec "$root/scripts/metabase-export.sh"
 fi
-read -r -s -p "قيمة الجلسة (metabase.SESSION): " session
+
+# One prompt takes either value: Metabase API keys start with `mb_`, and
+# anything else is the browser session, used for this run only because it
+# expires. Telling them apart here keeps a session value out of the Keychain.
+echo "الصق قيمة الجلسة (metabase.SESSION) أو مفتاح API، ثم Enter. لن يظهر شيء على الشاشة."
+read -r -s -p "> " secret
 echo
-[[ -n "$session" ]] || { echo "لم تُلصق قيمة." >&2; exit 1; }
-METABASE_URL="$url" METABASE_SESSION="$session" exec "$root/scripts/metabase-export.sh"
+[[ -n "$secret" ]] || { echo "لم تُلصق قيمة." >&2; exit 1; }
+if [[ "$secret" == mb_* ]]; then
+    # Anything outside these characters would break the quoting of the
+    # Keychain command, so it is refused.
+    [[ "$secret" =~ ^[A-Za-z0-9_+/=-]+$ ]] || { echo "هذا لا يشبه مفتاح API من Metabase. انسخه من جديد." >&2; exit 1; }
+    store api-key "$secret"
+    echo "حُفظ المفتاح، فلن يُطلب مرة أخرى."
+    METABASE_URL="$url" METABASE_API_KEY="$secret" exec "$root/scripts/metabase-export.sh"
+fi
+METABASE_URL="$url" METABASE_SESSION="$secret" exec "$root/scripts/metabase-export.sh"
