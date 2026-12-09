@@ -61,7 +61,7 @@ interface ProblemBlockProps {
   removing: boolean;
 }
 
-function TestConnection({ projectId }: { projectId: number }) {
+export function TestConnection({ projectId }: { projectId: number }) {
   const test = useMutation({ mutationFn: () => apiSend<ConnectionTestResult>('POST', `/admin/projects/${String(projectId)}/test`) });
   return (
     <>
