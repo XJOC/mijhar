@@ -107,6 +107,11 @@ prepare() {
      \"values_query\":{\"project_id\":$project,\"sql\":\"SELECT id, label FROM big WHERE id <= 500\"}},
     {\"name\":\"cut\",\"label\":\"cut\",\"kind\":\"number\",\"multiple\":false,\"allowed_values\":[],
      \"values_query\":{\"project_id\":$project,\"sql\":\"SELECT id, label FROM big\"}}]}")
+  local rows_widget
+  rows_widget=$(create widgets "{\"dashboard_id\":$DASHBOARD,\"title\":\"rows\",\"chart_type\":\"bar\",
+    \"sql_query\":\"SELECT id % 2 AS half, COUNT(*) AS c FROM big GROUP BY half\",
+    \"rows_sql\":\"SELECT id, label, amount, id % 2 AS half FROM big\",
+    \"visual_config\":{\"x\":\"half\",\"y\":[\"c\"]},\"position\":1,\"width\":2,\"height\":2}")
   {
     echo "TOKEN=$TOKEN"
     echo "DASHBOARD=$DASHBOARD"
@@ -115,10 +120,7 @@ prepare() {
     echo "W_NEAR=$(widget near 'SELECT id, label, amount FROM big WHERE id <= {{n}}')"
     echo "W_BIG=$(widget big 'SELECT id, label, amount FROM big')"
     echo "W_GUARD=$(widget guard 'DELETE FROM big WHERE id = 0')"
-    echo "W_ROWS=$(create widgets "{\"dashboard_id\":$DASHBOARD,\"title\":\"rows\",\"chart_type\":\"bar\",
-      \"sql_query\":\"SELECT id % 2 AS half, COUNT(*) AS c FROM big GROUP BY half\",
-      \"rows_sql\":\"SELECT id, label, amount, id % 2 AS half FROM big\",
-      \"visual_config\":{\"x\":\"half\",\"y\":[\"c\"]},\"position\":1,\"width\":2,\"height\":2}")"
+    echo "W_ROWS=$rows_widget"
   } >"$STATE"
 
   local class failed=0
