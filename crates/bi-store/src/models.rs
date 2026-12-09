@@ -296,7 +296,8 @@ impl TryFrom<WidgetInProjectRow> for WidgetInProject {
     }
 }
 
-/// Matches the `CHECK` on `query_logs.source`.
+/// The one list of query sources: `query_logs.source` has no `CHECK` since
+/// `008_drill_share.sql`, so a new source is a variant here and no migration.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type)]
 #[sqlx(rename_all = "lowercase")]
 pub enum QuerySource {
@@ -304,6 +305,10 @@ pub enum QuerySource {
     Explorer,
     Editor,
     Export,
+    /// The rows behind a clicked mark.
+    Drill,
+    /// A run on behalf of a public link, which has no user.
+    Public,
 }
 
 /// Matches the `CHECK` on `query_logs.status`.
