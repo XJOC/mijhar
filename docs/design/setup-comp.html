@@ -1,0 +1,499 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مِجهَر</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alyamama:wght@400;500;600&family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root, [data-theme="dark"] {
+  --bg: #101216; --panel: #16191e; --panel-2: #1c2026; --seam: #262a31; --seam-strong: #343943;
+  --ink: #e8eaed; --ink-2: #b9bfc8; --muted: #8d949e;
+  --accent: #4cb5d5; --accent-text: #6cc6e2; --on-accent: #08161b;
+  --up: #6cc48a; --down: #f08a7c; --warn: #e3b341; --skel: #22262d;
+  color-scheme: dark;
+}
+[data-theme="light"] {
+  --bg: #f3f4f6; --panel: #ffffff; --panel-2: #f6f7f9; --seam: #e2e5e9; --seam-strong: #cfd4da;
+  --ink: #15181d; --ink-2: #3a414b; --muted: #5f6672;
+  --accent: #0e7799; --accent-text: #0b6f8f; --on-accent: #ffffff;
+  --up: #1c7a45; --down: #c0392b; --warn: #946200; --skel: #eceef1;
+  color-scheme: light;
+}
+:root { --fs: 1.1; --font-ui: "Alyamama", "IBM Plex Sans Arabic", system-ui, sans-serif; --font-mono: "JetBrains Mono", ui-monospace, monospace; --ease: cubic-bezier(.22,1,.36,1); --r: 4px; --r-m: 6px; }
+/* English text sets in the Latin of IBM Plex Sans Arabic at its own size factor (DESIGN.md, Optical Size Rule). */
+html[lang="en"] { --font-ui: "IBM Plex Sans Arabic", system-ui, sans-serif; --fs: 1; }
+* { box-sizing: border-box; }
+html { scrollbar-color: var(--seam-strong) transparent; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 calc(15px * var(--fs))/1.6 var(--font-ui); font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; caret-color: var(--accent); }
+::selection { background: color-mix(in oklab, var(--accent) 35%, transparent); color: var(--ink); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+h1, h2, p { margin: 0; }
+a { color: var(--accent-text); text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.mono { font-family: var(--font-mono); font-feature-settings: "tnum" 1; }
+.ltr { direction: ltr; unicode-bidi: isolate; }
+.ic { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.glyph { width: 30px; height: 30px; flex: none; }
+
+/* shared controls */
+.btn { height: 36px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding-inline: 14px; border: 1px solid var(--seam-strong); border-radius: var(--r); background: none; font-weight: 500; font-size: calc(14px * var(--fs)); white-space: nowrap; text-decoration: none; color: var(--ink); transition: background-color .16s var(--ease), border-color .16s var(--ease), color .16s var(--ease); }
+.btn:hover { background: var(--panel-2); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.btn.primary:hover { background: color-mix(in oklab, var(--accent) 86%, var(--ink)); }
+.btn.block { width: 100%; height: 40px; }
+.btn.small { height: 30px; padding-inline: 10px; font-size: calc(13px * var(--fs)); }
+.btn.danger { color: var(--down); border-style: dashed; border-color: color-mix(in oklab, var(--down) 60%, transparent); margin-inline-start: 6px; }
+.btn[aria-disabled="true"] { color: var(--muted); border-color: var(--seam); background: none; cursor: default; }
+.btn.primary[aria-disabled="true"] { background: var(--panel-2); }
+.btn.quiet { height: 28px; padding-inline: 8px; border-color: transparent; color: var(--ink-2); font-size: calc(13px * var(--fs)); }
+.btn.quiet:hover { color: var(--ink); background: var(--panel-2); }
+.lbl { font-size: calc(13px * var(--fs)); font-weight: 500; color: var(--ink-2); }
+.fld { display: flex; flex-direction: column; gap: 6px; }
+.fld-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 28px; }
+.wrap { direction: ltr; position: relative; display: flex; align-items: center; }
+.input { height: 40px; width: 100%; padding-inline: 11px; border: 1px solid var(--seam); border-radius: var(--r-m); background: var(--bg); font-size: calc(15px * var(--fs)); transition: border-color .16s var(--ease); }
+::placeholder { color: var(--muted); opacity: 1; }
+.input:hover { border-color: var(--seam-strong); }
+.input:focus { outline: none; border-color: var(--accent); }
+.input[aria-invalid="true"] { border-color: var(--down); }
+.input:disabled { color: var(--muted); background: var(--panel-2); }
+.input.pw { padding-inline-end: 46px; }
+.input.ltr, .input.pw { direction: ltr; text-align: start; }
+.input.ltr { font: 400 calc(14px * var(--fs)) var(--font-mono); }
+.eye { position: absolute; inset-inline-end: 4px; width: 32px; height: 32px; display: grid; place-items: center; border: 0; border-radius: var(--r); background: none; color: var(--ink-2); }
+.eye:hover { background: var(--panel-2); color: var(--ink); }
+.hint { font-size: calc(12px * var(--fs)); line-height: 1.55; color: var(--muted); text-wrap: pretty; }
+.hint.ok { color: var(--ink-2); }
+.line { display: flex; align-items: flex-start; gap: 8px; font-size: calc(13px * var(--fs)); line-height: 1.55; color: var(--ink-2); text-wrap: pretty; }
+.line .ic { width: 14px; height: 14px; margin-top: 3px; }
+.line.bad { color: var(--down); } .line.ok { color: var(--up); } .line.warn { color: var(--warn); }
+.alert { display: flex; gap: 10px; padding: 10px 12px; border: 1px solid color-mix(in oklab, var(--down) 45%, var(--seam)); border-radius: var(--r-m); background: color-mix(in oklab, var(--down) 8%, var(--panel)); font-size: calc(14px * var(--fs)); line-height: 1.55; color: var(--ink); text-wrap: pretty; }
+.alert .ic { color: var(--down); margin-top: 3px; }
+.alert.warn { border-color: color-mix(in oklab, var(--warn) 45%, var(--seam)); background: color-mix(in oklab, var(--warn) 8%, var(--panel)); }
+.alert.warn .ic { color: var(--warn); }
+.alert b { font-weight: 600; }
+.clock { font-family: var(--font-mono); font-weight: 500; direction: ltr; unicode-bidi: isolate; }
+.dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--muted); flex: none; }
+.dot.up { background: var(--up); }
+.skel { display: block; border-radius: var(--r); background: var(--skel); animation: pulse 1.4s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: .55; } }
+
+/* card pages: setup and sign-in */
+.page { min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; padding: 24px 16px 96px; }
+.card { width: min(400px, 100%); display: flex; flex-direction: column; gap: 18px; padding: 28px; border: 1px solid var(--seam); border-radius: var(--r-m); background: var(--panel); }
+.wide { flex: none; direction: ltr; overflow: visible; height: 48px; width: 200px; max-width: 100%; }
+.lockup { display: flex; align-items: center; gap: 10px; font-size: calc(22px * var(--fs)); font-weight: 600; }
+.card h1 { font-size: calc(22px * var(--fs)); font-weight: 600; line-height: 1.35; text-wrap: balance; }
+.card .sub { margin-top: 4px; font-size: calc(14px * var(--fs)); color: var(--ink-2); text-wrap: pretty; }
+form { display: flex; flex-direction: column; gap: 16px; margin: 0; }
+.sep { display: flex; align-items: center; gap: 12px; font-size: calc(13px * var(--fs)); color: var(--muted); }
+.sep::before, .sep::after { content: ""; flex: 1; height: 1px; background: var(--seam); }
+.credit { font-size: calc(13px * var(--fs)); color: var(--muted); }
+.done-ic { width: 36px; height: 36px; display: grid; place-items: center; border: 1px solid var(--seam-strong); border-radius: 50%; color: var(--up); }
+.done-ic .ic { width: 18px; height: 18px; stroke-width: 2.25; }
+.next-steps { display: flex; flex-direction: column; gap: 6px; padding: 12px; border: 1px solid var(--seam); border-radius: var(--r-m); background: var(--bg); font-size: calc(13px * var(--fs)); color: var(--ink-2); }
+
+/* users screen */
+.app { display: grid; grid-template-columns: 240px minmax(0, 1fr); grid-template-rows: 48px minmax(0, 1fr); min-height: 100dvh; }
+.top { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; padding-inline: 12px 16px; border-bottom: 1px solid var(--seam); background: var(--bg); }
+.brand { display: flex; align-items: center; gap: 8px; padding-inline: 6px 10px; font-weight: 600; font-size: calc(16px * var(--fs)); }
+.brand .glyph { width: 20px; height: 20px; }
+.av { margin-inline-start: auto; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--panel-2); border: 1px solid var(--seam); font-size: calc(13px * var(--fs)); font-weight: 600; }
+.ib { width: 32px; height: 32px; display: none; place-items: center; border: 0; border-radius: var(--r); background: none; color: var(--ink-2); }
+.ib:hover { background: var(--panel-2); color: var(--ink); }
+.side { display: flex; flex-direction: column; gap: 2px; padding: 12px 10px; border-inline-end: 1px solid var(--seam); background: var(--bg); font-size: calc(14px * var(--fs)); }
+.side-h { padding-inline: 10px; margin-bottom: 4px; font-size: calc(13px * var(--fs)); color: var(--muted); }
+.nav { display: flex; align-items: center; gap: 10px; min-height: 32px; padding-inline: 10px; border-radius: var(--r); color: var(--ink-2); text-decoration: none; }
+.nav[aria-current] { background: var(--panel-2); color: var(--ink); font-weight: 500; }
+.nav[aria-current] .ic { color: var(--accent-text); }
+.side-foot { margin-top: auto; padding-inline: 10px; font-size: calc(13px * var(--fs)); color: var(--muted); }
+.main { min-width: 0; }
+.head { padding: 16px 24px 14px; border-bottom: 1px solid var(--seam); }
+.head h1 { font-size: calc(22px * var(--fs)); font-weight: 600; line-height: 1.35; }
+.head .desc { margin-top: 2px; font-size: calc(14px * var(--fs)); color: var(--muted); }
+.body { padding: 20px 24px 120px; }
+table.users { width: 100%; border-collapse: collapse; font-size: calc(14px * var(--fs)); }
+.users th { padding: 8px 12px; text-align: start; font-weight: 500; font-size: calc(13px * var(--fs)); color: var(--muted); border-bottom: 1px solid var(--seam-strong); white-space: nowrap; }
+.users td { padding: 12px; border-bottom: 1px solid var(--seam); vertical-align: top; }
+.users .em { display: block; text-align: end; font-family: var(--font-mono); font-size: calc(13px * var(--fs)); direction: ltr; unicode-bidi: isolate; }
+html[dir="ltr"] .users .em { text-align: start; }
+.self { margin-inline-start: 8px; font-size: calc(12px * var(--fs)); color: var(--muted); }
+.stat { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; color: var(--ink-2); }
+.acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.acts .line { flex-basis: 100%; order: 3; }
+.sel { height: 30px; border: 1px solid var(--seam); border-radius: var(--r-m); background: var(--bg); padding-inline: 8px; }
+.sel:disabled { color: var(--muted); }
+
+/* dialog */
+.scrim { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: 16px; backdrop-filter: brightness(.5); }
+.dlg { width: min(440px, 100%); display: flex; flex-direction: column; gap: 16px; padding: 22px; border: 1px solid var(--seam-strong); border-radius: var(--r-m); background: var(--panel); max-height: 100%; overflow: auto; animation: rise .2s var(--ease); }
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+.dlg h2 { font-size: calc(18px * var(--fs)); font-weight: 600; line-height: 1.4; }
+.dlg .who { margin-top: 2px; font-size: calc(13px * var(--fs)); color: var(--muted); }
+.dlg .acts-row { display: flex; gap: 8px; justify-content: flex-start; }
+.gen { display: flex; align-items: center; gap: 6px; }
+.revealed { font-family: var(--font-mono); letter-spacing: .02em; }
+
+/* review bar */
+.review { position: fixed; inset-inline-end: 16px; bottom: 16px; z-index: 40; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--seam-strong); border-radius: var(--r-m); background: var(--panel-2); font-size: calc(12px * var(--fs)); color: var(--muted); }
+.review select { height: 28px; border: 1px solid var(--seam); border-radius: var(--r); background: var(--panel); color: var(--ink); font: inherit; max-width: 46vw; }
+.clean .review { display: none; }
+.clean .page, .clean .body { padding-bottom: 24px; }
+
+@media (max-width: 760px) {
+  .page { padding: 12px 12px 120px; justify-content: flex-start; padding-top: 28px; }
+  .card { padding: 20px; }
+  .app { display: block; }
+  .top { position: sticky; top: 0; z-index: 20; height: 52px; padding-inline: 8px 12px; }
+  .ib { display: grid; }
+  .side { position: fixed; z-index: 31; inset-block: 0; inset-inline-start: 0; width: min(300px, 86vw); border-inline-end: 1px solid var(--seam-strong); background: var(--bg); transform: translateX(100%); visibility: hidden; transition: transform .24s var(--ease), visibility .24s; }
+  html[dir="ltr"] .side { transform: translateX(-100%); }
+  .drawer .side { transform: none; visibility: visible; }
+  .head { padding: 14px; }
+  .body { padding: 8px 14px 140px; }
+  table.users, .users tbody, .users tr, .users td { display: block; }
+  .users thead { display: none; }
+  .users tr { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; padding: 14px 0; border-bottom: 1px solid var(--seam); }
+  .users td { padding: 0; border: 0; }
+  .users td.c-em, .users td.c-act { grid-column: 1 / -1; }
+  .users .em { text-align: start; }
+  .users td[data-l]::before { content: attr(data-l); display: block; font-size: calc(12px * var(--fs)); color: var(--muted); }
+  .scrim { place-items: end stretch; padding: 0; }
+  .dlg { width: 100%; border-end-start-radius: 0; border-end-end-radius: 0; border-start-start-radius: 12px; border-start-end-radius: 12px; padding: 18px 16px 22px; max-height: 92dvh; animation: sheet .24s var(--ease); }
+  @keyframes sheet { from { transform: translateY(40px); opacity: 0; } }
+  .dlg .acts-row { flex-direction: column-reverse; }
+  .dlg .acts-row .btn { width: 100%; height: 44px; }
+  .review { inset-inline: 10px; bottom: 10px; justify-content: center; }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<div class="review" id="review">
+  <label>الواجهة <select id="rSurface"><option value="setup">الإعداد الأول</option><option value="login">الدخول</option><option value="users">المستخدمون</option></select></label>
+  <label>الحالة <select id="rState"></select></label>
+  <label>الوضع <select id="rTheme"><option value="dark">داكن</option><option value="light">فاتح</option></select></label>
+  <label>اللغة <select id="rLang"><option value="ar">العربية</option><option value="en">English</option></select></label>
+  <span>بيانات تجريبية</span>
+</div>
+<script>
+const $ = (id) => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+
+const STR = {
+  ar: {
+    name: 'مِجهَر', credit: 'بواسطة مجهر', menu: 'القائمة', account: 'الحساب',
+    show: 'إظهار كلمة المرور', hide: 'إخفاء كلمة المرور', retry: 'إعادة المحاولة',
+    email: 'البريد', pass: 'كلمة المرور', fullname: 'الاسم',
+    pwCount: (n) => `${n}/128`, pwRule: '10 أحرف على الأقل، و128 على الأكثر.', pwOk: 'الطول مناسب.',
+    setupTitle: 'إعداد مِجهَر', setupSub: 'هذا الحساب سيكون مدير مِجهَر، ويضيف بعده بقية المستخدمين.',
+    setupBtn: 'إنشاء حساب المدير', setupBusyBtn: 'جارٍ الإنشاء', pwHelp: 'اكتب كلمة مرور طويلة، أو دع مدير كلمات المرور في جهازك يقترحها.',
+    setupNameHint: 'يظهر لزملائك في المستخدمين.',
+    shortErr: 'كلمة المرور أقصر من 10 أحرف، أضف إليها.', longErr: 'كلمة المرور أطول من 128 حرفاً، اختصرها.',
+    emailErr: 'اكتب بريداً صحيحاً، مثل name@example.com', nameErr: 'اكتب اسمك.',
+    doneTitle: 'أُنشئ حساب المدير', doneSub: 'أنت الآن مدير مِجهَر. جارٍ فتح الصفحة الرئيسية.',
+    nextA: 'الخطوة التالية: أضف قاعدة بياناتك من الإدارة، ثم أضف زملاءك.',
+    already: 'تم الإعداد من قبل', alreadySub: 'أُنشئ حساب المدير بالفعل. ادخل به، أو اطلب من المدير إضافتك.', toLogin: 'إلى صفحة الدخول',
+    loginTitle: 'تسجيل الدخول', loginSub: 'ادخل ببريدك وكلمة مرورك.', loginBtn: 'الدخول', loginBusy: 'جارٍ الدخول', loginDone: 'دخلت. جارٍ فتح الصفحة الرئيسية.',
+    or: 'أو', oidc: 'الدخول بحساب المؤسسة',
+    wrong: 'البريد أو كلمة المرور غير صحيحة.', wrongHint: 'راجعهما وأعد المحاولة. إن نسيت كلمة المرور، اطلب من المدير تعيين كلمة جديدة.',
+    locked: 'محاولات كثيرة. جرّب بعد', minutes: 'دقيقة', lockedHint: 'يُقفل الدخول لهذا البريد مؤقتاً، حتى لو كتبت الكلمة الصحيحة.',
+    busy: 'الخادم مشغول بطلبات دخول أخرى.', busyHint: 'انتظر لحظات ثم أعد المحاولة.', busyBtn: 'أعد المحاولة',
+    oidcErr: 'لا يوجد حساب نشط بهذا البريد، اطلب من المسؤول إضافتك',
+    loadErr: 'تعذّر الاتصال بالخادم.', loadErrHint: 'تحقق من الاتصال ثم أعد المحاولة.',
+    uTitle: 'المستخدمون', uDesc: 'من يدخل مِجهَر وبأي دور.', uEmail: 'البريد', uName: 'الاسم', uRole: 'الدور', uStatus: 'الحالة', uPass: 'كلمة المرور', uActs: 'إجراءات',
+    admin: 'مدير', viewer: 'مشاهد', active: 'نشط', inactive: 'معطّل', hasPw: 'معيّنة', noPw: 'غير معيّنة', you: 'أنت',
+    deactivate: 'تعطيل', setPw: 'تعيين كلمة مرور', changePw: 'تغيير كلمة المرور',
+    dlgTitle: 'تعيين كلمة مرور', dlgNew: 'كلمة المرور الجديدة', gen: 'توليد كلمة', genHint: 'انسخها الآن، فلا تُعرض بعد الحفظ.',
+    saveBtn: 'حفظ كلمة المرور', savingBtn: 'جارٍ الحفظ', cancel: 'إلغاء',
+    sessOther: 'يخرج المستخدم من كل أجهزته، ويدخل بكلمة المرور الجديدة.', sessSelf: 'تخرج من أجهزتك الأخرى، وتبقى جلستك هنا.',
+    savedOther: 'عُيّنت كلمة المرور، وخرج المستخدم من أجهزته.', savedSelf: 'عُيّنت كلمة مرورك، وخرجت من أجهزتك الأخرى.',
+    dlgBusy: 'الخادم مشغول بطلبات دخول أخرى. أعد المحاولة بعد لحظات.', dlgFail: 'تعذّر حفظ كلمة المرور، ولم يتغير شيء.',
+    uLoadErr: 'تعذّر تحميل المستخدمين.', close: 'إغلاق',
+    states: { ready: 'جاهزة', loading: 'تحميل', loaderror: 'خطأ تحميل', short: 'كلمة قصيرة', busy: 'الخادم مشغول', saving: 'جارٍ الإرسال', success: 'نجاح', done: 'تم الإعداد من قبل',
+      login: 'كلمة المرور فقط', wide: 'شعار عريض (عينة)', oidc: 'مع OIDC', wrong: 'كلمة خاطئة', locked: 'محاولات كثيرة', oidcerr: 'خطأ من OIDC',
+      list: 'القائمة', dlg: 'الحوار', dlggen: 'كلمة مولّدة', dlgshort: 'كلمة قصيرة', dlgbusy: 'الخادم مشغول', dlgfail: 'فشل الحفظ', dlgself: 'حوار لنفسك', dlgsaving: 'جارٍ الحفظ', rowdone: 'نجاح على الصف', uloading: 'تحميل القائمة', uerror: 'خطأ القائمة' },
+    users: [['rahaf@example.com', 'رهف', 'admin', true, true], ['sami@example.com', 'سامي', 'viewer', true, false], ['dana@example.com', 'دانة', 'viewer', true, true], ['khaled@example.com', 'خالد', 'viewer', false, false]],
+  },
+  en: {
+    name: 'Mijhar', credit: 'Powered by Mijhar', menu: 'Menu', account: 'Account',
+    show: 'Show password', hide: 'Hide password', retry: 'Retry',
+    email: 'Email', pass: 'Password', fullname: 'Name',
+    pwCount: (n) => `${n}/128`, pwRule: 'At least 10 characters, at most 128.', pwOk: 'Length is fine.',
+    setupTitle: 'Set up Mijhar', setupSub: 'This account becomes the Mijhar admin and adds everyone else afterwards.',
+    setupBtn: 'Create admin account', setupBusyBtn: 'Creating', pwHelp: 'Use a long password, or let your password manager suggest one.',
+    setupNameHint: 'Your colleagues see it in the users list.',
+    shortErr: 'The password is shorter than 10 characters. Add more.', longErr: 'The password is longer than 128 characters. Shorten it.',
+    emailErr: 'Enter a valid email, such as name@example.com', nameErr: 'Enter your name.',
+    doneTitle: 'Admin account created', doneSub: 'You are now the admin. Opening the home page.',
+    nextA: 'Next: add your database from Admin, then add your colleagues.',
+    already: 'Setup is already done', alreadySub: 'The admin account exists. Sign in with it, or ask the admin to add you.', toLogin: 'Go to sign in',
+    loginTitle: 'Sign in', loginSub: 'Enter your email and password.', loginBtn: 'Sign in', loginBusy: 'Signing in', loginDone: 'Signed in. Opening the home page.',
+    or: 'or', oidc: 'Sign in with your organization account',
+    wrong: 'The email or password is wrong.', wrongHint: 'Check both and try again. If you forgot the password, ask an admin to set a new one.',
+    locked: 'Too many attempts. Try again in', minutes: 'minutes', lockedHint: 'Sign-in is locked for this email for a while, even with the right password.',
+    busy: 'The server is busy with other sign-ins.', busyHint: 'Wait a moment, then try again.', busyBtn: 'Try again',
+    oidcErr: 'There is no active account for this email. Ask an admin to add you.',
+    loadErr: 'Could not reach the server.', loadErrHint: 'Check the connection, then retry.',
+    uTitle: 'Users', uDesc: 'Who signs in to Mijhar, and in what role.', uEmail: 'Email', uName: 'Name', uRole: 'Role', uStatus: 'Status', uPass: 'Password', uActs: 'Actions',
+    admin: 'Admin', viewer: 'Viewer', active: 'Active', inactive: 'Disabled', hasPw: 'Set', noPw: 'Not set', you: 'you',
+    deactivate: 'Disable', setPw: 'Set password', changePw: 'Change password',
+    dlgTitle: 'Set a password', dlgNew: 'New password', gen: 'Generate', genHint: 'Copy it now. It is not shown again after saving.',
+    saveBtn: 'Save password', savingBtn: 'Saving', cancel: 'Cancel',
+    sessOther: 'The user is signed out of every device and signs in with the new password.', sessSelf: 'You are signed out of your other devices. This session stays.',
+    savedOther: 'Password set. The user was signed out of their devices.', savedSelf: 'Your password is set. You were signed out of your other devices.',
+    dlgBusy: 'The server is busy with other sign-ins. Try again in a moment.', dlgFail: 'Could not save the password. Nothing changed.',
+    uLoadErr: 'Could not load the users.', close: 'Close',
+    states: { ready: 'Ready', loading: 'Loading', loaderror: 'Load error', short: 'Short password', busy: 'Server busy', saving: 'Sending', success: 'Success', done: 'Already set up',
+      login: 'Password only', wide: 'Wide logo (sample)', oidc: 'With OIDC', wrong: 'Wrong password', locked: 'Too many attempts', oidcerr: 'OIDC error',
+      list: 'List', dlg: 'Dialog', dlggen: 'Generated', dlgshort: 'Short password', dlgbusy: 'Server busy', dlgfail: 'Save failed', dlgself: 'Dialog for self', dlgsaving: 'Saving', rowdone: 'Row success', uloading: 'List loading', uerror: 'List error' },
+    users: [['rahaf@example.com', 'Rahaf', 'admin', true, true], ['sami@example.com', 'Sami', 'viewer', true, false], ['dana@example.com', 'Dana', 'viewer', true, true], ['khaled@example.com', 'Khaled', 'viewer', false, false]],
+  },
+};
+const STATES = {
+  setup: ['ready', 'loading', 'loaderror', 'short', 'busy', 'saving', 'success', 'done'],
+  login: ['login', 'wide', 'oidc', 'loading', 'loaderror', 'wrong', 'locked', 'busy', 'saving', 'success', 'oidcerr'],
+  users: ['list', 'dlg', 'dlggen', 'dlgshort', 'dlgbusy', 'dlgfail', 'dlgsaving', 'dlgself', 'rowdone', 'uloading', 'uerror'],
+};
+const ui = { surface: 'setup', state: 'ready', lang: 'ar', pw: '', email: '', name: '', show: false, left: 720, timer: null, dlgUser: 1, gen: false, drawer: false };
+const T = () => STR[ui.lang];
+const GLYPH = '<svg class="glyph" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="10.5" cy="10.5" r="2.2" fill="var(--accent)"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>';
+const I = {
+  eye: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
+  eyeOff: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M10.6 5.1A10.7 10.7 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4M6.5 6.6C3.7 8.4 2 12 2 12s3.6 7 10 7c1.7 0 3.2-.4 4.5-1M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>',
+  alert: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>',
+  check: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+  menu: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>',
+  users: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 4.5a3.5 3.5 0 0 1 0 7M21 20c0-2.6-1.6-4.8-4-5.6"/></svg>',
+  db: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/></svg>',
+  lock: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
+};
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const mmss = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+
+function pwField(id, { autocomplete, invalid, disabled, describedby, extraHead = '' }) {
+  const t = T();
+  const type = ui.show ? 'text' : 'password';
+  return `<div class="fld"><div class="fld-h"><label class="lbl" for="${id}">${t.pass}</label>${extraHead}</div>
+  <div class="wrap"><input class="input pw" id="${id}" type="${type}" name="password" autocomplete="${autocomplete}" value="${esc(ui.pw)}" ${invalid ? 'aria-invalid="true"' : ''} ${disabled ? 'disabled' : ''} aria-describedby="${describedby}" autocapitalize="none" spellcheck="false">
+  <button type="button" class="eye" id="eye" aria-label="${ui.show ? t.hide : t.show}" aria-pressed="${ui.show}">${ui.show ? I.eyeOff : I.eye}</button></div></div>`;
+}
+function emailField(id, { invalid, disabled, err }) {
+  const t = T();
+  return `<div class="fld"><label class="lbl" for="${id}">${t.email}</label>
+  <input class="input ltr" id="${id}" type="email" name="email" inputmode="email" autocomplete="username" placeholder="name@example.com" value="${esc(ui.email)}" ${err ? 'aria-describedby="emailerr"' : ''} ${invalid ? 'aria-invalid="true"' : ''} ${disabled ? 'disabled' : ''} autocapitalize="none" spellcheck="false">
+  ${err ? `<p class="line bad" id="emailerr" role="alert">${I.alert}${err}</p>` : ''}</div>`;
+}
+const WIDE = '<svg class="wide" viewBox="0 0 200 48" role="img" aria-label="sample logo"><rect x="2" y="8" width="32" height="32" rx="6" fill="var(--accent)"/><path d="M10 32l6-16 6 10 4-6 6 12z" fill="var(--on-accent)"/><text x="44" y="32" font-size="22" font-weight="600" fill="currentColor" font-family="IBM Plex Sans Arabic, sans-serif">Rawasi Group</text></svg>';
+const lockup = () => ui.state === 'wide' ? `<div class="lockup">${WIDE}</div>` : `<div class="lockup">${GLYPH}<span>${T().name}</span></div>`;
+const shell = (inner) => `<main class="page">${inner}<p class="credit">${T().credit}</p></main>`;
+function cardSkeleton() {
+  return shell(`<div class="card" aria-busy="true" aria-label="…">${lockup()}<span class="skel" style="height:26px;width:60%"></span><span class="skel" style="height:40px"></span><span class="skel" style="height:40px"></span><span class="skel" style="height:40px"></span></div>`);
+}
+function cardLoadError() {
+  const t = T();
+  return shell(`<div class="card">${lockup()}<div class="alert" role="alert">${I.alert}<div><b>${t.loadErr}</b><br>${t.loadErrHint}</div></div><button class="btn" data-act="retryLoad">${t.retry}</button></div>`);
+}
+
+/* ---------- setup ---------- */
+function setupView() {
+  const t = T(), s = ui.state;
+  if (s === 'loading') return cardSkeleton();
+  if (s === 'loaderror') return cardLoadError();
+  if (s === 'done') return shell(`<div class="card">${lockup()}<div><h1>${t.already}</h1><p class="sub">${t.alreadySub}</p></div><a class="btn primary block" href="#" data-act="toLogin">${t.toLogin}</a></div>`);
+  if (s === 'success') return shell(`<div class="card" role="status">${lockup()}<span class="done-ic">${I.check}</span><div><h1>${t.doneTitle}</h1><p class="sub">${t.doneSub}</p></div><div class="next-steps">${t.nextA}</div></div>`);
+  const n = [...ui.pw].length;
+  const short = s === 'short' || (ui.touched && n > 0 && n < 10 && !ui.typing);
+  const long = n > 128;
+  const saving = s === 'saving', busy = s === 'busy';
+  const pwErr = long ? t.longErr : short ? t.shortErr : '';
+  const ruleOk = n >= 10 && n <= 128;
+  const desc = pwErr ? `<p class="line bad" id="pwd" role="alert">${I.alert}<span>${pwErr} <span class="mono ltr">${t.pwCount(n)}</span></span></p>` : `<p class="hint ${ruleOk ? 'ok' : ''}" id="pwd">${ruleOk ? t.pwOk : t.pwRule} <span class="mono ltr">${t.pwCount(n)}</span></p>`;
+  const alertBox = busy ? `<div class="alert" role="alert">${I.alert}<div><b>${t.busy}</b><br>${t.busyHint}</div></div>` : '';
+  return shell(`<div class="card">${lockup()}<div><h1>${t.setupTitle}</h1><p class="sub">${t.setupSub}</p></div>
+  <form id="f" novalidate>
+    <div class="fld"><label class="lbl" for="name">${t.fullname}</label><input class="input" id="name" name="name" autocomplete="name" value="${esc(ui.name)}" ${ui.nameBad ? 'aria-invalid="true"' : ''} ${saving ? 'disabled' : ''} aria-describedby="nameh">${ui.nameBad ? `<p class="line bad" id="nameh" role="alert">${I.alert}${t.nameErr}</p>` : `<p class="hint" id="nameh">${t.setupNameHint}</p>`}</div>
+    ${emailField('email', { disabled: saving, invalid: ui.emailBad, err: ui.emailBad ? t.emailErr : '' })}
+    ${pwField('pw', { autocomplete: 'new-password', invalid: !!pwErr, disabled: saving, describedby: 'pwd' })}
+    ${desc}
+    <p class="hint">${t.pwHelp}</p>
+    ${alertBox}
+    <button class="btn primary block" type="submit" ${saving ? 'aria-disabled="true" aria-busy="true"' : ''}>${saving ? t.setupBusyBtn + '…' : busy ? t.busyBtn : t.setupBtn}</button>
+  </form></div>`);
+}
+
+/* ---------- sign-in ---------- */
+function loginView() {
+  const t = T(), s = ui.state;
+  if (s === 'loading') return cardSkeleton();
+  if (s === 'loaderror') return cardLoadError();
+  if (s === 'success') return shell(`<div class="card" role="status">${lockup()}<span class="done-ic">${I.check}</span><div><h1>${t.loginDone}</h1></div></div>`);
+  const withOidc = s !== 'login' && s !== 'busy' ? true : ui.oidc;
+  const locked = s === 'locked', saving = s === 'saving', wrong = s === 'wrong', busy = s === 'busy';
+  let box = '';
+  if (wrong) box = `<div class="alert" role="alert">${I.alert}<div><b>${t.wrong}</b><br>${t.wrongHint}</div></div>`;
+  if (locked) box = `<div class="alert warn" role="alert">${I.alert}<div><b>${t.locked} <span class="vh">${Math.ceil(ui.left / 60)} ${t.minutes}</span><span class="clock" id="clock" aria-hidden="true">${mmss(ui.left)}</span></b><br>${t.lockedHint}</div></div>`;
+  if (busy) box = `<div class="alert" role="alert">${I.alert}<div><b>${t.busy}</b><br>${t.busyHint}</div></div>`;
+  if (s === 'oidcerr') box = `<div class="alert" role="alert">${I.alert}<div>${t.oidcErr}</div></div>`;
+  const off = saving, btnOff = saving || locked;
+  const label = saving ? t.loginBusy + '…' : busy ? t.busyBtn : t.loginBtn;
+  const oidc = withOidc ? `<div class="sep" role="separator">${t.or}</div><a class="btn block" href="#" data-act="oidc">${t.oidc}</a>` : '';
+  return shell(`<div class="card"><div>${lockup()}</div><div><h1>${t.loginTitle}</h1><p class="sub">${t.loginSub}</p></div>
+  <form id="f" novalidate>
+    ${emailField('email', { disabled: off })}
+    ${pwField('pw', { autocomplete: 'current-password', invalid: false, disabled: off, describedby: 'alertbox' })}
+    <div id="alertbox">${box}</div>
+    <button class="btn primary block" type="submit" ${btnOff ? 'aria-disabled="true"' : ''} ${saving ? 'aria-busy="true"' : ''}>${label}</button>
+  </form>${oidc}</div>`);
+}
+
+/* ---------- users ---------- */
+function usersTable(rowDone) {
+  const t = T();
+  const rows = t.users.map((u, i) => {
+    const self = i === 0;
+    const hasPw = u[4] || (rowDone && i === 1);
+    const done = rowDone && i === 1;
+    return `<tr><td class="c-em" data-l="${t.uEmail}"><span class="em">${u[0]}</span></td>
+    <td data-l="${t.uName}">${u[1]}${self ? `<span class="self">(${t.you})</span>` : ''}</td>
+    <td data-l="${t.uRole}"><select class="sel" aria-label="${t.uRole}" ${self ? 'disabled' : ''}><option>${u[2] === 'admin' ? t.admin : t.viewer}</option></select></td>
+    <td data-l="${t.uStatus}"><span class="stat"><span class="dot ${u[3] ? 'up' : ''}"></span>${u[3] ? t.active : t.inactive}</span></td>
+    <td data-l="${t.uPass}"><span class="stat"><span class="dot ${hasPw ? 'up' : ''}"></span>${hasPw ? t.hasPw : t.noPw}</span></td>
+    <td class="c-act"><div class="acts">
+      <button class="btn small" data-act="openPw" data-i="${i}">${hasPw ? t.changePw : t.setPw}</button>
+      ${done ? `<span class="line ok" role="status">${I.check}${t.savedOther}</span>` : ''}
+      ${u[3] ? `<button class="btn small danger" ${self ? 'aria-disabled="true"' : ''}>${t.deactivate}</button>` : ''}
+    </div></td></tr>`;
+  }).join('');
+  return `<table class="users"><thead><tr><th>${t.uEmail}</th><th>${t.uName}</th><th>${t.uRole}</th><th>${t.uStatus}</th><th>${t.uPass}</th><th>${t.uActs}</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+function usersSkeleton() {
+  return Array.from({ length: 4 }, () => `<span class="skel" style="height:44px;margin-bottom:10px"></span>`).join('');
+}
+function dialog() {
+  const t = T(), s = ui.state;
+  const i = ui.dlgUser, u = t.users[i], self = i === 0;
+  const saving = s === 'dlgsaving';
+  const n = [...ui.pw].length;
+  const err = s === 'dlgshort' ? t.shortErr : '';
+  const box = s === 'dlgbusy' ? `<div class="alert" role="alert">${I.alert}<div>${t.dlgBusy}</div></div>` : s === 'dlgfail' ? `<div class="alert" role="alert">${I.alert}<div>${t.dlgFail}</div></div>` : '';
+  const gen = `<button type="button" class="btn quiet" data-act="gen">${t.gen}</button>`;
+  const hint = err ? `<p class="line bad" id="dpw" role="alert">${I.alert}${err}</p>` : `<p class="hint" id="dpw">${ui.gen ? t.genHint : t.pwRule} <span class="mono ltr">${t.pwCount(n)}</span></p>`;
+  return `<div class="scrim" id="scrim"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dt">
+    <div><h2 id="dt">${t.dlgTitle}</h2><p class="who">${u[1]} <span class="mono ltr">${u[0]}</span></p></div>
+    <div class="fld"><div class="fld-h"><label class="lbl" for="dpwi">${t.dlgNew}</label>${gen}</div>
+      <div class="wrap"><input class="input pw ${ui.gen ? 'revealed' : ''}" id="dpwi" type="${ui.show || ui.gen ? 'text' : 'password'}" autocomplete="new-password" value="${esc(ui.pw)}" ${err ? 'aria-invalid="true"' : ''} ${saving ? 'disabled' : ''} aria-describedby="dpw" autocapitalize="none" spellcheck="false">
+      <button type="button" class="eye" id="eye" aria-label="${ui.show ? t.hide : t.show}" aria-pressed="${ui.show}">${ui.show ? I.eyeOff : I.eye}</button></div>${hint}</div>
+    <p class="line">${I.lock}${self ? t.sessSelf : t.sessOther}</p>
+    ${box}
+    <div class="acts-row"><button class="btn primary" data-act="saveDlg" ${saving ? 'aria-disabled="true" aria-busy="true"' : ''}>${saving ? t.savingBtn + '…' : s === 'dlgbusy' || s === 'dlgfail' ? t.retry : t.saveBtn}</button><button class="btn" data-act="closeDlg">${t.cancel}</button></div>
+  </div></div>`;
+}
+function usersView() {
+  const t = T(), s = ui.state;
+  let content;
+  if (s === 'uloading') content = usersSkeleton();
+  else if (s === 'uerror') content = `<div class="alert" role="alert">${I.alert}<div><b>${t.uLoadErr}</b></div><button class="btn small" style="margin-inline-start:auto" data-act="retryLoad">${t.retry}</button></div>`;
+  else content = usersTable(s === 'rowdone');
+  const dlg = ['dlg', 'dlggen', 'dlgshort', 'dlgbusy', 'dlgfail', 'dlgsaving', 'dlgself'].includes(s) ? dialog() : '';
+  const nav = (ic, label, cur) => `<a class="nav" href="#" ${cur ? 'aria-current="page"' : ''}>${ic}${label}</a>`;
+  return `<div class="app ${ui.drawer ? 'drawer' : ''}"><header class="top"><button class="ib" id="menuBtn" aria-label="${t.menu}">${I.menu}</button><span class="brand">${GLYPH}<span>${t.name}</span></span><span class="av" aria-label="${t.account}">${ui.lang === 'ar' ? 'ر' : 'R'}</span></header>
+  <aside class="side"><div class="side-h">${ui.lang === 'ar' ? 'الإدارة' : 'Admin'}</div>${nav(I.users, t.uTitle, true)}${nav(I.db, ui.lang === 'ar' ? 'المشاريع' : 'Projects')}<div class="side-foot">${t.credit}</div></aside>
+  <main class="main"><div class="head"><h1>${t.uTitle}</h1><p class="desc">${t.uDesc}</p></div><div class="body">${content}</div></main></div>${dlg}`;
+}
+
+/* ---------- render and events ---------- */
+function render() {
+  const keep = document.activeElement && document.activeElement.id;
+  const caret = keep && document.activeElement.selectionStart;
+  document.documentElement.lang = ui.lang;
+  document.documentElement.dir = ui.lang === 'ar' ? 'rtl' : 'ltr';
+  document.title = T().name;
+  const view = ui.surface === 'setup' ? setupView() : ui.surface === 'login' ? loginView() : usersView();
+  $('root').innerHTML = view;
+  if (keep && $(keep) && $(keep).setSelectionRange && typeof caret === 'number' && $(keep).type !== 'email') $(keep).setSelectionRange(caret, caret);
+  if (keep && $(keep)) $(keep).focus({ preventScroll: true });
+  else if (ui.surface === 'users' && $('dpwi')) $('dpwi').focus({ preventScroll: true });
+  const sel = $('rState');
+  sel.innerHTML = STATES[ui.surface].map((k) => `<option value="${k}">${T().states[k]}</option>`).join('');
+  sel.value = ui.state;
+}
+function setState(surface, state) {
+  clearInterval(ui.timer);
+  ui.surface = surface; ui.state = state; ui.touched = false; ui.typing = false; ui.nameBad = false; ui.emailBad = false; ui.gen = false; ui.show = false;
+  ui.oidc = state === 'oidc' || state === 'wrong' || state === 'locked' || state === 'oidcerr' || state === 'busy' && surface === 'login' && false;
+  ui.pw = ''; ui.email = ''; ui.name = '';
+  ui.dlgUser = 1; ui.left = 12 * 60 + 40;
+  if (surface === 'setup') {
+    if (state === 'short') { ui.pw = 'kitab2026'; ui.name = 'رهف'; ui.email = 'rahaf@example.com'; if (ui.lang === 'en') ui.name = 'Rahaf'; }
+    if (state === 'busy' || state === 'saving') { ui.pw = 'correct horse battery'; ui.name = ui.lang === 'ar' ? 'رهف' : 'Rahaf'; ui.email = 'rahaf@example.com'; }
+  }
+  if (surface === 'login') {
+    if (['wrong', 'locked', 'busy', 'saving'].includes(state)) { ui.email = 'sami@example.com'; }
+    if (state === 'locked') ui.timer = setInterval(() => { ui.left = Math.max(0, ui.left - 1); const c = $('clock'); if (c) c.textContent = mmss(ui.left); if (ui.left === 0) { clearInterval(ui.timer); const em = ui.email; ui.state = 'login'; ui.oidc = true; ui.email = em; render(); } }, 1000);
+    if (state === 'saving') ui.pw = 'x'.repeat(14);
+    if (state === 'busy') ui.pw = 'x'.repeat(14);
+    if (state === 'oidc') ui.oidc = true;
+  }
+  if (surface === 'users') {
+    if (state === 'dlggen') { ui.gen = true; ui.pw = 'tamar-q7-nasim-4kdr'; }
+    if (state === 'dlgshort') ui.pw = 'sana2026';
+    if (['dlgbusy', 'dlgfail', 'dlgsaving'].includes(state)) ui.pw = 'Barid-9-sahab-22';
+    if (state === 'dlgself') ui.dlgUser = 0;
+  }
+  if (surface === 'login' && (state === 'busy')) ui.oidc = false;
+  render();
+}
+document.addEventListener('input', (e) => {
+  if (e.target.id === 'pw' || e.target.id === 'dpwi') { ui.pw = e.target.value; ui.typing = true; ui.touched = true; if (e.target.id === 'dpwi') ui.gen = false; if (ui.state === 'short' || ui.state === 'dlgshort') ui.state = ui.surface === 'setup' ? 'ready' : 'dlg'; render(); }
+  else if (e.target.id === 'email') ui.email = e.target.value;
+  else if (e.target.id === 'name') ui.name = e.target.value;
+});
+document.addEventListener('focusout', (e) => { if (e.target.id === 'pw') { ui.typing = false; if (ui.surface === 'setup') { const k = $('root').querySelector('#pw'); if (!e.relatedTarget || e.relatedTarget.id !== 'eye') { ui.touched = true; render(); } } } });
+document.addEventListener('submit', (e) => {
+  e.preventDefault();
+  if (ui.surface === 'setup') {
+    const n = [...ui.pw].length;
+    ui.nameBad = ui.name.trim() === ''; ui.emailBad = !/^[^@\s]+@[^@\s]+$/.test(ui.email);
+    if (ui.nameBad || ui.emailBad) { ui.touched = true; render(); $(ui.nameBad ? 'name' : 'email').focus(); return; }
+    if (n < 10) { ui.touched = true; ui.state = 'short'; render(); return; }
+    if (n > 128) { ui.touched = true; render(); return; }
+    ui.state = 'saving'; render(); setTimeout(() => { ui.state = 'success'; render(); }, 900);
+  } else if (ui.surface === 'login') {
+    if (ui.state === 'locked' || ui.state === 'saving') return;
+    ui.state = 'saving'; render(); setTimeout(() => { ui.oidc = true; ui.state = 'wrong'; ui.pw = ''; render(); $('pw').focus(); }, 800);
+  }
+});
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('button, a'); if (!b) return;
+  if (b.id === 'eye') { ui.show = !ui.show; render(); }
+  else if (b.id === 'menuBtn') { ui.drawer = !ui.drawer; render(); }
+  else if (b.dataset.act === 'retryLoad') { const st = ui.state; ui.state = 'loading'; render(); setTimeout(() => { ui.state = ui.surface === 'users' ? 'list' : ui.surface === 'login' ? 'login' : 'ready'; render(); }, 700); }
+  else if (b.dataset.act === 'openPw') { ui.dlgUser = +b.dataset.i; ui.pw = ''; ui.gen = false; ui.show = false; ui.state = ui.dlgUser === 0 ? 'dlgself' : 'dlg'; render(); }
+  else if (b.dataset.act === 'closeDlg') { ui.state = 'list'; ui.pw = ''; render(); }
+  else if (b.dataset.act === 'gen') { const a = new Uint32Array(20); crypto.getRandomValues(a); const cs = 'abcdefghjkmnpqrstuvwxyz23456789'; ui.pw = [...a].map((x) => cs[x % cs.length]).join('').replace(/(.{5})(?=.)/g, '$1-'); ui.gen = true; if (ui.state === 'dlgshort') ui.state = 'dlg'; render(); }
+  else if (b.dataset.act === 'saveDlg') { if ([...ui.pw].length < 10) { ui.state = 'dlgshort'; render(); return; } ui.state = 'dlgsaving'; render(); setTimeout(() => { ui.state = 'rowdone'; ui.pw = ''; render(); }, 800); }
+  else if (b.dataset.act === 'oidc' || b.dataset.act === 'toLogin') e.preventDefault();
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('scrim')) { ui.state = 'list'; ui.pw = ''; render(); } if (e.key === 'Escape' && ui.drawer) { ui.drawer = false; render(); } });
+$('rSurface').addEventListener('change', (e) => setState(e.target.value, STATES[e.target.value][0]));
+$('rState').addEventListener('change', (e) => setState(ui.surface, e.target.value));
+$('rTheme').addEventListener('change', (e) => { document.documentElement.dataset.theme = e.target.value; });
+$('rLang').addEventListener('change', (e) => { ui.lang = e.target.value; setState(ui.surface, ui.state); });
+
+if (params.has('clean')) document.body.classList.add('clean');
+if (params.get('theme')) { document.documentElement.dataset.theme = params.get('theme'); $('rTheme').value = params.get('theme'); }
+if (params.get('lang') === 'en') { ui.lang = 'en'; $('rLang').value = 'en'; }
+const s0 = STATES[params.get('surface')] ? params.get('surface') : 'setup';
+$('rSurface').value = s0;
+setState(s0, STATES[s0].includes(params.get('state')) ? params.get('state') : STATES[s0][0]);
+if (params.has('drawer')) { ui.drawer = true; render(); }
+</script>
+</body>
+</html>
