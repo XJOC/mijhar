@@ -34,7 +34,7 @@ export function useReturnFocus(dashboardId: number): void {
     }
     const focus = () => {
       const found = findMark(document, mark);
-      found?.focus({ preventScroll: true });
+      found?.focus();
       return found !== null;
     };
     if (focus()) {
