@@ -71,6 +71,7 @@ async fn text_card(pool: &SqlitePool, dashboard: i64, chart_type: ChartType, tab
         body: Some("notes".to_owned()),
         visual_config: Default::default(),
         rows_sql: None,
+        builder: None,
         position: 9,
         width: if chart_type == ChartType::Heading {
             4
@@ -266,6 +267,7 @@ async fn cards_are_chosen_tab_by_tab_and_text_cards_are_counted_out() {
         body: None,
         visual_config: moved.visual_config,
         rows_sql: None,
+        builder: None,
         position: moved.position,
         width: moved.width,
         height: moved.height,
