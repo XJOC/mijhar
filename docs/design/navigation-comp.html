@@ -233,7 +233,7 @@ a.pcell:hover { background: var(--panel-2); }
 .acct-id b { display: block; font-weight: 600; }
 .acct-id small { display: block; font-size: calc(13px * var(--fs)); color: var(--muted); }
 .seg { display: flex; gap: 2px; padding: 3px; border: 1px solid var(--seam); border-radius: var(--r-m); background: var(--bg); }
-.seg button { flex: 1; height: 28px; padding-inline: 8px; border-radius: var(--r); font-size: calc(13px * var(--fs)); color: var(--ink-2); }
+.seg button { flex: 1; height: 28px; padding-inline: 8px; white-space: nowrap; border-radius: var(--r); font-size: calc(13px * var(--fs)); color: var(--ink-2); }
 .seg button[aria-checked="true"] { background: var(--panel-2); color: var(--ink); font-weight: 500; box-shadow: inset 0 0 0 1px var(--seam-strong); }
 .acct-row { padding: 4px 10px 10px; }
 .acct-row > span { display: block; margin-bottom: 6px; font-size: calc(13px * var(--fs)); color: var(--muted); }
@@ -427,7 +427,7 @@ dialog::backdrop { background: none; backdrop-filter: brightness(.5); }
           <div class="grab" aria-hidden="true"></div>
           <div class="acct-id"><b>بدر العمري</b><small class="lat ltr">badr@example.com</small><small id="acctRole">مسؤول</small></div>
           <hr>
-          <div class="acct-row"><span id="themeLbl">المظهر</span><div class="seg" role="radiogroup" aria-labelledby="themeLbl" id="themeSeg"><button role="radio" data-theme-pick="dark" aria-checked="true">داكن</button><button role="radio" data-theme-pick="light" aria-checked="false">فاتح</button><button role="radio" data-theme-pick="auto" aria-checked="false">حسب الجهاز</button></div></div>
+          <div class="acct-row"><span id="themeLbl">المظهر</span><div class="seg" role="radiogroup" aria-labelledby="themeLbl" id="themeSeg"><button role="radio" data-theme-pick="dark" aria-checked="true">داكن</button><button role="radio" data-theme-pick="light" aria-checked="false">فاتح</button><button role="radio" data-theme-pick="auto" aria-checked="false">تلقائي</button></div></div>
           <div class="menu-h">اللغة</div>
           <button class="mi" role="menuitemradio" aria-checked="true" lang="ar" dir="rtl">العربية<svg class="ic chk" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></button>
           <button class="mi lat" role="menuitemradio" aria-checked="false" lang="en" dir="ltr" id="langEn">English</button>
@@ -622,14 +622,14 @@ function renderDataCol(ctx) {
   return h + '</div>' + colFoot;
 }
 const SET = [
-  ['عام', [['general', 'عام', 'settings'], ['identity', 'الهوية', 'brand']]],
+  ['', [['general', 'عام', 'settings'], ['identity', 'الهوية', 'brand']]],
   ['الأشخاص والصلاحيات', [['people', 'الأشخاص', 'users', '14'], ['permissions', 'الصلاحيات', 'lock']]],
   ['البيانات', [['databases', 'قواعد البيانات', 'data', () => String(P.length)]]],
   ['المشاركة والمتابعة', [['public-links', 'الروابط العامة', 'globe', '5'], ['reports', 'التقارير المجدولة', 'mail', 'dot'], ['alerts', 'التنبيهات', 'bell', 'tri'], ['query-log', 'سجل الاستعلامات', 'pulse']]]
 ];
 function renderSetCol(ctx) {
   let h = colHead('الإعدادات') + '<div class="col-body">';
-  h += SET.map(([g, items]) => `<div class="grp"><div class="grp-h">${g}</div><ul>${items.map(([k, l, icon, b]) => {
+  h += SET.map(([g, items]) => `<div class="grp">${g ? `<div class="grp-h">${g}</div>` : ''}<ul>${items.map(([k, l, icon, b]) => {
     const badge = b === 'dot' ? '<span class="mi-dot" role="img" aria-label="تقرير واحد لم يُرسل"></span>' : b === 'tri' ? '<span class="mi-tri" role="img" aria-label="تنبيهان تحقق شرطهما"></span>' : b ? `<span class="count">${typeof b === 'function' ? b() : b}</span>` : '';
     return `<li><a class="it ${ctx.page === k ? 'sel' : ''}" href="#/settings/${k}" ${ctx.page === k ? 'aria-current="page"' : ''}>${ic(icon)}<span class="nm">${l}</span>${badge}</a></li>`;
   }).join('')}</ul></div>`).join('');
@@ -671,7 +671,7 @@ function renderHome() {
   const cap = 8, shown = ps.slice(0, cap);
   h += `<section><div class="sec-h"><h2>كل المشاريع</h2><a href="#/dashboards">${ps.length > cap ? `عرض الكل (${ps.length})` : 'كل اللوحات'}</a></div>`;
   if (S.state === 'loading') h += `<div class="proj-grid">${Array.from({ length: 4 }, () => `<div class="pcell"><span class="sk" style="width:32px;height:32px"></span><span style="flex:1;gap:7px"><span class="sk" style="width:60%"></span><span class="sk" style="width:40%;height:9px"></span></span></div>`).join('')}</div>`;
-  else if (S.state === 'error') h += '';
+  else if (S.state === 'error') h += `<div class="sheet"><div class="empty"><p>المشاريع تنتظر تحميل الرئيسية.</p></div></div>`;
   else {
     const cells = shown.map((p) => { const dc = p.folders.reduce((a, f) => a + dashIn(f.id).length, 0); return `<a class="pcell" href="#/projects/${p.id}"><span class="mark lg" aria-hidden="true">${p.mark}</span><span><b>${esc(p.name)}</b><small>${plural(p.folders.length, W.folder)} · ${plural(dc, W.dash)}</small></span></a>`; });
     const cols = phone() ? 1 : innerWidth <= 1240 ? 3 : 4;
@@ -873,7 +873,7 @@ function toggle(menu, btn) {
   const was = !menu.hidden; closeAll(); if (was) return;
   menu.hidden = false; btn.setAttribute('aria-expanded', 'true'); openMenu = menu; openBtn = btn;
   if (phone()) $('scrim').classList.add('on');
-  const first = menu.querySelector('[role^="menuitem"], [role="radio"]'); if (first) first.focus();
+  const first = menu.querySelector('[role="radio"][aria-checked="true"]') || menu.querySelector('[role^="menuitem"], [role="radio"]'); if (first) first.focus();
 }
 function floatMenu(btn, html) {
   closeAll();
@@ -947,7 +947,7 @@ document.addEventListener('click', (e) => {
   if (t.id === 'trigger') { location.href = 'find-comp.html'; return; }
   if (t.id === 'langEn') { closeAll(); toast('تُحفظ اللغة في هذا المتصفح، وتُعاد الصفحة بالإنجليزية.'); return; }
   if (t.id === 'signOut') { closeAll(); toast('في المنتج: تسجيل الخروج ثم صفحة الدخول.'); return; }
-  if (t.id === 'menuBtn') { S.drawer = !S.drawer; app.classList.toggle('drawer-open', S.drawer); $('scrim').classList.toggle('on', S.drawer); t.setAttribute('aria-expanded', S.drawer); if (S.drawer) $('rail').querySelector('a').focus(); return; }
+  if (t.id === 'menuBtn') { S.drawer = !S.drawer; app.classList.toggle('drawer-open', S.drawer); $('scrim').classList.toggle('on', S.drawer); t.setAttribute('aria-expanded', S.drawer); if (S.drawer) ($('rail').querySelector('[aria-current="page"]') || $('rail').querySelector('a')).focus(); return; }
   if (t.id === 'drawerX') { S.drawer = false; app.classList.remove('drawer-open'); $('scrim').classList.remove('on'); $('menuBtn').setAttribute('aria-expanded', 'false'); $('menuBtn').focus(); return; }
   if (t.dataset.themePick) { const v = t.dataset.themePick; document.querySelectorAll('[data-theme-pick]').forEach((b) => b.setAttribute('aria-checked', b === t)); setTheme(v === 'auto' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : v, v); return; }
   if (t.matches('.rail a') && t.getAttribute('aria-current') === 'page' && section(current().path) !== 'home' && !phone()) { e.preventDefault(); S.colHidden = !S.colHidden; render(); return; }

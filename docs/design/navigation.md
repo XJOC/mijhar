@@ -24,7 +24,7 @@ The chosen layout has one rule: **the rail picks the section, the column moves i
 - From inline-start: the brand (the client logo when one is set, see `identity.md`), the search trigger centred (a panel field up to 420px with the ⌘K hint; results in `find.md`), then "جديد" for admins (a secondary 32px button), then the avatar.
 - There is no project switcher. Everything a person may open, in every project, is one tree.
 - **"جديد"** offers "لوحة جديدة" (in the current folder, or "تختار مجلدها بعد الاسم"), "بطاقة في هذه اللوحة" (only on a dashboard), and "مجلد جديد" (in the current project). Each opens its inline row on the page where the thing will live. Viewers do not see the button.
-- **Account menu** (the avatar): the name, the email in Latin, the role; "المظهر" as a three-way segmented control (داكن | فاتح | حسب الجهاز); "اللغة" as one row per language (unchanged rule); a seam; "تسجيل الخروج". It is the only place for personal settings.
+- **Account menu** (the avatar): the name, the email in Latin, the role; "المظهر" as a three-way segmented control (داكن | فاتح | تلقائي, which follows the device); focus enters on the checked option; "اللغة" as one row per language (unchanged rule); a seam; "تسجيل الخروج". It is the only place for personal settings.
 
 ### Rail
 - 72px at inline-start, on the ground, with a seam at inline-end.
@@ -52,7 +52,7 @@ The chosen layout has one rule: **the rail picks the section, the column moves i
   - **آخر ما فتحت** (wider): the last eight dashboards and tables opened, from every device, newest first. Each row: the type icon, the name (tables in mono), the place ("المشروع › المجلد", or the database for a table) in muted, the type word, and when.
   - **المفضلة:** starred dashboards with their place; the filled star un-stars in place.
 - **كل المشاريع** under them: a seamed grid of project cells (4 columns, 3 at 1240px, 1 on phones), each a 32px monogram, the name, and "3 مجلدات · 9 لوحات". Up to eight; past that the heading link reads "عرض الكل (20)".
-- **States:** loading is skeleton rows and cells; error is "تعذّر تحميل الرئيسية" with "إعادة المحاولة"; first visit says "لم تفتح شيئاً بعد" with what will appear and where to start, and "لا لوحات مفضلة" with how to add one. The projects grid always shows, so there is always a way forward.
+- **States:** loading is skeleton rows and cells; error is "تعذّر تحميل الرئيسية" with "إعادة المحاولة"; first visit says "لم تفتح شيئاً بعد" with what will appear and where to start, and "لا لوحات مفضلة" with how to add one. Outside an error, the projects grid always shows, so there is always a way forward; in an error, favourites and projects each say they wait for the home page to load.
 
 ### Dashboards browse
 - `/dashboards`: the headline "اللوحات", a count line, and a seamed table of projects (monogram and name, folders, dashboards, database engine in mono). With one project it shows that project's folders directly.
@@ -81,11 +81,11 @@ On phones, copy and export are icon-only (their labels stay for screen readers),
 - `/data/:id` lists its tables (mono name, approximate rows). The table and record screens are designed in a later track.
 
 ### Settings (`/settings/*`)
-The column is the settings menu, in four groups:
+The column is the settings menu, in four groups. The first has no label, so its first item "عام" is not stuttered under a heading of the same word:
 
 | Group | Item | Route | Replaces |
 | --- | --- | --- | --- |
-| عام | عام | `/settings/general` | new: the card shape for the organisation |
+| (no label) | عام | `/settings/general` | new: the card shape for the organisation |
 | | الهوية | `/settings/identity` | new (`identity.md`) |
 | الأشخاص والصلاحيات | الأشخاص | `/settings/people` | `/admin/users` |
 | | الصلاحيات | `/settings/permissions` | `/admin/permissions` |
@@ -101,7 +101,7 @@ The column is the settings menu, in four groups:
 
 ### Phone (760px and below)
 - The top bar: menu button, brand, then at inline-end search, "جديد" (admins) and the avatar as 40px icon buttons.
-- The menu opens a drawer at inline-start (up to 320px or 88vw) over the scrim: the brand and a close button, the rail's items as a row of 56px tiles, then the current section's column (on the home page, the dashboards column). The drawer closes when a link is chosen. Closed, it is hidden from focus.
+- The menu opens a drawer, with focus on the current section's tile, at inline-start (up to 320px or 88vw) over the scrim: the brand and a close button, the rail's items as a row of 56px tiles, then the current section's column (on the home page, the dashboards column). The drawer closes when a link is chosen. Closed, it is hidden from focus.
 - Menus and the period list open as bottom sheets.
 
 ## Routes and redirects (proposal)
