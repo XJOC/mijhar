@@ -191,11 +191,18 @@ pub mod fixtures {
     /// `MIJHAR_TEST_URL`, reading at most `max_rows` rows.
     #[cfg(feature = "live-db")]
     pub async fn live_project(pool: &SqlitePool, max_rows: i64) -> Project {
+        live_project_timed(pool, max_rows, 10_000).await
+    }
+
+    /// `live_project` whose queries stop after `timeout_ms`.
+    #[cfg(feature = "live-db")]
+    pub async fn live_project_timed(pool: &SqlitePool, max_rows: i64, timeout_ms: i64) -> Project {
         let project = project(pool, "live", true).await;
         let input = ProjectInput {
             connection: ConnectionInput::EnvUrl("MIJHAR_TEST_URL".to_owned()),
             db_name: "mijhar_test".to_owned(),
             max_rows,
+            query_timeout_ms: timeout_ms,
             ..input(&project)
         };
         projects::update(pool, project.id, &input).await.unwrap()

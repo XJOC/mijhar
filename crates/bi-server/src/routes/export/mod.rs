@@ -6,6 +6,9 @@
 mod about;
 mod cards;
 mod file;
+#[cfg(test)]
+#[cfg(feature = "live-db")]
+mod live_tests;
 mod report;
 #[cfg(test)]
 mod tests;
