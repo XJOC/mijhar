@@ -2,6 +2,7 @@
 //! decided by the caller (`rbac.rs` in `bi-server`), not here.
 
 pub mod alerts;
+pub mod arrangement;
 pub mod cleanup;
 pub mod dashboards;
 pub mod favorites;

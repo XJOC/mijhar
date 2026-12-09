@@ -12,13 +12,16 @@ use sqlx::{SqliteConnection, SqlitePool};
 
 use crate::error::StoreError;
 use crate::models::Tab;
+use crate::repos::arrangement;
 
-/// Why a tab operation did not happen.
+/// Why a change to a dashboard's tabs, or to a card on one of them, did not
+/// happen.
 #[derive(Debug, thiserror::Error)]
 pub enum TabError {
-    /// The request is well formed but breaks the tabs rule. Nothing was
-    /// written. The text says which part, for the log.
-    #[error("breaks the tabs rule: {0}")]
+    /// The request is well formed but breaks the tabs rule, or a rule of
+    /// `repos::arrangement`. Nothing was written. The text says which part,
+    /// for the log.
+    #[error("breaks a board rule: {0}")]
     Refused(&'static str),
     #[error(transparent)]
     Store(#[from] StoreError),
@@ -125,7 +128,8 @@ pub async fn update(
 }
 
 /// Deletes a tab and returns the id of its dashboard. With `move_to` its
-/// widgets go to the end of that tab first, in the order they had; without
+/// widgets go to the end of that tab first, in the order they had (each in a
+/// new row there when that tab is arranged); without
 /// it they are deleted with it. Of two tabs, the other goes too and its
 /// widgets stay with no tab. `move_to` must be another tab of the same
 /// dashboard, or the call is `Refused`.
@@ -260,23 +264,25 @@ async fn move_widgets(conn: &mut SqliteConnection, tab: &Tab, target: i64) -> Re
             "widgets can only move to another tab of the same dashboard",
         ));
     }
-    let last: i64 =
-        sqlx::query_scalar("SELECT COALESCE(MAX(position), -1) FROM widgets WHERE tab_id = ?")
-            .bind(target)
-            .fetch_one(&mut *conn)
-            .await?;
-    let moving: Vec<i64> =
-        sqlx::query_scalar("SELECT id FROM widgets WHERE tab_id = ? ORDER BY position, id")
+    let mut end = arrangement::tab_end(conn, tab.dashboard_id, Some(target)).await?;
+    let after_last = end.position;
+    let moving: Vec<(i64, i64)> =
+        sqlx::query_as("SELECT id, height FROM widgets WHERE tab_id = ? ORDER BY position, id")
             .bind(tab.id)
             .fetch_all(&mut *conn)
             .await?;
-    for (offset, widget) in (1_i64..).zip(moving) {
-        sqlx::query("UPDATE widgets SET tab_id = ?, position = ? WHERE id = ?")
-            .bind(target)
-            .bind(last.saturating_add(offset))
-            .bind(widget)
-            .execute(&mut *conn)
-            .await?;
+    for (offset, (widget, height)) in (0_i64..).zip(moving) {
+        let spot = end.arrive(height, after_last.saturating_add(offset))?;
+        sqlx::query(
+            "UPDATE widgets SET tab_id = ?, position = ?, grid_col = ?, grid_row = ? WHERE id = ?",
+        )
+        .bind(target)
+        .bind(spot.position)
+        .bind(spot.place.map(|place| place.col))
+        .bind(spot.place.map(|place| place.row))
+        .bind(widget)
+        .execute(&mut *conn)
+        .await?;
     }
     Ok(())
 }

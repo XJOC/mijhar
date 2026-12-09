@@ -240,6 +240,14 @@ pub struct Tab {
     pub position: i64,
 }
 
+/// A card's cell on the board's four columns, counted from 1: its inline
+/// start and its top row (`repos::arrangement`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Place {
+    pub col: i64,
+    pub row: i64,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Widget {
     pub id: i64,
@@ -259,6 +267,8 @@ pub struct Widget {
     pub position: i64,
     pub width: i64,
     pub height: i64,
+    /// `None` until its tab is arranged: the card then flows by `position`.
+    pub place: Option<Place>,
     /// The database it reads from. `None` only on a text or heading card,
     /// which reads none.
     pub project_id: Option<i64>,
@@ -285,6 +295,8 @@ pub(crate) struct WidgetRow {
     position: i64,
     width: i64,
     height: i64,
+    grid_col: Option<i64>,
+    grid_row: Option<i64>,
     project_id: Option<i64>,
     builder_json: Option<String>,
     created_at: NaiveDateTime,
@@ -308,6 +320,10 @@ impl TryFrom<WidgetRow> for Widget {
             position: row.position,
             width: row.width,
             height: row.height,
+            place: row
+                .grid_col
+                .zip(row.grid_row)
+                .map(|(col, row)| Place { col, row }),
             project_id: row.project_id,
             builder: row
                 .builder_json
