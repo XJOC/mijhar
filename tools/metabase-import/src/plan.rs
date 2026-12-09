@@ -296,6 +296,7 @@ mod tests {
             dashboards: serde_json::from_value(dashboards).unwrap(),
             collections: HashMap::new(),
             catalog: crate::mbql::Catalog::default(),
+            databases: None,
         }
     }
 

@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use serde::de::DeserializeOwned;
+use serde::de::{DeserializeOwned, IgnoredAny};
 use serde::{Deserialize, Deserializer};
 use serde_json::Value;
 
@@ -220,6 +220,27 @@ pub(crate) struct Tab {
     pub(crate) position: i64,
 }
 
+/// One entry of `databases.json`: how Metabase reaches a database, without
+/// its password. `deny_unknown_fields` makes a file that carries anything
+/// else, a password included, fail to read instead of being used.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Database {
+    pub(crate) id: i64,
+    pub(crate) name: Option<String>,
+    pub(crate) engine: Option<String>,
+    pub(crate) host: Option<String>,
+    pub(crate) port: Option<i64>,
+    pub(crate) dbname: Option<String>,
+    pub(crate) user: Option<String>,
+    /// Read only so the field is allowed: mijhar connects with the TLS
+    /// default of its driver whatever Metabase used.
+    #[serde(rename = "ssl")]
+    _ssl: IgnoredAny,
+    /// Metabase reaches the database through an SSH tunnel.
+    pub(crate) tunnel: bool,
+}
+
 #[derive(Debug)]
 pub(crate) struct Export {
     pub(crate) cards: Vec<Card>,
@@ -231,6 +252,9 @@ pub(crate) struct Export {
     pub(crate) collections: HashMap<i64, String>,
     /// The columns and tables the builder questions name.
     pub(crate) catalog: Catalog,
+    /// `None` for an export made before the script saved `databases.json`,
+    /// which then needs `--map` for every database.
+    pub(crate) databases: Option<Vec<Database>>,
 }
 
 impl Mapping {
@@ -246,7 +270,7 @@ impl Mapping {
 }
 
 /// Reads `cards.json`, every `dashboards/<id>.json` and, when present,
-/// `collections.json` and `fields.json`.
+/// `collections.json`, `databases.json` and `fields.json`.
 pub(crate) fn read(dir: &Path) -> Result<Export, ExportError> {
     let cards = read_json(&dir.join("cards.json"))?;
     let collections = read_collections(&dir.join("collections.json"))?;
@@ -273,6 +297,7 @@ pub(crate) fn read(dir: &Path) -> Result<Export, ExportError> {
         dashboards,
         collections,
         catalog: Catalog::read(dir)?,
+        databases: read_optional(&dir.join("databases.json"))?,
     };
     tags::attach(&dir.join("fields.json"), &mut export)?;
     Ok(export)
@@ -447,6 +472,51 @@ mod tests {
         let export = read(dir.path()).unwrap();
         let expected = HashMap::from([(5, "Sales".to_owned()), (8, "Ops".to_owned())]);
         assert_eq!(export.collections, expected);
+    }
+
+    fn export_folder(databases: Option<&str>) -> tempfile::TempDir {
+        let dir = tempfile::tempdir().unwrap();
+        fs::create_dir(dir.path().join("dashboards")).unwrap();
+        fs::write(dir.path().join("cards.json"), "[]").unwrap();
+        if let Some(text) = databases {
+            fs::write(dir.path().join("databases.json"), text).unwrap();
+        }
+        dir
+    }
+
+    #[test]
+    fn reads_the_database_list_when_saved() {
+        let listed = json!([
+            {"id": 2, "name": "Shop", "engine": "mysql", "host": "db.example.com",
+             "port": null, "dbname": "shop", "user": "reader", "ssl": true, "tunnel": false},
+            {"id": 3, "name": null, "engine": null, "host": null, "port": 3306,
+             "dbname": null, "user": null, "ssl": false, "tunnel": true}
+        ]);
+        let dir = export_folder(Some(&listed.to_string()));
+        let databases = read(dir.path()).unwrap().databases.unwrap();
+        assert_eq!(databases[0].host.as_deref(), Some("db.example.com"));
+        assert_eq!(databases[0].port, None);
+        assert!(!databases[0].tunnel);
+        assert_eq!(databases[1].port, Some(3306));
+        assert!(databases[1].tunnel && databases[1].user.is_none());
+    }
+
+    #[test]
+    fn an_export_without_a_database_list_still_reads() {
+        let dir = export_folder(None);
+        assert!(read(dir.path()).unwrap().databases.is_none());
+    }
+
+    #[test]
+    fn a_database_list_with_a_password_does_not_read() {
+        let listed = json!([{"id": 2, "name": "Shop", "engine": "mysql", "host": "h",
+                             "port": 3306, "dbname": "shop", "user": "reader",
+                             "ssl": false, "tunnel": false, "password": "x"}]);
+        let dir = export_folder(Some(&listed.to_string()));
+        let err = read(dir.path()).unwrap_err();
+        assert!(
+            matches!(err, ExportError::Parse { ref path, .. } if path.ends_with("databases.json"))
+        );
     }
 
     #[test]
