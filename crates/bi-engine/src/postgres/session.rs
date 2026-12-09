@@ -46,7 +46,9 @@ pub(crate) fn pool(
 
 /// Makes the session read-only, sets the server's own statement timeout,
 /// which stops the query on the server and not only the wait in Rust, and
-/// narrows `search_path` to the project's schema. The values are bound, so a
+/// narrows `search_path` to the project's schema. It also turns
+/// `standard_conforming_strings` on, which the guard assumes: with it off a
+/// backslash would escape inside a plain string. The values are bound, so a
 /// schema name cannot add a statement.
 async fn prepare(
     conn: &mut PgConnection,
@@ -56,7 +58,8 @@ async fn prepare(
     sqlx::query(
         "SELECT set_config('default_transaction_read_only', 'on', false), \
                 set_config('statement_timeout', $1, false), \
-                set_config('search_path', $2, false)",
+                set_config('search_path', $2, false), \
+                set_config('standard_conforming_strings', 'on', false)",
     )
     .bind(timeout_setting(timeout))
     .bind(search_path(schema))
@@ -145,6 +148,37 @@ mod tests {
                 one_string(&mut conn, "SHOW default_transaction_read_only").await,
                 "on"
             );
+        }
+
+        /// A connection whose session an administrator's default left with
+        /// backslash-escaping strings, taken through `prepare`.
+        #[tokio::test]
+        async fn the_session_forces_standard_conforming_strings() {
+            let mut conn = PgConnection::connect_with(&connect_options(&url()).unwrap())
+                .await
+                .unwrap();
+            conn.execute("SET standard_conforming_strings = off")
+                .await
+                .unwrap();
+            prepare(&mut conn, Duration::from_secs(5), "shop")
+                .await
+                .unwrap();
+            let on: String = conn
+                .fetch_one("SHOW standard_conforming_strings")
+                .await
+                .unwrap()
+                .try_get(0)
+                .unwrap();
+            println!("standard_conforming_strings after prepare: {on}");
+            assert_eq!(on, "on");
+            // With the setting on a backslash is an ordinary character; off, `\b` is a backspace.
+            let text: String = conn
+                .fetch_one(r"SELECT 'a\b'")
+                .await
+                .unwrap()
+                .try_get(0)
+                .unwrap();
+            assert_eq!(text, r"a\b");
         }
 
         #[tokio::test]
