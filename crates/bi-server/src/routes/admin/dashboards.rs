@@ -212,8 +212,8 @@ mod tests {
         let (_me, cookie) = signed_in(&state.pool, "a@x.com", Role::Admin, 3600)
             .await
             .unwrap();
-        let project = fixtures::project(&state.pool, "sales", true).await;
-        let folder = fixtures::folder(&state.pool, project.id, "Main", 0).await;
+        fixtures::project(&state.pool, "sales", true).await;
+        let folder = fixtures::folder(&state.pool, "Main", 0).await;
         let body = json!({
             "folder_id": folder.id, "title": "Revenue", "description": "",
             "filters": [filter("city")]
@@ -252,8 +252,8 @@ mod tests {
         let (_me, cookie) = signed_in(&state.pool, "a@x.com", Role::Admin, 3600)
             .await
             .unwrap();
-        let project = fixtures::project(&state.pool, "sales", true).await;
-        let folder = fixtures::folder(&state.pool, project.id, "Main", 0).await;
+        fixtures::project(&state.pool, "sales", true).await;
+        let folder = fixtures::folder(&state.pool, "Main", 0).await;
         let dashboard = fixtures::dashboard(&state.pool, folder.id, "Revenue").await;
         let fields = json!({
             "folder_id": folder.id, "title": "T", "description": "", "layout": "seamed", "filters": []
@@ -278,8 +278,8 @@ mod tests {
         let (_me, cookie) = signed_in(&state.pool, "a@x.com", Role::Admin, 3600)
             .await
             .unwrap();
-        let project = fixtures::project(&state.pool, "sales", true).await;
-        let folder = fixtures::folder(&state.pool, project.id, "Main", 0).await;
+        fixtures::project(&state.pool, "sales", true).await;
+        let folder = fixtures::folder(&state.pool, "Main", 0).await;
         let cases = [
             json!([filter("city"), filter("city")]),
             json!([filter(" ")]),
@@ -313,9 +313,9 @@ mod tests {
             .await
             .unwrap();
         let project = fixtures::project(&state.pool, "sales", true).await;
-        let folder = fixtures::folder(&state.pool, project.id, "Main", 0).await;
+        let folder = fixtures::folder(&state.pool, "Main", 0).await;
         let dashboard = fixtures::dashboard(&state.pool, folder.id, "Revenue").await;
-        let widget = fixtures::widget(&state.pool, dashboard.id, "Total", 0).await;
+        let widget = fixtures::widget(&state.pool, dashboard.id, project.id, "Total", 0).await;
 
         let uri = format!("{URI}/{}", dashboard.id);
         let sent = call(&state, Method::DELETE, &uri, &cookie, None)

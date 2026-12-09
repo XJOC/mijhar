@@ -6,7 +6,6 @@ import { ErrorState } from '../../components/ErrorState';
 import { Skeleton } from '../../components/Skeleton';
 import { Icon } from '../../components/icons';
 import { t } from '../../i18n';
-import { browsableProjects } from './browsable';
 import { routePlace } from './currentProject';
 import { DataTree } from './DataTree';
 import { Favorites } from './Favorites';
@@ -19,7 +18,7 @@ import type { useWorkspaceTree } from './useWorkspaceTree';
 type Tree = ReturnType<typeof useWorkspaceTree>;
 
 /** The places the tree holds: favorites, projects with their folders, databases. */
-function Places({ tree }: { tree: Tree }) {
+function Places({ tree, canCreate }: { tree: Tree; canCreate: boolean }) {
   const { pathname, search } = useLocation();
   if (tree.isPending) {
     return <Skeleton lines={6} />;
@@ -28,12 +27,12 @@ function Places({ tree }: { tree: Tree }) {
     return <ErrorState error={tree.error} onRetry={() => void tree.refetch()} />;
   }
   const place = routePlace(pathname, search);
-  const databases = browsableProjects(tree.data);
+  const { projects, databases } = tree.data;
   return (
     <>
-      <Favorites projects={tree.data.projects} />
-      <ProjectsTree projects={tree.data.projects} place={place} />
-      {databases.length > 0 && <DataTree projects={databases} place={place} />}
+      <Favorites projects={projects} />
+      <ProjectsTree projects={projects} place={place} canCreate={canCreate} />
+      {databases.length > 0 && <DataTree databases={databases} place={place} />}
     </>
   );
 }
@@ -78,7 +77,7 @@ export function Sidebar({ user, tree, onHide, hidden }: SidebarProps) {
           <Icon name="home" size={16} />
           {t('nav.home')}
         </Link>
-        <Places tree={tree} />
+        <Places tree={tree} canCreate={user.role === 'admin'} />
       </div>
       {user.role === 'admin' && (
         <div className="max-h-[45%] shrink-0 overflow-auto border-t border-seam px-2.5 py-2">

@@ -12,6 +12,7 @@ use crate::classify::{self, NativeCard, Skip, Target, Targets};
 use crate::export::{Card, DashCard, Dashboard, Export};
 use crate::filter_values::ValueNotes;
 use crate::labels::{self, Labels};
+use crate::mailings::{ExportBoard, Mailed};
 use crate::mbql::{self, Unfit};
 use crate::projects::Resolved;
 use crate::text_cards::TextSkip;
@@ -45,8 +46,7 @@ pub(crate) struct PlannedDashboard {
     pub(crate) target: Target,
     pub(crate) folder: String,
     pub(crate) input: DashboardInput,
-    /// The cards of a dashboard without tabs, each carrying its project
-    /// when that is not the dashboard's.
+    /// The cards of a dashboard without tabs.
     pub(crate) widgets: Vec<WidgetInput>,
     /// The tabs of a dashboard with tabs, each with its cards. Empty when
     /// `widgets` holds them.
@@ -126,6 +126,12 @@ pub(crate) struct Plan {
     pub(crate) labels: Labels,
     /// What Metabase had for sharing and clicking that is not moved.
     pub(crate) share: Share,
+    /// Each dashboard with a moved question, written by this run or before,
+    /// for the alerts and reports that name it.
+    pub(crate) boards: Vec<ExportBoard>,
+    /// The alerts and reports. Set by `main`, because the plan is made with
+    /// what mijhar already holds of them.
+    pub(crate) mailed: Mailed,
 }
 
 pub(crate) fn plan(export: &Export, targets: &Targets, existing: &Existing) -> Plan {
@@ -210,7 +216,10 @@ fn plan_dashboard(
     out.moved_into
         .extend(projects.iter().map(|p| p.slug.clone()));
     let target = target.clone();
+    convert::sort_by_grid(dashboard, &mut moved);
     let key = (target.project_id, folder.clone(), dashboard.name.clone());
+    let board = ExportBoard::new(dashboard, key.clone(), &moved);
+    out.boards.push(board);
     if !titles.insert(key) {
         let reason = DashboardSkip::Exists {
             slug: target.slug,
@@ -219,8 +228,14 @@ fn plan_dashboard(
         let skipped = skipped_dashboard(dashboard, reason);
         return out.skipped_dashboards.push(skipped);
     }
-    convert::sort_by_grid(dashboard, &mut moved);
-    for (_, native) in &moved {
+    count(&moved, out);
+    let planned = build(dashboard, target, projects, folder, &moved);
+    out.dashboards.push(planned);
+}
+
+/// What the report counts about the questions of one new dashboard.
+fn count(moved: &[(&DashCard, NativeCard<'_>)], out: &mut Plan) {
+    for (_, native) in moved {
         let Some(output) = &native.builder else {
             continue;
         };
@@ -237,8 +252,6 @@ fn plan_dashboard(
         .count();
     out.widgets_with_field_filter_alias +=
         moved.iter().filter(|(_, n)| n.field_filter_aliased).count();
-    let planned = build(dashboard, target, projects, folder, &moved);
-    out.dashboards.push(planned);
 }
 
 fn build(
@@ -249,7 +262,7 @@ fn build(
     moved: &[(&DashCard, NativeCard<'_>)],
 ) -> PlannedDashboard {
     let filters = dashboard_filters::filters(dashboard, moved);
-    let cards = cards::build(dashboard, moved, target.project_id);
+    let cards = cards::build(dashboard, moved);
     PlannedDashboard {
         metabase_id: dashboard.id,
         target,
@@ -331,6 +344,7 @@ mod tests {
             collections: HashMap::new(),
             catalog: crate::mbql::Catalog::default(),
             databases: None,
+            mailings: None,
         }
     }
 

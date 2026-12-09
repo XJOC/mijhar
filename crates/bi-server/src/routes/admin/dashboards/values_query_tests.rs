@@ -2,8 +2,8 @@
 //! accepts, what reading gives back, and who sees its SQL.
 
 use axum::http::{Method, StatusCode};
-use bi_store::models::{ProjectPermission, Role};
-use bi_store::repos::{dashboards, permissions};
+use bi_store::models::Role;
+use bi_store::repos::dashboards;
 use serde_json::{Value, json};
 
 use crate::state::AppState;
@@ -50,7 +50,7 @@ async fn a_values_query_is_saved_and_read_back() {
         .await
         .unwrap();
     let project = fixtures::project(&state.pool, "alpha", true).await;
-    let folder = fixtures::folder(&state.pool, project.id, "A", 0).await;
+    let folder = fixtures::folder(&state.pool, "A", 0).await;
     let query = json!({ "project_id": project.id, "sql": "SELECT id, name FROM cities" });
 
     let sent = create(&state, &cookie, folder.id, &[city(query.clone())]).await;
@@ -78,8 +78,8 @@ async fn a_filter_saved_before_the_query_existed_reads_without_one_and_stays_as_
     let (_me, cookie) = signed_in(&state.pool, "a@x.com", Role::Admin, 3600)
         .await
         .unwrap();
-    let project = fixtures::project(&state.pool, "alpha", true).await;
-    let folder = fixtures::folder(&state.pool, project.id, "A", 0).await;
+    fixtures::project(&state.pool, "alpha", true).await;
+    let folder = fixtures::folder(&state.pool, "A", 0).await;
     let dashboard = fixtures::dashboard(&state.pool, folder.id, "Old").await;
     let stored =
         r#"[{"name":"city","label":"City","kind":"text","multiple":false,"allowed_values":["a"]}]"#;
@@ -115,7 +115,7 @@ async fn a_values_query_that_breaks_a_rule_is_refused_on_create_and_update() {
         .await
         .unwrap();
     let project = fixtures::project(&state.pool, "alpha", true).await;
-    let folder = fixtures::folder(&state.pool, project.id, "A", 0).await;
+    let folder = fixtures::folder(&state.pool, "A", 0).await;
     let dashboard = fixtures::dashboard(&state.pool, folder.id, "D").await;
     let sql = |text: &str| json!({ "project_id": project.id, "sql": text });
     let mut with_list = city(sql("SELECT 1"));
@@ -171,9 +171,9 @@ async fn a_query_may_name_another_project_that_exists() {
     let (_me, cookie) = signed_in(&state.pool, "a@x.com", Role::Admin, 3600)
         .await
         .unwrap();
-    let alpha = fixtures::project(&state.pool, "alpha", true).await;
+    fixtures::project(&state.pool, "alpha", true).await;
     let beta = fixtures::project(&state.pool, "beta", false).await;
-    let folder = fixtures::folder(&state.pool, alpha.id, "A", 0).await;
+    let folder = fixtures::folder(&state.pool, "A", 0).await;
     let query = json!({ "project_id": beta.id, "sql": "SELECT 1" });
     let sent = create(&state, &cookie, folder.id, &[city(query)]).await;
     assert_eq!(sent.status, StatusCode::CREATED);
@@ -189,16 +189,8 @@ async fn a_viewer_sees_which_project_a_list_comes_from_but_never_its_sql() {
         .await
         .unwrap();
     let project = fixtures::project(&state.pool, "alpha", true).await;
-    let folder = fixtures::folder(&state.pool, project.id, "A", 0).await;
-    let grant = ProjectPermission {
-        user_id: viewer.id,
-        project_id: project.id,
-        all_folders: true,
-        can_browse_tables: false,
-    };
-    permissions::grant_project(&state.pool, &grant)
-        .await
-        .unwrap();
+    let folder = fixtures::folder(&state.pool, "A", 0).await;
+    fixtures::grant_folder(&state.pool, viewer.id, folder.id).await;
     let query = json!({ "project_id": project.id, "sql": "SELECT secret_column FROM t" });
     let plain = json!({ "name": "day", "label": "Day", "kind": "date", "multiple": false,
                         "allowed_values": [] });

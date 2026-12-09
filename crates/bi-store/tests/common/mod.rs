@@ -4,6 +4,7 @@
 use std::error::Error;
 
 use bi_store::models::{Folder, Project, Role, User};
+use bi_store::repos::folders::FolderInput;
 use bi_store::repos::projects::{ConnectionInput, ProjectInput};
 use bi_store::repos::{folders, projects, users};
 use sqlx::SqlitePool;
@@ -40,8 +41,23 @@ pub async fn project(pool: &SqlitePool, slug: &str) -> TestResult<Project> {
     Ok(projects::create(pool, &project_input(slug)).await?)
 }
 
-pub async fn folder(pool: &SqlitePool, project_id: i64, name: &str) -> TestResult<Folder> {
-    Ok(folders::create(pool, project_id, name, 0).await?)
+pub async fn subfolder(pool: &SqlitePool, parent_id: i64, name: &str) -> TestResult<Folder> {
+    let input = FolderInput {
+        parent_id: Some(parent_id),
+        name: name.to_owned(),
+        sort_order: 0,
+    };
+    Ok(folders::create(pool, &input).await?)
+}
+
+/// A project: a folder without a parent.
+pub async fn folder(pool: &SqlitePool, name: &str) -> TestResult<Folder> {
+    let input = FolderInput {
+        parent_id: None,
+        name: name.to_owned(),
+        sort_order: 0,
+    };
+    Ok(folders::create(pool, &input).await?)
 }
 
 pub async fn viewer(pool: &SqlitePool, email: &str) -> TestResult<User> {

@@ -1,14 +1,12 @@
 import { useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
 
 import { apiGet } from '../../api/client';
-import type { Folder, Project, User, UserPermissions } from '../../api/types';
+import type { Project, User, UserPermissions } from '../../api/types';
 
 /** Every admin query key starts with "admin", so a prefix reaches all lists of one kind. */
 export const adminKeys = {
   users: ['admin', 'users'] as const,
   projects: ['admin', 'projects'] as const,
-  allFolders: ['admin', 'folders'] as const,
-  folders: (projectId: number) => ['admin', 'folders', projectId] as const,
   allPermissions: ['admin', 'permissions'] as const,
   permissions: (userId: number) => ['admin', 'permissions', userId] as const,
 };
@@ -26,13 +24,6 @@ export function useProjects(enabled = true) {
     queryKey: adminKeys.projects,
     queryFn: ({ signal }) => apiGet<Project[]>('/admin/projects', signal),
     enabled,
-  });
-}
-
-export function useFolders(projectId: number) {
-  return useQuery({
-    queryKey: adminKeys.folders(projectId),
-    queryFn: ({ signal }) => apiGet<Folder[]>(`/admin/folders?project_id=${String(projectId)}`, signal),
   });
 }
 

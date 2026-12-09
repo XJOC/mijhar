@@ -1,71 +1,50 @@
 import { describe, expect, it } from 'vitest';
 
-import type { WorkspaceProject, WorkspaceTree } from '../../api/types';
-import { allDashboards, dashboardsMatching, findFolder, placeLine, withFavorite } from './browseModel';
+import type { WorkspaceFolder, WorkspaceTree } from '../../api/types';
+import { allDashboards, findFolder } from '../workspace/treeModel';
+import { dashboardsMatching, placeLine, withFavorite } from './browseModel';
 
 const BASE = { card_count: 1, updated_at: '2026-12-09 10:00:00', favorite: false, outline: [] };
 
-function project(id: number, name: string, folders: Array<[number, string, Array<[number, string]>]>): WorkspaceProject {
-  return {
-    id,
-    name,
-    slug: `p${String(id)}`,
-    can_browse_tables: false,
-    folders: folders.map(([folderId, folderName, dashboards]) => ({
-      id: folderId,
-      name: folderName,
-      dashboards: dashboards.map(([dashboardId, title]) => ({ id: dashboardId, title, ...BASE })),
-    })),
-  };
+function folder(id: number, name: string, folders: WorkspaceFolder[] = [], dashboards: Array<[number, string]> = []): WorkspaceFolder {
+  return { id, name, path_only: false, folders, dashboards: dashboards.map(([dashboardId, title]) => ({ id: dashboardId, title, ...BASE })) };
 }
 
 const tree: WorkspaceTree = {
   projects: [
-    project(1, 'Shop', [[10, 'Sales', [[100, 'Monthly'], [101, 'Daily']]], [11, 'Ops', []]]),
-    project(2, 'Fleet', [[20, 'Trips', [[200, 'Fuel']]]]),
+    folder(1, 'Shop', [folder(10, 'Sales', [folder(12, 'North', [], [[120, 'Deep']])], [[100, 'Monthly'], [101, 'Daily']])]),
+    folder(2, 'Fleet', [], [[200, 'Fuel']]),
   ],
+  databases: [],
 };
 
-describe('allDashboards', () => {
-  it('lists every dashboard with its folder and project, in tree order', () => {
-    expect(allDashboards(tree.projects).map((item) => [item.project.id, item.folder.id, item.dashboard.id])).toEqual([
-      [1, 10, 100],
-      [1, 10, 101],
-      [2, 20, 200],
-    ]);
-  });
-});
-
-describe('findFolder', () => {
-  it('finds the folder with its project, and null for an unknown id', () => {
-    expect(findFolder(tree.projects, 20)?.project.id).toBe(2);
-    expect(findFolder(tree.projects, 99)).toBeNull();
-  });
-});
-
 describe('withFavorite', () => {
-  it('sets one dashboard and leaves the rest and the input alone', () => {
-    const next = withFavorite(tree, 101, true);
-    expect(allDashboards(next.projects).map((item) => item.dashboard.favorite)).toEqual([false, true, false]);
-    expect(allDashboards(tree.projects).some((item) => item.dashboard.favorite)).toBe(false);
+  it('sets one dashboard at any depth and leaves the rest and the input alone', () => {
+    const next = withFavorite(tree, 120, true);
+    const starred = (projects: WorkspaceFolder[]) => allDashboards(projects).filter((item) => item.dashboard.favorite).map((item) => item.dashboard.id);
+    expect(starred(next.projects)).toEqual([120]);
+    expect(starred(tree.projects)).toEqual([]);
+    expect(next.databases).toBe(tree.databases);
   });
 });
 
 describe('dashboardsMatching', () => {
   it('filters a folder by name, ignoring case', () => {
-    const folder = tree.projects[0]?.folders[0];
-    expect(folder === undefined ? [] : dashboardsMatching(folder, 'DAI').map((dashboard) => dashboard.id)).toEqual([101]);
+    const sales = tree.projects[0]?.folders[0];
+    expect(sales === undefined ? [] : dashboardsMatching(sales, 'DAI').map((dashboard) => dashboard.id)).toEqual([101]);
   });
 });
 
 describe('placeLine', () => {
-  it('names the project too unless it is the only one', () => {
-    const [shop] = tree.projects;
-    const folder = shop?.folders[0];
-    if (shop === undefined || folder === undefined) {
+  it('names the way down to the folder, without the project when it is the only one', () => {
+    const north = findFolder(tree.projects, 12);
+    const fleet = findFolder(tree.projects, 2);
+    if (north === null || fleet === null) {
       throw new Error('fixture');
     }
-    expect(placeLine(shop, folder, false)).toBe('Shop › Sales');
-    expect(placeLine(shop, folder, true)).toBe('Sales');
+    expect(placeLine(north, false)).toBe('Shop › Sales › North');
+    expect(placeLine(north, true)).toBe('Sales › North');
+    // A dashboard in a project itself keeps the project's name.
+    expect(placeLine(fleet, true)).toBe('Fleet');
   });
 });

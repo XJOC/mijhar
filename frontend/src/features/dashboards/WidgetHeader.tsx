@@ -27,7 +27,7 @@ interface WidgetHeaderProps {
   /** KPI and bar cells: the figure leads, so the time moves to the foot and the tools show on hover. */
   compact: boolean;
   /** Set for admins when the card reads another project than its dashboard's. */
-  projectName: string | null;
+  databaseName: string | null;
   /** A KPI series' period ("ديسمبر 2026"), shown beside the title. */
   period?: string | null;
   /** Set for admins on a card that runs a query: the bell and what it opens. */
@@ -131,27 +131,27 @@ interface CardHeaderProps {
   stamp: ReactNode;
   tools: CardTool[];
   inert?: boolean;
-  /** The card's project, shown to admins when it is not the dashboard's. */
-  projectName?: string | null;
+  /** The card's database, shown to admins when the board reads from more than one. */
+  databaseName?: string | null;
   /** A KPI series' period, in muted text after the title; the comparison line names it when the cell is narrow. */
   period?: string | null;
 }
 
-/** Which database an admin's card reads, when the board mixes projects (PROJECT_PLAN 2.13). */
-function ProjectTag({ name }: { name: string }) {
+/** Which database an admin's card reads, when the board mixes them (PROJECT_PLAN 2.13). */
+function DatabaseTag({ name }: { name: string }) {
   return (
     <span
-      title={`${t('widget.from_project')} ${name}`}
+      title={`${t('widget.from_database')} ${name}`}
       className="inline-flex h-5.5 max-w-32 shrink-0 items-center rounded-sm border border-seam px-2 text-label-small text-muted"
     >
-      <span className="sr-only">{t('widget.from_project')} </span>
+      <span className="sr-only">{t('widget.from_database')} </span>
       <span className="truncate">{name}</span>
     </span>
   );
 }
 
 /** The title, how fresh and complete the result is, and the card's actions. */
-export function CardHeader({ title, headingId, truncated, compact, stamp, tools, inert = false, projectName = null, period = null }: CardHeaderProps) {
+export function CardHeader({ title, headingId, truncated, compact, stamp, tools, inert = false, databaseName = null, period = null }: CardHeaderProps) {
   return (
     <header className="flex min-h-7 items-center gap-2">
       <h2
@@ -171,14 +171,14 @@ export function CardHeader({ title, headingId, truncated, compact, stamp, tools,
         </span>
       )}
       {!compact && stamp}
-      {projectName !== null && <ProjectTag name={projectName} />}
+      {databaseName !== null && <DatabaseTag name={databaseName} />}
       <Tools tools={tools} compact={compact} inert={inert} />
     </header>
   );
 }
 
 /** The board's header for a card that runs on its own. */
-export function WidgetHeader({ title, headingId, run, onExport, onExportXlsx, onExportPdf, exporting, editTo, compact, projectName, period = null, alert }: WidgetHeaderProps) {
+export function WidgetHeader({ title, headingId, run, onExport, onExportXlsx, onExportPdf, exporting, editTo, compact, databaseName, period = null, alert }: WidgetHeaderProps) {
   const tools = cardTools({
     editTo,
     onRefresh: () => void run.refetch(),
@@ -199,7 +199,7 @@ export function WidgetHeader({ title, headingId, run, onExport, onExportXlsx, on
       compact={compact}
       stamp={<Freshness run={run} inHeader />}
       tools={tools}
-      projectName={projectName}
+      databaseName={databaseName}
       period={period}
     />
   );

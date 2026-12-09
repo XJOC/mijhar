@@ -111,6 +111,59 @@ pub fn resolve_relative(
     Ok(resolved)
 }
 
+/// The values a report or an alert holds, ready to run at `now`: its run,
+/// check, preview and test all start here. A value under a name the dashboard
+/// no longer has (the filter was removed or renamed) fails the whole job,
+/// since running without it would give numbers about something else. A gone
+/// name that holds nothing narrows nothing, and is dropped.
+pub fn resolve_saved(
+    defined: &[DashboardFilter],
+    values: &FilterValues,
+    now: NaiveDateTime,
+    offset: UtcOffset,
+) -> Result<FilterValues, AppError> {
+    let (held, lost) = on_dashboard(defined, values);
+    if lost {
+        return Err(AppError::SavedFilterMissing);
+    }
+    resolve_relative(defined, &held, now, offset)
+}
+
+/// The filter rules for a report or an alert being saved. A paused one sends
+/// nothing, so a gone filter does not stop it from being saved as it is:
+/// something broken can always be switched off, and only switching it on is
+/// refused. Every other rule holds either way.
+pub fn check_saved(
+    defined: &[DashboardFilter],
+    values: &FilterValues,
+    paused: bool,
+    now: NaiveDateTime,
+    offset: UtcOffset,
+) -> Result<(), AppError> {
+    let (held, lost) = on_dashboard(defined, values);
+    if lost && !paused {
+        return Err(AppError::SavedFilterMissing);
+    }
+    let resolved = resolve_relative(defined, &held, now, offset)?;
+    variables(defined, &resolved)?;
+    Ok(())
+}
+
+/// `values` under the names the dashboard has, and whether a name it does not
+/// have held a value.
+fn on_dashboard(defined: &[DashboardFilter], values: &FilterValues) -> (FilterValues, bool) {
+    let mut held = FilterValues::new();
+    let mut lost = false;
+    for (name, list) in values {
+        if defined.iter().any(|filter| filter.name == *name) {
+            held.insert(name.clone(), list.clone());
+        } else {
+            lost |= list.iter().any(|value| !value.is_empty());
+        }
+    }
+    (held, lost)
+}
+
 /// `resolve_relative` for today: the one call every route makes before it
 /// reads the cache or builds the template, so the cache key holds the date
 /// and not the words that stand for it.

@@ -1,13 +1,14 @@
-//! `GET /workspace/tree`: the projects, folders and dashboards the user may
-//! see, in display order. What is visible is decided in `rbac.rs`. The data
-//! for all of them is read in a fixed number of queries, not one per folder
-//! or dashboard.
+//! `GET /workspace/tree`: the projects and what is in them, folder by folder,
+//! and the databases the user may browse. A project is a folder without a
+//! parent. What is visible is decided in `rbac.rs`. Everything is read in a
+//! fixed number of queries, however many folders and dashboards there are.
 
 use std::collections::{HashMap, HashSet};
 
 use axum::Json;
 use axum::extract::State;
-use bi_store::models::{ChartType, Folder, Project, User, UserPermissions};
+use bi_store::folder_tree::FolderTree;
+use bi_store::models::{ChartType, Folder, User};
 use bi_store::repos::tree::{self, OutlineCard, TreeDashboard as StoredDashboard};
 use bi_store::repos::{favorites, folders, permissions, projects};
 use serde::Serialize;
@@ -15,28 +16,32 @@ use serde::Serialize;
 use crate::auth::CurrentUser;
 use crate::dates::timestamp;
 use crate::error::AppError;
-use crate::rbac;
+use crate::rbac::{self, FolderAccess};
 use crate::state::AppState;
 
 #[derive(Debug, Serialize)]
 pub struct Tree {
-    projects: Vec<TreeProject>,
-}
-
-#[derive(Debug, Serialize)]
-struct TreeProject {
-    id: i64,
-    name: String,
-    slug: String,
-    can_browse_tables: bool,
-    folders: Vec<TreeFolder>,
+    projects: Vec<TreeFolder>,
+    databases: Vec<TreeDatabase>,
 }
 
 #[derive(Debug, Serialize)]
 struct TreeFolder {
     id: i64,
     name: String,
+    /// Named only, as the way to a granted folder: no dashboards, and no
+    /// folders but those on the way.
+    path_only: bool,
+    folders: Vec<TreeFolder>,
     dashboards: Vec<TreeDashboard>,
+}
+
+#[derive(Debug, Serialize)]
+struct TreeDatabase {
+    id: i64,
+    name: String,
+    kind: String,
+    is_active: bool,
 }
 
 #[derive(Debug, Serialize)]
@@ -102,66 +107,89 @@ pub async fn tree(
 ) -> Result<Json<Tree>, AppError> {
     let pool = &state.pool;
     let perms = permissions::for_user(pool, user.id).await?;
-    let shown: Vec<Project> = projects::list(pool)
+    let databases = projects::list(pool)
         .await?
         .into_iter()
-        .filter(|project| rbac::can_see_project(user.role, &perms, project))
-        .collect();
-    let mut by_project = visible_folders(&user, &perms, &shown, folders::list_all(pool).await?);
-    let folder_ids: Vec<i64> = by_project.values().flatten().map(|f| f.id).collect();
-    let mut dashboards = Dashboards::read(&state, &user, &folder_ids).await?;
-
-    let nodes = shown
-        .into_iter()
-        .map(|project| TreeProject {
-            can_browse_tables: rbac::can_browse_tables(user.role, &perms, project.id),
-            folders: by_project
-                .remove(&project.id)
-                .unwrap_or_default()
-                .into_iter()
-                .map(|folder| TreeFolder {
-                    dashboards: dashboards.of(folder.id),
-                    id: folder.id,
-                    name: folder.name,
-                })
-                .collect(),
-            id: project.id,
-            name: project.name,
-            slug: project.slug,
+        .filter(|database| rbac::can_browse(user.role, &perms, database))
+        .map(|database| TreeDatabase {
+            id: database.id,
+            name: database.name,
+            kind: database.kind,
+            is_active: database.is_active,
         })
         .collect();
-    Ok(Json(Tree { projects: nodes }))
+    let folders = folders::tree(pool).await?;
+    let access = FolderAccess::new(user.role, &perms, &folders);
+    let listed: Vec<&Folder> = folders
+        .roots()
+        .filter(|project| access.lists(project.id))
+        .collect();
+    let seen = seen_under(&folders, &access, &listed);
+    let mut walk = Walk {
+        tree: &folders,
+        access: &access,
+        dashboards: Dashboards::read(&state, &user, &seen).await?,
+    };
+    let projects = listed.into_iter().map(|folder| walk.node(folder)).collect();
+    Ok(Json(Tree {
+        projects,
+        databases,
+    }))
 }
 
-/// The folders the user may see, by project. `all` is in display order, and
-/// grouping keeps that order.
-fn visible_folders(
-    user: &User,
-    perms: &UserPermissions,
-    shown: &[Project],
-    all: Vec<Folder>,
-) -> HashMap<i64, Vec<Folder>> {
-    let shown: HashSet<i64> = shown.iter().map(|project| project.id).collect();
-    let mut by_project: HashMap<i64, Vec<Folder>> = HashMap::new();
-    for folder in all {
-        if shown.contains(&folder.project_id) && rbac::can_see_folder(user.role, perms, &folder) {
-            by_project
-                .entry(folder.project_id)
-                .or_default()
-                .push(folder);
+/// The folders under `roots`, themselves included, whose dashboards show.
+fn seen_under(tree: &FolderTree, access: &FolderAccess, roots: &[&Folder]) -> Vec<i64> {
+    let mut seen = Vec::new();
+    let mut next: Vec<i64> = roots.iter().map(|folder| folder.id).collect();
+    while let Some(id) = next.pop() {
+        if access.sees(id) {
+            seen.push(id);
+        }
+        next.extend(
+            tree.children(id)
+                .filter(|folder| access.lists(folder.id))
+                .map(|folder| folder.id),
+        );
+    }
+    seen
+}
+
+struct Walk<'a> {
+    tree: &'a FolderTree,
+    access: &'a FolderAccess,
+    dashboards: Dashboards,
+}
+
+impl Walk<'_> {
+    /// A folder and what the user sees in it. The store keeps the tree at
+    /// most `MAX_DEPTH` deep, so this recursion is as deep at most.
+    fn node(&mut self, folder: &Folder) -> TreeFolder {
+        let (tree, access) = (self.tree, self.access);
+        TreeFolder {
+            id: folder.id,
+            name: folder.name.clone(),
+            path_only: access.path_only(folder.id),
+            folders: tree
+                .children(folder.id)
+                .filter(|inner| access.lists(inner.id))
+                .map(|inner| self.node(inner))
+                .collect(),
+            // A folder not seen has none read.
+            dashboards: self.dashboards.of(folder.id),
         }
     }
-    by_project
 }
 
 #[cfg(test)]
 mod nav_tests;
 
 #[cfg(test)]
+mod split_tests;
+
+#[cfg(test)]
 mod tests {
     use axum::http::{Method, StatusCode};
-    use bi_store::models::{ProjectPermission, Role};
-    use bi_store::repos::permissions;
+    use bi_store::models::Role;
     use serde_json::{Value, json};
     use sqlx::SqlitePool;
 
@@ -169,114 +197,144 @@ mod tests {
 
     const URI: &str = "/api/v1/workspace/tree";
 
-    async fn grant(pool: &SqlitePool, user_id: i64, project_id: i64, all_folders: bool) {
-        let perm = ProjectPermission {
-            user_id,
-            project_id,
-            all_folders,
-            can_browse_tables: false,
-        };
-        permissions::grant_project(pool, &perm).await.unwrap();
+    /// Project "alpha" holds folder "A" (dashboard "Revenue"), which holds
+    /// "A1", and folder "B"; project "beta" holds "C". The databases "sales"
+    /// and "people", and "old", which is off.
+    struct Seed {
+        alpha: i64,
+        a: i64,
+        a1: i64,
+        c: i64,
+        revenue: i64,
+        sales: i64,
+        old: i64,
     }
 
-    /// Two projects: "alpha" with folders A (dashboard "Revenue") and B, and
-    /// "beta" with folder C. Returns their ids as (alpha, beta, a, b, c, revenue).
-    async fn seed(pool: &SqlitePool) -> (i64, i64, i64, i64, i64, i64) {
-        let alpha = fixtures::project(pool, "alpha", true).await;
-        let beta = fixtures::project(pool, "beta", true).await;
-        let a = fixtures::folder(pool, alpha.id, "A", 0).await;
-        let b = fixtures::folder(pool, alpha.id, "B", 1).await;
-        let c = fixtures::folder(pool, beta.id, "C", 0).await;
+    async fn seed(pool: &SqlitePool) -> Seed {
+        let alpha = fixtures::folder(pool, "alpha", 0).await;
+        let beta = fixtures::folder(pool, "beta", 1).await;
+        let a = fixtures::subfolder(pool, alpha.id, "A", 0).await;
+        let a1 = fixtures::subfolder(pool, a.id, "A1", 0).await;
+        fixtures::subfolder(pool, alpha.id, "B", 1).await;
+        let c = fixtures::subfolder(pool, beta.id, "C", 0).await;
         let revenue = fixtures::dashboard(pool, a.id, "Revenue").await;
-        (alpha.id, beta.id, a.id, b.id, c.id, revenue.id)
+        let sales = fixtures::project(pool, "sales", true).await;
+        fixtures::project(pool, "people", true).await;
+        let old = fixtures::project(pool, "old", false).await;
+        Seed {
+            alpha: alpha.id,
+            a: a.id,
+            a1: a1.id,
+            c: c.id,
+            revenue: revenue.id,
+            sales: sales.id,
+            old: old.id,
+        }
     }
 
-    fn folder_names(tree: &Value) -> Vec<Vec<String>> {
-        tree["projects"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|p| {
-                let folders = p["folders"].as_array().unwrap();
-                folders
-                    .iter()
-                    .map(|f| f["name"].as_str().unwrap().to_owned())
-                    .collect()
-            })
-            .collect()
+    /// Each folder as its name, with `~` for one that is only named, then what
+    /// is in it: `alpha~[A[A1] *Revenue]`.
+    fn shape(folders: &Value) -> String {
+        let mut all = Vec::new();
+        for folder in folders.as_array().unwrap() {
+            let named = if folder["path_only"] == json!(true) {
+                "~"
+            } else {
+                ""
+            };
+            let mut inside = Vec::new();
+            let nested = shape(&folder["folders"]);
+            if !nested.is_empty() {
+                inside.push(nested);
+            }
+            for dashboard in folder["dashboards"].as_array().unwrap() {
+                inside.push(format!("*{}", dashboard["title"].as_str().unwrap()));
+            }
+            let name = folder["name"].as_str().unwrap();
+            if inside.is_empty() {
+                all.push(format!("{name}{named}"));
+            } else {
+                all.push(format!("{name}{named}[{}]", inside.join(" ")));
+            }
+        }
+        all.join(" ")
+    }
+
+    fn database_names(tree: &Value) -> Vec<String> {
+        let databases = tree["databases"].as_array().unwrap();
+        let name = |d: &Value| d["name"].as_str().unwrap().to_owned();
+        databases.iter().map(name).collect()
     }
 
     #[tokio::test]
-    async fn viewer_sees_only_granted_projects_and_folders() {
+    async fn a_grant_on_a_folder_shows_it_and_the_way_to_it() {
         let (_dir, state) = test_support::state().await.unwrap();
         let (viewer, cookie) = signed_in(&state.pool, "v@x.com", Role::Viewer, 3600)
             .await
             .unwrap();
-        let (alpha, _beta, a, _b, _c, revenue) = seed(&state.pool).await;
-        grant(&state.pool, viewer.id, alpha, false).await;
-        permissions::grant_folder(&state.pool, viewer.id, a)
-            .await
-            .unwrap();
+        let seed = seed(&state.pool).await;
+        fixtures::grant_folder(&state.pool, viewer.id, seed.a1).await;
 
         let sent = call(&state, Method::GET, URI, &cookie, None).await.unwrap();
         assert_eq!(sent.status, StatusCode::OK);
-        let dashboards = sent.body["projects"][0]["folders"][0]["dashboards"].clone();
+        // The dashboard of "A", above the grant, does not show.
+        assert_eq!(shape(&sent.body["projects"]), "alpha~[A~[A1]]");
         assert_eq!(
-            sent.body,
-            json!({ "projects": [ {
-                "id": alpha, "name": "alpha", "slug": "alpha", "can_browse_tables": false,
-                "folders": [ { "id": a, "name": "A", "dashboards": dashboards } ]
-            } ] })
+            sent.body["projects"][0]["folders"][0],
+            json!({ "id": seed.a, "name": "A", "path_only": true, "dashboards": [], "folders": [
+                { "id": seed.a1, "name": "A1", "path_only": false, "folders": [], "dashboards": [] }
+            ] })
         );
-        assert_eq!(dashboards.as_array().unwrap().len(), 1);
-        assert_eq!(dashboards[0]["id"], json!(revenue));
-        assert_eq!(dashboards[0]["title"], json!("Revenue"));
+        assert_eq!(database_names(&sent.body), Vec::<String>::new());
     }
 
     #[tokio::test]
-    async fn all_folders_sees_every_folder_of_the_project() {
+    async fn a_grant_on_a_project_shows_everything_in_it_and_nothing_else() {
         let (_dir, state) = test_support::state().await.unwrap();
         let (viewer, cookie) = signed_in(&state.pool, "v@x.com", Role::Viewer, 3600)
             .await
             .unwrap();
-        let (alpha, ..) = seed(&state.pool).await;
-        grant(&state.pool, viewer.id, alpha, true).await;
+        let seed = seed(&state.pool).await;
+        fixtures::grant_folder(&state.pool, viewer.id, seed.alpha).await;
+        fixtures::grant_database(&state.pool, viewer.id, seed.sales).await;
+        // A database that is off is not one to browse, granted or not.
+        fixtures::grant_database(&state.pool, viewer.id, seed.old).await;
+
         let sent = call(&state, Method::GET, URI, &cookie, None).await.unwrap();
-        assert_eq!(folder_names(&sent.body), [vec!["A", "B"]]);
+        assert_eq!(shape(&sent.body["projects"]), "alpha[A[A1 *Revenue] B]");
+        assert_eq!(
+            sent.body["databases"],
+            json!([{ "id": seed.sales, "name": "sales", "kind": "mysql", "is_active": true }])
+        );
+        let dashboard = &sent.body["projects"][0]["folders"][0]["dashboards"][0];
+        assert_eq!(dashboard["id"], json!(seed.revenue));
     }
 
     #[tokio::test]
-    async fn admin_sees_everything_including_inactive_projects() {
+    async fn admin_sees_everything_including_databases_that_are_off() {
         let (_dir, state) = test_support::state().await.unwrap();
         let (_me, cookie) = signed_in(&state.pool, "a@x.com", Role::Admin, 3600)
             .await
             .unwrap();
         seed(&state.pool).await;
-        let off = fixtures::project(&state.pool, "gamma", false).await;
         let sent = call(&state, Method::GET, URI, &cookie, None).await.unwrap();
         assert_eq!(
-            folder_names(&sent.body),
-            [vec!["A", "B"], vec!["C"], vec![]]
+            shape(&sent.body["projects"]),
+            "alpha[A[A1 *Revenue] B] beta[C]"
         );
-        let projects = sent.body["projects"].as_array().unwrap();
-        assert_eq!(projects[2]["id"], json!(off.id));
-        assert!(
-            projects
-                .iter()
-                .all(|p| p["can_browse_tables"] == json!(true))
-        );
+        assert_eq!(database_names(&sent.body), ["old", "people", "sales"]);
+        assert_eq!(sent.body["databases"][0]["is_active"], json!(false));
     }
 
     #[tokio::test]
-    async fn inactive_project_is_hidden_from_viewers() {
+    async fn nothing_granted_is_an_empty_tree() {
         let (_dir, state) = test_support::state().await.unwrap();
-        let (viewer, cookie) = signed_in(&state.pool, "v@x.com", Role::Viewer, 3600)
+        let (_viewer, cookie) = signed_in(&state.pool, "v@x.com", Role::Viewer, 3600)
             .await
             .unwrap();
-        let off = fixtures::project(&state.pool, "gamma", false).await;
-        fixtures::folder(&state.pool, off.id, "G", 0).await;
-        grant(&state.pool, viewer.id, off.id, true).await;
+        let seed = seed(&state.pool).await;
+        assert!(seed.c > 0);
         let sent = call(&state, Method::GET, URI, &cookie, None).await.unwrap();
-        assert_eq!(sent.body, json!({ "projects": [] }));
+        assert_eq!(sent.body, json!({ "projects": [], "databases": [] }));
     }
 }

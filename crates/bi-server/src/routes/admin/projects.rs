@@ -473,13 +473,15 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn project_with_a_folder_is_not_empty() {
+    async fn a_database_that_cards_read_from_is_not_empty() {
         let (_dir, state) = test_support::state().await.unwrap();
         let (_me, cookie) = signed_in(&state.pool, "a@x.com", Role::Admin, 3600)
             .await
             .unwrap();
         let project = fixtures::project(&state.pool, "sales", true).await;
-        fixtures::folder(&state.pool, project.id, "Main", 0).await;
+        let folder = fixtures::folder(&state.pool, "Main", 0).await;
+        let dashboard = fixtures::dashboard(&state.pool, folder.id, "Revenue").await;
+        fixtures::widget(&state.pool, dashboard.id, project.id, "Total", 0).await;
         let uri = format!("{URI}/{}", project.id);
         let sent = call(&state, Method::DELETE, &uri, &cookie, None)
             .await

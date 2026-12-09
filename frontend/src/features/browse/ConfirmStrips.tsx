@@ -29,26 +29,35 @@ export function DeleteDashboardStrip({ dashboard }: { dashboard: WorkspaceDashbo
   );
 }
 
+/** Why a folder that still holds something stays, or null when it is empty. */
+function whyKept(folder: WorkspaceFolder): { question: string; detail: string } | null {
+  const dashboards = folder.dashboards.length;
+  if (dashboards > 0) {
+    const question = plural('browse.folder_not_empty', dashboards, String(dashboards));
+    return { question: question.replace('{name}', folder.name), detail: t('browse.folder_not_empty_detail') };
+  }
+  const folders = folder.folders.length;
+  if (folders === 0) {
+    return null;
+  }
+  const question = plural('browse.folder_has_folders', folders, String(folders));
+  return { question: question.replace('{name}', folder.name), detail: t('browse.folder_has_folders_detail') };
+}
+
 /**
- * A folder that still holds dashboards is not deleted: the strip says to move
- * them first, so no dashboard is lost with its folder.
+ * A folder that still holds folders or dashboards is not deleted: the strip
+ * says to move them first, so nothing is lost with it.
  */
-export function DeleteFolderStrip({ folder }: { folder: WorkspaceFolder }) {
+export function DeleteFolderStrip({ folder, onDeleted }: { folder: WorkspaceFolder; onDeleted?: () => void }) {
   const { edit } = useEditing();
   const remove = useDeleteFolder(() => {
     edit({ kind: 'none' });
     showToast({ text: t('browse.deleted').replace('{name}', folder.name) });
+    onDeleted?.();
   });
-  const count = folder.dashboards.length;
-  if (count > 0) {
-    return (
-      <ConfirmStrip
-        question={plural('browse.folder_not_empty', count, String(count)).replace('{name}', folder.name)}
-        detail={t('browse.folder_not_empty_detail')}
-        dismissLabel={t('browse.ok')}
-        onDismiss={() => edit({ kind: 'none' })}
-      />
-    );
+  const kept = whyKept(folder);
+  if (kept !== null) {
+    return <ConfirmStrip question={kept.question} detail={kept.detail} dismissLabel={t('browse.ok')} onDismiss={() => edit({ kind: 'none' })} />;
   }
   return (
     <ConfirmStrip

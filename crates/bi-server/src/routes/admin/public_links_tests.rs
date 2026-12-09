@@ -14,11 +14,12 @@ use crate::test_support::{self, Sent, call, fixtures, signed_in};
 /// folder "Sales" of project "alpha". Returns the dashboard id.
 async fn board(state: &AppState) -> i64 {
     let project = fixtures::project(&state.pool, "alpha", true).await;
-    let folder = fixtures::folder(&state.pool, project.id, "Sales", 0).await;
+    let root = fixtures::folder(&state.pool, "Retail", 0).await;
+    let folder = fixtures::subfolder(&state.pool, root.id, "Sales", 0).await;
     let mut city = fixtures::text_filter("city");
     city.allowed_values = vec!["Riyadh".to_owned(), "Jeddah".to_owned()];
     let dashboard = fixtures::dashboard_with_filters(&state.pool, folder.id, vec![city]).await;
-    fixtures::sql_widget(&state.pool, dashboard.id, "SELECT 1").await;
+    fixtures::sql_widget(&state.pool, dashboard.id, project.id, "SELECT 1").await;
     dashboard.id
 }
 
@@ -64,7 +65,7 @@ async fn the_token_is_in_the_reply_that_creates_the_link_and_nowhere_else() {
             sent.body["folder_name"].as_str(),
             sent.body["project_name"].as_str()
         ),
-        (Some("Sales"), Some("alpha"))
+        (Some("Sales"), Some("Retail"))
     );
     assert_eq!(sent.body["last_opened_at"], Value::Null);
 
@@ -150,8 +151,8 @@ async fn filters_follow_the_rules_of_a_run() {
 async fn a_dashboard_without_a_query_card_or_a_missing_one_has_no_link() {
     let (_dir, state) = test_support::state().await.unwrap();
     let cookie = admin(&state).await;
-    let project = fixtures::project(&state.pool, "alpha", true).await;
-    let folder = fixtures::folder(&state.pool, project.id, "A", 0).await;
+    fixtures::project(&state.pool, "alpha", true).await;
+    let folder = fixtures::folder(&state.pool, "A", 0).await;
     let empty = fixtures::dashboard(&state.pool, folder.id, "Empty").await;
     let sent = create(&state, &cookie, empty.id, json!({})).await;
     assert_eq!(sent.status, StatusCode::UNPROCESSABLE_ENTITY);

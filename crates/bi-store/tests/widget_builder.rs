@@ -57,14 +57,14 @@ fn input(builder: Option<BuilderDef>) -> WidgetInput {
         position: 0,
         width: 2,
         height: 1,
-        project_id: None,
+        project_id: Some(1),
         builder,
     }
 }
 
 async fn dashboard(pool: &SqlitePool) -> common::TestResult<i64> {
-    let project = common::project(pool, "sales").await?;
-    let folder = common::folder(pool, project.id, "F").await?;
+    common::project(pool, "sales").await?;
+    let folder = common::folder(pool, "F").await?;
     common::dashboard(pool, folder.id).await
 }
 
@@ -203,6 +203,7 @@ fn text_and_heading_cards_never_carry_a_definition() {
         sql_query: String::new(),
         body: Some("hello".to_owned()),
         height: 2,
+        project_id: None,
         ..input(None)
     };
     let heading = WidgetInput {

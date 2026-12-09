@@ -115,42 +115,36 @@ pub struct Project {
     pub created_at: NaiveDateTime,
 }
 
+/// A folder without a parent is a project. Folders hold dashboards and
+/// folders, and nothing about databases.
 #[derive(Debug, Clone, PartialEq, Eq, FromRow)]
 pub struct Folder {
     pub id: i64,
-    pub project_id: i64,
+    pub parent_id: Option<i64>,
     pub name: String,
     pub sort_order: i64,
     pub created_at: NaiveDateTime,
 }
 
+/// A `project_permissions` row: browsing the tables of one database.
 #[derive(Debug, Clone, PartialEq, Eq, FromRow)]
-pub struct ProjectPermission {
+pub struct DatabasePermission {
     pub user_id: i64,
     pub project_id: i64,
-    pub all_folders: bool,
-    pub can_browse_tables: bool,
 }
 
-/// A `folder_permissions` row with its folder's project, which the
-/// visibility rule needs to match it against `project_permissions`.
+/// A `folder_permissions` row: the folder and everything under it.
 #[derive(Debug, Clone, PartialEq, Eq, FromRow)]
 pub struct FolderPermission {
     pub user_id: i64,
     pub folder_id: i64,
-    pub project_id: i64,
 }
 
 /// What one user is granted, as `repos::permissions` reads it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UserPermissions {
-    pub projects: Vec<ProjectPermission>,
     pub folders: Vec<FolderPermission>,
-    /// Projects where the user builds in every folder, those added later
-    /// included. Only a written role gives this.
-    pub build_projects: Vec<i64>,
-    /// Folders the user builds in one by one. Only a written role gives this.
-    pub build_folders: Vec<i64>,
+    pub databases: Vec<DatabasePermission>,
 }
 
 /// How the cards of every dashboard are set apart: `Seamed` lets them touch
@@ -269,8 +263,8 @@ pub struct Widget {
     pub position: i64,
     pub width: i64,
     pub height: i64,
-    /// The project it reads from when that is not its dashboard's. `None`
-    /// means the dashboard's project; the two are never stored equal.
+    /// The database it reads from. `None` only on a text or heading card,
+    /// which reads none.
     pub project_id: Option<i64>,
     /// The question the card was built from, kept beside its SQL. Only the
     /// `*_with_builder` reads fill it: every other read leaves the column
@@ -278,14 +272,6 @@ pub struct Widget {
     pub builder: Option<BuilderDef>,
     pub created_at: NaiveDateTime,
     pub updated_at: NaiveDateTime,
-}
-
-impl Widget {
-    /// The project the widget reads from, given its dashboard's project.
-    /// Every caller that needs the project goes through here.
-    pub fn project_in(&self, dashboard_project_id: i64) -> i64 {
-        self.project_id.unwrap_or(dashboard_project_id)
-    }
 }
 
 /// A `widgets` row as stored; `visual_config_json` becomes `Widget::visual_config`.
@@ -338,36 +324,28 @@ impl TryFrom<WidgetRow> for Widget {
     }
 }
 
-/// A widget with what running it needs: the folder of its dashboard decides
-/// who may see it, and `project_id` is the database that runs it.
+/// A widget with the folder of its dashboard, which decides who may see and
+/// run it.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WidgetInProject {
+pub struct WidgetInFolder {
     pub widget: Widget,
     pub folder_id: i64,
-    /// The project of the dashboard's folder.
-    pub dashboard_project_id: i64,
-    /// The project the widget reads from: its own, else the dashboard's.
-    pub project_id: i64,
 }
 
 #[derive(FromRow)]
-pub(crate) struct WidgetInProjectRow {
+pub(crate) struct WidgetInFolderRow {
     #[sqlx(flatten)]
     widget: WidgetRow,
     folder_id: i64,
-    dashboard_project_id: i64,
 }
 
-impl TryFrom<WidgetInProjectRow> for WidgetInProject {
+impl TryFrom<WidgetInFolderRow> for WidgetInFolder {
     type Error = StoreError;
 
-    fn try_from(row: WidgetInProjectRow) -> Result<Self, StoreError> {
-        let widget: Widget = row.widget.try_into()?;
+    fn try_from(row: WidgetInFolderRow) -> Result<Self, StoreError> {
         Ok(Self {
-            project_id: widget.project_in(row.dashboard_project_id),
-            widget,
+            widget: row.widget.try_into()?,
             folder_id: row.folder_id,
-            dashboard_project_id: row.dashboard_project_id,
         })
     }
 }

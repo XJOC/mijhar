@@ -5,9 +5,9 @@ use axum::http::{Method, StatusCode};
 use bi_store::json_fields::{
     AlertValue, ColumnPick, DashboardFilter, FilterKind, NoColumn, Pick, PublicFilters,
 };
-use bi_store::models::{ChartType, ProjectPermission, Role, User, Widget};
+use bi_store::models::{ChartType, Role, User, Widget};
 use bi_store::repos::alerts::{self, Alert, AlertInput, EventKind, Frequency, Op, Repeat, State};
-use bi_store::repos::{permissions, users};
+use bi_store::repos::users;
 use serde_json::json;
 
 use super::tests::at;
@@ -43,16 +43,8 @@ async fn world_with(behaviour: Behaviour) -> World {
         .await
         .unwrap();
     let project = fixtures::live_project(&state.pool, 5000).await;
-    let folder = fixtures::folder(&state.pool, project.id, "A", 0).await;
-    let grant = ProjectPermission {
-        user_id: viewer.id,
-        project_id: project.id,
-        all_folders: true,
-        can_browse_tables: false,
-    };
-    permissions::grant_project(&state.pool, &grant)
-        .await
-        .unwrap();
+    let folder = fixtures::folder(&state.pool, "A", 0).await;
+    fixtures::grant_folder(&state.pool, viewer.id, folder.id).await;
     World {
         smtp,
         _dir: dir,
@@ -76,7 +68,7 @@ impl World {
     async fn card(&self, kind: ChartType, sql: &str, filters: Vec<DashboardFilter>) -> Widget {
         let dashboard =
             fixtures::dashboard_with_filters(&self.state.pool, self.folder, filters).await;
-        let widget = fixtures::sql_widget(&self.state.pool, dashboard.id, sql).await;
+        let widget = fixtures::sql_widget(&self.state.pool, dashboard.id, self.project, sql).await;
         let input = bi_store::repos::widgets::WidgetInput {
             builder: None,
             title: widget.title.clone(),
@@ -86,7 +78,7 @@ impl World {
             position: 0,
             width: 2,
             height: 2,
-            project_id: None,
+            project_id: widget.project_id,
             tab_id: None,
             body: None,
             rows_sql: None,

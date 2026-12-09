@@ -7,16 +7,17 @@ import type { Alert, MailStatus } from '../../../api/types';
 import { Button, buttonClass } from '../../../components/Button';
 import { Icon } from '../../../components/icons';
 import { t, type MessageKey } from '../../../i18n';
-import { fill } from '../../dashboards/drill';
 import { formatNumber } from '../../dashboards/charts/format';
+import { fillLtr } from '../../mail/fillLtr';
 import { MailOff } from '../../mail/MailOff';
 import { useMailStatus } from '../../mail/useMailStatus';
 import { useNow } from '../../public/useNow';
+import { useWorkspaceTree } from '../../workspace/useWorkspaceTree';
 import { alertCounts, filterAlerts, sortAlerts, type ListFilter } from './alertOrder';
 import { AlertInspector, InspectorSkeleton } from './AlertInspector';
 import { FilterEmpty, ListEmpty, ListError } from './AlertListStates';
 import { AlertTable, AlertTableSkeleton } from './AlertTable';
-import { useCardIndex } from './cardIndex';
+import { placesByDashboard } from './cardIndex';
 import { InspectorSheet } from './InspectorSheet';
 import { useIsSheet } from './useIsSheet';
 
@@ -62,7 +63,7 @@ function Header({ mail, count }: { mail: UseQueryResult<MailStatus>; count: numb
         <h1 id="alerts-title" className="text-headline font-semibold">
           {t('alert.title')}
         </h1>
-        {mail.isSuccess && mail.data.configured && <p className="text-label text-muted">{fill(t('alert.mail_line'), { from: mail.data.from, offset: mail.data.utc_offset })}</p>}
+        {mail.isSuccess && mail.data.configured && <p className="text-label text-muted">{fillLtr(t('alert.mail_line'), { from: mail.data.from, offset: mail.data.utc_offset })}</p>}
         {mail.isSuccess && !mail.data.configured && count !== null && count > 0 && <p className="text-label text-muted">{t('alert.mail_off_note')}</p>}
       </div>
       {configured ? (
@@ -110,7 +111,7 @@ export function AlertsPage() {
   const [filter, setFilter] = useState<ListFilter>('all');
   const alerts = useQuery({ queryKey: alertsKey(null), queryFn: ({ signal }) => fetchAlerts(null, signal) });
   const mail = useMailStatus();
-  const cards = useCardIndex(null);
+  const places = placesByDashboard(useWorkspaceTree().data);
   const sheet = useIsSheet();
   const now = new Date(useNow());
   const mailOn = mail.isSuccess && mail.data.configured;
@@ -125,7 +126,7 @@ export function AlertsPage() {
     selectedId === null ? (
       <p className="px-4 py-6 text-control text-ink-2">{t('alert.pick_one')}</p>
     ) : (
-      <AlertInspector id={selectedId} place={selected === undefined ? undefined : cards.index.get(selected.widget_id)} mailOn={mailOn} now={now} offset={offset} onClose={sheet ? close : undefined} />
+      <AlertInspector id={selectedId} place={selected === undefined ? undefined : places.get(selected.dashboard_id)} mailOn={mailOn} now={now} offset={offset} onClose={sheet ? close : undefined} />
     );
 
   return (
@@ -139,7 +140,7 @@ export function AlertsPage() {
           filter={filter}
           mailConfigured={mail.isSuccess ? mail.data.configured : null}
           onAll={() => setFilter('all')}
-          table={<AlertTable alerts={shown} places={cards.index} selectedId={selectedId} now={now} offset={offset} />}
+          table={<AlertTable alerts={shown} places={places} selectedId={selectedId} now={now} offset={offset} />}
         />
       </section>
       {!alerts.isError && !sheet && (

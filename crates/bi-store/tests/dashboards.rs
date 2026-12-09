@@ -28,8 +28,8 @@ fn input(title: &str, filters: Vec<DashboardFilter>) -> DashboardInput {
 }
 
 async fn folder_id(pool: &SqlitePool) -> common::TestResult<i64> {
-    let project = common::project(pool, "sales").await?;
-    Ok(common::folder(pool, project.id, "F").await?.id)
+    common::project(pool, "sales").await?;
+    Ok(common::folder(pool, "F").await?.id)
 }
 
 #[tokio::test]
@@ -277,8 +277,7 @@ async fn writing_together_keeps_the_create_errors() {
 async fn an_update_moves_the_dashboard_to_a_folder_of_another_project() {
     let (_dir, pool) = common::fresh_db().await.unwrap();
     let folder = folder_id(&pool).await.unwrap();
-    let other = common::project(&pool, "ops").await.unwrap();
-    let elsewhere = common::folder(&pool, other.id, "G").await.unwrap().id;
+    let elsewhere = common::folder(&pool, "G").await.unwrap().id;
     let created = dashboards::create(&pool, folder, &input("D", vec![]))
         .await
         .unwrap();

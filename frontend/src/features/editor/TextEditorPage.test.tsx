@@ -32,7 +32,8 @@ function card(id: number, tab: Tab | null, kind: Widget['chart_type'], extra: Pa
 }
 
 const tree: WorkspaceTree = {
-  projects: [{ id: 1, name: 'Shop', slug: 'shop', can_browse_tables: true, folders: [{ id: 1, name: 'Main', dashboards: [{ id: 3, title: 'Sales', card_count: 2, updated_at: '2026-12-09 10:00:00', favorite: false, outline: [] }] }] }],
+  projects: [{ id: 2, name: 'Shop', path_only: false, dashboards: [], folders: [{ id: 1, name: 'Main', path_only: false, folders: [], dashboards: [{ id: 3, title: 'Sales', card_count: 2, updated_at: '2026-12-09 10:00:00', favorite: false, outline: [] }] }] }],
+  databases: [{ id: 1, name: 'Shop', kind: 'mysql', is_active: true }],
 };
 
 const tabbed: DashboardView = {
@@ -94,7 +95,7 @@ test('runs nothing and asks for nothing a query needs: no SQL, no project, no ru
   const html = render('/dashboards/3/cards/new?kind=text');
   const shown = text(html);
   expect(shown).not.toContain(t('editor.run'));
-  expect(shown).not.toContain(t('editor.project'));
+  expect(shown).not.toContain(t('editor.database'));
   expect(shown).not.toContain(t('editor.sql_label'));
   expect(shown).not.toContain(t('widgets.sql'));
   expect(html).not.toContain('SELECT');

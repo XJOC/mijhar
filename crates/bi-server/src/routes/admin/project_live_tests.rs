@@ -90,9 +90,9 @@ async fn fields_connect_with_a_password_a_url_could_not_carry() {
     assert!(passes(&state, &cookie, &project).await);
 
     // A card reads through the same path.
-    let folder = fixtures::folder(&state.pool, id, "F", 0).await;
+    let folder = fixtures::folder(&state.pool, "F", 0).await;
     let dashboard = fixtures::dashboard(&state.pool, folder.id, "D").await;
-    let widget = fixtures::widget(&state.pool, dashboard.id, "w", 0).await;
+    let widget = fixtures::widget(&state.pool, dashboard.id, id, "w", 0).await;
     let run = format!("/api/v1/widgets/{}/run", widget.id);
     let sent = send(
         &state,

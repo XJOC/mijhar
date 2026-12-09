@@ -28,6 +28,15 @@ export function cardOf<W extends Pick<Widget, 'chart_type'>>(widget: W): Card<W>
   return { kind: 'query', widget: { ...widget, chart_type: type } };
 }
 
+/**
+ * The database of a card that runs a query: the server requires one on every
+ * such card. Were it missing, the server refuses the 0 with 422 instead of
+ * saving a card that reads nowhere.
+ */
+export function databaseOf(widget: Pick<Widget, 'project_id'>): number {
+  return widget.project_id ?? 0;
+}
+
 /** The figure cards: a number leads and the cell is small, so they share the KPI's phone width and short states. */
 export function isKpiLike(type: Widget['chart_type']): type is 'kpi' | 'progress' | 'gauge' {
   return type === 'kpi' || type === 'progress' || type === 'gauge';

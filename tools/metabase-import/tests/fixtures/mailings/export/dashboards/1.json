@@ -1,0 +1,103 @@
+{
+ "id": 1,
+ "name": "Sales board",
+ "parameters": [
+  {
+   "id": "p-city",
+   "name": "City",
+   "slug": "city",
+   "type": "string/="
+  },
+  {
+   "id": "p-period",
+   "name": "Period",
+   "slug": "period",
+   "type": "date/range"
+  },
+  {
+   "id": "p-since",
+   "name": "Since",
+   "slug": "since",
+   "type": "date/single",
+   "default": "yesterday"
+  }
+ ],
+ "dashcards": [
+  {
+   "card_id": 1,
+   "row": 0,
+   "col": 0,
+   "size_x": 24,
+   "size_y": 6,
+   "parameter_mappings": []
+  },
+  {
+   "card_id": 2,
+   "row": 6,
+   "col": 0,
+   "size_x": 24,
+   "size_y": 6,
+   "parameter_mappings": []
+  },
+  {
+   "card_id": 3,
+   "row": 12,
+   "col": 0,
+   "size_x": 24,
+   "size_y": 6,
+   "parameter_mappings": [
+    {
+     "parameter_id": "p-since",
+     "card_id": 3,
+     "target": [
+      "variable",
+      [
+       "template-tag",
+       "since"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "card_id": 4,
+   "row": 18,
+   "col": 0,
+   "size_x": 24,
+   "size_y": 6,
+   "parameter_mappings": [
+    {
+     "parameter_id": "p-city",
+     "card_id": 4,
+     "target": [
+      "variable",
+      [
+       "template-tag",
+       "city"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "card_id": 6,
+   "row": 24,
+   "col": 0,
+   "size_x": 24,
+   "size_y": 6,
+   "parameter_mappings": [
+    {
+     "parameter_id": "p-period",
+     "card_id": 6,
+     "target": [
+      "dimension",
+      [
+       "template-tag",
+       "created"
+      ]
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -1,66 +1,30 @@
 import { Link } from 'react-router';
 
 import type { WorkspaceFolder } from '../../api/types';
-import { errorMessage } from '../../api/errors';
 import { Button } from '../../components/Button';
 import { Icon } from '../../components/icons';
-import { showToast } from '../../components/toast';
 import { t } from '../../i18n';
-import type { FolderMove } from '../admin/projects/folderInput';
 import { seamedGridClass } from '../workspace/data/grids';
+import { dashboardCount } from '../workspace/treeModel';
 import { dashboardsMatching } from './browseModel';
 import { DeleteDashboardStrip, DeleteFolderStrip } from './ConfirmStrips';
 import { DashboardTile } from './DashboardTile';
 import { useEditing } from './editing';
-import { NameForm } from './NameForm';
+import { useFolderMenu, type FolderPlace } from './folderMenu';
+import { RenameFolder } from './RenameFolder';
 import { RowMenu } from './RowMenu';
 import { folderColumns, folderSpan, MAP_COLUMNS } from './spans';
-import { NewDashboardStrip } from './Strips';
-import { useMoveFolder, useRenameFolder } from './useBrowseActions';
+import { NewDashboardStrip, NewFolderStrip } from './Strips';
 
 const ONLY: FolderPlace = { first: true, last: true };
 
-function RenameHead({ folder, projectId }: { folder: WorkspaceFolder; projectId: number }) {
-  const { edit } = useEditing();
-  const rename = useRenameFolder();
-  return (
-    <div className="mb-2 min-h-8">
-      <NameForm
-        initial={folder.name}
-        icon="folder"
-        label={t('browse.folder_name')}
-        submitLabel={t('action.save')}
-        hint={t('browse.rename_hint')}
-        pending={rename.isPending}
-        error={rename.error}
-        fill
-        onSubmit={(name) => rename.mutate({ projectId, id: folder.id, name }, { onSuccess: () => edit({ kind: 'none' }) })}
-        onCancel={() => edit({ kind: 'none' })}
-      />
-    </div>
-  );
-}
-
 /** The folder's name as a link to its page, its count, and for an admin the "…" menu. */
-function Head({ folder, projectId, place }: { folder: WorkspaceFolder; projectId: number; place: FolderPlace }) {
-  const { editing, edit, canEdit } = useEditing();
-  const move = useMoveFolder();
-  const shift = (direction: FolderMove) =>
-    move.mutate({ projectId, id: folder.id, move: direction }, { onError: (error) => showToast({ text: errorMessage(error) }) });
+function Head({ folder, place }: { folder: WorkspaceFolder; place: FolderPlace }) {
+  const { editing, canEdit } = useEditing();
+  const groups = useFolderMenu(folder.id, place, true);
   if (editing.kind === 'rename-folder' && editing.folderId === folder.id) {
-    return <RenameHead folder={folder} projectId={projectId} />;
+    return <RenameFolder folder={folder} />;
   }
-  const groups = [
-    [
-      { label: t('browse.new_dashboard_here'), icon: 'plus' as const, run: () => edit({ kind: 'new-dashboard', folderId: folder.id }) },
-      { label: t('browse.rename'), icon: 'edit' as const, run: () => edit({ kind: 'rename-folder', folderId: folder.id }) },
-    ],
-    [
-      { label: t('browse.move_up'), disabled: place.first, run: () => shift('up') },
-      { label: t('browse.move_down'), disabled: place.last, run: () => shift('down') },
-    ],
-    [{ label: t('browse.delete_folder'), danger: true, run: () => edit({ kind: 'confirm-folder', folderId: folder.id }) }],
-  ];
   return (
     <div className="mb-2 flex min-h-8 items-center gap-2">
       <Icon name="folder" className="text-muted" />
@@ -69,9 +33,30 @@ function Head({ folder, projectId, place }: { folder: WorkspaceFolder; projectId
           {folder.name}
         </Link>
       </h2>
-      <span className="font-mono text-mono-small text-muted">{folder.dashboards.length}</span>
+      {/* A folder named only as the way down has no dashboards to count. */}
+      {!folder.path_only && <span className="font-mono text-mono-small text-muted">{folder.dashboards.length}</span>}
       {canEdit && <RowMenu label={t('browse.actions_of').replace('{name}', folder.name)} groups={groups} />}
     </div>
+  );
+}
+
+/** The folders inside a section's folder, as the way down to them. */
+function Inner({ folders }: { folders: readonly WorkspaceFolder[] }) {
+  return (
+    <ul aria-label={t('browse.inner_folders')} className="mb-2 flex flex-wrap gap-1.5">
+      {folders.map((folder) => (
+        <li key={folder.id} className="min-w-0">
+          <Link
+            to={`/folders/${String(folder.id)}`}
+            className="flex min-h-8 max-w-full items-center gap-1.5 rounded-sm border border-seam bg-panel px-2.5 text-label text-ink-2 no-underline transition-colors duration-150 ease-standard hover:bg-panel-2 hover:text-ink max-phone:min-h-10"
+          >
+            <Icon name="folder" size={14} className="shrink-0 text-muted" />
+            <span className="truncate">{folder.name}</span>
+            <span className="font-mono text-mono-small text-muted">{dashboardCount(folder)}</span>
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -91,49 +76,53 @@ function EmptyFolder({ folderId }: { folderId: number }) {
   );
 }
 
-/** Whether the folder is the first or the last of its project, which decides what "move" offers. */
-export interface FolderPlace {
-  first: boolean;
-  last: boolean;
-}
-
 interface FolderGroupProps {
   folder: WorkspaceFolder;
-  projectId: number;
-  /** On a project's map the folder has a heading and a share of the page; on its own page, neither. */
+  /** A section on the parent's page, with a heading and a share of the page. Without it, the folder's own dashboards on its page. */
   withHead: boolean;
-  /** Needed with `withHead`: the folder's menu moves it among its project's folders. */
+  /** Needed with `withHead`: the folder's menu moves it among its siblings. */
   place?: FolderPlace;
-  /** The project map's filter text. */
+  /** The page's filter text. */
   filter?: string;
 }
 
-/**
- * One folder: its heading, the inline rows (new dashboard, delete), its tiles in
- * a seamed grid, and the dashboard's delete confirmation under them.
- */
-export function FolderGroup({ folder, projectId, withHead, place = ONLY, filter = '' }: FolderGroupProps) {
+/** Whether an inline change is open on this section, which then takes the whole row. */
+function useBusy(folderId: number): boolean {
   const { editing } = useEditing();
+  if (editing.kind === 'new-folder') {
+    return editing.parentId === folderId;
+  }
+  return (editing.kind === 'rename-folder' || editing.kind === 'confirm-folder' || editing.kind === 'new-dashboard') && editing.folderId === folderId;
+}
+
+/**
+ * One folder: its heading, the inline rows (new folder, new dashboard, delete),
+ * the way to the folders inside it, its tiles in a seamed grid, and the
+ * dashboard's delete confirmation under them.
+ */
+export function FolderGroup({ folder, withHead, place = ONLY, filter = '' }: FolderGroupProps) {
+  const { editing } = useEditing();
+  const changing = useBusy(folder.id);
   const shown = dashboardsMatching(folder, filter);
   if (filter.trim() !== '' && shown.length === 0) {
     return null;
   }
   const doomed = editing.kind === 'confirm-dashboard' ? shown.find((dashboard) => dashboard.id === editing.dashboardId) : undefined;
-  const changing =
-    (editing.kind === 'rename-folder' || editing.kind === 'confirm-folder' || editing.kind === 'new-dashboard') && editing.folderId === folder.id;
   const busy = changing || doomed !== undefined;
+  const hasInner = withHead && folder.folders.length > 0;
   return (
     <section aria-label={folder.name} className={`min-w-0 ${withHead ? folderSpan(shown.length, busy) : ''}`}>
-      {withHead && <Head folder={folder} projectId={projectId} place={place} />}
+      {withHead && <Head folder={folder} place={place} />}
       {withHead && editing.kind === 'confirm-folder' && editing.folderId === folder.id && (
         <div className="mb-2.5">
           <DeleteFolderStrip folder={folder} />
         </div>
       )}
+      {withHead && editing.kind === 'new-folder' && editing.parentId === folder.id && <NewFolderStrip parentId={folder.id} />}
       {editing.kind === 'new-dashboard' && editing.folderId === folder.id && <NewDashboardStrip folderId={folder.id} />}
-      {shown.length === 0 ? (
-        <EmptyFolder folderId={folder.id} />
-      ) : (
+      {hasInner && <Inner folders={folder.folders} />}
+      {shown.length === 0 && !hasInner && <EmptyFolder folderId={folder.id} />}
+      {shown.length > 0 && (
         <ul className={`${seamedGridClass} ${withHead ? folderColumns(shown.length, busy) : MAP_COLUMNS}`}>
           {shown.map((dashboard) => (
             <DashboardTile key={dashboard.id} dashboard={dashboard} />

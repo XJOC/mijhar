@@ -18,7 +18,7 @@ use axum::extract::State;
 use axum::http::HeaderMap;
 use axum::response::Response;
 use bi_store::models::{Dashboard, User};
-use bi_store::repos::{dashboards, folders, permissions, projects, tabs, widgets};
+use bi_store::repos::{tabs, widgets};
 use serde::Deserialize;
 use tokio::time::Instant;
 
@@ -30,7 +30,8 @@ use crate::error::AppError;
 use crate::query::count_headers;
 use crate::query::filters::{self, FilterValues};
 use crate::query::slot::hold;
-use crate::rbac;
+use crate::rbac::FolderAccess;
+use crate::routes::access::{folder_access, open_dashboard};
 use crate::routes::input::{JsonBody, PathParams};
 use crate::routes::widgets::{RunBody, Target};
 use crate::state::AppState;
@@ -72,7 +73,7 @@ pub async fn dashboard(
 ) -> Result<Response, AppError> {
     let began = Instant::now();
     let permit = state.exports.try_take()?;
-    let (dashboard, scope) = open(&state, &user, id, body.tab_id).await?;
+    let (dashboard, access, scope) = open(&state, &user, id, body.tab_id).await?;
     // The filters are the board's, so a name it does not define is refused
     // once, here, as a run refuses it, and not once per card.
     // Today is read once, so every card of the file counts from the same day.
@@ -83,7 +84,7 @@ pub async fn dashboard(
     work.book.start_overview(words::ABOUT_SHEET)?;
     let lines = tokio::time::timeout_at(
         began + state.exports.budget,
-        cards::run(&state, &user, &values, scope.cards, &mut work),
+        cards::run(&state, &user, &access, &values, scope.cards, &mut work),
     )
     .await
     .map_err(|_| AppError::ExportTimeout)?;
@@ -112,24 +113,20 @@ pub async fn dashboard(
     ))
 }
 
-/// The dashboard if the user may open its folder, and the cards in scope.
+/// The dashboard if the user sees its folder, the user's access, and the
+/// cards in scope.
 async fn open(
     state: &AppState,
     user: &User,
     id: i64,
     tab_id: Option<i64>,
-) -> Result<(Dashboard, cards::Selection), AppError> {
+) -> Result<(Dashboard, FolderAccess, cards::Selection), AppError> {
     let pool = &state.pool;
-    let dashboard = dashboards::get(pool, id).await?;
-    let folder = folders::get(pool, dashboard.folder_id).await?;
-    let project = projects::get(pool, folder.project_id).await?;
-    let perms = permissions::for_user(pool, user.id).await?;
-    if !rbac::can_open_folder(user.role, &perms, &project, &folder) {
-        return Err(AppError::Forbidden);
-    }
+    let access = folder_access(pool, user.role, user.id).await?;
+    let dashboard = open_dashboard(pool, &access, id).await?;
     let tabs = tabs::list(pool, id).await?;
     let scope = cards::select(&tabs, widgets::list(pool, id).await?, tab_id)?;
-    Ok((dashboard, scope))
+    Ok((dashboard, access, scope))
 }
 
 /// The report of what the file lacks, and the file's name.

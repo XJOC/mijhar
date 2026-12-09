@@ -5,9 +5,9 @@
 use std::path::PathBuf;
 
 use axum::http::{Method, StatusCode};
-use bi_store::models::{ChartType, ProjectPermission, Role};
+use bi_store::models::{ChartType, Role};
+use bi_store::repos::tabs;
 use bi_store::repos::widgets::{self, WidgetInput};
-use bi_store::repos::{permissions, tabs};
 use serde_json::{Value, json};
 use sqlx::SqlitePool;
 use tempfile::TempDir;
@@ -31,7 +31,7 @@ fn leftovers(exports: &PathBuf) -> usize {
 }
 
 struct Board {
-    project: i64,
+    folder: i64,
     dashboard: i64,
     cards: Vec<i64>,
 }
@@ -41,7 +41,7 @@ struct Board {
 /// `source_not_configured`.
 async fn board(pool: &SqlitePool, count: usize) -> Board {
     let project = fixtures::project(pool, "alpha", true).await;
-    let folder = fixtures::folder(pool, project.id, "A", 0).await;
+    let folder = fixtures::folder(pool, "A", 0).await;
     let filters = vec![fixtures::text_filter("city")];
     let dashboard = fixtures::dashboard_with_filters(pool, folder.id, filters).await;
     let mut cards = Vec::new();
@@ -49,6 +49,7 @@ async fn board(pool: &SqlitePool, count: usize) -> Board {
         let widget = fixtures::widget(
             pool,
             dashboard.id,
+            project.id,
             &format!("Card {position}"),
             position as i64,
         )
@@ -56,7 +57,7 @@ async fn board(pool: &SqlitePool, count: usize) -> Board {
         cards.push(widget.id);
     }
     Board {
-        project: project.id,
+        folder: folder.id,
         dashboard: dashboard.id,
         cards,
     }
@@ -117,15 +118,7 @@ async fn a_card_export_checks_the_folder_and_is_logged_as_export() {
     assert_eq!(sent.status, StatusCode::FORBIDDEN);
     assert!(fixtures::query_logs(&state.pool).await.is_empty());
 
-    let perm = ProjectPermission {
-        user_id: viewer.id,
-        project_id: board.project,
-        all_folders: true,
-        can_browse_tables: false,
-    };
-    permissions::grant_project(&state.pool, &perm)
-        .await
-        .unwrap();
+    fixtures::grant_folder(&state.pool, viewer.id, board.folder).await;
     let sent = post(&state, &cookie, &uri, json!({ "filters": {} })).await;
     assert_eq!(sent.body, json!({ "code": "source_not_configured" }));
     let logs = fixtures::query_logs(&state.pool).await;

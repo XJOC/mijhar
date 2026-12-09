@@ -98,9 +98,10 @@ mod tests {
             .await
             .unwrap();
         let project = test_support::fixtures::project(&state.pool, "alpha", true).await;
-        let folder = test_support::fixtures::folder(&state.pool, project.id, "A", 0).await;
+        let folder = test_support::fixtures::folder(&state.pool, "A", 0).await;
         let dashboard = test_support::fixtures::dashboard(&state.pool, folder.id, "D").await;
-        let widget = test_support::fixtures::widget(&state.pool, dashboard.id, "W", 0).await;
+        let widget =
+            test_support::fixtures::widget(&state.pool, dashboard.id, project.id, "W", 0).await;
         sqlx::query(
             "INSERT INTO alerts (widget_id, name, op, limit_text, frequency, created_by) \
              VALUES (?, 'a', 'gt', '1', 'hourly', ?)",

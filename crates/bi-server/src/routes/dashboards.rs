@@ -5,13 +5,13 @@
 use axum::Json;
 use axum::extract::State;
 use bi_store::repos::recent_views::Kind;
-use bi_store::repos::{alerts, permissions, tabs, widgets};
+use bi_store::repos::{alerts, tabs, widgets};
 use serde::{Deserialize, Serialize};
 
 use crate::auth::CurrentUser;
 use crate::error::AppError;
 use crate::rbac;
-use crate::routes::access::{OpenDashboard, open_dashboard};
+use crate::routes::access::{folder_access, open_dashboard};
 use crate::routes::admin::dashboards::DashboardBody;
 use crate::routes::admin::tabs::TabBody;
 use crate::routes::admin::widgets::WidgetBody;
@@ -49,8 +49,8 @@ pub async fn get(
     QueryParams(params): QueryParams<OpenParams>,
 ) -> Result<Json<DashboardView>, AppError> {
     let pool = &state.pool;
-    let perms = permissions::for_user(pool, user.id).await?;
-    let OpenDashboard { dashboard, project } = open_dashboard(pool, &user, &perms, id).await?;
+    let access = folder_access(pool, user.role, user.id).await?;
+    let dashboard = open_dashboard(pool, &access, id).await?;
     if params.peek.is_none() {
         me::note_view(&state, user.id, Kind::Dashboard, &id.to_string()).await;
     }
@@ -75,8 +75,7 @@ pub async fn get(
         widgets: widgets
             .into_iter()
             .map(|widget| {
-                let project_id = widget.project_in(project.id);
-                let body = WidgetBody::new(widget, project_id, show_sql);
+                let body = WidgetBody::new(widget, show_sql);
                 if show_sql {
                     body.with_alerts(&counts)
                 } else {
@@ -90,8 +89,7 @@ pub async fn get(
 #[cfg(test)]
 mod tests {
     use axum::http::{Method, StatusCode};
-    use bi_store::models::{ProjectPermission, Role};
-    use bi_store::repos::permissions;
+    use bi_store::models::Role;
     use serde_json::json;
     use sqlx::SqlitePool;
 
@@ -101,26 +99,13 @@ mod tests {
     /// 2, 0 and 1, and a second folder "B". Returns (project, a, b, dashboard).
     async fn seed(pool: &SqlitePool, active: bool) -> (i64, i64, i64, i64) {
         let project = fixtures::project(pool, "alpha", active).await;
-        let a = fixtures::folder(pool, project.id, "A", 0).await;
-        let b = fixtures::folder(pool, project.id, "B", 1).await;
+        let a = fixtures::folder(pool, "A", 0).await;
+        let b = fixtures::folder(pool, "B", 1).await;
         let dashboard = fixtures::dashboard(pool, a.id, "Revenue").await;
         for (title, position) in [("third", 2), ("first", 0), ("second", 1)] {
-            fixtures::widget(pool, dashboard.id, title, position).await;
+            fixtures::widget(pool, dashboard.id, project.id, title, position).await;
         }
         (project.id, a.id, b.id, dashboard.id)
-    }
-
-    async fn grant_folder(pool: &SqlitePool, user_id: i64, project_id: i64, folder_id: i64) {
-        let perm = ProjectPermission {
-            user_id,
-            project_id,
-            all_folders: false,
-            can_browse_tables: false,
-        };
-        permissions::grant_project(pool, &perm).await.unwrap();
-        permissions::grant_folder(pool, user_id, folder_id)
-            .await
-            .unwrap();
     }
 
     #[tokio::test]
@@ -129,8 +114,8 @@ mod tests {
         let (viewer, cookie) = signed_in(&state.pool, "v@x.com", Role::Viewer, 3600)
             .await
             .unwrap();
-        let (project, a, _b, dashboard) = seed(&state.pool, true).await;
-        grant_folder(&state.pool, viewer.id, project, a).await;
+        let (_project, a, _b, dashboard) = seed(&state.pool, true).await;
+        fixtures::grant_folder(&state.pool, viewer.id, a).await;
 
         let uri = format!("/api/v1/dashboards/{dashboard}");
         let sent = call(&state, Method::GET, &uri, &cookie, None)
@@ -171,7 +156,7 @@ mod tests {
             .await
             .unwrap();
         let project = fixtures::project(&state.pool, "alpha", true).await;
-        let folder = fixtures::folder(&state.pool, project.id, "A", 0).await;
+        let folder = fixtures::folder(&state.pool, "A", 0).await;
         let dashboard = json!({
             "folder_id": folder.id, "title": "Revenue", "description": "",
             "filters": []
@@ -189,7 +174,8 @@ mod tests {
         let id = sent.body["id"].as_i64().unwrap();
         let widget = json!({
             "dashboard_id": id, "title": "Orders", "chart_type": "table", "sql_query": "SELECT 1",
-            "visual_config": { "x": null, "y": [] }, "position": 0, "width": 4, "height": 3
+            "visual_config": { "x": null, "y": [] }, "position": 0, "width": 4, "height": 3,
+            "project_id": project.id
         });
         let sent = call(
             &state,
@@ -232,8 +218,8 @@ mod tests {
         let (viewer, cookie) = signed_in(&state.pool, "v@x.com", Role::Viewer, 3600)
             .await
             .unwrap();
-        let (project, _a, b, dashboard) = seed(&state.pool, true).await;
-        grant_folder(&state.pool, viewer.id, project, b).await;
+        let (_project, _a, b, dashboard) = seed(&state.pool, true).await;
+        fixtures::grant_folder(&state.pool, viewer.id, b).await;
         let uri = format!("/api/v1/dashboards/{dashboard}");
         let sent = call(&state, Method::GET, &uri, &cookie, None)
             .await
@@ -248,17 +234,18 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn inactive_project_is_forbidden_for_viewers() {
+    async fn a_database_that_is_off_does_not_hide_the_board() {
         let (_dir, state) = test_support::state().await.unwrap();
         let (viewer, cookie) = signed_in(&state.pool, "v@x.com", Role::Viewer, 3600)
             .await
             .unwrap();
-        let (project, a, _b, dashboard) = seed(&state.pool, false).await;
-        grant_folder(&state.pool, viewer.id, project, a).await;
+        let (_project, a, _b, dashboard) = seed(&state.pool, false).await;
+        fixtures::grant_folder(&state.pool, viewer.id, a).await;
         let uri = format!("/api/v1/dashboards/{dashboard}");
         let sent = call(&state, Method::GET, &uri, &cookie, None)
             .await
             .unwrap();
-        assert_eq!(sent.status, StatusCode::FORBIDDEN);
+        assert_eq!(sent.status, StatusCode::OK);
+        assert_eq!(sent.body["widgets"].as_array().unwrap().len(), 3);
     }
 }

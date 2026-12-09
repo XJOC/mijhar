@@ -94,8 +94,8 @@ fn a_setting_that_does_not_match_its_shape_is_an_error() {
 }
 
 async fn place(pool: &SqlitePool) -> common::TestResult<i64> {
-    let project = common::project(pool, "sales").await?;
-    let folder = common::folder(pool, project.id, "F").await?;
+    common::project(pool, "sales").await?;
+    let folder = common::folder(pool, "F").await?;
     common::dashboard(pool, folder.id).await
 }
 

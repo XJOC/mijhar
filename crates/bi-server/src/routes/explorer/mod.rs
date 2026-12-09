@@ -1,6 +1,6 @@
 //! The table explorer: `GET /projects/:id/schema`, and a table's rows and
 //! CSV export. Every request checks, in order: the session (the extractor),
-//! `can_browse_tables` through `rbac`, the project being active, then the
+//! the grant on the database through `rbac`, the database being on, then the
 //! engine. Nothing here is cached; the engine keeps the catalog itself.
 
 mod names;
@@ -131,7 +131,7 @@ async fn browsable_project(
         }
         found => found?,
     };
-    if !rbac::can_browse_project(user.role, &perms, &project) {
+    if !rbac::can_browse(user.role, &perms, &project) {
         return Err(AppError::Forbidden);
     }
     Ok(project)

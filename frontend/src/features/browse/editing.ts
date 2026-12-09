@@ -3,13 +3,15 @@ import { createContext, useContext } from 'react';
 /** The one inline change open on a map page: a form, a menu's pick, a confirmation or the move dialog. */
 export type Editing =
   | { kind: 'none' }
-  | { kind: 'new-folder' }
+  /** A folder inside `parentId`; null is a project. */
+  | { kind: 'new-folder'; parentId: number | null }
   | { kind: 'new-dashboard'; folderId: number }
   | { kind: 'rename-folder'; folderId: number }
   | { kind: 'confirm-folder'; folderId: number }
   | { kind: 'rename-dashboard'; dashboardId: number }
   | { kind: 'confirm-dashboard'; dashboardId: number }
-  | { kind: 'move'; dashboardId: number };
+  | { kind: 'move'; dashboardId: number }
+  | { kind: 'move-folder'; folderId: number };
 
 export const NOT_EDITING: Editing = { kind: 'none' };
 
@@ -33,4 +35,11 @@ export interface FolderPageState {
 
 export function isFolderPageState(value: unknown): value is FolderPageState {
   return typeof value === 'object' && value !== null && 'confirmDashboard' in value && typeof value.confirmDashboard === 'number';
+}
+
+/** The state the sidebar's "مشروع جديد" sends the home page, which opens the strip that makes one. */
+export const NEW_PROJECT_STATE = { newProject: true } as const;
+
+export function isNewProjectState(value: unknown): boolean {
+  return typeof value === 'object' && value !== null && 'newProject' in value && value.newProject === true;
 }

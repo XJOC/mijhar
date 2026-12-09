@@ -1,9 +1,8 @@
 import { expect, test } from 'vitest';
 
-import type { Project, SchemaTable } from '../../../api/types';
+import type { SchemaTable, WorkspaceDatabase } from '../../../api/types';
 import type { RecentView } from '../../../api/navigation';
-import type { WorkspaceProject } from '../../../api/types';
-import { engineLabel, engineOf, entryDatabase, mostRows, ruleLength } from './dataModel';
+import { engineLabel, entryDatabase, mostRows, ruleLength } from './dataModel';
 
 function table(name: string, rows: number | null): SchemaTable {
   return { name, approx_rows: rows, columns: [], relations: [] };
@@ -14,13 +13,6 @@ const tables = [table('b', 10), table('big', 588000), table('view', null), table
 test('the engine is named from the kind', () => {
   expect(engineLabel('mysql')).toBe('MySQL');
   expect(engineLabel('postgres')).toBe('PostgreSQL');
-});
-
-test('a viewer has no project list, so no engine', () => {
-  const list = [{ id: 4, kind: 'mysql' } as Project];
-  expect(engineOf(list, 4)).toBe('MySQL');
-  expect(engineOf(list, 5)).toBeNull();
-  expect(engineOf(undefined, 4)).toBeNull();
 });
 
 test('the rule is on a log scale against the largest table', () => {
@@ -37,8 +29,8 @@ test('the most rows ignores tables with no estimate', () => {
   expect(mostRows([table('v', null)])).toBe(0);
 });
 
-function database(id: number, name: string): WorkspaceProject {
-  return { id, name, slug: name, can_browse_tables: true, folders: [] };
+function database(id: number, name: string): WorkspaceDatabase {
+  return { id, name, kind: 'mysql', is_active: true };
 }
 
 const at = '2026-12-09 10:00:00';
@@ -48,7 +40,7 @@ test('/data opens the only database, or the one a table was last opened from, or
   expect(entryDatabase([database(5, 'Only')], undefined)).toBe(5);
   expect(entryDatabase(two, undefined)).toBe(2);
   const recent: RecentView[] = [
-    { kind: 'dashboard', id: 9, title: 'D', project_id: 2, folder_id: 1, viewed_at: at },
+    { kind: 'dashboard', id: 9, title: 'D', folder_id: 1, viewed_at: at },
     { kind: 'table', project_id: 7, table: 'gone', viewed_at: at },
     { kind: 'table', project_id: 1, table: 'orders', viewed_at: at },
     { kind: 'table', project_id: 2, table: 'items', viewed_at: at },

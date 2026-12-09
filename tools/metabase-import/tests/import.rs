@@ -11,8 +11,8 @@ use bi_engine::guard;
 use bi_engine::template::{self, VarKind, Variable};
 use bi_store::json_fields::{DashboardFilter, FilterKind, VisualConfig};
 use bi_store::models::{ChartType, Project, Widget};
-use bi_store::repos::{dashboards, folders, widgets};
-use common::{TestResult, create_project, stdout};
+use bi_store::repos::{dashboards, widgets};
+use common::{TestResult, create_project, folders_of, stdout};
 use sqlx::SqlitePool;
 use tempfile::TempDir;
 
@@ -112,7 +112,7 @@ fn sensitive_fields(dir: &Path) -> TestResult<Vec<&'static str>> {
 /// What `--apply` wrote, without ids and times, so two runs compare.
 async fn written(pool: &SqlitePool, project_id: i64) -> TestResult<Vec<String>> {
     let mut out = Vec::new();
-    for folder in folders::list(pool, project_id).await? {
+    for folder in folders_of(pool, project_id).await? {
         for summary in dashboards::list(pool, folder.id).await? {
             let d = dashboards::get(pool, summary.id).await?;
             out.push(format!(
@@ -138,7 +138,7 @@ async fn written(pool: &SqlitePool, project_id: i64) -> TestResult<Vec<String>> 
 
 /// The id of the dashboard titled `title` in the project's first folder.
 async fn dashboard_id(pool: &SqlitePool, project_id: i64, title: &str) -> TestResult<i64> {
-    let folder = folders::list(pool, project_id).await?;
+    let folder = folders_of(pool, project_id).await?;
     let folder = folder.first().ok_or("no folder")?;
     let summaries = dashboards::list(pool, folder.id).await?;
     let found = summaries.iter().find(|d| d.title == title);
@@ -147,7 +147,7 @@ async fn dashboard_id(pool: &SqlitePool, project_id: i64, title: &str) -> TestRe
 
 async fn dashboard_count(pool: &SqlitePool, project_id: i64) -> TestResult<usize> {
     let mut count = 0;
-    for folder in folders::list(pool, project_id).await? {
+    for folder in folders_of(pool, project_id).await? {
         count += dashboards::list(pool, folder.id).await?.len();
     }
     Ok(count)
@@ -172,7 +172,7 @@ async fn a_dry_run_writes_nothing_and_reports_everything() {
     let report_arg = report_path.to_str().unwrap();
     let text = stdout(import(&db, &["--report", report_arg])).unwrap();
 
-    assert!(folders::list(&pool, project.id).await.unwrap().is_empty());
+    assert!(folders_of(&pool, project.id).await.unwrap().is_empty());
     assert_eq!(std::fs::read_to_string(&report_path).unwrap(), text);
     assert!(text.contains("تجربة بلا كتابة"));
     for line in [
@@ -215,7 +215,11 @@ async fn apply_writes_the_dashboard_and_a_second_run_adds_nothing() {
     let first = stdout(import(&db, &["--apply"])).unwrap();
     assert!(first.contains("الوضع: كتابة"));
 
-    let folder_list = folders::list(&pool, project.id).await.unwrap();
+    // The collections sit in a project named after the database.
+    let tree = bi_store::repos::folders::tree(&pool).await.unwrap();
+    let roots: Vec<_> = tree.roots().map(|f| f.name.as_str()).collect();
+    assert_eq!(roots, ["shop"]);
+    let folder_list = folders_of(&pool, project.id).await.unwrap();
     assert_eq!(folder_list.len(), 1);
     assert_eq!(folder_list[0].name, "Sales");
     let summaries = dashboards::list(&pool, folder_list[0].id).await.unwrap();
@@ -251,7 +255,7 @@ async fn apply_writes_the_dashboard_and_a_second_run_adds_nothing() {
 
     let second = stdout(import(&db, &["--apply"])).unwrap();
     assert_eq!(dashboard_count(&pool, project.id).await.unwrap(), 2);
-    assert_eq!(folders::list(&pool, project.id).await.unwrap().len(), 1);
+    assert_eq!(folders_of(&pool, project.id).await.unwrap().len(), 1);
     assert_eq!(widgets::list(&pool, dashboard.id).await.unwrap().len(), 4);
     assert!(second.contains("* لوحات جديدة: 0"));
     assert!(second.contains("* لوحات موجودة من قبل (تُخطّيت): 2"));
@@ -299,7 +303,7 @@ async fn a_saved_collection_list_names_the_folder() {
 
     let text = stdout(import_from(&export, &db, &["--apply"])).unwrap();
     assert!(text.contains("  * «Sales team» في المشروع shop"), "{text}");
-    let folder_list = folders::list(&pool, project.id).await.unwrap();
+    let folder_list = folders_of(&pool, project.id).await.unwrap();
     assert_eq!(folder_list.len(), 1);
     assert_eq!(folder_list[0].name, "Sales team");
 }

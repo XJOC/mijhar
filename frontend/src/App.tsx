@@ -13,12 +13,13 @@ import { initTheme } from './components/theme';
 import { AdminGuard, SettingsGuard } from './features/admin/AdminGuard';
 import { LazyAlertEditorPage, LazyAlertMessagePage, LazyAlertsPage } from './features/admin/alerts/lazyRoute';
 import { LazyPublicLinksPage } from './features/admin/links/lazyRoute';
+import { LazyReportEditorPage, LazyReportMessagePage, LazyReportsPage } from './features/admin/reports/lazyRoute';
 import { AuthGuard } from './features/auth/AuthGuard';
 import { LazyLoginPage, LazySetupPage } from './features/auth/lazyRoutes';
 import { DashboardPage } from './features/dashboards/DashboardPage';
 import { LazyRowsPage } from './features/dashboards/lazyRows';
 import { LazyDashboardEditorPage, LazyEditWidgetPage, LazyNewFromTablePage, LazyNewWidgetPage } from './features/editor/lazyRoutes';
-import { LazyAlertLeavePage } from './features/mail/lazyRoutes';
+import { LazyAlertLeavePage, LazyReportLeavePage } from './features/mail/lazyRoutes';
 import { LazyPublicPage } from './features/public/lazyRoutes';
 import { DataGuard } from './features/workspace/DataGuard';
 import { LEGACY_ROUTES } from './features/workspace/legacyRoutes';
@@ -30,7 +31,6 @@ import {
   LazyGeneralSettingsPage,
   LazyHomePage,
   LazyPermissionsPage,
-  LazyProjectBrowsePage,
   LazyProjectPage,
   LazyProjectsPage,
   LazyUsersPage,
@@ -63,14 +63,17 @@ const router = createBrowserRouter(
       <Route path="/p/:token" element={<LazyPublicPage />} />
       <Route element={<AuthGuard />}>
         <Route index element={<LazyHomePage />} />
-        {/* Every project is in the sidebar now. */}
+        {/* Every project is in the sidebar now, and a project is a folder. */}
         <Route path="dashboards" element={<Navigate to="/" replace />} />
-        <Route path="projects/:id" element={<LazyProjectBrowsePage />} />
+        <Route path="projects/:id" element={<Navigate to="/" replace />} />
         <Route path="folders/:id" element={<LazyFolderBrowsePage />} />
         <Route path="dashboards/:id" element={<DashboardPage />} />
         <Route path="dashboards/:id/rows" element={<LazyRowsPage />} />
         {/* The email's "stop it for me" link: any signed-in recipient, not an admin's page. */}
         <Route path="alerts/:id/leave" element={<LazyAlertLeavePage />} />
+        <Route path="schedules/:id/leave" element={<LazyReportLeavePage />} />
+        {/* A draft's test email names this address where a saved report names its stop page. */}
+        <Route path="admin/schedules" element={<Navigate to="/settings/reports" replace />} />
         <Route element={<AdminGuard />}>
           <Route path="dashboards/:id/edit" element={<LazyDashboardEditorPage />} />
           <Route path="dashboards/:id/cards/new" element={<LazyNewWidgetPage />} />
@@ -91,6 +94,12 @@ const router = createBrowserRouter(
             <Route path="databases" element={<LazyProjectsPage />} />
             <Route path="databases/:id" element={<LazyProjectPage />} />
             <Route path="public-links" element={<LazyPublicLinksPage />} />
+            <Route path="reports" element={<LazyReportsPage />} />
+            <Route path="reports/new" element={<LazyReportEditorPage />} />
+            <Route path="reports/:id" element={<LazyReportsPage />} />
+            <Route path="reports/:id/edit" element={<LazyReportEditorPage />} />
+            <Route path="reports/:id/message" element={<LazyReportMessagePage />} />
+            <Route path="reports/:id/runs/:runId" element={<LazyReportMessagePage />} />
             <Route path="alerts" element={<LazyAlertsPage />} />
             <Route path="alerts/new" element={<LazyAlertEditorPage />} />
             <Route path="alerts/:id" element={<LazyAlertsPage />} />

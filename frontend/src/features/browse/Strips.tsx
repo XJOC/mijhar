@@ -7,20 +7,34 @@ import { useCreateDashboard, useCreateFolder } from './useBrowseActions';
 
 const STRIP = 'mb-2.5 rounded-md border border-seam bg-panel-2 px-3.5 py-2.5';
 
-/** The row above the folders that makes a new one, after the last. */
-export function NewFolderStrip({ projectId }: { projectId: number }) {
+/** The row that makes a folder inside `parentId`, or a project when it is null. A new project opens. */
+export function NewFolderStrip({ parentId }: { parentId: number | null }) {
   const { edit } = useEditing();
+  const navigate = useNavigate();
   const create = useCreateFolder();
+  const project = parentId === null;
   return (
     <div className={STRIP}>
       <NameForm
         icon="folder"
-        label={t('browse.folder_name')}
+        label={t(project ? 'browse.project_name' : 'browse.folder_name')}
         submitLabel={t('browse.create')}
-        hint={t('browse.new_folder_hint')}
+        hint={t(project ? 'browse.new_project_hint' : 'browse.new_folder_hint')}
         pending={create.isPending}
         error={create.error}
-        onSubmit={(name) => create.mutate({ projectId, name }, { onSuccess: () => edit({ kind: 'none' }) })}
+        onSubmit={(name) =>
+          create.mutate(
+            { parentId, name },
+            {
+              onSuccess: (folder) => {
+                edit({ kind: 'none' });
+                if (project && folder !== null) {
+                  void navigate(`/folders/${String(folder.id)}`);
+                }
+              },
+            },
+          )
+        }
         onCancel={() => edit({ kind: 'none' })}
       />
     </div>

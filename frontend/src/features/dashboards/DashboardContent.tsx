@@ -18,7 +18,7 @@ import { useReturnFocus } from './rowsReturn';
 import { resolveOpenTab, runsQueries, TAB_PANEL_ID, tabButtonId, tabWidgets, withOpenTab } from './tabs';
 import { TabStrip } from './TabStrip';
 import { useBoardLayout } from './useBoardLayout';
-import { useProjectNames } from './widgetProject';
+import { useDatabaseNames } from './cardDatabase';
 
 function hasValues(values: FilterValues): boolean {
   return Object.values(values).some((list) => list.length > 0);
@@ -49,7 +49,7 @@ export function DashboardContent({ dashboard }: { dashboard: DashboardView }) {
   const [noticeClosed, setNoticeClosed] = useState(false);
   const admin = useMe().data?.role === 'admin';
   const layout = useBoardLayout();
-  const projectName = useProjectNames(dashboard.id);
+  const databaseName = useDatabaseNames(dashboard.widgets);
   const shown = useMemo(() => tabWidgets(widgets, tab), [widgets, tab]);
 
   useReturnFocus(dashboard.id);
@@ -62,7 +62,7 @@ export function DashboardContent({ dashboard }: { dashboard: DashboardView }) {
   );
   const onClearFilters = hasValues(applied) ? () => apply({}) : undefined;
 
-  let board = <TabBoard widgets={shown} layout={layout} filters={applied} onClearFilters={onClearFilters} admin={admin} projectName={projectName} />;
+  let board = <TabBoard widgets={shown} layout={layout} filters={applied} onClearFilters={onClearFilters} admin={admin} databaseName={databaseName} />;
   if (shown.length === 0) {
     board = tab === null ? <EmptyState message={t('dashboard.no_widgets')} /> : <EmptyTab dashboardId={dashboard.id} tab={tab} admin={admin} />;
   }

@@ -13,6 +13,8 @@ export interface AlertRecipient { user_id: number; name: string; email: string; 
 /** An alert as GET /admin/alerts gives it. Times are UTC, `YYYY-MM-DD HH:MM:SS`; `limit` is decimal text, null for `rows`. */
 export interface Alert {
   id: number; widget_id: number; name: string; value: AlertValue;
+  /** Read only, no request body takes these three: the card's title now, the dashboard that holds it, and the label of each filter set in `filters`, by filter name. */
+  card_title: string; dashboard_id: number; filter_labels: Record<string, string>;
   op: 'gt' | 'lt' | 'rows'; limit: string | null;
   /** By filter name; a date filter may hold `@day:N` or `@month:N`. */
   filters: FilterValues;

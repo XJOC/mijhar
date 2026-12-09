@@ -2,7 +2,7 @@ import type { BuilderDef } from '../../api/builder';
 import type { ChartType, NewWidget, VisualConfig, Widget, WidgetUpdate } from '../../api/types';
 import type { ChartProblem } from '../dashboards/charts/problem';
 import { isBlank, type FieldErrors } from '../admin/validate';
-import type { QueryWidget } from '../dashboards/cardKind';
+import { databaseOf, type QueryWidget } from '../dashboards/cardKind';
 import { tabWidgets } from '../dashboards/tabs';
 import { configProblem, visualFor, visualOnType } from './typeConfig';
 import { nextPosition } from './widgetList';
@@ -19,7 +19,7 @@ export interface WidgetForm {
   width: number;
   /** 1 to 3 board rows. */
   height: number;
-  /** The project the SQL runs on; the preview, the tables and completion follow it. */
+  /** The database the SQL runs on; the preview, the tables and completion follow it. */
   project_id: number;
   /** The question builder's definition, or null for a SQL card. The builder writes `sql_query` from it. */
   builder: BuilderDef | null;
@@ -35,7 +35,7 @@ export function defaultHeight(chartType: ChartType): number {
 
 /**
  * A table shows any result as it is, so a new widget needs no axes to start
- * with. It runs on the dashboard's project until the admin picks another.
+ * with. It starts on `projectId`'s database until the admin picks another.
  */
 export function emptyWidget(projectId: number, builder: BuilderDef | null = null): WidgetForm {
   return {
@@ -76,7 +76,7 @@ export function widgetToForm(widget: QueryWidget): WidgetForm {
     rows_sql: widget.rows_sql ?? '',
     width: widget.width,
     height: widget.height,
-    project_id: widget.project_id,
+    project_id: databaseOf(widget),
     builder: widget.builder ?? null,
   };
 }

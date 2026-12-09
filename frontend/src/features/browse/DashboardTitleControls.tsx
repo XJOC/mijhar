@@ -1,8 +1,9 @@
+import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 
 import type { DashboardView } from '../../api/types';
 import { t } from '../../i18n';
-import { findDashboard } from '../workspace/currentProject';
+import { findDashboard } from '../workspace/treeModel';
 import { useWorkspaceTree } from '../workspace/useWorkspaceTree';
 import { EditingScope } from './EditingScope';
 import { useEditing } from './editing';
@@ -19,7 +20,13 @@ export function DashboardStar({ dashboard }: { dashboard: Pick<DashboardView, 'i
   return <StarButton id={dashboard.id} title={dashboard.title} favorite={found.dashboard.favorite} />;
 }
 
-function Menu({ dashboard }: { dashboard: Pick<DashboardView, 'id' | 'title' | 'folder_id'> }) {
+interface DashboardMenuProps {
+  dashboard: Pick<DashboardView, 'id' | 'title' | 'folder_id'>;
+  /** The dashboard screen's own items, above "move" and "delete". */
+  leading?: (close: () => void) => ReactNode;
+}
+
+function Menu({ dashboard, leading }: DashboardMenuProps) {
   const { edit } = useEditing();
   const navigate = useNavigate();
   const groups = [
@@ -33,14 +40,14 @@ function Menu({ dashboard }: { dashboard: Pick<DashboardView, 'id' | 'title' | '
       },
     ],
   ];
-  return <RowMenu label={t('browse.actions_of').replace('{name}', dashboard.title)} groups={groups} className="[&>button]:size-8" />;
+  return <RowMenu label={t('browse.actions_of').replace('{name}', dashboard.title)} groups={groups} className="[&>button]:size-8" leading={leading} />;
 }
 
 /** "…" at the end of the title row, for admins: what is used monthly or less. */
-export function DashboardMenu({ dashboard }: { dashboard: Pick<DashboardView, 'id' | 'title' | 'folder_id'> }) {
+export function DashboardMenu(props: DashboardMenuProps) {
   return (
     <EditingScope>
-      <Menu dashboard={dashboard} />
+      <Menu {...props} />
     </EditingScope>
   );
 }

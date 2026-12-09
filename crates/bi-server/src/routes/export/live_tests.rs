@@ -70,11 +70,12 @@ async fn a_card_is_exported_cut_at_the_projects_rows_and_logged() {
         .await
         .unwrap();
     let project = fixtures::live_project(&state.pool, 10).await;
-    let folder = fixtures::folder(&state.pool, project.id, "A", 0).await;
+    let folder = fixtures::folder(&state.pool, "A", 0).await;
     let dashboard = fixtures::dashboard(&state.pool, folder.id, "Board").await;
     let widget = fixtures::sql_widget(
         &state.pool,
         dashboard.id,
+        project.id,
         "SELECT n FROM numbers ORDER BY n",
     )
     .await;
@@ -125,18 +126,30 @@ async fn quick_project(pool: &SqlitePool) -> Project {
 /// a second: a short one, one that never ends, and one over the `types` table.
 async fn timed_board(state: &AppState) -> (i64, [i64; 3]) {
     let project = quick_project(&state.pool).await;
-    let folder = fixtures::folder(&state.pool, project.id, "A", 0).await;
+    let folder = fixtures::folder(&state.pool, "A", 0).await;
     let dashboard = fixtures::dashboard(&state.pool, folder.id, "مبيعات: الشهر").await;
     let pool = &state.pool;
-    let first =
-        fixtures::sql_widget(pool, dashboard.id, "SELECT n FROM numbers WHERE n <= 5").await;
+    let first = fixtures::sql_widget(
+        pool,
+        dashboard.id,
+        project.id,
+        "SELECT n FROM numbers WHERE n <= 5",
+    )
+    .await;
     let slow = fixtures::sql_widget(
         pool,
         dashboard.id,
+        project.id,
         "SELECT SUM(a.n * b.n + c.n) AS s FROM numbers a, numbers b, numbers c",
     )
     .await;
-    let types = fixtures::sql_widget(pool, dashboard.id, "SELECT id, c_ubig FROM types").await;
+    let types = fixtures::sql_widget(
+        pool,
+        dashboard.id,
+        project.id,
+        "SELECT id, c_ubig FROM types",
+    )
+    .await;
     (dashboard.id, [first.id, slow.id, types.id])
 }
 
@@ -204,9 +217,15 @@ async fn a_workbook_of_many_cards_holds_one_folder_while_it_is_made() {
         .await
         .unwrap();
     let project = fixtures::live_project(&state.pool, 5000).await;
-    let folder = fixtures::folder(&state.pool, project.id, "A", 0).await;
+    let folder = fixtures::folder(&state.pool, "A", 0).await;
     let dashboard = fixtures::dashboard(&state.pool, folder.id, "Board").await;
-    fixtures::sql_widget(&state.pool, dashboard.id, "SELECT n FROM numbers").await;
+    fixtures::sql_widget(
+        &state.pool,
+        dashboard.id,
+        project.id,
+        "SELECT n FROM numbers",
+    )
+    .await;
     let uri = format!("/api/v1/dashboards/{}/export.xlsx", dashboard.id);
     let request = api_request(
         Method::POST,
@@ -244,10 +263,10 @@ async fn a_workbook_past_its_ceiling_is_a_gateway_timeout_and_leaves_nothing() {
         .unwrap();
     // The project allows 10 seconds, so only the ceiling can stop this card.
     let project = fixtures::live_project(&state.pool, 5000).await;
-    let folder = fixtures::folder(&state.pool, project.id, "A", 0).await;
+    let folder = fixtures::folder(&state.pool, "A", 0).await;
     let dashboard = fixtures::dashboard(&state.pool, folder.id, "Board").await;
     let sql = "SELECT SUM(a.n * b.n + c.n) AS s FROM numbers a, numbers b, numbers c";
-    fixtures::sql_widget(&state.pool, dashboard.id, sql).await;
+    fixtures::sql_widget(&state.pool, dashboard.id, project.id, sql).await;
     let uri = format!("/api/v1/dashboards/{}/export.xlsx", dashboard.id);
     let (status, _, body) = post(
         &state,
@@ -273,11 +292,11 @@ async fn a_card_past_the_workbooks_room_is_cut_and_the_next_is_left_out() {
         .await
         .unwrap();
     let project = fixtures::live_project(&state.pool, 5000).await;
-    let folder = fixtures::folder(&state.pool, project.id, "A", 0).await;
+    let folder = fixtures::folder(&state.pool, "A", 0).await;
     let dashboard = fixtures::dashboard(&state.pool, folder.id, "Board").await;
     let sql = "SELECT n FROM numbers ORDER BY n";
-    let first = fixtures::sql_widget(&state.pool, dashboard.id, sql).await;
-    let second = fixtures::sql_widget(&state.pool, dashboard.id, sql).await;
+    let first = fixtures::sql_widget(&state.pool, dashboard.id, project.id, sql).await;
+    let second = fixtures::sql_widget(&state.pool, dashboard.id, project.id, sql).await;
     let uri = format!("/api/v1/dashboards/{}/export.xlsx", dashboard.id);
     let (status, headers, _) = post(
         &state,

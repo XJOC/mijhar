@@ -14,7 +14,7 @@ export interface SettingsGroup {
 }
 
 // An item appears when its feature is built (docs/design/navigation.md,
-// Settings): identity, reports and the query log are not yet.
+// Settings): identity and the query log are not yet.
 export const SETTINGS_MENU: readonly SettingsGroup[] = [
   { label: null, items: [{ to: '/settings/general', label: 'settings.general' }] },
   {
@@ -29,6 +29,7 @@ export const SETTINGS_MENU: readonly SettingsGroup[] = [
     label: 'settings.group_sharing',
     items: [
       { to: '/settings/public-links', label: 'admin.public_links' },
+      { to: '/settings/reports', label: 'admin.reports' },
       { to: '/settings/alerts', label: 'admin.alerts' },
     ],
   },
@@ -41,9 +42,17 @@ export function settingsItemOf(pathname: string): SettingsItem | undefined {
   );
 }
 
-// These alert pages draw their own header: the editor its breadcrumb, the
-// email preview its bar. The settings trail would be a second one.
-const OWN_HEADER = ['/settings/alerts/new', '/settings/alerts/:id/edit', '/settings/alerts/:id/message'];
+// These pages draw their own header: an editor its breadcrumb, an email
+// preview its bar. The settings trail would be a second one.
+const OWN_HEADER = [
+  '/settings/alerts/new',
+  '/settings/alerts/:id/edit',
+  '/settings/alerts/:id/message',
+  '/settings/reports/new',
+  '/settings/reports/:id/edit',
+  '/settings/reports/:id/message',
+  '/settings/reports/:id/runs/:runId',
+];
 
 export function hasOwnHeader(pathname: string): boolean {
   return OWN_HEADER.some((pattern) => matchPath(pattern, pathname) !== null);

@@ -30,7 +30,7 @@ Mijhar (مِجهَر, "microscope") turns an organization's own MySQL or MariaDB
 ## Operating Context
 
 - Each organization runs its own instance and signs in through OIDC (Google by default); an admin adds users by email first.
-- Projects map to one database each; folders (one level) hold dashboards.
+- Projects are collections: a project is a root folder, folders nest inside it, and folders hold dashboards. Databases are independent of projects: each card picks the database it reads, so one board can read several.
 - Filter values live in the URL, so a dashboard link carries its exact view when shared.
 - Every card shows when its query last ran, with refresh and CSV export.
 
@@ -38,8 +38,8 @@ Mijhar (مِجهَر, "microscope") turns an organization's own MySQL or MariaDB
 
 - Card types: KPI (one value, or current versus previous with change), line, bar, area, pie, table. Cards sit on a 4-column grid with a position and width.
 - Table explorer: browse, sort, search a column, follow foreign keys (FK jump) with a back button, export CSV.
-- Roles: admin and viewer; permissions per project and per folder; explorer access is a per-project switch.
-- Read-only always: no writes to project databases.
+- Roles: admin and viewer; a viewer is granted folders (a grant covers everything under it) and, for the table explorer, databases. Running the cards of a dashboard needs no database grant.
+- Read-only always: no writes to the connected databases.
 - Frontend: React, TypeScript strict, Tailwind with logical properties only (start/end, never left/right), Chart.js on canvas, CodeMirror 6 for SQL (always left-to-right), TanStack Table and Virtual.
 - Every visible string comes from the i18n file (`ar.json` now, `en.json` later).
 - Every screen and card handles four states: loading (skeleton), empty, error with retry, and data.

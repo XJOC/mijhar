@@ -1,6 +1,7 @@
 import { Field, inputClass } from '../../../components/form';
 import { t } from '../../../i18n';
 import { isQueryCard } from '../../dashboards/cardKind';
+import { pathName } from '../../workspace/treeModel';
 import type { DashboardPlace } from './cardIndex';
 import { Group } from './GroupShell';
 import type { DashboardView } from '../../../api/types';
@@ -30,7 +31,7 @@ export function CardGroup({ dashboards, dashboardId, view, cardId, fixed, name, 
             {dashboardId === null && <option value="">{t('alert.choose_dashboard')}</option>}
             {dashboards.map((place) => (
               <option key={place.dashboard.id} value={place.dashboard.id}>
-                {place.folder.name} › {place.dashboard.title}
+                {pathName(place.path)} › {place.dashboard.title}
               </option>
             ))}
           </select>

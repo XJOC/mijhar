@@ -39,6 +39,28 @@ export function whenLabel(text: string, now: Date, offset: string): string {
   return whenAt(parseServerTime(text), now, offset);
 }
 
+/** "اليوم", "أمس", "غداً", or "13 ديسمبر", with the year only when it differs from today's. */
+export function dayLabel(at: Date, now: Date, offset: string): string {
+  const apart = dayNumber(now, offset) - dayNumber(at, offset);
+  if (apart === 0) {
+    return t('time.today');
+  }
+  if (apart === 1) {
+    return t('time.yesterday');
+  }
+  if (apart === -1) {
+    return t('time.tomorrow');
+  }
+  const [then, today] = [inZone(at, offset), inZone(now, offset)];
+  return then.getUTCFullYear() === today.getUTCFullYear() ? DATE_FORMAT.format(then) : `${DATE_FORMAT.format(then)} ${String(then.getUTCFullYear())}`;
+}
+
+/** The day and the hour of a server time, an older one with its hour too: "1 ديسمبر 9:00 ص". */
+export function dateTimeLabel(text: string, now: Date, offset: string): string {
+  const at = parseServerTime(text);
+  return `${dayLabel(at, now, offset)} ${clockLabel(at, offset)}`;
+}
+
 /** `whenLabel` for a moment that is already a date. A time still to come keeps its hour: "غداً 9:00 ص", "8 ديسمبر 9:00 ص". */
 export function whenAt(at: Date, now: Date, offset: string): string {
   const apart = dayNumber(now, offset) - dayNumber(at, offset);

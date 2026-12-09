@@ -45,12 +45,11 @@ async fn a_body_that_breaks_a_rule_is_invalid_input_and_stores_nothing() {
         ("no recipients", with(|d| d["recipients"] = json!([]))),
         ("duplicate recipients", body(widget, &[viewer, viewer])),
         ("unknown recipient", body(widget, &[999])),
-        (
-            "a filter the board lacks",
-            with(|d| d["filters"] = json!({ "city": ["x"] })),
-        ),
     ];
     assert_all_invalid(&state, &cookie, cases).await;
+    let gone = with(|d| d["filters"] = json!({ "city": ["x"] }));
+    let sent = create(&state, &cookie, gone).await;
+    assert_eq!(sent.body, json!({ "code": "saved_filter_missing" }));
     let missing = create(&state, &cookie, body(9999, &[viewer])).await;
     assert_eq!(missing.status, StatusCode::NOT_FOUND);
     let none = send(&state, Method::GET, "/api/v1/admin/alerts", &cookie, None).await;
@@ -64,7 +63,9 @@ async fn a_card_that_cannot_carry_the_alert_is_invalid_input() {
         let state = state.clone();
         async move {
             let dashboard = fixtures::dashboard(&state.pool, 1, title).await;
-            cards::widget_of(&state.pool, dashboard.id, kind).await.id
+            cards::widget_of(&state.pool, dashboard.id, 1, kind)
+                .await
+                .id
         }
     };
     let (table, text, bar) = (
@@ -100,7 +101,7 @@ async fn a_relative_date_belongs_to_a_date_filter_alone() {
     day.kind = bi_store::json_fields::FilterKind::Date;
     day.multiple = false;
     let dashboard = fixtures::dashboard_with_filters(&state.pool, 1, vec![city, day]).await;
-    let card = cards::widget_of(&state.pool, dashboard.id, ChartType::Kpi).await;
+    let card = cards::widget_of(&state.pool, dashboard.id, 1, ChartType::Kpi).await;
     let with = |filters: Value| {
         let mut draft = body(card.id, &[viewer]);
         draft["filters"] = filters;
@@ -131,7 +132,7 @@ async fn a_relative_date_belongs_to_a_date_filter_alone() {
 async fn a_table_alert_and_a_column_alert_take_what_the_contract_says() {
     let (_smtp, _dir, state, cookie, viewer, _widget) = seed().await;
     let dashboard = fixtures::dashboard(&state.pool, 1, "T").await;
-    let table = cards::widget_of(&state.pool, dashboard.id, ChartType::Table).await;
+    let table = cards::widget_of(&state.pool, dashboard.id, 1, ChartType::Table).await;
     let rows = json!({
         "widget_id": table.id, "name": "Rows appear", "value": {}, "op": "rows", "limit": null,
         "filters": {}, "frequency": "daily", "hour": 9, "repeat": "daily", "recipients": [viewer],

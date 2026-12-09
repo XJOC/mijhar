@@ -16,8 +16,8 @@ struct Place {
 }
 
 async fn place(pool: &SqlitePool) -> common::TestResult<Place> {
-    let project = common::project(pool, "sales").await?;
-    let folder = common::folder(pool, project.id, "F").await?;
+    common::project(pool, "sales").await?;
+    let folder = common::folder(pool, "F").await?;
     let dashboard_id = common::dashboard(pool, folder.id).await?;
     Ok(Place {
         folder_id: folder.id,

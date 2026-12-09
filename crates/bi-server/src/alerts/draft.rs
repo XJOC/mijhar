@@ -14,6 +14,7 @@ use super::value::Reading;
 use crate::error::AppError;
 use crate::mail::config::MailConfig;
 use crate::mail::{self, Content};
+use crate::routes::access::project_name;
 use crate::routes::card::Card;
 use crate::routes::widgets::Target;
 use crate::state::AppState;
@@ -49,10 +50,12 @@ async fn compose(
         leave_url: format!("{}admin/alerts", state.config.public_url),
         added_by,
     };
+    let project_name = project_name(&state.pool, card.found.folder_id).await?;
     let scope = Scope {
         state,
         card,
         target: &target,
+        project_name: &project_name,
     };
     let message = notify::compose(&scope, &rule, &about, &measured, None, now);
     Ok((email::render(&message), measured))

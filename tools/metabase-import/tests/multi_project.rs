@@ -8,8 +8,8 @@ use std::process::{Command, Output};
 
 use bi_store::json_fields::{DashboardFilter, FilterKind};
 use bi_store::models::Project;
-use bi_store::repos::{dashboards, folders, widgets};
-use common::{TestResult, create_project, stdout};
+use bi_store::repos::{dashboards, widgets};
+use common::{TestResult, create_project, folders_of, stdout};
 use sqlx::SqlitePool;
 use tempfile::TempDir;
 
@@ -44,7 +44,7 @@ async fn setup() -> TestResult<(TempDir, PathBuf, SqlitePool, Project, Project)>
 /// the project stored for it.
 async fn written(pool: &SqlitePool, project_id: i64) -> TestResult<Vec<(String, Option<i64>)>> {
     let mut out = Vec::new();
-    for folder in folders::list(pool, project_id).await? {
+    for folder in folders_of(pool, project_id).await? {
         for summary in dashboards::list(pool, folder.id).await? {
             out.push((format!("{} / {}", folder.name, summary.title), None));
             for widget in widgets::list(pool, summary.id).await? {
@@ -60,8 +60,8 @@ async fn a_dry_run_reports_mixed_dashboards_and_writes_nothing() {
     let (_dir, db, pool, crm, shop) = setup().await.unwrap();
     let text = stdout(import(&db, &[])).unwrap();
 
-    assert!(folders::list(&pool, shop.id).await.unwrap().is_empty());
-    assert!(folders::list(&pool, crm.id).await.unwrap().is_empty());
+    assert!(folders_of(&pool, shop.id).await.unwrap().is_empty());
+    assert!(folders_of(&pool, crm.id).await.unwrap().is_empty());
     for line in [
         "* لوحات جديدة: 2\n",
         "* لوحات مشتركة بين أكثر من مشروع: 2\n",
@@ -86,23 +86,23 @@ async fn apply_writes_a_mixed_dashboard_into_the_project_with_most_cards() {
     let (_dir, db, pool, crm, shop) = setup().await.unwrap();
     stdout(import(&db, &["--apply"])).unwrap();
 
-    assert!(folders::list(&pool, crm.id).await.unwrap().is_empty());
-    // Cards that read shop, the dashboard's project, store no project.
+    assert!(folders_of(&pool, crm.id).await.unwrap().is_empty());
+    // Every card stores the database it reads.
     let expected = [
         ("Sales / Mixed", None),
         ("  New leads", Some(crm.id)),
-        ("  Shop orders", None),
-        ("  Shop revenue", None),
+        ("  Shop orders", Some(shop.id)),
+        ("  Shop revenue", Some(shop.id)),
         ("Sales / Tie", None),
         ("  Open deals", Some(crm.id)),
-        ("  Shop revenue", None),
+        ("  Shop revenue", Some(shop.id)),
     ];
     let got = written(&pool, shop.id).await.unwrap();
     let got: Vec<_> = got.iter().map(|(line, p)| (line.as_str(), *p)).collect();
     assert_eq!(got, expected);
 
     // Filters come from the cards of both projects, in grid order.
-    let folder = &folders::list(&pool, shop.id).await.unwrap()[0];
+    let folder = &folders_of(&pool, shop.id).await.unwrap()[0];
     let mixed = &dashboards::list(&pool, folder.id).await.unwrap()[0];
     let dashboard = dashboards::get(&pool, mixed.id).await.unwrap();
     let filter = |name: &str, label: &str, kind| DashboardFilter {

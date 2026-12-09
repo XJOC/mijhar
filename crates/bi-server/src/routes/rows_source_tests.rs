@@ -3,8 +3,7 @@
 //! may see the SQL.
 
 use axum::http::{Method, StatusCode};
-use bi_store::models::{ProjectPermission, Role};
-use bi_store::repos::permissions;
+use bi_store::models::Role;
 use serde_json::{Value, json};
 
 use crate::state::AppState;
@@ -19,14 +18,17 @@ async fn seed(state: &AppState) -> (String, i64, i64, i64) {
         .await
         .unwrap();
     let project = fixtures::project(&state.pool, "sales", true).await;
-    let folder = fixtures::folder(&state.pool, project.id, "Main", 0).await;
+    let folder = fixtures::folder(&state.pool, "Main", 0).await;
     let dashboard = fixtures::dashboard(&state.pool, folder.id, "Revenue").await;
     (cookie, project.id, folder.id, dashboard.id)
 }
 
+/// The one database each test creates first, which its cards read.
+const DATABASE: i64 = 1;
+
 fn bar(dashboard_id: i64) -> Value {
     json!({
-        "dashboard_id": dashboard_id, "title": "Total", "chart_type": "bar",
+        "dashboard_id": dashboard_id, "title": "Total", "chart_type": "bar", "project_id": DATABASE,
         "sql_query": "SELECT city, SUM(total) AS total FROM orders GROUP BY city",
         "visual_config": { "x": "city", "y": ["total"] },
         "position": 0, "width": 2, "height": 2
@@ -94,7 +96,7 @@ async fn a_rows_source_is_saved_changed_and_cleared_through_post_and_put() {
 #[tokio::test]
 async fn a_blank_rows_source_and_one_on_a_text_card_are_invalid() {
     let (_dir, state) = test_support::state().await.unwrap();
-    let (cookie, _project, _folder, dashboard) = seed(&state).await;
+    let (cookie, project, _folder, dashboard) = seed(&state).await;
     let text = json!({
         "dashboard_id": dashboard, "title": "", "chart_type": "text", "sql_query": "",
         "body": "note", "visual_config": { "x": null, "y": [] }, "position": 0,
@@ -112,7 +114,7 @@ async fn a_blank_rows_source_and_one_on_a_text_card_are_invalid() {
         with(heading, "rows_sql", json!("SELECT 1")),
     ];
     // The same card must be refused by PUT, which has its own body type.
-    let widget = fixtures::widget(&state.pool, dashboard, "Existing", 1).await;
+    let widget = fixtures::widget(&state.pool, dashboard, project, "Existing", 1).await;
     let uri = format!("{URI}/{}", widget.id);
     for card in invalid.drain(..) {
         let sent = create(&state, &cookie, card.clone()).await;
@@ -160,22 +162,11 @@ async fn the_click_setting_is_auto_or_off_on_every_chart_and_refused_on_text() {
 }
 
 /// A viewer who may open folder `folder` of `project`.
-async fn viewer_of(state: &AppState, project: i64, folder: i64) -> String {
+async fn viewer_of(state: &AppState, _project: i64, folder: i64) -> String {
     let (viewer, cookie) = signed_in(&state.pool, "v@x.com", Role::Viewer, 3600)
         .await
         .unwrap();
-    let granted = ProjectPermission {
-        user_id: viewer.id,
-        project_id: project,
-        all_folders: false,
-        can_browse_tables: false,
-    };
-    permissions::grant_project(&state.pool, &granted)
-        .await
-        .unwrap();
-    permissions::grant_folder(&state.pool, viewer.id, folder)
-        .await
-        .unwrap();
+    fixtures::grant_folder(&state.pool, viewer.id, folder).await;
     cookie
 }
 

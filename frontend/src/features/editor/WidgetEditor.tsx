@@ -17,10 +17,10 @@ interface WidgetEditorProps {
   dashboard: DashboardView;
   /** null for a new widget. */
   widget: Widget | null;
-  /** The dashboard's project, where a new card starts. */
-  projectId: number;
-  /** Every project, from the admin's list; the card may run on any of them. */
-  projects: readonly Project[];
+  /** The database a new card starts on. */
+  databaseId: number;
+  /** Every database, from the admin's list; the card may run on any of them. */
+  databases: readonly Project[];
   /** How a new card starts: in the question builder, from which table, and whether it still needs a dashboard. */
   entry: CardEntry;
   /** For a card opened from the table explorer: where it came from, where cancel goes, and the dashboard select. */
@@ -87,8 +87,8 @@ function CardQuery({ draft, filterNames, schema, runPrimary }: CardQueryProps) {
   );
 }
 
-export function WidgetEditor({ dashboard, widget, projectId, projects, entry, chrome }: WidgetEditorProps) {
-  const draft = useCardDraft(dashboard, widget, projectId, entry);
+export function WidgetEditor({ dashboard, widget, databaseId, databases, entry, chrome }: WidgetEditorProps) {
+  const draft = useCardDraft(dashboard, widget, databaseId, entry);
   const { form, setForm, preview, builder } = draft;
   // The choice lit in the question and the lines it wrote light together, so both sides read one state.
   const [lit, setLit] = useState<string | null>(null);
@@ -117,8 +117,8 @@ export function WidgetEditor({ dashboard, widget, projectId, projects, entry, ch
       form={form}
       onForm={setForm}
       isNew={widget === null}
-      projects={projects}
-      onProject={draft.setProject}
+      databases={databases}
+      onDatabase={draft.setDatabase}
       result={preview.lastGood?.result ?? null}
       filters={dashboard.filters}
       values={draft.values}

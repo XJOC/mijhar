@@ -1,6 +1,7 @@
-import type { DashboardView, WorkspaceProject } from '../../../api/types';
+import type { DashboardView, WorkspaceDatabase } from '../../../api/types';
 import { plural, t } from '../../../i18n';
 import { joinList } from '../../../i18n/list';
+import { databasesRead } from '../cardDatabase';
 import { countScope, exportScope } from '../../export/scope';
 import { cardsSummary } from '../../export/summary';
 import { isQueryCard } from '../cardKind';
@@ -17,17 +18,17 @@ export interface Exposure {
   /** Tabs that hold a card; zero on a dashboard without tabs. */
   tabs: number;
   hasTabs: boolean;
-  /** The projects the query cards read, each once, in the order the board reaches them. */
+  /** The databases the query cards read, each once, in the order the board reaches them. */
   sources: string[];
-  /** Projects a query card reads whose name is not known, so the sentence still counts them. */
+  /** Databases a query card reads whose name is not known, so the sentence still counts them. */
   unnamed: number;
 }
 
-export function exposure(dashboard: Pick<DashboardView, 'tabs' | 'widgets'>, projects: readonly Pick<WorkspaceProject, 'id' | 'name'>[]): Exposure {
+export function exposure(dashboard: Pick<DashboardView, 'tabs' | 'widgets'>, databases: readonly Pick<WorkspaceDatabase, 'id' | 'name'>[]): Exposure {
   const cards = orderWidgets(dashboard.widgets).filter(isQueryCard);
   const count = countScope(exportScope(dashboard, null));
-  const ids = [...new Set(cards.map((card) => card.project_id))];
-  const named = ids.flatMap((id) => projects.find((project) => project.id === id)?.name ?? []);
+  const ids = databasesRead(cards);
+  const named = ids.flatMap((id) => databases.find((database) => database.id === id)?.name ?? []);
   return {
     queries: count.queries,
     tables: cards.filter((card) => card.chart_type === 'table').length,

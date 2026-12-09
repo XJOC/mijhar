@@ -120,8 +120,8 @@ async fn backup_copies_a_live_database() {
     let (dir, pool) = common::fresh_db().await.unwrap();
     common::viewer(&pool, "a@x.com").await.unwrap();
     common::viewer(&pool, "b@x.com").await.unwrap();
-    let project = common::project(&pool, "sales").await.unwrap();
-    common::folder(&pool, project.id, "Reports").await.unwrap();
+    common::project(&pool, "sales").await.unwrap();
+    common::folder(&pool, "Reports").await.unwrap();
 
     // The pool stays open, so the rows are still in the WAL file, not yet
     // checkpointed into the main file.

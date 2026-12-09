@@ -109,13 +109,33 @@ export function sentenceText(parts: readonly Part[]): string {
   return parts.map((part) => part.text).join('');
 }
 
+function heldValues(values: FilterValues, name: string): string[] {
+  return (values[name] ?? []).filter((value) => value.trim() !== '');
+}
+
 /** Each dashboard filter that holds a value, as its label and the value in words: a date is "قبل 7 أيام" or "أمس", not `@day:7`. */
 export function filterWords(defs: readonly DashboardFilter[], values: FilterValues): { label: string; value: string }[] {
   return defs.flatMap((filter) => {
-    const held = (values[filter.name] ?? []).filter((value) => value.trim() !== '');
+    const held = heldValues(values, filter.name);
     if (held.length === 0) {
       return [];
     }
     return [{ label: filter.label, value: filter.kind === 'date' ? describeChoice(parseDateValue(held)) : held.join(t('alert.s.comma')) }];
+  });
+}
+
+/**
+ * `filterWords` for a saved alert, which carries each set filter's label and not its kind. A relative value
+ * says by itself that it is a date, since the server takes one in a date filter only; a fixed date reads as typed.
+ */
+export function savedFilterWords(labels: Readonly<Record<string, string>>, values: FilterValues): { label: string; value: string }[] {
+  return Object.entries(labels).flatMap(([name, label]) => {
+    const held = heldValues(values, name);
+    if (held.length === 0) {
+      return [];
+    }
+    const choice = parseDateValue(held);
+    const relative = choice.kind === 'days' || choice.kind === 'months' || choice.kind === 'monthEnds';
+    return [{ label, value: relative ? describeChoice(choice) : held.join(t('alert.s.comma')) }];
   });
 }

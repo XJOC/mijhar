@@ -56,7 +56,7 @@ interface ShareBodyProps {
  */
 export function ShareBody({ id, dashboard, applied, create, onClose }: ShareBodyProps) {
   const links = usePublicLinks(dashboard.id);
-  const projects = useWorkspaceTree().data?.projects ?? [];
+  const databases = useWorkspaceTree().data?.databases ?? [];
   const [another, setAnother] = useState(false);
   const labelOf = (name: string) => dashboard.filters.find((filter) => filter.name === name)?.label || name;
   const existing = links.data ?? [];
@@ -80,7 +80,7 @@ export function ShareBody({ id, dashboard, applied, create, onClose }: ShareBody
     key = 'create';
     content = (
       <ShareCreate
-        found={exposure(dashboard, projects)}
+        found={exposure(dashboard, databases)}
         pending={create.isPending}
         error={create.error}
         onCreate={() => create.mutate(filledFilters(applied))}

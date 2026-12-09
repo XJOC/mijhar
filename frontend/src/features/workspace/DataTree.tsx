@@ -1,7 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { Link } from 'react-router';
 
-import type { WorkspaceProject } from '../../api/types';
+import type { WorkspaceDatabase } from '../../api/types';
 import { Skeleton } from '../../components/Skeleton';
 import { t } from '../../i18n';
 import type { RoutePlace } from './currentProject';
@@ -12,14 +12,16 @@ import { groupHeadClass, leafItemClass } from './navStyles';
 const OpenTables = lazy(() => import('./OpenTables').then((module) => ({ default: module.OpenTables })));
 
 /** A database is a link to its page; its tables hang under it only while one of them is open. */
-function DatabaseRow({ project, place }: { project: WorkspaceProject; place: RoutePlace }) {
-  const here = place.projectId === project.id;
+function DatabaseRow({ database, place }: { database: WorkspaceDatabase; place: RoutePlace }) {
+  const here = place.projectId === database.id;
   const openTable = here ? place.table : null;
   return (
     <li>
-      <Link to={`/data/${String(project.id)}`} aria-current={here && openTable === null ? 'page' : undefined} className={leafItemClass}>
-        <Monogram name={project.name} />
-        <span className="min-w-0 flex-1 truncate">{project.name}</span>
+      <Link to={`/data/${String(database.id)}`} aria-current={here && openTable === null ? 'page' : undefined} className={leafItemClass}>
+        <Monogram name={database.name} />
+        <span className="min-w-0 flex-1 truncate">{database.name}</span>
+        {/* Only an admin's tree holds a database that is off. */}
+        {!database.is_active && <span className="shrink-0 text-label-small text-down">{t('data.inactive')}</span>}
       </Link>
       {openTable !== null && (
         <Suspense
@@ -29,7 +31,7 @@ function DatabaseRow({ project, place }: { project: WorkspaceProject; place: Rou
             </div>
           }
         >
-          <OpenTables projectId={project.id} openTable={openTable} />
+          <OpenTables projectId={database.id} openTable={openTable} />
         </Suspense>
       )}
     </li>
@@ -37,15 +39,15 @@ function DatabaseRow({ project, place }: { project: WorkspaceProject; place: Rou
 }
 
 /** "البيانات": the databases the person may browse. */
-export function DataTree({ projects, place }: { projects: readonly WorkspaceProject[]; place: RoutePlace }) {
+export function DataTree({ databases, place }: { databases: readonly WorkspaceDatabase[]; place: RoutePlace }) {
   return (
     <section aria-label={t('nav.data')}>
       <div className={groupHeadClass}>
         <h2>{t('nav.data')}</h2>
       </div>
       <ul>
-        {projects.map((project) => (
-          <DatabaseRow key={project.id} project={project} place={place} />
+        {databases.map((database) => (
+          <DatabaseRow key={database.id} database={database} place={place} />
         ))}
       </ul>
     </section>

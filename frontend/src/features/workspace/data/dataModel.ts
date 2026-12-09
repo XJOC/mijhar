@@ -1,17 +1,11 @@
 import type { RecentView } from '../../../api/navigation';
-import type { Project, SchemaTable, SourceKind, WorkspaceProject } from '../../../api/types';
+import type { SchemaTable, SourceKind, WorkspaceDatabase } from '../../../api/types';
 
 const ENGINES: Record<SourceKind, string> = { mysql: 'MySQL', postgres: 'PostgreSQL', sqlite: 'SQLite' };
 
-/** The engine's name from a project's `kind`; the server does not say the version. */
+/** The engine's name from a database's `kind`; the server does not say the version. */
 export function engineLabel(kind: SourceKind): string {
   return ENGINES[kind];
-}
-
-/** The engine of one project, from the admin list; null when the list is not there (a viewer has none). */
-export function engineOf(projects: readonly Project[] | undefined, id: number): string | null {
-  const kind = projects?.find((project) => project.id === id)?.kind;
-  return kind === undefined ? null : engineLabel(kind);
 }
 
 /**
@@ -35,8 +29,8 @@ export function mostRows(tables: readonly SchemaTable[]): number {
  * The database `/data` opens: the only one, else the last one a table was
  * opened from (the recent list is newest first), else the first by name.
  */
-export function entryDatabase(databases: readonly WorkspaceProject[], recent: readonly RecentView[] | undefined): number | null {
-  const lastTable = recent?.find((view) => view.kind === 'table' && databases.some((project) => project.id === view.project_id));
+export function entryDatabase(databases: readonly WorkspaceDatabase[], recent: readonly RecentView[] | undefined): number | null {
+  const lastTable = recent?.find((view) => view.kind === 'table' && databases.some((database) => database.id === view.project_id));
   if (databases.length === 1 || lastTable === undefined) {
     return [...databases].sort((a, b) => a.name.localeCompare(b.name))[0]?.id ?? null;
   }

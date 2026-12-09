@@ -10,6 +10,7 @@ mod export;
 mod field_filter;
 mod filter_values;
 mod labels;
+mod mailings;
 mod mbql;
 mod plan;
 mod projects;
@@ -134,18 +135,32 @@ async fn import(cli: &Cli, export: &Export) -> Result<Plan, ImportError> {
     targets.extend(resolved.targets());
     let (mut plan, _) = planned(&pool, export, &targets).await?;
     resolved.mark_used(&plan);
+    plan.mailed = mailed(&pool, export, &plan).await?;
     if cli.apply {
         store::create_projects(&pool, &mut resolved)
             .await
             .map_err(StoreStepError::from)?;
         targets.extend(resolved.targets());
-        let (written, existing) = planned(&pool, export, &targets).await?;
+        let (mut written, existing) = planned(&pool, export, &targets).await?;
+        written.mailed = mailed(&pool, export, &written).await?;
         store::apply(&pool, &written, &existing).await?;
+        mailings::apply(&pool, &written.mailed).await?;
         plan = written;
     }
     pool.close().await;
     plan.projects = resolved;
     Ok(plan)
+}
+
+/// The alerts and reports of `plan`, from what mijhar holds before it is
+/// written.
+async fn mailed(
+    pool: &SqlitePool,
+    export: &Export,
+    plan: &Plan,
+) -> Result<mailings::Mailed, ImportError> {
+    let state = mailings::state(pool, &plan.boards).await?;
+    Ok(mailings::plan(export, plan, &state))
 }
 
 async fn planned(

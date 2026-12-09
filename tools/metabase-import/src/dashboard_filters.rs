@@ -21,6 +21,8 @@ pub(crate) struct Filters {
     /// Metabase filters linked to no SQL variable of a moved card.
     pub(crate) dropped: Vec<String>,
     pub(crate) values: ValueNotes,
+    /// `(filter name, Metabase filter id)` for each filter one fills.
+    pub(crate) links: Vec<(String, String)>,
 }
 
 /// One filter per SQL variable name, labelled with the Metabase filter that
@@ -130,6 +132,12 @@ fn finish(
             filter_values::apply(filter, parameter, source, &mut out.values);
         }
     }
+    out.links = out
+        .filters
+        .iter()
+        .zip(linked)
+        .filter_map(|(filter, parameter)| Some((filter.name.clone(), (*parameter)?.id.clone())))
+        .collect();
     out.dropped = dashboard
         .parameters
         .iter()

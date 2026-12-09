@@ -9,7 +9,6 @@ const ProjectsPage = lazy(() => import('../admin/projects/ProjectsPage').then((m
 const ProjectPage = lazy(() => import('../admin/projects/ProjectPage').then((module) => ({ default: module.ProjectPage })));
 const PermissionsPage = lazy(() => import('../admin/permissions/PermissionsPage').then((module) => ({ default: module.PermissionsPage })));
 const HomePage = lazy(() => import('../browse/HomePage').then((module) => ({ default: module.HomePage })));
-const ProjectBrowsePage = lazy(() => import('../browse/ProjectMapPage').then((module) => ({ default: module.ProjectMapPage })));
 const FolderBrowsePage = lazy(() => import('../browse/FolderMapPage').then((module) => ({ default: module.FolderMapPage })));
 const GeneralSettingsPage = lazy(() => import('../settings/GeneralPage').then((module) => ({ default: module.GeneralPage })));
 const DataEntry = lazy(() => import('./data/DataEntry').then((module) => ({ default: module.DataEntry })));
@@ -26,7 +25,6 @@ export const LazyProjectPage = () => <Loading><ProjectPage /></Loading>;
 export const LazyPermissionsPage = () => <Loading><PermissionsPage /></Loading>;
 export const LazyHomePage = () => <Loading><HomePage /></Loading>;
 export const LazyGeneralSettingsPage = () => <Loading><GeneralSettingsPage /></Loading>;
-export const LazyProjectBrowsePage = () => <Loading><ProjectBrowsePage /></Loading>;
 export const LazyFolderBrowsePage = () => <Loading><FolderBrowsePage /></Loading>;
 export const LazyDataEntry = () => <Loading><DataEntry /></Loading>;
 export const LazyDatabasePage = () => <Loading><DatabasePage /></Loading>;

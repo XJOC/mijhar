@@ -3,8 +3,7 @@
 //! where the contract says so.
 
 use axum::http::{Method, StatusCode};
-use bi_store::models::{ProjectPermission, Role};
-use bi_store::repos::permissions;
+use bi_store::models::Role;
 use serde_json::{Value, json};
 
 use crate::state::AppState;
@@ -21,9 +20,12 @@ fn definition() -> Value {
     })
 }
 
+/// The one database each test creates first, which its cards read.
+const DATABASE: i64 = 1;
+
 fn card(dashboard_id: i64) -> Value {
     json!({
-        "dashboard_id": dashboard_id, "title": "Orders", "chart_type": "kpi",
+        "dashboard_id": dashboard_id, "title": "Orders", "chart_type": "kpi", "project_id": DATABASE,
         "sql_query": "SELECT COUNT(*) AS n FROM `orders` WHERE `orders`.`status` = 'done'",
         "visual_config": { "x": null, "y": [] }, "position": 0, "width": 2, "height": 1,
         "builder": definition()
@@ -49,18 +51,10 @@ async fn seed(state: &AppState) -> World {
     let (viewer_user, viewer) = signed_in(&state.pool, "v@x.com", Role::Viewer, 3600)
         .await
         .unwrap();
-    let project = fixtures::project(&state.pool, "sales", true).await;
-    let folder = fixtures::folder(&state.pool, project.id, "Main", 0).await;
+    fixtures::project(&state.pool, "sales", true).await;
+    let folder = fixtures::folder(&state.pool, "Main", 0).await;
     let dashboard = fixtures::dashboard(&state.pool, folder.id, "Revenue").await;
-    let grant = ProjectPermission {
-        user_id: viewer_user.id,
-        project_id: project.id,
-        all_folders: true,
-        can_browse_tables: false,
-    };
-    permissions::grant_project(&state.pool, &grant)
-        .await
-        .unwrap();
+    fixtures::grant_folder(&state.pool, viewer_user.id, folder.id).await;
     World {
         admin,
         viewer,

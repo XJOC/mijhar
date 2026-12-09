@@ -1,6 +1,5 @@
 use axum::http::{Method, StatusCode};
-use bi_store::models::{ChartType, ProjectPermission, Role};
-use bi_store::repos::permissions;
+use bi_store::models::{ChartType, Role};
 use serde_json::{Value, json};
 
 use crate::state::AppState;
@@ -22,18 +21,10 @@ async fn seed() -> (FakeSmtp, tempfile::TempDir, AppState, String, i64, i64) {
         .await
         .unwrap();
     let project = fixtures::project(&state.pool, "alpha", true).await;
-    let folder = fixtures::folder(&state.pool, project.id, "A", 0).await;
+    let folder = fixtures::folder(&state.pool, "A", 0).await;
     let dashboard = fixtures::dashboard(&state.pool, folder.id, "D").await;
-    let widget = cards::widget_of(&state.pool, dashboard.id, ChartType::Kpi).await;
-    let grant = ProjectPermission {
-        user_id: viewer.id,
-        project_id: project.id,
-        all_folders: true,
-        can_browse_tables: false,
-    };
-    permissions::grant_project(&state.pool, &grant)
-        .await
-        .unwrap();
+    let widget = cards::widget_of(&state.pool, dashboard.id, project.id, ChartType::Kpi).await;
+    fixtures::grant_folder(&state.pool, viewer.id, folder.id).await;
     (smtp, dir, state, cookie, viewer.id, widget.id)
 }
 
@@ -70,6 +61,7 @@ fn invalid() -> Value {
     json!({ "code": "invalid_input" })
 }
 
+mod fields;
 mod rules;
 
 #[tokio::test]
@@ -188,9 +180,9 @@ async fn without_mail_what_sends_answers_409_and_the_rest_still_works() {
         .await
         .unwrap();
     let project = fixtures::project(&state.pool, "alpha", true).await;
-    let folder = fixtures::folder(&state.pool, project.id, "A", 0).await;
+    let folder = fixtures::folder(&state.pool, "A", 0).await;
     let dashboard = fixtures::dashboard(&state.pool, folder.id, "D").await;
-    let widget = cards::widget_of(&state.pool, dashboard.id, ChartType::Kpi).await;
+    let widget = cards::widget_of(&state.pool, dashboard.id, project.id, ChartType::Kpi).await;
     let draft = body(widget.id, &[1]);
     let off = json!({ "code": "mail_not_configured" });
     for (method, uri) in [

@@ -21,15 +21,8 @@ const dashboard: DashboardView = {
 };
 
 const tree: WorkspaceTree = {
-  projects: [
-    {
-      id: 1,
-      name: 'Shop',
-      slug: 'shop',
-      can_browse_tables: true,
-      folders: [{ id: 1, name: 'Main', dashboards: [{ id: 3, title: 'Sales', card_count: 2, updated_at: '2026-12-09 10:00:00', favorite: false, outline: [] }] }],
-    },
-  ],
+  projects: [{ id: 2, name: 'Shop', path_only: false, dashboards: [], folders: [{ id: 1, name: 'Main', path_only: false, folders: [], dashboards: [{ id: 3, title: 'Sales', card_count: 2, updated_at: '2026-12-09 10:00:00', favorite: false, outline: [] }] }] }],
+  databases: [{ id: 1, name: 'Shop', kind: 'mysql', is_active: true }],
 };
 
 function project(id: number, name: string, isActive: boolean): Project {
@@ -97,9 +90,9 @@ test('a widget link without its dashboard links back home', () => {
   expectHomeLink(render('/cards/9/edit'));
 });
 
-/** The project list's options as [label, selected], in the order drawn. */
-function projectOptions(html: string): [string, boolean][] {
-  const select = new RegExp(`<label[^>]*>${t('editor.project')}</label><select[^>]*>(.*?)</select>`).exec(html);
+/** The database list's options as [label, selected], in the order drawn. */
+function databaseOptions(html: string): [string, boolean][] {
+  const select = new RegExp(`<label[^>]*>${t('editor.database')}</label><select[^>]*>(.*?)</select>`).exec(html);
   expect(select).not.toBeNull();
   return [...(select?.[1] ?? '').matchAll(/<option value="\d+"( selected="")?>([^<]*)<\/option>/g)].map((match) => [
     match[2] ?? '',
@@ -107,20 +100,26 @@ function projectOptions(html: string): [string, boolean][] {
   ]);
 }
 
-test('a saved card opens on its own project, and an inactive project is marked in the list', () => {
+test('a saved card opens on its own database, and one that is off is marked in the list', () => {
   const html = render('/cards/9/edit?dashboard=3', { ...dashboard, widgets: [fromAnalytics] });
-  expect(projectOptions(html)).toEqual([
+  expect(databaseOptions(html)).toEqual([
     ['Analytics', true],
     [`Archive (${t('projects.inactive')})`, false],
     ['Shop', false],
   ]);
 });
 
-test("a new card starts on the dashboard's project", () => {
-  // On a MySQL project the builder shows its question first, and the project select sits with the display groups.
+test('with no database used before, a new card starts on the first by name', () => {
+  // On a MySQL database the builder shows its question first, and the database select sits with the display groups.
   const postgres = projects.map((item) => ({ ...item, kind: 'postgres' as const }));
   const html = render('/dashboards/3/cards/new', dashboard, postgres);
-  expect(projectOptions(html).filter(([, selected]) => selected)).toEqual([['Shop', true]]);
+  expect(databaseOptions(html).filter(([, selected]) => selected)).toEqual([['Analytics', true]]);
+});
+
+test('with no database added, a new card says to add one first', () => {
+  const html = render('/dashboards/3/cards/new', dashboard, []);
+  expect(html).toContain(t('editor.no_database'));
+  expect(html).toContain('href="/settings/databases"');
 });
 
 const CITIES = { id: 12, name: 'Cities', position: 1 };

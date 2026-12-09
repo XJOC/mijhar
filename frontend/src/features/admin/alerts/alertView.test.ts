@@ -4,7 +4,7 @@ import type { Alert } from '../../../api/types';
 import { checkResult, distanceWords, sentenceOf } from './alertView';
 
 const ALERT: Alert = {
-  id: 1, widget_id: 41, name: 'الطلبات الملغاة اليوم فوق 50', value: {}, op: 'gt', limit: '50', filters: {}, frequency: 'hourly', hour: null, repeat: 'once',
+  id: 1, widget_id: 41, name: 'تنبيه الإلغاء', card_title: 'الطلبات الملغاة', dashboard_id: 100, filter_labels: {}, value: {}, op: 'gt', limit: '50', filters: {}, frequency: 'hourly', hour: null, repeat: 'once',
   recipients: [{ user_id: 1, name: 'a', email: 'a@x', left: false }, { user_id: 2, name: 'b', email: 'b@x', left: true }],
   paused: false, state: 'met', state_since: null, last_value: '57', last_checked_at: null, last_error_code: null, next_check_at: null,
 };
@@ -28,9 +28,14 @@ test('there is no distance for rows, for a missing number, or for text', () => {
 });
 
 test('the sentence counts the people who have not stopped it, and starts "موقوف" when paused', () => {
-  const text = (alert: Alert) => sentenceOf(alert, undefined).map((part) => part.text).join('');
-  expect(text(ALERT)).toBe('يصل بريد إلى شخص واحد حين يزيد «الطلبات الملغاة اليوم فوق 50» على 50. يُفحص كل ساعة، ولا يتكرر حتى يعود الرقم إلى 50 أو أقل.');
+  const text = (alert: Alert) => sentenceOf(alert).map((part) => part.text).join('');
+  expect(text(ALERT)).toBe('يصل بريد إلى شخص واحد حين يزيد «الطلبات الملغاة» على 50. يُفحص كل ساعة، ولا يتكرر حتى يعود الرقم إلى 50 أو أقل.');
   expect(text({ ...ALERT, paused: true }).startsWith('موقوف. كان يصل بريد إلى')).toBe(true);
+});
+
+test('the sentence names the set filters with the labels the alert carries', () => {
+  const parts = sentenceOf({ ...ALERT, filters: { day: ['@day:0'] }, filter_labels: { day: 'اليوم' } });
+  expect(parts.map((part) => part.text).join('')).toContain('على 50، بالفلاتر اليوم اليوم.');
 });
 
 test('a manual check says what it found', () => {

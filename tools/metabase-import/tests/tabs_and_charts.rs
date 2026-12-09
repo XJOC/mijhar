@@ -8,8 +8,8 @@ use std::process::Command;
 
 use bi_store::json_fields::{Better, KpiMode};
 use bi_store::models::{ChartType, Dashboard};
-use bi_store::repos::{dashboards, folders, tabs, widgets};
-use common::{create_project, stdout};
+use bi_store::repos::{dashboards, tabs, widgets};
+use common::{create_project, folders_of, stdout};
 
 fn import(db: &Path, extra: &[&str]) -> std::io::Result<std::process::Output> {
     Command::new(env!("CARGO_BIN_EXE_metabase-import"))
@@ -31,7 +31,7 @@ async fn the_dashboard_moves_with_tabs_text_charts_and_filter_values() {
 
     let report = stdout(import(&db, &["--apply"])).unwrap();
 
-    let folder = folders::list(&pool, project.id).await.unwrap().remove(0);
+    let folder = folders_of(&pool, project.id).await.unwrap().remove(0);
     let board = dashboards::list(&pool, folder.id).await.unwrap().remove(0);
     let saved = tabs::list(&pool, board.id).await.unwrap();
     let names: Vec<_> = saved.iter().map(|t| t.name.as_str()).collect();

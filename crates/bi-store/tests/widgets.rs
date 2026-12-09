@@ -30,19 +30,16 @@ fn input(title: &str, position: i64) -> WidgetInput {
     }
 }
 
-/// A dashboard inside a folder of project "sales", with the ids along the way.
+/// A dashboard inside a project "F", with the ids along the way.
 struct Place {
-    project_id: i64,
     folder_id: i64,
     dashboard_id: i64,
 }
 
 async fn place(pool: &SqlitePool) -> common::TestResult<Place> {
-    let project = common::project(pool, "sales").await?;
-    let folder = common::folder(pool, project.id, "F").await?;
+    let folder = common::folder(pool, "F").await?;
     let dashboard_id = common::dashboard(pool, folder.id).await?;
     Ok(Place {
-        project_id: project.id,
         folder_id: folder.id,
         dashboard_id,
     })
@@ -62,7 +59,6 @@ async fn visual_config_round_trip_and_project_ids() {
     let found = widgets::get(&pool, created.id).await.unwrap();
     assert_eq!(found.widget, created);
     assert_eq!(found.folder_id, place.folder_id);
-    assert_eq!(found.project_id, place.project_id);
 
     let mut changed = input("W2", 1);
     changed.chart_type = ChartType::Kpi;
@@ -219,7 +215,7 @@ async fn text_and_heading_cards_keep_their_body() {
         assert_eq!(created.body, card.body);
         let found = widgets::get(&pool, created.id).await.unwrap();
         assert_eq!(found.widget, created);
-        assert_eq!(found.project_id, place.project_id);
+        assert_eq!(found.widget.project_id, None);
     }
 
     // An update turns a text card into a chart and back; the body follows.

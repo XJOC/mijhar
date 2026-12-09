@@ -31,12 +31,19 @@ pub async fn state_with_mail(mail: MailConfig) -> TestResult<(TempDir, AppState)
     Ok((dir, AppState::new(pool, config)))
 }
 
-/// A card of `chart_type` that runs `SELECT 1`.
-pub async fn widget_of(pool: &SqlitePool, dashboard_id: i64, chart_type: ChartType) -> Widget {
-    let widget = fixtures::widget(pool, dashboard_id, "Card", 0).await;
+/// A card of `chart_type` that runs `SELECT 1` on database `project_id`; a
+/// text card names none.
+pub async fn widget_of(
+    pool: &SqlitePool,
+    dashboard_id: i64,
+    project_id: i64,
+    chart_type: ChartType,
+) -> Widget {
+    let widget = fixtures::widget(pool, dashboard_id, project_id, "Card", 0).await;
     let id = widget.id;
     let input = WidgetInput {
         chart_type,
+        project_id: (!chart_type.is_text()).then_some(project_id),
         body: chart_type.is_text().then(|| "text".to_owned()),
         sql_query: if chart_type.is_text() {
             String::new()

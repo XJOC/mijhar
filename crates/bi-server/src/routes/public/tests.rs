@@ -39,10 +39,10 @@ fn only_64_lowercase_hex_characters_have_the_shape() {
 /// (project id, dashboard id, widget id).
 async fn board(state: &AppState) -> (i64, i64, i64) {
     let project = fixtures::project(&state.pool, "alpha", true).await;
-    let folder = fixtures::folder(&state.pool, project.id, "A", 0).await;
+    let folder = fixtures::folder(&state.pool, "A", 0).await;
     let filters = vec![fixtures::text_filter("city")];
     let dashboard = fixtures::dashboard_with_filters(&state.pool, folder.id, filters).await;
-    let widget = fixtures::sql_widget(&state.pool, dashboard.id, "SELECT 1 AS n").await;
+    let widget = fixtures::sql_widget(&state.pool, dashboard.id, project.id, "SELECT 1 AS n").await;
     (project.id, dashboard.id, widget.id)
 }
 
@@ -166,7 +166,7 @@ async fn a_cached_result_stops_with_the_link() {
 #[tokio::test]
 async fn a_filter_deleted_from_the_dashboard_is_ignored_and_a_new_card_shows() {
     let (_dir, state) = test_support::state().await.unwrap();
-    let (_project, dashboard, widget) = board(&state).await;
+    let (project, dashboard, widget) = board(&state).await;
     let (id, token) = make_link(&state, dashboard, json!({ "city": ["Riyadh"] })).await;
 
     let current = dashboards::get(&state.pool, dashboard).await.unwrap();
@@ -178,7 +178,7 @@ async fn a_filter_deleted_from_the_dashboard_is_ignored_and_a_new_card_shows() {
     dashboards::update(&state.pool, dashboard, current.folder_id, &input)
         .await
         .unwrap();
-    let added = fixtures::widget(&state.pool, dashboard, "Later", 1).await;
+    let added = fixtures::widget(&state.pool, dashboard, project, "Later", 1).await;
 
     let sent = open(&state, &token).await;
     assert_eq!(sent.status, StatusCode::OK);
@@ -203,9 +203,9 @@ async fn a_filter_deleted_from_the_dashboard_is_ignored_and_a_new_card_shows() {
 async fn a_card_of_an_inactive_project_is_unavailable_not_inactive() {
     let (_dir, state) = test_support::state().await.unwrap();
     let project = fixtures::project(&state.pool, "alpha", false).await;
-    let folder = fixtures::folder(&state.pool, project.id, "A", 0).await;
+    let folder = fixtures::folder(&state.pool, "A", 0).await;
     let dashboard = fixtures::dashboard(&state.pool, folder.id, "D").await;
-    let widget = fixtures::sql_widget(&state.pool, dashboard.id, "SELECT 1").await;
+    let widget = fixtures::sql_widget(&state.pool, dashboard.id, project.id, "SELECT 1").await;
     let (_id, token) = make_link(&state, dashboard.id, json!({})).await;
     let sent = run(&state, &token, widget.id).await;
     assert_eq!(sent.status, StatusCode::SERVICE_UNAVAILABLE);

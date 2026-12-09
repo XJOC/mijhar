@@ -3,7 +3,7 @@ use sqlx::{AssertSqlSafe, Sqlite, SqliteExecutor, SqlitePool, Transaction};
 use crate::builder::BuilderDef;
 use crate::error::StoreError;
 use crate::json_fields::{self, VisualConfig};
-use crate::models::{ChartType, Widget, WidgetInProject, WidgetInProjectRow, WidgetRow};
+use crate::models::{ChartType, Widget, WidgetInFolder, WidgetInFolderRow, WidgetRow};
 use crate::repos::tabs::{self, TabError};
 
 /// The editable fields of a widget, for both create and update.
@@ -23,8 +23,9 @@ pub struct WidgetInput {
     pub position: i64,
     pub width: i64,
     pub height: i64,
-    /// The project it reads from; `None` means its dashboard's. Naming the
-    /// dashboard's project is the same as `None`, and is stored that way.
+    /// The database it reads from: every card that runs a query names one,
+    /// and a text or heading card none. `widget_rules::content_fits` checks
+    /// it, like the rest of what the type says the card carries.
     pub project_id: Option<i64>,
     /// The question the card was built from, or `None` for a card written
     /// as SQL. Whether it is allowed on this type of card, and whether it is
@@ -104,13 +105,10 @@ pub(crate) async fn insert<'e>(
     dashboard_id: i64,
     input: &WidgetInput,
 ) -> Result<Widget, StoreError> {
-    // `NULLIF` keeps the dashboard's own project out of the column, so one
-    // state never has two shapes.
     let row: WidgetRow = sqlx::query_as(
         "INSERT INTO widgets (dashboard_id, title, chart_type, sql_query, visual_config_json, \
-         position, width, height, project_id, tab_id, body, rows_sql, builder_json) VALUES (?1, \
-         ?2, ?3, ?4, ?5, ?6, ?7, ?8, NULLIF(?9, (SELECT f.project_id FROM dashboards d \
-         JOIN folders f ON f.id = d.folder_id WHERE d.id = ?1)), ?10, ?11, ?12, ?13) RETURNING *",
+         position, width, height, project_id, tab_id, body, rows_sql, builder_json) \
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *",
     )
     .bind(dashboard_id)
     .bind(&input.title)
@@ -144,12 +142,10 @@ pub async fn update(pool: &SqlitePool, id: i64, input: &WidgetInput) -> Result<W
     let dashboard_id = dashboard_id.ok_or(StoreError::NotFound)?;
     tabs::check_card_tab(&mut tx, dashboard_id, input.tab_id).await?;
     let row: Option<WidgetRow> = sqlx::query_as(
-        "UPDATE widgets SET title = ?1, chart_type = ?2, sql_query = ?3, \
-         visual_config_json = ?4, position = ?5, width = ?6, height = ?7, \
-         project_id = NULLIF(?8, (SELECT f.project_id FROM dashboards d \
-         JOIN folders f ON f.id = d.folder_id WHERE d.id = widgets.dashboard_id)), \
-         tab_id = ?9, body = ?10, rows_sql = ?11, builder_json = ?12, \
-         updated_at = datetime('now') WHERE id = ?13 RETURNING *",
+        "UPDATE widgets SET title = ?, chart_type = ?, sql_query = ?, \
+         visual_config_json = ?, position = ?, width = ?, height = ?, project_id = ?, \
+         tab_id = ?, body = ?, rows_sql = ?, builder_json = ?, \
+         updated_at = datetime('now') WHERE id = ? RETURNING *",
     )
     .bind(&input.title)
     .bind(input.chart_type)
@@ -201,15 +197,14 @@ async fn list_as(
     rows.into_iter().map(Widget::try_from).collect()
 }
 
-/// One widget with what running it needs: its folder for the permission
-/// check and the project whose database runs it. The builder definition is
-/// not read.
-pub async fn get(pool: &SqlitePool, id: i64) -> Result<WidgetInProject, StoreError> {
+/// One widget with the folder of its dashboard, for the permission check. The
+/// builder definition is not read.
+pub async fn get(pool: &SqlitePool, id: i64) -> Result<WidgetInFolder, StoreError> {
     get_as(pool, id, false).await
 }
 
 /// `get` with the builder definition, for admins.
-pub async fn get_with_builder(pool: &SqlitePool, id: i64) -> Result<WidgetInProject, StoreError> {
+pub async fn get_with_builder(pool: &SqlitePool, id: i64) -> Result<WidgetInFolder, StoreError> {
     get_as(pool, id, true).await
 }
 
@@ -217,14 +212,13 @@ async fn get_as(
     pool: &SqlitePool,
     id: i64,
     with_builder: bool,
-) -> Result<WidgetInProject, StoreError> {
+) -> Result<WidgetInFolder, StoreError> {
     let sql = format!(
-        "SELECT {}, f.id AS folder_id, f.project_id AS dashboard_project_id FROM widgets w \
-         JOIN dashboards d ON d.id = w.dashboard_id \
-         JOIN folders f ON f.id = d.folder_id WHERE w.id = ?",
+        "SELECT {}, d.folder_id FROM widgets w \
+         JOIN dashboards d ON d.id = w.dashboard_id WHERE w.id = ?",
         select_list("w.", with_builder)
     );
-    let row: Option<WidgetInProjectRow> = sqlx::query_as(AssertSqlSafe(sql))
+    let row: Option<WidgetInFolderRow> = sqlx::query_as(AssertSqlSafe(sql))
         .bind(id)
         .fetch_optional(pool)
         .await?;

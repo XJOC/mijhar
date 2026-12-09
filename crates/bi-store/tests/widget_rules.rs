@@ -236,7 +236,8 @@ fn card(chart_type: ChartType, body: Option<String>, width: i64, height: i64) ->
         position: 0,
         width,
         height,
-        project_id: None,
+        // A card that runs a query names its database; a text card none.
+        project_id: (!text).then_some(1),
         rows_sql: None,
     }
 }
@@ -289,6 +290,9 @@ fn a_text_card_carries_nothing_but_its_text_and_a_chart_carries_no_text() {
     assert!(!content_fits(&card(ChartType::Text, None, 2, 2)));
 
     assert!(content_fits(&card(ChartType::Bar, None, 2, 2)));
+    let mut nowhere = card(ChartType::Bar, None, 2, 2);
+    nowhere.project_id = None;
+    assert!(!content_fits(&nowhere));
     assert!(!content_fits(&card(
         ChartType::Bar,
         Some("note".to_owned()),

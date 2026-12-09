@@ -83,7 +83,7 @@ async fn inserts_a_row_for_every_status_and_source() {
 async fn deleting_the_widget_keeps_the_row() {
     let (_dir, pool) = common::fresh_db().await.unwrap();
     let project = common::project(&pool, "sales").await.unwrap();
-    let folder = common::folder(&pool, project.id, "F").await.unwrap();
+    let folder = common::folder(&pool, "F").await.unwrap();
     let dashboard = common::dashboard(&pool, folder.id).await.unwrap();
     let widget = widgets::create(
         &pool,

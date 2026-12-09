@@ -2,7 +2,6 @@ import { Navigate } from 'react-router';
 
 import { Skeleton } from '../../../components/Skeleton';
 import { useRecent } from '../../browse/useFavorite';
-import { browsableProjects } from '../browsable';
 import { useWorkspaceTree } from '../useWorkspaceTree';
 import { entryDatabase } from './dataModel';
 
@@ -16,6 +15,6 @@ export function DataEntry() {
   if (tree.isPending || recent.isPending) {
     return <Skeleton lines={6} />;
   }
-  const id = entryDatabase(browsableProjects(tree.data), recent.data);
+  const id = entryDatabase(tree.data?.databases ?? [], recent.data);
   return <Navigate to={id === null ? '/' : `/data/${String(id)}`} replace />;
 }

@@ -9,8 +9,8 @@ use sqlx::SqlitePool;
 async fn seed(pool: &SqlitePool, count: usize) -> common::TestResult<([i64; 2], Vec<i64>)> {
     let one = common::viewer(pool, "one@x.com").await?.id;
     let two = common::viewer(pool, "two@x.com").await?.id;
-    let project = common::project(pool, "alpha").await?;
-    let folder = common::folder(pool, project.id, "F").await?.id;
+    common::project(pool, "alpha").await?;
+    let folder = common::folder(pool, "F").await?.id;
     let mut ids = Vec::new();
     for n in 0..count {
         let input = dashboards::DashboardInput {

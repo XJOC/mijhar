@@ -33,21 +33,26 @@ export interface PasswordLogin {
 
 /** GET /workspace/tree: only what the user may see, already ordered. */
 export interface WorkspaceTree {
-  projects: WorkspaceProject[];
-}
-
-export interface WorkspaceProject {
-  id: number;
-  name: string;
-  slug: string;
-  can_browse_tables: boolean;
-  folders: WorkspaceFolder[];
+  /** The folders without a parent. */
+  projects: WorkspaceFolder[];
+  /** The databases the user may browse; an admin sees them all, those that are off included. */
+  databases: WorkspaceDatabase[];
 }
 
 export interface WorkspaceFolder {
   id: number;
   name: string;
+  /** Named only, as the way to a granted folder: no dashboards, and only the folders on the way. */
+  path_only: boolean;
+  folders: WorkspaceFolder[];
   dashboards: WorkspaceDashboard[];
+}
+
+export interface WorkspaceDatabase {
+  id: number;
+  name: string;
+  kind: SourceKind;
+  is_active: boolean;
 }
 
 export interface WorkspaceDashboard {
@@ -200,64 +205,40 @@ export interface Project extends Omit<ProjectFields, 'connection'> {
   connection: ProjectConnection | null;
 }
 
-/** GET /admin/folders?project_id=, ordered by sort_order. */
+/** GET /admin/folders: every folder, ordered by parent and then by place. */
 export interface Folder {
   id: number;
-  project_id: number;
+  /** Null for a project. */
+  parent_id: number | null;
   name: string;
   sort_order: number;
 }
 
-/** POST /admin/folders */
-export interface NewFolder {
-  project_id: number;
-  name: string;
-  sort_order: number;
-}
+/** POST /admin/folders and PUT /admin/folders/:id. Another `parent_id` moves the folder and what is in it. */
+export type FolderFields = Omit<Folder, 'id'>;
 
-/** PUT /admin/folders/:id. A folder does not move to another project. */
-export interface FolderUpdate {
-  name: string;
-  sort_order: number;
-}
-
-/** One project_permissions row, the same in requests and responses. */
-export interface ProjectGrant {
-  user_id: number;
-  project_id: number;
-  all_folders: boolean;
-  can_browse_tables: boolean;
-}
-
-/** PUT /admin/permissions/projects/:user_id/:project_id */
-export interface ProjectGrantUpdate {
-  all_folders: boolean;
-  can_browse_tables: boolean;
-}
-
-/** One folder_permissions row as the server returns it. */
+/** A grant on a folder, which holds for everything under it. */
 export interface FolderGrant {
   user_id: number;
   folder_id: number;
-  project_id: number;
 }
 
-/** POST /admin/permissions/folders */
-export interface NewFolderGrant {
+/** A grant to browse a database's tables. */
+export interface DatabaseGrant {
   user_id: number;
-  folder_id: number;
+  project_id: number;
 }
 
 /** GET /admin/permissions?user_id= */
 export interface UserPermissions {
-  projects: ProjectGrant[];
   folders: FolderGrant[];
+  databases: DatabaseGrant[];
 }
 
 export type FilterKind = 'text' | 'number' | 'date';
 
 /**
- * Where a filter's values come from when a query gives them: the project it
+ * Where a filter's values come from when a query gives them: the database it
  * runs on and its SQL. The server sends `sql` to admins only.
  */
 export interface ValuesQuery {
@@ -310,8 +291,8 @@ export interface Widget {
   width: number;
   /** 1 to 3 rows of the board's fixed row height. */
   height: number;
-  /** The project the widget reads from: its dashboard's unless it names another. Never null. */
-  project_id: number;
+  /** The database the widget reads from. Null only on a text or heading card, which reads none. */
+  project_id: number | null;
   /** Admins only, on cards that run a query: how many alerts the card has. */
   alerts?: CardAlerts;
 }
@@ -357,7 +338,7 @@ export interface NewDashboard {
   filters: DashboardFilter[];
 }
 
-/** PUT /admin/dashboards/:id. A `folder_id` other than the saved one moves the dashboard, even to another project. */
+/** PUT /admin/dashboards/:id. A `folder_id` other than the saved one moves the dashboard, to any project. */
 export interface DashboardUpdate {
   folder_id: number;
   title: string;
@@ -380,10 +361,7 @@ export interface WidgetUpdate {
   width: number;
   /** 1 to 3 rows. */
   height: number;
-  /**
-   * Optional on the server, where absent or null means the dashboard's
-   * project. Always sent here, so a PUT never moves a widget back to it.
-   */
+  /** The database the card reads: a card that runs a query must name one. */
   project_id: number;
   /**
    * The tab the widget sits in. A dashboard with tabs refuses a widget saved

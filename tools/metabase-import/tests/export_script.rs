@@ -2,43 +2,18 @@
 //! of the script in a temporary folder, so the script writes to that
 //! folder's `target/metabase-export` and never to the repository's own export.
 
+mod script;
+
 use std::error::Error;
 use std::fs;
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
+use std::process::Command;
 
 use serde_json::{Value, json};
 
+use script::{copy_script, export, fake_metabase, run};
+
 type TestResult<T> = Result<T, Box<dyn Error>>;
-
-/// Copies the script and its filter into `dir/scripts`.
-fn copy_script(dir: &Path) -> TestResult<PathBuf> {
-    let from = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../scripts");
-    let to = dir.join("scripts");
-    fs::create_dir(&to)?;
-    for name in ["metabase-export.sh", "metabase-export.jq"] {
-        fs::copy(from.join(name), to.join(name))?;
-    }
-    Ok(to.join("metabase-export.sh"))
-}
-
-/// A folder that stands in for Metabase: curl reads file:// URLs. The
-/// dashboard list stays empty and is read from `api/dashboard-list` by the curl shim, as `api/dashboard` cannot be both that list and
-/// the folder of single dashboards. Returns the `api` folder.
-fn fake_metabase(dir: &Path) -> TestResult<PathBuf> {
-    let api = dir.join("metabase/api");
-    fs::create_dir_all(api.join("field"))?;
-    fs::create_dir(api.join("table"))?;
-    fs::write(api.join("dashboard-list"), "[]")?;
-    fs::write(api.join("database"), r#"{"data": [], "total": 0}"#)?;
-    let collections = json!([
-        {"id": "root", "name": "Our analytics"},
-        {"id": 5, "name": "Sales", "location": "/", "personal_owner_id": 3}
-    ]);
-    fs::write(api.join("collection"), collections.to_string())?;
-    Ok(api)
-}
 
 /// `GET /api/field/<id>` as Metabase sends it, with the column statistics
 /// and table details the filter has to drop.
@@ -79,31 +54,6 @@ fn raw_column(id: i64, table: i64, name: &str, visibility: &str) -> Value {
            "display_name": format!("Shown {name}"), "visibility_type": visibility,
            "fingerprint": {"global": {"distinct-count": 9}}, "has_field_values": "list",
            "semantic_type": "type/Category", "description": "private note"})
-}
-
-/// Runs the script against the folder `fake_metabase` made in `dir`.
-fn export(script: &Path, dir: &Path, secret: &str) -> TestResult<Output> {
-    let url = format!("file://{}", dir.join("metabase").display());
-    let path = curl_shim(dir)?;
-    run(
-        script,
-        &[
-            ("METABASE_URL", &url),
-            ("METABASE_SESSION", secret),
-            ("PATH", &path),
-        ],
-    )
-}
-
-/// Runs the script with `PATH` and the given variables only.
-fn run(script: &Path, vars: &[(&str, &str)]) -> TestResult<Output> {
-    let path = std::env::var_os("PATH").unwrap_or_default();
-    Ok(Command::new("bash")
-        .arg(script)
-        .env_clear()
-        .env("PATH", path)
-        .envs(vars.iter().copied())
-        .output()?)
 }
 
 #[test]
@@ -436,31 +386,6 @@ fn builder_questions_and_chart_settings_are_kept_and_what_they_name_is_saved_onc
     assert_eq!(read_saved(&out, "tables.json").unwrap(), json!(tables));
 }
 
-/// Puts a `curl` in front of the real one that reads the dashboard list
-/// from `api/dashboard-list`: on disk, `api/dashboard` cannot be both that
-/// list and the folder of single dashboards. The same for
-/// `api/table/<id>/query_metadata`, read from `api/table/<id>`. Returns the
-/// `PATH` to run with.
-fn curl_shim(dir: &Path) -> TestResult<String> {
-    let path = std::env::var_os("PATH").unwrap_or_default();
-    let real = std::env::split_paths(&path)
-        .map(|d| d.join("curl"))
-        .find(|c| c.is_file())
-        .ok_or("curl is not on PATH")?;
-    let bin = dir.join("bin");
-    fs::create_dir_all(&bin)?;
-    let shim = format!(
-        "#!/bin/bash\nargs=(\"$@\")\nlast=$(($# - 1))\n\
-         case ${{args[$last]}} in */api/dashboard) args[$last]=${{args[$last]}}-list ;; \
-         */query_metadata) args[$last]=${{args[$last]%/query_metadata}} ;; esac\n\
-         exec '{}' \"${{args[@]}}\"\n",
-        real.display()
-    );
-    fs::write(bin.join("curl"), shim)?;
-    fs::set_permissions(bin.join("curl"), fs::Permissions::from_mode(0o755))?;
-    Ok(format!("{}:{}", bin.display(), path.to_string_lossy()))
-}
-
 /// The `public_uuid` of `parity/dashboard.json`.
 const PUBLIC_UUID: &str = "9f1c6d52-7a4e-4b8e-a3c1-5d2f0b7e6a11";
 
@@ -487,14 +412,7 @@ fn tabs_dashboard_cards_and_filter_sources_are_kept_and_their_fields_saved() {
         fs::write(api.join(format!("field/{id}")), field).unwrap();
     }
 
-    let path = curl_shim(dir.path()).unwrap();
-    let url = format!("file://{}", dir.path().join("metabase").display());
-    let vars = [
-        ("PATH", path.as_str()),
-        ("METABASE_URL", &url),
-        ("METABASE_SESSION", "session-secret-4821"),
-    ];
-    let output = run(&script, &vars).unwrap();
+    let output = export(&script, dir.path(), "session-secret-4821").unwrap();
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(
         output.status.success(),
@@ -585,12 +503,14 @@ fn the_field_a_foreign_key_points_at_is_saved_once() {
         .collect();
     names.sort();
     let expected = [
+        "alerts.json",
         "cards.json",
         "collections.json",
         "dashboards",
         "dashboards.json",
         "databases.json",
         "fields.json",
+        "subscriptions.json",
         "tables.json",
         "viz-keys.json",
     ];

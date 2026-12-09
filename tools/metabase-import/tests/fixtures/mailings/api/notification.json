@@ -1,0 +1,539 @@
+[
+ {
+  "id": 1,
+  "active": true,
+  "payload_type": "notification/system-event",
+  "payload": null,
+  "handlers": [
+   {
+    "channel_type": "channel/email",
+    "active": true,
+    "channel": null,
+    "template": null,
+    "recipients": [
+     {
+      "type": "notification-recipient/raw-value",
+      "user_id": null,
+      "details": {
+       "value": "{{payload.event_info.email}}"
+      },
+      "permissions_group_id": null
+     }
+    ]
+   }
+  ],
+  "subscriptions": []
+ },
+ {
+  "id": 11,
+  "active": true,
+  "payload_type": "notification/card",
+  "creator_id": 1,
+  "creator": {
+   "id": 1,
+   "email": "creator@example.com",
+   "first_name": "Made",
+   "last_name": "Up",
+   "common_name": "Made Up",
+   "is_superuser": true
+  },
+  "payload": {
+   "id": 11,
+   "card_id": 1,
+   "send_condition": "goal_above",
+   "send_once": true,
+   "card": {
+    "id": 1,
+    "name": "Card",
+    "result_metadata": [
+     {
+      "fingerprint": "SECRET-STATS"
+     }
+    ]
+   }
+  },
+  "handlers": [
+   {
+    "channel_type": "channel/email",
+    "active": true,
+    "channel": null,
+    "template": null,
+    "recipients": [
+     {
+      "type": "notification-recipient/user",
+      "id": 102,
+      "user_id": 2,
+      "details": null,
+      "permissions_group_id": null,
+      "user": {
+       "id": 2,
+       "email": "viewer@example.com",
+       "first_name": "Made",
+       "last_name": "Up",
+       "common_name": "Made Up",
+       "is_superuser": false
+      }
+     },
+     {
+      "type": "notification-recipient/raw-value",
+      "user_id": null,
+      "details": {
+       "value": "outsider@example.net"
+      },
+      "permissions_group_id": null
+     }
+    ]
+   },
+   {
+    "channel_type": "channel/slack",
+    "active": true,
+    "channel": null,
+    "recipients": [
+     {
+      "type": "notification-recipient/raw-value",
+      "user_id": null,
+      "details": {
+       "value": "#secret-slack-room"
+      },
+      "permissions_group_id": null
+     }
+    ]
+   }
+  ],
+  "subscriptions": [
+   {
+    "type": "notification-subscription/cron",
+    "cron_schedule": "0 0 9 * * ? *",
+    "ui_display_type": "cron/builder"
+   }
+  ]
+ },
+ {
+  "id": 12,
+  "active": true,
+  "payload_type": "notification/card",
+  "creator_id": 1,
+  "creator": {
+   "id": 1,
+   "email": "creator@example.com",
+   "first_name": "Made",
+   "last_name": "Up",
+   "common_name": "Made Up",
+   "is_superuser": true
+  },
+  "payload": {
+   "id": 12,
+   "card_id": 2,
+   "send_condition": "goal_below",
+   "send_once": false,
+   "card": {
+    "id": 2,
+    "name": "Card",
+    "result_metadata": [
+     {
+      "fingerprint": "SECRET-STATS"
+     }
+    ]
+   }
+  },
+  "handlers": [
+   {
+    "channel_type": "channel/email",
+    "active": true,
+    "channel": null,
+    "template": null,
+    "recipients": [
+     {
+      "type": "notification-recipient/user",
+      "id": 102,
+      "user_id": 2,
+      "details": null,
+      "permissions_group_id": null,
+      "user": {
+       "id": 2,
+       "email": "viewer@example.com",
+       "first_name": "Made",
+       "last_name": "Up",
+       "common_name": "Made Up",
+       "is_superuser": false
+      }
+     }
+    ]
+   }
+  ],
+  "subscriptions": [
+   {
+    "type": "notification-subscription/cron",
+    "cron_schedule": "0 0 8 ? * 2 *",
+    "ui_display_type": "cron/builder"
+   }
+  ]
+ },
+ {
+  "id": 13,
+  "active": true,
+  "payload_type": "notification/card",
+  "creator_id": 1,
+  "creator": {
+   "id": 1,
+   "email": "creator@example.com",
+   "first_name": "Made",
+   "last_name": "Up",
+   "common_name": "Made Up",
+   "is_superuser": true
+  },
+  "payload": {
+   "id": 13,
+   "card_id": 3,
+   "send_condition": "has_result",
+   "send_once": false,
+   "card": {
+    "id": 3,
+    "name": "Card",
+    "result_metadata": [
+     {
+      "fingerprint": "SECRET-STATS"
+     }
+    ]
+   }
+  },
+  "handlers": [
+   {
+    "channel_type": "channel/email",
+    "active": true,
+    "channel": null,
+    "template": null,
+    "recipients": [
+     {
+      "type": "notification-recipient/group",
+      "user_id": null,
+      "details": null,
+      "permissions_group_id": 2,
+      "permissions_group": {
+       "id": 2,
+       "name": "Administrators",
+       "members": [
+        {
+         "id": 1,
+         "email": "admin@example.com",
+         "first_name": "Made",
+         "last_name": "Up",
+         "common_name": "Made Up",
+         "is_superuser": true
+        },
+        {
+         "id": 2,
+         "email": "viewer@example.com",
+         "first_name": "Made",
+         "last_name": "Up",
+         "common_name": "Made Up",
+         "is_superuser": false
+        }
+       ]
+      }
+     }
+    ]
+   }
+  ],
+  "subscriptions": [
+   {
+    "type": "notification-subscription/cron",
+    "cron_schedule": "0 0 * * * ? *",
+    "ui_display_type": "cron/builder"
+   }
+  ]
+ },
+ {
+  "id": 14,
+  "active": true,
+  "payload_type": "notification/card",
+  "creator_id": 1,
+  "creator": {
+   "id": 1,
+   "email": "creator@example.com",
+   "first_name": "Made",
+   "last_name": "Up",
+   "common_name": "Made Up",
+   "is_superuser": true
+  },
+  "payload": {
+   "id": 14,
+   "card_id": 2,
+   "send_condition": "has_result",
+   "send_once": false,
+   "card": {
+    "id": 2,
+    "name": "Card",
+    "result_metadata": [
+     {
+      "fingerprint": "SECRET-STATS"
+     }
+    ]
+   }
+  },
+  "handlers": [
+   {
+    "channel_type": "channel/email",
+    "active": true,
+    "channel": null,
+    "template": null,
+    "recipients": [
+     {
+      "type": "notification-recipient/user",
+      "id": 102,
+      "user_id": 2,
+      "details": null,
+      "permissions_group_id": null,
+      "user": {
+       "id": 2,
+       "email": "viewer@example.com",
+       "first_name": "Made",
+       "last_name": "Up",
+       "common_name": "Made Up",
+       "is_superuser": false
+      }
+     }
+    ]
+   }
+  ],
+  "subscriptions": [
+   {
+    "type": "notification-subscription/cron",
+    "cron_schedule": "0 0 8 * * ? *",
+    "ui_display_type": "cron/builder"
+   }
+  ]
+ },
+ {
+  "id": 15,
+  "active": true,
+  "payload_type": "notification/card",
+  "creator_id": 1,
+  "creator": {
+   "id": 1,
+   "email": "creator@example.com",
+   "first_name": "Made",
+   "last_name": "Up",
+   "common_name": "Made Up",
+   "is_superuser": true
+  },
+  "payload": {
+   "id": 15,
+   "card_id": 1,
+   "send_condition": "has_result",
+   "send_once": false,
+   "card": {
+    "id": 1,
+    "name": "Card",
+    "result_metadata": [
+     {
+      "fingerprint": "SECRET-STATS"
+     }
+    ]
+   }
+  },
+  "handlers": [
+   {
+    "channel_type": "channel/http",
+    "active": true,
+    "channel_id": 1,
+    "channel": {
+     "id": 1,
+     "name": "hook",
+     "type": "channel/http",
+     "details": {
+      "url": "https://hooks.example.com/SECRET-HOOK-PATH",
+      "auth-method": "header",
+      "auth-info": {
+       "X-Key": "SECRET-HEADER"
+      }
+     }
+    },
+    "recipients": []
+   }
+  ],
+  "subscriptions": [
+   {
+    "type": "notification-subscription/cron",
+    "cron_schedule": "0 0 8 * * ? *",
+    "ui_display_type": "cron/builder"
+   }
+  ]
+ },
+ {
+  "id": 16,
+  "active": true,
+  "payload_type": "notification/card",
+  "creator_id": 1,
+  "creator": {
+   "id": 1,
+   "email": "creator@example.com",
+   "first_name": "Made",
+   "last_name": "Up",
+   "common_name": "Made Up",
+   "is_superuser": true
+  },
+  "payload": {
+   "id": 16,
+   "card_id": 5,
+   "send_condition": "has_result",
+   "send_once": false,
+   "card": {
+    "id": 5,
+    "name": "Card",
+    "result_metadata": [
+     {
+      "fingerprint": "SECRET-STATS"
+     }
+    ]
+   }
+  },
+  "handlers": [
+   {
+    "channel_type": "channel/email",
+    "active": true,
+    "channel": null,
+    "template": null,
+    "recipients": [
+     {
+      "type": "notification-recipient/user",
+      "id": 102,
+      "user_id": 2,
+      "details": null,
+      "permissions_group_id": null,
+      "user": {
+       "id": 2,
+       "email": "viewer@example.com",
+       "first_name": "Made",
+       "last_name": "Up",
+       "common_name": "Made Up",
+       "is_superuser": false
+      }
+     }
+    ]
+   }
+  ],
+  "subscriptions": [
+   {
+    "type": "notification-subscription/cron",
+    "cron_schedule": "0 0 8 * * ? *",
+    "ui_display_type": "cron/builder"
+   }
+  ]
+ },
+ {
+  "id": 17,
+  "active": true,
+  "payload_type": "notification/card",
+  "creator_id": 1,
+  "creator": {
+   "id": 1,
+   "email": "creator@example.com",
+   "first_name": "Made",
+   "last_name": "Up",
+   "common_name": "Made Up",
+   "is_superuser": true
+  },
+  "payload": {
+   "id": 17,
+   "card_id": 1,
+   "send_condition": "goal_above",
+   "send_once": false,
+   "card": {
+    "id": 1,
+    "name": "Card",
+    "result_metadata": [
+     {
+      "fingerprint": "SECRET-STATS"
+     }
+    ]
+   }
+  },
+  "handlers": [
+   {
+    "channel_type": "channel/email",
+    "active": true,
+    "channel": null,
+    "template": null,
+    "recipients": [
+     {
+      "type": "notification-recipient/raw-value",
+      "user_id": null,
+      "details": {
+       "value": "outsider@example.net"
+      },
+      "permissions_group_id": null
+     }
+    ]
+   }
+  ],
+  "subscriptions": [
+   {
+    "type": "notification-subscription/cron",
+    "cron_schedule": "0 0 8 * * ? *",
+    "ui_display_type": "cron/builder"
+   }
+  ]
+ },
+ {
+  "id": 18,
+  "active": false,
+  "payload_type": "notification/card",
+  "creator_id": 1,
+  "creator": {
+   "id": 1,
+   "email": "creator@example.com",
+   "first_name": "Made",
+   "last_name": "Up",
+   "common_name": "Made Up",
+   "is_superuser": true
+  },
+  "payload": {
+   "id": 18,
+   "card_id": 1,
+   "send_condition": "goal_above",
+   "send_once": false,
+   "card": {
+    "id": 1,
+    "name": "Card",
+    "result_metadata": [
+     {
+      "fingerprint": "SECRET-STATS"
+     }
+    ]
+   }
+  },
+  "handlers": [
+   {
+    "channel_type": "channel/email",
+    "active": true,
+    "channel": null,
+    "template": null,
+    "recipients": [
+     {
+      "type": "notification-recipient/user",
+      "id": 102,
+      "user_id": 2,
+      "details": null,
+      "permissions_group_id": null,
+      "user": {
+       "id": 2,
+       "email": "viewer@example.com",
+       "first_name": "Made",
+       "last_name": "Up",
+       "common_name": "Made Up",
+       "is_superuser": false
+      }
+     }
+    ]
+   }
+  ],
+  "subscriptions": [
+   {
+    "type": "notification-subscription/cron",
+    "cron_schedule": "0 0 8 * * ? *",
+    "ui_display_type": "cron/builder"
+   }
+  ]
+ }
+]

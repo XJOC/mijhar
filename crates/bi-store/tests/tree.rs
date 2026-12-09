@@ -44,9 +44,8 @@ fn card(chart_type: ChartType, position: i64, width: i64, height: i64) -> Widget
     }
 }
 
-async fn folder(pool: &SqlitePool, slug: &str) -> common::TestResult<i64> {
-    let project = common::project(pool, slug).await?;
-    Ok(common::folder(pool, project.id, "F").await?.id)
+async fn folder(pool: &SqlitePool, name: &str) -> common::TestResult<i64> {
+    Ok(common::folder(pool, name).await?.id)
 }
 
 #[tokio::test]

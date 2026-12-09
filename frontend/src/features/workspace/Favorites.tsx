@@ -1,13 +1,16 @@
 import { Link } from 'react-router';
 
-import type { WorkspaceProject } from '../../api/types';
+import type { WorkspaceFolder } from '../../api/types';
 import { Icon } from '../../components/icons';
 import { t } from '../../i18n';
 import { navItemClass, groupHeadClass } from './navStyles';
+import { allDashboards } from './treeModel';
 
 /** "المفضلة": the starred dashboards, each with a filled star. The open one is marked once, in the projects tree. */
-export function Favorites({ projects }: { projects: readonly WorkspaceProject[] }) {
-  const favorites = projects.flatMap((project) => project.folders.flatMap((folder) => folder.dashboards.filter((dashboard) => dashboard.favorite)));
+export function Favorites({ projects }: { projects: readonly WorkspaceFolder[] }) {
+  const favorites = allDashboards(projects)
+    .map((placed) => placed.dashboard)
+    .filter((dashboard) => dashboard.favorite);
   if (favorites.length === 0) {
     return null;
   }

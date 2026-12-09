@@ -20,9 +20,6 @@ pub enum AppError {
     /// A change the rules forbid even though every value is well formed.
     #[error("change conflicts with the current state")]
     Conflict,
-    /// A folder grant needs a grant on the folder's project first.
-    #[error("folder grant without a project grant")]
-    ProjectPermissionRequired,
     /// A query on a project whose `is_active` is off.
     #[error("project is inactive")]
     ProjectInactive,
@@ -90,6 +87,10 @@ pub enum AppError {
     /// A recipient who is inactive or may not run the card.
     #[error("recipient may not see the card")]
     RecipientForbidden,
+    /// A report or an alert holds a value for a filter its dashboard no
+    /// longer has.
+    #[error("a saved filter is not on the dashboard")]
+    SavedFilterMissing,
     #[error(transparent)]
     Store(#[from] StoreError),
     #[error(transparent)]
@@ -123,9 +124,6 @@ impl AppError {
             Self::ServerBusy => (StatusCode::SERVICE_UNAVAILABLE, "server_busy"),
             Self::SecretKeyMissing => (StatusCode::SERVICE_UNAVAILABLE, "secret_key_missing"),
             Self::SecretKeyMismatch => (StatusCode::SERVICE_UNAVAILABLE, "secret_key_mismatch"),
-            Self::ProjectPermissionRequired => {
-                (StatusCode::CONFLICT, "project_permission_required")
-            }
             Self::ProjectInactive => (StatusCode::CONFLICT, "project_inactive"),
             Self::ExportBusy => (StatusCode::TOO_MANY_REQUESTS, "export_busy"),
             Self::ExportTimeout => (StatusCode::GATEWAY_TIMEOUT, "export_timeout"),
@@ -139,6 +137,7 @@ impl AppError {
             Self::SmtpRecipientRejected => (StatusCode::BAD_GATEWAY, "smtp_recipient_rejected"),
             Self::AlertValue(err) => (StatusCode::UNPROCESSABLE_ENTITY, err.code()),
             Self::RecipientForbidden => (StatusCode::UNPROCESSABLE_ENTITY, "recipient_forbidden"),
+            Self::SavedFilterMissing => (StatusCode::UNPROCESSABLE_ENTITY, "saved_filter_missing"),
             Self::Engine(err) => (engine_status(err), err.code()),
             Self::Store(err) => {
                 let status = match err {
@@ -316,11 +315,6 @@ mod tests {
                 AppError::SecretKeyMismatch,
                 StatusCode::SERVICE_UNAVAILABLE,
                 "secret_key_mismatch",
-            ),
-            (
-                AppError::ProjectPermissionRequired,
-                StatusCode::CONFLICT,
-                "project_permission_required",
             ),
         ];
         for (err, status, code) in cases {

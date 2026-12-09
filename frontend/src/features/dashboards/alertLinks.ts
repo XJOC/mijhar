@@ -1,6 +1,14 @@
 import type { CardAlerts, FilterValues, Widget } from '../../api/types';
 import type { DisplayState } from '../mail/alertState';
 
+function withFilters(params: URLSearchParams, filters: FilterValues): URLSearchParams {
+  const held = Object.fromEntries(Object.entries(filters).filter(([, values]) => values.length > 0));
+  if (Object.keys(held).length > 0) {
+    params.set('filters', JSON.stringify(held));
+  }
+  return params;
+}
+
 /** The alerts list, with one alert selected. */
 export function alertPath(id: number): string {
   return `/settings/alerts/${String(id)}`;
@@ -12,11 +20,13 @@ export function alertPath(id: number): string {
  */
 export function newAlertPath(widget: Pick<Widget, 'id' | 'dashboard_id'>, filters: FilterValues): string {
   const params = new URLSearchParams({ card: String(widget.id), dashboard: String(widget.dashboard_id) });
-  const held = Object.fromEntries(Object.entries(filters).filter(([, values]) => values.length > 0));
-  if (Object.keys(held).length > 0) {
-    params.set('filters', JSON.stringify(held));
-  }
-  return `/settings/alerts/new?${params.toString()}`;
+  return `/settings/alerts/new?${withFilters(params, filters).toString()}`;
+}
+
+/** The editor for a new scheduled report of a dashboard, with the filters in view; `newAlertParams` reads it back. */
+export function newReportPath(dashboardId: number, filters: FilterValues): string {
+  const params = new URLSearchParams({ dashboard: String(dashboardId) });
+  return `/settings/reports/new?${withFilters(params, filters).toString()}`;
 }
 
 function positiveId(raw: string | null): number | null {

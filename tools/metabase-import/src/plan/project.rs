@@ -66,7 +66,7 @@ mod tests {
     use crate::classify::{Skip, Target, Targets};
     use crate::plan::{Existing, Plan, PlannedDashboard, ProjectCards, plan};
 
-    /// Each widget's project as the store will save it.
+    /// The database each widget reads, as the store will save it.
     fn projects(planned: &PlannedDashboard) -> Vec<Option<i64>> {
         planned.widgets.iter().map(|w| w.project_id).collect()
     }
@@ -100,7 +100,7 @@ mod tests {
         assert_eq!(planned.target.slug, "shop");
         let titles: Vec<_> = planned.widgets.iter().map(|w| w.title.as_str()).collect();
         assert_eq!(titles, ["card 3", "card 1", "card 2"]);
-        assert_eq!(projects(planned), [Some(2), None, None]);
+        assert_eq!(projects(planned), [Some(2), Some(1), Some(1)]);
         assert_eq!(planned.projects, [count("shop", 2), count("crm", 1)]);
         assert_eq!(
             out.new_folders,
@@ -122,7 +122,7 @@ mod tests {
         let out = mixed(dashcards, &targets);
         let planned = &out.dashboards[0];
         assert_eq!(planned.target.slug, "shop");
-        assert_eq!(projects(planned), [Some(1), None]);
+        assert_eq!(projects(planned), [Some(1), Some(2)]);
         assert_eq!(planned.projects, [count("shop", 1), count("crm", 1)]);
     }
 
@@ -146,7 +146,10 @@ mod tests {
         let planned = &out.dashboards[0];
         assert_eq!(planned.target.slug, "shop");
         assert_eq!(planned.projects, [count("shop", 3), count("crm", 2)]);
-        assert_eq!(projects(planned), [Some(2), Some(2), None, None, None]);
+        assert_eq!(
+            projects(planned),
+            [Some(2), Some(2), Some(1), Some(1), Some(1)]
+        );
     }
 
     #[test]
@@ -162,7 +165,7 @@ mod tests {
             .map(|w| w.title.as_str())
             .collect();
         assert_eq!(titles, ["card 3", "card 1"]);
-        assert_eq!(projects(&out.dashboards[0]), [Some(2), None]);
+        assert_eq!(projects(&out.dashboards[0]), [Some(2), Some(1)]);
         let skipped: Vec<_> = out
             .skipped_cards
             .iter()
