@@ -5,6 +5,7 @@ import { fill } from '../../dashboards/drill';
 import { t } from '../../../i18n';
 import { nextChecks } from '../../mail/alertTime';
 import { EmailPreview } from '../../mail/EmailPreview';
+import { GoneFiltersNotice } from '../../mail/GoneFiltersNotice';
 import type { Reach } from '../../mail/recipients';
 import { todayIn } from '../../mail/relativeDates';
 import { useNow } from '../../public/useNow';
@@ -110,6 +111,7 @@ export function AlertEditor(props: AlertEditorProps) {
       <EditorTabs label={t('alert.title')} tab={tab} onTab={setTab} />
       <div className="grid flex-1 grid-cols-[25rem_minmax(0,1fr)] max-sheet:grid-cols-[21.25rem_minmax(0,1fr)] max-phone:block">
         <form onSubmit={(event) => event.preventDefault()} className={`border-e border-seam bg-panel ${tab === 'settings' ? '' : 'max-phone:hidden'}`}>
+          {model.dashboardView !== undefined && <GoneFiltersNotice filters={model.dashboardView.filters} values={draft.filters} />}
           <EditorSettings
             draft={draft}
             card={place?.card ?? null}

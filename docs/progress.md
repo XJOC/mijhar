@@ -184,6 +184,7 @@
 | v2 | [`alert-reports-web`](tracks/alert-reports-web.md) | التقارير المجدولة: الواجهة | v2، مدموج |
 | v2 | [`alert-fields`](tracks/alert-fields.md) | التنبيه يحمل عنوان بطاقته ولوحته وتسميات فلاتره | v2، مدموج |
 | v2 | [`alert-import`](tracks/alert-import.md) | أداة النقل تنقل تنبيهات Metabase واشتراكات لوحاته موقوفة | v2، مدموج |
+| v2 | [`alert-fixes`](tracks/alert-fixes.md) | التقارير والتنبيهات: الفلتر المحذوف، وإشارة التوقيت، وخيارات الاشتراك في سكربت التصدير | v2، مدموج |
 | v2 | `sec-review` | مراجعة أمان مستقلة، وفحص المكتبات مع كل push، و`SECURITY.md` | v2، مدموج |
 | v2 | [`sec-password-host`](tracks/sec-password-host.md) | إصلاح أمان: تغيير عنوان القاعدة يطلب كلمة مرورها من جديد | v2، مدموج |
 | v2 | [`sec-pg-functions`](tracks/sec-pg-functions.md) | إصلاح أمان: الحارس يرفض دوال PostgreSQL التي تقرأ جدولاً بالاسم أو تشغّل SQL من نص | v2، مدموج |
