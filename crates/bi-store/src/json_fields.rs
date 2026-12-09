@@ -165,6 +165,15 @@ pub enum Pick {
     Min,
 }
 
+/// One entry of `report_runs.failed_widgets_json`: a card the report went
+/// out without, and why.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FailedWidget {
+    pub widget_id: i64,
+    pub code: String,
+}
+
 // Reported the way sqlx reports its own `Json<T>` columns, so a mismatch is
 // an internal error and never the caller's fault.
 pub(crate) fn encode<T: Serialize>(value: &T) -> Result<String, StoreError> {
