@@ -60,6 +60,48 @@ fn by_hand(slug: &str, host: &str, port: i64, db_name: &str) -> ProjectInput {
     }
 }
 
+/// The columns a project made from `databases.json` fills, with whether the
+/// password is still empty.
+type Stored = (
+    String,
+    String,
+    Option<String>,
+    Option<String>,
+    Option<i64>,
+    Option<String>,
+    String,
+    bool,
+    bool,
+);
+
+fn stored(p: &Project) -> Stored {
+    (
+        p.name.clone(),
+        p.kind.clone(),
+        p.env_url_key.clone(),
+        p.db_host.clone(),
+        p.db_port,
+        p.db_user.clone(),
+        p.db_name.clone(),
+        p.is_active,
+        p.db_password_enc.is_none(),
+    )
+}
+
+fn expected(name: &str, host: &str, port: i64, user: &str, db_name: &str) -> Stored {
+    (
+        name.to_owned(),
+        "mysql".to_owned(),
+        None,
+        Some(host.to_owned()),
+        Some(port),
+        Some(user.to_owned()),
+        db_name.to_owned(),
+        true,
+        true,
+    )
+}
+
 /// The dashboards of one project, as `folder / title`.
 async fn titles(pool: &SqlitePool, project_id: i64) -> TestResult<Vec<String>> {
     let mut out = Vec::new();
@@ -129,39 +171,13 @@ async fn apply_creates_the_projects_without_a_password_and_fills_them() {
     assert_eq!(slugs(&pool).await.unwrap(), ["crm", "shop", "warehouse"]);
     let shop = projects::get_by_slug(&pool, "shop").await.unwrap();
     let crm = projects::get_by_slug(&pool, "crm").await.unwrap();
-    let got = |p: &Project| {
-        (
-            p.name.clone(),
-            p.kind.clone(),
-            p.env_url_key.clone(),
-            p.db_host.clone(),
-            p.db_port,
-            p.db_user.clone(),
-            p.db_name.clone(),
-            p.is_active,
-            p.db_password_enc.is_none(),
-        )
-    };
-    let fields = |name: &str, host: &str, port, user: &str, db_name: &str| {
-        (
-            name.to_owned(),
-            "mysql".to_owned(),
-            None,
-            Some(host.to_owned()),
-            Some(port),
-            Some(user.to_owned()),
-            db_name.to_owned(),
-            true,
-            true,
-        )
-    };
     assert_eq!(
-        got(&shop),
-        fields("Shop", "db.example.com", 3306, "reader", "shop")
+        stored(&shop),
+        expected("Shop", "db.example.com", 3306, "reader", "shop")
     );
     assert_eq!(
-        got(&crm),
-        fields("CRM", "crm.example.com", 3307, "analyst", "crm")
+        stored(&crm),
+        expected("CRM", "crm.example.com", 3307, "analyst", "crm")
     );
     // The limits are the table's defaults.
     let limits = (
