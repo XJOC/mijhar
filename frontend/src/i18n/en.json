@@ -235,6 +235,7 @@
   "errors.smtp_auth_failed": "The mail server refused the login. Check the mail settings of this server",
   "errors.smtp_recipient_rejected": "The mail server refused the address",
   "errors.recipient_forbidden": "A recipient may not see what would be sent, or is disabled",
+  "errors.saved_filter_missing": "A saved filter is no longer on the dashboard (it was removed or renamed). Open the report or alert, check its filters and save it again",
   "errors.alert_column_missing": "The card no longer has the column the alert reads",
   "errors.alert_value_empty": "The card returned no number for the alert to read",
   "errors.report_all_cards_failed": "Every card of the report failed at send time, so nothing was sent",

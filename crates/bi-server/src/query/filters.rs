@@ -111,6 +111,28 @@ pub fn resolve_relative(
     Ok(resolved)
 }
 
+/// The values a report or an alert holds, ready to run at `now`: its run,
+/// check, preview and test all start here. A value under a name the dashboard
+/// no longer has (the filter was removed or renamed) fails the whole job,
+/// since running without it would give numbers about something else. A gone
+/// name that holds nothing narrows nothing, and is dropped.
+pub fn resolve_saved(
+    defined: &[DashboardFilter],
+    values: &FilterValues,
+    now: NaiveDateTime,
+    offset: UtcOffset,
+) -> Result<FilterValues, AppError> {
+    let mut held = FilterValues::new();
+    for (name, list) in values {
+        if defined.iter().any(|filter| filter.name == *name) {
+            held.insert(name.clone(), list.clone());
+        } else if list.iter().any(|value| !value.is_empty()) {
+            return Err(AppError::SavedFilterMissing);
+        }
+    }
+    resolve_relative(defined, &held, now, offset)
+}
+
 /// `resolve_relative` for today: the one call every route makes before it
 /// reads the cache or builds the template, so the cache key holds the date
 /// and not the words that stand for it.

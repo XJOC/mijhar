@@ -45,12 +45,11 @@ async fn a_body_that_breaks_a_rule_is_invalid_input_and_stores_nothing() {
         ("no recipients", with(|d| d["recipients"] = json!([]))),
         ("duplicate recipients", body(widget, &[viewer, viewer])),
         ("unknown recipient", body(widget, &[999])),
-        (
-            "a filter the board lacks",
-            with(|d| d["filters"] = json!({ "city": ["x"] })),
-        ),
     ];
     assert_all_invalid(&state, &cookie, cases).await;
+    let gone = with(|d| d["filters"] = json!({ "city": ["x"] }));
+    let sent = create(&state, &cookie, gone).await;
+    assert_eq!(sent.body, json!({ "code": "saved_filter_missing" }));
     let missing = create(&state, &cookie, body(9999, &[viewer])).await;
     assert_eq!(missing.status, StatusCode::NOT_FOUND);
     let none = send(&state, Method::GET, "/api/v1/admin/alerts", &cookie, None).await;

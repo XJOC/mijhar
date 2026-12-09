@@ -181,7 +181,7 @@ impl AlertDraft {
         require(value_fits(kind, self.op, &self.value))?;
         require(limit_fits(self.op, self.limit.as_deref()))?;
         require(schedule_fits(self.frequency, self.hour))?;
-        let resolved = filters::resolve_relative(
+        let resolved = filters::resolve_saved(
             &card.dashboard.filters,
             &self.filters,
             now,

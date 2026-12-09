@@ -86,11 +86,19 @@ async fn the_cards_and_filters_must_belong_to_the_dashboard() {
         with("hidden_widgets", json!([cards[0], cards[0]])),
         // Every query card hidden leaves nothing to send.
         with("hidden_widgets", json!(cards)),
-        with("filters", json!({ "country": ["SA"] })),
-        with("filters", json!({ "country": ["@day:1"] })),
     ] {
         let sent = create(&w, draft.clone()).await;
         assert_eq!(sent.body, invalid(), "{draft}");
+    }
+    // A filter the board lacks says so, whatever its value.
+    for value in ["SA", "@day:1"] {
+        let draft = with("filters", json!({ "country": [value] }));
+        let sent = create(&w, draft.clone()).await;
+        assert_eq!(
+            sent.body,
+            json!({ "code": "saved_filter_missing" }),
+            "{draft}"
+        );
     }
     let one_hidden = create(&w, with("hidden_widgets", json!([cards[0]]))).await;
     assert_eq!(one_hidden.status, StatusCode::CREATED);

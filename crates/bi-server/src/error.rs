@@ -90,6 +90,10 @@ pub enum AppError {
     /// A recipient who is inactive or may not run the card.
     #[error("recipient may not see the card")]
     RecipientForbidden,
+    /// A report or an alert holds a value for a filter its dashboard no
+    /// longer has.
+    #[error("a saved filter is not on the dashboard")]
+    SavedFilterMissing,
     #[error(transparent)]
     Store(#[from] StoreError),
     #[error(transparent)]
@@ -139,6 +143,7 @@ impl AppError {
             Self::SmtpRecipientRejected => (StatusCode::BAD_GATEWAY, "smtp_recipient_rejected"),
             Self::AlertValue(err) => (StatusCode::UNPROCESSABLE_ENTITY, err.code()),
             Self::RecipientForbidden => (StatusCode::UNPROCESSABLE_ENTITY, "recipient_forbidden"),
+            Self::SavedFilterMissing => (StatusCode::UNPROCESSABLE_ENTITY, "saved_filter_missing"),
             Self::Engine(err) => (engine_status(err), err.code()),
             Self::Store(err) => {
                 let status = match err {

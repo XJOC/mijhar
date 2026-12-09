@@ -173,7 +173,7 @@ impl ScheduleDraft {
         let weekdays = Weekdays::from_days(&self.weekdays).ok_or(AppError::InvalidInput)?;
         require(days_fit(self.cadence, weekdays, self.month_day))?;
         require((0..=23).contains(&self.hour))?;
-        let resolved = filters::resolve_relative(
+        let resolved = filters::resolve_saved(
             &loaded.dashboard.filters,
             &self.filters,
             now,
