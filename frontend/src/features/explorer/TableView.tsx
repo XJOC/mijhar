@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
 
 import type { Cell, SchemaRelation, SchemaTable } from '../../api/types';
@@ -9,8 +9,10 @@ import { t } from '../../i18n';
 import { columnLabel, displayName, type LabelIndex } from '../builder/labels';
 import { ExplorerQueryView } from './ExplorerQueryView';
 import { FilterBadge } from './FilterBadge';
+import { LazyLabelsPanel } from './LazyLabelsPanel';
 import { Pager } from './Pager';
 import { SearchBar } from './SearchBar';
+import { TableAdminActions } from './TableAdminActions';
 import { TableExport } from './TableExport';
 import { TableHeader } from './TableHeader';
 import { plainName } from './plainName';
@@ -29,19 +31,22 @@ function relationsByColumn(relations: SchemaRelation[]): Map<string, SchemaRelat
   return byColumn;
 }
 
-export function TableView({ projectId, table, labels }: { projectId: number; table: SchemaTable; labels: LabelIndex }) {
+/** The column names, the relation of each column, and the key columns whose numbers read as stored. */
+function useTableShape(table: SchemaTable) {
   const columns = useMemo(() => new Set(table.columns.map((column) => column.name)), [table.columns]);
   const relations = useMemo(() => relationsByColumn(table.relations), [table.relations]);
   const keyColumns = useMemo(
     () => new Set([...table.columns.filter((column) => column.primary_key).map((column) => column.name), ...relations.keys()]),
     [table.columns, relations],
   );
+  return { columns, relations, keyColumns };
+}
+
+export function TableView({ projectId, table, labels }: { projectId: number; table: SchemaTable; labels: LabelIndex }) {
+  const { columns, relations, keyColumns } = useTableShape(table);
+  const [editingNames, setEditingNames] = useState(false);
   const { state, update, jumpState, goBack } = useTableState(columns);
   const rows = useTableRows(projectId, table.name, state);
-
-  function sortBy(column: string) {
-    update({ ...state, page: 1, sort: nextSort(state.sort, column) });
-  }
 
   function renderCell(column: string, cell: Cell, raw: boolean) {
     const relation = relations.get(column);
@@ -61,8 +66,10 @@ export function TableView({ projectId, table, labels }: { projectId: number; tab
     <div className="flex h-full flex-col gap-4 max-phone:h-auto">
       <TableHeader projectId={projectId} table={table} labels={labels}>
         {goBack !== null && <Button onClick={goBack}>{t('explorer.back')}</Button>}
+        <TableAdminActions projectId={projectId} table={table.name} editing={editingNames} onToggleEditing={() => setEditingNames((open) => !open)} />
         <TableExport projectId={projectId} table={table.name} state={state} />
       </TableHeader>
+      {editingNames && <LazyLabelsPanel projectId={projectId} table={table} onClose={() => setEditingNames(false)} />}
       {state.filter !== null && (
         <FilterBadge filter={state.filter} onRemove={() => update({ ...state, page: 1, filter: null })} />
       )}
@@ -84,7 +91,7 @@ export function TableView({ projectId, table, labels }: { projectId: number; tab
           <DataTable
             result={page.result}
             sort={state.sort}
-            onSort={sortBy}
+            onSort={(column) => update({ ...state, page: 1, sort: nextSort(state.sort, column) })}
             renderCell={renderCell}
             keyColumns={keyColumns}
             emptyMessage="explorer.no_rows"
