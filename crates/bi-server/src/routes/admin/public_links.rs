@@ -10,9 +10,9 @@ use bi_store::json_fields::PublicFilters;
 use bi_store::repos::public_links::{self, PublicLinkListing};
 use bi_store::repos::{dashboards, widgets};
 use serde::{Deserialize, Serialize};
-use sqlx::types::chrono::NaiveDateTime;
 
 use crate::auth::{AdminUser, new_session_id, stored_id};
+use crate::dates::timestamp;
 use crate::error::AppError;
 use crate::query::filters::{self, FilterValues};
 use crate::routes::input::{JsonBody, PathParams, QueryParams, require};
@@ -45,10 +45,6 @@ impl From<PublicLinkListing> for PublicLinkBody {
             last_opened_at: link.last_opened_at.map(timestamp),
         }
     }
-}
-
-fn timestamp(at: NaiveDateTime) -> String {
-    at.format("%Y-%m-%d %H:%M:%S").to_string()
 }
 
 /// The reply to creating a link: the link, and its token, which no other

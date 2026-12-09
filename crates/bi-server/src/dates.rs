@@ -20,6 +20,11 @@ pub fn now() -> NaiveDateTime {
     from_seconds(Utc::now().timestamp())
 }
 
+/// A stored time as every route writes it: `2026-12-09 10:00:00`.
+pub fn timestamp(at: NaiveDateTime) -> String {
+    at.format("%Y-%m-%d %H:%M:%S").to_string()
+}
+
 /// `REPORTS_UTC_OFFSET`: a fixed distance from UTC, with no daylight saving.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct UtcOffset {

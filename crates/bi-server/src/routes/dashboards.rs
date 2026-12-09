@@ -4,12 +4,13 @@
 
 use axum::Json;
 use axum::extract::State;
-use bi_store::repos::{alerts, dashboards, folders, permissions, projects, tabs, widgets};
+use bi_store::repos::{alerts, permissions, tabs, widgets};
 use serde::Serialize;
 
 use crate::auth::CurrentUser;
 use crate::error::AppError;
 use crate::rbac;
+use crate::routes::access::{OpenDashboard, open_dashboard};
 use crate::routes::admin::dashboards::DashboardBody;
 use crate::routes::admin::tabs::TabBody;
 use crate::routes::admin::widgets::WidgetBody;
@@ -30,13 +31,8 @@ pub async fn get(
     PathParams(id): PathParams<i64>,
 ) -> Result<Json<DashboardView>, AppError> {
     let pool = &state.pool;
-    let dashboard = dashboards::get(pool, id).await?;
-    let folder = folders::get(pool, dashboard.folder_id).await?;
-    let project = projects::get(pool, folder.project_id).await?;
     let perms = permissions::for_user(pool, user.id).await?;
-    if !rbac::can_open_folder(user.role, &perms, &project, &folder) {
-        return Err(AppError::Forbidden);
-    }
+    let OpenDashboard { dashboard, project } = open_dashboard(pool, &user, &perms, id).await?;
     let show_sql = rbac::is_admin(user.role);
     let tabs = tabs::list(pool, id).await?;
     // The builder definitions are the admin's: for anyone else the column is
