@@ -1,0 +1,109 @@
+import type { AlertPick } from '../../../api/types';
+import { plural, t, type MessageKey } from '../../../i18n';
+import { hourLabel } from '../../mail/alertTime';
+
+/** One run of the sentence: the settings are strong (ink, 600) and the joining words are muted (The Alert Sentence Rule). */
+export interface Part {
+  text: string;
+  strong: boolean;
+}
+
+export interface SentenceInput {
+  cardTitle: string;
+  /** The watched column of a card that is not a number; null for a kpi, progress or gauge. */
+  column: string | null;
+  pick: AlertPick;
+  op: 'gt' | 'lt' | 'rows';
+  limit: string;
+  people: number;
+  /** Each filter that holds a value, as its label and the value in words. */
+  filters: readonly { label: string; value: string }[];
+  frequency: 'hourly' | 'daily';
+  hour: number | null;
+  repeat: 'once' | 'daily';
+  paused: boolean;
+}
+
+const PICK_WORD: Record<AlertPick, MessageKey> = {
+  last: 'alert.s.pick_last',
+  sum: 'alert.s.pick_sum',
+  max: 'alert.s.pick_max',
+  min: 'alert.s.pick_min',
+};
+
+const say = (text: string): Part => ({ text, strong: false });
+const set = (text: string): Part => ({ text, strong: true });
+
+function quoted(text: string): string {
+  return `«${text}»`;
+}
+
+function watched(input: SentenceInput): Part[] {
+  if (input.column === null) {
+    return [set(quoted(input.cardTitle))];
+  }
+  return [say(`${t(PICK_WORD[input.pick])} `), set(quoted(input.column)), say(` ${t('alert.s.in')} `), set(quoted(input.cardTitle))];
+}
+
+function condition(input: SentenceInput): Part[] {
+  const limit = input.limit.trim() === '' ? [say(t('alert.s.the_limit'))] : [set(input.limit.trim())];
+  switch (input.op) {
+    case 'gt':
+      return [say(`${t('alert.s.exceeds')} `), ...watched(input), say(` ${t('alert.s.over')} `), ...limit];
+    case 'lt':
+      return [say(`${t('alert.s.falls')} `), ...watched(input), say(` ${t('alert.s.under')} `), ...limit];
+    case 'rows':
+      return [say(`${t('alert.s.rows_appear')} `), set(quoted(input.cardTitle))];
+  }
+}
+
+function filtersPart(input: SentenceInput): Part[] {
+  if (input.filters.length === 0) {
+    return [];
+  }
+  return [say(`${t('alert.s.with_filters')} `), set(input.filters.map((filter) => `${filter.label} ${filter.value}`).join(t('alert.s.comma')))];
+}
+
+function schedule(input: SentenceInput): Part[] {
+  const when = input.frequency === 'hourly' || input.hour === null ? t('alert.s.hourly') : `${t('alert.s.daily_at')} ${hourLabel(input.hour)}`;
+  return [say(`${t('alert.s.checked')} `), set(when)];
+}
+
+function quiet(input: SentenceInput): Part[] {
+  if (input.repeat === 'daily') {
+    return [say(t('alert.s.repeats_daily'))];
+  }
+  if (input.op === 'rows') {
+    return [say(t('alert.s.quiet_rows'))];
+  }
+  const limit = input.limit.trim();
+  return [
+    say(`${t('alert.s.quiet_until')} `),
+    limit === '' ? say(t('alert.s.the_limit')) : set(limit),
+    say(` ${input.op === 'gt' ? t('alert.s.or_less') : t('alert.s.or_more')}`),
+  ];
+}
+
+/**
+ * The alert as one Arabic sentence built from its settings: who gets mail, when, with which filters, how
+ * often it is checked, and when it stops repeating. It heads the inspector and composes live in the editor.
+ */
+export function alertSentence(input: SentenceInput): Part[] {
+  const lead = input.paused ? t('alert.s.sends_paused') : t('alert.s.sends');
+  return [
+    say(`${lead} `),
+    set(plural('alert.people', input.people, String(input.people))),
+    say(` ${t('alert.s.when')} `),
+    ...condition(input),
+    ...filtersPart(input),
+    say('. '),
+    ...schedule(input),
+    say(t('alert.s.comma')),
+    ...quiet(input),
+    say('.'),
+  ];
+}
+
+export function sentenceText(parts: readonly Part[]): string {
+  return parts.map((part) => part.text).join('');
+}
