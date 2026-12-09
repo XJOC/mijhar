@@ -11,6 +11,9 @@ mod walk;
 
 #[cfg(test)]
 mod cases_tests;
+// The live test on a real server reads the same cases.
+#[cfg(test)]
+pub(super) mod cases_fixtures;
 #[cfg(test)]
 mod tests;
 

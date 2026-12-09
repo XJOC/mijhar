@@ -1,0 +1,7 @@
+[
+{"id":1,"name":"orders","schema":null,"db_id":2},
+{"id":2,"name":"customers","schema":null,"db_id":2},
+{"id":3,"name":"order_items","schema":null,"db_id":2},
+{"id":4,"name":"order items","schema":null,"db_id":2},
+{"id":5,"name":"طلبات","schema":null,"db_id":2}
+]
