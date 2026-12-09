@@ -42,7 +42,7 @@ The rail picks the section and always leads to the section's first page. A proje
 - An item always opens its section's first page, the current one included. Hiding the column is the column's own button, not a second meaning of the rail item.
 
 ### Context column (work pages only)
-- 240px (228px at 1240px and below), on the ground, seam at inline-end. A 44px head with the section's name and a 26px "إخفاء القائمة" icon button. The foot carries "بواسطة مجهر".
+- 240px (228px at 1240px and below), on the ground, seam at inline-end. A 44px head with the section's name and a 26px "إخفاء القائمة" icon button. The foot, past a seam so a scrolled tree ends cleanly, carries "بواسطة مجهر". The credit shows once per screen: in the column foot when a column shows, otherwise in the page foot (and on phones always in the page foot).
 - Hidden by the person, it stays hidden (saved in the browser), and a "إظهار القائمة" icon button sits at the start of the breadcrumb of every work page.
 - Map pages and the home page have no column.
 - **Rows:** items are 32px (40px on phones), 4px radius. A container row (project, folder, database) is one button with the chevron at inline-start, `aria-expanded`, and its count; the whole row opens and closes it. A leaf row (dashboard, table) is a link; the current one takes the accent wash and `aria-current`.
@@ -56,7 +56,7 @@ The rail picks the section and always leads to the section's first page. A proje
 
 ### Home (`/`)
 - The headline "الرئيسية", no line under it.
-- **المفضلة** leads across the page: starred dashboards as tiles (the shared tile below), four across (three at 1240px and below, one per row on phones). A tile's line reads the place and, when the dashboard was opened lately, when ("المتجر الإلكتروني › المبيعات · قبل 20 دقيقة"). The filled star un-stars in place.
+- **المفضلة** leads across the page: starred dashboards as tiles (the shared tile below), four across (three at 1240px and below, one per row on phones). Under the name, the place on one line and, when the dashboard was opened lately, "فتحتها قبل 20 دقيقة" on its own line, so the time is never cut. The filled star un-stars in place.
 - Under it, two columns (one at 1060px and below):
   - **آخر ما فتحت:** the last dashboards and tables opened, from every device, newest first, **without the starred dashboards**: they sit right above, carrying their own time, so no dashboard shows twice on the home page. Each row: the type icon, the name (tables in mono), the place in muted, and when.
   - **كل المشاريع:** a seamed grid of project cells (two across, three at 1060px and below, one on phones), each a 32px monogram, the name, and "3 مجلدات · 9 لوحات". Up to eight; past that the heading link reads "عرض الكل (20)".
@@ -95,7 +95,7 @@ On phones, copy and export are icon-only (their labels stay for screen readers),
 
 ### Data (`/data`, `/data/:id`)
 - `/data`: the headline "البيانات", one muted line ("6 قواعد تملك فيها صلاحية تصفح الجداول"), then one panel per database in a seamed grid (three across, two at 1240px and below, one on phones): monogram, name, the engine in mono and the table count, and "الأكبر" with its three largest tables as mono chips. The whole panel opens the database. With one database the step is skipped and `/data` opens it.
-- `/data/:id`: the crumbs (when there is more than one database), the monogram and name as the headline, "14 جدولاً · MySQL 8.0", and a "تصفية الجداول" field at inline-end. Then the tables as a seamed grid of cells sorted by name (five across, four at 1240px, three at 1060px, one per row on phones): table icon, the name in mono, "128,400 صف تقريباً". A cell opens the table.
+- `/data/:id`: the crumbs (when there is more than one database), the monogram and name as the headline, "14 جدولاً · MySQL 8.0", and a "تصفية الجداول" field at inline-end. Then the tables as a seamed grid of cells sorted by name (five across, four at 1240px, three at 1060px, one per row on phones): the name in mono, "128,400 صف تقريباً", and a 2px muted rule of the row count on a log scale against the largest table here, so 58 rows and 588,000 rows read apart at a glance. No icon: every cell is a table. A cell opens the table.
 - `/data/:id/:table` is a work page: the data column beside the rows. The table and record screens are designed in a later track.
 
 ### Settings (`/settings/*`)
@@ -122,6 +122,11 @@ The column is the settings menu, in four groups. The first has no label, so its 
 - The menu opens a drawer at inline-start (up to 320px or 88vw) over the scrim, with focus on the current section's tile: the brand and a close button, the rail's items as a row of 56px tiles, then, on a work page, the section's column. On a map page or the home page the drawer is the sections alone, as tall as its tiles: the page under it is already the map. The drawer closes when a link is chosen. Closed, it is hidden from focus.
 - Menus and the period list open as bottom sheets.
 - Tiles become rows, panels and grids take one column, and the page's filter field takes the full width under the headline.
+- In the drawer, the column has no head (the selected section tile names it) and no foot (the page foot carries the credit).
+
+### Map grids and states
+- Panels, tiles and cells sit in seamed grids as wide as their cells. A short last row is its own strip under the grid's start side, so no empty cell is drawn.
+- While a map page loads or after it fails, the headline stands alone: no counts for data that has not arrived.
 
 ## Routes and redirects (proposal)
 
@@ -169,4 +174,3 @@ A viewer who opens `/settings/*` lands on `/`. A person with no table browsing w
 2. A dashboard moved to another project: should the cards that query the old project's database warn? Cards may already come from several projects, so the design allows the move.
 3. Should "آخر ما فتحت" be cleared from the account menu? The design does not offer it.
 4. Should the home page show the projects grid to a person with one project? The design shows one cell, which links to the project.
-5. Should the "بواسطة مجهر" credit show once per screen? On a work page it sits in both the column foot and the page foot; that rule lives in the sample-data and identity sections, outside this track.
