@@ -147,11 +147,13 @@ def parameter:
 
 # fingerprint holds column statistics and has_field_values hints at the
 # values, so only what names the column, its type and its table is kept.
+# display_name is what the owner wrote in Metabase's data model; the import
+# turns it into the column's label.
 def field:
-  keep(["id", "name", "base_type", "table", "table_id", "fk_target_field_id"])
+  keep(["id", "name", "display_name", "base_type", "table", "table_id", "fk_target_field_id"])
   | edit("table"; keep(["name", "schema"]));
 
-def table: keep(["id", "name", "schema", "db_id"]);
+def table: keep(["id", "name", "display_name", "schema", "db_id"]);
 
 def text_or_null: if type == "string" then . else null end;
 

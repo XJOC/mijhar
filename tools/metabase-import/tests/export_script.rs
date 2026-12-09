@@ -44,7 +44,7 @@ fn fake_metabase(dir: &Path) -> TestResult<PathBuf> {
 /// and table details the filter has to drop.
 fn raw_field(id: i64, name: &str, base_type: &str) -> String {
     json!({
-        "id": id, "name": name, "display_name": name, "base_type": base_type,
+        "id": id, "name": name, "display_name": format!("Shown {name}"), "base_type": base_type,
         "effective_type": base_type, "semantic_type": null, "has_field_values": "list",
         "fingerprint": {"global": {"distinct-count": 812, "nil%": 0.0}},
         "table_id": 10,
@@ -58,7 +58,8 @@ fn raw_field(id: i64, name: &str, base_type: &str) -> String {
 /// and database details the filter has to drop.
 fn raw_table(id: i64, name: &str) -> String {
     json!({
-        "id": id, "name": name, "schema": "PUBLIC", "db_id": 2, "display_name": name,
+        "id": id, "name": name, "schema": "PUBLIC", "db_id": 2,
+        "display_name": format!("Shown {name}"),
         "description": "Every row", "entity_type": "entity/GenericTable", "active": true,
         "db": {"id": 2, "engine": "mysql"},
         "fields": [{"id": 1, "name": "ID", "fingerprint": {"global": {"distinct-count": 9}}}]
@@ -209,10 +210,10 @@ fn each_field_a_variable_names_is_requested_once_and_saved_with_allowed_keys() {
         serde_json::from_str(&fs::read_to_string(out.join("fields.json")).unwrap()).unwrap();
     let table = json!({"name": "ORDERS", "schema": "PUBLIC"});
     let expected = json!([
-        {"id": 31, "name": "CREATED_AT", "base_type": "type/DateTime", "table": table,
-         "table_id": 10},
-        {"id": 42, "name": "TOTAL", "base_type": "type/Decimal", "table": table,
-         "table_id": 10}
+        {"id": 31, "name": "CREATED_AT", "display_name": "Shown CREATED_AT",
+         "base_type": "type/DateTime", "table": table, "table_id": 10},
+        {"id": 42, "name": "TOTAL", "display_name": "Shown TOTAL",
+         "base_type": "type/Decimal", "table": table, "table_id": 10}
     ]);
     assert_eq!(fields, expected);
 
@@ -393,15 +394,18 @@ fn builder_questions_and_chart_settings_are_kept_and_what_they_name_is_saved_onc
     let mut fields: Vec<Value> = PARITY_FIELDS
         .iter()
         .map(|&(id, name)| {
-            json!({"id": id, "name": name, "base_type": "type/Integer",
-                                  "table": table, "table_id": 10})
+            json!({"id": id, "name": name, "display_name": format!("Shown {name}"),
+                   "base_type": "type/Integer", "table": table, "table_id": 10})
         })
         .collect();
     fields[0]["fk_target_field_id"] = json!(41);
     assert_eq!(read_saved(&out, "fields.json").unwrap(), json!(fields));
     let tables: Vec<Value> = PARITY_TABLES
         .iter()
-        .map(|&(id, name)| json!({"id": id, "name": name, "schema": "PUBLIC", "db_id": 2}))
+        .map(|&(id, name)| {
+            json!({"id": id, "name": name, "schema": "PUBLIC", "db_id": 2,
+                   "display_name": format!("Shown {name}")})
+        })
         .collect();
     assert_eq!(read_saved(&out, "tables.json").unwrap(), json!(tables));
 }
