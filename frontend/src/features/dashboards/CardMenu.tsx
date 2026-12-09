@@ -1,70 +1,28 @@
-import { useEffect, useId, useRef, type RefObject } from 'react';
+import { useId, useRef } from 'react';
 import { Link } from 'react-router';
 
 import { Icon } from '../../components/icons';
 import { t } from '../../i18n';
-import type { ActionTool, CardTool } from './cardTools';
-
-// Room between the button and the menu, and between the menu and the screen's edge, in pixels.
-const GAP = 4;
-const EDGE = 8;
+import type { ActionTool, CardTool, DownloadTool, FormatChoice } from './cardTools';
+import { useMenuFollowsButton } from './menuPlacement';
 
 // One 44px row per tool; links take the menu's ink rather than the link colour.
 const ROW =
   'flex h-11 w-full items-center gap-2.5 rounded-sm px-3 text-start text-control text-ink-2 no-underline transition-colors duration-150 ease-standard hover:bg-panel hover:text-ink disabled:cursor-not-allowed disabled:opacity-60';
 
-/**
- * Puts the menu under the button with their inline-end edges lined up, or
- * above it when the screen ends first, and keeps it on screen.
- */
-function placeMenu(button: HTMLElement, menu: HTMLElement) {
-  const anchor = button.getBoundingClientRect();
-  const { width, height } = menu.getBoundingClientRect();
-  const rtl = getComputedStyle(button).direction === 'rtl';
-  const left = rtl ? anchor.left : anchor.right - width;
-  const below = anchor.bottom + GAP;
-  const top = below + height > window.innerHeight - EDGE ? anchor.top - GAP - height : below;
-  menu.style.left = `${String(Math.min(Math.max(left, EDGE), window.innerWidth - width - EDGE))}px`;
-  menu.style.top = `${String(Math.max(top, EDGE))}px`;
-}
-
-/**
- * Keeps the open menu beside its button while the page scrolls, and returns
- * focus to the button when the menu closes.
- */
-function useMenuFollowsButton(button: RefObject<HTMLButtonElement | null>, menu: RefObject<HTMLDivElement | null>) {
-  useEffect(() => {
-    const panel = menu.current;
-    const trigger = button.current;
-    if (panel === null || trigger === null) {
-      return undefined;
-    }
-    const follow = () => placeMenu(trigger, panel);
-    const onToggle = (event: Event) => {
-      if (!(event instanceof ToggleEvent)) {
-        return;
-      }
-      if (event.newState === 'open') {
-        follow();
-        window.addEventListener('scroll', follow, { capture: true, passive: true });
-        window.addEventListener('resize', follow);
-        return;
-      }
-      window.removeEventListener('scroll', follow, { capture: true });
-      window.removeEventListener('resize', follow);
-      // A click outside may have put focus somewhere on purpose; only a lost focus comes back.
-      const active = document.activeElement;
-      if (active === null || active === document.body || panel.contains(active)) {
-        trigger.focus();
-      }
-    };
-    panel.addEventListener('toggle', onToggle);
-    return () => {
-      panel.removeEventListener('toggle', onToggle);
-      window.removeEventListener('scroll', follow, { capture: true });
-      window.removeEventListener('resize', follow);
-    };
-  }, [button, menu]);
+/** The formats as rows after a seam: "تنزيل CSV", "تنزيل PDF", 44px each (docs/design/share.md, "Card tools"). */
+function FormatRows({ tool, disabled, onChoose }: { tool: DownloadTool; disabled: boolean; onChoose: (format: FormatChoice) => void }) {
+  return (
+    <>
+      <hr className="my-1 border-seam" />
+      {tool.formats.map((format) => (
+        <button key={format.id} type="button" data-card-tool={format.id} disabled={disabled} onClick={() => onChoose(format)} className={ROW}>
+          <Icon name={tool.icon} size={15} />
+          <span>{format.label}</span>
+        </button>
+      ))}
+    </>
+  );
 }
 
 /**
@@ -90,6 +48,12 @@ export function CardMenu({ tools }: { tools: CardTool[] }) {
     tool.onSelect();
   }
 
+  function chooseFormat(format: FormatChoice) {
+    menu.current?.hidePopover();
+    button.current?.focus();
+    format.onSelect();
+  }
+
   return (
     <>
       {/* 26px drawn, 40px to touch: the extra 7px each side is an invisible layer. */}
@@ -109,13 +73,19 @@ export function CardMenu({ tools }: { tools: CardTool[] }) {
         popover="auto"
         className="fixed inset-auto m-0 min-w-48 rounded-md border border-seam-strong bg-panel-2 p-1 text-ink-2"
       >
-        {tools.map((tool) =>
-          tool.id === 'edit' ? (
-            <Link key={tool.id} to={tool.to} data-card-tool={tool.id} className={ROW}>
-              <Icon name={tool.icon} size={15} />
-              <span>{tool.label}</span>
-            </Link>
-          ) : (
+        {tools.map((tool) => {
+          if (tool.id === 'edit') {
+            return (
+              <Link key={tool.id} to={tool.to} data-card-tool={tool.id} className={ROW}>
+                <Icon name={tool.icon} size={15} />
+                <span>{tool.label}</span>
+              </Link>
+            );
+          }
+          if (tool.id === 'download') {
+            return <FormatRows key={tool.id} tool={tool} disabled={tool.disabled} onChoose={chooseFormat} />;
+          }
+          return (
             <button
               key={tool.id}
               type="button"
@@ -127,8 +97,8 @@ export function CardMenu({ tools }: { tools: CardTool[] }) {
               <Icon name={tool.icon} size={15} className={tool.spinning ? 'animate-spin' : ''} />
               <span>{tool.label}</span>
             </button>
-          ),
-        )}
+          );
+        })}
       </div>
     </>
   );

@@ -31,7 +31,6 @@
   "widget.truncated": "Result truncated",
   "widget.forbidden": "You do not have permission for this card, because its data is from another project. Ask an admin for access",
   "widget.from_project": "From project",
-  "widget.export_csv": "Export CSV",
   "widget.exporting": "Exporting",
   "export.truncated": "The file was cut at the server limit and does not hold every row",
   "export.truncated_rows.one": "Only the first row was exported",
@@ -774,5 +773,6 @@
   "pdf.exported_by": "By {name}",
   "pdf.page_of": "{page} of {total}",
   "pdf.table_note": "Showing the first {shown} of {total}. The full file is in CSV.",
-  "pdf.and_more": "and {count} more"
+  "pdf.and_more": "and {count} more",
+  "export.render_failed": "The browser could not draw the file. Try again."
 }

@@ -189,7 +189,7 @@ describe('text and heading cards', () => {
     const html = render({ search: '?tab=13', me: viewer });
     expect(html).toContain('نص وحده');
     expect(html).not.toContain(t('widget.refresh'));
-    expect(html).not.toContain(t('widget.export_csv'));
+    expect(html).not.toContain(t('download.menu'));
   });
 });
 
