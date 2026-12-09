@@ -1310,6 +1310,7 @@ INSERT INTO app_settings (key, value) VALUES ('board_layout', 'seamed');
 [ { "kind": "dashboard", "id": 9, "title": "…", "project_id": 1, "folder_id": 2, "viewed_at": "…" },
   { "kind": "table", "project_id": 6, "table": "orders", "viewed_at": "…" } ]
 // تُكتب بلا طلب جديد: GET /dashboards/:id، وأول صفحة من GET /projects/:id/tables/:table/rows (page=1 بلا بحث).
+//   GET /dashboards/:id?peek=1 يقرأ اللوحة ولا يكتب في آخر ما فُتح: لإعادة التسمية والنقل من صفحات التصفح.
 // الكتابة INSERT … ON CONFLICT DO UPDATE ثم حذف ما بعد الثامن، في معاملة واحدة.
 
 // PUT /me/favorites/:dashboard_id يرد 204، ومكرر بلا خطأ. لوحة غير مسموحة: 403 forbidden. الحادية والخمسون: 422 invalid_input.
