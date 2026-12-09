@@ -2155,7 +2155,7 @@ ORDER BY `month` ASC
     "folders": [ { "folder_id": 3, "can_build": true } ],
     "databases": [ { "project_id": 2 } ] } ]
 // POST /admin/roles يرد 201، وPUT /admin/roles/:id يرد 200، والجسم دور بلا id ولا users. يستبدل منح الدور كلها في معاملة واحدة.
-// name بعد القص من 1 إلى 60 حرفاً، ومكرره بلا حساسية لحالة الأحرف 409 conflict. 100 دور، و2000 مجلد و200 قاعدة في الدور على الأكثر.
+// name بعد القص من 1 إلى 60 حرفاً. مكرره بلا حساسية لحالة الأحرف، أو "مدير" و"مشاهد" و"admin" و"viewer": 409 conflict. 100 دور، و2000 مجلد و200 قاعدة في الدور على الأكثر.
 // folder_id وproject_id موجودان ولا يتكرران. وإلا 422 invalid_input.
 // DELETE /admin/roles/:id يرد 204. دور له أصحاب: 409 role_in_use. غير موجود: 404 not_found.
 
@@ -2163,7 +2163,9 @@ ORDER BY `month` ASC
 // role "admin" مع role_id، أو role_id غير موجود: 422 invalid_input.
 // GET /auth/me (وشكله في /auth/setup و/auth/password) يضيف "role_id" و"role_name": اسم الدور المكتوب، وإلا null.
 // GET /admin/permissions?user_id=1 يضيف "from_role": { "folders": [...], "databases": [...] } بشكل الدور، فارغتين لغير الدور المكتوب.
-// فاختيار مستلمي البريد في الواجهة يحسب بالاثنين.
+
+// GET /admin/folders/:id/viewers (المدير): { "user_ids": [1, 4] }، المستخدمون الفعّالون الذين يرون المجلد (المدير، ومنح الشخص، ومنح الدور).
+// منه يعرف اختيار مستلمي التنبيه والتقرير من يصح، بطلب واحد، فلا تحسب الواجهة قاعدة الصلاحية (يحل محل eligibility في features/mail).
 
 // GET /workspace/tree: المشروع والمجلد يضيفان "can_build" (المدير true دائماً، ومن يبني فيه أو فوقه).
 // GET /dashboards/:id يضيف:
