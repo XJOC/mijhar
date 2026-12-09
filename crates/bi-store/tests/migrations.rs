@@ -6,11 +6,11 @@ mod common;
 use std::path::Path;
 
 use bi_store::models::{ChartType, Layout};
-use bi_store::repos::{dashboards, widgets};
+use bi_store::repos::{dashboards, projects, widgets};
 use sqlx::error::ErrorKind;
 use sqlx::migrate::Migrator;
 use sqlx::sqlite::{SqliteConnectOptions, SqliteQueryResult};
-use sqlx::{ConnectOptions, Connection, SqlitePool};
+use sqlx::{ConnectOptions, Connection, SqliteConnection, SqlitePool};
 use tempfile::TempDir;
 
 // The same files `db::open` embeds, so what runs here counts as applied
@@ -276,4 +276,100 @@ async fn the_checks_hold_text_and_heading_cards_to_their_shape() {
     }
     // The two seeded cards are untouched by the refusals.
     assert_eq!(widgets::list(&pool, 1).await.unwrap().len(), 5);
+}
+
+/// Rows in every table that points at `projects`, plus a project that was
+/// created and deleted, so the id counter is ahead of the last row.
+const EXTRA_ROWS: &str = "
+    INSERT INTO projects (name, slug, env_url_key, db_name) VALUES ('q', 'q', 'Q_URL', 'q');
+    INSERT INTO projects (name, slug, env_url_key, db_name) VALUES ('gone', 'gone', 'G_URL', 'g');
+    DELETE FROM projects WHERE slug = 'gone';
+    INSERT INTO users (email, role) VALUES ('a@x.com', 'viewer');
+    INSERT INTO folders (project_id, name) VALUES (2, 'g');
+    INSERT INTO dashboards (folder_id, title) VALUES (2, 'e');
+    INSERT INTO widgets (dashboard_id, title, chart_type, sql_query, project_id, visual_config_json)
+        VALUES (2, 'cross', 'kpi', 'SELECT 1', 1, '{\"x\":null,\"y\":[]}');
+    INSERT INTO project_permissions (user_id, project_id) VALUES (1, 1), (1, 2);
+    INSERT INTO folder_permissions (user_id, folder_id) VALUES (1, 1), (1, 2);
+    INSERT INTO query_logs (project_id, source, duration_ms, status) VALUES (2, 'export', 3, 'ok');";
+
+const TABLES_ON_PROJECTS: [&str; 7] = [
+    "projects",
+    "folders",
+    "dashboards",
+    "widgets",
+    "project_permissions",
+    "folder_permissions",
+    "query_logs",
+];
+
+/// Every row of the tables above as JSON text, over the columns the table
+/// had at schema 5, so the dump taken before and after is comparable.
+async fn dump(conn: &mut SqliteConnection) -> Result<Vec<(String, Vec<String>)>, sqlx::Error> {
+    let mut dumped = Vec::new();
+    for table in TABLES_ON_PROJECTS {
+        let columns: Vec<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+            "SELECT name FROM pragma_table_info('{table}') \
+             WHERE name NOT IN ('db_host', 'db_port', 'db_user', 'db_password_enc')"
+        )))
+        .fetch_all(&mut *conn)
+        .await?;
+        let pairs: Vec<String> = columns.iter().map(|c| format!("'{c}', \"{c}\"")).collect();
+        let rows: Vec<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+            "SELECT json_object({}) FROM {table} ORDER BY rowid",
+            pairs.join(", ")
+        )))
+        .fetch_all(&mut *conn)
+        .await?;
+        dumped.push((table.to_owned(), rows));
+    }
+    Ok(dumped)
+}
+
+#[tokio::test]
+async fn the_projects_rebuild_keeps_every_row_and_every_link() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("app.db");
+    write_schema(&path, 5).await.unwrap();
+    let mut conn = SqliteConnectOptions::new()
+        .filename(&path)
+        .foreign_keys(true)
+        .connect()
+        .await
+        .unwrap();
+    sqlx::raw_sql(EXTRA_ROWS).execute(&mut conn).await.unwrap();
+    let before = dump(&mut conn).await.unwrap();
+    conn.close().await.unwrap();
+    assert_eq!(before[0].1.len(), 2);
+
+    let pool = bi_store::db::open(&path).await.unwrap();
+    let mut conn = pool.acquire().await.unwrap();
+    assert_eq!(dump(&mut conn).await.unwrap(), before);
+    drop(conn);
+
+    let broken: Vec<(String,)> = sqlx::query_as("SELECT \"table\" FROM pragma_foreign_key_check")
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+    assert!(broken.is_empty());
+
+    // Every connection the pool opens enforces foreign keys again.
+    let mut held = Vec::new();
+    for _ in 0..4 {
+        let mut conn = pool.acquire().await.unwrap();
+        let on: i64 = sqlx::query_scalar("PRAGMA foreign_keys")
+            .fetch_one(&mut *conn)
+            .await
+            .unwrap();
+        assert_eq!(on, 1);
+        held.push(conn);
+    }
+    drop(held);
+
+    // The deleted project's id (3) is not given out again.
+    let fresh = projects::create(&pool, &common::project_input("fresh"))
+        .await
+        .unwrap();
+    assert_eq!(fresh.id, 4);
+    assert_eq!((fresh.db_host, fresh.db_password_enc), (None, None));
 }

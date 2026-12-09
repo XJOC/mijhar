@@ -61,6 +61,32 @@ pub struct ActiveSession {
     pub user: User,
 }
 
+/// A project database password after the server encrypted it: the nonce, then
+/// the ciphertext and its tag. The store only keeps the bytes; it never sees
+/// the password or the key. `Debug` hides the bytes, so no log line or panic
+/// message can carry them.
+#[derive(Clone, PartialEq, Eq, sqlx::Type)]
+#[sqlx(transparent)]
+pub struct SealedPassword(Vec<u8>);
+
+impl SealedPassword {
+    pub fn new(bytes: Vec<u8>) -> Self {
+        Self(bytes)
+    }
+
+    pub fn as_bytes(&self) -> &[u8] {
+        &self.0
+    }
+}
+
+impl std::fmt::Debug for SealedPassword {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("SealedPassword(..)")
+    }
+}
+
+/// `env_url_key` and the `db_*` columns are two ways to reach the project
+/// database; the schema allows exactly one of them to be set.
 #[derive(Debug, Clone, PartialEq, Eq, FromRow)]
 pub struct Project {
     pub id: i64,
@@ -68,7 +94,13 @@ pub struct Project {
     pub slug: String,
     /// Kept as text: the engine decides which kinds it supports.
     pub kind: String,
-    pub env_url_key: String,
+    /// Name of the environment variable that holds the URL.
+    pub env_url_key: Option<String>,
+    pub db_host: Option<String>,
+    pub db_port: Option<i64>,
+    pub db_user: Option<String>,
+    /// `None` until a password is entered.
+    pub db_password_enc: Option<SealedPassword>,
     pub db_name: String,
     pub max_connections: i64,
     pub max_rows: i64,

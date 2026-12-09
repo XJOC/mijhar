@@ -8,7 +8,7 @@ use std::time::Duration;
 use bi_engine::EngineError;
 use bi_engine::executor::{Execution, Format, Query, Status, execute};
 use bi_engine::limits::{Limits, QueryLimiter};
-use bi_engine::source::{ProjectSource, SourceKind, Sources};
+use bi_engine::source::{Connection, ProjectSource, SourceKind, Sources};
 use bi_engine::template::{VarKind, Variable};
 use serde_json::{Value, json};
 
@@ -16,7 +16,7 @@ fn project(max_rows: u64, max_bytes: usize, timeout: Duration) -> ProjectSource 
     ProjectSource {
         id: 1,
         kind: SourceKind::Postgres,
-        env_url_key: "MIJHAR_TEST_URL".to_owned(),
+        connection: Connection::EnvUrl("MIJHAR_TEST_URL".to_owned()),
         db_name: "shop".to_owned(),
         // One connection: if a cut connection went back dirty, the next
         // query on the same pool would get it.
@@ -224,7 +224,7 @@ async fn a_slow_query_ends_as_a_timeout() {
 #[tokio::test]
 async fn a_missing_url_variable_is_not_configured() {
     let mut missing = roomy();
-    missing.env_url_key = "MIJHAR_TEST_URL_THAT_IS_NEVER_SET".to_owned();
+    missing.connection = Connection::EnvUrl("MIJHAR_TEST_URL_THAT_IS_NEVER_SET".to_owned());
     let execution = run_with(&missing, "SELECT 1", &[], Format::Json).await;
     assert_eq!(execution.error, Some(EngineError::SourceNotConfigured));
 }

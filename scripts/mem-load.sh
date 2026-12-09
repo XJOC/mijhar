@@ -95,7 +95,7 @@ prepare() {
 
   local project folder
   project=$(create projects "{\"name\":\"mem\",\"slug\":\"mem\",\"kind\":\"${MEM_KIND:-mysql}\",
-    \"env_url_key\":\"MEM_DB_URL\",\"db_name\":\"${MEM_DB_NAME:-memdb}\",\"max_connections\":4,
+    \"env_url_key\":\"MEM_DB_URL\",\"connection\":null,\"db_name\":\"${MEM_DB_NAME:-memdb}\",\"max_connections\":4,
     \"max_rows\":1000000,\"max_bytes\":8388608,\"query_timeout_ms\":30000,\"is_active\":true}")
   folder=$(create folders "{\"project_id\":$project,\"name\":\"mem\",\"sort_order\":0}")
   DASHBOARD=$(create dashboards "{\"folder_id\":$folder,\"title\":\"mem\",\"description\":\"\",\"layout\":\"seamed\",

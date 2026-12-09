@@ -4,6 +4,13 @@
 pub(super) mod dashboards;
 mod folders;
 mod permissions;
+#[cfg(test)]
+mod project_connection_tests;
+#[cfg(test)]
+#[cfg(feature = "live-db")]
+mod project_live_tests;
+#[cfg(test)]
+mod project_secrecy_tests;
 mod projects;
 pub(super) mod tabs;
 mod users;
