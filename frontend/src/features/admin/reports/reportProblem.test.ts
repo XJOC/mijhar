@@ -49,7 +49,7 @@ test('a refused address offers to remove that person, and never one who already 
 });
 
 test('no recipient allowed to see it leads to the recipients, and a mail failure to another send', () => {
-  expect(problem({ status: 'failed', error_code: 'recipient_forbidden', sent_count: 0 })).toMatchObject({ edit: true, resend: false, fix: 'report.fix.recipients' });
+  expect(problem({ status: 'failed', error_code: 'recipient_forbidden', sent_count: 0 })).toMatchObject({ edit: 'report.change_recipients', resend: false, fix: 'report.fix.recipients' });
   expect(problem({ status: 'failed', error_code: 'smtp_unavailable' })).toMatchObject({ resend: true, fix: 'report.fix.mail' });
 });
 
@@ -64,4 +64,10 @@ test('each run is told in one line: who it reached, what failed, and how it was 
   expect(runLine(run({ sent_count: 2, rejected_user_ids: [1] }), VIEW)).toBe('وصل إلى 2 من 3، ورُفض عنوان واحد');
   expect(runLine(run({ status: 'failed', trigger: 'retry', error_code: 'smtp_unavailable', sent_count: 0 }), VIEW)).toBe(`${codeMessage('smtp_unavailable')}، إعادة محاولة`);
   expect(runLine(run({ sent_count: 0, recipient_count: 0 }), VIEW)).toBe('لم يبقَ من يستلمه');
+});
+
+test('a saved filter that is gone leads to the editor and offers no send that would fail the same way', () => {
+  const found = problem({ status: 'failed', error_code: 'saved_filter_missing', sent_count: 0 });
+  expect(found).toMatchObject({ tone: 'failed', edit: 'action.edit', resend: false, fix: null });
+  expect(found?.causes).toEqual([codeMessage('saved_filter_missing')]);
 });

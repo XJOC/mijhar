@@ -93,9 +93,19 @@ export function bodyOf(draft: ReportDraft, view: DashboardView): ReportBody {
   };
 }
 
-/** The saved report with one change, for pause, resume and removing a recipient from the list. */
+/**
+ * The saved report with one change, for pause, resume, removing a recipient from the list and drawing its
+ * message. Its filters go as they are saved: leaving out one the dashboard lost is for the admin to choose, in
+ * the editor. The server refuses such a report unless the change leaves it paused.
+ */
 export function bodyFromReport(report: ReportSchedule, view: DashboardView, change: Partial<ReportBody>): ReportBody {
-  return { ...bodyOf(draftFromReport(report), view), ...change };
+  return { ...bodyOf(draftFromReport(report), view), filters: report.filters, ...change };
+}
+
+/** Names that hold a value and that the dashboard has no filter for: `bodyOf` leaves them out. */
+export function goneFilters(view: DashboardView, filters: FilterValues): string[] {
+  const known = new Set(view.filters.map((filter) => filter.name));
+  return Object.keys(filters).filter((name) => !known.has(name) && (filters[name] ?? []).some((value) => value !== ''));
 }
 
 /** Two plain dates with the first after the last: the report would be empty every time. */

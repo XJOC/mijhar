@@ -35,9 +35,9 @@ function Actions({ reportId, problem, sendOff, removing, onResend, onRemove }: R
           {t('report.how_arrived')}
         </Link>
       )}
-      {problem.edit && (
+      {problem.edit !== null && (
         <Link to={reportPath(reportId, '/edit')} className={link}>
-          {t('report.change_recipients')}
+          {t(problem.edit)}
         </Link>
       )}
       {problem.resend && (

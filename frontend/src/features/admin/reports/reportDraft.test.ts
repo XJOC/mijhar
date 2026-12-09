@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 
 import type { DashboardView, ReportSchedule, Widget } from '../../../api/types';
-import { blankDraft, bodyFromReport, bodyOf, canPreview, copiedFilters, daysFor, queryCards, saveProblem } from './reportDraft';
+import { blankDraft, bodyFromReport, bodyOf, canPreview, copiedFilters, daysFor, goneFilters, queryCards, saveProblem } from './reportDraft';
 
 const widget = (id: number, chart_type: Widget['chart_type'], position: number, tab_id: number | null = null): Widget => ({
   id, dashboard_id: 11, tab_id, title: `w${String(id)}`, chart_type, body: null, visual_config: {} as Widget['visual_config'], position, width: 1, height: 1, project_id: 1,
@@ -74,4 +74,17 @@ test('a change from the list sends the saved report with that one change', () =>
     recipients: [{ user_id: 9, name: 'a', email: 'a@x', left: false }, { user_id: 7, name: 'b', email: 'b@x', left: true }], paused: false, next_run_at: null, last_run: null,
   };
   expect(bodyFromReport(saved, VIEW, { paused: true })).toMatchObject({ paused: true, recipients: [9, 7], hidden_widgets: [], name: 'أسبوعي' });
+});
+
+test('a change from the list never drops a filter the dashboard lost: the saved values go as they are', () => {
+  const filters = { city: ['جدة'], country: ['SA'], from: [''] };
+  const saved = { id: 1, dashboard_id: 11, name: 'r', cadence: 'weekly', weekdays: [0], month_day: null, hour: 8, filters, hidden_widgets: [], recipients: [], paused: false, next_run_at: null, last_run: null } as ReportSchedule;
+  for (const change of [{ paused: true }, { paused: false }, { recipients: [9] }]) {
+    expect(bodyFromReport(saved, VIEW, change).filters).toEqual(filters);
+  }
+});
+
+test('the filters the dashboard lost are named only when they hold a value', () => {
+  expect(goneFilters(VIEW, { city: ['جدة'], country: ['SA'], region: [''], zone: [] })).toEqual(['country']);
+  expect(goneFilters(VIEW, { city: ['جدة'] })).toEqual([]);
 });

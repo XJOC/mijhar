@@ -13,8 +13,8 @@ export interface Problem {
   causes: string[];
   fix: MessageKey | null;
   resend: boolean;
-  /** Leads to the editor, where the recipients are changed. */
-  edit: boolean;
+  /** The words of the link to the editor, where this is put right; null when the editor does not help. */
+  edit: MessageKey | null;
   /** The project whose connection can be tried. */
   testProjectId: number | null;
   openCard: QueryWidget | null;
@@ -24,7 +24,7 @@ export interface Problem {
   remove: { id: number; name: string }[];
 }
 
-const NONE = { fix: null, resend: false, edit: false, testProjectId: null, openCard: null, arrivedRun: null, remove: [] };
+const NONE = { fix: null, resend: false, edit: null, testProjectId: null, openCard: null, arrivedRun: null, remove: [] };
 
 const DATABASE_CODES: ReadonlySet<string> = new Set(['source_unavailable', 'query_timeout']);
 
@@ -52,7 +52,11 @@ function failedRun(run: ReportRun, cards: readonly QueryWidget[]): Problem {
     return allCardsFailed(run, cards);
   }
   if (run.error_code === 'recipient_forbidden') {
-    return { ...base, causes: [t('report.problem.forbidden')], fix: 'report.fix.recipients', edit: true };
+    return { ...base, causes: [t('report.problem.forbidden')], fix: 'report.fix.recipients', edit: 'report.change_recipients' };
+  }
+  // Its cause already says what to do, and another send would fail the same way.
+  if (run.error_code === 'saved_filter_missing') {
+    return { ...base, causes: [codeMessage(run.error_code)], edit: 'action.edit' };
   }
   const mail = run.error_code?.startsWith('smtp_') === true;
   return { ...base, causes: [codeMessage(run.error_code)], fix: mail ? 'report.fix.mail' : null, resend: true };

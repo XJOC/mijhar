@@ -8,7 +8,8 @@ import { useNow } from '../../public/useNow';
 import { RecipientsGroup } from '../alerts/RecipientsGroup';
 import { EditorBar, EditorHeader, EditorTabs, type EditorTab } from '../EditorHeader';
 import { CardsGroup } from './CardsGroup';
-import { bodyOf, canPreview, nameOf, queryCards, saveProblem } from './reportDraft';
+import { GoneFiltersNotice } from './GoneFiltersNotice';
+import { bodyOf, canPreview, goneFilters, nameOf, queryCards, saveProblem } from './reportDraft';
 import { ReportFiltersGroup } from './ReportFiltersGroup';
 import { ReportGroup } from './ReportGroup';
 import { REPORTS_PATH, reportPath } from './reportPaths';
@@ -34,6 +35,7 @@ export function ReportEditor({ editingId, initial, fixedDashboard, saved, places
   const runnable = canPreview(draft, view);
   const preview = useReportPreview(runnable ? body : null);
   const problem = saveProblem(draft, view);
+  const gone = view === undefined ? [] : goneFilters(view, draft.filters);
   const saving = useReportSave({ editingId, body, problem, email: me.email, offset });
   const header = {
     note: saving.note,
@@ -50,6 +52,7 @@ export function ReportEditor({ editingId, initial, fixedDashboard, saved, places
       <EditorTabs label={t('admin.reports')} tab={tab} onTab={setTab} />
       <div className="grid flex-1 grid-cols-[25rem_minmax(0,1fr)] max-sheet:grid-cols-[21.25rem_minmax(0,1fr)] max-phone:block">
         <form onSubmit={(event) => event.preventDefault()} className={`border-e border-seam bg-panel ${tab === 'settings' ? '' : 'max-phone:hidden'}`}>
+          {gone.length > 0 && <GoneFiltersNotice names={gone} />}
           <ReportGroup places={places} dashboardId={draft.dashboardId} fixed={fixedDashboard} name={nameOf(draft, view)} onDashboard={chooseDashboard} onName={(name) => patch({ name })} />
           <TimingGroup draft={draft} now={now} offset={offset} onChange={patch} />
           <RecipientsGroup users={users} me={me} reach={reachOf(draft, view, places)} selected={draft.recipients} hint={t('report.hint_recipients')} onChange={(recipients) => patch({ recipients })} />
