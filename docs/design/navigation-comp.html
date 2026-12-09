@@ -42,9 +42,9 @@ ul { list-style: none; margin: 0; padding: 0; }
 kbd { font: 500 12px/1.4 var(--font-mono); padding: 0 6px; border: 1px solid var(--seam-strong); border-radius: var(--r); color: var(--muted); direction: ltr; unicode-bidi: isolate; }
 
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 32px; padding-inline: 11px; border: 1px solid var(--seam-strong); border-radius: var(--r); font-size: calc(14px * var(--fs)); font-weight: 500; white-space: nowrap; transition: background-color .15s var(--ease), border-color .15s var(--ease); }
-.btn:hover, .btn[aria-expanded="true"] { background: var(--panel-2); }
+.btn:hover:not(:disabled), .btn[aria-expanded="true"] { background: var(--panel-2); }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-.btn.primary:hover { background: color-mix(in oklab, var(--accent) 86%, var(--ink)); }
+.btn.primary:hover:not(:disabled) { background: color-mix(in oklab, var(--accent) 86%, var(--ink)); }
 .btn.danger { border-color: var(--down); color: var(--down); }
 .btn.danger:hover { background: color-mix(in oklab, var(--down) 12%, transparent); }
 .btn:disabled { color: var(--muted); background: none; border-color: var(--seam); cursor: default; }
@@ -231,8 +231,8 @@ a.pcell:hover { background: var(--panel-2); }
 .acct-id { padding: 10px 10px 8px; }
 .acct-id b { display: block; font-weight: 600; }
 .acct-id small { display: block; font-size: calc(13px * var(--fs)); color: var(--muted); }
-.seg { display: flex; padding: 2px; border: 1px solid var(--seam); border-radius: var(--r-m); background: var(--bg); }
-.seg button { flex: 1; height: 28px; border-radius: var(--r); font-size: calc(13px * var(--fs)); color: var(--ink-2); }
+.seg { display: flex; gap: 2px; padding: 3px; border: 1px solid var(--seam); border-radius: var(--r-m); background: var(--bg); }
+.seg button { flex: 1; height: 28px; padding-inline: 8px; border-radius: var(--r); font-size: calc(13px * var(--fs)); color: var(--ink-2); }
 .seg button[aria-checked="true"] { background: var(--panel-2); color: var(--ink); font-weight: 500; box-shadow: inset 0 0 0 1px var(--seam-strong); }
 .acct-row { padding: 4px 10px 10px; }
 .acct-row > span { display: block; margin-bottom: 6px; font-size: calc(13px * var(--fs)); color: var(--muted); }
@@ -307,6 +307,7 @@ dialog { padding: 0; color: var(--ink); }
 dialog::backdrop { background: none; backdrop-filter: brightness(.5); }
 .dlg { width: min(460px, calc(100vw - 32px)); max-height: min(620px, calc(100vh - 64px)); border: 1px solid var(--seam-strong); border-radius: var(--r-m); background: var(--panel); }
 .dlg[open] { display: flex; flex-direction: column; }
+.dlg-form { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .dlg-h { padding: 16px 16px 4px; }
 .dlg-h h2 { font-size: calc(16px * var(--fs)); font-weight: 600; }
 .dlg-h p { font-size: calc(13px * var(--fs)); color: var(--muted); }
@@ -446,7 +447,7 @@ dialog::backdrop { background: none; backdrop-filter: brightness(.5); }
 <div class="undo" id="undo" role="status" hidden></div>
 
 <dialog class="dlg" id="moveDlg" aria-labelledby="moveTitle">
-  <form method="dialog" style="display:contents">
+  <form method="dialog" class="dlg-form">
     <div class="dlg-h"><h2 id="moveTitle"></h2><p>اختر المجلد الذي تنتقل إليه. تراها بعد النقل من يملك صلاحية المجلد الجديد.</p></div>
     <div class="dlg-b">
       <label class="filter-in" style="margin:0"><svg class="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg><input id="moveQ" placeholder="ابحث عن مجلد" aria-label="ابحث عن مجلد" autocomplete="off"></label>
@@ -762,6 +763,7 @@ function renderDash(id, q) {
   const pName = PRESETS.find((p) => p[0] === S.period)[1];
   h += `<div class="filters" role="toolbar" aria-label="الفلاتر"><button class="chip" id="perChip" data-act="period" aria-haspopup="dialog" aria-expanded="false" aria-controls="perPop"><span><span class="f-l">الفترة</span> ${pName} <span class="f-d ltr">${a.getTime() === b.getTime() ? iso(a) : `${iso(a)} – ${iso(b)}`}</span></span>${ic('chev')}</button><button class="chip city"><span><span class="f-l">المدينة</span> كل المدن</span>${ic('chev')}</button><span class="fresh">${ic('clock')}آخر تحديث قبل 3 دقائق</span>
   <div class="pop" id="perPop" role="dialog" aria-label="الفترة" hidden><div class="grab" aria-hidden="true"></div><div role="radiogroup" aria-label="فترات جاهزة">${PRESETS.map(([key, l]) => { const [x, y] = range(key); return `<button class="preset" role="radio" aria-checked="${key === S.period}" data-act="preset" data-k="${key}"><span>${l}</span><small class="ltr">${x.getTime() === y.getTime() ? iso(x).slice(5) : `${iso(x).slice(5)} – ${iso(y).slice(5)}`}</small></button>`; }).join('')}</div></div></div>`;
+  if (!d.cards) return h.replace(/<div class="filters"[\s\S]*$/, '') + `<div class="sheet" style="margin-top:18px"><div class="empty"><p>لوحة فارغة.</p><p>${admin() ? 'أضف أول بطاقة من «تعديل»، أو من «جديد» في الشريط العلوي.' : 'لم تُضف إليها بطاقات بعد.'}</p>${admin() ? `<a class="btn" href="editor-comp.html?state=new">${ic('plus')}بطاقة جديدة</a>` : ''}</div></div>` + foot();
   const kpis = [['الإيرادات', 1284500 * k, 'ر.س', 6.5], ['الطلبات', 8412 * k, '', 3.1], ['متوسط السلة', 152.7, 'ر.س', -1.4], ['المرتجعات', 214 * k, '', -0.8]];
   h += '<div class="board">' + kpis.map(([t, v, u, dl]) => `<div class="cell kpi"><div class="c-head"><h2>${t}</h2></div><div class="kpi-v"><span class="num">${t === 'متوسط السلة' ? v.toFixed(1) : fmt(v)}</span>${u ? `<span class="u">${u}</span>` : ''}</div><div class="kpi-d"><span class="delta ${dl > 0 ? 'up' : 'down'}">${dl > 0 ? '▲' : '▼'} ${Math.abs(dl)}%</span><span>مقابل الفترة السابقة</span></div></div>`).join('');
   const n = Math.min(days, 30), pts = Array.from({ length: Math.max(n, 2) }, (_, i) => 120 + 40 * Math.sin(i * .7) + i * 2.2 + ((i * 37) % 17));
