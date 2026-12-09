@@ -15,6 +15,7 @@ use bi_engine::explorer;
 use bi_engine::source::ProjectSource;
 use bi_store::StoreError;
 use bi_store::models::{Project, QuerySource, User};
+use bi_store::repos::recent_views::Kind;
 use bi_store::repos::{permissions, projects};
 
 use crate::auth::CurrentUser;
@@ -24,6 +25,7 @@ use crate::query::slot::hold;
 use crate::query::{self, json_response};
 use crate::rbac;
 use crate::routes::input::{PathParams, QueryParams};
+use crate::routes::me;
 use crate::state::AppState;
 
 pub use self::names::labels;
@@ -59,6 +61,10 @@ pub async fn rows(
     let has_next = page.has_next;
     let run = run_context(&user, &source, QuerySource::Explorer);
     let output = query::logged(&state, run, page.execution).await?;
+    if params.opens_the_table() {
+        let target = format!("{}/{table}", source.id);
+        me::note_view(&state, user.id, Kind::Table, &target).await;
+    }
     let mut response = json_response(output.chunks.into_iter().map(Into::into).collect());
     let has_next = HeaderValue::from_static(if has_next { "true" } else { "false" });
     response.headers_mut().insert(HAS_NEXT, has_next);

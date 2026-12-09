@@ -3,7 +3,7 @@ import { t } from '../../i18n';
 import { ValuesPreview } from './ValuesPreview';
 import { FilterList } from './FilterList';
 import { FilterRow } from './FilterRow';
-import type { FilterDraft } from './filterInput';
+import { rangeChoices, type FilterDraft } from './filterInput';
 import type { Preview } from './usePreview';
 
 // The admin page is narrower than the screen, so the columns follow the room the workbench has: the list
@@ -18,7 +18,7 @@ interface FilterWorkbenchProps {
   drafts: readonly FilterDraft[];
   selected: number;
   current: FilterDraft | undefined;
-  errors: { name: MessageKey | undefined; source: MessageKey | undefined };
+  errors: { name: MessageKey | undefined; source: MessageKey | undefined; range: MessageKey | undefined };
   defaultProjectId: number | null;
   preview: Preview;
   previewPrimary: boolean;
@@ -45,6 +45,8 @@ export function FilterWorkbench({ drafts, selected, current, errors, defaultProj
               draft={current}
               nameError={errors.name}
               sourceError={errors.source}
+              rangeError={errors.range}
+              rangeChoices={rangeChoices(drafts, selected)}
               defaultProjectId={defaultProjectId}
               onChange={onChange}
               onRemove={onRemove}

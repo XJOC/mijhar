@@ -53,6 +53,13 @@ pub(crate) enum Skip {
     Builder(Refusal),
 }
 
+/// Which end of a date range Field Filter a variable holds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum RangeEnd {
+    From,
+    To,
+}
+
 /// One SQL variable of a card.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct CardVariable {
@@ -66,6 +73,9 @@ pub(crate) struct CardVariable {
     pub(crate) tag: String,
     /// Added after the filter's label, so the two ends of a range differ.
     pub(crate) label_suffix: &'static str,
+    /// Set on the two variables a date range Field Filter makes, so the
+    /// dashboard can pair them as one period.
+    pub(crate) range_end: Option<RangeEnd>,
     /// The real column a text Field Filter compares: where a list of its
     /// values can be read from. `None` for every other variable.
     pub(crate) column: Option<Column>,
@@ -84,6 +94,7 @@ impl CardVariable {
             multiple: false,
             tag: name.to_owned(),
             label_suffix: "",
+            range_end: None,
             column: None,
             parameter: None,
         }

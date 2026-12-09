@@ -4,7 +4,7 @@ mod common;
 
 use bi_store::StoreError;
 use bi_store::json_fields::VisualConfig;
-use bi_store::models::{ChartType, Layout};
+use bi_store::models::ChartType;
 use bi_store::repos::dashboards::{self, DashboardInput, TabInput};
 use bi_store::repos::tabs::{self, TabError};
 use bi_store::repos::widgets::{self, WidgetInput};
@@ -14,7 +14,6 @@ fn input() -> DashboardInput {
     DashboardInput {
         title: "Sales".to_owned(),
         description: String::new(),
-        layout: Layout::Seamed,
         filters: Vec::new(),
     }
 }

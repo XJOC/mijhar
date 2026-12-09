@@ -144,9 +144,10 @@ pub struct UserPermissions {
     pub folders: Vec<FolderPermission>,
 }
 
-/// How a dashboard sets its widgets apart: `Seamed` lets them touch with a
-/// thin line between them, `Spaced` gives each a gap and its own frame.
-/// Matches the `CHECK` on `dashboards.layout`. Serde names match the API.
+/// How the cards of every dashboard are set apart: `Seamed` lets them touch
+/// with a thin line between them, `Spaced` gives each a gap and its own frame.
+/// One value for the whole organization (`repos::settings`). Serde names
+/// match the API.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type, Serialize, Deserialize)]
 #[sqlx(rename_all = "lowercase")]
 #[serde(rename_all = "lowercase")]
@@ -161,7 +162,6 @@ pub struct Dashboard {
     pub folder_id: i64,
     pub title: String,
     pub description: String,
-    pub layout: Layout,
     pub filters: Vec<DashboardFilter>,
     pub created_at: NaiveDateTime,
     pub updated_at: NaiveDateTime,
@@ -174,7 +174,6 @@ pub(crate) struct DashboardRow {
     folder_id: i64,
     title: String,
     description: String,
-    layout: Layout,
     filters_json: String,
     created_at: NaiveDateTime,
     updated_at: NaiveDateTime,
@@ -189,7 +188,6 @@ impl TryFrom<DashboardRow> for Dashboard {
             folder_id: row.folder_id,
             title: row.title,
             description: row.description,
-            layout: row.layout,
             filters: json_fields::decode(&row.filters_json)?,
             created_at: row.created_at,
             updated_at: row.updated_at,

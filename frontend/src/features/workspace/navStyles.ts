@@ -1,13 +1,20 @@
-/** A row of the tree (DESIGN.md, Navigation): 32px, ink-2, raised panel on hover. */
-export const navItemClass =
-  'group flex min-h-8 w-full items-center gap-2.5 rounded-sm px-2.5 text-start text-ink-2 no-underline transition-colors duration-150 ease-standard hover:bg-panel-2 hover:text-ink';
+const ROW =
+  'group flex min-h-8 w-full min-w-0 items-center gap-2 rounded-sm pe-2 text-start text-ink-2 no-underline transition-colors duration-150 ease-standard hover:bg-panel-2 hover:text-ink max-phone:min-h-10';
 
-/** The current section: raised panel, ink, weight 500, and its icon in the accent text colour. */
-export const sectionItemClass = `${navItemClass} aria-[current=page]:bg-panel-2 aria-[current=page]:font-medium aria-[current=page]:text-ink`;
+/** A row of the sidebar (DESIGN.md, Navigation): 32px (40px on phones), ink-2, raised panel on hover. */
+export const navItemClass = `${ROW} ps-1.5`;
 
-export const sectionIconClass = 'group-aria-[current=page]:text-accent-text';
+/** The open dashboard, table, folder or project takes the accent wash. */
+export const leafItemClass = `${navItemClass} aria-[current=page]:bg-accent-wash aria-[current=page]:font-medium aria-[current=page]:text-ink`;
 
-/** The current dashboard inside a folder takes the accent wash. */
-export const dashboardItemClass = `${navItemClass} aria-[current=page]:bg-accent-wash aria-[current=page]:font-medium aria-[current=page]:text-ink`;
+/**
+ * A project row: a link whose start is kept free for the chevron button laid
+ * over it, so the wash of the current page covers the whole row.
+ */
+export const projectItemClass = `${ROW} ps-7 font-medium text-ink aria-[current=page]:bg-accent-wash`;
 
-export const groupLabelClass = 'mb-1 px-2.5 text-label text-muted';
+/** A group label such as "المشاريع". */
+export const groupHeadClass = 'mb-0.5 flex items-center justify-between ps-2.5 pe-1.5 text-label text-muted';
+
+/** A count at inline-end of a row. */
+export const countClass = 'ms-auto font-mono text-mono-small font-normal text-muted';

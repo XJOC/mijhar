@@ -95,7 +95,7 @@ function InspectorFoot({ alert, deleting, error, onDelete }: FootProps) {
   return (
     <>
       <div className="px-4">
-        <Link to={`/admin/alerts/${String(alert.id)}/message`} className={`${buttonClass()} no-underline`}>
+        <Link to={`/settings/alerts/${String(alert.id)}/message`} className={`${buttonClass()} no-underline`}>
           <Icon name="eye" />
           {t('alert.preview_message')}
         </Link>
@@ -122,7 +122,7 @@ interface AlertInspectorProps {
 export function AlertInspector({ id, place, mailOn, now, offset, onClose }: AlertInspectorProps) {
   const navigate = useNavigate();
   const detail = useQuery({ queryKey: alertKey(id), queryFn: ({ signal }) => fetchAlert(id, signal) });
-  const actions = useAlertActions(() => void navigate('/admin/alerts', { replace: true }));
+  const actions = useAlertActions(() => void navigate('/settings/alerts', { replace: true }));
   const check = useManualCheck();
 
   if (detail.isPending) {

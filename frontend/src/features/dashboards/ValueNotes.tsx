@@ -18,7 +18,7 @@ const SUB = 'text-label text-muted';
 /** An admin's way to the filter's setup, where the source is edited. */
 function SetupLink({ dashboardId, className = '' }: { dashboardId: number; className?: string }) {
   return (
-    <Link to={`/admin/dashboards/${String(dashboardId)}`} className={`${buttonClass()} no-underline ${className}`}>
+    <Link to={`/dashboards/${String(dashboardId)}/edit`} className={`${buttonClass()} no-underline ${className}`}>
       {t('valuelist.open_setup')}
     </Link>
   );

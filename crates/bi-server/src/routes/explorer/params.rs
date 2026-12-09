@@ -48,6 +48,12 @@ impl TableParams {
         })
     }
 
+    /// The page that opens a table: the first, with no search. Only that one
+    /// counts as the user opening the table, not each turn of the pages.
+    pub fn opens_the_table(&self) -> bool {
+        self.page == Some(1) && self.search.is_none() && self.search_col.is_none()
+    }
+
     /// Required for a page. Their range is the engine's to check, so a page
     /// out of range answers `explorer_invalid_page`.
     pub fn page(&self) -> Result<PageRequest, AppError> {
@@ -112,6 +118,21 @@ mod tests {
                 size: 20
             }
         );
+    }
+
+    #[test]
+    fn only_the_first_page_without_a_search_opens_the_table() {
+        let page = |number: u64, search: Option<String>| TableParams {
+            page: Some(number),
+            per_page: Some(20),
+            search_col: search.as_ref().map(|_| "note".to_owned()),
+            search,
+            ..TableParams::default()
+        };
+        assert!(page(1, None).opens_the_table());
+        assert!(!page(2, None).opens_the_table());
+        assert!(!page(1, text("x")).opens_the_table());
+        assert!(!TableParams::default().opens_the_table());
     }
 
     #[test]

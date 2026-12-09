@@ -1,69 +1,62 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useState } from 'react';
 import { Outlet, useLocation } from 'react-router';
 
 import type { Me } from '../api/types';
+import { readColumnHidden, saveColumnHidden } from '../features/workspace/columnPref';
+import { Drawer } from '../features/workspace/Drawer';
+import { PageCredit } from '../features/workspace/PageCredit';
 import { pageLayout } from '../features/workspace/pageLayout';
+import { ShellContext, type Shell } from '../features/workspace/shell';
 import { Sidebar } from '../features/workspace/Sidebar';
 import { TopBar } from '../features/workspace/TopBar';
-import { useCurrentProject } from '../features/workspace/useCurrentProject';
+import { useDrawer } from '../features/workspace/useDrawer';
+import { useWorkspaceTree } from '../features/workspace/useWorkspaceTree';
+import { ToastHost } from './ToastHost';
 
-interface AppLayoutProps {
-  user: Me;
-}
+// The grid under the 48px top bar: the 240px sidebar (228px at 1240px and
+// below), then the page. A bare page has the page alone. At 760px and below
+// the page scrolls as one document.
+const GRID = {
+  sidebar: 'grid-cols-[240px_minmax(0,1fr)] max-sheet:grid-cols-[228px_minmax(0,1fr)]',
+  bare: 'grid-cols-[minmax(0,1fr)]',
+} as const;
 
 /**
- * The top bar over the tree and the page, each scrolling on its own. At 760px
- * and below the page scrolls as one document and the tree becomes a drawer.
- * The drawer remembers the page it was opened on, so following any link
- * closes it without an effect watching the route.
+ * The top bar over the sidebar and the page, each scrolling on its own. The
+ * person may hide the sidebar; the phone drawer always holds it.
  */
-export function AppLayout({ user }: AppLayoutProps) {
+export function AppLayout({ user }: { user: Me }) {
   const location = useLocation();
-  const current = useCurrentProject();
-  const [openedOn, setOpenedOn] = useState<string | null>(null);
-  const menuOpen = openedOn === location.key;
-  const menuId = useId();
-  const menuButton = useRef<HTMLButtonElement>(null);
-  const { fullBleed, treeless } = pageLayout(location.pathname);
+  const tree = useWorkspaceTree();
+  const drawer = useDrawer(location.key);
+  const [hidden, setHidden] = useState(readColumnHidden);
+  const { bare, fullBleed } = pageLayout(location.pathname);
+  const shown = !bare && !hidden;
 
-  function closeMenu() {
-    setOpenedOn(null);
-    menuButton.current?.focus();
+  function changeHidden(next: boolean) {
+    setHidden(next);
+    saveColumnHidden(next);
   }
-
-  useEffect(() => {
-    if (!menuOpen) {
-      return undefined;
-    }
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setOpenedOn(null);
-        menuButton.current?.focus();
-      }
-    };
-    document.addEventListener('keydown', closeOnEscape);
-    return () => document.removeEventListener('keydown', closeOnEscape);
-  }, [menuOpen]);
+  const shell: Shell = { columnShown: shown, showColumn: !bare && hidden ? () => changeHidden(false) : null };
 
   return (
-    <div className={`grid h-dvh grid-rows-[48px_minmax(0,1fr)] max-phone:block max-phone:h-auto ${treeless ? 'grid-cols-[minmax(0,1fr)]' : 'grid-cols-[240px_minmax(0,1fr)] max-sheet:grid-cols-[228px_minmax(0,1fr)]'}`}>
-      <TopBar
-        user={user}
-        current={current}
-        menuId={menuId}
-        menuOpen={menuOpen}
-        onMenu={() => setOpenedOn(menuOpen ? null : location.key)}
-        menuButtonRef={menuButton}
-      />
-      <Sidebar id={menuId} user={user} current={current} open={menuOpen} drawerOnly={treeless} onClose={closeMenu} />
+    <div className={`grid h-dvh grid-rows-[48px_minmax(0,1fr)] max-phone:block max-phone:h-auto ${shown ? GRID.sidebar : GRID.bare}`}>
+      <TopBar user={user} menuId={drawer.id} menuOpen={drawer.open} onMenu={drawer.toggle} menuButtonRef={drawer.button} />
+      <Drawer id={drawer.id} open={drawer.open} onClose={drawer.close}>
+        <Sidebar user={user} tree={tree} onHide={() => changeHidden(true)} hidden={hidden || bare} />
+      </Drawer>
       <div
         aria-hidden="true"
-        onClick={() => setOpenedOn(null)}
-        className={`fixed inset-0 z-15 hidden bg-scrim transition-opacity duration-200 ease-standard max-phone:block ${menuOpen ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
+        onClick={drawer.dismiss}
+        className={`fixed inset-0 z-15 hidden bg-scrim transition-opacity duration-200 ease-standard max-phone:block ${drawer.open ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
       />
-      <main className={`min-h-0 min-w-0 ${fullBleed ? 'overflow-hidden max-phone:overflow-visible' : 'overflow-auto px-6 pt-4.5 pb-6 max-phone:overflow-visible max-phone:px-3.5 max-phone:pt-3.5'}`}>
-        <Outlet />
-      </main>
+      <ShellContext value={shell}>
+        <main className={`min-h-0 min-w-0 ${fullBleed ? 'overflow-hidden max-phone:overflow-visible' : 'overflow-auto px-6 pt-4.5 pb-6 max-phone:overflow-visible max-phone:px-3.5 max-phone:pt-3.5'}`}>
+          <Outlet />
+          {!fullBleed && <PageCredit className="mt-6" />}
+        </main>
+      </ShellContext>
+      <ToastHost />
     </div>
   );
 }

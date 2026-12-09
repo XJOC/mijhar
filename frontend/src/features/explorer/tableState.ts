@@ -97,7 +97,7 @@ export function nextSort(current: TableState['sort'], column: string): TableStat
 
 export function tablePath(projectId: number, table: string, state: TableState = FIRST_PAGE): string {
   const search = writeTableState(state).toString();
-  return `/projects/${String(projectId)}/tables/${encodeURIComponent(table)}${search === '' ? '' : `?${search}`}`;
+  return `/data/${String(projectId)}/${encodeURIComponent(table)}${search === '' ? '' : `?${search}`}`;
 }
 
 /** Where a cell of a related column leads: the referenced table, filtered on the cell's value. NULL leads nowhere. */

@@ -9,13 +9,15 @@ use axum::extract::State;
 use bi_store::StoreError;
 use bi_store::json_fields::{DashboardFilter, VisualConfig};
 use bi_store::models::{ChartType, Dashboard, Layout, Tab, Widget};
-use bi_store::repos::public_links::{self, PublicLink};
-use bi_store::repos::{dashboards, tabs, widgets};
+use bi_store::repos::public_links;
+use bi_store::repos::{dashboards, settings, tabs, widgets};
 use serde::Serialize;
 
 use crate::error::AppError;
+use crate::query::filters::{self, FilterValues};
 use crate::routes::input::PathParams;
 use crate::routes::public::open_link;
+use crate::routes::public::run::saved_filters;
 use crate::state::AppState;
 
 #[derive(Debug, Serialize)]
@@ -57,12 +59,18 @@ struct PublicWidget {
 }
 
 impl PublicDashboard {
-    fn new(link: &PublicLink, dashboard: Dashboard, tabs: Vec<Tab>, widgets: Vec<Widget>) -> Self {
+    fn new(
+        values: &FilterValues,
+        layout: Layout,
+        dashboard: Dashboard,
+        tabs: Vec<Tab>,
+        widgets: Vec<Widget>,
+    ) -> Self {
         Self {
-            filters: shown_filters(link, &dashboard.filters),
+            filters: shown_filters(values, &dashboard.filters),
             title: dashboard.title,
             description: dashboard.description,
-            layout: dashboard.layout,
+            layout,
             tabs: tabs
                 .into_iter()
                 .map(|tab| PublicTab {
@@ -89,15 +97,14 @@ impl PublicDashboard {
     }
 }
 
-/// The dashboard's filters that have a saved value in the link. A filter
-/// deleted from the dashboard since is not shown.
-fn shown_filters(link: &PublicLink, defined: &[DashboardFilter]) -> Vec<PublicFilter> {
+/// The dashboard's filters that have a value in the link, as dates when the
+/// link saved them relative. A filter deleted from the dashboard since is
+/// not shown.
+fn shown_filters(saved: &FilterValues, defined: &[DashboardFilter]) -> Vec<PublicFilter> {
     defined
         .iter()
         .filter_map(|filter| {
-            let values: Vec<String> = link
-                .filters
-                .0
+            let values: Vec<String> = saved
                 .get(&filter.name)?
                 .iter()
                 .filter(|value| !value.is_empty())
@@ -128,9 +135,17 @@ pub async fn get(
         .map_err(gone)?;
     let tabs = tabs::list(pool, link.dashboard_id).await?;
     let widgets = widgets::list(pool, link.dashboard_id).await?;
+    let layout = settings::board_layout(pool).await?;
     // A failed note must not fail the page.
     if let Err(error) = public_links::touch_opened(pool, link.id).await {
         tracing::warn!(link_id = link.id, %error, "public link open not noted");
     }
-    Ok(Json(PublicDashboard::new(&link, dashboard, tabs, widgets)))
+    let shown = filters::resolve_today(
+        &state,
+        &dashboard.filters,
+        &saved_filters(&link, &dashboard.filters),
+    )?;
+    Ok(Json(PublicDashboard::new(
+        &shown, layout, dashboard, tabs, widgets,
+    )))
 }

@@ -7,7 +7,6 @@ use bi_store::StoreError;
 use bi_store::repos::alerts::{MAX_RECIPIENTS, Recipient};
 use bi_store::repos::{permissions, users};
 use serde::Serialize;
-use sqlx::types::chrono::NaiveDateTime;
 
 use crate::error::AppError;
 use crate::routes::card::Card;
@@ -31,11 +30,6 @@ impl From<Recipient> for RecipientBody {
             left: recipient.left_at.is_some(),
         }
     }
-}
-
-/// Times go out as the store keeps them: UTC, `YYYY-MM-DD HH:MM:SS`.
-pub fn timestamp(at: NaiveDateTime) -> String {
-    at.format("%Y-%m-%d %H:%M:%S").to_string()
 }
 
 /// The recipients: one to 50, each a user who is active and may run every

@@ -1,28 +1,28 @@
 # Navigation: rules, routes and needs
 
-Status: the reference page is `docs/design/navigation-comp.html`. The owner approved the decisions this design rests on in `docs/reports/ux-review.md` ("المعتمد"). The layout itself was chosen by the designer, as the track asks, and the finish reviewer's `ship` verdict is the gate. Revised by `design-nav-fix` after the owner's notes of 2026-12-09 (the column repeated the page's list, and the browse pages read as data tables); the comparison and both audits are in `docs/reports/design-nav-fix.md`. The navigation rules below are already copied into `DESIGN.md` (Navigation and Layout). The routes, the API and the store needs are a proposal for the manager to move into `PROJECT_PLAN.md`.
+> `navigation-comp.html` draws the earlier shape (a rail of four sections). The sidebar that is built is described here and in `DESIGN.md` (Navigation and Layout); the track `nav-sidebar` replaced the rail on 2026-12-10, after the owner tried the first build.
+
+Status: the sidebar has no reference page (this file and `DESIGN.md` are the design); `docs/design/navigation-comp.html` shows the earlier shape. The owner approved the decisions this design rests on in `docs/reports/ux-review.md` ("المعتمد"). The layout itself was chosen by the designer, as the track asks, and the finish reviewer's `ship` verdict is the gate. Revised by `design-nav-fix` after the owner's notes of 2026-12-09 (the column repeated the page's list, and the browse pages read as data tables); the comparison and both audits are in `docs/reports/design-nav-fix.md`. The navigation rules below are already copied into `DESIGN.md` (Navigation and Layout). The routes, the API and the store needs are a proposal for the manager to move into `PROJECT_PLAN.md`.
 
 ## Decisions this design rests on
 
 - Top bar: logo, search, "جديد" for admins, the account menu (language, theme, sign out). No project switcher.
-- Four fixed sections: home, dashboards, data, settings (admins only, at the foot).
+- One sidebar on every page but the card and text editors: home, favorites, projects with their folders, databases, and settings (admins only, at the foot). No rail of sections.
 - Settings live in three places only: the settings page, the dashboard's edit mode, the account menu.
 - Card shape (seamed or spaced) is one setting for the whole organisation, under settings › general. Not per dashboard.
 - No start dashboard chosen by an admin.
 - Data goes database, then table, then record, per the table-browse permission of each project. The database step is skipped when there is one.
 
-## The layout: map and switcher
+## The layout: one sidebar
 
-Three layouts were drawn in the same identity and measured against the owner's two daily tasks (open a dashboard and change its period; find a record in a table): first in `docs/reports/design-navigation.md`, then again for the owner's notes in `docs/reports/design-nav-fix.md`.
+The owner tried the rail-and-column build and asked for one permanent sidebar like Metabase's, visible from the first screen.
 
-**The rule the layout proves: no two regions on one screen show the same list.** If the column lists projects, the main area shows something the column does not, or the page has no column.
+**The rule the layout keeps: no two regions on one screen show the same list.** The sidebar lists the places (projects, folders, databases). The page lists what is in the place (dashboards, tables).
 
-It holds through two kinds of page:
-
-- **Map pages** have no column. The main area is the map itself: home, `/dashboards`, `/projects/:id`, `/folders/:id`, `/data`, `/data/:id`.
-- **Work pages** keep the column beside the work: a dashboard (and its edit route), a table (`/data/:id/:table`), a settings page. The main area shows the board, the rows or the settings, never a list the column has. The column moves sideways: a sibling dashboard or table is one click.
-
-The rail picks the section and always leads to the section's first page. A project, folder or database row in the column only opens and closes, so no click inside the column lands on a map page, where the column is gone. The ways to a map page are named links: the rail item, the crumbs, and "عرض الكل" at the head of the tree.
+- A folder lists its dashboards in the sidebar only while one of them is open, and a database lists its tables only while one of them is open. On those pages the main area is the dashboard or the table.
+- `/projects/:id`, `/folders/:id` and `/data/:id` list the dashboards and tables as tiles and cells; the sidebar shows the project, folder or database as the current place, without their contents.
+- The home page shows what was opened lately, and nothing the sidebar already lists.
+- A project row's name opens its page; its chevron opens and closes its folders. A folder or database row is a link.
 
 ## Rules (as written into DESIGN.md)
 
@@ -33,34 +33,25 @@ The rail picks the section and always leads to the section's first page. A proje
 - **"جديد"** offers "لوحة جديدة" (in the current folder, or "تختار مجلدها بعد الاسم"), "بطاقة في هذه اللوحة" (only on a dashboard), and "مجلد جديد" (in the current project). Each opens its inline row on the page where the thing will live. Viewers do not see the button.
 - **Account menu** (the avatar): the name, the email in Latin, the role; "المظهر" as a three-way segmented control (داكن | فاتح | تلقائي, which follows the device); focus enters on the checked option; "اللغة" as one row per language (unchanged rule); a seam; "تسجيل الخروج". It is the only place for personal settings.
 
-### Rail
-- 72px at inline-start, on the ground, with a seam at inline-end.
-- One 60px item per section: a 20px line icon over a 12px label. Hover takes the raised panel. The current section takes the raised panel, ink text, weight 500 and an accent-text icon, and `aria-current="page"`.
-- Order: الرئيسية, اللوحات, البيانات, and الإعدادات pushed to the foot.
-- البيانات shows only when the person may browse the tables of at least one project. الإعدادات shows only to admins. A viewer without table browsing sees two items.
-- الإعدادات carries a 7px coral dot when a scheduled report's last send failed or an alert's check failed; its `aria-label` says it in words ("الإعدادات، تقرير واحد لم يُرسل").
-- An item always opens its section's first page, the current one included. Hiding the column is the column's own button, not a second meaning of the rail item.
-
-### Context column (work pages only)
-- 240px (228px at 1240px and below), on the ground, seam at inline-end. A 44px head with the section's name and a 26px "إخفاء القائمة" icon button. The foot, past a seam so a scrolled tree ends cleanly, carries "بواسطة مجهر". The credit shows once per screen: in the column foot when a column shows, otherwise in the page foot (and on phones always in the page foot).
-- Hidden by the person, it stays hidden (saved in the browser), and a "إظهار القائمة" icon button sits at the start of the breadcrumb of every work page.
-- Map pages and the home page have no column.
-- **Rows:** items are 32px (40px on phones), 4px radius. A container row (project, folder, database) is one button with the chevron at inline-start, `aria-expanded`, and its count; the whole row opens and closes it. A leaf row (dashboard, table) is a link; the current one takes the accent wash and `aria-current`.
-- **Dashboards column** (a dashboard and its edit route): "المفضلة" first (when there is any), each with a filled accent-text star; the open dashboard is marked once, in the tree, not in this list. Then "المشاريع" with "عرض الكل" (the map), then the tree: projects, their folders, their dashboards.
-  - Only the current project and folder open by default. A chevron choice wins over the default.
-  - One project: the project level is skipped. Folders sit at the top under the project's name as the group heading, which carries "عرض الكل".
-  - More than eight projects: a filter field ("تصفية المشاريع واللوحات") heads the column. It matches project and dashboard names and opens what matches.
-- **Data column** (a table page): "قواعد البيانات" with "عرض الكل", then the databases as container rows (monogram, name, table count) over their tables in mono with an approximate row count, sorted by name. Only the current database opens by default. With one database, its tables sit under its name as a plain list. More than twelve tables: a filter field ("تصفية الجداول") heads the column. A cut table name keeps its start and loses its end.
-- **The location trace:** guide lines in seam-strong join each child to its parent, a 1px vertical line at inline-start and a 10px tick into the item. The path down to the current dashboard or table is drawn in accent-text, so where you are reads at a glance among twenty projects. It is the only decoration in the column.
-- **Settings column:** the settings menu (below).
+### Sidebar
+- 240px (228px at 1240px and below) at inline-start under the top bar, on the ground, with a seam at inline-end. It is on every page except the card editors and the text editor (`/dashboards/:id/cards/new`, `/cards/:id/edit`, `/editor/new`), which take the full width above 760px; the phone drawer still offers it there.
+- A 44px head with the name "القائمة" and a 26px "إخفاء القائمة" icon button. Hidden by the person, it stays hidden (saved in the browser), and a "إظهار القائمة" icon button starts the breadcrumb of the page (the home headline, the "not found" page and the breadcrumbs of the other pages carry it).
+- Order, top to bottom:
+  1. "الرئيسية".
+  2. "المفضلة": starred dashboards by name with a filled accent-text star. No group when there are none. The open dashboard is marked once, in the projects tree.
+  3. "المشاريع": see Tree.
+  4. "البيانات": each database the person may browse (a person with no table browsing does not see the group), as a link with its monogram and name. When a table of it is open its tables hang under it.
+  5. At the foot, past a seam, "الإعدادات" for admins, and under it a seam and "بواسطة مجهر". Inside the settings pages the settings pages open under "الإعدادات": عام، الأشخاص، الصلاحيات، قواعد البيانات، الروابط العامة، التنبيهات.
+- **Rows:** 32px (40px on phones), 4px radius, ink-2 text that turns ink on hover over the raised panel; the current place takes the accent wash and `aria-current`. Counts sit at inline-end in mono small. Changing page scrolls the sidebar so the current item is in view, and an open database's tables wait for their schema before they are scrolled to.
+- **Tree:** a project row is a link to `/projects/:id` with a chevron button laid over its start (`aria-expanded`, named "فتح <المشروع>"). The project the person is in starts open (the one that holds the open dashboard or folder, or whose page is open); a chevron choice wins over that. Its folders are links to `/folders/:id` with a folder icon and the count of their dashboards, on the location trace. A folder shows its dashboards only while one of them is open. With one project the project level is skipped: the project's name heads the group as a link, and its folders follow.
+- **Filter:** more than eight projects put a filter field ("تصفية المشاريع واللوحات") under the group's label. It matches project, folder and dashboard names, opens what matches and lists the dashboards that match. More than twelve tables in the open database put "تصفية الجداول" over its tables.
+- **Location trace:** a 1px guide in seam-strong joins each child to its parent with a 10px tick; the path down to the open item is drawn in accent-text.
+- **States:** while the tree loads the sidebar shows "الرئيسية" and skeleton rows; when it fails, the message with "إعادة المحاولة"; with no projects, "لا توجد مشاريع متاحة لك بعد". The tables of an open database have their own skeleton and error with a retry.
+- The credit shows once per screen: in the sidebar foot while it shows, otherwise in the page foot (and on phones always in the page foot).
 
 ### Home (`/`)
-- The headline "الرئيسية", no line under it.
-- **المفضلة** leads across the page: starred dashboards as tiles (the shared tile below), four across (three at 1240px and below, one per row on phones). Under the name, the place on one line and, when the dashboard was opened lately, "فتحتها قبل 20 دقيقة" on its own line, so the time is never cut. The filled star un-stars in place.
-- Under it, two columns (one at 1060px and below):
-  - **آخر ما فتحت:** the last dashboards and tables opened, from every device, newest first, **without the starred dashboards**: they sit right above, carrying their own time, so no dashboard shows twice on the home page. Each row: the type icon, the name (tables in mono), the place in muted, and when.
-  - **كل المشاريع:** a seamed grid of project cells (two across, three at 1060px and below, one on phones), each a 32px monogram, the name, and "3 مجلدات · 9 لوحات". Up to eight; past that the heading link reads "عرض الكل (20)".
-- **States:** loading is skeleton tiles, rows and cells; error is "تعذّر تحميل الرئيسية" with "إعادة المحاولة" in the favourites, and the two lists say they wait for it; first visit says "لا لوحات مفضلة" with how to add one, and "لم تفتح شيئاً بعد" with what will appear and where to start. When everything opened lately is starred, the list says so. Outside an error, the projects grid always shows, so there is always a way forward.
+- The headline "الرئيسية" and "آخر ما فتحت": the last dashboards and tables opened, from every device, newest first, as tiles (four across, three at 1240px and below, one on phones). A dashboard tile is the shared tile with the place and "فتحتها قبل 20 دقيقة". A table tile has the same 5:2 frame holding the table mark, the name in mono, its database and the time. Starred dashboards are not left out: favorites are in the sidebar, not on the page.
+- **States:** loading is skeleton tiles; an error is the message with "إعادة المحاولة"; with nothing opened, "لم تفتح شيئاً بعد", where to start (the projects in the sidebar) and the first three projects as links; with no project at all, the empty message and, for an admin, the way to add one.
 
 ### The board in miniature (shared tile)
 - A dashboard tile is the dashboard's own board, drawn small: the seamed 4-column grid in a 5:2 frame, its first six row units (a KPI row is two units, a chart row four), each card a cell on the ground over strong seams. A cell carries one quiet mark of its kind in muted grey: a short bar for a KPI, a line for a line chart, three bars for a bar list, a ring for a pie, three rules for a table. No figures and no accent: it is drawn from the card positions only, so a map page runs no query.
@@ -69,11 +60,8 @@ The rail picks the section and always leads to the section's first page. A proje
 - The whole tile opens the dashboard (the name is the link; the star and the menu sit above it). Hover takes the raised panel; keyboard focus rings the tile inside its edge.
 - Phones: the tile is a row, the miniature 96px wide at inline-start, then the name, the star and the menu.
 
-### Dashboards map
-- **`/dashboards`** (more than one project): the headline "اللوحات", a count line ("6 مشاريع · 27 لوحة"), and "تصفية المشاريع واللوحات" at inline-end. Then one panel per project in a seamed grid (three across, two at 1240px and below, one on phones): the 32px monogram, the name at 600 in ink, "3 مجلدات · 9 لوحات", up to three of its boards in miniature, and its folder names in one muted line. The whole panel opens the project.
-  - The filter matches project names and dashboard names. A project kept for its dashboards shows those boards and "فيه:" with their names as links. Nothing left: "لا مشروع ولا لوحة باسم «…»" with "مسح التصفية".
-  - With one project, `/dashboards` is that project's map, under the headline "اللوحات".
-- **`/projects/:id`** (the project map): the crumbs, the monogram and name as the headline, "3 مجلدات · 9 لوحات", then at inline-end "تصفية اللوحات" (past eight dashboards) and "مجلد جديد" (admins). Then every folder as a group: a heading row (folder icon, the name as a link to the folder at 16px 600, the count in mono, and the admin's "…" right after it) over a seamed grid of its dashboard tiles.
+### Project and folder pages
+- **`/projects/:id`** (the project map): the crumbs (الرئيسية, then the project), the monogram and name as the headline, "3 مجلدات · 9 لوحات", then at inline-end "تصفية اللوحات" (past eight dashboards) and "مجلد جديد" (admins). Then every folder as a group: a heading row (folder icon, the name as a link to the folder at 16px 600, the count in mono, and the admin's "…" right after it) over a seamed grid of its dashboard tiles.
   - Folders are packed in order on five columns (four at 1240px and below, three at 1060px, one on phones): a folder takes as many columns as it has dashboards, so short folders share a row and the page has no half-empty strips. An empty folder takes two. A folder being renamed, confirmed for deletion or given a new dashboard takes the whole row.
 - **`/folders/:id`**: the crumbs, the folder name, "4 لوحات في المتجر الإلكتروني." and, for admins, "لوحة جديدة". Then its tiles on the full width.
 - **Admin actions:**
@@ -94,12 +82,12 @@ One order for every current and designed control:
 On phones, copy and export are icon-only (their labels stay for screen readers), "تعديل" is hidden as today, and the star stays beside the title.
 
 ### Data (`/data`, `/data/:id`)
-- `/data`: the headline "البيانات", one muted line ("6 قواعد تملك فيها صلاحية تصفح الجداول"), then one panel per database in a seamed grid (three across, two at 1240px and below, one on phones): monogram, name, the engine in mono and the table count, and "الأكبر" with its three largest tables as mono chips. The whole panel opens the database. With one database the step is skipped and `/data` opens it.
-- `/data/:id`: the crumbs (when there is more than one database), the monogram and name as the headline, "14 جدولاً · MySQL 8.0", and a "تصفية الجداول" field at inline-end. Then the tables as a seamed grid of cells sorted by name (five across, four at 1240px, three at 1060px, one per row on phones): the name in mono, "128,400 صف تقريباً", and a 2px muted rule of the row count on a log scale against the largest table here, so 58 rows and 588,000 rows read apart at a glance. No icon: every cell is a table. A cell opens the table.
-- `/data/:id/:table` is a work page: the data column beside the rows. The table and record screens are designed in a later track.
+- `/data` has no page: it opens a database (the last one a table was opened from, read from `GET /me/recent`, else the first by name; the only one when there is one). A person with no table browsing lands on `/`. While the recent list loads, a skeleton; if it fails, the first by name.
+- `/data/:id`: the crumbs ("البيانات"), the monogram and name as the headline, "14 جدولاً · MySQL 8.0", and a "تصفية الجداول" field at inline-end. Then the tables as a seamed grid of cells sorted by name (five across, four at 1240px, three at 1060px, one on phones): the name in mono, "128,400 صف تقريباً", and a 2px muted rule of its row count on a log scale against the largest table. The sidebar lists the database as the current place, without its tables.
+- `/data/:id/:table` is a page with the rows; the sidebar lists the tables of its database under it, the open one on the accent wash.
 
 ### Settings (`/settings/*`)
-The column is the settings menu, in four groups. The first has no label, so its first item "عام" is not stuttered under a heading of the same word:
+The sidebar lists the settings pages under "الإعدادات" (the groups below are the order; the labels are not drawn in the sidebar). The first has no label, so its first item "عام" is not stuttered under a heading of the same word:
 
 | Group | Item | Route | Replaces |
 | --- | --- | --- | --- |
@@ -119,14 +107,13 @@ The column is the settings menu, in four groups. The first has no label, so its 
 
 ### Phone (760px and below)
 - The top bar: menu button, brand, then at inline-end search, "جديد" (admins) and the avatar as 40px icon buttons.
-- The menu opens a drawer at inline-start (up to 320px or 88vw) over the scrim, with focus on the current section's tile: the brand and a close button, the rail's items as a row of 56px tiles, then, on a work page, the section's column. On a map page or the home page the drawer is the sections alone, as tall as its tiles: the page under it is already the map. The drawer closes when a link is chosen. Closed, it is hidden from focus.
+- The menu opens a drawer at inline-start (up to 320px or 88vw) over the scrim, with focus on the current item: the brand and a close button, then the sidebar as it is, without its head and foot (the page foot carries the credit). Choosing a link closes it; closed, it is hidden from focus.
 - Menus and the period list open as bottom sheets.
-- Tiles become rows, panels and grids take one column, and the page's filter field takes the full width under the headline.
-- In the drawer, the column has no head (the selected section tile names it) and no foot (the page foot carries the credit).
+- Tiles become rows, grids take one column, and the page's filter field takes the full width under the headline.
 
-### Map grids and states
-- Panels, tiles and cells sit in seamed grids as wide as their cells. A short last row is its own strip under the grid's start side, so no empty cell is drawn.
-- While a map page loads or after it fails, the headline stands alone: no counts for data that has not arrived.
+### Grids and states
+- Tiles and cells sit in seamed grids as wide as their cells. A short last row is its own strip under the grid's start side, so no empty cell is drawn.
+- While a page of tiles or cells loads or after it fails, the headline stands alone: no counts for data that has not arrived.
 
 ## Routes and redirects (proposal)
 
@@ -135,12 +122,13 @@ New routes in the web app:
 | Route | Screen |
 | --- | --- |
 | `/` | Home |
-| `/dashboards` | All projects (or the one project's folders) |
+| `/dashboards` | Redirects to `/` (every project is in the sidebar) |
 | `/projects/:id` | A project's folders |
 | `/folders/:id` | A folder's dashboards |
 | `/dashboards/:id` | Dashboard (unchanged, filters in the query string) |
 | `/dashboards/:id/edit` | Dashboard editor (today `/admin/dashboards/:id`) |
-| `/data`, `/data/:projectId`, `/data/:projectId/:table` | Data |
+| `/data` | Opens a database (see Data) |
+| `/data/:projectId`, `/data/:projectId/:table` | A database's tables, a table's rows |
 | `/settings` → `/settings/general`, `/settings/:page` | Settings |
 
 Old routes redirect with `replace`, keeping their query string:
@@ -150,23 +138,23 @@ Old routes redirect with `replace`, keeping their query string:
 | `/admin`, `/admin/users` | `/settings/general`, `/settings/people` |
 | `/admin/projects`, `/admin/projects/:id` | `/settings/databases`, `/settings/databases/:id` |
 | `/admin/permissions` | `/settings/permissions` |
-| `/admin/dashboards` | `/dashboards` |
+| `/admin/dashboards` | `/` |
 | `/admin/dashboards/:id` | `/dashboards/:id/edit` |
 | `/admin/dashboards/:id/widgets/new`, `/admin/widgets/:id` | `/dashboards/:id/cards/new`, `/cards/:id/edit` |
 | `/projects/:id/tables`, `/projects/:id/tables/:table` | `/data/:id`, `/data/:id/:table` |
 
-A viewer who opens `/settings/*` lands on `/`. A person with no table browsing who opens `/data` lands on `/`. Server API paths do not change.
+A viewer who opens `/settings/*` lands on `/`. A person with no table browsing who opens `/data` lands on `/`. `/dashboards` replaces to `/`. Server API paths do not change.
 
 ## API and store needs (proposal)
 
 1. **Favourites:** a table `favorites (user_id, dashboard_id, created_at, PRIMARY KEY (user_id, dashboard_id))`, deleted with the user or the dashboard. `GET /api/v1/me/favorites` (dashboard ids, newest first), `PUT /api/v1/me/favorites/:dashboard_id`, `DELETE /api/v1/me/favorites/:dashboard_id`. Bounded: 50 per user (`422 invalid_input` past it). Only dashboards the person may open are returned.
 2. **Recents:** a table `recent_views (user_id, kind, target, viewed_at)` with `kind` in `dashboard | table`, kept to the last 8 per user on write. Written by the server when a dashboard is read (`GET /dashboards/:id`) and when a table's first rows page is read, so no extra request. `GET /api/v1/me/recent` returns them, dropping what the person can no longer open. This replaces the browser-only list proposed in `find.md`, because the owner uses the desktop and the phone equally; ⌘K reads the same list.
 3. **Tree:** `GET /workspace/tree` already returns every project the person may see. Each dashboard needs its `card_count`, its `updated_at`, and an `outline` for the board in miniature: for each card that starts in the board's first three rows, `[x, y, w, h, kind]`, with `kind` one of `kpi | line | bar | pie | table | text | other`, at most 12 per dashboard (about 60 bytes a card, so twenty projects stay a few kilobytes). With tabs, the first tab. It is read from the stored layout, never from a query, so the map pages run no SQL. Folders need no date any more (the folder heading shows none).
-4. **Data map:** for each database the person may browse, the engine label ("MySQL 8.0"), the table count, and the three largest tables by approximate rows, for the panels on `/data`. They come from the same schema read that lists the tables with their approximate rows; one summary route (or a field per project in the tree) avoids a request per database.
+4. **Database page:** for the database the person opens, the engine label ("MySQL 8.0"), the table count, and the three largest tables by approximate rows, for the panels on `/data`. They come from the same schema read that lists the tables with their approximate rows; one summary route (or a field per project in the tree) avoids a request per database.
 5. **Move:** `PUT /admin/dashboards/:id` accepts `folder_id` (today "a dashboard does not move to another folder"). Moving across projects is allowed; permissions follow the folder.
 6. **Folder delete:** `DELETE /admin/folders/:id` answers `409 folder_not_empty` while it holds dashboards (a new error code, with its `errors.folder_not_empty` line in both language files).
 7. **Organisation settings:** a table `settings (key, value)` or one row, with `board_layout` in `seamed | spaced`; `GET /api/v1/settings` (every signed-in user, for the board) and `PUT /api/v1/admin/settings`. The dashboard's own `layout` field is dropped from the editor; the import tool stops writing it.
-8. **Attention dot:** the rail's dot reads the counts that the reports and alerts lists already return; no new route.
+8. **Attention dot:** the dot on "الإعدادات" (not built yet) reads the counts that the reports and alerts lists already return; no new route.
 
 ## Open questions
 

@@ -3,6 +3,7 @@ import { Button } from '../../components/Button';
 import { Field, inputClass } from '../../components/form';
 import { t, type MessageKey } from '../../i18n';
 import { FILTER_KINDS, type FilterDraft } from './filterInput';
+import { RangeToField } from './RangeToField';
 import { Segmented } from './Segmented';
 import type { Preview } from './usePreview';
 import { ValuesSourceGroup } from './ValuesSource';
@@ -18,6 +19,10 @@ interface FilterRowProps {
   nameError: MessageKey | undefined;
   /** A failed check of the values query before saving. */
   sourceError: MessageKey | undefined;
+  /** A pairing the server would refuse. */
+  rangeError: MessageKey | undefined;
+  /** The filters this one may end a period with. */
+  rangeChoices: readonly string[];
   /** The dashboard's project, where a new values query starts. */
   defaultProjectId: number | null;
   onChange: (draft: FilterDraft) => void;
@@ -27,7 +32,7 @@ interface FilterRowProps {
 }
 
 /** One filter of the dashboard; nothing is sent until the whole list is saved. */
-export function FilterRow({ draft, nameError, sourceError, defaultProjectId, onChange, onRemove, preview, previewPrimary }: FilterRowProps) {
+export function FilterRow({ draft, nameError, sourceError, rangeError, rangeChoices, defaultProjectId, onChange, onRemove, preview, previewPrimary }: FilterRowProps) {
   return (
     <div className="grid grid-cols-1 gap-3 @min-[560px]:grid-cols-2">
       <Field label={t('filters.name')} hint={t('filters.name_hint')} error={nameError}>
@@ -47,6 +52,7 @@ export function FilterRow({ draft, nameError, sourceError, defaultProjectId, onC
         )}
       </Field>
       <FilterKindFields draft={draft} onChange={onChange} />
+      <RangeToField draft={draft} choices={rangeChoices} error={rangeError} onChange={onChange} />
       <ValuesSourceGroup draft={draft} error={sourceError} defaultProjectId={defaultProjectId} onChange={onChange} preview={preview} previewPrimary={previewPrimary} />
       <div className="@min-[560px]:col-span-2">
         <Button variant="danger" onClick={onRemove}>

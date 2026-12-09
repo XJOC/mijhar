@@ -3,7 +3,7 @@
 
 use axum::http::{Method, StatusCode};
 use bi_store::models::{ProjectPermission, Role};
-use bi_store::repos::permissions;
+use bi_store::repos::{dashboards, permissions};
 use serde_json::{Value, json};
 
 use crate::state::AppState;
@@ -16,18 +16,14 @@ fn city(values_query: Value) -> Value {
             "allowed_values": [], "values_query": values_query })
 }
 
-/// A dashboard body for `POST` (with `folder_id`) or `PUT` (without).
-fn body(folder_id: Option<i64>, filters: &[Value]) -> Value {
-    let mut body = json!({ "title": "Revenue", "description": "", "layout": "seamed",
-                           "filters": filters });
-    if let Some(folder_id) = folder_id {
-        body["folder_id"] = json!(folder_id);
-    }
-    body
+/// A dashboard body, for `POST` and for `PUT` alike.
+fn body(folder_id: i64, filters: &[Value]) -> Value {
+    json!({ "folder_id": folder_id, "title": "Revenue", "description": "",
+            "filters": filters })
 }
 
 async fn create(state: &AppState, cookie: &str, folder: i64, filters: &[Value]) -> Sent {
-    let body = body(Some(folder), filters);
+    let body = body(folder, filters);
     call(state, Method::POST, URI, cookie, Some(body))
         .await
         .unwrap()
@@ -35,7 +31,8 @@ async fn create(state: &AppState, cookie: &str, folder: i64, filters: &[Value]) 
 
 async fn update(state: &AppState, cookie: &str, id: i64, filters: &[Value]) -> Sent {
     let uri = format!("{URI}/{id}");
-    let body = body(None, filters);
+    let folder = dashboards::get(&state.pool, id).await.unwrap().folder_id;
+    let body = body(folder, filters);
     call(state, Method::PUT, &uri, cookie, Some(body))
         .await
         .unwrap()

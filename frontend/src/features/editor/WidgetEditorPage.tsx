@@ -12,14 +12,14 @@ import { useDashboard } from '../dashboards/useDashboard';
 import { useWorkspaceTree } from '../workspace/useWorkspaceTree';
 import { WidgetEditor } from './WidgetEditor';
 
-/** `/admin/dashboards/:id/widgets/new` */
+/** `/dashboards/:id/cards/new` */
 export function NewWidgetPage() {
   const dashboardId = Number(useParams().id);
   return <WidgetLoader dashboardId={dashboardId} widgetId={null} />;
 }
 
 /**
- * `/admin/widgets/:id?dashboard=<id>`. There is no GET for one widget: it is
+ * `/cards/:id/edit?dashboard=<id>`. There is no GET for one widget: it is
  * read from its dashboard, whose id the link carries.
  */
 export function EditWidgetPage() {

@@ -30,10 +30,10 @@
   <rect class="track" x="28" y="96" width="664" height="8" rx="4" />
   <rect class="fill done" x="28" y="96" width="664" height="8" rx="4" />
 
-  <text class="label" x="692" y="136" text-anchor="start" direction="rtl">ميزات Metabase المتوفرة <tspan class="note">· 6 من 9</tspan></text>
-  <text class="pct" x="28" y="136">67%</text>
+  <text class="label" x="692" y="136" text-anchor="start" direction="rtl">ميزات Metabase المتوفرة <tspan class="note">· 7 من 9</tspan></text>
+  <text class="pct" x="28" y="136">78%</text>
   <rect class="track" x="28" y="148" width="664" height="8" rx="4" />
-  <rect class="fill r2" x="249" y="148" width="443" height="8" rx="4" />
+  <rect class="fill r2" x="176" y="148" width="516" height="8" rx="4" />
 
   <text class="label" x="692" y="188" text-anchor="start" direction="rtl">قواعد البيانات <tspan class="note">· MySQL وMariaDB وPostgreSQL الآن، ثم SQLite</tspan></text>
   <text class="pct" x="28" y="188">67%</text>

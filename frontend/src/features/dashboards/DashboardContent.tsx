@@ -5,6 +5,7 @@ import type { DashboardView, FilterValues, Tab } from '../../api/types';
 import { EmptyState } from '../../components/EmptyState';
 import { t } from '../../i18n';
 import { useMe } from '../auth/useMe';
+import { PageCredit } from '../workspace/PageCredit';
 import { DashboardHeader } from './DashboardHeader';
 import { DrillNote } from './DrillNote';
 import { DrillProvider } from './DrillProvider';
@@ -16,6 +17,7 @@ import { EmptyTab, MissingTabNotice } from './TabNotices';
 import { useReturnFocus } from './rowsReturn';
 import { resolveOpenTab, runsQueries, TAB_PANEL_ID, tabButtonId, tabWidgets, withOpenTab } from './tabs';
 import { TabStrip } from './TabStrip';
+import { useBoardLayout } from './useBoardLayout';
 import { useProjectNames } from './widgetProject';
 
 function hasValues(values: FilterValues): boolean {
@@ -46,6 +48,7 @@ export function DashboardContent({ dashboard }: { dashboard: DashboardView }) {
   const { tab, missing } = useMemo(() => resolveOpenTab(dashboard.tabs, params.get('tab')), [dashboard.tabs, params]);
   const [noticeClosed, setNoticeClosed] = useState(false);
   const admin = useMe().data?.role === 'admin';
+  const layout = useBoardLayout();
   const projectName = useProjectNames(dashboard.id);
   const shown = useMemo(() => tabWidgets(widgets, tab), [widgets, tab]);
 
@@ -59,7 +62,7 @@ export function DashboardContent({ dashboard }: { dashboard: DashboardView }) {
   );
   const onClearFilters = hasValues(applied) ? () => apply({}) : undefined;
 
-  let board = <TabBoard widgets={shown} layout={dashboard.layout} filters={applied} onClearFilters={onClearFilters} admin={admin} projectName={projectName} />;
+  let board = <TabBoard widgets={shown} layout={layout} filters={applied} onClearFilters={onClearFilters} admin={admin} projectName={projectName} />;
   if (shown.length === 0) {
     board = tab === null ? <EmptyState message={t('dashboard.no_widgets')} /> : <EmptyTab dashboardId={dashboard.id} tab={tab} admin={admin} />;
   }
@@ -81,7 +84,7 @@ export function DashboardContent({ dashboard }: { dashboard: DashboardView }) {
         <Panel dashboard={dashboard} tab={tab}>
           {board}
         </Panel>
-        <p className="mt-3.5 text-end text-label text-muted">{t('workspace.credit')}</p>
+        <PageCredit className="mt-3.5" />
       </div>
     </DrillProvider>
   );

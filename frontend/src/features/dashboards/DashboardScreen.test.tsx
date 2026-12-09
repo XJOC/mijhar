@@ -27,7 +27,6 @@ function dashboardFor(me: Me): DashboardView {
     folder_id: 1,
     title: 'Sales',
     description: '',
-    layout: 'seamed',
     filters: [],
     tabs: [],
     widgets: [widget(1, 'Total', 'kpi', admin ? SALES_SQL : null), widget(2, 'Latest', 'table', admin ? LATEST_SQL : null)],
@@ -36,7 +35,7 @@ function dashboardFor(me: Me): DashboardView {
 
 const tree: WorkspaceTree = {
   projects: [
-    { id: 1, name: 'Shop', slug: 'shop', can_browse_tables: true, folders: [{ id: 1, name: 'Main', dashboards: [{ id: 3, title: 'Sales' }] }] },
+    { id: 1, name: 'Shop', slug: 'shop', can_browse_tables: true, folders: [{ id: 1, name: 'Main', dashboards: [{ id: 3, title: 'Sales', card_count: 2, updated_at: '2026-12-09 10:00:00', favorite: false, outline: [] }] }] },
   ],
 };
 
@@ -84,7 +83,7 @@ test('no card is selected: no selection mark and nothing to click on the cell it
 
 test('an admin can open each card in the editor; a viewer cannot', () => {
   const html = renderBoard();
-  expect(html).toContain('href="/admin/widgets/1?dashboard=3"');
-  expect(html).toContain('href="/admin/widgets/2?dashboard=3"');
-  expect(renderBoard(viewer)).not.toContain('/admin/widgets/');
+  expect(html).toContain('href="/cards/1/edit?dashboard=3"');
+  expect(html).toContain('href="/cards/2/edit?dashboard=3"');
+  expect(renderBoard(viewer)).not.toContain('/cards/');
 });

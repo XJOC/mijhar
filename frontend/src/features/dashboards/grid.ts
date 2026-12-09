@@ -28,6 +28,17 @@ function clampWidth(width: number): number {
   return Math.min(Math.max(Math.trunc(width), 1), SPAN_CLASS.length);
 }
 
+/** A card's width on the four columns, as the board and the miniature both place it. */
+export function columnSpan(width: number): string {
+  return SPAN_CLASS[clampWidth(width) - 1] ?? SPAN_CLASS[0];
+}
+
+/** A card's height in rows, 1 to 3, as the board and the miniature both place it. */
+export function rowSpan(height: number): string {
+  const rows = Math.min(Math.max(Math.trunc(height), 1), ROW_SPAN_CLASS.length);
+  return ROW_SPAN_CLASS[rows - 1] ?? ROW_SPAN_CLASS[0];
+}
+
 /**
  * The column span of a widget: its width on four columns; on two, a one-wide
  * KPI, progress bar or gauge keeps one column (two per row) and everything else
@@ -36,7 +47,7 @@ function clampWidth(width: number): number {
 export function spanClass(width: number, kind: Widget['chart_type']): string {
   const columns = clampWidth(width);
   const phone = isKpiLike(kind) && columns === 1 ? 'max-phone:col-span-1' : 'max-phone:col-span-2';
-  return `${SPAN_CLASS[columns - 1] ?? SPAN_CLASS[0]} ${phone}`;
+  return `${columnSpan(width)} ${phone}`;
 }
 
 /**
@@ -46,7 +57,7 @@ export function spanClass(width: number, kind: Widget['chart_type']): string {
  */
 export function rowSpanClass(height: number, kind?: Widget['chart_type']): string {
   const rows = Math.min(Math.max(Math.trunc(height), 1), ROW_SPAN_CLASS.length);
-  const span = ROW_SPAN_CLASS[rows - 1] ?? ROW_SPAN_CLASS[0];
+  const span = rowSpan(height);
   if (kind === 'text') {
     return `${span} max-phone:row-span-1`;
   }

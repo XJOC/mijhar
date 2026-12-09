@@ -1,9 +1,9 @@
 //! A Metabase dashboard's filters as mijhar dashboard filters: one for each
 //! variable the moved cards use.
 
-use bi_store::json_fields::DashboardFilter;
+use bi_store::json_fields::{DashboardFilter, pairing_is_valid};
 
-use crate::classify::NativeCard;
+use crate::classify::{NativeCard, RangeEnd};
 use crate::export::{DashCard, Dashboard, Parameter};
 use crate::filter_values::{self, Source, ValueNotes};
 
@@ -25,7 +25,9 @@ pub(crate) struct Filters {
 
 /// One filter per SQL variable name, labelled with the Metabase filter that
 /// fills its tag. Filter values reach a widget by variable name, so a date
-/// range Field Filter mapped once in Metabase becomes two filters.
+/// range Field Filter mapped once in Metabase becomes two filters. The ends
+/// of the first range are paired (`range_to`), so the viewer gets one period
+/// chip over the two; a dashboard may pair only one.
 pub(crate) fn filters(dashboard: &Dashboard, cards: &[(&DashCard, NativeCard<'_>)]) -> Filters {
     let mut out = Filters::default();
     let mut used_parameters = Vec::new();
@@ -77,6 +79,7 @@ pub(crate) fn filters(dashboard: &Dashboard, cards: &[(&DashCard, NativeCard<'_>
                 multiple: variable.multiple,
                 allowed_values: Vec::new(),
                 values_query: None,
+                range_to: None,
             });
             linked.push(parameter);
             let mut source = Source::default();
@@ -85,7 +88,32 @@ pub(crate) fn filters(dashboard: &Dashboard, cards: &[(&DashCard, NativeCard<'_>
         }
     }
     finish(dashboard, &mut out, &linked, &sources, &used_parameters);
+    pair_first_range(&mut out.filters, cards);
     out
+}
+
+/// Writes `range_to` on the start of the first range whose two ends both
+/// became filters. Left unpaired when the pair would not be valid.
+fn pair_first_range(filters: &mut [DashboardFilter], cards: &[(&DashCard, NativeCard<'_>)]) {
+    let ends: Vec<_> = cards
+        .iter()
+        .flat_map(|(_, native)| &native.variables)
+        .filter_map(|v| Some((v.tag.as_str(), v.range_end?, v.name.as_str())))
+        .collect();
+    let pair = ends.iter().find_map(|&(tag, end, from)| {
+        let to = ends
+            .iter()
+            .find(|&&(other, other_end, _)| other == tag && other_end == RangeEnd::To)?;
+        (end == RangeEnd::From).then_some((from, to.2))
+    });
+    let Some((from, to)) = pair else { return };
+    let Some(start) = filters.iter().position(|filter| filter.name == from) else {
+        return;
+    };
+    filters[start].range_to = Some(to.to_owned());
+    if !pairing_is_valid(filters) {
+        filters[start].range_to = None;
+    }
 }
 
 /// What each Metabase filter says about its values, and the filters no
@@ -159,6 +187,11 @@ mod tests {
             .map(|(end, label_suffix)| CardVariable {
                 tag: tag.to_owned(),
                 label_suffix,
+                range_end: Some(if end == "from" {
+                    RangeEnd::From
+                } else {
+                    RangeEnd::To
+                }),
                 ..CardVariable::plain(&format!("{tag}_{end}"), FilterKind::Date, "When".to_owned())
             })
             .into()
@@ -187,6 +220,7 @@ mod tests {
             multiple,
             allowed_values: vec![],
             values_query: None,
+            range_to: None,
         }
     }
 
@@ -210,6 +244,7 @@ mod tests {
                 multiple: false,
                 allowed_values: vec![],
                 values_query: None,
+                range_to: None,
             }]
         );
         assert_eq!(out.dropped, ["Unused"]);
@@ -281,12 +316,55 @@ mod tests {
         assert_eq!(
             out.filters,
             [
-                filter("created_from", "Created (من)", FilterKind::Date, false),
+                DashboardFilter {
+                    range_to: Some("created_to".to_owned()),
+                    ..filter("created_from", "Created (من)", FilterKind::Date, false)
+                },
                 filter("created_to", "Created (إلى)", FilterKind::Date, false),
                 filter("status", "Status", FilterKind::Text, true),
             ]
         );
         assert!(out.unmapped.is_empty() && out.conflicts.is_empty() && out.dropped.is_empty());
+    }
+
+    #[test]
+    fn only_the_first_range_of_a_dashboard_is_paired() {
+        let board = dashboard(json!({"id": 1, "name": "d"}));
+        let bare = dashcard(json!({"card_id": 1}));
+        let mut variables = range("created");
+        variables.extend(range("shipped"));
+        let out = filters(&board, &[(&bare, with(variables))]);
+        let pairs: Vec<_> = out
+            .filters
+            .iter()
+            .map(|f| (f.name.as_str(), f.range_to.as_deref()))
+            .collect();
+        assert_eq!(
+            pairs,
+            [
+                ("created_from", Some("created_to")),
+                ("created_to", None),
+                ("shipped_from", None),
+                ("shipped_to", None),
+            ]
+        );
+    }
+
+    #[test]
+    fn plain_date_variables_are_not_a_range_and_stay_unpaired() {
+        let board = dashboard(json!({"id": 1, "name": "d"}));
+        let bare = dashcard(json!({"card_id": 1}));
+        let out = filters(
+            &board,
+            &[(
+                &bare,
+                native(&[
+                    ("date_from", FilterKind::Date),
+                    ("date_to", FilterKind::Date),
+                ]),
+            )],
+        );
+        assert!(out.filters.iter().all(|f| f.range_to.is_none()));
     }
 
     #[test]

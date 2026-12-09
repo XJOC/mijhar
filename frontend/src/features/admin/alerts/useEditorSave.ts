@@ -35,7 +35,7 @@ export function useEditorSave({ editingId, body, problem, email, offset }: SaveI
     if (body === null) {
       return;
     }
-    const done = (saved: { id: number }) => void navigate(`/admin/alerts/${String(saved.id)}`);
+    const done = (saved: { id: number }) => void navigate(`/settings/alerts/${String(saved.id)}`);
     if (editingId === null) {
       actions.create.mutate(body, { onSuccess: done });
     } else {

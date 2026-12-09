@@ -6,6 +6,8 @@ import { Button } from '../../components/Button';
 import { t } from '../../i18n';
 import { FilterField } from './FilterField';
 import { isListFilter } from './filters';
+import { PeriodChip } from './PeriodChip';
+import { findPeriod } from './period';
 import { ValueListFilter } from './ValueListFilter';
 
 interface FilterBarProps {
@@ -30,7 +32,10 @@ export function FilterBar({ filters, applied, onApply }: FilterBarProps) {
   // The dashboard page owns the route; the bar reads the id from it for the lists' address.
   const dashboardId = Number(useParams().id);
   const changed = !sameValues(draft, applied, filters);
-  const hasTyped = filters.some((filter) => !isListFilter(filter));
+  // Two paired date filters show as one chip, first in the bar, and apply at once.
+  const period = findPeriod(filters);
+  const inPeriod = (filter: DashboardFilter) => period !== null && (filter === period.from || filter === period.to);
+  const hasTyped = filters.some((filter) => !isListFilter(filter) && !inPeriod(filter));
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -44,7 +49,18 @@ export function FilterBar({ filters, applied, onApply }: FilterBarProps) {
       noValidate
       className="mt-4.5 mb-3.5 flex flex-wrap items-center gap-2 max-phone:gap-1.5"
     >
-      {filters.map((filter) =>
+      {period !== null && (
+        <PeriodChip
+          from={applied[period.from.name]?.[0]}
+          to={applied[period.to.name]?.[0]}
+          onApply={(from, to) =>
+            onApply({ ...draft, [period.from.name]: from === '' ? [] : [from], [period.to.name]: to === '' ? [] : [to] })
+          }
+        />
+      )}
+      {filters
+        .filter((filter) => !inPeriod(filter))
+        .map((filter) =>
         isListFilter(filter) ? (
           <ValueListFilter
             key={filter.name}

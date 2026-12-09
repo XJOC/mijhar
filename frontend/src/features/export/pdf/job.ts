@@ -1,6 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query';
 
-import type { DashboardFilter, DashboardView, FilterValues, Widget } from '../../../api/types';
+import type { DashboardFilter, DashboardView, FilterValues, Layout, Widget } from '../../../api/types';
 import { joinList } from '../../../i18n/list';
 import { t } from '../../../i18n';
 import { isQueryCard } from '../../dashboards/cardKind';
@@ -29,7 +29,8 @@ interface Common {
 }
 
 export interface DashboardRequest extends Common {
-  dashboard: Pick<DashboardView, 'id' | 'title' | 'layout' | 'filters' | 'tabs' | 'widgets'>;
+  dashboard: Pick<DashboardView, 'id' | 'title' | 'filters' | 'tabs' | 'widgets'>;
+  layout: Layout;
   /** The open tab to export alone; null takes every tab. */
   openTabId: number | null;
   onProgress: (done: number, total: number) => void;
@@ -91,7 +92,7 @@ export async function exportDashboardPdf(request: DashboardRequest): Promise<Exp
     exportedAt: new Date(),
     by: request.by,
   };
-  const build = () => buildDocument({ meta, layout: dashboard.layout, tabs }, { colors: readPdfColors() }, readLightLook().theme);
+  const build = () => buildDocument({ meta, layout: request.layout, tabs }, { colors: readPdfColors() }, readLightLook().theme);
   const fileName = dashboardPdfName(dashboard.title, request.openTabId === null ? null : (scope[0]?.tab?.name ?? null), dashboard.id);
   const pages = await finish(build, meta, fileName, signal);
   const { queries: cards, tabs: tabCount } = countScope(scope);

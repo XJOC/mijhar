@@ -58,7 +58,7 @@ const admin: Me = { id: 1, email: 'a@example.com', name: '', role: 'admin' };
 const viewer: Me = { id: 2, email: 'v@example.com', name: '', role: 'viewer' };
 
 const tree: WorkspaceTree = {
-  projects: [{ id: 1, name: 'Shop', slug: 'shop', can_browse_tables: true, folders: [{ id: 1, name: 'Main', dashboards: [{ id: 3, title: 'Sales' }] }] }],
+  projects: [{ id: 1, name: 'Shop', slug: 'shop', can_browse_tables: true, folders: [{ id: 1, name: 'Main', dashboards: [{ id: 3, title: 'Sales', card_count: 2, updated_at: '2026-12-09 10:00:00', favorite: false, outline: [] }] }] }],
 };
 
 interface Options {
@@ -70,7 +70,7 @@ interface Options {
 
 function render({ tabs = [OVERVIEW, CITIES, NOTES], widgets = THREE_TABS, me = admin, search = '' }: Options = {}): string {
   const client = new QueryClient();
-  const view: DashboardView = { id: 3, folder_id: 1, title: 'Sales', description: '', layout: 'seamed', filters: [], tabs, widgets };
+  const view: DashboardView = { id: 3, folder_id: 1, title: 'Sales', description: '', filters: [], tabs, widgets };
   client.setQueryData(ME_QUERY_KEY, me);
   client.setQueryData(dashboardQueryKey(3), view);
   client.setQueryData(WORKSPACE_TREE_KEY, tree);
@@ -180,9 +180,9 @@ describe('text and heading cards', () => {
   it('draws the text with its marks, and gives an admin a way to edit it', () => {
     const html = render();
     expect(html).toContain('<strong class="font-semibold text-ink">مهمة</strong>');
-    expect(html).toContain('href="/admin/widgets/4?dashboard=3"');
+    expect(html).toContain('href="/cards/4/edit?dashboard=3"');
     expect(html).toContain(t('text_card.edit'));
-    expect(render({ me: viewer })).not.toContain('/admin/widgets/4');
+    expect(render({ me: viewer })).not.toContain('/cards/4/edit');
   });
 
   it('shows the viewer no query tools on a text card', () => {
@@ -199,7 +199,7 @@ describe('an empty tab', () => {
   it('says so, and gives an admin the way to add to it', () => {
     const html = render({ tabs: [OVERVIEW, CITIES, EMPTY], widgets, search: '?tab=14' });
     expect(html).toContain(t('tabs.empty_title'));
-    expect(html).toContain('href="/admin/dashboards/3?tab=14"');
+    expect(html).toContain('href="/dashboards/3/edit?tab=14"');
     expect(html).toContain('إضافة إلى «فارغ»');
     expect(html).not.toContain(t('tabs.refresh'));
   });
@@ -207,6 +207,6 @@ describe('an empty tab', () => {
   it('gives a viewer the sentence and no link', () => {
     const html = render({ tabs: [OVERVIEW, CITIES, EMPTY], widgets, search: '?tab=14', me: viewer });
     expect(html).toContain(t('tabs.empty_title'));
-    expect(html).not.toContain('/admin/dashboards/3');
+    expect(html).not.toContain('/dashboards/3/edit');
   });
 });

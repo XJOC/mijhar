@@ -7,8 +7,8 @@ pub(crate) const DIALECT: PostgreSqlDialect = PostgreSqlDialect {};
 
 /// Functions refused by exact name. They read server files, stall a
 /// connection, take locks that outlive the query, change session settings
-/// (including the read-only one), or run SQL given as text, which the guard
-/// cannot see.
+/// (including the read-only one), read a table named in a text argument, or
+/// run SQL given as text, which the guard cannot see.
 const FORBIDDEN_FUNCTIONS: &[&str] = &[
     "pg_sleep",
     "pg_sleep_for",
@@ -20,6 +20,10 @@ const FORBIDDEN_FUNCTIONS: &[&str] = &[
     "pg_reload_conf",
     "pg_promote",
     "dblink",
+    // `pageinspect`: raw pages of a table named in text.
+    "get_raw_page",
+    // `tablefunc`: reads the table named in the first argument.
+    "connectby",
 ];
 
 /// Families of functions, refused by prefix.
@@ -36,11 +40,25 @@ const FORBIDDEN_PREFIXES: &[&str] = &[
     "pg_rotate_",
     "dblink_",
     "lo_",
+    // They dump the rows of a table, schema or database named in text. The
+    // `_xmlschema` and `_and_xmlschema` variants share the prefix.
+    "table_to_xml",
+    "schema_to_xml",
+    "database_to_xml",
+    // `pageinspect`: tuple data of a page.
+    "heap_page_",
 ];
 
 /// Functions that run the SQL in their argument; the guard sees only the
 /// text, so the schema rule would not hold for it.
 const SQL_RUNNERS: &[&str] = &[
+    "ts_stat",
+    "ts_rewrite",
+    // `tablefunc`: `crosstab(text)` runs the query it is given.
+    "crosstab",
+    "crosstab2",
+    "crosstab3",
+    "crosstab4",
     "query_to_xml",
     "query_to_xmlschema",
     "query_to_xml_and_xmlschema",

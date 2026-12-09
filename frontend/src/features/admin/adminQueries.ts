@@ -20,10 +20,12 @@ export function useUsers() {
   });
 }
 
-export function useProjects() {
+/** Admin only; `enabled` is false for a viewer, whose request the server would refuse. */
+export function useProjects(enabled = true) {
   return useQuery({
     queryKey: adminKeys.projects,
     queryFn: ({ signal }) => apiGet<Project[]>('/admin/projects', signal),
+    enabled,
   });
 }
 

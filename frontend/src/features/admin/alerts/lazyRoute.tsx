@@ -15,7 +15,7 @@ export function LazyAlertsPage() {
   );
 }
 
-/** `/admin/alerts/new` and `/admin/alerts/:id/edit`: the editor is the heaviest of the alerts screens, so it is its own chunk. */
+/** `/settings/alerts/new` and `/settings/alerts/:id/edit`: the editor is the heaviest of the alerts screens, so it is its own chunk. */
 export function LazyAlertEditorPage() {
   return (
     <Suspense fallback={<Skeleton lines={8} />}>
@@ -24,7 +24,7 @@ export function LazyAlertEditorPage() {
   );
 }
 
-/** `/admin/alerts/:id/message`: the email on its own. */
+/** `/settings/alerts/:id/message`: the email on its own. */
 export function LazyAlertMessagePage() {
   return (
     <Suspense fallback={<Skeleton lines={8} />}>

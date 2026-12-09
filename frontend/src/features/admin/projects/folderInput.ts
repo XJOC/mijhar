@@ -1,9 +1,4 @@
 import type { Folder, FolderUpdate, NewFolder } from '../../../api/types';
-import { isBlank, type FieldErrors } from '../validate';
-
-export function validateFolderName(name: string): FieldErrors<'name'> {
-  return isBlank(name) ? { name: 'form.required' } : {};
-}
 
 /** A new folder goes after the last one. */
 export function toNewFolder(projectId: number, name: string, folders: readonly Folder[]): NewFolder {
@@ -11,28 +6,25 @@ export function toNewFolder(projectId: number, name: string, folders: readonly F
   return { project_id: projectId, name: name.trim(), sort_order: sortOrder };
 }
 
-export interface FolderChange {
-  id: number;
-  body: FolderUpdate;
-}
+export type FolderMove = 'up' | 'down';
 
 /**
- * Moves the folder at `index` one step up (-1) or down (+1). Folders may
- * share a sort_order (it defaults to 0), so swapping two values is not
- * enough: the list is renumbered 0, 1, 2… and only the folders whose number
- * changed are sent.
+ * The folders whose order changes when `id` moves one place, in the order the server lists them
+ * (sort_order, then id). Folders are numbered by place, so a project whose folders all share one
+ * number still shows the swap. Nothing changes at either end.
  */
-export function moveFolder(folders: readonly Folder[], index: number, step: -1 | 1): FolderChange[] {
-  const target = index + step;
-  const moving = folders[index];
-  const other = folders[target];
-  if (moving === undefined || other === undefined) {
+export function moveFolder(folders: readonly Folder[], id: number, move: FolderMove): (FolderUpdate & { id: number })[] {
+  const listed = [...folders].sort((a, b) => a.sort_order - b.sort_order || a.id - b.id);
+  const from = listed.findIndex((folder) => folder.id === id);
+  const to = move === 'up' ? from - 1 : from + 1;
+  if (from < 0 || to < 0 || to >= listed.length) {
     return [];
   }
-  const order = [...folders];
-  order[index] = other;
-  order[target] = moving;
-  return order.flatMap((folder, position) =>
-    folder.sort_order === position ? [] : [{ id: folder.id, body: { name: folder.name, sort_order: position } }],
-  );
+  const placed = [...listed];
+  const [moved] = placed.splice(from, 1);
+  if (moved === undefined) {
+    return [];
+  }
+  placed.splice(to, 0, moved);
+  return placed.flatMap((folder, place) => (folder.sort_order === place ? [] : [{ id: folder.id, name: folder.name, sort_order: place }]));
 }

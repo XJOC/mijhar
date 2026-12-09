@@ -133,6 +133,50 @@ async fn every_parameter_reaches_the_engine_and_each_page_is_logged() {
     assert_eq!(summary, [("explorer", "ok", 3), ("explorer", "ok", 1)]);
 }
 
+/// The list of recent views as `GET /me/recent` answers it.
+async fn recent_tables(state: &AppState, cookie: &str) -> Vec<(i64, String)> {
+    let sent = call(state, Method::GET, "/api/v1/me/recent", cookie, None)
+        .await
+        .unwrap();
+    sent.body
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|view| {
+            assert_eq!(view["kind"], json!("table"));
+            (
+                view["project_id"].as_i64().unwrap(),
+                view["table"].as_str().unwrap().to_owned(),
+            )
+        })
+        .collect()
+}
+
+/// Only the first page with no search is the user opening the table.
+#[tokio::test]
+async fn opening_a_table_is_noted_but_paging_and_searching_are_not() {
+    let (_dir, state, cookie, project) = admin_on_live_db(5000).await;
+    for query in [
+        "page=2&per_page=3",
+        "page=1&per_page=3&search_col=note&search=order",
+    ] {
+        let uri = rows_uri(project, "orders", query);
+        assert_eq!(get(&state, &cookie, &uri).await.status, StatusCode::OK);
+        assert!(recent_tables(&state, &cookie).await.is_empty(), "{query}");
+    }
+    // A table that is not there is refused, and is not noted either.
+    let uri = rows_uri(project, "nothing_here", "page=1&per_page=3");
+    assert_ne!(get(&state, &cookie, &uri).await.status, StatusCode::OK);
+    assert!(recent_tables(&state, &cookie).await.is_empty());
+
+    let uri = rows_uri(project, "orders", "page=1&per_page=3");
+    assert_eq!(get(&state, &cookie, &uri).await.status, StatusCode::OK);
+    assert_eq!(
+        recent_tables(&state, &cookie).await,
+        [(project, "orders".to_owned())]
+    );
+}
+
 #[tokio::test]
 async fn a_page_out_of_range_is_refused_by_the_engine() {
     let (_dir, state, cookie, project) = admin_on_live_db(5000).await;

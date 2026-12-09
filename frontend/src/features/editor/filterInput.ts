@@ -21,6 +21,8 @@ export interface FilterDraft {
   allowedText: string;
   queryProjectId: number | null;
   querySql: string;
+  /** The name of the date filter that ends the period this one starts; blank for none. */
+  rangeTo: string;
 }
 
 export const FILTER_KINDS: readonly FilterKind[] = ['text', 'number', 'date'];
@@ -34,6 +36,7 @@ export const EMPTY_FILTER: FilterDraft = {
   allowedText: '',
   queryProjectId: null,
   querySql: '',
+  rangeTo: '',
 };
 
 function sourceOf(filter: DashboardFilter): ValuesSource {
@@ -53,6 +56,7 @@ export function toDrafts(filters: readonly DashboardFilter[]): FilterDraft[] {
     allowedText: filter.allowed_values.join('\n'),
     queryProjectId: filter.values_query?.project_id ?? null,
     querySql: filter.values_query?.sql ?? '',
+    rangeTo: filter.range_to ?? '',
   }));
 }
 
@@ -101,6 +105,60 @@ function sourceFields(draft: FilterDraft): Pick<DashboardFilter, 'allowed_values
   return { allowed_values: draft.source === 'fixed' ? allowedValues(draft.allowedText) : [] };
 }
 
+/** Only a date filter has a `range_to`, and a blank one is none. */
+function ends(draft: FilterDraft): string {
+  return draft.kind === 'date' ? draft.rangeTo.trim() : '';
+}
+
+function rangeField(draft: FilterDraft): Pick<DashboardFilter, 'range_to'> {
+  const to = ends(draft);
+  return to === '' ? {} : { range_to: to };
+}
+
+/** What a chip of two dates can hold: one plain date, with no list of values to pick from. */
+function isHalf(draft: FilterDraft): boolean {
+  return draft.kind === 'date' && !draft.multiple && draft.source === 'typed' && draft.name.trim() !== '';
+}
+
+/**
+ * The names the filter at `index` may end its period with: the other date
+ * filters that take one typed value. The dashboard has one period, so no
+ * choice is offered while another filter holds it, or when this filter is the
+ * end of that period.
+ */
+export function rangeChoices(drafts: readonly FilterDraft[], index: number): string[] {
+  const own = drafts[index];
+  if (own === undefined || !isHalf(own)) {
+    return [];
+  }
+  const others = drafts.filter((_, at) => at !== index);
+  const taken = ends(own) === '' && others.some((other) => ends(other) !== '');
+  const isEnd = others.some((other) => ends(other) === own.name.trim());
+  if (taken || isEnd) {
+    return [];
+  }
+  return others.filter((other) => isHalf(other) && ends(other) === '').map((other) => other.name.trim());
+}
+
+/**
+ * The server's rule for a period (`pairing_is_valid`): the end is another date
+ * filter of the dashboard, both halves take one typed value, the end pairs
+ * with nothing, and only one pair exists. One entry per draft.
+ */
+export function validateRange(drafts: readonly FilterDraft[]): (MessageKey | undefined)[] {
+  let pairs = 0;
+  return drafts.map((draft) => {
+    const to = ends(draft);
+    if (to === '') {
+      return undefined;
+    }
+    pairs += 1;
+    const end = drafts.find((other) => other !== draft && other.name.trim() === to);
+    const fits = end !== undefined && isHalf(draft) && isHalf(end) && ends(end) === '';
+    return fits && pairs === 1 ? undefined : 'filters.range_invalid';
+  });
+}
+
 /** A blank label falls back to the name, so the viewer never sees an unnamed filter. */
 export function toFilters(drafts: readonly FilterDraft[]): DashboardFilter[] {
   return drafts.map((draft) => {
@@ -112,6 +170,7 @@ export function toFilters(drafts: readonly FilterDraft[]): DashboardFilter[] {
       kind: draft.kind,
       multiple: draft.multiple,
       ...sourceFields(draft),
+      ...rangeField(draft),
     };
   });
 }
@@ -132,7 +191,7 @@ export function validateValuesSource(drafts: readonly FilterDraft[]): (MessageKe
   });
 }
 
-/** PUT replaces the whole dashboard, so the title, description and layout go back unchanged. */
+/** PUT replaces the whole dashboard, so the folder, title and description go back unchanged. */
 export function toFiltersUpdate(dashboard: Dashboard, drafts: readonly FilterDraft[]): DashboardUpdate {
-  return { title: dashboard.title, description: dashboard.description, layout: dashboard.layout, filters: toFilters(drafts) };
+  return { folder_id: dashboard.folder_id, title: dashboard.title, description: dashboard.description, filters: toFilters(drafts) };
 }

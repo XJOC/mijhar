@@ -10,9 +10,9 @@ use bi_store::json_fields::PublicFilters;
 use bi_store::repos::public_links::{self, PublicLinkListing};
 use bi_store::repos::{dashboards, widgets};
 use serde::{Deserialize, Serialize};
-use sqlx::types::chrono::NaiveDateTime;
 
 use crate::auth::{AdminUser, new_session_id, stored_id};
+use crate::dates::timestamp;
 use crate::error::AppError;
 use crate::query::filters::{self, FilterValues};
 use crate::routes::input::{JsonBody, PathParams, QueryParams, require};
@@ -45,10 +45,6 @@ impl From<PublicLinkListing> for PublicLinkBody {
             last_opened_at: link.last_opened_at.map(timestamp),
         }
     }
-}
-
-fn timestamp(at: NaiveDateTime) -> String {
-    at.format("%Y-%m-%d %H:%M:%S").to_string()
 }
 
 /// The reply to creating a link: the link, and its token, which no other
@@ -95,7 +91,9 @@ pub async fn create(
         .any(|widget| !widget.chart_type.is_text());
     require(runs_a_query)?;
     // The values a visitor will run with must be values a viewer could send.
-    filters::variables(&dashboard.filters, &body.filters)?;
+    // A relative date is kept as written, so the link moves with the days.
+    let resolved = filters::resolve_today(&state, &dashboard.filters, &body.filters)?;
+    filters::variables(&dashboard.filters, &resolved)?;
 
     let token = new_session_id()?;
     let saved = PublicFilters(body.filters);

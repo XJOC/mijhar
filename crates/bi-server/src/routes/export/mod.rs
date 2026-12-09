@@ -42,11 +42,12 @@ pub async fn widget(
     JsonBody(body): JsonBody<RunBody>,
 ) -> Result<Response, AppError> {
     let target = Target::open(&state, &user, id).await?;
+    let values = target.resolve(&state, &body.filters)?;
     let slot = state.slots.take().await?;
     let mut work = Work::new(&state)?;
     let mut sheet = work.book.sheet(&target.widget.title)?;
     let output = target
-        .execute_sheet(&state, &user, &body.filters, &mut sheet)
+        .execute_sheet(&state, &user, &values, &mut sheet)
         .await?;
     work.book.add(sheet);
     let mut headers = HeaderMap::new();
@@ -74,13 +75,15 @@ pub async fn dashboard(
     let (dashboard, scope) = open(&state, &user, id, body.tab_id).await?;
     // The filters are the board's, so a name it does not define is refused
     // once, here, as a run refuses it, and not once per card.
-    filters::variables(&dashboard.filters, &body.filters)?;
+    // Today is read once, so every card of the file counts from the same day.
+    let values = filters::resolve_today(&state, &dashboard.filters, &body.filters)?;
+    filters::variables(&dashboard.filters, &values)?;
     let slot = state.slots.take().await?;
     let mut work = Work::new(&state)?;
     work.book.start_overview(words::ABOUT_SHEET)?;
     let lines = tokio::time::timeout_at(
         began + state.exports.budget,
-        cards::run(&state, &user, &body.filters, scope.cards, &mut work),
+        cards::run(&state, &user, &values, scope.cards, &mut work),
     )
     .await
     .map_err(|_| AppError::ExportTimeout)?;
@@ -94,7 +97,7 @@ pub async fn dashboard(
         &dashboard.title,
         &user,
         &dashboard.filters,
-        &body.filters,
+        &values,
         &lines,
         scope.left_out,
     );

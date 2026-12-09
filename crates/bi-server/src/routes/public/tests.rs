@@ -48,7 +48,7 @@ async fn board(state: &AppState) -> (i64, i64, i64) {
 
 /// Makes a link through the admin route, as the page does, and returns its
 /// id and token.
-async fn make_link(state: &AppState, dashboard: i64, filters: Value) -> (i64, String) {
+pub(super) async fn make_link(state: &AppState, dashboard: i64, filters: Value) -> (i64, String) {
     let (_admin, cookie) = signed_in(&state.pool, "a@x.com", Role::Admin, 3600)
         .await
         .unwrap();
@@ -63,21 +63,21 @@ async fn make_link(state: &AppState, dashboard: i64, filters: Value) -> (i64, St
     (id, token)
 }
 
-async fn open(state: &AppState, token: &str) -> Sent {
+pub(super) async fn open(state: &AppState, token: &str) -> Sent {
     let uri = format!("/api/v1/public/{token}");
     send(state, api_request(Method::GET, &uri, None, None))
         .await
         .unwrap()
 }
 
-async fn run(state: &AppState, token: &str, widget: i64) -> Sent {
+pub(super) async fn run(state: &AppState, token: &str, widget: i64) -> Sent {
     let uri = format!("/api/v1/public/{token}/widgets/{widget}/run");
     send(state, api_request(Method::POST, &uri, None, None))
         .await
         .unwrap()
 }
 
-fn cached(owner: Owner, filters: FilterValues, state: &AppState) {
+pub(super) fn cached(owner: Owner, filters: FilterValues, state: &AppState) {
     let output = Output {
         chunks: vec![br#"{"columns":["n"],"rows":[[7]],"truncated":false}"#.to_vec()],
         rows: 1,
@@ -173,10 +173,9 @@ async fn a_filter_deleted_from_the_dashboard_is_ignored_and_a_new_card_shows() {
     let input = dashboards::DashboardInput {
         title: current.title,
         description: current.description,
-        layout: current.layout,
         filters: Vec::new(),
     };
-    dashboards::update(&state.pool, dashboard, &input)
+    dashboards::update(&state.pool, dashboard, current.folder_id, &input)
         .await
         .unwrap();
     let added = fixtures::widget(&state.pool, dashboard, "Later", 1).await;
@@ -358,4 +357,17 @@ async fn a_visitor_who_waited_for_the_turn_is_served_from_what_the_one_before_le
     assert_eq!(sent.status, StatusCode::OK);
     assert_eq!(sent.body["rows"], json!([[7]]));
     assert!(fixtures::query_logs(&state.pool).await.is_empty());
+}
+
+#[tokio::test]
+async fn the_page_takes_its_layout_from_the_organization_setting() {
+    let (_dir, state) = test_support::state().await.unwrap();
+    let (_project, dashboard, _widget) = board(&state).await;
+    let (_id, token) = make_link(&state, dashboard, json!({})).await;
+    assert_eq!(open(&state, &token).await.body["layout"], json!("seamed"));
+
+    bi_store::repos::settings::set_board_layout(&state.pool, bi_store::models::Layout::Spaced)
+        .await
+        .unwrap();
+    assert_eq!(open(&state, &token).await.body["layout"], json!("spaced"));
 }

@@ -1,13 +1,11 @@
 import { useState } from 'react';
 
-import { apiSend } from '../../api/client';
-import type { Dashboard, DashboardUpdate, DashboardView } from '../../api/types';
+import type { DashboardView } from '../../api/types';
 import type { MessageKey } from '../../i18n';
-import { useAdminMutation } from '../admin/adminQueries';
-import { dashboardQueryKey } from '../dashboards/useDashboard';
-import { WORKSPACE_TREE_KEY, useWorkspaceTree } from '../workspace/useWorkspaceTree';
-import { EMPTY_FILTER, toDrafts, toFiltersUpdate, validateFilterNames, validateValuesSource, type FilterDraft } from './filterInput';
+import { useWorkspaceTree } from '../workspace/useWorkspaceTree';
+import { EMPTY_FILTER, toDrafts, toFiltersUpdate, validateFilterNames, validateRange, validateValuesSource, type FilterDraft } from './filterInput';
 import { usePreview } from './usePreview';
+import { useSaveDashboard } from './useSaveDashboard';
 
 /** A new values query starts on the project the dashboard belongs to. */
 function useDashboardProject(dashboard: DashboardView): number | null {
@@ -15,18 +13,12 @@ function useDashboardProject(dashboard: DashboardView): number | null {
   return tree.data?.projects.find((project) => project.folders.some((folder) => folder.id === dashboard.folder_id))?.id ?? null;
 }
 
-function useSaveDashboard(id: number) {
-  return useAdminMutation(
-    (body: DashboardUpdate) => apiSend<Dashboard>('PUT', `/admin/dashboards/${String(id)}`, body),
-    [dashboardQueryKey(id), WORKSPACE_TREE_KEY],
-  );
-}
-
 /** The filter list's drafts, which one is open, and what saving, cancelling and previewing do to them. */
 export function useFilterDrafts(dashboard: DashboardView) {
   const [drafts, setDrafts] = useState<FilterDraft[]>(() => toDrafts(dashboard.filters));
   const [nameErrors, setNameErrors] = useState<(MessageKey | undefined)[]>([]);
   const [sourceErrors, setSourceErrors] = useState<(MessageKey | undefined)[]>([]);
+  const [rangeErrors, setRangeErrors] = useState<(MessageKey | undefined)[]>([]);
   const defaultProjectId = useDashboardProject(dashboard);
   const [saved, setSaved] = useState(false);
   const [selected, setSelected] = useState(0);
@@ -40,6 +32,7 @@ export function useFilterDrafts(dashboard: DashboardView) {
     // Errors are by position, which a removal shifts; the next save checks again.
     setNameErrors([]);
     setSourceErrors([]);
+    setRangeErrors([]);
     setSaved(false);
   }
 
@@ -47,8 +40,10 @@ export function useFilterDrafts(dashboard: DashboardView) {
     const found = validateFilterNames(drafts);
     const sources = validateValuesSource(drafts);
     setNameErrors(found);
+    const ranges = validateRange(drafts);
     setSourceErrors(sources);
-    if ([...found, ...sources].every((error) => error === undefined)) {
+    setRangeErrors(ranges);
+    if ([...found, ...sources, ...ranges].every((error) => error === undefined)) {
       update.mutate(toFiltersUpdate(dashboard, drafts), {
         onSuccess: () => {
           setSaved(true);
@@ -81,9 +76,10 @@ export function useFilterDrafts(dashboard: DashboardView) {
     preview.reset();
     setNameErrors([]);
     setSourceErrors([]);
+    setRangeErrors([]);
   }
 
   const dirty = JSON.stringify(drafts) !== JSON.stringify(baseline);
-  const errors = { name: nameErrors[selected], source: sourceErrors[selected] };
+  const errors = { name: nameErrors[selected], source: sourceErrors[selected], range: rangeErrors[selected] };
   return { drafts, selected, saved, dirty, update, preview, defaultProjectId, errors, change, submit, select, remove, add, cancel };
 }

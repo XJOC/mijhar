@@ -4,7 +4,7 @@
 use axum::http::{Method, StatusCode};
 use bi_engine::limits::Output;
 use bi_store::models::{ProjectPermission, Role};
-use bi_store::repos::permissions;
+use bi_store::repos::{dashboards, permissions};
 use serde_json::json;
 use sqlx::SqlitePool;
 
@@ -209,8 +209,12 @@ async fn saving_the_dashboard_or_its_project_drops_the_cached_list() {
     let sent = values(&state, &cookie, board.dashboard, "city").await;
     assert_eq!(sent.status, StatusCode::OK);
 
+    let folder = dashboards::get(&state.pool, board.dashboard)
+        .await
+        .unwrap()
+        .folder_id;
     let save = json!({
-        "title": "Filtered", "description": "", "layout": "seamed",
+        "folder_id": folder, "title": "Filtered", "description": "",
         "filters": [{ "name": "city", "label": "City", "kind": "text", "multiple": true,
                       "allowed_values": [],
                       "values_query": { "project_id": board.alpha, "sql": "SELECT 2" } }]

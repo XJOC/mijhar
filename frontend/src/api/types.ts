@@ -2,6 +2,7 @@
 // which the server follows too. Change the plan first, then this file.
 
 import type { BuilderDef } from './builder';
+import type { OutlineCard } from './navigation';
 
 /** GET /auth/me */
 export interface Me {
@@ -52,6 +53,14 @@ export interface WorkspaceFolder {
 export interface WorkspaceDashboard {
   id: number;
   title: string;
+  /** Cards that run a query; text and heading cards are not counted. */
+  card_count: number;
+  /** "2026-12-09 10:00:00", as the server stores it. */
+  updated_at: string;
+  /** Whether the signed-in user marked it, so the favorites come with the tree. */
+  favorite: boolean;
+  /** The first 12 cards by position (the first tab's, with tabs), for a thumbnail. */
+  outline: OutlineCard[];
 }
 
 /**
@@ -268,6 +277,12 @@ export interface DashboardFilter {
    * server refuses both lists at once.
    */
   values_query?: ValuesQuery | null;
+  /**
+   * On a `date` filter: the name of the other `date` filter that ends the
+   * period this one starts, so the viewer sees one Period chip over the two.
+   * Absent for a filter with none.
+   */
+  range_to?: string;
 }
 
 /** One widget in GET /dashboards/:id. `sql_query` is sent to admins only. */
@@ -317,7 +332,6 @@ export interface Dashboard {
   folder_id: number;
   title: string;
   description: string;
-  layout: Layout;
   filters: DashboardFilter[];
 }
 
@@ -340,15 +354,14 @@ export interface NewDashboard {
   folder_id: number;
   title: string;
   description: string;
-  layout: Layout;
   filters: DashboardFilter[];
 }
 
-/** PUT /admin/dashboards/:id. A dashboard does not move to another folder. */
+/** PUT /admin/dashboards/:id. A `folder_id` other than the saved one moves the dashboard, even to another project. */
 export interface DashboardUpdate {
+  folder_id: number;
   title: string;
   description: string;
-  layout: Layout;
   filters: DashboardFilter[];
 }
 
@@ -520,53 +533,4 @@ export interface SchemaRelation {
   ref_column: string;
 }
 
-/** GET /admin/mail: without `SMTP_URL` only `configured` is there, and alerts cannot be created or checked. */
-export type MailStatus = { configured: false } | { configured: true; from: string; utc_offset: string };
-
-export type AlertState = 'new' | 'ok' | 'met' | 'failed';
-export type AlertPick = 'last' | 'sum' | 'max' | 'min';
-/** `{}` for a card that is a number (kpi, progress, gauge); a column and a rule for every other card. */
-export type AlertValue = Record<string, never> | { column: string; pick: AlertPick };
-export interface AlertRecipient { user_id: number; name: string; email: string; left: boolean }
-
-/** An alert as GET /admin/alerts gives it. Times are UTC, `YYYY-MM-DD HH:MM:SS`; `limit` is decimal text, null for `rows`. */
-export interface Alert {
-  id: number; widget_id: number; name: string; value: AlertValue;
-  op: 'gt' | 'lt' | 'rows'; limit: string | null;
-  /** By filter name; a date filter may hold `@day:N` or `@month:N`. */
-  filters: FilterValues;
-  frequency: 'hourly' | 'daily'; hour: number | null; repeat: 'once' | 'daily';
-  recipients: AlertRecipient[]; paused: boolean;
-  state: AlertState; state_since: string | null; last_value: string | null;
-  last_checked_at: string | null; last_error_code: string | null; next_check_at: string | null;
-}
-
-export interface AlertEvent {
-  kind: 'fired' | 'reminded' | 'recovered' | 'failed' | 'resumed';
-  value: string | null; error_code: string | null; manual: boolean;
-  sent_count: number; recipient_count: number; rejected_user_ids: number[]; created_at: string;
-}
-
-/** GET /admin/alerts/:id: the alert and its last 20 events, newest first. */
-export interface AlertDetail extends Alert { events: AlertEvent[] }
-
-// Scheduled reports. Times are UTC, `YYYY-MM-DD HH:MM:SS`. Written on long lines: this file is at its 350-line limit.
-
-/** The last run of a report, as GET /admin/schedules gives it. */
-export interface ReportLastRun { id: number; status: 'sending' | 'sent' | 'partial' | 'failed' | 'missed'; trigger: 'schedule' | 'manual' | 'retry'; started_at: string; sent_count: number; recipient_count: number; error_code: string | null }
-
-/**
- * A scheduled report. `weekdays` are 0 (Sunday) to 6 (Saturday): one or more for daily, exactly one for weekly, none for
- * monthly, which has `month_day` instead (1 to 28, or -1 for the last day). `filters` is by filter name, and a date filter
- * may hold `@day:N` or `@month:N`. `hidden_widgets` are cards left out: a card added to the dashboard later is in.
- */
-export interface ReportSchedule { id: number; dashboard_id: number; name: string; cadence: 'daily' | 'weekly' | 'monthly'; weekdays: number[]; month_day: number | null; hour: number; filters: FilterValues; hidden_widgets: number[]; recipients: AlertRecipient[]; paused: boolean; next_run_at: string | null; last_run: ReportLastRun | null }
-
-/** One run of a report; `resolved_filters` are the dates its relative filters came to at that send. */
-export interface ReportRun extends ReportLastRun { failed_widgets: { widget_id: number; code: string }[]; rejected_user_ids: number[]; resolved_filters: FilterValues; finished_at: string | null }
-
-/** GET /admin/schedules/:id: the report and its last 20 runs, newest first. */
-export type ReportDetail = ReportSchedule & { runs: ReportRun[] };
-
-/** POST /admin/schedules/preview and GET /admin/schedules/:id/runs/:run_id/html: the message as sent. */
-export interface ReportPreview { subject: string; preheader: string; html: string }
+export type * from './mailTypes';

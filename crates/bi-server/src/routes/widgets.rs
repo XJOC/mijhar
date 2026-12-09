@@ -42,14 +42,13 @@ pub async fn run(
     JsonBody(body): JsonBody<RunBody>,
 ) -> Result<Response, AppError> {
     let target = Target::open(&state, &user, id).await?;
-    if let Some(chunks) = state.cache.get(id, &body.filters) {
+    let values = target.resolve(&state, &body.filters)?;
+    if let Some(chunks) = state.cache.get(id, &values) {
         return Ok(json_response(chunks));
     }
     let slot = state.slots.take().await?;
-    let output = target
-        .execute(&state, &user, &body.filters, Format::Json)
-        .await?;
-    let chunks = state.cache.keep(target.owner(), body.filters, output);
+    let output = target.execute(&state, &user, &values, Format::Json).await?;
+    let chunks = state.cache.keep(target.owner(), values, output);
     Ok(hold(json_response(chunks), slot))
 }
 
@@ -61,10 +60,9 @@ pub async fn export(
     JsonBody(body): JsonBody<RunBody>,
 ) -> Result<Response, AppError> {
     let target = Target::open(&state, &user, id).await?;
+    let values = target.resolve(&state, &body.filters)?;
     let slot = state.slots.take().await?;
-    let output = target
-        .execute(&state, &user, &body.filters, Format::Csv)
-        .await?;
+    let output = target.execute(&state, &user, &values, Format::Csv).await?;
     Ok(hold(csv_response(id, output)?, slot))
 }
 
@@ -140,6 +138,17 @@ impl Target {
         })
     }
 
+    /// `values` with the relative dates turned into dates, for the run and
+    /// for its cache key. `execute` and the routes that read rows take what
+    /// this returns, never the words the client sent.
+    pub(crate) fn resolve(
+        &self,
+        state: &AppState,
+        values: &FilterValues,
+    ) -> Result<FilterValues, AppError> {
+        filters::resolve_today(state, &self.filters, values)
+    }
+
     pub(crate) fn owner(&self) -> Owner {
         Owner {
             widget_id: self.widget.id,
@@ -149,7 +158,7 @@ impl Target {
     }
 
     /// Runs the widget's query for a signed-in user and writes its
-    /// `query_logs` row.
+    /// `query_logs` row. `values` are already resolved.
     async fn execute(
         &self,
         state: &AppState,
@@ -456,6 +465,16 @@ mod tests {
     /// project's URL is never set, so a request that reaches the engine
     /// answers `source_not_configured` instead.
     fn prefill(state: &crate::state::AppState, project: i64, widget: i64, city: &str) {
+        let filters = FilterValues::from([("city".to_owned(), vec![city.to_owned()])]);
+        prefill_values(state, project, widget, filters);
+    }
+
+    fn prefill_values(
+        state: &crate::state::AppState,
+        project: i64,
+        widget: i64,
+        filters: FilterValues,
+    ) {
         let owner = Owner {
             widget_id: widget,
             dashboard_id: 1,
@@ -466,7 +485,6 @@ mod tests {
             rows: 1,
             truncated: false,
         };
-        let filters = FilterValues::from([("city".to_owned(), vec![city.to_owned()])]);
         state.cache.keep(owner, filters, output);
     }
 
@@ -490,6 +508,58 @@ mod tests {
         // Other values are another key, so this one reaches the engine.
         let sent = run(&state, &cookie, widget, city("b")).await;
         assert_eq!(sent.body, json!({ "code": "source_not_configured" }));
+    }
+
+    #[tokio::test]
+    async fn a_relative_date_is_a_date_before_the_cache_key() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        let (_me, cookie) = signed_in(&state.pool, "a@x.com", Role::Admin, 3600)
+            .await
+            .unwrap();
+        let project = fixtures::project(&state.pool, "alpha", true).await;
+        let folder = fixtures::folder(&state.pool, project.id, "A", 0).await;
+        let filters = vec![fixtures::date_filter("day"), fixtures::text_filter("city")];
+        let dashboard = fixtures::dashboard_with_filters(&state.pool, folder.id, filters).await;
+        let widget = fixtures::sql_widget(&state.pool, dashboard.id, "SELECT 1").await;
+
+        let on = |relative: crate::dates::Relative| {
+            relative.resolve(crate::dates::now(), state.config.utc_offset)
+        };
+        let key = |day: String| FilterValues::from([("day".to_owned(), vec![day])]);
+        prefill_values(
+            &state,
+            project.id,
+            widget.id,
+            key(on(crate::dates::Relative::Day(0))),
+        );
+
+        let sent = |value: &str| json!({ "filters": { "day": [value] } });
+        let hit = run(&state, &cookie, widget.id, sent("@day:0")).await;
+        assert_eq!(hit.body["rows"], json!([["cached"]]));
+        // The words and the date are one key, and another day is another.
+        let again = run(
+            &state,
+            &cookie,
+            widget.id,
+            sent(&on(crate::dates::Relative::Day(0))),
+        )
+        .await;
+        assert_eq!(again.body["rows"], json!([["cached"]]));
+        let other = run(&state, &cookie, widget.id, sent("@day:1")).await;
+        assert_eq!(other.body, json!({ "code": "source_not_configured" }));
+
+        // A relative value belongs to a date filter, and must be well formed.
+        for body in [
+            json!({ "filters": { "city": ["@day:0"] } }),
+            sent("@day:367"),
+            sent("@month_end:0"),
+        ] {
+            let refused = run(&state, &cookie, widget.id, body).await;
+            assert_eq!(refused.status, StatusCode::UNPROCESSABLE_ENTITY);
+            assert_eq!(refused.body, json!({ "code": "invalid_input" }));
+        }
+        let end = run(&state, &cookie, widget.id, sent("@month_end:1")).await;
+        assert_eq!(end.body, json!({ "code": "source_not_configured" }));
     }
 
     #[tokio::test]

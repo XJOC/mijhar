@@ -2,19 +2,25 @@ import { matchPath } from 'react-router';
 
 import type { WorkspaceProject } from '../../api/types';
 
-const STORAGE_KEY = 'mijhar.project';
-
-/** What the route says about the project on screen. */
+/** What the route says about where the person is. */
 export interface RoutePlace {
   dashboardId: number | null;
+  /** The database a table page or the editor's table choice names. */
   projectId: number | null;
+  /** The table a table page names, as written in the address. */
+  table: string | null;
+  /** The project whose page (`/projects/:id`) is open. */
+  browseProjectId: number | null;
+  /** The folder whose page (`/folders/:id`) is open. */
+  folderId: number | null;
 }
 
-const DASHBOARD_ROUTES = ['/dashboards/:id', '/admin/dashboards/:id', '/admin/dashboards/:id/widgets/new'];
+const DASHBOARD_ROUTES = ['/dashboards/:id', '/dashboards/:id/rows', '/dashboards/:id/edit', '/dashboards/:id/cards/new'];
 // The card editor's own id is the card's, so the dashboard it was opened from
 // rides in the query. A card may read another project than its dashboard's;
-// the switcher still follows the dashboard, and the editor shows the card's.
-const CARD_EDITOR = '/admin/widgets/:id';
+// the column still follows the dashboard, and the editor shows the card's.
+const CARD_EDITOR = '/cards/:id/edit';
+const NEW_CARD_FROM_TABLE = '/editor/new';
 
 // Parsed as the card editor page parses `?dashboard=`, so both agree on it.
 // A missing value reads as NaN or 0, which the check turns away.
@@ -31,11 +37,34 @@ function dashboardOf(pathname: string, search: string): number | null {
   return positiveId(match?.params.id);
 }
 
-/** The dashboard or project a URL names; an id that is not a positive integer names none. */
+function projectOf(pathname: string, search: string): number | null {
+  if (matchPath(NEW_CARD_FROM_TABLE, pathname) !== null) {
+    return positiveId(new URLSearchParams(search).get('project'));
+  }
+  return positiveId(matchPath('/data/:id/*', pathname)?.params.id);
+}
+
+// The pathname keeps what the address bar holds, so a table's name arrives
+// encoded; a name that is not valid encoding is left as it came.
+function decoded(value: string | undefined): string | null {
+  if (value === undefined) {
+    return null;
+  }
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
+/** The dashboard, folder, project or database a URL names; an id that is not a positive integer names none. */
 export function routePlace(pathname: string, search: string): RoutePlace {
   return {
     dashboardId: dashboardOf(pathname, search),
-    projectId: positiveId(matchPath('/projects/:id/*', pathname)?.params.id),
+    projectId: projectOf(pathname, search),
+    table: decoded(matchPath('/data/:id/:table', pathname)?.params.table),
+    browseProjectId: positiveId(matchPath('/projects/:id', pathname)?.params.id),
+    folderId: positiveId(matchPath('/folders/:id', pathname)?.params.id),
   };
 }
 
@@ -50,46 +79,4 @@ export function findDashboard(projects: readonly WorkspaceProject[], dashboardId
     }
   }
   return null;
-}
-
-/**
- * The project the tree shows: the one the route is inside, else the one the
- * user last picked, else the first. The route wins so a shared link always
- * opens with its own project's tree.
- */
-export function pickProject(
-  projects: readonly WorkspaceProject[],
-  place: RoutePlace,
-  chosen: number | null,
-): WorkspaceProject | null {
-  const fromDashboard = place.dashboardId === null ? null : findDashboard(projects, place.dashboardId)?.project;
-  const byId = (id: number | null) => (id === null ? undefined : projects.find((project) => project.id === id));
-  return fromDashboard ?? byId(place.projectId) ?? byId(chosen) ?? projects[0] ?? null;
-}
-
-/** Where picking a project goes: its first dashboard, else its tables, else nowhere. */
-export function projectLanding(project: WorkspaceProject): string | null {
-  const first = project.folders.flatMap((folder) => folder.dashboards)[0];
-  if (first !== undefined) {
-    return `/dashboards/${String(first.id)}`;
-  }
-  return project.can_browse_tables ? `/projects/${String(project.id)}/tables` : null;
-}
-
-// Storage can be blocked; the pick then lasts for this visit only.
-export function readChosenProject(): number | null {
-  try {
-    const value = Number(window.localStorage.getItem(STORAGE_KEY));
-    return Number.isSafeInteger(value) && value > 0 ? value : null;
-  } catch {
-    return null;
-  }
-}
-
-export function saveChosenProject(id: number) {
-  try {
-    window.localStorage.setItem(STORAGE_KEY, String(id));
-  } catch {
-    // Kept in memory by the caller.
-  }
 }

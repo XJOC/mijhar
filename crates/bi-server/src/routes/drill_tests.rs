@@ -58,6 +58,21 @@ fn invalid() -> Value {
 }
 
 #[tokio::test]
+async fn a_relative_date_in_a_text_filter_is_refused_before_a_database_is_read() {
+    let (_dir, state) = test_support::state().await.unwrap();
+    let cookie = admin(&state).await;
+    let (_project, widget) = seed(&state.pool, "SELECT 1 AS city", true).await;
+    let mut sent_body = body();
+    sent_body["filters"] = json!({ "city": ["@day:0"] });
+    for route in ["rows", "rows.csv"] {
+        let sent = post(&state, &cookie, route, widget, sent_body.clone()).await;
+        assert_eq!(sent.status, StatusCode::UNPROCESSABLE_ENTITY, "{route}");
+        assert_eq!(sent.body, invalid());
+    }
+    assert!(fixtures::query_logs(&state.pool).await.is_empty());
+}
+
+#[tokio::test]
 async fn a_viewer_without_the_folder_is_forbidden_and_a_missing_card_is_not_found() {
     let (_dir, state) = test_support::state().await.unwrap();
     let (viewer, cookie) = signed_in(&state.pool, "v@x.com", Role::Viewer, 3600)

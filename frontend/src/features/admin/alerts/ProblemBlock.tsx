@@ -103,7 +103,7 @@ export function ProblemBlock({ alert, place, mailOn, checking, onCheck, onRemove
           </Link>
         )}
         {block.tone === 'failed' && alert.last_error_code === 'alert_column_missing' && (
-          <Link to={`/admin/alerts/${String(alert.id)}/edit`} className={`${buttonClass()} no-underline`}>
+          <Link to={`/settings/alerts/${String(alert.id)}/edit`} className={`${buttonClass()} no-underline`}>
             {t('alert.change_watched')}
           </Link>
         )}

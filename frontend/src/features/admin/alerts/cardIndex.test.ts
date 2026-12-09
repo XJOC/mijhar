@@ -3,10 +3,12 @@ import { expect, test } from 'vitest';
 import type { DashboardView, Widget, WorkspaceTree } from '../../../api/types';
 import { dashboardsOf, indexCards } from './cardIndex';
 
+const SHOWN = { card_count: 2, updated_at: '2026-12-09 10:00:00', favorite: false, outline: [] };
+
 const TREE: WorkspaceTree = {
   projects: [
-    { id: 1, name: 'المتجر', slug: 'shop', can_browse_tables: true, folders: [{ id: 10, name: 'المبيعات', dashboards: [{ id: 100, title: 'الطلبات اليومية' }] }, { id: 11, name: 'الموردون', dashboards: [] }] },
-    { id: 2, name: 'المخزن', slug: 'stock', can_browse_tables: false, folders: [{ id: 20, name: 'العمليات', dashboards: [{ id: 200, title: 'الشحن' }] }] },
+    { id: 1, name: 'المتجر', slug: 'shop', can_browse_tables: true, folders: [{ id: 10, name: 'المبيعات', dashboards: [{ id: 100, title: 'الطلبات اليومية', ...SHOWN }] }, { id: 11, name: 'الموردون', dashboards: [] }] },
+    { id: 2, name: 'المخزن', slug: 'stock', can_browse_tables: false, folders: [{ id: 20, name: 'العمليات', dashboards: [{ id: 200, title: 'الشحن', ...SHOWN }] }] },
   ],
 };
 
@@ -15,7 +17,7 @@ function widget(id: number, partial: Partial<Widget> = {}): Widget {
 }
 
 function view(id: number, widgets: Widget[]): DashboardView {
-  return { id, folder_id: 10, title: 'x', description: '', layout: 'seamed', filters: [], tabs: [], widgets };
+  return { id, folder_id: 10, title: 'x', description: '', filters: [], tabs: [], widgets };
 }
 
 test('every dashboard of the tree is listed with the folder and project it sits in', () => {

@@ -2,19 +2,18 @@ import { expect, test } from 'vitest';
 
 import { pageLayout } from './pageLayout';
 
-test('the card editor routes drop the tree and go edge to edge', () => {
-  expect(pageLayout('/admin/widgets/7')).toEqual({ treeless: true, fullBleed: true });
-  expect(pageLayout('/admin/dashboards/3/widgets/new')).toEqual({ treeless: true, fullBleed: true });
-  expect(pageLayout('/editor/new')).toEqual({ treeless: true, fullBleed: true });
+test('the card editors are bare and go edge to edge', () => {
+  for (const path of ['/cards/7/edit', '/dashboards/3/cards/new', '/editor/new']) {
+    expect(pageLayout(path)).toEqual({ bare: true, fullBleed: true });
+  }
 });
 
-test('the dashboard keeps its tree and stays edge to edge', () => {
-  expect(pageLayout('/dashboards/3')).toEqual({ treeless: false, fullBleed: true });
+test('the dashboard keeps the sidebar and stays edge to edge', () => {
+  expect(pageLayout('/dashboards/3')).toEqual({ bare: false, fullBleed: true });
 });
 
-test('the dashboard editor and other pages keep the tree and the padding', () => {
-  expect(pageLayout('/admin/dashboards/3')).toEqual({ treeless: false, fullBleed: false });
-  expect(pageLayout('/admin/dashboards')).toEqual({ treeless: false, fullBleed: false });
-  expect(pageLayout('/projects/2/tables')).toEqual({ treeless: false, fullBleed: false });
-  expect(pageLayout('/')).toEqual({ treeless: false, fullBleed: false });
+test('every other page keeps the sidebar and the padding', () => {
+  for (const path of ['/', '/projects/2', '/folders/4', '/data/2', '/data/2/orders', '/dashboards/3/edit', '/dashboards/3/rows', '/settings/people', '/nowhere']) {
+    expect(pageLayout(path)).toEqual({ bare: false, fullBleed: false });
+  }
 });

@@ -38,8 +38,9 @@ export function findTable(schema: Schema, name: string): SchemaTable | undefined
   return schema.tables.find((table) => table.name === name);
 }
 
+/** A database's page: its tables. */
 export function tablesPath(projectId: number): string {
-  return `/projects/${String(projectId)}/tables`;
+  return `/data/${String(projectId)}`;
 }
 
 /** The project id from the route, or null when it is not a positive whole number. */
