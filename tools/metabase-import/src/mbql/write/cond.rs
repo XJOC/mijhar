@@ -48,16 +48,18 @@ impl Scope<'_> {
                 unit,
                 include_current,
             } => {
-                let column = self.column(operand)?;
-                if !column.ty.is_temporal() {
-                    return Err(Refusal::type_error(
-                        "time-interval",
-                        "the column is not a date",
-                    ));
-                }
-                let (from, to) = interval::bounds(*amount, *unit, *include_current)?;
-                let c = &column.text;
-                Ok(format!("({c} >= {from} AND {c} < {to})"))
+                let bounds = interval::bounds(*amount, *unit, *include_current);
+                self.range("time-interval", operand, bounds)
+            }
+            Filter::RelativeInterval {
+                operand,
+                periods,
+                unit,
+                offset,
+                offset_unit,
+            } => {
+                let bounds = interval::relative_bounds(*periods, *unit, *offset, *offset_unit);
+                self.range("relative-time-interval", operand, bounds)
             }
             Filter::And(parts) => self.all(parts, " AND "),
             Filter::Or(parts) => self.all(parts, " OR "),
@@ -66,6 +68,23 @@ impl Scope<'_> {
                 self.filter(&flipped)
             }
         }
+    }
+
+    /// A date column inside `[from, to)`, written as two plain comparisons
+    /// so an index on the column can be used.
+    fn range(
+        &mut self,
+        clause: &str,
+        operand: &Expr,
+        bounds: Result<(String, String), Refusal>,
+    ) -> Result<String, Refusal> {
+        let column = self.column(operand)?;
+        if !column.ty.is_temporal() {
+            return Err(Refusal::type_error(clause, "the column is not a date"));
+        }
+        let (from, to) = bounds?;
+        let c = &column.text;
+        Ok(format!("({c} >= {from} AND {c} < {to})"))
     }
 
     fn all(&mut self, parts: &[Filter], joiner: &str) -> Result<String, Refusal> {
@@ -352,9 +371,9 @@ fn negate(filter: &Filter) -> Result<Filter, Refusal> {
         Filter::And(parts) => Filter::Or(parts.iter().map(negate).collect::<Result<_, _>>()?),
         Filter::Or(parts) => Filter::And(parts.iter().map(negate).collect::<Result<_, _>>()?),
         Filter::Not(inner) => (**inner).clone(),
-        Filter::Text { .. } | Filter::Interval { .. } => {
+        Filter::Text { .. } | Filter::Interval { .. } | Filter::RelativeInterval { .. } => {
             return Err(Refusal::Cannot(
-                "not over starts-with, ends-with or time-interval",
+                "not over starts-with, ends-with or an interval",
             ));
         }
     })
@@ -594,6 +613,7 @@ mod tests {
         );
     }
 
+    #[test]
     fn typed_values_are_escaped_and_placeholders_refused() {
         let tricky = r"it's a\b 50%_";
         assert_eq!(
@@ -666,6 +686,29 @@ mod tests {
         let quarter = json!(["time-interval", {}, fld(4), "current", "quarter"]);
         assert!(cond(quarter).contains("INTERVAL (QUARTER(CURDATE()) - 1) QUARTER"));
         assert!(condition(json!(["time-interval", {}, fld(3), -1, "day"])).is_err());
+    }
+
+    #[test]
+    fn a_relative_time_interval_is_a_range_moved_by_its_offset() {
+        let last = json!(["relative-time-interval", {}, fld(4), -7, "day", -1, "month"]);
+        let expected = format!(
+            "({CREATED} >= CURDATE() - INTERVAL 7 DAY - INTERVAL 1 MONTH AND {CREATED} < CURDATE() - INTERVAL 1 MONTH)"
+        );
+        assert_eq!(cond(last), expected);
+        let next = json!(["relative-time-interval", {}, fld(4), 2, "month", 0, "day"]);
+        let first = "CAST(DATE_FORMAT(CURDATE(), '%Y-%m-01') AS DATE)";
+        let expected = format!(
+            "({CREATED} >= {first} + INTERVAL 1 MONTH AND {CREATED} < {first} + INTERVAL 3 MONTH)"
+        );
+        assert_eq!(cond(next), expected);
+        let text_column = json!(["relative-time-interval", {}, fld(3), -7, "day", 0, "day"]);
+        assert!(condition(text_column).is_err());
+        let inside_not = json!([
+            "not",
+            {},
+            json!(["relative-time-interval", {}, fld(4), -7, "day", 0, "day"])
+        ]);
+        assert!(condition(inside_not).is_err());
     }
 
     #[test]

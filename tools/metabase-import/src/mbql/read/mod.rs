@@ -657,6 +657,61 @@ mod tests {
     }
 
     #[test]
+    fn a_relative_time_interval_reads_its_periods_and_offset() {
+        let f = filter(json!([
+            "relative-time-interval",
+            {},
+            field(2),
+            -7,
+            "day",
+            -1,
+            "month"
+        ]))
+        .unwrap();
+        let expected = Filter::RelativeInterval {
+            operand: plain(2),
+            periods: -7,
+            unit: Unit::Day,
+            offset: -1,
+            offset_unit: Unit::Month,
+        };
+        assert_eq!(f, expected);
+        let week = filter(json!([
+            "relative-time-interval",
+            {},
+            field(2),
+            -7,
+            "week",
+            -1,
+            "day"
+        ]));
+        assert_eq!(week, Err(Refusal::Unsupported("week".to_owned())));
+        let hour = filter(json!([
+            "relative-time-interval",
+            {},
+            field(2),
+            -7,
+            "day",
+            -1,
+            "hour"
+        ]));
+        assert_eq!(hour, Err(Refusal::Unsupported("hour".to_owned())));
+        assert!(
+            filter(json!([
+                "relative-time-interval",
+                {},
+                field(2),
+                "current",
+                "day",
+                0,
+                "day"
+            ]))
+            .is_err()
+        );
+        assert!(filter(json!(["relative-time-interval", {}, field(2), -7, "day"])).is_err());
+    }
+
+    #[test]
     fn and_or_not_nest() {
         let f = filter(json!([
             "and",
@@ -800,12 +855,6 @@ mod tests {
         assert_eq!(
             named(read(binning)),
             Refusal::Unsupported("binning".to_owned())
-        );
-        let relative = json!(["relative-time-interval", {}, field(1), -7, "day", -1, "day"]);
-        let err = filter(relative).unwrap_err();
-        assert_eq!(
-            err,
-            Refusal::Unsupported("relative-time-interval".to_owned())
         );
         let weekly = json!(["field", {"temporal-unit": "week", "base-type": "type/Date"}, 4]);
         let week = json!({"source-table": 1, "breakout": [weekly]});
