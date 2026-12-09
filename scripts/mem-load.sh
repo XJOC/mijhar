@@ -6,7 +6,10 @@
 #                           with two value-list filters, then one request of
 #                           each widget class (this also warms the cache)
 #   mem-load.sh burst       the mix, all at once, then checks every answer and
-#                           counts cache hits and engine runs
+#                           counts cache hits and engine runs. A dashboard
+#                           workbook of 5 cards with 5,000 rows each (`dashx`)
+#                           is made at the same time, outside the mix, because
+#                           the server makes one workbook at a time
 #   mem-load.sh one C K     one request of class C (used by the two above)
 #
 # Needs BIN, DATABASE_PATH, PUBLIC_URL (the server's address) and MEM_WORK (a
@@ -33,6 +36,8 @@ near 15
 cut 15
 csv 10
 csvcut 5
+xlsx 10
+xlsxcut 5
 rows 10
 guard 5
 values 30
@@ -51,7 +56,7 @@ MEM_PASSWORD="mem-check-password"
 # Expected answer per class: HTTP status and whether the result is cut.
 expected() {
   case "$1" in
-  cut | csvcut | valuescut | rows) echo "200 yes" ;;
+  cut | csvcut | xlsxcut | valuescut | rows) echo "200 yes" ;;
   guard) echo "422 no" ;;
   signin) echo "200 no" ;;
   signinbad) echo "401 no" ;;
@@ -107,6 +112,11 @@ prepare() {
      \"values_query\":{\"project_id\":$project,\"sql\":\"SELECT id, label FROM big WHERE id <= 500\"}},
     {\"name\":\"cut\",\"label\":\"cut\",\"kind\":\"number\",\"multiple\":false,\"allowed_values\":[],
      \"values_query\":{\"project_id\":$project,\"sql\":\"SELECT id, label FROM big\"}}]}")
+  local export_dashboard
+  export_dashboard=$(create dashboards "{\"folder_id\":$folder,\"title\":\"export\",\"description\":\"\",\"layout\":\"seamed\",\"filters\":[]}")
+  for card in 1 2 3 4 5; do
+    DASHBOARD=$export_dashboard widget "export $card" 'SELECT id, label, amount FROM big WHERE id <= 5000' >/dev/null
+  done
   local rows_widget
   rows_widget=$(create widgets "{\"dashboard_id\":$DASHBOARD,\"title\":\"rows\",\"chart_type\":\"bar\",
     \"sql_query\":\"SELECT id % 2 AS half, COUNT(*) AS c FROM big GROUP BY half\",
@@ -115,6 +125,7 @@ prepare() {
   {
     echo "TOKEN=$TOKEN"
     echo "DASHBOARD=$DASHBOARD"
+    echo "EXPORT_DASHBOARD=$export_dashboard"
     echo "W_CACHED=$(widget cached 'SELECT id, label, amount FROM big WHERE id <= 20')"
     echo "W_SMALL=$(widget small 'SELECT COUNT(*) AS c, SUM(id) AS s FROM big WHERE id <= {{n}}')"
     echo "W_NEAR=$(widget near 'SELECT id, label, amount FROM big WHERE id <= {{n}}')"
@@ -124,7 +135,7 @@ prepare() {
   } >"$STATE"
 
   local class failed=0
-  for class in cached small near cut csv csvcut rows guard signin signinbad; do
+  for class in cached small near cut csv csvcut xlsx xlsxcut dashx rows guard signin signinbad; do
     check_one "$class" "$("$0" one "$class" 0)" || failed=1
   done
   return "$failed"
@@ -142,6 +153,9 @@ one() {
   cut) url="widgets/$W_BIG/run" ;;
   csv) url="widgets/$W_NEAR/export.csv" filters="{\"n\":[\"$((8000 + k))\"]}" ;;
   csvcut) url="widgets/$W_BIG/export.csv" ;;
+  xlsx) url="widgets/$W_NEAR/export.xlsx" filters="{\"n\":[\"$((8000 + k))\"]}" ;;
+  xlsxcut) url="widgets/$W_BIG/export.xlsx" ;;
+  dashx) url="dashboards/$EXPORT_DASHBOARD/export.xlsx" ;;
   rows) url="widgets/$W_ROWS/rows" ;;
   guard) url="widgets/$W_GUARD/run" ;;
   values) url="dashboards/$DASHBOARD/filters/whole/values" ;;
@@ -154,6 +168,7 @@ one() {
   values | valuescut) ;;
   signin | signinbad) send=(-X POST -H 'Content-Type: application/json' -d "$body") ;;
   rows) send=(-X POST -H 'Content-Type: application/json' -d '{"filters":{},"by":{"column":"half","value":"1"}}') ;;
+  dashx) send=(-X POST -H 'Content-Type: application/json' -d '{"filters":{},"tab_id":null}') ;;
   *) send=(-X POST -H 'Content-Type: application/json' -d "{\"filters\":$filters}") ;;
   esac
   local tmp meta cut=no
@@ -185,9 +200,13 @@ check_one() {
 burst() {
   local before after line class count expect got failed=0
   before=$(sql "SELECT COALESCE(MAX(id), 0) FROM query_logs;")
+  "$0" one dashx 1 >"$MEM_WORK/dashx" &
+  local dashx_job=$!
   while read -r class count; do
     seq 1 "$count" | sed "s/^/$class /"
   done <<<"$MIX" | xargs -P 100 -L 1 "$0" one >"$MEM_WORK/answers"
+  wait "$dashx_job"
+  cat "$MEM_WORK/dashx" >>"$MEM_WORK/answers"
 
   while read -r class count; do
     expect=$(expected "$class")
@@ -198,6 +217,12 @@ burst() {
       failed=1
     fi
   done <<<"$MIX"
+  got=$(grep -c "^dashx $(expected dashx) " "$MEM_WORK/answers" || true)
+  echo "  dashx: $got of 1 answered '$(expected dashx)'"
+  if [ "$got" -ne 1 ]; then
+    grep "^dashx " "$MEM_WORK/answers" >&2
+    failed=1
+  fi
 
   # A cache hit never reaches the engine and leaves no log row.
   # shellcheck source=/dev/null
@@ -208,8 +233,9 @@ burst() {
   cached_logged=$(sql "SELECT COUNT(*) FROM query_logs WHERE id > $before AND widget_id = $W_CACHED;")
   truncated_logged=$(sql "SELECT COUNT(*) FROM query_logs WHERE id > $before AND widget_id IS NOT NULL AND status = 'truncated';")
   echo "  reached the engine: $after; cache hits: $((20 - cached_logged)) of 20; logged as truncated: $truncated_logged"
-  if [ "$cached_logged" -ne 0 ] || [ "$after" -ne 90 ]; then
-    echo "mem-load: expected 90 engine runs and 20 cache hits" >&2
+  # 90 runs and CSV exports, 15 Excel exports of one card, 5 cards of the dashboard workbook.
+  if [ "$cached_logged" -ne 0 ] || [ "$after" -ne 110 ]; then
+    echo "mem-load: expected 110 engine runs and 20 cache hits" >&2
     failed=1
   fi
 

@@ -24,13 +24,21 @@ pub(super) fn overview(
                 words::EXPORTED_AT.to_owned(),
                 Utc::now().format("%Y-%m-%d %H:%M UTC").to_string(),
             ),
-            (words::EXPORTED_BY.to_owned(), user.name.clone()),
+            (
+                words::EXPORTED_BY.to_owned(),
+                who(&user.name, &user.email).to_owned(),
+            ),
             (words::FILTERS.to_owned(), filter_text(defined, values)),
         ],
         head: words::HEAD.map(str::to_owned),
         rows: lines.iter().map(row).collect(),
         footnote: words::left_out(left_out),
     }
+}
+
+/// A user's name, or their email when the account has no name.
+fn who<'a>(name: &'a str, email: &'a str) -> &'a str {
+    if name.trim().is_empty() { email } else { name }
 }
 
 /// One line per card, in sheet order: the sheet it has, or why it has none.
@@ -101,6 +109,12 @@ mod tests {
             allowed_values: Vec::new(),
             values_query: None,
         }
+    }
+
+    #[test]
+    fn a_user_without_a_name_is_named_by_email() {
+        assert_eq!(who("بدر", "b@x.com"), "بدر");
+        assert_eq!(who("  ", "b@x.com"), "b@x.com");
     }
 
     #[test]
