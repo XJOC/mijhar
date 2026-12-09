@@ -8,7 +8,7 @@ import type { ChartType } from '../../api/types';
 import { t } from '../../i18n';
 import { CardEmpty, CardError, CardSkeleton } from './CardStates';
 
-const EDITOR = '/admin/widgets/4?dashboard=3';
+const EDITOR = '/cards/4/edit?dashboard=3';
 
 function render(node: ReactNode): string {
   return renderToStaticMarkup(<MemoryRouter>{node}</MemoryRouter>);

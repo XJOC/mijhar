@@ -84,7 +84,7 @@ test('no card is selected: no selection mark and nothing to click on the cell it
 
 test('an admin can open each card in the editor; a viewer cannot', () => {
   const html = renderBoard();
-  expect(html).toContain('href="/admin/widgets/1?dashboard=3"');
-  expect(html).toContain('href="/admin/widgets/2?dashboard=3"');
-  expect(renderBoard(viewer)).not.toContain('/admin/widgets/');
+  expect(html).toContain('href="/cards/1/edit?dashboard=3"');
+  expect(html).toContain('href="/cards/2/edit?dashboard=3"');
+  expect(renderBoard(viewer)).not.toContain('/cards/');
 });

@@ -227,7 +227,7 @@ components:
 
 **Creative North Star: "The Working Console"**
 
-Mijhar looks like an instrument panel for numbers. Panels tile the screen edge to edge and are separated by one-pixel seams. There are no floating cards, no drop shadows, and no hero number. The ground is graphite, and each panel sits one lightness step above it. The screen has two working columns: a start-side tree of sections and folders, and a centre board of seamed cells. An admin sees the same clean board as a viewer, and opens a card's editor from the card itself.
+Mijhar looks like an instrument panel for numbers. Panels tile the screen edge to edge and are separated by one-pixel seams. There are no floating cards, no drop shadows, and no hero number. The ground is graphite, and each panel sits one lightness step above it. At the start of the screen sits a rail of four sections. A work page keeps a column beside the board, the rows or the settings, and a map page has no column, because it is the map itself (the One List Rule, under Navigation). The centre is a board of seamed cells. An admin sees the same clean board as a viewer, and opens a card's editor from the card itself.
 
 **The Editor-Only SQL Rule.** SQL and filter syntax such as `{{city}}` appear only inside the two editors an admin opens: the card editor, and the dashboard editor's filter settings (each filter's SQL name and hint, and its values query). Dashboards, filter chips, value lists and their states, card states, other admin screens, and messages never show them, not even to an admin. Machine error codes such as `query_timeout` appear nowhere in the interface, the editors included: each code has its own Arabic sentence, and the code stays in the server log (owner, PROJECT_PLAN 2.12).
 
@@ -642,7 +642,7 @@ The dashboard editor (`/admin/dashboards/:id`) keeps its sections. Its cards sec
 ### Text editor
 Text and heading cards have their own editor (`/admin/dashboards/:id/widgets/new?kind=text` or `kind=heading` for a new card, and `/admin/widgets/:id` for a saved one, which opens the editor that fits the card). It is the card editor's workbench without a project, SQL, or run. Text and headings need neither, so nothing on this screen runs a query.
 
-- **Focus and header:** as in the card editor: no tree above 760px, a breadcrumb back to the dashboard editor, and a headline naming the task ("بطاقة نص جديدة", "تعديل بطاقة عنوان"). At inline-end: the note, "إلغاء", and "حفظ البطاقة", primary only when there is an unsaved change. Save is disabled while the text is empty, and the note says why.
+- **Focus and header:** as in the card editor: no rail of sections and no column above 760px, a breadcrumb back to the dashboard editor, and a headline naming the task ("بطاقة نص جديدة", "تعديل بطاقة عنوان"). At inline-end: the note, "إلغاء", and "حفظ البطاقة", primary only when there is an unsaved change. Save is disabled while the text is empty, and the note says why.
 - **Settings column** (320px, 280px at 1240px and below):
   - *النوع:* "نص | عنوان" as a full-width segmented control, for a new card only.
   - *التبويب:* the tab select, when the dashboard has tabs.
@@ -684,7 +684,7 @@ A 22px outlined tag (strong-seam border, 4px radius, 8px inline padding, label-s
 
 ### Card editor
 The owner approved this screen in `docs/design/editor-comp.html`. It is a workbench, not a long form.
-- **Focus:** above 760px the screen has no tree column, so the workbench takes the full width beside nothing but the top bar; the breadcrumb is the way back. On phones the menu button still opens the tree drawer.
+- **Focus:** above 760px the screen has no rail of sections and no column, so the workbench takes the full width beside nothing but the top bar; the breadcrumb is the way back. On phones the menu button still opens the drawer.
 - **Header:** a breadcrumb back to the dashboard. The card title is an inline-editable 22px headline, with a dashed seam underline on hover and an accent underline on focus. At inline-end sit the status note, "إلغاء", and "حفظ البطاقة".
 - **Settings column:** 320px on the panel at inline-start, 280px at 1240px and below. Seams separate its groups, and each group has a 13px ink-2 heading:
   - *نوع العرض:* a 3 by 4 grid of 50px tiles, 11 types, each a drawn icon over its label. The selected tile takes the accent wash and an inset accent ring. The tiles are grouped by row: مؤشر, تقدم, عدّاد (one figure); خطي, مساحة, أعمدة (time); أعمدة أفقية, مركّب, قمع (categories and steps); دائري, جدول. The grid has four rows, the last with two tiles.

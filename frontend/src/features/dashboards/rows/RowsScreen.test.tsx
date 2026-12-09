@@ -94,7 +94,7 @@ describe('the rows page', () => {
   it('gives an admin the editor link and a retry on a failed read, with no machine code', () => {
     const html = render(5, { error: new ApiError(504, 'query_timeout') });
     expect(html).toContain('تعذّر تحميل الصفوف');
-    expect(html).toContain('href="/admin/widgets/5"');
+    expect(html).toContain('href="/cards/5/edit"');
     expect(html).toContain('إعادة المحاولة');
     expect(html).not.toContain('query_timeout');
   });

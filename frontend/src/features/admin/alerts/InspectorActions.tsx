@@ -36,7 +36,7 @@ export function InspectorActions({ alert, mailOn, onChecked, onCheckStart, check
         <Button disabled={!mailOn || alert.paused || checking} onClick={() => setAsking(true)}>
           {t('alert.check_now')}
         </Button>
-        <Link to={`/admin/alerts/${String(alert.id)}/edit`} className={`${buttonClass()} no-underline`}>
+        <Link to={`/settings/alerts/${String(alert.id)}/edit`} className={`${buttonClass()} no-underline`}>
           {t('action.edit')}
         </Link>
         <Button disabled={!mailOn || actions.update.isPending} onClick={() => actions.update.mutate({ id: alert.id, body: bodyFromAlert(alert, { paused: !alert.paused }) })}>

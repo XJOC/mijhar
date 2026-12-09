@@ -1,0 +1,15 @@
+/**
+ * A seamed grid (DESIGN.md, Navigation, Map grids): panels and cells share
+ * their seams, and a short last row is its own strip, so no empty cell is
+ * drawn. The grid owns the top and start edges and each cell its bottom and
+ * end ones.
+ */
+export const seamedGridClass = 'grid border-t border-s border-seam';
+
+export const seamedCellClass = 'relative border-b border-e border-seam bg-panel transition-colors duration-150 ease-standard hover:bg-cell-hover';
+
+/** Databases: three across, two at 1240px and below, one on phones. */
+export const PANEL_COLUMNS = 'grid-cols-3 max-sheet:grid-cols-2 max-phone:grid-cols-1';
+
+/** Tables: five across, four at 1240px and below, three at 1060px, one on phones. */
+export const CELL_COLUMNS = 'grid-cols-5 max-sheet:grid-cols-4 max-[1060px]:grid-cols-3 max-phone:grid-cols-1';

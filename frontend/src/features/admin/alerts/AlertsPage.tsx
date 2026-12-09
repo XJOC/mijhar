@@ -66,7 +66,7 @@ function Header({ mail, count }: { mail: UseQueryResult<MailStatus>; count: numb
         {mail.isSuccess && !mail.data.configured && count !== null && count > 0 && <p className="text-label text-muted">{t('alert.mail_off_note')}</p>}
       </div>
       {configured ? (
-        <Link to="/admin/alerts/new" className={`${buttonClass('primary')} no-underline`}>
+        <Link to="/settings/alerts/new" className={`${buttonClass('primary')} no-underline`}>
           <Icon name="plus" />
           {t('alert.new')}
         </Link>
@@ -120,7 +120,7 @@ export function AlertsPage() {
   // On a wide screen the inspector always shows something: the alert in the address, else the first of the list.
   const selectedId = routeId ?? (sheet ? null : (shown[0]?.id ?? null));
   const selected = alerts.data?.find((alert) => alert.id === selectedId);
-  const close = () => void navigate('/admin/alerts');
+  const close = () => void navigate('/settings/alerts');
   const inspector =
     selectedId === null ? (
       <p className="px-4 py-6 text-control text-ink-2">{t('alert.pick_one')}</p>

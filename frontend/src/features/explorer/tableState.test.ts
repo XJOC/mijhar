@@ -116,12 +116,12 @@ describe('nextSort', () => {
 
 describe('tablePath', () => {
   it('encodes the table name', () => {
-    expect(tablePath(2, 'طلبات 2024')).toBe('/projects/2/tables/%D8%B7%D9%84%D8%A8%D8%A7%D8%AA%202024');
-    expect(tablePath(2, 'a?b#c')).toBe('/projects/2/tables/a%3Fb%23c');
+    expect(tablePath(2, 'طلبات 2024')).toBe('/data/2/%D8%B7%D9%84%D8%A8%D8%A7%D8%AA%202024');
+    expect(tablePath(2, 'a?b#c')).toBe('/data/2/a%3Fb%23c');
   });
 
   it('adds the state when there is any', () => {
-    expect(tablePath(2, 'orders', { ...FIRST_PAGE, page: 2 })).toBe('/projects/2/tables/orders?page=2');
+    expect(tablePath(2, 'orders', { ...FIRST_PAGE, page: 2 })).toBe('/data/2/orders?page=2');
   });
 });
 
@@ -129,12 +129,12 @@ describe('jumpPath', () => {
   const relation = { column: 'customer_id', ref_table: 'customers', ref_column: 'id' };
 
   it('filters the referenced table on the cell value, from its first page', () => {
-    expect(jumpPath(2, relation, 7, 100)).toBe('/projects/2/tables/customers?per_page=100&filter_col=id&filter_val=7');
+    expect(jumpPath(2, relation, 7, 100)).toBe('/data/2/customers?per_page=100&filter_col=id&filter_val=7');
   });
 
   it('keeps a large integer sent as text as it is', () => {
     expect(jumpPath(2, relation, '18446744073709551615', DEFAULT_PER_PAGE)).toBe(
-      '/projects/2/tables/customers?filter_col=id&filter_val=18446744073709551615',
+      '/data/2/customers?filter_col=id&filter_val=18446744073709551615',
     );
   });
 

@@ -5,7 +5,7 @@ import { bellState, newAlertParams, newAlertPath } from './alertLinks';
 test('a new alert on a card opens the editor with the card, its dashboard and the filters in view', () => {
   const path = newAlertPath({ id: 41, dashboard_id: 11 }, { city: ['الرياض'], day: [] });
   const url = new URL(path, 'http://x.test');
-  expect(url.pathname).toBe('/admin/alerts/new');
+  expect(url.pathname).toBe('/settings/alerts/new');
   expect(url.searchParams.get('card')).toBe('41');
   expect(url.searchParams.get('dashboard')).toBe('11');
   expect(JSON.parse(url.searchParams.get('filters') ?? '')).toEqual({ city: ['الرياض'] });

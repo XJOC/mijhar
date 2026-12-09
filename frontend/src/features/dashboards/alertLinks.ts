@@ -3,7 +3,7 @@ import type { DisplayState } from '../mail/alertState';
 
 /** The alerts list, with one alert selected. */
 export function alertPath(id: number): string {
-  return `/admin/alerts/${String(id)}`;
+  return `/settings/alerts/${String(id)}`;
 }
 
 /**
@@ -16,7 +16,7 @@ export function newAlertPath(widget: Pick<Widget, 'id' | 'dashboard_id'>, filter
   if (Object.keys(held).length > 0) {
     params.set('filters', JSON.stringify(held));
   }
-  return `/admin/alerts/new?${params.toString()}`;
+  return `/settings/alerts/new?${params.toString()}`;
 }
 
 function positiveId(raw: string | null): number | null {

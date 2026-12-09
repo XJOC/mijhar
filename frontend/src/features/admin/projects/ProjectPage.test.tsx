@@ -12,9 +12,9 @@ test('a project missing from the list links back home without asking for a refre
   client.setQueryData(adminKeys.projects, []);
   const html = renderToStaticMarkup(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={['/admin/projects/7']}>
+      <MemoryRouter initialEntries={['/settings/databases/7']}>
         <Routes>
-          <Route path="/admin/projects/:id" element={<ProjectPage />} />
+          <Route path="/settings/databases/:id" element={<ProjectPage />} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,

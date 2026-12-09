@@ -23,7 +23,7 @@ export function AlertMessagePage() {
     queryKey: [...alertKey(id), 'message'],
     queryFn: alert.isSuccess ? ({ signal }) => previewAlert(bodyFromAlert(alert.data, {}), signal) : skipToken,
   });
-  const back = valid ? `/admin/alerts/${String(id)}` : '/admin/alerts';
+  const back = valid ? `/settings/alerts/${String(id)}` : '/settings/alerts';
   let body = <Skeleton lines={8} />;
   if (!valid) {
     body = <NotFound message={t('page.not_found')} />;

@@ -19,7 +19,7 @@ export function DashboardsAdminPage() {
   const tree = useWorkspaceTree();
   return (
     <AdminPage title={t('admin.dashboards')}>
-      <Link to="/admin/public-links" className="self-start text-control text-accent-text">
+      <Link to="/settings/public-links" className="self-start text-control text-accent-text">
         {t('admin.public_links')}
       </Link>
       <QueryView
@@ -39,7 +39,7 @@ function ProjectDashboards({ project }: { project: WorkspaceProject }) {
       {project.folders.length === 0 ? (
         <p className="text-control text-muted">
           {t('dashboards.no_folders')}{' '}
-          <Link to={`/admin/projects/${String(project.id)}`} className="text-accent-text">
+          <Link to={`/settings/databases/${String(project.id)}`} className="text-accent-text">
             {t('dashboards.open_project')}
           </Link>
         </p>

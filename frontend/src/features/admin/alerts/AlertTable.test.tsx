@@ -27,8 +27,8 @@ test('every row says its state in a word as well as a mark, and links to the ale
   const html = draw([alert({ id: 1 }), alert({ id: 2, state: 'ok' })]);
   expect(html).toContain(t('alert.state.met'));
   expect(html).toContain(t('alert.state.ok'));
-  expect(html).toContain('href="/admin/alerts/1"');
-  expect(html).toContain('href="/admin/alerts/2"');
+  expect(html).toContain('href="/settings/alerts/1"');
+  expect(html).toContain('href="/settings/alerts/2"');
 });
 
 test('the selected row is marked for assistive technology', () => {
