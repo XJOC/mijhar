@@ -1431,7 +1431,7 @@ CREATE TABLE project_permissions (
 15. **الهوية (الخطة 2.30):**
     * **`GET /identity` وصورة الشعار عامّان** بلا جلسة: الاسم والألوان ووضع الرسوم وروابط الشعارين فقط.
     * **نوع الملف من أول بايتاته** لا من الاسم ولا من `Content-Type`: `<svg` أو `<?xml` لـSVG، و`\x89PNG` لـPNG، و`RIFF....WEBP` لـWebP. الحد 512 KB، وارتفاع PNG وWebP 112px على الأقل، من الترويسة.
-    * **SVG يُرفض** إن احتوى (بلا اعتبار لحالة الأحرف) `<script` أو `<foreignObject` أو `javascript:` أو خاصية `on…=` أو `href` لا يبدأ بـ`#`. ويُقدَّم كل شعار بـ`Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'` و`X-Content-Type-Options: nosniff`، ويُعرض في الواجهة عبر `<img>` وحده.
+    * **SVG يُرفض** إن احتوى (بلا اعتبار لحالة الأحرف) `<script` أو `<foreignObject` أو `javascript:` أو خاصية `on…=` أو `href` لا يبدأ بـ`#`. ويُقدَّم كل شعار بـ`Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'` و`X-Content-Type-Options: nosniff`، ويُعرض في الواجهة عبر `<img>` وحده. وصفحة التطبيق (`index.html`) تسمح بصور `blob:` (`img-src 'self' blob:`) ليُعاين الشعار المختار قبل حفظه.
     * **حقن `index.html`:** الاسم يمر بالـescape، والألوان تُقبل `#RRGGBB` وحدها قبل أن تُكتب في `<style>`.
 
 16. **الأدوار (الخطة 2.28):** أهدافها منح المجلدات والقواعد في البند 17.
