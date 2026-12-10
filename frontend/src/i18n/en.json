@@ -195,6 +195,7 @@
   "roles.ready.viewer": "Nothing by itself. Sees what is added for them under People’s permissions",
   "roles.people.one": "{count} person",
   "roles.people.other": "{count} people",
+  "roles.name_separator": ", ",
   "roles.edit": "Edit the role {name}",
   "roles.delete": "Delete the role {name}",
   "roles.refuse.one": "The role {name} cannot be deleted while someone holds it. Give them another role first.",

@@ -21,6 +21,7 @@ export const SETTINGS_MENU: readonly SettingsGroup[] = [
     label: 'settings.group_people',
     items: [
       { to: '/settings/people', label: 'admin.users' },
+      { to: '/settings/roles', label: 'admin.roles' },
       { to: '/settings/permissions', label: 'admin.permissions' },
     ],
   },
@@ -45,6 +46,8 @@ export function settingsItemOf(pathname: string): SettingsItem | undefined {
 // These pages draw their own header: an editor its breadcrumb, an email
 // preview its bar. The settings trail would be a second one.
 const OWN_HEADER = [
+  '/settings/roles/new',
+  '/settings/roles/:id',
   '/settings/alerts/new',
   '/settings/alerts/:id/edit',
   '/settings/alerts/:id/message',

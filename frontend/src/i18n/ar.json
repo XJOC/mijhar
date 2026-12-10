@@ -219,6 +219,7 @@
   "roles.people.few": "{count} أشخاص",
   "roles.people.many": "{count} شخصاً",
   "roles.people.other": "{count} شخص",
+  "roles.name_separator": "، ",
   "roles.edit": "تعديل دور {name}",
   "roles.delete": "حذف دور {name}",
   "roles.refuse.zero": "لا يُحذف دور {name} وله أصحاب.",
