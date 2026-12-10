@@ -71,7 +71,8 @@ fn links_animated_foreign_markup_and_outside_styles_are_refused() {
         r#"<style>.a { mask-image: image-set("other.png" 1x) }</style>"#,
     ];
     for part in inside {
-        let svg = format!(r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1">{part}</svg>"#);
+        let svg =
+            format!(r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1">{part}</svg>"#);
         assert_eq!(refused(&svg), Some(IdentityError::LogoUnsafe), "{part}");
     }
     let foreign_root = r#"<svg xmlns="http://www.w3.org/1999/xhtml" viewBox="0 0 1 1"/>"#;

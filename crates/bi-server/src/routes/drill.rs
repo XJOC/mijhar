@@ -9,7 +9,8 @@ use bi_engine::drill::RowsBy;
 use bi_engine::executor::{Format, Query};
 use bi_engine::limits::Output;
 use bi_store::StoreError;
-use bi_store::models::QuerySource;
+use bi_store::json_fields;
+use bi_store::models::{QuerySource, Widget};
 use serde::Deserialize;
 
 use crate::auth::CurrentUser;
@@ -107,16 +108,20 @@ struct Click<'a> {
     by: RowsBy<'a>,
 }
 
+/// The rows source a click on the card opens: none without one, or when the
+/// card's click is turned off. The board's `rows` flag is this, so the server
+/// refuses exactly what the browser does not offer.
+pub(crate) fn rows_source(widget: &Widget) -> Option<&str> {
+    let off = widget.visual_config.click == Some(json_fields::Click::Off);
+    widget.rows_sql.as_deref().filter(|_| !off)
+}
+
 impl<'a> Click<'a> {
     /// The click must be well formed and the card must have somewhere to get
     /// rows from, which is checked before a result slot is taken.
     fn of(target: &'a Target, body: &'a RowsBody) -> Result<Self, AppError> {
         let by = body.by.checked()?;
-        let sql = target
-            .widget
-            .rows_sql
-            .as_deref()
-            .ok_or(StoreError::NotFound)?;
+        let sql = rows_source(&target.widget).ok_or(StoreError::NotFound)?;
         Ok(Self { sql, by })
     }
 

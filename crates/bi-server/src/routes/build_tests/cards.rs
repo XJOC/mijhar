@@ -127,7 +127,9 @@ async fn the_click_on_the_admins_sql_stays_as_the_admin_set_it() {
         async move {
             let mut input = fixtures::input_of(world.stored(id).await);
             input.visual_config.click = click;
-            widgets::update(&world.state.pool, id, &input).await.unwrap();
+            widgets::update(&world.state.pool, id, &input)
+                .await
+                .unwrap();
         }
     };
     let sent_with = |database: i64, def: Value, click: &str| {

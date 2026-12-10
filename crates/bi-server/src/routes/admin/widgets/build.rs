@@ -78,6 +78,11 @@ pub(super) async fn edited_card(
     }
     if !fields.chart_type.is_text() {
         fields.rows_sql.clone_from(&card.rows_sql);
+        // A click opens the admin's rows source, and on their SQL card filters
+        // the board by their query: theirs to turn on or off.
+        if sql_card || card.rows_sql.is_some() {
+            fields.visual_config.click = card.visual_config.click;
+        }
     }
     Ok(fields)
 }
