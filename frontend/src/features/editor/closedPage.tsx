@@ -13,7 +13,7 @@ export function LockedPage({ dashboard, reason }: { dashboard: Pick<DashboardVie
     <AdminPage title={dashboard.title}>
       <LockLine>{reason}</LockLine>
       <Link to={`/dashboards/${String(dashboard.id)}`} className="text-control text-accent-text">
-        {t('editor.open_dashboard')}
+        {t('rows.back')}
       </Link>
     </AdminPage>
   );

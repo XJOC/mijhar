@@ -82,7 +82,8 @@ function RowTags({ widget, admin }: { widget: Widget; admin: boolean }) {
 
 function RowTitle({ widget, admin }: { widget: Widget; admin: boolean }) {
   return (
-    <span className="flex min-w-0 flex-1 items-center gap-3">
+    // A line of its own on phones, where the row's controls would squeeze the name away.
+    <span className="flex min-w-0 flex-1 items-center gap-3 max-phone:basis-full">
       <Icon name={cardGlyph(widget)} className="text-muted" />
       <span className="flex min-w-0 flex-col">
         {widget.locked === true ? (
