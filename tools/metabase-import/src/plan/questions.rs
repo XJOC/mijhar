@@ -32,6 +32,8 @@ pub(crate) struct PlannedQuestion {
     /// mijhar's id when it has the question, else a negative placeholder
     /// until it is written.
     pub(crate) id: i64,
+    /// mijhar has it in the trash.
+    pub(crate) trashed: bool,
 }
 
 /// Why a dashboard card keeps a question of its own.
@@ -45,6 +47,8 @@ pub(crate) enum Apart {
     Union(Skip),
     /// The question mijhar holds does not take its filters.
     Held,
+    /// The question mijhar holds is in the trash.
+    Trashed,
     /// Its question is not saved.
     NotSaved(Skip),
 }
@@ -185,6 +189,7 @@ fn candidate<'a>(
             content,
             filters,
             id: 0,
+            trashed: false,
         },
         native: shared.native,
         members: shared.members,
@@ -254,12 +259,22 @@ fn place(
         let fits = filters
             .get(board)
             .is_some_and(|filters| sharing::takes(&variables, &own.variables, filters));
-        if native.builder.is_some() && !fits && old.get(board) != Some(&true) {
+        let apart = if question.trashed {
+            Some(Apart::Trashed)
+        } else {
+            (native.builder.is_some() && !fits).then_some(Apart::Held)
+        };
+        let written = old.get(board) != Some(&true);
+        if let Some(reason) = apart.as_ref().filter(|_| written) {
             out.questions.apart.push(PrivateCard {
                 card: card.name.clone(),
                 dashboard: dashboard.clone(),
-                reason: Apart::Held,
+                reason: reason.clone(),
             });
+        }
+        // A card on a question in the trash keeps what Metabase has, and so
+        // does one the question does not fit.
+        if question.trashed || (apart.is_some() && written) {
             continue;
         }
         own.sql = Cow::Owned(sql.clone());

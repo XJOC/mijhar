@@ -12,7 +12,7 @@ use bi_store::repos::questions::{self, QuestionInput};
 use bi_store::repos::schema_labels::{self, LabelsError};
 use bi_store::repos::tabs::TabError;
 use bi_store::repos::widgets::WidgetInput;
-use bi_store::repos::{dashboards, projects};
+use bi_store::repos::{dashboards, projects, trash};
 use sqlx::SqlitePool;
 
 use crate::classify::{Target, Targets};
@@ -73,7 +73,8 @@ pub(crate) async fn create_projects(
 
 /// Every folder with the dashboard titles and saved questions in it, and the
 /// table and column names of every mapped database. A database not written
-/// yet, in a trial run, has none.
+/// yet, in a trial run, has none. What is in the trash is there too: an
+/// import neither writes it again nor brings it back.
 pub(crate) async fn existing(pool: &SqlitePool, targets: &Targets) -> Result<Existing, StoreError> {
     let mut project_ids: Vec<i64> = targets.values().map(|t| t.project_id).collect();
     project_ids.sort_unstable();
@@ -91,21 +92,30 @@ pub(crate) async fn existing(pool: &SqlitePool, targets: &Targets) -> Result<Exi
         }
         out.folders.entry(path).or_insert(id);
     }
-    held_questions(pool, &tree, &mut out).await?;
+    let paths = by_id(&tree);
+    for (folder_id, title) in trash::dashboard_titles(pool).await? {
+        if let Some(path) = paths.get(&folder_id) {
+            out.titles.insert((path.clone(), title));
+        }
+    }
+    held_questions(pool, &paths, &mut out).await?;
     Ok(out)
 }
 
-/// The saved questions by their folder's path. Their SQL is read one by one,
-/// since a list carries none.
-async fn held_questions(
-    pool: &SqlitePool,
-    tree: &FolderTree,
-    out: &mut Existing,
-) -> Result<(), StoreError> {
-    let paths: HashMap<i64, FolderPath> = paths(tree)
+fn by_id(tree: &FolderTree) -> HashMap<i64, FolderPath> {
+    paths(tree)
         .into_iter()
         .map(|(path, id)| (id, path))
-        .collect();
+        .collect()
+}
+
+/// The saved questions by their folder's path, those in the trash after the
+/// rest. The SQL of the rest is read one by one, since a list carries none.
+async fn held_questions(
+    pool: &SqlitePool,
+    paths: &HashMap<i64, FolderPath>,
+    out: &mut Existing,
+) -> Result<(), StoreError> {
     let folder_ids: Vec<i64> = paths.keys().copied().collect();
     let saved = questions::list(pool, &folder_ids).await?;
     out.saved = saved.len();
@@ -118,6 +128,21 @@ async fn held_questions(
             title: summary.title,
             project_id: summary.project_id,
             sql: questions::get(pool, summary.id).await?.sql_query,
+            trashed: false,
+        };
+        out.questions.entry(path.clone()).or_default().push(held);
+    }
+    for question in trash::questions(pool).await? {
+        let Some(path) = paths.get(&question.folder_id) else {
+            continue;
+        };
+        out.saved += 1;
+        let held = HeldQuestion {
+            id: question.id,
+            title: question.title,
+            project_id: question.project_id,
+            sql: question.sql_query,
+            trashed: true,
         };
         out.questions.entry(path.clone()).or_default().push(held);
     }

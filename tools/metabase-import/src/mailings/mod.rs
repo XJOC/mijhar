@@ -11,7 +11,7 @@ mod store;
 mod timing;
 mod values;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use bi_engine::EngineError;
 use bi_engine::template::{self, VarKind, Variable};
@@ -38,9 +38,15 @@ const NAME_CHARS: usize = 120;
 pub(crate) struct State {
     /// The dashboards of the export that mijhar already has.
     pub(crate) boards: HashMap<Key, Board>,
+    /// Those it has in the trash only. No alert or report goes to them.
+    pub(crate) trashed: HashSet<Key>,
     pub(crate) users: Vec<User>,
     pub(crate) alerts: Vec<StoredAlert>,
     pub(crate) reports: Vec<StoredReport>,
+    /// How many alerts and reports count against the limits: also those of a
+    /// dashboard in the trash, which `alerts` and `reports` leave out.
+    pub(crate) alerts_held: usize,
+    pub(crate) reports_held: usize,
 }
 
 impl State {
@@ -105,6 +111,8 @@ pub(crate) enum SkipReason {
     NoAdmin,
     /// mijhar holds as many as it may.
     Full,
+    /// Its dashboard is in mijhar's trash.
+    Trashed,
 }
 
 #[derive(Debug)]

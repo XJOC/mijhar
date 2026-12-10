@@ -111,6 +111,7 @@ fn reason(apart: &Apart) -> String {
             card_reason(skip)
         ),
         Apart::Held => "السؤال الموجود في مِجهَر لا يأخذ ربط فلاترها".to_owned(),
+        Apart::Trashed => "سؤالها في المهملات".to_owned(),
         Apart::NotSaved(skip) => format!("لم يُحفظ سؤالاً: {}", card_reason(skip)),
     }
 }
