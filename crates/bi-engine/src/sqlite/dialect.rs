@@ -2,7 +2,8 @@
 //!
 //! The connection is read-only and `query_only`, and still `ATTACH` reads
 //! another file through it and `VACUUM INTO` creates one, so the guard is the
-//! only wall against both: everything here is a refusal that has a test.
+//! first wall against both and SQLite's authorizer (`authorizer.rs`) the
+//! second: everything here is a refusal that has a test.
 
 use sqlparser::dialect::SQLiteDialect;
 

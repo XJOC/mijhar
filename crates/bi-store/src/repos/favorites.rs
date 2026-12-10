@@ -1,5 +1,6 @@
-//! A user's favorite dashboards, at most `MAX_PER_USER` that are not in the trash. Whether the user may
-//! open a dashboard is the caller's to check before adding it.
+//! A user's favorite dashboards, at most `MAX_PER_USER` that are not in the
+//! trash. Whether the user may open a dashboard is the caller's to check before
+//! adding it.
 
 use std::collections::HashSet;
 

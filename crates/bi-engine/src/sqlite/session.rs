@@ -1,6 +1,7 @@
 //! How a project's SQLite file is opened and what every connection to it is
-//! set to before its first query: read-only, never created, and cut off at
-//! the query's deadline by SQLite itself, since there is no server to do it.
+//! set to before its first query: read-only, never created, allowed to read
+//! and nothing else (`authorizer`), and cut off at the query's deadline by
+//! SQLite itself, since there is no server to do it.
 
 use std::path::Path;
 use std::time::Duration;
@@ -10,6 +11,7 @@ use sqlx::sqlite::{SqliteConnectOptions, SqliteConnection, SqlitePool, SqlitePoo
 use tokio::time::Instant;
 
 use crate::EngineError;
+use crate::sqlite::authorizer;
 
 /// Each connection keeps its own statement cache, so the default of 100
 /// multiplies by every open connection of every project.
@@ -102,6 +104,9 @@ pub(crate) fn pool(options: SqliteConnectOptions, max_connections: u32) -> Sqlit
         .min_connections(0)
         .max_lifetime(MAX_LIFETIME)
         .idle_timeout(IDLE_TIMEOUT)
+        // After the pragmas above ran, which the authorizer would refuse, and
+        // before the pool gives the connection to anyone.
+        .after_connect(|conn, _meta| Box::pin(authorizer::install(conn)))
         .connect_lazy_with(options)
 }
 

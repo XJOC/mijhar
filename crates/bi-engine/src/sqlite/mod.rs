@@ -3,6 +3,7 @@
 //! `source.rs`, the bind markers in `template.rs`, the guard's dialect and the
 //! explorer's SQL.
 
+pub(crate) mod authorizer;
 pub(crate) mod catalog;
 pub(crate) mod dialect;
 pub(crate) mod read;
