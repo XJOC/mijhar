@@ -214,6 +214,24 @@ mod tests {
         assert!(!dest.exists());
     }
 
+    /// The key file sits in the same folder, and a copy of the data alone
+    /// must open no project database.
+    #[tokio::test]
+    async fn the_key_file_stays_out_of_the_copy() {
+        let (dir, state) = test_support::state().await.unwrap();
+        crate::key_file::load_beside(&state.config.database_path).unwrap();
+        let key = fs::read_to_string(dir.path().join("secret.key")).unwrap();
+        let dest = dir.path().join("copy.db");
+
+        write(&state.config.database_path, &dest).await.unwrap();
+
+        let copy = fs::read(&dest).unwrap();
+        let key = key.trim_end().as_bytes();
+        assert!(!copy.windows(key.len()).any(|w| w.eq_ignore_ascii_case(key)));
+        let raw = crate::auth::hex::decode(std::str::from_utf8(key).unwrap()).unwrap();
+        assert!(!copy.windows(raw.len()).any(|w| w == raw));
+    }
+
     #[tokio::test]
     async fn removes_its_file_when_the_copy_fails() {
         let dir = tempfile::tempdir().unwrap();

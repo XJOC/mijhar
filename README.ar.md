@@ -131,13 +131,21 @@
 
 ## البدء السريع
 
-بعد نشر الإصدار، أمر واحد يشغّل مِجهَر (يلزمه ملف إعدادات ومجلد بيانات):
+يلزمك [Docker Desktop](https://www.docker.com/products/docker-desktop/) ومتصفح، ولا شيء غيرهما، ولا ملف إعدادات.
 
-```sh
-docker run -d --name mijhar -p 127.0.0.1:8080:8080 -v mijhar-data:/var/lib/mijhar --env-file mijhar.env ghcr.io/xjoc/mijhar:latest
-```
+1. شغّل هذا الأمر الواحد في الطرفية (Terminal):
 
-[دليل التثبيت](docs/deploy/install.md) (بالإنجليزية) فيه ملف الإعدادات والملف التنفيذي مع systemd والبناء من المصدر وأول مدير وHTTPS. وللنقل من Metabase: [docs/deploy/metabase.md](docs/deploy/metabase.md).
+   ```sh
+   docker run -d --name mijhar --restart unless-stopped -p 127.0.0.1:8080:8080 -v mijhar-data:/var/lib/mijhar ghcr.io/xjoc/mijhar:latest
+   ```
+
+2. افتح <http://localhost:8080> في المتصفح. اكتب العنوان كما هو تماماً، فمِجهَر يرفض التعديلات من أي عنوان آخر ولو كان `127.0.0.1`.
+3. صفحة الإعداد تطلب بريدك واسمك وكلمة مرور من 10 أحرف على الأقل. هذا الحساب هو المدير.
+4. أضف قاعدتك من <http://localhost:8080/settings/databases> (**الإعدادات** ثم **اتصالات قواعد البيانات**): اضغط **إضافة قاعدة**، واملأ العنوان والمنفذ والمستخدم وكلمة المرور واسم القاعدة، ثم احفظ. زر **اختبار الاتصال** يتأكد منها.
+
+> **قاعدة على الجهاز نفسه:** اكتب في العنوان `host.docker.internal` لا `localhost`، لأن `localhost` داخل Docker هو مِجهَر نفسه.
+
+بعدها ابنِ لوحاتك. كل ما يحفظه مِجهَر في الـvolume المسمى `mijhar-data`، ومعه المفتاح الذي يشفّر كلمات مرور قواعدك، فيبقى بعد إعادة التشغيل والتحديث. العنوان يفتح من هذا الجهاز وحده، ولمشاركة مِجهَر مع زملائك شغّله على خادم: [دليل التثبيت](docs/deploy/install.md) (بالإنجليزية) يشرح ذلك، والملف التنفيذي مع systemd، والبناء من المصدر، والنسخ الاحتياطي. وللنقل من Metabase: [docs/deploy/metabase.md](docs/deploy/metabase.md).
 
 <details>
 <summary><b>للمطورين</b></summary>

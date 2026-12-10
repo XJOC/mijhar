@@ -12,6 +12,12 @@
 ## ما ليس في النسخة
 ملف البيئة `/etc/mijhar/mijhar.env` ليس في النسخة، وفيه روابط قواعد المشاريع وسر OIDC. القاعدة تحفظ اسم المتغير (`env_url_key`) لا قيمته. احفظ ملف البيئة وحده في مكان آمن بعد كل تعديل عليه، فبدونه تعود اللوحات بلا اتصال.
 
+ومفتاح كلمات مرور القواعد ليس في النسخة أيضاً: الملف `/var/lib/mijhar/secret.key` الذي ينشئه الخادم في أول تشغيل، أو `SECRET_KEY` إن ضبطته. المفتاح لا يتغير وحده، فانسخه مرة واحدة واحفظه بعيداً عن النسخ، حتى لا تفتح نسخةٌ مسروقة وحدها أي قاعدة مشروع:
+```sh
+sudo install -o root -g root -m 0600 /var/lib/mijhar/secret.key /root/mijhar-secret.key
+```
+ثم انقله إلى مكان آمن خارج الجهاز. نسخة تُستعاد بلا مفتاحها ترجع كاملة إلا كلمات مرور القواعد المكتوبة في الشاشة: يُدخلها المدير من جديد.
+
 النسخ على القرص نفسه لا تحمي من تلفه. انقل المجلد إلى جهاز آخر بأداتك المعتادة.
 
 ## نسخة يدوية
@@ -98,6 +104,10 @@ DATABASE_PATH=/var/lib/mijhar/mijhar.db
    ```sh
    sudo install -o mijhar -g mijhar -m 0600 /var/backups/mijhar/mijhar-20261207-030000.db /var/lib/mijhar/mijhar.db
    ```
+   على جهاز جديد ضع المفتاح بجانبها أيضاً، وإلا أنشأ الخادم مفتاحاً جديداً لا يفتح كلمات المرور المحفوظة:
+   ```sh
+   sudo install -o mijhar -g mijhar -m 0600 mijhar-secret.key /var/lib/mijhar/secret.key
+   ```
 6. شغّل الخادم، ثم تأكد أنه يرد. الخادم لا يستمع قبل أن يفتح القاعدة، والأمر الثاني يعيد المحاولة حتى يرد، وآخر ما يطبعه `{"status":"ok"}`:
    ```sh
    sudo systemctl start mijhar
@@ -110,7 +120,13 @@ DATABASE_PATH=/var/lib/mijhar/mijhar.db
    ```
 
 ## في Docker
-الأوامر تفترض التثبيت في `install.md` القسم 4: الحاوية `mijhar`، والصورة `mijhar`، والقاعدة في الـvolume `mijhar-data`. تعمل من أي مجلد على الجهاز المضيف، والنسخة تُحفظ فيه.
+الأوامر تفترض التثبيت في `install.md` القسمين 1 و2: الحاوية `mijhar`، والصورة `ghcr.io/xjoc/mijhar:latest` (أو `mijhar` إن بنيتها من المصدر، فضعها مكانها)، والقاعدة ومفتاحها في الـvolume `mijhar-data`. تعمل من أي مجلد على الجهاز المضيف، والنسخة تُحفظ فيه.
+
+### المفتاح، مرة واحدة
+```sh
+docker cp mijhar:/var/lib/mijhar/secret.key ./mijhar-secret.key
+```
+احفظ `mijhar-secret.key` بعيداً عن نسخ القاعدة (السبب في "ما ليس في النسخة" أعلاه). من ضبط `SECRET_KEY` في ملف البيئة يحفظ قيمته بدلاً منه.
 
 ### نسخة
 والحاوية تعمل:
@@ -134,8 +150,14 @@ docker exec mijhar rm /var/lib/mijhar/manual.db
    ```
 3. انقل القاعدة الحالية مع `-wal` و`-shm` إلى `old/`، وضع النسخة مكانها بمالكها وصلاحياتها، بحاوية مؤقتة من الصورة نفسها (السبب في الخطوة 4 من استعادة systemd أعلاه):
    ```sh
-   docker run --rm --user root -v mijhar-data:/var/lib/mijhar --entrypoint sh mijhar -c \
+   docker run --rm --user root -v mijhar-data:/var/lib/mijhar --entrypoint sh ghcr.io/xjoc/mijhar:latest -c \
      'install -d -o mijhar -g mijhar -m 0700 old && mv mijhar.db* old/ && mv restore.db mijhar.db && chown mijhar:mijhar mijhar.db && chmod 0600 mijhar.db'
+   ```
+   في volume جديد (جهاز آخر مثلاً) ضع المفتاح أيضاً، وإلا بقي المفتاح الذي أنشأه الخادم الجديد ولا يفتح كلمات المرور المحفوظة:
+   ```sh
+   docker cp ./mijhar-secret.key mijhar:/var/lib/mijhar/secret.key
+   docker run --rm --user root -v mijhar-data:/var/lib/mijhar --entrypoint sh ghcr.io/xjoc/mijhar:latest -c \
+     'chown mijhar:mijhar secret.key && chmod 0600 secret.key'
    ```
 4. شغّل الحاوية وتأكد أنها ترد. آخر ما يطبعه الأمر الثاني `{"status":"ok"}`:
    ```sh
@@ -144,5 +166,5 @@ docker exec mijhar rm /var/lib/mijhar/manual.db
    ```
 5. ادخل من المتصفح، ثم احذف القاعدة القديمة:
    ```sh
-   docker run --rm --user root -v mijhar-data:/var/lib/mijhar --entrypoint rm mijhar -r /var/lib/mijhar/old
+   docker run --rm --user root -v mijhar-data:/var/lib/mijhar --entrypoint rm ghcr.io/xjoc/mijhar:latest -r /var/lib/mijhar/old
    ```
