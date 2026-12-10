@@ -15,7 +15,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::AppError;
 use crate::query::filters;
-use crate::rbac::locks::{delete_lock, require_unlocked};
+use crate::rbac::locks::{delete_lock, filter_change_locked, move_locked, require_unlocked};
 use crate::routes::admin::widgets::project_must_exist;
 use crate::routes::build::{BuildUser, require_no_sql};
 use crate::routes::input::{JsonBody, PathParams, not_blank, require};
@@ -132,7 +132,15 @@ pub async fn update(
 ) -> Result<Json<DashboardBody>, AppError> {
     let saved = builder.dashboard(&state.pool, id).await?;
     builder.require_folder(body.folder_id)?;
-    builder.require_editable(&state.pool, id).await?;
+    let set = builder.require_editable(&state.pool, id).await?;
+    let role = builder.user.role;
+    require_unlocked(body.folder_id != saved.folder_id && move_locked(role, &set))?;
+    require_unlocked(filter_change_locked(
+        role,
+        &set,
+        &saved.filters,
+        &body.filters,
+    ))?;
     if !builder.writes_sql() {
         keep_values_queries(&mut body.filters, &saved.filters)?;
     }

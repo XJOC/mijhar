@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::auth::CurrentUser;
 use crate::error::AppError;
-use crate::rbac::locks::{Lock, card_locked, delete_lock, edit_lock};
+use crate::rbac::locks::{Lock, card_locked, delete_lock, edit_lock, filters_locked};
 use crate::rbac::{self, Reader};
 use crate::routes::access::{folder_access, open_dashboard};
 use crate::routes::admin::dashboards::DashboardBody;
@@ -31,6 +31,9 @@ pub struct DashboardView {
     /// admin and for whoever does not build here.
     lock: Option<Lock>,
     delete_lock: Option<Lock>,
+    /// The saved filters are the admin's to change or remove; `false` for an
+    /// admin and for whoever does not build here.
+    filters_locked: bool,
     tabs: Vec<TabBody>,
     widgets: Vec<WidgetBody>,
 }
@@ -103,6 +106,7 @@ pub async fn get(
         can_build: reader != Reader::Viewer,
         lock: edit_lock(user.role, &set),
         delete_lock: delete_lock(user.role, &set),
+        filters_locked: filters_locked(user.role, &set),
         tabs: tabs.into_iter().map(TabBody::from).collect(),
         widgets,
     }))
