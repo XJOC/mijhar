@@ -13,6 +13,7 @@ import { initTheme } from './components/theme';
 import { BuildGuard, SettingsGuard } from './features/admin/AdminGuard';
 import { LazyAlertEditorPage, LazyAlertMessagePage, LazyAlertsPage } from './features/admin/alerts/lazyRoute';
 import { LazyPublicLinksPage } from './features/admin/links/lazyRoute';
+import { LazyQueryLogPage } from './features/admin/querylog/lazyRoute';
 import { LazyReportEditorPage, LazyReportMessagePage, LazyReportsPage } from './features/admin/reports/lazyRoute';
 import { LazyRoleEditorPage, LazyRolesPage } from './features/admin/roles/lazyRoute';
 import { AuthGuard } from './features/auth/AuthGuard';
@@ -110,6 +111,7 @@ const router = createBrowserRouter(
             <Route path="alerts/:id" element={<LazyAlertsPage />} />
             <Route path="alerts/:id/edit" element={<LazyAlertEditorPage />} />
             <Route path="alerts/:id/message" element={<LazyAlertMessagePage />} />
+            <Route path="query-log" element={<LazyQueryLogPage />} />
             <Route path="*" element={<NotFound message={t('page.not_found')} />} />
           </Route>
         </Route>

@@ -14,7 +14,7 @@ export interface SettingsGroup {
 }
 
 // An item appears when its feature is built (docs/design/navigation.md,
-// Settings): identity and the query log are not yet.
+// Settings): identity is not yet.
 export const SETTINGS_MENU: readonly SettingsGroup[] = [
   { label: null, items: [{ to: '/settings/general', label: 'settings.general' }] },
   {
@@ -32,6 +32,7 @@ export const SETTINGS_MENU: readonly SettingsGroup[] = [
       { to: '/settings/public-links', label: 'admin.public_links' },
       { to: '/settings/reports', label: 'admin.reports' },
       { to: '/settings/alerts', label: 'admin.alerts' },
+      { to: '/settings/query-log', label: 'admin.query_log' },
     ],
   },
 ];
@@ -55,6 +56,7 @@ const OWN_HEADER = [
   '/settings/reports/:id/edit',
   '/settings/reports/:id/message',
   '/settings/reports/:id/runs/:runId',
+  '/settings/query-log',
 ];
 
 export function hasOwnHeader(pathname: string): boolean {

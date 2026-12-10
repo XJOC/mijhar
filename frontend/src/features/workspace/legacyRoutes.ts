@@ -16,6 +16,7 @@ export const LEGACY_ROUTES: readonly LegacyRoute[] = [
   { from: 'admin/projects/:id', to: (params) => `/settings/databases/${id(params)}` },
   { from: 'admin/permissions', to: () => '/settings/permissions' },
   { from: 'admin/public-links', to: () => '/settings/public-links' },
+  { from: 'admin/query-log', to: () => '/settings/query-log' },
   { from: 'admin/alerts', to: () => '/settings/alerts' },
   { from: 'admin/alerts/new', to: () => '/settings/alerts/new' },
   { from: 'admin/alerts/:id', to: (params) => `/settings/alerts/${id(params)}` },

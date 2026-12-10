@@ -34,10 +34,15 @@ test('the alert editor and the email preview carry their own header', () => {
 
 test('scheduled reports sit before alerts, and their editor and messages carry their own header', () => {
   const sharing = SETTINGS_MENU.find((group) => group.label === 'settings.group_sharing')?.items.map((item) => item.label);
-  expect(sharing).toEqual(['admin.public_links', 'admin.reports', 'admin.alerts']);
+  expect(sharing).toEqual(['admin.public_links', 'admin.reports', 'admin.alerts', 'admin.query_log']);
   expect(settingsItemOf('/settings/reports/4')?.label).toBe('admin.reports');
   for (const path of ['/settings/reports/new', '/settings/reports/4/edit', '/settings/reports/4/message', '/settings/reports/4/runs/9']) {
     expect(hasOwnHeader(path)).toBe(true);
   }
   expect(hasOwnHeader('/settings/reports/4')).toBe(false);
+});
+
+test('the query log is the last sharing page and carries its own header', () => {
+  expect(settingsItemOf('/settings/query-log')?.label).toBe('admin.query_log');
+  expect(hasOwnHeader('/settings/query-log')).toBe(true);
 });

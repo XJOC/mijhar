@@ -6,7 +6,7 @@ export function moveMenuFocus(event: KeyboardEvent<HTMLElement>) {
     return;
   }
   event.preventDefault();
-  const rows = [...event.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]:not(:disabled)')];
+  const rows = [...event.currentTarget.querySelectorAll<HTMLElement>('[role^="menuitem"]:not(:disabled)')];
   const at = rows.indexOf(document.activeElement as HTMLElement);
   const step = event.key === 'ArrowDown' ? 1 : -1;
   rows[(at + step + rows.length) % rows.length]?.focus();

@@ -3,6 +3,7 @@ import { isMessageKey, plural, t } from '../../../i18n';
 import { fill } from '../../dashboards/drill';
 import { formatNumber } from '../../dashboards/charts/format';
 import { relative, when } from './logTime';
+import type { LogViewFilters } from './logView';
 
 // The words of the log in one place: statuses, sources, states and who ran what.
 
@@ -57,8 +58,8 @@ export function runSubject(run: LogRun): Subject {
   if (run.card !== null) {
     return { source: null, card: run.card };
   }
-  const own = run.source === 'explorer' || run.source === 'editor' || run.source === 'export';
-  return { source: own ? run.source : 'dashboard', card: null };
+  const { source } = run;
+  return { source: source === 'explorer' || source === 'editor' || source === 'export' ? source : 'dashboard', card: null };
 }
 
 /** The key of a run's group, which a listed run does not carry. */
@@ -121,4 +122,10 @@ export function stateLine(group: LogGroup, now: Date): string {
 /** "آخر 14 تشغيلاً، فشل منها 3": the strip in words. */
 export function stripAlt(count: number, failed: number): string {
   return fill(t('querylog.strip_alt'), { runs: plural('querylog.last_runs', count, formatNumber(count)), failed: formatNumber(failed) });
+}
+
+/** What "all of them" covers: the filters when any narrows the figures, else the period. */
+export function scopeText(view: LogViewFilters, statusNarrows: boolean): string {
+  const filtered = view.source.length > 0 || view.user !== null || view.project !== null || (statusNarrows && view.status.length > 0);
+  return filtered ? t('querylog.scope_filtered') : t(`querylog.scope.${view.period}`);
 }

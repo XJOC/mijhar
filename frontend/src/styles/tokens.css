@@ -119,6 +119,8 @@
   --color-accent-wash: color-mix(in oklab, var(--color-accent) 15%, transparent);
   --color-accent-hover: color-mix(in oklab, var(--color-accent) 86%, var(--color-ink));
   --color-cell-hover: color-mix(in oklab, var(--color-panel) 70%, var(--color-panel-2));
+  /* A heading row inside a list: half way from the panel down to the ground. */
+  --color-group-row: color-mix(in oklab, var(--color-panel) 50%, var(--color-bg));
   --color-down-line: color-mix(in oklab, var(--color-down) 60%, transparent);
   --color-down-wash: color-mix(in oklab, var(--color-down) 12%, transparent);
   --color-warn-line: color-mix(in oklab, var(--color-warn) 55%, transparent);

@@ -25,6 +25,8 @@ const PAGES: readonly Page[] = [
   { pattern: '/dashboards/:id/cards/new', bare: true },
   { pattern: '/cards/:id/edit', bare: true },
   { pattern: '/editor/new', bare: true },
+  // The log's list and its inspector run to the edges, each scrolling on its own.
+  { pattern: '/settings/query-log', fullBleed: true },
 ];
 
 export function pageLayout(pathname: string): PageLayout {

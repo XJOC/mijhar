@@ -16,10 +16,11 @@ export const adminKeys = {
   viewers: (folderId: number) => ['admin', 'viewers', folderId] as const,
 };
 
-export function useUsers() {
+export function useUsers(enabled = true) {
   return useQuery({
     queryKey: adminKeys.users,
     queryFn: ({ signal }) => apiGet<User[]>('/admin/users', signal),
+    enabled,
   });
 }
 

@@ -21,6 +21,7 @@ test('every old admin address goes to its place under settings or dashboards', (
   expect(target('/admin/projects/3')).toBe('/settings/databases/3');
   expect(target('/admin/permissions')).toBe('/settings/permissions');
   expect(target('/admin/public-links')).toBe('/settings/public-links');
+  expect(target('/admin/query-log')).toBe('/settings/query-log');
   expect(target('/admin/dashboards')).toBe('/');
 });
 
