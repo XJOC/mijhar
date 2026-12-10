@@ -352,6 +352,21 @@ export interface DashboardUpdate {
   filters: DashboardFilter[];
 }
 
+/** One card's cells in an arrangement. */
+export interface ArrangedWidget {
+  id: number;
+  col: number;
+  row: number;
+  width: number;
+  height: number;
+}
+
+/** PUT /admin/dashboards/:id/arrangement: every card of one tab, or of a dashboard without tabs (`tab_id` null). */
+export interface Arrangement {
+  tab_id: number | null;
+  widgets: ArrangedWidget[];
+}
+
 /** PUT /admin/widgets/:id. A widget does not move to another dashboard. */
 export interface WidgetUpdate {
   title: string;
