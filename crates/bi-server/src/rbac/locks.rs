@@ -43,10 +43,10 @@ pub fn move_locked(role: Role, set: &DashboardLocks) -> bool {
     delete_lock(role, set).is_some()
 }
 
-/// The saved filters are the admin's to change or remove while a SQL card, an
-/// alert or a scheduled report on the dashboard reads them.
+/// The saved filters are the admin's to change or remove while SQL they wrote,
+/// an alert or a scheduled report on the dashboard reads them.
 pub fn filters_locked(role: Role, set: &DashboardLocks) -> bool {
-    !is_admin(role) && (set.sql_card || set.schedule || !set.alert_cards.is_empty())
+    !is_admin(role) && (set.admin_sql || set.schedule || !set.alert_cards.is_empty())
 }
 
 /// Whether `sent` changes or removes a saved filter that is locked: any of
@@ -140,7 +140,7 @@ mod tests {
         DashboardLocks {
             public_link: false,
             schedule: false,
-            sql_card: false,
+            admin_sql: false,
             alert_cards: vec![card(1, Some(10)), card(2, None)],
         }
     }
@@ -149,7 +149,7 @@ mod tests {
         DashboardLocks {
             public_link,
             schedule,
-            sql_card: false,
+            admin_sql: false,
             alert_cards: if alerts {
                 alerted().alert_cards
             } else {
@@ -187,9 +187,9 @@ mod tests {
     }
 
     #[test]
-    fn saved_filters_are_locked_by_a_sql_card_an_alert_or_a_report() {
+    fn saved_filters_are_locked_by_the_admins_sql_an_alert_or_a_report() {
         let sql = |set: DashboardLocks| DashboardLocks {
-            sql_card: true,
+            admin_sql: true,
             ..set
         };
         for (set, locked) in [
