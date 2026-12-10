@@ -6,7 +6,7 @@ import { namedFilters } from './questionInput';
 import { useFilterList } from './useFilterDrafts';
 
 /** The first filter a save would be refused for, or -1. */
-export function firstProblem(drafts: readonly FilterDraft[]): number {
+function firstProblem(drafts: readonly FilterDraft[]): number {
   const found = [validateFilterNames(drafts), validateValuesSource(drafts), validateRange(drafts)];
   return drafts.findIndex((_, index) => found.some((errors) => errors[index] !== undefined));
 }
