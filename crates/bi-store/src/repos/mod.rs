@@ -16,6 +16,7 @@ pub mod recent_views;
 pub mod reports;
 pub mod roles;
 pub mod schema_labels;
+pub mod search;
 pub mod sessions;
 pub mod settings;
 pub mod tabs;

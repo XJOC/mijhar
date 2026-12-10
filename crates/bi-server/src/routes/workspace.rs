@@ -10,13 +10,14 @@ use axum::extract::State;
 use bi_store::folder_tree::FolderTree;
 use bi_store::models::{ChartType, Folder, User};
 use bi_store::repos::tree::{self, OutlineCard, TreeDashboard as StoredDashboard};
-use bi_store::repos::{favorites, folders, permissions, projects};
+use bi_store::repos::{favorites, folders, permissions};
 use serde::Serialize;
 
 use crate::auth::CurrentUser;
 use crate::dates::timestamp;
 use crate::error::AppError;
-use crate::rbac::{self, FolderAccess};
+use crate::rbac::FolderAccess;
+use crate::routes::access;
 use crate::state::AppState;
 
 #[derive(Debug, Serialize)]
@@ -109,10 +110,9 @@ pub async fn tree(
 ) -> Result<Json<Tree>, AppError> {
     let pool = &state.pool;
     let perms = permissions::for_user(pool, user.id).await?;
-    let databases = projects::list(pool)
+    let databases = access::browsable_databases(pool, user.role, &perms)
         .await?
         .into_iter()
-        .filter(|database| rbac::can_browse(user.role, &perms, database))
         .map(|database| TreeDatabase {
             id: database.id,
             name: database.name,
@@ -122,38 +122,25 @@ pub async fn tree(
         .collect();
     let folders = folders::tree(pool).await?;
     let access = FolderAccess::new(user.role, &perms, &folders);
-    let listed: Vec<&Folder> = folders
-        .roots()
-        .filter(|project| access.lists(project.id))
+    let seen: Vec<i64> = access::listed_folders(&folders, &access)
+        .into_iter()
+        .map(|folder| folder.id)
+        .filter(|&id| access.sees(id))
         .collect();
-    let seen = seen_under(&folders, &access, &listed);
     let mut walk = Walk {
         tree: &folders,
         access: &access,
         dashboards: Dashboards::read(&state, &user, &seen).await?,
     };
-    let projects = listed.into_iter().map(|folder| walk.node(folder)).collect();
+    let projects = folders
+        .roots()
+        .filter(|project| access.lists(project.id))
+        .map(|project| walk.node(project))
+        .collect();
     Ok(Json(Tree {
         projects,
         databases,
     }))
-}
-
-/// The folders under `roots`, themselves included, whose dashboards show.
-fn seen_under(tree: &FolderTree, access: &FolderAccess, roots: &[&Folder]) -> Vec<i64> {
-    let mut seen = Vec::new();
-    let mut next: Vec<i64> = roots.iter().map(|folder| folder.id).collect();
-    while let Some(id) = next.pop() {
-        if access.sees(id) {
-            seen.push(id);
-        }
-        next.extend(
-            tree.children(id)
-                .filter(|folder| access.lists(folder.id))
-                .map(|folder| folder.id),
-        );
-    }
-    seen
 }
 
 struct Walk<'a> {
