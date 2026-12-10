@@ -1697,7 +1697,7 @@ CREATE TABLE project_permissions (
 // PUT /admin/dashboards/:id يرد 200. folder_id (الخطة 2.26) ينقل اللوحة، ولو إلى مجلد في مشروع آخر.
 { "folder_id": 1, "title": "…", "description": "", "filters": [ … ] }
 // title غير فارغ، وfolder_id مجلد موجود (وإلا 422 invalid_input). كل filters[].name غير فارغ وفريد داخل اللوحة، وإلا 422 invalid_input.
-// الاسم tab محجوز لرابط التبويب (?tab=) ويُرفض بالرمز نفسه (الخطة 2.18).
+// الاسمان tab وcard محجوزان لرابطَي التبويب (?tab=) والبطاقة (?card=) ويُرفضان بالرمز نفسه (الخطة 2.18، وcard مع بحث 2.30).
 // filters[].values_query اختياري (غيابه أو null = بلا استعلام): { "project_id": 1, "sql": "SELECT …" }.
 // sql غير فارغ، والمشروع موجود، وallowed_values فارغة معه، وإلا 422 invalid_input.
 // DELETE /admin/dashboards/:id يحذف بطاقاتها وتبويباتها معها.

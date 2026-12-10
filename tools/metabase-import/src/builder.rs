@@ -88,14 +88,14 @@ fn params(dashcard: &DashCard, dashboard: &Dashboard) -> Result<Vec<Param>, Refu
 }
 
 /// The variable's name: the filter's slug when it is a plain word, else its
-/// id. A link carries the name, and `tab` is the dashboard's own.
+/// id. A link carries the name, and some names are the page's own.
 fn variable_name(parameter: &Parameter) -> String {
     let plain = |s: &str| {
         s.chars().next().is_some_and(|c| c.is_ascii_lowercase())
             && s.chars()
                 .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
             && s.len() <= 40
-            && s != "tab"
+            && !classify::is_link_param(s)
     };
     match parameter.slug.as_deref() {
         Some(slug) if plain(slug) => slug.to_owned(),
@@ -191,6 +191,7 @@ mod tests {
             "date_range"
         );
         assert_eq!(variable_name(&parameter(Some("tab"), "a1")), "filter_a1");
+        assert_eq!(variable_name(&parameter(Some("card"), "a1")), "filter_a1");
         assert_eq!(
             variable_name(&parameter(Some("Date Range"), "a1")),
             "filter_a1"

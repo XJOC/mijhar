@@ -57,28 +57,34 @@ pub(crate) fn rewrite<'a>(
 ) -> Result<Rewritten<'a>, Skip> {
     let mut variables = Vec::new();
     let mut conversions = Vec::new();
+    // Plain tags whose variable takes another name than the tag.
+    let mut renamed: Vec<&str> = Vec::new();
     let mut aliased = false;
     for (name, tag) in tags {
-        if tag.kind != "dimension" {
-            variables.push(classify::variable(name, tag)?);
-            continue;
-        }
-        let (conversion, by_alias) = conversion(sql, name, tag).map_err(Skip::FieldFilter)?;
-        aliased |= by_alias;
-        for variable in conversion.variables(classify::label(name, tag)) {
+        let made = if tag.kind != "dimension" {
+            if classify::is_link_param(name) {
+                renamed.push(name);
+            }
+            vec![classify::variable(name, tag)?]
+        } else {
+            let (conversion, by_alias) = conversion(sql, name, tag).map_err(Skip::FieldFilter)?;
+            aliased |= by_alias;
+            let made = conversion.variables(classify::label(name, tag));
+            conversions.push(conversion);
+            made
+        };
+        for variable in made {
             if variable.name != *name && tags.contains_key(&variable.name) {
                 return Err(Skip::FieldFilter(FieldFilterSkip::NameTaken(variable.name)));
             }
             variables.push(variable);
         }
-        conversions.push(conversion);
     }
-    let (sql, in_block) = match conversions.as_slice() {
-        [] => (Cow::Borrowed(sql), false),
-        some => {
-            let (spliced, in_block) = splice(sql, some);
-            (Cow::Owned(spliced), in_block)
-        }
+    let (sql, in_block) = if conversions.is_empty() && renamed.is_empty() {
+        (Cow::Borrowed(sql), false)
+    } else {
+        let (spliced, in_block) = splice(sql, &conversions, &renamed);
+        (Cow::Owned(spliced), in_block)
     };
     Ok(Rewritten {
         sql,
@@ -111,22 +117,25 @@ fn conversion<'t>(
     Ok((conversion, column.aliased))
 }
 
-/// The rewritten SQL, and whether any use sat inside a block.
-fn splice(sql: &str, conversions: &[Conversion<'_>]) -> (String, bool) {
+/// The rewritten SQL, and whether any Field Filter sat inside a block.
+fn splice(sql: &str, conversions: &[Conversion<'_>], renamed: &[&str]) -> (String, bool) {
     let mut out = String::with_capacity(sql.len() * 2);
     let mut copied = 0;
     let mut in_block = false;
     for found in sql_scan::tag_uses(sql) {
-        let Some(conversion) = conversions.iter().find(|c| c.tag == found.name) else {
-            continue;
+        let replacement = match conversions.iter().find(|c| c.tag == found.name) {
+            Some(conversion) if found.in_block => {
+                in_block = true;
+                conversion.bare()
+            }
+            Some(conversion) => conversion.condition(),
+            None if renamed.contains(&found.name) => {
+                condition::use_of(&classify::filter_name(found.name))
+            }
+            None => continue,
         };
         out.push_str(sql.get(copied..found.range.start).unwrap_or_default());
-        if found.in_block {
-            out.push_str(&conversion.bare());
-            in_block = true;
-        } else {
-            out.push_str(&conversion.condition());
-        }
+        out.push_str(&replacement);
         copied = found.range.end;
     }
     out.push_str(sql.get(copied..).unwrap_or_default());
@@ -346,6 +355,47 @@ mod tests {
         assert!(!out.in_block);
         assert!(out.sql.contains("WHERE (1 = 1 [[AND"), "{}", out.sql);
         run(&out.sql, &out.variables, &[]);
+    }
+
+    /// A link carries a filter's values under its name, so a tag named like
+    /// a parameter of the page is renamed in the SQL and keeps its tag.
+    #[test]
+    fn a_tag_named_like_a_link_parameter_is_renamed() {
+        let tags = tags(json!({"card": {"type": "text"}, "tab": {"type": "number"}}));
+        let sql = "SELECT '{{card}}' WHERE 1=1 [[AND kind = {{ card }}]] AND n = {{tab}}";
+        let out = rewritten(sql, &tags);
+        let expected = "SELECT '{{card}}' WHERE 1=1 [[AND kind = {{filter_card}}]] \
+                        AND n = {{filter_tab}}";
+        assert_eq!(out.sql, expected);
+        let names: Vec<_> = out
+            .variables
+            .iter()
+            .map(|v| (v.name.as_str(), v.tag.as_str()))
+            .collect();
+        assert_eq!(names, [("filter_card", "card"), ("filter_tab", "tab")]);
+    }
+
+    #[test]
+    fn a_field_filter_named_like_a_link_parameter_is_renamed() {
+        for (widget, filled) in [("date/month-year", "2024-02-10"), ("string/=", "a")] {
+            let mut card = created(widget);
+            let tag = card.remove("created").unwrap();
+            card.insert("card".to_owned(), tag);
+            let out = rewritten("SELECT 1 FROM orders WHERE {{card}}", &card);
+            assert!(!out.sql.contains("{{card}}"), "{}", out.sql);
+            assert_eq!(out.variables[0].name, "filter_card", "{widget}");
+            assert_eq!(out.variables[0].tag, "card", "{widget}");
+            let (_, binds) = run(&out.sql, &out.variables, &[("filter_card", &[filled])]);
+            assert!(!binds.is_empty(), "{widget}");
+        }
+    }
+
+    #[test]
+    fn a_renamed_tag_that_meets_another_skips_the_card() {
+        let tags = tags(json!({"card": {"type": "text"}, "filter_card": {"type": "text"}}));
+        let sql = "SELECT {{card}}, {{filter_card}}";
+        let taken = FieldFilterSkip::NameTaken("filter_card".to_owned());
+        assert_eq!(skip(sql, &tags), taken);
     }
 
     #[test]

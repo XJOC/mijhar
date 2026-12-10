@@ -19,9 +19,10 @@ pub type FilterValues = BTreeMap<String, Vec<String>>;
 
 const NO_VALUES: &[String] = &[];
 
-/// The query parameter that names the open tab of a dashboard. A filter's
-/// values travel in the same URL under its name, so that name is taken.
-const TAB_PARAM: &str = "tab";
+/// The query parameters the web app puts in a dashboard's address itself: the
+/// open tab, and the card a search result points at. A filter's values travel
+/// in the same URL under its name, so those names are taken.
+const LINK_PARAMS: [&str; 2] = ["tab", "card"];
 
 /// Filter values reach the query by name, so a blank or repeated name is the
 /// caller's mistake. `bi-store` refuses a repeat too, but as a conflict. The
@@ -30,7 +31,9 @@ const TAB_PARAM: &str = "tab";
 pub fn names_are_valid(filters: &[DashboardFilter]) -> bool {
     let mut names = HashSet::new();
     filters.iter().all(|filter| {
-        not_blank(&filter.name) && filter.name != TAB_PARAM && names.insert(filter.name.as_str())
+        not_blank(&filter.name)
+            && !LINK_PARAMS.contains(&filter.name.as_str())
+            && names.insert(filter.name.as_str())
     })
 }
 
@@ -223,6 +226,15 @@ mod tests {
         assert!(!names_are_valid(&[filter("tab", &[])]));
         assert!(names_are_valid(&[filter("tabs", &[]), filter("Tab", &[])]));
         assert!(names_are_valid(&[filter(" tab", &[])]));
+    }
+
+    #[test]
+    fn the_card_name_is_reserved_for_the_link() {
+        assert!(!names_are_valid(&[filter("card", &[])]));
+        assert!(names_are_valid(&[
+            filter("cards", &[]),
+            filter("Card", &[])
+        ]));
     }
 
     #[test]

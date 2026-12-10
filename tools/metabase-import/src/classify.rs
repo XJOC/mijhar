@@ -182,6 +182,22 @@ fn native(query: &DatasetQuery) -> Result<(&str, &BTreeMap<String, Tag>), Skip> 
     }
 }
 
+/// The names a dashboard's address already uses for the open tab and for a
+/// card, so no filter may carry them (the server refuses them).
+pub(crate) fn is_link_param(name: &str) -> bool {
+    matches!(name, "tab" | "card")
+}
+
+/// The variable a template tag becomes: itself, unless a link already uses
+/// that name.
+pub(crate) fn filter_name(tag: &str) -> Cow<'_, str> {
+    if is_link_param(tag) {
+        Cow::Owned(format!("filter_{tag}"))
+    } else {
+        Cow::Borrowed(tag)
+    }
+}
+
 /// A tag other than a Field Filter, which `field_filter` handles.
 pub(crate) fn variable(name: &str, tag: &Tag) -> Result<CardVariable, Skip> {
     let kind = match tag.kind.as_str() {
@@ -192,7 +208,10 @@ pub(crate) fn variable(name: &str, tag: &Tag) -> Result<CardVariable, Skip> {
         "card" => return Err(Skip::CardReference),
         other => return Err(Skip::UnsupportedVariable(other.to_owned())),
     };
-    Ok(CardVariable::plain(name, kind, label(name, tag)))
+    Ok(CardVariable {
+        tag: name.to_owned(),
+        ..CardVariable::plain(&filter_name(name), kind, label(name, tag))
+    })
 }
 
 pub(crate) fn label(name: &str, tag: &Tag) -> String {
