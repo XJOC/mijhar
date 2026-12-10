@@ -50,6 +50,23 @@ pub async fn state() -> TestResult<(TempDir, AppState)> {
     Ok((dir, AppState::new(pool, config)))
 }
 
+/// A state over a fresh database whose environment sets `ALLOWED_EMAIL_DOMAINS`
+/// to `domains`, and the identity provider when `oidc` is set.
+pub async fn state_with_sign_in(domains: &[&str], oidc: bool) -> TestResult<(TempDir, AppState)> {
+    let dir = tempfile::tempdir()?;
+    let mut config = config(&dir)?;
+    config.allowed_email_domains = domains.iter().map(|domain| (*domain).to_owned()).collect();
+    if oidc {
+        config.oidc = Some(crate::config::OidcConfig {
+            issuer: openidconnect::IssuerUrl::new("https://accounts.google.com".to_owned())?,
+            client_id: openidconnect::ClientId::new("client".to_owned()),
+            client_secret: openidconnect::ClientSecret::new("secret".to_owned()),
+        });
+    }
+    let pool = bi_store::db::open(&config.database_path).await?;
+    Ok((dir, AppState::new(pool, config)))
+}
+
 /// A user with a session that expires `ttl_secs` from now (negative means
 /// already expired). Returns the user and the `Cookie` header value.
 pub async fn signed_in(

@@ -6,11 +6,12 @@ mod common;
 use bi_store::repos::settings::{self, SignInSettings};
 use sqlx::SqlitePool;
 
-async fn rows(pool: &SqlitePool) -> Vec<String> {
-    sqlx::query_scalar("SELECT key FROM app_settings ORDER BY key")
-        .fetch_all(pool)
-        .await
-        .unwrap()
+async fn rows(pool: &SqlitePool) -> common::TestResult<Vec<String>> {
+    Ok(
+        sqlx::query_scalar("SELECT key FROM app_settings ORDER BY key")
+            .fetch_all(pool)
+            .await?,
+    )
 }
 
 #[tokio::test]
@@ -31,7 +32,7 @@ async fn what_was_written_reads_back_and_the_default_leaves_no_row() {
     settings::set_sign_in(&pool, &set).await.unwrap();
     assert_eq!(settings::sign_in(&pool).await.unwrap(), set);
     assert_eq!(
-        rows(&pool).await,
+        rows(&pool).await.unwrap(),
         ["board_layout", "signin_auto_create", "signin_domains"]
     );
 
@@ -42,7 +43,7 @@ async fn what_was_written_reads_back_and_the_default_leaves_no_row() {
         settings::sign_in(&pool).await.unwrap(),
         SignInSettings::default()
     );
-    assert_eq!(rows(&pool).await, ["board_layout"]);
+    assert_eq!(rows(&pool).await.unwrap(), ["board_layout"]);
 }
 
 #[tokio::test]

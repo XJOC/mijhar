@@ -12,35 +12,33 @@ use sqlx::SqlitePool;
 
 const ISSUER: &str = "https://accounts.google.com";
 
-async fn users_count(pool: &SqlitePool) -> i64 {
-    sqlx::query_scalar("SELECT COUNT(*) FROM users")
+async fn users_count(pool: &SqlitePool) -> common::TestResult<i64> {
+    Ok(sqlx::query_scalar("SELECT COUNT(*) FROM users")
         .fetch_one(pool)
-        .await
-        .unwrap()
+        .await?)
 }
 
-async fn roles_count(pool: &SqlitePool) -> i64 {
-    sqlx::query_scalar("SELECT COUNT(*) FROM roles")
+async fn roles_count(pool: &SqlitePool) -> common::TestResult<i64> {
+    Ok(sqlx::query_scalar("SELECT COUNT(*) FROM roles")
         .fetch_one(pool)
-        .await
-        .unwrap()
+        .await?)
 }
 
-async fn held_roles_count(pool: &SqlitePool) -> i64 {
-    sqlx::query_scalar("SELECT COUNT(*) FROM user_roles")
+async fn held_roles_count(pool: &SqlitePool) -> common::TestResult<i64> {
+    Ok(sqlx::query_scalar("SELECT COUNT(*) FROM user_roles")
         .fetch_one(pool)
-        .await
-        .unwrap()
+        .await?)
 }
 
 /// Gives the role named "مشاهد" what `grants` says.
-async fn grant_the_viewer(pool: &SqlitePool, grants: RoleGrants) {
-    let id = common::role_id(pool, "مشاهد").await.unwrap();
+async fn grant_the_viewer(pool: &SqlitePool, grants: RoleGrants) -> common::TestResult<()> {
+    let id = common::role_id(pool, "مشاهد").await?;
     let input = RoleInput {
         name: "مشاهد".to_owned(),
         grants,
     };
-    roles::update(pool, id, &input).await.unwrap();
+    roles::update(pool, id, &input).await?;
+    Ok(())
 }
 
 #[tokio::test]
@@ -88,7 +86,7 @@ async fn the_empty_role_is_made_again_when_it_was_deleted() {
     let made = roles::get(&pool, user.role_id).await.unwrap();
     assert!(made.grants.folders.is_empty() && made.grants.databases.is_empty());
     // Two roles again: the admin's and this one.
-    assert_eq!(roles_count(&pool).await, 2);
+    assert_eq!(roles_count(&pool).await.unwrap(), 2);
 }
 
 #[tokio::test]
@@ -112,15 +110,17 @@ async fn a_role_that_grants_something_creates_nobody() {
         },
     ];
     for grants in granted {
-        grant_the_viewer(&pool, grants).await;
+        grant_the_viewer(&pool, grants).await.unwrap();
         let made = users::create_from_sign_in(&pool, "a@x.com", "", ISSUER, "s")
             .await
             .unwrap();
         assert!(made.is_none());
-        assert_eq!(users_count(&pool).await, 0);
+        assert_eq!(users_count(&pool).await.unwrap(), 0);
     }
     // Emptied again, it takes people again.
-    grant_the_viewer(&pool, RoleGrants::default()).await;
+    grant_the_viewer(&pool, RoleGrants::default())
+        .await
+        .unwrap();
     let made = users::create_from_sign_in(&pool, "a@x.com", "", ISSUER, "s")
         .await
         .unwrap();
@@ -138,8 +138,8 @@ async fn a_known_email_or_identity_is_a_conflict_and_writes_nothing() {
     assert!(matches!(same_email, Err(StoreError::Conflict)));
     let same_identity = users::create_from_sign_in(&pool, "c@x.com", "", ISSUER, "sub-b").await;
     assert!(matches!(same_identity, Err(StoreError::Conflict)));
-    assert_eq!(users_count(&pool).await, 2);
-    assert_eq!(held_roles_count(&pool).await, 2);
+    assert_eq!(users_count(&pool).await.unwrap(), 2);
+    assert_eq!(held_roles_count(&pool).await.unwrap(), 2);
 }
 
 #[tokio::test]
@@ -157,10 +157,10 @@ async fn a_refused_account_leaves_no_role_behind() {
         .unwrap();
     let gone = common::role_id(&pool, "مشاهد").await.unwrap();
     roles::delete(&pool, gone).await.unwrap();
-    let before = roles_count(&pool).await;
+    let before = roles_count(&pool).await.unwrap();
     let refused = users::create_from_sign_in(&pool, "a@x.com", "", ISSUER, "s").await;
     assert!(matches!(refused, Err(StoreError::Conflict)));
-    assert_eq!(roles_count(&pool).await, before);
+    assert_eq!(roles_count(&pool).await.unwrap(), before);
 }
 
 #[tokio::test]
@@ -176,5 +176,5 @@ async fn two_sign_ins_of_one_email_at_once_make_one_account() {
         .filter(|o| matches!(o, Err(StoreError::Conflict)))
         .count();
     assert_eq!((made, lost), (1, 1), "{outcomes:?}");
-    assert_eq!(users_count(&pool).await, 1);
+    assert_eq!(users_count(&pool).await.unwrap(), 1);
 }

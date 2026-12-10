@@ -27,6 +27,8 @@ pub struct UserBody {
     /// Only whether an identity is bound; the `sub` and issuer stay server-side.
     is_linked: bool,
     has_password: bool,
+    /// The account was made by the person's first sign-in, not by an admin.
+    joined_by_sign_in: bool,
 }
 
 impl From<User> for UserBody {
@@ -40,6 +42,7 @@ impl From<User> for UserBody {
             is_active: user.is_active,
             is_linked: user.oidc_sub.is_some(),
             has_password: user.password_hash.is_some(),
+            joined_by_sign_in: user.joined_by_sign_in,
         }
     }
 }
