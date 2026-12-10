@@ -2,13 +2,14 @@ import { useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/
 
 import { apiGet } from '../../api/client';
 import { markSearchStale } from '../../api/search';
-import type { Project, User, WrittenRole } from '../../api/types';
+import type { Project, SignInSettings, User, WrittenRole } from '../../api/types';
 
 /** Every admin query key starts with "admin", so a prefix reaches all lists of one kind. */
 export const adminKeys = {
   users: ['admin', 'users'] as const,
   projects: ['admin', 'projects'] as const,
   roles: ['admin', 'roles'] as const,
+  signIn: ['admin', 'sign-in'] as const,
   /** Who sees each folder: stale after any change to a user or a role. */
   allViewers: ['admin', 'viewers'] as const,
   viewers: (folderId: number) => ['admin', 'viewers', folderId] as const,
@@ -28,6 +29,14 @@ export function useProjects(enabled = true) {
     queryKey: adminKeys.projects,
     queryFn: ({ signal }) => apiGet<Project[]>('/admin/projects', signal),
     enabled,
+  });
+}
+
+/** Who may sign in with the identity provider, and whether a first sign-in makes the account. */
+export function useSignIn() {
+  return useQuery({
+    queryKey: adminKeys.signIn,
+    queryFn: ({ signal }) => apiGet<SignInSettings>('/admin/sign-in', signal),
   });
 }
 

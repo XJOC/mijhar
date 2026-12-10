@@ -43,6 +43,8 @@ pub struct User {
     pub role_id: i64,
     pub role_name: String,
     pub is_active: bool,
+    /// The account was made by the person's first sign-in, not by an admin.
+    pub joined_by_sign_in: bool,
     pub created_at: NaiveDateTime,
     pub updated_at: NaiveDateTime,
 }
@@ -64,6 +66,7 @@ impl std::fmt::Debug for User {
             .field("role_id", &self.role_id)
             .field("role_name", &self.role_name)
             .field("is_active", &self.is_active)
+            .field("joined_by_sign_in", &self.joined_by_sign_in)
             .field("created_at", &self.created_at)
             .field("updated_at", &self.updated_at)
             .finish()
@@ -310,6 +313,7 @@ mod tests {
             role_id: 1,
             role_name: "مدير".into(),
             is_active: true,
+            joined_by_sign_in: false,
             created_at: at,
             updated_at: at,
         };

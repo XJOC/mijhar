@@ -131,6 +131,7 @@ export function UserRow({ user, isSelf, roles, gives, focused }: UserRowProps) {
       <td className={`${CELL} max-phone:col-start-1 max-phone:row-start-1`}>
         {user.name}
         {isSelf && <span className="ms-2 text-label-small text-muted">({t('users.self')})</span>}
+        {user.joined_by_sign_in && <span className="block text-label-small text-muted">{t('users.joined_by_sign_in')}</span>}
       </td>
       <td className={`${CELL} max-phone:col-span-2 max-phone:row-start-2`}>
         <bdi dir="ltr" className="font-mono text-figure whitespace-nowrap text-ink-2 max-phone:break-all max-phone:whitespace-normal">

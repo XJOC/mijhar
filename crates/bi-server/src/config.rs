@@ -196,10 +196,17 @@ fn parse_oidc(
     }))
 }
 
+/// How a domain is written in a list: no spaces, no leading `@`, lowercase.
+pub(crate) fn normalize_domain(raw: &str) -> String {
+    raw.trim().trim_start_matches('@').to_lowercase()
+}
+
+/// An entry that is not a valid domain is kept, not dropped: it matches no
+/// address, and dropping it could empty the list, which means "any domain".
 fn parse_domains(raw: Option<&str>) -> Vec<String> {
     raw.unwrap_or_default()
         .split(',')
-        .map(|domain| domain.trim().trim_start_matches('@').to_lowercase())
+        .map(normalize_domain)
         .filter(|domain| !domain.is_empty())
         .collect()
 }
@@ -334,5 +341,16 @@ mod tests {
     fn email_domains_are_normalised() {
         let config = config_from(&[(ALLOWED_DOMAINS_VAR, " X.com, @y.org ,,")]).unwrap();
         assert_eq!(config.allowed_email_domains, ["x.com", "y.org"]);
+    }
+
+    #[test]
+    fn a_mistyped_domain_stays_in_the_list_instead_of_emptying_it() {
+        // Dropped, it would leave an empty list, which lets every domain in.
+        let config = config_from(&[(ALLOWED_DOMAINS_VAR, "examplecom, https://x.org")]).unwrap();
+        assert_eq!(
+            config.allowed_email_domains,
+            ["examplecom", "https://x.org"]
+        );
+        assert_eq!(normalize_domain(" @X.Com "), "x.com");
     }
 }

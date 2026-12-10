@@ -77,6 +77,19 @@ Each organization runs its own copy on its own server. No hosted service, and no
 </tr>
 </table>
 
+## Mijhar vs Metabase
+
+Measured on the same machine (Apple-silicon Mac, Docker, 2026-12-10), right after start, with no dashboards:
+
+| | Mijhar 2.1 | Metabase (latest image) |
+| --- | --- | --- |
+| Ready after | 6 s | 227 s |
+| Memory one minute after start | 3 MB | 1.6 GB |
+| Memory under load | about 60 MB | grows with use |
+| Docker image size | 182 MB | 1.94 GB |
+
+Metabase figures come from one run with its default settings and vary with the machine and the data. Mijhar's load comes from the repository's measurement script (`just mem`).
+
 ## What is in 1.0.0
 
 - Dashboards built from SQL cards: number, line, bar, area, pie and table.

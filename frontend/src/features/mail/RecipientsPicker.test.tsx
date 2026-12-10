@@ -7,8 +7,8 @@ import { RecipientsPicker } from './RecipientsPicker';
 
 const ME: Me = { id: 1, email: 'badr@x.test', name: 'بدر', role: 'admin' };
 const USERS: User[] = [
-  { id: 1, email: 'badr@x.test', name: 'بدر', role: 'admin', role_id: 1, is_active: true, is_linked: true, has_password: true },
-  { id: 2, email: 'noura@x.test', name: 'نورة', role: 'viewer', role_id: 2, is_active: true, is_linked: true, has_password: true },
+  { id: 1, email: 'badr@x.test', name: 'بدر', role: 'admin', role_id: 1, is_active: true, is_linked: true, has_password: true, joined_by_sign_in: false },
+  { id: 2, email: 'noura@x.test', name: 'نورة', role: 'viewer', role_id: 2, is_active: true, is_linked: true, has_password: true, joined_by_sign_in: false },
 ];
 
 function draw(selected: number[]): string {

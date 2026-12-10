@@ -27,6 +27,9 @@ mod questions;
 mod recipients;
 mod roles;
 pub(super) mod schedules;
+mod sign_in;
+#[cfg(test)]
+mod sign_in_tests;
 pub(super) mod tabs;
 mod users;
 pub(super) mod widgets;
@@ -43,6 +46,7 @@ pub fn router() -> Router<AppState> {
         .route("/users/{id}", put(users::update))
         .route("/users/{id}/password", put(users::set_password))
         .route("/users/{id}/unlink", post(users::unlink))
+        .route("/sign-in", get(sign_in::get).put(sign_in::update))
         .route("/projects", get(projects::list).post(projects::create))
         .route(
             "/projects/{id}",
@@ -137,6 +141,8 @@ mod tests {
         (Method::PUT, "/api/v1/admin/users/1"),
         (Method::PUT, "/api/v1/admin/users/1/password"),
         (Method::POST, "/api/v1/admin/users/1/unlink"),
+        (Method::GET, "/api/v1/admin/sign-in"),
+        (Method::PUT, "/api/v1/admin/sign-in"),
         (Method::GET, "/api/v1/admin/roles"),
         (Method::POST, "/api/v1/admin/roles"),
         (Method::PUT, "/api/v1/admin/roles/1"),

@@ -17,6 +17,7 @@ use openidconnect::{
 };
 use serde::Deserialize;
 
+use crate::auth::admission::SignInRules;
 use crate::auth::flow::{PendingLogin, login_error_target, safe_return_to};
 use crate::auth::identity::{Identity, LoginError, check_nonce, check_state, sign_in};
 use crate::auth::{cookie, session};
@@ -146,7 +147,18 @@ async fn finish(
     let code = params.code.ok_or(LoginError::Provider)?;
     let provider = provider(&state.config).await?;
     let identity = exchange(&provider, code, nonce, verifier).await?;
-    let user = sign_in(&state.pool, &identity, &state.config.allowed_email_domains).await?;
+    admit(state, &identity).await
+}
+
+/// What follows the provider vouching for an identity: the rules as they are
+/// now, then the session. The rules are read here, not at startup, so the
+/// settings screen takes effect at the next sign-in.
+pub(crate) async fn admit(
+    state: &AppState,
+    identity: &Identity,
+) -> Result<Cookie<'static>, LoginError> {
+    let rules = SignInRules::load(&state.pool, &state.config.allowed_email_domains).await?;
+    let user = sign_in(&state.pool, identity, &rules).await?;
     tracing::info!(user_id = user.id, "signed in");
     Ok(session::start(&state.pool, user.id).await?)
 }

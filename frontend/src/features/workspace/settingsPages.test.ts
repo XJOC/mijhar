@@ -20,10 +20,15 @@ test('people, roles and who sees each folder are one page, one line in the sideb
     expect(settingsItemOf(path)?.to).toBe('/settings/people');
   }
   const group = SETTINGS_MENU.find((item) => item.label === 'settings.group_people');
-  expect(group?.items.map((item) => item.to)).toEqual(['/settings/people']);
+  expect(group?.items.map((item) => item.to)).toEqual(['/settings/people', '/settings/sign-in']);
   expect(hasOwnHeader('/settings/people/roles')).toBe(false);
   expect(hasOwnHeader('/settings/people/roles/new')).toBe(true);
   expect(hasOwnHeader('/settings/people/roles/4')).toBe(true);
+});
+
+test('sign-in is its own page, under people and permissions, with the settings trail above it', () => {
+  expect(settingsItemOf('/settings/sign-in')?.label).toBe('signin.title');
+  expect(hasOwnHeader('/settings/sign-in')).toBe(false);
 });
 
 test('an address with no item names none', () => {
