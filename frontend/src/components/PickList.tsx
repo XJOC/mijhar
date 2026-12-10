@@ -47,6 +47,8 @@ export function PickList({ label, items, chosen, onChoose }: PickListProps) {
             type="search"
             value={text}
             onChange={(event) => setText(event.target.value)}
+            // Enter here ends the typing; it must not confirm a row picked earlier, which may now be out of sight.
+            onKeyDown={(event) => event.key === 'Enter' && event.preventDefault()}
             aria-label={t('pick.filter')}
             placeholder={t('pick.filter')}
             className="min-w-0 flex-1 bg-transparent text-control text-ink outline-none placeholder:text-muted"
