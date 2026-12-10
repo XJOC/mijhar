@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 
 import type { WorkspaceFolder } from '../../api/types';
-import { allDashboards, dashboardCount, filterProjects, findDashboard, findFolder, folderPaths, holdsOpenDashboard, openPath, pathName, traces } from './treeModel';
+import { allDashboards, dashboardCount, filterProjects, findDashboard, findFolder, folderPaths, openPath, pathName, traces } from './treeModel';
 
 const SHOWN = { card_count: 2, updated_at: '2026-12-09 10:00:00', favorite: false, outline: [] };
 
@@ -43,19 +43,12 @@ test('the dashboards are listed folder by folder, and counted with what is under
   expect(dashboardCount(projects[1] as WorkspaceFolder)).toBe(1);
 });
 
-test('the tree starts open down to the open dashboard or folder, and nowhere else', () => {
+test('the path runs down to the open dashboard or folder, its own folder included', () => {
   expect(openPath(projects, { ...NONE, dashboardId: 1300 })).toEqual(new Set([1, 10, 12, 13]));
   expect(openPath(projects, { ...NONE, folderId: 12 })).toEqual(new Set([1, 10, 12]));
   expect(openPath(projects, { ...NONE, folderId: 20 })).toEqual(new Set([2, 20]));
   expect(openPath(projects, { ...NONE, dashboardId: 99 })).toEqual(new Set());
   expect(openPath(projects, NONE)).toEqual(new Set());
-});
-
-test('a folder lists its dashboards only while one of them is open', () => {
-  const sales = (projects[0] as WorkspaceFolder).folders[0] as WorkspaceFolder;
-  expect(holdsOpenDashboard(sales, 1000)).toBe(true);
-  expect(holdsOpenDashboard(sales, 1300)).toBe(false);
-  expect(holdsOpenDashboard(sales, null)).toBe(false);
 });
 
 test('an empty filter keeps everything', () => {

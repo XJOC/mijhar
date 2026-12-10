@@ -73,11 +73,6 @@ export function openPath(projects: readonly WorkspaceFolder[], place: TreePlace)
   return new Set((byDashboard ?? byFolder ?? []).map((folder) => folder.id));
 }
 
-/** A folder lists its dashboards in the sidebar only while one of them is open. */
-export function holdsOpenDashboard(folder: WorkspaceFolder, dashboardId: number | null): boolean {
-  return dashboardId !== null && folder.dashboards.some((dashboard) => dashboard.id === dashboardId);
-}
-
 function holds(value: string, needle: string): boolean {
   return value.toLocaleLowerCase().includes(needle);
 }

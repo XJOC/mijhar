@@ -38,15 +38,16 @@ interface ProjectsTreeProps {
  * The projects the person may see, each with its folders nested as deep as
  * they go. With one project its level is skipped: its name heads the group and
  * what is in it sits under it. Past eight projects a filter field heads the
- * group. The folders on the way to the open item start open.
+ * group. The folders on the way to the open dashboard start open, and on a
+ * folder page those above it: that folder's content is the page itself.
  */
 export function ProjectsTree({ projects, place, canCreate }: ProjectsTreeProps) {
   const [text, setText] = useState('');
   const filtering = text.trim() !== '';
   const shown = filterProjects(projects, text);
   const way = openPath(projects, place);
-  const open = useOpen(new Set([...way].map(folderKey)), filtering);
-  const context: TreeContext = { place, filtering, way, open, marks: !canCreate };
+  const open = useOpen(new Set([...way].filter((id) => id !== place.folderId).map(folderKey)), filtering);
+  const context: TreeContext = { place, way, open, marks: !canCreate };
   const only = projects.length === 1 ? projects[0] : undefined;
 
   if (only !== undefined) {

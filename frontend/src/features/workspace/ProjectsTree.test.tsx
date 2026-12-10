@@ -24,27 +24,30 @@ function render(projects: WorkspaceFolder[], place: Partial<RoutePlace> = {}, ca
 }
 
 const two = [
-  folder(1, 'Project 1', [folder(10, 'Sales', [folder(12, 'North', [folder(13, 'Riyadh', [], [[130, 'City']])])], [[100, 'Monthly']]), folder(11, 'Ops', [], [[110, 'Shipping']])]),
+  folder(1, 'Project 1', [folder(10, 'Sales', [folder(12, 'North', [folder(13, 'Riyadh', [], [[130, 'City']])])], [[100, 'Monthly']]), folder(11, 'Ops', [], [[110, 'Shipping']]), folder(14, 'Empty')]),
   folder(2, 'Project 2', [folder(20, 'Stock', [], [[200, 'Moves']])]),
 ];
 
-it('opens every folder down to the open dashboard, and lists the dashboards of its folder only', () => {
+const opens = (name: string) => `aria-label="${t('tree.expand').replace('{name}', name)}"`;
+const closes = (name: string) => `aria-label="${t('tree.collapse').replace('{name}', name)}"`;
+
+it('opens every folder down to the open dashboard, each listing its folders then its dashboards', () => {
   const html = render(two, { dashboardId: 130 });
-  expect(html).toContain('Sales');
-  expect(html).toContain('North');
-  expect(html).toContain('Riyadh');
   expect(html).toContain('City');
-  expect(html).not.toContain('Monthly');
+  expect(html.indexOf('North')).toBeLessThan(html.indexOf('Monthly'));
   expect(html).not.toContain('Shipping');
   expect(html).not.toContain('Stock');
   expect(html.match(/aria-current="page"/g)).toHaveLength(1);
 });
 
-it('lists no dashboards while none is open, even in an open folder', () => {
-  const html = render(two, { folderId: 1 });
-  expect(html).toContain('Sales');
-  expect(html).not.toContain('Monthly');
-  expect(html).not.toContain('Shipping');
+it('on a folder page opens what is above the folder, never the folder itself', () => {
+  const html = render(two, { folderId: 12 });
+  expect(html).toContain(closes('Project 1'));
+  expect(html).toContain(closes('Sales'));
+  expect(html).toContain(opens('North'));
+  expect(html).toContain('Monthly');
+  expect(html).not.toContain('Riyadh');
+  expect(render(two, { folderId: 1 })).not.toContain('Sales');
 });
 
 it('closes every project when the person is in none', () => {
@@ -62,16 +65,17 @@ it('draws the path to the open dashboard in the accent', () => {
   expect(render(two, { dashboardId: 130 })).toContain('after:bg-accent-text');
 });
 
-it('gives a chevron to a folder with folders in it, and none to one without', () => {
-  const html = render(two, { folderId: 1 });
-  expect(html).toContain(t('tree.expand').replace('{name}', 'Sales'));
-  expect(html).not.toContain(t('tree.expand').replace('{name}', 'Ops'));
-  expect(html).toContain(t('tree.collapse').replace('{name}', 'Project 1'));
+it('gives a chevron to every row with folders or dashboards, open or not, and none to an empty one', () => {
+  const html = render(two, { folderId: 10 });
+  expect(html).toContain(closes('Project 1'));
+  expect(html).toContain(opens('Project 2'));
+  expect(html).toContain(opens('Sales'));
+  expect(html).toContain(opens('Ops'));
+  expect(html).not.toContain(opens('Empty'));
 });
 
 it('counts the dashboards of a folder with those under it', () => {
-  const html = render(two, { folderId: 1 });
-  expect(html).toMatch(/Project 1<\/span><span[^>]*>3<\/span>/);
+  expect(render(two)).toMatch(/Project 1<\/span><span[^>]*>3<\/span>/);
 });
 
 it('skips the project level with one project and puts its name over the folders', () => {
@@ -80,6 +84,15 @@ it('skips the project level with one project and puts its name over the folders'
   expect(html).toContain('Sales');
   expect(html).toContain('Ops');
   expect(html).not.toContain(t('tree.expand').replace('{name}', 'Project 1'));
+});
+
+it('lists the single project\'s own dashboards, except on its own page, which shows them', () => {
+  const only = [folder(1, 'Project 1', [folder(10, 'Sales', [], [[100, 'Monthly']])], [[90, 'Overview']])];
+  for (const place of [{}, { dashboardId: 90 }, { folderId: 10 }]) {
+    expect(render(only, place)).toContain('Overview');
+  }
+  expect(render(only, { folderId: 1 })).not.toContain('Overview');
+  expect(render(only, { folderId: 1 })).toContain(opens('Sales'));
 });
 
 it('shows the filter field only past eight projects', () => {

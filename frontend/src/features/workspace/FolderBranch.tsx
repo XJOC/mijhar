@@ -8,23 +8,16 @@ import type { RoutePlace } from './currentProject';
 import { Monogram } from './Monogram';
 import { countClass, folderItemClass, leafItemClass, projectItemClass } from './navStyles';
 import { Branch, Branches } from './TreeRows';
-import { dashboardCount, folderKey, holdsOpenDashboard, traces } from './treeModel';
+import { dashboardCount, folderKey, traces } from './treeModel';
 import type { Open } from './useOpen';
 
 export interface TreeContext {
   place: RoutePlace;
-  /** A filter is typing: every folder lists the dashboards that matched, since they would not be reachable otherwise. */
-  filtering: boolean;
   /** The folders on the way to the open dashboard or folder: their rows are on the location trace. */
   way: ReadonlySet<number>;
   open: Open;
   /** Mark the folder where building starts; an admin builds everywhere, so theirs are not marked. */
   marks: boolean;
-}
-
-/** A folder lists its dashboards only while one of them is open, or while the filter found them. */
-function listedDashboards(folder: WorkspaceFolder, context: TreeContext): readonly WorkspaceDashboard[] {
-  return context.filtering || holdsOpenDashboard(folder, context.place.dashboardId) ? folder.dashboards : [];
 }
 
 function DashboardLeaf({ dashboard, current }: { dashboard: WorkspaceDashboard; current: boolean }) {
@@ -35,17 +28,22 @@ function DashboardLeaf({ dashboard, current }: { dashboard: WorkspaceDashboard; 
   );
 }
 
-/** What is directly in a folder: its folders, then its dashboards when it lists them. */
+/**
+ * What is directly in a folder: its folders, then its dashboards. `hung` is
+ * false for the single project, which no row can close: on its own page the
+ * dashboards are left to the page.
+ */
 export function FolderContents({ folder, context, hung }: { folder: WorkspaceFolder; context: TreeContext; hung: boolean }) {
   const { place, way } = context;
   const under = folder.can_build === true;
+  const dashboards = !hung && place.folderId === folder.id ? [] : folder.dashboards;
   const rows: { key: string; onWay: boolean; node: ReactNode }[] = [
     ...folder.folders.map((inner) => ({
       key: folderKey(inner.id),
       onWay: way.has(inner.id),
       node: <FolderBranch folder={inner} context={context} parentBuilds={under} />,
     })),
-    ...listedDashboards(folder, context).map((dashboard) => ({
+    ...dashboards.map((dashboard) => ({
       key: `dashboard:${String(dashboard.id)}`,
       onWay: dashboard.id === place.dashboardId,
       node: <DashboardLeaf dashboard={dashboard} current={dashboard.id === place.dashboardId} />,
@@ -95,7 +93,7 @@ interface FolderBranchProps {
 export function FolderBranch({ folder, context, top = false, parentBuilds = false }: FolderBranchProps) {
   const { place, open } = context;
   const key = folderKey(folder.id);
-  const expandable = folder.folders.length > 0 || listedDashboards(folder, context).length > 0;
+  const expandable = folder.folders.length > 0 || folder.dashboards.length > 0;
   const expanded = expandable && open.isOpen(key);
   return (
     <>
