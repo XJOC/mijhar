@@ -18,9 +18,9 @@ use crate::models::{QuerySource, QueryStatus};
 
 /// The most groups one answer holds. Past it, those that may need attention
 /// stay and the rest go, least recently or least often run first.
-pub const MAX_GROUPS: u32 = 500;
+const MAX_GROUPS: u32 = 500;
 /// Ticks of a run strip.
-pub const STRIP: u32 = 40;
+pub(super) const STRIP: u32 = 40;
 
 /// A group's figures over the period, under every filter but status.
 #[derive(Debug, Clone, FromRow)]

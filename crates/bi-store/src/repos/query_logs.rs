@@ -17,9 +17,9 @@ use crate::models::{QuerySource, QueryStatus};
 pub use around::{Around, read as around};
 pub use facets::{DatabaseRuns, Facets, UserRuns};
 pub use filter::{GroupKey, LogFilter, UserFilter};
-pub use groups::{Figures, Group, MAX_GROUPS, STRIP};
+pub use groups::{Figures, Group};
 pub use row::{CardColumns, CardRef, DatabaseRef, Tick};
-pub use runs::{Cursor, Run, Sort, count, get, page};
+pub use runs::{Cursor, Run, Sort, count, page};
 
 /// One run of a query, as `query_logs` records it.
 #[derive(Debug, Clone)]

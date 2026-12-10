@@ -64,7 +64,7 @@ pub async fn page(
 }
 
 /// One run by id, whatever its age.
-pub async fn get(executor: impl SqliteExecutor<'_>, id: i64) -> Result<Run, StoreError> {
+pub(super) async fn get(executor: impl SqliteExecutor<'_>, id: i64) -> Result<Run, StoreError> {
     let mut query = QueryBuilder::new("");
     push_select(&mut query);
     query.push(" WHERE l.id = ").push_bind(id);

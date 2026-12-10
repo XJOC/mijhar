@@ -52,7 +52,7 @@ impl GroupKey {
     }
 
     /// The group of a run, as the SQL above names it.
-    pub fn of(widget_id: Option<i64>, source: QuerySource, project_id: i64) -> Self {
+    pub(super) fn of(widget_id: Option<i64>, source: QuerySource, project_id: i64) -> Self {
         match widget_id {
             Some(id) => Self::Card(id),
             None if OWN_GROUP.iter().any(|(own, _)| *own == source) => {

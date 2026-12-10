@@ -39,7 +39,7 @@ impl QuerySource {
 
     /// Sources whose runs nobody signed in made. Any other run without a user
     /// is one whose user was deleted.
-    pub const WITHOUT_USER: [Self; 3] = [Self::Public, Self::Schedule, Self::Alert];
+    pub(crate) const WITHOUT_USER: [Self; 3] = [Self::Public, Self::Schedule, Self::Alert];
 }
 
 /// Matches the `CHECK` on `query_logs.status`. Serde names match the API.
