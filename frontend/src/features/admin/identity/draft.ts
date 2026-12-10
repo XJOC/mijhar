@@ -1,4 +1,5 @@
 import type { ChartMode, Identity, IdentityInput, IdentityLogo, IdentityTokens } from '../../../api/identity';
+import type { Layout } from '../../../api/types';
 import type { MessageKey } from '../../../i18n';
 import { isDefaultName } from '../../identity/brand';
 import { normalizeHex, type Hex } from '../../identity/colorMath';
@@ -25,6 +26,18 @@ export interface Edits {
   /** The text in a colour field while it is not yet the colour in `primary` or `second`. */
   primaryText?: string;
   secondText?: string;
+  /** The card shape, only while it differs from the saved one. It is the organization's setting, not the identity's. */
+  layout?: Layout;
+}
+
+export function without(edits: Edits, keys: readonly (keyof Edits)[]): Edits {
+  return Object.fromEntries(Object.entries(edits).filter(([key]) => !keys.includes(key as keyof Edits))) as Edits;
+}
+
+/** The edits with this card shape chosen; the saved one again leaves nothing to save. */
+export function withLayout(edits: Edits, chosen: Layout, saved: Layout): Edits {
+  const rest = without(edits, ['layout']);
+  return chosen === saved ? rest : { ...rest, layout: chosen };
 }
 
 export interface DraftLogo {
@@ -140,6 +153,7 @@ export interface Changed {
   logo: boolean;
   color: boolean;
   charts: boolean;
+  shape: boolean;
 }
 
 /** Which steps hold something not yet saved. */
@@ -150,14 +164,16 @@ export function changed(saved: Identity, edits: Edits): Changed {
     logo: logoChanged(saved.logos.light, edits.light) || (draft.light !== null && logoChanged(saved.logos.dark, edits.dark)),
     color: draft.primary !== saved.primary_color,
     charts: draft.mode !== saved.chart_mode || draft.second !== saved.second_color,
+    shape: edits.layout !== undefined,
   };
 }
 
-export const isChanged = (steps: Changed) => steps.name || steps.logo || steps.color || steps.charts;
+export const isChanged = (steps: Changed) => steps.name || steps.logo || steps.color || steps.charts || steps.shape;
 
-/** Mijhar's identity put into the draft; nothing changes until it is saved. */
-export function restoreEdits(defaultName: string): Edits {
-  return { name: defaultName, primary: null, second: null, mode: 'follow', light: 'remove', dark: 'remove' };
+/** Mijhar's identity put into the draft; nothing changes until it is saved. A chosen card shape stays chosen. */
+export function restoreEdits(defaultName: string, { layout }: Edits = {}): Edits {
+  const identity: Edits = { name: defaultName, primary: null, second: null, mode: 'follow', light: 'remove', dark: 'remove' };
+  return layout === undefined ? identity : { ...identity, layout };
 }
 
 export function isRestored(draft: Draft, edits: Edits): boolean {

@@ -8,7 +8,7 @@ import { seriesFor } from '../../identity/series';
 import { chartSlots, THEMES } from '../../identity/themeTokens';
 import { ColorField } from './ColorField';
 import { secondReport } from './stepText';
-import { Hint, Line, quietButtonClass } from './ui';
+import { Hint, Line, NextStep, quietButtonClass, RadioTile } from './ui';
 import type { IdentityDraft } from './useIdentityDraft';
 
 const HEIGHTS = [18, 26, 22, 32, 28, 36];
@@ -39,19 +39,9 @@ function ModeTiles({ state }: { state: IdentityDraft }) {
   return (
     <div role="radiogroup" aria-label={t('identity.step_charts')} className="grid grid-cols-2 gap-2">
       {TILES.map(({ mode, title, hint }) => (
-        <label
-          key={mode}
-          className={`flex cursor-pointer flex-col gap-1.5 rounded-md border p-3 transition-colors duration-150 ease-standard has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent ${
-            draft.mode === mode ? 'border-accent bg-accent-wash shadow-[inset_0_0_0_1px_var(--color-accent)]' : 'border-seam bg-bg hover:border-seam-strong'
-          }`}
-        >
-          <input type="radio" name="chart-mode" checked={draft.mode === mode} onChange={() => state.setMode(mode)} className="sr-only" />
-          <span className="text-label font-medium">{t(title)}</span>
-          <span className="text-label-small text-muted">{t(hint)}</span>
-          <span className="mt-auto">
-            <Example colors={seriesFor(theme, mode, verdict.tokens, verdict.fills, slots)} />
-          </span>
-        </label>
+        <RadioTile key={mode} name="chart-mode" checked={draft.mode === mode} onChoose={() => state.setMode(mode)} title={t(title)} hint={t(hint)}>
+          <Example colors={seriesFor(theme, mode, verdict.tokens, verdict.fills, slots)} />
+        </RadioTile>
       ))}
     </div>
   );
@@ -105,12 +95,13 @@ function SecondColor({ state }: { state: IdentityDraft }) {
   );
 }
 
-export function ChartStep({ state }: { state: IdentityDraft }) {
+export function ChartStep({ state, onNext }: { state: IdentityDraft; onNext: (step: number) => void }) {
   return (
     <>
       <ModeTiles state={state} />
       {state.draft.mode === 'follow' && <SecondColor state={state} />}
       <Hint>{t('identity.charts_rule')}</Hint>
+      <NextStep to={4} onOpen={onNext} />
     </>
   );
 }

@@ -32,7 +32,6 @@ import {
   LazyDatabasesPage,
   LazyDataTablePage,
   LazyFolderBrowsePage,
-  LazyGeneralSettingsPage,
   LazyHomePage,
   LazyPermissionsPage,
   LazyProjectPage,
@@ -96,8 +95,7 @@ const router = createBrowserRouter(
         </Route>
         <Route path="settings" element={<SettingsGuard />}>
           <Route element={<SettingsLayout />}>
-            <Route index element={<Navigate to="general" replace />} />
-            <Route path="general" element={<LazyGeneralSettingsPage />} />
+            <Route index element={<Navigate to="identity" replace />} />
             <Route path="identity" element={<LazyIdentityPage />} />
             <Route path="people" element={<LazyUsersPage />} />
             <Route path="permissions" element={<LazyPermissionsPage />} />

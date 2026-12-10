@@ -1,6 +1,7 @@
 import { Button } from '../../../components/Button';
 import { SkeletonBar } from '../../../components/Skeleton';
 import { t } from '../../../i18n';
+import { useSettings } from '../../dashboards/useBoardLayout';
 import { useIdentity } from '../../identity/useIdentity';
 import { IdentityEditor } from './IdentityEditor';
 import { PageHead } from './PageHead';
@@ -16,7 +17,7 @@ function Loading() {
   return (
     <div role="status" aria-label={t('state.loading')} aria-busy="true" className="grid min-h-0 flex-1 grid-cols-[400px_minmax(0,1fr)] max-sheet:grid-cols-[360px_minmax(0,1fr)] max-phone:block">
       <div className="border-e border-seam bg-panel max-phone:border-e-0">
-        {[0, 1, 2, 3].map((step) => (
+        {[0, 1, 2, 3, 4].map((step) => (
           <div key={step} className="flex items-center gap-3 border-b border-seam px-4 py-3.5">
             <span className="size-6 shrink-0 animate-pulse rounded-full bg-skel" />
             <span className="flex flex-1 flex-col gap-1.5">
@@ -47,16 +48,25 @@ function LoadFailed({ onRetry }: { onRetry: () => void }) {
   );
 }
 
-/** Settings › الهوية: the organization's name, logo and colours. */
+/** Settings › الهوية والمظهر: the organization's name, logo, colours and card shape. */
 export function IdentityPage() {
   const identity = useIdentity();
-  if (identity.data !== undefined) {
-    return <IdentityEditor identity={identity.data} />;
+  const settings = useSettings();
+  if (identity.data !== undefined && settings.data !== undefined) {
+    return <IdentityEditor identity={identity.data} layout={settings.data.board_layout} />;
   }
+  const failed = identity.isError || settings.isError;
+  const retry = () => {
+    for (const query of [identity, settings]) {
+      if (query.isError) {
+        void query.refetch();
+      }
+    }
+  };
   return (
     <div className="flex h-full min-h-0 flex-col max-phone:h-auto">
-      <Head note={identity.isError ? '' : t('state.loading')} />
-      {identity.isError ? <LoadFailed onRetry={() => void identity.refetch()} /> : <Loading />}
+      <Head note={failed ? '' : t('state.loading')} />
+      {failed ? <LoadFailed onRetry={retry} /> : <Loading />}
     </div>
   );
 }

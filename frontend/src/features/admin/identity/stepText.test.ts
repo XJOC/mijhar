@@ -40,7 +40,7 @@ test('the logo and the tab icon are described by what users will see', () => {
 });
 
 test('a step is ticked when it holds a valid value of the client', () => {
-  expect(stepsDone(draft, judge(draft, {}))).toEqual([true, false, true, true]);
+  expect(stepsDone(draft, judge(draft, {}), 'spaced')).toEqual([true, false, true, true, true]);
   const mijhar: Draft = { ...draft, name: t('identity.default_name'), primary: null, second: null };
-  expect(stepsDone(mijhar, judge(mijhar, {}))).toEqual([false, false, false, false]);
+  expect(stepsDone(mijhar, judge(mijhar, {}), 'seamed')).toEqual([false, false, false, false, false]);
 });

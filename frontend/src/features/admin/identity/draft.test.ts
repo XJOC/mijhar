@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 
 import type { Identity } from '../../../api/identity';
 import { t } from '../../../i18n';
-import { blocking, changed, draftOf, inputOf, isChanged, isRestored, isWide, judge, nameLength, restoreEdits, type Edits, type PickedLogo } from './draft';
+import { blocking, changed, draftOf, inputOf, isChanged, isRestored, isWide, judge, nameLength, restoreEdits, withLayout, type Edits, type PickedLogo } from './draft';
 
 const logo = { url: '/api/v1/identity/logo/light?v=1', width: 128, height: 128, wide: false };
 const saved: Identity = {
@@ -26,10 +26,22 @@ describe('the draft', () => {
   });
 
   test('marks only the step that changed', () => {
-    expect(changed(saved, { name: 'Rawasi ' })).toEqual({ name: false, logo: false, color: false, charts: false });
+    expect(changed(saved, { name: 'Rawasi ' })).toEqual({ name: false, logo: false, color: false, charts: false, shape: false });
     expect(changed(saved, { name: 'Other' })).toMatchObject({ name: true, logo: false });
     expect(changed(saved, { second: null })).toMatchObject({ color: false, charts: true });
     expect(changed(saved, { dark: 'remove' })).toMatchObject({ logo: true });
+  });
+
+  test('holds a card shape only while it differs from the saved one, and marks its step', () => {
+    expect(withLayout({}, 'spaced', 'seamed')).toEqual({ layout: 'spaced' });
+    expect(withLayout({ layout: 'spaced', name: 'Other' }, 'seamed', 'seamed')).toEqual({ name: 'Other' });
+    expect(changed(saved, { layout: 'spaced' })).toEqual({ name: false, logo: false, color: false, charts: false, shape: true });
+    expect(isChanged(changed(saved, { layout: 'spaced' }))).toBe(true);
+  });
+
+  test('leaves a chosen card shape as it is when Mijhar is restored', () => {
+    expect(restoreEdits('Mijhar', { layout: 'spaced', name: 'Other' })).toMatchObject({ layout: 'spaced', name: 'Mijhar' });
+    expect(restoreEdits('Mijhar', { name: 'Other' })).not.toHaveProperty('layout');
   });
 
   test('takes the dark logo away with the main one', () => {

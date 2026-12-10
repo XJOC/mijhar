@@ -50,7 +50,7 @@ function Actions({ note, busy, canSave, canCancel, onSave, onCancel, onPreview }
       </Button>
       {/* The one primary action, and only while there is something to save and nothing refused. */}
       <Button variant={canSave ? 'primary' : 'secondary'} aria-disabled={!canSave} onClick={() => canSave && onSave()} className={`max-phone:h-10 max-phone:flex-[1.6] ${canSave ? '' : OFF}`}>
-        {t(busy ? 'identity.saving' : 'identity.save')}
+        {t(busy ? 'identity.saving' : 'action.save')}
       </Button>
     </div>
   );

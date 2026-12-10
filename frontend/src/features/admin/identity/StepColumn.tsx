@@ -7,6 +7,7 @@ import { ColorStep } from './ColorStep';
 import { changed, isRestored } from './draft';
 import { LogoStep } from './LogoStep';
 import { NameStep } from './NameStep';
+import { ShapeStep } from './ShapeStep';
 import { Step, type StepState } from './Step';
 import { chartsSummary, colorSummary, logoSummary, stepsDone } from './stepText';
 import { Hint, STEP_TITLES } from './ui';
@@ -16,19 +17,19 @@ interface StepColumnProps {
   saved: Identity;
   state: IdentityDraft;
   faded: boolean;
-  /** The open step, 0 to 3; null when all are closed. */
+  /** The open step, 0 to 4; null when all are closed. */
   open: number | null;
   onOpen: (step: number | null) => void;
 }
 
 /** What each step shows in its header. */
 function headers({ saved, state, open }: Pick<StepColumnProps, 'saved' | 'state' | 'open'>) {
-  const { draft, verdict, edits } = state;
+  const { draft, layout, verdict, edits } = state;
   const dirty = changed(saved, edits);
-  const done = stepsDone(draft, verdict);
-  const bad = [verdict.name !== null, false, verdict.primary !== null, verdict.second !== null];
-  const marks = [dirty.name, dirty.logo, dirty.color, dirty.charts];
-  const summaries = [draft.name.trim() === '' ? t('identity.no_name') : draft.name.trim(), logoSummary(draft), colorSummary(draft, verdict), chartsSummary(draft, verdict)];
+  const done = stepsDone(draft, verdict, layout);
+  const bad = [verdict.name !== null, false, verdict.primary !== null, verdict.second !== null, false];
+  const marks = [dirty.name, dirty.logo, dirty.color, dirty.charts, dirty.shape];
+  const summaries = [draft.name.trim() === '' ? t('identity.no_name') : draft.name.trim(), logoSummary(draft), colorSummary(draft, verdict), chartsSummary(draft, verdict), t(`layout.${layout}`)];
   return STEP_TITLES.map((title, index): StepState & { title: string; summary: string } => ({
     title: t(title),
     summary: summaries[index] ?? '',
@@ -51,13 +52,14 @@ function Reset({ state }: { state: IdentityDraft }) {
   );
 }
 
-/** The four steps, and under them the way back to Mijhar's identity. */
+/** The five steps, and under them the way back to Mijhar's identity. */
 export function StepColumn({ saved, state, faded, open, onOpen }: StepColumnProps) {
   const bodies = [
     <NameStep key="name" name={state.draft.name} problem={state.verdict.name} onName={state.setName} onNext={onOpen} />,
     <LogoStep key="logo" state={state} faded={faded} onNext={onOpen} />,
     <ColorStep key="color" state={state} onNext={onOpen} />,
-    <ChartStep key="charts" state={state} />,
+    <ChartStep key="charts" state={state} onNext={onOpen} />,
+    <ShapeStep key="shape" state={state} />,
   ];
   return (
     <div aria-label={t('identity.steps')} role="group" className="flex min-h-0 flex-col overflow-auto border-e border-seam bg-panel max-phone:overflow-visible max-phone:border-e-0">

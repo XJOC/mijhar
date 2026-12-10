@@ -1,3 +1,4 @@
+import type { Layout } from '../../../api/types';
 import { Amount } from '../../../components/Riyal';
 import { t, type MessageKey } from '../../../i18n';
 import type { Hex } from '../../identity/colorMath';
@@ -13,6 +14,12 @@ const CITIES: readonly { name: MessageKey; value: number }[] = [
 const LARGEST = 482300;
 
 const CELL = 'min-w-0 bg-panel px-3 pt-2.5 pb-3';
+
+// The board's two shapes (DESIGN.md, Layout), on the sample's two columns.
+const SHAPES: Record<Layout, { board: string; cell: string }> = {
+  seamed: { board: 'gap-px overflow-hidden rounded-md border border-seam bg-seam', cell: CELL },
+  spaced: { board: 'gap-3', cell: `${CELL} rounded-md border border-seam` },
+};
 
 function Delta({ up, children }: { up: boolean; children: string }) {
   return (
@@ -33,13 +40,13 @@ function Line({ data, color, width }: { data: readonly number[]; color: Hex; wid
   return <polyline points={points} fill="none" stroke={color} strokeWidth={width} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />;
 }
 
-function Channels({ first, second }: { first: Hex; second: Hex }) {
+function Channels({ first, second, cell }: { first: Hex; second: Hex; cell: string }) {
   const names: readonly [MessageKey, Hex][] = [
     ['identity.sample_store', first],
     ['identity.sample_app', second],
   ];
   return (
-    <div className={`${CELL} col-span-2`}>
+    <div className={`${cell} col-span-2`}>
       <h4 className="truncate text-label font-semibold">{t('identity.sample_channels')}</h4>
       <div className="mt-1 mb-0.5 flex gap-3 text-label-small text-ink-2">
         {names.map(([name, color]) => (
@@ -60,9 +67,9 @@ function Channels({ first, second }: { first: Hex; second: Hex }) {
   );
 }
 
-function Cities({ color }: { color: Hex }) {
+function Cities({ color, cell }: { color: Hex; cell: string }) {
   return (
-    <div className={`${CELL} col-span-2`}>
+    <div className={`${cell} col-span-2`}>
       <h4 className="truncate text-label font-semibold">{t('identity.sample_cities')}</h4>
       <div className="mt-1.5 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 text-label-small">
         {CITIES.map((city) => (
@@ -82,26 +89,27 @@ function Cities({ color }: { color: Hex }) {
 }
 
 /** A small board in the identity's colours: two figures, a two-series line, and a bar list. */
-export function PreviewBoard({ series }: { series: readonly Hex[] }) {
+export function PreviewBoard({ series, layout }: { series: readonly Hex[]; layout: Layout }) {
   const [first = '', second = ''] = series;
+  const { board, cell } = SHAPES[layout];
   return (
-    <div className="grid grid-cols-2 gap-px overflow-hidden rounded-md border border-seam bg-seam">
-      <div className={CELL}>
+    <div className={`grid grid-cols-2 ${board}`}>
+      <div className={cell}>
         <h4 className="truncate text-label font-medium text-ink-2">{t('identity.sample_revenue')}</h4>
         <div className="mt-0.5 font-mono text-figure-kpi-phone font-medium">
           <Amount>1,284,500</Amount>
         </div>
         <Delta up>+8.4%</Delta>
       </div>
-      <div className={CELL}>
+      <div className={cell}>
         <h4 className="truncate text-label font-medium text-ink-2">{t('identity.sample_orders')}</h4>
         <div className="mt-0.5 font-mono text-figure-kpi-phone font-medium">
           <bdi dir="ltr">3,912</bdi>
         </div>
         <Delta up={false}>−2.1%</Delta>
       </div>
-      <Channels first={first} second={second} />
-      <Cities color={first} />
+      <Channels first={first} second={second} cell={cell} />
+      <Cities color={first} cell={cell} />
     </div>
   );
 }

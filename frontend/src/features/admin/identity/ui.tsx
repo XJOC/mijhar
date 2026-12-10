@@ -20,14 +20,41 @@ export function Hint({ children }: { children: ReactNode }) {
   return <p className="text-label-small text-muted text-pretty">{children}</p>;
 }
 
-export const STEP_TITLES = ['identity.step_name', 'identity.step_logo', 'identity.step_color', 'identity.step_charts'] as const satisfies readonly MessageKey[];
+export const STEP_TITLES = ['identity.step_name', 'identity.step_logo', 'identity.step_color', 'identity.step_charts', 'identity.step_shape'] as const satisfies readonly MessageKey[];
 
 /** "التالي: ..." at the foot of an open step. */
-export function NextStep({ to, onOpen }: { to: 1 | 2 | 3; onOpen: (step: number) => void }) {
+export function NextStep({ to, onOpen }: { to: 1 | 2 | 3 | 4; onOpen: (step: number) => void }) {
   return (
     <Button className="mt-0.5 self-start" onClick={() => onOpen(to)}>
       {t('identity.next').replace('{step}', t(STEP_TITLES[to]))}
     </Button>
+  );
+}
+
+interface RadioTileProps {
+  /** The radio group the tile belongs to. */
+  name: string;
+  checked: boolean;
+  onChoose: () => void;
+  title: string;
+  hint: string;
+  /** A drawing of the choice. */
+  children: ReactNode;
+}
+
+/** One of a step's two choices: its name, what it does, and how it looks. */
+export function RadioTile({ name, checked, onChoose, title, hint, children }: RadioTileProps) {
+  return (
+    <label
+      className={`flex cursor-pointer flex-col gap-1.5 rounded-md border p-3 transition-colors duration-150 ease-standard has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent ${
+        checked ? 'border-accent bg-accent-wash shadow-[inset_0_0_0_1px_var(--color-accent)]' : 'border-seam bg-bg hover:border-seam-strong'
+      }`}
+    >
+      <input type="radio" name={name} checked={checked} onChange={onChoose} className="sr-only" />
+      <span className="text-label font-medium">{title}</span>
+      <span className="text-label-small text-muted">{hint}</span>
+      <span className="mt-auto">{children}</span>
+    </label>
   );
 }
 

@@ -1,8 +1,10 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import type { Identity } from '../../../api/identity';
+import type { Settings } from '../../../api/navigation';
 import { errorMessage } from '../../../api/errors';
 import { ApiError } from '../../../api/client';
+import { SETTINGS_KEY } from '../../dashboards/useBoardLayout';
 import { playHandOff } from '../../identity/applyIdentity';
 import { IDENTITY_KEY } from '../../identity/brand';
 import { SaveFailure, saveIdentity } from './save';
@@ -17,11 +19,20 @@ export function refusal(failure: unknown): string | null {
 export function useSaveIdentity(saved: Identity, state: IdentityDraft) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: () => saveIdentity(state.draft, state.edits, saved),
-    onSuccess: (identity) => {
-      // Before the new identity goes in, so the colours it changes have a transition to run.
-      playHandOff();
-      queryClient.setQueryData<Identity>(IDENTITY_KEY, identity);
+    // The shape sent travels with the reply: a choice made while saving is not what was saved.
+    mutationFn: async () => {
+      const { draft, edits } = state;
+      return { identity: await saveIdentity(draft, edits, saved), layout: edits.layout };
+    },
+    onSuccess: ({ identity, layout }) => {
+      if (layout !== undefined) {
+        queryClient.setQueryData<Settings>(SETTINGS_KEY, { board_layout: layout });
+      }
+      if (identity !== saved) {
+        // Before the new identity goes in, so the colours it changes have a transition to run.
+        playHandOff();
+        queryClient.setQueryData<Identity>(IDENTITY_KEY, identity);
+      }
       state.discard();
     },
     onError: async (failure) => {

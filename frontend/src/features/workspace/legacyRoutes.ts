@@ -10,7 +10,8 @@ const id = (params: Params) => encodeURIComponent(params.id ?? '');
 
 // docs/design/navigation.md, Routes and redirects.
 export const LEGACY_ROUTES: readonly LegacyRoute[] = [
-  { from: 'admin', to: () => '/settings/general' },
+  { from: 'admin', to: () => '/settings/identity' },
+  { from: 'settings/general', to: () => '/settings/identity' },
   { from: 'admin/users', to: () => '/settings/people' },
   { from: 'admin/projects', to: () => '/settings/databases' },
   { from: 'admin/projects/:id', to: (params) => `/settings/databases/${id(params)}` },

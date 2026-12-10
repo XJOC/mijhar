@@ -9,11 +9,8 @@ test('a settings page is found by its address, a database page under databases',
   expect(settingsItemOf('/settings/public-links')?.label).toBe('admin.public_links');
 });
 
-test('general is the first item', () => {
-  expect(settingsItemOf('/settings/general')?.label).toBe('settings.general');
-});
-
-test('identity sits beside general, and draws its own headline', () => {
+test('identity and appearance is the first item, alone in its group, and draws its own headline', () => {
+  expect(SETTINGS_MENU[0]?.items.map((item) => item.to)).toEqual(['/settings/identity']);
   expect(settingsItemOf('/settings/identity')?.label).toBe('identity.title');
   expect(hasOwnHeader('/settings/identity')).toBe(true);
 });

@@ -1,3 +1,4 @@
+import type { Layout } from '../../../api/types';
 import { Icon } from '../../../components/icons';
 import { t } from '../../../i18n';
 import { BrandGlyph, BrandLockup } from '../../identity/BrandLockup';
@@ -15,6 +16,7 @@ interface FrameProps {
   theme: ThemeName;
   view: PreviewView;
   draft: Draft;
+  layout: Layout;
   verdict: Verdict;
   /** The letter in the sample bar's avatar. */
   initial: string;
@@ -70,7 +72,7 @@ function Login({ parts }: { parts: BrandParts }) {
   );
 }
 
-function Board({ parts, initial, theme, draft, verdict }: FrameProps & { parts: BrandParts }) {
+function Board({ parts, initial, theme, draft, layout, verdict }: FrameProps & { parts: BrandParts }) {
   const series = seriesFor(theme, draft.mode, verdict.tokens, verdict.fills, chartSlots(THEMES, theme));
   return (
     <>
@@ -87,7 +89,7 @@ function Board({ parts, initial, theme, draft, verdict }: FrameProps & { parts: 
           <span className="text-title font-semibold">{t('identity.sample_title')}</span>
           <span className="inline-flex h-5.5 items-center rounded-sm border border-seam-strong px-2 text-label-small whitespace-nowrap text-muted">{t('identity.sample_tag')}</span>
         </div>
-        <PreviewBoard series={series} />
+        <PreviewBoard series={series} layout={layout} />
         <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-seam py-2.5 text-label">
           <span className="text-label-small text-muted">{t('identity.sample_caption')}</span>
           <span className="inline-flex h-7.5 items-center rounded-sm bg-accent px-2.75 font-medium text-on-accent">{t('identity.sample_button')}</span>

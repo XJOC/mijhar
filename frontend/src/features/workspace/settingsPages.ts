@@ -8,7 +8,7 @@ export interface SettingsItem {
 }
 
 export interface SettingsGroup {
-  /** The group's heading; the first group has none, so "عام" is not stuttered under a heading of the same word. */
+  /** The group's heading; the first group has none, since it holds the identity alone. */
   label: MessageKey | null;
   items: readonly SettingsItem[];
 }
@@ -18,10 +18,7 @@ export interface SettingsGroup {
 export const SETTINGS_MENU: readonly SettingsGroup[] = [
   {
     label: null,
-    items: [
-      { to: '/settings/general', label: 'settings.general' },
-      { to: '/settings/identity', label: 'identity.title' },
-    ],
+    items: [{ to: '/settings/identity', label: 'identity.title' }],
   },
   {
     label: 'settings.group_people',

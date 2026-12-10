@@ -1,6 +1,7 @@
 import { useState, type DragEvent } from 'react';
 
 import type { Identity } from '../../../api/identity';
+import type { Layout } from '../../../api/types';
 import { Button } from '../../../components/Button';
 import { t } from '../../../i18n';
 import { useMe } from '../../auth/useMe';
@@ -58,8 +59,8 @@ function useSaveBar(identity: Identity, state: ReturnType<typeof useIdentityDraf
 }
 
 /** The stepper beside the live preview of both themes (DESIGN.md, Identity settings). */
-export function IdentityEditor({ identity }: { identity: Identity }) {
-  const state = useIdentityDraft(identity);
+export function IdentityEditor({ identity, layout }: { identity: Identity; layout: Layout }) {
+  const state = useIdentityDraft(identity, layout);
   const { save, head } = useSaveBar(identity, state);
   const [open, setOpen] = useState<number | null>(0);
   const [peek, setPeek] = useState(false);
@@ -71,7 +72,7 @@ export function IdentityEditor({ identity }: { identity: Identity }) {
       {save.isError && <SaveStrip failure={save.error} onRetry={() => save.mutate()} />}
       <div className="grid min-h-0 flex-1 grid-cols-[400px_minmax(0,1fr)] grid-rows-[minmax(0,1fr)] max-sheet:grid-cols-[360px_minmax(0,1fr)] max-phone:block">
         <StepColumn saved={identity} state={state} faded={faded} open={open} onOpen={setOpen} />
-        <PreviewStage draft={state.draft} verdict={state.verdict} faded={faded} initial={initialOf(me.data?.name ?? '', me.data?.email ?? '')} open={peek} onClose={() => setPeek(false)} />
+        <PreviewStage draft={state.draft} layout={state.layout} verdict={state.verdict} faded={faded} initial={initialOf(me.data?.name ?? '', me.data?.email ?? '')} open={peek} onClose={() => setPeek(false)} />
       </div>
     </div>
   );

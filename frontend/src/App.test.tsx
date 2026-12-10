@@ -34,3 +34,7 @@ test('an unknown path says the page is missing and links back home', () => {
   expect(html).toContain('href="/"');
   expect(html).toContain(t('action.home'));
 });
+
+test('the old general settings address is redirected, not reported missing', () => {
+  expect(matchRoutes(built.routes, '/settings/general')?.at(-1)?.route.path).toBe('settings/general');
+});

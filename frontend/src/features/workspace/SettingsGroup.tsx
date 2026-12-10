@@ -17,7 +17,7 @@ export function SettingsGroup() {
   const marks = traces(ITEMS.length, ITEMS.findIndex((item) => item === current));
   return (
     <section aria-label={t('nav.settings')}>
-      <Link to="/settings/general" className={`${leafItemClass} ${inside ? 'font-medium text-ink' : ''}`}>
+      <Link to="/settings/identity" className={`${leafItemClass} ${inside ? 'font-medium text-ink' : ''}`}>
         <Icon name="settings" size={16} />
         {t('nav.settings')}
       </Link>

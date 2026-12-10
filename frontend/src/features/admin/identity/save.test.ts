@@ -30,6 +30,7 @@ function fake(failAt?: string) {
       return { ...saved, ...input };
     },
     remove: (slot) => call(`remove ${slot}`),
+    layout: (layout) => call(`layout ${layout}`),
   };
   return { api, calls };
 }
@@ -72,4 +73,28 @@ test('a later failure says what was already written', async () => {
   const failure = (await save({ dark: 'remove' }, removal.api).catch((error: unknown) => error)) as SaveFailure;
   expect(failure.slot).toBeNull();
   expect(failure.written).toContain('name');
+});
+
+test('a change of card shape alone sends the shape and writes no identity', async () => {
+  const { api, calls } = fake();
+  await expect(save({ layout: 'spaced' }, api)).resolves.toBe(saved);
+  expect(calls).toEqual(['layout spaced']);
+});
+
+test('the shape goes after the identity, and only when it changed', async () => {
+  const both = fake();
+  await save({ name: 'Next', dark: 'remove', layout: 'spaced' }, both.api);
+  expect(both.calls).toEqual(['update', 'remove dark', 'layout spaced']);
+  const name = fake();
+  await save({ name: 'Next' }, name.api);
+  expect(name.calls).toEqual(['update']);
+});
+
+test('either write failing leaves the other told truly', async () => {
+  const shape = fake('layout spaced');
+  await expect(save({ name: 'Next', layout: 'spaced' }, shape.api)).rejects.toMatchObject({ written: expect.arrayContaining(['name']), slot: null });
+  const identity = fake('update');
+  await expect(save({ name: 'Next', layout: 'spaced' }, identity.api)).rejects.toMatchObject({ written: [] });
+  expect(identity.calls).toEqual(['update']);
+  await expect(save({ layout: 'spaced' }, fake('layout spaced').api)).rejects.toMatchObject({ written: [] });
 });

@@ -1,3 +1,4 @@
+import type { Layout } from '../../../api/types';
 import { t, type MessageKey } from '../../../i18n';
 import { isDefaultName, isMijhar } from '../../identity/brand';
 import type { Hex } from '../../identity/colorMath';
@@ -100,11 +101,12 @@ export function faviconLine(draft: Draft): string {
 }
 
 /** Whether each step holds a value of the client's own that is valid, which its circle then ticks. */
-export function stepsDone(draft: Draft, verdict: Verdict): readonly boolean[] {
+export function stepsDone(draft: Draft, verdict: Verdict, layout: Layout): readonly boolean[] {
   return [
     verdict.name === null && !isDefaultName(draft.name.trim()),
     draft.light !== null,
     draft.primary !== null && verdict.primary === null,
     draft.mode === 'fixed' || (draft.second !== null && verdict.second === null && verdict.primary === null),
+    layout === 'spaced',
   ];
 }

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 
+import type { Layout } from '../../../api/types';
 import { IconButton } from '../../../components/Button';
 import { Icon } from '../../../components/icons';
 import { t, type MessageKey } from '../../../i18n';
@@ -18,6 +19,8 @@ const MODE_WORDS: Record<Mode, MessageKey> = { both: 'identity.preview_both', da
 
 interface StageProps {
   draft: Draft;
+  /** The card shape the sample board is drawn in. */
+  layout: Layout;
   verdict: Verdict;
   faded: boolean;
   initial: string;
@@ -49,7 +52,7 @@ function Figure({ theme, view, ...props }: StageProps & { theme: ThemeName; view
         ))}
         {warning !== null && <span className="text-warn">{warning}</span>}
       </figcaption>
-      <PreviewFrame theme={theme} view={view} draft={props.draft} verdict={props.verdict} initial={props.initial} />
+      <PreviewFrame theme={theme} view={view} draft={props.draft} layout={props.layout} verdict={props.verdict} initial={props.initial} />
     </figure>
   );
 }

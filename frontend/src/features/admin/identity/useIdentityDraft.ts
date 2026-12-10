@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState, type Dispatch, type SetStateAction } from 'react';
 
 import type { ChartMode, Identity } from '../../../api/identity';
+import type { Layout } from '../../../api/types';
 import { t } from '../../../i18n';
 import { normalizeHex, type Hex } from '../../identity/colorMath';
-import { draftOf, judge, restoreEdits, type Edits, type PickedLogo, type Slot } from './draft';
+import { draftOf, judge, restoreEdits, withLayout, without, type Edits, type PickedLogo, type Slot } from './draft';
 import { problemText, readLogo } from './logoFile';
 
 export type ColorField = 'primary' | 'second';
@@ -21,10 +22,6 @@ function useRevoked(edit: PickedLogo | 'remove' | undefined) {
     }
     return () => URL.revokeObjectURL(edit.url);
   }, [edit]);
-}
-
-function without(edits: Edits, keys: readonly (keyof Edits)[]): Edits {
-  return Object.fromEntries(Object.entries(edits).filter(([key]) => !keys.includes(key as keyof Edits))) as Edits;
 }
 
 const textKey = (field: ColorField) => (field === 'primary' ? 'primaryText' : 'secondText');
@@ -74,15 +71,15 @@ function logoActions(setEdits: SetEdits, setSlotErrors: Dispatch<SetStateAction<
   };
 }
 
-/** The edits over the saved identity, what the draft then is, and what is wrong with it. */
-export function useIdentityDraft(saved: Identity) {
+/** The edits over the saved identity and card shape, what the draft then is, and what is wrong with it. */
+export function useIdentityDraft(saved: Identity, savedLayout: Layout) {
   const [edits, setEdits] = useState<Edits>({});
   const [slotErrors, setSlotErrors] = useState<SlotErrors>(NO_ERRORS);
   useRevoked(edits.light);
   useRevoked(edits.dark);
   const draft = draftOf(saved, edits);
 
-  const clear = useCallback((next: Edits) => {
+  const clear = useCallback((next: SetStateAction<Edits>) => {
     setSlotErrors(NO_ERRORS);
     setEdits(next);
   }, []);
@@ -90,14 +87,16 @@ export function useIdentityDraft(saved: Identity) {
   return {
     edits,
     draft,
+    layout: edits.layout ?? savedLayout,
     verdict: judge(draft, edits),
     slotErrors,
     setSlotError: (slot: Slot, message: string) => setSlotErrors((current) => ({ ...current, [slot]: message })),
     setName: (name: string) => setEdits((current) => ({ ...current, name })),
     setMode: (mode: ChartMode) => setEdits((current) => ({ ...current, mode })),
+    setLayout: (layout: Layout) => setEdits((current) => withLayout(current, layout, savedLayout)),
     ...colorActions(setEdits),
     ...logoActions(setEdits, setSlotErrors),
-    restore: () => clear(restoreEdits(t('identity.default_name'))),
+    restore: () => clear((current) => restoreEdits(t('identity.default_name'), current)),
     discard: useCallback(() => clear({}), [clear]),
     /** Drops what a save already wrote, once the saved identity is read again. */
     forget: (keys: readonly (keyof Edits)[]) => setEdits((current) => without(current, keys)),
