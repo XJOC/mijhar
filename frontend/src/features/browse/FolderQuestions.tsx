@@ -29,10 +29,10 @@ export function questionsMatching(questions: readonly QuestionSummary[], text: s
   return words.length === 0 ? questions : questions.filter((question) => matchScore(foldName(question.title), words) !== null);
 }
 
-/** "On 2 dashboards · updated yesterday". */
+/** "On 2 dashboards · updated yesterday", in the question's own gender. */
 function meta(question: QuestionSummary): string {
   const boards = plural('question.on_boards', question.dashboard_count, formatNumber(question.dashboard_count));
-  return `${boards} · ${t('browse.updated').replace('{when}', agoWords(question.updated_at))}`;
+  return `${boards} · ${t('question.updated').replace('{when}', agoWords(question.updated_at))}`;
 }
 
 function Row({ question, cell }: { question: QuestionSummary; cell: string }) {

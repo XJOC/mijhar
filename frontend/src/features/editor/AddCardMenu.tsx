@@ -6,7 +6,8 @@ import { Icon, type IconName } from '../../components/icons';
 import { popoverItemClass, Popover } from '../../components/Popover';
 import { t, type MessageKey } from '../../i18n';
 
-const ENTRY = `${popoverItemClass} h-auto min-h-10 py-1.5`;
+// Two lines to a row: the height must beat the one a menu row fixes.
+const ENTRY = `${popoverItemClass} h-auto! min-h-10 py-1.5`;
 
 interface AddEntry {
   glyph: IconName;

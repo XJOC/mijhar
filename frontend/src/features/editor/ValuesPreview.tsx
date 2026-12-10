@@ -6,6 +6,7 @@ import { bodyCellClass, headCellClass, tableFrameClass } from '../../components/
 import { plural, t } from '../../i18n';
 import { formatNumber } from '../dashboards/charts/format';
 import { VALUE_LIST_LIMIT, readValueList, type ValueList } from '../dashboards/valueList';
+import { useSubjectText } from '../questions/words';
 import { columnRoles, previewRows } from './previewValues';
 import { ViewerLook } from './ViewerLook';
 import type { Preview } from './usePreview';
@@ -31,22 +32,24 @@ function withNames(template: string, names: Readonly<Record<string, string>>): R
 
 /** Which column the cards receive and which the viewer reads, in one sentence. */
 function Summary({ columns }: { columns: readonly string[] }) {
+  const words = useSubjectText();
   const roles = columnRoles(columns);
   if (roles === null) {
     return null;
   }
-  const template = t(roles.shown === null ? 'filters.values_sum_one' : 'filters.values_sum_two');
+  const template = words(roles.shown === null ? 'filters.values_sum_one' : 'filters.values_sum_two');
   return <p className="text-control text-ink-2 text-pretty">{withNames(template, { sent: roles.sent, shown: roles.shown ?? '' })}</p>;
 }
 
 export function ValuesTable({ list }: { list: ValueList }) {
+  const words = useSubjectText();
   const { shown, rest } = previewRows(list);
   return (
     <div className={tableFrameClass}>
       <table className="w-full text-control">
         <thead>
           <tr>
-            <th className={headCellClass}>{t(list.labelled ? 'filters.values_col_sent' : 'filters.values_col_both')}</th>
+            <th className={headCellClass}>{words(list.labelled ? 'filters.values_col_sent' : 'filters.values_col_both')}</th>
             {list.labelled && <th className={headCellClass}>{t('filters.values_col_shown')}</th>}
           </tr>
         </thead>

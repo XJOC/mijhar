@@ -6,6 +6,7 @@ import { Button, buttonClass } from '../../components/Button';
 import { Icon } from '../../components/icons';
 import { SkeletonBar } from '../../components/Skeleton';
 import { t, type MessageKey } from '../../i18n';
+import { useSubjectText } from '../questions/words';
 import { formatNumber } from './charts/format';
 import type { FilterOwner } from './useFilterValues';
 import type { ValueList } from './valueList';
@@ -48,10 +49,11 @@ interface NoteProps {
 }
 
 export function EmptyNote({ name, setupFor }: NoteProps) {
+  const words = useSubjectText();
   return (
     <NoteBox>
       <p>{t('valuelist.empty').replace('{name}', name)}</p>
-      <p className={SUB}>{setupFor === null ? t('valuelist.empty_viewer') : t('valuelist.empty_admin')}</p>
+      <p className={SUB}>{words(setupFor === null ? 'valuelist.empty_viewer' : 'valuelist.empty_admin')}</p>
       {setupFor !== null && <SetupLink owner={setupFor} className="mt-2.5" />}
     </NoteBox>
   );
@@ -81,10 +83,11 @@ interface FailedNoteProps extends NoteProps {
  * code's Arabic sentence, never the code.
  */
 export function FailedNote({ name, setupFor, error, hasValues, onRetry }: FailedNoteProps) {
+  const words = useSubjectText();
   return (
     <NoteBox>
       <p>{t('valuelist.failed').replace('{name}', name)}</p>
-      <p className={SUB}>{hasValues ? t('valuelist.failed_keep') : t('valuelist.failed_none')}</p>
+      <p className={SUB}>{words(hasValues ? 'valuelist.failed_keep' : 'valuelist.failed_none')}</p>
       <p role="alert" className="mt-1.5 text-ink-2">
         {errorMessage(error)}
       </p>
@@ -108,6 +111,7 @@ interface NoMatchProps {
 
 /** A search that matched nothing, and what the viewer can do next. */
 export function NoMatchNote({ query, list, onUseTyped }: NoMatchProps) {
+  const words = useSubjectText();
   const typed = list.truncated && !list.labelled;
   let hint: MessageKey = 'valuelist.no_match_hint';
   if (list.truncated) {
@@ -121,7 +125,7 @@ export function NoMatchNote({ query, list, onUseTyped }: NoMatchProps) {
           .replace('{query}', shown)
           .replace('{count}', formatNumber(list.options.length))}
       </p>
-      <p className={SUB}>{t(hint)}</p>
+      <p className={SUB}>{words(hint)}</p>
       {typed && (
         <Button className="mt-2.5" onClick={onUseTyped}>
           {t('valuelist.use_typed').replace('{query}', shown)}

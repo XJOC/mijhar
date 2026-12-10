@@ -2,6 +2,7 @@ import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'rea
 
 import { t } from '../../i18n';
 import { formatNumber } from '../dashboards/charts/format';
+import { useSubjectText } from '../questions/words';
 
 type TabId = 'card' | 'rows';
 
@@ -18,6 +19,7 @@ const PANE = 'flex flex-col gap-2.5 px-6 pt-3 pb-6 max-sheet:px-4.5 max-phone:or
 
 /** "البطاقة" and "الصفوف": the card in its row, or the result as a table (ARIA tabs, arrow keys move). */
 export function PreviewTabs({ rowCount, card, rows }: PreviewTabsProps) {
+  const words = useSubjectText();
   const [tab, setTab] = useState<TabId>('card');
   const id = useId();
   const buttons = useRef<Partial<Record<TabId, HTMLButtonElement | null>>>({});
@@ -54,7 +56,7 @@ export function PreviewTabs({ rowCount, card, rows }: PreviewTabsProps) {
   return (
     <>
       <div role="tablist" aria-label={t('preview.title')} className="flex gap-5 border-b border-seam px-6 max-sheet:px-4.5 max-phone:order-1 max-phone:px-3.5">
-        {tabButton('card', t('editor.tab_card'))}
+        {tabButton('card', words('editor.tab_card'))}
         {tabButton(
           'rows',
           <>

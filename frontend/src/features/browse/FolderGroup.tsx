@@ -19,6 +19,19 @@ import { NewDashboardStrip, NewFolderStrip } from './Strips';
 
 const ONLY: FolderPlace = { first: true, last: true };
 
+/** After a folder's dashboard count: its questions, marked, so a folder of questions alone is not read as empty. */
+function QuestionTally({ count }: { count: number }) {
+  return (
+    <span title={plural('question.count', count, formatNumber(count))} className="flex items-center gap-0.5 text-muted">
+      <Icon name="bookmark" size={14} />
+      <span aria-hidden="true" className="font-mono text-mono-small">
+        {count}
+      </span>
+      <span className="sr-only">{plural('question.count', count, formatNumber(count))}</span>
+    </span>
+  );
+}
+
 /** The folder's name as a link to its page, its count, and for whoever builds in it the "…" menu. */
 function Head({ folder, place, managed }: { folder: WorkspaceFolder; place: FolderPlace; managed: boolean }) {
   const { editing } = useEditing();
@@ -38,25 +51,10 @@ function Head({ folder, place, managed }: { folder: WorkspaceFolder; place: Fold
       {!folder.path_only && (folder.dashboards.length > 0 || (folder.question_count ?? 0) === 0) && (
         <span className="font-mono text-mono-small text-muted">{folder.dashboards.length}</span>
       )}
-      {(folder.question_count ?? 0) > 0 && (
-        <span className="text-label whitespace-nowrap text-muted">{plural('question.count', folder.question_count ?? 0, formatNumber(folder.question_count ?? 0))}</span>
-      )}
+      {(folder.question_count ?? 0) > 0 && <QuestionTally count={folder.question_count ?? 0} />}
       {/* The trigger follows the name, so the panel opens towards the page's end. */}
       {folder.can_build === true && <RowMenu label={t('browse.actions_of').replace('{name}', folder.name)} groups={groups} align="start" />}
     </div>
-  );
-}
-
-/** After an inner folder's dashboard count: its questions, marked, so a folder of questions alone is not read as empty. */
-function QuestionTally({ count }: { count: number }) {
-  return (
-    <span title={plural('question.count', count, formatNumber(count))} className="flex items-center gap-0.5 text-muted">
-      <Icon name="bookmark" size={14} />
-      <span aria-hidden="true" className="font-mono text-mono-small">
-        {count}
-      </span>
-      <span className="sr-only">{plural('question.count', count, formatNumber(count))}</span>
-    </span>
   );
 }
 

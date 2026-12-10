@@ -5,6 +5,7 @@ import { Icon } from '../../components/icons';
 import { plural, t } from '../../i18n';
 import { joinList } from '../../i18n/list';
 import { formatNumber } from './charts/format';
+import { useSubjectText } from '../questions/words';
 import { CHIP } from './filterChip';
 import { useFilterValues, wantsValues, type FilterOwner } from './useFilterValues';
 import { goneValues, chipSummary, type ChipSummary } from './valueSelection';
@@ -99,6 +100,7 @@ function ChipButton({ chipRef, label, summary, warn, open, panelId, onToggle, on
 
 /** Under the bar: the link holds values the list no longer has, and they still run. */
 function GoneNote({ name, values, onDrop }: { name: string; values: readonly string[]; onDrop: () => void }) {
+  const words = useSubjectText();
   const [only] = values;
   return (
     <p role="status" className="order-last flex basis-full flex-wrap items-center gap-x-2.5 gap-y-1 text-label text-ink-2">
@@ -111,7 +113,7 @@ function GoneNote({ name, values, onDrop }: { name: string; values: readonly str
         ) : (
           plural('filters.picked', values.length, formatNumber(values.length))
         )}{' '}
-        {t('valuelist.gone_after').replace('{name}', name)}
+        {words('valuelist.gone_after').replace('{name}', name)}
       </span>
       <button type="button" onClick={onDrop} className="text-accent-text underline-offset-3 hover:underline">
         {t('valuelist.gone_drop')}
