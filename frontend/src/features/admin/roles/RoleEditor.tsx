@@ -118,7 +118,8 @@ function useRoleSave(data: RoleData, role: WrittenRole | undefined) {
   }
 
   // What was said about the last save is about the draft as it was then.
-  return { draft, save, error, dirty, blocker: guard.blocker, nameInput, notice: dirty ? null : notice, onSave, onCancel };
+  const stillSent = save.isError && JSON.stringify(save.variables) === JSON.stringify(roleInput(data.index, draft.name, draft.tree.grants));
+  return { draft, save, error, dirty, blocker: guard.blocker, nameInput, notice: dirty ? null : notice, failure: stillSent ? save.error : null, onSave, onCancel };
 }
 
 function saveNote({ saving, name, dirty, holders }: { saving: boolean; name: string; dirty: boolean; holders: number }): string {
@@ -136,7 +137,7 @@ function saveNote({ saving, name, dirty, holders }: { saving: boolean; name: str
 
 export function RoleEditor({ data, role }: { data: RoleData; role: WrittenRole | undefined }) {
   const { index, databases } = data;
-  const { draft, save, error, dirty, blocker, nameInput, notice, onSave, onCancel } = useRoleSave(data, role);
+  const { draft, save, error, dirty, blocker, nameInput, notice, failure, onSave, onCancel } = useRoleSave(data, role);
   const { grants } = draft.tree;
   const holders = useMemo(() => (role === undefined ? [] : data.users.filter((user) => user.role_id === role.id)), [data.users, role]);
   const lost = useMemo(() => lossSentence(holders.length, lossesOf(index, databases, draft.saved.grants, grants)), [index, databases, holders.length, draft.saved.grants, grants]);
@@ -155,7 +156,7 @@ export function RoleEditor({ data, role }: { data: RoleData; role: WrittenRole |
       <Breadcrumbs items={[{ label: t('admin.roles'), to: '/settings/roles' }, { label: role === undefined ? t('roles.new') : draft.saved.name }]} />
       <StickyHead>
         <RoleHeader {...saving} name={draft.name} error={error} inputRef={nameInput} onName={draft.setName} />
-        <Status notice={notice} error={save.error} holders={holders.length} />
+        <Status notice={notice} error={failure} holders={holders.length} />
         <SentenceStrip index={index} databases={databases} grants={grants} />
         {lost !== '' && (
           <p role="status" className="mt-2.5 flex items-start gap-2 rounded-md border border-warn-line bg-warn-wash px-3 py-2.25 text-control text-pretty">
