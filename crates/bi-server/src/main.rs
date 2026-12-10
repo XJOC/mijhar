@@ -8,6 +8,7 @@ mod config;
 mod dates;
 mod error;
 mod identity;
+mod key_file;
 #[cfg(test)]
 mod log_capture;
 mod mail;
@@ -32,6 +33,7 @@ use tokio::net::TcpListener;
 use crate::backup::BackupError;
 use crate::cli::{Cli, Command, CreateAdminError, SetPasswordError};
 use crate::config::{Config, ConfigError};
+use crate::key_file::KeyFileError;
 use crate::state::AppState;
 
 /// Two workers are enough because query load is capped separately. Every extra
@@ -68,6 +70,8 @@ enum StartupError {
     SetPassword(#[from] SetPasswordError),
     #[error(transparent)]
     Backup(#[from] BackupError),
+    #[error(transparent)]
+    KeyFile(#[from] KeyFileError),
 }
 
 fn main() -> ExitCode {
@@ -124,7 +128,12 @@ async fn open_database(config: &Config) -> Result<sqlx::SqlitePool, StartupError
         .map_err(StartupError::Database)
 }
 
-async fn serve(config: Config) -> Result<(), StartupError> {
+async fn serve(mut config: Config) -> Result<(), StartupError> {
+    // Only the server seals and opens passwords, so the other commands never
+    // make a key file. `SECRET_KEY` wins when both exist.
+    if config.secret_key.is_none() {
+        config.secret_key = Some(key_file::load_beside(&config.database_path)?);
+    }
     let pool = open_database(&config).await?;
     cleanup::spawn(pool.clone());
     let addr = config.bind_addr;
