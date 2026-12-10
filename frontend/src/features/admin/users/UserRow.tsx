@@ -1,21 +1,16 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 
 import { apiSend } from '../../../api/client';
-import type { Role, User, UserUpdate } from '../../../api/types';
+import type { User, UserUpdate, WrittenRole } from '../../../api/types';
 import { Button, buttonClass } from '../../../components/Button';
-import { RequestError, inputClass } from '../../../components/form';
+import { RequestError } from '../../../components/form';
 import { bodyCellClass, bodyRowClass } from '../../../components/tableStyles';
 import { t } from '../../../i18n';
 import { adminKeys, useAdminMutation } from '../adminQueries';
 import { SuccessLine } from '../../auth/authUi';
+import { RoleCell } from './RoleCell';
 import { UnlinkAction } from './UnlinkAction';
-import { ROLE_LABELS, ROLES, toRole, userUpdate } from './userInput';
-
-interface UserRowProps {
-  user: User;
-  /** The signed-in admin; the server refuses to demote or disable them, so the controls are off too. */
-  isSelf: boolean;
-}
+import { userUpdate } from './userInput';
 
 /** A dot and a word, never colour alone (DESIGN.md, Syntax State Rule). */
 function ActiveStatus({ active }: { active: boolean }) {
@@ -77,41 +72,11 @@ function PasswordAction({ user, isSelf }: { user: User; isSelf: boolean }) {
   );
 }
 
-interface RoleSelectProps {
-  role: Role;
-  locked: boolean;
-  hint: string | undefined;
-  onChange: (role: Role) => void;
-}
-
-function RoleSelect({ role, locked, hint, onChange }: RoleSelectProps) {
-  return (
-    <select
-      aria-label={t('users.role')}
-      value={role}
-      disabled={locked}
-      title={hint}
-      onChange={(event) => {
-        const picked = toRole(event.target.value);
-        if (picked !== undefined) {
-          onChange(picked);
-        }
-      }}
-      className={inputClass}
-    >
-      {ROLES.map((option) => (
-        <option key={option} value={option}>
-          {t(ROLE_LABELS[option])}
-        </option>
-      ))}
-    </select>
-  );
-}
-
 function useUserUpdate(user: User) {
   return useAdminMutation(
     (body: UserUpdate) => apiSend<User>('PUT', `/admin/users/${String(user.id)}`, body),
-    [adminKeys.users],
+    // A role or a disabled account changes who holds a role and who sees a folder.
+    [adminKeys.users, adminKeys.roles, adminKeys.allPermissions, adminKeys.allViewers],
   );
 }
 
@@ -144,30 +109,35 @@ function RowActions({ user, isSelf, update }: RowActionsProps) {
   );
 }
 
-export function UserRow({ user, isSelf }: UserRowProps) {
+const CELL = `${bodyCellClass} max-phone:block max-phone:border-b-0 max-phone:px-0 max-phone:py-0.5`;
+
+export function UserRow({ user, isSelf, roles, focused }: { user: User; isSelf: boolean; roles: readonly WrittenRole[]; focused: boolean }) {
   const update = useUserUpdate(user);
   const locked = isSelf || update.isPending;
   const lockHint = isSelf ? t('users.self_locked') : undefined;
 
   return (
-    <tr className={`${bodyRowClass} align-top`}>
-      <td className={bodyCellClass} dir="ltr">
-        <span className="block text-end font-mono text-figure">{user.email}</span>
-      </td>
-      <td className={bodyCellClass}>
+    // At 760px and below a row is a card: name and state, then the email, the role and the actions.
+    <tr className={`${bodyRowClass} align-top max-phone:grid max-phone:grid-cols-[minmax(0,1fr)_auto] max-phone:border-b max-phone:border-grid max-phone:px-3 max-phone:py-2.5 max-phone:last:border-b-0`}>
+      <td className={`${CELL} max-phone:col-start-1 max-phone:row-start-1`}>
         {user.name}
         {isSelf && <span className="ms-2 text-label-small text-muted">({t('users.self')})</span>}
       </td>
-      <td className={bodyCellClass}>
-        <RoleSelect role={user.role} locked={locked} hint={lockHint} onChange={(role) => update.mutate(userUpdate(user, { role }))} />
+      <td className={`${CELL} max-phone:col-span-2 max-phone:row-start-2`}>
+        <bdi dir="ltr" className="font-mono text-figure break-all text-ink-2">
+          {user.email}
+        </bdi>
       </td>
-      <td className={bodyCellClass}>
+      <td className={`${CELL} max-phone:col-span-2 max-phone:row-start-3`}>
+        <RoleCell user={user} roles={roles} locked={locked} hint={lockHint} focused={focused} save={(body, done) => update.mutate(body, { onSuccess: done })} />
+      </td>
+      <td className={`${CELL} max-phone:col-start-2 max-phone:row-start-1`}>
         <ActiveStatus active={user.is_active} />
       </td>
-      <td className={bodyCellClass}>
+      <td className={`${CELL} max-[1061px]:hidden`}>
         <PasswordStatus isSet={user.has_password} />
       </td>
-      <td className={bodyCellClass}>
+      <td className={`${CELL} max-phone:col-span-2 max-phone:row-start-4`}>
         <RowActions user={user} isSelf={isSelf} update={update} />
       </td>
     </tr>

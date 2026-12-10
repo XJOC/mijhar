@@ -66,7 +66,6 @@
   "role.admin": "Admin",
   "role.viewer": "Viewer",
   "users.add": "Add user",
-  "users.add_hint": "The user signs in with the sign-in provider account that has this email, once added here",
   "users.list": "All users",
   "users.empty": "No users yet",
   "users.email": "Email",
