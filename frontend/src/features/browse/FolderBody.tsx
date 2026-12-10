@@ -22,8 +22,8 @@ export function FolderBody({ path, filter, onClearFilter }: { path: FolderPath; 
   const adding = editing.kind === 'new-dashboard' && editing.folderId === folder.id;
   // A folder holding questions alone is not empty, so it draws no empty dashboard list.
   const own = folder.dashboards.length > 0 || (inner.length === 0 && questions.count === 0) || adding;
-  // Its dashboards are headed when something else shares the page with them.
-  const headed = (inner.length > 0 || questions.count > 0) && folder.dashboards.length > 0;
+  // Its dashboards are headed when something else shares the page with them, and some are on show.
+  const headed = (inner.length > 0 || questions.count > 0) && dashboardsMatching(folder, filter).length > 0;
   return (
     <>
       {editing.kind === 'new-folder' && editing.parentId === folder.id && (
