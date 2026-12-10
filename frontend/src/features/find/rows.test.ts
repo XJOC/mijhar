@@ -106,6 +106,15 @@ describe('the type tabs', () => {
     expect(findMatches(prepareIndex(TEST_INDEX), 'return', NOWHERE).counts).toEqual({ all: 2, dashboard: 0, question: 0, card: 0, folder: 0, table: 2 });
   });
 
+  it('lists saved questions with their folders, between the dashboards and the folders', () => {
+    const index: SearchIndex = { ...TEST_INDEX, questions: [{ id: 7, folder_id: 3, title: 'المرتجعات حسب المدينة', chart_type: 'bar' }] };
+    const found = list('مرتجع', 'question', NOWHERE, [], index);
+    expect(found.rows).toEqual([{ kind: 'question', key: 'q7', id: 7, name: 'المرتجعات حسب المدينة', location: 'المبيعات › الرياض', chartType: 'bar' }]);
+    expect(findMatches(prepareIndex(index), 'مرتجع', NOWHERE).counts).toMatchObject({ all: 11, question: 1 });
+    const all = list('مرتجع', 'all', NOWHERE, [], index).rows.map((row) => row.kind);
+    expect(all.indexOf('question')).toBeGreaterThan(all.indexOf('card'));
+  });
+
   it('shows dashboards alone, and draws every dashboard of the cards tab as context', () => {
     expect(drawn('مرتجع', 'dashboard')).toEqual([
       ['المتجر الإلكتروني', ['المرتجعات']],

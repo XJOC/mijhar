@@ -73,6 +73,14 @@ test('busy tools stay in the menu, disabled', () => {
   expect(tools.map((tool) => tool.label)).toEqual([t('widget.refreshing'), t('widget.exporting')]);
 });
 
+test('a saved question’s card opens its page, and a card of its own may be saved as one', () => {
+  const asked = cardTools({ ...idle, editTo: undefined, questionTo: '/questions/7' });
+  expect(asked.map((tool) => tool.id)).toEqual(['question', 'refresh', 'download']);
+  expect(renderMenu({ ...idle, editTo: undefined, questionTo: '/questions/7' })).toContain('href="/questions/7"');
+  const own = cardTools({ ...idle, editTo: EDITOR, onSave: () => undefined });
+  expect(own.map((tool) => tool.id)).toEqual(['edit', 'save', 'refresh', 'download']);
+});
+
 test('a card the viewer may not read offers neither refresh nor a download, since both would be refused', () => {
   expect(cardTools({ ...idle, forbidden: true })).toEqual([]);
   expect(renderToStaticMarkup(<CardMenu tools={[]} />)).toBe('');
