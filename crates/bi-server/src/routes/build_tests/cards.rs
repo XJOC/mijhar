@@ -154,6 +154,31 @@ async fn a_question_the_server_cannot_write_is_invalid() {
     assert_eq!(sent.status, StatusCode::UNPROCESSABLE_ENTITY);
 }
 
+/// MySQL refuses `ORDER BY` on a column the `GROUP BY` does not hold, so a
+/// card that saved this would fail every time it ran.
+#[tokio::test]
+async fn a_summary_sorted_by_a_plain_column_is_not_saved() {
+    let world = world().await;
+    let created_at = json!({ "table": "orders", "name": "created_at" });
+    let mut sorted = question();
+    sorted["breakdowns"] = json!([{ "column": created_at, "bucket": "month", "as": "month" }]);
+    sorted["sort"] = json!([{ "by": created_at, "dir": "asc" }]);
+    // The admin's browser writes the SQL and sends it beside the question.
+    for (cookie, sql) in [(&world.builder, ""), (&world.admin, "SELECT 1")] {
+        let mut body = new_card(world.on_sales, world.sales, sorted.clone());
+        body["sql_query"] = json!(sql);
+        let sent = world.send(cookie, Method::POST, WIDGETS, Some(body)).await;
+        assert_eq!(sent.status, StatusCode::UNPROCESSABLE_ENTITY, "{sent:?}");
+        assert_eq!(sent.body, json!({ "code": "invalid_input" }));
+    }
+    let preview = preview_body(sorted);
+    let sent = world
+        .builds(Method::POST, &preview_uri(world.sales), Some(preview))
+        .await;
+    assert_eq!(sent.status, StatusCode::UNPROCESSABLE_ENTITY, "{sent:?}");
+    assert_eq!(sent.body, json!({ "code": "invalid_input" }));
+}
+
 #[tokio::test]
 async fn text_and_heading_cards_are_made_changed_and_deleted() {
     let world = world().await;

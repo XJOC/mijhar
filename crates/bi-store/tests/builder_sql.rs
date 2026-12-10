@@ -57,3 +57,21 @@ fn a_definition_the_rules_refuse_gets_no_sql() {
     missing["conditions"] = json!([{ "column": col("orders", "at"), "op": "last" }]);
     assert_eq!(refused(missing), Some(Rule::Missing));
 }
+
+/// MySQL refuses `ORDER BY` on a column the `GROUP BY` does not hold
+/// (ERROR 1055 under `ONLY_FULL_GROUP_BY`), so a summary sorted by a plain
+/// column gets no SQL rather than SQL that fails when the card runs.
+#[test]
+fn a_summary_sorted_by_a_plain_column_gets_no_sql() {
+    let mut grouped = plain();
+    grouped["breakdowns"] =
+        json!([{ "column": col("orders", "at"), "bucket": "month", "as": "month" }]);
+    grouped["measures"] = json!([{ "fn": "count", "as": "n" }]);
+    grouped["sort"] = json!([{ "by": col("orders", "at"), "dir": "asc" }]);
+    assert_eq!(refused(grouped.clone()), Some(Rule::NotAllowed));
+
+    grouped["sort"] = json!([{ "by": { "result": "month" }, "dir": "asc" }]);
+    let def: BuilderDef = serde_json::from_value(grouped).unwrap();
+    let sql = generate_sql(&def).unwrap();
+    assert!(sql.ends_with("\nORDER BY `month` ASC"), "{sql}");
+}

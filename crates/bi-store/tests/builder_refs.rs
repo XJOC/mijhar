@@ -190,12 +190,51 @@ fn a_sort_names_a_result_of_the_summary_or_a_column_of_the_question() {
 }
 
 #[test]
-fn the_contract_leaves_a_plain_column_sort_open_when_there_is_a_summary() {
-    // The browser keeps it out because MySQL refuses it under GROUP BY; the
-    // contract lists no such refusal, so the server stores what it is sent.
+fn a_summary_sorts_by_its_results_and_never_by_a_plain_column() {
+    // MySQL refuses a column under GROUP BY that the GROUP BY does not hold
+    // (ERROR 1055), and a bucketed breakdown never holds the bare column, so
+    // the contract allows a column sort only without a summary.
+    let status = json!({ "column": col("orders", "status"), "bucket": null, "as": "status" });
+    let month = json!({ "column": col("orders", "at"), "bucket": "month", "as": "month" });
+    let count = json!({ "fn": "count", "as": "n" });
+    let summaries = [
+        (json!([]), json!([count])),
+        (json!([status]), json!([count])),
+        (json!([month]), json!([])),
+        (json!([status, month]), json!([count])),
+    ];
     let mut value = plain();
-    value["measures"] = json!([{ "fn": "count", "as": "n" }]);
-    value["sort"] = json!([{ "by": col("orders", "id"), "dir": "asc" }]);
+    value["computed"] = json!([{ "name": "double", "expr": "total * 2", "type": "number" }]);
+    for (breakdowns, measures) in summaries {
+        value["breakdowns"] = breakdowns;
+        value["measures"] = measures;
+        for by in [
+            col("orders", "at"),
+            col("orders", "status"),
+            json!({ "computed": "double" }),
+        ] {
+            value["sort"] = json!([{ "by": by, "dir": "asc" }]);
+            assert_eq!(
+                refused(value.clone()),
+                at("sort[0].by", Rule::NotAllowed),
+                "{value}"
+            );
+        }
+    }
+
+    // A sort by a result beside it does not let it through.
+    let mut value = plain();
+    value["breakdowns"] = json!([month]);
+    value["measures"] = json!([count]);
+    value["sort"] = json!([
+        { "by": { "result": "month" }, "dir": "asc" },
+        { "by": col("orders", "at"), "dir": "asc" }
+    ]);
+    assert_eq!(refused(value.clone()), at("sort[1].by", Rule::NotAllowed));
+    value["sort"] = json!([
+        { "by": { "result": "month" }, "dir": "asc" },
+        { "by": { "result": "n" }, "dir": "desc" }
+    ]);
     accepted(value);
 }
 

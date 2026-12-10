@@ -225,8 +225,10 @@ impl Refs<'_> {
         Ok(())
     }
 
-    /// A sort names a result of the summary, or a column of the question. The
-    /// contract does not refuse a column under a summary, so neither does this.
+    /// A sort names a result of the summary, or a column of the question when
+    /// there is no summary. Under `GROUP BY` MySQL refuses a column the group
+    /// does not hold (ERROR 1055), and a bucketed breakdown never holds the
+    /// bare column, so the generator must not write one.
     fn check_sort(&self) -> Result<(), BuilderIssue> {
         let results: HashSet<&str> = results(self.def).collect();
         for (index, sort) in self.def.sort.iter().enumerate() {
@@ -234,6 +236,9 @@ impl Refs<'_> {
             match &sort.by {
                 SortKey::Result(by) if results.contains(by.result.as_str()) => {}
                 SortKey::Result(_) => return Err(issue(at, Rule::UnknownRef)),
+                SortKey::Column(_) if !results.is_empty() => {
+                    return Err(issue(at, Rule::NotAllowed));
+                }
                 SortKey::Column(column) => self.column(column, at)?,
             }
         }
