@@ -342,7 +342,7 @@
   "errors.invalid_input": "Some fields are not valid. Check them and try again",
   "errors.role_in_use": "People still hold this role. Give them another role first",
   "errors.sql_not_allowed": "Only an admin writes SQL",
-  "errors.edit_locked": "This is locked because the admin set a public link, an alert, or a scheduled report on it. Ask the admin",
+  "errors.edit_locked": "This is locked: a public link, an alert, a scheduled report, or SQL the admin wrote depends on it. Ask the admin",
   "errors.project_inactive": "The database is disabled",
   "errors.invalid_credentials": "The email or password is not correct",
   "errors.too_many_attempts": "Too many failed attempts. Wait 15 minutes and try again",

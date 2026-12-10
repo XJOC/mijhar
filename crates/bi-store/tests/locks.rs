@@ -75,7 +75,6 @@ async fn a_dashboard_with_nothing_set_on_it_holds_nothing() {
     let (_dir, pool) = common::fresh_db().await.unwrap();
     let folder = common::folder(&pool, "Sales").await.unwrap();
     let dashboard = common::dashboard(&pool, folder.id).await.unwrap();
-    card(&pool, dashboard, None).await.unwrap();
     let found = locks::of_dashboard(&pool, dashboard).await.unwrap();
     assert_eq!(found, DashboardLocks::default());
 }
@@ -115,6 +114,7 @@ async fn links_schedules_and_alerted_cards_are_found_on_their_own_dashboard() {
         DashboardLocks {
             public_link: false,
             schedule: false,
+            admin_sql: true,
             alert_cards: vec![AlertCard {
                 widget_id: alerted,
                 tab_id: Some(tab.id),
@@ -133,6 +133,43 @@ async fn links_schedules_and_alerted_cards_are_found_on_their_own_dashboard() {
     .unwrap();
     let found = locks::of_dashboard(&pool, mine).await.unwrap();
     assert!(found.public_link && found.schedule);
+}
+
+/// A card holds the admin's SQL as its query, when it has no builder
+/// definition, or as its rows source; a question without one, a text card and
+/// a heading hold none.
+#[tokio::test]
+async fn a_card_counts_when_it_holds_sql_the_admin_wrote() {
+    let (_dir, pool) = common::fresh_db().await.unwrap();
+    let folder = common::folder(&pool, "Sales").await.unwrap();
+    let dashboard = common::dashboard(&pool, folder.id).await.unwrap();
+    sqlx::query(
+        "INSERT INTO widgets (dashboard_id, title, chart_type, sql_query, visual_config_json, \
+         width, height, builder_json, body) VALUES \
+         (?1, 'q', 'table', 'SELECT 1', '{}', 2, 2, '{}', NULL), \
+         (?1, '', 'text', '', '{}', 2, 2, NULL, 'b'), \
+         (?1, '', 'heading', '', '{}', 4, 1, NULL, 'h')",
+    )
+    .bind(dashboard)
+    .execute(&pool)
+    .await
+    .unwrap();
+    let found = locks::of_dashboard(&pool, dashboard).await.unwrap();
+    assert!(!found.admin_sql);
+    // The question with a rows source, then a card written as SQL, each alone.
+    sqlx::query("UPDATE widgets SET rows_sql = 'SELECT 2' WHERE builder_json IS NOT NULL")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let found = locks::of_dashboard(&pool, dashboard).await.unwrap();
+    assert!(found.admin_sql);
+    sqlx::query("UPDATE widgets SET rows_sql = NULL")
+        .execute(&pool)
+        .await
+        .unwrap();
+    card(&pool, dashboard, None).await.unwrap();
+    let found = locks::of_dashboard(&pool, dashboard).await.unwrap();
+    assert!(found.admin_sql);
 }
 
 #[tokio::test]
