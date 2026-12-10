@@ -1,6 +1,7 @@
-import { useEffect, useId, useRef, type KeyboardEvent } from 'react';
+import { useEffect, useId, useRef } from 'react';
 
 import { Icon } from '../../components/icons';
+import { moveMenuFocus } from '../../components/menuFocus';
 import { t } from '../../i18n';
 import type { DownloadTool, FormatChoice } from './cardTools';
 import { useMenuFollowsButton } from './menuPlacement';
@@ -8,18 +9,6 @@ import { useMenuFollowsButton } from './menuPlacement';
 // 36px rows on the raised panel; the extension sits at the end in mono (docs/design/share.md, "Card tools").
 const ROW =
   'flex h-9 w-full items-center gap-2.5 rounded-sm px-2.5 text-start text-control text-ink-2 transition-colors duration-150 ease-standard hover:bg-panel hover:text-ink focus-visible:bg-panel focus-visible:text-ink disabled:cursor-not-allowed disabled:opacity-60';
-
-/** Moves focus through the rows with the arrow keys, wrapping at both ends. */
-function moveFocus(event: KeyboardEvent<HTMLDivElement>) {
-  if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') {
-    return;
-  }
-  event.preventDefault();
-  const rows = [...event.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]:not(:disabled)')];
-  const at = rows.indexOf(document.activeElement as HTMLElement);
-  const step = event.key === 'ArrowDown' ? 1 : -1;
-  rows[(at + step + rows.length) % rows.length]?.focus();
-}
 
 /**
  * The card's download button: one 26px icon button that opens a menu of
@@ -70,7 +59,7 @@ export function DownloadMenu({ tool }: { tool: DownloadTool }) {
         popover="auto"
         role="menu"
         aria-label={t('download.menu')}
-        onKeyDown={moveFocus}
+        onKeyDown={moveMenuFocus}
         className="fixed inset-auto m-0 w-62 rounded-md border border-seam-strong bg-panel-2 p-1"
       >
         <p className="px-2.5 pt-1 pb-1.5 text-label text-muted">{t('download.menu')}</p>

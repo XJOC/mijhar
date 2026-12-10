@@ -4,6 +4,7 @@
  */
 import type { Widget } from '../../../api/types';
 import { Icon } from '../../../components/icons';
+import { APPLE } from '../../../components/platform';
 import { t } from '../../../i18n';
 import { cardGlyph, cardListTitle, cardTypeLabel } from '../../editor/cardLabels';
 import { BoardMap, type MapActions } from './BoardMap';
@@ -103,14 +104,13 @@ function PhoneList({ widgets, session, onPick, onSize }: Omit<PanelProps, 'actio
 const KEY = 'rounded-sm border border-seam-strong px-1.25 font-mono text-mono-small whitespace-nowrap text-ink-2';
 
 function Keys() {
-  const mac = /Mac|iPhone|iPad/.test(navigator.platform);
   const rows = [
     { keys: ['Tab'], label: 'arrange.key_tab' },
     { keys: ['Space'], label: 'arrange.key_space' },
     { keys: ['← → ↑ ↓'], label: 'arrange.key_arrows' },
     { keys: ['Shift', '← → ↑ ↓'], label: 'arrange.key_shift' },
     { keys: ['Esc'], label: 'arrange.key_escape' },
-    { keys: [mac ? '⌘Z' : 'Ctrl Z'], label: 'arrange.key_undo' },
+    { keys: [APPLE ? '⌘Z' : 'Ctrl Z'], label: 'arrange.key_undo' },
   ] as const;
   return (
     <section className={`${GROUP} max-phone:hidden`}>

@@ -21,7 +21,7 @@ export function folderOf(path: FolderPath): WorkspaceFolder {
 }
 
 /** "المتجر › المبيعات › الرياض": where a folder is, in words. */
-export function pathName(path: readonly WorkspaceFolder[]): string {
+export function pathName(path: readonly Pick<WorkspaceFolder, 'name'>[]): string {
   return path.map((folder) => folder.name).join(' › ');
 }
 

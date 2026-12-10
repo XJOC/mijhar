@@ -20,6 +20,8 @@ const PATHS = {
   play: 'M8 5l11 7-11 7z',
   clock: 'M12 8v4l2.5 2M20 12a8 8 0 1 1-16 0 8 8 0 0 1 16 0z',
   grid: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
+  // The grid with its last cell still to fill: a new dashboard.
+  gridPlus: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM16.5 13v7M13 16.5h7',
   table: 'M4 5h16v14H4zM4 10h16M10 10v9',
   // The build mark, the one glyph of "builds here": a pencil on a square.
   build: 'M11 5H5.5A1.5 1.5 0 0 0 4 6.5v12A1.5 1.5 0 0 0 5.5 20h12a1.5 1.5 0 0 0 1.5-1.5V13M17.5 3.5a2.1 2.1 0 0 1 3 3L12.5 14.5l-4 1 1-4z',

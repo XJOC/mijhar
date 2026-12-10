@@ -12,7 +12,7 @@ const LETTER_FORMS: Readonly<Record<string, string>> = {
 };
 // Tashkeel (U+064B to U+0670) and tatweel (U+0640): marks that change no letter.
 const DROPPED = /[ً-ٰـ]/;
-const ARTICLE = 'ال';
+export const ARTICLE = 'ال';
 
 export interface Folded {
   text: string;
@@ -38,7 +38,7 @@ export function foldText(source: string): Folded {
 }
 
 /** The words of a query; a leading "ال" goes from a word longer than 3 letters, since names are listed with or without it. */
-function queryWords(query: string): string[] {
+export function queryWords(query: string): string[] {
   return foldText(query.trim())
     .text.split(/\s+/)
     .filter((word) => word !== '')

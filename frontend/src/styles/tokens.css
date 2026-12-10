@@ -63,6 +63,16 @@
     }
   }
 
+  /* A dialog under the top bar settles into place from 6px above. */
+  --animate-rise: rise 180ms var(--ease-standard);
+
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(-6px);
+    }
+  }
+
   /*
    * DESIGN.md's two layout steps, used as `max-sheet:` (1240px and below:
    * the inspector becomes a bottom sheet) and `max-phone:` (760px and below:

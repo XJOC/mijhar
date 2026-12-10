@@ -15,6 +15,7 @@ import type { Cell } from './arrange/placement';
 import { placedProps, rowSpanClass, spanClass } from './grid';
 import { headerPeriod } from './headerPeriod';
 import { useCardExport } from './useCardExport';
+import { FOUND_RING } from './useCardFocus';
 import { useWidgetRun } from './useWidgetRun';
 import { WidgetBody } from './WidgetBody';
 import { Freshness, WidgetHeader } from './WidgetHeader';
@@ -35,7 +36,7 @@ export type CardFace = Pick<QueryWidget, 'id' | 'title' | 'chart_type' | 'visual
 
 /** Seamed cells draw their seam as an outline over the 1px gap; spaced cells carry their own frame. */
 export function cellFrame(layout: Layout): string {
-  return layout === 'spaced' ? 'rounded-md border border-seam' : 'outline-1 outline-seam';
+  return layout === 'spaced' ? 'rounded-md border border-seam data-found:outline-0' : 'outline-1 outline-seam';
 }
 
 function CardBody({ widget, run, actions }: { widget: CardFace; run: UseQueryResult<QueryResult>; actions: CardActions }) {
@@ -82,7 +83,7 @@ export function CardCell({ widget, layout, run, actions, info, header, receipt =
       aria-labelledby={headingId}
       data-card={widget.id}
       style={placed.style}
-      className={`${placed.className} group @container relative flex min-h-0 min-w-0 flex-col overflow-hidden bg-panel px-3.5 pt-3 pb-3.5 transition-colors duration-150 ease-standard hover:bg-cell-hover ${cellFrame(layout)} ${spanClass(widget.width, widget.chart_type)} ${rowSpanClass(widget.height, widget.chart_type)}`}
+      className={`${placed.className} group @container relative flex min-h-0 min-w-0 flex-col overflow-hidden bg-panel px-3.5 pt-3 pb-3.5 transition-colors duration-150 ease-standard hover:bg-cell-hover ${FOUND_RING} ${cellFrame(layout)} ${spanClass(widget.width, widget.chart_type)} ${rowSpanClass(widget.height, widget.chart_type)}`}
     >
       {header(headingId, compact)}
       {receipt}

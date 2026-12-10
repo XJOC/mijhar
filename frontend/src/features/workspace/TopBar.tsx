@@ -3,6 +3,8 @@ import type { Ref } from 'react';
 import type { Me } from '../../api/types';
 import { Icon } from '../../components/icons';
 import { t } from '../../i18n';
+import { NewButton } from '../create/NewButton';
+import { Search } from '../find/Search';
 import { AccountMenu } from './AccountMenu';
 import { BrandMark } from './BrandMark';
 
@@ -15,8 +17,8 @@ interface TopBarProps {
 }
 
 /**
- * The brand and the account menu. The place between them is kept for search
- * and "جديد", which come later. At 760px and below it also opens the drawer.
+ * The brand, the search in the middle, then "جديد" and the account menu. At
+ * 760px and below it also opens the drawer, and the search is an icon.
  */
 export function TopBar({ user, menuId, menuOpen, onMenu, menuButtonRef }: TopBarProps) {
   return (
@@ -33,7 +35,9 @@ export function TopBar({ user, menuId, menuOpen, onMenu, menuButtonRef }: TopBar
         <Icon name="menu" />
       </button>
       <BrandMark />
-      <div className="ms-auto flex items-center gap-1.5">
+      <Search />
+      <div className="flex items-center gap-1.5">
+        <NewButton />
         <AccountMenu user={user} />
       </div>
     </header>
