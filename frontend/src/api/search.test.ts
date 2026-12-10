@@ -1,6 +1,7 @@
+import { QueryClient } from '@tanstack/react-query';
 import { expect, test } from 'vitest';
 
-import type { SearchIndex } from './search';
+import { markSearchStale, SEARCH_INDEX_KEY, type SearchIndex } from './search';
 
 // The type check is the test here: it holds the shape the server's own tests expect.
 test('a database is read with its tables, or is left without them and says so', () => {
@@ -23,4 +24,21 @@ test('a database is read with its tables, or is left without them and says so', 
     truncated: false,
   } satisfies SearchIndex;
   expect(index.databases.map((database) => database.tables === null)).toEqual([false, true]);
+});
+
+test('a change marks a kept index old, and drops a request still out', async () => {
+  const client = new QueryClient();
+  client.setQueryData(SEARCH_INDEX_KEY, 'before');
+  await markSearchStale(client);
+  expect(client.getQueryState(SEARCH_INDEX_KEY)?.isInvalidated).toBe(true);
+
+  // Asked before the change and answered after it: the answer must not pass for a fresh one.
+  let answer: (value: string) => void = () => undefined;
+  client.removeQueries({ queryKey: SEARCH_INDEX_KEY });
+  const asked = client.fetchQuery({ queryKey: SEARCH_INDEX_KEY, queryFn: () => new Promise<string>((resolve) => (answer = resolve)) });
+  const dropped = expect(asked).rejects.toThrow();
+  await markSearchStale(client);
+  answer('late');
+  await dropped;
+  expect(client.getQueryData(SEARCH_INDEX_KEY)).toBeUndefined();
 });
