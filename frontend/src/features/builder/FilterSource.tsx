@@ -1,6 +1,7 @@
 import type { BuilderCondition, FilterRangeCondition } from '../../api/builder';
 import type { DashboardFilter } from '../../api/types';
 import { t } from '../../i18n';
+import { useSubjectText } from '../questions/words';
 import type { ColumnKind } from './columnKind';
 import { Field, FullSegmented, RadioRow, SELECT_CLASS } from './Options';
 import { Id } from './ui';
@@ -21,6 +22,7 @@ interface Props {
 }
 
 function FilterChoice({ filter, checked, onPick }: { filter: DashboardFilter; checked: boolean; onPick: () => void }) {
+  const words = useSubjectText();
   return (
     <RadioRow
       name="dashboard-filter"
@@ -29,7 +31,7 @@ function FilterChoice({ filter, checked, onPick }: { filter: DashboardFilter; ch
       title={filter.label}
       note={
         <>
-          {t('builder.filter_of_dashboard')} <Id>{filter.name}</Id>
+          {words('builder.filter_of_dashboard')} <Id>{filter.name}</Id>
         </>
       }
     />

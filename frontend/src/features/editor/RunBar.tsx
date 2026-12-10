@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
 
 import { errorMessage } from '../../api/errors';
-import { t } from '../../i18n';
 import { LockLine } from '../dashboards/Lock';
+import { useSubjectText } from '../questions/words';
 import { RunMeta } from './QueryPanel';
 import { RunButton } from './RunButton';
 import type { Preview } from './usePreview';
@@ -29,6 +29,7 @@ function Bar({ meta, onRun, primary, preview }: BarProps & { meta: ReactNode }) 
 
 /** A card whose looks alone are this person's: why, then the saved card's own run. */
 export function LooksRunBar({ reason, preview, onRun, primary }: BarProps & { reason: string }) {
+  const words = useSubjectText();
   return (
     // First on phones: it says what the settings under the preview can and cannot change.
     <section className={`${SECTION} max-phone:order-first max-phone:py-3`}>
@@ -36,7 +37,7 @@ export function LooksRunBar({ reason, preview, onRun, primary }: BarProps & { re
       <Bar meta={<RunMeta preview={preview} stale={false} />} onRun={onRun} primary={primary} preview={preview} />
       {preview.error !== null && (
         <p role="alert" className="text-label text-down text-pretty">
-          {t('build.card_failed')} {errorMessage(preview.error)}
+          {words('build.card_failed')} {errorMessage(preview.error)}
         </p>
       )}
     </section>

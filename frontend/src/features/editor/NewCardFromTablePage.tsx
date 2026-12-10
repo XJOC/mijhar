@@ -12,8 +12,8 @@ import { useDashboard } from '../dashboards/useDashboard';
 import { parseProjectId, tablesPath } from '../explorer/schema';
 import { useWorkspaceTree } from '../workspace/useWorkspaceTree';
 import { cardAccess, useCardDatabases } from './cardAccess';
+import { CardEditor } from './CardEditor';
 import { DashboardPick } from './DashboardPick';
-import { WidgetEditor } from './WidgetEditor';
 
 /** What the editor shows before a dashboard is picked: no cards and no filters. */
 const NO_DASHBOARD: DashboardView = { id: 0, folder_id: 0, title: '', description: '', filters: [], tabs: [], widgets: [], can_build: false, lock: null, delete_lock: null, filters_locked: false };
@@ -52,7 +52,7 @@ export function NewCardFromTablePage() {
   const base = tablesPath(projectId);
   const crumbs = [{ label: t('workspace.tables'), to: base }, ...(table === null ? [] : [{ label: table, to: `${base}/${encodeURIComponent(table)}` }])];
   return (
-    <WidgetEditor
+    <CardEditor
       key="new"
       dashboard={dashboardId === null ? NO_DASHBOARD : (chosen.data ?? NO_DASHBOARD)}
       widget={null}

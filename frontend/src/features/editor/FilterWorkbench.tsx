@@ -1,5 +1,5 @@
 import type { MessageKey } from '../../i18n';
-import { t } from '../../i18n';
+import { useSubjectText } from '../questions/words';
 import { ValuesPreview } from './ValuesPreview';
 import { FilterList } from './FilterList';
 import { FilterRow } from './FilterRow';
@@ -34,6 +34,7 @@ interface FilterWorkbenchProps {
 export function FilterWorkbench({ drafts, selected, current, errors, defaultProjectId, preview, previewPrimary, queryLocked, onSelect, onAdd, onChange, onRemove }: FilterWorkbenchProps) {
   // A held query filter shows no SQL, so it has nothing to preview.
   const queried = current?.source === 'query' && current.kept === undefined;
+  const words = useSubjectText();
   return (
     <div className="@container">
       <div className={GRID}>
@@ -41,7 +42,7 @@ export function FilterWorkbench({ drafts, selected, current, errors, defaultProj
         <FilterList drafts={drafts} selected={selected} onSelect={onSelect} onAdd={onAdd} />
       </div>
       {current === undefined ? (
-        <p className="text-control text-muted @min-[700px]:col-start-2">{t('filters.empty')}</p>
+        <p className="text-control text-muted @min-[700px]:col-start-2">{words('filters.empty')}</p>
       ) : (
         <>
           <div className={`${FORM} ${queried ? '' : '@min-[1100px]:col-span-2'}`}>

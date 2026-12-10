@@ -26,6 +26,9 @@ export interface WidgetForm {
   builder: BuilderDef | null;
 }
 
+/** The saved content of a card or of a question, as the editor opens it. */
+export type SavedContent = Pick<QueryWidget, 'title' | 'chart_type' | 'sql_query' | 'visual_config' | 'rows_sql' | 'width' | 'height' | 'project_id' | 'builder' | 'rows'>;
+
 /** The default width of `widgets.width` in the schema. */
 const NEW_WIDGET_WIDTH = 2;
 
@@ -68,7 +71,7 @@ export function withType(form: WidgetForm, chartType: ChartType, isNew: boolean)
   };
 }
 
-export function widgetToForm(widget: QueryWidget): WidgetForm {
+export function widgetToForm(widget: SavedContent): WidgetForm {
   return {
     title: widget.title,
     chart_type: widget.chart_type,
@@ -121,11 +124,11 @@ function fields(form: WidgetForm, tabId: number | null): Omit<WidgetUpdate, 'pos
 }
 
 /**
- * The body as the person may send it. The server writes a question's SQL for everyone but the admin and takes none
+ * The body as the person may send it, of a card or of a question. The server writes a question's SQL for everyone but the admin and takes none
  * from them; their rows source and SQL cards go back as they are, since a missing rows source deletes it. Of a card
  * on a database they do not use nothing a database would run is sent, which the server reads as "as saved".
  */
-export function sentCard<T extends WidgetUpdate>(body: T, access: CardAccess): T {
+export function sentCard<T extends Pick<WidgetUpdate, 'sql_query' | 'rows_sql' | 'builder'>>(body: T, access: CardAccess): T {
   if (access === 'looks') {
     return { ...body, sql_query: '', rows_sql: null };
   }

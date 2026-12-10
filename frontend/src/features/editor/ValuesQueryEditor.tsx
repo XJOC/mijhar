@@ -8,6 +8,7 @@ import { plural, t, type MessageKey } from '../../i18n';
 import { useMe } from '../auth/useMe';
 import { formatNumber } from '../dashboards/charts/format';
 import { formatRunTime } from '../dashboards/runTime';
+import { useSubjectText } from '../questions/words';
 import { readValueList } from '../dashboards/valueList';
 import { useSchema } from '../explorer/schema';
 import { useCardDatabases } from './cardAccess';
@@ -50,6 +51,7 @@ function RunMeta({ preview, stale }: { preview: Preview; stale: boolean }) {
 
 /** Under the SQL: the column rule and what a values query cannot use, or the failed check before saving. */
 function SqlFoot({ error }: { error: MessageKey | undefined }) {
+  const words = useSubjectText();
   if (error !== undefined) {
     return (
       <p role="alert" className="text-label-small text-down">
@@ -59,7 +61,7 @@ function SqlFoot({ error }: { error: MessageKey | undefined }) {
   }
   return (
     <p className="text-label-small text-muted">
-      {t('filters.values_sql_hint')}{' '}
+      {words('filters.values_sql_hint')}{' '}
       <code dir="ltr" className="font-mono text-mono-small">
         {'{{region}}'}
       </code>
