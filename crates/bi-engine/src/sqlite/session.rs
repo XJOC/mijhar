@@ -16,8 +16,10 @@ use crate::EngineError;
 const STATEMENT_CACHE: usize = 16;
 
 /// Rows `sqlx` may hold between the thread that reads the file and the one
-/// that writes the output, each a copy in SQLite's memory. 50 by default.
-const ROW_BUFFER: usize = 2;
+/// that writes the output, each a copy in SQLite's memory. 50 by default. A
+/// row at a time reads 100,000 small rows three times slower than 16 do (a
+/// thread switch for each), and 16 is as fast as 50 with a third of the room.
+const ROW_BUFFER: usize = 16;
 
 /// The page cache of one connection, in KiB (a negative `cache_size` counts
 /// KiB, a positive one pages), as the application's own database is set.

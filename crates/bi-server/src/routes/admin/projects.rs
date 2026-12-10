@@ -395,12 +395,12 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn kind_other_than_mysql_and_postgres_is_unsupported() {
+    async fn kind_other_than_mysql_postgres_and_sqlite_is_unsupported() {
         let (_dir, state) = test_support::state().await.unwrap();
         let (_me, cookie) = signed_in(&state.pool, "a@x.com", Role::Admin, 3600)
             .await
             .unwrap();
-        for kind in ["sqlite", "oracle", "Postgres", ""] {
+        for kind in ["oracle", "Postgres", "SQLite", "sqlite3", ""] {
             let mut body = fields("sales", "SALES_URL");
             body["kind"] = json!(kind);
             let sent = call(&state, Method::POST, URI, &cookie, Some(body))

@@ -98,7 +98,7 @@ async fn a_database_that_cannot_be_read_costs_its_tables_and_nothing_else() {
         .await
         .unwrap();
     let d = seed(&state.pool).await;
-    // A kind no engine reads, beside the two whose variable is not set.
+    // A SQLite file whose variable is not set, beside the other two.
     sqlx::query("UPDATE projects SET kind = 'sqlite' WHERE id = ?")
         .bind(d.people)
         .execute(&state.pool)
@@ -117,7 +117,7 @@ async fn a_database_that_cannot_be_read_costs_its_tables_and_nothing_else() {
     assert_eq!(sent.body["dashboards"][0]["title"], json!("Revenue"));
     // The log says which database and why, never how it is reached.
     let log = log.text();
-    assert!(log.contains("source_not_configured") && log.contains("source_kind_unsupported"));
+    assert!(log.contains("source_not_configured"), "{log}");
     assert!(!log.contains("SALES_URL"), "{log}");
 }
 
