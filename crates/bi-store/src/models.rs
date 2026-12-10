@@ -162,6 +162,17 @@ pub enum Layout {
     Spaced,
 }
 
+/// Whether charts take their first colours from the brand or from the fixed
+/// palette. Serde names match the API.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, sqlx::Type, Serialize, Deserialize)]
+#[sqlx(rename_all = "lowercase")]
+#[serde(rename_all = "lowercase")]
+pub enum ChartMode {
+    #[default]
+    Follow,
+    Fixed,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Dashboard {
     pub id: i64,
