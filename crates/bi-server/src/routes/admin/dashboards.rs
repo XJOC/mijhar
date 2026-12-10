@@ -10,7 +10,7 @@ use bi_store::StoreError;
 use bi_store::json_fields::{DashboardFilter, FilterKind, pairing_is_valid};
 use bi_store::models::Dashboard;
 use bi_store::repos::dashboards::{self, DashboardInput};
-use bi_store::repos::folders;
+use bi_store::repos::{folders, trash};
 use serde::{Deserialize, Serialize};
 
 use crate::error::AppError;
@@ -153,7 +153,7 @@ pub async fn update(
     })))
 }
 
-/// Its widgets go with it.
+/// Moves it to the trash (`routes::admin::trash`), with all that is on it.
 pub async fn delete(
     builder: BuildUser,
     State(state): State<AppState>,
@@ -162,7 +162,7 @@ pub async fn delete(
     builder.dashboard(&state.pool, id).await?;
     let set = builder.locks(&state.pool, id).await?;
     require_unlocked(delete_lock(builder.user.role, &set).is_some())?;
-    dashboards::delete(&state.pool, id).await?;
+    trash::trash_dashboard(&state.pool, id).await?;
     state.cache.forget_dashboard(id);
     Ok(StatusCode::NO_CONTENT)
 }

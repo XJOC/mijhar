@@ -18,7 +18,7 @@ async fn many_cards(pool: &SqlitePool, dashboard_id: i64, database: i64, count: 
     // Question x and the card x that shows it, on a database with neither.
     sqlx::query(
         "WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM n WHERE x < ?2) \
-         INSERT INTO questions (id, project_id, title, chart_type, sql_query) \
+         INSERT INTO questions_all (id, project_id, title, chart_type, sql_query) \
          SELECT x, ?1, 'card ' || x, 'table', 'SELECT 1' FROM n",
     )
     .bind(database)

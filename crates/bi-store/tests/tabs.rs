@@ -454,7 +454,7 @@ async fn deleting_a_dashboard_deletes_its_tabs_and_their_cards() {
     let (_dir, pool) = common::fresh_db().await.unwrap();
     let (place, _listed) = three_tabs(&pool).await.unwrap();
 
-    bi_store::repos::dashboards::delete(&pool, place.dashboard_id)
+    common::delete_dashboard(&pool, place.dashboard_id)
         .await
         .unwrap();
     let tabs_left: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM dashboard_tabs")

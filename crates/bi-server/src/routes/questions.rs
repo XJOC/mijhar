@@ -76,6 +76,9 @@ pub struct QuestionView {
     /// The dashboards showing it that the user sees, and how many others do.
     dashboards: Vec<DashboardRef>,
     hidden_dashboards: usize,
+    /// Dashboards in the trash that show it, which keeps it from being
+    /// deleted. They are neither named nor counted as hidden.
+    trashed_dashboards: usize,
 }
 
 #[derive(Debug, Serialize)]
@@ -166,8 +169,9 @@ pub(crate) async fn view(
         }
         Reader::Admin | Reader::Viewer => None,
     };
-    let (shown, hidden): (Vec<_>, Vec<_>) = questions::dashboards_of(&state.pool, question.id)
-        .await?
+    let on = questions::dashboards_of(&state.pool, question.id).await?;
+    let (shown, hidden): (Vec<_>, Vec<_>) = on
+        .dashboards
         .into_iter()
         .partition(|dashboard| access.sees(dashboard.folder_id));
     let sql = reads_sql(Some(question.project_id));
@@ -190,5 +194,6 @@ pub(crate) async fn view(
         lock,
         dashboards: shown.into_iter().map(DashboardRef::from).collect(),
         hidden_dashboards: hidden.len(),
+        trashed_dashboards: on.trashed,
     })
 }

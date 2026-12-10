@@ -204,16 +204,19 @@ pub async fn delete(pool: &SqlitePool, id: i64) -> Result<(), StoreError> {
 }
 
 /// The link a token opens, by the unique index on its hash. Every public
-/// request reads here, so a revoked link stops working at once.
+/// request reads here, so a revoked link stops working at once, and so does
+/// one whose dashboard is in the trash.
 pub async fn find_by_hash(
     pool: &SqlitePool,
     token_hash: &str,
 ) -> Result<Option<PublicLink>, StoreError> {
-    let row: Option<PublicLinkRow> =
-        sqlx::query_as("SELECT * FROM public_links WHERE token_hash = ?")
-            .bind(token_hash)
-            .fetch_optional(pool)
-            .await?;
+    let row: Option<PublicLinkRow> = sqlx::query_as(
+        "SELECT l.* FROM public_links l JOIN dashboards d ON d.id = l.dashboard_id \
+             WHERE l.token_hash = ?",
+    )
+    .bind(token_hash)
+    .fetch_optional(pool)
+    .await?;
     row.map(TryInto::try_into).transpose()
 }
 

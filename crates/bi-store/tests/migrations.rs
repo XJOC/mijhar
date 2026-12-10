@@ -94,7 +94,7 @@ async fn the_checks_reject_values_outside_their_range() {
             .await;
         assert!(check_failed(result), "height {height}");
     }
-    let result = sqlx::query("UPDATE dashboards SET layout = 'grid' WHERE id = 1")
+    let result = sqlx::query("UPDATE dashboards_all SET layout = 'grid' WHERE id = 1")
         .execute(&pool)
         .await;
     assert!(check_failed(result));
@@ -108,7 +108,7 @@ async fn the_checks_reject_values_outside_their_range() {
             .await
             .unwrap();
     }
-    sqlx::query("UPDATE dashboards SET layout = 'spaced' WHERE id = 1")
+    sqlx::query("UPDATE dashboards_all SET layout = 'spaced' WHERE id = 1")
         .execute(&pool)
         .await
         .unwrap();
@@ -223,7 +223,7 @@ async fn a_chart_type_the_enum_does_not_know_is_read_as_an_error() {
     let (_dir, pool) = upgraded_from(3).await.unwrap();
 
     sqlx::query(
-        "UPDATE questions SET chart_type = 'donut' \
+        "UPDATE questions_all SET chart_type = 'donut' \
          WHERE id = (SELECT question_id FROM widgets WHERE id = 2)",
     )
     .execute(&pool)
@@ -259,7 +259,7 @@ async fn the_checks_hold_text_and_heading_cards_to_their_shape() {
     let (_dir, pool) = upgraded_from(3).await.unwrap();
     let some = |text: &str| Some(text.to_owned());
     let question: i64 = sqlx::query_scalar(
-        "INSERT INTO questions (project_id, title, chart_type, sql_query, visual_config_json) \
+        "INSERT INTO questions_all (project_id, title, chart_type, sql_query, visual_config_json) \
          VALUES (1, 'q', 'combo', 'SELECT 1', '{\"x\":null,\"y\":[]}') RETURNING id",
     )
     .fetch_one(&pool)
@@ -290,7 +290,7 @@ async fn the_checks_hold_text_and_heading_cards_to_their_shape() {
     }
     // A text card holds no content of a question.
     let as_question = sqlx::query(
-        "INSERT INTO questions (project_id, title, chart_type, sql_query) \
+        "INSERT INTO questions_all (project_id, title, chart_type, sql_query) \
          VALUES (1, '', 'text', '')",
     )
     .execute(&pool)
@@ -590,13 +590,13 @@ async fn a_card_gets_a_rows_source_that_is_null_or_not_blank() {
     assert_eq!(stored, [None, None]);
     // SQLite's `trim` strips spaces only; the repository's `not_blank` covers the rest.
     for blank in ["", "   "] {
-        let result = sqlx::query("UPDATE questions SET rows_sql = ?")
+        let result = sqlx::query("UPDATE questions_all SET rows_sql = ?")
             .bind(blank)
             .execute(&pool)
             .await;
         assert!(check_failed(result), "{blank:?}");
     }
-    sqlx::query("UPDATE questions SET rows_sql = 'SELECT 1'")
+    sqlx::query("UPDATE questions_all SET rows_sql = 'SELECT 1'")
         .execute(&pool)
         .await
         .unwrap();
@@ -629,7 +629,7 @@ async fn public_links_hold_a_hash_and_follow_their_dashboard() {
             .unwrap();
     assert_eq!(defaults, ("{}".to_owned(), None));
 
-    sqlx::query("DELETE FROM dashboards WHERE id = 1")
+    sqlx::query("DELETE FROM dashboards_all WHERE id = 1")
         .execute(&pool)
         .await
         .unwrap();
@@ -674,7 +674,7 @@ async fn the_alerts_migration_leaves_every_earlier_row_and_key_intact() {
 
     // Deleting the dashboard takes its reports and, through its cards, the
     // alerts, with everything that hangs from them.
-    sqlx::query("DELETE FROM dashboards WHERE id = 1")
+    sqlx::query("DELETE FROM dashboards_all WHERE id = 1")
         .execute(&pool)
         .await
         .unwrap();

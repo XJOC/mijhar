@@ -140,7 +140,7 @@ async fn the_plain_reads_do_not_touch_the_column() {
         .await
         .unwrap();
     sqlx::query(
-        "UPDATE questions SET builder_json = 'not json' \
+        "UPDATE questions_all SET builder_json = 'not json' \
          WHERE id = (SELECT question_id FROM widgets WHERE id = ?)",
     )
     .bind(made.id)
@@ -174,7 +174,7 @@ async fn a_stored_definition_that_drifted_from_its_struct_is_an_error_not_a_defa
     let mut value = serde_json::to_value(definition()).unwrap();
     value["extra"] = json!(true);
     sqlx::query(
-        "UPDATE questions SET builder_json = ? \
+        "UPDATE questions_all SET builder_json = ? \
          WHERE id = (SELECT question_id FROM widgets WHERE id = ?)",
     )
     .bind(value.to_string())

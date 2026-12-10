@@ -1,5 +1,5 @@
-//! Making, changing and deleting saved questions, and saving a card's own
-//! question as one.
+//! Making and changing saved questions, and saving a card's own question as
+//! one. Deleting one is `repos::trash`'s.
 
 use sqlx::{SqliteConnection, SqlitePool};
 
@@ -73,22 +73,6 @@ pub async fn update(
     Ok((question, cards))
 }
 
-/// A question a dashboard shows is `QuestionInUse`, and nothing changes.
-pub async fn delete(pool: &SqlitePool, id: i64) -> Result<(), StoreError> {
-    let done = sqlx::query("DELETE FROM questions WHERE id = ? AND folder_id IS NOT NULL")
-        .bind(id)
-        .execute(pool)
-        .await
-        .map_err(|err| match error::restricted(err) {
-            StoreError::NotEmpty => StoreError::QuestionInUse,
-            other => other,
-        })?;
-    if done.rows_affected() == 0 {
-        return Err(StoreError::NotFound);
-    }
-    Ok(())
-}
-
 /// Saves the card's own question in `folder_id` with `filters`. The card keeps
 /// its id, and so its alerts. A card that shows a saved question already is
 /// `Conflict`, a text or heading card `InvalidInput`.
@@ -113,7 +97,7 @@ pub async fn save_card(
     };
     room_for_one(&mut tx).await?;
     sqlx::query(
-        "UPDATE questions SET folder_id = ?, filters_json = ?, updated_at = datetime('now') \
+        "UPDATE questions_all SET folder_id = ?, filters_json = ?, updated_at = datetime('now') \
          WHERE id = ?",
     )
     .bind(folder_id)
@@ -126,9 +110,10 @@ pub async fn save_card(
     Ok(())
 }
 
+/// Those in the trash count too, so a restore is never refused.
 async fn room_for_one(conn: &mut SqliteConnection) -> Result<(), StoreError> {
     let saved: i64 =
-        sqlx::query_scalar("SELECT COUNT(*) FROM questions WHERE folder_id IS NOT NULL")
+        sqlx::query_scalar("SELECT COUNT(*) FROM questions_all WHERE folder_id IS NOT NULL")
             .fetch_one(conn)
             .await?;
     if saved < MAX_SAVED {

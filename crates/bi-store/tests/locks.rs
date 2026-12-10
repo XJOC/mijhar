@@ -133,7 +133,7 @@ async fn the_databases_of_the_sql_on_the_cards_are_listed_once() {
     let folder = common::folder(&pool, "Sales").await.unwrap();
     let dashboard = common::dashboard(&pool, folder.id).await.unwrap();
     let question: i64 = sqlx::query_scalar(
-        "INSERT INTO questions (project_id, title, chart_type, sql_query, builder_json) \
+        "INSERT INTO questions_all (project_id, title, chart_type, sql_query, builder_json) \
          VALUES (?, 'q', 'table', 'SELECT 1', '{}') RETURNING id",
     )
     .bind(alpha)
@@ -158,7 +158,7 @@ async fn the_databases_of_the_sql_on_the_cards_are_listed_once() {
     };
     assert_eq!(databases().await, Vec::<i64>::new());
     // The question gets a rows source, then two cards written as SQL.
-    sqlx::query("UPDATE questions SET rows_sql = 'SELECT 2' WHERE builder_json IS NOT NULL")
+    sqlx::query("UPDATE questions_all SET rows_sql = 'SELECT 2' WHERE builder_json IS NOT NULL")
         .execute(&pool)
         .await
         .unwrap();

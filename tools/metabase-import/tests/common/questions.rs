@@ -94,7 +94,7 @@ impl Mijhar {
     }
 
     pub async fn rename(&self, from: &str, to: &str) -> TestResult<()> {
-        sqlx::query("UPDATE dashboards SET title = ? WHERE title = ?")
+        sqlx::query("UPDATE dashboards_all SET title = ? WHERE title = ?")
             .bind(to)
             .bind(from)
             .execute(&self.pool)
@@ -103,11 +103,13 @@ impl Mijhar {
     }
 
     pub async fn set_sql(&self, title: &str, sql: &str) -> TestResult<()> {
-        sqlx::query("UPDATE questions SET sql_query = ? WHERE title = ? AND folder_id IS NOT NULL")
-            .bind(sql)
-            .bind(title)
-            .execute(&self.pool)
-            .await?;
+        sqlx::query(
+            "UPDATE questions_all SET sql_query = ? WHERE title = ? AND folder_id IS NOT NULL",
+        )
+        .bind(sql)
+        .bind(title)
+        .execute(&self.pool)
+        .await?;
         Ok(())
     }
 }

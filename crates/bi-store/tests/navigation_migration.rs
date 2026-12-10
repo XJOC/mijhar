@@ -82,7 +82,7 @@ async fn deleting_a_user_or_a_dashboard_deletes_what_points_at_it() {
     .await
     .unwrap();
 
-    sqlx::query("DELETE FROM dashboards WHERE id = 2")
+    sqlx::query("DELETE FROM dashboards_all WHERE id = 2")
         .execute(&pool)
         .await
         .unwrap();

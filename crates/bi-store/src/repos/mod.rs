@@ -22,6 +22,7 @@ pub mod search;
 pub mod sessions;
 pub mod settings;
 pub mod tabs;
+pub mod trash;
 pub mod tree;
 pub mod users;
 pub mod widgets;

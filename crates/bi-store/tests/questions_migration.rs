@@ -8,7 +8,7 @@ use std::path::Path;
 
 use bi_store::StoreError;
 use bi_store::repos::widgets::{self, WidgetInput};
-use bi_store::repos::{dashboards, folders, projects};
+use bi_store::repos::{folders, projects};
 use sqlx::migrate::Migrator;
 use sqlx::sqlite::SqliteConnectOptions;
 use sqlx::{AssertSqlSafe, ConnectOptions, Connection, SqlitePool};
@@ -217,13 +217,13 @@ async fn card_ids_go_on_and_the_new_keys_hold() {
     widgets::delete(pool, card.id).await.unwrap();
     assert_eq!(question_ids(pool).await.unwrap(), [1, 2, 5]);
 
-    sqlx::query("UPDATE questions SET folder_id = 3 WHERE id = 2")
+    sqlx::query("UPDATE questions_all SET folder_id = 3 WHERE id = 2")
         .execute(pool)
         .await
         .unwrap();
     // A question a card shows, and a folder or database holding a question,
     // are not deleted.
-    let refused = sqlx::query("DELETE FROM questions WHERE id = 2")
+    let refused = sqlx::query("DELETE FROM questions_all WHERE id = 2")
         .execute(pool)
         .await;
     assert!(refused.is_err());
@@ -237,14 +237,14 @@ async fn card_ids_go_on_and_the_new_keys_hold() {
     ));
 
     // Deleting a dashboard takes its private questions and keeps the saved one.
-    dashboards::delete(pool, 1).await.unwrap();
+    common::delete_dashboard(pool, 1).await.unwrap();
     assert_eq!(question_ids(pool).await.unwrap(), [2, 5]);
     // The saved question still holds its folder with no card left.
     assert!(matches!(
         folders::delete(pool, 3).await,
         Err(StoreError::NotEmpty)
     ));
-    sqlx::query("DELETE FROM questions WHERE id = 2")
+    sqlx::query("DELETE FROM questions_all WHERE id = 2")
         .execute(pool)
         .await
         .unwrap();

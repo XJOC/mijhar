@@ -540,7 +540,7 @@ async fn card_on_a_new_dashboard(pool: &SqlitePool, beside: i64) -> common::Test
         .await?;
     let widget = common::card(pool, dashboard, None, project).await?;
     sqlx::query(
-        "UPDATE questions SET title = 'other' \
+        "UPDATE questions_all SET title = 'other' \
          WHERE id = (SELECT question_id FROM widgets WHERE id = ?)",
     )
     .bind(widget)
@@ -559,7 +559,7 @@ async fn an_alert_reads_with_its_cards_title_dashboard_and_filters() {
         .await
         .unwrap();
     sqlx::query(
-        "UPDATE dashboards SET filters_json = '[{\"name\":\"day\",\"label\":\"اليوم\",\
+        "UPDATE dashboards_all SET filters_json = '[{\"name\":\"day\",\"label\":\"اليوم\",\
          \"kind\":\"date\",\"multiple\":false,\"allowed_values\":[]}]' WHERE id = ?",
     )
     .bind(dashboard)
@@ -577,7 +577,7 @@ async fn an_alert_reads_with_its_cards_title_dashboard_and_filters() {
 
     // The title is read from the card each time, not copied onto the alert.
     sqlx::query(
-        "UPDATE questions SET title = 'Orders' \
+        "UPDATE questions_all SET title = 'Orders' \
          WHERE id = (SELECT question_id FROM widgets WHERE id = ?)",
     )
     .bind(widget)

@@ -133,7 +133,7 @@ async fn a_card_stored_before_the_settings_is_read_as_it_was_and_the_settings_su
     );
 
     sqlx::query(
-        "UPDATE questions SET visual_config_json = ? \
+        "UPDATE questions_all SET visual_config_json = ? \
          WHERE id = (SELECT question_id FROM widgets WHERE id = ?)",
     )
     .bind(r#"{"x":"city","y":["total"],"money":["total"]}"#)

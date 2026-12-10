@@ -26,7 +26,7 @@ pub(crate) async fn insert(
     content: &Content<'_>,
 ) -> Result<i64, StoreError> {
     let id = sqlx::query_scalar(
-        "INSERT INTO questions (folder_id, filters_json, project_id, title, chart_type, \
+        "INSERT INTO questions_all (folder_id, filters_json, project_id, title, chart_type, \
          sql_query, builder_json, rows_sql, visual_config_json) \
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id",
     )
@@ -53,7 +53,7 @@ pub(crate) async fn update(
     content: &Content<'_>,
 ) -> Result<(), StoreError> {
     let done = sqlx::query(
-        "UPDATE questions SET folder_id = ?, filters_json = ?, project_id = ?, title = ?, \
+        "UPDATE questions_all SET folder_id = ?, filters_json = ?, project_id = ?, title = ?, \
          chart_type = ?, sql_query = ?, builder_json = ?, rows_sql = ?, visual_config_json = ?, \
          updated_at = datetime('now') WHERE id = ?",
     )

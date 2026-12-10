@@ -1,6 +1,6 @@
 use axum::http::{Method, StatusCode};
 use bi_store::models::Role;
-use bi_store::repos::{dashboards, favorites, recent_views};
+use bi_store::repos::{favorites, recent_views, trash};
 use serde_json::{Value, json};
 
 use crate::state::AppState;
@@ -234,7 +234,10 @@ async fn a_dashboard_the_user_cannot_open_is_not_recorded_and_one_lost_later_dro
         .await
         .unwrap();
     }
-    dashboards::delete(&state.pool, ids[0]).await.unwrap();
+    trash::trash_dashboard(&state.pool, ids[0]).await.unwrap();
+    trash::purge(&state.pool, trash::Kind::Dashboard, ids[0])
+        .await
+        .unwrap();
     assert_eq!(recent(&state, &limited_cookie).await, json!([]));
 }
 

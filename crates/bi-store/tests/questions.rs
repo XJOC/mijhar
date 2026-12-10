@@ -9,6 +9,7 @@ use bi_store::models::{ChartType, Question, SavedQuestion};
 use bi_store::repos::dashboards::{self, DashboardInput, TabInput};
 use bi_store::repos::questions::{self, QuestionInput};
 use bi_store::repos::tabs::TabError;
+use bi_store::repos::trash;
 use bi_store::repos::widgets::{self, WidgetInput};
 use sqlx::SqlitePool;
 
@@ -99,7 +100,7 @@ async fn a_dashboard_is_written_with_cards_that_place_a_question() {
         assert_eq!(shown.title, "All");
     }
     assert!(matches!(
-        questions::delete(&pool, question.id).await,
+        trash::trash_question(&pool, question.id).await,
         Err(StoreError::QuestionInUse)
     ));
 }

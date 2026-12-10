@@ -75,7 +75,7 @@ async fn a_dashboard_carries_its_count_time_favorite_and_outline() {
         card(ChartType::Text, 3, 2, 2),
     ];
     let id = board(&state.pool, folder.id, "Revenue", &cards).await;
-    sqlx::query("UPDATE dashboards SET updated_at = '2026-12-09 10:00:00' WHERE id = ?")
+    sqlx::query("UPDATE dashboards_all SET updated_at = '2026-12-09 10:00:00' WHERE id = ?")
         .bind(id)
         .execute(&state.pool)
         .await

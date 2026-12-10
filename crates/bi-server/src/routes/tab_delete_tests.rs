@@ -95,9 +95,12 @@ async fn deleting_a_dashboard_deletes_its_tabs() {
     let (cookie, _folder, dashboard_id) = seed(&state).await;
     two_tabs(&state, &cookie, dashboard_id).await;
 
-    let uri = format!("/api/v1/admin/dashboards/{dashboard_id}");
-    let sent = send(&state, Method::DELETE, &uri, &cookie, Value::Null).await;
-    assert_eq!(sent.status, StatusCode::NO_CONTENT);
+    // To the trash, then out of it for good.
+    for root in ["admin/dashboards", "admin/trash/dashboard"] {
+        let uri = format!("/api/v1/{root}/{dashboard_id}");
+        let sent = send(&state, Method::DELETE, &uri, &cookie, Value::Null).await;
+        assert_eq!(sent.status, StatusCode::NO_CONTENT);
+    }
     assert!(
         tabs::list(&state.pool, dashboard_id)
             .await

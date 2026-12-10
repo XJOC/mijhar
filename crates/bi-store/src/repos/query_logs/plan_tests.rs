@@ -195,3 +195,38 @@ async fn the_strip_around_a_run_searches_an_index() {
         }
     }
 }
+
+/// A card's question and dashboard are views since the trash (`020`). Each is
+/// merged into the read and searched by its key, never built whole.
+#[tokio::test]
+async fn the_card_joins_search_their_tables_by_key() {
+    let (_dir, pool) = pool().await;
+    for (what, filter, _) in cases() {
+        let page = plan(&pool, |query| {
+            runs::push_page(query, &filter, Sort::Time, None, 51);
+        })
+        .await;
+        let groups = plan(&pool, |query| groups::push_figures(query, &filter)).await;
+        for planned in [page, groups] {
+            for table in ["questions_all", "dashboards_all"] {
+                let search = format!("SEARCH {table} USING INTEGER PRIMARY KEY");
+                assert!(
+                    planned.iter().any(|line| line.starts_with(&search)),
+                    "{what}: {planned:#?}"
+                );
+            }
+            let built = [
+                "MATERIALIZE q",
+                "MATERIALIZE d",
+                "CO-ROUTINE q",
+                "CO-ROUTINE d",
+            ];
+            assert!(
+                !planned
+                    .iter()
+                    .any(|line| built.iter().any(|view| line.starts_with(view))),
+                "{what}: {planned:#?}"
+            );
+        }
+    }
+}

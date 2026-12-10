@@ -83,7 +83,7 @@ async fn more_questions_than_mijhar_takes_fails_before_anything_is_written() {
     };
     let folder = folders::create(&mijhar.pool, &input).await.unwrap();
     sqlx::query(
-        "INSERT INTO questions (folder_id, project_id, title, chart_type, sql_query, \
+        "INSERT INTO questions_all (folder_id, project_id, title, chart_type, sql_query, \
                                 visual_config_json) \
          WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 4992) \
          SELECT ?, (SELECT id FROM projects), 'mine ' || i, 'table', 'SELECT 1', \

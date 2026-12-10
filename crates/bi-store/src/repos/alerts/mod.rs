@@ -304,6 +304,15 @@ pub async fn list(pool: &SqlitePool, widget_id: Option<i64>) -> Result<Vec<Alert
     rows.into_iter().map(TryInto::try_into).collect()
 }
 
+/// How many alerts there are, those of a dashboard in the trash included, as
+/// `MAX_ALERTS` counts them.
+pub async fn count(pool: &SqlitePool) -> Result<i64, StoreError> {
+    let count = sqlx::query_scalar("SELECT COUNT(*) FROM alerts")
+        .fetch_one(pool)
+        .await?;
+    Ok(count)
+}
+
 /// Its recipients and its events go with it.
 pub async fn delete(pool: &SqlitePool, id: i64) -> Result<(), StoreError> {
     let done = sqlx::query("DELETE FROM alerts WHERE id = ?")
