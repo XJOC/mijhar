@@ -9,6 +9,7 @@ use sqlx::SqlitePool;
 use crate::auth::password::{self, Hasher};
 use crate::backup::{self, BackupError};
 use crate::error::AppError;
+use crate::import_metabase::ImportArgs;
 
 /// Without a command, `mijhar` runs the server.
 #[derive(Debug, Parser)]
@@ -34,6 +35,10 @@ pub enum Command {
         /// never replaced.
         path: PathBuf,
     },
+    /// Move questions, dashboards, alerts and databases from Metabase, while
+    /// the server keeps running. Without --apply nothing is written. The API
+    /// key comes from METABASE_API_KEY or is asked for.
+    ImportMetabase(ImportArgs),
 }
 
 #[derive(Debug, thiserror::Error)]

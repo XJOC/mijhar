@@ -14,16 +14,20 @@ live-db = []
 bi-engine = { path = "../../crates/bi-engine" }
 bi-store = { path = "../../crates/bi-store" }
 clap.workspace = true
+reqwest.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sqlx.workspace = true
+# The folder the fetched export waits in until the import has read it.
+tempfile.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
 
 [dev-dependencies]
-tempfile.workspace = true
+# Stands in for Metabase in the tests.
+axum.workspace = true
 
 [lints]
 workspace = true

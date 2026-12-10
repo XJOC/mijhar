@@ -81,7 +81,7 @@ pub(crate) struct Questions {
      ({new} new, {held} there already). Nothing was written",
     max = MAX_SAVED
 )]
-pub(crate) struct QuestionLimit {
+pub struct QuestionLimit {
     total: usize,
     new: usize,
     held: usize,
