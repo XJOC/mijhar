@@ -6,7 +6,7 @@ use sqlx::{QueryBuilder, Row, Sqlite, SqlitePool};
 
 use super::filter::{GroupKey, LogFilter, UserFilter};
 use super::runs::{self, Cursor, Sort};
-use super::{facets, groups};
+use super::{around, facets, groups};
 use crate::models::{QuerySource, QueryStatus};
 
 async fn pool() -> (tempfile::TempDir, SqlitePool) {
@@ -167,6 +167,26 @@ async fn the_counts_of_the_filters_search_an_index() {
         for (name, push, index) in queries {
             let planned = plan(&pool, |query| push(query, &filter)).await;
             assert_searches(&planned, index, &format!("{name} of {what}"));
+        }
+    }
+}
+
+#[tokio::test]
+async fn the_strip_around_a_run_searches_an_index() {
+    let (_dir, pool) = pool().await;
+    let run = (NaiveDateTime::default(), 9);
+    let cases = [
+        (GroupKey::Card(1), "idx_query_logs_widget"),
+        (
+            GroupKey::Own(QuerySource::Editor, 1),
+            "idx_query_logs_project",
+        ),
+        (GroupKey::Deleted(1), "idx_query_logs_project"),
+    ];
+    for (key, index) in cases {
+        for side in [around::Side::Older, around::Side::Newer] {
+            let planned = plan(&pool, |query| around::push_side(query, key, run, side)).await;
+            assert_searches(&planned, index, &format!("{side:?} of {key}"));
         }
     }
 }

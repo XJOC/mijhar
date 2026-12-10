@@ -51,6 +51,17 @@ impl GroupKey {
             .map(|(source, _)| Self::Own(*source, id))
     }
 
+    /// The group of a run, as the SQL above names it.
+    pub fn of(widget_id: Option<i64>, source: QuerySource, project_id: i64) -> Self {
+        match widget_id {
+            Some(id) => Self::Card(id),
+            None if OWN_GROUP.iter().any(|(own, _)| *own == source) => {
+                Self::Own(source, project_id)
+            }
+            None => Self::Deleted(project_id),
+        }
+    }
+
     /// The source a group without a card is named after; `None` for a card,
     /// whose runs come from many.
     pub fn source(self) -> Option<QuerySource> {

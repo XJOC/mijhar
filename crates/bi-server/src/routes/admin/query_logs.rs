@@ -1,6 +1,9 @@
 //! `/admin/query-logs`: the log of runs, read. The rows hold no SQL and no
 //! parameters, so there is none to leave out.
 
+mod around;
+#[cfg(test)]
+mod around_tests;
 mod attention;
 #[cfg(test)]
 mod attention_tests;
@@ -21,6 +24,7 @@ use axum::extract::State;
 use bi_store::repos::query_logs;
 use serde::Serialize;
 
+pub use self::around::around;
 use self::body::RunBody;
 pub use self::groups::groups;
 use self::params::LogParams;

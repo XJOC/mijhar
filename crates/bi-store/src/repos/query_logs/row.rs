@@ -58,6 +58,10 @@ pub struct CardColumns {
 }
 
 impl CardColumns {
+    pub(super) fn id(&self) -> Option<i64> {
+        self.card_id
+    }
+
     pub fn card(self) -> Option<CardRef> {
         Some(CardRef {
             id: self.card_id?,

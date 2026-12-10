@@ -1,5 +1,6 @@
 //! `query_logs`: one row written per run, and the reads of the log screen.
 
+mod around;
 mod facets;
 mod filter;
 mod groups;
@@ -13,6 +14,7 @@ use sqlx::SqlitePool;
 use crate::error::StoreError;
 use crate::models::{QuerySource, QueryStatus};
 
+pub use around::{Around, read as around};
 pub use facets::{DatabaseRuns, Facets, UserRuns};
 pub use filter::{GroupKey, LogFilter, UserFilter};
 pub use groups::{Figures, Group, MAX_GROUPS, STRIP};
