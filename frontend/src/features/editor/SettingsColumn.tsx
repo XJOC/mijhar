@@ -97,7 +97,7 @@ interface DatabaseGroupProps {
   databases: readonly WorkspaceDatabase[];
   onChange: (id: number) => void;
   /** The list holds only what this person browses, and says so. */
-  browsedOnly: boolean;
+  browsedOnly?: boolean;
   /** Why the card stays on its database. */
   held: string | undefined;
 }
@@ -107,7 +107,7 @@ interface DatabaseGroupProps {
  * the list, marked, so a card already on it opens as it is; its preview then
  * says why it does not run.
  */
-function DatabaseGroup({ value, databases, onChange, browsedOnly, held }: DatabaseGroupProps) {
+function DatabaseGroup({ value, databases, onChange, browsedOnly = false, held }: DatabaseGroupProps) {
   const id = useId();
   return (
     <section className="flex flex-col gap-2 border-b border-seam px-4 pt-2.5 pb-3">
@@ -129,12 +129,10 @@ function DatabaseGroup({ value, databases, onChange, browsedOnly, held }: Databa
 
 /** The groups of the display side, which is the whole column of a SQL card. */
 function DisplayGroups({ form, onForm, isNew, databases, onDatabase, result, filters, values, onValues, onRun, builder, savedRows, footer }: SettingsColumnProps) {
-  // Someone who writes no SQL picks a database only for a question: with looks alone there is none to pick.
-  const picks = builder.writesSql || builder.active;
-  const held = !builder.writesSql && savedRows ? t('lock.rows_database') : undefined;
   return (
     <>
-      {picks && <DatabaseGroup value={form.project_id} databases={databases} onChange={onDatabase} browsedOnly={!builder.writesSql} held={held} />}
+      {/* Someone who writes no SQL picks a database with the question, and with looks alone has none to pick. */}
+      {builder.writesSql && <DatabaseGroup value={form.project_id} databases={databases} onChange={onDatabase} held={undefined} />}
       <SettingsGroup title="widgets.chart_type">
         <TypeTiles value={form.chart_type} onChange={(type) => onForm(withType(form, type, isNew))} />
         {builder.active && <SuggestionLine builder={builder} form={form} />}
@@ -193,7 +191,19 @@ export function SettingsColumn(props: SettingsColumnProps) {
     >
       {builder.active && <BuilderSwitch side={side} onSide={setSide} />}
       {builder.active && side === 'question' ? (
-        <QuestionSide builder={builder} filters={filters} projectId={form.project_id} />
+        <>
+          {/* For someone who writes no SQL the database heads the question: it holds only what they browse. */}
+          {!builder.writesSql && (
+            <DatabaseGroup
+              value={form.project_id}
+              databases={props.databases}
+              onChange={props.onDatabase}
+              browsedOnly
+              held={props.savedRows ? t('lock.rows_database') : undefined}
+            />
+          )}
+          <QuestionSide builder={builder} filters={filters} projectId={form.project_id} />
+        </>
       ) : (
         <DisplayGroups {...props} onForm={builder.active ? builder.onUserForm : props.onForm} />
       )}

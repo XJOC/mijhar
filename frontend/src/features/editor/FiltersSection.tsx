@@ -33,7 +33,8 @@ export function FiltersSection({ dashboard, admin }: { dashboard: DashboardView;
   );
   return (
     <AdminSection title={t('filters.title')}>
-      <p className="text-control text-muted">{t('filters.intro')}</p>
+      {/* A builder ties a filter to a card through its question, not through SQL. */}
+      <p className="text-control text-muted">{t(admin ? 'filters.intro' : 'build.filters_intro')}</p>
       <Form
         onSubmit={work.submit}
         submitLabel={t('filters.save')}

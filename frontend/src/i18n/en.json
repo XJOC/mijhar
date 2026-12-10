@@ -1881,5 +1881,7 @@
   "build.delete_card": "Delete card",
   "build.note_blank_title": "Write the card's title before saving",
   "build.card_failed": "The card could not be run.",
-  "lock.rows_database": "This card's database stays, because an admin wrote its rows query."
+  "lock.rows_database": "This card's database stays, because an admin wrote its rows query.",
+  "build.filters_intro": "Each filter shows above the dashboard, and changes a card whose question has a condition tied to it.",
+  "build.filter_name_hint": "A short name that tells the filter apart; a question's condition is tied to it by this name."
 }
