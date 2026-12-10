@@ -2,7 +2,9 @@
 //! rules a save follows, and how the first page shows it.
 
 pub mod color;
+pub mod logo;
 pub mod palette;
+mod svg;
 #[cfg(test)]
 mod vector_tests;
 
@@ -33,6 +35,16 @@ pub enum IdentityError {
     SecondColorGrey,
     #[error("the second colour is too near the first")]
     SecondColorClose,
+    #[error("the file is not an SVG, PNG or WebP image")]
+    LogoType,
+    #[error("the logo is over 512 KB")]
+    LogoTooLarge,
+    #[error("the image is under 112 pixels tall")]
+    LogoTooSmall,
+    #[error("the SVG holds something active")]
+    LogoUnsafe,
+    #[error("there is no main logo for a dark one to stand beside")]
+    LogoDarkWithoutLight,
 }
 
 impl IdentityError {
@@ -44,6 +56,11 @@ impl IdentityError {
             Self::ColorGrey => "identity_color_grey",
             Self::SecondColorGrey => "identity_second_color_grey",
             Self::SecondColorClose => "identity_second_color_close",
+            Self::LogoType => "identity_logo_type",
+            Self::LogoTooLarge => "identity_logo_too_large",
+            Self::LogoTooSmall => "identity_logo_too_small",
+            Self::LogoUnsafe => "identity_logo_unsafe",
+            Self::LogoDarkWithoutLight => "identity_logo_dark_without_light",
         }
     }
 }

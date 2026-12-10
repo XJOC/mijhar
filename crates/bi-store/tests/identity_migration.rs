@@ -2,6 +2,8 @@
 //! log. Its number is under `014_split.sql`, which was released first, so an
 //! installed database takes it after the split and a new one before it.
 
+mod common;
+
 use std::path::{Path, PathBuf};
 
 use sqlx::migrate::{Migration, Migrator};
@@ -29,24 +31,23 @@ const INDEXES: [&str; 3] = [
 ];
 
 /// A database written by `migrator`, up to `version`, holding `ROWS`.
-async fn write(migrator: &Migrator, version: i64) -> (TempDir, PathBuf) {
-    let dir = tempfile::tempdir().unwrap();
+async fn write(migrator: &Migrator, version: i64) -> common::TestResult<(TempDir, PathBuf)> {
+    let dir = tempfile::tempdir()?;
     let path = dir.path().join("app.db");
-    let mut conn = connect(&path).await;
-    migrator.run_to(version, &mut conn).await.unwrap();
-    sqlx::raw_sql(ROWS).execute(&mut conn).await.unwrap();
-    conn.close().await.unwrap();
-    (dir, path)
+    let mut conn = connect(&path).await?;
+    migrator.run_to(version, &mut conn).await?;
+    sqlx::raw_sql(ROWS).execute(&mut conn).await?;
+    conn.close().await?;
+    Ok((dir, path))
 }
 
-async fn connect(path: &Path) -> sqlx::SqliteConnection {
-    SqliteConnectOptions::new()
+async fn connect(path: &Path) -> common::TestResult<sqlx::SqliteConnection> {
+    Ok(SqliteConnectOptions::new()
         .filename(path)
         .create_if_missing(true)
         .foreign_keys(true)
         .connect()
-        .await
-        .unwrap()
+        .await?)
 }
 
 /// A logo of `len` bytes in the `light` slot.
@@ -64,39 +65,37 @@ async fn save_logo(pool: &SqlitePool, len: i64) -> Result<(), sqlx::Error> {
 }
 
 /// What the migration promises about a database that already holds runs.
-async fn assert_taken(pool: &SqlitePool) {
+async fn assert_taken(pool: &SqlitePool) -> common::TestResult<()> {
     let indexes: Vec<String> = sqlx::query_scalar(
         "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'query_logs' \
          AND name != 'idx_query_logs_created' ORDER BY name",
     )
     .fetch_all(pool)
-    .await
-    .unwrap();
+    .await?;
     assert_eq!(indexes, INDEXES);
     let broken = sqlx::query("PRAGMA foreign_key_check")
         .fetch_all(pool)
-        .await
-        .unwrap();
+        .await?;
     assert_eq!(broken.len(), 0);
     let runs: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM query_logs")
         .fetch_one(pool)
-        .await
-        .unwrap();
+        .await?;
     assert_eq!(runs, 2);
-    save_logo(pool, 524_288).await.unwrap();
+    save_logo(pool, 524_288).await?;
     assert!(save_logo(pool, 524_289).await.is_err());
     assert!(save_logo(pool, 0).await.is_err());
+    Ok(())
 }
 
 #[tokio::test]
 async fn the_database_before_it_takes_it_with_its_runs() {
-    let (_dir, path) = write(&MIGRATOR, IDENTITY - 1).await;
-    let mut conn = connect(&path).await;
+    let (_dir, path) = write(&MIGRATOR, IDENTITY - 1).await.unwrap();
+    let mut conn = connect(&path).await.unwrap();
     MIGRATOR.run_to(IDENTITY, &mut conn).await.unwrap();
     conn.close().await.unwrap();
 
     let pool = bi_store::db::open(&path).await.unwrap();
-    assert_taken(&pool).await;
+    assert_taken(&pool).await.unwrap();
 }
 
 #[tokio::test]
@@ -106,7 +105,9 @@ async fn a_database_already_split_takes_it_afterwards() {
         .filter(|migration| migration.version != IDENTITY)
         .cloned()
         .collect();
-    let (_dir, path) = write(&Migrator::with_migrations(installed), SPLIT).await;
+    let (_dir, path) = write(&Migrator::with_migrations(installed), SPLIT)
+        .await
+        .unwrap();
 
     let pool = bi_store::db::open(&path).await.unwrap();
     let applied: Vec<i64> =
@@ -115,5 +116,5 @@ async fn a_database_already_split_takes_it_afterwards() {
             .await
             .unwrap();
     assert!(applied.contains(&IDENTITY) && applied.contains(&SPLIT));
-    assert_taken(&pool).await;
+    assert_taken(&pool).await.unwrap();
 }

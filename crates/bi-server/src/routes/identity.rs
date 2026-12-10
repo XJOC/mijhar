@@ -1,6 +1,8 @@
 //! `/identity` and `/admin/identity`: anyone reads the organization's identity,
 //! because the login page shows it before a session exists; the admin writes it.
 
+pub mod logo;
+
 use axum::Json;
 use axum::extract::State;
 use bi_store::models::{ChartMode, LogoMeta, LogoSlot};
@@ -119,5 +121,7 @@ async fn view(state: &AppState) -> Result<Json<IdentityView>, AppError> {
     Ok(Json(brand.into()))
 }
 
+#[cfg(test)]
+mod logo_tests;
 #[cfg(test)]
 mod tests;

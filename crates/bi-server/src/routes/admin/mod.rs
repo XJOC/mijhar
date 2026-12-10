@@ -91,6 +91,10 @@ fn sending_routes() -> Router<AppState> {
     Router::new()
         .route("/mail", get(mail::status))
         .route("/identity", put(identity::update))
+        .route(
+            "/identity/logo/{slot}",
+            put(identity::logo::put).delete(identity::logo::delete),
+        )
         .route("/settings", put(settings::update))
         .route("/alerts", get(alerts::list).post(alerts::create))
         .route("/alerts/preview", post(alerts::preview))
