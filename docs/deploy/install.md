@@ -207,3 +207,40 @@ With systemd it is `/var/lib/mijhar/secret.key`.
 * **systemd:** unpack the new archive, install the new `mijhar` over the old one, and run `sudo systemctl restart mijhar`.
 
 Database migrations run at startup. Open pages pick up the new version when they are reloaded. To back up and restore, see `docs/deploy/backup.md`.
+
+## 11. SQLite databases
+
+A project can read a SQLite file. Mijhar opens it **read-only** and never creates it: a path that does not exist, or that is not a regular file (a folder, a pipe), is refused.
+
+1. Put the file's address in the server's environment, like any other database URL (section 3). It starts with `sqlite://` and an **absolute** path, so there are three slashes: `SALES_DB_FILE=sqlite:///data/sales.db`. The path is taken exactly as written: a space is a space, `%20` is not decoded, and a `?` with options is refused (`sqlite:///data/sales.db?mode=rwc` is an error, not a way to open the file for writing).
+2. In the admin screen add a database, choose **SQLite** as its type, and type the variable's name (`SALES_DB_FILE`). There is nothing else to type: the one database of a file is called `main`, and the screen sends that. **Test connection** checks the file.
+3. The user the server runs as must be able to read the file.
+
+**In Docker**, mount the file read-only and name it by the path it has inside the container:
+
+```sh
+docker run -d --name mijhar --restart unless-stopped \
+  -p 127.0.0.1:8080:8080 \
+  -v mijhar-data:/var/lib/mijhar \
+  -v /srv/app/sales.db:/data/sales.db:ro \
+  -e SALES_DB_FILE=sqlite:///data/sales.db \
+  ghcr.io/xjoc/mijhar:latest
+```
+
+(With a settings file, put `SALES_DB_FILE=sqlite:///data/sales.db` in it instead of `-e`.)
+
+**A file in WAL mode** (`PRAGMA journal_mode = WAL`, which Laravel and many applications use) keeps its recent writes in two more files, `sales.db-wal` and `sales.db-shm`, beside it. A reader that cannot see them, or cannot create the second one, fails with `attempt to write a readonly database`. So either:
+
+* mount the **folder** that holds the three files, read-only, while the application runs: `-v /srv/app/db:/data:ro` and `sqlite:///data/sales.db`; or
+* for a file nothing writes to any more, make it self-contained once, then mount it as a single file: `sqlite3 sales.db "PRAGMA wal_checkpoint(TRUNCATE); PRAGMA journal_mode = DELETE;"`.
+
+What works as for the other databases: cards and their filters, the table explorer and its search and jumps along foreign keys, the rows behind a click, CSV and Excel export, public links, alerts and scheduled reports. **The question builder is for MySQL and MariaDB only**; a card on a SQLite database starts with SQL.
+
+What to know about it:
+
+* **What a query may do.** One `SELECT`, and nothing else: `ATTACH`, `DETACH`, `PRAGMA`, `VACUUM` (also `VACUUM INTO`, which writes a copy), `REINDEX`, `ANALYZE` and every statement that writes are refused, and so are SQLite's own tables (`sqlite_master`, `sqlite_schema`, `dbstat`, `pragma_*`, which also tell where the file is), the functions that read or write files, load code or answer with the library's own details (`load_extension`, `readfile`, `sqlite_version`, `changes`...), and `randomblob` and `zeroblob`. Only `main` may be written before a table name. The file is also opened read-only with `query_only` on, but `ATTACH` and `VACUUM INTO` get through those two, so it is the guard that stops them.
+* **Dates and booleans.** SQLite stores a date as text. A column declared `DATE`, `DATETIME` or `TIMESTAMP` whose value is written `YYYY-MM-DD` or `YYYY-MM-DD HH:MM:SS` (a space or a `T`) is a date in the charts and in Excel; a column declared `BOOLEAN` that holds 0 or 1 is a boolean. Anything else is shown as stored, including `tinyint(1)` (what Laravel writes for a boolean) and a type with a size such as `datetime(3)`.
+* **Memory.** SQLite runs inside Mijhar, not in another server, so its memory is Mijhar's. Together everything SQLite does in the process may use 128 MB: a query that builds a huge value (`printf` with a very wide field, a text that doubles in a recursive query) or sorts more than that fails with `query_failed`, and the server goes on. Sorting and grouping happen in memory, never in temporary files next to the server.
+* **Time.** A query is cut when its project's timeout comes, by SQLite itself. A single call of one function that runs for long is not cut until it returns. A file that another program has locked for longer than the timeout answers `query_timeout`.
+* **Threads.** Each open connection to a SQLite file is a thread of its own. The project's "maximum connections" is how many there may be, so keep it small (2 or 3) for files.
+* **Tables.** The tables SQLite keeps for itself (names starting with `sqlite_`) are not listed. A view the SQLite inside Mijhar cannot read (it calls a function only the application that made the file defines) is left out of the list; the others are shown. There is no row count in the table list: SQLite keeps none without `ANALYZE`.
