@@ -1,7 +1,6 @@
 //! Everything that touches the mijhar database: reading the databases and
-//! what an earlier run wrote, and writing the plan with `--apply`. Each
-//! database's dashboards go under a project named after it, one folder per
-//! Metabase collection.
+//! what an earlier run wrote, and writing the plan with `--apply`. Folders
+//! follow Metabase's collection tree and no database (plan 2.31).
 
 use std::collections::HashMap;
 
@@ -14,12 +13,13 @@ use bi_store::repos::{dashboards, projects};
 use sqlx::SqlitePool;
 
 use crate::classify::{Target, Targets};
-use crate::plan::{Existing, Plan, PlannedDashboard};
+use crate::collections::FolderPath;
+use crate::plan::{Existing, Plan, PlannedDashboard, PlannedFolder};
 use crate::projects::Resolved;
 
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum StoreStepError {
-    #[error("no mijhar project has the slug {0:?}")]
+    #[error("no mijhar database has the slug {0:?}")]
     UnknownProject(String),
     #[error(transparent)]
     Store(#[from] StoreError),
@@ -68,61 +68,110 @@ pub(crate) async fn create_projects(
     Ok(())
 }
 
-/// The folders and dashboard titles under the project of every mapped
-/// database. A database not written yet, in a trial run, has none.
+/// Every folder with the dashboard titles in it, and the table and column
+/// names of every mapped database. A database not written yet, in a trial
+/// run, has none.
 pub(crate) async fn existing(pool: &SqlitePool, targets: &Targets) -> Result<Existing, StoreError> {
     let mut project_ids: Vec<i64> = targets.values().map(|t| t.project_id).collect();
     project_ids.sort_unstable();
     project_ids.dedup();
-    let tree = folders::tree(pool).await?;
     let mut out = Existing::default();
     for project_id in project_ids {
         out.labels
             .insert(project_id, schema_labels::list(pool, project_id).await?);
-        let Some(root) = root_of(pool, &tree, project_id).await? else {
-            continue;
-        };
-        for folder in tree.children(root) {
-            let key = (project_id, folder.name.clone());
-            out.folders.entry(key).or_insert(folder.id);
-            for dashboard in dashboards::list(pool, folder.id).await? {
-                let title = (project_id, folder.name.clone(), dashboard.title);
-                out.titles.insert(title);
-            }
+    }
+    let tree = folders::tree(pool).await?;
+    out.held = tree.len();
+    for (path, id) in paths(&tree) {
+        for dashboard in dashboards::list(pool, id).await? {
+            out.titles.insert((path.clone(), dashboard.title));
         }
+        out.folders.entry(path).or_insert(id);
     }
     Ok(out)
 }
 
-/// The project named after database `project_id`, if there is one yet.
-pub(crate) async fn root_of(
-    pool: &SqlitePool,
-    tree: &FolderTree,
-    project_id: i64,
-) -> Result<Option<i64>, StoreError> {
-    let name = match projects::get(pool, project_id).await {
-        Ok(database) => database.name,
-        Err(StoreError::NotFound) => return Ok(None),
-        Err(other) => return Err(other),
-    };
-    Ok(tree
-        .roots()
-        .find(|root| root.name == name)
-        .map(|root| root.id))
+/// Every folder with its path, each before what is in it, siblings in the
+/// order the sidebar shows them.
+pub(crate) fn paths(tree: &FolderTree) -> Vec<(FolderPath, i64)> {
+    let mut out = Vec::new();
+    // Last in, first out, so each level goes in backwards.
+    let mut next: Vec<_> = tree.roots().map(|f| (vec![f.name.clone()], f.id)).collect();
+    next.reverse();
+    while let Some((path, id)) = next.pop() {
+        let under = tree.children(id).map(|folder| {
+            let mut below = path.clone();
+            below.push(folder.name.clone());
+            (below, folder.id)
+        });
+        let mut under: Vec<_> = under.collect();
+        under.reverse();
+        next.extend(under);
+        out.push((path, id));
+    }
+    out
 }
 
-/// Writes every planned dashboard, creating folders as needed.
+/// Writes the folders and then every planned dashboard.
 pub(crate) async fn apply(
     pool: &SqlitePool,
     plan: &Plan,
     existing: &Existing,
 ) -> Result<(), StoreStepError> {
-    let mut folder_ids = existing.folders.clone();
+    let folder_ids = create_folders(pool, &plan.folders.planned, existing).await?;
     for planned in &plan.dashboards {
-        let folder_id = folder_id(pool, planned, &mut folder_ids).await?;
-        write_dashboard(pool, folder_id, planned).await?;
+        let folder_id = folder_ids
+            .get(&planned.folder)
+            .ok_or(StoreError::NotFound)?;
+        write_dashboard(pool, *folder_id, planned).await?;
     }
     write_labels(pool, plan).await
+}
+
+/// Makes the folders mijhar lacks, parents first, all of them before any
+/// dashboard. Each goes after the ones already in its parent, so the order
+/// the admin gave those stays.
+async fn create_folders(
+    pool: &SqlitePool,
+    wanted: &[PlannedFolder],
+    existing: &Existing,
+) -> Result<HashMap<FolderPath, i64>, StoreStepError> {
+    let mut ids = existing.folders.clone();
+    let tree = folders::tree(pool).await?;
+    let mut places = HashMap::new();
+    for folder in wanted {
+        if ids.contains_key(&folder.path) {
+            continue;
+        }
+        let Some((name, above)) = folder.path.split_last() else {
+            continue;
+        };
+        let parent_id = match above {
+            [] => None,
+            above => Some(*ids.get(above).ok_or(StoreError::NotFound)?),
+        };
+        let place = places
+            .entry(parent_id)
+            .or_insert_with(|| next_place(&tree, parent_id));
+        let input = FolderInput {
+            parent_id,
+            name: name.clone(),
+            sort_order: *place,
+        };
+        *place = place.saturating_add(1);
+        let made = folders::create(pool, &input).await?;
+        ids.insert(folder.path.clone(), made.id);
+    }
+    Ok(ids)
+}
+
+/// The place after the last folder in `parent`.
+fn next_place(tree: &FolderTree, parent: Option<i64>) -> i64 {
+    let last = match parent {
+        Some(id) => tree.children(id).map(|f| f.sort_order).max(),
+        None => tree.roots().map(|f| f.sort_order).max(),
+    };
+    last.map_or(0, |last| last.saturating_add(1))
 }
 
 /// One transaction per table, which holds all that table's names. A name
@@ -142,45 +191,6 @@ async fn write_labels(pool: &SqlitePool, plan: &Plan) -> Result<(), StoreStepErr
         }
     }
     Ok(())
-}
-
-async fn folder_id(
-    pool: &SqlitePool,
-    planned: &PlannedDashboard,
-    folder_ids: &mut HashMap<(i64, String), i64>,
-) -> Result<i64, StoreStepError> {
-    let project_id = planned.target.project_id;
-    let key = (project_id, planned.folder.clone());
-    if let Some(id) = folder_ids.get(&key) {
-        return Ok(*id);
-    }
-    let tree = folders::tree(pool).await?;
-    let root = match root_of(pool, &tree, project_id).await? {
-        Some(root) => root,
-        None => {
-            let name = projects::get(pool, project_id).await?.name;
-            let input = FolderInput {
-                parent_id: None,
-                name,
-                sort_order: 0,
-            };
-            folders::create(pool, &input).await?.id
-        }
-    };
-    // New folders go after the ones the admin already ordered.
-    let sort_order = tree
-        .children(root)
-        .map(|f| f.sort_order + 1)
-        .max()
-        .unwrap_or(0);
-    let input = FolderInput {
-        parent_id: Some(root),
-        name: planned.folder.clone(),
-        sort_order,
-    };
-    let folder = folders::create(pool, &input).await?;
-    folder_ids.insert(key, folder.id);
-    Ok(folder.id)
 }
 
 /// One transaction per dashboard: a failing widget leaves nothing behind,

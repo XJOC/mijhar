@@ -323,6 +323,42 @@ async fn a_later_export_attaches_to_the_dashboards_already_imported() {
     assert_eq!(held["Overdue"].op, Op::Rows);
 }
 
+/// The dashboard three levels down: alerts and reports are found there, on
+/// this run and the next.
+#[tokio::test]
+async fn alerts_and_reports_follow_their_dashboard_into_nested_folders() {
+    let mijhar = Mijhar::new(true).await.unwrap();
+    let export = mijhar.copy_of_export(&[]).unwrap();
+    let collections = serde_json::json!([
+        {"id": 4, "name": "Marketing", "location": "/", "personal": false},
+        {"id": 7, "name": "Weekly", "location": "/4/", "personal": false},
+        {"id": 9, "name": "Campaigns", "location": "/4/7/", "personal": false}
+    ]);
+    fs::write(export.join("collections.json"), collections.to_string()).unwrap();
+    let path = export.join("dashboards/1.json");
+    let mut board: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+    board["collection_id"] = 9.into();
+    fs::write(&path, board.to_string()).unwrap();
+
+    mijhar.import(&export, &["--apply"]).unwrap();
+    assert_eq!(
+        common::contents(&mijhar.pool).await.unwrap(),
+        [
+            "Marketing:",
+            "Marketing / Weekly:",
+            "Marketing / Weekly / Campaigns: Sales board"
+        ]
+    );
+    assert_the_three_alerts(&mijhar).await.unwrap();
+    assert_eq!(mijhar.reports().await.unwrap().len(), 2);
+
+    let again = mijhar.import(&export, &["--apply"]).unwrap();
+    assert_eq!(count_of(&again).unwrap(), (0, 0), "{again}");
+    assert_eq!(alerts::list(&mijhar.pool, None).await.unwrap().len(), 3);
+    assert_eq!(reports::list(&mijhar.pool).await.unwrap().len(), 2);
+}
+
 #[tokio::test]
 async fn without_an_admin_nothing_is_created_and_the_report_says_why() {
     let mijhar = Mijhar::new(false).await.unwrap();

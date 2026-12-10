@@ -1,5 +1,5 @@
 //! The names the team wrote for tables and columns in Metabase move into the
-//! project, and a name the project already has stays as it is.
+//! database, and a name the database already has stays as it is.
 
 mod common;
 
@@ -45,7 +45,7 @@ async fn names_move_without_replacing_the_projects_own_and_a_second_run_changes_
         "* جداول وأعمدة فُحصت أسماؤها: 8\n",
         "* أسماء كتبها فريقكم في Metabase ونُقلت: 3\n",
         "  * منها مقصوصة إلى 60 حرفاً: 1\n",
-        "* أسماء لم تُنقل لأن للمشروع اسماً لها من قبل: 1\n",
+        "* أسماء لم تُنقل لأن للقاعدة اسماً لها من قبل: 1\n",
         "(طويلة أو فوق الحد): 0\n",
     ] {
         assert!(trial.contains(line), "{line}\n{trial}");
@@ -76,7 +76,7 @@ async fn names_move_without_replacing_the_projects_own_and_a_second_run_changes_
         "{again}"
     );
     assert!(
-        again.contains("* أسماء لم تُنقل لأن للمشروع اسماً لها من قبل: 4\n"),
+        again.contains("* أسماء لم تُنقل لأن للقاعدة اسماً لها من قبل: 4\n"),
         "{again}"
     );
     assert_eq!(schema_labels::list(&pool, project.id).await?, held);

@@ -8,9 +8,9 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 use bi_store::models::Project;
-use bi_store::repos::dashboards;
 use bi_store::repos::projects::{self, ConnectionInput, ProjectInput};
-use common::{TestResult, create_project, folders_of, stdout};
+use bi_store::repos::{dashboards, widgets};
+use common::{TestResult, contents, create_project, roots, stdout};
 use sqlx::SqlitePool;
 use tempfile::TempDir;
 
@@ -102,12 +102,15 @@ fn expected(name: &str, host: &str, port: i64, user: &str, db_name: &str) -> Sto
     )
 }
 
-/// The dashboards of one project, as `folder / title`.
-async fn titles(pool: &SqlitePool, project_id: i64) -> TestResult<Vec<String>> {
+/// The dashboards whose cards read one database, as `folder / title`.
+async fn titles(pool: &SqlitePool, database: i64) -> TestResult<Vec<String>> {
     let mut out = Vec::new();
-    for folder in folders_of(pool, project_id).await? {
+    for folder in roots(pool).await? {
         for summary in dashboards::list(pool, folder.id).await? {
-            out.push(format!("{} / {}", folder.name, summary.title));
+            let cards = widgets::list(pool, summary.id).await?;
+            if cards.iter().any(|card| card.project_id == Some(database)) {
+                out.push(format!("{} / {}", folder.name, summary.title));
+            }
         }
     }
     Ok(out)
@@ -130,15 +133,15 @@ async fn a_dry_run_reports_the_projects_and_writes_nothing() {
 
     assert_eq!(slugs(&pool).await.unwrap(), ["warehouse"]);
     for line in [
-        "## المشاريع\n",
-        "### مشاريع جديدة (ستُنشأ عند --apply)\n",
+        "## القواعد\n",
+        "### قواعد جديدة (ستُنشأ عند --apply)\n",
         "* «Shop» (قاعدة Metabase رقم 2): slug shop، العنوان db.example.com:3306، \
          db_name shop، المستخدم reader\n",
         "* «CRM» (قاعدة Metabase رقم 3): slug crm، العنوان crm.example.com:3307، \
          db_name crm، المستخدم analyst\n  * تنبيه: قاعدتها في Metabase تتصل عبر نفق SSH",
         "* قاعدة Metabase رقم 4 «Reports»: محرك postgres: الاتصال من الشاشة غير متاح له",
         "* قاعدة Metabase رقم 7 «Broken»: الحقل host غائب أو خارج حدود الشاشة",
-        "اكتب كلمة مرور كل مشروع جديد من شاشة الإدارة، ثم اختبر الاتصال.\n",
+        "اكتب كلمة مرور كل قاعدة جديدة من شاشة الإدارة، ثم اختبر الاتصال.\n",
         "* لوحات جديدة: 3\n",
     ] {
         assert!(text.contains(line), "missing {line:?} in:\n{text}");
@@ -166,7 +169,7 @@ async fn apply_creates_the_projects_without_a_password_and_fills_them() {
         &["--map", "5=warehouse", "--apply"],
     ))
     .unwrap();
-    assert!(text.contains("### مشاريع جديدة (أُنشئت)\n"), "{text}");
+    assert!(text.contains("### قواعد جديدة (أُنشئت)\n"), "{text}");
 
     assert_eq!(slugs(&pool).await.unwrap(), ["crm", "shop", "warehouse"]);
     let shop = projects::get_by_slug(&pool, "shop").await.unwrap();
@@ -198,6 +201,11 @@ async fn apply_creates_the_projects_without_a_password_and_fills_them() {
         titles(&pool, warehouse.id).await.unwrap(),
         ["Sales / Warehouse"]
     );
+    // Three databases, one project.
+    assert_eq!(
+        contents(&pool).await.unwrap(),
+        ["Sales: CRM, Shop overview, Warehouse"]
+    );
 }
 
 #[tokio::test]
@@ -214,7 +222,7 @@ async fn running_it_again_creates_no_second_project_and_no_second_dashboard() {
         assert_eq!(titles(&pool, project.id).await.unwrap().len(), 1);
     }
     for line in [
-        "### مشاريع جديدة (أُنشئت)\n\nلا شيء.\n",
+        "### قواعد جديدة (أُنشئت)\n\nلا شيء.\n",
         "* لوحات جديدة: 0\n",
         "* لوحات موجودة من قبل (تُخطّيت): 3\n",
     ] {
@@ -222,11 +230,11 @@ async fn running_it_again_creates_no_second_project_and_no_second_dashboard() {
     }
     // The projects the first run made are now the ones it uses.
     assert!(
-        again.contains("* قاعدة Metabase رقم 2 «Shop» إلى المشروع shop\n"),
+        again.contains("* قاعدة Metabase رقم 2 «Shop» إلى القاعدة shop\n"),
         "{again}"
     );
     assert!(
-        again.contains("* قاعدة Metabase رقم 3 «CRM» إلى المشروع crm\n"),
+        again.contains("* قاعدة Metabase رقم 3 «CRM» إلى القاعدة crm\n"),
         "{again}"
     );
 }

@@ -1,0 +1,11 @@
+[
+  {"id": "root", "name": "Our analytics", "personal": false},
+  {"id": 9, "name": "Campaigns", "location": "/4/7/", "personal": false},
+  {"id": 12, "name": "Drafts", "location": "/11/", "personal": false},
+  {"id": 14, "name": "Empty", "location": "/", "personal": false},
+  {"id": 4, "name": "Marketing", "location": "/", "personal": false},
+  {"id": 13, "name": "Old things", "location": "/", "personal": false, "archived": true},
+  {"id": 15, "name": "Older things", "location": "/13/", "personal": false},
+  {"id": 11, "name": "Sam Fake's Personal Collection", "location": "/", "personal": true},
+  {"id": 7, "name": "Weekly", "location": "/4/", "personal": false}
+]

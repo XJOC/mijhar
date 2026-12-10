@@ -10,7 +10,7 @@ use std::process::Command;
 
 use bi_store::models::ChartType;
 use bi_store::repos::{dashboards, widgets};
-use common::{TestResult, create_project, folders_of, stdout};
+use common::{TestResult, create_project, roots, stdout};
 use sqlx::SqlitePool;
 
 fn import(db: &Path, extra: &[&str]) -> std::io::Result<std::process::Output> {
@@ -31,16 +31,13 @@ async fn builder_questions_move_with_their_filters_and_the_rest_are_reported() -
     let dir = tempfile::tempdir()?;
     let db = dir.path().join("mijhar.db");
     let pool = bi_store::db::open(&db).await?;
-    let project = create_project(&pool, "shop").await?;
+    create_project(&pool, "shop").await?;
 
     let trial = stdout(import(&db, &[]))?;
-    assert!(
-        folders_of(&pool, project.id).await?.is_empty(),
-        "a dry run wrote"
-    );
+    assert!(roots(&pool).await?.is_empty(), "a dry run wrote");
 
     let report = stdout(import(&db, &["--apply"]))?;
-    let folder = folders_of(&pool, project.id).await?.remove(0);
+    let folder = roots(&pool).await?.remove(0);
     let boards = dashboards::list(&pool, folder.id).await?;
     let titles: Vec<_> = boards.iter().map(|d| d.title.as_str()).collect();
     assert_eq!(titles, ["Only builder", "Sales"]);

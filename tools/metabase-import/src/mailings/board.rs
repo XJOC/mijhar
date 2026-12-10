@@ -9,13 +9,14 @@ use bi_store::repos::widgets::WidgetInput;
 
 use crate::charts;
 use crate::classify::{NativeCard, RangeEnd};
+use crate::collections::FolderPath;
 use crate::convert;
 use crate::dashboard_filters;
 use crate::export::{DashCard, Dashboard};
 use crate::plan::PlannedDashboard;
 
-/// `(project id, folder name, dashboard title)`, as a second run finds it.
-pub(crate) type Key = (i64, String, String);
+/// `(folder path, dashboard title)`, as a second run finds it.
+pub(crate) type Key = (FolderPath, String);
 
 /// The Metabase filter that fills one mijhar filter.
 #[derive(Debug, Clone, PartialEq, Eq)]

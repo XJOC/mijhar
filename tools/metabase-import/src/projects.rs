@@ -204,7 +204,6 @@ impl NewProject {
 
 #[cfg(test)]
 mod tests {
-    use std::collections::HashMap;
 
     use bi_store::repos::projects;
     use serde_json::{Value, json};
@@ -227,7 +226,7 @@ mod tests {
         Export {
             cards: serde_json::from_value(Value::Array(cards)).unwrap(),
             dashboards: Vec::new(),
-            collections: HashMap::new(),
+            collections: Default::default(),
             catalog: Catalog::default(),
             databases: databases.map(|d| serde_json::from_value(d).unwrap()),
             mailings: None,

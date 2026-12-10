@@ -61,11 +61,11 @@ fn losses(f: &mut Formatter<'_>, mailed: &Mailed) -> fmt::Result {
     let alerts = mailed
         .alerts
         .iter()
-        .map(|a| ("تنبيه", a.metabase_id, &a.name, &a.dashboard.2, &a.lost));
+        .map(|a| ("تنبيه", a.metabase_id, &a.name, &a.dashboard.1, &a.lost));
     let reports = mailed
         .reports
         .iter()
-        .map(|r| ("تقرير", r.metabase_id, &r.name, &r.dashboard.2, &r.lost));
+        .map(|r| ("تقرير", r.metabase_id, &r.name, &r.dashboard.1, &r.lost));
     let mut any = false;
     for (kind, id, name, dashboard, lost) in alerts.chain(reports) {
         if lost.is_empty() {

@@ -1,27 +1,23 @@
-//! The project a dashboard goes to when its cards read more than one.
+//! How many of a dashboard's cards read each database, for the report. No
+//! folder depends on it.
 
 use std::cmp::Reverse;
 
 use crate::classify::{NativeCard, Target};
 use crate::export::DashCard;
 
-/// How many of a dashboard's moved cards read one project.
+/// How many of a dashboard's moved cards read one database.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct ProjectCards {
     pub(crate) slug: String,
     pub(crate) cards: usize,
 }
 
-/// The dashboard's project, and its moved cards per project with that
-/// project first. `None` when no card moves.
-///
-/// The project with the most cards wins. A tie goes to the project with the
+/// The moved cards per database, the one with most first. A tie goes to the
 /// lowest Metabase database id, not to the first card or the lowest mijhar
-/// id, so the same export lands the same way into any mijhar database.
-pub(super) fn choose<'a>(
-    moved: &[(&DashCard, NativeCard<'a>)],
-) -> Option<(&'a Target, Vec<ProjectCards>)> {
-    let mut groups: Vec<Group<'a>> = Vec::new();
+/// id, so the same export reads the same into any mijhar database.
+pub(super) fn count(moved: &[(&DashCard, NativeCard<'_>)]) -> Vec<ProjectCards> {
+    let mut groups: Vec<Group<'_>> = Vec::new();
     for (_, native) in moved {
         let project_id = native.target.project_id;
         match groups
@@ -40,15 +36,13 @@ pub(super) fn choose<'a>(
         }
     }
     groups.sort_by_key(|g| (Reverse(g.cards), g.database));
-    let target = groups.first()?.target;
-    let projects = groups
+    groups
         .iter()
         .map(|g| ProjectCards {
             slug: g.target.slug.clone(),
             cards: g.cards,
         })
-        .collect();
-    Some((target, projects))
+        .collect()
 }
 
 struct Group<'a> {
@@ -62,7 +56,7 @@ struct Group<'a> {
 mod tests {
     use serde_json::json;
 
-    use super::super::tests::{export, sql_card, targets};
+    use super::super::tests::{export, new_folders, sql_card, targets};
     use crate::classify::{Skip, Target, Targets};
     use crate::plan::{Existing, Plan, PlannedDashboard, ProjectCards, plan};
 
@@ -90,26 +84,22 @@ mod tests {
     }
 
     #[test]
-    fn a_mixed_dashboard_moves_to_the_project_with_most_cards() {
+    fn a_mixed_dashboard_counts_the_database_with_most_cards_first() {
         let dashcards = json!([
             {"card_id": 3, "row": 0}, {"card_id": 1, "row": 1}, {"card_id": 2, "row": 2}
         ]);
         let out = mixed(dashcards, &targets());
         assert!(out.skipped_dashboards.is_empty());
         let planned = &out.dashboards[0];
-        assert_eq!(planned.target.slug, "shop");
         let titles: Vec<_> = planned.widgets.iter().map(|w| w.title.as_str()).collect();
         assert_eq!(titles, ["card 3", "card 1", "card 2"]);
         assert_eq!(projects(planned), [Some(2), Some(1), Some(1)]);
         assert_eq!(planned.projects, [count("shop", 2), count("crm", 1)]);
-        assert_eq!(
-            out.new_folders,
-            [("shop".to_owned(), "Metabase".to_owned())]
-        );
+        assert_eq!(new_folders(&out), ["تحليلاتنا"]);
     }
 
     #[test]
-    fn a_tie_goes_to_the_lowest_metabase_database() {
+    fn a_tie_counts_the_lowest_metabase_database_first() {
         // The crm card comes first and crm has the lower project id and slug,
         // so only the Metabase database id picks shop.
         let target = |id, slug: &str| Target {
@@ -121,7 +111,6 @@ mod tests {
         let dashcards = json!([{"card_id": 3, "row": 0}, {"card_id": 1, "row": 1}]);
         let out = mixed(dashcards, &targets);
         let planned = &out.dashboards[0];
-        assert_eq!(planned.target.slug, "shop");
         assert_eq!(projects(planned), [Some(1), Some(2)]);
         assert_eq!(planned.projects, [count("shop", 1), count("crm", 1)]);
     }
@@ -144,7 +133,6 @@ mod tests {
         let dashboards = json!([{"id": 1, "name": "Mixed", "dashcards": dashcards}]);
         let out = plan(&export(cards, dashboards), &targets, &Existing::default());
         let planned = &out.dashboards[0];
-        assert_eq!(planned.target.slug, "shop");
         assert_eq!(planned.projects, [count("shop", 3), count("crm", 2)]);
         assert_eq!(
             projects(planned),

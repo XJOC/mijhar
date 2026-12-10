@@ -9,7 +9,7 @@ use std::process::{Command, Output};
 use bi_store::json_fields::{DashboardFilter, FilterKind};
 use bi_store::models::Project;
 use bi_store::repos::{dashboards, widgets};
-use common::{TestResult, create_project, folders_of, stdout};
+use common::{TestResult, create_project, roots, stdout};
 use sqlx::SqlitePool;
 use tempfile::TempDir;
 
@@ -40,11 +40,11 @@ async fn setup() -> TestResult<(TempDir, PathBuf, SqlitePool, Project, Project)>
     Ok((dir, db, pool, crm, shop))
 }
 
-/// Each dashboard in the project's folders, then each of its widgets with
-/// the project stored for it.
-async fn written(pool: &SqlitePool, project_id: i64) -> TestResult<Vec<(String, Option<i64>)>> {
+/// Each dashboard in the projects, then each of its widgets with the database
+/// stored for it.
+async fn written(pool: &SqlitePool) -> TestResult<Vec<(String, Option<i64>)>> {
     let mut out = Vec::new();
-    for folder in folders_of(pool, project_id).await? {
+    for folder in roots(pool).await? {
         for summary in dashboards::list(pool, folder.id).await? {
             out.push((format!("{} / {}", folder.name, summary.title), None));
             for widget in widgets::list(pool, summary.id).await? {
@@ -57,36 +57,37 @@ async fn written(pool: &SqlitePool, project_id: i64) -> TestResult<Vec<(String, 
 
 #[tokio::test]
 async fn a_dry_run_reports_mixed_dashboards_and_writes_nothing() {
-    let (_dir, db, pool, crm, shop) = setup().await.unwrap();
+    let (_dir, db, pool, ..) = setup().await.unwrap();
     let text = stdout(import(&db, &[])).unwrap();
 
-    assert!(folders_of(&pool, shop.id).await.unwrap().is_empty());
-    assert!(folders_of(&pool, crm.id).await.unwrap().is_empty());
+    assert!(roots(&pool).await.unwrap().is_empty());
     for line in [
         "* لوحات جديدة: 2\n",
-        "* لوحات مشتركة بين أكثر من مشروع: 2\n",
+        "* لوحات مشتركة بين أكثر من قاعدة: 2\n",
         "* لوحات لم تُنقل: 0\n",
         "* بطاقات جديدة: 5\n",
         "* بطاقات لم تُنقل: 1\n",
-        "  * «Sales» في المشروع shop\n",
-        "«Mixed» (رقم 1) إلى المشروع shop، المجلد «Sales». البطاقات: 3، والفلاتر: 2\n  \
-         * بطاقاتها من كل مشروع: shop 2، crm 1\n",
-        "«Tie» (رقم 2) إلى المشروع shop، المجلد «Sales». البطاقات: 2، والفلاتر: 0\n  \
-         * بطاقاتها من كل مشروع: shop 1، crm 1\n",
+        "* «Sales» (جديد): 2\n",
+        "«Mixed» (رقم 1) إلى «Sales». البطاقات: 3، والفلاتر: 2\n  \
+         * بطاقاتها من كل قاعدة: shop 2، crm 1\n",
+        "«Tie» (رقم 2) إلى «Sales». البطاقات: 2، والفلاتر: 0\n  \
+         * بطاقاتها من كل قاعدة: shop 1، crm 1\n",
         "* بطاقة رقم 5 «Site visits» في لوحة «Mixed»: قاعدتها في Metabase رقم 9، ولا خيار --map لها",
     ] {
         assert!(text.contains(line), "missing {line:?} in:\n{text}");
     }
-    assert!(!text.contains("بطاقاتها من أكثر من مشروع"), "{text}");
-    assert!(!text.contains("في المشروع crm"), "{text}");
+    assert!(!text.contains("بطاقاتها من أكثر من"), "{text}");
 }
 
 #[tokio::test]
-async fn apply_writes_a_mixed_dashboard_into_the_project_with_most_cards() {
+async fn apply_writes_a_mixed_dashboard_into_its_collections_project() {
     let (_dir, db, pool, crm, shop) = setup().await.unwrap();
     stdout(import(&db, &["--apply"])).unwrap();
 
-    assert!(folders_of(&pool, crm.id).await.unwrap().is_empty());
+    // One project, though its cards read two databases.
+    let projects = roots(&pool).await.unwrap();
+    let names: Vec<_> = projects.iter().map(|f| f.name.as_str()).collect();
+    assert_eq!(names, ["Sales"]);
     // Every card stores the database it reads.
     let expected = [
         ("Sales / Mixed", None),
@@ -97,12 +98,12 @@ async fn apply_writes_a_mixed_dashboard_into_the_project_with_most_cards() {
         ("  Open deals", Some(crm.id)),
         ("  Shop revenue", Some(shop.id)),
     ];
-    let got = written(&pool, shop.id).await.unwrap();
+    let got = written(&pool).await.unwrap();
     let got: Vec<_> = got.iter().map(|(line, p)| (line.as_str(), *p)).collect();
     assert_eq!(got, expected);
 
     // Filters come from the cards of both projects, in grid order.
-    let folder = &folders_of(&pool, shop.id).await.unwrap()[0];
+    let folder = &roots(&pool).await.unwrap()[0];
     let mixed = &dashboards::list(&pool, folder.id).await.unwrap()[0];
     let dashboard = dashboards::get(&pool, mixed.id).await.unwrap();
     let filter = |name: &str, label: &str, kind| DashboardFilter {
@@ -128,6 +129,6 @@ async fn apply_writes_a_mixed_dashboard_into_the_project_with_most_cards() {
         second.contains("* لوحات موجودة من قبل (تُخطّيت): 2\n"),
         "{second}"
     );
-    let again = written(&pool, shop.id).await.unwrap();
+    let again = written(&pool).await.unwrap();
     assert_eq!(again.len(), expected.len());
 }
