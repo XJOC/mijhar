@@ -1,5 +1,6 @@
 pub(crate) mod access;
 mod admin;
+pub(crate) mod build;
 pub(crate) mod card;
 mod dashboards;
 mod drill;
@@ -16,6 +17,8 @@ mod settings;
 pub(crate) mod widgets;
 mod workspace;
 
+#[cfg(test)]
+mod build_tests;
 #[cfg(test)]
 mod builder_card_tests;
 #[cfg(test)]

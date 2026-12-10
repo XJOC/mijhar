@@ -32,6 +32,8 @@ struct TreeFolder {
     /// Named only, as the way to a granted folder: no dashboards, and no
     /// folders but those on the way.
     path_only: bool,
+    /// The user makes and changes dashboards here.
+    can_build: bool,
     folders: Vec<TreeFolder>,
     dashboards: Vec<TreeDashboard>,
 }
@@ -169,6 +171,7 @@ impl Walk<'_> {
             id: folder.id,
             name: folder.name.clone(),
             path_only: access.path_only(folder.id),
+            can_build: access.builds(folder.id),
             folders: tree
                 .children(folder.id)
                 .filter(|inner| access.lists(inner.id))
@@ -185,6 +188,9 @@ mod nav_tests;
 
 #[cfg(test)]
 mod split_tests;
+
+#[cfg(test)]
+mod upgrade_tests;
 
 #[cfg(test)]
 mod tests {
@@ -281,8 +287,8 @@ mod tests {
         assert_eq!(shape(&sent.body["projects"]), "alpha~[A~[A1]]");
         assert_eq!(
             sent.body["projects"][0]["folders"][0],
-            json!({ "id": seed.a, "name": "A", "path_only": true, "dashboards": [], "folders": [
-                { "id": seed.a1, "name": "A1", "path_only": false, "folders": [], "dashboards": [] }
+            json!({ "id": seed.a, "name": "A", "path_only": true, "can_build": false, "dashboards": [], "folders": [
+                { "id": seed.a1, "name": "A1", "path_only": false, "can_build": false, "folders": [], "dashboards": [] }
             ] })
         );
         assert_eq!(database_names(&sent.body), Vec::<String>::new());

@@ -1,5 +1,6 @@
 //! `/admin/*`: every handler takes `AdminUser` first, so the admin check
-//! lives in that extractor and nowhere else.
+//! lives in that extractor and nowhere else. The build routes of dashboards,
+//! tabs and cards take `BuildUser` first instead, and check the folder.
 
 pub(super) mod alerts;
 pub(super) mod dashboards;
@@ -118,14 +119,21 @@ mod tests {
     use bi_store::models::Role;
     use serde_json::json;
 
-    use crate::test_support::{self, api_request, send, signed_in};
+    use crate::test_support::{self, api_request, fixtures, roles, send, signed_in};
 
-    /// Every admin route with a path that would match. The body is empty on
-    /// purpose: the admin check must answer before the body is read.
-    const ADMIN_ROUTES: &[(Method, &str)] = &[
+    /// Every admin route that is the admin's alone, with a path that would
+    /// match. The body is empty on purpose: the admin check must answer
+    /// before the body is read.
+    const ADMIN_ONLY: &[(Method, &str)] = &[
         (Method::GET, "/api/v1/admin/users"),
         (Method::POST, "/api/v1/admin/users"),
         (Method::PUT, "/api/v1/admin/users/1"),
+        (Method::PUT, "/api/v1/admin/users/1/password"),
+        (Method::POST, "/api/v1/admin/users/1/unlink"),
+        (Method::GET, "/api/v1/admin/roles"),
+        (Method::POST, "/api/v1/admin/roles"),
+        (Method::PUT, "/api/v1/admin/roles/1"),
+        (Method::DELETE, "/api/v1/admin/roles/1"),
         (Method::GET, "/api/v1/admin/projects"),
         (Method::POST, "/api/v1/admin/projects"),
         (Method::PUT, "/api/v1/admin/projects/1"),
@@ -136,22 +144,21 @@ mod tests {
         (Method::POST, "/api/v1/admin/folders"),
         (Method::PUT, "/api/v1/admin/folders/1"),
         (Method::DELETE, "/api/v1/admin/folders/1"),
-        (Method::GET, "/api/v1/admin/roles"),
-        (Method::POST, "/api/v1/admin/roles"),
-        (Method::PUT, "/api/v1/admin/roles/1"),
-        (Method::DELETE, "/api/v1/admin/roles/1"),
         (Method::GET, "/api/v1/admin/folders/1/viewers"),
         (Method::GET, "/api/v1/admin/permissions?user_id=1"),
         (Method::POST, "/api/v1/admin/permissions/databases"),
         (Method::DELETE, "/api/v1/admin/permissions/databases/1/1"),
         (Method::POST, "/api/v1/admin/permissions/folders"),
         (Method::DELETE, "/api/v1/admin/permissions/folders/1/1"),
-        (Method::POST, "/api/v1/admin/dashboards"),
-        (Method::PUT, "/api/v1/admin/dashboards/1"),
-        (Method::DELETE, "/api/v1/admin/dashboards/1"),
-        (Method::POST, "/api/v1/admin/dashboards/1/tabs"),
-        (Method::PUT, "/api/v1/admin/tabs/1"),
-        (Method::DELETE, "/api/v1/admin/tabs/1"),
+        (Method::GET, "/api/v1/admin/mail"),
+        (Method::GET, "/api/v1/admin/alerts"),
+        (Method::POST, "/api/v1/admin/alerts"),
+        (Method::POST, "/api/v1/admin/alerts/preview"),
+        (Method::POST, "/api/v1/admin/alerts/test"),
+        (Method::GET, "/api/v1/admin/alerts/1"),
+        (Method::PUT, "/api/v1/admin/alerts/1"),
+        (Method::DELETE, "/api/v1/admin/alerts/1"),
+        (Method::POST, "/api/v1/admin/alerts/1/check"),
         (Method::GET, "/api/v1/admin/schedules"),
         (Method::POST, "/api/v1/admin/schedules"),
         (Method::POST, "/api/v1/admin/schedules/preview"),
@@ -164,11 +171,26 @@ mod tests {
         (Method::GET, "/api/v1/admin/public-links"),
         (Method::POST, "/api/v1/admin/dashboards/1/public-links"),
         (Method::DELETE, "/api/v1/admin/public-links/1"),
+        (Method::PUT, "/api/v1/admin/settings"),
+    ];
+
+    /// The admin routes a written role that builds may use too, in its folders
+    /// (rule 16 of section 7).
+    const BUILD_ROUTES: &[(Method, &str)] = &[
+        (Method::POST, "/api/v1/admin/dashboards"),
+        (Method::PUT, "/api/v1/admin/dashboards/1"),
+        (Method::DELETE, "/api/v1/admin/dashboards/1"),
+        (Method::POST, "/api/v1/admin/dashboards/1/tabs"),
+        (Method::PUT, "/api/v1/admin/tabs/1"),
+        (Method::DELETE, "/api/v1/admin/tabs/1"),
         (Method::POST, "/api/v1/admin/widgets"),
         (Method::PUT, "/api/v1/admin/widgets/1"),
         (Method::DELETE, "/api/v1/admin/widgets/1"),
-        (Method::PUT, "/api/v1/admin/settings"),
     ];
+
+    fn every_admin_route() -> impl Iterator<Item = &'static (Method, &'static str)> {
+        ADMIN_ONLY.iter().chain(BUILD_ROUTES)
+    }
 
     #[tokio::test]
     async fn viewer_is_forbidden_on_every_admin_route() {
@@ -176,7 +198,22 @@ mod tests {
         let (_user, cookie) = signed_in(&state.pool, "v@x.com", Role::Viewer, 3600)
             .await
             .unwrap();
-        for (method, uri) in ADMIN_ROUTES {
+        for (method, uri) in every_admin_route() {
+            let request = api_request(method.clone(), uri, Some(&cookie), None);
+            let sent = send(&state, request).await.unwrap();
+            assert_eq!(sent.status, StatusCode::FORBIDDEN, "{method} {uri}");
+            assert_eq!(sent.body, json!({ "code": "forbidden" }), "{method} {uri}");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_builder_is_forbidden_on_every_admin_route_but_the_build_routes() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        let folder = fixtures::folder(&state.pool, "Main", 0).await;
+        let grants = [(folder.id, true)];
+        let role = roles::role(&state.pool, "Builders", &grants, &[]).await;
+        let (_user, cookie) = roles::holder(&state.pool, "b@x.com", role).await;
+        for (method, uri) in ADMIN_ONLY {
             let request = api_request(method.clone(), uri, Some(&cookie), None);
             let sent = send(&state, request).await.unwrap();
             assert_eq!(sent.status, StatusCode::FORBIDDEN, "{method} {uri}");
@@ -187,7 +224,7 @@ mod tests {
     #[tokio::test]
     async fn no_session_is_unauthenticated_on_every_admin_route() {
         let (_dir, state) = test_support::state().await.unwrap();
-        for (method, uri) in ADMIN_ROUTES {
+        for (method, uri) in every_admin_route() {
             let request = api_request(method.clone(), uri, None, None);
             let sent = send(&state, request).await.unwrap();
             assert_eq!(sent.status, StatusCode::UNAUTHORIZED, "{method} {uri}");

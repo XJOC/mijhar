@@ -31,6 +31,25 @@ pub fn writes_sql(role: Role) -> bool {
     is_admin(role)
 }
 
+/// Who a dashboard's answer is for: the admin reads everything, a builder of
+/// its folder also the questions of its cards, anyone else what is shown.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Reader {
+    Admin,
+    Builder,
+    Viewer,
+}
+
+pub fn reader(role: Role, access: &FolderAccess, folder_id: i64) -> Reader {
+    if is_admin(role) {
+        Reader::Admin
+    } else if access.builds(folder_id) {
+        Reader::Builder
+    } else {
+        Reader::Viewer
+    }
+}
+
 /// For routes that only an admin may use.
 pub fn require_admin(role: Role) -> Result<(), AppError> {
     if is_admin(role) {
@@ -323,6 +342,15 @@ mod tests {
         }
         let admin = FolderAccess::new(Role::Admin, &perms(&[], &[]), &tree());
         assert!((1..=7).all(|id| admin.builds(id)) && admin.builds_somewhere());
+    }
+
+    #[test]
+    fn a_builder_reads_as_one_only_where_they_build() {
+        let access = FolderAccess::new(Role::Viewer, &building(&[1], &[2]), &tree());
+        assert_eq!(reader(Role::Viewer, &access, 4), Reader::Builder);
+        assert_eq!(reader(Role::Viewer, &access, 3), Reader::Viewer);
+        let admin = FolderAccess::new(Role::Admin, &perms(&[], &[]), &tree());
+        assert_eq!(reader(Role::Admin, &admin, 3), Reader::Admin);
     }
 
     #[test]

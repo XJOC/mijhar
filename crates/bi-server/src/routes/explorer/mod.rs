@@ -13,17 +13,16 @@ use axum::http::{HeaderName, HeaderValue};
 use axum::response::{IntoResponse, Response};
 use bi_engine::explorer;
 use bi_engine::source::ProjectSource;
-use bi_store::StoreError;
 use bi_store::models::{Project, QuerySource, User};
+use bi_store::repos::permissions;
 use bi_store::repos::recent_views::Kind;
-use bi_store::repos::{permissions, projects};
 
 use crate::auth::CurrentUser;
 use crate::error::AppError;
 use crate::query::log::RunContext;
 use crate::query::slot::hold;
 use crate::query::{self, json_response};
-use crate::rbac;
+use crate::routes::access;
 use crate::routes::input::{PathParams, QueryParams};
 use crate::routes::me;
 use crate::state::AppState;
@@ -116,25 +115,14 @@ fn run_context(user: &User, source: &ProjectSource, kind: QuerySource) -> RunCon
     }
 }
 
-/// The project the user may browse. A project the user may not browse is
-/// `403` whether or not it exists, so a viewer cannot tell which ids are
-/// taken; only an admin sees `404`.
+/// `access::browsable_project` with the user's grants read for it.
 async fn browsable_project(
     state: &AppState,
     user: &User,
     project_id: i64,
 ) -> Result<Project, AppError> {
     let perms = permissions::for_user(&state.pool, user.id).await?;
-    let project = match projects::get(&state.pool, project_id).await {
-        Err(StoreError::NotFound) if !rbac::is_admin(user.role) => {
-            return Err(AppError::Forbidden);
-        }
-        found => found?,
-    };
-    if !rbac::can_browse(user.role, &perms, &project) {
-        return Err(AppError::Forbidden);
-    }
-    Ok(project)
+    access::browsable_project(&state.pool, user.role, &perms, project_id).await
 }
 
 /// The source of a project the user may browse, and that may run queries.

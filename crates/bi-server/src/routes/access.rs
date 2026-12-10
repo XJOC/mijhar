@@ -1,12 +1,13 @@
-//! What of the folder tree the signed-in user sees, for the routes that name a
-//! dashboard or a card by id.
+//! What the signed-in user sees and browses, for the routes that name a
+//! dashboard, a card or a database by id.
 
-use bi_store::models::{Dashboard, Role};
-use bi_store::repos::{dashboards, folders, permissions};
+use bi_store::StoreError;
+use bi_store::models::{Dashboard, Project, Role, UserPermissions};
+use bi_store::repos::{dashboards, folders, permissions, projects};
 use sqlx::SqlitePool;
 
 use crate::error::AppError;
-use crate::rbac::FolderAccess;
+use crate::rbac::{self, FolderAccess};
 
 /// The one read of grants and of the tree a request needs, however many
 /// dashboards or cards it asks about.
@@ -32,6 +33,25 @@ pub async fn open_dashboard(
         return Err(AppError::Forbidden);
     }
     Ok(dashboard)
+}
+
+/// The database the user may browse. One they may not browse is `403` whether
+/// or not it exists, so a viewer cannot tell which ids are taken; only an
+/// admin sees `404`.
+pub async fn browsable_project(
+    pool: &SqlitePool,
+    role: Role,
+    perms: &UserPermissions,
+    project_id: i64,
+) -> Result<Project, AppError> {
+    let project = match projects::get(pool, project_id).await {
+        Err(StoreError::NotFound) if !rbac::is_admin(role) => return Err(AppError::Forbidden),
+        found => found?,
+    };
+    if !rbac::can_browse(role, perms, &project) {
+        return Err(AppError::Forbidden);
+    }
+    Ok(project)
 }
 
 /// The name of the project a folder is in, for a message that says where it
