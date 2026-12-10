@@ -2,6 +2,7 @@
 // والهوية والسجل" in PROJECT_PLAN.md section 8). Change the plan first, then this file.
 // `project` in all of them is the database a query ran on.
 
+import { apiGet } from './client';
 import type { ChartType, TextCardType } from './types';
 
 export type LogPeriod = '24h' | '7d' | '30d' | '90d';
@@ -139,4 +140,36 @@ export interface LogAround {
   run: LogRun;
   /** Up to 40 runs of the group, oldest first, the run among them. */
   strip: RunTick[];
+}
+
+/** The query string of a log request: what is absent or empty is left out. */
+export function logQuery(params: LogPageParams): string {
+  const search = new URLSearchParams();
+  for (const [name, value] of Object.entries(params)) {
+    if (value !== undefined && value !== '') {
+      search.set(name, String(value));
+    }
+  }
+  const text = search.toString();
+  return text === '' ? '' : `?${text}`;
+}
+
+export const logKeys = {
+  /** Every log request, so one refresh reaches all that are on screen. */
+  all: ['admin', 'query-logs'] as const,
+  groups: (filters: LogFilters) => ['admin', 'query-logs', 'groups', filters] as const,
+  runs: (params: LogPageParams) => ['admin', 'query-logs', 'runs', params] as const,
+  around: (id: number) => ['admin', 'query-logs', 'around', id] as const,
+};
+
+export function fetchLogGroups(filters: LogFilters, signal?: AbortSignal): Promise<LogGroups> {
+  return apiGet<LogGroups>(`/admin/query-logs/groups${logQuery(filters)}`, signal);
+}
+
+export function fetchLogRuns(params: LogPageParams, signal?: AbortSignal): Promise<LogPage> {
+  return apiGet<LogPage>(`/admin/query-logs${logQuery(params)}`, signal);
+}
+
+export function fetchLogAround(id: number, signal?: AbortSignal): Promise<LogAround> {
+  return apiGet<LogAround>(`/admin/query-logs/${String(id)}/around`, signal);
 }

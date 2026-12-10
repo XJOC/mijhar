@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 
-import type { LogAround, LogGroups, LogPage, LogRun, RunTick } from './queryLog';
+import { logQuery, type LogAround, type LogGroups, type LogPage, type LogRun, type RunTick } from './queryLog';
 
 // The type check is the test here: it holds the shapes the server's own tests expect.
 const run = {
@@ -63,4 +63,10 @@ test('a group is a card, or a source of one database, and the menus count every 
     },
   } satisfies LogGroups;
   expect(answer.groups.map((group) => group.card === null)).toEqual([false, true]);
+});
+
+test('a log request sends only what is set, and user 0 is a value', () => {
+  expect(logQuery({})).toBe('');
+  expect(logQuery({ period: '7d', status: '', user: 0 })).toBe('?period=7d&user=0');
+  expect(logQuery({ group: 'explorer:2', sort: 'duration', cursor: '9.1700000000.4' })).toBe('?group=explorer%3A2&sort=duration&cursor=9.1700000000.4');
 });
