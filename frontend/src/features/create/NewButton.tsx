@@ -12,6 +12,7 @@ import { useMenuFollowsButton } from '../dashboards/menuPlacement';
 import { ErrorBoundary } from '../dashboards/ErrorBoundary';
 import { routePlace } from '../workspace/currentProject';
 import { useWorkspaceTree } from '../workspace/useWorkspaceTree';
+import { folderOf } from '../workspace/treeModel';
 import type { CreateKind } from './CreateDialog';
 import { newItems, type NewItem } from './newItems';
 import { newCardAddress, newChoices, type NewChoices } from './newChoices';
@@ -125,7 +126,8 @@ export function NewButton() {
     }
   }, [creating]);
 
-  const choices = tree.data === undefined ? null : newChoices(tree.data.projects, admin, routePlace(location.pathname, location.search));
+  const choices =
+    tree.data === undefined ? null : newChoices(tree.data.projects, admin, routePlace(location.pathname, location.search), tree.data.databases.length > 0);
   if (choices === null) {
     return null;
   }
@@ -134,6 +136,11 @@ export function NewButton() {
     if (item.key === 'card') {
       if (choices?.card.state === 'ready') {
         void navigate(newCardAddress(choices.card.dashboardId, location));
+      }
+    } else if (item.key === 'question') {
+      const folder = choices?.question?.folder;
+      if (folder !== undefined) {
+        void navigate(`/questions/new?folder=${String(folderOf(folder).id)}`);
       }
     } else {
       setCreating(item.key);

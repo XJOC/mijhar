@@ -17,6 +17,8 @@ export interface NewChoices {
   /** Where a new dashboard lands unless another is picked: the open folder, else the first. */
   dashboardFolder: FolderPath | undefined;
   card: CardChoice;
+  /** Where a new question would be saved; null for a person who uses no database, who writes none. */
+  question: { folder: FolderPath | undefined } | null;
   /**
    * Where a new folder may go, and the one picked at first: any folder for the admin, whose first one is a project
    * while there is none, and the folders they build in for anyone else.
@@ -30,7 +32,7 @@ export interface Place {
 }
 
 /** Null for a person who may create nothing, who then sees no button. */
-export function newChoices(projects: readonly WorkspaceFolder[], admin: boolean, place: Place): NewChoices | null {
+export function newChoices(projects: readonly WorkspaceFolder[], admin: boolean, place: Place, usesDatabase: boolean): NewChoices | null {
   const all = folderPaths(projects);
   const builds = (path: FolderPath) => admin || folderOf(path).can_build === true;
   const buildable = all.filter((path) => !folderOf(path).path_only && builds(path));
@@ -45,10 +47,13 @@ export function newChoices(projects: readonly WorkspaceFolder[], admin: boolean,
     card = builds(open.path) ? { state: 'ready', dashboardId: open.dashboard.id, title: open.dashboard.title } : { state: 'forbidden' };
   }
   const parents = admin ? all : buildable;
+  const dashboardFolder = buildable.find(here) ?? buildable[0];
   return {
     buildable,
-    dashboardFolder: buildable.find(here) ?? buildable[0],
+    dashboardFolder,
     card,
+    // A question is saved beside the dashboards: in the open folder when they build there.
+    question: usesDatabase ? { folder: dashboardFolder } : null,
     folder: { parents, preset: parents.find(here) ?? parents[0] },
   };
 }
