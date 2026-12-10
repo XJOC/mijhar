@@ -1212,7 +1212,7 @@
   "rows.forbidden_title": "The rows need access to this dashboard",
   "rows.forbidden_body": "You no longer have access to this dashboard. Ask an admin for it.",
   "rows.gone_title": "This card no longer shows rows",
-  "rows.gone_body": "The dashboard's administrator may have changed its settings after this link was sent to you. The figures on the dashboard are not affected.",
+  "rows.gone_body": "The dashboard's admin may have changed its settings after this link was sent to you. The figures on the dashboard are not affected.",
   "rows.bad_link_title": "This link does not point to rows",
   "rows.bad_link_body": "The link is incomplete: it has no card, column, or value. Open the rows by clicking a mark on the dashboard.",
   "rows.open_editor": "Open the card in the editor",
