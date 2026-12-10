@@ -58,6 +58,10 @@
 * chrono غير مصانة (RUSTSEC-2026-0543)، ولم تُغيَّر.
 * لم يُشغَّل `just mem-linux` بعد إصلاحات الأمان.
 
+**قبل 2.0.0 (2026-12-10):**
+* الذاكرة على Linux بعد الهدوء 56 إلى 60 MB فوق حد 50 (`just mem-linux`، ثلاث مرات، aarch64). آخر نجاح mem-argon2 (32 إلى 36). ليس Excel ولا trim. يلزم مسار يبحث بين mem-argon2 و`main`، ويجرّب amd64. المالك أجّل الأداء لبعد الإصدار الثاني، فنُشر 2.0.0 والـREADME يذكر الرقم.
+* ملاحظات مراجعة sec-v2 المؤجلة: 404 مقابل 403 للباني يكشف وجود المعرّف، وقراءة الهوية من SQLite مع كل تحميل صفحة، وسطر في الوثائق عن روابط بطاقات النص. قائمة "نقل إلى" تبقى مفعّلة للباني والخادم يرد `edit_locked`، وإعداد النقر في بطاقة SQL المدير يُبقيه الخادم بصمت، ونص `errors.identity_logo_unsafe` لا يذكر ملفات Inkscape.
+
 **اختبارات متقطعة:**
 * `bi-server/tests/public_links.rs` (`a_card_of_another_dashboard_is_not_found_with_a_valid_token` و`a_body_cannot_change_the_saved_filters`): `free_address()` يختار منفذاً ثم يشغّل الخادم عليه، فيسبقه اختبار آخر تحت الحمل ويخرج الخادم قبل "listening" (`Disconnected`). العلاج: الخادم يربط المنفذ 0 ويطبع عنوانه، أو إعادة المحاولة.
 * `bi-store`: `a_name_outside_one_to_sixty_characters_fails_the_schema` فشل مرة بـ`database is locked`.

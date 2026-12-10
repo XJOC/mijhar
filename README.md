@@ -6,7 +6,7 @@
 
 **A lightweight, open-source alternative to Metabase**
 
-Read-only SQL dashboards and a table explorer for MySQL and MariaDB, in one binary under 50 MB of memory.
+Read-only SQL dashboards and a table explorer for MySQL and MariaDB, in one small binary.
 
 [![Release](https://img.shields.io/github/v/release/XJOC/mijhar?style=flat-square&color=4cb5d5)](https://github.com/XJOC/mijhar/releases)
 [![License](https://img.shields.io/badge/license-MIT-4cb5d5?style=flat-square)](LICENSE)
@@ -37,7 +37,7 @@ Read-only SQL dashboards and a table explorer for MySQL and MariaDB, in one bina
 <td width="50%" valign="top">
 
 ### ⚡ Small
-One executable serves the interface and the API. Its own data is one SQLite file. Memory stays under 50 MB after load.
+One executable serves the interface and the API. Its own data is one SQLite file. Memory settles near 60 MB on Linux after load; bringing it back under 50 MB is the next 2.0.x goal.
 
 </td>
 <td width="50%" valign="top">
