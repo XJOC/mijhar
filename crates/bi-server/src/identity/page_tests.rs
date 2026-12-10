@@ -81,7 +81,7 @@ async fn a_client_identity_is_on_the_page_before_any_script_runs() {
     assert!(!body.contains("fixture"));
     assert_eq!(body.matches(r#"rel="icon""#).count(), 1);
     assert!(body.contains(r#"href="/identity-icon.svg?v="#), "{body}");
-    let expected = "<style>\
+    let expected = "<style id=\"identity-tokens\">\
         :root{--color-accent:#4064C8;--color-accent-text:#5A82E9;--color-on-accent:#FFFFFF}\
         :root[data-theme='light'],[data-theme='light']\
         {--color-accent:#2747A8;--color-accent-text:#2747A8;--color-on-accent:#FFFFFF}\
@@ -123,7 +123,7 @@ async fn a_name_alone_changes_the_title_and_the_icon_and_no_colour() {
     let (_, _, body) = get(&state, "/", None).await;
     assert!(body.contains("<title>ours</title>"));
     assert!(body.contains("/identity-icon.svg?v="));
-    assert!(!body.contains("<style>"));
+    assert!(!body.contains("<style"));
 }
 
 #[tokio::test]
@@ -191,7 +191,7 @@ fn the_real_page_is_personalised() {
     assert!(!page.contains("/favicon.svg"), "{page}");
     assert_eq!(page.matches(r#"rel="icon""#).count(), 1);
     let themed = palette::tokens(crate::identity::color::Rgb::new(0x27_47_A8)).unwrap();
-    assert!(style(&themed).starts_with("<style>:root{"));
+    assert!(style(&themed).starts_with("<style id=\"identity-tokens\">:root{"));
 }
 
 /// Four settings and the logos from SQLite and the tokens computed, on every

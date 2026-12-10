@@ -1,5 +1,5 @@
 {
-  "note": "Brand colours in, theme tokens or a refusal out (plan 2.30). The Rust and the browser derivations both run this table. primary null is Mijhar's own colour, whose tokens stay hand-tuned (null).",
+  "note": "Brand colours in, theme tokens or a refusal out (plan 2.30). The Rust and the browser derivations both run this table. primary null is Mijhar's own colour, whose tokens stay hand-tuned (null). Colours are the strings sent to the server: a field may accept shorter forms, but sends #RRGGBB, so the identity_color_invalid cases are about what is sent.",
   "cases": [
     {"name":"the design example: moved for the dark theme only","primary":"#2747A8","second":null,"tokens":{"dark":{"accent":"#4064C8","accent_text":"#5A82E9","on_accent":"#FFFFFF"},"light":{"accent":"#2747A8","accent_text":"#2747A8","on_accent":"#FFFFFF"}},"second_fills":null,"error":null},
     {"name":"lower case is read as upper case","primary":"#2747a8","second":null,"tokens":{"dark":{"accent":"#4064C8","accent_text":"#5A82E9","on_accent":"#FFFFFF"},"light":{"accent":"#2747A8","accent_text":"#2747A8","on_accent":"#FFFFFF"}},"second_fills":null,"error":null},

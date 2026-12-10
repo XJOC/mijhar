@@ -61,7 +61,8 @@ fn icon_link(brand: &Brand, logo: Option<&LogoMeta>) -> String {
 
 /// The tokens over the ones `tokens.css` sets, for both themes, and for a
 /// light device before the bundle has chosen a theme. Every value is a colour
-/// the server derived, so nothing a user typed reaches the CSS.
+/// the server derived, so nothing a user typed reaches the CSS. The id lets
+/// the UI replace the element when the identity is saved.
 fn style(tokens: &Themed<Tokens>) -> String {
     let values = |tokens: &Tokens| {
         format!(
@@ -71,7 +72,8 @@ fn style(tokens: &Themed<Tokens>) -> String {
     };
     let (dark, light) = (values(&tokens.dark), values(&tokens.light));
     format!(
-        "<style>:root{{{dark}}}:root[data-theme='light'],[data-theme='light']{{{light}}}\
+        "<style id=\"identity-tokens\">:root{{{dark}}}\
+         :root[data-theme='light'],[data-theme='light']{{{light}}}\
          @media (prefers-color-scheme:light){{:root:not([data-theme]){{{light}}}}}</style>"
     )
 }
