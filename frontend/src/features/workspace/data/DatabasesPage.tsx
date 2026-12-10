@@ -105,7 +105,8 @@ export function DatabasesPage() {
         {admin && count > 0 && <ConnectionsLink />}
       </MapHead>
       {tree.isPending && <CellSkeletons />}
-      {tree.isError && <ErrorState error={tree.error} onRetry={() => void tree.refetch()} />}
+      {/* A later reload that fails keeps the list already shown. */}
+      {tree.isError && databases === undefined && <ErrorState error={tree.error} onRetry={() => void tree.refetch()} />}
       {databases !== undefined && (count === 0 ? <NoDatabases /> : <Cells databases={databases} />)}
     </div>
   );
