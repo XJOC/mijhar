@@ -32,6 +32,7 @@ pub const NOT_SQLITE: &str = "MIJHAR_SQLITE_TEST_NOT_SQLITE";
 pub const UNSET: &str = "MIJHAR_SQLITE_TEST_NEVER_SET";
 /// Files a test makes for itself, in the folder; the variables are set with the
 /// others so that no test changes the environment later.
+pub const NOT_A_DATABASE: &str = "MIJHAR_SQLITE_TEST_NOT_A_DATABASE";
 pub const SWAP: &str = "MIJHAR_SQLITE_TEST_SWAP";
 pub const LOCKED: &str = "MIJHAR_SQLITE_TEST_LOCKED";
 
@@ -65,6 +66,9 @@ INSERT INTO orders (customer_id, total, status, created_at, shipped, paid) VALUE
 CREATE TABLE notes (id INTEGER PRIMARY KEY, order_id INTEGER REFERENCES orders, body TEXT);
 CREATE TABLE tags (id INTEGER PRIMARY KEY, customer_id INTEGER REFERENCES Customers (ID));
 CREATE VIEW big_orders AS SELECT id, total FROM orders WHERE total > 100;
+-- A function this library lacks, as a file made by another program may use.
+CREATE VIEW unreadable_view AS SELECT no_such_function(id) AS x FROM customers;
+CREATE VIEW unsafe_view AS SELECT load_extension('nope') AS x;
 CREATE TABLE "weird ""name""" ("col ""q""" TEXT, "select" INTEGER, PRIMARY KEY ("select"));
 INSERT INTO "weird ""name""" VALUES ('x', 1);
 
@@ -131,6 +135,8 @@ pub fn fixtures() -> &'static Fixtures {
         .join()
         .expect("the files are made");
 
+        let text = dir.join("text.db");
+        std::fs::write(&text, b"s3cret file text, not a database at all\n").expect("a text file");
         let link = dir.join("link.db");
         std::os::unix::fs::symlink(&sales, &link).expect("a link");
         let pipe = dir.join("pipe.db");
@@ -150,6 +156,7 @@ pub fn fixtures() -> &'static Fixtures {
             std::env::set_var(RELATIVE, "sqlite://sales.db");
             std::env::set_var(WITH_OPTIONS, format!("{}?mode=rwc", url(&sales)));
             std::env::set_var(NOT_SQLITE, "mysql://reader:s3cret@db.example.com/sales");
+            std::env::set_var(NOT_A_DATABASE, url(&text));
             std::env::set_var(SWAP, url(&dir.join("swap").join("swap.db")));
             std::env::set_var(LOCKED, url(&dir.join("locked.db")));
         }

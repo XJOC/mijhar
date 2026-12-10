@@ -13,8 +13,8 @@ use bi_engine::EngineError;
 use bi_engine::executor::{Format, Status};
 use bi_engine::source::Sources;
 use sqlite_support::{
-    FOLDER, LINK, LOCKED, MISSING, NOT_SQLITE, PIPE, RELATIVE, SALES, SWAP, UNSET, WITH_OPTIONS,
-    fixtures, json_of, project, run, run_in, sales, snapshot,
+    FOLDER, LINK, LOCKED, MISSING, NOT_A_DATABASE, NOT_SQLITE, PIPE, RELATIVE, SALES, SWAP, UNSET,
+    WITH_OPTIONS, fixtures, json_of, project, run, run_in, sales, snapshot,
 };
 use sqlx::Connection as _;
 use sqlx::sqlite::{SqliteConnectOptions, SqliteConnection};
@@ -154,6 +154,25 @@ async fn a_file_that_is_missing_or_not_a_regular_file_is_not_opened_or_made() {
         "a file was made"
     );
     assert!(!fixtures().dir.join("sales.db?mode=rwc").exists());
+}
+
+#[tokio::test]
+async fn a_file_that_is_not_a_database_is_an_error_that_shows_none_of_it() {
+    fixtures();
+    let execution = run_in(
+        &Sources::new(),
+        &project(35, NOT_A_DATABASE),
+        "SELECT 1",
+        Format::Json,
+    )
+    .await;
+    assert_eq!(execution.status, Status::Error);
+    let message = execution
+        .error
+        .as_ref()
+        .map(ToString::to_string)
+        .unwrap_or_default();
+    assert!(!message.contains("s3cret"), "{message}");
 }
 
 #[tokio::test]

@@ -16,7 +16,7 @@ use bi_engine::limits::QueryLimiter;
 use bi_engine::source::Sources;
 use bi_engine::template::{VarKind, Variable};
 use serde_json::{Value, json};
-use sqlite_support::{body, json_of, sales};
+use sqlite_support::{body, json_of, run, sales};
 
 fn table(name: &str) -> TableQuery<'_> {
     TableQuery {
@@ -121,6 +121,22 @@ async fn a_declared_type_loses_its_size_and_a_name_with_quotes_is_kept() {
     let weird = catalog.table("weird \"name\"").unwrap();
     assert_eq!(weird.columns[0].name, "col \"q\"");
     assert!(weird.columns[1].primary_key);
+}
+
+#[tokio::test]
+async fn a_view_the_library_cannot_read_leaves_the_catalog_whole() {
+    // `unreadable_view` calls a function this build lacks, and `unsafe_view`
+    // one that a view may not call: the other tables still list.
+    let catalog = schema(&Sources::new(), &QueryLimiter::new(4), &sales(1))
+        .await
+        .unwrap();
+    assert!(catalog.table("customers").is_some());
+    assert!(catalog.table("unreadable_view").is_none());
+    assert!(catalog.table("unsafe_view").is_none());
+    for sql in ["SELECT * FROM unreadable_view", "SELECT * FROM unsafe_view"] {
+        let execution = run(sql, Format::Json).await;
+        assert_eq!(execution.error, Some(EngineError::QueryFailed), "{sql}");
+    }
 }
 
 #[tokio::test]

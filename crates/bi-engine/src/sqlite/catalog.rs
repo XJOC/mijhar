@@ -26,18 +26,13 @@ const TABLES: &str = "SELECT name, type FROM sqlite_schema \
 
 /// `table_xinfo` lists the generated columns `SELECT *` returns, and a
 /// virtual table's hidden ones (`hidden` 1), which it does not.
-const COLUMNS: &str = "SELECT m.name, c.name, c.type, c.\"notnull\", c.pk \
-     FROM sqlite_schema m, pragma_table_xinfo(m.name) c \
-     WHERE m.type IN ('table', 'view') AND substr(m.name, 1, 7) <> 'sqlite_' \
-     AND c.hidden IN (0, 2, 3) \
-     ORDER BY m.name, c.cid LIMIT ?";
+const COLUMNS: &str = "SELECT name, type, \"notnull\", pk FROM pragma_table_xinfo(?) \
+     WHERE hidden IN (0, 2, 3) ORDER BY cid LIMIT ?";
 
 /// `to` is NULL when the key names a table and not its column: the table's
 /// primary key then.
-const RELATIONS: &str = "SELECT m.name, f.\"from\", f.\"table\", f.\"to\" \
-     FROM sqlite_schema m, pragma_foreign_key_list(m.name) f \
-     WHERE m.type = 'table' AND substr(m.name, 1, 7) <> 'sqlite_' \
-     ORDER BY m.name, f.id, f.seq LIMIT ?";
+const RELATIONS: &str = "SELECT \"from\", \"table\", \"to\" FROM pragma_foreign_key_list(?) \
+     ORDER BY id, seq LIMIT ?";
 
 /// A foreign key as the file spells it: SQLite compares table names without
 /// regard to letter case, the explorer does not.
@@ -65,7 +60,7 @@ pub(crate) async fn load(pool: &SqlitePool, deadline: Instant) -> Result<Catalog
 
 async fn read_catalog(conn: &mut PoolConnection<Sqlite>) -> Result<Catalog, EngineError> {
     let mut tables = Vec::new();
-    each_row(conn, TABLES, MAX_TABLES, |row| {
+    each_row(conn, TABLES, None, MAX_TABLES, |row| {
         let kind: String = row.try_get(1)?;
         tables.push(Table {
             name: row.try_get(0)?,
@@ -80,39 +75,103 @@ async fn read_catalog(conn: &mut PoolConnection<Sqlite>) -> Result<Catalog, Engi
     })
     .await?;
     let mut catalog = Catalog::new(tables);
+    let keys = read_members(conn, &mut catalog).await?;
+    for relation in keys {
+        attach(&mut catalog, relation);
+    }
+    Ok(catalog)
+}
 
-    each_row(conn, COLUMNS, MAX_COLUMNS, |row| {
-        let table: String = row.try_get(0)?;
-        let declared: Option<String> = row.try_get(2)?;
-        let pk: i64 = row.try_get(4)?;
-        // A table created between the two queries is left out.
-        if let Some(table) = catalog.table_mut(&table) {
-            table.columns.push(Column {
-                name: row.try_get(1)?,
-                data_type: type_name(declared.as_deref().unwrap_or_default()),
-                nullable: row.try_get::<i64, _>(3)? == 0,
-                primary_key: pk > 0,
-            });
+/// Fills in the columns of every table and returns their foreign keys. One
+/// table at a time, so that a view or a virtual table the library cannot read
+/// (a function or a module this build lacks) leaves that one out and not the
+/// whole catalog.
+async fn read_members(
+    conn: &mut PoolConnection<Sqlite>,
+    catalog: &mut Catalog,
+) -> Result<Vec<RawRelation>, EngineError> {
+    let names: Vec<(String, bool)> = catalog
+        .tables
+        .iter()
+        .map(|table| (table.name.clone(), table.view))
+        .collect();
+    let (mut columns, mut relations) = (0, 0);
+    let mut keys = Vec::new();
+    let mut unreadable = Vec::new();
+    for (name, view) in names {
+        let found = match table_columns(conn, &name, MAX_COLUMNS - columns).await {
+            Ok(found) => found,
+            Err(EngineError::QueryFailed) => {
+                unreadable.push(name);
+                continue;
+            }
+            Err(error) => return Err(error),
+        };
+        columns += i64::try_from(found.len()).unwrap_or(i64::MAX);
+        // A key that cannot be read is no relation, not a missing table.
+        let found_keys = if view {
+            Vec::new()
+        } else {
+            match table_relations(conn, &name, MAX_RELATIONS - relations).await {
+                Ok(found) => found,
+                Err(EngineError::QueryFailed) => Vec::new(),
+                Err(error) => return Err(error),
+            }
+        };
+        relations += i64::try_from(found_keys.len()).unwrap_or(i64::MAX);
+        keys.extend(found_keys);
+        if let Some(table) = catalog.table_mut(&name) {
+            table.columns = found;
         }
-        Ok(())
-    })
-    .await?;
+    }
+    if !unreadable.is_empty() {
+        tracing::info!(count = unreadable.len(), "tables the library cannot read");
+        catalog
+            .tables
+            .retain(|table| !unreadable.contains(&table.name));
+    }
+    Ok(keys)
+}
 
-    let mut raw = Vec::new();
-    each_row(conn, RELATIONS, MAX_RELATIONS, |row| {
-        raw.push(RawRelation {
-            table: row.try_get(0)?,
-            column: row.try_get(1)?,
-            ref_table: row.try_get(2)?,
-            ref_column: row.try_get(3)?,
+/// The columns of one table or view, at most `room` of them.
+async fn table_columns(
+    conn: &mut PoolConnection<Sqlite>,
+    table: &str,
+    room: i64,
+) -> Result<Vec<Column>, EngineError> {
+    let mut found = Vec::new();
+    each_row(conn, COLUMNS, Some(table), room, |row| {
+        let declared: Option<String> = row.try_get(1)?;
+        found.push(Column {
+            name: row.try_get(0)?,
+            data_type: type_name(declared.as_deref().unwrap_or_default()),
+            nullable: row.try_get::<i64, _>(2)? == 0,
+            primary_key: row.try_get::<i64, _>(3)? > 0,
         });
         Ok(())
     })
     .await?;
-    for relation in raw {
-        attach(&mut catalog, relation);
-    }
-    Ok(catalog)
+    Ok(found)
+}
+
+/// The foreign keys of one table, at most `room` of them.
+async fn table_relations(
+    conn: &mut PoolConnection<Sqlite>,
+    table: &str,
+    room: i64,
+) -> Result<Vec<RawRelation>, EngineError> {
+    let mut found = Vec::new();
+    each_row(conn, RELATIONS, Some(table), room, |row| {
+        found.push(RawRelation {
+            table: table.to_owned(),
+            column: row.try_get(0)?,
+            ref_table: row.try_get(1)?,
+            ref_column: row.try_get(2)?,
+        });
+        Ok(())
+    })
+    .await?;
+    Ok(found)
 }
 
 /// The declared type as the other engines name theirs: lower case, without
@@ -165,14 +224,21 @@ fn attach(catalog: &mut Catalog, relation: RawRelation) {
 }
 
 /// Runs one catalog query and hands each row to `on_row`. More than `max`
-/// rows fails the whole catalog rather than showing part of it.
+/// rows fails the whole catalog rather than showing part of it. The query
+/// takes the table's name first, when `table` is given, and then the limit.
 async fn each_row(
     conn: &mut PoolConnection<Sqlite>,
     sql: &'static str,
+    table: Option<&str>,
     max: i64,
     mut on_row: impl FnMut(&SqliteRow) -> Result<(), sqlx::Error>,
 ) -> Result<(), EngineError> {
-    let mut rows = sqlx::query(sql).bind(max + 1).fetch(&mut **conn);
+    let query = sqlx::query(sql);
+    let query = match table {
+        Some(table) => query.bind(table),
+        None => query,
+    };
+    let mut rows = query.bind(max + 1).fetch(&mut **conn);
     let mut seen = 0;
     while let Some(row) = rows.try_next().await.map_err(|e| read::query_error(&e))? {
         seen += 1;
