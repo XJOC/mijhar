@@ -65,6 +65,24 @@ test('a PostgreSQL project cannot pick the screen method', () => {
   expect(radio(html, 'screen')).toContain('disabled');
 });
 
+test('the type list offers SQLite, and a SQLite project has no screen method and no database name', () => {
+  const html = render({ ...EMPTY_PROJECT, kind: 'sqlite', method: 'env' });
+  expect(html).toContain('<option value="sqlite"');
+  expect(radio(html, 'screen')).toContain('disabled');
+  expect(html).toContain(t('projects.method_screen_sqlite'));
+  expect(html).not.toContain(t('projects.method_screen_postgres'));
+  // The file's own name is fixed, so the form does not ask for it.
+  expect(html).not.toContain(t('projects.db_name'));
+  expect(html).not.toContain(t('projects.db_name_postgres'));
+  expect(html).toContain(t('projects.env_url_key_hint_sqlite'));
+  expect(html).not.toContain(t('projects.env_url_key_hint'));
+});
+
+test('MySQL and PostgreSQL keep their database name field', () => {
+  expect(render()).toContain(t('projects.db_name'));
+  expect(render({ ...EMPTY_PROJECT, kind: 'postgres', method: 'env' })).toContain(t('projects.db_name_postgres'));
+});
+
 test('leaving the screen method warns that the saved password goes with it', () => {
   expect(render({ ...saved, method: 'env' }, true)).toContain(t('projects.method_env_drops'));
 });

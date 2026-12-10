@@ -59,6 +59,7 @@ async fn the_catalog_lists_tables_views_columns_and_keys() {
         names,
         [
             "big_orders",
+            "blobs",
             "customers",
             "notes",
             "numbers",

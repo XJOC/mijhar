@@ -35,6 +35,7 @@ pub const UNSET: &str = "MIJHAR_SQLITE_TEST_NEVER_SET";
 pub const NOT_A_DATABASE: &str = "MIJHAR_SQLITE_TEST_NOT_A_DATABASE";
 pub const SWAP: &str = "MIJHAR_SQLITE_TEST_SWAP";
 pub const LOCKED: &str = "MIJHAR_SQLITE_TEST_LOCKED";
+pub const REPLACED: &str = "MIJHAR_SQLITE_TEST_REPLACED";
 
 const SALES_SCHEMA: &str = r#"
 CREATE TABLE customers (
@@ -96,12 +97,20 @@ INSERT INTO types VALUES
    '2024-05-06T07:08:09Z', '2024-02-30 07:08:09', 2, 0, 7, 0.1, '2024-05-06 07:08:09'),
   (4, 9007199254740993, -9e999, '', x'ff', NULL, '2024-05-06 07:08:09', '2024-05-06T07:08', NULL, 0, 5, x'0a', 1, NULL);
 
+-- A blob whose hex is twice what an output of the default size can hold.
+CREATE TABLE blobs (id INTEGER PRIMARY KEY, b BLOB);
+INSERT INTO blobs VALUES (1, zeroblob(3000000)), (2, x'01');
+
 CREATE TABLE numbers (n INTEGER PRIMARY KEY);
 WITH RECURSIVE c(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM c WHERE n < 100000)
   INSERT INTO numbers SELECT n FROM c;
 "#;
 
 const OTHER_SCHEMA: &str = "CREATE TABLE secret (x TEXT); INSERT INTO secret VALUES ('hidden');";
+
+/// The heap limit is one for the whole process, so a test that fills it would
+/// make an innocent one beside it fail: the tests that fill it take turns.
+pub static HEAVY: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 pub struct Fixtures {
     pub dir: PathBuf,
@@ -159,6 +168,7 @@ pub fn fixtures() -> &'static Fixtures {
             std::env::set_var(NOT_A_DATABASE, url(&text));
             std::env::set_var(SWAP, url(&dir.join("swap").join("swap.db")));
             std::env::set_var(LOCKED, url(&dir.join("locked.db")));
+            std::env::set_var(REPLACED, url(&dir.join("replaced.db")));
         }
         Fixtures { dir, sales, other }
     })

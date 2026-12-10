@@ -18,6 +18,7 @@ const LIMIT_LABELS: Record<LimitKey, MessageKey> = {
 const KINDS: readonly { kind: SourceKind; label: MessageKey }[] = [
   { kind: 'mysql', label: 'projects.kind_mysql' },
   { kind: 'postgres', label: 'projects.kind_postgres' },
+  { kind: 'sqlite', label: 'projects.kind_sqlite' },
 ];
 
 function toKind(value: string): SourceKind | undefined {
