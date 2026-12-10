@@ -6,6 +6,7 @@ import { Icon } from '../../components/icons';
 import { t } from '../../i18n';
 import { useLink } from '../builder/BuilderContext';
 import { sourceKey } from '../builder/missing';
+import { useSubjectText } from '../questions/words';
 import { PhoneToggle, RunMeta } from './QueryPanel';
 import { RunButton } from './RunButton';
 import type { BuilderCard } from './useBuilderCard';
@@ -23,11 +24,12 @@ interface BuilderQueryPanelProps {
 
 /** The inline warning before the text is taken over: it detaches the card from the builder. Not a modal. */
 function DetachBand({ onStay, onDetach }: { onStay: () => void; onDetach: () => void }) {
+  const words = useSubjectText();
   return (
-    <div role="group" aria-label={t('builder.detach_title')} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 rounded-md border border-warn/55 bg-warn/7 px-3 py-2.5">
+    <div role="group" aria-label={words('builder.detach_title')} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 rounded-md border border-warn/55 bg-warn/7 px-3 py-2.5">
       <p className="flex max-w-[62ch] items-start gap-2 text-label text-ink text-pretty">
         <Icon name="warn" size={16} className="mt-1 text-warn" />
-        <span>{t('builder.detach_warning')}</span>
+        <span>{words('builder.detach_warning')}</span>
       </p>
       <div className="flex gap-2">
         <Button onClick={onStay}>{t('builder.detach_stay')}</Button>

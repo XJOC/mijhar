@@ -2,6 +2,7 @@ import { memo, useMemo, type ReactNode } from 'react';
 
 import type { FilterValues, Layout, Widget } from '../../api/types';
 import { t } from '../../i18n';
+import { questionPath } from '../questions/path';
 import { CardFrame } from './arrange/BoardHost';
 import type { Cell } from './arrange/placement';
 import { useLook, type LookStore } from './arrange/store';
@@ -23,6 +24,8 @@ interface TabBoardProps {
   admin: boolean;
   /** The user builds here and nothing locks the whole dashboard, so its cards open in the editor. */
   editable: boolean;
+  /** Whether this person may keep a card's own query as a saved question. */
+  savable: (widget: Widget) => boolean;
   /** The project a card reads, for admins; null where it is the dashboard's own. */
   databaseName: (databaseId: number | null) => string | null;
   /** What arrange mode says about each card while it is open. */
@@ -40,12 +43,16 @@ interface BoardCardProps {
   editTo: string | undefined;
   /** Why this card in particular stays closed. */
   locked: string | undefined;
+  /** The page of the saved question the card shows. */
+  questionTo: string | undefined;
+  savable: boolean;
   databaseName: string | null;
   place: Cell | undefined;
 }
 
 /** One card. Memoized, so a card moved in arrange mode is not drawn again: only its frame is. */
-const BoardCard = memo(function BoardCard({ widget, width, height, layout, filters, onClearFilters, editTo, locked, databaseName, place }: BoardCardProps) {
+const BoardCard = memo(function BoardCard(props: BoardCardProps) {
+  const { widget, width, height, layout, filters, onClearFilters, editTo, locked, questionTo, savable, databaseName, place } = props;
   const sized = useMemo(
     () => (widget.width === width && widget.height === height ? widget : { ...widget, width, height }),
     [widget, width, height],
@@ -54,7 +61,7 @@ const BoardCard = memo(function BoardCard({ widget, width, height, layout, filte
   return card.kind === 'text' ? (
     <TextCard widget={card.widget} layout={layout} editTo={editTo} place={place} />
   ) : (
-    <WidgetCard widget={card.widget} layout={layout} filters={filters} actions={{ onClearFilters, editTo, locked }} databaseName={databaseName} place={place} />
+    <WidgetCard widget={card.widget} layout={layout} filters={filters} actions={{ onClearFilters, editTo, locked, questionTo, savable }} databaseName={databaseName} place={place} />
   );
 });
 
@@ -91,7 +98,7 @@ function CardRun({ widgets, className, store, render }: { widgets: readonly Widg
  * The cards as boards, one per run of cards between headings. Only the cards
  * drawn here run, so a tab's queries start when the tab opens.
  */
-export function TabBoard({ widgets, layout, filters, onClearFilters, admin, editable, databaseName, store }: TabBoardProps) {
+export function TabBoard({ widgets, layout, filters, onClearFilters, admin, editable, savable, databaseName, store }: TabBoardProps) {
   const places = boardPlaces(widgets);
   const draw = (widget: Widget) => (
     <CardFrame key={widget.id} store={store} id={widget.id}>
@@ -103,8 +110,11 @@ export function TabBoard({ widgets, layout, filters, onClearFilters, admin, edit
           layout={layout}
           filters={filters}
           onClearFilters={onClearFilters}
-          editTo={editable && widget.locked !== true ? cardEditorPath(widget) : undefined}
+          // A saved question is changed on its own page, which the card opens for who sees its folder.
+          editTo={editable && widget.locked !== true && (widget.question ?? null) === null ? cardEditorPath(widget) : undefined}
           locked={editable && widget.locked === true ? t('lock.card') : undefined}
+          questionTo={widget.question?.open === true ? questionPath(widget.question.id, filters) : undefined}
+          savable={savable(widget)}
           // The project is an admin's concern; a viewer sees the card as part of the board.
           databaseName={admin ? databaseName(widget.project_id) : null}
           place={places.get(widget.id)}

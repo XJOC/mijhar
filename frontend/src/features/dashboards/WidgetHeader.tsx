@@ -27,6 +27,12 @@ interface WidgetHeaderProps {
   editTo?: string | undefined;
   /** Why a builder may not edit it. */
   locked?: string | undefined;
+  /** The card shows a saved question, which a mark beside its title says. */
+  saved?: boolean;
+  /** The page of that question, for who sees its folder. */
+  questionTo?: string | undefined;
+  /** Saves the card's own query as a question; set for who may. */
+  onSave?: (() => void) | undefined;
   /** KPI and bar cells: the figure leads, so the time moves to the foot and the tools show on hover. */
   compact: boolean;
   /** Set for admins when the card reads another project than its dashboard's. */
@@ -73,11 +79,18 @@ interface ToolsProps {
 function ToolButton({ tool, inert }: { tool: CardTool; inert: boolean }) {
   switch (tool.id) {
     case 'edit':
+    case 'question':
       // Dimmed when inert, like the disabled buttons beside it; inert already stops the click.
       return (
         <Link to={tool.to} aria-label={tool.label} title={tool.label} className={`${LINK_ICON} ${inert ? 'opacity-60' : ''}`}>
-          <Icon name={tool.icon} size={16} />
+          <Icon name={tool.icon} size={16} className={tool.id === 'question' ? 'rtl:-scale-x-100' : ''} />
         </Link>
+      );
+    case 'save':
+      return (
+        <IconButton size="card" label={tool.label} onClick={tool.onSelect} disabled={inert}>
+          <Icon name={tool.icon} size={16} />
+        </IconButton>
       );
     case 'locked':
       return <LockButton reason={tool.reason} label={tool.label} className={BUTTON_ICON} />;
@@ -140,6 +153,18 @@ interface CardHeaderProps {
   databaseName?: string | null;
   /** A KPI series' period, in muted text after the title; the comparison line names it when the cell is narrow. */
   period?: string | null;
+  /** The card shows a saved question. */
+  saved?: boolean;
+}
+
+/** What tells a saved question's card from a card of its own. */
+function SavedMark() {
+  return (
+    <span title={t('question.saved')} className="shrink-0 text-muted">
+      <Icon name="bookmark" size={14} />
+      <span className="sr-only">{t('question.saved')}</span>
+    </span>
+  );
 }
 
 /** Which database an admin's card reads, when the board mixes them (PROJECT_PLAN 2.13). */
@@ -156,7 +181,7 @@ function DatabaseTag({ name }: { name: string }) {
 }
 
 /** The title, how fresh and complete the result is, and the card's actions. */
-export function CardHeader({ title, headingId, truncated, compact, stamp, tools, inert = false, databaseName = null, period = null }: CardHeaderProps) {
+export function CardHeader({ title, headingId, truncated, compact, stamp, tools, inert = false, databaseName = null, period = null, saved = false }: CardHeaderProps) {
   return (
     <header className="flex min-h-tool items-center gap-2">
       <h2
@@ -167,6 +192,7 @@ export function CardHeader({ title, headingId, truncated, compact, stamp, tools,
       >
         {title}
       </h2>
+      {saved && <SavedMark />}
       {period !== null && <span className="shrink-0 text-label whitespace-nowrap text-muted @max-[240px]:hidden">{period}</span>}
       {truncated && (
         <span
@@ -184,10 +210,13 @@ export function CardHeader({ title, headingId, truncated, compact, stamp, tools,
 }
 
 /** The board's header for a card that runs on its own. */
-export function WidgetHeader({ title, headingId, run, onExport, onExportXlsx, onExportPdf, exporting, editTo, locked, compact, databaseName, period = null, alert }: WidgetHeaderProps) {
+export function WidgetHeader(props: WidgetHeaderProps) {
+  const { title, headingId, run, onExport, onExportXlsx, onExportPdf, exporting, compact, databaseName, period = null, alert } = props;
   const tools = cardTools({
-    editTo,
-    locked,
+    editTo: props.editTo,
+    locked: props.locked,
+    questionTo: props.questionTo,
+    onSave: props.onSave,
     onRefresh: () => void run.refetch(),
     refreshing: run.isRefetching,
     fetching: run.isFetching,
@@ -208,6 +237,7 @@ export function WidgetHeader({ title, headingId, run, onExport, onExportXlsx, on
       tools={tools}
       databaseName={databaseName}
       period={period}
+      saved={props.saved === true}
     />
   );
 }

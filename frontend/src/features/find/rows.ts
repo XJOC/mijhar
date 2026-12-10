@@ -2,10 +2,10 @@
 // under its dashboard and a table under its database.
 import type { ChartType } from '../../api/types';
 import { pathName } from '../workspace/treeModel';
-import type { FolderEntry } from './indexModel';
+import type { FolderEntry, QuestionEntry } from './indexModel';
 import type { Block, DatabaseMatches, Matches, ProjectMatches } from './matches';
 
-export const FIND_TABS = ['all', 'dashboard', 'card', 'table', 'folder'] as const;
+export const FIND_TABS = ['all', 'dashboard', 'question', 'card', 'table', 'folder'] as const;
 export type FindTab = (typeof FIND_TABS)[number];
 
 /** A dashboard shows this many of its matching cards until its "more" row is opened. */
@@ -17,6 +17,7 @@ export type Row =
   | { kind: 'dashboard'; key: string; id: number; name: string; location: string; context: boolean }
   | { kind: 'card'; key: string; id: number; dashboardId: number; dashboardName: string; name: string; chartType: ChartType; last: boolean }
   | { kind: 'more'; key: string; dashboardId: number; count: number }
+  | { kind: 'question'; key: string; id: number; name: string; location: string; chartType: ChartType }
   | { kind: 'folder'; key: string; id: number; name: string; location: string; project: boolean; dashboards: number }
   /** A recently opened table says its database and carries no row count; a found one is the other way round. */
   | { kind: 'table'; key: string; databaseId: number; name: string; location?: string; approxRows?: number | null }
@@ -77,6 +78,17 @@ function blockRows(block: Block, tab: FindTab, expanded: ReadonlySet<number>): R
   return [head, ...nested, ...more];
 }
 
+function questionRow(question: QuestionEntry): Row {
+  return {
+    kind: 'question',
+    key: `q${String(question.id)}`,
+    id: question.id,
+    name: question.name,
+    location: pathName(question.path.slice(1)),
+    chartType: question.chartType,
+  };
+}
+
 function folderRow(folder: FolderEntry): Row {
   return {
     kind: 'folder',
@@ -92,12 +104,13 @@ function folderRow(folder: FolderEntry): Row {
 
 function projectGroup(project: ProjectMatches, tab: FindTab, expanded: ReadonlySet<number>): RowGroup {
   const blocks = tab === 'all' || tab === 'dashboard' || tab === 'card' ? project.blocks : [];
+  const questions = tab === 'all' || tab === 'question' ? project.questions : [];
   const folders = tab === 'all' || tab === 'folder' ? project.folders : [];
   return {
     key: `p${String(project.id)}`,
     kind: 'project',
     name: project.name,
-    rows: [...blocks.flatMap((block) => blockRows(block, tab, expanded)), ...folders.map(folderRow)],
+    rows: [...blocks.flatMap((block) => blockRows(block, tab, expanded)), ...questions.map(questionRow), ...folders.map(folderRow)],
   };
 }
 

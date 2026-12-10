@@ -13,7 +13,7 @@ import type { Preview } from './usePreview';
 const idle: Preview = {
   run: () => undefined,
   runAsync: () => Promise.resolve(true),
-  runCard: () => undefined,
+  runSaved: () => undefined,
   reset: () => undefined,
   pending: false,
   error: null,

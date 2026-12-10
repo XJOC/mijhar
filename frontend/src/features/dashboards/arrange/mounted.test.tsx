@@ -51,7 +51,7 @@ function cardPaths(node: ReactNode, path: string, found: Map<number, { path: str
 }
 
 function paths(store: LookStore, widgets: readonly Widget[] = CARDS) {
-  const board = createElement(TabBoard, { widgets, layout: 'seamed', filters: {}, onClearFilters: undefined, admin: true, editable: true, databaseName: () => null, store });
+  const board = createElement(TabBoard, { widgets, layout: 'seamed', filters: {}, onClearFilters: undefined, admin: true, editable: true, savable: () => false, databaseName: () => null, store });
   const found = new Map<number, { path: string; width: number }>();
   cardPaths(createElement(BoardHost, { store, tabbed: false, children: board }), '', found);
   return found;

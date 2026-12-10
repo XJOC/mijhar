@@ -3,6 +3,7 @@
 
 import type { BuilderDef } from './builder';
 import type { OutlineCard } from './navigation';
+import type { CardQuestion } from './questionTypes';
 
 /** GET /auth/me */
 export interface Me {
@@ -53,6 +54,8 @@ export interface WorkspaceFolder {
    * optional so that what only lists folders need not name it.
    */
   can_build?: boolean;
+  /** Saved questions directly in it; 0 where it is only named. Always sent, optional like `can_build`. */
+  question_count?: number;
   folders: WorkspaceFolder[];
   dashboards: WorkspaceDashboard[];
 }
@@ -302,6 +305,8 @@ export interface Widget {
   alerts?: CardAlerts;
   /** For a builder who is not an admin: an alert keeps them from changing or deleting the card. */
   locked?: boolean;
+  /** The saved question the card shows, null for a card with content of its own. Always sent, optional like `rows`. */
+  question?: CardQuestion | null;
 }
 
 /** What a dashboard shows beside a card that has alerts. */
@@ -552,4 +557,5 @@ export interface SchemaRelation {
 }
 
 export type * from './mailTypes';
+export type * from './questionTypes';
 export type * from './roleTypes';

@@ -48,6 +48,11 @@ const PATHS = {
   // Three dots in a row, as rings of radius 1 so the stroke fills them.
   more: 'M4 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0zM11 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0zM18 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0z',
   check: 'M5 12.5l4.5 4.5L19 7.5',
+  // A saved question, and the way to keep a card's query as one.
+  bookmark: 'M7 4h10v16l-5-3.5L7 20z',
+  bookmarkPlus: 'M7 4h10v16l-5-3.5L7 20zM12 7.5v5M9.5 10h5',
+  // Leaves for another page; the caller mirrors it in rtl.
+  open: 'M14 5h5v5M19 5l-8 8M18 14v5H5V6h5',
   // The favourite mark: drawn open, filled by the caller (fill="currentColor") when on.
   star: 'M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z',
   info: 'M20.5 12a8.5 8.5 0 1 1-17 0 8.5 8.5 0 0 1 17 0zM12 11v5M12 8h.01',

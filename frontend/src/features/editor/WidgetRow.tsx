@@ -12,6 +12,7 @@ import { t } from '../../i18n';
 import { useAdminMutation } from '../admin/adminQueries';
 import { cardEditorPath } from '../dashboards/cardTools';
 import { LockButton } from '../dashboards/Lock';
+import { questionPath } from '../questions/path';
 import { cardGlyph, cardListTitle, cardSizeWords, cardTypeLabel } from './cardLabels';
 import { deleteQuestion } from './deleteQuestion';
 import { HEIGHT_LABEL } from './layoutInput';
@@ -65,16 +66,47 @@ function TabSelect({ widget, tabs, disabled, onChange }: { widget: Widget; tabs:
   );
 }
 
-/** What a builder should know of a card before opening it: its alert locks it, or its database is not theirs. */
+const TAG = 'ms-2 inline-flex h-5.5 items-center gap-1.5 rounded-sm border border-seam-strong px-2 align-middle text-label-small text-muted';
+
+/**
+ * What a builder should know of a card before opening it: it shows a saved question, its alert locks it, or its
+ * database is not theirs.
+ */
 function RowTags({ widget, foreign }: { widget: Widget; foreign: boolean }) {
-  if (widget.locked !== true && !foreign) {
-    return null;
+  const saved = (widget.question ?? null) !== null;
+  const held = widget.locked === true || foreign;
+  return (
+    <>
+      {saved && (
+        <span className={TAG}>
+          <Icon name="bookmark" size={14} />
+          {t('question.saved')}
+        </span>
+      )}
+      {held && (
+        <span className={TAG}>
+          {widget.locked === true && <Icon name="lock" size={14} />}
+          {widget.locked === true ? t('lock.has_alert') : t('build.other_database')}
+        </span>
+      )}
+    </>
+  );
+}
+
+/**
+ * The card's name, leading to where it is changed: the card editor, or the page of the saved question it shows. A
+ * locked card, or a question they may not open, is a name alone.
+ */
+function RowName({ widget }: { widget: Widget }) {
+  const asked = widget.question ?? null;
+  const to = asked !== null ? (asked.open ? questionPath(asked.id) : null) : widget.locked === true ? null : cardEditorPath(widget);
+  if (to === null) {
+    return <span className="truncate font-medium text-ink">{cardListTitle(widget)}</span>;
   }
   return (
-    <span className="ms-2 inline-flex h-5.5 items-center gap-1.5 rounded-sm border border-seam-strong px-2 align-middle text-label-small text-muted">
-      {widget.locked === true && <Icon name="lock" size={14} />}
-      {widget.locked === true ? t('lock.has_alert') : t('build.other_database')}
-    </span>
+    <Link to={to} className="truncate font-medium text-accent-text">
+      {cardListTitle(widget)}
+    </Link>
   );
 }
 
@@ -84,13 +116,7 @@ function RowTitle({ widget, foreign }: { widget: Widget; foreign: boolean }) {
     <span className="flex min-w-0 flex-1 items-center gap-3 max-phone:basis-full">
       <Icon name={cardGlyph(widget)} className="text-muted" />
       <span className="flex min-w-0 flex-col">
-        {widget.locked === true ? (
-          <span className="truncate font-medium text-ink">{cardListTitle(widget)}</span>
-        ) : (
-          <Link to={cardEditorPath(widget)} className="truncate font-medium text-accent-text">
-            {cardListTitle(widget)}
-          </Link>
-        )}
+        <RowName widget={widget} />
         <span className="text-label-small text-muted">
           {t(cardTypeLabel(widget))}
           {widget.chart_type === 'heading' ? '' : `${t('list.comma')} ${cardSizeWords(widget)}`}
@@ -161,7 +187,7 @@ export function WidgetRow({ widget, tabs, invalidate, foreign, first, last, savi
       ) : (
         <ConfirmAction
           label={t('action.delete')}
-          question={deleteQuestion(widget.alerts)}
+          question={deleteQuestion(widget.alerts, (widget.question ?? null) !== null)}
           pending={remove.isPending}
           error={remove.error}
           onConfirm={() => remove.mutate(undefined)}

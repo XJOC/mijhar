@@ -98,6 +98,8 @@ function shapeOf(row: Row, words: readonly string[], retrying: boolean): Shape {
         ),
         kind: t(row.chartType === 'kpi' ? 'find.kind_kpi' : CHART_TYPE_LABEL[row.chartType]),
       };
+    case 'question':
+      return { icon: <ChartTypeIcon type={row.chartType} className="text-muted" />, name: <Name text={row.name} words={words} />, place: row.location, kind: t('find.kind_question') };
     case 'more':
       return { lead: <Elbow last />, icon: null, name: <span className="text-label text-accent-text">{plural('find.more', row.count, formatNumber(row.count))}</span> };
     case 'folder':

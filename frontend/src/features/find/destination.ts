@@ -23,6 +23,8 @@ export function destination(row: Row, here: Address): string | null {
       return dashboardAddress(row.id, here, null);
     case 'card':
       return dashboardAddress(row.dashboardId, here, row.id);
+    case 'question':
+      return `/questions/${String(row.id)}`;
     case 'folder':
       return `/folders/${String(row.id)}`;
     case 'table':

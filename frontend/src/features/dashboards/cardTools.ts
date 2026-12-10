@@ -8,9 +8,9 @@ interface ToolFace {
   icon: IconName;
 }
 
-/** Opens the card editor. A link, so it can open in a new tab like any other. */
+/** Opens the card editor, or the page of the saved question the card shows. A link, so it can open in a new tab. */
 export interface LinkTool extends ToolFace {
-  id: 'edit';
+  id: 'edit' | 'question';
   to: string;
 }
 
@@ -22,7 +22,7 @@ export interface LockTool extends ToolFace {
 
 /** Acts on the card where it stands. */
 export interface ActionTool extends ToolFace {
-  id: 'refresh';
+  id: 'refresh' | 'save';
   onSelect: () => void;
   disabled: boolean;
   /** The icon turns while the result reloads. */
@@ -71,6 +71,10 @@ export interface CardToolState {
   editTo: string | undefined;
   /** Why a builder may not edit it; only when `editTo` is not set. */
   locked?: string | undefined;
+  /** The page of the saved question the card shows, for who sees its folder. */
+  questionTo?: string | undefined;
+  /** Saves the card's query as a question; set for who may. */
+  onSave?: (() => void) | undefined;
   onRefresh: () => void;
   refreshing: boolean;
   fetching: boolean;
@@ -94,7 +98,8 @@ export function cardEditorPath(widget: Pick<Widget, 'id' | 'dashboard_id'>): str
 
 /**
  * The card's actions in the one order both the header and the menu use
- * (DESIGN.md, Header): edit card (or its lock), then refresh, then the download menu, then the bell.
+ * (DESIGN.md, Header): edit card (or its lock), the card's question (open it, or save it as one), refresh, the
+ * download menu, then the bell.
  */
 export function cardTools(state: CardToolState): CardTool[] {
   const tools: CardTool[] = [];
@@ -103,8 +108,14 @@ export function cardTools(state: CardToolState): CardTool[] {
   } else if (state.locked !== undefined) {
     tools.push({ id: 'locked', label: t('lock.card_label'), icon: 'lock', reason: state.locked });
   }
+  if (state.questionTo !== undefined) {
+    tools.push({ id: 'question', label: t('question.open'), icon: 'open', to: state.questionTo });
+  }
   if (state.forbidden) {
     return tools;
+  }
+  if (state.onSave !== undefined) {
+    tools.push({ id: 'save', label: t('question.save_card'), icon: 'bookmarkPlus', onSelect: state.onSave, disabled: false, spinning: false });
   }
   tools.push(
     {

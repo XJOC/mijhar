@@ -24,6 +24,10 @@ describe('destination', () => {
     expect(destination({ kind: 'table', key: 't2:طلبات %', databaseId: 2, name: 'طلبات %' }, away)).toBe('/data/2/%D8%B7%D9%84%D8%A8%D8%A7%D8%AA%20%25');
   });
 
+  it('opens a saved question’s own page', () => {
+    expect(destination({ kind: 'question', key: 'q7', id: 7, name: 'مبيعات المدن', location: '', chartType: 'bar' }, open)).toBe('/questions/7');
+  });
+
   it('leads nowhere from a row that acts in place', () => {
     expect(destination({ kind: 'more', key: 'm9', dashboardId: 9, count: 2 }, away)).toBeNull();
     expect(destination({ kind: 'unavailable', key: 'u8', name: 'المستودع' }, away)).toBeNull();

@@ -1,5 +1,7 @@
 import type { UseQueryResult } from '@tanstack/react-query';
-import { Link, useParams, useSearchParams } from 'react-router';
+import { Link, Navigate, useParams, useSearchParams } from 'react-router';
+
+import type { CardQuestion, DashboardView } from '../../api/types';
 
 import { NotFound } from '../../components/ErrorState';
 import { QueryView } from '../../components/QueryView';
@@ -9,10 +11,11 @@ import { useMe } from '../auth/useMe';
 import { isTextCard } from '../dashboards/cardKind';
 import { PagePadding } from '../dashboards/PagePadding';
 import { useDashboard } from '../dashboards/useDashboard';
+import { questionPath } from '../questions/path';
 import { cardAccess, useCardDatabases } from './cardAccess';
 import { closedPage, LockedPage } from './closedPage';
+import { CardEditor } from './CardEditor';
 import { readLastDatabase, startingDatabase } from './startingDatabase';
-import { WidgetEditor } from './WidgetEditor';
 
 /** `/dashboards/:id/cards/new` */
 export function NewWidgetPage() {
@@ -44,7 +47,7 @@ interface WidgetLoaderProps {
 }
 
 /** A query that has not loaded yet, in the page's padding: its skeleton, or its error with a retry. */
-function Waiting<T>({ query }: { query: UseQueryResult<T> }) {
+export function Waiting<T>({ query }: { query: UseQueryResult<T> }) {
   return (
     <PagePadding>
       <QueryView query={query} loading={<Skeleton lines={10} />}>
@@ -55,7 +58,7 @@ function Waiting<T>({ query }: { query: UseQueryResult<T> }) {
 }
 
 /** A card reads a database, so with none there is no card to write yet. */
-function NoDatabase() {
+export function NoDatabase() {
   return (
     <PagePadding>
       <div className="rounded-md border border-seam bg-panel px-4.5 py-5 text-control text-ink-2">
@@ -64,6 +67,17 @@ function NoDatabase() {
           {t('editor.add_database')}
         </Link>
       </div>
+    </PagePadding>
+  );
+}
+
+/** A saved question's card holds no content of its own: it is changed on the question's page. */
+function ToQuestion({ dashboard, asked }: { dashboard: DashboardView; asked: CardQuestion }) {
+  return asked.open ? (
+    <Navigate to={questionPath(asked.id)} replace />
+  ) : (
+    <PagePadding>
+      <LockedPage dashboard={dashboard} reason={t('question.card_hidden')} />
     </PagePadding>
   );
 }
@@ -81,6 +95,10 @@ function WidgetLoader({ dashboardId, widgetId }: WidgetLoaderProps) {
     return <Waiting query={dashboard} />;
   }
   const view = dashboard.data;
+  const asked = view.widgets.find((item) => item.id === widgetId)?.question ?? null;
+  if (asked !== null) {
+    return <ToQuestion dashboard={view} asked={asked} />;
+  }
   const closed = closedPage(view);
   if (closed !== null) {
     return <PagePadding>{closed}</PagePadding>;
@@ -119,16 +137,15 @@ function WidgetLoader({ dashboardId, widgetId }: WidgetLoaderProps) {
   // A new card on a MySQL database starts in the question builder; any other starts as SQL.
   const kind = databases.find((item) => item.id === databaseId)?.kind;
   const entry = { builder: kind === 'mysql', table: null, needsDashboard: false };
-  const looksReason = access !== 'looks' ? undefined : t('lock.database');
   return (
-    <WidgetEditor
+    <CardEditor
       key={widgetId ?? 'new'}
       dashboard={view}
       widget={widget}
       databaseId={databaseId}
       databases={databases}
       access={access}
-      looksReason={looksReason}
+      looksReason={access !== 'looks' ? undefined : t('lock.database')}
       entry={entry}
     />
   );

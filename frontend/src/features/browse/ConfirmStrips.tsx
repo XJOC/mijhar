@@ -38,15 +38,20 @@ function whyKept(folder: WorkspaceFolder): { question: string; detail: string } 
     return { question: question.replace('{name}', folder.name), detail: t('browse.folder_not_empty_detail') };
   }
   const folders = folder.folders.length;
-  if (folders === 0) {
+  if (folders > 0) {
+    const question = plural('browse.folder_has_folders', folders, String(folders));
+    return { question: question.replace('{name}', folder.name), detail: t('browse.folder_has_folders_detail') };
+  }
+  const asked = folder.question_count ?? 0;
+  if (asked === 0) {
     return null;
   }
-  const question = plural('browse.folder_has_folders', folders, String(folders));
-  return { question: question.replace('{name}', folder.name), detail: t('browse.folder_has_folders_detail') };
+  const question = plural('browse.folder_has_questions', asked, String(asked));
+  return { question: question.replace('{name}', folder.name), detail: t('browse.folder_has_questions_detail') };
 }
 
 /**
- * A folder that still holds folders or dashboards is not deleted: the strip
+ * A folder that still holds folders, dashboards or questions is not deleted: the strip
  * says to move them first, so nothing is lost with it.
  */
 export function DeleteFolderStrip({ folder, onDeleted }: { folder: WorkspaceFolder; onDeleted?: () => void }) {

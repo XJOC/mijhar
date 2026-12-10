@@ -1,16 +1,19 @@
 import { useState, type FormEvent } from 'react';
-import { useParams } from 'react-router';
 
 import type { DashboardFilter, FilterValues } from '../../api/types';
 import { Button } from '../../components/Button';
 import { t } from '../../i18n';
+import { useSubjectText } from '../questions/words';
 import { FilterField } from './FilterField';
 import { isListFilter } from './filters';
 import { PeriodChip } from './PeriodChip';
 import { findPeriod } from './period';
+import type { FilterOwner } from './useFilterValues';
 import { ValueListFilter } from './ValueListFilter';
 
 interface FilterBarProps {
+  /** Whose filters these are, where a list filter reads its values. */
+  owner: FilterOwner;
   filters: DashboardFilter[];
   /** The values in the URL, which the widgets run with. */
   applied: FilterValues;
@@ -27,10 +30,9 @@ function sameValues(a: FilterValues, b: FilterValues, filters: DashboardFilter[]
  * own panel instead, together with whatever the draft already holds, so the
  * bar's remount on the new link does not drop what was typed.
  */
-export function FilterBar({ filters, applied, onApply }: FilterBarProps) {
+export function FilterBar({ owner, filters, applied, onApply }: FilterBarProps) {
+  const words = useSubjectText();
   const [draft, setDraft] = useState(applied);
-  // The dashboard page owns the route; the bar reads the id from it for the lists' address.
-  const dashboardId = Number(useParams().id);
   const changed = !sameValues(draft, applied, filters);
   // Two paired date filters show as one chip, first in the bar, and apply at once.
   const period = findPeriod(filters);
@@ -45,7 +47,7 @@ export function FilterBar({ filters, applied, onApply }: FilterBarProps) {
   return (
     <form
       onSubmit={handleSubmit}
-      aria-label={t('filters.title')}
+      aria-label={words('filters.title')}
       noValidate
       className="mt-4.5 mb-3.5 flex flex-wrap items-center gap-2 max-phone:gap-1.5"
     >
@@ -64,7 +66,7 @@ export function FilterBar({ filters, applied, onApply }: FilterBarProps) {
         isListFilter(filter) ? (
           <ValueListFilter
             key={filter.name}
-            dashboardId={dashboardId}
+            owner={owner}
             filter={filter}
             value={draft[filter.name] ?? []}
             onApply={(value) => onApply({ ...draft, [filter.name]: value })}

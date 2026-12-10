@@ -1,6 +1,7 @@
 import { IconButton } from '../../components/Button';
 import { Icon } from '../../components/icons';
 import { plural, t } from '../../i18n';
+import { useSubjectText } from '../questions/words';
 import { formatNumber } from './charts/format';
 
 interface ChosenPaneProps {
@@ -39,6 +40,7 @@ function Pick({ value, label, gone, onRemove }: { value: string; label: string |
 
 /** The multiple choice's chosen values: what the cards will use, with a way to drop each (DESIGN.md, Chosen pane). */
 export function ChosenPane({ values, labelOf, gone, changes, onRemove, onClear }: ChosenPaneProps) {
+  const words = useSubjectText();
   return (
     <aside
       aria-label={t('valuelist.chosen')}
@@ -54,7 +56,7 @@ export function ChosenPane({ values, labelOf, gone, changes, onRemove, onClear }
         </p>
       )}
       {values.length === 0 ? (
-        <p className="px-2 py-1 text-label text-muted text-pretty max-phone:p-0">{t('valuelist.chosen_empty')}</p>
+        <p className="px-2 py-1 text-label text-muted text-pretty max-phone:p-0">{words('valuelist.chosen_empty')}</p>
       ) : (
         <>
           {values.map((value) => (

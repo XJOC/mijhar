@@ -1,4 +1,5 @@
 import { apiGet, apiSend } from '../../api/client';
+import { questionKeys } from '../../api/questions';
 import type { Dashboard, Folder, FolderFields } from '../../api/types';
 import { adminKeys, useAdminMutation } from '../admin/adminQueries';
 import { peekDashboard } from '../dashboards/useDashboard';
@@ -8,8 +9,9 @@ import { WORKSPACE_TREE_KEY } from '../workspace/useWorkspaceTree';
 
 // Every change here reloads the tree, which is the one list the pages and the column draw.
 const TREE = [WORKSPACE_TREE_KEY] as const;
-// A dashboard that was renamed, moved or deleted may be open or cached under `['dashboards', id]`.
-const TREE_AND_BOARDS = [WORKSPACE_TREE_KEY, ['dashboards']] as const;
+// A dashboard that was renamed, moved or deleted may be open or cached under `['dashboards', id]`, and is named on
+// the pages of its questions.
+const TREE_AND_BOARDS = [WORKSPACE_TREE_KEY, ['dashboards'], questionKeys.all] as const;
 
 /** The tree does not carry the folders' order numbers, so a change reads them first. */
 async function folderRows(): Promise<Folder[]> {

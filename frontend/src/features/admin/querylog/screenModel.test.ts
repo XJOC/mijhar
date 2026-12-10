@@ -5,7 +5,7 @@ import { readView } from './logView';
 import { narrowedTo, runCounts, shownSelection } from './screenModel';
 import { GROUP, RUN } from './testGroup';
 
-const facets: LogFacets = { status: { ok: 10, truncated: 2, error: 3, timeout: 1, blocked: 4 }, source: { dashboard: 20, explorer: 0, editor: 0, export: 0, drill: 0, public: 0, schedule: 0, alert: 0 }, user: [], project: [] };
+const facets: LogFacets = { status: { ok: 10, truncated: 2, error: 3, timeout: 1, blocked: 4 }, source: { dashboard: 20, explorer: 0, editor: 0, export: 0, drill: 0, public: 0, schedule: 0, alert: 0, question: 0 }, user: [], project: [] };
 const view = (query: string) => readView(new URLSearchParams(query));
 
 test('the counts follow the status filter, which the facets themselves leave out', () => {

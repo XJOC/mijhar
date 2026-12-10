@@ -7,7 +7,7 @@ import type { ChartType, TextCardType } from './types';
 
 export type LogPeriod = '24h' | '7d' | '30d' | '90d';
 export type QueryStatus = 'ok' | 'error' | 'timeout' | 'blocked' | 'truncated';
-export type QuerySource = 'dashboard' | 'explorer' | 'editor' | 'export' | 'drill' | 'public' | 'schedule' | 'alert';
+export type QuerySource = 'dashboard' | 'explorer' | 'editor' | 'export' | 'drill' | 'public' | 'schedule' | 'alert' | 'question';
 
 /** The query string of all three lists. The period is 7 days when absent. */
 export interface LogFilters {
@@ -80,11 +80,11 @@ export type RunTick = [id: number, created_at: string, status: QueryStatus, dura
 export type Attention = 'failing' | 'timeout' | 'errors' | 'slow' | 'cut';
 
 /**
- * Keys: "w<widget id>" for a card; "explorer:<database id>", "export:<…>" and "editor:<…>" for runs
- * without a card; "deleted:<…>" for the rest without a card: runs whose card was deleted, and the
+ * Keys: "w<widget id>" for a card; "explorer:<database id>", "export:<…>", "editor:<…>" and "question:<…>"
+ * (a saved question run from its own page) for runs without a card; "deleted:<…>" for the rest without a card: runs whose card was deleted, and the
  * queries that fill filter lists.
  */
-export type LogGroup = LogFigures & ({ source: null; card: LogCard } | { source: 'dashboard' | 'explorer' | 'editor' | 'export'; card: null });
+export type LogGroup = LogFigures & ({ source: null; card: LogCard } | { source: 'dashboard' | 'explorer' | 'editor' | 'export' | 'question'; card: null });
 
 interface LogFigures {
   key: string;

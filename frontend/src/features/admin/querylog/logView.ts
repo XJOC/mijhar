@@ -24,10 +24,10 @@ export type LogViewFilters = Pick<LogView, 'period' | 'status' | 'source' | 'use
 
 export const PERIODS: readonly LogPeriod[] = ['24h', '7d', '30d', '90d'];
 export const STATUSES: readonly QueryStatus[] = ['ok', 'truncated', 'error', 'timeout', 'blocked'];
-export const SOURCES: readonly QuerySource[] = ['dashboard', 'explorer', 'editor', 'export', 'drill', 'public', 'schedule', 'alert'];
+export const SOURCES: readonly QuerySource[] = ['dashboard', 'question', 'explorer', 'editor', 'export', 'drill', 'public', 'schedule', 'alert'];
 
 // A group's key as the server writes it; anything else would be refused.
-const GROUP_KEY = /^(w[1-9]\d*|(explorer|export|editor|deleted):[1-9]\d*)$/;
+const GROUP_KEY = /^(w[1-9]\d*|(explorer|export|editor|question|deleted):[1-9]\d*)$/;
 
 function pickMany<T extends string>(raw: string | null, allowed: readonly T[]): T[] {
   const asked = new Set((raw ?? '').split(','));

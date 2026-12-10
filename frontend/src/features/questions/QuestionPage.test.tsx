@@ -1,0 +1,130 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { MemoryRouter, Route, Routes } from 'react-router';
+import { describe, expect, it } from 'vitest';
+
+import { ApiError } from '../../api/client';
+import { questionKeys } from '../../api/questions';
+import type { Me, QueryResult, Question, WorkspaceTree } from '../../api/types';
+import { plural, t } from '../../i18n';
+import { ME_QUERY_KEY } from '../auth/useMe';
+import { WORKSPACE_TREE_KEY } from '../workspace/useWorkspaceTree';
+import { QuestionPage } from './QuestionPage';
+
+const admin: Me = { id: 1, email: 'a@example.com', name: '', role: 'admin' };
+const viewer: Me = { ...admin, id: 2, role: 'viewer' };
+
+const question: Question = {
+  id: 7,
+  folder_id: 2,
+  title: 'مبيعات المدن',
+  // A table draws without reading the page's styles, which this renderer has not.
+  chart_type: 'table',
+  project_id: 1,
+  visual_config: { x: null, y: [], money: [] },
+  filters: [{ name: 'status', label: 'الحالة', kind: 'text', multiple: false, allowed_values: ['مكتمل'] }],
+  can_build: true,
+  lock: null,
+  dashboards: [{ id: 3, folder_id: 2, title: 'متابعة المبيعات' }],
+  hidden_dashboards: 2,
+};
+
+const rows: QueryResult = { columns: ['city', 'total'], rows: [['جدة', 5]], truncated: false };
+
+const tree = (databases: WorkspaceTree['databases'], builds: boolean): WorkspaceTree => ({
+  projects: [{ id: 2, name: 'المبيعات', path_only: false, can_build: builds, question_count: 1, folders: [], dashboards: [] }],
+  databases,
+});
+const shop = [{ id: 1, name: 'Shop', kind: 'mysql' as const, is_active: true }];
+
+interface Seed {
+  me?: Me;
+  question?: Question;
+  result?: QueryResult;
+  databases?: WorkspaceTree['databases'];
+  /** The question's request failed with this. */
+  failed?: ApiError;
+  waiting?: boolean;
+  search?: string;
+}
+
+function render({ me = admin, question: asked = question, result = rows, databases = shop, failed, waiting = false, search = '' }: Seed = {}): string {
+  const client = new QueryClient({ defaultOptions: { queries: { retryOnMount: false, staleTime: Infinity } } });
+  client.setQueryData(ME_QUERY_KEY, me);
+  client.setQueryData(WORKSPACE_TREE_KEY, tree(databases, asked.can_build));
+  if (failed !== undefined) {
+    client.getQueryCache().build(client, { queryKey: questionKeys.one(asked.id) }).setState({ status: 'error', error: failed });
+  } else if (!waiting) {
+    client.setQueryData(questionKeys.one(asked.id), asked);
+    const applied = { status: search === '' ? [] : ['مكتمل'] };
+    client.setQueryData(questionKeys.run(asked.id, applied), result);
+  }
+  return renderToStaticMarkup(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[`/questions/${String(asked.id)}${search}`]}>
+        <Routes>
+          <Route path="/questions/:id" element={<QuestionPage />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+
+describe('a question’s page', () => {
+  it('shows a skeleton while it loads', () => {
+    expect(render({ waiting: true })).toContain('aria-busy="true"');
+  });
+
+  it('says why it cannot be opened', () => {
+    expect(render({ failed: new ApiError(403, 'forbidden') })).toContain(t('errors.forbidden'));
+    expect(render({ failed: new ApiError(404, 'not_found') })).toContain(t('state.not_found'));
+    expect(render({ failed: new ApiError(500, 'internal') })).toContain(t('action.retry'));
+  });
+
+  it('draws the result with its filters, folder, and the dashboards that show it', () => {
+    const html = render();
+    for (const part of ['مبيعات المدن', 'المبيعات', 'الحالة', 'جدة', 'متابعة المبيعات', t('question.saved')]) {
+      expect(html).toContain(part);
+    }
+    expect(text(html)).toContain(plural('question.hidden_boards', 2, '2'));
+    expect(html).toContain('href="/dashboards/3"');
+  });
+
+  it('offers edit, add and delete to who builds, and only refresh to a viewer', () => {
+    const built = render();
+    expect(built).toContain('href="/questions/7/edit"');
+    expect(built).toContain(t('question.add_to_board'));
+    expect(built).toContain(t('browse.actions_of').replace('{name}', question.title));
+
+    const seen = render({ me: viewer, question: { ...question, can_build: false }, databases: [] });
+    expect(seen).not.toContain('/questions/7/edit');
+    expect(seen).not.toContain(t('question.add_to_board'));
+    expect(seen).not.toContain(t('browse.actions_of').replace('{name}', question.title));
+    expect(seen).toContain(`aria-label="${t('widget.refresh')}"`);
+  });
+
+  it('does not offer to add it to a board to who does not use its database', () => {
+    const html = render({ me: viewer, databases: [] });
+    expect(html).toContain('href="/questions/7/edit"');
+    expect(html).not.toContain(t('question.add_to_board'));
+  });
+
+  it('says what locks it, and closes the editor’s door', () => {
+    const html = render({ me: viewer, question: { ...question, lock: 'alerts' } });
+    expect(html).toContain(t('question.lock_alerts'));
+    expect(html).not.toContain('href="/questions/7/edit"');
+  });
+
+  it('offers to clear the filters when they leave nothing', () => {
+    const html = render({ result: { columns: ['city', 'total'], rows: [], truncated: false }, search: '?status=%D9%85%D9%83%D8%AA%D9%85%D9%84' });
+    expect(html).toContain(t('widget.empty_filtered'));
+    expect(html).toContain(t('filters.clear'));
+  });
+
+  it('says when no dashboard shows it, and when only unseen ones do', () => {
+    expect(render({ question: { ...question, dashboards: [], hidden_dashboards: 0 } })).toContain(t('question.no_boards'));
+    expect(render({ question: { ...question, dashboards: [], hidden_dashboards: 1 } })).toContain(plural('question.only_hidden', 1, '1'));
+  });
+});

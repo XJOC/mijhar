@@ -1,0 +1,116 @@
+import { lazy, Suspense, useState } from 'react';
+import { Link } from 'react-router';
+
+import type { Question } from '../../api/types';
+import { Breadcrumbs, type Crumb } from '../../components/Breadcrumbs';
+import { Button, buttonClass, IconButton } from '../../components/Button';
+import { ChunkFailed } from '../../components/ChunkFailed';
+import { Icon } from '../../components/icons';
+import { t } from '../../i18n';
+import { useMe } from '../auth/useMe';
+import { RowMenu } from '../browse/RowMenu';
+import { ErrorBoundary } from '../dashboards/ErrorBoundary';
+import { LockButton, LockLine } from '../dashboards/Lock';
+import { useWorkspaceTree } from '../workspace/useWorkspaceTree';
+import { buildsSomewhere, findFolder } from '../workspace/treeModel';
+import { usesDatabase } from './access';
+import { RemoveQuestion } from './RemoveQuestion';
+
+const AddToDashboardDialog = lazy(() => import('./AddToDashboardDialog').then((module) => ({ default: module.AddToDashboardDialog })));
+
+/** Home, then the folders down to the question's own. */
+function useCrumbs(question: Question): Crumb[] {
+  const tree = useWorkspaceTree();
+  const path = tree.data === undefined ? null : findFolder(tree.data.projects, question.folder_id);
+  return [{ label: t('nav.home'), to: '/' }, ...(path ?? []).map((folder) => ({ label: folder.name, to: `/folders/${String(folder.id)}` }))];
+}
+
+/** Whether "add to a dashboard" is theirs to try: they build somewhere and use the question's database. */
+function useMayAdd(question: Question): boolean {
+  const admin = useMe().data?.role === 'admin';
+  const tree = useWorkspaceTree().data;
+  return tree !== undefined && (admin || buildsSomewhere(tree.projects)) && usesDatabase(admin, tree.databases, question.project_id);
+}
+
+const lockReason = (question: Question) => t(question.lock === 'alerts' ? 'question.lock_alerts' : 'question.lock_public_link');
+
+/** "تعديل", or its lock when a public link or an alert holds the question. */
+function EditAction({ question }: { question: Question }) {
+  if (question.lock !== null) {
+    return (
+      <LockButton reason={lockReason(question)} className={`${buttonClass()} text-muted`}>
+        {t('question.edit')}
+      </LockButton>
+    );
+  }
+  return (
+    <Link to={`/questions/${String(question.id)}/edit`} className={`${buttonClass()} no-underline`}>
+      <Icon name="build" />
+      {t('question.edit')}
+    </Link>
+  );
+}
+
+interface ActionsProps {
+  question: Question;
+  onRefresh: () => void;
+  refreshing: boolean;
+  onAdd: () => void;
+  onRemove: () => void;
+}
+
+function Actions({ question, onRefresh, refreshing, onAdd, onRemove }: ActionsProps) {
+  const mayAdd = useMayAdd(question);
+  return (
+    <div role="group" aria-label={t('question.actions')} className="flex flex-wrap items-center gap-2 max-phone:gap-1.5">
+      <IconButton label={t(refreshing ? 'widget.refreshing' : 'widget.refresh')} disabled={refreshing} onClick={onRefresh}>
+        <Icon name="refresh" className={refreshing ? 'animate-spin' : ''} />
+      </IconButton>
+      {mayAdd && (
+        <Button onClick={onAdd}>
+          <Icon name="gridPlus" />
+          {t('question.add_to_board')}
+        </Button>
+      )}
+      {question.can_build && <EditAction question={question} />}
+      {question.can_build && (
+        <RowMenu
+          label={t('browse.actions_of').replace('{name}', question.title)}
+          groups={[[{ label: t('question.delete'), icon: 'trash', danger: true, run: onRemove }]]}
+          className="[&>button]:size-control"
+        />
+      )}
+    </div>
+  );
+}
+
+/** Where the question is, its name, and what can be done with it. */
+export function QuestionHeader({ question, onRefresh, refreshing }: Pick<ActionsProps, 'question' | 'onRefresh' | 'refreshing'>) {
+  const crumbs = useCrumbs(question);
+  const [adding, setAdding] = useState(false);
+  const [removing, setRemoving] = useState(false);
+  return (
+    <>
+      <Breadcrumbs items={crumbs} />
+      <div className="mt-2 flex flex-wrap items-end justify-between gap-x-5 gap-y-3">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+          <h1 className="text-headline font-semibold text-balance">{question.title}</h1>
+          <span className="inline-flex h-5.5 items-center gap-1.5 rounded-sm border border-seam-strong px-2 text-label-small text-muted">
+            <Icon name="bookmark" size={14} />
+            {t('question.saved')}
+          </span>
+        </div>
+        <Actions question={question} onRefresh={onRefresh} refreshing={refreshing} onAdd={() => setAdding(true)} onRemove={() => setRemoving(true)} />
+      </div>
+      {question.lock !== null && <LockLine className="mt-3">{lockReason(question)}</LockLine>}
+      {removing && <RemoveQuestion question={question} onDismiss={() => setRemoving(false)} />}
+      {adding && (
+        <ErrorBoundary fallback={() => <ChunkFailed message="create.load_failed" onClose={() => setAdding(false)} />}>
+          <Suspense fallback={null}>
+            <AddToDashboardDialog question={question} onClose={() => setAdding(false)} />
+          </Suspense>
+        </ErrorBoundary>
+      )}
+    </>
+  );
+}

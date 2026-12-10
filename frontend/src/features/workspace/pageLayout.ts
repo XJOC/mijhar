@@ -25,6 +25,9 @@ const PAGES: readonly Page[] = [
   { pattern: '/dashboards/:id/cards/new', bare: true },
   { pattern: '/cards/:id/edit', bare: true },
   { pattern: '/editor/new', bare: true },
+  // A question is written in the same editor as a card.
+  { pattern: '/questions/new', bare: true },
+  { pattern: '/questions/:id/edit', bare: true },
   // The log's list and its inspector run to the edges, each scrolling on its own.
   { pattern: '/settings/query-log', fullBleed: true },
   // The identity screen lays out its step column and preview edge to edge.

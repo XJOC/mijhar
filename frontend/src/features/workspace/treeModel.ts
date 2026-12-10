@@ -68,6 +68,11 @@ export function dashboardCount(folder: WorkspaceFolder): number {
   return folder.folders.reduce((sum, inner) => sum + dashboardCount(inner), folder.dashboards.length);
 }
 
+/** The saved questions in the folder and in every folder under it. */
+export function questionCount(folder: WorkspaceFolder): number {
+  return folder.folders.reduce((sum, inner) => sum + questionCount(inner), folder.question_count ?? 0);
+}
+
 /** What the route says of the projects tree: the open dashboard or folder page. */
 export interface TreePlace {
   dashboardId: number | null;

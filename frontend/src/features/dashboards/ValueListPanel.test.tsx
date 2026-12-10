@@ -10,6 +10,8 @@ import { filterValuesKey, useFilterValues } from './useFilterValues';
 import { ValueListFilter } from './ValueListFilter';
 import { ValueListPanel } from './ValueListPanel';
 
+const OWNER = { kind: 'dashboards', id: 7 } as const;
+
 function filter(extra: Partial<DashboardFilter> = {}): DashboardFilter {
   return {
     name: 'city',
@@ -39,14 +41,14 @@ interface PanelCase {
 }
 
 function PanelUnderTest({ extra, applied, admin }: PanelCase) {
-  const query = useFilterValues(7, 'city', true);
+  const query = useFilterValues(OWNER, 'city', true);
   return (
     <ValueListPanel
       id="panel"
       filter={filter(extra)}
       applied={applied}
       query={query}
-      setupFor={admin ? 7 : null}
+      setupFor={admin ? OWNER : null}
       onApply={() => undefined}
       onClose={() => undefined}
     />
@@ -56,7 +58,7 @@ function PanelUnderTest({ extra, applied, admin }: PanelCase) {
 function renderPanel(seed: Seed, extra: Partial<DashboardFilter> = {}, applied: string[] = [], admin = true): string {
   // A failed entry is retried when a viewer first mounts; the test keeps it failed to draw the state.
   const client = new QueryClient({ defaultOptions: { queries: { retryOnMount: false } } });
-  const key = filterValuesKey(7, 'city');
+  const key = filterValuesKey(OWNER, 'city');
   if (seed.kind === 'data') {
     client.setQueryData(key, seed.result);
   } else if (seed.kind === 'error') {
@@ -166,12 +168,12 @@ describe('the chip', () => {
     const client = new QueryClient();
     client.setQueryData(ME_QUERY_KEY, { id: 1, email: 'v@x.com', name: '', role: 'viewer' });
     if (cached !== undefined) {
-      client.setQueryData(filterValuesKey(7, 'city'), cached);
+      client.setQueryData(filterValuesKey(OWNER, 'city'), cached);
     }
     return renderToStaticMarkup(
       <QueryClientProvider client={client}>
         <MemoryRouter>
-          <ValueListFilter dashboardId={7} filter={filter()} value={value} onApply={() => undefined} />
+          <ValueListFilter owner={OWNER} filter={filter()} value={value} onApply={() => undefined} />
         </MemoryRouter>
       </QueryClientProvider>,
     );

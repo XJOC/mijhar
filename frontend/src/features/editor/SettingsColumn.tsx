@@ -3,6 +3,7 @@ import { useId, useState, type KeyboardEvent, type ReactNode } from 'react';
 import type { DashboardFilter, FilterValues, QueryResult, WorkspaceDatabase } from '../../api/types';
 import { t, type MessageKey } from '../../i18n';
 import { FilterField } from '../dashboards/FilterField';
+import { useSubjectText } from '../questions/words';
 import { BuilderSwitch, QuestionSide, SuggestionLine, type Side } from './BuilderSide';
 import { ClickGroup } from './ClickGroup';
 import { ColumnsGroup } from './ColumnsGroup';
@@ -26,6 +27,10 @@ interface SettingsColumnProps {
   savedRows: boolean;
   /** At the foot of the column. */
   footer?: ReactNode;
+  /** A card has a size on its board; a question has none. */
+  sized: boolean;
+  /** Offer the click switch. */
+  clicks: boolean;
   /** The last successful preview; null before one ran. */
   result: QueryResult | null;
   filters: readonly DashboardFilter[];
@@ -50,6 +55,7 @@ function SettingsGroup({ title, children }: { title: MessageKey; children: React
  * Enter runs the preview instead of saving the card.
  */
 function PreviewFilters({ filters, values, onValues, onRun }: Pick<SettingsColumnProps, 'filters' | 'values' | 'onValues' | 'onRun'>) {
+  const words = useSubjectText();
   function runOnEnter(event: KeyboardEvent) {
     if (event.key === 'Enter' && event.target instanceof HTMLInputElement) {
       event.preventDefault();
@@ -68,7 +74,7 @@ function PreviewFilters({ filters, values, onValues, onRun }: Pick<SettingsColum
           />
         ))}
       </div>
-      <p className="text-label-small text-muted">{t('editor.filter_values_hint')}</p>
+      <p className="text-label-small text-muted">{words('editor.filter_values_hint')}</p>
     </SettingsGroup>
   );
 }
@@ -124,8 +130,33 @@ function DatabaseGroup({ value, databases, onChange, usedOnly = false }: Databas
   );
 }
 
+/** The card's width and height on the board, with the sizes its type suits. */
+function SizeGroup({ form, onForm }: Pick<SettingsColumnProps, 'form' | 'onForm'>) {
+  return (
+    <SettingsGroup title="editor.size">
+      <Segmented
+        label={t('widgets.width')}
+        value={form.width}
+        options={WIDTHS}
+        optionLabel={String}
+        optionName={(width) => t('editor.width_of').replace('{count}', String(width))}
+        onChange={(width) => onForm({ ...form, width })}
+      />
+      <Segmented
+        label={t('widgets.height')}
+        value={form.height}
+        options={HEIGHTS}
+        optionLabel={(height) => t(HEIGHT_LABEL[height] ?? 'widgets.height_medium')}
+        onChange={(height) => onForm({ ...form, height })}
+      />
+      <FitHint type={form.chart_type} />
+    </SettingsGroup>
+  );
+}
+
 /** The groups of the display side, which is the whole column of a SQL card. */
-function DisplayGroups({ form, onForm, isNew, databases, onDatabase, access, result, filters, values, onValues, onRun, builder, savedRows, footer }: SettingsColumnProps) {
+function DisplayGroups(props: SettingsColumnProps) {
+  const { form, onForm, isNew, databases, onDatabase, access, result, filters, values, onValues, onRun, builder, savedRows, footer } = props;
   return (
     <>
       {/* With looks alone there is no database to pick; a question's own side already has it for who is not the admin. */}
@@ -140,33 +171,18 @@ function DisplayGroups({ form, onForm, isNew, databases, onDatabase, access, res
         result={result}
         onVisual={(visual_config) => onForm({ ...form, visual_config })}
       />
-      <ClickGroup
-        type={form.chart_type}
-        visual={form.visual_config}
-        onVisual={(visual_config) => onForm({ ...form, visual_config })}
-        result={result}
-        filters={filters}
-        // Of a card on a database they do not use, the person is told only that there is a rows source.
-        hasRows={access === 'looks' ? savedRows : form.rows_sql.trim() !== ''}
-      />
-      <SettingsGroup title="editor.size">
-        <Segmented
-          label={t('widgets.width')}
-          value={form.width}
-          options={WIDTHS}
-          optionLabel={String}
-          optionName={(width) => t('editor.width_of').replace('{count}', String(width))}
-          onChange={(width) => onForm({ ...form, width })}
+      {props.clicks && (
+        <ClickGroup
+          type={form.chart_type}
+          visual={form.visual_config}
+          onVisual={(visual_config) => onForm({ ...form, visual_config })}
+          result={result}
+          filters={filters}
+          // Of a card on a database they do not use, the person is told only that there is a rows source.
+          hasRows={access === 'looks' ? savedRows : form.rows_sql.trim() !== ''}
         />
-        <Segmented
-          label={t('widgets.height')}
-          value={form.height}
-          options={HEIGHTS}
-          optionLabel={(height) => t(HEIGHT_LABEL[height] ?? 'widgets.height_medium')}
-          onChange={(height) => onForm({ ...form, height })}
-        />
-        <FitHint type={form.chart_type} />
-      </SettingsGroup>
+      )}
+      {props.sized && <SizeGroup form={form} onForm={onForm} />}
       {filters.length > 0 && <PreviewFilters filters={filters} values={values} onValues={onValues} onRun={onRun} />}
       <ReaderGroup form={form} result={result} />
       {footer}
@@ -181,9 +197,10 @@ function DisplayGroups({ form, onForm, isNew, databases, onDatabase, access, res
 export function SettingsColumn(props: SettingsColumnProps) {
   const { builder, filters, form, access } = props;
   const [side, setSide] = useState<Side>('question');
+  const words = useSubjectText();
   return (
     <aside
-      aria-label={t('editor.settings')}
+      aria-label={words('editor.settings')}
       className="overflow-auto border-e border-seam bg-panel max-phone:order-3 max-phone:overflow-visible max-phone:border-y max-phone:border-e-0"
     >
       {builder.active && <BuilderSwitch side={side} onSide={setSide} />}

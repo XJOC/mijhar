@@ -66,11 +66,19 @@ test('the menu button carries its Arabic name and points at the menu', () => {
 
 test('busy tools stay in the menu, disabled', () => {
   const tools = cardTools({ ...idle, fetching: true, refreshing: true, exporting: true });
-  expect(tools.map((tool) => [tool.id, tool.id !== 'edit' && tool.id !== 'locked' && tool.id !== 'alert' && tool.disabled])).toEqual([
+  expect(tools.map((tool) => [tool.id, 'disabled' in tool && tool.disabled])).toEqual([
     ['refresh', true],
     ['download', true],
   ]);
   expect(tools.map((tool) => tool.label)).toEqual([t('widget.refreshing'), t('widget.exporting')]);
+});
+
+test('a saved question’s card opens its page, and a card of its own may be saved as one', () => {
+  const asked = cardTools({ ...idle, editTo: undefined, questionTo: '/questions/7' });
+  expect(asked.map((tool) => tool.id)).toEqual(['question', 'refresh', 'download']);
+  expect(renderMenu({ ...idle, editTo: undefined, questionTo: '/questions/7' })).toContain('href="/questions/7"');
+  const own = cardTools({ ...idle, editTo: EDITOR, onSave: () => undefined });
+  expect(own.map((tool) => tool.id)).toEqual(['edit', 'save', 'refresh', 'download']);
 });
 
 test('a card the viewer may not read offers neither refresh nor a download, since both would be refused', () => {
