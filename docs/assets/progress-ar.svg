@@ -45,8 +45,8 @@
   <rect class="track" x="28" y="252" width="664" height="8" rx="4" />
   <rect class="fill done r4" x="28" y="252" width="664" height="8" rx="4" />
 
-  <text class="label" x="692" y="292" text-anchor="start" direction="rtl">بقية الإصدار الثاني <tspan class="note">· 4 من 8</tspan></text>
-  <text class="pct" x="28" y="292">50%</text>
+  <text class="label" x="692" y="292" text-anchor="start" direction="rtl">بقية الإصدار الثاني <tspan class="note">· 5 من 8</tspan></text>
+  <text class="pct" x="28" y="292">63%</text>
   <rect class="track" x="28" y="304" width="664" height="8" rx="4" />
-  <rect class="fill r5" x="360" y="304" width="332" height="8" rx="4" />
+  <rect class="fill r5" x="277" y="304" width="415" height="8" rx="4" />
 </svg>
