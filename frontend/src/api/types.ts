@@ -3,6 +3,7 @@
 
 import type { BuilderDef } from './builder';
 import type { OutlineCard } from './navigation';
+import type { RoleGrants } from './roleTypes';
 
 /** GET /auth/me */
 export interface Me {
@@ -10,6 +11,12 @@ export interface Me {
   email: string;
   name: string;
   role: 'admin' | 'viewer';
+  /**
+   * The written role of a viewer and its name, both null for an admin and for the built-in viewer.
+   * The server always sends them; optional here only so older fixtures still type-check.
+   */
+  role_id?: number | null;
+  role_name?: string | null;
 }
 
 /** GET /auth/methods: public. `setup` is true while no user exists; `oidc` when sign-in with a provider is configured. */
@@ -148,8 +155,8 @@ export interface User {
   email: string;
   name: string;
   role: Role;
-  /** The written role of a viewer, `null` for none. Always sent; optional so that what only lists people need not name it. */
-  role_id?: number | null;
+  /** The written role of a viewer, `null` for none. */
+  role_id: number | null;
   is_active: boolean;
   is_linked: boolean;
   has_password: boolean;
@@ -244,6 +251,8 @@ export interface DatabaseGrant {
 export interface UserPermissions {
   folders: FolderGrant[];
   databases: DatabaseGrant[];
+  /** What their written role grants, apart from their own grants; only the role changes it. */
+  from_role: RoleGrants;
 }
 
 export type FilterKind = 'text' | 'number' | 'date';
@@ -567,3 +576,4 @@ export interface SchemaRelation {
 }
 
 export type * from './mailTypes';
+export type * from './roleTypes';

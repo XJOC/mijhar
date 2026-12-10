@@ -1,0 +1,183 @@
+import { useMemo, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router';
+
+import { ApiError, apiSend } from '../../../api/client';
+import { errorMessage } from '../../../api/errors';
+import type { RoleInput, WrittenRole } from '../../../api/types';
+import { Breadcrumbs } from '../../../components/Breadcrumbs';
+import { Icon } from '../../../components/icons';
+import { plural, t } from '../../../i18n';
+import { adminKeys, useAdminMutation } from '../adminQueries';
+import { FolderSheet } from './FolderSheet';
+import { accessMap, roleInput, sameGrants } from './grants';
+import { LeaveDialog } from './LeaveDialog';
+import { lossesOf, lossSentence } from './losses';
+import { RoleHeader, SaveButtons } from './RoleHeader';
+import { nameError } from './roleName';
+import { SentenceStrip } from './SentenceStrip';
+import { SideColumn } from './SideColumn';
+import { StickyHead } from './StickyHead';
+import { useLeaveGuard } from './useLeaveGuard';
+import type { RoleData } from './useRoleData';
+import { useRoleDraft } from './useRoleDraft';
+
+type Notice = 'saved' | 'unchanged' | 'cancelled';
+
+function NoticeText({ notice, holders }: { notice: Notice; holders: number }) {
+  if (notice === 'unchanged') {
+    return t('roles.nothing_changed');
+  }
+  if (notice === 'cancelled') {
+    return t('roles.cancelled');
+  }
+  if (holders > 0) {
+    return plural('roles.saved_applies', holders, String(holders));
+  }
+  return (
+    <span>
+      {t('roles.saved_unused')}{' '}
+      <Link to="/settings/people" className="text-accent-text">
+        {t('roles.people_page')}
+      </Link>
+      .
+    </span>
+  );
+}
+
+function Status({ notice, error, holders }: { notice: Notice | null; error: unknown; holders: number }) {
+  if (error !== null) {
+    const taken = error instanceof ApiError && error.code === 'conflict';
+    return (
+      <p role="alert" className="mt-2.5 flex items-center gap-2 text-label text-down">
+        <Icon name="warn" size={14} />
+        {taken ? t('roles.name_taken') : errorMessage(error)}
+      </p>
+    );
+  }
+  return (
+    notice !== null && (
+      <p role="status" className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-label text-up">
+        <Icon name="check" size={14} />
+        <NoticeText notice={notice} holders={holders} />
+      </p>
+    )
+  );
+}
+
+/** The draft, the save and what stands between them and leaving. */
+function useRoleSave(data: RoleData, role: WrittenRole | undefined) {
+  const navigate = useNavigate();
+  const arrived = (useLocation().state as { saved?: boolean } | null)?.saved === true;
+  const draft = useRoleDraft(data.index, role);
+  const [notice, setNotice] = useState<Notice | null>(arrived ? 'saved' : null);
+  const nameInput = useRef<HTMLInputElement>(null);
+  const save = useAdminMutation(
+    (body: RoleInput) => (role === undefined ? apiSend<WrittenRole>('POST', '/admin/roles', body) : apiSend<WrittenRole>('PUT', `/admin/roles/${String(role.id)}`, body)),
+    [adminKeys.roles, adminKeys.allPermissions, adminKeys.allViewers],
+  );
+  // A role just created is in the list before its page opens; its own name is not taken.
+  const ownId = role?.id ?? save.data?.id;
+  const error = nameError(draft.name, data.roles.filter((other) => other.id !== ownId).map((other) => other.name));
+  const dirty = useMemo(() => draft.name.trim() !== draft.saved.name || !sameGrants(data.index, draft.tree.grants, draft.saved.grants), [data.index, draft.name, draft.saved, draft.tree.grants]);
+  const guard = useLeaveGuard(dirty);
+
+  function onSave() {
+    if (save.isPending) {
+      return;
+    }
+    if (draft.name.trim() === '' || error !== null) {
+      nameInput.current?.focus();
+    } else if (!dirty) {
+      setNotice('unchanged');
+    } else {
+      save.mutate(roleInput(data.index, draft.name, draft.tree.grants), {
+        onSuccess: (next) => {
+          if (next === null) {
+            return;
+          }
+          if (role === undefined) {
+            guard.allow();
+            void navigate(`/settings/roles/${String(next.id)}`, { replace: true, state: { saved: true } });
+          } else {
+            draft.markSaved(next);
+            setNotice('saved');
+          }
+        },
+      });
+    }
+  }
+
+  function onCancel() {
+    if (!dirty) {
+      void navigate('/settings/roles');
+      return;
+    }
+    draft.discard();
+    save.reset();
+    setNotice('cancelled');
+  }
+
+  // What was said about the last save is about the draft as it was then.
+  const stillSent = save.isError && JSON.stringify(save.variables) === JSON.stringify(roleInput(data.index, draft.name, draft.tree.grants));
+  return { draft, save, error, dirty, blocker: guard.blocker, nameInput, notice: dirty ? null : notice, failure: stillSent ? save.error : null, onSave, onCancel };
+}
+
+function saveNote({ saving, name, dirty, holders }: { saving: boolean; name: string; dirty: boolean; holders: number }): string {
+  if (saving) {
+    return t('form.saving');
+  }
+  if (name.trim() === '') {
+    return t('roles.note_name');
+  }
+  if (!dirty) {
+    return '';
+  }
+  return holders > 0 ? plural('roles.note_applies', holders, String(holders)) : t('roles.note_unsaved');
+}
+
+export function RoleEditor({ data, role }: { data: RoleData; role: WrittenRole | undefined }) {
+  const { index, databases } = data;
+  const { draft, save, error, dirty, blocker, nameInput, notice, failure, onSave, onCancel } = useRoleSave(data, role);
+  const { grants } = draft.tree;
+  const holders = useMemo(() => (role === undefined ? [] : data.users.filter((user) => user.role_id === role.id)), [data.users, role]);
+  const lost = useMemo(() => lossSentence(holders.length, lossesOf(index, databases, draft.saved.grants, grants)), [index, databases, holders.length, draft.saved.grants, grants]);
+  const blind = useMemo(() => grants.databases.size === 0 && [...accessMap(index, grants.folders).values()].some((access) => access.level === 'build'), [index, grants]);
+  const actions = useMemo(() => ({ onLevel: draft.setLevel, onFold: draft.setOpen }), [draft.setLevel, draft.setOpen]);
+  const saving = {
+    note: saveNote({ saving: save.isPending, name: draft.name, dirty, holders: holders.length }),
+    off: draft.name.trim() === '' || error !== null || save.isPending,
+    changed: dirty,
+    onSave,
+    onCancel,
+  };
+
+  return (
+    <div className="max-w-290">
+      <Breadcrumbs items={[{ label: t('admin.roles'), to: '/settings/roles' }, { label: role === undefined ? t('roles.new') : draft.saved.name }]} />
+      <StickyHead>
+        <RoleHeader {...saving} name={draft.name} error={error} inputRef={nameInput} onName={draft.setName} />
+        <Status notice={notice} error={failure} holders={holders.length} />
+        <SentenceStrip index={index} databases={databases} grants={grants} />
+        {lost !== '' && (
+          <p role="status" className="mt-2.5 flex items-start gap-2 rounded-md border border-warn-line bg-warn-wash px-3 py-2.25 text-control text-pretty">
+            <Icon name="warn" className="mt-1 text-warn" />
+            <span>
+              {lost} {t('roles.keeps_own')}
+            </span>
+          </p>
+        )}
+      </StickyHead>
+      <div className="mt-1 grid grid-cols-[minmax(0,1fr)_288px] items-start gap-4 max-sheet:grid-cols-1 max-phone:mt-3.5">
+        <FolderSheet index={index} draft={draft.tree} actions={actions} onView={draft.setView} />
+        <SideColumn holders={holders} databases={databases} browsed={grants.databases} blind={blind} onToggle={draft.toggleDatabase} />
+      </div>
+      <div className="sticky bottom-0 z-15 -mx-3.5 mt-3.5 hidden flex-wrap items-center gap-2 border-t border-seam bg-bg px-3.5 py-2.5 max-phone:flex">
+        <span role="status" className={`basis-full text-label text-pretty ${lost === '' ? 'text-muted' : 'text-warn'}`}>
+          {lost === '' ? saving.note : lost}
+        </span>
+        <SaveButtons {...saving} className="min-h-11 flex-1" />
+      </div>
+      {blocker.state === 'blocked' && <LeaveDialog onLeave={blocker.proceed} onStay={blocker.reset} />}
+    </div>
+  );
+}

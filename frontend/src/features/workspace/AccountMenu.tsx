@@ -22,7 +22,7 @@ export function AccountMenu({ user }: { user: Me }) {
             <span dir="ltr" className="truncate text-start text-label text-muted">
               {user.email}
             </span>
-            <span className="text-label-small text-muted">{t(`role.${user.role}`)}</span>
+            <span className="truncate text-label-small text-muted">{user.role_name ?? t(`role.${user.role}`)}</span>
           </div>
           <div className="mb-1 border-t border-seam" />
           <ThemeChoice />

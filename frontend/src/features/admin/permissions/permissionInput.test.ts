@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { UserPermissions } from '../../../api/types';
-import { grantedDatabaseIds, grantedFolderIds, parseUserParam } from './permissionInput';
+import { extrasOf, grantedDatabaseIds, grantedFolderIds, parseUserParam } from './permissionInput';
 
 const permissions: UserPermissions = {
   folders: [
@@ -9,12 +9,24 @@ const permissions: UserPermissions = {
     { user_id: 4, folder_id: 11 },
   ],
   databases: [{ user_id: 4, project_id: 2 }],
+  from_role: { folders: [], databases: [] },
 };
 
 describe('the granted ids', () => {
   it('keeps folders and databases apart', () => {
     expect([...grantedFolderIds(permissions)]).toEqual([10, 11]);
     expect([...grantedDatabaseIds(permissions)]).toEqual([2]);
+  });
+});
+
+describe('extrasOf', () => {
+  it('reads what was added as grants to view and to browse', () => {
+    const extras = extrasOf(permissions);
+    expect([...extras.folders]).toEqual([
+      [10, 'view'],
+      [11, 'view'],
+    ]);
+    expect([...extras.databases]).toEqual([2]);
   });
 });
 
