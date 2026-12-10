@@ -1,3 +1,4 @@
+import type { Identity } from '../../../api/identity';
 import { Button } from '../../../components/Button';
 import { t } from '../../../i18n';
 import { PageCredit } from '../../workspace/PageCredit';
@@ -10,7 +11,6 @@ import { Step, type StepState } from './Step';
 import { chartsSummary, colorSummary, logoSummary, stepsDone } from './stepText';
 import { Hint, STEP_TITLES } from './ui';
 import type { IdentityDraft } from './useIdentityDraft';
-import type { Identity } from '../../../api/identity';
 
 interface StepColumnProps {
   saved: Identity;

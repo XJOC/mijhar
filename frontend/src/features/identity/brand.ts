@@ -1,4 +1,4 @@
-import type { Identity, IdentityLogo, IdentityLogos } from '../../api/identity';
+import type { Identity, IdentityLogo } from '../../api/identity';
 import { t } from '../../i18n';
 import type { ThemeName } from './derive';
 
@@ -40,7 +40,7 @@ export function brandParts(identity: Identity, theme: ThemeName): BrandParts {
  * a square logo, else the letter the server draws. The address changes with the
  * letter and its colour, because a browser keeps a tab icon long.
  */
-export function tabIconHref(identity: Pick<Identity, 'product_name' | 'primary_color'> & { logos: Pick<IdentityLogos, 'light'> }): string {
+export function tabIconHref(identity: Pick<Identity, 'product_name' | 'primary_color' | 'logos'>): string {
   const { product_name: name, primary_color: primary, logos } = identity;
   if (isMijhar(name, primary, logos.light !== null)) {
     return '/favicon.svg';

@@ -12,6 +12,8 @@ interface LogoSlotProps {
   logo: DraftLogo | null;
   /** A dark logo needs a main one to stand beside. */
   hasLight: boolean;
+  /** Deleting the main logo then deletes the dark one with it. */
+  hasDark: boolean;
   refused: boolean;
   onPick: (file: File) => void;
   onRemove: () => void;
@@ -112,7 +114,7 @@ function useDropTarget(onFile: (file: File) => void) {
 }
 
 /** One logo's slot: a drop target with a thumbnail, the file, and replace or delete. */
-export function LogoSlot({ slot, logo, hasLight, hasDark, refused, onPick, onRemove }: LogoSlotProps & { hasDark: boolean }) {
+export function LogoSlot({ slot, logo, hasLight, hasDark, refused, onPick, onRemove }: LogoSlotProps) {
   const input = useRef<HTMLInputElement>(null);
   const take = (file: File) => {
     if (slot === 'light' || hasLight) {

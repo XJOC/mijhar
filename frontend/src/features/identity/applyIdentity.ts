@@ -37,11 +37,15 @@ export function applyIdentity(identity: Identity): void {
   paint(identity, identity.chart_mode === 'fixed' ? FIXED_SERIES : null);
   // A client's colours move the series too, which takes the colour maths: loaded only then.
   if (identity.chart_mode === 'follow' && (identity.primary_color !== null || identity.second_color !== null)) {
-    void import('./brandSeries').then(({ savedSeries }) => {
-      if (latest === identity) {
-        paint(identity, savedSeries(identity));
-      }
-    });
+    void import('./brandSeries').then(
+      ({ savedSeries }) => {
+        if (latest === identity) {
+          paint(identity, savedSeries(identity));
+        }
+      },
+      // The chunk did not arrive: charts keep the accent and the fixed slots.
+      () => undefined,
+    );
   }
 }
 
