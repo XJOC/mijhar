@@ -25,7 +25,7 @@ function PeriodControl({ period, onChange }: { period: LogView['period']; onChan
           type="button"
           aria-pressed={period === option}
           onClick={() => onChange(option)}
-          className="h-7 rounded-sm px-2.75 text-label whitespace-nowrap text-muted transition-colors duration-150 ease-standard hover:text-ink aria-pressed:bg-panel-2 aria-pressed:font-medium aria-pressed:text-ink aria-pressed:shadow-[inset_0_0_0_1px_var(--color-seam-strong)] max-phone:flex-1 max-phone:px-1"
+          className="h-option rounded-sm px-2.75 text-label whitespace-nowrap text-muted transition-colors duration-150 ease-standard hover:text-ink aria-pressed:bg-panel-2 aria-pressed:font-medium aria-pressed:text-ink aria-pressed:shadow-[inset_0_0_0_1px_var(--color-seam-strong)] max-phone:flex-1 max-phone:px-1"
         >
           {t(`querylog.period.${option}`)}
         </button>
@@ -50,15 +50,15 @@ export function FilterBar({ controls, facets, total, cardTitle, onMenu }: Filter
           title={t('querylog.remove_card')}
           aria-label={`${t('querylog.remove_card')}: ${cardTitle}`}
           onClick={() => filter({ card: null })}
-          className="inline-flex h-9 min-w-0 items-center gap-1.5 rounded-md border border-seam-strong bg-panel ps-2.75 pe-2.25 text-control font-medium max-phone:col-span-full max-phone:justify-between"
+          className="inline-flex h-field min-w-0 items-center gap-1.5 rounded-md border border-seam-strong bg-panel ps-2.75 pe-2.25 text-control font-medium max-phone:col-span-full max-phone:justify-between"
         >
           <span className="font-normal text-muted">{t('querylog.filter.card')}</span>
           <span className="max-w-60 truncate">{cardTitle}</span>
-          <Icon name="close" size={14} className="text-muted" />
+          <Icon name="close" size={16} className="text-muted" />
         </button>
       )}
       {hasFilters(view) && (
-        <button type="button" onClick={clear} className="h-7 rounded-sm px-2 text-label font-medium text-ink-2 transition-colors duration-150 ease-standard hover:bg-panel-2 hover:text-ink max-phone:col-span-full">
+        <button type="button" onClick={clear} className="h-option rounded-sm px-2 text-label font-medium text-ink-2 transition-colors duration-150 ease-standard hover:bg-panel-2 hover:text-ink max-phone:col-span-full">
           {t('querylog.clear')}
         </button>
       )}

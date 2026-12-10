@@ -39,7 +39,7 @@ function Head({ byDuration, onSort }: { byDuration: boolean; onSort: () => void 
       <span role="columnheader" aria-sort={byDuration ? 'descending' : 'none'} className={`${HEAD_CELL} flex justify-end`}>
         <button type="button" aria-pressed={byDuration} onClick={onSort} className={SORT_BUTTON}>
           {t('querylog.col.duration')}
-          <Icon name="chevronDown" size={12} className={`text-muted ${byDuration ? '' : 'opacity-45'}`} />
+          <Icon name="chevronDown" size={14} className={`text-muted ${byDuration ? '' : 'opacity-45'}`} />
         </button>
       </span>
       <span role="columnheader" className={`${HEAD_CELL} text-end`}>

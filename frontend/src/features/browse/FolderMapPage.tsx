@@ -42,7 +42,7 @@ export function FolderMapPage() {
     <EditingScope key={id} initial={initial}>
       {tree.isPending && (
         <>
-          <SkeletonBar className="h-7 w-48" />
+          <SkeletonBar className="h-option w-48" />
           <div className="mt-4.5">
             <TileSkeletons count={4} />
           </div>

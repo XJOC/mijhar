@@ -47,9 +47,9 @@ function BaseTable({ openKey, onOpen, bad }: Pick<StepProps, 'openKey' | 'onOpen
       aria-expanded={openKey === 'table'}
       onClick={(event) => onOpen({ kind: 'table' }, event.currentTarget)}
       {...row.handlers}
-      className={`flex min-h-9 w-full items-center gap-2 rounded-sm border bg-bg px-2.5 text-start text-control transition-colors duration-150 ease-standard hover:border-seam-strong hover:bg-panel-2 aria-expanded:border-accent aria-expanded:shadow-[inset_0_0_0_1px_var(--color-accent)] max-phone:min-h-11 ${row.frame}`}
+      className={`flex min-h-field w-full items-center gap-2 rounded-sm border bg-bg px-2.5 text-start text-control transition-colors duration-150 ease-standard hover:border-seam-strong hover:bg-panel-2 aria-expanded:border-accent aria-expanded:shadow-[inset_0_0_0_1px_var(--color-accent)] max-phone:min-h-11 ${row.frame}`}
     >
-      <Icon name="table" size={14} className="text-muted" />
+      <Icon name="table" size={16} className="text-muted" />
       <TableName table={def.table} struck={bad} />
       {bad ? (
         <span className="ms-auto text-label text-down">{t('builder.gone')}</span>
@@ -81,7 +81,7 @@ function JoinRow({ index, openKey, onOpen, bad }: Pick<StepProps, 'openKey' | 'o
       className={`flex w-full flex-col items-start gap-0.5 rounded-sm border bg-bg px-2.5 py-1.75 text-start transition-colors duration-150 ease-standard hover:border-seam-strong hover:bg-panel-2 aria-expanded:border-accent aria-expanded:shadow-[inset_0_0_0_1px_var(--color-accent)] max-phone:min-h-11 ${row.frame}`}
     >
       <span className="flex items-center gap-1.5 text-label">
-        <Icon name="link" size={14} className="text-muted" />
+        <Icon name="link" size={16} className="text-muted" />
         <TableName table={join.table} struck={bad} />
         {bad ? <span className="text-down">{t('builder.gone')}</span> : <Word>{kind}</Word>}
       </span>

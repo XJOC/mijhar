@@ -4,7 +4,7 @@ type Variant = 'primary' | 'secondary' | 'danger';
 
 // DESIGN.md, Buttons: a seam-bordered label until it is the one primary action.
 const BASE =
-  'inline-flex h-8 items-center justify-center gap-1.75 whitespace-nowrap rounded-sm border px-2.75 text-control font-medium transition-colors duration-150 ease-standard disabled:cursor-not-allowed disabled:opacity-60';
+  'inline-flex h-control items-center justify-center gap-1.75 whitespace-nowrap rounded-sm border px-2.75 text-control font-medium transition-colors duration-150 ease-standard disabled:cursor-not-allowed disabled:opacity-60';
 
 const VARIANT_CLASS: Record<Variant, string> = {
   primary: 'border-accent bg-accent text-on-accent hover:bg-accent-hover',
@@ -34,7 +34,7 @@ interface IconButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 export function IconButton({ label, size = 'bar', type = 'button', className = '', ...props }: IconButtonProps) {
-  const box = size === 'card' ? 'size-6.5 text-muted' : 'size-8 text-ink-2';
+  const box = size === 'card' ? 'size-tool text-muted' : 'size-control text-ink-2';
   return (
     <button
       type={type}

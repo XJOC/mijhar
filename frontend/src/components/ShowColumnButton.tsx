@@ -18,7 +18,7 @@ export function ShowColumnButton() {
       aria-label={t('column.show')}
       title={t('column.show')}
       onClick={showColumn}
-      className="grid size-6.5 place-items-center rounded-sm text-ink-2 transition-colors duration-150 ease-standard hover:bg-panel-2 hover:text-ink max-phone:hidden"
+      className="grid size-tool place-items-center rounded-sm text-ink-2 transition-colors duration-150 ease-standard hover:bg-panel-2 hover:text-ink max-phone:hidden"
     >
       <Icon name="panelStart" className="ltr:-scale-x-100" />
     </button>

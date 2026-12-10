@@ -1,10 +1,12 @@
 import { matchPath } from 'react-router';
 
+import type { IconName } from '../../components/icons';
 import type { MessageKey } from '../../i18n';
 
 export interface SettingsItem {
   to: string;
   label: MessageKey;
+  icon: IconName;
 }
 
 export interface SettingsGroup {
@@ -18,24 +20,28 @@ export interface SettingsGroup {
 export const SETTINGS_MENU: readonly SettingsGroup[] = [
   {
     label: null,
-    items: [{ to: '/settings/identity', label: 'identity.title' }],
+    items: [{ to: '/settings/identity', label: 'identity.title', icon: 'palette' }],
   },
   {
     label: 'settings.group_people',
     // People, roles and who sees each folder are one page with three views.
-    items: [{ to: '/settings/people', label: 'settings.group_people' }],
+    items: [{ to: '/settings/people', label: 'settings.group_people', icon: 'users' }],
   },
-  { label: 'settings.group_data', items: [{ to: '/settings/databases', label: 'admin.projects' }] },
+  { label: 'settings.group_data', items: [{ to: '/settings/databases', label: 'admin.projects', icon: 'database' }] },
   {
     label: 'settings.group_sharing',
     items: [
-      { to: '/settings/public-links', label: 'admin.public_links' },
-      { to: '/settings/reports', label: 'admin.reports' },
-      { to: '/settings/alerts', label: 'admin.alerts' },
-      { to: '/settings/query-log', label: 'admin.query_log' },
+      { to: '/settings/public-links', label: 'admin.public_links', icon: 'link' },
+      { to: '/settings/reports', label: 'admin.reports', icon: 'clock' },
+      { to: '/settings/alerts', label: 'admin.alerts', icon: 'bell' },
+      { to: '/settings/query-log', label: 'admin.query_log', icon: 'bulletList' },
     ],
   },
 ];
+
+export function isSettingsPath(pathname: string): boolean {
+  return matchPath({ path: '/settings', end: false }, pathname) !== null;
+}
 
 /** The item whose page this is, a database's own page included. */
 export function settingsItemOf(pathname: string): SettingsItem | undefined {

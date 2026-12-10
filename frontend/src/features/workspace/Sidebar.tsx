@@ -9,9 +9,10 @@ import { t } from '../../i18n';
 import { routePlace } from './currentProject';
 import { DatabasesLink } from './DatabasesLink';
 import { Favorites } from './Favorites';
-import { leafItemClass } from './navStyles';
+import { leafItemClass, navItemClass } from './navStyles';
 import { ProjectsTree } from './ProjectsTree';
-import { SettingsGroup } from './SettingsGroup';
+import { SettingsMenu } from './SettingsMenu';
+import { isSettingsPath } from './settingsPages';
 import { seesDatabases } from './treeModel';
 import { useRevealCurrent } from './useRevealCurrent';
 import type { useWorkspaceTree } from './useWorkspaceTree';
@@ -38,6 +39,16 @@ function Places({ tree, admin }: { tree: Tree; admin: boolean }) {
   );
 }
 
+/** The way out of the settings pages, in the sidebar's head. */
+function BackHome() {
+  return (
+    <Link to="/" className={navItemClass}>
+      <Icon name="chevronForward" className="ltr:-scale-x-100" />
+      <span className="truncate">{t('action.home')}</span>
+    </Link>
+  );
+}
+
 interface SidebarProps {
   user: Me;
   tree: Tree;
@@ -48,44 +59,47 @@ interface SidebarProps {
 
 /**
  * The one sidebar (DESIGN.md, Navigation): home, favorites, projects with
- * their folders, the databases link, and settings at the foot for admins, with the
- * credit under a seam. At 760px and below it is the body of the drawer, which
- * drops its head and the credit.
+ * their folders and the databases link, with the credit under a seam. On the
+ * settings pages it holds the settings alone, under a way back home. At 760px
+ * and below it is the body of the drawer, which drops the credit and, outside
+ * the settings, the head.
  */
 export function Sidebar({ user, tree, onHide, hidden }: SidebarProps) {
   const { pathname } = useLocation();
   const body = useRef<HTMLDivElement>(null);
   useRevealCurrent(body, pathname);
+  const settings = user.role === 'admin' && isSettingsPath(pathname);
   return (
     <nav
       aria-label={t('nav.sidebar')}
       className={`flex min-h-0 flex-col border-e border-seam bg-bg text-control max-phone:flex-1 max-phone:border-e-0 ${hidden ? 'phone:hidden' : ''}`}
     >
-      <div className="flex h-11 shrink-0 items-center ps-4 pe-2 max-phone:hidden">
-        <span className="text-control font-semibold">{t('nav.sidebar')}</span>
+      <div className={`flex h-13 shrink-0 items-center gap-1 pe-2 max-phone:pe-2.5 ${settings ? 'ps-2.5' : 'ps-4.5 max-phone:hidden'}`}>
+        {settings ? <BackHome /> : <span className="font-semibold">{t('nav.sidebar')}</span>}
         <button
           type="button"
           aria-label={t('column.hide')}
           title={t('column.hide')}
           onClick={onHide}
-          className="ms-auto grid size-6.5 place-items-center rounded-sm text-ink-2 transition-colors duration-150 ease-standard hover:bg-panel-2 hover:text-ink"
+          className="ms-auto grid size-tool shrink-0 place-items-center rounded-sm text-ink-2 transition-colors duration-150 ease-standard hover:bg-panel-2 hover:text-ink max-phone:hidden"
         >
           <Icon name="panelStart" className="ltr:-scale-x-100" />
         </button>
       </div>
-      <div ref={body} className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-auto overscroll-contain px-2.5 pb-3 max-phone:pt-2">
-        <Link to="/" aria-current={pathname === '/' ? 'page' : undefined} className={leafItemClass}>
-          <Icon name="home" size={16} />
-          {t('nav.home')}
-        </Link>
-        <Places tree={tree} admin={user.role === 'admin'} />
+      <div ref={body} className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto overscroll-contain px-2.5 pb-3 max-phone:pt-2">
+        {settings ? (
+          <SettingsMenu />
+        ) : (
+          <>
+            <Link to="/" aria-current={pathname === '/' ? 'page' : undefined} className={leafItemClass}>
+              <Icon name="home" />
+              {t('nav.home')}
+            </Link>
+            <Places tree={tree} admin={user.role === 'admin'} />
+          </>
+        )}
       </div>
-      {user.role === 'admin' && (
-        <div className="max-h-[45%] shrink-0 overflow-auto border-t border-seam px-2.5 py-2">
-          <SettingsGroup />
-        </div>
-      )}
-      <p className="shrink-0 border-t border-seam px-4 pt-2.5 pb-3 text-label text-muted max-phone:hidden">{t('workspace.credit')}</p>
+      <p className="shrink-0 border-t border-seam px-4.5 pt-2.5 pb-3 text-label text-muted max-phone:hidden">{t('workspace.credit')}</p>
     </nav>
   );
 }

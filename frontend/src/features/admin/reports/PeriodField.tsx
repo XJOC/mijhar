@@ -112,7 +112,7 @@ export function PeriodField({ from, to, nextSend, onChange }: PeriodFieldProps) 
           ))}
           {choice.kind === 'other' && <option value="other">{periodWords(from, to)}</option>}
         </select>
-        <Icon name="chevronDown" size={14} className="pointer-events-none absolute end-2.25 text-muted" />
+        <Icon name="chevronDown" size={16} className="pointer-events-none absolute end-2.25 text-muted" />
       </label>
       {choice.kind === 'dates' && (
         <div className="flex gap-2">

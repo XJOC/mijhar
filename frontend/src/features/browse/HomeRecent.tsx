@@ -49,7 +49,7 @@ function TableTile({ card }: { card: Extract<RecentCard, { kind: 'table' }> }) {
       className={`${cell} flex min-w-0 flex-col gap-2.5 p-3 has-[a:focus-visible]:outline-2 has-[a:focus-visible]:-outline-offset-2 has-[a:focus-visible]:outline-accent max-phone:flex-row max-phone:items-center max-phone:gap-3 max-phone:py-2.5`}
     >
       <span aria-hidden="true" className="grid aspect-[5/2] place-items-center rounded-sm border border-seam bg-bg text-muted max-phone:w-24 max-phone:shrink-0">
-        <Icon name="table" size={20} />
+        <Icon name="table" size={22} />
       </span>
       <span className="flex min-w-0 flex-col">
         <Link

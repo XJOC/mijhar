@@ -29,7 +29,7 @@ export function DetailHead({ title, sub, onClose }: { title: string; sub: ReactN
 export function Note({ icon, warn = false, children }: { icon: IconName; warn?: boolean; children: ReactNode }) {
   return (
     <p className="flex gap-2 text-label text-ink-2 text-pretty">
-      <Icon name={icon} size={14} className={`mt-0.75 ${warn ? 'text-warn' : 'text-muted'}`} />
+      <Icon name={icon} size={16} className={`mt-0.75 ${warn ? 'text-warn' : 'text-muted'}`} />
       <span>{children}</span>
     </p>
   );

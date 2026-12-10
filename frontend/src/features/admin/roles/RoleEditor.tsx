@@ -49,7 +49,7 @@ function Status({ notice, error, holders }: { notice: Notice | null; error: unkn
     const taken = error instanceof ApiError && error.code === 'conflict';
     return (
       <p role="alert" className="mt-2.5 flex items-center gap-2 text-label text-down">
-        <Icon name="warn" size={14} />
+        <Icon name="warn" size={16} />
         {taken ? t('roles.name_taken') : errorMessage(error)}
       </p>
     );
@@ -57,7 +57,7 @@ function Status({ notice, error, holders }: { notice: Notice | null; error: unkn
   return (
     notice !== null && (
       <p role="status" className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-label text-up">
-        <Icon name="check" size={14} />
+        <Icon name="check" size={16} />
         <NoticeText notice={notice} holders={holders} />
       </p>
     )

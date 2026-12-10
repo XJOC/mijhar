@@ -19,32 +19,45 @@
   --font-mono: 'JetBrains Mono', 'Alyamama Mono Fallback', ui-monospace, monospace;
 
   /* UI sizes carry the face's optical factor; monospace sizes never do. */
-  --text-headline: calc(22px * var(--fs));
+  --text-headline: calc(26px * var(--fs));
   --text-headline--line-height: 1.35;
-  --text-title: calc(16px * var(--fs));
+  --text-title: calc(18px * var(--fs));
   --text-title--line-height: 1.6;
-  --text-title-card: calc(14px * var(--fs));
+  --text-title-card: calc(16px * var(--fs));
   --text-title-card--line-height: 1.6;
-  --text-body: calc(15px * var(--fs));
+  --text-body: calc(16px * var(--fs));
   --text-body--line-height: 1.6;
-  --text-control: calc(14px * var(--fs));
+  --text-control: calc(15px * var(--fs));
   --text-control--line-height: 1.6;
-  --text-label: calc(13px * var(--fs));
+  --text-label: calc(14px * var(--fs));
   --text-label--line-height: 1.6;
-  --text-label-small: calc(12px * var(--fs));
+  --text-label-small: calc(13px * var(--fs));
   --text-label-small--line-height: 1.6;
-  --text-figure-kpi: 26px;
+  --text-figure-kpi: 30px;
   --text-figure-kpi--line-height: 1.2;
   --text-figure-kpi--letter-spacing: -0.02em;
-  --text-figure-kpi-phone: 22px;
+  --text-figure-kpi-phone: 24px;
   --text-figure-kpi-phone--line-height: 1.2;
   --text-figure-kpi-phone--letter-spacing: -0.02em;
-  --text-figure: 13px;
+  --text-figure: 14px;
   --text-figure--line-height: 1.6;
-  --text-code: 13px;
+  /* A figure that leads its row in a list, such as an alert's number. */
+  --text-figure-lg: 16px;
+  --text-figure-lg--line-height: 1.6;
+  --text-code: 14px;
   --text-code--line-height: 1.75;
-  --text-mono-small: 12px;
+  --text-mono-small: 13px;
   --text-mono-small--line-height: 1.6;
+
+  /*
+   * Control heights (DESIGN.md, Layout), used as `h-control`, `size-tool` and
+   * so on. Phone touch targets keep their own larger steps.
+   */
+  --spacing-topbar: 56px;
+  --spacing-field: 40px;
+  --spacing-control: 36px;
+  --spacing-option: 32px;
+  --spacing-tool: 28px;
 
   --radius-hair: 2px;
   --radius-sm: 4px;
@@ -106,7 +119,7 @@
   --color-seam-strong: #343943;
   --color-ink: #e8eaed;
   --color-ink-2: #b9bfc8;
-  --color-muted: #8d949e;
+  --color-muted: #9aa1ab;
   --color-accent: #4cb5d5;
   --color-accent-text: #6cc6e2;
   --color-on-accent: #08161b;
@@ -286,7 +299,7 @@
      * The board's row unit: one row holds a KPI, two a chart, three a long
      * table (DESIGN.md, Layout). The same on phones.
      */
-    --board-row: 174px;
+    --board-row: 192px;
     color-scheme: dark;
     scrollbar-color: var(--color-seam-strong) transparent;
   }

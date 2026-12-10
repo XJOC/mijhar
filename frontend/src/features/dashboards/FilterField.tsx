@@ -56,7 +56,7 @@ function ChoiceList({ filter, value, onChange }: FilterFieldProps) {
         <>
           <span className="text-muted">{filter.label}</span>
           <span className="truncate">{choiceSummary(value)}</span>
-          <Icon name="chevronDown" size={14} className="ms-auto text-muted" />
+          <Icon name="chevronDown" size={16} className="ms-auto text-muted" />
         </>
       }
     >
@@ -87,7 +87,7 @@ function ChoiceSelect({ filter, value, onChange }: FilterFieldProps) {
           </option>
         ))}
       </select>
-      <Icon name="chevronDown" size={14} className="pointer-events-none absolute end-2.25 text-muted" />
+      <Icon name="chevronDown" size={16} className="pointer-events-none absolute end-2.25 text-muted" />
     </Chip>
   );
 }

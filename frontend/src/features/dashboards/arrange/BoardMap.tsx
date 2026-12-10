@@ -15,8 +15,9 @@ export interface MapActions {
   chooseCell: (cell: Cell) => void;
 }
 
-const GRID = 'grid grid-cols-4 auto-rows-[40px] gap-0.75 max-phone:auto-rows-[36px]';
-const BLOCK = 'flex min-w-0 cursor-grab touch-none select-none items-start overflow-hidden rounded-sm border px-1.5 py-0.75 text-start text-label-small leading-[1.45] transition-colors duration-150 ease-standard';
+// A row holds the two title lines of a card one row tall.
+const GRID = 'grid grid-cols-4 auto-rows-[48px] gap-0.75';
+const BLOCK = 'flex min-w-0 cursor-grab touch-none select-none items-start overflow-hidden rounded-sm border px-1.5 py-0.75 text-start text-label-small leading-[1.35] transition-colors duration-150 ease-standard';
 
 function blockClass(selected: boolean, landing: boolean): string {
   if (landing) {
@@ -81,7 +82,7 @@ export function BoardMap({ widgets, session, actions }: { widgets: readonly Widg
               </span>
             ))}
           </div>
-          <div aria-hidden="true" className={`col-start-1 grid auto-rows-[40px] gap-y-0.75 max-phone:hidden ${ruler}`}>
+          <div aria-hidden="true" className={`col-start-1 grid auto-rows-[48px] gap-y-0.75 max-phone:hidden ${ruler}`}>
             {Array.from({ length: rows + 1 }, (_, index) => (
               <span key={index} className="grid place-items-center">
                 {index + 1}

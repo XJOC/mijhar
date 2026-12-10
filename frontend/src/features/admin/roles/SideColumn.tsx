@@ -69,7 +69,7 @@ function Databases({ databases, used, blind, onToggle }: DatabasesProps) {
       </ul>
       {blind && (
         <p role="status" className="mt-2.5 flex items-start gap-2 rounded-md border border-warn-line bg-warn-wash px-2.5 py-2 text-label text-pretty">
-          <Icon name="warn" size={14} className="mt-0.75 text-warn" />
+          <Icon name="warn" size={16} className="mt-0.75 text-warn" />
           <span>{t('roles.db_warning')}</span>
         </p>
       )}
@@ -115,7 +115,7 @@ function WhatBuildingAllows() {
       <ul>
         {CAN.map(([icon, key, tone]) => (
           <li key={key} className="mt-2 flex items-start gap-2 text-label leading-snug text-ink-2">
-            <Icon name={icon} size={14} className={`mt-0.5 ${tone}`} />
+            <Icon name={icon} size={16} className={`mt-0.5 ${tone}`} />
             <span>{t(key)}</span>
           </li>
         ))}

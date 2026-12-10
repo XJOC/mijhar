@@ -48,7 +48,7 @@ function Actions({ folder, siblings, managed }: ActionsProps) {
           {t('browse.new_dashboard')}
         </Button>
       )}
-      {managed && <RowMenu label={t('browse.actions_of').replace('{name}', folder.name)} groups={groups} className="[&>button]:size-8" />}
+      {managed && <RowMenu label={t('browse.actions_of').replace('{name}', folder.name)} groups={groups} className="[&>button]:size-control" />}
     </div>
   );
 }
@@ -65,7 +65,7 @@ function headLine(folder: WorkspaceFolder, builder: boolean): string {
 function BuildTag() {
   return (
     <span className="inline-flex h-5.5 items-center gap-1.5 rounded-sm border border-accent/45 bg-accent-wash px-2 text-label-small text-accent-text">
-      <Icon name="build" size={12} />
+      <Icon name="build" size={14} />
       {t('build.here')}
     </span>
   );

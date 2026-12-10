@@ -91,8 +91,8 @@ function ChipButton({ chipRef, label, summary, warn, open, panelId, onToggle, on
       <span className="min-w-0 truncate">
         <SummaryText summary={summary} />
       </span>
-      {warn && <Icon name="warn" size={15} role="img" aria-label={t('valuelist.gone_chip')} aria-hidden={undefined} className="text-warn" />}
-      <Icon name="chevronDown" size={14} className="ms-auto text-muted" />
+      {warn && <Icon name="warn" size={16} role="img" aria-label={t('valuelist.gone_chip')} aria-hidden={undefined} className="text-warn" />}
+      <Icon name="chevronDown" size={16} className="ms-auto text-muted" />
     </button>
   );
 }

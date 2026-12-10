@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { ChartType, Widget } from '../../api/types';
-import { boardClass, orderWidgets, rowSpanClass, spanClass, boardPlaces, placedProps } from './grid';
+import { boardClass, boardPlaces, growsOnPhone, orderWidgets, placedProps, rowSpanClass, spanClass } from './grid';
 
 const TYPES: readonly ChartType[] = ['kpi', 'progress', 'gauge', 'line', 'area', 'bar', 'pie', 'table', 'hbar', 'combo', 'funnel'];
 
@@ -110,10 +110,19 @@ describe('boardClass', () => {
     expect(boardClass('spaced')).not.toContain('border');
   });
 
-  it('keeps every row at the board unit on phones unless a text card needs the room', () => {
+  it('keeps every row at the board unit on phones unless a card sizes to its words', () => {
     expect(boardClass('seamed')).not.toContain('minmax');
     for (const layout of ['seamed', 'spaced'] as const) {
-      expect(boardClass(layout, { fitText: true })).toContain('max-phone:auto-rows-[minmax(var(--board-row),auto)]');
+      expect(boardClass(layout, { fit: true })).toContain('max-phone:auto-rows-[minmax(var(--board-row),auto)]');
+    }
+  });
+
+  it('lets a text card and the figure cards grow on phones, and no card that fills its rows', () => {
+    for (const chart_type of ['text', 'kpi', 'progress', 'gauge'] as const) {
+      expect(growsOnPhone({ chart_type })).toBe(true);
+    }
+    for (const chart_type of ['line', 'bar', 'pie', 'table', 'hbar', 'combo', 'funnel', 'area', 'heading'] as const) {
+      expect(growsOnPhone({ chart_type })).toBe(false);
     }
   });
 });

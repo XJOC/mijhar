@@ -34,7 +34,7 @@ function Placeholder({ dashboard, chosen, preview, idle }: Pick<ReportPreviewCol
 export function ReportPreviewColumn({ hidden, dashboard, chosen, preview, idle, updating, onTest, testing }: ReportPreviewColumnProps) {
   return (
     // Beside the long settings column the email stays in view and scrolls on its own.
-    <div className={`flex min-w-0 flex-col gap-4 p-5 phone:sticky phone:top-0 phone:max-h-[calc(100dvh-3rem)] phone:self-start phone:overflow-auto max-phone:p-4 ${hidden ? 'max-phone:hidden' : ''}`}>
+    <div className={`flex min-w-0 flex-col gap-4 p-5 phone:sticky phone:top-0 phone:max-h-[calc(100dvh-var(--spacing-topbar))] phone:self-start phone:overflow-auto max-phone:p-4 ${hidden ? 'max-phone:hidden' : ''}`}>
       <EmailPreview
         // A message that no longer matches the draft gives way to the error.
         message={preview.isError || idle ? undefined : preview.data}

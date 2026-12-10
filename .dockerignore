@@ -9,6 +9,7 @@ frontend/dist
 **/*.db
 **/*.db-wal
 **/*.db-shm
+**/secret.key
 
 .git
 .DS_Store

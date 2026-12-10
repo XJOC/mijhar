@@ -65,7 +65,7 @@ function Blueprint({ widget, title, box, spaced }: Pick<OverlayProps, 'widget' |
       {!box.heading && (
         <>
           <span className="flex items-center gap-1.5 text-label text-muted">
-            <Icon name={cardGlyph(widget)} size={15} />
+            <Icon name={cardGlyph(widget)} size={16} />
             {t(cardTypeLabel(widget))}
           </span>
           <Silhouette widget={widget} />
@@ -93,7 +93,7 @@ function Corner({ on, onPointerDown }: { on: boolean; onPointerDown: PointerEven
       data-corner=""
       aria-hidden="true"
       onPointerDown={onPointerDown}
-      className={`absolute end-0 bottom-0 grid size-6.5 cursor-nesw-resize touch-none place-items-center hover:text-ink ltr:cursor-nwse-resize ${on ? 'text-accent-text' : 'text-muted'}`}
+      className={`absolute end-0 bottom-0 grid size-tool cursor-nesw-resize touch-none place-items-center hover:text-ink ltr:cursor-nwse-resize ${on ? 'text-accent-text' : 'text-muted'}`}
     >
       <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" className="ltr:-scale-x-100">
         <path d="M1 0V7a2 2 0 0 0 2 2h7" fill="none" stroke="currentColor" strokeWidth="2" />

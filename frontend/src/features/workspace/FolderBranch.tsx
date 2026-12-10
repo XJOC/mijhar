@@ -22,7 +22,7 @@ export interface TreeContext {
 
 function DashboardLeaf({ dashboard, current }: { dashboard: WorkspaceDashboard; current: boolean }) {
   return (
-    <Link to={`/dashboards/${String(dashboard.id)}`} aria-current={current ? 'page' : undefined} className={leafItemClass}>
+    <Link to={`/dashboards/${String(dashboard.id)}`} aria-current={current ? 'page' : undefined} title={dashboard.title} className={leafItemClass}>
       <span className="truncate">{dashboard.title}</span>
     </Link>
   );
@@ -74,7 +74,7 @@ export function FolderContents({ folder, context, hung }: { folder: WorkspaceFol
 export function BuildMark() {
   return (
     <span role="img" aria-label={t('build.starts')} title={t('build.starts')} className="grid shrink-0 place-items-center text-accent-text">
-      <Icon name="build" size={14} />
+      <Icon name="build" size={16} />
     </span>
   );
 }
@@ -104,7 +104,7 @@ export function FolderBranch({ folder, context, top = false, parentBuilds = fals
           title={folder.name}
           className={top ? projectItemClass : folderItemClass}
         >
-          {top ? <Monogram name={folder.name} /> : <Icon name="folder" size={14} className="shrink-0 text-muted" />}
+          {top ? <Monogram name={folder.name} /> : <Icon name="folder" size={16} className="shrink-0 text-muted" />}
           <span className="min-w-0 flex-1 truncate">{folder.name}</span>
           {context.marks && folder.can_build === true && !parentBuilds && <BuildMark />}
           <span className={countClass} aria-label={t('workspace.folder_count')}>
@@ -120,7 +120,7 @@ export function FolderBranch({ folder, context, top = false, parentBuilds = fals
             // Over the start the row keeps free for it: 28px in a project's row, 24px in a folder's.
             className={`absolute top-1/2 grid size-6 -translate-y-1/2 place-items-center rounded-sm text-muted transition-colors duration-150 ease-standard hover:text-ink max-phone:size-10 ${top ? 'start-1' : 'start-0'}`}
           >
-            <Icon name={expanded ? 'chevronDown' : 'chevronForward'} size={14} className={expanded ? '' : 'rtl:-scale-x-100'} />
+            <Icon name={expanded ? 'chevronDown' : 'chevronForward'} size={16} className={expanded ? '' : 'rtl:-scale-x-100'} />
           </button>
         )}
       </div>

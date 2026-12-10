@@ -20,9 +20,9 @@ function NewProject() {
       state={NEW_PROJECT_STATE}
       aria-label={t('browse.new_project')}
       title={t('browse.new_project')}
-      className="ms-auto grid size-6 shrink-0 place-items-center rounded-sm text-muted transition-colors duration-150 ease-standard hover:bg-panel-2 hover:text-ink max-phone:size-10"
+      className="ms-auto grid size-tool shrink-0 place-items-center rounded-sm text-muted transition-colors duration-150 ease-standard hover:bg-panel-2 hover:text-ink max-phone:size-10"
     >
-      <Icon name="plus" size={14} />
+      <Icon name="plus" size={16} />
     </Link>
   );
 }

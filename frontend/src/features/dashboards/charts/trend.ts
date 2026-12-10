@@ -11,7 +11,7 @@ interface CellBox {
 
 // The figure and the change line take this much of the body's height; a short
 // line under them needs 40px more.
-const FIGURE_BLOCK = 66;
+const FIGURE_BLOCK = 72;
 const COMPACT_ROOM = 40;
 const SIDE_WIDTH = 400;
 const COMPACT_WIDTH = 300;

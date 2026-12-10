@@ -56,7 +56,7 @@ export function ChipsField({ label, type, values, onChange }: ListProps) {
             {values.length > 0 && (
               <ul className="flex flex-wrap gap-1.5">
                 {values.map((value) => (
-                  <li key={value} className="inline-flex h-7 items-center gap-1 rounded-sm border border-seam-strong ps-2 pe-1 font-mono text-mono-small">
+                  <li key={value} className="inline-flex h-option items-center gap-1 rounded-sm border border-seam-strong ps-2 pe-1 font-mono text-mono-small">
                     <bdi dir="ltr">{value}</bdi>
                     <button
                       type="button"
@@ -64,7 +64,7 @@ export function ChipsField({ label, type, values, onChange }: ListProps) {
                       onClick={() => onChange(values.filter((item) => item !== value))}
                       className="grid size-5 place-items-center rounded-sm text-muted hover:bg-panel-2 hover:text-ink"
                     >
-                      <Icon name="close" size={12} />
+                      <Icon name="close" size={14} />
                     </button>
                   </li>
                 ))}

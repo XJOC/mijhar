@@ -13,7 +13,7 @@ import { useDrawer } from '../features/workspace/useDrawer';
 import { useWorkspaceTree } from '../features/workspace/useWorkspaceTree';
 import { ToastHost } from './ToastHost';
 
-// The grid under the 48px top bar: the 240px sidebar (228px at 1240px and
+// The grid under the 56px top bar: the 240px sidebar (228px at 1240px and
 // below), then the page. A bare page has the page alone. At 760px and below
 // the page scrolls as one document.
 const GRID = {
@@ -40,7 +40,7 @@ export function AppLayout({ user }: { user: Me }) {
   const shell: Shell = { columnShown: shown, showColumn: !bare && hidden ? () => changeHidden(false) : null };
 
   return (
-    <div className={`grid h-dvh grid-rows-[48px_minmax(0,1fr)] max-phone:block max-phone:h-auto ${shown ? GRID.sidebar : GRID.bare}`}>
+    <div className={`grid h-dvh grid-rows-[var(--spacing-topbar)_minmax(0,1fr)] max-phone:block max-phone:h-auto ${shown ? GRID.sidebar : GRID.bare}`}>
       <TopBar user={user} menuId={drawer.id} menuOpen={drawer.open} onMenu={drawer.toggle} menuButtonRef={drawer.button} />
       <Drawer id={drawer.id} open={drawer.open} onClose={drawer.close}>
         <Sidebar user={user} tree={tree} onHide={() => changeHidden(true)} hidden={hidden || bare} />

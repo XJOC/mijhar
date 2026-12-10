@@ -26,9 +26,9 @@ export function TabMenuButton({ tab, shown, open, onToggle }: TabMenuButtonProps
       aria-haspopup="menu"
       aria-expanded={open}
       onClick={(event) => onToggle(event.currentTarget)}
-      className={`grid size-6.5 place-items-center rounded-sm text-muted transition-colors duration-150 ease-standard hover:bg-panel-2 hover:text-ink aria-expanded:visible ${shown ? '' : 'invisible group-focus-within:visible group-hover:visible'}`}
+      className={`grid size-tool place-items-center rounded-sm text-muted transition-colors duration-150 ease-standard hover:bg-panel-2 hover:text-ink aria-expanded:visible ${shown ? '' : 'invisible group-focus-within:visible group-hover:visible'}`}
     >
-      <Icon name="more" size={15} />
+      <Icon name="more" size={16} />
     </button>
   );
 }

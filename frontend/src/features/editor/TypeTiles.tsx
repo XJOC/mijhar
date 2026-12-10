@@ -13,7 +13,7 @@ export function TypeTiles({ value, onChange }: { value: ChartType; onChange: (ty
     <div role="group" aria-label={t('widgets.chart_type')} className="grid grid-cols-3 gap-1.5">
       {CHART_TYPES.map((type) => (
         <button key={type} type="button" aria-pressed={value === type} onClick={() => onChange(type)} className={TILE}>
-          <ChartTypeIcon type={type} size={20} />
+          <ChartTypeIcon type={type} size={22} />
           {t(CHART_TYPE_LABEL[type])}
         </button>
       ))}

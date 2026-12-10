@@ -111,7 +111,7 @@ export function SuccessLine({ children }: { children: ReactNode }) {
   return (
     <p role="status" className="flex items-start gap-2 text-label text-up">
       <span className="mt-1">
-        <Icon name="check" size={14} />
+        <Icon name="check" size={16} />
       </span>
       <span className="text-pretty">{children}</span>
     </p>
@@ -133,7 +133,7 @@ interface FieldShellProps {
 export function FieldShell({ id, label, labelAction, hint, error, counter, children }: FieldShellProps) {
   return (
     <div className="flex flex-col gap-1.5">
-      <div className="flex min-h-7 items-center justify-between gap-2">
+      <div className="flex min-h-option items-center justify-between gap-2">
         <label htmlFor={id} className="text-label font-medium text-ink-2">
           {label}
         </label>
@@ -145,7 +145,7 @@ export function FieldShell({ id, label, labelAction, hint, error, counter, child
           {error !== undefined && (
             <span className="flex gap-1.5 text-down">
               <span className="mt-0.5">
-                <Icon name="warn" size={13} />
+                <Icon name="warn" size={14} />
               </span>
               {error}
             </span>
@@ -265,7 +265,7 @@ export function PasswordField({
           aria-label={t('auth.show_password')}
           aria-pressed={visible}
           onClick={() => setShown(!shown)}
-          className="absolute end-1 grid size-8 place-items-center rounded-sm text-ink-2 transition-colors duration-150 ease-standard hover:bg-panel-2 hover:text-ink"
+          className="absolute end-1 grid size-control place-items-center rounded-sm text-ink-2 transition-colors duration-150 ease-standard hover:bg-panel-2 hover:text-ink"
         >
           <PathIcon d={visible ? EYE_OFF_PATH : EYE_PATH} />
         </button>

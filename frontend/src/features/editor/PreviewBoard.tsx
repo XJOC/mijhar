@@ -92,7 +92,7 @@ export function PreviewBoard({ dashboard, widgetId, form, card, runButton, needs
   const style = { '--board-row': `${String(unit)}px` } as CSSProperties;
   return (
     <>
-      <div className="flex min-h-8 items-center justify-between gap-3 text-label text-muted">
+      <div className="flex min-h-control items-center justify-between gap-3 text-label text-muted">
         <WhereLine form={form} neighbours={neighbours} needsDashboard={needsDashboard} />
         {runButton}
       </div>

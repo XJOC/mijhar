@@ -5,4 +5,5 @@ frontend/dist/
 *.db
 *.db-wal
 *.db-shm
+secret.key
 .DS_Store

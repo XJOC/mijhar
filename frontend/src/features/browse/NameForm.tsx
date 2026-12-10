@@ -22,7 +22,7 @@ interface NameFormProps {
 }
 
 const FIELD =
-  'h-8 min-w-0 rounded-sm border border-seam-strong bg-bg px-2.5 text-control text-ink outline-none transition-colors duration-150 ease-standard placeholder:text-muted focus:border-accent aria-[invalid=true]:border-down';
+  'h-control min-w-0 rounded-sm border border-seam-strong bg-bg px-2.5 text-control text-ink outline-none transition-colors duration-150 ease-standard placeholder:text-muted focus:border-accent aria-[invalid=true]:border-down';
 
 /**
  * One name on one line: the inline row that creates a folder or a dashboard and

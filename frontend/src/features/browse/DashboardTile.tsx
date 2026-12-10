@@ -67,7 +67,7 @@ export function DashboardTile({ dashboard, lines, builds = false }: DashboardTil
         <span className="flex min-w-0 flex-1 flex-col">
           <Link
             to={`/dashboards/${String(dashboard.id)}`}
-            className="truncate font-medium text-ink no-underline outline-none after:absolute after:inset-0 after:content-['']"
+            className="line-clamp-2 text-title-card font-medium text-ink no-underline outline-none after:absolute after:inset-0 after:content-['']"
           >
             {dashboard.title}
           </Link>

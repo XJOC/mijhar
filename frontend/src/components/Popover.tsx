@@ -89,4 +89,4 @@ export function Popover({ trigger, label, triggerClassName, align = 'start', cla
 
 /** A row inside a popover panel: the 32px nav item shape. */
 export const popoverItemClass =
-  'flex h-8 w-full items-center gap-2 rounded-sm px-2.5 text-start text-control text-ink-2 transition-colors duration-150 ease-standard hover:bg-panel hover:text-ink disabled:opacity-60';
+  'flex h-control w-full items-center gap-2 rounded-sm px-2.5 text-start text-control text-ink-2 transition-colors duration-150 ease-standard hover:bg-panel hover:text-ink disabled:opacity-60';

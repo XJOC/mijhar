@@ -170,9 +170,9 @@ export function EditorTabStrip(props: EditorTabStripProps) {
         aria-label={t('tabs.add')}
         title={t('tabs.add')}
         onClick={props.onAdd}
-        className="inline-flex h-8 flex-none items-center gap-1.5 self-center rounded-sm ps-2 pe-2.5 text-control text-ink-2 transition-colors duration-150 ease-standard hover:bg-panel-2 hover:text-ink disabled:opacity-60 max-phone:px-2"
+        className="inline-flex h-control flex-none items-center gap-1.5 self-center rounded-sm ps-2 pe-2.5 text-control text-ink-2 transition-colors duration-150 ease-standard hover:bg-panel-2 hover:text-ink disabled:opacity-60 max-phone:px-2"
       >
-        <Icon name="plus" size={15} />
+        <Icon name="plus" size={16} />
         <span className="max-phone:hidden">{t('tabs.add')}</span>
       </button>
     </div>

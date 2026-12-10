@@ -30,7 +30,7 @@ const TAB =
   'inline-flex h-10 max-w-[26ch] flex-none items-center px-0.5 text-control whitespace-nowrap text-muted transition-colors duration-150 ease-standard hover:text-ink aria-selected:font-medium aria-selected:text-ink focus-visible:rounded-sm focus-visible:-outline-offset-2 max-phone:h-11 max-phone:max-w-[22ch] max-phone:text-body';
 
 const ALL_TABS_TRIGGER =
-  'inline-flex h-8 items-center gap-1.5 rounded-sm ps-2.5 pe-2 text-label text-ink-2 transition-colors duration-150 ease-standard hover:bg-panel-2 hover:text-ink aria-expanded:bg-panel-2 aria-expanded:text-ink';
+  'inline-flex h-control items-center gap-1.5 rounded-sm ps-2.5 pe-2 text-label text-ink-2 transition-colors duration-150 ease-standard hover:bg-panel-2 hover:text-ink aria-expanded:bg-panel-2 aria-expanded:text-ink';
 
 interface TabStripProps {
   tabs: readonly Tab[];
@@ -49,7 +49,7 @@ function AllTabs({ tabs, openId, onOpen }: TabStripProps) {
           <>
             <span className="max-phone:hidden">{t('tabs.all')}</span>
             <span className="font-mono text-mono-small text-muted">{tabs.length}</span>
-            <Icon name="chevronDown" size={14} />
+            <Icon name="chevronDown" size={16} />
           </>
         }
       >

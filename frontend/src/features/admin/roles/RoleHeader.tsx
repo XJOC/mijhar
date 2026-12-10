@@ -72,7 +72,7 @@ export function RoleHeader({ name, error, inputRef, onName, note, ...actions }: 
       </div>
       {error !== null && (
         <p id={errorId} className="mt-1 flex items-center gap-1.5 text-label text-down">
-          <Icon name="warn" size={14} />
+          <Icon name="warn" size={16} />
           <span>{t(error)}</span>
         </p>
       )}

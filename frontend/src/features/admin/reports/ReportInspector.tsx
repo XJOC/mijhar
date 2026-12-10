@@ -37,7 +37,7 @@ export function InspectorSkeleton() {
       <SkeletonBar className="w-1/2" />
       <SkeletonBar className="w-full" />
       <SkeletonBar className="w-5/6" />
-      <SkeletonBar className="mt-2 h-8 w-full" />
+      <SkeletonBar className="mt-2 h-control w-full" />
     </div>
   );
 }
@@ -57,7 +57,7 @@ function Head({ report, view, place, onClose }: HeadProps) {
         <h2 className="text-title font-semibold text-pretty">{report.name}</h2>
         {onClose !== undefined && (
           <IconButton label={t('alert.close')} onClick={onClose}>
-            <Icon name="close" size={15} />
+            <Icon name="close" size={16} />
           </IconButton>
         )}
       </div>

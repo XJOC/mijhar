@@ -9,12 +9,12 @@ import { usePublicTheme } from './usePublicTheme';
 /** A bare bar: the brand, and one tag saying the page only reads. No tree, search, project switcher or account. */
 function PublicBar({ theme }: { theme: Theme }) {
   return (
-    <header className="sticky top-0 z-20 flex h-12 items-center justify-between gap-3 border-b border-seam bg-bg px-6 max-phone:h-13 max-phone:px-3.5">
+    <header className="sticky top-0 z-20 flex h-topbar items-center justify-between gap-3 border-b border-seam bg-bg px-6 max-phone:h-13 max-phone:px-3.5">
       <span className="flex min-w-0 items-center text-title font-semibold text-ink">
         <IdentityBrand size="bar" theme={theme} />
       </span>
       <span className="inline-flex h-5.5 shrink-0 items-center gap-1.5 rounded-sm border border-seam-strong px-2 text-label-small text-ink-2">
-        <ShareIcon name="eye" size={12} />
+        <ShareIcon name="eye" size={14} />
         {t('public.read_only')}
       </span>
     </header>

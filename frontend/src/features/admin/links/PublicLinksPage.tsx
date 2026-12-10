@@ -34,7 +34,7 @@ function Toolbar({ summary, filter, onFilter }: { summary: LinkSummary; filter: 
       type="button"
       aria-pressed={filter === id}
       onClick={() => onFilter(id)}
-      className="inline-flex h-7 items-center gap-1.5 rounded-sm px-2.5 text-control text-muted transition-colors duration-150 ease-standard hover:text-ink aria-pressed:bg-panel-2 aria-pressed:font-medium aria-pressed:text-ink aria-pressed:ring-1 aria-pressed:ring-seam-strong aria-pressed:ring-inset max-phone:h-9 max-phone:flex-1 max-phone:justify-center"
+      className="inline-flex h-option items-center gap-1.5 rounded-sm px-2.5 text-control text-muted transition-colors duration-150 ease-standard hover:text-ink aria-pressed:bg-panel-2 aria-pressed:font-medium aria-pressed:text-ink aria-pressed:ring-1 aria-pressed:ring-seam-strong aria-pressed:ring-inset max-phone:h-field max-phone:flex-1 max-phone:justify-center"
     >
       {label}
       <span className="font-mono text-mono-small">{formatNumber(count)}</span>

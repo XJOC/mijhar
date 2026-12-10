@@ -17,7 +17,7 @@ export function MessageShell({ backTo, backLabel, title, note, children }: Messa
   return (
     <div className="flex min-h-full flex-col">
       <header className="sticky top-0 z-10 flex h-13 items-center gap-2.5 border-b border-seam bg-bg px-3">
-        <Link to={backTo} aria-label={backLabel} title={backLabel} className="grid size-8 place-items-center rounded-sm text-ink-2 hover:bg-panel-2 hover:text-ink">
+        <Link to={backTo} aria-label={backLabel} title={backLabel} className="grid size-control place-items-center rounded-sm text-ink-2 hover:bg-panel-2 hover:text-ink">
           <Icon name="chevronForward" className="rtl:-scale-x-100" />
         </Link>
         <h1 className="min-w-0 flex-1 truncate text-title font-semibold">{title}</h1>

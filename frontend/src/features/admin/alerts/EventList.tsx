@@ -27,7 +27,7 @@ export function EventList({ alert, events, now, offset, checking }: EventListPro
         {checking && (
           <li className="flex flex-col gap-0.5 border-b border-grid py-2.5">
             <span className="flex items-center gap-1.5 text-control text-warn">
-              <StateMark state="checking" size={10} />
+              <StateMark state="checking" size={12} />
               {t(STATE_WORD.checking)}
             </span>
             <span className="text-label text-muted">{t('alert.checking_line')}</span>
@@ -39,7 +39,7 @@ export function EventList({ alert, events, now, offset, checking }: EventListPro
             <li key={`${event.created_at}-${event.kind}`} className="flex flex-col gap-0.5 border-b border-grid py-2.5 last:border-b-0">
               <span className="flex items-baseline justify-between gap-2">
                 <span className="flex items-center gap-1.5 text-control">
-                  <StateMark state={TONE_STATE[lines.tone]} size={10} />
+                  <StateMark state={TONE_STATE[lines.tone]} size={12} />
                   {lines.title}
                 </span>
                 <span className="text-label text-muted">

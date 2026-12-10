@@ -1,5 +1,5 @@
 /** The cells of a plain table outside DataTable (DESIGN.md, Data table): muted header, grid-ruled rows. */
-export const headCellClass = 'h-9 border-b border-seam px-3.5 text-start text-label font-medium whitespace-nowrap text-muted';
+export const headCellClass = 'h-field border-b border-seam px-3.5 text-start text-label font-medium whitespace-nowrap text-muted';
 
 export const bodyCellClass = 'border-b border-grid px-3.5 py-2.5';
 

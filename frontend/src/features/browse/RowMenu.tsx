@@ -17,7 +17,7 @@ export interface MenuItem {
 export type MenuGroup = readonly MenuItem[];
 
 const TRIGGER =
-  'grid size-6.5 place-items-center rounded-sm text-muted transition-colors duration-150 ease-standard hover:bg-panel-2 hover:text-ink aria-expanded:bg-panel-2 aria-expanded:text-ink max-phone:size-10';
+  'grid size-tool place-items-center rounded-sm text-muted transition-colors duration-150 ease-standard hover:bg-panel-2 hover:text-ink aria-expanded:bg-panel-2 aria-expanded:text-ink max-phone:size-10';
 
 const ITEM = `${popoverItemClass} max-phone:h-11`;
 
@@ -84,7 +84,7 @@ export function RowMenu({
   leading?: ((close: () => void) => ReactNode) | undefined;
 }) {
   return (
-    <Popover label={label} trigger={<Icon name="more" size={16} />} triggerClassName={TRIGGER} align={align} sheet className={`z-10 ${className}`}>
+    <Popover label={label} trigger={<Icon name="more" size={18} />} triggerClassName={TRIGGER} align={align} sheet className={`z-10 ${className}`}>
       {(close) => (
         <div role="menu" aria-label={label}>
           {leading !== undefined && <div className="mb-1 border-b border-seam pb-1">{leading(close)}</div>}
