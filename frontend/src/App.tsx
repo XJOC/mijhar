@@ -11,6 +11,7 @@ import {
 import { NotFound } from './components/ErrorState';
 import { initTheme } from './components/theme';
 import { BuildGuard, SettingsGuard } from './features/admin/AdminGuard';
+import { LazyIdentityPage } from './features/admin/identity/lazyRoute';
 import { LazyAlertEditorPage, LazyAlertMessagePage, LazyAlertsPage } from './features/admin/alerts/lazyRoute';
 import { LazyPublicLinksPage } from './features/admin/links/lazyRoute';
 import { LazyReportEditorPage, LazyReportMessagePage, LazyReportsPage } from './features/admin/reports/lazyRoute';
@@ -93,6 +94,7 @@ const router = createBrowserRouter(
           <Route element={<SettingsLayout />}>
             <Route index element={<Navigate to="general" replace />} />
             <Route path="general" element={<LazyGeneralSettingsPage />} />
+            <Route path="identity" element={<LazyIdentityPage />} />
             <Route path="people" element={<LazyUsersPage />} />
             <Route path="permissions" element={<LazyPermissionsPage />} />
             <Route path="roles" element={<LazyRolesPage />} />

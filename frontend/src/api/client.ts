@@ -67,6 +67,16 @@ export async function apiSend<T>(method: MutationMethod, path: string, body?: un
   return text === '' ? null : (JSON.parse(text) as T);
 }
 
+/** A PUT whose body is the file itself; the server tells its type from the first bytes. */
+export async function apiUpload<T>(path: string, file: Blob): Promise<T> {
+  const response = await request(path, {
+    method: 'PUT',
+    headers: { Accept: 'application/json', 'Content-Type': file.type === '' ? 'application/octet-stream' : file.type },
+    body: file,
+  });
+  return (await response.json()) as T;
+}
+
 /** A POST that reads data and replies with JSON, cancelled through `signal` like `apiGet`. */
 export async function apiPost<T>(path: string, body: unknown, signal?: AbortSignal): Promise<T> {
   const response = await request(path, {

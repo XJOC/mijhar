@@ -21,7 +21,7 @@ it('shows only the entry outside the settings pages', () => {
 
 it('opens the settings pages under it inside them, with the current one marked once', () => {
   const html = render('/settings/people');
-  for (const page of ['general', 'people', 'permissions', 'databases', 'public-links', 'alerts']) {
+  for (const page of ['general', 'identity', 'people', 'permissions', 'databases', 'public-links', 'alerts']) {
     expect(html).toContain(`href="/settings/${page}"`);
   }
   expect(html.match(/aria-current="page"/g)).toHaveLength(1);

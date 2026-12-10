@@ -81,16 +81,30 @@ function linearOfLab([lightness, a, b]: Triple): Triple {
   ];
 }
 
-function luminance(hex: Hex): number {
-  const [r, g, b] = linear(hex);
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-}
+const weighted = ([r, g, b]: Triple) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
+
+const ratio = (x: number, y: number) => (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
 
 /** WCAG contrast ratio, from 1 to 21. */
 export function contrast(a: Hex, b: Hex): number {
-  const x = luminance(a);
-  const y = luminance(b);
-  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+  return ratio(weighted(linear(a)), weighted(linear(b)));
+}
+
+/**
+ * The contrast with `ground` of the average of an image's pixels that are more
+ * than half opaque; `rgba` is four bytes a pixel. null when none is.
+ */
+export function pixelContrast(rgba: Uint8ClampedArray, ground: Hex): number | null {
+  let sum = 0;
+  let count = 0;
+  for (let at = 0; at + 3 < rgba.length; at += 4) {
+    const [r = 0, g = 0, b = 0, alpha = 0] = rgba.subarray(at, at + 4);
+    if (alpha > 128) {
+      sum += weighted([toLinear(r / 255), toLinear(g / 255), toLinear(b / 255)]);
+      count += 1;
+    }
+  }
+  return count === 0 ? null : ratio(sum / count, weighted(linear(ground)));
 }
 
 /** Lightness, chroma and hue in OKLCH. */

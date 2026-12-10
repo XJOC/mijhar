@@ -25,6 +25,8 @@ const PAGES: readonly Page[] = [
   { pattern: '/dashboards/:id/cards/new', bare: true },
   { pattern: '/cards/:id/edit', bare: true },
   { pattern: '/editor/new', bare: true },
+  // The identity screen lays out its step column and preview edge to edge.
+  { pattern: '/settings/identity', fullBleed: true },
 ];
 
 export function pageLayout(pathname: string): PageLayout {

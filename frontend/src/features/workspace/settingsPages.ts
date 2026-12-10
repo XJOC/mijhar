@@ -14,9 +14,15 @@ export interface SettingsGroup {
 }
 
 // An item appears when its feature is built (docs/design/navigation.md,
-// Settings): identity and the query log are not yet.
+// Settings): the query log is not yet.
 export const SETTINGS_MENU: readonly SettingsGroup[] = [
-  { label: null, items: [{ to: '/settings/general', label: 'settings.general' }] },
+  {
+    label: null,
+    items: [
+      { to: '/settings/general', label: 'settings.general' },
+      { to: '/settings/identity', label: 'identity.title' },
+    ],
+  },
   {
     label: 'settings.group_people',
     items: [
@@ -44,8 +50,10 @@ export function settingsItemOf(pathname: string): SettingsItem | undefined {
 }
 
 // These pages draw their own header: an editor its breadcrumb, an email
-// preview its bar. The settings trail would be a second one.
+// preview its bar, the identity screen its headline. The settings trail would
+// be a second one.
 const OWN_HEADER = [
+  '/settings/identity',
   '/settings/roles/new',
   '/settings/roles/:id',
   '/settings/alerts/new',
