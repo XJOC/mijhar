@@ -8,6 +8,8 @@ import { popoverItemClass, Popover } from '../../components/Popover';
 import { buttonClass } from '../../components/Button';
 import { t } from '../../i18n';
 import { useAdminMutation } from '../admin/adminQueries';
+import { isArranged } from '../dashboards/arrange/placement';
+import { settleSize } from '../dashboards/arrange/resize';
 import { orderWidgets } from '../dashboards/grid';
 import { tabWidgets } from '../dashboards/tabs';
 import { dashboardQueryKey } from '../dashboards/useDashboard';
@@ -61,6 +63,18 @@ function AddCardMenu({ dashboardId, tab }: { dashboardId: number; tab: Tab | nul
   );
 }
 
+/** Where an arranged tab's cards are moved, since the list cannot. */
+function ArrangedHint({ dashboardId, tab }: { dashboardId: number; tab: Tab | null }) {
+  return (
+    <p className="text-label text-muted">
+      {t('widgets.arranged_hint')}{' '}
+      <Link to={`/dashboards/${String(dashboardId)}/arrange${tab === null ? '' : `?tab=${String(tab.id)}`}`} className="text-accent-text max-phone:inline-block">
+        {t('arrange.menu')}
+      </Link>
+    </p>
+  );
+}
+
 interface CardListProps {
   dashboard: DashboardView;
   /** The open tab; null on a dashboard without tabs. */
@@ -73,11 +87,19 @@ export function CardList({ dashboard, tab, onStatus }: CardListProps) {
   const invalidate = [dashboardQueryKey(dashboard.id), WORKSPACE_TREE_KEY];
   const save = useAdminMutation(
     (changes: WidgetChange[]) =>
-      Promise.all(changes.map((change) => apiSend<Widget>('PUT', `/admin/widgets/${String(change.id)}`, change.body))),
+      Promise.all(
+        changes.map(async (change) => {
+          // Only a size choice changes the size, and it comes alone.
+          await settleSize(dashboard.id, dashboard.widgets, change.id, change.body);
+          return apiSend<Widget>('PUT', `/admin/widgets/${String(change.id)}`, change.body);
+        }),
+      ),
     invalidate,
   );
   const ordered = orderWidgets(dashboard.widgets);
   const widgets = tabWidgets(ordered, tab);
+  // An arranged tab's order is its places, which the server keeps: moving up and down would do nothing.
+  const arranged = isArranged(widgets);
 
   function moveTo(widget: Widget, target: Tab) {
     save.mutate([moveToTab(widget, target, tabWidgets(ordered, target))], {
@@ -108,6 +130,7 @@ export function CardList({ dashboard, tab, onStatus }: CardListProps) {
               first={index === 0}
               last={index === widgets.length - 1}
               saving={save.isPending}
+              movable={!arranged}
               onSave={(changes) => save.mutate(changes)}
               onMove={(step) => save.mutate(moveWidget(widgets, index, step))}
               onMoveToTab={(target) => moveTo(widget, target)}
@@ -115,6 +138,7 @@ export function CardList({ dashboard, tab, onStatus }: CardListProps) {
           ))}
         </ol>
       )}
+      {arranged && <ArrangedHint dashboardId={dashboard.id} tab={tab} />}
       <RequestError error={save.error} />
     </div>
   );

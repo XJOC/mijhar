@@ -27,6 +27,8 @@ interface WidgetRowProps {
   last: boolean;
   /** A move or a width change of any widget is in flight. */
   saving: boolean;
+  /** The list's order is the board's, so a card can be moved up and down. Not so on an arranged tab. */
+  movable: boolean;
   onSave: (changes: WidgetChange[]) => void;
   onMove: (step: -1 | 1) => void;
   onMoveToTab: (tab: Tab) => void;
@@ -77,7 +79,7 @@ function RowTitle({ widget }: { widget: Widget }) {
   );
 }
 
-export function WidgetRow({ widget, tabs, invalidate, first, last, saving, onSave, onMove, onMoveToTab }: WidgetRowProps) {
+export function WidgetRow({ widget, tabs, invalidate, first, last, saving, movable, onSave, onMove, onMoveToTab }: WidgetRowProps) {
   const remove = useAdminMutation(() => apiSend<never>('DELETE', `/admin/widgets/${String(widget.id)}`), invalidate);
   // The row fades out as the card leaves the list for another tab.
   const [leaving, setLeaving] = useState(false);
@@ -116,12 +118,16 @@ export function WidgetRow({ widget, tabs, invalidate, first, last, saving, onSav
           />
         </>
       )}
-      <Button aria-label={t('widgets.move_up')} title={t('widgets.move_up')} disabled={first || saving} onClick={() => onMove(-1)}>
-        <Icon name="arrowUp" />
-      </Button>
-      <Button aria-label={t('widgets.move_down')} title={t('widgets.move_down')} disabled={last || saving} onClick={() => onMove(1)}>
-        <Icon name="arrowDown" />
-      </Button>
+      {movable && (
+        <>
+          <Button aria-label={t('widgets.move_up')} title={t('widgets.move_up')} disabled={first || saving} onClick={() => onMove(-1)}>
+            <Icon name="arrowUp" />
+          </Button>
+          <Button aria-label={t('widgets.move_down')} title={t('widgets.move_down')} disabled={last || saving} onClick={() => onMove(1)}>
+            <Icon name="arrowDown" />
+          </Button>
+        </>
+      )}
       <ConfirmAction
         label={t('action.delete')}
         question={deleteQuestion(widget.alerts)}

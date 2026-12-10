@@ -1791,6 +1791,7 @@
   "general.unsaved": "Unsaved change",
   "general.saved": "Saved",
   "browse.list_separator": ", ",
+  "widgets.arranged_hint": "These cards have saved places on the board. Move them in",
   "arrange.menu": "Arrange cards",
   "arrange.mode_tab": "Arranging cards, tab “{name}”",
   "arrange.saved": "Arrangement saved",

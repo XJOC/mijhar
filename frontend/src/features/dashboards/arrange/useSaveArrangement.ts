@@ -1,11 +1,11 @@
 import { useQueryClient } from '@tanstack/react-query';
 
-import { apiSend, ApiError } from '../../../api/client';
-import type { Arrangement } from '../../../api/types';
+import { ApiError } from '../../../api/client';
 import { useAdminMutation } from '../../admin/adminQueries';
 import { WORKSPACE_TREE_KEY } from '../../workspace/useWorkspaceTree';
 import { dashboardQueryKey } from '../useDashboard';
-import { fold, type Box } from './placement';
+import { arrangementOf, putArrangement } from './arrangement';
+import type { Box } from './placement';
 
 export interface SaveState {
   pending: boolean;
@@ -14,14 +14,6 @@ export interface SaveState {
   conflict: boolean;
   /** Reads the dashboard again and starts over on it. */
   reload: () => void;
-}
-
-export function arrangementOf(tabId: number | null, boxes: readonly Box[]): Arrangement {
-  return { tab_id: tabId, widgets: fold(boxes).map(({ id, col, row, width, height }) => ({ id, col, row, width, height })) };
-}
-
-export function putArrangement(dashboardId: number, body: Arrangement) {
-  return apiSend<never>('PUT', `/admin/dashboards/${String(dashboardId)}/arrangement`, body);
 }
 
 /**

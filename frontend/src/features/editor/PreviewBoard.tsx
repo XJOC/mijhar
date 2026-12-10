@@ -1,12 +1,15 @@
 import { Fragment, type CSSProperties, type ReactNode } from 'react';
+import { useSearchParams } from 'react-router';
 
 import type { DashboardView, Layout, Widget } from '../../api/types';
 import { t } from '../../i18n';
 import { joinList, sizeWords } from '../../i18n/list';
-import { boardClass, rowSpanClass, spanClass } from '../dashboards/grid';
+import { isArranged } from '../dashboards/arrange/placement';
+import { boardClass, columnSpan, orderWidgets, rowSpanClass, spanClass } from '../dashboards/grid';
+import { resolveOpenTab, TAB_PARAM, tabWidgets } from '../dashboards/tabs';
 import { useBoardLayout } from '../dashboards/useBoardLayout';
 import { cellFrame } from '../dashboards/WidgetCard';
-import { editedRow } from './boardRow';
+import { arrangedRow, editedRow, type RowCell } from './boardRow';
 import { useRowUnit } from './useRowUnit';
 import type { WidgetForm } from './widgetInput';
 
@@ -71,11 +74,21 @@ interface PreviewBoardProps {
   needsDashboard?: boolean;
 }
 
+/** The edited card's row: as the flow puts it, or as saved when the card's tab is arranged. */
+function useEditedRow(dashboard: DashboardView, widgetId: number | null, width: number): RowCell[] {
+  const [params] = useSearchParams();
+  const own = dashboard.widgets.find((widget) => widget.id === widgetId);
+  // A new card goes into the tab the editor was opened from.
+  const tabId = own === undefined ? resolveOpenTab(dashboard.tabs, params.get(TAB_PARAM)).tab?.id : own.tab_id;
+  const tabCards = tabWidgets(orderWidgets(dashboard.widgets), typeof tabId === 'number' ? { id: tabId } : null);
+  return isArranged(tabCards) ? arrangedRow(tabCards, widgetId, width) : editedRow(dashboard.widgets, widgetId, width);
+}
+
 /** The card inside a ghost of its dashboard row, at the board's proportions. */
 export function PreviewBoard({ dashboard, widgetId, form, card, runButton, needsDashboard = false }: PreviewBoardProps) {
   const { board, unit } = useRowUnit();
   const layout = useBoardLayout();
-  const row = editedRow(dashboard.widgets, widgetId, form.width);
+  const row = useEditedRow(dashboard, widgetId, form.width);
   const neighbours = row.flatMap((cell) => (cell.widget === null ? [] : [cell.widget]));
   const style = { '--board-row': `${String(unit)}px` } as CSSProperties;
   return (
@@ -85,13 +98,16 @@ export function PreviewBoard({ dashboard, widgetId, form, card, runButton, needs
         {runButton}
       </div>
       <div ref={board} style={style} className={boardClass(layout)}>
-        {row.map((cell) =>
-          cell.widget === null ? (
+        {row.map((cell, index) => {
+          if (cell.gap === true) {
+            return <div key={`gap-${String(index)}`} aria-hidden="true" className={`max-phone:hidden ${columnSpan(cell.width)}`} />;
+          }
+          return cell.widget === null ? (
             <Fragment key="edited">{card}</Fragment>
           ) : (
             <GhostCell key={cell.widget.id} cell={cell.widget} width={cell.width} layout={layout} height={form.height} />
-          ),
-        )}
+          );
+        })}
       </div>
     </>
   );

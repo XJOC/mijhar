@@ -1955,6 +1955,7 @@
   "general.unsaved": "تغيير غير محفوظ",
   "general.saved": "تم الحفظ",
   "browse.list_separator": "، ",
+  "widgets.arranged_hint": "أماكن هذه البطاقات محفوظة على اللوحة، فتُنقل من",
   "arrange.menu": "ترتيب البطاقات",
   "arrange.mode_tab": "ترتيب البطاقات، تبويب «{name}»",
   "arrange.saved": "حُفظ الترتيب",

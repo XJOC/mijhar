@@ -6,6 +6,7 @@ import type { DashboardView, FilterValues, Widget } from '../../api/types';
 import { builderSql } from '../builder/builderSql';
 import { emptyDef, withTable } from '../builder/defOps';
 import { useAdminMutation } from '../admin/adminQueries';
+import { settleSize } from '../dashboards/arrange/resize';
 import { cardOf } from '../dashboards/cardKind';
 import { resolveOpenTab, TAB_PARAM } from '../dashboards/tabs';
 import { dashboardQueryKey } from '../dashboards/useDashboard';
@@ -31,10 +32,13 @@ export interface CardEntry {
 /** POST for a new widget, PUT for a saved one. */
 function useSaveWidget(dashboard: DashboardView, widget: Widget | null, newCardTab: number | null) {
   return useAdminMutation(
-    (body: WidgetForm) =>
-      widget === null
-        ? apiSend<Widget>('POST', '/admin/widgets', toNewWidget(dashboard.id, body, dashboard.widgets, newCardTab))
-        : apiSend<Widget>('PUT', `/admin/widgets/${String(widget.id)}`, toWidgetBody(widget, body)),
+    async (body: WidgetForm) => {
+      if (widget === null) {
+        return apiSend<Widget>('POST', '/admin/widgets', toNewWidget(dashboard.id, body, dashboard.widgets, newCardTab));
+      }
+      await settleSize(dashboard.id, dashboard.widgets, widget.id, body);
+      return apiSend<Widget>('PUT', `/admin/widgets/${String(widget.id)}`, toWidgetBody(widget, body));
+    },
     // The viewer's cached runs of this widget (widgetRunKey) would show the old SQL's answer.
     [dashboardQueryKey(dashboard.id), WORKSPACE_TREE_KEY, ...(widget === null ? [] : [['widgets', widget.id]])],
   );

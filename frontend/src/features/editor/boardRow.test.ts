@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Widget } from '../../api/types';
-import { editedRow } from './boardRow';
+import { arrangedRow, editedRow } from './boardRow';
 
 function widget(id: number, width: number, position = id): Widget {
   return {
@@ -56,5 +56,27 @@ describe('editedRow', () => {
   it('ignores height', () => {
     const tall = { ...widget(1, 1), height: 3 };
     expect(shape([tall, widget(2, 1)], 2, 1)).toEqual(['1:1', '*:1']);
+  });
+});
+
+describe('arrangedRow', () => {
+  const at = (id: number, col: number, row: number, width: number): Widget => ({ ...widget(id, width), col, row });
+  const cells = (editedId: number | null, width: number) =>
+    arrangedRow([at(1, 1, 1, 1), at(2, 3, 1, 1), at(3, 1, 3, 4)], editedId, width).map((cell) =>
+      cell.gap === true ? `gap:${String(cell.width)}` : `${cell.widget === null ? '*' : String(cell.widget.id)}:${String(cell.width)}`,
+    );
+
+  it('draws the saved row, with its gaps, around the card at its new width', () => {
+    expect(cells(1, 1)).toEqual(['*:1', 'gap:1', '2:1']);
+    expect(cells(1, 2)).toEqual(['*:2', '2:1']);
+  });
+
+  it('shows what stays beside the card once the ones it covers have moved', () => {
+    expect(cells(1, 3)).toEqual(['*:3', '2:1']);
+    expect(cells(1, 4)).toEqual(['*:4']);
+  });
+
+  it('gives a new card the row of its own it will get', () => {
+    expect(cells(null, 2)).toEqual(['*:2']);
   });
 });

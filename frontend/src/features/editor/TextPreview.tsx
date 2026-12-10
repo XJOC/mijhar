@@ -3,12 +3,13 @@ import { useEffect, useRef, useState, type CSSProperties, type RefObject } from 
 import type { DashboardView, Layout, Widget } from '../../api/types';
 import { t } from '../../i18n';
 import { joinList, sizeWords } from '../../i18n/list';
-import { boardClass, orderWidgets, rowSpanClass, spanClass } from '../dashboards/grid';
+import { isArranged } from '../dashboards/arrange/placement';
+import { boardClass, columnSpan, orderWidgets, rowSpanClass, spanClass } from '../dashboards/grid';
 import { boardSegments, tabWidgets } from '../dashboards/tabs';
 import { useBoardLayout } from '../dashboards/useBoardLayout';
 import { HeadingCard, TextCard } from '../dashboards/TextCards';
 import { cellFrame } from '../dashboards/WidgetCard';
-import { editedRow } from './boardRow';
+import { arrangedRow, editedRow } from './boardRow';
 import { cardListTitle } from './cardLabels';
 import type { TextForm } from './textCardInput';
 import { useRowUnit } from './useRowUnit';
@@ -95,7 +96,8 @@ export function TextPreview({ dashboard, widgetId, form }: TextPreviewProps) {
   const cards = tabWidgets(orderWidgets(dashboard.widgets), tab);
   const neighbours = neighboursOf(cards, widgetId);
   // A card moved to another tab is not in that tab's cards yet, so it joins them like a new one.
-  const row = editedRow(neighbours, neighbours.some((widget) => widget.id === widgetId) ? widgetId : null, form.width);
+  const own = (list: readonly Widget[]) => (list.some((widget) => widget.id === widgetId) ? widgetId : null);
+  const row = isArranged(cards) ? arrangedRow(cards, own(cards), form.width) : editedRow(neighbours, own(neighbours), form.width);
   const beside = row.flatMap((item) => (item.widget === null ? [] : [item.widget]));
   const style = { '--board-row': `${String(unit)}px`, '--preview-row': `${String(unit)}px` } as CSSProperties;
   const body = form.text.trim() === '' ? t('text_editor.preview_empty') : form.text;
@@ -108,13 +110,16 @@ export function TextPreview({ dashboard, widgetId, form }: TextPreviewProps) {
       </p>
       <div ref={board} style={style} className={text ? boardClass(layout) : ''}>
         {text ? (
-          row.map((item) =>
-            item.widget === null ? (
+          row.map((item, index) => {
+            if (item.gap === true) {
+              return <div key={`gap-${String(index)}`} aria-hidden="true" className={`max-phone:hidden ${columnSpan(item.width)}`} />;
+            }
+            return item.widget === null ? (
               <TextCard key="edited" ref={cell} widget={{ ...preview, width: form.width }} layout={layout} editTo={undefined} />
             ) : (
               <Ghost key={item.widget.id} title={cardListTitle(item.widget)} width={item.width} height={form.height} layout={layout} />
-            ),
-          )
+            );
+          })
         ) : (
           <HeadingGhosts layout={layout} text={form.heading} titles={cards.filter((widget) => widget.chart_type !== 'heading').slice(-3).map(cardListTitle)} />
         )}
