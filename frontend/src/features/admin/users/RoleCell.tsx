@@ -42,8 +42,8 @@ export function RoleCell({ user, roles, locked, hint, focused, save }: RoleCellP
   const set = (choice: RoleChoice, previous: RoleChoice | null) => save(userUpdate(user, roleFields(choice)), () => setWas(previous));
 
   return (
-    <div className="flex w-67 flex-wrap items-center gap-x-2.5 gap-y-1 max-phone:w-full">
-      <span className="w-47 max-phone:min-w-0 max-phone:flex-1">
+    <div className="flex w-67 flex-wrap items-center gap-x-2.5 gap-y-1 max-sheet:w-60 max-phone:w-full">
+      <span className="w-47 max-sheet:w-40 max-phone:min-w-0 max-phone:flex-1">
         <RoleSelect ref={select} aria-label={fill(t('users.role_of'), { name: user.name === '' ? user.email : user.name })} value={current} roles={roles} disabled={locked} title={hint} onChange={(choice) => set(choice, current)} />
       </span>
       <Link to={`/settings/permissions?user=${String(user.id)}`} aria-label={fill(t('users.what_sees_of'), { name: user.name === '' ? user.email : user.name })} className="whitespace-nowrap text-label text-accent-text max-phone:py-2">

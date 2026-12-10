@@ -61,7 +61,7 @@ function UsersTable({ users, roles }: { users: User[]; roles: readonly WrittenRo
             <th className={headCellClass}>{t('users.email')}</th>
             <th className={headCellClass}>{t('users.role')}</th>
             <th className={headCellClass}>{t('users.status')}</th>
-            <th className={`${headCellClass} max-[1061px]:hidden`}>{t('users.password')}</th>
+            <th className={`${headCellClass} max-sheet:hidden`}>{t('users.password')}</th>
             <th className={headCellClass}>
               <span className="sr-only">{t('users.actions')}</span>
             </th>

@@ -124,7 +124,7 @@ export function UserRow({ user, isSelf, roles, focused }: { user: User; isSelf: 
         {isSelf && <span className="ms-2 text-label-small text-muted">({t('users.self')})</span>}
       </td>
       <td className={`${CELL} max-phone:col-span-2 max-phone:row-start-2`}>
-        <bdi dir="ltr" className="font-mono text-figure break-all text-ink-2">
+        <bdi dir="ltr" className="font-mono text-figure whitespace-nowrap text-ink-2 max-phone:break-all max-phone:whitespace-normal">
           {user.email}
         </bdi>
       </td>
@@ -134,7 +134,7 @@ export function UserRow({ user, isSelf, roles, focused }: { user: User; isSelf: 
       <td className={`${CELL} max-phone:col-start-2 max-phone:row-start-1`}>
         <ActiveStatus active={user.is_active} />
       </td>
-      <td className={`${CELL} max-[1061px]:hidden`}>
+      <td className={`${CELL} max-sheet:hidden max-phone:hidden`}>
         <PasswordStatus isSet={user.has_password} />
       </td>
       <td className={`${CELL} max-phone:col-span-2 max-phone:row-start-4`}>
