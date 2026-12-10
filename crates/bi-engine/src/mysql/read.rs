@@ -1,7 +1,8 @@
 //! Reads one query's rows from MySQL or MariaDB one at a time, each cell
 //! written straight into the output. A connection goes back to the pool only
 //! after a complete read; anything else may leave rows or a running statement
-//! behind, so it is closed.
+//! behind, so it is closed, and so is one whose query may have set a user
+//! variable.
 
 use std::time::Duration;
 
@@ -32,6 +33,12 @@ pub(crate) async fn read(
     deadline: Instant,
 ) -> Result<Fetched, EngineError> {
     let mut conn = acquire(pool, deadline).await?;
+    // A user variable outlives its query on the connection, where the next
+    // one, perhaps another person's, would read it. Closed on drop, so a
+    // request abandoned in the middle of the read leaves none either.
+    if rendered.sql.contains('@') {
+        conn.close_on_drop();
+    }
     let reading = read_rows(&mut conn, rendered, limits, sink, page_rows);
     let result = timeout_at(deadline, reading)
         .await
