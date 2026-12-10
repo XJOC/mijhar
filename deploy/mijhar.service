@@ -29,8 +29,8 @@ Environment=MALLOC_ARENA_MAX=2
 # big free, so the 9 MiB argon2 blocks and large result buffers go back to the
 # system when released instead of staying resident.
 Environment=MALLOC_MMAP_THRESHOLD_=131072
-# Creates /var/lib/mijhar owned by the service user; the SQLite file and its
-# WAL live there.
+# Creates /var/lib/mijhar owned by the service user; the SQLite file, its WAL
+# and, without SECRET_KEY, the password key secret.key live there.
 StateDirectory=mijhar
 StateDirectoryMode=0750
 WorkingDirectory=/var/lib/mijhar
