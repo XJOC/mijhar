@@ -17,6 +17,8 @@ use crate::test_support::{self, TestResult, call};
 
 static MIGRATOR: Migrator = sqlx::migrate!("../bi-store/migrations");
 const ROLES_VERSION: i64 = 11;
+/// The first schema that needs the roles to be there.
+const ROLES_ONLY: i64 = 15;
 
 /// "Retail" holds "Sales"; "People" stands apart. The viewer was granted
 /// "Sales" and the browsing of one database.
@@ -35,7 +37,7 @@ INSERT INTO project_permissions (user_id, project_id) VALUES (2, 1);
 async fn write_without_roles(path: &Path) -> TestResult<()> {
     let others = MIGRATOR
         .iter()
-        .filter(|migration| migration.version != ROLES_VERSION)
+        .filter(|m| m.version != ROLES_VERSION && m.version < ROLES_ONLY)
         .cloned()
         .collect();
     let mut conn = SqliteConnectOptions::new()

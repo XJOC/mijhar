@@ -17,7 +17,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use bi_store::json_fields::{DashboardFilter, FilterKind, ValuesQuery, VisualConfig};
-use bi_store::models::{ChartType, Role};
+use bi_store::models::ChartType;
 use bi_store::repos::dashboards::{self, DashboardInput};
 use bi_store::repos::folders::{self, FolderInput};
 use bi_store::repos::projects::{self, ConnectionInput, ProjectInput};
@@ -139,7 +139,7 @@ impl Server {
 
     /// An admin's session cookie, written to the database as a sign-in would.
     async fn admin(&self) -> R<(i64, String)> {
-        let user = users::create(&self.pool, "admin@x.com", "Maker", Role::Admin).await?;
+        let user = users::create_admin(&self.pool, "admin@x.com", "Maker").await?;
         let id = "admin-session-0123456789abcdef";
         let expires = Utc::now().naive_utc() + Duration::from_secs(3600);
         sessions::create(&self.pool, &hex_sha256(id), user.id, expires).await?;

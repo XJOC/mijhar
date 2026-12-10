@@ -1,5 +1,6 @@
-//! `/admin/roles`: the roles an admin writes. The rules of a role and the one
-//! transaction of a save are `bi-store`'s.
+//! `/admin/roles`: the roles people hold, which hold every permission. The
+//! rules of a role, the admin role's among them, and the one transaction of a
+//! save are `bi-store`'s.
 
 use axum::Json;
 use axum::extract::State;
@@ -16,6 +17,8 @@ use crate::state::AppState;
 pub struct RoleBody {
     id: i64,
     name: String,
+    /// The one role that may do everything, and is never changed.
+    is_admin: bool,
     /// How many users hold it.
     users: i64,
     #[serde(flatten)]
@@ -27,6 +30,7 @@ impl From<WrittenRole> for RoleBody {
         Self {
             id: role.id,
             name: role.name,
+            is_admin: role.is_admin,
             users: role.users,
             grants: role.grants,
         }

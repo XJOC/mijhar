@@ -21,9 +21,7 @@ async fn creates_schema_in_empty_file() {
             "dashboard_tabs",
             "dashboards",
             "favorites",
-            "folder_permissions",
             "folders",
-            "project_permissions",
             "projects",
             "public_links",
             "query_logs",
@@ -36,6 +34,7 @@ async fn creates_schema_in_empty_file() {
             "roles",
             "schema_labels",
             "sessions",
+            "user_roles",
             "users",
             "widgets",
         ]
@@ -84,7 +83,7 @@ async fn reopening_does_not_rerun_migrations() {
     let path = dir.path().join("app.db");
 
     let pool = bi_store::db::open(&path).await.unwrap();
-    sqlx::query("INSERT INTO users (email, role) VALUES ('a@x.com', 'admin')")
+    sqlx::query("INSERT INTO users (email) VALUES ('a@x.com')")
         .execute(&pool)
         .await
         .unwrap();

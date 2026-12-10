@@ -2,7 +2,6 @@ mod common;
 
 use bi_store::StoreError;
 use bi_store::json_fields::PublicFilters;
-use bi_store::models::Role;
 use bi_store::repos::public_links::{self, MAX_PER_DASHBOARD, MAX_TOTAL, PublicLinkListing};
 use bi_store::repos::{dashboards, users};
 use sqlx::SqlitePool;
@@ -17,7 +16,7 @@ fn filters(city: &str) -> PublicFilters {
 
 /// A user and a dashboard in folder "Sales" of project "Retail".
 async fn seed(pool: &SqlitePool) -> common::TestResult<(i64, i64)> {
-    let user = users::create(pool, "admin@x.com", "Maker", Role::Admin).await?;
+    let user = users::create_admin(pool, "admin@x.com", "Maker").await?;
     let project = common::folder(pool, "Retail").await?;
     let folder = common::subfolder(pool, project.id, "Sales").await?;
     let dashboard = common::dashboard(pool, folder.id).await?;

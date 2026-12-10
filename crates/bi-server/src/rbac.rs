@@ -1,16 +1,16 @@
 //! Rules 16 and 17 of section 7 of the plan, and the only place they are
 //! written. Pure functions over what `bi-store` returns:
 //!
-//! * An `admin` sees, runs and browses everything.
+//! * An `admin` sees, runs and uses everything.
 //! * A grant on a folder shows it and everything under it, dashboards
 //!   included. The folders above a granted one show their names only, as the
 //!   way to it.
 //! * A card runs when its dashboard shows and its database is on. No grant on
 //!   the database is needed.
-//! * Browsing a database's tables takes a grant on it, and the database on.
-//! * A build grant of a written role holds for its folder and everything under
-//!   it. Only an admin writes SQL, and only an admin is never locked
-//!   (`locks`).
+//! * Using a database (browsing its tables) takes a grant on it, and the
+//!   database on.
+//! * A build grant of a role holds for its folder and everything under it.
+//!   Only an admin writes SQL, and only an admin is never locked (`locks`).
 
 pub(crate) mod locks;
 
@@ -77,7 +77,7 @@ impl FolderAccess {
                 ..Self::default()
             };
         }
-        let granted: Vec<i64> = perms.folders.iter().map(|g| g.folder_id).collect();
+        let granted = perms.folders.clone();
         let above = granted
             .iter()
             .flat_map(|id| tree.path(*id).skip(1))
@@ -162,24 +162,22 @@ pub fn run_check(
     }
 }
 
-/// What every explorer route asks, and the search of a database's tables.
-pub fn can_browse(role: Role, perms: &UserPermissions, database: &Project) -> bool {
+/// Whether the user uses the database `id`: what every explorer route and the
+/// search of a database's tables ask.
+pub fn uses_database(role: Role, perms: &UserPermissions, id: i64) -> bool {
     is_admin(role)
-        || (database.is_active
-            && perms
-                .databases
-                .iter()
-                .any(|grant| grant.project_id == database.id))
+        || perms
+            .databases
+            .iter()
+            .any(|grant| grant.project_id == id && grant.is_active)
 }
 
 #[cfg(test)]
 mod tests {
-    use bi_store::models::{DatabasePermission, Folder, FolderPermission};
+    use bi_store::models::{DatabaseGrant, Folder};
     use sqlx::types::chrono::NaiveDateTime;
 
     use super::*;
-
-    const USER: i64 = 7;
 
     fn folder(id: i64, parent_id: Option<i64>) -> Folder {
         Folder {
@@ -205,20 +203,15 @@ mod tests {
         FolderTree::new(shape.map(|(id, parent)| folder(id, parent)).to_vec())
     }
 
+    /// Grants on `folders`, and on `databases` that are on.
     fn perms(folders: &[i64], databases: &[i64]) -> UserPermissions {
         UserPermissions {
-            folders: folders
-                .iter()
-                .map(|&folder_id| FolderPermission {
-                    user_id: USER,
-                    folder_id,
-                })
-                .collect(),
+            folders: folders.to_vec(),
             databases: databases
                 .iter()
-                .map(|&project_id| DatabasePermission {
-                    user_id: USER,
+                .map(|&project_id| DatabaseGrant {
                     project_id,
+                    is_active: true,
                 })
                 .collect(),
             build_folders: Vec::new(),
@@ -301,15 +294,15 @@ mod tests {
     }
 
     #[test]
-    fn browsing_takes_a_grant_on_the_database_and_nothing_of_folders() {
-        let (on, off) = (database(1, true), database(2, false));
+    fn using_a_database_takes_a_grant_on_it_and_nothing_of_folders() {
         let folders_only = perms(&[1, 6], &[]);
-        assert!(!can_browse(Role::Viewer, &folders_only, &on));
-        let browser = perms(&[], &[1, 2]);
-        assert!(can_browse(Role::Viewer, &browser, &on));
-        assert!(!can_browse(Role::Viewer, &browser, &off));
-        assert!(!can_browse(Role::Viewer, &browser, &database(3, true)));
-        assert!(can_browse(Role::Admin, &folders_only, &off));
+        assert!(!uses_database(Role::Viewer, &folders_only, 1));
+        let mut user = perms(&[], &[1, 2]);
+        user.databases[1].is_active = false;
+        assert!(uses_database(Role::Viewer, &user, 1));
+        assert!(!uses_database(Role::Viewer, &user, 2));
+        assert!(!uses_database(Role::Viewer, &user, 3));
+        assert!(uses_database(Role::Admin, &folders_only, 2));
     }
 
     /// What a role's grants give: folders seen, and of those the ones built in.

@@ -39,7 +39,7 @@ pub async fn schema(
     State(state): State<AppState>,
     PathParams(id): PathParams<i64>,
 ) -> Result<Response, AppError> {
-    let source = browsable_source(&state, &user, id).await?;
+    let source = used_source(&state, &user, id).await?;
     let catalog = explorer::schema(&state.sources, &state.limiter, &source).await?;
     Ok(Json(SchemaBody::from(&*catalog)).into_response())
 }
@@ -52,7 +52,7 @@ pub async fn rows(
     PathParams((id, table)): PathParams<(i64, String)>,
     QueryParams(params): QueryParams<TableParams>,
 ) -> Result<Response, AppError> {
-    let source = browsable_source(&state, &user, id).await?;
+    let source = used_source(&state, &user, id).await?;
     let query = params.query(&table)?;
     let page = params.page()?;
     let slot = state.slots.take().await?;
@@ -79,7 +79,7 @@ pub async fn export(
     PathParams((id, table)): PathParams<(i64, String)>,
     QueryParams(params): QueryParams<TableParams>,
 ) -> Result<Response, AppError> {
-    let source = browsable_source(&state, &user, id).await?;
+    let source = used_source(&state, &user, id).await?;
     let query = params.query(&table)?;
     let slot = state.slots.take().await?;
     let execution = explorer::export(&state.sources, &state.limiter, &source, &query).await;
@@ -115,23 +115,19 @@ fn run_context(user: &User, source: &ProjectSource, kind: QuerySource) -> RunCon
     }
 }
 
-/// `access::browsable_project` with the user's grants read for it.
-async fn browsable_project(
-    state: &AppState,
-    user: &User,
-    project_id: i64,
-) -> Result<Project, AppError> {
+/// `access::used_project` with the user's grants read for it.
+async fn used_project(state: &AppState, user: &User, project_id: i64) -> Result<Project, AppError> {
     let perms = permissions::for_user(&state.pool, user.id).await?;
-    access::browsable_project(&state.pool, user.role, &perms, project_id).await
+    access::used_project(&state.pool, user.role, &perms, project_id).await
 }
 
-/// The source of a project the user may browse, and that may run queries.
-async fn browsable_source(
+/// The source of a project the user uses, and that may run queries.
+async fn used_source(
     state: &AppState,
     user: &User,
     project_id: i64,
 ) -> Result<ProjectSource, AppError> {
-    let project = browsable_project(state, user, project_id).await?;
+    let project = used_project(state, user, project_id).await?;
     query::runnable_source(state, &project)
 }
 

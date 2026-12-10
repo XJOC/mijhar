@@ -1,49 +1,99 @@
-use sqlx::SqlitePool;
+//! Users. Each is read through `user_accounts`, which takes what they are from
+//! the one role they hold, and each is written with that role in the same
+//! transaction, so none is ever left without one.
+
+use sqlx::{Sqlite, SqliteExecutor, SqlitePool, Transaction};
 
 use crate::error::{StoreError, invalid_reference};
-use crate::models::{Role, User};
+use crate::models::User;
 
-/// Creates a user with no written role. The email is stored lowercased; the
+/// Creates a user holding `role_id`. The email is stored lowercased; the
 /// column is also `COLLATE NOCASE`, so a different case of an existing email
-/// is a `Conflict`.
+/// is a `Conflict`. A role that does not exist is `InvalidInput`.
 pub async fn create(
     pool: &SqlitePool,
     email: &str,
     name: &str,
-    role: Role,
+    role_id: i64,
 ) -> Result<User, StoreError> {
-    create_with_role(pool, email, name, role, None).await
+    let mut tx = pool.begin().await?;
+    let id = insert(&mut tx, email, name, None).await?;
+    assign(&mut tx, id, role_id).await?;
+    let user = read(&mut *tx, id).await?;
+    tx.commit().await?;
+    Ok(user)
 }
 
-/// `create` with the written role a viewer may hold. An admin with one, or a
-/// role that does not exist, is `InvalidInput`.
-pub async fn create_with_role(
-    pool: &SqlitePool,
+/// `create` on the admin role, for the recovery command.
+pub async fn create_admin(pool: &SqlitePool, email: &str, name: &str) -> Result<User, StoreError> {
+    let mut tx = pool.begin().await?;
+    let id = insert(&mut tx, email, name, None).await?;
+    assign_admin(&mut tx, id).await?;
+    let user = read(&mut *tx, id).await?;
+    tx.commit().await?;
+    Ok(user)
+}
+
+async fn insert(
+    tx: &mut Transaction<'_, Sqlite>,
     email: &str,
     name: &str,
-    role: Role,
-    role_id: Option<i64>,
-) -> Result<User, StoreError> {
-    sqlx::query_as("INSERT INTO users (email, name, role, role_id) VALUES (?, ?, ?, ?) RETURNING *")
-        .bind(email.to_lowercase())
-        .bind(name)
-        .bind(role)
+    hash: Option<&str>,
+) -> Result<i64, StoreError> {
+    let id = sqlx::query_scalar(
+        "INSERT INTO users (email, name, password_hash) VALUES (?, ?, ?) RETURNING id",
+    )
+    .bind(email.to_lowercase())
+    .bind(name)
+    .bind(hash)
+    .fetch_one(&mut **tx)
+    .await?;
+    Ok(id)
+}
+
+/// Gives a user that holds no role the role `role_id`.
+async fn assign(
+    tx: &mut Transaction<'_, Sqlite>,
+    user_id: i64,
+    role_id: i64,
+) -> Result<(), StoreError> {
+    sqlx::query("INSERT INTO user_roles (user_id, role_id) VALUES (?, ?)")
+        .bind(user_id)
         .bind(role_id)
-        .fetch_one(pool)
+        .execute(&mut **tx)
         .await
-        .map_err(invalid_reference)
+        .map_err(invalid_reference)?;
+    Ok(())
+}
+
+async fn assign_admin(tx: &mut Transaction<'_, Sqlite>, user_id: i64) -> Result<(), StoreError> {
+    let done = sqlx::query(
+        "INSERT INTO user_roles (user_id, role_id) SELECT ?, id FROM roles WHERE is_admin = 1",
+    )
+    .bind(user_id)
+    .execute(&mut **tx)
+    .await?;
+    // The admin role cannot be deleted; without it nothing is created.
+    if done.rows_affected() == 0 {
+        return Err(StoreError::InvalidInput);
+    }
+    Ok(())
+}
+
+async fn read<'e>(executor: impl SqliteExecutor<'e>, id: i64) -> Result<User, StoreError> {
+    sqlx::query_as("SELECT * FROM user_accounts WHERE id = ?")
+        .bind(id)
+        .fetch_optional(executor)
+        .await?
+        .ok_or(StoreError::NotFound)
 }
 
 pub async fn get(pool: &SqlitePool, id: i64) -> Result<User, StoreError> {
-    let user: Option<User> = sqlx::query_as("SELECT * FROM users WHERE id = ?")
-        .bind(id)
-        .fetch_optional(pool)
-        .await?;
-    user.ok_or(StoreError::NotFound)
+    read(pool, id).await
 }
 
 pub async fn find_by_email(pool: &SqlitePool, email: &str) -> Result<Option<User>, StoreError> {
-    let user = sqlx::query_as("SELECT * FROM users WHERE email = ?")
+    let user = sqlx::query_as("SELECT * FROM user_accounts WHERE email = ?")
         .bind(email.to_lowercase())
         .fetch_optional(pool)
         .await?;
@@ -55,7 +105,7 @@ pub async fn find_by_oidc(
     issuer: &str,
     sub: &str,
 ) -> Result<Option<User>, StoreError> {
-    let user = sqlx::query_as("SELECT * FROM users WHERE oidc_issuer = ? AND oidc_sub = ?")
+    let user = sqlx::query_as("SELECT * FROM user_accounts WHERE oidc_issuer = ? AND oidc_sub = ?")
         .bind(issuer)
         .bind(sub)
         .fetch_optional(pool)
@@ -72,80 +122,86 @@ pub async fn link_oidc(
     issuer: &str,
     sub: &str,
 ) -> Result<User, StoreError> {
-    let linked: Option<User> = sqlx::query_as(
+    let done = sqlx::query(
         "UPDATE users SET oidc_issuer = ?, oidc_sub = ?, updated_at = datetime('now') \
-         WHERE id = ? AND oidc_sub IS NULL RETURNING *",
+         WHERE id = ? AND oidc_sub IS NULL",
     )
     .bind(issuer)
     .bind(sub)
     .bind(id)
-    .fetch_optional(pool)
+    .execute(pool)
     .await?;
-    match linked {
-        Some(user) => Ok(user),
-        None if exists(pool, id).await? => Err(StoreError::Conflict),
-        None => Err(StoreError::NotFound),
+    if done.rows_affected() == 0 {
+        return match exists(pool, id).await? {
+            true => Err(StoreError::Conflict),
+            false => Err(StoreError::NotFound),
+        };
     }
+    get(pool, id).await
 }
 
 pub async fn list(pool: &SqlitePool) -> Result<Vec<User>, StoreError> {
-    let users = sqlx::query_as("SELECT * FROM users ORDER BY email")
+    let users = sqlx::query_as("SELECT * FROM user_accounts ORDER BY email")
         .fetch_all(pool)
         .await?;
     Ok(users)
 }
 
-/// Replaces the role, the written role and whether the user is active, all in
-/// one statement. Refuses a written role as `create_with_role` does.
+/// Replaces the role the user holds and whether they are active, in one
+/// transaction. A role that does not exist is `InvalidInput`, and changes
+/// nothing.
 pub async fn update(
     pool: &SqlitePool,
     id: i64,
-    role: Role,
+    role_id: i64,
     is_active: bool,
-    role_id: Option<i64>,
 ) -> Result<User, StoreError> {
-    sqlx::query_as(
-        "UPDATE users SET role = ?, is_active = ?, role_id = ?, updated_at = datetime('now') \
-         WHERE id = ? RETURNING *",
-    )
-    .bind(role)
-    .bind(is_active)
-    .bind(role_id)
-    .bind(id)
-    .fetch_optional(pool)
-    .await
-    .map_err(invalid_reference)?
-    .ok_or(StoreError::NotFound)
+    let mut tx = pool.begin().await?;
+    let done =
+        sqlx::query("UPDATE users SET is_active = ?, updated_at = datetime('now') WHERE id = ?")
+            .bind(is_active)
+            .bind(id)
+            .execute(&mut *tx)
+            .await?;
+    if done.rows_affected() == 0 {
+        return Err(StoreError::NotFound);
+    }
+    sqlx::query("DELETE FROM user_roles WHERE user_id = ?")
+        .bind(id)
+        .execute(&mut *tx)
+        .await?;
+    assign(&mut tx, id, role_id).await?;
+    let user = read(&mut *tx, id).await?;
+    tx.commit().await?;
+    Ok(user)
 }
 
 /// Keeps the name the identity provider reports, refreshed at sign-in.
 pub async fn update_name(pool: &SqlitePool, id: i64, name: &str) -> Result<User, StoreError> {
-    sqlx::query_as(
-        "UPDATE users SET name = ?, updated_at = datetime('now') WHERE id = ? RETURNING *",
-    )
-    .bind(name)
-    .bind(id)
-    .fetch_optional(pool)
-    .await?
-    .ok_or(StoreError::NotFound)
+    sqlx::query("UPDATE users SET name = ?, updated_at = datetime('now') WHERE id = ?")
+        .bind(name)
+        .bind(id)
+        .execute(pool)
+        .await?;
+    get(pool, id).await
 }
 
 /// Frees a user for a new OIDC identity, and ends their sessions in the same
 /// transaction: a session must not outlive the identity it was opened with.
 pub async fn unlink_oidc(pool: &SqlitePool, id: i64) -> Result<User, StoreError> {
     let mut tx = pool.begin().await?;
-    let user = sqlx::query_as(
+    sqlx::query(
         "UPDATE users SET oidc_issuer = NULL, oidc_sub = NULL, updated_at = datetime('now') \
-         WHERE id = ? RETURNING *",
+         WHERE id = ?",
     )
     .bind(id)
-    .fetch_optional(&mut *tx)
-    .await?
-    .ok_or(StoreError::NotFound)?;
+    .execute(&mut *tx)
+    .await?;
     sqlx::query("DELETE FROM sessions WHERE user_id = ?")
         .bind(id)
         .execute(&mut *tx)
         .await?;
+    let user = read(&mut *tx, id).await?;
     tx.commit().await?;
     Ok(user)
 }
@@ -160,20 +216,17 @@ pub async fn set_password_hash(
     keep_session: Option<&str>,
 ) -> Result<User, StoreError> {
     let mut tx = pool.begin().await?;
-    let user = sqlx::query_as(
-        "UPDATE users SET password_hash = ?, updated_at = datetime('now') \
-         WHERE id = ? RETURNING *",
-    )
-    .bind(hash)
-    .bind(id)
-    .fetch_optional(&mut *tx)
-    .await?
-    .ok_or(StoreError::NotFound)?;
+    sqlx::query("UPDATE users SET password_hash = ?, updated_at = datetime('now') WHERE id = ?")
+        .bind(hash)
+        .bind(id)
+        .execute(&mut *tx)
+        .await?;
     sqlx::query("DELETE FROM sessions WHERE user_id = ? AND id IS NOT ?")
         .bind(id)
         .bind(keep_session)
         .execute(&mut *tx)
         .await?;
+    let user = read(&mut *tx, id).await?;
     tx.commit().await?;
     Ok(user)
 }
@@ -194,14 +247,9 @@ pub async fn create_first_admin(
     if any {
         return Ok(None);
     }
-    let user = sqlx::query_as(
-        "INSERT INTO users (email, name, role, password_hash) VALUES (?, ?, 'admin', ?) RETURNING *",
-    )
-    .bind(email.to_lowercase())
-    .bind(name)
-    .bind(hash)
-    .fetch_one(&mut *tx)
-    .await?;
+    let id = insert(&mut tx, email, name, Some(hash)).await?;
+    assign_admin(&mut tx, id).await?;
+    let user = read(&mut *tx, id).await?;
     tx.commit().await?;
     Ok(Some(user))
 }

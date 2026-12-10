@@ -7,7 +7,6 @@ use std::fs;
 use std::path::Path;
 use std::process::Command;
 
-use bi_store::models::Role;
 use bi_store::repos::users;
 use common::{TestResult, create_project, stdout};
 
@@ -47,10 +46,14 @@ async fn skip_if_empty_and_attachments_are_named_on_every_run() {
     let db = dir.path().join("mijhar.db");
     let pool = bi_store::db::open(&db).await.unwrap();
     create_project(&pool, "shop").await.unwrap();
-    users::create(&pool, "admin@example.com", "Admin", Role::Admin)
+    users::create_admin(&pool, "admin@example.com", "Admin")
         .await
         .unwrap();
-    users::create(&pool, "viewer@example.com", "Viewer", Role::Viewer)
+    let role = sqlx::query_scalar("SELECT id FROM roles WHERE name = 'مشاهد'")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    users::create(&pool, "viewer@example.com", "Viewer", role)
         .await
         .unwrap();
 

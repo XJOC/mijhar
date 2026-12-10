@@ -16,7 +16,7 @@ use sqlx::SqlitePool;
 use crate::auth::CurrentUser;
 use crate::error::AppError;
 use crate::rbac::{self, FolderAccess};
-use crate::routes::access::browsable_project;
+use crate::routes::access::used_project;
 use crate::state::AppState;
 
 /// A signed-in user who builds somewhere: an admin, or the holder of a role
@@ -70,7 +70,7 @@ impl BuildUser {
 
     /// A database the user browses, and so may ask a new question of.
     pub async fn browsable(&self, pool: &SqlitePool, project_id: i64) -> Result<Project, AppError> {
-        browsable_project(pool, self.user.role, &self.perms, project_id).await
+        used_project(pool, self.user.role, &self.perms, project_id).await
     }
 
     /// What an admin set on the dashboard, to ask `rbac::locks` about. Nothing

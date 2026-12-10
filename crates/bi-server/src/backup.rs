@@ -97,11 +97,12 @@ mod tests {
 
     use super::*;
     use crate::test_support;
+    use crate::test_support::fixtures;
 
     #[tokio::test]
     async fn writes_a_copy_with_the_same_rows() {
         let (dir, state) = test_support::state().await.unwrap();
-        users::create(&state.pool, "a@x.com", "", Role::Admin)
+        fixtures::user(&state.pool, "a@x.com", "", Role::Admin)
             .await
             .unwrap();
         let dest = dir.path().join("copy.db");
@@ -184,7 +185,7 @@ mod tests {
     #[tokio::test]
     async fn accepts_quotes_in_the_path() {
         let (dir, state) = test_support::state().await.unwrap();
-        users::create(&state.pool, "a@x.com", "", Role::Admin)
+        fixtures::user(&state.pool, "a@x.com", "", Role::Admin)
             .await
             .unwrap();
         let dest = dir.path().join("it's \"a\" copy.db");

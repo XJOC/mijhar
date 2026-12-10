@@ -1,11 +1,13 @@
 //! Rows created straight through `bi-store`, for tests that need them in place.
 
+use bi_store::StoreError;
 use bi_store::json_fields::{DashboardFilter, FilterKind, ValuesQuery, VisualConfig};
-use bi_store::models::{ChartType, Dashboard, Folder, Project, Widget};
+use bi_store::models::{ChartType, Dashboard, Folder, Project, Role, User, Widget};
 use bi_store::repos::dashboards::{self, DashboardInput};
 use bi_store::repos::folders::{self, FolderInput};
-use bi_store::repos::permissions;
 use bi_store::repos::projects::{self, ConnectionInput, ProjectInput};
+use bi_store::repos::roles::{self, RoleDatabase, RoleFolder, RoleInput, WrittenRole};
+use bi_store::repos::users;
 use bi_store::repos::widgets::{self, WidgetInput};
 use sqlx::SqlitePool;
 
@@ -107,18 +109,88 @@ async fn save_folder(
     folders::create(pool, &input).await.unwrap()
 }
 
-/// The folder and everything under it.
-pub async fn grant_folder(pool: &SqlitePool, user_id: i64, folder_id: i64) {
-    permissions::grant_folder(pool, user_id, folder_id)
-        .await
-        .unwrap();
+/// A user on the admin role, or a viewer on "مشاهد", which grants nothing.
+pub async fn user(
+    pool: &SqlitePool,
+    email: &str,
+    name: &str,
+    role: Role,
+) -> Result<User, StoreError> {
+    match role {
+        Role::Admin => users::create_admin(pool, email, name).await,
+        Role::Viewer => users::create(pool, email, name, role_id(pool, "مشاهد").await).await,
+    }
 }
 
-/// Browsing the database's tables.
-pub async fn grant_database(pool: &SqlitePool, user_id: i64, project_id: i64) {
-    permissions::grant_database(pool, user_id, project_id)
+/// The id of the role named `name`; every database holds "مدير" and "مشاهد".
+pub async fn role_id(pool: &SqlitePool, name: &str) -> i64 {
+    sqlx::query_scalar("SELECT id FROM roles WHERE name = ?")
+        .bind(name)
+        .fetch_one(pool)
+        .await
+        .unwrap()
+}
+
+/// The user keeps their role and may not sign in.
+pub async fn deactivate(pool: &SqlitePool, user_id: i64) -> Result<(), StoreError> {
+    let role_id = users::get(pool, user_id).await?.role_id;
+    users::update(pool, user_id, role_id, false).await?;
+    Ok(())
+}
+
+/// The role of `user_id` alone, made at their first grant, so that a grant to
+/// one person never reaches another.
+async fn own_role(pool: &SqlitePool, user_id: i64) -> WrittenRole {
+    let user = users::get(pool, user_id).await.unwrap();
+    assert!(user.role != Role::Admin, "an admin takes no grants");
+    let name = format!("own {user_id}");
+    let all = roles::list(pool).await.unwrap();
+    if let Some(role) = all.into_iter().find(|role| role.name == name) {
+        return role;
+    }
+    let input = RoleInput {
+        name,
+        grants: Default::default(),
+    };
+    let role = roles::create(pool, &input).await.unwrap();
+    users::update(pool, user_id, role.id, user.is_active)
         .await
         .unwrap();
+    role
+}
+
+async fn save(pool: &SqlitePool, role: WrittenRole) {
+    let input = RoleInput {
+        name: role.name,
+        grants: role.grants,
+    };
+    roles::update(pool, role.id, &input).await.unwrap();
+}
+
+/// The folder and everything under it, seen by this user.
+pub async fn grant_folder(pool: &SqlitePool, user_id: i64, folder_id: i64) {
+    let mut role = own_role(pool, user_id).await;
+    role.grants.folders.push(RoleFolder {
+        folder_id,
+        can_build: false,
+    });
+    save(pool, role).await;
+}
+
+/// Takes back a grant of `grant_folder`.
+pub async fn revoke_folder(pool: &SqlitePool, user_id: i64, folder_id: i64) {
+    let mut role = own_role(pool, user_id).await;
+    let before = role.grants.folders.len();
+    role.grants.folders.retain(|g| g.folder_id != folder_id);
+    assert!(role.grants.folders.len() < before, "no such grant");
+    save(pool, role).await;
+}
+
+/// Using the database, for this user.
+pub async fn grant_database(pool: &SqlitePool, user_id: i64, project_id: i64) {
+    let mut role = own_role(pool, user_id).await;
+    role.grants.databases.push(RoleDatabase { project_id });
+    save(pool, role).await;
 }
 
 pub async fn dashboard(pool: &SqlitePool, folder_id: i64, title: &str) -> Dashboard {

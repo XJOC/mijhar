@@ -102,9 +102,9 @@ mod tests {
     use axum::body::Body;
     use axum::http::{Method, Request, StatusCode, header};
     use bi_store::models::Role;
-    use bi_store::repos::users;
 
     use super::*;
+    use crate::test_support::fixtures;
     use crate::test_support::{self, PUBLIC_URL, send};
 
     #[test]
@@ -132,7 +132,7 @@ mod tests {
     }
 
     async fn started(pool: &SqlitePool) -> String {
-        let user = users::create(pool, "a@x.com", "A", Role::Viewer)
+        let user = fixtures::user(pool, "a@x.com", "A", Role::Viewer)
             .await
             .unwrap();
         start(pool, user.id).await.unwrap().value().to_owned()

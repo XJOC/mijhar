@@ -7,6 +7,7 @@ use bi_store::models::ChartType;
 use serde_json::{Value, json};
 
 use super::tests::{body, create, invalid, seed};
+use crate::test_support::fixtures;
 use crate::test_support::reports::{Db, world};
 
 /// `body` with `edits` applied: key and value pairs.
@@ -159,7 +160,7 @@ async fn recipients_are_one_to_fifty_active_and_allowed_to_run_every_card() {
     );
 
     // A viewer with no grant on the project may not run its cards.
-    let stranger = bi_store::repos::users::create(
+    let stranger = fixtures::user(
         &w.state.pool,
         "s@x.com",
         "S",

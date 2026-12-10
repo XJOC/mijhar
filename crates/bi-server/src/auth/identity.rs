@@ -177,6 +177,7 @@ mod tests {
 
     use super::*;
     use crate::test_support;
+    use crate::test_support::fixtures;
 
     const ISSUER: &str = "https://accounts.google.com";
 
@@ -258,12 +259,10 @@ mod tests {
     #[tokio::test]
     async fn inactive_user_is_rejected() {
         let (_dir, state) = test_support::state().await.unwrap();
-        let user = users::create(&state.pool, "a@x.com", "", Role::Viewer)
+        let user = fixtures::user(&state.pool, "a@x.com", "", Role::Viewer)
             .await
             .unwrap();
-        users::update(&state.pool, user.id, Role::Viewer, false, None)
-            .await
-            .unwrap();
+        fixtures::deactivate(&state.pool, user.id).await.unwrap();
         let result = sign_in(&state.pool, &identity("s", "a@x.com"), &[]).await;
         assert!(matches!(result, Err(LoginError::UserNotAllowed)));
     }
@@ -271,7 +270,7 @@ mod tests {
     #[tokio::test]
     async fn first_sign_in_links_the_identity() {
         let (_dir, state) = test_support::state().await.unwrap();
-        let user = users::create(&state.pool, "a@x.com", "", Role::Viewer)
+        let user = fixtures::user(&state.pool, "a@x.com", "", Role::Viewer)
             .await
             .unwrap();
         let signed_in = sign_in(&state.pool, &identity("sub-1", "A@X.com"), &[])
@@ -285,7 +284,7 @@ mod tests {
     #[tokio::test]
     async fn email_linked_to_another_sub_is_rejected() {
         let (_dir, state) = test_support::state().await.unwrap();
-        users::create(&state.pool, "a@x.com", "", Role::Viewer)
+        fixtures::user(&state.pool, "a@x.com", "", Role::Viewer)
             .await
             .unwrap();
         sign_in(&state.pool, &identity("sub-1", "a@x.com"), &[])
@@ -302,7 +301,7 @@ mod tests {
     #[tokio::test]
     async fn later_sign_in_finds_the_user_by_sub_even_after_an_email_change() {
         let (_dir, state) = test_support::state().await.unwrap();
-        let user = users::create(&state.pool, "a@x.com", "", Role::Viewer)
+        let user = fixtures::user(&state.pool, "a@x.com", "", Role::Viewer)
             .await
             .unwrap();
         sign_in(&state.pool, &identity("sub-1", "a@x.com"), &[])
@@ -317,7 +316,7 @@ mod tests {
     #[tokio::test]
     async fn a_missing_or_empty_name_claim_keeps_the_stored_name() {
         let (_dir, state) = test_support::state().await.unwrap();
-        users::create(&state.pool, "a@x.com", "Kept", Role::Viewer)
+        fixtures::user(&state.pool, "a@x.com", "Kept", Role::Viewer)
             .await
             .unwrap();
         for name in [None, Some(String::new())] {
@@ -333,15 +332,13 @@ mod tests {
     #[tokio::test]
     async fn deactivated_linked_user_is_rejected() {
         let (_dir, state) = test_support::state().await.unwrap();
-        let user = users::create(&state.pool, "a@x.com", "", Role::Viewer)
+        let user = fixtures::user(&state.pool, "a@x.com", "", Role::Viewer)
             .await
             .unwrap();
         sign_in(&state.pool, &identity("sub-1", "a@x.com"), &[])
             .await
             .unwrap();
-        users::update(&state.pool, user.id, Role::Viewer, false, None)
-            .await
-            .unwrap();
+        fixtures::deactivate(&state.pool, user.id).await.unwrap();
         let result = sign_in(&state.pool, &identity("sub-1", "a@x.com"), &[]).await;
         assert!(matches!(result, Err(LoginError::UserNotAllowed)));
     }

@@ -39,7 +39,7 @@ pub(super) async fn add_recipients(
 pub async fn recipients(pool: &SqlitePool, alert_id: i64) -> Result<Vec<Recipient>, StoreError> {
     let rows = sqlx::query_as(
         "SELECT r.user_id, u.name, u.email, u.role, u.is_active, r.left_at \
-         FROM alert_recipients r JOIN users u ON u.id = r.user_id \
+         FROM alert_recipients r JOIN user_accounts u ON u.id = r.user_id \
          WHERE r.alert_id = ? ORDER BY u.name, u.email",
     )
     .bind(alert_id)

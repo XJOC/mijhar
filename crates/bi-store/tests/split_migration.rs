@@ -1,6 +1,6 @@
 //! `014_split.sql` on a database the earlier schema wrote: two projects with
-//! folders, dashboards, cards and every shape of grant, upgraded through
-//! `db::open` as the server does. What each user may then see is proved
+//! folders, dashboards, cards and every shape of grant, upgraded to that
+//! schema. What each user may see once the server has opened it is proved
 //! through the API in `bi-server` (`routes/workspace/split_tests.rs`); here,
 //! the rows themselves.
 
@@ -18,6 +18,8 @@ static MIGRATOR: Migrator = sqlx::migrate!("./migrations");
 /// The last schema before the split. A migration numbered under 14 that is
 /// added later runs here too.
 const BEFORE_SPLIT: i64 = 13;
+/// The split, whose tables `015_roles_only.sql` drops again.
+const SPLIT: i64 = 14;
 
 /// Projects 1 and 2 have folders, 3 has one folder and is off, 4 has none.
 /// Folder 5 was deleted, so 5 is the last id folders gave. Cards 1 and 2 name
@@ -63,8 +65,13 @@ async fn upgraded() -> common::TestResult<(TempDir, SqlitePool)> {
     let dir = tempfile::tempdir()?;
     let path = dir.path().join("app.db");
     write_old(&path).await?;
-    let pool = bi_store::db::open(&path).await?;
-    Ok((dir, pool))
+    let options = SqliteConnectOptions::new()
+        .filename(&path)
+        .foreign_keys(true);
+    let mut conn = options.connect().await?;
+    MIGRATOR.run_to(SPLIT, &mut conn).await?;
+    conn.close().await?;
+    Ok((dir, SqlitePool::connect_with(options).await?))
 }
 
 async fn write_old(path: &Path) -> common::TestResult<()> {

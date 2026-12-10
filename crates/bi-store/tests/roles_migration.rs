@@ -1,13 +1,13 @@
 //! The written roles (`011_roles.sql`) around the split (`014_split.sql`),
 //! which a new database runs after them and an upgraded one may have run
-//! before they existed.
+//! before they existed. Either way `015_roles_only.sql` comes last.
 
 mod common;
 mod role_common;
 
 use std::path::Path;
 
-use bi_store::models::{DatabasePermission, FolderPermission, Role, UserPermissions};
+use bi_store::models::{DatabaseGrant, Role, UserPermissions};
 use bi_store::repos::{permissions, roles, users};
 use role_common::{build, role};
 use sqlx::migrate::Migrator;
@@ -18,6 +18,8 @@ use tempfile::TempDir;
 static MIGRATOR: Migrator = sqlx::migrate!("./migrations");
 
 const ROLES_VERSION: i64 = 11;
+/// The first schema that needs the roles to be there.
+const ROLES_ONLY: i64 = 15;
 const ADMIN: i64 = 1;
 const VIEWER: i64 = 2;
 
@@ -32,11 +34,12 @@ INSERT INTO project_permissions (user_id, project_id) VALUES (1, 1), (2, 1), (2,
 INSERT INTO folder_permissions (user_id, folder_id) VALUES (1, 1), (2, 2), (2, 3);
 ";
 
-/// A database that ran every migration but the roles' and holds `ROWS`.
+/// A database that ran every migration before `ROLES_ONLY` but the roles',
+/// and holds `ROWS`.
 async fn write_without_roles(path: &Path) -> common::TestResult<()> {
     let others = MIGRATOR
         .iter()
-        .filter(|migration| migration.version != ROLES_VERSION)
+        .filter(|m| m.version != ROLES_VERSION && m.version < ROLES_ONLY)
         .cloned()
         .collect();
     let mut conn = SqliteConnectOptions::new()
@@ -65,17 +68,14 @@ async fn upgraded() -> common::TestResult<(TempDir, SqlitePool)> {
     Ok((dir, pool))
 }
 
-fn granted(user_id: i64, folders: &[i64], databases: &[i64]) -> UserPermissions {
+fn granted(folders: &[i64], databases: &[i64]) -> UserPermissions {
     UserPermissions {
-        folders: folders
-            .iter()
-            .map(|&folder_id| FolderPermission { user_id, folder_id })
-            .collect(),
+        folders: folders.to_vec(),
         databases: databases
             .iter()
-            .map(|&project_id| DatabasePermission {
-                user_id,
+            .map(|&project_id| DatabaseGrant {
                 project_id,
+                is_active: true,
             })
             .collect(),
         build_folders: Vec::new(),
@@ -92,41 +92,12 @@ async fn broken_keys(pool: &SqlitePool) -> common::TestResult<usize> {
 #[tokio::test]
 async fn added_after_the_split_it_leaves_everyone_with_what_they_had() {
     let (_dir, pool) = upgraded().await.unwrap();
-    for (user, expected) in [
-        (ADMIN, granted(ADMIN, &[1], &[1])),
-        (VIEWER, granted(VIEWER, &[2, 3], &[1, 2])),
-    ] {
-        assert_eq!(permissions::for_user(&pool, user).await.unwrap(), expected);
-        assert_eq!(permissions::own(&pool, user).await.unwrap(), expected);
-        assert_eq!(users::get(&pool, user).await.unwrap().role_id, None);
-    }
+    let viewer = permissions::for_user(&pool, VIEWER).await.unwrap();
+    assert_eq!(viewer, granted(&[2, 3], &[1, 2]));
+    let admin = users::get(&pool, ADMIN).await.unwrap();
+    assert_eq!(admin.role, Role::Admin);
+    assert_eq!(users::get(&pool, VIEWER).await.unwrap().role, Role::Viewer);
     assert_eq!(broken_keys(&pool).await.unwrap(), 0);
-}
-
-#[tokio::test]
-async fn the_schema_gives_a_written_role_to_viewers_only() {
-    let (_dir, pool) = upgraded().await.unwrap();
-    sqlx::query("INSERT INTO roles (name) VALUES ('Sales')")
-        .execute(&pool)
-        .await
-        .unwrap();
-    let assign = async |user: i64| {
-        sqlx::query("UPDATE users SET role_id = 1 WHERE id = ?")
-            .bind(user)
-            .execute(&pool)
-            .await
-    };
-    assert!(assign(ADMIN).await.is_err());
-    assign(VIEWER).await.unwrap();
-    // A holder cannot become an admin and keep the role.
-    let promoted = sqlx::query("UPDATE users SET role = 'admin' WHERE id = ?")
-        .bind(VIEWER)
-        .execute(&pool)
-        .await;
-    assert!(promoted.is_err());
-    // And a role that someone holds stays.
-    let removed = sqlx::query("DELETE FROM roles").execute(&pool).await;
-    assert!(removed.is_err());
 }
 
 #[tokio::test]
@@ -136,15 +107,12 @@ async fn run_before_the_split_a_role_still_grants_folders_and_databases() {
     let database = common::project(&pool, "sales").await.unwrap().id;
     let input = role("Sales", vec![build(folder)], &[database]);
     let id = roles::create(&pool, &input).await.unwrap().id;
-    let user = users::create_with_role(&pool, "v@x.com", "", Role::Viewer, Some(id))
-        .await
-        .unwrap()
-        .id;
+    let user = users::create(&pool, "v@x.com", "", id).await.unwrap().id;
 
     let perms = permissions::for_user(&pool, user).await.unwrap();
     let expected = UserPermissions {
         build_folders: vec![folder],
-        ..granted(user, &[folder], &[database])
+        ..granted(&[folder], &[database])
     };
     assert_eq!(perms, expected);
     // The split rebuilt `folders` under the role's key.

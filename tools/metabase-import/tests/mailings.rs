@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 use bi_store::json_fields::{AlertValue, ColumnPick, NoColumn, Pick};
-use bi_store::models::{Role, User};
+use bi_store::models::User;
 use bi_store::repos::alerts::{self, Alert, Frequency, Op, Repeat};
 use bi_store::repos::reports::{self, Cadence, Report};
 use bi_store::repos::users;
@@ -38,6 +38,14 @@ fn run(export: &Path, db: &Path, extra: &[&str]) -> io::Result<Output> {
         .output()
 }
 
+/// A viewer on "مشاهد", the role that grants nothing.
+async fn viewer(pool: &SqlitePool, email: &str) -> TestResult<User> {
+    let role = sqlx::query_scalar("SELECT id FROM roles WHERE name = 'مشاهد'")
+        .fetch_one(pool)
+        .await?;
+    Ok(users::create(pool, email, "Viewer", role).await?)
+}
+
 /// A mijhar with the project and, when asked, an admin and a viewer whose
 /// addresses the export names.
 struct Mijhar {
@@ -55,9 +63,9 @@ impl Mijhar {
         create_project(&pool, "shop").await?;
         let mut made = Vec::new();
         if with_admin {
-            made.push(users::create(&pool, "admin@example.com", "Admin", Role::Admin).await?);
+            made.push(users::create_admin(&pool, "admin@example.com", "Admin").await?);
         }
-        made.push(users::create(&pool, "Viewer@example.com", "Viewer", Role::Viewer).await?);
+        made.push(viewer(&pool, "Viewer@example.com").await?);
         Ok(Self {
             dir,
             db,

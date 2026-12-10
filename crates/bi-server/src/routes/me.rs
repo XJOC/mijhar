@@ -114,7 +114,7 @@ async fn still_open(
                 Err(StoreError::NotFound) => return Ok(None),
                 Err(other) => return Err(other.into()),
             };
-            if !rbac::can_browse(user.role, perms, &project) {
+            if !rbac::uses_database(user.role, perms, project.id) {
                 return Ok(None);
             }
             Ok(Some(RecentBody::Table {

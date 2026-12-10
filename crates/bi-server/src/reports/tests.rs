@@ -5,11 +5,12 @@
 use bi_store::json_fields::VisualConfig;
 use bi_store::models::ChartType;
 use bi_store::repos::alerts::{self, AlertInput, Frequency, Op, Repeat};
+use bi_store::repos::reports as stored;
 use bi_store::repos::reports::{RunStatus, RunTrigger};
-use bi_store::repos::{permissions, reports as stored};
 
 use crate::reports::{begin, execute};
 use crate::schedule::tick;
+use crate::test_support::fixtures;
 use crate::test_support::reports::{Db, World, at, world};
 
 const DUE: &str = "2026-12-13 08:00:00";
@@ -216,12 +217,8 @@ async fn recipients_who_stopped_it_or_lost_the_right_get_nothing_and_no_card_is_
     stored::leave(&w.state.pool, report.id, stopped)
         .await
         .unwrap();
-    permissions::revoke_folder(&w.state.pool, lost, w.folder)
-        .await
-        .unwrap();
-    permissions::revoke_folder(&w.state.pool, w.viewers[2].id, w.folder)
-        .await
-        .unwrap();
+    fixtures::revoke_folder(&w.state.pool, lost, w.folder).await;
+    fixtures::revoke_folder(&w.state.pool, w.viewers[2].id, w.folder).await;
     tick(&w.state, at("2026-12-13 08:00:30")).await;
 
     let run = &w.runs(report.id).await[0];

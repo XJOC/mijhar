@@ -7,7 +7,6 @@ use bi_store::json_fields::{
 };
 use bi_store::models::{ChartType, Role, User, Widget};
 use bi_store::repos::alerts::{self, Alert, AlertInput, EventKind, Frequency, Op, Repeat, State};
-use bi_store::repos::users;
 use serde_json::json;
 
 use super::tests::at;

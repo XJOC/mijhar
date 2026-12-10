@@ -104,7 +104,7 @@ pub async fn index(
     let mut cards = search::cards_in(pool, &seen, MAX_CARDS + 1).await?;
     let truncated = cards.len() > MAX_CARDS;
     cards.truncate(MAX_CARDS);
-    let mut databases = access::browsable_databases(pool, user.role, &perms).await?;
+    let mut databases = access::used_databases(pool, user.role, &perms).await?;
     // Browsing needs the database on, for an admin too.
     databases.retain(|database| database.is_active);
     Ok(Json(Index {

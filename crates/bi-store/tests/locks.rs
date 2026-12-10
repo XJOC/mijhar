@@ -82,10 +82,7 @@ async fn a_dashboard_with_nothing_set_on_it_holds_nothing() {
 #[tokio::test]
 async fn links_schedules_and_alerted_cards_are_found_on_their_own_dashboard() {
     let (_dir, pool) = common::fresh_db().await.unwrap();
-    let admin = users::create(&pool, "a@x.com", "A", Role::Admin)
-        .await
-        .unwrap()
-        .id;
+    let admin = users::create_admin(&pool, "a@x.com", "A").await.unwrap().id;
     common::project(&pool, "alpha").await.unwrap();
     let folder = common::folder(&pool, "Sales").await.unwrap();
     let mine = common::dashboard(&pool, folder.id).await.unwrap();
@@ -185,49 +182,35 @@ async fn a_tab_names_its_dashboard() {
     assert!(matches!(missing, Err(StoreError::NotFound)));
 }
 
-#[tokio::test]
-async fn a_role_gives_its_name_alone() {
-    let (_dir, pool) = common::fresh_db().await.unwrap();
-    let made = roles::create(&pool, &role("المبيعات", Vec::new(), &[]))
-        .await
-        .unwrap();
-    let name = roles::name_of(&pool, made.id).await.unwrap();
-    assert_eq!(name.as_deref(), Some("المبيعات"));
-    assert_eq!(roles::name_of(&pool, 999).await.unwrap(), None);
-}
-
-/// Who holds one of some folders, of their own or through their role, among
-/// the active users.
+/// Who holds one of some folders through their role, among the active users.
 #[tokio::test]
 async fn active_users_are_listed_with_whether_they_hold_one_of_the_folders() {
     let (_dir, pool) = common::fresh_db().await.unwrap();
     let granted = common::folder(&pool, "granted").await.unwrap().id;
     let other = common::folder(&pool, "other").await.unwrap().id;
-    let by_role = roles::create(&pool, &role("r", vec![see(other), build(granted)], &[]))
+    let holds = roles::create(&pool, &role("r", vec![see(other), build(granted)], &[]))
         .await
         .unwrap();
     let elsewhere = roles::create(&pool, &role("s", vec![see(other)], &[]))
         .await
         .unwrap();
+    let admin = common::role_id(&pool, "مدير").await.unwrap();
+    let nothing = common::role_id(&pool, "مشاهد").await.unwrap();
     let mut ids = Vec::new();
-    for (email, kind, role_id, active) in [
-        ("admin", Role::Admin, None, true),
-        ("own", Role::Viewer, None, true),
-        ("role", Role::Viewer, Some(by_role.id), true),
-        ("other-role", Role::Viewer, Some(elsewhere.id), true),
-        ("nothing", Role::Viewer, None, true),
-        ("gone", Role::Viewer, Some(by_role.id), false),
+    for (email, role_id, active) in [
+        ("admin", admin, true),
+        ("role", holds.id, true),
+        ("other-role", elsewhere.id, true),
+        ("nothing", nothing, true),
+        ("gone", holds.id, false),
     ] {
         let email = format!("{email}@x.com");
-        let user = users::create(&pool, &email, "", kind).await.unwrap();
-        users::update(&pool, user.id, kind, active, role_id)
+        let user = users::create(&pool, &email, "", role_id).await.unwrap();
+        users::update(&pool, user.id, role_id, active)
             .await
             .unwrap();
         ids.push(user.id);
     }
-    permissions::grant_folder(&pool, ids[1], granted)
-        .await
-        .unwrap();
 
     let found = permissions::active_users_holding(&pool, &[granted])
         .await
@@ -237,9 +220,8 @@ async fn active_users_are_listed_with_whether_they_hold_one_of_the_folders() {
         [
             (ids[0], Role::Admin, false),
             (ids[1], Role::Viewer, true),
-            (ids[2], Role::Viewer, true),
+            (ids[2], Role::Viewer, false),
             (ids[3], Role::Viewer, false),
-            (ids[4], Role::Viewer, false),
         ]
     );
 }

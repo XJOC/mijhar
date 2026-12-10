@@ -1,18 +1,18 @@
-//! What `permissions::for_user` finds for a person with their own grants, a
-//! written role, both, or neither. What a folder grant reaches under it is
-//! `rbac.rs`'s to say, and is tested there.
+//! What `permissions::for_user` finds for a person through the one role they
+//! hold. What a folder grant reaches under it is `rbac.rs`'s to say, and is
+//! tested there.
 
 mod common;
 mod role_common;
 
-use bi_store::models::{DatabasePermission, FolderPermission, Role, UserPermissions};
-use bi_store::repos::{permissions, roles, users};
+use bi_store::models::{DatabaseGrant, UserPermissions};
+use bi_store::repos::{folders, permissions, projects, roles, users};
 use role_common::{build, role, see};
 use sqlx::SqlitePool;
 use tempfile::TempDir;
 
 /// A project `sales` with folder `a` in it and `deep` under that, a project
-/// `hr`, two databases, and a viewer with nothing.
+/// `hr`, two databases, and a viewer on the empty role.
 struct World {
     _dir: TempDir,
     pool: SqlitePool,
@@ -48,35 +48,21 @@ async fn world() -> common::TestResult<World> {
 }
 
 impl World {
-    async fn own_folder(&self, folder_id: i64) -> common::TestResult<()> {
-        permissions::grant_folder(&self.pool, self.user, folder_id).await?;
+    async fn assign(&self, role_id: i64) -> common::TestResult<()> {
+        users::update(&self.pool, self.user, role_id, true).await?;
         Ok(())
     }
 
-    async fn own_database(&self, project_id: i64) -> common::TestResult<()> {
-        permissions::grant_database(&self.pool, self.user, project_id).await?;
-        Ok(())
-    }
-
-    async fn assign(&self, role_id: Option<i64>) -> common::TestResult<()> {
-        users::update(&self.pool, self.user, Role::Viewer, true, role_id).await?;
-        Ok(())
-    }
-
-    /// What `for_user` should find: these folders and databases, building in
-    /// the folders of `build_folders`.
+    /// What `for_user` should find: these folders, these databases, each on,
+    /// and building in the folders of `build`.
     fn granted(&self, folders: &[i64], databases: &[i64], build: &[i64]) -> UserPermissions {
-        let user_id = self.user;
         UserPermissions {
-            folders: folders
-                .iter()
-                .map(|&folder_id| FolderPermission { user_id, folder_id })
-                .collect(),
+            folders: folders.to_vec(),
             databases: databases
                 .iter()
-                .map(|&project_id| DatabasePermission {
-                    user_id,
+                .map(|&project_id| DatabaseGrant {
                     project_id,
+                    is_active: true,
                 })
                 .collect(),
             build_folders: build.to_vec(),
@@ -85,10 +71,6 @@ impl World {
 
     async fn effective(&self) -> common::TestResult<UserPermissions> {
         Ok(permissions::for_user(&self.pool, self.user).await?)
-    }
-
-    async fn own(&self) -> common::TestResult<UserPermissions> {
-        Ok(permissions::own(&self.pool, self.user).await?)
     }
 }
 
@@ -99,49 +81,15 @@ async fn nobody_granted_anything_has_nothing() {
 }
 
 #[tokio::test]
-async fn own_grants_alone_are_what_they_were_and_build_nowhere() {
-    let w = world().await.unwrap();
-    w.own_folder(w.a).await.unwrap();
-    w.own_database(w.store_db).await.unwrap();
-    let expected = w.granted(&[w.a], &[w.store_db], &[]);
-    assert_eq!(w.effective().await.unwrap(), expected);
-    assert_eq!(w.own().await.unwrap(), expected);
-}
-
-#[tokio::test]
-async fn a_role_alone_grants_its_rows_and_never_shows_as_the_persons_own() {
+async fn a_role_grants_its_rows_each_once() {
     let w = world().await.unwrap();
     let input = role("Sales", vec![see(w.sales), build(w.hr)], &[w.people_db]);
     let id = roles::create(&w.pool, &input).await.unwrap().id;
-    w.assign(Some(id)).await.unwrap();
+    w.assign(id).await.unwrap();
 
     assert_eq!(
         w.effective().await.unwrap(),
         w.granted(&[w.sales, w.hr], &[w.people_db], &[w.hr])
-    );
-    assert_eq!(w.own().await.unwrap(), w.granted(&[], &[], &[]));
-}
-
-#[tokio::test]
-async fn both_sides_join_with_each_folder_and_database_once() {
-    let w = world().await.unwrap();
-    w.own_folder(w.sales).await.unwrap();
-    w.own_folder(w.a).await.unwrap();
-    w.own_database(w.store_db).await.unwrap();
-    // The role builds in a folder the person only views, and views one of
-    // their own folders again.
-    let folders = vec![see(w.sales), build(w.a), see(w.hr)];
-    let input = role("Sales", folders, &[w.store_db, w.people_db]);
-    let id = roles::create(&w.pool, &input).await.unwrap().id;
-    w.assign(Some(id)).await.unwrap();
-
-    assert_eq!(
-        w.effective().await.unwrap(),
-        w.granted(&[w.sales, w.a, w.hr], &[w.store_db, w.people_db], &[w.a])
-    );
-    assert_eq!(
-        w.own().await.unwrap(),
-        w.granted(&[w.sales, w.a], &[w.store_db], &[])
     );
 }
 
@@ -150,22 +98,11 @@ async fn viewing_a_folder_and_building_under_it_stay_two_grants() {
     let w = world().await.unwrap();
     let input = role("Sales", vec![see(w.sales), build(w.deep)], &[]);
     let id = roles::create(&w.pool, &input).await.unwrap().id;
-    w.assign(Some(id)).await.unwrap();
+    w.assign(id).await.unwrap();
     // Building in `deep` does not climb to the folder above it.
     assert_eq!(
         w.effective().await.unwrap(),
         w.granted(&[w.sales, w.deep], &[], &[w.deep])
-    );
-
-    // The same when the person's own grant is the one above.
-    let w = world().await.unwrap();
-    w.own_folder(w.sales).await.unwrap();
-    let input = role("Sales", vec![build(w.a)], &[]);
-    let id = roles::create(&w.pool, &input).await.unwrap().id;
-    w.assign(Some(id)).await.unwrap();
-    assert_eq!(
-        w.effective().await.unwrap(),
-        w.granted(&[w.sales, w.a], &[], &[w.a])
     );
 }
 
@@ -174,7 +111,7 @@ async fn a_change_of_role_shows_in_the_next_read() {
     let w = world().await.unwrap();
     let viewing = role("Sales", vec![see(w.a)], &[w.store_db]);
     let sales = roles::create(&w.pool, &viewing).await.unwrap().id;
-    w.assign(Some(sales)).await.unwrap();
+    w.assign(sales).await.unwrap();
     assert!(w.effective().await.unwrap().build_folders.is_empty());
 
     let building = role("Sales", vec![build(w.deep)], &[]);
@@ -186,13 +123,14 @@ async fn a_change_of_role_shows_in_the_next_read() {
 
     let other = role("HR", vec![see(w.hr)], &[w.people_db]);
     let hr = roles::create(&w.pool, &other).await.unwrap().id;
-    w.assign(Some(hr)).await.unwrap();
+    w.assign(hr).await.unwrap();
     assert_eq!(
         w.effective().await.unwrap(),
         w.granted(&[w.hr], &[w.people_db], &[])
     );
 
-    w.assign(None).await.unwrap();
+    let empty = common::role_id(&w.pool, "مشاهد").await.unwrap();
+    w.assign(empty).await.unwrap();
     assert_eq!(w.effective().await.unwrap(), w.granted(&[], &[], &[]));
 }
 
@@ -201,9 +139,36 @@ async fn a_role_reaches_its_holders_only() {
     let w = world().await.unwrap();
     let input = role("Sales", vec![build(w.a)], &[w.store_db]);
     let id = roles::create(&w.pool, &input).await.unwrap().id;
-    let other = common::viewer(&w.pool, "other@x.com").await.unwrap().id;
-    users::update(&w.pool, other, Role::Viewer, true, Some(id))
-        .await
-        .unwrap();
+    users::create(&w.pool, "other@x.com", "", id).await.unwrap();
+    assert_eq!(w.effective().await.unwrap(), w.granted(&[], &[], &[]));
+}
+
+/// A database that is off is still granted: who may use it is `rbac`'s to say.
+#[tokio::test]
+async fn a_grant_says_whether_its_database_is_on() {
+    let w = world().await.unwrap();
+    let input = role("Sales", vec![], &[w.store_db]);
+    let id = roles::create(&w.pool, &input).await.unwrap().id;
+    w.assign(id).await.unwrap();
+    let mut off = common::project_input("store");
+    off.is_active = false;
+    projects::update(&w.pool, w.store_db, &off).await.unwrap();
+    assert_eq!(
+        w.effective().await.unwrap().databases,
+        [DatabaseGrant {
+            project_id: w.store_db,
+            is_active: false,
+        }]
+    );
+}
+
+#[tokio::test]
+async fn deleting_a_folder_or_a_database_takes_it_from_its_holders() {
+    let w = world().await.unwrap();
+    let input = role("Sales", vec![see(w.hr)], &[w.people_db]);
+    let id = roles::create(&w.pool, &input).await.unwrap().id;
+    w.assign(id).await.unwrap();
+    folders::delete(&w.pool, w.hr).await.unwrap();
+    projects::delete(&w.pool, w.people_db).await.unwrap();
     assert_eq!(w.effective().await.unwrap(), w.granted(&[], &[], &[]));
 }

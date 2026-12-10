@@ -8,7 +8,6 @@ pub(super) mod dashboards;
 mod folders;
 mod labels;
 mod mail;
-mod permissions;
 #[cfg(test)]
 mod project_address_tests;
 #[cfg(test)]
@@ -57,17 +56,6 @@ pub fn router() -> Router<AppState> {
         .route("/folders/{id}/viewers", get(folders::viewers))
         .route("/roles", get(roles::list).post(roles::create))
         .route("/roles/{id}", put(roles::update).delete(roles::delete))
-        .route("/permissions", get(permissions::for_user))
-        .route("/permissions/folders", post(permissions::grant_folder))
-        .route(
-            "/permissions/folders/{user_id}/{folder_id}",
-            delete(permissions::revoke_folder),
-        )
-        .route("/permissions/databases", post(permissions::grant_database))
-        .route(
-            "/permissions/databases/{user_id}/{project_id}",
-            delete(permissions::revoke_database),
-        )
         .route("/dashboards", post(dashboards::create))
         .route("/dashboards/{id}/arrangement", put(arrangement::save))
         .route("/dashboards/{id}/tabs", post(tabs::create))
@@ -156,11 +144,6 @@ mod tests {
         (Method::PUT, "/api/v1/admin/folders/1"),
         (Method::DELETE, "/api/v1/admin/folders/1"),
         (Method::GET, "/api/v1/admin/folders/1/viewers"),
-        (Method::GET, "/api/v1/admin/permissions?user_id=1"),
-        (Method::POST, "/api/v1/admin/permissions/databases"),
-        (Method::DELETE, "/api/v1/admin/permissions/databases/1/1"),
-        (Method::POST, "/api/v1/admin/permissions/folders"),
-        (Method::DELETE, "/api/v1/admin/permissions/folders/1/1"),
         (Method::GET, "/api/v1/admin/mail"),
         (Method::GET, "/api/v1/admin/alerts"),
         (Method::POST, "/api/v1/admin/alerts"),

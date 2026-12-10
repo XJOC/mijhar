@@ -1,23 +1,24 @@
-//! Written roles: a name, the folders and databases it grants, and the users
-//! who hold it (`users::update` assigns it). `permissions::for_user` adds what
-//! a role grants to what its holder was granted alone.
+//! Roles: a name, the folders and databases it grants, and the users who hold
+//! it. Every user holds one (`users::update` assigns it), and what they may do
+//! is what it grants. The admin role is the one marked `is_admin`: it may do
+//! everything, and is neither changed nor deleted.
 
 use std::collections::{HashMap, HashSet};
 use std::ops::RangeInclusive;
 
 use serde::{Deserialize, Serialize};
-use sqlx::{FromRow, Sqlite, SqlitePool, Transaction};
+use sqlx::{FromRow, Sqlite, SqliteExecutor, SqlitePool, Transaction};
 
 use crate::error::{StoreError, invalid_reference, restricted};
 use crate::json_fields;
 
-const MAX_ROLES: i64 = 100;
+const MAX_ROLES: i64 = 500;
 const MAX_FOLDERS: usize = 2000;
 const MAX_DATABASES: usize = 200;
 const NAME_CHARS: RangeInclusive<usize> = 1..=60;
-/// What the built-in roles are called on screen, in both languages: a written
-/// role with one of these names could not be told apart from them.
-const BUILT_IN_NAMES: [&str; 4] = ["مدير", "مشاهد", "admin", "viewer"];
+/// What the admin role is called in English. Its stored name, "مدير", is
+/// already taken by the unique index; the screen translates it.
+const ADMIN_NAME: &str = "admin";
 
 /// One folder a role grants, with everything under it.
 #[derive(Debug, Clone, PartialEq, Eq, FromRow, Serialize, Deserialize)]
@@ -27,7 +28,7 @@ pub struct RoleFolder {
     pub can_build: bool,
 }
 
-/// One database whose tables a role may browse.
+/// One database a role may use.
 #[derive(Debug, Clone, PartialEq, Eq, FromRow, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RoleDatabase {
@@ -49,12 +50,13 @@ pub struct RoleInput {
     pub grants: RoleGrants,
 }
 
-/// A written role as stored, with how many users hold it. `models::Role` is
-/// the built-in one, admin or viewer.
+/// A role as stored, with how many users hold it. `models::Role` is what a
+/// user is: admin or viewer.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WrittenRole {
     pub id: i64,
     pub name: String,
+    pub is_admin: bool,
     pub users: i64,
     pub grants: RoleGrants,
 }
@@ -73,7 +75,7 @@ struct DatabaseRow {
     grant: RoleDatabase,
 }
 
-/// Every role by name.
+/// The admin role, then every other by name.
 pub async fn list(pool: &SqlitePool) -> Result<Vec<WrittenRole>, StoreError> {
     load(pool, i64::MIN..=i64::MAX).await
 }
@@ -83,31 +85,14 @@ pub async fn get(pool: &SqlitePool, id: i64) -> Result<WrittenRole, StoreError> 
     found.pop().ok_or(StoreError::NotFound)
 }
 
-/// The name of a role, without its grants, for the signed-in user's own
-/// answer.
-pub async fn name_of(pool: &SqlitePool, id: i64) -> Result<Option<String>, StoreError> {
-    let name = sqlx::query_scalar("SELECT name FROM roles WHERE id = ?")
-        .bind(id)
-        .fetch_optional(pool)
-        .await?;
-    Ok(name)
-}
-
-/// What one role grants, to show a holder apart from their own grants. A role
-/// that does not exist grants nothing.
-pub async fn grants(pool: &SqlitePool, role_id: i64) -> Result<RoleGrants, StoreError> {
-    let mut tx = pool.begin().await?;
-    let mut found = grants_of(&mut tx, role_id..=role_id).await?;
-    Ok(found.remove(&role_id).unwrap_or_default())
-}
-
 /// The roles whose id is in `ids`. Three queries however many there are.
 async fn load(pool: &SqlitePool, ids: RangeInclusive<i64>) -> Result<Vec<WrittenRole>, StoreError> {
     // One read transaction, so the three queries see the same roles.
     let mut tx = pool.begin().await?;
-    let roles: Vec<(i64, String, i64)> = sqlx::query_as(
-        "SELECT r.id, r.name, COUNT(u.id) FROM roles r LEFT JOIN users u ON u.role_id = r.id \
-         WHERE r.id BETWEEN ? AND ? GROUP BY r.id ORDER BY r.name, r.id",
+    let roles: Vec<(i64, String, bool, i64)> = sqlx::query_as(
+        "SELECT r.id, r.name, r.is_admin, COUNT(ur.user_id) FROM roles r \
+         LEFT JOIN user_roles ur ON ur.role_id = r.id \
+         WHERE r.id BETWEEN ? AND ? GROUP BY r.id ORDER BY r.is_admin DESC, r.name, r.id",
     )
     .bind(ids.start())
     .bind(ids.end())
@@ -116,9 +101,10 @@ async fn load(pool: &SqlitePool, ids: RangeInclusive<i64>) -> Result<Vec<Written
     let mut grants = grants_of(&mut tx, ids).await?;
     Ok(roles
         .into_iter()
-        .map(|(id, name, users)| WrittenRole {
+        .map(|(id, name, is_admin, users)| WrittenRole {
             id,
             name,
+            is_admin,
             users,
             grants: grants.remove(&id).unwrap_or_default(),
         })
@@ -158,9 +144,9 @@ async fn grants_of(
     Ok(grants)
 }
 
-/// A repeated name, in any case, and the name of a built-in role are
-/// `Conflict`. The 101st role, and values that break a rule of `RoleInput`,
-/// are `InvalidInput`.
+/// A repeated name, in any case, and the admin's English name are `Conflict`.
+/// The 501st role, and values that break a rule of `RoleInput`, are
+/// `InvalidInput`.
 pub async fn create(pool: &SqlitePool, input: &RoleInput) -> Result<WrittenRole, StoreError> {
     let name = check(input)?;
     let mut tx = pool.begin().await?;
@@ -180,7 +166,7 @@ pub async fn create(pool: &SqlitePool, input: &RoleInput) -> Result<WrittenRole,
 }
 
 /// Renames the role and replaces all of its grants, in one transaction.
-/// Refuses what `create` refuses.
+/// Refuses what `create` refuses; the admin role is a `Conflict`.
 pub async fn update(
     pool: &SqlitePool,
     id: i64,
@@ -188,13 +174,13 @@ pub async fn update(
 ) -> Result<WrittenRole, StoreError> {
     let name = check(input)?;
     let mut tx = pool.begin().await?;
-    let done = sqlx::query("UPDATE roles SET name = ? WHERE id = ?")
+    let done = sqlx::query("UPDATE roles SET name = ? WHERE id = ? AND is_admin = 0")
         .bind(name)
         .bind(id)
         .execute(&mut *tx)
         .await?;
     if done.rows_affected() == 0 {
-        return Err(StoreError::NotFound);
+        return Err(unchanged(&mut *tx, id).await?);
     }
     sqlx::query("DELETE FROM role_folders WHERE role_id = ?")
         .bind(id)
@@ -209,10 +195,10 @@ pub async fn update(
     get(pool, id).await
 }
 
-/// Its grants go with it. A role that any user holds, active or not, is
-/// `RoleInUse`.
+/// Its grants go with it. The admin role is a `Conflict`, and a role that any
+/// user holds, active or not, is `RoleInUse`.
 pub async fn delete(pool: &SqlitePool, id: i64) -> Result<(), StoreError> {
-    let done = sqlx::query("DELETE FROM roles WHERE id = ?")
+    let done = sqlx::query("DELETE FROM roles WHERE id = ? AND is_admin = 0")
         .bind(id)
         .execute(pool)
         .await
@@ -221,15 +207,32 @@ pub async fn delete(pool: &SqlitePool, id: i64) -> Result<(), StoreError> {
             other => other,
         })?;
     if done.rows_affected() == 0 {
-        return Err(StoreError::NotFound);
+        return Err(unchanged(pool, id).await?);
     }
     Ok(())
+}
+
+/// Why a write to the role `id` touched nothing: it is the admin's, or there
+/// is no such role.
+async fn unchanged<'e>(
+    executor: impl SqliteExecutor<'e>,
+    id: i64,
+) -> Result<StoreError, StoreError> {
+    let exists: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM roles WHERE id = ?)")
+        .bind(id)
+        .fetch_one(executor)
+        .await?;
+    Ok(if exists {
+        StoreError::Conflict
+    } else {
+        StoreError::NotFound
+    })
 }
 
 /// The rules that need no database. Returns the name as it is stored.
 fn check(input: &RoleInput) -> Result<&str, StoreError> {
     let name = input.name.trim();
-    if BUILT_IN_NAMES.contains(&name.to_lowercase().as_str()) {
+    if name.eq_ignore_ascii_case(ADMIN_NAME) {
         return Err(StoreError::Conflict);
     }
     let RoleGrants { folders, databases } = &input.grants;

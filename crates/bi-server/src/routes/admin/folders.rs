@@ -246,7 +246,7 @@ mod tests {
         let elsewhere = roles::role(&state.pool, "HR", &[(other, true)], &[]).await;
         let (by_role, _) = roles::holder(&state.pool, "r@x.com", role).await;
         let (gone, _) = roles::holder(&state.pool, "g@x.com", role).await;
-        users::update(&state.pool, gone.id, Role::Viewer, false, Some(role))
+        users::update(&state.pool, gone.id, role, false)
             .await
             .unwrap();
         roles::holder(&state.pool, "e@x.com", elsewhere).await;

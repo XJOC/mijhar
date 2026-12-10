@@ -38,15 +38,15 @@ pub fn listed_folders<'a>(tree: &'a FolderTree, access: &FolderAccess) -> Vec<&'
     listed
 }
 
-/// The databases the user may browse, by name. An admin's include those that
-/// are off.
-pub async fn browsable_databases(
+/// The databases the user uses, by name. An admin's include those that are
+/// off.
+pub async fn used_databases(
     pool: &SqlitePool,
     role: Role,
     perms: &UserPermissions,
 ) -> Result<Vec<Project>, AppError> {
     let mut databases = projects::list(pool).await?;
-    databases.retain(|database| rbac::can_browse(role, perms, database));
+    databases.retain(|database| rbac::uses_database(role, perms, database.id));
     Ok(databases)
 }
 
@@ -64,10 +64,10 @@ pub async fn open_dashboard(
     Ok(dashboard)
 }
 
-/// The database the user may browse. One they may not browse is `403` whether
-/// or not it exists, so a viewer cannot tell which ids are taken; only an
-/// admin sees `404`.
-pub async fn browsable_project(
+/// A database the user uses. One they do not is `403` whether or not it
+/// exists, so a viewer cannot tell which ids are taken; only an admin sees
+/// `404`.
+pub async fn used_project(
     pool: &SqlitePool,
     role: Role,
     perms: &UserPermissions,
@@ -77,7 +77,7 @@ pub async fn browsable_project(
         Err(StoreError::NotFound) if !rbac::is_admin(role) => return Err(AppError::Forbidden),
         found => found?,
     };
-    if !rbac::can_browse(role, perms, &project) {
+    if !rbac::uses_database(role, perms, project.id) {
         return Err(AppError::Forbidden);
     }
     Ok(project)

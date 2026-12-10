@@ -585,7 +585,7 @@ async fn a_card_gets_a_rows_source_that_is_null_or_not_blank() {
 #[tokio::test]
 async fn public_links_hold_a_hash_and_follow_their_dashboard() {
     let (_dir, pool) = upgraded_from(6).await.unwrap();
-    sqlx::raw_sql("INSERT INTO users (email, name, role) VALUES ('a@x.com', 'a', 'admin');")
+    sqlx::raw_sql("INSERT INTO users (email, name) VALUES ('a@x.com', 'a');")
         .execute(&pool)
         .await
         .unwrap();
@@ -624,7 +624,7 @@ async fn public_links_hold_a_hash_and_follow_their_dashboard() {
 async fn the_alerts_migration_leaves_every_earlier_row_and_key_intact() {
     let (_dir, pool) = upgraded_from(8).await.unwrap();
     sqlx::raw_sql(
-        "INSERT INTO users (email, name, role) VALUES ('a@x.com', 'a', 'admin');
+        "INSERT INTO users (email, name) VALUES ('a@x.com', 'a');
          INSERT INTO report_schedules (dashboard_id, name, cadence, hour, created_by)
              VALUES (1, 'weekly', 'daily', 8, 1);
          INSERT INTO report_recipients (schedule_id, user_id) VALUES (1, 1);
@@ -677,7 +677,7 @@ async fn the_alerts_migration_leaves_every_earlier_row_and_key_intact() {
 #[tokio::test]
 async fn the_alerts_checks_reject_what_the_contract_forbids() {
     let (_dir, pool) = upgraded_from(8).await.unwrap();
-    sqlx::raw_sql("INSERT INTO users (email, name, role) VALUES ('a@x.com', 'a', 'admin');")
+    sqlx::raw_sql("INSERT INTO users (email, name) VALUES ('a@x.com', 'a');")
         .execute(&pool)
         .await
         .unwrap();

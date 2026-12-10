@@ -3,7 +3,7 @@
 
 use std::error::Error;
 
-use bi_store::models::{Folder, Project, Role, User};
+use bi_store::models::{Folder, Project, User};
 use bi_store::repos::folders::FolderInput;
 use bi_store::repos::projects::{ConnectionInput, ProjectInput};
 use bi_store::repos::{folders, projects, users};
@@ -60,8 +60,19 @@ pub async fn folder(pool: &SqlitePool, name: &str) -> TestResult<Folder> {
     Ok(folders::create(pool, &input).await?)
 }
 
+/// The id of the role named `name`; a fresh database holds "مدير" and "مشاهد".
+pub async fn role_id(pool: &SqlitePool, name: &str) -> TestResult<i64> {
+    let id = sqlx::query_scalar("SELECT id FROM roles WHERE name = ?")
+        .bind(name)
+        .fetch_one(pool)
+        .await?;
+    Ok(id)
+}
+
+/// A user on the role that grants nothing.
 pub async fn viewer(pool: &SqlitePool, email: &str) -> TestResult<User> {
-    Ok(users::create(pool, email, "", Role::Viewer).await?)
+    let role = role_id(pool, "مشاهد").await?;
+    Ok(users::create(pool, email, "", role).await?)
 }
 
 /// Dashboards have no repository yet, so tests insert them directly.

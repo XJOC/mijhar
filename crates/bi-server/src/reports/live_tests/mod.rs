@@ -4,8 +4,8 @@
 
 use bi_store::json_fields::VisualConfig;
 use bi_store::models::ChartType;
+use bi_store::repos::reports as stored;
 use bi_store::repos::reports::{Report, Run, RunStatus, RunTrigger};
-use bi_store::repos::{permissions, reports as stored};
 
 use crate::reports::{begin, execute};
 use crate::test_support::fixtures;
@@ -101,9 +101,7 @@ async fn six_cards_one_failing_reach_two_recipients_and_not_the_third() {
     let (dashboard, broken) = six_cards(&w).await;
     let report = w.report(dashboard, DUE, |_| {}).await;
     // The third lost the right to see the folder after the report was made.
-    permissions::revoke_folder(&w.state.pool, w.viewers[2].id, w.folder)
-        .await
-        .unwrap();
+    fixtures::revoke_folder(&w.state.pool, w.viewers[2].id, w.folder).await;
 
     crate::schedule::tick(&w.state, at("2026-12-13 08:00:30")).await;
     let runs = w.runs(report.id).await;

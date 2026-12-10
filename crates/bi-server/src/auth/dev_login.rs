@@ -45,6 +45,7 @@ mod tests {
     use axum::http::{Request, StatusCode, header};
     use bi_store::models::Role;
 
+    use crate::test_support::fixtures;
     use crate::test_support::{self, send};
 
     fn request(query: &str) -> Request<Body> {
@@ -57,7 +58,7 @@ mod tests {
     #[tokio::test]
     async fn signs_in_an_existing_user() {
         let (_dir, state) = test_support::state().await.unwrap();
-        bi_store::repos::users::create(&state.pool, "a@x.com", "", Role::Viewer)
+        fixtures::user(&state.pool, "a@x.com", "", Role::Viewer)
             .await
             .unwrap();
         let sent = send(&state, request("email=A%40x.com")).await.unwrap();
@@ -79,7 +80,7 @@ mod tests {
     #[tokio::test]
     async fn lands_on_a_local_return_to() {
         let (_dir, state) = test_support::state().await.unwrap();
-        bi_store::repos::users::create(&state.pool, "a@x.com", "", Role::Viewer)
+        fixtures::user(&state.pool, "a@x.com", "", Role::Viewer)
             .await
             .unwrap();
         let query = "email=a%40x.com&return_to=%2Fdashboards%2F3%3Ffrom%3D2026-01-01%26ids%3D1";
@@ -94,7 +95,7 @@ mod tests {
     #[tokio::test]
     async fn a_foreign_or_missing_return_to_lands_home() {
         let (_dir, state) = test_support::state().await.unwrap();
-        bi_store::repos::users::create(&state.pool, "a@x.com", "", Role::Viewer)
+        fixtures::user(&state.pool, "a@x.com", "", Role::Viewer)
             .await
             .unwrap();
         for query in [

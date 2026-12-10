@@ -55,7 +55,7 @@ pub(super) async fn setup(
         .ok_or(StoreError::NotFound)?;
     tracing::info!(user_id = user.id, "first admin created");
     let cookie = session::start(&state.pool, user.id).await?;
-    let me = MeResponse::of(&state.pool, user).await?;
+    let me = MeResponse::from(user);
     Ok((StatusCode::CREATED, jar.add(cookie), Json(me)))
 }
 
@@ -79,7 +79,7 @@ pub(super) async fn sign_in(
     state.attempts.succeeded(&input.email);
     tracing::info!(user_id = user.id, "signed in with a password");
     let cookie = session::start(&state.pool, user.id).await?;
-    let me = MeResponse::of(&state.pool, user).await?;
+    let me = MeResponse::from(user);
     Ok((jar.add(cookie), Json(me)))
 }
 
@@ -113,6 +113,7 @@ mod tests {
     use serde_json::json;
 
     use crate::state::AppState;
+    use crate::test_support::fixtures;
     use crate::test_support::{self, Sent, api_request, call, send, signed_in};
 
     const PASSWORD: &str = "correct horse battery";
@@ -125,7 +126,7 @@ mod tests {
     }
 
     async fn user_with_password(state: &AppState, email: &str, role: Role) -> i64 {
-        let user = users::create(&state.pool, email, "U", role).await.unwrap();
+        let user = fixtures::user(&state.pool, email, "U", role).await.unwrap();
         let hash = state.hasher.hash(PASSWORD.to_owned()).await.unwrap();
         users::set_password_hash(&state.pool, user.id, &hash, None)
             .await
@@ -149,7 +150,7 @@ mod tests {
         let sent = send(&state, request()).await.unwrap();
         assert_eq!(sent.status, StatusCode::OK);
         assert_eq!(sent.body, json!({ "setup": true, "oidc": false }));
-        users::create(&state.pool, "a@x.com", "", Role::Admin)
+        fixtures::user(&state.pool, "a@x.com", "", Role::Admin)
             .await
             .unwrap();
         let sent = send(&state, request()).await.unwrap();
@@ -239,10 +240,8 @@ mod tests {
         let (_dir, state) = test_support::state().await.unwrap();
         user_with_password(&state, "a@x.com", Role::Viewer).await;
         let off = user_with_password(&state, "off@x.com", Role::Viewer).await;
-        users::update(&state.pool, off, Role::Viewer, false, None)
-            .await
-            .unwrap();
-        users::create(&state.pool, "none@x.com", "", Role::Viewer)
+        fixtures::deactivate(&state.pool, off).await.unwrap();
+        fixtures::user(&state.pool, "none@x.com", "", Role::Viewer)
             .await
             .unwrap();
         let cases = [

@@ -45,6 +45,32 @@ fn body(name: &str, folder: i64, database: i64) -> Value {
     })
 }
 
+/// A role every database holds, as the list shows it.
+async fn built_in(seed: &Seed, name: &str, is_admin: bool, users: i64) -> Value {
+    let id = fixtures::role_id(&seed.state.pool, name).await;
+    json!({ "id": id, "name": name, "is_admin": is_admin, "users": users, "folders": [], "databases": [] })
+}
+
+#[tokio::test]
+async fn the_admin_role_is_neither_changed_nor_deleted() {
+    let seed = seed().await;
+    let uri = format!(
+        "{URI}/{}",
+        fixtures::role_id(&seed.state.pool, "مدير").await
+    );
+    let before = send(&seed, Method::GET, URI, None).await.body;
+    for (method, body) in [
+        (Method::PUT, Some(body("Boss", seed.folder, seed.database))),
+        (Method::PUT, Some(body("مدير", seed.folder, seed.database))),
+        (Method::DELETE, None),
+    ] {
+        let sent = send(&seed, method.clone(), &uri, body).await;
+        assert_eq!(sent.status, StatusCode::CONFLICT, "{method}");
+        assert_eq!(sent.body, json!({ "code": "conflict" }), "{method}");
+    }
+    assert_eq!(send(&seed, Method::GET, URI, None).await.body, before);
+}
+
 #[tokio::test]
 async fn a_role_is_written_listed_changed_and_deleted() {
     let seed = seed().await;
@@ -60,15 +86,19 @@ async fn a_role_is_written_listed_changed_and_deleted() {
     let id = sent.body["id"].as_i64().unwrap();
     let mut expected = body("المبيعات", folder, database);
     expected["id"] = json!(id);
+    expected["is_admin"] = json!(false);
     expected["users"] = json!(0);
     assert_eq!(sent.body, expected);
 
     roles::holder(&seed.state.pool, "v@x.com", id).await;
     expected["users"] = json!(1);
     let list = send(&seed, Method::GET, URI, None).await;
+    // The admin role first, then the rest by name.
+    let admin = built_in(&seed, "مدير", true, 1).await;
+    let viewer = built_in(&seed, "مشاهد", false, 0).await;
     assert_eq!(
         (list.status, list.body),
-        (StatusCode::OK, json!([expected]))
+        (StatusCode::OK, json!([admin, expected, viewer]))
     );
 
     // A save replaces every grant.
@@ -78,7 +108,7 @@ async fn a_role_is_written_listed_changed_and_deleted() {
     assert_eq!(sent.status, StatusCode::OK);
     assert_eq!(
         sent.body,
-        json!({ "id": id, "name": "Shops", "users": 1, "folders": [], "databases": [] })
+        json!({ "id": id, "name": "Shops", "is_admin": false, "users": 1, "folders": [], "databases": [] })
     );
 
     let sent = send(&seed, Method::DELETE, &uri, None).await;
@@ -100,7 +130,7 @@ async fn a_role_that_breaks_a_rule_is_refused() {
     let seed = seed().await;
     let (folder, database) = (seed.folder, seed.database);
     roles::role(&seed.state.pool, "Sales", &[], &[]).await;
-    let conflicts = ["sales", "مدير", "مشاهد", "Admin", "viewer"];
+    let conflicts = ["sales", "مدير", "مشاهد", "Admin"];
     for name in conflicts {
         let sent = send(&seed, Method::POST, URI, Some(body(name, folder, database))).await;
         assert_eq!(sent.status, StatusCode::CONFLICT, "{name}");

@@ -15,6 +15,8 @@ mod query;
 
 pub use query::{QuerySource, QueryStatus};
 
+/// Whether the role a user holds is the admin's. Derived from that role by the
+/// `user_accounts` view, and stored nowhere.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type)]
 #[sqlx(rename_all = "lowercase")]
 pub enum Role {
@@ -22,6 +24,7 @@ pub enum Role {
     Viewer,
 }
 
+/// A `user_accounts` row: the user and the one role they hold.
 #[derive(Clone, PartialEq, Eq, FromRow)]
 pub struct User {
     pub id: i64,
@@ -32,9 +35,8 @@ pub struct User {
     /// PHC string of an argon2id hash; `None` means no password sign-in.
     pub password_hash: Option<String>,
     pub role: Role,
-    /// The written role of a viewer. `None` for an admin and for a viewer
-    /// with only the built-in role.
-    pub role_id: Option<i64>,
+    pub role_id: i64,
+    pub role_name: String,
     pub is_active: bool,
     pub created_at: NaiveDateTime,
     pub updated_at: NaiveDateTime,
@@ -55,6 +57,7 @@ impl std::fmt::Debug for User {
             )
             .field("role", &self.role)
             .field("role_id", &self.role_id)
+            .field("role_name", &self.role_name)
             .field("is_active", &self.is_active)
             .field("created_at", &self.created_at)
             .field("updated_at", &self.updated_at)
@@ -130,27 +133,21 @@ pub struct Folder {
     pub created_at: NaiveDateTime,
 }
 
-/// A `project_permissions` row: browsing the tables of one database.
+/// A database the user's role grants, and whether it is on.
 #[derive(Debug, Clone, PartialEq, Eq, FromRow)]
-pub struct DatabasePermission {
-    pub user_id: i64,
+pub struct DatabaseGrant {
     pub project_id: i64,
+    pub is_active: bool,
 }
 
-/// A `folder_permissions` row: the folder and everything under it.
-#[derive(Debug, Clone, PartialEq, Eq, FromRow)]
-pub struct FolderPermission {
-    pub user_id: i64,
-    pub folder_id: i64,
-}
-
-/// What one user is granted, as `repos::permissions` reads it.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// What a user's role grants, as `repos::permissions` reads it. What a grant
+/// reaches is the caller's to say.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct UserPermissions {
-    pub folders: Vec<FolderPermission>,
-    pub databases: Vec<DatabasePermission>,
-    /// The folders of `folders` where the user builds, with everything under
-    /// them. Only a written role gives this.
+    /// The folders granted, each with everything under it.
+    pub folders: Vec<i64>,
+    pub databases: Vec<DatabaseGrant>,
+    /// The folders of `folders` where the user also builds.
     pub build_folders: Vec<i64>,
 }
 
@@ -419,7 +416,8 @@ mod tests {
             oidc_sub: None,
             password_hash: Some("$argon2id$secret-hash".into()),
             role: Role::Admin,
-            role_id: None,
+            role_id: 1,
+            role_name: "مدير".into(),
             is_active: true,
             created_at: at,
             updated_at: at,

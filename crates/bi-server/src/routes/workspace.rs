@@ -1,5 +1,5 @@
 //! `GET /workspace/tree`: the projects and what is in them, folder by folder,
-//! and the databases the user may browse. A project is a folder without a
+//! and the databases the user uses. A project is a folder without a
 //! parent. What is visible is decided in `rbac.rs`. Everything is read in a
 //! fixed number of queries, however many folders and dashboards there are.
 
@@ -110,7 +110,7 @@ pub async fn tree(
 ) -> Result<Json<Tree>, AppError> {
     let pool = &state.pool;
     let perms = permissions::for_user(pool, user.id).await?;
-    let databases = access::browsable_databases(pool, user.role, &perms)
+    let databases = access::used_databases(pool, user.role, &perms)
         .await?
         .into_iter()
         .map(|database| TreeDatabase {

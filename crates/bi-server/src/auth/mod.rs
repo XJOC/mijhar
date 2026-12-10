@@ -19,9 +19,7 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use axum_extra::extract::cookie::CookieJar;
 use bi_store::models::{Role, User};
-use bi_store::repos::roles;
-use serde::{Deserialize, Serialize};
-use sqlx::SqlitePool;
+use serde::Serialize;
 
 pub(crate) use attempts::Attempts;
 pub use origin::require_same_origin;
@@ -52,34 +50,26 @@ pub(super) struct MeResponse {
     email: String,
     name: String,
     role: RoleName,
-    /// The written role and its name; both `null` for an admin and for the
-    /// built-in viewer.
-    role_id: Option<i64>,
-    role_name: Option<String>,
+    /// The one role the user holds.
+    role_id: i64,
+    role_name: String,
 }
 
-impl MeResponse {
-    async fn of(pool: &SqlitePool, user: User) -> Result<Self, AppError> {
-        let role_name = match user.role_id {
-            Some(id) => roles::name_of(pool, id).await?,
-            None => None,
-        };
-        Ok(Self {
+impl From<User> for MeResponse {
+    fn from(user: User) -> Self {
+        Self {
             id: user.id,
             email: user.email,
             name: user.name,
             role: user.role.into(),
             role_id: user.role_id,
-            role_name,
-        })
+            role_name: user.role_name,
+        }
     }
 }
 
-async fn me(
-    CurrentUser(user): CurrentUser,
-    State(state): State<AppState>,
-) -> Result<Json<MeResponse>, AppError> {
-    Ok(Json(MeResponse::of(&state.pool, user).await?))
+async fn me(CurrentUser(user): CurrentUser) -> Json<MeResponse> {
+    Json(user.into())
 }
 
 async fn logout(
@@ -90,8 +80,8 @@ async fn logout(
     Ok((jar, StatusCode::NO_CONTENT))
 }
 
-/// `Role` as the API spells it, in responses and request bodies alike.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+/// `Role` as the API spells it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum RoleName {
     Admin,
@@ -107,15 +97,6 @@ impl From<Role> for RoleName {
     }
 }
 
-impl From<RoleName> for Role {
-    fn from(role: RoleName) -> Self {
-        match role {
-            RoleName::Admin => Self::Admin,
-            RoleName::Viewer => Self::Viewer,
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use axum::body::Body;
@@ -125,6 +106,7 @@ mod tests {
 
     use super::identity::{Identity, sign_in};
     use super::session;
+    use crate::test_support::fixtures;
     use crate::test_support::{self, PUBLIC_URL, api_request, call, roles, send, signed_in};
 
     fn me_request(cookie: Option<&str>) -> Request<Body> {
@@ -193,16 +175,16 @@ mod tests {
                 "email": "omar@x.com",
                 "name": "Test",
                 "role": "admin",
-                "role_id": null,
-                "role_name": null
+                "role_id": user.role_id,
+                "role_name": "مدير"
             })
         );
     }
 
-    /// A holder of a written role learns its id and name, signing in by
-    /// password too.
+    /// The holder of a role learns its id and name, signing in by password
+    /// too.
     #[tokio::test]
-    async fn me_and_a_password_sign_in_name_the_written_role() {
+    async fn me_and_a_password_sign_in_name_the_role() {
         let (_dir, state) = test_support::state().await.unwrap();
         let role = roles::role(&state.pool, "المبيعات", &[], &[]).await;
         let (viewer, cookie) = roles::holder(&state.pool, "v@x.com", role).await;
@@ -226,7 +208,7 @@ mod tests {
     #[tokio::test]
     async fn a_new_name_at_the_provider_shows_in_me() {
         let (_dir, state) = test_support::state().await.unwrap();
-        users::create(&state.pool, "a@x.com", "Old Name", Role::Viewer)
+        fixtures::user(&state.pool, "a@x.com", "Old Name", Role::Viewer)
             .await
             .unwrap();
         let claims = Identity {
@@ -250,7 +232,7 @@ mod tests {
         let (_admin, cookie) = signed_in(&state.pool, "admin@x.com", Role::Admin, 3600)
             .await
             .unwrap();
-        let user = users::create(&state.pool, "a@x.com", "", Role::Viewer)
+        let user = fixtures::user(&state.pool, "a@x.com", "", Role::Viewer)
             .await
             .unwrap();
         let claims = |sub: &str| Identity {

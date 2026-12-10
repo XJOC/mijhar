@@ -22,12 +22,13 @@ fn in_past(delta: Duration) -> NaiveDateTime {
 #[tokio::test]
 async fn email_case_is_one_user() {
     let (_dir, pool) = common::fresh_db().await.unwrap();
-    let user = users::create(&pool, "Omar@x.com", "Omar", Role::Admin)
+    let user = users::create_admin(&pool, "Omar@x.com", "Omar")
         .await
         .unwrap();
     assert_eq!(user.email, "omar@x.com");
 
-    let dup = users::create(&pool, "omar@x.com", "", Role::Viewer).await;
+    let role = common::role_id(&pool, "مشاهد").await.unwrap();
+    let dup = users::create(&pool, "omar@x.com", "", role).await;
     assert!(matches!(dup, Err(StoreError::Conflict)));
 
     let found = users::find_by_email(&pool, "OMAR@X.COM")
@@ -41,12 +42,8 @@ async fn email_case_is_one_user() {
 #[tokio::test]
 async fn link_oidc_only_once() {
     let (_dir, pool) = common::fresh_db().await.unwrap();
-    let omar = users::create(&pool, "omar@x.com", "", Role::Viewer)
-        .await
-        .unwrap();
-    let sara = users::create(&pool, "sara@x.com", "", Role::Viewer)
-        .await
-        .unwrap();
+    let omar = common::viewer(&pool, "omar@x.com").await.unwrap();
+    let sara = common::viewer(&pool, "sara@x.com").await.unwrap();
 
     let linked = users::link_oidc(&pool, omar.id, ISSUER, "sub-1")
         .await
@@ -71,24 +68,67 @@ async fn link_oidc_only_once() {
 #[tokio::test]
 async fn update_role_and_active() {
     let (_dir, pool) = common::fresh_db().await.unwrap();
-    let user = users::create(&pool, "a@x.com", "", Role::Viewer)
-        .await
-        .unwrap();
-    let updated = users::update(&pool, user.id, Role::Admin, false, None)
-        .await
-        .unwrap();
+    let user = common::viewer(&pool, "a@x.com").await.unwrap();
+    let admin = common::role_id(&pool, "مدير").await.unwrap();
+    let updated = users::update(&pool, user.id, admin, false).await.unwrap();
     assert_eq!(updated.role, Role::Admin);
     assert!(!updated.is_active);
-    let missing = users::update(&pool, 999, Role::Admin, true, None).await;
+    let missing = users::update(&pool, 999, admin, true).await;
     assert!(matches!(missing, Err(StoreError::NotFound)));
+}
+
+/// What a user is comes from the role they hold, and from nowhere else.
+#[tokio::test]
+async fn the_role_a_user_holds_says_what_they_are() {
+    let (_dir, pool) = common::fresh_db().await.unwrap();
+    let admin_role = common::role_id(&pool, "مدير").await.unwrap();
+    let viewer = common::viewer(&pool, "v@x.com").await.unwrap();
+    assert_eq!(
+        (viewer.role, viewer.role_name.as_str()),
+        (Role::Viewer, "مشاهد")
+    );
+    let admin = users::create_admin(&pool, "a@x.com", "").await.unwrap();
+    assert_eq!(
+        (admin.role, admin.role_id, admin.role_name.as_str()),
+        (Role::Admin, admin_role, "مدير")
+    );
+
+    sessions::create(&pool, "s", viewer.id, in_future(HOUR))
+        .await
+        .unwrap();
+    users::update(&pool, viewer.id, admin_role, true)
+        .await
+        .unwrap();
+    // The next read of the session sees the new role.
+    let session = sessions::find_active(&pool, "s").await.unwrap().unwrap();
+    assert_eq!(
+        (session.user.role, session.user.role_id),
+        (Role::Admin, admin_role)
+    );
+}
+
+/// A role that does not exist stores nothing, and a user is never left
+/// without one.
+#[tokio::test]
+async fn a_missing_role_is_refused_and_changes_nothing() {
+    let (_dir, pool) = common::fresh_db().await.unwrap();
+    let made = users::create(&pool, "n@x.com", "", 999).await;
+    assert!(matches!(made, Err(StoreError::InvalidInput)), "{made:?}");
+    assert!(users::is_empty(&pool).await.unwrap());
+
+    let user = common::viewer(&pool, "v@x.com").await.unwrap();
+    let changed = users::update(&pool, user.id, 999, false).await;
+    assert!(
+        matches!(changed, Err(StoreError::InvalidInput)),
+        "{changed:?}"
+    );
+    assert_eq!(users::get(&pool, user.id).await.unwrap(), user);
 }
 
 #[tokio::test]
 async fn update_name_changes_only_the_name() {
     let (_dir, pool) = common::fresh_db().await.unwrap();
-    let user = users::create(&pool, "a@x.com", "Old", Role::Admin)
-        .await
-        .unwrap();
+    let user = users::create_admin(&pool, "a@x.com", "Old").await.unwrap();
     let renamed = users::update_name(&pool, user.id, "New").await.unwrap();
     assert_eq!(renamed.name, "New");
     assert_eq!(renamed.email, user.email);
@@ -100,12 +140,8 @@ async fn update_name_changes_only_the_name() {
 #[tokio::test]
 async fn unlink_oidc_clears_the_identity_and_the_sessions() {
     let (_dir, pool) = common::fresh_db().await.unwrap();
-    let omar = users::create(&pool, "omar@x.com", "", Role::Viewer)
-        .await
-        .unwrap();
-    let sara = users::create(&pool, "sara@x.com", "", Role::Viewer)
-        .await
-        .unwrap();
+    let omar = common::viewer(&pool, "omar@x.com").await.unwrap();
+    let sara = common::viewer(&pool, "sara@x.com").await.unwrap();
     users::link_oidc(&pool, omar.id, ISSUER, "sub-1")
         .await
         .unwrap();
@@ -135,9 +171,7 @@ async fn unlink_oidc_clears_the_identity_and_the_sessions() {
 #[tokio::test]
 async fn active_session_returns_user() {
     let (_dir, pool) = common::fresh_db().await.unwrap();
-    let user = users::create(&pool, "a@x.com", "", Role::Viewer)
-        .await
-        .unwrap();
+    let user = common::viewer(&pool, "a@x.com").await.unwrap();
     sessions::create(&pool, "s1", user.id, in_future(HOUR))
         .await
         .unwrap();
@@ -154,9 +188,7 @@ async fn active_session_returns_user() {
 #[tokio::test]
 async fn expired_session_is_not_returned() {
     let (_dir, pool) = common::fresh_db().await.unwrap();
-    let user = users::create(&pool, "a@x.com", "", Role::Viewer)
-        .await
-        .unwrap();
+    let user = common::viewer(&pool, "a@x.com").await.unwrap();
     sessions::create(&pool, "old", user.id, in_past(Duration::from_secs(1)))
         .await
         .unwrap();
@@ -166,13 +198,11 @@ async fn expired_session_is_not_returned() {
 #[tokio::test]
 async fn session_of_disabled_user_is_not_returned() {
     let (_dir, pool) = common::fresh_db().await.unwrap();
-    let user = users::create(&pool, "a@x.com", "", Role::Viewer)
-        .await
-        .unwrap();
+    let user = common::viewer(&pool, "a@x.com").await.unwrap();
     sessions::create(&pool, "s1", user.id, in_future(HOUR))
         .await
         .unwrap();
-    users::update(&pool, user.id, Role::Viewer, false, None)
+    users::update(&pool, user.id, user.role_id, false)
         .await
         .unwrap();
     assert!(sessions::find_active(&pool, "s1").await.unwrap().is_none());
@@ -181,9 +211,7 @@ async fn session_of_disabled_user_is_not_returned() {
 #[tokio::test]
 async fn password_hash_is_stored_and_ends_other_sessions() {
     let (_dir, pool) = common::fresh_db().await.unwrap();
-    let user = users::create(&pool, "a@x.com", "", Role::Viewer)
-        .await
-        .unwrap();
+    let user = common::viewer(&pool, "a@x.com").await.unwrap();
     assert!(user.password_hash.is_none());
     sessions::create(&pool, "keep", user.id, in_future(HOUR))
         .await

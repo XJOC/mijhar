@@ -2,7 +2,6 @@ mod common;
 
 use bi_store::StoreError;
 use bi_store::json_fields::{AlertValue, ColumnPick, NoColumn, Pick, PublicFilters};
-use bi_store::models::Role;
 use bi_store::repos::alerts::{
     self, Alert, AlertInput, CheckRecord, EventKind, Frequency, MAX_ALERTS, MAX_RECIPIENTS,
     NewEvent, Op, Repeat, State,
@@ -18,7 +17,7 @@ fn at(text: &str) -> NaiveDateTime {
 /// An admin, a card on a dashboard, and viewers to receive mail. Returns
 /// (admin id, widget id, viewer ids).
 async fn seed(pool: &SqlitePool, viewers: usize) -> common::TestResult<(i64, i64, Vec<i64>)> {
-    let admin = users::create(pool, "admin@x.com", "Maker", Role::Admin).await?;
+    let admin = users::create_admin(pool, "admin@x.com", "Maker").await?;
     common::project(pool, "alpha").await?;
     let folder = common::folder(pool, "Sales").await?;
     let dashboard = common::dashboard(pool, folder.id).await?;

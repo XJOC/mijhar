@@ -1,5 +1,4 @@
-//! Written roles and the people who hold them, stored straight through
-//! `bi-store`.
+//! Roles and the people who hold them, stored straight through `bi-store`.
 
 use bi_store::models::{Role, User};
 use bi_store::repos::roles::{self, RoleDatabase, RoleFolder, RoleGrants, RoleInput};
@@ -42,8 +41,6 @@ fn grants(folders: &[(i64, bool)], databases: &[i64]) -> RoleGrants {
 /// A signed-in viewer who holds `role_id`, and their `Cookie` header.
 pub async fn holder(pool: &SqlitePool, email: &str, role_id: i64) -> (User, String) {
     let (user, cookie) = signed_in(pool, email, Role::Viewer, 3600).await.unwrap();
-    let user = users::update(pool, user.id, Role::Viewer, true, Some(role_id))
-        .await
-        .unwrap();
+    let user = users::update(pool, user.id, role_id, true).await.unwrap();
     (user, cookie)
 }

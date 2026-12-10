@@ -15,7 +15,7 @@ use std::time::Duration;
 use axum::body::{Body, to_bytes};
 use axum::http::{Method, Request, StatusCode, header};
 use bi_store::models::{Role, User};
-use bi_store::repos::{sessions, users};
+use bi_store::repos::sessions;
 use sqlx::SqlitePool;
 use sqlx::types::chrono::Utc;
 use tempfile::TempDir;
@@ -58,7 +58,7 @@ pub async fn signed_in(
     role: Role,
     ttl_secs: i64,
 ) -> TestResult<(User, String)> {
-    let user = users::create(pool, email, "Test", role).await?;
+    let user = fixtures::user(pool, email, "Test", role).await?;
     let id = format!("test-session-{}", user.id);
     let now = Utc::now().naive_utc();
     let delta = Duration::from_secs(ttl_secs.unsigned_abs());

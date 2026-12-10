@@ -2,7 +2,6 @@ use std::io::BufRead;
 use std::path::{Path, PathBuf};
 
 use bi_store::StoreError;
-use bi_store::models::Role;
 use bi_store::repos::users;
 use clap::{Parser, Subcommand};
 use sqlx::SqlitePool;
@@ -55,7 +54,7 @@ pub async fn create_admin(pool: &SqlitePool, email: &str) -> Result<(), CreateAd
     if !valid {
         return Err(CreateAdminError::InvalidEmail);
     }
-    let user = users::create(pool, email, "", Role::Admin)
+    let user = users::create_admin(pool, email, "")
         .await
         .map_err(|err| match err {
             StoreError::Conflict => CreateAdminError::Exists,
@@ -127,6 +126,8 @@ pub async fn backup(database: &Path, dest: &Path) -> Result<(), BackupError> {
 
 #[cfg(test)]
 mod tests {
+    use bi_store::models::Role;
+
     use super::*;
     use crate::test_support;
 
