@@ -1,9 +1,9 @@
 import { Button } from '../../components/Button';
 import { Icon } from '../../components/icons';
+import { APPLE } from '../../components/platform';
 import { t } from '../../i18n';
 
-// Apple keyboards name the key ⌘; everyone else presses Ctrl.
-const SHORTCUT = /Mac|iPhone|iPad/.test(navigator.userAgent) ? '⌘↵' : 'Ctrl ↵';
+const SHORTCUT = APPLE ? '⌘↵' : 'Ctrl ↵';
 
 interface RunButtonProps {
   onRun: () => void;
