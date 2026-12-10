@@ -9,6 +9,10 @@ use std::fmt::Write as _;
 use crate::EngineError;
 use crate::source::SourceKind;
 
+mod lex;
+
+pub(crate) use lex::{comment_end, quoted_end};
+
 /// Matches the UI's list filter limit; also caps the bind count per variable.
 const MAX_LIST_VALUES: usize = 100;
 
@@ -35,7 +39,8 @@ pub enum BindValue {
     Int(i64),
     Float(f64),
     /// Validated `YYYY-MM-DD`. MySQL compares the text with `DATE` columns
-    /// directly; PostgreSQL binds it as a date.
+    /// directly; PostgreSQL binds it as a date; SQLite stores dates as text,
+    /// which is what it compares.
     Date(String),
 }
 
@@ -65,7 +70,6 @@ pub fn render_for(
     vars: &[Variable<'_>],
     kind: SourceKind,
 ) -> Result<Rendered, EngineError> {
-    let postgres = kind == SourceKind::Postgres;
     let bytes = sql.as_bytes();
     let mut out = Rendered {
         sql: String::with_capacity(sql.len()),
@@ -78,7 +82,7 @@ pub fn render_for(
     let mut i = 0;
     while let Some(&byte) = bytes.get(i) {
         let next = bytes.get(i + 1).copied();
-        if let Some(end) = skip_literal(sql, i, vars, postgres)? {
+        if let Some(end) = skip_literal(sql, i, vars, kind)? {
             i = end;
             continue;
         }
@@ -129,41 +133,15 @@ fn skip_literal(
     sql: &str,
     i: usize,
     vars: &[Variable<'_>],
-    postgres: bool,
+    kind: SourceKind,
 ) -> Result<Option<usize>, EngineError> {
-    if let Some(end) = quoted_end(sql, i, postgres) {
+    if let Some(end) = quoted_end(sql, i, kind) {
         if names_defined_variable(sql.get(i..end).unwrap_or_default(), vars) {
             return Err(EngineError::TemplateVariableInString);
         }
         return Ok(Some(end));
     }
-    Ok(comment_end(sql, i, postgres))
-}
-
-/// The index just past the string or quoted name that starts at `i`, or
-/// `None` when `i` starts none. The guard walks a query with this and
-/// `comment_end` too, so both must cut it where the server does.
-pub(crate) fn quoted_end(sql: &str, i: usize, postgres: bool) -> Option<usize> {
-    let bytes = sql.as_bytes();
-    match bytes.get(i).copied()? {
-        b'\'' | b'"' => Some(skip_quoted(bytes, i, backslash_escapes(bytes, i, postgres))),
-        b'`' if !postgres => Some(skip_quoted(bytes, i, false)),
-        b'$' if postgres => dollar_quote_end(bytes, i),
-        _ => None,
-    }
-}
-
-/// `quoted_end` for the comment that starts at `i`.
-pub(crate) fn comment_end(sql: &str, i: usize, postgres: bool) -> Option<usize> {
-    let bytes = sql.as_bytes();
-    match (bytes.get(i).copied()?, bytes.get(i + 1).copied()) {
-        (b'#', _) if !postgres => Some(skip_line(bytes, i, postgres)),
-        (b'-', Some(b'-')) if postgres || is_dash_comment(bytes, i) => {
-            Some(skip_line(bytes, i, postgres))
-        }
-        (b'/', Some(b'*')) => Some(skip_block_comment(bytes, i, postgres)),
-        _ => None,
-    }
+    Ok(comment_end(sql, i, kind))
 }
 
 /// Handles the `{{` at `start` and returns the index just past its `}}`.
@@ -214,7 +192,7 @@ fn substitute(
         // PostgreSQL numbers its markers; the number comes from the binds
         // already kept, so a dropped optional block leaves no gap.
         match kind {
-            SourceKind::MySql => out.sql.push('?'),
+            SourceKind::MySql | SourceKind::Sqlite => out.sql.push('?'),
             SourceKind::Postgres => {
                 let _ = write!(out.sql, "${}", out.binds.len() + 1);
             }
@@ -251,7 +229,7 @@ fn parse_value(kind: VarKind, raw: &str) -> Result<BindValue, EngineError> {
 
 /// Strict `YYYY-MM-DD` with a real calendar day, so MySQL never receives a
 /// date it would silently turn into `NULL` or `0000-00-00`.
-fn is_valid_date(s: &str) -> bool {
+pub(crate) fn is_valid_date(s: &str) -> bool {
     let b = s.as_bytes();
     if b.len() != 10 || b.get(4) != Some(&b'-') || b.get(7) != Some(&b'-') {
         return false;
@@ -277,46 +255,6 @@ fn is_valid_date(s: &str) -> bool {
     year > 0 && (1..=days_in_month).contains(&day)
 }
 
-/// True when a backslash escapes inside the quote that starts at `start`:
-/// MySQL's string literals, and PostgreSQL's `E'...'` strings only.
-fn backslash_escapes(bytes: &[u8], start: usize, postgres: bool) -> bool {
-    match (bytes.get(start).copied(), postgres) {
-        (Some(b'`'), _) => false,
-        (_, false) => true,
-        (Some(b'\''), true) => {
-            let prefix = start.checked_sub(1).and_then(|i| bytes.get(i));
-            let before = start.checked_sub(2).and_then(|i| bytes.get(i));
-            matches!(prefix, Some(b'e' | b'E')) && !before.is_some_and(|&b| is_identifier_byte(b))
-        }
-        (_, true) => false,
-    }
-}
-
-fn is_identifier_byte(byte: u8) -> bool {
-    byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'$') || byte >= 0x80
-}
-
-/// Index just past the closing quote. `''` doubles a quote everywhere;
-/// `backslash` says whether a backslash escapes the next byte.
-fn skip_quoted(bytes: &[u8], start: usize, backslash: bool) -> usize {
-    let quote = bytes.get(start).copied();
-    let mut i = start + 1;
-    while let Some(&byte) = bytes.get(i) {
-        if byte == b'\\' && backslash {
-            i += 2;
-        } else if Some(byte) == quote {
-            if bytes.get(i + 1).copied() == quote {
-                i += 2;
-            } else {
-                return i + 1;
-            }
-        } else {
-            i += 1;
-        }
-    }
-    bytes.len()
-}
-
 /// Every name written as `{{name}}` in `text`, trimmed as `render_for` trims
 /// it. Strings and comments are not skipped, so a caller asking which names
 /// some SQL reads gets every one it could, never fewer.
@@ -335,77 +273,6 @@ pub fn names(text: &str) -> impl Iterator<Item = &str> {
 /// left alone.
 fn names_defined_variable(quoted: &str, vars: &[Variable<'_>]) -> bool {
     names(quoted).any(|name| vars.iter().any(|v| v.name == name))
-}
-
-/// MySQL only treats `--` as a comment when whitespace or a control character
-/// follows, so `5--1` stays arithmetic and its variables are still replaced.
-fn is_dash_comment(bytes: &[u8], i: usize) -> bool {
-    bytes.get(i + 2).is_none_or(|&c| c <= b' ')
-}
-
-/// A line comment ends at the line feed; PostgreSQL ends it at a carriage
-/// return too.
-fn skip_line(bytes: &[u8], start: usize, postgres: bool) -> usize {
-    bytes
-        .iter()
-        .skip(start)
-        .position(|&c| c == b'\n' || (postgres && c == b'\r'))
-        .map_or(bytes.len(), |n| start + n + 1)
-}
-
-/// PostgreSQL block comments nest; MySQL's end at the first `*/`.
-fn skip_block_comment(bytes: &[u8], start: usize, nested: bool) -> usize {
-    let mut depth = 1;
-    let mut i = start + 2;
-    while let Some(pair) = bytes.get(i..i + 2) {
-        match pair {
-            b"*/" => {
-                depth -= 1;
-                i += 2;
-                if depth == 0 || !nested {
-                    return i;
-                }
-            }
-            b"/*" if nested => {
-                depth += 1;
-                i += 2;
-            }
-            _ => i += 1,
-        }
-    }
-    bytes.len()
-}
-
-/// Index just past a PostgreSQL dollar-quoted string (`$$...$$` or
-/// `$tag$...$tag$`) that starts at `start`, or `None` when the `$` starts
-/// something else: a `$1` marker, or the middle of an identifier.
-fn dollar_quote_end(bytes: &[u8], start: usize) -> Option<usize> {
-    if start
-        .checked_sub(1)
-        .and_then(|i| bytes.get(i))
-        .is_some_and(|&b| is_identifier_byte(b))
-    {
-        return None;
-    }
-    let tag_len = bytes
-        .iter()
-        .skip(start + 1)
-        .enumerate()
-        .take_while(|&(n, &b)| {
-            b == b'_' || b >= 0x80 || b.is_ascii_alphabetic() || (n > 0 && b.is_ascii_digit())
-        })
-        .count();
-    let open_end = start + 1 + tag_len;
-    if bytes.get(open_end) != Some(&b'$') {
-        return None;
-    }
-    let tag = bytes.get(start..=open_end)?;
-    let body = bytes.get(open_end + 1..)?;
-    let end = body
-        .windows(tag.len())
-        .position(|w| w == tag)
-        .map_or(bytes.len(), |n| open_end + 1 + n + tag.len());
-    Some(end)
 }
 
 fn find_close(bytes: &[u8], from: usize) -> Option<usize> {
@@ -879,6 +746,105 @@ mod tests {
         );
         let out = render_pg("SELECT \"a\"\"b\" = {{a}}", &vars).unwrap();
         assert_eq!(out.sql, "SELECT \"a\"\"b\" = $1");
+    }
+
+    fn render_lite(sql: &str, vars: &[Variable<'_>]) -> Result<Rendered, EngineError> {
+        render_for(sql, vars, SourceKind::Sqlite)
+    }
+
+    #[test]
+    fn sqlite_uses_the_question_mark_for_every_value() {
+        let a = vals(&["1"]);
+        let ids = vals(&["2", "3"]);
+        let vars = [
+            var("a", VarKind::Number, &a),
+            list("ids", VarKind::Number, &ids),
+        ];
+        let out = render_lite("WHERE a = {{a}} AND id IN ({{ids}}) AND b = {{a}}", &vars).unwrap();
+        assert_eq!(out.sql, "WHERE a = ? AND id IN (?, ?) AND b = ?");
+        assert_eq!(out.binds.len(), 4);
+    }
+
+    #[test]
+    fn a_dropped_sqlite_block_takes_its_markers_and_binds_with_it() {
+        let a = vals(&["1"]);
+        let none = vals(&[""]);
+        let vars = [
+            var("a", VarKind::Number, &a),
+            var("none", VarKind::Number, &none),
+        ];
+        let out = render_lite(
+            "WHERE a = {{a}} [[ AND y = {{none}} AND z = {{a}} ]]",
+            &vars,
+        )
+        .unwrap();
+        assert_eq!(out.sql, "WHERE a = ? ");
+        assert_eq!(out.binds, vec![BindValue::Int(1)]);
+    }
+
+    #[test]
+    fn sqlite_strings_have_no_backslash_escape_and_no_dollar_quote() {
+        let v = vals(&["1"]);
+        let vars = [var("a", VarKind::Number, &v)];
+        // The backslash is a character, so the quote closes the string.
+        let out = render_lite(r"SELECT 'a\' || {{a}}", &vars).unwrap();
+        assert_eq!(out.sql, r"SELECT 'a\' || ?");
+        let out = render_lite("SELECT '''' || {{a}}", &vars).unwrap();
+        assert_eq!(out.sql, "SELECT '''' || ?");
+        // `$$` is a parameter in SQLite, not a quote: the variable is live.
+        let out = render_lite("SELECT $$ {{a}} $$", &vars).unwrap();
+        assert_eq!(out.sql, "SELECT $$ ? $$");
+        // `E'...'` is a name and a string, not an escape string.
+        let out = render_lite(r"SELECT E'it\' || {{a}}", &vars).unwrap();
+        assert_eq!(out.sql, r"SELECT E'it\' || ?");
+    }
+
+    #[test]
+    fn sqlite_names_in_double_quotes_and_backticks_hold_no_variable() {
+        let v = vals(&["1"]);
+        let vars = [var("a", VarKind::Number, &v)];
+        for sql in [
+            "SELECT \"col {{a}}\"",
+            "SELECT `col {{a}}`",
+            "SELECT 'x {{a}}'",
+        ] {
+            assert_eq!(
+                render_lite(sql, &vars),
+                Err(EngineError::TemplateVariableInString),
+                "{sql}"
+            );
+        }
+        let out = render_lite("SELECT \"a\"\"b\" = {{a}}, `c``d` = {{a}}", &vars).unwrap();
+        assert_eq!(out.sql, "SELECT \"a\"\"b\" = ?, `c``d` = ?");
+    }
+
+    #[test]
+    fn sqlite_dash_dash_is_always_a_comment_and_block_comments_do_not_nest() {
+        let v = vals(&["1"]);
+        let vars = [var("a", VarKind::Number, &v)];
+        // No space needed after `--`, as in PostgreSQL and not in MySQL.
+        let sql = "SELECT 5--{{a}}\n, 1";
+        assert_eq!(render_lite(sql, &vars).unwrap().sql, sql);
+        // A carriage return does not end it: only the line feed does.
+        let sql = "SELECT 1 -- {{a}}\r {{a}}";
+        assert_eq!(render_lite(sql, &vars).unwrap().sql, sql);
+        // The first `*/` closes a block comment, so the variable after it is live.
+        let out = render_lite("SELECT /* /* {{a}} */ {{a}} */", &vars).unwrap();
+        assert_eq!(out.sql, "SELECT /* /* {{a}} */ ? */");
+        // Never closed: the rest is a comment, as in SQLite.
+        let sql = "SELECT 1 /* {{a}}";
+        assert_eq!(render_lite(sql, &vars).unwrap().sql, sql);
+    }
+
+    #[test]
+    fn sqlite_hash_is_not_a_comment_and_a_bracket_is_not_a_quote() {
+        let v = vals(&["1"]);
+        let vars = [var("a", VarKind::Number, &v)];
+        let out = render_lite("SELECT 1 # {{a}}", &vars).unwrap();
+        assert_eq!(out.sql, "SELECT 1 # ?");
+        // `[[ ]]` is the optional block even where SQLite would read a name.
+        let out = render_lite("SELECT 1 [[ , {{a}} ]]", &vars).unwrap();
+        assert_eq!(out.sql, "SELECT 1  , ? ");
     }
 
     #[test]
