@@ -13,8 +13,8 @@ use bi_engine::EngineError;
 use bi_engine::executor::{Format, Status};
 use bi_engine::source::Sources;
 use sqlite_support::{
-    FOLDER, LINK, LOCKED, MISSING, NOT_A_DATABASE, NOT_SQLITE, PIPE, RELATIVE, REPLACED, SALES,
-    SWAP, UNSET, WITH_OPTIONS, fixtures, json_of, project, run, run_in, sales, snapshot,
+    FOLDER, HEAVY, LINK, LOCKED, MISSING, NOT_A_DATABASE, NOT_SQLITE, PIPE, RELATIVE, REPLACED,
+    SALES, SWAP, UNSET, WITH_OPTIONS, fixtures, json_of, project, run, run_in, sales, snapshot,
 };
 use sqlx::Connection as _;
 use sqlx::sqlite::{SqliteConnectOptions, SqliteConnection};
@@ -317,6 +317,7 @@ async fn a_lock_another_program_holds_ends_in_a_timeout_not_a_hang() {
 
 #[tokio::test]
 async fn a_value_of_a_gigabyte_fails_the_query_and_not_the_server() {
+    let _turn = HEAVY.lock().await;
     // Past the heap limit the query fails with `out of memory`; a value under
     // it passes. Both on the same project, one after the other.
     let sources = Sources::new();
@@ -348,6 +349,7 @@ async fn a_value_of_a_gigabyte_fails_the_query_and_not_the_server() {
 
 #[tokio::test]
 async fn a_sort_too_big_for_memory_fails_and_does_not_fill_the_disk() {
+    let _turn = HEAVY.lock().await;
     // 100,000 rows of 2 KB each is 200 MB to sort, past the heap limit. With
     // temporary files it would be written beside the server and succeed.
     let sources = Sources::new();
@@ -385,6 +387,7 @@ async fn a_sort_too_big_for_memory_fails_and_does_not_fill_the_disk() {
 
 #[tokio::test]
 async fn a_blob_larger_than_the_output_cuts_its_row_and_one_that_fits_is_whole() {
+    let _turn = HEAVY.lock().await;
     let mut project = sales(78);
     project.limits.max_bytes = 100_000;
     let sources = Sources::new();

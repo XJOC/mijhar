@@ -108,6 +108,10 @@ WITH RECURSIVE c(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM c WHERE n < 100000)
 
 const OTHER_SCHEMA: &str = "CREATE TABLE secret (x TEXT); INSERT INTO secret VALUES ('hidden');";
 
+/// The heap limit is one for the whole process, so a test that fills it would
+/// make an innocent one beside it fail: the tests that fill it take turns.
+pub static HEAVY: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
 pub struct Fixtures {
     pub dir: PathBuf,
     pub sales: PathBuf,
