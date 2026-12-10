@@ -5,6 +5,7 @@ use bi_store::repos::{dashboards, tabs, widgets};
 use serde_json::{Value, json};
 
 use super::*;
+use crate::test_support::roles;
 
 /// Every build route with a body that would pass, aimed at a dashboard and its
 /// tab and card.
@@ -106,7 +107,11 @@ async fn without_a_build_grant_every_build_route_is_forbidden() {
         .iter()
         .map(|(method, uri, _)| (method.clone(), uri.clone(), None))
         .collect();
-    for cookie in [&world.viewer, &world.reader] {
+    // Using the database builds nothing either.
+    let grants = [(world.root, false)];
+    let role = roles::role(&world.state.pool, "Analysts", &grants, &[world.sales]).await;
+    let (_, analyst) = roles::holder(&world.state.pool, "n@x.com", role).await;
+    for cookie in [&world.viewer, &world.reader, &analyst] {
         assert_forbidden(&world, cookie, requests.clone()).await;
         assert_forbidden(&world, cookie, empty.clone()).await;
     }
