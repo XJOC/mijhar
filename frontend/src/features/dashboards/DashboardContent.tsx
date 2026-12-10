@@ -24,7 +24,7 @@ import { resolveOpenTab, runsQueries, TAB_PANEL_ID, tabButtonId, tabWidgets, wit
 import { TabStrip } from './TabStrip';
 import { useBoardLayout } from './useBoardLayout';
 import { useCardFocus } from './useCardFocus';
-import { useDatabaseNames } from './cardDatabase';
+import { useBoardFacts } from './useBoardFacts';
 
 // Arrange mode loads when someone enters it.
 const ArrangeMode = lazy(() => import('./arrange/ArrangeMode'));
@@ -93,6 +93,7 @@ function ViewHead({ dashboard, shown, tab, missing, applied, admin, saved, onArr
         // while opening another tab leaves a draft alone.
         <FilterBar
           key={JSON.stringify(applied)}
+          owner={{ kind: 'dashboards', id: dashboard.id }}
           filters={dashboard.filters}
           applied={applied}
           onApply={(values) => setParams(writeFilterValues(dashboard.filters, values, params))}
@@ -148,7 +149,7 @@ export function DashboardContent({ dashboard }: { dashboard: DashboardView }) {
   // The server says whether this user builds here; on a locked dashboard they change nothing.
   const editable = dashboard.can_build && dashboard.lock === null;
   const layout = useBoardLayout();
-  const databaseName = useDatabaseNames(dashboard.widgets);
+  const { databaseName, savable } = useBoardFacts(dashboard.widgets, editable, admin);
   const arrange = useArrangeEntry(dashboard.id, editable);
   const { store, asideHost, setAsideHost, visit, startOver } = useArrangeHosts();
 
@@ -163,7 +164,7 @@ export function DashboardContent({ dashboard }: { dashboard: DashboardView }) {
     shown.length === 0 && !arrange.arranging ? (
       empty
     ) : (
-      <TabBoard widgets={shown} layout={layout} filters={applied} onClearFilters={onClearFilters} admin={admin} editable={editable} databaseName={databaseName} store={store} />
+      <TabBoard widgets={shown} layout={layout} filters={applied} onClearFilters={onClearFilters} admin={admin} editable={editable} savable={savable} databaseName={databaseName} store={store} />
     );
 
   return (

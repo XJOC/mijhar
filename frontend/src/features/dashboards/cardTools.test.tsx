@@ -66,7 +66,7 @@ test('the menu button carries its Arabic name and points at the menu', () => {
 
 test('busy tools stay in the menu, disabled', () => {
   const tools = cardTools({ ...idle, fetching: true, refreshing: true, exporting: true });
-  expect(tools.map((tool) => [tool.id, tool.id !== 'edit' && tool.id !== 'locked' && tool.id !== 'alert' && tool.disabled])).toEqual([
+  expect(tools.map((tool) => [tool.id, 'disabled' in tool && tool.disabled])).toEqual([
     ['refresh', true],
     ['download', true],
   ]);

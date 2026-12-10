@@ -1,23 +1,22 @@
 import type { UseQueryResult } from '@tanstack/react-query';
-import { useId, useMemo, type ReactNode } from 'react';
+import { useId, useMemo, useState, type ReactNode } from 'react';
 
 import type { FilterValues, Layout, QueryResult } from '../../api/types';
 import { t } from '../../i18n';
+import { LazySaveAsQuestion } from '../questions/lazyDialogs';
 import { newAlertPath } from './alertLinks';
+import { CardBody, type CardFace } from './CardBody';
 import { isCompactCard, isKpiLike, type QueryWidget } from './cardKind';
-import { drawsBarList } from './charts/barLayout';
 import { CardReceipt } from './CardReceipt';
-import { CardEmpty, CardError, CardRenderFailed, CardSkeleton, type CardActions } from './CardStates';
+import type { CardActions } from './CardStates';
 import type { CardToolState } from './cardTools';
 import { CardContext, type CardInfo } from './drillContext';
-import { ErrorBoundary } from './ErrorBoundary';
 import type { Cell } from './arrange/placement';
 import { growsOnPhone, placedProps, rowSpanClass, spanClass } from './grid';
 import { headerPeriod } from './headerPeriod';
 import { useCardExport } from './useCardExport';
 import { FOUND_RING } from './useCardFocus';
 import { useWidgetRun } from './useWidgetRun';
-import { WidgetBody } from './WidgetBody';
 import { Freshness, WidgetHeader } from './WidgetHeader';
 
 interface WidgetCardProps {
@@ -31,30 +30,9 @@ interface WidgetCardProps {
   place?: Cell | undefined;
 }
 
-/** What a cell draws of its card: the board's cards and a public page's cards both have it. */
-export type CardFace = Pick<QueryWidget, 'id' | 'title' | 'chart_type' | 'visual_config' | 'width' | 'height'>;
-
 /** Seamed cells draw their seam as an outline over the 1px gap; spaced cells carry their own frame. */
 export function cellFrame(layout: Layout): string {
   return layout === 'spaced' ? 'rounded-md border border-seam data-found:outline-0' : 'outline-1 outline-seam';
-}
-
-function CardBody({ widget, run, actions }: { widget: CardFace; run: UseQueryResult<QueryResult>; actions: CardActions }) {
-  const kind = widget.chart_type;
-  if (run.isPending) {
-    return <CardSkeleton kind={kind} bars={drawsBarList(kind, widget.visual_config, undefined)} rows={widget.height} />;
-  }
-  if (run.isError) {
-    return <CardError kind={kind} rows={widget.height} error={run.error} onRetry={() => void run.refetch()} actions={actions} />;
-  }
-  if (run.data.rows.length === 0) {
-    return <CardEmpty kind={kind} rows={widget.height} actions={actions} />;
-  }
-  return (
-    <ErrorBoundary fallback={(reset) => <CardRenderFailed kind={kind} onRetry={reset} />}>
-      <WidgetBody widget={widget} result={run.data} stamp={<Freshness run={run} />} />
-    </ErrorBoundary>
-  );
 }
 
 interface CardCellProps {
@@ -124,6 +102,7 @@ export function WidgetCard({ widget, layout, filters, actions, databaseName, pla
   const download = useCardExport(widget, filters);
   const off = widget.visual_config.click === 'off';
   const info = useMemo<CardInfo>(() => ({ id: widget.id, title: widget.title, rows: widget.rows === true, off }), [widget.id, widget.title, widget.rows, off]);
+  const [saving, setSaving] = useState(false);
 
   return (
     <CardCell
@@ -144,13 +123,21 @@ export function WidgetCard({ widget, layout, filters, actions, databaseName, pla
           exporting={download.receipt?.kind === 'running'}
           editTo={actions.editTo}
           locked={actions.locked}
+          saved={widget.question !== undefined && widget.question !== null}
+          questionTo={actions.questionTo}
+          onSave={actions.savable === true ? () => setSaving(true) : undefined}
           compact={compact}
           databaseName={databaseName}
           period={headerPeriod(widget.chart_type, widget.visual_config, run.data)}
           alert={alertEntry(widget, filters)}
         />
       )}
-      receipt={download.receipt !== null && <CardReceipt receipt={download.receipt} onCancel={download.cancel} onRetry={download.retry} onClose={download.close} />}
+      receipt={
+        <>
+          {download.receipt !== null && <CardReceipt receipt={download.receipt} onCancel={download.cancel} onRetry={download.retry} onClose={download.close} />}
+          {saving && <LazySaveAsQuestion widget={widget} onClose={() => setSaving(false)} />}
+        </>
+      }
     />
   );
 }

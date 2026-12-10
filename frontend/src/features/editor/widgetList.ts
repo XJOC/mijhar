@@ -1,4 +1,4 @@
-import type { Tab, TextCardType, VisualConfig, Widget, WidgetUpdate } from '../../api/types';
+import type { CardPlace, Tab, TextCardType, VisualConfig, Widget, WidgetUpdate } from '../../api/types';
 import { cardOf, databaseOf } from '../dashboards/cardKind';
 
 /** The grid has four columns (PROJECT_PLAN.md section 9). */
@@ -20,7 +20,7 @@ export interface TextCardUpdate {
   tab_id: number | null;
 }
 
-export type CardUpdate = WidgetUpdate | TextCardUpdate;
+export type CardUpdate = WidgetUpdate | TextCardUpdate | CardPlace;
 
 export interface WidgetChange {
   id: number;
@@ -36,6 +36,11 @@ export function toWidgetUpdate(widget: Widget, change: Change): CardUpdate {
     position: change.position ?? widget.position,
     tab_id: change.tab_id === undefined ? widget.tab_id : change.tab_id,
   };
+  // A saved question's content is changed on its own page: from a board only its place and size are written.
+  const asked = widget.question ?? null;
+  if (asked !== null) {
+    return { question_id: asked.id, width: change.width ?? widget.width, height: change.height ?? widget.height, ...place };
+  }
   const card = cardOf(widget);
   if (card.kind === 'text') {
     const heading = card.widget.chart_type === 'heading';
