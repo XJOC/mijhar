@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { ChartType, Widget } from '../../api/types';
-import { boardClass, orderWidgets, rowSpanClass, spanClass } from './grid';
+import { boardClass, orderWidgets, rowSpanClass, spanClass, boardPlaces, placedProps } from './grid';
 
 const TYPES: readonly ChartType[] = ['kpi', 'progress', 'gauge', 'line', 'area', 'bar', 'pie', 'table', 'hbar', 'combo', 'funnel'];
 
@@ -115,5 +115,29 @@ describe('boardClass', () => {
     for (const layout of ['seamed', 'spaced'] as const) {
       expect(boardClass(layout, { fitText: true })).toContain('max-phone:auto-rows-[minmax(var(--board-row),auto)]');
     }
+  });
+});
+
+describe('boardPlaces', () => {
+  const at = (id: number, chart_type: Widget['chart_type'], col: number | null, row: number | null) => ({ id, chart_type, col, row });
+
+  it('gives an unarranged tab no places, so its board flows as before', () => {
+    expect(boardPlaces([at(1, 'kpi', null, null), at(2, 'kpi', 2, 1)]).size).toBe(0);
+    expect(placedProps(undefined)).toEqual({ className: '', style: undefined });
+  });
+
+  it('places each card on its own board, whose rows count from the heading above it', () => {
+    const places = boardPlaces([at(1, 'kpi', 3, 1), at(2, 'heading', 1, 3), at(3, 'table', 2, 5)]);
+    expect([...places]).toEqual([
+      [1, { col: 3, row: 1 }],
+      [3, { col: 2, row: 2 }],
+    ]);
+  });
+
+  it('holds the column and row for screens above 760px only', () => {
+    const placed = placedProps({ col: 2, row: 3 });
+    expect(placed.className).toContain('phone:col-start-(--card-col)');
+    expect(placed.className).toContain('phone:row-start-(--card-row)');
+    expect(placed.style).toEqual({ '--card-col': 2, '--card-row': 3 });
   });
 });

@@ -20,6 +20,8 @@ interface Page {
 // `/editor/new` is the same editor opened from a table, with no dashboard yet.
 const PAGES: readonly Page[] = [
   { pattern: '/dashboards/:id', fullBleed: true },
+  // Arrange mode is a workbench too: the board and its map take the whole width.
+  { pattern: '/dashboards/:id/arrange', bare: true },
   { pattern: '/dashboards/:id/cards/new', bare: true },
   { pattern: '/cards/:id/edit', bare: true },
   { pattern: '/editor/new', bare: true },

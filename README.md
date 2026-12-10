@@ -19,7 +19,7 @@ Read-only SQL dashboards and a table explorer for MySQL and MariaDB, in one bina
 
 <br />
 
-<a href="#roadmap"><img src="docs/assets/progress-en.svg" width="720" alt="Progress: version 1 100%, Metabase feature parity 89%, databases 67%, one-command install and languages 100%, rest of version 2 50%" /></a>
+<a href="#roadmap"><img src="docs/assets/progress-en.svg" width="720" alt="Progress: version 1 100%, Metabase feature parity 89%, databases 67%, one-command install and languages 100%, rest of version 2 63%" /></a>
 
 <br /><br />
 
@@ -122,7 +122,7 @@ Percentages in the card above count finished items, not the size of each item. W
 - [x] First-run setup in the browser, and password sign-in
 - [x] Add a project database from the admin screen
 - [x] English interface, and languages added by the community
-- [ ] Drag and resize cards on the dashboard
+- [x] Drag and resize cards on the dashboard
 - [ ] Organization identity: name, logo and colour
 - [ ] Scheduled reports and a query log
 - [ ] ⌘K search, a "New" button and a ready date-range filter

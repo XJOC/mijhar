@@ -11,6 +11,7 @@ import { QueryView } from '../../components/QueryView';
 import { Skeleton } from '../../components/Skeleton';
 import { t } from '../../i18n';
 import { useAdminMutation } from '../admin/adminQueries';
+import { settleSize } from '../dashboards/arrange/resize';
 import { isTextCard } from '../dashboards/cardKind';
 import { PagePadding } from '../dashboards/PagePadding';
 import { resolveOpenTab, TAB_PARAM, tabWidgets } from '../dashboards/tabs';
@@ -43,10 +44,17 @@ function endOfTab(dashboard: DashboardView, form: TextForm): number {
 /** POST for a new card, PUT for a saved one; the dashboard and the sidebar are read again after. */
 function useSaveText(dashboard: DashboardView, widget: Widget | null) {
   return useAdminMutation(
-    (form: TextForm) =>
-      widget === null
-        ? apiSend<Widget>('POST', '/admin/widgets', toNewTextCard(dashboard.id, form, endOfTab(dashboard, form)))
-        : apiSend<Widget>('PUT', `/admin/widgets/${String(widget.id)}`, toTextCardUpdate(widget, form, endOfTab(dashboard, form))),
+    async (form: TextForm) => {
+      if (widget === null) {
+        return apiSend<Widget>('POST', '/admin/widgets', toNewTextCard(dashboard.id, form, endOfTab(dashboard, form)));
+      }
+      const body = toTextCardUpdate(widget, form, endOfTab(dashboard, form));
+      // A card moved to another tab takes its place there from the server.
+      if (body.tab_id === widget.tab_id) {
+        await settleSize(dashboard.id, dashboard.widgets, widget.id, body);
+      }
+      return apiSend<Widget>('PUT', `/admin/widgets/${String(widget.id)}`, body);
+    },
     [dashboardQueryKey(dashboard.id), WORKSPACE_TREE_KEY],
   );
 }

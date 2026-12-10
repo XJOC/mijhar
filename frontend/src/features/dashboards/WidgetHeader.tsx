@@ -105,16 +105,16 @@ function Tools({ tools, compact, inert }: ToolsProps) {
   return (
     <>
       {pinned && (
-        <div inert={inert} className={`absolute end-2.5 top-3 ${ROW_HIDDEN}`}>
+        <div data-card-tools="" inert={inert} className={`absolute end-2.5 top-3 ${ROW_HIDDEN}`}>
           <AlertBell tool={bell} />
         </div>
       )}
-      <div role="group" aria-label={t('widget.actions')} inert={inert} className={`flex items-center gap-px ${floating} ${ROW_HIDDEN}`}>
+      <div data-card-tools="" role="group" aria-label={t('widget.actions')} inert={inert} className={`flex items-center gap-px ${floating} ${ROW_HIDDEN}`}>
         {shown.map((tool) => (
           <ToolButton key={tool.id} tool={tool} inert={inert} />
         ))}
       </div>
-      <div inert={inert} className={MENU_SHOWN}>
+      <div data-card-tools="" inert={inert} className={MENU_SHOWN}>
         <CardMenu tools={tools} />
       </div>
     </>

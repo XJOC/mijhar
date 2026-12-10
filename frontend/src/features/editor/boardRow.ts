@@ -1,4 +1,5 @@
 import type { Widget } from '../../api/types';
+import { boxesOf, settle } from '../dashboards/arrange/placement';
 import { orderWidgets } from '../dashboards/grid';
 
 /** The board's columns (PROJECT_PLAN.md section 9). */
@@ -8,6 +9,8 @@ const COLUMNS = 4;
 export interface RowCell {
   widget: Widget | null;
   width: number;
+  /** A free cell between two cards of an arranged row. */
+  gap?: boolean;
 }
 
 function clampWidth(width: number): number {
@@ -42,4 +45,31 @@ export function editedRow(widgets: readonly Widget[], editedId: number | null, w
     used += cell.width;
   }
   return row;
+}
+
+/**
+ * The edited card's row on an arranged tab: its saved cell, the cards beside it there once the ones it covers
+ * have moved, and the free cells between them. A new card gets a row of its own below the last one.
+ * `widgets` are the tab's.
+ */
+export function arrangedRow(widgets: readonly Widget[], editedId: number | null, width: number): RowCell[] {
+  const alone = [{ widget: null, width: clampWidth(width) }];
+  if (editedId === null) {
+    return alone;
+  }
+  const boxes = settle(boxesOf(orderWidgets(widgets)), editedId, { width });
+  const edited = boxes.find((box) => box.id === editedId);
+  if (edited === undefined) {
+    return alone;
+  }
+  const cells: RowCell[] = [];
+  let next = 1;
+  for (const box of boxes.filter((item) => item.row <= edited.row && edited.row < item.row + item.height).sort((a, b) => a.col - b.col)) {
+    if (box.col > next) {
+      cells.push({ widget: null, width: box.col - next, gap: true });
+    }
+    cells.push({ widget: box.id === editedId ? null : (widgets.find((widget) => widget.id === box.id) ?? null), width: box.width });
+    next = box.col + box.width;
+  }
+  return cells;
 }
