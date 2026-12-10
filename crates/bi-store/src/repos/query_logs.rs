@@ -1,7 +1,19 @@
+//! `query_logs`: one row written per run, and the reads of the log screen.
+
+mod filter;
+#[cfg(test)]
+mod plan_tests;
+mod row;
+mod runs;
+
 use sqlx::SqlitePool;
 
 use crate::error::StoreError;
 use crate::models::{QuerySource, QueryStatus};
+
+pub use filter::{GroupKey, LogFilter, UserFilter};
+pub use row::{CardColumns, CardRef, DatabaseRef};
+pub use runs::{Cursor, Run, Sort, count, get, page};
 
 /// One run of a query, as `query_logs` records it.
 #[derive(Debug, Clone)]
