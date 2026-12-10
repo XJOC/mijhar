@@ -1,4 +1,4 @@
-# خطة مِجهَر (Mijhar)، أداة التحليل واستعراض الجداول: الإصدار 2.32
+# خطة مِجهَر (Mijhar)، أداة التحليل واستعراض الجداول: الإصدار 2.34
 
 > **الغرض:** هذه الوثيقة مصدر الحقيقة الوحيد (SSOT) للمشروع، ومكتوبة لتوجيه وكلاء AI. احفظها باسم `PROJECT_PLAN.md` في جذر المشروع.
 > **الإصدار 2.5 (2026-12-06):** الاسم مِجهَر والملف التنفيذي `mijhar`، وSQLPage مصدر مفتوح معتمد للاقتباس.
@@ -57,9 +57,61 @@
 > **الإصدار 2.31 (2026-12-10):** المشاريع تنفصل عن قواعد البيانات على طريقة Metabase: المشروع مجموعة فيها مجلدات متداخلة بلا حد ولوحات، والقاعدة كيان مستقل تختاره كل بطاقة.
 
 > **الإصدار 2.32 (2026-12-10):** دور واحد لكل شخص وفيه كل الصلاحيات، بلا منح شخصية. المجلد: يشاهد أو يبني. القاعدة: لا شيء أو يستخدمها، ومنه SQL.
+
+> **الإصدار 2.33 (2026-12-10):** عقد الأسئلة المحفوظة: سؤال يُحفظ في مجلد ويضاف إلى أي لوحة وهو واحد. ومحتوى كل بطاقة استعلام ينتقل إلى جدول `questions`.
+
+> **الإصدار 2.34 (2026-12-10):** عقد قواعد SQLite: نوع ثالث لقاعدة البيانات، ملفه يُفتح للقراءة فقط من رابط في البيئة، وحارسه بقواعد MySQL وPostgreSQL ومعها ما يخص SQLite.
 ---
 
 ## 0. ما تغيّر
+
+### في الإصدار 2.34: قواعد SQLite
+قرار المالك (2026-12-10): SQLite نوع ثالث لقاعدة البيانات، وهو المحرك التالي بعد PostgreSQL في القسم 1. شائع في المشاريع الصغيرة وتطبيقات Laravel.
+
+| البند | قبل | الإصدار 2.34 |
+| --- | --- | --- |
+| نوع القاعدة | `mysql` و`postgres`، و`sqlite` يرد `422 source_kind_unsupported` | ومعهما `sqlite` |
+| الاتصال | `env_url_key` أو حقول الشاشة | `sqlite` من `env_url_key` وحده، والمتغير يحمل `sqlite:///مسار/مطلق.db` بلا خيارات بعد `?`. و`db_name` هو `main` دائماً، اسم الملف المفتوح في SQLite |
+| فتح الملف | لا شيء | للقراءة فقط (`SQLITE_OPEN_READONLY`، وهو `mode=ro`) ولا يُنشأ أبداً، ثم `PRAGMA query_only = ON` و`trusted_schema = OFF`. مسار غير موجود أو ليس ملفاً عادياً (مجلد أو جهاز أو أنبوب) يُرفض قبل الفتح |
+| المهلة | لا خادم يقتل الاستعلام (القسم 10) | معالج تقدّم من `sqlx` (`set_progress_handler`) يقطع الاستعلام عند موعد التشغيل، ويُسأل كل 1,000 خطوة |
+| الحارس | قواعد MySQL وPostgreSQL | لهجة `SQLiteDialect` بالقواعد نفسها، ومعها رفض ما يخص SQLite (القسم 7، البند 6) |
+| الجداول | لا شيء | بلا ترحيل: `kind` يقبل `sqlite` منذ `001_init.sql`، و`017` لا يُستعمل |
+| المكتبات | ميزة `sqlite` في `sqlx` لقاعدة التطبيق | هي نفسها. لا مكتبة ولا ميزة جديدة، والمحرك يأخذها من سطر `sqlx` في الـworkspace |
+
+**قرارات:**
+* **المسار من بيئة الخادم لا من الشاشة،** كرابط PostgreSQL. من يملك جلسة مدير يسمّي متغيراً ولا يختار ملفاً على الخادم، فيسقط `SQLITE_ALLOWED_DIR` من القسم 10: يحرس ما يقرره صاحب الخادم أصلاً. والرابط يبدأ بـ`sqlite://` إلزاماً، فلا يصير `DATABASE_PATH` (قاعدة مِجهَر نفسها، مسار بلا بادئة) قاعدةً لمشروع.
+* **Docker:** الملف يُركَّب للقراءة: `-v /path/sales.db:/data/sales.db:ro`. قاعدة في وضع WAL يُركَّب مجلدها، ليرى القارئ ملفَي `-wal` و`-shm` اللذين يكتب فيهما التطبيق: جُرّب أن ملف WAL بلا `-shm` في مجلد للقراءة فقط لا يُفتح (`attempt to write a readonly database`). وقاعدة يتوقف كاتبها تُنسخ بعد `PRAGMA wal_checkpoint(TRUNCATE)` و`PRAGMA journal_mode = DELETE` فتُفتح وحدها.
+* **الإيقاف:** موعد Rust ومعالج التقدّم واحد، ثم يُغلق الاتصال كما في المحركين الآخرين. كل اتصال خيط واحد من `sqlx` (هكذا يعمل محرك SQLite فيه)، وعددها `max_connections` على الأكثر.
+* **الأنواع من طريقة التخزين:** INTEGER رقم، وREAL رقم، وTEXT نص، وBLOB نص hex يبدأ بـ`\x` كـ`bytea`، وNULL. والنوع المعلن يضيف: `BOOLEAN` أو `BOOL` و0 أو 1 قيمة منطقية، و`DATE` ونص `YYYY-MM-DD` تاريخ، و`DATETIME` أو `TIMESTAMP` ونص `YYYY-MM-DD HH:MM[:SS[.fff]]` (بمسافة أو `T`) تاريخ ووقت. غير ذلك كما خُزّن. `tinyint(1)` (القيمة المنطقية في Laravel) يبقى رقماً 0 أو 1، لأن `sqlx` يقرأ النوع المعلن بأسمائه هو ولا يفرّقه عن `tinyint`. نص ليس UTF-8 يُقرأ بأحرف بديلة كنصوص MySQL الثنائية.
+* **الكتالوج** من `sqlite_schema` و`pragma_table_info` و`pragma_foreign_key_list` (استعلامات المحرك نفسه، لا تمر بالحارس)، وبلا الجداول التي تبدأ بـ`sqlite_`، وبلا عدد تقريبي (`approx_rows` = `null`): SQLite لا يحفظ تقديراً بلا `ANALYZE`.
+* **المستعرض:** الأسماء بين `"`، والعلامة `?`، والبحث بـ`LIKE` (لا يفرّق حالة الأحرف اللاتينية كما في SQLite)، والقفز `"col" = ?` ونوع العمود يحوّل النص. صفوف النقر `CAST(... AS TEXT) = ?` كما في PostgreSQL، فيُقارن العمود المحسوب.
+* **المنشئ يبقى لـMySQL وMariaDB** (`source_kind_unsupported`) كما في PostgreSQL، فبطاقة قاعدة SQLite الجديدة تبدأ بـSQL.
+* **الواجهة:** قائمة النوع في نموذج القاعدة تضيف "SQLite". طريقة الاتصال متغير بيئة وحده كـPostgreSQL (خيار الحقول معطّل)، وحقل اسم القاعدة لا يُعرض ويُرسل `main`، وتلميح المتغير يشرح `sqlite:///مسار/مطلق.db`. لا حقل مسار جديد: المسار يكتبه صاحب الخادم لا المدير (القرار الأول أعلاه).
+* **القالب:** العلامة `?`. النص بلا هروب بـ`\`، و`"..."` والـbacktick أسماء، و`--` تعليق ولو لم تتبعه مسافة، و`/* */` لا يتداخل، و`#` ليس تعليقاً. `[name]` اسم عند SQLite والحارس، والقالب يبقي `[[ ]]` لكتله، فعلامة تنصيص داخل اسم بين قوسين لا تُدعم في قالب الفلاتر، ويُكتب الاسم بين `"`.
+* **الملف يُفحص عند كل اتصال لا عند الفتح وحده:** قبل أخذ اتصال من الـpool يُستعلم عن المسار (`metadata`)، فملف حُذف أو استُبدل بمجلد أو أنبوب بعد أول استعلام يُرفض ولا يُفتح (أنبوب يُفتح للقراءة يعلّق خيط `sqlx` بلا نهاية). الرابط يُقرأ مرة واحدة، والمسار يؤخذ حرفياً بلا فك ترميز `%` ولا سلسلة استعلام، فالملف الذي يُفحص هو الذي يُفتح. مسار نسبي أو رابط غير `sqlite://` أو بايت NUL فيه: `source_not_configured`. ملف غير موجود أو لا يُقرأ: `source_unavailable`. وليس ملفاً عادياً: `source_not_configured`.
+* **ذاكرة الخادم (محسومة بلا مكتبة):** SQLite يعمل داخل مِجهَر، فاستعلام يبني قيمة واحدة ضخمة (`printf('%.*c', 100000000, 'x')`، أو نص يتضاعف في CTE متكرر) يأخذ الذاكرة من الخادم نفسه، حتى 1 GB للقيمة (حد SQLite)، وهو أشد من بند PostgreSQL (`repeat`) لأنه في العملية نفسها. الحل: `PRAGMA hard_heap_limit = 134217728` (128 MB) عند فتح كل اتصال، فيفشل الاستعلام بـ`out of memory` (`query_failed`) بدل أن يأخذ الذاكرة. جُرّب على SQLite المضمّن (3.54.1): `hex(zeroblob(100000000))` والنص المتضاعف يفشلان، وقيمة 100 MB وحدها تمر. الحد للعملية كلها فيشمل قاعدة التطبيق (حجمها أقل بكثير منه)، ولا يُرفع بعد وضعه، و`PRAGMA` من نص الاستعلام مرفوض في الحارس. والحارس يرفض `randomblob` و`zeroblob` أيضاً. و`sqlx` يضع بين خيط القراءة والخادم قناة بـ50 صفاً، وكل خلية نسخة في ذاكرة SQLite، فيُضبط `row_buffer_size` على 2: صف يُقرأ وصف يُنتظر. ما لا يوقفه شيء بلا مكتبة: دالة واحدة طويلة (معالج التقدّم يُسأل بين الخطوات لا داخل الدالة).
+* **سؤال للمالك: `libsqlite3-sys` تبعيةً مباشرة** (موجودة في البرنامج عبر `sqlx`، فلا تزيد حجمه، لكنها سطر في القسم 3). تعطي ما لا يعطيه `sqlx`: `sqlite3_set_authorizer`، فيرفض المحرك نفسه `ATTACH` و`PRAGMA` و`VACUUM` والدوال الممنوعة بدل الحارس وحده، و`sqlite3_limit` لطول القيمة. **الجديد في هذا العقد:** جُرّب أن `ATTACH` يعمل على اتصال للقراءة فقط وفيه `query_only = ON` ويقرأ ملفاً آخر، وأن `VACUUM INTO` على اتصال كهذا ينشئ ملفاً فارغاً قبل أن يفشل. فالحارس وحده الحاجز اليوم، ولكل رفض في القسم 7 اختبار. التوصية: نعم، بخطوة صغيرة بعد هذا الإصدار.
+
+### في الإصدار 2.33: الأسئلة المحفوظة
+وافق المالك (2026-12-10) على أسئلة محفوظة كما في Metabase.
+
+| البند | قبل | الإصدار 2.33 |
+| --- | --- | --- |
+| السؤال | بطاقة تعيش في لوحة واحدة | "جديد › سؤال": يُحفظ في مجلد، ويظهر في صفحة المجلد وفي ⌘K، لا في القائمة الجانبية |
+| اللوحات | لكل بطاقة نسختها | السؤال المحفوظ يضاف إلى أي لوحة وهو واحد: تعديله يغيّرها كلها. وأي بطاقة استعلام تُحفظ سؤالاً |
+| الحذف | البطاقة تُحذف بمحتواها | سؤال تستعمله لوحة لا يُحذف، وتُسمّى اللوحات |
+| الصلاحية | البناء في مجلد اللوحة | من يرى اللوحة يرى أسئلتها. تعديل السؤال: البناء في مجلده، وما يلزم تعديل بطاقة على قاعدته (2.32) |
+| الجداول | محتوى البطاقة في `widgets` | `016_questions.sql`: `questions` لمحتوى كل بطاقة استعلام، و`widgets` للمكان |
+| أداة النقل | ما على اللوحات وحده | كل سؤال في Metabase يصير سؤالاً في مجلد مجموعته، ومنه ما ليس على لوحة، والمستعمل في أكثر من لوحة سؤال واحد |
+
+**قرارات:**
+* **جدول واحد لمحتوى كل بطاقة استعلام:** `questions.folder_id` فارغ = سؤال خاص ببطاقته ويُحذف معها، وغير فارغ = محفوظ. فلا شكلان للمحتوى ولا مسارا تشغيل. بطاقتا النص والعنوان تبقيان في `widgets`.
+* **القراءة عبر view اسمه `cards`** بأعمدة `widgets` القديمة، فلا يتغير شيء على التنبيه والتقرير والرابط العام والتصدير والصفوف.
+* **محتوى السؤال المحفوظ يُعدَّل من صفحته وحدها،** كما في Metabase. ومن اللوحة مكان بطاقته وحجمها وحذفها منها.
+* **إضافة سؤال إلى لوحة بطاقة جديدة:** البناء في مجلد اللوحة، ورؤية مجلد السؤال، واستخدام قاعدته. Metabase لا يطلب القاعدة؛ هنا من لا يستخدمها لا يوسّع جمهور بياناتها، كما في إنشاء البطاقة (2.32).
+* **فلاتر السؤال** بشكل فلاتر اللوحة، وتُنسخ إلى اللوحة عند الإضافة ما ينقصها بالاسم. اسم موجود يبقى بتعريف اللوحة.
+* **متغيّر يُضاف إلى السؤال بعد ذلك** لا يكسر لوحاته: يعمل فيها بلا قيمة حتى يُضاف فلتره.
+* **ليس في هذه النسخة:** تنبيه أو رابط عام أو مفضلة على سؤال وحده، ولا تنزيل ولا صفوف نقر من صفحته، ولا سؤال مبني على سؤال، ولا عنوان مختلف لكل لوحة.
 
 ### في الإصدار 2.32: دور واحد فيه كل الصلاحيات
 قرار المالك (2026-12-10): صلاحيات بأبسط طريقة، للإصدار 2.1 من البرنامج.
@@ -297,10 +349,10 @@
 | البند | الإصدار 2.21 | الإصدار 2.22 |
 | --- | --- | --- |
 | اتصال المشروع | `env_url_key` إلزامي، والرابط في البيئة | طريقة واحدة من اثنتين: حقول من الشاشة (العنوان والمنفذ والمستخدم وكلمة المرور)، أو `env_url_key` كما هو |
-| كلمة مرور القاعدة | في رابط البيئة وحده | من الشاشة: مشفّرة بـ`ChaCha20-Poly1305` بمفتاح `SECRET_KEY` من البيئة. لا يعيدها الـAPI، ولا تُسجَّل، ولا تظهر في رسالة خطأ |
+| كلمة مرور القاعدة | في رابط البيئة وحده | من الشاشة: مشفّرة بـ`ChaCha20-Poly1305` بمفتاح `SECRET_KEY` من البيئة، أو من ملف `secret.key` بجانب قاعدة التطبيق يُنشأ عند أول تشغيل (2.1.1). لا يعيدها الـAPI، ولا تُسجَّل، ولا تظهر في رسالة خطأ |
 | جدول `projects` | `env_url_key NOT NULL` | `006_project_connection.sql` يعيد بناءه: `env_url_key` اختياري، وأربعة أعمدة للاتصال |
 | شكل Project | `env_url_key` نص | `env_url_key` نص أو `null`، و`connection` كائن أو `null`، واحد منهما بالضبط |
-| بلا `SECRET_KEY` | لا معنى له | حفظ كلمة مرور يُرفض بـ`503 secret_key_missing`، وتشغيل مشروع بكلمة محفوظة كذلك. مشاريع `env_url_key` تعمل |
+| بلا `SECRET_KEY` | لا معنى له | منذ 2.1.1 يُقرأ المفتاح من `secret.key` بجانب قاعدة التطبيق، ويُنشأ عند أول `serve` إن غاب (0600). `secret_key_missing` لم يعد يحدث في التشغيل العادي |
 | مفتاح تغيّر | لا معنى له | `503 secret_key_mismatch` حتى يُعيد المدير إدخال كلمة المرور |
 | PostgreSQL من الشاشة | لا معنى له | لا: `postgres` يتصل بـ`env_url_key` وحده، لأنه يحتاج اسم قاعدة غير المخطط (`db_name`). يُضاف حين يُطلب، بعمود جديد بلا إعادة بناء |
 | أداة النقل والمشاريع | `--map` لكل قاعدة، والمشروع يُنشأ باليد قبله | التصدير يحفظ `databases.json` بلا كلمات مرور، والأداة تجد المشروع أو تنشئه بحقول الاتصال وبلا كلمة. `--map` يبقى ويسبق. القواعد في القسم 10، المرحلة 7 |
@@ -601,7 +653,7 @@ MySQL أم MariaDB ليس قراراً: المحرك يكشفه عند الات�
 ### الخلفية (Rust)
 * **التشغيل:** `tokio` (runtime يُبنى يدوياً في `main.rs` بخيطي عمل؛ القسم 7، البند 12).
 * **الويب:** `axum` (HTTP/1 فقط، لأن الخادم خلف reverse proxy) + `tower` + `tower-http`.
-* **قواعد البيانات:** `sqlx` (ميزات `mysql`, `sqlite`, `runtime-tokio`, `tls-rustls`, `chrono`, `rust_decimal`, `json`, `migrate`, `macros`). `macros` يلزم `migrate!` وحده. الاستعلامات بدوال وقت التشغيل (`sqlx::query_as`)، لا بماكرو `query!` الذي يطلب قاعدة وقت البناء. ميزة `postgres` تُضاف في مرحلة PostgreSQL. `sqlite` موجودة أصلاً لقاعدة التطبيق، وتخدم مصادر SQLite لاحقاً.
+* **قواعد البيانات:** `sqlx` (ميزات `mysql`, `sqlite`, `runtime-tokio`, `tls-rustls`, `chrono`, `rust_decimal`, `json`, `migrate`, `macros`). `macros` يلزم `migrate!` وحده. الاستعلامات بدوال وقت التشغيل (`sqlx::query_as`)، لا بماكرو `query!` الذي يطلب قاعدة وقت البناء. ميزة `postgres` تُضاف في مرحلة PostgreSQL. `sqlite` موجودة أصلاً لقاعدة التطبيق، وتخدم مصادر SQLite منذ الخطة 2.34 بلا ميزة جديدة.
 * **تحليل SQL:** `sqlparser` (لهجة `MySqlDialect`، وميزة `visitor` التي تجلب `sqlparser_derive` وقت البناء: الحارس يزور الـAST بها بدل زيارة يدوية).
 * **الدخول:** `openidconnect`، مع `reqwest` (rustls فقط، بلا OpenSSL). الكوكي عبر `axum-extra` (ميزة `cookie` فقط)، ومعرّف الجلسة من `getrandom`، ويُخزَّن في SQLite كـSHA-256 عبر `sha2`، حتى لا تحمل القاعدة ولا نسخها الاحتياطية جلسة صالحة.
 * **أخرى:** `rust-embed`، و`clap`، و`tracing` + `tracing-subscriber`، و`thiserror`، و`serde` + `serde_json`، و`futures-util` (قراءة صفوف `sqlx` واحداً واحداً).
@@ -1025,7 +1077,7 @@ PRAGMA foreign_keys = ON;
 ```
 * **رقم آخر معرّف** في `sqlite_sequence` يُنقل إلى الجدول الجديد قبل الحذف، فلا يعود معرّف مشروع محذوف.
 * **اختبار الترحيل:** قاعدة على 005 فيها مشروعان ومجلدات ولوحات وبطاقات وصلاحيات وسجلات، تُرحَّل إلى 006 ثم: كل الصفوف باقية بمعرّفاتها، و`PRAGMA foreign_key_check` فارغ، و`PRAGMA foreign_keys` يعود 1 على كل اتصال، ومشروع جديد يأخذ معرّفاً أكبر من أي معرّف سابق.
-* **لا مفتاح في القاعدة:** `SECRET_KEY` لا يُكتب في SQLite ولا في أي ملف يكتبه مِجهَر. نسخة احتياطية بلا المفتاح لا تفتح أي قاعدة مشروع.
+* **لا مفتاح في القاعدة:** المفتاح لا يُكتب في SQLite ولا في `mijhar backup`. بلا `SECRET_KEY` يكتبه مِجهَر في `secret.key` بجانب القاعدة (2.1.1)، ويُنسخ احتياطياً وحده. نسخة احتياطية بلا المفتاح لا تفتح أي قاعدة مشروع.
 * **لا ربط للنص المشفّر بالمشروع (AAD):** نقل النص المشفّر بين صفين يتطلب كتابة في SQLite، ومن يكتب فيها يملك أكثر من ذلك.
 
 ### `007_builder.sql`
@@ -1373,6 +1425,107 @@ CREATE UNIQUE INDEX one_role_per_user ON user_roles(user_id);
   4. `PRAGMA foreign_key_check` فارغ، وإلا يتراجع الترحيل كله.
 * **اختبار الترحيل:** قاعدة على 014 فيها مدير، ومشاهد بدور، وآخر بلا دور (بمنح شخصية وبلاها)، ومعطّل. بعد الترحيل: لكل شخص دور واحد كما سبق، و`PRAGMA foreign_key_check` فارغ.
 
+### `016_questions.sql`
+(الخطة 2.33) محتوى بطاقة الاستعلام في `questions`، و`widgets` يبقى للمكان ولبطاقتي النص والعنوان.
+
+```sql
+-- no-transaction
+PRAGMA foreign_keys = OFF;
+BEGIN IMMEDIATE;
+
+CREATE TABLE questions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    -- NULL = سؤال خاص ببطاقة واحدة؛ غير ذلك سؤال محفوظ في المجلد
+    folder_id INTEGER REFERENCES folders(id) ON DELETE RESTRICT,
+    project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE RESTRICT,
+    title TEXT NOT NULL,
+    chart_type TEXT NOT NULL CHECK (chart_type NOT IN ('text', 'heading')),
+    sql_query TEXT NOT NULL,
+    builder_json TEXT,
+    rows_sql TEXT CHECK (rows_sql IS NULL OR length(trim(rows_sql)) > 0),
+    visual_config_json TEXT NOT NULL DEFAULT '{}',
+    -- بشكل dashboards.filters_json، و'[]' للسؤال الخاص
+    filters_json TEXT NOT NULL DEFAULT '[]',
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX idx_questions_folder ON questions(folder_id);
+
+INSERT INTO questions (id, project_id, title, chart_type, sql_query, builder_json, rows_sql,
+                       visual_config_json, created_at, updated_at)
+    SELECT id, project_id, title, chart_type, sql_query, builder_json, rows_sql,
+           visual_config_json, created_at, updated_at
+      FROM widgets WHERE chart_type NOT IN ('text', 'heading');
+
+CREATE TABLE widgets_new (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    dashboard_id INTEGER NOT NULL REFERENCES dashboards(id) ON DELETE CASCADE,
+    tab_id INTEGER REFERENCES dashboard_tabs(id) ON DELETE CASCADE,
+    question_id INTEGER REFERENCES questions(id) ON DELETE RESTRICT,
+    text_kind TEXT CHECK (text_kind IN ('text', 'heading')),
+    body TEXT,
+    position INTEGER NOT NULL DEFAULT 0,
+    width INTEGER NOT NULL DEFAULT 2 CHECK (width BETWEEN 1 AND 4),
+    height INTEGER NOT NULL DEFAULT 2 CHECK (height BETWEEN 1 AND 3),
+    grid_col INTEGER CHECK (grid_col BETWEEN 1 AND 4),
+    grid_row INTEGER CHECK (grid_row BETWEEN 1 AND 10000),
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+    CHECK ((question_id IS NULL) = (text_kind IS NOT NULL)),
+    CHECK ((text_kind IS NULL) = (body IS NULL)),
+    CHECK (text_kind IS NOT 'text' OR length(body) BETWEEN 1 AND 5000),
+    CHECK (text_kind IS NOT 'heading'
+           OR (length(body) BETWEEN 1 AND 120 AND instr(body, char(10)) = 0 AND width = 4 AND height = 1))
+);
+INSERT INTO widgets_new (id, dashboard_id, tab_id, question_id, text_kind, body, position, width,
+                         height, grid_col, grid_row, created_at, updated_at)
+    SELECT id, dashboard_id, tab_id,
+           CASE WHEN chart_type IN ('text', 'heading') THEN NULL ELSE id END,
+           CASE WHEN chart_type IN ('text', 'heading') THEN chart_type END,
+           body, position, width, height, grid_col, grid_row, created_at, updated_at
+      FROM widgets;
+-- آخر معرّف بطاقة ينتقل، فلا يعود معرّف بطاقة محذوفة
+DELETE FROM sqlite_sequence WHERE name = 'widgets_new';
+INSERT INTO sqlite_sequence (name, seq)
+    SELECT 'widgets_new', seq FROM sqlite_sequence WHERE name = 'widgets';
+DROP TABLE widgets;
+ALTER TABLE widgets_new RENAME TO widgets;
+CREATE INDEX idx_widgets_dashboard ON widgets(dashboard_id);
+CREATE INDEX idx_widgets_question ON widgets(question_id);
+
+CREATE VIEW cards AS
+SELECT w.id, w.dashboard_id, w.tab_id,
+       COALESCE(q.title, '') AS title,
+       COALESCE(w.text_kind, q.chart_type) AS chart_type,
+       COALESCE(q.sql_query, '') AS sql_query,
+       w.body,
+       COALESCE(q.visual_config_json, '{"x":null,"y":[]}') AS visual_config_json,
+       q.rows_sql, w.position, w.width, w.height, w.grid_col, w.grid_row, q.project_id,
+       q.builder_json,
+       CASE WHEN q.folder_id IS NOT NULL THEN q.id END AS saved_question_id,
+       q.folder_id AS saved_folder_id,
+       w.created_at,
+       MAX(w.updated_at, COALESCE(q.updated_at, w.updated_at)) AS updated_at
+  FROM widgets w LEFT JOIN questions q ON q.id = w.question_id;
+
+-- السؤال الخاص يذهب مع بطاقته، ولو حُذفت مع لوحتها أو تبويبها
+CREATE TRIGGER drop_private_question AFTER DELETE ON widgets
+WHEN old.question_id IS NOT NULL
+BEGIN
+    DELETE FROM questions WHERE id = old.question_id AND folder_id IS NULL;
+END;
+
+CREATE TEMP TABLE questions_check (broken INTEGER CHECK (broken = 0));
+INSERT INTO questions_check SELECT COUNT(*) FROM pragma_foreign_key_check;
+DROP TABLE temp.questions_check;
+COMMIT;
+PRAGMA foreign_keys = ON;
+```
+* **لا يضيع شيء:** المفاتيح مطفأة، وإلا حذف `DROP TABLE widgets` التنبيهات (`CASCADE`) وفرّغ `query_logs.widget_id`. معرّف البطاقة لا يتغير، فيبقى `alerts.widget_id` و`query_logs.widget_id` و`hidden_widgets_json` و`failed_widgets_json` على بطاقاتها. سؤال البطاقة المنقولة يأخذ معرّفها، ولا يعتمد الكود على ذلك. الفحص قبل `COMMIT` يُرجع كل شيء إن انكسر مفتاح.
+* **`cards`** للقراءة وحدها: القوائم والتشغيل والمخطط المصغّر والبحث والأقفال والتنبيهات. **إلا سجل الاستعلامات:** يربط `widgets` ثم `questions` صراحةً، لأن view فيه ربط على يمين `LEFT JOIN` يُبنى كاملاً مع كل قراءة (جُرّب بـ`EXPLAIN QUERY PLAN`). وترحيل لاحق يعيد بناء أحد الجدولين يحذف الـview والمشغّل أولاً ثم يعيدهما.
+* **قواعد المستودع:** `widgets.question_id` لا يتغير بعد الإنشاء (تحويل بطاقة بين نص واستعلام: `422 invalid_input`). السؤال الخاص له بطاقة واحدة و`filters_json = '[]'`. 5,000 سؤال محفوظ في النسخة.
+* **اختبار الترحيل** (`bi-store/tests/questions_migration.rs`): قاعدة على 015 (`MIGRATOR.run_to(15)`) فيها قاعدتا بيانات، ولوحتان إحداهما بتبويبات، وبطاقة SQL مرتبة بمصدر صفوف، وبطاقة منشئ، ونص، وعنوان، وبطاقة محذوفة أعلى معرّفاً، وتنبيه بمستلم وحدث، وتقرير يستثني بطاقة، وسجلات لبطاقتين وللمستعرض. تُفتح بـ`db::open` ثم: كل صف في `cards` يساوي صفه القديم في `widgets` عموداً عموداً، والتنبيه ومستلمه وحدثه والتقرير والسجلات كما كانت بمعرّفاتها، و`PRAGMA foreign_key_check` فارغ، و`foreign_keys` = 1، وبطاقة جديدة معرّفها أكبر من المحذوفة، وحذف لوحة يحذف أسئلتها الخاصة ويُبقي المحفوظ، وحذف سؤال مستعمل، أو قاعدة أو مجلد فيه سؤال، يُرفض.
+
 ## 7. نموذج الأمان
 
 1. **المحرك هو الحد الحقيقي:** لكل مشروع مستخدم قراءة خاص، ورابطه في `.env` تحت `env_url_key` أو حقوله من شاشة الإدارة (الخطة 2.22). مشروعان لا يشتركان في مستخدم ولا في pool.
@@ -1382,7 +1535,7 @@ CREATE UNIQUE INDEX one_role_per_user ON user_roles(user_id);
    | MySQL | `GRANT SELECT ON db_x.*` | `SET SESSION TRANSACTION READ ONLY` | `max_execution_time` (بالميلي ثانية) |
    | MariaDB | مثل MySQL | مثل MySQL | `max_statement_time` (بالثواني) |
    | PostgreSQL (بعد v1) | `GRANT CONNECT` و`USAGE` على المخطط و`SELECT` على جداوله | `default_transaction_read_only = on` | `statement_timeout` |
-   | SQLite (بعد v1) | الملف يُفتح `mode=ro` | `PRAGMA query_only = ON` | لا خادم يقتله؛ يُحسم في مرحلته (القسم 10) |
+   | SQLite (الخطة 2.34) | الملف يُفتح للقراءة فقط (`mode=ro`) ولا يُنشأ | `PRAGMA query_only = ON` و`trusted_schema = OFF` | معالج تقدّم من `sqlx` يقطعه عند موعده |
 
 2. **الجلسة:** عند فتح كل اتصال: إعداد القراءة فقط ومتغير قتل الاستعلام من الجدول أعلاه. MySQL أم MariaDB يُكشف من `SELECT VERSION()` (يحوي `MariaDB`). `tokio::time::timeout` فوقهما يوقف الانتظار في Rust فقط، والخادم هو من يقتل الاستعلام.
    * **إبطال الـpool:** أي تعديل أو تعطيل للمشروع من `/admin/projects/:id` يُغلق الـpool الخاص به ويزيله من الذاكرة فوراً، فيُفتح من جديد بالإعدادات الجديدة عند الطلب التالي. الاستعلامات الجارية تكمل حتى مهلتها.
@@ -1390,6 +1543,7 @@ CREATE UNIQUE INDEX one_role_per_user ON user_roles(user_id);
    * `statement_cache_capacity(16)` بدل 100 الافتراضية، لأن كل اتصال يحتفظ بكاشه.
    * **وضع النصوص يفرضه مِجهَر (الخطة 2.27):** `template.rs` والحارس يفترضان أن `\` يهرّب داخل النص و`"..."` نص في MySQL، وأن `\` لا يهرّب في PostgreSQL إلا في `E'...'`. فإن خالفت القاعدة ذلك رأى الحارس استعلاماً غير الذي يُنفَّذ. لذلك تفرضه الجلسة عند فتح كل اتصال، في أمر الإعداد الموجود نفسه بلا ذهاب إضافي إلى القاعدة: MySQL وMariaDB يحذفان `NO_BACKSLASH_ESCAPES` و`ANSI_QUOTES` من `sql_mode`، ومعهما الأوضاع المجمّعة التي تعيد `ANSI_QUOTES` إن بقيت في القائمة (`ANSI`، و`ORACLE` و`MSSQL` و`POSTGRESQL` و`DB2` و`MAXDB` في MariaDB)، ويبقيان غيرها كما ضبطه مدير القاعدة، وPostgreSQL يضبط `standard_conforming_strings = on`. `SET SESSION TRANSACTION READ ONLY` يبقى أمراً مستقلاً، لأن متغير `transaction_read_only` لا يوجد في MariaDB قبل 11.1. فالاتصال الجديد في MySQL ثلاثة أوامر كما كان، وفي PostgreSQL أمر واحد.
    * **`sqlx` لا يسجّل نص الاستعلام (الخطة 2.27):** خيارات كل pool لقاعدة مشروع تطفئ سجل `sqlx` (`log_statements` و`log_slow_statements` إلى `Off`)، لأن سطر الاستعلام البطيء فيه SQL كاملاً بمستوى `WARN`. الخادم يسجّل نتيجة كل تشغيل بنفسه بلا SQL.
+   * **SQLite (الخطة 2.34):** لا خادم، فالاتصال يُفتح للقراءة فقط بلا إنشاء، وإعداده `query_only = ON` و`trusted_schema = OFF` (فلا تستدعي views الملف ومشغّلاته دالة غير معلَّمة آمنة) و`cache_size` بحد 1 MB للاتصال كقاعدة التطبيق، و`hard_heap_limit` 128 MB للعملية (القسم 0، 2.34)، وسجل `sqlx` مطفأ كما أعلاه. قبل كل قراءة يُضبط معالج تقدّم بموعدها، و`busy_timeout` بمهلة المشروع، فقفل كاتب آخر على الملف لا يُبقي الاتصال أطول منها.
 3. **الحدود وقت القراءة:** القراءة تتوقف عند `max_rows` أو `max_bytes`، ثم يُغلق الاتصال صراحةً (`close().await` على اتصال الـpool) ولا يعود إليه. لا يُعدَّل نص الاستعلام. النتيجة المقطوعة تُعلَّم `truncated` في الواجهة والسجل.
    * **`max_bytes` هو حجم مخزن الإخراج** (JSON أو CSV) الذي تُكتب فيه الخلايا مباشرة، لا حجم الصفوف الخام. هكذا يساوي الحدُّ الذاكرةَ المحجوزة فعلاً.
    * المخزن قطع ثابتة الحجم (64 KB) تُرسل كما هي في جسم الاستجابة، لا `Vec` واحد يتضاعف حجمه وينسخ محتواه عند كل توسعة.
@@ -1407,6 +1561,7 @@ CREATE UNIQUE INDEX one_role_per_user ON user_roles(user_id);
    * يُمنع استخدام Regex لفحص أمان SQL.
    * **دوال PostgreSQL التي تأخذ جدولاً أو استعلاماً نصاً (الخطة 2.27):** الحارس يفحص اسم الدالة لا نص حجتها، فتُرفض بـ`sql_forbidden_function` كل دالة تُخرج صفوف جدول أو مخطط أو قاعدة يُسمّى بنص (`table_to_xml*` و`schema_to_xml*` و`database_to_xml*`)، وكل دالة تشغّل استعلاماً مكتوباً في نص (`query_to_xml*` و`cursor_to_xml*` و`ts_stat` و`ts_rewrite`)، بأي شكل كُتب اسمها (مؤهلاً بـ`pg_catalog.` أو بحروف كبيرة).
    * **SQL يكتبه غير المدير (الخطة 2.32)،** فالحارس صار حداً أمامه، ويرفض للجميع (`sql_forbidden_function` أو رمز الرفض المناسب): كل تعليق `/*!` و`/*M!` في MySQL وMariaDB و`--` يليه فراغ غير ASCII، ومتغيرات `@@` غير `time_zone` و`system_time_zone` و`lc_time_names`، و`CURRENT_USER` و`USER()` وأخواتهما، وفحص الأقفال المسماة وانتظار النسخ. وفي PostgreSQL: دوال `pg_` غير `pg_typeof` و`pg_size_pretty` و`pg_size_bytes` و`pg_column_size` و`pg_backend_pid`، و`U&"..."`، ووسم `$` بغير حروف ASCII، و`TABLE` على كتالوج النظام، وأنواع `reg*` غير `regconfig` و`regdictionary`، وما يغيّر الجلسة. واتصال MySQL الذي نصه فيه `@` يُغلق بعده فلا يبقى متغير لغيره. القائمة الكاملة في `docs/reports/perm-sec.md`.
+   * **SQLite (الخطة 2.34):** لهجة `SQLiteDialect`. `ATTACH` و`DETACH` و`PRAGMA` و`VACUUM` (ومنه `VACUUM INTO` الذي يكتب نسخة من الملف ولو كان الاتصال للقراءة) و`REINDEX` و`ANALYZE`: `sql_not_select` (أو `sql_unsupported` لما لا يحلله `sqlparser`، وكلاهما رفض). المؤهِّل الوحيد `main` بلا حساسية لحالة الأحرف، و`temp` وغيره `sql_foreign_database`. جداول النظام (`sqlite_*` و`pragma_*` و`dbstat`) مؤهلةً أو لا: `sql_foreign_database`. الدوال `load_extension` و`fts3_tokenizer` ودوال الطرفية (`readfile` و`writefile` و`edit` و`fsdir` و`zipfile`)، وكل `sqlite_*` و`pragma_*`، و`randomblob` و`zeroblob`، و`changes` و`total_changes` و`last_insert_rowid`: `sql_forbidden_function`. بايت NUL في النص: `sql_unsupported`. `ATTACH` يعمل على اتصال للقراءة فقط ويقرأ ملفاً آخر، وSQLite يقبل اسماً بين `'...'` موضع اسم الجدول (`FROM 'sqlite_master'`) فيُحكم عليه كالاسم بين `"..."`، و`pragma_database_list` يعيد مسار الملف على الخادم. فالحارس وحده يمنع ذلك، ولكل رفض اختبار.
 7. **المستعرض:**
    * أسماء الجداول والأعمدة تُفحص مقابل نسخة من `INFORMATION_SCHEMA` (Strict Whitelist)، ثم تُحاط بـBackticks. قيم البحث تُربط (`bind`).
    * البحث في عمود واحد يختاره المستخدم.
@@ -1508,6 +1663,7 @@ CREATE UNIQUE INDEX one_role_per_user ON user_roles(user_id);
     * **تشغيل بطاقة** (run والتصدير والصفوف وقيم الفلتر): رؤية لوحتها، وقاعدتها مفعّلة. لا منحة على القاعدة.
     * **التصفح** (المستعرض وفهرسه وصفوفه وتصديره، والجداول في البحث): منحة على القاعدة، وهي مفعّلة.
     * **مكان واحد:** هذه الثلاثة في `rbac.rs` وحده، والوراثة تُحسب من شجرة واحدة تُقرأ مرة للطلب.
+    * **السؤال المحفوظ (الخطة 2.33):** رؤيته برؤية مجلده، وتشغيله من صفحته بها وبقاعدة مفعّلة. كتابته وأقفاله في القسم 8.
 
 ---
 
@@ -1537,6 +1693,7 @@ CREATE UNIQUE INDEX one_role_per_user ON user_roles(user_id);
 | **Admin** | `/admin/mail`, `/admin/schedules`, `/admin/alerts` | `admin` | البريد والتقارير المجدولة والتنبيهات (الخطة 2.25) |
 | **Mail** | `GET`/`POST /schedules/:id/leave`, `GET`/`POST /alerts/:id/leave` | المستلم نفسه | إيقاف وصول البريد إليه (الخطة 2.25) |
 | **Editor** | `POST /projects/:id/preview-sql` | `admin`، أو من يبني ويستخدم القاعدة | معاينة قبل الحفظ (الخطة 2.32) |
+| **Questions** | `GET /questions`, `GET /questions/:id`, `POST /questions/:id/run`, `GET /questions/:id/filters/:name/values` | المجلد | الأسئلة المحفوظة (الخطة 2.33) |
 | **Admin** | `/admin/roles` | `admin` | الأدوار (الخطة 2.32) |
 | **Explorer** | `GET /projects/:id/schema` | المستعرض | الجداول والأعمدة والعلاقات (وللإكمال التلقائي) |
 | **Explorer** | `GET /projects/:id/tables/:table/rows` | المستعرض | `page`, `per_page`, `sort_by`, `sort_dir`, `search_col`, `search`, `filter_col`, `filter_val` |
@@ -1545,6 +1702,7 @@ CREATE UNIQUE INDEX one_role_per_user ON user_roles(user_id);
 | **Admin** | `PUT /admin/projects/:id/labels/:table` | `admin` | أسماء جدول وأعمدته (الخطة 2.23) |
 | **Admin** | `/admin/projects`, `/admin/users` | `admin` | إدارة الكيانات، و`POST /admin/projects/:id/test` لاختبار الاتصال |
 | **Build** | `/admin/folders`, `/admin/dashboards`, `/admin/tabs`, `/admin/widgets` | `admin`، أو من يبني (مسارات البناء) | المجلدات واللوحات والبطاقات |
+| **Build** | `/admin/questions`, `POST /admin/widgets/:id/question` | `admin`، أو من يبني | كتابة الأسئلة، وحفظ بطاقة سؤالاً (الخطة 2.33) |
 
 حذف مجلد فيه لوحات أو مجلدات، أو قاعدة لها بطاقات، يرد `409` برمز `not_empty` (الخطة 2.31).
 
@@ -1726,7 +1884,8 @@ CREATE UNIQUE INDEX one_role_per_user ON user_roles(user_id);
 // POST /admin/projects و PUT /admin/projects/:id: الجسم هو Project بلا id، وconnection فيه password بدل has_password.
 // قواعد connection وpassword في فقرة "قاعدة المشروع من الشاشة" بعد هذه الأشكال.
 // name وdb_name غير فارغين. slug من [a-z0-9-]، وenv_url_key من [A-Z0-9_]. الحدود الأربعة أكبر من صفر.
-// kind غير "mysql" و"postgres" (الخطة 2.21): 422 source_kind_unsupported. slug أو env_url_key مكرر: 409 conflict.
+// kind غير "mysql" و"postgres" و"sqlite" (الخطة 2.34): 422 source_kind_unsupported. slug أو env_url_key مكرر: 409 conflict.
+// postgres وsqlite بـenv_url_key وحده: connection غير null يرد 422 invalid_input. وdb_name في sqlite هو "main" وإلا 422 invalid_input.
 // DELETE مشروع فيه مجلدات: 409 not_empty.
 
 // Folder (الخطة 2.31). GET /admin/folders يعيد كل المجلدات مسطّحة: [Folder] بـparent_id ثم sort_order.
@@ -1825,7 +1984,7 @@ CREATE UNIQUE INDEX one_role_per_user ON user_roles(user_id);
 * **طريقة واحدة:** `env_url_key` و`connection` كلاهما `null` أو كلاهما غير `null`: `422 invalid_input`. `connection` مع `kind = "postgres"`: `422 invalid_input` (القسم 0، الإصدار 2.22).
 * **الحقول:** `host` من 1 إلى 255 حرفاً بلا مسافات، و`port` من 1 إلى 65535، و`user` من 1 إلى 80 حرفاً غير فارغ، و`password` من 1 إلى 256 حرفاً. مخالفة: `422 invalid_input`. الواجهة تفحصها قبل الإرسال.
 * **`SECRET_KEY`:** 64 حرفاً hex، أي 32 بايت (`openssl rand -hex 32`)، يُقرأ عند الإقلاع. قيمة بصيغة أخرى: الخادم لا يبدأ، ورسالته تذكر اسم المتغير لا قيمته. غيابه لا يمنع الإقلاع.
-* **بلا `SECRET_KEY`:**
+* **بلا `SECRET_KEY` (قبل 2.1.1؛ بعده يُنشأ `secret.key`):**
   * طلب فيه `password` نصاً: `503 secret_key_missing`، ولا يُحفظ شيء.
   * حفظ بلا كلمة جديدة (`password: null`) يعمل، لأنه لا يشفّر شيئاً.
   * تشغيل مشروع له كلمة محفوظة: `503 secret_key_missing`.
@@ -1846,7 +2005,7 @@ CREATE UNIQUE INDEX one_role_per_user ON user_roles(user_id);
 
 **منشئ الأسئلة (الخطة 2.23):**
 ```jsonc
-// BuilderDef: widgets[].builder، وعمود widgets.builder_json. struct في bi-store بـdeny_unknown_fields، ونوع TypeScript مطابق.
+// BuilderDef: widgets[].builder، وعمود questions.builder_json (الخطة 2.33). struct في bi-store بـdeny_unknown_fields، ونوع TypeScript مطابق.
 { "version": 1,
   "table": "orders",
   "joins": [ { "table": "customers", "kind": "left", "from": "orders", "column": "customer_id", "ref_column": "id" } ],
@@ -2237,6 +2396,71 @@ ORDER BY `month` ASC
 * **المعاينة:** `POST /projects/:id/preview-sql` يقبل `sql` أو `builder` (واحد منهما بالضبط)، بلا `widget_id`. الواجهة تضع `limit` المعاينة في التعريف، وتقترح القيم بتعريف فيه تقسيم على العمود وحد 200.
 * **ما يبقى للمدير وحده** من `/admin/*`: المستخدمون والأدوار والقواعد والتنبيهات والتقارير والروابط العامة والإعدادات والهوية والسجل.
 
+**الأسئلة المحفوظة (الخطة 2.33).** الجدول في `016_questions.sql`. "يرى" و"يبني" هنا على مجلد السؤال، و"يستخدم" على قاعدته. الأقسام أعلاه تصف البطاقة الخاصة، وتبقى كما هي.
+
+```jsonc
+// القراءة: لمن يرى المجلد، وإلا 403 forbidden. معرّف غير موجود، أو سؤال خاص ببطاقة: 404 not_found.
+
+// GET /questions: المحفوظة في المجلدات المرئية، بالعنوان ثم المعرّف. ?folder_id=3 لمجلد واحد (غير موجود 404، غير مرئي 403).
+[ { "id": 7, "folder_id": 3, "title": "…", "chart_type": "line", "project_id": 2,
+    "updated_at": "…", "dashboard_count": 2 } ]          // كل لوحة تستعمله، المرئية وغيرها
+
+// GET /questions/:id
+{ "id": 7, "folder_id": 3, "title": "…", "chart_type": "line", "project_id": 2,
+  "sql_query": "SELECT …", "rows_sql": null,           // يغيبان بقاعدة widgets[] نفسها، على مجلد السؤال
+  "builder": null,                                     // للمدير ولمن يبني؛ يغيب لغيرهما
+  "visual_config": { "x": "day", "y": ["total"] },
+  "filters": [ … ],                                    // بشكل filters في GET /dashboards/:id
+  "can_build": true,
+  "lock": null,                                        // "public_link" | "alerts"، لمن يبني غير المدير
+  "dashboards": [ { "id": 9, "folder_id": 4, "title": "…" } ],   // لوحاته التي يراها، بالعنوان
+  "hidden_dashboards": 0 }                             // عدد التي لا يراها
+
+// POST /questions/:id/run: { "filters": { … } } بقواعد run على فلاتر السؤال، ومنها التاريخ النسبي. الرد والرموز كرد run.
+//   حدود قاعدته وخانة التزامن المشتركة، بلا كاش. السجل: source = "question" بلا widget_id.
+// GET /questions/:id/filters/:name/values: كمسار قيم اللوحة (1000 صف و256 KB، و404 لفلتر غير موجود أو بلا استعلام)، بلا كاش.
+
+// POST /admin/questions (201 بشكل GET) و PUT /admin/questions/:id (200). builder وrows_sql اختياريان، والباقي إلزامي.
+{ "folder_id": 3, "title": "…", "chart_type": "line", "project_id": 2, "sql_query": "SELECT …",
+  "builder": null, "rows_sql": null, "visual_config": { … }, "filters": [ … ] }
+// فحوص البطاقة (title وsql_query وvisual_config وbuilder وrows_sql)، وchart_type ليس text ولا heading،
+//   وفحوص فلاتر اللوحة (الأسماء، وtab وcard محجوزان، وvalues_query، وrange_to). folder_id وproject_id موجودان.
+//   وإلا 422 invalid_input. السؤال المحفوظ رقم 5,001: 409 conflict. لا حد آخر غير حدود البطاقة وجسم الطلب.
+// DELETE /admin/questions/:id (204). تستعمله لوحة: 409 question_in_use ولا يتغير شيء؛ الواجهة تسمّيها من GET.
+```
+**كتابة السؤال لغير المدير** (دوال فحص البطاقة نفسها في مسارات البناء):
+* **الإنشاء:** يبني في `folder_id` ويستخدم القاعدة، وSQL المنشئ يكتبه الخادم.
+* **التعديل:** يبني في المجلد الحالي والجديد. من لا يستخدم القاعدة يغيّر العنوان ونوع الرسم وشكله وحدها: تغيير السؤال أو القاعدة `403 forbidden`، وإرسال SQL `403 sql_not_allowed`، وتغيير الفلاتر أو نقل المجلد `403 edit_locked`. واستعلام قيم على قاعدة لا يستخدمها يبقى كالمحفوظ، كما في اللوحة.
+* **القفل:** سؤال له بطاقة في لوحة لها رابط عام، أو بطاقة عليها تنبيه، لا يعدّله: `403 edit_locked`. ولو كانت اللوحة في مجلد لا يراه.
+* **الحذف:** يبني في المجلد.
+* كل تعديل يُسقط كاش كل بطاقات السؤال.
+
+**السؤال على اللوحة:**
+```jsonc
+// GET /dashboards/:id: كل بطاقة تضيف "question": null | { "id": 7, "open": true }. غير null لسؤال محفوظ، وopen: يرى مجلده.
+//   الصفحة العامة لا تحملها.
+// POST /admin/widgets، شكل ثانٍ يضع سؤالاً محفوظاً (201 مع البطاقة):
+{ "dashboard_id": 1, "question_id": 7, "tab_id": null, "position": 3, "width": 2, "height": 2 }
+// PUT /admin/widgets/:id لبطاقة سؤال محفوظ: المكان وحده، وquestion_id نفسه. غير هذا الشكل لها، أو هذا الشكل لغيرها: 422 invalid_input.
+{ "question_id": 7, "tab_id": null, "position": 3, "width": 2, "height": 2 }
+// DELETE /admin/widgets/:id يحذف البطاقة، والسؤال المحفوظ يبقى.
+
+// POST /admin/widgets/:id/question: { "folder_id": 3 } يحفظ بطاقة استعلام سؤالاً (200 مع البطاقة). معرّفها وتنبيهاتها كما هي.
+//   تُنسخ إلى السؤال فلاتر اللوحة التي يسمّيها sql_query أو rows_sql. محفوظة أصلاً: 409 conflict.
+//   text أو heading، أو مجلد غير موجود: 422 invalid_input. حد 5,000 كما أعلاه.
+```
+* **مكان بطاقة السؤال المحفوظ وحجمها وحذفها** لغير المدير: البناء في مجلد اللوحة وقفلها وقفل البطاقة كاليوم، ولا تلزمه القاعدة ولا مجلد السؤال. و`width` و`height` بحدود البطاقة.
+* **صلاحية الإضافة:** قواعد البطاقة الجديدة وقفل اللوحة، ويرى مجلد السؤال، ويستخدم قاعدته وقواعد استعلامات القيم التي تُنسخ، وإلا `403 forbidden`. `question_id` غير موجود أو خاص: `422 invalid_input`.
+* **صلاحية الحفظ سؤالاً:** قواعد تعديل البطاقة وقفلها، ويبني في `folder_id`، ويستخدم قاعدتها وقواعد استعلامات القيم المنسوخة، وإلا `403 forbidden`.
+* **النسخ عند الإضافة** (في معاملة البطاقة نفسها): كل فلتر في السؤال ليس في اللوحة اسمه يُضاف في آخرها. `range_to` يسقط إن لم يبقَ الاقتران صحيحاً (`pairing_is_valid`)، هنا وعند الحفظ سؤالاً. على غير المدير قاعدة إضافة فلتر نفسها (`filter_change_locked`): فلتر يسمّيه SQL على قاعدة لا يستخدمها `403 edit_locked`.
+* **التشغيل على اللوحة:** متغيرات القالب فلاتر اللوحة، ومعها فلاتر السؤال التي ليس لها اسم فيها **بلا قيمة**. القيم من الطلب والرابط العام والتقرير والتنبيه لفلاتر اللوحة وحدها. مكان واحد لكل طرق تشغيل البطاقة.
+
+**ما يتغير في مسارات موجودة:**
+* `GET /workspace/tree`: كل مجلد يضيف `"question_count"`: أسئلته المحفوظة المباشرة، و0 لـ`path_only`. باستعلام مجمّع واحد.
+* `GET /search/index`: يضيف `"questions": [ { "id", "folder_id", "title", "chart_type" } ]` من المجلدات المرئية، و`cards` تُسقط بطاقات الأسئلة التي في هذه القائمة، فلا يتكرر السؤال.
+* `GET /admin/query-logs*`: مصدر `question`، ومفتاح مجموعته `question:<project_id>`.
+* `DELETE` لمجلد فيه سؤال محفوظ، أو لقاعدة لها أسئلة: `409 not_empty`. وقفل SQL على نقل المجلد يشمل SQL أسئلته (`403 edit_locked`).
+
 ## 9. الواجهة والتجربة
 
 * **الاتجاه:** `dir="rtl"` في v1. الخصائص المنطقية وحدها، حتى يعمل `ltr` حين تُضاف الإنجليزية. محرر SQL دائماً `ltr`. الأرقام والمعرّفات والتواريخ بـ`tabular-nums`.
@@ -2384,9 +2608,9 @@ ORDER BY `month` ASC
    * **المحلل:** علامة المتغير `$1, $2` بدل `?`، والأسماء بين `"..."`، والنصوص `$$...$$` و`E'...'`.
    * **الحارس:** رفض `pg_sleep` و`pg_read_file` و`pg_ls_dir` و`lo_import` و`dblink`، والسماح بالمخططات (schemas) المضبوطة للمشروع فقط.
    * **المستعرض:** العدد التقريبي من `pg_class.reltuples`.
-3. **SQLite:** مجلد `sqlite/` وvariant جديد.
-   * الملف يُفتح للقراءة فقط، ومساره يجب أن يكون داخل مجلد مسموح (`SQLITE_ALLOWED_DIR`).
-   * **مشكلة معروفة:** لا خادم يقتل الاستعلام البطيء، وانتهاء المهلة في Rust لا يوقفه. تُحسم طريقة الإيقاف (مثل `sqlite3_interrupt`) أول هذه المرحلة.
+3. **SQLite (الخطة 2.34):** مجلد `sqlite/` وvariant جديد.
+   * الملف يُفتح للقراءة فقط، ومساره في متغير البيئة رابطاً `sqlite:///...`. سقط `SQLITE_ALLOWED_DIR`: المسار يكتبه صاحب الخادم في البيئة، لا شاشة الإدارة (القسم 0، 2.34).
+   * **الإيقاف محسوم:** معالج تقدّم من `sqlx` يقطع الاستعلام عند موعده (القسم 7، البند 2).
 4. **GA4 وMicrosoft Clarity (كل البيانات في مكان واحد):** crate جديد `bi-sync` بمهمة سحب يومية إلى قاعدة `analytics` منفصلة يكتب فيها السحب وحده، بمستخدم MySQL خاص بالكتابة. مستخدم القراءة لكل مشروع يُعطى `SELECT` عليها، والحارس يسمح لكل مشروع بقائمة قواعد إضافية. يضيف `SyncSource { Ga4, Clarity }`.
    * **Clarity:** 10 طلبات يومياً لكل مشروع، وآخر 1 إلى 3 أيام فقط. ما قبل أول سحب يضيع ولا يُسترجع.
    * **GA4:** Data API بحساب خدمة (service account)، ويمكن سحب البيانات القديمة.
@@ -2428,7 +2652,7 @@ ORDER BY `month` ASC
    4. **قاعدة المشروع من الشاشة:**
       * حقول الاتصال في نموذج المشروع، وزر اختبار الاتصال الموجود.
       * كلمة المرور تُشفَّر بـ`ChaCha20-Poly1305` بمفتاح `SECRET_KEY` من البيئة (32 بايت)، ولا يعيدها الـAPI أبداً، ولا تُكتب في السجل.
-      * بلا `SECRET_KEY` تُرفض الإضافة من الشاشة برمز خطأ واضح، ويبقى `env_url_key` يعمل.
+      * بلا `SECRET_KEY` يُستعمل `secret.key` الذي يُنشأ عند أول تشغيل (2.1.1)، ويبقى `env_url_key` يعمل.
       * الحفظ يبطل الـpool كما اليوم. نسخة احتياطية بلا المفتاح لا تفتح أي قاعدة.
       * العقد في القسم 6 (`006_project_connection.sql`) والقسم 8 فقرة "قاعدة المشروع من الشاشة" (الخطة 2.22). MySQL وMariaDB وحدهما من الشاشة الآن.
    5. **أداة النقل تنشئ المشاريع:** سكربت التصدير يحفظ لكل قاعدة في Metabase المحرك والعنوان والمنفذ واسم القاعدة واسم المستخدم، بلا كلمة المرور. الأداة تنشئ مشروعاً لكل قاعدة فيها أسئلة، و`--map` يبقى لمن يريد مشروعاً موجوداً. لا يُفتح مساره قبل دمج `import-parity` و`import-mbql`، لأنهما يعدّلان الملفات نفسها. القواعد في المرحلة 7، فقرة "ما أضافته الخطة 2.22" (دُمج المساران).

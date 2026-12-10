@@ -142,13 +142,21 @@ Percentages in the card above count finished items, not the size of each item. W
 
 ## Quick start
 
-Once a release is published, one command starts Mijhar (it needs a settings file and a data volume):
+You need [Docker Desktop](https://www.docker.com/products/docker-desktop/) and a browser. Nothing else, and no settings file.
 
-```sh
-docker run -d --name mijhar -p 127.0.0.1:8080:8080 -v mijhar-data:/var/lib/mijhar --env-file mijhar.env ghcr.io/xjoc/mijhar:latest
-```
+1. Run this one command in a terminal:
 
-The [install guide](docs/deploy/install.md) covers the settings file, the Linux binary with systemd, building from source, the first admin and HTTPS. To move from Metabase, see [docs/deploy/metabase.md](docs/deploy/metabase.md) (in Arabic for now).
+   ```sh
+   docker run -d --name mijhar --restart unless-stopped -p 127.0.0.1:8080:8080 -v mijhar-data:/var/lib/mijhar ghcr.io/xjoc/mijhar:latest
+   ```
+
+2. Open <http://localhost:8080> in your browser. Type the address exactly like this: Mijhar refuses changes sent from any other address, even `127.0.0.1`.
+3. The setup page asks for your email, your name and a password of at least 10 characters. This account is the admin.
+4. Add your database at <http://localhost:8080/settings/databases> (**Settings**, then **Database connections**): press **Add database**, fill in the host, port, user, password and database name, and save. **Test connection** checks it.
+
+> **A database on the same computer:** type `host.docker.internal` as the host, not `localhost`. Inside Docker, `localhost` is Mijhar itself.
+
+Then build your dashboards. Everything Mijhar keeps, including the key that encrypts your database passwords, stays in the `mijhar-data` volume, so it survives restarts and updates. Only this computer can open the address. To share Mijhar with colleagues, run it on a server: the [install guide](docs/deploy/install.md) covers that, the Linux binary with systemd, building from source and backups. To move from Metabase, see [docs/deploy/metabase.md](docs/deploy/metabase.md) (in Arabic for now).
 
 <details>
 <summary><b>For developers</b></summary>
