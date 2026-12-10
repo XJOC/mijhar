@@ -7,7 +7,7 @@
 
 use bi_store::json_fields::FilterKind;
 
-use crate::classify::{CardVariable, RangeEnd};
+use crate::classify::{self, CardVariable, RangeEnd};
 use crate::tags::Column;
 
 /// The three widgets in use; any other is skipped.
@@ -73,13 +73,18 @@ impl<'t> Conversion<'t> {
                     variable(self.range_end(TO), FilterKind::Date, " (إلى)"),
                 ),
             ],
-            Widget::Month => vec![variable(self.tag.to_owned(), FilterKind::Date, "")],
+            Widget::Month => vec![variable(self.name(), FilterKind::Date, "")],
             Widget::Text => vec![CardVariable {
                 multiple: true,
                 column: self.source.clone(),
-                ..variable(self.tag.to_owned(), FilterKind::Text, "")
+                ..variable(self.name(), FilterKind::Text, "")
             }],
         }
+    }
+
+    /// The variable of a widget that makes one.
+    fn name(&self) -> String {
+        classify::filter_name(self.tag).into_owned()
     }
 
     fn range_end(&self, end: &str) -> String {
@@ -124,17 +129,17 @@ impl<'t> Conversion<'t> {
                 ]
             }
             Widget::Month => {
-                let start = format!("DATE_FORMAT({}, '%Y-%m-01')", use_of(self.tag));
+                let start = format!("DATE_FORMAT({}, '%Y-%m-01')", use_of(&self.name()));
                 vec![format!(
                     "{col} >= {start} AND {col} < {start} + INTERVAL 1 MONTH"
                 )]
             }
-            Widget::Text => vec![format!("{col} IN ({})", use_of(self.tag))],
+            Widget::Text => vec![format!("{col} IN ({})", use_of(&self.name()))],
         }
     }
 }
 
-fn use_of(name: &str) -> String {
+pub(super) fn use_of(name: &str) -> String {
     ["{{", name, "}}"].concat()
 }
 

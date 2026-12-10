@@ -1,7 +1,25 @@
+//! `query_logs`: one row written per run, and the reads of the log screen.
+
+mod around;
+mod facets;
+mod filter;
+mod groups;
+#[cfg(test)]
+mod plan_tests;
+mod row;
+mod runs;
+
 use sqlx::SqlitePool;
 
 use crate::error::StoreError;
 use crate::models::{QuerySource, QueryStatus};
+
+pub use around::{Around, read as around};
+pub use facets::{DatabaseRuns, Facets, UserRuns};
+pub use filter::{GroupKey, LogFilter, UserFilter};
+pub use groups::{Figures, Group};
+pub use row::{CardColumns, CardRef, DatabaseRef, Tick};
+pub use runs::{Cursor, Run, Sort, count, page};
 
 /// One run of a query, as `query_logs` records it.
 #[derive(Debug, Clone)]
@@ -15,6 +33,22 @@ pub struct NewQueryLog {
     pub status: QueryStatus,
     /// The stable `code()` of the error, never its message.
     pub error_code: Option<&'static str>,
+}
+
+/// The log by group, with the counts behind its filters.
+#[derive(Debug, Clone)]
+pub struct Overview {
+    pub groups: Vec<Group>,
+    pub facets: Facets,
+}
+
+/// Read in one transaction, so every figure is of the same moment.
+pub async fn overview(pool: &SqlitePool, filter: &LogFilter) -> Result<Overview, StoreError> {
+    let mut tx = pool.begin().await?;
+    let groups = groups::read(&mut tx, filter).await?;
+    let facets = facets::read(&mut tx, filter).await?;
+    tx.commit().await?;
+    Ok(Overview { groups, facets })
 }
 
 /// A missing project, user or widget is `NotFound`.

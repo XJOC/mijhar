@@ -11,6 +11,10 @@ use crate::builder::BuilderDef;
 use crate::error::StoreError;
 use crate::json_fields::{self, DashboardFilter, VisualConfig};
 
+mod query;
+
+pub use query::{QuerySource, QueryStatus};
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type)]
 #[sqlx(rename_all = "lowercase")]
 pub enum Role {
@@ -398,36 +402,6 @@ impl TryFrom<WidgetInFolderRow> for WidgetInFolder {
             folder_id: row.folder_id,
         })
     }
-}
-
-/// The one list of query sources: `query_logs.source` has no `CHECK` since
-/// `008_drill_share.sql`, so a new source is a variant here and no migration.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type)]
-#[sqlx(rename_all = "lowercase")]
-pub enum QuerySource {
-    Dashboard,
-    Explorer,
-    Editor,
-    Export,
-    /// The rows behind a clicked mark.
-    Drill,
-    /// A run on behalf of a public link, which has no user.
-    Public,
-    /// A card of a scheduled report; no user ran it.
-    Schedule,
-    /// An alert's check; no user ran it.
-    Alert,
-}
-
-/// Matches the `CHECK` on `query_logs.status`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type)]
-#[sqlx(rename_all = "lowercase")]
-pub enum QueryStatus {
-    Ok,
-    Error,
-    Timeout,
-    Blocked,
-    Truncated,
 }
 
 #[cfg(test)]
