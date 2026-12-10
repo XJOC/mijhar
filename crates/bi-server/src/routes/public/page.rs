@@ -56,6 +56,8 @@ struct PublicWidget {
     position: i64,
     width: i64,
     height: i64,
+    col: Option<i64>,
+    row: Option<i64>,
 }
 
 impl PublicDashboard {
@@ -91,6 +93,8 @@ impl PublicDashboard {
                     position: widget.position,
                     width: widget.width,
                     height: widget.height,
+                    col: widget.place.map(|place| place.col),
+                    row: widget.place.map(|place| place.row),
                 })
                 .collect(),
         }

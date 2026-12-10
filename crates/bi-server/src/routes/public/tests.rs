@@ -9,6 +9,7 @@ use axum::http::{Method, Request, StatusCode, header};
 use bi_engine::limits::Output;
 use bi_store::json_fields::PublicFilters;
 use bi_store::models::Role;
+use bi_store::repos::arrangement::{self, Placement};
 use bi_store::repos::{dashboards, public_links, tabs};
 use serde_json::{Value, json};
 
@@ -125,9 +126,11 @@ async fn a_link_opens_a_page_of_its_own_fields_only() {
         [
             "body",
             "chart_type",
+            "col",
             "height",
             "id",
             "position",
+            "row",
             "tab_id",
             "title",
             "visual_config",
@@ -136,6 +139,28 @@ async fn a_link_opens_a_page_of_its_own_fields_only() {
     );
     assert_eq!(card["id"], json!(widget));
     assert_eq!(sent.body["tabs"][0]["name"], json!("First"));
+}
+
+#[tokio::test]
+async fn a_visitor_gets_the_places_of_an_arranged_board() {
+    let (_dir, state) = test_support::state().await.unwrap();
+    let (_project, dashboard, widget) = board(&state).await;
+    let (_id, token) = make_link(&state, dashboard, json!({})).await;
+    let card = open(&state, &token).await.body["widgets"][0].clone();
+    assert_eq!((&card["col"], &card["row"]), (&Value::Null, &Value::Null));
+
+    let place = Placement {
+        id: widget,
+        col: 2,
+        row: 3,
+        width: 3,
+        height: 1,
+    };
+    arrangement::save(&state.pool, dashboard, None, &[place])
+        .await
+        .unwrap();
+    let card = open(&state, &token).await.body["widgets"][0].clone();
+    assert_eq!((&card["col"], &card["row"]), (&json!(2), &json!(3)));
 }
 
 #[tokio::test]

@@ -180,6 +180,7 @@
   "errors.not_empty": "لا يمكن الحذف قبل تفريغ محتواه",
   "errors.conflict": "القيمة مستعملة في عنصر آخر، اختر غيرها",
   "errors.invalid_input": "بعض الحقول غير صحيحة، راجعها وأعد المحاولة",
+  "errors.role_in_use": "لا يُحذف دور له أصحاب. أسند لهم دوراً آخر أولاً",
   "errors.project_inactive": "القاعدة معطّلة",
   "errors.invalid_credentials": "البريد أو كلمة المرور غير صحيحة",
   "errors.too_many_attempts": "محاولات كثيرة فاشلة، انتظر ١٥ دقيقة ثم أعد المحاولة",

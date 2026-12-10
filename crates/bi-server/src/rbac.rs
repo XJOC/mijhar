@@ -162,6 +162,7 @@ mod tests {
                     project_id,
                 })
                 .collect(),
+            build_folders: Vec::new(),
         }
     }
 

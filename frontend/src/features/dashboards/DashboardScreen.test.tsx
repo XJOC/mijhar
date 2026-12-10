@@ -15,7 +15,7 @@ const LATEST_SQL = 'SELECT id, total FROM orders ORDER BY id DESC LIMIT 5';
 
 function widget(id: number, title: string, chart: Widget['chart_type'], sql: string | null): Widget {
   const y = chart === 'kpi' ? ['sales'] : [];
-  const card: Widget = { id, dashboard_id: 3, tab_id: null, title, chart_type: chart, body: null, visual_config: { x: null, y, money: [] }, position: id, width: 2, height: 1, project_id: 1 };
+  const card: Widget = { id, dashboard_id: 3, tab_id: null, title, chart_type: chart, body: null, visual_config: { x: null, y, money: [] }, position: id, width: 2, height: 1, col: null, row: null, project_id: 1 };
   return sql === null ? card : { ...card, sql_query: sql };
 }
 

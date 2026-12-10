@@ -56,6 +56,8 @@ const fromAnalytics: Widget = {
   position: 0,
   width: 2,
   height: 2,
+  col: null,
+  row: null,
   project_id: 2,
 };
 

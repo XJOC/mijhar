@@ -22,7 +22,7 @@ const TREE: WorkspaceTree = {
 };
 
 function widget(id: number, partial: Partial<Widget> = {}): Widget {
-  return { id, dashboard_id: 100, tab_id: null, title: `card ${String(id)}`, chart_type: 'kpi', body: null, visual_config: { x: null, y: [], money: [] }, position: 0, width: 1, height: 1, project_id: 1, ...partial };
+  return { id, dashboard_id: 100, tab_id: null, title: `card ${String(id)}`, chart_type: 'kpi', body: null, visual_config: { x: null, y: [], money: [] }, position: 0, width: 1, height: 1, col: null, row: null, project_id: 1, ...partial };
 }
 
 function view(id: number, widgets: Widget[]): DashboardView {

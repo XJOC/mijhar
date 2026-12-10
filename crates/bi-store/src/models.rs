@@ -28,6 +28,9 @@ pub struct User {
     /// PHC string of an argon2id hash; `None` means no password sign-in.
     pub password_hash: Option<String>,
     pub role: Role,
+    /// The written role of a viewer. `None` for an admin and for a viewer
+    /// with only the built-in role.
+    pub role_id: Option<i64>,
     pub is_active: bool,
     pub created_at: NaiveDateTime,
     pub updated_at: NaiveDateTime,
@@ -47,6 +50,7 @@ impl std::fmt::Debug for User {
                 &self.password_hash.as_ref().map(|_| "<redacted>"),
             )
             .field("role", &self.role)
+            .field("role_id", &self.role_id)
             .field("is_active", &self.is_active)
             .field("created_at", &self.created_at)
             .field("updated_at", &self.updated_at)
@@ -136,11 +140,14 @@ pub struct FolderPermission {
     pub folder_id: i64,
 }
 
-/// Everything granted to one user, as stored.
+/// What one user is granted, as `repos::permissions` reads it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UserPermissions {
     pub folders: Vec<FolderPermission>,
     pub databases: Vec<DatabasePermission>,
+    /// The folders of `folders` where the user builds, with everything under
+    /// them. Only a written role gives this.
+    pub build_folders: Vec<i64>,
 }
 
 /// How the cards of every dashboard are set apart: `Seamed` lets them touch
@@ -240,6 +247,14 @@ pub struct Tab {
     pub position: i64,
 }
 
+/// A card's cell on the board's four columns, counted from 1: its inline
+/// start and its top row (`repos::arrangement`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Place {
+    pub col: i64,
+    pub row: i64,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Widget {
     pub id: i64,
@@ -259,6 +274,8 @@ pub struct Widget {
     pub position: i64,
     pub width: i64,
     pub height: i64,
+    /// `None` until its tab is arranged: the card then flows by `position`.
+    pub place: Option<Place>,
     /// The database it reads from. `None` only on a text or heading card,
     /// which reads none.
     pub project_id: Option<i64>,
@@ -285,6 +302,8 @@ pub(crate) struct WidgetRow {
     position: i64,
     width: i64,
     height: i64,
+    grid_col: Option<i64>,
+    grid_row: Option<i64>,
     project_id: Option<i64>,
     builder_json: Option<String>,
     created_at: NaiveDateTime,
@@ -308,6 +327,10 @@ impl TryFrom<WidgetRow> for Widget {
             position: row.position,
             width: row.width,
             height: row.height,
+            place: row
+                .grid_col
+                .zip(row.grid_row)
+                .map(|(col, row)| Place { col, row }),
             project_id: row.project_id,
             builder: row
                 .builder_json
@@ -391,6 +414,7 @@ mod tests {
             oidc_sub: None,
             password_hash: Some("$argon2id$secret-hash".into()),
             role: Role::Admin,
+            role_id: None,
             is_active: true,
             created_at: at,
             updated_at: at,

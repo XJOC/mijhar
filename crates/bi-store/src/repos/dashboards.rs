@@ -5,6 +5,7 @@ use sqlx::{SqliteExecutor, SqlitePool};
 use crate::error::StoreError;
 use crate::json_fields::{self, DashboardFilter};
 use crate::models::{Dashboard, DashboardRow, DashboardSummary};
+use crate::repos::arrangement::Spot;
 use crate::repos::tabs::{self, TabError};
 use crate::repos::widgets::{self, WidgetInput};
 
@@ -36,7 +37,8 @@ pub async fn create_with_widgets(
     let mut tx = pool.begin().await?;
     let dashboard: Dashboard = insert(&mut *tx, folder_id, input).await?.try_into()?;
     for widget in widgets {
-        widgets::insert(&mut *tx, dashboard.id, widget).await?;
+        let spot = Spot::unplaced(widget.position);
+        widgets::insert(&mut *tx, dashboard.id, widget, spot).await?;
     }
     tx.commit().await?;
     Ok(dashboard)
@@ -70,7 +72,8 @@ pub async fn create_with_tabs(
                 tab_id: Some(tab_id),
                 ..widget.clone()
             };
-            widgets::insert(&mut *tx, dashboard.id, &placed).await?;
+            let spot = Spot::unplaced(placed.position);
+            widgets::insert(&mut *tx, dashboard.id, &placed, spot).await?;
         }
     }
     tx.commit().await?;

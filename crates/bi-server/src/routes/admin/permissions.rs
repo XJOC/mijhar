@@ -78,7 +78,7 @@ pub async fn for_user(
     State(state): State<AppState>,
     QueryParams(query): QueryParams<PermissionsQuery>,
 ) -> Result<Json<PermissionsBody>, AppError> {
-    let perms = permissions::for_user(&state.pool, query.user_id).await?;
+    let perms = permissions::own(&state.pool, query.user_id).await?;
     Ok(Json(perms.into()))
 }
 

@@ -16,6 +16,8 @@ function widget(id: number, position: number): Widget {
     position,
     width: 2,
     height: 2,
+    col: null,
+    row: null,
     project_id: 1,
   };
 }
@@ -95,6 +97,8 @@ function textCard(id: number, kind: 'text' | 'heading', tabId: number | null): W
     position: 4,
     width: kind === 'text' ? 3 : 4,
     height: kind === 'text' ? 2 : 1,
+    col: null,
+    row: null,
     project_id: 1,
   };
 }

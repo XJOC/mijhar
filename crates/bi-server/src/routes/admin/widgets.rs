@@ -11,7 +11,7 @@ use bi_store::json_fields::{Click, VisualConfig};
 use bi_store::models::{ChartType, Widget};
 use bi_store::repos::projects;
 use bi_store::repos::widgets::{self, WidgetInput};
-use bi_store::widget_rules::{content_fits, visual_config_fits};
+use bi_store::widget_rules::{HEIGHTS, WIDTHS, content_fits, visual_config_fits};
 use serde::{Deserialize, Serialize};
 
 use crate::auth::AdminUser;
@@ -19,11 +19,6 @@ use crate::error::AppError;
 use crate::routes::admin::tabs as tabs_route;
 use crate::routes::input::{JsonBody, PathParams, require};
 use crate::state::AppState;
-
-/// The grid has four columns and rows of one fixed height; a widget spans one
-/// to three of those rows (section 9 of the plan).
-const WIDTHS: std::ops::RangeInclusive<i64> = 1..=4;
-const HEIGHTS: std::ops::RangeInclusive<i64> = 1..=3;
 
 #[derive(Debug, Serialize)]
 pub struct WidgetBody {
@@ -51,6 +46,10 @@ pub struct WidgetBody {
     position: i64,
     width: i64,
     height: i64,
+    /// The card's cell on the four columns, both `null` until its tab is
+    /// arranged.
+    col: Option<i64>,
+    row: Option<i64>,
     /// The database the widget reads from; `null` for a text or heading
     /// card, which reads none.
     project_id: Option<i64>,
@@ -99,6 +98,8 @@ impl WidgetBody {
             position: widget.position,
             width: widget.width,
             height: widget.height,
+            col: widget.place.map(|place| place.col),
+            row: widget.place.map(|place| place.row),
             project_id: widget.project_id,
             builder: for_admin.then_some(widget.builder),
             alerts: None,
@@ -312,6 +313,8 @@ mod tests {
         expected["rows_sql"] = Value::Null;
         expected["rows"] = json!(false);
         expected["builder"] = Value::Null;
+        expected["col"] = Value::Null;
+        expected["row"] = Value::Null;
         assert_eq!(sent.body, expected);
 
         let mut update = body(dashboard.id);

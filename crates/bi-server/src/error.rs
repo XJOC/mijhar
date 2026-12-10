@@ -142,7 +142,10 @@ impl AppError {
             Self::Store(err) => {
                 let status = match err {
                     StoreError::NotFound => StatusCode::NOT_FOUND,
-                    StoreError::NotEmpty | StoreError::Conflict => StatusCode::CONFLICT,
+                    StoreError::NotEmpty | StoreError::Conflict | StoreError::RoleInUse => {
+                        StatusCode::CONFLICT
+                    }
+                    StoreError::InvalidInput => StatusCode::UNPROCESSABLE_ENTITY,
                     StoreError::Database(_) | StoreError::Migrate(_) => {
                         StatusCode::INTERNAL_SERVER_ERROR
                     }

@@ -26,6 +26,8 @@ function card(id: number, tab: Tab | null, kind: Widget['chart_type'], extra: Pa
     position: id,
     width: 2,
     height: 1,
+    col: null,
+    row: null,
     project_id: 1,
     ...extra,
   };
