@@ -1,7 +1,7 @@
 //! Counts the SQLite statements one request runs, from what `sqlx` logs.
 
-use axum::body::to_bytes;
-use axum::http::{Method, StatusCode};
+use axum::body::{Body, to_bytes};
+use axum::http::{Method, Request, StatusCode};
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
 use tower::ServiceExt;
 
@@ -39,8 +39,13 @@ impl Counted {
     /// The statements one `GET` of `uri` ran. The body is read to its end and
     /// thrown away, however large it is.
     pub async fn statements(&self, uri: &str, cookie: &str) -> usize {
-        let (capture, _guard) = Capture::start_for_threads(self.threads);
         let request = api_request(Method::GET, uri, Some(cookie), None);
+        self.statements_of(request).await
+    }
+
+    /// `statements` of any request that answers `200`.
+    pub async fn statements_of(&self, request: Request<Body>) -> usize {
+        let (capture, _guard) = Capture::start_for_threads(self.threads);
         let response = crate::routes::router(self.state.clone())
             .oneshot(request)
             .await

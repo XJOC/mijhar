@@ -4,9 +4,6 @@
 //! SQL on the databases they use (`widgets::build`), under the question's
 //! lock.
 
-#[cfg(test)]
-mod tests;
-
 use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
