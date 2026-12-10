@@ -101,7 +101,6 @@ export function CardsTable({ attention, others, received, selected, sort, scope,
         onPickRun={onPickRun}
       />
     ));
-  const walk = (key: string | undefined) => key !== undefined && onMove(key);
   return (
     <>
       <div
@@ -109,9 +108,9 @@ export function CardsTable({ attention, others, received, selected, sort, scope,
         aria-label={t('querylog.cards_label')}
         aria-readonly="true"
         onKeyDown={(event) => {
-          const row = moveRowFocus(event);
-          if (row !== null) {
-            walk([...attention, ...others][[...event.currentTarget.querySelectorAll('[data-row]')].indexOf(row)]?.key);
+          const key = moveRowFocus(event);
+          if (key !== null) {
+            onMove(key);
           }
         }}
       >

@@ -1,6 +1,6 @@
-import { DATE_LOCALE, plural, t } from '../../../i18n';
+import { DATE_LOCALE, t } from '../../../i18n';
 import { fill } from '../../dashboards/drill';
-import { parseServerTime } from '../../mail/alertTime';
+import { agoLabel, parseServerTime } from '../../mail/alertTime';
 
 // The log shows the browser's own clock, and "today" and "yesterday" follow its day.
 
@@ -75,16 +75,6 @@ export function fullTime(text: string): string {
 
 /** "قبل 13 دقيقة" or "قبل ساعتين" within the day; further back, the moment itself. */
 export function relative(text: string, now: Date): string {
-  const minutes = Math.floor((now.getTime() - parseServerTime(text).getTime()) / MINUTE_MS);
-  if (minutes < 1) {
-    return t('time.now');
-  }
-  if (minutes < 60) {
-    return plural('time.ago_minutes', minutes, String(minutes));
-  }
-  if (daysApart(text, now) === 0) {
-    const hours = Math.floor(minutes / 60);
-    return plural('time.ago_hours', hours, String(hours));
-  }
-  return when(text, now);
+  const recent = now.getTime() - parseServerTime(text).getTime() < 60 * MINUTE_MS;
+  return recent || daysApart(text, now) === 0 ? agoLabel(text, now) : when(text, now);
 }

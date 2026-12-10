@@ -38,7 +38,7 @@ export function RunRow({ run, path, selected, tabbable, dated, now, onOpen }: Ru
   const duration = seconds(run.duration_ms);
   const actor = actorName(run);
   return (
-    <div role="row" data-row tabIndex={tabbable ? 0 : -1} aria-selected={selected} onClick={() => onOpen(run.id)} onKeyDown={(event) => opensRow(event) && onOpen(run.id)} className={`${ROW} ${RUN_COLUMNS}`}>
+    <div role="row" data-row={run.id} tabIndex={tabbable ? 0 : -1} aria-selected={selected} onClick={() => onOpen(run.id)} onKeyDown={(event) => opensRow(event) && onOpen(run.id)} className={`${ROW} ${RUN_COLUMNS}`}>
       <div role="gridcell" className={CELL}>
         <span dir="ltr" className="justify-self-end font-mono text-figure text-ink-2 @max-[640px]:col-start-2 @max-[640px]:row-start-2 @max-[640px]:text-mono-small @max-[640px]:text-muted rtl:justify-self-start">
           {secondsClock(run.created_at)}

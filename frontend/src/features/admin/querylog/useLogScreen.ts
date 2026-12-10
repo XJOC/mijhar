@@ -53,7 +53,8 @@ export function useLogScreen(view: LogView, paging: Paging, sort: CardSort | nul
     groups: groups.data,
     page: runs.data,
     cardCount: current === undefined ? null : kept,
-    runCount: counts?.runs ?? (onCards ? null : (runs.data?.total ?? null)),
+    // The run list's own total where it is read, so the tab and the pager cannot disagree.
+    runCount: (onCards ? undefined : runs.data?.total) ?? counts?.runs ?? null,
     failedCount: counts?.failed ?? null,
     error: main.error,
     retry: () => void main.refetch(),

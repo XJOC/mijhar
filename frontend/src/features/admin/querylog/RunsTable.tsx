@@ -92,10 +92,9 @@ export function RunsTable({ page, paging, selected, now, onOpen, onMove }: RunsT
         aria-label={t('querylog.runs_label')}
         aria-readonly="true"
         onKeyDown={(event) => {
-          const row = moveRowFocus(event);
-          const run = row === null ? undefined : page.runs[[...event.currentTarget.querySelectorAll('[data-row]')].indexOf(row)];
-          if (run !== undefined) {
-            onMove(run.id);
+          const id = moveRowFocus(event);
+          if (id !== null) {
+            onMove(Number(id));
           }
         }}
       >

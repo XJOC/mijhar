@@ -15,8 +15,8 @@ export const HEAD_CELL = 'truncate px-3';
 
 export const SORT_BUTTON = 'inline-flex items-center gap-1 font-medium text-ink-2';
 
-/** The arrows, Home and End move between rows; the row now focused, or null for any other key. */
-export function moveRowFocus(event: KeyboardEvent<HTMLElement>): HTMLElement | null {
+/** The arrows, Home and End move between rows; what the row now focused names itself, or null for any other key. */
+export function moveRowFocus(event: KeyboardEvent<HTMLElement>): string | null {
   const rows = [...event.currentTarget.querySelectorAll<HTMLElement>('[data-row]')];
   const at = rows.indexOf(document.activeElement as HTMLElement);
   const to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: rows.length - 1 }[event.key];
@@ -26,7 +26,7 @@ export function moveRowFocus(event: KeyboardEvent<HTMLElement>): HTMLElement | n
   event.preventDefault();
   const next = rows[Math.min(rows.length - 1, Math.max(0, to))] ?? null;
   next?.focus();
-  return next;
+  return next?.dataset.row ?? null;
 }
 
 /** Enter and Space open the focused row. */

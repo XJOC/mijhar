@@ -5,7 +5,7 @@ import type { RunTick } from '../../../api/queryLog';
 import { t } from '../../../i18n';
 import { fill } from '../../dashboards/drill';
 import { runStamp } from './logTime';
-import { FAILED, seconds, STATUS_TONE, statusWord, type Tone } from './logWords';
+import { FAILED, seconds, STATUS_TONE, statusWord, stripAlt, type Tone } from './logWords';
 import { Dot, Figures } from './marks';
 import { columnOf, editColumn, indexAt, LARGE, SMALL, STRIP, tickHeight } from './stripGeometry';
 
@@ -102,6 +102,7 @@ export function RunStrip({ strip, limit, size, now, onPick, ringed, editedAt = n
     }
   };
   const hovered = hover === null ? undefined : strip[hover.index];
+  const failed = strip.filter(([, , status]) => FAILED.has(status)).length;
   return (
     <span dir="ltr" className="block">
       <svg viewBox={`0 0 ${String(width)} ${String(height)}`} preserveAspectRatio="none" aria-hidden="true" className={`cursor-pointer overflow-visible ${BOX[size]}`} onPointerMove={move} onPointerLeave={leave} onClick={pick}>
@@ -116,6 +117,7 @@ export function RunStrip({ strip, limit, size, now, onPick, ringed, editedAt = n
         {edit !== null && <line x1={edit * column} x2={edit * column} y1={0} y2={height} strokeWidth={1.5} vectorEffect="non-scaling-stroke" className="stroke-ink-2" />}
         {ring >= 0 && <rect x={columnOf(ring, strip.length) * column + 0.5} y={0.5} width={column - 1} height={height - 1} strokeWidth={1.5} vectorEffect="non-scaling-stroke" className="fill-none stroke-accent" />}
       </svg>
+      <span className="sr-only">{stripAlt(strip.length, failed)}</span>
       {hover !== null && hovered !== undefined && <Tip tick={hovered} at={hover} now={now} />}
     </span>
   );

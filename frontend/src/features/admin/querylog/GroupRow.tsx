@@ -3,7 +3,7 @@ import { t } from '../../../i18n';
 import { fill } from '../../dashboards/drill';
 import { formatNumber } from '../../dashboards/charts/format';
 import { CELL, opensRow, ROW } from './listRows';
-import { FAILED, runsText, seconds, stateLine, stateOf, stripAlt, subjectTitle } from './logWords';
+import { runsText, seconds, stateLine, stateOf, subjectTitle } from './logWords';
 import { Dot, Figures } from './marks';
 import { RunStrip } from './RunStrip';
 
@@ -46,9 +46,8 @@ function Figured({ group, duration }: { group: LogGroup; duration: string }) {
 export function GroupRow({ group, path, selected, tabbable, now, onOpen, onPickRun }: GroupRowProps) {
   const { word, tone } = stateOf(group);
   const duration = group.avg_ok_ms === null ? '—' : seconds(group.avg_ok_ms);
-  const failedTicks = group.strip.filter(([, , status]) => FAILED.has(status)).length;
   return (
-    <div role="row" data-row tabIndex={tabbable ? 0 : -1} aria-selected={selected} onClick={() => onOpen(group.key)} onKeyDown={(event) => opensRow(event) && onOpen(group.key)} className={`${ROW} ${CARD_COLUMNS}`}>
+    <div role="row" data-row={group.key} tabIndex={tabbable ? 0 : -1} aria-selected={selected} onClick={() => onOpen(group.key)} onKeyDown={(event) => opensRow(event) && onOpen(group.key)} className={`${ROW} ${CARD_COLUMNS}`}>
       <div role="gridcell" className={CELL}>
         <span className={`truncate text-title-card @max-[640px]:col-start-1 @max-[640px]:row-start-1 ${group.source === 'dashboard' ? 'font-medium text-muted' : 'font-semibold'}`}>{subjectTitle(group)}</span>
         <span className="truncate text-label-small text-muted @max-[640px]:col-start-1 @max-[640px]:row-start-2">{path}</span>
@@ -64,7 +63,6 @@ export function GroupRow({ group, path, selected, tabbable, now, onOpen, onPickR
       <div role="gridcell" className={CELL}>
         <span className="@max-[640px]:col-start-2 @max-[640px]:row-start-3 @max-[640px]:mt-1">
           <RunStrip strip={group.strip} limit={group.project.query_timeout_ms} size="small" now={now} onPick={(runId) => onPickRun(group.key, runId)} />
-          <span className="sr-only">{stripAlt(group.strip.length, failedTicks)}</span>
         </span>
       </div>
       <Figured group={group} duration={duration} />
