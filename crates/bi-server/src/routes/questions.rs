@@ -7,6 +7,7 @@ mod tests;
 
 use axum::Json;
 use axum::extract::State;
+use bi_store::StoreError;
 use bi_store::builder::BuilderDef;
 use bi_store::json_fields::VisualConfig;
 use bi_store::models::{ChartType, Question, Role, UserPermissions};
@@ -20,7 +21,7 @@ use crate::dates::timestamp;
 use crate::error::AppError;
 use crate::rbac::locks::{Lock, question_lock};
 use crate::rbac::{self, FolderAccess, Reader};
-use crate::routes::access::grants_and_folders;
+use crate::routes::access::{grants_and_folders, listed_folders};
 use crate::routes::admin::dashboards::FilterBody;
 use crate::routes::input::{PathParams, QueryParams};
 use crate::state::AppState;
@@ -112,13 +113,13 @@ pub async fn list(
     let access = FolderAccess::new(user.role, &perms, &tree);
     let folder_ids: Vec<i64> = match params.folder_id {
         Some(id) => {
-            tree.get(id).ok_or(bi_store::StoreError::NotFound)?;
+            tree.get(id).ok_or(StoreError::NotFound)?;
             if !access.sees(id) {
                 return Err(AppError::Forbidden);
             }
             vec![id]
         }
-        None => crate::routes::access::listed_folders(&tree, &access)
+        None => listed_folders(&tree, &access)
             .into_iter()
             .map(|folder| folder.id)
             .filter(|&id| access.sees(id))

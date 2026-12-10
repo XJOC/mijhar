@@ -217,8 +217,14 @@ async fn update_own(
     id: i64,
     mut fields: WidgetUpdate,
 ) -> Result<(), AppError> {
-    // A missing widget is `not_found` before anything about the body.
-    let card = widgets::get_with_builder(&state.pool, id).await?;
+    // A missing widget is `not_found` before anything about the body. Only a
+    // builder's change is compared with the saved definition, so an admin can
+    // still write over one that no longer reads.
+    let card = if user.is_admin() {
+        widgets::get(&state.pool, id).await?
+    } else {
+        widgets::get_with_builder(&state.pool, id).await?
+    };
     // A saved question's content is written from its own page.
     if card.widget.question.is_some() {
         if !user.is_admin() {

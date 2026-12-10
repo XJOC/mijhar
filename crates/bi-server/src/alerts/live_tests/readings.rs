@@ -89,10 +89,10 @@ async fn a_null_a_missing_column_and_no_rows_fail_the_check_with_their_codes() {
         "UPDATE questions SET sql_query = 'SELECT 70 AS v' \
          WHERE id = (SELECT question_id FROM widgets WHERE id = ?)",
     )
-        .bind(null.id)
-        .execute(&w.state.pool)
-        .await
-        .unwrap();
+    .bind(null.id)
+    .execute(&w.state.pool)
+    .await
+    .unwrap();
     w.check(a.id, Trigger::Scheduled, "2026-12-09 11:00:00")
         .await;
     assert_eq!(w.get(a.id).await.state, State::Met);

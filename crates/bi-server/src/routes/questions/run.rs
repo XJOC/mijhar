@@ -7,7 +7,7 @@ use axum::response::Response;
 use bi_engine::executor::{Format, Query};
 use bi_store::StoreError;
 use bi_store::models::QuerySource;
-use bi_store::repos::{projects, questions};
+use bi_store::repos::projects;
 
 use super::open;
 use crate::auth::CurrentUser;
@@ -62,8 +62,7 @@ pub async fn values(
     let access = folder_access(&state.pool, user.role, user.id).await?;
     // Before the filter is looked up, so someone who may not open the question
     // learns nothing about which filters it has.
-    let question = questions::get(&state.pool, id).await?;
-    rbac::run_check(user.role, &access, question.folder_id, None)?;
+    let question = open(&state, &access, id).await?;
     let list = question
         .filters
         .into_iter()
