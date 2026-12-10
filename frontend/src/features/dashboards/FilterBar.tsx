@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react';
 import type { DashboardFilter, FilterValues } from '../../api/types';
 import { Button } from '../../components/Button';
 import { t } from '../../i18n';
+import { useSubjectText } from '../questions/words';
 import { FilterField } from './FilterField';
 import { isListFilter } from './filters';
 import { PeriodChip } from './PeriodChip';
@@ -30,6 +31,7 @@ function sameValues(a: FilterValues, b: FilterValues, filters: DashboardFilter[]
  * bar's remount on the new link does not drop what was typed.
  */
 export function FilterBar({ owner, filters, applied, onApply }: FilterBarProps) {
+  const words = useSubjectText();
   const [draft, setDraft] = useState(applied);
   const changed = !sameValues(draft, applied, filters);
   // Two paired date filters show as one chip, first in the bar, and apply at once.
@@ -45,7 +47,7 @@ export function FilterBar({ owner, filters, applied, onApply }: FilterBarProps) 
   return (
     <form
       onSubmit={handleSubmit}
-      aria-label={t('filters.title')}
+      aria-label={words('filters.title')}
       noValidate
       className="mt-4.5 mb-3.5 flex flex-wrap items-center gap-2 max-phone:gap-1.5"
     >

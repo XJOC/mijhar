@@ -2559,5 +2559,7 @@
   "question.value_failed_none": "The question shows every value until you choose.",
   "question.value_no_match_labelled": "The list does not hold every value, and search does not reach past it. Ask whoever builds the question to narrow its source.",
   "question.note_not_run": "Run the query to see the result before saving",
-  "question.updated": "Edited {when}"
+  "question.updated": "Edited {when}",
+  "question.render_failed": "This could not be drawn",
+  "question.missing_column": "The chart settings name a column the query does not return. Edit the question. Column:"
 }

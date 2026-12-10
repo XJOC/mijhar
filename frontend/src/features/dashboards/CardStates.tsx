@@ -146,9 +146,10 @@ export function CardError({
 
 /** A card that threw while drawing; `reset` draws it again. */
 export function CardRenderFailed({ kind, onRetry }: { kind: ChartType; onRetry: () => void }) {
+  const words = useSubjectText();
   return (
     <StateMessage short={isKpiLike(kind)} actions={<Button onClick={onRetry}>{t('action.retry')}</Button>}>
-      <span role="alert">{t('widget.render_failed')}</span>
+      <span role="alert">{words('widget.render_failed')}</span>
     </StateMessage>
   );
 }
