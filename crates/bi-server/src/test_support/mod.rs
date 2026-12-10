@@ -2,6 +2,7 @@
 
 pub mod cards;
 pub use cards::{SECRET_KEY, state_with_key};
+pub mod counting;
 pub mod fixtures;
 pub mod locks;
 pub mod reports;
