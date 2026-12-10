@@ -18,19 +18,20 @@ import { Monogram } from '../Monogram';
 import { byName } from '../OpenTables';
 import { useWorkspaceTree } from '../useWorkspaceTree';
 import { engineLabel, mostRows } from './dataModel';
-import { CELL_COLUMNS, seamedGridClass } from './grids';
+import { CELL_COLUMNS, useGridShape } from './grids';
 import { TableCell } from './TableCell';
 
 function Cells({ projectId, schema, labels, text }: { projectId: number; schema: Schema; labels: LabelIndex; text: string }) {
   const shown = byName(filterTables(schema.tables, text, (name) => tableLabel(labels, name)));
   const most = mostRows(schema.tables);
+  const { grid, cell } = useGridShape();
   if (shown.length === 0) {
     return <EmptyState message={t('explorer.no_match')} />;
   }
   return (
-    <ul className={`${seamedGridClass} ${CELL_COLUMNS}`}>
+    <ul className={`${grid} ${CELL_COLUMNS}`}>
       {shown.map((table) => (
-        <TableCell key={table.name} projectId={projectId} table={table} labels={labels} most={most} />
+        <TableCell key={table.name} projectId={projectId} table={table} labels={labels} most={most} className={cell} />
       ))}
     </ul>
   );
@@ -62,17 +63,18 @@ function Headline({ database, count, text, onText }: { database: WorkspaceDataba
 }
 
 function CellSkeletons() {
+  const { grid, cell } = useGridShape();
   return (
-    <div role="status" aria-label={t('state.loading')} aria-busy="true" className={`${seamedGridClass} ${CELL_COLUMNS}`}>
+    <div role="status" aria-label={t('state.loading')} aria-busy="true" className={`${grid} ${CELL_COLUMNS}`}>
       {Array.from({ length: 10 }, (_, index) => (
-        <div key={index} className="h-24 -ms-px -mt-px border border-seam bg-panel" />
+        <div key={index} className={`${cell} h-24`} />
       ))}
     </div>
   );
 }
 
 /**
- * `/data/:id`: the tables of one database as a seamed grid sorted by name,
+ * `/data/:id`: the tables of one database as a grid sorted by name,
  * each with a rule of its row count. The sidebar lists the database without
  * its tables here, so the page is the only list of them.
  */

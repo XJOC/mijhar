@@ -4,7 +4,7 @@ import type { RecentView } from '../../api/navigation';
 import type { WorkspaceDashboard, WorkspaceTree } from '../../api/types';
 import { Icon } from '../../components/icons';
 import { t } from '../../i18n';
-import { seamedCellClass, seamedGridClass } from '../workspace/data/grids';
+import { useGridShape } from '../workspace/data/grids';
 import { Monogram } from '../workspace/Monogram';
 import { allDashboards } from '../workspace/treeModel';
 import { placeLine } from './browseModel';
@@ -43,9 +43,10 @@ export function recentCards(recent: readonly RecentView[], tree: WorkspaceTree):
 
 /** A table: the same 5:2 frame as a board, holding the table mark, then the name in monospace and its database. */
 function TableTile({ card }: { card: Extract<RecentCard, { kind: 'table' }> }) {
+  const { cell } = useGridShape();
   return (
     <li
-      className={`${seamedCellClass} flex min-w-0 flex-col gap-2.5 p-3 has-[a:focus-visible]:outline-2 has-[a:focus-visible]:-outline-offset-2 has-[a:focus-visible]:outline-accent max-phone:flex-row max-phone:items-center max-phone:gap-3 max-phone:py-2.5`}
+      className={`${cell} flex min-w-0 flex-col gap-2.5 p-3 has-[a:focus-visible]:outline-2 has-[a:focus-visible]:-outline-offset-2 has-[a:focus-visible]:outline-accent max-phone:flex-row max-phone:items-center max-phone:gap-3 max-phone:py-2.5`}
     >
       <span aria-hidden="true" className="grid aspect-[5/2] place-items-center rounded-sm border border-seam bg-bg text-muted max-phone:w-24 max-phone:shrink-0">
         <Icon name="table" size={20} />
@@ -93,12 +94,13 @@ function Empty({ tree }: { tree: WorkspaceTree }) {
 }
 
 export function HomeRecent({ recent, tree }: { recent: readonly RecentView[]; tree: WorkspaceTree }) {
+  const { grid } = useGridShape();
   const cards = recentCards(recent, tree);
   if (cards.length === 0) {
     return <Empty tree={tree} />;
   }
   return (
-    <ul className={`${seamedGridClass} ${RECENT_COLUMNS}`}>
+    <ul className={`${grid} ${RECENT_COLUMNS}`}>
       {cards.map((card) =>
         card.kind === 'dashboard' ? (
           <DashboardTile key={card.key} dashboard={card.dashboard} lines={[card.place, t('home.opened').replace('{when}', card.when)]} />

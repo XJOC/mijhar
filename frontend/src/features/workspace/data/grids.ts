@@ -1,13 +1,25 @@
+import type { Layout } from '../../../api/types';
+import { useBoardLayout } from '../../dashboards/useBoardLayout';
+
+// Seamed: panels share their seams. Every cell has its four borders and is
+// pulled 1px over its neighbours' (the grid pads 1px to make room), so a seam
+// is one line, and a short last row is its own strip with no empty cell drawn.
+// Spaced: 12px apart, each cell in its own frame, as on a spaced board.
+const SHAPES: Record<Layout, { grid: string; cell: string }> = {
+  seamed: { grid: 'grid ps-px pt-px', cell: '-ms-px -mt-px' },
+  spaced: { grid: 'grid gap-3', cell: 'rounded-md' },
+};
+
+const CELL = 'relative border border-seam bg-panel transition-colors duration-150 ease-standard hover:bg-cell-hover';
+
 /**
- * A seamed grid (DESIGN.md, Navigation, Map grids): panels and cells share
- * their seams, and a short last row is its own strip, so no empty cell is
- * drawn. Every cell has its four borders and is pulled 1px over its neighbours'
- * (the grid pads 1px to make room), so a seam is one line and a row that is not
- * full leaves no stray border behind it.
+ * The grid and the cell of home, a folder page, the databases and a database's
+ * tables, in the organization's card shape (DESIGN.md, Navigation, Map grids).
  */
-export const seamedGridClass = 'grid ps-px pt-px';
+export function useGridShape(): { grid: string; cell: string } {
+  const { grid, cell } = SHAPES[useBoardLayout()];
+  return { grid, cell: `${CELL} ${cell}` };
+}
 
-export const seamedCellClass = 'relative -ms-px -mt-px border border-seam bg-panel transition-colors duration-150 ease-standard hover:bg-cell-hover';
-
-/** Tables: five across, four at 1240px and below, three at 1060px, one on phones. */
+/** Tables and databases: five across, four at 1240px and below, three at 1060px, one on phones. */
 export const CELL_COLUMNS = 'grid-cols-5 max-sheet:grid-cols-4 max-[1060px]:grid-cols-3 max-phone:grid-cols-1';

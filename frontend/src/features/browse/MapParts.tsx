@@ -4,7 +4,7 @@ import { Button } from '../../components/Button';
 import { Icon } from '../../components/icons';
 import { SkeletonBar } from '../../components/Skeleton';
 import { t } from '../../i18n';
-import { seamedCellClass, seamedGridClass } from '../workspace/data/grids';
+import { useGridShape } from '../workspace/data/grids';
 import { MAP_COLUMNS } from './spans';
 
 /** The page's own filter field, at inline-end of the headline row; 260px, the full width on phones. */
@@ -53,9 +53,9 @@ export function NoMatch({ message, onClear }: { message: string; onClear: () => 
   );
 }
 
-function TileSkeleton() {
+function TileSkeleton({ cell }: { cell: string }) {
   return (
-    <li className={`${seamedCellClass} flex flex-col gap-2.5 p-3`}>
+    <li className={`${cell} flex flex-col gap-2.5 p-3`}>
       <span className="block aspect-[5/2] animate-pulse rounded-sm bg-skel" />
       <SkeletonBar className="w-3/5" />
       <SkeletonBar className="h-2 w-2/5" />
@@ -65,11 +65,12 @@ function TileSkeleton() {
 
 /** Tiles' shape while the tree loads. */
 export function TileSkeletons({ count, className = MAP_COLUMNS }: { count: number; className?: string }) {
+  const { grid, cell } = useGridShape();
   return (
     <div role="status" aria-label={t('state.loading')} aria-busy="true">
-      <ul className={`${seamedGridClass} ${className}`}>
+      <ul className={`${grid} ${className}`}>
         {Array.from({ length: count }, (_, index) => (
-          <TileSkeleton key={index} />
+          <TileSkeleton key={index} cell={cell} />
         ))}
       </ul>
     </div>

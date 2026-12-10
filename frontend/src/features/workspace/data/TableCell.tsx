@@ -6,7 +6,6 @@ import { displayName, tableLabel, type LabelIndex } from '../../builder/labels';
 import { formatNumber } from '../../dashboards/charts/format';
 import { NamePair } from '../../explorer/NamePair';
 import { ruleLength } from './dataModel';
-import { seamedCellClass } from './grids';
 
 interface TableCellProps {
   projectId: number;
@@ -14,6 +13,8 @@ interface TableCellProps {
   labels: LabelIndex;
   /** The most rows any table of this database has, which the rule is measured against. */
   most: number;
+  /** The grid's cell, in the organization's card shape. */
+  className: string;
 }
 
 /**
@@ -21,10 +22,10 @@ interface TableCellProps {
  * rule of that count on a log scale, so small and large tables read apart.
  * No icon: every cell is a table. The name's link stretches over the cell.
  */
-export function TableCell({ projectId, table, labels, most }: TableCellProps) {
+export function TableCell({ projectId, table, labels, most, className }: TableCellProps) {
   const rows = table.approx_rows;
   return (
-    <li className={`${seamedCellClass} flex min-h-24 flex-col gap-1.5 p-3.5`}>
+    <li className={`${className} flex min-h-24 flex-col gap-1.5 p-3.5`}>
       <Link
         to={`/data/${String(projectId)}/${encodeURIComponent(table.name)}`}
         className="break-all text-control text-ink no-underline after:absolute after:inset-0 after:content-['']"

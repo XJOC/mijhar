@@ -4,7 +4,7 @@ import type { WorkspaceFolder } from '../../api/types';
 import { Button } from '../../components/Button';
 import { Icon } from '../../components/icons';
 import { t } from '../../i18n';
-import { seamedGridClass } from '../workspace/data/grids';
+import { useGridShape } from '../workspace/data/grids';
 import { dashboardCount } from '../workspace/treeModel';
 import { dashboardsMatching } from './browseModel';
 import { DeleteDashboardStrip, DeleteFolderStrip } from './ConfirmStrips';
@@ -99,11 +99,12 @@ function useBusy(folderId: number): boolean {
 
 /**
  * One folder: its heading, the inline rows (new folder, new dashboard, delete),
- * the way to the folders inside it, its tiles in a seamed grid, and the
+ * the way to the folders inside it, its tiles in a grid, and the
  * dashboard's delete confirmation under them.
  */
 export function FolderGroup({ folder, withHead, place = ONLY, filter = '' }: FolderGroupProps) {
   const { editing } = useEditing();
+  const { grid } = useGridShape();
   const changing = useBusy(folder.id);
   const shown = dashboardsMatching(folder, filter);
   if (filter.trim() !== '' && shown.length === 0) {
@@ -125,7 +126,7 @@ export function FolderGroup({ folder, withHead, place = ONLY, filter = '' }: Fol
       {hasInner && <Inner folders={folder.folders} />}
       {shown.length === 0 && !hasInner && <EmptyFolder folder={folder} />}
       {shown.length > 0 && (
-        <ul className={`${seamedGridClass} ${withHead ? folderColumns(shown.length, busy) : MAP_COLUMNS}`}>
+        <ul className={`${grid} ${withHead ? folderColumns(shown.length, busy) : MAP_COLUMNS}`}>
           {shown.map((dashboard) => (
             <DashboardTile key={dashboard.id} dashboard={dashboard} builds={folder.can_build === true} />
           ))}
