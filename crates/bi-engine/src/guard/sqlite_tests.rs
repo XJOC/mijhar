@@ -1,7 +1,8 @@
 //! What the guard does for a SQLite project. The connection is read-only and
 //! `query_only`, and still `ATTACH` reads another file through it and
 //! `VACUUM INTO` creates one (tried on the SQLite inside the server), so
-//! every refusal here is a wall that has no other behind it.
+//! every refusal here is the first wall, and SQLite's own authorizer
+//! (`sqlite/authorizer`) the second behind it.
 
 use super::check_for;
 use crate::EngineError::{

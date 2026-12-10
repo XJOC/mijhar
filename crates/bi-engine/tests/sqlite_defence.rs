@@ -1,8 +1,11 @@
-//! What keeps a SQLite file safe and the server alive. The guard is the only
-//! wall against `ATTACH` and `VACUUM INTO` (the first test shows it), so the
-//! rest of the walls are checked one by one: the file stays as it was, a
-//! name that is not a regular file is not opened, a query is cut at its
-//! deadline, and one that wants a gigabyte does not get it.
+//! What keeps a SQLite file safe and the server alive. The session options
+//! leave `ATTACH` and `VACUUM INTO` open (the first test shows it), so the
+//! guard is the first wall against them and SQLite's own authorizer the second
+//! (`sqlite/authorizer/tests.rs` shows the engine's connections refusing both,
+//! with the guard out of the way). The rest of the walls are checked one by
+//! one: the file stays as it was, a name that is not a regular file is not
+//! opened, a query is cut at its deadline, and one that wants a gigabyte does
+//! not get it.
 
 #[cfg(test)]
 mod sqlite_support;
@@ -19,7 +22,8 @@ use sqlite_support::{
 use sqlx::Connection as _;
 use sqlx::sqlite::{SqliteConnectOptions, SqliteConnection};
 
-/// The connection the engine makes, without the guard in front of it.
+/// A connection with the engine's session options and nothing else: no guard in
+/// front of it and no authorizer on it.
 async fn engine_connection() -> Result<SqliteConnection, sqlx::Error> {
     let options = SqliteConnectOptions::new()
         .filename(&fixtures().sales)
@@ -29,7 +33,7 @@ async fn engine_connection() -> Result<SqliteConnection, sqlx::Error> {
 }
 
 #[tokio::test]
-async fn the_session_alone_stops_a_write_but_not_attach_or_vacuum_into() {
+async fn the_session_options_alone_stop_a_write_but_not_attach_or_vacuum_into() {
     let dir = &fixtures().dir;
     let mut conn = engine_connection().await.unwrap();
     for sql in [
@@ -44,7 +48,8 @@ async fn the_session_alone_stops_a_write_but_not_attach_or_vacuum_into() {
             .await;
         assert!(attempt.is_err(), "{sql}");
     }
-    // These two get through the session, which is why the guard refuses them.
+    // These two get through the options, which is why the guard refuses them
+    // and the engine adds the authorizer.
     let other = fixtures().other.display().to_string();
     let attach = format!("ATTACH DATABASE '{other}' AS o");
     sqlx::query(sqlx::AssertSqlSafe(attach))

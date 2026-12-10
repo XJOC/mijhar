@@ -12,6 +12,7 @@ cargo clap
 cargo futures-util
 cargo getrandom
 cargo lettre
+cargo libsqlite3-sys
 cargo moka
 cargo openidconnect
 cargo reqwest
