@@ -117,7 +117,9 @@ fn check_identity<'a>(
     }
     let domain = email
         .rsplit_once('@')
-        .map(|(_, domain)| domain.to_lowercase())
+        // Not `to_lowercase`: in Unicode the Kelvin sign lowercases to a
+        // plain k, which would read a look-alike as the listed domain.
+        .map(|(_, domain)| domain.to_ascii_lowercase())
         .ok_or(LoginError::DomainNotAllowed)?;
     if allowed_domains.contains(&domain) {
         Ok(email)
@@ -214,9 +216,11 @@ async fn create_account(
     }
 }
 
-/// `local@domain` with no space and no second `@`, in the length an address has.
+/// `local@domain` in plain ASCII, with no space and no second `@`, in the length
+/// an address has. A letter outside ASCII could lowercase into one inside it
+/// and match another person's account, so no account is made for it.
 fn is_plain_address(email: &str) -> bool {
-    is_email(email) && email.len() <= EMAIL_MAX_LEN
+    is_email(email) && email.is_ascii() && email.len() <= EMAIL_MAX_LEN
 }
 
 /// The part before the `@`, for a person whose provider sends no name.
@@ -225,10 +229,24 @@ fn start_of(email: &str) -> String {
     local.chars().take(NAME_CHARS).collect()
 }
 
-/// A name the provider sent, trimmed and cut; `None` when nothing is left.
+/// A name the provider sent, without control or direction characters, trimmed
+/// and cut; `None` when nothing is left. The person chooses their own name at
+/// the provider, and it lands in the people list and in mail headers, where a
+/// line break would split a header and an override would reorder what an
+/// admin reads.
 fn clean_name(name: Option<&str>) -> Option<String> {
-    let name = name?.trim();
+    let kept: String = name?
+        .chars()
+        .filter(|c| !c.is_control() && !is_direction_mark(*c))
+        .collect();
+    let name = kept.trim();
     (!name.is_empty()).then(|| name.chars().take(NAME_CHARS).collect())
+}
+
+/// The invisible marks that change the order text is shown in: the left and
+/// right marks, the embeddings and overrides, and the isolates.
+fn is_direction_mark(c: char) -> bool {
+    matches!(c, '\u{200e}' | '\u{200f}' | '\u{061c}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
 }
 
 /// The provider owns the display name, so each sign-in copies it over when

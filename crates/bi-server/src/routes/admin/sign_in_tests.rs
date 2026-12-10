@@ -355,3 +355,29 @@ async fn the_environment_list_also_bounds_who_signs_in_at_all() {
     let result = admit(&state, &claims("sub-1", "out@evil.com")).await;
     assert!(result.is_err());
 }
+
+#[tokio::test]
+async fn a_change_from_another_site_is_refused_and_changes_nothing() {
+    let (_dir, state) = test_support::state().await.unwrap();
+    let (_id, cookie) = admin(&state).await;
+    let body = json!({ "auto_create": true, "domains": ["x.com"] });
+    for origin in [None, Some("https://evil.example.com")] {
+        let mut request = axum::http::Request::builder()
+            .method(Method::PUT)
+            .uri(PATH)
+            .header(axum::http::header::COOKIE, &cookie)
+            .header(axum::http::header::CONTENT_TYPE, "application/json");
+        if let Some(origin) = origin {
+            request = request.header(axum::http::header::ORIGIN, origin);
+        }
+        let request = request
+            .body(axum::body::Body::from(body.to_string()))
+            .unwrap();
+        let sent = test_support::send(&state, request).await.unwrap();
+        assert_eq!(sent.status, StatusCode::FORBIDDEN, "{origin:?}");
+    }
+    assert_eq!(
+        settings::sign_in(&state.pool).await.unwrap(),
+        SignInSettings::default()
+    );
+}

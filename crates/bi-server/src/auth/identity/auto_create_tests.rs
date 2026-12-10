@@ -307,3 +307,61 @@ async fn a_viewer_role_that_grants_access_creates_nobody() {
     assert!(matches!(result, Err(LoginError::UserNotAllowed)));
     assert_eq!(people(&pool).await, 1);
 }
+
+#[tokio::test]
+async fn a_look_alike_of_a_listed_domain_creates_nobody() {
+    let (_dir, pool) = set_up().await;
+    // The Kelvin sign lowercases to a plain k in Unicode, and a dotless or a
+    // dotted capital i is another letter: none of them is the listed domain.
+    let rules = rules(&["kx.com", "ix.com"], true);
+    for domain in ["\u{212a}x.com", "\u{130}x.com", "\u{131}x.com"] {
+        let result = sign_in(&pool, &identity("s", &format!("a@{domain}")), &rules).await;
+        assert!(
+            matches!(result, Err(LoginError::DomainNotAllowed)),
+            "{domain}"
+        );
+    }
+    assert_eq!(people(&pool).await, 1);
+}
+
+#[tokio::test]
+async fn an_email_with_a_letter_outside_ascii_creates_nobody() {
+    let (_dir, pool) = set_up().await;
+    for email in ["ni\u{f1}o@x.com", "\u{212a}elvin@x.com"] {
+        let result = sign_in(&pool, &identity("s", email), &on()).await;
+        assert!(matches!(result, Err(LoginError::UserNotAllowed)), "{email}");
+    }
+    assert_eq!(people(&pool).await, 1);
+}
+
+#[tokio::test]
+async fn a_name_cannot_carry_a_line_break_or_reorder_what_is_shown() {
+    let (_dir, pool) = set_up().await;
+    // A line feed, a tab, a right-to-left override and an isolate are not a
+    // name: the people list and the mail headers show what is left.
+    let name = "Ana\n\tK\u{202e}evil\u{2066}!\u{200f}";
+    let claims = Identity {
+        name: Some(name.to_owned()),
+        ..identity("s", "new@x.com")
+    };
+    let user = sign_in(&pool, &claims, &on()).await.unwrap();
+    assert_eq!(user.name, "AnaKevil!");
+
+    // Nothing left of it: the start of the email stands in.
+    let empty = Identity {
+        name: Some("\n\u{202e}".to_owned()),
+        ..identity("s2", "other@x.com")
+    };
+    assert_eq!(sign_in(&pool, &empty, &on()).await.unwrap().name, "other");
+
+    // The refresh of a known person's name is cleaned the same way.
+    let known = fixtures::user(&pool, "known@x.com", "Old", Role::Viewer)
+        .await
+        .unwrap();
+    let claims = Identity {
+        name: Some("New\u{202e}\n".to_owned()),
+        ..identity("s3", "known@x.com")
+    };
+    let refreshed = sign_in(&pool, &claims, &on()).await.unwrap();
+    assert_eq!((refreshed.id, refreshed.name.as_str()), (known.id, "New"));
+}
