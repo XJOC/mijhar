@@ -176,6 +176,7 @@ name = "bi-engine"
 version = "2.2.0"
 dependencies = [
  "futures-util",
+ "libsqlite3-sys",
  "rust_xlsxwriter",
  "serde",
  "serde_json",

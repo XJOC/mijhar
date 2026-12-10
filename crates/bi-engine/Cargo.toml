@@ -16,6 +16,7 @@ live-postgres = []
 
 [dependencies]
 futures-util.workspace = true
+libsqlite3-sys.workspace = true
 rust_xlsxwriter.workspace = true
 sqlparser = { workspace = true, features = ["visitor"] }
 # DECIMAL and JSON are read as the text the server sends, so the
