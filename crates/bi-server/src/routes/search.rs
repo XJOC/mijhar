@@ -118,6 +118,8 @@ pub async fn index(
 
 #[cfg(test)]
 mod database_tests;
+#[cfg(test)]
+mod limit_tests;
 /// Needs `just test-db`.
 #[cfg(test)]
 #[cfg(feature = "live-db")]

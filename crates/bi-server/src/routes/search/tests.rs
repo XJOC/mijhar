@@ -1,16 +1,13 @@
 //! `GET /search/index` over a store of two projects: who finds which names.
 
-use axum::body::to_bytes;
 use axum::http::{Method, StatusCode};
 use bi_store::json_fields::VisualConfig;
 use bi_store::models::{ChartType, Role};
 use bi_store::repos::widgets::{self, WidgetInput};
 use serde_json::{Value, json};
 use sqlx::SqlitePool;
-use tower::ServiceExt;
 
 use crate::state::AppState;
-use crate::test_support::counting::Counted;
 use crate::test_support::{self, api_request, call, fixtures, roles, signed_in};
 
 pub(super) const URI: &str = "/api/v1/search/index";
@@ -19,8 +16,8 @@ pub(super) const URI: &str = "/api/v1/search/index";
 /// (dashboard "Deep"), and folder "B" (dashboard "Beside"). Project "beta"
 /// holds "C" (dashboard "Other"). Every dashboard has query cards; "Revenue"
 /// has a heading and a text card too.
-struct Seed {
-    alpha: i64,
+pub(super) struct Seed {
+    pub(super) alpha: i64,
     a: i64,
     a1: i64,
     b: i64,
@@ -36,10 +33,10 @@ struct Seed {
     deep_card: i64,
     beside_card: i64,
     other_card: i64,
-    sales: i64,
+    pub(super) sales: i64,
 }
 
-async fn card(
+pub(super) async fn card(
     pool: &SqlitePool,
     dashboard_id: i64,
     database: i64,
@@ -76,7 +73,7 @@ async fn card(
         .id
 }
 
-async fn seed(pool: &SqlitePool) -> Seed {
+pub(super) async fn seed(pool: &SqlitePool) -> Seed {
     let alpha = fixtures::folder(pool, "alpha", 0).await.id;
     let beta = fixtures::folder(pool, "beta", 1).await.id;
     let a = fixtures::subfolder(pool, alpha, "A", 0).await.id;
@@ -116,7 +113,7 @@ async fn seed(pool: &SqlitePool) -> Seed {
     }
 }
 
-async fn index(state: &AppState, cookie: &str) -> Value {
+pub(super) async fn index(state: &AppState, cookie: &str) -> Value {
     let sent = call(state, Method::GET, URI, cookie, None).await.unwrap();
     assert_eq!(sent.status, StatusCode::OK);
     sent.body
@@ -253,108 +250,4 @@ async fn a_signed_out_request_finds_nothing() {
     let sent = test_support::send(&state, request).await.unwrap();
     assert_eq!(sent.status, StatusCode::UNAUTHORIZED);
     assert_eq!(sent.body, json!({ "code": "unauthenticated" }));
-}
-
-/// Query cards on one dashboard, written in one statement.
-async fn many_cards(pool: &SqlitePool, dashboard_id: i64, database: i64, count: i64) {
-    sqlx::query(
-        "WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM n WHERE x < ?3) \
-         INSERT INTO widgets (dashboard_id, title, chart_type, sql_query, position, project_id) \
-         SELECT ?1, 'card ' || x, 'table', 'SELECT 1', x, ?2 FROM n",
-    )
-    .bind(dashboard_id)
-    .bind(database)
-    .bind(count)
-    .execute(pool)
-    .await
-    .unwrap();
-}
-
-/// The index of a response too large for `call`.
-async fn large_index(state: &AppState, cookie: &str) -> Value {
-    let request = api_request(Method::GET, URI, Some(cookie), None);
-    let response = crate::routes::router(state.clone())
-        .oneshot(request)
-        .await
-        .unwrap();
-    assert_eq!(response.status(), StatusCode::OK);
-    let bytes = to_bytes(response.into_body(), 4 * 1024 * 1024)
-        .await
-        .unwrap();
-    serde_json::from_slice(&bytes).unwrap()
-}
-
-#[tokio::test]
-async fn cards_past_twenty_thousand_are_left_out_and_said_to_be() {
-    let (_dir, state) = test_support::state().await.unwrap();
-    let (_admin, cookie) = signed_in(&state.pool, "a@x.com", Role::Admin, 3600)
-        .await
-        .unwrap();
-    let folder = fixtures::folder(&state.pool, "alpha", 0).await.id;
-    let database = fixtures::project(&state.pool, "sales", false).await.id;
-    let dashboard = fixtures::dashboard(&state.pool, folder, "Wide").await.id;
-    many_cards(&state.pool, dashboard, database, 20_000).await;
-    let found = large_index(&state, &cookie).await;
-    assert_eq!(found["cards"].as_array().unwrap().len(), 20_000);
-    assert_eq!(found["truncated"], json!(false));
-
-    card(
-        &state.pool,
-        dashboard,
-        database,
-        "one more",
-        ChartType::Table,
-        20_001,
-    )
-    .await;
-    let found = large_index(&state, &cookie).await;
-    let cards = found["cards"].as_array().unwrap();
-    assert_eq!(cards.len(), 20_000);
-    assert_eq!(cards[19_999]["title"], json!("card 20000"));
-    assert_eq!(found["truncated"], json!(true));
-}
-
-#[tokio::test]
-async fn the_number_of_queries_does_not_grow_with_the_folders_or_dashboards() {
-    let (_dir, state) = test_support::state().await.unwrap();
-    // A viewer, so that grants and inheritance are on the path measured.
-    let (viewer, cookie) = signed_in(&state.pool, "v@x.com", Role::Viewer, 3600)
-        .await
-        .unwrap();
-    let s = seed(&state.pool).await;
-    fixtures::grant_folder(&state.pool, viewer.id, s.alpha).await;
-    let counted = Counted::new(&state, "search-count").await;
-    // The first request on a new pool also opens connections.
-    counted.statements(URI, &cookie).await;
-    let few = counted.statements(URI, &cookie).await;
-    assert!(few > 0, "the capture saw no statement");
-
-    let mut inner = s.alpha;
-    for n in 0..30 {
-        inner = if n % 6 == 0 { s.alpha } else { inner };
-        inner = fixtures::subfolder(&state.pool, inner, &format!("in{n}"), 0)
-            .await
-            .id;
-        let dashboard = fixtures::dashboard(&state.pool, inner, &format!("D{n}")).await;
-        for position in 0..3 {
-            card(
-                &state.pool,
-                dashboard.id,
-                s.sales,
-                "one",
-                ChartType::Bar,
-                position,
-            )
-            .await;
-        }
-    }
-    // Nor with the databases, whose catalogs are not SQLite statements.
-    for n in 0..5 {
-        let database = fixtures::project(&state.pool, &format!("db{n}"), true).await;
-        fixtures::grant_database(&state.pool, viewer.id, database.id).await;
-    }
-    assert_eq!(counted.statements(URI, &cookie).await, few);
-    let found = index(&counted.state, &cookie).await;
-    assert_eq!(found["dashboards"].as_array().unwrap().len(), 33);
-    assert_eq!(found["cards"].as_array().unwrap().len(), 94);
 }
