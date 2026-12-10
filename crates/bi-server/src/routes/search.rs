@@ -1,6 +1,9 @@
 //! `GET /search/index`: every name the signed-in user may find, for the search
 //! box, which filters it in the browser. Folders, dashboards and cards show as
-//! they do in the workspace tree. Names only: no SQL and no value.
+//! they do in the workspace tree, and the tables of the databases the user
+//! browses that are on. Names only: no SQL and no value.
+
+mod tables;
 
 use axum::Json;
 use axum::extract::State;
@@ -15,6 +18,8 @@ use crate::rbac::FolderAccess;
 use crate::routes::access;
 use crate::state::AppState;
 
+use self::tables::IndexDatabase;
+
 /// Cards one answer holds; the rest are left out and `truncated` says so.
 const MAX_CARDS: usize = 20_000;
 
@@ -23,7 +28,7 @@ pub struct Index {
     folders: Vec<IndexFolder>,
     dashboards: Vec<IndexDashboard>,
     cards: Vec<IndexCard>,
-    databases: Vec<()>,
+    databases: Vec<IndexDatabase>,
     truncated: bool,
 }
 
@@ -99,14 +104,23 @@ pub async fn index(
     let mut cards = search::cards_in(pool, &seen, MAX_CARDS + 1).await?;
     let truncated = cards.len() > MAX_CARDS;
     cards.truncate(MAX_CARDS);
+    let mut databases = access::browsable_databases(pool, user.role, &perms).await?;
+    // Browsing needs the database on, for an admin too.
+    databases.retain(|database| database.is_active);
     Ok(Json(Index {
         folders: listed.into_iter().map(IndexFolder::from).collect(),
         dashboards: dashboards.into_iter().map(IndexDashboard::from).collect(),
         cards: cards.into_iter().map(IndexCard::from).collect(),
-        databases: Vec::new(),
+        databases: tables::read_all(&state, databases).await,
         truncated,
     }))
 }
 
+#[cfg(test)]
+mod database_tests;
+/// Needs `just test-db`.
+#[cfg(test)]
+#[cfg(feature = "live-db")]
+mod live_tests;
 #[cfg(test)]
 mod tests;

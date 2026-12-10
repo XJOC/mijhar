@@ -348,6 +348,11 @@ async fn the_number_of_queries_does_not_grow_with_the_folders_or_dashboards() {
             .await;
         }
     }
+    // Nor with the databases, whose catalogs are not SQLite statements.
+    for n in 0..5 {
+        let database = fixtures::project(&state.pool, &format!("db{n}"), true).await;
+        fixtures::grant_database(&state.pool, viewer.id, database.id).await;
+    }
     assert_eq!(counted.statements(URI, &cookie).await, few);
     let found = index(&counted.state, &cookie).await;
     assert_eq!(found["dashboards"].as_array().unwrap().len(), 33);
