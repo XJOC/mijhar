@@ -8,7 +8,7 @@ use axum::http::request::Parts;
 use bi_engine::EngineError;
 use bi_engine::source::SourceKind;
 use bi_store::builder::{BuilderDef, generate_sql};
-use bi_store::models::{Dashboard, Project, User, UserPermissions};
+use bi_store::models::{Dashboard, Project, User, UserPermissions, Widget};
 use bi_store::repos::locks::{self, DashboardLocks};
 use bi_store::repos::{dashboards, folders, permissions, widgets};
 use sqlx::SqlitePool;
@@ -126,13 +126,20 @@ pub fn require_no_sql(sent: bool) -> Result<(), AppError> {
 }
 
 /// A computed column is free SQL, so someone who may not write SQL keeps only
-/// those the saved card has, each exactly as it was. It must be asked before
-/// `written`, which puts every expression into the SQL as it stands.
+/// those the saved card has, each exactly as it was, and only on the database
+/// (`database`) and table the card reads: elsewhere the same text reads what
+/// the admin never wrote it for. It must be asked before `written`, which
+/// puts every expression into the SQL as it stands.
 pub fn require_saved_expressions(
     sent: Option<&BuilderDef>,
-    saved: Option<&BuilderDef>,
+    database: Option<i64>,
+    saved: Option<&Widget>,
 ) -> Result<(), AppError> {
-    let kept = saved.map_or(&[][..], |def| &def.computed);
+    let lent = saved
+        .filter(|card| card.project_id == database)
+        .and_then(|card| card.builder.as_ref())
+        .filter(|def| sent.is_some_and(|new| new.table == def.table));
+    let kept = lent.map_or(&[][..], |def| &def.computed);
     let new = sent.is_some_and(|def| def.computed.iter().any(|column| !kept.contains(column)));
     require_no_sql(new)
 }
