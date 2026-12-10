@@ -1996,7 +1996,7 @@
   "report.problem.missed": "The server was down for more than 6 hours at send time, so it was not sent.",
   "report.problem.unfinished": "The send started and did not finish; the server may have stopped during it.",
   "report.fix.cards": "Open the dashboard and check that its cards run, then send again.",
-  "report.fix.database": "Check that the project database is running, then send again.",
+  "report.fix.database": "Check that the database is running, then send again.",
   "report.fix.recipients": "Give them access to the dashboard’s folder, or change the recipients.",
   "report.fix.mail": "Check this server’s mail settings, then send again.",
   "report.run.sending": "Sending now",
