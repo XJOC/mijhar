@@ -1406,6 +1406,7 @@ CREATE UNIQUE INDEX one_role_per_user ON user_roles(user_id);
    5. ما لا يحلله `sqlparser` يُرفض برمز `sql_unsupported` ويُسجَّل.
    * يُمنع استخدام Regex لفحص أمان SQL.
    * **دوال PostgreSQL التي تأخذ جدولاً أو استعلاماً نصاً (الخطة 2.27):** الحارس يفحص اسم الدالة لا نص حجتها، فتُرفض بـ`sql_forbidden_function` كل دالة تُخرج صفوف جدول أو مخطط أو قاعدة يُسمّى بنص (`table_to_xml*` و`schema_to_xml*` و`database_to_xml*`)، وكل دالة تشغّل استعلاماً مكتوباً في نص (`query_to_xml*` و`cursor_to_xml*` و`ts_stat` و`ts_rewrite`)، بأي شكل كُتب اسمها (مؤهلاً بـ`pg_catalog.` أو بحروف كبيرة).
+   * **SQL يكتبه غير المدير (الخطة 2.32)،** فالحارس صار حداً أمامه، ويرفض للجميع (`sql_forbidden_function` أو رمز الرفض المناسب): كل تعليق `/*!` و`/*M!` في MySQL وMariaDB و`--` يليه فراغ غير ASCII، ومتغيرات `@@` غير `time_zone` و`system_time_zone` و`lc_time_names`، و`CURRENT_USER` و`USER()` وأخواتهما، وفحص الأقفال المسماة وانتظار النسخ. وفي PostgreSQL: دوال `pg_` غير `pg_typeof` و`pg_size_pretty` و`pg_size_bytes` و`pg_column_size` و`pg_backend_pid`، و`U&"..."`، ووسم `$` بغير حروف ASCII، و`TABLE` على كتالوج النظام، وأنواع `reg*` غير `regconfig` و`regdictionary`، وما يغيّر الجلسة. واتصال MySQL الذي نصه فيه `@` يُغلق بعده فلا يبقى متغير لغيره. القائمة الكاملة في `docs/reports/perm-sec.md`.
 7. **المستعرض:**
    * أسماء الجداول والأعمدة تُفحص مقابل نسخة من `INFORMATION_SCHEMA` (Strict Whitelist)، ثم تُحاط بـBackticks. قيم البحث تُربط (`bind`).
    * البحث في عمود واحد يختاره المستخدم.
