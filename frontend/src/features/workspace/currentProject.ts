@@ -5,8 +5,6 @@ export interface RoutePlace {
   dashboardId: number | null;
   /** The database a table page or the editor's table choice names. */
   projectId: number | null;
-  /** The table a table page names, as written in the address. */
-  table: string | null;
   /** The folder whose page (`/folders/:id`) is open. */
   folderId: number | null;
 }
@@ -39,25 +37,11 @@ function projectOf(pathname: string, search: string): number | null {
   return positiveId(matchPath('/data/:id/*', pathname)?.params.id);
 }
 
-// The pathname keeps what the address bar holds, so a table's name arrives
-// encoded; a name that is not valid encoding is left as it came.
-function decoded(value: string | undefined): string | null {
-  if (value === undefined) {
-    return null;
-  }
-  try {
-    return decodeURIComponent(value);
-  } catch {
-    return value;
-  }
-}
-
 /** The dashboard, folder or database a URL names; an id that is not a positive integer names none. */
 export function routePlace(pathname: string, search: string): RoutePlace {
   return {
     dashboardId: dashboardOf(pathname, search),
     projectId: projectOf(pathname, search),
-    table: decoded(matchPath('/data/:id/:table', pathname)?.params.table),
     folderId: positiveId(matchPath('/folders/:id', pathname)?.params.id),
   };
 }

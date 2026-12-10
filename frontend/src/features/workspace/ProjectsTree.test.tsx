@@ -9,7 +9,7 @@ import { Favorites } from './Favorites';
 import { ProjectsTree } from './ProjectsTree';
 
 const SHOWN = { card_count: 2, updated_at: '2026-12-09 10:00:00', favorite: false, outline: [] };
-const NOWHERE: RoutePlace = { dashboardId: null, projectId: null, table: null, folderId: null };
+const NOWHERE: RoutePlace = { dashboardId: null, projectId: null, folderId: null };
 
 function folder(id: number, name: string, folders: WorkspaceFolder[] = [], dashboards: Array<[number, string]> = []): WorkspaceFolder {
   return { id, name, path_only: false, folders, dashboards: dashboards.map(([dashboardId, title]) => ({ id: dashboardId, title, ...SHOWN })) };

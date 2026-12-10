@@ -4,8 +4,11 @@ const ROW =
 /** A row of the sidebar (DESIGN.md, Navigation): 32px (40px on phones), ink-2, raised panel on hover. */
 export const navItemClass = `${ROW} ps-1.5`;
 
-/** The open dashboard, table, folder or project takes the accent wash. */
+/** The open dashboard, folder or project takes the accent wash. */
 export const leafItemClass = `${navItemClass} aria-[current=page]:bg-accent-wash aria-[current=page]:font-medium aria-[current=page]:text-ink`;
+
+/** A row that stands for a section keeps the wash on the pages under it, which the sidebar does not list. */
+export const sectionItemClass = `${leafItemClass} aria-[current=true]:bg-accent-wash aria-[current=true]:font-medium aria-[current=true]:text-ink`;
 
 /**
  * A folder row: a link whose start is kept free for the chevron button laid

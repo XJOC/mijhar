@@ -7,18 +7,19 @@ import { Skeleton } from '../../components/Skeleton';
 import { Icon } from '../../components/icons';
 import { t } from '../../i18n';
 import { routePlace } from './currentProject';
-import { DataTree } from './DataTree';
+import { DatabasesLink } from './DatabasesLink';
 import { Favorites } from './Favorites';
 import { leafItemClass } from './navStyles';
 import { ProjectsTree } from './ProjectsTree';
 import { SettingsGroup } from './SettingsGroup';
+import { seesDatabases } from './treeModel';
 import { useRevealCurrent } from './useRevealCurrent';
 import type { useWorkspaceTree } from './useWorkspaceTree';
 
 type Tree = ReturnType<typeof useWorkspaceTree>;
 
-/** The places the tree holds: favorites, projects with their folders, databases. */
-function Places({ tree, canCreate }: { tree: Tree; canCreate: boolean }) {
+/** The places the tree holds: favorites, projects with their folders, and the way to the databases. */
+function Places({ tree, admin }: { tree: Tree; admin: boolean }) {
   const { pathname, search } = useLocation();
   if (tree.isPending) {
     return <Skeleton lines={6} />;
@@ -31,8 +32,8 @@ function Places({ tree, canCreate }: { tree: Tree; canCreate: boolean }) {
   return (
     <>
       <Favorites projects={projects} />
-      <ProjectsTree projects={projects} place={place} canCreate={canCreate} />
-      {databases.length > 0 && <DataTree databases={databases} place={place} />}
+      <ProjectsTree projects={projects} place={place} canCreate={admin} />
+      {seesDatabases(databases, admin) && <DatabasesLink />}
     </>
   );
 }
@@ -47,7 +48,7 @@ interface SidebarProps {
 
 /**
  * The one sidebar (DESIGN.md, Navigation): home, favorites, projects with
- * their folders, databases, and settings at the foot for admins, with the
+ * their folders, the databases link, and settings at the foot for admins, with the
  * credit under a seam. At 760px and below it is the body of the drawer, which
  * drops its head and the credit.
  */
@@ -77,7 +78,7 @@ export function Sidebar({ user, tree, onHide, hidden }: SidebarProps) {
           <Icon name="home" size={16} />
           {t('nav.home')}
         </Link>
-        <Places tree={tree} canCreate={user.role === 'admin'} />
+        <Places tree={tree} admin={user.role === 'admin'} />
       </div>
       {user.role === 'admin' && (
         <div className="max-h-[45%] shrink-0 overflow-auto border-t border-seam px-2.5 py-2">

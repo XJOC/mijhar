@@ -22,7 +22,7 @@ export function useDrawer(pageKey: string) {
       return undefined;
     }
     const drawer = document.getElementById(id);
-    const current = drawer?.querySelector<HTMLElement>('[aria-current="page"]') ?? drawer?.querySelector<HTMLElement>('a');
+    const current = drawer?.querySelector<HTMLElement>('[aria-current]') ?? drawer?.querySelector<HTMLElement>('a');
     current?.focus();
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {

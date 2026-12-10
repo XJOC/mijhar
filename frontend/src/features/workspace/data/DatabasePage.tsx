@@ -15,9 +15,8 @@ import { ExplorerQueryView } from '../../explorer/ExplorerQueryView';
 import { useLabelIndex } from '../../explorer/labelsQuery';
 import { filterTables, parseProjectId } from '../../explorer/schema';
 import { Monogram } from '../Monogram';
-import { byName } from '../OpenTables';
 import { useWorkspaceTree } from '../useWorkspaceTree';
-import { engineLabel, mostRows } from './dataModel';
+import { byName, engineLabel, mostRows } from './dataModel';
 import { CELL_COLUMNS, useGridShape } from './grids';
 import { TableCell } from './TableCell';
 
@@ -75,8 +74,7 @@ function CellSkeletons() {
 
 /**
  * `/data/:id`: the tables of one database as a grid sorted by name,
- * each with a rule of its row count. The sidebar lists the database without
- * its tables here, so the page is the only list of them.
+ * each with a rule of its row count. This page is the only list of them.
  */
 export function DatabasePage() {
   const projectId = parseProjectId(useParams().id);
@@ -94,7 +92,7 @@ export function DatabasePage() {
   }
   return (
     <div className="flex flex-col gap-4">
-      <Breadcrumbs items={[{ label: t('nav.data') }]} />
+      <Breadcrumbs items={[{ label: t('nav.data'), to: '/data' }]} />
       <Headline database={database} count={schema.data?.tables.length ?? null} text={text} onText={setText} />
       <ExplorerQueryView
         query={schema}

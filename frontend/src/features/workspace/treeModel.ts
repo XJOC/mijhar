@@ -1,9 +1,12 @@
-import type { WorkspaceDashboard, WorkspaceFolder } from '../../api/types';
+import type { WorkspaceDashboard, WorkspaceDatabase, WorkspaceFolder } from '../../api/types';
 
 /** The filter field heads the projects group past this many projects (DESIGN.md, Navigation). */
 export const FILTER_PROJECTS_OVER = 8;
-/** And the databases group past this many tables in the open database. */
-export const FILTER_TABLES_OVER = 12;
+
+/** Who has a way to the databases: whoever may browse one, and an admin, who adds the first. */
+export function seesDatabases(databases: readonly WorkspaceDatabase[], admin: boolean): boolean {
+  return admin || databases.length > 0;
+}
 
 export function folderKey(id: number): string {
   return `folder:${String(id)}`;

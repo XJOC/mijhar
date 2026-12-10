@@ -84,7 +84,7 @@ describe('the sidebar', () => {
   function marks(role: 'admin' | 'builder' | 'viewer'): string[] {
     const html = renderToStaticMarkup(
       <MemoryRouter>
-        <ProjectsTree projects={projects(role)} place={{ dashboardId: null, folderId: 3, projectId: null, table: null }} canCreate={role === 'admin'} />
+        <ProjectsTree projects={projects(role)} place={{ dashboardId: null, folderId: 3, projectId: null }} canCreate={role === 'admin'} />
       </MemoryRouter>,
     );
     // The folder rows that carry the mark, by their names.

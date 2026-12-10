@@ -28,8 +28,8 @@ import { IdentitySync } from './features/identity/IdentitySync';
 import { DataGuard } from './features/workspace/DataGuard';
 import { LEGACY_ROUTES } from './features/workspace/legacyRoutes';
 import {
-  LazyDataEntry,
   LazyDatabasePage,
+  LazyDatabasesPage,
   LazyDataTablePage,
   LazyFolderBrowsePage,
   LazyGeneralSettingsPage,
@@ -86,10 +86,13 @@ const router = createBrowserRouter(
           <Route path="cards/:id/edit" element={<LazyEditWidgetPage />} />
           <Route path="editor/new" element={<LazyNewFromTablePage />} />
         </Route>
-        <Route path="data" element={<DataGuard />}>
-          <Route index element={<LazyDataEntry />} />
-          <Route path=":id" element={<LazyDatabasePage />} />
-          <Route path=":id/:table" element={<LazyDataTablePage />} />
+        <Route path="data">
+          {/* The list draws its own loading shape, and sends home who may browse nothing. */}
+          <Route index element={<LazyDatabasesPage />} />
+          <Route element={<DataGuard />}>
+            <Route path=":id" element={<LazyDatabasePage />} />
+            <Route path=":id/:table" element={<LazyDataTablePage />} />
+          </Route>
         </Route>
         <Route path="settings" element={<SettingsGuard />}>
           <Route element={<SettingsLayout />}>

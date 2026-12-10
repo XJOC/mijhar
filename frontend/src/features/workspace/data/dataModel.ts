@@ -1,5 +1,4 @@
-import type { RecentView } from '../../../api/navigation';
-import type { SchemaTable, SourceKind, WorkspaceDatabase } from '../../../api/types';
+import type { SchemaTable, SourceKind } from '../../../api/types';
 
 const ENGINES: Record<SourceKind, string> = { mysql: 'MySQL', postgres: 'PostgreSQL', sqlite: 'SQLite' };
 
@@ -25,14 +24,7 @@ export function mostRows(tables: readonly SchemaTable[]): number {
   return tables.reduce((most, table) => Math.max(most, table.approx_rows ?? 0), 0);
 }
 
-/**
- * The database `/data` opens: the only one, else the last one a table was
- * opened from (the recent list is newest first), else the first by name.
- */
-export function entryDatabase(databases: readonly WorkspaceDatabase[], recent: readonly RecentView[] | undefined): number | null {
-  const lastTable = recent?.find((view) => view.kind === 'table' && databases.some((database) => database.id === view.project_id));
-  if (databases.length === 1 || lastTable === undefined) {
-    return [...databases].sort((a, b) => a.name.localeCompare(b.name))[0]?.id ?? null;
-  }
-  return lastTable.kind === 'table' ? lastTable.project_id : null;
+/** Tables by name, as the database page lists them. */
+export function byName(tables: readonly SchemaTable[]): SchemaTable[] {
+  return [...tables].sort((a, b) => a.name.localeCompare(b.name));
 }
