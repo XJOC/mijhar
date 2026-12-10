@@ -4,20 +4,26 @@ import { apiGet } from '../../api/client';
 import type { QueryResult } from '../../api/types';
 import { readValueList } from './valueList';
 
+/** Whose filters these are: a dashboard's or a saved question's, which serve their lists at paths of one shape. */
+export interface FilterOwner {
+  kind: 'dashboards' | 'questions';
+  id: number;
+}
+
 /**
- * Under the dashboard's own key, so saving the dashboard in the editor
- * (which invalidates `['dashboards', id]`) drops its lists too.
+ * Under the owner's own key, so saving it in the editor (which invalidates
+ * `['dashboards', id]` or `['questions']`) drops its lists too.
  */
-export function filterValuesKey(dashboardId: number, name: string) {
-  return ['dashboards', dashboardId, 'filters', name, 'values'] as const;
+export function filterValuesKey(owner: FilterOwner, name: string) {
+  return [owner.kind, owner.id, 'filters', name, 'values'] as const;
 }
 
 /** The query's options, apart from the hook so a test can drive an observer with them. */
-export function filterValuesOptions(dashboardId: number, name: string, enabled: boolean) {
+export function filterValuesOptions(owner: FilterOwner, name: string, enabled: boolean) {
   return {
-    queryKey: filterValuesKey(dashboardId, name),
+    queryKey: filterValuesKey(owner, name),
     queryFn: ({ signal }: { signal: AbortSignal }) =>
-      apiGet<QueryResult>(`/dashboards/${String(dashboardId)}/filters/${encodeURIComponent(name)}/values`, signal),
+      apiGet<QueryResult>(`/${owner.kind}/${String(owner.id)}/filters/${encodeURIComponent(name)}/values`, signal),
     enabled,
     select: readValueList,
     // The panel is loaded on first open and reads these after the reply may
@@ -42,8 +48,8 @@ export function wantsValues(open: boolean, applied: readonly string[]): boolean 
  * The values of a list filter, from `wantsValues`; once loaded, they stay in
  * the cache for the project's staleTime like any other query.
  */
-export function useFilterValues(dashboardId: number, name: string, enabled: boolean) {
-  return useQuery(filterValuesOptions(dashboardId, name, enabled));
+export function useFilterValues(owner: FilterOwner, name: string, enabled: boolean) {
+  return useQuery(filterValuesOptions(owner, name, enabled));
 }
 
 export type FilterValuesQuery = ReturnType<typeof useFilterValues>;

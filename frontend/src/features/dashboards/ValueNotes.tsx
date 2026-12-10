@@ -7,6 +7,7 @@ import { Icon } from '../../components/icons';
 import { SkeletonBar } from '../../components/Skeleton';
 import { t, type MessageKey } from '../../i18n';
 import { formatNumber } from './charts/format';
+import type { FilterOwner } from './useFilterValues';
 import type { ValueList } from './valueList';
 
 function NoteBox({ children }: { children: ReactNode }) {
@@ -16,9 +17,9 @@ function NoteBox({ children }: { children: ReactNode }) {
 const SUB = 'text-label text-muted';
 
 /** The way to the filter's setup, where the source is edited, for whoever may edit it. */
-function SetupLink({ dashboardId, className = '' }: { dashboardId: number; className?: string }) {
+function SetupLink({ owner, className = '' }: { owner: FilterOwner; className?: string }) {
   return (
-    <Link to={`/dashboards/${String(dashboardId)}/edit`} className={`${buttonClass()} no-underline ${className}`}>
+    <Link to={`/${owner.kind}/${String(owner.id)}/edit`} className={`${buttonClass()} no-underline ${className}`}>
       {t('valuelist.open_setup')}
     </Link>
   );
@@ -42,8 +43,8 @@ export function LoadingRows({ multiple }: { multiple: boolean }) {
 
 interface NoteProps {
   name: string;
-  /** The dashboard's id for whoever may edit the source, who gets the way to the setup; else null. */
-  setupFor: number | null;
+  /** The filter's owner for whoever may edit the source, who gets the way to the setup; else null. */
+  setupFor: FilterOwner | null;
 }
 
 export function EmptyNote({ name, setupFor }: NoteProps) {
@@ -51,17 +52,17 @@ export function EmptyNote({ name, setupFor }: NoteProps) {
     <NoteBox>
       <p>{t('valuelist.empty').replace('{name}', name)}</p>
       <p className={SUB}>{setupFor === null ? t('valuelist.empty_viewer') : t('valuelist.empty_admin')}</p>
-      {setupFor !== null && <SetupLink dashboardId={setupFor} className="mt-2.5" />}
+      {setupFor !== null && <SetupLink owner={setupFor} className="mt-2.5" />}
     </NoteBox>
   );
 }
 
 /** A result that is not a list: its sentence says what the query must return. */
-export function ProblemNote({ message, setupFor }: { message: MessageKey; setupFor: number | null }) {
+export function ProblemNote({ message, setupFor }: { message: MessageKey; setupFor: FilterOwner | null }) {
   return (
     <NoteBox>
       <p>{t(message)}</p>
-      {setupFor !== null && <SetupLink dashboardId={setupFor} className="mt-2.5" />}
+      {setupFor !== null && <SetupLink owner={setupFor} className="mt-2.5" />}
     </NoteBox>
   );
 }
@@ -92,7 +93,7 @@ export function FailedNote({ name, setupFor, error, hasValues, onRetry }: Failed
           <Icon name="refresh" />
           {t('action.retry')}
         </Button>
-        {setupFor !== null && <SetupLink dashboardId={setupFor} />}
+        {setupFor !== null && <SetupLink owner={setupFor} />}
       </div>
     </NoteBox>
   );

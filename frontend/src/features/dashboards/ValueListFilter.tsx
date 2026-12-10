@@ -6,14 +6,14 @@ import { plural, t } from '../../i18n';
 import { joinList } from '../../i18n/list';
 import { formatNumber } from './charts/format';
 import { CHIP } from './filterChip';
-import { useFilterValues, wantsValues } from './useFilterValues';
+import { useFilterValues, wantsValues, type FilterOwner } from './useFilterValues';
 import { goneValues, chipSummary, type ChipSummary } from './valueSelection';
 
 // The panel and its search are fetched when a viewer first opens a list filter.
 const ValueListPanel = lazy(() => import('./ValueListPanel').then((module) => ({ default: module.ValueListPanel })));
 
 interface ValueListFilterProps {
-  dashboardId: number;
+  owner: FilterOwner;
   filter: DashboardFilter;
   /** The values applied to the cards, from the link. */
   value: string[];
@@ -127,12 +127,12 @@ function GoneNote({ name, values, onDrop }: { name: string; values: readonly str
  * asks for nothing until opened. The chip reads labels and the "gone" mark
  * from the cache.
  */
-export function ValueListFilter({ dashboardId, filter, value, onApply }: ValueListFilterProps) {
+export function ValueListFilter({ owner, filter, value, onApply }: ValueListFilterProps) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const chip = useRef<HTMLButtonElement>(null);
   const panelId = useId();
-  const query = useFilterValues(dashboardId, filter.name, wantsValues(open, value));
+  const query = useFilterValues(owner, filter.name, wantsValues(open, value));
   const read = query.data;
   const list = read?.ok === true ? read.list : undefined;
   const gone = list === undefined ? [] : goneValues(value, list.options, list.truncated);
@@ -173,7 +173,7 @@ export function ValueListFilter({ dashboardId, filter, value, onApply }: ValueLi
               applied={value}
               query={query}
               // Whoever is sent the query may change it: the admin, and who builds here on its database.
-              setupFor={filter.values_query?.sql === undefined ? null : dashboardId}
+              setupFor={filter.values_query?.sql === undefined ? null : owner}
               onApply={applyAndClose}
               onClose={close}
             />
