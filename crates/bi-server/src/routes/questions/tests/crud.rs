@@ -22,7 +22,8 @@ async fn a_question_is_made_read_changed_and_deleted() {
         "id": id, "folder_id": world.library, "title": "Orders", "chart_type": "table",
         "project_id": world.sales, "sql_query": "SELECT 1", "rows_sql": null, "builder": null,
         "visual_config": { "x": null, "y": [], "money": [] }, "filters": [],
-        "can_build": true, "lock": null, "dashboards": [], "hidden_dashboards": 0
+        "can_build": true, "lock": null, "dashboards": [], "hidden_dashboards": 0,
+        "trashed_dashboards": 0
     });
     assert_eq!(sent.body, expected);
     let uri = format!("{QUESTIONS}/{id}");
@@ -128,7 +129,7 @@ async fn the_five_thousand_and_first_question_is_refused() {
     let world = world().await;
     sqlx::query(
         "WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM n WHERE x < 5000) \
-         INSERT INTO questions (folder_id, project_id, title, chart_type, sql_query) \
+         INSERT INTO questions_all (folder_id, project_id, title, chart_type, sql_query) \
          SELECT ?, ?, 'q', 'table', 'SELECT 1' FROM n",
     )
     .bind(world.library)

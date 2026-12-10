@@ -80,6 +80,6 @@ async fn deleting_a_dashboard_drops_it_from_the_favorites() {
     let ([one, _], ids) = seed(&pool, 2).await.unwrap();
     favorites::add(&pool, one, ids[0]).await.unwrap();
     favorites::add(&pool, one, ids[1]).await.unwrap();
-    dashboards::delete(&pool, ids[0]).await.unwrap();
+    common::delete_dashboard(&pool, ids[0]).await.unwrap();
     assert_eq!(favorites::ids(&pool, one).await.unwrap(), [ids[1]].into());
 }

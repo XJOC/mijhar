@@ -183,7 +183,7 @@ async fn a_folder_with_a_dashboard_or_a_folder_in_it_is_not_empty() {
         assert_eq!(err.code(), "not_empty");
     }
 
-    sqlx::query("DELETE FROM dashboards WHERE id = ?")
+    sqlx::query("DELETE FROM dashboards_all WHERE id = ?")
         .bind(dashboard)
         .execute(&pool)
         .await

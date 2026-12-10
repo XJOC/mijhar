@@ -303,10 +303,14 @@ async fn deleting_a_dashboard_or_a_tab_deletes_the_private_questions_alone() {
     assert_eq!(sent.status, StatusCode::NO_CONTENT, "{sent:?}");
     assert_eq!(world.questions().await.len(), 3);
 
-    for dashboard in [world.a, world.b] {
-        let uri = format!("/api/v1/admin/dashboards/{dashboard}");
-        let sent = world.send(&world.admin, Method::DELETE, &uri, None).await;
-        assert_eq!(sent.status, StatusCode::NO_CONTENT);
+    // Moved to the trash their questions stay, and deleted for good they go.
+    for root in ["admin/dashboards", "admin/trash/dashboard"] {
+        assert_eq!(world.questions().await.len(), 3);
+        for dashboard in [world.a, world.b] {
+            let uri = format!("/api/v1/{root}/{dashboard}");
+            let sent = world.send(&world.admin, Method::DELETE, &uri, None).await;
+            assert_eq!(sent.status, StatusCode::NO_CONTENT);
+        }
     }
     assert_eq!(world.questions().await, [saved]);
 }

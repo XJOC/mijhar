@@ -26,7 +26,7 @@ pub(crate) struct PlannedReport {
 pub(super) fn plan(sources: &Sources<'_>, subscriptions: &[Subscription], out: &mut Mailed) {
     // As with alerts: each report like a planned one stands for one of them.
     let mut unmatched: Vec<_> = sources.state.reports.iter().collect();
-    let held_before = sources.state.reports.len();
+    let held_before = sources.state.reports_held;
     for subscription in subscriptions {
         let dashboard = subscription
             .dashboard_id
@@ -92,10 +92,11 @@ fn one(
     let id = subscription
         .dashboard_id
         .ok_or_else(|| (SkipReason::NotDashboard, none()))?;
-    let (export, dashboard, board) = sources
-        .boards
-        .iter()
-        .find(|board| board.metabase_id == id)
+    let of_id = sources.boards.iter().find(|board| board.metabase_id == id);
+    if of_id.is_some_and(|export| sources.state.trashed.contains(&export.key)) {
+        return Err((SkipReason::Trashed, none()));
+    }
+    let (export, dashboard, board) = of_id
         .and_then(|export| {
             let board = sources.board(&export.key)?;
             Some((export, sources.dashboard(id)?, board))

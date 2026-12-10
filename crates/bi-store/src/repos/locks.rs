@@ -61,13 +61,14 @@ pub async fn of_dashboard(
 
 /// Everything set on any dashboard in these folders, taken together with the
 /// SQL of the saved questions in them: for moving a folder with all that is in
-/// it. Four queries however many there are.
+/// it, what is in the trash included, as it moves along and may be restored
+/// there. Four queries however many there are.
 pub async fn in_folders(
     pool: &SqlitePool,
     folder_ids: &[i64],
 ) -> Result<DashboardLocks, StoreError> {
     let dashboards: Vec<i64> = sqlx::query_scalar(
-        "SELECT id FROM dashboards WHERE folder_id IN (SELECT value FROM json_each(?))",
+        "SELECT id FROM dashboards_all WHERE folder_id IN (SELECT value FROM json_each(?))",
     )
     .bind(json_fields::encode(&folder_ids)?)
     .fetch_all(pool)
@@ -75,7 +76,7 @@ pub async fn in_folders(
     let mut set = of(pool, &dashboards).await?;
     // Moving a question widens who may run it, as moving a card does.
     let questions: Vec<i64> = sqlx::query_scalar(
-        "SELECT DISTINCT project_id FROM questions \
+        "SELECT DISTINCT project_id FROM questions_all \
          WHERE folder_id IN (SELECT value FROM json_each(?)) \
            AND (builder_json IS NULL OR rows_sql IS NOT NULL)",
     )

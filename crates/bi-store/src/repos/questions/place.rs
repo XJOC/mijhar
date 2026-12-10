@@ -40,7 +40,7 @@ async fn copy_filters(
         return Ok(());
     }
     sqlx::query(
-        "UPDATE dashboards SET filters_json = ?, updated_at = datetime('now') WHERE id = ?",
+        "UPDATE dashboards_all SET filters_json = ?, updated_at = datetime('now') WHERE id = ?",
     )
     .bind(json_fields::encode(&all)?)
     .bind(dashboard_id)

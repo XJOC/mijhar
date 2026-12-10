@@ -76,7 +76,7 @@ function Actions({ question, onRefresh, refreshing, onAdd, onRemove }: ActionsPr
       {question.can_build && (
         <RowMenu
           label={t('browse.actions_of').replace('{name}', question.title)}
-          groups={[[{ label: t('question.delete'), icon: 'trash', danger: true, run: onRemove }]]}
+          groups={[[{ label: t('action.move_to_trash'), icon: 'trash', danger: true, run: onRemove }]]}
           className="[&>button]:size-control"
         />
       )}

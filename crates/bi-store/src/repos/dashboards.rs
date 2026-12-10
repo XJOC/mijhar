@@ -87,7 +87,7 @@ async fn insert<'e>(
 ) -> Result<DashboardRow, StoreError> {
     let filters = filters_json(&input.filters)?;
     let row = sqlx::query_as(
-        "INSERT INTO dashboards (folder_id, title, description, filters_json) \
+        "INSERT INTO dashboards_all (folder_id, title, description, filters_json) \
          VALUES (?, ?, ?, ?) RETURNING *",
     )
     .bind(folder_id)
@@ -110,8 +110,8 @@ pub async fn update(
 ) -> Result<Dashboard, StoreError> {
     let filters = filters_json(&input.filters)?;
     let row: Option<DashboardRow> = sqlx::query_as(
-        "UPDATE dashboards SET folder_id = ?, title = ?, description = ?, filters_json = ?, \
-         updated_at = datetime('now') WHERE id = ? RETURNING *",
+        "UPDATE dashboards_all SET folder_id = ?, title = ?, description = ?, filters_json = ?, \
+         updated_at = datetime('now') WHERE id = ? AND trashed_at IS NULL RETURNING *",
     )
     .bind(folder_id)
     .bind(&input.title)
@@ -140,18 +140,6 @@ pub async fn list(pool: &SqlitePool, folder_id: i64) -> Result<Vec<DashboardSumm
             .fetch_all(pool)
             .await?;
     Ok(dashboards)
-}
-
-/// Its widgets go with it (`ON DELETE CASCADE`).
-pub async fn delete(pool: &SqlitePool, id: i64) -> Result<(), StoreError> {
-    let done = sqlx::query("DELETE FROM dashboards WHERE id = ?")
-        .bind(id)
-        .execute(pool)
-        .await?;
-    if done.rows_affected() == 0 {
-        return Err(StoreError::NotFound);
-    }
-    Ok(())
 }
 
 // Filter values reach the query by name, so two filters with one name would

@@ -16,7 +16,7 @@ use crate::json_fields;
 use crate::models::{ChartType, Question, QuestionRow};
 
 pub use place::add_to_dashboard;
-pub use write::{MAX_SAVED, QuestionInput, create, delete, save_card, update};
+pub use write::{MAX_SAVED, QuestionInput, create, save_card, update};
 
 /// A saved question as a list shows it.
 #[derive(Debug, Clone, PartialEq, Eq, FromRow)]
@@ -32,7 +32,7 @@ pub struct QuestionSummary {
 }
 
 /// A dashboard that shows a question.
-#[derive(Debug, Clone, PartialEq, Eq, FromRow)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct QuestionDashboard {
     pub id: i64,
     pub folder_id: i64,
@@ -68,18 +68,45 @@ pub async fn list(
     Ok(questions)
 }
 
-/// The dashboards that show the question, by title.
-pub async fn dashboards_of(
-    pool: &SqlitePool,
+/// Where a question is shown.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ShownOn {
+    /// The dashboards that show it, by title.
+    pub dashboards: Vec<QuestionDashboard>,
+    /// How many dashboards in the trash show it. They are not named.
+    pub trashed: usize,
+}
+
+#[derive(FromRow)]
+struct ShownRow {
     id: i64,
-) -> Result<Vec<QuestionDashboard>, StoreError> {
-    let dashboards = sqlx::query_as(
-        "SELECT d.id, d.folder_id, d.title FROM dashboards d \
+    folder_id: i64,
+    title: String,
+    trashed: bool,
+}
+
+/// The dashboards that show the question, those in the trash counted apart.
+pub async fn dashboards_of(pool: &SqlitePool, id: i64) -> Result<ShownOn, StoreError> {
+    let rows: Vec<ShownRow> = sqlx::query_as(
+        "SELECT d.id, d.folder_id, d.title, d.trashed_at IS NOT NULL AS trashed \
+         FROM dashboards_all d \
          WHERE d.id IN (SELECT dashboard_id FROM widgets WHERE question_id = ?) \
          ORDER BY d.title, d.id",
     )
     .bind(id)
     .fetch_all(pool)
     .await?;
-    Ok(dashboards)
+    let mut shown = ShownOn::default();
+    for row in rows {
+        if row.trashed {
+            shown.trashed += 1;
+        } else {
+            shown.dashboards.push(QuestionDashboard {
+                id: row.id,
+                folder_id: row.folder_id,
+                title: row.title,
+            });
+        }
+    }
+    Ok(shown)
 }

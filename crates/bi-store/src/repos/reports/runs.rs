@@ -113,7 +113,8 @@ pub struct Due {
 
 /// At most `limit` reports that are not paused and whose send or retry time
 /// is `now` or earlier, the longest waiting first. A retry only counts when
-/// the regular send is not due too: that one covers it.
+/// the regular send is not due too: that one covers it. Those of a dashboard
+/// in the trash are left out before the limit, so they keep no other waiting.
 pub async fn due(
     pool: &SqlitePool,
     now: NaiveDateTime,
@@ -124,6 +125,7 @@ pub async fn due(
          CASE WHEN next_run_at <= ?1 THEN next_run_at END AS due_at, \
          cadence, weekdays, month_day, hour FROM report_schedules \
          WHERE paused_at IS NULL AND (next_run_at <= ?1 OR retry_at <= ?1) \
+           AND EXISTS (SELECT 1 FROM dashboards d WHERE d.id = report_schedules.dashboard_id) \
          ORDER BY MIN(COALESCE(next_run_at, retry_at), COALESCE(retry_at, next_run_at)), id \
          LIMIT ?2",
     )

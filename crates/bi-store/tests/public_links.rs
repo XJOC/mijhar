@@ -3,7 +3,7 @@ mod common;
 use bi_store::StoreError;
 use bi_store::json_fields::PublicFilters;
 use bi_store::repos::public_links::{self, MAX_PER_DASHBOARD, MAX_TOTAL, PublicLinkListing};
-use bi_store::repos::{dashboards, users};
+use bi_store::repos::users;
 use sqlx::SqlitePool;
 
 fn hash(n: i64) -> String {
@@ -190,7 +190,7 @@ async fn deleting_the_dashboard_deletes_its_links() {
     let (_dir, pool) = common::fresh_db().await.unwrap();
     let (user, dashboard) = seed(&pool).await.unwrap();
     assert!(make(&pool, dashboard, 1, user).await.unwrap().is_some());
-    dashboards::delete(&pool, dashboard).await.unwrap();
+    common::delete_dashboard(&pool, dashboard).await.unwrap();
     assert!(public_links::list(&pool, None).await.unwrap().is_empty());
 }
 

@@ -10,8 +10,8 @@ use axum::http::StatusCode;
 use bi_store::builder::BuilderDef;
 use bi_store::json_fields::{DashboardFilter, VisualConfig};
 use bi_store::models::{ChartType, Question};
-use bi_store::repos::locks;
 use bi_store::repos::questions::{self, QuestionInput};
+use bi_store::repos::{locks, trash};
 use serde::Deserialize;
 
 use crate::error::AppError;
@@ -179,6 +179,8 @@ async fn edited(
     Ok((filters, content))
 }
 
+/// Moves it to the trash (`routes::admin::trash`). One that a card shows is
+/// `question_in_use`.
 pub async fn delete(
     user: BuildUser,
     State(state): State<AppState>,
@@ -186,6 +188,6 @@ pub async fn delete(
 ) -> Result<StatusCode, AppError> {
     let saved = questions::get(&state.pool, id).await?;
     user.require_folder(saved.folder_id)?;
-    questions::delete(&state.pool, id).await?;
+    trash::trash_question(&state.pool, id).await?;
     Ok(StatusCode::NO_CONTENT)
 }

@@ -145,12 +145,12 @@ async fn a_dashboard_the_admin_moved_or_renamed_is_written_again() {
     let (_dir, db, pool) = setup().await.unwrap();
     stdout(run(&fixture(), &db, &["--apply"])).unwrap();
     let aside = make_folder(&pool, None, "Aside").await.unwrap();
-    sqlx::query("UPDATE dashboards SET folder_id = ? WHERE title = 'Orders'")
+    sqlx::query("UPDATE dashboards_all SET folder_id = ? WHERE title = 'Orders'")
         .bind(aside)
         .execute(&pool)
         .await
         .unwrap();
-    sqlx::query("UPDATE dashboards SET title = 'New name' WHERE title = 'Leads'")
+    sqlx::query("UPDATE dashboards_all SET title = 'New name' WHERE title = 'Leads'")
         .execute(&pool)
         .await
         .unwrap();

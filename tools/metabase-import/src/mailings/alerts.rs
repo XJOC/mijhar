@@ -45,7 +45,7 @@ pub(super) fn plan(sources: &Sources<'_>, alerts: &[Alert], out: &mut Mailed) {
     // Each mijhar alert like a planned one stands for one of them, so a
     // second run adds nothing.
     let mut unmatched: Vec<_> = sources.state.alerts.iter().collect();
-    let held_before = sources.state.alerts.len();
+    let held_before = sources.state.alerts_held;
     for alert in alerts {
         let card = sources.card(alert.card_id);
         let name = card.map_or_else(
@@ -131,25 +131,29 @@ fn one(
 }
 
 /// The first dashboard, in Metabase's order, whose widget for the card is
-/// there to watch.
+/// there to watch. When that one is in the trash the alert is its own, and
+/// goes to no other dashboard.
 fn held<'a>(sources: &Sources<'a>, card_id: i64) -> Result<Held<'a>, SkipReason> {
     let found = sources.boards.iter().find_map(|export| {
         let (_, card) = export.cards.iter().find(|(id, _)| *id == card_id)?;
+        if sources.state.trashed.contains(&export.key) {
+            return Some(Err(SkipReason::Trashed));
+        }
         let board = sources.board(&export.key)?;
         let widget = board.find(card)?.clone();
-        Some(Held {
+        Some(Ok(Held {
             key: &export.key,
             card,
             board,
             widget,
-        })
+        }))
     });
-    found.ok_or_else(|| {
-        if sources.on_a_dashboard(card_id) {
+    found.unwrap_or_else(|| {
+        Err(if sources.on_a_dashboard(card_id) {
             SkipReason::CardNotMoved
         } else {
             SkipReason::NoDashboard
-        }
+        })
     })
 }
 

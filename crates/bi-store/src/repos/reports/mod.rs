@@ -209,8 +209,19 @@ async fn add_recipients(
     Ok(())
 }
 
+/// The reports of the dashboards that are not in the trash, with `$rest`
+/// appended.
+macro_rules! select_reports {
+    ($rest:literal) => {
+        concat!(
+            "SELECT s.* FROM report_schedules s JOIN dashboards d ON d.id = s.dashboard_id ",
+            $rest
+        )
+    };
+}
+
 pub async fn get(pool: &SqlitePool, id: i64) -> Result<Report, StoreError> {
-    let row: Option<ReportRow> = sqlx::query_as("SELECT * FROM report_schedules WHERE id = ?")
+    let row: Option<ReportRow> = sqlx::query_as(select_reports!("WHERE s.id = ?"))
         .bind(id)
         .fetch_optional(pool)
         .await?;
@@ -220,10 +231,19 @@ pub async fn get(pool: &SqlitePool, id: i64) -> Result<Report, StoreError> {
 /// By name, then id. The instance holds at most `MAX_REPORTS`, so the list
 /// is read whole.
 pub async fn list(pool: &SqlitePool) -> Result<Vec<Report>, StoreError> {
-    let rows: Vec<ReportRow> = sqlx::query_as("SELECT * FROM report_schedules ORDER BY name, id")
+    let rows: Vec<ReportRow> = sqlx::query_as(select_reports!("ORDER BY s.name, s.id"))
         .fetch_all(pool)
         .await?;
     rows.into_iter().map(TryInto::try_into).collect()
+}
+
+/// How many reports there are, those of a dashboard in the trash included, as
+/// `MAX_REPORTS` counts them.
+pub async fn count(pool: &SqlitePool) -> Result<i64, StoreError> {
+    let count = sqlx::query_scalar("SELECT COUNT(*) FROM report_schedules")
+        .fetch_one(pool)
+        .await?;
+    Ok(count)
 }
 
 /// Its recipients and its runs go with it.

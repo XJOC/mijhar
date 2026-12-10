@@ -7,7 +7,7 @@ import { AdminSection } from '../admin/AdminPage';
 import type { FolderPageState } from '../browse/editing';
 import { LockLine } from '../dashboards/Lock';
 
-/** "حذف اللوحة" at the foot of edit mode; it confirms on the folder page, under the tile it removes. */
+/** "نقل إلى المهملات" at the foot of edit mode; it confirms on the folder page, under the tile it removes. */
 export function DeleteDashboardSection({ dashboard }: { dashboard: DashboardView }) {
   const navigate = useNavigate();
   const remove = () => {
@@ -15,12 +15,12 @@ export function DeleteDashboardSection({ dashboard }: { dashboard: DashboardView
     void navigate(`/folders/${String(dashboard.folder_id)}`, { state });
   };
   return (
-    <AdminSection title={t('browse.delete_dashboard')}>
+    <AdminSection title={t('action.move_to_trash')}>
       {dashboard.delete_lock === null ? (
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-label text-muted">{t('build.delete_note')}</p>
+          <p className="text-label text-muted">{t('browse.trash_dashboard_detail')}</p>
           <Button variant="danger" onClick={remove}>
-            {t('browse.delete_dashboard')}
+            {t('action.move_to_trash')}
           </Button>
         </div>
       ) : (

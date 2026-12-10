@@ -7,6 +7,7 @@ use bi_store::json_fields::VisualConfig;
 use bi_store::models::{ChartType, Folder, Project, User};
 use bi_store::repos::folders::FolderInput;
 use bi_store::repos::projects::{ConnectionInput, ProjectInput};
+use bi_store::repos::trash::{self, Kind};
 use bi_store::repos::widgets::{self, WidgetInput};
 use bi_store::repos::{folders, projects, users};
 use sqlx::SqlitePool;
@@ -71,6 +72,13 @@ pub async fn role_id(pool: &SqlitePool, name: &str) -> TestResult<i64> {
     Ok(id)
 }
 
+/// Deleting a dashboard for good: to the trash, then out of it.
+pub async fn delete_dashboard(pool: &SqlitePool, id: i64) -> TestResult<()> {
+    trash::trash_dashboard(pool, id).await?;
+    trash::purge(pool, Kind::Dashboard, id).await?;
+    Ok(())
+}
+
 /// A user on the role that grants nothing.
 pub async fn viewer(pool: &SqlitePool, email: &str) -> TestResult<User> {
     let role = role_id(pool, "مشاهد").await?;
@@ -80,7 +88,7 @@ pub async fn viewer(pool: &SqlitePool, email: &str) -> TestResult<User> {
 /// Dashboards have no repository yet, so tests insert them directly.
 pub async fn dashboard(pool: &SqlitePool, folder_id: i64) -> TestResult<i64> {
     let id = sqlx::query_scalar(
-        "INSERT INTO dashboards (folder_id, title) VALUES (?, 'd') RETURNING id",
+        "INSERT INTO dashboards_all (folder_id, title) VALUES (?, 'd') RETURNING id",
     )
     .bind(folder_id)
     .fetch_one(pool)

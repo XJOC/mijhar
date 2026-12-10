@@ -5,11 +5,12 @@ import { adminKeys, useAdminMutation } from '../admin/adminQueries';
 import { peekDashboard } from '../dashboards/useDashboard';
 import { toDashboardUpdate, toNewDashboard } from '../admin/dashboards/dashboardInput';
 import { reorderFolder, toMovedFolder, toNewFolder, type FolderMove } from '../admin/projects/folderInput';
+import { ITEM_VIEWS } from '../trash/itemViews';
 import { WORKSPACE_TREE_KEY } from '../workspace/useWorkspaceTree';
 
 // Every change here reloads the tree, which is the one list the pages and the column draw.
 const TREE = [WORKSPACE_TREE_KEY] as const;
-// A dashboard that was renamed, moved or deleted may be open or cached under `['dashboards', id]`, and is named on
+// A dashboard that was renamed or moved may be open or cached under `['dashboards', id]`, and is named on
 // the pages of its questions.
 const TREE_AND_BOARDS = [WORKSPACE_TREE_KEY, ['dashboards'], questionKeys.all] as const;
 
@@ -95,10 +96,11 @@ export function useMoveDashboard() {
 }
 
 /** `before` runs ahead of the reload, which drops the deleted item's screen along with any callback passed to `mutate`. */
-export function useDeleteDashboard(before: () => void) {
+export function useTrashDashboard(before: () => void) {
   return useAdminMutation(
+    // The server moves it to the trash.
     (id: number) => apiSend<never>('DELETE', `/admin/dashboards/${String(id)}`),
-    TREE_AND_BOARDS,
+    ITEM_VIEWS,
     before,
   );
 }

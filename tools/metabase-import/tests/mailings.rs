@@ -315,7 +315,7 @@ async fn a_later_export_attaches_to_the_dashboards_already_imported() {
     assert!(text.contains("أعد التصدير"), "{text}");
     assert!(mijhar.alerts().await.unwrap().is_empty());
     // The admin renamed a card since; its SQL still finds it.
-    sqlx::query("UPDATE questions SET title = 'Overdue' WHERE title = 'Late orders'")
+    sqlx::query("UPDATE questions_all SET title = 'Overdue' WHERE title = 'Late orders'")
         .execute(&mijhar.pool)
         .await
         .unwrap();

@@ -1,13 +1,13 @@
 //! What alerts and reports read from mijhar, and writing them with
 //! `--apply`, after the dashboards.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use bi_store::StoreError;
 use bi_store::json_fields::PublicFilters;
 use bi_store::repos::alerts::{self, AlertInput};
 use bi_store::repos::reports::{self, ReportInput};
-use bi_store::repos::{dashboards, folders, users, widgets};
+use bi_store::repos::{dashboards, folders, trash, users, widgets};
 use sqlx::SqlitePool;
 use sqlx::types::chrono::NaiveDateTime;
 
@@ -22,17 +22,39 @@ pub(crate) async fn state(
     exported: &[ExportBoard],
 ) -> Result<State, StoreStepError> {
     let mut boards = HashMap::new();
+    let mut trashed = HashSet::new();
+    let in_trash = trashed_keys(pool).await?;
     for export in exported {
         if let Some(held) = board(pool, &export.key).await? {
             boards.insert(export.key.clone(), held);
+        } else if in_trash.contains(&export.key) {
+            trashed.insert(export.key.clone());
         }
     }
     Ok(State {
         boards,
+        trashed,
         users: users::list(pool).await?,
         alerts: alerts::list(pool, None).await?,
         reports: reports::list(pool).await?,
+        alerts_held: held(alerts::count(pool).await?),
+        reports_held: held(reports::count(pool).await?),
     })
+}
+
+/// The folder path and title of every dashboard in the trash.
+async fn trashed_keys(pool: &SqlitePool) -> Result<HashSet<Key>, StoreError> {
+    let tree = folders::tree(pool).await?;
+    let titles = trash::dashboard_titles(pool).await?;
+    let keys = paths(&tree).into_iter().flat_map(|(path, folder)| {
+        let held = titles.iter().filter(move |(id, _)| *id == folder);
+        held.map(move |(_, title)| (path.clone(), title.clone()))
+    });
+    Ok(keys.collect())
+}
+
+fn held(count: i64) -> usize {
+    usize::try_from(count).unwrap_or(usize::MAX)
 }
 
 /// The first dashboard with the title in a folder at the path.

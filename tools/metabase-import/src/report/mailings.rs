@@ -195,5 +195,6 @@ fn skip_reason(reason: &SkipReason) -> String {
         SkipReason::UnknownCondition => "شرط لا تعرفه الأداة".to_owned(),
         SkipReason::NoAdmin => "لا مدير في مِجهَر يُسجَّل منشئاً".to_owned(),
         SkipReason::Full => "بلغ مِجهَر حده من هذا النوع".to_owned(),
+        SkipReason::Trashed => "لوحته في المهملات".to_owned(),
     }
 }

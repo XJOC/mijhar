@@ -10,10 +10,10 @@ import type { useWorkspaceTree } from './useWorkspaceTree';
 // Pending: the places show as a skeleton, which is enough to tell the two modes apart.
 const tree = { isPending: true } as unknown as ReturnType<typeof useWorkspaceTree>;
 
-function render(path: string, role: Me['role']) {
+function render(path: string, role: Me['role'], places = tree) {
   return renderToStaticMarkup(
     <MemoryRouter initialEntries={[path]}>
-      <Sidebar user={{ id: 1, email: 'a@example.com', name: '', role }} tree={tree} onHide={() => undefined} hidden={false} />
+      <Sidebar user={{ id: 1, email: 'a@example.com', name: '', role }} tree={places} onHide={() => undefined} hidden={false} />
     </MemoryRouter>,
   );
 }
@@ -39,4 +39,18 @@ it('keeps the places for someone who is not an admin, whatever the address', () 
   const html = render('/settings/people', 'viewer');
   expect(html).not.toContain('href="/settings');
   expect(html).toContain(t('nav.home'));
+});
+
+it('offers the trash to an admin and to whoever builds somewhere, and not on the settings pages', () => {
+  const places = (builds: boolean) =>
+    ({
+      isPending: false,
+      isError: false,
+      data: { projects: [{ id: 2, name: 'P', path_only: false, can_build: builds, question_count: 0, folders: [], dashboards: [] }], databases: [] },
+    }) as unknown as ReturnType<typeof useWorkspaceTree>;
+  const link = 'href="/trash"';
+  expect(render('/', 'admin')).toContain(link);
+  expect(render('/', 'viewer', places(true))).toContain(link);
+  expect(render('/', 'viewer', places(false))).not.toContain(link);
+  expect(render('/settings/people', 'admin')).not.toContain(link);
 });

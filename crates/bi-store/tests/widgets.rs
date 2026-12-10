@@ -134,7 +134,7 @@ async fn unknown_chart_type_does_not_pass() {
         .await
         .unwrap();
     sqlx::query(
-        "UPDATE questions SET chart_type = 'donut' \
+        "UPDATE questions_all SET chart_type = 'donut' \
          WHERE id = (SELECT question_id FROM widgets WHERE id = ?)",
     )
     .bind(created.id)
@@ -343,7 +343,7 @@ async fn unknown_field_in_stored_visual_config_is_an_error() {
         .await
         .unwrap();
     sqlx::query(
-        "UPDATE questions SET visual_config_json = ? \
+        "UPDATE questions_all SET visual_config_json = ? \
          WHERE id = (SELECT question_id FROM widgets WHERE id = ?)",
     )
     .bind(r#"{"x":null,"y":[],"colors":["red"]}"#)
@@ -366,7 +366,7 @@ async fn visual_config_saved_before_money_reads_as_no_money() {
         .await
         .unwrap();
     sqlx::query(
-        "UPDATE questions SET visual_config_json = ? \
+        "UPDATE questions_all SET visual_config_json = ? \
          WHERE id = (SELECT question_id FROM widgets WHERE id = ?)",
     )
     .bind(r#"{"x":"city","y":["total"]}"#)

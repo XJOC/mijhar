@@ -43,6 +43,7 @@ pub(crate) async fn create_in(
     dashboard_id: i64,
     input: &WidgetInput,
 ) -> Result<Widget, TabError> {
+    require_live(conn, dashboard_id).await?;
     tabs::check_card_tab(conn, dashboard_id, input.tab_id).await?;
     let mut end = arrangement::tab_end(conn, dashboard_id, input.tab_id).await?;
     let spot = end.arrive(input.height, input.position)?;
@@ -144,16 +145,29 @@ pub async fn update(pool: &SqlitePool, id: i64, input: &WidgetInput) -> Result<W
 }
 
 /// Its query logs stay, with `widget_id` cleared (`ON DELETE SET NULL`). A
-/// question of its own goes with it; a saved one stays.
+/// question of its own goes with it; a saved one stays. A card of a dashboard
+/// in the trash is `NotFound`.
 pub async fn delete(pool: &SqlitePool, id: i64) -> Result<(), StoreError> {
-    let done = sqlx::query("DELETE FROM widgets WHERE id = ?")
-        .bind(id)
-        .execute(pool)
-        .await?;
+    let done = sqlx::query(
+        "DELETE FROM widgets WHERE id = ? \
+         AND EXISTS (SELECT 1 FROM dashboards d WHERE d.id = widgets.dashboard_id)",
+    )
+    .bind(id)
+    .execute(pool)
+    .await?;
     if done.rows_affected() == 0 {
         return Err(StoreError::NotFound);
     }
     Ok(())
+}
+
+/// A missing dashboard, and one in the trash, is `NotFound`.
+async fn require_live(conn: &mut SqliteConnection, dashboard_id: i64) -> Result<(), StoreError> {
+    let found: Option<i64> = sqlx::query_scalar("SELECT id FROM dashboards WHERE id = ?")
+        .bind(dashboard_id)
+        .fetch_optional(conn)
+        .await?;
+    found.map(|_| ()).ok_or(StoreError::NotFound)
 }
 
 /// `text_kind` and `body` of the row: both set for a text or heading card.

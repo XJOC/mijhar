@@ -1,5 +1,6 @@
-//! A user's favorite dashboards, at most `MAX_PER_USER`. Whether the user may
-//! open a dashboard is the caller's to check before adding it.
+//! A user's favorite dashboards, at most `MAX_PER_USER` that are not in the
+//! trash. Whether the user may open a dashboard is the caller's to check before
+//! adding it.
 
 use std::collections::HashSet;
 
@@ -38,10 +39,12 @@ pub async fn ids(pool: &SqlitePool, user_id: i64) -> Result<HashSet<i64>, StoreE
 /// dashboard that does not exist is `NotFound`.
 pub async fn add(pool: &SqlitePool, user_id: i64, dashboard_id: i64) -> Result<(), FavoriteError> {
     // One statement checks the count and writes, so two requests at the
-    // limit cannot both get in.
+    // limit cannot both get in. A favorite whose dashboard is in the trash is
+    // not counted: its user sees nothing of it to remove.
     let done = sqlx::query(
         "INSERT INTO favorites (user_id, dashboard_id) \
-         SELECT ?1, ?2 WHERE (SELECT COUNT(*) FROM favorites WHERE user_id = ?1) < ?3 \
+         SELECT ?1, ?2 WHERE (SELECT COUNT(*) FROM favorites f \
+             JOIN dashboards d ON d.id = f.dashboard_id WHERE f.user_id = ?1) < ?3 \
          ON CONFLICT DO NOTHING",
     )
     .bind(user_id)

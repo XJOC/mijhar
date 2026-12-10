@@ -31,6 +31,7 @@ mod sign_in;
 #[cfg(test)]
 mod sign_in_tests;
 pub(super) mod tabs;
+mod trash;
 mod users;
 pub(super) mod widgets;
 
@@ -88,6 +89,9 @@ pub fn router() -> Router<AppState> {
             "/questions/{id}",
             put(questions::update).delete(questions::delete),
         )
+        .route("/trash", get(trash::list))
+        .route("/trash/{kind}/{id}/restore", post(trash::restore))
+        .route("/trash/{kind}/{id}", delete(trash::purge))
 }
 
 /// What needs the mail settings: the status, alerts and scheduled reports.
@@ -202,6 +206,9 @@ mod tests {
         (Method::POST, "/api/v1/admin/questions"),
         (Method::PUT, "/api/v1/admin/questions/1"),
         (Method::DELETE, "/api/v1/admin/questions/1"),
+        (Method::GET, "/api/v1/admin/trash"),
+        (Method::POST, "/api/v1/admin/trash/dashboard/1/restore"),
+        (Method::DELETE, "/api/v1/admin/trash/question/1"),
     ];
 
     fn every_admin_route() -> impl Iterator<Item = &'static (Method, &'static str)> {

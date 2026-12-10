@@ -4,6 +4,7 @@ use bi_store::StoreError;
 use bi_store::json_fields::{DashboardFilter, FilterKind, VisualConfig};
 use bi_store::models::{ChartType, Widget};
 use bi_store::repos::dashboards::{self, DashboardInput};
+use bi_store::repos::trash;
 use bi_store::repos::widgets::{self, WidgetInput};
 use sqlx::SqlitePool;
 
@@ -66,7 +67,7 @@ async fn unknown_field_in_stored_json_is_an_error() {
     let created = dashboards::create(&pool, folder, &input("D", vec![]))
         .await
         .unwrap();
-    sqlx::query("UPDATE dashboards SET filters_json = ? WHERE id = ?")
+    sqlx::query("UPDATE dashboards_all SET filters_json = ? WHERE id = ?")
         .bind(
             r#"[{"name":"city","label":"City","kind":"text","multiple":false,
                 "allowed_values":[],"color":"red"}]"#,
@@ -119,7 +120,7 @@ async fn missing_folder_or_dashboard_is_not_found() {
     assert!(matches!(missing, Err(StoreError::NotFound)));
     let missing = dashboards::update(&pool, 999, 1, &input("D", vec![])).await;
     assert!(matches!(missing, Err(StoreError::NotFound)));
-    let missing = dashboards::delete(&pool, 999).await;
+    let missing = trash::trash_dashboard(&pool, 999).await;
     assert!(matches!(missing, Err(StoreError::NotFound)));
 }
 
@@ -152,7 +153,7 @@ async fn deleting_a_dashboard_deletes_its_widgets() {
         .await
         .unwrap();
 
-    dashboards::delete(&pool, created.id).await.unwrap();
+    common::delete_dashboard(&pool, created.id).await.unwrap();
     let widgets: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM widgets")
         .fetch_one(&pool)
         .await

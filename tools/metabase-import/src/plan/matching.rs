@@ -14,12 +14,16 @@ pub(crate) struct HeldQuestion {
     pub(crate) title: String,
     pub(crate) project_id: i64,
     pub(crate) sql: String,
+    /// In the trash. It counts as held, and no card places it.
+    pub(crate) trashed: bool,
 }
 
 /// Gives each planned question mijhar has the id it has there. The ones that
 /// match in all four come first. Then a title that stands alone in its folder
 /// on both sides is the same question whatever its SQL, which the admin may
-/// have changed since, and the plan takes the SQL mijhar holds.
+/// have changed since, and the plan takes the SQL mijhar holds. `held` lists
+/// the questions in the trash last, and a live one comes before them both
+/// times.
 pub(super) fn assign(
     mut planned: Vec<&mut PlannedQuestion>,
     held: &HashMap<FolderPath, Vec<HeldQuestion>>,
@@ -36,6 +40,7 @@ pub(super) fn assign(
         if let Some(found) = found {
             taken.insert(found.id);
             question.id = found.id;
+            question.trashed = found.trashed;
         }
     }
     let mut titled: HashMap<(FolderPath, String), usize> = HashMap::new();
@@ -49,12 +54,18 @@ pub(super) fn assign(
             continue;
         }
         let in_folder = held.get(&question.folder).into_iter().flatten();
-        let mut same = in_folder.filter(|h| h.title == question.content.title);
-        let (Some(only), None) = (same.next(), same.next()) else {
+        let same: Vec<&HeldQuestion> = in_folder
+            .filter(|h| h.title == question.content.title)
+            .collect();
+        // Those in the trash stand for the title only when no live one has it.
+        let live = same.iter().take_while(|h| !h.trashed).count();
+        let among = if live > 0 { &same[..live] } else { &same[..] };
+        let [only] = among else {
             continue;
         };
         if Some(only.project_id) == question.content.project_id && taken.insert(only.id) {
             question.id = only.id;
+            question.trashed = only.trashed;
             question.content.sql_query.clone_from(&only.sql);
         }
     }
@@ -80,6 +91,7 @@ mod tests {
             },
             filters: Vec::new(),
             id,
+            trashed: false,
         }
     }
 
@@ -89,6 +101,7 @@ mod tests {
             title: title.to_owned(),
             project_id: 1,
             sql: sql.to_owned(),
+            trashed: false,
         });
         HashMap::from([(vec!["Sales".to_owned()], rows.collect())])
     }
@@ -130,6 +143,45 @@ mod tests {
         let questions = vec![planned(-1, "a", "SELECT 1"), planned(-2, "a", "SELECT 1")];
         let got = run(questions, &[(7, "a", "SELECT 1")]);
         assert_eq!(got, pairs(&[(7, "SELECT 1"), (-2, "SELECT 1")]));
+    }
+
+    /// As `held`, with the ids in `trashed` in the trash, listed last.
+    fn with_trash(
+        rows: &[(i64, &str, &str)],
+        trashed: &[i64],
+    ) -> HashMap<FolderPath, Vec<HeldQuestion>> {
+        let mut all = held(rows);
+        for questions in all.values_mut() {
+            for question in questions.iter_mut() {
+                question.trashed = trashed.contains(&question.id);
+            }
+            questions.sort_by_key(|question| question.trashed);
+        }
+        all
+    }
+
+    fn matched(
+        mut questions: Vec<PlannedQuestion>,
+        held: &HashMap<FolderPath, Vec<HeldQuestion>>,
+    ) -> Vec<(i64, bool)> {
+        assign(questions.iter_mut().collect(), held);
+        questions.iter().map(|q| (q.id, q.trashed)).collect()
+    }
+
+    #[test]
+    fn a_question_in_the_trash_is_held_and_a_live_one_comes_first() {
+        let one = |sql| vec![planned(-1, "a", sql)];
+        let alone = with_trash(&[(7, "a", "SELECT 1")], &[7]);
+        assert_eq!(matched(one("SELECT 1"), &alone), [(7, true)]);
+        // Its SQL was edited before it was trashed.
+        assert_eq!(matched(one("SELECT 2"), &alone), [(7, true)]);
+        let both = with_trash(&[(7, "a", "SELECT 1"), (8, "a", "SELECT 1")], &[7]);
+        assert_eq!(matched(one("SELECT 1"), &both), [(8, false)]);
+        // A live one stands for the title even with another in the trash.
+        assert_eq!(matched(one("SELECT 9"), &both), [(8, false)]);
+        // The same SQL in the trash wins over another SQL under the title.
+        let exact = with_trash(&[(7, "a", "SELECT 1"), (8, "a", "SELECT 2")], &[7]);
+        assert_eq!(matched(one("SELECT 1"), &exact), [(7, true)]);
     }
 
     #[test]

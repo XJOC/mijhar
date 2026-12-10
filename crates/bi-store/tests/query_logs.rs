@@ -146,7 +146,7 @@ async fn many_cards(
     for n in 1..=count {
         let id = common::card(pool, dashboard, None, project_id).await?;
         sqlx::query(
-            "UPDATE questions SET title = ? \
+            "UPDATE questions_all SET title = ? \
              WHERE id = (SELECT question_id FROM widgets WHERE id = ?)",
         )
         .bind(format!("c{n}"))

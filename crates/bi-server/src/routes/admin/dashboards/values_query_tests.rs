@@ -83,7 +83,7 @@ async fn a_filter_saved_before_the_query_existed_reads_without_one_and_stays_as_
     let dashboard = fixtures::dashboard(&state.pool, folder.id, "Old").await;
     let stored =
         r#"[{"name":"city","label":"City","kind":"text","multiple":false,"allowed_values":["a"]}]"#;
-    sqlx::query("UPDATE dashboards SET filters_json = ? WHERE id = ?")
+    sqlx::query("UPDATE dashboards_all SET filters_json = ? WHERE id = ?")
         .bind(stored)
         .bind(dashboard.id)
         .execute(&state.pool)

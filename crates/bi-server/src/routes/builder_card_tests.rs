@@ -148,7 +148,7 @@ async fn a_viewer_never_gets_the_field_and_the_column_is_not_read_for_them() {
 
     // A stored value that cannot be parsed fails the admin's read only: the
     // viewer's read leaves the column alone.
-    sqlx::query("UPDATE questions SET builder_json = 'not json'")
+    sqlx::query("UPDATE questions_all SET builder_json = 'not json'")
         .execute(&state.pool)
         .await
         .unwrap();

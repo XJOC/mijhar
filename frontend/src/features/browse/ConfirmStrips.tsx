@@ -3,14 +3,14 @@ import { showToast } from '../../components/toast';
 import { plural, t } from '../../i18n';
 import { useEditing } from './editing';
 import { ConfirmStrip } from './ConfirmStrip';
-import { useDeleteDashboard, useDeleteFolder } from './useBrowseActions';
+import { useDeleteFolder, useTrashDashboard } from './useBrowseActions';
 
-/** Under the folder's tiles, while its dashboard wears the coral ring. Public links and scheduled reports go with it. */
-export function DeleteDashboardStrip({ dashboard }: { dashboard: WorkspaceDashboard }) {
+/** Under the folder's tiles, while its dashboard wears the coral ring. Public links, alerts and reports stop while it is in the trash. */
+export function TrashDashboardStrip({ dashboard }: { dashboard: WorkspaceDashboard }) {
   const { edit, admin } = useEditing();
-  const remove = useDeleteDashboard(() => {
+  const remove = useTrashDashboard(() => {
     edit({ kind: 'none' });
-    showToast({ text: t('browse.deleted').replace('{name}', dashboard.title) });
+    showToast({ text: t('browse.trashed_dashboard').replace('{name}', dashboard.title) });
   });
   const question =
     dashboard.card_count === 0
@@ -19,9 +19,9 @@ export function DeleteDashboardStrip({ dashboard }: { dashboard: WorkspaceDashbo
   return (
     <ConfirmStrip
       question={question}
-      // Only an admin deletes a dashboard that has links or reports to stop.
-      detail={admin ? t('browse.delete_dashboard_detail') : t('build.delete_detail')}
-      confirmLabel={t('browse.delete_dashboard')}
+      // Only an admin moves a dashboard that has links or reports to stop.
+      detail={admin ? t('browse.trash_dashboard_detail') : t('browse.trash_detail')}
+      confirmLabel={t('action.move_to_trash')}
       pending={remove.isPending}
       error={remove.error}
       onConfirm={() => remove.mutate(dashboard.id)}

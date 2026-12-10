@@ -81,6 +81,15 @@ impl BuildUser {
         rbac::reads_sql(self.user.role, &self.perms, self.reader(), database)
     }
 
+    /// Every folder the user builds in.
+    pub fn built_folders(&self) -> Vec<i64> {
+        let roots = self.tree.roots().map(|folder| folder.id).collect();
+        rbac::with_all_under(&self.tree, roots)
+            .into_iter()
+            .filter(|&id| self.access.builds(id))
+            .collect()
+    }
+
     /// What the user sees of the folder tree, and where they build.
     pub fn access(&self) -> &FolderAccess {
         &self.access
