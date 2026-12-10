@@ -102,6 +102,28 @@ function RowTitle({ widget, admin }: { widget: Widget; admin: boolean }) {
   );
 }
 
+function CardSizes({ widget, saving, onSave }: { widget: Widget; saving: boolean; onSave: (changes: WidgetChange[]) => void }) {
+  return (
+    <>
+      <SizeSelect
+        label={t('widgets.width')}
+        value={widget.width}
+        options={WIDTHS}
+        disabled={saving}
+        onChange={(width) => onSave([{ id: widget.id, body: toWidgetUpdate(widget, { width }) }])}
+      />
+      <SizeSelect
+        label={t('widgets.height')}
+        value={widget.height}
+        options={HEIGHTS}
+        optionLabel={(height) => t(HEIGHT_LABEL[height] ?? 'widgets.height_medium')}
+        disabled={saving}
+        onChange={(height) => onSave([{ id: widget.id, body: toWidgetUpdate(widget, { height }) }])}
+      />
+    </>
+  );
+}
+
 export function WidgetRow({ widget, tabs, invalidate, admin, first, last, saving, movable, onSave, onMove, onMoveToTab }: WidgetRowProps) {
   const remove = useAdminMutation(() => apiSend<never>('DELETE', `/admin/widgets/${String(widget.id)}`), invalidate);
   // The row fades out as the card leaves the list for another tab.
@@ -124,25 +146,7 @@ export function WidgetRow({ widget, tabs, invalidate, admin, first, last, saving
           }}
         />
       )}
-      {sizeable && (
-        <>
-          <SizeSelect
-            label={t('widgets.width')}
-            value={widget.width}
-            options={WIDTHS}
-            disabled={saving}
-            onChange={(width) => onSave([{ id: widget.id, body: toWidgetUpdate(widget, { width }) }])}
-          />
-          <SizeSelect
-            label={t('widgets.height')}
-            value={widget.height}
-            options={HEIGHTS}
-            optionLabel={(height) => t(HEIGHT_LABEL[height] ?? 'widgets.height_medium')}
-            disabled={saving}
-            onChange={(height) => onSave([{ id: widget.id, body: toWidgetUpdate(widget, { height }) }])}
-          />
-        </>
-      )}
+      {sizeable && <CardSizes widget={widget} saving={saving} onSave={onSave} />}
       {movable && (
         <>
           <Button aria-label={t('widgets.move_up')} title={t('widgets.move_up')} disabled={first || saving} onClick={() => onMove(-1)}>
