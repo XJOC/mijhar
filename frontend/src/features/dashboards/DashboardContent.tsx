@@ -23,6 +23,7 @@ import { useReturnFocus } from './rowsReturn';
 import { resolveOpenTab, runsQueries, TAB_PANEL_ID, tabButtonId, tabWidgets, withOpenTab } from './tabs';
 import { TabStrip } from './TabStrip';
 import { useBoardLayout } from './useBoardLayout';
+import { useCardFocus } from './useCardFocus';
 import { useDatabaseNames } from './cardDatabase';
 
 // Arrange mode loads when an admin enters it.
@@ -150,6 +151,7 @@ export function DashboardContent({ dashboard }: { dashboard: DashboardView }) {
   const { store, asideHost, setAsideHost, visit, startOver } = useArrangeHosts();
 
   useReturnFocus(dashboard.id);
+  useCardFocus(dashboard);
 
   const { applyFromMark, onClearFilters } = useFilterChanges(dashboard, applied);
 
