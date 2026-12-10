@@ -13,6 +13,7 @@ mod leave;
 mod me;
 mod preview;
 pub(crate) mod public;
+mod search;
 mod settings;
 pub(crate) mod widgets;
 mod workspace;
@@ -71,6 +72,7 @@ fn api_v1(state: &AppState) -> Router<AppState> {
         .nest("/admin", admin::router())
         .nest("/public", public::router())
         .route("/workspace/tree", get(workspace::tree))
+        .route("/search/index", get(search::index))
         .route("/settings", get(settings::get))
         .route("/me/recent", get(me::recent))
         .route(
