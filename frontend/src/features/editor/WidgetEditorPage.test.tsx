@@ -6,6 +6,7 @@ import { expect, test } from 'vitest';
 import type { DashboardView, Project, Widget, WorkspaceTree } from '../../api/types';
 import { t } from '../../i18n';
 import { adminKeys } from '../admin/adminQueries';
+import { ME_QUERY_KEY } from '../auth/useMe';
 import { dashboardQueryKey } from '../dashboards/useDashboard';
 import { WORKSPACE_TREE_KEY } from '../workspace/useWorkspaceTree';
 import { EditWidgetPage, NewWidgetPage } from './WidgetEditorPage';
@@ -67,6 +68,7 @@ const fromAnalytics: Widget = {
 
 function render(path: string, view: DashboardView = dashboard, list: Project[] = projects): string {
   const client = new QueryClient();
+  client.setQueryData(ME_QUERY_KEY, { id: 1, email: 'admin@example.com', name: '', role: 'admin' });
   client.setQueryData(dashboardQueryKey(view.id), view);
   client.setQueryData(WORKSPACE_TREE_KEY, tree);
   client.setQueryData(adminKeys.projects, list);

@@ -38,7 +38,7 @@ function DetachBand({ onStay, onDetach }: { onStay: () => void; onDetach: () => 
 }
 
 /** Why the preview does not run by itself: the tables are big, or one of them is a view with no estimate. */
-function WaitingReason({ builder }: { builder: BuilderCard }) {
+export function WaitingReason({ builder }: { builder: BuilderCard }) {
   const verdict = builder.verdict;
   if (verdict === null || verdict.auto || verdict.reason === 'missing') {
     return null;
@@ -46,17 +46,22 @@ function WaitingReason({ builder }: { builder: BuilderCard }) {
   return <p className="text-label text-muted text-pretty">{t(verdict.reason === 'view' ? 'builder.wait_view' : 'builder.wait_large')}</p>;
 }
 
-/** Under the SQL: the database's error with its next step, how to start from SQL, or how to read the link. */
+/** The database's error with its next step. */
+export function PreviewFailure({ error, onRerun }: { error: unknown; onRerun: () => void }) {
+  return (
+    <p role="alert" className="text-label text-down text-pretty">
+      {errorMessage(error)} {t('builder.error_next')}{' '}
+      <button type="button" onClick={onRerun} className="underline underline-offset-3">
+        {t('builder.retry')}
+      </button>
+    </p>
+  );
+}
+
+/** Under the SQL: the database's error, how to start from SQL, or how to read the link. */
 function BuilderFoot({ builder, error, onRerun }: { builder: BuilderCard; error: unknown; onRerun: () => void }) {
   if (error !== null) {
-    return (
-      <p role="alert" className="text-label text-down text-pretty">
-        {errorMessage(error)} {t('builder.error_next')}{' '}
-        <button type="button" onClick={onRerun} className="underline underline-offset-3">
-          {t('builder.retry')}
-        </button>
-      </p>
-    );
+    return <PreviewFailure error={error} onRerun={onRerun} />;
   }
   if (builder.def?.table === '') {
     return (
@@ -72,7 +77,7 @@ function BuilderFoot({ builder, error, onRerun }: { builder: BuilderCard; error:
 }
 
 /** The meta line: reading the tables, running, the failure, or when the preview last ran and how many rows. */
-function BuilderMeta({ builder, preview }: { builder: BuilderCard; preview: Preview }) {
+export function BuilderMeta({ builder, preview }: { builder: BuilderCard; preview: Preview }) {
   if (builder.schema.isPending) {
     return <span className="text-label text-muted">{t('builder.loading_schema')}</span>;
   }

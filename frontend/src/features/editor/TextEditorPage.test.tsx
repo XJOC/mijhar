@@ -5,6 +5,7 @@ import { expect, test } from 'vitest';
 
 import type { DashboardView, Tab, Widget, WorkspaceTree } from '../../api/types';
 import { t } from '../../i18n';
+import { ME_QUERY_KEY } from '../auth/useMe';
 import { dashboardQueryKey } from '../dashboards/useDashboard';
 import { WORKSPACE_TREE_KEY } from '../workspace/useWorkspaceTree';
 import { EditTextPage, NewTextPage } from './TextEditorPage';
@@ -34,7 +35,7 @@ function card(id: number, tab: Tab | null, kind: Widget['chart_type'], extra: Pa
 }
 
 const tree: WorkspaceTree = {
-  projects: [{ id: 2, name: 'Shop', path_only: false, dashboards: [], folders: [{ id: 1, name: 'Main', path_only: false, folders: [], dashboards: [{ id: 3, title: 'Sales', card_count: 2, updated_at: '2026-12-09 10:00:00', favorite: false, outline: [] }] }] }],
+  projects: [{ id: 2, name: 'Shop', path_only: false, can_build: true, dashboards: [], folders: [{ id: 1, name: 'Main', path_only: false, can_build: true, folders: [], dashboards: [{ id: 3, title: 'Sales', card_count: 2, updated_at: '2026-12-09 10:00:00', favorite: false, outline: [] }] }] }],
   databases: [{ id: 1, name: 'Shop', kind: 'mysql', is_active: true }],
 };
 
@@ -59,6 +60,7 @@ const tabbed: DashboardView = {
 
 function render(path: string, view: DashboardView = tabbed): string {
   const client = new QueryClient();
+  client.setQueryData(ME_QUERY_KEY, { id: 1, email: 'admin@example.com', name: '', role: 'admin' });
   client.setQueryData(dashboardQueryKey(view.id), view);
   client.setQueryData(WORKSPACE_TREE_KEY, tree);
   return renderToStaticMarkup(

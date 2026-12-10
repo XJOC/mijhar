@@ -45,6 +45,7 @@ export function PreviewArea({ dashboard, widgetId, draft, runPrimary, needsDashb
       filtered={draft.filtered}
       stale={draft.sqlNewerThanRun}
       onRun={draft.run}
+      writesSql={draft.builder.writesSql}
       {...(state === undefined ? {} : { builder: state, capped: draft.builder.capped })}
     />
   );

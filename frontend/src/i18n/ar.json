@@ -2046,5 +2046,8 @@
   "build.computed_admin": "عمود محسوب أضافه المدير",
   "build.delete_detail": "لا يمكن التراجع.",
   "build.delete_note": "تُحذف معها بطاقاتها.",
-  "build.delete_card": "حذف البطاقة"
+  "build.delete_card": "حذف البطاقة",
+  "build.note_blank_title": "اكتب عنوان البطاقة قبل الحفظ",
+  "build.card_failed": "تعذّر تشغيل البطاقة.",
+  "lock.rows_database": "قاعدة هذه البطاقة ثابتة لأن لها استعلام صفوف كتبه المدير."
 }

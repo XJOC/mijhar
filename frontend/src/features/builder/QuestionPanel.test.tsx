@@ -39,6 +39,7 @@ function render(def: BuilderDef, state: 'ready' | 'loading' | 'failed' = 'ready'
         schema={query(state)}
         labels={labels}
         missing={findMissing(def, schema, filters)}
+        writesSql
       />
     </MemoryRouter>,
   );
@@ -80,7 +81,7 @@ test('a table with no foreign keys says so and still offers the manual join', ()
   schema.tables.push({ name: 'lonely', approx_rows: 20, columns: [{ name: 'id', type: 'int', primary_key: true }], relations: [] });
   const html = renderToStaticMarkup(
     <MemoryRouter>
-      <QuestionPanel def={bareDef('lonely')} onDef={() => undefined} projectId={1} filters={[]} schema={query('ready', schema)} labels={new Map()} missing={[]} />
+      <QuestionPanel def={bareDef('lonely')} onDef={() => undefined} projectId={1} filters={[]} schema={query('ready', schema)} labels={new Map()} missing={[]} writesSql />
     </MemoryRouter>,
   );
   expect(text(html)).toContain(t('builder.no_fk_before'));

@@ -1,11 +1,12 @@
-import type { ChartType, DashboardFilter, FilterValues, PreviewSqlBody, QueryResult, VisualConfig } from '../../api/types';
+import type { ChartType, DashboardFilter, FilterValues, PreviewSource, PreviewSqlBody, QueryResult, VisualConfig } from '../../api/types';
 import { isNumericColumn, resolveAxes } from '../dashboards/charts/axes';
+import { filtersToSend } from '../dashboards/filters';
 
 /**
  * Trial values from the filter chips. Blank values are left out, and a filter
  * left with none is left out too: the server treats it as having no value.
  */
-export function toPreviewBody(sql: string, filters: readonly DashboardFilter[], given: FilterValues): PreviewSqlBody {
+export function trialValues(filters: readonly DashboardFilter[], given: FilterValues): FilterValues {
   const values: FilterValues = {};
   for (const filter of filters) {
     const filterValues = (given[filter.name] ?? []).map((value) => value.trim()).filter((value) => value !== '');
@@ -13,7 +14,13 @@ export function toPreviewBody(sql: string, filters: readonly DashboardFilter[], 
       values[filter.name] = filterValues;
     }
   }
-  return { sql, filters: [...filters], values };
+  return values;
+}
+
+/** The preview of SQL, or of a question the server writes the SQL of, with the trial values. */
+export function toPreviewBody(source: string | PreviewSource, filters: readonly DashboardFilter[], given: FilterValues): PreviewSqlBody {
+  const asked = typeof source === 'string' ? { sql: source } : source;
+  return { ...asked, filters: filtersToSend(filters), values: trialValues(filters, given) };
 }
 
 /** KPI and table read the result as it is; the other types need an x column and value columns. */

@@ -1,7 +1,8 @@
 import { useId, useState, type KeyboardEvent, type ReactNode } from 'react';
 
-import type { DashboardFilter, FilterValues, Project, QueryResult } from '../../api/types';
+import type { DashboardFilter, FilterValues, QueryResult, WorkspaceDatabase } from '../../api/types';
 import { t, type MessageKey } from '../../i18n';
+import { LockLine } from '../dashboards/Lock';
 import { FilterField } from '../dashboards/FilterField';
 import { BuilderSwitch, QuestionSide, SuggestionLine, type Side } from './BuilderSide';
 import { ClickGroup } from './ClickGroup';
@@ -19,8 +20,12 @@ interface SettingsColumnProps {
   form: WidgetForm;
   onForm: (form: WidgetForm) => void;
   isNew: boolean;
-  databases: readonly Project[];
+  databases: readonly WorkspaceDatabase[];
   onDatabase: (databaseId: number) => void;
+  /** The saved card has rows an admin's query opens, which holds a builder's card on its database. */
+  savedRows: boolean;
+  /** At the foot of the column. */
+  footer?: ReactNode;
   /** The last successful preview; null before one ran. */
   result: QueryResult | null;
   filters: readonly DashboardFilter[];
@@ -87,34 +92,49 @@ function ReaderGroup({ form, result }: { form: WidgetForm; result: QueryResult |
   );
 }
 
+interface DatabaseGroupProps {
+  value: number;
+  databases: readonly WorkspaceDatabase[];
+  onChange: (id: number) => void;
+  /** The list holds only what this person browses, and says so. */
+  browsedOnly: boolean;
+  /** Why the card stays on its database. */
+  held: string | undefined;
+}
+
 /**
  * The database the card reads (PROJECT_PLAN 2.13). One that is off stays in
  * the list, marked, so a card already on it opens as it is; its preview then
  * says why it does not run.
  */
-function DatabaseGroup({ value, databases, onChange }: { value: number; databases: readonly Project[]; onChange: (id: number) => void }) {
+function DatabaseGroup({ value, databases, onChange, browsedOnly, held }: DatabaseGroupProps) {
   const id = useId();
   return (
     <section className="flex flex-col gap-2 border-b border-seam px-4 pt-2.5 pb-3">
       <label htmlFor={id} className="text-label font-medium text-ink-2">
         {t('editor.database')}
       </label>
-      <select id={id} value={value} onChange={(event) => onChange(Number(event.target.value))} className={SETTINGS_SELECT}>
+      <select id={id} value={value} disabled={held !== undefined} onChange={(event) => onChange(Number(event.target.value))} className={SETTINGS_SELECT}>
         {databases.map((database) => (
           <option key={database.id} value={database.id}>
             {database.is_active ? database.name : `${database.name} (${t('projects.inactive')})`}
           </option>
         ))}
       </select>
+      {browsedOnly && held === undefined && <p className="text-label-small text-muted">{t('build.databases_browsed')}</p>}
+      {held !== undefined && <LockLine>{held}</LockLine>}
     </section>
   );
 }
 
 /** The groups of the display side, which is the whole column of a SQL card. */
-function DisplayGroups({ form, onForm, isNew, databases, onDatabase, result, filters, values, onValues, onRun, builder }: SettingsColumnProps) {
+function DisplayGroups({ form, onForm, isNew, databases, onDatabase, result, filters, values, onValues, onRun, builder, savedRows, footer }: SettingsColumnProps) {
+  // Someone who writes no SQL picks a database only for a question: with looks alone there is none to pick.
+  const picks = builder.writesSql || builder.active;
+  const held = !builder.writesSql && savedRows ? t('lock.rows_database') : undefined;
   return (
     <>
-      <DatabaseGroup value={form.project_id} databases={databases} onChange={onDatabase} />
+      {picks && <DatabaseGroup value={form.project_id} databases={databases} onChange={onDatabase} browsedOnly={!builder.writesSql} held={held} />}
       <SettingsGroup title="widgets.chart_type">
         <TypeTiles value={form.chart_type} onChange={(type) => onForm(withType(form, type, isNew))} />
         {builder.active && <SuggestionLine builder={builder} form={form} />}
@@ -131,7 +151,8 @@ function DisplayGroups({ form, onForm, isNew, databases, onDatabase, result, fil
         onVisual={(visual_config) => onForm({ ...form, visual_config })}
         result={result}
         filters={filters}
-        hasRows={form.rows_sql.trim() !== ''}
+        // Someone who writes no SQL is not sent the rows query, only that there is one.
+        hasRows={builder.writesSql ? form.rows_sql.trim() !== '' : savedRows}
       />
       <SettingsGroup title="editor.size">
         <Segmented
@@ -153,6 +174,7 @@ function DisplayGroups({ form, onForm, isNew, databases, onDatabase, result, fil
       </SettingsGroup>
       {filters.length > 0 && <PreviewFilters filters={filters} values={values} onValues={onValues} onRun={onRun} />}
       <ReaderGroup form={form} result={result} />
+      {footer}
     </>
   );
 }

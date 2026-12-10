@@ -1878,5 +1878,8 @@
   "build.computed_admin": "Computed column an admin added",
   "build.delete_detail": "This cannot be undone.",
   "build.delete_note": "Its cards are deleted with it.",
-  "build.delete_card": "Delete card"
+  "build.delete_card": "Delete card",
+  "build.note_blank_title": "Write the card's title before saving",
+  "build.card_failed": "The card could not be run.",
+  "lock.rows_database": "This card's database stays, because an admin wrote its rows query."
 }

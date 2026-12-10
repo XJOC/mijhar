@@ -5,10 +5,12 @@ import { NotFound } from '../../components/ErrorState';
 import { QueryView } from '../../components/QueryView';
 import { Skeleton } from '../../components/Skeleton';
 import { t } from '../../i18n';
-import { useProjects } from '../admin/adminQueries';
+import { useMe } from '../auth/useMe';
 import { isTextCard } from '../dashboards/cardKind';
 import { PagePadding } from '../dashboards/PagePadding';
 import { useDashboard } from '../dashboards/useDashboard';
+import { cardAccess, useCardDatabases } from './cardAccess';
+import { closedPage, LockedPage } from './closedPage';
 import { readLastDatabase, startingDatabase } from './startingDatabase';
 import { WidgetEditor } from './WidgetEditor';
 
@@ -67,20 +69,25 @@ function NoDatabase() {
 }
 
 /**
- * The dashboard gives the widget and the filters; the admin's database list
- * gives the databases a card can run on. The editor lays out its own edges, so
- * only the other states take the page's padding.
+ * The dashboard gives the widget, the filters and what the person may change on it; the database list gives the
+ * databases a card can be put on. The editor lays out its own edges, so only the other states take the page's
+ * padding.
  */
 function WidgetLoader({ dashboardId, widgetId }: WidgetLoaderProps) {
+  const admin = useMe().data?.role === 'admin';
   const dashboard = useDashboard(dashboardId);
-  const databases = useProjects();
+  const { query, databases } = useCardDatabases(admin);
   if (!dashboard.isSuccess) {
     return <Waiting query={dashboard} />;
   }
-  if (!databases.isSuccess) {
-    return <Waiting query={databases} />;
-  }
   const view = dashboard.data;
+  const closed = closedPage(view);
+  if (closed !== null) {
+    return <PagePadding>{closed}</PagePadding>;
+  }
+  if (databases === null) {
+    return <Waiting query={query} />;
+  }
   const widget = widgetId === null ? null : view.widgets.find((item) => item.id === widgetId);
   // A text or heading card has its own editor, and this one has no SQL for it.
   if (widget === undefined || (widget !== null && isTextCard(widget))) {
@@ -90,15 +97,39 @@ function WidgetLoader({ dashboardId, widgetId }: WidgetLoaderProps) {
       </PagePadding>
     );
   }
+  if (widget?.locked === true) {
+    return (
+      <PagePadding>
+        <LockedPage dashboard={view} reason={t('lock.card')} />
+      </PagePadding>
+    );
+  }
+  const access = cardAccess(admin, widget, databases);
   // A saved card keeps its database; a new one starts on the last one used.
-  const databaseId = widget?.project_id ?? startingDatabase(databases.data, readLastDatabase());
+  const databaseId = widget?.project_id ?? startingDatabase(databases, readLastDatabase());
   if (databaseId === null) {
-    return <NoDatabase />;
+    return admin ? (
+      <NoDatabase />
+    ) : (
+      <PagePadding>
+        <LockedPage dashboard={view} reason={t('build.none_browsed')} />
+      </PagePadding>
+    );
   }
   // A new card on a MySQL database starts in the question builder; any other starts as SQL.
-  const kind = databases.data.find((item) => item.id === databaseId)?.kind;
+  const kind = databases.find((item) => item.id === databaseId)?.kind;
   const entry = { builder: kind === 'mysql', table: null, needsDashboard: false };
+  const looksReason = access !== 'looks' ? undefined : t(widget?.builder ? 'lock.question' : 'lock.sql_card');
   return (
-    <WidgetEditor key={widgetId ?? 'new'} dashboard={view} widget={widget} databaseId={databaseId} databases={databases.data} entry={entry} />
+    <WidgetEditor
+      key={widgetId ?? 'new'}
+      dashboard={view}
+      widget={widget}
+      databaseId={databaseId}
+      databases={databases}
+      access={access}
+      looksReason={looksReason}
+      entry={entry}
+    />
   );
 }
