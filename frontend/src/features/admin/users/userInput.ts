@@ -34,7 +34,7 @@ export function toNewUser(form: NewUserForm): NewUser {
 export function userUpdate(user: User, change: Partial<UserUpdate>): UserUpdate {
   const role = change.role ?? user.role;
   // An admin holds no written role.
-  const role_id = role === 'admin' ? null : (user.role_id ?? null);
+  const role_id = role === 'admin' ? null : user.role_id;
   return { role, role_id, is_active: change.is_active ?? user.is_active };
 }
 

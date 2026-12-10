@@ -29,7 +29,8 @@ export function reachOf(view: DashboardView | undefined, places: readonly Dashbo
   if (view === undefined || place === undefined) {
     return null;
   }
-  return { path: place.path.map((folder) => folder.id), folderName: folderOf(place.path).name };
+  const folder = folderOf(place.path);
+  return { folderId: folder.id, folderName: folder.name };
 }
 
 export function editorTitle(saved: ReportDetail | null, draft: ReportDraft, view: DashboardView | undefined): string {

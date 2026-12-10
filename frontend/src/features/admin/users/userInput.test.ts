@@ -31,7 +31,7 @@ describe('toNewUser', () => {
 });
 
 describe('userUpdate', () => {
-  const user: User = { id: 2, email: 'a@x.com', name: '', role: 'viewer', is_active: true, is_linked: false, has_password: false };
+  const user: User = { id: 2, email: 'a@x.com', name: '', role: 'viewer', role_id: null, is_active: true, is_linked: false, has_password: false };
 
   it('keeps the field that did not change', () => {
     expect(userUpdate(user, { role: 'admin' })).toEqual({ role: 'admin', role_id: null, is_active: true });

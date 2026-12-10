@@ -1,28 +1,24 @@
-import type { User, UserPermissions } from '../../api/types';
+import type { User } from '../../api/types';
 
-/** Where a message's content comes from, as far as permissions go: its dashboard's folder (rbac.rs, run_check). */
+/** Where a message's content comes from, as far as permissions go: its dashboard's folder. */
 export interface Reach {
-  /** The card's folder and every folder above it. */
-  path: readonly number[];
+  folderId: number;
   folderName: string;
 }
 
-/** Whether a person may be chosen. `checking` waits for their permissions; `folder` means they may not open the folder. */
-export type Eligibility = { ok: true } | { ok: false; reason: 'checking' | 'folder' };
+/** Whether a person may be chosen. `folder` means they do not see it; the other two say the answer is not in yet. */
+export type Eligibility = { ok: true } | { ok: false; reason: 'checking' | 'unchecked' | 'folder' };
 
 /**
- * The server's rule, ahead of the save so the picker can say why a person is dimmed. The server asks again at
- * every send; this is only the explanation. An admin opens everything; a viewer needs a grant on the card's
- * folder or on one above it.
+ * The server says who sees the folder, so the picker can say why a person is dimmed before the save.
+ * `viewers` is undefined until it answers, and `failed` marks an answer that will not come by itself.
  */
-export function eligibility(user: User, perms: UserPermissions | undefined, reach: Reach): Eligibility {
-  if (user.role === 'admin') {
-    return { ok: true };
+export function eligibleAmong(viewers: readonly number[] | undefined, failed: boolean): (user: User) => Eligibility {
+  if (viewers === undefined) {
+    return () => ({ ok: false, reason: failed ? 'unchecked' : 'checking' });
   }
-  if (perms === undefined) {
-    return { ok: false, reason: 'checking' };
-  }
-  return perms.folders.some((grant) => reach.path.includes(grant.folder_id)) ? { ok: true } : { ok: false, reason: 'folder' };
+  const seeing = new Set(viewers);
+  return (user) => (seeing.has(user.id) ? { ok: true } : { ok: false, reason: 'folder' });
 }
 
 /** The active people whose name or email holds the text, in the list's order, without those already chosen. */

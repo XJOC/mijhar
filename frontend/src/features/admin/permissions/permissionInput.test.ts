@@ -9,6 +9,7 @@ const permissions: UserPermissions = {
     { user_id: 4, folder_id: 11 },
   ],
   databases: [{ user_id: 4, project_id: 2 }],
+  from_role: { folders: [], databases: [] },
 };
 
 describe('the granted ids', () => {
