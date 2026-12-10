@@ -1,10 +1,12 @@
 //! The trash (plan 2.37). `gone` walks every route of a dashboard that is
-//! moved there and brought back; here are the list, who may restore and delete
-//! for good, and what a saved question does.
+//! moved there and brought back, `list` the list, `holds` what the trash still
+//! holds and `questions` the saved ones; here is who may restore and delete
+//! for good.
 
 mod board;
 mod gone;
 mod holds;
+mod list;
 mod questions;
 
 use axum::http::{Method, StatusCode};
@@ -101,70 +103,6 @@ impl World {
             .await
             .unwrap();
     }
-}
-
-#[tokio::test]
-async fn the_list_holds_the_folders_a_builder_builds_in_the_newest_first() {
-    let w = world().await;
-    let (first, _) = w.board(w.mine, "first").await;
-    let (second, _) = w.board(w.mine, "second").await;
-    let (other, _) = w.board(w.theirs, "other").await;
-    for id in [first, second, other] {
-        w.trash(id).await;
-    }
-    sqlx::query("UPDATE dashboards_all SET trashed_at = '2026-12-01 08:00:00' WHERE id = ?")
-        .bind(first)
-        .execute(&w.state.pool)
-        .await
-        .unwrap();
-
-    let sent = send(&w.state, Method::GET, URI, &w.builder).await;
-    assert_eq!(sent.status, StatusCode::OK);
-    assert_eq!(sent.body["truncated"], json!(false));
-    assert_eq!(
-        sent.body["items"][1],
-        json!({
-            "kind": "dashboard", "id": first, "folder_id": w.mine, "title": "first",
-            "trashed_at": "2026-12-01 08:00:00", "delete_lock": null,
-        })
-    );
-    assert_eq!(listed(&w.state, &w.builder).await, ["second", "first"]);
-    let all = listed(&w.state, &w.admin_cookie).await;
-    assert_eq!(all.len(), 3);
-    assert_eq!(all[2], "first");
-}
-
-#[tokio::test]
-async fn the_list_stops_at_500_and_says_so() {
-    let w = world().await;
-    sqlx::query(
-        "INSERT INTO dashboards_all (folder_id, title, trashed_at) \
-         WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 500) \
-         SELECT ?, 'd' || i, datetime('now') FROM n",
-    )
-    .bind(w.mine)
-    .execute(&w.state.pool)
-    .await
-    .unwrap();
-    let read = async || {
-        let request = test_support::api_request(Method::GET, URI, Some(&w.admin_cookie), None);
-        let response = tower::ServiceExt::oneshot(crate::routes::router(w.state.clone()), request)
-            .await
-            .unwrap();
-        // Past the size `send` reads.
-        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
-            .await
-            .unwrap();
-        let body: Value = serde_json::from_slice(&bytes).unwrap();
-        (
-            body["items"].as_array().unwrap().len(),
-            body["truncated"].clone(),
-        )
-    };
-    assert_eq!(read().await, (500, json!(false)));
-    let (one_more, _) = w.board(w.mine, "one more").await;
-    w.trash(one_more).await;
-    assert_eq!(read().await, (500, json!(true)));
 }
 
 #[tokio::test]
