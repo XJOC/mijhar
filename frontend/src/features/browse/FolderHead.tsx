@@ -6,7 +6,7 @@ import { Button } from '../../components/Button';
 import { Icon } from '../../components/icons';
 import { plural, t } from '../../i18n';
 import { Monogram } from '../workspace/Monogram';
-import { buildsSomewhere, dashboardCount, folderOf, type FolderPath } from '../workspace/treeModel';
+import { buildsSomewhere, dashboardCount, folderOf, managesFolder, type FolderPath } from '../workspace/treeModel';
 import { FILTER_DASHBOARDS_OVER } from './browseModel';
 import { DeleteFolderStrip } from './ConfirmStrips';
 import { useEditing } from './editing';
@@ -23,13 +23,20 @@ function countLine(folder: WorkspaceFolder): string {
   return folders === 0 ? dashboards : `${plural('browse.folders_count', folders, String(folders))} · ${dashboards}`;
 }
 
-function Actions({ folder, siblings }: { folder: WorkspaceFolder; siblings: readonly WorkspaceFolder[] }) {
-  const { editing, edit, admin } = useEditing();
-  const groups = useFolderMenu(folder.id, placeAmong(siblings, folder.id), false);
+interface ActionsProps {
+  folder: WorkspaceFolder;
+  siblings: readonly WorkspaceFolder[];
+  /** The folder itself is theirs to rename, move and delete. */
+  managed: boolean;
+}
+
+function Actions({ folder, siblings, managed }: ActionsProps) {
+  const { editing, edit } = useEditing();
+  const groups = useFolderMenu(folder.id, { adding: false, managed, place: placeAmong(siblings, folder.id) });
   return (
     // One row, on phones too: the two buttons share it and the menu ends it.
     <div className="flex items-center gap-2 max-phone:[&>button]:flex-1">
-      {admin && editing.kind !== 'new-folder' && (
+      {folder.can_build === true && editing.kind !== 'new-folder' && (
         <Button onClick={() => edit({ kind: 'new-folder', parentId: folder.id })}>
           <Icon name="folder" />
           {t('browse.new_folder')}
@@ -41,7 +48,7 @@ function Actions({ folder, siblings }: { folder: WorkspaceFolder; siblings: read
           {t('browse.new_dashboard')}
         </Button>
       )}
-      {admin && <RowMenu label={t('browse.actions_of').replace('{name}', folder.name)} groups={groups} className="[&>button]:size-8" />}
+      {managed && <RowMenu label={t('browse.actions_of').replace('{name}', folder.name)} groups={groups} className="[&>button]:size-8" />}
     </div>
   );
 }
@@ -99,7 +106,7 @@ export function FolderHead({ projects, path, filter, onFilter }: FolderHeadProps
             line={headLine(folder, builder)}
           >
             {filtered && <PageFilter label={t('browse.filter_dashboards')} value={filter} onChange={onFilter} />}
-            {(admin || builds) && <Actions folder={folder} siblings={parent?.folders ?? projects} />}
+            {builds && <Actions folder={folder} siblings={parent?.folders ?? projects} managed={managesFolder(path, admin)} />}
           </MapHead>
         )}
       </div>

@@ -1,6 +1,6 @@
 // What "جديد" offers on this page: admins create everything, and a person who
-// builds somewhere creates dashboards and cards there (PROJECT_PLAN 2.28).
-// Which folders those are comes from the server, as `can_build`.
+// builds somewhere creates folders, dashboards and cards there (PROJECT_PLAN
+// 2.32). Which folders those are comes from the server, as `can_build`.
 import type { WorkspaceFolder } from '../../api/types';
 import { findDashboard, findFolder, folderOf, folderPaths, type FolderPath } from '../workspace/treeModel';
 
@@ -17,8 +17,11 @@ export interface NewChoices {
   /** Where a new dashboard lands unless another is picked: the open folder, else the first. */
   dashboardFolder: FolderPath | undefined;
   card: CardChoice;
-  /** Admins only: where a new folder may go (any folder), and the one picked at first; none while there is no folder. */
-  folder: { parents: FolderPath[]; preset: FolderPath | undefined } | null;
+  /**
+   * Where a new folder may go, and the one picked at first: any folder for the admin, whose first one is a project
+   * while there is none, and the folders they build in for anyone else.
+   */
+  folder: { parents: FolderPath[]; preset: FolderPath | undefined };
 }
 
 export interface Place {
@@ -41,11 +44,12 @@ export function newChoices(projects: readonly WorkspaceFolder[], admin: boolean,
   if (open !== null) {
     card = builds(open.path) ? { state: 'ready', dashboardId: open.dashboard.id, title: open.dashboard.title } : { state: 'forbidden' };
   }
+  const parents = admin ? all : buildable;
   return {
     buildable,
     dashboardFolder: buildable.find(here) ?? buildable[0],
     card,
-    folder: admin ? { parents: all, preset: all.find(here) ?? all[0] } : null,
+    folder: { parents, preset: parents.find(here) ?? parents[0] },
   };
 }
 

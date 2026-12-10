@@ -19,9 +19,9 @@ import { NewDashboardStrip, NewFolderStrip } from './Strips';
 const ONLY: FolderPlace = { first: true, last: true };
 
 /** The folder's name as a link to its page, its count, and for whoever builds in it the "…" menu. */
-function Head({ folder, place }: { folder: WorkspaceFolder; place: FolderPlace }) {
+function Head({ folder, place, managed }: { folder: WorkspaceFolder; place: FolderPlace; managed: boolean }) {
   const { editing } = useEditing();
-  const groups = useFolderMenu(folder.id, place, true);
+  const groups = useFolderMenu(folder.id, { adding: true, managed, place });
   if (editing.kind === 'rename-folder' && editing.folderId === folder.id) {
     return <RenameFolder folder={folder} />;
   }
@@ -84,6 +84,8 @@ interface FolderGroupProps {
   withHead: boolean;
   /** Needed with `withHead`: the folder's menu moves it among its siblings. */
   place?: FolderPlace;
+  /** With `withHead`: the folder itself is theirs to rename, move and delete. */
+  managed?: boolean;
   /** The page's filter text. */
   filter?: string;
 }
@@ -102,7 +104,7 @@ function useBusy(folderId: number): boolean {
  * the way to the folders inside it, its tiles in a grid, and the
  * dashboard's delete confirmation under them.
  */
-export function FolderGroup({ folder, withHead, place = ONLY, filter = '' }: FolderGroupProps) {
+export function FolderGroup({ folder, withHead, place = ONLY, managed = false, filter = '' }: FolderGroupProps) {
   const { editing } = useEditing();
   const { grid } = useGridShape();
   const changing = useBusy(folder.id);
@@ -115,7 +117,7 @@ export function FolderGroup({ folder, withHead, place = ONLY, filter = '' }: Fol
   const hasInner = withHead && folder.folders.length > 0;
   return (
     <section aria-label={folder.name} className={`min-w-0 ${withHead ? folderSpan(shown.length, busy) : ''}`}>
-      {withHead && <Head folder={folder} place={place} />}
+      {withHead && <Head folder={folder} place={place} managed={managed} />}
       {withHead && editing.kind === 'confirm-folder' && editing.folderId === folder.id && (
         <div className="mb-2.5">
           <DeleteFolderStrip folder={folder} />

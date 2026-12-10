@@ -1,4 +1,5 @@
 import type { WorkspaceFolder } from '../../api/types';
+import { folderOf, folderPaths } from '../workspace/treeModel';
 
 export interface FolderChoice {
   id: number;
@@ -24,6 +25,13 @@ interface ChoiceOptions {
 
 function holds(value: string, needle: string): boolean {
   return value.toLocaleLowerCase().includes(needle);
+}
+
+/** Whether a builder has somewhere to move a folder: one they build in, not where it is nor inside it. */
+export function hasFolderDestination(projects: readonly WorkspaceFolder[], folderId: number): boolean {
+  const paths = folderPaths(projects);
+  const parent = paths.find((path) => folderOf(path).id === folderId)?.at(-2)?.id;
+  return paths.some((path) => folderOf(path).can_build === true && folderOf(path).id !== parent && path.every((folder) => folder.id !== folderId));
 }
 
 /** The folders a dashboard or a folder can move to, as a tree flattened in order and indented by depth. */

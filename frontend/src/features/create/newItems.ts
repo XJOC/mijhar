@@ -36,11 +36,7 @@ export function newItems(choices: NewChoices): NewItem[] {
     line: dashboardFolder === undefined ? t('new.no_folder') : intoFolder(dashboardFolder),
     disabled: dashboardFolder === undefined,
   };
-  const items = [dashboard, cardItem(choices.card)];
-  if (folder !== null) {
-    // With no folder yet, the first one is a project.
-    const line = folder.preset === undefined ? t('new.folder_top') : intoFolder(folder.preset);
-    items.push({ key: 'folder', icon: 'folder', label: t('browse.new_folder'), line, disabled: false });
-  }
-  return items;
+  // With no folder yet, the first one is a project, which only the admin gets this far without.
+  const line = folder.preset === undefined ? t('new.folder_top') : intoFolder(folder.preset);
+  return [dashboard, cardItem(choices.card), { key: 'folder', icon: 'folder', label: t('browse.new_folder'), line, disabled: false }];
 }

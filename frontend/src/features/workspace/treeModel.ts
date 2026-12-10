@@ -58,6 +58,11 @@ export function buildsSomewhere(projects: readonly WorkspaceFolder[]): boolean {
   return folderPaths(projects).some((path) => folderOf(path).can_build === true);
 }
 
+/** Renaming, ordering, moving and deleting a folder take building in the one above it; a project is the admin's. */
+export function managesFolder(path: FolderPath, admin: boolean): boolean {
+  return admin || path.at(-2)?.can_build === true;
+}
+
 /** The dashboards in the folder and in every folder under it. */
 export function dashboardCount(folder: WorkspaceFolder): number {
   return folder.folders.reduce((sum, inner) => sum + dashboardCount(inner), folder.dashboards.length);

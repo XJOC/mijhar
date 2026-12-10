@@ -1,5 +1,5 @@
 import { t } from '../../i18n';
-import { folderOf, type FolderPath } from '../workspace/treeModel';
+import { folderOf, managesFolder, type FolderPath } from '../workspace/treeModel';
 import { dashboardsMatching } from './browseModel';
 import { useEditing } from './editing';
 import { FolderGroup } from './FolderGroup';
@@ -10,7 +10,7 @@ import { NewFolderStrip } from './Strips';
 
 /** The folders inside the page's folder as sections packed on the page, then its own dashboards. */
 export function FolderBody({ path, filter, onClearFilter }: { path: FolderPath; filter: string; onClearFilter: () => void }) {
-  const { editing } = useEditing();
+  const { editing, admin } = useEditing();
   const folder = folderOf(path);
   const inner = folder.folders;
   const filtering = filter.trim() !== '';
@@ -28,7 +28,7 @@ export function FolderBody({ path, filter, onClearFilter }: { path: FolderPath; 
       {inner.length > 0 && (
         <div className={`mt-4.5 grid gap-x-4 gap-y-6.5 ${MAP_COLUMNS}`}>
           {inner.map((item) => (
-            <FolderGroup key={item.id} folder={item} withHead place={placeAmong(inner, item.id)} filter={filter} />
+            <FolderGroup key={item.id} folder={item} withHead place={placeAmong(inner, item.id)} managed={managesFolder([...path, item], admin)} filter={filter} />
           ))}
         </div>
       )}

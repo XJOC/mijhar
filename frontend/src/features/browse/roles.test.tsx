@@ -7,10 +7,13 @@ import type { Me, WorkspaceFolder, WorkspaceTree } from '../../api/types';
 import { t } from '../../i18n';
 import { ME_QUERY_KEY } from '../auth/useMe';
 import { ProjectsTree } from '../workspace/ProjectsTree';
+import { findFolder, managesFolder } from '../workspace/treeModel';
 import { WORKSPACE_TREE_KEY } from '../workspace/useWorkspaceTree';
 import { dashboardGroups } from './dashboardMenu';
+import { mayOpen, type Editing } from './editing';
 import { FolderMapPage } from './FolderMapPage';
-import { folderChoices } from './moveModel';
+import { folderMenuGroups } from './folderMenu';
+import { folderChoices, hasFolderDestination } from './moveModel';
 
 const admin: Me = { id: 1, email: 'admin@example.com', name: '', role: 'admin' };
 const person: Me = { id: 2, email: 'b@example.com', name: '', role: 'viewer' };
@@ -55,14 +58,17 @@ describe('a folder page', () => {
     expect(html).not.toContain(t('build.here'));
   });
 
-  test('someone who builds there makes dashboards, not folders, and is told they build here', () => {
+  test('someone who builds there makes dashboards and folders, and is told they build here', () => {
     const html = renderFolder(person, 'builder', 2);
-    for (const part of [t('build.here'), t('browse.new_dashboard'), menuOf('Board 20'), menuOf('Board 30'), menuOf('North')]) {
+    for (const part of [t('build.here'), t('browse.new_dashboard'), t('browse.new_folder'), menuOf('Board 20'), menuOf('Board 30'), menuOf('North')]) {
       expect(html).toContain(part);
     }
-    expect(html).not.toContain(t('browse.new_folder'));
-    // The folder's own menu renames and moves it, which is the admin's.
+    // The granted folder itself is not theirs to rename, move or delete.
     expect(html).not.toContain(menuOf('Sales'));
+  });
+
+  test('a folder under the granted one is theirs to manage on its own page', () => {
+    expect(renderFolder(person, 'builder', 3)).toContain(menuOf('North'));
   });
 
   test('a folder they only view says so, and offers nothing on its own dashboards', () => {
@@ -77,6 +83,48 @@ describe('a folder page', () => {
     for (const part of [t('build.here'), t('build.view_only'), t('browse.new_dashboard'), menuOf('Board 20'), menuOf('North')]) {
       expect(html).not.toContain(part);
     }
+  });
+});
+
+describe('the folders of someone who builds', () => {
+  // "Shop" (1) holds "Sales" (2), which holds "North" (3); the build grant is on "Sales". "Stock" (4) is apart.
+  const tree = projects('builder');
+  const path = (id: number) => findFolder(tree, id) ?? [tree[0] as WorkspaceFolder];
+
+  test('theirs to manage are those under a folder they build in, never the granted one or a project', () => {
+    expect([1, 2, 3, 4].map((id) => managesFolder(path(id), false))).toEqual([false, false, true, false]);
+    expect([1, 3].map((id) => managesFolder(path(id), true))).toEqual([true, true]);
+  });
+
+  test('a change the address asks for opens only where it is theirs', () => {
+    const opens = (editing: Editing) => mayOpen(editing, false, tree);
+    expect(opens({ kind: 'new-folder', parentId: 2 })).toBe(true);
+    expect(opens({ kind: 'new-folder', parentId: 1 })).toBe(false);
+    expect(opens({ kind: 'new-folder', parentId: null })).toBe(false);
+    for (const kind of ['rename-folder', 'confirm-folder', 'move-folder'] as const) {
+      expect(opens({ kind, folderId: 3 })).toBe(true);
+      expect(opens({ kind, folderId: 2 })).toBe(false);
+    }
+    expect(opens({ kind: 'new-dashboard', folderId: 2 })).toBe(true);
+    expect(mayOpen({ kind: 'new-folder', parentId: null }, true, tree)).toBe(true);
+  });
+
+  test('moving takes another folder they build in, outside the one moved', () => {
+    expect(hasFolderDestination(tree, 3)).toBe(false);
+    const twice = [folder(1, 'Shop', false, { folders: [folder(2, 'Sales', true, { folders: [folder(3, 'North', true), folder(5, 'South', true)] })] })];
+    expect(hasFolderDestination(twice, 3)).toBe(true);
+    // Its own folders are no way out of it.
+    const nested = [folder(2, 'Sales', true, { folders: [folder(3, 'North', true, { folders: [folder(6, 'City', true)] })] })];
+    expect(hasFolderDestination(nested, 3)).toBe(false);
+  });
+
+  test('the menu adds in the folder and manages only what is theirs', () => {
+    const run = { newDashboard: () => undefined, newFolder: () => undefined, rename: () => undefined, move: () => undefined, up: () => undefined, down: () => undefined, remove: () => undefined };
+    const labels = (adding: boolean, managed: boolean, nowhere?: string) =>
+      folderMenuGroups({ adding, managed, place: { first: true, last: false }, nowhere }, run).map((group) => group.map((item) => item.label));
+    expect(labels(true, false)).toEqual([[t('browse.new_dashboard_here'), t('browse.new_folder_here')]]);
+    expect(labels(false, true)).toEqual([[t('browse.rename'), t('browse.move_to')], [t('browse.move_up'), t('browse.move_down')], [t('browse.delete_folder')]]);
+    expect(folderMenuGroups({ adding: false, managed: true, place: { first: true, last: true }, nowhere: 'none' }, run)[0]?.[1]?.lockedBy).toBe('none');
   });
 });
 

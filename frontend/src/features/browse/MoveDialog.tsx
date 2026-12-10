@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 
+import { ApiError } from '../../api/client';
 import type { WorkspaceFolder } from '../../api/types';
 import { Button } from '../../components/Button';
 import { RequestError } from '../../components/form';
@@ -23,7 +24,9 @@ interface MoveDialogProps {
   /** Offer "a project of its own", for moving a folder. */
   offerTop?: boolean;
   /** Which folders may be chosen; all of them when left out. */
-  choosable?: (folder: WorkspaceFolder) => boolean;
+  choosable?: ((folder: WorkspaceFolder) => boolean) | undefined;
+  /** Said in place of the server's sentence when a lock holds the move. */
+  lockedText?: string;
   /** What the choice means, under the list. */
   note: (chosen: Destination) => string | null;
   pending: boolean;
@@ -109,7 +112,7 @@ function FolderList({ choices, top, chosen, onChoose }: { choices: FolderChoice[
  * place is shown but not chosen and a folder being moved is left out with what
  * is in it.
  */
-export function MoveDialog({ title, hint, projects, current, without = null, offerTop = false, choosable, note, pending, error, onMove, onClose }: MoveDialogProps) {
+export function MoveDialog({ title, hint, projects, current, without = null, offerTop = false, choosable, lockedText, note, pending, error, onMove, onClose }: MoveDialogProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [text, setText] = useState('');
   const [chosen, setChosen] = useState<Destination | null>(null);
@@ -145,7 +148,13 @@ export function MoveDialog({ title, hint, projects, current, without = null, off
         <p role="status" className="min-w-0 basis-full text-label text-muted">
           {meaning}
         </p>
-        <RequestError error={error} />
+        {lockedText !== undefined && error instanceof ApiError && error.code === 'edit_locked' ? (
+          <span role="alert" className="text-control text-down text-pretty">
+            {lockedText}
+          </span>
+        ) : (
+          <RequestError error={error} />
+        )}
         <span className="flex-1" />
         <Button disabled={pending} onClick={onClose}>
           {t('action.cancel')}

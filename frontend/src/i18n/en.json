@@ -2193,6 +2193,7 @@
   "build.path_only": "You see only its name, on the way to what is under it.",
   "build.forbidden": "This page is for whoever builds in its folder. If you need it, ask an admin.",
   "build.no_other_folder": "You build in no other folder.",
+  "build.folder_locked": "This folder cannot be moved: it holds a dashboard with a public link, an alert or a scheduled report, or SQL on a database your role does not use. Ask an admin.",
   "build.empty_folder": "Make a dashboard, then add cards to it.",
   "build.databases_used": "Only the databases your role uses.",
   "build.delete_detail": "This cannot be undone.",
