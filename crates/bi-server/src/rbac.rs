@@ -1,5 +1,5 @@
-//! Rule 17 of section 7 of the plan, and the only place it is written. Pure
-//! functions over what `bi-store` returns:
+//! Rules 16 and 17 of section 7 of the plan, and the only place they are
+//! written. Pure functions over what `bi-store` returns:
 //!
 //! * An `admin` sees, runs and browses everything.
 //! * A grant on a folder shows it and everything under it, dashboards
@@ -8,6 +8,11 @@
 //! * A card runs when its dashboard shows and its database is on. No grant on
 //!   the database is needed.
 //! * Browsing a database's tables takes a grant on it, and the database on.
+//! * A build grant of a written role holds for its folder and everything under
+//!   it. Only an admin writes SQL, and only an admin is never locked
+//!   (`locks`).
+
+pub(crate) mod locks;
 
 use std::collections::HashSet;
 
@@ -20,6 +25,12 @@ pub fn is_admin(role: Role) -> bool {
     role == Role::Admin
 }
 
+/// Whoever may not write SQL has the server write it from a builder
+/// definition: their own text never reaches a database.
+pub fn writes_sql(role: Role) -> bool {
+    is_admin(role)
+}
+
 /// For routes that only an admin may use.
 pub fn require_admin(role: Role) -> Result<(), AppError> {
     if is_admin(role) {
@@ -29,13 +40,14 @@ pub fn require_admin(role: Role) -> Result<(), AppError> {
     }
 }
 
-/// What of the folder tree one user sees: worked out once for a request from
-/// one tree, then asked about any folder.
+/// What of the folder tree one user sees, and where they build: worked out
+/// once for a request from one tree, then asked about any folder.
 #[derive(Debug, Default)]
 pub struct FolderAccess {
     everything: bool,
     seen: HashSet<i64>,
     above: HashSet<i64>,
+    built: HashSet<i64>,
 }
 
 impl FolderAccess {
@@ -52,18 +64,11 @@ impl FolderAccess {
             .flat_map(|id| tree.path(*id).skip(1))
             .map(|folder| folder.id)
             .collect();
-        let mut seen = HashSet::new();
-        let mut next = granted;
-        while let Some(id) = next.pop() {
-            // A folder met twice has had what is under it added already.
-            if seen.insert(id) {
-                next.extend(tree.children(id).map(|folder| folder.id));
-            }
-        }
         Self {
             everything: false,
-            seen,
+            seen: with_all_under(tree, granted),
             above,
+            built: with_all_under(tree, perms.build_folders.clone()),
         }
     }
 
@@ -81,6 +86,41 @@ impl FolderAccess {
     pub fn lists(&self, folder_id: i64) -> bool {
         self.sees(folder_id) || self.above.contains(&folder_id)
     }
+
+    /// The user makes and changes what is in the folder.
+    pub fn builds(&self, folder_id: i64) -> bool {
+        self.everything || self.built.contains(&folder_id)
+    }
+
+    /// There is a folder the user builds in; an admin does wherever it is.
+    pub fn builds_somewhere(&self) -> bool {
+        self.everything || !self.built.is_empty()
+    }
+}
+
+/// A grant holds for its folder and everything under it.
+fn with_all_under(tree: &FolderTree, granted: Vec<i64>) -> HashSet<i64> {
+    let mut found = HashSet::new();
+    let mut next = granted;
+    while let Some(id) = next.pop() {
+        // A folder met twice has had what is under it added already.
+        if found.insert(id) {
+            next.extend(tree.children(id).map(|folder| folder.id));
+        }
+    }
+    found
+}
+
+/// The folders a grant on which shows `folder_id`: itself and each folder
+/// above it. For asking who, of many users, sees one folder.
+pub fn grants_that_show(tree: &FolderTree, folder_id: i64) -> Vec<i64> {
+    tree.path(folder_id).map(|folder| folder.id).collect()
+}
+
+/// Whether a user sees a folder, given whether they hold one of its
+/// `grants_that_show`.
+pub fn sees_holding(role: Role, holds_one: bool) -> bool {
+    is_admin(role) || holds_one
 }
 
 /// Whether a card on a dashboard in `folder_id`, reading `database`, may run:
@@ -251,6 +291,63 @@ mod tests {
         assert!(!can_browse(Role::Viewer, &browser, &off));
         assert!(!can_browse(Role::Viewer, &browser, &database(3, true)));
         assert!(can_browse(Role::Admin, &folders_only, &off));
+    }
+
+    /// What a role's grants give: folders seen, and of those the ones built in.
+    fn building(folders: &[i64], build: &[i64]) -> UserPermissions {
+        UserPermissions {
+            build_folders: build.to_vec(),
+            ..perms(folders, &[])
+        }
+    }
+
+    #[test]
+    fn building_is_inherited_as_seeing_is() {
+        // Granted folders, build grants, folders built in.
+        type Case<'a> = (&'a [i64], &'a [i64], &'a [i64]);
+        let cases: [Case; 6] = [
+            (&[], &[], &[]),
+            // Seeing alone builds nowhere.
+            (&[1], &[], &[]),
+            (&[2], &[2], &[2, 4, 5]),
+            // View on the whole project, build on a branch of it.
+            (&[1, 4], &[4], &[4, 5]),
+            (&[3, 5], &[3, 5], &[3, 5]),
+            (&[1, 6], &[1, 7], &[1, 2, 3, 4, 5, 7]),
+        ];
+        for (granted, build, built) in cases {
+            let access = FolderAccess::new(Role::Viewer, &building(granted, build), &tree());
+            let found: Vec<i64> = (1..=7).filter(|&id| access.builds(id)).collect();
+            assert_eq!(found, built, "build {build:?}");
+            assert_eq!(access.builds_somewhere(), !built.is_empty());
+        }
+        let admin = FolderAccess::new(Role::Admin, &perms(&[], &[]), &tree());
+        assert!((1..=7).all(|id| admin.builds(id)) && admin.builds_somewhere());
+    }
+
+    #[test]
+    fn only_an_admin_writes_sql() {
+        assert!(writes_sql(Role::Admin));
+        assert!(!writes_sql(Role::Viewer));
+    }
+
+    /// Listing who sees a folder agrees with each user's own view of it.
+    #[test]
+    fn the_viewers_of_a_folder_are_those_whose_view_has_it() {
+        let tree = tree();
+        for folder in 1..=7 {
+            let showing = grants_that_show(&tree, folder);
+            for granted in (1..=7).map(|id| [id]) {
+                let access = FolderAccess::new(Role::Viewer, &perms(&granted, &[]), &tree);
+                let holds = showing.contains(&granted[0]);
+                assert_eq!(
+                    sees_holding(Role::Viewer, holds),
+                    access.sees(folder),
+                    "folder {folder}, granted {granted:?}"
+                );
+            }
+        }
+        assert!(sees_holding(Role::Admin, false));
     }
 
     #[test]

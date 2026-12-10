@@ -14,6 +14,14 @@ pub enum AppError {
     Unauthenticated,
     #[error("not allowed")]
     Forbidden,
+    /// Someone who is not an admin sent SQL, or an expression the saved card
+    /// does not have.
+    #[error("only an admin writes SQL")]
+    SqlNotAllowed,
+    /// Something an admin set on the dashboard (a public link, an alert, a
+    /// scheduled report) holds against this change by anyone else.
+    #[error("locked by what an admin set on it")]
+    EditLocked,
     /// The body, query or path does not match what the route accepts.
     #[error("invalid input")]
     InvalidInput,
@@ -116,6 +124,8 @@ impl AppError {
         match self {
             Self::Unauthenticated => (StatusCode::UNAUTHORIZED, "unauthenticated"),
             Self::Forbidden => (StatusCode::FORBIDDEN, "forbidden"),
+            Self::SqlNotAllowed => (StatusCode::FORBIDDEN, "sql_not_allowed"),
+            Self::EditLocked => (StatusCode::FORBIDDEN, "edit_locked"),
             Self::InvalidInput => (StatusCode::UNPROCESSABLE_ENTITY, "invalid_input"),
             Self::Conflict => (StatusCode::CONFLICT, "conflict"),
             Self::InvalidCredentials => (StatusCode::UNAUTHORIZED, "invalid_credentials"),

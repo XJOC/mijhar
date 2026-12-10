@@ -5,7 +5,8 @@
 use sqlx::{FromRow, SqlitePool};
 
 use crate::error::StoreError;
-use crate::models::{DatabasePermission, FolderPermission, UserPermissions};
+use crate::json_fields;
+use crate::models::{DatabasePermission, FolderPermission, Role, UserPermissions};
 
 /// A folder grant with whether its holder builds in it.
 #[derive(FromRow)]
@@ -113,6 +114,27 @@ pub async fn for_user(pool: &SqlitePool, user_id: i64) -> Result<UserPermissions
         databases,
         build_folders,
     })
+}
+
+/// Every active user, by id, with whether they hold one of `folder_ids`, of
+/// their own or through their written role. One query however many users there
+/// are, and a row for each user whatever their grants number.
+pub async fn active_users_holding(
+    pool: &SqlitePool,
+    folder_ids: &[i64],
+) -> Result<Vec<(i64, Role, bool)>, StoreError> {
+    let users = sqlx::query_as(
+        "SELECT u.id, u.role, \
+         EXISTS (SELECT 1 FROM folder_permissions p WHERE p.user_id = u.id \
+                 AND p.folder_id IN (SELECT value FROM json_each(?1))) \
+         OR EXISTS (SELECT 1 FROM role_folders r WHERE r.role_id = u.role_id \
+                    AND r.folder_id IN (SELECT value FROM json_each(?1))) \
+         FROM users u WHERE u.is_active ORDER BY u.id",
+    )
+    .bind(json_fields::encode(&folder_ids)?)
+    .fetch_all(pool)
+    .await?;
+    Ok(users)
 }
 
 /// The grants made to the person themself, as stored: what the permissions
