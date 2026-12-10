@@ -1,6 +1,6 @@
 import type { Layout, PublicWidget } from '../../api/types';
-import { cardOf, isTextCard } from '../dashboards/cardKind';
-import { boardClass, boardPlaces } from '../dashboards/grid';
+import { cardOf } from '../dashboards/cardKind';
+import { boardClass, boardPlaces, growsOnPhone } from '../dashboards/grid';
 import { boardSegments } from '../dashboards/tabs';
 import { HeadingCard, TextCard } from '../dashboards/TextCards';
 import { PublicCard } from './PublicCard';
@@ -21,7 +21,7 @@ export function PublicBoard({ token, widgets, layout }: PublicBoardProps) {
         segment.kind === 'heading' ? (
           <HeadingCard key={segment.widget.id} text={segment.widget.body ?? ''} />
         ) : (
-          <div key={segment.widgets[0]?.id} className={boardClass(layout, { fitText: segment.widgets.some(isTextCard) })}>
+          <div key={segment.widgets[0]?.id} className={boardClass(layout, { fit: segment.widgets.some(growsOnPhone) })}>
             {segment.widgets.map((widget) => {
               const card = cardOf(widget);
               return card.kind === 'text' ? (

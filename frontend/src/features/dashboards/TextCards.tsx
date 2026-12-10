@@ -23,7 +23,7 @@ interface TextCardProps {
 
 // Hover and focus show the one action, as the query cards' tools do; touch screens show it always.
 const EDIT_ACTION =
-  'absolute end-2.5 top-2.5 grid size-6.5 place-items-center rounded-sm bg-inherit text-muted no-underline opacity-0 transition-opacity duration-150 ease-standard hover:bg-panel-2 hover:text-ink focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100 max-phone:hidden';
+  'absolute end-2.5 top-2.5 grid size-tool place-items-center rounded-sm bg-inherit text-muted no-underline opacity-0 transition-opacity duration-150 ease-standard hover:bg-panel-2 hover:text-ink focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100 max-phone:hidden';
 
 /** A note on the board: a cell with no title, tools, or query, whose text came with the dashboard. */
 export function TextCard({ widget, layout, editTo, ref, place }: TextCardProps) {
@@ -37,7 +37,7 @@ export function TextCard({ widget, layout, editTo, ref, place }: TextCardProps) 
     >
       {editTo !== undefined && (
         <Link data-card-tools="" to={editTo} aria-label={t('text_card.edit')} title={t('text_card.edit')} className={EDIT_ACTION}>
-          <Icon name="edit" size={15} />
+          <Icon name="edit" size={16} />
         </Link>
       )}
       <RichText source={widget.body ?? ''} />

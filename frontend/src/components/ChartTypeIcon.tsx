@@ -15,7 +15,7 @@ const TYPE_PATH: Record<ChartType, string> = {
   table: 'M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM3 10h18M9 10v9',
 };
 
-export function ChartTypeIcon({ type, size = 16, className = '' }: { type: ChartType; size?: number; className?: string }) {
+export function ChartTypeIcon({ type, size = 18, className = '' }: { type: ChartType; size?: number; className?: string }) {
   return (
     <svg
       width={size}

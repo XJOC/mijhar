@@ -48,7 +48,7 @@ export function Step({ number, title, summary, onToggle, children, ...state }: S
           className="grid w-full grid-cols-[24px_minmax(0,1fr)_auto_14px] items-center gap-3 px-4 py-3 text-start transition-colors duration-150 ease-standard hover:bg-cell-hover"
         >
           <span className={`grid size-6 place-items-center rounded-full border font-mono text-mono-small font-medium transition-colors duration-200 ease-standard ${circle(state)}`}>
-            {ticked ? <Icon name="check" size={12} /> : number}
+            {ticked ? <Icon name="check" size={14} /> : number}
           </span>
           <span className="flex min-w-0 flex-col">
             <span className="text-control font-semibold">
@@ -65,7 +65,7 @@ export function Step({ number, title, summary, onToggle, children, ...state }: S
               </>
             )}
           </span>
-          <Icon name="chevronDown" size={14} className={`text-muted transition-transform duration-200 ease-standard ${open ? 'rotate-180' : ''}`} />
+          <Icon name="chevronDown" size={16} className={`text-muted transition-transform duration-200 ease-standard ${open ? 'rotate-180' : ''}`} />
         </button>
       </h2>
       <div id={id} hidden={!open}>

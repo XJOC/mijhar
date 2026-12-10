@@ -73,7 +73,7 @@ export function JoinAddPanel({ anchor, onAdd, onClose }: JoinAddProps) {
               <OptionRow key={join.table} onPick={() => onAdd(join)}>
                 <span className="flex min-w-0 flex-col gap-0.5">
                   <span className="flex items-center gap-2">
-                    <Icon name="link" size={14} className="text-muted" />
+                    <Icon name="link" size={16} className="text-muted" />
                     <TableName table={join.table} />
                   </span>
                   <span className="text-label text-ink-2 text-pretty">

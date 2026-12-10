@@ -41,7 +41,7 @@ export function SegmentedField<T extends string>({ label, value, options, option
             role="radio"
             aria-checked={value === option}
             onClick={() => onChange(option)}
-            className="inline-flex h-7 flex-1 items-center justify-center rounded-sm px-2.5 text-label text-muted transition-colors duration-150 ease-standard hover:text-ink aria-checked:bg-panel-2 aria-checked:font-medium aria-checked:text-ink aria-checked:ring-1 aria-checked:ring-seam-strong aria-checked:ring-inset"
+            className="inline-flex h-option flex-1 items-center justify-center rounded-sm px-2.5 text-label text-muted transition-colors duration-150 ease-standard hover:text-ink aria-checked:bg-panel-2 aria-checked:font-medium aria-checked:text-ink aria-checked:ring-1 aria-checked:ring-seam-strong aria-checked:ring-inset"
           >
             {optionLabel(option)}
           </button>

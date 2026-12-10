@@ -59,7 +59,7 @@ export function ShareReady({ link, frozen, onDone }: ShareReadyProps) {
           value={url}
           aria-label={t('share.link_label')}
           onFocus={(event) => event.currentTarget.select()}
-          className="min-h-8 min-w-0 flex-1 rounded-sm border border-seam bg-bg px-2.5 font-mono text-mono-small text-ink max-phone:min-h-11"
+          className="min-h-control min-w-0 flex-1 rounded-sm border border-seam bg-bg px-2.5 font-mono text-mono-small text-ink max-phone:min-h-11"
         />
         <button data-autofocus type="button" onClick={() => void copy()} className={`${buttonClass('primary')} max-phone:h-11`}>
           {copied ? <Icon name="check" /> : <ShareIcon name="copy" />}
@@ -71,7 +71,7 @@ export function ShareReady({ link, frozen, onDone }: ShareReadyProps) {
         {state === 'failed' && t('share.copy_failed')}
       </p>
       <p className="flex items-start gap-2 rounded-md border border-warn/50 bg-warn/10 p-2.5 text-label text-ink">
-        <Icon name="warn" size={15} className="mt-0.5 text-warn" />
+        <Icon name="warn" size={16} className="mt-0.5 text-warn" />
         {t('share.once')}
       </p>
       <p className="text-label text-ink-2 text-pretty">{t('share.ready_note')}</p>

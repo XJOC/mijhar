@@ -36,7 +36,7 @@ function SortHeader({ by, label, sort, onSort }: { by: CardSort['by']; label: Me
     <span role="columnheader" aria-sort={state} className={`${HEAD_CELL} flex justify-end`}>
       <button type="button" onClick={() => onSort(by)} className={SORT_BUTTON}>
         {t(label)}
-        <Icon name="chevronDown" size={12} className={`text-muted ${state === 'none' ? 'opacity-45' : state === 'ascending' ? 'rotate-180' : ''}`} />
+        <Icon name="chevronDown" size={14} className={`text-muted ${state === 'none' ? 'opacity-45' : state === 'ascending' ? 'rotate-180' : ''}`} />
       </button>
     </span>
   );
@@ -44,7 +44,7 @@ function SortHeader({ by, label, sort, onSort }: { by: CardSort['by']; label: Me
 
 function Heading({ title, count, hint }: { title: string; count: number; hint?: string | undefined }) {
   return (
-    <div role="row" className="flex min-h-9 items-center border-b border-seam bg-group-row ps-3 pe-4 text-label">
+    <div role="row" className="flex min-h-field items-center border-b border-seam bg-group-row ps-3 pe-4 text-label">
       <div role="gridcell" aria-colspan={5} className="flex min-w-0 flex-1 items-center gap-2 @max-[640px]:flex-wrap @max-[640px]:gap-y-0 @max-[640px]:py-1.5">
         <span className="font-semibold">{title}</span>
         <span className="font-mono text-mono-small text-muted">{formatNumber(count)}</span>

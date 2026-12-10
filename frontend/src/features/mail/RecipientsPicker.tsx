@@ -84,7 +84,7 @@ function Chosen({ people, meId, onRemove }: ChosenProps) {
   return (
     <ul>
       {people.map((user) => (
-        <li key={user.id} className="flex min-h-9 items-center gap-2.5 border-b border-grid py-0.75 text-control last:border-b-0 max-phone:min-h-11">
+        <li key={user.id} className="flex min-h-field items-center gap-2.5 border-b border-grid py-0.75 text-control last:border-b-0 max-phone:min-h-11">
           <span className="shrink-0">
             {user.name}
             {user.id === meId && <span className="text-muted"> {t('mail.you')}</span>}
@@ -93,7 +93,7 @@ function Chosen({ people, meId, onRemove }: ChosenProps) {
             {user.email}
           </span>
           <IconButton label={fill(t('mail.remove'), { name: user.name })} onClick={() => onRemove(user.id)}>
-            <Icon name="close" size={14} />
+            <Icon name="close" size={16} />
           </IconButton>
         </li>
       ))}

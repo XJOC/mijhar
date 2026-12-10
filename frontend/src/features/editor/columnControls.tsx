@@ -8,7 +8,7 @@ export const HEADING = 'text-label font-medium text-ink-2';
 export const HINT = 'text-label-small text-muted';
 /** A select inside the settings column, on the ground colour (DESIGN.md, Card editor). */
 export const SETTINGS_SELECT =
-  'h-9 w-full rounded-md border border-seam bg-bg px-2.5 text-control text-ink transition-colors duration-150 ease-standard hover:border-seam-strong';
+  'h-field w-full rounded-md border border-seam bg-bg px-2.5 text-control text-ink transition-colors duration-150 ease-standard hover:border-seam-strong';
 
 /** The group's frame: a seam below, live so a screen reader hears the lists change after a run. */
 export function Group({ children }: { children: ReactNode }) {
@@ -73,7 +73,7 @@ export function ColumnChecks({ legend, single = false, max, options, picked, lab
       <legend className={`${HEADING} mb-1.5`}>{t(legend)}</legend>
       {options.length === 0 && <p className={HINT}>{t('widgets.no_numeric_columns')}</p>}
       {options.map((column) => (
-        <label key={column} className="flex min-h-7 cursor-pointer items-center gap-2.5 font-mono text-figure">
+        <label key={column} className="flex min-h-option cursor-pointer items-center gap-2.5 font-mono text-figure">
           <input
             type={single ? 'radio' : 'checkbox'}
             name={name}

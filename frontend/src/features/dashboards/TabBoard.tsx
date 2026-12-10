@@ -5,9 +5,9 @@ import { t } from '../../i18n';
 import { CardFrame } from './arrange/BoardHost';
 import type { Cell } from './arrange/placement';
 import { useLook, type LookStore } from './arrange/store';
-import { cardOf, isTextCard } from './cardKind';
+import { cardOf } from './cardKind';
 import { cardEditorPath } from './cardTools';
-import { boardClass, boardPlaces } from './grid';
+import { boardClass, boardPlaces, growsOnPhone } from './grid';
 import { boardSegments } from './tabs';
 import { HeadingCard, TextCard } from './TextCards';
 import { WidgetCard } from './WidgetCard';
@@ -128,7 +128,7 @@ export function TabBoard({ widgets, layout, filters, onClearFilters, admin, edit
           <CardRun
             key={keyOf(index)}
             widgets={segment.widgets}
-            className={boardClass(layout, { fitText: segment.widgets.some(isTextCard) })}
+            className={boardClass(layout, { fit: segment.widgets.some(growsOnPhone) })}
             store={store}
             render={draw}
           />

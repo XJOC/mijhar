@@ -82,7 +82,7 @@ export function EditorTabs({ label, tab, onTab }: { label: string; tab: EditorTa
   return (
     <div role="tablist" aria-label={label} className="hidden gap-1 border-b border-seam px-4 py-2 max-phone:flex">
       {(['settings', 'preview'] as const).map((id) => (
-        <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => onTab(id)} className="h-8 flex-1 rounded-sm text-control text-muted aria-selected:bg-panel-2 aria-selected:font-medium aria-selected:text-ink">
+        <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => onTab(id)} className="h-control flex-1 rounded-sm text-control text-muted aria-selected:bg-panel-2 aria-selected:font-medium aria-selected:text-ink">
           {t(id === 'settings' ? 'alert.tab_settings' : 'alert.tab_preview')}
         </button>
       ))}

@@ -46,7 +46,7 @@ function InspectorHead({ alert, place, onClose }: { alert: AlertDetail; place: D
         <h2 className="text-title font-semibold text-pretty">{alert.name}</h2>
         {onClose !== undefined && (
           <IconButton label={t('alert.close')} onClick={onClose}>
-            <Icon name="close" size={15} />
+            <Icon name="close" size={16} />
           </IconButton>
         )}
       </div>

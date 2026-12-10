@@ -14,7 +14,7 @@ import { useRevoke } from '../../public/useRevoke';
 import { fill } from '../drill';
 
 const REVOKE_BUTTON =
-  'inline-flex h-8 items-center rounded-sm px-2.5 text-control font-medium text-down transition-colors duration-150 ease-standard hover:bg-down-wash max-phone:h-10';
+  'inline-flex h-control items-center rounded-sm px-2.5 text-control font-medium text-down transition-colors duration-150 ease-standard hover:bg-down-wash max-phone:h-10';
 
 interface RowProps {
   link: PublicLink;

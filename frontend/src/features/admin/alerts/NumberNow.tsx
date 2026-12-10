@@ -54,7 +54,7 @@ export function NumberNow({ query, idle, draft, firstCheck, now, offset }: Numbe
       <Shell>
         <div role="alert" className="flex flex-col items-start gap-2 text-label text-ink-2">
           <p className="flex items-start gap-1.5 text-pretty">
-            <Icon name="warn" size={15} className="mt-0.5 shrink-0 text-down" />
+            <Icon name="warn" size={16} className="mt-0.5 shrink-0 text-down" />
             {errorMessage(query.error)}
           </p>
           {canRetry(query.error) && <Button onClick={() => void query.refetch()}>{t('action.retry')}</Button>}

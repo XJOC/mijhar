@@ -112,7 +112,7 @@ export function ProblemBlock({ alert, mailOn, checking, onCheck, onRemove, remov
   return (
     <section role="status" aria-label={t(block.heading)} className={`mx-4 flex flex-col gap-2 rounded-md border px-3.5 py-3 ${tone}`}>
       <h3 className={`flex items-center gap-1.5 text-control font-semibold ${block.tone === 'failed' ? 'text-down' : 'text-warn'}`}>
-        <Icon name="warn" size={15} />
+        <Icon name="warn" size={16} />
         {t(block.heading)}
       </h3>
       <p className="text-label text-ink-2 text-pretty">{block.cause}</p>

@@ -38,7 +38,7 @@ function Toolbar({ counts, filter, onFilter }: { counts: Record<ListFilter, numb
             type="button"
             aria-pressed={filter === option.id}
             onClick={() => onFilter(option.id)}
-            className="inline-flex h-7 items-center gap-1.5 rounded-sm px-2.5 text-control text-muted transition-colors duration-150 ease-standard hover:text-ink aria-pressed:bg-panel-2 aria-pressed:font-medium aria-pressed:text-ink aria-pressed:ring-1 aria-pressed:ring-seam-strong aria-pressed:ring-inset max-phone:h-9 max-phone:flex-1 max-phone:justify-center"
+            className="inline-flex h-option items-center gap-1.5 rounded-sm px-2.5 text-control text-muted transition-colors duration-150 ease-standard hover:text-ink aria-pressed:bg-panel-2 aria-pressed:font-medium aria-pressed:text-ink aria-pressed:ring-1 aria-pressed:ring-seam-strong aria-pressed:ring-inset max-phone:h-field max-phone:flex-1 max-phone:justify-center"
           >
             {t(option.label)}
             <span className="font-mono text-mono-small">{formatNumber(counts[option.id])}</span>
@@ -144,7 +144,7 @@ export function AlertsPage() {
         />
       </section>
       {!alerts.isError && !sheet && (
-        <aside aria-label={t('alert.inspector')} className="sticky top-0 max-h-[calc(100dvh-4rem)] self-start overflow-auto rounded-md border border-seam bg-panel">
+        <aside aria-label={t('alert.inspector')} className="sticky top-0 max-h-[calc(100dvh-var(--spacing-topbar)-1rem)] self-start overflow-auto rounded-md border border-seam bg-panel">
           {alerts.isPending ? <InspectorSkeleton /> : inspector}
         </aside>
       )}

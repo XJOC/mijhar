@@ -36,7 +36,7 @@ export function ColumnsPanel({ anchor, columns, onSave, onClose }: Props) {
           <div key={`${group.role}:${group.table ?? ''}`}>
             <GroupHeading>{group.table === null ? t('builder.computed_group') : <TableName table={group.table} />}</GroupHeading>
             {group.columns.map((column) => (
-              <label key={column.name} className="flex min-h-8 cursor-pointer items-center gap-2.5 px-3 text-label hover:bg-panel-2 max-phone:min-h-11">
+              <label key={column.name} className="flex min-h-control cursor-pointer items-center gap-2.5 px-3 text-label hover:bg-panel-2 max-phone:min-h-11">
                 <input type="checkbox" checked={has(column.ref)} onChange={(event) => toggle(column.ref, event.target.checked)} className="size-4 accent-accent" />
                 {'table' in column.ref ? <TableColumnName table={column.ref.table} name={column.name} /> : <Id>{column.name}</Id>}
               </label>

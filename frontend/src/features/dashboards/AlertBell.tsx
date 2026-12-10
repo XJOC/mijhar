@@ -44,7 +44,7 @@ export function AlertBell({ tool }: { tool: AlertTool }) {
   if (state === null) {
     return (
       <Link to={tool.newTo} aria-label={tool.label} title={tool.label} className={LINK_ICON}>
-        <Icon name="bell" size={15} />
+        <Icon name="bell" size={16} />
       </Link>
     );
   }
@@ -52,7 +52,7 @@ export function AlertBell({ tool }: { tool: AlertTool }) {
   return (
     <>
       <button ref={button} type="button" aria-label={label} title={label} aria-haspopup="menu" popoverTarget={menuId} className={`${BUTTON_ICON} text-ink-2`}>
-        <Icon name="bell" size={15} />
+        <Icon name="bell" size={16} />
         <StateMark state={state} outlined className="absolute end-0 top-0" />
       </button>
       <div ref={menu} id={menuId} popover="auto" className="fixed inset-auto m-0 w-85 max-w-[calc(100vw-16px)] rounded-md border border-seam-strong bg-panel p-1 max-phone:inset-x-2 max-phone:bottom-2 max-phone:w-auto">

@@ -7,7 +7,9 @@ import { runsText, seconds, stateLine, stateOf, subjectTitle } from './logWords'
 import { Dot, Figures } from './marks';
 import { RunStrip } from './RunStrip';
 
-export const CARD_COLUMNS = 'grid-cols-[minmax(0,1fr)_8.5rem_11.5rem_5.5rem_6rem]';
+// Beside the details at 1280px the list is under 760px: the strip narrows so the card keeps its name.
+export const CARD_COLUMNS =
+  'grid-cols-[minmax(0,1fr)_8rem_11.5rem_6.75rem_6.75rem] @max-[760px]:grid-cols-[minmax(0,1fr)_7rem_8.5rem_6.75rem_6.5rem]';
 
 interface GroupRowProps {
   group: LogGroup;

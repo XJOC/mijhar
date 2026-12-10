@@ -25,7 +25,7 @@ interface ReceiptStripProps {
 const STRIP =
   'sticky top-0 z-20 mt-3.5 flex items-start gap-3 rounded-md border border-seam-strong bg-panel px-3.5 py-2.5 max-phone:fixed max-phone:inset-x-3 max-phone:top-auto max-phone:bottom-2.5 max-phone:mt-0 max-phone:flex-wrap max-phone:bg-panel-2';
 const BUTTON =
-  'inline-flex h-7 items-center rounded-sm border border-seam-strong px-2.5 text-label font-medium whitespace-nowrap text-ink transition-colors duration-150 ease-standard hover:bg-panel-2 max-phone:h-10';
+  'inline-flex h-option items-center rounded-sm border border-seam-strong px-2.5 text-label font-medium whitespace-nowrap text-ink transition-colors duration-150 ease-standard hover:bg-panel-2 max-phone:h-10';
 
 function Row({ icon, title, detail, actions, children, alert = false }: { icon: ReactNode; title: ReactNode; detail?: ReactNode; actions: ReactNode; children?: ReactNode; alert?: boolean }) {
   return (

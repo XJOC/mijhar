@@ -31,7 +31,7 @@ export function LoadingRows({ multiple }: { multiple: boolean }) {
   return (
     <div role="status" aria-label={t('valuelist.search_loading')} aria-busy="true" className="min-h-0 flex-1 overflow-hidden p-1.5">
       {SKELETON_WIDTHS.map((width) => (
-        <div key={width} className="flex h-9 items-center gap-2.5 ps-2 max-phone:h-12">
+        <div key={width} className="flex h-field items-center gap-2.5 ps-2 max-phone:h-12">
           {multiple && <SkeletonBar className="size-4" />}
           <SkeletonBar className={width} />
         </div>

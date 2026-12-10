@@ -20,7 +20,7 @@ function FormatRows({ tool, disabled, onChoose }: { tool: DownloadTool; disabled
       <hr className="my-1 border-seam" />
       {tool.formats.map((format) => (
         <button key={format.id} type="button" data-card-tool={format.id} disabled={disabled} onClick={() => onChoose(format)} className={ROW}>
-          <Icon name={tool.icon} size={15} />
+          <Icon name={tool.icon} size={16} />
           <span>{format.label}</span>
         </button>
       ))}
@@ -46,7 +46,7 @@ function AlertSection({ tool }: { tool: AlertTool }) {
   if (tool.summary.count === 0) {
     return (
       <Link to={tool.newTo} data-card-tool={tool.id} className={ROW}>
-        <Icon name={tool.icon} size={15} />
+        <Icon name={tool.icon} size={16} />
         <span>{tool.label}</span>
       </Link>
     );
@@ -55,9 +55,9 @@ function AlertSection({ tool }: { tool: AlertTool }) {
   return (
     <div ref={section}>
       <button type="button" data-card-tool={tool.id} aria-expanded={open} onClick={() => setOpen(!open)} className={ROW}>
-        <Icon name={tool.icon} size={15} />
+        <Icon name={tool.icon} size={16} />
         <span>{tool.label}</span>
-        {state !== null && <StateMark state={state} size={10} className="ms-auto" />}
+        {state !== null && <StateMark state={state} size={12} className="ms-auto" />}
       </button>
       {open && (
         <div className="w-[min(20rem,calc(100vw-1.5rem))]">
@@ -79,7 +79,7 @@ function ToolRow({ tool, onChoose, onChooseFormat }: ToolRowProps) {
   if (tool.id === 'edit') {
     return (
       <Link to={tool.to} data-card-tool={tool.id} className={ROW}>
-        <Icon name={tool.icon} size={15} />
+        <Icon name={tool.icon} size={16} />
         <span>{tool.label}</span>
       </Link>
     );
@@ -87,7 +87,7 @@ function ToolRow({ tool, onChoose, onChooseFormat }: ToolRowProps) {
   if (tool.id === 'locked') {
     return (
       <button type="button" aria-disabled="true" data-card-tool={tool.id} className="flex w-full max-w-70 items-start gap-2.5 rounded-sm px-3 py-2 text-start text-control text-muted">
-        <Icon name={tool.icon} size={15} className="mt-1" />
+        <Icon name={tool.icon} size={16} className="mt-1" />
         <span>
           {t('widget.edit')}
           <small className="block text-label-small text-pretty">{tool.reason}</small>
@@ -103,7 +103,7 @@ function ToolRow({ tool, onChoose, onChooseFormat }: ToolRowProps) {
   }
   return (
     <button type="button" data-card-tool={tool.id} disabled={tool.disabled} onClick={() => onChoose(tool)} className={ROW}>
-      <Icon name={tool.icon} size={15} className={tool.spinning ? 'animate-spin' : ''} />
+      <Icon name={tool.icon} size={16} className={tool.spinning ? 'animate-spin' : ''} />
       <span>{tool.label}</span>
     </button>
   );
@@ -148,9 +148,9 @@ export function CardMenu({ tools }: { tools: CardTool[] }) {
         aria-label={t('widget.menu')}
         title={t('widget.menu')}
         popoverTarget={menuId}
-        className="relative grid size-6.5 shrink-0 place-items-center rounded-sm text-muted transition-colors duration-150 ease-standard after:absolute after:-inset-1.75 hover:bg-panel-2 hover:text-ink"
+        className="relative grid size-tool shrink-0 place-items-center rounded-sm text-muted transition-colors duration-150 ease-standard after:absolute after:-inset-1.75 hover:bg-panel-2 hover:text-ink"
       >
-        <Icon name="more" size={15} />
+        <Icon name="more" size={16} />
         {bell !== undefined && bellState(bell.summary) !== null && <StateMark state={bellState(bell.summary) ?? 'ok'} outlined className="absolute end-0 top-0" />}
       </button>
       <div

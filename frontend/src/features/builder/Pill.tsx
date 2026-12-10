@@ -18,7 +18,7 @@ interface PillProps {
 // docs/design/builder.md, Pills: 32px (40 on phones), the ground colour, a 1px seam, a 4px radius. Hover and
 // the linked state fill with the raised panel; the open one takes the accent ring; a gone one turns coral.
 const PILL =
-  'inline-flex min-h-8 max-w-full flex-wrap items-center gap-x-1.5 gap-y-0.5 rounded-sm border bg-bg px-2.5 py-0.75 text-start text-label text-ink transition-colors duration-150 ease-standard hover:border-seam-strong hover:bg-panel-2 aria-expanded:border-accent aria-expanded:shadow-[inset_0_0_0_1px_var(--color-accent)] max-phone:min-h-10';
+  'inline-flex min-h-control max-w-full flex-wrap items-center gap-x-1.5 gap-y-0.5 rounded-sm border bg-bg px-2.5 py-0.75 text-start text-label text-ink transition-colors duration-150 ease-standard hover:border-seam-strong hover:bg-panel-2 aria-expanded:border-accent aria-expanded:shadow-[inset_0_0_0_1px_var(--color-accent)] max-phone:min-h-10';
 
 /** One choice of the question as a button that opens its editor. */
 export function Pill({ linkKey, open = false, bad = false, onOpen, children }: PillProps) {
@@ -46,7 +46,7 @@ export function Pill({ linkKey, open = false, bad = false, onOpen, children }: P
 export function PillIcon({ name }: { name: IconName | BuilderIconName }) {
   const shared: IconName[] = ['table', 'link', 'plus', 'search', 'close'];
   return shared.includes(name as IconName) ? (
-    <Icon name={name as IconName} size={14} className="text-muted" />
+    <Icon name={name as IconName} size={16} className="text-muted" />
   ) : (
     <BuilderIcon name={name as BuilderIconName} className="text-muted" />
   );
@@ -69,8 +69,8 @@ interface AddProps {
 /** "إضافة شرط", "ربط جدول": a quiet button that opens a picker. */
 export function AddButton({ onOpen, children, icon = 'plus', wide = false, disabled = false }: AddProps) {
   const shape = wide
-    ? 'h-9 w-full justify-center border border-seam-strong text-ink'
-    : 'h-8 px-2 text-ink-2 hover:bg-panel-2 hover:text-ink';
+    ? 'h-field w-full justify-center border border-seam-strong text-ink'
+    : 'h-control px-2 text-ink-2 hover:bg-panel-2 hover:text-ink';
   return (
     <button
       type="button"
@@ -79,7 +79,7 @@ export function AddButton({ onOpen, children, icon = 'plus', wide = false, disab
       onClick={(event) => onOpen(event.currentTarget)}
       className={`inline-flex items-center gap-1.5 rounded-sm text-label transition-colors duration-150 ease-standard max-phone:min-h-10 ${shape}`}
     >
-      <Icon name={icon} size={14} className="text-muted" />
+      <Icon name={icon} size={16} className="text-muted" />
       {children}
     </button>
   );

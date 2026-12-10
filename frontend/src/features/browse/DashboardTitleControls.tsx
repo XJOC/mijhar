@@ -44,7 +44,7 @@ function Menu({ dashboard, leading, onArrange }: DashboardMenuProps) {
     nowhere,
   });
   // One step above the tab strip, which comes after the title row and would otherwise paint over the open menu.
-  return <RowMenu label={t('browse.actions_of').replace('{name}', dashboard.title)} groups={groups} className="z-11 [&>button]:size-8" leading={leading} />;
+  return <RowMenu label={t('browse.actions_of').replace('{name}', dashboard.title)} groups={groups} className="z-11 [&>button]:size-control" leading={leading} />;
 }
 
 /** "…" at the end of the title row, for whoever builds there: what is used monthly or less. */

@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 
-// DESIGN.md, Card editor: the row unit scales with the column, 174px at a
-// 287px column, and never grows past the board's own 174px.
-const BOARD_ROW = 174;
+// DESIGN.md, Card editor: the row unit scales with the column, 192px at a
+// 287px column, and never grows past the board's own 192px.
+const BOARD_ROW = 192;
 const BOARD_COLUMN = 287;
 const PHONE = '(max-width: 760px)';
 

@@ -11,13 +11,19 @@ import { changeTone } from './kpi';
 const CHAR_EM = 0.6;
 const SYMBOL_CHARS = 1.5;
 
+// A figure that shares its line never shrinks below this to make room: what is beside it wraps instead.
+const SHARED_MIN_PX = 22;
+
 /**
  * The figure's own size, or smaller when its characters would pass the cell's
- * width (cqi), so a long amount shrinks instead of losing its start.
+ * width (cqi), so a long amount shrinks instead of losing its start. A cell may
+ * hold back `--figure-room` for what stands on the figure's line.
  */
 function fitToCell(text: string, money: boolean): CSSProperties {
   const chars = text.length + (money ? SYMBOL_CHARS : 0);
-  return { fontSize: `min(1em, calc(100cqi / ${(chars * CHAR_EM).toFixed(2)}))` };
+  const em = chars * CHAR_EM;
+  const width = `min(100cqi, max(100cqi - var(--figure-room, 0px), ${(em * SHARED_MIN_PX).toFixed(0)}px))`;
+  return { fontSize: `min(1em, calc(${width} / ${em.toFixed(2)}))` };
 }
 
 /** A cell as a figure: grouped digits as sent, NULL marked, an amount with the riyal symbol. */
@@ -35,7 +41,7 @@ export function Value({ value, money, decimals }: { value: number; money: boolea
 
 export function Triangle({ up }: { up: boolean }) {
   return (
-    <svg width="8" height="8" viewBox="0 0 8 8" aria-hidden="true" focusable="false">
+    <svg width="9" height="9" viewBox="0 0 8 8" aria-hidden="true" focusable="false">
       <path d={up ? 'M4 1 7.5 7h-7z' : 'M4 7 .5 1h7z'} fill="currentColor" />
     </svg>
   );

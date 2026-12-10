@@ -12,7 +12,7 @@ import { isFindShortcut } from './shortcut';
 const SearchDialog = lazy(() => import('./SearchDialog').then((module) => ({ default: module.SearchDialog })));
 
 const TRIGGER =
-  'mx-auto flex h-8 w-[min(420px,40vw)] min-w-0 items-center gap-2.5 rounded-sm border border-seam bg-panel ps-2.5 pe-1.5 text-start text-control text-muted transition-colors duration-150 ease-standard hover:border-seam-strong max-phone:me-0 max-phone:size-10 max-phone:justify-center max-phone:border-0 max-phone:bg-transparent max-phone:p-0 max-phone:text-ink-2';
+  'mx-auto flex h-control w-[min(480px,40vw)] min-w-0 items-center gap-2.5 rounded-sm border border-seam bg-panel ps-2.5 pe-1.5 text-start text-control text-muted transition-colors duration-150 ease-standard hover:border-seam-strong max-phone:me-0 max-phone:size-10 max-phone:justify-center max-phone:border-0 max-phone:bg-transparent max-phone:p-0 max-phone:text-ink-2';
 
 function Trigger({ prompt, onOpen, ref }: { prompt: string; onOpen: () => void; ref: Ref<HTMLButtonElement> }) {
   return (

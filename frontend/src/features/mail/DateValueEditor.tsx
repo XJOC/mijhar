@@ -20,7 +20,7 @@ const PRESET_LABEL: Record<PresetId, MessageKey> = {
   fixed: 'rel.preset.fixed',
 };
 
-const NUMBER_FIELD = 'h-9 w-24 rounded-md border border-seam bg-bg px-2.5 font-mono text-figure text-ink hover:border-seam-strong';
+const NUMBER_FIELD = 'h-field w-24 rounded-md border border-seam bg-bg px-2.5 font-mono text-figure text-ink hover:border-seam-strong';
 
 interface DateValueEditorProps {
   label: string;
@@ -91,7 +91,7 @@ export function DateValueEditor({ label, value, today, onChange }: DateValueEdit
             </option>
           ))}
         </select>
-        <Icon name="chevronDown" size={14} className="pointer-events-none absolute end-2.25 text-muted" />
+        <Icon name="chevronDown" size={16} className="pointer-events-none absolute end-2.25 text-muted" />
       </label>
       {choice.kind === 'days' && presetOf(choice) === 'days' && <CustomDays choice={choice} onChange={set} />}
       {choice.kind === 'fixed' && <FixedDate choice={choice} today={today} onChange={set} />}

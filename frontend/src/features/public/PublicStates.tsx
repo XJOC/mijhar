@@ -13,11 +13,11 @@ const CELLS = ['col-span-1 max-phone:col-span-2', 'col-span-1 max-phone:col-span
 export function PublicSkeleton() {
   return (
     <div role="status" aria-label={t('state.loading')} aria-busy="true">
-      <SkeletonBar className="mt-2 h-6.5 w-60 max-w-full" />
+      <SkeletonBar className="mt-2 h-tool w-60 max-w-full" />
       <SkeletonBar className="mt-2.5 w-96 max-w-full" />
       <div className="mt-4.5 mb-3.5 flex flex-wrap gap-2">
         {[0, 1, 2].map((key) => (
-          <SkeletonBar key={key} className="h-7 w-32" />
+          <SkeletonBar key={key} className="h-option w-32" />
         ))}
       </div>
       <div className="flex h-10 items-center gap-5.5 border-b border-seam">

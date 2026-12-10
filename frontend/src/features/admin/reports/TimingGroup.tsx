@@ -11,7 +11,7 @@ const MONTH_DAYS = Array.from({ length: 28 }, (_, index) => index + 1);
 const SHOWN_SENDS = 3;
 
 const DAY_TOGGLE =
-  'h-8 rounded-sm border border-seam bg-bg text-label text-ink-2 transition-colors duration-150 ease-standard hover:border-seam-strong hover:text-ink aria-pressed:border-accent aria-pressed:bg-accent-wash aria-pressed:font-medium aria-pressed:text-ink max-phone:h-10';
+  'h-control rounded-sm border border-seam bg-bg text-label text-ink-2 transition-colors duration-150 ease-standard hover:border-seam-strong hover:text-ink aria-pressed:border-accent aria-pressed:bg-accent-wash aria-pressed:font-medium aria-pressed:text-ink max-phone:h-10';
 
 /** Any number of days for a daily report, one for a weekly one. */
 function DayToggles({ draft, onDays }: { draft: ReportDraft; onDays: (days: number[]) => void }) {

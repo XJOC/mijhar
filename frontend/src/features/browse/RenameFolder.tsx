@@ -9,7 +9,7 @@ export function RenameFolder({ folder }: { folder: WorkspaceFolder }) {
   const { edit } = useEditing();
   const rename = useRenameFolder();
   return (
-    <div className="mb-2 min-h-8">
+    <div className="mb-2 min-h-control">
       <NameForm
         initial={folder.name}
         icon="folder"

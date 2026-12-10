@@ -10,7 +10,7 @@ import './builder.css';
 const PHONE = '(max-width: 760px)';
 const GAP_PX = 8;
 const EDGE_PX = 12;
-const TOP_PX = 56;
+const TOP_PX = 64;
 
 /**
  * On desktop the panel opens beside the settings column, level with its pill, so the steps stay readable
@@ -130,15 +130,15 @@ export function Panel({ title, anchor, onClose, onBack, onDone, children }: Pane
       >
         <div className="flex items-center gap-2 border-b border-seam px-3 py-2.5">
           {onBack !== undefined && (
-            <IconButton label={t('builder.back')} onClick={onBack} className="-ms-1.5 size-7">
+            <IconButton label={t('builder.back')} onClick={onBack} className="-ms-1.5 size-option">
               <BuilderIcon name="back" className="rtl:rotate-0 ltr:rotate-180" />
             </IconButton>
           )}
           <h3 id={titleId} className="min-w-0 flex-1 text-control font-semibold text-pretty">
             {title}
           </h3>
-          <IconButton label={t('builder.close')} onClick={onClose} className="size-7 max-phone:size-10">
-            <Icon name="close" size={14} />
+          <IconButton label={t('builder.close')} onClick={onClose} className="size-option max-phone:size-10">
+            <Icon name="close" size={16} />
           </IconButton>
         </div>
         {children}

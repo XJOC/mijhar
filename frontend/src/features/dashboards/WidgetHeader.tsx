@@ -76,7 +76,7 @@ function ToolButton({ tool, inert }: { tool: CardTool; inert: boolean }) {
       // Dimmed when inert, like the disabled buttons beside it; inert already stops the click.
       return (
         <Link to={tool.to} aria-label={tool.label} title={tool.label} className={`${LINK_ICON} ${inert ? 'opacity-60' : ''}`}>
-          <Icon name={tool.icon} size={15} />
+          <Icon name={tool.icon} size={16} />
         </Link>
       );
     case 'locked':
@@ -88,7 +88,7 @@ function ToolButton({ tool, inert }: { tool: CardTool; inert: boolean }) {
     case 'refresh':
       return (
         <IconButton size="card" label={tool.label} onClick={tool.onSelect} disabled={tool.disabled || inert}>
-          <Icon name={tool.icon} size={15} className={tool.spinning ? 'animate-spin' : ''} />
+          <Icon name={tool.icon} size={16} className={tool.spinning ? 'animate-spin' : ''} />
         </IconButton>
       );
   }
@@ -158,11 +158,12 @@ function DatabaseTag({ name }: { name: string }) {
 /** The title, how fresh and complete the result is, and the card's actions. */
 export function CardHeader({ title, headingId, truncated, compact, stamp, tools, inert = false, databaseName = null, period = null }: CardHeaderProps) {
   return (
-    <header className="flex min-h-7 items-center gap-2">
+    <header className="flex min-h-tool items-center gap-2">
       <h2
         id={headingId}
         title={title}
-        className={`min-w-0 shrink truncate text-title-card ${compact ? 'font-medium text-ink-2' : 'font-semibold'}`}
+        // A figure card's row has no room for a second line, except on phones, where it grows.
+        className={`min-w-0 shrink text-title-card ${compact ? 'truncate font-medium text-ink-2 max-phone:line-clamp-2 max-phone:whitespace-normal' : 'line-clamp-2 font-semibold'}`}
       >
         {title}
       </h2>

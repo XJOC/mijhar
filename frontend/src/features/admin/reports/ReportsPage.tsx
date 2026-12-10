@@ -134,7 +134,7 @@ export function ReportsPage() {
         />
       </section>
       {!reports.isError && !empty && !sheet && (
-        <aside aria-label={t('report.inspector')} className="sticky top-0 max-h-[calc(100dvh-4rem)] self-start overflow-auto rounded-md border border-seam bg-panel">
+        <aside aria-label={t('report.inspector')} className="sticky top-0 max-h-[calc(100dvh-var(--spacing-topbar)-1rem)] self-start overflow-auto rounded-md border border-seam bg-panel">
           {reports.isPending ? <InspectorSkeleton /> : inspector}
         </aside>
       )}

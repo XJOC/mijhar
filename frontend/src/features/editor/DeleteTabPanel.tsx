@@ -37,7 +37,7 @@ export function DeleteTabPanel({ tab, others, cardCount, dropLocked, pending, er
             {plural('tabs.cards', cardCount, String(cardCount))}. {t('tabs.delete_choice')}
           </p>
           <div className="mt-2.5 flex flex-col gap-1.5">
-            <label className="flex min-h-9 flex-wrap items-center gap-2.5 text-control">
+            <label className="flex min-h-field flex-wrap items-center gap-2.5 text-control">
               <input type="radio" name="fate" checked={moves} onChange={() => setMoves(true)} className="size-4 accent-accent" />
               {t('tabs.delete_move')}
               <select
@@ -45,7 +45,7 @@ export function DeleteTabPanel({ tab, others, cardCount, dropLocked, pending, er
                 aria-label={t('tabs.delete_move_to')}
                 onFocus={() => setMoves(true)}
                 onChange={(event) => setTarget(Number(event.target.value))}
-                className="h-9 rounded-md border border-seam bg-bg px-2.5 text-control text-ink focus:border-accent focus:outline-none"
+                className="h-field rounded-md border border-seam bg-bg px-2.5 text-control text-ink focus:border-accent focus:outline-none"
               >
                 {others.map((other) => (
                   <option key={other.id} value={other.id}>
@@ -54,7 +54,7 @@ export function DeleteTabPanel({ tab, others, cardCount, dropLocked, pending, er
                 ))}
               </select>
             </label>
-            <label className={`flex min-h-9 items-center gap-2.5 text-control ${dropLocked ? 'text-muted' : ''}`}>
+            <label className={`flex min-h-field items-center gap-2.5 text-control ${dropLocked ? 'text-muted' : ''}`}>
               <input type="radio" name="fate" checked={!moves} disabled={dropLocked} onChange={() => setMoves(false)} className="size-4 accent-accent" />
               {t('tabs.delete_drop')}
             </label>

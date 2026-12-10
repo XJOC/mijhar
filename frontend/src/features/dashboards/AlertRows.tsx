@@ -31,7 +31,7 @@ function AlertRow({ alert }: { alert: Alert }) {
         </span>
       </span>
       <span className="mt-1 flex shrink-0 items-center gap-1.5 text-label-small text-ink-2">
-        <StateMark state={state} size={10} />
+        <StateMark state={state} size={12} />
         {t(STATE_WORD[state])}
       </span>
     </Link>
@@ -43,7 +43,7 @@ function NewItem({ tool }: { tool: AlertTool }) {
   const off = mail.isSuccess && !mail.data.configured;
   const body = (
     <>
-      <Icon name="plus" size={15} className="mt-1 shrink-0" />
+      <Icon name="plus" size={16} className="mt-1 shrink-0" />
       <span className="flex min-w-0 flex-col">
         <span className="font-medium text-ink">{t('alert.bell_new')}</span>
         <span className="text-label-small text-muted">{off ? t('alert.bell_mail_off') : tool.filtersNote}</span>

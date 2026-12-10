@@ -84,7 +84,7 @@ export function Hint({ children }: { children: ReactNode }) {
 export function StepError({ children }: { children: ReactNode }) {
   return (
     <p role="alert" className="flex items-start gap-1.5 text-label text-down text-pretty">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="mt-1 shrink-0">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="mt-1 shrink-0">
         <path d="M12 4l9 16H3zM12 10v4M12 17h.01" />
       </svg>
       <span>{children}</span>

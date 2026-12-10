@@ -44,7 +44,7 @@ export function CardsGroup({ cards, hidden, onChange }: CardsGroupProps) {
                 onChange={(event) => onChange(event.target.checked ? hidden.filter((id) => id !== card.id) : [...hidden, card.id])}
                 className="size-4 shrink-0 accent-accent"
               />
-              <Icon name={IN_EMAIL[card.chart_type].icon} size={15} className="shrink-0 text-muted" />
+              <Icon name={IN_EMAIL[card.chart_type].icon} size={16} className="shrink-0 text-muted" />
               <span className="flex min-w-0 flex-col">
                 <span className="truncate text-control">{card.title}</span>
                 <span className="text-label-small text-muted">{t(IN_EMAIL[card.chart_type].shows)}</span>

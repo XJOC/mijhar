@@ -1,7 +1,7 @@
 import type { SVGProps } from 'react';
 
 /*
- * The icon set (DESIGN.md, Shapes): 16px line icons, 1.75 stroke, round caps
+ * The icon set (DESIGN.md, Shapes): 18px line icons, 1.75 stroke, round caps
  * and joins, drawn in currentColor. Every icon is decorative; the control
  * that holds it carries the Arabic label.
  */
@@ -32,8 +32,10 @@ const PATHS = {
   database: 'M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zM4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3',
   lock: 'M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3',
   home: 'M4 11l8-7 8 7M6 9.5V20h12V9.5M10 20v-5.5h4V20',
-  // Two sliders: the settings section.
-  settings: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM9 15a2 2 0 1 0 0 4 2 2 0 0 0 0-4z',
+  // The identity page of the settings.
+  palette: 'M12 3a9 9 0 1 0 0 18c1 0 1.6-.7 1.6-1.6 0-.9-.8-1.3-.8-2.3 0-1 .8-1.6 1.8-1.6H17a4 4 0 0 0 4-4C21 6.8 17 3 12 3zM7.5 12h.01M9.5 8h.01M14.5 8h.01',
+  // A gear, the settings button of the top bar.
+  settings: 'M10 5.3L10.4 2.6L13.6 2.6L14 5.3L15.3 5.8L17.4 4.2L19.8 6.6L18.2 8.7L18.7 10L21.4 10.4L21.4 13.6L18.7 14L18.2 15.3L19.8 17.4L17.4 19.8L15.3 18.2L14 18.7L13.6 21.4L10.4 21.4L10 18.7L8.7 18.2L6.6 19.8L4.2 17.4L5.8 15.3L5.3 14L2.6 13.6L2.6 10.4L5.3 10L5.8 8.7L4.2 6.6L6.6 4.2L8.7 5.8zM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0z',
   // A panel with its column at the right; the caller mirrors it where the column sits at the left.
   panelStart: 'M4 5h16v14H4zM14 5v14',
   folder: 'M3 7h6l2 2h10v10H3z',
@@ -72,11 +74,11 @@ export type IconName = keyof typeof PATHS;
 
 interface IconProps extends SVGProps<SVGSVGElement> {
   name: IconName;
-  /** Side in pixels; 16 by default, 15 in card actions, 12 to 14 for inline chevrons. */
+  /** Side in pixels; 18 by default, 16 in card actions and tree rows, 14 for inline marks. */
   size?: number;
 }
 
-export function Icon({ name, size = 16, className = '', ...props }: IconProps) {
+export function Icon({ name, size = 18, className = '', ...props }: IconProps) {
   return (
     <svg
       width={size}

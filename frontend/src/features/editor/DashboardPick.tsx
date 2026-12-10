@@ -19,7 +19,7 @@ export function DashboardPick({ tree, value, onChange }: DashboardPickProps) {
   return (
     <label
       htmlFor={id}
-      className={`mt-1 inline-flex h-9 items-center gap-2 rounded-md border bg-panel px-2.5 text-control ${value === null ? 'border-warn' : 'border-seam'}`}
+      className={`mt-1 inline-flex h-field items-center gap-2 rounded-md border bg-panel px-2.5 text-control ${value === null ? 'border-warn' : 'border-seam'}`}
     >
       <span className="text-muted">{t('builder.dashboard')}</span>
       <select

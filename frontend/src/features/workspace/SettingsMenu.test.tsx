@@ -3,29 +3,28 @@ import { MemoryRouter } from 'react-router';
 import { expect, it } from 'vitest';
 
 import { t } from '../../i18n';
-import { SettingsGroup } from './SettingsGroup';
+import { SettingsMenu } from './SettingsMenu';
 
 function render(path: string) {
   return renderToStaticMarkup(
     <MemoryRouter initialEntries={[path]}>
-      <SettingsGroup />
+      <SettingsMenu />
     </MemoryRouter>,
   );
 }
 
-it('shows only the entry outside the settings pages', () => {
-  const html = render('/');
-  expect(html).toContain('href="/settings/identity"');
-  expect(html).not.toContain('href="/settings/people"');
-});
-
-it('opens the settings pages under it inside them, with the current one marked once', () => {
+it('lists every settings page under the heading, with the current one marked once', () => {
   const html = render('/settings/people');
-  for (const page of ['identity', 'people', 'databases', 'public-links', 'alerts']) {
+  for (const page of ['identity', 'people', 'databases', 'public-links', 'reports', 'alerts', 'query-log']) {
     expect(html).toContain(`href="/settings/${page}"`);
   }
   expect(html).not.toContain('href="/settings/general"');
-  expect(html.match(/aria-current="page"/g)).toHaveLength(1);
-  expect(html).toContain(t('settings.group_people'));
   expect(html).not.toContain('href="/settings/roles"');
+  expect(html.match(/aria-current="page"/g)).toHaveLength(1);
+  expect(html).toContain(t('nav.settings'));
+  expect(html).toContain(t('settings.group_people'));
+});
+
+it('keeps the section marked on a page under it', () => {
+  expect(render('/settings/databases/7')).toMatch(/aria-current="page"[^>]*href="\/settings\/databases"/);
 });

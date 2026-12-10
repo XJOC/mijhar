@@ -66,7 +66,7 @@ function ConversionText({ step, worst }: { step: FunnelStep; worst: boolean }) {
 function Between({ step, worst }: { step: FunnelStep; worst: boolean }) {
   return (
     <li className={`flex items-center gap-1.5 py-0.75 text-label-small ${worst ? 'text-down' : 'text-muted'}`}>
-      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d="M12 5v14M6 13l6 6 6-6" />
       </svg>
       {worst && <Triangle up={false} />}
@@ -145,7 +145,7 @@ function AcrossStep({ step, index, funnel, marks }: Omit<StepProps, 'layout'>) {
 
 function Chevron() {
   return (
-    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="ltr:rotate-180">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="ltr:rotate-180">
       <path d="M15 6l-6 6 6 6" />
     </svg>
   );

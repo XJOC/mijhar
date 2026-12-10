@@ -28,8 +28,8 @@ export function ToastHost() {
           {action.label}
         </Button>
       )}
-      <button type="button" aria-label={t('action.close')} onClick={dismissToast} className="grid size-6.5 place-items-center rounded-sm text-muted hover:bg-panel hover:text-ink">
-        <Icon name="close" size={14} />
+      <button type="button" aria-label={t('action.close')} onClick={dismissToast} className="grid size-tool place-items-center rounded-sm text-muted hover:bg-panel hover:text-ink">
+        <Icon name="close" size={16} />
       </button>
     </div>
   );

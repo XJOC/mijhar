@@ -14,11 +14,11 @@ export function BrandGlyph({ size }: { size: number }) {
   );
 }
 
-/** `bar` is the 28px mark of a top bar; `login` the larger one of the sign-in card. */
+/** `bar` is the 32px mark of a top bar; `login` the larger one of the sign-in card. */
 export type BrandSize = 'bar' | 'login';
 
 const LOGO: Record<BrandSize, { glyph: number; square: string; wide: string; gap: string }> = {
-  bar: { glyph: 20, square: 'h-7', wide: 'h-7 max-w-45', gap: 'gap-2' },
+  bar: { glyph: 24, square: 'h-8', wide: 'h-8 max-w-45', gap: 'gap-2' },
   login: { glyph: 30, square: 'h-10', wide: 'h-12 max-w-60', gap: 'gap-2.5' },
 };
 

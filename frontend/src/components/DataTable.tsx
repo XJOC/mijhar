@@ -15,10 +15,10 @@ import { EmptyState } from './EmptyState';
 import { Icon } from './icons';
 import { Amount } from './Riyal';
 
-// A row with h-11, a header with h-9, and the max-h-96 view. Used until the
+// A row with h-11, a header with h-field, and the max-h-96 view. Used until the
 // first scroll measures the real ones; the overscan covers a wrong guess.
 const FIRST_GUESS: Viewport = { offset: 0, height: 384, rowHeight: 44 };
-const FIRST_GUESS_HEAD = 36;
+const FIRST_GUESS_HEAD = 40;
 // Rows drawn beyond each edge of the view, so fast scrolling shows no blank rows.
 const OVERSCAN_ROWS = 10;
 // Every column gets the width of w-40, so widths stay put as rows scroll in and out;
@@ -97,7 +97,7 @@ function SortButton({ name, header, numeric, sort, onSort }: { name: string; hea
     >
       <span className="truncate">{header}</span>
       {order !== 'none' && (
-        <Icon name="chevronDown" size={12} className={order === 'ascending' ? 'rotate-180' : ''} />
+        <Icon name="chevronDown" size={14} className={order === 'ascending' ? 'rotate-180' : ''} />
       )}
     </button>
   );
@@ -204,7 +204,7 @@ function TableHead({ columns, numeric = [], wide = [], rowRef, sorting, columnHe
               scope="col"
               title={name}
               aria-sort={sorting === null ? undefined : ariaSort(sorting.sort, name)}
-              className={`h-9 ${wide[index] === true ? 'w-48' : 'w-40'} truncate border-b border-seam px-3.5 text-label font-medium text-muted ${columnAlign(numeric[index] === true).text}`}
+              className={`h-field ${wide[index] === true ? 'w-48' : 'w-40'} truncate border-b border-seam px-3.5 text-label font-medium text-muted ${columnAlign(numeric[index] === true).text}`}
             >
               {sorting === null ? header : <SortButton name={name} header={header} numeric={numeric[index] === true} {...sorting} />}
             </th>

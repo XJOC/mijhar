@@ -26,7 +26,7 @@ function Head({ folder, place, managed }: { folder: WorkspaceFolder; place: Fold
     return <RenameFolder folder={folder} />;
   }
   return (
-    <div className="mb-2 flex min-h-8 items-center gap-2">
+    <div className="mb-2 flex min-h-control items-center gap-2">
       <Icon name="folder" className="text-muted" />
       <h2 className="min-w-0 truncate text-title font-semibold">
         <Link to={`/folders/${String(folder.id)}`} className="text-ink no-underline hover:text-accent-text">
@@ -49,9 +49,9 @@ function Inner({ folders }: { folders: readonly WorkspaceFolder[] }) {
         <li key={folder.id} className="min-w-0">
           <Link
             to={`/folders/${String(folder.id)}`}
-            className="flex min-h-8 max-w-full items-center gap-1.5 rounded-sm border border-seam bg-panel px-2.5 text-label text-ink-2 no-underline transition-colors duration-150 ease-standard hover:bg-panel-2 hover:text-ink max-phone:min-h-10"
+            className="flex min-h-control max-w-full items-center gap-1.5 rounded-sm border border-seam bg-panel px-2.5 text-label text-ink-2 no-underline transition-colors duration-150 ease-standard hover:bg-panel-2 hover:text-ink max-phone:min-h-10"
           >
-            <Icon name="folder" size={14} className="shrink-0 text-muted" />
+            <Icon name="folder" size={16} className="shrink-0 text-muted" />
             <span className="truncate">{folder.name}</span>
             <span className="font-mono text-mono-small text-muted">{dashboardCount(folder)}</span>
           </Link>

@@ -44,7 +44,7 @@ export function FrameWidthControl({ value, onChange }: FrameWidthControlProps) {
       type="button"
       aria-pressed={value === id}
       onClick={() => onChange(id)}
-      className="inline-flex h-7 items-center rounded-sm px-2.5 text-control text-muted transition-colors duration-150 ease-standard hover:text-ink aria-pressed:bg-panel-2 aria-pressed:font-medium aria-pressed:text-ink aria-pressed:ring-1 aria-pressed:ring-seam-strong aria-pressed:ring-inset"
+      className="inline-flex h-option items-center rounded-sm px-2.5 text-control text-muted transition-colors duration-150 ease-standard hover:text-ink aria-pressed:bg-panel-2 aria-pressed:font-medium aria-pressed:text-ink aria-pressed:ring-1 aria-pressed:ring-seam-strong aria-pressed:ring-inset"
     >
       {label}
     </button>

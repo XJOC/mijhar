@@ -14,7 +14,7 @@ function Warning({ found }: { found: Exposure }) {
   return (
     <div className="flex flex-col gap-1.5 rounded-md border border-warn/50 bg-warn/10 p-3 text-label text-ink-2">
       <h3 className="flex items-center gap-1.5 text-control font-semibold text-ink">
-        <Icon name="warn" size={15} className="text-warn" />
+        <Icon name="warn" size={16} className="text-warn" />
         {t('share.warn_title')}
       </h3>
       <p className="text-pretty">
@@ -32,15 +32,15 @@ function VisitorSees() {
   return (
     <ul aria-label={t('share.sees_label')} className="flex flex-col gap-1.5 text-label text-ink-2">
       <li className={item}>
-        <ShareIcon name="eye" size={14} className={glyph} />
+        <ShareIcon name="eye" size={16} className={glyph} />
         <span className="text-pretty">{t('share.sees_board')}</span>
       </li>
       <li className={item}>
-        <Icon name="lock" size={14} className={glyph} />
+        <Icon name="lock" size={16} className={glyph} />
         <span className="text-pretty">{t('share.sees_filters')}</span>
       </li>
       <li className={item}>
-        <Icon name="info" size={14} className={glyph} />
+        <Icon name="info" size={16} className={glyph} />
         <span className="text-pretty">{t('share.sees_nothing')}</span>
       </li>
     </ul>
@@ -52,7 +52,7 @@ function Failure({ error }: { error: unknown }) {
   return (
     <div role="alert" className="flex flex-col gap-1 rounded-md border border-down-line bg-down-wash p-3 text-label text-ink-2">
       <h3 className="flex items-center gap-1.5 text-control font-semibold text-ink">
-        <Icon name="warn" size={15} className="text-down" />
+        <Icon name="warn" size={16} className="text-down" />
         {t('share.create_failed_title')}
       </h3>
       <p>{limit ? codeMessage('public_link_limit') : t('share.create_failed_text')}</p>

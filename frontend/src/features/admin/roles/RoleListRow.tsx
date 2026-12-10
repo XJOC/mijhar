@@ -32,7 +32,7 @@ export function RoleListRow({ id, name, gives, holders, deleting, onDelete }: { 
       </div>
       <Holders holders={holders} />
       <div className="relative z-1 flex justify-end gap-0.5 max-phone:col-start-2 max-phone:row-span-2 max-phone:row-start-1 max-phone:flex-col max-phone:justify-center">
-        <Link to={to} aria-label={fill(t('roles.edit'), { name })} title={t('action.edit')} className="grid size-8 place-items-center rounded-sm text-ink-2 transition-colors duration-150 ease-standard hover:bg-panel hover:text-ink max-phone:size-10">
+        <Link to={to} aria-label={fill(t('roles.edit'), { name })} title={t('action.edit')} className="grid size-control place-items-center rounded-sm text-ink-2 transition-colors duration-150 ease-standard hover:bg-panel hover:text-ink max-phone:size-10">
           <Icon name="build" />
         </Link>
         <IconButton label={fill(t('roles.delete'), { name })} aria-expanded={deleting} data-delete-role={id} className="max-phone:size-10" onClick={onDelete}>
@@ -50,7 +50,7 @@ export function ReadyRow({ name, gives, holders }: { name: string; gives: string
       <div className="min-w-0">
         <p className="flex items-center gap-2 text-body font-semibold">
           {name}
-          <Icon name="lock" size={14} className="text-muted" />
+          <Icon name="lock" size={16} className="text-muted" />
         </p>
         <p className="mt-px text-label text-ink-2 text-pretty">{gives}</p>
       </div>

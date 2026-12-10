@@ -65,7 +65,7 @@ function CellSkeletons() {
     <div role="status" aria-label={t('state.loading')} aria-busy="true" className={`${grid} ${CELL_COLUMNS}`}>
       {Array.from({ length: 5 }, (_, index) => (
         <div key={index} className={`${cell} flex gap-3 p-3.5`}>
-          <span className="size-8 shrink-0 animate-pulse rounded-sm bg-skel" />
+          <span className="size-control shrink-0 animate-pulse rounded-sm bg-skel" />
           <span className="flex flex-1 flex-col gap-2 pt-1">
             <SkeletonBar className="w-3/5" />
             <SkeletonBar className="h-2 w-2/5" />

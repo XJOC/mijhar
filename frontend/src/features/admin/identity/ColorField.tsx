@@ -28,7 +28,7 @@ export function ColorField({ label, pickLabel, text, shown, placeholder, invalid
     <div className="flex items-center gap-2">
       <label
         style={{ background: shown ?? 'var(--color-bg)' }}
-        className="relative size-9 shrink-0 overflow-hidden rounded-md border border-seam-strong has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent"
+        className="relative size-field shrink-0 overflow-hidden rounded-md border border-seam-strong has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent"
       >
         <span className="sr-only">{pickLabel}</span>
         <input type="color" value={(shown ?? PICKER_START).toLowerCase()} onChange={(event) => onPick(event.target.value)} className="absolute -inset-2 size-13 cursor-pointer opacity-0" />
@@ -44,7 +44,7 @@ export function ColorField({ label, pickLabel, text, shown, placeholder, invalid
         aria-invalid={invalid}
         onChange={(event) => onType(event.target.value)}
         onBlur={onLeave}
-        className="h-9 w-33 rounded-md border border-seam bg-bg px-2.5 text-start font-mono text-code uppercase transition-colors duration-150 ease-standard placeholder:text-muted hover:border-seam-strong focus:border-accent focus:outline-none aria-[invalid=true]:border-down"
+        className="h-field w-33 rounded-md border border-seam bg-bg px-2.5 text-start font-mono text-code uppercase transition-colors duration-150 ease-standard placeholder:text-muted hover:border-seam-strong focus:border-accent focus:outline-none aria-[invalid=true]:border-down"
       />
       {children}
     </div>

@@ -20,7 +20,7 @@ function SavedReceipt({ onDone }: { onDone: () => void }) {
   }, [onDone]);
   return (
     <p role="status" className="flex items-center gap-2 text-label text-ink-2">
-      <Icon name="check" size={14} className="text-up" />
+      <Icon name="check" size={16} className="text-up" />
       {t('explorer.names_saved')}
     </p>
   );

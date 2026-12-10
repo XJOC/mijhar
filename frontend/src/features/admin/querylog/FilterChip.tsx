@@ -12,7 +12,7 @@ import { Dot } from './marks';
 // One filter of the log: a chip that says what it holds, over a menu of values with their run counts.
 
 const CHIP =
-  'inline-flex h-9 items-center gap-1.5 rounded-md border bg-panel ps-2.75 pe-2.25 text-control font-medium whitespace-nowrap transition-colors duration-150 ease-standard aria-expanded:border-accent max-phone:w-full max-phone:min-w-0';
+  'inline-flex h-field items-center gap-1.5 rounded-md border bg-panel ps-2.75 pe-2.25 text-control font-medium whitespace-nowrap transition-colors duration-150 ease-standard aria-expanded:border-accent max-phone:w-full max-phone:min-w-0';
 
 interface FilterChipProps {
   label: string;
@@ -55,7 +55,7 @@ export function FilterChip({ label, value, active, named = false, onMenu, childr
         <>
           <span className={`font-normal text-muted ${named && active ? 'max-phone:sr-only' : ''}`}>{label}</span>
           <span className="max-w-45 truncate max-phone:max-w-none max-phone:flex-1 max-phone:text-start">{value}</span>
-          <Icon name="chevronDown" size={14} className="text-muted" />
+          <Icon name="chevronDown" size={16} className="text-muted" />
         </>
       }
     >
@@ -85,7 +85,7 @@ function Box({ kind, checked }: { kind: 'checkbox' | 'radio'; checked: boolean }
   const filled = kind === 'checkbox' ? 'border-accent bg-accent text-on-accent' : 'border-5 border-accent';
   return (
     <span aria-hidden="true" className={`grid size-4 place-items-center border ${shape} ${checked ? filled : 'border-seam-strong'}`}>
-      {kind === 'checkbox' && checked && <Icon name="check" size={12} strokeWidth={2.5} />}
+      {kind === 'checkbox' && checked && <Icon name="check" size={14} strokeWidth={2.5} />}
     </span>
   );
 }
@@ -98,7 +98,7 @@ export function MenuOption({ kind, checked, label, runs, help, tone, autoFocus =
       aria-checked={checked}
       autoFocus={autoFocus}
       onClick={onClick}
-      className={`grid min-h-9 w-full grid-cols-[1rem_minmax(0,1fr)_auto] items-center gap-2.5 rounded-sm px-2.5 py-1 text-start text-control transition-colors duration-150 ease-standard hover:bg-panel focus-visible:bg-panel focus-visible:-outline-offset-2 max-phone:min-h-11 ${runs === 0 ? 'text-muted' : ''}`}
+      className={`grid min-h-field w-full grid-cols-[1rem_minmax(0,1fr)_auto] items-center gap-2.5 rounded-sm px-2.5 py-1 text-start text-control transition-colors duration-150 ease-standard hover:bg-panel focus-visible:bg-panel focus-visible:-outline-offset-2 max-phone:min-h-11 ${runs === 0 ? 'text-muted' : ''}`}
     >
       <Box kind={kind} checked={checked} />
       <span className="flex min-w-0 flex-col items-start">

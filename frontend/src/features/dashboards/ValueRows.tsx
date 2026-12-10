@@ -29,7 +29,7 @@ function Box({ checked }: { checked: boolean }) {
     <span
       className={`grid size-4 shrink-0 place-items-center rounded-sm border transition-colors duration-150 ease-standard ${checked ? 'border-accent bg-accent text-on-accent' : 'border-seam-strong bg-bg'}`}
     >
-      <Icon name="check" size={12} strokeWidth={3} className={checked ? '' : 'invisible'} />
+      <Icon name="check" size={14} strokeWidth={3} className={checked ? '' : 'invisible'} />
     </span>
   );
 }
@@ -45,7 +45,7 @@ interface OptionRowProps {
 
 // A single choice shows its pick with the accent wash and a check at the end, as the period presets do.
 const ROW =
-  'flex min-h-9 cursor-pointer items-center gap-2.5 rounded-sm ps-2 pe-2.5 text-control text-ink-2 aria-selected:text-ink data-[active=true]:bg-panel-2 data-[active=true]:shadow-[inset_0_0_0_1px_var(--color-accent)] max-phone:min-h-12';
+  'flex min-h-field cursor-pointer items-center gap-2.5 rounded-sm ps-2 pe-2.5 text-control text-ink-2 aria-selected:text-ink data-[active=true]:bg-panel-2 data-[active=true]:shadow-[inset_0_0_0_1px_var(--color-accent)] max-phone:min-h-12';
 
 export function OptionRow({ id, row, multiple, selected, active, onPick }: OptionRowProps) {
   const wash = !multiple && selected ? 'bg-accent-wash font-medium' : '';

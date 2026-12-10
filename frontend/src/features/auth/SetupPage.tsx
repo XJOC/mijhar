@@ -49,7 +49,7 @@ function Created() {
   return (
     <AuthCard title={t('setup.done_title')} subtitle={t('setup.done_sub')}>
       <div role="status" className="flex flex-col gap-3">
-        <span className="grid size-9 place-items-center rounded-full border border-seam-strong text-up">
+        <span className="grid size-field place-items-center rounded-full border border-seam-strong text-up">
           <Icon name="check" size={18} />
         </span>
         <p className="rounded-md border border-seam bg-bg p-3 text-label text-ink-2 text-pretty">{t('setup.next')}</p>

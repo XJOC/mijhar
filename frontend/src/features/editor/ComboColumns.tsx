@@ -21,7 +21,7 @@ function SecondAxis({ checked, reason, onChange }: { checked: boolean; reason: {
   const id = useId();
   return (
     <>
-      <label htmlFor={id} className="mt-1 flex min-h-7 cursor-pointer items-center gap-2.5 text-label">
+      <label htmlFor={id} className="mt-1 flex min-h-option cursor-pointer items-center gap-2.5 text-label">
         <input id={id} type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} className="size-4 accent-accent" />
         {t('editor.second_axis')}
       </label>
@@ -49,7 +49,7 @@ export function ComboColumns({ visual, result, label, onVisual }: TypeColumnsPro
         {options.map((column) => {
           const picked = visual.y.includes(column);
           return (
-            <li key={column} className="flex min-h-9 items-center justify-between gap-2">
+            <li key={column} className="flex min-h-field items-center justify-between gap-2">
               <label className="flex min-w-0 cursor-pointer items-center gap-2.5 font-mono text-figure">
                 <input
                   type="checkbox"

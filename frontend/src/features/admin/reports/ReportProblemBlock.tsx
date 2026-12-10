@@ -61,7 +61,7 @@ export function ReportProblemBlock(props: ReportProblemBlockProps) {
   return (
     <section role="status" aria-label={t(problem.heading)} className={`mx-4 flex flex-col gap-2 rounded-md border px-3.5 py-3 ${tone}`}>
       <h3 className={`flex items-center gap-1.5 text-control font-semibold ${problem.tone === 'failed' ? 'text-down' : 'text-warn'}`}>
-        <Icon name="warn" size={15} />
+        <Icon name="warn" size={16} />
         {t(problem.heading)}
       </h3>
       {problem.causes.map((cause) => (

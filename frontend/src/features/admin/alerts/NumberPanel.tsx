@@ -62,7 +62,7 @@ export function NumberPanel({ value, op, limit, failed = false, note, result = n
       <p className="mt-2.5 flex flex-wrap items-center gap-x-1.5 text-label text-ink-2 text-pretty">
         {distance !== null && !failed && (
           <span className={`flex items-center gap-1 ${distance.holds ? 'font-medium text-warn' : ''}`}>
-            {distance.holds && <Icon name="warn" size={13} />}
+            {distance.holds && <Icon name="warn" size={14} />}
             {distance.text}
           </span>
         )}

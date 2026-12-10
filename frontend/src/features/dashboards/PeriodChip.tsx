@@ -25,7 +25,7 @@ export function checkDates(from: string, to: string): MessageKey | null {
 const ROW =
   'flex w-full flex-col items-start rounded-sm px-2.5 py-1.75 text-start text-control text-ink-2 transition-colors duration-150 ease-standard hover:bg-panel-2 hover:text-ink aria-checked:bg-accent-wash aria-checked:font-medium aria-checked:text-ink max-phone:min-h-12 max-phone:justify-center';
 const DATE_INPUT =
-  'h-9 w-full rounded-md border border-seam bg-bg px-2.5 font-mono text-figure text-ink focus:border-accent focus:outline-none';
+  'h-field w-full rounded-md border border-seam bg-bg px-2.5 font-mono text-figure text-ink focus:border-accent focus:outline-none';
 
 function PresetRows({ state, today, onPick }: { state: PeriodState; today: Date; onPick: (index: number) => void }) {
   const rows = useRef<(HTMLButtonElement | null)[]>([]);
@@ -221,7 +221,7 @@ export function PeriodChip({ from, to, onApply }: PeriodChipProps) {
         <span className="text-muted">{t('period.label')}</span>
         <span className="truncate">{name}</span>
         {dates !== '' && <span className="truncate text-muted max-phone:hidden">{dates}</span>}
-        <Icon name="chevronDown" size={14} className="ms-auto text-muted" />
+        <Icon name="chevronDown" size={16} className="ms-auto text-muted" />
       </button>
       {open && (
         <PeriodPanel

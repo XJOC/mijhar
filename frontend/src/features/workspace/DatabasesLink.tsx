@@ -15,7 +15,7 @@ export function DatabasesLink() {
   const inside = matchPath({ path: '/data', end: false }, pathname) !== null;
   return (
     <Link to="/data" aria-current={onList ? 'page' : inside ? 'true' : undefined} className={sectionItemClass}>
-      <Icon name="database" size={16} />
+      <Icon name="database" />
       {t('nav.data')}
     </Link>
   );

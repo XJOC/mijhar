@@ -29,7 +29,7 @@ export function EmptyTab({ dashboardId, tab, editable }: { dashboardId: number; 
       <p className="max-w-[56ch] text-control text-ink-2">{t(editable ? 'tabs.empty_admin' : 'tabs.empty_viewer')}</p>
       {editable && (
         <Link to={`/dashboards/${String(dashboardId)}/edit?tab=${String(tab.id)}`} className={`${buttonClass()} no-underline`}>
-          <Icon name="plus" size={15} />
+          <Icon name="plus" size={16} />
           {t('tabs.add_to').replace('{name}', tab.name)}
         </Link>
       )}
