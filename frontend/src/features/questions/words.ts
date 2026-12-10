@@ -1,0 +1,51 @@
+// The editor and the builder are shared by cards and saved questions. Where their words differ, this is the one
+// table: a screen asks for a card's sentence and gets the question's while a question is being written.
+
+import { createContext, useCallback, useContext } from 'react';
+
+import { t, type MessageKey } from '../../i18n';
+
+export type Subject = 'card' | 'question';
+
+const QUESTION: Partial<Record<MessageKey, MessageKey>> = {
+  'widgets.name': 'question.name',
+  'widgets.save': 'question.save',
+  'widgets.new_title': 'question.new_title',
+  'editor.settings': 'question.settings',
+  'editor.source_tabs': 'question.source_tabs',
+  'editor.sql_tab': 'question.sql_tab',
+  'editor.card_not_run': 'question.card_not_run',
+  'editor.filter_values_hint': 'question.filter_values_hint',
+  'editor.note_blank': 'question.note_blank',
+  'editor.note_saved': 'question.note_saved',
+  'editor.click_label': 'question.click_label',
+  'build.note_blank_title': 'question.note_blank_title',
+  'build.card_failed': 'question.run_failed',
+  'builder.card_no_table': 'question.card_no_table',
+  'widget.forbidden': 'question.forbidden',
+  'builder.card_not_run': 'question.chart_not_run',
+  'builder.note_blank': 'question.builder_note_blank',
+  'builder.source_filter': 'question.source_filter',
+  'builder.filter_of_dashboard': 'question.filter_of',
+  'builder.missing_filter': 'question.missing_filter',
+  'filters.empty': 'question.filters_empty',
+  'filters.list': 'question.filters_list',
+  'filters.name_taken': 'question.filter_name_taken',
+  'filters.values_sql_hint': 'question.values_sql_hint',
+};
+
+export const SubjectContext = createContext<Subject>('card');
+
+export function useSubject(): Subject {
+  return useContext(SubjectContext);
+}
+
+export function subjectKey(subject: Subject, key: MessageKey): MessageKey {
+  return subject === 'question' ? (QUESTION[key] ?? key) : key;
+}
+
+/** `t` for the words that differ between a card and a question. */
+export function useSubjectText(): (key: MessageKey) => string {
+  const subject = useSubject();
+  return useCallback((key: MessageKey) => t(subjectKey(subject, key)), [subject]);
+}
