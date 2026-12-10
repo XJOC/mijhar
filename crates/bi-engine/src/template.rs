@@ -131,29 +131,39 @@ fn skip_literal(
     vars: &[Variable<'_>],
     postgres: bool,
 ) -> Result<Option<usize>, EngineError> {
-    let bytes = sql.as_bytes();
-    let Some(&byte) = bytes.get(i) else {
-        return Ok(None);
-    };
-    let next = bytes.get(i + 1).copied();
-    let quoted_end = match (byte, next) {
-        (b'\'' | b'"', _) => Some(skip_quoted(bytes, i, backslash_escapes(bytes, i, postgres))),
-        (b'`', _) if !postgres => Some(skip_quoted(bytes, i, false)),
-        (b'$', _) if postgres => dollar_quote_end(bytes, i),
-        _ => None,
-    };
-    if let Some(end) = quoted_end {
+    if let Some(end) = quoted_end(sql, i, postgres) {
         if names_defined_variable(sql.get(i..end).unwrap_or_default(), vars) {
             return Err(EngineError::TemplateVariableInString);
         }
         return Ok(Some(end));
     }
-    Ok(match (byte, next) {
-        (b'#', _) if !postgres => Some(skip_line(bytes, i)),
-        (b'-', Some(b'-')) if postgres || is_dash_comment(bytes, i) => Some(skip_line(bytes, i)),
+    Ok(comment_end(sql, i, postgres))
+}
+
+/// The index just past the string or quoted name that starts at `i`, or
+/// `None` when `i` starts none. The guard walks a query with this and
+/// `comment_end` too, so both must cut it where the server does.
+pub(crate) fn quoted_end(sql: &str, i: usize, postgres: bool) -> Option<usize> {
+    let bytes = sql.as_bytes();
+    match bytes.get(i).copied()? {
+        b'\'' | b'"' => Some(skip_quoted(bytes, i, backslash_escapes(bytes, i, postgres))),
+        b'`' if !postgres => Some(skip_quoted(bytes, i, false)),
+        b'$' if postgres => dollar_quote_end(bytes, i),
+        _ => None,
+    }
+}
+
+/// `quoted_end` for the comment that starts at `i`.
+pub(crate) fn comment_end(sql: &str, i: usize, postgres: bool) -> Option<usize> {
+    let bytes = sql.as_bytes();
+    match (bytes.get(i).copied()?, bytes.get(i + 1).copied()) {
+        (b'#', _) if !postgres => Some(skip_line(bytes, i, postgres)),
+        (b'-', Some(b'-')) if postgres || is_dash_comment(bytes, i) => {
+            Some(skip_line(bytes, i, postgres))
+        }
         (b'/', Some(b'*')) => Some(skip_block_comment(bytes, i, postgres)),
         _ => None,
-    })
+    }
 }
 
 /// Handles the `{{` at `start` and returns the index just past its `}}`.
@@ -333,11 +343,13 @@ fn is_dash_comment(bytes: &[u8], i: usize) -> bool {
     bytes.get(i + 2).is_none_or(|&c| c <= b' ')
 }
 
-fn skip_line(bytes: &[u8], start: usize) -> usize {
+/// A line comment ends at the line feed; PostgreSQL ends it at a carriage
+/// return too.
+fn skip_line(bytes: &[u8], start: usize, postgres: bool) -> usize {
     bytes
         .iter()
         .skip(start)
-        .position(|&c| c == b'\n')
+        .position(|&c| c == b'\n' || (postgres && c == b'\r'))
         .map_or(bytes.len(), |n| start + n + 1)
 }
 

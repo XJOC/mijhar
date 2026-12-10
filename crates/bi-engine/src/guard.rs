@@ -6,16 +6,19 @@ use std::fmt::Display;
 use std::ops::ControlFlow;
 
 use sqlparser::ast::{
-    Expr, Ident, ObjectName, ObjectNamePart, Query, Select, SetExpr, Statement, TableFactor, Visit,
-    Visitor,
+    ArrayElemTypeDef, DataType, Expr, Function, FunctionArg, FunctionArgExpr, FunctionArguments,
+    Ident, ObjectName, ObjectNamePart, Query, Select, SetExpr, Statement, TableFactor, Value,
+    Visit, Visitor,
 };
 use sqlparser::dialect::Dialect;
 use sqlparser::parser::Parser;
-use sqlparser::tokenizer::{Token, TokenWithSpan, Tokenizer, Whitespace};
+use sqlparser::tokenizer::{Token, TokenWithSpan, Tokenizer};
 
 use crate::EngineError;
 use crate::source::SourceKind;
 use crate::{mysql, postgres};
+
+mod lexical;
 
 fn dialect(kind: SourceKind) -> &'static dyn Dialect {
     match kind {
@@ -33,15 +36,13 @@ pub fn check(sql: &str, project_db: &str) -> Result<(), EngineError> {
 /// (MySQL) or schema (PostgreSQL) other than `project_db`, which is the
 /// project's `db_name`.
 pub fn check_for(sql: &str, project_db: &str, kind: SourceKind) -> Result<(), EngineError> {
-    // One tokenizer pass serves both the comment check and the parser.
+    lexical::check(sql, kind)?;
+    // One tokenizer pass serves both the type check and the parser.
     let tokens = Tokenizer::new(dialect(kind), sql)
         .tokenize_with_location()
         .map_err(unsupported)?;
-    if tokens
-        .iter()
-        .any(|token| is_executable_comment(token, kind))
-    {
-        return Err(EngineError::SqlExecutableComment);
+    if kind == SourceKind::Postgres && tokens.iter().any(names_catalog_type) {
+        return Err(EngineError::SqlForbiddenFunction);
     }
     let statements = Parser::new(dialect(kind))
         .with_tokens_with_locations(tokens)
@@ -65,14 +66,10 @@ fn unsupported(error: impl Display) -> EngineError {
     EngineError::SqlUnsupported
 }
 
-fn is_executable_comment(token: &TokenWithSpan, kind: SourceKind) -> bool {
-    match (&token.token, kind) {
-        (Token::Whitespace(Whitespace::MultiLineComment(body)), SourceKind::MySql) => {
-            mysql::dialect::is_executable_comment(body)
-        }
-        // PostgreSQL runs nothing that is inside a comment.
-        _ => false,
-    }
+/// A word is judged wherever it stands: `x::regclass`, `CAST(x AS regclass)`,
+/// `regclass 'x'` and a column definition all name the type.
+fn names_catalog_type(token: &TokenWithSpan) -> bool {
+    matches!(&token.token, Token::Word(word) if postgres::dialect::is_catalog_type(&word.value))
 }
 
 /// Walks the whole AST, so a rule holds in every clause, subquery, CTE and
@@ -113,13 +110,10 @@ impl Visitor for Guard<'_> {
 
     fn pre_visit_relation(&mut self, relation: &ObjectName) -> ControlFlow<EngineError> {
         let name = self.check_qualified(relation)?;
-        if self.kind == SourceKind::Postgres
-            && relation.0.len() == 1
-            && postgres::dialect::is_system_relation(&name.value)
-        {
-            return ControlFlow::Break(EngineError::SqlForeignDatabase);
+        match relation.0.len() {
+            1 => self.check_unqualified(name),
+            _ => ControlFlow::Continue(()),
         }
-        ControlFlow::Continue(())
     }
 
     fn pre_visit_table_factor(&mut self, factor: &TableFactor) -> ControlFlow<EngineError> {
@@ -137,7 +131,12 @@ impl Visitor for Guard<'_> {
 
     fn pre_visit_expr(&mut self, expr: &Expr) -> ControlFlow<EngineError> {
         match expr {
+            Expr::Function(function) if self.reads_time_zone(function) => ControlFlow::Continue(()),
             Expr::Function(function) => self.check_function(&function.name),
+            // `current_user` and its like need no parentheses.
+            Expr::Identifier(name) => self.check_keyword(name),
+            Expr::Cast { data_type, .. } => self.check_type(data_type),
+            Expr::TypedString(typed) => self.check_type(&typed.data_type),
             // `db.table.column`; two parts are `table.column`.
             Expr::CompoundIdentifier(parts) => match parts.as_slice() {
                 [_] | [_, _] => ControlFlow::Continue(()),
@@ -164,6 +163,69 @@ impl Guard<'_> {
             }
         }
         self.check_qualified(name)?;
+        ControlFlow::Continue(())
+    }
+
+    /// `current_setting('TimeZone')`, the one setting a report converts
+    /// times with.
+    fn reads_time_zone(&self, function: &Function) -> bool {
+        let FunctionArguments::List(list) = &function.args else {
+            return false;
+        };
+        let [FunctionArg::Unnamed(FunctionArgExpr::Expr(Expr::Value(argument)))] =
+            list.args.as_slice()
+        else {
+            return false;
+        };
+        let [name] = function.name.0.as_slice() else {
+            return false;
+        };
+        self.kind == SourceKind::Postgres
+            && name
+                .as_ident()
+                .is_some_and(|name| name.value.eq_ignore_ascii_case("current_setting"))
+            && matches!(&argument.value, Value::SingleQuotedString(setting)
+                if setting.eq_ignore_ascii_case("timezone"))
+    }
+
+    /// A table is a PostgreSQL type too, so naming one of another schema
+    /// shows what that schema holds. The types of the system stay.
+    fn check_type(&self, data_type: &DataType) -> ControlFlow<EngineError> {
+        if self.kind != SourceKind::Postgres {
+            return ControlFlow::Continue(());
+        }
+        match data_type {
+            DataType::Array(ArrayElemTypeDef::SquareBracket(inner, _)) => self.check_type(inner),
+            DataType::Custom(name, _) => {
+                let schema = name.0.first().and_then(ObjectNamePart::as_ident);
+                if schema.is_some_and(|s| postgres::dialect::folded(s) == "pg_catalog") {
+                    return ControlFlow::Continue(());
+                }
+                self.check_qualified(name)?;
+                ControlFlow::Continue(())
+            }
+            _ => ControlFlow::Continue(()),
+        }
+    }
+
+    /// A relation named without a schema: PostgreSQL searches its catalog
+    /// first, and a keyword there is a call.
+    fn check_unqualified(&self, name: &Ident) -> ControlFlow<EngineError> {
+        if self.kind == SourceKind::Postgres && postgres::dialect::is_system_relation(&name.value) {
+            return ControlFlow::Break(EngineError::SqlForeignDatabase);
+        }
+        self.check_keyword(name)
+    }
+
+    /// A quoted name is a column or a table; the bare word is the keyword.
+    fn check_keyword(&self, name: &Ident) -> ControlFlow<EngineError> {
+        let keyword = match self.kind {
+            SourceKind::MySql => mysql::dialect::is_session_name(&name.value),
+            SourceKind::Postgres => postgres::dialect::is_session_name(&name.value),
+        };
+        if keyword && name.quote_style.is_none() {
+            return ControlFlow::Break(EngineError::SqlForbiddenFunction);
+        }
         ControlFlow::Continue(())
     }
 
@@ -198,17 +260,18 @@ impl Guard<'_> {
         }
     }
 
-    /// MySQL 8's `TABLE db.t` keeps its names outside `ObjectName`, so the
-    /// relation hook never sees them.
+    /// `TABLE db.t` keeps its names outside `ObjectName`, so the relation
+    /// hook never sees them.
     fn check_set_expr(&self, body: &SetExpr) -> ControlFlow<EngineError> {
         match body {
             SetExpr::SetOperation { left, right, .. } => {
                 self.check_set_expr(left)?;
                 self.check_set_expr(right)
             }
-            SetExpr::Table(table) => match &table.schema_name {
-                Some(db) => self.check_database(db),
-                None => ControlFlow::Continue(()),
+            SetExpr::Table(table) => match (&table.schema_name, &table.table_name) {
+                (Some(db), _) => self.check_database(db),
+                (None, Some(name)) => self.check_unqualified(name),
+                (None, None) => ControlFlow::Continue(()),
             },
             _ => ControlFlow::Continue(()),
         }
@@ -512,24 +575,15 @@ mod tests {
     }
 
     #[test]
-    fn executable_comments_are_read_as_code() {
-        // MySQL runs the body of `/*! ... */`; `sqlparser` expands it too.
-        rejects(
+    fn a_comment_mysql_may_run_is_refused_whatever_is_in_it() {
+        for sql in [
             "SELECT 1 /*!; DROP TABLE orders */",
-            EngineError::SqlMultipleStatements,
-        );
-        rejects(
             "SELECT 1 /*! , SLEEP(5) */",
-            EngineError::SqlForbiddenFunction,
-        );
-        rejects(
             "SELECT 1 /*!50000 , SLEEP(5) */",
-            EngineError::SqlForbiddenFunction,
-        );
-        rejects(
             "SELECT * FROM /*! other_db. */users",
-            EngineError::SqlForeignDatabase,
-        );
+        ] {
+            rejects(sql, EngineError::SqlExecutableComment);
+        }
     }
 
     #[test]
@@ -824,3 +878,6 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+mod boundary_tests;
