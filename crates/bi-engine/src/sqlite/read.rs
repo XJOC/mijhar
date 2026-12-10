@@ -58,6 +58,9 @@ pub(crate) async fn acquire(
     session::check_file(pool.connect_options().get_filename())?;
     match timeout_at(deadline, pool.acquire()).await {
         Ok(Ok(conn)) => Ok(conn),
+        // The file is locked by another program and the lock did not end
+        // within the busy timeout, which a new connection waits out too.
+        Ok(Err(error)) if session::is_timeout(&error) => Err(EngineError::QueryTimeout),
         Ok(Err(error)) => Err(unavailable(&error)),
         Err(_) => Err(EngineError::SourceUnavailable),
     }
