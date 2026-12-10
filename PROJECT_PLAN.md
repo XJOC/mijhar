@@ -1,4 +1,4 @@
-# خطة مِجهَر (Mijhar)، أداة التحليل واستعراض الجداول: الإصدار 2.32
+# خطة مِجهَر (Mijhar)، أداة التحليل واستعراض الجداول: الإصدار 2.33
 
 > **الغرض:** هذه الوثيقة مصدر الحقيقة الوحيد (SSOT) للمشروع، ومكتوبة لتوجيه وكلاء AI. احفظها باسم `PROJECT_PLAN.md` في جذر المشروع.
 > **الإصدار 2.5 (2026-12-06):** الاسم مِجهَر والملف التنفيذي `mijhar`، وSQLPage مصدر مفتوح معتمد للاقتباس.
@@ -57,9 +57,32 @@
 > **الإصدار 2.31 (2026-12-10):** المشاريع تنفصل عن قواعد البيانات على طريقة Metabase: المشروع مجموعة فيها مجلدات متداخلة بلا حد ولوحات، والقاعدة كيان مستقل تختاره كل بطاقة.
 
 > **الإصدار 2.32 (2026-12-10):** دور واحد لكل شخص وفيه كل الصلاحيات، بلا منح شخصية. المجلد: يشاهد أو يبني. القاعدة: لا شيء أو يستخدمها، ومنه SQL.
+
+> **الإصدار 2.33 (2026-12-10):** عقد الأسئلة المحفوظة: سؤال يُحفظ في مجلد ويضاف إلى أي لوحة وهو واحد. ومحتوى كل بطاقة استعلام ينتقل إلى جدول `questions`.
 ---
 
 ## 0. ما تغيّر
+
+### في الإصدار 2.33: الأسئلة المحفوظة
+وافق المالك (2026-12-10) على أسئلة محفوظة كما في Metabase.
+
+| البند | قبل | الإصدار 2.33 |
+| --- | --- | --- |
+| السؤال | بطاقة تعيش في لوحة واحدة | "جديد › سؤال": يُحفظ في مجلد، ويظهر في صفحة المجلد وفي ⌘K، لا في القائمة الجانبية |
+| اللوحات | لكل بطاقة نسختها | السؤال المحفوظ يضاف إلى أي لوحة وهو واحد: تعديله يغيّرها كلها. وأي بطاقة استعلام تُحفظ سؤالاً |
+| الحذف | البطاقة تُحذف بمحتواها | سؤال تستعمله لوحة لا يُحذف، وتُسمّى اللوحات |
+| الصلاحية | البناء في مجلد اللوحة | من يرى اللوحة يرى أسئلتها. تعديل السؤال: البناء في مجلده، وما يلزم تعديل بطاقة على قاعدته (2.32) |
+| الجداول | محتوى البطاقة في `widgets` | `016_questions.sql`: `questions` لمحتوى كل بطاقة استعلام، و`widgets` للمكان |
+| أداة النقل | ما على اللوحات وحده | كل سؤال في Metabase يصير سؤالاً في مجلد مجموعته، ومنه ما ليس على لوحة، والمستعمل في أكثر من لوحة سؤال واحد |
+
+**قرارات:**
+* **جدول واحد لمحتوى كل بطاقة استعلام:** `questions.folder_id` فارغ = سؤال خاص ببطاقته ويُحذف معها، وغير فارغ = محفوظ. فلا شكلان للمحتوى ولا مسارا تشغيل. بطاقتا النص والعنوان تبقيان في `widgets`.
+* **القراءة عبر view اسمه `cards`** بأعمدة `widgets` القديمة، فلا يتغير شيء على التنبيه والتقرير والرابط العام والتصدير والصفوف.
+* **محتوى السؤال المحفوظ يُعدَّل من صفحته وحدها،** كما في Metabase. ومن اللوحة مكان بطاقته وحجمها وحذفها منها.
+* **إضافة سؤال إلى لوحة بطاقة جديدة:** البناء في مجلد اللوحة، ورؤية مجلد السؤال، واستخدام قاعدته. Metabase لا يطلب القاعدة؛ هنا من لا يستخدمها لا يوسّع جمهور بياناتها، كما في إنشاء البطاقة (2.32).
+* **فلاتر السؤال** بشكل فلاتر اللوحة، وتُنسخ إلى اللوحة عند الإضافة ما ينقصها بالاسم. اسم موجود يبقى بتعريف اللوحة.
+* **متغيّر يُضاف إلى السؤال بعد ذلك** لا يكسر لوحاته: يعمل فيها بلا قيمة حتى يُضاف فلتره.
+* **ليس في هذه النسخة:** تنبيه أو رابط عام أو مفضلة على سؤال وحده، ولا تنزيل ولا صفوف نقر من صفحته، ولا سؤال مبني على سؤال، ولا عنوان مختلف لكل لوحة.
 
 ### في الإصدار 2.32: دور واحد فيه كل الصلاحيات
 قرار المالك (2026-12-10): صلاحيات بأبسط طريقة، للإصدار 2.1 من البرنامج.
@@ -1373,6 +1396,107 @@ CREATE UNIQUE INDEX one_role_per_user ON user_roles(user_id);
   4. `PRAGMA foreign_key_check` فارغ، وإلا يتراجع الترحيل كله.
 * **اختبار الترحيل:** قاعدة على 014 فيها مدير، ومشاهد بدور، وآخر بلا دور (بمنح شخصية وبلاها)، ومعطّل. بعد الترحيل: لكل شخص دور واحد كما سبق، و`PRAGMA foreign_key_check` فارغ.
 
+### `016_questions.sql`
+(الخطة 2.33) محتوى بطاقة الاستعلام في `questions`، و`widgets` يبقى للمكان ولبطاقتي النص والعنوان.
+
+```sql
+-- no-transaction
+PRAGMA foreign_keys = OFF;
+BEGIN IMMEDIATE;
+
+CREATE TABLE questions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    -- NULL = سؤال خاص ببطاقة واحدة؛ غير ذلك سؤال محفوظ في المجلد
+    folder_id INTEGER REFERENCES folders(id) ON DELETE RESTRICT,
+    project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE RESTRICT,
+    title TEXT NOT NULL,
+    chart_type TEXT NOT NULL CHECK (chart_type NOT IN ('text', 'heading')),
+    sql_query TEXT NOT NULL,
+    builder_json TEXT,
+    rows_sql TEXT CHECK (rows_sql IS NULL OR length(trim(rows_sql)) > 0),
+    visual_config_json TEXT NOT NULL DEFAULT '{}',
+    -- بشكل dashboards.filters_json، و'[]' للسؤال الخاص
+    filters_json TEXT NOT NULL DEFAULT '[]',
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX idx_questions_folder ON questions(folder_id);
+
+INSERT INTO questions (id, project_id, title, chart_type, sql_query, builder_json, rows_sql,
+                       visual_config_json, created_at, updated_at)
+    SELECT id, project_id, title, chart_type, sql_query, builder_json, rows_sql,
+           visual_config_json, created_at, updated_at
+      FROM widgets WHERE chart_type NOT IN ('text', 'heading');
+
+CREATE TABLE widgets_new (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    dashboard_id INTEGER NOT NULL REFERENCES dashboards(id) ON DELETE CASCADE,
+    tab_id INTEGER REFERENCES dashboard_tabs(id) ON DELETE CASCADE,
+    question_id INTEGER REFERENCES questions(id) ON DELETE RESTRICT,
+    text_kind TEXT CHECK (text_kind IN ('text', 'heading')),
+    body TEXT,
+    position INTEGER NOT NULL DEFAULT 0,
+    width INTEGER NOT NULL DEFAULT 2 CHECK (width BETWEEN 1 AND 4),
+    height INTEGER NOT NULL DEFAULT 2 CHECK (height BETWEEN 1 AND 3),
+    grid_col INTEGER CHECK (grid_col BETWEEN 1 AND 4),
+    grid_row INTEGER CHECK (grid_row BETWEEN 1 AND 10000),
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+    CHECK ((question_id IS NULL) = (text_kind IS NOT NULL)),
+    CHECK ((text_kind IS NULL) = (body IS NULL)),
+    CHECK (text_kind IS NOT 'text' OR length(body) BETWEEN 1 AND 5000),
+    CHECK (text_kind IS NOT 'heading'
+           OR (length(body) BETWEEN 1 AND 120 AND instr(body, char(10)) = 0 AND width = 4 AND height = 1))
+);
+INSERT INTO widgets_new (id, dashboard_id, tab_id, question_id, text_kind, body, position, width,
+                         height, grid_col, grid_row, created_at, updated_at)
+    SELECT id, dashboard_id, tab_id,
+           CASE WHEN chart_type IN ('text', 'heading') THEN NULL ELSE id END,
+           CASE WHEN chart_type IN ('text', 'heading') THEN chart_type END,
+           body, position, width, height, grid_col, grid_row, created_at, updated_at
+      FROM widgets;
+-- آخر معرّف بطاقة ينتقل، فلا يعود معرّف بطاقة محذوفة
+DELETE FROM sqlite_sequence WHERE name = 'widgets_new';
+INSERT INTO sqlite_sequence (name, seq)
+    SELECT 'widgets_new', seq FROM sqlite_sequence WHERE name = 'widgets';
+DROP TABLE widgets;
+ALTER TABLE widgets_new RENAME TO widgets;
+CREATE INDEX idx_widgets_dashboard ON widgets(dashboard_id);
+CREATE INDEX idx_widgets_question ON widgets(question_id);
+
+CREATE VIEW cards AS
+SELECT w.id, w.dashboard_id, w.tab_id,
+       COALESCE(q.title, '') AS title,
+       COALESCE(w.text_kind, q.chart_type) AS chart_type,
+       COALESCE(q.sql_query, '') AS sql_query,
+       w.body,
+       COALESCE(q.visual_config_json, '{"x":null,"y":[]}') AS visual_config_json,
+       q.rows_sql, w.position, w.width, w.height, w.grid_col, w.grid_row, q.project_id,
+       q.builder_json,
+       CASE WHEN q.folder_id IS NOT NULL THEN q.id END AS saved_question_id,
+       q.folder_id AS saved_folder_id,
+       w.created_at,
+       MAX(w.updated_at, COALESCE(q.updated_at, w.updated_at)) AS updated_at
+  FROM widgets w LEFT JOIN questions q ON q.id = w.question_id;
+
+-- السؤال الخاص يذهب مع بطاقته، ولو حُذفت مع لوحتها أو تبويبها
+CREATE TRIGGER drop_private_question AFTER DELETE ON widgets
+WHEN old.question_id IS NOT NULL
+BEGIN
+    DELETE FROM questions WHERE id = old.question_id AND folder_id IS NULL;
+END;
+
+CREATE TEMP TABLE questions_check (broken INTEGER CHECK (broken = 0));
+INSERT INTO questions_check SELECT COUNT(*) FROM pragma_foreign_key_check;
+DROP TABLE temp.questions_check;
+COMMIT;
+PRAGMA foreign_keys = ON;
+```
+* **لا يضيع شيء:** المفاتيح مطفأة، وإلا حذف `DROP TABLE widgets` التنبيهات (`CASCADE`) وفرّغ `query_logs.widget_id`. معرّف البطاقة لا يتغير، فيبقى `alerts.widget_id` و`query_logs.widget_id` و`hidden_widgets_json` و`failed_widgets_json` على بطاقاتها. سؤال البطاقة المنقولة يأخذ معرّفها، ولا يعتمد الكود على ذلك. الفحص قبل `COMMIT` يُرجع كل شيء إن انكسر مفتاح.
+* **`cards`** للقراءة وحدها: القوائم والتشغيل والمخطط المصغّر والبحث والأقفال والتنبيهات. **إلا سجل الاستعلامات:** يربط `widgets` ثم `questions` صراحةً، لأن view فيه ربط على يمين `LEFT JOIN` يُبنى كاملاً مع كل قراءة (جُرّب بـ`EXPLAIN QUERY PLAN`). وترحيل لاحق يعيد بناء أحد الجدولين يحذف الـview والمشغّل أولاً ثم يعيدهما.
+* **قواعد المستودع:** `widgets.question_id` لا يتغير بعد الإنشاء (تحويل بطاقة بين نص واستعلام: `422 invalid_input`). السؤال الخاص له بطاقة واحدة و`filters_json = '[]'`. 5,000 سؤال محفوظ في النسخة.
+* **اختبار الترحيل** (`bi-store/tests/questions_migration.rs`): قاعدة على 015 (`MIGRATOR.run_to(15)`) فيها قاعدتا بيانات، ولوحتان إحداهما بتبويبات، وبطاقة SQL مرتبة بمصدر صفوف، وبطاقة منشئ، ونص، وعنوان، وبطاقة محذوفة أعلى معرّفاً، وتنبيه بمستلم وحدث، وتقرير يستثني بطاقة، وسجلات لبطاقتين وللمستعرض. تُفتح بـ`db::open` ثم: كل صف في `cards` يساوي صفه القديم في `widgets` عموداً عموداً، والتنبيه ومستلمه وحدثه والتقرير والسجلات كما كانت بمعرّفاتها، و`PRAGMA foreign_key_check` فارغ، و`foreign_keys` = 1، وبطاقة جديدة معرّفها أكبر من المحذوفة، وحذف لوحة يحذف أسئلتها الخاصة ويُبقي المحفوظ، وحذف سؤال مستعمل، أو قاعدة أو مجلد فيه سؤال، يُرفض.
+
 ## 7. نموذج الأمان
 
 1. **المحرك هو الحد الحقيقي:** لكل مشروع مستخدم قراءة خاص، ورابطه في `.env` تحت `env_url_key` أو حقوله من شاشة الإدارة (الخطة 2.22). مشروعان لا يشتركان في مستخدم ولا في pool.
@@ -1508,6 +1632,7 @@ CREATE UNIQUE INDEX one_role_per_user ON user_roles(user_id);
     * **تشغيل بطاقة** (run والتصدير والصفوف وقيم الفلتر): رؤية لوحتها، وقاعدتها مفعّلة. لا منحة على القاعدة.
     * **التصفح** (المستعرض وفهرسه وصفوفه وتصديره، والجداول في البحث): منحة على القاعدة، وهي مفعّلة.
     * **مكان واحد:** هذه الثلاثة في `rbac.rs` وحده، والوراثة تُحسب من شجرة واحدة تُقرأ مرة للطلب.
+    * **السؤال المحفوظ (الخطة 2.33):** رؤيته برؤية مجلده، وتشغيله من صفحته بها وبقاعدة مفعّلة. كتابته وأقفاله في القسم 8.
 
 ---
 
@@ -1537,6 +1662,7 @@ CREATE UNIQUE INDEX one_role_per_user ON user_roles(user_id);
 | **Admin** | `/admin/mail`, `/admin/schedules`, `/admin/alerts` | `admin` | البريد والتقارير المجدولة والتنبيهات (الخطة 2.25) |
 | **Mail** | `GET`/`POST /schedules/:id/leave`, `GET`/`POST /alerts/:id/leave` | المستلم نفسه | إيقاف وصول البريد إليه (الخطة 2.25) |
 | **Editor** | `POST /projects/:id/preview-sql` | `admin`، أو من يبني ويستخدم القاعدة | معاينة قبل الحفظ (الخطة 2.32) |
+| **Questions** | `GET /questions`, `GET /questions/:id`, `POST /questions/:id/run`, `GET /questions/:id/filters/:name/values` | المجلد | الأسئلة المحفوظة (الخطة 2.33) |
 | **Admin** | `/admin/roles` | `admin` | الأدوار (الخطة 2.32) |
 | **Explorer** | `GET /projects/:id/schema` | المستعرض | الجداول والأعمدة والعلاقات (وللإكمال التلقائي) |
 | **Explorer** | `GET /projects/:id/tables/:table/rows` | المستعرض | `page`, `per_page`, `sort_by`, `sort_dir`, `search_col`, `search`, `filter_col`, `filter_val` |
@@ -1545,6 +1671,7 @@ CREATE UNIQUE INDEX one_role_per_user ON user_roles(user_id);
 | **Admin** | `PUT /admin/projects/:id/labels/:table` | `admin` | أسماء جدول وأعمدته (الخطة 2.23) |
 | **Admin** | `/admin/projects`, `/admin/users` | `admin` | إدارة الكيانات، و`POST /admin/projects/:id/test` لاختبار الاتصال |
 | **Build** | `/admin/folders`, `/admin/dashboards`, `/admin/tabs`, `/admin/widgets` | `admin`، أو من يبني (مسارات البناء) | المجلدات واللوحات والبطاقات |
+| **Build** | `/admin/questions`, `POST /admin/widgets/:id/question` | `admin`، أو من يبني | كتابة الأسئلة، وحفظ بطاقة سؤالاً (الخطة 2.33) |
 
 حذف مجلد فيه لوحات أو مجلدات، أو قاعدة لها بطاقات، يرد `409` برمز `not_empty` (الخطة 2.31).
 
@@ -1846,7 +1973,7 @@ CREATE UNIQUE INDEX one_role_per_user ON user_roles(user_id);
 
 **منشئ الأسئلة (الخطة 2.23):**
 ```jsonc
-// BuilderDef: widgets[].builder، وعمود widgets.builder_json. struct في bi-store بـdeny_unknown_fields، ونوع TypeScript مطابق.
+// BuilderDef: widgets[].builder، وعمود questions.builder_json (الخطة 2.33). struct في bi-store بـdeny_unknown_fields، ونوع TypeScript مطابق.
 { "version": 1,
   "table": "orders",
   "joins": [ { "table": "customers", "kind": "left", "from": "orders", "column": "customer_id", "ref_column": "id" } ],
@@ -2236,6 +2363,71 @@ ORDER BY `month` ASC
 * `PUT /admin/widgets/:id`: إن كان يستخدم قاعدة البطاقة المحفوظة (والجديدة إن تغيّرت): كالإنشاء، و`rows_sql: null` يحذفه. وإلا: `sql_query` فارغ و`rows_sql: null` و`builder` و`project_id` كالمحفوظ، فيبقى المحفوظ، ونوع النقر معه. إرسال SQL: `403 sql_not_allowed`، وتغيير السؤال أو القاعدة: `403 forbidden`. `DELETE /admin/widgets/:id`.
 * **المعاينة:** `POST /projects/:id/preview-sql` يقبل `sql` أو `builder` (واحد منهما بالضبط)، بلا `widget_id`. الواجهة تضع `limit` المعاينة في التعريف، وتقترح القيم بتعريف فيه تقسيم على العمود وحد 200.
 * **ما يبقى للمدير وحده** من `/admin/*`: المستخدمون والأدوار والقواعد والتنبيهات والتقارير والروابط العامة والإعدادات والهوية والسجل.
+
+**الأسئلة المحفوظة (الخطة 2.33).** الجدول في `016_questions.sql`. "يرى" و"يبني" هنا على مجلد السؤال، و"يستخدم" على قاعدته. الأقسام أعلاه تصف البطاقة الخاصة، وتبقى كما هي.
+
+```jsonc
+// القراءة: لمن يرى المجلد، وإلا 403 forbidden. معرّف غير موجود، أو سؤال خاص ببطاقة: 404 not_found.
+
+// GET /questions: المحفوظة في المجلدات المرئية، بالعنوان ثم المعرّف. ?folder_id=3 لمجلد واحد (غير موجود 404، غير مرئي 403).
+[ { "id": 7, "folder_id": 3, "title": "…", "chart_type": "line", "project_id": 2,
+    "updated_at": "…", "dashboard_count": 2 } ]          // كل لوحة تستعمله، المرئية وغيرها
+
+// GET /questions/:id
+{ "id": 7, "folder_id": 3, "title": "…", "chart_type": "line", "project_id": 2,
+  "sql_query": "SELECT …", "rows_sql": null,           // يغيبان بقاعدة widgets[] نفسها، على مجلد السؤال
+  "builder": null,                                     // للمدير ولمن يبني؛ يغيب لغيرهما
+  "visual_config": { "x": "day", "y": ["total"] },
+  "filters": [ … ],                                    // بشكل filters في GET /dashboards/:id
+  "can_build": true,
+  "lock": null,                                        // "public_link" | "alerts"، لمن يبني غير المدير
+  "dashboards": [ { "id": 9, "folder_id": 4, "title": "…" } ],   // لوحاته التي يراها، بالعنوان
+  "hidden_dashboards": 0 }                             // عدد التي لا يراها
+
+// POST /questions/:id/run: { "filters": { … } } بقواعد run على فلاتر السؤال، ومنها التاريخ النسبي. الرد والرموز كرد run.
+//   حدود قاعدته وخانة التزامن المشتركة، بلا كاش. السجل: source = "question" بلا widget_id.
+// GET /questions/:id/filters/:name/values: كمسار قيم اللوحة (1000 صف و256 KB، و404 لفلتر غير موجود أو بلا استعلام)، بلا كاش.
+
+// POST /admin/questions (201 بشكل GET) و PUT /admin/questions/:id (200). builder وrows_sql اختياريان، والباقي إلزامي.
+{ "folder_id": 3, "title": "…", "chart_type": "line", "project_id": 2, "sql_query": "SELECT …",
+  "builder": null, "rows_sql": null, "visual_config": { … }, "filters": [ … ] }
+// فحوص البطاقة (title وsql_query وvisual_config وbuilder وrows_sql)، وchart_type ليس text ولا heading،
+//   وفحوص فلاتر اللوحة (الأسماء، وtab وcard محجوزان، وvalues_query، وrange_to). folder_id وproject_id موجودان.
+//   وإلا 422 invalid_input. السؤال المحفوظ رقم 5,001: 409 conflict. لا حد آخر غير حدود البطاقة وجسم الطلب.
+// DELETE /admin/questions/:id (204). تستعمله لوحة: 409 question_in_use ولا يتغير شيء؛ الواجهة تسمّيها من GET.
+```
+**كتابة السؤال لغير المدير** (دوال فحص البطاقة نفسها في مسارات البناء):
+* **الإنشاء:** يبني في `folder_id` ويستخدم القاعدة، وSQL المنشئ يكتبه الخادم.
+* **التعديل:** يبني في المجلد الحالي والجديد. من لا يستخدم القاعدة يغيّر العنوان ونوع الرسم وشكله وحدها: تغيير السؤال أو القاعدة `403 forbidden`، وإرسال SQL `403 sql_not_allowed`، وتغيير الفلاتر أو نقل المجلد `403 edit_locked`. واستعلام قيم على قاعدة لا يستخدمها يبقى كالمحفوظ، كما في اللوحة.
+* **القفل:** سؤال له بطاقة في لوحة لها رابط عام، أو بطاقة عليها تنبيه، لا يعدّله: `403 edit_locked`. ولو كانت اللوحة في مجلد لا يراه.
+* **الحذف:** يبني في المجلد.
+* كل تعديل يُسقط كاش كل بطاقات السؤال.
+
+**السؤال على اللوحة:**
+```jsonc
+// GET /dashboards/:id: كل بطاقة تضيف "question": null | { "id": 7, "open": true }. غير null لسؤال محفوظ، وopen: يرى مجلده.
+//   الصفحة العامة لا تحملها.
+// POST /admin/widgets، شكل ثانٍ يضع سؤالاً محفوظاً (201 مع البطاقة):
+{ "dashboard_id": 1, "question_id": 7, "tab_id": null, "position": 3, "width": 2, "height": 2 }
+// PUT /admin/widgets/:id لبطاقة سؤال محفوظ: المكان وحده، وquestion_id نفسه. غير هذا الشكل لها، أو هذا الشكل لغيرها: 422 invalid_input.
+{ "question_id": 7, "tab_id": null, "position": 3, "width": 2, "height": 2 }
+// DELETE /admin/widgets/:id يحذف البطاقة، والسؤال المحفوظ يبقى.
+
+// POST /admin/widgets/:id/question: { "folder_id": 3 } يحفظ بطاقة استعلام سؤالاً (200 مع البطاقة). معرّفها وتنبيهاتها كما هي.
+//   تُنسخ إلى السؤال فلاتر اللوحة التي يسمّيها sql_query أو rows_sql. محفوظة أصلاً: 409 conflict.
+//   text أو heading، أو مجلد غير موجود: 422 invalid_input. حد 5,000 كما أعلاه.
+```
+* **مكان بطاقة السؤال المحفوظ وحجمها وحذفها** لغير المدير: البناء في مجلد اللوحة وقفلها وقفل البطاقة كاليوم، ولا تلزمه القاعدة ولا مجلد السؤال. و`width` و`height` بحدود البطاقة.
+* **صلاحية الإضافة:** قواعد البطاقة الجديدة وقفل اللوحة، ويرى مجلد السؤال، ويستخدم قاعدته وقواعد استعلامات القيم التي تُنسخ، وإلا `403 forbidden`. `question_id` غير موجود أو خاص: `422 invalid_input`.
+* **صلاحية الحفظ سؤالاً:** قواعد تعديل البطاقة وقفلها، ويبني في `folder_id`، ويستخدم قاعدتها وقواعد استعلامات القيم المنسوخة، وإلا `403 forbidden`.
+* **النسخ عند الإضافة** (في معاملة البطاقة نفسها): كل فلتر في السؤال ليس في اللوحة اسمه يُضاف في آخرها. `range_to` يسقط إن لم يبقَ الاقتران صحيحاً (`pairing_is_valid`)، هنا وعند الحفظ سؤالاً. على غير المدير قاعدة إضافة فلتر نفسها (`filter_change_locked`): فلتر يسمّيه SQL على قاعدة لا يستخدمها `403 edit_locked`.
+* **التشغيل على اللوحة:** متغيرات القالب فلاتر اللوحة، ومعها فلاتر السؤال التي ليس لها اسم فيها **بلا قيمة**. القيم من الطلب والرابط العام والتقرير والتنبيه لفلاتر اللوحة وحدها. مكان واحد لكل طرق تشغيل البطاقة.
+
+**ما يتغير في مسارات موجودة:**
+* `GET /workspace/tree`: كل مجلد يضيف `"question_count"`: أسئلته المحفوظة المباشرة، و0 لـ`path_only`. باستعلام مجمّع واحد.
+* `GET /search/index`: يضيف `"questions": [ { "id", "folder_id", "title", "chart_type" } ]` من المجلدات المرئية، و`cards` تُسقط بطاقات الأسئلة التي في هذه القائمة، فلا يتكرر السؤال.
+* `GET /admin/query-logs*`: مصدر `question`، ومفتاح مجموعته `question:<project_id>`.
+* `DELETE` لمجلد فيه سؤال محفوظ، أو لقاعدة لها أسئلة: `409 not_empty`. وقفل SQL على نقل المجلد يشمل SQL أسئلته (`403 edit_locked`).
 
 ## 9. الواجهة والتجربة
 
