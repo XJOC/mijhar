@@ -2,6 +2,7 @@ import type { FilterKind } from '../../api/types';
 import { Button } from '../../components/Button';
 import { Field, inputClass } from '../../components/form';
 import { t, type MessageKey } from '../../i18n';
+import { LockLine } from '../dashboards/Lock';
 import { FILTER_KINDS, type FilterDraft } from './filterInput';
 import { RangeToField } from './RangeToField';
 import { Segmented } from './Segmented';
@@ -29,13 +30,17 @@ interface FilterRowProps {
   onRemove: () => void;
   preview: Preview;
   previewPrimary: boolean;
+  queryLocked: boolean;
 }
 
-/** One filter of the dashboard; nothing is sent until the whole list is saved. */
-export function FilterRow({ draft, nameError, sourceError, rangeError, rangeChoices, defaultProjectId, onChange, onRemove, preview, previewPrimary }: FilterRowProps) {
+/** One filter of the dashboard; nothing is sent until the whole list is saved. A held one is only read. */
+export function FilterRow({ draft, nameError, sourceError, rangeError, rangeChoices, defaultProjectId, onChange, onRemove, preview, previewPrimary, queryLocked }: FilterRowProps) {
+  const held = draft.kept !== undefined;
   return (
     <div className="grid grid-cols-1 gap-3 @min-[560px]:grid-cols-2">
-      <Field label={t('filters.name')} hint={t('filters.name_hint')} error={nameError}>
+      {held && <LockLine className="@min-[560px]:col-span-2">{t('lock.filter')}</LockLine>}
+      <fieldset disabled={held} className="contents">
+      <Field label={t(queryLocked ? 'build.filter_name' : 'filters.name')} hint={t(queryLocked ? 'build.filter_name_hint' : 'filters.name_hint')} error={nameError}>
         {(props) => (
           <input
             {...props}
@@ -53,12 +58,15 @@ export function FilterRow({ draft, nameError, sourceError, rangeError, rangeChoi
       </Field>
       <FilterKindFields draft={draft} onChange={onChange} />
       <RangeToField draft={draft} choices={rangeChoices} error={rangeError} onChange={onChange} />
-      <ValuesSourceGroup draft={draft} error={sourceError} defaultProjectId={defaultProjectId} onChange={onChange} preview={preview} previewPrimary={previewPrimary} />
-      <div className="@min-[560px]:col-span-2">
-        <Button variant="danger" onClick={onRemove}>
-          {t('filters.remove')}
-        </Button>
-      </div>
+      </fieldset>
+      <ValuesSourceGroup draft={draft} error={sourceError} defaultProjectId={defaultProjectId} onChange={onChange} preview={preview} previewPrimary={previewPrimary} queryLocked={queryLocked} />
+      {!held && (
+        <div className="@min-[560px]:col-span-2">
+          <Button variant="danger" onClick={onRemove}>
+            {t('filters.remove')}
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

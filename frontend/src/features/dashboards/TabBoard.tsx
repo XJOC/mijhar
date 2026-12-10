@@ -1,6 +1,7 @@
 import { memo, useMemo, type ReactNode } from 'react';
 
 import type { FilterValues, Layout, Widget } from '../../api/types';
+import { t } from '../../i18n';
 import { CardFrame } from './arrange/BoardHost';
 import type { Cell } from './arrange/placement';
 import { useLook, type LookStore } from './arrange/store';
@@ -18,7 +19,10 @@ interface TabBoardProps {
   filters: FilterValues;
   /** Set when filters are applied; empty results then suggest clearing them. */
   onClearFilters: (() => void) | undefined;
+  /** The user is an admin, to whom alone a card's database is named. */
   admin: boolean;
+  /** The user builds here and nothing locks the whole dashboard, so its cards open in the editor. */
+  editable: boolean;
   /** The project a card reads, for admins; null where it is the dashboard's own. */
   databaseName: (databaseId: number | null) => string | null;
   /** What arrange mode says about each card while it is open. */
@@ -34,12 +38,14 @@ interface BoardCardProps {
   filters: FilterValues;
   onClearFilters: (() => void) | undefined;
   editTo: string | undefined;
+  /** Why this card in particular stays closed. */
+  locked: string | undefined;
   databaseName: string | null;
   place: Cell | undefined;
 }
 
 /** One card. Memoized, so a card moved in arrange mode is not drawn again: only its frame is. */
-const BoardCard = memo(function BoardCard({ widget, width, height, layout, filters, onClearFilters, editTo, databaseName, place }: BoardCardProps) {
+const BoardCard = memo(function BoardCard({ widget, width, height, layout, filters, onClearFilters, editTo, locked, databaseName, place }: BoardCardProps) {
   const sized = useMemo(
     () => (widget.width === width && widget.height === height ? widget : { ...widget, width, height }),
     [widget, width, height],
@@ -48,7 +54,7 @@ const BoardCard = memo(function BoardCard({ widget, width, height, layout, filte
   return card.kind === 'text' ? (
     <TextCard widget={card.widget} layout={layout} editTo={editTo} place={place} />
   ) : (
-    <WidgetCard widget={card.widget} layout={layout} filters={filters} actions={{ onClearFilters, editTo }} databaseName={databaseName} place={place} />
+    <WidgetCard widget={card.widget} layout={layout} filters={filters} actions={{ onClearFilters, editTo, locked }} databaseName={databaseName} place={place} />
   );
 });
 
@@ -85,7 +91,7 @@ function CardRun({ widgets, className, store, render }: { widgets: readonly Widg
  * The cards as boards, one per run of cards between headings. Only the cards
  * drawn here run, so a tab's queries start when the tab opens.
  */
-export function TabBoard({ widgets, layout, filters, onClearFilters, admin, databaseName, store }: TabBoardProps) {
+export function TabBoard({ widgets, layout, filters, onClearFilters, admin, editable, databaseName, store }: TabBoardProps) {
   const places = boardPlaces(widgets);
   const draw = (widget: Widget) => (
     <CardFrame key={widget.id} store={store} id={widget.id}>
@@ -97,7 +103,8 @@ export function TabBoard({ widgets, layout, filters, onClearFilters, admin, data
           layout={layout}
           filters={filters}
           onClearFilters={onClearFilters}
-          editTo={admin ? cardEditorPath(widget) : undefined}
+          editTo={editable && widget.locked !== true ? cardEditorPath(widget) : undefined}
+          locked={editable && widget.locked === true ? t('lock.card') : undefined}
           // The project is an admin's concern; a viewer sees the card as part of the board.
           databaseName={admin ? databaseName(widget.project_id) : null}
           place={places.get(widget.id)}

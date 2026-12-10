@@ -6,23 +6,27 @@ import { ShowColumnButton } from '../../components/ShowColumnButton';
 import { Skeleton } from '../../components/Skeleton';
 import { t } from '../../i18n';
 import { AdminPage } from '../admin/AdminPage';
+import { useMe } from '../auth/useMe';
 import { useDashboard } from '../dashboards/useDashboard';
+import { closedPage } from './closedPage';
+import { DeleteDashboardSection } from './DeleteDashboardSection';
 import { DescriptionSection } from './DescriptionSection';
 import { FiltersSection } from './FiltersSection';
 import { WidgetsSection } from './WidgetsSection';
 
-/** `/dashboards/:id/edit`: the dashboard's filters and its widgets. */
+/** `/dashboards/:id/edit`: the dashboard's filters and its widgets, for whoever builds in its folder. */
 export function DashboardEditorPage() {
   const id = Number(useParams().id);
   const dashboard = useDashboard(id);
   return (
     <QueryView query={dashboard} loading={<Skeleton lines={8} />}>
-      {(data) => <DashboardEditor key={data.id} dashboard={data} />}
+      {(data) => closedPage(data) ?? <DashboardEditor key={data.id} dashboard={data} />}
     </QueryView>
   );
 }
 
 function DashboardEditor({ dashboard }: { dashboard: DashboardView }) {
+  const admin = useMe().data?.role === 'admin';
   return (
     <AdminPage title={dashboard.title}>
       <DescriptionSection dashboard={dashboard} />
@@ -35,8 +39,9 @@ function DashboardEditor({ dashboard }: { dashboard: DashboardView }) {
           {t('editor.open_dashboard')}
         </Link>
       </nav>
-      <WidgetsSection dashboard={dashboard} />
-      <FiltersSection dashboard={dashboard} />
+      <WidgetsSection dashboard={dashboard} admin={admin} />
+      <FiltersSection dashboard={dashboard} admin={admin} />
+      <DeleteDashboardSection dashboard={dashboard} />
     </AdminPage>
   );
 }

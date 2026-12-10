@@ -6,8 +6,8 @@ import { canRetry, errorMessage } from '../../../api/errors';
 import type { DashboardView, QueryResult } from '../../../api/types';
 import { Button, buttonClass } from '../../../components/Button';
 import { t } from '../../../i18n';
-import { useMe } from '../../auth/useMe';
 import { isQueryCard } from '../cardKind';
+import { cardEditorPath } from '../cardTools';
 import { fill } from '../drill';
 import { readFilterValues } from '../filters';
 import { boardPath, readRowsClick } from '../rowsLink';
@@ -29,8 +29,7 @@ function BackAction({ to }: { to: string }) {
 }
 
 /** What the page shows in place of the table when the rows did not come. */
-function Failure({ error, board, cardId, onRetry }: { error: unknown; board: string; cardId: number; onRetry: () => void }) {
-  const admin = useMe().data?.role === 'admin';
+function Failure({ error, board, editTo, onRetry }: { error: unknown; board: string; editTo: string | undefined; onRetry: () => void }) {
   const status = error instanceof ApiError ? error.status : null;
   if (status === 403) {
     return <RowsState title={t('rows.forbidden_title')} body={t('rows.forbidden_body')} actions={<BackAction to={board} />} />;
@@ -46,8 +45,8 @@ function Failure({ error, board, cardId, onRetry }: { error: unknown; board: str
       actions={
         <>
           {canRetry(error) && <Button onClick={onRetry}>{t('action.retry')}</Button>}
-          {admin && (
-            <Link to={`/cards/${String(cardId)}/edit`} className={`${buttonClass()} no-underline`}>
+          {editTo !== undefined && (
+            <Link to={editTo} className={`${buttonClass()} no-underline`}>
               {t('rows.open_editor')}
             </Link>
           )}
@@ -91,7 +90,9 @@ export function RowsScreen({ dashboard }: { dashboard: DashboardView }) {
   } else if (card === null) {
     body = <RowsState title={t('rows.gone_title')} body={t('rows.gone_body')} actions={<BackAction to={board} />} />;
   } else if (rows.isError) {
-    body = <Failure error={rows.error} board={board} cardId={card.id} onRetry={() => void rows.refetch()} />;
+    // The server says who builds here and what is locked against them.
+    const editable = dashboard.can_build && dashboard.lock === null && card.locked !== true;
+    body = <Failure error={rows.error} board={board} editTo={editable ? cardEditorPath(card) : undefined} onRetry={() => void rows.refetch()} />;
   } else if (data !== null && data.rows.length === 0) {
     body = <Empty value={by.value} board={board} />;
   } else if (data !== null) {

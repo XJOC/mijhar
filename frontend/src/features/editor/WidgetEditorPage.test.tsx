@@ -6,6 +6,7 @@ import { expect, test } from 'vitest';
 import type { DashboardView, Project, Widget, WorkspaceTree } from '../../api/types';
 import { t } from '../../i18n';
 import { adminKeys } from '../admin/adminQueries';
+import { ME_QUERY_KEY } from '../auth/useMe';
 import { dashboardQueryKey } from '../dashboards/useDashboard';
 import { WORKSPACE_TREE_KEY } from '../workspace/useWorkspaceTree';
 import { EditWidgetPage, NewWidgetPage } from './WidgetEditorPage';
@@ -18,10 +19,14 @@ const dashboard: DashboardView = {
   filters: [],
   tabs: [],
   widgets: [],
+  can_build: true,
+  lock: null,
+  delete_lock: null,
+  filters_locked: false,
 };
 
 const tree: WorkspaceTree = {
-  projects: [{ id: 2, name: 'Shop', path_only: false, dashboards: [], folders: [{ id: 1, name: 'Main', path_only: false, folders: [], dashboards: [{ id: 3, title: 'Sales', card_count: 2, updated_at: '2026-12-09 10:00:00', favorite: false, outline: [] }] }] }],
+  projects: [{ id: 2, name: 'Shop', path_only: false, can_build: true, dashboards: [], folders: [{ id: 1, name: 'Main', path_only: false, can_build: true, folders: [], dashboards: [{ id: 3, title: 'Sales', card_count: 2, updated_at: '2026-12-09 10:00:00', favorite: false, outline: [] }] }] }],
   databases: [{ id: 1, name: 'Shop', kind: 'mysql', is_active: true }],
 };
 
@@ -63,6 +68,7 @@ const fromAnalytics: Widget = {
 
 function render(path: string, view: DashboardView = dashboard, list: Project[] = projects): string {
   const client = new QueryClient();
+  client.setQueryData(ME_QUERY_KEY, { id: 1, email: 'admin@example.com', name: '', role: 'admin' });
   client.setQueryData(dashboardQueryKey(view.id), view);
   client.setQueryData(WORKSPACE_TREE_KEY, tree);
   client.setQueryData(adminKeys.projects, list);

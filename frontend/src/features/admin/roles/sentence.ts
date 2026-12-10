@@ -1,0 +1,91 @@
+import type { WorkspaceDatabase } from '../../../api/types';
+import { plural, t } from '../../../i18n';
+import { joinList } from '../../../i18n/list';
+import { fill } from '../../dashboards/drill';
+import type { FolderIndex, FolderNode } from './folderIndex';
+import { accessMap, accessOf, normalized, type Grants } from './grants';
+
+/** What a role or a person can do, in three parts; an empty part is one they cannot. */
+export interface Sentence {
+  views: string;
+  builds: string;
+  browses: string;
+}
+
+export function quoted(name: string): string {
+  return fill(t('roles.quoted'), { name });
+}
+
+export function quotedList(names: readonly string[]): string {
+  return joinList(names.map(quoted));
+}
+
+/** A project is named as one, so "المبيعات" the folder and "المبيعات" the project read apart. */
+function placeName(node: FolderNode): string {
+  return node.parent === null ? fill(t('roles.project_named'), { name: quoted(node.name) }) : quoted(node.name);
+}
+
+function viewPart(nodes: readonly FolderNode[]): string {
+  const [first, second, third] = nodes;
+  if (first === undefined) {
+    return '';
+  }
+  if (second === undefined) {
+    return fill(t(first.under > 0 ? 'roles.say.view_one_all' : 'roles.say.view_one'), { place: placeName(first) });
+  }
+  if (third === undefined) {
+    return fill(t('roles.say.view_two'), { names: quotedList([first.name, second.name]) });
+  }
+  return plural('roles.say.view_many', nodes.length, String(nodes.length));
+}
+
+function buildPart(nodes: readonly FolderNode[]): string {
+  const [first, second, third] = nodes;
+  if (first === undefined) {
+    return '';
+  }
+  if (second === undefined) {
+    return fill(t(first.under > 0 ? 'roles.say.build_one_all' : 'roles.say.build_one'), { place: placeName(first) });
+  }
+  if (third === undefined) {
+    return fill(t('roles.say.build_two'), { names: quotedList([first.name, second.name]) });
+  }
+  return plural('roles.say.build_many', nodes.length, String(nodes.length));
+}
+
+function browsePart(databases: readonly WorkspaceDatabase[]): string {
+  if (databases.length === 0) {
+    return '';
+  }
+  if (databases.length > 2) {
+    return plural('roles.say.browse_many', databases.length, String(databases.length));
+  }
+  const key = databases.length === 1 ? 'roles.say.browse_one' : 'roles.say.browse_two';
+  return fill(t(key), { names: quotedList(databases.map((database) => database.name)) });
+}
+
+/** The highest granted folders are what is viewed; the granted builds are where one builds. */
+export function sentenceOf(index: FolderIndex, databases: readonly WorkspaceDatabase[], grants: Grants): Sentence {
+  const kept = normalized(index, grants);
+  const access = accessMap(index, kept.folders);
+  const granted = index.ids.flatMap((id) => (kept.folders.has(id) ? (index.nodes.get(id) ?? []) : []));
+  return {
+    views: viewPart(granted.filter((node) => accessOf(access, node.id).above === 'no')),
+    builds: buildPart(granted.filter((node) => kept.folders.get(node.id) === 'build')),
+    browses: browsePart(databases.filter((database) => kept.databases.has(database.id))),
+  };
+}
+
+/** The sentence as one line, for a list row and under a role select: a folder both viewed and built is named once. */
+export function oneLine(index: FolderIndex, databases: readonly WorkspaceDatabase[], grants: Grants): string {
+  const kept = normalized(index, grants);
+  const sentence = sentenceOf(index, databases, kept);
+  const [only] = kept.folders.size === 1 ? [...kept.folders] : [];
+  const both = only?.[1] === 'build' ? index.nodes.get(only[0]) : undefined;
+  const parts =
+    both === undefined
+      ? [sentence.views, sentence.builds, sentence.browses]
+      : [fill(t(both.under > 0 ? 'roles.say.both_all' : 'roles.say.both'), { place: placeName(both) }), sentence.browses];
+  const said = parts.filter((part) => part !== '');
+  return said.length === 0 ? t('roles.say.nothing') : said.join(t('roles.say.joiner'));
+}

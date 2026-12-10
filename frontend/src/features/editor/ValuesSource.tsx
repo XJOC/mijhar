@@ -3,6 +3,7 @@ import { lazy, Suspense } from 'react';
 import { Field, inputClass } from '../../components/form';
 import { Skeleton } from '../../components/Skeleton';
 import { t, type MessageKey } from '../../i18n';
+import { LockLine } from '../dashboards/Lock';
 import { VALUES_SOURCES, withSource, type FilterDraft, type ValuesSource } from './filterInput';
 import { Segmented } from './Segmented';
 import type { Preview } from './usePreview';
@@ -33,10 +34,12 @@ interface ValuesSourceGroupProps {
   preview: Preview;
   /** The preview button is the screen's one primary action right now. */
   previewPrimary: boolean;
+  queryLocked: boolean;
 }
 
 /** Where the viewer's values come from: typed, a fixed list, or a query (DESIGN.md, Filter values source). */
-export function ValuesSourceGroup({ draft, error, defaultProjectId, onChange, preview, previewPrimary }: ValuesSourceGroupProps) {
+export function ValuesSourceGroup({ draft, error, defaultProjectId, onChange, preview, previewPrimary, queryLocked }: ValuesSourceGroupProps) {
+  const held = draft.kept !== undefined;
   return (
     <div className="flex flex-col gap-3 @min-[560px]:col-span-2">
       {/* On phones the label sits over the tray, which is too wide to share a row with it. */}
@@ -47,15 +50,19 @@ export function ValuesSourceGroup({ draft, error, defaultProjectId, onChange, pr
           options={VALUES_SOURCES}
           optionLabel={(source) => t(SOURCE_LABEL[source])}
           onChange={(source) => onChange(withSource(draft, source, defaultProjectId))}
+          disabled={held}
+          locked={queryLocked && !held ? { option: 'query', reason: t('lock.values') } : undefined}
         />
       </div>
       <p className="text-label text-muted">{t(HINT[draft.source])}</p>
+      {held && draft.source === 'query' && <LockLine>{t('lock.values')}</LockLine>}
       {draft.source === 'fixed' && (
         <Field label={t('filters.allowed_values')} hint={t('filters.allowed_values_hint')}>
           {(props) => (
             <textarea
               {...props}
               rows={3}
+              disabled={held}
               value={draft.allowedText}
               onChange={(event) => onChange({ ...draft, allowedText: event.target.value })}
               className={inputClass}
@@ -63,7 +70,7 @@ export function ValuesSourceGroup({ draft, error, defaultProjectId, onChange, pr
           )}
         </Field>
       )}
-      {draft.source === 'query' && (
+      {draft.source === 'query' && !held && (
         <Suspense fallback={<Skeleton lines={4} />}>
           <ValuesQueryEditor draft={draft} onChange={onChange} error={error} preview={preview} previewPrimary={previewPrimary} />
         </Suspense>

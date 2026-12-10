@@ -17,7 +17,10 @@ function reasonText(eligible: Eligibility, folderName: string): string {
   if (eligible.ok) {
     return '';
   }
-  return eligible.reason === 'checking' ? t('mail.checking') : fill(t('mail.no_access'), { folder: folderName });
+  if (eligible.reason === 'folder') {
+    return fill(t('mail.no_access'), { folder: folderName });
+  }
+  return t(eligible.reason === 'checking' ? 'mail.checking' : 'mail.check_failed');
 }
 
 interface OptionsProps {

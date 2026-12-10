@@ -7,7 +7,7 @@ import { builderLines, builderSql } from '../builder/builderSql';
 import { hasTable } from '../builder/defOps';
 import { newLines } from '../builder/linkedSqlMarks';
 import { findMissing } from '../builder/missing';
-import { previewText } from '../builder/previewSql';
+import { previewQuestion, previewText } from '../builder/previewSql';
 import { suggestVisual, type VisualSuggestion } from '../builder/suggestVisual';
 import { useBuilderSchema, useLabelIndex } from '../builder/useBuilderData';
 import { useBuilderPreview } from './useBuilderPreview';
@@ -22,7 +22,16 @@ interface BuilderCardInput {
   preview: Preview;
   filters: readonly DashboardFilter[];
   values: FilterValues;
+  access: CardAccess;
+  /** null for a new card; a builder's preview names it so that its computed columns are accepted. */
+  widgetId: number | null;
 }
+
+/**
+ * What the person may write of the card: its SQL (an admin), its question through the builder, or its looks only
+ * (a SQL card, or a question on a database they do not browse).
+ */
+export type CardAccess = 'sql' | 'question' | 'looks';
 
 /** How long the lines a choice just wrote keep their wash (docs/design/builder.md, The pill-to-SQL link). */
 const WASH_MS = 1400;
@@ -114,8 +123,9 @@ function useSuggestedType(form: WidgetForm, setForm: BuilderCardInput['setForm']
  * Everything the editor knows about a builder card: the question, what is gone from it, the preview, the type
  * the question suggests, and the way out to hand-written SQL and back (PROJECT_PLAN section 8, "المحرر والمنشئ").
  */
-export function useBuilderCard({ form, setForm, isNew, preview, filters, values }: BuilderCardInput) {
-  const def = form.builder;
+export function useBuilderCard({ form, setForm, isNew, preview, filters, values, access, widgetId }: BuilderCardInput) {
+  // A card whose looks alone are theirs keeps its question as saved, and the builder stays shut.
+  const def = access === 'looks' ? null : form.builder;
   const schema = useBuilderSchema(form.project_id, def !== null);
   const labels = useLabelIndex(form.project_id, schema.data, def !== null);
   const missing = useMemo(
@@ -125,8 +135,11 @@ export function useBuilderCard({ form, setForm, isNew, preview, filters, values 
   const verdict = def === null || schema.data === undefined ? null : autoPreview(def, schema.data);
   const text = def === null || !hasTable(def) ? null : previewText(def);
   const runnable = def !== null && hasTable(def) && schema.data !== undefined && missing.length === 0;
+  const asked =
+    access !== 'question' || def === null || text === null ? null : { builder: previewQuestion(def), ...(widgetId === null ? {} : { widget_id: widgetId }) };
   const { runNow } = useBuilderPreview({
     sql: text?.sql ?? null,
+    question: asked,
     projectId: form.project_id,
     filters,
     values,
@@ -139,6 +152,7 @@ export function useBuilderCard({ form, setForm, isNew, preview, filters, values 
   const type = useSuggestedType(form, setForm, isNew, suggestion);
   return {
     ...useDetach(def, setForm),
+    writesSql: access === 'sql',
     active: def !== null,
     def,
     schema,

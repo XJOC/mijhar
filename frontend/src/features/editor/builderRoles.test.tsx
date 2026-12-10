@@ -1,0 +1,183 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { MemoryRouter, Route, Routes } from 'react-router';
+import { describe, expect, test } from 'vitest';
+
+import type { DashboardFilter, DashboardView, Me, Widget, WorkspaceTree } from '../../api/types';
+import { t } from '../../i18n';
+import { ME_QUERY_KEY } from '../auth/useMe';
+import { toDashboardUpdate } from '../admin/dashboards/dashboardInput';
+import { contractDef } from '../builder/testDefs';
+import { dashboardQueryKey } from '../dashboards/useDashboard';
+import { WORKSPACE_TREE_KEY } from '../workspace/useWorkspaceTree';
+import { cardAccess } from './cardAccess';
+import { DashboardEditorPage } from './DashboardEditorPage';
+import { holdDrafts, toDrafts, toFiltersUpdate, validateFilterNames, validateValuesSource } from './filterInput';
+import { toPreviewBody } from './previewInput';
+import { EditWidgetPage } from './WidgetEditorPage';
+import { widgetToForm, toWidgetBody, withoutSql } from './widgetInput';
+
+// Someone who is not an admin writes no SQL: the pages draw none, and what they send holds none.
+
+const person: Me = { id: 2, email: 'b@example.com', name: '', role: 'viewer' };
+
+const question: Widget = {
+  id: 9,
+  dashboard_id: 3,
+  tab_id: null,
+  title: 'Orders',
+  chart_type: 'table',
+  body: null,
+  visual_config: { x: null, y: [], money: [] },
+  position: 0,
+  width: 2,
+  height: 2,
+  col: null,
+  row: null,
+  project_id: 1,
+  builder: contractDef(),
+};
+const sqlCard: Widget = { ...question, id: 10, title: 'By hand', builder: null };
+
+function board(extra: Partial<DashboardView> = {}): DashboardView {
+  return { id: 3, folder_id: 1, title: 'Sales', description: '', filters: [], tabs: [], widgets: [question, sqlCard], can_build: true, lock: null, delete_lock: null, filters_locked: false, ...extra };
+}
+
+const tree: WorkspaceTree = {
+  projects: [{ id: 1, name: 'Main', path_only: false, can_build: true, folders: [], dashboards: [{ id: 3, title: 'Sales', card_count: 2, updated_at: '2026-12-09 10:00:00', favorite: false, outline: [] }] }],
+  databases: [{ id: 1, name: 'Shop', kind: 'mysql', is_active: true }],
+};
+
+function render(path: string, view: DashboardView = board(), seen: WorkspaceTree = tree): string {
+  const client = new QueryClient();
+  client.setQueryData(ME_QUERY_KEY, person);
+  client.setQueryData(dashboardQueryKey(3), view);
+  client.setQueryData(WORKSPACE_TREE_KEY, seen);
+  return renderToStaticMarkup(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route path="/cards/:id/edit" element={<EditWidgetPage />} />
+          <Route path="/dashboards/:id/edit" element={<DashboardEditorPage />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+const open = (id: number) => `/cards/${String(id)}/edit?dashboard=3`;
+
+describe('the card editor of someone who is not an admin', () => {
+  test('a question on a database they browse opens in the builder with no SQL block and no rows tab', () => {
+    const html = render(open(9));
+    expect(html).toContain(t('builder.side_question'));
+    expect(html).toContain(t('editor.run'));
+    for (const part of [t('builder.sql_generated'), t('builder.edit_sql'), t('editor.rows_tab'), 'SELECT']) {
+      expect(html).not.toContain(part);
+    }
+  });
+
+  test('a SQL card offers its looks and deleting, and says why', () => {
+    const html = render(open(10));
+    expect(html).toContain(t('lock.sql_card'));
+    expect(html).toContain(t('widgets.chart_type'));
+    expect(html).toContain(t('build.delete_card'));
+    for (const part of [t('editor.database'), t('builder.side_question'), t('editor.sql_tab'), 'cm-editor']) {
+      expect(html).not.toContain(part);
+    }
+  });
+
+  test('a question on a database they do not browse offers its looks and says why', () => {
+    const html = render(open(9), board(), { ...tree, databases: [] });
+    expect(html).toContain(t('lock.question'));
+    expect(html).not.toContain(t('builder.side_question'));
+  });
+
+  test('a card with an alert, or a dashboard with a public link, opens on its lock alone', () => {
+    const alerted = render(open(9), board({ widgets: [{ ...question, locked: true }] }));
+    expect(alerted).toContain(t('lock.card'));
+    expect(alerted).not.toContain('<form');
+    const linked = render(open(9), board({ lock: 'public_link' }));
+    expect(linked).toContain(t('lock.dashboard'));
+    expect(linked).not.toContain('<form');
+  });
+
+  test('where they do not build, the page is closed', () => {
+    expect(render(open(9), board({ can_build: false }))).toContain(t('build.forbidden'));
+  });
+
+  test('which editor a card opens in follows what it is and what they browse', () => {
+    const browsed = [{ id: 1 }];
+    expect(cardAccess(true, null, [])).toBe('sql');
+    expect(cardAccess(false, null, browsed)).toBe('question');
+    expect(cardAccess(false, { builder: contractDef(), project_id: 1 }, browsed)).toBe('question');
+    expect(cardAccess(false, { builder: contractDef(), project_id: 2 }, browsed)).toBe('looks');
+    expect(cardAccess(false, { builder: null, project_id: 1 }, browsed)).toBe('looks');
+  });
+});
+
+const queried: DashboardFilter = { name: 'city', label: 'City', kind: 'text', multiple: true, allowed_values: [], values_query: { project_id: 1 } };
+const typed: DashboardFilter = { name: 'status', label: 'Status', kind: 'text', multiple: false, allowed_values: [] };
+
+describe('edit mode for a builder', () => {
+  test('a public link leaves the sentence and nothing to change', () => {
+    const html = render('/dashboards/3/edit', board({ lock: 'public_link' }));
+    expect(html).toContain(t('lock.dashboard'));
+    expect(html).not.toContain(t('filters.title'));
+    expect(html).not.toContain(t('tabs.section_title'));
+  });
+
+  test('an alert card is marked and keeps no controls, and the SQL card says whose query it is', () => {
+    const html = render('/dashboards/3/edit', board({ delete_lock: 'alerts', widgets: [{ ...question, locked: true }, sqlCard] }));
+    expect(html).toContain(t('lock.has_alert'));
+    expect(html).toContain(t('build.admin_query'));
+    expect(html).toContain(`aria-label="${t('lock.card_label')}"`);
+    expect(html).not.toContain('href="/cards/9/edit');
+    expect(html).toContain('href="/cards/10/edit?dashboard=3"');
+    expect(html).toContain(t('lock.delete.alerts'));
+  });
+
+  test('a held filter is read, with no way to remove it', () => {
+    const html = render('/dashboards/3/edit', board({ filters: [typed], filters_locked: true }));
+    expect(html).toContain(t('lock.filter'));
+    expect(html).toContain('<fieldset disabled=""');
+    expect(html).not.toContain(t('filters.remove'));
+  });
+
+  test('a filter of their own may be changed, though not given a query', () => {
+    const html = render('/dashboards/3/edit', board({ filters: [typed] }));
+    expect(html).not.toContain(t('lock.filter'));
+    expect(html).toContain(t('filters.remove'));
+    expect(html).toContain(t('lock.values'));
+  });
+});
+
+describe('what a builder sends', () => {
+  test('a query list goes back without the query they were not sent, and the server keeps its own', () => {
+    const sent = toDashboardUpdate(board({ filters: [queried, typed] }), { title: 'Sales', description: '' });
+    expect(sent.filters).toEqual([{ ...queried, values_query: null }, typed]);
+    expect(toPreviewBody({ builder: contractDef() }, [queried], {})).toEqual({
+      builder: contractDef(),
+      filters: [{ ...queried, values_query: null }],
+      values: {},
+    });
+  });
+
+  test('a held filter goes back as saved, whatever the form would make of it, and is not judged', () => {
+    const saved = { ...typed, label: '  Status  ' };
+    const drafts = holdDrafts(toDrafts([queried, saved]), [queried, saved], true);
+    expect(validateFilterNames(drafts)).toEqual([undefined, undefined]);
+    expect(validateValuesSource(drafts)).toEqual([undefined, undefined]);
+    expect(toFiltersUpdate(board(), drafts).filters).toEqual([{ ...queried, values_query: null }, saved]);
+  });
+
+  test('only a query list is held where the server holds nothing else', () => {
+    const drafts = holdDrafts(toDrafts([queried, typed]), [queried, typed], false);
+    expect(drafts.map((draft) => draft.kept !== undefined)).toEqual([true, false]);
+  });
+
+  test('a card carries its question and no SQL', () => {
+    const form = { ...widgetToForm({ ...question, chart_type: 'table', project_id: 1 }), sql_query: 'SELECT 1' };
+    expect(withoutSql(toWidgetBody(question, form))).toMatchObject({ sql_query: '', rows_sql: null, builder: contractDef(), project_id: 1 });
+  });
+});

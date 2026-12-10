@@ -18,9 +18,9 @@ import { NewDashboardStrip, NewFolderStrip } from './Strips';
 
 const ONLY: FolderPlace = { first: true, last: true };
 
-/** The folder's name as a link to its page, its count, and for an admin the "…" menu. */
+/** The folder's name as a link to its page, its count, and for whoever builds in it the "…" menu. */
 function Head({ folder, place }: { folder: WorkspaceFolder; place: FolderPlace }) {
-  const { editing, canEdit } = useEditing();
+  const { editing } = useEditing();
   const groups = useFolderMenu(folder.id, place, true);
   if (editing.kind === 'rename-folder' && editing.folderId === folder.id) {
     return <RenameFolder folder={folder} />;
@@ -35,7 +35,7 @@ function Head({ folder, place }: { folder: WorkspaceFolder; place: FolderPlace }
       </h2>
       {/* A folder named only as the way down has no dashboards to count. */}
       {!folder.path_only && <span className="font-mono text-mono-small text-muted">{folder.dashboards.length}</span>}
-      {canEdit && <RowMenu label={t('browse.actions_of').replace('{name}', folder.name)} groups={groups} />}
+      {folder.can_build === true && <RowMenu label={t('browse.actions_of').replace('{name}', folder.name)} groups={groups} />}
     </div>
   );
 }
@@ -60,14 +60,16 @@ function Inner({ folders }: { folders: readonly WorkspaceFolder[] }) {
   );
 }
 
-function EmptyFolder({ folderId }: { folderId: number }) {
-  const { editing, edit, canEdit } = useEditing();
+function EmptyFolder({ folder }: { folder: WorkspaceFolder }) {
+  const { editing, edit, admin } = useEditing();
+  const builds = folder.can_build === true;
+  const builder = builds ? t('build.empty_folder') : t('browse.folder_empty_viewer');
   return (
     <div className="rounded-md border border-seam bg-panel px-4 py-5 text-control text-ink-2">
       <p>{t('browse.folder_empty')}</p>
-      <p className="mt-1 text-label text-muted">{canEdit ? t('browse.folder_empty_admin') : t('browse.folder_empty_viewer')}</p>
-      {canEdit && editing.kind !== 'new-dashboard' && (
-        <Button className="mt-3" onClick={() => edit({ kind: 'new-dashboard', folderId })}>
+      <p className="mt-1 text-label text-muted">{admin ? t('browse.folder_empty_admin') : builder}</p>
+      {builds && editing.kind !== 'new-dashboard' && (
+        <Button className="mt-3" onClick={() => edit({ kind: 'new-dashboard', folderId: folder.id })}>
           <Icon name="plus" />
           {t('browse.new_dashboard')}
         </Button>
@@ -121,11 +123,11 @@ export function FolderGroup({ folder, withHead, place = ONLY, filter = '' }: Fol
       {withHead && editing.kind === 'new-folder' && editing.parentId === folder.id && <NewFolderStrip parentId={folder.id} />}
       {editing.kind === 'new-dashboard' && editing.folderId === folder.id && <NewDashboardStrip folderId={folder.id} />}
       {hasInner && <Inner folders={folder.folders} />}
-      {shown.length === 0 && !hasInner && <EmptyFolder folderId={folder.id} />}
+      {shown.length === 0 && !hasInner && <EmptyFolder folder={folder} />}
       {shown.length > 0 && (
         <ul className={`${seamedGridClass} ${withHead ? folderColumns(shown.length, busy) : MAP_COLUMNS}`}>
           {shown.map((dashboard) => (
-            <DashboardTile key={dashboard.id} dashboard={dashboard} />
+            <DashboardTile key={dashboard.id} dashboard={dashboard} builds={folder.can_build === true} />
           ))}
         </ul>
       )}

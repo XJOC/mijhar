@@ -111,6 +111,8 @@
   --color-cell-hover: color-mix(in oklab, var(--color-panel) 70%, var(--color-panel-2));
   --color-down-line: color-mix(in oklab, var(--color-down) 60%, transparent);
   --color-down-wash: color-mix(in oklab, var(--color-down) 12%, transparent);
+  --color-warn-line: color-mix(in oklab, var(--color-warn) 55%, transparent);
+  --color-warn-wash: color-mix(in oklab, var(--color-warn) 7%, transparent);
   --color-scrim: rgb(0 0 0 / 0.5);
 }
 

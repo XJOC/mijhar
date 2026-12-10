@@ -9,7 +9,7 @@ import { useFilterDrafts } from './useFilterDrafts';
 
 /** The preview button leads while the values were never previewed, the SQL moved on, or the last preview failed. */
 export function previewLeads(draft: FilterDraft | undefined, ranSql: string | null, failed: boolean): boolean {
-  return draft?.source === 'query' && (ranSql === null || ranSql !== draft.querySql || failed);
+  return draft?.source === 'query' && draft.kept === undefined && (ranSql === null || ranSql !== draft.querySql || failed);
 }
 
 /**
@@ -17,8 +17,8 @@ export function previewLeads(draft: FilterDraft | undefined, ranSql: string | nu
  * form, and the values preview, saved with one PUT (DESIGN.md, Filter values
  * source). Exactly one button is primary: the preview while it leads, else save.
  */
-export function FiltersSection({ dashboard }: { dashboard: DashboardView }) {
-  const work = useFilterDrafts(dashboard);
+export function FiltersSection({ dashboard, admin }: { dashboard: DashboardView; admin: boolean }) {
+  const work = useFilterDrafts(dashboard, admin);
   const { drafts, selected, preview, update } = work;
   const current = drafts[selected];
   const previewPrimary = previewLeads(current, preview.ranSql, preview.error !== null);
@@ -33,7 +33,8 @@ export function FiltersSection({ dashboard }: { dashboard: DashboardView }) {
   );
   return (
     <AdminSection title={t('filters.title')}>
-      <p className="text-control text-muted">{t('filters.intro')}</p>
+      {/* A builder ties a filter to a card through its question, not through SQL. */}
+      <p className="text-control text-muted">{t(admin ? 'filters.intro' : 'build.filters_intro')}</p>
       <Form
         onSubmit={work.submit}
         submitLabel={t('filters.save')}
@@ -50,6 +51,8 @@ export function FiltersSection({ dashboard }: { dashboard: DashboardView }) {
           defaultProjectId={work.defaultProjectId}
           preview={preview}
           previewPrimary={previewPrimary}
+          // A query is SQL, which only an admin writes.
+          queryLocked={!admin}
           onSelect={work.select}
           onAdd={work.add}
           onChange={(next) => work.change(drafts.map((item, at) => (at === selected ? next : item)))}

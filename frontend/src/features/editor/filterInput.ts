@@ -1,6 +1,7 @@
 import type { Dashboard, DashboardFilter, DashboardUpdate, FilterKind } from '../../api/types';
 import type { MessageKey } from '../../i18n';
 import { isBlank } from '../admin/validate';
+import { filtersToSend, isListFilter } from '../dashboards/filters';
 
 /** Where the viewer's values come from: typed by them, a fixed list, or a query. */
 export type ValuesSource = 'typed' | 'fixed' | 'query';
@@ -23,6 +24,11 @@ export interface FilterDraft {
   querySql: string;
   /** The name of the date filter that ends the period this one starts; blank for none. */
   rangeTo: string;
+  /**
+   * The saved filter, set on one a builder may not change or delete: it goes back as it was saved, whatever the
+   * form would make of it.
+   */
+  kept?: DashboardFilter;
 }
 
 export const FILTER_KINDS: readonly FilterKind[] = ['text', 'number', 'date'];
@@ -60,6 +66,17 @@ export function toDrafts(filters: readonly DashboardFilter[]): FilterDraft[] {
   }));
 }
 
+/**
+ * For someone who is not an admin: the saved filters that are not theirs to change. All of them while the server
+ * says so, and one whose values come from a query at any time, since the query is SQL.
+ */
+export function holdDrafts(drafts: readonly FilterDraft[], saved: readonly DashboardFilter[], locked: boolean): FilterDraft[] {
+  return drafts.map((draft, index) => {
+    const filter = saved[index];
+    return filter !== undefined && (locked || isListFilter(filter)) ? { ...draft, kept: filter } : draft;
+  });
+}
+
 /** Switches the source; a new query starts on the dashboard's project unless the filter already had one. */
 export function withSource(draft: FilterDraft, source: ValuesSource, defaultProjectId: number | null): FilterDraft {
   const project = source === 'query' ? (draft.queryProjectId ?? defaultProjectId) : draft.queryProjectId;
@@ -75,10 +92,11 @@ export function validateFilterNames(drafts: readonly FilterDraft[]): (MessageKey
   const seen = new Set<string>();
   return drafts.map((draft) => {
     const name = draft.name.trim();
-    if (isBlank(name)) {
+    // A kept filter is the saved one, which nothing here can fix.
+    if (draft.kept === undefined && isBlank(name)) {
       return 'form.required';
     }
-    if (seen.has(name)) {
+    if (draft.kept === undefined && seen.has(name)) {
       return 'filters.name_taken';
     }
     seen.add(name);
@@ -155,13 +173,16 @@ export function validateRange(drafts: readonly FilterDraft[]): (MessageKey | und
     pairs += 1;
     const end = drafts.find((other) => other !== draft && other.name.trim() === to);
     const fits = end !== undefined && isHalf(draft) && isHalf(end) && ends(end) === '';
-    return fits && pairs === 1 ? undefined : 'filters.range_invalid';
+    return draft.kept !== undefined || (fits && pairs === 1) ? undefined : 'filters.range_invalid';
   });
 }
 
 /** A blank label falls back to the name, so the viewer never sees an unnamed filter. */
 export function toFilters(drafts: readonly FilterDraft[]): DashboardFilter[] {
   return drafts.map((draft) => {
+    if (draft.kept !== undefined) {
+      return draft.kept;
+    }
     const name = draft.name.trim();
     const label = draft.label.trim();
     return {
@@ -181,7 +202,7 @@ export function toFilters(drafts: readonly FilterDraft[]): DashboardFilter[] {
  */
 export function validateValuesSource(drafts: readonly FilterDraft[]): (MessageKey | undefined)[] {
   return drafts.map((draft) => {
-    if (draft.source !== 'query') {
+    if (draft.source !== 'query' || draft.kept !== undefined) {
       return undefined;
     }
     if (isBlank(draft.querySql)) {
@@ -193,5 +214,5 @@ export function validateValuesSource(drafts: readonly FilterDraft[]): (MessageKe
 
 /** PUT replaces the whole dashboard, so the folder, title and description go back unchanged. */
 export function toFiltersUpdate(dashboard: Dashboard, drafts: readonly FilterDraft[]): DashboardUpdate {
-  return { folder_id: dashboard.folder_id, title: dashboard.title, description: dashboard.description, filters: toFilters(drafts) };
+  return { folder_id: dashboard.folder_id, title: dashboard.title, description: dashboard.description, filters: filtersToSend(toFilters(drafts)) };
 }

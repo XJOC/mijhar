@@ -14,6 +14,7 @@ function preview(state: Partial<PreviewState>): Preview {
   return {
     run: () => undefined,
     runAsync: () => Promise.resolve(true),
+    runCard: () => undefined,
     reset: () => undefined,
     pending: false,
     error: null,

@@ -56,6 +56,7 @@ export function QuestionSide({ builder, filters, projectId }: QuestionSideProps)
         schema={builder.schema}
         labels={builder.labels}
         missing={builder.missing}
+        writesSql={builder.writesSql}
       />
     </Suspense>
   );

@@ -22,6 +22,8 @@ interface MoveDialogProps {
   without?: number | null;
   /** Offer "a project of its own", for moving a folder. */
   offerTop?: boolean;
+  /** Which folders may be chosen; all of them when left out. */
+  choosable?: (folder: WorkspaceFolder) => boolean;
   /** What the choice means, under the list. */
   note: (chosen: Destination) => string | null;
   pending: boolean;
@@ -57,19 +59,21 @@ function FilterBox({ text, onChange }: { text: string; onChange: (text: string) 
 interface ChoiceRowProps {
   checked: boolean;
   current: boolean;
+  /** Only the way to a folder under it. */
+  closed?: boolean;
   depth: number;
   onChoose: () => void;
   children: ReactNode;
 }
 
-function ChoiceRow({ checked, current, depth, onChoose, children }: ChoiceRowProps) {
+function ChoiceRow({ checked, current, closed = false, depth, onChoose, children }: ChoiceRowProps) {
   return (
     <button
       type="button"
       role="radio"
       aria-checked={checked}
-      aria-disabled={current}
-      onClick={() => !current && onChoose()}
+      aria-disabled={current || closed}
+      onClick={() => !current && !closed && onChoose()}
       style={{ paddingInlineStart: `${String(10 + depth * INDENT)}px` }}
       className={ROW}
     >
@@ -91,7 +95,7 @@ function FolderList({ choices, top, chosen, onChoose }: { choices: FolderChoice[
       )}
       {choices.length === 0 && <p className="px-2 py-4 text-control text-muted">{t('tree.no_match')}</p>}
       {choices.map((choice) => (
-        <ChoiceRow key={choice.id} checked={chosen === choice.id} current={choice.current} depth={choice.depth} onChoose={() => onChoose(choice.id)}>
+        <ChoiceRow key={choice.id} checked={chosen === choice.id} current={choice.current} closed={choice.closed} depth={choice.depth} onChoose={() => onChoose(choice.id)}>
           {choice.depth === 0 ? <Monogram name={choice.name} /> : <Icon name="folder" className="shrink-0 text-muted" />}
           <span className="min-w-0 flex-1 truncate">{choice.name}</span>
         </ChoiceRow>
@@ -105,12 +109,12 @@ function FolderList({ choices, top, chosen, onChoose }: { choices: FolderChoice[
  * place is shown but not chosen and a folder being moved is left out with what
  * is in it.
  */
-export function MoveDialog({ title, hint, projects, current, without = null, offerTop = false, note, pending, error, onMove, onClose }: MoveDialogProps) {
+export function MoveDialog({ title, hint, projects, current, without = null, offerTop = false, choosable, note, pending, error, onMove, onClose }: MoveDialogProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [text, setText] = useState('');
   const [chosen, setChosen] = useState<Destination | null>(null);
   const titleId = useId();
-  const choices = folderChoices(projects, { current, without, text });
+  const choices = folderChoices(projects, { current, without, text, choosable });
   const meaning = chosen === null ? null : note(chosen);
 
   useEffect(() => {

@@ -73,7 +73,7 @@ interface Options {
 
 function render({ tabs = [OVERVIEW, CITIES, NOTES], widgets = THREE_TABS, me = admin, search = '' }: Options = {}): string {
   const client = new QueryClient();
-  const view: DashboardView = { id: 3, folder_id: 1, title: 'Sales', description: '', filters: [], tabs, widgets };
+  const view: DashboardView = { id: 3, folder_id: 1, title: 'Sales', description: '', filters: [], tabs, widgets, can_build: me.role === 'admin', lock: null, delete_lock: null, filters_locked: false };
   client.setQueryData(ME_QUERY_KEY, me);
   client.setQueryData(dashboardQueryKey(3), view);
   client.setQueryData(WORKSPACE_TREE_KEY, tree);

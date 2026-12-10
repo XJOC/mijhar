@@ -3,6 +3,7 @@ import { useState } from 'react';
 import type { Tab } from '../../api/types';
 import { Button } from '../../components/Button';
 import { plural, t } from '../../i18n';
+import { LockLine } from '../dashboards/Lock';
 import { tabErrorMessage } from './tabInput';
 
 interface DeleteTabPanelProps {
@@ -10,6 +11,8 @@ interface DeleteTabPanelProps {
   /** The tabs it could send its cards to: every other tab. */
   others: readonly Tab[];
   cardCount: number;
+  /** One of its cards is locked against this builder, so the cards can only move. */
+  dropLocked: boolean;
   pending: boolean;
   error: unknown;
   /** The tab the cards move to, or null to delete them with the tab. */
@@ -18,7 +21,7 @@ interface DeleteTabPanelProps {
 }
 
 /** Asks what becomes of a tab's cards before the tab goes: moved to another tab (the default) or deleted with it. */
-export function DeleteTabPanel({ tab, others, cardCount, pending, error, onConfirm, onCancel }: DeleteTabPanelProps) {
+export function DeleteTabPanel({ tab, others, cardCount, dropLocked, pending, error, onConfirm, onCancel }: DeleteTabPanelProps) {
   const [moves, setMoves] = useState(true);
   const [target, setTarget] = useState(others[0]?.id ?? null);
   const lastOther = others.length === 1 ? others[0] : undefined;
@@ -51,11 +54,12 @@ export function DeleteTabPanel({ tab, others, cardCount, pending, error, onConfi
                 ))}
               </select>
             </label>
-            <label className="flex min-h-9 items-center gap-2.5 text-control">
-              <input type="radio" name="fate" checked={!moves} onChange={() => setMoves(false)} className="size-4 accent-accent" />
+            <label className={`flex min-h-9 items-center gap-2.5 text-control ${dropLocked ? 'text-muted' : ''}`}>
+              <input type="radio" name="fate" checked={!moves} disabled={dropLocked} onChange={() => setMoves(false)} className="size-4 accent-accent" />
               {t('tabs.delete_drop')}
             </label>
           </div>
+          {dropLocked && <LockLine className="mt-2">{t('lock.tab_alert')}</LockLine>}
           {moves && <p className="mt-1.5 text-label text-muted">{t('tabs.delete_move_hint')}</p>}
         </>
       )}

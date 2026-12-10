@@ -4,7 +4,7 @@ import type { DashboardView } from '../../api/types';
 import type { MessageKey } from '../../i18n';
 import { databasesRead } from '../dashboards/cardDatabase';
 import { useWorkspaceTree } from '../workspace/useWorkspaceTree';
-import { EMPTY_FILTER, toDrafts, toFiltersUpdate, validateFilterNames, validateRange, validateValuesSource, type FilterDraft } from './filterInput';
+import { EMPTY_FILTER, holdDrafts, toDrafts, toFilters, toFiltersUpdate, validateFilterNames, validateRange, validateValuesSource, type FilterDraft } from './filterInput';
 import { readLastDatabase, startingDatabase } from './startingDatabase';
 import { usePreview } from './usePreview';
 import { useSaveDashboard } from './useSaveDashboard';
@@ -16,12 +16,36 @@ function useDefaultDatabase(dashboard: DashboardView): number | null {
   return first ?? startingDatabase(tree.data?.databases ?? [], readLastDatabase());
 }
 
+type Errors = (MessageKey | undefined)[];
+
+/** What the last attempt to save found wrong, by each filter's place in the list. */
+function useDraftErrors() {
+  const [names, setNames] = useState<Errors>([]);
+  const [sources, setSources] = useState<Errors>([]);
+  const [ranges, setRanges] = useState<Errors>([]);
+  return {
+    at: (index: number) => ({ name: names[index], source: sources[index], range: ranges[index] }),
+    clear: () => {
+      setNames([]);
+      setSources([]);
+      setRanges([]);
+    },
+    /** True when nothing is wrong. */
+    check: (drafts: readonly FilterDraft[]) => {
+      const found = [validateFilterNames(drafts), validateValuesSource(drafts), validateRange(drafts)] as const;
+      setNames(found[0]);
+      setSources(found[1]);
+      setRanges(found[2]);
+      return found.flat().every((error) => error === undefined);
+    },
+  };
+}
+
 /** The filter list's drafts, which one is open, and what saving, cancelling and previewing do to them. */
-export function useFilterDrafts(dashboard: DashboardView) {
-  const [drafts, setDrafts] = useState<FilterDraft[]>(() => toDrafts(dashboard.filters));
-  const [nameErrors, setNameErrors] = useState<(MessageKey | undefined)[]>([]);
-  const [sourceErrors, setSourceErrors] = useState<(MessageKey | undefined)[]>([]);
-  const [rangeErrors, setRangeErrors] = useState<(MessageKey | undefined)[]>([]);
+export function useFilterDrafts(dashboard: DashboardView, admin: boolean) {
+  const held = (list: FilterDraft[], saved: DashboardView['filters']) => (admin ? list : holdDrafts(list, saved, dashboard.filters_locked));
+  const [drafts, setDrafts] = useState<FilterDraft[]>(() => held(toDrafts(dashboard.filters), dashboard.filters));
+  const found = useDraftErrors();
   const defaultProjectId = useDefaultDatabase(dashboard);
   const [saved, setSaved] = useState(false);
   const [selected, setSelected] = useState(0);
@@ -33,24 +57,19 @@ export function useFilterDrafts(dashboard: DashboardView) {
   function change(next: FilterDraft[]) {
     setDrafts(next);
     // Errors are by position, which a removal shifts; the next save checks again.
-    setNameErrors([]);
-    setSourceErrors([]);
-    setRangeErrors([]);
+    found.clear();
     setSaved(false);
   }
 
   function submit() {
-    const found = validateFilterNames(drafts);
-    const sources = validateValuesSource(drafts);
-    setNameErrors(found);
-    const ranges = validateRange(drafts);
-    setSourceErrors(sources);
-    setRangeErrors(ranges);
-    if ([...found, ...sources, ...ranges].every((error) => error === undefined)) {
+    if (found.check(drafts)) {
       update.mutate(toFiltersUpdate(dashboard, drafts), {
         onSuccess: () => {
+          // What was added is saved now, and may be held like the rest.
+          const next = held(drafts, toFilters(drafts));
           setSaved(true);
-          setBaseline(drafts);
+          setDrafts(next);
+          setBaseline(next);
         },
       });
     }
@@ -77,12 +96,10 @@ export function useFilterDrafts(dashboard: DashboardView) {
     setDrafts(baseline);
     setSelected(0);
     preview.reset();
-    setNameErrors([]);
-    setSourceErrors([]);
-    setRangeErrors([]);
+    found.clear();
   }
 
   const dirty = JSON.stringify(drafts) !== JSON.stringify(baseline);
-  const errors = { name: nameErrors[selected], source: sourceErrors[selected], range: rangeErrors[selected] };
+  const errors = found.at(selected);
   return { drafts, selected, saved, dirty, update, preview, defaultProjectId, errors, change, submit, select, remove, add, cancel };
 }
