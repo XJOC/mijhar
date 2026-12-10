@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 
 import type { Layout, PublicWidget } from '../../api/types';
+import type { Cell } from '../dashboards/arrange/placement';
 import type { CardActions } from '../dashboards/CardStates';
 import type { CardInfo } from '../dashboards/drillContext';
 import { headerPeriod } from '../dashboards/headerPeriod';
@@ -17,9 +18,11 @@ interface PublicCardProps {
   /** A card that runs a query; the board has already told it from a text card. */
   widget: PublicWidget & { chart_type: Exclude<PublicWidget['chart_type'], 'text' | 'heading'> };
   layout: Layout;
+  /** The card's saved cell on an arranged tab. */
+  place?: Cell | undefined;
 }
 
-export function PublicCard({ token, widget, layout }: PublicCardProps) {
+export function PublicCard({ token, widget, layout, place }: PublicCardProps) {
   const run = usePublicRun(token, widget.id);
   // `off` turns every mark into plain drawing: no filter, no rows menu, no pointer.
   const info = useMemo<CardInfo>(() => ({ id: widget.id, title: widget.title, rows: false, off: true }), [widget.id, widget.title]);
@@ -30,6 +33,7 @@ export function PublicCard({ token, widget, layout }: PublicCardProps) {
       run={run}
       actions={PUBLIC_ACTIONS}
       info={info}
+      place={place}
       header={(headingId, compact) => (
         <CardHeader
           title={widget.title}

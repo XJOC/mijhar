@@ -41,10 +41,10 @@ const tree: WorkspaceTree = {
 const admin: Me = { id: 1, email: 'admin@example.com', name: '', role: 'admin' };
 const viewer: Me = { id: 2, email: 'viewer@example.com', name: '', role: 'viewer' };
 
-function renderBoard(me: Me = admin): string {
+function renderBoard(me: Me = admin, dashboard: DashboardView = dashboardFor(me)): string {
   const client = new QueryClient();
   client.setQueryData(ME_QUERY_KEY, me);
-  client.setQueryData(dashboardQueryKey(3), dashboardFor(me));
+  client.setQueryData(dashboardQueryKey(3), dashboard);
   client.setQueryData(WORKSPACE_TREE_KEY, tree);
   client.setQueryData(widgetRunKey(1, {}), { columns: ['sales'], rows: [[1200]], truncated: false });
   client.setQueryData(widgetRunKey(2, {}), { columns: ['id', 'total'], rows: [[7, 40]], truncated: false });
@@ -85,4 +85,14 @@ test('an admin can open each card in the editor; a viewer cannot', () => {
   expect(html).toContain('href="/cards/1/edit?dashboard=3"');
   expect(html).toContain('href="/cards/2/edit?dashboard=3"');
   expect(renderBoard(viewer)).not.toContain('/cards/');
+});
+
+test('an arranged board puts each card in its saved cell above 760px; an unarranged one is drawn as before', () => {
+  expect(renderBoard()).not.toContain('--card-col');
+  const arranged = dashboardFor(admin);
+  arranged.widgets = arranged.widgets.map((card, index) => ({ ...card, col: 3 - index * 2, row: index + 1 }));
+  const html = renderBoard(admin, arranged);
+  expect(html).toContain('--card-col:3;--card-row:1');
+  expect(html).toContain('--card-col:1;--card-row:2');
+  expect(html).toContain('phone:col-start-(--card-col)');
 });

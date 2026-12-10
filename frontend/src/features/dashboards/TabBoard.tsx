@@ -1,7 +1,7 @@
 import type { FilterValues, Layout, Widget } from '../../api/types';
 import { cardOf, isTextCard } from './cardKind';
 import { cardEditorPath } from './cardTools';
-import { boardClass } from './grid';
+import { boardClass, boardPlaces } from './grid';
 import { boardSegments } from './tabs';
 import { HeadingCard, TextCard } from './TextCards';
 import { WidgetCard } from './WidgetCard';
@@ -23,6 +23,7 @@ interface TabBoardProps {
  * drawn here run, so a tab's queries start when the tab opens.
  */
 export function TabBoard({ widgets, layout, filters, onClearFilters, admin, databaseName }: TabBoardProps) {
+  const places = boardPlaces(widgets);
   return (
     <>
       {boardSegments(widgets).map((segment) =>
@@ -33,7 +34,7 @@ export function TabBoard({ widgets, layout, filters, onClearFilters, admin, data
             {segment.widgets.map((widget) => {
               const card = cardOf(widget);
               return card.kind === 'text' ? (
-                <TextCard key={widget.id} widget={card.widget} layout={layout} editTo={admin ? cardEditorPath(widget) : undefined} />
+                <TextCard key={widget.id} widget={card.widget} layout={layout} editTo={admin ? cardEditorPath(widget) : undefined} place={places.get(widget.id)} />
               ) : (
                 <WidgetCard
                   key={widget.id}
@@ -43,6 +44,7 @@ export function TabBoard({ widgets, layout, filters, onClearFilters, admin, data
                   actions={{ onClearFilters, editTo: admin ? cardEditorPath(widget) : undefined }}
                   // The project is an admin's concern; a viewer sees the card as part of the board.
                   databaseName={admin ? databaseName(widget.project_id) : null}
+                  place={places.get(widget.id)}
                 />
               );
             })}

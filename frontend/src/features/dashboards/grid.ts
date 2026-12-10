@@ -1,4 +1,7 @@
+import type { CSSProperties } from 'react';
+
 import type { Layout, Widget } from '../../api/types';
+import { isArranged, type Cell } from './arrange/placement';
 import { isKpiLike } from './cardKind';
 
 // Literal class names, so Tailwind finds them in this file. Four columns, two
@@ -62,4 +65,35 @@ export function rowSpanClass(height: number, kind?: Widget['chart_type']): strin
     return `${span} max-phone:row-span-1`;
   }
   return kind === 'funnel' && rows === 1 ? `${span} max-phone:row-span-2` : span;
+}
+
+/**
+ * The saved cell of each card of an arranged tab, on the board it is drawn on: rows count from the heading above
+ * it, which closes the board before. Empty for an unarranged tab, whose cards flow. `widgets` come in board order.
+ */
+export function boardPlaces(widgets: readonly Pick<Widget, 'id' | 'chart_type' | 'col' | 'row'>[]): ReadonlyMap<number, Cell> {
+  const places = new Map<number, Cell>();
+  if (!isArranged(widgets)) {
+    return places;
+  }
+  let above = 0;
+  for (const { id, chart_type, col, row } of widgets) {
+    if (chart_type === 'heading') {
+      above = row ?? above;
+    } else {
+      places.set(id, { col: col ?? 1, row: (row ?? 1) - above });
+    }
+  }
+  return places;
+}
+
+/** What puts a card in its cell. Only above 760px: the phone's board reads the cards by `position` instead. */
+export function placedProps(place: Cell | undefined): { className: string; style: CSSProperties | undefined } {
+  if (place === undefined) {
+    return { className: '', style: undefined };
+  }
+  return {
+    className: 'phone:col-start-(--card-col) phone:row-start-(--card-row)',
+    style: { '--card-col': place.col, '--card-row': place.row } as CSSProperties,
+  };
 }

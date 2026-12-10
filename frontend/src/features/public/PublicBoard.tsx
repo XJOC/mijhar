@@ -1,6 +1,6 @@
 import type { Layout, PublicWidget } from '../../api/types';
 import { cardOf, isTextCard } from '../dashboards/cardKind';
-import { boardClass } from '../dashboards/grid';
+import { boardClass, boardPlaces } from '../dashboards/grid';
 import { boardSegments } from '../dashboards/tabs';
 import { HeadingCard, TextCard } from '../dashboards/TextCards';
 import { PublicCard } from './PublicCard';
@@ -14,6 +14,7 @@ interface PublicBoardProps {
 
 /** The board as the dashboard draws it, one grid per run of cards between headings; only these cards run. */
 export function PublicBoard({ token, widgets, layout }: PublicBoardProps) {
+  const places = boardPlaces(widgets);
   return (
     <>
       {boardSegments(widgets).map((segment) =>
@@ -24,9 +25,9 @@ export function PublicBoard({ token, widgets, layout }: PublicBoardProps) {
             {segment.widgets.map((widget) => {
               const card = cardOf(widget);
               return card.kind === 'text' ? (
-                <TextCard key={widget.id} widget={card.widget} layout={layout} editTo={undefined} />
+                <TextCard key={widget.id} widget={card.widget} layout={layout} editTo={undefined} place={places.get(widget.id)} />
               ) : (
-                <PublicCard key={widget.id} token={token} widget={card.widget} layout={layout} />
+                <PublicCard key={widget.id} token={token} widget={card.widget} layout={layout} place={places.get(widget.id)} />
               );
             })}
           </div>

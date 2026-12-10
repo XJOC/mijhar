@@ -11,7 +11,8 @@ import { CardEmpty, CardError, CardRenderFailed, CardSkeleton, type CardActions 
 import type { CardToolState } from './cardTools';
 import { CardContext, type CardInfo } from './drillContext';
 import { ErrorBoundary } from './ErrorBoundary';
-import { rowSpanClass, spanClass } from './grid';
+import type { Cell } from './arrange/placement';
+import { placedProps, rowSpanClass, spanClass } from './grid';
 import { headerPeriod } from './headerPeriod';
 import { useCardExport } from './useCardExport';
 import { useWidgetRun } from './useWidgetRun';
@@ -25,6 +26,8 @@ interface WidgetCardProps {
   actions: CardActions;
   /** Set for admins when the card reads another project than its dashboard's. */
   databaseName: string | null;
+  /** The card's saved cell on an arranged tab. */
+  place?: Cell | undefined;
 }
 
 /** What a cell draws of its card: the board's cards and a public page's cards both have it. */
@@ -64,18 +67,22 @@ interface CardCellProps {
   header: (headingId: string, compact: boolean) => ReactNode;
   /** The strip under the header, such as a download's receipt. */
   receipt?: ReactNode;
+  /** The card's saved cell on an arranged tab; without one it flows. */
+  place?: Cell | undefined;
 }
 
 /** The cell itself, from the card's run to its states: shared by the board and the public page. */
-export function CardCell({ widget, layout, run, actions, info, header, receipt = null }: CardCellProps) {
+export function CardCell({ widget, layout, run, actions, info, header, receipt = null, place }: CardCellProps) {
   const headingId = useId();
   const compact = isCompactCard(widget.chart_type, widget.visual_config, run.data);
+  const placed = placedProps(place);
 
   return (
     <section
       aria-labelledby={headingId}
       data-card={widget.id}
-      className={`group @container relative flex min-h-0 min-w-0 flex-col overflow-hidden bg-panel px-3.5 pt-3 pb-3.5 transition-colors duration-150 ease-standard hover:bg-cell-hover ${cellFrame(layout)} ${spanClass(widget.width, widget.chart_type)} ${rowSpanClass(widget.height, widget.chart_type)}`}
+      style={placed.style}
+      className={`${placed.className} group @container relative flex min-h-0 min-w-0 flex-col overflow-hidden bg-panel px-3.5 pt-3 pb-3.5 transition-colors duration-150 ease-standard hover:bg-cell-hover ${cellFrame(layout)} ${spanClass(widget.width, widget.chart_type)} ${rowSpanClass(widget.height, widget.chart_type)}`}
     >
       {header(headingId, compact)}
       {receipt}
@@ -111,7 +118,7 @@ function alertEntry(widget: QueryWidget, filters: FilterValues): CardToolState['
 }
 
 /** One board cell: it runs on its own, so a slow or failing card leaves the others alone. */
-export function WidgetCard({ widget, layout, filters, actions, databaseName }: WidgetCardProps) {
+export function WidgetCard({ widget, layout, filters, actions, databaseName, place }: WidgetCardProps) {
   const run = useWidgetRun(widget.id, filters);
   const download = useCardExport(widget, filters);
   const off = widget.visual_config.click === 'off';
@@ -124,6 +131,7 @@ export function WidgetCard({ widget, layout, filters, actions, databaseName }: W
       run={run}
       actions={actions}
       info={info}
+      place={place}
       header={(headingId, compact) => (
         <WidgetHeader
           title={widget.title}
