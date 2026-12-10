@@ -8,9 +8,9 @@ import { resolveOpenTab, TAB_PARAM, withOpenTab } from './tabs';
 
 const CARD_PARAM = 'card';
 
-/** The ring over a card found this way, until focus moves on. Drawn above the card's content, which a table fills. */
+/** The ring over a card found this way, until focus moves on. Drawn above the card's content, a table's sticky head included. */
 export const FOUND_RING =
-  "data-found:outline-offset-0 data-found:after:pointer-events-none data-found:after:absolute data-found:after:inset-0 data-found:after:rounded-[inherit] data-found:after:border-2 data-found:after:border-accent data-found:after:content-['']";
+  "data-found:outline-offset-0 data-found:after:pointer-events-none data-found:after:absolute data-found:after:inset-0 data-found:after:z-20 data-found:after:rounded-[inherit] data-found:after:border-2 data-found:after:border-accent data-found:after:content-['']";
 
 export type CardStep = { kind: 'tab'; params: URLSearchParams } | { kind: 'focus'; cardId: number | null; params: URLSearchParams };
 

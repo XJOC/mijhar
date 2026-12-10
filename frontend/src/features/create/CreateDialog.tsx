@@ -13,7 +13,7 @@ export type CreateKind = 'dashboard' | 'folder';
 const DIALOG =
   'm-auto w-full max-w-105 rounded-md border border-seam-strong bg-panel p-0 text-ink backdrop:backdrop-brightness-50 max-phone:mt-auto max-phone:mb-0 max-phone:max-w-none max-phone:rounded-t-sheet max-phone:rounded-b-none';
 
-const FIELD = `${inputClass} min-h-9 bg-bg focus:border-accent`;
+const FIELD = `${inputClass} bg-bg`;
 
 /** The folders to choose from and the one picked at first; none when the new folder is a project. */
 function placesOf(kind: CreateKind, choices: NewChoices): { places: FolderPath[]; preset: FolderPath | undefined } {
@@ -122,7 +122,8 @@ export function CreateDialog({ kind, choices, onClose }: CreateDialogProps) {
           {hint}
         </span>
         <RequestError error={draft.error} />
-        <div className="mt-2 flex justify-end gap-2 max-phone:flex-col-reverse max-phone:[&>button]:h-11">
+        {/* On a phone the primary is at the bottom, within the thumb's reach (DESIGN.md, Set-password dialog). */}
+        <div className="mt-2 flex justify-end gap-2 max-phone:flex-col max-phone:[&>button]:h-11">
           <Button disabled={draft.pending} onClick={() => onClose(null)}>
             {t('action.cancel')}
           </Button>

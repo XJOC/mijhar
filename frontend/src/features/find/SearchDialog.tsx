@@ -1,5 +1,5 @@
 // The search dialog (DESIGN.md, Search). Loaded when it first opens.
-import { useEffect, useId, useRef, type KeyboardEvent } from 'react';
+import { useEffect, useId, useRef, type KeyboardEvent, type RefObject } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 
 import { Icon } from '../../components/icons';
@@ -70,6 +70,49 @@ function inputKeys(find: Find, tabsShown: boolean, choose: (row: Row) => void) {
   };
 }
 
+interface SearchInputProps {
+  find: Find;
+  prompt: string;
+  listId: string;
+  /** The id of the selected row, which the input announces as it keeps focus. */
+  active: string | undefined;
+  tabsShown: boolean;
+  onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => void;
+  onDismiss: () => void;
+  inputRef: RefObject<HTMLInputElement | null>;
+}
+
+/** The field that drives the list, with Escape's name beside it, or "cancel" on a phone. */
+function SearchInput({ find, prompt, listId, active, tabsShown, onKeyDown, onDismiss, inputRef }: SearchInputProps) {
+  return (
+    <div className={`flex h-13 shrink-0 items-center gap-2.5 ps-4 pe-3 max-phone:h-14 max-phone:border-b max-phone:border-seam max-phone:ps-3.5 max-phone:pe-1.5 ${tabsShown ? '' : 'border-b border-seam'}`}>
+      <Icon name="search" className="text-muted" />
+      <input
+        ref={inputRef}
+        value={find.query}
+        onChange={(event) => find.type(event.target.value)}
+        onKeyDown={onKeyDown}
+        role="combobox"
+        aria-expanded="true"
+        aria-controls={listId}
+        aria-activedescendant={active}
+        aria-autocomplete="list"
+        aria-label={prompt}
+        placeholder={prompt}
+        autoComplete="off"
+        spellCheck={false}
+        className="h-full min-w-0 flex-1 bg-transparent text-title text-ink outline-none placeholder:text-muted"
+      />
+      <span className="max-phone:hidden">
+        <Key>Esc</Key>
+      </span>
+      <button type="button" onClick={onDismiss} className="hidden h-9 shrink-0 px-2 text-control text-accent-text max-phone:block">
+        {t('action.cancel')}
+      </button>
+    </div>
+  );
+}
+
 /** Opens as a modal with the input focused, and keeps the selected row in sight. */
 function useDialog(find: Find, listId: string) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -125,33 +168,20 @@ export function SearchDialog({ prompt, tables, onDismiss, onLeave }: SearchDialo
   }
 
   return (
-    // The element itself is only hit outside the box, on the scrim.
-    <dialog ref={dialog} aria-label={t('find.label')} onClose={onDismiss} onClick={(event) => event.target === event.currentTarget && onDismiss()} className={DIALOG}>
-      <div className={`flex h-13 shrink-0 items-center gap-2.5 ps-4 pe-3 max-phone:h-14 max-phone:border-b max-phone:border-seam max-phone:ps-3.5 max-phone:pe-1.5 ${tabsShown ? '' : 'border-b border-seam'}`}>
-        <Icon name="search" className="text-muted" />
-        <input
-          ref={input}
-          value={find.query}
-          onChange={(event) => find.type(event.target.value)}
-          onKeyDown={inputKeys(find, tabsShown, choose)}
-          role="combobox"
-          aria-expanded="true"
-          aria-controls={listId}
-          aria-activedescendant={active}
-          aria-autocomplete="list"
-          aria-label={prompt}
-          placeholder={prompt}
-          autoComplete="off"
-          spellCheck={false}
-          className="h-full min-w-0 flex-1 bg-transparent text-title text-ink outline-none placeholder:text-muted"
-        />
-        <span className="max-phone:hidden">
-          <Key>Esc</Key>
-        </span>
-        <button type="button" onClick={onDismiss} className="hidden h-9 shrink-0 px-2 text-control text-accent-text max-phone:block">
-          {t('action.cancel')}
-        </button>
-      </div>
+    <dialog
+      ref={dialog}
+      aria-label={t('find.label')}
+      // Escape: `cancel` comes with the key, `close` a task later, when the shortcut may already have been pressed.
+      onCancel={(event) => {
+        event.preventDefault();
+        onDismiss();
+      }}
+      onClose={onDismiss}
+      // The element itself is only hit outside the box, on the scrim.
+      onClick={(event) => event.target === event.currentTarget && onDismiss()}
+      className={DIALOG}
+    >
+      <SearchInput find={find} prompt={prompt} listId={listId} active={active} tabsShown={tabsShown} onKeyDown={inputKeys(find, tabsShown, choose)} onDismiss={onDismiss} inputRef={input} />
       {tabsShown && find.matches !== undefined && <SearchTabs shown={find.tabs} counts={find.matches.counts} current={find.tab} listId={listId} onPick={find.openTab} />}
       <div ref={body} className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-1.5">
         <SearchBody find={find} listId={listId} tables={tables} viewer={viewer} onChoose={choose} />

@@ -132,7 +132,8 @@ function databaseMatches(databases: readonly DatabaseEntry[], words: readonly st
     tables: inRank(ranked(database.tables ?? [], words)),
     unavailable: database.tables === null,
   }));
-  return inGroupOrder(matched, here.databaseId);
+  // An unread database comes last: its row retries, and must not be what Enter hits first.
+  return inGroupOrder(matched, here.databaseId).sort((a, b) => Number(a.unavailable) - Number(b.unavailable));
 }
 
 function countMatches(projects: readonly ProjectMatches[], databases: readonly DatabaseMatches[]): Counts {

@@ -82,8 +82,8 @@ describe('the type tabs', () => {
   });
 
   it('names a database that could not be read under the tables', () => {
-    // The databases go by name: المستودع before قاعدة المتجر.
-    expect(list('return', 'table').rows.map(words)).toEqual(['المستودع', 'returns', 'returns_view']);
+    // المستودع goes before قاعدة المتجر by name, but its row comes last: it was not read.
+    expect(list('return', 'table').rows.map(words)).toEqual(['returns', 'returns_view', 'المستودع']);
     expect(list('return', 'folder').rows).toEqual([]);
   });
 });
