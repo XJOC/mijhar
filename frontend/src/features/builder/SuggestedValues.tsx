@@ -41,7 +41,7 @@ export function SuggestedValues({ projectId, column, suggestions, chosen, onChan
         <ul className="flex max-h-40 flex-col overflow-auto rounded-md border border-seam">
           {values.map((value) => (
             <li key={value}>
-              <label className="flex min-h-8 cursor-pointer items-center gap-2 px-2.5 text-label hover:bg-panel-2 max-phone:min-h-11">
+              <label className="flex min-h-control cursor-pointer items-center gap-2 px-2.5 text-label hover:bg-panel-2 max-phone:min-h-11">
                 <input type="checkbox" checked={chosen.includes(value)} onChange={(event) => toggle(value, event.target.checked)} className="size-4 accent-accent" />
                 <bdi dir="ltr" className="font-mono text-mono-small">
                   {value}

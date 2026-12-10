@@ -63,8 +63,8 @@ function Loaded({ around, now, from, onBack, onPickRun, onClose }: Omit<RunDetai
     <>
       {/* An address may name any group; the way back is offered only to the run's own. */}
       {from === around.key && (
-        <button type="button" onClick={() => onBack(around.key)} className="-mx-2 -mt-1.5 -mb-2 inline-flex h-7 max-w-full items-center gap-1.5 self-start rounded-sm px-2 text-label font-medium text-ink-2 hover:bg-panel-2 hover:text-ink">
-          <Icon name="chevronForward" size={14} className="ltr:-scale-x-100" />
+        <button type="button" onClick={() => onBack(around.key)} className="-mx-2 -mt-1.5 -mb-2 inline-flex h-option max-w-full items-center gap-1.5 self-start rounded-sm px-2 text-label font-medium text-ink-2 hover:bg-panel-2 hover:text-ink">
+          <Icon name="chevronForward" size={16} className="ltr:-scale-x-100" />
           <span className="truncate">{title}</span>
         </button>
       )}

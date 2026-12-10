@@ -32,7 +32,7 @@ const KINDS: readonly { kind: TextCardType; label: 'text_editor.kind_text' | 'te
 ];
 
 const KIND_BUTTON =
-  'h-7 flex-1 rounded-sm px-2.5 text-label text-muted transition-colors duration-150 ease-standard hover:text-ink aria-pressed:bg-panel-2 aria-pressed:font-medium aria-pressed:text-ink aria-pressed:shadow-[inset_0_0_0_1px_var(--color-seam-strong)]';
+  'h-option flex-1 rounded-sm px-2.5 text-label text-muted transition-colors duration-150 ease-standard hover:text-ink aria-pressed:bg-panel-2 aria-pressed:font-medium aria-pressed:text-ink aria-pressed:shadow-[inset_0_0_0_1px_var(--color-seam-strong)]';
 
 function KindToggle({ kind, onChange }: { kind: TextCardType; onChange: (kind: TextCardType) => void }) {
   return (
@@ -57,7 +57,7 @@ function TabGroup({ form, onForm, tabs }: Pick<TextEditorSettingsProps, 'form' |
         id={id}
         value={form.tab_id ?? ''}
         onChange={(event) => onForm({ ...form, tab_id: Number(event.target.value) })}
-        className="h-9 w-full rounded-md border border-seam bg-bg px-2.5 text-control text-ink focus:border-accent focus:outline-none"
+        className="h-field w-full rounded-md border border-seam bg-bg px-2.5 text-control text-ink focus:border-accent focus:outline-none"
       >
         {tabs.map((tab) => (
           <option key={tab.id} value={tab.id}>

@@ -64,7 +64,7 @@ function Item({ icon, label, hint, onChoose }: ItemProps) {
       onClick={onChoose}
       className="flex min-h-13 w-full items-center gap-2.5 rounded-sm px-3 text-start text-control transition-colors duration-150 ease-standard hover:bg-panel focus-visible:bg-panel [@media(pointer:coarse)]:min-h-14"
     >
-      <Icon name={icon} size={15} className="shrink-0 text-accent-text" />
+      <Icon name={icon} size={16} className="shrink-0 text-accent-text" />
       <span className="flex min-w-0 flex-col">
         <span className="text-ink">{label}</span>
         <span className="text-label-small text-muted">{hint}</span>

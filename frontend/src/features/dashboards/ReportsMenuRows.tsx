@@ -49,7 +49,7 @@ export function ReportsMenuRows({ dashboard, applied, reports, newTo, close }: R
       ))}
       <hr className="mx-1.5 my-1 border-seam" />
       <Link to={newTo} role="menuitem" onClick={close} className={ROW}>
-        <Icon name="plus" size={15} className="mt-1 shrink-0" />
+        <Icon name="plus" size={16} className="mt-1 shrink-0" />
         <span className="flex min-w-0 flex-col">
           <span className="font-medium text-ink">{t('report.menu_new')}</span>
           <span className="text-label-small text-muted">{filtersLine(dashboard, applied)}</span>

@@ -17,7 +17,7 @@ import type { DashboardPlace } from './cardIndex';
 // The one grid of the table and of its skeleton, so nothing moves when the data arrives.
 const COLUMNS = ['w-[27%]', 'w-[29%]', 'w-[19%]', 'w-[25%]'] as const;
 const CELL = 'px-4 py-3 align-top text-start';
-const FIGURE = 'font-mono text-[15px] font-medium';
+const FIGURE = 'font-mono text-figure-lg font-medium';
 
 interface Clock {
   now: Date;
@@ -85,7 +85,7 @@ function StateCell({ alert, clock }: { alert: Alert; clock: Clock }) {
   return (
     <div className="flex flex-col gap-1">
       <span className={`flex items-center gap-1.5 text-control ${state === 'failed' ? 'font-medium text-down' : state === 'met' ? 'font-medium text-warn' : 'text-ink-2'}`}>
-        <StateMark state={state} size={10} />
+        <StateMark state={state} size={12} />
         {t(STATE_WORD[state])}
       </span>
       {alert.state_since !== null && state !== 'new' && (
@@ -140,7 +140,7 @@ function AlertCard({ alert, place, selected, clock }: RowProps) {
     <li aria-selected={selected} className="flex flex-col gap-2 border-b border-grid px-4 py-3 last:border-b-0 aria-selected:bg-panel-2">
       <span className="flex items-center justify-between gap-2 text-label">
         <span className={`flex items-center gap-1.5 ${state === 'failed' ? 'font-medium text-down' : state === 'met' ? 'font-medium text-warn' : 'text-ink-2'}`}>
-          <StateMark state={state} size={10} />
+          <StateMark state={state} size={12} />
           {t(STATE_WORD[state])}
         </span>
         {alert.state_since !== null && state !== 'new' && <span className="text-muted">{fill(t('alert.since'), { when: whenLabel(alert.state_since, clock.now, clock.offset) })}</span>}

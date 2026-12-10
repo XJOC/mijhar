@@ -20,7 +20,7 @@ interface ChoiceSegmentedProps<T extends string> {
 }
 
 const SEGMENT =
-  'h-7 min-w-8.5 rounded-sm px-2.5 text-label whitespace-nowrap text-muted transition-colors duration-150 ease-standard hover:text-ink aria-pressed:bg-panel-2 aria-pressed:font-medium aria-pressed:text-ink aria-pressed:shadow-[inset_0_0_0_1px_var(--color-seam-strong)]';
+  'h-option min-w-8.5 rounded-sm px-2.5 text-label whitespace-nowrap text-muted transition-colors duration-150 ease-standard hover:text-ink aria-pressed:bg-panel-2 aria-pressed:font-medium aria-pressed:text-ink aria-pressed:shadow-[inset_0_0_0_1px_var(--color-seam-strong)]';
 
 /** A segmented control of named choices (DESIGN.md, Segmented control), on the ground colour. */
 export function ChoiceSegmented<T extends string>({ label, value, options, onChange, inline = false }: ChoiceSegmentedProps<T>) {
@@ -55,7 +55,7 @@ export function NumberField({ label, value, onChange }: NumberFieldProps) {
         inputMode="decimal"
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        className="h-9 w-full rounded-md border border-seam bg-bg px-2.5 text-end font-mono text-figure text-ink transition-colors duration-150 ease-standard hover:border-seam-strong focus:border-accent focus:outline-none"
+        className="h-field w-full rounded-md border border-seam bg-bg px-2.5 text-end font-mono text-figure text-ink transition-colors duration-150 ease-standard hover:border-seam-strong focus:border-accent focus:outline-none"
       />
     </div>
   );

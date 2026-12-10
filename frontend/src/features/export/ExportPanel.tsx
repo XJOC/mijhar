@@ -168,7 +168,7 @@ export function ExportPanel({ busy, ...rest }: ExportPanelProps) {
       <button ref={button} type="button" aria-haspopup="dialog" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(!open)} className={buttonClass()}>
         <Icon name="download" />
         {t('export.open')}
-        <Icon name="chevronDown" size={14} />
+        <Icon name="chevronDown" size={16} className="max-phone:hidden" />
       </button>
       {open && <Sheet id={panelId} disabled={busy} onClose={close} {...rest} />}
     </div>

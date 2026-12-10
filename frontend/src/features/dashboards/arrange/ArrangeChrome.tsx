@@ -65,14 +65,14 @@ export function ArrangeTitle({ dashboard, tab, ...chrome }: ChromeProps & { dash
 
 function UndoIcon() {
   return (
-    <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" className="rtl:-scale-x-100">
+    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" className="rtl:-scale-x-100">
       <path d="M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
     </svg>
   );
 }
 
 const VIEW =
-  'h-7 rounded-sm px-2.5 text-label text-muted transition-colors duration-150 ease-standard hover:text-ink aria-pressed:bg-panel-2 aria-pressed:font-medium aria-pressed:text-ink aria-pressed:shadow-[inset_0_0_0_1px_var(--color-seam-strong)]';
+  'h-option rounded-sm px-2.5 text-label text-muted transition-colors duration-150 ease-standard hover:text-ink aria-pressed:bg-panel-2 aria-pressed:font-medium aria-pressed:text-ink aria-pressed:shadow-[inset_0_0_0_1px_var(--color-seam-strong)]';
 
 /** Where the filter bar was: the two views of the board, and undo. */
 export function ArrangeToolbar({ plan, onPlan, canUndo, onUndo }: { plan: boolean; onPlan: (plan: boolean) => void; canUndo: boolean; onUndo: () => void }) {
@@ -115,7 +115,7 @@ export function EmptyArrange({ dashboard, tab }: { dashboard: DashboardView; tab
     <div className="mt-3.5 mb-3.5 flex flex-col items-start gap-3 rounded-md border border-seam bg-panel p-4">
       <p className="max-w-[52ch] text-control text-ink-2">{tab === null ? t('arrange.empty') : t('arrange.empty_tab')}</p>
       <Link to={to} className={`${buttonClass()} no-underline`}>
-        <Icon name="plus" size={15} />
+        <Icon name="plus" size={16} />
         {t('widgets.new_title')}
       </Link>
     </div>

@@ -12,7 +12,7 @@ import type { CardToolState } from './cardTools';
 import { CardContext, type CardInfo } from './drillContext';
 import { ErrorBoundary } from './ErrorBoundary';
 import type { Cell } from './arrange/placement';
-import { placedProps, rowSpanClass, spanClass } from './grid';
+import { growsOnPhone, placedProps, rowSpanClass, spanClass } from './grid';
 import { headerPeriod } from './headerPeriod';
 import { useCardExport } from './useCardExport';
 import { FOUND_RING } from './useCardFocus';
@@ -83,7 +83,7 @@ export function CardCell({ widget, layout, run, actions, info, header, receipt =
       aria-labelledby={headingId}
       data-card={widget.id}
       style={placed.style}
-      className={`${placed.className} group @container relative flex min-h-0 min-w-0 flex-col overflow-hidden bg-panel px-3.5 pt-3 pb-3.5 transition-colors duration-150 ease-standard hover:bg-cell-hover ${FOUND_RING} ${cellFrame(layout)} ${spanClass(widget.width, widget.chart_type)} ${rowSpanClass(widget.height, widget.chart_type)}`}
+      className={`${placed.className} ${growsOnPhone(widget) ? '' : 'max-phone:[contain:size]'} group @container relative flex min-h-0 min-w-0 flex-col overflow-hidden bg-panel px-3.5 pt-3 pb-3.5 transition-colors duration-150 ease-standard hover:bg-cell-hover ${FOUND_RING} ${cellFrame(layout)} ${spanClass(widget.width, widget.chart_type)} ${rowSpanClass(widget.height, widget.chart_type)}`}
     >
       {header(headingId, compact)}
       {receipt}
@@ -95,7 +95,7 @@ export function CardCell({ widget, layout, run, actions, info, header, receipt =
         </CardContext>
       </div>
       {isKpiLike(widget.chart_type) && run.isSuccess && (
-        <div className="mt-2">
+        <div className="mt-2 text-label">
           <Freshness run={run} />
         </div>
       )}

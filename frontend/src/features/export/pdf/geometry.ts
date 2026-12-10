@@ -1,5 +1,6 @@
-// A4 landscape in CSS pixels (96 per inch), and the board's own grid: four
-// columns and rows 174px tall, as DESIGN.md draws them on screen.
+// A4 landscape in CSS pixels (96 per inch), and the board's own grid of four
+// columns. The row is the printed page's: 174px, sized to its smaller type,
+// while the screen's rows are taller (DESIGN.md, The PDF page).
 
 export const PAGE_WIDTH = 1122.52;
 export const PAGE_HEIGHT = 793.7;

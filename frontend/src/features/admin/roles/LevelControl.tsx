@@ -14,7 +14,7 @@ const WORDS: Record<Access, { label: MessageKey; icon: IconName | null }> = {
 };
 
 const OPTION =
-  'inline-flex min-h-7 items-center justify-center gap-1.25 whitespace-nowrap rounded-sm text-label text-muted transition-colors duration-150 ease-standard hover:text-ink aria-checked:font-medium @max-[480px]:min-h-10';
+  'inline-flex min-h-option items-center justify-center gap-1.25 whitespace-nowrap rounded-sm text-label text-muted transition-colors duration-150 ease-standard hover:text-ink aria-checked:font-medium @max-[480px]:min-h-10';
 
 function checkedClass(value: Access, inherited: boolean): string {
   if (inherited) {
@@ -32,9 +32,9 @@ function GivenBuild({ from }: { from: string }) {
       role="img"
       aria-label={fill(t('roles.level.build_from'), { name: quoted(from) })}
       title={fill(t('roles.level.from'), { name: quoted(from) })}
-      className="ms-33 inline-flex min-h-7 w-20 items-center justify-center gap-1.25 rounded-sm bg-accent-wash text-label text-accent-text @max-[480px]:ms-0 @max-[480px]:min-h-10 @max-[480px]:w-14"
+      className="ms-33 inline-flex min-h-option w-20 items-center justify-center gap-1.25 rounded-sm bg-accent-wash text-label text-accent-text @max-[480px]:ms-0 @max-[480px]:min-h-10 @max-[480px]:w-14"
     >
-      <Icon name="build" size={13} />
+      <Icon name="build" size={14} />
       {t('roles.level.build')}
     </span>
   );
@@ -84,7 +84,7 @@ export function LevelControl({ name, own, above, from, onChange }: LevelControlP
         const { icon, label } = WORDS[option];
         return (
           <button key={option} type="button" role="radio" aria-checked={checked} tabIndex={checked ? 0 : -1} onClick={() => onChange(option)} className={`${OPTION} ${checkedClass(option, inherited)}`}>
-            {checked && icon !== null && !inherited && <Icon name={icon} size={13} />}
+            {checked && icon !== null && !inherited && <Icon name={icon} size={14} />}
             {t(label)}
           </button>
         );

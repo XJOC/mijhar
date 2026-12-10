@@ -7,7 +7,7 @@ export function LevelWord({ level }: { level: Level }) {
   const build = level === 'build';
   return (
     <span className={`inline-flex items-center gap-1.5 whitespace-nowrap text-label ${build ? 'font-medium text-accent-text' : 'text-ink-2'}`}>
-      <Icon name={build ? 'build' : 'eye'} size={14} className={build ? '' : 'text-muted'} />
+      <Icon name={build ? 'build' : 'eye'} size={16} className={build ? '' : 'text-muted'} />
       {t(build ? 'roles.level.build' : 'roles.level.view')}
     </span>
   );

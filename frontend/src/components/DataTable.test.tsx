@@ -102,7 +102,7 @@ test('a date-time column is set wider than the rest, so its value shows whole', 
     truncated: false,
   };
   const html = renderToStaticMarkup(<DataTable result={result} />);
-  const widths = [...html.matchAll(/<th [^>]*class="h-9 (w-\d+) /g)].map(([, width]) => width);
+  const widths = [...html.matchAll(/<th [^>]*class="h-field (w-\d+) /g)].map(([, width]) => width);
   expect(widths).toEqual(['w-40', 'w-48', 'w-40']);
   expect(html).toContain('width:calc(var(--spacing) * 128)');
 });

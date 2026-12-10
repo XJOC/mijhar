@@ -7,7 +7,7 @@ import type { Trace } from './treeModel';
 // open item is drawn in accent-text. --tick is where the tick meets the line.
 // A level indents 20px, so folders several deep keep room for their names.
 const BRANCH =
-  "relative ps-2.5 [--tick:16px] max-phone:[--tick:20px] before:absolute before:inset-y-0 before:start-0 before:w-px before:content-[''] after:absolute after:start-0 after:top-(--tick) after:h-px after:w-2.5 after:content-[''] last:before:bottom-auto last:before:h-(--tick)";
+  "relative ps-2.5 [--tick:18px] max-phone:[--tick:22px] before:absolute before:inset-y-0 before:start-0 before:w-px before:content-[''] after:absolute after:start-0 after:top-(--tick) after:h-px after:w-2.5 after:content-[''] last:before:bottom-auto last:before:h-(--tick)";
 
 // Each state sets both colours, so none of them fights a default of the base.
 const TRACE: Record<Trace, string> = {

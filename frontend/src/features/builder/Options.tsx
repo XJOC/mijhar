@@ -7,7 +7,7 @@ import { t } from '../../i18n';
 /** A search field over a list, with its mark at the end of the line. */
 export function SearchField({ value, onChange, label }: { value: string; onChange: (text: string) => void; label: string }) {
   return (
-    <label className="mx-3 mb-1.5 flex h-9 items-center gap-2 rounded-md border border-seam bg-bg px-2.5 focus-within:border-accent">
+    <label className="mx-3 mb-1.5 flex h-field items-center gap-2 rounded-md border border-seam bg-bg px-2.5 focus-within:border-accent">
       <input
         value={value}
         onChange={(event) => onChange(event.target.value)}
@@ -17,7 +17,7 @@ export function SearchField({ value, onChange, label }: { value: string; onChang
         spellCheck={false}
         className="min-w-0 flex-1 bg-transparent text-control text-ink outline-none placeholder:text-muted"
       />
-      <Icon name="search" size={14} className="text-muted" />
+      <Icon name="search" size={16} className="text-muted" />
     </label>
   );
 }
@@ -95,7 +95,7 @@ export function FullSegmented<T extends string>({
           aria-pressed={value === option.value}
           disabled={option.disabled}
           onClick={() => onChange(option.value)}
-          className="h-7 flex-1 rounded-sm px-2.5 text-label text-muted transition-colors duration-150 ease-standard hover:text-ink disabled:opacity-50 aria-pressed:bg-panel-2 aria-pressed:font-medium aria-pressed:text-ink aria-pressed:shadow-[inset_0_0_0_1px_var(--color-seam-strong)] max-phone:h-9"
+          className="h-option flex-1 rounded-sm px-2.5 text-label text-muted transition-colors duration-150 ease-standard hover:text-ink disabled:opacity-50 aria-pressed:bg-panel-2 aria-pressed:font-medium aria-pressed:text-ink aria-pressed:shadow-[inset_0_0_0_1px_var(--color-seam-strong)] max-phone:h-field"
         >
           {option.label}
         </button>

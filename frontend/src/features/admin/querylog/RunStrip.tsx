@@ -24,7 +24,7 @@ interface RunStripProps {
 
 const FILL: Record<Tone, string> = { quiet: 'fill-prev', warn: 'fill-warn', down: 'fill-down' };
 
-const BOX = { small: 'block h-6 w-40 @max-[640px]:h-5.5 @max-[640px]:w-35', large: 'block h-16 w-full' } as const;
+const BOX = { small: 'block h-6 w-40 @max-[760px]:w-28 @max-[640px]:h-5.5 @max-[640px]:w-35', large: 'block h-16 w-full' } as const;
 
 interface Hover {
   index: number;

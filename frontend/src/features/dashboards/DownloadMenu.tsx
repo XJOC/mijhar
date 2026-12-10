@@ -8,7 +8,7 @@ import { useMenuFollowsButton } from './menuPlacement';
 
 // 36px rows on the raised panel; the extension sits at the end in mono (docs/design/share.md, "Card tools").
 const ROW =
-  'flex h-9 w-full items-center gap-2.5 rounded-sm px-2.5 text-start text-control text-ink-2 transition-colors duration-150 ease-standard hover:bg-panel hover:text-ink focus-visible:bg-panel focus-visible:text-ink disabled:cursor-not-allowed disabled:opacity-60';
+  'flex h-field w-full items-center gap-2.5 rounded-sm px-2.5 text-start text-control text-ink-2 transition-colors duration-150 ease-standard hover:bg-panel hover:text-ink focus-visible:bg-panel focus-visible:text-ink disabled:cursor-not-allowed disabled:opacity-60';
 
 /**
  * The card's download button: one 26px icon button that opens a menu of
@@ -49,9 +49,9 @@ export function DownloadMenu({ tool }: { tool: DownloadTool }) {
         aria-haspopup="menu"
         popoverTarget={menuId}
         disabled={tool.disabled}
-        className="grid size-6.5 shrink-0 place-items-center rounded-sm text-muted transition-colors duration-150 ease-standard hover:bg-panel-2 hover:text-ink disabled:cursor-not-allowed disabled:opacity-60"
+        className="grid size-tool shrink-0 place-items-center rounded-sm text-muted transition-colors duration-150 ease-standard hover:bg-panel-2 hover:text-ink disabled:cursor-not-allowed disabled:opacity-60"
       >
-        <Icon name={tool.icon} size={15} />
+        <Icon name={tool.icon} size={16} />
       </button>
       <div
         ref={menu}
@@ -65,7 +65,7 @@ export function DownloadMenu({ tool }: { tool: DownloadTool }) {
         <p className="px-2.5 pt-1 pb-1.5 text-label text-muted">{t('download.menu')}</p>
         {tool.formats.map((format) => (
           <button key={format.id} type="button" role="menuitem" data-card-tool={format.id} onClick={() => choose(format)} className={ROW}>
-            <Icon name={tool.icon} size={16} />
+            <Icon name={tool.icon} size={18} />
             <span className="font-medium">{format.name}</span>
             <span dir="ltr" className="ms-auto font-mono text-mono-small text-muted">
               {format.extension}

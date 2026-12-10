@@ -24,8 +24,8 @@ export function DashboardSkeleton() {
       <SkeletonBar className="mt-4 h-6 w-1/3" />
       <SkeletonBar className="mt-2.5 w-1/2" />
       <div className="mt-4.5 flex gap-3">
-        <SkeletonBar className="h-8 w-44" />
-        <SkeletonBar className="h-8 w-44" />
+        <SkeletonBar className="h-control w-44" />
+        <SkeletonBar className="h-control w-44" />
       </div>
       <div className="mt-4 flex h-10 items-center gap-6 border-b border-seam">
         {TAB_NAMES.map((width) => (

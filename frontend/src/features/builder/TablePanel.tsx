@@ -35,7 +35,7 @@ export function TablePanel({ anchor, current, hasChoices, onPick, onClose }: Tab
         {shown.length === 0 && <NoMatches />}
         {shown.map((table) => (
           <OptionRow key={table.name} checked={table.name === current} onPick={() => onPick(table.name)}>
-            <Icon name="table" size={14} className="text-muted" />
+            <Icon name="table" size={16} className="text-muted" />
             <span className="min-w-0 flex-1">
               <NameView name={displayName(tableLabel(labels, table.name), table.name)} />
             </span>

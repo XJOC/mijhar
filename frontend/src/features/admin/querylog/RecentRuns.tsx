@@ -16,7 +16,7 @@ function Row({ run, now, onPick }: { run: LogRun; now: Date; onPick: (id: number
     <button
       type="button"
       onClick={() => onPick(run.id)}
-      className="grid min-h-9 w-full grid-cols-[6.5rem_minmax(0,1fr)_auto] items-center gap-2.5 px-2.5 text-start text-label text-ink-2 transition-colors duration-150 ease-standard hover:bg-panel-2 focus-visible:-outline-offset-2"
+      className="grid min-h-field w-full grid-cols-[6.5rem_minmax(0,1fr)_auto] items-center gap-2.5 px-2.5 text-start text-label text-ink-2 transition-colors duration-150 ease-standard hover:bg-panel-2 focus-visible:-outline-offset-2"
     >
       <span className="whitespace-nowrap text-muted">
         <Figures text={when(run.created_at, now)} small />

@@ -21,7 +21,7 @@ export function Breadcrumbs({ items }: { items: Crumb[] }) {
       <ShowColumnButton />
       {items.map((item, index) => (
         <Fragment key={`${String(index)}-${item.label}`}>
-          {index > 0 && <Icon name="chevronForward" size={12} className="rtl:-scale-x-100" />}
+          {index > 0 && <Icon name="chevronForward" size={14} className="rtl:-scale-x-100" />}
           {item.to === undefined ? (
             <span>{item.label}</span>
           ) : (

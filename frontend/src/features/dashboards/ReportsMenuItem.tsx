@@ -52,7 +52,7 @@ export function ReportsMenuItem({ dashboard, applied, close }: ReportsMenuItemPr
       <button type="button" role="menuitem" disabled={!reports.isSuccess} aria-expanded={here.length > 0 ? listed : undefined} onClick={choose} className={`${popoverItemClass} max-phone:h-11`}>
         <Icon name="send" />
         <span className="flex-1">{t('admin.reports')}</span>
-        {reports.isPending && <Icon name="refresh" size={13} className="animate-spin text-muted motion-reduce:animate-none" />}
+        {reports.isPending && <Icon name="refresh" size={14} className="animate-spin text-muted motion-reduce:animate-none" />}
         {here.length > 0 && <span className="grid h-5 min-w-5 place-items-center rounded-full border border-seam bg-panel px-1.5 font-mono text-mono-small text-ink-2">{here.length}</span>}
       </button>
       {reports.isError && (

@@ -29,7 +29,7 @@ export function FiltersGroup({ filters, draft, today, onChange }: FiltersGroupPr
       {filters.length > 0 && <Hint>{t('alert.hint_same_filters')}</Hint>}
       {underWithToday(draft.op, draft.filters) && (
         <p role="status" className="flex items-start gap-2 rounded-md border border-warn/60 bg-warn/10 px-3 py-2 text-label text-ink-2 text-pretty">
-          <Icon name="warn" size={15} className="mt-0.5 text-warn" />
+          <Icon name="warn" size={16} className="mt-0.5 text-warn" />
           {t('alert.warn_below_today')}
         </p>
       )}

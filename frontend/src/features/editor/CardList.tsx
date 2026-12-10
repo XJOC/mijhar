@@ -59,7 +59,7 @@ function AddCardMenu({ dashboardId, tab, noDatabase }: { dashboardId: number; ta
       triggerClassName={buttonClass('primary')}
       trigger={
         <>
-          <Icon name="plus" size={15} />
+          <Icon name="plus" size={16} />
           {tab === null ? t('widgets.add') : t('tabs.add_card_to_tab')}
         </>
       }

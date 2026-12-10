@@ -48,7 +48,7 @@ export function LockButton({ reason, label, className, children }: LockButtonPro
         popoverTarget={panelId}
         className={className}
       >
-        <Icon name="lock" size={15} />
+        <Icon name="lock" size={16} />
         {children}
       </button>
       <div

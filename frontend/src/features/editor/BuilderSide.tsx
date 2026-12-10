@@ -25,7 +25,7 @@ export function BuilderSwitch({ side, onSide }: { side: Side; onSide: (side: Sid
             type="button"
             aria-pressed={side === value}
             onClick={() => onSide(value)}
-            className="h-7 flex-1 rounded-sm px-2.5 text-label text-muted transition-colors duration-150 ease-standard hover:text-ink aria-pressed:bg-panel-2 aria-pressed:font-medium aria-pressed:text-ink aria-pressed:shadow-[inset_0_0_0_1px_var(--color-seam-strong)] max-phone:h-9"
+            className="h-option flex-1 rounded-sm px-2.5 text-label text-muted transition-colors duration-150 ease-standard hover:text-ink aria-pressed:bg-panel-2 aria-pressed:font-medium aria-pressed:text-ink aria-pressed:shadow-[inset_0_0_0_1px_var(--color-seam-strong)] max-phone:h-field"
           >
             {t(value === 'question' ? 'builder.side_question' : 'builder.side_display')}
           </button>

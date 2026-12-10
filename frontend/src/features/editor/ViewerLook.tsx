@@ -24,7 +24,7 @@ export function ViewerLook({ label, multiple, list }: ViewerLookProps) {
       <span className={`${CHIP} self-start`}>
         <span className="text-muted">{label}</span>
         <span>{t('filters.all')}</span>
-        <Icon name="chevronDown" size={14} className="ms-auto text-muted" />
+        <Icon name="chevronDown" size={16} className="ms-auto text-muted" />
       </span>
       <div className="overflow-hidden rounded-md border border-seam-strong bg-panel">
         <div className="p-1.5">

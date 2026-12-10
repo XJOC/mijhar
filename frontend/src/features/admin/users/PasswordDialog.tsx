@@ -17,7 +17,7 @@ interface PasswordDialogProps {
 }
 
 const quietButtonClass =
-  'inline-flex h-7 items-center gap-1.5 rounded-sm px-2 text-label text-ink-2 transition-colors duration-150 ease-standard hover:bg-panel-2 hover:text-ink';
+  'inline-flex h-option items-center gap-1.5 rounded-sm px-2 text-label text-ink-2 transition-colors duration-150 ease-standard hover:bg-panel-2 hover:text-ink';
 
 /** Opens the dialog as a modal, keeps Tab inside it, and parks focus on the Save button while sending. */
 function useModalDialog(pending: boolean) {
@@ -55,7 +55,7 @@ function LabelActions({ generated, copied, pending, onGenerate, onCopy }: LabelA
     <span className="flex items-center gap-1">
       {generated && (
         <button type="button" onClick={onCopy} className={quietButtonClass}>
-          <PathIcon d={COPY_PATH} size={14} />
+          <PathIcon d={COPY_PATH} size={16} />
           {copied ? t('pwdialog.copied') : t('pwdialog.copy')}
         </button>
       )}
@@ -196,7 +196,7 @@ export function PasswordDialog({ user, isSelf, onClose, onSaved }: PasswordDialo
         />
         <p className="flex items-start gap-2 text-label text-warn">
           <span className="mt-1">
-            <Icon name="warn" size={14} />
+            <Icon name="warn" size={16} />
           </span>
           <span className="text-pretty">{t(isSelf ? 'pwdialog.sessions_self' : 'pwdialog.sessions_other')}</span>
         </p>

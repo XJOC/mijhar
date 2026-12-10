@@ -14,7 +14,7 @@ import { SearchTabs } from './SearchTabs';
 import { useFind, type Find } from './useFind';
 
 const DIALOG =
-  'mx-auto mt-16 mb-auto max-h-[min(600px,calc(100dvh-96px))] w-[min(640px,calc(100vw-32px))] flex-col overflow-hidden rounded-md border border-seam-strong bg-panel p-0 text-ink backdrop:backdrop-brightness-50 open:flex open:animate-rise max-phone:m-0 max-phone:h-dvh max-phone:max-h-dvh max-phone:w-full max-phone:max-w-full max-phone:rounded-none max-phone:border-0 max-phone:open:animate-none';
+  'mx-auto mt-18 mb-auto max-h-[min(600px,calc(100dvh-104px))] w-[min(640px,calc(100vw-32px))] flex-col overflow-hidden rounded-md border border-seam-strong bg-panel p-0 text-ink backdrop:backdrop-brightness-50 open:flex open:animate-rise max-phone:m-0 max-phone:h-dvh max-phone:max-h-dvh max-phone:w-full max-phone:max-w-full max-phone:rounded-none max-phone:border-0 max-phone:open:animate-none';
 
 function Key({ children }: { children: string }) {
   return (
@@ -106,7 +106,7 @@ function SearchInput({ find, prompt, listId, active, tabsShown, onKeyDown, onDis
       <span className="max-phone:hidden">
         <Key>Esc</Key>
       </span>
-      <button type="button" onClick={onDismiss} className="hidden h-9 shrink-0 px-2 text-control text-accent-text max-phone:block">
+      <button type="button" onClick={onDismiss} className="hidden h-field shrink-0 px-2 text-control text-accent-text max-phone:block">
         {t('action.cancel')}
       </button>
     </div>

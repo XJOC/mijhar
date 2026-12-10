@@ -12,7 +12,7 @@ export function AccountMenu({ user }: { user: Me }) {
     <Popover
       label={t('workspace.account')}
       align="end"
-      triggerClassName="grid size-7 place-items-center rounded-full border border-seam bg-panel-2 text-label font-semibold transition-colors duration-150 ease-standard hover:border-seam-strong max-phone:size-10"
+      triggerClassName="grid size-control place-items-center rounded-full border border-seam bg-panel-2 text-control font-semibold transition-colors duration-150 ease-standard hover:border-seam-strong max-phone:size-10"
       trigger={<span aria-hidden="true">{initialOf(user.name, user.email)}</span>}
     >
       {() => (

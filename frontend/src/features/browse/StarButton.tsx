@@ -3,7 +3,7 @@ import { t } from '../../i18n';
 import { useToggleFavorite } from './useFavorite';
 
 const BASE =
-  'grid size-6.5 shrink-0 place-items-center rounded-sm transition-colors duration-150 ease-standard hover:bg-panel-2 max-phone:size-10';
+  'grid size-tool shrink-0 place-items-center rounded-sm transition-colors duration-150 ease-standard hover:bg-panel-2 max-phone:size-10';
 
 /**
  * The favourite toggle: a 26px icon button (40px on phones), filled in the
@@ -22,7 +22,7 @@ export function StarButton({ id, title, favorite, className = '' }: { id: number
       onClick={() => toggle.mutate({ id, favorite: !favorite })}
       className={`${BASE} ${favorite ? 'text-accent-text' : 'text-muted hover:text-ink'} ${className}`}
     >
-      <Icon name="star" size={15} fill={favorite ? 'currentColor' : 'none'} />
+      <Icon name="star" size={16} fill={favorite ? 'currentColor' : 'none'} />
     </button>
   );
 }

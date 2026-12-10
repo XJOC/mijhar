@@ -89,7 +89,7 @@ const WIDTHS = ['w-3/4', 'w-1/2', 'w-4/5', 'w-3/5', 'w-2/3'] as const;
 export function ListSkeleton() {
   return (
     <div role="status" aria-busy="true" aria-label={t('state.loading')}>
-      <div className="flex min-h-9 items-center border-b border-seam bg-group-row px-3">
+      <div className="flex min-h-field items-center border-b border-seam bg-group-row px-3">
         <SkeletonBar className="w-30" />
       </div>
       {Array.from({ length: 9 }, (_, index) => (

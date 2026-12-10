@@ -24,9 +24,9 @@ function Twist({ name, open, onFold }: { name: string; open: boolean; onFold: ()
       aria-expanded={open}
       aria-label={fill(t(open ? 'tree.collapse' : 'tree.expand'), { name })}
       onClick={onFold}
-      className="relative z-1 grid size-6.5 shrink-0 place-items-center rounded-sm text-muted hover:bg-panel-2 hover:text-ink @max-[480px]:h-10 @max-[480px]:w-8"
+      className="relative z-1 grid size-tool shrink-0 place-items-center rounded-sm text-muted hover:bg-panel-2 hover:text-ink @max-[480px]:h-10 @max-[480px]:w-8"
     >
-      <Icon name="chevronDown" size={14} className={`transition-transform duration-150 ease-standard ${open ? '' : 'rtl:rotate-90 ltr:-rotate-90'}`} />
+      <Icon name="chevronDown" size={16} className={`transition-transform duration-150 ease-standard ${open ? '' : 'rtl:rotate-90 ltr:-rotate-90'}`} />
     </button>
   );
 }
@@ -41,9 +41,9 @@ export function FolderName({ name, depth, fold, seen, select, children }: Folder
           <i key={level} className="w-5.5 before:ms-3 before:block before:h-full before:w-px before:bg-seam-strong @max-[480px]:w-3 @max-[480px]:before:ms-1.5" />
         ))}
       </span>
-      {fold === null && <span className="size-6.5 shrink-0 @max-[480px]:w-8" />}
+      {fold === null && <span className="size-tool shrink-0 @max-[480px]:w-8" />}
       {fold != null && <Twist name={name} {...fold} />}
-      {project ? <Monogram name={name} /> : <Icon name="folder" size={14} className="text-muted @max-[480px]:hidden" />}
+      {project ? <Monogram name={name} /> : <Icon name="folder" size={16} className="text-muted @max-[480px]:hidden" />}
       <span className={`min-w-0 wrap-anywhere ${project ? 'font-semibold' : ''} ${seen ? '' : 'font-normal text-ink-2'}`}>
         {select === undefined ? (
           name

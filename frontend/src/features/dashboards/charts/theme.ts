@@ -10,7 +10,7 @@ export interface ChartLook {
   dir: Direction;
 }
 
-const LABEL_SMALL_PX = 12;
+const LABEL_SMALL_PX = 13;
 
 // One reading per page theme, so a chart's configuration is rebuilt only when
 // the theme or the identity changes, not on every render.

@@ -23,7 +23,7 @@ export function Favorites({ projects }: { projects: readonly WorkspaceFolder[] }
         {favorites.map((dashboard) => (
           <li key={dashboard.id}>
             <Link to={`/dashboards/${String(dashboard.id)}`} className={navItemClass}>
-              <Icon name="star" size={14} fill="currentColor" className="text-accent-text" />
+              <Icon name="star" size={16} fill="currentColor" className="text-accent-text" />
               <span className="truncate">{dashboard.title}</span>
             </Link>
           </li>

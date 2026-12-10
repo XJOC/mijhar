@@ -20,7 +20,7 @@ interface SegmentedProps<T extends string | number> {
 }
 
 const SEGMENT =
-  'h-7 min-w-8.5 rounded-sm px-2.5 text-label text-muted transition-colors duration-150 ease-standard hover:text-ink aria-pressed:bg-panel-2 aria-pressed:font-medium aria-pressed:text-ink aria-pressed:shadow-[inset_0_0_0_1px_var(--color-seam-strong)]';
+  'h-option min-w-8.5 rounded-sm px-2.5 text-label text-muted transition-colors duration-150 ease-standard hover:text-ink aria-pressed:bg-panel-2 aria-pressed:font-medium aria-pressed:text-ink aria-pressed:shadow-[inset_0_0_0_1px_var(--color-seam-strong)]';
 
 /** A labelled row of pressed-or-not buttons, one value at a time, such as a card's width or a filter's source. */
 export function Segmented<T extends string | number>({ label, hideLabel = false, value, options, optionLabel, optionName, onChange, disabled = false, locked }: SegmentedProps<T>) {

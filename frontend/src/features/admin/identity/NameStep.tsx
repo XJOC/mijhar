@@ -23,7 +23,7 @@ export function NameStep({ name, problem, onName, onNext }: NameStepProps) {
           aria-describedby={hint}
           aria-invalid={problem !== null}
           onChange={(event) => onName(event.target.value)}
-          className="h-9 w-full rounded-md border border-seam bg-bg ps-2.5 pe-14 text-control transition-colors duration-150 ease-standard hover:border-seam-strong focus:border-accent focus:outline-none aria-[invalid=true]:border-down"
+          className="h-field w-full rounded-md border border-seam bg-bg ps-2.5 pe-14 text-control transition-colors duration-150 ease-standard hover:border-seam-strong focus:border-accent focus:outline-none aria-[invalid=true]:border-down"
         />
         {/* The direction is on the inside: it would turn "end" around on the box that is placed. */}
         <span className={`pointer-events-none absolute end-2.5 font-mono text-mono-small ${problem === 'long' ? 'text-down' : 'text-muted'}`}>

@@ -29,7 +29,7 @@ function Untabbed({ busy, onSplit }: { busy: boolean; onSplit: () => void }) {
         <p className="text-label text-muted">{t('tabs.untabbed_hint')}</p>
       </div>
       <Button disabled={busy} onClick={onSplit}>
-        <Icon name="plus" size={15} />
+        <Icon name="plus" size={16} />
         {t('tabs.split')}
       </Button>
     </div>

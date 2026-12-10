@@ -9,9 +9,9 @@ test('the line sits beside the figure in a wide one-row cell, under it when the 
 });
 
 test('a one-row cell 300 to 400px wide with 40px or more to spare takes a short line under the figure', () => {
-  expect(kpiLineMode({ rows: 1, width: 399, height: 66 + 40 })).toBe('compact');
-  expect(kpiLineMode({ rows: 1, width: 300, height: 66 + 40 })).toBe('compact');
-  expect(kpiLineMode({ rows: 1, width: 399, height: 66 + 39 })).toBe('none');
+  expect(kpiLineMode({ rows: 1, width: 399, height: 72 + 40 })).toBe('compact');
+  expect(kpiLineMode({ rows: 1, width: 300, height: 72 + 40 })).toBe('compact');
+  expect(kpiLineMode({ rows: 1, width: 399, height: 72 + 39 })).toBe('none');
 });
 
 test('a narrow one-row cell has no line', () => {

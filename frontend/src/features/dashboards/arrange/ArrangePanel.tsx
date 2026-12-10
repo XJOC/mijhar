@@ -59,7 +59,7 @@ function PhoneControls({ widget, box, index, total, onSize }: { widget: Widget; 
   return (
     <div className="flex flex-col gap-2.5 px-0.5 pt-1 pb-1.5">
       <p className="text-label text-muted">{t('arrange.phone_hint_selected')}</p>
-      <div className="flex flex-col gap-2.5 [&_button]:h-8">
+      <div className="flex flex-col gap-2.5 [&_button]:h-control">
         <SizeControls box={box} onSize={(patch) => onSize(box.id, patch)} />
       </div>
       <p className="text-label text-muted">{phoneLine(widget, box, index, total)}</p>

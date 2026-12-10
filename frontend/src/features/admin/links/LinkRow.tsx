@@ -58,7 +58,7 @@ interface LinkRowProps {
 }
 
 const REVOKE_BUTTON =
-  'inline-flex h-8 items-center whitespace-nowrap rounded-sm px-2.5 text-control font-medium text-down transition-colors duration-150 ease-standard hover:bg-down-wash max-phone:h-10';
+  'inline-flex h-control items-center whitespace-nowrap rounded-sm px-2.5 text-control font-medium text-down transition-colors duration-150 ease-standard hover:bg-down-wash max-phone:h-10';
 
 /**
  * One link as a table row, with its confirmation as a full-width row under it.

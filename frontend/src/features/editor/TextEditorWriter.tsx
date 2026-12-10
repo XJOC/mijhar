@@ -85,7 +85,7 @@ function TextArea({ form, onForm, labelId }: WriterProps & { labelId: string }) 
               aria-label={t(tool.label)}
               title={t(tool.label)}
               onClick={() => format(tool.action)}
-              className="grid h-7 w-7.5 place-items-center rounded-sm text-ink-2 transition-colors duration-150 ease-standard hover:bg-panel-2 hover:text-ink"
+              className="grid size-option place-items-center rounded-sm text-ink-2 transition-colors duration-150 ease-standard hover:bg-panel-2 hover:text-ink"
             >
               <Icon name={tool.glyph} />
             </button>

@@ -26,7 +26,7 @@ function DetachBand({ onStay, onDetach }: { onStay: () => void; onDetach: () => 
   return (
     <div role="group" aria-label={t('builder.detach_title')} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 rounded-md border border-warn/55 bg-warn/7 px-3 py-2.5">
       <p className="flex max-w-[62ch] items-start gap-2 text-label text-ink text-pretty">
-        <Icon name="warn" size={14} className="mt-1 text-warn" />
+        <Icon name="warn" size={16} className="mt-1 text-warn" />
         <span>{t('builder.detach_warning')}</span>
       </p>
       <div className="flex gap-2">

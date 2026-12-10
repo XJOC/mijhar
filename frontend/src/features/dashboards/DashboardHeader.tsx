@@ -38,7 +38,7 @@ function CopyLink({ tab }: { tab: Tab | null }) {
   return (
     <>
       {tab !== null && (
-        <span role="status" className="self-center text-label text-up">
+        <span role="status" className="self-center text-label text-up empty:absolute">
           {copied ? t('tabs.link_copied').replace('{name}', tab.name) : ''}
         </span>
       )}
@@ -94,8 +94,8 @@ interface ActionsProps extends HeaderProps {
 function HeaderActions({ dashboard, admin, tab, canRefresh, applied, saved, onArrange, exporter, shareOpen, onShareOpen }: ActionsProps) {
   const queryClient = useQueryClient();
   return (
-    <div role="group" aria-label={t('dashboard.actions')} className="flex flex-wrap gap-2">
-      <span role="status" className="self-center text-label text-up">
+    <div role="group" aria-label={t('dashboard.actions')} className="flex flex-wrap gap-2 max-phone:gap-1.5">
+      <span role="status" className="self-center text-label text-up empty:absolute">
         {saved ? t('arrange.saved') : ''}
       </span>
       <CopyLink tab={tab} />

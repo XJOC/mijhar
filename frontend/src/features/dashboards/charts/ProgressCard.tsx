@@ -1,7 +1,9 @@
+import type { CSSProperties } from 'react';
+
 import type { QueryResult, VisualConfig } from '../../../api/types';
-import { t } from '../../../i18n';
+import { t, type MessageKey } from '../../../i18n';
 import { ChartProblemView } from './ChartProblemView';
-import { formatShare } from './format';
+import { formatCell, formatShare } from './format';
 import { Figure, KpiFigure, Triangle, Value } from './kpiParts';
 import { computeProgress, type Progress } from './progress';
 import { progressText } from './readerText';
@@ -42,7 +44,27 @@ function Goal({ progress }: { progress: Progress }) {
   );
 }
 
-/** Under the track: the share and what remains; past the goal, by how much and the goal itself. Under 230px only the first stays. */
+// What "من <goal>" takes beside the figure, in pixels: the word and the gap, then each mono character.
+const GOAL_WORD_PX = 40;
+const GOAL_CHAR_PX = 8.4;
+
+/**
+ * "من <goal>": beside the figure, or in the foot of a cell under 250px, where
+ * the line has no room for both. `word` is what the foot says before the goal
+ * in a wider cell.
+ */
+function FootGoal({ progress, word }: { progress: Progress; word: MessageKey }) {
+  return (
+    <>
+      <span className="@max-[250px]:hidden">{t(word)}</span>
+      <span className="hidden @max-[250px]:inline">
+        {t('progress.of')} <Goal progress={progress} />
+      </span>
+    </>
+  );
+}
+
+/** Under the track: the share and what remains; past the goal, by how much and the goal itself. */
 function Foot({ progress }: { progress: Progress }) {
   if (progress.ratio === null) {
     return null;
@@ -53,14 +75,19 @@ function Foot({ progress }: { progress: Progress }) {
       <p className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-label text-muted">
         <span className={`inline-flex items-center gap-0.75 font-medium ${tone}`}>
           <Triangle up />
-          <span className="@max-[230px]:hidden">{t('progress.over_by')}</span>
-          <span className="hidden @max-[230px]:inline">{t('progress.over_short')}</span>
+          <span className="@max-[250px]:hidden">{t('progress.over_by')}</span>
+          <span className="hidden @max-[250px]:inline">{t('progress.over_short')}</span>
           <span dir="ltr" className="font-mono">
             {formatShare(progress.overshoot)}
           </span>
         </span>
-        <span className="@max-[230px]:hidden">
-          {t('progress.goal')} <Goal progress={progress} />
+        <span>
+          <span className="@max-[250px]:hidden">
+            {t('progress.goal')} <Goal progress={progress} />
+          </span>
+          <span className="hidden @max-[250px]:inline">
+            {t('progress.of')} <Goal progress={progress} />
+          </span>
         </span>
       </p>
     );
@@ -71,10 +98,10 @@ function Foot({ progress }: { progress: Progress }) {
         <b dir="ltr" className="font-mono font-medium text-ink">
           {formatShare(progress.ratio)}
         </b>{' '}
-        {t('progress.of_goal')}
+        <FootGoal progress={progress} word="progress.of_goal" />
       </span>
       {progress.remaining !== null && (
-        <span className="@max-[230px]:hidden">
+        <span className="@max-[250px]:hidden">
           {t('progress.remaining')}{' '}
           <span dir="ltr" className="font-mono text-figure">
             <Value value={progress.remaining} money={progress.money} decimals={progress.decimals} />
@@ -92,11 +119,17 @@ export function ProgressCard({ result, visual, title }: ProgressCardProps) {
     return <ChartProblemView problem={computed.problem} />;
   }
   const { progress } = computed;
+  // Without a ratio there is no foot, so the goal stays beside the figure in every cell.
+  const moves = progress.ratio !== null;
+  const goalRoom = GOAL_WORD_PX + (formatCell(progress.goalCell).length + (progress.money ? 1.5 : 0)) * GOAL_CHAR_PX;
   return (
     <div role="group" aria-label={progressText(title, progress)} className="mt-0.5 flex flex-col gap-1.5">
-      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+      <div
+        style={{ '--goal-room': `${goalRoom.toFixed(0)}px` } as CSSProperties}
+        className={`flex flex-wrap items-baseline gap-x-2 gap-y-0.5 *:self-baseline [--figure-room:var(--goal-room)] ${moves ? '@max-[250px]:[--figure-room:0px]' : ''}`}
+      >
         <KpiFigure cell={progress.value} money={progress.money} />
-        <span className="text-label whitespace-nowrap text-muted">
+        <span className={`text-label whitespace-nowrap text-muted ${moves ? '@max-[250px]:hidden' : ''}`}>
           {t('progress.of')} <Goal progress={progress} />
         </span>
       </div>

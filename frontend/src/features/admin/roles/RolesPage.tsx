@@ -24,7 +24,7 @@ const MAX_ROLES = 500;
 function Group({ title, note, label, children }: { title: string; note: ReactNode; label: string; children: ReactNode }) {
   return (
     <section aria-label={label} className="mt-4 overflow-hidden rounded-md border border-seam bg-panel">
-      <div className="flex min-h-9 items-center gap-2 border-b border-seam bg-bg/50 px-4 text-label text-muted max-phone:px-3">
+      <div className="flex min-h-field items-center gap-2 border-b border-seam bg-bg/50 px-4 text-label text-muted max-phone:px-3">
         <b className="font-semibold text-ink">{title}</b>
         <span className="ms-auto">{note}</span>
       </div>
@@ -110,7 +110,7 @@ function Lists({ data }: { data: RoleData }) {
     <>
       {deletion.deleted !== null && (
         <p role="status" className="mt-3 flex items-center gap-2 text-label text-up">
-          <Icon name="check" size={14} />
+          <Icon name="check" size={16} />
           {fill(t('roles.deleted'), { name: quoted(deletion.deleted) })}
         </p>
       )}

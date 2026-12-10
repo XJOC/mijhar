@@ -64,7 +64,7 @@ export function ThemeChoice() {
               tabIndex={on ? 0 : -1}
               onClick={() => setThemeChoice(option.value)}
               onKeyDown={(event) => onKeyDown(event, index)}
-              className="h-7 flex-1 whitespace-nowrap rounded-sm px-2 text-label text-ink-2 transition-colors duration-150 ease-standard hover:text-ink aria-checked:bg-panel-2 aria-checked:font-medium aria-checked:text-ink aria-checked:shadow-[inset_0_0_0_1px_var(--color-seam-strong)]"
+              className="h-option flex-1 whitespace-nowrap rounded-sm px-2 text-label text-ink-2 transition-colors duration-150 ease-standard hover:text-ink aria-checked:bg-panel-2 aria-checked:font-medium aria-checked:text-ink aria-checked:shadow-[inset_0_0_0_1px_var(--color-seam-strong)]"
             >
               {t(option.label)}
             </button>
