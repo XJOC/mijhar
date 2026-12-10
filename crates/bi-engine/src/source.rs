@@ -11,6 +11,7 @@ use std::time::Duration;
 
 use sqlx::mysql::{MySqlConnectOptions, MySqlPool};
 use sqlx::postgres::PgPool;
+use sqlx::sqlite::SqlitePool;
 use tokio::time::Instant;
 
 use crate::EngineError;
@@ -18,13 +19,14 @@ use crate::executor::{Fetched, Sink};
 use crate::explorer::Catalog;
 use crate::limits::Limits;
 use crate::template::Rendered;
-use crate::{mysql, postgres};
+use crate::{mysql, postgres, sqlite};
 
 /// Engines a project can use. A variant is added when its engine is built.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SourceKind {
     MySql,
     Postgres,
+    Sqlite,
 }
 
 impl SourceKind {
@@ -34,6 +36,7 @@ impl SourceKind {
         match kind {
             "mysql" => Ok(Self::MySql),
             "postgres" => Ok(Self::Postgres),
+            "sqlite" => Ok(Self::Sqlite),
             _ => Err(EngineError::SourceKindUnsupported),
         }
     }
@@ -47,7 +50,8 @@ pub struct ProjectSource {
     pub kind: SourceKind,
     pub connection: Connection,
     /// The only database the project's queries may name. For PostgreSQL the
-    /// connection URL names the database, so this is the only schema.
+    /// connection URL names the database, so this is the only schema. SQLite
+    /// has the one file, whose own name is `main`.
     pub db_name: String,
     pub max_connections: u32,
     pub limits: Limits,
@@ -92,6 +96,7 @@ pub enum Connection {
 pub(crate) enum Pool {
     MySql(MySqlPool),
     Postgres(PgPool),
+    Sqlite(SqlitePool),
 }
 
 impl Pool {
@@ -113,6 +118,9 @@ impl Pool {
             Self::Postgres(pool) => {
                 postgres::read::read(pool, rendered, limits, sink, page_rows, deadline).await
             }
+            Self::Sqlite(pool) => {
+                sqlite::read::read(pool, rendered, limits, sink, page_rows, deadline).await
+            }
         }
     }
 
@@ -120,6 +128,7 @@ impl Pool {
         match self {
             Self::MySql(pool) => mysql::catalog::load(pool, db_name, deadline).await,
             Self::Postgres(pool) => postgres::catalog::load(pool, db_name, deadline).await,
+            Self::Sqlite(pool) => sqlite::catalog::load(pool, deadline).await,
         }
     }
 
@@ -127,6 +136,7 @@ impl Pool {
         match self {
             Self::MySql(pool) => pool.close().await,
             Self::Postgres(pool) => pool.close().await,
+            Self::Sqlite(pool) => pool.close().await,
         }
     }
 }
@@ -289,10 +299,15 @@ fn open(project: &ProjectSource) -> Result<Pool, EngineError> {
         // The URL names the database; `db_name` is the schema, which goes
         // into the session's search path.
         SourceKind::Postgres => Ok(Pool::Postgres(postgres::session::pool(
-            postgres::session::connect_options(&postgres_url(project)?)?,
+            postgres::session::connect_options(&url_alone(project)?)?,
             project.max_connections,
             project.query_timeout,
             &project.db_name,
+        ))),
+        // The file is the database, so nothing else names one.
+        SourceKind::Sqlite => Ok(Pool::Sqlite(sqlite::session::pool(
+            sqlite::session::connect_options(&url_alone(project)?, project.query_timeout)?,
+            project.max_connections,
         ))),
     }
 }
@@ -307,9 +322,12 @@ fn env_url(project: &ProjectSource, key: &str) -> Result<String, EngineError> {
     })
 }
 
-/// PostgreSQL connects through its URL alone: it needs a database name apart
-/// from the schema, which the fields do not have (plan 2.22).
-fn postgres_url(project: &ProjectSource) -> Result<String, EngineError> {
+/// PostgreSQL and SQLite connect through the URL alone. PostgreSQL needs a
+/// database name apart from the schema, which the fields do not have (plan
+/// 2.22). SQLite is a file, whose path the administrator of the server writes
+/// in the environment and an administrator of the screen cannot choose (plan
+/// 2.34).
+fn url_alone(project: &ProjectSource) -> Result<String, EngineError> {
     match &project.connection {
         Connection::EnvUrl(key) => env_url(project, key),
         Connection::Fields { .. } => Err(EngineError::SourceKindUnsupported),
@@ -362,7 +380,8 @@ mod tests {
     fn engines_not_built_yet_are_refused() {
         assert_eq!(SourceKind::from_name("mysql"), Ok(SourceKind::MySql));
         assert_eq!(SourceKind::from_name("postgres"), Ok(SourceKind::Postgres));
-        for kind in ["sqlite", "MYSQL", "Postgres", "postgresql", ""] {
+        assert_eq!(SourceKind::from_name("sqlite"), Ok(SourceKind::Sqlite));
+        for kind in ["SQLite", "sqlite3", "MYSQL", "Postgres", "postgresql", ""] {
             assert_eq!(
                 SourceKind::from_name(kind),
                 Err(EngineError::SourceKindUnsupported)
@@ -483,7 +502,7 @@ mod tests {
         fn mysql(pool: Pool) -> MySqlPool {
             match pool {
                 Pool::MySql(pool) => pool,
-                Pool::Postgres(_) => panic!("expected a MySQL pool"),
+                Pool::Postgres(_) | Pool::Sqlite(_) => panic!("expected a MySQL pool"),
             }
         }
 

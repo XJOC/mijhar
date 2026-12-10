@@ -10,15 +10,18 @@ use crate::source::SourceKind;
 use crate::template::{comment_end, quoted_end};
 
 pub(super) fn check(sql: &str, kind: SourceKind) -> Result<(), EngineError> {
+    if kind == SourceKind::Sqlite {
+        return check_sqlite(sql);
+    }
     let postgres = kind == SourceKind::Postgres;
     let mut i = 0;
     while let Some(rest) = sql.get(i..).filter(|rest| !rest.is_empty()) {
-        if let Some(end) = quoted_end(sql, i, postgres) {
+        if let Some(end) = quoted_end(sql, i, kind) {
             if postgres {
                 check_dollar_tag(sql.get(i..end).unwrap_or_default())?;
             }
             i = end;
-        } else if let Some(end) = comment_end(sql, i, postgres) {
+        } else if let Some(end) = comment_end(sql, i, kind) {
             if !postgres {
                 check_comment(sql.get(i..end).unwrap_or_default())?;
             }
@@ -33,6 +36,19 @@ pub(super) fn check(sql: &str, kind: SourceKind) -> Result<(), EngineError> {
         }
     }
     Ok(())
+}
+
+/// SQLite reads a query up to its first NUL byte and `sqlparser` reads past it,
+/// so the text after one is a query the guard saw and SQLite never runs, or the
+/// other way round. No report writes a NUL, so none is let in. Nothing else
+/// here: SQLite has no executable comment, and `--` and `/* */` end where the
+/// parser ends them.
+fn check_sqlite(sql: &str) -> Result<(), EngineError> {
+    if sql.contains('\0') {
+        Err(EngineError::SqlUnsupported)
+    } else {
+        Ok(())
+    }
 }
 
 /// MySQL runs the body of `/*! ... */` and MariaDB that of `/*M! ... */`,

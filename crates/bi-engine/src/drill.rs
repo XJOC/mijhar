@@ -26,7 +26,9 @@ pub struct RowsBy<'a> {
 /// The marker follows the source's own variables, so PostgreSQL numbers it
 /// after the last of them. PostgreSQL declares the bound text as `text` and
 /// does not compare it with a number or a date, so the column is cast to
-/// text there. A column the source does not return is the database's error.
+/// text there, and in SQLite, where a column the source computes has no type
+/// to turn the text into the number it holds. A column the source does not
+/// return is the database's error.
 pub(crate) fn wrap(
     rendered: Rendered,
     by: &RowsBy<'_>,
@@ -41,6 +43,7 @@ pub(crate) fn wrap(
     let column = match kind {
         SourceKind::MySql => column,
         SourceKind::Postgres => format!("CAST({column} AS text)"),
+        SourceKind::Sqlite => format!("CAST({column} AS TEXT)"),
     };
     let sql = format!(
         "SELECT * FROM (\n{source}\n) AS {ALIAS} WHERE {column} = {}",

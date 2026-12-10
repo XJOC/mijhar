@@ -15,6 +15,7 @@ mod log_probe;
 mod mysql;
 mod postgres;
 pub mod source;
+mod sqlite;
 pub mod template;
 pub mod xlsx;
 

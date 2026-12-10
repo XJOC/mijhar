@@ -16,7 +16,7 @@ use sqlparser::tokenizer::{Token, TokenWithSpan, Tokenizer};
 
 use crate::EngineError;
 use crate::source::SourceKind;
-use crate::{mysql, postgres};
+use crate::{mysql, postgres, sqlite};
 
 mod lexical;
 
@@ -24,6 +24,7 @@ fn dialect(kind: SourceKind) -> &'static dyn Dialect {
     match kind {
         SourceKind::MySql => &mysql::dialect::DIALECT,
         SourceKind::Postgres => &postgres::dialect::DIALECT,
+        SourceKind::Sqlite => &sqlite::dialect::DIALECT,
     }
 }
 
@@ -33,8 +34,8 @@ pub fn check(sql: &str, project_db: &str) -> Result<(), EngineError> {
 }
 
 /// Accepts `sql` only if it is one read-only query that touches no database
-/// (MySQL) or schema (PostgreSQL) other than `project_db`, which is the
-/// project's `db_name`.
+/// (MySQL), schema (PostgreSQL) or attached file (SQLite) other than
+/// `project_db`, which is the project's `db_name`.
 pub fn check_for(sql: &str, project_db: &str, kind: SourceKind) -> Result<(), EngineError> {
     lexical::check(sql, kind)?;
     // One tokenizer pass serves both the type check and the parser.
@@ -43,6 +44,9 @@ pub fn check_for(sql: &str, project_db: &str, kind: SourceKind) -> Result<(), En
         .map_err(unsupported)?;
     if kind == SourceKind::Postgres && tokens.iter().any(names_catalog_type) {
         return Err(EngineError::SqlForbiddenFunction);
+    }
+    if kind == SourceKind::Sqlite && tokens.iter().any(is_split_bracket_name) {
+        return Err(EngineError::SqlUnsupported);
     }
     let statements = Parser::new(dialect(kind))
         .with_tokens_with_locations(tokens)
@@ -70,6 +74,15 @@ fn unsupported(error: impl Display) -> EngineError {
 /// `regclass 'x'` and a column definition all name the type.
 fn names_catalog_type(token: &TokenWithSpan) -> bool {
     matches!(&token.token, Token::Word(word) if postgres::dialect::is_catalog_type(&word.value))
+}
+
+/// `[a]]b]` is one name to `sqlparser`, which doubles a closing bracket as it
+/// does a quote, and `[a]` followed by a stray `]` to SQLite, which has no such
+/// escape and refuses the query. Both end in a refusal today; a name with a
+/// bracket in it is refused here so that no later reading of it can differ.
+fn is_split_bracket_name(token: &TokenWithSpan) -> bool {
+    matches!(&token.token, Token::Word(word)
+        if word.quote_style == Some('[') && word.value.contains(']'))
 }
 
 /// Walks the whole AST, so a rule holds in every clause, subquery, CTE and
@@ -110,6 +123,10 @@ impl Visitor for Guard<'_> {
 
     fn pre_visit_relation(&mut self, relation: &ObjectName) -> ControlFlow<EngineError> {
         let name = self.check_qualified(relation)?;
+        // SQLite's own tables are `main.sqlite_master` as much as `sqlite_master`.
+        if self.kind == SourceKind::Sqlite && sqlite::dialect::is_system_relation(&name.value) {
+            return ControlFlow::Break(EngineError::SqlForeignDatabase);
+        }
         match relation.0.len() {
             1 => self.check_unqualified(name),
             _ => ControlFlow::Continue(()),
@@ -157,6 +174,7 @@ impl Guard<'_> {
             let forbidden = match self.kind {
                 SourceKind::MySql => mysql::dialect::is_forbidden_function(&last.value),
                 SourceKind::Postgres => postgres::dialect::is_forbidden_function(&last.value),
+                SourceKind::Sqlite => sqlite::dialect::is_forbidden_function(&last.value),
             };
             if forbidden {
                 return ControlFlow::Break(EngineError::SqlForbiddenFunction);
@@ -222,6 +240,8 @@ impl Guard<'_> {
         let keyword = match self.kind {
             SourceKind::MySql => mysql::dialect::is_session_name(&name.value),
             SourceKind::Postgres => postgres::dialect::is_session_name(&name.value),
+            // SQLite has no keyword that tells who the connection is.
+            SourceKind::Sqlite => false,
         };
         if keyword && name.quote_style.is_none() {
             return ControlFlow::Break(EngineError::SqlForbiddenFunction);
@@ -247,11 +267,13 @@ impl Guard<'_> {
     }
 
     /// MySQL on Linux treats database names case-sensitively, so the match is
-    /// exact. PostgreSQL folds an unquoted schema name to lower case first.
+    /// exact. PostgreSQL folds an unquoted schema name to lower case first, and
+    /// SQLite ignores the case of ASCII letters.
     fn check_database(&self, db: &Ident) -> ControlFlow<EngineError> {
         let same = match self.kind {
             SourceKind::MySql => db.value == self.project_db,
             SourceKind::Postgres => postgres::dialect::folded(db) == self.project_db,
+            SourceKind::Sqlite => sqlite::dialect::is_project_schema(&db.value, self.project_db),
         };
         if same {
             ControlFlow::Continue(())
@@ -881,3 +903,5 @@ mod tests {
 
 #[cfg(test)]
 mod boundary_tests;
+#[cfg(test)]
+mod sqlite_tests;

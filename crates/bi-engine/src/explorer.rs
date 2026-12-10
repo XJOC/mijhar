@@ -269,13 +269,15 @@ fn build(
         let column = column(table, search.column)?;
         // `!` and not the default `\`, whose meaning depends on the server's
         // settings. MySQL compares case-insensitively by collation; PostgreSQL
-        // needs `ILIKE`, and a cast, since `LIKE` takes only text.
+        // needs `ILIKE`, and a cast, since `LIKE` takes only text. SQLite's
+        // `LIKE` ignores the case of ASCII letters and turns a number into
+        // text itself.
         let target = match kind {
-            SourceKind::MySql => quote(&column.name, kind),
+            SourceKind::MySql | SourceKind::Sqlite => quote(&column.name, kind),
             SourceKind::Postgres => format!("CAST({} AS text)", quote(&column.name, kind)),
         };
         let operator = match kind {
-            SourceKind::MySql => "LIKE",
+            SourceKind::MySql | SourceKind::Sqlite => "LIKE",
             SourceKind::Postgres => "ILIKE",
         };
         let marker = marker(kind, binds.len());
@@ -288,7 +290,11 @@ fn build(
         let name = quote(&column.name, kind);
         let marker = marker(kind, binds.len());
         match kind {
-            SourceKind::MySql => sql.push_str(&format!("{keyword}{name} = {marker}")),
+            // SQLite gives the bound text the column's own affinity, so a number
+            // column compares it as the number.
+            SourceKind::MySql | SourceKind::Sqlite => {
+                sql.push_str(&format!("{keyword}{name} = {marker}"));
+            }
             // A text value does not compare with a number or a date column
             // in PostgreSQL, so the bound text is cast to the column's own
             // type, which the server's catalog spelled. The column stays bare
