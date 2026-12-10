@@ -5,7 +5,7 @@ import { fill } from '../../dashboards/drill';
 import type { FolderIndex, FolderNode } from './folderIndex';
 import { accessMap, accessOf, normalized, type Grants } from './grants';
 
-/** What a role or a person can do, in three parts; an empty part is one they cannot. */
+/** What a role lets its holders do, in three parts; an empty part is one they cannot. */
 export interface Sentence {
   views: string;
   builds: string;

@@ -234,7 +234,6 @@
   "roles.level.no": "No",
   "roles.level.view": "Views",
   "roles.level.build": "Builds",
-  "roles.level.name_only": "Name only",
   "roles.level.from": "From {name}",
   "roles.level.build_from": "Builds, from {name}",
   "roles.level.view_from": "Viewed through {name}",

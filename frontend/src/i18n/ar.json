@@ -282,7 +282,6 @@
   "roles.level.no": "لا",
   "roles.level.view": "يشاهد",
   "roles.level.build": "يبني",
-  "roles.level.name_only": "اسمه فقط",
   "roles.level.from": "من {name}",
   "roles.level.build_from": "يبني، من {name}",
   "roles.level.view_from": "يشاهده من {name}",

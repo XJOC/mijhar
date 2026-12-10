@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { accessMap, accessOf, combined, grantsOf, normalized, roleInput, sameGrants } from './grants';
+import { accessMap, accessOf, grantsOf, normalized, roleInput, sameGrants } from './grants';
 import { grants, INDEX } from './testTree';
 
 describe('the access a folder inherits', () => {
@@ -53,11 +53,4 @@ test('a role is read from the server and sent back trimmed and normalized', () =
     ],
     databases: [{ project_id: 1 }],
   });
-});
-
-test('a person has the stronger of their role and their own grants', () => {
-  const both = combined(grants({ 11: 'build' }, [1]), grants({ 11: 'view', 21: 'view' }, [2]));
-  expect(both.folders.get(11)).toBe('build');
-  expect(both.folders.get(21)).toBe('view');
-  expect([...both.databases]).toEqual([1, 2]);
 });
