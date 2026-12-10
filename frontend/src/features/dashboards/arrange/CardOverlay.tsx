@@ -45,10 +45,13 @@ function Silhouette({ widget }: { widget: Widget }) {
   if (path === undefined) {
     return <span className="flex-1" />;
   }
+  const blocks = glyph === 'bars' || glyph === 'kpi';
   return (
     <span className="min-h-0 flex-1 text-seam-strong">
-      <svg viewBox="0 0 120 40" preserveAspectRatio={glyph === 'kpi' ? 'xMaxYMid meet' : 'none'} aria-hidden="true" className="block size-full ltr:-scale-x-100">
-        <path d={path} fill="none" stroke="currentColor" strokeWidth={glyph === 'bars' || glyph === 'kpi' ? 6 : 1.5} />
+      {/* Bars and the figure hang from the inline start; time in a line chart runs left to right in either direction. */}
+      <svg viewBox="0 0 120 40" preserveAspectRatio={glyph === 'kpi' ? 'xMaxYMid meet' : 'none'} aria-hidden="true" className={`block size-full ${blocks ? 'ltr:-scale-x-100' : ''}`}>
+        {/* Lines and rules keep their weight however large the card is; the blocks of bars scale with it. */}
+        <path d={path} fill="none" stroke="currentColor" {...(blocks ? { strokeWidth: 6 } : { strokeWidth: 2, vectorEffect: 'non-scaling-stroke' })} />
       </svg>
     </span>
   );
@@ -66,7 +69,7 @@ function Blueprint({ widget, title, box, spaced }: Pick<OverlayProps, 'widget' |
             {t(cardTypeLabel(widget))}
           </span>
           <Silhouette widget={widget} />
-          <span dir="ltr" className="self-end font-mono text-figure font-medium text-ink-2 ltr:self-start">
+          <span dir="ltr" className="self-start font-mono text-figure font-medium text-ink-2">
             {box.width} × {box.height}
           </span>
         </>
@@ -92,7 +95,9 @@ function Corner({ on, onPointerDown }: { on: boolean; onPointerDown: PointerEven
       onPointerDown={onPointerDown}
       className={`absolute end-0 bottom-0 grid size-6.5 cursor-nesw-resize touch-none place-items-center hover:text-ink ltr:cursor-nwse-resize ${on ? 'text-accent-text' : 'text-muted'}`}
     >
-      <span className="size-2.5 rounded-ee-hair border-e-2 border-b-2 border-current" />
+      <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" className="ltr:-scale-x-100">
+        <path d="M1 0V7a2 2 0 0 0 2 2h7" fill="none" stroke="currentColor" strokeWidth="2" />
+      </svg>
     </span>
   );
 }

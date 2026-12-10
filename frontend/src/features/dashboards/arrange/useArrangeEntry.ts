@@ -24,6 +24,13 @@ export function useArrangeEntry(dashboardId: number, admin: boolean) {
     return () => window.clearTimeout(timer);
   }, [saved]);
   const board = { pathname: `/dashboards/${String(dashboardId)}`, search: location.search };
+  // Anyone else who opens the address gets the board itself, with its sidebar.
+  const misplaced = here && !admin;
+  useEffect(() => {
+    if (misplaced) {
+      void navigate({ pathname: `/dashboards/${String(dashboardId)}`, search: location.search }, { replace: true });
+    }
+  }, [misplaced, dashboardId, location.search, navigate]);
   return {
     arranging: here && admin,
     saved,

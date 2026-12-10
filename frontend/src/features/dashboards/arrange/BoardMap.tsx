@@ -55,10 +55,12 @@ function Block({ widget, box, session, actions }: { widget: Widget; box: Box; se
 
 /** "4 أعمدة وصفان": the board's size above the map. */
 function MapHead({ rows }: { rows: number }) {
+  // An empty board still draws one row of free cells.
+  const drawn = Math.max(rows, 1);
   return (
     <div className="flex items-center justify-between gap-3">
       <h2 className="text-title font-semibold">{t('arrange.map')}</h2>
-      <span className="text-label text-muted">{joinList([t('arrange.four_columns'), plural('table.rows', rows, String(rows))])}</span>
+      <span className="text-label text-muted">{joinList([t('arrange.four_columns'), plural('table.rows', drawn, String(drawn))])}</span>
     </div>
   );
 }

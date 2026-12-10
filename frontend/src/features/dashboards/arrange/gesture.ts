@@ -67,6 +67,8 @@ function listen(signal: AbortSignal, on: { move: (at: Point) => void; release: (
 }
 
 export function startGesture(target: GestureTarget, event: Pick<PointerEvent, 'clientX' | 'clientY'>, handlers: GestureHandlers): Gesture {
+  // A card caught while it still glides to its cell would be measured on the way there.
+  target.element.getAnimations?.().forEach((glide) => glide.finish());
   const rect = target.element.getBoundingClientRect();
   const rtl = getComputedStyle(target.element).direction === 'rtl';
   const press = {
