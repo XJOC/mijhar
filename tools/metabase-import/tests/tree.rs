@@ -202,7 +202,7 @@ async fn the_report_counts_the_tree_and_what_was_left_out() {
 async fn a_dry_run_shows_the_tree_to_be_created_and_writes_nothing() {
     let (_dir, db, pool) = setup().await.unwrap();
     let tree = "\
-* «تحليلاتنا» (جديد): 1
+* «تحليلاتنا» (جديد): 1، أسئلة: 2
 * «Empty» (جديد): 0
 * «Marketing» (جديد): 1
   * «Weekly» (جديد): 1

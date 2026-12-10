@@ -1,18 +1,17 @@
-//! The mijhar folder each Metabase dashboard lands in, and the folders the
-//! import mirrors Metabase's collection tree with. A folder without a parent
+//! The mijhar folder each Metabase dashboard and question lands in, and the
+//! folders the import mirrors Metabase's collection tree with. A folder without a parent
 //! is a project, and no folder belongs to a database.
 
 use std::collections::{HashMap, HashSet};
 
 use bi_store::folder_tree::{MAX_DEPTH, MAX_FOLDERS};
 
-use super::{Existing, PlannedDashboard};
+use super::{Existing, Plan};
 use crate::collections::{Collections, FolderPath, LeftOut, folder_name};
-use crate::export::{Card, Dashboard};
-use crate::mailings::ExportBoard;
+use crate::export::{Card, Collection, Dashboard};
 
-/// The project that takes the dashboards of Metabase's root collection
-/// (plan 2.31).
+/// The project that takes the dashboards and questions of Metabase's root
+/// collection (plan 2.31).
 const ROOT_PROJECT: &str = "تحليلاتنا";
 
 /// The folders the import uses, and what it leaves out of the tree.
@@ -41,6 +40,8 @@ pub(crate) struct PlannedFolder {
     pub(crate) exists: bool,
     /// The dashboards this run writes into it.
     pub(crate) dashboards: usize,
+    /// And the saved questions.
+    pub(crate) questions: usize,
 }
 
 /// Why the tree does not fit mijhar. Found before anything is written.
@@ -91,7 +92,28 @@ pub(super) fn place(
     collections: &Collections,
     cards: &HashMap<i64, &Card>,
 ) -> Result<FolderPath, LeftOut> {
-    let Some(id) = dashboard.collection_id else {
+    let named = dashboard.collection.as_ref();
+    place_in(dashboard.collection_id, named, collections, cards)
+}
+
+/// Where a card's question goes, by the same rule.
+pub(super) fn place_card(
+    card: &Card,
+    collections: &Collections,
+    cards: &HashMap<i64, &Card>,
+) -> Result<FolderPath, LeftOut> {
+    let named = card.collection.as_ref();
+    place_in(card.collection_id, named, collections, cards)
+}
+
+/// `named` is the collection as the dashboard or card itself names it.
+fn place_in(
+    id: Option<i64>,
+    named: Option<&Collection>,
+    collections: &Collections,
+    cards: &HashMap<i64, &Card>,
+) -> Result<FolderPath, LeftOut> {
+    let Some(id) = id else {
         return Ok(vec![ROOT_PROJECT.to_owned()]);
     };
     if let Some(place) = collections.place(id) {
@@ -100,7 +122,7 @@ pub(super) fn place(
     // A collection the list lacks becomes a project: older exports have no
     // list, and then the name comes from the dashboard or from any card in
     // the same collection.
-    let named = dashboard.collection.as_ref().or_else(|| {
+    let named = named.or_else(|| {
         cards
             .values()
             .filter(|c| c.collection_id == Some(id))
@@ -110,15 +132,10 @@ pub(super) fn place(
     Ok(vec![folder_name(name, id)])
 }
 
-/// Every collection's folder, empty or not, and what else holds a dashboard
-/// of `boards`, which names those written before too: the root project, or a
-/// collection the export does not list. `dashboards` are the new ones.
-pub(super) fn tree(
-    collections: &Collections,
-    boards: &[ExportBoard],
-    dashboards: &[PlannedDashboard],
-    existing: &Existing,
-) -> Folders {
+/// Every collection's folder, empty or not, and what else holds a question or
+/// a dashboard of `plan`, its dashboards written before included: the root
+/// project, or a collection the export does not list.
+pub(super) fn tree(collections: &Collections, plan: &Plan, existing: &Existing) -> Folders {
     let mut out = Folders {
         hidden_parents: collections.hidden_parents(),
         flat_export: !collections.is_nested(),
@@ -137,7 +154,9 @@ pub(super) fn tree(
     // Parents first, so each is added with its own place among its
     // siblings; the sort keeps Metabase's order within a level.
     kept.sort_by_key(|(path, _)| path.len());
-    let used = boards.iter().map(|board| board.key.0.as_slice());
+    let boards = plan.boards.iter().map(|board| board.key.0.as_slice());
+    let questions = plan.questions.planned.iter();
+    let used = boards.chain(questions.map(|question| question.folder.as_slice()));
     let root = [ROOT_PROJECT.to_owned()];
     if used.clone().any(|path| path == root) {
         kept.insert(0, (&root, None));
@@ -157,15 +176,11 @@ pub(super) fn tree(
                 collection: collection.filter(|_| end == path.len()),
                 exists: existing.folders.contains_key(prefix),
                 dashboards: 0,
+                questions: 0,
             });
         }
     }
-    for dashboard in dashboards {
-        let at = order.get(dashboard.folder.as_slice());
-        if let Some(folder) = at.and_then(|at| out.planned.get_mut(*at)) {
-            folder.dashboards += 1;
-        }
-    }
+    count(&mut out, &order, plan);
     // A folder, then all that is in it, then its next sibling.
     out.planned.sort_by_cached_key(|folder| {
         let prefixes = (1..=folder.path.len()).map(|end| &folder.path[..end]);
@@ -173,6 +188,22 @@ pub(super) fn tree(
         places.collect::<Vec<_>>()
     });
     out
+}
+
+/// What each folder gets in this run.
+fn count(folders: &mut Folders, order: &HashMap<&[String], usize>, plan: &Plan) {
+    let mut at = |path: &FolderPath, add: fn(&mut PlannedFolder)| {
+        let found = order.get(path.as_slice());
+        if let Some(folder) = found.and_then(|at| folders.planned.get_mut(*at)) {
+            add(folder);
+        }
+    };
+    for dashboard in &plan.dashboards {
+        at(&dashboard.folder, |folder| folder.dashboards += 1);
+    }
+    for question in plan.questions.new_ones() {
+        at(&question.folder, |folder| folder.questions += 1);
+    }
 }
 
 #[cfg(test)]
@@ -240,6 +271,9 @@ mod tests {
             ("Zeta/Monthly", 0),
             ("Zeta/Weekly", 0),
             ("Zeta/Weekly/Deep", 1),
+            // The card's own collection, which the list lacks: its question
+            // goes there.
+            ("Sales", 0),
         ];
         assert_eq!(got, expected.map(|(p, n)| (p.to_owned(), n)));
     }
@@ -259,6 +293,7 @@ mod tests {
             collection: i64::try_from(depth).ok(),
             exists,
             dashboards: 0,
+            questions: 0,
         }
     }
 

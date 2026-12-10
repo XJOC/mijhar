@@ -66,6 +66,7 @@ pub(crate) fn translate<'a>(
             aggregations: translated.aggregations,
             definition: translated.definition,
         }),
+        question: None,
     })
 }
 

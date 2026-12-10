@@ -1,4 +1,4 @@
-//! Moves Metabase SQL dashboards into mijhar. Reads an export folder and the
+//! Moves Metabase SQL questions and dashboards into mijhar. Reads an export folder and the
 //! mijhar SQLite file; never connects to Metabase or MySQL.
 
 mod builder;
@@ -32,7 +32,7 @@ use sqlx::SqlitePool;
 
 use crate::classify::Targets;
 use crate::export::Export;
-use crate::plan::{Existing, Plan, TreeLimit};
+use crate::plan::{Existing, Plan, QuestionLimit, TreeLimit};
 use crate::report::Report;
 use crate::store::StoreStepError;
 
@@ -74,6 +74,8 @@ enum ImportError {
     Store(#[from] StoreStepError),
     #[error(transparent)]
     TreeLimit(#[from] TreeLimit),
+    #[error(transparent)]
+    QuestionLimit(#[from] QuestionLimit),
     #[error("could not write the report to {path}")]
     Report {
         path: PathBuf,
@@ -127,10 +129,11 @@ fn run(cli: Cli) -> Result<(), ImportError> {
 }
 
 /// Plans against the database, and with `apply` writes the new projects, the
-/// folders and then the dashboards. The plan is made twice then: the first
-/// time the new projects have placeholder ids, which says which of them a
-/// dashboard moves into; the second has their real ids, so no placeholder is
-/// written. A tree mijhar cannot hold stops it before the first write.
+/// folders, the saved questions and then the dashboards. The plan is made
+/// twice then: the first time the new projects have placeholder ids, which
+/// says which of them a question moves into; the second has their real ids,
+/// so no placeholder is written. More folders or saved questions than mijhar
+/// holds stop it before the first write.
 async fn import(cli: &Cli, export: &Export, apply: bool) -> Result<Plan, ImportError> {
     let pool = bi_store::db::open(&cli.db)
         .await
@@ -143,6 +146,7 @@ async fn import(cli: &Cli, export: &Export, apply: bool) -> Result<Plan, ImportE
     targets.extend(resolved.targets());
     let (mut plan, existing) = planned(&pool, export, &targets).await?;
     plan.folders.check(existing.held)?;
+    plan.questions.check(existing.saved)?;
     resolved.mark_used(&plan);
     plan.mailed = mailed(&pool, export, &plan).await?;
     if apply {
@@ -152,7 +156,7 @@ async fn import(cli: &Cli, export: &Export, apply: bool) -> Result<Plan, ImportE
         targets.extend(resolved.targets());
         let (mut written, existing) = planned(&pool, export, &targets).await?;
         written.mailed = mailed(&pool, export, &written).await?;
-        store::apply(&pool, &written, &existing).await?;
+        store::apply(&pool, &mut written, &existing).await?;
         mailings::apply(&pool, &written.mailed).await?;
         plan = written;
     }

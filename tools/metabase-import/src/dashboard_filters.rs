@@ -186,7 +186,8 @@ mod tests {
             database: 2,
             target: &SHOP,
             builder: None,
-            }
+            question: None,
+        }
     }
 
     fn native(variables: &[(&str, FilterKind)]) -> NativeCard<'static> {

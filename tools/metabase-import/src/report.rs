@@ -7,6 +7,7 @@ mod labels;
 mod mailings;
 mod parity;
 mod projects;
+mod questions;
 mod share;
 
 use std::fmt::{self, Display, Formatter};
@@ -25,7 +26,10 @@ impl Display for Report<'_> {
     fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
         writeln!(f, "# تقرير نقل Metabase\n")?;
         if self.applied {
-            writeln!(f, "الوضع: كتابة. كُتب كل ما في قسم اللوحات الجديدة.\n")?;
+            writeln!(
+                f,
+                "الوضع: كتابة. كُتبت الأسئلة الجديدة وكل ما في قسم اللوحات الجديدة.\n"
+            )?;
         } else {
             writeln!(
                 f,
@@ -34,6 +38,7 @@ impl Display for Report<'_> {
         }
         self.totals(f)?;
         folders::section(f, &self.plan.folders)?;
+        questions::section(f, self.plan)?;
         projects::section(f, &self.plan.projects, self.applied)?;
         field_filters::section(f, self.plan)?;
         builder::section(f, self.plan)?;
@@ -125,7 +130,14 @@ impl Report<'_> {
             if let Some(dashboard) = &card.dashboard {
                 write!(f, " في لوحة «{dashboard}»")?;
             }
-            writeln!(f, ": {}", card_reason(&card.reason))?;
+            write!(f, ": {}", card_reason(&card.reason))?;
+            // Refused on a dashboard, a question can still move without
+            // that dashboard's filters.
+            let mut saved = self.plan.questions.planned.iter();
+            if saved.any(|question| question.card_id == card.id) {
+                write!(f, ". السؤال نفسه محفوظ في مجلده")?;
+            }
+            writeln!(f)?;
         }
         Ok(())
     }
@@ -211,7 +223,9 @@ fn card_reason(reason: &Skip) -> String {
         }
         Skip::UnmappedDatabase(None) => "لا قاعدة لها في التصدير".to_owned(),
         Skip::Rejected(code) => format!("رفضها فحص SQL برمز {code}"),
-        Skip::NoDashboard => "ليست في أي لوحة".to_owned(),
+        Skip::LeftOut(LeftOut::Personal) => "في مجموعة شخصية، ولا لوحة منقولة تعرضها".to_owned(),
+        Skip::LeftOut(LeftOut::Archived) => "في مجموعة مؤرشفة، ولا لوحة منقولة تعرضها".to_owned(),
+        Skip::Content => "لا تمر بفحص مِجهَر للسؤال المحفوظ: اسم فارغ أو إعداد غير مقبول".to_owned(),
         Skip::MissingCard => "اللوحة تشير إليها، وليست في ملف البطاقات".to_owned(),
         Skip::Builder(refusal) => format!("سؤال مبني بالواجهة لا يُترجم: {refusal}"),
     }
@@ -258,6 +272,7 @@ mod tests {
             dropped: vec!["Unused".to_owned()],
         };
         Plan {
+            questions: crate::plan::Questions::default(),
             dashboards: vec![planned],
             skipped_dashboards: vec![SkippedDashboard {
                 id: 2,

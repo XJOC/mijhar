@@ -41,7 +41,10 @@ pub(super) fn section(f: &mut Formatter<'_>, folders: &Folders) -> fmt::Result {
     if folders.planned.is_empty() {
         writeln!(f, "لا شيء.")?;
     } else {
-        writeln!(f, "العدد بعد كل مجلد هو لوحاته الجديدة.\n")?;
+        writeln!(
+            f,
+            "العدد بعد كل مجلد هو لوحاته الجديدة، ثم أسئلته الجديدة إن وُجدت.\n"
+        )?;
     }
     for folder in &folders.planned {
         let name = folder.path.last().map_or("", String::as_str);
@@ -51,7 +54,11 @@ pub(super) fn section(f: &mut Formatter<'_>, folders: &Folders) -> fmt::Result {
             "جديد"
         };
         let indent = "  ".repeat(folder.path.len().saturating_sub(1));
-        writeln!(f, "{indent}* «{name}» ({state}): {}", folder.dashboards)?;
+        write!(f, "{indent}* «{name}» ({state}): {}", folder.dashboards)?;
+        if folder.questions > 0 {
+            write!(f, "، أسئلة: {}", folder.questions)?;
+        }
+        writeln!(f)?;
     }
     left_out(f, folders)
 }

@@ -95,7 +95,8 @@ mod tests {
         assert_eq!(titles, ["card 3", "card 1", "card 2"]);
         assert_eq!(projects(planned), [Some(2), Some(1), Some(1)]);
         assert_eq!(planned.projects, [count("shop", 2), count("crm", 1)]);
-        assert_eq!(new_folders(&out), ["تحليلاتنا"]);
+        // The cards' collection too, for their saved questions.
+        assert_eq!(new_folders(&out), ["تحليلاتنا", "Sales"]);
     }
 
     #[test]

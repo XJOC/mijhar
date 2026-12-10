@@ -136,13 +136,20 @@ async fn written(pool: &SqlitePool) -> TestResult<Vec<String>> {
     Ok(out)
 }
 
-/// The id of the dashboard titled `title` in the first project.
+/// The id of the dashboard titled `title` in any project.
 async fn dashboard_id(pool: &SqlitePool, title: &str) -> TestResult<i64> {
-    let folder = roots(pool).await?;
-    let folder = folder.first().ok_or("no folder")?;
-    let summaries = dashboards::list(pool, folder.id).await?;
-    let found = summaries.iter().find(|d| d.title == title);
-    Ok(found.ok_or(format!("no dashboard {title}"))?.id)
+    for folder in roots(pool).await? {
+        let summaries = dashboards::list(pool, folder.id).await?;
+        if let Some(found) = summaries.iter().find(|d| d.title == title) {
+            return Ok(found.id);
+        }
+    }
+    Err(format!("no dashboard {title}").into())
+}
+
+/// The projects by name, in the order the sidebar shows them.
+async fn root_names(pool: &SqlitePool) -> TestResult<Vec<String>> {
+    Ok(roots(pool).await?.into_iter().map(|f| f.name).collect())
 }
 
 async fn dashboard_count(pool: &SqlitePool) -> TestResult<usize> {
@@ -179,9 +186,12 @@ async fn a_dry_run_writes_nothing_and_reports_everything() {
         "* لوحات جديدة: 2",
         "* لوحات لم تُنقل: 1",
         "* بطاقات جديدة: 7",
-        "* بطاقات لم تُنقل: 6",
+        "* بطاقات لم تُنقل: 5",
+        "* أسئلة محفوظة جديدة: 8",
+        "* لا تعرضها أي لوحة: 1",
         "* فلاتر: 7",
-        "* «Sales» (جديد): 2",
+        "* «Sales» (جديد): 2، أسئلة: 7",
+        "* «تحليلاتنا» (جديد): 0، أسئلة: 1",
         "«Warehouse» (رقم 2): لا بطاقة فيها قابلة للنقل",
         "* بطاقة رقم 3 «Builder question» في لوحة «Sales»: سؤال مبني بالواجهة",
         "* بطاقة رقم 4 «Orders in range» في لوحة «Sales»: يستعمل Field Filter لا يُحوَّل: \
@@ -198,7 +208,6 @@ async fn a_dry_run_writes_nothing_and_reports_everything() {
         "«Orders» (رقم 3) إلى «Sales». البطاقات: 3، والفلاتر: 4",
         "«Cleanup» في لوحة «Sales»: رفضها فحص SQL برمز sql_not_select",
         "«Stock levels» في لوحة «Warehouse»: قاعدتها في Metabase رقم 9",
-        "* بطاقة رقم 6 «Scratch query»: ليست في أي لوحة",
         "«Status funnel» صارت جدولاً، ونوعها في Metabase هو sankey",
         "* بطاقة بلا سؤال لم تُنقل: نوع غير معروف",
         "* الفلتر «Status» له قيمة افتراضية في Metabase، ولا تُنقل",
@@ -215,11 +224,11 @@ async fn apply_writes_the_dashboard_and_a_second_run_adds_nothing() {
     let first = stdout(import(&db, &["--apply"])).unwrap();
     assert!(first.contains("الوضع: كتابة"));
 
-    // Each collection is a project, whatever database its cards read.
+    // Each collection is a project, whatever database its cards read. The
+    // card of the root collection is on no dashboard.
+    assert_eq!(root_names(&pool).await.unwrap(), ["تحليلاتنا", "Sales"]);
     let folder_list = roots(&pool).await.unwrap();
-    assert_eq!(folder_list.len(), 1);
-    assert_eq!(folder_list[0].name, "Sales");
-    let summaries = dashboards::list(&pool, folder_list[0].id).await.unwrap();
+    let summaries = dashboards::list(&pool, folder_list[1].id).await.unwrap();
     assert_eq!(summaries.len(), 2);
     let sales = dashboard_id(&pool, "Sales").await.unwrap();
     let dashboard = dashboards::get(&pool, sales).await.unwrap();
@@ -252,7 +261,7 @@ async fn apply_writes_the_dashboard_and_a_second_run_adds_nothing() {
 
     let second = stdout(import(&db, &["--apply"])).unwrap();
     assert_eq!(dashboard_count(&pool).await.unwrap(), 2);
-    assert_eq!(roots(&pool).await.unwrap().len(), 1);
+    assert_eq!(roots(&pool).await.unwrap().len(), 2);
     assert_eq!(widgets::list(&pool, dashboard.id).await.unwrap().len(), 4);
     assert!(second.contains("* لوحات جديدة: 0"));
     assert!(second.contains("* لوحات موجودة من قبل (تُخطّيت): 2"));
@@ -299,10 +308,11 @@ async fn a_saved_collection_list_names_the_folder() {
     std::fs::write(export.join("collections.json"), collections).unwrap();
 
     let text = stdout(import_from(&export, &db, &["--apply"])).unwrap();
-    assert!(text.contains("* «Sales team» (جديد): 2"), "{text}");
-    let folder_list = roots(&pool).await.unwrap();
-    assert_eq!(folder_list.len(), 1);
-    assert_eq!(folder_list[0].name, "Sales team");
+    assert!(
+        text.contains("* «Sales team» (جديد): 2، أسئلة: 7"),
+        "{text}"
+    );
+    assert_eq!(root_names(&pool).await.unwrap(), ["تحليلاتنا", "Sales team"]);
 }
 
 #[tokio::test]
