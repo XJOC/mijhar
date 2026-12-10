@@ -32,7 +32,7 @@ pub(super) mod widgets;
 use axum::Router;
 use axum::routing::{delete, get, post, put};
 
-use super::settings;
+use super::{identity, settings};
 use crate::state::AppState;
 
 pub fn router() -> Router<AppState> {
@@ -90,6 +90,7 @@ pub fn router() -> Router<AppState> {
 fn sending_routes() -> Router<AppState> {
     Router::new()
         .route("/mail", get(mail::status))
+        .route("/identity", put(identity::update))
         .route("/settings", put(settings::update))
         .route("/alerts", get(alerts::list).post(alerts::create))
         .route("/alerts/preview", post(alerts::preview))

@@ -8,6 +8,7 @@ mod explorer;
 mod export;
 mod filter_values;
 mod health;
+pub(crate) mod identity;
 pub(crate) mod input;
 mod leave;
 mod me;
@@ -74,6 +75,7 @@ fn api_v1(state: &AppState) -> Router<AppState> {
         .route("/workspace/tree", get(workspace::tree))
         .route("/search/index", get(search::index))
         .route("/settings", get(settings::get))
+        .route("/identity", get(identity::get))
         .route("/me/recent", get(me::recent))
         .route(
             "/me/favorites/{dashboard_id}",
