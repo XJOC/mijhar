@@ -57,7 +57,7 @@ test('a group is a card, or a source of one database, and the menus count every 
     ],
     facets: {
       status: { ok: 1, error: 0, timeout: 1, blocked: 0, truncated: 0 },
-      source: { dashboard: 2, explorer: 0, editor: 0, export: 0, drill: 0, public: 0, schedule: 0, alert: 0 },
+      source: { dashboard: 2, explorer: 0, editor: 0, export: 0, drill: 0, public: 0, schedule: 0, alert: 0, question: 0 },
       user: [{ id: 0, name: null, email: null, runs: 1 }],
       project: [{ id: 1, name: 'sales', runs: 2 }],
     },

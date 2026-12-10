@@ -62,7 +62,13 @@ function Causes({ codes }: { codes: Record<string, number> }) {
   );
 }
 
-const NOTES = { explorer: 'querylog.explorer_note', export: 'querylog.export_note', dashboard: 'querylog.verdict.no_card', editor: null } as const;
+const NOTES = {
+  explorer: 'querylog.explorer_note',
+  export: 'querylog.export_note',
+  question: 'querylog.question_note',
+  dashboard: 'querylog.verdict.no_card',
+  editor: null,
+} as const;
 
 function GroupNotes({ group, now }: { group: LogGroup; now: Date }) {
   const edited = editBeforeStreak(group);

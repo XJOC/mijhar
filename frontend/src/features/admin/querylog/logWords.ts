@@ -52,14 +52,14 @@ export function actorName(run: Pick<LogRun, 'user' | 'source'>): string {
 }
 
 /** What a group or a run is about: a card, or one kind of run without a card. */
-export type Subject = { source: null; card: LogCard } | { source: 'dashboard' | 'explorer' | 'editor' | 'export'; card: null };
+export type Subject = { source: null; card: LogCard } | { source: 'dashboard' | 'explorer' | 'editor' | 'export' | 'question'; card: null };
 
 export function runSubject(run: LogRun): Subject {
   if (run.card !== null) {
     return { source: null, card: run.card };
   }
   const { source } = run;
-  return { source: source === 'explorer' || source === 'editor' || source === 'export' ? source : 'dashboard', card: null };
+  return { source: source === 'explorer' || source === 'editor' || source === 'export' || source === 'question' ? source : 'dashboard', card: null };
 }
 
 /** The key of a run's group, which a listed run does not carry. */
