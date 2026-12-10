@@ -4,6 +4,7 @@ pub mod cards;
 pub use cards::{SECRET_KEY, state_with_key};
 pub mod fixtures;
 pub mod reports;
+pub mod roles;
 pub mod smtp;
 
 use std::error::Error;

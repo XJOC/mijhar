@@ -25,6 +25,7 @@ describe('toNewUser', () => {
       email: 'omar@x.com',
       name: 'عمر',
       role: 'admin',
+      role_id: null,
     });
   });
 });
@@ -33,7 +34,14 @@ describe('userUpdate', () => {
   const user: User = { id: 2, email: 'a@x.com', name: '', role: 'viewer', is_active: true, is_linked: false, has_password: false };
 
   it('keeps the field that did not change', () => {
-    expect(userUpdate(user, { role: 'admin' })).toEqual({ role: 'admin', is_active: true });
-    expect(userUpdate(user, { is_active: false })).toEqual({ role: 'viewer', is_active: false });
+    expect(userUpdate(user, { role: 'admin' })).toEqual({ role: 'admin', role_id: null, is_active: true });
+    expect(userUpdate(user, { is_active: false })).toEqual({ role: 'viewer', role_id: null, is_active: false });
+  });
+
+  // The server writes the role it is sent, and refuses one on an admin.
+  it('keeps the written role, and drops it when the user is made an admin', () => {
+    const holder: User = { ...user, role_id: 4 };
+    expect(userUpdate(holder, { is_active: false })).toEqual({ role: 'viewer', role_id: 4, is_active: false });
+    expect(userUpdate(holder, { role: 'admin' })).toEqual({ role: 'admin', role_id: null, is_active: true });
   });
 });

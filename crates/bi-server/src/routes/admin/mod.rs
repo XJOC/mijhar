@@ -21,6 +21,7 @@ mod public_links;
 #[cfg(test)]
 mod public_links_tests;
 mod recipients;
+mod roles;
 pub(super) mod schedules;
 pub(super) mod tabs;
 mod users;
@@ -50,6 +51,9 @@ pub fn router() -> Router<AppState> {
             "/folders/{id}",
             put(folders::update).delete(folders::delete),
         )
+        .route("/folders/{id}/viewers", get(folders::viewers))
+        .route("/roles", get(roles::list).post(roles::create))
+        .route("/roles/{id}", put(roles::update).delete(roles::delete))
         .route("/permissions", get(permissions::for_user))
         .route("/permissions/folders", post(permissions::grant_folder))
         .route(
@@ -132,6 +136,11 @@ mod tests {
         (Method::POST, "/api/v1/admin/folders"),
         (Method::PUT, "/api/v1/admin/folders/1"),
         (Method::DELETE, "/api/v1/admin/folders/1"),
+        (Method::GET, "/api/v1/admin/roles"),
+        (Method::POST, "/api/v1/admin/roles"),
+        (Method::PUT, "/api/v1/admin/roles/1"),
+        (Method::DELETE, "/api/v1/admin/roles/1"),
+        (Method::GET, "/api/v1/admin/folders/1/viewers"),
         (Method::GET, "/api/v1/admin/permissions?user_id=1"),
         (Method::POST, "/api/v1/admin/permissions/databases"),
         (Method::DELETE, "/api/v1/admin/permissions/databases/1/1"),

@@ -21,6 +21,8 @@ pub struct UserBody {
     email: String,
     name: String,
     role: RoleName,
+    /// The written role of a viewer, or `null`.
+    role_id: Option<i64>,
     is_active: bool,
     /// Only whether an identity is bound; the `sub` and issuer stay server-side.
     is_linked: bool,
@@ -34,6 +36,7 @@ impl From<User> for UserBody {
             email: user.email,
             name: user.name,
             role: user.role.into(),
+            role_id: user.role_id,
             is_active: user.is_active,
             is_linked: user.oidc_sub.is_some(),
             has_password: user.password_hash.is_some(),
@@ -47,12 +50,20 @@ pub struct NewUser {
     email: String,
     name: String,
     role: RoleName,
+    // Naming a function makes the field required: `null` is the built-in
+    // role, and a body that leaves it out is refused rather than read so.
+    #[serde(deserialize_with = "Option::deserialize")]
+    role_id: Option<i64>,
 }
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct UserUpdate {
     role: RoleName,
+    /// Required, like `NewUser`'s: the update writes it, so a body without it
+    /// would take the person's role away.
+    #[serde(deserialize_with = "Option::deserialize")]
+    role_id: Option<i64>,
     is_active: bool,
 }
 
@@ -70,7 +81,14 @@ pub async fn create(
     JsonBody(input): JsonBody<NewUser>,
 ) -> Result<(StatusCode, Json<UserBody>), AppError> {
     require(is_email(&input.email))?;
-    let user = users::create(&state.pool, &input.email, &input.name, input.role.into()).await?;
+    let user = users::create_with_role(
+        &state.pool,
+        &input.email,
+        &input.name,
+        input.role.into(),
+        input.role_id,
+    )
+    .await?;
     Ok((StatusCode::CREATED, Json(user.into())))
 }
 
@@ -85,7 +103,7 @@ pub async fn update(
     if id == me.id && (role != Role::Admin || !input.is_active) {
         return Err(AppError::Conflict);
     }
-    let user = users::update(&state.pool, id, role, input.is_active, None).await?;
+    let user = users::update(&state.pool, id, role, input.is_active, input.role_id).await?;
     Ok(Json(user.into()))
 }
 
@@ -128,6 +146,9 @@ pub async fn unlink(
 }
 
 #[cfg(test)]
+mod role_id_tests;
+
+#[cfg(test)]
 mod tests {
     use axum::http::{Method, StatusCode};
     use bi_store::models::Role;
@@ -141,7 +162,7 @@ mod tests {
         let (_me, cookie) = signed_in(&state.pool, "admin@x.com", Role::Admin, 3600)
             .await
             .unwrap();
-        let body = json!({ "email": "New@X.com", "name": "", "role": "viewer" });
+        let body = json!({ "email": "New@X.com", "name": "", "role": "viewer", "role_id": null });
         let sent = call(
             &state,
             Method::POST,
@@ -155,7 +176,7 @@ mod tests {
         let id = sent.body["id"].clone();
         assert_eq!(
             sent.body,
-            json!({ "id": id, "email": "new@x.com", "name": "", "role": "viewer", "is_active": true, "is_linked": false, "has_password": false })
+            json!({ "id": id, "email": "new@x.com", "name": "", "role": "viewer", "role_id": null, "is_active": true, "is_linked": false, "has_password": false })
         );
 
         let list = call(&state, Method::GET, "/api/v1/admin/users", &cookie, None)
@@ -178,8 +199,8 @@ mod tests {
         let (_me, cookie) = signed_in(&state.pool, "admin@x.com", Role::Admin, 3600)
             .await
             .unwrap();
-        let first = json!({ "email": "omar@x.com", "name": "", "role": "viewer" });
-        let second = json!({ "email": "Omar@X.COM", "name": "", "role": "admin" });
+        let first = json!({ "email": "omar@x.com", "name": "", "role": "viewer", "role_id": null });
+        let second = json!({ "email": "Omar@X.COM", "name": "", "role": "admin", "role_id": null });
         let uri = "/api/v1/admin/users";
         let sent = call(&state, Method::POST, uri, &cookie, Some(first))
             .await
@@ -199,10 +220,10 @@ mod tests {
             .await
             .unwrap();
         let bodies = [
-            json!({ "email": "no-at.com", "name": "", "role": "viewer" }),
-            json!({ "email": "a@x.com", "name": "", "role": "owner" }),
-            json!({ "email": "a@x.com", "role": "viewer" }),
-            json!({ "email": "a@x.com", "name": "", "role": "viewer", "extra": 1 }),
+            json!({ "email": "no-at.com", "name": "", "role": "viewer", "role_id": null }),
+            json!({ "email": "a@x.com", "name": "", "role": "owner", "role_id": null }),
+            json!({ "email": "a@x.com", "role": "viewer", "role_id": null }),
+            json!({ "email": "a@x.com", "name": "", "role": "viewer", "role_id": null, "extra": 1 }),
         ];
         for body in bodies {
             let sent = call(
@@ -227,8 +248,8 @@ mod tests {
             .unwrap();
         let uri = format!("/api/v1/admin/users/{}", me.id);
         for body in [
-            json!({ "role": "admin", "is_active": false }),
-            json!({ "role": "viewer", "is_active": true }),
+            json!({ "role": "admin", "role_id": null, "is_active": false }),
+            json!({ "role": "viewer", "role_id": null, "is_active": true }),
         ] {
             let sent = call(&state, Method::PUT, &uri, &cookie, Some(body))
                 .await
@@ -236,7 +257,7 @@ mod tests {
             assert_eq!(sent.status, StatusCode::CONFLICT);
             assert_eq!(sent.body, json!({ "code": "conflict" }));
         }
-        let keep = json!({ "role": "admin", "is_active": true });
+        let keep = json!({ "role": "admin", "role_id": null, "is_active": true });
         let sent = call(&state, Method::PUT, &uri, &cookie, Some(keep))
             .await
             .unwrap();
@@ -253,7 +274,7 @@ mod tests {
             .await
             .unwrap();
         let uri = format!("/api/v1/admin/users/{}", viewer.id);
-        let body = json!({ "role": "viewer", "is_active": false });
+        let body = json!({ "role": "viewer", "role_id": null, "is_active": false });
         let sent = call(&state, Method::PUT, &uri, &cookie, Some(body))
             .await
             .unwrap();
@@ -272,7 +293,7 @@ mod tests {
         let (_me, cookie) = signed_in(&state.pool, "admin@x.com", Role::Admin, 3600)
             .await
             .unwrap();
-        let body = json!({ "role": "viewer", "is_active": true });
+        let body = json!({ "role": "viewer", "role_id": null, "is_active": true });
         let sent = call(
             &state,
             Method::PUT,
@@ -308,7 +329,7 @@ mod tests {
         assert_eq!(sent.status, StatusCode::OK);
         assert_eq!(
             sent.body,
-            json!({ "id": viewer.id, "email": "v@x.com", "name": "Test", "role": "viewer", "is_active": true, "is_linked": false, "has_password": false })
+            json!({ "id": viewer.id, "email": "v@x.com", "name": "Test", "role": "viewer", "role_id": null, "is_active": true, "is_linked": false, "has_password": false })
         );
         let me = call(&state, Method::GET, "/api/v1/auth/me", &viewer_cookie, None)
             .await
@@ -357,7 +378,7 @@ mod tests {
             .await
             .unwrap();
         let uri = format!("/api/v1/admin/users/{}", viewer.id);
-        let body = json!({ "role": "admin", "is_active": true });
+        let body = json!({ "role": "admin", "role_id": null, "is_active": true });
         let sent = call(&state, Method::PUT, &uri, &cookie, Some(body))
             .await
             .unwrap();
