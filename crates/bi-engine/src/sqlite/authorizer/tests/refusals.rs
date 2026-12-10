@@ -192,20 +192,37 @@ async fn a_function_that_loads_code_or_reads_a_file_is_refused_by_sqlite_itself(
     );
 }
 
-/// SQLite's own refusal, for the function that is off in every session: the
-/// code is 1 when the library says no and 23 when the authorizer got there
-/// first, which is what the test above relies on.
+/// The library refuses `load_extension` at run time in every session, with a
+/// bare "not authorized"; the authorizer says no earlier and names the
+/// function. Both give result code 1, so the message tells which wall stopped
+/// it.
 #[tokio::test]
-async fn load_extension_without_the_authorizer_is_refused_by_the_library_with_another_code() {
+async fn load_extension_is_refused_by_the_authorizer_before_the_librarys_own_check() {
     let files = files().await;
     let mut bare = SqliteConnection::connect_with(&options_for(&files.sales))
         .await
         .unwrap();
-    let refused = sqlx::query("SELECT load_extension('x')")
+    let by_library = sqlx::query("SELECT load_extension('x')")
         .execute(&mut bare)
         .await
         .unwrap_err();
-    assert_eq!(session::result_code(&refused), Some(ERROR));
+    assert_eq!(session::result_code(&by_library), Some(ERROR));
+    assert!(
+        !by_library.to_string().contains("to use function"),
+        "{by_library}"
+    );
+    let pool = pool_for(&files.sales, 1);
+    let mut conn = pool.acquire().await.unwrap();
+    let by_authorizer = sqlx::query("SELECT load_extension('x')")
+        .execute(&mut *conn)
+        .await
+        .unwrap_err();
+    assert!(
+        by_authorizer
+            .to_string()
+            .contains("not authorized to use function: load_extension"),
+        "{by_authorizer}"
+    );
 }
 
 /// A known cost of a read-only authorizer: the R*Tree module prepares the
