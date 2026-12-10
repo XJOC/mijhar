@@ -1,5 +1,6 @@
 //! Sign-in, sessions and the `Origin` check.
 
+mod admission;
 mod attempts;
 mod cookie;
 #[cfg(feature = "dev-login")]
@@ -21,7 +22,12 @@ use axum_extra::extract::cookie::CookieJar;
 use bi_store::models::{Role, User};
 use serde::Serialize;
 
+pub(crate) use admission::SignInRules;
 pub(crate) use attempts::Attempts;
+#[cfg(test)]
+pub(crate) use identity::Identity;
+#[cfg(test)]
+pub(crate) use oidc::admit;
 pub use origin::require_same_origin;
 pub use session::{AdminUser, CurrentUser};
 pub(crate) use session::{current_stored_id, new_session_id, stored_id};
@@ -104,6 +110,7 @@ mod tests {
     use bi_store::models::Role;
     use bi_store::repos::{sessions, users};
 
+    use super::SignInRules;
     use super::identity::{Identity, sign_in};
     use super::session;
     use crate::test_support::fixtures;
@@ -218,7 +225,9 @@ mod tests {
             email_verified: Some(true),
             name: Some("New Name".to_owned()),
         };
-        let user = sign_in(&state.pool, &claims, &[]).await.unwrap();
+        let user = sign_in(&state.pool, &claims, &SignInRules::default())
+            .await
+            .unwrap();
         let cookie = session::start(&state.pool, user.id).await.unwrap();
         let header = format!("{}={}", cookie.name(), cookie.value());
         let sent = send(&state, me_request(Some(&header))).await.unwrap();
@@ -242,15 +251,23 @@ mod tests {
             email_verified: Some(true),
             name: None,
         };
-        sign_in(&state.pool, &claims("sub-1"), &[]).await.unwrap();
-        assert!(sign_in(&state.pool, &claims("sub-2"), &[]).await.is_err());
+        sign_in(&state.pool, &claims("sub-1"), &SignInRules::default())
+            .await
+            .unwrap();
+        assert!(
+            sign_in(&state.pool, &claims("sub-2"), &SignInRules::default())
+                .await
+                .is_err()
+        );
 
         let uri = format!("/api/v1/admin/users/{}/unlink", user.id);
         let sent = call(&state, Method::POST, &uri, &cookie, None)
             .await
             .unwrap();
         assert_eq!(sent.status, StatusCode::OK);
-        let relinked = sign_in(&state.pool, &claims("sub-2"), &[]).await.unwrap();
+        let relinked = sign_in(&state.pool, &claims("sub-2"), &SignInRules::default())
+            .await
+            .unwrap();
         assert_eq!(relinked.id, user.id);
         assert_eq!(relinked.oidc_sub.as_deref(), Some("sub-2"));
     }

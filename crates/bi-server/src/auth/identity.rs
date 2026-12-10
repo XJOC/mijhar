@@ -7,7 +7,14 @@ use bi_store::repos::users;
 use openidconnect::{Nonce, NonceVerifier};
 use sqlx::SqlitePool;
 
+use super::admission::SignInRules;
+use super::password::is_email;
 use crate::error::AppError;
+
+/// A name from the provider, kept to what a row of the people list can hold.
+const NAME_CHARS: usize = 100;
+/// The longest address there is (RFC 5321), so a longer one is not one.
+const EMAIL_MAX_LEN: usize = 254;
 
 /// Why a sign-in failed. The code goes to the login page in the redirect,
 /// which looks it up as `errors.<code>`.
@@ -69,10 +76,10 @@ pub struct Identity {
 pub async fn sign_in(
     pool: &SqlitePool,
     identity: &Identity,
-    allowed_domains: &[String],
+    rules: &SignInRules,
 ) -> Result<User, LoginError> {
-    let email = check_identity(identity, allowed_domains)?;
-    let user = resolve_user(pool, identity, email).await?;
+    let email = check_identity(identity, &rules.domains)?;
+    let user = resolve_user(pool, identity, email, rules).await?;
     refresh_name(pool, user, identity.name.as_deref()).await
 }
 
@@ -125,27 +132,103 @@ fn check_identity<'a>(
 ///    if that user is not linked yet.
 /// 3. A user already linked to another identity is refused; only an admin
 ///    can relink it.
+///
+/// A person who has no account takes a fourth path when the rules allow it
+/// (`create_account`); nothing else makes one.
 async fn resolve_user(
     pool: &SqlitePool,
     identity: &Identity,
     email: &str,
+    rules: &SignInRules,
 ) -> Result<User, LoginError> {
-    if let Some(user) = users::find_by_oidc(pool, &identity.issuer, &identity.subject).await? {
-        return active(user);
+    if let Some(user) = known_user(pool, identity, email).await? {
+        return Ok(user);
     }
-    let user = users::find_by_email(pool, email)
-        .await?
-        .ok_or(LoginError::UserNotAllowed)
-        .and_then(active)?;
+    create_account(pool, identity, email, rules).await
+}
+
+/// The person's account, linked to this identity now if it was not yet; `None`
+/// when nobody has this email. A deactivated person is refused here, so no path
+/// below can make a second account for them or turn theirs on.
+async fn known_user(
+    pool: &SqlitePool,
+    identity: &Identity,
+    email: &str,
+) -> Result<Option<User>, LoginError> {
+    if let Some(user) = users::find_by_oidc(pool, &identity.issuer, &identity.subject).await? {
+        return active(user).map(Some);
+    }
+    let Some(user) = users::find_by_email(pool, email).await? else {
+        return Ok(None);
+    };
+    let user = active(user)?;
     if user.oidc_sub.is_some() {
         return Err(LoginError::AccountLinkedElsewhere);
     }
     match users::link_oidc(pool, user.id, &identity.issuer, &identity.subject).await {
-        Ok(user) => Ok(user),
+        Ok(user) => Ok(Some(user)),
         // Another sign-in linked the row between our read and this write.
         Err(StoreError::Conflict) => Err(LoginError::AccountLinkedElsewhere),
         Err(err) => Err(err.into()),
     }
+}
+
+/// Makes the account of a person nobody added, when the rules say so. Every
+/// refusal is `UserNotAllowed`, as when nothing was set up, so a visitor does
+/// not learn which condition failed; the log says.
+async fn create_account(
+    pool: &SqlitePool,
+    identity: &Identity,
+    email: &str,
+    rules: &SignInRules,
+) -> Result<User, LoginError> {
+    if !rules.may_create() || !is_plain_address(email) {
+        return Err(LoginError::UserNotAllowed);
+    }
+    // While no user exists the setup page is open. An account made here would
+    // close it and leave the install without an admin.
+    if users::is_empty(pool).await? {
+        tracing::warn!("no account made at sign-in: the server has no admin yet");
+        return Err(LoginError::UserNotAllowed);
+    }
+    let name = clean_name(identity.name.as_deref()).unwrap_or_else(|| start_of(email));
+    let made =
+        users::create_from_sign_in(pool, email, &name, &identity.issuer, &identity.subject).await;
+    match made {
+        Ok(Some(user)) => {
+            tracing::info!(user_id = user.id, "account made by the first sign-in");
+            Ok(user)
+        }
+        Ok(None) => {
+            tracing::warn!(
+                "no account made at sign-in: the role every new person takes grants access"
+            );
+            Err(LoginError::UserNotAllowed)
+        }
+        // The same person signed in a moment ago from another tab and made
+        // the account: it is theirs now, or it belongs to another identity.
+        Err(StoreError::Conflict) => known_user(pool, identity, email)
+            .await?
+            .ok_or(LoginError::UserNotAllowed),
+        Err(err) => Err(err.into()),
+    }
+}
+
+/// `local@domain` with no space and no second `@`, in the length an address has.
+fn is_plain_address(email: &str) -> bool {
+    is_email(email) && email.len() <= EMAIL_MAX_LEN
+}
+
+/// The part before the `@`, for a person whose provider sends no name.
+fn start_of(email: &str) -> String {
+    let local = email.split('@').next().unwrap_or_default();
+    local.chars().take(NAME_CHARS).collect()
+}
+
+/// A name the provider sent, trimmed and cut; `None` when nothing is left.
+fn clean_name(name: Option<&str>) -> Option<String> {
+    let name = name?.trim();
+    (!name.is_empty()).then(|| name.chars().take(NAME_CHARS).collect())
 }
 
 /// The provider owns the display name, so each sign-in copies it over when
@@ -155,10 +238,8 @@ async fn refresh_name(
     user: User,
     name: Option<&str>,
 ) -> Result<User, LoginError> {
-    match name {
-        Some(name) if !name.is_empty() && name != user.name => {
-            Ok(users::update_name(pool, user.id, name).await?)
-        }
+    match clean_name(name) {
+        Some(name) if name != user.name => Ok(users::update_name(pool, user.id, &name).await?),
         _ => Ok(user),
     }
 }
@@ -170,6 +251,9 @@ fn active(user: User) -> Result<User, LoginError> {
         Err(LoginError::UserNotAllowed)
     }
 }
+
+#[cfg(test)]
+mod auto_create_tests;
 
 #[cfg(test)]
 mod tests {
@@ -252,7 +336,12 @@ mod tests {
     #[tokio::test]
     async fn unknown_email_is_rejected() {
         let (_dir, state) = test_support::state().await.unwrap();
-        let result = sign_in(&state.pool, &identity("s", "nobody@x.com"), &[]).await;
+        let result = sign_in(
+            &state.pool,
+            &identity("s", "nobody@x.com"),
+            &SignInRules::default(),
+        )
+        .await;
         assert!(matches!(result, Err(LoginError::UserNotAllowed)));
     }
 
@@ -263,7 +352,12 @@ mod tests {
             .await
             .unwrap();
         fixtures::deactivate(&state.pool, user.id).await.unwrap();
-        let result = sign_in(&state.pool, &identity("s", "a@x.com"), &[]).await;
+        let result = sign_in(
+            &state.pool,
+            &identity("s", "a@x.com"),
+            &SignInRules::default(),
+        )
+        .await;
         assert!(matches!(result, Err(LoginError::UserNotAllowed)));
     }
 
@@ -273,9 +367,13 @@ mod tests {
         let user = fixtures::user(&state.pool, "a@x.com", "", Role::Viewer)
             .await
             .unwrap();
-        let signed_in = sign_in(&state.pool, &identity("sub-1", "A@X.com"), &[])
-            .await
-            .unwrap();
+        let signed_in = sign_in(
+            &state.pool,
+            &identity("sub-1", "A@X.com"),
+            &SignInRules::default(),
+        )
+        .await
+        .unwrap();
         assert_eq!(signed_in.id, user.id);
         assert_eq!(signed_in.oidc_issuer.as_deref(), Some(ISSUER));
         assert_eq!(signed_in.oidc_sub.as_deref(), Some("sub-1"));
@@ -287,10 +385,19 @@ mod tests {
         fixtures::user(&state.pool, "a@x.com", "", Role::Viewer)
             .await
             .unwrap();
-        sign_in(&state.pool, &identity("sub-1", "a@x.com"), &[])
-            .await
-            .unwrap();
-        let result = sign_in(&state.pool, &identity("sub-2", "a@x.com"), &[]).await;
+        sign_in(
+            &state.pool,
+            &identity("sub-1", "a@x.com"),
+            &SignInRules::default(),
+        )
+        .await
+        .unwrap();
+        let result = sign_in(
+            &state.pool,
+            &identity("sub-2", "a@x.com"),
+            &SignInRules::default(),
+        )
+        .await;
         assert!(matches!(result, Err(LoginError::AccountLinkedElsewhere)));
         assert_eq!(
             LoginError::AccountLinkedElsewhere.code(),
@@ -304,12 +411,20 @@ mod tests {
         let user = fixtures::user(&state.pool, "a@x.com", "", Role::Viewer)
             .await
             .unwrap();
-        sign_in(&state.pool, &identity("sub-1", "a@x.com"), &[])
-            .await
-            .unwrap();
-        let again = sign_in(&state.pool, &identity("sub-1", "renamed@x.com"), &[])
-            .await
-            .unwrap();
+        sign_in(
+            &state.pool,
+            &identity("sub-1", "a@x.com"),
+            &SignInRules::default(),
+        )
+        .await
+        .unwrap();
+        let again = sign_in(
+            &state.pool,
+            &identity("sub-1", "renamed@x.com"),
+            &SignInRules::default(),
+        )
+        .await
+        .unwrap();
         assert_eq!(again.id, user.id);
     }
 
@@ -324,7 +439,9 @@ mod tests {
                 name,
                 ..identity("sub-1", "a@x.com")
             };
-            let user = sign_in(&state.pool, &claims, &[]).await.unwrap();
+            let user = sign_in(&state.pool, &claims, &SignInRules::default())
+                .await
+                .unwrap();
             assert_eq!(user.name, "Kept");
         }
     }
@@ -335,11 +452,20 @@ mod tests {
         let user = fixtures::user(&state.pool, "a@x.com", "", Role::Viewer)
             .await
             .unwrap();
-        sign_in(&state.pool, &identity("sub-1", "a@x.com"), &[])
-            .await
-            .unwrap();
+        sign_in(
+            &state.pool,
+            &identity("sub-1", "a@x.com"),
+            &SignInRules::default(),
+        )
+        .await
+        .unwrap();
         fixtures::deactivate(&state.pool, user.id).await.unwrap();
-        let result = sign_in(&state.pool, &identity("sub-1", "a@x.com"), &[]).await;
+        let result = sign_in(
+            &state.pool,
+            &identity("sub-1", "a@x.com"),
+            &SignInRules::default(),
+        )
+        .await;
         assert!(matches!(result, Err(LoginError::UserNotAllowed)));
     }
 }
