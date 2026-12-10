@@ -82,23 +82,32 @@ impl Target {
         }
     }
 
-    /// Runs the list's query and writes its `query_logs` row. No filter
-    /// values: a variable in the query has none to take, which is the same
-    /// answer the editor's preview gives.
     async fn execute(&self, state: &AppState, user: &User) -> Result<Output, AppError> {
-        let query = Query {
-            sql: &self.sql,
-            vars: &[],
-            format: Format::Json,
-        };
         let run = RunContext {
             user_id: Some(user.id),
             project_id: self.project_id,
             widget_id: None,
             source: QuerySource::Dashboard,
         };
-        query::run_logged(state, &self.source, &query, run).await
+        read_list(state, &self.source, &self.sql, run).await
     }
+}
+
+/// Runs a value list's query and writes its `query_logs` row. No filter
+/// values: a variable in the query has none to take, which is the same answer
+/// the editor's preview gives.
+pub(super) async fn read_list(
+    state: &AppState,
+    source: &ProjectSource,
+    sql: &str,
+    run: RunContext,
+) -> Result<Output, AppError> {
+    let query = Query {
+        sql,
+        vars: &[],
+        format: Format::Json,
+    };
+    query::run_logged(state, source, &query, run).await
 }
 
 #[cfg(test)]

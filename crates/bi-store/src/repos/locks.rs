@@ -1,7 +1,7 @@
-//! What stands on a dashboard that others see or receive, or that is written
-//! in SQL: a public link, a scheduled report, an alert on a card, SQL in a
-//! card. These are the facts only; what they hold against whom is decided by
-//! the caller (`rbac.rs` in `bi-server`).
+//! What stands on a dashboard or a saved question that others see or receive,
+//! or that is written in SQL: a public link, a scheduled report, an alert on a
+//! card, SQL in a card or a question. These are the facts only; what they hold
+//! against whom is decided by the caller (`rbac.rs` in `bi-server`).
 
 use sqlx::{FromRow, SqlitePool};
 
@@ -27,6 +27,30 @@ pub struct DashboardLocks {
     pub alert_cards: Vec<AlertCard>,
 }
 
+/// What stands on the cards of one saved question, on every dashboard that
+/// shows it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, FromRow)]
+pub struct QuestionLocks {
+    /// One of those dashboards has a public link.
+    pub public_link: bool,
+    /// One of those cards has an alert, paused or not.
+    pub alerts: bool,
+}
+
+pub async fn of_question(pool: &SqlitePool, id: i64) -> Result<QuestionLocks, StoreError> {
+    let found = sqlx::query_as(
+        "SELECT EXISTS (SELECT 1 FROM widgets w \
+                 JOIN public_links p ON p.dashboard_id = w.dashboard_id \
+                 WHERE w.question_id = ?1) AS public_link, \
+         EXISTS (SELECT 1 FROM widgets w JOIN alerts a ON a.widget_id = w.id \
+                 WHERE w.question_id = ?1) AS alerts",
+    )
+    .bind(id)
+    .fetch_one(pool)
+    .await?;
+    Ok(found)
+}
+
 /// Two queries however many cards the dashboard has.
 pub async fn of_dashboard(
     pool: &SqlitePool,
@@ -35,9 +59,9 @@ pub async fn of_dashboard(
     of(pool, &[dashboard_id]).await
 }
 
-/// Everything set on any dashboard in these folders, taken together: for
-/// moving a folder with all that is in it. Three queries however many there
-/// are.
+/// Everything set on any dashboard in these folders, taken together with the
+/// SQL of the saved questions in them: for moving a folder with all that is in
+/// it. Four queries however many there are.
 pub async fn in_folders(
     pool: &SqlitePool,
     folder_ids: &[i64],
@@ -48,7 +72,20 @@ pub async fn in_folders(
     .bind(json_fields::encode(&folder_ids)?)
     .fetch_all(pool)
     .await?;
-    of(pool, &dashboards).await
+    let mut set = of(pool, &dashboards).await?;
+    // Moving a question widens who may run it, as moving a card does.
+    let questions: Vec<i64> = sqlx::query_scalar(
+        "SELECT DISTINCT project_id FROM questions \
+         WHERE folder_id IN (SELECT value FROM json_each(?)) \
+           AND (builder_json IS NULL OR rows_sql IS NOT NULL)",
+    )
+    .bind(json_fields::encode(&folder_ids)?)
+    .fetch_all(pool)
+    .await?;
+    set.sql_databases.extend(questions);
+    set.sql_databases.sort_unstable();
+    set.sql_databases.dedup();
+    Ok(set)
 }
 
 async fn of(pool: &SqlitePool, dashboard_ids: &[i64]) -> Result<DashboardLocks, StoreError> {
@@ -58,7 +95,7 @@ async fn of(pool: &SqlitePool, dashboard_ids: &[i64]) -> Result<DashboardLocks, 
                  WHERE dashboard_id IN (SELECT value FROM json_each(?1))), \
          EXISTS (SELECT 1 FROM report_schedules \
                  WHERE dashboard_id IN (SELECT value FROM json_each(?1))), \
-         (SELECT json_group_array(DISTINCT IFNULL(project_id, 0)) FROM widgets \
+         (SELECT json_group_array(DISTINCT IFNULL(project_id, 0)) FROM cards \
           WHERE dashboard_id IN (SELECT value FROM json_each(?1)) \
           AND chart_type NOT IN ('text', 'heading') \
           AND (builder_json IS NULL OR rows_sql IS NOT NULL))",

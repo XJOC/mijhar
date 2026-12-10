@@ -1,14 +1,14 @@
 //! `GET /search/index`: every name the signed-in user may find, for the search
-//! box, which filters it in the browser. Folders, dashboards and cards show as
-//! they do in the workspace tree, and the tables of the databases the user
-//! browses that are on. Names only: no SQL and no value.
+//! box, which filters it in the browser. Folders, dashboards, cards and saved
+//! questions show as they do in the workspace tree, and the tables of the
+//! databases the user browses that are on. Names only: no SQL and no value.
 
 mod tables;
 
 use axum::Json;
 use axum::extract::State;
 use bi_store::models::{ChartType, Folder};
-use bi_store::repos::search::{self, NamedCard, NamedDashboard};
+use bi_store::repos::search::{self, NamedCard, NamedDashboard, NamedQuestion};
 use bi_store::repos::{folders, permissions};
 use serde::Serialize;
 
@@ -28,6 +28,9 @@ pub struct Index {
     folders: Vec<IndexFolder>,
     dashboards: Vec<IndexDashboard>,
     cards: Vec<IndexCard>,
+    /// The saved questions of the visible folders. Their cards are not listed
+    /// again under `cards`.
+    questions: Vec<IndexQuestion>,
     databases: Vec<IndexDatabase>,
     truncated: bool,
 }
@@ -44,6 +47,25 @@ struct IndexDashboard {
     id: i64,
     folder_id: i64,
     title: String,
+}
+
+#[derive(Debug, Serialize)]
+struct IndexQuestion {
+    id: i64,
+    folder_id: i64,
+    title: String,
+    chart_type: ChartType,
+}
+
+impl From<NamedQuestion> for IndexQuestion {
+    fn from(question: NamedQuestion) -> Self {
+        Self {
+            id: question.id,
+            folder_id: question.folder_id,
+            title: question.title,
+            chart_type: question.chart_type,
+        }
+    }
 }
 
 #[derive(Debug, Serialize)]
@@ -104,6 +126,8 @@ pub async fn index(
     let mut cards = search::cards_in(pool, &seen, MAX_CARDS + 1).await?;
     let truncated = cards.len() > MAX_CARDS;
     cards.truncate(MAX_CARDS);
+    // At most `questions::MAX_SAVED` exist, so none is left out.
+    let questions = search::questions_in(pool, &seen).await?;
     let mut databases = access::used_databases(pool, user.role, &perms).await?;
     // Browsing needs the database on, for an admin too.
     databases.retain(|database| database.is_active);
@@ -111,6 +135,7 @@ pub async fn index(
         folders: listed.into_iter().map(IndexFolder::from).collect(),
         dashboards: dashboards.into_iter().map(IndexDashboard::from).collect(),
         cards: cards.into_iter().map(IndexCard::from).collect(),
+        questions: questions.into_iter().map(IndexQuestion::from).collect(),
         databases: tables::read_all(&state, databases).await,
         truncated,
     }))

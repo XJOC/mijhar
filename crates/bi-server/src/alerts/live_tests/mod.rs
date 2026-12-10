@@ -69,6 +69,7 @@ impl World {
             fixtures::dashboard_with_filters(&self.state.pool, self.folder, filters).await;
         let widget = fixtures::sql_widget(&self.state.pool, dashboard.id, self.project, sql).await;
         let input = bi_store::repos::widgets::WidgetInput {
+            question_id: None,
             builder: None,
             title: widget.title.clone(),
             chart_type: kind,

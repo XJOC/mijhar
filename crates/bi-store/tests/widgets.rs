@@ -9,6 +9,7 @@ use sqlx::SqlitePool;
 
 fn input(title: &str, position: i64) -> WidgetInput {
     WidgetInput {
+        question_id: None,
         builder: None,
         title: title.to_owned(),
         chart_type: ChartType::Bar,
@@ -23,7 +24,7 @@ fn input(title: &str, position: i64) -> WidgetInput {
         width: 2,
         // Not the column default, so an insert that leaves it out shows.
         height: 3,
-        project_id: None,
+        project_id: Some(1),
         tab_id: None,
         body: None,
         rows_sql: None,
@@ -37,6 +38,7 @@ struct Place {
 }
 
 async fn place(pool: &SqlitePool) -> common::TestResult<Place> {
+    common::project(pool, "sales").await?;
     let folder = common::folder(pool, "F").await?;
     let dashboard_id = common::dashboard(pool, folder.id).await?;
     Ok(Place {
@@ -131,11 +133,14 @@ async fn unknown_chart_type_does_not_pass() {
     let created = widgets::create(&pool, place.dashboard_id, &input("W", 0))
         .await
         .unwrap();
-    sqlx::query("UPDATE widgets SET chart_type = 'donut' WHERE id = ?")
-        .bind(created.id)
-        .execute(&pool)
-        .await
-        .unwrap();
+    sqlx::query(
+        "UPDATE questions SET chart_type = 'donut' \
+         WHERE id = (SELECT question_id FROM widgets WHERE id = ?)",
+    )
+    .bind(created.id)
+    .execute(&pool)
+    .await
+    .unwrap();
     assert!(widgets::get(&pool, created.id).await.is_err());
     assert!(widgets::list(&pool, place.dashboard_id).await.is_err());
 }
@@ -198,6 +203,7 @@ fn text_card(chart_type: ChartType, body: &str, height: i64) -> WidgetInput {
         visual_config: VisualConfig::default(),
         width: 4,
         height,
+        project_id: None,
         ..input("", 0)
     }
 }
@@ -218,16 +224,28 @@ async fn text_and_heading_cards_keep_their_body() {
         assert_eq!(found.widget.project_id, None);
     }
 
-    // An update turns a text card into a chart and back; the body follows.
-    let created = widgets::create(&pool, place.dashboard_id, &text)
+    // A text card does not turn into a chart, nor a chart into text.
+    let note = widgets::create(&pool, place.dashboard_id, &text)
         .await
         .unwrap();
-    let chart = widgets::update(&pool, created.id, &input("Chart", 0))
+    let chart = widgets::create(&pool, place.dashboard_id, &input("Chart", 0))
         .await
         .unwrap();
-    assert_eq!((chart.chart_type, chart.body), (ChartType::Bar, None));
-    let back = widgets::update(&pool, created.id, &text).await.unwrap();
-    assert_eq!(back.body, text.body);
+    for (id, turned) in [(note.id, input("Chart", 0)), (chart.id, text.clone())] {
+        let err = widgets::update(&pool, id, &turned).await.unwrap_err();
+        assert!(matches!(err, TabError::Refused(_)), "{id}");
+    }
+    assert_eq!(widgets::get(&pool, note.id).await.unwrap().widget, note);
+    assert_eq!(widgets::get(&pool, chart.id).await.unwrap().widget, chart);
+
+    // A text card turns into a heading and back; the body follows.
+    let mut heading_of_it = text_card(ChartType::Heading, "Title", 1);
+    heading_of_it.width = 4;
+    let turned = widgets::update(&pool, note.id, &heading_of_it)
+        .await
+        .unwrap();
+    assert_eq!(turned.chart_type, ChartType::Heading);
+    assert_eq!(turned.body.as_deref(), Some("Title"));
 }
 
 #[tokio::test]
@@ -247,13 +265,6 @@ async fn a_body_that_breaks_the_card_checks_is_refused() {
     let mut narrow = text_card(ChartType::Heading, "narrow", 1);
     narrow.width = 3;
     cards.push(narrow);
-    let mut with_sql = text_card(ChartType::Text, "hello", 2);
-    with_sql.sql_query = "SELECT 1".to_owned();
-    cards.push(with_sql);
-    let other = common::project(&pool, "other").await.unwrap();
-    let mut with_project = text_card(ChartType::Text, "hello", 2);
-    with_project.project_id = Some(other.id);
-    cards.push(with_project);
     let mut chart_with_body = input("Chart", 0);
     chart_with_body.body = Some("stray".to_owned());
     cards.push(chart_with_body);
@@ -267,6 +278,21 @@ async fn a_body_that_breaks_the_card_checks_is_refused() {
             .unwrap_err();
         assert!(
             matches!(err, TabError::Store(StoreError::Database(_))),
+            "{card:?}"
+        );
+    }
+    // A text card carries no query and no database: the table has no column
+    // for them, so the store refuses them itself.
+    let mut with_sql = text_card(ChartType::Text, "hello", 2);
+    with_sql.sql_query = "SELECT 1".to_owned();
+    let mut with_project = text_card(ChartType::Text, "hello", 2);
+    with_project.project_id = Some(1);
+    for card in [&with_sql, &with_project] {
+        let err = widgets::create(&pool, place.dashboard_id, card)
+            .await
+            .unwrap_err();
+        assert!(
+            matches!(err, TabError::Store(StoreError::InvalidInput)),
             "{card:?}"
         );
     }
@@ -316,12 +342,15 @@ async fn unknown_field_in_stored_visual_config_is_an_error() {
     let created = widgets::create(&pool, place.dashboard_id, &input("W", 0))
         .await
         .unwrap();
-    sqlx::query("UPDATE widgets SET visual_config_json = ? WHERE id = ?")
-        .bind(r#"{"x":null,"y":[],"colors":["red"]}"#)
-        .bind(created.id)
-        .execute(&pool)
-        .await
-        .unwrap();
+    sqlx::query(
+        "UPDATE questions SET visual_config_json = ? \
+         WHERE id = (SELECT question_id FROM widgets WHERE id = ?)",
+    )
+    .bind(r#"{"x":null,"y":[],"colors":["red"]}"#)
+    .bind(created.id)
+    .execute(&pool)
+    .await
+    .unwrap();
 
     let err = widgets::get(&pool, created.id).await.unwrap_err();
     assert!(matches!(err, StoreError::Database(sqlx::Error::Decode(_))));
@@ -336,12 +365,15 @@ async fn visual_config_saved_before_money_reads_as_no_money() {
     let created = widgets::create(&pool, place.dashboard_id, &input("W", 0))
         .await
         .unwrap();
-    sqlx::query("UPDATE widgets SET visual_config_json = ? WHERE id = ?")
-        .bind(r#"{"x":"city","y":["total"]}"#)
-        .bind(created.id)
-        .execute(&pool)
-        .await
-        .unwrap();
+    sqlx::query(
+        "UPDATE questions SET visual_config_json = ? \
+         WHERE id = (SELECT question_id FROM widgets WHERE id = ?)",
+    )
+    .bind(r#"{"x":"city","y":["total"]}"#)
+    .bind(created.id)
+    .execute(&pool)
+    .await
+    .unwrap();
 
     let found = widgets::get(&pool, created.id).await.unwrap();
     assert_eq!(

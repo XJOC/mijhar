@@ -83,6 +83,16 @@ pub fn variables<'a>(
         .collect()
 }
 
+/// A variable with no value for each of `defined`.
+pub fn without_values(defined: &[DashboardFilter]) -> impl Iterator<Item = Variable<'_>> {
+    defined.iter().map(|filter| Variable {
+        name: &filter.name,
+        kind: var_kind(filter.kind),
+        multiple: filter.multiple,
+        values: NO_VALUES,
+    })
+}
+
 /// `values` with every relative date (`@day:N`, `@month:N`, `@month_end:N`) replaced by the
 /// date it means at `now`. Only a `date` filter may hold one, and it must be
 /// well formed: anything else is the caller's mistake. Values that are not

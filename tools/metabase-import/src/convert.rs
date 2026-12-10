@@ -76,6 +76,7 @@ pub(crate) fn widget(dashcard: &DashCard, native: &NativeCard<'_>, chart: Chart)
         .as_ref()
         .and_then(|output| output.definition.as_ref().ok());
     WidgetInput {
+        question_id: None,
         builder: builder.cloned(),
         title: native.card.name.clone(),
         chart_type: chart.chart_type,

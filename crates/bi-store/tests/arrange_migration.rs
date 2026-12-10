@@ -73,7 +73,7 @@ async fn versions(pool: &SqlitePool) -> common::TestResult<Vec<i64>> {
 /// (title, col, row) of the cards in reading order.
 async fn cards(pool: &SqlitePool) -> common::TestResult<Vec<(String, Option<i64>, Option<i64>)>> {
     Ok(sqlx::query_as(
-        "SELECT title, grid_col, grid_row FROM widgets WHERE dashboard_id = 1 ORDER BY position, id",
+        "SELECT title, grid_col, grid_row FROM cards WHERE dashboard_id = 1 ORDER BY position, id",
     )
     .fetch_all(pool)
     .await?)

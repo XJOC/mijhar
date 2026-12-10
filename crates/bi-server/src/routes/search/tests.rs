@@ -46,6 +46,7 @@ pub(super) async fn card(
 ) -> i64 {
     let text = chart_type.is_text();
     let input = WidgetInput {
+        question_id: None,
         builder: None,
         tab_id: None,
         title: if text {
@@ -154,6 +155,7 @@ async fn a_viewer_finds_what_their_tree_shows_and_nothing_else() {
                 { "id": s.total, "dashboard_id": s.revenue, "title": "Total", "chart_type": "kpi" },
                 { "id": s.by_day, "dashboard_id": s.revenue, "title": "By day", "chart_type": "line" },
             ],
+            "questions": [],
             "databases": [],
             "truncated": false,
         })
@@ -238,7 +240,10 @@ async fn nothing_granted_is_an_empty_index() {
     assert!(s.sales > 0);
     assert_eq!(
         index(&state, &cookie).await,
-        json!({ "folders": [], "dashboards": [], "cards": [], "databases": [], "truncated": false })
+        json!({
+            "folders": [], "dashboards": [], "cards": [], "questions": [], "databases": [],
+            "truncated": false
+        })
     );
 }
 

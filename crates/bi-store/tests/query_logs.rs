@@ -90,6 +90,7 @@ async fn deleting_the_widget_keeps_the_row() {
         &pool,
         dashboard,
         &WidgetInput {
+            question_id: None,
             builder: None,
             title: "W".to_owned(),
             chart_type: ChartType::Table,
@@ -103,7 +104,7 @@ async fn deleting_the_widget_keeps_the_row() {
             position: 0,
             width: 2,
             height: 2,
-            project_id: None,
+            project_id: Some(project.id),
             tab_id: None,
             body: None,
             rows_sql: None,
@@ -141,17 +142,19 @@ async fn many_cards(
 ) -> common::TestResult<Vec<i64>> {
     let folder = common::folder(pool, "F").await?;
     let dashboard = common::dashboard(pool, folder.id).await?;
-    let ids = sqlx::query_scalar(
-        "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?) \
-         INSERT INTO widgets (dashboard_id, title, chart_type, sql_query, visual_config_json, \
-         position, width, height, project_id) \
-         SELECT ?, 'c' || i, 'table', 'SELECT 1', '{}', i, 1, 1, ? FROM n RETURNING id",
-    )
-    .bind(count)
-    .bind(dashboard)
-    .bind(project_id)
-    .fetch_all(pool)
-    .await?;
+    let mut ids = Vec::new();
+    for n in 1..=count {
+        let id = common::card(pool, dashboard, None, project_id).await?;
+        sqlx::query(
+            "UPDATE questions SET title = ? \
+             WHERE id = (SELECT question_id FROM widgets WHERE id = ?)",
+        )
+        .bind(format!("c{n}"))
+        .bind(id)
+        .execute(pool)
+        .await?;
+        ids.push(id);
+    }
     Ok(ids)
 }
 

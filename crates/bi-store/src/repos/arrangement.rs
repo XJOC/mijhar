@@ -58,7 +58,7 @@ pub async fn save(
     found.ok_or(StoreError::NotFound)?;
     tabs::check_card_tab(&mut tx, dashboard_id, tab_id).await?;
     let stored: Vec<(i64, ChartType)> =
-        sqlx::query_as("SELECT id, chart_type FROM widgets WHERE dashboard_id = ? AND tab_id IS ?")
+        sqlx::query_as("SELECT id, chart_type FROM cards WHERE dashboard_id = ? AND tab_id IS ?")
             .bind(dashboard_id)
             .bind(tab_id)
             .fetch_all(&mut *tx)
@@ -205,6 +205,10 @@ pub(crate) struct SavedCard {
     grid_col: Option<i64>,
     grid_row: Option<i64>,
     position: i64,
+    /// The question it shows; `None` for a text or heading card.
+    pub question_id: Option<i64>,
+    /// Whether that question is saved in a folder, not the card's own.
+    pub is_saved: bool,
 }
 
 /// A missing card is `NotFound`.
@@ -213,7 +217,9 @@ pub(crate) async fn saved_card(
     id: i64,
 ) -> Result<SavedCard, StoreError> {
     let saved: Option<SavedCard> = sqlx::query_as(
-        "SELECT dashboard_id, tab_id, grid_col, grid_row, position FROM widgets WHERE id = ?",
+        "SELECT w.dashboard_id, w.tab_id, w.grid_col, w.grid_row, w.position, w.question_id, \
+         q.folder_id IS NOT NULL AS is_saved \
+         FROM widgets w LEFT JOIN questions q ON q.id = w.question_id WHERE w.id = ?",
     )
     .bind(id)
     .fetch_optional(conn)

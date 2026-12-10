@@ -20,6 +20,7 @@ fn input() -> DashboardInput {
 
 fn widget(title: &str, position: i64, width: i64) -> WidgetInput {
     WidgetInput {
+        question_id: None,
         builder: None,
         tab_id: None,
         title: title.to_owned(),
@@ -30,7 +31,7 @@ fn widget(title: &str, position: i64, width: i64) -> WidgetInput {
         position,
         width,
         height: 2,
-        project_id: None,
+        project_id: Some(1),
         rows_sql: None,
     }
 }

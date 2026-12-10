@@ -286,6 +286,7 @@
   "errors.conflict": "The value is used by another item. Pick a different one",
   "errors.invalid_input": "Some fields are not valid. Check them and try again",
   "errors.role_in_use": "People still hold this role. Give them another role first",
+  "errors.question_in_use": "A dashboard shows this question. Remove its card from every dashboard first",
   "errors.sql_not_allowed": "Writing SQL on a database takes a role that uses it",
   "errors.edit_locked": "This is locked: a public link, an alert, a scheduled report, or SQL on a database your role does not use depends on it. Ask an admin",
   "errors.project_inactive": "The database is disabled",

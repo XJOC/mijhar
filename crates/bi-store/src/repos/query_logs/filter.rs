@@ -11,10 +11,11 @@ use crate::models::{QuerySource, QueryStatus};
 /// The groups of runs that have no card, one per database. Runs of these
 /// sources keep to their own; any other source without a card is a run whose
 /// card is gone (or a filter's list of values, which never had one).
-const OWN_GROUP: [(QuerySource, &str); 3] = [
+const OWN_GROUP: [(QuerySource, &str); 4] = [
     (QuerySource::Explorer, "explorer"),
     (QuerySource::Export, "export"),
     (QuerySource::Editor, "editor"),
+    (QuerySource::Question, "question"),
 ];
 const CARD_PREFIX: &str = "w";
 const DELETED_PREFIX: &str = "deleted";
@@ -22,7 +23,8 @@ const DELETED_PREFIX: &str = "deleted";
 /// The group of a run as SQL, over `query_logs l`. It writes what
 /// `GroupKey` prints.
 pub(super) const GROUP_KEY: &str = "CASE WHEN l.widget_id IS NOT NULL THEN 'w' || l.widget_id \
-     WHEN l.source IN ('explorer', 'export', 'editor') THEN l.source || ':' || l.project_id \
+     WHEN l.source IN ('explorer', 'export', 'editor', 'question') \
+     THEN l.source || ':' || l.project_id \
      ELSE 'deleted:' || l.project_id END";
 
 /// What one group holds: a card's runs, or the runs of one database that have
@@ -30,7 +32,8 @@ pub(super) const GROUP_KEY: &str = "CASE WHEN l.widget_id IS NOT NULL THEN 'w' |
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GroupKey {
     Card(i64),
-    /// Table browsing, table exports and editor previews, by database.
+    /// Table browsing, table exports, editor previews and runs of saved
+    /// questions from their own page, by database.
     Own(QuerySource, i64),
     Deleted(i64),
 }
@@ -221,6 +224,7 @@ mod tests {
             GroupKey::Own(QuerySource::Explorer, 2),
             GroupKey::Own(QuerySource::Export, 2),
             GroupKey::Own(QuerySource::Editor, 2),
+            GroupKey::Own(QuerySource::Question, 2),
             GroupKey::Deleted(2),
         ];
         for key in keys {

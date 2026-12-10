@@ -10,6 +10,7 @@ use bi_engine::source::SourceKind;
 use bi_store::StoreError;
 use bi_store::builder::{BuilderDef, generate_sql};
 use bi_store::folder_tree::FolderTree;
+use bi_store::json_fields::DashboardFilter;
 use bi_store::models::{Dashboard, Folder, Project, User, UserPermissions};
 use bi_store::repos::locks::{self, DashboardLocks};
 use bi_store::repos::{dashboards, folders, permissions, widgets};
@@ -78,6 +79,22 @@ impl BuildUser {
     /// Whether an answer carries the SQL written on `database`.
     pub fn reads_sql(&self, database: Option<i64>) -> bool {
         rbac::reads_sql(self.user.role, &self.perms, self.reader(), database)
+    }
+
+    /// What the user sees of the folder tree, and where they build.
+    pub fn access(&self) -> &FolderAccess {
+        &self.access
+    }
+
+    /// Copying or keeping a values query of a filter takes using its database,
+    /// as writing it would.
+    pub fn require_values_databases(&self, filters: &[DashboardFilter]) -> Result<(), AppError> {
+        let mut queries = filters.iter().filter_map(|f| f.values_query.as_ref());
+        if queries.all(|query| self.uses(query.project_id)) {
+            Ok(())
+        } else {
+            Err(AppError::Forbidden)
+        }
     }
 
     pub fn require_folder(&self, folder_id: i64) -> Result<(), AppError> {

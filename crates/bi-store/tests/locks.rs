@@ -19,19 +19,6 @@ fn later() -> NaiveDateTime {
     NaiveDateTime::parse_from_str("2027-01-01 00:00:00", "%Y-%m-%d %H:%M:%S").unwrap_or_default()
 }
 
-async fn card(pool: &SqlitePool, dashboard: i64, tab: Option<i64>) -> common::TestResult<i64> {
-    let id = sqlx::query_scalar(
-        "INSERT INTO widgets (dashboard_id, tab_id, title, chart_type, sql_query, \
-         visual_config_json) VALUES (?, ?, 'w', 'kpi', 'SELECT 1', '{\"x\":null,\"y\":[]}') \
-         RETURNING id",
-    )
-    .bind(dashboard)
-    .bind(tab)
-    .fetch_one(pool)
-    .await?;
-    Ok(id)
-}
-
 async fn alert(pool: &SqlitePool, widget_id: i64, admin: i64) -> common::TestResult<()> {
     let input = AlertInput {
         widget_id,
@@ -87,16 +74,13 @@ async fn links_schedules_and_alerted_cards_are_found_on_their_own_dashboard() {
     let folder = common::folder(&pool, "Sales").await.unwrap();
     let mine = common::dashboard(&pool, folder.id).await.unwrap();
     let other = common::dashboard(&pool, folder.id).await.unwrap();
+    let beta = common::project(&pool, "beta").await.unwrap().id;
     let tab = tabs::add(&pool, mine, "Two", Some("One")).await.unwrap();
-    let alerted = card(&pool, mine, Some(tab.id)).await.unwrap();
-    sqlx::query("UPDATE widgets SET project_id = ? WHERE id = ?")
-        .bind(alpha)
-        .bind(alerted)
-        .execute(&pool)
+    let alerted = common::card(&pool, mine, Some(tab.id), alpha)
         .await
         .unwrap();
-    card(&pool, mine, Some(tab.id)).await.unwrap();
-    let elsewhere = card(&pool, other, None).await.unwrap();
+    common::card(&pool, mine, Some(tab.id), beta).await.unwrap();
+    let elsewhere = common::card(&pool, other, None, alpha).await.unwrap();
     // Two alerts on one card name it once.
     alert(&pool, alerted, admin).await.unwrap();
     alert(&pool, alerted, admin).await.unwrap();
@@ -117,8 +101,7 @@ async fn links_schedules_and_alerted_cards_are_found_on_their_own_dashboard() {
         DashboardLocks {
             public_link: false,
             schedule: false,
-            // The card with no database is SQL on one nobody uses.
-            sql_databases: vec![0, alpha],
+            sql_databases: vec![alpha, beta],
             alert_cards: vec![AlertCard {
                 widget_id: alerted,
                 tab_id: Some(tab.id),
@@ -149,15 +132,21 @@ async fn the_databases_of_the_sql_on_the_cards_are_listed_once() {
     let beta = common::project(&pool, "beta").await.unwrap().id;
     let folder = common::folder(&pool, "Sales").await.unwrap();
     let dashboard = common::dashboard(&pool, folder.id).await.unwrap();
+    let question: i64 = sqlx::query_scalar(
+        "INSERT INTO questions (project_id, title, chart_type, sql_query, builder_json) \
+         VALUES (?, 'q', 'table', 'SELECT 1', '{}') RETURNING id",
+    )
+    .bind(alpha)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
     sqlx::query(
-        "INSERT INTO widgets (dashboard_id, title, chart_type, sql_query, visual_config_json, \
-         width, height, builder_json, body, project_id) VALUES \
-         (?1, 'q', 'table', 'SELECT 1', '{}', 2, 2, '{}', NULL, ?2), \
-         (?1, '', 'text', '', '{}', 2, 2, NULL, 'b', NULL), \
-         (?1, '', 'heading', '', '{}', 4, 1, NULL, 'h', NULL)",
+        "INSERT INTO widgets (dashboard_id, question_id, text_kind, body, width, height) VALUES \
+         (?1, ?2, NULL, NULL, 2, 2), (?1, NULL, 'text', 'b', 2, 2), \
+         (?1, NULL, 'heading', 'h', 4, 1)",
     )
     .bind(dashboard)
-    .bind(alpha)
+    .bind(question)
     .execute(&pool)
     .await
     .unwrap();
@@ -169,17 +158,13 @@ async fn the_databases_of_the_sql_on_the_cards_are_listed_once() {
     };
     assert_eq!(databases().await, Vec::<i64>::new());
     // The question gets a rows source, then two cards written as SQL.
-    sqlx::query("UPDATE widgets SET rows_sql = 'SELECT 2' WHERE builder_json IS NOT NULL")
+    sqlx::query("UPDATE questions SET rows_sql = 'SELECT 2' WHERE builder_json IS NOT NULL")
         .execute(&pool)
         .await
         .unwrap();
     assert_eq!(databases().await, [alpha]);
     for database in [beta, alpha] {
-        let id = card(&pool, dashboard, None).await.unwrap();
-        sqlx::query("UPDATE widgets SET project_id = ? WHERE id = ?")
-            .bind(database)
-            .bind(id)
-            .execute(&pool)
+        common::card(&pool, dashboard, None, database)
             .await
             .unwrap();
     }
@@ -198,13 +183,7 @@ async fn what_stands_on_the_dashboards_of_some_folders_is_read_together() {
     let here = common::dashboard(&pool, top).await.unwrap();
     let there = common::dashboard(&pool, under).await.unwrap();
     let away = common::dashboard(&pool, beside).await.unwrap();
-    let id = card(&pool, there, None).await.unwrap();
-    sqlx::query("UPDATE widgets SET project_id = ? WHERE id = ?")
-        .bind(alpha)
-        .bind(id)
-        .execute(&pool)
-        .await
-        .unwrap();
+    let id = common::card(&pool, there, None, alpha).await.unwrap();
     alert(&pool, id, admin).await.unwrap();
     schedule(&pool, here, admin).await.unwrap();
     public_links::create(

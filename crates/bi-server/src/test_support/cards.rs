@@ -1,11 +1,12 @@
 //! Cards and states the alert tests need beyond the common fixtures.
 
+use bi_store::json_fields::VisualConfig;
 use bi_store::models::{ChartType, Widget};
 use bi_store::repos::widgets::{self, WidgetInput};
 use sqlx::SqlitePool;
 use tempfile::TempDir;
 
-use super::{TestResult, config, fixtures};
+use super::{TestResult, config};
 use crate::mail::config::MailConfig;
 use crate::secret::SecretKey;
 use crate::state::AppState;
@@ -39,18 +40,38 @@ pub async fn widget_of(
     project_id: i64,
     chart_type: ChartType,
 ) -> Widget {
-    let widget = fixtures::widget(pool, dashboard_id, project_id, "Card", 0).await;
-    let id = widget.id;
+    let text = chart_type.is_text();
     let input = WidgetInput {
+        question_id: None,
+        tab_id: None,
+        title: if text {
+            String::new()
+        } else {
+            "Card".to_owned()
+        },
         chart_type,
-        project_id: (!chart_type.is_text()).then_some(project_id),
-        body: chart_type.is_text().then(|| "text".to_owned()),
-        sql_query: if chart_type.is_text() {
+        sql_query: if text {
             String::new()
         } else {
             "SELECT 1".to_owned()
         },
-        ..fixtures::input_of(widget)
+        body: text.then(|| "text".to_owned()),
+        visual_config: VisualConfig::default(),
+        rows_sql: None,
+        position: 0,
+        // A heading spans the board in one row.
+        width: if chart_type == ChartType::Heading {
+            4
+        } else {
+            2
+        },
+        height: if chart_type == ChartType::Heading {
+            1
+        } else {
+            2
+        },
+        project_id: (!text).then_some(project_id),
+        builder: None,
     };
-    widgets::update(pool, id, &input).await.unwrap()
+    widgets::create(pool, dashboard_id, &input).await.unwrap()
 }

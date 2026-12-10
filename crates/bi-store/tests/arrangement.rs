@@ -31,6 +31,7 @@ async fn board(pool: &SqlitePool) -> common::TestResult<Board> {
 
 fn input(board: &Board, title: &str, position: i64, tab_id: Option<i64>) -> WidgetInput {
     WidgetInput {
+        question_id: None,
         builder: None,
         tab_id,
         title: title.to_owned(),
@@ -48,6 +49,7 @@ fn input(board: &Board, title: &str, position: i64, tab_id: Option<i64>) -> Widg
 
 fn heading(position: i64, tab_id: Option<i64>) -> WidgetInput {
     WidgetInput {
+        question_id: None,
         builder: None,
         tab_id,
         title: String::new(),

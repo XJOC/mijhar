@@ -91,7 +91,8 @@ pub async fn get(
         .into_iter()
         .map(|widget| {
             let sql = reads_sql(widget.project_id);
-            let body = WidgetBody::new(widget, reader, sql);
+            let sees = |folder_id| access.sees(folder_id);
+            let body = WidgetBody::new(widget, reader, sql, sees);
             match reader {
                 Reader::Admin => body.with_alerts(&counts),
                 Reader::Builder => {
@@ -168,6 +169,7 @@ mod tests {
                 "id",
                 "position",
                 "project_id",
+                "question",
                 "row",
                 "rows",
                 "tab_id",

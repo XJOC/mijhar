@@ -119,7 +119,7 @@ async fn the_checks_reject_values_outside_their_range() {
 async fn widgets_written_before_they_had_a_project_get_their_dashboards() {
     let (_dir, pool) = upgraded_from(2).await.unwrap();
 
-    let stored: Vec<Option<i64>> = sqlx::query_scalar("SELECT project_id FROM widgets ORDER BY id")
+    let stored: Vec<Option<i64>> = sqlx::query_scalar("SELECT project_id FROM cards ORDER BY id")
         .fetch_all(&pool)
         .await
         .unwrap();
@@ -148,6 +148,11 @@ const STORED_WIDGETS: &str = "SELECT id, dashboard_id, title, chart_type, sql_qu
     visual_config_json, position, width, height, project_id, created_at, updated_at \
     FROM widgets ORDER BY id";
 
+/// The same columns once a card's content is its question's.
+const STORED_CARDS: &str = "SELECT id, dashboard_id, title, chart_type, sql_query, \
+    visual_config_json, position, width, height, project_id, created_at, updated_at \
+    FROM cards ORDER BY id";
+
 const LOG_LINKS: &str = "SELECT id, widget_id FROM query_logs ORDER BY id";
 
 /// The tabs migration rebuilds `widgets`, and dropping the old table clears
@@ -175,10 +180,7 @@ async fn the_rebuild_keeps_every_card_by_its_number_and_its_log_links() {
     assert_eq!(links_before, [(1, Some(1)), (2, Some(2)), (3, None)]);
 
     let pool = bi_store::db::open(&path).await.unwrap();
-    let cards: Vec<StoredWidget> = sqlx::query_as(STORED_WIDGETS)
-        .fetch_all(&pool)
-        .await
-        .unwrap();
+    let cards: Vec<StoredWidget> = sqlx::query_as(STORED_CARDS).fetch_all(&pool).await.unwrap();
     // The split writes down the database each card read by default.
     let cards_after: Vec<StoredWidget> = cards_before
         .into_iter()
@@ -220,26 +222,31 @@ async fn the_rebuild_keeps_every_card_by_its_number_and_its_log_links() {
 async fn a_chart_type_the_enum_does_not_know_is_read_as_an_error() {
     let (_dir, pool) = upgraded_from(3).await.unwrap();
 
-    sqlx::query("UPDATE widgets SET chart_type = 'donut' WHERE id = 2")
-        .execute(&pool)
-        .await
-        .unwrap();
+    sqlx::query(
+        "UPDATE questions SET chart_type = 'donut' \
+         WHERE id = (SELECT question_id FROM widgets WHERE id = 2)",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
     assert!(widgets::get(&pool, 2).await.is_err());
     assert!(widgets::list(&pool, 1).await.is_err());
     assert!(widgets::get(&pool, 1).await.is_ok());
 }
 
+/// A card row as the schema takes it: a question's, or a text or heading
+/// card's `text_kind` and `body`.
 async fn insert_card(
     pool: &SqlitePool,
-    (chart_type, sql, body): (&str, &str, Option<String>),
+    (question_id, text_kind, body): (Option<i64>, Option<&str>, Option<String>),
     (width, height): (i64, i64),
 ) -> Result<SqliteQueryResult, sqlx::Error> {
     sqlx::query(
-        "INSERT INTO widgets (dashboard_id, title, chart_type, sql_query, body, width, height, \
-         visual_config_json) VALUES (1, '', ?, ?, ?, ?, ?, '{\"x\":null,\"y\":[]}')",
+        "INSERT INTO widgets (dashboard_id, question_id, text_kind, body, width, height) \
+         VALUES (1, ?, ?, ?, ?, ?)",
     )
-    .bind(chart_type)
-    .bind(sql)
+    .bind(question_id)
+    .bind(text_kind)
     .bind(body)
     .bind(width)
     .bind(height)
@@ -251,36 +258,49 @@ async fn insert_card(
 async fn the_checks_hold_text_and_heading_cards_to_their_shape() {
     let (_dir, pool) = upgraded_from(3).await.unwrap();
     let some = |text: &str| Some(text.to_owned());
+    let question: i64 = sqlx::query_scalar(
+        "INSERT INTO questions (project_id, title, chart_type, sql_query, visual_config_json) \
+         VALUES (1, 'q', 'combo', 'SELECT 1', '{\"x\":null,\"y\":[]}') RETURNING id",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    let text = |body| (None, Some("text"), body);
+    let heading = |body| (None, Some("heading"), body);
 
     let refused = [
-        (("text", "", None), (2, 2)),
-        (("text", "", some("")), (2, 2)),
-        (("text", "", some(&"t".repeat(5001))), (2, 2)),
-        (("text", "SELECT 1", some("hi")), (2, 2)),
-        (("bar", "SELECT 1", some("stray")), (2, 2)),
-        (("heading", "", some("")), (4, 1)),
-        (("heading", "", some(&"h".repeat(121))), (4, 1)),
-        (("heading", "", some("two\nlines")), (4, 1)),
-        (("heading", "", some("narrow")), (3, 1)),
-        (("heading", "", some("tall")), (4, 2)),
+        (text(None), (2, 2)),
+        (text(some("")), (2, 2)),
+        (text(some(&"t".repeat(5001))), (2, 2)),
+        // A card is a question or text, and not neither.
+        ((Some(question), Some("text"), some("hi")), (2, 2)),
+        ((Some(question), None, some("stray")), (2, 2)),
+        ((None, None, None), (2, 2)),
+        ((None, Some("bar"), some("hi")), (2, 2)),
+        (heading(some("")), (4, 1)),
+        (heading(some(&"h".repeat(121))), (4, 1)),
+        (heading(some("two\nlines")), (4, 1)),
+        (heading(some("narrow")), (3, 1)),
+        (heading(some("tall")), (4, 2)),
     ];
     for (card, size) in refused {
         let label = format!("{card:?} {size:?}");
         let result = insert_card(&pool, card, size).await;
         assert!(check_failed(result), "{label}");
     }
-    let with_project = sqlx::query(
-        "INSERT INTO widgets (dashboard_id, title, chart_type, sql_query, body, project_id) \
-         VALUES (1, '', 'text', '', 'hi', 1)",
+    // A text card holds no content of a question.
+    let as_question = sqlx::query(
+        "INSERT INTO questions (project_id, title, chart_type, sql_query) \
+         VALUES (1, '', 'text', '')",
     )
     .execute(&pool)
     .await;
-    assert!(check_failed(with_project));
+    assert!(check_failed(as_question));
 
     for (card, size) in [
-        (("text", "", some(&"t".repeat(5000))), (1, 1)),
-        (("heading", "", some(&"h".repeat(120))), (4, 1)),
-        (("combo", "SELECT 1", None), (2, 2)),
+        (text(some(&"t".repeat(5000))), (1, 1)),
+        (heading(some(&"h".repeat(120))), (4, 1)),
+        ((Some(question), None, None), (2, 2)),
     ] {
         insert_card(&pool, card, size).await.unwrap();
     }
@@ -293,7 +313,7 @@ async fn cards_written_before_the_builder_stay_and_carry_no_definition() {
     let (_dir, pool) = upgraded_from(5).await.unwrap();
 
     let stored: Vec<(i64, Option<String>)> =
-        sqlx::query_as("SELECT id, builder_json FROM widgets ORDER BY id")
+        sqlx::query_as("SELECT id, builder_json FROM cards ORDER BY id")
             .fetch_all(&pool)
             .await
             .unwrap();
@@ -563,20 +583,20 @@ const LOGS: &str = "SELECT id, widget_id, source, duration_ms, status, created_a
 async fn a_card_gets_a_rows_source_that_is_null_or_not_blank() {
     let (_dir, pool) = upgraded_from(6).await.unwrap();
 
-    let stored: Vec<Option<String>> = sqlx::query_scalar("SELECT rows_sql FROM widgets")
+    let stored: Vec<Option<String>> = sqlx::query_scalar("SELECT rows_sql FROM cards")
         .fetch_all(&pool)
         .await
         .unwrap();
     assert_eq!(stored, [None, None]);
     // SQLite's `trim` strips spaces only; the repository's `not_blank` covers the rest.
     for blank in ["", "   "] {
-        let result = sqlx::query("UPDATE widgets SET rows_sql = ? WHERE id = 1")
+        let result = sqlx::query("UPDATE questions SET rows_sql = ?")
             .bind(blank)
             .execute(&pool)
             .await;
         assert!(check_failed(result), "{blank:?}");
     }
-    sqlx::query("UPDATE widgets SET rows_sql = 'SELECT 1' WHERE id = 1")
+    sqlx::query("UPDATE questions SET rows_sql = 'SELECT 1'")
         .execute(&pool)
         .await
         .unwrap();

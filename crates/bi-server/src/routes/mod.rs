@@ -14,6 +14,7 @@ mod leave;
 mod me;
 mod preview;
 pub(crate) mod public;
+pub(crate) mod questions;
 mod search;
 mod settings;
 pub(crate) mod widgets;
@@ -77,6 +78,13 @@ fn api_v1(state: &AppState) -> Router<AppState> {
         .route("/workspace/tree", get(workspace::tree))
         .route("/search/index", get(search::index))
         .route("/settings", get(settings::get))
+        .route("/questions", get(questions::list))
+        .route("/questions/{id}", get(questions::get))
+        .route("/questions/{id}/run", post(questions::run))
+        .route(
+            "/questions/{id}/filters/{name}/values",
+            get(questions::values),
+        )
         .route("/identity", get(identity::get))
         .route("/identity/logo/{slot}", get(identity::logo::get))
         .route("/me/recent", get(me::recent))

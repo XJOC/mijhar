@@ -53,7 +53,7 @@ impl DashboardBody {
 /// A filter as the routes answer it. `values_query` is always present, `null`
 /// for a filter without one, though the stored form leaves the key out.
 #[derive(Debug, Serialize)]
-struct FilterBody {
+pub(crate) struct FilterBody {
     name: String,
     label: String,
     kind: FilterKind,
@@ -65,7 +65,7 @@ struct FilterBody {
 }
 
 impl FilterBody {
-    fn new(filter: DashboardFilter, reads_sql: impl Fn(i64) -> bool) -> Self {
+    pub(crate) fn new(filter: DashboardFilter, reads_sql: impl Fn(i64) -> bool) -> Self {
         Self {
             name: filter.name,
             label: filter.label,
@@ -171,7 +171,7 @@ pub async fn delete(
 /// sent without one keeps the saved query of a database they do not use, which
 /// is not theirs to remove. An admin uses every database, so theirs go through
 /// as sent.
-fn keep_values_queries(
+pub(super) fn keep_values_queries(
     builder: &BuildUser,
     filters: &mut [DashboardFilter],
     saved: &[DashboardFilter],
@@ -192,12 +192,7 @@ fn validate(
     description: String,
     filters: Vec<DashboardFilter>,
 ) -> Result<DashboardInput, AppError> {
-    require(
-        not_blank(&title)
-            && filters::names_are_valid(&filters)
-            && filters::values_queries_are_valid(&filters)
-            && pairing_is_valid(&filters),
-    )?;
+    require(not_blank(&title) && filters_fit(&filters))?;
     Ok(DashboardInput {
         title,
         description,
@@ -205,9 +200,16 @@ fn validate(
     })
 }
 
+/// What a dashboard's filters and a question's must be.
+pub(super) fn filters_fit(filters: &[DashboardFilter]) -> bool {
+    filters::names_are_valid(filters)
+        && filters::values_queries_are_valid(filters)
+        && pairing_is_valid(filters)
+}
+
 /// A folder that does not exist is a bad value in the body, not a missing
 /// entity: the store alone would answer `not_found`, like a missing dashboard.
-async fn folder_must_exist(state: &AppState, folder_id: i64) -> Result<(), AppError> {
+pub(super) async fn folder_must_exist(state: &AppState, folder_id: i64) -> Result<(), AppError> {
     match folders::get(&state.pool, folder_id).await {
         Ok(_) => Ok(()),
         Err(StoreError::NotFound) => Err(AppError::InvalidInput),
@@ -215,7 +217,7 @@ async fn folder_must_exist(state: &AppState, folder_id: i64) -> Result<(), AppEr
     }
 }
 
-async fn values_queries_name_known_projects(
+pub(super) async fn values_queries_name_known_projects(
     state: &AppState,
     filters: &[DashboardFilter],
 ) -> Result<(), AppError> {

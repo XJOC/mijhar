@@ -6,7 +6,7 @@ use bi_engine::executor::{Format, Query};
 use bi_engine::limits::Output;
 use bi_store::models::QuerySource;
 
-use super::filters::{self, FilterValues};
+use super::filters::FilterValues;
 use super::log::RunContext;
 use crate::error::AppError;
 use crate::routes::widgets::Target;
@@ -22,7 +22,7 @@ pub async fn run(
     values: &FilterValues,
     max_rows: u64,
 ) -> Result<Output, AppError> {
-    let vars = filters::variables(&target.filters, values)?;
+    let vars = target.variables(values)?;
     let mut project = target.source.clone();
     project.limits.max_rows = project.limits.max_rows.min(max_rows);
     let query = Query {

@@ -133,6 +133,7 @@ impl World {
     /// hand, so keeping it can be told from writing it again.
     async fn question_card(&self, dashboard: i64, database: i64, def: Value) -> Widget {
         let input = WidgetInput {
+            question_id: None,
             tab_id: None,
             title: "Orders".to_owned(),
             chart_type: ChartType::Table,

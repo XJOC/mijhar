@@ -13,6 +13,9 @@ pub enum StoreError {
     /// A written role that a user still holds cannot be deleted.
     #[error("role still has users")]
     RoleInUse,
+    /// A saved question that a dashboard shows cannot be deleted.
+    #[error("question is on a dashboard")]
+    QuestionInUse,
     /// Values that are each well formed but break a rule of their record.
     #[error("record is not valid")]
     InvalidInput,
@@ -29,6 +32,7 @@ impl StoreError {
             Self::NotEmpty => "not_empty",
             Self::Conflict => "conflict",
             Self::RoleInUse => "role_in_use",
+            Self::QuestionInUse => "question_in_use",
             Self::InvalidInput => "invalid_input",
             Self::Database(_) | Self::Migrate(_) => "internal",
         }
