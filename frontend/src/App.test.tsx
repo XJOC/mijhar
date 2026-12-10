@@ -38,3 +38,7 @@ test('an unknown path says the page is missing and links back home', () => {
 test('the old general settings address is redirected, not reported missing', () => {
   expect(matchRoutes(built.routes, '/settings/general')?.at(-1)?.route.path).toBe('settings/general');
 });
+
+test('the sign-in settings page is a settings route', () => {
+  expect(matchRoutes(built.routes, '/settings/sign-in')?.at(-1)?.route.path).toBe('sign-in');
+});

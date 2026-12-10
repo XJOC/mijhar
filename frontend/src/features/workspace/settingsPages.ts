@@ -25,7 +25,10 @@ export const SETTINGS_MENU: readonly SettingsGroup[] = [
   {
     label: 'settings.group_people',
     // People, roles and who sees each folder are one page with three views.
-    items: [{ to: '/settings/people', label: 'settings.group_people', icon: 'users' }],
+    items: [
+      { to: '/settings/people', label: 'settings.group_people', icon: 'users' },
+      { to: '/settings/sign-in', label: 'signin.title', icon: 'lock' },
+    ],
   },
   { label: 'settings.group_data', items: [{ to: '/settings/databases', label: 'admin.projects', icon: 'database' }] },
   {

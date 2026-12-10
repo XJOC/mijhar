@@ -4,7 +4,7 @@ import type { User } from '../../api/types';
 import { eligibleAmong, matchUsers } from './recipients';
 
 function user(partial: Partial<User> & { id: number }): User {
-  return { email: `u${String(partial.id)}@x.test`, name: `User ${String(partial.id)}`, role: 'viewer', role_id: 2, is_active: true, is_linked: true, has_password: true, ...partial };
+  return { email: `u${String(partial.id)}@x.test`, name: `User ${String(partial.id)}`, role: 'viewer', role_id: 2, is_active: true, is_linked: true, has_password: true, joined_by_sign_in: false, ...partial };
 }
 
 describe('eligibleAmong', () => {

@@ -28,7 +28,7 @@ describe('toNewUser', () => {
 });
 
 describe('userUpdate', () => {
-  const user: User = { id: 2, email: 'a@x.com', name: '', role: 'viewer', role_id: 4, is_active: true, is_linked: false, has_password: false };
+  const user: User = { id: 2, email: 'a@x.com', name: '', role: 'viewer', role_id: 4, is_active: true, is_linked: false, has_password: false, joined_by_sign_in: false };
 
   it('keeps what did not change, and never sends the old role word', () => {
     expect(userUpdate(user, { role_id: 5 })).toEqual({ role_id: 5, is_active: true });

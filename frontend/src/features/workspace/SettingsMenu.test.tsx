@@ -15,7 +15,7 @@ function render(path: string) {
 
 it('lists every settings page under the heading, with the current one marked once', () => {
   const html = render('/settings/people');
-  for (const page of ['identity', 'people', 'databases', 'public-links', 'reports', 'alerts', 'query-log']) {
+  for (const page of ['identity', 'people', 'sign-in', 'databases', 'public-links', 'reports', 'alerts', 'query-log']) {
     expect(html).toContain(`href="/settings/${page}"`);
   }
   expect(html).not.toContain('href="/settings/general"');
