@@ -1,0 +1,126 @@
+// `/questions/new?folder=<id>` and `/questions/:id/edit`: what stands before the editor, and who gets it.
+
+import { useQuery } from '@tanstack/react-query';
+import { useParams, useSearchParams } from 'react-router';
+
+import { questionQuery } from '../../api/questions';
+import type { Question, WorkspaceDatabase, WorkspaceTree } from '../../api/types';
+import { NotFound } from '../../components/ErrorState';
+import { t } from '../../i18n';
+import { NotBuilder } from '../admin/AdminGuard';
+import { AdminPage } from '../admin/AdminPage';
+import { useMe } from '../auth/useMe';
+import { PagePadding } from '../dashboards/PagePadding';
+import { questionFolders } from '../questions/access';
+import { questionPath } from '../questions/placing';
+import { SubjectContext } from '../questions/words';
+import { useWorkspaceTree } from '../workspace/useWorkspaceTree';
+import { folderOf } from '../workspace/treeModel';
+import { cardAccess, useCardDatabases } from './cardAccess';
+import { ClosedByLock } from './closedPage';
+import { QuestionEditor } from './QuestionEditor';
+import { readLastDatabase, startingDatabase } from './startingDatabase';
+import { NoDatabase, Waiting } from './WidgetEditorPage';
+
+export function NewQuestionPage() {
+  const asked = Number(useSearchParams()[0].get('folder'));
+  return <Loader id={null} folder={asked} />;
+}
+
+export function EditQuestionPage() {
+  const id = Number(useParams().id);
+  if (!Number.isSafeInteger(id) || id <= 0) {
+    return (
+      <PagePadding>
+        <NotFound message={t('state.not_found')} />
+      </PagePadding>
+    );
+  }
+  return <Loader id={id} folder={null} />;
+}
+
+/** Why a question stays closed to them, or null when the editor opens. */
+function closed(question: Question) {
+  if (!question.can_build) {
+    return <NotBuilder />;
+  }
+  if (question.lock === null) {
+    return null;
+  }
+  const reason = t(question.lock === 'alerts' ? 'question.lock_alerts' : 'question.lock_public_link');
+  return <ClosedByLock title={question.title} reason={reason} back={{ to: questionPath(question.id), label: t('question.back') }} />;
+}
+
+interface ReadyProps {
+  question: Question | null;
+  /** The folder a new question was asked in. */
+  folder: number | null;
+  tree: WorkspaceTree;
+  databases: readonly WorkspaceDatabase[];
+  admin: boolean;
+}
+
+/** The editor once everything it needs is here, or what stands in its place. */
+function Ready({ question, folder, tree, databases, admin }: ReadyProps) {
+  const folders = questionFolders(tree.projects, admin);
+  // A new question starts in the folder it was asked from, when they may save there.
+  const start = question?.folder_id ?? folders.map(folderOf).find((item) => item.id === folder)?.id ?? (folders[0] === undefined ? undefined : folderOf(folders[0]).id);
+  if (start === undefined) {
+    return (
+      <PagePadding>
+        <NotBuilder />
+      </PagePadding>
+    );
+  }
+  const databaseId = question?.project_id ?? startingDatabase(databases, readLastDatabase());
+  if (databaseId === null) {
+    return admin ? (
+      <NoDatabase />
+    ) : (
+      <PagePadding>
+        <AdminPage title={t('question.new_title')}>
+          <p className="text-control text-ink-2">{t('question.no_database')}</p>
+        </AdminPage>
+      </PagePadding>
+    );
+  }
+  // A new question on a MySQL database starts in the builder, as a card does.
+  const entry = { builder: databases.find((item) => item.id === databaseId)?.kind === 'mysql', table: null, needsDashboard: false };
+  return (
+    <SubjectContext value="question">
+      <QuestionEditor
+        key={question?.id ?? 'new'}
+        question={question}
+        folderId={start}
+        folders={folders}
+        databaseId={databaseId}
+        databases={databases}
+        admin={admin}
+        access={cardAccess(admin, question, databases)}
+        entry={entry}
+      />
+    </SubjectContext>
+  );
+}
+
+function Loader({ id, folder }: { id: number | null; folder: number | null }) {
+  const admin = useMe().data?.role === 'admin';
+  const question = useQuery({ ...questionQuery(id ?? 0), enabled: id !== null });
+  const tree = useWorkspaceTree();
+  const { query, databases } = useCardDatabases(admin);
+  if (id !== null && !question.isSuccess) {
+    return <Waiting query={question} />;
+  }
+  if (!tree.isSuccess) {
+    return <Waiting query={tree} />;
+  }
+  const saved = id === null ? null : (question.data ?? null);
+  const shut = saved === null ? null : closed(saved);
+  if (shut !== null) {
+    return <PagePadding>{shut}</PagePadding>;
+  }
+  if (databases === null) {
+    return <Waiting query={query} />;
+  }
+  return <Ready question={saved} folder={folder} tree={tree.data} databases={databases} admin={admin} />;
+}

@@ -13,6 +13,8 @@ const NewWidgetPage = lazy(() => import('./WidgetEditorPage').then((module) => (
 const EditCardPage = lazy(() => import('./EditCardPage').then((module) => ({ default: module.EditCardPage })));
 const NewFromTablePage = lazy(() => import('./NewCardFromTablePage').then((module) => ({ default: module.NewCardFromTablePage })));
 const NewTextPage = lazy(() => import('./TextEditorPage').then((module) => ({ default: module.NewTextPage })));
+const NewQuestionPage = lazy(() => import('./QuestionEditorPage').then((module) => ({ default: module.NewQuestionPage })));
+const EditQuestionPage = lazy(() => import('./QuestionEditorPage').then((module) => ({ default: module.EditQuestionPage })));
 
 function Loading({ children }: { children: ReactNode }) {
   return <Suspense fallback={<Skeleton lines={8} />}>{children}</Suspense>;
@@ -36,6 +38,23 @@ export function LazyEditWidgetPage() {
   return (
     <Loading>
       <EditCardPage />
+    </Loading>
+  );
+}
+
+/** `/questions/new` and `/questions/:id/edit`: a saved question in the card editor. */
+export function LazyNewQuestionPage() {
+  return (
+    <Loading>
+      <NewQuestionPage />
+    </Loading>
+  );
+}
+
+export function LazyEditQuestionPage() {
+  return (
+    <Loading>
+      <EditQuestionPage />
     </Loading>
   );
 }

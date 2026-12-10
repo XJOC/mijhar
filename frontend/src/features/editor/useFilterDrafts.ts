@@ -44,38 +44,21 @@ function useDraftErrors() {
   };
 }
 
-/** The filter list's drafts, which one is open, and what saving, cancelling and previewing do to them. */
-export function useFilterDrafts(dashboard: DashboardView, admin: boolean) {
-  const held = (list: FilterDraft[], saved: DashboardView['filters']) => (admin ? list : holdDrafts(list, saved, dashboard.filters_locked));
-  const [drafts, setDrafts] = useState<FilterDraft[]>(() => held(toDrafts(dashboard.filters), dashboard.filters));
+/**
+ * A list of filter drafts as the workbench edits it: which one is open, what the last check found, and the preview
+ * of its values. Saving is the owner's: the dashboard has its own request, a question's goes with the question.
+ */
+export function useFilterList(initial: () => FilterDraft[], onChanged?: () => void) {
+  const [drafts, setDrafts] = useState<FilterDraft[]>(initial);
   const found = useDraftErrors();
-  const defaultProjectId = useDefaultDatabase(dashboard, admin);
-  const [saved, setSaved] = useState(false);
   const [selected, setSelected] = useState(0);
-  // What the server holds, so "dirty" and "cancel" know what to compare with and return to.
-  const [baseline, setBaseline] = useState(drafts);
   const preview = usePreview();
-  const update = useSaveDashboard(dashboard.id);
 
   function change(next: FilterDraft[]) {
     setDrafts(next);
     // Errors are by position, which a removal shifts; the next save checks again.
     found.clear();
-    setSaved(false);
-  }
-
-  function submit() {
-    if (found.check(drafts)) {
-      update.mutate(toFiltersUpdate(dashboard, drafts), {
-        onSuccess: () => {
-          // What was added is saved now, and may be held like the rest.
-          const next = held(drafts, toFilters(drafts));
-          setSaved(true);
-          setDrafts(next);
-          setBaseline(next);
-        },
-      });
-    }
+    onChanged?.();
   }
 
   const select = (index: number) => {
@@ -95,14 +78,42 @@ export function useFilterDrafts(dashboard: DashboardView, admin: boolean) {
     setSelected(drafts.length);
   }
 
-  function cancel() {
-    setDrafts(baseline);
+  /** Goes back to these drafts, with the first open and nothing found wrong. */
+  function reset(next: FilterDraft[]) {
+    setDrafts(next);
     setSelected(0);
     preview.reset();
     found.clear();
   }
 
+  return { drafts, setDrafts, selected, preview, errors: found.at(selected), check: () => found.check(drafts), change, select, remove, add, reset };
+}
+
+/** The dashboard's filters: the list, and what saving and cancelling do to it. */
+export function useFilterDrafts(dashboard: DashboardView, admin: boolean) {
+  const held = (list: FilterDraft[], saved: DashboardView['filters']) => (admin ? list : holdDrafts(list, saved, dashboard.filters_locked));
+  const [saved, setSaved] = useState(false);
+  const list = useFilterList(() => held(toDrafts(dashboard.filters), dashboard.filters), () => setSaved(false));
+  const defaultProjectId = useDefaultDatabase(dashboard, admin);
+  // What the server holds, so "dirty" and "cancel" know what to compare with and return to.
+  const [baseline, setBaseline] = useState(list.drafts);
+  const update = useSaveDashboard(dashboard.id);
+  const { drafts } = list;
+
+  function submit() {
+    if (list.check()) {
+      update.mutate(toFiltersUpdate(dashboard, drafts), {
+        onSuccess: () => {
+          // What was added is saved now, and may be held like the rest.
+          const next = held(drafts, toFilters(drafts));
+          setSaved(true);
+          list.setDrafts(next);
+          setBaseline(next);
+        },
+      });
+    }
+  }
+
   const dirty = JSON.stringify(drafts) !== JSON.stringify(baseline);
-  const errors = found.at(selected);
-  return { drafts, selected, saved, dirty, update, preview, defaultProjectId, errors, change, submit, select, remove, add, cancel };
+  return { ...list, saved, dirty, update, defaultProjectId, submit, cancel: () => list.reset(baseline) };
 }
