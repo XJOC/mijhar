@@ -748,6 +748,105 @@ mod tests {
         assert_eq!(out.sql, "SELECT \"a\"\"b\" = $1");
     }
 
+    fn render_lite(sql: &str, vars: &[Variable<'_>]) -> Result<Rendered, EngineError> {
+        render_for(sql, vars, SourceKind::Sqlite)
+    }
+
+    #[test]
+    fn sqlite_uses_the_question_mark_for_every_value() {
+        let a = vals(&["1"]);
+        let ids = vals(&["2", "3"]);
+        let vars = [
+            var("a", VarKind::Number, &a),
+            list("ids", VarKind::Number, &ids),
+        ];
+        let out = render_lite("WHERE a = {{a}} AND id IN ({{ids}}) AND b = {{a}}", &vars).unwrap();
+        assert_eq!(out.sql, "WHERE a = ? AND id IN (?, ?) AND b = ?");
+        assert_eq!(out.binds.len(), 4);
+    }
+
+    #[test]
+    fn a_dropped_sqlite_block_takes_its_markers_and_binds_with_it() {
+        let a = vals(&["1"]);
+        let none = vals(&[""]);
+        let vars = [
+            var("a", VarKind::Number, &a),
+            var("none", VarKind::Number, &none),
+        ];
+        let out = render_lite(
+            "WHERE a = {{a}} [[ AND y = {{none}} AND z = {{a}} ]]",
+            &vars,
+        )
+        .unwrap();
+        assert_eq!(out.sql, "WHERE a = ? ");
+        assert_eq!(out.binds, vec![BindValue::Int(1)]);
+    }
+
+    #[test]
+    fn sqlite_strings_have_no_backslash_escape_and_no_dollar_quote() {
+        let v = vals(&["1"]);
+        let vars = [var("a", VarKind::Number, &v)];
+        // The backslash is a character, so the quote closes the string.
+        let out = render_lite(r"SELECT 'a\' || {{a}}", &vars).unwrap();
+        assert_eq!(out.sql, r"SELECT 'a\' || ?");
+        let out = render_lite("SELECT '''' || {{a}}", &vars).unwrap();
+        assert_eq!(out.sql, "SELECT '''' || ?");
+        // `$$` is a parameter in SQLite, not a quote: the variable is live.
+        let out = render_lite("SELECT $$ {{a}} $$", &vars).unwrap();
+        assert_eq!(out.sql, "SELECT $$ ? $$");
+        // `E'...'` is a name and a string, not an escape string.
+        let out = render_lite(r"SELECT E'it\' || {{a}}", &vars).unwrap();
+        assert_eq!(out.sql, r"SELECT E'it\' || ?");
+    }
+
+    #[test]
+    fn sqlite_names_in_double_quotes_and_backticks_hold_no_variable() {
+        let v = vals(&["1"]);
+        let vars = [var("a", VarKind::Number, &v)];
+        for sql in [
+            "SELECT \"col {{a}}\"",
+            "SELECT `col {{a}}`",
+            "SELECT 'x {{a}}'",
+        ] {
+            assert_eq!(
+                render_lite(sql, &vars),
+                Err(EngineError::TemplateVariableInString),
+                "{sql}"
+            );
+        }
+        let out = render_lite("SELECT \"a\"\"b\" = {{a}}, `c``d` = {{a}}", &vars).unwrap();
+        assert_eq!(out.sql, "SELECT \"a\"\"b\" = ?, `c``d` = ?");
+    }
+
+    #[test]
+    fn sqlite_dash_dash_is_always_a_comment_and_block_comments_do_not_nest() {
+        let v = vals(&["1"]);
+        let vars = [var("a", VarKind::Number, &v)];
+        // No space needed after `--`, as in PostgreSQL and not in MySQL.
+        let sql = "SELECT 5--{{a}}\n, 1";
+        assert_eq!(render_lite(sql, &vars).unwrap().sql, sql);
+        // A carriage return does not end it: only the line feed does.
+        let sql = "SELECT 1 -- {{a}}\r {{a}}";
+        assert_eq!(render_lite(sql, &vars).unwrap().sql, sql);
+        // The first `*/` closes a block comment, so the variable after it is live.
+        let out = render_lite("SELECT /* /* {{a}} */ {{a}} */", &vars).unwrap();
+        assert_eq!(out.sql, "SELECT /* /* {{a}} */ ? */");
+        // Never closed: the rest is a comment, as in SQLite.
+        let sql = "SELECT 1 /* {{a}}";
+        assert_eq!(render_lite(sql, &vars).unwrap().sql, sql);
+    }
+
+    #[test]
+    fn sqlite_hash_is_not_a_comment_and_a_bracket_is_not_a_quote() {
+        let v = vals(&["1"]);
+        let vars = [var("a", VarKind::Number, &v)];
+        let out = render_lite("SELECT 1 # {{a}}", &vars).unwrap();
+        assert_eq!(out.sql, "SELECT 1 # ?");
+        // `[[ ]]` is the optional block even where SQLite would read a name.
+        let out = render_lite("SELECT 1 [[ , {{a}} ]]", &vars).unwrap();
+        assert_eq!(out.sql, "SELECT 1  , ? ");
+    }
+
     #[test]
     fn names_are_every_variable_written_wherever_it_stands() {
         let sql = "SELECT {{ a }} [[AND b = {{b}}]] -- {{c}}\n '{{d}}' {{e {{f}} {{g";

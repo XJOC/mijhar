@@ -10,7 +10,7 @@ pub mod explorer;
 pub mod guard;
 pub mod json;
 pub mod limits;
-#[cfg(all(test, any(feature = "live-db", feature = "live-postgres")))]
+#[cfg(test)]
 mod log_probe;
 mod mysql;
 mod postgres;

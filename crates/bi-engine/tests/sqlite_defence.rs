@@ -4,6 +4,7 @@
 //! name that is not a regular file is not opened, a query is cut at its
 //! deadline, and one that wants a gigabyte does not get it.
 
+#[cfg(test)]
 mod sqlite_support;
 
 use std::time::{Duration, Instant};
@@ -19,18 +20,18 @@ use sqlx::Connection as _;
 use sqlx::sqlite::{SqliteConnectOptions, SqliteConnection};
 
 /// The connection the engine makes, without the guard in front of it.
-async fn engine_connection() -> SqliteConnection {
+async fn engine_connection() -> Result<SqliteConnection, sqlx::Error> {
     let options = SqliteConnectOptions::new()
         .filename(&fixtures().sales)
         .read_only(true)
         .pragma("query_only", "ON");
-    SqliteConnection::connect_with(&options).await.unwrap()
+    SqliteConnection::connect_with(&options).await
 }
 
 #[tokio::test]
 async fn the_session_alone_stops_a_write_but_not_attach_or_vacuum_into() {
     let dir = &fixtures().dir;
-    let mut conn = engine_connection().await;
+    let mut conn = engine_connection().await.unwrap();
     for sql in [
         "INSERT INTO customers VALUES (9, 'x', 'y')",
         "CREATE TABLE t (a)",

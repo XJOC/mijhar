@@ -732,4 +732,72 @@ mod tests {
         );
         assert_eq!(rendered.binds, [BindValue::Int(5001)]);
     }
+
+    fn page_lite(query: &TableQuery<'_>) -> Result<Rendered, EngineError> {
+        page_sql(&catalog(), query, FIRST, SourceKind::Sqlite)
+    }
+
+    #[test]
+    fn a_sqlite_page_quotes_with_double_quotes_and_binds_with_question_marks() {
+        let rendered = page_lite(&query("orders")).unwrap();
+        assert_eq!(
+            rendered.sql,
+            "SELECT * FROM \"orders\" ORDER BY \"id\" ASC LIMIT ? OFFSET ?"
+        );
+        assert_eq!(rendered.binds, [BindValue::Int(51), BindValue::Int(0)]);
+    }
+
+    #[test]
+    fn a_sqlite_search_is_a_like_with_the_escape_and_a_filter_a_plain_equality() {
+        let mut searched = query("orders");
+        searched.search = Some(Search {
+            column: "note",
+            text: "50%",
+        });
+        searched.filter = Some(Filter {
+            column: "customer_id",
+            value: "3",
+        });
+        let rendered = page_lite(&searched).unwrap();
+        assert_eq!(
+            rendered.sql,
+            "SELECT * FROM \"orders\" WHERE \"note\" LIKE ? ESCAPE '!' \
+             AND \"customer_id\" = ? ORDER BY \"id\" ASC LIMIT ? OFFSET ?"
+        );
+        assert_eq!(
+            rendered.binds,
+            [
+                text("%50!%%"),
+                text("3"),
+                BindValue::Int(51),
+                BindValue::Int(0)
+            ]
+        );
+    }
+
+    #[test]
+    fn a_double_quote_in_a_sqlite_name_is_doubled_and_a_backtick_is_not() {
+        let catalog = Catalog::new(vec![table("odd\"na`me", vec![column("odd\"co`l", true)])]);
+        let mut odd = query("odd\"na`me");
+        odd.filter = Some(Filter {
+            column: "odd\"co`l",
+            value: "1",
+        });
+        let rendered = page_sql(&catalog, &odd, FIRST, SourceKind::Sqlite).unwrap();
+        assert_eq!(
+            rendered.sql,
+            "SELECT * FROM \"odd\"\"na`me\" WHERE \"odd\"\"co`l\" = ? \
+             ORDER BY \"odd\"\"co`l\" ASC LIMIT ? OFFSET ?"
+        );
+    }
+
+    #[test]
+    fn a_sqlite_export_has_no_offset() {
+        let rendered = export_sql(&catalog(), &query("orders"), 5000, SourceKind::Sqlite).unwrap();
+        assert_eq!(
+            rendered.sql,
+            "SELECT * FROM \"orders\" ORDER BY \"id\" ASC LIMIT ?"
+        );
+        assert_eq!(rendered.binds, [BindValue::Int(5001)]);
+    }
 }

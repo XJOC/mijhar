@@ -1,11 +1,15 @@
 //! Every kind of value a SQLite file holds, read through the whole engine
 //! path: the template, the guard, the read and the writer.
 
+#[cfg(test)]
 mod sqlite_support;
 
-use bi_engine::executor::{Format, Status};
+use bi_engine::executor::{Format, Query, Status, execute_sheet};
+use bi_engine::limits::QueryLimiter;
+use bi_engine::source::Sources;
+use bi_engine::xlsx::Book;
 use serde_json::{Value, json};
-use sqlite_support::{body, json_of, run};
+use sqlite_support::{body, json_of, run, sales};
 
 #[tokio::test]
 async fn every_storage_class_and_declared_type_end_to_end() {
@@ -191,4 +195,25 @@ async fn text_that_looks_like_a_template_or_a_marker_is_text() {
     let value = json_of(&execution);
     assert_eq!(value["rows"][0][0], "{{x}}");
     assert_eq!(value["rows"][0][1], "[[ ]]");
+}
+
+#[tokio::test]
+async fn an_excel_sheet_takes_the_same_cells() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut book = Book::new(dir.path()).unwrap();
+    let mut sheet = book.sheet("types").unwrap();
+    let query = Query {
+        sql: "SELECT * FROM types ORDER BY id",
+        vars: &[],
+        format: Format::Json,
+    };
+    let limiter = QueryLimiter::new(4);
+    let execution = execute_sheet(&Sources::new(), &limiter, &sales(1), &query, &mut sheet).await;
+    assert_eq!(execution.status, Status::Ok, "{:?}", execution.error);
+    assert_eq!(execution.rows, 4);
+    book.add(sheet);
+    let file = dir.path().join("types.xlsx");
+    book.save(&file).unwrap();
+    // A workbook is a zip archive.
+    assert!(std::fs::read(&file).unwrap().starts_with(b"PK"));
 }

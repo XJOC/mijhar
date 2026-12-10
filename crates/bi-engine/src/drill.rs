@@ -203,4 +203,35 @@ mod tests {
             assert_eq!(mysql(sql, "a"), Err(EngineError::SqlEmpty), "{sql:?}");
         }
     }
+
+    #[test]
+    fn a_sqlite_source_is_wrapped_with_the_column_cast_to_text() {
+        let out = wrap(
+            rendered(
+                "SELECT id % 2 AS half FROM t WHERE a = ?",
+                vec![BindValue::Int(1)],
+            ),
+            &by("half", "1"),
+            SourceKind::Sqlite,
+        )
+        .unwrap();
+        assert_eq!(
+            out.sql,
+            "SELECT * FROM (\nSELECT id % 2 AS half FROM t WHERE a = ?\n) AS mijhar_rows \
+             WHERE CAST(mijhar_rows.\"half\" AS TEXT) = ?"
+        );
+        assert_eq!(out.binds, [BindValue::Int(1), text("1")]);
+        // A line comment on the last line cannot swallow the parenthesis.
+        let out = wrap(
+            rendered("SELECT 1 AS a -- the end", vec![]),
+            &by("a", "1"),
+            SourceKind::Sqlite,
+        )
+        .unwrap();
+        assert!(
+            out.sql.contains("-- the end\n) AS mijhar_rows"),
+            "{}",
+            out.sql
+        );
+    }
 }
