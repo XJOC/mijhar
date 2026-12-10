@@ -205,4 +205,5 @@
 | 2.1 | `install-easy` | تثبيت بأمر واحد بلا ملف إعدادات: الخادم ينشئ مفتاح كلمات المرور في `secret.key` بجانب قاعدته، والبدء السريع في README للمتصفح وحده، وما يُنسخ احتياطياً ([التقرير](reports/install-easy.md)) | 2.1، مدموج |
 | 2.34 | [`sqlite-engine`](tracks/sqlite-engine.md) | قواعد SQLite: المحرك يفتح الملف للقراءة فقط ولا ينشئه، وحارس بقواعد SQLite، وقطع الاستعلام عند مهلته من SQLite نفسه، وحد ذاكرة للعملية ([التقرير](reports/sqlite-engine.md)) | 2.34، مدموج |
 | 2.34 | [`sqlite-server`](tracks/sqlite-server.md) | قواعد SQLite: إضافتها من الشاشة (متغير بيئة و`main`)، واختبار خادم حقيقي لتشغيلها وتصديرها ومستعرضها وتنبيهاتها ورابطها العام، وقسم في دليل التثبيت، ومراجعة أمان دفاعية بثمانية إصلاحات ([التقرير](reports/sqlite-server.md)) | 2.34، مدموج |
+| 2.35 | [`mbimport-command`](tracks/mbimport-command.md) | النقل من Metabase بأمر واحد داخل الحاوية: `mijhar import-metabase`، يقرأ من Metabase ويرشّح بقواعد سكربت التصدير نفسها وينقل والخادم شغّال ([التقرير](reports/mbimport-command.md)) | 2.35، مدموج |
 | 1.0 | `sec-backport-1.0` | الإصلاحات 3 و4 و5 في فرع `release/1.0`، إصدار 1.0.3 | مدموج في `release/1.0` |

@@ -10,10 +10,15 @@ use metabase_import::{ImportError, Options, import_from, parse_map};
 
 use crate::cli::read_password_line;
 
-/// Echo off for one line. The trap turns it on again also when the line is
-/// interrupted, which this process could not do after dying on Ctrl-C.
+/// Echo off for one line. The prompt (`$1`) is printed only after that, so a
+/// key pasted the moment it shows is not echoed. The trap turns echo on again
+/// also when the line is interrupted, which this process could not do after
+/// dying on Ctrl-C.
 const HIDDEN_READ: &str = "trap 'stty echo' EXIT; trap 'exit 130' INT TERM HUP; \
-    stty -echo && IFS= read -r secret && printf '%s' \"$secret\"";
+    stty -echo && printf '%s\\n' \"$1\" >&2 && IFS= read -r secret && printf '%s' \"$secret\"";
+
+const PROMPT: &str =
+    "Paste the Metabase API key (or session value) and press Enter. Nothing is shown.";
 
 #[derive(Debug, clap::Args)]
 pub struct ImportArgs {
@@ -73,12 +78,12 @@ fn secret_from(
 
 fn ask() -> Result<String, ImportCommandError> {
     if !io::stdin().is_terminal() {
+        say("reading the key from standard input (`docker exec -it` types it hidden)");
         let line = read_password_line(&mut io::stdin().lock());
         return line.map_err(|_| ImportCommandError::NoSecret);
     }
-    say("Paste the Metabase API key (or session value) and press Enter. Nothing is shown.");
     let read = Command::new("sh")
-        .args(["-c", HIDDEN_READ])
+        .args(["-c", HIDDEN_READ, "sh", PROMPT])
         .stdin(Stdio::inherit())
         .stderr(Stdio::inherit())
         .stdout(Stdio::piped())
