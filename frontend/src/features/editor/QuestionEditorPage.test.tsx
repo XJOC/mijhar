@@ -1,0 +1,101 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { MemoryRouter, Route, Routes } from 'react-router';
+import { afterEach, describe, expect, it } from 'vitest';
+
+import type { Me, Project, WorkspaceDatabase, WorkspaceTree } from '../../api/types';
+import { t } from '../../i18n';
+import { adminKeys } from '../admin/adminQueries';
+import { ME_QUERY_KEY } from '../auth/useMe';
+import { WORKSPACE_TREE_KEY } from '../workspace/useWorkspaceTree';
+import { NewQuestionPage } from './QuestionEditorPage';
+
+const DATABASES: WorkspaceDatabase[] = [
+  { id: 1, name: 'Alpha', kind: 'mysql', is_active: true },
+  { id: 3, name: 'Store', kind: 'mysql', is_active: true },
+];
+
+const PROJECTS: Project[] = DATABASES.map((db) => ({
+  ...db,
+  slug: db.name.toLowerCase(),
+  env_url_key: null,
+  connection: null,
+  db_name: db.name.toLowerCase(),
+  max_connections: 4,
+  max_rows: 1000,
+  max_bytes: 1024,
+  query_timeout_ms: 5000,
+}));
+
+const TREE: WorkspaceTree = {
+  projects: [{ id: 2, name: 'المبيعات', path_only: false, can_build: true, folders: [], dashboards: [] }],
+  databases: DATABASES,
+};
+
+function render(path: string, role: Me['role'] = 'admin'): string {
+  const client = new QueryClient();
+  client.setQueryData(ME_QUERY_KEY, { id: 1, email: 'a@example.com', name: '', role } satisfies Me);
+  client.setQueryData(WORKSPACE_TREE_KEY, TREE);
+  if (role === 'admin') {
+    client.setQueryData(adminKeys.projects, PROJECTS);
+  }
+  return renderToStaticMarkup(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route path="/questions/new" element={<NewQuestionPage />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+const originalWindow = globalThis.window;
+
+afterEach(() => {
+  Object.defineProperty(globalThis, 'window', { value: originalWindow, configurable: true, writable: true });
+});
+
+function stubLastDatabase(id: string | null) {
+  Object.defineProperty(globalThis, 'window', {
+    value: { localStorage: { getItem: () => id } },
+    configurable: true,
+    writable: true,
+  });
+}
+
+describe('NewQuestionPage SQL entry', () => {
+  it('starts a MySQL question in the builder by default', () => {
+    const html = render('/questions/new?folder=2');
+    expect(html).toContain(t('builder.sql_generated'));
+    expect(html).toContain(t('builder.pick_table'));
+    expect(html).not.toContain(t('editor.sql_label'));
+  });
+
+  it('starts directly in SQL when sql=1, keeping the last-used database selected', () => {
+    stubLastDatabase('3');
+    const html = render('/questions/new?folder=2&sql=1');
+    expect(html).toContain(t('editor.sql_label'));
+    expect(html).not.toContain(t('builder.sql_generated'));
+    expect(html).not.toContain(t('builder.reattach'));
+    expect(html).toMatch(/<option value="3" selected="">Store<\/option>/);
+  });
+
+  it('selects the database from the address when opened from a database page', () => {
+    stubLastDatabase('1');
+    const adminHtml = render('/questions/new?folder=2&sql=1&database=3', 'admin');
+    expect(adminHtml).toContain(t('editor.sql_label'));
+    expect(adminHtml).not.toContain(t('builder.sql_generated'));
+    expect(adminHtml).toMatch(/<option value="3" selected="">Store<\/option>/);
+
+    const builderHtml = render('/questions/new?folder=2&sql=1&database=3', 'viewer');
+    expect(builderHtml).toContain(t('editor.sql_label'));
+    expect(builderHtml).toMatch(/<option value="3" selected="">Store<\/option>/);
+  });
+
+  it('falls back to startingDatabase when the address names an unknown database', () => {
+    const html = render('/questions/new?folder=2&sql=1&database=999');
+    expect(html).toContain(t('editor.sql_label'));
+    expect(html).toMatch(/<option value="1" selected="">Alpha<\/option>/);
+  });
+});
