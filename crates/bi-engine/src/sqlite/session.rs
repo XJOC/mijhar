@@ -70,6 +70,11 @@ pub(crate) fn connect_options(
         .pragma("query_only", "ON")
         .pragma("trusted_schema", "OFF")
         .pragma("cache_size", CACHE_KIB)
+        // A sort or a grouping that outgrows its memory writes temporary files
+        // beside the server, as large as the data and with no limit but the
+        // disk. In memory it is held to the heap limit and fails when it
+        // does not fit, as a query that wants a gigabyte does.
+        .pragma("temp_store", "MEMORY")
         .pragma("hard_heap_limit", HEAP_LIMIT.to_string())
         // The SQL here is the administrator's query text. sqlx would write it
         // to the log at DEBUG, and at WARN when a statement runs over a

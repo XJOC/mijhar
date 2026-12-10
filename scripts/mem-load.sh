@@ -14,15 +14,19 @@
 #
 # Needs BIN, DATABASE_PATH, PUBLIC_URL (the server's address) and MEM_WORK (a
 # private directory). The project reads its database URL from MEM_DB_URL,
-# which only the server's environment holds. MEM_KIND (mysql or postgres,
-# default mysql) and MEM_DB_NAME (default memdb: the database for MySQL, the
-# schema for PostgreSQL) say which engine MEM_DB_URL points at; the data is
-# scripts/mem-seed.sql or scripts/mem-seed.postgres.sql.
+# which only the server's environment holds. MEM_KIND (mysql, postgres or
+# sqlite, default mysql) and MEM_DB_NAME (default memdb: the database for
+# MySQL, the schema for PostgreSQL; SQLite's is always main) say which engine
+# MEM_DB_URL points at; the data is scripts/mem-seed.sql,
+# scripts/mem-seed.postgres.sql or scripts/mem-seed.sqlite.sql (a file for
+# `sqlite3`, whose URL is sqlite:// and its absolute path).
 set -euo pipefail
 
 : "${BIN:?}" "${DATABASE_PATH:?}" "${PUBLIC_URL:?}" "${MEM_WORK:?}"
 STATE="$MEM_WORK/state"
 ADMIN_EMAIL="mem-check@example.com"
+# A SQLite file has one database, and its name is main.
+if [ "${MEM_KIND:-mysql}" = sqlite ]; then DB_NAME=main; else DB_NAME="${MEM_DB_NAME:-memdb}"; fi
 
 # The mix: class and count. Indices from 1 keep the filter values of the
 # burst apart from the ones `prepare` used, so only `cached` can hit. The
@@ -105,7 +109,7 @@ prepare() {
 
   local project folder
   project=$(create projects "{\"name\":\"mem\",\"slug\":\"mem\",\"kind\":\"${MEM_KIND:-mysql}\",
-    \"env_url_key\":\"MEM_DB_URL\",\"connection\":null,\"db_name\":\"${MEM_DB_NAME:-memdb}\",\"max_connections\":4,
+    \"env_url_key\":\"MEM_DB_URL\",\"connection\":null,\"db_name\":\"$DB_NAME\",\"max_connections\":4,
     \"max_rows\":1000000,\"max_bytes\":8388608,\"query_timeout_ms\":30000,\"is_active\":true}")
   folder=$(create folders "{\"parent_id\":null,\"name\":\"mem\",\"sort_order\":0}")
   DASHBOARD=$(create dashboards "{\"folder_id\":$folder,\"title\":\"mem\",\"description\":\"\",

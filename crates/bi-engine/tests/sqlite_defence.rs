@@ -302,6 +302,43 @@ async fn a_value_of_a_gigabyte_fails_the_query_and_not_the_server() {
 }
 
 #[tokio::test]
+async fn a_sort_too_big_for_memory_fails_and_does_not_fill_the_disk() {
+    // 100,000 rows of 2 KB each is 200 MB to sort, past the heap limit. With
+    // temporary files it would be written beside the server and succeed.
+    let sources = Sources::new();
+    let project = sales(75);
+    let big = "SELECT count(*) FROM (SELECT n, printf('%.*c', 2000, 'x') || n AS s FROM numbers ORDER BY s DESC)";
+    let execution = run_in(&sources, &project, big, Format::Json).await;
+    assert_eq!(
+        execution.error,
+        Some(EngineError::QueryFailed),
+        "{:?}",
+        execution.status
+    );
+    // SQLite names its temporary files `etilqs_*`; none is left behind.
+    let leftover = std::fs::read_dir(std::env::temp_dir())
+        .map(|dir| {
+            dir.filter_map(Result::ok)
+                .filter(|entry| entry.file_name().to_string_lossy().starts_with("etilqs_"))
+                .count()
+        })
+        .unwrap_or(0);
+    assert_eq!(leftover, 0);
+    // A sort that fits is fine, on the same project afterwards.
+    let small = run_in(
+        &sources,
+        &project,
+        "SELECT n FROM numbers ORDER BY n DESC LIMIT 2",
+        Format::Json,
+    )
+    .await;
+    assert_eq!(
+        json_of(&small)["rows"],
+        serde_json::json!([[100_000], [99_999]])
+    );
+}
+
+#[tokio::test]
 async fn rows_are_read_one_by_one_and_the_limits_cut_the_read() {
     let mut project = sales(80);
     project.limits.max_rows = 1000;
