@@ -128,7 +128,7 @@
 | v2 | [`nav-fix`](tracks/nav-fix.md) | التنقل: وصف اللوحة، وترتيب المجلدات، والتواريخ النسبية في العرض، و`?peek=1` لآخر ما فُتح | v2، مدموج |
 | v2 | [`nav-sidebar`](tracks/nav-sidebar.md) | التنقل: قائمة جانبية واحدة دائمة على طريقة Metabase (طلب المالك بعد تجربة البناء الأول) | v2، مدموج |
 | v2 | [`find-server`](tracks/find-server.md) | البحث: فهرس واحد بالأسماء المسموحة (الخطة 2.30) ([التقرير](reports/find-server.md)) | v2، مدموج |
-| v2 | [`find-web`](tracks/find-web.md) | البحث ⌘K وزر "جديد" في الواجهة | ينتظر |
+| v2 | [`find-web`](tracks/find-web.md) | البحث ⌘K وزر "جديد" في الواجهة | v2، مدموج |
 | v2 | [`identity-server`](tracks/identity-server.md) | الهوية: الحفظ والشعاران وحساب الألوان والصفحة الأولى، وترحيل 013 ([التقرير](reports/identity-server.md)) | v2، مدموج |
 | v2 | [`identity-web`](tracks/identity-web.md) | الهوية: شاشة الإعدادات، والهوية في الشريط والدخول والرسوم | ينتظر |
 | v2 | [`querylog-server`](tracks/querylog-server.md) | سجل الاستعلامات: المسارات وقواعد الانتباه | ينتظر |
