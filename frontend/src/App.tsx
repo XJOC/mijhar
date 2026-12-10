@@ -11,6 +11,7 @@ import {
 import { NotFound } from './components/ErrorState';
 import { initTheme } from './components/theme';
 import { BuildGuard, SettingsGuard } from './features/admin/AdminGuard';
+import { LazyIdentityPage } from './features/admin/identity/lazyRoute';
 import { LazyAlertEditorPage, LazyAlertMessagePage, LazyAlertsPage } from './features/admin/alerts/lazyRoute';
 import { LazyPublicLinksPage } from './features/admin/links/lazyRoute';
 import { LazyQueryLogPage } from './features/admin/querylog/lazyRoute';
@@ -23,6 +24,7 @@ import { LazyRowsPage } from './features/dashboards/lazyRows';
 import { LazyDashboardEditorPage, LazyEditWidgetPage, LazyNewFromTablePage, LazyNewWidgetPage } from './features/editor/lazyRoutes';
 import { LazyAlertLeavePage, LazyReportLeavePage } from './features/mail/lazyRoutes';
 import { LazyPublicPage } from './features/public/lazyRoutes';
+import { IdentitySync } from './features/identity/IdentitySync';
 import { DataGuard } from './features/workspace/DataGuard';
 import { LEGACY_ROUTES } from './features/workspace/legacyRoutes';
 import {
@@ -49,6 +51,7 @@ initTheme();
 function Root() {
   return (
     <>
+      <IdentitySync />
       <Outlet />
       <ScrollRestoration />
     </>
@@ -92,6 +95,7 @@ const router = createBrowserRouter(
           <Route element={<SettingsLayout />}>
             <Route index element={<Navigate to="general" replace />} />
             <Route path="general" element={<LazyGeneralSettingsPage />} />
+            <Route path="identity" element={<LazyIdentityPage />} />
             <Route path="people" element={<LazyUsersPage />} />
             <Route path="permissions" element={<LazyPermissionsPage />} />
             <Route path="roles" element={<LazyRolesPage />} />

@@ -34,14 +34,16 @@ const CACHE_HASHED: &str = "public, max-age=31536000, immutable";
 /// The page itself is revalidated on every load, so a new release reaches the
 /// browser at once and pulls in the new hashed files.
 const CACHE_PAGE: &str = "no-cache";
-/// Everything from this origin only, with two exceptions. Inline styles:
+/// Everything from this origin only, with three exceptions. Inline styles:
 /// CodeMirror adds its theme as a `<style>` element (it uses constructed
 /// stylesheets only inside a shadow root), and without it the SQL editor
 /// loses its layout. Allowing it with a nonce would mean rewriting
 /// `index.html` per request and a frontend change. WebAssembly: the PDF
 /// export compiles a module in the page, which `'wasm-unsafe-eval'` allows
-/// without allowing `eval` of strings; scripts stay `'self'`.
-const CSP: &str = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'";
+/// without allowing `eval` of strings; scripts stay `'self'`. `blob:` images:
+/// the identity screen shows a picked logo before it is saved, and only a
+/// script of this origin can make such an address.
+const CSP: &str = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob:; base-uri 'self'; form-action 'self'; frame-ancestors 'self'";
 
 /// Whether this binary carries the UI, so startup can say when it does not.
 pub(crate) fn is_embedded() -> bool {
@@ -306,7 +308,7 @@ mod tests {
             assert_eq!(
                 reply.header(header::CONTENT_SECURITY_POLICY),
                 Some(
-                    "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
+                    "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob:; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
                 )
             );
         }

@@ -13,10 +13,10 @@ export function SettingsLayout() {
   if (item !== undefined) {
     crumbs.push(pathname === item.to ? { label: t(item.label) } : { label: t(item.label), to: item.to });
   }
-  // A page that runs to the edges takes the whole height, to scroll its own columns.
-  const tall = pageLayout(pathname).fullBleed;
+  // A page laid out edge to edge takes the whole height, and scrolls its own columns.
+  const height = pageLayout(pathname).fullBleed ? 'h-full max-phone:h-auto' : '';
   return (
-    <div className={tall ? 'flex h-full min-h-0 flex-col max-phone:h-auto' : 'flex flex-col gap-3'}>
+    <div className={`flex flex-col gap-3 ${height}`}>
       {!hasOwnHeader(pathname) && <Breadcrumbs items={crumbs} />}
       <Outlet />
     </div>

@@ -13,8 +13,13 @@ test('general is the first item', () => {
   expect(settingsItemOf('/settings/general')?.label).toBe('settings.general');
 });
 
+test('identity sits beside general, and draws its own headline', () => {
+  expect(settingsItemOf('/settings/identity')?.label).toBe('identity.title');
+  expect(hasOwnHeader('/settings/identity')).toBe(true);
+});
+
 test('an address with no item names none', () => {
-  expect(settingsItemOf('/settings/identity')).toBeUndefined();
+  expect(settingsItemOf('/settings/nowhere')).toBeUndefined();
   expect(settingsItemOf('/dashboards')).toBeUndefined();
 });
 

@@ -31,9 +31,10 @@ export function readPdfColors(): PdfColors {
       up: read('--color-up'),
       down: read('--color-down'),
       warn: read('--color-warn'),
-      accent: read('--color-accent'),
+      // Only charts draw with it: the first series colour of the identity.
+      accent: read('--color-series-1'),
       prev: read('--color-prev'),
-      chart: [1, 2, 3, 4, 5].map((slot) => read(`--color-chart-${String(slot)}`)),
+      chart: [1, 2, 3, 4, 5].map((slot) => read(`--color-series-${String(slot)}`)),
     };
   });
 }

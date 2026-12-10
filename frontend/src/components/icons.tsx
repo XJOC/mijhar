@@ -11,6 +11,7 @@ const PATHS = {
   sql: 'M8 7l-5 5 5 5M16 7l5 5-5 5',
   refresh: 'M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7',
   download: 'M12 4v11m0 0l-4-4m4 4l4-4M5 20h14',
+  upload: 'M12 15V4m0 0-4 4m4-4 4 4M5 20h14',
   chevronDown: 'M6 9l6 6 6-6',
   // Points toward where reading goes: drawn for left to right, mirrored in rtl by the caller's class.
   chevronForward: 'M9 6l6 6-6 6',

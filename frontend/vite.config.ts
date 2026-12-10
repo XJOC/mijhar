@@ -15,6 +15,8 @@ export default defineConfig(({ mode }) => {
     server: {
       proxy: {
         '/api': env.DEV_API_PROXY ?? 'http://127.0.0.1:8080',
+        // The tab icon of an identity without a square logo is drawn by the server.
+        '/identity-icon.svg': env.DEV_API_PROXY ?? 'http://127.0.0.1:8080',
       },
     },
   };

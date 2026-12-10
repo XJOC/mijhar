@@ -105,12 +105,12 @@ export function ResultChart({ result, visual, type, label, cols, rows, stamp }: 
         </div>
       )}
       {/* Chart.js sizes the canvas to its parent, which needs its own height. A card
-          one row tall gives it what is left, so nothing is cut. Keyed by theme because
-          its plugins keep the colors they were made with. A pie's names sit beside that
+          one row tall gives it what is left, so nothing is cut. Keyed by the reading
+          of the tokens, because its plugins keep the colors they were made with. A pie's names sit beside that
           parent, never inside it, so the ring stays centred in it, under its total. */}
       <div dir="ltr" className={pie ? `flex min-h-0 flex-1 gap-3 ${names === 'side' ? 'max-phone:flex-col' : 'flex-col'}` : 'contents'}>
         <div className={`relative min-w-0 flex-1 ${legend ? 'min-h-30' : 'min-h-0'} ${pie ? '' : 'w-full'}`} onPointerLeave={() => setTip(null)}>
-          <ChartCanvas key={look.mode} config={built.config} label={label} activeIndex={marks.active ? active : undefined} />
+          <ChartCanvas key={look.key} config={built.config} label={label} activeIndex={marks.active ? active : undefined} />
           {marks.active && <CanvasMarks marks={marks} label={label} names={data.shown} figure={(index) => figureText(first, index)} onActive={setActive} />}
           {pie && total !== null && <PieTotal total={total} money={first?.money === true} decimals={first?.decimals ?? null} />}
           {tip !== null && <ChartTooltip tip={tip} data={data} colors={colors} pie={pie} dir={look.dir} hint={marks.hint(tip.points[0]?.index ?? -1)} />}

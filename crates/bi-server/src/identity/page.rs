@@ -29,12 +29,22 @@ pub fn personalise(page: &str, brand: &Brand) -> Option<String> {
     Some(page)
 }
 
-/// The tab icon of an identity without a square logo: the first letter of the
-/// name on the accent.
+/// The article "ال" is skipped, as the web's monograms do (`initialOf`), or
+/// most Arabic names would give the same "ا".
+fn letter_of(name: &str) -> String {
+    let name = name.trim();
+    let word = name.strip_prefix("ال").filter(|rest| !rest.is_empty());
+    let first = word.unwrap_or(name).chars().next();
+    first
+        .map(|c| c.to_uppercase().collect())
+        .unwrap_or_default()
+}
+
+/// The tab icon of an identity without a square logo: the name's letter on the
+/// accent.
 pub fn letter_icon(brand: &Brand) -> String {
     let (fill, ink) = palette::icon_colors(brand.tokens.as_ref());
-    let first: String = brand.name.chars().take(1).collect();
-    let letter = escape(&first);
+    let letter = escape(&letter_of(&brand.name));
     format!(
         "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 64 64\">\
          <rect width=\"64\" height=\"64\" rx=\"12\" fill=\"{fill}\"/>\
@@ -120,3 +130,18 @@ fn escape(text: &str) -> String {
 #[cfg(test)]
 #[path = "page_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+mod letter_tests {
+    use super::letter_of;
+
+    #[test]
+    fn the_article_is_skipped_so_arabic_names_do_not_all_give_the_same_letter() {
+        assert_eq!(letter_of("الرواسي"), "ر");
+        assert_eq!(letter_of("  المتجر "), "م");
+        assert_eq!(letter_of("ال"), "ا");
+        assert_eq!(letter_of("مِجهَر"), "م");
+        assert_eq!(letter_of("acme"), "A");
+        assert_eq!(letter_of(""), "");
+    }
+}

@@ -1,14 +1,15 @@
 import type { ChartData, PlotType } from './chartData';
 
 /**
- * Chart colours from tokens.css (DESIGN.md, Chart Palette): one series is the
- * accent; more take the fixed slots in order, never cycled. The previous
+ * Chart colours from tokens.css (DESIGN.md, Chart colour modes): one series is
+ * the first series colour; more take them in order, never cycled. The previous
  * period and the folded "أخرى" take `prev`.
  */
 export interface Palette {
+  /** `--color-series-1`: the brand's fill while charts follow it, the first chart slot with the fixed palette. */
   accent: string;
   prev: string;
-  /** `--color-chart-1` to `--color-chart-5`. */
+  /** `--color-series-1` to `--color-series-5`. */
   slots: readonly string[];
 }
 
@@ -17,9 +18,9 @@ export interface Palette {
  * colour from the page's own theme; a canvas needs the resolved values.
  */
 export const CSS_PALETTE: Palette = {
-  accent: 'var(--color-accent)',
+  accent: 'var(--color-series-1)',
   prev: 'var(--color-prev)',
-  slots: [1, 2, 3, 4, 5].map((slot) => `var(--color-chart-${String(slot)})`),
+  slots: [1, 2, 3, 4, 5].map((slot) => `var(--color-series-${String(slot)})`),
 };
 
 // A series compared against, as the KPI names it (`previous_value`): the

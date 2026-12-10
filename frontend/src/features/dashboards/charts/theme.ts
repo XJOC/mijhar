@@ -1,9 +1,11 @@
+import { useSyncExternalStore } from 'react';
+
 import { useTheme, type Theme } from '../../../components/theme';
 import type { ChartTheme, Direction } from './chartConfig';
 
 export interface ChartLook {
-  /** The page theme the colors were read in; a new one means a new chart. */
-  mode: Theme;
+  /** Which reading of the tokens this is; a new one means a new chart, whose plugins keep their colors. */
+  key: string;
   theme: ChartTheme;
   dir: Direction;
 }
@@ -11,17 +13,34 @@ export interface ChartLook {
 const LABEL_SMALL_PX = 12;
 
 // One reading per page theme, so a chart's configuration is rebuilt only when
-// the theme changes, not on every render.
+// the theme or the identity changes, not on every render.
 const looks = new Map<Theme, ChartLook>();
+const readers = new Set<() => void>();
+let reading = 0;
+
+/** The organization's colours changed: every chart reads the tokens again. */
+export function refreshChartLooks(): void {
+  looks.clear();
+  reading += 1;
+  readers.forEach((reader) => reader());
+}
+
+function subscribe(reader: () => void): () => void {
+  readers.add(reader);
+  return () => {
+    readers.delete(reader);
+  };
+}
 
 function readChartLook(mode: Theme, style: CSSStyleDeclaration): ChartLook {
   const read = (name: string) => style.getPropertyValue(name).trim();
   return {
-    mode,
+    key: `${mode}-${String(reading)}`,
     theme: {
-      accent: read('--color-accent'),
+      // The series colours of the identity (tokens.css): a single series takes the first.
+      accent: read('--color-series-1'),
       prev: read('--color-prev'),
-      slots: [1, 2, 3, 4, 5].map((slot) => read(`--color-chart-${String(slot)}`)),
+      slots: [1, 2, 3, 4, 5].map((slot) => read(`--color-series-${String(slot)}`)),
       panel: read('--color-panel'),
       text: read('--color-muted'),
       grid: read('--color-grid'),
@@ -59,6 +78,7 @@ export function readLightLook(): ChartLook {
 /** The chart colors from tokens.css and the page direction, as the canvas cannot use CSS itself. */
 export function useChartLook(): ChartLook {
   const mode = useTheme();
+  useSyncExternalStore(subscribe, () => reading, () => 0);
   const cached = looks.get(mode);
   if (cached !== undefined) {
     return cached;

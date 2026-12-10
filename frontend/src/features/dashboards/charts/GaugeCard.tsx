@@ -48,7 +48,7 @@ function DialShapes({ gauge, geo, width }: DialProps) {
           <path key={band.name} d={arcPath(centre, ring, from, to)} fill="none" className={current ? TONE_STROKE[band.tone] : 'stroke-prev'} strokeWidth={current ? 4 : 2} />
         );
       })}
-      {gauge.fraction > 0 && <path d={arcPath(centre, geo.radius, 0, Math.max(gauge.fraction, 0.004))} fill="none" className="stroke-accent" strokeWidth={geo.stroke} />}
+      {gauge.fraction > 0 && <path d={arcPath(centre, geo.radius, 0, Math.max(gauge.fraction, 0.004))} fill="none" className="stroke-series-1" strokeWidth={geo.stroke} />}
       {tick !== null && tick[0] !== undefined && tick[1] !== undefined && (
         <line x1={tick[0].x} y1={tick[0].y} x2={tick[1].x} y2={tick[1].y} className="stroke-ink" strokeWidth={2} strokeLinecap="round" />
       )}
