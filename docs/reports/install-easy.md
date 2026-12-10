@@ -44,7 +44,7 @@
 ## بوابة الجودة (البند د)
 
 * `just check` قبل `git merge main`: نجح. check-rules (والاختبار الذاتي)، و`cargo fmt --check`، و`cargo clippy --workspace --all-targets -D warnings`، و`cargo test --workspace`: 1641 اختباراً ناجحاً، صفر فاشل، صفر متجاهل. الواجهة: typecheck وlint، و1913 اختباراً في 249 ملفاً، وbuild.
-* `just check` بعد `git merge main`: النتيجة في آخر هذا التقرير.
+* `just check` بعد `git merge main` (جاء بوثائق الخطة ومسارات الأسئلة فقط، بلا تعارض): نجح بالأرقام نفسها، 1641 اختبار Rust و1913 اختبار واجهة.
 * `just mem` لم يُشغَّل: التغيير في الإقلاع وحده (قراءة ملف من 65 بايتاً)، ولا يمس مسار الاستعلام.
 
 ## قرارات وافتراضات
