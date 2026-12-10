@@ -19,6 +19,9 @@ export type ProjectForm = Record<TextKey | LimitKey, string> & {
 
 export const DEFAULT_PORT = '3306';
 
+/** The name SQLite gives the one database of a file; the server accepts no other (PROJECT_PLAN.md, 2.34). */
+export const SQLITE_DB_NAME = 'main';
+
 const MAX_HOST = 255;
 const MAX_USER = 80;
 const MAX_PASSWORD = 256;
@@ -118,7 +121,8 @@ export function parseProjectForm(form: ProjectForm, saved: SavedAddress | null =
   const slug = form.slug.trim();
   const envKey = form.env_url_key.trim();
   if (isBlank(form.name)) errors.name = 'form.required';
-  if (isBlank(form.db_name)) errors.db_name = 'form.required';
+  // A SQLite file has one database, called main, so the form does not ask for it.
+  if (form.kind !== 'sqlite' && isBlank(form.db_name)) errors.db_name = 'form.required';
   if (slug === '') errors.slug = 'form.required';
   else if (!isSlug(slug)) errors.slug = 'projects.slug_invalid';
 
@@ -147,7 +151,7 @@ export function parseProjectForm(form: ProjectForm, saved: SavedAddress | null =
       kind: form.kind,
       env_url_key: form.method === 'env' ? envKey : null,
       connection,
-      db_name: form.db_name.trim(),
+      db_name: form.kind === 'sqlite' ? SQLITE_DB_NAME : form.db_name.trim(),
       ...limits,
       is_active: form.is_active,
     },
