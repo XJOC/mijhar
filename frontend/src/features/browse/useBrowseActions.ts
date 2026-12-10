@@ -60,7 +60,8 @@ export function useReorderFolder() {
 
 /** A folder that still holds folders or dashboards answers 409 `not_empty`; the screen says move them first. */
 export function useDeleteFolder(before: () => void) {
-  return useAdminMutation((id: number) => apiSend<never>('DELETE', `/admin/folders/${String(id)}`), [...TREE, adminKeys.allPermissions], before);
+  // A role that granted it has one grant fewer.
+  return useAdminMutation((id: number) => apiSend<never>('DELETE', `/admin/folders/${String(id)}`), [...TREE, adminKeys.roles], before);
 }
 
 /** Opens empty; its cards are added from the editor. */
@@ -86,7 +87,7 @@ export function useRenameDashboard() {
   );
 }
 
-/** Moving to a folder of another project is allowed; permissions follow the folder. */
+/** Moving to a folder of another project is allowed; who sees it follows the folder. */
 export function useMoveDashboard() {
   return useAdminMutation(({ id, folderId }: { id: number; folderId: number }) => putDashboard(id, { folderId }), TREE_AND_BOARDS);
 }

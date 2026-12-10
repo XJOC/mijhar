@@ -3,20 +3,17 @@
 
 import type { BuilderDef } from './builder';
 import type { OutlineCard } from './navigation';
-import type { RoleGrants } from './roleTypes';
 
 /** GET /auth/me */
 export interface Me {
   id: number;
   email: string;
   name: string;
+  /** "admin" for who holds the admin role, "viewer" for everyone else. */
   role: 'admin' | 'viewer';
-  /**
-   * The written role of a viewer and its name, both null for an admin and for the built-in viewer.
-   * The server always sends them; optional here only so older fixtures still type-check.
-   */
-  role_id?: number | null;
-  role_name?: string | null;
+  /** The one role they hold. The server always sends both; optional here only so older fixtures still type-check. */
+  role_id?: number;
+  role_name?: string;
 }
 
 /** GET /auth/methods: public. `setup` is true while no user exists; `oidc` when sign-in with a provider is configured. */
@@ -42,7 +39,7 @@ export interface PasswordLogin {
 export interface WorkspaceTree {
   /** The folders without a parent. */
   projects: WorkspaceFolder[];
-  /** The databases the user may browse; an admin sees them all, those that are off included. */
+  /** The databases the user's role uses, those that are off left out; the admin sees them all. */
   databases: WorkspaceDatabase[];
 }
 
@@ -154,9 +151,10 @@ export interface User {
   id: number;
   email: string;
   name: string;
+  /** Read from the role they hold, never written. */
   role: Role;
-  /** The written role of a viewer, `null` for none. */
-  role_id: number | null;
+  /** The one role they hold. */
+  role_id: number;
   is_active: boolean;
   is_linked: boolean;
   has_password: boolean;
@@ -166,16 +164,13 @@ export interface User {
 export interface NewUser {
   email: string;
   name: string;
-  role: Role;
-  /** `null` for an admin and for the built-in viewer. */
-  role_id: number | null;
+  role_id: number;
 }
 
 /** PUT /admin/users/:id. Email and name do not change here. */
 export interface UserUpdate {
-  role: Role;
   /** Written as sent, so a change to something else carries the current one. */
-  role_id: number | null;
+  role_id: number;
   is_active: boolean;
 }
 
@@ -234,26 +229,6 @@ export interface Folder {
 
 /** POST /admin/folders and PUT /admin/folders/:id. Another `parent_id` moves the folder and what is in it. */
 export type FolderFields = Omit<Folder, 'id'>;
-
-/** A grant on a folder, which holds for everything under it. */
-export interface FolderGrant {
-  user_id: number;
-  folder_id: number;
-}
-
-/** A grant to browse a database's tables. */
-export interface DatabaseGrant {
-  user_id: number;
-  project_id: number;
-}
-
-/** GET /admin/permissions?user_id= */
-export interface UserPermissions {
-  folders: FolderGrant[];
-  databases: DatabaseGrant[];
-  /** What their written role grants, apart from their own grants; only the role changes it. */
-  from_role: RoleGrants;
-}
 
 export type FilterKind = 'text' | 'number' | 'date';
 

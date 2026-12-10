@@ -11,7 +11,7 @@ describe('the role sentence', () => {
     expect(say({ 1: 'view', 11: 'build' }, [1])).toEqual({
       views: 'يشاهد مشروع «Shop» وكل ما تحته',
       builds: 'يبني في «Sales» وما تحته',
-      browses: 'يتصفح جداول «Production»',
+      browses: 'يستخدم قاعدة «Production»',
     });
     expect(say({ 12: 'view' }).views).toBe('يشاهد «Customers»');
   });
@@ -21,7 +21,7 @@ describe('the role sentence', () => {
     expect(say({ 1: 'view', 2: 'view', 3: 'view' }).views).toBe('يشاهد 3 مجلدات وما تحتها');
     expect(say({ 12: 'build', 21: 'build' }).builds).toBe('يبني في «Customers» و«Stock»');
     expect(say({ 12: 'build', 21: 'build', 3: 'build' }).builds).toBe('يبني في 3 مجلدات');
-    expect(say({}, [1, 2]).browses).toBe('يتصفح «Production» و«Archive»');
+    expect(say({}, [1, 2]).browses).toBe('يستخدم قاعدتي «Production» و«Archive»');
   });
 
   test('is empty where there is nothing', () => {
@@ -31,7 +31,7 @@ describe('the role sentence', () => {
 
 describe('the sentence as one line', () => {
   test('joins its parts', () => {
-    expect(line({ 1: 'view', 11: 'build' }, [1])).toBe('يشاهد مشروع «Shop» وكل ما تحته، ويبني في «Sales» وما تحته، ويتصفح جداول «Production»');
+    expect(line({ 1: 'view', 11: 'build' }, [1])).toBe('يشاهد مشروع «Shop» وكل ما تحته، ويبني في «Sales» وما تحته، ويستخدم قاعدة «Production»');
   });
 
   test('names a folder viewed and built once', () => {

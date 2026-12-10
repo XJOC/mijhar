@@ -3,48 +3,55 @@ import type { SelectHTMLAttributes, Ref } from 'react';
 import type { WrittenRole } from '../../../api/types';
 import { inputClass } from '../../../components/form';
 import { t } from '../../../i18n';
-import { ROLE_LABELS, ROLES, toChoice, type RoleChoice } from './userInput';
+import { roleLabel } from '../roles/roleName';
+import { toRoleId } from './userInput';
 
 interface RoleSelectProps extends Omit<SelectHTMLAttributes<HTMLSelectElement>, 'value' | 'onChange' | 'className'> {
-  value: RoleChoice;
-  /** The written roles; empty when there are none or they did not load. */
+  /** The picked role; null before one is. */
+  value: number | null;
   roles: readonly WrittenRole[];
-  onChange: (choice: RoleChoice) => void;
+  onChange: (roleId: number) => void;
   ref?: Ref<HTMLSelectElement>;
 }
 
-/** The ready-made roles, then the written ones. */
+function Options({ label, roles }: { label: string; roles: readonly WrittenRole[] }) {
+  if (roles.length === 0) {
+    return null;
+  }
+  return (
+    <optgroup label={label}>
+      {roles.map((role) => (
+        <option key={role.id} value={role.id}>
+          {roleLabel(role)}
+        </option>
+      ))}
+    </optgroup>
+  );
+}
+
+/** The admin role, then the written ones. */
 export function RoleSelect({ value, roles, onChange, ...props }: RoleSelectProps) {
   return (
     <select
       {...props}
-      value={String(value)}
+      value={value ?? ''}
       onChange={(event) => {
-        const picked = toChoice(event.target.value);
-        if (picked !== undefined) {
+        const picked = toRoleId(event.target.value);
+        if (picked !== null) {
           onChange(picked);
         }
       }}
       className={inputClass}
     >
-      <optgroup label={t('roles.ready_group')}>
-        {ROLES.map((role) => (
-          <option key={role} value={role}>
-            {t(ROLE_LABELS[role])}
-          </option>
-        ))}
-      </optgroup>
-      {roles.length > 0 && (
-        <optgroup label={t('roles.mine')}>
-          {roles.map((role) => (
-            <option key={role.id} value={role.id}>
-              {role.name}
-            </option>
-          ))}
-        </optgroup>
+      {value === null && (
+        <option value="" disabled>
+          {t('users.choose_role')}
+        </option>
       )}
+      <Options label={t('roles.ready_group')} roles={roles.filter((role) => role.is_admin)} />
+      <Options label={t('roles.mine')} roles={roles.filter((role) => !role.is_admin)} />
       {/* A role the list does not hold must not read as another one. */}
-      {typeof value === 'number' && !roles.some((role) => role.id === value) && (
+      {value !== null && !roles.some((role) => role.id === value) && (
         <option value={value} disabled>
           {t('users.role_written')}
         </option>

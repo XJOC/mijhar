@@ -14,11 +14,12 @@ import { ConfirmDelete, HeldStrip } from './DeleteStrip';
 import { FailedBox } from './FailedBox';
 import { grantsOf } from './grants';
 import { ReadyRow, RoleListRow } from './RoleListRow';
+import { roleLabel } from './roleName';
 import { oneLine, quoted } from './sentence';
 import { useRoleData, type RoleData } from './useRoleData';
 
-/** The server's limit on written roles. */
-const MAX_ROLES = 100;
+/** The server's limit on roles, the admin role among them. */
+const MAX_ROLES = 500;
 
 function Group({ title, note, label, children }: { title: string; note: ReactNode; label: string; children: ReactNode }) {
   return (
@@ -37,7 +38,7 @@ function Empty() {
     <div className="flex flex-col items-start gap-2 px-4 py-7">
       <h3 className="text-control font-semibold">{t('roles.empty_title')}</h3>
       <p className="max-w-[56ch] text-control text-ink-2 text-pretty">{t('roles.empty_text')}</p>
-      <Link to="/settings/roles/new" className={`${buttonClass()} no-underline`}>
+      <Link to="/settings/people/roles/new" className={`${buttonClass()} no-underline`}>
         <Icon name="plus" />
         {t('roles.first')}
       </Link>
@@ -82,10 +83,11 @@ function useDeletion() {
 }
 
 function Written({ data, deletion }: { data: RoleData; deletion: ReturnType<typeof useDeletion> }) {
-  if (data.roles.length === 0) {
+  const written = data.roles.filter((role) => !role.is_admin);
+  if (written.length === 0) {
     return <Empty />;
   }
-  return data.roles.map((role) => {
+  return written.map((role) => {
     const holders = data.users.filter((user) => user.role_id === role.id);
     const open = deletion.open === role.id;
     return (
@@ -102,7 +104,8 @@ function Written({ data, deletion }: { data: RoleData; deletion: ReturnType<type
 
 function Lists({ data }: { data: RoleData }) {
   const deletion = useDeletion();
-  const holding = (role: 'admin' | 'viewer') => data.users.filter((user) => user.role === role && user.role_id === null);
+  const written = data.roles.filter((role) => !role.is_admin).length;
+  const admins = data.roles.filter((role) => role.is_admin);
   return (
     <>
       {deletion.deleted !== null && (
@@ -111,14 +114,13 @@ function Lists({ data }: { data: RoleData }) {
           {fill(t('roles.deleted'), { name: quoted(deletion.deleted) })}
         </p>
       )}
-      <Group title={t('roles.mine')} label={t('roles.mine')} note={<span className="font-mono text-mono-small">{fill(t('roles.count_of'), { count: String(data.roles.length) })}</span>}>
+      <Group title={t('roles.mine')} label={t('roles.mine')} note={<span className="font-mono text-mono-small">{String(written)}</span>}>
         <Written data={data} deletion={deletion} />
       </Group>
       <Group title={t('roles.ready_group')} label={t('roles.ready_group')} note={t('roles.ready_note')}>
-        <div className="border-b border-grid">
-          <ReadyRow name={t('role.admin')} gives={t('roles.ready.admin')} holders={holding('admin')} />
-        </div>
-        <ReadyRow name={t('role.viewer')} gives={t('roles.ready.viewer')} holders={holding('viewer')} />
+        {admins.map((role) => (
+          <ReadyRow key={role.id} name={roleLabel(role)} gives={t('roles.ready.admin')} holders={data.users.filter((user) => user.role_id === role.id)} />
+        ))}
       </Group>
     </>
   );
@@ -128,10 +130,7 @@ function Header({ count }: { count: number | null }) {
   const full = count !== null && count >= MAX_ROLES;
   return (
     <div className="flex flex-wrap items-end justify-between gap-x-5 gap-y-3">
-      <div>
-        <h1 className="text-headline font-semibold">{t('admin.roles')}</h1>
-        <p className="mt-0.5 max-w-[78ch] text-control text-muted text-pretty">{t('roles.lede')}</p>
-      </div>
+      <p className="max-w-[78ch] text-control text-muted text-pretty">{t('roles.lede')}</p>
       {count !== null && (
         <div className="flex flex-wrap items-center gap-2">
           {full && (
@@ -145,7 +144,7 @@ function Header({ count }: { count: number | null }) {
               {t('roles.new')}
             </Button>
           ) : (
-            <Link to="/settings/roles/new" className={`${buttonClass('primary')} no-underline max-phone:h-10`}>
+            <Link to="/settings/people/roles/new" className={`${buttonClass('primary')} no-underline max-phone:h-10`}>
               <Icon name="plus" />
               {t('roles.new')}
             </Link>
@@ -172,6 +171,7 @@ export function RolesPage() {
   const loaded = useRoleData();
   return (
     <div className="max-w-245">
+      <h2 className="sr-only">{t('admin.roles')}</h2>
       <Header count={loaded.status === 'ready' ? loaded.data.roles.length : null} />
       {loaded.status === 'loading' && <Loading />}
       {loaded.status === 'error' && <FailedBox title={t('roles.failed_title')} error={loaded.error} onRetry={loaded.retry} />}

@@ -12,6 +12,8 @@ interface FolderNameProps {
   fold?: { open: boolean; onFold: () => void } | null;
   /** Whether the folder is granted or seen; a folder outside reads quieter. */
   seen: boolean;
+  /** Where a folder is picked: its name is then the button, stretched over the row it is in. */
+  select?: { chosen: boolean; onSelect: () => void };
   children?: ReactNode;
 }
 
@@ -22,7 +24,7 @@ function Twist({ name, open, onFold }: { name: string; open: boolean; onFold: ()
       aria-expanded={open}
       aria-label={fill(t(open ? 'tree.collapse' : 'tree.expand'), { name })}
       onClick={onFold}
-      className="grid size-6.5 shrink-0 place-items-center rounded-sm text-muted hover:bg-panel-2 hover:text-ink @max-[480px]:h-10 @max-[480px]:w-8"
+      className="relative z-1 grid size-6.5 shrink-0 place-items-center rounded-sm text-muted hover:bg-panel-2 hover:text-ink @max-[480px]:h-10 @max-[480px]:w-8"
     >
       <Icon name="chevronDown" size={14} className={`transition-transform duration-150 ease-standard ${open ? '' : 'rtl:rotate-90 ltr:-rotate-90'}`} />
     </button>
@@ -30,7 +32,7 @@ function Twist({ name, open, onFold }: { name: string; open: boolean; onFold: ()
 }
 
 /** A folder's place and name in a tree row: one guide line for each level, so depth reads without counting indents. */
-export function FolderName({ name, depth, fold, seen, children }: FolderNameProps) {
+export function FolderName({ name, depth, fold, seen, select, children }: FolderNameProps) {
   const project = depth === 0;
   return (
     <div className="flex min-w-0 items-center gap-2 self-stretch text-control leading-snug @max-[480px]:gap-1">
@@ -43,7 +45,13 @@ export function FolderName({ name, depth, fold, seen, children }: FolderNameProp
       {fold != null && <Twist name={name} {...fold} />}
       {project ? <Monogram name={name} /> : <Icon name="folder" size={14} className="text-muted @max-[480px]:hidden" />}
       <span className={`min-w-0 wrap-anywhere ${project ? 'font-semibold' : ''} ${seen ? '' : 'font-normal text-ink-2'}`}>
-        {name}
+        {select === undefined ? (
+          name
+        ) : (
+          <button type="button" aria-expanded={select.chosen} onClick={select.onSelect} className="text-start outline-none after:absolute after:inset-0">
+            {name}
+          </button>
+        )}
         {children}
       </span>
     </div>

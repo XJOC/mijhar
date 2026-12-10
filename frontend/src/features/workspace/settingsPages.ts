@@ -22,11 +22,8 @@ export const SETTINGS_MENU: readonly SettingsGroup[] = [
   },
   {
     label: 'settings.group_people',
-    items: [
-      { to: '/settings/people', label: 'admin.users' },
-      { to: '/settings/roles', label: 'admin.roles' },
-      { to: '/settings/permissions', label: 'admin.permissions' },
-    ],
+    // People, roles and who sees each folder are one page with three views.
+    items: [{ to: '/settings/people', label: 'settings.group_people' }],
   },
   { label: 'settings.group_data', items: [{ to: '/settings/databases', label: 'admin.projects' }] },
   {
@@ -52,8 +49,8 @@ export function settingsItemOf(pathname: string): SettingsItem | undefined {
 // be a second one.
 const OWN_HEADER = [
   '/settings/identity',
-  '/settings/roles/new',
-  '/settings/roles/:id',
+  '/settings/people/roles/new',
+  '/settings/people/roles/:id',
   '/settings/alerts/new',
   '/settings/alerts/:id/edit',
   '/settings/alerts/:id/message',

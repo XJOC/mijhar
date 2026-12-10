@@ -20,10 +20,17 @@ test('every old admin address goes to its place under settings or dashboards', (
   expect(target('/admin/users')).toBe('/settings/people');
   expect(target('/admin/projects')).toBe('/settings/databases');
   expect(target('/admin/projects/3')).toBe('/settings/databases/3');
-  expect(target('/admin/permissions')).toBe('/settings/permissions');
+  expect(target('/admin/permissions')).toBe('/settings/people');
   expect(target('/admin/public-links')).toBe('/settings/public-links');
   expect(target('/admin/query-log')).toBe('/settings/query-log');
   expect(target('/admin/dashboards')).toBe('/');
+});
+
+test('the three pages of people, roles and permissions are views of one', () => {
+  expect(target('/settings/permissions')).toBe('/settings/people');
+  expect(target('/settings/roles')).toBe('/settings/people/roles');
+  expect(target('/settings/roles/new')).toBe('/settings/people/roles/new');
+  expect(target('/settings/roles/4')).toBe('/settings/people/roles/4');
 });
 
 test('the alert addresses move under settings', () => {
