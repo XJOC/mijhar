@@ -54,3 +54,6 @@ pub async fn backup(source: &Path, dest: &str) -> Result<(), StoreError> {
     closed?;
     Ok(())
 }
+
+#[cfg(test)]
+mod identity_migration_tests;
