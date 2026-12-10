@@ -12,14 +12,24 @@ use crate::rbac::{self, FolderAccess};
 
 /// The one read of grants and of the tree a request needs, however many
 /// dashboards or cards it asks about.
+pub async fn grants_and_folders(
+    pool: &SqlitePool,
+    role: Role,
+    user_id: i64,
+) -> Result<(UserPermissions, FolderAccess), AppError> {
+    let perms = permissions::for_user(pool, user_id).await?;
+    let tree = folders::tree(pool).await?;
+    let access = FolderAccess::new(role, &perms, &tree);
+    Ok((perms, access))
+}
+
+/// `grants_and_folders` for a route that asks about folders alone.
 pub async fn folder_access(
     pool: &SqlitePool,
     role: Role,
     user_id: i64,
 ) -> Result<FolderAccess, AppError> {
-    let perms = permissions::for_user(pool, user_id).await?;
-    let tree = folders::tree(pool).await?;
-    Ok(FolderAccess::new(role, &perms, &tree))
+    Ok(grants_and_folders(pool, role, user_id).await?.1)
 }
 
 /// The folders with a place in the user's tree, as the tree and the search

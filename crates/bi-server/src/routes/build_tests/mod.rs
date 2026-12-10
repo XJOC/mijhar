@@ -3,9 +3,9 @@
 //!
 //! Folder "Retail" holds "Sales", which holds "Shops", and "People" beside
 //! "Sales". Each has one dashboard. The role of `builder` views all of
-//! "Retail", builds in "Sales" and browses the database `sales`, not `hr`.
-//! `reader` holds a role that views "Retail" and no more, and `viewer` a
-//! folder grant of their own with no role.
+//! "Retail", builds in "Sales" and uses the database `sales`, not `hr`.
+//! `reader` holds a role that views "Retail" and no more, and `viewer` one
+//! of their own that views it too.
 
 mod access;
 mod cards;
@@ -39,7 +39,7 @@ struct World {
     sales_folder: i64,
     shops: i64,
     people: i64,
-    /// The database the builder browses.
+    /// The database the builder uses.
     sales: i64,
     /// The one they do not.
     hr: i64,
@@ -105,8 +105,7 @@ impl World {
         self.send(&self.builder, method, uri, body).await
     }
 
-    /// The builder's role browses `hr` as well as `sales`, so a card can be
-    /// asked about on either.
+    /// The builder's role uses `hr` as well as `sales`.
     async fn browses_hr(&self) {
         let role = json!({
             "name": "Builders",

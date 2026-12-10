@@ -15,9 +15,11 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::AppError;
 use crate::query::filters;
-use crate::rbac::locks::{delete_lock, filter_change_locked, move_locked, require_unlocked};
+use crate::rbac::locks::{
+    delete_lock, filter_change_locked, kept_query, move_locked, require_unlocked,
+};
 use crate::routes::admin::widgets::project_must_exist;
-use crate::routes::build::{BuildUser, require_no_sql, sql_on};
+use crate::routes::build::{BuildUser, require_no_sql};
 use crate::routes::input::{JsonBody, PathParams, not_blank, require};
 use crate::state::AppState;
 
@@ -31,9 +33,9 @@ pub struct DashboardBody {
 }
 
 impl DashboardBody {
-    /// `show_sql` is true for admins only: everyone else gets the filters
-    /// without the SQL of their values queries.
-    pub fn new(dashboard: Dashboard, show_sql: bool) -> Self {
+    /// `reads_sql` says of a database whether the answer carries the SQL of
+    /// the values queries on it (`rbac::reads_sql`).
+    pub fn new(dashboard: Dashboard, reads_sql: impl Fn(i64) -> bool) -> Self {
         Self {
             id: dashboard.id,
             folder_id: dashboard.folder_id,
@@ -42,7 +44,7 @@ impl DashboardBody {
             filters: dashboard
                 .filters
                 .into_iter()
-                .map(|filter| FilterBody::new(filter, show_sql))
+                .map(|filter| FilterBody::new(filter, &reads_sql))
                 .collect(),
         }
     }
@@ -63,7 +65,7 @@ struct FilterBody {
 }
 
 impl FilterBody {
-    fn new(filter: DashboardFilter, show_sql: bool) -> Self {
+    fn new(filter: DashboardFilter, reads_sql: impl Fn(i64) -> bool) -> Self {
         Self {
             name: filter.name,
             label: filter.label,
@@ -73,7 +75,7 @@ impl FilterBody {
             range_to: filter.range_to,
             values_query: filter.values_query.map(|query| ValuesQueryBody {
                 project_id: query.project_id,
-                sql: show_sql.then_some(query.sql),
+                sql: reads_sql(query.project_id).then_some(query.sql),
             }),
         }
     }
@@ -112,16 +114,12 @@ pub async fn create(
     JsonBody(mut body): JsonBody<NewDashboard>,
 ) -> Result<(StatusCode, Json<DashboardBody>), AppError> {
     builder.require_folder(body.folder_id)?;
-    if !builder.writes_sql() {
-        keep_values_queries(&mut body.filters, &[])?;
-    }
+    keep_values_queries(&builder, &mut body.filters, &[])?;
     let input = validate(body.title, body.description, body.filters)?;
     values_queries_name_known_projects(&state, &input.filters).await?;
     let dashboard = dashboards::create(&state.pool, body.folder_id, &input).await?;
-    Ok((
-        StatusCode::CREATED,
-        Json(DashboardBody::new(dashboard, builder.writes_sql())),
-    ))
+    let answer = DashboardBody::new(dashboard, |id| builder.reads_sql(Some(id)));
+    Ok((StatusCode::CREATED, Json(answer)))
 }
 
 pub async fn update(
@@ -133,25 +131,26 @@ pub async fn update(
     let saved = builder.dashboard(&state.pool, id).await?;
     builder.require_folder(body.folder_id)?;
     let set = builder.require_editable(&state.pool, id).await?;
-    let role = builder.user.role;
-    require_unlocked(body.folder_id != saved.folder_id && move_locked(role, &set))?;
-    let written = sql_on(&state.pool, id, &set).await?;
+    let (role, perms) = (builder.user.role, builder.perms());
+    require_unlocked(body.folder_id != saved.folder_id && move_locked(role, perms, &set))?;
+    let written = builder.foreign_sql(&state.pool, id, &set).await?;
     require_unlocked(filter_change_locked(
         role,
+        perms,
         &set,
         &saved.filters,
         &body.filters,
         &written,
     ))?;
-    if !builder.writes_sql() {
-        keep_values_queries(&mut body.filters, &saved.filters)?;
-    }
+    keep_values_queries(&builder, &mut body.filters, &saved.filters)?;
     let input = validate(body.title, body.description, body.filters)?;
     values_queries_name_known_projects(&state, &input.filters).await?;
     folder_must_exist(&state, body.folder_id).await?;
     let dashboard = dashboards::update(&state.pool, id, body.folder_id, &input).await?;
     state.cache.forget_dashboard(id);
-    Ok(Json(DashboardBody::new(dashboard, builder.writes_sql())))
+    Ok(Json(DashboardBody::new(dashboard, |id| {
+        builder.reads_sql(Some(id))
+    })))
 }
 
 /// Its widgets go with it.
@@ -168,16 +167,22 @@ pub async fn delete(
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// A values query is SQL: someone who may not write it sends none, and each
-/// filter keeps the one saved under its name.
+/// A values query is SQL, written only for a database the user uses. A filter
+/// sent without one keeps the saved query of a database they do not use, which
+/// is not theirs to remove. An admin uses every database, so theirs go through
+/// as sent.
 fn keep_values_queries(
+    builder: &BuildUser,
     filters: &mut [DashboardFilter],
     saved: &[DashboardFilter],
 ) -> Result<(), AppError> {
-    require_no_sql(filters.iter().any(|filter| filter.values_query.is_some()))?;
+    let mut sent = filters.iter().filter_map(|f| f.values_query.as_ref());
+    require_no_sql(sent.any(|query| !builder.uses(query.project_id)))?;
     for filter in filters {
-        let kept = saved.iter().find(|kept| kept.name == filter.name);
-        filter.values_query = kept.and_then(|kept| kept.values_query.clone());
+        let before = saved.iter().find(|kept| kept.name == filter.name);
+        let before = before.and_then(|kept| kept.values_query.as_ref());
+        filter.values_query =
+            kept_query(filter.values_query.as_ref(), before, |id| builder.uses(id)).cloned();
     }
     Ok(())
 }

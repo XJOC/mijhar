@@ -1,7 +1,7 @@
 //! `GET /dashboards/:id`: a dashboard and its widgets, for anyone who may see
-//! its folder. The SQL of each widget and of each filter's values query are
-//! for admins only; a builder also reads the questions of its cards, and what
-//! is locked for them.
+//! its folder. A builder also reads the questions of its cards and what is
+//! locked for them, and the SQL of the databases they use; everyone's SQL is
+//! the admin's to read.
 
 use axum::Json;
 use axum::extract::State;
@@ -14,7 +14,7 @@ use crate::auth::CurrentUser;
 use crate::error::AppError;
 use crate::rbac::locks::{Lock, card_locked, delete_lock, edit_lock, filters_locked};
 use crate::rbac::{self, Reader};
-use crate::routes::access::{folder_access, open_dashboard};
+use crate::routes::access::{grants_and_folders, open_dashboard};
 use crate::routes::admin::dashboards::DashboardBody;
 use crate::routes::admin::tabs::TabBody;
 use crate::routes::admin::widgets::WidgetBody;
@@ -31,8 +31,8 @@ pub struct DashboardView {
     /// admin and for whoever does not build here.
     lock: Option<Lock>,
     delete_lock: Option<Lock>,
-    /// The saved filters are the admin's to change or remove; `false` for an
-    /// admin and for whoever does not build here.
+    /// The saved filters are not the builder's to change or remove; `false`
+    /// for an admin and for whoever does not build here.
     filters_locked: bool,
     tabs: Vec<TabBody>,
     widgets: Vec<WidgetBody>,
@@ -60,13 +60,13 @@ pub async fn get(
     QueryParams(params): QueryParams<OpenParams>,
 ) -> Result<Json<DashboardView>, AppError> {
     let pool = &state.pool;
-    let access = folder_access(pool, user.role, user.id).await?;
+    let (perms, access) = grants_and_folders(pool, user.role, user.id).await?;
     let dashboard = open_dashboard(pool, &access, id).await?;
     if params.peek.is_none() {
         me::note_view(&state, user.id, Kind::Dashboard, &id.to_string()).await;
     }
     let reader = rbac::reader(user.role, &access, dashboard.folder_id);
-    let show_sql = reader == Reader::Admin;
+    let reads_sql = |database| rbac::reads_sql(user.role, &perms, reader, database);
     let tabs = tabs::list(pool, id).await?;
     // The builder definitions are for whoever may edit the cards: for anyone
     // else the column is not read at all.
@@ -82,7 +82,7 @@ pub async fn get(
         DashboardLocks::default()
     };
     // One query for the whole board, and only for the admin who sees them.
-    let counts = if show_sql {
+    let counts = if reader == Reader::Admin {
         alerts::counts_for_dashboard(pool, id).await?
     } else {
         Vec::new()
@@ -90,7 +90,8 @@ pub async fn get(
     let widgets = widgets
         .into_iter()
         .map(|widget| {
-            let body = WidgetBody::new(widget, reader);
+            let sql = reads_sql(widget.project_id);
+            let body = WidgetBody::new(widget, reader, sql);
             match reader {
                 Reader::Admin => body.with_alerts(&counts),
                 Reader::Builder => {
@@ -102,11 +103,11 @@ pub async fn get(
         })
         .collect();
     Ok(Json(DashboardView {
-        dashboard: DashboardBody::new(dashboard, show_sql),
+        dashboard: DashboardBody::new(dashboard, |id| reads_sql(Some(id))),
         can_build: reader != Reader::Viewer,
         lock: edit_lock(user.role, &set),
         delete_lock: delete_lock(user.role, &set),
-        filters_locked: filters_locked(user.role, &set),
+        filters_locked: filters_locked(user.role, &perms, &set),
         tabs: tabs.into_iter().map(TabBody::from).collect(),
         widgets,
     }))

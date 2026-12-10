@@ -1,5 +1,5 @@
-//! A database the builder does not browse: none of its tables, and no new
-//! question on it.
+//! A database the builder does not use: none of its tables, no new question
+//! and no SQL on it.
 
 use axum::http::{Method, StatusCode};
 use bi_store::repos::projects::{self, ConnectionInput, ProjectInput};
@@ -71,24 +71,18 @@ async fn a_question_on_it_keeps_its_looks_only() {
         ("Headcount", "SELECT hand_written")
     );
 
-    // Taken to a database they browse, it is written for that one.
+    // Taking it to a database they use takes both.
     let moved = card_body(world.sales, changed);
+    assert_forbidden(&world, Method::PUT, &uri, Some(moved.clone())).await;
+    world.browses_hr().await;
     let sent = world.builds(Method::PUT, &uri, Some(moved)).await;
     assert_eq!(sent.status, StatusCode::OK, "{sent:?}");
     let stored = world.stored(card.id).await;
     assert_eq!(stored.project_id, Some(world.sales));
     assert!(stored.sql_query.ends_with("FROM `salaries`"));
-    // And not back again.
-    assert_forbidden(
-        &world,
-        Method::PUT,
-        &uri,
-        Some(card_body(world.hr, question())),
-    )
-    .await;
 }
 
-/// A database that is off is browsed by an admin alone, granted or not.
+/// A database that is off is used by an admin alone, granted or not.
 #[tokio::test]
 async fn a_database_that_is_off_takes_no_new_question() {
     let world = world().await;
@@ -108,7 +102,7 @@ async fn a_database_that_is_off_takes_no_new_question() {
     }
 }
 
-/// A database of kind `postgres`, which the builders' role also browses.
+/// A database of kind `postgres`, which the builders' role also uses.
 async fn postgres(world: &World) -> i64 {
     let input = ProjectInput {
         name: "pg".to_owned(),

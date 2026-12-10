@@ -1,4 +1,4 @@
-//! `preview-sql` with a question in place of SQL.
+//! `preview-sql` for someone who is not an admin.
 
 use axum::http::{Method, StatusCode};
 use serde_json::{Value, json};
@@ -6,15 +6,17 @@ use serde_json::{Value, json};
 use super::*;
 
 #[tokio::test]
-async fn a_preview_takes_a_question_from_a_builder_and_an_admin() {
+async fn a_preview_takes_sql_or_a_question_of_a_database_the_user_uses() {
     let world = world().await;
-    let uri = preview_uri(world.sales);
+    let sql = json!({ "sql": "SELECT 1", "filters": [], "values": {} });
     for cookie in [&world.builder, &world.admin] {
-        let body = Some(preview_body(question()));
-        let sent = world.send(cookie, Method::POST, &uri, body).await;
-        // Past every check, the preview fails only on the database's unset URL.
-        assert_eq!(sent.status, StatusCode::SERVICE_UNAVAILABLE, "{sent:?}");
-        assert_eq!(sent.body, json!({ "code": "source_not_configured" }));
+        for body in [preview_body(question()), sql.clone()] {
+            let uri = preview_uri(world.sales);
+            let sent = world.send(cookie, Method::POST, &uri, Some(body)).await;
+            // Past every check, the preview fails only on the database's unset URL.
+            assert_eq!(sent.status, StatusCode::SERVICE_UNAVAILABLE, "{sent:?}");
+            assert_eq!(sent.body, json!({ "code": "source_not_configured" }));
+        }
     }
     // An admin previews on any database, with expressions of their own.
     let body = Some(preview_body(with_computed("price * 3")));
@@ -29,78 +31,55 @@ async fn a_preview_takes_exactly_one_of_sql_and_a_question() {
     let world = world().await;
     let mut both = preview_body(question());
     both["sql"] = json!("SELECT 1");
-    for body in [both, json!({ "filters": [], "values": {} })] {
-        let sent = world
-            .send(
-                &world.admin,
-                Method::POST,
-                &preview_uri(world.sales),
-                Some(body.clone()),
-            )
-            .await;
-        assert_eq!(sent.status, StatusCode::UNPROCESSABLE_ENTITY, "{body}");
-        assert_eq!(sent.body, json!({ "code": "invalid_input" }), "{body}");
+    let neither = json!({ "filters": [], "values": {} });
+    for cookie in [&world.admin, &world.builder] {
+        for body in [both.clone(), neither.clone()] {
+            let uri = preview_uri(world.sales);
+            let sent = world
+                .send(cookie, Method::POST, &uri, Some(body.clone()))
+                .await;
+            assert_eq!(sent.status, StatusCode::UNPROCESSABLE_ENTITY, "{body}");
+            assert_eq!(sent.body, json!({ "code": "invalid_input" }), "{body}");
+        }
     }
-    // Without a question, a builder has sent nothing to run.
-    let empty = Some(json!({ "filters": [], "values": {} }));
-    let sent = world
-        .builds(Method::POST, &preview_uri(world.sales), empty)
-        .await;
-    assert_eq!(sent.status, StatusCode::UNPROCESSABLE_ENTITY);
 }
 
-/// A card lends its expressions to a question of its own database and table
-/// only: run anywhere else, the admin's expression means something they did
-/// not write. A question without one is previewed wherever it is asked.
+/// A preview names no card any more: what may be written depends on the
+/// database alone.
 #[tokio::test]
-async fn a_card_lends_its_expressions_only_on_its_database_and_table() {
+async fn a_preview_names_no_card() {
     let world = world().await;
-    world.browses_hr().await;
-    let kept = with_computed("price * 2");
-    let card = world
-        .question_card(world.on_sales, world.hr, kept.clone())
-        .await;
-    let named = |def: Value| {
-        let mut body = preview_body(def);
+    let card = world.plain_card(world.on_sales, world.sales).await;
+    for cookie in [&world.admin, &world.builder] {
+        let mut body = preview_body(question());
         body["widget_id"] = json!(card.id);
-        Some(body)
-    };
-    let mut other_table = kept.clone();
-    other_table["table"] = json!("salaries");
-    for (database, def) in [(world.sales, kept.clone()), (world.hr, other_table)] {
-        let sent = world
-            .builds(Method::POST, &preview_uri(database), named(def))
-            .await;
-        assert_eq!(sent.status, StatusCode::FORBIDDEN, "{sent:?}");
-        assert_eq!(sent.body, json!({ "code": "sql_not_allowed" }));
-    }
-    assert!(fixtures::query_logs(&world.state.pool).await.is_empty());
-    // Past every check, the preview fails only on the database's unset URL.
-    for (database, def) in [(world.hr, kept), (world.sales, question())] {
-        let sent = world
-            .builds(Method::POST, &preview_uri(database), named(def))
-            .await;
-        assert_eq!(sent.body, json!({ "code": "source_not_configured" }));
+        let uri = preview_uri(world.sales);
+        let sent = world.send(cookie, Method::POST, &uri, Some(body)).await;
+        assert_eq!(sent.status, StatusCode::UNPROCESSABLE_ENTITY, "{sent:?}");
+        assert_eq!(sent.body, json!({ "code": "invalid_input" }));
     }
 }
 
-/// The card a preview names is one the builder edits.
+/// A filter's values query beside the preview is SQL too.
 #[tokio::test]
-async fn a_preview_names_only_a_card_the_builder_builds() {
+async fn a_previews_values_query_follows_its_database() {
     let world = world().await;
-    let beside = world
-        .question_card(world.on_people, world.sales, with_computed("price * 2"))
-        .await;
-    let mut body = preview_body(with_computed("price * 2"));
-    body["widget_id"] = json!(beside.id);
+    let with_query = |database: i64| -> Value {
+        let mut body = preview_body(question());
+        body["filters"] = json!([filter("city")]);
+        body["filters"][0]["values_query"] =
+            json!({ "project_id": database, "sql": "SELECT name FROM cities" });
+        body
+    };
+    let uri = preview_uri(world.sales);
     let sent = world
-        .builds(Method::POST, &preview_uri(world.sales), Some(body.clone()))
+        .builds(Method::POST, &uri, Some(with_query(world.hr)))
         .await;
-    assert_eq!(sent.status, StatusCode::FORBIDDEN);
-    assert_eq!(sent.body, json!({ "code": "forbidden" }));
-    body["widget_id"] = json!(999);
+    assert_eq!(sent.status, StatusCode::FORBIDDEN, "{sent:?}");
+    assert_eq!(sent.body, json!({ "code": "sql_not_allowed" }));
+    assert!(fixtures::query_logs(&world.state.pool).await.is_empty());
     let sent = world
-        .builds(Method::POST, &preview_uri(world.sales), Some(body))
+        .builds(Method::POST, &uri, Some(with_query(world.sales)))
         .await;
-    assert_eq!(sent.status, StatusCode::NOT_FOUND);
+    assert_eq!(sent.body, json!({ "code": "source_not_configured" }));
 }

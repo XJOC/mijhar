@@ -1,7 +1,6 @@
-//! What the admin's SQL and settings depend on, which a builder does not
-//! change (rule 16 of section 7): the folder of a dashboard, its saved
-//! filters and the names its SQL reads, and the database of a card with a
-//! rows source.
+//! What the admin's settings and the SQL of a database the builder does not
+//! use depend on (rule 16 of section 7): the folder of a dashboard, its saved
+//! filters and the names that SQL reads, and the database of a card.
 
 use axum::http::{Method, StatusCode};
 use bi_store::json_fields::DashboardFilter;
@@ -16,8 +15,9 @@ use crate::test_support::locks::{alert_on, schedule_on};
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Standing {
     Nothing,
+    /// A SQL card on the database the builder does not use.
     SqlCard,
-    /// A question with a rows source the admin wrote.
+    /// A question there with a rows source.
     RowsSource,
     Alert,
     Schedule,
@@ -35,7 +35,7 @@ async fn standing_world(standing: Standing, saved: Vec<DashboardFilter>) -> Worl
         }
         Standing::RowsSource => {
             world
-                .question_card(world.on_sales, world.sales, question())
+                .question_card(world.on_sales, world.hr, question())
                 .await;
         }
         Standing::Alert => alert_on(&world.state.pool, card.id, world.admin_id).await,
@@ -93,10 +93,10 @@ fn changed(field: &str, value: Value) -> Value {
     sent
 }
 
-/// Who may run the admin's SQL, and who receives what it sends, follows the
-/// folder the dashboard is in.
+/// Who may run the SQL, and who receives what it sends, follows the folder
+/// the dashboard is in.
 #[tokio::test]
-async fn a_dashboard_with_the_admins_sql_an_alert_or_a_report_does_not_move() {
+async fn a_dashboard_with_sql_they_do_not_use_an_alert_or_a_report_does_not_move() {
     for standing in [
         Standing::SqlCard,
         Standing::RowsSource,
@@ -119,10 +119,10 @@ async fn a_dashboard_with_the_admins_sql_an_alert_or_a_report_does_not_move() {
     assert_eq!(sent.status, StatusCode::OK, "{sent:?}");
 }
 
-/// A new filter whose name the admin's SQL holds would hand that SQL a value
-/// the builder chose; one it does not name is theirs to add.
+/// A new filter whose name SQL on a database they do not use holds would hand
+/// that SQL a value the builder chose; one it does not name is theirs to add.
 #[tokio::test]
-async fn a_new_filter_the_admins_sql_names_is_the_admins_to_add() {
+async fn a_new_filter_such_sql_names_is_not_theirs_to_add() {
     let world = standing_world(Standing::Nothing, vec![city()]).await;
     let sql = "SELECT secret FROM salaries [[WHERE region = {{ region }}]]";
     let rows = "SELECT secret_rows FROM salaries WHERE branch IN ({{branch}})";
@@ -269,10 +269,11 @@ async fn the_dashboard_says_when_its_filters_are_locked() {
     }
 }
 
+/// Moving a card to another database takes using the old and the new, rows
+/// source or not.
 #[tokio::test]
-async fn a_card_with_a_rows_source_keeps_its_database() {
+async fn moving_a_card_takes_both_databases() {
     let world = world().await;
-    // The builder browses `sales`, and the card reads `hr`.
     let card = world
         .question_card(world.on_sales, world.hr, question())
         .await;
@@ -281,35 +282,55 @@ async fn a_card_with_a_rows_source_keeps_its_database() {
     text["title"] = json!("");
     for body in [card_body(world.sales, question()), text] {
         let sent = world.builds(Method::PUT, &uri, Some(body)).await;
-        assert_edit_locked(&sent, "database");
+        assert_eq!(sent.body, json!({ "code": "forbidden" }), "{sent:?}");
     }
     let kept = world.stored(card.id).await;
     assert_eq!(
         (kept.project_id, kept.rows_sql.as_deref()),
         (Some(world.hr), Some("SELECT admin_rows"))
     );
-    // The permission comes before the lock.
-    let other = world
-        .question_card(world.on_sales, world.sales, question())
-        .await;
-    let sent = world
-        .builds(
-            Method::PUT,
-            &widget_uri(other.id),
-            Some(card_body(world.hr, question())),
-        )
-        .await;
-    assert_eq!(sent.body, json!({ "code": "forbidden" }));
-
-    let free = world.plain_card(world.on_sales, world.hr).await;
-    let moved = Some(card_body(world.sales, question()));
-    let sent = world.builds(Method::PUT, &widget_uri(free.id), moved).await;
-    assert_eq!(sent.status, StatusCode::OK, "{sent:?}");
-    // The admin sends the card's SQL, and moves it.
+    world.browses_hr().await;
     let mut moved = card_body(world.sales, question());
-    moved["sql_query"] = json!("SELECT 1");
-    let sent = world
-        .send(&world.admin, Method::PUT, &uri, Some(moved))
-        .await;
+    moved["rows_sql"] = json!("SELECT new_rows");
+    let sent = world.builds(Method::PUT, &uri, Some(moved)).await;
     assert_eq!(sent.status, StatusCode::OK, "{sent:?}");
+    let kept = world.stored(card.id).await;
+    assert_eq!(
+        (kept.project_id, kept.rows_sql.as_deref()),
+        (Some(world.sales), Some("SELECT new_rows"))
+    );
+}
+
+/// Using the database of the SQL lifts what that SQL locked.
+#[tokio::test]
+async fn using_the_database_lifts_the_sql_lock() {
+    for standing in [Standing::SqlCard, Standing::RowsSource] {
+        let world = standing_world(standing, vec![city()]).await;
+        world.browses_hr().await;
+        let board = format!("/api/v1/dashboards/{}", world.on_sales);
+        let sent = world.send(&world.builder, Method::GET, &board, None).await;
+        assert_eq!(sent.body["filters_locked"], json!(false), "{standing:?}");
+        let filters = json!([changed("label", json!("Town")), filter("region")]);
+        let sent = put(&world, &world.builder, world.shops, filters).await;
+        assert_eq!(sent.status, StatusCode::OK, "{standing:?}: {sent:?}");
+    }
+}
+
+/// A values query on a database they use is theirs to change, until an alert
+/// or a report depends on the filter.
+#[tokio::test]
+async fn a_values_query_they_use_is_locked_by_a_report_all_the_same() {
+    for (standing, status) in [
+        (Standing::Nothing, StatusCode::OK),
+        (Standing::Schedule, StatusCode::FORBIDDEN),
+    ] {
+        let world = standing_world(standing, Vec::new()).await;
+        world.queried_filter(world.on_sales).await;
+        world.browses_hr().await;
+        let mut rewritten = filter("city");
+        rewritten["values_query"] = json!({ "project_id": world.hr, "sql": "SELECT other" });
+        let filters = json!([rewritten]);
+        let sent = put(&world, &world.builder, world.sales_folder, filters).await;
+        assert_eq!(sent.status, status, "{standing:?}: {sent:?}");
+    }
 }

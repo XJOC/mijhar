@@ -33,15 +33,16 @@ pub struct WidgetBody {
     tab_id: Option<i64>,
     title: String,
     chart_type: ChartType,
-    /// Admins only. The field is left out, not `null`, for everyone else.
+    /// For admins, and builders who use the card's database. The field is left
+    /// out, not `null`, for everyone else.
     #[serde(skip_serializing_if = "Option::is_none")]
     sql_query: Option<String>,
     /// The text of a text or heading card, for everyone who opens the
     /// dashboard; `null` for every other type.
     body: Option<String>,
     visual_config: VisualConfig,
-    /// Admins only, like `sql_query`: left out for everyone else. The inner
-    /// `None` is a card without a rows source, written as `null`.
+    /// As `sql_query`: left out for everyone else. The inner `None` is a card
+    /// without a rows source, written as `null`.
     #[serde(skip_serializing_if = "Option::is_none")]
     rows_sql: Option<Option<String>>,
     /// Whether a click on a mark can open rows: a rows source exists and the
@@ -89,10 +90,9 @@ impl From<bi_store::repos::alerts::CardAlerts> for CardAlerts {
 }
 
 impl WidgetBody {
-    /// The SQL of a card is the admin's alone; its builder definition is for
-    /// whoever builds on its dashboard.
-    pub fn new(widget: Widget, reader: Reader) -> Self {
-        let for_admin = reader == Reader::Admin;
+    /// The builder definition is for whoever builds on its dashboard; the SQL
+    /// only for those `reads_sql` says read it (`rbac::reads_sql`).
+    pub fn new(widget: Widget, reader: Reader, reads_sql: bool) -> Self {
         let rows = drill::rows_source(&widget).is_some();
         Self {
             id: widget.id,
@@ -100,10 +100,10 @@ impl WidgetBody {
             tab_id: widget.tab_id,
             title: widget.title,
             chart_type: widget.chart_type,
-            sql_query: for_admin.then_some(widget.sql_query),
+            sql_query: reads_sql.then_some(widget.sql_query),
             body: widget.body,
             rows,
-            rows_sql: for_admin.then_some(widget.rows_sql),
+            rows_sql: reads_sql.then_some(widget.rows_sql),
             visual_config: widget.visual_config,
             position: widget.position,
             width: widget.width,
@@ -248,13 +248,9 @@ pub(super) async fn project_must_exist(state: &AppState, project_id: i64) -> Res
 
 /// The saved widget as the routes answer it to whoever saved it.
 async fn saved(state: &AppState, user: &BuildUser, id: i64) -> Result<Json<WidgetBody>, AppError> {
-    let found = widgets::get_with_builder(&state.pool, id).await?;
-    let reader = if user.writes_sql() {
-        Reader::Admin
-    } else {
-        Reader::Builder
-    };
-    Ok(Json(WidgetBody::new(found.widget, reader)))
+    let widget = widgets::get_with_builder(&state.pool, id).await?.widget;
+    let reads_sql = user.reads_sql(widget.project_id);
+    Ok(Json(WidgetBody::new(widget, user.reader(), reads_sql)))
 }
 
 pub async fn create(
@@ -263,7 +259,7 @@ pub async fn create(
     JsonBody(body): JsonBody<NewWidget>,
 ) -> Result<(StatusCode, Json<WidgetBody>), AppError> {
     let (dashboard_id, mut fields) = body.split();
-    if !user.writes_sql() {
+    if !user.is_admin() {
         fields = build::new_card(&state, &user, dashboard_id, fields).await?;
     }
     let input = fields.validate()?;
@@ -283,7 +279,7 @@ pub async fn update(
     PathParams(id): PathParams<i64>,
     JsonBody(mut fields): JsonBody<WidgetUpdate>,
 ) -> Result<Json<WidgetBody>, AppError> {
-    if !user.writes_sql() {
+    if !user.is_admin() {
         let card = widgets::get_with_builder(&state.pool, id).await?;
         fields = build::edited_card(&state, &user, &card, fields).await?;
     }
@@ -306,7 +302,7 @@ pub async fn delete(
     State(state): State<AppState>,
     PathParams(id): PathParams<i64>,
 ) -> Result<StatusCode, AppError> {
-    if !user.writes_sql() {
+    if !user.is_admin() {
         build::require_removable(&state, &user, id).await?;
     }
     widgets::delete(&state.pool, id).await?;

@@ -1,5 +1,5 @@
 //! What the server stores for a builder's card: its own SQL from their
-//! question, and what the admin wrote where they did not touch it.
+//! question, and what is saved where they do not use the database.
 
 use axum::http::{Method, StatusCode};
 use bi_store::json_fields::Click;
@@ -8,7 +8,8 @@ use serde_json::{Value, json};
 
 use super::*;
 
-/// A key an answer must not carry for someone who is not an admin.
+/// A key an answer must not carry for someone who does not use the card's
+/// database.
 fn assert_no_admin_fields(card: &Value) {
     for key in ["sql_query", "rows_sql", "alerts"] {
         assert!(card.get(key).is_none(), "{key} in {card}");
@@ -21,7 +22,12 @@ async fn a_new_card_runs_the_sql_the_server_writes() {
     let body = new_card(world.on_sales, world.sales, question());
     let sent = world.builds(Method::POST, WIDGETS, Some(body)).await;
     assert_eq!(sent.status, StatusCode::CREATED, "{sent:?}");
-    assert_no_admin_fields(&sent.body);
+    // They use the database, so they read what the server wrote.
+    assert_eq!(
+        (&sent.body["sql_query"], &sent.body["rows_sql"]),
+        (&json!(QUESTION_SQL), &Value::Null)
+    );
+    assert!(sent.body.get("alerts").is_none());
     assert_eq!(sent.body["builder"], question());
     let stored = world.stored(sent.body["id"].as_i64().unwrap()).await;
     assert_eq!(stored.sql_query, QUESTION_SQL);
@@ -41,9 +47,10 @@ async fn a_changed_question_is_written_again_and_the_rows_source_stays() {
     let mut renamed = card_body(world.sales, question());
     renamed["title"] = json!("New title");
     renamed["width"] = json!(4);
+    renamed["rows_sql"] = json!("SELECT admin_rows");
     let sent = world.builds(Method::PUT, &uri, Some(renamed)).await;
     assert_eq!(sent.status, StatusCode::OK, "{sent:?}");
-    assert_no_admin_fields(&sent.body);
+    assert_eq!(sent.body["sql_query"], json!("SELECT hand_written"));
     let stored = world.stored(card.id).await;
     assert_eq!(
         (
@@ -57,9 +64,9 @@ async fn a_changed_question_is_written_again_and_the_rows_source_stays() {
 
     let mut changed = question();
     changed["limit"] = json!(10);
-    let sent = world
-        .builds(Method::PUT, &uri, Some(card_body(world.sales, changed)))
-        .await;
+    let mut body = card_body(world.sales, changed);
+    body["rows_sql"] = json!("SELECT admin_rows");
+    let sent = world.builds(Method::PUT, &uri, Some(body)).await;
     assert_eq!(sent.status, StatusCode::OK, "{sent:?}");
     let stored = world.stored(card.id).await;
     assert_eq!(stored.sql_query, format!("{QUESTION_SQL}\nLIMIT 10"));
@@ -112,14 +119,15 @@ async fn an_sql_card_takes_its_looks_and_nothing_else() {
     assert_eq!(sent.status, StatusCode::NO_CONTENT);
 }
 
-/// A click opens the rows source the admin wrote, and on their SQL card
-/// filters the board by their query: whether it does is the admin's to say.
+/// A click opens the card's rows source, and on a SQL card filters the board
+/// by its query: on a database they do not use, whether it does stays as
+/// saved.
 #[tokio::test]
-async fn the_click_on_the_admins_sql_stays_as_the_admin_set_it() {
+async fn the_click_on_sql_they_do_not_use_stays_as_saved() {
     let world = world().await;
     let sql = world.sql_card(world.on_sales).await;
     let asked = world
-        .question_card(world.on_sales, world.sales, question())
+        .question_card(world.on_sales, world.hr, question())
         .await;
     let own = world.plain_card(world.on_sales, world.sales).await;
     let set = |id: i64, click: Option<Click>| {
@@ -140,7 +148,7 @@ async fn the_click_on_the_admins_sql_stays_as_the_admin_set_it() {
     };
     for (card, database, def) in [
         (sql.id, world.hr, Value::Null),
-        (asked.id, world.sales, question()),
+        (asked.id, world.hr, question()),
     ] {
         for (saved, sent) in [(Some(Click::Off), "auto"), (None, "off")] {
             set(card, saved).await;
@@ -167,7 +175,7 @@ async fn the_click_on_the_admins_sql_stays_as_the_admin_set_it() {
         let click = world.stored(card).await.visual_config.click;
         assert_eq!(click, Some(Click::Off));
     }
-    // A card with nothing of the admin's is the builder's to set.
+    // On a database they use, the click is theirs to set.
     let body = sent_with(world.sales, question(), "off");
     let answer = world.builds(Method::PUT, &widget_uri(own.id), body).await;
     assert_eq!(answer.status, StatusCode::OK, "{answer:?}");
@@ -176,7 +184,7 @@ async fn the_click_on_the_admins_sql_stays_as_the_admin_set_it() {
 }
 
 #[tokio::test]
-async fn a_query_card_of_a_builder_needs_a_question() {
+async fn a_query_card_without_sql_or_a_question_is_invalid() {
     let world = world().await;
     let card = world
         .question_card(world.on_sales, world.sales, question())

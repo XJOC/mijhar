@@ -1,16 +1,16 @@
-//! Rule 16 of section 7: what an admin set on a dashboard, or wrote in SQL,
-//! holds against anyone else who builds there, so that nothing others see or
-//! receive, and nothing that SQL leans on, changes silently. An admin is never
-//! locked.
+//! Rule 16 of section 7: what an admin set on a dashboard, and the SQL written
+//! there on a database someone does not use, hold against whoever else builds
+//! there, so that nothing others see or receive, and nothing that SQL leans on,
+//! changes silently. An admin is never locked.
 
 use bi_engine::template;
-use bi_store::json_fields::DashboardFilter;
-use bi_store::models::Role;
+use bi_store::json_fields::{DashboardFilter, ValuesQuery};
+use bi_store::models::{Role, UserPermissions};
 use bi_store::repos::locks::DashboardLocks;
 use serde::Serialize;
 
 use crate::error::AppError;
-use crate::rbac::is_admin;
+use crate::rbac::{is_admin, uses_database};
 
 /// Why a builder may not change or delete a dashboard.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -38,26 +38,46 @@ pub fn delete_lock(role: Role, set: &DashboardLocks) -> Option<Lock> {
         .or_else(|| set.schedule.then_some(Lock::Schedules))
 }
 
-/// A dashboard that cannot be deleted does not move either: its recipients
-/// are judged by the folder it is in. Nor does one holding the admin's SQL,
-/// whose readers are judged the same way.
-pub fn move_locked(role: Role, set: &DashboardLocks) -> bool {
-    delete_lock(role, set).is_some() || (!is_admin(role) && set.admin_sql)
+/// Cards of the dashboard hold SQL of a database the user does not use.
+pub fn foreign_sql(role: Role, perms: &UserPermissions, set: &DashboardLocks) -> bool {
+    set.sql_databases
+        .iter()
+        .any(|&id| !uses_database(role, perms, id))
 }
 
-/// The saved filters are the admin's to change or remove while SQL they wrote,
-/// an alert or a scheduled report on the dashboard reads them.
-pub fn filters_locked(role: Role, set: &DashboardLocks) -> bool {
-    !is_admin(role) && (set.admin_sql || set.schedule || !set.alert_cards.is_empty())
+/// A dashboard that cannot be deleted does not move either: its recipients
+/// are judged by the folder it is in. Nor does one holding SQL the user could
+/// not write, whose readers are judged the same way.
+pub fn move_locked(role: Role, perms: &UserPermissions, set: &DashboardLocks) -> bool {
+    delete_lock(role, set).is_some() || foreign_sql(role, perms, set)
+}
+
+/// The saved filters are not the user's to change or remove while an alert, a
+/// scheduled report or SQL they could not write reads them.
+pub fn filters_locked(role: Role, perms: &UserPermissions, set: &DashboardLocks) -> bool {
+    !is_admin(role)
+        && (set.schedule || !set.alert_cards.is_empty() || foreign_sql(role, perms, set))
+}
+
+/// The values query a filter is saved with: the one sent, or, when none is
+/// sent, a saved one of a database the user does not use, which is not theirs
+/// to remove.
+pub fn kept_query<'a>(
+    sent: Option<&'a ValuesQuery>,
+    saved: Option<&'a ValuesQuery>,
+    uses: impl Fn(i64) -> bool,
+) -> Option<&'a ValuesQuery> {
+    sent.or_else(|| saved.filter(|query| !uses(query.project_id)))
 }
 
 /// Whether `sent` changes or removes a saved filter that is locked: any of
-/// them while `filters_locked`, and one whose values come from a query at any
-/// time. Moving one in the list changes none, and neither does adding one,
-/// unless the admin's SQL among `written` (the SQL on the dashboard's cards)
+/// them while `filters_locked`, and one whose values come from a database the
+/// user does not use at any time. Moving one in the list changes none, and
+/// neither does adding one, unless SQL of such a database among `written`
 /// names it: the new filter would choose what that SQL reads.
 pub fn filter_change_locked(
     role: Role,
+    perms: &UserPermissions,
     set: &DashboardLocks,
     saved: &[DashboardFilter],
     sent: &[DashboardFilter],
@@ -66,17 +86,23 @@ pub fn filter_change_locked(
     if is_admin(role) {
         return false;
     }
-    let all = filters_locked(role, set);
+    let uses = |id| uses_database(role, perms, id);
+    let all = filters_locked(role, perms, set);
     let changed = saved
         .iter()
-        .filter(|filter| all || filter.values_query.is_some())
-        .any(|filter| !sent.iter().any(|new| same_filter(new, filter)));
+        .filter(|filter| {
+            all || filter
+                .values_query
+                .as_ref()
+                .is_some_and(|query| !uses(query.project_id))
+        })
+        .any(|filter| !sent.iter().any(|new| same_filter(new, filter, uses)));
     let named = |name: &str| {
         written
             .iter()
             .any(|sql| template::names(sql).any(|read| read == name))
     };
-    let added_named = set.admin_sql
+    let added_named = foreign_sql(role, perms, set)
         && sent
             .iter()
             .filter(|new| !saved.iter().any(|old| old.name == new.name))
@@ -84,9 +110,12 @@ pub fn filter_change_locked(
     changed || added_named
 }
 
-/// Equal in everything someone who is not an admin writes: the values query is
-/// not theirs to send, and a save keeps the stored one.
-fn same_filter(sent: &DashboardFilter, saved: &DashboardFilter) -> bool {
+/// Whether saving `sent` would leave `saved` as it is.
+fn same_filter(
+    sent: &DashboardFilter,
+    saved: &DashboardFilter,
+    uses: impl Fn(i64) -> bool,
+) -> bool {
     // Named one by one, so a new field cannot pass unjudged.
     let DashboardFilter {
         name,
@@ -94,28 +123,28 @@ fn same_filter(sent: &DashboardFilter, saved: &DashboardFilter) -> bool {
         kind,
         multiple,
         allowed_values,
-        values_query: _,
+        values_query,
         range_to,
     } = sent;
-    (name, label, kind, multiple, allowed_values, range_to)
-        == (
-            &saved.name,
-            &saved.label,
-            &saved.kind,
-            &saved.multiple,
-            &saved.allowed_values,
-            &saved.range_to,
-        )
-}
-
-/// An admin writes a card's rows source for the database the card reads.
-pub fn database_locked(
-    role: Role,
-    rows_sql: Option<&str>,
-    saved: Option<i64>,
-    sent: Option<i64>,
-) -> bool {
-    !is_admin(role) && rows_sql.is_some() && saved != sent
+    // A query for a database the user does not use is never saved: it is
+    // refused as SQL, which is judged after the lock.
+    let query_stays = match values_query {
+        Some(query) if !uses(query.project_id) => true,
+        sent => {
+            kept_query(sent.as_ref(), saved.values_query.as_ref(), uses)
+                == saved.values_query.as_ref()
+        }
+    };
+    query_stays
+        && (name, label, kind, multiple, allowed_values, range_to)
+            == (
+                &saved.name,
+                &saved.label,
+                &saved.kind,
+                &saved.multiple,
+                &saved.allowed_values,
+                &saved.range_to,
+            )
 }
 
 /// A card with an alert is neither changed nor deleted.
@@ -146,20 +175,32 @@ pub fn require_unlocked(locked: bool) -> Result<(), AppError> {
 
 #[cfg(test)]
 mod tests {
-    use bi_store::json_fields::{FilterKind, ValuesQuery};
-    use bi_store::models::Role;
-    use bi_store::repos::locks::{AlertCard, DashboardLocks};
+    use bi_store::json_fields::FilterKind;
+    use bi_store::models::DatabaseGrant;
+    use bi_store::repos::locks::AlertCard;
 
     use super::*;
+
+    /// A viewer who uses the databases `used`.
+    fn using(used: &[i64]) -> UserPermissions {
+        UserPermissions {
+            databases: used
+                .iter()
+                .map(|&project_id| DatabaseGrant {
+                    project_id,
+                    is_active: true,
+                })
+                .collect(),
+            ..UserPermissions::default()
+        }
+    }
 
     /// Cards 1 (tab 10) and 2 (no tab) have alerts; card 3 has none.
     fn alerted() -> DashboardLocks {
         let card = |widget_id, tab_id| AlertCard { widget_id, tab_id };
         DashboardLocks {
-            public_link: false,
-            schedule: false,
-            admin_sql: false,
             alert_cards: vec![card(1, Some(10)), card(2, None)],
+            ..DashboardLocks::default()
         }
     }
 
@@ -167,12 +208,20 @@ mod tests {
         DashboardLocks {
             public_link,
             schedule,
-            admin_sql: false,
+            sql_databases: Vec::new(),
             alert_cards: if alerts {
                 alerted().alert_cards
             } else {
                 Vec::new()
             },
+        }
+    }
+
+    /// SQL on databases 1 and 2.
+    fn written_sql(set: DashboardLocks) -> DashboardLocks {
+        DashboardLocks {
+            sql_databases: vec![1, 2],
+            ..set
         }
     }
 
@@ -192,6 +241,7 @@ mod tests {
             (true, true, false, Some(PublicLink), Some(PublicLink)),
             (true, false, true, Some(PublicLink), Some(PublicLink)),
         ];
+        let nothing = using(&[]);
         for (link, schedule, alerts, edit, delete) in cases {
             let set = locks(link, schedule, alerts);
             assert_eq!(edit_lock(Role::Viewer, &set), edit, "{set:?}");
@@ -199,27 +249,47 @@ mod tests {
             assert_eq!(edit_lock(Role::Admin, &set), None);
             assert_eq!(delete_lock(Role::Admin, &set), None);
             // Moving is locked by what locks deleting.
-            assert_eq!(move_locked(Role::Viewer, &set), delete.is_some());
-            assert!(!move_locked(Role::Admin, &set));
+            assert_eq!(move_locked(Role::Viewer, &nothing, &set), delete.is_some());
+            assert!(!move_locked(Role::Admin, &nothing, &set));
         }
     }
 
     #[test]
-    fn saved_filters_are_locked_by_the_admins_sql_an_alert_or_a_report() {
-        let sql = |set: DashboardLocks| DashboardLocks {
-            admin_sql: true,
-            ..set
-        };
-        for (set, locked) in [
-            (locks(false, false, false), false),
-            // A public link locks the whole dashboard by itself.
-            (locks(true, false, false), false),
-            (sql(locks(false, false, false)), true),
-            (locks(false, true, false), true),
-            (locks(false, false, true), true),
+    fn sql_of_a_database_not_used_keeps_the_dashboard_in_its_folder() {
+        let set = written_sql(locks(false, false, false));
+        for (used, locked) in [
+            (&[][..], true),
+            (&[1], true),
+            (&[2, 3], true),
+            (&[1, 2], false),
         ] {
-            assert_eq!(filters_locked(Role::Viewer, &set), locked, "{set:?}");
-            assert!(!filters_locked(Role::Admin, &set));
+            let perms = using(used);
+            assert_eq!(foreign_sql(Role::Viewer, &perms, &set), locked, "{used:?}");
+            assert_eq!(move_locked(Role::Viewer, &perms, &set), locked, "{used:?}");
+            assert_eq!(delete_lock(Role::Viewer, &set), None);
+        }
+        assert!(!move_locked(Role::Admin, &using(&[]), &set));
+        // A database that is off is not used, granted or not.
+        let mut off = using(&[1, 2]);
+        off.databases[1].is_active = false;
+        assert!(foreign_sql(Role::Viewer, &off, &set));
+    }
+
+    #[test]
+    fn saved_filters_are_locked_by_sql_not_theirs_an_alert_or_a_report() {
+        let both = using(&[1, 2]);
+        let neither = using(&[]);
+        for (set, perms, locked) in [
+            (locks(false, false, false), &neither, false),
+            // A public link locks the whole dashboard by itself.
+            (locks(true, false, false), &neither, false),
+            (written_sql(locks(false, false, false)), &neither, true),
+            (written_sql(locks(false, false, false)), &both, false),
+            (locks(false, true, false), &both, true),
+            (locks(false, false, true), &both, true),
+        ] {
+            assert_eq!(filters_locked(Role::Viewer, perms, &set), locked, "{set:?}");
+            assert!(!filters_locked(Role::Admin, perms, &set));
         }
     }
 
@@ -235,58 +305,52 @@ mod tests {
         }
     }
 
-    fn queried(name: &str) -> DashboardFilter {
+    fn query(project_id: i64, sql: &str) -> ValuesQuery {
+        ValuesQuery {
+            project_id,
+            sql: sql.to_owned(),
+        }
+    }
+
+    fn queried(name: &str, project_id: i64, sql: &str) -> DashboardFilter {
         DashboardFilter {
-            values_query: Some(ValuesQuery {
-                project_id: 1,
-                sql: "SELECT 1".to_owned(),
-            }),
+            values_query: Some(query(project_id, sql)),
             ..filter(name)
         }
     }
 
     #[test]
-    fn the_admins_sql_keeps_the_dashboard_in_its_folder() {
-        let set = DashboardLocks {
-            admin_sql: true,
-            ..locks(false, false, false)
-        };
-        assert!(move_locked(Role::Viewer, &set));
-        assert!(!move_locked(Role::Admin, &set));
-        assert_eq!(delete_lock(Role::Viewer, &set), None);
-    }
-
-    #[test]
-    fn a_new_filter_the_admins_sql_names_is_locked() {
-        let sql = DashboardLocks {
-            admin_sql: true,
-            ..locks(false, false, false)
-        };
+    fn a_new_filter_that_sql_not_theirs_names_is_locked() {
+        let sql = written_sql(locks(false, false, false));
         let written = [
             "SELECT 1 [[WHERE a = {{ region }}]]".to_owned(),
             "SELECT 2 WHERE b IN ({{branch}})".to_owned(),
         ];
         let saved = [filter("city")];
-        let add = |set: &DashboardLocks, name: &str| {
+        let add = |perms: &UserPermissions, set: &DashboardLocks, name: &str| {
             let sent = [filter("city"), filter(name)];
             assert!(!filter_change_locked(
                 Role::Admin,
+                perms,
                 set,
                 &saved,
                 &sent,
                 &written
             ));
-            filter_change_locked(Role::Viewer, set, &saved, &sent, &written)
+            filter_change_locked(Role::Viewer, perms, set, &saved, &sent, &written)
         };
-        assert!(add(&sql, "region") && add(&sql, "branch"));
-        assert!(!add(&sql, "town"));
-        // Without the admin's SQL, `written` is the builder's own.
-        assert!(!add(&locks(false, true, false), "region"));
+        let neither = using(&[]);
+        assert!(add(&neither, &sql, "region") && add(&neither, &sql, "branch"));
+        assert!(!add(&neither, &sql, "town"));
+        // Without SQL that is not theirs, `written` is their own.
+        assert!(!add(&neither, &locks(false, true, false), "region"));
+        assert!(!add(&using(&[1, 2]), &sql, "region"));
         // A saved filter the SQL names stays as it is, and is no new one.
         let named = [filter("region")];
         let kept = [filter("region"), filter("town")];
         assert!(!filter_change_locked(
             Role::Viewer,
+            &neither,
             &sql,
             &named,
             &kept,
@@ -297,38 +361,68 @@ mod tests {
     #[test]
     fn a_locked_filter_is_neither_changed_nor_removed() {
         let (free, held) = (locks(false, false, false), locks(false, true, false));
-        let saved = [filter("city"), queried("branch")];
-        let change = |set: &DashboardLocks, sent: &[DashboardFilter]| {
-            assert!(!filter_change_locked(Role::Admin, set, &saved, sent, &[]));
-            filter_change_locked(Role::Viewer, set, &saved, sent, &[])
+        let saved = [filter("city"), queried("branch", 1, "SELECT 1")];
+        let change = |used: &[i64], set: &DashboardLocks, sent: &[DashboardFilter]| {
+            let perms = using(used);
+            assert!(!filter_change_locked(
+                Role::Admin,
+                &perms,
+                set,
+                &saved,
+                sent,
+                &[]
+            ));
+            filter_change_locked(Role::Viewer, &perms, set, &saved, sent, &[])
         };
-        // Sent without its query, as someone who may not write it sends it,
-        // added to, and in another order.
+        // Sent without its query, as someone who does not use its database
+        // sends it, added to, and in another order.
         let kept = [filter("new"), filter("branch"), filter("city")];
-        assert!(!change(&held, &kept) && !change(&free, &kept));
+        assert!(!change(&[], &held, &kept) && !change(&[], &free, &kept));
         let mut relabelled = filter("city");
         relabelled.label = "Town".to_owned();
         let without = [filter("branch")];
         for sent in [&[relabelled.clone(), filter("branch")][..], &without] {
-            assert!(change(&held, sent), "{sent:?}");
-            assert!(!change(&free, sent), "{sent:?}");
+            assert!(change(&[], &held, sent), "{sent:?}");
+            assert!(!change(&[], &free, sent), "{sent:?}");
         }
         let mut other = filter("branch");
         other.multiple = false;
-        // The filter with a query is locked whatever stands on the dashboard.
+        // The filter of a database they do not use is locked whatever stands
+        // on the dashboard, and theirs once they use it.
         for sent in [&[filter("city"), other][..], &[filter("city")]] {
-            assert!(change(&held, sent) && change(&free, sent), "{sent:?}");
+            assert!(
+                change(&[], &held, sent) && change(&[], &free, sent),
+                "{sent:?}"
+            );
+            assert!(!change(&[1], &free, sent), "{sent:?}");
         }
+        // A user of its database changes or drops its query, unless a report
+        // reads it.
+        for sent in [
+            [filter("city"), queried("branch", 1, "SELECT 2")],
+            [filter("city"), filter("branch")],
+        ] {
+            assert!(!change(&[1], &free, &sent), "{sent:?}");
+            assert!(change(&[1], &held, &sent), "{sent:?}");
+        }
+        let same = [filter("city"), queried("branch", 1, "SELECT 1")];
+        assert!(!change(&[1], &held, &same));
+        // A query for a database they do not use is refused as SQL, not here.
+        let foreign = [filter("city"), queried("branch", 2, "SELECT 2")];
+        assert!(!change(&[], &held, &foreign));
+        // One of their own in place of one that is not theirs is a change.
+        let replaced = [filter("city"), queried("branch", 2, "SELECT 2")];
+        assert!(change(&[2], &free, &replaced));
     }
 
     #[test]
-    fn a_rows_source_keeps_its_database() {
-        let rows = Some("SELECT 1");
-        assert!(database_locked(Role::Viewer, rows, Some(1), Some(2)));
-        assert!(database_locked(Role::Viewer, rows, Some(1), None));
-        assert!(!database_locked(Role::Viewer, rows, Some(1), Some(1)));
-        assert!(!database_locked(Role::Viewer, None, Some(1), Some(2)));
-        assert!(!database_locked(Role::Admin, rows, Some(1), Some(2)));
+    fn a_query_left_out_is_kept_only_where_it_is_not_theirs_to_remove() {
+        let (saved, sent) = (query(1, "SELECT 1"), query(2, "SELECT 2"));
+        let uses = |id| id == 2;
+        assert_eq!(kept_query(Some(&sent), Some(&saved), uses), Some(&sent));
+        assert_eq!(kept_query(None, Some(&saved), uses), Some(&saved));
+        assert_eq!(kept_query(None, Some(&saved), |_| true), None);
+        assert_eq!(kept_query(None, None, uses), None);
     }
 
     #[test]

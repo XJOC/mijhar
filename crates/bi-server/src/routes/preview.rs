@@ -1,7 +1,7 @@
 //! `POST /projects/:id/preview-sql`: the editor runs a query that is not
 //! saved yet, with filters and values from the body, under the project's own
-//! limits; never cached. An admin sends SQL or a builder question; someone
-//! who builds with a role sends a question only, of a database they browse.
+//! limits; never cached. Whoever builds somewhere and uses the database sends
+//! SQL or a builder question.
 
 use axum::extract::State;
 use axum::response::Response;
@@ -9,7 +9,6 @@ use bi_engine::executor::{Format, Query};
 use bi_store::builder::BuilderDef;
 use bi_store::json_fields::DashboardFilter;
 use bi_store::models::QuerySource;
-use bi_store::repos::{projects, widgets};
 use serde::Deserialize;
 
 use crate::error::AppError;
@@ -17,7 +16,7 @@ use crate::query::filters::{self, FilterValues};
 use crate::query::log::RunContext;
 use crate::query::slot::hold;
 use crate::query::{self, json_response};
-use crate::routes::build::{BuildUser, require_no_sql, require_saved_expressions, written};
+use crate::routes::build::{BuildUser, require_no_sql, written};
 use crate::routes::input::{JsonBody, PathParams, require};
 use crate::state::AppState;
 
@@ -29,9 +28,6 @@ pub struct PreviewBody {
     sql: Option<String>,
     #[serde(default)]
     builder: Option<BuilderDef>,
-    /// The card being edited, whose saved expressions the question may hold.
-    #[serde(default)]
-    widget_id: Option<i64>,
     filters: Vec<DashboardFilter>,
     values: FilterValues,
 }
@@ -42,11 +38,11 @@ pub async fn preview(
     PathParams(id): PathParams<i64>,
     JsonBody(body): JsonBody<PreviewBody>,
 ) -> Result<Response, AppError> {
-    if !user.writes_sql() {
-        require_question_only(&state, &user, id, &body).await?;
-    }
+    let project = user.used_database(&state.pool, id).await?;
+    // A filter's values query beside the preview is SQL too, of its database.
+    let mut queries = body.filters.iter().filter_map(|f| f.values_query.as_ref());
+    require_no_sql(queries.any(|query| !user.uses(query.project_id)))?;
     require(filters::names_are_valid(&body.filters))?;
-    let project = projects::get(&state.pool, id).await?;
     let sql = match (body.sql, body.builder) {
         (Some(sql), None) => sql,
         (None, Some(def)) => written(&def, &project)?,
@@ -70,29 +66,6 @@ pub async fn preview(
     let output = query::run_logged(&state, &source, &query, run).await?;
     let chunks = output.chunks.into_iter().map(Into::into).collect();
     Ok(hold(json_response(chunks), slot))
-}
-
-/// What someone who may not write SQL previews: a question, of a database
-/// they browse, with no expression but the edited card's, on its database
-/// and table.
-async fn require_question_only(
-    state: &AppState,
-    user: &BuildUser,
-    project_id: i64,
-    body: &PreviewBody,
-) -> Result<(), AppError> {
-    user.browsable(&state.pool, project_id).await?;
-    let saved = match body.widget_id {
-        Some(id) => {
-            let card = widgets::get_with_builder(&state.pool, id).await?;
-            user.require_folder(card.folder_id)?;
-            Some(card.widget)
-        }
-        None => None,
-    };
-    let queried = body.filters.iter().any(|f| f.values_query.is_some());
-    require_no_sql(body.sql.is_some() || queried)?;
-    require_saved_expressions(body.builder.as_ref(), Some(project_id), saved.as_ref())
 }
 
 #[cfg(test)]

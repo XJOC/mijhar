@@ -69,17 +69,19 @@ async fn a_dashboard_says_who_builds_it_and_what_is_locked() {
     assert_eq!(locked, [&json!(true), &json!(false)]);
     assert_eq!(cards[0]["builder"], question());
     assert_eq!(cards[1]["builder"], Value::Null);
-    for card in cards {
-        for key in ["sql_query", "rows_sql", "alerts"] {
-            assert!(card.get(key).is_none(), "{key} in {card}");
-        }
-    }
-    // The admin's SQL, in a card or behind a filter, is in no answer.
-    let text = built.to_string();
-    assert!(
-        !text.contains("salaries") && !text.contains("SELECT"),
-        "{text}"
+    // The SQL of the database they use, and none of the other's.
+    assert_eq!(
+        (&cards[0]["sql_query"], &cards[0]["rows_sql"]),
+        (&json!("SELECT hand_written"), &json!("SELECT admin_rows"))
     );
+    for key in ["sql_query", "rows_sql"] {
+        assert!(cards[1].get(key).is_none(), "{key} in {}", cards[1]);
+    }
+    assert!(cards.iter().all(|card| card.get("alerts").is_none()));
+    // The SQL on the other database, in a card or behind a filter, is in no
+    // answer.
+    let text = built.to_string();
+    assert!(!text.contains("salaries"), "{text}");
 
     public_link(&world.state.pool, world.on_sales, world.admin_id).await;
     let built = view(&world, &world.builder, world.on_sales).await;

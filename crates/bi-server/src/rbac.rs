@@ -7,10 +7,11 @@
 //!   way to it.
 //! * A card runs when its dashboard shows and its database is on. No grant on
 //!   the database is needed.
-//! * Using a database (browsing its tables) takes a grant on it, and the
-//!   database on.
+//! * Using a database takes a grant on it, and the database on. Its tables
+//!   are browsed, asked about and queried with SQL.
 //! * A build grant of a role holds for its folder and everything under it.
-//!   Only an admin writes SQL, and only an admin is never locked (`locks`).
+//!   SQL on a database is written by whoever uses it, and read there by an
+//!   admin or a builder who uses it. Only an admin is never locked (`locks`).
 
 pub(crate) mod locks;
 
@@ -23,12 +24,6 @@ use crate::error::AppError;
 
 pub fn is_admin(role: Role) -> bool {
     role == Role::Admin
-}
-
-/// Whoever may not write SQL has the server write it from a builder
-/// definition: their own text never reaches a database.
-pub fn writes_sql(role: Role) -> bool {
-    is_admin(role)
 }
 
 /// Who a dashboard's answer is for: the admin reads everything, a builder of
@@ -47,6 +42,22 @@ pub fn reader(role: Role, access: &FolderAccess, folder_id: i64) -> Reader {
         Reader::Builder
     } else {
         Reader::Viewer
+    }
+}
+
+/// Whether the SQL written on `database` is part of what `reader` is
+/// answered: the admin's always, a builder's of the dashboard when they use
+/// the database. `database` is `None` for a card that reads none.
+pub fn reads_sql(
+    role: Role,
+    perms: &UserPermissions,
+    reader: Reader,
+    database: Option<i64>,
+) -> bool {
+    match reader {
+        Reader::Admin => true,
+        Reader::Builder => database.is_some_and(|id| uses_database(role, perms, id)),
+        Reader::Viewer => false,
     }
 }
 
@@ -163,7 +174,7 @@ pub fn run_check(
 }
 
 /// Whether the user uses the database `id`: what every explorer route and the
-/// search of a database's tables ask.
+/// search of a database's tables ask, and everything that writes SQL for it.
 pub fn uses_database(role: Role, perms: &UserPermissions, id: i64) -> bool {
     is_admin(role)
         || perms
@@ -347,9 +358,29 @@ mod tests {
     }
 
     #[test]
-    fn only_an_admin_writes_sql() {
-        assert!(writes_sql(Role::Admin));
-        assert!(!writes_sql(Role::Viewer));
+    fn sql_is_read_by_the_admin_and_by_a_builder_who_uses_its_database() {
+        let mut user = perms(&[], &[1, 2]);
+        user.databases[1].is_active = false;
+        for (reader, database, read) in [
+            (Reader::Admin, Some(9), true),
+            (Reader::Admin, None, true),
+            (Reader::Builder, Some(1), true),
+            (Reader::Builder, Some(2), false),
+            (Reader::Builder, Some(3), false),
+            (Reader::Builder, None, false),
+            (Reader::Viewer, Some(1), false),
+        ] {
+            let role = if reader == Reader::Admin {
+                Role::Admin
+            } else {
+                Role::Viewer
+            };
+            assert_eq!(
+                reads_sql(role, &user, reader, database),
+                read,
+                "{reader:?} {database:?}"
+            );
+        }
     }
 
     /// Listing who sees a folder agrees with each user's own view of it.

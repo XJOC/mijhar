@@ -83,12 +83,18 @@ async fn a_dashboard_with_nothing_set_on_it_holds_nothing() {
 async fn links_schedules_and_alerted_cards_are_found_on_their_own_dashboard() {
     let (_dir, pool) = common::fresh_db().await.unwrap();
     let admin = users::create_admin(&pool, "a@x.com", "A").await.unwrap().id;
-    common::project(&pool, "alpha").await.unwrap();
+    let alpha = common::project(&pool, "alpha").await.unwrap().id;
     let folder = common::folder(&pool, "Sales").await.unwrap();
     let mine = common::dashboard(&pool, folder.id).await.unwrap();
     let other = common::dashboard(&pool, folder.id).await.unwrap();
     let tab = tabs::add(&pool, mine, "Two", Some("One")).await.unwrap();
     let alerted = card(&pool, mine, Some(tab.id)).await.unwrap();
+    sqlx::query("UPDATE widgets SET project_id = ? WHERE id = ?")
+        .bind(alpha)
+        .bind(alerted)
+        .execute(&pool)
+        .await
+        .unwrap();
     card(&pool, mine, Some(tab.id)).await.unwrap();
     let elsewhere = card(&pool, other, None).await.unwrap();
     // Two alerts on one card name it once.
@@ -111,7 +117,8 @@ async fn links_schedules_and_alerted_cards_are_found_on_their_own_dashboard() {
         DashboardLocks {
             public_link: false,
             schedule: false,
-            admin_sql: true,
+            // The card with no database is SQL on one nobody uses.
+            sql_databases: vec![0, alpha],
             alert_cards: vec![AlertCard {
                 widget_id: alerted,
                 tab_id: Some(tab.id),
@@ -132,41 +139,101 @@ async fn links_schedules_and_alerted_cards_are_found_on_their_own_dashboard() {
     assert!(found.public_link && found.schedule);
 }
 
-/// A card holds the admin's SQL as its query, when it has no builder
-/// definition, or as its rows source; a question without one, a text card and
-/// a heading hold none.
+/// A card holds SQL written on its database as its query, when it has no
+/// builder definition, or as its rows source; a question without one, a text
+/// card and a heading hold none.
 #[tokio::test]
-async fn a_card_counts_when_it_holds_sql_the_admin_wrote() {
+async fn the_databases_of_the_sql_on_the_cards_are_listed_once() {
     let (_dir, pool) = common::fresh_db().await.unwrap();
+    let alpha = common::project(&pool, "alpha").await.unwrap().id;
+    let beta = common::project(&pool, "beta").await.unwrap().id;
     let folder = common::folder(&pool, "Sales").await.unwrap();
     let dashboard = common::dashboard(&pool, folder.id).await.unwrap();
     sqlx::query(
         "INSERT INTO widgets (dashboard_id, title, chart_type, sql_query, visual_config_json, \
-         width, height, builder_json, body) VALUES \
-         (?1, 'q', 'table', 'SELECT 1', '{}', 2, 2, '{}', NULL), \
-         (?1, '', 'text', '', '{}', 2, 2, NULL, 'b'), \
-         (?1, '', 'heading', '', '{}', 4, 1, NULL, 'h')",
+         width, height, builder_json, body, project_id) VALUES \
+         (?1, 'q', 'table', 'SELECT 1', '{}', 2, 2, '{}', NULL, ?2), \
+         (?1, '', 'text', '', '{}', 2, 2, NULL, 'b', NULL), \
+         (?1, '', 'heading', '', '{}', 4, 1, NULL, 'h', NULL)",
     )
     .bind(dashboard)
+    .bind(alpha)
     .execute(&pool)
     .await
     .unwrap();
-    let found = locks::of_dashboard(&pool, dashboard).await.unwrap();
-    assert!(!found.admin_sql);
-    // The question with a rows source, then a card written as SQL, each alone.
+    let databases = async || {
+        locks::of_dashboard(&pool, dashboard)
+            .await
+            .unwrap()
+            .sql_databases
+    };
+    assert_eq!(databases().await, Vec::<i64>::new());
+    // The question gets a rows source, then two cards written as SQL.
     sqlx::query("UPDATE widgets SET rows_sql = 'SELECT 2' WHERE builder_json IS NOT NULL")
         .execute(&pool)
         .await
         .unwrap();
-    let found = locks::of_dashboard(&pool, dashboard).await.unwrap();
-    assert!(found.admin_sql);
-    sqlx::query("UPDATE widgets SET rows_sql = NULL")
+    assert_eq!(databases().await, [alpha]);
+    for database in [beta, alpha] {
+        let id = card(&pool, dashboard, None).await.unwrap();
+        sqlx::query("UPDATE widgets SET project_id = ? WHERE id = ?")
+            .bind(database)
+            .bind(id)
+            .execute(&pool)
+            .await
+            .unwrap();
+    }
+    assert_eq!(databases().await, [alpha, beta]);
+}
+
+/// Moving a folder asks about every dashboard under it at once.
+#[tokio::test]
+async fn what_stands_on_the_dashboards_of_some_folders_is_read_together() {
+    let (_dir, pool) = common::fresh_db().await.unwrap();
+    let admin = users::create_admin(&pool, "a@x.com", "A").await.unwrap().id;
+    let alpha = common::project(&pool, "alpha").await.unwrap().id;
+    let top = common::folder(&pool, "Top").await.unwrap().id;
+    let under = common::subfolder(&pool, top, "Under").await.unwrap().id;
+    let beside = common::folder(&pool, "Beside").await.unwrap().id;
+    let here = common::dashboard(&pool, top).await.unwrap();
+    let there = common::dashboard(&pool, under).await.unwrap();
+    let away = common::dashboard(&pool, beside).await.unwrap();
+    let id = card(&pool, there, None).await.unwrap();
+    sqlx::query("UPDATE widgets SET project_id = ? WHERE id = ?")
+        .bind(alpha)
+        .bind(id)
         .execute(&pool)
         .await
         .unwrap();
-    card(&pool, dashboard, None).await.unwrap();
-    let found = locks::of_dashboard(&pool, dashboard).await.unwrap();
-    assert!(found.admin_sql);
+    alert(&pool, id, admin).await.unwrap();
+    schedule(&pool, here, admin).await.unwrap();
+    public_links::create(
+        &pool,
+        away,
+        &"c".repeat(64),
+        &PublicFilters::default(),
+        admin,
+    )
+    .await
+    .unwrap();
+
+    let found = locks::in_folders(&pool, &[top, under]).await.unwrap();
+    assert_eq!(
+        found,
+        DashboardLocks {
+            public_link: false,
+            schedule: true,
+            sql_databases: vec![alpha],
+            alert_cards: vec![AlertCard {
+                widget_id: id,
+                tab_id: None
+            }],
+        }
+    );
+    let found = locks::in_folders(&pool, &[beside]).await.unwrap();
+    assert!(found.public_link && !found.schedule);
+    let none = locks::in_folders(&pool, &[]).await.unwrap();
+    assert_eq!(none, DashboardLocks::default());
 }
 
 #[tokio::test]

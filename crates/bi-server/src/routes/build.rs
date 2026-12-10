@@ -1,5 +1,5 @@
 //! What the build routes share (rule 16 of section 7): who may use them,
-//! where, and what they may not send. `rbac` decides; this reads what it asks
+//! where, and on which database. `rbac` decides; this reads what it asks
 //! about. Each route checks in one order: the session, the permission, the
 //! lock, the SQL, and only then the rest of the body.
 
@@ -8,14 +8,14 @@ use axum::http::request::Parts;
 use bi_engine::EngineError;
 use bi_engine::source::SourceKind;
 use bi_store::builder::{BuilderDef, generate_sql};
-use bi_store::models::{Dashboard, Project, User, UserPermissions, Widget};
+use bi_store::models::{Dashboard, Project, User, UserPermissions};
 use bi_store::repos::locks::{self, DashboardLocks};
 use bi_store::repos::{dashboards, folders, permissions, widgets};
 use sqlx::SqlitePool;
 
 use crate::auth::CurrentUser;
 use crate::error::AppError;
-use crate::rbac::{self, FolderAccess};
+use crate::rbac::{self, FolderAccess, Reader};
 use crate::routes::access::used_project;
 use crate::state::AppState;
 
@@ -49,8 +49,31 @@ impl FromRequestParts<AppState> for BuildUser {
 }
 
 impl BuildUser {
-    pub fn writes_sql(&self) -> bool {
-        rbac::writes_sql(self.user.role)
+    pub fn is_admin(&self) -> bool {
+        rbac::is_admin(self.user.role)
+    }
+
+    pub fn perms(&self) -> &UserPermissions {
+        &self.perms
+    }
+
+    /// Whether the user uses the database, and so may write SQL for it.
+    pub fn uses(&self, project_id: i64) -> bool {
+        rbac::uses_database(self.user.role, &self.perms, project_id)
+    }
+
+    /// Who an answer is for, once the user has been found to build there.
+    pub fn reader(&self) -> Reader {
+        if self.is_admin() {
+            Reader::Admin
+        } else {
+            Reader::Builder
+        }
+    }
+
+    /// Whether an answer carries the SQL written on `database`.
+    pub fn reads_sql(&self, database: Option<i64>) -> bool {
+        rbac::reads_sql(self.user.role, &self.perms, self.reader(), database)
     }
 
     pub fn require_folder(&self, folder_id: i64) -> Result<(), AppError> {
@@ -68,8 +91,12 @@ impl BuildUser {
         Ok(dashboard)
     }
 
-    /// A database the user browses, and so may ask a new question of.
-    pub async fn browsable(&self, pool: &SqlitePool, project_id: i64) -> Result<Project, AppError> {
+    /// A database the user uses; see `access::used_project`.
+    pub async fn used_database(
+        &self,
+        pool: &SqlitePool,
+        project_id: i64,
+    ) -> Result<Project, AppError> {
         used_project(pool, self.user.role, &self.perms, project_id).await
     }
 
@@ -80,7 +107,7 @@ impl BuildUser {
         pool: &SqlitePool,
         dashboard_id: i64,
     ) -> Result<DashboardLocks, AppError> {
-        if rbac::is_admin(self.user.role) {
+        if self.is_admin() {
             return Ok(DashboardLocks::default());
         }
         Ok(locks::of_dashboard(pool, dashboard_id).await?)
@@ -96,52 +123,35 @@ impl BuildUser {
         rbac::locks::require_unlocked(rbac::locks::edit_lock(self.user.role, &set).is_some())?;
         Ok(set)
     }
-}
 
-/// The SQL on the cards of a dashboard whose `set` says some is the admin's,
-/// which the names of new filters are judged by. Nothing is read otherwise,
-/// and so nothing for an admin, whose `set` is empty.
-pub async fn sql_on(
-    pool: &SqlitePool,
-    dashboard_id: i64,
-    set: &DashboardLocks,
-) -> Result<Vec<String>, AppError> {
-    if !set.admin_sql {
-        return Ok(Vec::new());
+    /// The SQL on the cards of a dashboard that was written on databases the
+    /// user does not use, which the names of new filters are judged by.
+    /// Nothing is read when `set` says there is none.
+    pub async fn foreign_sql(
+        &self,
+        pool: &SqlitePool,
+        dashboard_id: i64,
+        set: &DashboardLocks,
+    ) -> Result<Vec<String>, AppError> {
+        if !rbac::locks::foreign_sql(self.user.role, &self.perms, set) {
+            return Ok(Vec::new());
+        }
+        let cards = widgets::list(pool, dashboard_id).await?;
+        let written = cards
+            .into_iter()
+            .filter(|card| card.project_id.is_none_or(|id| !self.uses(id)))
+            .flat_map(|card| [Some(card.sql_query), card.rows_sql]);
+        Ok(written.flatten().collect())
     }
-    let cards = widgets::list(pool, dashboard_id).await?;
-    let written = cards
-        .into_iter()
-        .flat_map(|card| [Some(card.sql_query), card.rows_sql]);
-    Ok(written.flatten().collect())
 }
 
-/// For whoever may not write SQL: `sent` says that they did.
+/// For SQL the user may not write: `sent` says that they did.
 pub fn require_no_sql(sent: bool) -> Result<(), AppError> {
     if sent {
         Err(AppError::SqlNotAllowed)
     } else {
         Ok(())
     }
-}
-
-/// A computed column is free SQL, so someone who may not write SQL keeps only
-/// those the saved card has, each exactly as it was, and only on the database
-/// (`database`) and table the card reads: elsewhere the same text reads what
-/// the admin never wrote it for. It must be asked before `written`, which
-/// puts every expression into the SQL as it stands.
-pub fn require_saved_expressions(
-    sent: Option<&BuilderDef>,
-    database: Option<i64>,
-    saved: Option<&Widget>,
-) -> Result<(), AppError> {
-    let lent = saved
-        .filter(|card| card.project_id == database)
-        .and_then(|card| card.builder.as_ref())
-        .filter(|def| sent.is_some_and(|new| new.table == def.table));
-    let kept = lent.map_or(&[][..], |def| &def.computed);
-    let new = sent.is_some_and(|def| def.computed.iter().any(|column| !kept.contains(column)));
-    require_no_sql(new)
 }
 
 /// The SQL the server writes for a question of `database`. The generator
