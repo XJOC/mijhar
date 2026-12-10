@@ -71,7 +71,7 @@ ORDER BY `orders`.`created_at` ASC
 * `cargo test -p bi-store --test builder_refs --test builder_sql` و`cargo test -p bi-server a_summary_sorted_by_a_plain_column`: فشلت الثلاثة قبل الإصلاح ونجحت بعده.
 * `cargo test -p metabase-import --features live-db builder_cases` على MySQL 8.4.13: نجح (اختباران).
 * `just check` على الفرع قبل دمج `main`: نجح. `check-rules` نجح، و`cargo fmt` و`clippy -D warnings` نظيفان، و`cargo test --workspace` 1601 اختباراً بلا فشل، و`typecheck` و`lint` نظيفان، و`vitest` 245 ملفاً و1891 اختباراً، و`build` نجح.
-* `just check` بعد دمج `main`: نتيجته في رسالة الدمج وتقرير المدير (شُغّل قبل `--ff-only`).
+* `just check` بعد دمج `main` (`36d86bf`، ومعه `sec-v2`؛ التعارض الوحيد سطر في `docs/progress.md` وأُبقي الطرفان): نجح (خروج 0). `check-rules` نجح، و`fmt` و`clippy` نظيفان، و`cargo test --workspace` 1611 اختباراً بلا فشل، و`typecheck` و`lint` نظيفان، و`vitest` 245 ملفاً و1891 اختباراً، و`build` نجح.
 * `just mem`: نجح على macOS (أعلاه). `just mem-linux`: **يفشل الحد** (أعلاه).
 * `just test-db` كاملاً: لم يُشغَّل؛ شغّلت اختبار المنشئ الحي وحده لأن الإصلاح لا يمس المحرك.
 
