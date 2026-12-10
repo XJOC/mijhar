@@ -1,4 +1,9 @@
+import { memo, useMemo, type ReactNode } from 'react';
+
 import type { FilterValues, Layout, Widget } from '../../api/types';
+import { CardFrame } from './arrange/BoardHost';
+import type { Cell } from './arrange/placement';
+import { useLook, type LookStore } from './arrange/store';
 import { cardOf, isTextCard } from './cardKind';
 import { cardEditorPath } from './cardTools';
 import { boardClass, boardPlaces } from './grid';
@@ -16,39 +21,103 @@ interface TabBoardProps {
   admin: boolean;
   /** The project a card reads, for admins; null where it is the dashboard's own. */
   databaseName: (databaseId: number | null) => string | null;
+  /** What arrange mode says about each card while it is open. */
+  store: LookStore;
+}
+
+interface BoardCardProps {
+  widget: Widget;
+  /** The size on show, which arrange mode may have changed before it is saved. */
+  width: number;
+  height: number;
+  layout: Layout;
+  filters: FilterValues;
+  onClearFilters: (() => void) | undefined;
+  editTo: string | undefined;
+  databaseName: string | null;
+  place: Cell | undefined;
+}
+
+/** One card. Memoized, so a card moved in arrange mode is not drawn again: only its frame is. */
+const BoardCard = memo(function BoardCard({ widget, width, height, layout, filters, onClearFilters, editTo, databaseName, place }: BoardCardProps) {
+  const sized = useMemo(
+    () => (widget.width === width && widget.height === height ? widget : { ...widget, width, height }),
+    [widget, width, height],
+  );
+  const card = cardOf(sized);
+  return card.kind === 'text' ? (
+    <TextCard widget={card.widget} layout={layout} editTo={editTo} place={place} />
+  ) : (
+    <WidgetCard widget={card.widget} layout={layout} filters={filters} actions={{ onClearFilters, editTo }} databaseName={databaseName} place={place} />
+  );
+});
+
+/** A heading between two boards; in arrange mode it is a card of its own in the one grid. */
+function HeadingSlot({ widget, store }: { widget: Widget; store: LookStore }) {
+  const arranging = useLook(store) !== null;
+  const text = widget.body ?? '';
+  if (!arranging) {
+    return <HeadingCard text={text} />;
+  }
+  return (
+    <CardFrame store={store} id={widget.id}>
+      {() => (
+        <section className="flex min-h-0 items-center bg-panel ps-8 pe-3.5 outline-1 outline-seam">
+          <h2 className="truncate text-title font-semibold">{text}</h2>
+        </section>
+      )}
+    </CardFrame>
+  );
+}
+
+/**
+ * One run of cards between headings: a board of its own, which arrange mode folds into the one around it. There
+ * the cards are also put in reading order, so Tab visits them as they are seen.
+ */
+function CardRun({ widgets, className, store, render }: { widgets: readonly Widget[]; className: string; store: LookStore; render: (widget: Widget) => ReactNode }) {
+  const look = useLook(store);
+  const rank = (widget: Widget) => look?.card(widget.id)?.rank ?? 0;
+  const ordered = look === null ? widgets : [...widgets].sort((a, b) => rank(a) - rank(b));
+  return <div className={look === null ? className : 'contents'}>{ordered.map(render)}</div>;
 }
 
 /**
  * The cards as boards, one per run of cards between headings. Only the cards
  * drawn here run, so a tab's queries start when the tab opens.
  */
-export function TabBoard({ widgets, layout, filters, onClearFilters, admin, databaseName }: TabBoardProps) {
+export function TabBoard({ widgets, layout, filters, onClearFilters, admin, databaseName, store }: TabBoardProps) {
   const places = boardPlaces(widgets);
+  const draw = (widget: Widget) => (
+    <CardFrame key={widget.id} store={store} id={widget.id}>
+      {(look) => (
+        <BoardCard
+          widget={widget}
+          width={look?.width ?? widget.width}
+          height={look?.height ?? widget.height}
+          layout={layout}
+          filters={filters}
+          onClearFilters={onClearFilters}
+          editTo={admin ? cardEditorPath(widget) : undefined}
+          // The project is an admin's concern; a viewer sees the card as part of the board.
+          databaseName={admin ? databaseName(widget.project_id) : null}
+          place={places.get(widget.id)}
+        />
+      )}
+    </CardFrame>
+  );
   return (
     <>
       {boardSegments(widgets).map((segment) =>
         segment.kind === 'heading' ? (
-          <HeadingCard key={segment.widget.id} text={segment.widget.body ?? ''} />
+          <HeadingSlot key={segment.widget.id} widget={segment.widget} store={store} />
         ) : (
-          <div key={segment.widgets[0]?.id} className={boardClass(layout, { fitText: segment.widgets.some(isTextCard) })}>
-            {segment.widgets.map((widget) => {
-              const card = cardOf(widget);
-              return card.kind === 'text' ? (
-                <TextCard key={widget.id} widget={card.widget} layout={layout} editTo={admin ? cardEditorPath(widget) : undefined} place={places.get(widget.id)} />
-              ) : (
-                <WidgetCard
-                  key={widget.id}
-                  widget={card.widget}
-                  layout={layout}
-                  filters={filters}
-                  actions={{ onClearFilters, editTo: admin ? cardEditorPath(widget) : undefined }}
-                  // The project is an admin's concern; a viewer sees the card as part of the board.
-                  databaseName={admin ? databaseName(widget.project_id) : null}
-                  place={places.get(widget.id)}
-                />
-              );
-            })}
-          </div>
+          <CardRun
+            key={segment.widgets[0]?.id}
+            widgets={segment.widgets}
+            className={boardClass(layout, { fitText: segment.widgets.some(isTextCard) })}
+            store={store}
+            render={draw}
+          />
         ),
       )}
     </>

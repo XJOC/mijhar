@@ -1,14 +1,19 @@
-import { useCallback, useMemo, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useMemo, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router';
 
-import type { DashboardView, FilterValues, Tab } from '../../api/types';
+import type { DashboardView, FilterValues, Tab, Widget } from '../../api/types';
 import { EmptyState } from '../../components/EmptyState';
 import { t } from '../../i18n';
 import { useMe } from '../auth/useMe';
 import { PageCredit } from '../workspace/PageCredit';
+import type { ArrangeModeProps } from './arrange/ArrangeMode';
+import { BoardHost } from './arrange/BoardHost';
+import { createLookStore } from './arrange/store';
+import { useArrangeEntry } from './arrange/useArrangeEntry';
 import { DashboardHeader } from './DashboardHeader';
 import { DrillNote } from './DrillNote';
 import { DrillProvider } from './DrillProvider';
+import { ErrorBoundary, FailureNotice } from './ErrorBoundary';
 import { FilterBar } from './FilterBar';
 import { readFilterValues, writeFilterValues } from './filters';
 import { orderWidgets } from './grid';
@@ -20,6 +25,9 @@ import { TabStrip } from './TabStrip';
 import { useBoardLayout } from './useBoardLayout';
 import { useDatabaseNames } from './cardDatabase';
 
+// Arrange mode loads when an admin enters it.
+const ArrangeMode = lazy(() => import('./arrange/ArrangeMode'));
+
 function hasValues(values: FilterValues): boolean {
   return Object.values(values).some((list) => list.length > 0);
 }
@@ -29,62 +37,168 @@ function hasValues(values: FilterValues): boolean {
  * without tabs is one board, as before; with tabs, the panel belongs to the
  * open tab.
  */
-function Panel({ dashboard, tab, children }: { dashboard: DashboardView; tab: Tab | null; children: ReactNode }) {
+function Panel({ dashboard, tab, arranging, children }: { dashboard: DashboardView; tab: Tab | null; arranging: boolean; children: ReactNode }) {
   if (tab === null) {
     return <>{children}</>;
   }
   return (
-    <div id={TAB_PANEL_ID} role="tabpanel" aria-labelledby={tabButtonId(tab.id)} aria-label={`${dashboard.title}: ${tab.name}`} className="mt-3.5">
+    // Arrange mode has no tab strip to be labelled by, and has the room above the board in its toolbar.
+    <div
+      id={TAB_PANEL_ID}
+      role="tabpanel"
+      aria-labelledby={arranging ? undefined : tabButtonId(tab.id)}
+      aria-label={`${dashboard.title}: ${tab.name}`}
+      className={arranging ? '' : 'mt-3.5'}
+    >
       {children}
     </div>
   );
 }
 
-export function DashboardContent({ dashboard }: { dashboard: DashboardView }) {
-  const widgets = useMemo(() => orderWidgets(dashboard.widgets), [dashboard.widgets]);
-  // The URL holds the applied values and the open tab, so a copied link opens the dashboard as it was seen.
+/** The mode's own chunk; one that does not arrive says so, and a page load fetches it again. */
+function ArrangeChunk(props: ArrangeModeProps) {
+  return (
+    <ErrorBoundary fallback={() => <FailureNotice message={t('dashboard.load_failed')} onRetry={() => window.location.reload()} />}>
+      <Suspense fallback={<p role="status" className="py-3.5 text-label text-muted">{t('state.loading')}</p>}>
+        <ArrangeMode {...props} />
+      </Suspense>
+    </ErrorBoundary>
+  );
+}
+
+interface ViewHeadProps {
+  dashboard: DashboardView;
+  /** The open tab's cards. */
+  shown: readonly Widget[];
+  tab: Tab | null;
+  /** The address named a tab the dashboard does not have. */
+  missing: boolean;
+  applied: FilterValues;
+  admin: boolean;
+  /** An arrangement was just saved. */
+  saved: boolean;
+  onArrange: () => void;
+}
+
+/** Where the dashboard is and what is open on it, above the board. */
+function ViewHead({ dashboard, shown, tab, missing, applied, admin, saved, onArrange }: ViewHeadProps) {
   const [params, setParams] = useSearchParams();
-  const applied = useMemo(() => readFilterValues(dashboard.filters, params), [dashboard.filters, params]);
-  const { tab, missing } = useMemo(() => resolveOpenTab(dashboard.tabs, params.get('tab')), [dashboard.tabs, params]);
   const [noticeClosed, setNoticeClosed] = useState(false);
-  const admin = useMe().data?.role === 'admin';
-  const layout = useBoardLayout();
-  const databaseName = useDatabaseNames(dashboard.widgets);
+  return (
+    <>
+      <DashboardHeader dashboard={dashboard} canEdit={admin} tab={tab} canRefresh={runsQueries(shown)} applied={applied} saved={saved} onArrange={onArrange} />
+      {dashboard.filters.length > 0 ? (
+        // Keyed by the applied values, so going back or forward restarts the draft from them,
+        // while opening another tab leaves a draft alone.
+        <FilterBar
+          key={JSON.stringify(applied)}
+          filters={dashboard.filters}
+          applied={applied}
+          onApply={(values) => setParams(writeFilterValues(dashboard.filters, values, params))}
+        />
+      ) : (
+        <div className="h-4.5" />
+      )}
+      <DrillNote />
+      {tab !== null && <TabStrip tabs={dashboard.tabs} openId={tab.id} onOpen={(next) => setParams(withOpenTab(params, next))} />}
+      {tab !== null && missing && !noticeClosed && <MissingTabNotice onClose={() => setNoticeClosed(true)} />}
+    </>
+  );
+}
+
+// The page's two columns in arrange mode: the board and the map. On a phone it is one page again.
+const COLUMNS = 'grid h-full grid-cols-[minmax(0,1fr)_360px] max-sheet:grid-cols-[minmax(0,1fr)_300px] max-phone:block max-phone:h-auto';
+const END_COLUMN = 'min-h-0 overflow-auto border-s border-seam bg-panel max-phone:overflow-visible max-phone:border-0 max-phone:bg-transparent max-phone:px-3.5 max-phone:pb-24';
+
+/** The open tab and its cards in board order, as the address names them. */
+function useOpenTab(dashboard: DashboardView, params: URLSearchParams) {
+  const widgets = useMemo(() => orderWidgets(dashboard.widgets), [dashboard.widgets]);
+  const { tab, missing } = useMemo(() => resolveOpenTab(dashboard.tabs, params.get('tab')), [dashboard.tabs, params]);
   const shown = useMemo(() => tabWidgets(widgets, tab), [widgets, tab]);
+  return { tab, missing, shown };
+}
 
-  useReturnFocus(dashboard.id);
-
-  const apply = (values: FilterValues) => setParams(writeFilterValues(dashboard.filters, values, params));
+/** The changes to the applied filters that come from the board itself. */
+function useFilterChanges(dashboard: DashboardView, applied: FilterValues) {
+  const [params, setParams] = useSearchParams();
   // A click on a mark is its own history entry (the default), so Back undoes it.
   const applyFromMark = useCallback(
     (values: FilterValues) => setParams((current) => writeFilterValues(dashboard.filters, values, current)),
     [dashboard.filters, setParams],
   );
-  const onClearFilters = hasValues(applied) ? () => apply({}) : undefined;
+  const onClearFilters = hasValues(applied) ? () => setParams(writeFilterValues(dashboard.filters, {}, params)) : undefined;
+  return { applyFromMark, onClearFilters };
+}
 
-  let board = <TabBoard widgets={shown} layout={layout} filters={applied} onClearFilters={onClearFilters} admin={admin} databaseName={databaseName} />;
-  if (shown.length === 0) {
-    board = tab === null ? <EmptyState message={t('dashboard.no_widgets')} /> : <EmptyTab dashboardId={dashboard.id} tab={tab} admin={admin} />;
-  }
+/** What arrange mode needs from the page: where the board reads it, and where its end column goes. */
+function useArrangeHosts() {
+  const [store] = useState(createLookStore);
+  const [asideHost, setAsideHost] = useState<HTMLDivElement | null>(null);
+  const [visit, setVisit] = useState(0);
+  return { store, asideHost, setAsideHost, visit, startOver: () => setVisit((last) => last + 1) };
+}
+
+export function DashboardContent({ dashboard }: { dashboard: DashboardView }) {
+  // The URL holds the applied values and the open tab, so a copied link opens the dashboard as it was seen.
+  const [params] = useSearchParams();
+  const applied = useMemo(() => readFilterValues(dashboard.filters, params), [dashboard.filters, params]);
+  const { tab, missing, shown } = useOpenTab(dashboard, params);
+  const admin = useMe().data?.role === 'admin';
+  const layout = useBoardLayout();
+  const databaseName = useDatabaseNames(dashboard.widgets);
+  const arrange = useArrangeEntry(dashboard.id, admin);
+  const { store, asideHost, setAsideHost, visit, startOver } = useArrangeHosts();
+
+  useReturnFocus(dashboard.id);
+
+  const { applyFromMark, onClearFilters } = useFilterChanges(dashboard, applied);
+
+  const empty = tab === null ? <EmptyState message={t('dashboard.no_widgets')} /> : <EmptyTab dashboardId={dashboard.id} tab={tab} admin={admin} />;
+  // Arrange mode draws its own words over an empty board, which is a grid of free cells there.
+  const board =
+    shown.length === 0 && !arrange.arranging ? (
+      empty
+    ) : (
+      <TabBoard widgets={shown} layout={layout} filters={applied} onClearFilters={onClearFilters} admin={admin} databaseName={databaseName} store={store} />
+    );
 
   return (
     <DrillProvider dashboardId={dashboard.id} filters={dashboard.filters} applied={applied} onChange={applyFromMark}>
-      <div className="h-full overflow-auto px-6 pt-4.5 pb-6 max-phone:h-auto max-phone:overflow-visible max-phone:px-3.5 max-phone:pt-3.5">
-        <DashboardHeader dashboard={dashboard} canEdit={admin} tab={tab} canRefresh={runsQueries(shown)} applied={applied} />
-        {dashboard.filters.length > 0 ? (
-          // Keyed by the applied values, so going back or forward restarts the draft from them,
-          // while opening another tab leaves a draft alone.
-          <FilterBar key={JSON.stringify(applied)} filters={dashboard.filters} applied={applied} onApply={apply} />
-        ) : (
-          <div className="h-4.5" />
-        )}
-        <DrillNote />
-        {tab !== null && <TabStrip tabs={dashboard.tabs} openId={tab.id} onOpen={(next) => setParams(withOpenTab(params, next))} />}
-        {tab !== null && missing && !noticeClosed && <MissingTabNotice onClose={() => setNoticeClosed(true)} />}
-        <Panel dashboard={dashboard} tab={tab}>
-          {board}
-        </Panel>
-        <PageCredit className="mt-3.5" />
+      <div className={arrange.arranging ? COLUMNS : 'contents'}>
+        <div className="h-full min-w-0 overflow-auto px-6 pt-4.5 pb-6 max-phone:h-auto max-phone:overflow-visible max-phone:px-3.5 max-phone:pt-3.5">
+          {arrange.arranging ? (
+            <ArrangeChunk
+              // Another tab, other cards, or a reload after a conflict starts the visit over.
+              key={`${String(tab?.id)}:${shown.map((widget) => widget.id).sort().join()}:${String(visit)}`}
+              dashboard={dashboard}
+              tab={tab}
+              widgets={shown}
+              layout={layout}
+              store={store}
+              asideHost={asideHost}
+              onLeave={arrange.leave}
+              onReload={startOver}
+            />
+          ) : (
+            <ViewHead
+              dashboard={dashboard}
+              shown={shown}
+              tab={tab}
+              missing={missing}
+              applied={applied}
+              admin={admin}
+              saved={arrange.saved}
+              onArrange={arrange.enter}
+            />
+          )}
+          <Panel dashboard={dashboard} tab={tab} arranging={arrange.arranging}>
+            <BoardHost store={store} tabbed={tab !== null}>
+              {board}
+            </BoardHost>
+          </Panel>
+          {!arrange.arranging && <PageCredit className="mt-3.5" />}
+        </div>
+        {arrange.arranging && <div ref={setAsideHost} className={END_COLUMN} />}
       </div>
     </DrillProvider>
   );

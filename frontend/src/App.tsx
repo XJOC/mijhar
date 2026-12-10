@@ -67,7 +67,8 @@ const router = createBrowserRouter(
         <Route path="dashboards" element={<Navigate to="/" replace />} />
         <Route path="projects/:id" element={<Navigate to="/" replace />} />
         <Route path="folders/:id" element={<LazyFolderBrowsePage />} />
-        <Route path="dashboards/:id" element={<DashboardPage />} />
+        {/* One route for the board and its arrange mode, so entering the mode keeps every card mounted. */}
+        <Route path="dashboards/:id/arrange?" element={<DashboardPage />} />
         <Route path="dashboards/:id/rows" element={<LazyRowsPage />} />
         {/* The email's "stop it for me" link: any signed-in recipient, not an admin's page. */}
         <Route path="alerts/:id/leave" element={<LazyAlertLeavePage />} />

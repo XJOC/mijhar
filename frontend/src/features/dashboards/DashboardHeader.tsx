@@ -6,6 +6,7 @@ import type { DashboardView, FilterValues, Tab } from '../../api/types';
 import { Breadcrumbs } from '../../components/Breadcrumbs';
 import { buttonClass, IconButton } from '../../components/Button';
 import { Icon } from '../../components/icons';
+import { popoverItemClass } from '../../components/Popover';
 import { t } from '../../i18n';
 import { ExportPanel } from '../export/ExportPanel';
 import { ReceiptStrip } from '../export/ReceiptStrip';
@@ -63,14 +64,25 @@ function AdminActions({ dashboard, applied, tab, shareOpen, onShareOpen }: { das
   );
 }
 
-/** Where the dashboard sits, its title and description, and what can be done to all of it. */
-export function DashboardHeader({
-  dashboard,
-  canEdit,
-  tab,
-  canRefresh,
-  applied,
-}: {
+/** "ترتيب البطاقات" in the "…" menu, with the dashboard's other monthly work. */
+function ArrangeMenuItem({ onArrange, close }: { onArrange: () => void; close: () => void }) {
+  return (
+    <button
+      type="button"
+      role="menuitem"
+      onClick={() => {
+        close();
+        onArrange();
+      }}
+      className={`${popoverItemClass} max-phone:h-11`}
+    >
+      <Icon name="grid" />
+      {t('arrange.menu')}
+    </button>
+  );
+}
+
+interface HeaderProps {
   dashboard: DashboardView;
   canEdit: boolean;
   /** The applied filter values, which an export carries. */
@@ -79,9 +91,58 @@ export function DashboardHeader({
   tab: Tab | null;
   /** The cards on show run queries, so there is something to refresh. */
   canRefresh: boolean;
-}) {
-  const crumbs = useDashboardCrumbs(dashboard.id);
+  /** An arrangement was just saved, so the row says so. */
+  saved: boolean;
+  /** Opens arrange mode. */
+  onArrange: () => void;
+}
+
+interface ActionsProps extends HeaderProps {
+  exporter: ReturnType<typeof useDashboardExport>;
+  shareOpen: boolean;
+  onShareOpen: (open: boolean) => void;
+}
+
+/** The title row's actions: copy, export, the admin's own, refresh, and "…". */
+function HeaderActions({ dashboard, canEdit, tab, canRefresh, applied, saved, onArrange, exporter, shareOpen, onShareOpen }: ActionsProps) {
   const queryClient = useQueryClient();
+  return (
+    <div role="group" aria-label={t('dashboard.actions')} className="flex flex-wrap gap-2">
+      <span role="status" className="self-center text-label text-up">
+        {saved ? t('arrange.saved') : ''}
+      </span>
+      <CopyLink tab={tab} />
+      <ExportPanel dashboard={dashboard} openTab={tab} applied={applied} busy={exporter.state.phase === 'running'} onStart={exporter.start} />
+      {canEdit && <AdminActions dashboard={dashboard} applied={applied} tab={tab} shareOpen={shareOpen} onShareOpen={onShareOpen} />}
+      {canRefresh && (
+        // Only the open tab's cards are mounted, so only they refetch; the other tabs' results
+        // are marked old and run again when their tab is next opened.
+        <IconButton
+          label={tab === null ? t('dashboard.refresh_all') : t('tabs.refresh')}
+          onClick={() => void queryClient.invalidateQueries({ queryKey: ['widgets'] })}
+        >
+          <Icon name="refresh" />
+        </IconButton>
+      )}
+      {canEdit && (
+        <DashboardMenu
+          dashboard={dashboard}
+          leading={(close) => (
+            <>
+              <ReportsMenuItem dashboard={dashboard} applied={applied} close={close} />
+              <ArrangeMenuItem onArrange={onArrange} close={close} />
+            </>
+          )}
+        />
+      )}
+    </div>
+  );
+}
+
+/** Where the dashboard sits, its title and description, and what can be done to all of it. */
+export function DashboardHeader(props: HeaderProps) {
+  const { dashboard, canEdit, tab, applied } = props;
+  const crumbs = useDashboardCrumbs(dashboard.id);
   const exporter = useDashboardExport(dashboard, applied, tab);
   const [shareOpen, setShareOpen] = useState(false);
   return (
@@ -98,22 +159,7 @@ export function DashboardHeader({
             <p className="mt-0.5 text-control text-muted text-pretty">{dashboard.description}</p>
           )}
         </div>
-        <div role="group" aria-label={t('dashboard.actions')} className="flex flex-wrap gap-2">
-          <CopyLink tab={tab} />
-          <ExportPanel dashboard={dashboard} openTab={tab} applied={applied} busy={exporter.state.phase === 'running'} onStart={exporter.start} />
-          {canEdit && <AdminActions dashboard={dashboard} applied={applied} tab={tab} shareOpen={shareOpen} onShareOpen={setShareOpen} />}
-          {canRefresh && (
-            // Only the open tab's cards are mounted, so only they refetch; the other tabs' results
-            // are marked old and run again when their tab is next opened.
-            <IconButton
-              label={tab === null ? t('dashboard.refresh_all') : t('tabs.refresh')}
-              onClick={() => void queryClient.invalidateQueries({ queryKey: ['widgets'] })}
-            >
-              <Icon name="refresh" />
-            </IconButton>
-          )}
-          {canEdit && <DashboardMenu dashboard={dashboard} leading={(close) => <ReportsMenuItem dashboard={dashboard} applied={applied} close={close} />} />}
-        </div>
+        <HeaderActions {...props} exporter={exporter} shareOpen={shareOpen} onShareOpen={setShareOpen} />
       </div>
       <ReceiptStrip
         state={exporter.state}

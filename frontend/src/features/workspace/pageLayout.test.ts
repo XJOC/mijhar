@@ -3,7 +3,7 @@ import { expect, test } from 'vitest';
 import { pageLayout } from './pageLayout';
 
 test('the card editors are bare and go edge to edge', () => {
-  for (const path of ['/cards/7/edit', '/dashboards/3/cards/new', '/editor/new']) {
+  for (const path of ['/cards/7/edit', '/dashboards/3/cards/new', '/editor/new', '/dashboards/3/arrange']) {
     expect(pageLayout(path)).toEqual({ bare: true, fullBleed: true });
   }
 });

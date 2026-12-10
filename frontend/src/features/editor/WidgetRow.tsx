@@ -7,11 +7,11 @@ import type { Tab, Widget } from '../../api/types';
 import { Button } from '../../components/Button';
 import { ConfirmAction } from '../../components/ConfirmAction';
 import { inputClass } from '../../components/form';
-import { Icon, type IconName } from '../../components/icons';
+import { Icon } from '../../components/icons';
 import { t } from '../../i18n';
 import { useAdminMutation } from '../admin/adminQueries';
 import { cardEditorPath } from '../dashboards/cardTools';
-import { cardListTitle, cardSizeWords, cardTypeLabel } from './cardLabels';
+import { cardGlyph, cardListTitle, cardSizeWords, cardTypeLabel } from './cardLabels';
 import { deleteQuestion } from './deleteQuestion';
 import { HEIGHT_LABEL } from './layoutInput';
 import { SizeSelect } from './SizeSelect';
@@ -30,21 +30,6 @@ interface WidgetRowProps {
   onSave: (changes: WidgetChange[]) => void;
   onMove: (step: -1 | 1) => void;
   onMoveToTab: (tab: Tab) => void;
-}
-
-/** The glyph for a card's kind: a chart type draws its own shape, a text or heading its own. */
-function glyphOf(widget: Widget): IconName {
-  const kind = widget.chart_type;
-  if (kind === 'text' || kind === 'heading') {
-    return kind;
-  }
-  if (kind === 'kpi') {
-    return 'kpi';
-  }
-  if (kind === 'table') {
-    return 'table';
-  }
-  return kind === 'pie' || kind === 'bar' ? 'bars' : 'line';
 }
 
 /** Moves the card to another tab, by choosing it here. */
@@ -78,7 +63,7 @@ function TabSelect({ widget, tabs, disabled, onChange }: { widget: Widget; tabs:
 function RowTitle({ widget }: { widget: Widget }) {
   return (
     <span className="flex min-w-0 flex-1 items-center gap-3">
-      <Icon name={glyphOf(widget)} className="text-muted" />
+      <Icon name={cardGlyph(widget)} className="text-muted" />
       <span className="flex min-w-0 flex-col">
         <Link to={cardEditorPath(widget)} className="truncate font-medium text-accent-text">
           {cardListTitle(widget)}
