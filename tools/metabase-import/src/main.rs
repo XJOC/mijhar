@@ -4,6 +4,7 @@
 mod builder;
 mod charts;
 mod classify;
+mod collections;
 mod convert;
 mod dashboard_filters;
 mod export;
@@ -31,7 +32,7 @@ use sqlx::SqlitePool;
 
 use crate::classify::Targets;
 use crate::export::Export;
-use crate::plan::{Existing, Plan};
+use crate::plan::{Existing, Plan, TreeLimit};
 use crate::report::Report;
 use crate::store::StoreStepError;
 
@@ -46,13 +47,16 @@ struct Cli {
     /// The mijhar SQLite database. It must already exist.
     #[arg(long)]
     db: PathBuf,
-    /// `<metabase_db_id>=<project_slug>`: moves that database's questions into
-    /// the project. Repeat for each database.
+    /// `<metabase_db_id>=<database_slug>`: moves that database's questions
+    /// onto the mijhar database. Repeat for each database.
     #[arg(long = "map", value_name = "ID=SLUG", value_parser = parse_map)]
     maps: Vec<(i64, String)>,
     /// Write to the database.
     #[arg(long)]
     apply: bool,
+    /// Write nothing, which is also what happens without `--apply`.
+    #[arg(long, conflicts_with = "apply")]
+    dry_run: bool,
     /// Also save the report to this file.
     #[arg(long, value_name = "PATH")]
     report: Option<PathBuf>,
@@ -68,6 +72,8 @@ enum ImportError {
     Open(#[source] bi_store::StoreError),
     #[error(transparent)]
     Store(#[from] StoreStepError),
+    #[error(transparent)]
+    TreeLimit(#[from] TreeLimit),
     #[error("could not write the report to {path}")]
     Report {
         path: PathBuf,
@@ -104,10 +110,11 @@ fn run(cli: Cli) -> Result<(), ImportError> {
         .enable_all()
         .build()
         .map_err(ImportError::Runtime)?;
-    let plan = runtime.block_on(import(&cli, &export))?;
+    let apply = cli.apply && !cli.dry_run;
+    let plan = runtime.block_on(import(&cli, &export, apply))?;
     let text = Report {
         plan: &plan,
-        applied: cli.apply,
+        applied: apply,
     }
     .to_string();
     if let Some(path) = &cli.report {
@@ -119,11 +126,12 @@ fn run(cli: Cli) -> Result<(), ImportError> {
     Ok(())
 }
 
-/// Plans against the database, and with `--apply` writes the new projects
-/// and then the dashboards. The plan is made twice then: the first time the
-/// new projects have placeholder ids, which says which of them a dashboard
-/// moves into; the second has their real ids, so no placeholder is written.
-async fn import(cli: &Cli, export: &Export) -> Result<Plan, ImportError> {
+/// Plans against the database, and with `apply` writes the new projects, the
+/// folders and then the dashboards. The plan is made twice then: the first
+/// time the new projects have placeholder ids, which says which of them a
+/// dashboard moves into; the second has their real ids, so no placeholder is
+/// written. A tree mijhar cannot hold stops it before the first write.
+async fn import(cli: &Cli, export: &Export, apply: bool) -> Result<Plan, ImportError> {
     let pool = bi_store::db::open(&cli.db)
         .await
         .map_err(ImportError::Open)?;
@@ -133,10 +141,11 @@ async fn import(cli: &Cli, export: &Export) -> Result<Plan, ImportError> {
         .map_err(StoreStepError::from)?;
     let mut resolved = projects::resolve(export, &targets, &known);
     targets.extend(resolved.targets());
-    let (mut plan, _) = planned(&pool, export, &targets).await?;
+    let (mut plan, existing) = planned(&pool, export, &targets).await?;
+    plan.folders.check(existing.held)?;
     resolved.mark_used(&plan);
     plan.mailed = mailed(&pool, export, &plan).await?;
-    if cli.apply {
+    if apply {
         store::create_projects(&pool, &mut resolved)
             .await
             .map_err(StoreStepError::from)?;

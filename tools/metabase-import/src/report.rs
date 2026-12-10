@@ -2,6 +2,7 @@
 
 mod builder;
 mod field_filters;
+mod folders;
 mod labels;
 mod mailings;
 mod parity;
@@ -11,6 +12,7 @@ mod share;
 use std::fmt::{self, Display, Formatter};
 
 use crate::classify::Skip;
+use crate::collections::LeftOut;
 use crate::plan::{DashboardSkip, Plan, PlannedDashboard};
 
 pub(crate) struct Report<'a> {
@@ -31,6 +33,7 @@ impl Display for Report<'_> {
             )?;
         }
         self.totals(f)?;
+        folders::section(f, &self.plan.folders)?;
         projects::section(f, &self.plan.projects, self.applied)?;
         field_filters::section(f, self.plan)?;
         builder::section(f, self.plan)?;
@@ -62,7 +65,7 @@ impl Report<'_> {
             .count();
         writeln!(f, "## الأرقام\n")?;
         writeln!(f, "* لوحات جديدة: {}", plan.dashboards.len())?;
-        writeln!(f, "* لوحات مشتركة بين أكثر من مشروع: {shared}")?;
+        writeln!(f, "* لوحات مشتركة بين أكثر من قاعدة: {shared}")?;
         writeln!(f, "* لوحات موجودة من قبل (تُخطّيت): {existing}")?;
         writeln!(
             f,
@@ -74,11 +77,7 @@ impl Report<'_> {
         writeln!(f, "* بطاقات صارت جدولاً لأن نوع رسمها غير مدعوم: {retyped}")?;
         writeln!(f, "* فلاتر: {filters}")?;
         parity::numbers(f, plan)?;
-        writeln!(f, "* مجلدات جديدة: {}", plan.new_folders.len())?;
-        for (slug, folder) in &plan.new_folders {
-            writeln!(f, "  * «{folder}» في المشروع {slug}")?;
-        }
-        Ok(())
+        folders::numbers(f, &plan.folders)
     }
 
     fn new_dashboards(&self, f: &mut Formatter<'_>) -> fmt::Result {
@@ -135,11 +134,10 @@ impl Report<'_> {
 fn dashboard(f: &mut Formatter<'_>, planned: &PlannedDashboard) -> fmt::Result {
     writeln!(
         f,
-        "* «{}» (رقم {}) إلى المشروع {}، المجلد «{}». البطاقات: {}، والفلاتر: {}",
+        "* «{}» (رقم {}) إلى «{}». البطاقات: {}، والفلاتر: {}",
         planned.input.title,
         planned.metabase_id,
-        planned.target.slug,
-        planned.folder,
+        planned.folder.join(" / "),
         planned.cards().count(),
         planned.input.filters.len()
     )?;
@@ -149,7 +147,7 @@ fn dashboard(f: &mut Formatter<'_>, planned: &PlannedDashboard) -> fmt::Result {
             .iter()
             .map(|p| format!("{} {}", p.slug, p.cards))
             .collect();
-        writeln!(f, "  * بطاقاتها من كل مشروع: {}", counts.join("، "))?;
+        writeln!(f, "  * بطاقاتها من كل قاعدة: {}", counts.join("، "))?;
     }
     for (title, display) in &planned.retyped {
         writeln!(
@@ -188,9 +186,11 @@ fn is_existing(reason: &DashboardSkip) -> bool {
 
 fn dashboard_reason(reason: &DashboardSkip) -> String {
     match reason {
-        DashboardSkip::Exists { slug, folder } => {
-            format!("لوحة بالعنوان نفسه في المشروع {slug}، المجلد «{folder}»")
+        DashboardSkip::Exists { folder } => {
+            format!("لوحة بالعنوان نفسه في «{}»", folder.join(" / "))
         }
+        DashboardSkip::LeftOut(LeftOut::Personal) => "في مجموعة شخصية".to_owned(),
+        DashboardSkip::LeftOut(LeftOut::Archived) => "في مجموعة مؤرشفة".to_owned(),
         DashboardSkip::NoCards => "لا بطاقة فيها قابلة للنقل".to_owned(),
     }
 }
@@ -222,7 +222,6 @@ mod tests {
     use bi_store::repos::dashboards::DashboardInput;
 
     use super::*;
-    use crate::classify::Target;
     use crate::filter_values::ValueNotes;
     use crate::plan::{ProjectCards, SkippedCard, SkippedDashboard};
     use crate::projects::Resolved;
@@ -238,12 +237,7 @@ mod tests {
     fn plan() -> Plan {
         let planned = PlannedDashboard {
             metabase_id: 1,
-            target: Target {
-                project_id: 1,
-                slug: "shop".to_owned(),
-                db_name: "shop".to_owned(),
-            },
-            folder: "Sales".to_owned(),
+            folder: vec!["Sales".to_owned()],
             input: DashboardInput {
                 title: "Sales".to_owned(),
                 description: String::new(),
@@ -269,8 +263,7 @@ mod tests {
                 id: 2,
                 title: "Ops".to_owned(),
                 reason: DashboardSkip::Exists {
-                    slug: "shop".to_owned(),
-                    folder: "Ops".to_owned(),
+                    folder: vec!["Ops".to_owned()],
                 },
             }],
             skipped_cards: vec![SkippedCard {
@@ -279,7 +272,7 @@ mod tests {
                 dashboard: Some("Sales".to_owned()),
                 reason: Skip::GuiQuestion,
             }],
-            new_folders: vec![("shop".to_owned(), "Sales".to_owned())],
+            folders: crate::plan::Folders::default(),
             widgets_with_field_filters: 0,
             widgets_with_field_filters_in_block: 0,
             widgets_with_field_filter_alias: 0,
@@ -341,13 +334,13 @@ mod tests {
             .to_string()
         };
         let text = report(&plan);
-        assert!(text.contains("* لوحات مشتركة بين أكثر من مشروع: 0\n"));
-        assert!(!text.contains("بطاقاتها من كل مشروع"));
+        assert!(text.contains("* لوحات مشتركة بين أكثر من قاعدة: 0\n"));
+        assert!(!text.contains("بطاقاتها من كل قاعدة"));
 
         plan.dashboards[0].projects = vec![cards("shop", 2), cards("crm", 1)];
         let text = report(&plan);
-        assert!(text.contains("* لوحات مشتركة بين أكثر من مشروع: 1\n"));
-        let line = "البطاقات: 0، والفلاتر: 0\n  * بطاقاتها من كل مشروع: shop 2، crm 1\n";
+        assert!(text.contains("* لوحات مشتركة بين أكثر من قاعدة: 1\n"));
+        let line = "البطاقات: 0، والفلاتر: 0\n  * بطاقاتها من كل قاعدة: shop 2، crm 1\n";
         assert!(text.contains(line), "{text}");
     }
 

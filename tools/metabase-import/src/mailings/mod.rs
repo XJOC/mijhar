@@ -171,7 +171,7 @@ pub(crate) fn plan(export: &Export, plan: &Plan, state: &State) -> Mailed {
         .dashboards
         .iter()
         .map(|d| {
-            let key = (d.target.project_id, d.folder.clone(), d.input.title.clone());
+            let key = (d.folder.clone(), d.input.title.clone());
             (key, Board::planned(d))
         })
         .collect();

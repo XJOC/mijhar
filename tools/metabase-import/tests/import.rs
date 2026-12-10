@@ -12,7 +12,7 @@ use bi_engine::template::{self, VarKind, Variable};
 use bi_store::json_fields::{DashboardFilter, FilterKind, VisualConfig};
 use bi_store::models::{ChartType, Project, Widget};
 use bi_store::repos::{dashboards, widgets};
-use common::{TestResult, create_project, folders_of, stdout};
+use common::{TestResult, create_project, roots, stdout};
 use sqlx::SqlitePool;
 use tempfile::TempDir;
 
@@ -110,9 +110,9 @@ fn sensitive_fields(dir: &Path) -> TestResult<Vec<&'static str>> {
 }
 
 /// What `--apply` wrote, without ids and times, so two runs compare.
-async fn written(pool: &SqlitePool, project_id: i64) -> TestResult<Vec<String>> {
+async fn written(pool: &SqlitePool) -> TestResult<Vec<String>> {
     let mut out = Vec::new();
-    for folder in folders_of(pool, project_id).await? {
+    for folder in roots(pool).await? {
         for summary in dashboards::list(pool, folder.id).await? {
             let d = dashboards::get(pool, summary.id).await?;
             out.push(format!(
@@ -136,18 +136,18 @@ async fn written(pool: &SqlitePool, project_id: i64) -> TestResult<Vec<String>> 
     Ok(out)
 }
 
-/// The id of the dashboard titled `title` in the project's first folder.
-async fn dashboard_id(pool: &SqlitePool, project_id: i64, title: &str) -> TestResult<i64> {
-    let folder = folders_of(pool, project_id).await?;
+/// The id of the dashboard titled `title` in the first project.
+async fn dashboard_id(pool: &SqlitePool, title: &str) -> TestResult<i64> {
+    let folder = roots(pool).await?;
     let folder = folder.first().ok_or("no folder")?;
     let summaries = dashboards::list(pool, folder.id).await?;
     let found = summaries.iter().find(|d| d.title == title);
     Ok(found.ok_or(format!("no dashboard {title}"))?.id)
 }
 
-async fn dashboard_count(pool: &SqlitePool, project_id: i64) -> TestResult<usize> {
+async fn dashboard_count(pool: &SqlitePool) -> TestResult<usize> {
     let mut count = 0;
-    for folder in folders_of(pool, project_id).await? {
+    for folder in roots(pool).await? {
         count += dashboards::list(pool, folder.id).await?.len();
     }
     Ok(count)
@@ -167,12 +167,12 @@ fn filter(name: &str, label: &str, kind: FilterKind) -> DashboardFilter {
 
 #[tokio::test]
 async fn a_dry_run_writes_nothing_and_reports_everything() {
-    let (dir, db, pool, project) = setup().await.unwrap();
+    let (dir, db, pool, _) = setup().await.unwrap();
     let report_path = dir.path().join("report.md");
     let report_arg = report_path.to_str().unwrap();
     let text = stdout(import(&db, &["--report", report_arg])).unwrap();
 
-    assert!(folders_of(&pool, project.id).await.unwrap().is_empty());
+    assert!(roots(&pool).await.unwrap().is_empty());
     assert_eq!(std::fs::read_to_string(&report_path).unwrap(), text);
     assert!(text.contains("تجربة بلا كتابة"));
     for line in [
@@ -181,7 +181,7 @@ async fn a_dry_run_writes_nothing_and_reports_everything() {
         "* بطاقات جديدة: 7",
         "* بطاقات لم تُنقل: 6",
         "* فلاتر: 7",
-        "  * «Sales» في المشروع shop",
+        "* «Sales» (جديد): 2",
         "«Warehouse» (رقم 2): لا بطاقة فيها قابلة للنقل",
         "* بطاقة رقم 3 «Builder question» في لوحة «Sales»: سؤال مبني بالواجهة",
         "* بطاقة رقم 4 «Orders in range» في لوحة «Sales»: يستعمل Field Filter لا يُحوَّل: \
@@ -195,7 +195,7 @@ async fn a_dry_run_writes_nothing_and_reports_everything() {
         "  * أداة الإدخال category: 1",
         "* تنبيه: أعمدة TIMESTAMP في Field Filters المحوَّلة تُقارن بمنطقة خادم القاعدة الزمنية",
         "* تنبيه: نطاق التاريخ داخل [[ ]] يُطبَّق حين يُملأ طرفاه معاً",
-        "«Orders» (رقم 3) إلى المشروع shop، المجلد «Sales». البطاقات: 3، والفلاتر: 4",
+        "«Orders» (رقم 3) إلى «Sales». البطاقات: 3، والفلاتر: 4",
         "«Cleanup» في لوحة «Sales»: رفضها فحص SQL برمز sql_not_select",
         "«Stock levels» في لوحة «Warehouse»: قاعدتها في Metabase رقم 9",
         "* بطاقة رقم 6 «Scratch query»: ليست في أي لوحة",
@@ -211,20 +211,17 @@ async fn a_dry_run_writes_nothing_and_reports_everything() {
 
 #[tokio::test]
 async fn apply_writes_the_dashboard_and_a_second_run_adds_nothing() {
-    let (_dir, db, pool, project) = setup().await.unwrap();
+    let (_dir, db, pool, _) = setup().await.unwrap();
     let first = stdout(import(&db, &["--apply"])).unwrap();
     assert!(first.contains("الوضع: كتابة"));
 
-    // The collections sit in a project named after the database.
-    let tree = bi_store::repos::folders::tree(&pool).await.unwrap();
-    let roots: Vec<_> = tree.roots().map(|f| f.name.as_str()).collect();
-    assert_eq!(roots, ["shop"]);
-    let folder_list = folders_of(&pool, project.id).await.unwrap();
+    // Each collection is a project, whatever database its cards read.
+    let folder_list = roots(&pool).await.unwrap();
     assert_eq!(folder_list.len(), 1);
     assert_eq!(folder_list[0].name, "Sales");
     let summaries = dashboards::list(&pool, folder_list[0].id).await.unwrap();
     assert_eq!(summaries.len(), 2);
-    let sales = dashboard_id(&pool, project.id, "Sales").await.unwrap();
+    let sales = dashboard_id(&pool, "Sales").await.unwrap();
     let dashboard = dashboards::get(&pool, sales).await.unwrap();
     assert_eq!(dashboard.description, "Daily numbers");
     assert_eq!(
@@ -254,19 +251,19 @@ async fn apply_writes_the_dashboard_and_a_second_run_adds_nothing() {
     );
 
     let second = stdout(import(&db, &["--apply"])).unwrap();
-    assert_eq!(dashboard_count(&pool, project.id).await.unwrap(), 2);
-    assert_eq!(folders_of(&pool, project.id).await.unwrap().len(), 1);
+    assert_eq!(dashboard_count(&pool).await.unwrap(), 2);
+    assert_eq!(roots(&pool).await.unwrap().len(), 1);
     assert_eq!(widgets::list(&pool, dashboard.id).await.unwrap().len(), 4);
     assert!(second.contains("* لوحات جديدة: 0"));
     assert!(second.contains("* لوحات موجودة من قبل (تُخطّيت): 2"));
-    assert!(second.contains("«Sales» (رقم 1): لوحة بالعنوان نفسه في المشروع shop، المجلد «Sales»"));
+    assert!(second.contains("«Sales» (رقم 1): لوحة بالعنوان نفسه في «Sales»"));
 }
 
 #[tokio::test]
 async fn apply_lays_the_cards_out_on_mijhar_grid() {
-    let (_dir, db, pool, project) = setup().await.unwrap();
+    let (_dir, db, pool, _) = setup().await.unwrap();
     stdout(import(&db, &["--apply"])).unwrap();
-    let sales = dashboard_id(&pool, project.id, "Sales").await.unwrap();
+    let sales = dashboard_id(&pool, "Sales").await.unwrap();
     let widget_list = widgets::list(&pool, sales).await.unwrap();
     let grid: Vec<_> = widget_list
         .iter()
@@ -295,22 +292,22 @@ async fn apply_lays_the_cards_out_on_mijhar_grid() {
 
 #[tokio::test]
 async fn a_saved_collection_list_names_the_folder() {
-    let (dir, db, pool, project) = setup().await.unwrap();
+    let (dir, db, pool, _) = setup().await.unwrap();
     let export = copy_export(dir.path()).unwrap();
     let collections =
         r#"[{"id": "root", "name": "Our analytics"}, {"id": 5, "name": "Sales team"}]"#;
     std::fs::write(export.join("collections.json"), collections).unwrap();
 
     let text = stdout(import_from(&export, &db, &["--apply"])).unwrap();
-    assert!(text.contains("  * «Sales team» في المشروع shop"), "{text}");
-    let folder_list = folders_of(&pool, project.id).await.unwrap();
+    assert!(text.contains("* «Sales team» (جديد): 2"), "{text}");
+    let folder_list = roots(&pool).await.unwrap();
     assert_eq!(folder_list.len(), 1);
     assert_eq!(folder_list[0].name, "Sales team");
 }
 
 #[tokio::test]
 async fn cards_without_a_question_are_left_out_and_counted() {
-    let (dir, db, pool, project) = setup().await.unwrap();
+    let (dir, db, pool, _) = setup().await.unwrap();
     let export = copy_export(dir.path()).unwrap();
     // Text and heading cards hold `{}` once the export filter drops their
     // keys, or `null`. A question's embedded card may lack fields; its card
@@ -325,11 +322,11 @@ async fn cards_without_a_question_are_left_out_and_counted() {
     std::fs::write(export.join("dashboards/4.json"), notes).unwrap();
 
     let text = stdout(import_from(&export, &db, &["--apply"])).unwrap();
-    let line = "«Notes» (رقم 4) إلى المشروع shop، المجلد «Sales». البطاقات: 1، والفلاتر: 1\n  \
+    let line = "«Notes» (رقم 4) إلى «Sales». البطاقات: 1، والفلاتر: 1\n  \
                 * بطاقة بلا سؤال لم تُنقل: iframe\n  \
                 * بطاقة بلا سؤال لم تُنقل: رابط\n";
     assert!(text.contains(line), "{text}");
-    let notes = dashboard_id(&pool, project.id, "Notes").await.unwrap();
+    let notes = dashboard_id(&pool, "Notes").await.unwrap();
     let widget_list = widgets::list(&pool, notes).await.unwrap();
     let grid: Vec<_> = widget_list
         .iter()
@@ -340,8 +337,8 @@ async fn cards_without_a_question_are_left_out_and_counted() {
 
 #[tokio::test]
 async fn the_filtered_export_drops_sensitive_fields_and_imports_the_same() {
-    let (dir, raw_db, raw_pool, raw_project) = setup().await.unwrap();
-    let (_other, db, pool, project) = setup().await.unwrap();
+    let (dir, raw_db, raw_pool, _) = setup().await.unwrap();
+    let (_other, db, pool, _) = setup().await.unwrap();
     let filtered = dir.path().join("filtered");
     filter_export(&filtered).unwrap();
 
@@ -353,10 +350,10 @@ async fn the_filtered_export_drops_sensitive_fields_and_imports_the_same() {
     let before = stdout(import(&raw_db, &["--apply"])).unwrap();
     let after = stdout(import_from(&filtered, &db, &["--apply"])).unwrap();
     assert_eq!(after, before);
-    let raw_written = written(&raw_pool, raw_project.id).await.unwrap();
+    let raw_written = written(&raw_pool).await.unwrap();
     // Two dashboards: Orders with 3 widgets and Sales with 4.
     assert_eq!(raw_written.len(), 9);
-    assert_eq!(written(&pool, project.id).await.unwrap(), raw_written);
+    assert_eq!(written(&pool).await.unwrap(), raw_written);
 }
 
 /// What a dashboard user might type into `filter`, or nothing.
@@ -405,9 +402,9 @@ fn render_all(
 
 #[tokio::test]
 async fn apply_rewrites_field_filters_into_sql_the_engine_accepts() {
-    let (_dir, db, pool, project) = setup().await.unwrap();
+    let (_dir, db, pool, _) = setup().await.unwrap();
     stdout(import(&db, &["--apply"])).unwrap();
-    let orders = dashboard_id(&pool, project.id, "Orders").await.unwrap();
+    let orders = dashboard_id(&pool, "Orders").await.unwrap();
     let dashboard = dashboards::get(&pool, orders).await.unwrap();
     let status = DashboardFilter {
         multiple: true,
@@ -463,7 +460,7 @@ async fn apply_rewrites_field_filters_into_sql_the_engine_accepts() {
 
 #[tokio::test]
 async fn an_unknown_project_slug_fails_without_writing() {
-    let (_dir, db, pool, project) = setup().await.unwrap();
+    let (_dir, db, pool, _) = setup().await.unwrap();
     let output = Command::new(env!("CARGO_BIN_EXE_metabase-import"))
         .arg("--export")
         .arg(export_dir())
@@ -474,7 +471,7 @@ async fn an_unknown_project_slug_fails_without_writing() {
         .unwrap();
     assert!(!output.status.success());
     assert!(String::from_utf8_lossy(&output.stderr).contains("nope"));
-    assert_eq!(dashboard_count(&pool, project.id).await.unwrap(), 0);
+    assert_eq!(dashboard_count(&pool).await.unwrap(), 0);
 }
 
 #[test]

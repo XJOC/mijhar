@@ -2,7 +2,7 @@
 //! needs. Every other field is ignored, so newer Metabase versions that add
 //! fields still read.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -10,6 +10,7 @@ use serde::de::{DeserializeOwned, IgnoredAny};
 use serde::{Deserialize, Deserializer};
 use serde_json::Value;
 
+use crate::collections::Collections;
 use crate::mailings::{self, Mailings};
 use crate::mbql::Catalog;
 use crate::tags::{self, Tag};
@@ -53,14 +54,6 @@ pub(crate) struct Card {
 #[derive(Debug, Clone, Deserialize)]
 pub(crate) struct Collection {
     pub(crate) name: String,
-}
-
-/// One entry of `collections.json`. The root collection's id is the string
-/// `"root"`, so the id stays raw JSON.
-#[derive(Debug, Deserialize)]
-struct ListedCollection {
-    id: Value,
-    name: String,
 }
 
 /// Both shapes Metabase has used: the older one keeps the SQL in
@@ -267,9 +260,9 @@ pub(crate) struct Export {
     /// Sorted by id, so the report and the write order do not depend on the
     /// order the file system lists the files in.
     pub(crate) dashboards: Vec<Dashboard>,
-    /// Collection id to name, from `collections.json`. Empty for an export
-    /// made before the script saved that file.
-    pub(crate) collections: HashMap<i64, String>,
+    /// The tree of `collections.json`. Empty for an export made before the
+    /// script saved that file.
+    pub(crate) collections: Collections,
     /// The columns and tables the builder questions name.
     pub(crate) catalog: Catalog,
     /// `None` for an export made before the script saved `databases.json`,
@@ -297,7 +290,8 @@ impl Mapping {
 /// `subscriptions.json`.
 pub(crate) fn read(dir: &Path) -> Result<Export, ExportError> {
     let cards = read_json(&dir.join("cards.json"))?;
-    let collections = read_collections(&dir.join("collections.json"))?;
+    let listed = read_optional(&dir.join("collections.json"))?;
+    let collections = Collections::new(listed.unwrap_or_default());
     let listing = dir.join("dashboards");
     let entries = fs::read_dir(&listing).map_err(|source| ExportError::Read {
         path: listing.clone(),
@@ -326,14 +320,6 @@ pub(crate) fn read(dir: &Path) -> Result<Export, ExportError> {
     };
     tags::attach(&dir.join("fields.json"), &mut export)?;
     Ok(export)
-}
-
-fn read_collections(path: &Path) -> Result<HashMap<i64, String>, ExportError> {
-    let listed: Vec<ListedCollection> = read_optional(path)?.unwrap_or_default();
-    Ok(listed
-        .into_iter()
-        .filter_map(|c| Some((c.id.as_i64()?, c.name)))
-        .collect())
 }
 
 /// `None` when the file is absent: exports made by an older script lack
@@ -480,23 +466,21 @@ mod tests {
         let ids: Vec<i64> = export.dashboards.iter().map(|d| d.id).collect();
         assert_eq!(ids, [2, 10]);
         // An export from before `collections.json` was saved still reads.
-        assert!(export.collections.is_empty());
+        assert!(export.collections.listed().is_empty());
     }
 
     #[test]
-    fn reads_collection_names_when_saved() {
-        let dir = tempfile::tempdir().unwrap();
-        fs::create_dir(dir.path().join("dashboards")).unwrap();
-        fs::write(dir.path().join("cards.json"), "[]").unwrap();
+    fn reads_the_collection_list_when_saved() {
+        let dir = export_folder(None);
         let collections = json!([
             {"id": "root", "name": "Our analytics"},
-            {"id": 5, "name": "Sales", "location": "/"},
-            {"id": 8, "name": "Ops", "archived": false}
+            {"id": 5, "name": "Sales", "location": "/", "personal": false},
+            {"id": 8, "name": "Ops", "location": "/5/", "personal": false}
         ]);
         fs::write(dir.path().join("collections.json"), collections.to_string()).unwrap();
         let export = read(dir.path()).unwrap();
-        let expected = HashMap::from([(5, "Sales".to_owned()), (8, "Ops".to_owned())]);
-        assert_eq!(export.collections, expected);
+        let ops = export.collections.place(8).unwrap();
+        assert_eq!(ops, &Ok(vec!["Sales".to_owned(), "Ops".to_owned()]));
     }
 
     fn export_folder(databases: Option<&str>) -> tempfile::TempDir {
