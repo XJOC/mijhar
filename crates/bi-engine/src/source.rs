@@ -135,6 +135,10 @@ impl Pool {
 /// new table shows up soon without a restart.
 const CATALOG_TTL: Duration = Duration::from_secs(60);
 
+/// How long a catalog read that failed stands for a caller that can do
+/// without the catalog, so a database that is down is not asked again at once.
+const FAILED_READ_TTL: Duration = Duration::from_secs(60);
+
 /// One pool per project. The map holds at most one entry per project the
 /// server has queried, so its size is bounded by the project count, and each
 /// catalog by the limits in the engine's catalog reader.
@@ -151,6 +155,8 @@ struct Entry {
     pool: Pool,
     opened: u64,
     catalog: Option<(Instant, Arc<Catalog>)>,
+    /// When `catalog_noting_failure` last failed.
+    failed_at: Option<Instant>,
 }
 
 impl Sources {
@@ -200,8 +206,35 @@ impl Sources {
             && entry.opened == opened
         {
             entry.catalog = Some((read_at, Arc::clone(&catalog)));
+            entry.failed_at = None;
         }
         Ok(catalog)
+    }
+
+    /// `catalog`, remembering a failure. The memory is part of the project's
+    /// entry: one per project, and gone when the project changes.
+    pub(crate) async fn catalog_noting_failure(
+        &self,
+        project: &ProjectSource,
+        deadline: Instant,
+    ) -> Result<Arc<Catalog>, EngineError> {
+        let opened = self.with_entry(project, |entry| entry.opened)?;
+        let result = self.catalog(project, deadline).await;
+        if result.is_err()
+            && let Some(entry) = self.lock().get_mut(&project.id)
+            && entry.opened == opened
+        {
+            entry.failed_at = Some(Instant::now());
+        }
+        result
+    }
+
+    /// True for a minute after such a read of the project's catalog failed.
+    pub(crate) fn failed_lately(&self, project_id: i64) -> bool {
+        self.lock()
+            .get(&project_id)
+            .and_then(|entry| entry.failed_at)
+            .is_some_and(|at| at.elapsed() < FAILED_READ_TTL)
     }
 
     /// Runs `f` on the project's entry, opening its pool first if needed.
@@ -217,6 +250,7 @@ impl Sources {
                 pool: open(project)?,
                 opened: self.opened.fetch_add(1, Ordering::Relaxed),
                 catalog: None,
+                failed_at: None,
             }),
         };
         Ok(f(entry))
@@ -306,6 +340,8 @@ fn mysql_options(project: &ProjectSource) -> Result<MySqlConnectOptions, EngineE
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::explorer;
+    use crate::limits::QueryLimiter;
 
     fn project(id: i64, env_url_key: &str, max_connections: u32) -> ProjectSource {
         ProjectSource {
@@ -381,6 +417,61 @@ mod tests {
             assert!(!shown.contains("marker-password"), "{shown}");
         }
         assert!(format!("{source:?}").contains("Password(..)"));
+    }
+
+    /// A server that takes connections and never says a word. The listener
+    /// must outlive the reads.
+    fn silent(query_timeout: Duration) -> (std::net::TcpListener, ProjectSource) {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let source = ProjectSource {
+            connection: Connection::Fields {
+                host: "127.0.0.1".to_owned(),
+                port: listener.local_addr().unwrap().port(),
+                user: "reader".to_owned(),
+                password: Some(Password::new("password".to_owned())),
+            },
+            query_timeout,
+            ..project(1, "UNUSED", 1)
+        };
+        (listener, source)
+    }
+
+    #[tokio::test]
+    async fn a_failed_read_is_not_tried_again_until_it_ages_or_the_project_changes() {
+        let (_server, source) = silent(Duration::from_secs(30));
+        let (sources, limiter) = (Sources::new(), QueryLimiter::new(1));
+        let wait = Duration::from_millis(100);
+        let read = || explorer::schema_unless_down(&sources, &limiter, &source, wait);
+        let unavailable = Err(EngineError::SourceUnavailable);
+
+        let started = Instant::now();
+        assert_eq!(read().await, unavailable);
+        assert!(started.elapsed() < Duration::from_secs(5));
+
+        // Remembered: it answers while the only slot is taken.
+        let slot = limiter.acquire().await.unwrap();
+        let again = tokio::time::timeout(Duration::from_secs(1), read()).await;
+        assert_eq!(again.unwrap(), Ok(None));
+        drop(slot);
+
+        let long_ago = Instant::now().checked_sub(FAILED_READ_TTL);
+        sources.lock().get_mut(&source.id).unwrap().failed_at = long_ago;
+        assert_eq!(read().await, unavailable);
+
+        assert_eq!(read().await, Ok(None));
+        sources.invalidate(source.id).await;
+        assert_eq!(read().await, unavailable);
+    }
+
+    #[tokio::test]
+    async fn a_timeout_shorter_than_the_wait_still_holds() {
+        let (_server, source) = silent(Duration::from_millis(100));
+        let (sources, limiter) = (Sources::new(), QueryLimiter::new(1));
+        let started = Instant::now();
+        let wait = Duration::from_secs(20);
+        let read = explorer::schema_unless_down(&sources, &limiter, &source, wait).await;
+        assert_eq!(read, Err(EngineError::SourceUnavailable));
+        assert!(started.elapsed() < Duration::from_secs(5));
     }
 
     #[cfg(feature = "live-db")]

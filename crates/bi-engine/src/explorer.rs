@@ -3,7 +3,7 @@
 //! only after it matches the catalog exactly; values are always bound.
 
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use crate::EngineError;
 use crate::dialect::{marker, quote};
@@ -80,6 +80,29 @@ pub async fn schema(
 ) -> Result<Arc<Catalog>, EngineError> {
     let _slot = limiter.acquire().await?;
     sources.catalog(project, executor::deadline(project)).await
+}
+
+/// `schema` for a caller that can do without the catalog, such as search: it
+/// waits `wait` at most, or the project's own timeout when that is shorter.
+/// `None` when such a read failed under a minute ago: then none is tried and
+/// no slot is taken.
+pub async fn schema_unless_down(
+    sources: &Sources,
+    limiter: &QueryLimiter,
+    project: &ProjectSource,
+    wait: Duration,
+) -> Result<Option<Arc<Catalog>>, EngineError> {
+    if sources.failed_lately(project.id) {
+        return Ok(None);
+    }
+    let _slot = limiter.acquire().await?;
+    // A read may have failed while this one waited for its slot.
+    if sources.failed_lately(project.id) {
+        return Ok(None);
+    }
+    let deadline = tokio::time::Instant::now() + project.query_timeout.min(wait);
+    let catalog = sources.catalog_noting_failure(project, deadline).await?;
+    Ok(Some(catalog))
 }
 
 /// One page of a table, as JSON.
