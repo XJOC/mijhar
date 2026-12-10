@@ -63,7 +63,7 @@ Copy `.env.example` from the repository and fill in what you need. Every variabl
 | --- | --- |
 | `PUBLIC_URL` | The address users open, with no path (for example `https://bi.example.com`). Default `http://localhost:8080`. Requests that change data are rejected from any other origin. |
 | `OIDC_ISSUER_URL`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | Optional: a sign-in provider, next to email and password. Register `<PUBLIC_URL>/api/v1/auth/oidc/callback` as the redirect URL with it. |
-| `ALLOWED_EMAIL_DOMAINS` | Optional: the allowed email domains. |
+| `ALLOWED_EMAIL_DOMAINS` | Optional: the email domains whose people may sign in with the provider, such as `example.com,example.org`. When it is set it wins over **Settings › Sign-in** in the app, which then shows the list read-only. Leave it out to manage the list on that screen (section 8). |
 | `MAX_CONCURRENT_QUERIES` | Optional: how many queries run at once on the whole server. Default 4. |
 | `SECRET_KEY` | Optional: the key that encrypts the database passwords you type in the admin screen, exactly 64 hexadecimal characters (`openssl rand -hex 32`). Without it, Mijhar makes the key itself on its first start and keeps it in `secret.key` next to the database (mode `0600`); the log names the file at every start. When set, `SECRET_KEY` is used and the file is neither read nor made. Either way the key is not in `mijhar backup`, so a copy of the data alone opens no project database: back the key up separately (section 9). A different key makes every saved password unreadable until you enter it again in the admin screen, so set `SECRET_KEY` before the first password is saved, or not at all. |
 | `SMTP_URL` | Optional: your organization's mail server, which alerts send through: `smtps://mail.example.com:465` (TLS from the first byte) or `smtp://mail.example.com:587` (STARTTLS, required whenever `SMTP_USER` is set so a password never crosses the network in the clear; optional for an internal relay without a login). No user name or password inside the URL: Mijhar refuses to start, naming the variable. Without it alerts stay off and the screens say how to turn them on. The server's certificate must be signed by a public authority. |
@@ -178,10 +178,45 @@ The reverse proxy (nginx, Caddy or another) serves HTTPS on `PUBLIC_URL` and for
 When the OIDC variables are set, the sign-in page also shows the provider's button.
 
 1. Open `PUBLIC_URL` in the browser and press the provider's button.
-2. Sign in at the provider with an email the admin added in the admin screen (or with `create-admin`, section 6).
+2. Sign in at the provider with an email the admin added in the admin screen (or with `create-admin`, section 6), or, when account creation is on (below), with any account in an allowed domain.
 3. You return to Mijhar signed in.
 
-If sign-in is refused: the email is not added or not active, the provider has not verified it (`email_verified`), or its domain is outside `ALLOWED_EMAIL_DOMAINS`.
+If sign-in is refused: the email is not added and account creation is off or does not cover it, the provider has not verified it (`email_verified`), or its domain is outside the allowed domains.
+
+### Google example
+
+1. In the Google Cloud console, open **APIs & Services › Credentials** and create an **OAuth client ID** of type **Web application**.
+2. Add this authorized redirect URI, with your own `PUBLIC_URL`: `https://bi.example.com/api/v1/auth/oidc/callback`.
+3. On the **OAuth consent screen** choose the user type **Internal** if your organization uses Google Workspace: only accounts of your organization can then sign in at all.
+4. Put the client in the settings file and restart Mijhar:
+
+   ```sh
+   OIDC_ISSUER_URL=https://accounts.google.com
+   OIDC_CLIENT_ID=<the client ID>
+   OIDC_CLIENT_SECRET=<the client secret>
+   ```
+
+   `OIDC_ISSUER_URL` already defaults to Google. Any OpenID Connect provider works the same way, with its own issuer address, but only one that sends `email_verified` can create accounts (below).
+
+### Letting people create their own account
+
+As an admin, open **Settings › Sign-in** in the app. Nothing here needs a restart: the next sign-in obeys what you saved.
+
+* **Allowed email domains:** one domain per line, such as `example.com`. Write only domains your organization owns. Never list a public mail domain such as `gmail.com`: every person who has an account there would be let in. The domain must match exactly, so `example.com` does not cover `mail.example.com`. Left empty, every person who already has an account may sign in from any domain.
+* **Create the account when a person signs in for the first time:** off by default. When it is on, a person with no account whose email the provider has verified and whose domain is on the list gets an account and is signed in.
+
+What the account is and is not:
+
+* It takes the role named **مشاهد** (Viewer), and sees nothing until you give them a role in **Settings › People and permissions**. That role is an ordinary role, so keep it empty: if you give it a folder or a database, no account is created at a first sign-in (the log says why), rather than handing that access to everyone in the domain. Put access in a role of its own and give it to people there. If the role was deleted, Mijhar makes it again, empty.
+* It is never an admin.
+* A deactivated person stays deactivated: signing in does not turn their account back on.
+* While no user exists yet, no account is created at sign-in. Make the first admin first (section 6).
+* Turning it on needs at least one domain. The screen refuses an empty list, and the server checks again at every sign-in: an empty list never means "any domain".
+* The **Settings › People and permissions** list marks each person who joined this way with "Joined by sign-in", so you can give them a role.
+
+Where the list lives: if `ALLOWED_EMAIL_DOMAINS` is set in the settings file it wins, and the screen shows that list read-only with a note. The switch is on the screen either way. To manage the domains on the screen, take the variable out of the settings file and restart.
+
+Every change to these two settings is written to the log (`sign-in settings changed`, with the admin's user id and the new values).
 
 ## 9. What to back up
 

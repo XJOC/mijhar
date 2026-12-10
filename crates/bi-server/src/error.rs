@@ -28,6 +28,10 @@ pub enum AppError {
     /// A change the rules forbid even though every value is well formed.
     #[error("change conflicts with the current state")]
     Conflict,
+    /// Account creation at the first sign-in is being turned on, or the last
+    /// domain taken out, and no domain would be left to bound who may sign in.
+    #[error("creating accounts at sign-in needs at least one allowed domain")]
+    AutoCreateNeedsDomains,
     /// A query on a project whose `is_active` is off.
     #[error("project is inactive")]
     ProjectInactive,
@@ -131,6 +135,10 @@ impl AppError {
             Self::EditLocked => (StatusCode::FORBIDDEN, "edit_locked"),
             Self::InvalidInput => (StatusCode::UNPROCESSABLE_ENTITY, "invalid_input"),
             Self::Conflict => (StatusCode::CONFLICT, "conflict"),
+            Self::AutoCreateNeedsDomains => (
+                StatusCode::UNPROCESSABLE_ENTITY,
+                "auto_create_needs_domains",
+            ),
             Self::InvalidCredentials => (StatusCode::UNAUTHORIZED, "invalid_credentials"),
             Self::TooManyAttempts { .. } => (StatusCode::TOO_MANY_REQUESTS, "too_many_attempts"),
             Self::PasswordTooShort => (StatusCode::UNPROCESSABLE_ENTITY, "password_too_short"),

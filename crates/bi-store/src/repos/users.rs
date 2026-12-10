@@ -6,6 +6,7 @@ use sqlx::{Sqlite, SqliteExecutor, SqlitePool, Transaction};
 
 use crate::error::{StoreError, invalid_reference};
 use crate::models::User;
+use crate::repos::roles;
 
 /// Creates a user holding `role_id`. The email is stored lowercased; the
 /// column is also `COLLATE NOCASE`, so a different case of an existing email
@@ -32,6 +33,40 @@ pub async fn create_admin(pool: &SqlitePool, email: &str, name: &str) -> Result<
     let user = read(&mut *tx, id).await?;
     tx.commit().await?;
     Ok(user)
+}
+
+/// Creates the account of a person who signed in with an identity provider and
+/// has none, bound to that identity and holding the empty viewer role. It is
+/// never the admin's. `None` when the role grants something (see
+/// `roles::sign_in_role`), and nothing is written then. An email or an
+/// identity that is taken is a `Conflict`: `BEGIN IMMEDIATE` takes the write
+/// lock first, so two first sign-ins of one person run one after the other and
+/// the second meets the unique index.
+pub async fn create_from_sign_in(
+    pool: &SqlitePool,
+    email: &str,
+    name: &str,
+    issuer: &str,
+    sub: &str,
+) -> Result<Option<User>, StoreError> {
+    let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
+    let Some(role_id) = roles::sign_in_role(&mut tx).await? else {
+        return Ok(None);
+    };
+    let id: i64 = sqlx::query_scalar(
+        "INSERT INTO users (email, name, oidc_issuer, oidc_sub, joined_by_sign_in) \
+         VALUES (?, ?, ?, ?, 1) RETURNING id",
+    )
+    .bind(email.to_lowercase())
+    .bind(name)
+    .bind(issuer)
+    .bind(sub)
+    .fetch_one(&mut *tx)
+    .await?;
+    assign(&mut tx, id, role_id).await?;
+    let user = read(&mut *tx, id).await?;
+    tx.commit().await?;
+    Ok(Some(user))
 }
 
 async fn insert(
