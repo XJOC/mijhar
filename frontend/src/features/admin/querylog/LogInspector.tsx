@@ -23,7 +23,7 @@ function Detail({ shown, controls, now, onClose }: Omit<LogInspectorProps, 'load
   const pickRun = (from: string | null) => (id: number) => select({ kind: 'run', id, from });
   if (shown.kind === 'run') {
     const { from } = shown;
-    return <RunDetail id={shown.id} now={now} onClose={onClose} onPickRun={pickRun(from)} onBack={from === null ? undefined : () => select({ kind: 'group', key: from })} />;
+    return <RunDetail id={shown.id} from={from} now={now} onClose={onClose} onPickRun={pickRun(from)} onBack={(key) => select({ kind: 'group', key })} />;
   }
   const { group } = shown;
   // A group's figures are whole whatever the status filter, so its detail is read without it.

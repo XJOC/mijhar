@@ -71,7 +71,7 @@ export function QueryLogPage() {
         )}
       </div>
       {sheet && shown !== null && (
-        <InspectorSheet label={t('querylog.details')} onClose={close}>
+        <InspectorSheet label={t('querylog.details')} className="mx-auto max-w-160" onClose={close}>
           <div aria-hidden="true" className="mx-auto mt-2 h-1 w-9 rounded-full bg-seam-strong" />
           {inspector(close)}
         </InspectorSheet>

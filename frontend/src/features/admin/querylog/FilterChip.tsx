@@ -19,6 +19,8 @@ interface FilterChipProps {
   value: string;
   /** Whether the filter narrows anything. */
   active: boolean;
+  /** The value is a name that tells what it is, so a phone has room for it alone. */
+  named?: boolean;
   /** Tells the page that a menu is open, so the counts it shows are read. */
   onMenu: (open: boolean) => void;
   children: (close: () => void) => ReactNode;
@@ -42,7 +44,7 @@ function MenuPanel({ title, close, onMenu, children }: { title: string; close: (
   );
 }
 
-export function FilterChip({ label, value, active, onMenu, children }: FilterChipProps) {
+export function FilterChip({ label, value, active, named = false, onMenu, children }: FilterChipProps) {
   return (
     <Popover
       sheet
@@ -51,7 +53,7 @@ export function FilterChip({ label, value, active, onMenu, children }: FilterChi
       triggerClassName={`${CHIP} ${active ? 'border-seam-strong' : 'border-seam hover:border-seam-strong'}`}
       trigger={
         <>
-          <span className="font-normal text-muted">{label}</span>
+          <span className={`font-normal text-muted ${named && active ? 'max-phone:sr-only' : ''}`}>{label}</span>
           <span className="max-w-45 truncate max-phone:max-w-none max-phone:flex-1 max-phone:text-start">{value}</span>
           <Icon name="chevronDown" size={14} className="text-muted" />
         </>

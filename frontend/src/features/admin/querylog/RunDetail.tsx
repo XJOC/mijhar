@@ -16,8 +16,9 @@ import { useRunAround } from './useLogData';
 interface RunDetailProps {
   id: number;
   now: Date;
-  /** Back to the card the run was opened from; absent when it was opened from the run list. */
-  onBack: (() => void) | undefined;
+  /** The group the run was opened from, null from the run list. */
+  from: string | null;
+  onBack: (key: string) => void;
   onPickRun: (runId: number) => void;
   onClose: (() => void) | undefined;
 }
@@ -35,8 +36,8 @@ function figures(run: LogRun) {
     <>
       {actorName(run)}
       {run.user !== null && (
-        <span dir="ltr" className="block font-mono text-mono-small text-muted">
-          {run.user.email}
+        <span className="block font-mono text-mono-small text-muted">
+          <bdi dir="ltr">{run.user.email}</bdi>
         </span>
       )}
     </>
@@ -53,15 +54,16 @@ function figures(run: LogRun) {
   ] as const;
 }
 
-function Loaded({ around, now, onBack, onPickRun, onClose }: Omit<RunDetailProps, 'id'> & { around: LogAround }) {
+function Loaded({ around, now, from, onBack, onPickRun, onClose }: Omit<RunDetailProps, 'id'> & { around: LogAround }) {
   const { run } = around;
   const subject = runSubject(run);
   const title = subjectTitle(subject);
   const sentence = errorSentence(run.error_code);
   return (
     <>
-      {onBack !== undefined && (
-        <button type="button" onClick={onBack} className="-mx-2 -mt-1.5 -mb-2 inline-flex h-7 max-w-full items-center gap-1.5 self-start rounded-sm px-2 text-label font-medium text-ink-2 hover:bg-panel-2 hover:text-ink">
+      {/* An address may name any group; the way back is offered only to the run's own. */}
+      {from === around.key && (
+        <button type="button" onClick={() => onBack(around.key)} className="-mx-2 -mt-1.5 -mb-2 inline-flex h-7 max-w-full items-center gap-1.5 self-start rounded-sm px-2 text-label font-medium text-ink-2 hover:bg-panel-2 hover:text-ink">
           <Icon name="chevronForward" size={14} className="ltr:-scale-x-100" />
           <span className="truncate">{title}</span>
         </button>

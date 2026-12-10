@@ -7,7 +7,7 @@ import { secondsClock, shortDay } from './logTime';
 import { actorName, causeWord, rowsText, runSubject, seconds, sourceTag, STATUS_TONE, statusWord, subjectTitle } from './logWords';
 import { Dot, Figures } from './marks';
 
-export const RUN_COLUMNS = 'grid-cols-[6rem_8rem_minmax(0,1fr)_8.5rem_4.75rem_4.75rem]';
+export const RUN_COLUMNS = 'grid-cols-[6rem_8rem_minmax(0,1fr)_8.5rem_5.75rem_4.75rem]';
 
 interface RunRowProps {
   run: LogRun;

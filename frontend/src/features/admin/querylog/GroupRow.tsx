@@ -7,7 +7,7 @@ import { FAILED, runsText, seconds, stateLine, stateOf, stripAlt, subjectTitle }
 import { Dot, Figures } from './marks';
 import { RunStrip } from './RunStrip';
 
-export const CARD_COLUMNS = 'grid-cols-[minmax(0,1fr)_8.5rem_11.5rem_4.75rem_5.25rem]';
+export const CARD_COLUMNS = 'grid-cols-[minmax(0,1fr)_8.5rem_11.5rem_5.5rem_6rem]';
 
 interface GroupRowProps {
   group: LogGroup;
@@ -31,11 +31,11 @@ function Figured({ group, duration }: { group: LogGroup; duration: string }) {
     <>
       <div role="gridcell" className={`${CELL} justify-items-end text-end`}>
         <span className="font-mono text-figure text-ink @max-[640px]:hidden">{formatNumber(group.runs)}</span>
-        <span className="text-label-small text-muted @max-[640px]:hidden">{group.failed > 0 && <Figures text={fill(t('querylog.failed_n'), { count: formatNumber(group.failed) })} small />}</span>
+        <span className="text-label-small whitespace-nowrap text-muted @max-[640px]:hidden">{group.failed > 0 && <Figures text={fill(t('querylog.failed_n'), { count: formatNumber(group.failed) })} small />}</span>
       </div>
       <div role="gridcell" className={`${CELL} justify-items-end text-end`}>
         <span className="font-mono text-figure text-ink-2 @max-[640px]:hidden">{duration}</span>
-        <span className="text-label-small text-muted @max-[640px]:hidden">
+        <span className="text-label-small whitespace-nowrap text-muted @max-[640px]:hidden">
           <Figures text={fill(t('querylog.longest'), { time: seconds(group.max_ms) })} small />
         </span>
       </div>

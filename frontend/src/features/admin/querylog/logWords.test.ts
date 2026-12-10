@@ -39,7 +39,7 @@ test('a group that needs no attention says only what it knows', () => {
 
 test('the line under the state follows the rule that named it', () => {
   expect(stateLine({ ...GROUP, state: 'slow' }, NOW)).toBe('فوق نصف المهلة');
-  expect(stateLine({ ...GROUP, state: 'cut' }, NOW)).toBe('عند حد الصفوف أو الحجم');
+  expect(stateLine({ ...GROUP, state: 'cut' }, NOW)).toBe('عند حد النتيجة');
   expect(stateLine({ ...GROUP, state: 'failing', streak_started_at: '2026-12-01 09:00:00' }, NOW)).toBe('منذ 1 ديسمبر');
   expect(stateLine(GROUP, NOW)).toBe('قبل ساعة');
 });

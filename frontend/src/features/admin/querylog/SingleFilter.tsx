@@ -94,7 +94,7 @@ function UserOptions({ facets, picked, total, choose }: { facets: LogFacets; pic
 export function UserFilter({ facets, picked, onChange, onMenu, total }: SingleFilterProps & { total: number | null }) {
   const name = usePickedName({ facets, picked });
   return (
-    <FilterChip label={t('querylog.filter.user')} value={name} active={picked !== null} onMenu={onMenu}>
+    <FilterChip label={t('querylog.filter.user')} value={name} active={picked !== null} named onMenu={onMenu}>
       {(close) =>
         facets === undefined ? (
           <div className="p-2.5">
@@ -123,7 +123,7 @@ export function DatabaseFilter({ facets, picked, onChange, onMenu }: SingleFilte
   const value = picked === null ? t('querylog.all') : (named?.name ?? '…');
   const total = facets?.project.reduce((sum, database) => sum + database.runs, 0) ?? null;
   return (
-    <FilterChip label={t('querylog.filter.project')} value={value} active={picked !== null} onMenu={onMenu}>
+    <FilterChip label={t('querylog.filter.project')} value={value} active={picked !== null} named onMenu={onMenu}>
       {(close) => {
         const choose = (id: number | null) => {
           onChange(id);

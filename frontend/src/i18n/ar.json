@@ -1676,7 +1676,7 @@
   "querylog.line.latest_timeout": "آخرها {when}",
   "querylog.line.latest_failure": "آخره {when}",
   "querylog.line.slow": "فوق نصف المهلة",
-  "querylog.line.cut": "عند حد الصفوف أو الحجم",
+  "querylog.line.cut": "عند حد النتيجة",
   "querylog.group.explorer": "تصفح الجداول",
   "querylog.group.export": "تصدير الجداول",
   "querylog.group.editor": "تجارب المحرر",
