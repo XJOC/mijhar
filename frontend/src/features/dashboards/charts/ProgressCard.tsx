@@ -19,7 +19,7 @@ function Track({ progress }: { progress: Progress }) {
   const overshoot = progress.tone === 'bad' ? 'bg-down' : 'bg-up';
   return (
     <div aria-hidden="true" className="relative my-1 h-3 rounded-e-[3px] bg-grid">
-      <div className="absolute inset-y-0 start-0 rounded-e-[3px] bg-accent" style={{ width: `${(progress.fill * 100).toFixed(2)}%` }} />
+      <div className="absolute inset-y-0 start-0 rounded-e-[3px] bg-series-1" style={{ width: `${(progress.fill * 100).toFixed(2)}%` }} />
       {progress.over && (
         <div
           className={`absolute inset-y-0 end-0 rounded-e-[3px] ${overshoot}`}

@@ -63,7 +63,7 @@ export function BarList({ data, marks, stamp }: BarListProps) {
               <span className="flex min-w-0 items-center gap-2 @max-[292px]:contents">
                 <span
                   aria-hidden="true"
-                  className="h-4 w-(--bar-inline) min-w-0 rounded-e-[3px] bg-accent @max-[292px]:col-span-2 @max-[292px]:row-start-2 @max-[292px]:h-2 @max-[292px]:w-(--bar-stacked)"
+                  className="h-4 w-(--bar-inline) min-w-0 rounded-e-[3px] bg-series-1 @max-[292px]:col-span-2 @max-[292px]:row-start-2 @max-[292px]:h-2 @max-[292px]:w-(--bar-stacked)"
                   style={barStyle(value, largest)}
                 />
                 <span

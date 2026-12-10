@@ -40,7 +40,7 @@ function figureOf(step: FunnelStep): string | null {
 function Track({ share }: { share: number }) {
   return (
     <div aria-hidden="true" className="relative h-2.5 rounded-e-[3px] bg-grid">
-      <div className="absolute inset-y-0 start-0 rounded-e-[3px] bg-accent" style={{ width: `${(Math.min(share, 1) * 100).toFixed(1)}%` }} />
+      <div className="absolute inset-y-0 start-0 rounded-e-[3px] bg-series-1" style={{ width: `${(Math.min(share, 1) * 100).toFixed(1)}%` }} />
     </div>
   );
 }

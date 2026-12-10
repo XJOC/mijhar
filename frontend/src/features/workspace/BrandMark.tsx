@@ -1,28 +1,24 @@
 import { Link } from 'react-router';
 
+import { useTheme } from '../../components/theme';
 import { t } from '../../i18n';
+import { IdentityBrand } from '../identity/BrandLockup';
+import { displayName } from '../identity/brand';
+import { useIdentity } from '../identity/useIdentity';
 
-/** The magnifier with an accent pupil. */
-export function BrandGlyph({ size }: { size: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-      <circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" strokeWidth="2.2" />
-      <circle cx="10.5" cy="10.5" r="2.2" fill="var(--color-accent)" />
-      <path d="M15.5 15.5 21 21" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-/** The mark and the wordmark; it leads home. */
+/** The organization's logo and name (DESIGN.md, Top bar); it leads home. */
 export function BrandMark() {
+  const identity = useIdentity();
+  const theme = useTheme();
+  const name = identity.data === undefined ? t('app.name') : displayName(identity.data.product_name);
   return (
     <Link
       to="/"
-      aria-label={`${t('app.name')}${t('list.comma')} ${t('workspace.home')}`}
-      className="flex items-center gap-2 rounded-sm ps-1.5 pe-2.5 text-title font-semibold text-ink no-underline"
+      aria-label={`${name}${t('list.comma')} ${t('workspace.home')}`}
+      data-brand-mark
+      className="flex max-w-72 min-w-0 items-center rounded-sm ps-1.5 pe-2.5 text-title font-semibold text-ink no-underline max-phone:max-w-40"
     >
-      <BrandGlyph size={20} />
-      {t('app.name')}
+      <IdentityBrand size="bar" theme={theme} />
     </Link>
   );
 }

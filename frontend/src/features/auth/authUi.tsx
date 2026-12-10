@@ -2,8 +2,9 @@ import { useId, useState, type ReactNode } from 'react';
 
 import { Icon } from '../../components/icons';
 import { SkeletonBar } from '../../components/Skeleton';
+import { useTheme } from '../../components/theme';
 import { t } from '../../i18n';
-import { BrandGlyph } from '../workspace/BrandMark';
+import { IdentityBrand } from '../identity/BrandLockup';
 import { PASSWORD_MAX, passwordLength } from './passwordRules';
 
 /** The signed-out pages and the dialog share these, so a field looks the same everywhere (DESIGN.md, Auth card). */
@@ -58,11 +59,11 @@ interface AuthCardProps {
 }
 
 export function AuthCard({ title, subtitle, children }: AuthCardProps) {
+  const theme = useTheme();
   return (
     <div className="flex w-full max-w-100 flex-col gap-4.5 rounded-md border border-seam bg-panel p-5 phone:p-7">
-      <div className="flex items-center gap-2.5 text-headline font-semibold">
-        <BrandGlyph size={30} />
-        {t('app.name')}
+      <div className="flex min-w-0 items-center text-headline font-semibold">
+        <IdentityBrand size="login" theme={theme} />
       </div>
       <div>
         <h1 className="text-headline font-semibold text-balance">{title}</h1>

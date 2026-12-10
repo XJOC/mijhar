@@ -27,8 +27,8 @@ function Pair({ points, marked }: Pick<DrawingProps, 'points' | 'marked'>) {
     <>
       {now !== null && before !== null && <line x1={before.x} x2={now.x} y1={before.y} y2={before.y} className="stroke-prev" strokeDasharray="2 3" />}
       {before !== null && <circle cx={before.x} cy={before.y} r={3.5} className="fill-panel stroke-prev" strokeWidth={1.75} />}
-      {last !== null && marked !== points.length - 1 && <circle cx={last.x} cy={last.y} r={3} className="fill-accent" />}
-      {now !== null && <circle cx={now.x} cy={now.y} r={4.5} className="fill-accent stroke-panel" strokeWidth={2} />}
+      {last !== null && marked !== points.length - 1 && <circle cx={last.x} cy={last.y} r={3} className="fill-series-1" />}
+      {now !== null && <circle cx={now.x} cy={now.y} r={4.5} className="fill-series-1 stroke-panel" strokeWidth={2} />}
     </>
   );
 }
@@ -60,7 +60,7 @@ function TrendDrawing(props: DrawingProps) {
   return (
     <svg width={frame.width} height={frame.height} aria-hidden="true" className="absolute inset-0 overflow-visible">
       {frame.rules && points.some((point) => point !== null) && <Rules series={props.series} frame={frame} points={points} />}
-      <path d={trendPath(points)} fill="none" className="stroke-accent" strokeWidth={1.75} strokeLinejoin="round" strokeLinecap="round" />
+      <path d={trendPath(points)} fill="none" className="stroke-series-1" strokeWidth={1.75} strokeLinejoin="round" strokeLinecap="round" />
       <Pair points={points} marked={marked} />
     </svg>
   );

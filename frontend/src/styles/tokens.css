@@ -63,6 +63,17 @@
     }
   }
 
+  /* After an identity is saved, the new mark rises 4px out of a blur. */
+  --animate-arrive: arrive 360ms var(--ease-standard);
+
+  @keyframes arrive {
+    from {
+      opacity: 0;
+      filter: blur(3px);
+      translate: 0 4px;
+    }
+  }
+
   /* A dialog under the top bar settles into place from 6px above. */
   --animate-rise: rise 180ms var(--ease-standard);
 
@@ -109,6 +120,16 @@
   --color-chart-3: #7b93f0;
   --color-chart-4: #c49117;
   --color-chart-5: #e2689a;
+  /*
+   * What a chart draws its series in (DESIGN.md, Chart colour modes): the accent
+   * for a single or first series, then the fixed slots from the second. The
+   * organization's identity replaces them (features/identity).
+   */
+  --color-series-1: var(--color-accent);
+  --color-series-2: var(--color-chart-2);
+  --color-series-3: var(--color-chart-3);
+  --color-series-4: var(--color-chart-4);
+  --color-series-5: var(--color-chart-5);
   --color-grid: #21252c;
   --color-skel: #22262d;
   --color-syntax-keyword: #6cc6e2;
@@ -148,6 +169,12 @@
   --color-chart-3: #3f5fd6;
   --color-chart-4: #a77800;
   --color-chart-5: #c2336f;
+  /* Declared again so they resolve against the light values, on the PDF's probe too. */
+  --color-series-1: var(--color-accent);
+  --color-series-2: var(--color-chart-2);
+  --color-series-3: var(--color-chart-3);
+  --color-series-4: var(--color-chart-4);
+  --color-series-5: var(--color-chart-5);
   --color-grid: #eceef1;
   --color-skel: #eceef1;
   --color-syntax-keyword: #0b6f8f;
@@ -298,6 +325,20 @@
   .font-mono {
     font-feature-settings: 'tnum' 1;
     font-variant-ligatures: none;
+  }
+
+  /* For half a second after a save, accent fills cross-fade to the new colour and the brand mark arrives. */
+  .identity-handoff :is(*, *::before, *::after) {
+    transition:
+      background-color 240ms var(--ease-standard),
+      border-color 240ms var(--ease-standard),
+      color 240ms var(--ease-standard),
+      fill 240ms var(--ease-standard),
+      stroke 240ms var(--ease-standard);
+  }
+
+  .identity-handoff [data-brand-mark] {
+    animation: var(--animate-arrive);
   }
 
   @media (prefers-reduced-motion: reduce) {

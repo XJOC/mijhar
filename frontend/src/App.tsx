@@ -22,6 +22,7 @@ import { LazyRowsPage } from './features/dashboards/lazyRows';
 import { LazyDashboardEditorPage, LazyEditWidgetPage, LazyNewFromTablePage, LazyNewWidgetPage } from './features/editor/lazyRoutes';
 import { LazyAlertLeavePage, LazyReportLeavePage } from './features/mail/lazyRoutes';
 import { LazyPublicPage } from './features/public/lazyRoutes';
+import { IdentitySync } from './features/identity/IdentitySync';
 import { DataGuard } from './features/workspace/DataGuard';
 import { LEGACY_ROUTES } from './features/workspace/legacyRoutes';
 import {
@@ -48,6 +49,7 @@ initTheme();
 function Root() {
   return (
     <>
+      <IdentitySync />
       <Outlet />
       <ScrollRestoration />
     </>
