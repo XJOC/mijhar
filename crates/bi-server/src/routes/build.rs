@@ -7,8 +7,10 @@ use axum::extract::FromRequestParts;
 use axum::http::request::Parts;
 use bi_engine::EngineError;
 use bi_engine::source::SourceKind;
+use bi_store::StoreError;
 use bi_store::builder::{BuilderDef, generate_sql};
-use bi_store::models::{Dashboard, Project, User, UserPermissions};
+use bi_store::folder_tree::FolderTree;
+use bi_store::models::{Dashboard, Folder, Project, User, UserPermissions};
 use bi_store::repos::locks::{self, DashboardLocks};
 use bi_store::repos::{dashboards, folders, permissions, widgets};
 use sqlx::SqlitePool;
@@ -26,6 +28,7 @@ use crate::state::AppState;
 pub struct BuildUser {
     pub user: User,
     perms: UserPermissions,
+    tree: FolderTree,
     access: FolderAccess,
 }
 
@@ -43,6 +46,7 @@ impl FromRequestParts<AppState> for BuildUser {
         Ok(Self {
             user,
             perms,
+            tree,
             access,
         })
     }
@@ -82,6 +86,42 @@ impl BuildUser {
         } else {
             Err(AppError::Forbidden)
         }
+    }
+
+    /// The folder to put a folder in: one they build in, or none, which makes
+    /// it a project and is the admin's.
+    pub fn require_parent(&self, parent_id: Option<i64>) -> Result<(), AppError> {
+        match parent_id {
+            Some(id) => self.require_folder(id),
+            None => rbac::require_admin(self.user.role),
+        }
+    }
+
+    /// A folder the user may rename, move or delete, which takes building in
+    /// the folder it is in. A missing one is `404`.
+    pub fn managed_folder(&self, id: i64) -> Result<&Folder, AppError> {
+        let folder = self.tree.get(id).ok_or(StoreError::NotFound)?;
+        self.require_parent(folder.parent_id)?;
+        Ok(folder)
+    }
+
+    /// Whether the folder has a place in the user's tree.
+    pub fn lists(&self, folder_id: i64) -> bool {
+        self.access.lists(folder_id)
+    }
+
+    /// A folder moves with all it holds, so one dashboard under it that does
+    /// not move keeps it where it is.
+    pub async fn require_movable(&self, pool: &SqlitePool, id: i64) -> Result<(), AppError> {
+        if self.is_admin() {
+            return Ok(());
+        }
+        let under: Vec<i64> = rbac::with_all_under(&self.tree, vec![id])
+            .into_iter()
+            .collect();
+        let set = locks::in_folders(pool, &under).await?;
+        let locked = rbac::locks::move_locked(self.user.role, &self.perms, &set);
+        rbac::locks::require_unlocked(locked)
     }
 
     /// A dashboard in a folder the user builds in. A missing one is `404`.

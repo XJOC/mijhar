@@ -1,6 +1,7 @@
-//! `/admin/folders`: the whole tree as a flat list, and creating, renaming,
-//! moving and deleting folders. A folder without a parent is a project. The
-//! rules that keep the tree a tree are `bi-store`'s.
+//! `/admin/folders`: the tree as a flat list, and creating, renaming, moving
+//! and deleting folders. A folder without a parent is a project. A builder
+//! does all of it under the folders they build in (`routes::build`); the rules
+//! that keep the tree a tree are `bi-store`'s.
 
 use axum::Json;
 use axum::extract::State;
@@ -14,6 +15,7 @@ use serde::{Deserialize, Serialize};
 use crate::auth::AdminUser;
 use crate::error::AppError;
 use crate::rbac;
+use crate::routes::build::BuildUser;
 use crate::routes::input::{JsonBody, PathParams, not_blank, require};
 use crate::state::AppState;
 
@@ -71,12 +73,14 @@ fn refused(error: FolderError) -> AppError {
     }
 }
 
+/// Every folder for an admin; for a builder those of their tree.
 pub async fn list(
-    _admin: AdminUser,
+    user: BuildUser,
     State(state): State<AppState>,
 ) -> Result<Json<Vec<FolderBody>>, AppError> {
     let folders = folders::list(&state.pool).await?;
-    Ok(Json(folders.into_iter().map(FolderBody::from).collect()))
+    let listed = folders.into_iter().filter(|folder| user.lists(folder.id));
+    Ok(Json(listed.map(FolderBody::from).collect()))
 }
 
 #[derive(Debug, Serialize)]
@@ -105,10 +109,11 @@ pub async fn viewers(
 }
 
 pub async fn create(
-    _admin: AdminUser,
+    user: BuildUser,
     State(state): State<AppState>,
     JsonBody(body): JsonBody<FolderFields>,
 ) -> Result<(StatusCode, Json<FolderBody>), AppError> {
+    user.require_parent(body.parent_id)?;
     let folder = folders::create(&state.pool, &body.checked()?)
         .await
         .map_err(refused)?;
@@ -116,11 +121,16 @@ pub async fn create(
 }
 
 pub async fn update(
-    _admin: AdminUser,
+    user: BuildUser,
     State(state): State<AppState>,
     PathParams(id): PathParams<i64>,
     JsonBody(body): JsonBody<FolderFields>,
 ) -> Result<Json<FolderBody>, AppError> {
+    let parent = user.managed_folder(id)?.parent_id;
+    user.require_parent(body.parent_id)?;
+    if body.parent_id != parent {
+        user.require_movable(&state.pool, id).await?;
+    }
     let folder = folders::update(&state.pool, id, &body.checked()?)
         .await
         .map_err(refused)?;
@@ -128,10 +138,11 @@ pub async fn update(
 }
 
 pub async fn delete(
-    _admin: AdminUser,
+    user: BuildUser,
     State(state): State<AppState>,
     PathParams(id): PathParams<i64>,
 ) -> Result<StatusCode, AppError> {
+    user.managed_folder(id)?;
     folders::delete(&state.pool, id).await?;
     Ok(StatusCode::NO_CONTENT)
 }

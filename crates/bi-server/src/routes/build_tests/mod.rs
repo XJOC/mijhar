@@ -10,6 +10,7 @@
 mod access;
 mod cards;
 mod databases;
+mod folders;
 mod guards;
 mod locks;
 mod preview;

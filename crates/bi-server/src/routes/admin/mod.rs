@@ -1,6 +1,7 @@
 //! `/admin/*`: every handler takes `AdminUser` first, so the admin check
-//! lives in that extractor and nowhere else. The build routes of dashboards,
-//! tabs and cards take `BuildUser` first instead, and check the folder.
+//! lives in that extractor and nowhere else. The build routes of folders,
+//! dashboards, tabs and cards take `BuildUser` first instead, and check the
+//! folder.
 
 pub(super) mod alerts;
 mod arrangement;
@@ -139,10 +140,6 @@ mod tests {
         (Method::DELETE, "/api/v1/admin/projects/1"),
         (Method::POST, "/api/v1/admin/projects/1/test"),
         (Method::PUT, "/api/v1/admin/projects/1/labels/orders"),
-        (Method::GET, "/api/v1/admin/folders"),
-        (Method::POST, "/api/v1/admin/folders"),
-        (Method::PUT, "/api/v1/admin/folders/1"),
-        (Method::DELETE, "/api/v1/admin/folders/1"),
         (Method::GET, "/api/v1/admin/folders/1/viewers"),
         (Method::GET, "/api/v1/admin/mail"),
         (Method::GET, "/api/v1/admin/alerts"),
@@ -171,9 +168,13 @@ mod tests {
         (Method::GET, "/api/v1/admin/query-logs/1/around"),
     ];
 
-    /// The admin routes a written role that builds may use too, in its folders
-    /// (rule 16 of section 7).
+    /// The admin routes a role that builds may use too, in its folders (rule 16
+    /// of section 7).
     const BUILD_ROUTES: &[(Method, &str)] = &[
+        (Method::GET, "/api/v1/admin/folders"),
+        (Method::POST, "/api/v1/admin/folders"),
+        (Method::PUT, "/api/v1/admin/folders/1"),
+        (Method::DELETE, "/api/v1/admin/folders/1"),
         (Method::POST, "/api/v1/admin/dashboards"),
         (Method::PUT, "/api/v1/admin/dashboards/1"),
         (Method::DELETE, "/api/v1/admin/dashboards/1"),

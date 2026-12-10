@@ -128,8 +128,9 @@ impl FolderAccess {
     }
 }
 
-/// A grant holds for its folder and everything under it.
-fn with_all_under(tree: &FolderTree, granted: Vec<i64>) -> HashSet<i64> {
+/// A grant holds for its folder and everything under it, and a folder that
+/// moves takes the same with it.
+pub fn with_all_under(tree: &FolderTree, granted: Vec<i64>) -> HashSet<i64> {
     let mut found = HashSet::new();
     let mut next = granted;
     while let Some(id) = next.pop() {
