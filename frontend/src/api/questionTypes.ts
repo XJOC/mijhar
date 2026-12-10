@@ -19,7 +19,7 @@ export interface QuestionSummary {
   project_id: number;
   /** "2026-12-09 10:00:00", as the server stores it. */
   updated_at: string;
-  /** Every dashboard that shows it, the user's to see or not. */
+  /** Every dashboard that shows it, the user's to see or not, those in the trash too. */
   dashboard_count: number;
 }
 
@@ -54,6 +54,8 @@ export interface Question {
   dashboards: QuestionDashboard[];
   /** How many others show it. */
   hidden_dashboards: number;
+  /** Dashboards showing it that are in the trash: counted, never named, and in neither field above. */
+  trashed_dashboards: number;
 }
 
 /** The body of POST and PUT /admin/questions. */

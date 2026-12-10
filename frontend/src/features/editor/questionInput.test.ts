@@ -20,6 +20,7 @@ const question: Question = {
   lock: null,
   dashboards: [],
   hidden_dashboards: 0,
+  trashed_dashboards: 0,
 };
 
 const listed: DashboardFilter = { name: 'city', label: 'City', kind: 'text', multiple: false, allowed_values: [], values_query: { project_id: 2 } };
