@@ -144,3 +144,85 @@ async fn an_answer_over_the_byte_cap_is_refused() {
     let error = fetch_from(&list, KEY).await.unwrap_err();
     assert!(matches!(error, FetchError::TooLarge), "{error}");
 }
+
+/// Fetches an empty Metabase after `set` changed what it answers.
+async fn fetch_with(set: &[(&str, String)]) -> TestResult<FetchError> {
+    let (dir, server) = empty(true).await?;
+    for (route, body) in set {
+        let path = dir.path().join("api").join(route);
+        fs::create_dir_all(path.parent().ok_or("no parent")?)?;
+        fs::write(path, body)?;
+    }
+    match fetch_from(&server.url, KEY).await {
+        Ok(read) => Err(format!("it was read: {read:?}").into()),
+        Err(error) => Ok(error),
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_list_that_is_a_string_does_not_put_the_string_in_the_error() {
+    let error = fetch_with(&[("card", r#""body-sentinel-3318""#.to_owned())])
+        .await
+        .unwrap();
+    let said = all_of(&error);
+    assert!(!said.contains("body-sentinel"), "{said}");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn one_element_over_its_cap_is_refused() {
+    let card = format!(r#"[{{"id": 1, "name": "{}"}}]"#, "x".repeat(9 << 20));
+    let error = fetch_with(&[("card", card)]).await.unwrap();
+    assert!(matches!(error, FetchError::TooLarge), "{error}");
+}
+
+/// The import copies a question's SQL for every card that shows it, so a
+/// small answer could otherwise grow without bound.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_question_shown_too_many_times_is_refused() {
+    let sql = "x".repeat(1 << 20);
+    let card = format!(
+        r#"[{{"id": 1, "name": "q", "dataset_query": {{"type": "native",
+             "native": {{"query": "{sql}"}}}}}}]"#
+    );
+    let shown = vec![r#"{"card_id": 1}"#; 100].join(",");
+    let dashboard = format!(r#"{{"id": 2, "name": "d", "dashcards": [{shown}]}}"#);
+    let error = fetch_with(&[
+        ("card", card),
+        ("dashboard-list", r#"[{"id": 2}]"#.to_owned()),
+        ("dashboard/2", dashboard),
+    ])
+    .await
+    .unwrap();
+    assert!(matches!(error, FetchError::ExportTooLarge), "{error}");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_collection_too_deep_or_too_long_named_is_refused() {
+    let deep = format!(
+        r#"[{{"id": 1, "name": "c", "location": "{}"}}]"#,
+        "/1".repeat(60)
+    );
+    let long = format!(r#"[{{"id": 1, "name": "{}"}}]"#, "x".repeat(300));
+    for listed in [deep, long] {
+        let error = fetch_with(&[("collection", listed)]).await.unwrap();
+        assert!(matches!(error, FetchError::TooMany { .. }), "{error}");
+    }
+}
+
+/// Table ids are counted before any of them is asked for.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn more_tables_than_the_limit_are_refused_before_they_are_requested() {
+    let joins: Vec<String> = (1..=2001)
+        .map(|id| format!(r#"{{"source-table": {id}}}"#))
+        .collect();
+    let card = format!(
+        r#"[{{"id": 1, "name": "q", "dataset_query": {{"type": "query",
+             "query": {{"joins": [{}]}}}}}}]"#,
+        joins.join(",")
+    );
+    let error = fetch_with(&[("card", card)]).await.unwrap();
+    assert!(
+        matches!(error, FetchError::TooMany { what: "tables", .. }),
+        "{error}"
+    );
+}

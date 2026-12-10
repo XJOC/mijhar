@@ -111,11 +111,31 @@ pub async fn run(db: &Path, args: ImportArgs, secret: Secret) -> Result<(), Impo
     let (summary, report) = tokio::select! {
         done = import_from(&metabase, &options) => done?,
         () = crate::shutdown_signal() => return Err(ImportCommandError::Interrupted),
+        () = hung_up() => return Err(ImportCommandError::Interrupted),
     };
     say(&counts(&summary));
     // The report is the output the user asked for, so it goes to stdout.
     let _ = io::stdout().lock().write_all(report.as_bytes());
     Ok(())
+}
+
+/// The terminal closed. Without this the process would die with the export
+/// still on the disk.
+#[cfg(unix)]
+async fn hung_up() {
+    use tokio::signal::unix::{SignalKind, signal};
+
+    match signal(SignalKind::hangup()) {
+        Ok(mut hangups) => {
+            hangups.recv().await;
+        }
+        Err(_) => std::future::pending().await,
+    }
+}
+
+#[cfg(not(unix))]
+async fn hung_up() {
+    std::future::pending().await
 }
 
 fn counts(read: &Summary) -> String {

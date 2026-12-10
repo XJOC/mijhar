@@ -66,10 +66,15 @@ impl Metabase {
         }
         // No redirects: `reqwest` carries a custom header such as the key to
         // whatever host a redirect names.
-        let http = Client::builder()
+        let mut builder = Client::builder()
             .redirect(redirect::Policy::none())
             .connect_timeout(CONNECT_TIMEOUT)
-            .timeout(REQUEST_TIMEOUT)
+            .timeout(REQUEST_TIMEOUT);
+        // Over `http` a proxy from the environment would read the key.
+        if url.scheme() == "http" {
+            builder = builder.no_proxy();
+        }
+        let http = builder
             .build()
             .map_err(|source| FetchError::Client(source.without_url()))?;
         Ok(Self {

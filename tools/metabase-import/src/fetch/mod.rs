@@ -4,13 +4,14 @@
 
 mod client;
 mod filter;
+mod limits;
 mod mail;
 mod output;
 mod refs;
 mod schema;
 mod stream;
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 use std::io;
 use std::path::Path;
 
@@ -20,15 +21,11 @@ pub use client::{Metabase, Secret};
 pub use filter::Shape;
 
 use filter::Filtered;
+use limits::{
+    MAX_CARDS, MAX_COLLECTIONS, MAX_DASHBOARDS, MAX_DATABASES, MAX_FIELDS, MAX_MAILINGS,
+    MAX_TABLES, Shown, within,
+};
 use output::{ArrayFile, Budget, MAX_EXPORT_BYTES};
-
-const MAX_CARDS: usize = 10_000;
-const MAX_DASHBOARDS: usize = 2_000;
-const MAX_COLLECTIONS: usize = 10_000;
-const MAX_FIELDS: usize = 20_000;
-const MAX_TABLES: usize = 2_000;
-const MAX_DATABASES: usize = 200;
-const MAX_MAILINGS: usize = 5_000;
 
 #[derive(Debug, thiserror::Error)]
 pub enum FetchError {
@@ -50,17 +47,20 @@ pub enum FetchError {
     Redirect,
     #[error("Metabase answered {status} for /api/{path}")]
     Status { path: String, status: u16 },
-    #[error("an answer from Metabase is larger than 64 MiB")]
+    #[error("an answer from Metabase, or one item of it, is larger than this command takes")]
     TooLarge,
     #[error("the export is larger than 64 MiB")]
     ExportTooLarge,
     #[error("Metabase has more than {limit} {what}")]
     TooMany { what: &'static str, limit: usize },
-    #[error("/api/{path} did not answer with the JSON Metabase answers with")]
+    // Not the parser's own message: it can quote the response.
+    #[error(
+        "/api/{path} did not answer with the JSON Metabase answers with (line {line}, column {column})"
+    )]
     Parse {
         path: String,
-        #[source]
-        source: serde_json::Error,
+        line: usize,
+        column: usize,
     },
     #[error("/api/{path} did not answer as Metabase does: {source}")]
     Shape {
@@ -95,6 +95,8 @@ pub struct Summary {
 struct Wanted {
     fields: BTreeSet<i64>,
     tables: BTreeSet<i64>,
+    /// The size of each question, for what the dashboards show.
+    cards: HashMap<i64, u64>,
 }
 
 /// Writes the export of `metabase` into `dir`, which must be empty: the files
@@ -148,7 +150,12 @@ async fn cards(
             refs::fields(query, &mut wanted.fields);
             refs::tables(query, &mut wanted.tables);
         }
-        file.push(&card)
+        let before = file.budget.0;
+        file.push(&card)?;
+        if let Some(id) = card.get("id").and_then(Value::as_i64) {
+            wanted.cards.insert(id, before - file.budget.0);
+        }
+        Ok(())
     })
     .await?;
     let (count, budget) = file.finish()?;
@@ -164,13 +171,7 @@ async fn dashboard_ids(metabase: &Metabase) -> Result<BTreeSet<i64>, FetchError>
             source: Shape("a dashboard has no numeric id".to_owned()),
         })?;
         ids.insert(id);
-        if ids.len() > MAX_DASHBOARDS {
-            return Err(FetchError::TooMany {
-                what: "dashboards",
-                limit: MAX_DASHBOARDS,
-            });
-        }
-        Ok(())
+        within(ids.len(), MAX_DASHBOARDS, "dashboards")
     })
     .await
 }
@@ -184,9 +185,11 @@ async fn dashboards(
     let folder = dir.join("dashboards");
     std::fs::create_dir(&folder).map_err(FetchError::Write)?;
     let ids = dashboard_ids(metabase).await?;
+    let mut shown = Shown::new(std::mem::take(&mut wanted.cards));
     for id in &ids {
         let path = format!("dashboard/{id}");
         let dashboard = shaped(&path, filter::dashboard(one(metabase, &path).await?))?;
+        shown.add(&dashboard)?;
         for part in ["parameters", "dashcards", "ordered_cards"] {
             if let Some(part) = dashboard.get(part) {
                 refs::fields(part, &mut wanted.fields);
@@ -206,6 +209,7 @@ async fn collections(
     let file = ArrayFile::create(&path, "collections", MAX_COLLECTIONS, budget)?;
     let response = metabase.get("collection").await?;
     let file = stream::list(response, "collection", file, |file, raw| {
+        limits::collection(&raw)?;
         file.push(&shaped("collection", schema::collection(raw))?)
     })
     .await?;
@@ -320,6 +324,9 @@ async fn fields(
     budget: Budget,
     wanted: &Wanted,
 ) -> Result<(usize, Budget), FetchError> {
+    // Before the first request: each id is one.
+    within(wanted.tables.len(), MAX_TABLES, "tables")?;
+    within(wanted.fields.len(), MAX_FIELDS, "fields")?;
     let mut file = ArrayFile::create(&dir.join("fields.json"), "fields", MAX_FIELDS, budget)?;
     let mut held = BTreeSet::new();
     let mut targets = BTreeSet::new();
@@ -329,6 +336,7 @@ async fn fields(
         targets.extend(field.get("fk_target_field_id").and_then(Value::as_i64));
         file.push(&field)?;
     }
+    within(targets.len(), MAX_FIELDS, "fields")?;
     for id in targets.difference(&held.clone()) {
         let field = field(metabase, *id).await?;
         held.extend(field.get("id").and_then(Value::as_i64));

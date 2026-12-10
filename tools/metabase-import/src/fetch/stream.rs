@@ -3,6 +3,8 @@
 
 use std::fmt;
 use std::io::{self, BufReader, Read};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use reqwest::Response;
 use serde::de::{self, Deserializer, SeqAccess, Visitor};
@@ -12,6 +14,12 @@ use tokio::runtime::Handle;
 use super::FetchError;
 use super::client::MAX_BODY_BYTES;
 
+/// One element of a list. Parsed JSON takes many times the bytes it was sent
+/// in, so this is what bounds the parser's memory.
+const MAX_ELEMENT_BYTES: u64 = 8 * 1024 * 1024;
+/// One whole object: a dashboard carries a copy of each of its questions.
+const MAX_OBJECT_BYTES: u64 = 32 * 1024 * 1024;
+
 /// A response body as a blocking reader, for the JSON parser.
 struct Body {
     response: Response,
@@ -19,6 +27,8 @@ struct Body {
     chunk: Vec<u8>,
     at: usize,
     left: u64,
+    /// Handed to the parser since the last element ended.
+    element: Arc<AtomicU64>,
     failed: Option<FetchError>,
 }
 
@@ -44,12 +54,18 @@ impl Read for Body {
         let count = rest.len().min(out.len());
         out[..count].copy_from_slice(&rest[..count]);
         self.at += count;
+        let handed = self.element.fetch_add(count as u64, Ordering::Relaxed);
+        if handed + count as u64 > MAX_ELEMENT_BYTES {
+            self.failed = Some(FetchError::TooLarge);
+            return Err(io::Error::other("one element is too large"));
+        }
         Ok(count)
     }
 }
 
 struct Elements<'a, F> {
     each: &'a mut F,
+    element: &'a AtomicU64,
     failed: &'a mut Option<FetchError>,
 }
 
@@ -62,6 +78,7 @@ impl<'de, F: FnMut(Value) -> Result<(), FetchError>> Visitor<'de> for Elements<'
 
     fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<(), A::Error> {
         while let Some(element) = seq.next_element::<Value>()? {
+            self.element.store(0, Ordering::Relaxed);
             if let Err(error) = (self.each)(element) {
                 *self.failed = Some(error);
                 return Err(de::Error::custom("stopped"));
@@ -77,10 +94,12 @@ where
     F: FnMut(Value) -> Result<(), FetchError>,
 {
     let mut failed = None;
+    let element = Arc::clone(&body.element);
     let parsed = {
         let mut json = serde_json::Deserializer::from_reader(BufReader::new(&mut body));
         let visitor = Elements {
             each: &mut each,
+            element: &element,
             failed: &mut failed,
         };
         json.deserialize_seq(visitor).and_then(|()| json.end())
@@ -89,10 +108,15 @@ where
     if let Some(error) = body.failed.or(failed) {
         return Err(error);
     }
-    parsed.map_err(|source| FetchError::Parse {
+    parsed.map_err(|error| unreadable(path, &error))
+}
+
+fn unreadable(path: &str, error: &serde_json::Error) -> FetchError {
+    FetchError::Parse {
         path: path.to_owned(),
-        source,
-    })
+        line: error.line(),
+        column: error.column(),
+    }
 }
 
 /// Reads the list `response` answers with into `state`, one element at a
@@ -109,6 +133,7 @@ pub(super) async fn list<S: Send + 'static>(
         chunk: Vec::new(),
         at: 0,
         left: MAX_BODY_BYTES,
+        element: Arc::default(),
         failed: None,
     };
     let path = path.to_owned();
@@ -128,13 +153,10 @@ pub(super) async fn object(mut response: Response, path: &str) -> Result<Value, 
         .await
         .map_err(|source| FetchError::Body(source.without_url()))?
     {
-        if body.len() as u64 + chunk.len() as u64 > MAX_BODY_BYTES {
+        if body.len() as u64 + chunk.len() as u64 > MAX_OBJECT_BYTES {
             return Err(FetchError::TooLarge);
         }
         body.extend_from_slice(&chunk);
     }
-    serde_json::from_slice(&body).map_err(|source| FetchError::Parse {
-        path: path.to_owned(),
-        source,
-    })
+    serde_json::from_slice(&body).map_err(|error| unreadable(path, &error))
 }

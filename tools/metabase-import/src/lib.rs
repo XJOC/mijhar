@@ -78,11 +78,18 @@ pub async fn import_folder(dir: &Path, options: &Options) -> Result<String, Impo
     let export = export::read(dir)?;
     require_database(&options.db)?;
     let plan = run::import(options, &export).await?;
-    Ok(Report {
+    let report = Report {
         plan: &plan,
         applied: options.apply,
-    }
-    .to_string())
+    };
+    Ok(printable(report.to_string()))
+}
+
+/// The report holds names typed in Metabase and goes to a terminal, which
+/// would act on an escape sequence inside one.
+fn printable(mut text: String) -> String {
+    text.retain(|c| !c.is_control() || c == '\n' || c == '\t');
+    text
 }
 
 /// `import_folder` on what `metabase` holds now. The filtered export goes to
@@ -140,6 +147,12 @@ pub fn parse_map(value: &str) -> Result<(i64, String), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_name_cannot_send_the_terminal_a_command() {
+        let report = "# t\n* a\u{1b}]0;x\u{7}\tb\r\n".to_owned();
+        assert_eq!(printable(report), "# t\n* a]0;x\tb\n");
+    }
 
     #[test]
     fn map_reads_id_and_slug() {
