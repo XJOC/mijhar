@@ -50,8 +50,8 @@ export function usePreview() {
         () => true,
         () => false,
       ),
-    /** The saved card as the board runs it, with the editor's trial filter values. */
-    runCard: (widgetId: number, filters: FilterValues) => preview.mutate({ path: `/widgets/${String(widgetId)}/run`, body: { filters }, text: '' }),
+    /** What is saved, run at `path` as its own page or board runs it, with the editor's trial filter values. */
+    runSaved: (path: string, filters: FilterValues) => preview.mutate({ path, body: { filters }, text: '' }),
     /** Forgets the last run, so a preview of one project or filter never shows beside another's. */
     reset: () => {
       preview.reset();

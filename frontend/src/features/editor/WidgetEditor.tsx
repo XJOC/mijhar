@@ -1,40 +1,38 @@
 import { useState, type ReactNode } from 'react';
 
-import type { DashboardView, Schema, Widget, WorkspaceDatabase } from '../../api/types';
-import type { Crumb } from '../../components/Breadcrumbs';
-import { t } from '../../i18n';
+import type { Schema, WorkspaceDatabase } from '../../api/types';
 import { LinkProvider } from '../builder/BuilderContext';
 import { useSchema } from '../explorer/schema';
 import { BuilderQueryPanel } from './BuilderQueryPanel';
-import { DeleteCardGroup } from './DeleteCardGroup';
-import { EditorHeader } from './EditorHeader';
-import { PreviewArea } from './PreviewArea';
+import { PreviewArea, type PreviewFrame } from './PreviewArea';
 import { QueryPanel } from './QueryPanel';
 import { LooksRunBar } from './RunBar';
-import { SourceTabs } from './SourceTabs';
 import { SettingsColumn } from './SettingsColumn';
-import type { CardAccess } from './useBuilderCard';
-import { useCardDraft, type CardDraft, type CardEntry } from './useCardDraft';
+import { SourceTabs, type SourceExtra, type SourceTab } from './SourceTabs';
+import type { CardDraft } from './useCardDraft';
 
-interface WidgetEditorProps {
-  dashboard: DashboardView;
-  /** null for a new widget. */
-  widget: Widget | null;
-  /** The database a new card starts on. */
-  databaseId: number;
-  /** The databases the card may be put on: every one for the admin, else those the person uses. */
+export interface WidgetEditorProps {
+  draft: CardDraft;
+  /** The databases it may be put on: every one for the admin, else those the person uses. */
   databases: readonly WorkspaceDatabase[];
-  /** What the person may write of the card; the server holds them to it. */
-  access: CardAccess;
-  /** Why only the card's looks are theirs, when they are. */
+  /** Why only the looks are theirs, when they are. */
   looksReason?: string | undefined;
-  /** How a new card starts: in the question builder, from which table, and whether it still needs a dashboard. */
-  entry: CardEntry;
-  /** For a card opened from the table explorer: where it came from, where cancel goes, and the dashboard select. */
-  chrome?: { crumbs: Crumb[]; cancelTo: string; dashboardPick: ReactNode };
+  header: ReactNode;
+  settings: {
+    /** At the foot of the column. */
+    footer?: ReactNode;
+    /** A card has a size on its board; a question has none. */
+    sized: boolean;
+    /** Offer the click switch, which the server ignores for whoever has the looks alone. */
+    clicks: boolean;
+  };
+  /** The open tab of the query area, held by the host so a failed check can open its tab. */
+  tab: SourceTab;
+  onTab: (tab: SourceTab) => void;
+  /** A tab of the host's own beside the query: a question's filters. */
+  extra?: SourceExtra | undefined;
+  preview: PreviewFrame;
 }
-
-type CardQueryParts = CardQueryProps & Pick<WidgetEditorProps, 'looksReason'>;
 
 interface WorkbenchProps {
   onSubmit: () => void;
@@ -68,19 +66,18 @@ function Workbench({ onSubmit, header, settings, children }: WorkbenchProps) {
   );
 }
 
-interface CardQueryProps {
+interface QueryAreaProps {
   draft: CardDraft;
-  filterNames: readonly string[];
   schema: Schema | undefined;
   runPrimary: boolean;
 }
 
 /**
- * The card's query area: the generated SQL of a builder card, or the SQL editor of any other. Of a card on a
- * database the person does not use, the run bar alone.
+ * The query area: the generated SQL of a builder card, or the SQL editor of any other. Of a card on a database the
+ * person does not use, the run bar alone.
  */
-function CardQuery({ draft, filterNames, schema, runPrimary, looksReason }: CardQueryParts) {
-  const { form, setForm, preview, builder } = draft;
+function CardQuery({ draft, schema, runPrimary, looksReason }: QueryAreaProps & Pick<WidgetEditorProps, 'looksReason'>) {
+  const { form, setForm, preview, builder, filters } = draft;
   if (looksReason !== undefined) {
     return <LooksRunBar reason={looksReason} preview={preview} onRun={draft.run} primary={runPrimary} />;
   }
@@ -91,7 +88,7 @@ function CardQuery({ draft, filterNames, schema, runPrimary, looksReason }: Card
     <QueryPanel
       sql={form.sql_query}
       onSql={(sql_query) => setForm((current) => ({ ...current, sql_query }))}
-      filterNames={filterNames}
+      filterNames={filters.map((filter) => filter.name)}
       schema={schema}
       preview={preview}
       onRun={draft.run}
@@ -102,9 +99,9 @@ function CardQuery({ draft, filterNames, schema, runPrimary, looksReason }: Card
   );
 }
 
-export function WidgetEditor({ dashboard, widget, databaseId, databases, access, looksReason, entry, chrome }: WidgetEditorProps) {
-  const draft = useCardDraft(dashboard, widget, databaseId, entry, access);
-  const { form, setForm, preview, builder } = draft;
+/** The editor shared by a card and a saved question: its settings, its query, and its preview. */
+export function WidgetEditor({ draft, databases, looksReason, header, settings, tab, onTab, extra, preview }: WidgetEditorProps) {
+  const { form, setForm, builder, access } = draft;
   // The choice lit in the question and the lines it wrote light together, so both sides read one state.
   const [lit, setLit] = useState<string | null>(null);
   // Only the SQL editor completes names. A failure here (such as catalog_too_large) only costs that, so it is not
@@ -112,49 +109,33 @@ export function WidgetEditor({ dashboard, widget, databaseId, databases, access,
   const schema = useSchema(form.project_id, access !== 'looks');
   const runPrimary = draft.status.primary === 'run';
 
-  const header = (
-    <EditorHeader
-      dashboardId={dashboard.id}
-      dashboardTitle={dashboard.title}
-      backTo={draft.backTo}
-      title={form.title}
-      onTitle={(title) => setForm({ ...form, title })}
-      note={t(draft.status.note)}
-      noteWarn={draft.status.noteWarn}
-      savePrimary={draft.status.primary === 'save'}
-      saveDisabled={draft.status.saveDisabled}
-      saving={draft.save.isPending}
-      saveError={draft.save.error}
-      {...chrome}
-    />
-  );
-  const settings = (
+  const column = (
     <SettingsColumn
       form={form}
       onForm={setForm}
-      isNew={widget === null}
+      isNew={draft.isNew}
       databases={databases}
       onDatabase={draft.setDatabase}
-      result={preview.lastGood?.result ?? null}
-      filters={dashboard.filters}
+      result={draft.preview.lastGood?.result ?? null}
+      filters={draft.filters}
       values={draft.values}
       onValues={draft.setValues}
       onRun={draft.run}
       builder={builder}
       access={access}
-      savedRows={widget?.rows === true}
-      footer={access === 'looks' && widget !== null ? <DeleteCardGroup widgetId={widget.id} dashboardId={dashboard.id} backTo={draft.backTo} /> : undefined}
+      savedRows={draft.savedRows}
+      sized={settings.sized}
+      clicks={settings.clicks}
+      footer={settings.footer}
     />
   );
-  const query = (
-    <CardQuery draft={draft} filterNames={dashboard.filters.map((filter) => filter.name)} schema={schema.data} runPrimary={runPrimary} looksReason={looksReason} />
-  );
+  const query = <CardQuery draft={draft} schema={schema.data} runPrimary={runPrimary} looksReason={looksReason} />;
   return (
     <LinkProvider value={{ lit, setLit }}>
-      <Workbench onSubmit={draft.submit} header={header} settings={settings}>
+      <Workbench onSubmit={draft.submit} header={header} settings={column}>
         {/* The rows query is SQL on the card's database, so its tab comes with it. */}
-        {access === 'looks' ? query : <SourceTabs dashboard={dashboard} draft={draft} schema={schema.data} sql={query} />}
-        <PreviewArea dashboard={dashboard} widgetId={widget?.id ?? null} draft={draft} runPrimary={runPrimary} needsDashboard={entry.needsDashboard} />
+        {access === 'looks' ? query : <SourceTabs draft={draft} schema={schema.data} sql={query} tab={tab} onTab={onTab} extra={extra} />}
+        <PreviewArea draft={draft} runPrimary={runPrimary} frame={preview} />
       </Workbench>
     </LinkProvider>
   );

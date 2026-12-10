@@ -76,10 +76,10 @@ interface ToolRowProps {
 
 /** One tool as its menu row: a link, the format rows after a seam, or a button. */
 function ToolRow({ tool, onChoose, onChooseFormat }: ToolRowProps) {
-  if (tool.id === 'edit') {
+  if ('to' in tool) {
     return (
       <Link to={tool.to} data-card-tool={tool.id} className={ROW}>
-        <Icon name={tool.icon} size={16} />
+        <Icon name={tool.icon} size={16} className={tool.id === 'question' ? 'rtl:-scale-x-100' : ''} />
         <span>{tool.label}</span>
       </Link>
     );

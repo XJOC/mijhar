@@ -1,6 +1,7 @@
 import { Button } from '../../components/Button';
 import { Icon, type IconName } from '../../components/icons';
 import { t } from '../../i18n';
+import { useSubjectText } from '../questions/words';
 import type { FilterDraft, ValuesSource } from './filterInput';
 import { SOURCE_LABEL } from './ValuesSource';
 
@@ -18,8 +19,9 @@ interface FilterListProps {
 
 /** The dashboard's filters as a list to pick one from, then "add a filter" (a row of items on phones). */
 export function FilterList({ drafts, selected, onSelect, onAdd }: FilterListProps) {
+  const words = useSubjectText();
   return (
-    <nav aria-label={t('filters.list')} className="flex flex-col gap-2 max-phone:flex-row max-phone:items-center max-phone:overflow-x-auto">
+    <nav aria-label={words('filters.list')} className="flex flex-col gap-2 max-phone:flex-row max-phone:items-center max-phone:overflow-x-auto">
       <ol className="flex flex-col gap-1 max-phone:flex-row">
         {drafts.map((draft, index) => {
           const title = draft.label.trim() === '' ? draft.name : draft.label.trim();

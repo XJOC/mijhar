@@ -21,6 +21,7 @@ test('a database is read with its tables, or is left without them and says so', 
       },
       { id: 3, name: 'people', tables: null, tables_unavailable: true },
     ],
+    questions: [],
     truncated: false,
   } satisfies SearchIndex;
   expect(index.databases.map((database) => database.tables === null)).toEqual([false, true]);

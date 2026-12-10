@@ -50,6 +50,7 @@ export function FirstTime({ tables }: { tables: boolean }) {
 
 const TYPE_WORD: Record<Exclude<FindTab, 'all'>, MessageKey> = {
   dashboard: 'find.none_type_dashboard',
+  question: 'find.none_type_question',
   card: 'find.none_type_card',
   table: 'find.none_type_table',
   folder: 'find.none_type_folder',

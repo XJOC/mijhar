@@ -20,5 +20,8 @@ export function sqlNote(run: LogRun, now: Date): string {
   if (run.source === 'explorer' || run.source === 'export') {
     return t('querylog.sql_note.table');
   }
+  if (run.source === 'question') {
+    return t('querylog.sql_note.question');
+  }
   return t(run.source === 'editor' ? 'querylog.sql_note.unsaved' : 'querylog.sql_note.no_card');
 }

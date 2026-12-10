@@ -1,4 +1,5 @@
 import { t, type MessageKey } from '../../i18n';
+import { useSubjectText } from '../questions/words';
 import type { SqlSource } from './generate';
 import type { Missing } from './missing';
 import { Id, Sentence, StepError } from './ui';
@@ -23,10 +24,11 @@ const WHAT: Record<Missing['what'], MessageKey> = {
 
 /** One missing part, explained in coral: what left, and what to do about it. */
 function Note({ missing }: { missing: Missing }) {
+  const words = useSubjectText();
   const slots = { table: <Id>{missing.table ?? ''}</Id>, column: <Id>{missing.column ?? ''}</Id>, filter: <Id>{missing.filter ?? ''}</Id> };
   return (
     <StepError>
-      <Sentence text={t(WHAT[missing.what])} slots={slots} /> {t(REMEDY[missing.source.kind])}
+      <Sentence text={words(WHAT[missing.what])} slots={slots} /> {t(REMEDY[missing.source.kind])}
     </StepError>
   );
 }

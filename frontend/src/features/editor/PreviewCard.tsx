@@ -7,6 +7,7 @@ import { drawsBarList } from '../dashboards/charts/barLayout';
 import { ChartSkeleton } from '../dashboards/charts/ChartSkeleton';
 import { CardRenderFailed, CardSkeleton } from '../dashboards/CardStates';
 import { cardTools } from '../dashboards/cardTools';
+import { useSubjectText } from '../questions/words';
 import { ErrorBoundary } from '../dashboards/ErrorBoundary';
 import { rowSpanClass, spanClass } from '../dashboards/grid';
 import { formatRunTime } from '../dashboards/runTime';
@@ -31,6 +32,8 @@ interface PreviewCardProps {
   capped?: boolean;
   /** False with looks alone, whose card is never told about a query. */
   writesSql?: boolean;
+  /** Without the card tools: a question's page has none. */
+  bare?: boolean;
 }
 
 /** `no_table` and `broken` hold the question back; `loading` is the schema still being read. */
@@ -59,10 +62,11 @@ function Message({ children, action }: { children: ReactNode; action?: ReactNode
   );
 }
 
-function PreviewBody({ form, preview, filtered, onRun, builder, writesSql = true }: Omit<PreviewCardProps, 'layout' | 'stale' | 'capped'>) {
+function PreviewBody({ form, preview, filtered, onRun, builder, writesSql = true }: Omit<PreviewCardProps, 'layout' | 'stale' | 'capped' | 'bare'>) {
+  const words = useSubjectText();
   const kind = form.chart_type;
   if (builder === 'no_table') {
-    return <Message>{t('builder.card_no_table')}</Message>;
+    return <Message>{words('builder.card_no_table')}</Message>;
   }
   if (builder === 'broken') {
     return <Message>{t('builder.card_broken')}</Message>;
@@ -73,12 +77,12 @@ function PreviewBody({ form, preview, filtered, onRun, builder, writesSql = true
   if (preview.error !== null) {
     return (
       <Message action={<Button onClick={onRun}>{t('editor.rerun')}</Button>}>
-        {t(writesSql ? 'editor.card_failed' : 'build.card_failed')}
+        {words(writesSql ? 'editor.card_failed' : 'build.card_failed')}
       </Message>
     );
   }
   if (preview.result === null) {
-    return <Message>{t(builder === undefined && writesSql ? 'editor.card_not_run' : 'builder.card_not_run')}</Message>;
+    return <Message>{words(builder === undefined && writesSql ? 'editor.card_not_run' : 'builder.card_not_run')}</Message>;
   }
   if (preview.result.rows.length === 0) {
     return <Message>{filtered ? t('editor.empty_values') : t(builder === undefined ? 'widget.empty' : 'builder.card_empty')}</Message>;
@@ -108,8 +112,9 @@ function Stamp({ at, stale, capped }: { at: number; stale: boolean; capped: bool
  * The card as the board draws it, from the board's own parts, with the
  * preview's result in place of the card's run (DESIGN.md, Card editor: Preview).
  */
-export function PreviewCard({ form, preview, layout, filtered, stale, onRun, builder, capped = false, writesSql }: PreviewCardProps) {
+export function PreviewCard({ form, preview, layout, filtered, stale, onRun, builder, capped = false, writesSql, bare = false }: PreviewCardProps) {
   const headingId = useId();
+  const words = useSubjectText();
   const result = preview.pending || preview.error !== null ? null : preview.result;
   const compact = form.chart_type === 'kpi' || drawsBarList(form.chart_type, form.visual_config, result ?? undefined);
   const shownAt = result === null ? null : (preview.lastGood?.at ?? null);
@@ -121,12 +126,12 @@ export function PreviewCard({ form, preview, layout, filtered, stale, onRun, bui
       className={`group @container relative flex min-h-0 min-w-0 flex-col overflow-hidden bg-panel px-3.5 pt-3 pb-3.5 ${cellFrame(layout)} ${spanClass(form.width, form.chart_type)} ${rowSpanClass(form.height)}`}
     >
       <CardHeader
-        title={form.title.trim() === '' ? t('widgets.new_title') : form.title}
+        title={form.title.trim() === '' ? words('widgets.new_title') : form.title}
         headingId={headingId}
         truncated={result?.truncated === true}
         compact={compact}
         stamp={stamp}
-        tools={INERT_TOOLS}
+        tools={bare ? [] : INERT_TOOLS}
         inert
       />
       <div className={`flex min-h-0 flex-1 flex-col ${bleed ? '-mx-3.5 -mb-3.5 mt-2.5' : 'mt-1 overflow-auto'} ${stale && result !== null ? 'opacity-50' : ''}`}>

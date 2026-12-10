@@ -6,6 +6,7 @@ import { Button } from '../../components/Button';
 import { DataTable } from '../../components/DataTable';
 import { t } from '../../i18n';
 import { fill } from '../dashboards/drill';
+import { useSubjectText } from '../questions/words';
 import { toPreviewBody } from './previewInput';
 import { RunButton } from './RunButton';
 import { rowsColumnCheck } from './rowsSource';
@@ -26,6 +27,7 @@ interface RowsSourcePanelProps {
 
 /** Under the editor: what the server adds, then whether the last preview holds the column the click needs. */
 function Foot({ error, check, column }: { error: unknown; check: boolean | null; column: string | null }) {
+  const words = useSubjectText();
   if (error !== null) {
     return (
       <p role="alert" className="text-label text-down">
@@ -36,7 +38,7 @@ function Foot({ error, check, column }: { error: unknown; check: boolean | null;
   return (
     <>
       <p className="text-label-small text-muted">
-        {column === null ? t('editor.rows_hint_no_column') : fill(t('editor.rows_hint'), { column })}
+        {column === null ? words('editor.rows_hint_no_column') : fill(t('editor.rows_hint'), { column })}
       </p>
       {check !== null && column !== null && (
         <p role="status" className={`text-label ${check ? 'text-up' : 'text-down'}`}>
@@ -54,6 +56,7 @@ function Foot({ error, check, column }: { error: unknown; check: boolean | null;
  * preview shows the query as written, with the trial filter values.
  */
 export function RowsSourcePanel({ sql, onSql, projectId, filters, values, schema, column }: RowsSourcePanelProps) {
+  const words = useSubjectText();
   const labelId = useId();
   const preview = usePreview();
   const blank = sql.trim() === '';
@@ -71,7 +74,7 @@ export function RowsSourcePanel({ sql, onSql, projectId, filters, values, schema
       </div>
       <SqlEditor value={sql} onChange={onSql} labelId={labelId} filterNames={filters.map((filter) => filter.name)} schema={schema} onRun={run} />
       <Foot error={preview.error} check={rowsColumnCheck(preview.result, column)} column={column} />
-      <p className="text-label-small text-muted">{blank ? t('editor.rows_empty') : t('editor.rows_preview_hint')}</p>
+      <p className="text-label-small text-muted">{blank ? words('editor.rows_empty') : t('editor.rows_preview_hint')}</p>
       {preview.result !== null && <DataTable result={preview.result} variant="framed" />}
     </section>
   );

@@ -6,7 +6,7 @@ import { Button } from '../../components/Button';
 import { Icon } from '../../components/icons';
 import { plural, t } from '../../i18n';
 import { Monogram } from '../workspace/Monogram';
-import { buildsSomewhere, dashboardCount, folderOf, managesFolder, type FolderPath } from '../workspace/treeModel';
+import { buildsSomewhere, dashboardCount, folderOf, managesFolder, questionCount, type FolderPath } from '../workspace/treeModel';
 import { FILTER_DASHBOARDS_OVER } from './browseModel';
 import { DeleteFolderStrip } from './ConfirmStrips';
 import { useEditing } from './editing';
@@ -15,12 +15,16 @@ import { MapHead, PageFilter } from './MapParts';
 import { RenameFolder } from './RenameFolder';
 import { RowMenu } from './RowMenu';
 
-/** "3 مجلدات · 9 لوحات": the folders in it, and every dashboard under it. */
+/** "3 مجلدات · 9 لوحات · 4 أسئلة": the folders in it, and every dashboard and question under it. */
 function countLine(folder: WorkspaceFolder): string {
   const total = dashboardCount(folder);
-  const dashboards = plural('browse.dashboards_count', total, String(total));
+  const asked = questionCount(folder);
   const folders = folder.folders.length;
-  return folders === 0 ? dashboards : `${plural('browse.folders_count', folders, String(folders))} · ${dashboards}`;
+  return [
+    ...(folders === 0 ? [] : [plural('browse.folders_count', folders, String(folders))]),
+    plural('browse.dashboards_count', total, String(total)),
+    ...(asked === 0 ? [] : [plural('question.count', asked, String(asked))]),
+  ].join(' · ');
 }
 
 interface ActionsProps {
@@ -89,7 +93,8 @@ export function FolderHead({ projects, path, filter, onFilter }: FolderHeadProps
     ...path.slice(0, -1).map((item) => ({ label: item.name, to: `/folders/${String(item.id)}` })),
     { label: folder.name },
   ];
-  const filtered = dashboardCount(folder) > FILTER_DASHBOARDS_OVER;
+  const asked = folder.question_count ?? 0;
+  const filtered = dashboardCount(folder) + asked > FILTER_DASHBOARDS_OVER;
   const builds = folder.can_build === true;
   const builder = !admin && buildsSomewhere(projects);
   return (
@@ -105,7 +110,7 @@ export function FolderHead({ projects, path, filter, onFilter }: FolderHeadProps
             tag={!admin && builds ? <BuildTag /> : undefined}
             line={headLine(folder, builder)}
           >
-            {filtered && <PageFilter label={t('browse.filter_dashboards')} value={filter} onChange={onFilter} />}
+            {filtered && <PageFilter label={t(asked > 0 ? 'browse.filter_named' : 'browse.filter_dashboards')} value={filter} onChange={onFilter} />}
             {builds && <Actions folder={folder} siblings={parent?.folders ?? projects} managed={managesFolder(path, admin)} />}
           </MapHead>
         )}

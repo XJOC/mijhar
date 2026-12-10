@@ -1,6 +1,6 @@
 import type { DashboardFilter } from '../../api/types';
 import { t } from '../../i18n';
-import type { FilterValuesQuery } from './useFilterValues';
+import type { FilterOwner, FilterValuesQuery } from './useFilterValues';
 import { SEARCH_FROM } from './useListState';
 import { ValueListContent } from './ValueListContent';
 import { EmptyNote, FailedNote, LoadingRows, ProblemNote } from './ValueNotes';
@@ -13,8 +13,8 @@ interface ValueListPanelProps {
   filter: DashboardFilter;
   applied: readonly string[];
   query: FilterValuesQuery;
-  /** The dashboard's id when the viewer may edit the filter's source, who gets the way to its setup. */
-  setupFor: number | null;
+  /** The filter's owner when the viewer may edit its source, who gets the way to its setup. */
+  setupFor: FilterOwner | null;
   onApply: (values: string[]) => void;
   onClose: () => void;
 }

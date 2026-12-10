@@ -6,6 +6,7 @@ import type { FindTab } from './rows';
 const LABEL: Record<FindTab, MessageKey> = {
   all: 'find.tab_all',
   dashboard: 'find.tab_dashboard',
+  question: 'find.tab_question',
   card: 'find.tab_card',
   table: 'find.tab_table',
   folder: 'find.tab_folder',

@@ -3,9 +3,10 @@ import { Link } from 'react-router';
 import type { WorkspaceFolder } from '../../api/types';
 import { Button } from '../../components/Button';
 import { Icon } from '../../components/icons';
-import { t } from '../../i18n';
+import { plural, t } from '../../i18n';
+import { formatNumber } from '../dashboards/charts/format';
 import { useGridShape } from '../workspace/data/grids';
-import { dashboardCount } from '../workspace/treeModel';
+import { dashboardCount, questionCount } from '../workspace/treeModel';
 import { dashboardsMatching } from './browseModel';
 import { DeleteDashboardStrip, DeleteFolderStrip } from './ConfirmStrips';
 import { DashboardTile } from './DashboardTile';
@@ -17,6 +18,19 @@ import { folderColumns, folderSpan, MAP_COLUMNS } from './spans';
 import { NewDashboardStrip, NewFolderStrip } from './Strips';
 
 const ONLY: FolderPlace = { first: true, last: true };
+
+/** After a folder's dashboard count: its questions, marked, so a folder of questions alone is not read as empty. */
+function QuestionTally({ count }: { count: number }) {
+  return (
+    <span title={plural('question.count', count, formatNumber(count))} className="flex items-center gap-0.5 text-muted">
+      <Icon name="bookmark" size={14} />
+      <span aria-hidden="true" className="font-mono text-mono-small">
+        {count}
+      </span>
+      <span className="sr-only">{plural('question.count', count, formatNumber(count))}</span>
+    </span>
+  );
+}
 
 /** The folder's name as a link to its page, its count, and for whoever builds in it the "…" menu. */
 function Head({ folder, place, managed }: { folder: WorkspaceFolder; place: FolderPlace; managed: boolean }) {
@@ -33,11 +47,28 @@ function Head({ folder, place, managed }: { folder: WorkspaceFolder; place: Fold
           {folder.name}
         </Link>
       </h2>
-      {/* A folder named only as the way down has no dashboards to count. */}
-      {!folder.path_only && <span className="font-mono text-mono-small text-muted">{folder.dashboards.length}</span>}
+      {/* A folder named only as the way down has no dashboards to count, and a zero beside questions reads as empty. */}
+      {!folder.path_only && (folder.dashboards.length > 0 || (folder.question_count ?? 0) === 0) && (
+        <span className="font-mono text-mono-small text-muted">{folder.dashboards.length}</span>
+      )}
+      {(folder.question_count ?? 0) > 0 && <QuestionTally count={folder.question_count ?? 0} />}
       {/* The trigger follows the name, so the panel opens towards the page's end. */}
       {folder.can_build === true && <RowMenu label={t('browse.actions_of').replace('{name}', folder.name)} groups={groups} align="start" />}
     </div>
+  );
+}
+
+/** A section whose folder holds questions and no dashboard: they are listed on its own page. */
+function OnlyQuestions({ folder }: { folder: WorkspaceFolder }) {
+  const count = folder.question_count ?? 0;
+  return (
+    <Link
+      to={`/folders/${String(folder.id)}`}
+      className="flex items-center gap-2.5 rounded-md border border-seam bg-panel px-4 py-3.5 text-control text-ink-2 no-underline transition-colors duration-150 ease-standard hover:bg-cell-hover hover:text-ink"
+    >
+      <Icon name="bookmark" className="shrink-0 text-muted" />
+      <span className="text-pretty">{t('question.open_folder').replace('{count}', plural('question.count', count, formatNumber(count)))}</span>
+    </Link>
   );
 }
 
@@ -53,7 +84,8 @@ function Inner({ folders }: { folders: readonly WorkspaceFolder[] }) {
           >
             <Icon name="folder" size={16} className="shrink-0 text-muted" />
             <span className="truncate">{folder.name}</span>
-            <span className="font-mono text-mono-small text-muted">{dashboardCount(folder)}</span>
+            {(dashboardCount(folder) > 0 || questionCount(folder) === 0) && <span className="font-mono text-mono-small text-muted">{dashboardCount(folder)}</span>}
+            {questionCount(folder) > 0 && <QuestionTally count={questionCount(folder)} />}
           </Link>
         </li>
       ))}
@@ -127,7 +159,9 @@ export function FolderGroup({ folder, withHead, place = ONLY, managed = false, f
       {withHead && editing.kind === 'new-folder' && editing.parentId === folder.id && <NewFolderStrip parentId={folder.id} />}
       {editing.kind === 'new-dashboard' && editing.folderId === folder.id && <NewDashboardStrip folderId={folder.id} />}
       {hasInner && <Inner folders={folder.folders} />}
-      {shown.length === 0 && !hasInner && <EmptyFolder folder={folder} />}
+      {/* A folder that holds only questions says so rather than that it is empty; its own page lists them. */}
+      {shown.length === 0 && !hasInner && (folder.question_count ?? 0) === 0 && <EmptyFolder folder={folder} />}
+      {withHead && folder.dashboards.length === 0 && !hasInner && (folder.question_count ?? 0) > 0 && <OnlyQuestions folder={folder} />}
       {shown.length > 0 && (
         <ul className={`${grid} ${withHead ? folderColumns(shown.length, busy) : MAP_COLUMNS}`}>
           {shown.map((dashboard) => (

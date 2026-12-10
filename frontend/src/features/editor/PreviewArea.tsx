@@ -1,21 +1,26 @@
-import type { DashboardView } from '../../api/types';
+import type { ReactNode } from 'react';
+
 import { DataTable } from '../../components/DataTable';
 import { t } from '../../i18n';
 import { useBoardLayout } from '../dashboards/useBoardLayout';
-import { PreviewBoard } from './PreviewBoard';
 import { PreviewCard, type BuilderCardState } from './PreviewCard';
 import { PreviewTabs } from './PreviewTabs';
 import { RunButton } from './RunButton';
 import type { CardDraft } from './useCardDraft';
 
+/** Where the previewed card stands: in its board row, or alone for a question. */
+export interface PreviewFrame {
+  render: (card: ReactNode, runButton: ReactNode) => ReactNode;
+  /** A size of the frame's own, in place of the card's: a question has none saved. */
+  size?: { width: number; height: number };
+  /** Without the board's card tools, which a question's page does not have. */
+  bare?: boolean;
+}
+
 interface PreviewAreaProps {
-  dashboard: DashboardView;
-  /** null for a new card. */
-  widgetId: number | null;
   draft: CardDraft;
   runPrimary: boolean;
-  /** A card opened from the table explorer has no dashboard until one is picked. */
-  needsDashboard?: boolean;
+  frame: PreviewFrame;
 }
 
 function builderState(draft: CardDraft): BuilderCardState | undefined {
@@ -32,14 +37,15 @@ function builderState(draft: CardDraft): BuilderCardState | undefined {
   return builder.broken ? 'broken' : 'ready';
 }
 
-/** The two preview tabs: the card in its board row, and the result's rows. */
-export function PreviewArea({ dashboard, widgetId, draft, runPrimary, needsDashboard = false }: PreviewAreaProps) {
+/** The two preview tabs: the card as its frame places it, and the result's rows. */
+export function PreviewArea({ draft, runPrimary, frame }: PreviewAreaProps) {
   const { form, preview } = draft;
   const state = builderState(draft);
   const layout = useBoardLayout();
   const card = (
     <PreviewCard
-      form={form}
+      form={frame.size === undefined ? form : { ...form, ...frame.size }}
+      bare={frame.bare === true}
       preview={preview}
       layout={layout}
       filtered={draft.filtered}
@@ -57,7 +63,7 @@ export function PreviewArea({ dashboard, widgetId, draft, runPrimary, needsDashb
   return (
     <PreviewTabs
       rowCount={preview.result?.rows.length ?? null}
-      card={<PreviewBoard dashboard={dashboard} widgetId={widgetId} form={form} card={card} runButton={runButton} needsDashboard={needsDashboard} />}
+      card={frame.render(card, runButton)}
       rows={
         preview.result === null ? (
           <p className="text-control text-muted">{t('editor.rows_not_run')}</p>

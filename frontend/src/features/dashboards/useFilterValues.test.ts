@@ -20,7 +20,7 @@ function reply(status: number, body: unknown): Response {
 async function updatesSeenByADataReader(status: number, body: unknown): Promise<number> {
   vi.stubGlobal('fetch', () => Promise.resolve(reply(status, body)));
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const observer = new QueryObserver(client, filterValuesOptions(7, 'city', true));
+  const observer = new QueryObserver(client, filterValuesOptions({ kind: 'dashboards', id: 7 }, 'city', true));
   const result = observer.trackResult(observer.getCurrentResult());
   expect(result.data).toBeUndefined();
   let updates = 0;

@@ -30,7 +30,7 @@ async function openDashboard(filters: Filter[], respond: () => Response = () => 
   });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 240_000 } } });
   const observers = filters.map(
-    (filter) => new QueryObserver(client, filterValuesOptions(7, filter.name, wantsValues(false, filter.value))),
+    (filter) => new QueryObserver(client, filterValuesOptions({ kind: 'dashboards', id: 7 }, filter.name, wantsValues(false, filter.value))),
   );
   const unsubscribe = observers.map((observer) => observer.subscribe(() => undefined));
   await vi.waitFor(() => {
@@ -67,7 +67,7 @@ describe('the lists a dashboard asks for when it opens', () => {
 
   it('opens that filter later with the same key, so nothing more is sent', async () => {
     const { calls, client } = await openDashboard([{ name: 'city', value: ['2'] }]);
-    const opened = new QueryObserver(client, filterValuesOptions(7, 'city', wantsValues(true, ['2'])));
+    const opened = new QueryObserver(client, filterValuesOptions({ kind: 'dashboards', id: 7 }, 'city', wantsValues(true, ['2'])));
     const stop = opened.subscribe(() => undefined);
     await vi.waitFor(() => {
       expect(opened.getCurrentResult().data?.ok).toBe(true);
@@ -80,6 +80,6 @@ describe('the lists a dashboard asks for when it opens', () => {
     const failing = () => new Response(JSON.stringify({ code: 'query_timeout' }), { status: 504, headers: { 'Content-Type': 'application/json' } });
     const { calls, client } = await openDashboard([{ name: 'city', value: ['2'] }], failing);
     expect(calls).toHaveLength(1);
-    expect(client.getQueryState(filterValuesOptions(7, 'city', true).queryKey)?.status).toBe('error');
+    expect(client.getQueryState(filterValuesOptions({ kind: 'dashboards', id: 7 }, 'city', true).queryKey)?.status).toBe('error');
   });
 });

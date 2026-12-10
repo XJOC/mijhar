@@ -1,25 +1,16 @@
 import { useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router';
 
-import { apiSend } from '../../api/client';
-import type { DashboardView, FilterValues, Widget, WidgetUpdate } from '../../api/types';
+import type { DashboardFilter, FilterValues } from '../../api/types';
 import { builderSql } from '../builder/builderSql';
 import { emptyDef, withTable } from '../builder/defOps';
-import { useAdminMutation } from '../admin/adminQueries';
-import { settleSize } from '../dashboards/arrange/resize';
-import { cardOf } from '../dashboards/cardKind';
-import { resolveOpenTab, TAB_PARAM } from '../dashboards/tabs';
-import { dashboardQueryKey } from '../dashboards/useDashboard';
-import { WORKSPACE_TREE_KEY } from '../workspace/useWorkspaceTree';
 import { builderStatus, editorStatus, type EditorStatus } from './editorStatus';
-import { saveLastDatabase } from './startingDatabase';
 import { holdSave } from './typeConfig';
 import { useBuilderCard, type BuilderCard, type CardAccess } from './useBuilderCard';
 import { useCardRuns } from './useCardRuns';
 import { usePreview, type Preview } from './usePreview';
-import { emptyWidget, sentCard, setupProblem, toNewWidget, toWidgetBody, validateWidget, widgetToForm, type WidgetForm } from './widgetInput';
+import { emptyWidget, setupProblem, validateWidget, widgetToForm, type SavedContent, type WidgetForm } from './widgetInput';
 
-/** How the editor was opened when there is no card yet. */
+/** How the editor was opened when there is nothing saved yet. */
 export interface CardEntry {
   /** A new card on a MySQL project starts in the question builder. */
   builder: boolean;
@@ -29,27 +20,32 @@ export interface CardEntry {
   needsDashboard: boolean;
 }
 
-/** POST for a new widget, PUT for a saved one. */
-function useSaveWidget(dashboard: DashboardView, widget: Widget | null, newCardTab: number | null, access: CardAccess) {
-  const sent = <T extends WidgetUpdate>(body: T) => sentCard(body, access);
-  return useAdminMutation(
-    async (body: WidgetForm) => {
-      if (widget === null) {
-        return apiSend<Widget>('POST', '/admin/widgets', sent(toNewWidget(dashboard.id, body, dashboard.widgets, newCardTab)));
-      }
-      await settleSize(dashboard.id, dashboard.widgets, widget.id, body);
-      return apiSend<Widget>('PUT', `/admin/widgets/${String(widget.id)}`, sent(toWidgetBody(widget, body)));
-    },
-    // The viewer's cached runs of this widget (widgetRunKey) would show the old SQL's answer.
-    [dashboardQueryKey(dashboard.id), WORKSPACE_TREE_KEY, ...(widget === null ? [] : [['widgets', widget.id]])],
-  );
+/** Writing what the editor holds, which is the host's: a card's request or a question's. */
+export interface DraftSave {
+  run: (form: WidgetForm) => void;
+  pending: boolean;
+  error: unknown;
 }
 
-/** The card as saved: a saved card as it is, a new one empty, in the builder when it starts there. */
-function startingForm(widget: Widget | null, databaseId: number, entry: CardEntry): WidgetForm {
-  const card = widget === null ? null : cardOf(widget);
-  if (card?.kind === 'query') {
-    return widgetToForm(card.widget);
+/** What is being edited, and where it lives. */
+export interface DraftHost {
+  /** The saved content; null for a new card or question. */
+  saved: SavedContent | null;
+  /** The filters the SQL and the builder may name: the dashboard's, or the question's. */
+  filters: readonly DashboardFilter[];
+  /** Where cancel goes. */
+  backTo: string;
+  /** Where the saved content runs for someone who may not write its SQL. */
+  runPath: string | null;
+  save: DraftSave;
+  /** Something saved with the content but outside the form was changed. */
+  alsoChanged?: boolean;
+}
+
+/** The content as saved: what was saved as it is, a new one empty, in the builder when it starts there. */
+function startingForm(saved: SavedContent | null, databaseId: number, entry: CardEntry): WidgetForm {
+  if (saved !== null) {
+    return widgetToForm(saved);
   }
   if (!entry.builder) {
     return emptyWidget(databaseId);
@@ -74,14 +70,15 @@ interface StatusInput {
   entry: CardEntry;
   sqlNewerThanRun: boolean;
   access: CardAccess;
+  alsoChanged: boolean;
 }
 
 /** One primary at a time: the builder's rule for a builder card, the editor's for a SQL one. */
-function draftStatus({ form, saved, preview, builder, entry, sqlNewerThanRun, access }: StatusInput): EditorStatus {
+function draftStatus({ form, saved, preview, builder, entry, sqlNewerThanRun, access, alsoChanged }: StatusInput): EditorStatus {
   const invalid = validateWidget(form);
   const state = {
     // Both come from the same constructors, so their keys are in the same order.
-    dirty: JSON.stringify(form) !== JSON.stringify(saved),
+    dirty: alsoChanged || JSON.stringify(form) !== JSON.stringify(saved),
     sqlNewerThanRun,
     ran: preview.ranSql !== null,
     lastRunFailed: preview.error !== null,
@@ -101,36 +98,35 @@ function draftStatus({ form, saved, preview, builder, entry, sqlNewerThanRun, ac
 }
 
 /**
- * The card being edited, its trial filter values, its preview, and saving it.
- * `databaseId` is where a new card starts.
+ * The content being edited, its trial filter values, its preview, and saving it.
+ * `databaseId` is where a new one starts.
  */
-export function useCardDraft(dashboard: DashboardView, widget: Widget | null, databaseId: number, entry: CardEntry, access: CardAccess) {
-  const navigate = useNavigate();
-  // A new card goes into the tab the editor was opened from; a saved card keeps its own.
-  const openTab = resolveOpenTab(dashboard.tabs, useSearchParams()[0].get(TAB_PARAM)).tab;
+export function useCardDraft(host: DraftHost, databaseId: number, entry: CardEntry, access: CardAccess) {
+  const { filters } = host;
   const [saved] = useState<WidgetForm>(() => {
-    const starting = startingForm(widget, databaseId, entry);
+    const starting = startingForm(host.saved, databaseId, entry);
     // Without the saved SQL, the question's own text is what the card opens with, and nothing has changed yet.
     return access === 'admin' ? starting : openedForm(starting);
   });
   const [form, setForm] = useState<WidgetForm>(() => openedForm(saved));
   const [values, setValues] = useState<FilterValues>({});
   const preview = usePreview();
-  const builder = useBuilderCard({ form, setForm, isNew: widget === null, preview, filters: dashboard.filters, values, access });
-  const save = useSaveWidget(dashboard, widget, openTab?.id ?? null, access);
-  // Back to the tab the card is on, or the tab the new card was added to.
-  const tabId = widget === null ? (openTab?.id ?? null) : widget.tab_id;
-  const backTo = `/dashboards/${String(dashboard.id)}/edit${tabId === null ? '' : `?${TAB_PARAM}=${String(tabId)}`}`;
+  const isNew = host.saved === null;
+  const builder = useBuilderCard({ form, setForm, isNew, preview, filters, values, access });
   // The text a run sent is compared with the text now: a builder card sends its own, capped when it shows rows.
   const shownSql = builder.active ? (builder.previewSql ?? '') : form.sql_query;
   // With looks alone there is no SQL here to move on from the run.
   const sqlNewerThanRun = access !== 'looks' && preview.ranSql !== null && preview.ranSql !== shownSql;
-  const status = draftStatus({ form, saved, preview, builder, entry, sqlNewerThanRun, access });
-  const { run, runOn } = useCardRuns({ widget, saved, form, access, builder, preview, filters: dashboard.filters, values });
+  const status = draftStatus({ form, saved, preview, builder, entry, sqlNewerThanRun, access, alsoChanged: host.alsoChanged === true });
+  const { run, runOn } = useCardRuns({ runPath: host.runPath, saved, form, access, builder, preview, filters, values });
   return {
     form,
     setForm,
     status,
+    filters,
+    isNew,
+    /** The saved card has a rows source, which someone who is not sent it cannot see. */
+    savedRows: host.saved?.rows === true,
     /** The shown result is older than the SQL, so the preview says so and dims. */
     sqlNewerThanRun,
     values,
@@ -150,17 +146,12 @@ export function useCardDraft(dashboard: DashboardView, widget: Widget | null, da
         runOn(database);
       }
     },
-    save,
-    backTo,
+    save: host.save,
+    backTo: host.backTo,
     access,
     submit: () => {
       if (!status.saveDisabled) {
-        save.mutate(form, {
-          onSuccess: () => {
-            saveLastDatabase(form.project_id);
-            void navigate(backTo);
-          },
-        });
+        host.save.run(form);
       }
     },
   };

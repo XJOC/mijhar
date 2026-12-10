@@ -1,4 +1,5 @@
 import { t } from '../../i18n';
+import { useSubjectText } from '../questions/words';
 import { useBuilderEnv } from './BuilderContext';
 import type { Missing } from './missing';
 import { sourceKey } from './missing';
@@ -49,6 +50,7 @@ export function StepConditions({ openKey, onOpen, missing }: StepProps) {
 /** "التلخيص": what to calculate and what to break it down by. With neither, the card shows rows as they are. */
 export function StepSummary({ openKey, onOpen, missing }: StepProps) {
   const { def } = useBuilderEnv();
+  const words = useSubjectText();
   const gone = new Set(missing.map((item) => sourceKey(item.source)));
   return (
     <StepSection title="builder.step.summary">
@@ -81,7 +83,7 @@ export function StepSummary({ openKey, onOpen, missing }: StepProps) {
         </AddButton>
       </Pills>
       <MissingNotes missing={missing} kinds={['measure', 'breakdown']} />
-      {def.measures.length + def.breakdowns.length === 0 && <Hint>{t('builder.no_summary')}</Hint>}
+      {def.measures.length + def.breakdowns.length === 0 && <Hint>{words('builder.no_summary')}</Hint>}
     </StepSection>
   );
 }

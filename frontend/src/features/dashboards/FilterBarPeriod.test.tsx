@@ -16,7 +16,7 @@ const CITY: DashboardFilter = { name: 'city', label: 'المدينة', kind: 'te
 function draw(filters: DashboardFilter[], applied: Record<string, string[]>): string {
   return renderToStaticMarkup(
     <MemoryRouter>
-      <FilterBar filters={filters} applied={applied} onApply={() => undefined} />
+      <FilterBar owner={{ kind: 'dashboards', id: 1 }} filters={filters} applied={applied} onApply={() => undefined} />
     </MemoryRouter>,
   );
 }

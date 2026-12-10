@@ -9,6 +9,7 @@ import { t } from '../../i18n';
 import { isKpiLike } from './cardKind';
 import { barStyle } from './charts/BarList';
 import { skeletonShape } from './charts/ChartSkeleton';
+import { useSubjectText } from '../questions/words';
 
 /** What the states and the header need from the dashboard: how to clear the filters and where the card is edited. */
 export interface CardActions {
@@ -18,6 +19,10 @@ export interface CardActions {
   editTo?: string | undefined;
   /** Why a builder may not edit it, shown where "edit" would be. */
   locked?: string | undefined;
+  /** For a saved question's card: its page, where its content is changed. */
+  questionTo?: string | undefined;
+  /** The viewer may keep this card's query as a saved question. */
+  savable?: boolean | undefined;
   /** Words for a failed run when the board's own do not fit: a public page names no cause. */
   describeError?: ((error: unknown) => string) | undefined;
 }
@@ -67,14 +72,15 @@ export function CardSkeleton({ kind, bars, rows = 3 }: { kind: ChartType; bars: 
   );
 }
 
-/** For admins, the way to fix the card's query; a one-row figure cell is too small for it. */
+/** The way to fix the card's query, in the editor or on its question's page; a one-row figure cell is too small. */
 function OpenInEditor({ kind, rows, actions }: { kind: ChartType; rows: number; actions: CardActions }) {
-  if (isShort(kind, rows) || actions.editTo === undefined) {
+  const to = actions.editTo ?? actions.questionTo;
+  if (isShort(kind, rows) || to === undefined) {
     return null;
   }
   return (
-    <Link to={actions.editTo} className={`${buttonClass()} no-underline`}>
-      {t('widget.open_editor')}
+    <Link to={to} className={`${buttonClass()} no-underline`}>
+      {t(actions.editTo === undefined ? 'question.open' : 'widget.open_editor')}
     </Link>
   );
 }
@@ -122,6 +128,7 @@ export function CardError({
   onRetry: () => void;
   actions: CardActions;
 }) {
+  const words = useSubjectText();
   return (
     <StateMessage
       short={isShort(kind, rows)}
@@ -132,16 +139,17 @@ export function CardError({
         </>
       }
     >
-      <span role="alert">{isForbidden(error) ? t('widget.forbidden') : (actions.describeError ?? errorMessage)(error)}</span>
+      <span role="alert">{isForbidden(error) ? words('widget.forbidden') : (actions.describeError ?? errorMessage)(error)}</span>
     </StateMessage>
   );
 }
 
 /** A card that threw while drawing; `reset` draws it again. */
 export function CardRenderFailed({ kind, onRetry }: { kind: ChartType; onRetry: () => void }) {
+  const words = useSubjectText();
   return (
     <StateMessage short={isKpiLike(kind)} actions={<Button onClick={onRetry}>{t('action.retry')}</Button>}>
-      <span role="alert">{t('widget.render_failed')}</span>
+      <span role="alert">{words('widget.render_failed')}</span>
     </StateMessage>
   );
 }

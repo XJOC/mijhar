@@ -22,10 +22,18 @@ import { AuthGuard } from './features/auth/AuthGuard';
 import { LazyLoginPage, LazySetupPage } from './features/auth/lazyRoutes';
 import { DashboardPage } from './features/dashboards/DashboardPage';
 import { LazyRowsPage } from './features/dashboards/lazyRows';
-import { LazyDashboardEditorPage, LazyEditWidgetPage, LazyNewFromTablePage, LazyNewWidgetPage } from './features/editor/lazyRoutes';
+import {
+  LazyDashboardEditorPage,
+  LazyEditQuestionPage,
+  LazyEditWidgetPage,
+  LazyNewFromTablePage,
+  LazyNewQuestionPage,
+  LazyNewWidgetPage,
+} from './features/editor/lazyRoutes';
 import { LazyAlertLeavePage, LazyReportLeavePage } from './features/mail/lazyRoutes';
 import { LazyPublicPage } from './features/public/lazyRoutes';
 import { IdentitySync } from './features/identity/IdentitySync';
+import { LazyQuestionPage } from './features/questions/lazyPage';
 import { DataGuard } from './features/workspace/DataGuard';
 import { LEGACY_ROUTES } from './features/workspace/legacyRoutes';
 import {
@@ -73,6 +81,7 @@ const router = createBrowserRouter(
         {/* One route for the board and its arrange mode, so entering the mode keeps every card mounted. */}
         <Route path="dashboards/:id/arrange?" element={<DashboardPage />} />
         <Route path="dashboards/:id/rows" element={<LazyRowsPage />} />
+        <Route path="questions/:id" element={<LazyQuestionPage />} />
         {/* The email's "stop it for me" link: any signed-in recipient, not an admin's page. */}
         <Route path="alerts/:id/leave" element={<LazyAlertLeavePage />} />
         <Route path="schedules/:id/leave" element={<LazyReportLeavePage />} />
@@ -82,6 +91,8 @@ const router = createBrowserRouter(
           <Route path="dashboards/:id/edit" element={<LazyDashboardEditorPage />} />
           <Route path="dashboards/:id/cards/new" element={<LazyNewWidgetPage />} />
           <Route path="cards/:id/edit" element={<LazyEditWidgetPage />} />
+          <Route path="questions/new" element={<LazyNewQuestionPage />} />
+          <Route path="questions/:id/edit" element={<LazyEditQuestionPage />} />
           <Route path="editor/new" element={<LazyNewFromTablePage />} />
         </Route>
         <Route path="data">

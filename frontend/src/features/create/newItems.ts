@@ -4,7 +4,7 @@ import { folderOf, type FolderPath } from '../workspace/treeModel';
 import type { CardChoice, NewChoices } from './newChoices';
 
 export interface NewItem {
-  key: 'dashboard' | 'card' | 'folder';
+  key: 'dashboard' | 'question' | 'card' | 'folder';
   icon: IconName;
   label: string;
   /** The second line: where the new thing will land, or why it cannot be made here. */
@@ -27,6 +27,15 @@ function cardItem(card: CardChoice): NewItem {
   return { key: 'card', icon: 'sql', label: t('new.card'), line, disabled: card.state !== 'ready' };
 }
 
+function questionItems(question: NewChoices['question']): NewItem[] {
+  if (question === null) {
+    return [];
+  }
+  const { folder } = question;
+  const line = folder === undefined ? t('new.no_folder') : intoFolder(folder);
+  return [{ key: 'question', icon: 'bookmark', label: t('question.new'), line, disabled: folder === undefined }];
+}
+
 export function newItems(choices: NewChoices): NewItem[] {
   const { dashboardFolder, folder } = choices;
   const dashboard: NewItem = {
@@ -38,5 +47,5 @@ export function newItems(choices: NewChoices): NewItem[] {
   };
   // With no folder yet, the first one is a project, which only the admin gets this far without.
   const line = folder.preset === undefined ? t('new.folder_top') : intoFolder(folder.preset);
-  return [dashboard, cardItem(choices.card), { key: 'folder', icon: 'folder', label: t('browse.new_folder'), line, disabled: false }];
+  return [dashboard, ...questionItems(choices.question), cardItem(choices.card), { key: 'folder', icon: 'folder', label: t('browse.new_folder'), line, disabled: false }];
 }

@@ -6,6 +6,7 @@ import { useBuilderEnv } from './BuilderContext';
 import { columnInfo } from './columnInfo';
 import { isFilterOp, listValues, OPS_BY_KIND, withOp } from './conditionModel';
 import { saveCondition } from './defOps';
+import { useSubjectText } from '../questions/words';
 import { FilterSource, filtersFor } from './FilterSource';
 import { Field, FullSegmented, SELECT_CLASS } from './Options';
 import { Panel, PanelBody, PanelFooter } from './Panel';
@@ -84,6 +85,7 @@ function ValueArea({ draft, kind, onChange, suggestions, projectId }: ValuesProp
 /** The editor of one condition (docs/design/builder.md, Conditions by column type). */
 export function ConditionPanel({ anchor, index, initial, suggestions, onSave, onRemove, onBack, onClose }: ConditionPanelProps) {
   const env = useBuilderEnv();
+  const words = useSubjectText();
   const [draft, setDraft] = useState<BuilderCondition>(initial);
   const info = columnInfo(env.def, env.schema, draft.column);
   const kind = info?.kind ?? 'other';
@@ -113,7 +115,7 @@ export function ConditionPanel({ anchor, index, initial, suggestions, onSave, on
             value={fromFilter ? 'filter' : 'fixed'}
             options={[
               { value: 'fixed', label: t('builder.source_fixed') },
-              { value: 'filter', label: t('builder.source_filter'), disabled: filters.length === 0 },
+              { value: 'filter', label: words('builder.source_filter'), disabled: filters.length === 0 },
             ]}
             onChange={(source) => setDraft(source === 'filter' ? withOp(draft, kind === 'date' ? 'filter_range' : 'filter') : withOp(draft, ops[0] ?? 'null'))}
           />
