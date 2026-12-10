@@ -51,12 +51,14 @@ use axum::Router;
 use axum::middleware;
 use axum::routing::{get, post, put};
 
+use crate::identity::page;
 use crate::state::AppState;
 use crate::{assets, auth};
 
 pub fn router(state: AppState) -> Router {
     Router::new()
         .nest("/api/v1", api_v1(&state))
+        .route(page::ICON_PATH, get(identity::icon))
         // The nested API router has no fallback of its own, so an unknown
         // `/api/v1/*` path lands here too; `assets::serve` answers it as API.
         .fallback(assets::serve)

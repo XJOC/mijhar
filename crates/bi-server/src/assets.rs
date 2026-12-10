@@ -1,15 +1,20 @@
 //! The built web UI, served by the binary itself. `/api/*` belongs to the
 //! API alone: an unknown API path gets the JSON 404, never the page.
 
+use std::borrow::Cow;
 use std::fmt::Write as _;
 
 use axum::body::Body;
+use axum::extract::State;
 use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, Uri, header};
 use axum::response::{IntoResponse, Response};
 use bi_store::StoreError;
 use rust_embed::{EmbeddedFile, RustEmbed};
+use sha2::{Digest, Sha256};
 
 use crate::error::AppError;
+use crate::identity::{self, page};
+use crate::state::AppState;
 
 /// Release builds embed the folder at compile time; debug builds read it from
 /// disk on each request. `allow_missing` lets clippy and the tests compile on
@@ -44,16 +49,44 @@ pub(crate) fn is_embedded() -> bool {
 }
 
 /// The router's fallback: every path no API route matched.
-pub(crate) async fn serve(method: Method, uri: Uri, request: HeaderMap) -> Response {
+pub(crate) async fn serve(
+    State(state): State<AppState>,
+    method: Method,
+    uri: Uri,
+    request: HeaderMap,
+) -> Response {
     let path = uri.path();
     let is_api = path == "/api" || path.starts_with("/api/");
     if is_api || !(method == Method::GET || method == Method::HEAD) {
         return not_found();
     }
-    match lookup(path) {
-        Some((name, file)) => respond(name, file, &request),
-        None => not_found(),
+    let Some((name, file)) = lookup(path) else {
+        return not_found();
+    };
+    let mut hash = file.metadata.sha256_hash();
+    let mut data = file.data;
+    if name == INDEX
+        && let Some(page) = identity_page(&state, &data).await
+    {
+        hash = Sha256::digest(page.as_bytes()).into();
+        data = Cow::Owned(page.into_bytes());
     }
+    respond(name, data, &etag(&hash), &request)
+}
+
+/// `index.html` under the organization's identity, read on every load; `None`
+/// to serve the built page. A database that cannot be read costs the identity,
+/// not the page.
+async fn identity_page(state: &AppState, built: &[u8]) -> Option<String> {
+    let brand = match identity::load(&state.pool).await {
+        Ok(brand) => brand,
+        Err(error) => {
+            let code = error.code();
+            tracing::warn!(code, "index.html served without the identity");
+            return None;
+        }
+    };
+    page::personalise(std::str::from_utf8(built).ok()?, &brand)
 }
 
 /// The embedded file a page path names. A path that names no file is a route
@@ -73,14 +106,13 @@ fn lookup(path: &str) -> Option<(&str, EmbeddedFile)> {
     Dist::get(INDEX).map(|file| (INDEX, file))
 }
 
-fn respond(name: &str, file: EmbeddedFile, request: &HeaderMap) -> Response {
-    let etag = etag(&file.metadata.sha256_hash());
-    let mut response = if matches_etag(request, &etag) {
+fn respond(name: &str, data: Cow<'static, [u8]>, etag: &str, request: &HeaderMap) -> Response {
+    let mut response = if matches_etag(request, etag) {
         StatusCode::NOT_MODIFIED.into_response()
     } else {
         // In a release build `data` borrows the bytes inside the binary, so
         // the body is sent from there with no copy per request.
-        let mut response = Response::new(Body::from(file.data));
+        let mut response = Response::new(Body::from(data));
         response.headers_mut().insert(
             header::CONTENT_TYPE,
             HeaderValue::from_static(content_type(name)),
@@ -88,7 +120,7 @@ fn respond(name: &str, file: EmbeddedFile, request: &HeaderMap) -> Response {
         response
     };
     let headers = response.headers_mut();
-    if let Ok(value) = HeaderValue::try_from(etag) {
+    if let Ok(value) = HeaderValue::from_str(etag) {
         headers.insert(header::ETAG, value);
     }
     let cache = if name.starts_with(HASHED_DIR) {

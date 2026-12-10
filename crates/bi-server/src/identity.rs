@@ -3,6 +3,7 @@
 
 pub mod color;
 pub mod logo;
+pub mod page;
 pub mod palette;
 mod svg;
 #[cfg(test)]

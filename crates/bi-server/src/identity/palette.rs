@@ -21,8 +21,7 @@ struct Theme {
     worst_ground: Rgb,
     /// How lightness moves toward contrast with it.
     step: f64,
-    /// Mijhar's own accent, which a second colour sits beside when the client
-    /// names no first one.
+    /// Mijhar's own accent, which stands in when the client names no colour.
     own_fill: Rgb,
 }
 
@@ -75,6 +74,13 @@ pub fn second_fills(
         dark: DARK.second_fill(second, first_dark)?,
         light: LIGHT.second_fill(second, first_light)?,
     })
+}
+
+/// The fill and ink of the tab icon's letter: the light theme's, which moves
+/// a client colour less often, or Mijhar's own without one.
+pub fn icon_colors(brand: Option<&Themed<Tokens>>) -> (Rgb, Rgb) {
+    let fill = brand.map_or(LIGHT.own_fill, |tokens| tokens.light.accent);
+    (fill, on(fill))
 }
 
 fn refuse_grey(color: Rgb, refusal: IdentityError) -> Result<(), IdentityError> {

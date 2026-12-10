@@ -5,6 +5,8 @@ pub mod logo;
 
 use axum::Json;
 use axum::extract::State;
+use axum::http::header;
+use axum::response::{IntoResponse, Response};
 use bi_store::models::{ChartMode, LogoMeta, LogoSlot};
 use bi_store::repos::settings::{self, IdentitySettings};
 use serde::{Deserialize, Serialize};
@@ -13,7 +15,7 @@ use crate::auth::AdminUser;
 use crate::error::AppError;
 use crate::identity::color::Rgb;
 use crate::identity::palette::{Themed, Tokens};
-use crate::identity::{self, Brand};
+use crate::identity::{self, Brand, page};
 use crate::routes::input::JsonBody;
 use crate::state::AppState;
 
@@ -114,6 +116,17 @@ pub async fn update(
     };
     settings::set_identity(&state.pool, &stored).await?;
     view(&state).await
+}
+
+/// The tab icon `index.html` links when there is no square logo to be it.
+pub async fn icon(State(state): State<AppState>) -> Result<Response, AppError> {
+    let brand = identity::load(&state.pool).await?;
+    let headers = [
+        (header::CONTENT_TYPE, "image/svg+xml"),
+        (header::CACHE_CONTROL, "no-cache"),
+        (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
+    ];
+    Ok((headers, page::letter_icon(&brand)).into_response())
 }
 
 async fn view(state: &AppState) -> Result<Json<IdentityView>, AppError> {
