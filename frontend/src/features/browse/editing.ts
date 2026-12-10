@@ -18,11 +18,11 @@ export const NOT_EDITING: Editing = { kind: 'none' };
 export interface EditingState {
   editing: Editing;
   edit: (next: Editing) => void;
-  /** Only an admin changes things; a viewer's pages draw no menu and no create button. */
-  canEdit: boolean;
+  /** Folders, projects and their order are the admin's; what is done to dashboards follows each folder's `can_build`. */
+  admin: boolean;
 }
 
-export const EditingContext = createContext<EditingState>({ editing: NOT_EDITING, edit: () => undefined, canEdit: false });
+export const EditingContext = createContext<EditingState>({ editing: NOT_EDITING, edit: () => undefined, admin: false });
 
 export function useEditing(): EditingState {
   return useContext(EditingContext);

@@ -16,16 +16,20 @@ export function placeAmong(siblings: readonly { id: number }[], id: number): Fol
   return { first: siblings[0]?.id === id, last: siblings[siblings.length - 1]?.id === id };
 }
 
-/** The "…" of a folder, on its section and on its own page: what is added in it, then what happens to it. */
+/**
+ * The "…" of a folder, on its section and on its own page: what is added in it, then what happens to it. Someone
+ * who builds in it and is not an admin has only a new dashboard to add; the folder itself is not theirs.
+ */
 export function useFolderMenu(folderId: number, place: FolderPlace, adding: boolean): MenuGroup[] {
-  const { edit } = useEditing();
+  const { edit, admin } = useEditing();
   const reorder = useReorderFolder();
   const shift = (move: FolderMove) =>
     reorder.mutate({ id: folderId, move }, { onError: (error) => showToast({ text: errorMessage(error) }) });
-  const add: MenuGroup = [
-    { label: t('browse.new_dashboard_here'), icon: 'plus', run: () => edit({ kind: 'new-dashboard', folderId }) },
-    { label: t('browse.new_folder_here'), icon: 'folder', run: () => edit({ kind: 'new-folder', parentId: folderId }) },
-  ];
+  const newDashboard = { label: t('browse.new_dashboard_here'), icon: 'plus' as const, run: () => edit({ kind: 'new-dashboard', folderId }) };
+  if (!admin) {
+    return adding ? [[newDashboard]] : [];
+  }
+  const add: MenuGroup = [newDashboard, { label: t('browse.new_folder_here'), icon: 'folder', run: () => edit({ kind: 'new-folder', parentId: folderId }) }];
   return [
     ...(adding ? [add] : []),
     [

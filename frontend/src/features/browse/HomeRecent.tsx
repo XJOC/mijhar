@@ -101,7 +101,7 @@ export function HomeRecent({ recent, tree }: { recent: readonly RecentView[]; tr
     <ul className={`${seamedGridClass} ${RECENT_COLUMNS}`}>
       {cards.map((card) =>
         card.kind === 'dashboard' ? (
-          <DashboardTile key={card.key} dashboard={card.dashboard} lines={[card.place, t('home.opened').replace('{when}', card.when)]} menu={false} />
+          <DashboardTile key={card.key} dashboard={card.dashboard} lines={[card.place, t('home.opened').replace('{when}', card.when)]} />
         ) : (
           <TableTile key={card.key} card={card} />
         ),
