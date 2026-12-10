@@ -2126,5 +2126,6 @@
   "create.folder": "Folder",
   "create.parent": "Inside the folder",
   "create.folder_last": "It joins the folders there last.",
-  "create.pending": "Creating"
+  "create.pending": "Creating",
+  "create.load_failed": "The dialog could not open. Reload the page."
 }

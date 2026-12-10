@@ -1,9 +1,9 @@
 // The search in the top bar: its trigger and shortcut. The dialog and the matching load when it first opens.
 import { lazy, Suspense, useEffect, useRef, useState, type Ref } from 'react';
 
+import { ChunkFailed } from '../../components/ChunkFailed';
 import { Icon } from '../../components/icons';
 import { APPLE } from '../../components/platform';
-import { showToast } from '../../components/toast';
 import { t } from '../../i18n';
 import { ErrorBoundary } from '../dashboards/ErrorBoundary';
 import { useWorkspaceTree } from '../workspace/useWorkspaceTree';
@@ -24,15 +24,6 @@ function Trigger({ prompt, onOpen, ref }: { prompt: string; onOpen: () => void; 
       </kbd>
     </button>
   );
-}
-
-// The dialog's file did not arrive: say so, since a click that does nothing says nothing.
-function LoadFailed({ onClose }: { onClose: () => void }) {
-  useEffect(() => {
-    showToast({ text: t('find.load_failed') }, 8);
-    onClose();
-  }, [onClose]);
-  return null;
 }
 
 /** The shortcut opens and closes the search from anywhere, but not over another modal. */
@@ -73,7 +64,7 @@ export function Search() {
     <>
       <Trigger ref={trigger} prompt={prompt} onOpen={() => setState('open')} />
       {open && (
-        <ErrorBoundary fallback={() => <LoadFailed onClose={dismiss} />}>
+        <ErrorBoundary fallback={() => <ChunkFailed message="find.load_failed" onClose={dismiss} />}>
           <Suspense fallback={null}>
             <SearchDialog prompt={prompt} tables={tables} onDismiss={dismiss} onLeave={() => setState('closed')} />
           </Suspense>

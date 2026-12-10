@@ -3,6 +3,7 @@ import { lazy, Suspense, useEffect, useId, useRef, useState, type KeyboardEvent,
 import { useLocation, useNavigate } from 'react-router';
 
 import { buttonClass } from '../../components/Button';
+import { ChunkFailed } from '../../components/ChunkFailed';
 import { Icon } from '../../components/icons';
 import { moveMenuFocus } from '../../components/menuFocus';
 import { t } from '../../i18n';
@@ -102,7 +103,7 @@ function NewMenu({ items, onChoose, buttonRef }: { items: NewItem[]; onChoose: (
 
 function Creating({ kind, choices, onClose }: { kind: CreateKind; choices: NewChoices; onClose: (opened: string | null) => void }) {
   return (
-    <ErrorBoundary fallback={() => null}>
+    <ErrorBoundary fallback={() => <ChunkFailed message="create.load_failed" onClose={() => onClose(null)} />}>
       <Suspense fallback={null}>
         <CreateDialog kind={kind} choices={choices} onClose={onClose} />
       </Suspense>

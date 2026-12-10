@@ -2342,5 +2342,6 @@
   "create.folder": "المجلد",
   "create.parent": "داخل المجلد",
   "create.folder_last": "ويظهر في آخر المجلدات.",
-  "create.pending": "جارٍ الإنشاء"
+  "create.pending": "جارٍ الإنشاء",
+  "create.load_failed": "تعذّر فتح النافذة. أعد تحميل الصفحة."
 }

@@ -85,7 +85,8 @@ export function CreateDialog({ kind, choices, onClose }: CreateDialogProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const ids = useId();
-  const { places, preset } = placesOf(kind, choices);
+  // As they were when it opened: the folder being made must not join the list while it is saved.
+  const [{ places, preset }] = useState(() => placesOf(kind, choices));
   const draft = useCreating(kind, preset, onClose);
   // A folder with nowhere to go is the first project.
   const project = kind === 'folder' && places.length === 0;
