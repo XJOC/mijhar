@@ -252,6 +252,16 @@ fn board_uri(id: i64) -> String {
     format!("/api/v1/admin/dashboards/{id}")
 }
 
+/// The body of `PUT /admin/dashboards/:id/arrangement` for a tab holding
+/// `card` alone.
+fn places(tab: i64, card: i64) -> Value {
+    json!({ "tab_id": tab, "widgets": [{ "id": card, "col": 3, "row": 1, "width": 2, "height": 1 }] })
+}
+
+fn arrangement_uri(dashboard: i64) -> String {
+    format!("/api/v1/admin/dashboards/{dashboard}/arrangement")
+}
+
 fn preview_uri(database: i64) -> String {
     format!("/api/v1/projects/{database}/preview-sql")
 }

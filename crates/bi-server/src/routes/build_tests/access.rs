@@ -44,6 +44,12 @@ fn build_requests(
             Some(json!({ "name": "x", "position": 0 })),
         ),
         (Method::DELETE, one_tab, None),
+        // While the tab holds `card` alone.
+        (
+            Method::PUT,
+            arrangement_uri(dashboard),
+            Some(places(tab, card)),
+        ),
         (Method::POST, WIDGETS.to_owned(), Some(new)),
         (Method::PUT, widget_uri(card), Some(moved)),
         (Method::DELETE, widget_uri(card), None),

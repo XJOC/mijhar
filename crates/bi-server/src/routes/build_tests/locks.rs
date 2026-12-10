@@ -59,6 +59,11 @@ fn changes(world: &World, tab: i64, card: i64) -> Vec<(Method, String, Option<Va
             one_tab.clone(),
             Some(json!({ "name": "x", "position": 1 })),
         ),
+        (
+            Method::PUT,
+            arrangement_uri(world.on_sales),
+            Some(places(tab, card)),
+        ),
         (Method::POST, WIDGETS.to_owned(), Some(new)),
         (Method::PUT, widget_uri(card), Some(edited)),
         (Method::DELETE, widget_uri(card), None),
@@ -122,7 +127,8 @@ async fn an_alert_locks_its_card_the_tab_with_it_and_deleting_the_dashboard() {
     }
     assert_eq!(snapshot(&world).await, before);
 
-    // The rest stays open: the other card, the dashboard itself, and the tab
+    // The rest stays open: the other card, the dashboard itself, the places of
+    // the cards (arranging follows the dashboard's lock alone), and the tab
     // when its cards move rather than go.
     let mut edited = card_body(world.sales, question());
     edited["tab_id"] = json!(tabs_of[1]);
@@ -130,6 +136,11 @@ async fn an_alert_locks_its_card_the_tab_with_it_and_deleting_the_dashboard() {
     for (method, uri, body) in [
         (Method::PUT, widget_uri(cards[1]), Some(edited)),
         (Method::PUT, board_uri(world.on_sales), Some(renamed)),
+        (
+            Method::PUT,
+            arrangement_uri(world.on_sales),
+            Some(places(tabs_of[0], cards[0])),
+        ),
         (
             Method::DELETE,
             format!("{one_tab}?move_to={}", tabs_of[1]),
