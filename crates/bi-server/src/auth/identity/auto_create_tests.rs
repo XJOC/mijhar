@@ -256,15 +256,19 @@ async fn a_person_an_admin_added_signs_in_as_before() {
 #[tokio::test]
 async fn two_first_sign_ins_of_one_person_make_one_account() {
     let (_dir, pool) = set_up().await;
-    let claims = identity("sub-1", "new@x.com");
     let rules = on();
-    let (a, b) = tokio::join!(
-        sign_in(&pool, &claims, &rules),
-        sign_in(&pool, &claims, &rules)
-    );
-    let (a, b) = (a.unwrap(), b.unwrap());
-    assert_eq!(a.id, b.id);
-    assert_eq!(people(&pool).await, 2);
+    // The two reads of a sign-in are apart, so the race has more than one way
+    // to go: many people, each signing in twice at once.
+    for n in 0..30 {
+        let claims = identity(&format!("sub-{n}"), &format!("new{n}@x.com"));
+        let (a, b) = tokio::join!(
+            sign_in(&pool, &claims, &rules),
+            sign_in(&pool, &claims, &rules)
+        );
+        let (a, b) = (a.unwrap(), b.unwrap());
+        assert_eq!(a.id, b.id, "person {n}");
+    }
+    assert_eq!(people(&pool).await, 31);
 }
 
 #[tokio::test]

@@ -164,6 +164,13 @@ async fn known_user(
         return Ok(None);
     };
     let user = active(user)?;
+    // Another sign-in of this same identity linked or made the row between our
+    // two reads: it is this person's account, not another's.
+    if user.oidc_issuer.as_deref() == Some(&identity.issuer)
+        && user.oidc_sub.as_deref() == Some(&identity.subject)
+    {
+        return Ok(Some(user));
+    }
     if user.oidc_sub.is_some() {
         return Err(LoginError::AccountLinkedElsewhere);
     }

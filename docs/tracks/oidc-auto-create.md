@@ -13,23 +13,16 @@
 `AGENTS.md`، والعقد أعلاه، و`crates/bi-server/src/auth/identity.rs` و`oidc.rs` و`config.rs`، و`docs/deploy/install.md` القسم 8.
 
 ## الشرائح (اختبار فاشل أولاً، وcommit لكل خطوة تعمل)
-1. **المخزن:** ترحيل `019`، وحقل `joined_by_sign_in` في `User`، و`users::create_from_sign_in` (معاملة واحدة: الدور والحساب)، ودور `مشاهد` الفارغ.
-2. **الإعداد:** `OIDC_AUTO_CREATE`، ورفض البدء بلا `ALLOWED_EMAIL_DOMAINS` أو بلا إعداد OIDC.
-3. **قواعد الدخول:** `Admission` في `identity.rs`، والإنشاء، والسباق، والاسم. وقطع `oidc.rs` ما بعد المزود في دالة تُختبر.
-4. **الواجهة:** تلميح "انضم بتسجيل الدخول" في صف الشخص.
+1. **المخزن:** ترحيل `019` (`users.joined_by_sign_in`)، وحقل `joined_by_sign_in` في `User`، و`users::create_from_sign_in` (معاملة واحدة: الدور والحساب)، ودور `مشاهد` الفارغ، ومفتاحا `signin_domains` و`signin_auto_create` في `app_settings`.
+2. **قواعد الدخول:** `SignInRules` (قائمة البيئة تغلب)، والإنشاء في `identity.rs`، والسباق، والاسم والبريد، وقطع `oidc.rs` ما بعد المزود في `admit` لتُختبر.
+3. **الخادم:** `GET`/`PUT /admin/sign-in`، ورمز `auto_create_needs_domains`، وسجل التغيير، و`joined_by_sign_in` في قائمة الأشخاص.
+4. **الواجهة:** صفحة "الإعدادات › تسجيل الدخول" (النطاقات والمفتاح، وقائمة البيئة للقراءة وحدها)، وتلميح "انضم بتسجيل الدخول" في صف الشخص.
 5. **الوثائق:** `install.md` القسم 8 (مثال Google)، و`.env.example`.
 6. **مراجعة أمان دفاعية** بإصلاحاتها واختباراتها.
 
-## حدود الملفات
-* `crates/bi-store/**` (الترحيل والنموذج و`users.rs` و`roles.rs` واختباراتها).
-* `crates/bi-server/src/config.rs` و`auth/identity.rs` وملفاتها و`auth/oidc.rs` و`routes/admin/users.rs` و`test_support/mod.rs`، وسطر واحد في `main.rs` (سطر السجل).
-* `frontend/src/features/admin/users/**` و`api/types.ts` و`i18n/ar.json` و`en.json`.
-* `docs/deploy/install.md` و`.env.example` و`docs/progress.md` و`docs/reports/oidc-auto-create.md`.
-* لا شيء في الأسئلة المحفوظة ولا النقل من Metabase.
-
 ## القبول
 * `just check`.
-* الاختبارات المسمّاة في العقد: الإنشاء مفعّلاً ومطفأ، وبريد غير موثَّق، ونطاق خارج القائمة، ومعطَّل، ولا مدير أبداً، ورفض البدء، وسباق دخولين.
+* الاختبارات المسمّاة في العقد: الإنشاء مفعّلاً ومطفأ، وبريد غير موثَّق، ونطاق خارج القائمة، ومعطَّل، ولا مدير أبداً، ورفض تشغيل المفتاح بلا نطاق (في الخادم والواجهة) وإعادة فحصه عند الدخول، وقائمة البيئة تغلب، وسباق دخولين.
 
 ## الإغلاق
 `git merge main`، ثم `just check`، ثم `--ff-only` (لا push)، ثم احذف `target/`.
