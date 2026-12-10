@@ -48,6 +48,15 @@ test('anyone else gets refresh and the three downloads only', () => {
   expect(menuRows(idle)).toEqual([t('widget.refresh'), t('widget.download_csv'), t('widget.download_xlsx'), t('widget.download_pdf')]);
 });
 
+test('a card locked against a builder shows its lock where edit would be, with the sentence that says why', () => {
+  const locked = { ...idle, locked: t('lock.card') };
+  expect(cardTools(locked).map((tool) => tool.id)).toEqual(['locked', 'refresh', 'download']);
+  const html = renderMenu(locked);
+  expect(html).toContain(t('lock.card'));
+  expect(html).toContain('aria-disabled="true"');
+  expect(html).not.toContain('/cards/');
+});
+
 test('the menu button carries its Arabic name and points at the menu', () => {
   const html = renderMenu(idle);
   expect(html).toContain(`aria-label="${t('widget.menu')}"`);
@@ -57,7 +66,7 @@ test('the menu button carries its Arabic name and points at the menu', () => {
 
 test('busy tools stay in the menu, disabled', () => {
   const tools = cardTools({ ...idle, fetching: true, refreshing: true, exporting: true });
-  expect(tools.map((tool) => [tool.id, tool.id !== 'edit' && tool.id !== 'alert' && tool.disabled])).toEqual([
+  expect(tools.map((tool) => [tool.id, tool.id !== 'edit' && tool.id !== 'locked' && tool.id !== 'alert' && tool.disabled])).toEqual([
     ['refresh', true],
     ['download', true],
   ]);

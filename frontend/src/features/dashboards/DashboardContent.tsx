@@ -26,7 +26,7 @@ import { useBoardLayout } from './useBoardLayout';
 import { useCardFocus } from './useCardFocus';
 import { useDatabaseNames } from './cardDatabase';
 
-// Arrange mode loads when an admin enters it.
+// Arrange mode loads when someone enters it.
 const ArrangeMode = lazy(() => import('./arrange/ArrangeMode'));
 
 function hasValues(values: FilterValues): boolean {
@@ -87,7 +87,7 @@ function ViewHead({ dashboard, shown, tab, missing, applied, admin, saved, onArr
   const [noticeClosed, setNoticeClosed] = useState(false);
   return (
     <>
-      <DashboardHeader dashboard={dashboard} canEdit={admin} tab={tab} canRefresh={runsQueries(shown)} applied={applied} saved={saved} onArrange={onArrange} />
+      <DashboardHeader dashboard={dashboard} admin={admin} tab={tab} canRefresh={runsQueries(shown)} applied={applied} saved={saved} onArrange={onArrange} />
       {dashboard.filters.length > 0 ? (
         // Keyed by the applied values, so going back or forward restarts the draft from them,
         // while opening another tab leaves a draft alone.
@@ -145,9 +145,11 @@ export function DashboardContent({ dashboard }: { dashboard: DashboardView }) {
   const applied = useMemo(() => readFilterValues(dashboard.filters, params), [dashboard.filters, params]);
   const { tab, missing, shown } = useOpenTab(dashboard, params);
   const admin = useMe().data?.role === 'admin';
+  // The server says whether this user builds here; on a locked dashboard they change nothing.
+  const editable = dashboard.can_build && dashboard.lock === null;
   const layout = useBoardLayout();
   const databaseName = useDatabaseNames(dashboard.widgets);
-  const arrange = useArrangeEntry(dashboard.id, admin);
+  const arrange = useArrangeEntry(dashboard.id, editable);
   const { store, asideHost, setAsideHost, visit, startOver } = useArrangeHosts();
 
   useReturnFocus(dashboard.id);
@@ -155,13 +157,13 @@ export function DashboardContent({ dashboard }: { dashboard: DashboardView }) {
 
   const { applyFromMark, onClearFilters } = useFilterChanges(dashboard, applied);
 
-  const empty = tab === null ? <EmptyState message={t('dashboard.no_widgets')} /> : <EmptyTab dashboardId={dashboard.id} tab={tab} admin={admin} />;
+  const empty = tab === null ? <EmptyState message={t('dashboard.no_widgets')} /> : <EmptyTab dashboardId={dashboard.id} tab={tab} admin={admin} editable={editable} />;
   // Arrange mode draws its own words over an empty board, which is a grid of free cells there.
   const board =
     shown.length === 0 && !arrange.arranging ? (
       empty
     ) : (
-      <TabBoard widgets={shown} layout={layout} filters={applied} onClearFilters={onClearFilters} admin={admin} databaseName={databaseName} store={store} />
+      <TabBoard widgets={shown} layout={layout} filters={applied} onClearFilters={onClearFilters} admin={admin} editable={editable} databaseName={databaseName} store={store} />
     );
 
   return (

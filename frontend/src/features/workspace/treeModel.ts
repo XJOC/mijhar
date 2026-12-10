@@ -50,6 +50,11 @@ export function findDashboard(projects: readonly WorkspaceFolder[], dashboardId:
   return allDashboards(projects).find((placed) => placed.dashboard.id === dashboardId) ?? null;
 }
 
+/** Whether the user builds anywhere, which opens the build pages. */
+export function buildsSomewhere(projects: readonly WorkspaceFolder[]): boolean {
+  return folderPaths(projects).some((path) => folderOf(path).can_build === true);
+}
+
 /** The dashboards in the folder and in every folder under it. */
 export function dashboardCount(folder: WorkspaceFolder): number {
   return folder.folders.reduce((sum, inner) => sum + dashboardCount(inner), folder.dashboards.length);

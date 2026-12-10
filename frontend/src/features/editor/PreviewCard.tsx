@@ -29,6 +29,8 @@ interface PreviewCardProps {
   builder?: BuilderCardState;
   /** The preview shows the first 100 rows of a question with no summary, and the stamp says so. */
   capped?: boolean;
+  /** False for someone who writes no SQL, whose card is never told about a query. */
+  writesSql?: boolean;
 }
 
 /** `no_table` and `broken` hold the question back; `loading` is the schema still being read. */
@@ -57,7 +59,7 @@ function Message({ children, action }: { children: ReactNode; action?: ReactNode
   );
 }
 
-function PreviewBody({ form, preview, filtered, onRun, builder }: Omit<PreviewCardProps, 'layout' | 'stale' | 'capped'>) {
+function PreviewBody({ form, preview, filtered, onRun, builder, writesSql = true }: Omit<PreviewCardProps, 'layout' | 'stale' | 'capped'>) {
   const kind = form.chart_type;
   if (builder === 'no_table') {
     return <Message>{t('builder.card_no_table')}</Message>;
@@ -71,12 +73,12 @@ function PreviewBody({ form, preview, filtered, onRun, builder }: Omit<PreviewCa
   if (preview.error !== null) {
     return (
       <Message action={<Button onClick={onRun}>{t('editor.rerun')}</Button>}>
-        {t('editor.card_failed')}
+        {t(writesSql ? 'editor.card_failed' : 'build.card_failed')}
       </Message>
     );
   }
   if (preview.result === null) {
-    return <Message>{t(builder === undefined ? 'editor.card_not_run' : 'builder.card_not_run')}</Message>;
+    return <Message>{t(builder === undefined && writesSql ? 'editor.card_not_run' : 'builder.card_not_run')}</Message>;
   }
   if (preview.result.rows.length === 0) {
     return <Message>{filtered ? t('editor.empty_values') : t(builder === undefined ? 'widget.empty' : 'builder.card_empty')}</Message>;
@@ -106,7 +108,7 @@ function Stamp({ at, stale, capped }: { at: number; stale: boolean; capped: bool
  * The card as the board draws it, from the board's own parts, with the
  * preview's result in place of the card's run (DESIGN.md, Card editor: Preview).
  */
-export function PreviewCard({ form, preview, layout, filtered, stale, onRun, builder, capped = false }: PreviewCardProps) {
+export function PreviewCard({ form, preview, layout, filtered, stale, onRun, builder, capped = false, writesSql }: PreviewCardProps) {
   const headingId = useId();
   const result = preview.pending || preview.error !== null ? null : preview.result;
   const compact = form.chart_type === 'kpi' || drawsBarList(form.chart_type, form.visual_config, result ?? undefined);
@@ -128,7 +130,7 @@ export function PreviewCard({ form, preview, layout, filtered, stale, onRun, bui
         inert
       />
       <div className={`flex min-h-0 flex-1 flex-col ${bleed ? '-mx-3.5 -mb-3.5 mt-2.5' : 'mt-1 overflow-auto'} ${stale && result !== null ? 'opacity-50' : ''}`}>
-        <PreviewBody form={form} preview={preview} filtered={filtered} onRun={onRun} {...(builder === undefined ? {} : { builder })} />
+        <PreviewBody form={form} preview={preview} filtered={filtered} onRun={onRun} {...(builder === undefined ? {} : { builder })} {...(writesSql === undefined ? {} : { writesSql })} />
       </div>
       {form.chart_type === 'kpi' && stamp !== null && <div className="mt-2">{stamp}</div>}
     </section>

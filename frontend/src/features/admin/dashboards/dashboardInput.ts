@@ -1,4 +1,5 @@
 import type { Dashboard, DashboardUpdate, NewDashboard } from '../../../api/types';
+import { filtersToSend } from '../../dashboards/filters';
 
 export interface DashboardForm {
   title: string;
@@ -21,6 +22,6 @@ export function toDashboardUpdate(current: Dashboard, form: DashboardForm): Dash
     folder_id: current.folder_id,
     title: form.title.trim(),
     description: form.description.trim(),
-    filters: current.filters,
+    filters: filtersToSend(current.filters),
   };
 }

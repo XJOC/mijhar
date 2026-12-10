@@ -36,7 +36,11 @@ export interface AlertEditorProps {
 }
 
 function reachOf(place: CardPlace | undefined): Reach | null {
-  return place === undefined ? null : { path: place.path.map((folder) => folder.id), folderName: folderOf(place.path).name };
+  if (place === undefined) {
+    return null;
+  }
+  const folder = folderOf(place.path);
+  return { folderId: folder.id, folderName: folder.name };
 }
 
 function titleOf(editingId: number | null, draft: AlertDraft, place: CardPlace | undefined): string {

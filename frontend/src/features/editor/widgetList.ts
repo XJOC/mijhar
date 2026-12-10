@@ -54,9 +54,12 @@ export function toWidgetUpdate(widget: Widget, change: Change): CardUpdate {
   return {
     title: widget.title,
     chart_type: card.widget.chart_type,
-    // Admins always receive the SQL. Were it missing, the server refuses the
-    // blank value with 422 instead of saving an empty query.
+    // Admins always receive the SQL. A builder never does, and sends it blank, which the server reads as "as
+    // saved"; the same goes for the rows source. An admin who sends them blank is refused with 422.
     sql_query: widget.sql_query ?? '',
+    rows_sql: widget.rows_sql ?? null,
+    // Left out, the server would take a builder card for a SQL card and drop its question.
+    builder: widget.builder ?? null,
     visual_config: widget.visual_config,
     width: change.width ?? widget.width,
     height: change.height ?? widget.height,

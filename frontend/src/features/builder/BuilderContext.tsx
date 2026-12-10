@@ -11,6 +11,8 @@ export interface BuilderEnv {
   labels: LabelIndex;
   filters: readonly DashboardFilter[];
   projectId: number;
+  /** The person writes SQL, so may add and change computed columns, which are SQL expressions. */
+  writesSql: boolean;
 }
 
 const Env = createContext<BuilderEnv | null>(null);

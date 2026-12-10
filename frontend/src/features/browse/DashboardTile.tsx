@@ -7,7 +7,7 @@ import { useBoardLayout } from '../dashboards/useBoardLayout';
 import { useEditing } from './editing';
 import { Mini } from './Mini';
 import { NameForm } from './NameForm';
-import { RowMenu } from './RowMenu';
+import { TileMenu } from './TileMenu';
 import { StarButton } from './StarButton';
 import { useRenameDashboard } from './useBrowseActions';
 import { tileMeta } from './when';
@@ -16,8 +16,8 @@ interface DashboardTileProps {
   dashboard: WorkspaceDashboard;
   /** The muted lines under the name; the card count and the change time when left out. */
   lines?: readonly string[];
-  /** The "…" menu: left out on the home page, whose tiles only star. */
-  menu?: boolean;
+  /** The user builds in the dashboard's folder, so the tile has its "…" menu. The home page's tiles only star. */
+  builds?: boolean;
 }
 
 /** The inline rename: the tile keeps its miniature and swaps the name for the field. */
@@ -48,22 +48,14 @@ function RenameTile({ dashboard }: { dashboard: WorkspaceDashboard }) {
  * link and its box covers the whole tile, so the star and the menu sit above it.
  * Phones draw it as a row: the miniature 96px wide, then the name.
  */
-export function DashboardTile({ dashboard, lines, menu = true }: DashboardTileProps) {
-  const { editing, edit, canEdit } = useEditing();
+export function DashboardTile({ dashboard, lines, builds = false }: DashboardTileProps) {
+  const { editing } = useEditing();
   const layout = useBoardLayout();
   const renaming = editing.kind === 'rename-dashboard' && editing.dashboardId === dashboard.id;
   const doomed = editing.kind === 'confirm-dashboard' && editing.dashboardId === dashboard.id;
   if (renaming) {
     return <RenameTile dashboard={dashboard} />;
   }
-  const label = t('browse.actions_of').replace('{name}', dashboard.title);
-  const menuGroups = [
-    [
-      { label: t('browse.rename'), icon: 'edit' as const, run: () => edit({ kind: 'rename-dashboard', dashboardId: dashboard.id }) },
-      { label: t('browse.move_to'), icon: 'folder' as const, run: () => edit({ kind: 'move', dashboardId: dashboard.id }) },
-    ],
-    [{ label: t('browse.delete_dashboard'), danger: true, run: () => edit({ kind: 'confirm-dashboard', dashboardId: dashboard.id }) }],
-  ];
   return (
     <li
       className={`${seamedCellClass} flex min-w-0 flex-col gap-2.5 p-3 has-[a:focus-visible]:outline-2 has-[a:focus-visible]:-outline-offset-2 has-[a:focus-visible]:outline-accent max-phone:flex-row max-phone:items-center max-phone:gap-3 max-phone:py-2.5 max-phone:pe-1 ${doomed ? 'ring-1 ring-inset ring-down' : ''}`}
@@ -84,7 +76,7 @@ export function DashboardTile({ dashboard, lines, menu = true }: DashboardTilePr
           ))}
         </span>
         <StarButton id={dashboard.id} title={dashboard.title} favorite={dashboard.favorite} className="relative z-10" />
-        {canEdit && menu && <RowMenu label={label} groups={menuGroups} />}
+        {builds && <TileMenu dashboard={dashboard} />}
       </div>
     </li>
   );

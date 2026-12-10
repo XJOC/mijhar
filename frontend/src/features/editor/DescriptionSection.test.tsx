@@ -14,6 +14,10 @@ const board: DashboardView = {
   filters: [{ name: 'region', label: 'Region', kind: 'text', multiple: false, allowed_values: [] }],
   tabs: [],
   widgets: [],
+  can_build: true,
+  lock: null,
+  delete_lock: null,
+  filters_locked: false,
 };
 
 function render(view: DashboardView): string {

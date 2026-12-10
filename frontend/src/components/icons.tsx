@@ -23,6 +23,10 @@ const PATHS = {
   // The grid with its last cell still to fill: a new dashboard.
   gridPlus: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM16.5 13v7M13 16.5h7',
   table: 'M4 5h16v14H4zM4 10h16M10 10v9',
+  // The build mark, the one glyph of "builds here": a pencil on a square.
+  build: 'M11 5H5.5A1.5 1.5 0 0 0 4 6.5v12A1.5 1.5 0 0 0 5.5 20h12a1.5 1.5 0 0 0 1.5-1.5V13M17.5 3.5a2.1 2.1 0 0 1 3 3L12.5 14.5l-4 1 1-4z',
+  badge: 'M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM9 3.5h6v3H9zM8 17c.5-2 2-3 4-3s3.5 1 4 3M12 9a2 2 0 1 0 0 4 2 2 0 0 0 0-4z',
+  trash: 'M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v5M14 11v5',
   users: 'M9 11.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3 20c1-3.2 3.3-5 6-5s5 1.8 6 5M16 4.5a3.5 3.5 0 0 1 0 7M18 15c1.6.6 2.6 2.4 3 5',
   database: 'M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zM4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3',
   lock: 'M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3',

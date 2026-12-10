@@ -61,6 +61,8 @@ function MoveDashboard({ projects, placed }: HostProps & { placed: Placed }) {
       hint={t('browse.move_hint')}
       projects={projects}
       current={folder.id}
+      // A builder moves a dashboard between folders they build in; an admin builds in every one.
+      choosable={(target) => target.can_build === true}
       note={note}
       pending={move.isPending}
       error={move.error}

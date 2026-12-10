@@ -3,6 +3,7 @@
 
 import type { BuilderDef } from './builder';
 import type { OutlineCard } from './navigation';
+import type { RoleGrants } from './roleTypes';
 
 /** GET /auth/me */
 export interface Me {
@@ -10,6 +11,12 @@ export interface Me {
   email: string;
   name: string;
   role: 'admin' | 'viewer';
+  /**
+   * The written role of a viewer and its name, both null for an admin and for the built-in viewer.
+   * The server always sends them; optional here only so older fixtures still type-check.
+   */
+  role_id?: number | null;
+  role_name?: string | null;
 }
 
 /** GET /auth/methods: public. `setup` is true while no user exists; `oidc` when sign-in with a provider is configured. */
@@ -148,8 +155,8 @@ export interface User {
   email: string;
   name: string;
   role: Role;
-  /** The written role of a viewer, `null` for none. Always sent; optional so that what only lists people need not name it. */
-  role_id?: number | null;
+  /** The written role of a viewer, `null` for none. */
+  role_id: number | null;
   is_active: boolean;
   is_linked: boolean;
   has_password: boolean;
@@ -244,6 +251,8 @@ export interface DatabaseGrant {
 export interface UserPermissions {
   folders: FolderGrant[];
   databases: DatabaseGrant[];
+  /** What their written role grants, apart from their own grants; only the role changes it. */
+  from_role: RoleGrants;
 }
 
 export type FilterKind = 'text' | 'number' | 'date';
@@ -254,7 +263,7 @@ export type FilterKind = 'text' | 'number' | 'date';
  */
 export interface ValuesQuery {
   project_id: number;
-  sql: string;
+  sql?: string;
 }
 
 export interface DashboardFilter {
@@ -291,7 +300,7 @@ export interface Widget {
   visual_config: VisualConfig;
   /** Admins only, like `sql_query`: the query behind a clicked mark, or null when the card has none. */
   rows_sql?: string | null;
-  /** Admins only, like `sql_query`: the question builder's definition, or null for a SQL card. */
+  /** For admins and those who build here: the question builder's definition, or null for a SQL card. */
   builder?: BuilderDef | null;
   /**
    * True when a click on a mark can open rows: the card has a rows source and `click` is not "off".
@@ -312,6 +321,8 @@ export interface Widget {
   project_id: number | null;
   /** Admins only, on cards that run a query: how many alerts the card has. */
   alerts?: CardAlerts;
+  /** For a builder who is not an admin: an alert keeps them from changing or deleting the card. */
+  locked?: boolean;
 }
 
 /** What a dashboard shows beside a card that has alerts. */
@@ -340,11 +351,25 @@ export interface Tab {
   position: number;
 }
 
-/** GET /dashboards/:id: the dashboard, its tabs, and its widgets ordered by position. */
+/** What the admin set on a dashboard that keeps a builder from deleting or moving it. */
+export type DeleteLock = 'public_link' | 'alerts' | 'schedules';
+
+/**
+ * GET /dashboards/:id: the dashboard, its tabs, and its widgets ordered by position, with what the signed-in user
+ * may do on it. The browser works out none of these itself.
+ */
 export interface DashboardView extends Dashboard {
   /** Ordered by position, then id; empty for a dashboard without tabs. */
   tabs: Tab[];
   widgets: Widget[];
+  /** The user builds in its folder: an admin always. */
+  can_build: boolean;
+  /** Keeps a builder from changing anything on it. Null for an admin and for whoever does not build. */
+  lock: 'public_link' | null;
+  /** Keeps a builder from deleting or moving it. Null likewise. */
+  delete_lock: DeleteLock | null;
+  /** The filters it has are the admin's to change or delete; a builder may still add one. False otherwise. */
+  filters_locked: boolean;
 }
 
 /** POST /admin/dashboards */
@@ -407,12 +432,17 @@ export interface NewWidget extends WidgetUpdate {
   dashboard_id: number;
 }
 
+/**
+ * What a preview runs: SQL, which only an admin sends, or a question the server writes the SQL of. `widget_id`
+ * names the saved card, whose computed columns a builder may keep.
+ */
+export type PreviewSource = { sql: string } | { builder: BuilderDef; widget_id?: number };
+
 /** POST /projects/:id/preview-sql. `values` has the shape of `filters` in a run body. The reply is a `QueryResult`. */
-export interface PreviewSqlBody {
-  sql: string;
+export type PreviewSqlBody = PreviewSource & {
   filters: DashboardFilter[];
   values: FilterValues;
-}
+};
 
 /** The mark a rows request is about: the card's category column and the clicked value, sent as text and bound by the server. */
 export interface RowsBy {
@@ -546,3 +576,4 @@ export interface SchemaRelation {
 }
 
 export type * from './mailTypes';
+export type * from './roleTypes';

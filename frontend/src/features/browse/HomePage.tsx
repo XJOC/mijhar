@@ -18,8 +18,8 @@ import { useRecent } from './useFavorite';
 const NEW_PROJECT: Editing = { kind: 'new-folder', parentId: null };
 
 function NewProjectButton({ className = '' }: { className?: string }) {
-  const { editing, edit, canEdit } = useEditing();
-  if (!canEdit || editing.kind === 'new-folder') {
+  const { editing, edit, admin } = useEditing();
+  if (!admin || editing.kind === 'new-folder') {
     return null;
   }
   return (

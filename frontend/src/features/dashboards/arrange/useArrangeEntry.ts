@@ -11,7 +11,7 @@ const FROM_BOARD = { fromBoard: true } as const;
  * Whether the dashboard is in arrange mode, which is its own address, so Back leaves it. The page under it, with
  * its cards, stays as it was.
  */
-export function useArrangeEntry(dashboardId: number, admin: boolean) {
+export function useArrangeEntry(dashboardId: number, allowed: boolean) {
   const here = useMatch('/dashboards/:id/arrange') !== null;
   const location = useLocation();
   const navigate = useNavigate();
@@ -25,14 +25,14 @@ export function useArrangeEntry(dashboardId: number, admin: boolean) {
   }, [saved]);
   const board = { pathname: `/dashboards/${String(dashboardId)}`, search: location.search };
   // Anyone else who opens the address gets the board itself, with its sidebar.
-  const misplaced = here && !admin;
+  const misplaced = here && !allowed;
   useEffect(() => {
     if (misplaced) {
       void navigate({ pathname: `/dashboards/${String(dashboardId)}`, search: location.search }, { replace: true });
     }
   }, [misplaced, dashboardId, location.search, navigate]);
   return {
-    arranging: here && admin,
+    arranging: here && allowed,
     saved,
     enter: () => {
       setSaved(false);

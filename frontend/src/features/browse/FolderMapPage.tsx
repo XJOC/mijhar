@@ -7,7 +7,7 @@ import { t } from '../../i18n';
 import { findFolder } from '../workspace/treeModel';
 import { useWorkspaceTree } from '../workspace/useWorkspaceTree';
 import { EditingScope } from './EditingScope';
-import { isFolderPageState, NOT_EDITING } from './editing';
+import { openingChange } from './editing';
 import { FolderBody } from './FolderBody';
 import { FolderHead } from './FolderHead';
 import { TileSkeletons } from './MapParts';
@@ -30,13 +30,13 @@ function Loaded({ folderId }: { folderId: number }) {
 
 /**
  * `/folders/:id`: the folders inside it as sections, then its own dashboards.
- * A dashboard's "حذف اللوحة" lands here with its confirmation open.
+ * A dashboard's "حذف اللوحة" and "إعادة تسمية" land here with the change open.
  */
 export function FolderMapPage() {
   const id = Number(useParams().id);
   const tree = useWorkspaceTree();
   const state: unknown = useLocation().state;
-  const initial = isFolderPageState(state) ? { kind: 'confirm-dashboard' as const, dashboardId: state.confirmDashboard } : NOT_EDITING;
+  const initial = openingChange(state);
   return (
     // Keyed by the folder, so a change left open on one page is not open on the next.
     <EditingScope key={id} initial={initial}>

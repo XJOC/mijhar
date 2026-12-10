@@ -57,6 +57,8 @@ describe('moveWidget', () => {
       height: 2,
       project_id: 1,
       tab_id: null,
+      rows_sql: null,
+      builder: null,
     });
   });
 });

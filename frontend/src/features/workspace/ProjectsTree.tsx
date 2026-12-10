@@ -7,7 +7,7 @@ import { t } from '../../i18n';
 import { NEW_PROJECT_STATE } from '../browse/editing';
 import type { RoutePlace } from './currentProject';
 import { FilterField } from './FilterField';
-import { FolderBranch, FolderContents, type TreeContext } from './FolderBranch';
+import { BuildMark, FolderBranch, FolderContents, type TreeContext } from './FolderBranch';
 import { groupHeadClass } from './navStyles';
 import { filterProjects, FILTER_PROJECTS_OVER, folderKey, openPath } from './treeModel';
 import { useOpen } from './useOpen';
@@ -46,7 +46,7 @@ export function ProjectsTree({ projects, place, canCreate }: ProjectsTreeProps) 
   const shown = filterProjects(projects, text);
   const way = openPath(projects, place);
   const open = useOpen(new Set([...way].map(folderKey)), filtering);
-  const context: TreeContext = { place, filtering, way, open };
+  const context: TreeContext = { place, filtering, way, open, marks: !canCreate };
   const only = projects.length === 1 ? projects[0] : undefined;
 
   if (only !== undefined) {
@@ -63,6 +63,7 @@ export function ProjectsTree({ projects, place, canCreate }: ProjectsTreeProps) 
             </Link>
           </h2>
           {canCreate && <NewProject />}
+          {context.marks && only.can_build === true && <span className="ms-auto"><BuildMark /></span>}
         </div>
         <FolderContents folder={only} context={context} hung={false} />
       </section>

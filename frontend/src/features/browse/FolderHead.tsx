@@ -6,7 +6,7 @@ import { Button } from '../../components/Button';
 import { Icon } from '../../components/icons';
 import { plural, t } from '../../i18n';
 import { Monogram } from '../workspace/Monogram';
-import { dashboardCount, folderOf, type FolderPath } from '../workspace/treeModel';
+import { buildsSomewhere, dashboardCount, folderOf, type FolderPath } from '../workspace/treeModel';
 import { FILTER_DASHBOARDS_OVER } from './browseModel';
 import { DeleteFolderStrip } from './ConfirmStrips';
 import { useEditing } from './editing';
@@ -24,25 +24,43 @@ function countLine(folder: WorkspaceFolder): string {
 }
 
 function Actions({ folder, siblings }: { folder: WorkspaceFolder; siblings: readonly WorkspaceFolder[] }) {
-  const { editing, edit } = useEditing();
+  const { editing, edit, admin } = useEditing();
   const groups = useFolderMenu(folder.id, placeAmong(siblings, folder.id), false);
   return (
     // One row, on phones too: the two buttons share it and the menu ends it.
     <div className="flex items-center gap-2 max-phone:[&>button]:flex-1">
-      {editing.kind !== 'new-folder' && (
+      {admin && editing.kind !== 'new-folder' && (
         <Button onClick={() => edit({ kind: 'new-folder', parentId: folder.id })}>
           <Icon name="folder" />
           {t('browse.new_folder')}
         </Button>
       )}
-      {editing.kind !== 'new-dashboard' && (
+      {folder.can_build === true && editing.kind !== 'new-dashboard' && (
         <Button onClick={() => edit({ kind: 'new-dashboard', folderId: folder.id })}>
           <Icon name="plus" />
           {t('browse.new_dashboard')}
         </Button>
       )}
-      <RowMenu label={t('browse.actions_of').replace('{name}', folder.name)} groups={groups} className="[&>button]:size-8" />
+      {admin && <RowMenu label={t('browse.actions_of').replace('{name}', folder.name)} groups={groups} className="[&>button]:size-8" />}
     </div>
+  );
+}
+
+/** The counts, and for someone who builds somewhere, why this folder offers them nothing to change. */
+function headLine(folder: WorkspaceFolder, builder: boolean): string {
+  if (!builder || folder.can_build === true) {
+    return countLine(folder);
+  }
+  return folder.path_only ? t('build.path_only') : `${countLine(folder)}. ${t('build.view_only')}`;
+}
+
+/** "تبني هنا", beside the folder's name, for someone who builds in it by their role. */
+function BuildTag() {
+  return (
+    <span className="inline-flex h-5.5 items-center gap-1.5 rounded-sm border border-accent/45 bg-accent-wash px-2 text-label-small text-accent-text">
+      <Icon name="build" size={12} />
+      {t('build.here')}
+    </span>
   );
 }
 
@@ -55,7 +73,7 @@ interface FolderHeadProps {
 
 /** The way down to the folder, its name and counts, and what can be done in it and to it. */
 export function FolderHead({ projects, path, filter, onFilter }: FolderHeadProps) {
-  const { editing, canEdit } = useEditing();
+  const { editing, admin } = useEditing();
   const navigate = useNavigate();
   const folder = folderOf(path);
   const parent = path.at(-2);
@@ -65,6 +83,8 @@ export function FolderHead({ projects, path, filter, onFilter }: FolderHeadProps
     { label: folder.name },
   ];
   const filtered = dashboardCount(folder) > FILTER_DASHBOARDS_OVER;
+  const builds = folder.can_build === true;
+  const builder = !admin && buildsSomewhere(projects);
   return (
     <>
       <Breadcrumbs items={crumbs} />
@@ -72,9 +92,14 @@ export function FolderHead({ projects, path, filter, onFilter }: FolderHeadProps
         {editing.kind === 'rename-folder' && editing.folderId === folder.id ? (
           <RenameFolder folder={folder} />
         ) : (
-          <MapHead lead={parent === undefined ? <Monogram name={folder.name} size="lg" /> : undefined} title={folder.name} line={countLine(folder)}>
+          <MapHead
+            lead={parent === undefined ? <Monogram name={folder.name} size="lg" /> : undefined}
+            title={folder.name}
+            tag={!admin && builds ? <BuildTag /> : undefined}
+            line={headLine(folder, builder)}
+          >
             {filtered && <PageFilter label={t('browse.filter_dashboards')} value={filter} onChange={onFilter} />}
-            {canEdit && <Actions folder={folder} siblings={parent?.folders ?? projects} />}
+            {(admin || builds) && <Actions folder={folder} siblings={parent?.folders ?? projects} />}
           </MapHead>
         )}
       </div>

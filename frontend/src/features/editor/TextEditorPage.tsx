@@ -18,6 +18,7 @@ import { resolveOpenTab, TAB_PARAM, tabWidgets } from '../dashboards/tabs';
 import { dashboardQueryKey, useDashboard } from '../dashboards/useDashboard';
 import { useDashboardCrumbs } from '../workspace/useDashboardCrumbs';
 import { WORKSPACE_TREE_KEY } from '../workspace/useWorkspaceTree';
+import { closedPage } from './closedPage';
 import {
   emptyTextForm,
   textEditorStatus,
@@ -153,6 +154,10 @@ function TextLoader({ dashboardId, widgetId, kind }: LoaderProps) {
       }
     >
       {(view) => {
+        const closed = closedPage(view);
+        if (closed !== null) {
+          return <PagePadding>{closed}</PagePadding>;
+        }
         const widget = widgetId === null ? null : (view.widgets.find((item) => item.id === widgetId) ?? undefined);
         if (widget === undefined || (widget !== null && !isTextCard(widget))) {
           return (

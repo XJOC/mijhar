@@ -7,7 +7,7 @@ import { useDeleteDashboard, useDeleteFolder } from './useBrowseActions';
 
 /** Under the folder's tiles, while its dashboard wears the coral ring. Public links and scheduled reports go with it. */
 export function DeleteDashboardStrip({ dashboard }: { dashboard: WorkspaceDashboard }) {
-  const { edit } = useEditing();
+  const { edit, admin } = useEditing();
   const remove = useDeleteDashboard(() => {
     edit({ kind: 'none' });
     showToast({ text: t('browse.deleted').replace('{name}', dashboard.title) });
@@ -19,7 +19,8 @@ export function DeleteDashboardStrip({ dashboard }: { dashboard: WorkspaceDashbo
   return (
     <ConfirmStrip
       question={question}
-      detail={t('browse.delete_dashboard_detail')}
+      // Only an admin deletes a dashboard that has links or reports to stop.
+      detail={admin ? t('browse.delete_dashboard_detail') : t('build.delete_detail')}
       confirmLabel={t('browse.delete_dashboard')}
       pending={remove.isPending}
       error={remove.error}

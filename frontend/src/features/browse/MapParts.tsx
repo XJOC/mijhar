@@ -25,13 +25,16 @@ export function PageFilter({ label, value, onChange }: { label: string; value: s
 }
 
 /** The headline and its muted line on the left, the page's controls on the right. While data loads the line is left out. */
-export function MapHead({ lead, title, line, children }: { lead?: ReactNode; title: string; line?: string | undefined; children?: ReactNode }) {
+export function MapHead({ lead, title, tag, line, children }: { lead?: ReactNode; title: string; tag?: ReactNode; line?: string | undefined; children?: ReactNode }) {
   return (
     <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3 max-phone:flex-col max-phone:items-stretch">
       <div className="flex min-w-0 items-center gap-3">
         {lead}
         <div className="min-w-0">
-          <h1 className="text-headline font-semibold text-balance">{title}</h1>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <h1 className="text-headline font-semibold text-balance">{title}</h1>
+            {tag}
+          </div>
           {line !== undefined && <p className="text-control text-muted">{line}</p>}
         </div>
       </div>

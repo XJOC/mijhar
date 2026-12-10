@@ -1,17 +1,19 @@
 import { useState } from 'react';
 
 import { apiSend } from '../../../api/client';
-import type { NewUser, User } from '../../../api/types';
+import type { NewUser, User, WrittenRole } from '../../../api/types';
 import { Field, Form, inputClass } from '../../../components/form';
 import { t } from '../../../i18n';
 import { adminKeys, useAdminMutation } from '../adminQueries';
 import { hasErrors, type FieldErrors } from '../validate';
-import { EMPTY_NEW_USER, ROLE_LABELS, ROLES, toNewUser, toRole, validateNewUser, type NewUserForm as FormState } from './userInput';
+import { RoleGives } from './RoleGives';
+import { RoleSelect } from './RoleSelect';
+import { EMPTY_NEW_USER, toNewUser, validateNewUser, type NewUserForm as FormState } from './userInput';
 
-export function NewUserForm() {
+export function NewUserForm({ roles }: { roles: readonly WrittenRole[] }) {
   const [form, setForm] = useState<FormState>(EMPTY_NEW_USER);
   const [errors, setErrors] = useState<FieldErrors<keyof FormState>>({});
-  const create = useAdminMutation((body: NewUser) => apiSend<User>('POST', '/admin/users', body), [adminKeys.users]);
+  const create = useAdminMutation((body: NewUser) => apiSend<User>('POST', '/admin/users', body), [adminKeys.users, adminKeys.roles, adminKeys.allViewers]);
 
   function submit() {
     const found = validateNewUser(form);
@@ -49,22 +51,10 @@ export function NewUserForm() {
           )}
         </Field>
         <Field label={t('users.role')}>
-          {(props) => (
-            <select
-              {...props}
-              value={form.role}
-              onChange={(event) => setForm({ ...form, role: toRole(event.target.value) ?? form.role })}
-              className={inputClass}
-            >
-              {ROLES.map((role) => (
-                <option key={role} value={role}>
-                  {t(ROLE_LABELS[role])}
-                </option>
-              ))}
-            </select>
-          )}
+          {(props) => <RoleSelect {...props} value={form.role} roles={roles} onChange={(role) => setForm({ ...form, role })} />}
         </Field>
       </div>
+      <RoleGives choice={form.role} roles={roles} />
     </Form>
   );
 }

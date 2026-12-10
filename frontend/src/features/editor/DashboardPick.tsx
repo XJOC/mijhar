@@ -31,7 +31,8 @@ export function DashboardPick({ tree, value, onChange }: DashboardPickProps) {
       >
         <option value="">{t('builder.dashboard_pick')}</option>
         {folderPaths(tree.projects)
-          .filter((path) => folderOf(path).dashboards.length > 0)
+          // A card goes on a dashboard of a folder the person builds in.
+          .filter((path) => folderOf(path).can_build === true && folderOf(path).dashboards.length > 0)
           .map((path) => (
             <optgroup key={folderOf(path).id} label={pathName(path)}>
               {folderOf(path).dashboards.map((dashboard) => (

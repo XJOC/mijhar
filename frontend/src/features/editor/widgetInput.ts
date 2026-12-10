@@ -119,6 +119,14 @@ function fields(form: WidgetForm, tabId: number | null): Omit<WidgetUpdate, 'pos
   };
 }
 
+/**
+ * The body as someone who writes no SQL sends it: no query and no rows source, which the server reads as "as
+ * saved" or writes itself from the question.
+ */
+export function withoutSql<T extends WidgetUpdate>(body: T): T {
+  return { ...body, sql_query: '', rows_sql: null };
+}
+
 /** A new widget goes after the last one of its tab (of the dashboard, when it has no tabs). */
 export function toNewWidget(dashboardId: number, form: WidgetForm, widgets: readonly Widget[], tabId: number | null): NewWidget {
   return {
