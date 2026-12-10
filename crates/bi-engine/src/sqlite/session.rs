@@ -39,6 +39,14 @@ const HEAP_LIMIT: u64 = 128 << 20;
 /// than the server's own limit run at once anyway.
 const MAX_CONNECTIONS: u32 = 16;
 
+/// A connection holds the file it opened, not the name: a file that is
+/// replaced (a fresh copy renamed over it, as backup and deploy scripts do)
+/// is read as it was by every connection already open. So none lives long,
+/// and an idle one, which holds a thread and a cache, goes sooner. Saving the
+/// project closes the pool at once.
+const MAX_LIFETIME: Duration = Duration::from_secs(300);
+const IDLE_TIMEOUT: Duration = Duration::from_secs(60);
+
 /// SQLite asks the progress handler this often, in virtual machine steps.
 const PROGRESS_STEPS: i32 = 1_000;
 
@@ -92,6 +100,8 @@ pub(crate) fn pool(options: SqliteConnectOptions, max_connections: u32) -> Sqlit
     SqlitePoolOptions::new()
         .max_connections(max_connections.clamp(1, MAX_CONNECTIONS))
         .min_connections(0)
+        .max_lifetime(MAX_LIFETIME)
+        .idle_timeout(IDLE_TIMEOUT)
         .connect_lazy_with(options)
 }
 
@@ -208,6 +218,14 @@ mod tests {
             let pool = pool(options(), asked);
             assert_eq!(pool.options().get_max_connections(), got, "{asked}");
         }
+    }
+
+    #[tokio::test]
+    async fn no_connection_outlives_a_replaced_file_for_long() {
+        let pool = pool(options("sqlite:///data/sales.db").unwrap(), 2);
+        assert_eq!(pool.options().get_max_lifetime(), Some(MAX_LIFETIME));
+        assert_eq!(pool.options().get_idle_timeout(), Some(IDLE_TIMEOUT));
+        assert!(MAX_LIFETIME <= Duration::from_secs(600));
     }
 
     #[test]

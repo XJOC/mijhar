@@ -13,8 +13,8 @@ use bi_engine::EngineError;
 use bi_engine::executor::{Format, Status};
 use bi_engine::source::Sources;
 use sqlite_support::{
-    FOLDER, LINK, LOCKED, MISSING, NOT_A_DATABASE, NOT_SQLITE, PIPE, RELATIVE, SALES, SWAP, UNSET,
-    WITH_OPTIONS, fixtures, json_of, project, run, run_in, sales, snapshot,
+    FOLDER, LINK, LOCKED, MISSING, NOT_A_DATABASE, NOT_SQLITE, PIPE, RELATIVE, REPLACED, SALES,
+    SWAP, UNSET, WITH_OPTIONS, fixtures, json_of, project, run, run_in, sales, snapshot,
 };
 use sqlx::Connection as _;
 use sqlx::sqlite::{SqliteConnectOptions, SqliteConnection};
@@ -213,6 +213,32 @@ async fn a_file_replaced_by_a_folder_after_the_first_query_is_refused() {
     std::fs::remove_dir(&path).unwrap();
     let gone = run_in(&sources, &swapped, "SELECT 1", Format::Json).await;
     assert_eq!(gone.error, Some(EngineError::SourceUnavailable));
+}
+
+#[tokio::test]
+async fn a_file_renamed_over_is_read_again_once_the_pool_is_closed() {
+    // A connection holds the file it opened, so one already open may go on
+    // reading the old one. Closing the pool, which saving the project does,
+    // opens the new one; and the pool lets no connection live past minutes.
+    fixtures();
+    let dir = &fixtures().dir;
+    let (path, fresh) = (dir.join("replaced.db"), dir.join("replaced-new.db"));
+    std::fs::copy(&fixtures().sales, &path).unwrap();
+    std::fs::copy(&fixtures().other, &fresh).unwrap();
+    let sources = Sources::new();
+    let project = project(45, REPLACED);
+    let first = run_in(
+        &sources,
+        &project,
+        "SELECT count(*) FROM customers",
+        Format::Json,
+    )
+    .await;
+    assert_eq!(json_of(&first)["rows"][0][0], 3);
+    std::fs::rename(&fresh, &path).unwrap();
+    sources.invalidate(45).await;
+    let seen = run_in(&sources, &project, "SELECT x FROM secret", Format::Json).await;
+    assert_eq!(json_of(&seen)["rows"][0][0], "hidden");
 }
 
 #[tokio::test]

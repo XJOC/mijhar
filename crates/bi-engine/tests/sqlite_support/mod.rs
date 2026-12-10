@@ -35,6 +35,7 @@ pub const UNSET: &str = "MIJHAR_SQLITE_TEST_NEVER_SET";
 pub const NOT_A_DATABASE: &str = "MIJHAR_SQLITE_TEST_NOT_A_DATABASE";
 pub const SWAP: &str = "MIJHAR_SQLITE_TEST_SWAP";
 pub const LOCKED: &str = "MIJHAR_SQLITE_TEST_LOCKED";
+pub const REPLACED: &str = "MIJHAR_SQLITE_TEST_REPLACED";
 
 const SALES_SCHEMA: &str = r#"
 CREATE TABLE customers (
@@ -163,6 +164,7 @@ pub fn fixtures() -> &'static Fixtures {
             std::env::set_var(NOT_A_DATABASE, url(&text));
             std::env::set_var(SWAP, url(&dir.join("swap").join("swap.db")));
             std::env::set_var(LOCKED, url(&dir.join("locked.db")));
+            std::env::set_var(REPLACED, url(&dir.join("replaced.db")));
         }
         Fixtures { dir, sales, other }
     })
