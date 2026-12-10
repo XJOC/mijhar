@@ -1,20 +1,23 @@
 //! Everything that touches the mijhar database: reading the databases and
 //! what an earlier run wrote, and writing the plan with `--apply`. Folders
-//! follow Metabase's collection tree and no database (plan 2.31).
+//! follow Metabase's collection tree and no database (plan 2.31), and the
+//! saved questions are written before the dashboards that place them.
 
 use std::collections::HashMap;
 
 use bi_store::StoreError;
 use bi_store::folder_tree::FolderTree;
 use bi_store::repos::folders::{self, FolderError, FolderInput};
+use bi_store::repos::questions::{self, QuestionInput};
 use bi_store::repos::schema_labels::{self, LabelsError};
 use bi_store::repos::tabs::TabError;
+use bi_store::repos::widgets::WidgetInput;
 use bi_store::repos::{dashboards, projects};
 use sqlx::SqlitePool;
 
 use crate::classify::{Target, Targets};
 use crate::collections::FolderPath;
-use crate::plan::{Existing, Plan, PlannedDashboard, PlannedFolder};
+use crate::plan::{Existing, HeldQuestion, Plan, PlannedDashboard, PlannedFolder, PlannedQuestion};
 use crate::projects::Resolved;
 
 #[derive(Debug, thiserror::Error)]
@@ -68,9 +71,9 @@ pub(crate) async fn create_projects(
     Ok(())
 }
 
-/// Every folder with the dashboard titles in it, and the table and column
-/// names of every mapped database. A database not written yet, in a trial
-/// run, has none.
+/// Every folder with the dashboard titles and saved questions in it, and the
+/// table and column names of every mapped database. A database not written
+/// yet, in a trial run, has none.
 pub(crate) async fn existing(pool: &SqlitePool, targets: &Targets) -> Result<Existing, StoreError> {
     let mut project_ids: Vec<i64> = targets.values().map(|t| t.project_id).collect();
     project_ids.sort_unstable();
@@ -88,7 +91,37 @@ pub(crate) async fn existing(pool: &SqlitePool, targets: &Targets) -> Result<Exi
         }
         out.folders.entry(path).or_insert(id);
     }
+    held_questions(pool, &tree, &mut out).await?;
     Ok(out)
+}
+
+/// The saved questions by their folder's path. Their SQL is read one by one,
+/// since a list carries none.
+async fn held_questions(
+    pool: &SqlitePool,
+    tree: &FolderTree,
+    out: &mut Existing,
+) -> Result<(), StoreError> {
+    let paths: HashMap<i64, FolderPath> = paths(tree)
+        .into_iter()
+        .map(|(path, id)| (id, path))
+        .collect();
+    let folder_ids: Vec<i64> = paths.keys().copied().collect();
+    let saved = questions::list(pool, &folder_ids).await?;
+    out.saved = saved.len();
+    for summary in saved {
+        let Some(path) = paths.get(&summary.folder_id) else {
+            continue;
+        };
+        let held = HeldQuestion {
+            id: summary.id,
+            title: summary.title,
+            project_id: summary.project_id,
+            sql: questions::get(pool, summary.id).await?.sql_query,
+        };
+        out.questions.entry(path.clone()).or_default().push(held);
+    }
+    Ok(())
 }
 
 /// Every folder with its path, each before what is in it, siblings in the
@@ -112,20 +145,65 @@ pub(crate) fn paths(tree: &FolderTree) -> Vec<(FolderPath, i64)> {
     out
 }
 
-/// Writes the folders and then every planned dashboard.
+/// Writes the folders, the saved questions mijhar lacks and then every
+/// planned dashboard, whose cards take the ids the questions got.
 pub(crate) async fn apply(
     pool: &SqlitePool,
-    plan: &Plan,
+    plan: &mut Plan,
     existing: &Existing,
 ) -> Result<(), StoreStepError> {
     let folder_ids = create_folders(pool, &plan.folders.planned, existing).await?;
-    for planned in &plan.dashboards {
+    let question_ids = create_questions(pool, &plan.questions.planned, &folder_ids).await?;
+    for planned in &mut plan.dashboards {
         let folder_id = folder_ids
             .get(&planned.folder)
             .ok_or(StoreError::NotFound)?;
+        let tabbed = planned.tabs.iter_mut().flat_map(|tab| &mut tab.widgets);
+        place(planned.widgets.iter_mut().chain(tabbed), &question_ids)?;
         write_dashboard(pool, *folder_id, planned).await?;
     }
     write_labels(pool, plan).await
+}
+
+/// One transaction each. Returns the id each placeholder got.
+async fn create_questions(
+    pool: &SqlitePool,
+    planned: &[PlannedQuestion],
+    folder_ids: &HashMap<FolderPath, i64>,
+) -> Result<HashMap<i64, i64>, StoreError> {
+    let mut ids = HashMap::new();
+    for question in planned.iter().filter(|question| question.id < 0) {
+        let content = &question.content;
+        let input = QuestionInput {
+            folder_id: *folder_ids
+                .get(&question.folder)
+                .ok_or(StoreError::NotFound)?,
+            project_id: content.project_id.ok_or(StoreError::InvalidInput)?,
+            title: content.title.clone(),
+            chart_type: content.chart_type,
+            sql_query: content.sql_query.clone(),
+            builder: content.builder.clone(),
+            rows_sql: content.rows_sql.clone(),
+            visual_config: content.visual_config.clone(),
+            filters: question.filters.clone(),
+        };
+        ids.insert(question.id, questions::create(pool, &input).await?.id);
+    }
+    Ok(ids)
+}
+
+/// Turns each card's placeholder into the id of its question.
+fn place<'a>(
+    widgets: impl Iterator<Item = &'a mut WidgetInput>,
+    question_ids: &HashMap<i64, i64>,
+) -> Result<(), StoreError> {
+    for widget in widgets {
+        if let Some(placeholder) = widget.question_id.filter(|id| *id < 0) {
+            let id = question_ids.get(&placeholder).ok_or(StoreError::NotFound)?;
+            widget.question_id = Some(*id);
+        }
+    }
+    Ok(())
 }
 
 /// Makes the folders mijhar lacks, parents first, all of them before any

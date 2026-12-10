@@ -129,11 +129,16 @@ impl ProjectFields {
     /// either way has written nothing yet.
     fn validate(self, key: Option<&SecretKey>) -> Result<ProjectInput, AppError> {
         // Fields from the screen are for MySQL and MariaDB only: PostgreSQL
-        // needs a database name other than the schema (plan 2.22).
-        require(!(self.kind == "postgres" && self.connection.is_some()))?;
+        // needs a database name other than the schema (plan 2.22), and SQLite
+        // is a file whose path the server's environment holds (plan 2.34).
+        require(
+            !(matches!(self.kind.as_str(), "postgres" | "sqlite") && self.connection.is_some()),
+        )?;
         // The schema accepts every planned kind (section 6 of the plan), so
         // the engine is what refuses those it cannot run yet.
         SourceKind::from_name(&self.kind)?;
+        // The one database of a SQLite file is called `main`.
+        require(self.kind != "sqlite" || self.db_name == "main")?;
         let limits = [
             self.max_connections,
             self.max_rows,
@@ -409,6 +414,80 @@ mod tests {
             assert_eq!(sent.status, StatusCode::UNPROCESSABLE_ENTITY, "{kind}");
             assert_eq!(sent.body, json!({ "code": "source_kind_unsupported" }));
         }
+    }
+
+    fn sqlite_fields(slug: &str, env_url_key: &str) -> Value {
+        let mut body = fields(slug, env_url_key);
+        body["kind"] = json!("sqlite");
+        body["db_name"] = json!("main");
+        body
+    }
+
+    #[tokio::test]
+    async fn a_sqlite_project_is_created_with_a_variable_and_main_as_its_database() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        let (_me, cookie) = signed_in(&state.pool, "a@x.com", Role::Admin, 3600)
+            .await
+            .unwrap();
+        let sent = call(
+            &state,
+            Method::POST,
+            URI,
+            &cookie,
+            Some(sqlite_fields("lite", "LITE_URL")),
+        )
+        .await
+        .unwrap();
+        assert_eq!(sent.status, StatusCode::CREATED, "{}", sent.body);
+        assert_eq!(sent.body["kind"], "sqlite");
+        assert_eq!(sent.body["db_name"], "main");
+        assert_eq!(sent.body["env_url_key"], "LITE_URL");
+        assert_eq!(sent.body["connection"], Value::Null);
+        // The same rules on an edit.
+        let uri = format!("{URI}/{}", sent.body["id"].as_i64().unwrap());
+        let mut changed = sqlite_fields("lite", "LITE_URL");
+        changed["is_active"] = json!(false);
+        let sent = call(&state, Method::PUT, &uri, &cookie, Some(changed))
+            .await
+            .unwrap();
+        assert_eq!(sent.status, StatusCode::OK);
+        assert_eq!(sent.body["is_active"], json!(false));
+    }
+
+    #[tokio::test]
+    async fn a_sqlite_project_has_no_fields_from_the_screen_and_no_other_database_name() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        let (_me, cookie) = signed_in(&state.pool, "a@x.com", Role::Admin, 3600)
+            .await
+            .unwrap();
+        let mut with_fields = sqlite_fields("lite", "LITE_URL");
+        with_fields["env_url_key"] = Value::Null;
+        with_fields["connection"] = json!({ "host": "h", "port": 1, "user": "u", "password": "p" });
+        let mut with_both = sqlite_fields("lite", "LITE_URL");
+        with_both["connection"] = with_fields["connection"].clone();
+        let mut neither = sqlite_fields("lite", "LITE_URL");
+        neither["env_url_key"] = Value::Null;
+        let mut wrong_name = sqlite_fields("lite", "LITE_URL");
+        wrong_name["db_name"] = json!("sales");
+        let mut capitals = sqlite_fields("lite", "LITE_URL");
+        capitals["db_name"] = json!("MAIN");
+        let mut temp = sqlite_fields("lite", "LITE_URL");
+        temp["db_name"] = json!("temp");
+        for (case, body) in [
+            ("fields", with_fields),
+            ("both", with_both),
+            ("neither", neither),
+            ("another name", wrong_name),
+            ("capitals", capitals),
+            ("temp", temp),
+        ] {
+            let sent = call(&state, Method::POST, URI, &cookie, Some(body))
+                .await
+                .unwrap();
+            assert_eq!(sent.status, StatusCode::UNPROCESSABLE_ENTITY, "{case}");
+            assert_eq!(sent.body, json!({ "code": "invalid_input" }), "{case}");
+        }
+        assert!(projects::list(&state.pool).await.unwrap().is_empty());
     }
 
     #[tokio::test]

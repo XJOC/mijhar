@@ -69,14 +69,16 @@ pub(crate) fn sort_by_grid(dashboard: &Dashboard, cards: &mut [(&DashCard, Nativ
 }
 
 /// Every card names the database it reads. The position is set once the
-/// dashboard's cards are in order.
+/// dashboard's cards are in order. A card that places a saved question keeps
+/// the question's content too, which the report and the alerts read; the
+/// store writes its place alone.
 pub(crate) fn widget(dashcard: &DashCard, native: &NativeCard<'_>, chart: Chart) -> WidgetInput {
     let builder = native
         .builder
         .as_ref()
         .and_then(|output| output.definition.as_ref().ok());
     WidgetInput {
-        question_id: None,
+        question_id: native.question,
         builder: builder.cloned(),
         title: native.card.name.clone(),
         chart_type: chart.chart_type,
@@ -134,6 +136,7 @@ mod tests {
             database: 2,
             target: &SHOP,
             builder: None,
+            question: None,
         }
     }
 

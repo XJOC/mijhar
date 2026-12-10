@@ -159,9 +159,9 @@ test('a new card on a MySQL project opens in the question builder, with its swit
   expect(html).toContain(t('builder.sql_by_builder'));
 });
 
-test('a new card on any other kind of project starts as SQL, with no switch', () => {
-  const postgres = projects.map((item) => ({ ...item, kind: 'postgres' as const }));
-  const html = render('/dashboards/3/cards/new', dashboard, postgres);
+test.each(['postgres', 'sqlite'] as const)('a new card on a %s project starts as SQL, with no switch', (kind) => {
+  const other = projects.map((item) => ({ ...item, kind }));
+  const html = render('/dashboards/3/cards/new', dashboard, other);
   expect(html).not.toContain(t('builder.side_question'));
   expect(html).not.toContain(t('builder.sql_by_builder'));
   expect(html).toContain(t('editor.sql_label'));

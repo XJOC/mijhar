@@ -1,7 +1,7 @@
 //! Questions built in the query builder, moved end to end: a dashboard that
 //! mixes them with a SQL question, filters mapped to their columns directly
 //! and through a foreign key, a filter type the rules do not know, and a
-//! dashboard whose cards are all built in the builder.
+//! dashboard that places two of the same questions with no filter of its own.
 
 mod common;
 
@@ -44,16 +44,38 @@ async fn builder_questions_move_with_their_filters_and_the_rest_are_reported() -
 
     sales_cards(&pool, boards[1].id).await?;
     sales_filters(&pool, boards[1].id).await?;
-    let all_builder = widgets::list(&pool, boards[0].id).await?;
-    assert_eq!(all_builder.len(), 2);
-    assert!(all_builder[0].sql_query.starts_with("SELECT "));
-    assert!(!all_builder[0].sql_query.contains("[["));
+    shares_its_questions(&pool, &boards).await?;
 
     definitions(&pool, &boards).await?;
 
     for text in [&trial, &report] {
         reports_what_was_translated_and_what_was_not(text);
     }
+    Ok(())
+}
+
+/// "Only builder" places the questions "Sales" does, so their SQL has the
+/// optional blocks of the filters mapped there. This dashboard has no such
+/// filter, so every block drops out and the numbers are the question's own.
+async fn shares_its_questions(
+    pool: &SqlitePool,
+    boards: &[bi_store::models::DashboardSummary],
+) -> TestResult<()> {
+    let only = widgets::list(pool, boards[0].id).await?;
+    let sales = widgets::list(pool, boards[1].id).await?;
+    let question = |w: &bi_store::models::Widget| w.question.map(|q| q.id);
+    assert_eq!(only.len(), 2);
+    for (placed, original) in only.iter().zip(&sales[1..]) {
+        assert!(question(placed).is_some());
+        assert_eq!(question(placed), question(original));
+        assert!(placed.sql_query.contains("[["), "{}", placed.sql_query);
+    }
+    assert!(
+        dashboards::get(pool, boards[0].id)
+            .await?
+            .filters
+            .is_empty()
+    );
     Ok(())
 }
 
@@ -82,11 +104,10 @@ async fn definitions(
     assert_eq!(revenue["breakdowns"][0]["bucket"], "month");
     assert_eq!(revenue["conditions"][0]["op"], "filter_range");
     assert_eq!(revenue["conditions"][0]["from"], "date_range_from");
+    // "Only builder" shows the same two questions, definitions or not.
     let only = widgets::list_with_builder(pool, boards[0].id).await?;
-    assert!(only.iter().all(|w| w.builder.is_some()));
-    let by_region = serde_json::to_value(&only[1].builder)?;
-    assert_eq!(by_region["joins"][0]["table"], "customers");
-    assert_eq!(by_region["joins"][0]["kind"], "left");
+    let held: Vec<_> = only.iter().map(|w| w.builder.is_some()).collect();
+    assert_eq!(held, [true, false]);
     // What a viewer reads never carries it.
     assert!(
         widgets::list(pool, boards[0].id)
@@ -163,12 +184,14 @@ fn reports_what_was_translated_and_what_was_not(report: &str) {
     assert!(report.contains("## الأسئلة المبنية بالواجهة"), "{report}");
     assert!(report.contains("* بطاقات تُرجمت إلى SQL: 4"), "{report}");
     assert!(report.contains("* بطاقات رُفضت: 3"), "{report}");
-    assert!(report.contains("* بطاقات بتعريف للمنشئ: 3\n"), "{report}");
+    // The shared question on a foreign-key filter has no definition on
+    // either of its dashboards.
+    assert!(report.contains("* بطاقات بتعريف للمنشئ: 2\n"), "{report}");
     assert!(
-        report.contains("* بطاقات بلا تعريف، SQL وحده: 1\n"),
+        report.contains("* بطاقات بلا تعريف، SQL وحده: 2\n"),
         "{report}"
     );
-    let why = "  * 1 بسبب: a dashboard filter on a column through a foreign key";
+    let why = "  * 2 بسبب: a dashboard filter on a column through a foreign key";
     assert!(report.contains(why), "{report}");
     let lines = [
         "* بطاقة رقم 4 «Uses a metric» في لوحة «Sales»: سؤال مبني بالواجهة لا يُترجم: \
@@ -176,7 +199,7 @@ fn reports_what_was_translated_and_what_was_not(report: &str) {
         "* بطاقة رقم 5 «All the rows» في لوحة «Sales»: سؤال مبني بالواجهة لا يُترجم: \
          not translated: rows without a fields list",
         "* بطاقة رقم 7 «Filtered by a number» في لوحة «Sales»: سؤال مبني بالواجهة لا يُترجم: \
-         `dashboard filter type number/=` is not translated",
+         `dashboard filter type number/=` is not translated. السؤال نفسه محفوظ في مجلده",
     ];
     for line in lines {
         assert!(report.contains(line), "{line}\n{report}");

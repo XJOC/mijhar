@@ -1,0 +1,42 @@
+[
+ {
+  "id": 1,
+  "card_id": 1,
+  "condition": "has_result",
+  "send_once": false,
+  "channels": [
+   {
+    "type": "email",
+    "recipients": [
+     "viewer@example.com"
+    ],
+    "unresolved": 0,
+    "schedules": [
+     {
+      "cron": "0 0 9 * * ? *"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": 2,
+  "card_id": 3,
+  "condition": "goal_above",
+  "send_once": false,
+  "channels": [
+   {
+    "type": "email",
+    "recipients": [
+     "viewer@example.com"
+    ],
+    "unresolved": 0,
+    "schedules": [
+     {
+      "cron": "0 0 9 * * ? *"
+     }
+    ]
+   }
+  ]
+ }
+]

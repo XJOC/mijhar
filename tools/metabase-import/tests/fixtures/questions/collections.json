@@ -1,0 +1,19 @@
+[
+ {
+  "id": "root",
+  "name": "Our analytics",
+  "personal": false
+ },
+ {
+  "id": 5,
+  "name": "Sales",
+  "location": "/",
+  "personal": false
+ },
+ {
+  "id": 11,
+  "name": "Sam Fake's Personal Collection",
+  "location": "/",
+  "personal": true
+ }
+]

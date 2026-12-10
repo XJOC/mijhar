@@ -6,32 +6,36 @@ use std::collections::{HashMap, HashSet};
 use bi_store::repos::dashboards::{DashboardInput, TabInput};
 use bi_store::repos::widgets::WidgetInput;
 
-use crate::builder;
 use crate::charts::Ignored;
-use crate::classify::{self, NativeCard, Skip, Targets};
+use crate::classify::{Skip, Targets};
 use crate::collections::{FolderPath, LeftOut};
-use crate::export::{Card, DashCard, Dashboard, Export};
+use crate::export::{Card, Dashboard, Export};
 use crate::filter_values::ValueNotes;
 use crate::labels::{self, Labels};
 use crate::mailings::{ExportBoard, Mailed};
 use crate::mbql::{self, Unfit};
 use crate::projects::Resolved;
 use crate::text_cards::TextSkip;
-use crate::{convert, dashboard_filters};
 
+mod boards;
 mod cards;
 mod folder;
+mod matching;
 mod project;
+mod questions;
 mod share;
+mod sharing;
 mod tabs;
 
 pub(crate) use folder::{Folders, PlannedFolder, TreeLimit};
+pub(crate) use matching::HeldQuestion;
 pub(crate) use project::ProjectCards;
+pub(crate) use questions::{Apart, PlannedQuestion, QuestionLimit, Questions};
 pub(crate) use share::Share;
 pub(crate) use tabs::TabSkip;
 
-/// Folders and dashboards already in mijhar, keyed by names because a
-/// second run must recognise what the first one wrote.
+/// Folders, questions and dashboards already in mijhar, keyed by names
+/// because a second run must recognise what the first one wrote.
 #[derive(Debug, Default)]
 pub(crate) struct Existing {
     /// Every folder by its path; the first one where siblings share a name.
@@ -40,6 +44,10 @@ pub(crate) struct Existing {
     pub(crate) held: usize,
     /// `(folder path, dashboard title)`.
     pub(crate) titles: HashSet<(FolderPath, String)>,
+    /// The saved questions of each folder path.
+    pub(crate) questions: HashMap<FolderPath, Vec<HeldQuestion>>,
+    /// How many saved questions mijhar holds, against its limit.
+    pub(crate) saved: usize,
     /// The names each mapped project already gives its tables and columns.
     pub(crate) labels: labels::Held,
 }
@@ -104,6 +112,8 @@ pub(crate) struct SkippedCard {
 
 #[derive(Debug, Default)]
 pub(crate) struct Plan {
+    /// The saved questions, and the cards that keep one of their own.
+    pub(crate) questions: Questions,
     pub(crate) dashboards: Vec<PlannedDashboard>,
     pub(crate) skipped_dashboards: Vec<SkippedDashboard>,
     pub(crate) skipped_cards: Vec<SkippedCard>,
@@ -146,147 +156,18 @@ pub(crate) fn plan(export: &Export, targets: &Targets, existing: &Existing) -> P
         labels: labels::plan(&export.catalog, targets, &existing.labels),
         ..Plan::default()
     };
+    let mut read = boards::read(export, &cards, &ctx, targets, &mut out);
+    let shared = (targets, existing);
+    questions::plan(export, (&cards, &ctx), shared, &mut read, &mut out);
     // Titles planned in this run count as existing, so two Metabase
     // dashboards with one title land the same way on every run.
     let mut titles = existing.titles.clone();
-    for dashboard in &export.dashboards {
-        match folder::place(dashboard, &export.collections, &cards) {
-            Ok(folder) => plan_dashboard(
-                dashboard,
-                folder,
-                (&cards, &ctx),
-                targets,
-                &mut titles,
-                &mut out,
-            ),
-            Err(why) => {
-                let skipped = skipped_dashboard(dashboard, DashboardSkip::LeftOut(why));
-                out.skipped_dashboards.push(skipped);
-            }
-        }
+    for board in read {
+        boards::plan(board, &mut titles, &mut out);
     }
-    out.folders = folder::tree(&export.collections, &out.boards, &out.dashboards, existing);
-    let on_dashboards: HashSet<i64> = export
-        .dashboards
-        .iter()
-        .flat_map(|d| d.dashcards.iter().filter_map(|c| c.card_id))
-        .collect();
-    out.skipped_cards.extend(
-        export
-            .cards
-            .iter()
-            .filter(|c| !on_dashboards.contains(&c.id))
-            .map(|c| skipped_card(c.id, &c.name, None, Skip::NoDashboard)),
-    );
+    out.folders = folder::tree(&export.collections, &out, existing);
     out.share = share::plan(export, &cards, &out.dashboards);
     out
-}
-
-fn plan_dashboard(
-    dashboard: &Dashboard,
-    folder: FolderPath,
-    (cards, ctx): (&HashMap<i64, &Card>, &mbql::Context<'_>),
-    targets: &Targets,
-    titles: &mut HashSet<(FolderPath, String)>,
-    out: &mut Plan,
-) {
-    let mut moved = Vec::new();
-    for dashcard in &dashboard.dashcards {
-        // Text and heading cards have no card id and nothing to move.
-        let Some(card_id) = dashcard.card_id else {
-            continue;
-        };
-        let Some(card) = cards.get(&card_id).copied().or(dashcard.card.as_ref()) else {
-            let missing = skipped_card(card_id, "", Some(&dashboard.name), Skip::MissingCard);
-            out.skipped_cards.push(missing);
-            continue;
-        };
-        let classified = match classify::classify(card, targets) {
-            Err(Skip::GuiQuestion) => builder::classify(card, dashcard, dashboard, ctx, targets),
-            other => other,
-        };
-        match classified {
-            Ok(native) => moved.push((dashcard, native)),
-            Err(reason) => {
-                let skipped = skipped_card(card.id, &card.name, Some(&dashboard.name), reason);
-                out.skipped_cards.push(skipped);
-            }
-        }
-    }
-    if moved.is_empty() {
-        let skipped = skipped_dashboard(dashboard, DashboardSkip::NoCards);
-        return out.skipped_dashboards.push(skipped);
-    }
-    let projects = project::count(&moved);
-    out.moved_into
-        .extend(projects.iter().map(|p| p.slug.clone()));
-    convert::sort_by_grid(dashboard, &mut moved);
-    let key = (folder.clone(), dashboard.name.clone());
-    let board = ExportBoard::new(dashboard, key.clone(), &moved);
-    out.boards.push(board);
-    if !titles.insert(key) {
-        let reason = DashboardSkip::Exists { folder };
-        let skipped = skipped_dashboard(dashboard, reason);
-        return out.skipped_dashboards.push(skipped);
-    }
-    count(&moved, out);
-    let planned = build(dashboard, projects, folder, &moved);
-    out.dashboards.push(planned);
-}
-
-/// What the report counts about the questions of one new dashboard.
-fn count(moved: &[(&DashCard, NativeCard<'_>)], out: &mut Plan) {
-    for (_, native) in moved {
-        let Some(output) = &native.builder else {
-            continue;
-        };
-        out.translated += 1;
-        match &output.definition {
-            Ok(_) => out.with_definition += 1,
-            Err(why) => out.without_definition.push(why.clone()),
-        }
-    }
-    out.widgets_with_field_filters += moved.iter().filter(|(_, n)| n.field_filters > 0).count();
-    out.widgets_with_field_filters_in_block += moved
-        .iter()
-        .filter(|(_, n)| n.field_filter_in_block)
-        .count();
-    out.widgets_with_field_filter_alias +=
-        moved.iter().filter(|(_, n)| n.field_filter_aliased).count();
-}
-
-fn build(
-    dashboard: &Dashboard,
-    projects: Vec<ProjectCards>,
-    folder: FolderPath,
-    moved: &[(&DashCard, NativeCard<'_>)],
-) -> PlannedDashboard {
-    let filters = dashboard_filters::filters(dashboard, moved);
-    let cards = cards::build(dashboard, moved);
-    PlannedDashboard {
-        metabase_id: dashboard.id,
-        folder,
-        input: DashboardInput {
-            title: dashboard.name.clone(),
-            description: dashboard.description.clone().unwrap_or_default(),
-            // The export says nothing about spacing between cards, so a
-            // moved dashboard takes mijhar's own default look.
-            filters: filters.filters,
-        },
-        widgets: cards.arranged.widgets,
-        tabs: cards.arranged.tabs,
-        tabs_skipped: cards.arranged.skipped,
-        projects,
-        retyped: cards.retyped,
-        downgraded: cards.downgraded,
-        ignored: cards.ignored,
-        text_left_out: cards.text_left_out,
-        headings_as_text: cards.headings_as_text,
-        values: filters.values,
-        unmapped: filters.unmapped,
-        conflicts: filters.conflicts,
-        dropped: filters.dropped,
-    }
 }
 
 impl PlannedDashboard {
@@ -395,16 +276,22 @@ mod tests {
     }
 
     #[test]
-    fn a_card_on_no_dashboard_is_listed() {
+    fn a_card_on_no_dashboard_becomes_a_question() {
         let cards = json!([sql_card(1, 2, "line"), sql_card(9, 2, "table")]);
         let out = plan(
             &export(cards, sales(json!([{"card_id": 1}]))),
             &targets(),
             &Existing::default(),
         );
-        assert_eq!(out.skipped_cards.len(), 1);
-        assert_eq!(out.skipped_cards[0].id, 9);
-        assert_eq!(out.skipped_cards[0].reason, Skip::NoDashboard);
+        assert!(out.skipped_cards.is_empty());
+        let questions: Vec<_> = out
+            .questions
+            .planned
+            .iter()
+            .map(|q| (q.content.title.as_str(), q.folder.join("/")))
+            .collect();
+        let sales = "Sales".to_owned();
+        assert_eq!(questions, [("card 1", sales.clone()), ("card 9", sales)]);
     }
 
     #[test]

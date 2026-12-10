@@ -69,7 +69,7 @@ export function ConnectionFields({ form, setForm, errors, hasPassword, passwordN
   return (
     <fieldset className="m-0 flex min-w-0 flex-col gap-3 border-0 p-0">
       <legend className="mb-1 p-0 text-label font-medium text-ink-2">{t('projects.connection')}</legend>
-      <MethodChoice form={form} setForm={setForm} screenAllowed={kind === 'mysql'} />
+      <MethodChoice form={form} setForm={setForm} screenAllowed={kind === 'mysql'} kind={kind} />
       <div className="grid gap-3 sm:grid-cols-4">
         {onScreen ? (
           <>
@@ -92,21 +92,28 @@ export function ConnectionFields({ form, setForm, errors, hasPassword, passwordN
           </>
         ) : (
           <div className="sm:col-span-2">
-            <Field label={t('projects.env_url_key')} hint={t('projects.env_url_key_hint')} error={errors.env_url_key}>
+            <Field
+              label={t('projects.env_url_key')}
+              hint={t(kind === 'sqlite' ? 'projects.env_url_key_hint_sqlite' : 'projects.env_url_key_hint')}
+              error={errors.env_url_key}
+            >
               {textInput(binding, 'env_url_key', true)}
             </Field>
           </div>
         )}
-        <div className="sm:col-span-2">
-          {/* PostgreSQL's connection URL names the database, so this field is a schema there. */}
-          <Field
-            label={t(kind === 'postgres' ? 'projects.db_name_postgres' : 'projects.db_name')}
-            hint={t(kind === 'postgres' ? 'projects.db_name_hint_postgres' : 'projects.db_name_hint')}
-            error={errors.db_name}
-          >
-            {textInput(binding, 'db_name', true)}
-          </Field>
-        </div>
+        {/* A SQLite file has one database, and the form sends its name, main, itself. */}
+        {kind !== 'sqlite' && (
+          <div className="sm:col-span-2">
+            {/* PostgreSQL's connection URL names the database, so this field is a schema there. */}
+            <Field
+              label={t(kind === 'postgres' ? 'projects.db_name_postgres' : 'projects.db_name')}
+              hint={t(kind === 'postgres' ? 'projects.db_name_hint_postgres' : 'projects.db_name_hint')}
+              error={errors.db_name}
+            >
+              {textInput(binding, 'db_name', true)}
+            </Field>
+          </div>
+        )}
       </div>
       {!onScreen && hasPassword && <p className="text-label text-muted">{t('projects.method_env_drops')}</p>}
     </fieldset>
@@ -140,7 +147,7 @@ function PasswordField({
   );
 }
 
-function MethodChoice({ form, setForm, screenAllowed }: Binding & { screenAllowed: boolean }) {
+function MethodChoice({ form, setForm, screenAllowed, kind }: Binding & { screenAllowed: boolean; kind: SourceKind }) {
   const groupName = useId();
   return (
       <div className="grid gap-2 sm:grid-cols-2">
@@ -160,7 +167,7 @@ function MethodChoice({ form, setForm, screenAllowed }: Binding & { screenAllowe
               <span className="flex flex-col">
                 {t(option.label)}
                 <span className="text-label-small text-muted">
-                  {t(disabled ? 'projects.method_screen_postgres' : option.hint)}
+                  {t(disabled ? (kind === 'sqlite' ? 'projects.method_screen_sqlite' : 'projects.method_screen_postgres') : option.hint)}
                 </span>
               </span>
             </label>

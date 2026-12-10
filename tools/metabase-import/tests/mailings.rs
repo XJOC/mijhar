@@ -353,6 +353,8 @@ async fn alerts_and_reports_follow_their_dashboard_into_nested_folders() {
     assert_eq!(
         common::contents(&mijhar.pool).await.unwrap(),
         [
+            // The card on no dashboard, whose collection is the root one.
+            "تحليلاتنا:",
             "Marketing:",
             "Marketing / Weekly:",
             "Marketing / Weekly / Campaigns: Sales board"
