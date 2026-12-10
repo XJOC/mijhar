@@ -173,7 +173,7 @@ checksum = "2af50177e190e07a26ab74f8b1efbfe2ef87da2116221318cb1c2e82baf7de06"
 
 [[package]]
 name = "bi-engine"
-version = "2.0.0-beta.5"
+version = "2.0.0"
 dependencies = [
  "futures-util",
  "rust_xlsxwriter",
@@ -189,7 +189,7 @@ dependencies = [
 
 [[package]]
 name = "bi-server"
-version = "2.0.0-beta.5"
+version = "2.0.0"
 dependencies = [
  "argon2",
  "axum",
@@ -218,7 +218,7 @@ dependencies = [
 
 [[package]]
 name = "bi-store"
-version = "2.0.0-beta.5"
+version = "2.0.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -1653,7 +1653,7 @@ checksum = "4566d79b1fa17cb1520b5ec00f8d8865b2121b8e2e27a6ebbac504f45d86eb36"
 
 [[package]]
 name = "metabase-import"
-version = "2.0.0-beta.5"
+version = "2.0.0"
 dependencies = [
  "bi-engine",
  "bi-store",
