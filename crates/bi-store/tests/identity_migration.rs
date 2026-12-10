@@ -9,7 +9,7 @@ use sqlx::sqlite::SqliteConnectOptions;
 use sqlx::{ConnectOptions, Connection, SqlitePool};
 use tempfile::TempDir;
 
-use super::{MIGRATOR, open};
+static MIGRATOR: Migrator = sqlx::migrate!("./migrations");
 
 const IDENTITY: i64 = 13;
 const SPLIT: i64 = 14;
@@ -95,7 +95,7 @@ async fn the_database_before_it_takes_it_with_its_runs() {
     MIGRATOR.run_to(IDENTITY, &mut conn).await.unwrap();
     conn.close().await.unwrap();
 
-    let pool = open(&path).await.unwrap();
+    let pool = bi_store::db::open(&path).await.unwrap();
     assert_taken(&pool).await;
 }
 
@@ -108,7 +108,7 @@ async fn a_database_already_split_takes_it_afterwards() {
         .collect();
     let (_dir, path) = write(&Migrator::with_migrations(installed), SPLIT).await;
 
-    let pool = open(&path).await.unwrap();
+    let pool = bi_store::db::open(&path).await.unwrap();
     let applied: Vec<i64> =
         sqlx::query_scalar("SELECT version FROM _sqlx_migrations ORDER BY version")
             .fetch_all(&pool)

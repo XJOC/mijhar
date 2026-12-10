@@ -28,6 +28,7 @@
 
 ## الملفات المسموح تعديلها
 * `crates/bi-store/migrations/013_identity_querylog.sql` (جديد)، و`crates/bi-store/src/**`.
+* `crates/bi-store/tests/**` لما يلزم الترحيل 013: سطر الجدول الجديد في `db.rs`، واختبارا الترحيل والترقية (أذن به المنسّق 2026-12-10). إضافة إلى القوائم المتوقعة فقط، بلا حذف تحقق ولا تخفيفه.
 * `crates/bi-server/src/**` و`crates/bi-server/tests/**`.
 * `frontend/src/api/**` و`frontend/src/i18n/ar.json` و`en.json` (سطور الرموز).
 * `docs/reports/identity-server.md`.

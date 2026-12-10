@@ -17,6 +17,7 @@ async fn creates_schema_in_empty_file() {
             "alert_recipients",
             "alerts",
             "app_settings",
+            "brand_logos",
             "dashboard_tabs",
             "dashboards",
             "favorites",
