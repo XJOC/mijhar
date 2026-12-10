@@ -91,7 +91,7 @@
   "projects.edit": "Database details",
   "projects.inactive": "Disabled",
   "projects.name": "Name",
-  "projects.name_hint": "The name shown in the side menu",
+  "projects.name_hint": "The name shown on the Databases page",
   "projects.slug": "Identifier",
   "projects.slug_hint": "Lowercase English letters, digits and hyphens, such as sales",
   "projects.slug_invalid": "The identifier accepts only lowercase English letters, digits and hyphens",

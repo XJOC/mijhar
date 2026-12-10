@@ -99,7 +99,7 @@
   "projects.edit": "بيانات القاعدة",
   "projects.inactive": "معطّل",
   "projects.name": "الاسم",
-  "projects.name_hint": "الاسم الذي يظهر في القائمة الجانبية",
+  "projects.name_hint": "الاسم الذي يظهر في صفحة قواعد البيانات",
   "projects.slug": "المعرّف",
   "projects.slug_hint": "أحرف إنجليزية صغيرة وأرقام وشرطة، مثل sales",
   "projects.slug_invalid": "المعرّف يقبل الأحرف الإنجليزية الصغيرة والأرقام والشرطة فقط",
