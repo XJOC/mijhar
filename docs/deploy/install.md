@@ -282,3 +282,13 @@ What to know about it:
 * **Threads.** Each open connection to a SQLite file is a thread of its own. The project's "maximum connections" is how many there may be, and never more than 16 whatever it says, so keep it small (2 or 3) for files.
 * **A file that is replaced.** A connection holds the file it opened, so one already open may go on reading a file that was renamed over until it closes. None lives longer than five minutes, and saving the database in the admin screen closes them at once.
 * **Tables.** The tables SQLite keeps for itself (names starting with `sqlite_`) are not listed. A view the SQLite inside Mijhar cannot read (it calls a function only the application that made the file defines) is left out of the list; the others are shown. There is no row count in the table list: SQLite keeps none without `ANALYZE`.
+
+## 12. Moving from Metabase
+
+One command inside the running container brings your Metabase questions, dashboards, collections, alerts and database list into Mijhar. It needs no developer tools:
+
+```sh
+docker exec -it mijhar mijhar import-metabase --url https://metabase.example.com
+```
+
+It asks for a Metabase API key from the Administrators group and writes nothing until you add `--apply`. Database passwords are not moved: type them in the admin screen afterwards. The full steps are in [metabase.md](metabase.md) (Arabic).

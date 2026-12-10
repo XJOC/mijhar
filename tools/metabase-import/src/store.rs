@@ -21,7 +21,7 @@ use crate::plan::{Existing, HeldQuestion, Plan, PlannedDashboard, PlannedFolder,
 use crate::projects::Resolved;
 
 #[derive(Debug, thiserror::Error)]
-pub(crate) enum StoreStepError {
+pub enum StoreStepError {
     #[error("no mijhar database has the slug {0:?}")]
     UnknownProject(String),
     #[error(transparent)]
