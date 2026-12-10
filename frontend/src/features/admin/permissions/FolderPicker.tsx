@@ -4,6 +4,7 @@ import { Button } from '../../../components/Button';
 import { t } from '../../../i18n';
 import { fill } from '../../dashboards/drill';
 import { SearchField } from '../roles/SearchField';
+import { quoted } from '../roles/sentence';
 import { matchesName } from '../roles/treeRows';
 import type { Choice } from './personAccess';
 
@@ -24,6 +25,7 @@ export function FolderPicker({ choices, onAdd, onClose }: { choices: readonly Ch
   const titleId = useId();
   const [search, setSearch] = useState('');
   const [chosen, setChosen] = useState<ReadonlySet<number>>(new Set());
+  const listed = choices.filter((choice) => matchesName(choice.node.name, search));
   useEffect(() => dialog.current?.showModal(), []);
 
   function toggle(id: number) {
@@ -52,11 +54,10 @@ export function FolderPicker({ choices, onAdd, onClose }: { choices: readonly Ch
       </div>
       <SearchField label={t('person.picker_search')} placeholder={t('person.picker_search')} value={search} onChange={setSearch} className="mx-2 mt-2 mb-1" />
       <div className="max-h-80 overflow-auto p-1">
-        {choices
-          .filter((choice) => matchesName(choice.node.name, search))
-          .map((choice) => (
-            <Option key={choice.node.id} choice={choice} checked={chosen.has(choice.node.id)} onToggle={() => toggle(choice.node.id)} />
-          ))}
+        {listed.map((choice) => (
+          <Option key={choice.node.id} choice={choice} checked={chosen.has(choice.node.id)} onToggle={() => toggle(choice.node.id)} />
+        ))}
+        {listed.length === 0 && <p className="px-2.5 py-3 text-control text-muted">{fill(t('roles.no_folder_named'), { name: quoted(search.trim()) })}</p>}
       </div>
       <div className="flex items-center gap-2 border-t border-seam px-3 py-2.5">
         <span role="status" className="me-auto text-label text-muted">
