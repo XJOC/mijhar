@@ -1,8 +1,6 @@
 // How the search reads a name: the folding is the filter value list's, and a
 // name's `_` and `-` count as spaces, so "order items" finds `order_items`.
-import { foldText, queryWords } from '../dashboards/valueSearch';
-
-const ARTICLE = 'ال';
+import { ARTICLE, foldText, queryWords } from '../dashboards/valueSearch';
 
 // One character for one, so the folding's map back to the name still holds.
 function spaced(text: string): string {

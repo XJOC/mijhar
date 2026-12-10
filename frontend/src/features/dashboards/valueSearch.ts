@@ -12,7 +12,7 @@ const LETTER_FORMS: Readonly<Record<string, string>> = {
 };
 // Tashkeel (U+064B to U+0670) and tatweel (U+0640): marks that change no letter.
 const DROPPED = /[ً-ٰـ]/;
-const ARTICLE = 'ال';
+export const ARTICLE = 'ال';
 
 export interface Folded {
   text: string;
