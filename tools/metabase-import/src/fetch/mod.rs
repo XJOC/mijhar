@@ -40,12 +40,8 @@ pub enum FetchError {
     Secret,
     #[error("could not set up the connection")]
     Client(#[source] reqwest::Error),
-    #[error("could not reach Metabase for /api/{path}")]
-    Request {
-        path: String,
-        #[source]
-        source: reqwest::Error,
-    },
+    #[error("could not reach Metabase for /api/{path}: {cause}")]
+    Request { path: String, cause: String },
     #[error("Metabase stopped answering")]
     Body(#[source] reqwest::Error),
     #[error("Metabase refused the key or session (401): make a new one and try again")]

@@ -19,7 +19,7 @@ use crate::tags::{self, Tag};
 const MAX_FILE_BYTES: u64 = 64 * 1024 * 1024;
 
 #[derive(Debug, thiserror::Error)]
-pub(crate) enum ExportError {
+pub enum ExportError {
     #[error("could not read {path}")]
     Read {
         path: PathBuf,

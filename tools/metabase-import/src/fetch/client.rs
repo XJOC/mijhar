@@ -96,7 +96,7 @@ impl Metabase {
             .await;
         let response = sent.map_err(|source| FetchError::Request {
             path: path.to_owned(),
-            source: source.without_url(),
+            cause: root_cause(&source.without_url()),
         })?;
         let status = response.status();
         let path = path.to_owned();
@@ -118,6 +118,16 @@ impl Metabase {
             status: 404,
         })
     }
+}
+
+/// The innermost cause, such as a refused connection or an unknown
+/// certificate: what the person running the command can act on.
+fn root_cause(error: &dyn std::error::Error) -> String {
+    let mut cause = error;
+    while let Some(under) = cause.source() {
+        cause = under;
+    }
+    cause.to_string()
 }
 
 #[cfg(test)]

@@ -18,6 +18,8 @@ reqwest.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sqlx.workspace = true
+# The folder the fetched export waits in until the import has read it.
+tempfile.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
 tracing.workspace = true
@@ -26,7 +28,6 @@ tracing-subscriber.workspace = true
 [dev-dependencies]
 # Stands in for Metabase in the tests.
 axum.workspace = true
-tempfile.workspace = true
 
 [lints]
 workspace = true

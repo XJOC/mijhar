@@ -46,7 +46,7 @@ pub(crate) struct PlannedFolder {
 
 /// Why the tree does not fit mijhar. Found before anything is written.
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
-pub(crate) enum TreeLimit {
+pub enum TreeLimit {
     #[error(
         "Metabase collection {collection} is {depth} folders deep and mijhar takes {max}; \
          move it up in Metabase and export again. Nothing was written",
