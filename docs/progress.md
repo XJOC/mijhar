@@ -132,7 +132,7 @@
 | v2 | [`identity-server`](tracks/identity-server.md) | الهوية: الحفظ والشعاران وحساب الألوان والصفحة الأولى، وترحيل 013 ([التقرير](reports/identity-server.md)) | v2، مدموج |
 | v2 | [`identity-web`](tracks/identity-web.md) | الهوية: شاشة الإعدادات، والهوية في الشريط والدخول والرسوم ([التقرير](reports/identity-web.md)) | v2، مدموج |
 | v2 | [`querylog-server`](tracks/querylog-server.md) | سجل الاستعلامات: المسارات وقواعد الانتباه ([التقرير](reports/querylog-server.md)) | v2، مدموج |
-| v2 | [`querylog-web`](tracks/querylog-web.md) | سجل الاستعلامات: الشاشة | ينتظر |
+| v2 | [`querylog-web`](tracks/querylog-web.md) | سجل الاستعلامات: الشاشة ([التقرير](reports/querylog-web.md)) | v2، مدموج |
 | v2 | [`split-core`](tracks/split-core.md) | المشاريع منفصلة عن قواعد البيانات: مجلدات متداخلة، وصلاحيات بالمجلد والقاعدة، والواجهة (الخطة 2.31) | v2، مدموج |
 | v2 | [`split-import`](tracks/split-import.md) | أداة النقل: مجموعات Metabase مشاريع ومجلدات متداخلة | ينتظر |
 | v2 | [`role-store`](tracks/role-store.md) | الأدوار المكتوبة: المخزن، والصلاحيات الفعلية، ومولّد SQL على الخادم (الخطة 2.28) | v2، مدموج |
