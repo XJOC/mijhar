@@ -111,7 +111,7 @@
 لغير المدير وحده، والرمز `403 edit_locked`، وبعد فحص الصلاحية وقبل فحص SQL:
 
 1. لوحة عليها تنبيه أو تقرير مجدول لا تُنقل. الاختبار: `guards::a_dashboard_with_an_alert_or_a_report_does_not_move`.
-2. فلتر محفوظ لا يُعدَّل ولا يُحذف حين في اللوحة بطاقة SQL أو تنبيه أو تقرير، وفلتر له استعلام قيم في كل حال. إضافة فلتر وإعادة ترتيب الفلاتر مسموحتان. الاختبارات: `guards::existing_filters_are_locked_by_a_sql_card_an_alert_or_a_report`، و`pairing_a_locked_date_filter_is_a_change`، و`a_filter_with_a_values_query_is_locked_on_any_dashboard`، و`filters_are_the_builders_while_nothing_of_the_admins_depends_on_them`.
+2. فلتر محفوظ لا يُعدَّل ولا يُحذف حين في اللوحة بطاقة SQL أو بطاقة لها `rows_sql` أو تنبيه أو تقرير، وفلتر له استعلام قيم في كل حال. إضافة فلتر وإعادة ترتيب الفلاتر مسموحتان. الاختبارات: `guards::existing_filters_are_locked_by_a_sql_card_an_alert_or_a_report`، و`pairing_a_locked_date_filter_is_a_change`، و`a_filter_with_a_values_query_is_locked_on_any_dashboard`، و`filters_are_the_builders_while_nothing_of_the_admins_depends_on_them`.
 3. بطاقة لها `rows_sql` لا تتغير قاعدتها، ولا تتحول إلى نص لأن التحويل يفقد القاعدة. الاختبار: `guards::a_card_with_a_rows_source_keeps_its_database`.
 4. `GET /dashboards/:id` يعيد `filters_locked`: `true` لمن يبني حين ينطبق شرط اللوحة في البند 2، و`false` لغيره. لا يعبّر عن فلتر استعلام القيم وحده (تعرفه الواجهة من `values_query`)، ولا عن الرابط العام (من `lock`). الاختبار: `guards::the_dashboard_says_when_its_filters_are_locked`.
 
@@ -121,7 +121,6 @@
 
 ## أسئلة مفتوحة
 
-الأسئلة الأربعة التي كانت هنا (النقل، وتعديل الفلاتر، و`allowed_values`، وقاعدة بطاقة لها `rows_sql`) أغلقتها الإضافة أعلاه. الباقي:
+**أُغلقت بعدها:** بطاقة لها `rows_sql` صارت تقفل فلاتر اللوحة مثل بطاقة SQL (`drill.rs` يملأ `rows_sql` بقيمها)، و`just check` نجح بعد دمج `main` (fbd3fa3).
 
-1. **`rows_sql` يقرأ فلاتر اللوحة** (`drill.rs` يملؤه بقيمها)، وشرط البند 2 لا يعدّ بطاقة لها `rows_sql`. فلوحة بطاقاتها كلها من المنشئ، ولإحداها مصدر صفوف كتبه المدير، يعدّل من يبني فلاترها أو يحذفها، فتتغير الصفوف التي يعيدها SQL المدير. إن أريد قفلها فهو شرط رابع في البند 2.
-2. **سؤال `role-store` باقٍ:** ترتيب بعمود مع تلخيص يقبله الخادم وترفضه MySQL عند التشغيل.
+الأسئلة الأربعة التي كانت هنا (النقل، وتعديل الفلاتر، و`allowed_values`، وقاعدة بطاقة لها `rows_sql`) أغلقتها الإضافة أعلاه. الباقي سؤال `role-store`: ترتيب بعمود مع تلخيص يقبله الخادم وترفضه MySQL عند التشغيل.

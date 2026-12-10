@@ -114,7 +114,7 @@ async fn links_schedules_and_alerted_cards_are_found_on_their_own_dashboard() {
         DashboardLocks {
             public_link: false,
             schedule: false,
-            sql_card: true,
+            admin_sql: true,
             alert_cards: vec![AlertCard {
                 widget_id: alerted,
                 tab_id: Some(tab.id),
@@ -135,10 +135,11 @@ async fn links_schedules_and_alerted_cards_are_found_on_their_own_dashboard() {
     assert!(found.public_link && found.schedule);
 }
 
-/// A SQL card is a query card with no builder definition; a question, a text
-/// card and a heading are not.
+/// A card holds the admin's SQL as its query, when it has no builder
+/// definition, or as its rows source; a question without one, a text card and
+/// a heading hold none.
 #[tokio::test]
-async fn only_a_card_written_as_sql_counts_as_one() {
+async fn a_card_counts_when_it_holds_sql_the_admin_wrote() {
     let (_dir, pool) = common::fresh_db().await.unwrap();
     let folder = common::folder(&pool, "Sales").await.unwrap();
     let dashboard = common::dashboard(&pool, folder.id).await.unwrap();
@@ -154,10 +155,21 @@ async fn only_a_card_written_as_sql_counts_as_one() {
     .await
     .unwrap();
     let found = locks::of_dashboard(&pool, dashboard).await.unwrap();
-    assert!(!found.sql_card);
+    assert!(!found.admin_sql);
+    // The question with a rows source, then a card written as SQL, each alone.
+    sqlx::query("UPDATE widgets SET rows_sql = 'SELECT 2' WHERE builder_json IS NOT NULL")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let found = locks::of_dashboard(&pool, dashboard).await.unwrap();
+    assert!(found.admin_sql);
+    sqlx::query("UPDATE widgets SET rows_sql = NULL")
+        .execute(&pool)
+        .await
+        .unwrap();
     card(&pool, dashboard, None).await.unwrap();
     let found = locks::of_dashboard(&pool, dashboard).await.unwrap();
-    assert!(found.sql_card);
+    assert!(found.admin_sql);
 }
 
 #[tokio::test]

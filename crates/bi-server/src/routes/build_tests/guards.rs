@@ -16,6 +16,8 @@ use crate::test_support::locks::{alert_on, schedule_on};
 enum Standing {
     Nothing,
     SqlCard,
+    /// A question with a rows source the admin wrote.
+    RowsSource,
     Alert,
     Schedule,
 }
@@ -29,6 +31,11 @@ async fn standing_world(standing: Standing, saved: Vec<DashboardFilter>) -> Worl
         Standing::Nothing => {}
         Standing::SqlCard => {
             world.sql_card(world.on_sales).await;
+        }
+        Standing::RowsSource => {
+            world
+                .question_card(world.on_sales, world.sales, question())
+                .await;
         }
         Standing::Alert => alert_on(&world.state.pool, card.id, world.admin_id).await,
         Standing::Schedule => {
@@ -99,7 +106,7 @@ async fn a_dashboard_with_an_alert_or_a_report_does_not_move() {
         let sent = put(&world, &world.admin, world.shops, kept).await;
         assert_eq!(sent.status, StatusCode::OK, "{standing:?}: {sent:?}");
     }
-    for standing in [Standing::Nothing, Standing::SqlCard] {
+    for standing in [Standing::Nothing, Standing::SqlCard, Standing::RowsSource] {
         let world = standing_world(standing, vec![city()]).await;
         let sent = put(&world, &world.builder, world.shops, json!([filter("city")])).await;
         assert_eq!(sent.status, StatusCode::OK, "{standing:?}: {sent:?}");
@@ -108,7 +115,12 @@ async fn a_dashboard_with_an_alert_or_a_report_does_not_move() {
 
 #[tokio::test]
 async fn existing_filters_are_locked_by_a_sql_card_an_alert_or_a_report() {
-    for standing in [Standing::SqlCard, Standing::Alert, Standing::Schedule] {
+    for standing in [
+        Standing::SqlCard,
+        Standing::RowsSource,
+        Standing::Alert,
+        Standing::Schedule,
+    ] {
         let world = standing_world(standing, vec![city()]).await;
         let changes = [
             ("label", changed("label", json!("Town"))),
@@ -202,6 +214,7 @@ async fn the_dashboard_says_when_its_filters_are_locked() {
     for (standing, locked) in [
         (Standing::Nothing, false),
         (Standing::SqlCard, true),
+        (Standing::RowsSource, true),
         (Standing::Alert, true),
         (Standing::Schedule, true),
     ] {
