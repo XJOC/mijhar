@@ -18,7 +18,7 @@ function Loading() {
       <div className="border-e border-seam bg-panel max-phone:border-e-0">
         {[0, 1, 2, 3].map((step) => (
           <div key={step} className="flex items-center gap-3 border-b border-seam px-4 py-3.5">
-            <SkeletonBar className="size-6 rounded-full" />
+            <span className="size-6 shrink-0 animate-pulse rounded-full bg-skel" />
             <span className="flex flex-1 flex-col gap-1.5">
               <SkeletonBar className="w-2/5" />
               <SkeletonBar className="h-2.5 w-3/5" />

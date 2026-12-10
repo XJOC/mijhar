@@ -37,7 +37,8 @@ export function BrandLockup({ parts, size }: { parts: BrandParts; size: BrandSiz
     <span className={`flex min-w-0 items-center ${look.gap}`}>
       {logo !== null && <img src={logo.url} alt="" className={`${look.square} w-auto shrink-0`} />}
       {logo === null && mark && <BrandGlyph size={look.glyph} />}
-      <span className="truncate">{name}</span>
+      {/* Truncating clips: the line is tall enough for the dots under an Arabic letter at any size. */}
+      <span className="truncate leading-relaxed">{name}</span>
     </span>
   );
 }

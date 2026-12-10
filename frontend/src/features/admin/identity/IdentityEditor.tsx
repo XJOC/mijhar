@@ -22,7 +22,7 @@ function SaveStrip({ failure, onRetry }: { failure: unknown; onRetry: () => void
     <div role="alert" className="flex items-center gap-4 border-b border-seam bg-[color-mix(in_oklab,var(--color-down)_8%,var(--color-bg))] px-6 py-2.5 text-control max-phone:flex-wrap max-phone:px-3.5">
       <div className="min-w-0">
         <p>{t(partial ? 'identity.save_partial' : 'identity.save_failed')}</p>
-        {reason !== null && <p className="text-label text-ink-2">{reason}</p>}
+        {reason !== null && <p className="text-label text-ink-2">{`${reason}.`}</p>}
       </div>
       <Button className="ms-auto shrink-0" onClick={onRetry}>
         {t('action.retry')}

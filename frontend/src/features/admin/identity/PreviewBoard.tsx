@@ -16,11 +16,14 @@ const CELL = 'min-w-0 bg-panel px-3 pt-2.5 pb-3';
 
 function Delta({ up, children }: { up: boolean; children: string }) {
   return (
-    <div dir="ltr" className={`mt-0.5 flex items-center justify-end gap-1 font-mono text-mono-small font-medium ${up ? 'text-up' : 'text-down'}`}>
-      <svg viewBox="0 0 8 8" aria-hidden="true" className="size-2 fill-current">
-        <path d={up ? 'M4 1 8 7H0z' : 'M4 7 0 1h8z'} />
-      </svg>
-      {children}
+    <div className={`mt-0.5 font-mono text-mono-small font-medium ${up ? 'text-up' : 'text-down'}`}>
+      {/* The direction is on the inside, so the line starts where the page's text does. */}
+      <span dir="ltr" className="inline-flex items-center gap-1">
+        <svg viewBox="0 0 8 8" aria-hidden="true" className="size-2 fill-current">
+          <path d={up ? 'M4 1 8 7H0z' : 'M4 7 0 1h8z'} />
+        </svg>
+        {children}
+      </span>
     </div>
   );
 }
@@ -92,8 +95,8 @@ export function PreviewBoard({ series }: { series: readonly Hex[] }) {
       </div>
       <div className={CELL}>
         <h4 className="truncate text-label font-medium text-ink-2">{t('identity.sample_orders')}</h4>
-        <div dir="ltr" className="mt-0.5 text-end font-mono text-figure-kpi-phone font-medium">
-          3,912
+        <div className="mt-0.5 font-mono text-figure-kpi-phone font-medium">
+          <bdi dir="ltr">3,912</bdi>
         </div>
         <Delta up={false}>−2.1%</Delta>
       </div>

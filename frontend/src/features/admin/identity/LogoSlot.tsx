@@ -35,8 +35,8 @@ function Thumb({ slot, logo }: { slot: Slot; logo: DraftLogo | null }) {
   const ground = slot === 'light' ? 'bg-panel' : 'bg-bg';
   const frame = logo === null ? 'border-dashed text-muted' : '';
   return (
-    <span style={themeStyle(slot)} className={`grid h-13 w-18 shrink-0 place-items-center rounded-sm border border-seam p-2 ${ground} ${frame}`}>
-      {logo === null ? <Icon name="upload" /> : <img src={logo.url} alt="" className="max-h-full max-w-full" />}
+    <span style={themeStyle(slot)} className={`flex h-13 w-18 shrink-0 items-center justify-center rounded-sm border border-seam p-2 ${ground} ${frame}`}>
+      {logo === null ? <Icon name="upload" /> : <img src={logo.url} alt="" className="size-full object-contain" />}
     </span>
   );
 }
@@ -57,11 +57,11 @@ function Details({ logo, hasLight, slot }: { slot: Slot; logo: DraftLogo | null;
       {picked === null ? (
         <span className="font-medium">{t('identity.logo_saved')}</span>
       ) : (
-        <span dir="ltr" className="truncate text-end font-mono text-mono-small">
+        <span dir="ltr" className="truncate font-mono text-mono-small rtl:text-end">
           {picked.file.name}
         </span>
       )}
-      <span dir="ltr" className="text-end font-mono text-mono-small text-muted">
+      <span dir="ltr" className="font-mono text-mono-small text-muted rtl:text-end">
         {size}
       </span>
     </>

@@ -328,7 +328,9 @@
   }
 
   /* For half a second after a save, accent fills cross-fade to the new colour and the brand mark arrives. */
-  .identity-handoff :is(*, *::before, *::after) {
+  .identity-handoff *,
+  .identity-handoff *::before,
+  .identity-handoff *::after {
     transition:
       background-color 240ms var(--ease-standard),
       border-color 240ms var(--ease-standard),

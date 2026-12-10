@@ -25,8 +25,9 @@ export function NameStep({ name, problem, onName, onNext }: NameStepProps) {
           onChange={(event) => onName(event.target.value)}
           className="h-9 w-full rounded-md border border-seam bg-bg ps-2.5 pe-14 text-control transition-colors duration-150 ease-standard hover:border-seam-strong focus:border-accent focus:outline-none aria-[invalid=true]:border-down"
         />
-        <span dir="ltr" className={`pointer-events-none absolute end-2.5 font-mono text-mono-small ${problem === 'long' ? 'text-down' : 'text-muted'}`}>
-          {`${String(nameLength(name))}/${String(NAME_LIMIT)}`}
+        {/* The direction is on the inside: it would turn "end" around on the box that is placed. */}
+        <span className={`pointer-events-none absolute end-2.5 font-mono text-mono-small ${problem === 'long' ? 'text-down' : 'text-muted'}`}>
+          <bdi dir="ltr">{`${String(nameLength(name))}/${String(NAME_LIMIT)}`}</bdi>
         </span>
       </div>
       {problem !== null && <Line tone="bad">{problem === 'empty' ? t('identity.name_error') : `${t('errors.identity_name_too_long')}.`}</Line>}

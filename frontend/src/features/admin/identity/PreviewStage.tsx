@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 
 import { IconButton } from '../../../components/Button';
 import { Icon } from '../../../components/icons';
@@ -54,6 +54,22 @@ function Figure({ theme, view, ...props }: StageProps & { theme: ThemeName; view
   );
 }
 
+/** While the phone's sheet is up, focus is in it and Escape closes it; closing hands focus back. */
+function useSheet(sheet: RefObject<HTMLElement | null>, open: boolean) {
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+    const before = document.activeElement;
+    sheet.current?.querySelector('button')?.focus();
+    return () => {
+      if (before instanceof HTMLElement) {
+        before.focus();
+      }
+    };
+  }, [sheet, open]);
+}
+
 function useEscape(active: boolean, onEscape: () => void) {
   useEffect(() => {
     if (!active) {
@@ -70,7 +86,11 @@ function useEscape(active: boolean, onEscape: () => void) {
 }
 
 const STAGE =
-  'flex min-h-0 min-w-0 flex-col gap-3 overflow-auto px-6 pt-3.5 pb-6 max-sheet:px-4.5 max-phone:fixed max-phone:inset-x-0 max-phone:bottom-0 max-phone:z-30 max-phone:max-h-[82dvh] max-phone:rounded-t-sheet max-phone:border-t max-phone:border-seam-strong max-phone:bg-panel max-phone:px-3.5 max-phone:pt-0 max-phone:pb-4.5 max-phone:[transition:translate_240ms_var(--ease-standard),visibility_240ms]';
+  'flex min-h-0 min-w-0 flex-col gap-3 overflow-auto px-6 pt-3.5 pb-6 max-sheet:px-4.5 max-phone:fixed max-phone:inset-x-0 max-phone:bottom-0 max-phone:z-30 max-phone:max-h-[82dvh] max-phone:rounded-t-sheet max-phone:border-t max-phone:border-seam-strong max-phone:bg-panel max-phone:px-3.5 max-phone:pt-0 max-phone:pb-4.5';
+
+// Opening shows it at once, so focus can enter; closing hides it only after it has slid away.
+const SHEET_OPEN = 'max-phone:visible max-phone:translate-y-0 max-phone:[transition:translate_240ms_var(--ease-standard)]';
+const SHEET_CLOSED = 'max-phone:invisible max-phone:translate-y-full max-phone:[transition:translate_240ms_var(--ease-standard),visibility_0s_linear_240ms]';
 
 const ONE = 'grid grid-cols-[minmax(0,620px)] justify-center';
 const BOTH =
@@ -95,11 +115,13 @@ export function PreviewStage(props: StageProps) {
   const [view, setView] = useState<PreviewView>('board');
   const [mode, setMode] = useState<Mode>('both');
   const themes: readonly ThemeName[] = mode === 'both' ? ['dark', 'light'] : [mode];
+  const sheet = useRef<HTMLElement>(null);
+  useSheet(sheet, open);
   useEscape(open, onClose);
   return (
     <>
       {open && <div aria-hidden="true" onClick={onClose} className="fixed inset-0 z-25 hidden bg-scrim max-phone:block" />}
-      <section aria-label={t('identity.preview')} className={`${STAGE} ${open ? 'max-phone:visible max-phone:translate-y-0' : 'max-phone:invisible max-phone:translate-y-full'}`}>
+      <section ref={sheet} aria-label={t('identity.preview')} className={`${STAGE} ${open ? SHEET_OPEN : SHEET_CLOSED}`}>
         <SheetHead onClose={onClose} />
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2.5">
           <p className="me-auto text-label text-muted max-sheet:basis-full max-phone:hidden">{t('identity.preview_note')}</p>
