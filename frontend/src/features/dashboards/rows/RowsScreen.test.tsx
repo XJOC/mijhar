@@ -25,6 +25,10 @@ const dashboard: DashboardView = {
   filters,
   tabs: [],
   widgets: [card(5, true), card(6, false), card(7, undefined)],
+  can_build: true,
+  lock: null,
+  delete_lock: null,
+  filters_locked: false,
 };
 
 const admin: Me = { id: 1, email: 'a@example.com', name: '', role: 'admin' };

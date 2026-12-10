@@ -24,6 +24,7 @@ const form: WidgetForm = {
 const timedOut: Preview = {
   run: () => undefined,
   runAsync: () => Promise.resolve(true),
+  runCard: () => undefined,
   reset: () => undefined,
   pending: false,
   error: new ApiError(504, 'query_timeout'),

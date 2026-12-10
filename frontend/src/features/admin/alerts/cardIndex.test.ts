@@ -26,7 +26,7 @@ function widget(id: number, partial: Partial<Widget> = {}): Widget {
 }
 
 function view(id: number, widgets: Widget[]): DashboardView {
-  return { id, folder_id: 10, title: 'x', description: '', filters: [], tabs: [], widgets };
+  return { id, folder_id: 10, title: 'x', description: '', filters: [], tabs: [], widgets, can_build: true, lock: null, delete_lock: null, filters_locked: false };
 }
 
 test('every dashboard of the tree is listed with the folders it sits in', () => {

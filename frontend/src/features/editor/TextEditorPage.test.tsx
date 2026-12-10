@@ -43,6 +43,10 @@ const tabbed: DashboardView = {
   folder_id: 1,
   title: 'Sales',
   description: '',
+  can_build: true,
+  lock: null,
+  delete_lock: null,
+  filters_locked: false,
   filters: [],
   tabs: [OVERVIEW, CITIES],
   widgets: [

@@ -39,7 +39,7 @@ const tree: WorkspaceTree = {
 };
 
 function dashboard(tabs: Tab[], widgets: Widget[]): DashboardView {
-  return { id: 3, folder_id: 1, title: 'Sales', description: '', filters: [], tabs, widgets };
+  return { id: 3, folder_id: 1, title: 'Sales', description: '', filters: [], tabs, widgets, can_build: true, lock: null, delete_lock: null, filters_locked: false };
 }
 
 function render(view: DashboardView, search = ''): string {

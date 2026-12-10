@@ -18,10 +18,14 @@ const dashboard: DashboardView = {
   filters: [],
   tabs: [],
   widgets: [],
+  can_build: true,
+  lock: null,
+  delete_lock: null,
+  filters_locked: false,
 };
 
 const tree: WorkspaceTree = {
-  projects: [{ id: 2, name: 'Shop', path_only: false, dashboards: [], folders: [{ id: 1, name: 'Main', path_only: false, folders: [], dashboards: [{ id: 3, title: 'Sales', card_count: 2, updated_at: '2026-12-09 10:00:00', favorite: false, outline: [] }] }] }],
+  projects: [{ id: 2, name: 'Shop', path_only: false, can_build: true, dashboards: [], folders: [{ id: 1, name: 'Main', path_only: false, can_build: true, folders: [], dashboards: [{ id: 3, title: 'Sales', card_count: 2, updated_at: '2026-12-09 10:00:00', favorite: false, outline: [] }] }] }],
   databases: [{ id: 1, name: 'Shop', kind: 'mysql', is_active: true }],
 };
 

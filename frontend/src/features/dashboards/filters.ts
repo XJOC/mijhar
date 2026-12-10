@@ -9,6 +9,14 @@ export function isListFilter(filter: DashboardFilter): boolean {
   return filter.values_query !== undefined && filter.values_query !== null;
 }
 
+/**
+ * The filters as a request sends them back. A builder is not sent the SQL of a query list, and the server keeps
+ * the saved query of a filter that comes without one, so a query that arrived without its SQL is not returned.
+ */
+export function filtersToSend(filters: readonly DashboardFilter[]): DashboardFilter[] {
+  return filters.map((filter) => (isListFilter(filter) && filter.values_query?.sql === undefined ? { ...filter, values_query: null } : filter));
+}
+
 /** Values typed in one box for a multiple filter without a list, split on Latin or Arabic commas. */
 export function splitValues(text: string): string[] {
   return text

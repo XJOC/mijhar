@@ -14,7 +14,7 @@ import { DashboardPick } from './DashboardPick';
 import { WidgetEditor } from './WidgetEditor';
 
 /** What the editor shows before a dashboard is picked: no cards and no filters. */
-const NO_DASHBOARD: DashboardView = { id: 0, folder_id: 0, title: '', description: '', filters: [], tabs: [], widgets: [] };
+const NO_DASHBOARD: DashboardView = { id: 0, folder_id: 0, title: '', description: '', filters: [], tabs: [], widgets: [], can_build: false, lock: null, delete_lock: null, filters_locked: false };
 
 /**
  * `/editor/new?project=<id>&table=<name>`: a new card in the question builder with the table chosen, and no
