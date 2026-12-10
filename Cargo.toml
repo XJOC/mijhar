@@ -31,6 +31,9 @@ moka = { version = "0.12", default-features = false, features = ["sync"] }
 # rustls only: no OpenSSL to build or ship. Its `reqwest` re-export is the
 # HTTP client, so the versions cannot drift apart.
 openidconnect = { version = "4.1", default-features = false, features = ["reqwest", "rustls-tls"] }
+# `mijhar import-metabase` reads Metabase with it. The version `openidconnect`
+# already brings, and rustls alone: no second copy and no OpenSSL.
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
 # No default features: `mime-guess` would bring a crate outside the approved
 # list, so the server maps the few extensions it ships itself.
 rust-embed = { version = "8", default-features = false }
