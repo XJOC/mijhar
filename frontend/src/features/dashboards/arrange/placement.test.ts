@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Widget } from '../../../api/types';
-import { boxesOf, changedCount, fold, freeCells, isArranged, readingOrder, settle, type Box } from './placement';
+import { isArranged } from '../grid';
+import { boxesOf, changedCount, fold, freeCells, readingOrder, settle, type Box } from './placement';
 
 type Source = Pick<Widget, 'id' | 'chart_type' | 'width' | 'height' | 'col' | 'row'>;
 

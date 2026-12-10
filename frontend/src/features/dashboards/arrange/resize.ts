@@ -3,10 +3,10 @@
  * covers move by arrange mode's rule, and that arrangement is stored before the card itself is.
  */
 import type { Arrangement, Widget } from '../../../api/types';
-import { orderWidgets } from '../grid';
+import { isArranged, orderWidgets } from '../grid';
 import { peekDashboard } from '../useDashboard';
 import { arrangementOf, putArrangement } from './arrangement';
-import { boxesOf, isArranged, settle } from './placement';
+import { boxesOf, settle } from './placement';
 
 type Size = { width: number; height: number };
 

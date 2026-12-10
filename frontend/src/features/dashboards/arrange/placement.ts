@@ -3,6 +3,7 @@
  * mode and the card editor all place cards through this one module; the server only checks what it is sent.
  */
 import type { ArrangedWidget, Widget } from '../../../api/types';
+import { isArranged } from '../grid';
 
 export const COLUMNS = 4;
 export const MAX_HEIGHT = 3;
@@ -44,11 +45,6 @@ export function readingOrder<B extends Cell>(boxes: readonly B[]): B[] {
 /** The last row a card reaches, or 0 for no cards. */
 export function lastRow(boxes: readonly Box[]): number {
   return boxes.reduce((last, box) => Math.max(last, box.row + box.height - 1), 0);
-}
-
-/** A tab is arranged when every card has a place; a tab with one that has none flows as a whole. */
-export function isArranged(widgets: readonly Pick<Widget, 'col' | 'row'>[]): boolean {
-  return widgets.length > 0 && widgets.every((widget) => widget.col !== null && widget.row !== null);
 }
 
 function boxOf(widget: Source, cell: Cell): Box {

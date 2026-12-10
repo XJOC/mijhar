@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 
 import type { Layout, Widget } from '../../api/types';
-import { isArranged, type Cell } from './arrange/placement';
+import type { Cell } from './arrange/placement';
 import { isKpiLike } from './cardKind';
 
 // Literal class names, so Tailwind finds them in this file. Four columns, two
@@ -65,6 +65,11 @@ export function rowSpanClass(height: number, kind?: Widget['chart_type']): strin
     return `${span} max-phone:row-span-1`;
   }
   return kind === 'funnel' && rows === 1 ? `${span} max-phone:row-span-2` : span;
+}
+
+/** A tab is arranged when every card has a place; a tab with one that has none flows as a whole. */
+export function isArranged(widgets: readonly Pick<Widget, 'col' | 'row'>[]): boolean {
+  return widgets.length > 0 && widgets.every((widget) => widget.col !== null && widget.row !== null);
 }
 
 /**

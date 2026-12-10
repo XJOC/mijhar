@@ -3,8 +3,7 @@ import { useEffect, useRef, useState, type CSSProperties, type RefObject } from 
 import type { DashboardView, Layout, Widget } from '../../api/types';
 import { t } from '../../i18n';
 import { joinList, sizeWords } from '../../i18n/list';
-import { isArranged } from '../dashboards/arrange/placement';
-import { boardClass, columnSpan, orderWidgets, rowSpanClass, spanClass } from '../dashboards/grid';
+import { boardClass, columnSpan, isArranged, orderWidgets, rowSpanClass, spanClass } from '../dashboards/grid';
 import { boardSegments, tabWidgets } from '../dashboards/tabs';
 import { useBoardLayout } from '../dashboards/useBoardLayout';
 import { HeadingCard, TextCard } from '../dashboards/TextCards';
