@@ -19,6 +19,9 @@ const NAME_CHARS: RangeInclusive<usize> = 1..=60;
 /// What the admin role is called in English. Its stored name, "مدير", is
 /// already taken by the unique index; the screen translates it.
 const ADMIN_NAME: &str = "admin";
+/// The role a person who signs themself in holds. `015_roles_only.sql` makes
+/// it empty, but it is a role like the others and an admin may change it.
+const VIEWER_NAME: &str = "مشاهد";
 
 /// One folder a role grants, with everything under it.
 #[derive(Debug, Clone, PartialEq, Eq, FromRow, Serialize, Deserialize)]
@@ -210,6 +213,36 @@ pub async fn delete(pool: &SqlitePool, id: i64) -> Result<(), StoreError> {
         return Err(unchanged(pool, id).await?);
     }
     Ok(())
+}
+
+/// The id of the role a person who signs themself in takes: the one named
+/// "مشاهد", made here when it was deleted. `None` when it grants a folder or a
+/// database, so that turning sign-in accounts on never hands every person who
+/// may sign in what the admin gave to a role for someone else. It is never the
+/// admin's role.
+pub(crate) async fn sign_in_role(
+    tx: &mut Transaction<'_, Sqlite>,
+) -> Result<Option<i64>, StoreError> {
+    let found: Option<i64> =
+        sqlx::query_scalar("SELECT id FROM roles WHERE name = ? AND is_admin = 0")
+            .bind(VIEWER_NAME)
+            .fetch_optional(&mut **tx)
+            .await?;
+    let Some(id) = found else {
+        let made = sqlx::query_scalar("INSERT INTO roles (name) VALUES (?) RETURNING id")
+            .bind(VIEWER_NAME)
+            .fetch_one(&mut **tx)
+            .await?;
+        return Ok(Some(made));
+    };
+    let grants: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM role_folders WHERE role_id = ?1) \
+             OR EXISTS (SELECT 1 FROM role_projects WHERE role_id = ?1)",
+    )
+    .bind(id)
+    .fetch_one(&mut **tx)
+    .await?;
+    Ok((!grants).then_some(id))
 }
 
 /// Why a write to the role `id` touched nothing: it is the admin's, or there

@@ -13,6 +13,8 @@ enum SettingKey {
     PrimaryColor,
     SecondColor,
     ChartMode,
+    SignInDomains,
+    SignInAutoCreate,
 }
 
 impl SettingKey {
@@ -23,6 +25,8 @@ impl SettingKey {
             Self::PrimaryColor => "primary_color",
             Self::SecondColor => "second_color",
             Self::ChartMode => "chart_mode",
+            Self::SignInDomains => "signin_domains",
+            Self::SignInAutoCreate => "signin_auto_create",
         }
     }
 }
@@ -109,6 +113,58 @@ pub async fn set_identity(
         .bind(identity.chart_mode)
         .execute(&mut *tx)
         .await?;
+    tx.commit().await?;
+    Ok(())
+}
+
+/// The one value of `signin_auto_create` that means on; the row is deleted
+/// for off, and anything else reads as off.
+const ON: &str = "on";
+
+/// Who may sign in with the identity provider, as the admin set it. The server
+/// normalises and checks the domains before they get here.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct SignInSettings {
+    pub domains: Vec<String>,
+    /// A person who is not known yet is made an account at their first sign-in.
+    pub auto_create: bool,
+}
+
+pub async fn sign_in(pool: &SqlitePool) -> Result<SignInSettings, StoreError> {
+    let (domains, auto_create): (Option<String>, Option<String>) = sqlx::query_as(
+        "SELECT (SELECT value FROM app_settings WHERE key = ?), \
+                (SELECT value FROM app_settings WHERE key = ?)",
+    )
+    .bind(SettingKey::SignInDomains.as_str())
+    .bind(SettingKey::SignInAutoCreate.as_str())
+    .fetch_one(pool)
+    .await?;
+    Ok(SignInSettings {
+        domains: domains
+            .unwrap_or_default()
+            .split(',')
+            .map(|domain| domain.trim().to_lowercase())
+            .filter(|domain| !domain.is_empty())
+            .collect(),
+        auto_create: auto_create.as_deref() == Some(ON),
+    })
+}
+
+/// Writes both together; an empty list and an off switch remove their rows.
+pub async fn set_sign_in(pool: &SqlitePool, settings: &SignInSettings) -> Result<(), StoreError> {
+    let domains = (!settings.domains.is_empty()).then(|| settings.domains.join(","));
+    let auto_create = settings.auto_create.then_some(ON);
+    let mut tx = pool.begin().await?;
+    for (key, value) in [
+        (SettingKey::SignInDomains, domains.as_deref()),
+        (SettingKey::SignInAutoCreate, auto_create),
+    ] {
+        let query = match value {
+            Some(value) => sqlx::query(UPSERT).bind(key.as_str()).bind(value),
+            None => sqlx::query("DELETE FROM app_settings WHERE key = ?").bind(key.as_str()),
+        };
+        query.execute(&mut *tx).await?;
+    }
     tx.commit().await?;
     Ok(())
 }
