@@ -166,7 +166,7 @@ mod tests {
         let id = sent.body["id"].clone();
         assert_eq!(
             sent.body,
-            json!({ "id": id, "email": "new@x.com", "name": "", "role": "viewer", "role_id": role, "is_active": true, "is_linked": false, "has_password": false })
+            json!({ "id": id, "email": "new@x.com", "name": "", "role": "viewer", "role_id": role, "is_active": true, "is_linked": false, "has_password": false, "joined_by_sign_in": false })
         );
 
         let list = call(&state, Method::GET, "/api/v1/admin/users", &cookie, None)
@@ -327,7 +327,7 @@ mod tests {
         assert_eq!(sent.status, StatusCode::OK);
         assert_eq!(
             sent.body,
-            json!({ "id": viewer.id, "email": "v@x.com", "name": "Test", "role": "viewer", "role_id": viewer.role_id, "is_active": true, "is_linked": false, "has_password": false })
+            json!({ "id": viewer.id, "email": "v@x.com", "name": "Test", "role": "viewer", "role_id": viewer.role_id, "is_active": true, "is_linked": false, "has_password": false, "joined_by_sign_in": false })
         );
         let me = call(&state, Method::GET, "/api/v1/auth/me", &viewer_cookie, None)
             .await
