@@ -112,14 +112,14 @@ function WidgetLoader({ dashboardId, widgetId }: WidgetLoaderProps) {
       <NoDatabase />
     ) : (
       <PagePadding>
-        <LockedPage dashboard={view} reason={t('build.none_browsed')} />
+        <LockedPage dashboard={view} reason={t('build.none_used')} />
       </PagePadding>
     );
   }
   // A new card on a MySQL database starts in the question builder; any other starts as SQL.
   const kind = databases.find((item) => item.id === databaseId)?.kind;
   const entry = { builder: kind === 'mysql', table: null, needsDashboard: false };
-  const looksReason = access !== 'looks' ? undefined : t(widget?.builder ? 'lock.question' : 'lock.sql_card');
+  const looksReason = access !== 'looks' ? undefined : t('lock.database');
   return (
     <WidgetEditor
       key={widgetId ?? 'new'}

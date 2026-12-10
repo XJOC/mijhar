@@ -5,6 +5,7 @@ import { isBlank, type FieldErrors } from '../admin/validate';
 import { databaseOf, type QueryWidget } from '../dashboards/cardKind';
 import { tabWidgets } from '../dashboards/tabs';
 import { configProblem, visualFor, visualOnType } from './typeConfig';
+import type { CardAccess } from './useBuilderCard';
 import { nextPosition } from './widgetList';
 
 /** What the widget screen edits. Position is set from the dashboard's list. */
@@ -120,11 +121,15 @@ function fields(form: WidgetForm, tabId: number | null): Omit<WidgetUpdate, 'pos
 }
 
 /**
- * The body as someone who writes no SQL sends it: no query and no rows source, which the server reads as "as
- * saved" or writes itself from the question.
+ * The body as the person may send it. The server writes a question's SQL for everyone but the admin and takes none
+ * from them; their rows source and SQL cards go back as they are, since a missing rows source deletes it. Of a card
+ * on a database they do not use nothing a database would run is sent, which the server reads as "as saved".
  */
-export function withoutSql<T extends WidgetUpdate>(body: T): T {
-  return { ...body, sql_query: '', rows_sql: null };
+export function sentCard<T extends WidgetUpdate>(body: T, access: CardAccess): T {
+  if (access === 'looks') {
+    return { ...body, sql_query: '', rows_sql: null };
+  }
+  return access === 'uses' && body.builder !== null && body.builder !== undefined ? { ...body, sql_query: '' } : body;
 }
 
 /** A new widget goes after the last one of its tab (of the dashboard, when it has no tabs). */

@@ -4,8 +4,9 @@ import { Link } from 'react-router';
 import type { User, WorkspaceDatabase } from '../../../api/types';
 import { Icon, type IconName } from '../../../components/icons';
 import { plural, t } from '../../../i18n';
+import { fill } from '../../dashboards/drill';
+import { Segmented } from '../../editor/Segmented';
 import { engineLabel } from '../../workspace/data/dataModel';
-import { BrowseSwitch } from './BrowseSwitch';
 import { PersonMark } from './PersonMark';
 
 /** The people named beside the tree; the rest are counted, and the People page has them all. */
@@ -37,22 +38,32 @@ export function DatabaseName({ database }: { database: WorkspaceDatabase }) {
 
 interface DatabasesProps {
   databases: readonly WorkspaceDatabase[];
-  browsed: ReadonlySet<number>;
-  /** Builds somewhere and browses nothing, so no card can be made. */
+  used: ReadonlySet<number>;
+  /** Builds somewhere and uses nothing, so no query card can be made. */
   blind: boolean;
   onToggle: (id: number) => void;
 }
 
-function Databases({ databases, browsed, blind, onToggle }: DatabasesProps) {
-  const on = databases.filter((database) => browsed.has(database.id)).length;
+const USE = ['no', 'use'] as const;
+const USE_LABEL = { no: 'roles.use_none', use: 'roles.use_it' } as const;
+
+function Databases({ databases, used, blind, onToggle }: DatabasesProps) {
+  const on = databases.filter((database) => used.has(database.id)).length;
   return (
-    <Section title={t('permissions.can_browse_tables')} count={`${String(on)}/${String(databases.length)}`}>
+    <Section title={t('roles.databases')} count={`${String(on)}/${String(databases.length)}`}>
       <p className="mt-2 text-label text-muted text-pretty">{databases.length === 0 ? t('roles.no_databases') : t('roles.db_hint')}</p>
       <ul>
         {databases.map((database) => (
-          <li key={database.id} className="mt-2 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2.5">
+          <li key={database.id} className="mt-2 flex flex-wrap items-center justify-between gap-x-2.5 gap-y-1 max-phone:[&_button]:h-10">
             <DatabaseName database={database} />
-            <BrowseSwitch name={database.name} on={browsed.has(database.id)} onToggle={() => onToggle(database.id)} />
+            <Segmented
+              label={fill(t('roles.use_name'), { name: database.name })}
+              hideLabel
+              value={used.has(database.id) ? 'use' : 'no'}
+              options={USE}
+              optionLabel={(option) => t(USE_LABEL[option])}
+              onChange={(option) => (option === 'use') !== used.has(database.id) && onToggle(database.id)}
+            />
           </li>
         ))}
       </ul>
@@ -77,7 +88,7 @@ function Holders({ holders }: { holders: readonly User[] }) {
           {holders.slice(0, HOLDERS_SHOWN).map((user) => (
             <li key={user.id} className="mt-2 flex items-center gap-2 text-control">
               <PersonMark name={user.name} email={user.email} />
-              <Link to={`/settings/permissions?user=${String(user.id)}`} className="min-w-0 truncate text-accent-text max-phone:py-2">
+              <Link to={`/settings/people?focus=${String(user.id)}`} className="min-w-0 truncate text-accent-text max-phone:py-2">
                 {user.name === '' ? user.email : user.name}
               </Link>
               {!user.is_active && <span className="ms-auto rounded-sm border border-seam-strong px-1.5 text-label-small text-muted">{t('users.inactive')}</span>}
@@ -90,10 +101,11 @@ function Holders({ holders }: { holders: readonly User[] }) {
   );
 }
 
-const CAN: readonly [IconName, 'roles.can_dashboards' | 'roles.can_cards' | 'roles.cannot_sql' | 'roles.cannot_locked', string][] = [
+const CAN: readonly [IconName, 'roles.can_folders' | 'roles.can_dashboards' | 'roles.can_cards' | 'roles.cannot_projects' | 'roles.cannot_locked', string][] = [
+  ['check', 'roles.can_folders', 'text-accent-text'],
   ['check', 'roles.can_dashboards', 'text-accent-text'],
   ['check', 'roles.can_cards', 'text-accent-text'],
-  ['close', 'roles.cannot_sql', 'text-muted'],
+  ['close', 'roles.cannot_projects', 'text-muted'],
   ['lock', 'roles.cannot_locked', 'text-muted'],
 ];
 
@@ -112,7 +124,7 @@ function WhatBuildingAllows() {
   );
 }
 
-/** Beside the tree, never inside it: the databases, the holders, and what building does and does not allow. */
+/** Beside the tree, never inside it: the databases the role uses, its holders, and what building does and does not allow. */
 export const SideColumn = memo(function SideColumn({ holders, ...databases }: DatabasesProps & { holders: readonly User[] }) {
   return (
     <aside aria-label={t('roles.side_label')} className="grid gap-px overflow-hidden rounded-md border border-seam bg-seam max-sheet:grid-cols-2 max-phone:grid-cols-1">

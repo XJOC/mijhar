@@ -1,55 +1,53 @@
+import { useMemo } from 'react';
 import { useSearchParams } from 'react-router';
 
-import type { User, WrittenRole } from '../../../api/types';
-import { errorMessage } from '../../../api/errors';
-import { Button } from '../../../components/Button';
-import { QueryView } from '../../../components/QueryView';
 import { Skeleton } from '../../../components/Skeleton';
 import { headCellClass } from '../../../components/tableStyles';
 import { t } from '../../../i18n';
 import { useMe } from '../../auth/useMe';
-import { AdminPage, AdminSection } from '../AdminPage';
-import { useRoles, useUsers } from '../adminQueries';
+import { AdminSection } from '../AdminPage';
+import { FailedBox } from '../roles/FailedBox';
+import { useRoleData, type RoleData } from '../roles/useRoleData';
 import { NewUserForm } from './NewUserForm';
+import { roleSentences } from './roleSentences';
 import { UserRow } from './UserRow';
 
-const NO_ROLES: readonly WrittenRole[] = [];
-
+/** Each person and their one role: the first view of the people and permissions page. */
 export function UsersPage() {
-  const users = useUsers();
-  const roles = useRoles();
-  const written = roles.data ?? NO_ROLES;
+  const loaded = useRoleData();
   return (
-    <AdminPage title={t('admin.users')}>
-      <p className="-mt-4 text-control text-muted text-pretty">{t('users.lede')}</p>
-      <AdminSection title={t('users.add')}>
-        <NewUserForm roles={written} />
-      </AdminSection>
-      <AdminSection title={t('users.list')}>
-        {roles.isError && (
-          <div role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-2 text-control text-ink-2">
-            <span className="text-pretty">
-              {t('users.roles_failed')} {errorMessage(roles.error)}
-            </span>
-            <Button onClick={() => void roles.refetch()}>{t('action.retry')}</Button>
-          </div>
-        )}
-        {roles.isPending ? (
-          <Skeleton lines={5} />
-        ) : (
-          <QueryView query={users} empty={{ when: (data) => data.length === 0, message: t('users.empty') }} loading={<Skeleton lines={5} />}>
-            {(data) => <UsersTable users={data} roles={written} />}
-          </QueryView>
-        )}
-      </AdminSection>
-    </AdminPage>
+    <div className="flex flex-col gap-4">
+      <h2 className="sr-only">{t('admin.users')}</h2>
+      <p className="text-control text-muted text-pretty">{t('users.lede')}</p>
+      {loaded.status === 'loading' && <Skeleton lines={8} />}
+      {loaded.status === 'error' && <FailedBox title={t('users.failed_title')} error={loaded.error} onRetry={loaded.retry} />}
+      {loaded.status === 'ready' && <People data={loaded.data} />}
+    </div>
   );
 }
 
-function UsersTable({ users, roles }: { users: User[]; roles: readonly WrittenRole[] }) {
+function People({ data }: { data: RoleData }) {
+  const sentences = useMemo(() => roleSentences(data.index, data.databases, data.roles), [data.index, data.databases, data.roles]);
+  return (
+    <>
+      <AdminSection title={t('users.add')}>
+        <NewUserForm roles={data.roles} sentences={sentences} />
+      </AdminSection>
+      <AdminSection title={t('users.list')}>
+        <UsersTable data={data} sentences={sentences} />
+      </AdminSection>
+    </>
+  );
+}
+
+function UsersTable({ data, sentences }: { data: RoleData; sentences: ReadonlyMap<number, string> }) {
   const me = useMe();
   const [params] = useSearchParams();
-  const focus = params.get('focus');
+  // `user` is what the removed per-person screen took; its old links land on the person's row.
+  const focus = params.get('focus') ?? params.get('user');
+  if (data.users.length === 0) {
+    return <p className="text-control text-muted">{t('users.empty')}</p>;
+  }
   return (
     // Inside its section the table bleeds to the edges, so it is not a frame within a frame.
     // `relative` holds the header's sr-only text inside the scrolling box; outside it, it would widen the page on a phone.
@@ -68,8 +66,8 @@ function UsersTable({ users, roles }: { users: User[]; roles: readonly WrittenRo
           </tr>
         </thead>
         <tbody className="max-phone:block">
-          {users.map((user) => (
-            <UserRow key={user.id} user={user} isSelf={user.id === me.data?.id} roles={roles} focused={String(user.id) === focus} />
+          {data.users.map((user) => (
+            <UserRow key={user.id} user={user} isSelf={user.id === me.data?.id} roles={data.roles} gives={sentences.get(user.role_id)} focused={String(user.id) === focus} />
           ))}
         </tbody>
       </table>

@@ -2,7 +2,6 @@ import { useId, useState, type KeyboardEvent, type ReactNode } from 'react';
 
 import type { DashboardFilter, FilterValues, QueryResult, WorkspaceDatabase } from '../../api/types';
 import { t, type MessageKey } from '../../i18n';
-import { LockLine } from '../dashboards/Lock';
 import { FilterField } from '../dashboards/FilterField';
 import { BuilderSwitch, QuestionSide, SuggestionLine, type Side } from './BuilderSide';
 import { ClickGroup } from './ClickGroup';
@@ -12,7 +11,7 @@ import { HEIGHT_LABEL } from './layoutInput';
 import { readerPreview } from './readerPreview';
 import { Segmented } from './Segmented';
 import { TypeTiles } from './TypeTiles';
-import type { BuilderCard } from './useBuilderCard';
+import type { BuilderCard, CardAccess } from './useBuilderCard';
 import { withType, type WidgetForm } from './widgetInput';
 import { HEIGHTS, WIDTHS } from './widgetList';
 
@@ -22,7 +21,8 @@ interface SettingsColumnProps {
   isNew: boolean;
   databases: readonly WorkspaceDatabase[];
   onDatabase: (databaseId: number) => void;
-  /** The saved card has rows an admin's query opens, which holds a builder's card on its database. */
+  access: CardAccess;
+  /** The saved card has a rows source, which someone who is not sent it cannot see. */
   savedRows: boolean;
   /** At the foot of the column. */
   footer?: ReactNode;
@@ -96,10 +96,8 @@ interface DatabaseGroupProps {
   value: number;
   databases: readonly WorkspaceDatabase[];
   onChange: (id: number) => void;
-  /** The list holds only what this person browses, and says so. */
-  browsedOnly?: boolean;
-  /** Why the card stays on its database. */
-  held: string | undefined;
+  /** The list holds only what this person's role uses, and says so. */
+  usedOnly?: boolean;
 }
 
 /**
@@ -107,32 +105,31 @@ interface DatabaseGroupProps {
  * the list, marked, so a card already on it opens as it is; its preview then
  * says why it does not run.
  */
-function DatabaseGroup({ value, databases, onChange, browsedOnly = false, held }: DatabaseGroupProps) {
+function DatabaseGroup({ value, databases, onChange, usedOnly = false }: DatabaseGroupProps) {
   const id = useId();
   return (
     <section className="flex flex-col gap-2 border-b border-seam px-4 pt-2.5 pb-3">
       <label htmlFor={id} className="text-label font-medium text-ink-2">
         {t('editor.database')}
       </label>
-      <select id={id} value={value} disabled={held !== undefined} onChange={(event) => onChange(Number(event.target.value))} className={SETTINGS_SELECT}>
+      <select id={id} value={value} onChange={(event) => onChange(Number(event.target.value))} className={SETTINGS_SELECT}>
         {databases.map((database) => (
           <option key={database.id} value={database.id}>
             {database.is_active ? database.name : `${database.name} (${t('projects.inactive')})`}
           </option>
         ))}
       </select>
-      {browsedOnly && held === undefined && <p className="text-label-small text-muted">{t('build.databases_browsed')}</p>}
-      {held !== undefined && <LockLine>{held}</LockLine>}
+      {usedOnly && <p className="text-label-small text-muted">{t('build.databases_used')}</p>}
     </section>
   );
 }
 
 /** The groups of the display side, which is the whole column of a SQL card. */
-function DisplayGroups({ form, onForm, isNew, databases, onDatabase, result, filters, values, onValues, onRun, builder, savedRows, footer }: SettingsColumnProps) {
+function DisplayGroups({ form, onForm, isNew, databases, onDatabase, access, result, filters, values, onValues, onRun, builder, savedRows, footer }: SettingsColumnProps) {
   return (
     <>
-      {/* Someone who writes no SQL picks a database with the question, and with looks alone has none to pick. */}
-      {builder.writesSql && <DatabaseGroup value={form.project_id} databases={databases} onChange={onDatabase} held={undefined} />}
+      {/* With looks alone there is no database to pick; a question's own side already has it for who is not the admin. */}
+      {access !== 'looks' && (access === 'admin' || !builder.active) && <DatabaseGroup value={form.project_id} databases={databases} onChange={onDatabase} />}
       <SettingsGroup title="widgets.chart_type">
         <TypeTiles value={form.chart_type} onChange={(type) => onForm(withType(form, type, isNew))} />
         {builder.active && <SuggestionLine builder={builder} form={form} />}
@@ -149,8 +146,8 @@ function DisplayGroups({ form, onForm, isNew, databases, onDatabase, result, fil
         onVisual={(visual_config) => onForm({ ...form, visual_config })}
         result={result}
         filters={filters}
-        // Someone who writes no SQL is not sent the rows query, only that there is one.
-        hasRows={builder.writesSql ? form.rows_sql.trim() !== '' : savedRows}
+        // Of a card on a database they do not use, the person is told only that there is a rows source.
+        hasRows={access === 'looks' ? savedRows : form.rows_sql.trim() !== ''}
       />
       <SettingsGroup title="editor.size">
         <Segmented
@@ -182,7 +179,7 @@ function DisplayGroups({ form, onForm, isNew, databases, onDatabase, result, fil
  * "السؤال / العرض" and shows the four steps of the question under the first.
  */
 export function SettingsColumn(props: SettingsColumnProps) {
-  const { builder, filters, form } = props;
+  const { builder, filters, form, access } = props;
   const [side, setSide] = useState<Side>('question');
   return (
     <aside
@@ -192,16 +189,8 @@ export function SettingsColumn(props: SettingsColumnProps) {
       {builder.active && <BuilderSwitch side={side} onSide={setSide} />}
       {builder.active && side === 'question' ? (
         <>
-          {/* For someone who writes no SQL the database heads the question: it holds only what they browse. */}
-          {!builder.writesSql && (
-            <DatabaseGroup
-              value={form.project_id}
-              databases={props.databases}
-              onChange={props.onDatabase}
-              browsedOnly
-              held={props.savedRows ? t('lock.rows_database') : undefined}
-            />
-          )}
+          {/* For who is not the admin the database heads the question: it holds only what their role uses. */}
+          {access !== 'admin' && <DatabaseGroup value={form.project_id} databases={props.databases} onChange={props.onDatabase} usedOnly />}
           <QuestionSide builder={builder} filters={filters} projectId={form.project_id} />
         </>
       ) : (

@@ -2,6 +2,7 @@ import { Button } from '../../components/Button';
 import { Form } from '../../components/form';
 import { t } from '../../i18n';
 import { AdminSection } from '../admin/AdminPage';
+import { useWorkspaceTree } from '../workspace/useWorkspaceTree';
 import { FilterWorkbench } from './FilterWorkbench';
 import type { DashboardView } from '../../api/types';
 import type { FilterDraft } from './filterInput';
@@ -19,6 +20,9 @@ export function previewLeads(draft: FilterDraft | undefined, ranSql: string | nu
  */
 export function FiltersSection({ dashboard, admin }: { dashboard: DashboardView; admin: boolean }) {
   const work = useFilterDrafts(dashboard, admin);
+  // A values query is SQL on a database, so it takes using one.
+  const usesDatabase = useWorkspaceTree().data?.databases.length !== 0;
+  const writesSql = admin || usesDatabase;
   const { drafts, selected, preview, update } = work;
   const current = drafts[selected];
   const previewPrimary = previewLeads(current, preview.ranSql, preview.error !== null);
@@ -33,8 +37,8 @@ export function FiltersSection({ dashboard, admin }: { dashboard: DashboardView;
   );
   return (
     <AdminSection title={t('filters.title')}>
-      {/* A builder ties a filter to a card through its question, not through SQL. */}
-      <p className="text-control text-muted">{t(admin ? 'filters.intro' : 'build.filters_intro')}</p>
+      {/* Without a database to write SQL on, a filter is tied to a card through its question. */}
+      <p className="text-control text-muted">{t(writesSql ? 'filters.intro' : 'build.filters_intro')}</p>
       <Form
         onSubmit={work.submit}
         submitLabel={t('filters.save')}
@@ -51,8 +55,7 @@ export function FiltersSection({ dashboard, admin }: { dashboard: DashboardView;
           defaultProjectId={work.defaultProjectId}
           preview={preview}
           previewPrimary={previewPrimary}
-          // A query is SQL, which only an admin writes.
-          queryLocked={!admin}
+          queryLocked={!writesSql}
           onSelect={work.select}
           onAdd={work.add}
           onChange={(next) => work.change(drafts.map((item, at) => (at === selected ? next : item)))}

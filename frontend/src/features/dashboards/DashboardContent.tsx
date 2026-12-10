@@ -157,7 +157,7 @@ export function DashboardContent({ dashboard }: { dashboard: DashboardView }) {
 
   const { applyFromMark, onClearFilters } = useFilterChanges(dashboard, applied);
 
-  const empty = tab === null ? <EmptyState message={t('dashboard.no_widgets')} /> : <EmptyTab dashboardId={dashboard.id} tab={tab} admin={admin} editable={editable} />;
+  const empty = tab === null ? <EmptyState message={t('dashboard.no_widgets')} /> : <EmptyTab dashboardId={dashboard.id} tab={tab} editable={editable} />;
   // Arrange mode draws its own words over an empty board, which is a grid of free cells there.
   const board =
     shown.length === 0 && !arrange.arranging ? (

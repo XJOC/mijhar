@@ -1,7 +1,7 @@
 import type { RoleGrants, RoleInput } from '../../../api/types';
 import type { FolderIndex } from './folderIndex';
 
-// What a role or a person is granted, and what that says about each folder. The
+// What a role is granted, and what that says about each folder. The
 // server decides who may do what (rbac.rs); this only words it ahead of a save.
 
 export type Level = 'view' | 'build';
@@ -26,15 +26,6 @@ const RANK: Record<Access, number> = { no: 0, view: 1, build: 2 };
 
 function stronger(a: Access, b: Access): Access {
   return RANK[a] >= RANK[b] ? a : b;
-}
-
-/** Two sets of grants together: a person's own on top of their role's. */
-export function combined(a: Grants, b: Grants): Grants {
-  const folders = new Map(a.folders);
-  for (const [id, level] of b.folders) {
-    folders.set(id, folders.get(id) === 'build' ? 'build' : level);
-  }
-  return { folders, databases: new Set([...a.databases, ...b.databases]) };
 }
 
 export interface FolderAccess {

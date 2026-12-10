@@ -1,5 +1,8 @@
 import { createContext, useContext } from 'react';
 
+import type { WorkspaceFolder } from '../../api/types';
+import { buildsSomewhere, findFolder, managesFolder } from '../workspace/treeModel';
+
 /** The one inline change open on a map page: a form, a menu's pick, a confirmation or the move dialog. */
 export type Editing =
   | { kind: 'none' }
@@ -18,7 +21,7 @@ export const NOT_EDITING: Editing = { kind: 'none' };
 export interface EditingState {
   editing: Editing;
   edit: (next: Editing) => void;
-  /** Folders, projects and their order are the admin's; what is done to dashboards follows each folder's `can_build`. */
+  /** Projects are the admin's; folders and dashboards follow each folder's `can_build`. */
   admin: boolean;
 }
 
@@ -46,6 +49,24 @@ export function openingChange(value: unknown): Editing {
     return { kind: 'rename-dashboard', dashboardId: value.renameDashboard };
   }
   return NOT_EDITING;
+}
+
+/**
+ * Whether the change is theirs to make, whatever the address that asked for it: a new folder goes where they build,
+ * a folder itself takes building above it, and the rest takes building somewhere.
+ */
+export function mayOpen(editing: Editing, admin: boolean, projects: readonly WorkspaceFolder[]): boolean {
+  if (admin) {
+    return true;
+  }
+  if (editing.kind === 'new-folder') {
+    return editing.parentId !== null && findFolder(projects, editing.parentId)?.at(-1)?.can_build === true;
+  }
+  if (editing.kind === 'rename-folder' || editing.kind === 'confirm-folder' || editing.kind === 'move-folder') {
+    const path = findFolder(projects, editing.folderId);
+    return path !== null && managesFolder(path, false);
+  }
+  return buildsSomewhere(projects);
 }
 
 /** The state the sidebar's "مشروع جديد" sends the home page, which opens the strip that makes one. */

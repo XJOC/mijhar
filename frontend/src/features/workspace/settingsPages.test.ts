@@ -3,7 +3,7 @@ import { expect, test } from 'vitest';
 import { hasOwnHeader, SETTINGS_MENU, settingsItemOf } from './settingsPages';
 
 test('a settings page is found by its address, a database page under databases', () => {
-  expect(settingsItemOf('/settings/people')?.label).toBe('admin.users');
+  expect(settingsItemOf('/settings/people')?.label).toBe('settings.group_people');
   expect(settingsItemOf('/settings/databases')?.label).toBe('admin.projects');
   expect(settingsItemOf('/settings/databases/7')?.label).toBe('admin.projects');
   expect(settingsItemOf('/settings/public-links')?.label).toBe('admin.public_links');
@@ -13,6 +13,17 @@ test('identity and appearance is the first item, alone in its group, and draws i
   expect(SETTINGS_MENU[0]?.items.map((item) => item.to)).toEqual(['/settings/identity']);
   expect(settingsItemOf('/settings/identity')?.label).toBe('identity.title');
   expect(hasOwnHeader('/settings/identity')).toBe(true);
+});
+
+test('people, roles and who sees each folder are one page, one line in the sidebar', () => {
+  for (const path of ['/settings/people/roles', '/settings/people/folders', '/settings/people/roles/4']) {
+    expect(settingsItemOf(path)?.to).toBe('/settings/people');
+  }
+  const group = SETTINGS_MENU.find((item) => item.label === 'settings.group_people');
+  expect(group?.items.map((item) => item.to)).toEqual(['/settings/people']);
+  expect(hasOwnHeader('/settings/people/roles')).toBe(false);
+  expect(hasOwnHeader('/settings/people/roles/new')).toBe(true);
+  expect(hasOwnHeader('/settings/people/roles/4')).toBe(true);
 });
 
 test('an address with no item names none', () => {

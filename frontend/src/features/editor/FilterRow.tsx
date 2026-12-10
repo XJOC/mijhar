@@ -3,7 +3,7 @@ import { Button } from '../../components/Button';
 import { Field, inputClass } from '../../components/form';
 import { t, type MessageKey } from '../../i18n';
 import { LockLine } from '../dashboards/Lock';
-import { FILTER_KINDS, type FilterDraft } from './filterInput';
+import { FILTER_KINDS, queryUnread, type FilterDraft } from './filterInput';
 import { RangeToField } from './RangeToField';
 import { Segmented } from './Segmented';
 import type { Preview } from './usePreview';
@@ -36,9 +36,11 @@ interface FilterRowProps {
 /** One filter of the dashboard; nothing is sent until the whole list is saved. A held one is only read. */
 export function FilterRow({ draft, nameError, sourceError, rangeError, rangeChoices, defaultProjectId, onChange, onRemove, preview, previewPrimary, queryLocked }: FilterRowProps) {
   const held = draft.kept !== undefined;
+  // A query of a database they do not use says so under its source instead.
+  const unread = queryUnread(draft.kept);
   return (
     <div className="grid grid-cols-1 gap-3 @min-[560px]:grid-cols-2">
-      {held && <LockLine className="@min-[560px]:col-span-2">{t('lock.filter')}</LockLine>}
+      {held && !unread && <LockLine className="@min-[560px]:col-span-2">{t('lock.filter')}</LockLine>}
       <fieldset disabled={held} className="contents">
       <Field label={t(queryLocked ? 'build.filter_name' : 'filters.name')} hint={t(queryLocked ? 'build.filter_name_hint' : 'filters.name_hint')} error={nameError}>
         {(props) => (

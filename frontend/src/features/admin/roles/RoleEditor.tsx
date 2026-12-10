@@ -4,7 +4,6 @@ import { Link, useLocation, useNavigate } from 'react-router';
 import { ApiError, apiSend } from '../../../api/client';
 import { errorMessage } from '../../../api/errors';
 import type { RoleInput, WrittenRole } from '../../../api/types';
-import { Breadcrumbs } from '../../../components/Breadcrumbs';
 import { Icon } from '../../../components/icons';
 import { plural, t } from '../../../i18n';
 import { adminKeys, useAdminMutation } from '../adminQueries';
@@ -13,6 +12,7 @@ import { accessMap, roleInput, sameGrants } from './grants';
 import { LeaveDialog } from './LeaveDialog';
 import { lossesOf, lossSentence } from './losses';
 import { RoleHeader, SaveButtons } from './RoleHeader';
+import { RoleTrail } from './RoleTrail';
 import { nameError } from './roleName';
 import { SentenceStrip } from './SentenceStrip';
 import { SideColumn } from './SideColumn';
@@ -73,7 +73,7 @@ function useRoleSave(data: RoleData, role: WrittenRole | undefined) {
   const nameInput = useRef<HTMLInputElement>(null);
   const save = useAdminMutation(
     (body: RoleInput) => (role === undefined ? apiSend<WrittenRole>('POST', '/admin/roles', body) : apiSend<WrittenRole>('PUT', `/admin/roles/${String(role.id)}`, body)),
-    [adminKeys.roles, adminKeys.allPermissions, adminKeys.allViewers],
+    [adminKeys.roles, adminKeys.allViewers],
   );
   // A role just created is in the list before its page opens; its own name is not taken.
   const ownId = role?.id ?? save.data?.id;
@@ -97,7 +97,7 @@ function useRoleSave(data: RoleData, role: WrittenRole | undefined) {
           }
           if (role === undefined) {
             guard.allow();
-            void navigate(`/settings/roles/${String(next.id)}`, { replace: true, state: { saved: true } });
+            void navigate(`/settings/people/roles/${String(next.id)}`, { replace: true, state: { saved: true } });
           } else {
             draft.markSaved(next);
             setNotice('saved');
@@ -109,7 +109,7 @@ function useRoleSave(data: RoleData, role: WrittenRole | undefined) {
 
   function onCancel() {
     if (!dirty) {
-      void navigate('/settings/roles');
+      void navigate('/settings/people/roles');
       return;
     }
     draft.discard();
@@ -153,7 +153,7 @@ export function RoleEditor({ data, role }: { data: RoleData; role: WrittenRole |
 
   return (
     <div className="max-w-290">
-      <Breadcrumbs items={[{ label: t('admin.roles'), to: '/settings/roles' }, { label: role === undefined ? t('roles.new') : draft.saved.name }]} />
+      <RoleTrail name={role === undefined ? t('roles.new') : draft.saved.name} />
       <StickyHead>
         <RoleHeader {...saving} name={draft.name} error={error} inputRef={nameInput} onName={draft.setName} />
         <Status notice={notice} error={failure} holders={holders.length} />
@@ -161,15 +161,13 @@ export function RoleEditor({ data, role }: { data: RoleData; role: WrittenRole |
         {lost !== '' && (
           <p role="status" className="mt-2.5 flex items-start gap-2 rounded-md border border-warn-line bg-warn-wash px-3 py-2.25 text-control text-pretty">
             <Icon name="warn" className="mt-1 text-warn" />
-            <span>
-              {lost} {t('roles.keeps_own')}
-            </span>
+            <span>{lost}</span>
           </p>
         )}
       </StickyHead>
       <div className="mt-1 grid grid-cols-[minmax(0,1fr)_288px] items-start gap-4 max-sheet:grid-cols-1 max-phone:mt-3.5">
         <FolderSheet index={index} draft={draft.tree} actions={actions} onView={draft.setView} />
-        <SideColumn holders={holders} databases={databases} browsed={grants.databases} blind={blind} onToggle={draft.toggleDatabase} />
+        <SideColumn holders={holders} databases={databases} used={grants.databases} blind={blind} onToggle={draft.toggleDatabase} />
       </div>
       <div className="sticky bottom-0 z-15 -mx-3.5 mt-3.5 hidden flex-wrap items-center gap-2 border-t border-seam bg-bg px-3.5 py-2.5 max-phone:flex">
         <span role="status" className={`basis-full text-label text-pretty ${lost === '' ? 'text-muted' : 'text-warn'}`}>

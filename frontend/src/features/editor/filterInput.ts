@@ -66,14 +66,19 @@ export function toDrafts(filters: readonly DashboardFilter[]): FilterDraft[] {
   }));
 }
 
+/** A values query on a database the person does not use: they are told it exists, and are not sent its SQL. */
+export function queryUnread(filter: DashboardFilter | undefined): boolean {
+  return filter !== undefined && isListFilter(filter) && filter.values_query?.sql === undefined;
+}
+
 /**
- * For someone who is not an admin: the saved filters that are not theirs to change. All of them while the server
- * says so, and one whose values come from a query at any time, since the query is SQL.
+ * For someone who is not the admin: the saved filters that are not theirs to change. All of them while the server
+ * says so, and one whose query was not sent, because they do not use its database.
  */
 export function holdDrafts(drafts: readonly FilterDraft[], saved: readonly DashboardFilter[], locked: boolean): FilterDraft[] {
   return drafts.map((draft, index) => {
     const filter = saved[index];
-    return filter !== undefined && (locked || isListFilter(filter)) ? { ...draft, kept: filter } : draft;
+    return filter !== undefined && (locked || queryUnread(filter)) ? { ...draft, kept: filter } : draft;
   });
 }
 

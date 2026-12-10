@@ -34,10 +34,13 @@ describe('what "جديد" offers', () => {
     expect(newChoices(TREE(false), false, { dashboardId: 11, folderId: null })).toBeNull();
   });
 
-  it('offers a builder their folders, and no folder to make', () => {
-    const choices = newChoices(TREE(true), false, NOWHERE);
+  it('offers a builder their folders, and a new folder under one of them', () => {
+    const choices = newChoices(TREE(true), false, { dashboardId: null, folderId: 4 });
     expect(names(choices)).toEqual(['المبيعات', 'الرياض']);
-    expect(choices?.folder).toBeNull();
+    expect(choices?.folder?.parents.map((path) => folderOf(path).name)).toEqual(['المبيعات', 'الرياض']);
+    expect(choices?.folder?.preset && folderOf(choices.folder.preset).name).toBe('الرياض');
+    // Never a project: the folders above theirs are not among them.
+    expect(newChoices(TREE(true), false, { dashboardId: 21, folderId: null })?.folder?.preset?.at(-1)?.name).toBe('المبيعات');
     expect(choices?.card).toEqual({ state: 'closed' });
   });
 

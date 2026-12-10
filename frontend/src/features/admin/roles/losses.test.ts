@@ -8,7 +8,7 @@ const lost = (saved: Parameters<typeof grants>, draft: Parameters<typeof grants>
 test('a loss is named at the highest folder it is lost at', () => {
   expect(lost([{ 1: 'view', 11: 'build' }, [1]], [{ 1: 'view' }, [1]])).toEqual(['البناء في «Sales»']);
   expect(lost([{ 1: 'build' }], [{}])).toEqual(['رؤية «Shop»']);
-  expect(lost([{ 1: 'view', 2: 'view' }, [1]], [{ 2: 'view' }])).toEqual(['رؤية «Shop»', 'تصفح «Production»']);
+  expect(lost([{ 1: 'view', 2: 'view' }, [1]], [{ 2: 'view' }])).toEqual(['رؤية «Shop»', 'استخدام «Production»']);
 });
 
 test('more than two folders are counted', () => {

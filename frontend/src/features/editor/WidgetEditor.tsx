@@ -10,7 +10,7 @@ import { DeleteCardGroup } from './DeleteCardGroup';
 import { EditorHeader } from './EditorHeader';
 import { PreviewArea } from './PreviewArea';
 import { QueryPanel } from './QueryPanel';
-import { LooksRunBar, QuestionRunBar } from './RunBar';
+import { LooksRunBar } from './RunBar';
 import { SourceTabs } from './SourceTabs';
 import { SettingsColumn } from './SettingsColumn';
 import type { CardAccess } from './useBuilderCard';
@@ -22,7 +22,7 @@ interface WidgetEditorProps {
   widget: Widget | null;
   /** The database a new card starts on. */
   databaseId: number;
-  /** The databases the card may be put on: every one for an admin, else those the person browses. */
+  /** The databases the card may be put on: every one for the admin, else those the person uses. */
   databases: readonly WorkspaceDatabase[];
   /** What the person may write of the card; the server holds them to it. */
   access: CardAccess;
@@ -76,16 +76,13 @@ interface CardQueryProps {
 }
 
 /**
- * The card's query area: the generated SQL of a builder card, or the SQL editor of any other. Someone who writes
- * no SQL gets the run bar alone.
+ * The card's query area: the generated SQL of a builder card, or the SQL editor of any other. Of a card on a
+ * database the person does not use, the run bar alone.
  */
 function CardQuery({ draft, filterNames, schema, runPrimary, looksReason }: CardQueryParts) {
   const { form, setForm, preview, builder } = draft;
   if (looksReason !== undefined) {
     return <LooksRunBar reason={looksReason} preview={preview} onRun={draft.run} primary={runPrimary} />;
-  }
-  if (builder.active && !builder.writesSql) {
-    return <QuestionRunBar builder={builder} preview={preview} onRun={draft.run} primary={runPrimary} />;
   }
   if (builder.active) {
     return <BuilderQueryPanel builder={builder} preview={preview} onRun={draft.run} runPrimary={runPrimary} />;
@@ -112,7 +109,7 @@ export function WidgetEditor({ dashboard, widget, databaseId, databases, access,
   const [lit, setLit] = useState<string | null>(null);
   // Only the SQL editor completes names. A failure here (such as catalog_too_large) only costs that, so it is not
   // shown.
-  const schema = useSchema(form.project_id, access === 'sql');
+  const schema = useSchema(form.project_id, access !== 'looks');
   const runPrimary = draft.status.primary === 'run';
 
   const header = (
@@ -144,6 +141,7 @@ export function WidgetEditor({ dashboard, widget, databaseId, databases, access,
       onValues={draft.setValues}
       onRun={draft.run}
       builder={builder}
+      access={access}
       savedRows={widget?.rows === true}
       footer={access === 'looks' && widget !== null ? <DeleteCardGroup widgetId={widget.id} dashboardId={dashboard.id} backTo={draft.backTo} /> : undefined}
     />
@@ -154,8 +152,8 @@ export function WidgetEditor({ dashboard, widget, databaseId, databases, access,
   return (
     <LinkProvider value={{ lit, setLit }}>
       <Workbench onSubmit={draft.submit} header={header} settings={settings}>
-        {/* The rows query is SQL, so its tab is the admin's. */}
-        {access === 'sql' ? <SourceTabs dashboard={dashboard} draft={draft} schema={schema.data} sql={query} /> : query}
+        {/* The rows query is SQL on the card's database, so its tab comes with it. */}
+        {access === 'looks' ? query : <SourceTabs dashboard={dashboard} draft={draft} schema={schema.data} sql={query} />}
         <PreviewArea dashboard={dashboard} widgetId={widget?.id ?? null} draft={draft} runPrimary={runPrimary} needsDashboard={entry.needsDashboard} />
       </Workbench>
     </LinkProvider>

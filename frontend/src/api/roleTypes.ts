@@ -1,6 +1,6 @@
-// The roles an admin writes (PROJECT_PLAN.md section 8, "الأدوار"), shaped like
-// the structs in bi-store's `repos/roles.rs`. "مدير" and "مشاهد" are not rows:
-// they are `users.role`.
+// The roles people hold (PROJECT_PLAN.md section 8, "الأدوار"), shaped like the
+// structs in bi-store's `repos/roles.rs`. Each person holds one, and everything
+// they may do is in it.
 
 /** One folder a role grants, with everything under it. */
 export interface RoleFolder {
@@ -8,12 +8,12 @@ export interface RoleFolder {
   can_build: boolean;
 }
 
-/** One database whose tables a role may browse. */
+/** One database a role uses: its tables, the question builder and SQL. */
 export interface RoleDatabase {
   project_id: number;
 }
 
-/** Everything one role grants; also `from_role` on a person's permissions, empty without a written role. */
+/** Everything one role grants. */
 export interface RoleGrants {
   folders: RoleFolder[];
   databases: RoleDatabase[];
@@ -24,9 +24,11 @@ export interface RoleInput extends RoleGrants {
   name: string;
 }
 
-/** GET /admin/roles, ordered by name. */
+/** GET /admin/roles: the admin role first, then the others by name. */
 export interface WrittenRole extends RoleInput {
   id: number;
+  /** The one role that may do everything: it holds no grants, and is neither changed nor deleted. */
+  is_admin: boolean;
   /** How many users hold it. */
   users: number;
 }

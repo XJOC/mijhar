@@ -2,8 +2,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 
-import type { Project } from '../../api/types';
+import type { Project, WorkspaceTree } from '../../api/types';
 import { adminKeys } from '../admin/adminQueries';
+import { ME_QUERY_KEY } from '../auth/useMe';
+import { WORKSPACE_TREE_KEY } from '../workspace/useWorkspaceTree';
 import { EMPTY_FILTER, type FilterDraft } from './filterInput';
 import type { Preview } from './usePreview';
 import { ValuesSourceGroup } from './ValuesSource';
@@ -28,9 +30,13 @@ const IDLE: Preview = { run: () => undefined, runAsync: () => Promise.resolve(tr
 
 const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 
-function renderEditor(draft: FilterDraft, error?: 'filters.values_sql_required'): string {
+const USED: WorkspaceTree = { projects: [], databases: [{ id: 3, name: 'المتجر', kind: 'mysql', is_active: true }] };
+
+function renderEditor(draft: FilterDraft, error?: 'filters.values_sql_required', role: 'admin' | 'viewer' = 'admin'): string {
   const client = new QueryClient();
+  client.setQueryData(ME_QUERY_KEY, { id: 1, email: 'a@x.com', name: '', role });
   client.setQueryData(adminKeys.projects, [SHOP, { ...SHOP, id: 4, name: 'التسويق' }]);
+  client.setQueryData(WORKSPACE_TREE_KEY, USED);
   return renderToStaticMarkup(
     <QueryClientProvider client={client}>
       <ValuesQueryEditor draft={draft} onChange={() => undefined} error={error} preview={IDLE} previewPrimary />
@@ -46,6 +52,12 @@ describe('the values query editor', () => {
     expect(text(html)).toContain('المتجر');
     expect(text(html)).toContain('التسويق');
     expect(html).toMatch(/<option value="3" selected/);
+  });
+
+  it('offers someone who is not the admin the databases their role uses, and no other', () => {
+    const shown = text(renderEditor(QUERY_DRAFT, undefined, 'viewer'));
+    expect(shown).toContain('المتجر');
+    expect(shown).not.toContain('التسويق');
   });
 
   it('states the column rule and that dashboard filters are not allowed, beside the SQL block', () => {

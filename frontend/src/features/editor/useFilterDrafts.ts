@@ -9,11 +9,14 @@ import { readLastDatabase, startingDatabase } from './startingDatabase';
 import { usePreview } from './usePreview';
 import { useSaveDashboard } from './useSaveDashboard';
 
-/** A new values query starts on the database the board's first card reads, else where a new card would start. */
-function useDefaultDatabase(dashboard: DashboardView): number | null {
-  const tree = useWorkspaceTree();
-  const first = databasesRead(dashboard.widgets)[0];
-  return first ?? startingDatabase(tree.data?.databases ?? [], readLastDatabase());
+/**
+ * A new values query starts on the database the board's first card reads, else where a new card would start; for
+ * who is not the admin, among those their role uses.
+ */
+function useDefaultDatabase(dashboard: DashboardView, admin: boolean): number | null {
+  const databases = useWorkspaceTree().data?.databases ?? [];
+  const first = databasesRead(dashboard.widgets).find((id) => admin || databases.some((database) => database.id === id));
+  return first ?? startingDatabase(databases, readLastDatabase());
 }
 
 type Errors = (MessageKey | undefined)[];
@@ -46,7 +49,7 @@ export function useFilterDrafts(dashboard: DashboardView, admin: boolean) {
   const held = (list: FilterDraft[], saved: DashboardView['filters']) => (admin ? list : holdDrafts(list, saved, dashboard.filters_locked));
   const [drafts, setDrafts] = useState<FilterDraft[]>(() => held(toDrafts(dashboard.filters), dashboard.filters));
   const found = useDraftErrors();
-  const defaultProjectId = useDefaultDatabase(dashboard);
+  const defaultProjectId = useDefaultDatabase(dashboard, admin);
   const [saved, setSaved] = useState(false);
   const [selected, setSelected] = useState(0);
   // What the server holds, so "dirty" and "cancel" know what to compare with and return to.

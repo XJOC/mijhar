@@ -76,7 +76,7 @@ function useUserUpdate(user: User) {
   return useAdminMutation(
     (body: UserUpdate) => apiSend<User>('PUT', `/admin/users/${String(user.id)}`, body),
     // A role or a disabled account changes who holds a role and who sees a folder.
-    [adminKeys.users, adminKeys.roles, adminKeys.allPermissions, adminKeys.allViewers],
+    [adminKeys.users, adminKeys.roles, adminKeys.allViewers],
   );
 }
 
@@ -111,7 +111,16 @@ function RowActions({ user, isSelf, update }: RowActionsProps) {
 
 const CELL = `${bodyCellClass} max-phone:block max-phone:border-b-0 max-phone:px-0 max-phone:py-0.5`;
 
-export function UserRow({ user, isSelf, roles, focused }: { user: User; isSelf: boolean; roles: readonly WrittenRole[]; focused: boolean }) {
+interface UserRowProps {
+  user: User;
+  isSelf: boolean;
+  roles: readonly WrittenRole[];
+  /** What their role gives, in one line. */
+  gives: string | undefined;
+  focused: boolean;
+}
+
+export function UserRow({ user, isSelf, roles, gives, focused }: UserRowProps) {
   const update = useUserUpdate(user);
   const locked = isSelf || update.isPending;
   const lockHint = isSelf ? t('users.self_locked') : undefined;
@@ -129,7 +138,7 @@ export function UserRow({ user, isSelf, roles, focused }: { user: User; isSelf: 
         </bdi>
       </td>
       <td className={`${CELL} max-phone:col-span-2 max-phone:row-start-3`}>
-        <RoleCell user={user} roles={roles} locked={locked} hint={lockHint} focused={focused} save={(body, done) => update.mutate(body, { onSuccess: done })} />
+        <RoleCell user={user} roles={roles} gives={gives} locked={locked} hint={lockHint} focused={focused} save={(body, done) => update.mutate(body, { onSuccess: done })} />
       </td>
       <td className={`${CELL} max-phone:col-start-2 max-phone:row-start-1`}>
         <ActiveStatus active={user.is_active} />

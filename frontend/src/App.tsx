@@ -12,11 +12,11 @@ import { NotFound } from './components/ErrorState';
 import { initTheme } from './components/theme';
 import { BuildGuard, SettingsGuard } from './features/admin/AdminGuard';
 import { LazyIdentityPage } from './features/admin/identity/lazyRoute';
+import { LazyAccessPage, LazyFoldersPage, LazyRoleEditorPage, LazyRolesPage, LazyUsersPage } from './features/admin/access/lazyRoute';
 import { LazyAlertEditorPage, LazyAlertMessagePage, LazyAlertsPage } from './features/admin/alerts/lazyRoute';
 import { LazyPublicLinksPage } from './features/admin/links/lazyRoute';
 import { LazyQueryLogPage } from './features/admin/querylog/lazyRoute';
 import { LazyReportEditorPage, LazyReportMessagePage, LazyReportsPage } from './features/admin/reports/lazyRoute';
-import { LazyRoleEditorPage, LazyRolesPage } from './features/admin/roles/lazyRoute';
 import { AuthGuard } from './features/auth/AuthGuard';
 import { LazyLoginPage, LazySetupPage } from './features/auth/lazyRoutes';
 import { DashboardPage } from './features/dashboards/DashboardPage';
@@ -33,10 +33,8 @@ import {
   LazyDataTablePage,
   LazyFolderBrowsePage,
   LazyHomePage,
-  LazyPermissionsPage,
   LazyProjectPage,
   LazyProjectsPage,
-  LazyUsersPage,
 } from './features/workspace/lazyPages';
 import { Redirect } from './features/workspace/Redirect';
 import { SettingsLayout } from './features/workspace/SettingsLayout';
@@ -97,11 +95,14 @@ const router = createBrowserRouter(
           <Route element={<SettingsLayout />}>
             <Route index element={<Navigate to="identity" replace />} />
             <Route path="identity" element={<LazyIdentityPage />} />
-            <Route path="people" element={<LazyUsersPage />} />
-            <Route path="permissions" element={<LazyPermissionsPage />} />
-            <Route path="roles" element={<LazyRolesPage />} />
-            <Route path="roles/new" element={<LazyRoleEditorPage />} />
-            <Route path="roles/:id" element={<LazyRoleEditorPage />} />
+            <Route path="people" element={<LazyAccessPage />}>
+              <Route index element={<LazyUsersPage />} />
+              <Route path="roles" element={<LazyRolesPage />} />
+              <Route path="folders" element={<LazyFoldersPage />} />
+            </Route>
+            {/* A role being written is a page of its own, with its breadcrumb back to the roles. */}
+            <Route path="people/roles/new" element={<LazyRoleEditorPage />} />
+            <Route path="people/roles/:id" element={<LazyRoleEditorPage />} />
             <Route path="databases" element={<LazyProjectsPage />} />
             <Route path="databases/:id" element={<LazyProjectPage />} />
             <Route path="public-links" element={<LazyPublicLinksPage />} />

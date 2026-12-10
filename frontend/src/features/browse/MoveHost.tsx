@@ -73,7 +73,7 @@ function MoveDashboard({ projects, placed }: HostProps & { placed: Placed }) {
 }
 
 function MoveFolder({ projects, path }: HostProps & { path: FolderPath }) {
-  const { edit } = useEditing();
+  const { edit, admin } = useEditing();
   const move = useMoveFolder();
   const folder = folderOf(path);
   const parent = path.at(-2)?.id ?? null;
@@ -100,7 +100,10 @@ function MoveFolder({ projects, path }: HostProps & { path: FolderPath }) {
       projects={projects}
       current={parent}
       without={folder.id}
-      offerTop
+      // Only the admin makes a project; a builder moves a folder between folders they build in.
+      offerTop={admin}
+      choosable={admin ? undefined : (target) => target.can_build === true}
+      lockedText={t('build.folder_locked')}
       note={() => t('browse.move_folder_note')}
       pending={move.isPending}
       error={move.error}

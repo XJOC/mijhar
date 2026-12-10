@@ -24,7 +24,7 @@ interface SentenceStripProps {
   grants: Grants;
 }
 
-/** Views, builds, browses: one seamed strip, in the editor and on a person's screen. */
+/** Views, builds, uses: one seamed strip over the role editor. */
 export const SentenceStrip = memo(function SentenceStrip({ index, databases, grants }: SentenceStripProps) {
   const { views, builds, browses } = sentenceOf(index, databases, grants);
   const blind = builds !== '' && browses === '';

@@ -20,7 +20,7 @@ function placesOf(kind: CreateKind, choices: NewChoices): { places: FolderPath[]
   if (kind === 'dashboard') {
     return { places: choices.buildable, preset: choices.dashboardFolder };
   }
-  return { places: choices.folder?.parents ?? [], preset: choices.folder?.preset };
+  return { places: choices.folder.parents, preset: choices.folder.preset };
 }
 
 /** The draft and its request; `onDone` gets the address of what was made. */

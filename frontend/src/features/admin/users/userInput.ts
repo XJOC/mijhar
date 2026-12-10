@@ -1,56 +1,40 @@
-import type { MessageKey } from '../../../i18n';
-import type { NewUser, Role, User, UserUpdate } from '../../../api/types';
+import type { NewUser, User, UserUpdate } from '../../../api/types';
 import { isEmail, type FieldErrors } from '../validate';
 
-export const ROLE_LABELS: Record<Role, MessageKey> = {
-  admin: 'role.admin',
-  viewer: 'role.viewer',
-};
-
-export const ROLES: readonly Role[] = ['viewer', 'admin'];
-
-/** What a role select holds: a ready-made role, or a written role's id. */
-export type RoleChoice = Role | number;
-
-export function choiceOf(user: Pick<User, 'role' | 'role_id'>): RoleChoice {
-  return user.role_id ?? user.role;
-}
-
-/** The two fields a choice is stored as: the holder of a written role is a viewer with its id. */
-export function roleFields(choice: RoleChoice): Pick<NewUser, 'role' | 'role_id'> {
-  return typeof choice === 'number' ? { role: 'viewer', role_id: choice } : { role: choice, role_id: null };
-}
-
-/** The choice a <select> picked, checked against the list instead of cast. */
-export function toChoice(value: string): RoleChoice | undefined {
-  return /^\d+$/.test(value) ? Number(value) : ROLES.find((role) => role === value);
+/** The id a role <select> picked, checked instead of cast; null while none is picked. */
+export function toRoleId(value: string): number | null {
+  return /^\d+$/.test(value) ? Number(value) : null;
 }
 
 export interface NewUserForm {
   email: string;
   name: string;
-  role: RoleChoice;
+  /** Null until one is picked: a new person is given no role they were not chosen for. */
+  roleId: number | null;
 }
 
-export const EMPTY_NEW_USER: NewUserForm = { email: '', name: '', role: 'viewer' };
+export const EMPTY_NEW_USER: NewUserForm = { email: '', name: '', roleId: null };
 
 export function validateNewUser(form: NewUserForm): FieldErrors<keyof NewUserForm> {
+  const errors: FieldErrors<keyof NewUserForm> = {};
   const email = form.email.trim();
   if (email === '') {
-    return { email: 'form.required' };
+    errors.email = 'form.required';
+  } else if (!isEmail(email)) {
+    errors.email = 'users.email_invalid';
   }
-  return isEmail(email) ? {} : { email: 'users.email_invalid' };
+  if (form.roleId === null) {
+    errors.roleId = 'form.required';
+  }
+  return errors;
 }
 
-/** The server stores emails in lowercase; sending them that way keeps the list as typed. */
-export function toNewUser(form: NewUserForm): NewUser {
-  return { email: form.email.trim().toLowerCase(), name: form.name.trim(), ...roleFields(form.role) };
+/** The server stores emails in lowercase; sending them that way keeps the list as typed. Null with no role. */
+export function toNewUser(form: NewUserForm): NewUser | null {
+  return form.roleId === null ? null : { email: form.email.trim().toLowerCase(), name: form.name.trim(), role_id: form.roleId };
 }
 
-/** PUT replaces every field, so a change to one carries the current value of the others. */
+/** PUT replaces every field, so a change to one carries the current value of the other. */
 export function userUpdate(user: User, change: Partial<UserUpdate>): UserUpdate {
-  const role = change.role ?? user.role;
-  const kept = change.role_id === undefined ? user.role_id : change.role_id;
-  // An admin holds no written role.
-  return { role, role_id: role === 'admin' ? null : kept, is_active: change.is_active ?? user.is_active };
+  return { role_id: change.role_id ?? user.role_id, is_active: change.is_active ?? user.is_active };
 }

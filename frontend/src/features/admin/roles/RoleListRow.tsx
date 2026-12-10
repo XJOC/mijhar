@@ -21,7 +21,7 @@ function Holders({ holders }: { holders: readonly User[] }) {
 
 /** A written role's two lines: its name and sentence, then who holds it. The whole row opens the editor. */
 export function RoleListRow({ id, name, gives, holders, deleting, onDelete }: { id: number; name: string; gives: string; holders: readonly User[]; deleting: boolean; onDelete: () => void }) {
-  const to = `/settings/roles/${String(id)}`;
+  const to = `/settings/people/roles/${String(id)}`;
   return (
     <div className={`${ROW} hover:bg-panel-2 has-[[data-row-link]:focus-visible]:outline-2 has-[[data-row-link]:focus-visible]:-outline-offset-2 has-[[data-row-link]:focus-visible]:outline-accent`}>
       <div className="min-w-0">
@@ -43,7 +43,7 @@ export function RoleListRow({ id, name, gives, holders, deleting, onDelete }: { 
   );
 }
 
-/** "مدير" and "مشاهد": ready-made, locked, with who holds them. */
+/** The admin role: ready-made, locked, with who holds it. */
 export function ReadyRow({ name, gives, holders }: { name: string; gives: string; holders: readonly User[] }) {
   return (
     <div className={ROW}>

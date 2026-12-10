@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 
 import type { BuilderDef } from '../../api/builder';
-import type { DashboardFilter, FilterValues } from '../../api/types';
+import type { DashboardFilter, FilterValues, PreviewSource } from '../../api/types';
 import { autoPreview } from '../builder/autoPreview';
 import { builderLines, builderSql } from '../builder/builderSql';
 import { hasTable } from '../builder/defOps';
@@ -23,18 +23,21 @@ interface BuilderCardInput {
   filters: readonly DashboardFilter[];
   values: FilterValues;
   access: CardAccess;
-  /** null for a new card; a builder's preview names it so that its computed columns are accepted. */
-  widgetId: number | null;
 }
 
 /**
- * What the person may write of the card: its SQL (an admin), its question through the builder, or its looks only
- * (a SQL card, or a question on a database they do not browse).
+ * What the person may write of the card (PROJECT_PLAN 2.32): all of it (the admin), all of it but a question's SQL,
+ * which the server writes (whoever uses its database), or its looks only (anyone else who builds there).
  */
-export type CardAccess = 'sql' | 'question' | 'looks';
+export type CardAccess = 'admin' | 'uses' | 'looks';
 
 /** How long the lines a choice just wrote keep their wash (docs/design/builder.md, The pill-to-SQL link). */
 const WASH_MS = 1400;
+
+/** The preview of someone who is not the admin sends the question, and the server writes its SQL. */
+export function questionToPreview(def: BuilderDef): PreviewSource {
+  return { builder: previewQuestion(def) };
+}
 
 /** The form with the suggested type and the columns it reads: x the first breakdown, the values the first measure. */
 export function applySuggestion(form: WidgetForm, suggestion: VisualSuggestion, isNew: boolean): WidgetForm {
@@ -123,7 +126,7 @@ function useSuggestedType(form: WidgetForm, setForm: BuilderCardInput['setForm']
  * Everything the editor knows about a builder card: the question, what is gone from it, the preview, the type
  * the question suggests, and the way out to hand-written SQL and back (PROJECT_PLAN section 8, "المحرر والمنشئ").
  */
-export function useBuilderCard({ form, setForm, isNew, preview, filters, values, access, widgetId }: BuilderCardInput) {
+export function useBuilderCard({ form, setForm, isNew, preview, filters, values, access }: BuilderCardInput) {
   // A card whose looks alone are theirs keeps its question as saved, and the builder stays shut.
   const def = access === 'looks' ? null : form.builder;
   const schema = useBuilderSchema(form.project_id, def !== null);
@@ -135,8 +138,7 @@ export function useBuilderCard({ form, setForm, isNew, preview, filters, values,
   const verdict = def === null || schema.data === undefined ? null : autoPreview(def, schema.data);
   const text = def === null || !hasTable(def) ? null : previewText(def);
   const runnable = def !== null && hasTable(def) && schema.data !== undefined && missing.length === 0;
-  const asked =
-    access !== 'question' || def === null || text === null ? null : { builder: previewQuestion(def), ...(widgetId === null ? {} : { widget_id: widgetId }) };
+  const asked = access !== 'uses' || def === null || text === null ? null : questionToPreview(def);
   const { runNow } = useBuilderPreview({
     sql: text?.sql ?? null,
     question: asked,
@@ -152,7 +154,8 @@ export function useBuilderCard({ form, setForm, isNew, preview, filters, values,
   const type = useSuggestedType(form, setForm, isNew, suggestion);
   return {
     ...useDetach(def, setForm),
-    writesSql: access === 'sql',
+    /** The admin suggests values with SQL; anyone else with a question, as the contract has it. */
+    admin: access === 'admin',
     active: def !== null,
     def,
     schema,

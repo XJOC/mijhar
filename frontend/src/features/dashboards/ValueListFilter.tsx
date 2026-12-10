@@ -4,7 +4,6 @@ import type { DashboardFilter } from '../../api/types';
 import { Icon } from '../../components/icons';
 import { plural, t } from '../../i18n';
 import { joinList } from '../../i18n/list';
-import { useMe } from '../auth/useMe';
 import { formatNumber } from './charts/format';
 import { CHIP } from './filterChip';
 import { useFilterValues, wantsValues } from './useFilterValues';
@@ -134,7 +133,6 @@ export function ValueListFilter({ dashboardId, filter, value, onApply }: ValueLi
   const chip = useRef<HTMLButtonElement>(null);
   const panelId = useId();
   const query = useFilterValues(dashboardId, filter.name, wantsValues(open, value));
-  const admin = useMe().data?.role === 'admin';
   const read = query.data;
   const list = read?.ok === true ? read.list : undefined;
   const gone = list === undefined ? [] : goneValues(value, list.options, list.truncated);
@@ -174,7 +172,8 @@ export function ValueListFilter({ dashboardId, filter, value, onApply }: ValueLi
               filter={filter}
               applied={value}
               query={query}
-              setupFor={admin ? dashboardId : null}
+              // Whoever is sent the query may change it: the admin, and who builds here on its database.
+              setupFor={filter.values_query?.sql === undefined ? null : dashboardId}
               onApply={applyAndClose}
               onClose={close}
             />

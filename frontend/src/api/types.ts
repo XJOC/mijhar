@@ -3,20 +3,17 @@
 
 import type { BuilderDef } from './builder';
 import type { OutlineCard } from './navigation';
-import type { RoleGrants } from './roleTypes';
 
 /** GET /auth/me */
 export interface Me {
   id: number;
   email: string;
   name: string;
+  /** "admin" for who holds the admin role, "viewer" for everyone else. */
   role: 'admin' | 'viewer';
-  /**
-   * The written role of a viewer and its name, both null for an admin and for the built-in viewer.
-   * The server always sends them; optional here only so older fixtures still type-check.
-   */
-  role_id?: number | null;
-  role_name?: string | null;
+  /** The one role they hold. The server always sends both; optional here only so older fixtures still type-check. */
+  role_id?: number;
+  role_name?: string;
 }
 
 /** GET /auth/methods: public. `setup` is true while no user exists; `oidc` when sign-in with a provider is configured. */
@@ -42,7 +39,7 @@ export interface PasswordLogin {
 export interface WorkspaceTree {
   /** The folders without a parent. */
   projects: WorkspaceFolder[];
-  /** The databases the user may browse; an admin sees them all, those that are off included. */
+  /** The databases the user's role uses, those that are off left out; the admin sees them all. */
   databases: WorkspaceDatabase[];
 }
 
@@ -154,9 +151,10 @@ export interface User {
   id: number;
   email: string;
   name: string;
+  /** Read from the role they hold, never written. */
   role: Role;
-  /** The written role of a viewer, `null` for none. */
-  role_id: number | null;
+  /** The one role they hold. */
+  role_id: number;
   is_active: boolean;
   is_linked: boolean;
   has_password: boolean;
@@ -166,16 +164,13 @@ export interface User {
 export interface NewUser {
   email: string;
   name: string;
-  role: Role;
-  /** `null` for an admin and for the built-in viewer. */
-  role_id: number | null;
+  role_id: number;
 }
 
 /** PUT /admin/users/:id. Email and name do not change here. */
 export interface UserUpdate {
-  role: Role;
   /** Written as sent, so a change to something else carries the current one. */
-  role_id: number | null;
+  role_id: number;
   is_active: boolean;
 }
 
@@ -235,31 +230,12 @@ export interface Folder {
 /** POST /admin/folders and PUT /admin/folders/:id. Another `parent_id` moves the folder and what is in it. */
 export type FolderFields = Omit<Folder, 'id'>;
 
-/** A grant on a folder, which holds for everything under it. */
-export interface FolderGrant {
-  user_id: number;
-  folder_id: number;
-}
-
-/** A grant to browse a database's tables. */
-export interface DatabaseGrant {
-  user_id: number;
-  project_id: number;
-}
-
-/** GET /admin/permissions?user_id= */
-export interface UserPermissions {
-  folders: FolderGrant[];
-  databases: DatabaseGrant[];
-  /** What their written role grants, apart from their own grants; only the role changes it. */
-  from_role: RoleGrants;
-}
-
 export type FilterKind = 'text' | 'number' | 'date';
 
 /**
  * Where a filter's values come from when a query gives them: the database it
- * runs on and its SQL. The server sends `sql` to admins only.
+ * runs on and its SQL. The server sends `sql` to the admin, and to whoever builds
+ * in the folder and uses that database.
  */
 export interface ValuesQuery {
   project_id: number;
@@ -286,7 +262,10 @@ export interface DashboardFilter {
   range_to?: string;
 }
 
-/** One widget in GET /dashboards/:id. `sql_query` is sent to admins only. */
+/**
+ * One widget in GET /dashboards/:id. `sql_query` and `rows_sql` are sent to the admin, and to whoever builds in the
+ * folder and uses the card's database; for anyone else they are left out.
+ */
 export interface Widget {
   id: number;
   dashboard_id: number;
@@ -298,7 +277,7 @@ export interface Widget {
   /** The text of a `text` or `heading` card, and null for every other card. Viewers get it too. */
   body: string | null;
   visual_config: VisualConfig;
-  /** Admins only, like `sql_query`: the query behind a clicked mark, or null when the card has none. */
+  /** Sent with `sql_query`: the query behind a clicked mark, or null when the card has none. */
   rows_sql?: string | null;
   /** For admins and those who build here: the question builder's definition, or null for a SQL card. */
   builder?: BuilderDef | null;
@@ -432,11 +411,8 @@ export interface NewWidget extends WidgetUpdate {
   dashboard_id: number;
 }
 
-/**
- * What a preview runs: SQL, which only an admin sends, or a question the server writes the SQL of. `widget_id`
- * names the saved card, whose computed columns a builder may keep.
- */
-export type PreviewSource = { sql: string } | { builder: BuilderDef; widget_id?: number };
+/** What a preview runs: SQL on a database the person uses, or a question the server writes the SQL of. */
+export type PreviewSource = { sql: string } | { builder: BuilderDef };
 
 /** POST /projects/:id/preview-sql. `values` has the shape of `filters` in a run body. The reply is a `QueryResult`. */
 export type PreviewSqlBody = PreviewSource & {

@@ -35,14 +35,14 @@ export function ProjectPage() {
 function ProjectDetails({ project }: { project: Project }) {
   const navigate = useNavigate();
   const path = `/admin/projects/${String(project.id)}`;
-  // Disabling or renaming a project changes the sidebar; deleting it also drops its permissions.
+  // Disabling or renaming a database changes the sidebar; deleting it also takes it out of the roles that use it.
   const update = useAdminMutation(
     (body: ProjectFields) => apiSend<Project>('PUT', path, body),
     [adminKeys.projects, WORKSPACE_TREE_KEY],
   );
   const remove = useAdminMutation(
     () => apiSend<never>('DELETE', path),
-    [adminKeys.projects, adminKeys.allPermissions, WORKSPACE_TREE_KEY],
+    [adminKeys.projects, adminKeys.roles, WORKSPACE_TREE_KEY],
     () => void navigate('/settings/databases'),
   );
 

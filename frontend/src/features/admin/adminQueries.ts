@@ -2,16 +2,14 @@ import { useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/
 
 import { apiGet } from '../../api/client';
 import { markSearchStale } from '../../api/search';
-import type { Project, User, UserPermissions, WrittenRole } from '../../api/types';
+import type { Project, User, WrittenRole } from '../../api/types';
 
 /** Every admin query key starts with "admin", so a prefix reaches all lists of one kind. */
 export const adminKeys = {
   users: ['admin', 'users'] as const,
   projects: ['admin', 'projects'] as const,
-  allPermissions: ['admin', 'permissions'] as const,
-  permissions: (userId: number) => ['admin', 'permissions', userId] as const,
   roles: ['admin', 'roles'] as const,
-  /** Who sees each folder: stale after any change to a user, a grant or a role. */
+  /** Who sees each folder: stale after any change to a user or a role. */
   allViewers: ['admin', 'viewers'] as const,
   viewers: (folderId: number) => ['admin', 'viewers', folderId] as const,
 };
@@ -33,18 +31,11 @@ export function useProjects(enabled = true) {
   });
 }
 
-/** The written roles, ordered by name; the two built-in ones are not among them. */
+/** The roles people hold: the admin role first, then the others by name. */
 export function useRoles() {
   return useQuery({
     queryKey: adminKeys.roles,
     queryFn: ({ signal }) => apiGet<WrittenRole[]>('/admin/roles', signal),
-  });
-}
-
-export function usePermissions(userId: number) {
-  return useQuery({
-    queryKey: adminKeys.permissions(userId),
-    queryFn: ({ signal }) => apiGet<UserPermissions>(`/admin/permissions?user_id=${String(userId)}`, signal),
   });
 }
 
