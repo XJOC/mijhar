@@ -216,6 +216,8 @@ A project can read a SQLite file. Mijhar opens it **read-only** and never create
 2. In the admin screen add a database, choose **SQLite** as its type, and type the variable's name (`SALES_DB_FILE`). There is nothing else to type: the one database of a file is called `main`, and the screen sends that. **Test connection** checks the file.
 3. The user the server runs as must be able to read the file.
 
+Do not point a project at Mijhar's own database (`mijhar.db`): it holds every person's password hash and every query that was run, and whoever may run SQL on that project could read them.
+
 **In Docker**, mount the file read-only and name it by the path it has inside the container:
 
 ```sh
@@ -242,5 +244,5 @@ What to know about it:
 * **Dates and booleans.** SQLite stores a date as text. A column declared `DATE`, `DATETIME` or `TIMESTAMP` whose value is written `YYYY-MM-DD` or `YYYY-MM-DD HH:MM:SS` (a space or a `T`) is a date in the charts and in Excel; a column declared `BOOLEAN` that holds 0 or 1 is a boolean. Anything else is shown as stored, including `tinyint(1)` (what Laravel writes for a boolean) and a type with a size such as `datetime(3)`.
 * **Memory.** SQLite runs inside Mijhar, not in another server, so its memory is Mijhar's. Together everything SQLite does in the process may use 128 MB: a query that builds a huge value (`printf` with a very wide field, a text that doubles in a recursive query) or sorts more than that fails with `query_failed`, and the server goes on. Sorting and grouping happen in memory, never in temporary files next to the server.
 * **Time.** A query is cut when its project's timeout comes, by SQLite itself. A single call of one function that runs for long is not cut until it returns. A file that another program has locked for longer than the timeout answers `query_timeout`.
-* **Threads.** Each open connection to a SQLite file is a thread of its own. The project's "maximum connections" is how many there may be, so keep it small (2 or 3) for files.
+* **Threads.** Each open connection to a SQLite file is a thread of its own. The project's "maximum connections" is how many there may be, and never more than 16 whatever it says, so keep it small (2 or 3) for files.
 * **Tables.** The tables SQLite keeps for itself (names starting with `sqlite_`) are not listed. A view the SQLite inside Mijhar cannot read (it calls a function only the application that made the file defines) is left out of the list; the others are shown. There is no row count in the table list: SQLite keeps none without `ANALYZE`.

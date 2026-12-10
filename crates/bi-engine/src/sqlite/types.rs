@@ -46,6 +46,7 @@ pub(crate) fn with_cell<R>(
     value: SqliteValueRef<'_>,
     declared: Declared,
     format: Format,
+    limit: usize,
     write: impl FnOnce(Cell<'_>) -> R,
 ) -> Result<R, EngineError> {
     if value.is_null() {
@@ -64,13 +65,19 @@ pub(crate) fn with_cell<R>(
         }
         "REAL" => Cell::Float(decode(value)?),
         "TEXT" => {
+            let bytes: &[u8] = decode(value)?;
             // Invalid UTF-8 is the one case that copies: the bad bytes
-            // become U+FFFD, as MySQL's binary strings are read.
-            text = String::from_utf8_lossy(decode(value)?);
+            // become U+FFFD, as MySQL's binary strings are read. Not past
+            // what the output could hold, since a longer value cuts the row
+            // where it stands, and the copy would be as large as the value.
+            text = match std::str::from_utf8(bytes) {
+                Ok(valid) => Cow::Borrowed(valid),
+                Err(_) => String::from_utf8_lossy(bytes.get(..limit).unwrap_or(bytes)),
+            };
             dated(&text, declared, format, &mut buf)
         }
         "BLOB" => {
-            hex(decode(value)?, &mut buf);
+            hex(decode(value)?, limit, &mut buf);
             Cell::Text(&buf)
         }
         _ => return Err(EngineError::ColumnUnreadable),
@@ -153,9 +160,13 @@ fn is_time(text: &str) -> bool {
         })
 }
 
-/// A blob as `\x` and its bytes in hex, as PostgreSQL writes `bytea`.
-fn hex(bytes: &[u8], buf: &mut String) {
+/// A blob as `\x` and its bytes in hex, as PostgreSQL writes `bytea`. A blob
+/// is a gigabyte at most in SQLite, and its hex twice that, so only as many
+/// bytes are written as can fit in `limit` characters of output: with more,
+/// the cell cuts the row where it stands, so the rest would only be memory.
+fn hex(bytes: &[u8], limit: usize, buf: &mut String) {
     const DIGITS: &[u8; 16] = b"0123456789abcdef";
+    let bytes = bytes.get(..limit / 2 + 1).unwrap_or(bytes);
     buf.reserve(2 + bytes.len() * 2);
     buf.push_str("\\x");
     for byte in bytes {
@@ -223,10 +234,26 @@ mod tests {
     #[test]
     fn a_blob_is_hex_after_a_backslash_x() {
         let mut buf = String::new();
-        hex(&[0x00, 0xde, 0xad, 0xbe, 0xef, 0x0a], &mut buf);
+        hex(&[0x00, 0xde, 0xad, 0xbe, 0xef, 0x0a], 1 << 20, &mut buf);
         assert_eq!(buf, "\\x00deadbeef0a");
         let mut empty = String::new();
-        hex(&[], &mut empty);
+        hex(&[], 1 << 20, &mut empty);
         assert_eq!(empty, "\\x");
+    }
+
+    #[test]
+    fn a_blob_longer_than_the_output_is_written_only_as_far_as_it_could_fit() {
+        // The hex of the first bytes is already past the limit, so the row is
+        // cut whatever follows, and the rest of the blob is not copied.
+        let blob = vec![0xab; 10_000_000];
+        let mut buf = String::new();
+        hex(&blob, 1000, &mut buf);
+        assert!(buf.len() > 1000, "{}", buf.len());
+        assert!(buf.len() <= 1000 + 4, "{}", buf.len());
+        assert!(buf.starts_with("\\xabab"));
+        // A blob that fits is whole, to the byte.
+        let mut whole = String::new();
+        hex(&[1, 2, 3], 1000, &mut whole);
+        assert_eq!(whole, "\\x010203");
     }
 }

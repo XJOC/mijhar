@@ -212,6 +212,13 @@ fn functions_that_leak_or_reach_out_are_refused_in_any_case_and_place() {
             "SELECT load_extension('x')",
             "SELECT LOAD_EXTENSION('x', 'y')",
             "SELECT main.load_extension('x')",
+            // SQLite reads a function name written as a quoted name.
+            "SELECT \"load_extension\"('x')",
+            "SELECT [zeroblob](1)",
+            "SELECT `randomblob`(1)",
+            "SELECT \"main\".\"load_extension\"('x')",
+            "SELECT \"SQLITE_VERSION\"()",
+            "SELECT * FROM \"pragma_table_info\"('t')",
             "SELECT fts3_tokenizer('simple')",
             "SELECT readfile('/etc/passwd')",
             "SELECT writefile('/tmp/x', 'y')",

@@ -34,6 +34,11 @@ const CACHE_KIB: &str = "-1024";
 /// is already lower is kept.
 const HEAP_LIMIT: u64 = 128 << 20;
 
+/// Most connections to one file, whatever the project asks: each is a thread
+/// of `sqlx` (and its stack) for as long as it is open, and no more queries
+/// than the server's own limit run at once anyway.
+const MAX_CONNECTIONS: u32 = 16;
+
 /// SQLite asks the progress handler this often, in virtual machine steps.
 const PROGRESS_STEPS: i32 = 1_000;
 
@@ -85,7 +90,7 @@ pub(crate) fn connect_options(
 /// A pool that connects on first use. Each connection is a thread of `sqlx`.
 pub(crate) fn pool(options: SqliteConnectOptions, max_connections: u32) -> SqlitePool {
     SqlitePoolOptions::new()
-        .max_connections(max_connections.max(1))
+        .max_connections(max_connections.clamp(1, MAX_CONNECTIONS))
         .min_connections(0)
         .connect_lazy_with(options)
 }
@@ -193,6 +198,15 @@ mod tests {
             "sqlite://file:/data/x.db",
         ] {
             assert_eq!(options(url).unwrap_err(), EngineError::SourceNotConfigured);
+        }
+    }
+
+    #[tokio::test]
+    async fn a_project_cannot_ask_for_a_thread_a_connection_without_end() {
+        let options = || options("sqlite:///data/sales.db").unwrap();
+        for (asked, got) in [(0, 1), (1, 1), (3, 3), (16, 16), (17, 16), (u32::MAX, 16)] {
+            let pool = pool(options(), asked);
+            assert_eq!(pool.options().get_max_connections(), got, "{asked}");
         }
     }
 

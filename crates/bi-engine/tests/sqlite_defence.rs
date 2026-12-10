@@ -358,6 +358,42 @@ async fn a_sort_too_big_for_memory_fails_and_does_not_fill_the_disk() {
 }
 
 #[tokio::test]
+async fn a_blob_larger_than_the_output_cuts_its_row_and_one_that_fits_is_whole() {
+    let mut project = sales(78);
+    project.limits.max_bytes = 100_000;
+    let sources = Sources::new();
+    let cut = run_in(
+        &sources,
+        &project,
+        "SELECT id, b FROM blobs ORDER BY id",
+        Format::Json,
+    )
+    .await;
+    assert_eq!(cut.status, Status::Truncated, "{:?}", cut.error);
+    assert_eq!(cut.rows, 0);
+    project.limits.max_bytes = 8 << 20;
+    let whole = run_in(
+        &sources,
+        &project,
+        "SELECT id, b FROM blobs ORDER BY id",
+        Format::Json,
+    )
+    .await;
+    let value = json_of(&whole);
+    assert_eq!(value["rows"].as_array().map(Vec::len), Some(2));
+    assert_eq!(
+        value["rows"][0][1].as_str().map(str::len),
+        Some(2 + 6_000_000)
+    );
+    assert_eq!(value["rows"][1][1], "\\x01");
+    // Bytes that are not text, longer than the output, are cut the same way.
+    project.limits.max_bytes = 100_000;
+    let text = "SELECT CAST(b || x'ff' AS TEXT) FROM blobs WHERE id = 1";
+    let bad = run_in(&sources, &project, text, Format::Json).await;
+    assert_eq!(bad.status, Status::Truncated, "{:?}", bad.error);
+}
+
+#[tokio::test]
 async fn rows_are_read_one_by_one_and_the_limits_cut_the_read() {
     let mut project = sales(80);
     project.limits.max_rows = 1000;
