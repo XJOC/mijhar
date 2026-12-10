@@ -8,9 +8,9 @@ use axum::http::request::Parts;
 use bi_engine::EngineError;
 use bi_engine::source::SourceKind;
 use bi_store::builder::{BuilderDef, generate_sql};
-use bi_store::models::{Dashboard, Project, User, UserPermissions};
+use bi_store::models::{Dashboard, Project, User, UserPermissions, Widget};
 use bi_store::repos::locks::{self, DashboardLocks};
-use bi_store::repos::{dashboards, folders, permissions};
+use bi_store::repos::{dashboards, folders, permissions, widgets};
 use sqlx::SqlitePool;
 
 use crate::auth::CurrentUser;
@@ -98,6 +98,24 @@ impl BuildUser {
     }
 }
 
+/// The SQL on the cards of a dashboard whose `set` says some is the admin's,
+/// which the names of new filters are judged by. Nothing is read otherwise,
+/// and so nothing for an admin, whose `set` is empty.
+pub async fn sql_on(
+    pool: &SqlitePool,
+    dashboard_id: i64,
+    set: &DashboardLocks,
+) -> Result<Vec<String>, AppError> {
+    if !set.admin_sql {
+        return Ok(Vec::new());
+    }
+    let cards = widgets::list(pool, dashboard_id).await?;
+    let written = cards
+        .into_iter()
+        .flat_map(|card| [Some(card.sql_query), card.rows_sql]);
+    Ok(written.flatten().collect())
+}
+
 /// For whoever may not write SQL: `sent` says that they did.
 pub fn require_no_sql(sent: bool) -> Result<(), AppError> {
     if sent {
@@ -108,13 +126,20 @@ pub fn require_no_sql(sent: bool) -> Result<(), AppError> {
 }
 
 /// A computed column is free SQL, so someone who may not write SQL keeps only
-/// those the saved card has, each exactly as it was. It must be asked before
-/// `written`, which puts every expression into the SQL as it stands.
+/// those the saved card has, each exactly as it was, and only on the database
+/// (`database`) and table the card reads: elsewhere the same text reads what
+/// the admin never wrote it for. It must be asked before `written`, which
+/// puts every expression into the SQL as it stands.
 pub fn require_saved_expressions(
     sent: Option<&BuilderDef>,
-    saved: Option<&BuilderDef>,
+    database: Option<i64>,
+    saved: Option<&Widget>,
 ) -> Result<(), AppError> {
-    let kept = saved.map_or(&[][..], |def| &def.computed);
+    let lent = saved
+        .filter(|card| card.project_id == database)
+        .and_then(|card| card.builder.as_ref())
+        .filter(|def| sent.is_some_and(|new| new.table == def.table));
+    let kept = lent.map_or(&[][..], |def| &def.computed);
     let new = sent.is_some_and(|def| def.computed.iter().any(|column| !kept.contains(column)));
     require_no_sql(new)
 }

@@ -107,7 +107,7 @@ The owner approved this screen in `docs/design/identity-comp.html`. It is a step
   - `GET /api/identity/logo/{light|dark}?v=<hash>`, served with a long cache lifetime.
   - Reset is a `PUT` with the default values plus deleting both logos.
 - **First paint:** the server writes the derived tokens as CSS variables, the `<title>`, and the favicon link into `index.html` when it serves it, so a client identity never flashes Mijhar's cyan first.
-- **SVG safety:** logos render only through `<img>`, never inline, and SVG responses carry `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'`. Whether the server also rejects SVGs that contain scripts or external references is an open question.
+- **SVG safety:** logos render only through `<img>`, never inline, and SVG responses carry `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; sandbox`. The server also refuses SVGs with scripts, event attributes, outside links or styles, animated links and non-SVG markup; Inkscape files need a Plain SVG export.
 - **Memory:** logos are read from SQLite per request behind HTTP caching; no in-memory copy is kept.
 - **Error codes** (each needs `errors.<code>` in `ar.json`):
   - `identity_name_empty` and `identity_name_too_long`

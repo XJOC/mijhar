@@ -1,6 +1,7 @@
 //! What the admin's SQL and settings depend on, which a builder does not
 //! change (rule 16 of section 7): the folder of a dashboard, its saved
-//! filters, and the database of a card with a rows source.
+//! filters and the names its SQL reads, and the database of a card with a
+//! rows source.
 
 use axum::http::{Method, StatusCode};
 use bi_store::json_fields::DashboardFilter;
@@ -92,9 +93,16 @@ fn changed(field: &str, value: Value) -> Value {
     sent
 }
 
+/// Who may run the admin's SQL, and who receives what it sends, follows the
+/// folder the dashboard is in.
 #[tokio::test]
-async fn a_dashboard_with_an_alert_or_a_report_does_not_move() {
-    for standing in [Standing::Alert, Standing::Schedule] {
+async fn a_dashboard_with_the_admins_sql_an_alert_or_a_report_does_not_move() {
+    for standing in [
+        Standing::SqlCard,
+        Standing::RowsSource,
+        Standing::Alert,
+        Standing::Schedule,
+    ] {
         let world = standing_world(standing, vec![city()]).await;
         let kept = json!([filter("city")]);
         let sent = put(&world, &world.builder, world.shops, kept.clone()).await;
@@ -106,11 +114,41 @@ async fn a_dashboard_with_an_alert_or_a_report_does_not_move() {
         let sent = put(&world, &world.admin, world.shops, kept).await;
         assert_eq!(sent.status, StatusCode::OK, "{standing:?}: {sent:?}");
     }
-    for standing in [Standing::Nothing, Standing::SqlCard, Standing::RowsSource] {
-        let world = standing_world(standing, vec![city()]).await;
-        let sent = put(&world, &world.builder, world.shops, json!([filter("city")])).await;
-        assert_eq!(sent.status, StatusCode::OK, "{standing:?}: {sent:?}");
+    let world = standing_world(Standing::Nothing, vec![city()]).await;
+    let sent = put(&world, &world.builder, world.shops, json!([filter("city")])).await;
+    assert_eq!(sent.status, StatusCode::OK, "{sent:?}");
+}
+
+/// A new filter whose name the admin's SQL holds would hand that SQL a value
+/// the builder chose; one it does not name is theirs to add.
+#[tokio::test]
+async fn a_new_filter_the_admins_sql_names_is_the_admins_to_add() {
+    let world = standing_world(Standing::Nothing, vec![city()]).await;
+    let sql = "SELECT secret FROM salaries [[WHERE region = {{ region }}]]";
+    let rows = "SELECT secret_rows FROM salaries WHERE branch IN ({{branch}})";
+    let pool = &world.state.pool;
+    fixtures::rows_widget(pool, world.on_sales, world.hr, sql, rows).await;
+    for name in ["region", "branch"] {
+        for filters in [
+            json!([filter("city"), filter(name)]),
+            json!([filter(name), filter("city")]),
+        ] {
+            let sent = put(&world, &world.builder, world.sales_folder, filters).await;
+            assert_edit_locked(&sent, name);
+        }
     }
+    assert_eq!(stored(&world).await.1, [city()]);
+    let town = json!([filter("city"), filter("town")]);
+    let sent = put(&world, &world.builder, world.sales_folder, town).await;
+    assert_eq!(sent.status, StatusCode::OK, "{sent:?}");
+    let all = json!([
+        filter("city"),
+        filter("town"),
+        filter("region"),
+        filter("branch")
+    ]);
+    let sent = put(&world, &world.admin, world.sales_folder, all).await;
+    assert_eq!(sent.status, StatusCode::OK, "{sent:?}");
 }
 
 #[tokio::test]

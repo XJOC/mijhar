@@ -10,7 +10,7 @@ use axum::extract::State;
 use axum::http::StatusCode;
 use bi_store::StoreError;
 use bi_store::builder::BuilderDef;
-use bi_store::json_fields::{Click, VisualConfig};
+use bi_store::json_fields::VisualConfig;
 use bi_store::models::{ChartType, Widget};
 use bi_store::repos::projects;
 use bi_store::repos::widgets::{self, WidgetInput};
@@ -21,6 +21,7 @@ use crate::error::AppError;
 use crate::rbac::Reader;
 use crate::routes::admin::tabs as tabs_route;
 use crate::routes::build::BuildUser;
+use crate::routes::drill;
 use crate::routes::input::{JsonBody, PathParams, require};
 use crate::state::AppState;
 
@@ -92,6 +93,7 @@ impl WidgetBody {
     /// whoever builds on its dashboard.
     pub fn new(widget: Widget, reader: Reader) -> Self {
         let for_admin = reader == Reader::Admin;
+        let rows = drill::rows_source(&widget).is_some();
         Self {
             id: widget.id,
             dashboard_id: widget.dashboard_id,
@@ -100,7 +102,7 @@ impl WidgetBody {
             chart_type: widget.chart_type,
             sql_query: for_admin.then_some(widget.sql_query),
             body: widget.body,
-            rows: widget.rows_sql.is_some() && widget.visual_config.click != Some(Click::Off),
+            rows,
             rows_sql: for_admin.then_some(widget.rows_sql),
             visual_config: widget.visual_config,
             position: widget.position,

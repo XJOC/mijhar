@@ -1,7 +1,7 @@
 //! `preview-sql` with a question in place of SQL.
 
 use axum::http::{Method, StatusCode};
-use serde_json::json;
+use serde_json::{Value, json};
 
 use super::*;
 
@@ -47,6 +47,41 @@ async fn a_preview_takes_exactly_one_of_sql_and_a_question() {
         .builds(Method::POST, &preview_uri(world.sales), empty)
         .await;
     assert_eq!(sent.status, StatusCode::UNPROCESSABLE_ENTITY);
+}
+
+/// A card lends its expressions to a question of its own database and table
+/// only: run anywhere else, the admin's expression means something they did
+/// not write. A question without one is previewed wherever it is asked.
+#[tokio::test]
+async fn a_card_lends_its_expressions_only_on_its_database_and_table() {
+    let world = world().await;
+    world.browses_hr().await;
+    let kept = with_computed("price * 2");
+    let card = world
+        .question_card(world.on_sales, world.hr, kept.clone())
+        .await;
+    let named = |def: Value| {
+        let mut body = preview_body(def);
+        body["widget_id"] = json!(card.id);
+        Some(body)
+    };
+    let mut other_table = kept.clone();
+    other_table["table"] = json!("salaries");
+    for (database, def) in [(world.sales, kept.clone()), (world.hr, other_table)] {
+        let sent = world
+            .builds(Method::POST, &preview_uri(database), named(def))
+            .await;
+        assert_eq!(sent.status, StatusCode::FORBIDDEN, "{sent:?}");
+        assert_eq!(sent.body, json!({ "code": "sql_not_allowed" }));
+    }
+    assert!(fixtures::query_logs(&world.state.pool).await.is_empty());
+    // Past every check, the preview fails only on the database's unset URL.
+    for (database, def) in [(world.hr, kept), (world.sales, question())] {
+        let sent = world
+            .builds(Method::POST, &preview_uri(database), named(def))
+            .await;
+        assert_eq!(sent.body, json!({ "code": "source_not_configured" }));
+    }
 }
 
 /// The card a preview names is one the builder edits.

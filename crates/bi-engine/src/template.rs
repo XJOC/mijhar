@@ -307,22 +307,24 @@ fn skip_quoted(bytes: &[u8], start: usize, backslash: bool) -> usize {
     bytes.len()
 }
 
+/// Every name written as `{{name}}` in `text`, trimmed as `render_for` trims
+/// it. Strings and comments are not skipped, so a caller asking which names
+/// some SQL reads gets every one it could, never fewer.
+pub fn names(text: &str) -> impl Iterator<Item = &str> {
+    let mut rest = text;
+    std::iter::from_fn(move || {
+        let open = rest.find("{{")?;
+        rest = rest.get(open + 2..).unwrap_or_default();
+        let close = rest.find("}}")?;
+        rest.get(..close).map(str::trim)
+    })
+}
+
 /// True when `quoted` holds `{{name}}` for a defined variable. Other `{{`
 /// text, such as JSON or a Metabase tag this template does not support, is
 /// left alone.
 fn names_defined_variable(quoted: &str, vars: &[Variable<'_>]) -> bool {
-    let mut rest = quoted;
-    while let Some(open) = rest.find("{{") {
-        rest = rest.get(open + 2..).unwrap_or_default();
-        let Some(close) = rest.find("}}") else {
-            return false;
-        };
-        let name = rest.get(..close).unwrap_or_default().trim();
-        if vars.iter().any(|v| v.name == name) {
-            return true;
-        }
-    }
-    false
+    names(quoted).any(|name| vars.iter().any(|v| v.name == name))
 }
 
 /// MySQL only treats `--` as a comment when whitespace or a control character
@@ -865,5 +867,13 @@ mod tests {
         );
         let out = render_pg("SELECT \"a\"\"b\" = {{a}}", &vars).unwrap();
         assert_eq!(out.sql, "SELECT \"a\"\"b\" = $1");
+    }
+
+    #[test]
+    fn names_are_every_variable_written_wherever_it_stands() {
+        let sql = "SELECT {{ a }} [[AND b = {{b}}]] -- {{c}}\n '{{d}}' {{e {{f}} {{g";
+        let found: Vec<&str> = names(sql).collect();
+        assert_eq!(found, ["a", "b", "c", "d", "e {{f", "f"]);
+        assert_eq!(names("SELECT 1 }} {").count(), 0);
     }
 }

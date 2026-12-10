@@ -20,8 +20,9 @@ use crate::identity::logo::{self, MAX_BYTES};
 use crate::routes::input::PathParams;
 use crate::state::AppState;
 
-/// A logo opened on its own runs nothing and loads nothing.
-const CSP: &str = "default-src 'none'; style-src 'unsafe-inline'";
+/// A logo opened on its own runs nothing and loads nothing, and the sandbox
+/// gives it no origin to act for, should anything in it slip past the checks.
+const CSP: &str = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
 const CACHE: &str = "public, max-age=31536000, immutable";
 
 pub async fn get(

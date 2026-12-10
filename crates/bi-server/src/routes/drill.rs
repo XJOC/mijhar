@@ -1,7 +1,8 @@
 //! `POST /widgets/:id/rows` and `POST /widgets/:id/rows.csv`: the rows behind
 //! a clicked mark. The card is opened and its permission judged exactly as
-//! for a run, then its rows source is wrapped with one condition on the
-//! clicked column. Never cached: the values are many and rarely repeat.
+//! for a run, then its rows source, unless its click is off, is wrapped with
+//! one condition on the clicked column. Never cached: the values are many and
+//! rarely repeat.
 
 use axum::extract::State;
 use axum::response::Response;
@@ -9,7 +10,8 @@ use bi_engine::drill::RowsBy;
 use bi_engine::executor::{Format, Query};
 use bi_engine::limits::Output;
 use bi_store::StoreError;
-use bi_store::models::QuerySource;
+use bi_store::json_fields;
+use bi_store::models::{QuerySource, Widget};
 use serde::Deserialize;
 
 use crate::auth::CurrentUser;
@@ -100,6 +102,14 @@ fn run_context(target: &Target, user_id: i64, source: QuerySource) -> RunContext
     }
 }
 
+/// The rows source a click on the card opens: none without one, or when the
+/// card's click is turned off. The board's `rows` flag is this, so the server
+/// refuses exactly what the browser does not offer.
+pub(crate) fn rows_source(widget: &Widget) -> Option<&str> {
+    let off = widget.visual_config.click == Some(json_fields::Click::Off);
+    widget.rows_sql.as_deref().filter(|_| !off)
+}
+
 /// What a request asks of a card once it is known to be a good one: the
 /// rows source to run and the condition to wrap around it.
 struct Click<'a> {
@@ -112,11 +122,7 @@ impl<'a> Click<'a> {
     /// rows from, which is checked before a result slot is taken.
     fn of(target: &'a Target, body: &'a RowsBody) -> Result<Self, AppError> {
         let by = body.by.checked()?;
-        let sql = target
-            .widget
-            .rows_sql
-            .as_deref()
-            .ok_or(StoreError::NotFound)?;
+        let sql = rows_source(&target.widget).ok_or(StoreError::NotFound)?;
         Ok(Self { sql, by })
     }
 

@@ -3,8 +3,7 @@
 //! the SQL of a card is nothing; this puts there what the card should run, so
 //! the rest of a save treats their card like any other.
 
-use bi_store::builder::BuilderDef;
-use bi_store::models::{Project, WidgetInFolder};
+use bi_store::models::{Project, Widget, WidgetInFolder};
 use bi_store::repos::widgets;
 
 use super::WidgetUpdate;
@@ -63,7 +62,7 @@ pub(super) async fn edited_card(
         card.project_id,
         fields.project_id,
     ))?;
-    require_nothing_written(&fields, card.builder.as_ref())?;
+    require_nothing_written(&fields, Some(card))?;
 
     if sql_card {
         require(fields.builder.is_none() && !fields.chart_type.is_text())?;
@@ -78,6 +77,11 @@ pub(super) async fn edited_card(
     }
     if !fields.chart_type.is_text() {
         fields.rows_sql.clone_from(&card.rows_sql);
+        // A click opens the admin's rows source, and on their SQL card filters
+        // the board by their query: theirs to turn on or off.
+        if sql_card || card.rows_sql.is_some() {
+            fields.visual_config.click = card.visual_config.click;
+        }
     }
     Ok(fields)
 }
@@ -123,12 +127,9 @@ fn asked(fields: &WidgetUpdate, database: Option<&Project>) -> Result<String, Ap
     written(def, database)
 }
 
-/// No SQL in the card, none behind a click, and no expression but those
-/// `saved` has.
-fn require_nothing_written(
-    fields: &WidgetUpdate,
-    saved: Option<&BuilderDef>,
-) -> Result<(), AppError> {
+/// No SQL in the card, none behind a click, and no expression but those the
+/// `saved` card has, kept on its database and table.
+fn require_nothing_written(fields: &WidgetUpdate, saved: Option<&Widget>) -> Result<(), AppError> {
     require_no_sql(!fields.sql_query.is_empty() || fields.rows_sql.is_some())?;
-    require_saved_expressions(fields.builder.as_ref(), saved)
+    require_saved_expressions(fields.builder.as_ref(), fields.project_id, saved)
 }

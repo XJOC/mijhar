@@ -73,7 +73,8 @@ pub async fn preview(
 }
 
 /// What someone who may not write SQL previews: a question, of a database
-/// they browse, with no expression but the edited card's.
+/// they browse, with no expression but the edited card's, on its database
+/// and table.
 async fn require_question_only(
     state: &AppState,
     user: &BuildUser,
@@ -85,13 +86,13 @@ async fn require_question_only(
         Some(id) => {
             let card = widgets::get_with_builder(&state.pool, id).await?;
             user.require_folder(card.folder_id)?;
-            card.widget.builder
+            Some(card.widget)
         }
         None => None,
     };
     let queried = body.filters.iter().any(|f| f.values_query.is_some());
     require_no_sql(body.sql.is_some() || queried)?;
-    require_saved_expressions(body.builder.as_ref(), saved.as_ref())
+    require_saved_expressions(body.builder.as_ref(), Some(project_id), saved.as_ref())
 }
 
 #[cfg(test)]

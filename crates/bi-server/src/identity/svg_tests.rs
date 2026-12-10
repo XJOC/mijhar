@@ -42,6 +42,59 @@ fn anything_active_is_refused() {
     assert_eq!(refused(root), Some(IdentityError::LogoUnsafe));
 }
 
+/// An animation that writes a link, markup another namespace gives meaning
+/// to, and a style that loads from outside the file, however it is spelled.
+#[test]
+fn links_animated_foreign_markup_and_outside_styles_are_refused() {
+    let inside = [
+        r#"<animate attributeName="href" to="http://other.example/"/>"#,
+        r#"<set attributeName="xlink:href" to="other.svg#a"/>"#,
+        r##"<set attributeName=" HREF " to="#a"/>"##,
+        r##"<set attributeName="&#104;ref" to="#a"/>"##,
+        r#"<animateTransform attributeName='href'/>"#,
+        r#"<h:iframe xmlns:h="http://www.w3.org/1999/xhtml"/>"#,
+        r#"<div xmlns="http://www.w3.org/1999/xhtml"><img src="x.png"/></div>"#,
+        r#"<g xmlns=""><a/></g>"#,
+        r#"<m:math xmlns:m="http://www.w3.org/1998/Math/MathML"/>"#,
+        "<x:unbound/>",
+        r#"<svg:g xmlns:svg="http://www.w3.org/1999/xhtml"/>"#,
+        "<style>@import url(other.css);</style>",
+        r#"<style>@IMPORT "other.css";</style>"#,
+        "<style>@&#105;mport 'other.css';</style>",
+        r"<style>@\69 mport 'other.css';</style>",
+        "<style><![CDATA[ .a { fill: url(http://other.example/#a) } ]]></style>",
+        r#"<rect style="fill: URL( 'other.svg#a' )"/>"#,
+        r#"<rect fill="url(other.svg#a)"/>"#,
+        r#"<rect filter="u&#x72;l(other.svg#f)"/>"#,
+        r"<style>.a { fill: \75 rl(other.svg#a) }</style>",
+        r"<style>.a { fill: url(\23 a) } .b { fill: url(\68 ttp://x) }</style>",
+        r#"<style>.a { mask-image: image-set("other.png" 1x) }</style>"#,
+    ];
+    for part in inside {
+        let svg =
+            format!(r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1">{part}</svg>"#);
+        assert_eq!(refused(&svg), Some(IdentityError::LogoUnsafe), "{part}");
+    }
+    let foreign_root = r#"<svg xmlns="http://www.w3.org/1999/xhtml" viewBox="0 0 1 1"/>"#;
+    assert_eq!(refused(foreign_root), Some(IdentityError::LogoUnsafe));
+}
+
+/// Paint, filters and animations that stay in the file, SVG under a prefix,
+/// and an editor's own attributes are a drawing like any other.
+#[test]
+fn local_references_and_svg_under_a_prefix_pass() {
+    let svg = r##"<svg xmlns="http://www.w3.org/2000/svg" xmlns:s="http://www.w3.org/2000/svg"
+  xmlns:xlink="http://www.w3.org/1999/xlink"
+  xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" viewBox="0 0 8 4">
+  <style>.a { fill: url( "#g" ) } .b { filter: url(#f) }</style>
+  <defs><linearGradient id="g"/><filter id="f"/></defs>
+  <rect class="a" fill="url(#g)" style="stroke:url('#g')" inkscape:label="Logo"/>
+  <s:circle r="1"><animate attributeName="r" to="2" dur="1s"/></s:circle>
+  <use xlink:href="#g"/>
+</svg>"##;
+    assert_eq!(size(svg), Some((8, 4)));
+}
+
 /// Markup that a plain search for a tag would miss, or that reading comments
 /// and declarations loosely would hide.
 #[test]
