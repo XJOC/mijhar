@@ -83,7 +83,7 @@ Each organization runs its own copy on its own server. No hosted service, and no
 - Dashboard filters kept in the link, so a filtered dashboard can be shared.
 - One dashboard can hold cards from several databases.
 - Table explorer: sort, search in a column, jump across foreign keys, export CSV that opens correctly in Excel.
-- Sign-in with Google or any OpenID Connect provider. Admins and viewers, with permissions per project and per folder.
+- Sign-in with Google or any OpenID Connect provider. Admins and viewers, with permissions per project and per folder. (Version 2 replaces these with one role for each person, holding every permission: the folders they view or build in, and the databases they use.)
 - Dark and light themes, and a layout that works on phones.
 
 <div align="center">

@@ -38,7 +38,7 @@ Mijhar (مِجهَر, "microscope") turns an organization's own MySQL or MariaDB
 
 - Card types: KPI (one value, or current versus previous with change), line, bar, area, pie, table. Cards sit on a 4-column grid with a position and width.
 - Table explorer: browse, sort, search a column, follow foreign keys (FK jump) with a back button, export CSV.
-- Roles: admin and viewer are ready-made, and an admin writes others. A written role grants folders, to view or to build in (a grant covers everything under it), and apart from them databases to browse in the table explorer. Each person has one role, and an admin may add folders to view and databases to browse for one person. Whoever builds writes no SQL. Running the cards of a dashboard needs no database grant.
+- Roles: each person has exactly one role, and every permission is in it. The admin role is ready-made, may do everything and is never changed; an admin writes the others. A role grants folders, to view or to build in (a grant covers everything under it), and apart from them databases it uses: browsing their tables, asking them questions with the builder and, where its holder builds, writing SQL on them. Whoever builds also manages the folders under the one granted. Running the cards of a dashboard needs no database grant.
 - Read-only always: no writes to the connected databases.
 - Frontend: React, TypeScript strict, Tailwind with logical properties only (start/end, never left/right), Chart.js on canvas, CodeMirror 6 for SQL (always left-to-right), TanStack Table and Virtual.
 - Every visible string comes from the i18n file (`ar.json` now, `en.json` later).
