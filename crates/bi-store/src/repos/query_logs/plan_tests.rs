@@ -6,6 +6,7 @@ use sqlx::{QueryBuilder, Row, Sqlite, SqlitePool};
 
 use super::filter::{GroupKey, LogFilter, UserFilter};
 use super::runs::{self, Cursor, Sort};
+use super::{facets, groups};
 use crate::models::{QuerySource, QueryStatus};
 
 async fn pool() -> (tempfile::TempDir, SqlitePool) {
@@ -115,6 +116,57 @@ async fn a_page_and_its_count_search_an_index() {
                 .await;
                 assert_searches(&page, index, what);
             }
+        }
+    }
+}
+
+type Push = fn(&mut QueryBuilder<Sqlite>, &LogFilter);
+
+#[tokio::test]
+async fn the_groups_search_an_index() {
+    let (_dir, pool) = pool().await;
+    let queries: [(&str, Push); 4] = [
+        ("figures", groups::push_figures),
+        ("strips", |query, filter| {
+            groups::push_strips(query, filter, "[]")
+        }),
+        ("streaks", |query, filter| {
+            groups::push_streaks(query, filter, "[]")
+        }),
+        ("tallies", |query, filter| {
+            groups::push_tallies(query, filter, "[]")
+        }),
+    ];
+    for (what, filter, index) in cases() {
+        for (name, push) in queries {
+            let planned = plan(&pool, |query| push(query, &filter)).await;
+            assert_searches(&planned, index, &format!("{name} of {what}"));
+        }
+    }
+}
+
+#[tokio::test]
+async fn the_counts_of_the_filters_search_an_index() {
+    let (_dir, pool) = pool().await;
+    for (what, filter, index) in cases() {
+        // The count of a filter's own values leaves it out, and so its index.
+        let without = |left_out: bool| match left_out {
+            true => "idx_query_logs_created",
+            false => index,
+        };
+        let queries: [(&str, Push, &str); 4] = [
+            ("statuses", facets::push_statuses, index),
+            ("sources", facets::push_sources, index),
+            ("users", facets::push_users, without(filter.user.is_some())),
+            (
+                "databases",
+                facets::push_databases,
+                without(filter.project_id.is_some()),
+            ),
+        ];
+        for (name, push, index) in queries {
+            let planned = plan(&pool, |query| push(query, &filter)).await;
+            assert_searches(&planned, index, &format!("{name} of {what}"));
         }
     }
 }

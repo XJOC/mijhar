@@ -4,7 +4,7 @@
 use sqlx::FromRow;
 use sqlx::types::chrono::NaiveDateTime;
 
-use crate::models::ChartType;
+use crate::models::{ChartType, QueryStatus};
 
 /// Selected beside the rows of a run or a group, from `projects p`,
 /// `widgets w`, `dashboards d` and `folders f`.
@@ -16,6 +16,15 @@ pub(super) const CARD_COLUMNS: &str = "p.id AS project_id, p.name AS project_nam
 /// The card's dashboard and folder, after `LEFT JOIN widgets w`.
 pub(super) const CARD_JOINS: &str = " LEFT JOIN dashboards d ON d.id = w.dashboard_id \
      LEFT JOIN folders f ON f.id = d.folder_id";
+
+/// One tick of a run strip.
+#[derive(Debug, Clone, PartialEq, Eq, FromRow)]
+pub struct Tick {
+    pub id: i64,
+    pub created_at: NaiveDateTime,
+    pub status: QueryStatus,
+    pub duration_ms: i64,
+}
 
 /// A database, with the timeout its runs are measured against.
 #[derive(Debug, Clone, PartialEq, Eq, FromRow)]

@@ -107,6 +107,11 @@ impl LogParams {
         };
         Ok(Page { sort, after, limit })
     }
+
+    /// The groups have no pages, so a page parameter there is a mistake.
+    pub fn has_no_page(&self) -> bool {
+        self.sort.is_none() && self.cursor.is_none() && self.limit.is_none()
+    }
 }
 
 /// The values of a comma list, spelled as the API writes them. None for no

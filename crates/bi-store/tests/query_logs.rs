@@ -3,9 +3,10 @@ mod common;
 use bi_store::StoreError;
 use bi_store::json_fields::VisualConfig;
 use bi_store::models::{ChartType, QuerySource, QueryStatus};
-use bi_store::repos::query_logs::{self, NewQueryLog};
+use bi_store::repos::query_logs::{self, GroupKey, LogFilter, NewQueryLog};
 use bi_store::repos::widgets::{self, WidgetInput};
 use sqlx::SqlitePool;
+use sqlx::types::chrono::NaiveDateTime;
 
 fn log(project_id: i64, status: QueryStatus) -> NewQueryLog {
     NewQueryLog {
@@ -130,4 +131,53 @@ async fn missing_project_is_not_found() {
         .unwrap_err();
     assert!(matches!(err, StoreError::NotFound));
     assert!(statuses(&pool).await.unwrap().is_empty());
+}
+
+/// `count` cards on one dashboard, for the group limit.
+async fn many_cards(
+    pool: &SqlitePool,
+    project_id: i64,
+    count: i64,
+) -> common::TestResult<Vec<i64>> {
+    let folder = common::folder(pool, "F").await?;
+    let dashboard = common::dashboard(pool, folder.id).await?;
+    let ids = sqlx::query_scalar(
+        "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?) \
+         INSERT INTO widgets (dashboard_id, title, chart_type, sql_query, visual_config_json, \
+         position, width, height, project_id) \
+         SELECT ?, 'c' || i, 'table', 'SELECT 1', '{}', i, 1, 1, ? FROM n RETURNING id",
+    )
+    .bind(count)
+    .bind(dashboard)
+    .bind(project_id)
+    .fetch_all(pool)
+    .await?;
+    Ok(ids)
+}
+
+#[tokio::test]
+async fn at_most_five_hundred_groups_keeping_those_that_may_need_attention() {
+    let (_dir, pool) = common::fresh_db().await.unwrap();
+    let project = common::project(&pool, "sales").await.unwrap();
+    let cards = many_cards(&pool, project.id, 520).await.unwrap();
+    for card in &cards {
+        let mut entry = log(project.id, QueryStatus::Ok);
+        entry.widget_id = Some(*card);
+        query_logs::insert(&pool, &entry).await.unwrap();
+    }
+    // The last card is the oldest by time, and the only one that failed.
+    let broken = cards[519];
+    sqlx::query(
+        "UPDATE query_logs SET status = 'error', \
+         created_at = datetime('now', '-1 day') WHERE widget_id = ?",
+    )
+    .bind(broken)
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    let filter = LogFilter::since(NaiveDateTime::default());
+    let overview = query_logs::overview(&pool, &filter).await.unwrap();
+    assert_eq!(overview.groups.len(), 500);
+    assert_eq!(overview.groups[0].figures.key, GroupKey::Card(broken));
 }

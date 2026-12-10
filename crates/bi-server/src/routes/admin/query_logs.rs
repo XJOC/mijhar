@@ -2,6 +2,11 @@
 //! parameters, so there is none to leave out.
 
 mod body;
+#[cfg(test)]
+mod facets_tests;
+mod groups;
+#[cfg(test)]
+mod groups_tests;
 mod params;
 #[cfg(test)]
 mod runs_tests;
@@ -14,6 +19,7 @@ use bi_store::repos::query_logs;
 use serde::Serialize;
 
 use self::body::RunBody;
+pub use self::groups::groups;
 use self::params::LogParams;
 use crate::auth::AdminUser;
 use crate::dates;

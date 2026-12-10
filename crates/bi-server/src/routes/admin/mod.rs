@@ -78,6 +78,7 @@ pub fn router() -> Router<AppState> {
         )
         .merge(sending_routes())
         .route("/query-logs", get(query_logs::list))
+        .route("/query-logs/groups", get(query_logs::groups))
         .route("/public-links", get(public_links::list))
         .route("/dashboards/{id}/public-links", post(public_links::create))
         .route("/public-links/{id}", delete(public_links::delete))
@@ -182,6 +183,7 @@ mod tests {
         (Method::DELETE, "/api/v1/admin/public-links/1"),
         (Method::PUT, "/api/v1/admin/settings"),
         (Method::GET, "/api/v1/admin/query-logs"),
+        (Method::GET, "/api/v1/admin/query-logs/groups"),
     ];
 
     /// The admin routes a written role that builds may use too, in its folders

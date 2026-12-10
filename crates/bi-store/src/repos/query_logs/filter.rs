@@ -19,6 +19,12 @@ const OWN_GROUP: [(QuerySource, &str); 3] = [
 const CARD_PREFIX: &str = "w";
 const DELETED_PREFIX: &str = "deleted";
 
+/// The group of a run as SQL, over `query_logs l`. It writes what
+/// `GroupKey` prints.
+pub(super) const GROUP_KEY: &str = "CASE WHEN l.widget_id IS NOT NULL THEN 'w' || l.widget_id \
+     WHEN l.source IN ('explorer', 'export', 'editor') THEN l.source || ':' || l.project_id \
+     ELSE 'deleted:' || l.project_id END";
+
 /// What one group holds: a card's runs, or the runs of one database that have
 /// no card.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -43,6 +49,16 @@ impl GroupKey {
             .iter()
             .find(|(_, name)| *name == prefix)
             .map(|(source, _)| Self::Own(*source, id))
+    }
+
+    /// The source a group without a card is named after; `None` for a card,
+    /// whose runs come from many.
+    pub fn source(self) -> Option<QuerySource> {
+        match self {
+            Self::Card(_) => None,
+            Self::Own(source, _) => Some(source),
+            Self::Deleted(_) => Some(QuerySource::Dashboard),
+        }
     }
 
     /// Adds `AND` this group's runs. The conditions name the column each
@@ -83,6 +99,14 @@ impl fmt::Display for GroupKey {
             }
             Self::Deleted(project_id) => write!(f, "{DELETED_PREFIX}:{project_id}"),
         }
+    }
+}
+
+impl TryFrom<String> for GroupKey {
+    type Error = String;
+
+    fn try_from(text: String) -> Result<Self, String> {
+        Self::parse(&text).ok_or_else(|| format!("not a group key: {text}"))
     }
 }
 
