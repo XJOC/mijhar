@@ -96,33 +96,19 @@ function rowColumnsText(count: number, all: number): string {
   return count === 0 ? t('builder.columns_all') : t('builder.columns_some').replace('{count}', String(count)).replace('{all}', String(all));
 }
 
-/**
- * The computed columns and the way to add one. A computed column is a SQL expression, so someone who writes no SQL
- * sees those the card has, named, and cannot open or add one.
- */
+/** The computed columns, which are SQL expressions, and the way to add one. */
 function ComputedColumns({ openKey, onOpen }: Pick<StepProps, 'openKey' | 'onOpen'>) {
-  const { def, writesSql } = useBuilderEnv();
-  if (!writesSql && def.computed.length === 0) {
-    return null;
-  }
+  const { def } = useBuilderEnv();
   return (
     <Pills>
-      {def.computed.map((column, index) =>
-        writesSql ? (
-          <Pill key={column.name} linkKey={null} open={openKey === `computed:${String(index)}`} onOpen={(anchor) => onOpen({ kind: 'computed', index }, anchor)}>
-            <BuilderIcon name="computed" className="text-muted" />
-            <Id>{column.name}</Id>
-            <Word>{t('builder.computed_pill')}</Word>
-          </Pill>
-        ) : (
-          <span key={column.name} className="inline-flex min-h-8 max-w-full flex-wrap items-center gap-x-1.5 rounded-sm border border-seam px-2.5 py-0.75 text-label text-ink">
-            <BuilderIcon name="computed" className="text-muted" />
-            <Id>{column.name}</Id>
-            <Word>{t('build.computed_admin')}</Word>
-          </span>
-        ),
-      )}
-      {writesSql && <AddButton onOpen={(anchor) => onOpen({ kind: 'computed', index: null }, anchor)}>{t('builder.computed_add')}</AddButton>}
+      {def.computed.map((column, index) => (
+        <Pill key={column.name} linkKey={null} open={openKey === `computed:${String(index)}`} onOpen={(anchor) => onOpen({ kind: 'computed', index }, anchor)}>
+          <BuilderIcon name="computed" className="text-muted" />
+          <Id>{column.name}</Id>
+          <Word>{t('builder.computed_pill')}</Word>
+        </Pill>
+      ))}
+      <AddButton onOpen={(anchor) => onOpen({ kind: 'computed', index: null }, anchor)}>{t('builder.computed_add')}</AddButton>
     </Pills>
   );
 }

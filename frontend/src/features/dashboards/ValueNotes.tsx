@@ -15,7 +15,7 @@ function NoteBox({ children }: { children: ReactNode }) {
 
 const SUB = 'text-label text-muted';
 
-/** An admin's way to the filter's setup, where the source is edited. */
+/** The way to the filter's setup, where the source is edited, for whoever may edit it. */
 function SetupLink({ dashboardId, className = '' }: { dashboardId: number; className?: string }) {
   return (
     <Link to={`/dashboards/${String(dashboardId)}/edit`} className={`${buttonClass()} no-underline ${className}`}>
@@ -42,7 +42,7 @@ export function LoadingRows({ multiple }: { multiple: boolean }) {
 
 interface NoteProps {
   name: string;
-  /** The dashboard's id for an admin, who gets the way to the setup; null for a viewer. */
+  /** The dashboard's id for whoever may edit the source, who gets the way to the setup; else null. */
   setupFor: number | null;
 }
 

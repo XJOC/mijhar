@@ -28,10 +28,10 @@ export function valuesOf(result: QueryResult): string[] {
 
 /**
  * "القيم الموجودة" (PROJECT_PLAN section 8): one query per ask, 200 values at most, through `preview-sql`. The
- * editor keeps the lists of the last 20 columns; nothing is read until a person asks. Whoever writes no SQL asks
- * with a question, which the server writes.
+ * editor keeps the lists of the last 20 columns; nothing is read until a person asks. The admin asks with SQL,
+ * anyone else with a question, which the server writes.
  */
-export function useValueSuggestions(projectId: number, writesSql: boolean): ValueSuggestions {
+export function useValueSuggestions(projectId: number, admin: boolean): ValueSuggestions {
   const [cache, setCache] = useState<Map<string, string[]>>(new Map());
   const [status, setStatus] = useState<ValueSuggestions['status']>(null);
   const load = useCallback(
@@ -39,7 +39,7 @@ export function useValueSuggestions(projectId: number, writesSql: boolean): Valu
       const key = suggestionKey(projectId, column);
       setStatus({ key, state: 'loading' });
       apiSend<QueryResult>('POST', `/projects/${String(projectId)}/preview-sql`, {
-        ...(writesSql ? { sql: valueSuggestionSql(column) } : { builder: valueSuggestionQuestion(column) }),
+        ...(admin ? { sql: valueSuggestionSql(column) } : { builder: valueSuggestionQuestion(column) }),
         filters: [],
         values: {},
       })
@@ -49,7 +49,7 @@ export function useValueSuggestions(projectId: number, writesSql: boolean): Valu
         })
         .catch(() => setStatus({ key, state: 'failed' }));
     },
-    [projectId, writesSql],
+    [projectId, admin],
   );
   return { cached: (column) => cache.get(suggestionKey(projectId, column)), status, load };
 }

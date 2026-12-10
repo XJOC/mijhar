@@ -17,7 +17,7 @@ import { holdSave } from './typeConfig';
 import { useBuilderCard, type BuilderCard, type CardAccess } from './useBuilderCard';
 import { useCardRuns } from './useCardRuns';
 import { usePreview, type Preview } from './usePreview';
-import { emptyWidget, setupProblem, toNewWidget, toWidgetBody, validateWidget, widgetToForm, withoutSql, type WidgetForm } from './widgetInput';
+import { emptyWidget, sentCard, setupProblem, toNewWidget, toWidgetBody, validateWidget, widgetToForm, type WidgetForm } from './widgetInput';
 
 /** How the editor was opened when there is no card yet. */
 export interface CardEntry {
@@ -30,8 +30,8 @@ export interface CardEntry {
 }
 
 /** POST for a new widget, PUT for a saved one. */
-function useSaveWidget(dashboard: DashboardView, widget: Widget | null, newCardTab: number | null, writesSql: boolean) {
-  const sent = <T extends WidgetUpdate>(body: T) => (writesSql ? body : withoutSql(body));
+function useSaveWidget(dashboard: DashboardView, widget: Widget | null, newCardTab: number | null, access: CardAccess) {
+  const sent = <T extends WidgetUpdate>(body: T) => sentCard(body, access);
   return useAdminMutation(
     async (body: WidgetForm) => {
       if (widget === null) {
@@ -111,14 +111,13 @@ export function useCardDraft(dashboard: DashboardView, widget: Widget | null, da
   const [saved] = useState<WidgetForm>(() => {
     const starting = startingForm(widget, databaseId, entry);
     // Without the saved SQL, the question's own text is what the card opens with, and nothing has changed yet.
-    return access === 'sql' ? starting : openedForm(starting);
+    return access === 'admin' ? starting : openedForm(starting);
   });
   const [form, setForm] = useState<WidgetForm>(() => openedForm(saved));
   const [values, setValues] = useState<FilterValues>({});
   const preview = usePreview();
-  const widgetId = widget?.id ?? null;
-  const builder = useBuilderCard({ form, setForm, isNew: widget === null, preview, filters: dashboard.filters, values, access, widgetId });
-  const save = useSaveWidget(dashboard, widget, openTab?.id ?? null, access === 'sql');
+  const builder = useBuilderCard({ form, setForm, isNew: widget === null, preview, filters: dashboard.filters, values, access });
+  const save = useSaveWidget(dashboard, widget, openTab?.id ?? null, access);
   // Back to the tab the card is on, or the tab the new card was added to.
   const tabId = widget === null ? (openTab?.id ?? null) : widget.tab_id;
   const backTo = `/dashboards/${String(dashboard.id)}/edit${tabId === null ? '' : `?${TAB_PARAM}=${String(tabId)}`}`;
@@ -147,12 +146,13 @@ export function useCardDraft(dashboard: DashboardView, widget: Widget | null, da
      */
     setDatabase: (database: number) => {
       setForm((current) => ({ ...current, project_id: database }));
-      if (access === 'sql' && form.sql_query.trim() !== '' && !builder.active) {
+      if (access !== 'looks' && form.sql_query.trim() !== '' && !builder.active) {
         runOn(database);
       }
     },
     save,
     backTo,
+    access,
     submit: () => {
       if (!status.saveDisabled) {
         save.mutate(form, {

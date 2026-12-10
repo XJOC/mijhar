@@ -4,11 +4,11 @@ import { Field, inputClass } from '../../components/form';
 import { Skeleton } from '../../components/Skeleton';
 import { t, type MessageKey } from '../../i18n';
 import { LockLine } from '../dashboards/Lock';
-import { VALUES_SOURCES, withSource, type FilterDraft, type ValuesSource } from './filterInput';
+import { queryUnread, VALUES_SOURCES, withSource, type FilterDraft, type ValuesSource } from './filterInput';
 import { Segmented } from './Segmented';
 import type { Preview } from './usePreview';
 
-// The SQL editor and the preview load only for an admin who picks "من استعلام".
+// The SQL editor and the preview load only for who picks "من استعلام".
 const ValuesQueryEditor = lazy(() => import('./ValuesQueryEditor').then((module) => ({ default: module.ValuesQueryEditor })));
 
 export const SOURCE_LABEL: Record<ValuesSource, MessageKey> = {
@@ -51,11 +51,12 @@ export function ValuesSourceGroup({ draft, error, defaultProjectId, onChange, pr
           optionLabel={(source) => t(SOURCE_LABEL[source])}
           onChange={(source) => onChange(withSource(draft, source, defaultProjectId))}
           disabled={held}
-          locked={queryLocked && !held ? { option: 'query', reason: t('lock.values') } : undefined}
+          locked={queryLocked && !held ? { option: 'query', reason: t('lock.values_none') } : undefined}
         />
       </div>
       <p className="text-label text-muted">{t(HINT[draft.source])}</p>
-      {held && draft.source === 'query' && <LockLine>{t('lock.values')}</LockLine>}
+      {/* Held for its database, not for what the admin set up, which the line above the filter says. */}
+      {queryUnread(draft.kept) && <LockLine>{t('lock.values')}</LockLine>}
       {draft.source === 'fixed' && (
         <Field label={t('filters.allowed_values')} hint={t('filters.allowed_values_hint')}>
           {(props) => (

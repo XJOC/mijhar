@@ -38,7 +38,7 @@ function DetachBand({ onStay, onDetach }: { onStay: () => void; onDetach: () => 
 }
 
 /** Why the preview does not run by itself: the tables are big, or one of them is a view with no estimate. */
-export function WaitingReason({ builder }: { builder: BuilderCard }) {
+function WaitingReason({ builder }: { builder: BuilderCard }) {
   const verdict = builder.verdict;
   if (verdict === null || verdict.auto || verdict.reason === 'missing') {
     return null;
@@ -47,7 +47,7 @@ export function WaitingReason({ builder }: { builder: BuilderCard }) {
 }
 
 /** The database's error with its next step. */
-export function PreviewFailure({ error, onRerun }: { error: unknown; onRerun: () => void }) {
+function PreviewFailure({ error, onRerun }: { error: unknown; onRerun: () => void }) {
   return (
     <p role="alert" className="text-label text-down text-pretty">
       {errorMessage(error)} {t('builder.error_next')}{' '}
@@ -77,7 +77,7 @@ function BuilderFoot({ builder, error, onRerun }: { builder: BuilderCard; error:
 }
 
 /** The meta line: reading the tables, running, the failure, or when the preview last ran and how many rows. */
-export function BuilderMeta({ builder, preview }: { builder: BuilderCard; preview: Preview }) {
+function BuilderMeta({ builder, preview }: { builder: BuilderCard; preview: Preview }) {
   if (builder.schema.isPending) {
     return <span className="text-label text-muted">{t('builder.loading_schema')}</span>;
   }

@@ -10,14 +10,12 @@ import { toDashboardUpdate } from '../admin/dashboards/dashboardInput';
 import { contractDef } from '../builder/testDefs';
 import { dashboardQueryKey } from '../dashboards/useDashboard';
 import { WORKSPACE_TREE_KEY } from '../workspace/useWorkspaceTree';
-import { cardAccess } from './cardAccess';
 import { DashboardEditorPage } from './DashboardEditorPage';
 import { holdDrafts, toDrafts, toFiltersUpdate, validateFilterNames, validateValuesSource } from './filterInput';
 import { toPreviewBody } from './previewInput';
 import { EditWidgetPage } from './WidgetEditorPage';
-import { widgetToForm, toWidgetBody, withoutSql } from './widgetInput';
 
-// Someone who is not an admin writes no SQL: the pages draw none, and what they send holds none.
+// Someone who is not an admin writes SQL on the databases their role uses, and on no other.
 
 const person: Me = { id: 2, email: 'b@example.com', name: '', role: 'viewer' };
 
@@ -37,10 +35,12 @@ const question: Widget = {
   project_id: 1,
   builder: contractDef(),
 };
-const sqlCard: Widget = { ...question, id: 10, title: 'By hand', builder: null };
+const sqlCard: Widget = { ...question, id: 10, title: 'By hand', builder: null, sql_query: 'SELECT city FROM orders', rows_sql: null };
+// A card on database 2, which they do not use: no SQL of it is sent.
+const elsewhere: Widget = { ...question, id: 11, title: 'Elsewhere', builder: null, project_id: 2 };
 
 function board(extra: Partial<DashboardView> = {}): DashboardView {
-  return { id: 3, folder_id: 1, title: 'Sales', description: '', filters: [], tabs: [], widgets: [question, sqlCard], can_build: true, lock: null, delete_lock: null, filters_locked: false, ...extra };
+  return { id: 3, folder_id: 1, title: 'Sales', description: '', filters: [], tabs: [], widgets: [question, sqlCard, elsewhere], can_build: true, lock: null, delete_lock: null, filters_locked: false, ...extra };
 }
 
 const tree: WorkspaceTree = {
@@ -68,29 +68,31 @@ function render(path: string, view: DashboardView = board(), seen: WorkspaceTree
 const open = (id: number) => `/cards/${String(id)}/edit?dashboard=3`;
 
 describe('the card editor of someone who is not an admin', () => {
-  test('a question on a database they browse opens in the builder with no SQL block and no rows tab', () => {
+  test('a question on a database they use opens in the builder with its SQL and the rows tab', () => {
     const html = render(open(9));
-    expect(html).toContain(t('builder.side_question'));
-    expect(html).toContain(t('editor.run'));
-    for (const part of [t('builder.sql_generated'), t('builder.edit_sql'), t('editor.rows_tab'), 'SELECT']) {
-      expect(html).not.toContain(part);
+    for (const part of [t('builder.side_question'), t('editor.run'), t('builder.sql_generated'), t('builder.edit_sql'), t('editor.rows_tab'), t('build.databases_used')]) {
+      expect(html).toContain(part);
     }
   });
 
-  test('a SQL card offers its looks and deleting, and says why', () => {
+  test('a SQL card on a database they use opens in the SQL editor', () => {
     const html = render(open(10));
-    expect(html).toContain(t('lock.sql_card'));
-    expect(html).toContain(t('widgets.chart_type'));
-    expect(html).toContain(t('build.delete_card'));
-    for (const part of [t('editor.database'), t('builder.side_question'), t('editor.sql_tab'), 'cm-editor']) {
-      expect(html).not.toContain(part);
+    for (const part of [t('editor.database'), t('editor.sql_tab'), t('editor.rows_tab')]) {
+      expect(html).toContain(part);
     }
+    expect(html).not.toContain(t('lock.database'));
   });
 
-  test('a question on a database they do not browse offers its looks and says why', () => {
-    const html = render(open(9), board(), { ...tree, databases: [] });
-    expect(html).toContain(t('lock.question'));
-    expect(html).not.toContain(t('builder.side_question'));
+  test('a card on a database they do not use offers its looks and deleting, and says what it takes', () => {
+    for (const id of [9, 11]) {
+      const html = render(open(id), board(), { ...tree, databases: id === 9 ? [] : tree.databases });
+      expect(html).toContain(t('lock.database'));
+      expect(html).toContain(t('widgets.chart_type'));
+      expect(html).toContain(t('build.delete_card'));
+      for (const part of [t('editor.database'), t('builder.side_question'), t('editor.sql_tab'), 'cm-editor']) {
+        expect(html).not.toContain(part);
+      }
+    }
   });
 
   test('a card with an alert, or a dashboard with a public link, opens on its lock alone', () => {
@@ -105,15 +107,6 @@ describe('the card editor of someone who is not an admin', () => {
   test('where they do not build, the page is closed', () => {
     expect(render(open(9), board({ can_build: false }))).toContain(t('build.forbidden'));
   });
-
-  test('which editor a card opens in follows what it is and what they browse', () => {
-    const browsed = [{ id: 1 }];
-    expect(cardAccess(true, null, [])).toBe('sql');
-    expect(cardAccess(false, null, browsed)).toBe('question');
-    expect(cardAccess(false, { builder: contractDef(), project_id: 1 }, browsed)).toBe('question');
-    expect(cardAccess(false, { builder: contractDef(), project_id: 2 }, browsed)).toBe('looks');
-    expect(cardAccess(false, { builder: null, project_id: 1 }, browsed)).toBe('looks');
-  });
 });
 
 const queried: DashboardFilter = { name: 'city', label: 'City', kind: 'text', multiple: true, allowed_values: [], values_query: { project_id: 1 } };
@@ -127,10 +120,10 @@ describe('edit mode for a builder', () => {
     expect(html).not.toContain(t('tabs.section_title'));
   });
 
-  test('an alert card is marked and keeps no controls, and the SQL card says whose query it is', () => {
-    const html = render('/dashboards/3/edit', board({ delete_lock: 'alerts', widgets: [{ ...question, locked: true }, sqlCard] }));
+  test('an alert card is marked and keeps no controls, and a card on a database of no one’s role says so', () => {
+    const html = render('/dashboards/3/edit', board({ delete_lock: 'alerts', widgets: [{ ...question, locked: true }, sqlCard, elsewhere] }));
     expect(html).toContain(t('lock.has_alert'));
-    expect(html).toContain(t('build.admin_query'));
+    expect(html.split(t('build.other_database'))).toHaveLength(2);
     expect(html).toContain(`aria-label="${t('lock.card_label')}"`);
     expect(html).not.toContain('href="/cards/9/edit');
     expect(html).toContain('href="/cards/10/edit?dashboard=3"');
@@ -144,11 +137,23 @@ describe('edit mode for a builder', () => {
     expect(html).not.toContain(t('filters.remove'));
   });
 
-  test('a filter of their own may be changed, though not given a query', () => {
+  test('a filter of their own may be changed, and given a query on a database they use', () => {
     const html = render('/dashboards/3/edit', board({ filters: [typed] }));
     expect(html).not.toContain(t('lock.filter'));
     expect(html).toContain(t('filters.remove'));
+    expect(html).not.toContain(t('lock.values_none'));
+  });
+
+  test('with no database to write on, a query is not theirs to give', () => {
+    const html = render('/dashboards/3/edit', board({ filters: [typed] }), { ...tree, databases: [] });
+    expect(html).toContain(t('lock.values_none'));
+  });
+
+  test('a query of a database they do not use is held, and says why once', () => {
+    const html = render('/dashboards/3/edit', board({ filters: [queried] }));
     expect(html).toContain(t('lock.values'));
+    expect(html).not.toContain(t('lock.filter'));
+    expect(html).not.toContain(t('filters.remove'));
   });
 });
 
@@ -174,10 +179,5 @@ describe('what a builder sends', () => {
   test('only a query list is held where the server holds nothing else', () => {
     const drafts = holdDrafts(toDrafts([queried, typed]), [queried, typed], false);
     expect(drafts.map((draft) => draft.kept !== undefined)).toEqual([true, false]);
-  });
-
-  test('a card carries its question and no SQL', () => {
-    const form = { ...widgetToForm({ ...question, chart_type: 'table', project_id: 1 }), sql_query: 'SELECT 1' };
-    expect(withoutSql(toWidgetBody(question, form))).toMatchObject({ sql_query: '', rows_sql: null, builder: contractDef(), project_id: 1 });
   });
 });

@@ -10,7 +10,6 @@ import { inputClass } from '../../components/form';
 import { Icon } from '../../components/icons';
 import { t } from '../../i18n';
 import { useAdminMutation } from '../admin/adminQueries';
-import { isTextCard } from '../dashboards/cardKind';
 import { cardEditorPath } from '../dashboards/cardTools';
 import { LockButton } from '../dashboards/Lock';
 import { cardGlyph, cardListTitle, cardSizeWords, cardTypeLabel } from './cardLabels';
@@ -25,8 +24,8 @@ interface WidgetRowProps {
   tabs: readonly Tab[];
   /** The dashboard and the sidebar, refetched after a delete. */
   invalidate: readonly QueryKey[];
-  /** A builder is told which cards hold a query the admin wrote. */
-  admin: boolean;
+  /** The card reads a database the person does not use, so only its looks are theirs. */
+  foreign: boolean;
   first: boolean;
   last: boolean;
   /** A move or a width change of any widget is in flight. */
@@ -66,21 +65,20 @@ function TabSelect({ widget, tabs, disabled, onChange }: { widget: Widget; tabs:
   );
 }
 
-/** What a builder should know of a card before opening it: its alert locks it, or its query is the admin's. */
-function RowTags({ widget, admin }: { widget: Widget; admin: boolean }) {
-  const written = !admin && widget.builder === null && !isTextCard(widget);
-  if (widget.locked !== true && !written) {
+/** What a builder should know of a card before opening it: its alert locks it, or its database is not theirs. */
+function RowTags({ widget, foreign }: { widget: Widget; foreign: boolean }) {
+  if (widget.locked !== true && !foreign) {
     return null;
   }
   return (
     <span className="ms-2 inline-flex h-5.5 items-center gap-1.5 rounded-sm border border-seam-strong px-2 align-middle text-label-small text-muted">
       {widget.locked === true && <Icon name="lock" size={12} />}
-      {widget.locked === true ? t('lock.has_alert') : t('build.admin_query')}
+      {widget.locked === true ? t('lock.has_alert') : t('build.other_database')}
     </span>
   );
 }
 
-function RowTitle({ widget, admin }: { widget: Widget; admin: boolean }) {
+function RowTitle({ widget, foreign }: { widget: Widget; foreign: boolean }) {
   return (
     // A line of its own on phones, where the row's controls would squeeze the name away.
     <span className="flex min-w-0 flex-1 items-center gap-3 max-phone:basis-full">
@@ -96,7 +94,7 @@ function RowTitle({ widget, admin }: { widget: Widget; admin: boolean }) {
         <span className="text-label-small text-muted">
           {t(cardTypeLabel(widget))}
           {widget.chart_type === 'heading' ? '' : `${t('list.comma')} ${cardSizeWords(widget)}`}
-          <RowTags widget={widget} admin={admin} />
+          <RowTags widget={widget} foreign={foreign} />
         </span>
       </span>
     </span>
@@ -125,7 +123,7 @@ function CardSizes({ widget, saving, onSave }: { widget: Widget; saving: boolean
   );
 }
 
-export function WidgetRow({ widget, tabs, invalidate, admin, first, last, saving, movable, onSave, onMove, onMoveToTab }: WidgetRowProps) {
+export function WidgetRow({ widget, tabs, invalidate, foreign, first, last, saving, movable, onSave, onMove, onMoveToTab }: WidgetRowProps) {
   const remove = useAdminMutation(() => apiSend<never>('DELETE', `/admin/widgets/${String(widget.id)}`), invalidate);
   // The row fades out as the card leaves the list for another tab.
   const [leaving, setLeaving] = useState(false);
@@ -135,7 +133,7 @@ export function WidgetRow({ widget, tabs, invalidate, admin, first, last, saving
 
   return (
     <li className={`flex flex-wrap items-center gap-2 py-3 transition-opacity duration-150 ease-standard ${leaving ? 'opacity-0' : ''}`}>
-      <RowTitle widget={widget} admin={admin} />
+      <RowTitle widget={widget} foreign={foreign} />
       {tabs.length > 0 && !locked && (
         <TabSelect
           widget={widget}

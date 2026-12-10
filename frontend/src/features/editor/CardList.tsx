@@ -1,3 +1,4 @@
+import type { QueryKey } from '@tanstack/react-query';
 import { Link } from 'react-router';
 
 import { apiSend } from '../../api/client';
@@ -15,6 +16,7 @@ import { dashboardQueryKey } from '../dashboards/useDashboard';
 import { useWorkspaceTree, WORKSPACE_TREE_KEY } from '../workspace/useWorkspaceTree';
 import { cardListTitle } from './cardLabels';
 import type { TabStatus } from './useTabActions';
+import { sentCard } from './widgetInput';
 import { WidgetRow } from './WidgetRow';
 import { moveToTab, moveWidget, type WidgetChange } from './widgetList';
 
@@ -42,23 +44,15 @@ function EntryText({ label, hint }: { label: string; hint: string }) {
   );
 }
 
-/**
- * The query card's entry as someone who is not an admin reads it: a question from the builder, or why they can
- * make none (they browse no MySQL or MariaDB database).
- */
-function useQuestionEntry(admin: boolean): { label: string; hint: string; locked: boolean } | null {
+/** The databases the person's role uses, by id; the admin uses every one, so theirs are not asked. */
+function useUsedDatabases(): ReadonlySet<number> {
   const tree = useWorkspaceTree();
-  if (admin) {
-    return null;
-  }
-  const browses = tree.data?.databases.some((database) => database.kind === 'mysql' && database.is_active) === true;
-  return { label: t('build.question_card'), hint: browses ? t('build.question_card_hint') : t('build.none_browsed'), locked: !browses };
+  return new Set(tree.data?.databases.map((database) => database.id));
 }
 
 /** The region's one primary action: a query card, a text, or a heading, added to the open tab. */
-function AddCardMenu({ dashboardId, tab, admin }: { dashboardId: number; tab: Tab | null; admin: boolean }) {
+function AddCardMenu({ dashboardId, tab, noDatabase }: { dashboardId: number; tab: Tab | null; noDatabase: boolean }) {
   const tabQuery = tab === null ? '' : `tab=${String(tab.id)}`;
-  const question = useQuestionEntry(admin);
   return (
     <Popover
       align="end"
@@ -73,9 +67,10 @@ function AddCardMenu({ dashboardId, tab, admin }: { dashboardId: number; tab: Ta
       {(close) => (
         <div className="w-65">
           {ADD_ENTRIES.map((entry) => {
-            const own = entry.label === 'tabs.add_card_query' ? question : null;
-            const words = <EntryText label={own?.label ?? t(entry.label)} hint={own?.hint ?? t(entry.hint)} />;
-            if (own?.locked === true) {
+            // A query card reads a database; with none to use, only text and headings are theirs to add.
+            const locked = noDatabase && entry.label === 'tabs.add_card_query';
+            const words = <EntryText label={t(entry.label)} hint={t(locked ? 'build.none_used' : entry.hint)} />;
+            if (locked) {
               return (
                 <button key={entry.label} type="button" aria-disabled="true" className={`${ENTRY} text-muted`}>
                   <Icon name="lock" className="text-muted" />
@@ -116,22 +111,31 @@ interface CardListProps {
   onStatus: (status: TabStatus | null) => void;
 }
 
-/** The cards of the open tab in the order the viewer sees them, with the way to add one. */
-export function CardList({ dashboard, tab, admin, onStatus }: CardListProps) {
-  const invalidate = [dashboardQueryKey(dashboard.id), WORKSPACE_TREE_KEY];
-  const save = useAdminMutation(
+/** Sends the cards a move or a size changed. */
+function useSaveChanges(dashboard: DashboardView, admin: boolean, invalidate: readonly QueryKey[]) {
+  return useAdminMutation(
     (changes: WidgetChange[]) =>
       Promise.all(
         changes.map(async (change) => {
           // Only a size choice changes the size, and it comes alone.
           await settleSize(dashboard.id, dashboard.widgets, change.id, change.body);
-          return apiSend<Widget>('PUT', `/admin/widgets/${String(change.id)}`, change.body);
+          // A move or a size sends the card whole, so it goes by the same rules as a save.
+          const body = 'builder' in change.body ? sentCard(change.body, admin ? 'admin' : 'uses') : change.body;
+          return apiSend<Widget>('PUT', `/admin/widgets/${String(change.id)}`, body);
         }),
       ),
     invalidate,
   );
+}
+
+/** The cards of the open tab in the order the viewer sees them, with the way to add one. */
+export function CardList({ dashboard, tab, admin, onStatus }: CardListProps) {
+  const invalidate = [dashboardQueryKey(dashboard.id), WORKSPACE_TREE_KEY];
+  const save = useSaveChanges(dashboard, admin, invalidate);
   const ordered = orderWidgets(dashboard.widgets);
   const widgets = tabWidgets(ordered, tab);
+  const used = useUsedDatabases();
+  const foreign = (widget: Widget) => !admin && widget.project_id !== null && !used.has(widget.project_id);
   // An arranged tab's order is its places, which the server keeps: moving up and down would do nothing.
   const arranged = isArranged(widgets);
   // A move renumbers the cards it passes, so one that would write to a locked card is not offered.
@@ -152,7 +156,7 @@ export function CardList({ dashboard, tab, admin, onStatus }: CardListProps) {
           {tab === null ? t('tabs.cards_all') : t('tabs.cards_of').replace('{name}', tab.name)}
           <span className="ms-1.5 font-mono text-mono-small font-normal text-muted">{widgets.length}</span>
         </h3>
-        <AddCardMenu dashboardId={dashboard.id} tab={tab} admin={admin} />
+        <AddCardMenu dashboardId={dashboard.id} tab={tab} noDatabase={!admin && used.size === 0} />
       </div>
       {widgets.length === 0 ? (
         <p className="text-control text-muted">{tab === null ? t('widgets.empty') : t('tabs.empty_list').replace('{name}', tab.name)}</p>
@@ -164,7 +168,7 @@ export function CardList({ dashboard, tab, admin, onStatus }: CardListProps) {
               widget={widget}
               tabs={dashboard.tabs}
               invalidate={invalidate}
-              admin={admin}
+              foreign={foreign(widget)}
               first={index === 0 || writesLocked(index, -1)}
               last={index === widgets.length - 1 || writesLocked(index, 1)}
               saving={save.isPending}

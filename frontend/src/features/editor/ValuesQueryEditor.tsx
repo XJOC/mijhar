@@ -1,15 +1,16 @@
 import { useId } from 'react';
 
-import type { Project } from '../../api/types';
+import type { WorkspaceDatabase } from '../../api/types';
 import { Field, inputClass } from '../../components/form';
 import { QueryView } from '../../components/QueryView';
 import { Skeleton } from '../../components/Skeleton';
 import { plural, t, type MessageKey } from '../../i18n';
-import { useProjects } from '../admin/adminQueries';
+import { useMe } from '../auth/useMe';
 import { formatNumber } from '../dashboards/charts/format';
 import { formatRunTime } from '../dashboards/runTime';
 import { readValueList } from '../dashboards/valueList';
 import { useSchema } from '../explorer/schema';
+import { useCardDatabases } from './cardAccess';
 import type { FilterDraft } from './filterInput';
 import { RunButton } from './RunButton';
 import { SqlEditor } from './SqlEditor';
@@ -67,7 +68,7 @@ function SqlFoot({ error }: { error: MessageKey | undefined }) {
   );
 }
 
-function QueryForm({ draft, onChange, error, projects, preview, previewPrimary }: ValuesQueryEditorProps & { projects: readonly Project[] }) {
+function QueryForm({ draft, onChange, error, databases, preview, previewPrimary }: ValuesQueryEditorProps & { databases: readonly WorkspaceDatabase[] }) {
   const labelId = useId();
   const schema = useSchema(draft.queryProjectId ?? 0, draft.queryProjectId !== null);
   const blank = draft.querySql.trim() === '' || draft.queryProjectId === null;
@@ -94,7 +95,7 @@ function QueryForm({ draft, onChange, error, projects, preview, previewPrimary }
             className={inputClass}
           >
             {draft.queryProjectId === null && <option value="">{t('filters.values_project_pick')}</option>}
-            {projects.map((project) => (
+            {databases.map((project) => (
               <option key={project.id} value={project.id}>
                 {project.name}
               </option>
@@ -119,12 +120,12 @@ function QueryForm({ draft, onChange, error, projects, preview, previewPrimary }
   );
 }
 
-/** The project and the SQL with its run bar, for a filter whose values come from a query. */
+/** The database and the SQL with its run bar, for a filter whose values come from a query. */
 export function ValuesQueryEditor(props: ValuesQueryEditorProps) {
-  const projects = useProjects();
+  const { query, databases } = useCardDatabases(useMe().data?.role === 'admin');
   return (
-    <QueryView query={projects} loading={<Skeleton lines={4} />}>
-      {(list) => <QueryForm {...props} projects={list} />}
+    <QueryView query={query} loading={<Skeleton lines={4} />}>
+      {() => <QueryForm {...props} databases={databases ?? []} />}
     </QueryView>
   );
 }

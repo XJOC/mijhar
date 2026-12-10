@@ -13,31 +13,23 @@ interface CardDatabases {
   databases: readonly WorkspaceDatabase[] | null;
 }
 
-/**
- * The databases a card can be put on. An admin's list holds every one; anyone else writes questions only, on the
- * MySQL and MariaDB databases they browse, which the tree lists.
- */
+/** The databases a card can be put on: every one for the admin, else those the person uses, which the tree lists. */
 export function useCardDatabases(admin: boolean): CardDatabases {
   const projects = useProjects(admin);
   const tree = useWorkspaceTree();
   if (admin) {
     return { query: projects, databases: projects.data ?? null };
   }
-  return { query: tree, databases: tree.data?.databases.filter((database) => database.kind === 'mysql') ?? null };
+  return { query: tree, databases: tree.data?.databases ?? null };
 }
 
 /**
- * What this person may write of a card, which decides the editor it opens in. Someone who is not an admin changes
- * a question only on a database they browse; of a SQL card, or any other question, the looks are theirs.
- * `databases` is the list above, and `widget` is null for a new card.
+ * What this person may write of a card, which is a question about the database it reads: of one they use, its query,
+ * of any other only its looks. `databases` is the list above, and `widget` is null for a new card.
  */
-export function cardAccess(admin: boolean, widget: Pick<QueryWidget, 'builder' | 'project_id'> | null, databases: readonly Pick<WorkspaceDatabase, 'id'>[]): CardAccess {
+export function cardAccess(admin: boolean, widget: Pick<QueryWidget, 'project_id'> | null, databases: readonly Pick<WorkspaceDatabase, 'id'>[]): CardAccess {
   if (admin) {
-    return 'sql';
+    return 'admin';
   }
-  if (widget === null) {
-    return 'question';
-  }
-  const browsed = databases.some((database) => database.id === widget.project_id);
-  return browsed && widget.builder !== null && widget.builder !== undefined ? 'question' : 'looks';
+  return widget === null || databases.some((database) => database.id === widget.project_id) ? 'uses' : 'looks';
 }

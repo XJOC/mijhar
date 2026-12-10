@@ -13,7 +13,7 @@ interface ValueListPanelProps {
   filter: DashboardFilter;
   applied: readonly string[];
   query: FilterValuesQuery;
-  /** The dashboard's id when the viewer is an admin, who gets the way to the filter's setup. */
+  /** The dashboard's id when the viewer may edit the filter's source, who gets the way to its setup. */
   setupFor: number | null;
   onApply: (values: string[]) => void;
   onClose: () => void;

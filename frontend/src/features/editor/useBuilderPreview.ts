@@ -1,6 +1,5 @@
 import { useEffect, useRef } from 'react';
 
-import type { BuilderDef } from '../../api/builder';
 import type { DashboardFilter, FilterValues, PreviewSource } from '../../api/types';
 import { PreviewScheduler } from '../builder/previewScheduler';
 import { toPreviewBody } from './previewInput';
@@ -19,7 +18,7 @@ interface BuilderPreviewInput {
   /** The text the preview runs, with the row cap when the question has no summary; null when there is none to run. */
   sql: string | null;
   /** The question behind the text, with the same cap, for whoever sends no SQL; null for an admin. */
-  question: { builder: BuilderDef; widget_id?: number } | null;
+  question: PreviewSource | null;
   projectId: number;
   filters: readonly DashboardFilter[];
   values: FilterValues;

@@ -29,7 +29,7 @@ interface PreviewCardProps {
   builder?: BuilderCardState;
   /** The preview shows the first 100 rows of a question with no summary, and the stamp says so. */
   capped?: boolean;
-  /** False for someone who writes no SQL, whose card is never told about a query. */
+  /** False with looks alone, whose card is never told about a query. */
   writesSql?: boolean;
 }
 
