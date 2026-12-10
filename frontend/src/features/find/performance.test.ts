@@ -23,6 +23,7 @@ const LARGE: SearchIndex = {
     tables: times(500, (at) => ({ name: `order_items_${String(at)}`, approx_rows: at })),
     tables_unavailable: false as const,
   })),
+  questions: [],
   truncated: false,
 };
 

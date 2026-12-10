@@ -23,8 +23,10 @@ export interface SearchIndex {
   folders: SearchFolder[];
   /** By title. */
   dashboards: SearchDashboard[];
-  /** Cards that run a query, in the order of their dashboards, then by position. */
+  /** Cards that run a query, in the order of their dashboards, then by position; a saved question's are left out. */
   cards: SearchCard[];
+  /** The saved questions of the visible folders. */
+  questions: SearchQuestion[];
   /** The databases the user browses that are on, by name. */
   databases: SearchDatabase[];
   /** Cards past the first 20,000 were left out. */
@@ -47,6 +49,13 @@ export interface SearchDashboard {
 export interface SearchCard {
   id: number;
   dashboard_id: number;
+  title: string;
+  chart_type: ChartType;
+}
+
+export interface SearchQuestion {
+  id: number;
+  folder_id: number;
   title: string;
   chart_type: ChartType;
 }

@@ -22,6 +22,12 @@ export interface CardEntry extends Named {
   chartType: ChartType;
 }
 
+export interface QuestionEntry extends Named {
+  chartType: ChartType;
+  /** The folders on the way to it: its project first, its own folder last. */
+  path: readonly SearchFolder[];
+}
+
 export interface DashboardEntry extends Named {
   /** The folders on the way to it: its project first, its own folder last. */
   path: readonly SearchFolder[];
@@ -45,6 +51,7 @@ export interface DatabaseEntry {
 export interface Prepared {
   folders: FolderEntry[];
   dashboards: DashboardEntry[];
+  questions: QuestionEntry[];
   databases: DatabaseEntry[];
   /** Cards past the server's limit are not in the index. */
   truncated: boolean;
@@ -88,9 +95,14 @@ export function prepareIndex(index: SearchIndex): Prepared {
   for (const card of index.cards) {
     dashboards.get(card.dashboard_id)?.cards.push({ ...named(card.id, card.title), chartType: card.chart_type });
   }
+  const questions = index.questions.flatMap((question): QuestionEntry[] => {
+    const folder = folders.get(question.folder_id);
+    return folder === undefined ? [] : [{ ...named(question.id, question.title), chartType: question.chart_type, path: folder.path }];
+  });
   return {
     folders: [...folders.values()],
     dashboards: [...dashboards.values()],
+    questions,
     databases: index.databases.map(databaseEntry),
     truncated: index.truncated,
   };

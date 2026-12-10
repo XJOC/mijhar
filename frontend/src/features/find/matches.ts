@@ -1,7 +1,7 @@
 // What a query finds, grouped by project and by database, each group in rank
 // order (docs/design/find.md, "Ranking"). The type tabs and the open cards
 // read this again without matching again (rows.ts).
-import type { CardEntry, DashboardEntry, DatabaseEntry, FolderEntry, Prepared, TableEntry } from './indexModel';
+import type { CardEntry, DashboardEntry, DatabaseEntry, FolderEntry, Prepared, QuestionEntry, TableEntry } from './indexModel';
 import { matchScore, searchWords } from './matching';
 
 /** Where the person is, from the address. */
@@ -24,6 +24,7 @@ export interface ProjectMatches {
   id: number;
   name: string;
   blocks: Block[];
+  questions: QuestionEntry[];
   folders: FolderEntry[];
 }
 
@@ -37,6 +38,7 @@ export interface DatabaseMatches {
 export interface Counts {
   all: number;
   dashboard: number;
+  question: number;
   card: number;
   table: number;
   folder: number;
@@ -102,9 +104,9 @@ function inGroupOrder<T extends { id: number; name: string }>(groups: T[], curre
 }
 
 function projectMatches(prepared: Prepared, words: readonly string[], here: Here): ProjectMatches[] {
-  const groups = new Map<number, { id: number; name: string; blocks: Ranked<Block>[]; folders: FolderEntry[] }>();
+  const groups = new Map<number, { id: number; name: string; blocks: Ranked<Block>[]; questions: QuestionEntry[]; folders: FolderEntry[] }>();
   const groupOf = (project: { id: number; name: string }) => {
-    const group = groups.get(project.id) ?? { id: project.id, name: project.name, blocks: [], folders: [] };
+    const group = groups.get(project.id) ?? { id: project.id, name: project.name, blocks: [], questions: [], folders: [] };
     groups.set(project.id, group);
     return group;
   };
@@ -113,6 +115,12 @@ function projectMatches(prepared: Prepared, words: readonly string[], here: Here
     const project = dashboard.path[0];
     if (block !== null && project !== undefined) {
       groupOf(project).blocks.push(block);
+    }
+  }
+  for (const question of inRank(ranked(prepared.questions, words))) {
+    const project = question.path[0];
+    if (project !== undefined) {
+      groupOf(project).questions.push(question);
     }
   }
   for (const folder of inRank(ranked(prepared.folders, words))) {
@@ -140,9 +148,10 @@ function countMatches(projects: readonly ProjectMatches[], databases: readonly D
   const blocks = projects.flatMap((project) => project.blocks);
   const dashboard = blocks.filter((block) => block.own !== null).length;
   const card = blocks.reduce((sum, block) => sum + block.cards.length, 0);
+  const question = projects.reduce((sum, project) => sum + project.questions.length, 0);
   const folder = projects.reduce((sum, project) => sum + project.folders.length, 0);
   const table = databases.reduce((sum, database) => sum + database.tables.length, 0);
-  return { all: dashboard + card + folder + table, dashboard, card, table, folder };
+  return { all: dashboard + question + card + folder + table, dashboard, question, card, table, folder };
 }
 
 /** Every match of the query. An empty one finds nothing. */
