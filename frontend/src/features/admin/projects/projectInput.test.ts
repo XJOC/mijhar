@@ -204,3 +204,51 @@ describe('a saved password is only kept for the address it was entered for', () 
     expect(same.ok && same.body.connection?.password).toBeNull();
   });
 });
+
+describe('parseProjectForm for a SQLite file', () => {
+  const lite = { ...envMethod, kind: 'sqlite' as const, db_name: '', env_url_key: 'SALES_DB_FILE' };
+
+  it('sends main as the database, whatever the form holds', () => {
+    for (const typed of ['', 'sales', 'MAIN', ' main ']) {
+      const result = parseProjectForm({ ...lite, db_name: typed });
+      expect(result.ok && result.body.db_name).toBe('main');
+    }
+  });
+
+  it('is a variable and no connection, with the name checked as for any other kind', () => {
+    expect(parseProjectForm(lite)).toEqual({
+      ok: true,
+      body: {
+        name: 'المبيعات',
+        slug: 'sales',
+        kind: 'sqlite',
+        env_url_key: 'SALES_DB_FILE',
+        connection: null,
+        db_name: 'main',
+        ...LIMITS,
+        is_active: true,
+      },
+    });
+    expect(parseProjectForm({ ...lite, env_url_key: 'not valid' })).toEqual({
+      ok: false,
+      errors: { env_url_key: 'projects.env_key_invalid' },
+    });
+  });
+
+  it('is read back from a saved project as it was saved', () => {
+    const saved: Project = {
+      id: 4,
+      name: 'Lite',
+      slug: 'lite',
+      kind: 'sqlite',
+      env_url_key: 'SALES_DB_FILE',
+      connection: null,
+      db_name: 'main',
+      ...LIMITS,
+      is_active: true,
+    };
+    const form = projectToForm(saved);
+    expect(form).toMatchObject({ kind: 'sqlite', method: 'env', env_url_key: 'SALES_DB_FILE', db_name: 'main' });
+  });
+});
+

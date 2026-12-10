@@ -30,9 +30,22 @@ pub(crate) fn classify<'a>(
     ctx: &Context<'_>,
     targets: &'a Targets,
 ) -> Result<NativeCard<'a>, Skip> {
-    let (database, target) = classify::mapped_database(card, targets)?;
+    // The database first: an unmapped one is the reason to report.
+    classify::mapped_database(card, targets)?;
     let params = params(dashcard, dashboard).map_err(Skip::Builder)?;
-    let translated = mbql::translate(ctx, card, &params).map_err(Skip::Builder)?;
+    translate(card, &params, ctx, targets)
+}
+
+/// The card with `params` as the optional blocks of its SQL, checked as a
+/// SQL card is.
+pub(crate) fn translate<'a>(
+    card: &'a Card,
+    params: &[Param],
+    ctx: &Context<'_>,
+    targets: &'a Targets,
+) -> Result<NativeCard<'a>, Skip> {
+    let (database, target) = classify::mapped_database(card, targets)?;
+    let translated = mbql::translate(ctx, card, params).map_err(Skip::Builder)?;
     classify::check_sql(&translated.sql, &translated.variables, &target.db_name)?;
     let columns = translated
         .columns
@@ -53,12 +66,13 @@ pub(crate) fn classify<'a>(
             aggregations: translated.aggregations,
             definition: translated.definition,
         }),
+        question: None,
     })
 }
 
 /// One `Param` per dashboard filter mapped to the card. A mapping whose
 /// filter the dashboard does not define is a leftover and is ignored.
-fn params(dashcard: &DashCard, dashboard: &Dashboard) -> Result<Vec<Param>, Refusal> {
+pub(crate) fn params(dashcard: &DashCard, dashboard: &Dashboard) -> Result<Vec<Param>, Refusal> {
     let mut out: Vec<Param> = Vec::new();
     for mapping in &dashcard.parameter_mappings {
         let Some(parameter) = dashboard

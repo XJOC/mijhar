@@ -77,8 +77,9 @@ pub(crate) struct Resolved {
     /// The export has `databases.json`. An older one has not, and then every
     /// database needs `--map` until it is exported again.
     pub(crate) listed: bool,
-    /// Slugs of the projects some question moves into. A project nothing
-    /// moves into is neither created nor reported.
+    /// Slugs of the projects some question moves into, saved or on a
+    /// dashboard. A project nothing moves into is neither created nor
+    /// reported.
     used: HashSet<String>,
 }
 
@@ -472,17 +473,24 @@ mod tests {
     }
 
     #[test]
-    fn only_the_projects_a_dashboard_moves_into_count_as_used() {
+    fn only_the_projects_a_question_moves_into_count_as_used() {
         let databases = json!([
             database(2, "Shop", "a", "shop"),
-            database(3, "Crm", "b", "crm")
+            database(3, "Crm", "b", "crm"),
+            database(4, "Ops", "c", "ops")
         ]);
-        let mut export = export(Some(databases), &[2, 3]);
+        let mut export = export(Some(databases), &[2, 3, 4]);
         for card in &mut export.cards {
+            // The card on database 4 is no SELECT, so it moves nowhere.
+            let sql = match card.id {
+                104 => "DELETE FROM t",
+                _ => "SELECT 1",
+            };
             card.dataset_query =
-                serde_json::from_value(json!({"type": "native", "native": {"query": "SELECT 1"}}))
+                serde_json::from_value(json!({"type": "native", "native": {"query": sql}}))
                     .unwrap();
         }
+        // Card 102 is on no dashboard: its saved question moves all the same.
         export.dashboards = serde_json::from_value(
             json!([{"id": 1, "name": "D", "dashcards": [{"card_id": 103}]}]),
         )
@@ -491,6 +499,6 @@ mod tests {
         let plan = crate::plan::plan(&export, &out.targets(), &crate::plan::Existing::default());
         out.mark_used(&plan);
         let slugs: Vec<_> = out.new_projects().map(|p| p.slug.as_str()).collect();
-        assert_eq!(slugs, ["crm"]);
+        assert_eq!(slugs, ["shop", "crm"]);
     }
 }

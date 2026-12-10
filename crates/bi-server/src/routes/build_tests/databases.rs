@@ -102,14 +102,14 @@ async fn a_database_that_is_off_takes_no_new_question() {
     }
 }
 
-/// A database of kind `postgres`, which the builders' role also uses.
-async fn postgres(world: &World) -> i64 {
+/// A database of the kind given, which the builders' role also uses.
+async fn other(world: &World, kind: &str, db_name: &str) -> i64 {
     let input = ProjectInput {
-        name: "pg".to_owned(),
-        slug: "pg".to_owned(),
-        kind: "postgres".to_owned(),
-        connection: ConnectionInput::EnvUrl("PG_URL".to_owned()),
-        db_name: "public".to_owned(),
+        name: kind.to_owned(),
+        slug: kind.to_owned(),
+        kind: kind.to_owned(),
+        connection: ConnectionInput::EnvUrl("OTHER_URL".to_owned()),
+        db_name: db_name.to_owned(),
         max_connections: 3,
         max_rows: 5000,
         max_bytes: 8_388_608,
@@ -138,8 +138,14 @@ async fn postgres(world: &World) -> i64 {
 /// builder or for the admin's preview.
 #[tokio::test]
 async fn no_sql_is_written_for_a_database_that_is_not_mysql() {
+    for (kind, db_name) in [("postgres", "public"), ("sqlite", "main")] {
+        refuses_every_question(kind, db_name).await;
+    }
+}
+
+async fn refuses_every_question(kind: &str, db_name: &str) {
     let world = world().await;
-    let pg = postgres(&world).await;
+    let pg = other(&world, kind, db_name).await;
     let card = world.plain_card(world.on_sales, world.sales).await;
     let before = world.written(world.on_sales).await;
     let mut named = question();

@@ -13,8 +13,8 @@ use bi_engine::EngineError;
 use bi_engine::executor::{Format, Status};
 use bi_engine::source::Sources;
 use sqlite_support::{
-    FOLDER, LINK, LOCKED, MISSING, NOT_A_DATABASE, NOT_SQLITE, PIPE, RELATIVE, SALES, SWAP, UNSET,
-    WITH_OPTIONS, fixtures, json_of, project, run, run_in, sales, snapshot,
+    FOLDER, HEAVY, LINK, LOCKED, MISSING, NOT_A_DATABASE, NOT_SQLITE, PIPE, RELATIVE, REPLACED,
+    SALES, SWAP, UNSET, WITH_OPTIONS, fixtures, json_of, project, run, run_in, sales, snapshot,
 };
 use sqlx::Connection as _;
 use sqlx::sqlite::{SqliteConnectOptions, SqliteConnection};
@@ -216,6 +216,32 @@ async fn a_file_replaced_by_a_folder_after_the_first_query_is_refused() {
 }
 
 #[tokio::test]
+async fn a_file_renamed_over_is_read_again_once_the_pool_is_closed() {
+    // A connection holds the file it opened, so one already open may go on
+    // reading the old one. Closing the pool, which saving the project does,
+    // opens the new one; and the pool lets no connection live past minutes.
+    fixtures();
+    let dir = &fixtures().dir;
+    let (path, fresh) = (dir.join("replaced.db"), dir.join("replaced-new.db"));
+    std::fs::copy(&fixtures().sales, &path).unwrap();
+    std::fs::copy(&fixtures().other, &fresh).unwrap();
+    let sources = Sources::new();
+    let project = project(45, REPLACED);
+    let first = run_in(
+        &sources,
+        &project,
+        "SELECT count(*) FROM customers",
+        Format::Json,
+    )
+    .await;
+    assert_eq!(json_of(&first)["rows"][0][0], 3);
+    std::fs::rename(&fresh, &path).unwrap();
+    sources.invalidate(45).await;
+    let seen = run_in(&sources, &project, "SELECT x FROM secret", Format::Json).await;
+    assert_eq!(json_of(&seen)["rows"][0][0], "hidden");
+}
+
+#[tokio::test]
 async fn a_query_that_never_ends_is_cut_by_sqlite_itself_at_the_timeout() {
     let mut slow = sales(50);
     slow.query_timeout = Duration::from_millis(400);
@@ -291,6 +317,7 @@ async fn a_lock_another_program_holds_ends_in_a_timeout_not_a_hang() {
 
 #[tokio::test]
 async fn a_value_of_a_gigabyte_fails_the_query_and_not_the_server() {
+    let _turn = HEAVY.lock().await;
     // Past the heap limit the query fails with `out of memory`; a value under
     // it passes. Both on the same project, one after the other.
     let sources = Sources::new();
@@ -322,6 +349,7 @@ async fn a_value_of_a_gigabyte_fails_the_query_and_not_the_server() {
 
 #[tokio::test]
 async fn a_sort_too_big_for_memory_fails_and_does_not_fill_the_disk() {
+    let _turn = HEAVY.lock().await;
     // 100,000 rows of 2 KB each is 200 MB to sort, past the heap limit. With
     // temporary files it would be written beside the server and succeed.
     let sources = Sources::new();
@@ -355,6 +383,43 @@ async fn a_sort_too_big_for_memory_fails_and_does_not_fill_the_disk() {
         json_of(&small)["rows"],
         serde_json::json!([[100_000], [99_999]])
     );
+}
+
+#[tokio::test]
+async fn a_blob_larger_than_the_output_cuts_its_row_and_one_that_fits_is_whole() {
+    let _turn = HEAVY.lock().await;
+    let mut project = sales(78);
+    project.limits.max_bytes = 100_000;
+    let sources = Sources::new();
+    let cut = run_in(
+        &sources,
+        &project,
+        "SELECT id, b FROM blobs ORDER BY id",
+        Format::Json,
+    )
+    .await;
+    assert_eq!(cut.status, Status::Truncated, "{:?}", cut.error);
+    assert_eq!(cut.rows, 0);
+    project.limits.max_bytes = 8 << 20;
+    let whole = run_in(
+        &sources,
+        &project,
+        "SELECT id, b FROM blobs ORDER BY id",
+        Format::Json,
+    )
+    .await;
+    let value = json_of(&whole);
+    assert_eq!(value["rows"].as_array().map(Vec::len), Some(2));
+    assert_eq!(
+        value["rows"][0][1].as_str().map(str::len),
+        Some(2 + 6_000_000)
+    );
+    assert_eq!(value["rows"][1][1], "\\x01");
+    // Bytes that are not text, longer than the output, are cut the same way.
+    project.limits.max_bytes = 100_000;
+    let text = "SELECT CAST(b || x'ff' AS TEXT) FROM blobs WHERE id = 1";
+    let bad = run_in(&sources, &project, text, Format::Json).await;
+    assert_eq!(bad.status, Status::Truncated, "{:?}", bad.error);
 }
 
 #[tokio::test]

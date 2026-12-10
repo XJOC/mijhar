@@ -9,6 +9,7 @@ use bi_engine::{EngineError, guard};
 use bi_store::json_fields::FilterKind;
 
 use crate::builder::Output;
+use crate::collections::LeftOut;
 use crate::export::{Card, DatasetQuery};
 use crate::field_filter::{self, FieldFilterSkip};
 use crate::mbql::Refusal;
@@ -45,8 +46,10 @@ pub(crate) enum Skip {
     UnmappedDatabase(Option<i64>),
     /// `template::render` or `guard::check` refused it; holds the engine code.
     Rejected(&'static str),
-    /// On no exported dashboard, so there is nowhere to put it.
-    NoDashboard,
+    /// Its collection is not moved, and no moved dashboard holds it.
+    LeftOut(LeftOut),
+    /// It moves, but fails the checks of a saved question.
+    Content,
     /// A dashboard points at a card the export does not contain.
     MissingCard,
     /// A question built in the query builder that the translator refused.
@@ -120,6 +123,9 @@ pub(crate) struct NativeCard<'a> {
     /// Set when the SQL was translated from a question built in the query
     /// builder; says which columns it returns.
     pub(crate) builder: Option<Output>,
+    /// The saved question the widget places, when it places one: mijhar's
+    /// id, or a negative placeholder until the question is written.
+    pub(crate) question: Option<i64>,
 }
 
 pub(crate) fn classify<'a>(card: &'a Card, targets: &'a Targets) -> Result<NativeCard<'a>, Skip> {
@@ -138,6 +144,7 @@ pub(crate) fn classify<'a>(card: &'a Card, targets: &'a Targets) -> Result<Nativ
         database,
         target,
         builder: None,
+        question: None,
     })
 }
 

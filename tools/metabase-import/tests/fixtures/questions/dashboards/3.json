@@ -1,0 +1,52 @@
+{
+ "id": 3,
+ "name": "Board three",
+ "collection_id": 5,
+ "parameters": [
+  {
+   "id": "p_city",
+   "name": "City",
+   "slug": "city",
+   "type": "string/="
+  },
+  {
+   "id": "p_date",
+   "name": "Date",
+   "slug": "date_range",
+   "type": "date/range"
+  },
+  {
+   "id": "p_status",
+   "name": "Status",
+   "slug": "status",
+   "type": "string/="
+  }
+ ],
+ "dashcards": [
+  {
+   "card_id": 3,
+   "row": 0,
+   "col": 0,
+   "size_x": 12,
+   "size_y": 6,
+   "parameter_mappings": [
+    {
+     "parameter_id": "p_date",
+     "target": [
+      "dimension",
+      [
+       "field",
+       5,
+       {
+        "base-type": "type/DateTimeWithLocalTZ"
+       }
+      ],
+      {
+       "stage-number": 0
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

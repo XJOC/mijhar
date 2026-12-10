@@ -123,7 +123,7 @@ pub(crate) struct VisualizationSettings {
     pub(crate) series_settings: Option<Value>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Default, Deserialize)]
 pub(crate) struct Dashboard {
     pub(crate) id: i64,
     pub(crate) name: String,
@@ -171,7 +171,7 @@ pub(crate) struct Parameter {
     pub(crate) is_multi_select: Option<bool>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Default, Deserialize)]
 pub(crate) struct DashCard {
     /// `None` for text and heading cards, which hold no question.
     pub(crate) card_id: Option<i64>,
