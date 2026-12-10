@@ -5,8 +5,10 @@
 use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
+use bi_store::StoreError;
 use bi_store::models::{DatabasePermission, FolderPermission, UserPermissions};
-use bi_store::repos::permissions;
+use bi_store::repos::roles::{self, RoleGrants};
+use bi_store::repos::{permissions, users};
 use serde::{Deserialize, Serialize};
 
 use crate::auth::AdminUser;
@@ -48,21 +50,21 @@ impl From<DatabasePermission> for DatabaseGrant {
     }
 }
 
+/// The person's own grants, and apart from them what their written role
+/// grants, which only the role changes.
 #[derive(Debug, Serialize)]
 pub struct PermissionsBody {
     folders: Vec<FolderGrant>,
     databases: Vec<DatabaseGrant>,
+    from_role: RoleGrants,
 }
 
-impl From<UserPermissions> for PermissionsBody {
-    fn from(perms: UserPermissions) -> Self {
+impl PermissionsBody {
+    fn new(own: UserPermissions, from_role: RoleGrants) -> Self {
         Self {
-            folders: perms.folders.into_iter().map(FolderGrant::from).collect(),
-            databases: perms
-                .databases
-                .into_iter()
-                .map(DatabaseGrant::from)
-                .collect(),
+            folders: own.folders.into_iter().map(FolderGrant::from).collect(),
+            databases: own.databases.into_iter().map(DatabaseGrant::from).collect(),
+            from_role,
         }
     }
 }
@@ -78,8 +80,22 @@ pub async fn for_user(
     State(state): State<AppState>,
     QueryParams(query): QueryParams<PermissionsQuery>,
 ) -> Result<Json<PermissionsBody>, AppError> {
-    let perms = permissions::own(&state.pool, query.user_id).await?;
-    Ok(Json(perms.into()))
+    let own = permissions::own(&state.pool, query.user_id).await?;
+    let from_role = role_grants(&state, query.user_id).await?;
+    Ok(Json(PermissionsBody::new(own, from_role)))
+}
+
+/// Nothing for a person without a written role, and for no person at all.
+async fn role_grants(state: &AppState, user_id: i64) -> Result<RoleGrants, AppError> {
+    let role_id = match users::get(&state.pool, user_id).await {
+        Ok(user) => user.role_id,
+        Err(StoreError::NotFound) => None,
+        Err(other) => return Err(other.into()),
+    };
+    match role_id {
+        Some(id) => Ok(roles::grants(&state.pool, id).await?),
+        None => Ok(RoleGrants::default()),
+    }
 }
 
 /// A grant under a granted folder is allowed and adds nothing.
@@ -123,10 +139,11 @@ pub async fn revoke_database(
 mod tests {
     use axum::http::{Method, StatusCode};
     use bi_store::models::Role;
+    use bi_store::repos::users;
     use serde_json::{Value, json};
 
     use crate::state::AppState;
-    use crate::test_support::{self, Sent, call, fixtures, signed_in};
+    use crate::test_support::{self, Sent, call, fixtures, roles, signed_in};
 
     const URI: &str = "/api/v1/admin/permissions";
     const FOLDERS: &str = "/api/v1/admin/permissions/folders";
@@ -183,7 +200,7 @@ mod tests {
         let read = send(&seed, Method::GET, &uri, None).await;
         assert_eq!(
             read.body,
-            json!({ "folders": [folder], "databases": [database] })
+            json!({ "folders": [folder], "databases": [database], "from_role": no_role() })
         );
 
         for uri in [format!("{FOLDERS}/{u}/{f}"), format!("{DATABASES}/{u}/{d}")] {
@@ -194,7 +211,36 @@ mod tests {
         }
         let uri = format!("{URI}?user_id={u}");
         let read = send(&seed, Method::GET, &uri, None).await;
-        assert_eq!(read.body, json!({ "folders": [], "databases": [] }));
+        assert_eq!(
+            read.body,
+            json!({ "folders": [], "databases": [], "from_role": no_role() })
+        );
+    }
+
+    fn no_role() -> Value {
+        json!({ "folders": [], "databases": [] })
+    }
+
+    /// What the role grants is shown apart, and never as the person's own.
+    #[tokio::test]
+    async fn the_grants_of_the_role_are_listed_apart() {
+        let seed = seed().await;
+        let (u, f, d) = (seed.user, seed.folder, seed.database);
+        let role = roles::role(&seed.state.pool, "Sales", &[(f, true)], &[d]).await;
+        users::update(&seed.state.pool, u, Role::Viewer, true, Some(role))
+            .await
+            .unwrap();
+        let read = send(&seed, Method::GET, &format!("{URI}?user_id={u}"), None).await;
+        assert_eq!(
+            read.body,
+            json!({
+                "folders": [], "databases": [],
+                "from_role": {
+                    "folders": [{ "folder_id": f, "can_build": true }],
+                    "databases": [{ "project_id": d }],
+                }
+            })
+        );
     }
 
     #[tokio::test]

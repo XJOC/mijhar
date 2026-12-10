@@ -55,7 +55,8 @@ pub(super) async fn setup(
         .ok_or(StoreError::NotFound)?;
     tracing::info!(user_id = user.id, "first admin created");
     let cookie = session::start(&state.pool, user.id).await?;
-    Ok((StatusCode::CREATED, jar.add(cookie), Json(user.into())))
+    let me = MeResponse::of(&state.pool, user).await?;
+    Ok((StatusCode::CREATED, jar.add(cookie), Json(me)))
 }
 
 #[derive(Debug, Deserialize)]
@@ -78,7 +79,8 @@ pub(super) async fn sign_in(
     state.attempts.succeeded(&input.email);
     tracing::info!(user_id = user.id, "signed in with a password");
     let cookie = session::start(&state.pool, user.id).await?;
-    Ok((jar.add(cookie), Json(user.into())))
+    let me = MeResponse::of(&state.pool, user).await?;
+    Ok((jar.add(cookie), Json(me)))
 }
 
 /// The user when the email and password are right. Every reason to refuse

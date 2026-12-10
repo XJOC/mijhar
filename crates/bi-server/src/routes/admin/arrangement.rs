@@ -1,6 +1,8 @@
 //! `PUT /admin/dashboards/:id/arrangement`: where the cards of one tab sit
 //! and how big they are. The rules, and the one transaction, are
 //! `bi_store::repos::arrangement`'s; this file reads the body and answers.
+//! Arranging is a change to the dashboard: whoever builds in its folder may,
+//! under the dashboard's own lock.
 //!
 //! No card is run and no cached result is dropped: a place changes no data.
 
@@ -9,9 +11,9 @@ use axum::http::StatusCode;
 use bi_store::repos::arrangement::{self, Placement};
 use serde::Deserialize;
 
-use crate::auth::AdminUser;
 use crate::error::AppError;
 use crate::routes::admin::tabs as tabs_route;
+use crate::routes::build::BuildUser;
 use crate::routes::input::{JsonBody, PathParams};
 use crate::state::AppState;
 
@@ -26,11 +28,13 @@ pub struct Arrangement {
 }
 
 pub async fn save(
-    _admin: AdminUser,
+    user: BuildUser,
     State(state): State<AppState>,
     PathParams(dashboard_id): PathParams<i64>,
     JsonBody(body): JsonBody<Arrangement>,
 ) -> Result<StatusCode, AppError> {
+    user.dashboard(&state.pool, dashboard_id).await?;
+    user.require_editable(&state.pool, dashboard_id).await?;
     arrangement::save(&state.pool, dashboard_id, body.tab_id, &body.widgets)
         .await
         .map_err(tabs_route::refused)?;

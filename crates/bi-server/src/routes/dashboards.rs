@@ -1,16 +1,19 @@
 //! `GET /dashboards/:id`: a dashboard and its widgets, for anyone who may see
-//! its folder. The SQL of each widget, its builder definition, and the SQL of
-//! each filter's values query are for admins only.
+//! its folder. The SQL of each widget and of each filter's values query are
+//! for admins only; a builder also reads the questions of its cards, and what
+//! is locked for them.
 
 use axum::Json;
 use axum::extract::State;
+use bi_store::repos::locks::DashboardLocks;
 use bi_store::repos::recent_views::Kind;
-use bi_store::repos::{alerts, tabs, widgets};
+use bi_store::repos::{alerts, locks, tabs, widgets};
 use serde::{Deserialize, Serialize};
 
 use crate::auth::CurrentUser;
 use crate::error::AppError;
-use crate::rbac;
+use crate::rbac::locks::{Lock, card_locked, delete_lock, edit_lock};
+use crate::rbac::{self, Reader};
 use crate::routes::access::{folder_access, open_dashboard};
 use crate::routes::admin::dashboards::DashboardBody;
 use crate::routes::admin::tabs::TabBody;
@@ -23,6 +26,11 @@ use crate::state::AppState;
 pub struct DashboardView {
     #[serde(flatten)]
     dashboard: DashboardBody,
+    can_build: bool,
+    /// Why a builder may not change it, or delete it; both `null` for an
+    /// admin and for whoever does not build here.
+    lock: Option<Lock>,
+    delete_lock: Option<Lock>,
     tabs: Vec<TabBody>,
     widgets: Vec<WidgetBody>,
 }
@@ -54,14 +62,21 @@ pub async fn get(
     if params.peek.is_none() {
         me::note_view(&state, user.id, Kind::Dashboard, &id.to_string()).await;
     }
-    let show_sql = rbac::is_admin(user.role);
+    let reader = rbac::reader(user.role, &access, dashboard.folder_id);
+    let show_sql = reader == Reader::Admin;
     let tabs = tabs::list(pool, id).await?;
-    // The builder definitions are the admin's: for anyone else the column is
-    // not read at all.
-    let widgets = if show_sql {
-        widgets::list_with_builder(pool, id).await?
-    } else {
+    // The builder definitions are for whoever may edit the cards: for anyone
+    // else the column is not read at all.
+    let widgets = if reader == Reader::Viewer {
         widgets::list(pool, id).await?
+    } else {
+        widgets::list_with_builder(pool, id).await?
+    };
+    // What locks a builder out is read for a builder alone.
+    let set = if reader == Reader::Builder {
+        locks::of_dashboard(pool, id).await?
+    } else {
+        DashboardLocks::default()
     };
     // One query for the whole board, and only for the admin who sees them.
     let counts = if show_sql {
@@ -69,20 +84,27 @@ pub async fn get(
     } else {
         Vec::new()
     };
+    let widgets = widgets
+        .into_iter()
+        .map(|widget| {
+            let body = WidgetBody::new(widget, reader);
+            match reader {
+                Reader::Admin => body.with_alerts(&counts),
+                Reader::Builder => {
+                    let locked = card_locked(user.role, &set, body.id());
+                    body.with_lock(locked)
+                }
+                Reader::Viewer => body,
+            }
+        })
+        .collect();
     Ok(Json(DashboardView {
         dashboard: DashboardBody::new(dashboard, show_sql),
+        can_build: reader != Reader::Viewer,
+        lock: edit_lock(user.role, &set),
+        delete_lock: delete_lock(user.role, &set),
         tabs: tabs.into_iter().map(TabBody::from).collect(),
-        widgets: widgets
-            .into_iter()
-            .map(|widget| {
-                let body = WidgetBody::new(widget, show_sql);
-                if show_sql {
-                    body.with_alerts(&counts)
-                } else {
-                    body
-                }
-            })
-            .collect(),
+        widgets,
     }))
 }
 

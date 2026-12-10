@@ -5,12 +5,15 @@
 use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
+use bi_store::StoreError;
 use bi_store::models::Folder;
 use bi_store::repos::folders::{self, FolderError, FolderInput};
+use bi_store::repos::permissions;
 use serde::{Deserialize, Serialize};
 
 use crate::auth::AdminUser;
 use crate::error::AppError;
+use crate::rbac;
 use crate::routes::input::{JsonBody, PathParams, not_blank, require};
 use crate::state::AppState;
 
@@ -76,6 +79,31 @@ pub async fn list(
     Ok(Json(folders.into_iter().map(FolderBody::from).collect()))
 }
 
+#[derive(Debug, Serialize)]
+pub struct Viewers {
+    user_ids: Vec<i64>,
+}
+
+/// The active users who see the folder, for choosing who a message may go to.
+pub async fn viewers(
+    _admin: AdminUser,
+    State(state): State<AppState>,
+    PathParams(id): PathParams<i64>,
+) -> Result<Json<Viewers>, AppError> {
+    let tree = folders::tree(&state.pool).await?;
+    if tree.get(id).is_none() {
+        return Err(StoreError::NotFound.into());
+    }
+    let showing = rbac::grants_that_show(&tree, id);
+    let user_ids = permissions::active_users_holding(&state.pool, &showing)
+        .await?
+        .into_iter()
+        .filter(|&(_, role, holds_one)| rbac::sees_holding(role, holds_one))
+        .map(|(user_id, _, _)| user_id)
+        .collect();
+    Ok(Json(Viewers { user_ids }))
+}
+
 pub async fn create(
     _admin: AdminUser,
     State(state): State<AppState>,
@@ -112,10 +140,11 @@ pub async fn delete(
 mod tests {
     use axum::http::{Method, StatusCode};
     use bi_store::models::Role;
+    use bi_store::repos::users;
     use serde_json::{Value, json};
 
     use crate::state::AppState;
-    use crate::test_support::{self, Sent, call, fixtures, signed_in};
+    use crate::test_support::{self, Sent, call, fixtures, roles, signed_in};
 
     const URI: &str = "/api/v1/admin/folders";
 
@@ -201,6 +230,54 @@ mod tests {
             assert_eq!(sent.status, StatusCode::CONFLICT, "{id}");
             assert_eq!(sent.body, json!({ "code": "not_empty" }));
         }
+    }
+
+    /// The admin, who holds a grant of their own and who gets one from a
+    /// role, on the folder or above it; no one else, and no one inactive.
+    #[tokio::test]
+    async fn the_viewers_of_a_folder_are_listed() {
+        let (_dir, state, cookie) = admin().await;
+        let project = fixtures::folder(&state.pool, "Retail", 0).await.id;
+        let child = fixtures::subfolder(&state.pool, project, "Shops", 0)
+            .await
+            .id;
+        let other = fixtures::folder(&state.pool, "People", 1).await.id;
+        let role = roles::role(&state.pool, "Sales", &[(project, false)], &[]).await;
+        let elsewhere = roles::role(&state.pool, "HR", &[(other, true)], &[]).await;
+        let (by_role, _) = roles::holder(&state.pool, "r@x.com", role).await;
+        let (gone, _) = roles::holder(&state.pool, "g@x.com", role).await;
+        users::update(&state.pool, gone.id, Role::Viewer, false, Some(role))
+            .await
+            .unwrap();
+        roles::holder(&state.pool, "e@x.com", elsewhere).await;
+        let (own, _) = signed_in(&state.pool, "o@x.com", Role::Viewer, 3600)
+            .await
+            .unwrap();
+        fixtures::grant_folder(&state.pool, own.id, child).await;
+        let admin_id = users::find_by_email(&state.pool, "a@x.com")
+            .await
+            .unwrap()
+            .unwrap()
+            .id;
+
+        let viewers = async |folder: i64| {
+            let uri = format!("{URI}/{folder}/viewers");
+            call(&state, Method::GET, &uri, &cookie, None)
+                .await
+                .unwrap()
+        };
+        let sent = viewers(child).await;
+        assert_eq!(sent.status, StatusCode::OK);
+        assert_eq!(
+            sent.body,
+            json!({ "user_ids": [admin_id, by_role.id, own.id] })
+        );
+        // The grant on the folder below does not reach up.
+        let sent = viewers(project).await;
+        assert_eq!(sent.body, json!({ "user_ids": [admin_id, by_role.id] }));
+        let missing = viewers(999).await;
+        assert_eq!(missing.status, StatusCode::NOT_FOUND);
+        assert_eq!(missing.body, json!({ "code": "not_found" }));
     }
 
     #[tokio::test]

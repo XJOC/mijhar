@@ -1,17 +1,19 @@
 //! `/admin/dashboards/:id/tabs` and `/admin/tabs/:id`. The list is part of
 //! `GET /dashboards/:id`. The tabs rule itself, and the transaction every
 //! change runs in, belong to `bi_store::repos::tabs`; this file checks the
-//! shape of the input and answers.
+//! permission and the shape of the input, and answers.
 
 use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
 use bi_store::models::Tab;
+use bi_store::repos::locks::DashboardLocks;
 use bi_store::repos::tabs::{self, TabError};
 use serde::{Deserialize, Serialize};
 
-use crate::auth::AdminUser;
 use crate::error::AppError;
+use crate::rbac::locks::{require_unlocked, tab_delete_locked};
+use crate::routes::build::BuildUser;
 use crate::routes::input::{JsonBody, PathParams, QueryParams, not_blank, require};
 use crate::state::AppState;
 
@@ -76,12 +78,25 @@ fn name_is_valid(name: &str) -> bool {
     not_blank(name) && name.trim_matches(' ').chars().count() <= NAME_MAX_CHARS
 }
 
+/// The dashboard of a tab the user may change, with what is set on it.
+async fn editable_tab(
+    builder: &BuildUser,
+    state: &AppState,
+    id: i64,
+) -> Result<DashboardLocks, AppError> {
+    let dashboard_id = tabs::dashboard_of(&state.pool, id).await?;
+    builder.dashboard(&state.pool, dashboard_id).await?;
+    builder.require_editable(&state.pool, dashboard_id).await
+}
+
 pub async fn create(
-    _admin: AdminUser,
+    builder: BuildUser,
     State(state): State<AppState>,
     PathParams(dashboard_id): PathParams<i64>,
     JsonBody(body): JsonBody<NewTab>,
 ) -> Result<(StatusCode, Json<TabBody>), AppError> {
+    builder.dashboard(&state.pool, dashboard_id).await?;
+    builder.require_editable(&state.pool, dashboard_id).await?;
     require(name_is_valid(&body.name) && body.first_name.as_deref().is_none_or(name_is_valid))?;
     let tab = tabs::add(
         &state.pool,
@@ -95,11 +110,12 @@ pub async fn create(
 }
 
 pub async fn update(
-    _admin: AdminUser,
+    builder: BuildUser,
     State(state): State<AppState>,
     PathParams(id): PathParams<i64>,
     JsonBody(body): JsonBody<TabUpdate>,
 ) -> Result<Json<TabBody>, AppError> {
+    editable_tab(&builder, &state, id).await?;
     require(name_is_valid(&body.name))?;
     let tab = tabs::update(&state.pool, id, &body.name, body.position).await?;
     Ok(Json(tab.into()))
@@ -107,11 +123,15 @@ pub async fn update(
 
 /// Without `move_to` the tab's widgets are deleted with it.
 pub async fn delete(
-    _admin: AdminUser,
+    builder: BuildUser,
     State(state): State<AppState>,
     PathParams(id): PathParams<i64>,
     QueryParams(query): QueryParams<TabDelete>,
 ) -> Result<StatusCode, AppError> {
+    let set = editable_tab(&builder, &state, id).await?;
+    if query.move_to.is_none() {
+        require_unlocked(tab_delete_locked(builder.user.role, &set, id))?;
+    }
     let dashboard_id = tabs::delete(&state.pool, id, query.move_to)
         .await
         .map_err(refused)?;

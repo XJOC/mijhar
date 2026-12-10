@@ -1,0 +1,173 @@
+//! What the server stores for a builder's card: its own SQL from their
+//! question, and what the admin wrote where they did not touch it.
+
+use axum::http::{Method, StatusCode};
+use bi_store::models::ChartType;
+use serde_json::{Value, json};
+
+use super::*;
+
+/// A key an answer must not carry for someone who is not an admin.
+fn assert_no_admin_fields(card: &Value) {
+    for key in ["sql_query", "rows_sql", "alerts"] {
+        assert!(card.get(key).is_none(), "{key} in {card}");
+    }
+}
+
+#[tokio::test]
+async fn a_new_card_runs_the_sql_the_server_writes() {
+    let world = world().await;
+    let body = new_card(world.on_sales, world.sales, question());
+    let sent = world.builds(Method::POST, WIDGETS, Some(body)).await;
+    assert_eq!(sent.status, StatusCode::CREATED, "{sent:?}");
+    assert_no_admin_fields(&sent.body);
+    assert_eq!(sent.body["builder"], question());
+    let stored = world.stored(sent.body["id"].as_i64().unwrap()).await;
+    assert_eq!(stored.sql_query, QUESTION_SQL);
+    assert_eq!(stored.rows_sql, None);
+    assert_eq!(stored.project_id, Some(world.sales));
+}
+
+#[tokio::test]
+async fn a_changed_question_is_written_again_and_the_rows_source_stays() {
+    let world = world().await;
+    let card = world
+        .question_card(world.on_sales, world.sales, question())
+        .await;
+    let uri = widget_uri(card.id);
+
+    // The same question keeps the SQL the admin edited.
+    let mut renamed = card_body(world.sales, question());
+    renamed["title"] = json!("New title");
+    renamed["width"] = json!(4);
+    let sent = world.builds(Method::PUT, &uri, Some(renamed)).await;
+    assert_eq!(sent.status, StatusCode::OK, "{sent:?}");
+    assert_no_admin_fields(&sent.body);
+    let stored = world.stored(card.id).await;
+    assert_eq!(
+        (
+            stored.title.as_str(),
+            stored.width,
+            stored.sql_query.as_str()
+        ),
+        ("New title", 4, "SELECT hand_written")
+    );
+    assert_eq!(stored.rows_sql.as_deref(), Some("SELECT admin_rows"));
+
+    let mut changed = question();
+    changed["limit"] = json!(10);
+    let sent = world
+        .builds(Method::PUT, &uri, Some(card_body(world.sales, changed)))
+        .await;
+    assert_eq!(sent.status, StatusCode::OK, "{sent:?}");
+    let stored = world.stored(card.id).await;
+    assert_eq!(stored.sql_query, format!("{QUESTION_SQL}\nLIMIT 10"));
+    assert_eq!(stored.rows_sql.as_deref(), Some("SELECT admin_rows"));
+}
+
+#[tokio::test]
+async fn an_sql_card_takes_its_looks_and_nothing_else() {
+    let world = world().await;
+    let card = world.sql_card(world.on_sales).await;
+    let uri = widget_uri(card.id);
+    let mut looks = card_body(world.hr, Value::Null);
+    looks["title"] = json!("Salaries");
+    looks["chart_type"] = json!("bar");
+    looks["height"] = json!(3);
+    let sent = world.builds(Method::PUT, &uri, Some(looks.clone())).await;
+    assert_eq!(sent.status, StatusCode::OK, "{sent:?}");
+    assert_no_admin_fields(&sent.body);
+    assert_eq!(sent.body["builder"], Value::Null);
+    let stored = world.stored(card.id).await;
+    assert_eq!(
+        (stored.title.as_str(), stored.chart_type, stored.height),
+        ("Salaries", ChartType::Bar, 3)
+    );
+    assert_eq!(
+        (stored.sql_query, stored.rows_sql, stored.project_id),
+        (
+            card.sql_query.clone(),
+            card.rows_sql.clone(),
+            Some(world.hr)
+        )
+    );
+
+    // Not another database, whether or not they browse it.
+    for database in [json!(world.sales), Value::Null] {
+        let mut moved = looks.clone();
+        moved["project_id"] = database;
+        let sent = world.builds(Method::PUT, &uri, Some(moved)).await;
+        assert_eq!(sent.status, StatusCode::FORBIDDEN, "{sent:?}");
+        assert_eq!(sent.body, json!({ "code": "forbidden" }));
+    }
+    // Nor a question in place of its query.
+    let mut asked = looks.clone();
+    asked["builder"] = question();
+    let sent = world.builds(Method::PUT, &uri, Some(asked)).await;
+    assert!(!sent.status.is_success(), "{sent:?}");
+    assert_eq!(world.stored(card.id).await.sql_query, card.sql_query);
+
+    let sent = world.builds(Method::DELETE, &uri, None).await;
+    assert_eq!(sent.status, StatusCode::NO_CONTENT);
+}
+
+#[tokio::test]
+async fn a_query_card_of_a_builder_needs_a_question() {
+    let world = world().await;
+    let card = world
+        .question_card(world.on_sales, world.sales, question())
+        .await;
+    for (method, uri, body) in [
+        (
+            Method::POST,
+            WIDGETS.to_owned(),
+            new_card(world.on_sales, world.sales, Value::Null),
+        ),
+        (
+            Method::PUT,
+            widget_uri(card.id),
+            card_body(world.sales, Value::Null),
+        ),
+    ] {
+        let sent = world.builds(method.clone(), &uri, Some(body)).await;
+        assert_eq!(sent.status, StatusCode::UNPROCESSABLE_ENTITY, "{method}");
+        assert_eq!(sent.body, json!({ "code": "invalid_input" }), "{method}");
+    }
+    assert_eq!(world.stored(card.id).await.sql_query, "SELECT hand_written");
+}
+
+#[tokio::test]
+async fn a_question_the_server_cannot_write_is_invalid() {
+    let world = world().await;
+    let mut wrong = question();
+    wrong["conditions"] = json!([{
+        "column": { "table": "orders", "name": "total" }, "op": "gt", "values": ["1; DROP"]
+    }]);
+    let body = new_card(world.on_sales, world.sales, wrong.clone());
+    let sent = world.builds(Method::POST, WIDGETS, Some(body)).await;
+    assert_eq!(sent.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(sent.body, json!({ "code": "invalid_input" }));
+    let preview = preview_body(wrong);
+    let sent = world
+        .builds(Method::POST, &preview_uri(world.sales), Some(preview))
+        .await;
+    assert_eq!(sent.status, StatusCode::UNPROCESSABLE_ENTITY);
+}
+
+#[tokio::test]
+async fn text_and_heading_cards_are_made_changed_and_deleted() {
+    let world = world().await;
+    let mut body = text_body();
+    body["dashboard_id"] = json!(world.on_sales);
+    let sent = world.builds(Method::POST, WIDGETS, Some(body)).await;
+    assert_eq!(sent.status, StatusCode::CREATED, "{sent:?}");
+    let uri = widget_uri(sent.body["id"].as_i64().unwrap());
+    let mut heading = text_body();
+    heading["chart_type"] = json!("heading");
+    heading["width"] = json!(4);
+    heading["height"] = json!(1);
+    let sent = world.builds(Method::PUT, &uri, Some(heading)).await;
+    assert_eq!(sent.status, StatusCode::OK, "{sent:?}");
+    let sent = world.builds(Method::DELETE, &uri, None).await;
+    assert_eq!(sent.status, StatusCode::NO_CONTENT);
+}

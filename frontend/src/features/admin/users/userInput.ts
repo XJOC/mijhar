@@ -27,12 +27,15 @@ export function validateNewUser(form: NewUserForm): FieldErrors<keyof NewUserFor
 
 /** The server stores emails in lowercase; sending them that way keeps the list as typed. */
 export function toNewUser(form: NewUserForm): NewUser {
-  return { email: form.email.trim().toLowerCase(), name: form.name.trim(), role: form.role };
+  return { email: form.email.trim().toLowerCase(), name: form.name.trim(), role: form.role, role_id: null };
 }
 
-/** PUT replaces both fields, so a change to one carries the current value of the other. */
+/** PUT replaces every field, so a change to one carries the current value of the others. */
 export function userUpdate(user: User, change: Partial<UserUpdate>): UserUpdate {
-  return { role: change.role ?? user.role, is_active: change.is_active ?? user.is_active };
+  const role = change.role ?? user.role;
+  // An admin holds no written role.
+  const role_id = role === 'admin' ? null : (user.role_id ?? null);
+  return { role, role_id, is_active: change.is_active ?? user.is_active };
 }
 
 /** The role a <select> picked, checked against the list instead of cast. */

@@ -19,7 +19,9 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use axum_extra::extract::cookie::CookieJar;
 use bi_store::models::{Role, User};
+use bi_store::repos::roles;
 use serde::{Deserialize, Serialize};
+use sqlx::SqlitePool;
 
 pub(crate) use attempts::Attempts;
 pub use origin::require_same_origin;
@@ -50,21 +52,34 @@ pub(super) struct MeResponse {
     email: String,
     name: String,
     role: RoleName,
+    /// The written role and its name; both `null` for an admin and for the
+    /// built-in viewer.
+    role_id: Option<i64>,
+    role_name: Option<String>,
 }
 
-impl From<User> for MeResponse {
-    fn from(user: User) -> Self {
-        Self {
+impl MeResponse {
+    async fn of(pool: &SqlitePool, user: User) -> Result<Self, AppError> {
+        let role_name = match user.role_id {
+            Some(id) => roles::name_of(pool, id).await?,
+            None => None,
+        };
+        Ok(Self {
             id: user.id,
             email: user.email,
             name: user.name,
             role: user.role.into(),
-        }
+            role_id: user.role_id,
+            role_name,
+        })
     }
 }
 
-async fn me(CurrentUser(user): CurrentUser) -> Json<MeResponse> {
-    Json(user.into())
+async fn me(
+    CurrentUser(user): CurrentUser,
+    State(state): State<AppState>,
+) -> Result<Json<MeResponse>, AppError> {
+    Ok(Json(MeResponse::of(&state.pool, user).await?))
 }
 
 async fn logout(
@@ -110,7 +125,7 @@ mod tests {
 
     use super::identity::{Identity, sign_in};
     use super::session;
-    use crate::test_support::{self, PUBLIC_URL, call, send, signed_in};
+    use crate::test_support::{self, PUBLIC_URL, api_request, call, roles, send, signed_in};
 
     fn me_request(cookie: Option<&str>) -> Request<Body> {
         let mut request = Request::builder().uri("/api/v1/auth/me");
@@ -177,9 +192,35 @@ mod tests {
                 "id": user.id,
                 "email": "omar@x.com",
                 "name": "Test",
-                "role": "admin"
+                "role": "admin",
+                "role_id": null,
+                "role_name": null
             })
         );
+    }
+
+    /// A holder of a written role learns its id and name, signing in by
+    /// password too.
+    #[tokio::test]
+    async fn me_and_a_password_sign_in_name_the_written_role() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        let role = roles::role(&state.pool, "المبيعات", &[], &[]).await;
+        let (viewer, cookie) = roles::holder(&state.pool, "v@x.com", role).await;
+        let expected = serde_json::json!({
+            "id": viewer.id, "email": "v@x.com", "name": "Test", "role": "viewer",
+            "role_id": role, "role_name": "المبيعات"
+        });
+        let sent = send(&state, me_request(Some(&cookie))).await.unwrap();
+        assert_eq!((sent.status, &sent.body), (StatusCode::OK, &expected));
+
+        let hash = state.hasher.hash("correct horse".to_owned()).await.unwrap();
+        users::set_password_hash(&state.pool, viewer.id, &hash, None)
+            .await
+            .unwrap();
+        let body = serde_json::json!({ "email": "v@x.com", "password": "correct horse" });
+        let request = api_request(Method::POST, "/api/v1/auth/password", None, Some(body));
+        let sent = send(&state, request).await.unwrap();
+        assert_eq!((sent.status, sent.body), (StatusCode::OK, expected));
     }
 
     #[tokio::test]

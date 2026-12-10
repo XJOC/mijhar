@@ -43,6 +43,17 @@ pub async fn list(pool: &SqlitePool, dashboard_id: i64) -> Result<Vec<Tab>, Stor
     Ok(tabs)
 }
 
+/// The dashboard a tab is on, for the permission check. A missing tab is
+/// `NotFound`.
+pub async fn dashboard_of(pool: &SqlitePool, id: i64) -> Result<i64, StoreError> {
+    let found: Option<i64> =
+        sqlx::query_scalar("SELECT dashboard_id FROM dashboard_tabs WHERE id = ?")
+            .bind(id)
+            .fetch_optional(pool)
+            .await?;
+    found.ok_or(StoreError::NotFound)
+}
+
 /// Adds a tab at the end of a dashboard that has tabs. On a dashboard
 /// without tabs it makes two together: `first_name` first, taking every
 /// widget the dashboard has, then `name`. The tab returned is `name`'s.

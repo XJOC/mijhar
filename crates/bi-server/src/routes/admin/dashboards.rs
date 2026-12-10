@@ -1,6 +1,7 @@
 //! `/admin/dashboards`. The list is the workspace tree and the full read is
 //! `GET /dashboards/:id`, so only writes live here. Saving a dashboard with
-//! another `folder_id` moves it, even to a folder of another project.
+//! another `folder_id` moves it, even to a folder of another project. A
+//! builder does all of it in the folders they build in (`routes::build`).
 
 use axum::Json;
 use axum::extract::State;
@@ -12,10 +13,11 @@ use bi_store::repos::dashboards::{self, DashboardInput};
 use bi_store::repos::folders;
 use serde::{Deserialize, Serialize};
 
-use crate::auth::AdminUser;
 use crate::error::AppError;
 use crate::query::filters;
+use crate::rbac::locks::{delete_lock, require_unlocked};
 use crate::routes::admin::widgets::project_must_exist;
+use crate::routes::build::{BuildUser, require_no_sql};
 use crate::routes::input::{JsonBody, PathParams, not_blank, require};
 use crate::state::AppState;
 
@@ -105,42 +107,69 @@ pub struct DashboardUpdate {
 }
 
 pub async fn create(
-    _admin: AdminUser,
+    builder: BuildUser,
     State(state): State<AppState>,
-    JsonBody(body): JsonBody<NewDashboard>,
+    JsonBody(mut body): JsonBody<NewDashboard>,
 ) -> Result<(StatusCode, Json<DashboardBody>), AppError> {
+    builder.require_folder(body.folder_id)?;
+    if !builder.writes_sql() {
+        keep_values_queries(&mut body.filters, &[])?;
+    }
     let input = validate(body.title, body.description, body.filters)?;
     values_queries_name_known_projects(&state, &input.filters).await?;
     let dashboard = dashboards::create(&state.pool, body.folder_id, &input).await?;
     Ok((
         StatusCode::CREATED,
-        Json(DashboardBody::new(dashboard, true)),
+        Json(DashboardBody::new(dashboard, builder.writes_sql())),
     ))
 }
 
 pub async fn update(
-    _admin: AdminUser,
+    builder: BuildUser,
     State(state): State<AppState>,
     PathParams(id): PathParams<i64>,
-    JsonBody(body): JsonBody<DashboardUpdate>,
+    JsonBody(mut body): JsonBody<DashboardUpdate>,
 ) -> Result<Json<DashboardBody>, AppError> {
+    let saved = builder.dashboard(&state.pool, id).await?;
+    builder.require_folder(body.folder_id)?;
+    builder.require_editable(&state.pool, id).await?;
+    if !builder.writes_sql() {
+        keep_values_queries(&mut body.filters, &saved.filters)?;
+    }
     let input = validate(body.title, body.description, body.filters)?;
     values_queries_name_known_projects(&state, &input.filters).await?;
     folder_must_exist(&state, body.folder_id).await?;
     let dashboard = dashboards::update(&state.pool, id, body.folder_id, &input).await?;
     state.cache.forget_dashboard(id);
-    Ok(Json(DashboardBody::new(dashboard, true)))
+    Ok(Json(DashboardBody::new(dashboard, builder.writes_sql())))
 }
 
 /// Its widgets go with it.
 pub async fn delete(
-    _admin: AdminUser,
+    builder: BuildUser,
     State(state): State<AppState>,
     PathParams(id): PathParams<i64>,
 ) -> Result<StatusCode, AppError> {
+    builder.dashboard(&state.pool, id).await?;
+    let set = builder.locks(&state.pool, id).await?;
+    require_unlocked(delete_lock(builder.user.role, &set).is_some())?;
     dashboards::delete(&state.pool, id).await?;
     state.cache.forget_dashboard(id);
     Ok(StatusCode::NO_CONTENT)
+}
+
+/// A values query is SQL: someone who may not write it sends none, and each
+/// filter keeps the one saved under its name.
+fn keep_values_queries(
+    filters: &mut [DashboardFilter],
+    saved: &[DashboardFilter],
+) -> Result<(), AppError> {
+    require_no_sql(filters.iter().any(|filter| filter.values_query.is_some()))?;
+    for filter in filters {
+        let kept = saved.iter().find(|kept| kept.name == filter.name);
+        filter.values_query = kept.and_then(|kept| kept.values_query.clone());
+    }
+    Ok(())
 }
 
 fn validate(

@@ -1,6 +1,9 @@
 //! `/admin/widgets`. The list is `GET /dashboards/:id`. A widget stays on the
 //! dashboard it was created on. Its SQL is stored as written; `server-query`
-//! checks it when it runs.
+//! checks it when it runs. What someone who is not an admin may write of one
+//! is in `build`.
+
+mod build;
 
 use axum::Json;
 use axum::extract::State;
@@ -14,9 +17,10 @@ use bi_store::repos::widgets::{self, WidgetInput};
 use bi_store::widget_rules::{HEIGHTS, WIDTHS, content_fits, visual_config_fits};
 use serde::{Deserialize, Serialize};
 
-use crate::auth::AdminUser;
 use crate::error::AppError;
+use crate::rbac::Reader;
 use crate::routes::admin::tabs as tabs_route;
+use crate::routes::build::BuildUser;
 use crate::routes::input::{JsonBody, PathParams, require};
 use crate::state::AppState;
 
@@ -53,10 +57,13 @@ pub struct WidgetBody {
     /// The database the widget reads from; `null` for a text or heading
     /// card, which reads none.
     project_id: Option<i64>,
-    /// Admins only: the definition, or `null` for a SQL card. The field is
-    /// left out, not `null`, for everyone else.
+    /// For admins and those who build here: the definition, or `null` for a
+    /// SQL card. The field is left out, not `null`, for everyone else.
     #[serde(skip_serializing_if = "Option::is_none")]
     builder: Option<Option<BuilderDef>>,
+    /// For a builder who is not an admin: an alert keeps them off the card.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    locked: Option<bool>,
     /// Admins only, on cards that run a query: how many alerts the card has.
     #[serde(skip_serializing_if = "Option::is_none")]
     alerts: Option<CardAlerts>,
@@ -81,9 +88,10 @@ impl From<bi_store::repos::alerts::CardAlerts> for CardAlerts {
 }
 
 impl WidgetBody {
-    /// `for_admin` is true for admins only: the SQL and the builder definition
-    /// are theirs.
-    pub fn new(widget: Widget, for_admin: bool) -> Self {
+    /// The SQL of a card is the admin's alone; its builder definition is for
+    /// whoever builds on its dashboard.
+    pub fn new(widget: Widget, reader: Reader) -> Self {
+        let for_admin = reader == Reader::Admin;
         Self {
             id: widget.id,
             dashboard_id: widget.dashboard_id,
@@ -101,9 +109,20 @@ impl WidgetBody {
             col: widget.place.map(|place| place.col),
             row: widget.place.map(|place| place.row),
             project_id: widget.project_id,
-            builder: for_admin.then_some(widget.builder),
+            builder: (reader != Reader::Viewer).then_some(widget.builder),
+            locked: None,
             alerts: None,
         }
+    }
+
+    /// Says whether something locks the card for the builder who reads it.
+    pub fn with_lock(mut self, locked: bool) -> Self {
+        self.locked = Some(locked);
+        self
+    }
+
+    pub fn id(&self) -> i64 {
+        self.id
     }
 
     /// Fills the alert counts of a card that runs a query; `found` is the
@@ -167,6 +186,27 @@ pub struct WidgetUpdate {
     builder: Option<BuilderDef>,
 }
 
+impl NewWidget {
+    /// The dashboard the card goes on, and the card itself.
+    fn split(self) -> (i64, WidgetUpdate) {
+        let fields = WidgetUpdate {
+            title: self.title,
+            chart_type: self.chart_type,
+            sql_query: self.sql_query,
+            visual_config: self.visual_config,
+            position: self.position,
+            width: self.width,
+            height: self.height,
+            project_id: self.project_id,
+            tab_id: self.tab_id,
+            body: self.body,
+            rows_sql: self.rows_sql,
+            builder: self.builder,
+        };
+        (self.dashboard_id, fields)
+    }
+}
+
 impl WidgetUpdate {
     fn validate(self) -> Result<WidgetInput, AppError> {
         let input = WidgetInput {
@@ -204,48 +244,48 @@ pub(super) async fn project_must_exist(state: &AppState, project_id: i64) -> Res
     }
 }
 
-/// The saved widget as the routes answer it.
-async fn saved(state: &AppState, id: i64) -> Result<Json<WidgetBody>, AppError> {
+/// The saved widget as the routes answer it to whoever saved it.
+async fn saved(state: &AppState, user: &BuildUser, id: i64) -> Result<Json<WidgetBody>, AppError> {
     let found = widgets::get_with_builder(&state.pool, id).await?;
-    Ok(Json(WidgetBody::new(found.widget, true)))
+    let reader = if user.writes_sql() {
+        Reader::Admin
+    } else {
+        Reader::Builder
+    };
+    Ok(Json(WidgetBody::new(found.widget, reader)))
 }
 
 pub async fn create(
-    _admin: AdminUser,
+    user: BuildUser,
     State(state): State<AppState>,
     JsonBody(body): JsonBody<NewWidget>,
 ) -> Result<(StatusCode, Json<WidgetBody>), AppError> {
-    let fields = WidgetUpdate {
-        title: body.title,
-        chart_type: body.chart_type,
-        sql_query: body.sql_query,
-        visual_config: body.visual_config,
-        position: body.position,
-        width: body.width,
-        height: body.height,
-        project_id: body.project_id,
-        tab_id: body.tab_id,
-        body: body.body,
-        rows_sql: body.rows_sql,
-        builder: body.builder,
-    };
+    let (dashboard_id, mut fields) = body.split();
+    if !user.writes_sql() {
+        fields = build::new_card(&state, &user, dashboard_id, fields).await?;
+    }
     let input = fields.validate()?;
     if let Some(project_id) = input.project_id {
         project_must_exist(&state, project_id).await?;
     }
-    let widget = widgets::create(&state.pool, body.dashboard_id, &input)
+    let widget = widgets::create(&state.pool, dashboard_id, &input)
         .await
         .map_err(tabs_route::refused)?;
-    Ok((StatusCode::CREATED, saved(&state, widget.id).await?))
+    let body = saved(&state, &user, widget.id).await?;
+    Ok((StatusCode::CREATED, body))
 }
 
 pub async fn update(
-    _admin: AdminUser,
+    user: BuildUser,
     State(state): State<AppState>,
     PathParams(id): PathParams<i64>,
-    JsonBody(body): JsonBody<WidgetUpdate>,
+    JsonBody(mut fields): JsonBody<WidgetUpdate>,
 ) -> Result<Json<WidgetBody>, AppError> {
-    let input = body.validate()?;
+    if !user.writes_sql() {
+        let card = widgets::get_with_builder(&state.pool, id).await?;
+        fields = build::edited_card(&state, &user, &card, fields).await?;
+    }
+    let input = fields.validate()?;
     // A missing widget is `not_found` before its project is looked at, as it
     // was when the widget's dashboard was read first.
     widgets::get(&state.pool, id).await?;
@@ -256,216 +296,21 @@ pub async fn update(
         .await
         .map_err(tabs_route::refused)?;
     state.cache.forget_widget(id);
-    saved(&state, widget.id).await
+    saved(&state, &user, widget.id).await
 }
 
 pub async fn delete(
-    _admin: AdminUser,
+    user: BuildUser,
     State(state): State<AppState>,
     PathParams(id): PathParams<i64>,
 ) -> Result<StatusCode, AppError> {
+    if !user.writes_sql() {
+        build::require_removable(&state, &user, id).await?;
+    }
     widgets::delete(&state.pool, id).await?;
     state.cache.forget_widget(id);
     Ok(StatusCode::NO_CONTENT)
 }
 
 #[cfg(test)]
-mod tests {
-    use axum::http::{Method, StatusCode};
-    use bi_store::models::Role;
-    use bi_store::repos::widgets;
-    use serde_json::{Value, json};
-
-    use crate::test_support::{self, call, fixtures, signed_in};
-
-    const URI: &str = "/api/v1/admin/widgets";
-
-    /// The one database each test creates first, which its cards read.
-    const DATABASE: i64 = 1;
-
-    fn body(dashboard_id: i64) -> Value {
-        json!({
-            "dashboard_id": dashboard_id, "title": "Total", "chart_type": "bar",
-            "sql_query": "SELECT 1", "visual_config": { "x": "day", "y": ["total"], "money": ["total"] },
-            "position": 0, "width": 2, "height": 3, "project_id": DATABASE
-        })
-    }
-
-    #[tokio::test]
-    async fn create_update_and_delete_a_widget() {
-        let (_dir, state) = test_support::state().await.unwrap();
-        let (_me, cookie) = signed_in(&state.pool, "a@x.com", Role::Admin, 3600)
-            .await
-            .unwrap();
-        fixtures::project(&state.pool, "sales", true).await;
-        let folder = fixtures::folder(&state.pool, "Main", 0).await;
-        let dashboard = fixtures::dashboard(&state.pool, folder.id, "Revenue").await;
-        let sent = call(&state, Method::POST, URI, &cookie, Some(body(dashboard.id)))
-            .await
-            .unwrap();
-        assert_eq!(sent.status, StatusCode::CREATED);
-        let id = sent.body["id"].as_i64().unwrap();
-        let mut expected = body(dashboard.id);
-        expected["id"] = json!(id);
-        expected["project_id"] = json!(DATABASE);
-        expected["tab_id"] = Value::Null;
-        expected["body"] = Value::Null;
-        expected["rows_sql"] = Value::Null;
-        expected["rows"] = json!(false);
-        expected["builder"] = Value::Null;
-        expected["col"] = Value::Null;
-        expected["row"] = Value::Null;
-        assert_eq!(sent.body, expected);
-
-        let mut update = body(dashboard.id);
-        update.as_object_mut().unwrap().remove("dashboard_id");
-        update["chart_type"] = json!("kpi");
-        update["width"] = json!(4);
-        update["height"] = json!(1);
-        let uri = format!("{URI}/{id}");
-        let sent = call(&state, Method::PUT, &uri, &cookie, Some(update))
-            .await
-            .unwrap();
-        assert_eq!(sent.status, StatusCode::OK);
-        assert_eq!(
-            (
-                &sent.body["chart_type"],
-                &sent.body["width"],
-                &sent.body["height"]
-            ),
-            (&json!("kpi"), &json!(4), &json!(1))
-        );
-
-        let sent = call(&state, Method::DELETE, &uri, &cookie, None)
-            .await
-            .unwrap();
-        assert_eq!(sent.status, StatusCode::NO_CONTENT);
-        let sent = call(&state, Method::DELETE, &uri, &cookie, None)
-            .await
-            .unwrap();
-        assert_eq!(sent.status, StatusCode::NOT_FOUND);
-    }
-
-    #[tokio::test]
-    async fn bad_widget_input_is_invalid() {
-        let (_dir, state) = test_support::state().await.unwrap();
-        let (_me, cookie) = signed_in(&state.pool, "a@x.com", Role::Admin, 3600)
-            .await
-            .unwrap();
-        let cases = [
-            ("chart_type", json!("donut")),
-            ("width", json!(0)),
-            ("width", json!(5)),
-            ("title", json!(" ")),
-            ("sql_query", json!("")),
-            (
-                "visual_config",
-                json!({ "x": null, "y": [], "color": "red" }),
-            ),
-            (
-                "visual_config",
-                json!({ "x": "day", "y": ["total"], "money": [" "] }),
-            ),
-            (
-                "visual_config",
-                json!({ "x": "day", "y": ["total"], "money": ["total", "total"] }),
-            ),
-            ("extra", json!(true)),
-        ];
-        for (key, value) in cases {
-            let mut body = body(1);
-            body[key] = value;
-            let sent = call(&state, Method::POST, URI, &cookie, Some(body))
-                .await
-                .unwrap();
-            assert_eq!(sent.status, StatusCode::UNPROCESSABLE_ENTITY, "{key}");
-            assert_eq!(sent.body, json!({ "code": "invalid_input" }), "{key}");
-        }
-    }
-
-    #[tokio::test]
-    async fn height_outside_one_to_three_or_missing_is_invalid() {
-        let (_dir, state) = test_support::state().await.unwrap();
-        let (_me, cookie) = signed_in(&state.pool, "a@x.com", Role::Admin, 3600)
-            .await
-            .unwrap();
-        let project = fixtures::project(&state.pool, "sales", true).await;
-        let folder = fixtures::folder(&state.pool, "Main", 0).await;
-        let dashboard = fixtures::dashboard(&state.pool, folder.id, "Revenue").await;
-        let widget = fixtures::widget(&state.pool, dashboard.id, project.id, "Total", 0).await;
-        let mut fields = body(dashboard.id);
-        fields.as_object_mut().unwrap().remove("dashboard_id");
-        let put_uri = format!("{URI}/{}", widget.id);
-        for (method, uri, valid) in [
-            (Method::POST, URI, body(dashboard.id)),
-            (Method::PUT, put_uri.as_str(), fields),
-        ] {
-            let mut missing = valid.clone();
-            missing.as_object_mut().unwrap().remove("height");
-            let mut bad = vec![missing];
-            for height in [0, 4] {
-                let mut outside = valid.clone();
-                outside["height"] = json!(height);
-                bad.push(outside);
-            }
-            for sent_body in bad {
-                let sent = call(
-                    &state,
-                    method.clone(),
-                    uri,
-                    &cookie,
-                    Some(sent_body.clone()),
-                )
-                .await
-                .unwrap();
-                assert_eq!(
-                    sent.status,
-                    StatusCode::UNPROCESSABLE_ENTITY,
-                    "{method} {sent_body}"
-                );
-                assert_eq!(
-                    sent.body,
-                    json!({ "code": "invalid_input" }),
-                    "{method} {sent_body}"
-                );
-            }
-        }
-        let stored = widgets::list(&state.pool, dashboard.id).await.unwrap();
-        assert_eq!(stored.len(), 1);
-        assert_eq!(stored[0].height, widget.height);
-    }
-
-    #[tokio::test]
-    async fn widget_on_a_missing_dashboard_is_not_found() {
-        let (_dir, state) = test_support::state().await.unwrap();
-        let (_me, cookie) = signed_in(&state.pool, "a@x.com", Role::Admin, 3600)
-            .await
-            .unwrap();
-        fixtures::project(&state.pool, "sales", true).await;
-        let sent = call(&state, Method::POST, URI, &cookie, Some(body(999)))
-            .await
-            .unwrap();
-        assert_eq!(sent.status, StatusCode::NOT_FOUND);
-    }
-
-    #[tokio::test]
-    async fn missing_widget_is_not_found_before_its_project_is_checked() {
-        let (_dir, state) = test_support::state().await.unwrap();
-        let (_me, cookie) = signed_in(&state.pool, "a@x.com", Role::Admin, 3600)
-            .await
-            .unwrap();
-        let mut fields = body(999);
-        fields["project_id"] = json!(999);
-        fields.as_object_mut().unwrap().remove("dashboard_id");
-        let sent = call(
-            &state,
-            Method::PUT,
-            &format!("{URI}/999"),
-            &cookie,
-            Some(fields),
-        )
-        .await
-        .unwrap();
-        assert_eq!(sent.status, StatusCode::NOT_FOUND);
-    }
-}
+mod tests;

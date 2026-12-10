@@ -209,7 +209,7 @@ pub async fn rows_widget(
     widgets::update(pool, id, &input).await.unwrap()
 }
 
-pub(super) fn input_of(widget: Widget) -> WidgetInput {
+pub fn input_of(widget: Widget) -> WidgetInput {
     WidgetInput {
         builder: widget.builder,
         title: widget.title,

@@ -5,7 +5,7 @@
 use std::collections::{HashMap, HashSet};
 use std::ops::RangeInclusive;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use sqlx::{FromRow, Sqlite, SqlitePool, Transaction};
 
 use crate::error::{StoreError, invalid_reference, restricted};
@@ -20,14 +20,16 @@ const NAME_CHARS: RangeInclusive<usize> = 1..=60;
 const BUILT_IN_NAMES: [&str; 4] = ["مدير", "مشاهد", "admin", "viewer"];
 
 /// One folder a role grants, with everything under it.
-#[derive(Debug, Clone, PartialEq, Eq, FromRow, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, FromRow, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct RoleFolder {
     pub folder_id: i64,
     pub can_build: bool,
 }
 
 /// One database whose tables a role may browse.
-#[derive(Debug, Clone, PartialEq, Eq, FromRow, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, FromRow, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct RoleDatabase {
     pub project_id: i64,
 }
@@ -79,6 +81,16 @@ pub async fn list(pool: &SqlitePool) -> Result<Vec<WrittenRole>, StoreError> {
 pub async fn get(pool: &SqlitePool, id: i64) -> Result<WrittenRole, StoreError> {
     let mut found = load(pool, id..=id).await?;
     found.pop().ok_or(StoreError::NotFound)
+}
+
+/// The name of a role, without its grants, for the signed-in user's own
+/// answer.
+pub async fn name_of(pool: &SqlitePool, id: i64) -> Result<Option<String>, StoreError> {
+    let name = sqlx::query_scalar("SELECT name FROM roles WHERE id = ?")
+        .bind(id)
+        .fetch_optional(pool)
+        .await?;
+    Ok(name)
 }
 
 /// What one role grants, to show a holder apart from their own grants. A role

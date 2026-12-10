@@ -7,6 +7,7 @@ pub mod cleanup;
 pub mod dashboards;
 pub mod favorites;
 pub mod folders;
+pub mod locks;
 pub mod permissions;
 pub mod projects;
 pub mod public_links;

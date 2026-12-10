@@ -143,6 +143,8 @@ export interface User {
   email: string;
   name: string;
   role: Role;
+  /** The written role of a viewer, `null` for none. Always sent; optional so that what only lists people need not name it. */
+  role_id?: number | null;
   is_active: boolean;
   is_linked: boolean;
   has_password: boolean;
@@ -153,11 +155,15 @@ export interface NewUser {
   email: string;
   name: string;
   role: Role;
+  /** `null` for an admin and for the built-in viewer. */
+  role_id: number | null;
 }
 
 /** PUT /admin/users/:id. Email and name do not change here. */
 export interface UserUpdate {
   role: Role;
+  /** Written as sent, so a change to something else carries the current one. */
+  role_id: number | null;
   is_active: boolean;
 }
 
