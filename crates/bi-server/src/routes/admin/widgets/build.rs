@@ -4,7 +4,7 @@
 //! the rest of a save treats their card like any other.
 
 use bi_store::builder::BuilderDef;
-use bi_store::models::WidgetInFolder;
+use bi_store::models::{Project, WidgetInFolder};
 use bi_store::repos::widgets;
 
 use super::WidgetUpdate;
@@ -21,11 +21,11 @@ pub(super) async fn new_card(
     mut fields: WidgetUpdate,
 ) -> Result<WidgetUpdate, AppError> {
     builder.dashboard(&state.pool, dashboard_id).await?;
-    require_question_database(state, builder, &fields).await?;
+    let database = question_database(state, builder, &fields).await?;
     builder.require_editable(&state.pool, dashboard_id).await?;
     require_nothing_written(&fields, None)?;
     if !fields.chart_type.is_text() {
-        fields.sql_query = written(fields.builder.as_ref().ok_or(AppError::InvalidInput)?)?;
+        fields.sql_query = asked(&fields, database.as_ref())?;
     }
     Ok(fields)
 }
@@ -43,14 +43,15 @@ pub(super) async fn edited_card(
     builder.require_folder(saved.folder_id)?;
     let sql_card = !card.chart_type.is_text() && card.builder.is_none();
     let changed = fields.builder != card.builder || fields.project_id != card.project_id;
-    if sql_card {
-        // The admin's query runs where the admin put it.
-        if fields.project_id != card.project_id {
-            return Err(AppError::Forbidden);
-        }
-    } else if changed {
-        require_question_database(state, builder, &fields).await?;
+    // The admin's query runs where the admin put it.
+    if sql_card && fields.project_id != card.project_id {
+        return Err(AppError::Forbidden);
     }
+    let database = if !sql_card && changed {
+        question_database(state, builder, &fields).await?
+    } else {
+        None
+    };
     let set = builder
         .require_editable(&state.pool, card.dashboard_id)
         .await?;
@@ -61,9 +62,9 @@ pub(super) async fn edited_card(
         require(fields.builder.is_none() && !fields.chart_type.is_text())?;
         fields.sql_query.clone_from(&card.sql_query);
     } else if !fields.chart_type.is_text() {
-        let def = fields.builder.as_ref().ok_or(AppError::InvalidInput)?;
+        require(fields.builder.is_some())?;
         fields.sql_query = if changed {
-            written(def)?
+            asked(&fields, database.as_ref())?
         } else {
             card.sql_query.clone()
         };
@@ -89,18 +90,30 @@ pub(super) async fn require_removable(
     require_unlocked(card_locked(builder.user.role, &set, card.id))
 }
 
-/// A question is made or changed only on a database the user browses.
-async fn require_question_database(
+/// The database a question is made or changed on, which the user browses.
+/// `None` when the card names none, or asks nothing.
+async fn question_database(
     state: &AppState,
     builder: &BuildUser,
     fields: &WidgetUpdate,
-) -> Result<(), AppError> {
+) -> Result<Option<Project>, AppError> {
     match fields.project_id {
         Some(project_id) if !fields.chart_type.is_text() => {
-            builder.require_browse(&state.pool, project_id).await
+            Ok(Some(builder.browsable(&state.pool, project_id).await?))
         }
-        _ => Ok(()),
+        _ => Ok(None),
     }
+}
+
+/// The SQL of the question a query card holds; one without a question or a
+/// database is not a card a builder can write.
+fn asked(fields: &WidgetUpdate, database: Option<&Project>) -> Result<String, AppError> {
+    let (def, database) = fields
+        .builder
+        .as_ref()
+        .zip(database)
+        .ok_or(AppError::InvalidInput)?;
+    written(def, database)
 }
 
 /// No SQL in the card, none behind a click, and no expression but those

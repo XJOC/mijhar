@@ -5,8 +5,10 @@
 
 use axum::extract::FromRequestParts;
 use axum::http::request::Parts;
+use bi_engine::EngineError;
+use bi_engine::source::SourceKind;
 use bi_store::builder::{BuilderDef, generate_sql};
-use bi_store::models::{Dashboard, User, UserPermissions};
+use bi_store::models::{Dashboard, Project, User, UserPermissions};
 use bi_store::repos::locks::{self, DashboardLocks};
 use bi_store::repos::{dashboards, folders, permissions};
 use sqlx::SqlitePool;
@@ -66,10 +68,9 @@ impl BuildUser {
         Ok(dashboard)
     }
 
-    /// The user browses the database, and so may ask a new question of it.
-    pub async fn require_browse(&self, pool: &SqlitePool, project_id: i64) -> Result<(), AppError> {
-        browsable_project(pool, self.user.role, &self.perms, project_id).await?;
-        Ok(())
+    /// A database the user browses, and so may ask a new question of.
+    pub async fn browsable(&self, pool: &SqlitePool, project_id: i64) -> Result<Project, AppError> {
+        browsable_project(pool, self.user.role, &self.perms, project_id).await
     }
 
     /// What an admin set on the dashboard, to ask `rbac::locks` about. Nothing
@@ -118,8 +119,13 @@ pub fn require_saved_expressions(
     require_no_sql(new)
 }
 
-/// The SQL the server writes for a question.
-pub fn written(def: &BuilderDef) -> Result<String, AppError> {
+/// The SQL the server writes for a question of `database`. The generator
+/// quotes names as MySQL and MariaDB read them; elsewhere a name would be
+/// read as SQL, so no other kind gets any.
+pub fn written(def: &BuilderDef, database: &Project) -> Result<String, AppError> {
+    if SourceKind::from_name(&database.kind)? != SourceKind::MySql {
+        return Err(EngineError::SourceKindUnsupported.into());
+    }
     generate_sql(def).map_err(|issue| {
         tracing::debug!(%issue, "question refused");
         AppError::InvalidInput

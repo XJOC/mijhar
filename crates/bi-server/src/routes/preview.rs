@@ -46,12 +46,12 @@ pub async fn preview(
         require_question_only(&state, &user, id, &body).await?;
     }
     require(filters::names_are_valid(&body.filters))?;
+    let project = projects::get(&state.pool, id).await?;
     let sql = match (body.sql, body.builder) {
         (Some(sql), None) => sql,
-        (None, Some(def)) => written(&def)?,
+        (None, Some(def)) => written(&def, &project)?,
         _ => return Err(AppError::InvalidInput),
     };
-    let project = projects::get(&state.pool, id).await?;
     let source = query::runnable_source(&state, &project)?;
     let values = filters::resolve_today(&state, &body.filters, &body.values)?;
     let vars = filters::variables(&body.filters, &values)?;
@@ -80,7 +80,7 @@ async fn require_question_only(
     project_id: i64,
     body: &PreviewBody,
 ) -> Result<(), AppError> {
-    user.require_browse(&state.pool, project_id).await?;
+    user.browsable(&state.pool, project_id).await?;
     let saved = match body.widget_id {
         Some(id) => {
             let card = widgets::get_with_builder(&state.pool, id).await?;

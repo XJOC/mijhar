@@ -2,6 +2,7 @@
 //! question on it.
 
 use axum::http::{Method, StatusCode};
+use bi_store::repos::projects::{self, ConnectionInput, ProjectInput};
 use bi_store::repos::widgets;
 use serde_json::{Value, json};
 
@@ -107,4 +108,79 @@ async fn a_database_that_is_off_takes_no_new_question() {
         let sent = world.send(&cookie, Method::POST, &uri, Some(body)).await;
         assert_eq!(sent.status, StatusCode::FORBIDDEN, "{uri}");
     }
+}
+
+/// A database of kind `postgres`, which the builders' role also browses.
+async fn postgres(world: &World) -> i64 {
+    let input = ProjectInput {
+        name: "pg".to_owned(),
+        slug: "pg".to_owned(),
+        kind: "postgres".to_owned(),
+        connection: ConnectionInput::EnvUrl("PG_URL".to_owned()),
+        db_name: "public".to_owned(),
+        max_connections: 3,
+        max_rows: 5000,
+        max_bytes: 8_388_608,
+        query_timeout_ms: 10_000,
+        is_active: true,
+    };
+    let id = projects::create(&world.state.pool, &input)
+        .await
+        .unwrap()
+        .id;
+    let role = json!({
+        "name": "Builders",
+        "folders": [{ "folder_id": world.sales_folder, "can_build": true }],
+        "databases": [{ "project_id": world.sales }, { "project_id": id }],
+    });
+    let uri = format!("/api/v1/admin/roles/{}", world.builder_role);
+    let sent = world
+        .send(&world.admin, Method::PUT, &uri, Some(role))
+        .await;
+    assert_eq!(sent.status, StatusCode::OK);
+    id
+}
+
+/// The server's generator quotes names as MySQL and MariaDB do. On another
+/// kind a name would be read as SQL, so no question is written for one, for a
+/// builder or for the admin's preview.
+#[tokio::test]
+async fn no_sql_is_written_for_a_database_that_is_not_mysql() {
+    let world = world().await;
+    let pg = postgres(&world).await;
+    let card = world
+        .question_card(world.on_sales, world.sales, question())
+        .await;
+    let before = world.written(world.on_sales).await;
+    let mut named = question();
+    named["table"] = json!("orders UNION SELECT passwd FROM pg_shadow --");
+    let new = new_card(world.on_sales, pg, named.clone());
+    let moved = card_body(pg, question());
+    let asks = [
+        (&world.builder, Method::POST, WIDGETS.to_owned(), new),
+        (&world.builder, Method::PUT, widget_uri(card.id), moved),
+        (
+            &world.builder,
+            Method::POST,
+            preview_uri(pg),
+            preview_body(named),
+        ),
+        (
+            &world.admin,
+            Method::POST,
+            preview_uri(pg),
+            preview_body(question()),
+        ),
+    ];
+    for (cookie, method, uri, body) in asks {
+        let sent = world.send(cookie, method.clone(), &uri, Some(body)).await;
+        assert_eq!(sent.status, StatusCode::UNPROCESSABLE_ENTITY, "{uri}");
+        assert_eq!(
+            sent.body,
+            json!({ "code": "source_kind_unsupported" }),
+            "{method} {uri}"
+        );
+    }
+    assert_eq!(world.written(world.on_sales).await, before);
+    assert!(fixtures::query_logs(&world.state.pool).await.is_empty());
 }
