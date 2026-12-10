@@ -170,7 +170,7 @@ function Loading() {
 export function RolesPage() {
   const loaded = useRoleData();
   return (
-    <div className="max-w-245">
+    <div>
       <h2 className="sr-only">{t('admin.roles')}</h2>
       <Header count={loaded.status === 'ready' ? loaded.data.roles.length : null} />
       {loaded.status === 'loading' && <Loading />}

@@ -71,17 +71,20 @@ export function RowMenu({
   label,
   groups,
   className = '',
+  align = 'end',
   leading,
 }: {
   label: string;
   /** The actions, or what draws them when they must be asked for first. Drawn only while the menu is open. */
   groups: readonly MenuGroup[] | ((close: () => void) => ReactNode);
   className?: string;
+  /** "start" for a trigger near the page's start, where a panel lined up with its end would be cut off. */
+  align?: 'start' | 'end';
   /** Rows of their own above the groups, for an item that holds more than a label. Drawn only while the menu is open. */
   leading?: ((close: () => void) => ReactNode) | undefined;
 }) {
   return (
-    <Popover label={label} trigger={<Icon name="more" size={16} />} triggerClassName={TRIGGER} align="end" sheet className={`z-10 ${className}`}>
+    <Popover label={label} trigger={<Icon name="more" size={16} />} triggerClassName={TRIGGER} align={align} sheet className={`z-10 ${className}`}>
       {(close) => (
         <div role="menu" aria-label={label}>
           {leading !== undefined && <div className="mb-1 border-b border-seam pb-1">{leading(close)}</div>}

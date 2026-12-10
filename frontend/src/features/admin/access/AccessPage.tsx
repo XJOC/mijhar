@@ -14,7 +14,8 @@ const VIEW =
 /** People, roles and permissions in one place: three views of the same thing, each at its own address. */
 export function AccessPage() {
   return (
-    <div className="flex flex-col gap-4">
+    // One width for the head and every view, so the seam under the tabs ends where the content does.
+    <div className="flex max-w-5xl flex-col gap-4">
       <div>
         <h1 className="text-headline font-semibold">{t('settings.group_people')}</h1>
         <p className="mt-0.5 max-w-[78ch] text-control text-muted text-pretty">{t('access.lede')}</p>

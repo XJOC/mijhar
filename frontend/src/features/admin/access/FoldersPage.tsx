@@ -84,7 +84,7 @@ export function FoldersPage() {
   const index = useMemo(() => (tree.data === undefined ? undefined : indexFolders(tree.data.projects)), [tree.data]);
   const failed = [roles, tree].filter((query) => query.isError && query.data === undefined);
   return (
-    <div className="flex max-w-245 flex-col gap-4">
+    <div className="flex flex-col gap-4">
       <h2 className="sr-only">{t('access.folders_title')}</h2>
       <p className="max-w-[78ch] text-control text-muted text-pretty">{t('access.folders_lede')}</p>
       {roles.data !== undefined && index !== undefined ? (

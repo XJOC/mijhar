@@ -16,7 +16,7 @@ import { UserRow } from './UserRow';
 export function UsersPage() {
   const loaded = useRoleData();
   return (
-    <div className="flex max-w-5xl flex-col gap-4">
+    <div className="flex flex-col gap-4">
       <h2 className="sr-only">{t('admin.users')}</h2>
       <p className="text-control text-muted text-pretty">{t('users.lede')}</p>
       {loaded.status === 'loading' && <Skeleton lines={8} />}

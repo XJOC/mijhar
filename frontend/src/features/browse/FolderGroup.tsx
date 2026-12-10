@@ -35,7 +35,8 @@ function Head({ folder, place, managed }: { folder: WorkspaceFolder; place: Fold
       </h2>
       {/* A folder named only as the way down has no dashboards to count. */}
       {!folder.path_only && <span className="font-mono text-mono-small text-muted">{folder.dashboards.length}</span>}
-      {folder.can_build === true && <RowMenu label={t('browse.actions_of').replace('{name}', folder.name)} groups={groups} />}
+      {/* The trigger follows the name, so the panel opens towards the page's end. */}
+      {folder.can_build === true && <RowMenu label={t('browse.actions_of').replace('{name}', folder.name)} groups={groups} align="start" />}
     </div>
   );
 }
