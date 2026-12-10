@@ -1904,5 +1904,19 @@
   "find.key_tab": "next type",
   "find.key_close": "close",
   "find.load_failed": "Search could not open. Reload the page.",
-  "find.in_dashboard": "in dashboard {name}"
+  "find.in_dashboard": "in dashboard {name}",
+  "new.button": "New",
+  "new.card": "Card in this dashboard",
+  "new.in_folder": "In the folder {name}",
+  "new.in_project": "In the project {name}",
+  "new.card_ready": "{name}, opens in the editor",
+  "new.card_closed": "Open a dashboard first",
+  "new.card_forbidden": "You do not build in this dashboard’s folder",
+  "new.no_folder": "Make a project first",
+  "new.folder_top": "It becomes a new project",
+  "create.name": "Name",
+  "create.folder": "Folder",
+  "create.parent": "Inside the folder",
+  "create.folder_last": "It joins the folders there last.",
+  "create.pending": "Creating"
 }

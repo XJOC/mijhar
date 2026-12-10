@@ -20,6 +20,8 @@ const PATHS = {
   play: 'M8 5l11 7-11 7z',
   clock: 'M12 8v4l2.5 2M20 12a8 8 0 1 1-16 0 8 8 0 0 1 16 0z',
   grid: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
+  // The grid with its last cell still to fill: a new dashboard.
+  gridPlus: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM16.5 13v7M13 16.5h7',
   table: 'M4 5h16v14H4zM4 10h16M10 10v9',
   users: 'M9 11.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3 20c1-3.2 3.3-5 6-5s5 1.8 6 5M16 4.5a3.5 3.5 0 0 1 0 7M18 15c1.6.6 2.6 2.4 3 5',
   database: 'M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zM4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3',

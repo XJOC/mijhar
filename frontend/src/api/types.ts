@@ -44,6 +44,11 @@ export interface WorkspaceFolder {
   name: string;
   /** Named only, as the way to a granted folder: no dashboards, and only the folders on the way. */
   path_only: boolean;
+  /**
+   * The user builds here: an admin everywhere, else on a build grant of this folder or one above. Always sent;
+   * optional so that what only lists folders need not name it.
+   */
+  can_build?: boolean;
   folders: WorkspaceFolder[];
   dashboards: WorkspaceDashboard[];
 }

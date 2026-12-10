@@ -3,6 +3,7 @@ import type { Ref } from 'react';
 import type { Me } from '../../api/types';
 import { Icon } from '../../components/icons';
 import { t } from '../../i18n';
+import { NewButton } from '../create/NewButton';
 import { Search } from '../find/Search';
 import { AccountMenu } from './AccountMenu';
 import { BrandMark } from './BrandMark';
@@ -36,6 +37,7 @@ export function TopBar({ user, menuId, menuOpen, onMenu, menuButtonRef }: TopBar
       <BrandMark />
       <Search />
       <div className="flex items-center gap-1.5">
+        <NewButton />
         <AccountMenu user={user} />
       </div>
     </header>
