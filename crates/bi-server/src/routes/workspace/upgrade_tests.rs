@@ -1,5 +1,6 @@
-//! The upgrade that brings written roles (`011_roles.sql`): an admin and a
-//! viewer of before it see the tree their grants gave them.
+//! A database of before the one role a person (`015_roles_only.sql`), opened
+//! as the server opens it: the admin's tree is whole, a written role shows and
+//! builds what it did, and a grant of one's own shows nothing.
 
 use std::path::Path;
 use std::time::Duration;
@@ -16,44 +17,42 @@ use crate::state::AppState;
 use crate::test_support::{self, TestResult, call};
 
 static MIGRATOR: Migrator = sqlx::migrate!("../bi-store/migrations");
-const ROLES_VERSION: i64 = 11;
-/// The first schema that needs the roles to be there.
-const ROLES_ONLY: i64 = 15;
+const BEFORE: i64 = 14;
 
-/// "Retail" holds "Sales"; "People" stands apart. The viewer was granted
-/// "Sales" and the browsing of one database.
+/// "Retail" holds "Sales"; "People" stands apart. The first viewer holds a
+/// role that builds in "Sales" and uses the database; the second was granted
+/// both alone.
 const ROWS: &str = "
 INSERT INTO projects (name, slug, env_url_key, db_name)
     VALUES ('Store', 'store', 'UPGRADE_STORE_URL', 'store');
 INSERT INTO folders (id, parent_id, name) VALUES
     (1, NULL, 'Retail'), (2, 1, 'Sales'), (3, NULL, 'People');
 INSERT INTO dashboards (folder_id, title) VALUES (2, 'Revenue'), (3, 'Headcount');
-INSERT INTO users (id, email, name, role)
-    VALUES (1, 'admin@x.com', '', 'admin'), (2, 'viewer@x.com', '', 'viewer');
-INSERT INTO folder_permissions (user_id, folder_id) VALUES (2, 2);
-INSERT INTO project_permissions (user_id, project_id) VALUES (2, 1);
+INSERT INTO roles (id, name) VALUES (1, 'Analyst');
+INSERT INTO role_folders (role_id, folder_id, can_build) VALUES (1, 2, 1);
+INSERT INTO role_projects (role_id, project_id) VALUES (1, 1);
+INSERT INTO users (id, email, name, role, role_id) VALUES
+    (1, 'admin@x.com', '', 'admin', NULL),
+    (2, 'role@x.com', '', 'viewer', 1),
+    (3, 'own@x.com', '', 'viewer', NULL);
+INSERT INTO folder_permissions (user_id, folder_id) VALUES (3, 2);
+INSERT INTO project_permissions (user_id, project_id) VALUES (3, 1);
 ";
 
-async fn write_without_roles(path: &Path) -> TestResult<()> {
-    let others = MIGRATOR
-        .iter()
-        .filter(|m| m.version != ROLES_VERSION && m.version < ROLES_ONLY)
-        .cloned()
-        .collect();
+async fn write_old(path: &Path) -> TestResult<()> {
     let mut conn = SqliteConnectOptions::new()
         .filename(path)
         .create_if_missing(true)
         .foreign_keys(true)
         .connect()
         .await?;
-    Migrator::with_migrations(others).run(&mut conn).await?;
+    MIGRATOR.run_to(BEFORE, &mut conn).await?;
     sqlx::raw_sql(ROWS).execute(&mut conn).await?;
     conn.close().await?;
     Ok(())
 }
 
-/// Each folder as `(name, path_only, can_build, dashboard titles, folders)`,
-/// and the names of the databases.
+/// Each folder as `(name, path_only, can_build, dashboard titles, folders)`.
 fn seen(folders: &Value) -> Value {
     let folder = |f: &Value| {
         let titles: Vec<&Value> = f["dashboards"]
@@ -85,10 +84,10 @@ async fn tree_of(state: &AppState, user: i64) -> TestResult<(Value, Value)> {
 }
 
 #[tokio::test]
-async fn an_admin_and_a_viewer_see_the_same_tree_after_it() {
+async fn the_upgraded_database_opens_with_what_the_roles_grant() {
     let dir = tempfile::tempdir().unwrap();
     let config = test_support::config(&dir).unwrap();
-    write_without_roles(&config.database_path).await.unwrap();
+    write_old(&config.database_path).await.unwrap();
     let pool = bi_store::db::open(&config.database_path).await.unwrap();
     let state = AppState::new(pool, config);
 
@@ -107,16 +106,18 @@ async fn an_admin_and_a_viewer_see_the_same_tree_after_it() {
         ])
     );
     assert_eq!(databases, json!(["Store"]));
-    let (viewer, databases) = tree_of(&state, 2).await.unwrap();
+    let (by_role, databases) = tree_of(&state, 2).await.unwrap();
     assert_eq!(
-        viewer,
+        by_role,
         json!([[
             "Retail",
             true,
             false,
             [],
-            [["Sales", false, false, ["Revenue"], []]]
+            [["Sales", false, true, ["Revenue"], []]]
         ]])
     );
     assert_eq!(databases, json!(["Store"]));
+    let (own, databases) = tree_of(&state, 3).await.unwrap();
+    assert_eq!((own, databases), (json!([]), json!([])));
 }

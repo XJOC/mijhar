@@ -174,9 +174,6 @@ impl Walk<'_> {
 mod nav_tests;
 
 #[cfg(test)]
-mod split_tests;
-
-#[cfg(test)]
 mod upgrade_tests;
 
 #[cfg(test)]

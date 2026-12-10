@@ -1,8 +1,6 @@
 //! `014_split.sql` on a database the earlier schema wrote: two projects with
 //! folders, dashboards, cards and every shape of grant, upgraded to that
-//! schema. What each user may see once the server has opened it is proved
-//! through the API in `bi-server` (`routes/workspace/split_tests.rs`); here,
-//! the rows themselves.
+//! schema.
 
 mod common;
 

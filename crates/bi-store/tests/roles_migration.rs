@@ -90,10 +90,10 @@ async fn broken_keys(pool: &SqlitePool) -> common::TestResult<usize> {
 }
 
 #[tokio::test]
-async fn added_after_the_split_it_leaves_everyone_with_what_they_had() {
+async fn added_after_the_split_it_runs_and_grants_of_ones_own_are_dropped_after_it() {
     let (_dir, pool) = upgraded().await.unwrap();
     let viewer = permissions::for_user(&pool, VIEWER).await.unwrap();
-    assert_eq!(viewer, granted(&[2, 3], &[1, 2]));
+    assert_eq!(viewer, granted(&[], &[]));
     let admin = users::get(&pool, ADMIN).await.unwrap();
     assert_eq!(admin.role, Role::Admin);
     assert_eq!(users::get(&pool, VIEWER).await.unwrap().role, Role::Viewer);

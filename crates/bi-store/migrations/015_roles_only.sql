@@ -1,7 +1,7 @@
 -- no-transaction
 -- One role for each person, holding every permission. The admin is a role like
--- the others, marked `is_admin`; the two values of `users.role` and the grants
--- made to a person alone are gone.
+-- the others, marked `is_admin`; the two values of `users.role` are gone, and
+-- the grants made to a person alone are dropped, not carried into a role.
 --
 -- `users` is a parent table (sessions, favorites, alerts and more point at it):
 -- dropping it with foreign keys on would delete those rows or fail. So, as in
@@ -25,59 +25,14 @@ CREATE UNIQUE INDEX one_role_per_user ON user_roles(user_id);
 INSERT INTO roles (name, is_admin) VALUES ('مدير', 1);
 INSERT INTO roles (name) VALUES ('مشاهد');
 
--- A person who is not an admin and holds a grant of their own gets a role of
--- their own, holding those grants and their role's. The name takes the id, so
--- two people never share one, and the person's part is cut to fit the 60
--- characters a name may have.
-CREATE TEMP TABLE own_roles AS
-SELECT u.id AS user_id,
-       'صلاحيات '
-           || rtrim(substr(COALESCE(NULLIF(trim(u.name), ''), u.email), 1, 49 - length(u.id)))
-           || ' (' || u.id || ')' AS name
-  FROM users u
- WHERE u.role <> 'admin'
-   AND (EXISTS (SELECT 1 FROM folder_permissions f WHERE f.user_id = u.id)
-        OR EXISTS (SELECT 1 FROM project_permissions p WHERE p.user_id = u.id));
-INSERT INTO roles (name) SELECT name FROM temp.own_roles ORDER BY user_id;
-
--- Building comes from the role alone: a grant of one's own never gave it.
-INSERT INTO role_folders (role_id, folder_id, can_build)
-SELECT role_id, folder_id, MAX(can_build) FROM (
-    SELECT r.id AS role_id, f.folder_id, 0 AS can_build
-      FROM temp.own_roles o
-      JOIN roles r ON r.name = o.name
-      JOIN folder_permissions f ON f.user_id = o.user_id
-    UNION ALL
-    SELECT r.id, rf.folder_id, rf.can_build
-      FROM temp.own_roles o
-      JOIN roles r ON r.name = o.name
-      JOIN users u ON u.id = o.user_id
-      JOIN role_folders rf ON rf.role_id = u.role_id)
- GROUP BY role_id, folder_id;
-
-INSERT INTO role_projects (role_id, project_id)
-SELECT r.id, p.project_id
-  FROM temp.own_roles o
-  JOIN roles r ON r.name = o.name
-  JOIN project_permissions p ON p.user_id = o.user_id
-UNION
-SELECT r.id, rp.project_id
-  FROM temp.own_roles o
-  JOIN roles r ON r.name = o.name
-  JOIN users u ON u.id = o.user_id
-  JOIN role_projects rp ON rp.role_id = u.role_id;
-
+-- An admin takes the admin role; anyone else keeps the role they held, or
+-- takes the empty one.
 INSERT INTO user_roles (user_id, role_id)
 SELECT u.id,
        CASE WHEN u.role = 'admin' THEN (SELECT id FROM roles WHERE is_admin = 1)
-            ELSE COALESCE(
-                (SELECT r.id FROM temp.own_roles o JOIN roles r ON r.name = o.name
-                  WHERE o.user_id = u.id),
-                u.role_id,
-                (SELECT id FROM roles WHERE name = 'مشاهد'))
+            ELSE COALESCE(u.role_id, (SELECT id FROM roles WHERE name = 'مشاهد'))
        END
   FROM users u;
-DROP TABLE temp.own_roles;
 
 CREATE TABLE users_new (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
