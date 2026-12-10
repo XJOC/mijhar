@@ -7,6 +7,7 @@ use super::IdentityError;
 use super::logo::Inspected;
 
 const BOM: &[u8] = b"\xEF\xBB\xBF";
+const SVG_NAMESPACE: &str = "http://www.w3.org/2000/svg";
 /// The largest side an SVG may claim.
 const MAX_SIDE: f64 = 100_000.0;
 /// Refused wherever they appear. Entity and attribute-list declarations are
@@ -46,8 +47,9 @@ pub fn inspect(bytes: &[u8]) -> Result<Inspected, IdentityError> {
     })
 }
 
-/// A script, a foreign object, a `javascript:` address, an event attribute or
-/// a link out of the file, in any letter case.
+/// A script, a foreign object, a `javascript:` address, an event attribute, a
+/// link out of the file or an animation that writes one, in any letter case;
+/// markup of another namespace; a style that loads from outside the file.
 fn is_active(text: &str) -> bool {
     let lower = text.to_ascii_lowercase();
     if FORBIDDEN.iter().any(|forbidden| lower.contains(forbidden)) {
@@ -55,14 +57,131 @@ fn is_active(text: &str) -> bool {
     }
     // Split from the file as written: the markers of a comment or a CDATA
     // section are matched in their own case.
+    let tags = tags(text);
     let folded = |name: &str| local(name).to_ascii_lowercase();
-    tags(text).iter().any(|tag| {
+    let active = tags.iter().any(|tag| {
         matches!(folded(tag.name).as_str(), "script" | "foreignobject")
             || tag.attributes.iter().any(|&(name, value)| {
                 let name = folded(name);
-                name.starts_with("on") || (name == "href" && !value.starts_with('#'))
+                name.starts_with("on")
+                    || (name == "href" && !value.starts_with('#'))
+                    || (name == "attributename" && folded(unescaped_xml(value).trim()) == "href")
             })
-    })
+    });
+    active || is_foreign(&tags) || loads_from_outside(text)
+}
+
+/// An element of a namespace other than SVG's, which a browser opening the
+/// file may give a meaning of its own (XHTML's `<iframe>`): one whose prefix
+/// is unbound or bound to another namespace anywhere in the file, or any
+/// default namespace but SVG's. Attributes of other namespaces, which editors
+/// write, stay.
+fn is_foreign(tags: &[Tag<'_>]) -> bool {
+    let elements = || tags.iter().filter(|tag| !tag.name.starts_with('?'));
+    let bound: Vec<(&str, &str)> = elements()
+        .flat_map(|tag| tag.attributes.iter())
+        .filter_map(|&(name, uri)| Some((name.strip_prefix("xmlns")?, uri)))
+        .collect();
+    let foreign_default = bound
+        .iter()
+        .any(|&(prefix, uri)| prefix.is_empty() && uri != SVG_NAMESPACE);
+    foreign_default
+        || elements().any(|tag| {
+            let Some((prefix, _)) = tag.name.split_once(':') else {
+                return false;
+            };
+            let mut uris = bound
+                .iter()
+                .filter(|&&(name, _)| name.strip_prefix(':') == Some(prefix))
+                .map(|&(_, uri)| uri)
+                .peekable();
+            uris.peek().is_none() || uris.any(|uri| uri != SVG_NAMESPACE)
+        })
+}
+
+/// A stylesheet import, an image set, or a `url(` that leaves the file,
+/// wherever CSS is read: a `<style>`, a `style` attribute or a presentation
+/// attribute such as `fill`. Read after the escapes an XML reader and then a
+/// CSS reader decode, so neither hides one.
+fn loads_from_outside(text: &str) -> bool {
+    let css = unescaped_css(&unescaped_xml(text)).to_ascii_lowercase();
+    let quote_or_space = |c: char| c.is_ascii_whitespace() || c == '"' || c == '\'';
+    css.contains("@import")
+        || css.contains("image-set(")
+        || css
+            .split("url(")
+            .skip(1)
+            .any(|address| !address.trim_start_matches(quote_or_space).starts_with('#'))
+}
+
+/// `text` with the character references and predefined entities an XML
+/// reader replaces turned into their characters. Declared entities are
+/// refused before this is read, so none is left that a reader would expand.
+fn unescaped_xml(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(at) = rest.find('&') {
+        out.push_str(&rest[..at]);
+        rest = &rest[at..];
+        let (decoded, used) = reference(rest).unwrap_or(('&', 1));
+        out.push(decoded);
+        rest = &rest[used..];
+    }
+    out.push_str(rest);
+    out
+}
+
+/// The character the reference that starts `text` stands for, and the
+/// length of the reference.
+fn reference(text: &str) -> Option<(char, usize)> {
+    let end = text.find(';')?;
+    let decoded = match text.get(1..end)? {
+        "lt" => '<',
+        "gt" => '>',
+        "amp" => '&',
+        "quot" => '"',
+        "apos" => '\'',
+        name => {
+            let number = name.strip_prefix('#')?;
+            let code = match number.strip_prefix(['x', 'X']) {
+                Some(hex) => u32::from_str_radix(hex, 16).ok()?,
+                None => number.parse().ok()?,
+            };
+            char::from_u32(code)?
+        }
+    };
+    Some((decoded, end + 1))
+}
+
+/// `text` with CSS escapes turned into their characters: a backslash and up
+/// to six hex digits, which one white space may follow, or a backslash and
+/// the character it keeps from being read as syntax.
+fn unescaped_css(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut chars = text.chars().peekable();
+    while let Some(c) = chars.next() {
+        if c != '\\' {
+            out.push(c);
+            continue;
+        }
+        let mut code = 0;
+        let mut digits = 0;
+        while let Some(digit) = chars.peek().and_then(|next| next.to_digit(16)) {
+            if digits == 6 {
+                break;
+            }
+            code = code * 16 + digit;
+            digits += 1;
+            chars.next();
+        }
+        if digits > 0 {
+            chars.next_if(char::is_ascii_whitespace);
+            out.push(char::from_u32(code).unwrap_or(char::REPLACEMENT_CHARACTER));
+        } else if let Some(kept) = chars.next() {
+            out.push(kept);
+        }
+    }
+    out
 }
 
 /// `width` and `height` of the root in pixels, else the shape of its
