@@ -15,10 +15,11 @@ export const ROW_LIMIT = 100;
 
 export type Row =
   | { kind: 'dashboard'; key: string; id: number; name: string; location: string; context: boolean }
-  | { kind: 'card'; key: string; id: number; dashboardId: number; name: string; chartType: ChartType; last: boolean }
+  | { kind: 'card'; key: string; id: number; dashboardId: number; dashboardName: string; name: string; chartType: ChartType; last: boolean }
   | { kind: 'more'; key: string; dashboardId: number; count: number }
   | { kind: 'folder'; key: string; id: number; name: string; location: string; project: boolean; dashboards: number }
-  | { kind: 'table'; key: string; databaseId: number; name: string; approxRows: number | null }
+  /** A recently opened table says its database and carries no row count; a found one is the other way round. */
+  | { kind: 'table'; key: string; databaseId: number; name: string; location?: string; approxRows?: number | null }
   /** A database that could not be read: choosing the row asks for the index again. */
   | { kind: 'unavailable'; key: string; name: string };
 
@@ -27,6 +28,13 @@ export interface RowGroup {
   kind: 'project' | 'database';
   name: string;
   rows: Row[];
+}
+
+/** The tabs a Tab key walks: "all", and every other with something in it. */
+export function nextTab(shown: readonly FindTab[], counts: Record<FindTab, number>, current: FindTab, step: 1 | -1): FindTab {
+  const live = shown.filter((tab) => tab === 'all' || counts[tab] > 0);
+  const at = live.indexOf(current);
+  return at < 0 ? 'all' : (live[(at + step + live.length) % live.length] ?? 'all');
 }
 
 export interface Listing {
@@ -60,6 +68,7 @@ function blockRows(block: Block, tab: FindTab, expanded: ReadonlySet<number>): R
     key: `c${String(card.id)}`,
     id: card.id,
     dashboardId: dashboard.id,
+    dashboardName: dashboard.name,
     name: card.name,
     chartType: card.chartType,
     last: rest === 0 && index === shown.length - 1,

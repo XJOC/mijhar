@@ -1,7 +1,18 @@
 // GET /search/index ("البحث والهوية والسجل" in PROJECT_PLAN.md section 8). Change the plan first,
 // then this file.
 
+import type { QueryClient } from '@tanstack/react-query';
+
 import type { ChartType } from './types';
+
+export const SEARCH_INDEX_KEY = ['search', 'index'] as const;
+
+/** After a change to what the index names: the next opening of the search asks again. */
+export async function markSearchStale(client: QueryClient): Promise<void> {
+  // A request still out may answer from before the change.
+  await client.cancelQueries({ queryKey: SEARCH_INDEX_KEY });
+  await client.invalidateQueries({ queryKey: SEARCH_INDEX_KEY });
+}
 
 /**
  * Every name the signed-in user may find, asked for when the search first opens and filtered in

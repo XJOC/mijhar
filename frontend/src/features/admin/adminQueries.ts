@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
 
 import { apiGet } from '../../api/client';
+import { markSearchStale } from '../../api/search';
 import type { Project, User, UserPermissions } from '../../api/types';
 
 /** Every admin query key starts with "admin", so a prefix reaches all lists of one kind. */
@@ -53,6 +54,8 @@ export function useAdminMutation<TVariables, TResult>(
     mutationFn,
     onSuccess: () => {
       before?.();
+      // Not waited for: the index answers as slowly as the slowest database.
+      void markSearchStale(queryClient);
       return Promise.all(invalidate.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
     },
   });
