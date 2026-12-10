@@ -105,14 +105,21 @@ export function TabBoard({ widgets, layout, filters, onClearFilters, admin, data
       )}
     </CardFrame>
   );
+  const segments = boardSegments(widgets);
+  // A run of cards is named by the heading above it, not by its first card, so a save that puts another card
+  // first moves none of them to a new element, which would run their queries again.
+  const keyOf = (index: number) => {
+    const above = segments[index - 1];
+    return above?.kind === 'heading' ? `under-${String(above.widget.id)}` : 'top';
+  };
   return (
     <>
-      {boardSegments(widgets).map((segment) =>
+      {segments.map((segment, index) =>
         segment.kind === 'heading' ? (
           <HeadingSlot key={segment.widget.id} widget={segment.widget} store={store} />
         ) : (
           <CardRun
-            key={segment.widgets[0]?.id}
+            key={keyOf(index)}
             widgets={segment.widgets}
             className={boardClass(layout, { fitText: segment.widgets.some(isTextCard) })}
             store={store}

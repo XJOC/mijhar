@@ -50,8 +50,8 @@ function cardPaths(node: ReactNode, path: string, found: Map<number, { path: str
   }
 }
 
-function paths(store: LookStore) {
-  const board = createElement(TabBoard, { widgets: CARDS, layout: 'seamed', filters: {}, onClearFilters: undefined, admin: true, databaseName: () => null, store });
+function paths(store: LookStore, widgets: readonly Widget[] = CARDS) {
+  const board = createElement(TabBoard, { widgets, layout: 'seamed', filters: {}, onClearFilters: undefined, admin: true, databaseName: () => null, store });
   const found = new Map<number, { path: string; width: number }>();
   cardPaths(createElement(BoardHost, { store, tabbed: false, children: board }), '', found);
   return found;
@@ -84,5 +84,15 @@ describe('the cards through a visit to arrange mode', () => {
     }
     store.set(null);
     expect(paths(store)).toEqual(before);
+  });
+
+  it('stay there when a save puts another card first', () => {
+    const store = createLookStore();
+    const [first, second, heading, fourth, fifth] = CARDS as [Widget, Widget, Widget, Widget, Widget];
+    const before = paths(store);
+    const after = paths(store, [second, first, heading, fifth, fourth]);
+    for (const [id, { path }] of before) {
+      expect(after.get(id)?.path).toBe(path);
+    }
   });
 });
