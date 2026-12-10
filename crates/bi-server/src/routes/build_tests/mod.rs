@@ -15,6 +15,7 @@ mod guards;
 mod locks;
 mod preview;
 mod sql;
+mod sql_used;
 mod views;
 
 use axum::http::Method;
