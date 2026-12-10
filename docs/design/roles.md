@@ -1,5 +1,7 @@
 # Written roles: rules, screens and needs
 
+> Superseded in part by PROJECT_PLAN 2.32 (2026-12-10): there are no personal grants, no page of one person's permissions and no ready viewer role, and a role that uses a database writes SQL on it. `DESIGN.md` (Roles) holds the rules as built.
+
 Reference page: `docs/design/roles-comp.html`. Serve this folder and open it (`python3 -m http.server 8224 --bind 127.0.0.1`). The bar at the bottom is a design tool, not part of the product: it picks who is looking (admin, builder, builder with no database, viewer), the screen, the data (three projects, no roles yet, one project, twenty projects, a hundred roles), the state and the theme. The same choices are query parameters, and `clean=1` hides the bar. All data is invented sample data.
 
 Status: the design for PROJECT_PLAN 2.28 as changed by 2.31. The product rules are in the plan (section 7 items 16 and 17, section 8) and in `docs/tracks/design-roles.md`; this file does not restate or reopen them. The visual rules are copied into `DESIGN.md` (Roles). The API notes at the end are proposals for the manager.

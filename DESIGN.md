@@ -1084,21 +1084,20 @@ A scheduled report emails one dashboard's cards on a fixed rhythm, with the filt
 - **Stop page** (`/schedules/<id>/leave`): the alerts' stop page with the report's words.
 
 ### Roles
-Written roles replace the two fixed ones (PROJECT_PLAN 2.28 and 2.31): folder grants ("يشاهد" or "يبني", covering everything under the folder) and, apart from them, table browsing per database. The reference is `docs/design/roles-comp.html`; the screens, locks and API needs are in `docs/design/roles.md`.
+One role per person holds every permission (PROJECT_PLAN 2.32): folder grants ("يشاهد" or "يبني", covering everything under the folder) and, apart from them, the databases the role uses (browsing, the builder and SQL). People, roles and folders are three views of one settings page, "الأشخاص والصلاحيات". The visual reference is `docs/design/roles-comp.html`; its personal grants and its separate pages are superseded.
 
-**The Said-Once Rule.** A grant is chosen on one folder and shown there. Everything under it reads as inherited and quiet, and is not listed again on a person's screen. The same holds for a source: an extra grant that adds nothing to the role shows once, as the role's, with a way to remove it.
+**The Said-Once Rule.** A grant is chosen on one folder and shown there. Everything under it reads as inherited and quiet.
 
 **The Build Mark Rule.** Building is one glyph, the pencil on a square, wherever it appears: the level control, the sidebar row where building starts, the folder head's "تبني هنا" tag, and the edit buttons. Viewing is the eye. A selected "يبني" takes the accent wash; an inherited view carries no icon.
 
-**The Role Sentence Rule.** What a role or a person can do is one sentence in three parts, views, builds and browses, naming one or two folders or databases and counting from three. It is a seamed three-cell strip in the editor and on a person's screen, and one line in lists and under a role select.
+**The Role Sentence Rule.** What a role can do is one sentence in three parts, views, builds and uses, naming one or two folders or databases and counting from three. It is a seamed three-cell strip in the editor, and one line in lists and under a role select.
 
 - **Folder tree.** One nested tree with a level control per row: "لا | يشاهد | يبني" where nothing above is granted, "يشاهد | يبني" under a view, a still "يبني" under a build. Projects are tinted rows with a monogram; each level indents by one guide line (22px, 12px on phones). A switch "ما يمنحه | كل المجلدات" filters to the granted branches without changing any control, and a search shows matches with the folders above them.
-- **Databases.** A list of switches under "تصفح الجداول", beside the tree, never nested in it. Building without any database is allowed and warned.
+- **Databases.** One "لا شيء | يستخدمها" control each, beside the tree, never nested in it.
 - **Role editor.** The name is a 22px field in the header. The header, the sentence and the loss warning stick to the top on desktop; on phones a sticky bottom bar carries save, cancel and the loss. A save that takes something from holders says how many lose what. Leaving with a draft asks first.
-- **Roles list.** Two-line rows (name, role sentence), holders by count and first name, the two ready roles in their own locked group. Delete confirms in a strip under the row; with holders the same strip refuses and lists them.
-- **One person's permissions.** The tree of grant points only, each with its level and a source tag, "من دوره" filled or "زيادة له" outlined with a plus. Searching a folder answers why: its path with the granting folder underlined in the accent, and one sentence.
-- **Builders.** Create and edit controls appear only where they build. They never see SQL: the card editor is the builder alone, an SQL card offers display, size, title and delete, and a card on a database they do not browse offers the display groups alone.
-- **Locks** (public link, alert, scheduled report) are always a lock glyph and one sentence in the place of the control, never a missing button and never a machine code.
+- **Roles list.** Two-line rows (name, role sentence), holders by count and first name, the admin role locked ("كل شيء"). Delete confirms in a strip under the row; with holders the same strip refuses and lists them.
+- **Builders.** Create and edit controls appear only where they build, folders under theirs included. On a database their role uses they have the SQL editor; on one it does not, the card offers display, size, title and delete, with one sentence saying why.
+- **Locks** (public link, alert, scheduled report, SQL on a database the role does not use) are always a lock glyph and one sentence in the place of the control, never a missing button and never a machine code.
 - **States.** Every screen has skeleton, empty that teaches, error with retry (nothing partial is shown for permissions) and data.
 
 ### Query log
