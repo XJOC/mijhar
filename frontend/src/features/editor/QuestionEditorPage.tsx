@@ -22,21 +22,29 @@ import { QuestionEditor } from './QuestionEditor';
 import { readLastDatabase, startingDatabase } from './startingDatabase';
 import { NoDatabase, Waiting } from './WidgetEditorPage';
 
+function positiveId(raw: string | null): number | null {
+  const id = Number(raw);
+  return Number.isSafeInteger(id) && id > 0 ? id : null;
+}
+
 export function NewQuestionPage() {
-  const asked = Number(useSearchParams()[0].get('folder'));
-  return <Loader id={null} folder={asked} />;
+  const [search] = useSearchParams();
+  const folder = positiveId(search.get('folder'));
+  const database = positiveId(search.get('database'));
+  const sql = search.get('sql') === '1';
+  return <Loader id={null} folder={folder} database={database} sql={sql} />;
 }
 
 export function EditQuestionPage() {
-  const id = Number(useParams().id);
-  if (!Number.isSafeInteger(id) || id <= 0) {
+  const id = positiveId(useParams().id ?? null);
+  if (id === null) {
     return (
       <PagePadding>
         <NotFound message={t('state.not_found')} />
       </PagePadding>
     );
   }
-  return <Loader id={id} folder={null} />;
+  return <Loader id={id} folder={null} database={null} sql={false} />;
 }
 
 /** Why a question stays closed to them, or null when the editor opens. */
@@ -55,13 +63,17 @@ interface ReadyProps {
   question: Question | null;
   /** The folder a new question was asked in. */
   folder: number | null;
+  /** The database a new question was asked on, when opened from its page. */
+  database: number | null;
+  /** Open straight in SQL instead of starting in the builder. */
+  sql: boolean;
   tree: WorkspaceTree;
   databases: readonly WorkspaceDatabase[];
   admin: boolean;
 }
 
 /** The editor once everything it needs is here, or what stands in its place. */
-function Ready({ question, folder, tree, databases, admin }: ReadyProps) {
+function Ready({ question, folder, database, sql, tree, databases, admin }: ReadyProps) {
   const folders = questionFolders(tree.projects, admin);
   // A new question starts in the folder it was asked from, when they may save there.
   const start = question?.folder_id ?? folders.map(folderOf).find((item) => item.id === folder)?.id ?? (folders[0] === undefined ? undefined : folderOf(folders[0]).id);
@@ -72,7 +84,8 @@ function Ready({ question, folder, tree, databases, admin }: ReadyProps) {
       </PagePadding>
     );
   }
-  const databaseId = question?.project_id ?? startingDatabase(databases, readLastDatabase());
+  const picked = database !== null && databases.some((item) => item.id === database) ? database : null;
+  const databaseId = question?.project_id ?? picked ?? startingDatabase(databases, readLastDatabase());
   if (databaseId === null) {
     return admin ? (
       <NoDatabase />
@@ -84,12 +97,12 @@ function Ready({ question, folder, tree, databases, admin }: ReadyProps) {
       </PagePadding>
     );
   }
-  // A new question on a MySQL database starts in the builder, as a card does.
-  const entry = { builder: databases.find((item) => item.id === databaseId)?.kind === 'mysql', table: null, needsDashboard: false };
+  // A new question on a MySQL database starts in the builder unless SQL was asked for directly.
+  const entry = { builder: !sql && databases.find((item) => item.id === databaseId)?.kind === 'mysql', table: null, needsDashboard: false };
   return (
     <SubjectContext value="question">
       <QuestionEditor
-        key={question?.id ?? 'new'}
+        key={question?.id ?? `new:${entry.builder ? 'builder' : 'sql'}:${String(databaseId)}`}
         question={question}
         folderId={start}
         folders={folders}
@@ -103,7 +116,7 @@ function Ready({ question, folder, tree, databases, admin }: ReadyProps) {
   );
 }
 
-function Loader({ id, folder }: { id: number | null; folder: number | null }) {
+function Loader({ id, folder, database, sql }: { id: number | null; folder: number | null; database: number | null; sql: boolean }) {
   const admin = useMe().data?.role === 'admin';
   const question = useQuery({ ...questionQuery(id ?? 0), enabled: id !== null });
   const tree = useWorkspaceTree();
@@ -122,5 +135,5 @@ function Loader({ id, folder }: { id: number | null; folder: number | null }) {
   if (databases === null) {
     return <Waiting query={query} />;
   }
-  return <Ready question={saved} folder={folder} tree={tree.data} databases={databases} admin={admin} />;
+  return <Ready question={saved} folder={folder} database={database} sql={sql} tree={tree.data} databases={databases} admin={admin} />;
 }

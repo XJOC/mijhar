@@ -64,3 +64,15 @@ export function newCardAddress(dashboardId: number, here: { pathname: string; se
   const tab = here.pathname === dashboard ? new URLSearchParams(here.search).get('tab') : null;
   return `${dashboard}/cards/new${tab !== null && /^\d+$/.test(tab) ? `?tab=${tab}` : ''}`;
 }
+
+/** The editor of a new question in the folder, in the builder or straight into SQL on a chosen database. */
+export function newQuestionAddress(folderId: number, options: { sql?: boolean; databaseId?: number } = {}): string {
+  const params = new URLSearchParams({ folder: String(folderId) });
+  if (options.sql === true) {
+    params.set('sql', '1');
+  }
+  if (options.databaseId !== undefined) {
+    params.set('database', String(options.databaseId));
+  }
+  return `/questions/new?${params.toString()}`;
+}

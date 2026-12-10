@@ -2520,6 +2520,7 @@
   "find.load_failed": "تعذّر فتح البحث. أعد تحميل الصفحة.",
   "find.in_dashboard": "في لوحة {name}",
   "new.button": "جديد",
+  "new.sql": "استعلام SQL",
   "new.card": "بطاقة في هذه اللوحة",
   "new.in_folder": "في مجلد {name}",
   "new.in_project": "في مشروع {name}",

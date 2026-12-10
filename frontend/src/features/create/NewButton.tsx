@@ -12,10 +12,9 @@ import { useMenuFollowsButton } from '../dashboards/menuPlacement';
 import { ErrorBoundary } from '../dashboards/ErrorBoundary';
 import { routePlace } from '../workspace/currentProject';
 import { useWorkspaceTree } from '../workspace/useWorkspaceTree';
-import { folderOf } from '../workspace/treeModel';
 import type { CreateKind } from './CreateDialog';
-import { newItems, type NewItem } from './newItems';
-import { newCardAddress, newChoices, type NewChoices } from './newChoices';
+import { newItemAddress, newItems, type NewItem } from './newItems';
+import { newChoices, type NewChoices } from './newChoices';
 
 const CreateDialog = lazy(() => import('./CreateDialog').then((module) => ({ default: module.CreateDialog })));
 
@@ -133,16 +132,10 @@ export function NewButton() {
   }
 
   function choose(item: NewItem) {
-    if (item.key === 'card') {
-      if (choices?.card.state === 'ready') {
-        void navigate(newCardAddress(choices.card.dashboardId, location));
-      }
-    } else if (item.key === 'question') {
-      const folder = choices?.question?.folder;
-      if (folder !== undefined) {
-        void navigate(`/questions/new?folder=${String(folderOf(folder).id)}`);
-      }
-    } else {
+    const address = choices === null ? null : newItemAddress(item, choices, location);
+    if (address !== null) {
+      void navigate(address);
+    } else if (item.key === 'dashboard' || item.key === 'folder') {
       setCreating(item.key);
     }
   }

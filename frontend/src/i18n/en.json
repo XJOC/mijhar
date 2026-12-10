@@ -2272,6 +2272,7 @@
   "find.load_failed": "Search could not open. Reload the page.",
   "find.in_dashboard": "in dashboard {name}",
   "new.button": "New",
+  "new.sql": "SQL query",
   "new.card": "Card in this dashboard",
   "new.in_folder": "In the folder {name}",
   "new.in_project": "In the project {name}",

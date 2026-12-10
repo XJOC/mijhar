@@ -1,20 +1,26 @@
 import { useState } from 'react';
-import { useParams } from 'react-router';
+import { Link, useParams } from 'react-router';
 
 import type { Schema, WorkspaceDatabase } from '../../../api/types';
 import { Breadcrumbs } from '../../../components/Breadcrumbs';
+import { buttonClass } from '../../../components/Button';
 import { EmptyState } from '../../../components/EmptyState';
 import { ErrorState, NotFound } from '../../../components/ErrorState';
 import { inputClass } from '../../../components/form';
+import { Icon } from '../../../components/icons';
 import { SkeletonBar } from '../../../components/Skeleton';
 import { plural, t } from '../../../i18n';
+import { useMe } from '../../auth/useMe';
 import { tableLabel, type LabelIndex } from '../../builder/labels';
+import { newChoices, newQuestionAddress } from '../../create/newChoices';
 import { formatNumber } from '../../dashboards/charts/format';
 import { useBuilderSchema } from '../../builder/useBuilderData';
 import { ExplorerQueryView } from '../../explorer/ExplorerQueryView';
 import { useLabelIndex } from '../../explorer/labelsQuery';
 import { filterTables, parseProjectId } from '../../explorer/schema';
+import { usesDatabase } from '../../questions/access';
 import { Monogram } from '../Monogram';
+import { folderOf } from '../treeModel';
 import { useWorkspaceTree } from '../useWorkspaceTree';
 import { byName, engineLabel, mostRows } from './dataModel';
 import { CELL_COLUMNS, useGridShape } from './grids';
@@ -36,7 +42,15 @@ function Cells({ projectId, schema, labels, text }: { projectId: number; schema:
   );
 }
 
-function Headline({ database, count, text, onText }: { database: WorkspaceDatabase | undefined; count: number | null; text: string; onText: (text: string) => void }) {
+interface HeadlineProps {
+  database: WorkspaceDatabase | undefined;
+  count: number | null;
+  text: string;
+  onText: (text: string) => void;
+  sqlTo: string | null;
+}
+
+function Headline({ database, count, text, onText, sqlTo }: HeadlineProps) {
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
       {database === undefined ? <SkeletonBar className="h-6 w-48" /> : <Monogram name={database.name} size="lg" />}
@@ -49,14 +63,22 @@ function Headline({ database, count, text, onText }: { database: WorkspaceDataba
           </p>
         )}
       </div>
-      <input
-        type="search"
-        value={text}
-        onChange={(event) => onText(event.target.value)}
-        aria-label={t('data.filter_tables')}
-        placeholder={t('data.filter_tables')}
-        className={`${inputClass} max-w-xs max-phone:max-w-none`}
-      />
+      <div className="flex flex-wrap items-center gap-2 max-phone:w-full max-phone:flex-col max-phone:items-stretch">
+        <input
+          type="search"
+          value={text}
+          onChange={(event) => onText(event.target.value)}
+          aria-label={t('data.filter_tables')}
+          placeholder={t('data.filter_tables')}
+          className={`${inputClass} w-65 max-phone:w-full`}
+        />
+        {sqlTo !== null && (
+          <Link to={sqlTo} className={`${buttonClass()} no-underline hover:no-underline max-phone:h-10`}>
+            <Icon name="sql" />
+            {t('new.sql')}
+          </Link>
+        )}
+      </div>
     </div>
   );
 }
@@ -78,11 +100,22 @@ function CellSkeletons() {
  */
 export function DatabasePage() {
   const projectId = parseProjectId(useParams().id);
+  const admin = useMe().data?.role === 'admin';
   const tree = useWorkspaceTree();
   const schema = useBuilderSchema(projectId ?? 0, projectId !== null);
   const labels = useLabelIndex(projectId ?? 0, schema.data, projectId !== null);
   const [text, setText] = useState('');
   const database = tree.data?.databases.find((item) => item.id === projectId);
+  const folder =
+    tree.data === undefined || database === undefined
+      ? undefined
+      : newChoices(
+          tree.data.projects,
+          admin,
+          { dashboardId: null, folderId: null },
+          usesDatabase(admin, tree.data.databases, database.id),
+        )?.question?.folder;
+  const sqlTo = folder === undefined || database === undefined ? null : newQuestionAddress(folderOf(folder).id, { sql: true, databaseId: database.id });
 
   if (projectId === null || (tree.isSuccess && database === undefined)) {
     return <NotFound message={t('page.not_found')} />;
@@ -93,7 +126,7 @@ export function DatabasePage() {
   return (
     <div className="flex flex-col gap-4">
       <Breadcrumbs items={[{ label: t('nav.data'), to: '/data' }]} />
-      <Headline database={database} count={schema.data?.tables.length ?? null} text={text} onText={setText} />
+      <Headline database={database} count={schema.data?.tables.length ?? null} text={text} onText={setText} sqlTo={sqlTo} />
       <ExplorerQueryView
         query={schema}
         projectId={projectId}

@@ -1,10 +1,10 @@
 import type { IconName } from '../../components/icons';
 import { t, type MessageKey } from '../../i18n';
 import { folderOf, type FolderPath } from '../workspace/treeModel';
-import type { CardChoice, NewChoices } from './newChoices';
+import { newCardAddress, newQuestionAddress, type CardChoice, type NewChoices } from './newChoices';
 
 export interface NewItem {
-  key: 'dashboard' | 'question' | 'card' | 'folder';
+  key: 'dashboard' | 'question' | 'sql' | 'card' | 'folder';
   icon: IconName;
   label: string;
   /** The second line: where the new thing will land, or why it cannot be made here. */
@@ -33,7 +33,10 @@ function questionItems(question: NewChoices['question']): NewItem[] {
   }
   const { folder } = question;
   const line = folder === undefined ? t('new.no_folder') : intoFolder(folder);
-  return [{ key: 'question', icon: 'bookmark', label: t('question.new'), line, disabled: folder === undefined }];
+  return [
+    { key: 'question', icon: 'bookmark', label: t('question.new'), line, disabled: folder === undefined },
+    { key: 'sql', icon: 'sql', label: t('new.sql'), line, disabled: folder === undefined },
+  ];
 }
 
 export function newItems(choices: NewChoices): NewItem[] {
@@ -48,4 +51,18 @@ export function newItems(choices: NewChoices): NewItem[] {
   // With no folder yet, the first one is a project, which only the admin gets this far without.
   const line = folder.preset === undefined ? t('new.folder_top') : intoFolder(folder.preset);
   return [dashboard, ...questionItems(choices.question), cardItem(choices.card), { key: 'folder', icon: 'folder', label: t('browse.new_folder'), line, disabled: false }];
+}
+
+/** The address a navigation item opens, or null for items that open a dialog or cannot run. */
+export function newItemAddress(item: Pick<NewItem, 'key' | 'disabled'>, choices: NewChoices, here: { pathname: string; search: string }): string | null {
+  if (item.disabled) {
+    return null;
+  }
+  if (item.key === 'card') {
+    return choices.card.state === 'ready' ? newCardAddress(choices.card.dashboardId, here) : null;
+  }
+  if ((item.key === 'question' || item.key === 'sql') && choices.question?.folder !== undefined) {
+    return newQuestionAddress(folderOf(choices.question.folder).id, { sql: item.key === 'sql' });
+  }
+  return null;
 }
