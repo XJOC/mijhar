@@ -14,6 +14,7 @@ use sqlx::SqlitePool;
 
 fn input(project_id: Option<i64>) -> WidgetInput {
     WidgetInput {
+        question_id: None,
         builder: None,
         title: "W".to_owned(),
         chart_type: ChartType::Table,

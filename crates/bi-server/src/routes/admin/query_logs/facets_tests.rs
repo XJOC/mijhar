@@ -38,7 +38,7 @@ async fn facets_count_each_value_under_the_other_filters() {
     assert_eq!(
         facets["source"],
         json!({ "dashboard": 3, "explorer": 1, "editor": 1, "export": 1,
-                "drill": 1, "public": 1, "schedule": 0, "alert": 0 })
+                "drill": 1, "public": 1, "schedule": 0, "alert": 0, "question": 0 })
     );
     // Omar is gone: his runs and the error without a user are "deleted";
     // the public run is nobody's and is in no row.

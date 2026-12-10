@@ -147,6 +147,7 @@ mod tests {
 
     fn input(title: &str, sql: &str) -> WidgetInput {
         WidgetInput {
+            question_id: None,
             tab_id: None,
             title: title.to_owned(),
             chart_type: ChartType::Table,

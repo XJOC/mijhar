@@ -38,7 +38,7 @@ pub async fn create_with_widgets(
     let dashboard: Dashboard = insert(&mut *tx, folder_id, input).await?.try_into()?;
     for widget in widgets {
         let spot = Spot::unplaced(widget.position);
-        widgets::insert(&mut *tx, dashboard.id, widget, spot).await?;
+        widgets::insert(&mut tx, dashboard.id, widget, spot).await?;
     }
     tx.commit().await?;
     Ok(dashboard)
@@ -73,7 +73,7 @@ pub async fn create_with_tabs(
                 ..widget.clone()
             };
             let spot = Spot::unplaced(placed.position);
-            widgets::insert(&mut *tx, dashboard.id, &placed, spot).await?;
+            widgets::insert(&mut tx, dashboard.id, &placed, spot).await?;
         }
     }
     tx.commit().await?;

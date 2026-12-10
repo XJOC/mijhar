@@ -65,6 +65,7 @@ async fn board(pool: &SqlitePool, count: usize) -> Board {
 
 async fn text_card(pool: &SqlitePool, dashboard: i64, chart_type: ChartType, tab: Option<i64>) {
     let input = WidgetInput {
+        question_id: None,
         tab_id: tab,
         title: String::new(),
         chart_type,
@@ -268,6 +269,7 @@ async fn cards_are_chosen_tab_by_tab_and_text_cards_are_counted_out() {
     let mut moved = all.iter().find(|w| w.id == board.cards[0]).unwrap().clone();
     moved.tab_id = Some(second.id);
     let input = WidgetInput {
+        question_id: None,
         tab_id: moved.tab_id,
         title: moved.title,
         chart_type: moved.chart_type,
@@ -279,7 +281,7 @@ async fn cards_are_chosen_tab_by_tab_and_text_cards_are_counted_out() {
         position: moved.position,
         width: moved.width,
         height: moved.height,
-        project_id: None,
+        project_id: moved.project_id,
     };
     widgets::update(&state.pool, moved.id, &input)
         .await

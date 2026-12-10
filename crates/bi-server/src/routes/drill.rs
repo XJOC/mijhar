@@ -16,7 +16,7 @@ use serde::Deserialize;
 
 use crate::auth::CurrentUser;
 use crate::error::AppError;
-use crate::query::filters::{self, FilterValues};
+use crate::query::filters::FilterValues;
 use crate::query::log::RunContext;
 use crate::query::slot::hold;
 use crate::query::{self, json_output};
@@ -136,7 +136,7 @@ impl<'a> Click<'a> {
         run: RunContext,
     ) -> Result<Output, AppError> {
         let values = target.resolve(state, &body.filters)?;
-        let vars = filters::variables(&target.filters, &values)?;
+        let vars = target.variables(&values)?;
         let query = Query {
             sql: self.sql,
             vars: &vars,

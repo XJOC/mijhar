@@ -128,11 +128,12 @@ async fn sql_stays_on_its_database_unless_both_are_used() {
         assert_refused(&world, Method::PUT, &uri, body, "forbidden").await;
     }
     assert_eq!(world.written(on).await, before);
-    // Their own card may become a text card: they use its database.
+    // Their own card they may write, and it still does not become a text card.
     let sent = world
         .builds(Method::PUT, &widget_uri(own), Some(text))
         .await;
-    assert_eq!(sent.status, StatusCode::OK, "{sent:?}");
+    assert_eq!(sent.status, StatusCode::UNPROCESSABLE_ENTITY, "{sent:?}");
+    assert_eq!(world.written(on).await, before);
 
     // With both, the admin's card moves, with the SQL they send.
     world.browses_hr().await;

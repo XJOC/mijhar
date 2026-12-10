@@ -69,7 +69,7 @@ macro_rules! select_alerts {
         concat!(
             "SELECT a.*, w.title AS card_title, w.dashboard_id, \
              d.filters_json AS dashboard_filters_json FROM alerts a \
-             JOIN widgets w ON w.id = a.widget_id \
+             JOIN cards w ON w.id = a.widget_id \
              JOIN dashboards d ON d.id = w.dashboard_id ",
             $rest
         )

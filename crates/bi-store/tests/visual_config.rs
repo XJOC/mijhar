@@ -104,6 +104,7 @@ async fn a_card_stored_before_the_settings_is_read_as_it_was_and_the_settings_su
     let (_dir, pool) = common::fresh_db().await.unwrap();
     let dashboard_id = place(&pool).await.unwrap();
     let input = WidgetInput {
+        question_id: None,
         builder: None,
         tab_id: None,
         title: "Gauge".to_owned(),
@@ -117,7 +118,7 @@ async fn a_card_stored_before_the_settings_is_read_as_it_was_and_the_settings_su
         position: 0,
         width: 2,
         height: 2,
-        project_id: None,
+        project_id: Some(1),
         rows_sql: None,
     };
     let created = widgets::create(&pool, dashboard_id, &input).await.unwrap();
@@ -131,12 +132,15 @@ async fn a_card_stored_before_the_settings_is_read_as_it_was_and_the_settings_su
         input.visual_config
     );
 
-    sqlx::query("UPDATE widgets SET visual_config_json = ? WHERE id = ?")
-        .bind(r#"{"x":"city","y":["total"],"money":["total"]}"#)
-        .bind(created.id)
-        .execute(&pool)
-        .await
-        .unwrap();
+    sqlx::query(
+        "UPDATE questions SET visual_config_json = ? \
+         WHERE id = (SELECT question_id FROM widgets WHERE id = ?)",
+    )
+    .bind(r#"{"x":"city","y":["total"],"money":["total"]}"#)
+    .bind(created.id)
+    .execute(&pool)
+    .await
+    .unwrap();
     let old = widgets::get(&pool, created.id).await.unwrap().widget;
     assert_eq!(old.visual_config.range, None);
     assert_eq!(old.visual_config.money, ["total"]);

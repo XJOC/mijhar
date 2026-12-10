@@ -11,10 +11,11 @@ use bi_engine::EngineError;
 use bi_engine::executor::{Format, Query};
 use bi_engine::limits::Output;
 use bi_engine::source::ProjectSource;
+use bi_engine::template::Variable;
 use bi_engine::xlsx::Sheet;
 use bi_store::StoreError;
 use bi_store::json_fields::DashboardFilter;
-use bi_store::models::{QuerySource, Role, User, Widget};
+use bi_store::models::{QuerySource, Role, User, Widget, WidgetInFolder};
 use bi_store::repos::{dashboards, projects, widgets};
 use serde::Deserialize;
 
@@ -75,7 +76,12 @@ pub(crate) struct Target {
     /// The database the widget reads from.
     pub(crate) project_id: i64,
     pub(crate) source: ProjectSource,
+    /// The dashboard's filters, the ones that take values.
     pub(crate) filters: Vec<DashboardFilter>,
+    /// The filters of the card's saved question that the dashboard has none
+    /// named as: variables without a value, so a variable added to a question
+    /// does not break the dashboards that show it.
+    unset: Vec<DashboardFilter>,
 }
 
 impl Target {
@@ -107,12 +113,41 @@ impl Target {
         }
         let database = card.database()?;
         let source = query::runnable_source(state, database)?;
-        Ok(Self {
-            widget: card.found.widget.clone(),
-            project_id: database.id,
+        let filters = card.dashboard.filters.clone();
+        Ok(Self::new(&card.found, database.id, source, filters))
+    }
+
+    fn new(
+        found: &WidgetInFolder,
+        project_id: i64,
+        source: ProjectSource,
+        filters: Vec<DashboardFilter>,
+    ) -> Self {
+        let unset = found
+            .question_filters
+            .iter()
+            .filter(|own| !filters.iter().any(|filter| filter.name == own.name))
+            .cloned()
+            .collect();
+        Self {
+            widget: found.widget.clone(),
+            project_id,
             source,
-            filters: card.dashboard.filters.clone(),
-        })
+            filters,
+            unset,
+        }
+    }
+
+    /// The variables of the card's SQL: the one way every run of a card builds
+    /// them. `values` are the dashboard's filters' alone, so a value for a
+    /// filter only the question has is refused like any unknown name.
+    pub(crate) fn variables<'a>(
+        &'a self,
+        values: &'a FilterValues,
+    ) -> Result<Vec<Variable<'a>>, AppError> {
+        let mut vars = filters::variables(&self.filters, values)?;
+        vars.extend(filters::without_values(&self.unset));
+        Ok(vars)
     }
 
     /// A card of the dashboard a public link opens. There is no user and no
@@ -143,12 +178,7 @@ impl Target {
             other => other?,
         };
         let dashboard = dashboards::get(pool, dashboard_id).await?;
-        Ok(Self {
-            widget: found.widget,
-            project_id: project.id,
-            source,
-            filters: dashboard.filters,
-        })
+        Ok(Self::new(&found, project.id, source, dashboard.filters))
     }
 
     /// `values` with the relative dates turned into dates, for the run and
@@ -196,7 +226,7 @@ impl Target {
         values: &FilterValues,
         format: Format,
     ) -> Result<Output, AppError> {
-        let vars = filters::variables(&self.filters, values)?;
+        let vars = self.variables(values)?;
         let query = Query {
             sql: &self.widget.sql_query,
             vars: &vars,
@@ -220,7 +250,7 @@ impl Target {
         values: &FilterValues,
         sheet: &mut Sheet,
     ) -> Result<Output, AppError> {
-        let vars = filters::variables(&self.filters, values)?;
+        let vars = self.variables(values)?;
         // The sheet decides how cells are written; `format` is not read.
         let query = Query {
             sql: &self.widget.sql_query,

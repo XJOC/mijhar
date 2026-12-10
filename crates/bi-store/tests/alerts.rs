@@ -18,16 +18,10 @@ fn at(text: &str) -> NaiveDateTime {
 /// (admin id, widget id, viewer ids).
 async fn seed(pool: &SqlitePool, viewers: usize) -> common::TestResult<(i64, i64, Vec<i64>)> {
     let admin = users::create_admin(pool, "admin@x.com", "Maker").await?;
-    common::project(pool, "alpha").await?;
+    let project = common::project(pool, "alpha").await?;
     let folder = common::folder(pool, "Sales").await?;
     let dashboard = common::dashboard(pool, folder.id).await?;
-    let widget: i64 = sqlx::query_scalar(
-        "INSERT INTO widgets (dashboard_id, title, chart_type, sql_query, visual_config_json) \
-         VALUES (?, 'w', 'kpi', 'SELECT 1', '{\"x\":null,\"y\":[]}') RETURNING id",
-    )
-    .bind(dashboard)
-    .fetch_one(pool)
-    .await?;
+    let widget = common::card(pool, dashboard, None, project.id).await?;
     let mut ids = Vec::new();
     for n in 0..viewers {
         ids.push(common::viewer(pool, &format!("v{n}@x.com")).await?.id);
@@ -541,12 +535,16 @@ async fn card_on_a_new_dashboard(pool: &SqlitePool, beside: i64) -> common::Test
         .fetch_one(pool)
         .await?;
     let dashboard = common::dashboard(pool, folder).await?;
-    let widget: i64 = sqlx::query_scalar(
-        "INSERT INTO widgets (dashboard_id, title, chart_type, sql_query, visual_config_json) \
-         VALUES (?, 'other', 'kpi', 'SELECT 1', '{\"x\":null,\"y\":[]}') RETURNING id",
+    let project = sqlx::query_scalar("SELECT id FROM projects")
+        .fetch_one(pool)
+        .await?;
+    let widget = common::card(pool, dashboard, None, project).await?;
+    sqlx::query(
+        "UPDATE questions SET title = 'other' \
+         WHERE id = (SELECT question_id FROM widgets WHERE id = ?)",
     )
-    .bind(dashboard)
-    .fetch_one(pool)
+    .bind(widget)
+    .execute(pool)
     .await?;
     Ok((dashboard, widget))
 }
@@ -578,11 +576,14 @@ async fn an_alert_reads_with_its_cards_title_dashboard_and_filters() {
     assert_eq!(made.dashboard_filters[0].label, "اليوم");
 
     // The title is read from the card each time, not copied onto the alert.
-    sqlx::query("UPDATE widgets SET title = 'Orders' WHERE id = ?")
-        .bind(widget)
-        .execute(&pool)
-        .await
-        .unwrap();
+    sqlx::query(
+        "UPDATE questions SET title = 'Orders' \
+         WHERE id = (SELECT question_id FROM widgets WHERE id = ?)",
+    )
+    .bind(widget)
+    .execute(&pool)
+    .await
+    .unwrap();
     let got = alerts::get(&pool, made.id).await.unwrap();
     assert_eq!(got.card_title, "Orders");
     assert_eq!(

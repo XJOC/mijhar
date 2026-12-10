@@ -1,9 +1,13 @@
 //! `/admin/widgets`. The list is `GET /dashboards/:id`. A widget stays on the
 //! dashboard it was created on. Its SQL is stored as written; `server-query`
 //! checks it when it runs. What someone who is not an admin may write of one
-//! is in `build`.
+//! is in `build`; a card that places a saved question is `place`'s, and saving
+//! a card as one `save`'s.
 
-mod build;
+mod body;
+pub(super) mod build;
+mod place;
+mod save;
 
 use axum::Json;
 use axum::extract::State;
@@ -11,131 +15,36 @@ use axum::http::StatusCode;
 use bi_store::StoreError;
 use bi_store::builder::BuilderDef;
 use bi_store::json_fields::VisualConfig;
-use bi_store::models::{ChartType, Widget};
+use bi_store::models::ChartType;
 use bi_store::repos::projects;
 use bi_store::repos::widgets::{self, WidgetInput};
 use bi_store::widget_rules::{HEIGHTS, WIDTHS, content_fits, visual_config_fits};
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 
+pub use self::body::WidgetBody;
+use self::place::{NewPlacement, Placing};
+pub use self::save::save_as_question;
 use crate::error::AppError;
-use crate::rbac::Reader;
 use crate::routes::admin::tabs as tabs_route;
 use crate::routes::build::BuildUser;
-use crate::routes::drill;
 use crate::routes::input::{JsonBody, PathParams, require};
 use crate::state::AppState;
 
-#[derive(Debug, Serialize)]
-pub struct WidgetBody {
-    id: i64,
-    dashboard_id: i64,
-    /// `null` on a dashboard without tabs.
-    tab_id: Option<i64>,
-    title: String,
-    chart_type: ChartType,
-    /// For admins, and builders who use the card's database. The field is left
-    /// out, not `null`, for everyone else.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    sql_query: Option<String>,
-    /// The text of a text or heading card, for everyone who opens the
-    /// dashboard; `null` for every other type.
-    body: Option<String>,
-    visual_config: VisualConfig,
-    /// As `sql_query`: left out for everyone else. The inner `None` is a card
-    /// without a rows source, written as `null`.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    rows_sql: Option<Option<String>>,
-    /// Whether a click on a mark can open rows: a rows source exists and the
-    /// card's click setting is not `off`. Everyone who opens the board gets
-    /// it, so the browser decides what is clickable without the SQL.
-    rows: bool,
-    position: i64,
-    width: i64,
-    height: i64,
-    /// The card's cell on the four columns, both `null` until its tab is
-    /// arranged.
-    col: Option<i64>,
-    row: Option<i64>,
-    /// The database the widget reads from; `null` for a text or heading
-    /// card, which reads none.
-    project_id: Option<i64>,
-    /// For admins and those who build here: the definition, or `null` for a
-    /// SQL card. The field is left out, not `null`, for everyone else.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    builder: Option<Option<BuilderDef>>,
-    /// For a builder who is not an admin: an alert keeps them off the card.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    locked: Option<bool>,
-    /// Admins only, on cards that run a query: how many alerts the card has.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    alerts: Option<CardAlerts>,
+/// The body of `POST`: a card with content of its own, or the place of a
+/// saved question.
+#[derive(Debug, Deserialize)]
+#[serde(untagged)]
+pub enum NewCard {
+    Question(NewPlacement),
+    Own(Box<NewWidget>),
 }
 
-/// What the dashboard shows beside a card that has alerts.
-#[derive(Debug, Clone, Copy, Default, Serialize)]
-pub struct CardAlerts {
-    count: i64,
-    met: i64,
-    failed: i64,
-}
-
-impl From<bi_store::repos::alerts::CardAlerts> for CardAlerts {
-    fn from(found: bi_store::repos::alerts::CardAlerts) -> Self {
-        Self {
-            count: found.count,
-            met: found.met,
-            failed: found.failed,
-        }
-    }
-}
-
-impl WidgetBody {
-    /// The builder definition is for whoever builds on its dashboard; the SQL
-    /// only for those `reads_sql` says read it (`rbac::reads_sql`).
-    pub fn new(widget: Widget, reader: Reader, reads_sql: bool) -> Self {
-        let rows = drill::rows_source(&widget).is_some();
-        Self {
-            id: widget.id,
-            dashboard_id: widget.dashboard_id,
-            tab_id: widget.tab_id,
-            title: widget.title,
-            chart_type: widget.chart_type,
-            sql_query: reads_sql.then_some(widget.sql_query),
-            body: widget.body,
-            rows,
-            rows_sql: reads_sql.then_some(widget.rows_sql),
-            visual_config: widget.visual_config,
-            position: widget.position,
-            width: widget.width,
-            height: widget.height,
-            col: widget.place.map(|place| place.col),
-            row: widget.place.map(|place| place.row),
-            project_id: widget.project_id,
-            builder: (reader != Reader::Viewer).then_some(widget.builder),
-            locked: None,
-            alerts: None,
-        }
-    }
-
-    /// Says whether something locks the card for the builder who reads it.
-    pub fn with_lock(mut self, locked: bool) -> Self {
-        self.locked = Some(locked);
-        self
-    }
-
-    pub fn id(&self) -> i64 {
-        self.id
-    }
-
-    /// Fills the alert counts of a card that runs a query; `found` is the
-    /// dashboard's counts, and a card with none has zeros.
-    pub fn with_alerts(mut self, found: &[bi_store::repos::alerts::CardAlerts]) -> Self {
-        if !self.chart_type.is_text() {
-            let own = found.iter().find(|c| c.widget_id == self.id);
-            self.alerts = Some(own.map_or_else(CardAlerts::default, |c| (*c).into()));
-        }
-        self
-    }
+/// The body of `PUT`, in the same two shapes.
+#[derive(Debug, Deserialize)]
+#[serde(untagged)]
+pub enum CardUpdate {
+    Question(Placing),
+    Own(Box<WidgetUpdate>),
 }
 
 #[derive(Debug, Deserialize)]
@@ -165,27 +74,27 @@ pub struct NewWidget {
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct WidgetUpdate {
-    title: String,
-    chart_type: ChartType,
-    sql_query: String,
-    visual_config: VisualConfig,
-    position: i64,
-    width: i64,
-    height: i64,
+    pub(super) title: String,
+    pub(super) chart_type: ChartType,
+    pub(super) sql_query: String,
+    pub(super) visual_config: VisualConfig,
+    pub(super) position: i64,
+    pub(super) width: i64,
+    pub(super) height: i64,
     /// The database a query card reads; missing or `null` for a text card.
     #[serde(default)]
-    project_id: Option<i64>,
+    pub(super) project_id: Option<i64>,
     /// Missing or `null` means no tab, which only a dashboard without tabs allows.
     #[serde(default)]
-    tab_id: Option<i64>,
+    pub(super) tab_id: Option<i64>,
     #[serde(default)]
-    body: Option<String>,
+    pub(super) body: Option<String>,
     /// Missing or `null` means no rows source.
     #[serde(default)]
-    rows_sql: Option<String>,
+    pub(super) rows_sql: Option<String>,
     /// Missing or `null` detaches the card from the builder.
     #[serde(default)]
-    builder: Option<BuilderDef>,
+    pub(super) builder: Option<BuilderDef>,
 }
 
 impl NewWidget {
@@ -210,8 +119,10 @@ impl NewWidget {
 }
 
 impl WidgetUpdate {
-    fn validate(self) -> Result<WidgetInput, AppError> {
+    /// The checks every card and question passes before it is saved.
+    pub(super) fn validate(self) -> Result<WidgetInput, AppError> {
         let input = WidgetInput {
+            question_id: None,
             title: self.title,
             chart_type: self.chart_type,
             sql_query: self.sql_query,
@@ -250,51 +161,89 @@ pub(super) async fn project_must_exist(state: &AppState, project_id: i64) -> Res
 async fn saved(state: &AppState, user: &BuildUser, id: i64) -> Result<Json<WidgetBody>, AppError> {
     let widget = widgets::get_with_builder(&state.pool, id).await?.widget;
     let reads_sql = user.reads_sql(widget.project_id);
-    Ok(Json(WidgetBody::new(widget, user.reader(), reads_sql)))
+    let sees = |folder_id| user.access().sees(folder_id);
+    Ok(Json(WidgetBody::new(
+        widget,
+        user.reader(),
+        reads_sql,
+        sees,
+    )))
 }
 
 pub async fn create(
     user: BuildUser,
     State(state): State<AppState>,
-    JsonBody(body): JsonBody<NewWidget>,
+    JsonBody(body): JsonBody<NewCard>,
 ) -> Result<(StatusCode, Json<WidgetBody>), AppError> {
+    let id = match body {
+        NewCard::Question(placement) => place::add(&state, &user, placement).await?,
+        NewCard::Own(card) => create_own(&state, &user, *card).await?,
+    };
+    let body = saved(&state, &user, id).await?;
+    Ok((StatusCode::CREATED, body))
+}
+
+async fn create_own(state: &AppState, user: &BuildUser, body: NewWidget) -> Result<i64, AppError> {
     let (dashboard_id, mut fields) = body.split();
     if !user.is_admin() {
-        fields = build::new_card(&state, &user, dashboard_id, fields).await?;
+        fields = build::new_card(state, user, dashboard_id, fields).await?;
     }
     let input = fields.validate()?;
     if let Some(project_id) = input.project_id {
-        project_must_exist(&state, project_id).await?;
+        project_must_exist(state, project_id).await?;
     }
     let widget = widgets::create(&state.pool, dashboard_id, &input)
         .await
         .map_err(tabs_route::refused)?;
-    let body = saved(&state, &user, widget.id).await?;
-    Ok((StatusCode::CREATED, body))
+    Ok(widget.id)
 }
 
 pub async fn update(
     user: BuildUser,
     State(state): State<AppState>,
     PathParams(id): PathParams<i64>,
-    JsonBody(mut fields): JsonBody<WidgetUpdate>,
+    JsonBody(body): JsonBody<CardUpdate>,
 ) -> Result<Json<WidgetBody>, AppError> {
+    match body {
+        CardUpdate::Question(placing) => place::move_card(&state, &user, id, placing).await?,
+        CardUpdate::Own(fields) => update_own(&state, &user, id, *fields).await?,
+    }
+    saved(&state, &user, id).await
+}
+
+async fn update_own(
+    state: &AppState,
+    user: &BuildUser,
+    id: i64,
+    mut fields: WidgetUpdate,
+) -> Result<(), AppError> {
+    // A missing widget is `not_found` before anything about the body. Only a
+    // builder's change is compared with the saved definition, so an admin can
+    // still write over one that no longer reads.
+    let card = if user.is_admin() {
+        widgets::get(&state.pool, id).await?
+    } else {
+        widgets::get_with_builder(&state.pool, id).await?
+    };
+    // A saved question's content is written from its own page.
+    if card.widget.question.is_some() {
+        if !user.is_admin() {
+            build::require_unlocked_card(state, user, &card).await?;
+        }
+        return Err(AppError::InvalidInput);
+    }
     if !user.is_admin() {
-        let card = widgets::get_with_builder(&state.pool, id).await?;
-        fields = build::edited_card(&state, &user, &card, fields).await?;
+        fields = build::edited_card(state, user, &card, fields).await?;
     }
     let input = fields.validate()?;
-    // A missing widget is `not_found` before its project is looked at, as it
-    // was when the widget's dashboard was read first.
-    widgets::get(&state.pool, id).await?;
     if let Some(project_id) = input.project_id {
-        project_must_exist(&state, project_id).await?;
+        project_must_exist(state, project_id).await?;
     }
-    let widget = widgets::update(&state.pool, id, &input)
+    widgets::update(&state.pool, id, &input)
         .await
         .map_err(tabs_route::refused)?;
     state.cache.forget_widget(id);
-    saved(&state, &user, widget.id).await
+    Ok(())
 }
 
 pub async fn delete(
@@ -303,7 +252,8 @@ pub async fn delete(
     PathParams(id): PathParams<i64>,
 ) -> Result<StatusCode, AppError> {
     if !user.is_admin() {
-        build::require_removable(&state, &user, id).await?;
+        let card = widgets::get(&state.pool, id).await?;
+        build::require_unlocked_card(&state, &user, &card).await?;
     }
     widgets::delete(&state.pool, id).await?;
     state.cache.forget_widget(id);

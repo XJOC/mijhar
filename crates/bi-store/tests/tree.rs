@@ -21,6 +21,7 @@ fn input(title: &str) -> DashboardInput {
 fn card(chart_type: ChartType, position: i64, width: i64, height: i64) -> WidgetInput {
     let text = chart_type.is_text();
     WidgetInput {
+        question_id: None,
         builder: None,
         tab_id: None,
         title: "card".to_owned(),
@@ -39,9 +40,16 @@ fn card(chart_type: ChartType, position: i64, width: i64, height: i64) -> Widget
         } else {
             height
         },
-        project_id: None,
+        project_id: (!text).then_some(1),
         rows_sql: None,
     }
+}
+
+/// A fresh database holding database 1, which the cards read.
+async fn db() -> common::TestResult<(tempfile::TempDir, SqlitePool)> {
+    let (dir, pool) = common::fresh_db().await?;
+    common::project(&pool, "sales").await?;
+    Ok((dir, pool))
 }
 
 async fn folder(pool: &SqlitePool, name: &str) -> common::TestResult<i64> {
@@ -50,7 +58,7 @@ async fn folder(pool: &SqlitePool, name: &str) -> common::TestResult<i64> {
 
 #[tokio::test]
 async fn the_count_is_of_query_cards_and_every_dashboard_of_the_folders_is_listed() {
-    let (_dir, pool) = common::fresh_db().await.unwrap();
+    let (_dir, pool) = db().await.unwrap();
     let a = folder(&pool, "alpha").await.unwrap();
     let b = folder(&pool, "beta").await.unwrap();
     let skipped = folder(&pool, "gamma").await.unwrap();
@@ -90,7 +98,7 @@ async fn the_count_is_of_query_cards_and_every_dashboard_of_the_folders_is_liste
 
 #[tokio::test]
 async fn the_outline_is_the_first_twelve_cards_by_position_and_keeps_every_type() {
-    let (_dir, pool) = common::fresh_db().await.unwrap();
+    let (_dir, pool) = db().await.unwrap();
     let f = folder(&pool, "alpha").await.unwrap();
     // Positions run backwards to the ids, so the order must come from them.
     let cards: Vec<_> = (0..15)
@@ -111,7 +119,7 @@ async fn the_outline_is_the_first_twelve_cards_by_position_and_keeps_every_type(
 
 #[tokio::test]
 async fn with_tabs_the_outline_is_the_first_tab_alone() {
-    let (_dir, pool) = common::fresh_db().await.unwrap();
+    let (_dir, pool) = db().await.unwrap();
     let f = folder(&pool, "alpha").await.unwrap();
     let tabs = [
         TabInput {

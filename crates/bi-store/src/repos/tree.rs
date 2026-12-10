@@ -55,7 +55,7 @@ pub async fn dashboards_in(
     let dashboards = sqlx::query_as(
         "SELECT d.id, d.folder_id, d.title, d.updated_at, \
                 (SELECT COUNT(*) FROM widgets w \
-                  WHERE w.dashboard_id = d.id AND w.chart_type NOT IN ('text', 'heading')) \
+                  WHERE w.dashboard_id = d.id AND w.question_id IS NOT NULL) \
                   AS card_count \
          FROM dashboards d \
          WHERE d.folder_id IN (SELECT value FROM json_each(?)) \
@@ -78,7 +78,7 @@ pub async fn outlines_in(
         "SELECT dashboard_id, width, height, chart_type FROM ( \
              SELECT w.dashboard_id, w.width, w.height, w.chart_type, \
                     ROW_NUMBER() OVER (PARTITION BY w.dashboard_id ORDER BY w.position, w.id) AS n \
-             FROM widgets w \
+             FROM cards w \
              JOIN dashboards d ON d.id = w.dashboard_id \
              WHERE d.folder_id IN (SELECT value FROM json_each(?)) \
                AND (w.tab_id IS NULL OR w.tab_id = ( \
@@ -95,4 +95,20 @@ pub async fn outlines_in(
         outlines.entry(row.dashboard_id).or_default().push(row.card);
     }
     Ok(outlines)
+}
+
+/// How many saved questions each folder holds directly; one without any has no
+/// entry.
+pub async fn question_counts_in(
+    pool: &SqlitePool,
+    folder_ids: &[i64],
+) -> Result<HashMap<i64, i64>, StoreError> {
+    let rows: Vec<(i64, i64)> = sqlx::query_as(
+        "SELECT folder_id, COUNT(*) FROM questions \
+         WHERE folder_id IN (SELECT value FROM json_each(?)) GROUP BY folder_id",
+    )
+    .bind(id_list(folder_ids))
+    .fetch_all(pool)
+    .await?;
+    Ok(rows.into_iter().collect())
 }

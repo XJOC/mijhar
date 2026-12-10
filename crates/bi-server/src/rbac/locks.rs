@@ -6,7 +6,7 @@
 use bi_engine::template;
 use bi_store::json_fields::{DashboardFilter, ValuesQuery};
 use bi_store::models::{Role, UserPermissions};
-use bi_store::repos::locks::DashboardLocks;
+use bi_store::repos::locks::{DashboardLocks, QuestionLocks};
 use serde::Serialize;
 
 use crate::error::AppError;
@@ -36,6 +36,42 @@ pub fn delete_lock(role: Role, set: &DashboardLocks) -> Option<Lock> {
     edit_lock(role, set)
         .or_else(|| (!set.alert_cards.is_empty()).then_some(Lock::Alerts))
         .or_else(|| set.schedule.then_some(Lock::Schedules))
+}
+
+/// The lock on a saved question: what a dashboard shows to people with no
+/// account, and what an alert watches, is not changed from the question
+/// either, whether or not the user sees that dashboard.
+pub fn question_lock(role: Role, set: &QuestionLocks) -> Option<Lock> {
+    if is_admin(role) {
+        return None;
+    }
+    set.public_link
+        .then_some(Lock::PublicLink)
+        .or_else(|| set.alerts.then_some(Lock::Alerts))
+}
+
+/// Whether `sent` changes saved filters of a question that are not the user's
+/// to change. One who does not use the question's database (`writes` false)
+/// changes none of them and adds none. One who does keeps off those whose
+/// values come from a database they do not use, as on a dashboard.
+pub fn question_filters_locked(
+    role: Role,
+    perms: &UserPermissions,
+    writes: bool,
+    saved: &[DashboardFilter],
+    sent: &[DashboardFilter],
+) -> bool {
+    if is_admin(role) {
+        return false;
+    }
+    if writes {
+        return filter_change_locked(role, perms, &DashboardLocks::default(), saved, sent, &[]);
+    }
+    let uses = |id| uses_database(role, perms, id);
+    saved.len() != sent.len()
+        || saved
+            .iter()
+            .any(|filter| !sent.iter().any(|new| same_filter(new, filter, uses)))
 }
 
 /// Cards of the dashboard hold SQL of a database the user does not use.

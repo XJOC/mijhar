@@ -148,14 +148,9 @@ async fn deleting_a_dashboard_deletes_its_widgets() {
     let created = dashboards::create(&pool, folder, &input("D", vec![]))
         .await
         .unwrap();
-    sqlx::query(
-        "INSERT INTO widgets (dashboard_id, title, chart_type, sql_query) \
-         VALUES (?, 'w', 'kpi', 'SELECT 1')",
-    )
-    .bind(created.id)
-    .execute(&pool)
-    .await
-    .unwrap();
+    widgets::create(&pool, created.id, &widget("w", 0, 1))
+        .await
+        .unwrap();
 
     dashboards::delete(&pool, created.id).await.unwrap();
     let widgets: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM widgets")
@@ -169,6 +164,7 @@ async fn deleting_a_dashboard_deletes_its_widgets() {
 
 fn widget(title: &str, position: i64, width: i64) -> WidgetInput {
     WidgetInput {
+        question_id: None,
         builder: None,
         title: title.to_owned(),
         chart_type: ChartType::Line,
@@ -183,7 +179,7 @@ fn widget(title: &str, position: i64, width: i64) -> WidgetInput {
         width,
         // Not the column default, so an insert that leaves it out shows.
         height: 3,
-        project_id: None,
+        project_id: Some(1),
         tab_id: None,
         body: None,
         rows_sql: None,

@@ -90,6 +90,11 @@ fn cases() -> Vec<(&'static str, LogFilter, &'static str)> {
             "idx_query_logs_project",
         ),
         (
+            "saved questions",
+            by(GroupKey::Own(QuerySource::Question, 1)),
+            "idx_query_logs_project",
+        ),
+        (
             "deleted cards",
             by(GroupKey::Deleted(1)),
             "idx_query_logs_project",

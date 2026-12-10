@@ -23,10 +23,12 @@ pub enum QuerySource {
     Schedule,
     /// An alert's check; no user ran it.
     Alert,
+    /// A saved question run from its own page.
+    Question,
 }
 
 impl QuerySource {
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::Dashboard,
         Self::Explorer,
         Self::Editor,
@@ -35,6 +37,7 @@ impl QuerySource {
         Self::Public,
         Self::Schedule,
         Self::Alert,
+        Self::Question,
     ];
 
     /// Sources whose runs nobody signed in made. Any other run without a user

@@ -163,7 +163,7 @@ pub(super) fn push_figures(query: &mut QueryBuilder<Sqlite>, filter: &LogFilter)
     query.push(" GROUP BY group_key) g LEFT JOIN widgets w ON w.id = g.widget_id");
     query.push(CARD_JOINS);
     query.push(
-        " CROSS JOIN projects p ON p.id = COALESCE(w.project_id, g.run_project_id) \
+        " CROSS JOIN projects p ON p.id = COALESCE(q.project_id, g.run_project_id) \
          ORDER BY g.matches_status DESC, may_need_attention DESC, \
          IIF(may_need_attention, g.last_run_at, NULL) DESC, g.runs DESC, g.group_key LIMIT ",
     );

@@ -107,6 +107,7 @@ impl World {
         config: VisualConfig,
     ) -> Widget {
         let input = WidgetInput {
+            question_id: None,
             builder: None,
             title: title.to_owned(),
             chart_type: kind,

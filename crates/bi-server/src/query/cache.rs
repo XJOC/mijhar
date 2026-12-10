@@ -167,6 +167,18 @@ impl ResultCache {
         self.forget(move |scope| scope.widget_id == Some(widget_id));
     }
 
+    /// `forget_widget` for every card that shows one question.
+    pub fn forget_widgets(&self, widget_ids: Vec<i64>) {
+        if widget_ids.is_empty() {
+            return;
+        }
+        self.forget(move |scope| {
+            scope
+                .widget_id
+                .is_some_and(|widget_id| widget_ids.contains(&widget_id))
+        });
+    }
+
     pub fn forget_dashboard(&self, dashboard_id: i64) {
         self.forget(move |scope| scope.dashboard_id == dashboard_id);
     }

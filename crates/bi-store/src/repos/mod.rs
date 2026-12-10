@@ -13,6 +13,7 @@ pub mod permissions;
 pub mod projects;
 pub mod public_links;
 pub mod query_logs;
+pub mod questions;
 pub mod recent_views;
 pub mod reports;
 pub mod roles;

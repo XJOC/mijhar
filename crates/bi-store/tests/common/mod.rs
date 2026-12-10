@@ -3,9 +3,11 @@
 
 use std::error::Error;
 
-use bi_store::models::{Folder, Project, User};
+use bi_store::json_fields::VisualConfig;
+use bi_store::models::{ChartType, Folder, Project, User};
 use bi_store::repos::folders::FolderInput;
 use bi_store::repos::projects::{ConnectionInput, ProjectInput};
+use bi_store::repos::widgets::{self, WidgetInput};
 use bi_store::repos::{folders, projects, users};
 use sqlx::SqlitePool;
 use tempfile::TempDir;
@@ -84,4 +86,30 @@ pub async fn dashboard(pool: &SqlitePool, folder_id: i64) -> TestResult<i64> {
     .fetch_one(pool)
     .await?;
     Ok(id)
+}
+
+/// A `kpi` card written as SQL on the dashboard, reading `project_id`.
+/// Returns its id.
+pub async fn card(
+    pool: &SqlitePool,
+    dashboard_id: i64,
+    tab_id: Option<i64>,
+    project_id: i64,
+) -> TestResult<i64> {
+    let input = WidgetInput {
+        question_id: None,
+        tab_id,
+        title: "w".to_owned(),
+        chart_type: ChartType::Kpi,
+        sql_query: "SELECT 1".to_owned(),
+        body: None,
+        visual_config: VisualConfig::default(),
+        rows_sql: None,
+        position: 0,
+        width: 1,
+        height: 1,
+        project_id: Some(project_id),
+        builder: None,
+    };
+    Ok(widgets::create(pool, dashboard_id, &input).await?.id)
 }

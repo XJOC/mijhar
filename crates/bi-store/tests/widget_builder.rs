@@ -47,6 +47,7 @@ fn definition() -> BuilderDef {
 
 fn input(builder: Option<BuilderDef>) -> WidgetInput {
     WidgetInput {
+        question_id: None,
         tab_id: None,
         title: "Orders".to_owned(),
         chart_type: ChartType::Kpi,
@@ -69,7 +70,7 @@ async fn dashboard(pool: &SqlitePool) -> common::TestResult<i64> {
 }
 
 async fn stored(pool: &SqlitePool, id: i64) -> common::TestResult<Option<String>> {
-    let text = sqlx::query_scalar("SELECT builder_json FROM widgets WHERE id = ?")
+    let text = sqlx::query_scalar("SELECT builder_json FROM cards WHERE id = ?")
         .bind(id)
         .fetch_one(pool)
         .await?;
@@ -138,11 +139,14 @@ async fn the_plain_reads_do_not_touch_the_column() {
     let made = widgets::create(&pool, dashboard_id, &input(Some(definition())))
         .await
         .unwrap();
-    sqlx::query("UPDATE widgets SET builder_json = 'not json' WHERE id = ?")
-        .bind(made.id)
-        .execute(&pool)
-        .await
-        .unwrap();
+    sqlx::query(
+        "UPDATE questions SET builder_json = 'not json' \
+         WHERE id = (SELECT question_id FROM widgets WHERE id = ?)",
+    )
+    .bind(made.id)
+    .execute(&pool)
+    .await
+    .unwrap();
 
     assert_eq!(
         widgets::list(&pool, dashboard_id).await.unwrap()[0].builder,
@@ -169,12 +173,15 @@ async fn a_stored_definition_that_drifted_from_its_struct_is_an_error_not_a_defa
         .unwrap();
     let mut value = serde_json::to_value(definition()).unwrap();
     value["extra"] = json!(true);
-    sqlx::query("UPDATE widgets SET builder_json = ? WHERE id = ?")
-        .bind(value.to_string())
-        .bind(made.id)
-        .execute(&pool)
-        .await
-        .unwrap();
+    sqlx::query(
+        "UPDATE questions SET builder_json = ? \
+         WHERE id = (SELECT question_id FROM widgets WHERE id = ?)",
+    )
+    .bind(value.to_string())
+    .bind(made.id)
+    .execute(&pool)
+    .await
+    .unwrap();
     let err = widgets::get_with_builder(&pool, made.id).await.unwrap_err();
     assert!(matches!(err, StoreError::Database(_)));
 }

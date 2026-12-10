@@ -283,6 +283,7 @@ pub async fn rows_widget(
 
 pub fn input_of(widget: Widget) -> WidgetInput {
     WidgetInput {
+        question_id: None,
         builder: widget.builder,
         title: widget.title,
         chart_type: widget.chart_type,
@@ -328,6 +329,7 @@ pub async fn widget(
     position: i64,
 ) -> Widget {
     let input = WidgetInput {
+        question_id: None,
         builder: None,
         title: title.to_owned(),
         chart_type: ChartType::Table,

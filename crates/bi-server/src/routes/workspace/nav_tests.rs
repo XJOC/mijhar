@@ -20,6 +20,7 @@ const URI: &str = "/api/v1/workspace/tree";
 fn card(chart_type: ChartType, position: i64, width: i64, height: i64) -> WidgetInput {
     let text = chart_type.is_text();
     WidgetInput {
+        question_id: None,
         builder: None,
         tab_id: None,
         title: "card".to_owned(),
@@ -34,7 +35,8 @@ fn card(chart_type: ChartType, position: i64, width: i64, height: i64) -> Widget
         position,
         width,
         height,
-        project_id: None,
+        // The database each of these tests makes first.
+        project_id: (!text).then_some(1),
         rows_sql: None,
     }
 }
@@ -168,6 +170,7 @@ async fn the_number_of_queries_does_not_grow_with_the_folders_or_dashboards() {
     let (me, cookie) = signed_in(&state.pool, "v@x.com", Role::Viewer, 3600)
         .await
         .unwrap();
+    fixtures::project(&state.pool, "alpha", true).await;
     let project = fixtures::folder(&state.pool, "alpha", 0).await;
     fixtures::grant_folder(&state.pool, me.id, project.id).await;
     let cards = [card(ChartType::Kpi, 0, 1, 1), card(ChartType::Bar, 1, 2, 2)];

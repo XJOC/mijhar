@@ -1,16 +1,52 @@
-//! A card as someone who is not an admin may write it (rule 16 of section 7).
-//! On a database they use they write what an admin writes, except that the SQL
-//! of a question is always the server's. Of a card on any other database only
-//! the looks are theirs, and what a database would run stays as saved.
+//! A card or a saved question as someone who is not an admin may write it
+//! (rule 16 of section 7). On a database they use they write what an admin
+//! writes, except that the SQL of a builder question is always the server's.
+//! Of one on any other database only the looks are theirs, and what a database
+//! would run stays as saved.
 
-use bi_store::models::{Project, Widget, WidgetInFolder};
-use bi_store::repos::widgets;
+use bi_store::builder::BuilderDef;
+use bi_store::json_fields::Click;
+use bi_store::models::{Project, Question, Widget, WidgetInFolder};
 
 use super::WidgetUpdate;
 use crate::error::AppError;
 use crate::rbac::locks::{card_locked, require_unlocked};
 use crate::routes::build::{BuildUser, require_no_sql, written};
 use crate::state::AppState;
+
+/// What a saved card or question holds that a rewrite of it may keep.
+#[derive(Debug, Clone, Copy)]
+pub(in crate::routes::admin) struct Saved<'a> {
+    builder: Option<&'a BuilderDef>,
+    project_id: Option<i64>,
+    sql_query: &'a str,
+    rows_sql: Option<&'a str>,
+    click: Option<Click>,
+}
+
+impl<'a> From<&'a Widget> for Saved<'a> {
+    fn from(card: &'a Widget) -> Self {
+        Self {
+            builder: card.builder.as_ref(),
+            project_id: card.project_id,
+            sql_query: &card.sql_query,
+            rows_sql: card.rows_sql.as_deref(),
+            click: card.visual_config.click,
+        }
+    }
+}
+
+impl<'a> From<&'a Question> for Saved<'a> {
+    fn from(question: &'a Question) -> Self {
+        Self {
+            builder: question.builder.as_ref(),
+            project_id: Some(question.project_id),
+            sql_query: &question.sql_query,
+            rows_sql: question.rows_sql.as_deref(),
+            click: question.visual_config.click,
+        }
+    }
+}
 
 pub(super) async fn new_card(
     state: &AppState,
@@ -32,47 +68,56 @@ pub(super) async fn edited_card(
 ) -> Result<WidgetUpdate, AppError> {
     let card = &saved.widget;
     builder.require_folder(saved.folder_id)?;
-    // Writing a card takes the database it reads, and the one it is to read.
-    let used = |database: Option<i64>| database.is_none_or(|id| builder.uses(id));
-    let writes = used(card.project_id) && used(fields.project_id);
-    let changed = fields.builder != card.builder || fields.project_id != card.project_id;
-    if changed && !writes {
-        return Err(AppError::Forbidden);
-    }
+    let held = Saved::from(card);
+    let writes = writes_query(builder, &held, &fields)?;
     let database = if writes {
         card_database(state, builder, &fields).await?
     } else {
         None
     };
-    let set = builder
-        .require_editable(&state.pool, card.dashboard_id)
-        .await?;
-    require_unlocked(card_locked(builder.user.role, &set, card.id))?;
+    require_unlocked_card(state, builder, saved).await?;
     if writes {
-        written_card(fields, database.as_ref(), Some(card))
+        written_card(fields, database.as_ref(), Some(held))
     } else {
-        kept_card(fields, card)
+        kept_card(fields, held)
     }
 }
 
-/// A card may be deleted: the user builds where it is, and nothing locks it.
-pub(super) async fn require_removable(
+/// A card may be changed or deleted: the user builds where it is, and nothing
+/// locks it.
+pub(super) async fn require_unlocked_card(
     state: &AppState,
     builder: &BuildUser,
-    id: i64,
+    found: &WidgetInFolder,
 ) -> Result<(), AppError> {
-    let found = widgets::get(&state.pool, id).await?;
     builder.require_folder(found.folder_id)?;
-    let card = found.widget;
+    let card = &found.widget;
     let set = builder
         .require_editable(&state.pool, card.dashboard_id)
         .await?;
     require_unlocked(card_locked(builder.user.role, &set, card.id))
 }
 
+/// Whether the user writes what a database runs for it: writing takes the
+/// database it reads, and the one it is to read. Changing the builder question
+/// or the database takes that.
+pub(in crate::routes::admin) fn writes_query(
+    builder: &BuildUser,
+    saved: &Saved<'_>,
+    fields: &WidgetUpdate,
+) -> Result<bool, AppError> {
+    let used = |database: Option<i64>| database.is_none_or(|id| builder.uses(id));
+    let writes = used(saved.project_id) && used(fields.project_id);
+    let changed = fields.builder.as_ref() != saved.builder || fields.project_id != saved.project_id;
+    if changed && !writes {
+        return Err(AppError::Forbidden);
+    }
+    Ok(writes)
+}
+
 /// The database a query card names, which the user uses. `None` for a text
 /// card, or a card that names none.
-async fn card_database(
+pub(in crate::routes::admin) async fn card_database(
     state: &AppState,
     builder: &BuildUser,
     fields: &WidgetUpdate,
@@ -86,12 +131,12 @@ async fn card_database(
 }
 
 /// What someone writing a card of a database they use sends: their SQL card
-/// and rows source as written, or their question, whose SQL the server writes
-/// unless it and its database are those `saved`.
-fn written_card(
+/// and rows source as written, or their builder question, whose SQL the server
+/// writes unless it and its database are those `saved`.
+pub(in crate::routes::admin) fn written_card(
     mut fields: WidgetUpdate,
     database: Option<&Project>,
-    saved: Option<&Widget>,
+    saved: Option<Saved<'_>>,
 ) -> Result<WidgetUpdate, AppError> {
     let sent_sql = !fields.sql_query.is_empty() || fields.rows_sql.is_some();
     if fields.chart_type.is_text() {
@@ -105,10 +150,10 @@ fn written_card(
     };
     if let Some(def) = &fields.builder {
         require_no_sql(!fields.sql_query.is_empty())?;
-        let kept = saved
-            .filter(|card| card.builder == fields.builder && card.project_id == fields.project_id);
+        let kept =
+            saved.filter(|held| held.builder == Some(def) && held.project_id == fields.project_id);
         fields.sql_query = match kept {
-            Some(card) => card.sql_query.clone(),
+            Some(held) => held.sql_query.to_owned(),
             None => written(def, database)?,
         };
     }
@@ -118,10 +163,13 @@ fn written_card(
 /// Of a card on a database the user does not use, the looks are theirs: what a
 /// database would run is sent as nothing and stays as saved, and so does the
 /// click that runs or filters by it.
-fn kept_card(mut fields: WidgetUpdate, card: &Widget) -> Result<WidgetUpdate, AppError> {
+pub(in crate::routes::admin) fn kept_card(
+    mut fields: WidgetUpdate,
+    saved: Saved<'_>,
+) -> Result<WidgetUpdate, AppError> {
     require_no_sql(!fields.sql_query.is_empty() || fields.rows_sql.is_some())?;
-    fields.sql_query.clone_from(&card.sql_query);
-    fields.rows_sql.clone_from(&card.rows_sql);
-    fields.visual_config.click = card.visual_config.click;
+    saved.sql_query.clone_into(&mut fields.sql_query);
+    fields.rows_sql = saved.rows_sql.map(str::to_owned);
+    fields.visual_config.click = saved.click;
     Ok(fields)
 }

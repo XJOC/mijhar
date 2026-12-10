@@ -15,14 +15,21 @@ use crate::test_support::{self, api_request, fixtures, signed_in};
 
 /// Query cards on one dashboard, written in one statement.
 async fn many_cards(pool: &SqlitePool, dashboard_id: i64, database: i64, count: i64) {
+    // Question x and the card x that shows it, on a database with neither.
     sqlx::query(
-        "WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM n WHERE x < ?3) \
-         INSERT INTO widgets (dashboard_id, title, chart_type, sql_query, position, project_id) \
-         SELECT ?1, 'card ' || x, 'table', 'SELECT 1', x, ?2 FROM n",
+        "WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM n WHERE x < ?2) \
+         INSERT INTO questions (id, project_id, title, chart_type, sql_query) \
+         SELECT x, ?1, 'card ' || x, 'table', 'SELECT 1' FROM n",
     )
-    .bind(dashboard_id)
     .bind(database)
     .bind(count)
+    .execute(pool)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO widgets (dashboard_id, question_id, position) SELECT ?, id, id FROM questions",
+    )
+    .bind(dashboard_id)
     .execute(pool)
     .await
     .unwrap();

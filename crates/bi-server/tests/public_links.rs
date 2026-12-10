@@ -347,6 +347,7 @@ async fn folder(pool: &SqlitePool, parent_id: Option<i64>, name: &str) -> R<i64>
 /// A card on `database`; a text card names none.
 fn card(database: i64, chart_type: ChartType, sql: &str) -> WidgetInput {
     WidgetInput {
+        question_id: None,
         builder: None,
         tab_id: None,
         title: "Card".to_owned(),

@@ -23,6 +23,7 @@ mod public_links;
 #[cfg(test)]
 mod public_links_tests;
 mod query_logs;
+mod questions;
 mod recipients;
 mod roles;
 pub(super) mod schedules;
@@ -76,6 +77,12 @@ pub fn router() -> Router<AppState> {
         .route(
             "/widgets/{id}",
             put(widgets::update).delete(widgets::delete),
+        )
+        .route("/widgets/{id}/question", post(widgets::save_as_question))
+        .route("/questions", post(questions::create))
+        .route(
+            "/questions/{id}",
+            put(questions::update).delete(questions::delete),
         )
 }
 
@@ -185,6 +192,10 @@ mod tests {
         (Method::POST, "/api/v1/admin/widgets"),
         (Method::PUT, "/api/v1/admin/widgets/1"),
         (Method::DELETE, "/api/v1/admin/widgets/1"),
+        (Method::POST, "/api/v1/admin/widgets/1/question"),
+        (Method::POST, "/api/v1/admin/questions"),
+        (Method::PUT, "/api/v1/admin/questions/1"),
+        (Method::DELETE, "/api/v1/admin/questions/1"),
     ];
 
     fn every_admin_route() -> impl Iterator<Item = &'static (Method, &'static str)> {

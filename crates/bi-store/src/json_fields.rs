@@ -205,6 +205,25 @@ pub fn pairing_is_valid(filters: &[DashboardFilter]) -> bool {
         && is_half(start)
 }
 
+/// `base` with each filter of `added` whose name it lacks, after its own: how
+/// the filters of a question join a dashboard's, and how a card's are copied to
+/// the question it is saved as (`base` empty). Where the added ones no longer
+/// pair into a period (the other end was not added, or there is one already),
+/// they come without their `range_to`.
+pub fn with_filters(base: &[DashboardFilter], added: &[DashboardFilter]) -> Vec<DashboardFilter> {
+    let mut all = base.to_vec();
+    let new = added
+        .iter()
+        .filter(|filter| !base.iter().any(|own| own.name == filter.name));
+    all.extend(new.cloned());
+    if !pairing_is_valid(&all) {
+        for filter in all.iter_mut().skip(base.len()) {
+            filter.range_to = None;
+        }
+    }
+    all
+}
+
 // Reported the way sqlx reports its own `Json<T>` columns, so a mismatch is
 // an internal error and never the caller's fault.
 pub(crate) fn encode<T: Serialize>(value: &T) -> Result<String, StoreError> {
@@ -391,5 +410,51 @@ mod tests {
                 "{inner}"
             );
         }
+    }
+
+    #[test]
+    fn added_filters_join_by_name_and_keep_a_period_that_still_holds() {
+        let names = |filters: &[DashboardFilter]| -> Vec<(String, Option<String>)> {
+            filters
+                .iter()
+                .map(|f| (f.name.clone(), f.range_to.clone()))
+                .collect()
+        };
+        let named = |name: &str, to: Option<&str>| (name.to_owned(), to.map(str::to_owned));
+        let period = [paired("from", "to"), date("to")];
+
+        // A name the base has keeps the base's definition.
+        let joined = with_filters(&[text("from")], &period);
+        assert_eq!(names(&joined), [named("from", None), named("to", None)]);
+        assert_eq!(joined[0].kind, FilterKind::Text);
+        let whole = with_filters(&[text("city")], &period);
+        assert_eq!(
+            names(&whole),
+            [
+                named("city", None),
+                named("from", Some("to")),
+                named("to", None)
+            ]
+        );
+        // The other end is not there, or is no plain date.
+        assert_eq!(
+            names(&with_filters(&[], &[paired("from", "to")])),
+            [named("from", None)]
+        );
+        assert_eq!(
+            names(&with_filters(&[text("to")], &period)),
+            [named("to", None), named("from", None)]
+        );
+        // A dashboard has one period; the added one is not a second.
+        let own = [paired("start", "end"), date("end")];
+        assert_eq!(
+            names(&with_filters(&own, &period))[0],
+            named("start", Some("end"))
+        );
+        assert!(
+            with_filters(&own, &period)[2..]
+                .iter()
+                .all(|f| f.range_to.is_none())
+        );
     }
 }

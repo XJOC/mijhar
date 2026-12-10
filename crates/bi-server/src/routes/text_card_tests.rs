@@ -180,7 +180,7 @@ async fn a_chart_cannot_carry_a_body() {
 }
 
 #[tokio::test]
-async fn an_update_keeps_the_same_rules_and_may_change_the_kind() {
+async fn an_update_keeps_the_same_rules_and_the_card_its_kind() {
     let (_dir, state) = test_support::state().await.unwrap();
     let (cookie, project, _folder, dashboard) = seed(&state, true).await;
     let sent = send(&state, Method::POST, URI, &cookie, text(dashboard, "first")).await;
@@ -208,18 +208,21 @@ async fn an_update_keeps_the_same_rules_and_may_change_the_kind() {
         assert_eq!(sent.status, StatusCode::UNPROCESSABLE_ENTITY, "{bad}");
     }
 
-    // A text card becomes a chart only with a title, SQL and no body.
+    // A text card turns into a heading, and into no card that runs a query.
+    let as_heading = fields(heading(dashboard, "Title"));
+    let sent = send(&state, Method::PUT, &uri, &cookie, as_heading).await;
+    assert_eq!(sent.status, StatusCode::OK);
+    assert_eq!(sent.body["chart_type"], json!("heading"));
+
     let mut chart = fields(text(dashboard, "second"));
     chart["chart_type"] = json!("bar");
-    let sent = send(&state, Method::PUT, &uri, &cookie, chart.clone()).await;
-    assert_eq!(sent.status, StatusCode::UNPROCESSABLE_ENTITY);
     chart["title"] = json!("Total");
     chart["sql_query"] = json!("SELECT 1");
     chart["body"] = Value::Null;
     chart["project_id"] = json!(project);
     let sent = send(&state, Method::PUT, &uri, &cookie, chart).await;
-    assert_eq!(sent.status, StatusCode::OK);
-    assert_eq!(sent.body["body"], Value::Null);
+    assert_eq!(sent.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(sent.body, json!({ "code": "invalid_input" }));
 }
 
 #[tokio::test]

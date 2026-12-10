@@ -27,6 +27,7 @@ async fn place(pool: &SqlitePool) -> common::TestResult<Place> {
 
 fn card_input(title: &str, position: i64, tab_id: Option<i64>) -> WidgetInput {
     WidgetInput {
+        question_id: None,
         builder: None,
         tab_id,
         title: title.to_owned(),
@@ -37,7 +38,7 @@ fn card_input(title: &str, position: i64, tab_id: Option<i64>) -> WidgetInput {
         position,
         width: 2,
         height: 2,
-        project_id: None,
+        project_id: Some(1),
         rows_sql: None,
     }
 }
@@ -338,7 +339,7 @@ async fn deleting_without_a_target_deletes_its_cards_and_clears_their_log_links(
         .fetch_one(&pool)
         .await
         .unwrap();
-    let c1: i64 = sqlx::query_scalar("SELECT id FROM widgets WHERE title = 'c1'")
+    let c1: i64 = sqlx::query_scalar("SELECT id FROM cards WHERE title = 'c1'")
         .fetch_one(&pool)
         .await
         .unwrap();

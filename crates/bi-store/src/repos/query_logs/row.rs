@@ -7,14 +7,19 @@ use sqlx::types::chrono::NaiveDateTime;
 use crate::models::{ChartType, QueryStatus};
 
 /// Selected beside the rows of a run or a group, from `projects p`,
-/// `widgets w`, `dashboards d` and `folders f`.
+/// `widgets w`, `questions q`, `dashboards d` and `folders f`. They are the
+/// columns of the `cards` view, written out: a view with a join of its own on
+/// the right of a `LEFT JOIN` is built whole for every read.
 pub(super) const CARD_COLUMNS: &str = "p.id AS project_id, p.name AS project_name, \
-     p.query_timeout_ms, w.id AS card_id, w.title AS card_title, w.chart_type, \
-     w.dashboard_id, d.title AS dashboard_title, f.name AS folder_name, \
-     w.updated_at AS card_updated_at";
+     p.query_timeout_ms, w.id AS card_id, \
+     COALESCE(q.title, '') AS card_title, \
+     COALESCE(w.text_kind, q.chart_type) AS chart_type, w.dashboard_id, \
+     d.title AS dashboard_title, f.name AS folder_name, \
+     MAX(w.updated_at, COALESCE(q.updated_at, w.updated_at)) AS card_updated_at";
 
-/// The card's dashboard and folder, after `LEFT JOIN widgets w`.
-pub(super) const CARD_JOINS: &str = " LEFT JOIN dashboards d ON d.id = w.dashboard_id \
+/// The card's question, dashboard and folder, after `LEFT JOIN widgets w`.
+pub(super) const CARD_JOINS: &str = " LEFT JOIN questions q ON q.id = w.question_id \
+     LEFT JOIN dashboards d ON d.id = w.dashboard_id \
      LEFT JOIN folders f ON f.id = d.folder_id";
 
 /// One tick of a run strip.

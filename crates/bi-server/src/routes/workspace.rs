@@ -35,6 +35,9 @@ struct TreeFolder {
     path_only: bool,
     /// The user makes and changes dashboards here.
     can_build: bool,
+    /// Saved questions directly in the folder; none counted for a folder only
+    /// named.
+    question_count: i64,
     folders: Vec<TreeFolder>,
     dashboards: Vec<TreeDashboard>,
 }
@@ -63,6 +66,7 @@ struct Dashboards {
     by_folder: HashMap<i64, Vec<StoredDashboard>>,
     outlines: HashMap<i64, Vec<OutlineCard>>,
     favorites: HashSet<i64>,
+    question_counts: HashMap<i64, i64>,
 }
 
 impl Dashboards {
@@ -79,6 +83,7 @@ impl Dashboards {
             by_folder,
             outlines: tree::outlines_in(pool, folder_ids).await?,
             favorites: favorites::ids(pool, user.id).await?,
+            question_counts: tree::question_counts_in(pool, folder_ids).await?,
         })
     }
 
@@ -159,6 +164,12 @@ impl Walk<'_> {
             name: folder.name.clone(),
             path_only: access.path_only(folder.id),
             can_build: access.builds(folder.id),
+            question_count: self
+                .dashboards
+                .question_counts
+                .get(&folder.id)
+                .copied()
+                .unwrap_or(0),
             folders: tree
                 .children(folder.id)
                 .filter(|inner| access.lists(inner.id))
@@ -271,8 +282,8 @@ mod tests {
         assert_eq!(shape(&sent.body["projects"]), "alpha~[A~[A1]]");
         assert_eq!(
             sent.body["projects"][0]["folders"][0],
-            json!({ "id": seed.a, "name": "A", "path_only": true, "can_build": false, "dashboards": [], "folders": [
-                { "id": seed.a1, "name": "A1", "path_only": false, "can_build": false, "folders": [], "dashboards": [] }
+            json!({ "id": seed.a, "name": "A", "path_only": true, "can_build": false, "question_count": 0, "dashboards": [], "folders": [
+                { "id": seed.a1, "name": "A1", "path_only": false, "can_build": false, "question_count": 0, "folders": [], "dashboards": [] }
             ] })
         );
         assert_eq!(database_names(&sent.body), Vec::<String>::new());
