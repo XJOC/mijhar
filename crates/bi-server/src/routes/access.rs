@@ -1,8 +1,9 @@
-//! What the signed-in user sees and browses, for the routes that name a
-//! dashboard, a card or a database by id.
+//! What the signed-in user sees and browses, for the routes that list it and
+//! the routes that name a dashboard, a card or a database by id.
 
 use bi_store::StoreError;
-use bi_store::models::{Dashboard, Project, Role, UserPermissions};
+use bi_store::folder_tree::FolderTree;
+use bi_store::models::{Dashboard, Folder, Project, Role, UserPermissions};
 use bi_store::repos::{dashboards, folders, permissions, projects};
 use sqlx::SqlitePool;
 
@@ -19,6 +20,34 @@ pub async fn folder_access(
     let perms = permissions::for_user(pool, user_id).await?;
     let tree = folders::tree(pool).await?;
     Ok(FolderAccess::new(role, &perms, &tree))
+}
+
+/// The folders with a place in the user's tree, as the tree and the search
+/// list them: each project in display order, followed by what is in it. Of
+/// these, only those `sees` says show their dashboards.
+pub fn listed_folders<'a>(tree: &'a FolderTree, access: &FolderAccess) -> Vec<&'a Folder> {
+    let mut listed = Vec::new();
+    let mut next: Vec<&Folder> = tree.roots().filter(|f| access.lists(f.id)).collect();
+    next.reverse();
+    while let Some(folder) = next.pop() {
+        listed.push(folder);
+        let at = next.len();
+        next.extend(tree.children(folder.id).filter(|f| access.lists(f.id)));
+        next[at..].reverse();
+    }
+    listed
+}
+
+/// The databases the user may browse, by name. An admin's include those that
+/// are off.
+pub async fn browsable_databases(
+    pool: &SqlitePool,
+    role: Role,
+    perms: &UserPermissions,
+) -> Result<Vec<Project>, AppError> {
+    let mut databases = projects::list(pool).await?;
+    databases.retain(|database| rbac::can_browse(role, perms, database));
+    Ok(databases)
 }
 
 /// A dashboard that does not exist is `404`; one in a folder the user does
