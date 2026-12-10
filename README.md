@@ -123,9 +123,9 @@ Percentages in the card above count finished items, not the size of each item. W
 - [x] Add a project database from the admin screen
 - [x] English interface, and languages added by the community
 - [x] Drag and resize cards on the dashboard
-- [ ] Organization identity: name, logo and colour
-- [ ] Scheduled reports and a query log
-- [ ] ⌘K search, a "New" button and a ready date-range filter
+- [x] Organization identity: name, logo and colour
+- [x] Scheduled reports and a query log
+- [x] ⌘K search, a "New" button and a ready date-range filter
 
 </details>
 
