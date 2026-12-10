@@ -10,7 +10,7 @@ use bi_engine::source::SourceKind;
 use bi_store::builder::{BuilderDef, generate_sql};
 use bi_store::models::{Dashboard, Project, User, UserPermissions};
 use bi_store::repos::locks::{self, DashboardLocks};
-use bi_store::repos::{dashboards, folders, permissions};
+use bi_store::repos::{dashboards, folders, permissions, widgets};
 use sqlx::SqlitePool;
 
 use crate::auth::CurrentUser;
@@ -96,6 +96,24 @@ impl BuildUser {
         rbac::locks::require_unlocked(rbac::locks::edit_lock(self.user.role, &set).is_some())?;
         Ok(set)
     }
+}
+
+/// The SQL on the cards of a dashboard whose `set` says some is the admin's,
+/// which the names of new filters are judged by. Nothing is read otherwise,
+/// and so nothing for an admin, whose `set` is empty.
+pub async fn sql_on(
+    pool: &SqlitePool,
+    dashboard_id: i64,
+    set: &DashboardLocks,
+) -> Result<Vec<String>, AppError> {
+    if !set.admin_sql {
+        return Ok(Vec::new());
+    }
+    let cards = widgets::list(pool, dashboard_id).await?;
+    let written = cards
+        .into_iter()
+        .flat_map(|card| [Some(card.sql_query), card.rows_sql]);
+    Ok(written.flatten().collect())
 }
 
 /// For whoever may not write SQL: `sent` says that they did.

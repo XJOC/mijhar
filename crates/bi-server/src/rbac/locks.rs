@@ -3,6 +3,7 @@
 //! receive, and nothing that SQL leans on, changes silently. An admin is never
 //! locked.
 
+use bi_engine::template;
 use bi_store::json_fields::DashboardFilter;
 use bi_store::models::Role;
 use bi_store::repos::locks::DashboardLocks;
@@ -38,9 +39,10 @@ pub fn delete_lock(role: Role, set: &DashboardLocks) -> Option<Lock> {
 }
 
 /// A dashboard that cannot be deleted does not move either: its recipients
-/// are judged by the folder it is in.
+/// are judged by the folder it is in. Nor does one holding the admin's SQL,
+/// whose readers are judged the same way.
 pub fn move_locked(role: Role, set: &DashboardLocks) -> bool {
-    delete_lock(role, set).is_some()
+    delete_lock(role, set).is_some() || (!is_admin(role) && set.admin_sql)
 }
 
 /// The saved filters are the admin's to change or remove while SQL they wrote,
@@ -51,19 +53,35 @@ pub fn filters_locked(role: Role, set: &DashboardLocks) -> bool {
 
 /// Whether `sent` changes or removes a saved filter that is locked: any of
 /// them while `filters_locked`, and one whose values come from a query at any
-/// time. Adding a filter, or moving one in the list, changes none.
+/// time. Moving one in the list changes none, and neither does adding one,
+/// unless the admin's SQL among `written` (the SQL on the dashboard's cards)
+/// names it: the new filter would choose what that SQL reads.
 pub fn filter_change_locked(
     role: Role,
     set: &DashboardLocks,
     saved: &[DashboardFilter],
     sent: &[DashboardFilter],
+    written: &[String],
 ) -> bool {
+    if is_admin(role) {
+        return false;
+    }
     let all = filters_locked(role, set);
-    !is_admin(role)
-        && saved
+    let changed = saved
+        .iter()
+        .filter(|filter| all || filter.values_query.is_some())
+        .any(|filter| !sent.iter().any(|new| same_filter(new, filter)));
+    let named = |name: &str| {
+        written
             .iter()
-            .filter(|filter| all || filter.values_query.is_some())
-            .any(|filter| !sent.iter().any(|new| same_filter(new, filter)))
+            .any(|sql| template::names(sql).any(|read| read == name))
+    };
+    let added_named = set.admin_sql
+        && sent
+            .iter()
+            .filter(|new| !saved.iter().any(|old| old.name == new.name))
+            .any(|new| named(&new.name));
+    changed || added_named
 }
 
 /// Equal in everything someone who is not an admin writes: the values query is
@@ -228,12 +246,61 @@ mod tests {
     }
 
     #[test]
+    fn the_admins_sql_keeps_the_dashboard_in_its_folder() {
+        let set = DashboardLocks {
+            admin_sql: true,
+            ..locks(false, false, false)
+        };
+        assert!(move_locked(Role::Viewer, &set));
+        assert!(!move_locked(Role::Admin, &set));
+        assert_eq!(delete_lock(Role::Viewer, &set), None);
+    }
+
+    #[test]
+    fn a_new_filter_the_admins_sql_names_is_locked() {
+        let sql = DashboardLocks {
+            admin_sql: true,
+            ..locks(false, false, false)
+        };
+        let written = [
+            "SELECT 1 [[WHERE a = {{ region }}]]".to_owned(),
+            "SELECT 2 WHERE b IN ({{branch}})".to_owned(),
+        ];
+        let saved = [filter("city")];
+        let add = |set: &DashboardLocks, name: &str| {
+            let sent = [filter("city"), filter(name)];
+            assert!(!filter_change_locked(
+                Role::Admin,
+                set,
+                &saved,
+                &sent,
+                &written
+            ));
+            filter_change_locked(Role::Viewer, set, &saved, &sent, &written)
+        };
+        assert!(add(&sql, "region") && add(&sql, "branch"));
+        assert!(!add(&sql, "town"));
+        // Without the admin's SQL, `written` is the builder's own.
+        assert!(!add(&locks(false, true, false), "region"));
+        // A saved filter the SQL names stays as it is, and is no new one.
+        let named = [filter("region")];
+        let kept = [filter("region"), filter("town")];
+        assert!(!filter_change_locked(
+            Role::Viewer,
+            &sql,
+            &named,
+            &kept,
+            &written
+        ));
+    }
+
+    #[test]
     fn a_locked_filter_is_neither_changed_nor_removed() {
         let (free, held) = (locks(false, false, false), locks(false, true, false));
         let saved = [filter("city"), queried("branch")];
         let change = |set: &DashboardLocks, sent: &[DashboardFilter]| {
-            assert!(!filter_change_locked(Role::Admin, set, &saved, sent));
-            filter_change_locked(Role::Viewer, set, &saved, sent)
+            assert!(!filter_change_locked(Role::Admin, set, &saved, sent, &[]));
+            filter_change_locked(Role::Viewer, set, &saved, sent, &[])
         };
         // Sent without its query, as someone who may not write it sends it,
         // added to, and in another order.

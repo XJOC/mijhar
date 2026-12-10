@@ -17,7 +17,7 @@ use crate::error::AppError;
 use crate::query::filters;
 use crate::rbac::locks::{delete_lock, filter_change_locked, move_locked, require_unlocked};
 use crate::routes::admin::widgets::project_must_exist;
-use crate::routes::build::{BuildUser, require_no_sql};
+use crate::routes::build::{BuildUser, require_no_sql, sql_on};
 use crate::routes::input::{JsonBody, PathParams, not_blank, require};
 use crate::state::AppState;
 
@@ -135,11 +135,13 @@ pub async fn update(
     let set = builder.require_editable(&state.pool, id).await?;
     let role = builder.user.role;
     require_unlocked(body.folder_id != saved.folder_id && move_locked(role, &set))?;
+    let written = sql_on(&state.pool, id, &set).await?;
     require_unlocked(filter_change_locked(
         role,
         &set,
         &saved.filters,
         &body.filters,
+        &written,
     ))?;
     if !builder.writes_sql() {
         keep_values_queries(&mut body.filters, &saved.filters)?;
