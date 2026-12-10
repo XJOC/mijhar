@@ -209,3 +209,4 @@
 | 2.34 | [`sqlite-authorizer`](tracks/sqlite-authorizer.md) | قواعد SQLite: حاجز ثانٍ داخل SQLite نفسه، authorizer يرفض كل ما ليس قراءة (`ATTACH` و`VACUUM INTO` و`PRAGMA` وكل كتابة والدوال الممنوعة) وحدود لكل اتصال، و`libsqlite3-sys` تبعيةً مباشرة بموافقة المالك ([التقرير](reports/sqlite-authorizer.md)) | 2.34، مدموج |
 | 2.36 | [`oidc-auto-create`](tracks/oidc-auto-create.md) | إنشاء الحساب عند أول دخول بـGoogle أو أي مزوّد OIDC: صفحة "الإعدادات › تسجيل الدخول" فيها النطاقات المسموحة والمفتاح (مُطفأ افتراضياً)، وقائمة `ALLOWED_EMAIL_DOMAINS` تغلب إن ضُبطت، والحساب الجديد على دور "مشاهد" الفارغ ولا يكون مديراً، ومراجعة أمان دفاعية ([التقرير](reports/oidc-auto-create.md)) | 2.36، مدموج |
 | 1.0 | `sec-backport-1.0` | الإصلاحات 3 و4 و5 في فرع `release/1.0`، إصدار 1.0.3 | مدموج في `release/1.0` |
+| 2.3 | `sql-entry` | زر "استعلام SQL" في قائمة "جديد" وفي صفحة القاعدة ([التقرير](reports/sql-entry.md)) | 2.3، مدموج |
