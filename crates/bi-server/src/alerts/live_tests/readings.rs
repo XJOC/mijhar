@@ -85,7 +85,10 @@ async fn a_null_a_missing_column_and_no_rows_fail_the_check_with_their_codes() {
     assert!(w.mail().is_empty());
 
     // The same alert recovers by itself once the card gives a number.
-    sqlx::query("UPDATE widgets SET sql_query = 'SELECT 70 AS v' WHERE id = ?")
+    sqlx::query(
+        "UPDATE questions SET sql_query = 'SELECT 70 AS v' \
+         WHERE id = (SELECT question_id FROM widgets WHERE id = ?)",
+    )
         .bind(null.id)
         .execute(&w.state.pool)
         .await
