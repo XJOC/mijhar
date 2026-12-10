@@ -6,7 +6,8 @@ import { placeQuestion, saveCardAsQuestion } from '../../api/questions';
 import type { DashboardView, Widget } from '../../api/types';
 import { sentCard } from '../editor/widgetInput';
 import { moveToTab, moveWidget, toWidgetUpdate } from '../editor/widgetList';
-import { placing, questionPath } from './placing';
+import { questionPath } from './path';
+import { placing } from './placing';
 
 function card(id: number, extra: Partial<Widget> = {}): Widget {
   return {

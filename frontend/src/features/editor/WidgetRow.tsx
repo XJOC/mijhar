@@ -12,7 +12,7 @@ import { t } from '../../i18n';
 import { useAdminMutation } from '../admin/adminQueries';
 import { cardEditorPath } from '../dashboards/cardTools';
 import { LockButton } from '../dashboards/Lock';
-import { questionPath } from '../questions/placing';
+import { questionPath } from '../questions/path';
 import { cardGlyph, cardListTitle, cardSizeWords, cardTypeLabel } from './cardLabels';
 import { deleteQuestion } from './deleteQuestion';
 import { HEIGHT_LABEL } from './layoutInput';

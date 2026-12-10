@@ -2,7 +2,7 @@ import { memo, useMemo, type ReactNode } from 'react';
 
 import type { FilterValues, Layout, Widget } from '../../api/types';
 import { t } from '../../i18n';
-import { questionPath } from '../questions/placing';
+import { questionPath } from '../questions/path';
 import { CardFrame } from './arrange/BoardHost';
 import type { Cell } from './arrange/placement';
 import { useLook, type LookStore } from './arrange/store';

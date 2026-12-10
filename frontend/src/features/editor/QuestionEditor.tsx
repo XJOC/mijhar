@@ -7,7 +7,7 @@ import { inputClass } from '../../components/form';
 import { plural, t } from '../../i18n';
 import { formatNumber } from '../dashboards/charts/format';
 import { useBoardLayout } from '../dashboards/useBoardLayout';
-import { questionPath } from '../questions/placing';
+import { questionPath } from '../questions/path';
 import { SaveError } from '../questions/SaveError';
 import { useSubjectText } from '../questions/words';
 import { folderOf, pathName, type FolderPath } from '../workspace/treeModel';

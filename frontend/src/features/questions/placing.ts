@@ -1,6 +1,6 @@
-// Where a saved question's card goes on a board, and the address of its page.
+// Where a saved question's card goes on a board.
 
-import type { DashboardView, FilterValues, NewCardPlace, QuestionSummary } from '../../api/types';
+import type { DashboardView, NewCardPlace, QuestionSummary } from '../../api/types';
 import { isKpiLike } from '../dashboards/cardKind';
 import { tabWidgets } from '../dashboards/tabs';
 import { defaultHeight } from '../editor/widgetInput';
@@ -21,16 +21,4 @@ export function placing(view: DashboardView, question: Pick<QuestionSummary, 'id
     width: isKpiLike(question.chart_type) ? FIGURE_WIDTH : CHART_WIDTH,
     height: defaultHeight(question.chart_type),
   };
-}
-
-/** The question's page, with the filter values a board holds: its filters of the same name read them. */
-export function questionPath(id: number, values: FilterValues = {}): string {
-  const params = new URLSearchParams();
-  for (const [name, list] of Object.entries(values)) {
-    for (const value of list) {
-      params.append(name, value);
-    }
-  }
-  const query = params.toString();
-  return `/questions/${String(id)}${query === '' ? '' : `?${query}`}`;
 }

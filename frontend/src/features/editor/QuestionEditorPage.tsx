@@ -12,7 +12,7 @@ import { AdminPage } from '../admin/AdminPage';
 import { useMe } from '../auth/useMe';
 import { PagePadding } from '../dashboards/PagePadding';
 import { questionFolders } from '../questions/access';
-import { questionPath } from '../questions/placing';
+import { questionPath } from '../questions/path';
 import { SubjectContext } from '../questions/words';
 import { useWorkspaceTree } from '../workspace/useWorkspaceTree';
 import { folderOf } from '../workspace/treeModel';

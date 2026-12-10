@@ -16,7 +16,7 @@ import { dashboardQueryKey } from '../dashboards/useDashboard';
 import { useWorkspaceTree, WORKSPACE_TREE_KEY } from '../workspace/useWorkspaceTree';
 import { findDashboard, folderOf, pathName } from '../workspace/treeModel';
 import { questionFolders } from './access';
-import { questionPath } from './placing';
+import { questionPath } from './path';
 import { SaveError } from './SaveError';
 
 export interface SaveAsQuestionProps {

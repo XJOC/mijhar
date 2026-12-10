@@ -11,7 +11,7 @@ import { useMe } from '../auth/useMe';
 import { isTextCard } from '../dashboards/cardKind';
 import { PagePadding } from '../dashboards/PagePadding';
 import { useDashboard } from '../dashboards/useDashboard';
-import { questionPath } from '../questions/placing';
+import { questionPath } from '../questions/path';
 import { cardAccess, useCardDatabases } from './cardAccess';
 import { closedPage, LockedPage } from './closedPage';
 import { CardEditor } from './CardEditor';
