@@ -4,7 +4,7 @@ import type { DashboardView } from '../../api/types';
 import type { MessageKey } from '../../i18n';
 import { databasesRead } from '../dashboards/cardDatabase';
 import { useWorkspaceTree } from '../workspace/useWorkspaceTree';
-import { EMPTY_FILTER, toDrafts, toFiltersUpdate, validateFilterNames, validateRange, validateValuesSource, type FilterDraft } from './filterInput';
+import { EMPTY_FILTER, holdDrafts, toDrafts, toFilters, toFiltersUpdate, validateFilterNames, validateRange, validateValuesSource, type FilterDraft } from './filterInput';
 import { readLastDatabase, startingDatabase } from './startingDatabase';
 import { usePreview } from './usePreview';
 import { useSaveDashboard } from './useSaveDashboard';
@@ -17,8 +17,9 @@ function useDefaultDatabase(dashboard: DashboardView): number | null {
 }
 
 /** The filter list's drafts, which one is open, and what saving, cancelling and previewing do to them. */
-export function useFilterDrafts(dashboard: DashboardView) {
-  const [drafts, setDrafts] = useState<FilterDraft[]>(() => toDrafts(dashboard.filters));
+export function useFilterDrafts(dashboard: DashboardView, admin: boolean) {
+  const held = (list: FilterDraft[], saved: DashboardView['filters']) => (admin ? list : holdDrafts(list, saved, dashboard.filters_locked));
+  const [drafts, setDrafts] = useState<FilterDraft[]>(() => held(toDrafts(dashboard.filters), dashboard.filters));
   const [nameErrors, setNameErrors] = useState<(MessageKey | undefined)[]>([]);
   const [sourceErrors, setSourceErrors] = useState<(MessageKey | undefined)[]>([]);
   const [rangeErrors, setRangeErrors] = useState<(MessageKey | undefined)[]>([]);
@@ -49,8 +50,11 @@ export function useFilterDrafts(dashboard: DashboardView) {
     if ([...found, ...sources, ...ranges].every((error) => error === undefined)) {
       update.mutate(toFiltersUpdate(dashboard, drafts), {
         onSuccess: () => {
+          // What was added is saved now, and may be held like the rest.
+          const next = held(drafts, toFilters(drafts));
           setSaved(true);
-          setBaseline(drafts);
+          setDrafts(next);
+          setBaseline(next);
         },
       });
     }

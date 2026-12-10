@@ -10,7 +10,7 @@ import {
 
 import { NotFound } from './components/ErrorState';
 import { initTheme } from './components/theme';
-import { AdminGuard, SettingsGuard } from './features/admin/AdminGuard';
+import { BuildGuard, SettingsGuard } from './features/admin/AdminGuard';
 import { LazyAlertEditorPage, LazyAlertMessagePage, LazyAlertsPage } from './features/admin/alerts/lazyRoute';
 import { LazyPublicLinksPage } from './features/admin/links/lazyRoute';
 import { LazyReportEditorPage, LazyReportMessagePage, LazyReportsPage } from './features/admin/reports/lazyRoute';
@@ -75,7 +75,7 @@ const router = createBrowserRouter(
         <Route path="schedules/:id/leave" element={<LazyReportLeavePage />} />
         {/* A draft's test email names this address where a saved report names its stop page. */}
         <Route path="admin/schedules" element={<Navigate to="/settings/reports" replace />} />
-        <Route element={<AdminGuard />}>
+        <Route element={<BuildGuard />}>
           <Route path="dashboards/:id/edit" element={<LazyDashboardEditorPage />} />
           <Route path="dashboards/:id/cards/new" element={<LazyNewWidgetPage />} />
           <Route path="cards/:id/edit" element={<LazyEditWidgetPage />} />

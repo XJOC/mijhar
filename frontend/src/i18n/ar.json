@@ -68,7 +68,6 @@
   "admin.permissions": "الصلاحيات",
   "admin.dashboards": "اللوحات",
   "admin.forbidden_title": "غير مسموح",
-  "admin.forbidden": "هذه الصفحة للمسؤول فقط. إن كنت تحتاجها فاطلب من المسؤول تغيير دورك",
   "form.optional": "اختياري",
   "role.admin": "مسؤول",
   "role.viewer": "مشاهد",

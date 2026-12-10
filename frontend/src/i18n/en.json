@@ -60,7 +60,6 @@
   "admin.permissions": "Permissions",
   "admin.dashboards": "Dashboards",
   "admin.forbidden_title": "Not allowed",
-  "admin.forbidden": "This page is for admins only. If you need it, ask an admin to change your role",
   "form.optional": "Optional",
   "role.admin": "Admin",
   "role.viewer": "Viewer",

@@ -27,7 +27,7 @@ export function FilterList({ drafts, selected, onSelect, onAdd }: FilterListProp
             // Drafts have no id until saved; position is their identity here, as in the form.
             <li key={index} className="min-w-0">
               <button type="button" aria-current={index === selected} onClick={() => onSelect(index)} className={ITEM}>
-                <Icon name={SOURCE_ICON[draft.source]} className="text-muted" />
+                <Icon name={draft.kept === undefined ? SOURCE_ICON[draft.source] : 'lock'} className="text-muted" />
                 <span className="flex min-w-0 flex-col">
                   <span className="truncate text-control font-medium">{title === '' ? t('filters.untitled') : title}</span>
                   <span className="truncate text-label-small text-muted max-phone:hidden">

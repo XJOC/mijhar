@@ -37,7 +37,7 @@ function Untabbed({ busy, onSplit }: { busy: boolean; onSplit: () => void }) {
 }
 
 /** The dashboard's tabs and the cards of the open one, saved as they change. */
-export function WidgetsSection({ dashboard }: { dashboard: DashboardView }) {
+export function WidgetsSection({ dashboard, admin }: { dashboard: DashboardView; admin: boolean }) {
   const [params, setParams] = useSearchParams();
   const { tab } = resolveOpenTab(dashboard.tabs, params.get(TAB_PARAM));
   const editing = useTabEditing(dashboard, (id) => setParams(withOpenTab(params, { id }), { replace: true }));
@@ -70,13 +70,15 @@ export function WidgetsSection({ dashboard }: { dashboard: DashboardView }) {
           tab={deleting}
           others={dashboard.tabs.filter((item) => item.id !== deleting.id)}
           cardCount={tabWidgets(dashboard.widgets, deleting).length}
+          // Deleting the cards with the tab would take their alerts with them.
+          dropLocked={tabWidgets(dashboard.widgets, deleting).some((widget) => widget.locked === true)}
           pending={editing.busy}
           error={editing.error}
           onConfirm={(moveTo) => editing.remove(deleting, moveTo, tabWidgets(dashboard.widgets, deleting).length)}
           onCancel={editing.cancelDelete}
         />
       )}
-      <CardList dashboard={dashboard} tab={tab} onStatus={editing.setStatus} />
+      <CardList dashboard={dashboard} tab={tab} admin={admin} onStatus={editing.setStatus} />
     </AdminSection>
   );
 }

@@ -72,7 +72,7 @@ describe('the source group', () => {
   function renderGroup(draft: FilterDraft): string {
     return renderToStaticMarkup(
       <QueryClientProvider client={new QueryClient()}>
-        <ValuesSourceGroup draft={draft} error={undefined} defaultProjectId={3} onChange={() => undefined} preview={IDLE} previewPrimary={false} />
+        <ValuesSourceGroup draft={draft} error={undefined} defaultProjectId={3} onChange={() => undefined} preview={IDLE} previewPrimary={false} queryLocked={false} />
       </QueryClientProvider>,
     );
   }

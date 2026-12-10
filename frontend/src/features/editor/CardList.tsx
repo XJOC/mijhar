@@ -12,7 +12,7 @@ import { settleSize } from '../dashboards/arrange/resize';
 import { isArranged, orderWidgets } from '../dashboards/grid';
 import { tabWidgets } from '../dashboards/tabs';
 import { dashboardQueryKey } from '../dashboards/useDashboard';
-import { WORKSPACE_TREE_KEY } from '../workspace/useWorkspaceTree';
+import { useWorkspaceTree, WORKSPACE_TREE_KEY } from '../workspace/useWorkspaceTree';
 import { cardListTitle } from './cardLabels';
 import type { TabStatus } from './useTabActions';
 import { WidgetRow } from './WidgetRow';
@@ -31,9 +31,34 @@ const ADD_ENTRIES: readonly AddEntry[] = [
   { glyph: 'heading', label: 'tabs.add_card_heading', hint: 'tabs.add_card_heading_hint', to: (id, tab) => `/dashboards/${String(id)}/cards/new?kind=heading${tab === '' ? '' : `&${tab}`}` },
 ];
 
+const ENTRY = `${popoverItemClass} h-auto min-h-10 py-1.5`;
+
+function EntryText({ label, hint }: { label: string; hint: string }) {
+  return (
+    <span className="flex flex-col text-start leading-[1.45]">
+      {label}
+      <span className="text-label-small text-muted">{hint}</span>
+    </span>
+  );
+}
+
+/**
+ * The query card's entry as someone who is not an admin reads it: a question from the builder, or why they can
+ * make none (they browse no MySQL or MariaDB database).
+ */
+function useQuestionEntry(admin: boolean): { label: string; hint: string; locked: boolean } | null {
+  const tree = useWorkspaceTree();
+  if (admin) {
+    return null;
+  }
+  const browses = tree.data?.databases.some((database) => database.kind === 'mysql' && database.is_active) === true;
+  return { label: t('build.question_card'), hint: browses ? t('build.question_card_hint') : t('build.none_browsed'), locked: !browses };
+}
+
 /** The region's one primary action: a query card, a text, or a heading, added to the open tab. */
-function AddCardMenu({ dashboardId, tab }: { dashboardId: number; tab: Tab | null }) {
+function AddCardMenu({ dashboardId, tab, admin }: { dashboardId: number; tab: Tab | null; admin: boolean }) {
   const tabQuery = tab === null ? '' : `tab=${String(tab.id)}`;
+  const question = useQuestionEntry(admin);
   return (
     <Popover
       align="end"
@@ -47,15 +72,24 @@ function AddCardMenu({ dashboardId, tab }: { dashboardId: number; tab: Tab | nul
     >
       {(close) => (
         <div className="w-65">
-          {ADD_ENTRIES.map((entry) => (
-            <Link key={entry.label} to={entry.to(dashboardId, tabQuery)} onClick={close} className={`${popoverItemClass} h-auto min-h-10 py-1.5 no-underline`}>
-              <Icon name={entry.glyph} className="text-muted" />
-              <span className="flex flex-col leading-[1.45]">
-                {t(entry.label)}
-                <span className="text-label-small text-muted">{t(entry.hint)}</span>
-              </span>
-            </Link>
-          ))}
+          {ADD_ENTRIES.map((entry) => {
+            const own = entry.label === 'tabs.add_card_query' ? question : null;
+            const words = <EntryText label={own?.label ?? t(entry.label)} hint={own?.hint ?? t(entry.hint)} />;
+            if (own?.locked === true) {
+              return (
+                <button key={entry.label} type="button" aria-disabled="true" className={`${ENTRY} text-muted`}>
+                  <Icon name="lock" className="text-muted" />
+                  {words}
+                </button>
+              );
+            }
+            return (
+              <Link key={entry.label} to={entry.to(dashboardId, tabQuery)} onClick={close} className={`${ENTRY} no-underline`}>
+                <Icon name={entry.glyph} className="text-muted" />
+                {words}
+              </Link>
+            );
+          })}
         </div>
       )}
     </Popover>
@@ -78,11 +112,12 @@ interface CardListProps {
   dashboard: DashboardView;
   /** The open tab; null on a dashboard without tabs. */
   tab: Tab | null;
+  admin: boolean;
   onStatus: (status: TabStatus | null) => void;
 }
 
 /** The cards of the open tab in the order the viewer sees them, with the way to add one. */
-export function CardList({ dashboard, tab, onStatus }: CardListProps) {
+export function CardList({ dashboard, tab, admin, onStatus }: CardListProps) {
   const invalidate = [dashboardQueryKey(dashboard.id), WORKSPACE_TREE_KEY];
   const save = useAdminMutation(
     (changes: WidgetChange[]) =>
@@ -99,6 +134,9 @@ export function CardList({ dashboard, tab, onStatus }: CardListProps) {
   const widgets = tabWidgets(ordered, tab);
   // An arranged tab's order is its places, which the server keeps: moving up and down would do nothing.
   const arranged = isArranged(widgets);
+  // A move renumbers the cards it passes, so one that would write to a locked card is not offered.
+  const writesLocked = (index: number, step: -1 | 1) =>
+    moveWidget(widgets, index, step).some((change) => widgets.some((widget) => widget.id === change.id && widget.locked === true));
 
   function moveTo(widget: Widget, target: Tab) {
     save.mutate([moveToTab(widget, target, tabWidgets(ordered, target))], {
@@ -114,7 +152,7 @@ export function CardList({ dashboard, tab, onStatus }: CardListProps) {
           {tab === null ? t('tabs.cards_all') : t('tabs.cards_of').replace('{name}', tab.name)}
           <span className="ms-1.5 font-mono text-mono-small font-normal text-muted">{widgets.length}</span>
         </h3>
-        <AddCardMenu dashboardId={dashboard.id} tab={tab} />
+        <AddCardMenu dashboardId={dashboard.id} tab={tab} admin={admin} />
       </div>
       {widgets.length === 0 ? (
         <p className="text-control text-muted">{tab === null ? t('widgets.empty') : t('tabs.empty_list').replace('{name}', tab.name)}</p>
@@ -126,8 +164,9 @@ export function CardList({ dashboard, tab, onStatus }: CardListProps) {
               widget={widget}
               tabs={dashboard.tabs}
               invalidate={invalidate}
-              first={index === 0}
-              last={index === widgets.length - 1}
+              admin={admin}
+              first={index === 0 || writesLocked(index, -1)}
+              last={index === widgets.length - 1 || writesLocked(index, 1)}
               saving={save.isPending}
               movable={!arranged}
               onSave={(changes) => save.mutate(changes)}

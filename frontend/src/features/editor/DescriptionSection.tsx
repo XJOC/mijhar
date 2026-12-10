@@ -4,11 +4,12 @@ import type { DashboardUpdate, DashboardView } from '../../api/types';
 import { Button } from '../../components/Button';
 import { Field, Form, inputClass } from '../../components/form';
 import { t } from '../../i18n';
+import { filtersToSend } from '../dashboards/filters';
 import { useSaveDashboard } from './useSaveDashboard';
 
 /** The title, folder and filters go back as saved; only the description changes. */
 export function descriptionUpdate(dashboard: DashboardView, description: string): DashboardUpdate {
-  return { folder_id: dashboard.folder_id, title: dashboard.title, description: description.trim(), filters: dashboard.filters };
+  return { folder_id: dashboard.folder_id, title: dashboard.title, description: description.trim(), filters: filtersToSend(dashboard.filters) };
 }
 
 /** The line viewers read under the dashboard's title, saved on its own with its own status. */

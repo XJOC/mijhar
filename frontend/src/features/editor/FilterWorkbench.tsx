@@ -22,6 +22,8 @@ interface FilterWorkbenchProps {
   defaultProjectId: number | null;
   preview: Preview;
   previewPrimary: boolean;
+  /** "From a query" is not this person's to pick. */
+  queryLocked: boolean;
   onSelect: (index: number) => void;
   onAdd: () => void;
   onChange: (draft: FilterDraft) => void;
@@ -29,7 +31,9 @@ interface FilterWorkbenchProps {
 }
 
 /** The list at inline-start, the selected filter's form, and for a query the values preview at inline-end (260/340px at 1240px and below). */
-export function FilterWorkbench({ drafts, selected, current, errors, defaultProjectId, preview, previewPrimary, onSelect, onAdd, onChange, onRemove }: FilterWorkbenchProps) {
+export function FilterWorkbench({ drafts, selected, current, errors, defaultProjectId, preview, previewPrimary, queryLocked, onSelect, onAdd, onChange, onRemove }: FilterWorkbenchProps) {
+  // A held query filter shows no SQL, so it has nothing to preview.
+  const queried = current?.source === 'query' && current.kept === undefined;
   return (
     <div className="@container">
       <div className={GRID}>
@@ -40,7 +44,7 @@ export function FilterWorkbench({ drafts, selected, current, errors, defaultProj
         <p className="text-control text-muted @min-[700px]:col-start-2">{t('filters.empty')}</p>
       ) : (
         <>
-          <div className={`${FORM} ${current.source === 'query' ? '' : '@min-[1100px]:col-span-2'}`}>
+          <div className={`${FORM} ${queried ? '' : '@min-[1100px]:col-span-2'}`}>
             <FilterRow
               draft={current}
               nameError={errors.name}
@@ -52,9 +56,10 @@ export function FilterWorkbench({ drafts, selected, current, errors, defaultProj
               onRemove={onRemove}
               preview={preview}
               previewPrimary={previewPrimary}
+              queryLocked={queryLocked}
             />
           </div>
-          {current.source === 'query' && (
+          {queried && (
             <div className={PREVIEW}>
             <ValuesPreview
               preview={preview}

@@ -4,13 +4,15 @@ import { Link } from 'react-router';
 
 import { apiSend } from '../../api/client';
 import type { Tab, Widget } from '../../api/types';
-import { Button } from '../../components/Button';
+import { Button, buttonClass } from '../../components/Button';
 import { ConfirmAction } from '../../components/ConfirmAction';
 import { inputClass } from '../../components/form';
 import { Icon } from '../../components/icons';
 import { t } from '../../i18n';
 import { useAdminMutation } from '../admin/adminQueries';
+import { isTextCard } from '../dashboards/cardKind';
 import { cardEditorPath } from '../dashboards/cardTools';
+import { LockButton } from '../dashboards/Lock';
 import { cardGlyph, cardListTitle, cardSizeWords, cardTypeLabel } from './cardLabels';
 import { deleteQuestion } from './deleteQuestion';
 import { HEIGHT_LABEL } from './layoutInput';
@@ -23,6 +25,8 @@ interface WidgetRowProps {
   tabs: readonly Tab[];
   /** The dashboard and the sidebar, refetched after a delete. */
   invalidate: readonly QueryKey[];
+  /** A builder is told which cards hold a query the admin wrote. */
+  admin: boolean;
   first: boolean;
   last: boolean;
   /** A move or a width change of any widget is in flight. */
@@ -62,33 +66,54 @@ function TabSelect({ widget, tabs, disabled, onChange }: { widget: Widget; tabs:
   );
 }
 
-function RowTitle({ widget }: { widget: Widget }) {
+/** What a builder should know of a card before opening it: its alert locks it, or its query is the admin's. */
+function RowTags({ widget, admin }: { widget: Widget; admin: boolean }) {
+  const written = !admin && widget.builder === null && !isTextCard(widget);
+  if (widget.locked !== true && !written) {
+    return null;
+  }
+  return (
+    <span className="ms-2 inline-flex h-5.5 items-center gap-1.5 rounded-sm border border-seam-strong px-2 align-middle text-label-small text-muted">
+      {widget.locked === true && <Icon name="lock" size={12} />}
+      {widget.locked === true ? t('lock.has_alert') : t('build.admin_query')}
+    </span>
+  );
+}
+
+function RowTitle({ widget, admin }: { widget: Widget; admin: boolean }) {
   return (
     <span className="flex min-w-0 flex-1 items-center gap-3">
       <Icon name={cardGlyph(widget)} className="text-muted" />
       <span className="flex min-w-0 flex-col">
-        <Link to={cardEditorPath(widget)} className="truncate font-medium text-accent-text">
-          {cardListTitle(widget)}
-        </Link>
+        {widget.locked === true ? (
+          <span className="truncate font-medium text-ink">{cardListTitle(widget)}</span>
+        ) : (
+          <Link to={cardEditorPath(widget)} className="truncate font-medium text-accent-text">
+            {cardListTitle(widget)}
+          </Link>
+        )}
         <span className="text-label-small text-muted">
           {t(cardTypeLabel(widget))}
           {widget.chart_type === 'heading' ? '' : `${t('list.comma')} ${cardSizeWords(widget)}`}
+          <RowTags widget={widget} admin={admin} />
         </span>
       </span>
     </span>
   );
 }
 
-export function WidgetRow({ widget, tabs, invalidate, first, last, saving, movable, onSave, onMove, onMoveToTab }: WidgetRowProps) {
+export function WidgetRow({ widget, tabs, invalidate, admin, first, last, saving, movable, onSave, onMove, onMoveToTab }: WidgetRowProps) {
   const remove = useAdminMutation(() => apiSend<never>('DELETE', `/admin/widgets/${String(widget.id)}`), invalidate);
   // The row fades out as the card leaves the list for another tab.
   const [leaving, setLeaving] = useState(false);
-  const sizeable = widget.chart_type !== 'heading';
+  // A card with an alert is neither changed nor deleted by a builder: its lock takes those controls' place.
+  const locked = widget.locked === true;
+  const sizeable = widget.chart_type !== 'heading' && !locked;
 
   return (
     <li className={`flex flex-wrap items-center gap-2 py-3 transition-opacity duration-150 ease-standard ${leaving ? 'opacity-0' : ''}`}>
-      <RowTitle widget={widget} />
-      {tabs.length > 0 && (
+      <RowTitle widget={widget} admin={admin} />
+      {tabs.length > 0 && !locked && (
         <TabSelect
           widget={widget}
           tabs={tabs}
@@ -128,13 +153,17 @@ export function WidgetRow({ widget, tabs, invalidate, first, last, saving, movab
           </Button>
         </>
       )}
-      <ConfirmAction
-        label={t('action.delete')}
-        question={deleteQuestion(widget.alerts)}
-        pending={remove.isPending}
-        error={remove.error}
-        onConfirm={() => remove.mutate(undefined)}
-      />
+      {locked ? (
+        <LockButton reason={t('lock.card')} label={t('lock.card_label')} className={`${buttonClass()} text-muted`} />
+      ) : (
+        <ConfirmAction
+          label={t('action.delete')}
+          question={deleteQuestion(widget.alerts)}
+          pending={remove.isPending}
+          error={remove.error}
+          onConfirm={() => remove.mutate(undefined)}
+        />
+      )}
     </li>
   );
 }
