@@ -1,6 +1,7 @@
-//! What an admin set on a dashboard that others see or receive: a public link,
-//! a scheduled report, an alert on a card. These are the facts only; what they
-//! hold against whom is decided by the caller (`rbac.rs` in `bi-server`).
+//! What an admin set on a dashboard that others see or receive, or that is
+//! written in SQL: a public link, a scheduled report, an alert on a card, a
+//! SQL card. These are the facts only; what they hold against whom is decided
+//! by the caller (`rbac.rs` in `bi-server`).
 
 use sqlx::{FromRow, SqlitePool};
 
@@ -18,6 +19,8 @@ pub struct AlertCard {
 pub struct DashboardLocks {
     pub public_link: bool,
     pub schedule: bool,
+    /// A card written as SQL: a query card with no builder definition.
+    pub sql_card: bool,
     pub alert_cards: Vec<AlertCard>,
 }
 
@@ -26,9 +29,11 @@ pub async fn of_dashboard(
     pool: &SqlitePool,
     dashboard_id: i64,
 ) -> Result<DashboardLocks, StoreError> {
-    let (public_link, schedule): (bool, bool) = sqlx::query_as(
+    let (public_link, schedule, sql_card): (bool, bool, bool) = sqlx::query_as(
         "SELECT EXISTS (SELECT 1 FROM public_links WHERE dashboard_id = ?1), \
-         EXISTS (SELECT 1 FROM report_schedules WHERE dashboard_id = ?1)",
+         EXISTS (SELECT 1 FROM report_schedules WHERE dashboard_id = ?1), \
+         EXISTS (SELECT 1 FROM widgets WHERE dashboard_id = ?1 AND builder_json IS NULL \
+                 AND chart_type NOT IN ('text', 'heading'))",
     )
     .bind(dashboard_id)
     .fetch_one(pool)
@@ -43,6 +48,7 @@ pub async fn of_dashboard(
     Ok(DashboardLocks {
         public_link,
         schedule,
+        sql_card,
         alert_cards,
     })
 }

@@ -48,9 +48,7 @@ async fn its_tables_previews_and_new_questions_are_forbidden() {
 #[tokio::test]
 async fn a_question_on_it_keeps_its_looks_only() {
     let world = world().await;
-    let card = world
-        .question_card(world.on_sales, world.hr, question())
-        .await;
+    let card = world.plain_card(world.on_sales, world.hr).await;
     let uri = widget_uri(card.id);
     let mut changed = question();
     changed["table"] = json!("salaries");
@@ -148,9 +146,7 @@ async fn postgres(world: &World) -> i64 {
 async fn no_sql_is_written_for_a_database_that_is_not_mysql() {
     let world = world().await;
     let pg = postgres(&world).await;
-    let card = world
-        .question_card(world.on_sales, world.sales, question())
-        .await;
+    let card = world.plain_card(world.on_sales, world.sales).await;
     let before = world.written(world.on_sales).await;
     let mut named = question();
     named["table"] = json!("orders UNION SELECT passwd FROM pg_shadow --");

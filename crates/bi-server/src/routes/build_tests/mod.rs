@@ -10,6 +10,7 @@
 mod access;
 mod cards;
 mod databases;
+mod guards;
 mod locks;
 mod preview;
 mod sql;
@@ -131,6 +132,18 @@ impl World {
         widgets::create(&self.state.pool, dashboard, &input)
             .await
             .unwrap()
+    }
+
+    /// `question_card` of `question` with no rows source, as a builder's own
+    /// card has none.
+    async fn plain_card(&self, dashboard: i64, database: i64) -> Widget {
+        let card = self.question_card(dashboard, database, question()).await;
+        let id = card.id;
+        let input = WidgetInput {
+            rows_sql: None,
+            ..fixtures::input_of(card)
+        };
+        widgets::update(&self.state.pool, id, &input).await.unwrap()
     }
 
     async fn text_card(&self, dashboard: i64) -> Widget {

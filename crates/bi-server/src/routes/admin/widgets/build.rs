@@ -9,7 +9,7 @@ use bi_store::repos::widgets;
 
 use super::WidgetUpdate;
 use crate::error::AppError;
-use crate::rbac::locks::{card_locked, require_unlocked};
+use crate::rbac::locks::{card_locked, database_locked, require_unlocked};
 use crate::routes::build::{BuildUser, require_no_sql, require_saved_expressions, written};
 use crate::routes::input::require;
 use crate::state::AppState;
@@ -55,7 +55,14 @@ pub(super) async fn edited_card(
     let set = builder
         .require_editable(&state.pool, card.dashboard_id)
         .await?;
-    require_unlocked(card_locked(builder.user.role, &set, card.id))?;
+    let role = builder.user.role;
+    require_unlocked(card_locked(role, &set, card.id))?;
+    require_unlocked(database_locked(
+        role,
+        card.rows_sql.as_deref(),
+        card.project_id,
+        fields.project_id,
+    ))?;
     require_nothing_written(&fields, card.builder.as_ref())?;
 
     if sql_card {
