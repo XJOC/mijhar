@@ -10,10 +10,9 @@ use bi_store::repos::tabs;
 use bi_store::repos::widgets::{self, WidgetInput};
 use serde_json::{Value, json};
 use sqlx::SqlitePool;
-use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
 
-use crate::log_capture::Capture;
 use crate::state::AppState;
+use crate::test_support::counting::Counted;
 use crate::test_support::{self, call, fixtures, signed_in};
 
 const URI: &str = "/api/v1/workspace/tree";
@@ -162,34 +161,6 @@ async fn the_outline_stops_at_twelve_cards_and_with_tabs_holds_the_first_tab() {
     assert_eq!(boards[1]["card_count"], json!(2));
 }
 
-const COUNTED: &str = "tree-count";
-
-/// A state on a pool of its own over the same file, whose `sqlx` worker
-/// threads are named so that only its statements are counted.
-async fn counting(state: &AppState) -> AppState {
-    let options = SqliteConnectOptions::new()
-        .filename(&state.config.database_path)
-        .foreign_keys(true)
-        .thread_name(|id| format!("{COUNTED}-{id}"));
-    let pool = SqlitePoolOptions::new()
-        .max_connections(2)
-        .connect_with(options)
-        .await
-        .unwrap();
-    AppState {
-        pool,
-        ..state.clone()
-    }
-}
-
-/// The statements one tree request ran, counted from what `sqlx` logs.
-async fn queries_of_a_tree_request(state: &AppState, cookie: &str) -> usize {
-    let (capture, _guard) = Capture::start_for_threads(COUNTED);
-    let sent = call(state, Method::GET, URI, cookie, None).await.unwrap();
-    assert_eq!(sent.status, StatusCode::OK);
-    capture.text().matches("sqlx::query").count()
-}
-
 #[tokio::test]
 async fn the_number_of_queries_does_not_grow_with_the_folders_or_dashboards() {
     let (_dir, state) = test_support::state().await.unwrap();
@@ -203,10 +174,10 @@ async fn the_number_of_queries_does_not_grow_with_the_folders_or_dashboards() {
     for n in 0..5 {
         board(&state.pool, project.id, &format!("D{n}"), &cards).await;
     }
-    let counted = counting(&state).await;
+    let counted = Counted::new(&state, "tree-count").await;
     // The first request on a new pool also opens connections.
-    queries_of_a_tree_request(&counted, &cookie).await;
-    let few = queries_of_a_tree_request(&counted, &cookie).await;
+    counted.statements(URI, &cookie).await;
+    let few = counted.statements(URI, &cookie).await;
     assert!(few > 0, "the capture saw no statement");
 
     for n in 5..50 {
@@ -225,10 +196,10 @@ async fn the_number_of_queries_does_not_grow_with_the_folders_or_dashboards() {
         let side = fixtures::subfolder(&state.pool, project.id, &format!("side{n}"), 1).await;
         board(&state.pool, side.id, "Side", &cards).await;
     }
-    let many = queries_of_a_tree_request(&counted, &cookie).await;
+    let many = counted.statements(URI, &cookie).await;
     assert_eq!(many, few);
 
-    let sent = call(&counted, Method::GET, URI, &cookie, None)
+    let sent = call(&counted.state, Method::GET, URI, &cookie, None)
         .await
         .unwrap();
     let alpha = &sent.body["projects"][0];
