@@ -3,6 +3,7 @@
 //! tabs and cards take `BuildUser` first instead, and check the folder.
 
 pub(super) mod alerts;
+mod arrangement;
 pub(super) mod dashboards;
 mod folders;
 mod labels;
@@ -67,6 +68,7 @@ pub fn router() -> Router<AppState> {
             delete(permissions::revoke_database),
         )
         .route("/dashboards", post(dashboards::create))
+        .route("/dashboards/{id}/arrangement", put(arrangement::save))
         .route("/dashboards/{id}/tabs", post(tabs::create))
         .route("/tabs/{id}", put(tabs::update).delete(tabs::delete))
         .route(
@@ -180,6 +182,7 @@ mod tests {
         (Method::POST, "/api/v1/admin/dashboards"),
         (Method::PUT, "/api/v1/admin/dashboards/1"),
         (Method::DELETE, "/api/v1/admin/dashboards/1"),
+        (Method::PUT, "/api/v1/admin/dashboards/1/arrangement"),
         (Method::POST, "/api/v1/admin/dashboards/1/tabs"),
         (Method::PUT, "/api/v1/admin/tabs/1"),
         (Method::DELETE, "/api/v1/admin/tabs/1"),

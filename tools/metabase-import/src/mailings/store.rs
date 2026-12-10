@@ -13,7 +13,7 @@ use sqlx::types::chrono::NaiveDateTime;
 
 use super::board::{Board, BoardWidget, ExportBoard, Key};
 use super::{Mailed, State};
-use crate::store::{StoreStepError, root_of};
+use crate::store::{StoreStepError, paths};
 
 /// The users, the alerts and reports there are, and the export's dashboards
 /// that mijhar already holds.
@@ -35,18 +35,19 @@ pub(crate) async fn state(
     })
 }
 
-/// The first dashboard with the title in the first folder with the name.
+/// The first dashboard with the title in a folder at the path.
 async fn board(pool: &SqlitePool, key: &Key) -> Result<Option<Board>, StoreError> {
-    let (project_id, folder_name, title) = key;
+    let (path, title) = key;
     let tree = folders::tree(pool).await?;
-    let Some(root) = root_of(pool, &tree, *project_id).await? else {
-        return Ok(None);
-    };
-    let Some(folder) = tree.children(root).find(|f| &f.name == folder_name) else {
-        return Ok(None);
-    };
-    let held = dashboards::list(pool, folder.id).await?;
-    let Some(found) = held.into_iter().find(|d| &d.title == title) else {
+    let mut found = None;
+    for (_, folder) in paths(&tree).into_iter().filter(|(at, _)| at == path) {
+        let held = dashboards::list(pool, folder).await?;
+        found = held.into_iter().find(|d| &d.title == title);
+        if found.is_some() {
+            break;
+        }
+    }
+    let Some(found) = found else {
         return Ok(None);
     };
     let dashboard = dashboards::get(pool, found.id).await?;

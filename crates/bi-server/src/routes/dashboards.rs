@@ -157,11 +157,13 @@ mod tests {
             [
                 "body",
                 "chart_type",
+                "col",
                 "dashboard_id",
                 "height",
                 "id",
                 "position",
                 "project_id",
+                "row",
                 "rows",
                 "tab_id",
                 "title",

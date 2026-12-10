@@ -14,7 +14,7 @@ const by = { column: 'city', value: 'الرياض' };
 const applied = { city: [] };
 
 function card(id: number, rows: boolean | undefined): Widget {
-  return { id, dashboard_id: 3, tab_id: null, title: 'الطلبات حسب المدينة', chart_type: 'bar', body: null, visual_config: { x: 'city', y: ['n'], money: [] }, position: id, width: 2, height: 2, project_id: 1, rows };
+  return { id, dashboard_id: 3, tab_id: null, title: 'الطلبات حسب المدينة', chart_type: 'bar', body: null, visual_config: { x: 'city', y: ['n'], money: [] }, position: id, width: 2, height: 2, col: null, row: null, project_id: 1, rows };
 }
 
 const dashboard: DashboardView = {

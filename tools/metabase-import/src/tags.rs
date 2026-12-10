@@ -176,7 +176,7 @@ mod tests {
                 {"id": 1, "name": "d", "dashcards": [{"card_id": 9, "card": embedded}]}
             ]))
             .unwrap(),
-            collections: HashMap::new(),
+            collections: Default::default(),
             catalog: Catalog::default(),
             databases: None,
             mailings: None,

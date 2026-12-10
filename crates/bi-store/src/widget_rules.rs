@@ -14,9 +14,14 @@ use crate::repos::widgets::WidgetInput;
 /// schema's `CHECK` counts them.
 const TEXT_CHARS: RangeInclusive<usize> = 1..=5000;
 const HEADING_CHARS: RangeInclusive<usize> = 1..=120;
+/// The grid has four columns and rows of one fixed height; a card spans one
+/// to three of those rows (section 9 of the plan).
+pub(crate) const COLUMNS: i64 = 4;
+pub const WIDTHS: RangeInclusive<i64> = 1..=COLUMNS;
+pub const HEIGHTS: RangeInclusive<i64> = 1..=3;
 /// A heading spans the whole grid and one row.
-const HEADING_WIDTH: i64 = 4;
-const HEADING_HEIGHT: i64 = 1;
+pub(crate) const HEADING_WIDTH: i64 = COLUMNS;
+pub(crate) const HEADING_HEIGHT: i64 = 1;
 
 /// True when `text` has at least one character that is not whitespace.
 pub fn not_blank(text: &str) -> bool {

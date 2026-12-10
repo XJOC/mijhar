@@ -297,6 +297,12 @@ export interface Widget {
   width: number;
   /** 1 to 3 rows of the board's fixed row height. */
   height: number;
+  /**
+   * The card's cell on the four columns, counted from 1. Both are null until its tab is arranged,
+   * and the card then flows by `position`.
+   */
+  col: number | null;
+  row: number | null;
   /** The database the widget reads from. Null only on a text or heading card, which reads none. */
   project_id: number | null;
   /** Admins only, on cards that run a query: how many alerts the card has. */
@@ -472,6 +478,8 @@ export interface PublicWidget {
   position: number;
   width: number;
   height: number;
+  col: number | null;
+  row: number | null;
 }
 
 /** GET /public/:token, a type of its own and not `DashboardView` with fields removed. */

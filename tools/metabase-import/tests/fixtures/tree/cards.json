@@ -1,0 +1,6 @@
+[
+  {"id": 1, "name": "Order count", "display": "table", "database_id": 2,
+   "dataset_query": {"type": "native", "native": {"query": "SELECT 1"}}},
+  {"id": 2, "name": "Lead count", "display": "table", "database_id": 3,
+   "dataset_query": {"type": "native", "native": {"query": "SELECT 2"}}}
+]

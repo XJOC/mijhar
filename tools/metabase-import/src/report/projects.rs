@@ -1,31 +1,32 @@
-//! The projects part of the report: the ones the import creates, the ones it
-//! uses, and the databases it could not make a project for.
+//! The databases part of the report: the ones the import creates, the ones it
+//! uses, and those of Metabase it could not make one for. A mijhar database
+//! is a `projects` row, so the code calls it a project.
 
 use std::fmt::{self, Formatter};
 
 use crate::projects::{NewProject, Refusal, Refused, Resolved};
 
 /// Where the admin types the password the import never has.
-const SET_PASSWORD: &str = "اكتب كلمة مرور كل مشروع جديد من شاشة الإدارة، ثم اختبر الاتصال.";
+const SET_PASSWORD: &str = "اكتب كلمة مرور كل قاعدة جديدة من شاشة الإدارة، ثم اختبر الاتصال.";
 
 const TUNNEL: &str = "قاعدتها في Metabase تتصل عبر نفق SSH، فقد لا يصل مِجهَر إلى هذا العنوان \
-    إلا بالنفق. الحل رابط في متغير بيئة يُربط بـ--map، أو مشروع على `env_url_key`.";
+    إلا بالنفق. الحل رابط في متغير بيئة يُربط بـ--map، أو قاعدة على `env_url_key`.";
 
 pub(super) fn section(f: &mut Formatter<'_>, projects: &Resolved, applied: bool) -> fmt::Result {
-    writeln!(f, "\n## المشاريع\n")?;
+    writeln!(f, "\n## القواعد\n")?;
     if !projects.listed {
         writeln!(
             f,
-            "التصدير قديم ولا يحوي databases.json، فلا تُنشأ مشاريع ولا تُبحث. \
-             أعد التصدير بالسكربت الحالي لتُنشأ المشاريع من قائمة قواعد Metabase، \
+            "التصدير قديم ولا يحوي databases.json، فلا تُنشأ قواعد ولا تُبحث. \
+             أعد التصدير بالسكربت الحالي لتُنشأ القواعد من قائمة قواعد Metabase، \
              أو مرّر --map لكل قاعدة."
         )?;
         return Ok(());
     }
     let heading = if applied {
-        "مشاريع جديدة (أُنشئت)"
+        "قواعد جديدة (أُنشئت)"
     } else {
-        "مشاريع جديدة (ستُنشأ عند --apply)"
+        "قواعد جديدة (ستُنشأ عند --apply)"
     };
     writeln!(f, "### {heading}\n")?;
     let mut any = false;
@@ -34,20 +35,20 @@ pub(super) fn section(f: &mut Formatter<'_>, projects: &Resolved, applied: bool)
         new_project(f, project)?;
     }
     none_if(f, !any)?;
-    writeln!(f, "\n### مشاريع موجودة استُعملت\n")?;
+    writeln!(f, "\n### قواعد موجودة استُعملت\n")?;
     let mut any = false;
     for reused in projects.reused_projects() {
         any = true;
         writeln!(
             f,
-            "* قاعدة Metabase رقم {}{} إلى المشروع {}",
+            "* قاعدة Metabase رقم {}{} إلى القاعدة {}",
             reused.database,
             quoted(&reused.database_name),
             reused.target.slug
         )?;
     }
     none_if(f, !any)?;
-    writeln!(f, "\n### قواعد لم يُنشأ لها مشروع\n")?;
+    writeln!(f, "\n### قواعد Metabase التي لم تُنشأ لها قاعدة\n")?;
     for refused in &projects.refused {
         refusal(f, refused)?;
     }
@@ -97,14 +98,14 @@ fn new_project(f: &mut Formatter<'_>, project: &NewProject) -> fmt::Result {
 fn refusal(f: &mut Formatter<'_>, refused: &Refused) -> fmt::Result {
     let reason = match &refused.reason {
         Refusal::Postgres => "محرك postgres: الاتصال من الشاشة غير متاح له. اربطه بـ--map \
-            بمشروع على env_url_key"
+            بقاعدة على env_url_key"
             .to_owned(),
         Refusal::Engine(Some(engine)) => {
-            format!("محرك {engine} لا تدعمه شاشة الإدارة. اربطه بـ--map بمشروع موجود")
+            format!("محرك {engine} لا تدعمه شاشة الإدارة. اربطه بـ--map بقاعدة موجودة")
         }
-        Refusal::Engine(None) => "التصدير لا يذكر محركه. اربطه بـ--map بمشروع موجود".to_owned(),
+        Refusal::Engine(None) => "التصدير لا يذكر محركه. اربطه بـ--map بقاعدة موجودة".to_owned(),
         Refusal::Field(field) => {
-            format!("الحقل {field} غائب أو خارج حدود الشاشة. أنشئ المشروع باليد واربطه بـ--map")
+            format!("الحقل {field} غائب أو خارج حدود الشاشة. أنشئ القاعدة باليد واربطها بـ--map")
         }
     };
     writeln!(

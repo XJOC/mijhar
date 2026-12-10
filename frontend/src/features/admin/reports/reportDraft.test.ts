@@ -4,7 +4,7 @@ import type { DashboardView, ReportSchedule, Widget } from '../../../api/types';
 import { blankDraft, bodyFromReport, bodyOf, canPreview, copiedFilters, daysFor, queryCards, saveProblem } from './reportDraft';
 
 const widget = (id: number, chart_type: Widget['chart_type'], position: number, tab_id: number | null = null): Widget => ({
-  id, dashboard_id: 11, tab_id, title: `w${String(id)}`, chart_type, body: null, visual_config: {} as Widget['visual_config'], position, width: 1, height: 1, project_id: 1,
+  id, dashboard_id: 11, tab_id, title: `w${String(id)}`, chart_type, body: null, visual_config: {} as Widget['visual_config'], position, width: 1, height: 1, col: null, row: null, project_id: 1,
 });
 
 const filter = (name: string, kind: 'date' | 'text', range_to?: string) => ({

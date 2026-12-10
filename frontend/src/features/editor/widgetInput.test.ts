@@ -18,6 +18,8 @@ const saved: QueryWidget = {
   position: 4,
   width: 3,
   height: 3,
+  col: null,
+  row: null,
   project_id: 2,
 };
 

@@ -5,8 +5,8 @@ use std::io;
 use std::process::Output;
 
 use bi_store::models::{Folder, Project};
-use bi_store::repos::folders;
 use bi_store::repos::projects::{self, ConnectionInput, ProjectInput};
+use bi_store::repos::{dashboards, folders};
 use sqlx::SqlitePool;
 
 // Helpers return `Result` because clippy allows `unwrap` only inside the
@@ -39,15 +39,31 @@ pub fn stdout(output: io::Result<Output>) -> TestResult<String> {
     Ok(String::from_utf8(output.stdout)?)
 }
 
-/// The folders the import made for database `project_id`: those in the
-/// project named after it.
+/// The top folders, in the order the sidebar shows them.
+#[allow(dead_code)]
+pub async fn roots(pool: &SqlitePool) -> TestResult<Vec<Folder>> {
+    Ok(folders::tree(pool).await?.roots().cloned().collect())
+}
+
+/// Every folder in the order the sidebar shows it, as `A / B: title, title`.
 // Each test file compiles this module, and not every one reads folders.
 #[allow(dead_code)]
-pub async fn folders_of(pool: &SqlitePool, project_id: i64) -> TestResult<Vec<Folder>> {
-    let name = projects::get(pool, project_id).await?.name;
+pub async fn contents(pool: &SqlitePool) -> TestResult<Vec<String>> {
     let tree = folders::tree(pool).await?;
-    let project = tree.roots().find(|root| root.name == name);
-    Ok(project
-        .map(|root| tree.children(root.id).cloned().collect())
-        .unwrap_or_default())
+    let mut out = Vec::new();
+    let mut next: Vec<_> = tree.roots().map(|f| (f.name.clone(), f.id)).collect();
+    next.reverse();
+    while let Some((path, id)) = next.pop() {
+        let held = dashboards::list(pool, id).await?;
+        let titles: Vec<_> = held.into_iter().map(|d| d.title).collect();
+        let line = format!("{path}: {}", titles.join(", "));
+        out.push(line.trim_end().to_owned());
+        let children = tree.children(id);
+        let mut under: Vec<_> = children
+            .map(|f| (format!("{path} / {}", f.name), f.id))
+            .collect();
+        under.reverse();
+        next.extend(under);
+    }
+    Ok(out)
 }

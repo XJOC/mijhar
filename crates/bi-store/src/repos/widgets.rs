@@ -4,6 +4,7 @@ use crate::builder::BuilderDef;
 use crate::error::StoreError;
 use crate::json_fields::{self, VisualConfig};
 use crate::models::{ChartType, Widget, WidgetInFolder, WidgetInFolderRow, WidgetRow};
+use crate::repos::arrangement::{self, Spot};
 use crate::repos::tabs::{self, TabError};
 
 /// The editable fields of a widget, for both create and update.
@@ -35,7 +36,7 @@ pub struct WidgetInput {
 
 /// The `widgets` columns every read returns, in `WidgetRow` order but for
 /// `builder_json`, which `select_list` adds.
-const COLUMNS: [&str; 15] = [
+const COLUMNS: [&str; 17] = [
     "id",
     "dashboard_id",
     "tab_id",
@@ -47,6 +48,8 @@ const COLUMNS: [&str; 15] = [
     "position",
     "width",
     "height",
+    "grid_col",
+    "grid_row",
     "project_id",
     "rows_sql",
     "created_at",
@@ -78,6 +81,10 @@ fn select_list(alias: &str, with_builder: bool) -> String {
 /// saves the widget, so two admins cannot leave a widget without a tab on a
 /// dashboard that has them. A tab that breaks the rule is `Refused` and
 /// nothing is written.
+///
+/// Where the card goes is `repos::arrangement`'s: on an arranged tab it takes
+/// a new row at the bottom and the position after the last card, whatever
+/// `input` says.
 pub async fn create(
     pool: &SqlitePool,
     dashboard_id: i64,
@@ -85,7 +92,9 @@ pub async fn create(
 ) -> Result<Widget, TabError> {
     let mut tx = begin_save(pool).await?;
     tabs::check_card_tab(&mut tx, dashboard_id, input.tab_id).await?;
-    let widget = insert(&mut *tx, dashboard_id, input).await?;
+    let mut end = arrangement::tab_end(&mut tx, dashboard_id, input.tab_id).await?;
+    let spot = end.arrive(input.height, input.position)?;
+    let widget = insert(&mut *tx, dashboard_id, input, spot).await?;
     tx.commit().await?;
     Ok(widget)
 }
@@ -94,7 +103,9 @@ pub async fn create(
 /// would read the tabs first and, if another admin changed them before the
 /// write, fail with `SQLITE_BUSY_SNAPSHOT` (a 500) instead of waiting for
 /// that change and judging the widget by the tabs it left.
-async fn begin_save(pool: &SqlitePool) -> Result<Transaction<'static, Sqlite>, sqlx::Error> {
+pub(crate) async fn begin_save(
+    pool: &SqlitePool,
+) -> Result<Transaction<'static, Sqlite>, sqlx::Error> {
     pool.begin_with("BEGIN IMMEDIATE").await
 }
 
@@ -104,18 +115,20 @@ pub(crate) async fn insert<'e>(
     executor: impl SqliteExecutor<'e>,
     dashboard_id: i64,
     input: &WidgetInput,
+    spot: Spot,
 ) -> Result<Widget, StoreError> {
     let row: WidgetRow = sqlx::query_as(
         "INSERT INTO widgets (dashboard_id, title, chart_type, sql_query, visual_config_json, \
-         position, width, height, project_id, tab_id, body, rows_sql, builder_json) \
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *",
+         position, width, height, project_id, tab_id, body, rows_sql, builder_json, \
+         grid_col, grid_row) \
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *",
     )
     .bind(dashboard_id)
     .bind(&input.title)
     .bind(input.chart_type)
     .bind(&input.sql_query)
     .bind(json_fields::encode(&input.visual_config)?)
-    .bind(input.position)
+    .bind(spot.position)
     .bind(input.width)
     .bind(input.height)
     .bind(input.project_id)
@@ -123,6 +136,8 @@ pub(crate) async fn insert<'e>(
     .bind(&input.body)
     .bind(&input.rows_sql)
     .bind(builder_json(input)?)
+    .bind(spot.place.map(|place| place.col))
+    .bind(spot.place.map(|place| place.row))
     .fetch_one(executor)
     .await?;
     row.try_into()
@@ -132,26 +147,26 @@ pub(crate) async fn insert<'e>(
 /// tab. A `width`, `height` or `body` outside its checks fails the schema's
 /// `CHECK`, as in `create`, and so does a tab that breaks the tabs rule
 /// (`Refused`, nothing written).
+///
+/// Where the card goes is `repos::arrangement`'s: moved to another tab it
+/// arrives there as a new card does; kept on an arranged tab its place and
+/// position stay, and a size that no longer fits there is `Refused`.
 pub async fn update(pool: &SqlitePool, id: i64, input: &WidgetInput) -> Result<Widget, TabError> {
     let mut tx = begin_save(pool).await?;
-    let dashboard_id: Option<i64> =
-        sqlx::query_scalar("SELECT dashboard_id FROM widgets WHERE id = ?")
-            .bind(id)
-            .fetch_optional(&mut *tx)
-            .await?;
-    let dashboard_id = dashboard_id.ok_or(StoreError::NotFound)?;
-    tabs::check_card_tab(&mut tx, dashboard_id, input.tab_id).await?;
+    let saved = arrangement::saved_card(&mut tx, id).await?;
+    tabs::check_card_tab(&mut tx, saved.dashboard_id, input.tab_id).await?;
+    let spot = arrangement::edited(&mut tx, id, &saved, input).await?;
     let row: Option<WidgetRow> = sqlx::query_as(
         "UPDATE widgets SET title = ?, chart_type = ?, sql_query = ?, \
          visual_config_json = ?, position = ?, width = ?, height = ?, project_id = ?, \
-         tab_id = ?, body = ?, rows_sql = ?, builder_json = ?, \
+         tab_id = ?, body = ?, rows_sql = ?, builder_json = ?, grid_col = ?, grid_row = ?, \
          updated_at = datetime('now') WHERE id = ? RETURNING *",
     )
     .bind(&input.title)
     .bind(input.chart_type)
     .bind(&input.sql_query)
     .bind(json_fields::encode(&input.visual_config)?)
-    .bind(input.position)
+    .bind(spot.position)
     .bind(input.width)
     .bind(input.height)
     .bind(input.project_id)
@@ -159,6 +174,8 @@ pub async fn update(pool: &SqlitePool, id: i64, input: &WidgetInput) -> Result<W
     .bind(&input.body)
     .bind(&input.rows_sql)
     .bind(builder_json(input)?)
+    .bind(spot.place.map(|place| place.col))
+    .bind(spot.place.map(|place| place.row))
     .bind(id)
     .fetch_optional(&mut *tx)
     .await?;

@@ -39,6 +39,8 @@ function card(id: number, tab: Tab | null, kind: Widget['chart_type'], body: str
     position: id,
     width: kind === 'heading' ? 4 : 2,
     height: 1,
+    col: null,
+    row: null,
     project_id: 1,
   };
 }

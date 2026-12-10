@@ -40,6 +40,8 @@ async fn create_update_and_delete_a_widget() {
     expected["rows_sql"] = Value::Null;
     expected["rows"] = json!(false);
     expected["builder"] = Value::Null;
+    expected["col"] = Value::Null;
+    expected["row"] = Value::Null;
     assert_eq!(sent.body, expected);
 
     let mut update = body(dashboard.id);

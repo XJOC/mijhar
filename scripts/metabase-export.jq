@@ -93,6 +93,15 @@ def card:
   | edit("dataset_query"; dataset_query)
   | edit("visualization_settings"; card_settings);
 
+# Where a collection sits and whether it is one user's own. location is the
+# path of the ids above it, such as /4/7/. personal says only that it has an
+# owner: Metabase's personal_owner_id is never kept.
+def collection:
+  if type != "object" then error("expected a collection object, got \(type)") else . end
+  | . as $raw
+  | keep(["id", "name", "location"])
+  | . + {personal: ($raw.personal_owner_id != null)};
+
 def count_each: group_by(.) | map({key: .[0], value: length}) | from_entries;
 
 # The option names under a setting keyed by column or series names.
@@ -344,7 +353,7 @@ if $kind == "cards" then each(card)
 elif $kind == "card-files" then {cards: each(card), "viz-keys": viz_keys}
 # The script reads only the ids from the dashboard list.
 elif $kind == "dashboards" then each(keep(["id"]))
-elif $kind == "collections" then each(keep(["id", "name"]))
+elif $kind == "collections" then each(collection)
 elif $kind == "dashboard" then dashboard
 # The script slurps the field and table responses into one array each.
 elif $kind == "fields" then each(field)

@@ -117,10 +117,57 @@ fn a_session_export_saves_only_the_filtered_fields() {
     let saved: serde_json::Value =
         serde_json::from_str(&fs::read_to_string(out.join("collections.json")).unwrap()).unwrap();
     let expected = json!([
-        {"id": "root", "name": "Our analytics"},
-        {"id": 5, "name": "Sales"}
+        {"id": "root", "name": "Our analytics", "personal": false},
+        {"id": 5, "name": "Sales", "location": "/", "personal": true}
     ]);
     assert_eq!(saved, expected);
+}
+
+/// The import needs where each collection sits and whether it is someone's
+/// own, and nothing about whose.
+#[test]
+fn collections_keep_their_place_and_a_personal_flag_and_never_the_owner() {
+    let dir = tempfile::tempdir().unwrap();
+    let script = copy_script(dir.path()).unwrap();
+    let api = fake_metabase(dir.path()).unwrap();
+    fs::write(api.join("card"), "[]").unwrap();
+    let listed = json!([
+        {"id": "root", "name": "Our analytics", "can_write": true},
+        {"id": 4, "name": "Sales", "location": "/", "personal_owner_id": null,
+         "slug": "sales", "description": "private note", "authority_level": null},
+        {"id": 7, "name": "Weekly", "location": "/4/"},
+        {"id": 11, "name": "Mine", "location": "/", "personal_owner_id": 987_654,
+         "is_personal": true, "owner_email": "someone@example.com"}
+    ]);
+    fs::write(api.join("collection"), listed.to_string()).unwrap();
+
+    let output = export(&script, dir.path(), "secret").unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+
+    let out = dir.path().join("target/metabase-export");
+    let saved = fs::read_to_string(out.join("collections.json")).unwrap();
+    for held in [
+        "987654",
+        "personal_owner_id",
+        "@example.com",
+        "private note",
+    ] {
+        assert!(!saved.contains(held), "{held} was saved");
+    }
+    let saved: Value = serde_json::from_str(&saved).unwrap();
+    assert_eq!(
+        saved,
+        json!([
+            {"id": "root", "name": "Our analytics", "personal": false},
+            {"id": 4, "name": "Sales", "location": "/", "personal": false},
+            {"id": 7, "name": "Weekly", "location": "/4/", "personal": false},
+            {"id": 11, "name": "Mine", "location": "/", "personal": true}
+        ])
+    );
 }
 
 /// Field 31 is named twice, once in each shape Metabase uses. `status`
