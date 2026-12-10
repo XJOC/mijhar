@@ -38,7 +38,7 @@ export function foldText(source: string): Folded {
 }
 
 /** The words of a query; a leading "ال" goes from a word longer than 3 letters, since names are listed with or without it. */
-function queryWords(query: string): string[] {
+export function queryWords(query: string): string[] {
   return foldText(query.trim())
     .text.split(/\s+/)
     .filter((word) => word !== '')
