@@ -14,8 +14,10 @@ import { skeletonShape } from './charts/ChartSkeleton';
 export interface CardActions {
   /** Set when filters are applied; empty results then suggest clearing them. */
   onClearFilters?: (() => void) | undefined;
-  /** Set for admins: the card editor's address. */
+  /** Set for whoever may edit the card: the card editor's address. */
   editTo?: string | undefined;
+  /** Why a builder may not edit it, shown where "edit" would be. */
+  locked?: string | undefined;
   /** Words for a failed run when the board's own do not fit: a public page names no cause. */
   describeError?: ((error: unknown) => string) | undefined;
 }

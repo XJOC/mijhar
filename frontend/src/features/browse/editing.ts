@@ -28,13 +28,24 @@ export function useEditing(): EditingState {
   return useContext(EditingContext);
 }
 
-/** The state a delete asks for on the folder page: the dashboard's "حذف اللوحة" lands there with its confirmation open. */
-export interface FolderPageState {
-  confirmDashboard: number;
-}
+/**
+ * What a dashboard's own menu asks of its folder page, which is where it happens under the dashboard's tile:
+ * deleting lands there with the confirmation open, renaming with the name in its field.
+ */
+export type FolderPageState = { confirmDashboard: number } | { renameDashboard: number };
 
-export function isFolderPageState(value: unknown): value is FolderPageState {
-  return typeof value === 'object' && value !== null && 'confirmDashboard' in value && typeof value.confirmDashboard === 'number';
+/** The change the folder page opens with, as the state it was reached with names it. */
+export function openingChange(value: unknown): Editing {
+  if (typeof value !== 'object' || value === null) {
+    return NOT_EDITING;
+  }
+  if ('confirmDashboard' in value && typeof value.confirmDashboard === 'number') {
+    return { kind: 'confirm-dashboard', dashboardId: value.confirmDashboard };
+  }
+  if ('renameDashboard' in value && typeof value.renameDashboard === 'number') {
+    return { kind: 'rename-dashboard', dashboardId: value.renameDashboard };
+  }
+  return NOT_EDITING;
 }
 
 /** The state the sidebar's "مشروع جديد" sends the home page, which opens the strip that makes one. */

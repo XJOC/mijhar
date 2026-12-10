@@ -3,10 +3,12 @@ import { useNavigate } from 'react-router';
 
 import type { DashboardView } from '../../api/types';
 import { t } from '../../i18n';
+import { useMe } from '../auth/useMe';
 import { findDashboard } from '../workspace/treeModel';
 import { useWorkspaceTree } from '../workspace/useWorkspaceTree';
+import { dashboardGroups, useNowhereToMove } from './dashboardMenu';
 import { EditingScope } from './EditingScope';
-import { useEditing } from './editing';
+import { useEditing, type FolderPageState } from './editing';
 import { RowMenu } from './RowMenu';
 import { StarButton } from './StarButton';
 
@@ -21,30 +23,31 @@ export function DashboardStar({ dashboard }: { dashboard: Pick<DashboardView, 'i
 }
 
 interface DashboardMenuProps {
-  dashboard: Pick<DashboardView, 'id' | 'title' | 'folder_id'>;
-  /** The dashboard screen's own items, above "move" and "delete". */
-  leading?: (close: () => void) => ReactNode;
+  dashboard: Pick<DashboardView, 'id' | 'title' | 'folder_id' | 'lock' | 'delete_lock'>;
+  /** The dashboard screen's own items, above the rest. */
+  leading?: ((close: () => void) => ReactNode) | undefined;
+  /** Opens arrange mode. */
+  onArrange: () => void;
 }
 
-function Menu({ dashboard, leading }: DashboardMenuProps) {
+function Menu({ dashboard, leading, onArrange }: DashboardMenuProps) {
   const { edit } = useEditing();
   const navigate = useNavigate();
-  const groups = [
-    [{ label: t('browse.move_to'), icon: 'folder' as const, run: () => edit({ kind: 'move', dashboardId: dashboard.id }) }],
-    [
-      {
-        label: t('browse.delete_dashboard'),
-        danger: true,
-        // Deleting is irreversible, so it confirms on the folder page, under the tile it removes.
-        run: () => void navigate(`/folders/${String(dashboard.folder_id)}`, { state: { confirmDashboard: dashboard.id } }),
-      },
-    ],
-  ];
+  const nowhere = useNowhereToMove(dashboard.id, useMe().data?.role === 'admin');
+  const onFolderPage = (state: FolderPageState) => void navigate(`/folders/${String(dashboard.folder_id)}`, { state });
+  const groups = dashboardGroups(dashboard, {
+    arrange: onArrange,
+    rename: () => onFolderPage({ renameDashboard: dashboard.id }),
+    move: () => edit({ kind: 'move', dashboardId: dashboard.id }),
+    // Deleting is irreversible, so it confirms on the folder page, under the tile it removes.
+    remove: () => onFolderPage({ confirmDashboard: dashboard.id }),
+    nowhere,
+  });
   // One step above the tab strip, which comes after the title row and would otherwise paint over the open menu.
   return <RowMenu label={t('browse.actions_of').replace('{name}', dashboard.title)} groups={groups} className="z-11 [&>button]:size-8" leading={leading} />;
 }
 
-/** "…" at the end of the title row, for admins: what is used monthly or less. */
+/** "…" at the end of the title row, for whoever builds there: what is used monthly or less. */
 export function DashboardMenu(props: DashboardMenuProps) {
   return (
     <EditingScope>

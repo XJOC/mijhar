@@ -84,6 +84,17 @@ function ToolRow({ tool, onChoose, onChooseFormat }: ToolRowProps) {
       </Link>
     );
   }
+  if (tool.id === 'locked') {
+    return (
+      <button type="button" aria-disabled="true" data-card-tool={tool.id} className="flex w-full max-w-70 items-start gap-2.5 rounded-sm px-3 py-2 text-start text-control text-muted">
+        <Icon name={tool.icon} size={15} className="mt-1" />
+        <span>
+          {t('widget.edit')}
+          <small className="block text-label-small text-pretty">{tool.reason}</small>
+        </span>
+      </button>
+    );
+  }
   if (tool.id === 'download') {
     return <FormatRows tool={tool} disabled={tool.disabled} onChoose={onChooseFormat} />;
   }

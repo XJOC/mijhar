@@ -14,6 +14,12 @@ export interface LinkTool extends ToolFace {
   to: string;
 }
 
+/** Stands where "edit" would be when the card is locked against this builder, and says why. */
+export interface LockTool extends ToolFace {
+  id: 'locked';
+  reason: string;
+}
+
 /** Acts on the card where it stands. */
 export interface ActionTool extends ToolFace {
   id: 'refresh';
@@ -57,12 +63,14 @@ export interface AlertTool extends ToolFace {
   filtersNote: string;
 }
 
-export type CardTool = LinkTool | ActionTool | DownloadTool | AlertTool;
+export type CardTool = LinkTool | LockTool | ActionTool | DownloadTool | AlertTool;
 
 /** What the card knows about its result and export, as plain values. */
 export interface CardToolState {
-  /** Set for admins: the card editor's address. */
+  /** Set for whoever may edit the card: the card editor's address. */
   editTo: string | undefined;
+  /** Why a builder may not edit it; only when `editTo` is not set. */
+  locked?: string | undefined;
   onRefresh: () => void;
   refreshing: boolean;
   fetching: boolean;
@@ -86,12 +94,14 @@ export function cardEditorPath(widget: Pick<Widget, 'id' | 'dashboard_id'>): str
 
 /**
  * The card's actions in the one order both the header and the menu use
- * (DESIGN.md, Header): edit card for admins, then refresh, then the download menu, then the bell.
+ * (DESIGN.md, Header): edit card (or its lock), then refresh, then the download menu, then the bell.
  */
 export function cardTools(state: CardToolState): CardTool[] {
   const tools: CardTool[] = [];
   if (state.editTo !== undefined) {
-    tools.push({ id: 'edit', label: t('widget.edit'), icon: 'edit', to: state.editTo });
+    tools.push({ id: 'edit', label: t('widget.edit'), icon: 'build', to: state.editTo });
+  } else if (state.locked !== undefined) {
+    tools.push({ id: 'locked', label: t('lock.card_label'), icon: 'lock', reason: state.locked });
   }
   if (state.forbidden) {
     return tools;

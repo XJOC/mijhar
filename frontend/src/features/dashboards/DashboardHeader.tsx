@@ -6,7 +6,6 @@ import type { DashboardView, FilterValues, Tab } from '../../api/types';
 import { Breadcrumbs } from '../../components/Breadcrumbs';
 import { buttonClass, IconButton } from '../../components/Button';
 import { Icon } from '../../components/icons';
-import { popoverItemClass } from '../../components/Popover';
 import { t } from '../../i18n';
 import { ExportPanel } from '../export/ExportPanel';
 import { ReceiptStrip } from '../export/ReceiptStrip';
@@ -14,6 +13,7 @@ import { filtersSummary } from '../export/summary';
 import { useDashboardExport } from '../export/useDashboardExport';
 import { DashboardMenu, DashboardStar } from '../browse/DashboardTitleControls';
 import { useDashboardCrumbs } from '../workspace/useDashboardCrumbs';
+import { LockButton, LockLine } from './Lock';
 import { ReportsMenuItem } from './ReportsMenuItem';
 import { PublicTag } from './share/PublicTag';
 import { SharePanel } from './share/SharePanel';
@@ -51,40 +51,27 @@ function CopyLink({ tab }: { tab: Tab | null }) {
   );
 }
 
-/** What only an admin does to a dashboard: share it, and edit it (not on phones). */
-function AdminActions({ dashboard, applied, tab, shareOpen, onShareOpen }: { dashboard: DashboardView; applied: FilterValues; tab: Tab | null; shareOpen: boolean; onShareOpen: (open: boolean) => void }) {
-  return (
-    <>
-      <SharePanel dashboard={dashboard} applied={applied} open={shareOpen} onOpenChange={onShareOpen} />
-      <Link to={`/dashboards/${String(dashboard.id)}/edit${tab === null ? '' : `?tab=${String(tab.id)}`}`} className={`${buttonClass()} no-underline max-phone:hidden`}>
-        <Icon name="edit" />
+/** "تعديل", or its lock on a dashboard that holds a builder. Not on phones. */
+function EditAction({ dashboard, tab }: { dashboard: DashboardView; tab: Tab | null }) {
+  if (dashboard.lock !== null) {
+    return (
+      <LockButton reason={t('lock.dashboard')} className={`${buttonClass()} text-muted max-phone:hidden`}>
         {t('dashboard.edit')}
-      </Link>
-    </>
-  );
-}
-
-/** "ترتيب البطاقات" in the "…" menu, with the dashboard's other monthly work. */
-function ArrangeMenuItem({ onArrange, close }: { onArrange: () => void; close: () => void }) {
+      </LockButton>
+    );
+  }
   return (
-    <button
-      type="button"
-      role="menuitem"
-      onClick={() => {
-        close();
-        onArrange();
-      }}
-      className={`${popoverItemClass} max-phone:h-11`}
-    >
-      <Icon name="grid" />
-      {t('arrange.menu')}
-    </button>
+    <Link to={`/dashboards/${String(dashboard.id)}/edit${tab === null ? '' : `?tab=${String(tab.id)}`}`} className={`${buttonClass()} no-underline max-phone:hidden`}>
+      <Icon name="build" />
+      {t('dashboard.edit')}
+    </Link>
   );
 }
 
 interface HeaderProps {
   dashboard: DashboardView;
-  canEdit: boolean;
+  /** Sharing, reports and public links are the admin's; building is the dashboard's `can_build`. */
+  admin: boolean;
   /** The applied filter values, which an export carries. */
   applied: FilterValues;
   /** The open tab; null on a dashboard without tabs. */
@@ -103,8 +90,8 @@ interface ActionsProps extends HeaderProps {
   onShareOpen: (open: boolean) => void;
 }
 
-/** The title row's actions: copy, export, the admin's own, refresh, and "…". */
-function HeaderActions({ dashboard, canEdit, tab, canRefresh, applied, saved, onArrange, exporter, shareOpen, onShareOpen }: ActionsProps) {
+/** The title row's actions: copy, export, share, edit, refresh, and "…". */
+function HeaderActions({ dashboard, admin, tab, canRefresh, applied, saved, onArrange, exporter, shareOpen, onShareOpen }: ActionsProps) {
   const queryClient = useQueryClient();
   return (
     <div role="group" aria-label={t('dashboard.actions')} className="flex flex-wrap gap-2">
@@ -113,7 +100,8 @@ function HeaderActions({ dashboard, canEdit, tab, canRefresh, applied, saved, on
       </span>
       <CopyLink tab={tab} />
       <ExportPanel dashboard={dashboard} openTab={tab} applied={applied} busy={exporter.state.phase === 'running'} onStart={exporter.start} />
-      {canEdit && <AdminActions dashboard={dashboard} applied={applied} tab={tab} shareOpen={shareOpen} onShareOpen={onShareOpen} />}
+      {admin && <SharePanel dashboard={dashboard} applied={applied} open={shareOpen} onOpenChange={onShareOpen} />}
+      {dashboard.can_build && <EditAction dashboard={dashboard} tab={tab} />}
       {canRefresh && (
         // Only the open tab's cards are mounted, so only they refetch; the other tabs' results
         // are marked old and run again when their tab is next opened.
@@ -124,15 +112,11 @@ function HeaderActions({ dashboard, canEdit, tab, canRefresh, applied, saved, on
           <Icon name="refresh" />
         </IconButton>
       )}
-      {canEdit && (
+      {dashboard.can_build && (
         <DashboardMenu
           dashboard={dashboard}
-          leading={(close) => (
-            <>
-              <ReportsMenuItem dashboard={dashboard} applied={applied} close={close} />
-              <ArrangeMenuItem onArrange={onArrange} close={close} />
-            </>
-          )}
+          leading={admin ? (close) => <ReportsMenuItem dashboard={dashboard} applied={applied} close={close} /> : undefined}
+          onArrange={onArrange}
         />
       )}
     </div>
@@ -141,7 +125,7 @@ function HeaderActions({ dashboard, canEdit, tab, canRefresh, applied, saved, on
 
 /** Where the dashboard sits, its title and description, and what can be done to all of it. */
 export function DashboardHeader(props: HeaderProps) {
-  const { dashboard, canEdit, tab, applied } = props;
+  const { dashboard, admin, tab, applied } = props;
   const crumbs = useDashboardCrumbs(dashboard.id);
   const exporter = useDashboardExport(dashboard, applied, tab);
   const [shareOpen, setShareOpen] = useState(false);
@@ -153,7 +137,7 @@ export function DashboardHeader(props: HeaderProps) {
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <h1 className="text-headline font-semibold text-balance">{dashboard.title}</h1>
             <DashboardStar dashboard={dashboard} />
-            {canEdit && <PublicTag dashboardId={dashboard.id} onOpen={() => setShareOpen(true)} />}
+            {admin && <PublicTag dashboardId={dashboard.id} onOpen={() => setShareOpen(true)} />}
           </div>
           {dashboard.description !== '' && (
             <p className="mt-0.5 text-control text-muted text-pretty">{dashboard.description}</p>
@@ -161,6 +145,7 @@ export function DashboardHeader(props: HeaderProps) {
         </div>
         <HeaderActions {...props} exporter={exporter} shareOpen={shareOpen} onShareOpen={setShareOpen} />
       </div>
+      {dashboard.lock !== null && <LockLine className="mt-3">{t('lock.dashboard')}</LockLine>}
       <ReceiptStrip
         state={exporter.state}
         format={exporter.format}

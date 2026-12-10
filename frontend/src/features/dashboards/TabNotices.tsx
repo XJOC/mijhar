@@ -21,13 +21,14 @@ export function MissingTabNotice({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** A tab with no cards: what that means and, for an admin, the way to add the first one. */
-export function EmptyTab({ dashboardId, tab, admin }: { dashboardId: number; tab: Tab; admin: boolean }) {
+/** A tab with no cards: what that means and, for whoever may add one, the way to the first. */
+export function EmptyTab({ dashboardId, tab, admin, editable }: { dashboardId: number; tab: Tab; admin: boolean; editable: boolean }) {
+  const builder = editable ? t('build.empty_tab') : t('tabs.empty_viewer');
   return (
     <div className="flex min-h-72.5 flex-col items-start justify-center gap-3 rounded-md border border-seam bg-panel px-7 py-6">
       <h2 className="text-title font-semibold">{t('tabs.empty_title')}</h2>
-      <p className="max-w-[56ch] text-control text-ink-2">{admin ? t('tabs.empty_admin') : t('tabs.empty_viewer')}</p>
-      {admin && (
+      <p className="max-w-[56ch] text-control text-ink-2">{admin ? t('tabs.empty_admin') : builder}</p>
+      {editable && (
         <Link to={`/dashboards/${String(dashboardId)}/edit?tab=${String(tab.id)}`} className={`${buttonClass()} no-underline`}>
           <Icon name="plus" size={15} />
           {t('tabs.add_to').replace('{name}', tab.name)}

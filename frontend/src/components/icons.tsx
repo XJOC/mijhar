@@ -17,6 +17,8 @@ const PATHS = {
   updown: 'M8 9l4-4 4 4M8 15l4 4 4-4',
   link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
   edit: 'M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4',
+  // The build mark, the pencil on a square: "builds here", wherever it appears (DESIGN.md, Roles).
+  build: 'M11 5H5.5A1.5 1.5 0 0 0 4 6.5v12A1.5 1.5 0 0 0 5.5 20h12a1.5 1.5 0 0 0 1.5-1.5V13M17.5 3.5a2.1 2.1 0 0 1 3 3L12.5 14.5l-4 1 1-4z',
   play: 'M8 5l11 7-11 7z',
   clock: 'M12 8v4l2.5 2M20 12a8 8 0 1 1-16 0 8 8 0 0 1 16 0z',
   grid: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',

@@ -1,5 +1,5 @@
 /*
- * Arrange mode, loaded when an admin enters it. It draws its own title row, toolbar and end column, and tells
+ * Arrange mode, loaded when someone who builds there enters it. It draws its own title row, toolbar and end column, and tells
  * the board, which stays as it was, where each card now goes (see store.ts).
  */
 import { useCallback, useLayoutEffect, useState } from 'react';

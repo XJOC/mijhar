@@ -142,6 +142,7 @@ export function WidgetCard({ widget, layout, filters, actions, databaseName, pla
           onExportPdf={download.startPdf}
           exporting={download.receipt?.kind === 'running'}
           editTo={actions.editTo}
+          locked={actions.locked}
           compact={compact}
           databaseName={databaseName}
           period={headerPeriod(widget.chart_type, widget.visual_config, run.data)}

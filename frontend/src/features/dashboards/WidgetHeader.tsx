@@ -11,8 +11,9 @@ import { AlertBell } from './AlertBell';
 import { CardMenu } from './CardMenu';
 import { DownloadMenu } from './DownloadMenu';
 import { cardTools, type CardTool, type CardToolState } from './cardTools';
+import { LockButton } from './Lock';
 import { formatRunTime } from './runTime';
-import { LINK_ICON } from './toolStyles';
+import { BUTTON_ICON, LINK_ICON } from './toolStyles';
 
 interface WidgetHeaderProps {
   title: string;
@@ -22,8 +23,10 @@ interface WidgetHeaderProps {
   onExportXlsx: () => void;
   onExportPdf: () => void;
   exporting: boolean;
-  /** Set for admins: the card editor's address. */
+  /** Set for whoever may edit the card: the card editor's address. */
   editTo?: string | undefined;
+  /** Why a builder may not edit it. */
+  locked?: string | undefined;
   /** KPI and bar cells: the figure leads, so the time moves to the foot and the tools show on hover. */
   compact: boolean;
   /** Set for admins when the card reads another project than its dashboard's. */
@@ -76,6 +79,8 @@ function ToolButton({ tool, inert }: { tool: CardTool; inert: boolean }) {
           <Icon name={tool.icon} size={15} />
         </Link>
       );
+    case 'locked':
+      return <LockButton reason={tool.reason} label={tool.label} className={BUTTON_ICON} />;
     case 'download':
       return <DownloadMenu tool={tool} />;
     case 'alert':
@@ -178,9 +183,10 @@ export function CardHeader({ title, headingId, truncated, compact, stamp, tools,
 }
 
 /** The board's header for a card that runs on its own. */
-export function WidgetHeader({ title, headingId, run, onExport, onExportXlsx, onExportPdf, exporting, editTo, compact, databaseName, period = null, alert }: WidgetHeaderProps) {
+export function WidgetHeader({ title, headingId, run, onExport, onExportXlsx, onExportPdf, exporting, editTo, locked, compact, databaseName, period = null, alert }: WidgetHeaderProps) {
   const tools = cardTools({
     editTo,
+    locked,
     onRefresh: () => void run.refetch(),
     refreshing: run.isRefetching,
     fetching: run.isFetching,
