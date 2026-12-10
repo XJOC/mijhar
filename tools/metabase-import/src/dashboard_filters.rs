@@ -1,6 +1,8 @@
 //! A Metabase dashboard's filters as mijhar dashboard filters: one for each
 //! variable the moved cards use.
 
+use std::borrow::Borrow;
+
 use bi_store::json_fields::{DashboardFilter, pairing_is_valid};
 
 use crate::classify::{NativeCard, RangeEnd};
@@ -30,7 +32,10 @@ pub(crate) struct Filters {
 /// range Field Filter mapped once in Metabase becomes two filters. The ends
 /// of the first range are paired (`range_to`), so the viewer gets one period
 /// chip over the two; a dashboard may pair only one.
-pub(crate) fn filters(dashboard: &Dashboard, cards: &[(&DashCard, NativeCard<'_>)]) -> Filters {
+pub(crate) fn filters<'a>(
+    dashboard: &Dashboard,
+    cards: &[(&DashCard, impl Borrow<NativeCard<'a>>)],
+) -> Filters {
     let mut out = Filters::default();
     let mut used_parameters = Vec::new();
     // Beside `out.filters`: the Metabase filter that fills each one, and
@@ -38,6 +43,7 @@ pub(crate) fn filters(dashboard: &Dashboard, cards: &[(&DashCard, NativeCard<'_>
     let mut linked: Vec<Option<&Parameter>> = Vec::new();
     let mut sources: Vec<Source> = Vec::new();
     for (dashcard, native) in cards {
+        let native = native.borrow();
         let project_id = native.target.project_id;
         for variable in &native.variables {
             let parameter = match &variable.parameter {
@@ -96,10 +102,13 @@ pub(crate) fn filters(dashboard: &Dashboard, cards: &[(&DashCard, NativeCard<'_>
 
 /// Writes `range_to` on the start of the first range whose two ends both
 /// became filters. Left unpaired when the pair would not be valid.
-fn pair_first_range(filters: &mut [DashboardFilter], cards: &[(&DashCard, NativeCard<'_>)]) {
+fn pair_first_range<'a>(
+    filters: &mut [DashboardFilter],
+    cards: &[(&DashCard, impl Borrow<NativeCard<'a>>)],
+) {
     let ends: Vec<_> = cards
         .iter()
-        .flat_map(|(_, native)| &native.variables)
+        .flat_map(|(_, native)| &native.borrow().variables)
         .filter_map(|v| Some((v.tag.as_str(), v.range_end?, v.name.as_str())))
         .collect();
     let pair = ends.iter().find_map(|&(tag, end, from)| {
@@ -177,7 +186,7 @@ mod tests {
             database: 2,
             target: &SHOP,
             builder: None,
-        }
+            }
     }
 
     fn native(variables: &[(&str, FilterKind)]) -> NativeCard<'static> {
