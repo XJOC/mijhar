@@ -80,6 +80,8 @@
 **ينتظر مكاناً لمسار Rust (موافقة المالك 2026-12-10):**
 * `libsqlite3-sys` مباشرة: authorizer على مستوى SQLite يرفض ATTACH وVACUUM INTO والدوال الممنوعة، وحدود الطول لكل اتصال. سطر في القسم 3 من الخطة. يبدأ حين ينتهي أحد مسارات Rust الثلاثة.
 
+**قيد إصدار (2026-12-10):** لا يُنشر إصدار بين دمج `trash-server` ودمج `trash-web`، لأن الحذف يصير نقلاً إلى مهملات بلا صفحة. 2.2 تُنشر قبل دمج `trash-server`، أو من وسم على commit قبله، أو بعد `trash-web`.
+
 **اختبارات متقطعة:**
 * `bi-server/tests/public_links.rs` (`a_card_of_another_dashboard_is_not_found_with_a_valid_token` و`a_body_cannot_change_the_saved_filters`): `free_address()` يختار منفذاً ثم يشغّل الخادم عليه، فيسبقه اختبار آخر تحت الحمل ويخرج الخادم قبل "listening" (`Disconnected`). العلاج: الخادم يربط المنفذ 0 ويطبع عنوانه، أو إعادة المحاولة.
 * `bi-store`: `a_name_outside_one_to_sixty_characters_fails_the_schema` فشل مرة بـ`database is locked`.
