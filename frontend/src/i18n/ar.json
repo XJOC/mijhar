@@ -1965,6 +1965,7 @@
   "arrange.failed": "تعذّر حفظ الترتيب، وتغييراتك باقية هنا كما هي.",
   "arrange.conflict": "تغيّرت بطاقات هذا التبويب بعد أن بدأت ترتيبها، فلم يُحفظ شيء. أعد التحميل ثم رتّبها.",
   "arrange.reload": "إعادة التحميل",
+  "arrange.no_changes": "لا تغييرات بعد",
   "arrange.changes.zero": "لا تغييرات بعد",
   "arrange.changes.one": "تغيير واحد غير محفوظ",
   "arrange.changes.two": "تغييران غير محفوظين",

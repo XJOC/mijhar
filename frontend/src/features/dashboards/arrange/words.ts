@@ -19,7 +19,7 @@ export function describeCard(title: string, widget: Pick<Widget, 'chart_type'>, 
 }
 
 export function changeNote(count: number): string {
-  return count === 0 ? t('arrange.changes.zero') : plural('arrange.changes', count, String(count));
+  return count === 0 ? t('arrange.no_changes') : plural('arrange.changes', count, String(count));
 }
 
 /** What a card does on the phone's two columns, and where it comes in the list. */
