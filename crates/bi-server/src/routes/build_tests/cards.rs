@@ -2,6 +2,7 @@
 //! question, and what the admin wrote where they did not touch it.
 
 use axum::http::{Method, StatusCode};
+use bi_store::json_fields::Click;
 use bi_store::models::ChartType;
 use serde_json::{Value, json};
 
@@ -109,6 +110,67 @@ async fn an_sql_card_takes_its_looks_and_nothing_else() {
 
     let sent = world.builds(Method::DELETE, &uri, None).await;
     assert_eq!(sent.status, StatusCode::NO_CONTENT);
+}
+
+/// A click opens the rows source the admin wrote, and on their SQL card
+/// filters the board by their query: whether it does is the admin's to say.
+#[tokio::test]
+async fn the_click_on_the_admins_sql_stays_as_the_admin_set_it() {
+    let world = world().await;
+    let sql = world.sql_card(world.on_sales).await;
+    let asked = world
+        .question_card(world.on_sales, world.sales, question())
+        .await;
+    let own = world.plain_card(world.on_sales, world.sales).await;
+    let set = |id: i64, click: Option<Click>| {
+        let world = &world;
+        async move {
+            let mut input = fixtures::input_of(world.stored(id).await);
+            input.visual_config.click = click;
+            widgets::update(&world.state.pool, id, &input).await.unwrap();
+        }
+    };
+    let sent_with = |database: i64, def: Value, click: &str| {
+        let mut body = card_body(database, def);
+        body["title"] = json!("Renamed");
+        body["visual_config"]["click"] = json!(click);
+        Some(body)
+    };
+    for (card, database, def) in [
+        (sql.id, world.hr, Value::Null),
+        (asked.id, world.sales, question()),
+    ] {
+        for (saved, sent) in [(Some(Click::Off), "auto"), (None, "off")] {
+            set(card, saved).await;
+            let body = sent_with(database, def.clone(), sent);
+            let answer = world.builds(Method::PUT, &widget_uri(card), body).await;
+            assert_eq!(answer.status, StatusCode::OK, "{answer:?}");
+            let stored = world.stored(card).await;
+            assert_eq!(
+                (stored.title.as_str(), stored.visual_config.click),
+                ("Renamed", saved)
+            );
+        }
+        // The admin sends the card's SQL, and turns its click off.
+        let saved = world.stored(card).await;
+        let mut body = sent_with(database, def, "off");
+        if let Some(body) = body.as_mut() {
+            body["sql_query"] = json!(saved.sql_query);
+            body["rows_sql"] = json!(saved.rows_sql);
+        }
+        let answer = world
+            .send(&world.admin, Method::PUT, &widget_uri(card), body)
+            .await;
+        assert_eq!(answer.status, StatusCode::OK, "{answer:?}");
+        let click = world.stored(card).await.visual_config.click;
+        assert_eq!(click, Some(Click::Off));
+    }
+    // A card with nothing of the admin's is the builder's to set.
+    let body = sent_with(world.sales, question(), "off");
+    let answer = world.builds(Method::PUT, &widget_uri(own.id), body).await;
+    assert_eq!(answer.status, StatusCode::OK, "{answer:?}");
+    let click = world.stored(own.id).await.visual_config.click;
+    assert_eq!(click, Some(Click::Off));
 }
 
 #[tokio::test]

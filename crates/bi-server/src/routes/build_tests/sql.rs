@@ -143,6 +143,41 @@ async fn an_expression_the_saved_card_does_not_have_is_refused() {
     assert_eq!(world.written(world.on_sales).await, before);
 }
 
+/// An expression the card has is kept only where the admin wrote it: on the
+/// card's database and table.
+#[tokio::test]
+async fn a_kept_expression_keeps_its_database_and_table() {
+    let world = world().await;
+    world.browses_hr().await;
+    let kept = with_computed("price * 2");
+    let card = world
+        .question_card(world.on_sales, world.hr, kept.clone())
+        .await;
+    // Without a rows source, nothing but the expression holds the database.
+    let id = card.id;
+    let input = WidgetInput {
+        rows_sql: None,
+        ..fixtures::input_of(card)
+    };
+    let card = widgets::update(&world.state.pool, id, &input)
+        .await
+        .unwrap();
+    let before = world.written(world.on_sales).await;
+    let mut other_table = kept.clone();
+    other_table["table"] = json!("salaries");
+    for body in [
+        card_body(world.sales, kept.clone()),
+        card_body(world.hr, other_table),
+    ] {
+        assert_no_sql(&world, Method::PUT, &widget_uri(card.id), body).await;
+    }
+    assert_eq!(world.written(world.on_sales).await, before);
+    // The question moves without the expression.
+    let moved = Some(card_body(world.sales, question()));
+    let sent = world.builds(Method::PUT, &widget_uri(card.id), moved).await;
+    assert_eq!(sent.status, StatusCode::OK, "{sent:?}");
+}
+
 /// The refusal comes before any SQL is written, so a definition that is also
 /// broken answers the same.
 #[tokio::test]

@@ -105,6 +105,22 @@ impl World {
         self.send(&self.builder, method, uri, body).await
     }
 
+    /// The builder's role browses `hr` as well as `sales`, so a card can be
+    /// asked about on either.
+    async fn browses_hr(&self) {
+        let role = json!({
+            "name": "Builders",
+            "folders": [
+                { "folder_id": self.root, "can_build": false },
+                { "folder_id": self.sales_folder, "can_build": true }
+            ],
+            "databases": [{ "project_id": self.sales }, { "project_id": self.hr }],
+        });
+        let uri = format!("/api/v1/admin/roles/{}", self.builder_role);
+        let sent = self.send(&self.admin, Method::PUT, &uri, Some(role)).await;
+        assert!(sent.status.is_success(), "{sent:?}");
+    }
+
     /// A SQL card the admin wrote on database `hr`, with a rows source.
     async fn sql_card(&self, dashboard: i64) -> Widget {
         let sql = "SELECT secret FROM salaries";

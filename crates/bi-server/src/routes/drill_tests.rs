@@ -4,14 +4,16 @@
 //! in `drill_live_tests`.
 
 use axum::http::{Method, StatusCode};
+use bi_store::json_fields::Click;
 use bi_store::models::Role;
+use bi_store::repos::widgets;
 use serde_json::{Value, json};
 use sqlx::SqlitePool;
 
 use crate::query::cache::Owner;
 use crate::query::filters::FilterValues;
 use crate::state::AppState;
-use crate::test_support::{self, Sent, call, fixtures, signed_in};
+use crate::test_support::{self, Sent, call, fixtures, roles, signed_in};
 
 /// A card with a rows source on a dashboard with a `city` filter, in folder
 /// "A" of project "alpha". Returns (database id, folder id, widget id).
@@ -163,6 +165,45 @@ async fn a_card_without_a_rows_source_is_not_found_and_a_text_card_is_invalid() 
         assert_eq!(sent.body, invalid());
     }
     assert!(fixtures::query_logs(&state.pool).await.is_empty());
+}
+
+/// The click setting is the server's to honour, not only the board's: a card
+/// whose click is off opens no rows for anyone, as one without a rows source.
+#[tokio::test]
+async fn a_card_whose_click_is_off_opens_no_rows() {
+    let (_dir, state) = test_support::state().await.unwrap();
+    let pool = &state.pool;
+    let admin = admin(&state).await;
+    let (project, folder, widget) = seed(pool, "SELECT 1 AS city", true).await;
+    let (viewer, viewer_cookie) = signed_in(pool, "v@x.com", Role::Viewer, 3600)
+        .await
+        .unwrap();
+    fixtures::grant_folder(pool, viewer.id, folder).await;
+    let building = roles::role(pool, "Builders", &[(folder, true)], &[project]).await;
+    let (_, builder) = roles::holder(pool, "b@x.com", building).await;
+    let click = |setting: Click| async move {
+        let saved = widgets::get(pool, widget).await.unwrap().widget;
+        let mut input = fixtures::input_of(saved);
+        input.visual_config.click = Some(setting);
+        widgets::update(pool, widget, &input).await.unwrap();
+    };
+
+    click(Click::Off).await;
+    for cookie in [&viewer_cookie, &builder, &admin] {
+        for route in ["rows", "rows.csv"] {
+            let sent = post(&state, cookie, route, widget, body()).await;
+            assert_eq!(sent.status, StatusCode::NOT_FOUND, "{route}");
+            assert_eq!(sent.body, json!({ "code": "not_found" }), "{route}");
+        }
+    }
+    assert!(fixtures::query_logs(pool).await.is_empty());
+
+    // Turned back on, the same requests reach the engine.
+    click(Click::Auto).await;
+    for cookie in [&viewer_cookie, &builder] {
+        let sent = post(&state, cookie, "rows", widget, body()).await;
+        assert_eq!(sent.body, json!({ "code": "source_not_configured" }));
+    }
 }
 
 #[tokio::test]

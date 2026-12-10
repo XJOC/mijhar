@@ -88,7 +88,7 @@ async fn an_uploaded_logo_is_listed_and_served_to_anyone_under_a_strict_policy()
             (header::CACHE_CONTROL, "public, max-age=31536000, immutable"),
             (
                 header::CONTENT_SECURITY_POLICY,
-                "default-src 'none'; style-src 'unsafe-inline'",
+                "default-src 'none'; style-src 'unsafe-inline'; sandbox",
             ),
             (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
         ] {
