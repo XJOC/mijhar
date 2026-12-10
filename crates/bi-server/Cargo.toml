@@ -28,6 +28,8 @@ futures-util.workspace = true
 clap.workspace = true
 getrandom.workspace = true
 lettre.workspace = true
+# `mijhar import-metabase`: the same code as the `metabase-import` tool.
+metabase-import = { path = "../../tools/metabase-import" }
 moka.workspace = true
 openidconnect.workspace = true
 # The built web UI (`frontend/dist`), embedded at release build time.

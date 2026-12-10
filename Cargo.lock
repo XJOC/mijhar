@@ -201,6 +201,7 @@ dependencies = [
  "futures-util",
  "getrandom 0.3.4",
  "lettre",
+ "metabase-import",
  "moka",
  "openidconnect",
  "rust-embed",

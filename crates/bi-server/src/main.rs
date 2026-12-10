@@ -8,6 +8,7 @@ mod config;
 mod dates;
 mod error;
 mod identity;
+mod import_metabase;
 mod key_file;
 #[cfg(test)]
 mod log_capture;
@@ -33,6 +34,7 @@ use tokio::net::TcpListener;
 use crate::backup::BackupError;
 use crate::cli::{Cli, Command, CreateAdminError, SetPasswordError};
 use crate::config::{Config, ConfigError};
+use crate::import_metabase::ImportCommandError;
 use crate::key_file::KeyFileError;
 use crate::state::AppState;
 
@@ -72,6 +74,8 @@ enum StartupError {
     Backup(#[from] BackupError),
     #[error(transparent)]
     KeyFile(#[from] KeyFileError),
+    #[error(transparent)]
+    ImportMetabase(#[from] ImportCommandError),
 }
 
 fn main() -> ExitCode {
@@ -118,6 +122,16 @@ fn run() -> Result<(), StartupError> {
         // migrate the database.
         Some(Command::Backup { path }) => {
             runtime.block_on(async { Ok(cli::backup(&config.database_path, &path).await?) })
+        }
+        Some(Command::ImportMetabase(args)) => {
+            // Before the runtime, as the password above.
+            let secret = import_metabase::read_secret()?;
+            let outcome =
+                runtime.block_on(import_metabase::run(&config.database_path, args, secret));
+            // After Ctrl-C a thread may still be reading an answer; it must
+            // not hold the process.
+            runtime.shutdown_background();
+            Ok(outcome?)
         }
     }
 }

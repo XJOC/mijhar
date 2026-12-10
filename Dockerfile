@@ -27,22 +27,23 @@ COPY Cargo.toml Cargo.lock ./
 COPY crates/bi-engine/Cargo.toml crates/bi-engine/
 COPY crates/bi-store/Cargo.toml crates/bi-store/
 COPY crates/bi-server/Cargo.toml crates/bi-server/
-# Every workspace member's manifest must exist for cargo to load the
-# workspace, even though only `bi-server` is built here.
+# `bi-server` uses this one as a library, for `mijhar import-metabase`.
 COPY tools/metabase-import/Cargo.toml tools/metabase-import/
 RUN mkdir crates/bi-engine/src crates/bi-store/src crates/bi-server/src \
         tools/metabase-import/src \
     && touch crates/bi-engine/src/lib.rs crates/bi-store/src/lib.rs \
+        tools/metabase-import/src/lib.rs \
     && echo 'fn main() {}' > crates/bi-server/src/main.rs \
     && echo 'fn main() {}' > tools/metabase-import/src/main.rs \
     && cargo build --release --locked -p bi-server \
-    && rm -rf crates/*/src
+    && rm -rf crates/*/src tools/*/src
 COPY crates/ crates/
+COPY tools/metabase-import/src/ tools/metabase-import/src/
 # The built UI sits where the server will embed it from (`rust-embed`).
 COPY --from=web /build/frontend/dist frontend/dist
 # COPY keeps the host's modification times, which can be older than the stub
 # build; touching the sources makes cargo rebuild the workspace crates.
-RUN find crates -name '*.rs' -exec touch {} + \
+RUN find crates tools -name '*.rs' -exec touch {} + \
     && cargo build --release --locked -p bi-server
 
 # --- Runtime base, shared by the image and the memory check ------------------
