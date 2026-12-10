@@ -1,5 +1,9 @@
 //! Helpers shared by the integration tests.
 
+// Each test file compiles this module, and not every one imports questions.
+#[allow(dead_code)]
+pub mod questions;
+
 use std::error::Error;
 use std::io;
 use std::process::Output;
