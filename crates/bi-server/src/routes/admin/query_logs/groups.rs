@@ -1,6 +1,7 @@
 //! `GET /admin/query-logs/groups`: one entry for each card and for each kind
 //! of run without one, and the counts behind the filter menus.
 
+use std::cmp::Reverse;
 use std::collections::BTreeMap;
 
 use axum::Json;
@@ -8,7 +9,9 @@ use axum::extract::State;
 use bi_store::models::{QuerySource, QueryStatus};
 use bi_store::repos::query_logs::{self, Facets, Group};
 use serde::Serialize;
+use sqlx::types::chrono::NaiveDateTime;
 
+use super::attention::{self, Attention, Facts};
 use super::body::{CardBody, DatabaseBody, TickBody, tick};
 use super::params::LogParams;
 use crate::auth::AdminUser;
@@ -47,14 +50,18 @@ struct GroupBody {
     last_timeout_at: Option<String>,
     streak: i64,
     streak_started_at: Option<String>,
+    state: Option<Attention>,
     strip: Vec<TickBody>,
     matches_status: bool,
 }
 
-impl From<Group> for GroupBody {
-    fn from(group: Group) -> Self {
+impl GroupBody {
+    fn new(group: Group, now: NaiveDateTime) -> Self {
+        let facts = Facts::from(&group);
+        let timeout_ms = group.figures.database.query_timeout_ms;
+        let state = attention::state(&facts, timeout_ms, now);
         let figures = group.figures;
-        let ok_runs = figures.runs - figures.failed;
+        let ok_runs = facts.ok_runs;
         Self {
             key: figures.key.to_string(),
             source: figures.key.source(),
@@ -62,7 +69,7 @@ impl From<Group> for GroupBody {
             project: figures.database.into(),
             runs: figures.runs,
             failed: figures.failed,
-            errors: figures.failed - figures.timeouts,
+            errors: facts.errors,
             timeouts: figures.timeouts,
             truncated: figures.truncated,
             // Rounded to the nearest millisecond.
@@ -77,10 +84,27 @@ impl From<Group> for GroupBody {
             last_timeout_at: figures.last_timeout_at.map(timestamp),
             streak: group.streak,
             streak_started_at: group.streak_started_at.map(timestamp),
+            state,
             strip: group.strip.into_iter().map(tick).collect(),
             matches_status: figures.matches_status,
         }
     }
+}
+
+/// The order of the list: what the status filter keeps, then what needs
+/// attention, worst first and the latest first; then the busiest.
+fn order(groups: &mut [GroupBody]) {
+    groups.sort_by_cached_key(|group| {
+        let attention = group.state.map(|_| group.last_run_at.clone());
+        (
+            !group.matches_status,
+            group.state.is_none(),
+            group.state,
+            Reverse(attention),
+            Reverse(group.runs),
+            group.key.clone(),
+        )
+    });
 }
 
 /// Runs of each value of each filter, under the other filters.
@@ -141,10 +165,17 @@ pub async fn groups(
     QueryParams(params): QueryParams<LogParams>,
 ) -> Result<Json<GroupsBody>, AppError> {
     require(params.has_no_page())?;
-    let filter = params.filter(dates::now())?;
+    let now = dates::now();
+    let filter = params.filter(now)?;
     let overview = query_logs::overview(&state.pool, &filter).await?;
+    let mut groups: Vec<GroupBody> = overview
+        .groups
+        .into_iter()
+        .map(|group| GroupBody::new(group, now))
+        .collect();
+    order(&mut groups);
     Ok(Json(GroupsBody {
-        groups: overview.groups.into_iter().map(Into::into).collect(),
+        groups,
         facets: overview.facets.into(),
     }))
 }

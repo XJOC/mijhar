@@ -1,6 +1,9 @@
 //! `/admin/query-logs`: the log of runs, read. The rows hold no SQL and no
 //! parameters, so there is none to leave out.
 
+mod attention;
+#[cfg(test)]
+mod attention_tests;
 mod body;
 #[cfg(test)]
 mod facets_tests;
