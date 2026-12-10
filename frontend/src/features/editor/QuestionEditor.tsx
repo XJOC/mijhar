@@ -59,8 +59,14 @@ function FolderPick({ folders, value, onChange }: { folders: readonly FolderPath
 
 /** What a save reaches: every dashboard showing the question. */
 function Reaches({ question }: { question: Question | null }) {
-  const boards = question === null ? 0 : question.dashboards.length + question.hidden_dashboards;
-  return boards === 0 ? null : <p className="mt-1 text-label text-ink-2">{plural('question.changes_boards', boards, formatNumber(boards))}</p>;
+  const trashed = question?.trashed_dashboards ?? 0;
+  const boards = question === null ? 0 : question.dashboards.length + question.hidden_dashboards + trashed;
+  return boards === 0 ? null : (
+    <p className="mt-1 text-label text-ink-2">
+      {plural('question.changes_boards', boards, formatNumber(boards))}
+      {trashed > 0 && ` ${plural('question.trashed_boards', trashed, formatNumber(trashed))}`}
+    </p>
+  );
 }
 
 /** The folders down to the question, or to where a new one will be saved. */

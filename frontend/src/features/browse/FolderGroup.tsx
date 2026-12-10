@@ -8,7 +8,7 @@ import { formatNumber } from '../dashboards/charts/format';
 import { useGridShape } from '../workspace/data/grids';
 import { dashboardCount, questionCount } from '../workspace/treeModel';
 import { dashboardsMatching } from './browseModel';
-import { DeleteDashboardStrip, DeleteFolderStrip } from './ConfirmStrips';
+import { TrashDashboardStrip, DeleteFolderStrip } from './ConfirmStrips';
 import { DashboardTile } from './DashboardTile';
 import { useEditing } from './editing';
 import { useFolderMenu, type FolderPlace } from './folderMenu';
@@ -171,7 +171,7 @@ export function FolderGroup({ folder, withHead, place = ONLY, managed = false, f
       )}
       {doomed !== undefined && (
         <div className="mt-2.5">
-          <DeleteDashboardStrip dashboard={doomed} />
+          <TrashDashboardStrip dashboard={doomed} />
         </div>
       )}
     </section>

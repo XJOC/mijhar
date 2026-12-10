@@ -30,7 +30,7 @@ export function dashboardGroups({ lock, delete_lock }: DashboardLocks, run: Dash
       { label: t('browse.rename'), icon: 'edit', lockedBy: held, run: run.rename },
       { label: t('browse.move_to'), icon: 'folder', lockedBy: delete_lock === null ? run.nowhere : t(`lock.move.${delete_lock}`), run: run.move },
     ],
-    [{ label: t('browse.delete_dashboard'), danger: true, lockedBy: delete_lock === null ? undefined : t(`lock.delete.${delete_lock}`), run: run.remove }],
+    [{ label: t('action.move_to_trash'), danger: true, lockedBy: delete_lock === null ? undefined : t(`lock.delete.${delete_lock}`), run: run.remove }],
   ];
 }
 

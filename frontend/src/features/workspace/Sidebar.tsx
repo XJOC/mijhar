@@ -13,7 +13,7 @@ import { leafItemClass, navItemClass } from './navStyles';
 import { ProjectsTree } from './ProjectsTree';
 import { SettingsMenu } from './SettingsMenu';
 import { isSettingsPath } from './settingsPages';
-import { seesDatabases } from './treeModel';
+import { buildsSomewhere, seesDatabases } from './treeModel';
 import { useRevealCurrent } from './useRevealCurrent';
 import type { useWorkspaceTree } from './useWorkspaceTree';
 
@@ -49,6 +49,24 @@ function BackHome() {
   );
 }
 
+/** The seamed foot: the way to the trash for whoever builds somewhere, then the credit, which phones drop. */
+function Foot({ trash }: { trash: boolean }) {
+  const { pathname } = useLocation();
+  return (
+    <div className={`shrink-0 border-t border-seam ${trash ? '' : 'max-phone:hidden'}`}>
+      {trash && (
+        <div className="px-2.5 pt-1.5 max-phone:pb-1.5">
+          <Link to="/trash" aria-current={pathname === '/trash' ? 'page' : undefined} className={leafItemClass}>
+            <Icon name="trash" />
+            {t('trash.title')}
+          </Link>
+        </div>
+      )}
+      <p className="px-4.5 pt-2.5 pb-3 text-label text-muted max-phone:hidden">{t('workspace.credit')}</p>
+    </div>
+  );
+}
+
 interface SidebarProps {
   user: Me;
   tree: Tree;
@@ -59,8 +77,8 @@ interface SidebarProps {
 
 /**
  * The one sidebar (DESIGN.md, Navigation): home, favorites, projects with
- * their folders and the databases link, with the credit under a seam. On the
- * settings pages it holds the settings alone, under a way back home. At 760px
+ * their folders and the databases link, with the trash and the credit under a
+ * seam. On the settings pages it holds the settings alone, under a way back home. At 760px
  * and below it is the body of the drawer, which drops the credit and, outside
  * the settings, the head.
  */
@@ -99,7 +117,7 @@ export function Sidebar({ user, tree, onHide, hidden }: SidebarProps) {
           </>
         )}
       </div>
-      <p className="shrink-0 border-t border-seam px-4.5 pt-2.5 pb-3 text-label text-muted max-phone:hidden">{t('workspace.credit')}</p>
+      <Foot trash={!settings && (user.role === 'admin' || buildsSomewhere(tree.data?.projects ?? []))} />
     </nav>
   );
 }

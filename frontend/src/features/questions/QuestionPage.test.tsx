@@ -10,6 +10,7 @@ import { plural, t } from '../../i18n';
 import { ME_QUERY_KEY } from '../auth/useMe';
 import { WORKSPACE_TREE_KEY } from '../workspace/useWorkspaceTree';
 import { QuestionPage } from './QuestionPage';
+import { RemoveQuestion } from './RemoveQuestion';
 
 const admin: Me = { id: 1, email: 'a@example.com', name: '', role: 'admin' };
 const viewer: Me = { ...admin, id: 2, role: 'viewer' };
@@ -27,6 +28,7 @@ const question: Question = {
   lock: null,
   dashboards: [{ id: 3, folder_id: 2, title: 'متابعة المبيعات' }],
   hidden_dashboards: 2,
+  trashed_dashboards: 0,
 };
 
 const rows: QueryResult = { columns: ['city', 'total'], rows: [['جدة', 5]], truncated: false };
@@ -126,5 +128,23 @@ describe('a question’s page', () => {
   it('says when no dashboard shows it, and when only unseen ones do', () => {
     expect(render({ question: { ...question, dashboards: [], hidden_dashboards: 0 } })).toContain(t('question.no_boards'));
     expect(render({ question: { ...question, dashboards: [], hidden_dashboards: 1 } })).toContain(plural('question.only_hidden', 1, '1'));
+  });
+});
+
+describe('moving a question on a trashed dashboard', () => {
+  it('is refused, and says the dashboard is in the trash', () => {
+    const client = new QueryClient();
+    const html = renderToStaticMarkup(
+      <QueryClientProvider client={client}>
+        <MemoryRouter>
+          <RemoveQuestion question={{ ...question, dashboards: [], hidden_dashboards: 0, trashed_dashboards: 1 }} onDismiss={() => undefined} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    expect(html).toContain(t('question.in_use').replace('{name}', question.title));
+    expect(html).toContain(plural('question.trashed_boards', 1, '1'));
+    expect(html).toContain(t('question.in_use_trash'));
+    expect(html).not.toContain(t('question.in_use_next'));
+    expect(html).not.toContain(t('action.move_to_trash'));
   });
 });

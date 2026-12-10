@@ -34,6 +34,7 @@ import { LazyAlertLeavePage, LazyReportLeavePage } from './features/mail/lazyRou
 import { LazyPublicPage } from './features/public/lazyRoutes';
 import { IdentitySync } from './features/identity/IdentitySync';
 import { LazyQuestionPage } from './features/questions/lazyPage';
+import { LazyTrashPage } from './features/trash/lazyRoute';
 import { DataGuard } from './features/workspace/DataGuard';
 import { LEGACY_ROUTES } from './features/workspace/legacyRoutes';
 import {
@@ -94,6 +95,7 @@ const router = createBrowserRouter(
           <Route path="questions/new" element={<LazyNewQuestionPage />} />
           <Route path="questions/:id/edit" element={<LazyEditQuestionPage />} />
           <Route path="editor/new" element={<LazyNewFromTablePage />} />
+          <Route path="trash" element={<LazyTrashPage />} />
         </Route>
         <Route path="data">
           {/* The list draws its own loading shape, and sends home who may browse nothing. */}

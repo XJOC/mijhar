@@ -33,8 +33,8 @@ function Board({ dashboard, cell }: { dashboard: QuestionDashboard; cell: string
 /** "في اللوحات": where else the question is read, and so what a change of it reaches. */
 export function QuestionDashboards({ question }: { question: Question }) {
   const { grid, cell } = useGridShape();
-  const { dashboards, hidden_dashboards: hidden } = question;
-  const total = dashboards.length + hidden;
+  const { dashboards, hidden_dashboards: hidden, trashed_dashboards: trashed } = question;
+  const total = dashboards.length + hidden + trashed;
   return (
     <section aria-labelledby="question-boards" className="mt-6.5">
       <h2 id="question-boards" className="mb-2.5 text-title font-semibold">
@@ -52,6 +52,7 @@ export function QuestionDashboards({ question }: { question: Question }) {
       {hidden > 0 && (
         <p className="mt-2 text-label text-muted">{plural(dashboards.length > 0 ? 'question.hidden_boards' : 'question.only_hidden', hidden, formatNumber(hidden))}</p>
       )}
+      {trashed > 0 && <p className="mt-2 text-label text-muted">{plural('question.trashed_boards', trashed, formatNumber(trashed))}</p>}
     </section>
   );
 }
