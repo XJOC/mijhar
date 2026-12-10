@@ -162,6 +162,37 @@ pub enum Layout {
     Spaced,
 }
 
+/// Whether charts take their first colours from the brand or from the fixed
+/// palette. Serde names match the API.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, sqlx::Type, Serialize, Deserialize)]
+#[sqlx(rename_all = "lowercase")]
+#[serde(rename_all = "lowercase")]
+pub enum ChartMode {
+    #[default]
+    Follow,
+    Fixed,
+}
+
+/// Which logo: the main one, or its variant for the dark theme.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type, Serialize, Deserialize)]
+#[sqlx(rename_all = "lowercase")]
+#[serde(rename_all = "lowercase")]
+pub enum LogoSlot {
+    Light,
+    Dark,
+}
+
+/// A `brand_logos` row without its bytes.
+#[derive(Debug, Clone, PartialEq, Eq, FromRow)]
+pub struct LogoMeta {
+    pub slot: LogoSlot,
+    pub mime: String,
+    pub width: i64,
+    pub height: i64,
+    /// SHA-256 of the bytes in hex.
+    pub hash: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Dashboard {
     pub id: i64,

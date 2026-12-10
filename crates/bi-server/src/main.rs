@@ -7,6 +7,7 @@ mod cli;
 mod config;
 mod dates;
 mod error;
+mod identity;
 #[cfg(test)]
 mod log_capture;
 mod mail;

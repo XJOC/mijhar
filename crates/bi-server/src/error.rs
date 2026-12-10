@@ -99,6 +99,9 @@ pub enum AppError {
     /// longer has.
     #[error("a saved filter is not on the dashboard")]
     SavedFilterMissing,
+    /// A part of the organization's identity that cannot be saved.
+    #[error(transparent)]
+    Identity(#[from] crate::identity::IdentityError),
     #[error(transparent)]
     Store(#[from] StoreError),
     #[error(transparent)]
@@ -148,6 +151,7 @@ impl AppError {
             Self::AlertValue(err) => (StatusCode::UNPROCESSABLE_ENTITY, err.code()),
             Self::RecipientForbidden => (StatusCode::UNPROCESSABLE_ENTITY, "recipient_forbidden"),
             Self::SavedFilterMissing => (StatusCode::UNPROCESSABLE_ENTITY, "saved_filter_missing"),
+            Self::Identity(err) => (StatusCode::UNPROCESSABLE_ENTITY, err.code()),
             Self::Engine(err) => (engine_status(err), err.code()),
             Self::Store(err) => {
                 let status = match err {

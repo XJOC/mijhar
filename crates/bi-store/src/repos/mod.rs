@@ -8,6 +8,7 @@ pub mod dashboards;
 pub mod favorites;
 pub mod folders;
 pub mod locks;
+pub mod logos;
 pub mod permissions;
 pub mod projects;
 pub mod public_links;

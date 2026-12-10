@@ -2,17 +2,19 @@
 //! holds when one cannot be read. No database server is needed; the tables of
 //! one that can be read are in `live_tests`.
 
-use std::time::Duration;
+use std::net::TcpListener;
+use std::time::{Duration, Instant};
 
 use axum::http::{Method, StatusCode};
 use bi_store::models::{Role, User};
+use bi_store::repos::projects::{self, ConnectionInput, ProjectInput};
 use serde_json::{Value, json};
 use sqlx::SqlitePool;
 
 use super::tests::URI;
 use crate::log_capture::Capture;
 use crate::state::AppState;
-use crate::test_support::{self, call, fixtures, roles, signed_in};
+use crate::test_support::{self, SECRET_KEY, call, fixtures, roles, signed_in};
 
 /// "sales" and "people" are on and their connection variables are not set,
 /// so neither can be read; "old" is off.
@@ -149,4 +151,58 @@ async fn a_database_is_read_only_in_one_of_the_query_slots() {
     drop(taken);
     let found = tokio::time::timeout(Duration::from_secs(5), answer).await;
     assert_eq!(found.unwrap().as_array().unwrap().len(), 2);
+}
+
+/// A database that takes connections and never says a word, with a long
+/// timeout of its own. The listener must outlive the reads.
+async fn silent_database(state: &AppState) -> (TcpListener, i64) {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let key = state.config.secret_key.as_ref().unwrap();
+    let input = ProjectInput {
+        name: "silent".to_owned(),
+        slug: "silent".to_owned(),
+        kind: "mysql".to_owned(),
+        connection: ConnectionInput::Fields {
+            host: "127.0.0.1".to_owned(),
+            port: i64::from(listener.local_addr().unwrap().port()),
+            user: "reader".to_owned(),
+            password: Some(key.seal("password").unwrap()),
+        },
+        db_name: "silent".to_owned(),
+        max_connections: 3,
+        max_rows: 5000,
+        max_bytes: 8_388_608,
+        query_timeout_ms: 30_000,
+        is_active: true,
+    };
+    let id = projects::create(&state.pool, &input).await.unwrap().id;
+    (listener, id)
+}
+
+#[tokio::test]
+async fn a_database_that_does_not_answer_is_waited_for_briefly_and_then_left_alone() {
+    let (_dir, state) = test_support::state_with_key(SECRET_KEY).await.unwrap();
+    let (_admin, cookie) = signed_in(&state.pool, "a@x.com", Role::Admin, 3600)
+        .await
+        .unwrap();
+    let (_silent, id) = silent_database(&state).await;
+
+    let started = Instant::now();
+    assert_eq!(
+        databases(&state, &cookie).await,
+        json!([unread(id, "silent")])
+    );
+    let waited = started.elapsed();
+    assert!(waited < Duration::from_secs(8), "waited {waited:?}");
+
+    // The failure is remembered: nothing is read, so no slot is needed.
+    let mut taken = Vec::new();
+    for _ in 0..state.config.max_concurrent_queries {
+        taken.push(state.limiter.acquire().await.unwrap());
+    }
+    let again = tokio::time::timeout(Duration::from_secs(1), databases(&state, &cookie)).await;
+    assert_eq!(
+        again.expect("waited for a slot"),
+        json!([unread(id, "silent")])
+    );
 }
