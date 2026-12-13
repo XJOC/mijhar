@@ -294,10 +294,10 @@ async fn apply_lays_the_cards_out_on_mijhar_grid() {
     assert_eq!(
         grid,
         [
-            ("Order count", ChartType::Kpi, 0, 1, 1),
-            ("Daily sales", ChartType::Line, 1, 3, 2),
-            ("Status funnel", ChartType::Table, 2, 2, 2),
-            ("Big orders by status", ChartType::Pie, 3, 2, 3),
+            ("Order count", ChartType::Kpi, 0, 6, 1),
+            ("Daily sales", ChartType::Line, 1, 18, 2),
+            ("Status funnel", ChartType::Table, 2, 12, 2),
+            ("Big orders by status", ChartType::Pie, 3, 12, 3),
         ]
     );
 }
@@ -345,7 +345,7 @@ async fn cards_without_a_question_are_left_out_and_counted() {
         .iter()
         .map(|w| (w.title.as_str(), w.position, w.width, w.height))
         .collect();
-    assert_eq!(grid, [("Order count", 0, 1, 1)]);
+    assert_eq!(grid, [("Order count", 0, 6, 1)]);
 }
 
 #[tokio::test]

@@ -1,6 +1,7 @@
 import type { TextCardType, Widget } from '../../api/types';
 import type { MessageKey } from '../../i18n';
 import type { TextWidget } from '../dashboards/cardKind';
+import { COLUMNS, HALF } from '../dashboards/units';
 import type { TextCardUpdate } from './widgetList';
 
 /** The limits of the contract (PROJECT_PLAN.md section 8): a text is up to 5000 characters, a heading up to 120 on one line. */
@@ -14,7 +15,7 @@ export interface TextForm {
   heading: string;
   /** The tab it sits in; null on a dashboard without tabs. */
   tab_id: number | null;
-  /** 1 to 4 board columns; a heading always spans all four. */
+  /** 1 to 24 board units. A heading spans the board. */
   width: number;
   /** 1 to 3 board rows; a heading is one row. */
   height: number;
@@ -28,7 +29,7 @@ function lengthOf(value: string): number {
 }
 
 export function emptyTextForm(kind: TextCardType, tabId: number | null): TextForm {
-  return { kind, text: '', heading: '', tab_id: tabId, width: 2, height: 2 };
+  return { kind, text: '', heading: '', tab_id: tabId, width: HALF, height: 2 };
 }
 
 export function textFormOf(widget: TextWidget): TextForm {
@@ -80,7 +81,7 @@ function fields(form: TextForm, position: number): TextCardUpdate {
     visual_config: { x: null, y: [] },
     position,
     // A heading spans the board in a row of its own; it has no size to choose.
-    width: heading ? 4 : form.width,
+    width: heading ? COLUMNS : form.width,
     height: heading ? 1 : form.height,
     tab_id: form.tab_id,
   };

@@ -76,7 +76,7 @@ async fn text_card(pool: &SqlitePool, dashboard: i64, chart_type: ChartType, tab
         builder: None,
         position: 9,
         width: if chart_type == ChartType::Heading {
-            4
+            24
         } else {
             2
         },

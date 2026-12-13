@@ -4,22 +4,20 @@
 
 # مِجهَر
 
-**بديل مفتوح المصدر لـ Metabase لتحليل البيانات بصلاحية القراءة فقط**
+**البديل السريع لـ Metabase، وبصلاحية القراءة فقط.**
 
-v2.4.0 · Linux arm64 · [حجم التنزيل 12.04 MB](https://github.com/XJOC/mijhar/releases/tag/v2.4.0) · [وسيط الذاكرة بعد دقيقة هدوء 49.30 MiB](docs/reports/readme-24.md)
-
-لوحات وأسئلة وتنبيهات لقواعد MySQL وMariaDB وPostgreSQL وSQLite، في ملف واحد لا يكتب في بياناتك أبداً.
+لوحات وأسئلة وتنبيهات لقواعد MySQL وMariaDB وPostgreSQL وSQLite.<br />
+تنزيل واحد حجمه 12 MB، يعمل خلال ثوانٍ، ولا يكتب في بياناتك أبداً.
 
 [![الإصدار](https://img.shields.io/github/v/release/XJOC/mijhar?style=flat-square&color=4cb5d5&label=الإصدار)](https://github.com/XJOC/mijhar/releases)
 [![الرخصة](https://img.shields.io/badge/الرخصة-MIT-4cb5d5?style=flat-square)](LICENSE)
 ![Rust](https://img.shields.io/badge/Rust-000000?style=flat-square&logo=rust&logoColor=white)
-![React](https://img.shields.io/badge/React-20232a?style=flat-square&logo=react&logoColor=61dafb)
 ![MySQL](https://img.shields.io/badge/MySQL-4479a1?style=flat-square&logo=mysql&logoColor=white)
 ![MariaDB](https://img.shields.io/badge/MariaDB-003545?style=flat-square&logo=mariadb&logoColor=white)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=flat-square&logo=postgresql&logoColor=white)
 ![SQLite](https://img.shields.io/badge/SQLite-003B57?style=flat-square&logo=sqlite&logoColor=white)
 
-[English](README.md) · [التثبيت](docs/deploy/install.md) · [النقل من Metabase](docs/deploy/metabase.md) · [الإصدارات](https://github.com/XJOC/mijhar/releases)
+[English](README.md) · [البدء السريع](#البدء-السريع) · [النقل من Metabase](docs/deploy/metabase.md) · [التثبيت](docs/deploy/install.md)
 
 <br />
 
@@ -29,6 +27,29 @@ v2.4.0 · Linux arm64 · [حجم التنزيل 12.04 MB](https://github.com/XJO
 </picture>
 
 </div>
+
+## سريع وخفيف وآمن
+
+<div align="center">
+<img src="docs/assets/speed-ar.svg" width="720" alt="مِجهَر جاهز أسرع من Metabase بـ38 مرة (6 ثوانٍ مقابل 227 ثانية)، وصورته في Docker أصغر بـ38 مرة (51 MB مقابل 1.94 GB)، وذاكرته وقت الهدوء أقل بنحو 30 مرة (49 MiB مقابل 1.6 GB)." />
+</div>
+
+<p align="center"><sub>زمن الجاهزية وحجم الصورة: مِجهَر 2.3 وأحدث صورة لـMetabase، في Docker على جهاز Mac واحد بمعالج Apple، في 10 ديسمبر 2026.<br />الذاكرة: مِجهَر 2.4.0 على Linux بعد اختبار حمل بـ200 ألف صف، وMetabase في الخمول بلا لوحات. <a href="docs/reports/readme-24.md">طريقة القياس</a></sub></p>
+
+- ⚡ **جاهز خلال 6 ثوانٍ.** إعادة التشغيل والتحديث تنتهي قبل أن ينتبه أحد.
+- 🪶 **أقل من 50 MiB وقت الهدوء، و84 MiB في الذروة** مع 100 طلب في وقت واحد. خادم صغير يكفيه.
+- 📦 **ملف واحد تشغّله.** بلا Java، وبلا قاعدة إضافية لبيانات مِجهَر نفسه: كلها في ملف SQLite واحد.
+- 🔒 **للقراءة فقط من الأساس.** جلسة لا تملك صلاحية الكتابة، وفحص لكل استعلام قبل تنفيذه. لا يستطيع مِجهَر تغيير بياناتك.
+- 🧱 **حدود صارمة لكل استعلام:** الصفوف والحجم والوقت وعدد الاستعلامات المتزامنة، فلا تُسقط لوحة ثقيلة الخادم.
+
+## كم توفّر
+
+| | Metabase | **مِجهَر** |
+| --- | --- | --- |
+| 💻 الخادم | نحو 1.6 GB من الذاكرة في الخمول في اختبارنا، ويُنصح بقاعدة مستقلة لبياناته | **أقل من 100 MiB** حتى في اختبار الحمل، وبلا قاعدة ثانية |
+| 👥 السعر لكل شخص | نسخة مجانية، أو خطط مدفوعة من 100 دولار شهرياً (تشمل 5 أشخاص، ثم 6 دولارات لكل شخص) إلى 575 دولاراً شهرياً (تشمل 10، ثم 12 دولاراً لكل شخص) | **صفر لكل شخص ولكل ميزة** |
+
+<sub>أسعار Metabase من [مرجع أسعار Metabase](https://www.metabase.com/pricing.md)، نسخة 9 نوفمبر 2026، قبل الضريبة.</sub>
 
 ## مِجهَر مقابل Metabase
 
@@ -46,18 +67,9 @@ v2.4.0 · Linux arm64 · [حجم التنزيل 12.04 MB](https://github.com/XJO
 نعمل على منشئ الأسئلة في PostgreSQL وSQLite، ودعم BigQuery وSnowflake وSQL Server، والتنبيه عبر Slack.
 
 <details>
-<summary>مقارنة سابقة في Docker مع مِجهَر 2.3</summary>
+<summary>تفاصيل قياس الذاكرة للإصدار 2.4.0 على Linux arm64</summary>
 
-| القياس | مِجهَر 2.3 | Metabase |
-| --- | ---: | ---: |
-| زمن الجاهزية | 6 ثوانٍ | 227 ثانية |
-| حجم الصورة المحلية | 51 MB | 1.94 GB |
-
-قِيس زمن الجاهزية وحجم الصورة على جهاز Mac واحد بمعالج Apple في 10 ديسمبر 2026. في [اختبار منفصل على Linux مع MySQL](docs/reports/perf-linux.md)، بلغ وسيط ذاكرة مِجهَر 46.6 MiB بعد دقيقة هدوء. استهلك Metabase نحو 1.6 GB في وضع الخمول بلا لوحات. اختلف الحمل في القياسين.
-
-</details>
-
-## أداء مِجهَر 2.4.0 على Linux arm64
+<br />
 
 في ثلاث جولات على PostgreSQL، بلغ وسيط استهلاك مِجهَر للذاكرة بعد دقيقة هدوء **49.30 MiB**. بقيت القراءات الثلاث دون 50 MiB بعد الهدوء، وبلغت أعلى ذروة أثناء الحمل **83.58 MiB**.
 
@@ -68,7 +80,9 @@ v2.4.0 · Linux arm64 · [حجم التنزيل 12.04 MB](https://github.com/XJO
 | الوسيط بعد دقيقة هدوء (MiB) | 49.43 | 49.30 |
 | حزمة التنزيل (MB) | 12.00 | [12.04](https://github.com/XJOC/mijhar/releases/tag/v2.4.0) |
 
-استخدمنا ٢٠٠ ألف صف وما يصل إلى ١٠٠ طلب متزامن في كل جولة. اجتازت الاستجابات الـ٤٨٣ فحوص الإصدار 2.4.0. يقيس هذا الاختبار الجزئي ذاكرة خادم مِجهَر وحده. [نتائج الجولات وأحجام التنزيل وحدود القياس](docs/reports/readme-24.md).
+استخدمنا ٢٠٠ ألف صف وما يصل إلى ١٠٠ طلب متزامن في كل جولة. اجتازت الاستجابات الـ٤٨٣ فحوص الإصدار 2.4.0. يقيس هذا الاختبار الجزئي ذاكرة خادم مِجهَر وحده. [نتائج الجولات وأحجام التنزيل وحدود القياس](docs/reports/readme-24.md). زمن الجاهزية وحجم الصورة من اختبار سابق في Docker مع مِجهَر 2.3، وفي [اختبار منفصل على Linux مع MySQL](docs/reports/perf-linux.md) بلغ وسيط الذاكرة 46.6 MiB بعد دقيقة هدوء.
+
+</details>
 
 ## ماذا فيه
 
@@ -224,6 +238,10 @@ just mem          # فحص الذاكرة
 الخطة في [PROJECT_PLAN.md](PROJECT_PLAN.md)، وقواعد الكتابة في [AGENTS.md](AGENTS.md)، وتقدّم البناء في [docs/progress.md](docs/progress.md).
 
 </details>
+
+## انشر الخبر
+
+إن وفّر لك مِجهَر خادماً أو ساعات انتظار، [أضف نجمة للمستودع](https://github.com/XJOC/mijhar) وأخبر فريقاً واحداً ما زال ينتظر Metabase حتى يعمل. البلاغات والأفكار والترجمات مرحّب بها في [صفحة البلاغات](https://github.com/XJOC/mijhar/issues).
 
 ## الرخصة
 

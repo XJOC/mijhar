@@ -271,7 +271,7 @@ fn text(body: &str) -> WidgetInput {
 }
 
 fn heading(body: &str) -> WidgetInput {
-    card(ChartType::Heading, Some(body.to_owned()), 4, 1)
+    card(ChartType::Heading, Some(body.to_owned()), 24, 1)
 }
 
 #[test]

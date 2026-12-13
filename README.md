@@ -4,22 +4,20 @@
 
 # Mijhar
 
-**An open-source Metabase alternative for read-only analytics**
+**The fast, read-only alternative to Metabase.**
 
-v2.4.0 · Linux arm64 · [12.04 MB download](https://github.com/XJOC/mijhar/releases/tag/v2.4.0) · [49.30 MiB median after a quiet minute](docs/reports/readme-24.md)
-
-Dashboards, questions and alerts for MySQL, MariaDB, PostgreSQL and SQLite, in one file that never writes to your data.
+Dashboards, questions and alerts for MySQL, MariaDB, PostgreSQL and SQLite.<br />
+One 12 MB download, ready in seconds, and it never writes to your data.
 
 [![Release](https://img.shields.io/github/v/release/XJOC/mijhar?style=flat-square&color=4cb5d5)](https://github.com/XJOC/mijhar/releases)
 [![License](https://img.shields.io/badge/license-MIT-4cb5d5?style=flat-square)](LICENSE)
 ![Rust](https://img.shields.io/badge/Rust-000000?style=flat-square&logo=rust&logoColor=white)
-![React](https://img.shields.io/badge/React-20232a?style=flat-square&logo=react&logoColor=61dafb)
 ![MySQL](https://img.shields.io/badge/MySQL-4479a1?style=flat-square&logo=mysql&logoColor=white)
 ![MariaDB](https://img.shields.io/badge/MariaDB-003545?style=flat-square&logo=mariadb&logoColor=white)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=flat-square&logo=postgresql&logoColor=white)
 ![SQLite](https://img.shields.io/badge/SQLite-003B57?style=flat-square&logo=sqlite&logoColor=white)
 
-[العربية](README.ar.md) · [Mijhar vs Metabase](#mijhar-vs-metabase) · [Install guide](docs/deploy/install.md) · [Moving from Metabase](docs/deploy/metabase.md) · [Releases](https://github.com/XJOC/mijhar/releases)
+[العربية](README.ar.md) · [Quick start](#quick-start) · [Mijhar vs Metabase](#mijhar-vs-metabase) · [Moving from Metabase](docs/deploy/metabase.md) · [Install guide](docs/deploy/install.md)
 
 <br />
 
@@ -29,6 +27,29 @@ Dashboards, questions and alerts for MySQL, MariaDB, PostgreSQL and SQLite, in o
 </picture>
 
 </div>
+
+## Fast, small and safe
+
+<div align="center">
+<img src="docs/assets/speed-en.svg" width="720" alt="Mijhar is ready 38 times faster than Metabase (6 s against 227 s), its Docker image is 38 times smaller (51 MB against 1.94 GB), and it uses about 30 times less memory when idle (49 MiB against 1.6 GB)." />
+</div>
+
+<p align="center"><sub>Start time and image size: Mijhar 2.3 and the latest Metabase image, Docker on the same Apple silicon Mac, 10 December 2026.<br />Memory: Mijhar 2.4.0 on Linux after a 200,000-row load test; Metabase idle with no dashboards. <a href="docs/reports/readme-24.md">How we measured</a></sub></p>
+
+- ⚡ **Ready in 6 seconds.** Restarts and upgrades are over before anyone notices.
+- 🪶 **Under 50 MiB at rest, 84 MiB at peak** while serving 100 requests at once. A small server is enough.
+- 📦 **One file to run.** No Java, and no extra database for Mijhar's own data: it lives in one SQLite file.
+- 🔒 **Read-only by design.** A read-only session, and every query checked before it runs. Mijhar cannot change your data.
+- 🧱 **Hard limits on every query:** rows, bytes, time and concurrency, so one heavy dashboard cannot take the server down.
+
+## What you save
+
+| | Metabase | **Mijhar** |
+| --- | --- | --- |
+| 💻 Server | About 1.6 GB of memory at idle in our test, plus a separate database recommended for its own data | **Under 100 MiB** even in our load test, and no second database |
+| 👥 Price per person | Free edition, or paid plans from $100 a month (5 people included, then $6 each) to $575 a month (10 included, then $12 each) | **$0 for every person and every feature** |
+
+<sub>Metabase prices from the [Metabase pricing reference](https://www.metabase.com/pricing.md), version of 9 November 2026, before tax.</sub>
 
 ## Mijhar vs Metabase
 
@@ -46,18 +67,9 @@ Dashboards, questions and alerts for MySQL, MariaDB, PostgreSQL and SQLite, in o
 Work continues on the question builder for PostgreSQL and SQLite, support for BigQuery, Snowflake and SQL Server, and Slack alerts.
 
 <details>
-<summary>Earlier Docker comparison with Mijhar 2.3</summary>
+<summary>Memory test details for 2.4.0 on Linux arm64</summary>
 
-| Measurement | Mijhar 2.3 | Metabase |
-| --- | ---: | ---: |
-| Ready after start | 6 s | 227 s |
-| Local image size | 51 MB | 1.94 GB |
-
-Startup and image size were measured on the same Apple silicon Mac on 2026-12-10. The [separate Linux test with MySQL](docs/reports/perf-linux.md) recorded a median of 46.6 MiB after 60 seconds of quiet. Metabase used 1.6 GB at idle with no dashboards. The workloads differed.
-
-</details>
-
-## Mijhar 2.4.0 on Linux arm64
+<br />
 
 In three PostgreSQL runs, Mijhar used **49.30 MiB** of memory after a quiet minute (median). All three readings stayed below 50 MiB. Peak memory reached **83.58 MiB** during the workload.
 
@@ -68,7 +80,9 @@ In three PostgreSQL runs, Mijhar used **49.30 MiB** of memory after a quiet minu
 | Median after 60&nbsp;s idle (MiB) | 49.43 | 49.30 |
 | Download (MB) | 12.00 | [12.04](https://github.com/XJOC/mijhar/releases/tag/v2.4.0) |
 
-Each run used 200,000 rows and up to 100 concurrent requests. All 483 responses passed the checks on 2.4.0. This partial workload measures the Mijhar server process only. [Run data, download sizes and limits](docs/reports/readme-24.md).
+Each run used 200,000 rows and up to 100 concurrent requests. All 483 responses passed the checks on 2.4.0. This partial workload measures the Mijhar server process only. [Run data, download sizes and limits](docs/reports/readme-24.md). The start time and image size come from an earlier Docker test with Mijhar 2.3; a [separate Linux test with MySQL](docs/reports/perf-linux.md) recorded 46.6 MiB after 60 seconds of quiet.
+
+</details>
 
 ## What you get
 
@@ -235,6 +249,10 @@ just mem          # memory check
 The plan is in [PROJECT_PLAN.md](PROJECT_PLAN.md), the coding rules in [AGENTS.md](AGENTS.md), and build progress in [docs/progress.md](docs/progress.md). These are in Arabic.
 
 </details>
+
+## Spread the word
+
+If Mijhar saved you a server or an afternoon, [star the repository](https://github.com/XJOC/mijhar) and tell one team that still waits for Metabase to start. Bugs, ideas and translations are welcome in [issues](https://github.com/XJOC/mijhar/issues).
 
 ## License
 

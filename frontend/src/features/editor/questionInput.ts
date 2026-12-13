@@ -4,6 +4,7 @@ import type { ChartType, DashboardFilter, Question, QuestionBody } from '../../a
 import { isBlank } from '../admin/validate';
 import { isKpiLike } from '../dashboards/cardKind';
 import { filtersToSend } from '../dashboards/filters';
+import { COLUMNS } from '../dashboards/units';
 import { visualFor } from './typeConfig';
 import type { CardAccess } from './useBuilderCard';
 import { sentCard, type SavedContent, type WidgetForm } from './widgetInput';
@@ -11,9 +12,9 @@ import { sentCard, type SavedContent, type WidgetForm } from './widgetInput';
 /** The cells a question is drawn in, alone and the width of the page: a figure is short, a table tall. */
 export function questionSize(type: ChartType): { width: number; height: number } {
   if (isKpiLike(type)) {
-    return { width: 4, height: 1 };
+    return { width: COLUMNS, height: 1 };
   }
-  return { width: 4, height: type === 'table' ? 3 : 2 };
+  return { width: COLUMNS, height: type === 'table' ? 3 : 2 };
 }
 
 /** A saved question's content, as the editor opens it. */

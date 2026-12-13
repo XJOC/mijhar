@@ -14,7 +14,8 @@ import { Segmented } from './Segmented';
 import { TypeTiles } from './TypeTiles';
 import type { BuilderCard, CardAccess } from './useBuilderCard';
 import { withType, type WidgetForm } from './widgetInput';
-import { HEIGHTS, WIDTHS } from './widgetList';
+import { HEIGHTS } from './widgetList';
+import { WidthPicker } from './WidthPicker';
 
 interface SettingsColumnProps {
   form: WidgetForm;
@@ -134,14 +135,7 @@ function DatabaseGroup({ value, databases, onChange, usedOnly = false }: Databas
 function SizeGroup({ form, onForm }: Pick<SettingsColumnProps, 'form' | 'onForm'>) {
   return (
     <SettingsGroup title="editor.size">
-      <Segmented
-        label={t('widgets.width')}
-        value={form.width}
-        options={WIDTHS}
-        optionLabel={String}
-        optionName={(width) => t('editor.width_of').replace('{count}', String(width))}
-        onChange={(width) => onForm({ ...form, width })}
-      />
+      <WidthPicker value={form.width} onChange={(width) => onForm({ ...form, width })} />
       <Segmented
         label={t('widgets.height')}
         value={form.height}

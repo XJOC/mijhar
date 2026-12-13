@@ -1,4 +1,4 @@
-/* From a pointer to a cell or a size on a four-column grid, in either text direction. */
+/* From a pointer to a cell or a size on a 24-column grid, in either text direction. */
 import { COLUMNS, MAX_HEIGHT, type Cell } from './placement';
 
 export interface GridMetrics {

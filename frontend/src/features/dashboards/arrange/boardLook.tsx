@@ -5,7 +5,7 @@ import type { Layout, Widget } from '../../../api/types';
 import { t } from '../../../i18n';
 import { cardListTitle } from '../../editor/cardLabels';
 import { CardOverlay, type CardState } from './CardOverlay';
-import { freeCells, lastRow, readingOrder, type Box, type Cell } from './placement';
+import { COLUMNS, freeSlots, lastRow, readingOrder, type Box, type Cell } from './placement';
 import type { Session } from './session';
 import type { BoardLook, CardLook } from './store';
 import { describeCard, placeWords } from './words';
@@ -88,7 +88,7 @@ const SLOT =
 function Slots({ boxes, spaced, selected, onChoose }: { boxes: readonly Box[]; spaced: boolean; selected: boolean; onChoose: (cell: Cell) => void }) {
   const shape = spaced ? 'after:inset-0 after:rounded-md' : 'after:inset-1.5 after:rounded-sm';
   const aim = selected ? 'hover:after:border-accent hover:after:bg-accent/8' : '';
-  return freeCells(boxes, 1).map((cell) => (
+  return freeSlots(boxes).map((cell) => (
     <button
       key={`${String(cell.col)}-${String(cell.row)}`}
       type="button"
@@ -96,7 +96,7 @@ function Slots({ boxes, spaced, selected, onChoose }: { boxes: readonly Box[]; s
       tabIndex={-1}
       aria-label={t('arrange.slot').replace('{place}', placeWords(cell))}
       onClick={() => onChoose(cell)}
-      style={{ gridColumn: cell.col, gridRow: cell.row }}
+      style={{ gridColumn: `${String(cell.col)} / span ${String(cell.width)}`, gridRow: cell.row }}
       className={`${SLOT} ${shape} ${aim}`}
     />
   ));
@@ -107,8 +107,8 @@ function Rulers({ rows, spaced }: { rows: number; spaced: boolean }) {
   const text = 'font-mono text-mono-small text-muted';
   return (
     <>
-      <div aria-hidden="true" className={`col-start-2 row-start-1 grid grid-cols-4 items-end border-b border-seam pb-0.5 ${text} ${spaced ? 'gap-x-3' : 'gap-x-px'}`}>
-        {[1, 2, 3, 4].map((col) => (
+      <div aria-hidden="true" className={`col-start-2 row-start-1 grid grid-cols-24 items-end border-b border-seam pb-0.5 ${text} ${spaced ? 'gap-x-3' : 'gap-x-px'}`}>
+        {Array.from({ length: COLUMNS }, (_, i) => i + 1).map((col) => (
           <span key={col} className="text-center">
             {col}
           </span>
@@ -127,7 +127,7 @@ function Rulers({ rows, spaced }: { rows: number; spaced: boolean }) {
 
 function gridClass(layout: Layout, plan: boolean): string {
   const shape = layout === 'spaced' ? 'gap-3' : 'gap-px overflow-hidden rounded-md border border-seam bg-seam';
-  return `relative grid grid-cols-4 auto-rows-(--board-row) max-phone:hidden ${shape} ${plan ? 'col-start-2 row-start-2' : ''}`;
+  return `relative grid grid-cols-24 auto-rows-(--board-row) max-phone:hidden ${shape} ${plan ? 'col-start-2 row-start-2' : ''}`;
 }
 
 export function buildLook(input: LookInput): BoardLook {

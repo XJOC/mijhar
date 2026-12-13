@@ -1,4 +1,4 @@
-//! Where cards sit on the board's four columns (`012_arrange.sql`). Every
+//! Where cards sit on the board's 24 columns (`021_board_units.sql`). Every
 //! `grid_col` and `grid_row` written is decided here, by these rules:
 //!
 //! * the cards of one tab, or of a dashboard without tabs, are arranged as a

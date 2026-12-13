@@ -10,10 +10,6 @@ use crate::charts::Chart;
 use crate::classify::NativeCard;
 use crate::export::{self, Card, DashCard, Dashboard};
 
-/// Metabase lays dashboards on 24 columns (since version 0.46); mijhar on 4.
-const METABASE_COLUMNS: i64 = 24;
-const MIJHAR_COLUMNS: i64 = 4;
-
 /// Axes from the card's chart settings, where Metabase saved them.
 pub(crate) fn visual_config(card: &Card) -> VisualConfig {
     let settings = &card.visualization_settings;
@@ -40,11 +36,9 @@ pub(crate) fn visual_config(card: &Card) -> VisualConfig {
     }
 }
 
-/// Rounds a Metabase card width to the nearest of mijhar's 1 to 4 columns.
+/// Both boards use the same units, including thirds.
 pub(crate) fn width(size_x: i64) -> i64 {
-    let scaled = size_x.saturating_mul(MIJHAR_COLUMNS);
-    let rounded = scaled.saturating_add(METABASE_COLUMNS / 2) / METABASE_COLUMNS;
-    rounded.clamp(1, MIJHAR_COLUMNS)
+    size_x.clamp(1, bi_store::widget_rules::COLUMNS)
 }
 
 /// mijhar's 1 to 3 rows for a Metabase card height. Metabase rows are short:
@@ -153,7 +147,7 @@ mod tests {
             charts::chart(&funnel, None),
         );
         assert_eq!(input.chart_type, ChartType::Table);
-        assert_eq!((input.width, input.height), (2, 3));
+        assert_eq!((input.width, input.height), (12, 3));
     }
 
     #[test]
@@ -237,19 +231,19 @@ mod tests {
     }
 
     #[test]
-    fn width_rounds_to_four_columns() {
+    fn width_preserves_all_24_units() {
         let cases = [
             (0, 1),
-            (3, 1),
-            (6, 1),
-            (8, 1),
-            (9, 2),
-            (12, 2),
-            (15, 3),
-            (18, 3),
-            (21, 4),
-            (24, 4),
-            (30, 4),
+            (3, 3),
+            (6, 6),
+            (8, 8),
+            (9, 9),
+            (12, 12),
+            (15, 15),
+            (18, 18),
+            (21, 21),
+            (24, 24),
+            (30, 24),
         ];
         for (size_x, expected) in cases {
             assert_eq!(width(size_x), expected, "size_x {size_x}");

@@ -85,10 +85,10 @@ async fn visual_config_round_trip_and_project_ids() {
 }
 
 #[tokio::test]
-async fn width_outside_one_to_four_is_rejected() {
+async fn width_outside_the_grid_is_rejected() {
     let (_dir, pool) = common::fresh_db().await.unwrap();
     let place = place(&pool).await.unwrap();
-    for width in [0, 5] {
+    for width in [0, 25] {
         let mut bad = input("W", 0);
         bad.width = width;
         let err = widgets::create(&pool, place.dashboard_id, &bad)
@@ -106,7 +106,7 @@ async fn width_outside_one_to_four_is_rejected() {
         .await
         .unwrap();
     let mut bad = input("W", 0);
-    bad.width = 5;
+    bad.width = 25;
     let err = widgets::update(&pool, created.id, &bad).await.unwrap_err();
     assert!(matches!(err, TabError::Store(StoreError::Database(_))));
     let unchanged = widgets::get(&pool, created.id).await.unwrap();
@@ -201,7 +201,7 @@ fn text_card(chart_type: ChartType, body: &str, height: i64) -> WidgetInput {
         sql_query: String::new(),
         body: Some(body.to_owned()),
         visual_config: VisualConfig::default(),
-        width: 4,
+        width: 24,
         height,
         project_id: None,
         ..input("", 0)
@@ -240,7 +240,7 @@ async fn text_and_heading_cards_keep_their_body() {
 
     // A text card turns into a heading and back; the body follows.
     let mut heading_of_it = text_card(ChartType::Heading, "Title", 1);
-    heading_of_it.width = 4;
+    heading_of_it.width = 24;
     let turned = widgets::update(&pool, note.id, &heading_of_it)
         .await
         .unwrap();

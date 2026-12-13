@@ -155,7 +155,7 @@ mod tests {
                 "invalid_input",
             ),
             (
-                json!({ "widgets": [a, at(board.b, 4, 1, 2, 1)] }),
+                json!({ "widgets": [a, at(board.b, 24, 1, 2, 1)] }),
                 StatusCode::UNPROCESSABLE_ENTITY,
                 "invalid_input",
             ),

@@ -15,7 +15,7 @@ function widget(id: number, position: number): Widget {
     body: null,
     visual_config: { x: null, y: [], money: [] },
     position,
-    width: 2,
+    width: 12,
     height: 2,
     col: null,
     row: null,
@@ -37,36 +37,36 @@ describe('orderWidgets', () => {
 });
 
 describe('spanClass', () => {
-  it('spans as many of four columns as the width', () => {
+  it('spans as many of 24 columns as the width', () => {
     expect([1, 2, 3, 4].map((width) => spanClass(width, 'line'))).toEqual([
-      'col-span-1 max-phone:col-span-2',
-      'col-span-2 max-phone:col-span-2',
-      'col-span-3 max-phone:col-span-2',
-      'col-span-4 max-phone:col-span-2',
+      'col-span-1 max-phone:col-span-2 phone:@max-[720px]/board:col-span-24',
+      'col-span-2 max-phone:col-span-2 phone:@max-[720px]/board:col-span-24',
+      'col-span-3 max-phone:col-span-2 phone:@max-[720px]/board:col-span-24',
+      'col-span-4 max-phone:col-span-2 phone:@max-[720px]/board:col-span-24',
     ]);
   });
 
-  it('keeps a one-wide KPI at one of two columns on phones', () => {
-    expect(spanClass(1, 'kpi')).toBe('col-span-1 max-phone:col-span-1');
-    expect(spanClass(2, 'kpi')).toBe('col-span-2 max-phone:col-span-2');
+  it('keeps a compact KPI at one of two columns on phones', () => {
+    expect(spanClass(6, 'kpi')).toBe('col-span-6 max-phone:col-span-1 phone:@max-[720px]/board:col-span-12');
+    expect(spanClass(12, 'kpi')).toBe('col-span-12 max-phone:col-span-2 phone:@max-[720px]/board:col-span-24');
   });
 
-  it('clamps a width outside 1..4', () => {
-    expect(spanClass(0, 'table')).toBe('col-span-1 max-phone:col-span-2');
-    expect(spanClass(9, 'table')).toBe('col-span-4 max-phone:col-span-2');
+  it('clamps a width outside 1..24', () => {
+    expect(spanClass(0, 'table')).toBe('col-span-1 max-phone:col-span-2 phone:@max-[720px]/board:col-span-24');
+    expect(spanClass(25, 'table')).toBe('col-span-24 max-phone:col-span-2 phone:@max-[720px]/board:col-span-24');
   });
 
-  it('keeps a one-wide progress bar and gauge at one of two columns on phones, like a KPI', () => {
-    expect(spanClass(1, 'progress')).toBe('col-span-1 max-phone:col-span-1');
-    expect(spanClass(1, 'gauge')).toBe('col-span-1 max-phone:col-span-1');
-    expect(spanClass(2, 'progress')).toBe('col-span-2 max-phone:col-span-2');
-    expect(spanClass(3, 'gauge')).toBe('col-span-3 max-phone:col-span-2');
+  it('keeps a compact progress bar and gauge at one of two columns on phones, like a KPI', () => {
+    expect(spanClass(6, 'progress')).toBe('col-span-6 max-phone:col-span-1 phone:@max-[720px]/board:col-span-12');
+    expect(spanClass(6, 'gauge')).toBe('col-span-6 max-phone:col-span-1 phone:@max-[720px]/board:col-span-12');
+    expect(spanClass(12, 'progress')).toBe('col-span-12 max-phone:col-span-2 phone:@max-[720px]/board:col-span-24');
+    expect(spanClass(18, 'gauge')).toBe('col-span-18 max-phone:col-span-2 phone:@max-[720px]/board:col-span-24');
   });
 
-  it('gives a phone one column only to a one-wide KPI, progress bar or gauge, whatever the type or width', () => {
+  it('gives a phone one column only to a compact KPI, progress bar or gauge, whatever the type or width', () => {
     for (const type of TYPES) {
-      for (const width of [1, 2, 3, 4]) {
-        const half = ['kpi', 'progress', 'gauge'].includes(type) && width === 1;
+      for (let width = 1; width <= 24; width += 1) {
+        const half = ['kpi', 'progress', 'gauge'].includes(type) && width <= 8;
         expect(spanClass(width, type), `${type} ${String(width)}`).toContain(half ? 'max-phone:col-span-1' : 'max-phone:col-span-2');
       }
     }
@@ -104,6 +104,7 @@ describe('rowSpanClass', () => {
 
 describe('boardClass', () => {
   it('draws seams for a seamed board and gaps for a spaced one', () => {
+    expect(boardClass('seamed')).toContain('grid-cols-24');
     expect(boardClass('seamed')).toContain('gap-px');
     expect(boardClass('seamed')).toContain('border-seam');
     expect(boardClass('spaced')).toContain('gap-3');
@@ -141,6 +142,15 @@ describe('boardPlaces', () => {
       [1, { col: 3, row: 1 }],
       [3, { col: 2, row: 2 }],
     ]);
+  });
+
+  it('keeps narrow reading boards in flow even with saved coordinates', () => {
+    expect(boardClass('seamed', { fit: false })).toContain('@container/board');
+    expect(boardClass('seamed')).not.toContain('@container/board');
+    const placed = placedProps({ col: 17, row: 4 });
+    expect(placed.className).toContain('phone:@max-[720px]/board:row-start-auto');
+    expect(placed.className).toContain('phone:@max-[720px]/board:col-start-auto');
+    expect(spanClass(8, 'kpi')).toContain('phone:@max-[720px]/board:col-span-12');
   });
 
   it('holds the column and row for screens above 760px only', () => {

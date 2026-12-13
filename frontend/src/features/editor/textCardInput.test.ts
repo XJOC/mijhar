@@ -25,7 +25,7 @@ function saved(kind: 'text' | 'heading', tabId: number | null): Widget {
     body: kind === 'text' ? 'ملاحظة' : 'آخر الطلبات',
     visual_config: { x: null, y: [], money: [] },
     position: 5,
-    width: kind === 'text' ? 3 : 4,
+    width: kind === 'text' ? 3 : 24,
     height: kind === 'text' ? 1 : 1,
     col: null,
     row: null,
@@ -91,7 +91,7 @@ describe('what is sent', () => {
 
   it('creates a heading across the board and one row high, with the heading trimmed', () => {
     const form = { ...emptyTextForm('heading', null), heading: '  آخر الطلبات  ', width: 1, height: 3 };
-    expect(toNewTextCard(3, form, 0)).toMatchObject({ chart_type: 'heading', body: 'آخر الطلبات', width: 4, height: 1, tab_id: null });
+    expect(toNewTextCard(3, form, 0)).toMatchObject({ chart_type: 'heading', body: 'آخر الطلبات', width: 24, height: 1, tab_id: null });
   });
 
   it('keeps the text as written, spaces and all', () => {
@@ -115,7 +115,7 @@ describe('what is sent', () => {
 describe('reading a saved card back into the form', () => {
   it('puts a text card in the text field and a heading in the heading field', () => {
     expect(textFormOf(textCardOf(saved('text', 12)))).toEqual({ kind: 'text', text: 'ملاحظة', heading: '', tab_id: 12, width: 3, height: 1 });
-    expect(textFormOf(textCardOf(saved('heading', null)))).toEqual({ kind: 'heading', text: '', heading: 'آخر الطلبات', tab_id: null, width: 4, height: 1 });
+    expect(textFormOf(textCardOf(saved('heading', null)))).toEqual({ kind: 'heading', text: '', heading: 'آخر الطلبات', tab_id: null, width: 24, height: 1 });
   });
 });
 

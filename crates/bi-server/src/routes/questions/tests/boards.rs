@@ -217,7 +217,7 @@ async fn a_card_keeps_its_shape() {
         (saved, content.clone()),
         (saved, both.clone()),
         (saved, place(other, 2)),
-        (saved, place(id, 5)),
+        (saved, place(id, 25)),
         (own, place(id, 2)),
     ] {
         let uri = format!("{WIDGETS}/{card}");

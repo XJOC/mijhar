@@ -216,7 +216,7 @@ fn text_and_heading_cards_never_carry_a_definition() {
     let heading = WidgetInput {
         chart_type: ChartType::Heading,
         body: Some("Sales".to_owned()),
-        width: 4,
+        width: 24,
         height: 1,
         ..text.clone()
     };

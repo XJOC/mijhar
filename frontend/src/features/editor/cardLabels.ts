@@ -1,7 +1,7 @@
 import type { Widget } from '../../api/types';
 import type { IconName } from '../../components/icons';
-import { plural, t, type MessageKey } from '../../i18n';
-import { joinList } from '../../i18n/list';
+import { t, type MessageKey } from '../../i18n';
+import { sizeWords } from '../../i18n/list';
 import { cardOf } from '../dashboards/cardKind';
 import { firstLineOf } from '../dashboards/textFormat';
 import { CHART_TYPE_LABEL } from './chartTypes';
@@ -34,18 +34,6 @@ export function cardListTitle(widget: Widget): string {
   return line === '' ? t('widgets.text_empty') : line;
 }
 
-const WIDTH_WORDS: Record<number, MessageKey> = {
-  1: 'card_size.width_1',
-  2: 'card_size.width_2',
-  3: 'card_size.width_3',
-  4: 'card_size.width_4',
-};
-
-/** "2 columns and 1 row": the card's size in words. A heading spans the board and is one row. */
-export function cardSizeWords(widget: Widget): string {
-  if (widget.chart_type === 'heading') {
-    return t('card_size.width_4');
-  }
-  const width = t(WIDTH_WORDS[widget.width] ?? 'card_size.width_2');
-  return joinList([width, plural('table.rows', widget.height, String(widget.height))]);
+export function cardSizeWords(widget: Pick<Widget, 'chart_type' | 'width' | 'height'>): string {
+  return widget.chart_type === 'heading' ? t('card_size.full') : sizeWords(widget.width, widget.height);
 }

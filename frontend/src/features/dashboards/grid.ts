@@ -3,22 +3,31 @@ import type { CSSProperties } from 'react';
 import type { Layout, Widget } from '../../api/types';
 import type { Cell } from './arrange/placement';
 import { isKpiLike } from './cardKind';
+import { clampWidth, THIRD } from './units';
 
-// Literal class names, so Tailwind finds them in this file. Four columns, two
-// at 760px and below (DESIGN.md, Layout).
-const SPAN_CLASS = ['col-span-1', 'col-span-2', 'col-span-3', 'col-span-4'] as const;
+// Tailwind scans literal class names, including intermediate drag sizes.
+const SPAN_CLASS = [
+  'col-span-1', 'col-span-2', 'col-span-3', 'col-span-4', 'col-span-5', 'col-span-6',
+  'col-span-7', 'col-span-8', 'col-span-9', 'col-span-10', 'col-span-11', 'col-span-12',
+  'col-span-13', 'col-span-14', 'col-span-15', 'col-span-16', 'col-span-17', 'col-span-18',
+  'col-span-19', 'col-span-20', 'col-span-21', 'col-span-22', 'col-span-23', 'col-span-24',
+] as const;
 const ROW_SPAN_CLASS = ['row-span-1', 'row-span-2', 'row-span-3'] as const;
 
+// Only the two loading boards are direct children of busy status containers.
+// Their placeholders use four equal tracks until the actual spans arrive.
 // Rows have one fixed height (--board-row in tokens.css), so cards in a row line up.
-const BOARD_BASE = 'grid grid-cols-4 auto-rows-(--board-row) max-phone:grid-cols-2';
+const BOARD_BASE = 'grid grid-cols-24 auto-rows-(--board-row) phone:[[aria-busy=true]>&]:grid-cols-4 max-phone:grid-cols-2';
 
 /**
  * Seamed cells touch and the seam shows through a 1px gap; spaced cells sit
  * 12px apart, each with its own frame (DESIGN.md, Layout).
  */
-export function boardClass(layout: Layout, { fit = false }: { fit?: boolean } = {}): string {
-  // On phones a card that sizes to its words may take its rows past the unit.
-  const base = fit ? `${BOARD_BASE} max-phone:auto-rows-[minmax(var(--board-row),auto)]` : BOARD_BASE;
+export function boardClass(layout: Layout, options?: { fit: boolean }): string {
+  // Reading boards adapt to the space left by the sidebar. Editors and
+  // loading placeholders use the full-size proportions at any desktop width.
+  const grid = options === undefined ? BOARD_BASE : `${BOARD_BASE} @container/board`;
+  const base = options?.fit === true ? `${grid} max-phone:auto-rows-[minmax(var(--board-row),auto)]` : grid;
   return layout === 'spaced' ? `${base} gap-3` : `${base} gap-px overflow-hidden rounded-md border border-seam bg-panel`;
 }
 
@@ -36,11 +45,7 @@ export function orderWidgets<W extends Pick<Widget, 'position' | 'id'>>(widgets:
   return [...widgets].sort((a, b) => a.position - b.position || a.id - b.id);
 }
 
-function clampWidth(width: number): number {
-  return Math.min(Math.max(Math.trunc(width), 1), SPAN_CLASS.length);
-}
-
-/** A card's width on the four columns, as the board and the miniature both place it. */
+/** A card's width on the 24 columns, as the board and the miniature both place it. */
 export function columnSpan(width: number): string {
   return SPAN_CLASS[clampWidth(width) - 1] ?? SPAN_CLASS[0];
 }
@@ -52,14 +57,16 @@ export function rowSpan(height: number): string {
 }
 
 /**
- * The column span of a widget: its width on four columns; on two, a one-wide
+ * The column span of a widget: its width on 24 columns; on two, a quarter- or third-width
  * KPI, progress bar or gauge keeps one column (two per row) and everything else
  * spans both.
  */
 export function spanClass(width: number, kind: Widget['chart_type']): string {
   const columns = clampWidth(width);
-  const phone = isKpiLike(kind) && columns === 1 ? 'max-phone:col-span-1' : 'max-phone:col-span-2';
-  return `${columnSpan(width)} ${phone}`;
+  const responsive = isKpiLike(kind) && columns <= THIRD
+    ? 'max-phone:col-span-1 phone:@max-[720px]/board:col-span-12'
+    : 'max-phone:col-span-2 phone:@max-[720px]/board:col-span-24';
+  return `${columnSpan(width)} ${responsive}`;
 }
 
 /**
@@ -107,7 +114,7 @@ export function placedProps(place: Cell | undefined): { className: string; style
     return { className: '', style: undefined };
   }
   return {
-    className: 'phone:col-start-(--card-col) phone:row-start-(--card-row)',
+    className: 'phone:col-start-(--card-col) phone:row-start-(--card-row) phone:@max-[720px]/board:row-start-auto phone:@max-[720px]/board:col-start-auto',
     style: { '--card-col': place.col, '--card-row': place.row } as CSSProperties,
   };
 }

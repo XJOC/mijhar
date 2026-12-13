@@ -63,8 +63,8 @@ const tabbed = dashboard(
   [OVERVIEW, CITIES],
   [
     card(1, OVERVIEW, 'kpi', { title: 'الإيرادات' }),
-    card(2, OVERVIEW, 'text', { body: '### كيف تُحسب\nتفاصيل', width: 3, height: 2 }),
-    card(3, CITIES, 'heading', { body: 'المدن', width: 4 }),
+    card(2, OVERVIEW, 'text', { body: '### كيف تُحسب\nتفاصيل', width: 18, height: 2 }),
+    card(3, CITIES, 'heading', { body: 'المدن', width: 24 }),
     card(4, CITIES, 'table', { title: 'أداء المدن' }),
   ],
 );
@@ -91,7 +91,7 @@ test('the address names the tab the editor opens on, as the board does', () => {
 
 test('names a text card by its first line and a heading by its text, with their kind in words and the heading with no size', () => {
   const overview = text(render(tabbed, '?tab=11'));
-  expect(overview).toContain(`${t('widgets.type_text')}، ${t('card_size.width_3')} و${'صفان'}`);
+  expect(overview).toContain(`${t('widgets.type_text')}، ${t('card_size.three_quarters')} و${'صفان'}`);
   const cities = text(render(tabbed, '?tab=12'));
   expect(cities).toContain(t('widgets.type_heading'));
   expect(cities).not.toContain(`${t('widgets.type_heading')}،`);
@@ -101,7 +101,7 @@ test('every card has the select that moves it to another tab, naming the card', 
   const html = render(tabbed, '?tab=11');
   expect(html).toContain(`aria-label="${t('tabs.card_move_label').replace('{card}', 'الإيرادات')}"`);
   expect(html).toContain(`aria-label="${t('tabs.card_move_label').replace('{card}', 'كيف تُحسب')}"`);
-  expect(html.match(/<option value="12"/g)).toHaveLength(2);
+  expect(html.match(/<option value="12">المدن/g)).toHaveLength(2);
 });
 
 test('a tab has a menu button naming it, and the strip can add a tab', () => {

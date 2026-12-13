@@ -4,6 +4,7 @@ import type { ChartProblem } from '../dashboards/charts/problem';
 import { isBlank, type FieldErrors } from '../admin/validate';
 import { databaseOf, type QueryWidget } from '../dashboards/cardKind';
 import { tabWidgets } from '../dashboards/tabs';
+import { HALF } from '../dashboards/units';
 import { initialAxes, rareType, validAxes } from './rareAxes';
 import { configProblem, visualFor, visualOnType } from './typeConfig';
 import type { CardAccess } from './useBuilderCard';
@@ -17,7 +18,7 @@ export interface WidgetForm {
   visual_config: VisualConfig;
   /** The query behind a clicked mark; blank means the card has none (saved as null). */
   rows_sql: string;
-  /** 1 to 4 board columns. */
+  /** 1 to 24 board units. */
   width: number;
   /** 1 to 3 board rows. */
   height: number;
@@ -29,9 +30,6 @@ export interface WidgetForm {
 
 /** The saved content of a card or of a question, as the editor opens it. */
 export type SavedContent = Pick<QueryWidget, 'title' | 'chart_type' | 'sql_query' | 'visual_config' | 'rows_sql' | 'width' | 'height' | 'project_id' | 'builder' | 'rows'>;
-
-/** The default width of `widgets.width` in the schema. */
-const NEW_WIDGET_WIDTH = 2;
 
 /** DESIGN.md: one row suits a KPI and a progress bar, two a chart. */
 export function defaultHeight(chartType: ChartType): number {
@@ -49,7 +47,7 @@ export function emptyWidget(projectId: number, builder: BuilderDef | null = null
     sql_query: '',
     visual_config: { x: null, y: [], money: [] },
     rows_sql: '',
-    width: NEW_WIDGET_WIDTH,
+    width: HALF,
     height: defaultHeight('table'),
     project_id: projectId,
     builder,

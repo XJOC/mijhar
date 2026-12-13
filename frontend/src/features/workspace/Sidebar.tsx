@@ -34,7 +34,11 @@ function Places({ tree, admin }: { tree: Tree; admin: boolean }) {
     <>
       <Favorites projects={projects} />
       <ProjectsTree projects={projects} place={place} canCreate={admin} />
-      {seesDatabases(databases, admin) && <DatabasesLink />}
+      {seesDatabases(databases, admin) && (
+        <div className="border-t border-seam pt-3">
+          <DatabasesLink />
+        </div>
+      )}
     </>
   );
 }
@@ -90,10 +94,10 @@ export function Sidebar({ user, tree, onHide, hidden }: SidebarProps) {
   return (
     <nav
       aria-label={t('nav.sidebar')}
-      className={`flex min-h-0 flex-col border-e border-seam bg-bg text-control max-phone:flex-1 max-phone:border-e-0 ${hidden ? 'phone:hidden' : ''}`}
+      className={`flex min-h-0 flex-col border-e border-seam bg-panel text-control max-phone:flex-1 max-phone:border-e-0 ${hidden ? 'phone:hidden' : ''}`}
     >
       <div className={`flex h-13 shrink-0 items-center gap-1 pe-2 max-phone:pe-2.5 ${settings ? 'ps-2.5' : 'ps-4.5 max-phone:hidden'}`}>
-        {settings ? <BackHome /> : <span className="font-semibold">{t('nav.sidebar')}</span>}
+        {settings ? <BackHome /> : <span className="text-label font-medium text-muted">{t('nav.sidebar')}</span>}
         <button
           type="button"
           aria-label={t('column.hide')}
@@ -104,7 +108,7 @@ export function Sidebar({ user, tree, onHide, hidden }: SidebarProps) {
           <Icon name="panelStart" className="ltr:-scale-x-100" />
         </button>
       </div>
-      <div ref={body} className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto overscroll-contain px-2.5 pb-3 max-phone:pt-2">
+      <div ref={body} className="flex min-h-0 flex-1 flex-col gap-4 overflow-auto overscroll-contain px-2.5 pb-3 max-phone:pt-2">
         {settings ? (
           <SettingsMenu />
         ) : (

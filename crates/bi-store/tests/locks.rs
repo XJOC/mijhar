@@ -143,7 +143,7 @@ async fn the_databases_of_the_sql_on_the_cards_are_listed_once() {
     sqlx::query(
         "INSERT INTO widgets (dashboard_id, question_id, text_kind, body, width, height) VALUES \
          (?1, ?2, NULL, NULL, 2, 2), (?1, NULL, 'text', 'b', 2, 2), \
-         (?1, NULL, 'heading', 'h', 4, 1)",
+         (?1, NULL, 'heading', 'h', 24, 1)",
     )
     .bind(dashboard)
     .bind(question)
