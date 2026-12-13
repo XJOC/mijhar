@@ -1,6 +1,7 @@
 //! The report lines for what the import moves beyond SQL cards: tabs, text
 //! and heading cards, the new chart types and where filter values come from.
 
+use std::collections::BTreeMap;
 use std::fmt::{self, Formatter};
 
 use bi_store::models::ChartType;
@@ -9,6 +10,21 @@ use crate::charts::Ignored;
 use crate::filter_values::ValuesSkip;
 use crate::plan::{Plan, PlannedDashboard, TabSkip};
 use crate::text_cards::TextSkip;
+
+// Count placements, like the dashboard totals. Keys borrow the display
+// names from the size-limited card export, one entry per distinct type.
+pub(super) fn retyped(f: &mut Formatter<'_>, plan: &Plan) -> fmt::Result {
+    let mut counts = BTreeMap::new();
+    for (_, display) in plan.dashboards.iter().flat_map(|board| &board.retyped) {
+        *counts.entry(display.as_str()).or_insert(0usize) += 1;
+    }
+    let total: usize = counts.values().sum();
+    writeln!(f, "* بطاقات صارت جدولاً لأن نوع رسمها غير مدعوم: {total}")?;
+    for (display, count) in counts {
+        writeln!(f, "  * {display}: {count}")?;
+    }
+    Ok(())
+}
 
 /// Counts for the totals section.
 pub(super) fn numbers(f: &mut Formatter<'_>, plan: &Plan) -> fmt::Result {
@@ -49,6 +65,12 @@ pub(super) fn numbers(f: &mut Formatter<'_>, plan: &Plan) -> fmt::Result {
 
 /// The lines under one new dashboard.
 pub(super) fn details(f: &mut Formatter<'_>, planned: &PlannedDashboard) -> fmt::Result {
+    for (title, display) in &planned.retyped {
+        writeln!(
+            f,
+            "  * «{title}» صارت جدولاً، ونوعها في Metabase هو {display}"
+        )?;
+    }
     for (name, reason) in &planned.tabs_skipped {
         let why = match reason {
             TabSkip::NoCards => "لم تُنقل أي بطاقة منه",

@@ -186,6 +186,7 @@ async fn a_dry_run_writes_nothing_and_reports_everything() {
         "* لوحات جديدة: 2",
         "* لوحات لم تُنقل: 1",
         "* بطاقات جديدة: 7",
+        "* بطاقات صارت جدولاً لأن نوع رسمها غير مدعوم: 1\n  * sankey: 1\n",
         "* بطاقات لم تُنقل: 5",
         "* أسئلة محفوظة جديدة: 8",
         "* لا تعرضها أي لوحة: 1",
@@ -223,6 +224,7 @@ async fn apply_writes_the_dashboard_and_a_second_run_adds_nothing() {
     let (_dir, db, pool, _) = setup().await.unwrap();
     let first = stdout(import(&db, &["--apply"])).unwrap();
     assert!(first.contains("الوضع: كتابة"));
+    assert!(first.contains("  * sankey: 1\n"));
 
     // Each collection is a project, whatever database its cards read. The
     // card of the root collection is on no dashboard.
@@ -264,6 +266,7 @@ async fn apply_writes_the_dashboard_and_a_second_run_adds_nothing() {
     assert_eq!(roots(&pool).await.unwrap().len(), 2);
     assert_eq!(widgets::list(&pool, dashboard.id).await.unwrap().len(), 4);
     assert!(second.contains("* لوحات جديدة: 0"));
+    assert!(!second.contains("  * sankey:"));
     assert!(second.contains("* لوحات موجودة من قبل (تُخطّيت): 2"));
     assert!(second.contains("«Sales» (رقم 1): لوحة بالعنوان نفسه في «Sales»"));
 }
