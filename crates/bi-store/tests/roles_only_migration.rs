@@ -91,19 +91,14 @@ async fn each_person_ends_on_one_role_and_the_database_opens() {
     assert!(broken.is_empty());
 }
 
-async fn named_roles(path: &Path, names: &[&str]) {
-    write_old(path).await.unwrap();
-    let mut conn = SqliteConnectOptions::new()
-        .filename(path)
-        .connect()
-        .await
-        .unwrap();
+async fn named_roles(path: &Path, names: &[&str]) -> common::TestResult<()> {
+    write_old(path).await?;
+    let mut conn = SqliteConnectOptions::new().filename(path).connect().await?;
     for name in names {
         sqlx::query("INSERT INTO roles (name) VALUES (?)")
             .bind(name)
             .execute(&mut conn)
-            .await
-            .unwrap();
+            .await?;
     }
     sqlx::raw_sql(
         "UPDATE users SET role_id = 2 WHERE id = 2;
@@ -111,9 +106,9 @@ async fn named_roles(path: &Path, names: &[&str]) {
          INSERT INTO role_projects (role_id, project_id) VALUES (2, 1);",
     )
     .execute(&mut conn)
-    .await
-    .unwrap();
-    conn.close().await.unwrap();
+    .await?;
+    conn.close().await?;
+    Ok(())
 }
 
 #[tokio::test]
@@ -121,7 +116,7 @@ async fn a_legacy_role_keeps_its_users_and_grants_when_its_name_is_reserved() {
     for name in ["مدير", "مشاهد"] {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("app.db");
-        named_roles(&path, &[name]).await;
+        named_roles(&path, &[name]).await.unwrap();
         let pool = bi_store::db::open(&path).await.unwrap();
         let people = users::list(&pool).await.unwrap();
         let user = |id| people.iter().find(|u| u.id == id).unwrap();
@@ -149,7 +144,9 @@ async fn a_legacy_role_keeps_its_users_and_grants_when_its_name_is_reserved() {
 async fn upgrading_a_backup_skips_taken_suffixes_and_reopening_changes_nothing() {
     let dir = tempfile::tempdir().unwrap();
     let original = dir.path().join("old.db");
-    named_roles(&original, &["مدير", "مشاهد", "مدير (2)", "مشاهد (3)"]).await;
+    named_roles(&original, &["مدير", "مشاهد", "مدير (2)", "مشاهد (3)"])
+        .await
+        .unwrap();
     let copy = dir.path().join("copy.db");
     bi_store::db::backup(&original, copy.to_str().unwrap())
         .await
@@ -185,7 +182,7 @@ async fn upgrading_a_backup_skips_taken_suffixes_and_reopening_changes_nothing()
 async fn a_failed_upgrade_leaves_the_original_role_name_intact() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("old.db");
-    named_roles(&path, &["مدير"]).await;
+    named_roles(&path, &["مدير"]).await.unwrap();
     let options = SqliteConnectOptions::new().filename(&path);
     let mut conn = options.connect().await.unwrap();
     // A dangling grant makes the final foreign-key check reject the migration.
