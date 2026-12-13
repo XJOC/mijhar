@@ -149,6 +149,14 @@ You need [Docker Desktop](https://www.docker.com/products/docker-desktop/) and a
 
 Then build your dashboards. Everything Mijhar keeps, including the key that encrypts your database passwords, stays in the `mijhar-data` volume, so it survives restarts and updates. Only this computer can open the address. To share Mijhar with colleagues, run it on a server: the [install guide](docs/deploy/install.md) covers that, the Linux binary with systemd, building from source and backups. To move from Metabase, see [docs/deploy/metabase.md](docs/deploy/metabase.md) (in Arabic for now).
 
+## Draft questions and dashboards with your assistant
+
+Attach the [Mijhar authoring guide](frontend/public/llms.txt) and a description of the relevant tables, columns and types. Keep customer rows and connection details private.
+
+> Read the guide and draft a monthly sales dashboard with total sales, the top ten cities and a region filter. Ask about the database engine, the definition of sales and any missing fields. Give me the SQL for each question and the Mijhar request bodies in order. Stop before saving.
+
+Review each query in the editor, save the questions and add them to a dashboard, or use an authorized API client. The guide produces a draft for review. There is no automatic chat import.
+
 ## Moving from Metabase
 
 Run [`mijhar import-metabase --url <metabase-url>`](docs/deploy/metabase.md) without `--apply` first to preview which questions, dashboards and filters can move.
