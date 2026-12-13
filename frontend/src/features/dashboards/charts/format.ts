@@ -228,14 +228,25 @@ function readDate(label: string): DateLabel | null {
  */
 export function formatDateLabels(labels: readonly string[]): string[] {
   const dates = labels.map(readDate);
-  const years = new Set(dates.map((date) => date?.year).filter((year) => year !== undefined));
-  const day = years.size > 1 ? dayYearFormat : dayFormat;
+  const firstYear = dates.find((date) => date !== null)?.year;
+  const spansYears = dates.some((date) => date !== null && date.year !== firstYear);
+  const day = spansYears ? dayYearFormat : dayFormat;
+  // Adjacent samples often share a UTC day. Keep just its label for this axis.
+  let lastDay: number | undefined;
+  let written = '';
   return labels.map((label, index) => {
     const parsed = dates[index];
     if (parsed === null || parsed === undefined) {
       return label;
     }
-    const written = parsed.hasDay ? day.format(parsed.date) : monthFormat.format(parsed.date);
+    if (!parsed.hasDay) {
+      return monthFormat.format(parsed.date);
+    }
+    const stamp = parsed.date.getTime();
+    if (stamp !== lastDay) {
+      written = day.format(stamp);
+      lastDay = stamp;
+    }
     return parsed.time === null ? written : `${written} ${parsed.time}`;
   });
 }
