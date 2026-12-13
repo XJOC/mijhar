@@ -26,8 +26,43 @@ pub async fn open(path: &Path) -> Result<SqlitePool, StoreError> {
         .max_connections(MAX_CONNECTIONS)
         .connect_with(options)
         .await?;
-    MIGRATOR.run(&pool).await?;
+    migrate(&pool).await?;
     Ok(pool)
+}
+
+// Only stores between the introduction of custom roles and the move to
+// one role per user have users.role_id. The published migration must keep
+// its checksum. A temporary trigger runs the rename inside its transaction,
+// so a failed upgrade also rolls back the rename and keeps the role IDs.
+async fn migrate(pool: &SqlitePool) -> Result<(), StoreError> {
+    let mut conn = pool.acquire().await?;
+    let legacy: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM pragma_table_info('users') WHERE name = 'role_id')",
+    )
+    .fetch_one(&mut *conn)
+    .await?;
+    if legacy {
+        conn.close_on_drop();
+        // One candidate per role suffices: the colliding role itself cannot
+        // already occupy one of the numbered names.
+        sqlx::raw_sql(
+            "CREATE TEMP TRIGGER preserve_custom_role BEFORE INSERT ON main.roles
+             WHEN NEW.name IN ('مدير', 'مشاهد')
+             BEGIN
+                 UPDATE roles SET name = (
+                     SELECT candidate FROM (
+                         SELECT NEW.name || ' (' || (row_number() OVER (ORDER BY id) + 1) || ')' AS candidate,
+                                id FROM roles
+                     ) WHERE candidate NOT IN (SELECT name FROM roles)
+                     ORDER BY id LIMIT 1
+                 ) WHERE name = NEW.name;
+             END;",
+        )
+        .execute(&mut *conn)
+        .await?;
+    }
+    MIGRATOR.run(&mut *conn).await?;
+    Ok(())
 }
 
 /// Writes a consistent copy of the whole database at `source` into `dest`
