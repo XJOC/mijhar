@@ -49,3 +49,7 @@
 ### مطابقة نتيجة الاستعلام مع خيارات الرسم
 
 - `frontend/src/features/dashboards/charts/regionNames.ts` و`frontend/src/features/dashboards/charts/regions.ts` و`frontend/src/features/editor/rareAxes.ts` و`frontend/src/features/editor/TypeTiles.tsx`
+
+### بيانات مطابقة أسماء المناطق العربية الثابتة عند تبديل لغة الواجهة
+
+- `frontend/src/features/dashboards/charts/regionAliases.json` و`frontend/src/features/dashboards/charts/regionNames.ts` و`frontend/src/features/dashboards/charts/regions.ts`
