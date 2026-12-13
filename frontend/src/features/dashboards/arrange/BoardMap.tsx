@@ -3,9 +3,8 @@ import type { CSSProperties, PointerEvent } from 'react';
 
 import type { Widget } from '../../../api/types';
 import { plural, t } from '../../../i18n';
-import { joinList } from '../../../i18n/list';
 import { cardListTitle } from '../../editor/cardLabels';
-import { freeCells, lastRow, readingOrder, type Box, type Cell } from './placement';
+import { freeSlots, lastRow, readingOrder, type Box, type Cell } from './placement';
 import type { Session } from './session';
 import { describeCard, placeWords } from './words';
 
@@ -16,7 +15,7 @@ export interface MapActions {
 }
 
 // A row holds the two title lines of a card one row tall.
-const GRID = 'grid grid-cols-4 auto-rows-[48px] gap-0.75';
+const GRID = 'grid grid-cols-24 auto-rows-[48px] gap-0.75';
 const BLOCK = 'flex min-w-0 cursor-grab touch-none select-none items-start overflow-hidden rounded-sm border px-1.5 py-0.75 text-start text-label-small leading-[1.35] transition-colors duration-150 ease-standard';
 
 function blockClass(selected: boolean, landing: boolean): string {
@@ -54,14 +53,13 @@ function Block({ widget, box, session, actions }: { widget: Widget; box: Box; se
   );
 }
 
-/** "4 أعمدة وصفان": the board's size above the map. */
 function MapHead({ rows }: { rows: number }) {
   // An empty board still draws one row of free cells.
   const drawn = Math.max(rows, 1);
   return (
     <div className="flex items-center justify-between gap-3">
       <h2 className="text-title font-semibold">{t('arrange.map')}</h2>
-      <span className="text-label text-muted">{joinList([t('arrange.four_columns'), plural('table.rows', drawn, String(drawn))])}</span>
+      <span className="text-label text-muted">{plural('table.rows', drawn, String(drawn))}</span>
     </div>
   );
 }
@@ -73,15 +71,8 @@ export function BoardMap({ widgets, session, actions }: { widgets: readonly Widg
   return (
     <>
       <MapHead rows={rows} />
-      <div className="max-phone:max-h-[38vh] max-phone:overflow-auto">
+      <div className="max-h-[32dvh] overflow-auto max-phone:max-h-[23dvh]">
         <div className="grid grid-cols-[18px_minmax(0,1fr)] gap-x-1 max-phone:grid-cols-[minmax(0,1fr)]">
-          <div aria-hidden="true" className={`col-start-2 grid h-4.5 grid-cols-4 items-end gap-x-0.75 max-phone:col-start-1 ${ruler}`}>
-            {[1, 2, 3, 4].map((col) => (
-              <span key={col} className="text-center">
-                {col}
-              </span>
-            ))}
-          </div>
           <div aria-hidden="true" className={`col-start-1 grid auto-rows-[48px] gap-y-0.75 max-phone:hidden ${ruler}`}>
             {Array.from({ length: rows + 1 }, (_, index) => (
               <span key={index} className="grid place-items-center">
@@ -90,14 +81,14 @@ export function BoardMap({ widgets, session, actions }: { widgets: readonly Widg
             ))}
           </div>
           <div data-map="" aria-label={t('arrange.map')} role="group" className={`col-start-2 max-phone:col-start-1 ${GRID}`}>
-            {freeCells(session.boxes, 1).map((cell) => (
+            {freeSlots(session.boxes).map((cell) => (
               <button
                 key={`${String(cell.col)}-${String(cell.row)}`}
                 type="button"
                 data-free=""
                 aria-label={t('arrange.slot').replace('{place}', placeWords(cell))}
                 onClick={() => actions.chooseCell(cell)}
-                style={{ gridColumn: cell.col, gridRow: cell.row }}
+                style={{ gridColumn: `${String(cell.col)} / span ${String(cell.width)}`, gridRow: cell.row }}
                 className={`rounded-sm border border-dashed border-prev ${session.selected === null ? '' : 'hover:border-accent hover:bg-accent/8'}`}
               />
             ))}
