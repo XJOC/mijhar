@@ -80,6 +80,7 @@ debug = 0
 incremental = false
 
 [profile.release]
+strip = "symbols"
 lto = "thin"
 codegen-units = 1
 # `panic` stays "unwind" on purpose: "abort" barely changes resident memory,
