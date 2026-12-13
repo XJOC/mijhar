@@ -46,12 +46,38 @@ COPY --from=web /build/frontend/dist frontend/dist
 RUN find crates tools -name '*.rs' -exec touch {} + \
     && cargo build --release --locked -p bi-server
 
-# --- Runtime base, shared by the image and the memory check ------------------
-FROM debian:13.2-slim AS base
+# --- Debian files for deployment and measurement -----------------------------
+FROM debian:13.2-slim AS system
 RUN groupadd --system --gid 10001 mijhar \
     && useradd --system --uid 10001 --gid mijhar --no-create-home \
         --home-dir /var/lib/mijhar --shell /usr/sbin/nologin mijhar \
     && install -d -o mijhar -g mijhar -m 0750 /var/lib/mijhar
+
+# Keep the tools used by docs/deploy/backup.md, including the restore shell.
+# Resolve their libraries and the ELF loader on the target architecture.
+FROM system AS runtime-files
+COPY --from=server /build/target/release/mijhar /usr/local/bin/mijhar
+RUN set -eu; \
+    set -- /bin/sh /bin/install /bin/mv /bin/chown /bin/chmod /bin/rm; \
+    ldd /usr/local/bin/mijhar "$@" > /tmp/linked; \
+    if grep -q 'not found' /tmp/linked; then cat /tmp/linked; exit 1; fi; \
+    install -d -m 1777 /rootfs/tmp; \
+    awk '$2 == "=>" {print $3} $1 ~ /^\// && $2 ~ /^\(/ {print $1}' /tmp/linked \
+        | sort -u | xargs cp -L --parents -t /rootfs; \
+    cp -L --parents "$@" /lib/*-linux-gnu/libnss_files.so.2 /lib/*-linux-gnu/libnss_dns.so.2 \
+        /etc/passwd /etc/group /etc/nsswitch.conf /etc/host.conf /etc/gai.conf \
+        /etc/localtime /etc/os-release /rootfs; \
+    cp -a --parents /var/lib/mijhar /usr/share/zoneinfo /usr/lib/locale \
+        /usr/share/common-licenses /usr/share/doc/*/copyright /rootfs
+
+# sqlite3 seeds the admin's session and counts query_logs rows.
+FROM system AS check-tools
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl procps sqlite3 \
+    && rm -rf /var/lib/apt/lists/*
+
+# --- Identical server, allocator settings and user for both targets ----------
+FROM scratch AS base
 COPY --from=server /build/target/release/mijhar /usr/local/bin/mijhar
 # Every thread opens its own glibc arena that stays reserved after a peak;
 # two arenas keep that inside the memory budget (PROJECT_PLAN.md 7-12).
@@ -63,23 +89,21 @@ ENV MALLOC_ARENA_MAX=2 \
     MALLOC_MMAP_THRESHOLD_=65536 \
     BIND_ADDR=0.0.0.0:8080 \
     DATABASE_PATH=/var/lib/mijhar/mijhar.db
-WORKDIR /var/lib/mijhar
 USER 10001:10001
 
-# --- Memory check (`just mem-linux`): the runtime plus curl, ps, sqlite3 -----
-# sqlite3 seeds the admin's session and counts query_logs rows.
+# --- Memory check (`just mem-linux`) -----------------------------------------
 FROM base AS memcheck
-USER root
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends curl procps sqlite3 \
-    && rm -rf /var/lib/apt/lists/*
+COPY --from=check-tools / /
 COPY scripts/mem-check.sh scripts/mem-load.sh /usr/local/bin/
-USER 10001:10001
+WORKDIR /var/lib/mijhar
 ENV BIN=/usr/local/bin/mijhar
 ENTRYPOINT ["/usr/local/bin/mem-check.sh"]
 
 # --- Runtime (default target) -------------------------------------------------
 FROM base AS runtime
+COPY --from=runtime-files /rootfs/ /
+WORKDIR /var/lib/mijhar
+RUN ["/usr/local/bin/mijhar", "--version"]
 VOLUME ["/var/lib/mijhar"]
 EXPOSE 8080
 ENTRYPOINT ["/usr/local/bin/mijhar"]

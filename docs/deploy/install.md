@@ -27,6 +27,8 @@ docker run -d --name mijhar --restart unless-stopped \
 
 The image is built for `linux/amd64` and `linux/arm64`. Replace `latest` with a version such as `v2.0.0` to pin it. `latest` is the newest stable release; pre-releases such as `v2.0.0-beta.1` never take it and are pulled only by their version.
 
+The runtime image includes Debian's glibc, time zones and the shell tools used for [backup and restore](backup.md). Run health checks from the host. The image omits the package manager and general debugging tools.
+
 ## 2. On a server: Docker with a settings file
 
 To share Mijhar with colleagues, run it on a server behind a reverse proxy that serves HTTPS (section 7): the session cookie is `Secure`, and browsers send it over plain HTTP only to `localhost`. Put the server's settings in a file named `mijhar.env` (section 3). At least `PUBLIC_URL`, the address your colleagues open:
@@ -112,7 +114,7 @@ sudo systemctl enable --now mijhar
 
 The server listens on `127.0.0.1:8080` and keeps its database in `/var/lib/mijhar/mijhar.db`, and its key in `/var/lib/mijhar/secret.key` when `SECRET_KEY` is not set (systemd creates the folder). The unit and Docker image set `MALLOC_ARENA_MAX=2` and `MALLOC_MMAP_THRESHOLD_=65536` so glibc can release 64 KiB result chunks after use. Set both variables if you start the binary another way on Linux with glibc.
 
-Check that the server is running with the following commands.
+Check that the server is running.
 
 ```sh
 curl http://127.0.0.1:8080/api/v1/health
