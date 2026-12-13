@@ -10,7 +10,7 @@ export interface PivotFields {
   value: string;
 }
 
-interface Pivot {
+export interface Pivot {
   rows: string[];
   cols: string[];
   cells: (string | null)[][];
