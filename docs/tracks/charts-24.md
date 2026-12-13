@@ -27,3 +27,7 @@
 ### اختبارات العقد والتخزين
 
 - `crates/bi-store/tests/rare_charts.rs` و`crates/bi-store/tests/widget_rules.rs` و`crates/bi-store/src/json_fields.rs`
+
+### تحقق المحرر ورسائل التقارير
+
+- `frontend/src/features/editor/SettingsColumn.tsx` و`frontend/src/features/editor/widgetInput.ts` و`frontend/src/features/editor/typeColumns.test.tsx` و`frontend/src/features/editor/useCardDraft.ts` و`frontend/src/features/admin/reports/CardsGroup.tsx` و`frontend/src/features/editor/rareAxes.ts`
