@@ -17,12 +17,12 @@ function columns(type: Parameters<typeof ColumnsGroup>[0]['type'], visual: Visua
   return renderToStaticMarkup(<ColumnsGroup type={type} visual={visual} result={from} onVisual={() => undefined} />);
 }
 
-test('the picker shows the eleven types in one grid, each as a pressed-or-not tile', () => {
+test('the picker shows the fifteen types in one grid, each as a pressed-or-not tile', () => {
   const html = renderToStaticMarkup(<TypeTiles value="gauge" onChange={() => undefined} />);
-  expect(html.match(/<button/g)).toHaveLength(11);
-  expect(CHART_TYPES).toHaveLength(11);
+  expect(html.match(/<button/g)).toHaveLength(15);
+  expect(CHART_TYPES).toHaveLength(15);
   expect(html.match(/aria-pressed="true"/g)).toHaveLength(1);
-  for (const label of ['تقدم', 'عدّاد', 'أعمدة أفقية', 'مركّب', 'قمع']) {
+  for (const label of ['تقدم', 'عدّاد', 'أعمدة أفقية', 'مركّب', 'قمع', 'محوري', 'تدفق', 'شلال', 'خريطة المناطق']) {
     expect(html).toContain(label);
   }
 });
