@@ -97,7 +97,7 @@ Dashboard admins can download the layout as YAML. The file describes tabs, filte
 
 ## Draft questions and dashboards with your assistant
 
-Attach the [Mijhar authoring guide](frontend/public/llms.txt) and a description of the relevant tables, columns and types. Keep customer rows and connection details private.
+Share the [direct link to the Mijhar authoring guide](https://raw.githubusercontent.com/XJOC/mijhar/main/frontend/public/llms.txt) in your chat. If your assistant cannot open links, download the file and attach it. Describe the relevant tables, columns and types. Keep customer rows and connection details private.
 
 > Read the guide and draft a monthly sales dashboard with total sales, the top ten cities and a region filter. Ask about the database engine, the definition of sales and any missing fields. Give me the SQL for each question and the Mijhar request bodies in order. Stop before saving.
 
@@ -120,6 +120,8 @@ Review the report before adding `--apply`. Mijhar understands `{{variable}}` and
 [Import steps in English](docs/deploy/install.md#12-moving-from-metabase) · [Full migration guide in Arabic](docs/deploy/metabase.md)
 
 ## Roadmap
+
+**Planned** · [Model Context Protocol (MCP)](PROJECT_PLAN.md#mcp) support will let your assistant draft questions and dashboards within your Mijhar permissions. This integration is not yet available.
 
 <div align="center">
 <img src="docs/assets/progress-en.svg" width="576" alt="Mijhar 2.4.0. Version 1 shipped. All 9 selected Metabase features, 3 database drivers, 6 installation and language items, and 8 other version 2 items are complete." />
