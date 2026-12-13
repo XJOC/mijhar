@@ -33,11 +33,11 @@ We timed startup and measured local Docker images on the same Apple silicon Mac 
 <div align="center">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/speed-en-dark.png" />
-  <img src="docs/assets/speed-en-light.png" width="540" alt="Docker startup took 6 seconds for Mijhar and 227 seconds for Metabase. Local images were 51 MB and 1.94 GB respectively." />
+  <img src="docs/assets/speed-en-light.png" width="540" alt="Docker startup took 6 seconds for Mijhar and 227 seconds for Metabase. Local images were 51 MB and 1.94 GB respectively. Memory at rest was 49 MiB for Mijhar and about 1.6 GB for Metabase." />
 </picture>
 </div>
 
-In a **separate memory test** on Linux arm64, Mijhar 2.4.0 used **49.30&nbsp;MiB** after one minute at rest (median of three runs) and peaked at **83.58&nbsp;MiB** under load.
+Memory comes from two separate tests. Mijhar 2.4.0 on Linux arm64 used **49.30&nbsp;MiB** after one minute at rest following a load test (median of three runs) and peaked at **83.58&nbsp;MiB** under load. Metabase used **about 1.6&nbsp;GB** at idle with no dashboards, in the Docker test above. The workloads differed, and Mijhar's was the heavier one.
 
 <details>
 <summary>Memory measurements and download sizes</summary>

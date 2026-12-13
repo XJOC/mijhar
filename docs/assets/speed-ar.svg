@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 472 256" width="472" height="256" role="img" aria-labelledby="title desc" lang="ar">
-  <title id="title">مِجهَر 2.3 وMetabase في Docker</title>
-  <desc id="desc">الجاهزية خلال 6 ثوانٍ مقابل 227 ثانية. حجم الصورة المحلية 51 ميغابايت مقابل 1.94 غيغابايت.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 472 383" width="472" height="383" role="img" aria-labelledby="title desc" lang="ar">
+  <title id="title">مِجهَر وMetabase: الجاهزية والحجم والذاكرة</title>
+  <desc id="desc">الجاهزية خلال 6 ثوانٍ مقابل 227 ثانية. حجم الصورة المحلية 51 ميغابايت مقابل 1.94 غيغابايت. الذاكرة وقت الهدوء 49 MiB مقابل نحو 1.6 GB.</desc>
   <style>
     .panel { fill: #fff; stroke: #cfd4da; }
     text { font: 500 19px -apple-system, BlinkMacSystemFont, 'Segoe UI', Tahoma, Arial, sans-serif; fill: #3a414b; }
@@ -17,7 +17,7 @@
       rect.other { fill: #6b727d; }
     }
   </style>
-  <rect class="panel" x=".5" y=".5" width="471" height="255" rx="12" />
+  <rect class="panel" x=".5" y=".5" width="471" height="382" rx="12" />
   <text class="heading" x="454" y="34" direction="rtl">زمن الجاهزية</text>
   <text class="mijhar" x="454" y="68" text-anchor="end">مِجهَر</text>
   <rect class="mijhar" x="343" y="55" width="7" height="12" rx="3" />
@@ -33,4 +33,12 @@
   <text class="other" x="454" y="227" text-anchor="end">Metabase</text>
   <rect class="other" x="100" y="214" width="250" height="12" rx="3" />
   <text class="value" x="18" y="227">1.94 GB</text>
+  <path class="panel" d="M18 254H454" />
+  <text class="heading" x="454" y="288" direction="rtl">الذاكرة وقت الهدوء</text>
+  <text class="mijhar" x="454" y="322" text-anchor="end">مِجهَر</text>
+  <rect class="mijhar" x="342" y="309" width="8" height="12" rx="3" />
+  <text class="value" x="18" y="322">49 MiB</text>
+  <text class="other" x="454" y="354" text-anchor="end">Metabase</text>
+  <rect class="other" x="100" y="341" width="250" height="12" rx="3" />
+  <text class="value" x="18" y="354">1.6 GB</text>
 </svg>

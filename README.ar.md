@@ -33,11 +33,11 @@
 <div align="center">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/speed-ar-dark.png" />
-  <img src="docs/assets/speed-ar-light.png" width="540" alt="بلغ زمن الجاهزية في Docker ست ثوانٍ لمِجهَر مقابل 227 ثانية لـ Metabase، وحجم الصورة المحلية 51 ميغابايت مقابل 1.94 غيغابايت." />
+  <img src="docs/assets/speed-ar-light.png" width="540" alt="بلغ زمن الجاهزية في Docker ست ثوانٍ لمِجهَر مقابل 227 ثانية لـ Metabase، وحجم الصورة المحلية 51 ميغابايت مقابل 1.94 غيغابايت، والذاكرة وقت الهدوء 49 MiB لمِجهَر مقابل نحو 1.6 GB لـ Metabase." />
 </picture>
 </div>
 
-في **اختبار مستقل للذاكرة** على Linux arm64، بلغ وسيط استهلاك مِجهَر 2.4.0 بعد دقيقة خمول <strong dir="ltr">49.30&nbsp;MiB</strong> في ثلاث جولات، ووصلت الذروة أثناء الحمل إلى <strong dir="ltr">83.58&nbsp;MiB</strong>.
+أرقام الذاكرة من اختبارين منفصلين. على Linux arm64، بلغ وسيط استهلاك مِجهَر 2.4.0 بعد دقيقة خمول تلت اختبار حمل <strong dir="ltr">49.30&nbsp;MiB</strong> في ثلاث جولات، ووصلت الذروة أثناء الحمل إلى <strong dir="ltr">83.58&nbsp;MiB</strong>. واستهلك Metabase نحو <strong dir="ltr">1.6&nbsp;GB</strong> في الخمول بلا لوحات، في اختبار Docker نفسه أعلاه. اختلف الحمل بين الاختبارين، وكان حمل مِجهَر هو الأثقل.
 
 <details>
 <summary>قياسات الذاكرة وأحجام التنزيل</summary>
