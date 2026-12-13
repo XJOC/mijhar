@@ -25,9 +25,9 @@ EnvironmentFile=/etc/mijhar/mijhar.env
 # Every thread opens its own glibc arena that stays reserved after a peak;
 # two arenas keep that inside the 50 MB budget (PROJECT_PLAN.md 7-12).
 Environment=MALLOC_ARENA_MAX=2
-# Match the 64 KiB output chunks so glibc can return them to the system
-# after use, as it does with the larger Argon2 allocation.
-Environment=MALLOC_MMAP_THRESHOLD_=65536
+# Match Docker so glibc can return both full 64 KiB output chunks and
+# smaller buffers to the system after use.
+Environment=MALLOC_MMAP_THRESHOLD_=16384
 # Creates /var/lib/mijhar owned by the service user; the SQLite file, its WAL
 # and, without SECRET_KEY, the password key secret.key live there.
 StateDirectory=mijhar

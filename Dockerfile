@@ -81,12 +81,12 @@ FROM scratch AS base
 COPY --from=server /build/target/release/mijhar /usr/local/bin/mijhar
 # Every thread opens its own glibc arena that stays reserved after a peak;
 # two arenas keep that inside the memory budget (PROJECT_PLAN.md 7-12).
-# Match the 64 KiB output chunks in bi-engine. At 128 KiB even a large
-# result consists of allocations below the threshold and can stay resident
-# after the last response. This also covers the 9 MiB Argon2 allocation.
+# A fixed 16 KiB threshold covers both full 64 KiB output chunks and
+# smaller buffers. Matching only full chunks left little headroom after
+# the mixed workload (docs/reports/perf-linux.md).
 # 0.0.0.0 only inside the container: the published port decides exposure.
 ENV MALLOC_ARENA_MAX=2 \
-    MALLOC_MMAP_THRESHOLD_=65536 \
+    MALLOC_MMAP_THRESHOLD_=16384 \
     BIND_ADDR=0.0.0.0:8080 \
     DATABASE_PATH=/var/lib/mijhar/mijhar.db
 USER 10001:10001
