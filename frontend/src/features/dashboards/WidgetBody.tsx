@@ -17,6 +17,13 @@ const HBarChart = lazy(() => import('./charts/HBarChart').then((module) => ({ de
 const FunnelChart = lazy(() => import('./charts/FunnelChart').then((module) => ({ default: module.FunnelChart })));
 const ComboChart = lazy(() => import('./charts/ComboChart').then((module) => ({ default: module.ComboChart })));
 
+const PivotChart = lazy(() => import('./charts/PivotChart').then((module) => ({ default: module.PivotChart })));
+const SankeyChart = lazy(() => import('./charts/SankeyChart').then((module) => ({ default: module.SankeyChart })));
+const RegionChart = lazy(() => import('./charts/RegionChart').then((module) => ({ default: module.RegionChart })));
+const WaterfallChart = lazy(() => import('./charts/WaterfallChart').then((module) => ({ default: module.WaterfallChart })));
+
+const CHARTS = { combo: ComboChart, gauge: GaugeCard, pivot: PivotChart, sankey: SankeyChart, map: RegionChart, waterfall: WaterfallChart };
+
 interface WidgetBodyProps {
   /** What the drawing reads; the editor's preview passes its unsaved card. */
   widget: Pick<QueryWidget, 'title' | 'chart_type' | 'visual_config' | 'width' | 'height'>;
@@ -42,18 +49,25 @@ export function WidgetBody({ widget, result, stamp }: WidgetBodyProps) {
       ) : (
         <KpiCard result={result} money={visual.money} better={visual.better} />
       );
+    case 'combo':
+    case 'gauge':
+    case 'pivot':
+    case 'sankey':
+    case 'map':
+    case 'waterfall': {
+      const Chart = CHARTS[type];
+      return (
+        <Loaded kind={type}>
+          <Chart result={result} visual={visual} title={title} rows={rows} />
+        </Loaded>
+      );
+    }
     case 'table':
       return <MarkTable result={result} money={visual.money} category={visual.x} />;
     case 'progress':
       return (
         <Loaded kind={type}>
           <ProgressCard result={result} visual={visual} title={title} />
-        </Loaded>
-      );
-    case 'gauge':
-      return (
-        <Loaded kind={type}>
-          <GaugeCard result={result} visual={visual} title={title} rows={rows} />
         </Loaded>
       );
     case 'hbar':
@@ -66,12 +80,6 @@ export function WidgetBody({ widget, result, stamp }: WidgetBodyProps) {
       return (
         <Loaded kind={type}>
           <FunnelChart result={result} visual={visual} rows={rows} />
-        </Loaded>
-      );
-    case 'combo':
-      return (
-        <Loaded kind={type}>
-          <ComboChart result={result} visual={visual} title={title} rows={rows} />
         </Loaded>
       );
     case 'line':

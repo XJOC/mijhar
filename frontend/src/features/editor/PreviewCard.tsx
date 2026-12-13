@@ -51,7 +51,7 @@ const INERT_TOOLS = cardTools({
 });
 
 // The loading shapes of these types are their own (charts.md, "Four states").
-const NEW_TYPES: readonly ChartType[] = ['progress', 'gauge', 'hbar', 'funnel', 'combo'];
+const NEW_TYPES: readonly ChartType[] = ['progress', 'gauge', 'hbar', 'funnel', 'combo', 'pivot', 'waterfall', 'sankey', 'map'];
 
 function Message({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (

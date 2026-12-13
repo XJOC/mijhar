@@ -79,6 +79,10 @@ function queryBody(widget: QueryWidget, result: QueryResult, box: Box, ctx: Card
   switch (type) {
     case 'kpi':
       return visual.kpi_mode === 'series' ? kpiSeriesBody(result, visual, ctx.paint) : kpiBody(result, visual, ctx.paint);
+    case 'pivot':
+    case 'sankey':
+    case 'map':
+    case 'waterfall':
     case 'table':
       return result.rows.length === 0 ? emptyBody(ctx.paint) : tableCard(result, box, ctx.paint);
     case 'hbar':

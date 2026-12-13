@@ -73,7 +73,7 @@ export function rowSpanClass(height: number, kind?: Widget['chart_type']): strin
   if (kind === 'text') {
     return `${span} max-phone:row-span-1`;
   }
-  return kind === 'funnel' && rows === 1 ? `${span} max-phone:row-span-2` : span;
+  return kind !== undefined && ['funnel', 'pivot', 'waterfall', 'sankey', 'map'].includes(kind) && rows === 1 ? `${span} max-phone:row-span-2` : span;
 }
 
 /** A tab is arranged when every card has a place; a tab with one that has none flows as a whole. */
