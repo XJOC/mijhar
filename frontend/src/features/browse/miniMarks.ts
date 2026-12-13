@@ -15,10 +15,14 @@ export function markOf(type: OutlineCard[2]): MarkKind {
       return 'line';
     case 'bar':
     case 'hbar':
+    case 'waterfall':
+    case 'sankey':
     case 'funnel':
       return 'bars';
     case 'pie':
       return 'ring';
+    case 'pivot':
+    case 'map':
     case 'table':
     case 'text':
     case 'heading':

@@ -73,15 +73,36 @@ def dataset_query:
       else keep(["lib/type", "native", "template-tags"]) | edit("template-tags"; template_tags)
       end));
 
-# The chart settings the import and the parity charts read. column_settings
-# is kept whole: its keys name columns and its values are formatting
-# options. viz-keys.json counts every other key by name.
-def card_settings:
-  keep(["graph.dimensions", "graph.metrics", "pie.dimension", "pie.metric", "scalar.field",
-        "stackable.stack_type", "graph.show_goal", "graph.goal_value",
-        "funnel.dimension", "funnel.metric", "funnel.type", "gauge.segments", "progress.goal",
-        "scalar.comparisons", "scalar.switch_positive_negative",
-        "column_settings", "series_settings"])
+# Never store nested metadata in a column reference. An invalid setting
+# remains null so the importer cannot silently substitute a default.
+def chart_names: type == "string" or (type == "array" and all(.[]; type == "string"));
+
+def valid_option:
+  .key as $key | .value |
+  if $key == "pivot_table.column_split" then
+    type == "object" and all(to_entries[];
+      (.key | IN("rows", "columns", "values", "measures")) and (.value | chart_names))
+  elif ($key | IN("pivot_table.show_row_totals", "pivot_table.show_column_totals",
+                  "waterfall.show_total")) then type == "boolean"
+  elif ($key | IN("map.type", "map.region")) then type == "string"
+  else chart_names end;
+
+# Match the Rust fetch filter, including the flag for options left out.
+def card_settings($rare):
+  ["pivot_table.column_split", "pivot_table.show_row_totals", "pivot_table.show_column_totals",
+   "sankey.source", "sankey.target", "sankey.value",
+   "waterfall.dimension", "waterfall.metric", "waterfall.show_total",
+   "map.type", "map.region", "map.dimension", "map.metric"] as $extra
+  | . as $before
+  | keep(["graph.dimensions", "graph.metrics", "pie.dimension", "pie.metric", "scalar.field",
+          "stackable.stack_type", "graph.show_goal", "graph.goal_value",
+          "funnel.dimension", "funnel.metric", "funnel.type", "gauge.segments", "progress.goal",
+          "scalar.comparisons", "scalar.switch_positive_negative",
+          "column_settings", "series_settings"] + (if $rare then $extra else [] end))
+  | if $rare and type == "object" then
+      with_entries(if (.key | IN($extra[])) and (valid_option | not) then .value = null else . end)
+      | if length < ($before | length) then .["mijhar.chart_options_omitted"] = true else . end
+    else . end
   | edit("series_settings"; each_value(keep(["display", "axis"])));
 
 # type tells a model from a question; older Metabase versions mark a model
@@ -91,7 +112,8 @@ def card:
         "collection", "dataset_query", "visualization_settings"])
   | edit("collection"; keep(["name"]))
   | edit("dataset_query"; dataset_query)
-  | edit("visualization_settings"; card_settings);
+  | ((.display? // null) | IN("pivot", "map", "sankey", "waterfall")) as $rare
+  | edit("visualization_settings"; card_settings($rare));
 
 # Where a collection sits and whether it is one user's own. location is the
 # path of the ids above it, such as /4/7/. personal says only that it has an

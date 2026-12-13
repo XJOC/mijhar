@@ -11,6 +11,7 @@ import { GaugeColumns } from './GaugeColumns';
 import { HBarColumns } from './HBarColumns';
 import { KpiColumns } from './KpiColumns';
 import { clearAxes, keepSaved, needsAxes, shownAxes, toggleY, valueColumns, xColumns, type ShownAxes } from './previewInput';
+import { RareColumns } from './RareColumns';
 import { ProgressColumns } from './ProgressColumns';
 import type { TypeColumnsProps } from './typeColumns';
 
@@ -62,6 +63,11 @@ function PlainColumns({ type, visual, result, label, onVisual }: TypeColumnsProp
 
 function ColumnsOf({ type, ...props }: TypeColumnsProps & { type: ChartType }) {
   switch (type) {
+    case 'pivot':
+    case 'sankey':
+    case 'map':
+    case 'waterfall':
+      return <RareColumns {...props} type={type} />;
     case 'kpi':
       return <KpiColumns {...props} />;
     case 'progress':

@@ -9,6 +9,8 @@ const NUMBER = { icon: 'kpi', shows: 'report.shows.number' } as const;
 const SERIES = { icon: 'line', shows: 'report.shows.series' } as const;
 const TOP = { icon: 'bars', shows: 'report.shows.top' } as const;
 
+const TABLE = { icon: 'table', shows: 'report.shows.table' } as const;
+
 const IN_EMAIL: Record<ChartType, { icon: IconName; shows: MessageKey }> = {
   kpi: NUMBER,
   progress: NUMBER,
@@ -20,7 +22,11 @@ const IN_EMAIL: Record<ChartType, { icon: IconName; shows: MessageKey }> = {
   hbar: TOP,
   pie: TOP,
   funnel: TOP,
-  table: { icon: 'table', shows: 'report.shows.table' },
+  table: TABLE,
+  pivot: TABLE,
+  waterfall: TABLE,
+  sankey: TABLE,
+  map: TABLE,
 };
 
 interface CardsGroupProps {

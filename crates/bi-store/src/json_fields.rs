@@ -83,6 +83,25 @@ pub struct VisualConfig {
     /// Every type but `text` and `heading`. Absent means `Auto`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub click: Option<Click>,
+    /// Pivot row labels come from x. Column labels use a distinct dimension.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub col_col: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub totals: Option<PivotTotals>,
+    /// A flow starts at x and ends at target.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub first_is_total: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub end_total: Option<bool>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PivotTotals {
+    pub rows: bool,
+    pub cols: bool,
 }
 
 /// What clicking a mark does. `Off` turns both the board filter and the rows

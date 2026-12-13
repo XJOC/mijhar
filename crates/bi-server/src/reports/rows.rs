@@ -117,7 +117,12 @@ impl<'a> Reader<'a> {
             ChartType::Line | ChartType::Area | ChartType::Combo => {
                 Keep::Series(VecDeque::with_capacity(LAST))
             }
-            ChartType::Table => Keep::Table {
+            // A ranked bar summary would lose the second dimension or the order of changes.
+            ChartType::Table
+            | ChartType::Pivot
+            | ChartType::Waterfall
+            | ChartType::Sankey
+            | ChartType::Map => Keep::Table {
                 rows: Vec::with_capacity(TABLE_ROWS),
                 count: 0,
             },
@@ -498,15 +503,23 @@ mod tests {
         );
         let mut cfg = config(None, &[]);
         cfg.money = vec!["name".to_owned(), "c".to_owned()];
-        let Body::Table(table) = read(&json, ChartType::Table, &cfg).body else {
-            panic!()
-        };
-        assert_eq!(table.columns, ["id", "name", "a", "b"]);
-        assert!(table.more_columns && table.cut);
-        assert_eq!(table.count, 12);
-        assert_eq!(table.rows.len(), TABLE_ROWS);
-        assert_eq!(table.rows[1], ["1", "name 1", "", "true"]);
-        assert_eq!(table.money, [false, true, false, false]);
+        for kind in [
+            ChartType::Table,
+            ChartType::Pivot,
+            ChartType::Map,
+            ChartType::Waterfall,
+            ChartType::Sankey,
+        ] {
+            let Body::Table(table) = read(&json, kind, &cfg).body else {
+                panic!("expected a bounded source table for {kind:?}")
+            };
+            assert_eq!(table.columns, ["id", "name", "a", "b"]);
+            assert!(table.more_columns && table.cut);
+            assert_eq!(table.count, 12);
+            assert_eq!(table.rows.len(), TABLE_ROWS);
+            assert_eq!(table.rows[1], ["1", "name 1", "", "true"]);
+            assert_eq!(table.money, [false, true, false, false]);
+        }
     }
 
     #[test]

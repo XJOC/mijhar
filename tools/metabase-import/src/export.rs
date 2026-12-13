@@ -121,6 +121,41 @@ pub(crate) struct VisualizationSettings {
     pub(crate) stack_type: Option<Value>,
     /// Keyed by series (column) name, each with its own `display` and `axis`.
     pub(crate) series_settings: Option<Value>,
+    // A column split can also be a list of unresolved field references. Keep
+    // its shape until the chart can refuse it without losing the question.
+    #[serde(flatten, deserialize_with = "chart_extras")]
+    pub(crate) extra: serde_json::Map<String, Value>,
+}
+
+pub(crate) const CHART_OPTIONS: &[&str] = &[
+    "pivot_table.column_split",
+    "pivot_table.show_row_totals",
+    "pivot_table.show_column_totals",
+    "sankey.source",
+    "sankey.target",
+    "sankey.value",
+    "waterfall.dimension",
+    "waterfall.metric",
+    "waterfall.show_total",
+    "map.type",
+    "map.region",
+    "map.dimension",
+    "map.metric",
+];
+
+pub(crate) const OMITTED: &str = "mijhar.chart_options_omitted";
+
+fn chart_extras<'de, D>(deserializer: D) -> Result<serde_json::Map<String, Value>, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    let mut extra = serde_json::Map::deserialize(deserializer)?;
+    let count = extra.len();
+    extra.retain(|key, _| CHART_OPTIONS.contains(&key.as_str()));
+    if extra.len() != count {
+        extra.insert(OMITTED.into(), Value::Bool(true));
+    }
+    Ok(extra)
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]

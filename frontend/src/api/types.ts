@@ -118,6 +118,12 @@ export interface GaugeRange {
  * absent means the default.
  */
 export interface VisualConfig {
+  /** A pivot's row dimension and a flow's source are x. Both use y[0] as their measure. */
+  col_col?: string;
+  target?: string;
+  totals?: { rows: boolean; cols: boolean };
+  first_is_total?: boolean;
+  end_total?: boolean;
   x: string | null;
   y: string[];
   /** Columns shown as riyal amounts; the server sends [] for widgets saved without it. */
@@ -142,7 +148,7 @@ export interface VisualConfig {
 export type ClickMode = 'auto' | 'off';
 
 /** Matches `ChartType` in bi-store. */
-export type ChartType = 'kpi' | 'line' | 'bar' | 'area' | 'pie' | 'table' | 'hbar' | 'combo' | 'funnel' | 'gauge' | 'progress';
+export type ChartType = 'kpi' | 'line' | 'bar' | 'area' | 'pie' | 'table' | 'hbar' | 'combo' | 'funnel' | 'gauge' | 'progress' | 'pivot' | 'waterfall' | 'sankey' | 'map';
 
 /** The two card kinds that hold text and never run a query (PROJECT_PLAN.md section 6, `004_tabs_cards.sql`). */
 export type TextCardType = 'text' | 'heading';

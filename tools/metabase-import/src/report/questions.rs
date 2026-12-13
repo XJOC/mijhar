@@ -5,7 +5,7 @@ use std::collections::HashSet;
 use std::fmt::{self, Formatter};
 
 use super::{card_reason, is_existing};
-use crate::charts::{Change, Ignored};
+use crate::charts::Change;
 use crate::plan::{Apart, Plan};
 
 pub(super) fn section(f: &mut Formatter<'_>, plan: &Plan) -> fmt::Result {
@@ -88,10 +88,7 @@ fn loose(f: &mut Formatter<'_>, plan: &Plan) -> fmt::Result {
             None => {}
         }
         for kind in &question.ignored {
-            let what = match kind {
-                Ignored::Stacking => "التكديس",
-                Ignored::Comparison => "مقارنة غير الفترة السابقة",
-            };
+            let what = kind.description();
             writeln!(f, "* السؤال «{title}» (بلا لوحة): {what} لا يُنقل")?;
         }
     }

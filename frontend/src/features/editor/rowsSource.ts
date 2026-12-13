@@ -2,7 +2,7 @@ import type { ChartType, DashboardFilter, QueryResult, VisualConfig } from '../.
 import type { MessageKey } from '../../i18n';
 
 /** The types whose marks can be clicked: the others have no category (a KPI, a progress bar, a gauge). */
-const WITH_MARKS: readonly ChartType[] = ['line', 'bar', 'area', 'pie', 'table', 'hbar', 'combo', 'funnel'];
+const WITH_MARKS: readonly ChartType[] = ['line', 'bar', 'area', 'pie', 'table', 'hbar', 'combo', 'funnel', 'pivot', 'waterfall', 'map', 'sankey'];
 
 export function hasMarks(type: ChartType): boolean {
   return WITH_MARKS.includes(type);
