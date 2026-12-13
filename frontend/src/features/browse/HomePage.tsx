@@ -55,7 +55,7 @@ function Home() {
     <>
       <div className="flex flex-wrap items-center gap-2">
         <ShowColumnButton />
-        <h1 className="text-headline font-semibold">{t('nav.home')}</h1>
+        <h1 className="text-board-title font-semibold max-phone:text-headline">{t('nav.home')}</h1>
         {tree.isSuccess && tree.data.projects.length > 0 && <NewProjectButton className="ms-auto" />}
       </div>
       {editing.kind === 'new-folder' && (
@@ -67,7 +67,7 @@ function Home() {
         <h2 id="home-recent" className="mt-6.5 mb-2.5 text-title font-semibold">
           {t('home.recent')}
         </h2>
-        {(tree.isPending || (tree.isSuccess && recent.isPending)) && <TileSkeletons count={4} className={RECENT_COLUMNS} />}
+        {(tree.isPending || (tree.isSuccess && recent.isPending)) && <TileSkeletons count={3} className={RECENT_COLUMNS} />}
         {tree.isError && <ErrorState error={tree.error} onRetry={() => void tree.refetch()} />}
         {tree.isSuccess && recent.isError && <ErrorState error={recent.error} onRetry={() => void recent.refetch()} />}
         {tree.isSuccess && recent.isSuccess && <Opened tree={tree.data} recent={recent.data} />}
