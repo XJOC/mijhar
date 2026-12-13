@@ -45,3 +45,7 @@
 ### ترشيح الأسئلة وتنبيهات النقل
 
 - `tools/metabase-import/src/fetch/filter.rs` و`tools/metabase-import/src/report/questions.rs` و`tools/metabase-import/src/report/parity.rs`
+
+### مطابقة نتيجة الاستعلام مع خيارات الرسم
+
+- `frontend/src/features/dashboards/charts/regionNames.ts` و`frontend/src/features/dashboards/charts/regions.ts` و`frontend/src/features/editor/rareAxes.ts` و`frontend/src/features/editor/TypeTiles.tsx`
