@@ -211,8 +211,8 @@ async fn widget_count(pool: &SqlitePool) -> common::TestResult<i64> {
 async fn a_failing_widget_leaves_no_dashboard_and_no_widget() {
     let (_dir, pool) = common::fresh_db().await.unwrap();
     let folder = folder_id(&pool).await.unwrap();
-    // A width outside 1 to 4 fails the schema's CHECK on the third insert.
-    let three = [widget("a", 0, 2), widget("b", 1, 2), widget("c", 2, 9)];
+    // A width outside 1 to 24 fails the schema's CHECK on the third insert.
+    let three = [widget("a", 0, 2), widget("b", 1, 2), widget("c", 2, 25)];
 
     let result = dashboards::create_with_widgets(&pool, folder, &input("D", vec![]), &three).await;
     assert!(result.is_err());
