@@ -11,9 +11,10 @@ pub use cadence::{Cadence, Weekdays};
 pub use runs::*;
 
 use sqlx::types::chrono::NaiveDateTime;
-use sqlx::{FromRow, Sqlite, SqlitePool, Transaction};
+use sqlx::{FromRow, Sqlite, SqliteExecutor, SqlitePool, Transaction};
 
 use super::alerts::{MAX_RECIPIENTS, Recipient};
+use super::widgets;
 use crate::error::StoreError;
 use crate::json_fields::{self, PublicFilters};
 
@@ -107,6 +108,24 @@ pub struct ReportInput {
     pub recipients: Vec<i64>,
 }
 
+/// Take the write lock before checking the destination so a move to the trash
+/// cannot slip between validation and the write. The foreign key also accepts
+/// trashed dashboards.
+async fn begin_save(
+    pool: &SqlitePool,
+    input: &ReportInput,
+) -> Result<Transaction<'static, Sqlite>, StoreError> {
+    if input.recipients.len() > MAX_RECIPIENTS {
+        return Err(StoreError::Conflict);
+    }
+    let mut tx = widgets::begin_save(pool).await?;
+    sqlx::query("SELECT 1 FROM dashboards WHERE id = ?")
+        .bind(input.dashboard_id)
+        .fetch_one(&mut *tx)
+        .await?;
+    Ok(tx)
+}
+
 /// Stores a report and its recipients in one transaction. A missing
 /// dashboard or user is `NotFound`; the 201st report, or more than 50
 /// recipients, is `Conflict`.
@@ -115,10 +134,7 @@ pub async fn create(
     input: &ReportInput,
     created_by: i64,
 ) -> Result<Report, StoreError> {
-    if input.recipients.len() > MAX_RECIPIENTS {
-        return Err(StoreError::Conflict);
-    }
-    let mut tx = pool.begin().await?;
+    let mut tx = begin_save(pool, input).await?;
     let id: Option<i64> = sqlx::query_scalar(
         "INSERT INTO report_schedules (dashboard_id, name, cadence, weekdays, month_day, hour, \
          filters_json, hidden_widgets_json, paused_at, next_run_at, created_by) \
@@ -143,9 +159,7 @@ pub async fn create(
     .fetch_optional(&mut *tx)
     .await?;
     let id = id.ok_or(StoreError::Conflict)?;
-    add_recipients(&mut tx, id, &input.recipients).await?;
-    tx.commit().await?;
-    get(pool, id).await
+    finish_save(tx, id, &input.recipients).await
 }
 
 /// Replaces the definition and the recipients. Whoever stays in the list
@@ -153,16 +167,15 @@ pub async fn create(
 /// the report. The runs stay; the next send is the new one, and a pending
 /// retry of the old definition is dropped.
 pub async fn update(pool: &SqlitePool, id: i64, input: &ReportInput) -> Result<Report, StoreError> {
-    if input.recipients.len() > MAX_RECIPIENTS {
-        return Err(StoreError::Conflict);
-    }
-    let mut tx = pool.begin().await?;
+    let mut tx = begin_save(pool, input).await?;
     let done = sqlx::query(
         "UPDATE report_schedules SET dashboard_id = ?1, name = ?2, cadence = ?3, weekdays = ?4, \
          month_day = ?5, hour = ?6, filters_json = ?7, hidden_widgets_json = ?8, \
          paused_at = CASE WHEN ?9 THEN COALESCE(paused_at, datetime('now')) END, \
          next_run_at = CASE WHEN ?9 THEN NULL ELSE ?10 END, \
-         retry_at = NULL, retry_attempt = 0, updated_at = datetime('now') WHERE id = ?11",
+         retry_at = NULL, retry_attempt = 0, updated_at = datetime('now') \
+         WHERE id = ?11 \
+           AND EXISTS (SELECT 1 FROM dashboards d WHERE d.id = report_schedules.dashboard_id)",
     )
     .bind(input.dashboard_id)
     .bind(&input.name)
@@ -188,25 +201,26 @@ pub async fn update(pool: &SqlitePool, id: i64, input: &ReportInput) -> Result<R
     .bind(json_fields::encode(&input.recipients)?)
     .execute(&mut *tx)
     .await?;
-    add_recipients(&mut tx, id, &input.recipients).await?;
-    tx.commit().await?;
-    get(pool, id).await
+    finish_save(tx, id, &input.recipients).await
 }
 
 /// New users join; a user already in the list is left as they are.
-async fn add_recipients(
-    tx: &mut Transaction<'_, Sqlite>,
+async fn finish_save(
+    mut tx: Transaction<'_, Sqlite>,
     schedule_id: i64,
     user_ids: &[i64],
-) -> Result<(), StoreError> {
+) -> Result<Report, StoreError> {
     for user_id in user_ids {
         sqlx::query("INSERT OR IGNORE INTO report_recipients (schedule_id, user_id) VALUES (?, ?)")
             .bind(schedule_id)
             .bind(user_id)
-            .execute(&mut **tx)
+            .execute(&mut *tx)
             .await?;
     }
-    Ok(())
+    // A move after commit must not turn a successful save into NotFound.
+    let report = read(&mut *tx, schedule_id).await?;
+    tx.commit().await?;
+    Ok(report)
 }
 
 /// The reports of the dashboards that are not in the trash, with `$rest`
@@ -221,9 +235,13 @@ macro_rules! select_reports {
 }
 
 pub async fn get(pool: &SqlitePool, id: i64) -> Result<Report, StoreError> {
+    read(pool, id).await
+}
+
+async fn read(executor: impl SqliteExecutor<'_>, id: i64) -> Result<Report, StoreError> {
     let row: Option<ReportRow> = sqlx::query_as(select_reports!("WHERE s.id = ?"))
         .bind(id)
-        .fetch_optional(pool)
+        .fetch_optional(executor)
         .await?;
     row.ok_or(StoreError::NotFound)?.try_into()
 }

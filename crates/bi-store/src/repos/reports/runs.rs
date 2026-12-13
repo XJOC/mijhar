@@ -138,8 +138,8 @@ pub async fn due(
 
 /// Takes the report for a send: writes its next send time and clears the
 /// pending retry, so a crash during the send neither repeats it nor retries
-/// it again. `false` when it is no longer due (paused, deleted, or taken
-/// already).
+/// it again. Returns `false` without changing either time if the report is
+/// no longer due or its dashboard went to the trash since `due`.
 pub async fn claim(
     pool: &SqlitePool,
     id: i64,
@@ -150,7 +150,8 @@ pub async fn claim(
         "UPDATE report_schedules SET \
          next_run_at = CASE WHEN next_run_at <= ?2 THEN ?3 ELSE next_run_at END, \
          retry_at = NULL \
-         WHERE id = ?1 AND paused_at IS NULL AND (next_run_at <= ?2 OR retry_at <= ?2)",
+         WHERE id = ?1 AND paused_at IS NULL AND (next_run_at <= ?2 OR retry_at <= ?2) \
+           AND EXISTS (SELECT 1 FROM dashboards d WHERE d.id = report_schedules.dashboard_id)",
     )
     .bind(id)
     .bind(now)
