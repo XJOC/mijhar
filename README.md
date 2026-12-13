@@ -6,7 +6,7 @@
 
 **A lightweight, open-source alternative to Metabase**
 
-Read-only SQL dashboards and a table explorer for MySQL and MariaDB, in one small binary.
+Read-only SQL dashboards and a table explorer for MySQL, MariaDB, PostgreSQL and SQLite in one small binary.
 
 [![Release](https://img.shields.io/github/v/release/XJOC/mijhar?style=flat-square&color=4cb5d5)](https://github.com/XJOC/mijhar/releases)
 [![License](https://img.shields.io/badge/license-MIT-4cb5d5?style=flat-square)](LICENSE)
@@ -14,12 +14,16 @@ Read-only SQL dashboards and a table explorer for MySQL and MariaDB, in one smal
 ![React](https://img.shields.io/badge/React-20232a?style=flat-square&logo=react&logoColor=61dafb)
 ![MySQL](https://img.shields.io/badge/MySQL-4479a1?style=flat-square&logo=mysql&logoColor=white)
 ![MariaDB](https://img.shields.io/badge/MariaDB-003545?style=flat-square&logo=mariadb&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=flat-square&logo=postgresql&logoColor=white)
+![SQLite](https://img.shields.io/badge/SQLite-003B57?style=flat-square&logo=sqlite&logoColor=white)
 
 [العربية](README.ar.md) · [Install guide](docs/deploy/install.md) · [Moving from Metabase](docs/deploy/metabase.md) · [Releases](https://github.com/XJOC/mijhar/releases)
 
 <br />
 
-<a href="#roadmap"><img src="docs/assets/progress-en.svg" width="720" alt="Progress: version 1 100%, Metabase feature parity 89%, databases 67%, one-command install and languages 100%, rest of version 2 63%" /></a>
+<a href="#roadmap"><img src="docs/assets/progress-en.svg" width="720" alt="Version 1 100%, Metabase feature parity 89%, databases 67%, one-command install and languages 100%. Remaining version 2 items 100%." /></a>
+<br />
+<em>Roadmap snapshot updated on 2026-12-10, before Mijhar added SQLite as a data source.</em>
 
 <br /><br />
 
@@ -50,14 +54,14 @@ A read-only database user per project, a read-only session, and a parser that re
 <tr>
 <td valign="top">
 
-### 🔁 Your Metabase SQL still works
-The same `{{variable}}` and `[[optional block]]` syntax, and an import tool that moves your questions, dashboards and filters.
+### 🔁 Metabase templates
+Keep the same `{{variable}}` and `[[optional block]]` syntax. [See what you can import](#moving-from-metabase).
 
 </td>
 <td valign="top">
 
 ### 🧭 Right-to-left first
-Built for Arabic from the first line, with Arabic numerals, dates and the riyal sign. English is on the way.
+Switch between right-to-left Arabic and left-to-right English. The Arabic interface supports Arabic numerals, dates and the riyal sign.
 
 </td>
 </tr>
@@ -76,6 +80,14 @@ Each organization runs its own copy on its own server. No hosted service, and no
 </td>
 </tr>
 </table>
+
+## Moving from Metabase
+
+Run [`mijhar import-metabase --url <metabase-url>`](docs/deploy/metabase.md) without `--apply` first to preview which questions, dashboards and filters can move.
+
+- **Automatic setup** works only for sources Metabase labels `mysql` with valid connection details. Mijhar reuses a connection with the same host, port and database name. If none matches, `--apply` creates one without a password.
+- **Manual mapping** is required for PostgreSQL, SQLite and sources with missing or invalid connection details. Use `--map 2=shop` to link Metabase database ID `2` to an existing Mijhar connection with the slug `shop`.
+- **SQL dialects** are unaffected by `--map`. It selects a connection without translating queries. The importer checks queries using MySQL syntax and converts supported query builder questions to SQL for MySQL and MariaDB.
 
 ## Mijhar vs Metabase
 
@@ -107,7 +119,7 @@ Metabase figures come from one run with its default settings and vary with the m
 
 ## Roadmap
 
-Percentages in the card above count finished items, not the size of each item. Work finished after 1.0.0 is in the code and ships with version 2.
+The chart above counts completed roadmap items at the time of the snapshot. The [install guide](docs/deploy/install.md) covers the databases Mijhar supports today.
 
 <details>
 <summary><b>Metabase parity, item by item</b> (8 of 9)</summary>
@@ -155,7 +167,7 @@ Percentages in the card above count finished items, not the size of each item. W
 
 ## Quick start
 
-You need [Docker Desktop](https://www.docker.com/products/docker-desktop/) and a browser. Nothing else, and no settings file.
+You need [Docker Desktop](https://www.docker.com/products/docker-desktop/) and a browser. The example uses MySQL or MariaDB. For [PostgreSQL](docs/deploy/install.md#3-settings-file) or [SQLite](docs/deploy/install.md#11-sqlite-databases), set the connection URL in an environment variable and enter its name in Mijhar.
 
 1. Run this one command in a terminal:
 

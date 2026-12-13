@@ -6,7 +6,7 @@
 
 **بديل خفيف ومفتوح المصدر لـMetabase**
 
-لوحات SQL للقراءة فقط ومستعرض جداول لقواعد MySQL وMariaDB، في ملف تنفيذي واحد.
+لوحات SQL للقراءة فقط ومستعرض جداول لقواعد MySQL وMariaDB وPostgreSQL وSQLite، في ملف تنفيذي واحد.
 
 [![الإصدار](https://img.shields.io/github/v/release/XJOC/mijhar?style=flat-square&color=4cb5d5&label=الإصدار)](https://github.com/XJOC/mijhar/releases)
 [![الرخصة](https://img.shields.io/badge/الرخصة-MIT-4cb5d5?style=flat-square)](LICENSE)
@@ -14,12 +14,16 @@
 ![React](https://img.shields.io/badge/React-20232a?style=flat-square&logo=react&logoColor=61dafb)
 ![MySQL](https://img.shields.io/badge/MySQL-4479a1?style=flat-square&logo=mysql&logoColor=white)
 ![MariaDB](https://img.shields.io/badge/MariaDB-003545?style=flat-square&logo=mariadb&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=flat-square&logo=postgresql&logoColor=white)
+![SQLite](https://img.shields.io/badge/SQLite-003B57?style=flat-square&logo=sqlite&logoColor=white)
 
 [English](README.md) · [التثبيت](docs/deploy/install.md) · [النقل من Metabase](docs/deploy/metabase.md) · [الإصدارات](https://github.com/XJOC/mijhar/releases)
 
 <br />
 
-<a href="#خارطة-الطريق"><img src="docs/assets/progress-ar.svg" width="720" alt="أين وصلنا: الإصدار الأول 100%، وميزات Metabase المتوفرة 89%، وقواعد البيانات 67%، والتثبيت بأمر واحد واللغات 100%، وبقية الإصدار الثاني 63%" /></a>
+<a href="#خارطة-الطريق"><img src="docs/assets/progress-ar.svg" width="720" alt="الإصدار الأول 100%، وميزات Metabase المتوفرة 89%، وقواعد البيانات 67%، والتثبيت بأمر واحد واللغات 100%. بقية الإصدار الثاني 100%." /></a>
+<br />
+<em>لقطة من خارطة الطريق حُدّثت في 2026-12-10، قبل إضافة دعم قراءة ملفات SQLite.</em>
 
 <br /><br />
 
@@ -50,14 +54,14 @@
 <tr>
 <td valign="top">
 
-### 🔁 استعلامات Metabase تعمل كما هي
-صيغة `{{متغير}}` و`[[كتلة اختيارية]]` نفسها، وأداة تنقل الأسئلة واللوحات والفلاتر.
+### 🔁 قوالب Metabase
+استخدم صيغة `{{متغير}}` و`[[كتلة اختيارية]]` نفسها. [تعرّف على ما يمكنك نقله](#النقل-من-metabase).
 
 </td>
 <td valign="top">
 
 ### 🧭 عربي أولاً
-الواجهة من اليمين إلى اليسار من أول سطر، بأرقام وتواريخ عربية ورمز الريال.
+بدّل بين العربية من اليمين إلى اليسار والإنجليزية من اليسار إلى اليمين. تدعم الواجهة العربية الأرقام والتواريخ العربية ورمز الريال.
 
 </td>
 </tr>
@@ -76,6 +80,14 @@
 </td>
 </tr>
 </table>
+
+## النقل من Metabase
+
+شغّل [`mijhar import-metabase --url <metabase-url>`](docs/deploy/metabase.md) أولاً من دون `--apply` لمعاينة الأسئلة واللوحات والفلاتر التي يمكن نقلها.
+
+- **الربط التلقائي** يقتصر على القواعد التي يعرّفها Metabase باسم `mysql` وتتوفّر لها بيانات اتصال صالحة. يعيد مِجهَر استخدام اتصال يطابق عنوان الخادم والمنفذ واسم القاعدة. إن لم يجد تطابقاً، ينشئ اتصالاً بلا كلمة مرور عند استخدام `--apply`.
+- **الربط اليدوي** مطلوب لقواعد PostgreSQL وSQLite وللقواعد التي تنقصها بيانات الاتصال أو تكون بياناتها غير صالحة. استخدم `--map 2=shop` لربط القاعدة رقم `2` في Metabase باتصال موجود في مِجهَر معرّفه `shop`.
+- **لهجة SQL** لا تتغيّر مع `--map`، فهو يحدّد الاتصال فقط. تفحص الأداة الاستعلامات بلهجة MySQL وتحوّل الأسئلة المدعومة التي بُنيت بالواجهة إلى SQL يناسب MySQL وMariaDB.
 
 ## مِجهَر مقابل Metabase
 
@@ -107,7 +119,7 @@
 
 ## خارطة الطريق
 
-النسب في البطاقة أعلى الصفحة تعدّ البنود المكتملة، لا حجم العمل في كل بند. ما اكتمل بعد الإصدار الأول موجود في الكود ويصل للمستخدمين مع الإصدار الثاني.
+تعكس النسب في الرسم أعلاه عدد البنود المكتملة وقت إعداد الرسم. يشرح [دليل التثبيت](docs/deploy/install.md) كيفية الاتصال بقواعد البيانات التي يدعمها مِجهَر اليوم.
 
 <details>
 <summary><b>مطابقة Metabase بنداً بنداً</b> (8 من 9)</summary>
@@ -144,7 +156,7 @@
 
 ## البدء السريع
 
-يلزمك [Docker Desktop](https://www.docker.com/products/docker-desktop/) ومتصفح، ولا شيء غيرهما، ولا ملف إعدادات.
+يلزمك [Docker Desktop](https://www.docker.com/products/docker-desktop/) ومتصفح. يستخدم المثال MySQL أو MariaDB. للاتصال بـ[PostgreSQL](docs/deploy/install.md#3-settings-file) أو [SQLite](docs/deploy/install.md#11-sqlite-databases)، ضع رابط الاتصال في متغير بيئة وأدخل اسم المتغير في مِجهَر.
 
 1. شغّل هذا الأمر الواحد في الطرفية (Terminal):
 
