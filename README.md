@@ -93,12 +93,12 @@ Run [`mijhar import-metabase --url <metabase-url>`](docs/deploy/metabase.md) wit
 
 Measured on the same machine (Apple-silicon Mac, Docker, 2026-12-10), right after start, with no dashboards:
 
-| | Mijhar 2.1 | Metabase (latest image) |
+| | Mijhar 2.3 | Metabase (latest image) |
 | --- | --- | --- |
 | Ready after | 6 s | 227 s |
 | Memory one minute after start | 3 MB | 1.6 GB |
-| Memory under load | about 60 MB | grows with use |
-| Docker image size | 182 MB | 1.94 GB |
+| Memory after load and a quiet minute (Linux) | 46 to 48 MB | grows with use |
+| Docker image size | 51 MB | 1.94 GB |
 
 Metabase figures come from one run with its default settings and vary with the machine and the data. Mijhar's load comes from the repository's measurement script (`just mem`).
 
