@@ -36,6 +36,7 @@ interface QuestionEditorProps {
   admin: boolean;
   access: CardAccess;
   entry: CardEntry;
+  directSql: boolean;
 }
 
 /** "المجلد" beside the title: where the question is saved. */
@@ -159,6 +160,7 @@ export function QuestionEditor(props: QuestionEditorProps) {
   return (
     <WidgetEditor
       draft={draft}
+      directSql={props.directSql}
       databases={databases}
       looksReason={looks ? t('question.lock_database') : undefined}
       header={<QuestionEditorHeader question={question} folders={folders} state={state} leads={leads} />}

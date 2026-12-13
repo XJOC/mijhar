@@ -62,7 +62,6 @@ impl Report<'_> {
             .count();
         let widgets: usize = plan.dashboards.iter().map(|d| d.cards().count()).sum();
         let filters: usize = plan.dashboards.iter().map(|d| d.input.filters.len()).sum();
-        let retyped: usize = plan.dashboards.iter().map(|d| d.retyped.len()).sum();
         let shared = plan
             .dashboards
             .iter()
@@ -79,7 +78,7 @@ impl Report<'_> {
         )?;
         writeln!(f, "* بطاقات جديدة: {widgets}")?;
         writeln!(f, "* بطاقات لم تُنقل: {}", plan.skipped_cards.len())?;
-        writeln!(f, "* بطاقات صارت جدولاً لأن نوع رسمها غير مدعوم: {retyped}")?;
+        parity::retyped(f, plan)?;
         writeln!(f, "* فلاتر: {filters}")?;
         parity::numbers(f, plan)?;
         folders::numbers(f, &plan.folders)
@@ -160,12 +159,6 @@ fn dashboard(f: &mut Formatter<'_>, planned: &PlannedDashboard) -> fmt::Result {
             .map(|p| format!("{} {}", p.slug, p.cards))
             .collect();
         writeln!(f, "  * بطاقاتها من كل قاعدة: {}", counts.join("، "))?;
-    }
-    for (title, display) in &planned.retyped {
-        writeln!(
-            f,
-            "  * «{title}» صارت جدولاً، ونوعها في Metabase هو {display}"
-        )?;
     }
     parity::details(f, planned)?;
     if !planned.unmapped.is_empty() {
@@ -261,7 +254,11 @@ mod tests {
             tabs: Vec::new(),
             tabs_skipped: Vec::new(),
             projects: vec![cards("shop", 1)],
-            retyped: vec![("Funnel".to_owned(), "sankey".to_owned())],
+            retyped: vec![
+                ("Funnel".to_owned(), "sankey".to_owned()),
+                ("Regions".to_owned(), "map".to_owned()),
+                ("Flow".to_owned(), "sankey".to_owned()),
+            ],
             downgraded: Vec::new(),
             ignored: Vec::new(),
             text_left_out: vec![TextSkip::Link, TextSkip::Iframe],
@@ -330,6 +327,7 @@ mod tests {
         }
         .to_string();
         assert!(text.contains("الوضع: كتابة"));
+        assert!(text.contains("غير مدعوم: 3\n  * map: 1\n  * sankey: 2\n"));
         assert!(text.contains("«Funnel» صارت جدولاً، ونوعها في Metabase هو sankey"));
         assert!(text.contains("* بطاقة بلا سؤال لم تُنقل: رابط"));
         assert!(text.contains("* بطاقة بلا سؤال لم تُنقل: iframe"));

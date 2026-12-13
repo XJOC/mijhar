@@ -31,13 +31,13 @@ export interface EditorHeaderProps {
 
 /**
  * The breadcrumb, the title edited in place, and the save row. On phones
- * the save row is a bar fixed to the bottom of the screen (DESIGN.md, Card editor).
+ * the save row is a sticky sibling of the work area so wrapped messages reserve their full height.
  */
 export function EditorHeader(props: EditorHeaderProps) {
   const words = useSubjectText();
   return (
-    <div className="flex items-end justify-between gap-6 border-b border-seam px-6 pt-2.5 pb-3 max-phone:px-3.5 max-phone:py-3">
-      <div className="min-w-0 flex-1">
+    <div className="flex items-end justify-between gap-6 border-b border-seam px-6 pt-2.5 pb-3 max-phone:contents">
+      <div className="min-w-0 flex-1 max-phone:flex-none max-phone:border-b max-phone:border-seam max-phone:px-3.5 max-phone:py-3">
         <Breadcrumbs items={props.crumbs} />
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
           <input
@@ -51,8 +51,8 @@ export function EditorHeader(props: EditorHeaderProps) {
         </div>
         {props.under}
       </div>
-      <div className="flex items-center gap-2 max-phone:fixed max-phone:start-0 max-phone:end-0 max-phone:bottom-0 max-phone:z-12 max-phone:border-t max-phone:border-seam-strong max-phone:bg-panel max-phone:px-3.5 max-phone:py-2.5">
-        <span role="status" className={`me-1.5 text-label max-phone:flex-1 ${props.noteWarn ? 'text-warn' : 'text-muted'}`}>
+      <div className="flex items-center gap-2 max-phone:sticky max-phone:order-last max-phone:flex-wrap max-phone:justify-end max-phone:bottom-0 max-phone:z-12 max-phone:border-t max-phone:border-seam-strong max-phone:bg-panel max-phone:px-3.5 max-phone:py-2.5">
+        <span role="status" className={`me-1.5 text-label max-phone:min-w-24 max-phone:flex-1 ${props.noteWarn ? 'text-warn' : 'text-muted'}`}>
           {props.note}
         </span>
         {props.errorLine ?? <RequestError error={props.saveError} />}

@@ -12,6 +12,7 @@ import type { Preview } from './usePreview';
 
 interface QueryPanelProps {
   sql: string;
+  startOpen?: boolean;
   onSql: (sql: string) => void;
   filterNames: readonly string[];
   schema: Schema | undefined;
@@ -75,8 +76,8 @@ function QueryFoot({ error, onReattach }: { error: unknown; onReattach?: () => v
 }
 
 /**
- * On phones the SQL is not the focus (owner): it folds behind a toggle that
- * says how long it is, and the run button moves beside the size line.
+ * On phones the query starts folded unless the person asked to write SQL.
+ * The run button sits beside the size line.
  */
 export function PhoneToggle({ open, onToggle, lines, controls }: { open: boolean; onToggle: () => void; lines: number; controls: string }) {
   return (
@@ -90,10 +91,10 @@ export function PhoneToggle({ open, onToggle, lines, controls }: { open: boolean
 }
 
 /** The SQL block with its run bar (DESIGN.md, Card editor: SQL editor). */
-export function QueryPanel({ sql, onSql, filterNames, schema, preview, onRun, runPrimary, sqlNewerThanRun, onReattach }: QueryPanelProps) {
+export function QueryPanel({ sql, startOpen = false, onSql, filterNames, schema, preview, onRun, runPrimary, sqlNewerThanRun, onReattach }: QueryPanelProps) {
   const labelId = useId();
   const bodyId = useId();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(startOpen);
   return (
     <section className="flex flex-col gap-2 border-b border-seam px-6 pt-3 pb-2.5 max-sheet:px-4.5 max-phone:order-4 max-phone:border-b-0 max-phone:px-3.5">
       <div className="flex items-center justify-between gap-3">

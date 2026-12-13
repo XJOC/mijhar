@@ -102,7 +102,7 @@ function Ready({ question, folder, database, sql, tree, databases, admin }: Read
   return (
     <SubjectContext value="question">
       <QuestionEditor
-        key={question?.id ?? `new:${entry.builder ? 'builder' : 'sql'}:${String(databaseId)}`}
+        key={question?.id ?? `new:${sql ? 'direct-sql' : entry.builder ? 'builder' : 'sql'}:${String(databaseId)}`}
         question={question}
         folderId={start}
         folders={folders}
@@ -111,6 +111,7 @@ function Ready({ question, folder, database, sql, tree, databases, admin }: Read
         admin={admin}
         access={cardAccess(admin, question, databases)}
         entry={entry}
+        directSql={sql}
       />
     </SubjectContext>
   );
