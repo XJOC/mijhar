@@ -5,6 +5,7 @@ import { t } from '../../i18n';
 import { joinList, sizeWords } from '../../i18n/list';
 import { boardClass, columnSpan, isArranged, orderWidgets, rowSpanClass, spanClass } from '../dashboards/grid';
 import { boardSegments, tabWidgets } from '../dashboards/tabs';
+import { COLUMNS, HALF } from '../dashboards/units';
 import { useBoardLayout } from '../dashboards/useBoardLayout';
 import { HeadingCard, TextCard } from '../dashboards/TextCards';
 import { cellFrame } from '../dashboards/WidgetCard';
@@ -68,7 +69,7 @@ function WhereLine({ form, tabName, beside, overflows }: { form: TextForm; tabNa
     return <span>{place} {t('text_editor.where_heading')}</span>;
   }
   let neighbours = t('editor.alone');
-  if (form.width >= 4) {
+  if (form.width >= COLUMNS) {
     neighbours = t('editor.full_width');
   } else if (beside.length > 0) {
     neighbours = `${t('editor.beside')} ${joinList(beside.map(cardListTitle))}`;
@@ -133,12 +134,12 @@ function HeadingGhosts({ layout, text, titles }: { layout: Layout; text: string;
   return (
     <>
       <div style={style} className={boardClass(layout)}>
-        <Ghost title={titles[0] ?? ''} width={2} height={1} layout={layout} onPhone />
-        <Ghost title={titles[1] ?? ''} width={2} height={1} layout={layout} onPhone />
+        <Ghost title={titles[0] ?? ''} width={HALF} height={1} layout={layout} onPhone />
+        <Ghost title={titles[1] ?? ''} width={HALF} height={1} layout={layout} onPhone />
       </div>
       <HeadingCard text={text.trim() === '' ? t('text_editor.preview_heading_empty') : text} ghost={text.trim() === ''} />
       <div style={style} className={boardClass(layout)}>
-        <Ghost title={titles[2] ?? ''} width={4} height={1} layout={layout} onPhone />
+        <Ghost title={titles[2] ?? ''} width={COLUMNS} height={1} layout={layout} onPhone />
       </div>
     </>
   );
