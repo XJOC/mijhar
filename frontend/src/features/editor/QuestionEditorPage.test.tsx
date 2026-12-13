@@ -13,6 +13,7 @@ import { NewQuestionPage } from './QuestionEditorPage';
 const DATABASES: WorkspaceDatabase[] = [
   { id: 1, name: 'Alpha', kind: 'mysql', is_active: true },
   { id: 3, name: 'Store', kind: 'mysql', is_active: true },
+  { id: 4, name: 'Archive', kind: 'sqlite', is_active: true },
 ];
 
 const PROJECTS: Project[] = DATABASES.map((db) => ({
@@ -91,6 +92,17 @@ describe('NewQuestionPage SQL entry', () => {
     const builderHtml = render('/questions/new?folder=2&sql=1&database=3', 'viewer');
     expect(builderHtml).toContain(t('editor.sql_label'));
     expect(builderHtml).toMatch(/<option value="3" selected="">Store<\/option>/);
+  });
+
+  it('unfolds the phone editor only when SQL was explicitly chosen', () => {
+    const ordinary = render('/questions/new?folder=2&database=4');
+    expect(ordinary).toContain(t('editor.show_query'));
+    expect(ordinary).not.toContain(t('editor.hide_query'));
+    for (const path of ['/questions/new?folder=2&sql=1', '/questions/new?folder=2&database=4&sql=1']) {
+      const direct = render(path);
+      expect(direct).toContain(t('editor.hide_query'));
+      expect(direct).not.toContain(t('editor.show_query'));
+    }
   });
 
   it('falls back to startingDatabase when the address names an unknown database', () => {

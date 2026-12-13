@@ -15,6 +15,7 @@ export interface WidgetEditorProps {
   draft: CardDraft;
   /** The databases it may be put on: every one for the admin, else those the person uses. */
   databases: readonly WorkspaceDatabase[];
+  directSql?: boolean;
   /** Why only the looks are theirs, when they are. */
   looksReason?: string | undefined;
   header: ReactNode;
@@ -55,7 +56,7 @@ function Workbench({ onSubmit, header, settings, children }: WorkbenchProps) {
         event.preventDefault();
         onSubmit();
       }}
-      className="grid h-full grid-rows-[auto_minmax(0,1fr)] max-phone:block max-phone:h-auto max-phone:pb-16"
+      className="grid h-full grid-rows-[auto_minmax(0,1fr)] max-phone:flex max-phone:h-auto max-phone:flex-col"
     >
       {header}
       <div className="grid min-h-0 grid-cols-[320px_minmax(0,1fr)] max-sheet:grid-cols-[280px_minmax(0,1fr)] max-phone:flex max-phone:flex-col">
@@ -76,7 +77,7 @@ interface QueryAreaProps {
  * The query area: the generated SQL of a builder card, or the SQL editor of any other. Of a card on a database the
  * person does not use, the run bar alone.
  */
-function CardQuery({ draft, schema, runPrimary, looksReason }: QueryAreaProps & Pick<WidgetEditorProps, 'looksReason'>) {
+function CardQuery({ draft, schema, runPrimary, looksReason, directSql = false }: QueryAreaProps & Pick<WidgetEditorProps, 'looksReason' | 'directSql'>) {
   const { form, setForm, preview, builder, filters } = draft;
   if (looksReason !== undefined) {
     return <LooksRunBar reason={looksReason} preview={preview} onRun={draft.run} primary={runPrimary} />;
@@ -87,6 +88,7 @@ function CardQuery({ draft, schema, runPrimary, looksReason }: QueryAreaProps & 
   return (
     <QueryPanel
       sql={form.sql_query}
+      startOpen={directSql}
       onSql={(sql_query) => setForm((current) => ({ ...current, sql_query }))}
       filterNames={filters.map((filter) => filter.name)}
       schema={schema}
@@ -100,7 +102,7 @@ function CardQuery({ draft, schema, runPrimary, looksReason }: QueryAreaProps & 
 }
 
 /** The editor shared by a card and a saved question: its settings, its query, and its preview. */
-export function WidgetEditor({ draft, databases, looksReason, header, settings, tab, onTab, extra, preview }: WidgetEditorProps) {
+export function WidgetEditor({ draft, databases, directSql = false, looksReason, header, settings, tab, onTab, extra, preview }: WidgetEditorProps) {
   const { form, setForm, builder, access } = draft;
   // The choice lit in the question and the lines it wrote light together, so both sides read one state.
   const [lit, setLit] = useState<string | null>(null);
@@ -129,12 +131,12 @@ export function WidgetEditor({ draft, databases, looksReason, header, settings, 
       footer={settings.footer}
     />
   );
-  const query = <CardQuery draft={draft} schema={schema.data} runPrimary={runPrimary} looksReason={looksReason} />;
+  const query = <CardQuery draft={draft} schema={schema.data} runPrimary={runPrimary} looksReason={looksReason} directSql={directSql} />;
+  const source = access === 'looks' ? query : <SourceTabs draft={draft} schema={schema.data} sql={query} tab={tab} onTab={onTab} extra={extra} />;
   return (
     <LinkProvider value={{ lit, setLit }}>
       <Workbench onSubmit={draft.submit} header={header} settings={column}>
-        {/* The rows query is SQL on the card's database, so its tab comes with it. */}
-        {access === 'looks' ? query : <SourceTabs draft={draft} schema={schema.data} sql={query} tab={tab} onTab={onTab} extra={extra} />}
+        {directSql ? <div className="contents max-phone:order-first max-phone:block">{source}</div> : source}
         <PreviewArea draft={draft} runPrimary={runPrimary} frame={preview} />
       </Workbench>
     </LinkProvider>
