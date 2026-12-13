@@ -165,7 +165,7 @@ Then build your dashboards. Everything Mijhar keeps, including the key that encr
 
 ## Draft questions and dashboards with your assistant
 
-Attach the [Mijhar authoring guide](frontend/public/llms.txt) and a description of the relevant tables, columns and types. Keep customer rows and connection details private.
+Share the [direct link to the Mijhar authoring guide](https://raw.githubusercontent.com/XJOC/mijhar/main/frontend/public/llms.txt) in your chat. If your assistant cannot open links, download the file and attach it. Describe the relevant tables, columns and types. Keep customer rows and connection details private.
 
 > Read the guide and draft a monthly sales dashboard with total sales, the top ten cities and a region filter. Ask about the database engine, the definition of sales and any missing fields. Give me the SQL for each question and the Mijhar request bodies in order. Stop before saving.
 
@@ -180,6 +180,8 @@ Run [`mijhar import-metabase --url <metabase-url>`](docs/deploy/metabase.md) wit
 - **SQL dialects** are unaffected by `--map`. It selects a connection without translating queries. The importer checks queries using MySQL syntax and converts supported query builder questions to SQL for MySQL and MariaDB.
 
 ## Roadmap
+
+**Planned** · [Model Context Protocol (MCP)](PROJECT_PLAN.md#mcp) support will let your assistant draft questions and dashboards within your Mijhar permissions. This integration is not yet available.
 
 <div align="center">
 <img src="docs/assets/progress-en.svg" width="576" alt="Mijhar 2.4.0. Version 1 shipped. All 9 selected Metabase features, 3 database drivers, 6 installation and language items, and 8 other version 2 items are complete." />
