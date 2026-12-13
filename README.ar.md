@@ -31,7 +31,10 @@
 قسنا زمن الجاهزية وحجم صور Docker المحلية على جهاز Mac واحد بمعالج Apple في 10 ديسمبر 2026. استخدمنا مِجهَر 2.3 وصورة Metabase التي حملت وسم `latest` يومها.
 
 <div align="center">
-<img src="docs/assets/speed-ar.svg" width="540" alt="بلغ زمن الجاهزية في Docker ست ثوانٍ لمِجهَر مقابل 227 ثانية لـ Metabase، وحجم الصورة المحلية 51 ميغابايت مقابل 1.94 غيغابايت." />
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/speed-ar-dark.png" />
+  <img src="docs/assets/speed-ar-light.png" width="540" alt="بلغ زمن الجاهزية في Docker ست ثوانٍ لمِجهَر مقابل 227 ثانية لـ Metabase، وحجم الصورة المحلية 51 ميغابايت مقابل 1.94 غيغابايت." />
+</picture>
 </div>
 
 في **اختبار مستقل للذاكرة** على Linux arm64، بلغ وسيط استهلاك مِجهَر 2.4.0 بعد دقيقة خمول <strong dir="ltr">49.30&nbsp;MiB</strong> في ثلاث جولات، ووصلت الذروة أثناء الحمل إلى <strong dir="ltr">83.58&nbsp;MiB</strong>.
@@ -124,7 +127,10 @@ docker exec -it mijhar mijhar import-metabase --url https://metabase.example.com
 **مخطط له** · دعم [بروتوكول سياق النموذج (MCP)](PROJECT_PLAN.md#mcp) لربط مساعدك بمِجهَر وإعداد مسودات أسئلة ولوحات ضمن صلاحياتك. التكامل غير متاح حاليًا.
 
 <div align="center">
-<img src="docs/assets/progress-ar.svg" width="576" alt="مِجهَر 2.4.0. نُشر الإصدار الأول واكتملت ٩ مزايا مختارة من Metabase ومحركات الاتصال الثلاثة وبنود التثبيت واللغات الستة و٨ مزايا أخرى للإصدار الثاني." />
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/progress-ar-dark.png" />
+  <img src="docs/assets/progress-ar-light.png" width="576" alt="مِجهَر 2.4.0. نُشر الإصدار الأول واكتملت ٩ مزايا مختارة من Metabase ومحركات الاتصال الثلاثة وبنود التثبيت واللغات الستة و٨ مزايا أخرى للإصدار الثاني." />
+</picture>
 </div>
 
 حتى ١٣ ديسمبر ٢٠٢٦، اكتمل دعم محركات الاتصال الثلاثة المخطط لها. يشترك MySQL وMariaDB في محرك واحد، وإلى جانبه محرك لـ PostgreSQL وآخر لـ SQLite. تخص النسب البنود المعروضة هنا. راجع [دليل توصيل القواعد](docs/deploy/install.md) و[نطاق النقل من Metabase](docs/deploy/metabase.md).

@@ -31,7 +31,10 @@ Sales by channel · Sample data · Development build · [Phone&nbsp;view](docs/a
 We timed startup and measured local Docker images on the same Apple silicon Mac on 10 December 2026. We used Mijhar 2.3 and the Metabase image tagged `latest` that day.
 
 <div align="center">
-<img src="docs/assets/speed-en.svg" width="540" alt="Docker startup took 6 seconds for Mijhar and 227 seconds for Metabase. Local images were 51 MB and 1.94 GB respectively." />
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/speed-en-dark.png" />
+  <img src="docs/assets/speed-en-light.png" width="540" alt="Docker startup took 6 seconds for Mijhar and 227 seconds for Metabase. Local images were 51 MB and 1.94 GB respectively." />
+</picture>
 </div>
 
 In a **separate memory test** on Linux arm64, Mijhar 2.4.0 used **49.30&nbsp;MiB** after one minute at rest (median of three runs) and peaked at **83.58&nbsp;MiB** under load.
@@ -124,7 +127,10 @@ Review the report before adding `--apply`. Mijhar understands `{{variable}}` and
 **Planned** · [Model Context Protocol (MCP)](PROJECT_PLAN.md#mcp) support will let your assistant draft questions and dashboards within your Mijhar permissions. This integration is not yet available.
 
 <div align="center">
-<img src="docs/assets/progress-en.svg" width="576" alt="Mijhar 2.4.0. Version 1 shipped. All 9 selected Metabase features, 3 database drivers, 6 installation and language items, and 8 other version 2 items are complete." />
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/progress-en-dark.png" />
+  <img src="docs/assets/progress-en-light.png" width="576" alt="Mijhar 2.4.0. Version 1 shipped. All 9 selected Metabase features, 3 database drivers, 6 installation and language items, and 8 other version 2 items are complete." />
+</picture>
 </div>
 
 As of 13 December 2026, Mijhar supports all three planned database drivers. MySQL and MariaDB share one driver, alongside PostgreSQL and SQLite. The percentages cover the listed milestones. [Connect a database](docs/deploy/install.md) or check [Metabase import support](#moving-from-metabase).
