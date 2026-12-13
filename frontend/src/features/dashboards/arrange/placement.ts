@@ -1,11 +1,12 @@
 /*
- * Where cards sit on the four columns (PROJECT_PLAN.md section 6, `012_arrange.sql`). The board, the arrange
+ * Where cards sit on the 24 columns (PROJECT_PLAN.md section 6, `021_board_units.sql`). The board, the arrange
  * mode and the card editor all place cards through this one module; the server only checks what it is sent.
  */
 import type { ArrangedWidget, Widget } from '../../../api/types';
 import { isArranged } from '../grid';
+import { COLUMNS, QUARTER } from '../units';
 
-export const COLUMNS = 4;
+export { COLUMNS };
 export const MAX_HEIGHT = 3;
 /** The last row the server stores. */
 const MAX_ROW = 10_000;
@@ -63,32 +64,65 @@ function boxOf(widget: Source, cell: Cell): Box {
  * The places the CSS grid's sparse auto-flow gives cards without one: each card takes the first free spot at or
  * after the one before it, never an earlier gap. A heading closes the board above it and takes a row of its own.
  */
-function flow(widgets: readonly Source[]): Box[] {
+function flow(widgets: readonly Box[]): Box[] {
   const placed: Box[] = [];
   let cursor: Cell = { col: 1, row: 1 };
   for (const widget of widgets) {
-    if (widget.chart_type === 'heading') {
-      const heading = boxOf(widget, { col: 1, row: lastRow(placed) + 1 });
+    if (widget.heading) {
+      const heading = { ...widget, col: 1, row: lastRow(placed) + 1 };
       placed.push(heading);
       cursor = { col: 1, row: heading.row + 1 };
       continue;
     }
-    let box = boxOf(widget, cursor);
-    while (box.col + box.width - 1 > COLUMNS || placed.some((other) => hits(box, other))) {
-      box = box.col + box.width > COLUMNS ? { ...box, col: 1, row: box.row + 1 } : { ...box, col: box.col + 1 };
-    }
+    const box = fit({ ...widget, ...cursor }, placed);
     placed.push(box);
     cursor = { col: box.col, row: box.row };
   }
   return placed;
 }
 
+function fit(start: Box, placed: readonly Box[]): Box {
+  let box = start;
+  while (box.col + box.width - 1 > COLUMNS || placed.some((other) => hits(box, other))) {
+    box = box.col + box.width > COLUMNS ? { ...box, col: 1, row: box.row + 1 } : { ...box, col: box.col + 1 };
+  }
+  return box;
+}
+
+/** Pack consecutive indicators in their original order. Other cards keep their
+ * anchors unless a growing group needs their rows. */
+export function matchWidths(boxes: readonly Box[], ids: ReadonlySet<number>, width: number): Box[] {
+  if (!boxes.some((box) => ids.has(box.id) && !box.heading && box.width !== width)) return [...boxes];
+  if (changedCount(boxes, flow(boxes)) === 0) {
+    return flow(boxes.map((box) => ids.has(box.id) && !box.heading ? { ...box, width } : box));
+  }
+  const placed: Box[] = [];
+  let cursor: Cell | null = null;
+  let firstRow = 1;
+  for (const original of readingOrder(boxes)) {
+    const card = { ...original, row: Math.max(firstRow, original.row) };
+    if (ids.has(card.id) && !card.heading) {
+      const start: Cell = cursor ?? { col: Math.min(card.col, COLUMNS + 1 - width), row: card.row };
+      const next = fit({ ...card, ...start, width }, placed);
+      placed.push(next);
+      cursor = { col: next.col, row: next.row };
+    } else {
+      cursor = null;
+      if (card.heading) {
+        card.row = Math.max(card.row, lastRow(placed) + 1);
+        firstRow = card.row + 1;
+      }
+      while (placed.some((other) => hits(card, other))) card.row += 1;
+      placed.push(card);
+    }
+  }
+  return placed;
+}
+
 /** One tab's cards as boxes: the saved places, else where the flow puts them. `widgets` come in board order. */
 export function boxesOf(widgets: readonly Source[]): Box[] {
-  if (!isArranged(widgets)) {
-    return flow(widgets);
-  }
-  return widgets.map((widget) => boxOf(widget, { col: widget.col ?? 1, row: widget.row ?? 1 }));
+  const boxes = widgets.map((widget) => boxOf(widget, { col: widget.col ?? 1, row: widget.row ?? 1 }));
+  return isArranged(widgets) ? boxes : flow(boxes);
 }
 
 /** The patched card, held inside the board: the column is pulled back when the card would pass the end. */
@@ -117,6 +151,12 @@ function roomBeside(card: Box, boxes: readonly Box[]): number | null {
  */
 export function settle(boxes: readonly Box[], id: number, patch: Patch): Box[] {
   const next = boxes.map((box) => (box.id === id ? patched(box, patch) : { ...box }));
+  // A position supplied by a drag or arrow key always wins. Resizing in
+  // either editor keeps an automatically laid out board in reading order.
+  const resizing = patch.width !== undefined && patch.row === undefined && patch.col === undefined;
+  if (resizing && changedCount(boxes, flow(boxes)) === 0) {
+    return flow(next);
+  }
   const movers = next.filter((box) => box.id === id);
   for (let mover = movers.shift(); mover !== undefined; mover = movers.shift()) {
     const by = mover;
@@ -151,6 +191,20 @@ export function freeCells(boxes: readonly Box[], extra: number): Cell[] {
     }
   }
   return cells;
+}
+
+/** Combine adjacent empty units into touch targets without covering a card. */
+export function freeSlots(boxes: readonly Box[]): (Cell & { width: number })[] {
+  const slots: (Cell & { width: number })[] = [];
+  for (const cell of freeCells(boxes, 1)) {
+    const last = slots.at(-1);
+    if (last !== undefined && last.row === cell.row && last.col + last.width === cell.col && last.width < QUARTER) {
+      last.width += 1;
+    } else {
+      slots.push({ ...cell, width: 1 });
+    }
+  }
+  return slots;
 }
 
 function samePlace(a: Box, b: Box): boolean {
