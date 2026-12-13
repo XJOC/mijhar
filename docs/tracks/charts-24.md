@@ -53,3 +53,7 @@
 ### بيانات مطابقة أسماء المناطق العربية الثابتة عند تبديل لغة الواجهة
 
 - `frontend/src/features/dashboards/charts/regionAliases.json` و`frontend/src/features/dashboards/charts/regionNames.ts` و`frontend/src/features/dashboards/charts/regions.ts`
+
+### تطابق التحقق مع العرض ونقر عناوين المحوري
+
+- `frontend/src/features/dashboards/drillContext.ts` و`frontend/src/features/dashboards/charts/PivotGrid.tsx` و`frontend/src/features/dashboards/charts/PivotChart.test.tsx` و`frontend/src/features/editor/rareAxes.ts` و`frontend/src/features/editor/rareColumns.test.tsx`
