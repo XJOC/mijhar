@@ -40,6 +40,18 @@ function render(role: Me['role'], projects: WorkspaceFolder[], databases: Worksp
 }
 
 describe('DatabasePage SQL entry', () => {
+  it('keeps the database action in the title row before the table filter', () => {
+    const html = render('admin', [folder(4, 'المبيعات', false)]);
+    const title = html.indexOf('Warehouse</h1>');
+    const sql = html.indexOf(t('new.sql'));
+    const end = html.indexOf('</header>', title);
+    const filter = html.indexOf('type="search"');
+    expect(title).toBeGreaterThan(-1);
+    expect(sql).toBeGreaterThan(title);
+    expect(end).toBeGreaterThan(sql);
+    expect(filter).toBeGreaterThan(end);
+  });
+
   it('offers "استعلام SQL" with the database chosen for an admin when a folder exists', () => {
     const html = render('admin', [folder(4, 'المبيعات', false)]);
     expect(html).toContain(t('new.sql'));
