@@ -37,7 +37,7 @@ Read-only SQL dashboards and a table explorer for MySQL and MariaDB, in one smal
 <td width="50%" valign="top">
 
 ### ⚡ Small
-One executable serves the interface and the API. Its own data is one SQLite file. Memory settles near 60 MB on Linux after load; bringing it back under 50 MB is the next 2.0.x goal.
+One executable serves the interface and the API. Its own data is one SQLite file. In [three Linux arm64 tests](docs/reports/perf-linux.md), Mijhar used 46.4–47.6 MB after one minute of idle time following a mixed workload. Peak memory reached 90.4 MB. The runtime Docker image measured 51 MB locally.
 
 </td>
 <td width="50%" valign="top">
