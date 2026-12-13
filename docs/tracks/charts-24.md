@@ -16,3 +16,10 @@
 - العقد في `frontend/src/api/types.ts` و`crates/bi-store/src/models.rs` و`crates/bi-store/src/json_fields.rs` و`crates/bi-store/src/widget_rules.rs` و`crates/bi-store/tests/widget_rules.rs` و`crates/bi-server/src/reports/rows.rs`.
 - المكونات والإعدادات المشتركة والفحوص والنقل سيُحدد نطاقها قبل كل شريحة.
 - يملك المدير `docs/tracks/charts-24.md` و`docs/reports/charts-24.md` ويحدّث تقرير الإنجاز في مجلد الخطط خارج المستودع.
+
+### الترجمة والعرض والفحص المشترك
+
+- `frontend/src/i18n/ar.json` و`frontend/src/i18n/en.json` و`frontend/src/features/editor/chartTypes.ts` و`frontend/src/components/ChartTypeIcon.tsx` و`frontend/src/features/browse/miniMarks.ts`
+- `frontend/src/features/dashboards/WidgetBody.tsx` و`frontend/src/features/dashboards/charts/ChartSkeleton.tsx` و`frontend/src/features/dashboards/cardKind.ts` و`frontend/src/features/dashboards/grid.ts` و`frontend/src/features/questions/QuestionResult.tsx` و`frontend/src/features/editor/PreviewCard.tsx`
+- `frontend/src/features/editor/typeConfig.ts` و`frontend/src/features/editor/typeConfig.test.ts` و`frontend/src/features/editor/ColumnsGroup.tsx` و`frontend/src/features/editor/RareColumns.tsx` و`frontend/src/features/editor/rareColumns.test.tsx` و`frontend/src/features/editor/TypeTiles.tsx`
+- `frontend/src/features/editor/readerPreview.ts` و`frontend/src/features/editor/previewInput.ts` و`frontend/src/features/editor/rowsSource.ts` و`frontend/src/features/dashboards/charts/axes.ts` و`frontend/src/features/dashboards/charts/problem.ts` و`frontend/src/features/dashboards/charts/axes.test.ts`
