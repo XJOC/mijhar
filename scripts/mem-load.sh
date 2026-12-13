@@ -158,7 +158,7 @@ prepare() {
   return "$failed"
 }
 
-# Sends one request and prints: class, status, cut (yes/no), body bytes.
+# Sends one request and prints: class, status, cut (yes/no), body bytes, elapsed seconds.
 one() {
   # shellcheck source=/dev/null
   . "$STATE"
@@ -191,30 +191,42 @@ one() {
   dashx) send=(-X POST -H 'Content-Type: application/json' -d '{"filters":{},"tab_id":null}') ;;
   *) send=(-X POST -H 'Content-Type: application/json' -d "{\"filters\":$filters}") ;;
   esac
-  local tmp meta cut=no
+  local tmp status bytes elapsed cut=no
   tmp=$(mktemp -d "$MEM_WORK/req.XXXXXX")
   # Only the last bytes of the body are kept: they say whether a JSON result
   # was cut, and a hundred bodies of 8 MB would otherwise land on disk.
-  curl -sS "${send[@]}" -D "$tmp/headers" -w '%{stderr}%{http_code} %{size_download}\n' \
+  curl -sS "${send[@]}" -D "$tmp/headers" -w '%{stderr}%{http_code} %{size_download} %{time_total}\n' \
     -H "Origin: $PUBLIC_URL" -H "Cookie: mijhar_session=$TOKEN" \
-    "$PUBLIC_URL/api/v1/$url" 2>"$tmp/meta" | tail -c 64 >"$tmp/tail" || true
-  meta=$(tail -n 1 "$tmp/meta")
+    "$PUBLIC_URL/api/v1/$url" 2>"$tmp/meta" | tail -c 64 >"$tmp/tail" || return 1
+  read -r status bytes elapsed <"$tmp/meta"
   if grep -q '"truncated":true' "$tmp/tail" || grep -qi '^x-truncated: *true' "$tmp/headers"; then
     cut=yes
   fi
-  echo "$class ${meta% *} $cut ${meta#* }"
+  echo "$class $status $cut $bytes $elapsed"
   rm -rf "$tmp"
 }
 
 # Compares one answer line with what its class must return.
 check_one() {
   local class status cut bytes
-  read -r class status cut bytes <<<"$2"
+  read -r class status cut bytes _ <<<"$2"
   if [ "$status $cut" != "$(expected "$1")" ]; then
     echo "mem-load: $1 answered '$status $cut', expected '$(expected "$1")'" >&2
     return 1
   fi
   echo "  $1: $status, cut=$cut, $bytes bytes"
+}
+
+latency() {
+  # Include only burst requests, with the dashboard workbook counted once.
+  LC_ALL=C sort -k5,5n "$MEM_WORK/answers" | LC_ALL=C awk '
+    $5 !~ /^[0-9]+[.][0-9]+$/ { exit 1 }
+    { ms[NR] = 1000 * $5 }
+    END {
+      if (!NR || !(NR in ms)) exit 1
+      median = (ms[int((NR+1)/2)] + ms[int(NR/2)+1]) / 2
+      printf "  latency (%d requests): median=%.1f ms p95=%.1f ms\n", NR, median, ms[int((95*NR+99)/100)]
+    }'
 }
 
 burst() {
@@ -269,6 +281,7 @@ burst() {
     echo "mem-load: the value lists did not reach the engine as expected" >&2
     failed=1
   fi
+  if [ "$failed" -eq 0 ]; then latency || return 1; fi
   return "$failed"
 }
 
