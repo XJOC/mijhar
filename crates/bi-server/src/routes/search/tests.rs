@@ -63,7 +63,7 @@ pub(super) async fn card(
         body: text.then(|| title.to_owned()),
         visual_config: VisualConfig::default(),
         position,
-        width: if text { 4 } else { 2 },
+        width: if text { 24 } else { 12 },
         height: if text { 1 } else { 2 },
         project_id: (!text).then_some(database),
         rows_sql: None,

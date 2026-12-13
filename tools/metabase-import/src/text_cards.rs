@@ -11,7 +11,7 @@ use crate::convert;
 use crate::export::DashCard;
 
 /// A heading spans the whole grid and one row.
-const HEADING_WIDTH: i64 = 4;
+use bi_store::widget_rules::COLUMNS as HEADING_WIDTH;
 const HEADING_HEIGHT: i64 = 1;
 
 /// Why a card without a question is not moved. Rendered by `report.rs`.
@@ -113,7 +113,7 @@ mod tests {
         let heading = moved("heading", "Sales");
         assert_eq!(heading.input.chart_type, ChartType::Heading);
         assert_eq!(heading.input.body.as_deref(), Some("Sales"));
-        assert_eq!((heading.input.width, heading.input.height), (4, 1));
+        assert_eq!((heading.input.width, heading.input.height), (24, 1));
         assert!(!heading.heading_as_text);
     }
 
@@ -122,7 +122,7 @@ mod tests {
         let text = moved("text", "  # Notes\n\nline two  ");
         assert_eq!(text.input.chart_type, ChartType::Text);
         assert_eq!(text.input.body.as_deref(), Some("  # Notes\n\nline two  "));
-        assert_eq!((text.input.width, text.input.height), (2, 2));
+        assert_eq!((text.input.width, text.input.height), (12, 2));
         assert_eq!(text.input.title, "");
     }
 

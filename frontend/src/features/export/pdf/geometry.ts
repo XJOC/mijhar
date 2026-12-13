@@ -1,4 +1,6 @@
-// A4 landscape in CSS pixels (96 per inch), and the board's own grid of four
+import { COLUMNS } from '../../dashboards/units';
+
+// A4 landscape in CSS pixels (96 per inch), and the board's own grid of 24
 // columns. The row is the printed page's: 174px, sized to its smaller type,
 // while the screen's rows are taller (DESIGN.md, The PDF page).
 
@@ -11,7 +13,7 @@ export const MARGIN = { top: 34, right: 38, bottom: 50, left: 38 } as const;
 export const BODY_WIDTH = Math.floor(PAGE_WIDTH - MARGIN.left - MARGIN.right);
 export const BODY_HEIGHT = Math.floor(PAGE_HEIGHT - MARGIN.top - MARGIN.bottom);
 
-export const COLUMNS = 4;
+export { COLUMNS };
 export const ROW_HEIGHT = 174;
 
 /** The first page of a tab carries the whole header; the pages after it a one-line one. */

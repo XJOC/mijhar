@@ -40,7 +40,7 @@ fn text(dashboard_id: i64, body: &str) -> Value {
 fn heading(dashboard_id: i64, body: &str) -> Value {
     let mut card = text(dashboard_id, body);
     card["chart_type"] = json!("heading");
-    card["width"] = json!(4);
+    card["width"] = json!(24);
     card["height"] = json!(1);
     card
 }
@@ -132,7 +132,7 @@ async fn a_text_card_that_breaks_a_rule_is_invalid() {
             "visual_config",
             json!({ "x": null, "y": [], "money": ["a"] }),
         ),
-        with(text(dashboard, "x"), "width", json!(5)),
+        with(text(dashboard, "x"), "width", json!(25)),
         with(text(dashboard, "x"), "height", json!(4)),
     ];
     assert_all_invalid(&state, &cookie, cards).await;

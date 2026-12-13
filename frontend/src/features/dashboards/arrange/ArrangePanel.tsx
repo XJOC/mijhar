@@ -2,14 +2,19 @@
  * The end column: the map, the selected card with its size, and the keys. On the phone the same column is the
  * page itself: the map pinned under the top bar, then the cards in the order the phone reads them.
  */
+import { useRef } from 'react';
+
 import type { Widget } from '../../../api/types';
 import { Icon } from '../../../components/icons';
 import { APPLE } from '../../../components/platform';
 import { t } from '../../../i18n';
 import { cardGlyph, cardListTitle, cardTypeLabel } from '../../editor/cardLabels';
+import { widthLabel } from '../../../i18n/list';
+import { isKpiLike } from '../cardKind';
+import { COLUMNS } from '../units';
 import { BoardMap, type MapActions } from './BoardMap';
 import { KEYS_ID } from './boardLook';
-import { readingOrder, type Box, type Patch } from './placement';
+import { readingOrder, type Patch } from './placement';
 import type { Session } from './session';
 import { SizeControls } from './SizeControls';
 import { phoneLine, placeWords } from './words';
@@ -20,12 +25,13 @@ export interface PanelProps {
   actions: MapActions;
   /** A tap on a row of the phone's list; a second one lets go. */
   onPick: (id: number) => void;
+  onMatch: (id: number) => void;
   onSize: (id: number, patch: Patch) => void;
 }
 
 const GROUP = 'flex flex-col gap-2.5 border-b border-seam px-4 py-3.5 last:border-b-0';
 
-function Selected({ widgets, session, onSize }: Pick<PanelProps, 'widgets' | 'session' | 'onSize'>) {
+function Selected({ widgets, session, onSize, onMatch }: Pick<PanelProps, 'widgets' | 'session' | 'onSize' | 'onMatch'>) {
   const order = readingOrder(session.boxes);
   const index = order.findIndex((box) => box.id === session.selected);
   const box = order[index];
@@ -39,40 +45,37 @@ function Selected({ widgets, session, onSize }: Pick<PanelProps, 'widgets' | 'se
     );
   }
   return (
-    <section aria-label={t('arrange.selected')} className={`${GROUP} max-phone:hidden`}>
+    <section aria-label={t('arrange.selected')} className={`${GROUP} max-phone:scroll-mt-[40dvh] max-phone:px-0 max-phone:gap-1.5`}>
       <div>
-        <h3 className="text-title-card font-semibold">{cardListTitle(widget)}</h3>
-        <p className="text-label text-muted">
+        <div className="flex flex-wrap items-center justify-between gap-x-2">
+          <h3 className="text-title-card font-semibold">{cardListTitle(widget)}</h3>
+          {isKpiLike(widget.chart_type) && widgets.some((item) => isKpiLike(item.chart_type) && session.boxes.some((other) => other.id === item.id && other.width !== box.width)) && (
+            <MatchButton id={box.id} onMatch={onMatch} />
+          )}
+        </div>
+        <p className="text-label text-muted max-phone:hidden">
           {t(cardTypeLabel(widget))}
           {t('list.comma')} {placeWords(box)}
         </p>
       </div>
       <SizeControls box={box} onSize={(patch) => onSize(box.id, patch)} />
-      {!box.heading && box.width === 4 && <p className="text-label text-muted">{t('arrange.wide_note')}</p>}
+      {!box.heading && box.width === COLUMNS && <p className="text-label text-muted">{t('arrange.wide_note')}</p>}
       {session.held?.how === 'keys' && <p className="text-label text-accent-text">{t('arrange.held_note')}</p>}
       <p className="text-label text-muted">{phoneLine(widget, box, index, order.length)}</p>
     </section>
   );
 }
 
-function PhoneControls({ widget, box, index, total, onSize }: { widget: Widget; box: Box; index: number; total: number; onSize: PanelProps['onSize'] }) {
-  return (
-    <div className="flex flex-col gap-2.5 px-0.5 pt-1 pb-1.5">
-      <p className="text-label text-muted">{t('arrange.phone_hint_selected')}</p>
-      <div className="flex flex-col gap-2.5 [&_button]:h-control">
-        <SizeControls box={box} onSize={(patch) => onSize(box.id, patch)} />
-      </div>
-      <p className="text-label text-muted">{phoneLine(widget, box, index, total)}</p>
-    </div>
-  );
+function MatchButton({ id, onMatch }: { id: number; onMatch: PanelProps['onMatch'] }) {
+  return <button type="button" className="min-h-control scroll-mt-[43dvh] scroll-mb-24 text-start text-label font-medium text-accent-text hover:underline" onClick={() => onMatch(id)}>{t('arrange.match')}</button>;
 }
 
-function PhoneList({ widgets, session, onPick, onSize }: Omit<PanelProps, 'actions'>) {
+function PhoneList({ widgets, session, onPick }: Pick<PanelProps, 'widgets' | 'session' | 'onPick'>) {
   const byId = new Map(widgets.map((widget) => [widget.id, widget]));
   const order = readingOrder(session.boxes);
   return (
     <ol aria-label={t('arrange.phone_list')} className="hidden flex-col gap-2 py-3 max-phone:flex">
-      {order.map((box, index) => {
+      {order.map((box) => {
         const widget = byId.get(box.id);
         if (widget === undefined) {
           return null;
@@ -89,11 +92,10 @@ function PhoneList({ widgets, session, onPick, onSize }: Omit<PanelProps, 'actio
             >
               <Icon name={cardGlyph(widget)} className="text-muted" />
               <span className="min-w-0 flex-1 text-title-card font-semibold">{cardListTitle(widget)}</span>
-              <span dir="ltr" className="font-mono text-mono-small text-ink-2">
-                {box.width} × {box.height}
+              <span className="text-label text-ink-2">
+                {widthLabel(box.width)} × {box.height}
               </span>
             </button>
-            {on && <PhoneControls widget={widget} box={box} index={index} total={order.length} onSize={onSize} />}
           </li>
         );
       })}
@@ -133,7 +135,12 @@ function Keys() {
   );
 }
 
-export function ArrangePanel({ widgets, session, actions, onPick, onSize }: PanelProps) {
+export function ArrangePanel({ widgets, session, actions, onPick, onSize, onMatch }: PanelProps) {
+  const controls = useRef<HTMLDivElement>(null);
+  function pick(id: number) {
+    onPick(id);
+    if (session.selected !== id) controls.current?.scrollIntoView({ block: 'start', behavior: 'instant' });
+  }
   return (
     <aside aria-label={t('arrange.map')} className="flex flex-col">
       <section
@@ -141,8 +148,10 @@ export function ArrangePanel({ widgets, session, actions, onPick, onSize }: Pane
       >
         <BoardMap widgets={widgets} session={session} actions={actions} />
       </section>
-      <Selected widgets={widgets} session={session} onSize={onSize} />
-      <PhoneList widgets={widgets} session={session} onPick={onPick} onSize={onSize} />
+      <div ref={controls} className="scroll-mt-[40dvh]">
+        <Selected widgets={widgets} session={session} onSize={onSize} onMatch={onMatch} />
+      </div>
+      <PhoneList widgets={widgets} session={session} onPick={pick} />
       <Keys />
     </aside>
   );

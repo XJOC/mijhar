@@ -13,7 +13,7 @@ test('the loading dashboard carries the tab strip, four names on a seam, above t
   const strip = html.indexOf('border-b border-seam');
   expect(strip).toBeGreaterThan(-1);
   expect(html.slice(strip).split('w-14').length - 1).toBeGreaterThanOrEqual(1);
-  expect(html.indexOf('grid-cols-4')).toBeGreaterThan(strip);
+  expect(html.indexOf('grid-cols-24')).toBeGreaterThan(strip);
 });
 
 test('a text card takes the height of its text on phones, with no scroll of its own', () => {

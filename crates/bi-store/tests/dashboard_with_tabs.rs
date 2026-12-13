@@ -146,10 +146,10 @@ async fn a_name_longer_than_sixty_characters_is_refused() {
 async fn a_failing_card_leaves_no_tab_and_no_dashboard() {
     let (_dir, pool) = common::fresh_db().await.unwrap();
     let folder = folder_id(&pool).await.unwrap();
-    // A width of 9 fails the schema's CHECK on the last card of the last tab.
+    // A width of 25 fails the schema's CHECK on the last card of the last tab.
     let list = [
         tab("One", vec![widget("a", 0, 2)]),
-        tab("Two", vec![widget("b", 1, 2), widget("c", 2, 9)]),
+        tab("Two", vec![widget("b", 1, 2), widget("c", 2, 25)]),
     ];
     assert!(
         dashboards::create_with_tabs(&pool, folder, &input(), &list)

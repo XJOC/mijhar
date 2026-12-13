@@ -20,7 +20,7 @@ vi.mock('react', async (original) => ({
 }));
 
 function card(id: number, chart_type: Widget['chart_type']): Widget {
-  return { id, dashboard_id: 3, tab_id: null, title: `w${String(id)}`, chart_type, body: 'x', visual_config: { x: null, y: [], money: [] }, position: id, width: 2, height: 1, col: null, row: null, project_id: 1 };
+  return { id, dashboard_id: 3, tab_id: null, title: `w${String(id)}`, chart_type, body: 'x', visual_config: { x: null, y: [], money: [] }, position: id, width: chart_type === 'heading' ? 24 : 12, height: 1, col: null, row: null, project_id: 1 };
 }
 
 // Two boards with a heading between them, which arrange mode folds into one.
@@ -74,7 +74,7 @@ describe('the cards through a visit to arrange mode', () => {
     const store = createLookStore();
     const before = paths(store);
     expect([...before.keys()]).toEqual([1, 2, 4, 5]);
-    for (const width of [2, 4]) {
+    for (const width of [6, 8, 12, 24]) {
       store.set(lookOf(width));
       const during = paths(store);
       for (const [id, { path }] of before) {

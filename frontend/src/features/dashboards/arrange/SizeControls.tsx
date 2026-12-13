@@ -1,7 +1,8 @@
 import { t } from '../../../i18n';
 import { HEIGHT_LABEL } from '../../editor/layoutInput';
 import { Segmented } from '../../editor/Segmented';
-import { HEIGHTS, WIDTHS } from '../../editor/widgetList';
+import { HEIGHTS } from '../../editor/widgetList';
+import { WidthPicker } from '../../editor/WidthPicker';
 import type { Box, Patch } from './placement';
 
 /** Width and height as the card editor has them; both write the same values. */
@@ -11,14 +12,7 @@ export function SizeControls({ box, onSize }: { box: Box; onSize: (patch: Patch)
   }
   return (
     <>
-      <Segmented
-        label={t('widgets.width')}
-        value={box.width}
-        options={WIDTHS}
-        optionLabel={String}
-        optionName={(width) => t('editor.width_of').replace('{count}', String(width))}
-        onChange={(width) => onSize({ width })}
-      />
+      <WidthPicker value={box.width} onChange={(width) => onSize({ width })} />
       <Segmented
         label={t('widgets.height')}
         value={box.height}

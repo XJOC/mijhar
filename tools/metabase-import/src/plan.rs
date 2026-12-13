@@ -265,7 +265,7 @@ mod tests {
             .iter()
             .map(|w| (w.position, w.width))
             .collect();
-        assert_eq!(layout, [(0, 4), (1, 2), (2, 4)]);
+        assert_eq!(layout, [(0, 24), (1, 12), (2, 24)]);
         assert_eq!(planned.text_left_out, [TextSkip::Iframe]);
         assert_eq!(
             planned.retyped,

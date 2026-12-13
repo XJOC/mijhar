@@ -41,7 +41,7 @@ function SettingsButton() {
  */
 export function TopBar({ user, menuId, menuOpen, onMenu, menuButtonRef }: TopBarProps) {
   return (
-    <header className="col-span-full flex items-center gap-3 border-b border-seam bg-bg ps-3 pe-4 max-phone:sticky max-phone:top-0 max-phone:z-10 max-phone:h-13 max-phone:gap-1 max-phone:ps-1.5 max-phone:pe-2.5">
+    <header className="col-span-full flex items-center gap-3 border-b border-seam bg-panel ps-3 pe-4 max-phone:sticky max-phone:top-0 max-phone:z-10 max-phone:h-13 max-phone:gap-1 max-phone:ps-1.5 max-phone:pe-2.5">
       <button
         ref={menuButtonRef}
         type="button"

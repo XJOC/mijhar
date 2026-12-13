@@ -64,7 +64,7 @@ async fn the_count_is_of_query_cards_and_every_dashboard_of_the_folders_is_liste
     let skipped = folder(&pool, "gamma").await.unwrap();
     let mixed = [
         card(ChartType::Kpi, 0, 1, 1),
-        card(ChartType::Heading, 1, 4, 1),
+        card(ChartType::Heading, 1, 24, 1),
         card(ChartType::Text, 2, 2, 2),
         card(ChartType::Line, 3, 2, 2),
     ];

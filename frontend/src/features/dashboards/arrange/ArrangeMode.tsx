@@ -87,6 +87,7 @@ export default function ArrangeMode({ dashboard, tab, widgets, layout, store, as
             actions={actions}
             onPick={(id) => speaker.choose(speaker.latest().selected === id ? null : id)}
             onSize={speaker.size}
+            onMatch={speaker.match}
           />,
           asideHost,
         )}

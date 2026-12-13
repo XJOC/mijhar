@@ -1,9 +1,7 @@
 import type { Widget } from '../../api/types';
 import { boxesOf, settle } from '../dashboards/arrange/placement';
 import { orderWidgets } from '../dashboards/grid';
-
-/** The board's columns (PROJECT_PLAN.md section 9). */
-const COLUMNS = 4;
+import { clampWidth, COLUMNS } from '../dashboards/units';
 
 /** One cell of the edited card's row: a neighbour, or the edited card itself (`widget` null). */
 export interface RowCell {
@@ -13,13 +11,9 @@ export interface RowCell {
   gap?: boolean;
 }
 
-function clampWidth(width: number): number {
-  return Math.min(Math.max(Math.trunc(width), 1), COLUMNS);
-}
-
 /**
  * The row the edited card lands in, in board order, with the card at its new
- * width. The cards are walked by position and fill rows of four columns by
+ * width. The cards are walked by position and fill rows of 24 columns by
  * width; a card that does not fit starts the next row. Height is left out:
  * it decides how tall the row is, not who shares it. A new card (`editedId`
  * null) goes after the last one.

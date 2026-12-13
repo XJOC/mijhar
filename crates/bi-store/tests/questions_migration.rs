@@ -105,7 +105,11 @@ async fn upgraded() -> common::TestResult<Upgraded> {
     let path = dir.path().join("app.db");
     write_old(&path).await?;
     let old = SqlitePool::connect_with(SqliteConnectOptions::new().filename(&path)).await?;
-    let cards = lines(&old, &card_rows("widgets")).await?;
+    // Compare every field in the current grid's units.
+    let expected = card_rows("widgets")
+        .replace("position, width,", "position, width * 6,")
+        .replace("grid_col,", "(grid_col - 1) * 6 + 1,");
+    let cards = lines(&old, &expected).await?;
     let pointing = snapshot(&old).await?;
     old.close().await;
     let pool = bi_store::db::open(&path).await?;

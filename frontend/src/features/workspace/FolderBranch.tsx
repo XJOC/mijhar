@@ -23,6 +23,7 @@ export interface TreeContext {
 function DashboardLeaf({ dashboard, current }: { dashboard: WorkspaceDashboard; current: boolean }) {
   return (
     <Link to={`/dashboards/${String(dashboard.id)}`} aria-current={current ? 'page' : undefined} title={dashboard.title} className={leafItemClass}>
+      <Icon name="grid" size={16} className="shrink-0" />
       <span className="truncate">{dashboard.title}</span>
     </Link>
   );

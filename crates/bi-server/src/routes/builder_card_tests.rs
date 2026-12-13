@@ -252,7 +252,7 @@ async fn a_definition_that_breaks_the_contract_is_invalid_input() {
 async fn text_and_heading_cards_refuse_a_definition() {
     let (_dir, state) = test_support::state().await.unwrap();
     let world = seed(&state).await;
-    for (chart_type, width, height) in [("text", 2, 2), ("heading", 4, 1)] {
+    for (chart_type, width, height) in [("text", 2, 2), ("heading", 24, 1)] {
         let body = json!({
             "dashboard_id": world.dashboard, "title": "", "chart_type": chart_type, "sql_query": "",
             "body": "hello", "visual_config": { "x": null, "y": [] }, "position": 0,

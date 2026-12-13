@@ -1,5 +1,5 @@
 //! Where cards sit: a tab is arranged as a whole or not at all, no card
-//! leaves the four columns or covers another, and every write that adds,
+//! leaves the 24 columns or covers another, and every write that adds,
 //! moves or resizes a card keeps it so.
 
 mod common;
@@ -58,7 +58,7 @@ fn heading(position: i64, tab_id: Option<i64>) -> WidgetInput {
         body: Some("Section".to_owned()),
         visual_config: VisualConfig::default(),
         position,
-        width: 4,
+        width: 24,
         height: 1,
         project_id: None,
         rows_sql: None,
@@ -201,15 +201,15 @@ async fn a_place_off_the_board_or_over_another_card_is_refused_and_nothing_is_wr
     let other = at(b, 1, 5, 2, 1);
     for bad in [
         at(a, 0, 1, 1, 1),
-        at(a, 5, 1, 1, 1),
-        at(a, 4, 1, 2, 1),
+        at(a, 25, 1, 1, 1),
+        at(a, 24, 1, 2, 1),
         at(a, i64::MAX, 1, 2, 1),
         at(a, 2, 1, i64::MAX, 1),
         at(a, 1, 0, 1, 1),
         at(a, 1, 10_001, 1, 1),
         at(a, 1, i64::MAX, 1, 3),
         at(a, 1, 1, 0, 1),
-        at(a, 1, 1, 5, 1),
+        at(a, 1, 1, 25, 1),
         at(a, 1, 1, 1, 0),
         at(a, 1, 1, 1, 4),
         // Over the other card, by its last row and its last column.
@@ -235,11 +235,11 @@ async fn a_heading_spans_the_board_in_one_row() {
         .await
         .unwrap()
         .id;
-    for bad in [at(id, 1, 1, 3, 1), at(id, 1, 1, 4, 2)] {
+    for bad in [at(id, 1, 1, 3, 1), at(id, 1, 1, 24, 2)] {
         let result = arrangement::save(&pool, board.dashboard, None, &[bad]).await;
         assert!(refused(result), "{bad:?}");
     }
-    arrangement::save(&pool, board.dashboard, None, &[at(id, 1, 1, 4, 1)])
+    arrangement::save(&pool, board.dashboard, None, &[at(id, 1, 1, 24, 1)])
         .await
         .unwrap();
 }
@@ -341,12 +341,12 @@ async fn an_arranged_card_may_not_grow_off_the_board_or_over_another() {
         ..input(&board, title, 0, None)
     };
 
-    // `a` over `b`, and `b` past the fourth column.
+    // `a` over `b`, and `b` past the final column.
     assert!(refused(
         widgets::update(&pool, a, &resized("a", 3, 1)).await
     ));
     assert!(refused(
-        widgets::update(&pool, b, &resized("b", 3, 1)).await
+        widgets::update(&pool, b, &resized("b", 23, 1)).await
     ));
     // A heading spans the board, which `b` shares the row with.
     assert!(refused(widgets::update(&pool, a, &heading(0, None)).await));
@@ -490,4 +490,40 @@ async fn a_tab_with_no_row_left_takes_no_card() {
     let late = widgets::create(&pool, board.dashboard, &input(&board, "late", 2, None)).await;
     assert!(refused(late));
     assert_eq!(cards(&pool, &board).await.unwrap().len(), 2);
+}
+
+#[tokio::test]
+async fn thirds_fill_a_row_and_an_overlapping_edit_is_atomic() {
+    let (_dir, pool) = common::fresh_db().await.unwrap();
+    let board = board(&pool).await.unwrap();
+    let mut places = Vec::new();
+    for (i, title) in (0..).zip(["first", "second", "third"]) {
+        let id = add(&pool, &board, title, i, None).await.unwrap();
+        places.push(at(id, 1 + 8 * i, 1, 8, 1));
+    }
+    arrangement::save(&pool, board.dashboard, None, &places)
+        .await
+        .unwrap();
+    let before = cards(&pool, &board).await.unwrap();
+    assert_eq!(
+        before,
+        [
+            card("first", 1, 1, 0),
+            card("second", 9, 1, 1),
+            card("third", 17, 1, 2)
+        ]
+    );
+    places[1].width = 9;
+    assert!(refused(
+        arrangement::save(&pool, board.dashboard, None, &places).await
+    ));
+    assert_eq!(cards(&pool, &board).await.unwrap(), before);
+    assert_eq!(
+        widgets::get(&pool, places[1].id)
+            .await
+            .unwrap()
+            .widget
+            .width,
+        8
+    );
 }

@@ -4,8 +4,10 @@ import { useSearchParams } from 'react-router';
 import type { DashboardView, Layout, Widget } from '../../api/types';
 import { t } from '../../i18n';
 import { joinList, sizeWords } from '../../i18n/list';
+import { isKpiLike } from '../dashboards/cardKind';
 import { boardClass, columnSpan, isArranged, orderWidgets, rowSpanClass, spanClass } from '../dashboards/grid';
 import { resolveOpenTab, TAB_PARAM, tabWidgets } from '../dashboards/tabs';
+import { COLUMNS, THIRD } from '../dashboards/units';
 import { useBoardLayout } from '../dashboards/useBoardLayout';
 import { cellFrame } from '../dashboards/WidgetCard';
 import { arrangedRow, editedRow, type RowCell } from './boardRow';
@@ -34,14 +36,14 @@ function GhostCell({ cell, width, layout, height }: GhostCellProps) {
   );
 }
 
-/** "On the board: 3 of 4 columns and 2 rows, beside ..." and, on phones, how the card sits there. */
+/** "On the board: three quarters and 2 rows, beside ..." and, on phones, how the card sits there. */
 function WhereLine({ form, neighbours, needsDashboard }: { form: WidgetForm; neighbours: readonly Widget[]; needsDashboard: boolean }) {
   if (needsDashboard) {
     // A card from the explorer has no dashboard yet, so there are no neighbours to name.
     return <span>{t('builder.size_pick_dashboard').replace('{size}', sizeWords(form.width, form.height))}</span>;
   }
   let beside: ReactNode = t('editor.alone');
-  if (form.width >= 4) {
+  if (form.width >= COLUMNS) {
     beside = t('editor.full_width');
   } else if (neighbours.length > 0) {
     beside = (
@@ -50,7 +52,7 @@ function WhereLine({ form, neighbours, needsDashboard }: { form: WidgetForm; nei
       </>
     );
   }
-  const phoneHalf = form.chart_type === 'kpi' && form.width === 1;
+  const phoneHalf = isKpiLike(form.chart_type) && form.width <= THIRD;
   return (
     <span>
       {t('editor.where')} {sizeWords(form.width, form.height)}
@@ -80,7 +82,7 @@ function useEditedRow(dashboard: DashboardView, widgetId: number | null, width: 
   // A new card goes into the tab the editor was opened from.
   const tabId = own === undefined ? resolveOpenTab(dashboard.tabs, params.get(TAB_PARAM)).tab?.id : own.tab_id;
   const tabCards = tabWidgets(orderWidgets(dashboard.widgets), typeof tabId === 'number' ? { id: tabId } : null);
-  return isArranged(tabCards) ? arrangedRow(tabCards, widgetId, width) : editedRow(dashboard.widgets, widgetId, width);
+  return isArranged(tabCards) ? arrangedRow(tabCards, widgetId, width) : editedRow(tabCards, widgetId, width);
 }
 
 /** The card inside a ghost of its dashboard row, at the board's proportions. */

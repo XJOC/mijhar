@@ -7,6 +7,7 @@ import type { PointerEventHandler } from 'react';
 import type { Widget } from '../../../api/types';
 import { Icon } from '../../../components/icons';
 import { t } from '../../../i18n';
+import { widthLabel } from '../../../i18n/list';
 import { cardGlyph, cardTypeLabel } from '../../editor/cardLabels';
 import type { Box } from './placement';
 
@@ -69,8 +70,8 @@ function Blueprint({ widget, title, box, spaced }: Pick<OverlayProps, 'widget' |
             {t(cardTypeLabel(widget))}
           </span>
           <Silhouette widget={widget} />
-          <span dir="ltr" className="self-start font-mono text-figure font-medium text-ink-2">
-            {box.width} × {box.height}
+          <span className="self-start text-label font-medium text-ink-2">
+            {widthLabel(box.width)} × {box.height}
           </span>
         </>
       )}
@@ -112,8 +113,8 @@ export function CardOverlay({ widget, title, box, state, resizing, spaced, plan,
       <Grip on={chosen} />
       {!box.heading && <Corner on={chosen} onPointerDown={onCorner} />}
       {resizing && (
-        <span dir="ltr" className="pointer-events-none absolute end-7.5 bottom-2 rounded-sm border border-seam-strong bg-panel-2 px-1.75 font-mono text-mono-small font-medium text-ink">
-          {box.width} × {box.height}
+        <span className="pointer-events-none absolute end-7.5 bottom-2 rounded-sm border border-seam-strong bg-panel-2 px-1.75 text-label-small font-medium text-ink">
+          {widthLabel(box.width)} × {box.height}
         </span>
       )}
     </>

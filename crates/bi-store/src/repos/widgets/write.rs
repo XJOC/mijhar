@@ -12,7 +12,7 @@ use crate::repos::questions::content::{self, Content};
 use crate::repos::tabs::{self, TabError};
 
 /// A missing dashboard is `NotFound`, and so are a missing project and a missing
-/// tab. A `width` outside 1 to 4, a `height` outside 1 to 3 or a `body` that
+/// tab. A `width` outside 1 to 24, a `height` outside 1 to 3 or a `body` that
 /// breaks the text and heading checks fails the schema's `CHECK`; callers
 /// validate them first to answer with a clear code. A query card with no
 /// database, and a `question_id` that is no saved question, are

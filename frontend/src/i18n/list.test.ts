@@ -30,13 +30,13 @@ describe('sizeWords', () => {
 
   it('writes a card size in Arabic', async () => {
     const { sizeWords } = await import('./list');
-    expect(sizeWords(3, 2)).toBe('3 من 4 أعمدة وصفان');
+    expect(sizeWords(18, 2)).toBe('ثلاثة أرباع وصفان');
   });
 
   it('writes it in English with no Arabic left in it', async () => {
     vi.stubGlobal('navigator', { languages: ['en'], language: 'en' });
     vi.resetModules();
     const { sizeWords } = await import('./list');
-    expect(sizeWords(2, 2)).toBe('2 of 4 columns and 2 rows');
+    expect(sizeWords(12, 2)).toBe('Half and 2 rows');
   });
 });

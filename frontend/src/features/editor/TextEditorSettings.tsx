@@ -5,7 +5,8 @@ import { t } from '../../i18n';
 import { HEIGHT_LABEL } from './layoutInput';
 import { Segmented } from './Segmented';
 import type { TextForm } from './textCardInput';
-import { HEIGHTS, WIDTHS } from './widgetList';
+import { HEIGHTS } from './widgetList';
+import { WidthPicker } from './WidthPicker';
 
 interface TextEditorSettingsProps {
   form: TextForm;
@@ -113,14 +114,7 @@ export function TextEditorSettings({ form, onForm, isNew, tabs }: TextEditorSett
       <Group title={t('editor.size')}>
         {text ? (
           <>
-            <Segmented
-              label={t('widgets.width')}
-              value={form.width}
-              options={WIDTHS}
-              optionLabel={String}
-              optionName={(width) => t('editor.width_of').replace('{count}', String(width))}
-              onChange={(width) => onForm({ ...form, width })}
-            />
+            <WidthPicker value={form.width} onChange={(width) => onForm({ ...form, width })} />
             <Segmented
               label={t('widgets.height')}
               value={form.height}

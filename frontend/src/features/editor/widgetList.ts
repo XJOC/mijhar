@@ -1,9 +1,6 @@
 import type { CardPlace, Tab, TextCardType, VisualConfig, Widget, WidgetUpdate } from '../../api/types';
 import { cardOf, databaseOf } from '../dashboards/cardKind';
 
-/** The grid has four columns (PROJECT_PLAN.md section 9). */
-export const WIDTHS: readonly number[] = [1, 2, 3, 4];
-
 /** A card spans one to three rows of the board's fixed row height. */
 export const HEIGHTS: readonly number[] = [1, 2, 3];
 

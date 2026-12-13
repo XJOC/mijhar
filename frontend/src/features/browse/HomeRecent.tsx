@@ -11,8 +11,8 @@ import { placeLine } from './browseModel';
 import { DashboardTile } from './DashboardTile';
 import { agoWords } from './when';
 
-/** Four across, three at 1240px and below, one on phones. */
-export const RECENT_COLUMNS = 'grid-cols-4 max-sheet:grid-cols-3 max-phone:grid-cols-1';
+/** Three across, two at 1240px and below, one on phones. */
+export const RECENT_COLUMNS = 'grid-cols-3 max-sheet:grid-cols-2 max-phone:grid-cols-1';
 
 /** How many of the first projects the empty state offers as links. */
 const START_PROJECTS = 3;

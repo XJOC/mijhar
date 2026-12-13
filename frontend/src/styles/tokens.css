@@ -19,6 +19,8 @@
   --font-mono: 'JetBrains Mono', 'Alyamama Mono Fallback', ui-monospace, monospace;
 
   /* UI sizes carry the face's optical factor; monospace sizes never do. */
+  --text-board-title: calc(28px * var(--fs));
+  --text-board-title--line-height: 1.35;
   --text-headline: calc(26px * var(--fs));
   --text-headline--line-height: 1.35;
   --text-title: calc(18px * var(--fs));
@@ -33,7 +35,7 @@
   --text-label--line-height: 1.6;
   --text-label-small: calc(13px * var(--fs));
   --text-label-small--line-height: 1.6;
-  --text-figure-kpi: 30px;
+  --text-figure-kpi: 32px;
   --text-figure-kpi--line-height: 1.2;
   --text-figure-kpi--letter-spacing: -0.02em;
   --text-figure-kpi-phone: 24px;

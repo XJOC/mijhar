@@ -14,9 +14,9 @@ use crate::repos::widgets::WidgetInput;
 /// schema's `CHECK` counts them.
 const TEXT_CHARS: RangeInclusive<usize> = 1..=5000;
 const HEADING_CHARS: RangeInclusive<usize> = 1..=120;
-/// The grid has four columns and rows of one fixed height; a card spans one
+/// The grid has 24 columns and rows of one fixed height; a card spans one
 /// to three of those rows (section 9 of the plan).
-pub(crate) const COLUMNS: i64 = 4;
+pub const COLUMNS: i64 = 24;
 pub const WIDTHS: RangeInclusive<i64> = 1..=COLUMNS;
 pub const HEIGHTS: RangeInclusive<i64> = 1..=3;
 /// A heading spans the whole grid and one row.

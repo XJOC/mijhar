@@ -1,3 +1,4 @@
+import { COLUMNS } from '../../dashboards/units';
 import type { ChartTheme } from '../../dashboards/charts/chartConfig';
 import { isQueryCard } from '../../dashboards/cardKind';
 import { tableBody, TABLE_ROW, type Paint } from './bodies';
@@ -11,7 +12,7 @@ import { language } from '../../../i18n';
 
 /** The card across the page's full width, as three board rows tall. */
 function wide(card: PdfCard): PdfCard {
-  return { ...card, widget: { ...card.widget, width: 4, height: 3 } };
+  return { ...card, widget: { ...card.widget, width: COLUMNS, height: 3 } };
 }
 
 function isTable(card: PdfCard): boolean {
