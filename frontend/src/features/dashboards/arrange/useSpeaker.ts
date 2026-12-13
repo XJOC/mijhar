@@ -1,6 +1,7 @@
 /* Changes to the session, each said in the live region as it happens. */
 import type { Widget } from '../../../api/types';
 import { t, type MessageKey } from '../../../i18n';
+import { isKpiLike } from '../cardKind';
 import { cardListTitle } from '../../editor/cardLabels';
 import type { Patch, Cell } from './placement';
 import type { Session, SessionAction } from './session';
@@ -15,6 +16,7 @@ export interface Speaker {
   say: (id: number, key?: MessageKey) => void;
   choose: (id: number | null) => void;
   size: (id: number, patch: Patch) => void;
+  match: (id: number) => void;
   /** Moves the chosen card to a free cell: the two-click path. */
   moveTo: (cell: Cell) => void;
   undo: () => void;
@@ -57,6 +59,12 @@ export function speakerOf({ widgets, act, latest, announce, locked }: SpeakerInp
         act({ type: 'change', id, patch });
         say(id);
       }
+    },
+    match: (id) => {
+      if (locked) return;
+      const ids = new Set(widgets.filter((item) => isKpiLike(item.chart_type)).map((item) => item.id));
+      act({ type: 'match', id, ids });
+      announce(t('arrange.matched'));
     },
     moveTo: (cell) => {
       const id = latest().selected;
