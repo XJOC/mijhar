@@ -6,7 +6,7 @@ use bi_store::models::ChartType;
 use bi_store::repos::widgets::WidgetInput;
 use bi_store::widget_rules::{content_fits, visual_config_fits};
 
-const CHARTS: [ChartType; 11] = [
+const CHARTS: [ChartType; 15] = [
     ChartType::Kpi,
     ChartType::Line,
     ChartType::Bar,
@@ -18,6 +18,10 @@ const CHARTS: [ChartType; 11] = [
     ChartType::Funnel,
     ChartType::Gauge,
     ChartType::Progress,
+    ChartType::Pivot,
+    ChartType::Map,
+    ChartType::Waterfall,
+    ChartType::Sankey,
 ];
 
 fn strings(items: &[&str]) -> Vec<String> {
@@ -40,7 +44,15 @@ fn required(chart_type: ChartType) -> VisualConfig {
         y: strings(&["total", "rate"]),
         ..Default::default()
     };
+    if matches!(
+        chart_type,
+        ChartType::Pivot | ChartType::Map | ChartType::Waterfall | ChartType::Sankey
+    ) {
+        config.y.truncate(1);
+    }
     match chart_type {
+        ChartType::Pivot => config.col_col = Some("area".to_owned()),
+        ChartType::Sankey => config.target = Some("area".to_owned()),
         ChartType::Progress => {
             config.goal = Some(Goal::Value {
                 value: "100".to_owned(),
@@ -72,7 +84,12 @@ fn each_setting_is_accepted_in_its_own_types_and_refused_in_the_others() {
     only_in(|c| c.kpi_mode = Some(KpiMode::Series), &[ChartType::Kpi]);
     only_in(
         |c| c.better = Some(Better::Down),
-        &[ChartType::Kpi, ChartType::Progress, ChartType::Gauge],
+        &[
+            ChartType::Kpi,
+            ChartType::Progress,
+            ChartType::Gauge,
+            ChartType::Waterfall,
+        ],
     );
     only_in(|c| c.second_axis = Some(true), &[ChartType::Combo]);
     only_in(
@@ -104,7 +121,13 @@ fn a_type_that_needs_a_setting_is_refused_without_it() {
     for chart_type in CHARTS {
         let needs = matches!(
             chart_type,
-            ChartType::Progress | ChartType::Gauge | ChartType::Combo
+            ChartType::Progress
+                | ChartType::Gauge
+                | ChartType::Combo
+                | ChartType::Pivot
+                | ChartType::Waterfall
+                | ChartType::Sankey
+                | ChartType::Map
         );
         assert_eq!(
             visual_config_fits(chart_type, &bare),

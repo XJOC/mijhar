@@ -83,14 +83,40 @@ fn money_is_valid(columns: &[String]) -> bool {
 }
 
 fn settings_fit(chart_type: ChartType, config: &VisualConfig) -> bool {
-    use ChartType::{Combo, Gauge, Kpi, Progress};
+    use ChartType::{Combo, Gauge, Kpi, Progress, Waterfall};
     let lines_fit = |lines: &Vec<String>| lines_are_valid(lines, &config.y);
     (config.kpi_mode.is_none() || chart_type == Kpi)
-        && (config.better.is_none() || matches!(chart_type, Kpi | Progress | Gauge))
+        && (config.better.is_none() || matches!(chart_type, Kpi | Progress | Gauge | Waterfall))
+        && chart_axes_fit(chart_type, config)
         && (config.second_axis.is_none() || chart_type == Combo)
         && setting_fits(chart_type == Progress, config.goal.as_ref(), goal_is_valid)
         && setting_fits(chart_type == Gauge, config.range.as_ref(), range_is_valid)
         && setting_fits(chart_type == Combo, config.lines.as_ref(), lines_fit)
+}
+
+fn chart_axes_fit(kind: ChartType, config: &VisualConfig) -> bool {
+    use ChartType::{Map, Pivot, Sankey, Waterfall};
+    if (kind != Pivot && (config.col_col.is_some() || config.totals.is_some()))
+        || (kind != Sankey && config.target.is_some())
+        || (kind != Waterfall && (config.first_is_total.is_some() || config.end_total.is_some()))
+    {
+        return false;
+    }
+    if !matches!(kind, Pivot | Sankey | Map | Waterfall) {
+        return true;
+    }
+    let (Some(x), [value]) = (&config.x, config.y.as_slice()) else {
+        return false;
+    };
+    if !not_blank(x) || !not_blank(value) || value == x {
+        return false;
+    }
+    let distinct = |name: &String| not_blank(name) && name != x && name != value;
+    match kind {
+        Pivot => config.col_col.as_ref().is_some_and(distinct),
+        Sankey => config.target.as_ref().is_some_and(distinct),
+        _ => true,
+    }
 }
 
 /// A setting its type needs is there and valid; one its type does not read is absent.

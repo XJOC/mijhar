@@ -117,7 +117,12 @@ impl<'a> Reader<'a> {
             ChartType::Line | ChartType::Area | ChartType::Combo => {
                 Keep::Series(VecDeque::with_capacity(LAST))
             }
-            ChartType::Table => Keep::Table {
+            // A ranked bar summary would lose the second dimension or the order of changes.
+            ChartType::Table
+            | ChartType::Pivot
+            | ChartType::Waterfall
+            | ChartType::Sankey
+            | ChartType::Map => Keep::Table {
                 rows: Vec::with_capacity(TABLE_ROWS),
                 count: 0,
             },
