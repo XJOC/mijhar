@@ -37,7 +37,7 @@ function card(id: number, tab: Tab | null, kind: Widget['chart_type'], body: str
     body,
     visual_config: { x: null, y: kind === 'kpi' ? ['n'] : [], money: [] },
     position: id,
-    width: kind === 'heading' ? 4 : 2,
+    width: kind === 'heading' ? 24 : 12,
     height: 1,
     col: null,
     row: null,
@@ -175,8 +175,8 @@ describe('text and heading cards', () => {
     const html = render();
     const heading = html.indexOf('آخر الطلبات');
     expect(heading).toBeGreaterThan(-1);
-    expect(html.slice(0, heading).match(/<div class="grid grid-cols-4/g)).toHaveLength(1);
-    expect(html.slice(heading).match(/<div class="grid grid-cols-4/g)).toHaveLength(1);
+    expect(html.slice(0, heading).match(/<div class="grid grid-cols-24/g)).toHaveLength(1);
+    expect(html.slice(heading).match(/<div class="grid grid-cols-24/g)).toHaveLength(1);
     expect(html).toMatch(/<h2[^>]*>آخر الطلبات<\/h2>/);
   });
 
