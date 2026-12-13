@@ -128,10 +128,10 @@ async fn a_database_already_split_takes_the_places_afterwards() {
                 .await
         }
     };
-    for (col, row) in [(0, 1), (5, 1), (1, 0), (1, 10_001)] {
+    for (col, row) in [(0, 1), (25, 1), (1, 0), (1, 10_001)] {
         assert!(place(col, row).await.is_err(), "{col} {row}");
     }
-    place(4, 10_000).await.unwrap();
+    place(24, 10_000).await.unwrap();
 }
 
 #[tokio::test]
@@ -140,4 +140,34 @@ async fn a_new_database_runs_every_migration_in_order() {
     let all: Vec<i64> = MIGRATOR.iter().map(|migration| migration.version).collect();
     assert!(all.contains(&ARRANGE) && all.is_sorted());
     assert_eq!(versions(&pool).await.unwrap(), all);
+}
+
+#[tokio::test]
+async fn quarters_keep_offsets_gaps_order_and_unplaced_cards_on_upgrade() {
+    let (_dir, path) = write(&MIGRATOR, 14, ROWS).await.unwrap();
+    let mut conn = connect(&path).await.unwrap();
+    MIGRATOR.run_to(20, &mut conn).await.unwrap();
+    sqlx::query("UPDATE widgets SET grid_col = 5 - width, grid_row = id * 3 WHERE id <> 2")
+        .execute(&mut conn)
+        .await
+        .unwrap();
+    conn.close().await.unwrap();
+    for _ in 0..2 {
+        let pool = bi_store::db::open(&path).await.unwrap();
+        let actual: Vec<(i64, i64, Option<i64>, Option<i64>)> =
+            sqlx::query_as("SELECT id, width, grid_col, grid_row FROM cards ORDER BY position, id")
+                .fetch_all(&pool)
+                .await
+                .unwrap();
+        assert_eq!(
+            actual,
+            [
+                (2, 24, None, None),
+                (3, 12, Some(13), Some(9)),
+                (1, 6, Some(19), Some(3)),
+            ]
+        );
+        assert_eq!(broken_keys(&pool).await.unwrap(), 0);
+        pool.close().await;
+    }
 }
