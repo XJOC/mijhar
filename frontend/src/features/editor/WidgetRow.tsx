@@ -9,15 +9,17 @@ import { ConfirmAction } from '../../components/ConfirmAction';
 import { inputClass } from '../../components/form';
 import { Icon } from '../../components/icons';
 import { t } from '../../i18n';
+import { widthLabel } from '../../i18n/list';
 import { useAdminMutation } from '../admin/adminQueries';
 import { cardEditorPath } from '../dashboards/cardTools';
 import { LockButton } from '../dashboards/Lock';
+import { WIDTHS } from '../dashboards/units';
 import { questionPath } from '../questions/path';
 import { cardGlyph, cardListTitle, cardSizeWords, cardTypeLabel } from './cardLabels';
 import { deleteQuestion } from './deleteQuestion';
 import { HEIGHT_LABEL } from './layoutInput';
 import { SizeSelect } from './SizeSelect';
-import { HEIGHTS, toWidgetUpdate, WIDTHS, type WidgetChange } from './widgetList';
+import { HEIGHTS, toWidgetUpdate, type WidgetChange } from './widgetList';
 
 interface WidgetRowProps {
   widget: Widget;
@@ -133,7 +135,8 @@ function CardSizes({ widget, saving, onSave }: { widget: Widget; saving: boolean
       <SizeSelect
         label={t('widgets.width')}
         value={widget.width}
-        options={WIDTHS}
+        options={WIDTHS.includes(widget.width) ? WIDTHS : [widget.width, ...WIDTHS]}
+        optionLabel={widthLabel}
         disabled={saving}
         onChange={(width) => onSave([{ id: widget.id, body: toWidgetUpdate(widget, { width }) }])}
       />
