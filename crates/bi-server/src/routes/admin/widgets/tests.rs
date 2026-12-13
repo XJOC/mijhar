@@ -83,7 +83,7 @@ async fn bad_widget_input_is_invalid() {
     let cases = [
         ("chart_type", json!("donut")),
         ("width", json!(0)),
-        ("width", json!(5)),
+        ("width", json!(25)),
         ("title", json!(" ")),
         ("sql_query", json!("")),
         (

@@ -261,7 +261,7 @@ async fn text_and_heading_cards_are_made_changed_and_deleted() {
     let uri = widget_uri(sent.body["id"].as_i64().unwrap());
     let mut heading = text_body();
     heading["chart_type"] = json!("heading");
-    heading["width"] = json!(4);
+    heading["width"] = json!(24);
     heading["height"] = json!(1);
     let sent = world.builds(Method::PUT, &uri, Some(heading)).await;
     assert_eq!(sent.status, StatusCode::OK, "{sent:?}");
