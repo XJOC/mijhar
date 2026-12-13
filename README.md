@@ -102,6 +102,25 @@ Measured on the same machine (Apple-silicon Mac, Docker, 2026-12-10), right afte
 
 Metabase figures come from one run with its default settings and vary with the machine and the data. Mijhar's load comes from the repository's measurement script (`just mem`).
 
+### What differs
+
+| | Mijhar | Metabase |
+| --- | --- | --- |
+| Writing to your databases | Never: a read-only session, and every query checked before it runs | Allowed if the database user allows it |
+| Running it | One executable; its own data is one SQLite file | A Java application; a separate PostgreSQL or MySQL database is recommended for its data |
+| Arabic | Built in, every screen right to left | A UI translation |
+| Permissions | One role per person, holding all their rights | Groups, with permissions on groups and data |
+| Licence | MIT | AGPL for the free edition; some features are paid |
+| Moving over | One command imports dashboards, questions and alerts from Metabase | — |
+
+**In both:** dashboards and filters, a no-SQL question builder, SQL, saved questions, email alerts and scheduled reports, public links, Excel and PDF export, search, folders, Google sign-in.
+
+**In Metabase and not yet in Mijhar:**
+- Databases beyond MySQL, MariaDB, PostgreSQL and SQLite, such as BigQuery, Snowflake and SQL Server.
+- Rare charts: Sankey, waterfall, map, pivot table.
+- The question builder on databases other than MySQL and MariaDB.
+- Slack alerts, embedding in another site, models and metrics, X-rays.
+
 ## What is in 1.0.0
 
 - Dashboards built from SQL cards: number, line, bar, area, pie and table.
