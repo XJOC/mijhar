@@ -185,6 +185,7 @@ async fn the_rebuild_keeps_every_card_by_its_number_and_its_log_links() {
     let cards_after: Vec<StoredWidget> = cards_before
         .into_iter()
         .map(|mut card| {
+            card.7 *= 6;
             card.9 = Some(1);
             card
         })
@@ -277,11 +278,11 @@ async fn the_checks_hold_text_and_heading_cards_to_their_shape() {
         ((Some(question), None, some("stray")), (2, 2)),
         ((None, None, None), (2, 2)),
         ((None, Some("bar"), some("hi")), (2, 2)),
-        (heading(some("")), (4, 1)),
-        (heading(some(&"h".repeat(121))), (4, 1)),
-        (heading(some("two\nlines")), (4, 1)),
+        (heading(some("")), (24, 1)),
+        (heading(some(&"h".repeat(121))), (24, 1)),
+        (heading(some("two\nlines")), (24, 1)),
         (heading(some("narrow")), (3, 1)),
-        (heading(some("tall")), (4, 2)),
+        (heading(some("tall")), (24, 2)),
     ];
     for (card, size) in refused {
         let label = format!("{card:?} {size:?}");
@@ -299,7 +300,7 @@ async fn the_checks_hold_text_and_heading_cards_to_their_shape() {
 
     for (card, size) in [
         (text(some(&"t".repeat(5000))), (1, 1)),
-        (heading(some(&"h".repeat(120))), (4, 1)),
+        (heading(some(&"h".repeat(120))), (24, 1)),
         ((Some(question), None, None), (2, 2)),
     ] {
         insert_card(&pool, card, size).await.unwrap();

@@ -92,7 +92,11 @@ async fn write_old(path: &Path) -> common::TestResult<()> {
 
 /// Every row of `table` as one JSON object per line, read with the columns the
 /// old schema had.
-async fn rows(conn: &mut SqliteConnection, table: &str) -> common::TestResult<Vec<String>> {
+async fn rows(
+    conn: &mut SqliteConnection,
+    table: &str,
+    legacy: bool,
+) -> common::TestResult<Vec<String>> {
     let columns: Vec<String> = sqlx::query_scalar(
         "SELECT name FROM pragma_table_info(?) WHERE name <> 'trashed_at' ORDER BY cid",
     )
@@ -101,7 +105,11 @@ async fn rows(conn: &mut SqliteConnection, table: &str) -> common::TestResult<Ve
     .await?;
     let pairs: Vec<String> = columns
         .iter()
-        .map(|name| format!("'{name}', \"{name}\""))
+        .map(|name| match (legacy && table == "widgets", name.as_str()) {
+            (true, "width") => "'width', width * 6".to_owned(),
+            (true, "grid_col") => "'grid_col', (grid_col - 1) * 6 + 1".to_owned(),
+            _ => format!("'{name}', \"{name}\""),
+        })
         .collect();
     let sql = format!(
         "SELECT json_object({}) FROM \"{table}\" ORDER BY 1",
@@ -123,7 +131,7 @@ async fn snapshot(
             "questions" if upgraded => "questions_all",
             other => other,
         };
-        found.push((table, rows(conn, held).await?));
+        found.push((table, rows(conn, held, !upgraded).await?));
     }
     Ok(found)
 }
@@ -177,8 +185,8 @@ async fn every_row_keeps_its_id_and_values() -> common::TestResult<()> {
             .await?;
         assert_eq!(kind, "view", "{view}");
         assert_eq!(
-            rows(&mut conn, view).await?,
-            rows(&mut conn, table).await?,
+            rows(&mut conn, view, false).await?,
+            rows(&mut conn, table, false).await?,
             "{view}"
         );
     }
