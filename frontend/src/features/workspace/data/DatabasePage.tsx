@@ -51,9 +51,13 @@ interface HeadlineProps {
 function Headline({ database, count, sqlTo }: HeadlineProps) {
   return (
     <header className="flex items-center gap-4 max-phone:gap-2">
-      <div className="max-[360px]:hidden">
-        {database === undefined ? <SkeletonBar className="h-6 w-48" /> : <Monogram name={database.name} size="lg" />}
-      </div>
+      {database === undefined ? (
+        <SkeletonBar className="h-6 w-48" />
+      ) : (
+        <div className={sqlTo === null ? '' : 'max-[360px]:hidden'}>
+          <Monogram name={database.name} size="lg" />
+        </div>
+      )}
       <div className="min-w-0 flex-1">
         <h1 className="truncate text-board-title font-semibold max-phone:line-clamp-2 max-phone:text-title max-phone:whitespace-normal">{database?.name}</h1>
         {count !== null && (
