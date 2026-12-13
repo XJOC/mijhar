@@ -64,18 +64,18 @@ For a question alone, stop here. For a dashboard use the two question IDs return
 }
 ```
 
-4. Use the returned dashboard ID (example 17). Place each saved question once. Use ascending positions, width 1–4, height 1–3 and tab_id null on an untabbed dashboard. A placement carries no SQL, title, chart settings or filters.
+4. Use the returned dashboard ID (example 17). Place each saved question once. Use ascending positions, width 1–24, height 1–3 and tab_id null on an untabbed dashboard. A row spans 24 units. Use width 6 for a quarter, 8 for a third, 12 for a half, 16 for two thirds, 18 for three quarters or 24 for a full row. A placement carries no SQL, title, chart settings or filters.
 
 POST /admin/widgets
 
 ```json
-{"dashboard_id":17,"question_id":41,"tab_id":null,"position":0,"width":1,"height":2}
+{"dashboard_id":17,"question_id":41,"tab_id":null,"position":0,"width":6,"height":2}
 ```
 
 POST /admin/widgets
 
 ```json
-{"dashboard_id":17,"question_id":42,"tab_id":null,"position":1,"width":3,"height":2}
+{"dashboard_id":17,"question_id":42,"tab_id":null,"position":1,"width":18,"height":2}
 ```
 
 ## Choosing the visualization
