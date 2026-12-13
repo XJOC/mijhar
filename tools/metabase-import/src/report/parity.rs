@@ -11,6 +11,16 @@ use crate::filter_values::ValuesSkip;
 use crate::plan::{Plan, PlannedDashboard, TabSkip};
 use crate::text_cards::TextSkip;
 
+impl Ignored {
+    pub(super) fn description(self) -> &'static str {
+        match self {
+            Self::Stacking => "التكديس",
+            Self::Comparison => "مقارنة غير الفترة السابقة",
+            Self::ChartOptions => "جزء من إعدادات الرسم الإضافية",
+        }
+    }
+}
+
 // Count placements, like the dashboard totals. Keys borrow the display
 // names from the size-limited card export, one entry per distinct type.
 pub(super) fn retyped(f: &mut Formatter<'_>, plan: &Plan) -> fmt::Result {
@@ -95,10 +105,7 @@ pub(super) fn details(f: &mut Formatter<'_>, planned: &PlannedDashboard) -> fmt:
         )?;
     }
     for (title, kind) in &planned.ignored {
-        let what = match kind {
-            Ignored::Stacking => "التكديس",
-            Ignored::Comparison => "مقارنة غير الفترة السابقة",
-        };
+        let what = kind.description();
         writeln!(f, "  * «{title}»: {what} لا يُنقل")?;
     }
     for label in &planned.values.defaults {
