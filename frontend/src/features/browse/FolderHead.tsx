@@ -39,7 +39,7 @@ function Actions({ folder, siblings, managed }: ActionsProps) {
   const groups = useFolderMenu(folder.id, { adding: false, managed, place: placeAmong(siblings, folder.id) });
   return (
     // One row, on phones too: the two buttons share it and the menu ends it.
-    <div className="flex items-center gap-2 max-phone:[&>button]:flex-1">
+    <div className="flex items-center gap-2 max-phone:[&>button]:flex-1 max-phone:[&>button]:px-2 max-[360px]:[&>button>svg]:hidden">
       {folder.can_build === true && editing.kind !== 'new-folder' && (
         <Button onClick={() => edit({ kind: 'new-folder', parentId: folder.id })}>
           <Icon name="folder" />
