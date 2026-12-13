@@ -51,14 +51,11 @@ export BIND_ADDR="127.0.0.1:${PORT}"
 export PUBLIC_URL="http://127.0.0.1:${PORT}"
 health="$PUBLIC_URL/api/v1/health"
 
-"$BIN" >"$MEM_WORK/server.log" 2>&1 &
-pid=$!
 cleanup() {
   kill "$pid" 2>/dev/null || true
   wait "$pid" 2>/dev/null || true
   rm -rf "$MEM_WORK"
 }
-trap cleanup EXIT
 
 fail_setup() {
   echo "$1" >&2
@@ -67,15 +64,23 @@ fail_setup() {
   exit 2
 }
 
-ready=0
-for _ in $(seq 1 50); do
-  if curl -fsS -o /dev/null "$health" 2>/dev/null; then
-    ready=1
-    break
-  fi
-  sleep 0.1
-done
-[ "$ready" -eq 1 ] || fail_setup "server did not answer on $health"
+start_server() {
+  "$BIN" >"$MEM_WORK/server.log" 2>&1 &
+  pid=$!
+  trap cleanup EXIT
+  # Poll more often than 100 ms so quick starts are distinguishable.
+  for ((attempt = 0; attempt < 500; attempt++)); do
+    if curl -fsS -o /dev/null "$health" 2>/dev/null; then
+      return 0
+    fi
+    sleep 0.01
+  done
+  return 1
+}
+
+# Bash's timer works on both macOS and Linux without GNU date.
+TIMEFORMAT='ready in: %3R s'
+{ time start_server; } || fail_setup "server did not answer on $health"
 
 # One reading in kB: RSS, its anonymous and file-backed parts, and the peak
 # RSS so far (VmHWM). Outside Linux only RSS is known; the rest reads "-".
@@ -103,7 +108,7 @@ start=$(reading)
 
 if [ -n "${MEM_DB_URL:-}" ]; then
   load="query-mix"
-  echo "load: query-path mix of 216 requests (100 widget runs, 15 card workbooks, 1 dashboard workbook, 40 value lists, 10 password sign-ins, 50 public link requests)"
+  echo "load: query-path mix (widgets, exports, value lists, password sign-ins and public links)"
   "$here/mem-load.sh" prepare || fail_setup "the setup requests did not answer as expected"
   began=$(date +%s)
   "$here/mem-load.sh" burst || fail_setup "the burst did not answer as expected"
