@@ -1,53 +1,36 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 330" width="720" height="330" role="img" aria-labelledby="title desc" lang="ar" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Tahoma, Arial, sans-serif">
-  <title id="title">مِجهَر مقارنة بـMetabase</title>
-  <desc id="desc">الجاهزية بعد التشغيل: 6 ثوانٍ لمِجهَر و227 ثانية لـMetabase. صورة Docker: حجمها 51 MB لمِجهَر و1.94 GB لـMetabase. الذاكرة وقت الهدوء: 49 MiB لمِجهَر ونحو 1.6 GB لـMetabase.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 472 256" width="472" height="256" role="img" aria-labelledby="title desc" lang="ar">
+  <title id="title">مِجهَر 2.3 وMetabase في Docker</title>
+  <desc id="desc">الجاهزية خلال 6 ثوانٍ مقابل 227 ثانية. حجم الصورة المحلية 51 ميغابايت مقابل 1.94 غيغابايت.</desc>
   <style>
-    .card { fill: #fff; stroke: #d0d7de; }
-    text { fill: #1f2328; font-size: 16px; font-weight: 500; font-variant-numeric: tabular-nums; }
-    .title { font-size: 22px; font-weight: 700; }
-    .row { font-size: 17px; font-weight: 650; }
-    .note, .value { fill: #576574; }
-    .gain { fill: #1d7f9c; font-weight: 700; }
-    .us { fill: #1d7f9c; }
-    .them { fill: #afb8c1; }
-    .name-us { font-weight: 700; }
+    .panel { fill: #fff; stroke: #cfd4da; }
+    text { font: 500 19px -apple-system, BlinkMacSystemFont, 'Segoe UI', Tahoma, Arial, sans-serif; fill: #3a414b; }
+    .heading, .value { fill: #15181d; font-weight: 650; }
+    .heading { font-size: 21px; }
+    .value { font-variant-numeric: tabular-nums; }
+    .mijhar { fill: #0b6f8f; font-weight: 700; }
+    rect.other { fill: #a1acb8; }
     @media (prefers-color-scheme: dark) {
-      .card { fill: #16191e; stroke: #30363d; }
-      text { fill: #e8eaed; }
-      .note, .value { fill: #b4bdc7; }
-      .gain { fill: #4cb5d5; }
-      .us { fill: #4cb5d5; }
-      .them { fill: #57606a; }
+      .panel { fill: #16191e; stroke: #343943; }
+      text { fill: #b9bfc8; }
+      .heading, .value { fill: #e8eaed; }
+      .mijhar { fill: #6cc6e2; }
+      rect.other { fill: #6b727d; }
     }
   </style>
-  <rect class="card" x=".5" y=".5" width="719" height="329" rx="14" />
-  <text class="title" x="696" direction="rtl" y="40">مِجهَر مقابل Metabase</text>
-  <text class="note" x="24" direction="rtl" text-anchor="end" y="40">الأقصر أفضل</text>
-
-  <text class="row" x="696" direction="rtl" y="84">الجاهزية بعد التشغيل</text>
-  <text class="gain" x="24" direction="rtl" text-anchor="end" y="84">أسرع 38 مرة</text>
-  <text class="name-us" x="696" direction="rtl" y="111">مِجهَر</text>
-  <rect class="us" x="587" y="98" width="13" height="16" rx="3" />
-  <text class="value" x="579" direction="rtl" y="111">6 ثوانٍ</text>
-  <text x="696" direction="rtl" y="135">Metabase</text>
-  <rect class="them" x="120" y="122" width="480" height="16" rx="3" />
-  <text class="value" x="112" direction="rtl" y="135">227 ثانية</text>
-
-  <text class="row" x="696" direction="rtl" y="170">صورة Docker</text>
-  <text class="gain" x="24" direction="rtl" text-anchor="end" y="170">أصغر 38 مرة</text>
-  <text class="name-us" x="696" direction="rtl" y="197">مِجهَر</text>
-  <rect class="us" x="587" y="184" width="13" height="16" rx="3" />
-  <text class="value" x="579" direction="rtl" y="197">51 MB</text>
-  <text x="696" direction="rtl" y="221">Metabase</text>
-  <rect class="them" x="120" y="208" width="480" height="16" rx="3" />
-  <text class="value" x="112" direction="rtl" y="221">1.94 GB</text>
-
-  <text class="row" x="696" direction="rtl" y="256">الذاكرة وقت الهدوء</text>
-  <text class="gain" x="24" direction="rtl" text-anchor="end" y="256">أقل 30 مرة</text>
-  <text class="name-us" x="696" direction="rtl" y="283">مِجهَر</text>
-  <rect class="us" x="584" y="270" width="16" height="16" rx="3" />
-  <text class="value" x="576" direction="rtl" y="283">49 MiB</text>
-  <text x="696" direction="rtl" y="307">Metabase</text>
-  <rect class="them" x="120" y="294" width="480" height="16" rx="3" />
-  <text class="value" x="112" direction="rtl" y="307">1.6 GB</text>
+  <rect class="panel" x=".5" y=".5" width="471" height="255" rx="12" />
+  <text class="heading" x="454" y="34" direction="rtl">زمن الجاهزية</text>
+  <text class="mijhar" x="454" y="68" text-anchor="end">مِجهَر</text>
+  <rect class="mijhar" x="343" y="55" width="7" height="12" rx="3" />
+  <text class="value" x="18" y="68">6 ث</text>
+  <text class="other" x="454" y="100" text-anchor="end">Metabase</text>
+  <rect class="other" x="100" y="87" width="250" height="12" rx="3" />
+  <text class="value" x="18" y="100">227 ث</text>
+  <path class="panel" d="M18 127H454" />
+  <text class="heading" x="454" y="161" direction="rtl">حجم صورة Docker المحلية</text>
+  <text class="mijhar" x="454" y="195" text-anchor="end">مِجهَر</text>
+  <rect class="mijhar" x="343" y="182" width="7" height="12" rx="3" />
+  <text class="value" x="18" y="195">51 MB</text>
+  <text class="other" x="454" y="227" text-anchor="end">Metabase</text>
+  <rect class="other" x="100" y="214" width="250" height="12" rx="3" />
+  <text class="value" x="18" y="227">1.94 GB</text>
 </svg>
