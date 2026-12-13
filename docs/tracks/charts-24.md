@@ -31,3 +31,8 @@
 ### تحقق المحرر ورسائل التقارير
 
 - `frontend/src/features/editor/SettingsColumn.tsx` و`frontend/src/features/editor/widgetInput.ts` و`frontend/src/features/editor/typeColumns.test.tsx` و`frontend/src/features/editor/useCardDraft.ts` و`frontend/src/features/admin/reports/CardsGroup.tsx` و`frontend/src/features/editor/rareAxes.ts`
+
+### تصدير وطباعة الأنواع الجديدة وأدلة الاستخدام
+
+- `frontend/src/features/export/pdf/cards.ts` و`frontend/src/features/export/pdf/cards.test.ts` و`frontend/src/features/admin/reports/CardsGroup.tsx`
+- `frontend/src/features/dashboards/charts/PivotChart.tsx` و`frontend/src/features/dashboards/charts/PivotChart.test.tsx` و`frontend/src/features/dashboards/charts/PivotGrid.tsx` و`frontend/src/features/dashboards/charts/pivot.ts`
