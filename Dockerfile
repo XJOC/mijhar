@@ -55,12 +55,12 @@ RUN groupadd --system --gid 10001 mijhar \
 COPY --from=server /build/target/release/mijhar /usr/local/bin/mijhar
 # Every thread opens its own glibc arena that stays reserved after a peak;
 # two arenas keep that inside the memory budget (PROJECT_PLAN.md 7-12).
-# A fixed mmap threshold (128 KiB) stops glibc from raising it after the
-# first big free: without it, the 9 MiB argon2 blocks and the 8 MB result
-# buffers end up on the heap and stay resident after use.
+# Match the 64 KiB output chunks in bi-engine. At 128 KiB even a large
+# result consists of allocations below the threshold and can stay resident
+# after the last response. This also covers the 9 MiB Argon2 allocation.
 # 0.0.0.0 only inside the container: the published port decides exposure.
 ENV MALLOC_ARENA_MAX=2 \
-    MALLOC_MMAP_THRESHOLD_=131072 \
+    MALLOC_MMAP_THRESHOLD_=65536 \
     BIND_ADDR=0.0.0.0:8080 \
     DATABASE_PATH=/var/lib/mijhar/mijhar.db
 WORKDIR /var/lib/mijhar

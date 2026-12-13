@@ -110,7 +110,9 @@ sudo systemctl daemon-reload
 sudo systemctl enable --now mijhar
 ```
 
-The server listens on `127.0.0.1:8080` and keeps its database in `/var/lib/mijhar/mijhar.db`, and its key in `/var/lib/mijhar/secret.key` when `SECRET_KEY` is not set (systemd creates the folder). The unit also sets `MALLOC_ARENA_MAX=2` and `MALLOC_MMAP_THRESHOLD_=131072`, which keep memory under 50 MB; if you start the binary some other way, set both variables yourself. To check:
+The server listens on `127.0.0.1:8080` and keeps its database in `/var/lib/mijhar/mijhar.db`, and its key in `/var/lib/mijhar/secret.key` when `SECRET_KEY` is not set (systemd creates the folder). The unit and Docker image set `MALLOC_ARENA_MAX=2` and `MALLOC_MMAP_THRESHOLD_=65536` so glibc can release 64 KiB result chunks after use. Set both variables if you start the binary another way on Linux with glibc.
+
+Check that the server is running with the following commands.
 
 ```sh
 curl http://127.0.0.1:8080/api/v1/health
