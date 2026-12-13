@@ -1,7 +1,11 @@
+import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, test } from 'vitest';
 
 import type { Cell, QueryResult, VisualConfig } from '../../../api/types';
-import { computeWaterfall } from './waterfall';
+import { t } from '../../../i18n';
+import { CardContext } from '../drillContext';
+import { computeWaterfall, waterfallText } from './waterfall';
+import { WaterfallChart } from './WaterfallChart';
 
 const config: VisualConfig = { x: 'step', y: ['value'], money: ['value'] };
 
@@ -67,4 +71,35 @@ test('a missing or ambiguous column, incomplete result or invalid measure never 
   for (const value of [null, true, Infinity, NaN, 'bad', '1e5', '9'.repeat(400)]) {
     expect(computeWaterfall(source([3, value]), config)).toEqual({ ok: false, problem: 'value' });
   }
+});
+
+
+function render(result: QueryResult) {
+  return renderToStaticMarkup(
+    <CardContext.Provider value={{ id: 4, title: 'Changes', rows: true, off: false }}>
+      <WaterfallChart result={result} title="Changes" visual={config} rows={2} />
+    </CardContext.Provider>,
+  );
+}
+
+test('the narrow layout only drills into real changes and announces exact amounts', () => {
+  const result = source([8, '2.25', '-3.50']);
+  const html = render(result);
+  expect(html.match(/data-mark/g)).toHaveLength(2);
+  expect(html).toContain('data-value="1"');
+  expect(html).toContain('data-value="2"');
+  expect(html).toContain('6.75');
+  const summary = waterfallText('Changes', waterfall([8, '2.25', '-3.50'], config, 3));
+  expect(summary).toContain('+2.25');
+  expect(summary).toContain('−3.50');
+  expect(summary).toContain(t('money.riyal'));
+});
+
+test('the widget explains missing, invalid and truncated data without rendering bars', () => {
+  expect(render(source([]))).toContain(t('waterfall.empty'));
+  expect(render(source([null]))).toContain(t('waterfall.value'));
+  const cut = render({ ...source([2, 3]), truncated: true });
+  expect(cut).toContain('role="alert"');
+  expect(cut).toContain(t('waterfall.cut'));
+  expect(cut).not.toContain('data-mark');
 });

@@ -119,7 +119,8 @@ export function computeWaterfall(result: QueryResult, visual: VisualConfig, limi
   if (x === null || measure === undefined || visual.y.length !== 1 || x === measure || !unique(x) || !unique(measure)) {
     return { ok: false, problem: 'value' };
   }
-  const slots = Math.min(22, Math.max(3, Math.floor(limit)) - Number(first) - Number(last));
+  const room = Number.isFinite(limit) ? Math.max(3, Math.floor(limit)) : 24;
+  const slots = Math.min(22, room - Number(first) - Number(last));
   const parts = collect(result, result.columns.indexOf(x), result.columns.indexOf(measure), first, slots);
   if (parts === null) {
     return { ok: false, problem: 'value' };
