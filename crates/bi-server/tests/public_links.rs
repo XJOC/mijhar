@@ -10,9 +10,9 @@
 
 use std::error::Error;
 use std::io::{BufRead, BufReader, Read, Write};
-use std::net::{SocketAddr, TcpListener, TcpStream};
+use std::net::{SocketAddr, TcpStream};
 use std::process::{Child, Command, Stdio};
-use std::sync::mpsc::channel;
+use std::sync::mpsc::sync_channel;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
@@ -39,18 +39,21 @@ const LIVE: bool = cfg!(feature = "live-db");
 // --- the server --------------------------------------------------------
 
 struct Server {
-    child: Child,
+    _process: ServerProcess,
     addr: SocketAddr,
     dir: TempDir,
     pool: SqlitePool,
     log: Arc<Mutex<String>>,
 }
 
-impl Drop for Server {
+// Also stop the child if startup fails before the fixture is complete.
+struct ServerProcess(Child);
+
+impl Drop for ServerProcess {
     fn drop(&mut self) {
         // A server that already stopped is what this wants.
-        let _ = self.child.kill();
-        let _ = self.child.wait();
+        let _ = self.0.kill();
+        let _ = self.0.wait();
     }
 }
 
@@ -58,11 +61,11 @@ impl Server {
     async fn start() -> R<Self> {
         let dir = tempfile::tempdir()?;
         let db = dir.path().join("mijhar.db");
-        let addr = free_address()?;
         let mut command = Command::new(env!("CARGO_BIN_EXE_mijhar"));
         command
             .env("DATABASE_PATH", &db)
-            .env("BIND_ADDR", addr.to_string())
+            // Let the server reserve its own port without a gap between binds.
+            .env("BIND_ADDR", "127.0.0.1:0")
             .env("PUBLIC_URL", ORIGIN)
             .env("NO_COLOR", "1");
         if LIVE {
@@ -73,30 +76,35 @@ impl Server {
                 command.env(connection_key(slug), &url);
             }
         }
-        let mut child = command
-            .stdout(Stdio::piped())
-            .stderr(Stdio::null())
-            .spawn()?;
-        let stdout = child.stdout.take().ok_or("no stdout")?;
+        let mut process = ServerProcess(
+            command
+                .stdout(Stdio::piped())
+                .stderr(Stdio::null())
+                .spawn()?,
+        );
+        let stdout = process.0.stdout.take().ok_or("no stdout")?;
         let log = Arc::new(Mutex::new(String::new()));
-        let (found, listening) = channel();
+        let (found, listening) = sync_channel(1);
         let sink = Arc::clone(&log);
         // Reads to the end, so the server never blocks on a full pipe, and
         // keeps every line for the test that searches the log.
         std::thread::spawn(move || {
             for line in BufReader::new(stdout).lines().map_while(Result::ok) {
-                if line.contains("listening") {
-                    let _ = found.send(());
+                if let Some((_, addr)) = line.split_once("listening addr=") {
+                    let _ = found.try_send(addr.parse::<SocketAddr>());
                 }
                 let mut text = sink.lock().unwrap_or_else(PoisonError::into_inner);
                 text.push_str(&line);
                 text.push('\n');
             }
         });
-        listening.recv_timeout(Duration::from_secs(20))?;
+        let addr = listening.recv_timeout(Duration::from_secs(20))??;
+        if !addr.ip().is_loopback() || addr.port() == 0 {
+            return Err("expected the bound loopback address".into());
+        }
         let pool = bi_store::db::open(&db).await?;
         Ok(Self {
-            child,
+            _process: process,
             addr,
             dir,
             pool,
@@ -177,12 +185,6 @@ impl Server {
             "",
         )
     }
-}
-
-/// A loopback port nobody has now. The server takes it a moment later; the
-/// address it logs cannot be used, because it is the one asked for, port 0.
-fn free_address() -> R<SocketAddr> {
-    Ok(TcpListener::bind("127.0.0.1:0")?.local_addr()?)
 }
 
 fn hex_sha256(text: &str) -> String {

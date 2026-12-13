@@ -165,6 +165,9 @@ async fn serve(mut config: Config) -> Result<(), StartupError> {
     let listener = TcpListener::bind(addr)
         .await
         .map_err(|source| StartupError::Bind { addr, source })?;
+    let addr = listener
+        .local_addr()
+        .map_err(|source| StartupError::Bind { addr, source })?;
     tracing::info!(%addr, "listening");
 
     let served = axum::serve(listener, routes::router(state))
