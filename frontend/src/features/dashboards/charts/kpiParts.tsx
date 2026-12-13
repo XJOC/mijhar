@@ -53,7 +53,7 @@ export function KpiFigure({ cell, money, centred = false }: { cell: Cell; money:
     <span
       dir="ltr"
       // A narrow cell takes the phone size, so a long figure is not cut at its start.
-      className={`${centred ? 'self-center' : 'mt-1 self-start'} font-mono text-figure-kpi font-medium @max-[240px]:text-figure-kpi-phone max-phone:text-figure-kpi-phone ${cell === null ? 'text-muted' : ''}`}
+      className={`${centred ? 'self-center' : 'mt-2 self-start max-phone:mt-1'} font-mono text-figure-kpi font-medium @max-[240px]:text-figure-kpi-phone max-phone:text-figure-kpi-phone ${cell === null ? 'text-muted' : ''}`}
     >
       <Figure cell={cell} money={money} fit />
     </span>

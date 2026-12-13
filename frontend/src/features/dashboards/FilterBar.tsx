@@ -49,7 +49,7 @@ export function FilterBar({ owner, filters, applied, onApply }: FilterBarProps) 
       onSubmit={handleSubmit}
       aria-label={words('filters.title')}
       noValidate
-      className="mt-4.5 mb-3.5 flex flex-wrap items-center gap-2 max-phone:gap-1.5"
+      className="mt-4 mb-3 flex flex-wrap items-center gap-2 max-phone:gap-1.5"
     >
       {period !== null && (
         <PeriodChip
@@ -81,7 +81,7 @@ export function FilterBar({ owner, filters, applied, onApply }: FilterBarProps) 
         ),
       )}
       {hasTyped && (
-        <Button type="submit" variant={changed ? 'primary' : 'secondary'} disabled={!changed}>
+        <Button type="submit" variant="primary" hidden={!changed} disabled={!changed}>
           {t('filters.apply')}
         </Button>
       )}

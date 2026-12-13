@@ -52,8 +52,9 @@ export function Freshness({ run, inHeader = false }: { run: UseQueryResult<Query
     return null;
   }
   return (
-    <span className={`text-label whitespace-nowrap text-muted max-phone:hidden ${inHeader ? '@max-[340px]:hidden' : ''}`}>
-      {t('widget.last_run')}{' '}
+    <span title={t('widget.last_run')} className={`inline-flex items-center gap-1 text-label-small whitespace-nowrap text-muted max-phone:hidden ${inHeader ? '@max-[340px]:hidden' : ''}`}>
+      <Icon name="clock" size={14} />
+      <span className="sr-only">{t('widget.last_run')} </span>
       <time dateTime={new Date(run.dataUpdatedAt).toISOString()} dir="ltr" className="font-mono text-mono-small">
         {formatRunTime(run.dataUpdatedAt)}
       </time>
@@ -61,17 +62,16 @@ export function Freshness({ run, inHeader = false }: { run: UseQueryResult<Query
   );
 }
 
-// On KPI and bar cells the tools fade in on hover or focus, floating over the
+// The tools fade in on hover or focus, floating over the
 // title's end on the cell's own fill. Without hover and on phones the row
 // gives way to one menu button (DESIGN.md, Header). Written out in full so
 // Tailwind finds every class in the source.
 const FLOATING =
-  'absolute end-2.5 top-3 bg-panel ps-1.5 opacity-0 transition-opacity duration-150 ease-standard group-hover:bg-cell-hover group-hover:opacity-100 group-focus-within:opacity-100';
+  'absolute end-2.5 top-3 bg-panel ps-1.5 opacity-0 has-[[aria-expanded=true]]:opacity-100 transition-opacity duration-150 ease-standard group-hover:bg-cell-hover group-hover:opacity-100 group-focus-within:opacity-100';
 const ROW_HIDDEN = '[@media(hover:none)]:hidden max-phone:hidden';
 const MENU_SHOWN = 'ms-auto hidden [@media(hover:none)]:flex max-phone:flex';
 interface ToolsProps {
   tools: CardTool[];
-  compact: boolean;
   /** The editor's preview draws the tools as the board would, but they do nothing there. */
   inert: boolean;
 }
@@ -107,16 +107,16 @@ function ToolButton({ tool, inert }: { tool: CardTool; inert: boolean }) {
   }
 }
 
-function Tools({ tools, compact, inert }: ToolsProps) {
+function Tools({ tools, inert }: ToolsProps) {
   // A running download keeps the tools on show, even on a card that hides them until hover.
   const busy = tools.some((tool) => tool.id === 'download' && tool.disabled);
   // A card that has alerts shows its bell always (docs/design/alerts.md), so on a card whose tools fade in on
   // hover the bell stands apart at the end and the faded tools make room for it.
   const bell = tools.find((tool) => tool.id === 'alert');
-  const pinned = compact && bell !== undefined && bell.summary.count > 0;
+  const pinned = bell !== undefined && bell.summary.count > 0;
   const shown = pinned ? tools.filter((tool) => tool.id !== 'alert') : tools;
   const faded = busy ? FLOATING.replace('opacity-0', 'opacity-100') : FLOATING;
-  const floating = compact ? (pinned ? faded.replace('end-2.5', 'end-10') : faded) : 'ms-auto';
+  const floating = pinned ? faded.replace('end-2.5', 'end-10') : faded;
   if (tools.length === 0) {
     return null;
   }
@@ -188,7 +188,7 @@ export function CardHeader({ title, headingId, truncated, compact, stamp, tools,
         id={headingId}
         title={title}
         // A figure card's row has no room for a second line, except on phones, where it grows.
-        className={`min-w-0 shrink text-title-card ${compact ? 'truncate font-medium text-ink-2 max-phone:line-clamp-2 max-phone:whitespace-normal' : 'line-clamp-2 font-semibold'}`}
+        className={`min-w-0 shrink text-title-card ${compact ? 'truncate font-medium text-ink-2 @max-[200px]:line-clamp-2 @max-[200px]:whitespace-normal max-phone:line-clamp-2 max-phone:whitespace-normal' : 'line-clamp-2 font-semibold'}`}
       >
         {title}
       </h2>
@@ -204,7 +204,7 @@ export function CardHeader({ title, headingId, truncated, compact, stamp, tools,
       )}
       {!compact && stamp}
       {databaseName !== null && <DatabaseTag name={databaseName} />}
-      <Tools tools={tools} compact={compact} inert={inert} />
+      <Tools tools={tools} inert={inert} />
     </header>
   );
 }

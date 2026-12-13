@@ -32,7 +32,7 @@ interface WidgetCardProps {
 
 /** Seamed cells draw their seam as an outline over the 1px gap; spaced cells carry their own frame. */
 export function cellFrame(layout: Layout): string {
-  return layout === 'spaced' ? 'rounded-md border border-seam data-found:outline-0' : 'outline-1 outline-seam';
+  return layout === 'spaced' ? 'rounded-sheet border border-seam data-found:outline-0' : 'outline-1 outline-seam';
 }
 
 interface CardCellProps {
@@ -61,19 +61,19 @@ export function CardCell({ widget, layout, run, actions, info, header, receipt =
       aria-labelledby={headingId}
       data-card={widget.id}
       style={placed.style}
-      className={`${placed.className} ${growsOnPhone(widget) ? '' : 'max-phone:[contain:size]'} group @container relative flex min-h-0 min-w-0 flex-col overflow-hidden bg-panel px-3.5 pt-3 pb-3.5 transition-colors duration-150 ease-standard hover:bg-cell-hover ${FOUND_RING} ${cellFrame(layout)} ${spanClass(widget.width, widget.chart_type)} ${rowSpanClass(widget.height, widget.chart_type)}`}
+      className={`${placed.className} ${growsOnPhone(widget) ? '' : 'max-phone:[contain:size]'} group @container relative flex min-h-0 min-w-0 flex-col overflow-hidden bg-panel px-4 pt-3 pb-3.5 max-phone:px-3 transition-colors duration-150 ease-standard hover:bg-cell-hover ${FOUND_RING} ${cellFrame(layout)} ${spanClass(widget.width, widget.chart_type)} ${rowSpanClass(widget.height, widget.chart_type)}`}
     >
       {header(headingId, compact)}
       {receipt}
       {/* A table with rows bleeds to the cell's edges and scrolls itself; other content
           taller than the card scrolls inside it. */}
-      <div className={`flex min-h-0 flex-1 flex-col ${widget.chart_type === 'table' && run.isSuccess && run.data.rows.length > 0 ? '-mx-3.5 -mb-3.5 mt-2.5' : 'mt-1 overflow-auto'}`}>
+      <div className={`flex min-h-0 flex-1 flex-col ${widget.chart_type === 'table' && run.isSuccess && run.data.rows.length > 0 ? '-mx-4 -mb-3.5 mt-2.5 max-phone:-mx-3' : 'mt-1 overflow-auto'}`}>
         <CardContext value={info}>
           <CardBody widget={widget} run={run} actions={actions} />
         </CardContext>
       </div>
       {isKpiLike(widget.chart_type) && run.isSuccess && (
-        <div className="mt-2 text-label">
+        <div className="mt-2 text-label max-phone:hidden">
           <Freshness run={run} />
         </div>
       )}

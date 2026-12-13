@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 
 import type { DashboardView, FilterValues, Tab } from '../../api/types';
@@ -21,36 +21,32 @@ import { PublicTag } from './share/PublicTag';
 import { SharePanel } from './share/SharePanel';
 import { hasTabs, openTabLink } from './tabs';
 
-// How long "copied" stays on the button, and how long the line naming the tab stays beside it.
-const COPIED_MS = 2000;
-const COPIED_TAB_MS = 4000;
-
-/**
- * Copies the page address, which already carries the applied filters. On a
- * dashboard with tabs the address also names the open tab, and the line next
- * to the button says which tab the link opens.
- */
-function CopyLink({ tab }: { tab: Tab | null }) {
-  const [copied, setCopied] = useState(false);
+// The current address already includes the applied filters.
+function useCopyLink(tab: Tab | null) {
+  const [notice, setNotice] = useState<{ text: string; failed: boolean } | null>(null);
+  useEffect(() => {
+    if (notice === null) return;
+    const timeout = window.setTimeout(() => setNotice(null), 4000);
+    return () => window.clearTimeout(timeout);
+  }, [notice]);
   async function copy() {
-    await navigator.clipboard.writeText(tab === null ? window.location.href : openTabLink(window.location.href, tab));
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), tab === null ? COPIED_MS : COPIED_TAB_MS);
+    try {
+      const url = window.location.href;
+      await navigator.clipboard.writeText(tab === null ? url : openTabLink(url, tab));
+      const text = tab === null ? t('dashboard.link_copied') : t('tabs.link_copied').replace('{name}', tab.name);
+      setNotice({ text, failed: false });
+    } catch {
+      setNotice({ text: t('share.copy_failed'), failed: true });
+    }
   }
-  return (
-    <>
-      {tab !== null && (
-        <span role="status" className="self-center text-label text-up empty:absolute">
-          {copied ? t('tabs.link_copied').replace('{name}', tab.name) : ''}
-        </span>
-      )}
-      <button type="button" onClick={() => void copy()} className={buttonClass()}>
-        <Icon name="link" />
-        {/* An icon alone on phones, so the row holds four controls; the words stay for screen readers. */}
-        <span aria-live={tab === null ? 'polite' : 'off'} className="max-phone:sr-only">{copied && tab === null ? t('dashboard.link_copied') : t('dashboard.copy_link')}</span>
-      </button>
-    </>
-  );
+  return {
+    item: { label: t('dashboard.copy_link'), icon: 'link' as const, run: () => void copy() },
+    notice: (
+      <span role="status" className={`self-center text-label empty:absolute ${notice?.failed === true ? 'text-down' : 'text-up'}`}>
+        {notice?.text}
+      </span>
+    ),
+  };
 }
 
 /** "تعديل", or its lock on a dashboard that holds a builder. Not on phones. */
@@ -95,12 +91,19 @@ interface ActionsProps extends HeaderProps {
 /** The title row's actions: copy, export, share, edit, refresh, and "…". */
 function HeaderActions({ dashboard, admin, tab, canRefresh, applied, saved, onArrange, exporter, shareOpen, onShareOpen }: ActionsProps) {
   const queryClient = useQueryClient();
+  const copy = useCopyLink(tab);
   return (
-    <div role="group" aria-label={t('dashboard.actions')} className="flex flex-wrap gap-2 max-phone:gap-1.5">
+    <div role="group" aria-label={t('dashboard.actions')} className="flex flex-wrap items-center gap-1.5 max-phone:gap-1 [&>div>button[aria-haspopup=dialog]]:border-transparent [&>div>button[aria-haspopup=dialog]]:text-ink-2">
       <span role="status" className="self-center text-label text-up empty:absolute">
         {saved ? t('arrange.saved') : ''}
       </span>
-      <CopyLink tab={tab} />
+      {copy.notice}
+      {!dashboard.can_build && (
+        <button type="button" onClick={copy.item.run} className={`${buttonClass()} border-transparent`}>
+          <Icon name="link" />
+          <span className="max-phone:sr-only">{copy.item.label}</span>
+        </button>
+      )}
       <ExportPanel dashboard={dashboard} openTab={tab} applied={applied} busy={exporter.state.phase === 'running'} onStart={exporter.start} />
       {admin && <SharePanel dashboard={dashboard} applied={applied} open={shareOpen} onOpenChange={onShareOpen} />}
       {dashboard.can_build && <EditAction dashboard={dashboard} tab={tab} />}
@@ -117,12 +120,17 @@ function HeaderActions({ dashboard, admin, tab, canRefresh, applied, saved, onAr
       {dashboard.can_build && (
         <DashboardMenu
           dashboard={dashboard}
-          leading={admin ? (close) => (
+          leading={(close) => (
             <>
-              <ReportsMenuItem dashboard={dashboard} applied={applied} close={close} />
-              <MenuRow close={close} item={{ label: t('dashboard.download_yaml'), icon: 'download', run: () => downloadDashboardYaml(dashboard) }} />
+              <MenuRow close={close} item={copy.item} />
+              {admin && (
+                <>
+                  <ReportsMenuItem dashboard={dashboard} applied={applied} close={close} />
+                  <MenuRow close={close} item={{ label: t('dashboard.download_yaml'), icon: 'download', run: () => downloadDashboardYaml(dashboard) }} />
+                </>
+              )}
             </>
-          ) : undefined}
+          )}
           onArrange={onArrange}
         />
       )}
@@ -139,15 +147,15 @@ export function DashboardHeader(props: HeaderProps) {
   return (
     <>
       <Breadcrumbs items={crumbs} />
-      <div className="mt-2 flex flex-wrap items-end justify-between gap-x-5 gap-y-3">
+      <div className="mt-2 flex flex-wrap items-start justify-between gap-x-5 gap-y-3">
         <div>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <h1 className="text-headline font-semibold text-balance">{dashboard.title}</h1>
+            <h1 className="text-board-title font-semibold text-balance max-phone:text-headline">{dashboard.title}</h1>
             <DashboardStar dashboard={dashboard} />
             {admin && <PublicTag dashboardId={dashboard.id} onOpen={() => setShareOpen(true)} />}
           </div>
           {dashboard.description !== '' && (
-            <p className="mt-0.5 text-control text-muted text-pretty">{dashboard.description}</p>
+            <p className="mt-1 text-label text-muted text-pretty">{dashboard.description}</p>
           )}
         </div>
         <HeaderActions {...props} exporter={exporter} shareOpen={shareOpen} onShareOpen={setShareOpen} />
