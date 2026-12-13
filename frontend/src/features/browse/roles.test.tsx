@@ -9,7 +9,7 @@ import { ME_QUERY_KEY } from '../auth/useMe';
 import { ProjectsTree } from '../workspace/ProjectsTree';
 import { findFolder, managesFolder } from '../workspace/treeModel';
 import { WORKSPACE_TREE_KEY } from '../workspace/useWorkspaceTree';
-import { dashboardGroups } from './dashboardMenu';
+import { dashboardGroups, type DashboardLocks } from './dashboardMenu';
 import { mayOpen, type Editing } from './editing';
 import { FolderMapPage } from './FolderMapPage';
 import { folderMenuGroups } from './folderMenu';
@@ -151,28 +151,49 @@ describe('the sidebar', () => {
 
 describe('the menu of a dashboard', () => {
   const run = { arrange: () => undefined, rename: () => undefined, move: () => undefined, remove: () => undefined };
-  const held = (lock: 'public_link' | null, deleteLock: 'public_link' | 'alerts' | 'schedules' | null) =>
-    dashboardGroups({ lock, delete_lock: deleteLock }, run)
+  const unlocked: DashboardLocks = { lock: null, delete_lock: null, filters_locked: false };
+  const filtersLocked = { ...unlocked, filters_locked: true };
+  const held = (locks: DashboardLocks) =>
+    dashboardGroups(locks, run)
       .flat()
       .map((item) => item.lockedBy);
 
   test('nothing is held when the server names no lock', () => {
-    expect(held(null, null)).toEqual([undefined, undefined, undefined, undefined]);
+    expect(held(unlocked)).toEqual([undefined, undefined, undefined, undefined]);
+  });
+
+  test('SQL on a database the builder cannot use blocks only moving, even with a destination', () => {
+    const items = dashboardGroups(filtersLocked, run).flat();
+    const move = items.find((item) => item.label === t('browse.move_to'));
+    expect(move?.lockedBy).toBeDefined();
+    expect(move?.lockedBy).toBe(t('lock.move.sql'));
+    expect(items.filter((item) => item.lockedBy === undefined).map((item) => item.label)).toEqual([
+      t('arrange.menu'), t('browse.rename'), t('action.move_to_trash'),
+    ]);
   });
 
   test('a public link holds arranging, renaming, moving and deleting', () => {
     const own = t('lock.move.public_link');
-    expect(held('public_link', 'public_link')).toEqual([own, own, own, t('lock.delete.public_link')]);
+    expect(held({ ...unlocked, lock: 'public_link', delete_lock: 'public_link' })).toEqual([own, own, own, t('lock.delete.public_link')]);
   });
 
   test('an alert or a report holds moving and deleting, each saying which', () => {
-    expect(held(null, 'alerts')).toEqual([undefined, undefined, t('lock.move.alerts'), t('lock.delete.alerts')]);
-    expect(held(null, 'schedules')).toEqual([undefined, undefined, t('lock.move.schedules'), t('lock.delete.schedules')]);
+    expect(held({ ...filtersLocked, delete_lock: 'alerts' })).toEqual([undefined, undefined, t('lock.move.alerts'), t('lock.delete.alerts')]);
+    expect(held({ ...filtersLocked, delete_lock: 'schedules' })).toEqual([undefined, undefined, t('lock.move.schedules'), t('lock.delete.schedules')]);
   });
 
   test('with nowhere else to build, moving says so', () => {
-    const items = dashboardGroups({ lock: null, delete_lock: null }, { ...run, nowhere: t('build.no_other_folder') }).flat();
+    const items = dashboardGroups(unlocked, { ...run, nowhere: t('build.no_other_folder') }).flat();
     expect(items.find((item) => item.label === t('browse.move_to'))?.lockedBy).toBe(t('build.no_other_folder'));
+  });
+
+  test('the tile shows the dashboard lock before a missing destination', () => {
+    const tile = { rename: run.rename, move: run.move, remove: run.remove, nowhere: t('build.no_other_folder') };
+    const reasons = (locks: DashboardLocks) => dashboardGroups(locks, tile).flat().map((item) => item.lockedBy);
+    expect(reasons(filtersLocked)).toEqual([undefined, t('lock.move.sql'), undefined]);
+    expect(reasons({ ...filtersLocked, lock: 'public_link', delete_lock: 'public_link' })).toEqual([
+      t('lock.move.public_link'), t('lock.move.public_link'), t('lock.delete.public_link'),
+    ]);
   });
 });
 

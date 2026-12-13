@@ -6,7 +6,7 @@ import { t } from '../../i18n';
 import { useMe } from '../auth/useMe';
 import { findDashboard } from '../workspace/treeModel';
 import { useWorkspaceTree } from '../workspace/useWorkspaceTree';
-import { dashboardGroups, useNowhereToMove } from './dashboardMenu';
+import { dashboardGroups, useNowhereToMove, type DashboardLocks } from './dashboardMenu';
 import { EditingScope } from './EditingScope';
 import { useEditing, type FolderPageState } from './editing';
 import { RowMenu } from './RowMenu';
@@ -23,7 +23,7 @@ export function DashboardStar({ dashboard }: { dashboard: Pick<DashboardView, 'i
 }
 
 interface DashboardMenuProps {
-  dashboard: Pick<DashboardView, 'id' | 'title' | 'folder_id' | 'lock' | 'delete_lock'>;
+  dashboard: Pick<DashboardView, 'id' | 'title' | 'folder_id'> & DashboardLocks;
   /** The dashboard screen's own items, above the rest. */
   leading?: ((close: () => void) => ReactNode) | undefined;
   /** Opens arrange mode. */

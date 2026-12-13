@@ -4,8 +4,7 @@ import { findDashboard, folderOf, folderPaths } from '../workspace/treeModel';
 import { useWorkspaceTree } from '../workspace/useWorkspaceTree';
 import type { MenuGroup, MenuItem } from './RowMenu';
 
-/** What the server says holds a builder on one dashboard; both are null for an admin. */
-export type DashboardLocks = Pick<DashboardView, 'lock' | 'delete_lock'>;
+export type DashboardLocks = Pick<DashboardView, 'lock' | 'delete_lock' | 'filters_locked'>;
 
 interface DashboardActions {
   /** On the dashboard's own page, where its cards are. */
@@ -17,18 +16,23 @@ interface DashboardActions {
   nowhere?: string | undefined;
 }
 
-/**
- * The "…" of a dashboard. A public link holds everything on it; an alert or a scheduled report holds moving and
- * deleting, and each held item says which it is.
- */
-export function dashboardGroups({ lock, delete_lock }: DashboardLocks, run: DashboardActions): MenuGroup[] {
+function moveLock({ delete_lock, filters_locked }: DashboardLocks, nowhere: string | undefined): string | undefined {
+  if (delete_lock !== null) {
+    return t(`lock.move.${delete_lock}`);
+  }
+  // With alerts and schedules covered by delete_lock, only SQL on a database the role cannot use locks filters.
+  return filters_locked ? t('lock.move.sql') : nowhere;
+}
+
+export function dashboardGroups(locks: DashboardLocks, run: DashboardActions): MenuGroup[] {
+  const { lock, delete_lock } = locks;
   const held = lock === null ? undefined : t('lock.move.public_link');
   const arrange: MenuItem[] = run.arrange === undefined ? [] : [{ label: t('arrange.menu'), icon: 'grid', lockedBy: held, run: run.arrange }];
   return [
     [
       ...arrange,
       { label: t('browse.rename'), icon: 'edit', lockedBy: held, run: run.rename },
-      { label: t('browse.move_to'), icon: 'folder', lockedBy: delete_lock === null ? run.nowhere : t(`lock.move.${delete_lock}`), run: run.move },
+      { label: t('browse.move_to'), icon: 'folder', lockedBy: moveLock(locks, run.nowhere), run: run.move },
     ],
     [{ label: t('action.move_to_trash'), danger: true, lockedBy: delete_lock === null ? undefined : t(`lock.delete.${delete_lock}`), run: run.remove }],
   ];

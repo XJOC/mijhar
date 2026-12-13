@@ -2197,6 +2197,7 @@
   "lock.move.public_link": "Locked: it has a public link.",
   "lock.move.alerts": "Cannot be moved: one of its cards has an alert.",
   "lock.move.schedules": "Cannot be moved: it has a scheduled report.",
+  "lock.move.sql": "This dashboard runs SQL on a database your role can’t use.",
   "lock.delete.public_link": "Cannot be deleted: it has a public link. Ask an admin.",
   "lock.delete.alerts": "Cannot be deleted: one of its cards has an alert. Ask an admin.",
   "lock.delete.schedules": "Cannot be deleted: it has a scheduled report. Ask an admin.",

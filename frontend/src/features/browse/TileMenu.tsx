@@ -51,7 +51,7 @@ export function TileMenu({ dashboard }: { dashboard: WorkspaceDashboard }) {
   };
   // Nothing locks an admin, so their menu asks for nothing.
   const groups = admin
-    ? dashboardGroups({ lock: null, delete_lock: null }, actions)
+    ? dashboardGroups({ lock: null, delete_lock: null, filters_locked: false }, actions)
     : (close: () => void) => <AskedGroups dashboardId={dashboard.id} actions={actions} close={close} />;
   return <RowMenu label={t('browse.actions_of').replace('{name}', dashboard.title)} groups={groups} />;
 }
