@@ -117,9 +117,16 @@ Metabase figures come from one run with its default settings and vary with the m
 
 **In Metabase and not yet in Mijhar:**
 - Databases beyond MySQL, MariaDB, PostgreSQL and SQLite, such as BigQuery, Snowflake and SQL Server.
-- Rare charts: Sankey, waterfall, map, pivot table.
 - The question builder on databases other than MySQL and MariaDB.
 - Slack alerts, embedding in another site, models and metrics, X-rays.
+
+## New in 2.4
+
+Pick a pivot table, Sankey diagram, waterfall chart or Saudi region map after running a query. Pivots support up to 500 distinct row names and 24 column names. Totals are sums, so switch them off for averages or ratios. The map matches Arabic region names in either interface language. The [Metabase importer](docs/deploy/metabase.md) preserves supported settings when the axes are explicit and reports ambiguous mappings.
+
+Dashboard admins can download the layout as YAML. The file describes tabs, filters, card positions and available question references. It omits queries, results and credentials. Review titles and labels before sharing it.
+
+**Upgrading from 2.3.3.** [Back up the Mijhar database](docs/deploy/backup.md) and keep its encryption key separately. Once you save or import the new chart types, older versions cannot read the affected cards. Rolling back requires restoring the earlier backup and discards changes made since then. YAML cannot restore your database.
 
 ## What is in 1.0.0
 
@@ -153,7 +160,8 @@ The chart above counts completed roadmap items at the time of the snapshot. The 
 - [x] Click a chart to filter the dashboard or open the detail rows
 - [x] Alerts when a number crosses a limit
 - [x] Excel and PDF export, and a public share link for a dashboard
-- [ ] Rare types: Sankey, waterfall, map, pivot table
+- [x] Pivot table, Sankey diagram, waterfall chart and Saudi region map
+- [x] Dashboard layout export in YAML
 
 </details>
 
