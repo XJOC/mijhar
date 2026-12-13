@@ -45,12 +45,12 @@ describe('cardTypeLabel', () => {
 
 describe('cardSizeWords', () => {
   it('says the width and the height in words', () => {
-    expect(cardSizeWords(card('kpi', { width: 1, height: 1 }))).toBe('عمود واحد وصف واحد');
-    expect(cardSizeWords(card('bar', { width: 2, height: 2 }))).toBe('عمودان وصفان');
-    expect(cardSizeWords(card('table', { width: 4, height: 3 }))).toBe('بعرض اللوحة و3 صفوف');
+    expect(cardSizeWords(card('kpi', { width: 6, height: 1 }))).toBe('ربع وصف واحد');
+    expect(cardSizeWords(card('bar', { width: 12, height: 2 }))).toBe('نصف وصفان');
+    expect(cardSizeWords(card('table', { width: 24, height: 3 }))).toBe('كامل و3 صفوف');
   });
 
   it('says a heading spans the board', () => {
-    expect(cardSizeWords(card('heading', { width: 4, height: 1 }))).toBe('بعرض اللوحة');
+    expect(cardSizeWords(card('heading', { width: 24, height: 1 }))).toBe('كامل');
   });
 });
