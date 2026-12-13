@@ -30,6 +30,10 @@ describe('visualFor: a card sends only the settings its type reads', () => {
     funnel: plain,
     pie: plain,
     table: plain,
+    pivot: plain,
+    waterfall: { ...plain, better: 'down' },
+    map: plain,
+    sankey: plain,
   };
 
   it.each(CHART_TYPES)('%s', (type) => {

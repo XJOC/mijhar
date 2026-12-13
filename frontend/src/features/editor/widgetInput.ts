@@ -1,9 +1,10 @@
 import type { BuilderDef } from '../../api/builder';
-import type { ChartType, NewWidget, VisualConfig, Widget, WidgetUpdate } from '../../api/types';
+import type { ChartType, QueryResult, NewWidget, VisualConfig, Widget, WidgetUpdate } from '../../api/types';
 import type { ChartProblem } from '../dashboards/charts/problem';
 import { isBlank, type FieldErrors } from '../admin/validate';
 import { databaseOf, type QueryWidget } from '../dashboards/cardKind';
 import { tabWidgets } from '../dashboards/tabs';
+import { initialAxes, rareType, validAxes } from './rareAxes';
 import { configProblem, visualFor, visualOnType } from './typeConfig';
 import type { CardAccess } from './useBuilderCard';
 import { nextPosition } from './widgetList';
@@ -61,12 +62,13 @@ export function emptyWidget(projectId: number, builder: BuilderDef | null = null
  * type's default takes the new type's default, as it did before the editor
  * held the height; a height the admin picked, or a saved one, stays.
  */
-export function withType(form: WidgetForm, chartType: ChartType, isNew: boolean): WidgetForm {
+export function withType(form: WidgetForm, chartType: ChartType, isNew: boolean, result?: QueryResult | null): WidgetForm {
+  const visual = visualOnType(chartType, form.visual_config);
   const followsType = isNew && form.height === defaultHeight(form.chart_type);
   return {
     ...form,
     chart_type: chartType,
-    visual_config: visualOnType(chartType, form.visual_config),
+    visual_config: result && chartType !== form.chart_type && rareType(chartType) ? initialAxes(chartType, result, visual) : visual,
     height: followsType ? defaultHeight(chartType) : form.height,
   };
 }
@@ -98,7 +100,10 @@ export function validateWidget(form: WidgetForm): FieldErrors<'title' | 'sql_que
 }
 
 /** What the server would refuse in the type's settings, and the Arabic sentence the card shows for it. */
-export function setupProblem(form: WidgetForm): ChartProblem | null {
+export function setupProblem(form: WidgetForm, result?: QueryResult | null): ChartProblem | null {
+  if (result && rareType(form.chart_type) && !validAxes(form.chart_type, form.visual_config, result)) {
+    return { kind: 'rare_axes' };
+  }
   return configProblem(form.chart_type, form.visual_config);
 }
 
