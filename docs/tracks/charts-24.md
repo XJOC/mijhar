@@ -41,3 +41,7 @@
 
 - `tools/metabase-import/src/charts.rs` و`tools/metabase-import/src/charts/rare.rs` و`tools/metabase-import/src/charts/rare/tests.rs` و`tools/metabase-import/src/export.rs` و`tools/metabase-import/tests/tabs_and_charts.rs` و`tools/metabase-import/src/charts/rare_tests.rs`
 - `scripts/metabase-export.jq` و`tools/metabase-import/tests/export_script.rs` و`tools/metabase-import/src/convert.rs` و`tools/metabase-import/tests/rare_charts.rs` و`tools/metabase-import/src/fetch/cards.rs`
+
+### ترشيح الأسئلة وتنبيهات النقل
+
+- `tools/metabase-import/src/fetch/filter.rs` و`tools/metabase-import/src/report/questions.rs` و`tools/metabase-import/src/report/parity.rs`
