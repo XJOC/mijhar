@@ -123,3 +123,16 @@ it('lists the starred dashboards at any depth, and nothing when none is starred'
   expect(html).toContain(t('home.favorites'));
   expect(renderToStaticMarkup(<MemoryRouter><Favorites projects={two} /></MemoryRouter>)).toBe('');
 });
+
+it('reserves the full phone toggle width before project and folder links', () => {
+  const html = render(two, { folderId: 12 });
+  const links = html.match(/<a [^>]*>/g) ?? [];
+  const buttons = html.match(/<button [^>]*>/g) ?? [];
+  for (const [id, name] of [[1, 'Project 1'], [10, 'Sales']] as const) {
+    const link = links.find((tag) => tag.includes(`href="/folders/${String(id)}"`));
+    const toggle = buttons.find((tag) => tag.includes(closes(name)));
+    expect(link).toContain('max-phone:ps-11');
+    expect(toggle).toContain('max-phone:size-11');
+    expect(toggle).toContain('start-0');
+  }
+});

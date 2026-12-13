@@ -117,10 +117,10 @@ export function FolderBranch({ folder, context, top = false, parentBuilds = fals
             aria-expanded={expanded}
             aria-label={t(expanded ? 'tree.collapse' : 'tree.expand').replace('{name}', folder.name)}
             onClick={() => open.toggle(key)}
-            // Over the start the row keeps free for it: 28px in a project's row, 24px in a folder's.
-            className={`absolute top-1/2 grid size-6 -translate-y-1/2 place-items-center rounded-sm text-muted transition-colors duration-150 ease-standard hover:text-ink max-phone:size-10 ${top ? 'start-1' : 'start-0'}`}
+            // Keep the phone hit area inside the link's start padding so its icon opens the page.
+            className={`absolute top-1/2 grid size-6 -translate-y-1/2 place-items-center rounded-sm text-muted transition-colors duration-150 ease-standard hover:text-ink max-phone:size-11 ${top ? 'start-1 max-phone:start-0' : 'start-0'}`}
           >
-            <Icon name={expanded ? 'chevronDown' : 'chevronForward'} size={16} className={expanded ? '' : 'rtl:-scale-x-100'} />
+            <Icon name={expanded ? 'chevronDown' : 'chevronForward'} size={16} className={`max-phone:size-5 ${expanded ? '' : 'rtl:-scale-x-100'}`} />
           </button>
         )}
       </div>
