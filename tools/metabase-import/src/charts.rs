@@ -1,6 +1,7 @@
 //! The chart a Metabase card becomes: its type and the settings it reads.
-//! Whatever the plan's `visual_config` check refuses turns the card into a
-//! `kpi`, so the import never writes a card the admin routes would refuse.
+//! Unsupported combinations retain the previous fallback (table or KPI).
+
+mod rare;
 
 use bi_store::json_fields::{Better, Goal, KpiMode, Range, VisualConfig};
 use bi_store::models::ChartType;
@@ -25,6 +26,7 @@ pub(crate) enum Change {
 pub(crate) enum Ignored {
     Stacking,
     Comparison,
+    ChartOptions,
 }
 
 #[derive(Debug)]
@@ -57,7 +59,18 @@ fn chart_type(display: &str) -> Option<ChartType> {
 /// `output` is what a translated question returns, which decides the axes;
 /// a SQL question has none.
 pub(crate) fn chart(card: &Card, output: Option<&Output>) -> Chart {
-    let ignored = ignored(card);
+    let mut ignored = ignored(card);
+    if let Some((chart_type, config)) = rare::chart(card, output) {
+        if rare::has_omissions(card) {
+            ignored.push(Ignored::ChartOptions);
+        }
+        return Chart {
+            chart_type,
+            config,
+            change: None,
+            ignored,
+        };
+    }
     let saved = convert::visual_config(card);
     let base = match output {
         Some(output) => builder::axes(saved, output),

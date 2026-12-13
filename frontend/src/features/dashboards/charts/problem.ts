@@ -2,6 +2,7 @@ import type { MessageKey } from '../../../i18n';
 
 /** Why a result cannot be drawn. Shown as a message, never thrown. */
 export type ChartProblem =
+  | { kind: 'rare_axes' }
   | { kind: 'empty' }
   | { kind: 'no_axis' }
   | { kind: 'no_value' }
@@ -16,6 +17,8 @@ export type ChartProblem =
 
 export function problemMessage(problem: ChartProblem): MessageKey {
   switch (problem.kind) {
+    case 'rare_axes':
+      return 'rare.axes';
     case 'empty':
       return 'result.empty';
     case 'no_axis':

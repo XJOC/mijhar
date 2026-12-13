@@ -144,36 +144,8 @@ fn stage(value: Value) -> Filtered {
     Ok(stage)
 }
 
-/// The chart settings the import reads. `column_settings` is kept whole: its
-/// keys name columns and its values are formatting options.
-fn card_settings(value: Value) -> Filtered {
-    let mut settings = keep(
-        value,
-        &[
-            "graph.dimensions",
-            "graph.metrics",
-            "pie.dimension",
-            "pie.metric",
-            "scalar.field",
-            "stackable.stack_type",
-            "graph.show_goal",
-            "graph.goal_value",
-            "funnel.dimension",
-            "funnel.metric",
-            "funnel.type",
-            "gauge.segments",
-            "progress.goal",
-            "scalar.comparisons",
-            "scalar.switch_positive_negative",
-            "column_settings",
-            "series_settings",
-        ],
-    )?;
-    edit(&mut settings, "series_settings", |series| {
-        each_value(series, |one| keep(one, &["display", "axis"]))
-    })?;
-    Ok(settings)
-}
+#[path = "cards.rs"]
+mod cards;
 
 fn collection_name(value: Value) -> Filtered {
     keep(value, &["name"])
@@ -197,7 +169,13 @@ pub(super) fn card(value: Value) -> Filtered {
     )?;
     edit(&mut card, "collection", collection_name)?;
     edit(&mut card, "dataset_query", dataset_query)?;
-    edit(&mut card, "visualization_settings", card_settings)?;
+    let rare = matches!(
+        card.get("display").and_then(Value::as_str),
+        Some("pivot" | "map" | "sankey" | "waterfall")
+    );
+    edit(&mut card, "visualization_settings", |value| {
+        cards::settings(value, rare)
+    })?;
     Ok(card)
 }
 

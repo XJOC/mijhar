@@ -162,7 +162,7 @@ function DisplayGroups(props: SettingsColumnProps) {
       {/* With looks alone there is no database to pick; a question's own side already has it for who is not the admin. */}
       {access !== 'looks' && (access === 'admin' || !builder.active) && <DatabaseGroup value={form.project_id} databases={databases} onChange={onDatabase} />}
       <SettingsGroup title="widgets.chart_type">
-        <TypeTiles value={form.chart_type} onChange={(type) => onForm(withType(form, type, isNew))} />
+        <TypeTiles result={result} value={form.chart_type} onChange={(type) => onForm(withType(form, type, isNew, result))} />
         {builder.active && <SuggestionLine builder={builder} form={form} />}
       </SettingsGroup>
       <ColumnsGroup

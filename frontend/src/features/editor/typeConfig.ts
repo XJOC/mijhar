@@ -3,6 +3,7 @@ import { toNumber } from '../dashboards/charts/format';
 import { readRange } from '../dashboards/charts/gauge';
 import { problemMessage, type ChartProblem } from '../dashboards/charts/problem';
 import type { EditorStatus } from './editorStatus';
+import { rareType, validAxes } from './rareAxes';
 import { toggleY } from './previewInput';
 
 // Horizontal bars and a combo take up to five value columns, the chart palette's slots.
@@ -23,7 +24,7 @@ function present<T>(value: T | null | undefined): value is T {
  */
 export function visualFor(type: ChartType, visual: VisualConfig): VisualConfig {
   const out: VisualConfig = { x: visual.x, y: visual.y, money: visual.money };
-  const better = type === 'kpi' || type === 'progress' || type === 'gauge';
+  const better = type === 'kpi' || type === 'progress' || type === 'gauge' || type === 'waterfall';
   if (type === 'kpi' && present(visual.kpi_mode)) {
     out.kpi_mode = visual.kpi_mode;
   }
@@ -42,6 +43,15 @@ export function visualFor(type: ChartType, visual: VisualConfig): VisualConfig {
   if (type === 'combo' && present(visual.second_axis)) {
     out.second_axis = visual.second_axis;
   }
+  if (type === 'pivot') {
+    if (present(visual.col_col)) out.col_col = visual.col_col;
+    if (present(visual.totals)) out.totals = visual.totals;
+  }
+  if (type === 'sankey' && present(visual.target)) out.target = visual.target;
+  if (type === 'waterfall') {
+    if (present(visual.first_is_total)) out.first_is_total = visual.first_is_total;
+    if (present(visual.end_total)) out.end_total = visual.end_total;
+  }
   if (present(visual.click)) {
     out.click = visual.click;
   }
@@ -54,6 +64,10 @@ function limitY(type: ChartType, y: string[]): string[] {
     case 'pie':
     case 'progress':
     case 'gauge':
+    case 'waterfall':
+    case 'sankey':
+    case 'pivot':
+    case 'map':
     case 'funnel':
       return y.slice(0, 1);
     case 'hbar':
@@ -148,6 +162,7 @@ function linesProblem(visual: VisualConfig): ChartProblem | null {
  * editor says it where the save button is.
  */
 export function configProblem(type: ChartType, visual: VisualConfig): ChartProblem | null {
+  if (rareType(type) && !validAxes(type, visual)) return { kind: 'rare_axes' };
   switch (type) {
     case 'progress':
       return goalProblem(visual);

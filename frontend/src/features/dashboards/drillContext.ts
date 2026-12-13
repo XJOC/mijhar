@@ -106,11 +106,11 @@ export function hintKey(target: MarkTarget, applied: FilterValues): 'drill.hint_
  * dashboard, which is lit by the filter's value, and the click. `folded` is
  * the number of real rows before a pie's "other" slice.
  */
-export function useMarks(result: QueryResult, column: string | null, folded?: number): Marks {
+export function useMarks(result: QueryResult, column: string | null, folded?: number, action: 'all' | 'rows' = 'all'): Marks {
   const { filters, applied, pick } = useContext(DrillContext);
   const card = useContext(CardContext);
   const [stop, setStop] = useState<number | null>(null);
-  const named = card.off ? NO_FILTERS : filters;
+  const named = card.off || action === 'rows' ? NO_FILTERS : filters;
   const rows = cardRows(card);
   const targets = useMemo(() => columnTargets(result, column, named, folded, rows), [result, column, named, folded, rows]);
   return useMemo(() => {

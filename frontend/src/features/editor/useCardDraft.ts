@@ -94,7 +94,7 @@ function draftStatus({ form, saved, preview, builder, entry, sqlNewerThanRun, ac
   const noted: EditorStatus = detached ? { ...status, note: 'builder.note_detached' } : status;
   // Someone with no query to write is asked for the title alone.
   const plain: EditorStatus = access === 'looks' && noted.note === 'editor.note_blank' ? { ...noted, note: 'build.note_blank_title' } : noted;
-  return holdSave(plain, setupProblem(form));
+  return holdSave(plain, setupProblem(form, preview.result));
 }
 
 /**

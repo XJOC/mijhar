@@ -1,4 +1,4 @@
-import type { QueryResult, Widget } from '../../../api/types';
+import type { ChartType, QueryResult, Widget } from '../../../api/types';
 import { t } from '../../../i18n';
 import { isQueryCard, type QueryWidget } from '../../dashboards/cardKind';
 import { drawsBarList } from '../../dashboards/charts/barLayout';
@@ -70,17 +70,23 @@ function emptyBody(paint: Paint): Html {
   return sentence(t('result.empty'), paint.colors.muted);
 }
 
+type TableType = 'table' | 'pivot' | 'sankey' | 'map' | 'waterfall';
+
+/** Preserve the source order and both dimensions when a chart has no print renderer. */
+export function printsTable(type: ChartType): type is TableType {
+  return type === 'table' || type === 'pivot' || type === 'sankey' || type === 'map' || type === 'waterfall';
+}
+
 function queryBody(widget: QueryWidget, result: QueryResult, box: Box, ctx: CardContext): Html {
   const { visual_config: visual, height: rows } = widget;
   const type = widget.chart_type;
-  if (result.rows.length === 0 && type !== 'table') {
+  if (result.rows.length === 0) {
     return emptyBody(ctx.paint);
   }
+  if (printsTable(type)) return tableCard(result, box, ctx.paint);
   switch (type) {
     case 'kpi':
       return visual.kpi_mode === 'series' ? kpiSeriesBody(result, visual, ctx.paint) : kpiBody(result, visual, ctx.paint);
-    case 'table':
-      return result.rows.length === 0 ? emptyBody(ctx.paint) : tableCard(result, box, ctx.paint);
     case 'hbar':
       return barsBody(result, visual, box, ctx.paint);
     case 'funnel':

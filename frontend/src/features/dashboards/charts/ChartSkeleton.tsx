@@ -35,6 +35,22 @@ export function skeletonShape(kind: ChartType, rows = 3): ReactNode {
       );
     case 'gauge':
       return <Gauge />;
+    case 'pivot':
+      return shown(BAR_ROWS, rows, 2).map((width) => (
+        <span key={width} className="mt-3 grid grid-cols-3 gap-2">
+          <SkeletonBar className="w-4/5" />
+          <SkeletonBar className="w-3/5" />
+          <SkeletonBar className="w-3/5" />
+        </span>
+      ));
+    case 'map':
+      return (
+        <span className="grid max-w-48 grid-cols-4 gap-1">
+          {Array.from({ length: 13 }, (_, i) => <SkeletonBar key={i} className="aspect-square h-auto" />)}
+        </span>
+      );
+    case 'waterfall':
+    case 'sankey':
     case 'hbar':
       return shown(BAR_ROWS, rows, 3).map((width) => (
         <span key={width} className="mt-3 grid grid-cols-[56px_1fr] items-center gap-2.5">

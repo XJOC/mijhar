@@ -1,7 +1,7 @@
 import type { ChartTheme } from '../../dashboards/charts/chartConfig';
 import { isQueryCard } from '../../dashboards/cardKind';
 import { tableBody, TABLE_ROW, type Paint } from './bodies';
-import type { PdfCard } from './cards';
+import { printsTable, type PdfCard } from './cards';
 import { compactHeader, fullHeader, type PdfMeta } from './chrome';
 import { buildDocument, type BuiltDocument, type PdfInput } from './document';
 import { BODY_HEIGHT, BODY_WIDTH, HEADER_COMPACT, HEADER_FULL } from './geometry';
@@ -15,7 +15,7 @@ function wide(card: PdfCard): PdfCard {
 }
 
 function isTable(card: PdfCard): boolean {
-  return isQueryCard(card.widget) && card.widget.chart_type === 'table' && card.run?.status === 'ok' && card.run.result.rows.length > 0;
+  return isQueryCard(card.widget) && printsTable(card.widget.chart_type) && card.run?.status === 'ok' && card.run.result.rows.length > 0;
 }
 
 function tablePage(meta: PdfMeta, first: boolean, title: string, body: Html, paint: Paint, last: boolean): Html {

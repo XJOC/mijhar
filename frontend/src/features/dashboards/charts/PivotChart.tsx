@@ -1,0 +1,53 @@
+import { useMemo } from 'react';
+
+import type { QueryResult, VisualConfig } from '../../../api/types';
+import { t, type MessageKey } from '../../../i18n';
+import { computePivot } from './pivot';
+import { PivotGrid } from './PivotGrid';
+
+interface Props {
+  result: QueryResult;
+  visual: VisualConfig;
+  title: string;
+  rows: number;
+}
+
+function problem(reason: string): MessageKey {
+  switch (reason) {
+    case 'truncated':
+      return 'pivot.cut';
+    case 'rows':
+    case 'cols':
+      return 'pivot.limit';
+    case 'empty':
+      return 'result.empty';
+    default:
+      return 'pivot.shape';
+  }
+}
+
+export function PivotChart({ result, visual, title }: Props) {
+  const row = visual.x;
+  const column = visual.col_col;
+  const value = visual.y[0];
+  const computed = useMemo(() => {
+    if (!row || !column || !value) return null;
+    return computePivot(result, { row, column, value });
+  }, [result, row, column, value]);
+  if (!row || !column || !value || !computed?.ok) {
+    return <p role="alert" className="py-4 text-control text-ink-2">{t(problem(computed && !computed.ok ? computed.problem : 'columns'))}</p>;
+  }
+  return (
+    <>
+      {computed.pivot.duplicate && <p className="text-label text-ink-2">{t('pivot.duplicate')}</p>}
+      <PivotGrid
+        pivot={computed.pivot}
+        title={title}
+        row={row}
+        column={column}
+        totals={visual.totals ?? { rows: true, cols: true }}
+        money={visual.money.includes(value)}
+      />
+    </>
+  );
+}
