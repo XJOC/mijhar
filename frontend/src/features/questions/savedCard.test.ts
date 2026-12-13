@@ -88,8 +88,8 @@ describe('putting a question on a board', () => {
     await placeQuestion(placing(view, { id: 7, chart_type: 'line' }, 5));
     await placeQuestion(placing(view, { id: 8, chart_type: 'kpi' }, 6));
     expect(sent()).toEqual([
-      ['POST', '/api/v1/admin/widgets', { dashboard_id: 3, question_id: 7, tab_id: 5, position: 5, width: 2, height: 2 }],
-      ['POST', '/api/v1/admin/widgets', { dashboard_id: 3, question_id: 8, tab_id: 6, position: 10, width: 1, height: 1 }],
+      ['POST', '/api/v1/admin/widgets', { dashboard_id: 3, question_id: 7, tab_id: 5, position: 5, width: 12, height: 2 }],
+      ['POST', '/api/v1/admin/widgets', { dashboard_id: 3, question_id: 8, tab_id: 6, position: 10, width: 6, height: 1 }],
     ]);
   });
 
