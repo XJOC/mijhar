@@ -1,8 +1,9 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, test } from 'vitest';
 
-import type { QueryResult, VisualConfig } from '../../../api/types';
+import type { DashboardFilter, QueryResult, VisualConfig } from '../../../api/types';
 import { t } from '../../../i18n';
+import { CardContext, DrillContext } from '../drillContext';
 import { PivotChart } from './PivotChart';
 
 const result: QueryResult = {
@@ -58,4 +59,22 @@ test('a 500-row result initially draws only the viewport and overscan', () => {
   expect(table).toContain('aria-rowindex="503"');
   expect(table).not.toContain('aria-rowindex="502"');
   expect(table.split('aria-rowindex=').length).toBeLessThan(30);
+});
+
+test('a column header can open rows but never sets a filter with the same name', () => {
+  const filters: DashboardFilter[] = ['office', 'month'].map((name) => ({
+    name, label: name, kind: 'text', multiple: false, allowed_values: [],
+  }));
+  for (const rows of [false, true]) {
+    const table = renderToStaticMarkup(
+      <CardContext.Provider value={{ id: 1, title: 'sales', rows, off: false }}>
+        <DrillContext.Provider value={{ filters, applied: {}, pick: () => undefined }}>
+          <PivotChart title="Sales" visual={visual} rows={2} result={result} />
+        </DrillContext.Provider>
+      </CardContext.Provider>,
+    );
+    const [header, body] = table.split('</thead>');
+    expect(header?.includes('<button')).toBe(rows);
+    expect(body).toContain('<button');
+  }
 });

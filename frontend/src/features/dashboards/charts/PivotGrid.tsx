@@ -20,9 +20,9 @@ const CELL = 'h-11 whitespace-nowrap border-b border-seam bg-panel px-2.5 text-e
 const FIRST = 'sticky start-0 z-1 border-b border-seam bg-panel px-2.5 text-start font-medium';
 const LAST = 'sticky end-0 border-s border-seam-strong font-semibold max-phone:static';
 
-function useAxisMarks(names: string[], axis: string) {
+function useAxisMarks(names: string[], axis: string, action: 'all' | 'rows') {
   const source = useMemo(() => ({ columns: [axis], rows: names.map((name) => [name]), truncated: false }), [names, axis]);
-  return useMarks(source, axis);
+  return useMarks(source, axis, undefined, action);
 }
 
 function Label({ marks, name, index }: { marks: Marks; name: string; index: number }) {
@@ -45,7 +45,7 @@ function number(value: string | null) {
 }
 
 function Header({ pivot, row, column, totals, money }: Props) {
-  const marks = useAxisMarks(pivot.cols, column);
+  const marks = useAxisMarks(pivot.cols, column, 'rows');
   return (
     <thead className="sticky top-0 z-3 bg-panel text-label text-muted">
       <tr>
@@ -79,7 +79,7 @@ function Spacer({ cols, height }: { cols: number; height: number }) {
 
 export function PivotGrid(props: Props) {
   const { pivot, row, title, totals } = props;
-  const marks = useAxisMarks(pivot.rows, row);
+  const marks = useAxisMarks(pivot.rows, row, 'all');
   const [view, setView] = useState({ offset: 0, height: 440, rowHeight: 44 });
   const virtual = pivot.rows.length > 100;
   const limit = Math.max(0, pivot.rows.length * view.rowHeight - view.height);
