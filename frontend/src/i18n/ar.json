@@ -543,6 +543,7 @@
   "filters.picked.few": "{count} قيم",
   "filters.picked.many": "{count} قيمة",
   "filters.picked.other": "{count} قيمة",
+  "dashboard.download_yaml": "تصدير التعريف (YAML)",
   "dashboard.copy_link": "نسخ الرابط مع الفلاتر",
   "dashboard.link_copied": "نُسخ الرابط",
   "dashboard.edit": "تعديل",

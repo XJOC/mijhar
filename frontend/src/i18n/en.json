@@ -479,6 +479,7 @@
   "filters.all": "All",
   "filters.picked.one": "1 value",
   "filters.picked.other": "{count} values",
+  "dashboard.download_yaml": "Export definition (YAML)",
   "dashboard.copy_link": "Copy link with filters",
   "dashboard.link_copied": "Link copied",
   "dashboard.edit": "Edit",
