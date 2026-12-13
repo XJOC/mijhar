@@ -61,6 +61,10 @@ function shapeOf(type: ChartType, visual: VisualConfig): Shape | null {
     case 'gauge':
     case 'progress':
       return { values: 1, x: false };
+    case 'pivot':
+    case 'map':
+    case 'sankey':
+    case 'waterfall':
     case 'table':
       return null;
   }

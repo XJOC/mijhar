@@ -1,39 +1,10 @@
 import type { QueryResult, VisualConfig } from '../../../api/types';
 import { t } from '../../../i18n';
 import { joinList } from '../../../i18n/list';
-import { foldName } from '../../find/matching';
 import { fill } from '../drill';
 import { formatCell, formatNumber } from './format';
 import { pivotValue, type Decimal } from './pivotTotals';
-
-// Positions run west to east, independent of UI direction. Aliases are query data,
-// so changing the interface language never changes the mapping or filter value.
-const REGIONS = [
-  ['tabuk', 1, 1, 'تبوك'],
-  ['jawf', 2, 1, 'الجوف'],
-  ['north', 3, 1, 'الحدود الشمالية', 'الشمالية'],
-  ['madinah', 1, 2, 'المدينة المنورة', 'المدينة'],
-  ['hail', 2, 2, 'حائل'],
-  ['qassim', 3, 2, 'القصيم'],
-  ['makkah', 1, 3, 'مكة المكرمة', 'مكة'],
-  ['riyadh', 3, 3, 'الرياض'],
-  ['east', 4, 3, 'المنطقة الشرقية', 'الشرقية'],
-  ['baha', 1, 4, 'الباحة'],
-  ['asir', 2, 4, 'عسير'],
-  ['najran', 3, 4, 'نجران'],
-  ['jazan', 1, 5, 'جازان'],
-] as const;
-
-type Id = (typeof REGIONS)[number][0];
-
-function normalize(name: string): string {
-  return foldName(name).trim().replace(/\s+/g, ' ').replace(/^منطقه /, '').replace(/^ال/, '');
-}
-
-const aliases = new Map<string, Id>();
-for (const [id, , , ...names] of REGIONS) {
-  for (const name of names) aliases.set(normalize(name), id);
-}
+import { REGIONS, regionId, type Id } from './regionNames';
 
 interface RegionValue {
   raw: string;
@@ -114,7 +85,7 @@ export function computeRegions(result: QueryResult, visual: VisualConfig): Resul
   let duplicate = false;
   for (const row of result.rows) {
     const raw = row[x];
-    const id = typeof raw === 'string' && raw.length <= 256 ? aliases.get(normalize(raw)) : undefined;
+    const id = regionId(raw);
     if (!id || typeof raw !== 'string') {
       excluded++;
       if (unknown.length < 3) unknown.push(String(raw ?? '').trim().slice(0, 64) || t('regions.blank'));
