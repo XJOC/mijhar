@@ -57,3 +57,8 @@
 ### تطابق التحقق مع العرض ونقر عناوين المحوري
 
 - `frontend/src/features/dashboards/drillContext.ts` و`frontend/src/features/dashboards/charts/PivotGrid.tsx` و`frontend/src/features/dashboards/charts/PivotChart.test.tsx` و`frontend/src/features/editor/rareAxes.ts` و`frontend/src/features/editor/rareColumns.test.tsx`
+
+### صفحات PDF الفردية والتحقق المبكر من حدود الجدول
+
+- `frontend/src/features/export/pdf/cardDocument.ts` و`frontend/src/features/export/pdf/cards.ts` و`frontend/src/features/export/pdf/cards.test.ts`
+- `frontend/src/features/dashboards/charts/pivot.ts` و`frontend/src/features/editor/rareAxes.ts` و`frontend/src/features/editor/rareColumns.test.tsx`
