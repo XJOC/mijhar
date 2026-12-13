@@ -2,7 +2,8 @@
 //! tabs or two or more, and on a dashboard with tabs no widget is outside
 //! them. Every operation keeps that true in a single transaction, so this
 //! file is the only writer of `dashboard_tabs` and of the tab a widget is in
-//! when a tab changes.
+//! when a tab changes. Adding and deleting take the write lock before
+//! reading the current tabs so a pending writer cannot invalidate that read.
 //!
 //! A name's length (1 to 60) and its uniqueness within a dashboard are the
 //! schema's checks; callers validate the length first to answer with a clear
@@ -12,7 +13,7 @@ use sqlx::{SqliteConnection, SqlitePool};
 
 use crate::error::StoreError;
 use crate::models::Tab;
-use crate::repos::arrangement;
+use crate::repos::{arrangement, widgets};
 
 /// Why a change to a dashboard's tabs, or to a card on one of them, did not
 /// happen.
@@ -66,7 +67,7 @@ pub async fn add(
     name: &str,
     first_name: Option<&str>,
 ) -> Result<Tab, TabError> {
-    let mut tx = pool.begin().await?;
+    let mut tx = widgets::begin_save(pool).await?;
     let found: Option<i64> = sqlx::query_scalar("SELECT id FROM dashboards WHERE id = ?")
         .bind(dashboard_id)
         .fetch_optional(&mut *tx)
@@ -145,7 +146,7 @@ pub async fn update(
 /// widgets stay with no tab. `move_to` must be another tab of the same
 /// dashboard, or the call is `Refused`.
 pub async fn delete(pool: &SqlitePool, id: i64, move_to: Option<i64>) -> Result<i64, TabError> {
-    let mut tx = pool.begin().await?;
+    let mut tx = widgets::begin_save(pool).await?;
     let tab: Option<Tab> = sqlx::query_as("SELECT * FROM dashboard_tabs WHERE id = ?")
         .bind(id)
         .fetch_optional(&mut *tx)
