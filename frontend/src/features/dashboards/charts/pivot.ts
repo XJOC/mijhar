@@ -4,6 +4,19 @@ import { addValue, decimalText, pivotValue, type Decimal } from './pivotTotals';
 const MAX_ROWS = 500;
 const MAX_COLUMNS = 24;
 
+export function fitsPivotAxis(result: QueryResult, index: number, role: 'row' | 'column'): boolean {
+  if (result.truncated) return false;
+  const labels = new Set<string>();
+  const max = role === 'row' ? MAX_ROWS : MAX_COLUMNS;
+  for (const row of result.rows) {
+    const label = row[index];
+    if (typeof label !== 'string') return false;
+    labels.add(label);
+    if (labels.size > max) return false;
+  }
+  return true;
+}
+
 export interface PivotFields {
   row: string;
   column: string;

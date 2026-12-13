@@ -60,3 +60,23 @@ test('validation catches stale or ambiguous columns before saving', () => {
   expect(setupProblem(form, places)).toEqual({ kind: 'rare_axes' });
   expect(setupProblem(withType(emptyWidget(1), 'pivot', true))).toEqual({ kind: 'rare_axes' });
 });
+
+test('a missing dimension is never suggested or saved for a pivot or flow', () => {
+  const missing = { ...flow, rows: [['A', 'Jan', 1], [null, 'Feb', 2]] };
+  expect(fittingTypes(missing)).toEqual([]);
+  for (const type of ['pivot', 'sankey'] as const) {
+    const form = withType(emptyWidget(1), type, true, missing);
+    expect(setupProblem(form, missing)).toEqual({ kind: 'rare_axes' });
+  }
+});
+
+test('pivot suggestions and save enforce both axis limits and refuse incomplete totals', () => {
+  for (const [n, m] of [[500, 24], [501, 24], [500, 25]] as const) {
+    const sample = { ...flow, rows: Array.from({ length: n }, (_, i) => ['r' + String(i), 'c' + String(i % m), 1]) };
+    const form = withType(emptyWidget(1), 'pivot', true, sample);
+    const allowed = n === 500 && m === 24;
+    expect(fittingTypes(sample).includes('pivot')).toBe(allowed);
+    expect(setupProblem(form, sample) === null).toBe(allowed);
+    expect(setupProblem(form, { ...sample, truncated: true })).not.toBeNull();
+  }
+});
