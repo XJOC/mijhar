@@ -36,3 +36,8 @@
 
 - `frontend/src/features/export/pdf/cards.ts` و`frontend/src/features/export/pdf/cards.test.ts` و`frontend/src/features/admin/reports/CardsGroup.tsx`
 - `frontend/src/features/dashboards/charts/PivotChart.tsx` و`frontend/src/features/dashboards/charts/PivotChart.test.tsx` و`frontend/src/features/dashboards/charts/PivotGrid.tsx` و`frontend/src/features/dashboards/charts/pivot.ts`
+
+### مطابقة إعدادات الرسوم في النقل
+
+- `tools/metabase-import/src/charts.rs` و`tools/metabase-import/src/charts/rare.rs` و`tools/metabase-import/src/charts/rare/tests.rs` و`tools/metabase-import/src/export.rs` و`tools/metabase-import/tests/tabs_and_charts.rs` و`tools/metabase-import/src/charts/rare_tests.rs`
+- `scripts/metabase-export.jq` و`tools/metabase-import/tests/export_script.rs` و`tools/metabase-import/src/convert.rs` و`tools/metabase-import/tests/rare_charts.rs` و`tools/metabase-import/src/fetch/cards.rs`
