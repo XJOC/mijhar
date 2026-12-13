@@ -5,8 +5,10 @@ import { fill } from '../dashboards/drill';
 import { useSubjectText } from '../questions/words';
 import { shownAxes } from './previewInput';
 import { clickAllowed, connectionLine, hasMarks, withClick } from './rowsSource';
+import type { CardAccess } from './useBuilderCard';
 
 interface ClickGroupProps {
+  access: CardAccess;
   type: ChartType;
   visual: VisualConfig;
   onVisual: (visual: VisualConfig) => void;
@@ -22,19 +24,22 @@ interface ClickGroupProps {
  * sentence on what a click on the category column does (DESIGN.md, card
  * editor). The SQL name may be written here: this screen is the editor's.
  */
-export function ClickGroup({ type, visual, onVisual, result, filters, hasRows }: ClickGroupProps) {
+export function ClickGroup({ access, type, visual, onVisual, result, filters, hasRows }: ClickGroupProps) {
   const words = useSubjectText();
   if (!hasMarks(type)) {
     return null;
   }
   const allowed = clickAllowed(visual);
+  const disabled = access === 'looks';
   const line = connectionLine(shownAxes(result, type, visual).visual.x, filters);
   return (
     <section className="flex flex-col gap-2 border-b border-seam px-4 pt-2.5 pb-3 last:border-b-0">
       <h2 className="text-label font-medium text-ink-2">{t('editor.click_group')}</h2>
-      <Checkbox label={words('editor.click_label')} checked={allowed} onChange={(on) => onVisual(withClick(visual, on))} />
-      <p className="text-label-small text-muted">{t('editor.click_hint')}</p>
-      {allowed && line !== null && <p className="text-label-small text-ink-2">{fill(t(line.key), line.values)}</p>}
+      <Checkbox label={words('editor.click_label')} checked={allowed} disabled={disabled} onChange={(on) => onVisual(withClick(visual, on))} />
+      <p className="text-label-small text-muted">{t(disabled ? 'build.other_database' : 'editor.click_hint')}</p>
+      {allowed && line !== null && (!disabled || line.key !== 'editor.click_no_filter') && (
+        <p className="text-label-small text-ink-2">{fill(t(line.key), line.values)}</p>
+      )}
       {allowed && hasRows && <p className="text-label-small text-ink-2">{t('editor.click_rows')}</p>}
     </section>
   );

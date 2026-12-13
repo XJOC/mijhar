@@ -173,6 +173,7 @@ function DisplayGroups(props: SettingsColumnProps) {
       />
       {props.clicks && (
         <ClickGroup
+          access={access}
           type={form.chart_type}
           visual={form.visual_config}
           onVisual={(visual_config) => onForm({ ...form, visual_config })}
