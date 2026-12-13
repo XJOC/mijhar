@@ -4,7 +4,9 @@
 
 # Mijhar
 
-**The open-source Metabase alternative that starts in 6 seconds and settles under 50 MB**
+**An open-source Metabase alternative for read-only analytics**
+
+v2.4.0 · Linux arm64 · [12.04 MB download](https://github.com/XJOC/mijhar/releases/tag/v2.4.0) · [49.30 MiB median after a quiet minute](docs/reports/readme-24.md)
 
 Dashboards, questions and alerts for MySQL, MariaDB, PostgreSQL and SQLite, in one file that never writes to your data.
 
@@ -30,13 +32,8 @@ Dashboards, questions and alerts for MySQL, MariaDB, PostgreSQL and SQLite, in o
 
 ## Mijhar vs Metabase
 
-**38× faster to start. 34× less memory. A 38× smaller image. And it never writes to your data.**
-
 | | **Mijhar** | Metabase |
 | --- | --- | --- |
-| ⚡ Ready after start | **6 seconds** | 227 seconds |
-| 🧠 Memory | **47 MB** after a full workload and a quiet minute | 1.6 GB idle, with no dashboards |
-| 📦 Docker image | **51 MB** | 1.94 GB |
 | 🔒 Writes to your databases | **Never**: a read-only session, and every query checked before it runs | Whenever the database user allows it |
 | 🧩 What you run | **One file**, with its own data in one SQLite file | A Java application, plus a separate database recommended for its data |
 | 🌍 Arabic | **Native right to left**, with Arabic numerals, dates and the riyal sign | A translation |
@@ -48,7 +45,30 @@ Dashboards, questions and alerts for MySQL, MariaDB, PostgreSQL and SQLite, in o
 
 Work continues on the question builder for PostgreSQL and SQLite, support for BigQuery, Snowflake and SQL Server, and Slack alerts.
 
-<sub>The Mijhar figures shown here are from the 2.3 series. Startup, idle memory and image size were measured on the same Apple-silicon Mac in Docker on 2026-12-10, with each product's latest image and default settings. Mijhar's memory after a full workload comes from [three Linux runs](docs/reports/perf-linux.md); Metabase was measured idle.</sub>
+<details>
+<summary>Earlier Docker comparison with Mijhar 2.3</summary>
+
+| Measurement | Mijhar 2.3 | Metabase |
+| --- | ---: | ---: |
+| Ready after start | 6 s | 227 s |
+| Local image size | 51 MB | 1.94 GB |
+
+Startup and image size were measured on the same Apple silicon Mac on 2026-12-10. The [separate Linux test with MySQL](docs/reports/perf-linux.md) recorded a median of 46.6 MiB after 60 seconds of quiet. Metabase used 1.6 GB at idle with no dashboards. The workloads differed.
+
+</details>
+
+## Mijhar 2.4.0 on Linux arm64
+
+In three PostgreSQL runs, Mijhar used **49.30 MiB** of memory after a quiet minute (median). All three readings stayed below 50 MiB. Peak memory reached **83.58 MiB** during the workload.
+
+| Metric | 2.3.3 | 2.4.0 |
+| --- | ---: | ---: |
+| Median at startup (MiB) | 12.14 | 12.07 |
+| Highest peak (MiB) | 81.08 | 83.58 |
+| Median after 60&nbsp;s idle (MiB) | 49.43 | 49.30 |
+| Download (MB) | 12.00 | [12.04](https://github.com/XJOC/mijhar/releases/tag/v2.4.0) |
+
+Each run used 200,000 rows and up to 100 concurrent requests. All 483 responses passed the checks on 2.4.0. This partial workload measures the Mijhar server process only. [Run data, download sizes and limits](docs/reports/readme-24.md).
 
 ## What you get
 
@@ -140,12 +160,10 @@ Run [`mijhar import-metabase --url <metabase-url>`](docs/deploy/metabase.md) wit
 ## Roadmap
 
 <div align="center">
-<a href="#roadmap"><img src="docs/assets/progress-en.svg" width="720" alt="Version 1 100%, Metabase feature parity 89%, databases 67%, one-command install and languages 100%. Remaining version 2 items 100%." /></a>
-<br />
-<em>Roadmap snapshot updated on 2026-12-10, before Mijhar added SQLite as a data source.</em>
+<img src="docs/assets/progress-en.svg" width="576" alt="Mijhar 2.4.0. Version 1 shipped. All 9 selected Metabase features, 3 database drivers, 6 installation and language items, and 8 other version 2 items are complete." />
 </div>
 
-The chart above counts completed roadmap items at the time of the snapshot. The [install guide](docs/deploy/install.md) covers the databases Mijhar supports today.
+As of 13 December 2026, Mijhar supports all three planned database drivers. MySQL and MariaDB share one driver, alongside PostgreSQL and SQLite. The percentages cover the listed milestones. [Connect a database](docs/deploy/install.md) or check [Metabase import support](docs/deploy/metabase.md).
 
 <details>
 <summary><b>Selected Metabase features</b> (9 of 9)</summary>
@@ -165,7 +183,7 @@ The chart above counts completed roadmap items at the time of the snapshot. The 
 </details>
 
 <details>
-<summary><b>Rest of version 2</b></summary>
+<summary><b>Other version 2 features (8 of 8)</b></summary>
 
 <br />
 
