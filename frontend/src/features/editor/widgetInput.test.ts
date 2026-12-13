@@ -41,7 +41,7 @@ describe('validateWidget', () => {
 
 describe('emptyWidget', () => {
   it('starts with the default width and the height of its type', () => {
-    expect(EMPTY_WIDGET.width).toBe(2);
+    expect(EMPTY_WIDGET.width).toBe(12);
     expect(EMPTY_WIDGET.height).toBe(defaultHeight(EMPTY_WIDGET.chart_type));
   });
 
