@@ -76,7 +76,7 @@ fn cards() -> Value {
     ])
 }
 
-fn export(dir: &Path) {
+fn export(dir: &Path) -> std::io::Result<()> {
     let places: Vec<_> = (1..=5)
         .map(|id| {
             json!({
@@ -86,15 +86,15 @@ fn export(dir: &Path) {
         .collect();
     let board = json!({"id":1, "name":"Charts", "collection_id":5,
         "collection":{"name":"Sales"}, "dashcards":places});
-    fs::write(dir.join("cards.json"), cards().to_string()).unwrap();
-    fs::create_dir(dir.join("dashboards")).unwrap();
-    fs::write(dir.join("dashboards/1.json"), board.to_string()).unwrap();
+    fs::write(dir.join("cards.json"), cards().to_string())?;
+    fs::create_dir(dir.join("dashboards"))?;
+    fs::write(dir.join("dashboards/1.json"), board.to_string())
 }
 
 #[tokio::test]
 async fn charts_and_table_fallbacks_survive_import_and_report_omissions() {
     let dir = tempfile::tempdir().unwrap();
-    export(dir.path());
+    export(dir.path()).unwrap();
     let db = Mijhar::new().await.unwrap();
     let run = |extra: &[&str]| {
         common::stdout(
@@ -124,14 +124,14 @@ async fn charts_and_table_fallbacks_survive_import_and_report_omissions() {
         }
         assert!(!text.contains("PRIVATE"));
     }
-    verify_cards(&db).await;
+    verify_cards(&db).await.unwrap();
     run(&["--apply"]);
     assert_eq!(db.saved().await.unwrap().len(), 7);
     assert_eq!(db.cards("Charts").await.unwrap().len(), 5);
 }
 
-async fn verify_cards(db: &Mijhar) {
-    let cards = db.cards("Charts").await.unwrap();
+async fn verify_cards(db: &Mijhar) -> common::TestResult<()> {
+    let cards = db.cards("Charts").await?;
     for (name, kind, x) in [
         ("Flow", ChartType::Sankey, "origin"),
         ("Matrix", ChartType::Pivot, "destination"),
@@ -162,4 +162,5 @@ async fn verify_cards(db: &Mijhar) {
             cols: false
         })
     );
+    Ok(())
 }
