@@ -12,7 +12,9 @@ import { ReceiptStrip } from '../export/ReceiptStrip';
 import { filtersSummary } from '../export/summary';
 import { useDashboardExport } from '../export/useDashboardExport';
 import { DashboardMenu, DashboardStar } from '../browse/DashboardTitleControls';
+import { MenuRow } from '../browse/RowMenu';
 import { useDashboardCrumbs } from '../workspace/useDashboardCrumbs';
+import { downloadDashboardYaml } from './exportYaml';
 import { LockButton, LockLine } from './Lock';
 import { ReportsMenuItem } from './ReportsMenuItem';
 import { PublicTag } from './share/PublicTag';
@@ -115,7 +117,12 @@ function HeaderActions({ dashboard, admin, tab, canRefresh, applied, saved, onAr
       {dashboard.can_build && (
         <DashboardMenu
           dashboard={dashboard}
-          leading={admin ? (close) => <ReportsMenuItem dashboard={dashboard} applied={applied} close={close} /> : undefined}
+          leading={admin ? (close) => (
+            <>
+              <ReportsMenuItem dashboard={dashboard} applied={applied} close={close} />
+              <MenuRow close={close} item={{ label: t('dashboard.download_yaml'), icon: 'download', run: () => downloadDashboardYaml(dashboard) }} />
+            </>
+          ) : undefined}
           onArrange={onArrange}
         />
       )}
