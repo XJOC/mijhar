@@ -23,3 +23,7 @@
 - `frontend/src/features/dashboards/WidgetBody.tsx` و`frontend/src/features/dashboards/charts/ChartSkeleton.tsx` و`frontend/src/features/dashboards/cardKind.ts` و`frontend/src/features/dashboards/grid.ts` و`frontend/src/features/questions/QuestionResult.tsx` و`frontend/src/features/editor/PreviewCard.tsx`
 - `frontend/src/features/editor/typeConfig.ts` و`frontend/src/features/editor/typeConfig.test.ts` و`frontend/src/features/editor/ColumnsGroup.tsx` و`frontend/src/features/editor/RareColumns.tsx` و`frontend/src/features/editor/rareColumns.test.tsx` و`frontend/src/features/editor/TypeTiles.tsx`
 - `frontend/src/features/editor/readerPreview.ts` و`frontend/src/features/editor/previewInput.ts` و`frontend/src/features/editor/rowsSource.ts` و`frontend/src/features/dashboards/charts/axes.ts` و`frontend/src/features/dashboards/charts/problem.ts` و`frontend/src/features/dashboards/charts/axes.test.ts`
+
+### اختبارات العقد والتخزين
+
+- `crates/bi-store/tests/rare_charts.rs` و`crates/bi-store/tests/widget_rules.rs` و`crates/bi-store/src/json_fields.rs`
