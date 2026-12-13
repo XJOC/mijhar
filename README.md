@@ -7,7 +7,7 @@
 **Lightweight, self-hosted business intelligence.**
 
 A read-only alternative to Metabase with native Arabic and English dashboards.<br />
-In our tests, Mijhar was ready in **6 seconds** and used **under 50 MiB** at rest.
+In our tests, Mijhar was ready in **6&nbsp;seconds** and used **under 50&nbsp;MiB** at rest.
 
 [![Release](https://img.shields.io/github/v/release/XJOC/mijhar?style=flat-square&color=4cb5d5)](https://github.com/XJOC/mijhar/releases)
 [![License](https://img.shields.io/badge/license-MIT-4cb5d5?style=flat-square)](LICENSE)
@@ -22,7 +22,7 @@ In our tests, Mijhar was ready in **6 seconds** and used **under 50 MiB** at res
   <img src="docs/assets/dashboard-light.png" width="900" alt="Sample store dashboard with sales, orders, new customers, returns, daily sales and a breakdown by city" />
 </picture>
 
-Sample sales by channel and day, shown in the development build. [Phone view](docs/assets/mobile-light.png)
+Sales by channel · Sample data · Development build · [Phone&nbsp;view](docs/assets/mobile-light.png)
 
 </div>
 
@@ -34,7 +34,7 @@ We timed startup and measured local Docker images on the same Apple silicon Mac 
 <img src="docs/assets/speed-en.svg" width="540" alt="Docker startup took 6 seconds for Mijhar and 227 seconds for Metabase. Local images were 51 MB and 1.94 GB respectively." />
 </div>
 
-In a **separate memory test** on Linux arm64, Mijhar 2.4.0 used **49.30 MiB** after one minute idle (median of three runs) and peaked at **83.58 MiB** under load.
+In a **separate memory test** on Linux arm64, Mijhar 2.4.0 used **49.30&nbsp;MiB** after one minute at rest (median of three runs) and peaked at **83.58&nbsp;MiB** under load.
 
 <details>
 <summary>Memory measurements and download sizes</summary>

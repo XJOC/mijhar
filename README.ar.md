@@ -7,7 +7,7 @@
 **منصّة خفيفة لتحليل البيانات على خادمك.**
 
 بديل لـ Metabase للقراءة فقط، بواجهة صُمّمت للعربية وتدعم الإنجليزية.<br />
-في اختباراتنا، أصبح مِجهَر جاهزًا خلال **6 ثوانٍ** واستهلك أقل من <strong dir="ltr">50 MiB</strong> بعد دقيقة خمول.
+في اختباراتنا، أصبح مِجهَر جاهزًا خلال **6&nbsp;ثوانٍ** واستهلك أقل من <strong dir="ltr">50&nbsp;MiB</strong> بعد دقيقة خمول.
 
 [![الإصدار](https://img.shields.io/github/v/release/XJOC/mijhar?style=flat-square&color=4cb5d5&label=الإصدار)](https://github.com/XJOC/mijhar/releases)
 [![الرخصة](https://img.shields.io/badge/الرخصة-MIT-4cb5d5?style=flat-square)](LICENSE)
@@ -22,7 +22,7 @@
   <img src="docs/assets/dashboard-ar-light.png" width="900" alt="لوحة متجر تجريبي تعرض المبيعات والطلبات والعملاء الجدد والمرتجعات وتوزيع المبيعات حسب اليوم والمدينة" />
 </picture>
 
-مبيعات متجر تجريبي حسب القناة واليوم في نسخة التطوير. [عرض الجوال](docs/assets/mobile-ar-light.png)
+مبيعات حسب القناة · بيانات تجريبية · نسخة التطوير · [عرض&nbsp;الجوال](docs/assets/mobile-ar-light.png)
 
 </div>
 
@@ -34,7 +34,7 @@
 <img src="docs/assets/speed-ar.svg" width="540" alt="بلغ زمن الجاهزية في Docker ست ثوانٍ لمِجهَر مقابل 227 ثانية لـ Metabase، وحجم الصورة المحلية 51 ميغابايت مقابل 1.94 غيغابايت." />
 </div>
 
-في **اختبار مستقل للذاكرة** على Linux arm64، بلغ وسيط استهلاك مِجهَر 2.4.0 بعد دقيقة خمول <strong dir="ltr">49.30 MiB</strong> في ثلاث جولات، ووصلت الذروة أثناء الحمل إلى <strong dir="ltr">83.58 MiB</strong>.
+في **اختبار مستقل للذاكرة** على Linux arm64، بلغ وسيط استهلاك مِجهَر 2.4.0 بعد دقيقة خمول <strong dir="ltr">49.30&nbsp;MiB</strong> في ثلاث جولات، ووصلت الذروة أثناء الحمل إلى <strong dir="ltr">83.58&nbsp;MiB</strong>.
 
 <details>
 <summary>قياسات الذاكرة وأحجام التنزيل</summary>
@@ -45,14 +45,14 @@
 | --- | ---: | ---: |
 | الوسيط عند التشغيل (MiB) | 12.14 | 12.07 |
 | أعلى ذروة (MiB) | 81.08 | 83.58 |
-| الوسيط بعد دقيقة هدوء (MiB) | 49.43 | 49.30 |
+| الوسيط بعد دقيقة خمول (MiB) | 49.43 | 49.30 |
 | حزمة التنزيل المضغوطة (MB) | 12.00 | [12.04](https://github.com/XJOC/mijhar/releases/tag/v2.4.0) |
 
 [نتائج الجولات وحدود القياس](docs/reports/readme-24.md) · [اختبار مستقل على MySQL](docs/reports/perf-linux.md) · [مصادر مقارنة Docker](docs/reports/readme-launch.md)
 
 </details>
 
-مِجهَر [مفتوح المصدر](LICENSE) وكل مزاياه **بلا رسوم على عدد المستخدمين**. لتقدير التوفير، قارن تكلفة الاستضافة في الحالتين وأضف رسوم [اشتراك Metabase](https://www.metabase.com/pricing.md) إن كنت تدفعها.
+مِجهَر [مفتوح المصدر](LICENSE) و**مجاني مهما كان عدد المستخدمين**. لتقدير التوفير، قارن تكلفة الاستضافة في الحالتين وأضف رسوم [اشتراك Metabase](https://www.metabase.com/pricing.md) إن كنت تدفعها.
 
 ## البدء السريع
 
