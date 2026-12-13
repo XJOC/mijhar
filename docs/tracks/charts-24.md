@@ -1,0 +1,18 @@
+# عرض الرسوم المحورية والشلال والتدفق والمناطق
+
+فوّض المالك المدير إتمام الميزات وفتح محادثة لكل مهمة ومتابعتها. يجمع هذا المسار الأنواع الأربعة في عقد واحد على الفرع `track/charts-24` من `028b57ed`. تتوزع الشرائح بين محادثات مستقلة في المجلد نفسه دون تداخل. يتحمل المدير مسؤولية الدمج المحلي بعد المراجعة ونجاح الفحص الكامل. تغطي كل شريحة 3 إلى 6 ملفات. لا بناء Rust في أي محادثة فرعية ولا تبعيات جديدة. راجعنا خطة المشروع، القسم 11 وقواعد المسارات ووثيقة `docs/design/rare-charts.md`.
+
+## حدود ملفات العرض
+
+تحت `frontend/src/features/dashboards/charts/` لكل محادثة الملفات التالية حصراً حسب الحاجة. تتلقى المكونات `{ result: QueryResult, visual: VisualConfig, title: string, rows: number }`. يجهز المدير إعدادات العرض الصريحة. المحور الأول من `x` والقيمة من `y[0]`. المفاتيح الجديدة ثنائية اللغة يرسلها الوكيل للمدير بملف مؤقت خارج المستودع قبل دمج ملفات الترجمة.
+
+- الشلال `WaterfallChart.tsx` و`waterfall.ts` و`waterfall.test.tsx` و`WaterfallRows.tsx` و`WaterfallPlot.tsx`. النوع `waterfall`، والخياران `first_is_total?: boolean` و`end_total?: boolean` و`better` الموجود.
+- التدفق `SankeyChart.tsx` و`sankey.ts` و`sankey.test.tsx` و`SankeyPlot.tsx` و`sankeyLayout.ts` و`SankeyList.tsx`. النوع `sankey`، والحقل `target?: string` للوجهة.
+- المناطق `RegionChart.tsx` و`regions.ts` و`regions.test.tsx` و`RegionTiles.tsx` و`RegionList.tsx`. النوع `map`.
+- الجدول المحوري `PivotChart.tsx` و`PivotChart.test.tsx` و`PivotGrid.tsx` و`pivot.ts`، ويستخدم الحساب المدمج. النوع `pivot` و`col_col?: string` و`totals?: {rows:boolean,cols:boolean}`.
+
+## شرائح المدير
+
+- العقد في `frontend/src/api/types.ts` و`crates/bi-store/src/models.rs` و`crates/bi-store/src/json_fields.rs` و`crates/bi-store/src/widget_rules.rs` و`crates/bi-store/tests/widget_rules.rs` و`crates/bi-server/src/reports/rows.rs`.
+- المكونات والإعدادات المشتركة والفحوص والنقل سيُحدد نطاقها قبل كل شريحة.
+- يملك المدير `docs/tracks/charts-24.md` و`docs/reports/charts-24.md` ويحدّث تقرير الإنجاز في مجلد الخطط خارج المستودع.
