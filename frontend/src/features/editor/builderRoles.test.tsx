@@ -95,6 +95,19 @@ describe('the card editor of someone who is not an admin', () => {
     }
   });
 
+  test.each(['auto', 'off'] as const)('looks keeps the SQL card title editable and its saved click mode %s disabled', (click) => {
+    const card: Widget = { ...elsewhere, visual_config: { ...elsewhere.visual_config, click } };
+    const html = render(open(card.id), board({ widgets: [card] }));
+    const title = html.match(/<input [^>]*value="Elsewhere"[^>]*>/)?.[0];
+    expect(title).toBeDefined();
+    expect(title).not.toMatch(/\b(disabled|readonly)\b/i);
+    const group = html.split(t('editor.click_group'))[1]?.split('</section>')[0];
+    expect(group).toContain('type="checkbox"');
+    expect(group?.includes('checked=""')).toBe(click === 'auto');
+    expect(group).toContain('disabled=""');
+    expect(group).not.toContain(t('editor.click_hint'));
+  });
+
   test('a card with an alert, or a dashboard with a public link, opens on its lock alone', () => {
     const alerted = render(open(9), board({ widgets: [{ ...question, locked: true }] }));
     expect(alerted).toContain(t('lock.card'));
