@@ -45,17 +45,15 @@ function Cells({ projectId, schema, labels, text }: { projectId: number; schema:
 interface HeadlineProps {
   database: WorkspaceDatabase | undefined;
   count: number | null;
-  text: string;
-  onText: (text: string) => void;
   sqlTo: string | null;
 }
 
-function Headline({ database, count, text, onText, sqlTo }: HeadlineProps) {
+function Headline({ database, count, sqlTo }: HeadlineProps) {
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+    <header className="flex items-center gap-4 max-phone:gap-2">
       {database === undefined ? <SkeletonBar className="h-6 w-48" /> : <Monogram name={database.name} size="lg" />}
       <div className="min-w-0 flex-1">
-        <h1 className="truncate text-headline font-semibold">{database?.name}</h1>
+        <h1 className="truncate text-board-title font-semibold max-phone:line-clamp-2 max-phone:text-title max-phone:whitespace-normal">{database?.name}</h1>
         {count !== null && (
           <p className="text-control text-muted">
             {plural('data.tables_count', count, formatNumber(count))}
@@ -63,23 +61,13 @@ function Headline({ database, count, text, onText, sqlTo }: HeadlineProps) {
           </p>
         )}
       </div>
-      <div className="flex flex-wrap items-center gap-2 max-phone:w-full max-phone:flex-col max-phone:items-stretch">
-        <input
-          type="search"
-          value={text}
-          onChange={(event) => onText(event.target.value)}
-          aria-label={t('data.filter_tables')}
-          placeholder={t('data.filter_tables')}
-          className={`${inputClass} w-65 max-phone:w-full`}
-        />
-        {sqlTo !== null && (
-          <Link to={sqlTo} className={`${buttonClass()} no-underline hover:no-underline max-phone:h-10`}>
-            <Icon name="sql" />
-            {t('new.sql')}
-          </Link>
-        )}
-      </div>
-    </div>
+      {sqlTo !== null && (
+        <Link to={sqlTo} className={`${buttonClass()} shrink-0 no-underline hover:no-underline max-phone:h-11`}>
+          <Icon name="sql" />
+          {t('new.sql')}
+        </Link>
+      )}
+    </header>
   );
 }
 
@@ -126,7 +114,15 @@ export function DatabasePage() {
   return (
     <div className="flex flex-col gap-4">
       <Breadcrumbs items={[{ label: t('nav.data'), to: '/data' }]} />
-      <Headline database={database} count={schema.data?.tables.length ?? null} text={text} onText={setText} sqlTo={sqlTo} />
+      <Headline database={database} count={schema.data?.tables.length ?? null} sqlTo={sqlTo} />
+      <input
+        type="search"
+        value={text}
+        onChange={(event) => setText(event.target.value)}
+        aria-label={t('data.filter_tables')}
+        placeholder={t('data.filter_tables')}
+        className={`${inputClass} max-w-80 max-phone:max-w-full`}
+      />
       <ExplorerQueryView
         query={schema}
         projectId={projectId}
