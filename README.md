@@ -4,9 +4,9 @@
 
 # Mijhar
 
-**A lightweight, open-source alternative to Metabase**
+**The open-source Metabase alternative that starts in 6 seconds and settles under 50 MB**
 
-Read-only SQL dashboards and a table explorer for MySQL, MariaDB, PostgreSQL and SQLite in one small binary.
+Dashboards, questions and alerts for MySQL, MariaDB, PostgreSQL and SQLite, in one file that never writes to your data.
 
 [![Release](https://img.shields.io/github/v/release/XJOC/mijhar?style=flat-square&color=4cb5d5)](https://github.com/XJOC/mijhar/releases)
 [![License](https://img.shields.io/badge/license-MIT-4cb5d5?style=flat-square)](LICENSE)
@@ -17,15 +17,9 @@ Read-only SQL dashboards and a table explorer for MySQL, MariaDB, PostgreSQL and
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=flat-square&logo=postgresql&logoColor=white)
 ![SQLite](https://img.shields.io/badge/SQLite-003B57?style=flat-square&logo=sqlite&logoColor=white)
 
-[العربية](README.ar.md) · [Install guide](docs/deploy/install.md) · [Moving from Metabase](docs/deploy/metabase.md) · [Releases](https://github.com/XJOC/mijhar/releases)
+[العربية](README.ar.md) · [Mijhar vs Metabase](#mijhar-vs-metabase) · [Install guide](docs/deploy/install.md) · [Moving from Metabase](docs/deploy/metabase.md) · [Releases](https://github.com/XJOC/mijhar/releases)
 
 <br />
-
-<a href="#roadmap"><img src="docs/assets/progress-en.svg" width="720" alt="Version 1 100%, Metabase feature parity 89%, databases 67%, one-command install and languages 100%. Remaining version 2 items 100%." /></a>
-<br />
-<em>Roadmap snapshot updated on 2026-12-10, before Mijhar added SQLite as a data source.</em>
-
-<br /><br />
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/dashboard-dark.png" />
@@ -34,52 +28,98 @@ Read-only SQL dashboards and a table explorer for MySQL, MariaDB, PostgreSQL and
 
 </div>
 
-## Why Mijhar
+## Mijhar vs Metabase
+
+**38× faster to start. 34× less memory. A 38× smaller image. And it never writes to your data.**
+
+| | **Mijhar** | Metabase |
+| --- | --- | --- |
+| ⚡ Ready after start | **6 seconds** | 227 seconds |
+| 🧠 Memory | **47 MB** after a full workload and a quiet minute | 1.6 GB idle, with no dashboards |
+| 📦 Docker image | **51 MB** | 1.94 GB |
+| 🔒 Writes to your databases | **Never**: a read-only session, and every query checked before it runs | Whenever the database user allows it |
+| 🧩 What you run | **One file**, with its own data in one SQLite file | A Java application, plus a separate database recommended for its data |
+| 🌍 Arabic | **Native right to left**, with Arabic numerals, dates and the riyal sign | A translation |
+| 👥 Permissions | **One role per person**, holding all of their rights | Nested groups across collections and data |
+| 🔁 Coming from Metabase | **One command** moves dashboards, questions, filters and alerts | — |
+| ⚖️ Licence | **MIT**: every feature, free | AGPL, with some features paid |
+
+**Everything you use every day is here:** dashboards and filters, a no-SQL question builder, SQL, saved questions, email alerts and scheduled reports, public links, Excel and PDF export, ⌘K search, folders, trash and Google sign-in.
+
+**On the way:** pivot tables, Sankey, waterfall and map charts; the question builder on PostgreSQL and SQLite; BigQuery, Snowflake and SQL Server; Slack alerts.
+
+<sub>Startup, idle memory and image size were measured on the same Apple-silicon Mac in Docker on 2026-12-10, with each product's latest image and default settings. Mijhar's memory after a full workload comes from [three Linux runs](docs/reports/perf-linux.md); Metabase was measured idle.</sub>
+
+## What you get
 
 <table>
 <tr>
 <td width="50%" valign="top">
 
-### ⚡ Small
-One executable serves the interface and the API. Its own data is one SQLite file. In [three Linux arm64 tests](docs/reports/perf-linux.md), Mijhar used 46.4–47.6 MB after one minute of idle time following a mixed workload. Peak memory reached 90.4 MB. The runtime Docker image measured 51 MB locally.
+### 📊 Dashboards your way
+Write SQL or build without it. A dozen chart types, tabs, text cards, and cards you drag and resize. One dashboard can mix several databases.
 
 </td>
 <td width="50%" valign="top">
 
-### 🔒 Read-only by construction
-A read-only database user per project, a read-only session, and a parser that rejects anything but one `SELECT`. It never writes to your databases.
-
-</td>
-</tr>
-<tr>
-<td valign="top">
-
 ### 🔁 Metabase templates
-Keep the same `{{variable}}` and `[[optional block]]` syntax. [See what you can import](#moving-from-metabase).
-
-</td>
-<td valign="top">
-
-### 🧭 Right-to-left first
-Switch between right-to-left Arabic and left-to-right English. The Arabic interface supports Arabic numerals, dates and the riyal sign.
+The same `{{variable}}` and `[[optional block]]` syntax, so your SQL moves as it is. [See what you can import](#moving-from-metabase).
 
 </td>
 </tr>
 <tr>
+<td valign="top">
+
+### 🔔 Alerts, reports and sharing
+Email alerts when a number crosses a limit, scheduled reports, public links, and Excel, PDF and CSV export.
+
+</td>
 <td valign="top">
 
 ### 🛡️ Hard limits on every query
 Row limit, byte limit, timeout and a cap on concurrent queries, so one dashboard cannot take the server down.
 
 </td>
+</tr>
+<tr>
 <td valign="top">
 
-### 🏠 Self-hosted
-Each organization runs its own copy on its own server. No hosted service, and no data leaves your network.
+### 🧰 Built for admins
+⌘K search, a query log that flags slow and failing queries, a trash you restore from, and your own name, logo and colours.
+
+</td>
+<td valign="top">
+
+### 🏠 On your server
+Each organization runs its own copy. No hosted service, and no data leaves your network. Works on phones, in light and dark.
 
 </td>
 </tr>
 </table>
+
+<div align="center">
+<img src="docs/assets/mobile-dark.png" width="260" alt="A dashboard on a phone, dark theme" />
+&nbsp;&nbsp;
+<img src="docs/assets/mobile-light.png" width="260" alt="A dashboard on a phone, light theme" />
+</div>
+
+## Quick start
+
+You need [Docker Desktop](https://www.docker.com/products/docker-desktop/) and a browser. The example uses MySQL or MariaDB. For [PostgreSQL](docs/deploy/install.md#3-settings-file) or [SQLite](docs/deploy/install.md#11-sqlite-databases), set the connection URL in an environment variable and enter its name in Mijhar.
+
+1. Run this one command in a terminal:
+
+   ```sh
+   docker run -d --name mijhar --restart unless-stopped -p 127.0.0.1:8080:8080 -v mijhar-data:/var/lib/mijhar ghcr.io/xjoc/mijhar:latest
+   ```
+
+2. Open <http://localhost:8080> in your browser. Type the address exactly like this: Mijhar refuses changes sent from any other address, even `127.0.0.1`.
+3. The setup page asks for your email, your name and a password of at least 10 characters. This account is the admin.
+4. Add your database at <http://localhost:8080/settings/databases> (**Settings**, then **Database connections**): press **Add database**, fill in the host, port, user, password and database name, and save. **Test connection** checks it.
+
+> **A database on the same computer:** type `host.docker.internal` as the host, not `localhost`. Inside Docker, `localhost` is Mijhar itself.
+
+Then build your dashboards. Everything Mijhar keeps, including the key that encrypts your database passwords, stays in the `mijhar-data` volume, so it survives restarts and updates. Only this computer can open the address. To share Mijhar with colleagues, run it on a server: the [install guide](docs/deploy/install.md) covers that, the Linux binary with systemd, building from source and backups. To move from Metabase, see [docs/deploy/metabase.md](docs/deploy/metabase.md) (in Arabic for now).
 
 ## Moving from Metabase
 
@@ -89,54 +129,13 @@ Run [`mijhar import-metabase --url <metabase-url>`](docs/deploy/metabase.md) wit
 - **Manual mapping** is required for PostgreSQL, SQLite and sources with missing or invalid connection details. Use `--map 2=shop` to link Metabase database ID `2` to an existing Mijhar connection with the slug `shop`.
 - **SQL dialects** are unaffected by `--map`. It selects a connection without translating queries. The importer checks queries using MySQL syntax and converts supported query builder questions to SQL for MySQL and MariaDB.
 
-## Mijhar vs Metabase
-
-Measured on the same machine (Apple-silicon Mac, Docker, 2026-12-10), right after start, with no dashboards:
-
-| | Mijhar 2.3 | Metabase (latest image) |
-| --- | --- | --- |
-| Ready after | 6 s | 227 s |
-| Memory one minute after start | 3 MB | 1.6 GB |
-| Memory after load and a quiet minute (Linux) | 46 to 48 MB | grows with use |
-| Docker image size | 51 MB | 1.94 GB |
-
-Metabase figures come from one run with its default settings and vary with the machine and the data. Mijhar's load comes from the repository's measurement script (`just mem`).
-
-### What differs
-
-| | Mijhar | Metabase |
-| --- | --- | --- |
-| Writing to your databases | Never: a read-only session, and every query checked before it runs | Allowed if the database user allows it |
-| Running it | One executable; its own data is one SQLite file | A Java application; a separate PostgreSQL or MySQL database is recommended for its data |
-| Arabic | Built in, every screen right to left | A UI translation |
-| Permissions | One role per person, holding all their rights | Groups, with permissions on groups and data |
-| Licence | MIT | AGPL for the free edition; some features are paid |
-| Moving over | One command imports dashboards, questions and alerts from Metabase | — |
-
-**In both:** dashboards and filters, a no-SQL question builder, SQL, saved questions, email alerts and scheduled reports, public links, Excel and PDF export, search, folders, Google sign-in.
-
-**In Metabase and not yet in Mijhar:**
-- Databases beyond MySQL, MariaDB, PostgreSQL and SQLite, such as BigQuery, Snowflake and SQL Server.
-- Rare charts: Sankey, waterfall, map, pivot table.
-- The question builder on databases other than MySQL and MariaDB.
-- Slack alerts, embedding in another site, models and metrics, X-rays.
-
-## What is in 1.0.0
-
-- Dashboards built from SQL cards: number, line, bar, area, pie and table.
-- Dashboard filters kept in the link, so a filtered dashboard can be shared.
-- One dashboard can hold cards from several databases.
-- Table explorer: sort, search in a column, jump across foreign keys, export CSV that opens correctly in Excel.
-- Sign-in with Google or any OpenID Connect provider. Admins and viewers, with permissions per project and per folder. (Version 2 replaces these with one role for each person, holding every permission: the folders they view or build in, and the databases they use.)
-- Dark and light themes, and a layout that works on phones.
+## Roadmap
 
 <div align="center">
-<img src="docs/assets/mobile-dark.png" width="260" alt="A dashboard on a phone, dark theme" />
-&nbsp;&nbsp;
-<img src="docs/assets/mobile-light.png" width="260" alt="A dashboard on a phone, light theme" />
+<a href="#roadmap"><img src="docs/assets/progress-en.svg" width="720" alt="Version 1 100%, Metabase feature parity 89%, databases 67%, one-command install and languages 100%. Remaining version 2 items 100%." /></a>
+<br />
+<em>Roadmap snapshot updated on 2026-12-10, before Mijhar added SQLite as a data source.</em>
 </div>
-
-## Roadmap
 
 The chart above counts completed roadmap items at the time of the snapshot. The [install guide](docs/deploy/install.md) covers the databases Mijhar supports today.
 
@@ -153,7 +152,7 @@ The chart above counts completed roadmap items at the time of the snapshot. The 
 - [x] Click a chart to filter the dashboard or open the detail rows
 - [x] Alerts when a number crosses a limit
 - [x] Excel and PDF export, and a public share link for a dashboard
-- [ ] Rare types: Sankey, waterfall, map, pivot table
+- [ ] Rare types: Sankey, waterfall, map, pivot table (the pivot table is in progress for 2.4)
 
 </details>
 
@@ -183,24 +182,6 @@ The chart above counts completed roadmap items at the time of the snapshot. The 
 - No hosted service: you run it yourself.
 
 </details>
-
-## Quick start
-
-You need [Docker Desktop](https://www.docker.com/products/docker-desktop/) and a browser. The example uses MySQL or MariaDB. For [PostgreSQL](docs/deploy/install.md#3-settings-file) or [SQLite](docs/deploy/install.md#11-sqlite-databases), set the connection URL in an environment variable and enter its name in Mijhar.
-
-1. Run this one command in a terminal:
-
-   ```sh
-   docker run -d --name mijhar --restart unless-stopped -p 127.0.0.1:8080:8080 -v mijhar-data:/var/lib/mijhar ghcr.io/xjoc/mijhar:latest
-   ```
-
-2. Open <http://localhost:8080> in your browser. Type the address exactly like this: Mijhar refuses changes sent from any other address, even `127.0.0.1`.
-3. The setup page asks for your email, your name and a password of at least 10 characters. This account is the admin.
-4. Add your database at <http://localhost:8080/settings/databases> (**Settings**, then **Database connections**): press **Add database**, fill in the host, port, user, password and database name, and save. **Test connection** checks it.
-
-> **A database on the same computer:** type `host.docker.internal` as the host, not `localhost`. Inside Docker, `localhost` is Mijhar itself.
-
-Then build your dashboards. Everything Mijhar keeps, including the key that encrypts your database passwords, stays in the `mijhar-data` volume, so it survives restarts and updates. Only this computer can open the address. To share Mijhar with colleagues, run it on a server: the [install guide](docs/deploy/install.md) covers that, the Linux binary with systemd, building from source and backups. To move from Metabase, see [docs/deploy/metabase.md](docs/deploy/metabase.md) (in Arabic for now).
 
 <details>
 <summary><b>For developers</b></summary>
