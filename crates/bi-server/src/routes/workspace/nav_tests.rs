@@ -69,7 +69,7 @@ async fn a_dashboard_carries_its_count_time_favorite_and_outline() {
     fixtures::project(&state.pool, "alpha", true).await;
     let folder = fixtures::folder(&state.pool, "A", 0).await;
     let cards = [
-        card(ChartType::Heading, 0, 4, 1),
+        card(ChartType::Heading, 0, 24, 1),
         card(ChartType::Kpi, 1, 1, 1),
         card(ChartType::Line, 2, 3, 2),
         card(ChartType::Text, 3, 2, 2),
@@ -87,7 +87,7 @@ async fn a_dashboard_carries_its_count_time_favorite_and_outline() {
         json!({
             "id": id, "title": "Revenue", "card_count": 2,
             "updated_at": "2026-12-09 10:00:00", "favorite": false,
-            "outline": [[4, 1, "heading"], [1, 1, "kpi"], [3, 2, "line"], [2, 2, "text"]]
+            "outline": [[24, 1, "heading"], [1, 1, "kpi"], [3, 2, "line"], [2, 2, "text"]]
         })
     );
 
