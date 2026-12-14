@@ -33,7 +33,7 @@ const PLACE: Record<PieNamesProps['place'], string> = {
  */
 export function PieNames({ names, colors, shares, place, dir, marks, figures }: PieNamesProps) {
   const spacing = names.length > 10 ? 'leading-5' : 'gap-1.5';
-  const phone = names.length > 5 ? 'max-phone:grid! max-phone:auto-rows-8 max-phone:grid-cols-2 max-phone:gap-x-4 max-phone:gap-y-0' : '';
+  const phone = names.length > 5 ? 'max-phone:grid! max-phone:auto-rows-max max-phone:grid-cols-2 max-phone:gap-x-4 max-phone:gap-y-0' : '';
   return (
     <ul
       dir={dir}
@@ -43,10 +43,10 @@ export function PieNames({ names, colors, shares, place, dir, marks, figures }: 
       data-testid="pie-names"
     >
       {names.map((name, index) => (
-        <li key={index} className={`flex min-h-6 min-w-0 shrink-0 items-center gap-1.5 ${markRowClass(marks, index)}`}>
+        <li key={index} className={`flex min-h-6 min-w-0 shrink-0 items-center gap-1.5 max-phone:min-h-8 max-phone:py-0.5 ${name.length > 9 ? 'max-phone:col-span-2' : ''} ${markRowClass(marks, index)}`}>
           <MarkButton marks={marks} index={index} name={name} figure={figures[index] ?? null} />
           <span aria-hidden="true" className="size-2.5 shrink-0 rounded-hair" style={{ backgroundColor: colors[index] }} />
-          <span className="min-w-0 flex-1 truncate" title={name}>
+          <span className="min-w-0 flex-1 truncate max-phone:line-clamp-2 max-phone:whitespace-normal max-phone:wrap-anywhere" title={name}>
             {name}
           </span>
           <span dir="ltr" className="ps-2 font-mono text-muted">
