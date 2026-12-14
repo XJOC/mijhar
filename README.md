@@ -87,6 +87,10 @@ Only this computer can reach Mijhar with these settings. The `mijhar-data` volum
 
 </details>
 
+## New in 2.6
+
+Arrange cards directly on a dashboard. Administrators can also open **Settings → Metabase layouts** and choose a layout JSON file or several dashboard JSON files. Review the proposed positions and sizes, then apply all selected dashboards together. File preview requires no API key. A direct connection is available for live layouts.
+
 ## New in 2.5
 
 Import a dashboard and its questions from one draft, place cards on a 24-column grid and read pie chart values in the dashboard and PDF. Long legends continue on detail pages.
