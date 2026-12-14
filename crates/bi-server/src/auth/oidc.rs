@@ -22,6 +22,7 @@ use self::claims::Client;
 use crate::auth::admission::SignInRules;
 use crate::auth::flow::{PendingLogin, login_error_target, safe_return_to};
 use crate::auth::identity::{Identity, LoginError, check_nonce, check_state, sign_in};
+use crate::auth::provider::{CALLBACK_PATH, Provider as SignInProvider};
 use crate::auth::{cookie, session};
 use crate::config::Config;
 use crate::state::AppState;
@@ -31,7 +32,6 @@ const FLOW_COOKIE: &str = "mijhar_oidc";
 /// Scoped to the OIDC routes so no other request carries it.
 const FLOW_PATH: &str = "/api/v1/auth/oidc";
 const FLOW_TTL: Duration = Duration::from_secs(10 * 60);
-const CALLBACK_PATH: &str = "/api/v1/auth/oidc/callback";
 const HTTP_TIMEOUT: Duration = Duration::from_secs(10);
 
 struct Provider {
@@ -51,7 +51,7 @@ pub async fn start(
 ) -> (CookieJar, Redirect) {
     let requested = params.ok().and_then(|Query(params)| params.return_to);
     let return_to = safe_return_to(requested.as_deref());
-    match begin(&state.config, &return_to).await {
+    match begin(&state, &return_to).await {
         Ok((url, flow)) => (jar.add(flow), Redirect::to(url.as_str())),
         Err(err) => failure(jar, &err, Some(&return_to)),
     }
@@ -100,8 +100,9 @@ struct FlowChecks {
     verifier: PkceCodeVerifier,
 }
 
-async fn begin(config: &Config, return_to: &str) -> Result<(Url, Cookie<'static>), LoginError> {
-    let provider = provider(config).await?;
+async fn begin(state: &AppState, return_to: &str) -> Result<(Url, Cookie<'static>), LoginError> {
+    let selected = SignInProvider::load(state).await?;
+    let provider = provider(&state.config, &selected).await?;
     let (challenge, verifier) = PkceCodeChallenge::new_random_sha256();
     let (url, state, nonce) = provider
         .client
@@ -138,36 +139,58 @@ async fn finish(
     check_state(&expected, params.state.as_deref())?;
     // No code with a valid state means the user declined at the provider.
     let code = params.code.ok_or(LoginError::Provider)?;
-    let provider = provider(&state.config).await?;
+    let selected = SignInProvider::load(state).await?;
+    let provider = provider(&state.config, &selected).await?;
     let identity = exchange(&provider, code, nonce, verifier).await?;
-    admit(state, &identity).await
+    admit_selected(state, &identity, &selected).await
 }
 
 /// What follows the provider vouching for an identity: the rules as they are
 /// now, then the session. The rules are read here, not at startup, so the
 /// settings screen takes effect at the next sign-in.
+#[cfg(test)]
 pub(crate) async fn admit(
     state: &AppState,
     identity: &Identity,
 ) -> Result<Cookie<'static>, LoginError> {
+    let selected = SignInProvider::load(state).await?;
+    admit_selected(state, identity, &selected).await
+}
+
+async fn admit_selected(
+    state: &AppState,
+    identity: &Identity,
+    selected: &SignInProvider<'_>,
+) -> Result<Cookie<'static>, LoginError> {
+    // The network exchange may have overlapped replacing or removing the client.
+    let mut confirmations = state.confirmations.lock().await;
+    if let SignInProvider::Google(before) = selected
+        && !matches!(SignInProvider::load(state).await?, SignInProvider::Google(now) if now == *before)
+    {
+        return Err(LoginError::Provider);
+    }
     let rules = SignInRules::load(&state.pool, &state.config.allowed_email_domains).await?;
     let user = sign_in(&state.pool, identity, &rules).await?;
+    let cookie = session::start(&state.pool, user.id).await?;
+    if matches!(selected, SignInProvider::Google(_)) && user.role == bi_store::models::Role::Admin {
+        confirmations.record(cookie.value(), identity);
+    }
     tracing::info!(user_id = user.id, "signed in");
-    Ok(session::start(&state.pool, user.id).await?)
+    Ok(cookie)
 }
 
 /// Discovery runs on every sign-in rather than once at startup: sign-ins are
 /// rare, and a cached key set would break them after the provider rotates
 /// its signing keys.
-async fn provider(config: &Config) -> Result<Provider, LoginError> {
-    let oidc = config.oidc.as_ref().ok_or(LoginError::NotConfigured)?;
+async fn provider(config: &Config, selected: &SignInProvider<'_>) -> Result<Provider, LoginError> {
+    let oidc = selected.client(config)?.ok_or(LoginError::NotConfigured)?;
     let http = reqwest::Client::builder()
         // Following redirects here would let a hostile issuer steer requests.
         .redirect(reqwest::redirect::Policy::none())
         .timeout(HTTP_TIMEOUT)
         .build()
         .map_err(|_| provider_error("http client"))?;
-    let metadata = CoreProviderMetadata::discover_async(oidc.issuer.clone(), &http)
+    let metadata = CoreProviderMetadata::discover_async(oidc.issuer, &http)
         .await
         .map_err(|_| provider_error("discovery"))?;
     let redirect = config
@@ -175,12 +198,8 @@ async fn provider(config: &Config) -> Result<Provider, LoginError> {
         .join(CALLBACK_PATH)
         .map(RedirectUrl::from_url)
         .map_err(|_| provider_error("redirect url"))?;
-    let client = Client::from_provider_metadata(
-        metadata,
-        oidc.client_id.clone(),
-        Some(oidc.client_secret.clone()),
-    )
-    .set_redirect_uri(redirect);
+    let client = Client::from_provider_metadata(metadata, oidc.client_id, Some(oidc.client_secret))
+        .set_redirect_uri(redirect);
     Ok(Provider { http, client })
 }
 

@@ -29,6 +29,13 @@ pub async fn dev_login(
     jar: CookieJar,
     Query(params): Query<DevLoginParams>,
 ) -> Result<(CookieJar, Redirect), AppError> {
+    let _guard = state.confirmations.lock().await;
+    if !super::provider::Provider::load(&state)
+        .await?
+        .password_enabled()
+    {
+        return Err(AppError::Forbidden);
+    }
     let user = users::find_by_email(&state.pool, &params.email)
         .await?
         .filter(|user| user.is_active)

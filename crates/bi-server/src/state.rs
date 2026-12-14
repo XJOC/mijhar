@@ -6,6 +6,7 @@ use sqlx::SqlitePool;
 
 use crate::auth::Attempts;
 use crate::auth::password::Hasher;
+use crate::auth::provider::Confirmations;
 use crate::cleanup;
 use crate::config::Config;
 use crate::mail::Turn;
@@ -35,6 +36,8 @@ pub struct AppState {
     pub hasher: Hasher,
     /// Password sign-ins per email, capped at 1000 emails.
     pub attempts: Attempts,
+    /// Sign-in policy writes and the final admission decision share this short lock.
+    pub(crate) confirmations: Arc<tokio::sync::Mutex<Confirmations>>,
     /// Public link requests per minute, by link.
     pub link_rates: LinkRates,
     /// The one place public visitors' queries wait in before they take a
@@ -60,6 +63,7 @@ impl AppState {
             exports: Exports::new(std::env::temp_dir()),
             hasher: Hasher::new(),
             attempts: Attempts::new(),
+            confirmations: Arc::default(),
             link_rates: LinkRates::new(),
             public_turn: Slots::new(1),
             mail_turn: Turn::new(),

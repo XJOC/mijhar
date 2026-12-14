@@ -10,6 +10,7 @@ use bi_store::models::User;
 use bi_store::repos::users;
 use serde::{Deserialize, Serialize};
 
+use super::provider::Provider;
 use super::{MeResponse, password, session};
 use crate::error::AppError;
 use crate::routes::input::{JsonBody, require};
@@ -24,11 +25,12 @@ pub(super) struct Methods {
 }
 
 pub(super) async fn methods(State(state): State<AppState>) -> Result<Json<Methods>, AppError> {
-    let password = state.config.password_enabled();
+    let provider = Provider::load(&state).await?;
+    let password = provider.password_enabled();
     Ok(Json(Methods {
         setup: password && users::is_empty(&state.pool).await?,
         password,
-        oidc: state.config.oidc.is_some(),
+        oidc: provider.configured(),
     }))
 }
 
@@ -46,7 +48,7 @@ pub(super) async fn setup(
     JsonBody(input): JsonBody<Setup>,
 ) -> Result<(StatusCode, CookieJar, Json<MeResponse>), AppError> {
     // Closed after the first user: answered before any validation or hashing.
-    if !state.config.password_enabled() || !users::is_empty(&state.pool).await? {
+    if !Provider::load(&state).await?.password_enabled() || !users::is_empty(&state.pool).await? {
         return Err(StoreError::NotFound.into());
     }
     require(password::is_email(&input.email))?;
@@ -74,7 +76,7 @@ pub(super) async fn sign_in(
     jar: CookieJar,
     JsonBody(input): JsonBody<Credentials>,
 ) -> Result<(CookieJar, Json<MeResponse>), AppError> {
-    if !state.config.password_enabled() {
+    if !Provider::load(&state).await?.password_enabled() {
         return Err(StoreError::NotFound.into());
     }
     if let Err(retry_after) = state.attempts.begin(&input.email) {
@@ -82,6 +84,11 @@ pub(super) async fn sign_in(
         return Err(AppError::TooManyAttempts { retry_after });
     }
     let user = check(&state, &input).await?;
+    // An administrator may have closed local sign-in during the password check.
+    let _guard = state.confirmations.lock().await;
+    if !Provider::load(&state).await?.password_enabled() {
+        return Err(StoreError::NotFound.into());
+    }
     state.attempts.succeeded(&input.email);
     tracing::info!(user_id = user.id, "signed in with a password");
     let cookie = session::start(&state.pool, user.id).await?;

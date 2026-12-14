@@ -153,7 +153,7 @@ async fn serve(mut config: Config) -> Result<(), StartupError> {
     let addr = config.bind_addr;
     tracing::info!(
         public_url = %config.public_url,
-        oidc = config.oidc.is_some(),
+        oidc_from_environment = config.oidc.is_some(),
         allowed_email_domains = ?config.allowed_email_domains,
         "configured"
     );

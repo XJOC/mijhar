@@ -9,6 +9,7 @@ use sqlx::SqlitePool;
 
 use super::admission::SignInRules;
 use super::password::is_email;
+use crate::config::is_google_issuer;
 use crate::error::AppError;
 
 /// A name from the provider, kept to what a row of the people list can hold.
@@ -101,14 +102,7 @@ pub fn check_nonce(expected: &Nonce, received: Option<&Nonce>) -> Result<(), Log
 }
 
 impl Identity {
-    fn is_google(&self) -> bool {
-        matches!(
-            self.issuer.as_str(),
-            "https://accounts.google.com" | "https://accounts.google.com/" | "accounts.google.com"
-        )
-    }
-
-    fn workspace_domain(&self) -> Option<&str> {
+    pub(super) fn workspace_domain(&self) -> Option<&str> {
         self.hosted_domain.as_deref().filter(|domain| {
             !domain.is_empty() && domain.is_ascii() && !domain.contains(char::is_whitespace)
         })
@@ -116,7 +110,7 @@ impl Identity {
 
     // An external mailbox may have changed owner since Google verified it.
     fn can_link_by_email(&self, email: &str) -> bool {
-        !self.is_google()
+        !is_google_issuer(&self.issuer)
             || self.workspace_domain().is_some()
             || email
                 .rsplit_once('@')
@@ -136,8 +130,26 @@ fn check_identity<'a>(
         .email
         .as_deref()
         .ok_or(LoginError::EmailNotVerified)?;
+    let domain = email.rsplit_once('@').map(|(_, domain)| domain);
+    if !domains_allowed(
+        allowed_domains,
+        domain,
+        identity.workspace_domain(),
+        is_google_issuer(&identity.issuer),
+    ) {
+        return Err(LoginError::DomainNotAllowed);
+    }
+    Ok(email)
+}
+
+pub(super) fn domains_allowed(
+    allowed_domains: &[String],
+    email_domain: Option<&str>,
+    hosted: Option<&str>,
+    google: bool,
+) -> bool {
     if allowed_domains.is_empty() {
-        return Ok(email);
+        return true;
     }
     let allowed = |domain: &str| {
         domain.is_ascii()
@@ -145,14 +157,7 @@ fn check_identity<'a>(
                 .iter()
                 .any(|d| d.eq_ignore_ascii_case(domain))
     };
-    if !email
-        .rsplit_once('@')
-        .is_some_and(|(_, domain)| allowed(domain))
-        || (identity.is_google() && !identity.workspace_domain().is_some_and(allowed))
-    {
-        return Err(LoginError::DomainNotAllowed);
-    }
-    Ok(email)
+    email_domain.is_some_and(allowed) && (!google || hosted.is_some_and(allowed))
 }
 
 /// The account-linking rules of section 7, item 10:
