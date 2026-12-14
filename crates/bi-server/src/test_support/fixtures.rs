@@ -189,7 +189,10 @@ pub async fn revoke_folder(pool: &SqlitePool, user_id: i64, folder_id: i64) {
 /// Using the database, for this user.
 pub async fn grant_database(pool: &SqlitePool, user_id: i64, project_id: i64) {
     let mut role = own_role(pool, user_id).await;
-    role.grants.databases.push(RoleDatabase { project_id });
+    role.grants.databases.push(RoleDatabase {
+        builder_only: false,
+        project_id,
+    });
     save(pool, role).await;
 }
 

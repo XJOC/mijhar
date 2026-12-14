@@ -74,6 +74,7 @@ fn granted(folders: &[i64], databases: &[i64]) -> UserPermissions {
         databases: databases
             .iter()
             .map(|&project_id| DatabaseGrant {
+                builder_only: false,
                 project_id,
                 is_active: true,
             })

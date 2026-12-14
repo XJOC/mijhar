@@ -33,7 +33,10 @@ fn grants(folders: &[(i64, bool)], databases: &[i64]) -> RoleGrants {
             .collect(),
         databases: databases
             .iter()
-            .map(|&project_id| RoleDatabase { project_id })
+            .map(|&project_id| RoleDatabase {
+                builder_only: false,
+                project_id,
+            })
             .collect(),
     }
 }

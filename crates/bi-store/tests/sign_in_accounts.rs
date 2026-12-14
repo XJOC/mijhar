@@ -105,6 +105,7 @@ async fn a_role_that_grants_something_creates_nobody() {
         RoleGrants {
             folders: vec![],
             databases: vec![RoleDatabase {
+                builder_only: false,
                 project_id: project.id,
             }],
         },

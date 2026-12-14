@@ -130,6 +130,7 @@ async fn a_legacy_role_keeps_its_users_and_grants_when_its_name_is_reserved() {
         assert_eq!(
             grants.databases,
             [DatabaseGrant {
+                builder_only: false,
                 project_id: 1,
                 is_active: true
             }]
