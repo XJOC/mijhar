@@ -6,6 +6,7 @@
 pub(super) mod alerts;
 mod arrangement;
 pub(super) mod dashboards;
+mod draft_import;
 mod folders;
 mod labels;
 mod mail;
@@ -63,6 +64,7 @@ pub fn router() -> Router<AppState> {
         .route("/folders/{id}/viewers", get(folders::viewers))
         .route("/roles", get(roles::list).post(roles::create))
         .route("/roles/{id}", put(roles::update).delete(roles::delete))
+        .merge(draft_import::router())
         .route("/dashboards", post(dashboards::create))
         .route("/dashboards/{id}/arrangement", put(arrangement::save))
         .route("/dashboards/{id}/tabs", post(tabs::create))
@@ -204,6 +206,8 @@ mod tests {
         (Method::DELETE, "/api/v1/admin/widgets/1"),
         (Method::POST, "/api/v1/admin/widgets/1/question"),
         (Method::POST, "/api/v1/admin/questions"),
+        (Method::POST, "/api/v1/admin/drafts/preview"),
+        (Method::POST, "/api/v1/admin/drafts/import/reviewed"),
         (Method::PUT, "/api/v1/admin/questions/1"),
         (Method::DELETE, "/api/v1/admin/questions/1"),
         (Method::GET, "/api/v1/admin/trash"),
