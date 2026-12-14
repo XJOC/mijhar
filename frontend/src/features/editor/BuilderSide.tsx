@@ -13,11 +13,11 @@ const QuestionPanel = lazy(() => import('../builder/QuestionPanel'));
 
 export type Side = 'question' | 'display';
 
-/** "السؤال / العرض": spans the settings column of a builder card (docs/design/builder.md, Where). */
+/** Keep display settings one action away from the question. */
 export function BuilderSwitch({ side, onSide }: { side: Side; onSide: (side: Side) => void }) {
   const sides: Side[] = ['question', 'display'];
   return (
-    <div className="border-b border-seam px-4 py-3 max-phone:px-3.5">
+    <div className="shrink-0">
       <div role="group" aria-label={t('builder.switch')} className="flex gap-0.5 rounded-md border border-seam bg-bg p-0.75">
         {sides.map((value) => (
           <button
@@ -47,7 +47,7 @@ export function QuestionSide({ builder, filters, projectId }: QuestionSideProps)
     return null;
   }
   return (
-    <Suspense fallback={<div role="status" aria-busy="true" aria-label={t('builder.loading_schema')} className="h-40" />}>
+    <Suspense fallback={<div role="status" aria-busy="true" aria-label={t('builder.loading_schema')} className="px-4 py-3 text-muted">{t('builder.pick_table')}</div>}>
       <QuestionPanel
         def={builder.def}
         onDef={builder.setDef}

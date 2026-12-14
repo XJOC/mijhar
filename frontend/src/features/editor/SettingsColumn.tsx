@@ -1,10 +1,10 @@
-import { useId, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useId, type KeyboardEvent, type ReactNode } from 'react';
 
 import type { DashboardFilter, FilterValues, QueryResult, WorkspaceDatabase } from '../../api/types';
 import { t, type MessageKey } from '../../i18n';
 import { FilterField } from '../dashboards/FilterField';
 import { useSubjectText } from '../questions/words';
-import { BuilderSwitch, QuestionSide, SuggestionLine, type Side } from './BuilderSide';
+import { SuggestionLine } from './BuilderSide';
 import { ClickGroup } from './ClickGroup';
 import { ColumnsGroup } from './ColumnsGroup';
 import { SETTINGS_SELECT } from './columnControls';
@@ -112,7 +112,7 @@ interface DatabaseGroupProps {
  * the list, marked, so a card already on it opens as it is; its preview then
  * says why it does not run.
  */
-function DatabaseGroup({ value, databases, onChange, usedOnly = false }: DatabaseGroupProps) {
+export function DatabaseGroup({ value, databases, onChange, usedOnly = false }: DatabaseGroupProps) {
   const id = useId();
   return (
     <section className="flex flex-col gap-2 border-b border-seam px-4 pt-2.5 pb-3">
@@ -153,8 +153,7 @@ function DisplayGroups(props: SettingsColumnProps) {
   const { form, onForm, isNew, databases, onDatabase, access, result, filters, values, onValues, onRun, builder, savedRows, footer } = props;
   return (
     <>
-      {/* With looks alone there is no database to pick; a question's own side already has it for who is not the admin. */}
-      {access !== 'looks' && (access === 'admin' || !builder.active) && <DatabaseGroup value={form.project_id} databases={databases} onChange={onDatabase} />}
+      {access !== 'looks' && !builder.active && <DatabaseGroup value={form.project_id} databases={databases} onChange={onDatabase} />}
       <SettingsGroup title="widgets.chart_type">
         <TypeTiles result={result} value={form.chart_type} onChange={(type) => onForm(withType(form, type, isNew, result))} />
         {builder.active && <SuggestionLine builder={builder} form={form} />}
@@ -185,29 +184,12 @@ function DisplayGroups(props: SettingsColumnProps) {
   );
 }
 
-/**
- * The fixed column at inline-start. A SQL card shows the display groups. A builder card heads them with
- * "السؤال / العرض" and shows the four steps of the question under the first.
- */
 export function SettingsColumn(props: SettingsColumnProps) {
-  const { builder, filters, form, access } = props;
-  const [side, setSide] = useState<Side>('question');
   const words = useSubjectText();
   return (
-    <aside
-      aria-label={words('editor.settings')}
-      className="overflow-auto border-e border-seam bg-panel max-phone:order-3 max-phone:overflow-visible max-phone:border-y max-phone:border-e-0"
-    >
-      {builder.active && <BuilderSwitch side={side} onSide={setSide} />}
-      {builder.active && side === 'question' ? (
-        <>
-          {/* For who is not the admin the database heads the question: it holds only what their role uses. */}
-          {access !== 'admin' && <DatabaseGroup value={form.project_id} databases={props.databases} onChange={props.onDatabase} usedOnly />}
-          <QuestionSide builder={builder} filters={filters} projectId={form.project_id} />
-        </>
-      ) : (
-        <DisplayGroups {...props} onForm={builder.active ? builder.onUserForm : props.onForm} />
-      )}
+    <aside aria-label={words('editor.settings')}
+      className="overflow-auto border-e border-seam bg-panel max-phone:order-3 max-phone:overflow-visible max-phone:border-y max-phone:border-e-0">
+      <DisplayGroups {...props} onForm={props.builder.active ? props.builder.onUserForm : props.onForm} />
     </aside>
   );
 }

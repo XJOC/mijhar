@@ -108,7 +108,7 @@ export function SourceTabs({ sql, draft, schema, tab, onTab, extra }: SourceTabs
   }
 
   return (
-    <div className="flex flex-col max-phone:order-4">
+    <div className={draft.builder.active ? 'flex shrink-0 flex-col' : 'flex flex-col max-phone:order-4'}>
       <div role="tablist" aria-label={words('editor.source_tabs')} className="flex gap-5 overflow-x-auto border-b border-seam px-6 max-sheet:px-4.5 max-phone:px-3.5">
         {tabs.map((which) => (
           <button

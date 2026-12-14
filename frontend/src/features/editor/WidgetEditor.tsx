@@ -8,7 +8,8 @@ import { PreviewArea, type PreviewFrame } from './PreviewArea';
 import { QueryPanel } from './QueryPanel';
 import { SqlTables } from './SqlTables';
 import { LooksRunBar } from './RunBar';
-import { SettingsColumn } from './SettingsColumn';
+import { BuilderSwitch, QuestionSide, type Side } from './BuilderSide';
+import { DatabaseGroup, SettingsColumn } from './SettingsColumn';
 import { SourceTabs, type SourceExtra, type SourceTab } from './SourceTabs';
 import type { CardDraft } from './useCardDraft';
 
@@ -40,6 +41,7 @@ interface WorkbenchProps {
   onSubmit: () => void;
   header: ReactNode;
   settings: ReactNode;
+  tools: ReactNode;
   /** The SQL, then the preview tabs. */
   children: ReactNode;
 }
@@ -49,7 +51,7 @@ interface WorkbenchProps {
  * while the SQL and the card share the main area. On phones it is one
  * document, and each part sets its own place in it with `order`.
  */
-function Workbench({ onSubmit, header, settings, children }: WorkbenchProps) {
+function Workbench({ onSubmit, header, settings, children, tools }: WorkbenchProps) {
   return (
     <form
       noValidate
@@ -59,10 +61,10 @@ function Workbench({ onSubmit, header, settings, children }: WorkbenchProps) {
       }}
       className="grid h-full grid-rows-[auto_minmax(0,1fr)] max-phone:flex max-phone:h-auto max-phone:flex-col"
     >
-      {header}
-      <div className="grid min-h-0 grid-cols-[320px_minmax(0,1fr)] max-sheet:grid-cols-[280px_minmax(0,1fr)] max-phone:flex max-phone:flex-col">
+      <div>{header}{tools}</div>
+      <div className={settings === null ? 'min-h-0 min-w-0 overflow-auto max-phone:overflow-visible' : 'grid min-h-0 grid-cols-[320px_minmax(0,1fr)] max-sheet:grid-cols-[280px_minmax(0,1fr)] max-phone:flex max-phone:flex-col'}>
         {settings}
-        <div className="flex min-h-0 min-w-0 flex-col overflow-auto max-phone:contents">{children}</div>
+        <div className={tools ? 'flex min-h-0 min-w-0 flex-col overflow-auto max-phone:overflow-visible' : 'flex min-h-0 min-w-0 flex-col overflow-auto max-phone:contents'}>{children}</div>
       </div>
     </form>
   );
@@ -112,6 +114,16 @@ export function WidgetEditor({ draft, databases, directSql = false, looksReason,
   const schema = useSchema(form.project_id, access !== 'looks');
   const runPrimary = draft.status.primary === 'run';
 
+  const [side, setSide] = useState<Side>('question');
+  const showSteps = builder.active && side === 'question';
+  const tools = builder.active ? (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-seam bg-panel px-6 py-2 max-phone:px-3.5">
+      <BuilderSwitch side={side} onSide={setSide} />
+      <div className="min-w-0 flex-1 basis-60 [&>section]:flex-row [&>section]:flex-wrap [&>section]:items-center [&>section]:border-0 [&>section]:p-0 [&_select]:w-auto [&_select]:max-w-full">
+        <DatabaseGroup value={form.project_id} databases={databases} onChange={draft.setDatabase} usedOnly={access !== 'admin'} />
+      </div>
+    </div>
+  ) : null;
   const column = (
     <SettingsColumn
       form={form}
@@ -132,13 +144,20 @@ export function WidgetEditor({ draft, databases, directSql = false, looksReason,
       footer={settings.footer}
     />
   );
-  const query = <CardQuery draft={draft} schema={schema} runPrimary={runPrimary} looksReason={looksReason} directSql={directSql} />;
+  const query = (
+    <>
+      {showSteps && <QuestionSide key={form.project_id} builder={builder} filters={draft.filters} projectId={form.project_id} />}
+      <CardQuery draft={draft} schema={schema} runPrimary={runPrimary} looksReason={looksReason} directSql={directSql} />
+    </>
+  );
   const source = access === 'looks' ? query : <SourceTabs draft={draft} schema={schema.data} sql={query} tab={tab} onTab={onTab} extra={extra} />;
   return (
     <LinkProvider value={{ lit, setLit }}>
-      <Workbench onSubmit={draft.submit} header={header} settings={column}>
+      <Workbench onSubmit={draft.submit} header={header} settings={showSteps ? null : column} tools={tools}>
         {directSql ? <div className="contents max-phone:order-first max-phone:block">{source}</div> : source}
-        <PreviewArea draft={draft} runPrimary={runPrimary} frame={preview} />
+        {builder.active ? (
+          <div className="flex min-w-0 flex-col"><PreviewArea draft={draft} runPrimary={runPrimary} frame={preview} /></div>
+        ) : <PreviewArea draft={draft} runPrimary={runPrimary} frame={preview} />}
       </Workbench>
     </LinkProvider>
   );

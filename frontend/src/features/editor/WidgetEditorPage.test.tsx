@@ -156,6 +156,8 @@ test('a new card on a MySQL project opens in the question builder, with its swit
   const html = render('/dashboards/3/cards/new');
   expect(html).toContain(t('builder.side_question'));
   expect(html).toContain(t('builder.side_display'));
+  expect(html).toContain(t('editor.database'));
+  expect(html).not.toContain('grid-cols-[320px_minmax(0,1fr)]');
   expect(html).toContain(t('builder.sql_by_builder'));
 });
 
