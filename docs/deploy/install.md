@@ -1,6 +1,6 @@
 # Installing Mijhar
 
-Mijhar is one executable, `mijhar`, that serves the web UI and the API together. Its own data is one SQLite file, and next to it one small key file that encrypts the database passwords you type in the admin screen.
+Mijhar is one executable, `mijhar`, that serves the web UI and the API together. Its own data is one SQLite file, and next to it one small key file that encrypts the database passwords and Google client details you save in the admin screen.
 
 ## 1. On your own computer: one command
 
@@ -68,11 +68,11 @@ Copy `.env.example` from the repository and fill in what you need. Every variabl
 | Variable | Meaning |
 | --- | --- |
 | `PUBLIC_URL` | The address users open, with no path (for example `https://bi.example.com`). Default `http://localhost:8080`. Requests that change data are rejected from any other origin. |
-| `OIDC_ISSUER_URL`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | Optional: a sign-in provider, next to email and password. Register `<PUBLIC_URL>/api/v1/auth/oidc/callback` as the redirect URL with it. |
+| `OIDC_ISSUER_URL`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | Optional server-managed provider. A configured client overrides dashboard management. Register `<PUBLIC_URL>/api/v1/auth/oidc/callback` as the redirect URL with it. |
 | `OIDC_ONLY` | Defaults to `false`. Set to `true` for provider-only sign-in. This closes both local web sign-in and web setup. See sections 6 and 8 before changing it. |
 | `ALLOWED_EMAIL_DOMAINS` | Optional: the email domains whose people may sign in with the provider, such as `example.com,example.org`. When it is set it wins over **Settings › Sign-in** in the app, which then shows the list read-only. Leave it out to manage the list on that screen (section 8). |
 | `MAX_CONCURRENT_QUERIES` | Optional: how many queries run at once on the whole server. Default 4. |
-| `SECRET_KEY` | Optional: the key that encrypts the database passwords you type in the admin screen, exactly 64 hexadecimal characters (`openssl rand -hex 32`). Without it, Mijhar makes the key itself on its first start and keeps it in `secret.key` next to the database (mode `0600`); the log names the file at every start. When set, `SECRET_KEY` is used and the file is neither read nor made. Either way the key is not in `mijhar backup`, so a copy of the data alone opens no project database: back the key up separately (section 9). A different key makes every saved password unreadable until you enter it again in the admin screen, so set `SECRET_KEY` before the first password is saved, or not at all. |
+| `SECRET_KEY` | Optional: the key that encrypts the database passwords and Google client details you save in the admin screen, exactly 64 hexadecimal characters (`openssl rand -hex 32`). Without it, Mijhar makes the key itself on its first start and keeps it in `secret.key` next to the database (mode `0600`); the log names the file at every start. When set, `SECRET_KEY` is used and the file is neither read nor made. Either way the key is not in `mijhar backup`, so a copy of the data alone opens no project database: back the key up separately (section 9). A different key makes every saved password unreadable until you enter it again in the admin screen, so set `SECRET_KEY` before the first password is saved, or not at all. |
 | `SMTP_URL` | Optional: your organization's mail server, which alerts send through: `smtps://mail.example.com:465` (TLS from the first byte) or `smtp://mail.example.com:587` (STARTTLS, required whenever `SMTP_USER` is set so a password never crosses the network in the clear; optional for an internal relay without a login). No user name or password inside the URL: Mijhar refuses to start, naming the variable. Without it alerts stay off and the screens say how to turn them on. The server's certificate must be signed by a public authority. |
 | `SMTP_USER`, `SMTP_PASSWORD` | Optional, together: the mail login. The password never appears in a log, an error or a backup. |
 | `REPORTS_FROM` | Required with `SMTP_URL`: the sender, such as `reports@example.com` or `Mijhar <reports@example.com>`. |
@@ -201,7 +201,7 @@ The reverse proxy (nginx, Caddy or another) serves HTTPS on `PUBLIC_URL` and for
 
 ## 8. Sign-in with OIDC
 
-When the OIDC variables are set, the sign-in page shows the provider's button.
+The sign-in page shows the provider button once an admin connects Google in Mijhar or the operator configures an OIDC client on the server.
 
 1. Open `PUBLIC_URL` in the browser and press the provider's button.
 2. Sign in at the provider with an email the admin added in the admin screen (or with `create-admin`, section 6), or, when account creation is on (below), with any account in an allowed domain.
@@ -209,7 +209,22 @@ When the OIDC variables are set, the sign-in page shows the provider's button.
 
 If sign-in is refused: the email is not added and account creation is off or does not cover it, the provider has not verified it (`email_verified`), or its domain is outside the allowed domains.
 
-### Google example
+### Connect Google from the dashboard
+
+Use **Settings › Sign-in** as an admin after first-run setup. This path needs no Google environment variables and takes effect without a service restart. The site still needs its correct public HTTPS address (section 7). The example systemd unit also expects its normal site configuration file. Leave that file in place on existing installations.
+
+1. Choose **Connect Google**. Copy the **Authorized redirect URI** shown on this page. Check that the scheme and host are those of your public Mijhar site.
+2. In Google Cloud, create a **Web application** OAuth client. Register the [exact redirect URI](https://developers.google.com/identity/openid-connect/openid-connect) you copied. For Workspace, use the organization controls described below.
+3. Enter the client ID and secret in Mijhar and choose **Save Google client**. Both fields are encrypted with the installation key and stay blank when you reopen the form. Keep a separate backup of that key (section 9). A successful save confirms storage only.
+4. Set your allowed domains and account creation rules, then save them. Choose **Verify with Google** using the same administrator account. Sign in at Google and return to the settings screen. Password sign-in remains available at this stage.
+5. To close local sign-in, choose **Require Google only** and confirm in the same browser session within ten minutes. The server checks the most recent 32 admin confirmations. Verify again if your confirmation expired, the client was replaced, the server restarted or your domains changed. The chosen method persists after restart. Existing sessions and passwords stay in place.
+6. To reverse this decision, choose **Allow password sign-in** and confirm. Test a local admin sign-in in another browser before replacing or disconnecting the client. These actions require a local password on your admin account. Disconnecting removes the saved Google client. Domain and account creation rules are independent.
+
+For recovery, keep another admin session available during the change. If Google becomes unavailable, use an existing admin session to reopen password sign-in. If this is impossible, restrict access, restore the working Google client and installation key from your secure backups and verify admin access before reopening the site. A password reset alone does not change the sign-in policy. Before downgrading, note that older builds do not read this dashboard setting.
+
+### Server-managed Google and other providers
+
+A client configured on the server makes the provider and password policy read-only in Mijhar. This takes precedence over a stored Google client without erasing it. Review the saved policy before removing server configuration.
 
 1. In the Google Cloud console, open **APIs & Services › Credentials** and create an **OAuth client ID** of type **Web application**.
 2. Add this authorized redirect URI, with your own `PUBLIC_URL`: `https://bi.example.com/api/v1/auth/oidc/callback`.
@@ -232,10 +247,12 @@ For Google, a nonempty list requires both the verified email domain and the [hos
 
 With no domain list, Mijhar keeps previously linked identities and never creates an account on sign-in. To link an existing account by email for the first time, Google must be [authoritative for the mailbox](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token). This requires a verified Gmail address or a verified address with a hosted domain. An external address without either requires separate identity verification before migration.
 
-### Switch to provider-only sign-in
+### Require a server-managed provider
+
+Open **Settings › Sign-in** (`/settings/sign-in`) as an administrator. The status above the domains reflects the running server configuration. With Google configured, **Google or password** means local sign-in is still enabled. **Google only** means local sign-in is off. Saving the domain list or turning off account creation leaves this policy unchanged. Confirm the provider can actually sign you in before relying on it.
 
 1. Confirm the administrator can sign in through the intended provider in a separate browser before changing an existing deployment. For a fresh installation, use the command in section 6.
-2. Set `OIDC_ONLY=true` in the server environment and restart. The client ID and secret must be configured. An invalid flag, missing provider or a build with `dev-login` stops startup. The flag controls local login independently of the domain list.
+2. Set `OIDC_ONLY=true` in the server environment. For systemd, edit `/etc/mijhar/mijhar.env` and restart the service. For a container using `--env-file`, recreate it with the updated file and the same data volume as described in section 10. The client ID and secret must be configured. An invalid flag, missing provider or a build with `dev-login` stops startup. The flag controls local login independently of the domain list.
 3. Confirm the login page offers only the provider and that an approved administrator can sign in. Local password sign-in and first-run setup return 404. Stored passwords and existing sessions are unchanged. Include a session review in the rollout.
 4. If recovery is needed, restrict site access to administrators, restore the previous known-good settings, restart and use the recovery steps in section 6. Restore the intended policy and verify sign-in before reopening access.
 
@@ -264,7 +281,7 @@ Every change to these two settings is written to the log (`sign-in settings chan
 ## 9. What to back up
 
 * **The database**, every day: `mijhar backup` copies it while the server runs. See `docs/deploy/backup.md`.
-* **The key**, once: `secret.key` next to the database, or your `SECRET_KEY`. It never changes by itself, and it is not in `mijhar backup`. Keep it apart from the database copies, so that one stolen copy opens no project database. Without it, a restored copy has everything except the database passwords typed in the admin screen: enter them again.
+* **The key**, once: `secret.key` next to the database, or your `SECRET_KEY`. It never changes by itself, and it is not in `mijhar backup`. Keep it apart from the database copies, so that one stolen copy opens no project database. You need the matching key to read saved database passwords and Google client details. Verify your restore with the key before relying on Google-only sign-in.
 * **The settings file** (`mijhar.env`), after every change to it. It is not in `mijhar backup` either.
 
 Copy the key out of Docker:
