@@ -6,7 +6,8 @@ use std::borrow::Borrow;
 use bi_store::json_fields::{DashboardFilter, pairing_is_valid};
 
 use crate::classify::{NativeCard, RangeEnd};
-use crate::export::{DashCard, Dashboard, Parameter};
+use crate::export::{DashCard, Dashboard};
+use crate::filter_defaults::{self, Binding};
 use crate::filter_values::{self, Source, ValueNotes};
 
 /// A dashboard's filters with what did not carry over cleanly.
@@ -40,7 +41,7 @@ pub(crate) fn filters<'a>(
     let mut used_parameters = Vec::new();
     // Beside `out.filters`: the Metabase filter that fills each one, and
     // what it is bound to across the cards.
-    let mut linked: Vec<Option<&Parameter>> = Vec::new();
+    let mut linked: Vec<Binding<'_>> = Vec::new();
     let mut sources: Vec<Source> = Vec::new();
     for (dashcard, native) in cards {
         let native = native.borrow();
@@ -64,8 +65,8 @@ pub(crate) fn filters<'a>(
                 }
                 if let Some(p) = parameter {
                     used_parameters.push(p.id.as_str());
-                    linked[at] = linked[at].or(Some(p));
                 }
+                linked[at].join(parameter, variable.range_end, clash);
                 sources[at].see(project_id, variable.column.as_ref());
                 continue;
             }
@@ -90,7 +91,7 @@ pub(crate) fn filters<'a>(
                 values_query: None,
                 range_to: None,
             });
-            linked.push(parameter);
+            linked.push(Binding::new(parameter, variable.range_end));
             let mut source = Source::default();
             source.see(project_id, variable.column.as_ref());
             sources.push(source);
@@ -133,20 +134,28 @@ fn pair_first_range<'a>(
 fn finish(
     dashboard: &Dashboard,
     out: &mut Filters,
-    linked: &[Option<&Parameter>],
+    linked: &[Binding<'_>],
     sources: &[Source],
     used_parameters: &[&str],
 ) {
     for ((filter, parameter), source) in out.filters.iter_mut().zip(linked).zip(sources) {
-        if let Some(parameter) = parameter {
+        if let Some(parameter) = parameter.parameter {
             filter_values::apply(filter, parameter, source, &mut out.values);
         }
     }
+    filter_defaults::apply(
+        &dashboard.parameters,
+        linked,
+        &mut out.filters,
+        &mut out.values,
+    );
     out.links = out
         .filters
         .iter()
         .zip(linked)
-        .filter_map(|(filter, parameter)| Some((filter.name.clone(), (*parameter)?.id.clone())))
+        .filter_map(|(filter, parameter)| {
+            Some((filter.name.clone(), parameter.parameter?.id.clone()))
+        })
         .collect();
     out.dropped = dashboard
         .parameters
