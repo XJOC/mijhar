@@ -28,13 +28,14 @@ Sales by channel · Sample data · Development build · [Phone&nbsp;view](docs/a
 
 ## Mijhar vs Metabase
 
-In our Docker test on the same Mac, Metabase took about **38×** as long to start as Mijhar 2.3.
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/versus-en-dark.svg" />
+  <img src="docs/assets/versus-en-light.svg" width="720" alt="Mijhar against Metabase. Startup: 6 s versus 227 s, 38 times faster. Docker image: 47.4 MB versus 1.94 GB, 41 times smaller. Idle memory: 36.5 MiB versus about 1.6 GB, 42 times less." />
+</picture>
+</p>
 
-| Metric and ratio | Mijhar | Metabase |
-| --- | ---: | ---: |
-| Startup<br>**38×** | 6 s | 227 s |
-| Local Docker image<br>**41×** | 47.4 MB | 1.94 GB |
-| Idle memory<br>**42×** | 36.5 MiB | ≈1.6 GB |
+<p align="center"><i>Startup measured in Docker on the same Mac with Mijhar 2.3 and Metabase <code>latest</code>.</i></p>
 
 Image sizes and memory readings come from separate runs using a development build of Mijhar before 2.5.0. We measured Mijhar one minute after a load test and Metabase at idle with no dashboards. The memory ratio may differ under the same workload.
 

@@ -28,18 +28,14 @@
 
 ## مِجهَر مقابل Metabase
 
-<p dir="rtl">في اختبار Docker على الجهاز نفسه، استغرق تشغيل Metabase نحو ٣٨ ضعف الوقت الذي احتاجه مِجهَر 2.3.</p>
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/versus-ar-dark.svg" />
+  <img src="docs/assets/versus-ar-light.svg" width="720" alt="مِجهَر مقابل Metabase. وقت البدء: ٦ ثوانٍ مقابل ٢٢٧ ثانية، أسرع ٣٨ مرة. صورة Docker: 47.4 MB مقابل 1.94 GB، أصغر ٤١ مرة. ذاكرة الخمول: 36.5 MiB مقابل نحو 1.6 GB، أقل ٤٢ مرة." />
+</picture>
+</p>
 
-<div dir="rtl">
-<table dir="rtl">
-<thead><tr><th>القياس والفرق</th><th>مِجهَر</th><th>Metabase</th></tr></thead>
-<tbody>
-<tr><td>وقت البدء<br><strong dir="ltr">38×</strong></td><td>٦ ثوانٍ</td><td>٢٢٧ ثانية</td></tr>
-<tr><td>صورة Docker<br><strong dir="ltr">41×</strong></td><td dir="ltr">47.4 MB</td><td dir="ltr">1.94 GB</td></tr>
-<tr><td>ذاكرة الخمول<br><strong dir="ltr">42×</strong></td><td dir="ltr">36.5 MiB</td><td dir="ltr">≈1.6 GB</td></tr>
-</tbody>
-</table>
-</div>
+<p align="center" dir="rtl"><i>قِسنا وقت البدء في Docker على جهاز Mac نفسه، بمِجهَر 2.3 وصورة Metabase الموسومة <code>latest</code>.</i></p>
 
 <p dir="rtl">قِسنا حجم الصورة والذاكرة في تجارب منفصلة على نسخة تطوير سبقت إصدار مِجهَر 2.5.0. أخذنا قراءة الذاكرة بعد دقيقة من انتهاء الحمل على مِجهَر، وفي الخمول بلا لوحات على Metabase. قد يختلف الفارق عند تشغيل اللوحات نفسها.</p>
 

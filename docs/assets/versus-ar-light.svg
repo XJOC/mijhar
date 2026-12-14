@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 490" width="720" height="490" role="img" aria-labelledby="title desc" lang="ar">
+  <title id="title">مِجهَر مقابل Metabase</title>
+  <desc id="desc">وقت البدء: ٦ ثوانٍ مقابل ٢٢٧ ثانية. صورة Docker: 47.4 MB مقابل 1.94 GB. ذاكرة الخمول: 36.5 MiB مقابل ≈1.6 GB.</desc>
+  <style>
+    text { font-family: 'Geeza Pro', 'Segoe UI', 'Noto Sans Arabic', Tahoma, Arial, sans-serif; fill: #1f2328; }
+    .ratio { font-size: 66px; font-weight: 800; letter-spacing: -2px; fill: #0b6f8f; font-variant-numeric: tabular-nums; }
+    .times { font-size: 44px; font-weight: 600; letter-spacing: 0; }
+    .verb { font-size: 20px; font-weight: 600; fill: #0b6f8f; }
+    .head { font-size: 22px; font-weight: 700; }
+    .me { font-size: 21px; font-weight: 700; fill: #0b6f8f; }
+    .name { font-size: 21px; font-weight: 500; fill: #59636e; }
+    .val { font-size: 21px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .val.me { fill: #0b6f8f; }
+  </style>
+  <rect x=".5" y=".5" width="719" height="489" rx="14" fill="#ffffff" stroke="#d0d7de" />
+
+  <text x="692" y="104" text-anchor="end" direction="ltr" class="ratio">38<tspan class="times">×</tspan></text>
+  <text x="688" y="134" text-anchor="end" class="verb">أسرع</text>
+  <text x="514" y="64" text-anchor="end" class="head">وقت البدء</text>
+  <text x="514" y="104" text-anchor="end" class="me">مِجهَر</text>
+  <rect x="382" y="90" width="8" height="18" rx="4" fill="#0b6f8f" />
+  <text x="28" y="104" text-anchor="start" class="val me">٦ ثوانٍ</text>
+  <text x="514" y="140" text-anchor="end" class="name">Metabase</text>
+  <rect x="154" y="126" width="236" height="18" rx="4" fill="#afb8c1" />
+  <text x="28" y="140" text-anchor="start" class="val">٢٢٧ ثانية</text>
+<line x1="24" x2="696" y1="170" y2="170" stroke="#d0d7de" />
+  <text x="692" y="254" text-anchor="end" direction="ltr" class="ratio">41<tspan class="times">×</tspan></text>
+  <text x="688" y="284" text-anchor="end" class="verb">أصغر</text>
+  <text x="514" y="214" text-anchor="end" class="head">صورة Docker</text>
+  <text x="514" y="254" text-anchor="end" class="me">مِجهَر</text>
+  <rect x="382" y="240" width="8" height="18" rx="4" fill="#0b6f8f" />
+  <text x="28" y="254" text-anchor="start" class="val me">47.4 MB</text>
+  <text x="514" y="290" text-anchor="end" class="name">Metabase</text>
+  <rect x="154" y="276" width="236" height="18" rx="4" fill="#afb8c1" />
+  <text x="28" y="290" text-anchor="start" class="val">1.94 GB</text>
+<line x1="24" x2="696" y1="320" y2="320" stroke="#d0d7de" />
+  <text x="692" y="404" text-anchor="end" direction="ltr" class="ratio">42<tspan class="times">×</tspan></text>
+  <text x="688" y="434" text-anchor="end" class="verb">ذاكرة أقل</text>
+  <text x="514" y="364" text-anchor="end" class="head">ذاكرة الخمول</text>
+  <text x="514" y="404" text-anchor="end" class="me">مِجهَر</text>
+  <rect x="382" y="390" width="8" height="18" rx="4" fill="#0b6f8f" />
+  <text x="28" y="404" text-anchor="start" class="val me">36.5 MiB</text>
+  <text x="514" y="440" text-anchor="end" class="name">Metabase</text>
+  <rect x="154" y="426" width="236" height="18" rx="4" fill="#afb8c1" />
+  <text x="28" y="440" text-anchor="start" class="val">≈1.6 GB</text>
+</svg>
