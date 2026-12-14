@@ -88,21 +88,20 @@ function ViewHead({ dashboard, shown, tab, missing, applied, admin, saved, onArr
   return (
     <>
       <DashboardHeader dashboard={dashboard} admin={admin} tab={tab} canRefresh={runsQueries(shown)} applied={applied} saved={saved} onArrange={onArrange} />
-      {dashboard.filters.length > 0 ? (
-        // Keyed by the applied values, so going back or forward restarts the draft from them,
-        // while opening another tab leaves a draft alone.
-        <FilterBar
-          key={JSON.stringify(applied)}
-          owner={{ kind: 'dashboards', id: dashboard.id }}
-          filters={dashboard.filters}
-          applied={applied}
-          onApply={(values) => setParams(writeFilterValues(dashboard.filters, values, params))}
-        />
-      ) : (
-        <div className="h-4.5" />
-      )}
+      <div className="flex flex-wrap items-center justify-between gap-x-5 max-phone:contents">
+        {dashboard.filters.length > 0 && (
+          <FilterBar
+            key={dashboard.id}
+            owner={{ kind: 'dashboards', id: dashboard.id }}
+            filters={dashboard.filters}
+            applied={applied}
+            onApply={(values) => setParams(writeFilterValues(dashboard.filters, values, params))}
+          />
+        )}
+        {tab !== null && <TabStrip tabs={dashboard.tabs} openId={tab.id} onOpen={(next) => setParams(withOpenTab(params, next))} />}
+      </div>
+      {dashboard.filters.length === 0 && tab === null && <div className="h-4.5" />}
       <DrillNote />
-      {tab !== null && <TabStrip tabs={dashboard.tabs} openId={tab.id} onOpen={(next) => setParams(withOpenTab(params, next))} />}
       {tab !== null && missing && !noticeClosed && <MissingTabNotice onClose={() => setNoticeClosed(true)} />}
     </>
   );
