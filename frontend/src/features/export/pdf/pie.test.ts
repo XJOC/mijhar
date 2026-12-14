@@ -31,3 +31,11 @@ test('a narrow card stacks the legend and keeps Other when names continue', () =
     expect(layout.side + layout.gap + layout.rowHeight * layout.shown.length + 18).toBeLessThanOrEqual(height);
   }
 });
+
+test('a small reduction in ring size can avoid an entire extra page for a quarter-width card', () => {
+  const layout = pieLayout({ width: 224, height: 308 }, { ...pie, other: false, slices: pie.slices.slice(0, 8) });
+  expect(layout.shown).toHaveLength(8);
+  expect(layout.overflow).toBe(false);
+  expect(layout.side).toBeGreaterThan(130);
+  expect(layout.side + layout.gap + 8 * layout.rowHeight).toBeLessThanOrEqual(308);
+});

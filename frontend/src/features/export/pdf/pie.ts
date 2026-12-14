@@ -43,7 +43,11 @@ export type PrintedPie = ReturnType<typeof printedPie>;
 export function pieLayout(box: Box, pie: PrintedPie) {
   const beside = box.width >= 340;
   const gap = beside ? 16 : 6;
-  const side = Math.floor(beside ? Math.min(box.width * 0.45, box.height) : Math.min(box.width, box.height * 0.56));
+  // On a narrow card, reclaim a little ring height if that fits the entire legend.
+  const remaining = box.height - gap - 4 - pie.slices.length * MIN_ROW;
+  const stacked = Math.min(box.width, box.height * 0.56);
+  const compact = remaining >= box.height * 0.43 ? Math.min(remaining, stacked) : stacked;
+  const side = Math.floor(beside ? Math.min(box.width * 0.45, box.height) : compact);
   const height = Math.floor(box.height - (beside ? 0 : side + gap)) - 4;
   const { slices } = pie;
   const width = box.width - (beside ? side + gap : 0);
@@ -51,7 +55,7 @@ export function pieLayout(box: Box, pie: PrintedPie) {
   const crowded = slices.some(({ name, value }) => name.length * 7 + value.length * 6.6 + 84 > width);
   const overflow = slices.length * MIN_ROW > height || crowded;
   const room = height - (overflow ? MIN_ROW : 0);
-  const count = Math.min(slices.length, Math.floor(room / MIN_ROW));
+  const count = Math.max(0, Math.min(slices.length, Math.floor(room / MIN_ROW)));
   const rowHeight = Math.min(MAX_ROW, Math.floor(room / Math.max(count, 1)));
   const shown = slices.slice(0, count);
   const last = slices.at(-1);

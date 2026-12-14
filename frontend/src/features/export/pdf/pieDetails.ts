@@ -24,7 +24,11 @@ function heading(title: string, pie: PrintedPie, paint: Paint): Html {
 }
 
 function column(rows: Slice[], paint: Paint): Html {
-  return div('display:flex;flex-direction:column;flex:1;min-width:0', rows.map((row) => sliceLine(row, ROW, paint)));
+  const lines = rows.map((row, index) => {
+    const fill = index % 2 === 0 ? paint.colors.panel2 : paint.colors.panel;
+    return div(`display:flex;padding:0 8px;background:${fill};height:${String(ROW)}px`, sliceLine(row, ROW, paint));
+  });
+  return div('display:flex;flex-direction:column;flex:1;min-width:0', lines);
 }
 
 /** Repeat the complete key in reading order so the figures can be compared on the same page. */
