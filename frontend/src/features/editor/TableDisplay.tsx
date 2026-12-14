@@ -1,0 +1,152 @@
+import { useState, type ReactNode } from 'react';
+
+import type { QueryResult, TableColumn } from '../../api/types';
+import { Button } from '../../components/Button';
+import { TableEditing, type ResizeColumn } from '../../components/ColumnResize';
+import { inputClass } from '../../components/form';
+import { Icon } from '../../components/icons';
+import { isIdColumn } from '../dashboards/charts/format';
+import { t } from '../../i18n';
+import type { CardDraft } from './useCardDraft';
+
+export function availableColumns(result: QueryResult, saved: TableColumn[]) {
+  const names = new Set(result.columns);
+  const kept = saved.filter((item) => names.delete(item.name));
+  const all: TableColumn[] = [...kept, ...Array.from(names, (name) => ({ name, hidden: false }))];
+  return all.every((c) => c.hidden) ? all.map((c) => ({ ...c, hidden: false })) : all;
+}
+
+export function valueOptions(result: QueryResult, item: TableColumn) {
+  const index = result.columns.indexOf(item.name);
+  const values = new Set(Object.keys(item.values ?? {}));
+  for (const row of result.rows.slice(0, 200)) {
+    const value = row[index];
+    if (value != null && String(value).length <= 500 && values.size < 30) values.add(String(value));
+  }
+  return [...values];
+}
+
+interface EditProps {
+  item: TableColumn;
+  result: QueryResult;
+  columns: TableColumn[];
+  apply: (columns: TableColumn[]) => void;
+  close: () => void;
+}
+
+function ValueLabels({ result, item, change }: { result: QueryResult; item: TableColumn; change: (item: TableColumn) => void }) {
+  const options = valueOptions(result, item);
+  if (!options.length || isIdColumn(item.name)) return null;
+  const setValue = (raw: string, text: string) => {
+    const map = new Map(Object.entries(item.values ?? {}));
+    if (text.trim()) map.set(raw, text);
+    else map.delete(raw);
+    change({ ...item, values: Object.fromEntries(map) });
+  };
+  return (
+    <fieldset className="max-h-48 overflow-auto">
+      <legend className="mb-2 font-medium">{t('builder.column_values')}</legend>
+      {options.map((raw) => (
+        <label key={raw} className="mb-1 grid grid-cols-2 items-center gap-2">
+          <bdi className="truncate font-mono text-mono-small" title={raw}>{raw || '""'}</bdi>
+          <input className={inputClass} dir="auto" maxLength={80} placeholder={raw}
+            value={item.values && Object.hasOwn(item.values, raw) ? item.values[raw] : ''}
+            onChange={(event) => setValue(raw, event.target.value)} />
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
+function ColumnEditor({ item, result, columns, apply, close }: EditProps) {
+  const index = columns.indexOf(item);
+  const update = (next: TableColumn) => apply(columns.map((c) => c === item ? next : c));
+  const move = (offset: number) => {
+    const next = columns.slice();
+    next.splice(index, 1);
+    next.splice(index + offset, 0, item);
+    apply(next);
+  };
+  const automatic = { ...item };
+  delete automatic.width;
+  return (
+    <section className="flex flex-col gap-2 rounded-md border border-seam bg-panel p-3 text-label" aria-label={t('builder.column_edit')}>
+      <label className="flex flex-col gap-1">{t('builder.column_name')}
+        <input dir="auto" className={inputClass} placeholder={item.name} maxLength={80} value={item.label ?? ''}
+          onChange={(event) => {
+            const next: TableColumn = { ...item, label: event.target.value };
+            if (!event.target.value.trim()) delete next.label;
+            update(next);
+          }} />
+      </label>
+      <ValueLabels result={result} item={item} change={update} />
+      <label className="flex items-center justify-between gap-3">{t('builder.column_width')}
+        <input className="min-w-0 flex-1 accent-accent" type="range" min={64} max={420}
+          value={item.width ?? (isIdColumn(item.name) ? 80 : 160)} onChange={(event) => update({ ...item, width: event.target.valueAsNumber })} />
+        {item.width}
+      </label>
+      <div className="flex flex-wrap gap-2">
+        <Button onClick={() => update(automatic)}>{t('builder.column_auto')}</Button>
+        <Button aria-label={t('builder.column_earlier')} disabled={index === 0} onClick={() => move(-1)}><Icon name="arrowUp" /></Button>
+        <Button aria-label={t('builder.column_later')} disabled={index === columns.length - 1} onClick={() => move(1)}><Icon name="arrowDown" /></Button>
+      </div>
+      <label className="flex items-center gap-2">
+        <input type="checkbox" checked={!item.hidden} disabled={!item.hidden && columns.filter((c) => !c.hidden).length === 1}
+          onChange={() => update({ ...item, hidden: !item.hidden })} />
+        {t('builder.column_show')}
+      </label>
+      <p className="text-muted">{t('builder.column_hint')}</p>
+      <Button onClick={close}>{t('builder.done')}</Button>
+    </section>
+  );
+}
+
+interface DisplayProps {
+  draft: CardDraft;
+  children: (controls: ReactNode) => ReactNode;
+}
+
+export function TableDisplay({ draft, children }: DisplayProps) {
+  const [selected, select] = useState<string | null>(null);
+  const [original, showOriginal] = useState(false);
+  const [limit, setLimit] = useState(false);
+  const result = draft.preview.result;
+  if (result === null || !result.columns.length) return children(null);
+  const saved = draft.form.visual_config.table_columns ?? [];
+  const columns = availableColumns(result, saved);
+  const item = columns.find((c) => c.name === selected);
+  const edit = (name: string | null) => { select(name); showOriginal(false); setLimit(false); };
+  const apply = (next: TableColumn[]) => {
+    const entries = [...next, ...saved.filter((c) => !result.columns.includes(c.name))];
+    const exceeded = entries.length > 200 || entries.reduce((n,c) => n + Object.keys(c.values ?? {}).length, 0) > 200 ||
+      new TextEncoder().encode(JSON.stringify(entries)).length > 65536;
+    setLimit(exceeded);
+    if (!exceeded) draft.setForm((form) => ({ ...form, visual_config: { ...form.visual_config, table_columns: entries } }));
+  };
+  const resize: ResizeColumn = (name, width) => apply(columns.map((column) => {
+    if (column.name !== name) return column;
+    const next = { ...column };
+    if (width === undefined) delete next.width;
+    else next.width = width;
+    return next;
+  }));
+  const header = (name: string) => (
+    <button type="button" className="flex w-full items-center justify-between gap-1 text-start hover:text-accent-text" onClick={() => edit(name)}>
+      <bdi className="truncate">{original ? name : columns.find((c) => c.name === name)?.label ?? name}</bdi><Icon name="chevronDown" size={14} />
+    </button>
+  );
+  const controls = <div className="flex flex-wrap items-center gap-2">
+    <Button onClick={() => edit(item ? null : columns[0]?.name ?? null)} aria-expanded={!!item}>{t('builder.column_edit')}</Button>
+    {saved.length > 0 && <Button aria-pressed={original} className="aria-pressed:bg-accent-wash" onClick={() => { select(null); showOriginal(!original); }}>{t('builder.column_original')}</Button>}
+  </div>;
+  return <TableEditing.Provider value={{ resize, header, original }}>
+    {children(controls)}
+    {limit && <p role="alert" className="px-4 text-down">{t('builder.column_limit')}</p>}
+    {item && <div className="fixed end-5 bottom-5 z-30 flex max-h-[80dvh] w-85 flex-col gap-2 overflow-y-auto rounded-md border border-seam-strong bg-panel p-2 max-phone:inset-x-0 max-phone:bottom-0 max-phone:w-auto" onKeyDown={(event) => { if (event.key === 'Escape') edit(null); if (event.key === 'Enter' && event.target instanceof HTMLInputElement) { event.preventDefault(); edit(null); } }}>
+      <select className={inputClass} aria-label={t('builder.columns_title')} value={item.name} onChange={(event) => edit(event.target.value)}>
+        {columns.map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}
+      </select>
+      <ColumnEditor result={result} columns={columns} item={item} apply={apply} close={() => edit(null)} />
+    </div>}
+  </TableEditing.Provider>;
+}
