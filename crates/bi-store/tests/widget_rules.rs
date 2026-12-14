@@ -358,3 +358,27 @@ fn a_rows_source_is_a_chart_s_and_not_blank() {
     title.rows_sql = Some("SELECT 1".to_owned());
     assert!(!content_fits(&title));
 }
+
+#[test]
+fn table_labels_round_trip_and_reject_duplicate_names_and_excessive_widths() {
+    let old = VisualConfig::default();
+    assert!(
+        serde_json::to_value(&old)
+            .unwrap()
+            .get("table_columns")
+            .is_none()
+    );
+    let item = serde_json::json!({"name":"status","label":"State","values":{"active":"On"},"width":118,"hidden":false});
+    let stored = serde_json::json!({"x":null,"y":[],"money":[],"table_columns":[item]});
+    let mut read: VisualConfig = serde_json::from_value(stored.clone()).unwrap();
+    assert_eq!(serde_json::to_value(&read).unwrap(), stored);
+    assert!(visual_config_fits(ChartType::Table, &read));
+    read.table_columns[0].width = Some(421);
+    assert!(!visual_config_fits(ChartType::Table, &read));
+    read.table_columns[0].width = None;
+    read.table_columns.push(read.table_columns[0].clone());
+    assert!(!visual_config_fits(ChartType::Table, &read));
+    let mut invalid = stored;
+    invalid["table_columns"][0]["other"] = true.into();
+    assert!(serde_json::from_value::<VisualConfig>(invalid).is_err());
+}

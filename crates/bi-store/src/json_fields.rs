@@ -8,6 +8,7 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
 use crate::error::StoreError;
+pub use crate::table_columns::TableColumn;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -95,6 +96,9 @@ pub struct VisualConfig {
     pub first_is_total: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub end_total: Option<bool>,
+    /// Display only. SQL, sorting, exported values and drill keys keep the original names.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub table_columns: Vec<TableColumn>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

@@ -32,7 +32,9 @@ pub fn not_blank(text: &str) -> bool {
 /// each, and the settings only some types read accepted in their own types,
 /// refused in the others, and present where the type needs them.
 pub fn visual_config_fits(chart_type: ChartType, config: &VisualConfig) -> bool {
-    money_is_valid(&config.money) && settings_fit(chart_type, config)
+    money_is_valid(&config.money)
+        && crate::table_columns::valid(&config.table_columns)
+        && settings_fit(chart_type, config)
 }
 
 /// What the type says the card carries: a chart has a title, SQL and the
