@@ -66,10 +66,6 @@ function tableCard(result: QueryResult, box: Box, paint: Paint): Html {
   return div('display:flex;flex-direction:column', [tableBody(result.columns, shown, paint.colors), note]);
 }
 
-function emptyBody(paint: Paint): Html {
-  return sentence(t('result.empty'), paint.colors.muted);
-}
-
 type TableType = 'table' | 'pivot' | 'sankey' | 'map' | 'waterfall';
 
 /** Preserve the source order and both dimensions when a chart has no print renderer. */
@@ -81,7 +77,7 @@ function queryBody(widget: QueryWidget, result: QueryResult, box: Box, ctx: Card
   const { visual_config: visual, height: rows } = widget;
   const type = widget.chart_type;
   if (result.rows.length === 0) {
-    return emptyBody(ctx.paint);
+    return sentence(t(result.truncated ? 'result.first_row_too_large' : 'result.empty'), ctx.paint.colors.muted);
   }
   if (printsTable(type)) return tableCard(result, box, ctx.paint);
   switch (type) {

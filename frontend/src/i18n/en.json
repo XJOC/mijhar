@@ -37,6 +37,7 @@
   "value.null": "NULL",
   "value.true": "Yes",
   "value.false": "No",
+  "result.first_row_too_large": "The first row exceeded the result size limit.",
   "result.empty": "The query returned no rows",
   "chart.no_axis": "Pick the horizontal axis column and at least one value column",
   "chart.missing_column": "The card points to a column that is not in the query result. Edit the card. Column:",
