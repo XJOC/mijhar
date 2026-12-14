@@ -208,3 +208,16 @@ describe('a period of two date filters', () => {
     expect(validateRange([draft('city', { rangeTo: 'gone' })])).toEqual([undefined]);
   });
 });
+
+describe('editing a filter with imported defaults', () => {
+  const filter = { name: 'tier', label: 'Tier', kind: 'text' as const, multiple: false, allowed_values: ['a', 'b'], default_values: ['a'] };
+
+  it('preserves a default when renaming the label and removes it if the value no longer fits', () => {
+    const [original] = toDrafts([filter]);
+    if (!original) throw new Error('Expected a filter draft');
+    expect(toFilters([{ ...original, label: 'Membership' }])).toEqual([{ ...filter, label: 'Membership' }]);
+    for (const change of [{ kind: 'number' as const }, { name: 'other' }, { allowedText: 'b' }]) {
+      expect(toFilters([{ ...original, ...change }])[0]).not.toHaveProperty('default_values');
+    }
+  });
+});
