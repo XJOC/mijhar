@@ -12,7 +12,9 @@ import { Field, FullSegmented, SELECT_CLASS } from './Options';
 import { Panel, PanelBody, PanelFooter } from './Panel';
 import { SuggestedValues } from './SuggestedValues';
 import { RefName } from './ui';
-import type { ValueSuggestions } from './useValueSuggestions';
+import { suggestionKey, valuesOf, type ValueSuggestions } from './useValueSuggestions';
+import { valueSuggestionQuestion } from './previewSql';
+import { runStage } from './stageQuery';
 import { validateBuilderDef } from './validate';
 import { BetweenFields, ChipsField, LastFields, OneValueField, type ValueType } from './ValueEditors';
 
@@ -53,7 +55,29 @@ interface ValuesProps {
 }
 
 /** The fields the chosen operation needs. */
+/** A derived table only exists inside its query, so a standalone value lookup cannot read it. */
+function useStageValues(column: BuilderCondition['column'], physical: ValueSuggestions): ValueSuggestions {
+  const env = useBuilderEnv();
+  const [found, setFound] = useState<string[]>();
+  const [status, setStatus] = useState<ValueSuggestions['status']>(null);
+  const source = env.def.source;
+  if (!source || !('table' in column) || column.table !== env.def.table) return physical;
+  return {
+    cached: () => found,
+    status,
+    load: (field) => {
+      const key = suggestionKey(env.projectId, field);
+      setStatus({ key, state: 'loading' });
+      runStage(env, { ...valueSuggestionQuestion(field), source }).then((result) => {
+        setFound(valuesOf(result));
+        setStatus(null);
+      }).catch(() => setStatus({ key, state: 'failed' }));
+    },
+  };
+}
+
 function ValueArea({ draft, kind, onChange, suggestions, projectId }: ValuesProps) {
+  const options = useStageValues(draft.column, suggestions);
   const values = 'values' in draft ? draft.values : [];
   const setValues = (next: string[]) => onChange({ ...draft, values: next } as BuilderCondition);
   const single = SINGLE[draft.op];
@@ -62,7 +86,7 @@ function ValueArea({ draft, kind, onChange, suggestions, projectId }: ValuesProp
       <>
         <ChipsField label={t('builder.values_label')} type="text" values={values} onChange={setValues} />
         <p className="px-3 text-label text-muted text-pretty">{t('builder.values_as_stored')}</p>
-        <SuggestedValues projectId={projectId} column={draft.column} suggestions={suggestions} chosen={values} onChange={setValues} />
+        <SuggestedValues projectId={projectId} column={draft.column} suggestions={options} chosen={values} onChange={setValues} />
       </>
     );
   }

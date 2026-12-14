@@ -120,7 +120,18 @@ export function removeJoin(def: BuilderDef, index: number): BuilderDef {
 }
 
 export function saveComputed(def: BuilderDef, index: number | null, column: ComputedColumn): BuilderDef {
-  return { ...def, computed: replaceAt(def.computed, index, column) };
+  const computed = replaceAt(def.computed, index, column);
+  const before = index === null ? undefined : def.computed[index]?.name;
+  if (!before || before === column.name) return { ...def, computed };
+  const rename = (ref: ColumnRef) => isComputedRef(ref) && ref.computed === before ? { computed: column.name } : ref;
+  return {
+    ...def, computed,
+    columns: def.columns.map(rename),
+    conditions: def.conditions.map((c) => ({ ...c, column: rename(c.column) })),
+    measures: def.measures.map((m) => m.fn === 'count' ? m : { ...m, column: rename(m.column) }),
+    breakdowns: def.breakdowns.map((b) => ({ ...b, column: rename(b.column) })),
+    sort: def.sort.map((s) => isResultRef(s.by) ? s : { ...s, by: rename(s.by) }),
+  };
 }
 
 export function removeComputed(def: BuilderDef, index: number): BuilderDef {

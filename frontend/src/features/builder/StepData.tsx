@@ -57,7 +57,7 @@ function BaseTable({ openKey, onOpen, bad }: Pick<StepProps, 'openKey' | 'onOpen
         <span className="ms-auto text-label text-down">{t('builder.gone')}</span>
       ) : (
         <span dir="ltr" className="ms-auto font-mono text-mono-small text-muted">
-          {rows === null ? t('builder.view') : `≈ ${formatNumber(rows)}`}
+          {def.source ? t('builder.stage_source') : rows === null ? t('builder.view') : `≈ ${formatNumber(rows)}`}
         </span>
       )}
     </button>
@@ -67,7 +67,9 @@ function BaseTable({ openKey, onOpen, bad }: Pick<StepProps, 'openKey' | 'onOpen
 function RepeatWarning({ index }: { index: number }) {
   const { def, schema, onDef } = useBuilderEnv();
   const join = def.joins[index];
-  if (!join || joinDirection(join, schema) === 'many_to_one') return null;
+  if (!join) return null;
+  const direction = joinDirection(join, schema);
+  if (join.kind === 'right_outer' ? direction === 'one_to_many' : direction === 'many_to_one') return null;
   const source = join.kind === 'right_outer' ? join.table : def.table;
   const keys = schema.tables.find((item) => item.name === source)?.columns.filter((c) => c.primary_key);
   const key = keys?.length === 1 ? keys[0] : undefined;

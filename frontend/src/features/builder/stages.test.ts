@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 
-import { removeCondition, saveCondition, withAlternatives } from './defOps';
+import { removeCondition, saveComputed, saveCondition, withAlternatives } from './defOps';
 import { findMissing } from './missing';
 import { depth, nextStage, savedSource, stageSchema } from './stages';
 import { bareDef, contractDef } from './testDefs';
@@ -51,4 +51,16 @@ test('OR follows fixed conditions through additions and removal without absorbin
   expect(extra.any_of).toBe(3);
   expect(removeCondition(def, 0).any_of).toBeUndefined();
   expect(withAlternatives(extra, false).any_of).toBeUndefined();
+});
+
+test('renaming a computed field keeps its references to results, rows and sorting valid', () => {
+  const def = contractDef();
+  const ref = { computed: 'net' };
+  const column = { name: 'صافي', type: 'number' as const, expr: '1 + 2' };
+  expect(saveComputed(def, 0, column).measures[0]).toMatchObject({ column: { computed: 'صافي' } });
+  const rows = { ...bareDef(), computed: def.computed, columns: [ref], sort: [{ by: ref, dir: 'asc' as const }] };
+  const renamed = saveComputed(rows, 0, column);
+  expect(renamed.columns[0]).toEqual({ computed: 'صافي' });
+  expect(renamed.sort[0]?.by).toEqual({ computed: 'صافي' });
+  expect(def.computed[0]?.name).toBe('net');
 });
