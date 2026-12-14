@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useParams } from 'react-router';
 
 import { t } from '../../i18n';
@@ -6,13 +6,22 @@ import { DashboardSkeleton } from './DashboardSkeleton';
 import { ErrorBoundary, FailureNotice } from './ErrorBoundary';
 import { PagePadding } from './PagePadding';
 
-// Chart.js is most of the bundle; loading it with this page keeps it out of every other screen.
-const DashboardScreen = lazy(async () => ({ default: (await import('./DashboardScreen')).DashboardScreen }));
+// Keep the route's loading feedback independent of React's Suspense reveal
+// delay. The browser already caches the module after its first import.
+function DashboardRoute() {
+  const screen = useQuery({
+    queryKey: ['dashboard-screen'],
+    queryFn: async () => (await import('./DashboardScreen')).DashboardScreen,
+  });
+  if (screen.isError) {
+    throw screen.error;
+  }
+  const Screen = screen.data;
+  return Screen ? <Screen /> : <DashboardSkeleton />;
+}
 
 export function DashboardPage() {
   const { id } = useParams();
-  // A failed chunk stays failed inside React.lazy, so only a page load fetches
-  // it again; that also picks up a new build deployed since the page opened.
   return (
     <ErrorBoundary
       key={id}
@@ -22,9 +31,7 @@ export function DashboardPage() {
         </PagePadding>
       )}
     >
-      <Suspense fallback={<DashboardSkeleton />}>
-        <DashboardScreen />
-      </Suspense>
+      <DashboardRoute />
     </ErrorBoundary>
   );
 }
