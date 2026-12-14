@@ -33,9 +33,9 @@ const PLACE: Record<PieNamesProps['place'], string> = {
  */
 export function PieNames({ names, colors, shares, place, dir, marks, figures }: PieNamesProps) {
   return (
-    <ul dir={dir} onKeyDown={(event) => moveMarkFocus(event, 'y')} className={`shrink-0 flex-col gap-1.5 self-center overflow-y-auto text-label text-ink-2 ${PLACE[place]}`} data-testid="pie-names">
+    <ul dir={dir} tabIndex={!marks.active && names.length > 5 ? 0 : undefined} onKeyDown={(event) => moveMarkFocus(event, 'y')} className={`shrink-0 flex-col gap-1.5 self-center overflow-y-auto text-label text-ink-2 ${PLACE[place]}`} data-testid="pie-names">
       {names.map((name, index) => (
-        <li key={index} className={`flex min-w-0 items-center gap-1.5 ${markRowClass(marks, index)}`}>
+        <li key={index} className={`flex min-w-0 shrink-0 items-center gap-1.5 ${markRowClass(marks, index)}`}>
           <MarkButton marks={marks} index={index} name={name} figure={figures[index] ?? null} />
           <span aria-hidden="true" className="size-2.5 shrink-0 rounded-hair" style={{ backgroundColor: colors[index] }} />
           <span className="min-w-0 flex-1 truncate" title={name}>

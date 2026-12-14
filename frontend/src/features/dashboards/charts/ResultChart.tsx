@@ -63,8 +63,11 @@ export function ResultChart({ result, visual, type, label, cols, rows, stamp }: 
   const onTip = useCallback((next: ChartTip | null) => setTip((shown) => (sameTip(shown, next) ? shown : next)), []);
   const [active, setActive] = useState<number | null>(null);
   const checked = useMemo(() => toChartData(result, visual, type), [result, visual, type]);
-  const folded = checked.ok && type === 'pie' && checked.data.other ? checked.data.labels.length - 1 : undefined;
-  const marks = useMarks(result, resolveAxes(result, type, visual).x, folded);
+  const sliceRows = checked.ok ? checked.data.sliceRows : undefined;
+  const source = useMemo(() => sliceRows === undefined ? result : {
+    ...result, rows: sliceRows.map((index) => result.rows[index] ?? []),
+  }, [result, sliceRows]);
+  const marks = useMarks(source, resolveAxes(result, type, visual).x, sliceRows?.length);
   const firstSeries = checked.ok ? checked.data.series[0] : undefined;
   const drill = useMemo(() => (marks.active ? chartDrill(marks, firstSeries) : undefined), [marks, firstSeries]);
   const built = useMemo(() => {

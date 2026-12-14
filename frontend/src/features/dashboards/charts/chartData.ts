@@ -24,8 +24,10 @@ export interface ChartData {
   /** The labels as drawn on the axis and in the tooltip: dates in Arabic, the rest as returned. */
   shown: string[];
   series: Series[];
-  /** The last series (the last slice in a pie) is "أخرى", the sum of those past the palette. */
+  /** The last series (the last slice in a pie) is the combined "أخرى" entry. */
   other: boolean;
+  /** Original query rows of individually selectable slices when small slices were combined. */
+  sliceRows?: number[];
 }
 
 /** The data while series and slices are folded; the shown labels follow from the result. */
@@ -117,18 +119,32 @@ function foldSeries(data: Folding): Folding {
   return { ...data, series: [...kept, other], other: true };
 }
 
-/** Slices past the fifth become one "أخرى" slice with their total. */
+// Keep the first twelve in query order. A 1% floor bounds the rest to at most 100 names.
+const PIE_NAMES = 12;
+
 function foldSlices(data: Folding): Folding {
   const [series] = data.series;
-  if (series === undefined || data.labels.length <= PALETTE_SLOTS) {
+  if (series === undefined || data.labels.length <= PIE_NAMES) {
     return data;
   }
-  const rest = series.values.slice(PALETTE_SLOTS).filter((value) => value !== null);
-  const total = rest.length === 0 ? null : rest.reduce((sum, value) => sum + value, 0);
+  const minimum = series.values.reduce<number>((sum, value) => sum + (value ?? 0), 0) / 100;
+  const sliceRows: number[] = [];
+  let combined: number | null = null;
+  for (const [index, value] of series.values.entries()) {
+    if (index < PIE_NAMES || (value !== null && value > 0 && value >= minimum)) {
+      sliceRows.push(index);
+    } else if (value !== null) {
+      combined = (combined ?? 0) + value;
+    }
+  }
+  // Replacing a single name with "Other" would only lose information.
+  if (series.values.length - sliceRows.length < 2) {
+    return data;
+  }
   return {
-    ...data,
-    labels: [...data.labels.slice(0, PALETTE_SLOTS), t('chart.other')],
-    series: [{ ...series, values: [...series.values.slice(0, PALETTE_SLOTS), total] }],
+    labels: [...sliceRows.map((index) => data.labels[index] ?? ''), t('chart.other')],
+    series: [{ ...series, values: [...sliceRows.map((index) => series.values[index] ?? null), combined] }],
     other: true,
+    sliceRows,
   };
 }
