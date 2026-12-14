@@ -22,3 +22,4 @@
 - تكتمل دقة إجماليات الأعمدة بعرض النص في `frontend/src/features/dashboards/charts/HBarChart{,.test}.tsx`، مع الحفاظ على الحساب الأصلي في المصدر حتى العرض.
 - يحدّث اختبار `frontend/src/features/dashboards/drill.test.tsx` تمرير الصفوف الأصلية عند عرض إجمالي الأعمدة.
 - يضيف اختبار تعداد جداول قاعدة التطبيق في `crates/bi-store/tests/db.rs` اسم جدول إيصالات الهجرة 022. تبقى المطابقة كاملة لكل الجداول.
+- عند المقارنة الحيّة ظهر تقريـب قيمة كل عمود كبير على الشاشة وفي PDF رغم دقة المجموع. يكتمل الإصلاح المشترك في ملفات الأعمدة المصرح بها ومعها `frontend/src/features/dashboards/charts/readerText{,.test}.ts` و`frontend/src/features/export/pdf/bodies.ts`. تشمل التجربة نص قارئ الشاشة وملف PDF.
