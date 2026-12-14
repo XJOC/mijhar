@@ -1,8 +1,9 @@
-import { useId, useState } from 'react';
+import { useId, useRef, useState, type ReactNode } from 'react';
 
 import { errorMessage } from '../../api/errors';
 import type { Schema } from '../../api/types';
 import { Button } from '../../components/Button';
+import { Icon } from '../../components/icons';
 import { plural, t, type MessageKey } from '../../i18n';
 import { formatNumber } from '../dashboards/charts/format';
 import { formatRunTime } from '../dashboards/runTime';
@@ -16,6 +17,7 @@ interface QueryPanelProps {
   onSql: (sql: string) => void;
   filterNames: readonly string[];
   schema: Schema | undefined;
+  tables?: ReactNode;
   preview: Preview;
   onRun: () => void;
   runPrimary: boolean;
@@ -77,11 +79,11 @@ function QueryFoot({ error, onReattach }: { error: unknown; onReattach?: () => v
 
 /**
  * On phones the query starts folded unless the person asked to write SQL.
- * The run button sits beside the size line.
+ * The run button stays with the preview tabs.
  */
 export function PhoneToggle({ open, onToggle, lines, controls }: { open: boolean; onToggle: () => void; lines: number; controls: string }) {
   return (
-    <span className="hidden max-phone:block">
+    <span className="ms-auto hidden max-phone:block">
       <Button aria-expanded={open} aria-controls={controls} onClick={onToggle}>
         {open ? t('editor.hide_query') : t('editor.show_query')}{' '}
         <span className="text-label font-normal text-muted">{plural('editor.lines', lines, formatNumber(lines))}</span>
@@ -91,24 +93,62 @@ export function PhoneToggle({ open, onToggle, lines, controls }: { open: boolean
 }
 
 /** The SQL block with its run bar (DESIGN.md, Card editor: SQL editor). */
-export function QueryPanel({ sql, startOpen = false, onSql, filterNames, schema, preview, onRun, runPrimary, sqlNewerThanRun, onReattach }: QueryPanelProps) {
+export function QueryPanel({ sql, startOpen = false, onSql, filterNames, schema, tables, preview, onRun, runPrimary, sqlNewerThanRun, onReattach }: QueryPanelProps) {
   const labelId = useId();
   const bodyId = useId();
+  const tablesId = useId();
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [browsing, setBrowsing] = useState(false);
   const [open, setOpen] = useState(startOpen);
   return (
     <section className="flex flex-col gap-2 border-b border-seam px-6 pt-3 pb-2.5 max-sheet:px-4.5 max-phone:order-4 max-phone:border-b-0 max-phone:px-3.5">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <h2 id={labelId} className="text-label font-medium text-ink-2">
-          SQL <span className="font-normal text-muted">{t('editor.sql_label')}</span>
+          SQL <span className="font-normal text-muted max-phone:sr-only">{t('editor.sql_label')}</span>
         </h2>
+        {tables && (
+          <button
+            ref={trigger}
+            type="button"
+            aria-expanded={browsing}
+            aria-controls={tablesId}
+            onClick={() => setBrowsing(!browsing)}
+            className={`flex min-h-control items-center gap-1 rounded-sm px-2 text-label text-ink-2 hover:bg-panel-2 aria-expanded:bg-panel-2 max-phone:min-h-10 ${open ? '' : 'max-phone:hidden'}`}
+          >
+            <Icon name="table" size={16} />
+            {t('editor.tables')}
+          </button>
+        )}
         <PhoneToggle open={open} onToggle={() => setOpen(!open)} lines={sql.split('\n').length} controls={bodyId} />
-        <div className="flex items-center gap-3 max-phone:hidden">
+        <div className="ms-auto flex items-center gap-3 max-phone:hidden">
           <RunMeta preview={preview} stale={sqlNewerThanRun} />
           <RunButton onRun={onRun} pending={preview.pending} primary={runPrimary} shortcut />
         </div>
       </div>
       <div id={bodyId} className={`flex flex-col gap-2 ${open ? '' : 'max-phone:hidden'}`}>
-        <SqlEditor value={sql} onChange={onSql} labelId={labelId} filterNames={filterNames} schema={schema} onRun={onRun} />
+        <div className="flex gap-3 max-sheet:flex-col">
+          <div className="min-w-0 flex-1 max-sheet:flex-none">
+            <SqlEditor value={sql} onChange={onSql} labelId={labelId} filterNames={filterNames} schema={schema} onRun={onRun} />
+          </div>
+          {tables && (
+            <div
+              id={tablesId}
+              hidden={!browsing}
+              className="flex max-h-63 w-60 shrink-0 flex-col max-sheet:w-full [&>label]:shrink-0"
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' && event.target instanceof HTMLInputElement) event.preventDefault();
+                if (event.key === 'Escape') {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  setBrowsing(false);
+                  trigger.current?.focus();
+                }
+              }}
+            >
+              {browsing && tables}
+            </div>
+          )}
+        </div>
         <QueryFoot error={preview.error} {...(onReattach === undefined ? {} : { onReattach })} />
       </div>
     </section>

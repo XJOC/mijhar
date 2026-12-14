@@ -561,6 +561,8 @@
   "editor.database": "قاعدة البيانات",
   "editor.no_database": "البطاقة تقرأ من قاعدة بيانات، ولا قاعدة مضافة بعد.",
   "editor.add_database": "أضف قاعدة من الإعدادات",
+  "editor.tables": "الجداول",
+  "editor.find_column": "بحث باسم جدول أو عمود",
   "editor.sql_label": "استعلام قراءة واحد",
   "editor.sql_hint_name": "الفلتر يُكتب باسمه مثل",
   "editor.sql_hint_block": "، والجزء بين",
