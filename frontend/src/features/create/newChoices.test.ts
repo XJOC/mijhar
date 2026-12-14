@@ -135,3 +135,12 @@ describe('the new card’s address', () => {
     expect(newCardAddress(9, { pathname: '/folders/9', search: '?tab=3' })).toBe('/dashboards/9/cards/new');
   });
 });
+
+it('keeps visual questions while omitting SQL and SQL drafts for a builder-only role', () => {
+  const choices = newChoices(TREE(true), false, NOWHERE, true);
+  if (!choices) throw new Error('Expected a buildable folder');
+  const keys = newItems(choices, false, false).map((item) => item.key);
+  expect(keys).toContain('question');
+  expect(keys).not.toContain('sql');
+  expect(keys).not.toContain('draft');
+});

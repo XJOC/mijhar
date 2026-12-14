@@ -109,7 +109,7 @@ export function DatabasePage() {
           { dashboardId: null, folderId: null },
           usesDatabase(admin, tree.data.databases, database.id),
         )?.question?.folder;
-  const sqlTo = folder === undefined || database === undefined ? null : newQuestionAddress(folderOf(folder).id, { sql: true, databaseId: database.id });
+  const sqlTo = folder === undefined || database === undefined || database.builder_only ? null : newQuestionAddress(folderOf(folder).id, { sql: true, databaseId: database.id });
 
   if (projectId === null || (tree.isSuccess && database === undefined)) {
     return <NotFound message={t('page.not_found')} />;

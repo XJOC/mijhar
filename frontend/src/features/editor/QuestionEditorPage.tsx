@@ -97,7 +97,8 @@ function Ready({ question, folder, database, sql, tree, databases, admin }: Read
     return <PagePadding>{firstProject ? <FirstProject /> : <NotBuilder />}</PagePadding>;
   }
   const picked = database !== null && databases.some((item) => item.id === database) ? database : null;
-  const databaseId = question?.project_id ?? picked ?? startingDatabase(databases, readLastDatabase());
+  const preferred = sql ? databases.filter((item) => !item.builder_only) : databases;
+  const databaseId = question?.project_id ?? picked ?? startingDatabase(preferred.length ? preferred : databases, readLastDatabase());
   if (databaseId === null) {
     return admin ? (
       <NoDatabase />
@@ -111,7 +112,8 @@ function Ready({ question, folder, database, sql, tree, databases, admin }: Read
   }
   // A new question on a MySQL database starts in the builder unless SQL was asked for directly.
   const source = databases.find((item) => item.id === databaseId);
-  const builder = !sql && source?.kind === 'mysql';
+  const directSql = sql && !source?.builder_only;
+  const builder = !directSql && source?.kind === 'mysql';
   const table = question === null && picked !== null && builder && source.is_active ? search.get('table') : null;
   const entry = { builder, table, needsDashboard: false };
   return (
@@ -126,7 +128,7 @@ function Ready({ question, folder, database, sql, tree, databases, admin }: Read
         admin={admin}
         access={cardAccess(admin, question, databases)}
         entry={entry}
-        directSql={sql}
+        directSql={directSql}
       />
     </SubjectContext>
   );

@@ -39,7 +39,7 @@ function questionItems(question: NewChoices['question']): NewItem[] {
   ];
 }
 
-export function newItems(choices: NewChoices, hasActiveDatabase: boolean): NewItem[] {
+export function newItems(choices: NewChoices, hasActiveDatabase: boolean, allowSql = true): NewItem[] {
   const { dashboardFolder, folder } = choices;
   const dashboard: NewItem = {
     key: 'dashboard',
@@ -51,7 +51,7 @@ export function newItems(choices: NewChoices, hasActiveDatabase: boolean): NewIt
   // With no folder yet, the first one is a project, which only the admin gets this far without.
   const label = t(folder.parents.length === 0 ? 'browse.new_project' : 'browse.new_folder');
   const line = folder.preset === undefined ? t('new.folder_top') : intoFolder(folder.preset);
-  const items = [dashboard, ...questionItems(choices.question)];
+  const items = [dashboard, ...questionItems(choices.question).filter((item) => allowSql || item.key !== 'sql')];
   if (choices.question !== null && hasActiveDatabase) {
     const disabled = choices.question.folder === undefined;
     items.push({ key: 'draft', icon: 'upload', label: t('draft.title'), line: t(disabled ? 'new.no_folder' : 'draft.menu'), disabled });

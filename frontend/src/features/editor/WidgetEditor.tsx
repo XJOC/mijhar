@@ -105,6 +105,15 @@ function CardQuery({ draft, schema, runPrimary, looksReason, directSql = false }
   );
 }
 
+// A database change must not carry hand-written sources into a visual-only grant.
+function canUseBuilderOnly({ builder, form }: CardDraft) {
+  if (!builder.active || form.rows_sql.trim()) return false;
+  for (let stage = form.builder; stage; stage = stage.source ?? null) {
+    if (stage.computed.length) return false;
+  }
+  return true;
+}
+
 /** The editor shared by a card and a saved question: its settings, its query, and its preview. */
 export function WidgetEditor({ draft, databases, directSql = false, looksReason, header, settings, tab, onTab, extra, preview }: WidgetEditorProps) {
   const { form, setForm, builder, access } = draft;
@@ -112,6 +121,7 @@ export function WidgetEditor({ draft, databases, directSql = false, looksReason,
   const [lit, setLit] = useState<string | null>(null);
   // Completion and the table browser use the same schema request.
   const schema = useSchema(form.project_id, access !== 'looks');
+  const choices = canUseBuilderOnly(draft) ? databases : databases.filter((db) => !db.builder_only);
   const runPrimary = draft.status.primary === 'run';
 
   const [side, setSide] = useState<Side>('question');
@@ -120,7 +130,7 @@ export function WidgetEditor({ draft, databases, directSql = false, looksReason,
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-seam bg-panel px-6 py-2 max-phone:px-3.5">
       <BuilderSwitch side={side} onSide={setSide} />
       <div className="min-w-0 flex-1 basis-40 [&>section]:flex-row [&>section]:flex-wrap [&>section]:items-center [&>section]:border-0 [&>section]:p-0 [&_select]:w-auto [&_select]:max-w-full">
-        <DatabaseGroup value={form.project_id} databases={databases} onChange={draft.setDatabase} usedOnly={access !== 'admin'} />
+        <DatabaseGroup value={form.project_id} databases={choices} onChange={draft.setDatabase} usedOnly={access !== 'admin'} />
       </div>
     </div>
   ) : null;
@@ -129,7 +139,7 @@ export function WidgetEditor({ draft, databases, directSql = false, looksReason,
       form={form}
       onForm={setForm}
       isNew={draft.isNew}
-      databases={databases}
+      databases={choices}
       onDatabase={draft.setDatabase}
       result={draft.preview.lastGood?.result ?? null}
       filters={draft.filters}

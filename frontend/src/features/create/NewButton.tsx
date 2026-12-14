@@ -141,13 +141,14 @@ export function NewButton() {
 
   const place = routePlace(location.pathname, location.search);
   const table = useMatch('/data/:id/:table')?.params.table;
-  const choices = tree.data === undefined ? null : newChoices(tree.data.projects, admin, place, tree.data.databases.length > 0);
+  const choices = tree.data === undefined ? null : newChoices(tree.data.projects, admin, place, tree.data.databases.some((db) => !db.builder_only || db.kind === 'mysql'));
   if (choices === null) {
     return null;
   }
 
   const databases = tree.data?.databases.filter((database) => database.is_active) ?? [];
 
+  const sqlDatabases = databases.filter((db) => !db.builder_only);
   const database = databases.find((item) => item.id === place.projectId);
   const source = database && { databaseId: database.id, table: database.kind === 'mysql' ? table ?? null : null };
 
@@ -162,12 +163,12 @@ export function NewButton() {
 
   return (
     <>
-      <NewMenu items={newItems(choices, databases.length > 0)} onChoose={choose} buttonRef={button} />
+      <NewMenu items={newItems(choices, sqlDatabases.length > 0, admin || (database ? !database.builder_only : sqlDatabases.length > 0))} onChoose={choose} buttonRef={button} />
       {(creating === 'dashboard' || creating === 'folder' || creating === 'draft') && (
         <Creating
           kind={creating}
           choices={choices}
-          databases={databases}
+          databases={sqlDatabases}
           onClose={(opened) => {
             setCreating(opened === null ? 'dismissed' : 'closed');
             if (opened !== null) {
