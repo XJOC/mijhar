@@ -91,7 +91,7 @@ export function SourceTabs({ sql, draft, schema, tab, onTab, extra }: SourceTabs
   const words = useSubjectText();
   const id = useId();
   const { form } = draft;
-  const rows = hasMarks(form.chart_type) || form.rows_sql.trim() !== '';
+  const rows = !draft.builder.limited && (hasMarks(form.chart_type) || form.rows_sql.trim() !== '');
   const tabs: SourceTab[] = ['sql', ...(extra === undefined ? [] : ['extra' as const]), ...(rows ? ['rows' as const] : [])];
   if (tabs.length === 1) {
     return <>{sql}</>;

@@ -99,3 +99,10 @@ describe('a filter whose values come from a query', () => {
     expect(toFilters(drafts)).toEqual([read]);
   });
 });
+
+test('a visual-only role can edit a structured question and only restyle a withheld query', () => {
+  const grants = [{ id: 1, builder_only: true }];
+  expect(cardAccess(false, question, grants)).toBe('uses');
+  expect(cardAccess(false, written, grants)).toBe('looks');
+  expect(cardAccess(false, { project_id: 1, builder: null }, grants)).toBe('looks');
+});

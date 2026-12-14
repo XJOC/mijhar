@@ -103,3 +103,13 @@ test('generated SQL starts collapsed, and detaching always exposes the warning',
   expect(render(card())).toMatch(/aria-expanded="false" aria-controls=/);
   expect(render(card({ warning: true }))).toMatch(/aria-expanded="true" aria-controls=/);
 });
+
+test('a visual-only grant leaves the builder usable without any SQL controls', () => {
+  const ready = render(card({ limited: true }));
+  const start = render(card({ limited: true, def: emptyDef() }));
+  expect(start).toContain(t('build.no_sql'));
+  expect(start).not.toContain(t('builder.write_sql'));
+  expect(ready).not.toContain(t('builder.view_sql'));
+  expect(ready).not.toContain(t('builder.edit_sql'));
+  expect(ready).toContain(t('builder.fold'));
+});

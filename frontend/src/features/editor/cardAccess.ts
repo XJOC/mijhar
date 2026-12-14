@@ -20,16 +20,20 @@ export function useCardDatabases(admin: boolean): CardDatabases {
   if (admin) {
     return { query: projects, databases: projects.data ?? null };
   }
-  return { query: tree, databases: tree.data?.databases ?? null };
+  return { query: tree, databases: tree.data?.databases.filter((db) => !db.builder_only || db.kind === 'mysql') ?? null };
 }
 
 /**
- * What this person may write of a card, which is a question about the database it reads: of one they use, its query,
- * of any other only its looks. `databases` is the list above, and `widget` is null for a new card.
+ * What this person may write of a card, which is a question about the database it reads: a matching grant edits
+ * the query, otherwise only its looks. `databases` is the list above, and `widget` is null for a new card.
  */
-export function cardAccess(admin: boolean, widget: Pick<QueryWidget, 'project_id'> | null, databases: readonly Pick<WorkspaceDatabase, 'id'>[]): CardAccess {
+export function cardAccess(admin: boolean, widget: Pick<QueryWidget, 'project_id' | 'builder'> | null, databases: readonly Pick<WorkspaceDatabase, 'id' | 'builder_only'>[]): CardAccess {
   if (admin) {
     return 'admin';
   }
-  return widget === null || databases.some((database) => database.id === widget.project_id) ? 'uses' : 'looks';
+  if (widget === null) return 'uses';
+  const db = databases.find((item) => item.id === widget.project_id);
+  // The server withholds the definition when an existing query needs SQL access.
+  if (!db || (db.builder_only && !widget.builder)) return 'looks';
+  return 'uses';
 }

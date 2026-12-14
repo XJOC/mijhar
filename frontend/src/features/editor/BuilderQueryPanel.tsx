@@ -65,6 +65,7 @@ function BuilderFoot({ builder, error, onRerun }: { builder: BuilderCard; error:
   if (error !== null) {
     return <PreviewFailure error={error} onRerun={onRerun} />;
   }
+  if (builder.limited) return <p className="text-label text-muted">{t('build.no_sql')}</p>;
   if (builder.def?.table === '') {
     return (
       <p className="text-label text-muted">
@@ -111,9 +112,9 @@ export function BuilderQueryPanel({ builder, preview, onRun, runPrimary }: Build
         {!empty && <Button onClick={builder.toggleSteps} aria-expanded={!builder.folded}>
           {t(builder.folded ? 'builder.expand' : 'builder.fold')}
         </Button>}
-        <Button onClick={() => setOpen(!open)} aria-expanded={expanded} aria-controls={bodyId} className="border-transparent">
+        {!builder.limited && <Button onClick={() => setOpen(!open)} aria-expanded={expanded} aria-controls={bodyId} className="border-transparent">
           <Icon name="sql" size={16} />{t('builder.view_sql')}
-        </Button>
+        </Button>}
         {!empty && <div className="ms-auto flex flex-wrap items-center gap-2">
           <BuilderMeta builder={builder} preview={preview} />
           <RunButton onRun={onRun} pending={preview.pending} primary={runPrimary} disabled={!builder.runnable} shortcut />
@@ -122,7 +123,7 @@ export function BuilderQueryPanel({ builder, preview, onRun, runPrimary }: Build
       {empty && <span className="sr-only"><BuilderMeta builder={builder} preview={preview} /></span>}
       <WaitingReason builder={builder} />
       {(empty || preview.error !== null) && <BuilderFoot builder={builder} error={preview.error} onRerun={onRun} />}
-      <div id={bodyId} hidden={!expanded} className="flex flex-col gap-2">
+      {!builder.limited && <div id={bodyId} hidden={!expanded} className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 id={labelId} className="text-label font-medium text-ink-2">
             SQL {t('builder.sql_generated')} <span className="font-normal text-muted">{t('builder.sql_by_builder')}</span>
@@ -135,7 +136,7 @@ export function BuilderQueryPanel({ builder, preview, onRun, runPrimary }: Build
             fresh={builder.fresh} goneKeys={goneKeys} onEditAttempt={builder.askDetach} placeholder={t('builder.sql_placeholder')} />
         </Suspense>}
         {!empty && preview.error === null && <BuilderFoot builder={builder} error={null} onRerun={onRun} />}
-      </div>
+      </div>}
     </section>
   );
 }

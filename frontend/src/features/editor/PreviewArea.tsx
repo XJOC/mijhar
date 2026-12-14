@@ -53,7 +53,7 @@ export function PreviewArea({ draft, runPrimary, frame }: PreviewAreaProps) {
       filtered={draft.filtered}
       stale={draft.sqlNewerThanRun}
       onRun={draft.run}
-      writesSql={draft.access !== 'looks'}
+      writesSql={draft.access !== 'looks' && !draft.builder.limited}
       {...(state === undefined ? {} : { builder: state, capped: draft.builder.capped })}
     />
   );
