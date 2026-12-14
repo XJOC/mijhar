@@ -87,6 +87,10 @@ Only this computer can reach Mijhar with these settings. The `mijhar-data` volum
 
 </details>
 
+## New in 2.8.1
+
+Search by table or join column in the question builder. Suggestions show the matching columns and warn when a join may repeat rows. On phones, editor tabs wrap and long dashboard names stay inside the picker. [Release notes](docs/releases/v2.8.1.md) · [Highlights from 2.8.0](docs/releases/v2.8.0.md)
+
 ## New in 2.6
 
 Arrange cards directly on a dashboard. Administrators can also open **Settings → Metabase layouts** and choose a layout JSON file or several dashboard JSON files. Review the proposed positions and sizes, then apply all selected dashboards together. File preview requires no API key. A direct connection is available for live layouts.
