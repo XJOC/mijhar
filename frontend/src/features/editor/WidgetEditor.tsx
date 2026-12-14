@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 
 import type { WorkspaceDatabase } from '../../api/types';
 import { LinkProvider } from '../builder/BuilderContext';
+import '../builder/builder.css';
 import { useSchema } from '../explorer/schema';
 import { BuilderQueryPanel } from './BuilderQueryPanel';
 import { PreviewArea, type PreviewFrame } from './PreviewArea';
@@ -59,7 +60,7 @@ function Workbench({ onSubmit, header, settings, children, tools }: WorkbenchPro
         event.preventDefault();
         onSubmit();
       }}
-      className="grid h-full grid-rows-[auto_minmax(0,1fr)] max-phone:flex max-phone:h-auto max-phone:flex-col"
+      className="builder-workbench grid h-full grid-rows-[auto_minmax(0,1fr)] max-phone:flex max-phone:h-auto max-phone:flex-col"
     >
       <div className="max-phone:contents">{header}{tools}</div>
       <div className={settings === null ? 'min-h-0 min-w-0 overflow-auto max-phone:overflow-visible' : 'grid min-h-0 grid-cols-[320px_minmax(0,1fr)] max-sheet:grid-cols-[280px_minmax(0,1fr)] max-phone:flex max-phone:flex-col'}>
@@ -127,9 +128,9 @@ export function WidgetEditor({ draft, databases, directSql = false, looksReason,
   const [side, setSide] = useState<Side>('question');
   const showSteps = builder.active && side === 'question';
   const tools = builder.active ? (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-seam bg-panel px-6 py-2 max-phone:px-3.5">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-seam bg-panel px-6 py-2 max-phone:grid max-phone:grid-cols-1 max-phone:gap-2 max-phone:px-3.5">
       <BuilderSwitch side={side} onSide={setSide} />
-      <div className="min-w-0 flex-1 basis-40 [&>section]:flex-row [&>section]:flex-wrap [&>section]:items-center [&>section]:border-0 [&>section]:p-0 [&_select]:w-auto [&_select]:max-w-full">
+      <div className="min-w-0 flex-1 basis-40 [&>section]:grid [&>section]:grid-cols-[auto_minmax(0,1fr)] [&>section]:items-center [&>section]:border-0 [&>section]:p-0 [&_select]:max-w-full phone:[&_select]:w-auto phone:[&_select]:justify-self-start [&_p]:col-span-2">
         <DatabaseGroup value={form.project_id} databases={choices} onChange={draft.setDatabase} usedOnly={access !== 'admin'} />
       </div>
     </div>

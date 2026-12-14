@@ -831,6 +831,8 @@ The same builder handles questions and dashboard cards on MySQL and MariaDB. Sta
   - A small pointer connects the panel to its trigger. Open below or above when there is room, beside the trigger on short screens, and centred if no side fits. Reposition on resize and outside scroll. Keep the panel within the viewport. It rises 4px over 180ms and lives in `body` outside the card form.
   - Keep the title, search and actions accessible while the list scrolls. Rows grow to fit every line, including long identifiers. Keep the search field in place as the list filters.
   - Phones use a bottom sheet, a 10px top radius, rows at least 44px high and a scrim. Name fields wrap the displayed identifier and reserve space at the inline end for a chevron.
+  - On phones the question and display switch fills one row. The database and its label share the next. Allow the query tabs to wrap their text so all three remain reachable on narrow screens.
+  - Single-choice lists throughout the editor, including database and folder, keep the native selection and keyboard behaviour. Reserve 36px at the inline end for a centred chevron inset 12px from the edge. A native arrow remains in forced-colour mode.
   - Esc and a click outside close it without changing anything, and "تم" or "إزالة" give focus back to the pill. Enter in a field confirms.
   - An editor keeps its own copy of the choice until "تم", so the SQL and the preview change only after a confirmed choice.
   - Its footer has "إزالة" (the danger button) at start and "تم" (primary) at end. A popover is its own region, so its "تم" does not compete with the header's save.
