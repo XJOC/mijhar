@@ -9,6 +9,15 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, '.', 'DEV_');
   return {
     plugins: [react(), tailwindcss()],
+    // Keep the entry's static imports together. Grouping lazy pages as well
+    // would make unrelated routes fetch their shared dependencies up front.
+    build: {
+      rolldownOptions: {
+        output: {
+          codeSplitting: { groups: [{ name: 'startup', test: /\/src\/main\.tsx$/ }] },
+        },
+      },
+    },
     test: {
       setupFiles: ['./src/i18n/testSetup.ts'],
     },
