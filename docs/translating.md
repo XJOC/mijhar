@@ -1,6 +1,6 @@
 # Translating Mijhar
 
-The interface ships in Arabic and English. Other languages come from the community: one file and one line, with no change to the code.
+The interface ships complete in English and Arabic, and any language can be added: one file and one line, with no change to the code. English is the fallback: a browser language that Mijhar does not list opens in English, and a key a language leaves out shows in English.
 
 ## Add a language
 
