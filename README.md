@@ -93,13 +93,23 @@ Only this computer can reach Mijhar with these settings. The `mijhar-data` volum
 
 </details>
 
+## New in 2.5
+
+Import a dashboard and its questions from one draft, place cards on a 24-column grid and read pie chart values in the dashboard and PDF. Long legends continue on detail pages.
+
+### Upgrading from 2.3.2, 2.3.3 or 2.4.0
+
+You can upgrade directly. [Back up the Mijhar database](docs/deploy/backup.md) before the first start. Save the original encryption key and configuration separately. In Docker, reuse the existing data volume and settings. Stop the old container before starting the new one.
+
+- Mijhar upgrades its SQLite database automatically. Existing cards keep their relative positions and widths. Reload open tabs and update any integrations that write grid coordinates or widths from 4 to 24 units per row.
+- If you restrict Google sign-in by domain, both the email domain and the Google Workspace domain must be allowed, even for existing accounts. [Test administrator sign-in](docs/deploy/install.md) on a separate instance before rollout. Leave `OIDC_ONLY` off unless you intend to disable password sign-in.
+- To roll back, stop the new version and restore the pre-upgrade backup with the original settings and key before starting the old version. Changes since that backup will be lost. A YAML export cannot restore the database.
+
 ## New in 2.4
 
 Pick a pivot table, Sankey diagram, waterfall chart or Saudi region map after running a query. Pivots support up to 500 distinct row names and 24 column names. Totals are sums, so switch them off for averages or ratios. The map matches Arabic region names in either interface language. The [Metabase importer](#moving-from-metabase) preserves supported settings when the axes are explicit and reports ambiguous mappings.
 
 Dashboard admins can download the layout as YAML. The file describes tabs, filters, card positions and available question references. It omits queries, results and credentials. Review titles and labels before sharing it.
-
-**Upgrading from 2.3.3.** [Back up the Mijhar database](docs/deploy/backup.md) and keep its encryption key separately. Once you save or import the new chart types, older versions cannot read the affected cards. Rolling back requires restoring the earlier backup and discards changes made since then. YAML cannot restore your database.
 
 ## Draft questions and dashboards with your assistant
 
