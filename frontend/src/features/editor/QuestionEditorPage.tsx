@@ -88,6 +88,7 @@ interface ReadyProps {
 
 /** The editor once everything it needs is here, or what stands in its place. */
 function Ready({ question, folder, database, sql, tree, databases, admin }: ReadyProps) {
+  const [search] = useSearchParams();
   const folders = questionFolders(tree.projects, admin);
   // A new question starts in the folder it was asked from, when they may save there.
   const start = question?.folder_id ?? folders.map(folderOf).find((item) => item.id === folder)?.id ?? (folders[0] === undefined ? undefined : folderOf(folders[0]).id);
@@ -109,11 +110,14 @@ function Ready({ question, folder, database, sql, tree, databases, admin }: Read
     );
   }
   // A new question on a MySQL database starts in the builder unless SQL was asked for directly.
-  const entry = { builder: !sql && databases.find((item) => item.id === databaseId)?.kind === 'mysql', table: null, needsDashboard: false };
+  const source = databases.find((item) => item.id === databaseId);
+  const builder = !sql && source?.kind === 'mysql';
+  const table = question === null && picked !== null && builder && source.is_active ? search.get('table') : null;
+  const entry = { builder, table, needsDashboard: false };
   return (
     <SubjectContext value="question">
       <QuestionEditor
-        key={question?.id ?? `new:${sql ? 'direct-sql' : entry.builder ? 'builder' : 'sql'}:${String(databaseId)}`}
+        key={question?.id ?? `new:${sql ? 'direct-sql' : entry.builder ? 'builder' : 'sql'}:${String(databaseId)}:${table ?? ''}`}
         question={question}
         folderId={start}
         folders={folders}

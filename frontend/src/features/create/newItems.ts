@@ -60,7 +60,12 @@ export function newItems(choices: NewChoices, hasActiveDatabase: boolean): NewIt
 }
 
 /** The address a navigation item opens, or null for items that open a dialog or cannot run. */
-export function newItemAddress(item: Pick<NewItem, 'key' | 'disabled'>, choices: NewChoices, here: { pathname: string; search: string }): string | null {
+export function newItemAddress(
+  item: Pick<NewItem, 'key' | 'disabled'>,
+  choices: NewChoices,
+  here: { pathname: string; search: string },
+  source?: { databaseId: number; table: string | null },
+): string | null {
   if (item.disabled) {
     return null;
   }
@@ -68,7 +73,7 @@ export function newItemAddress(item: Pick<NewItem, 'key' | 'disabled'>, choices:
     return choices.card.state === 'ready' ? newCardAddress(choices.card.dashboardId, here) : null;
   }
   if ((item.key === 'question' || item.key === 'sql') && choices.question?.folder !== undefined) {
-    return newQuestionAddress(folderOf(choices.question.folder).id, { sql: item.key === 'sql' });
+    return newQuestionAddress(folderOf(choices.question.folder).id, { ...source, sql: item.key === 'sql' });
   }
   return null;
 }

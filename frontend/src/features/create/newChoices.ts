@@ -66,13 +66,16 @@ export function newCardAddress(dashboardId: number, here: { pathname: string; se
 }
 
 /** The editor of a new question in the folder, in the builder or straight into SQL on a chosen database. */
-export function newQuestionAddress(folderId: number, options: { sql?: boolean; databaseId?: number } = {}): string {
+export function newQuestionAddress(folderId: number, options: { sql?: boolean; databaseId?: number; table?: string | null } = {}): string {
   const params = new URLSearchParams({ folder: String(folderId) });
   if (options.sql === true) {
     params.set('sql', '1');
   }
   if (options.databaseId !== undefined) {
     params.set('database', String(options.databaseId));
+    if (!options.sql && options.table) {
+      params.set('table', options.table);
+    }
   }
   return `/questions/new?${params.toString()}`;
 }

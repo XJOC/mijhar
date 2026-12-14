@@ -1,6 +1,6 @@
 // "جديد" in the top bar (DESIGN.md, New). Absent for a person who may create nothing.
 import { lazy, Suspense, useEffect, useId, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
-import { useLocation, useNavigate } from 'react-router';
+import { useLocation, useMatch, useNavigate } from 'react-router';
 
 import type { WorkspaceDatabase } from '../../api/types';
 import { buttonClass } from '../../components/Button';
@@ -139,16 +139,20 @@ export function NewButton() {
     }
   }, [creating]);
 
-  const choices =
-    tree.data === undefined ? null : newChoices(tree.data.projects, admin, routePlace(location.pathname, location.search), tree.data.databases.length > 0);
+  const place = routePlace(location.pathname, location.search);
+  const table = useMatch('/data/:id/:table')?.params.table;
+  const choices = tree.data === undefined ? null : newChoices(tree.data.projects, admin, place, tree.data.databases.length > 0);
   if (choices === null) {
     return null;
   }
 
   const databases = tree.data?.databases.filter((database) => database.is_active) ?? [];
 
+  const database = databases.find((item) => item.id === place.projectId);
+  const source = database && { databaseId: database.id, table: database.kind === 'mysql' ? table ?? null : null };
+
   function choose(item: NewItem) {
-    const address = choices === null ? null : newItemAddress(item, choices, location);
+    const address = choices === null ? null : newItemAddress(item, choices, location, source);
     if (address !== null) {
       void navigate(address);
     } else if (item.key === 'dashboard' || item.key === 'folder' || item.key === 'draft') {
