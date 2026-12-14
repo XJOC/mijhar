@@ -105,7 +105,7 @@ export function TabStrip({ tabs, openId, onOpen }: TabStripProps) {
   const scrollToOpen = (element: HTMLElement | null) => element?.scrollIntoView({ block: 'nearest', inline: 'center' });
 
   return (
-    <div className="relative z-10 flex items-stretch gap-2 border-b border-seam bg-bg max-phone:sticky max-phone:top-13 max-phone:-mx-3.5 max-phone:px-3.5">
+    <div className="relative z-10 flex min-w-0 max-w-full items-stretch only:grow max-phone:max-w-none gap-2 border-b border-seam bg-bg max-phone:sticky max-phone:top-13 max-phone:-mx-3.5 max-phone:px-3.5">
       <div
         ref={list}
         role="tablist"

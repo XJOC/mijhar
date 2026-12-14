@@ -352,7 +352,7 @@ A dashboard with tabs gives each tab a board of its own, and a tab's board follo
 
 Card place and size come from arrange mode, and size from the card editor too (see Arrange mode). A card of an arranged tab sits in its saved column and row, and the cells it leaves free stay blank: panel on the seamed board, nothing on the spaced one. A tab nobody has arranged flows its cards in order. On phones every board reads in order, row by row from inline-start. `width` spans 1 to 24 units. `height` spans 1 to 3 rows of a fixed row unit, so cards in one row line up: 1 row suits a KPI, 2 rows a chart, 3 rows a long table. The row unit is 192px: a KPI cell whose comparison sits on a line of its own, under a 16px title and a 32px figure, with the time at its foot; a 2-row chart is then 385px. Content taller than its card scrolls inside the card. On phones the board has 2 columns and keeps the same row unit, but a row that holds a figure card or a text card grows with its words (a title on two lines, a wrapped comparison); charts, lists and tables never stretch a row.
 
-The spacing rhythm is small and even: 4, 6, 8, 12, 14, 16, 18, and 24px. Query cards use 12px top padding, 14px underneath and 16px at each side (12px on phones). The main area has 18px top padding and 24px on the other sides. The filter bar sits 16px below the title row and 12px above the board. Its apply button appears when a typed filter has an unapplied change. Control heights are tokens in `tokens.css`: 56px top bar, 40px filters and form fields, 36px buttons, search and nav items, 32px segmented options, and 28px card actions. Phones keep their own touch steps (40 to 48px).
+The spacing rhythm is small and even: 4, 6, 8, 12, 14, 16, 18, and 24px. Query cards use 12px top padding, 14px underneath and 16px at each side (12px on phones). The main area has 18px top padding and 24px on the other sides. The filter bar sits 16px below the title row and 12px above the board. A single fixed choice applies immediately unless an edit is pending. Typing and multiple fixed choices wait for Apply, which submits the draft together. Clear filters appears with an applied value and leaves the open tab and unrelated URL parameters intact. Control heights are tokens in `tokens.css`: 56px top bar, 40px filters and form fields, 36px buttons, search and nav items, 32px segmented options, and 28px card actions. Phones keep their own touch steps (40 to 48px).
 
 Responsive behaviour:
 - **1240px and below:** the sidebar narrows to 228px; map grids drop a column (tiles five to four).
@@ -468,7 +468,7 @@ A filter whose values come from a query opens a panel of values under its chip. 
     - In the chosen pane, the value shows as it is, with "ليست في القائمة الآن" in warn under it.
     - The warn colour is always paired with the triangle or the words (the Syntax State Rule).
     - A list cut at 1,000 does not raise this state: the value may sit past the cut.
-- **Applying:** applying a list updates the link and runs again every card that uses the filter. Each card shows its skeleton meanwhile. A list filter applies from its own panel, together with any typed value waiting in the bar. The bar's "تطبيق" stays for the other filters and is absent when every filter is a list.
+- **Applying:** applying a list updates the link and runs again every card that uses the filter. Each card shows its skeleton meanwhile. A list filter applies from its own panel, together with any typed value waiting in the bar. The bar’s "تطبيق" is for pending text, individual date fields and multiple fixed choices.
 - **Phone (760px and below):**
   - The chips share rows two by two.
   - The panel is a bottom sheet 86vh tall over the scrim, with a grab handle, a 16px title row with a 40px close button, and a 44px search field.
@@ -602,7 +602,7 @@ Rows are a page of their own, `/dashboards/:id/rows?card=&col=&value=` with the 
 ### Dashboard tabs
 A dashboard is either one board, as today, or a set of two or more named tabs. Each tab is a board of its own. Filters belong to the whole dashboard, never to a tab.
 
-- **Place:** the tab strip sits between the filter bar and the board: 14px below the filters, with the board 14px below the strip. It is the board's top edge, so the filters visibly scope every tab under them.
+- **Place:** the filter bar and tabs share a row when both fit, with the dashboard-wide filters at the start and tabs at the end. At narrower widths, the tabs sit below the filters. Phones keep the sticky strip above the board. Filter actions on phones get their own row so the selected values stay readable.
 - **No tabs, no strip:** a dashboard with no tabs shows no strip and no empty space for one. A dashboard is never left with a single tab: deleting the second-to-last tab returns it to an untabbed board.
 - **Strip:** a 40px row with a seam bottom rule across the main column. Tabs are text buttons with 22px between them, in 15px muted text; hover turns ink. The open tab is ink at weight 500, with a 2px accent underline that sits on the seam. The underline slides to a newly opened tab over 200ms with the standard ease, and reduced motion snaps it.
 - **Long names:** a tab name stays on one line, up to 26ch, then ends in an ellipsis; the full name is its `title` and appears whole in the all-tabs menu. The strip never wraps to a second row.

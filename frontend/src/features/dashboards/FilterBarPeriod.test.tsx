@@ -44,6 +44,17 @@ describe('a dashboard with a paired period', () => {
     expect(draw([CITY, ...pair], {})).toContain(t('filters.apply'));
   });
 
+  it('applies a fixed single choice immediately and keeps multi-selection batched', () => {
+    const city = { ...CITY, allowed_values: ['الرياض', 'جدة'] };
+    expect(draw([city, ...pair], {})).not.toContain(t('filters.apply'));
+    expect(draw([{ ...city, multiple: true }], {})).toContain(t('filters.apply'));
+  });
+
+  it('offers one clear action only when the address contains active filters', () => {
+    expect(draw([CITY, ...pair], { city: [] })).not.toContain(t('filters.clear'));
+    expect(draw([CITY, ...pair], { city: ['جدة'], from: ['@day:29'] }).split(t('filters.clear'))).toHaveLength(2);
+  });
+
   it('keeps two date fields when nothing pairs them', () => {
     const html = draw([date('from'), date('to')], {});
     expect(html).toContain('label-from');
