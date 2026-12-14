@@ -1,7 +1,7 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import type { PlotConfig } from './chartConfig';
-import { Chart } from './register';
+import type { Chart } from './register';
 
 interface ChartCanvasProps {
   config: PlotConfig;
@@ -11,12 +11,35 @@ interface ChartCanvasProps {
   activeIndex?: number | null;
 }
 
+type Runtime = typeof import('./register');
+
+export function ChartCanvas(props: ChartCanvasProps) {
+  const [runtime, setRuntime] = useState<Runtime | Error | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void import('./register').then(
+      (module) => { if (active) setRuntime(module); },
+      (error: unknown) => { if (active) setRuntime(error instanceof Error ? error : new Error(String(error))); },
+    );
+    return () => { active = false; };
+  }, []);
+
+  if (runtime instanceof Error) {
+    throw runtime;
+  }
+  if (runtime === null) {
+    return <div role="img" aria-label={props.label} aria-busy="true" className="h-full w-full animate-pulse bg-skel" />;
+  }
+  return <Plot {...props} Chart={runtime.Chart} />;
+}
+
 /**
  * The one place that owns a Chart.js instance: created on mount, updated in
  * place when the configuration changes, destroyed on unmount. Pass a memoized
  * configuration, or every render redraws the chart.
  */
-export function ChartCanvas({ config, label, activeIndex }: ChartCanvasProps) {
+function Plot({ config, label, activeIndex, Chart }: ChartCanvasProps & Pick<Runtime, 'Chart'>) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   // The type is kept beside the chart because Chart.js types `chart.config` without it.
   const chartRef = useRef<{ chart: Chart; type: PlotConfig['type'] } | null>(null);
@@ -37,7 +60,7 @@ export function ChartCanvas({ config, label, activeIndex }: ChartCanvasProps) {
     }
     current?.chart.destroy();
     chartRef.current = { chart: new Chart(canvas, config), type: config.type };
-  }, [config]);
+  }, [Chart, config]);
 
   // Runs after the configuration's effect, so a rebuilt chart is told again where the keyboard is.
   useEffect(() => {
