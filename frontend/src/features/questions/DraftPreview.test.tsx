@@ -56,6 +56,8 @@ describe('draft import', () => {
     expect(html.match(/<details/g)).toHaveLength(2);
     expect(html.indexOf('Order count')).toBeLessThan(html.indexOf('Order subtotal'));
     expect(html).toContain('SELECT 2 &lt; 3');
+    expect(html).toContain(t('draft.chart'));
+    expect(html).toContain('&quot;money&quot;: []');
     expect(html).toContain('col-span-18');
     expect(html).toMatch(/<button[^>]*type="submit"[^>]*disabled/);
     expect(html).toContain(t('draft.back'));

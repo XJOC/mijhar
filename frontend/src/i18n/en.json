@@ -2296,6 +2296,8 @@
   "draft.format": "Use a version 1 draft with a 24-unit grid, one dashboard and 1 to 24 questions.",
   "draft.engine": "The draft uses a different engine. Choose a matching database or revise the SQL and engine.",
   "draft.ids": "Use one folder and one database, or omit the IDs from the draft.",
+  "draft.reference": "Use a distinct ref for the dashboard and each question.",
+  "draft.chart": "Chart settings and fields",
   "draft.question": "Check the question reference, title, chart and SQL. Omit builder and detail queries.",
   "draft.filter": "Match the question filters to the dashboard, including the order of values. Omit list queries.",
   "draft.place": "Place each question once on this dashboard, without tabs, at a unique position. Set width to 1–24 and height to 1–3.",

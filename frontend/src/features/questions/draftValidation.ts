@@ -75,8 +75,7 @@ function validFilters(filters: unknown, board?: DashboardFilter[]): filters is D
 function validQuestions(questions: Fields[]): boolean {
   return questions.every((q) => filled(q.ref) && filled(q.title) && filled(q.sql_query)
     && CHART_TYPES.some((type) => type === q.chart_type) && object(q.visual_config)
-    && (q.builder === undefined || q.builder === null) && (q.rows_sql === undefined || q.rows_sql === null))
-    && new Set(questions.map((q) => q.ref)).size === questions.length;
+    && (q.builder === undefined || q.builder === null) && (q.rows_sql === undefined || q.rows_sql === null));
 }
 
 function validPlacements(placements: unknown, board: string, questions: Fields[]) {
@@ -100,6 +99,8 @@ function prepare(value: unknown, folderId: number, database: WorkspaceDatabase):
     || !Array.isArray(questions) || questions.length < 1 || questions.length > MAX_QUESTIONS) return { error: 'draft.format' };
   if (value.engine !== database.kind) return { error: 'draft.engine' };
   if (!questions.every(object) || !validQuestions(questions)) return { error: 'draft.question' };
+  const references = new Set([dashboard.ref, ...questions.map((q) => q.ref)]);
+  if (references.size !== questions.length + 1) return { error: 'draft.reference' };
   if (!oneId([dashboard.folder_id, ...questions.map((q) => q.folder_id)]) || !oneId(questions.map((q) => q.project_id))) return { error: 'draft.ids' };
   const filters = dashboard.filters;
   if (!validFilters(filters) || !questions.every((q) => validFilters(q.filters, filters))) return { error: 'draft.filter' };

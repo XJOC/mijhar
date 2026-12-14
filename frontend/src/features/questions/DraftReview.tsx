@@ -15,6 +15,8 @@ import { importDraft, type DraftBody, type ReviewedDraft } from './draftApi';
 
 type Placement = DraftBody['placements'][number];
 
+const CODE = 'rounded-sm bg-bg p-2 font-mono text-mono-small whitespace-pre-wrap';
+
 function Filters({ filters }: { filters: DashboardFilter[] }) {
   if (filters.length === 0) return null;
   return (
@@ -71,7 +73,9 @@ function Question({ place, question, number, seen, onRead }: QuestionProps) {
         <span className="block text-label-small text-muted">{t(CHART_TYPE_LABEL[question.chart_type])} · {size}</span>
       </summary>
       <div className="flex flex-col gap-2 px-3 pb-3">
-        <pre dir="ltr" className="rounded-sm bg-bg p-2 font-mono text-mono-small whitespace-pre-wrap">{question.sql_query}</pre>
+        <pre dir="ltr" className={CODE}>{question.sql_query}</pre>
+        <h4 className="text-label font-medium text-ink-2">{t('draft.chart')}</h4>
+        <pre dir="ltr" className={CODE}>{JSON.stringify(question.visual_config, null, 2)}</pre>
         <Filters filters={question.filters} />
       </div>
     </details>

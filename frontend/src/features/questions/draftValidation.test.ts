@@ -55,15 +55,23 @@ describe('dashboard draft', () => {
     const questions = [{ ...question, project_id: 4 }, { ...question, ref: 'subtotal', project_id: 9 }];
     expect(check({ ...draft, questions })).toEqual({ error: 'draft.ids' });
   });
+});
 
+describe('draft questions and placements', () => {
   it.each([
     { chart_type: 'text' }, { builder: {} }, { rows_sql: 'SELECT 1' }, { ref: ' ' }, { title: '' }, { sql_query: null },
   ])('rejects invalid questions %j', (changes) => {
     expect(check({ ...draft, questions: [{ ...question, ...changes }] })).toEqual({ error: 'draft.question' });
   });
 
-  it('rejects duplicate question references and filter differences including value order', () => {
-    expect(check({ ...draft, questions: [question, question] })).toEqual({ error: 'draft.question' });
+  it('requires unique references across both the dashboard and its questions', () => {
+    expect(check({ ...draft, questions: [question, question] })).toEqual({ error: 'draft.reference' });
+    const questions = [{ ...question, ref: dashboard.ref }];
+    const placements = [{ ...place, question_ref: dashboard.ref }];
+    expect(check({ ...draft, questions, placements })).toEqual({ error: 'draft.reference' });
+  });
+
+  it('rejects filter differences including value order', () => {
     for (const changes of [{ label: 'Town' }, { allowed_values: ['B', 'A'] }, { values_query: {} }, { multiple: true }]) {
       expect(check({ ...draft, questions: [{ ...question, filters: [{ ...filter, ...changes }] }] })).toEqual({ error: 'draft.filter' });
     }
