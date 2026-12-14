@@ -84,9 +84,12 @@ COPY --from=server /build/target/release/mijhar /usr/local/bin/mijhar
 # A fixed 16 KiB threshold covers both full 64 KiB output chunks and
 # smaller buffers. Matching only full chunks left little headroom after
 # the mixed workload (docs/reports/perf-linux.md).
+# Avoid retaining extra heap space between bursts, especially when SQLite
+# also holds the source database's page cache (docs/reports/perf-main.md).
 # 0.0.0.0 only inside the container: the published port decides exposure.
 ENV MALLOC_ARENA_MAX=2 \
     MALLOC_MMAP_THRESHOLD_=16384 \
+    MALLOC_TOP_PAD_=0 \
     BIND_ADDR=0.0.0.0:8080 \
     DATABASE_PATH=/var/lib/mijhar/mijhar.db
 USER 10001:10001

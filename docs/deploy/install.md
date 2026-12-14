@@ -112,7 +112,7 @@ sudo systemctl daemon-reload
 sudo systemctl enable --now mijhar
 ```
 
-The server listens on `127.0.0.1:8080` and keeps its database in `/var/lib/mijhar/mijhar.db`, and its key in `/var/lib/mijhar/secret.key` when `SECRET_KEY` is not set (systemd creates the folder). The unit and Docker image set `MALLOC_ARENA_MAX=2` and `MALLOC_MMAP_THRESHOLD_=16384` so glibc can release result buffers after use. Set both variables if you start the binary another way on Linux with glibc.
+The server listens on `127.0.0.1:8080` and keeps its database in `/var/lib/mijhar/mijhar.db`, and its key in `/var/lib/mijhar/secret.key` when `SECRET_KEY` is not set (systemd creates the folder). The unit and Docker image set `MALLOC_ARENA_MAX=2`, `MALLOC_MMAP_THRESHOLD_=16384` and `MALLOC_TOP_PAD_=0` so glibc can release result buffers and keep less spare heap space between bursts. Set all three variables if you start the binary another way on Linux with glibc.
 
 Check that the server is running.
 
