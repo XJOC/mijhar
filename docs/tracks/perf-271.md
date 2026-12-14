@@ -7,5 +7,7 @@
 - `docs/tracks/perf-271.md` و`docs/reports/perf-271.md` يسجلان النطاق والنتائج.
 - `README.md` و`README.ar.md` لأرقام الأداء وأساس المقارنة.
 - `docs/assets/versus-ar-light.svg` و`docs/assets/versus-ar-dark.svg` و`docs/assets/versus-en-light.svg` و`docs/assets/versus-en-dark.svg` للأرقام المعروضة في الرسم.
+- `scripts/mem-release.Dockerfile` و`scripts/mem-linux.sh` و`justfile` لقياس صورة منشورة بطريقة اختيارية دون إعادة بناء Rust، مع إبقاء قياس المصدر هو الافتراضي.
+- يختبر المدير في `frontend/src/main.tsx` و`frontend/src/features/dashboards/warmScreen.ts` و`frontend/src/features/dashboards/warmScreen.test.ts` تقديم تحميل شيفرة اللوحة عند فتح رابطها المباشر. لا تُقدّم طلبات البيانات. نقارن بنسخة الأساس بالتناوب عبر خادم قياس مؤقت على ١٨٦٣٧، ونتراجع عن التجربة إذا غاب التحسن أو زاد التحميل في صفحات أخرى.
 
 تُعرض الأرقام المقاسة وحدودها وتواريخ المقارنات السابقة. يُعتمد تعديل المنتج عند ظهور فرق قابل للتكرار ومراجعة ملفاته. تُفحص الرسوم باللغتين بعد تحديثها وتُراجع الروابط والتناسق، ثم `just check` بعد دمج الفرع الرئيسي بالتنسيق مع المدير. تُحذف موارد القياس التي أنشأها المسار فقط ويعاد تشغيل الجهاز الافتراضي إلى حالته السابقة بعد انتهاء اختبارات المدير.
