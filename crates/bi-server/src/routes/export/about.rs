@@ -107,6 +107,7 @@ mod tests {
             kind: FilterKind::Text,
             multiple: true,
             allowed_values: Vec::new(),
+            default_values: Vec::new(),
             values_query: None,
             range_to: None,
         }

@@ -209,6 +209,7 @@ mod tests {
             kind: FilterKind::Text,
             multiple: true,
             allowed_values: allowed.iter().map(|v| (*v).to_owned()).collect(),
+            default_values: Vec::new(),
             values_query: None,
             range_to: None,
         }
