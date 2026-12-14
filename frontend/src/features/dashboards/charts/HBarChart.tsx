@@ -13,7 +13,7 @@ import type { ChartData, Series } from './chartData';
 import { figureText } from './figure';
 import { formatNumber } from './format';
 import { computeHBar, type HBar } from './hbar';
-import { Value } from './kpiParts';
+import { Figure, Value } from './kpiParts';
 import { CSS_PALETTE, plotColors } from './palette';
 import { hbarText } from './readerText';
 import { useFittingRows } from './useFit';
@@ -96,7 +96,7 @@ function Footer({ hbar, stamp }: { hbar: HBar; stamp: ReactNode }) {
       <p>
         {t('chart.total')}{' '}
         <span dir="ltr" className="font-mono text-figure">
-          <Value value={hbar.total} money={first?.money === true} decimals={first?.decimals ?? null} />
+          <Figure cell={hbar.total} money={first?.money === true} />
         </span>
       </p>
       {stamp}

@@ -73,3 +73,19 @@ test('no label column or value column asks for them when the result has none to 
   expect(computeHBar(cities, { x: 'city', y: ['gone'], money: [] })).toEqual({ ok: false, problem: { kind: 'missing_column', column: 'gone' } });
   expect(computeHBar(result(['city', 'orders'], []), { x: 'city', y: ['orders'], money: [] })).toEqual({ ok: false, problem: { kind: 'empty' } });
 });
+
+test('a subtotal beyond safe integers does not make the result depend on row order', () => {
+  const max = Number.MAX_SAFE_INTEGER;
+  for (const values of [[max, 2, -max], [max, -max, 2], [2, max, -max], [2, -max, max], [-max, 2, max], [-max, max, 2]]) {
+    const from = result(['city', 'n'], values.map((value, index) => [String(index), value]));
+    expect(bars(from, { x: 'city', y: ['n'], money: [] }).total).toBe(2);
+  }
+});
+
+test('the total uses the source text before the chart rounds it to a number', () => {
+  const visual = { x: 'city', y: ['n'], money: [] };
+  const large = result(['city', 'n'], [['a', '9007199254740992'], ['b', 1]]);
+  expect(bars(large, visual).total).toBe('9007199254740993');
+  const cents = result(['city', 'n'], [['a', '9007199254740993.20'], ['b', '-9007199254740992.10']]);
+  expect(bars(cents, visual).total).toBe('1.10');
+});
