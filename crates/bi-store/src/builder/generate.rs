@@ -17,7 +17,18 @@ use super::{
 pub fn generate_sql(def: &BuilderDef) -> Result<String, BuilderIssue> {
     validate(def)?;
     let mut lines = list_lines("SELECT", &select_items(def));
-    lines.push(format!("FROM {}", quote_name(&def.table)));
+    let table = quote_name(&def.table);
+    if let Some(source) = def.source.as_deref() {
+        lines.push("FROM (".into());
+        lines.extend(
+            generate_sql(source)?
+                .lines()
+                .map(|line| format!("  {line}")),
+        );
+        lines.push(format!(") AS {table}"));
+    } else {
+        lines.push(format!("FROM {table}"));
+    }
     lines.extend(join_lines(def));
     lines.extend(where_lines(def));
     let groups: Vec<String> = def
@@ -51,6 +62,9 @@ fn list_lines(keyword: &str, items: &[String]) -> Vec<String> {
 
 fn breakdown_sql(def: &BuilderDef, breakdown: &Breakdown) -> String {
     let column = column_sql(def, &breakdown.column);
+    if let Some(width) = def.bin_width {
+        return format!("FLOOR({column} / {width}) * {width}");
+    }
     match breakdown.bucket {
         None => column,
         Some(bucket) => bucket_sql(bucket, &column),
@@ -58,6 +72,22 @@ fn breakdown_sql(def: &BuilderDef, breakdown: &Breakdown) -> String {
 }
 
 fn measure_sql(def: &BuilderDef, measure: &Measure) -> String {
+    let value = aggregate_sql(def, measure);
+    if def.running
+        && matches!(measure.func, MeasureFn::Count | MeasureFn::Sum)
+        && let [group] = def.breakdowns.as_slice()
+    {
+        let order = breakdown_sql(def, group);
+        let desc = def.sort.iter().any(|s| {
+            matches!(&s.by, SortKey::Result(r) if r.result == group.alias) && s.dir == SortDir::Desc
+        });
+        let dir = if desc { "DESC" } else { "ASC" };
+        return format!("SUM({value}) OVER (ORDER BY {order} {dir} ROWS UNBOUNDED PRECEDING)");
+    }
+    value
+}
+
+fn aggregate_sql(def: &BuilderDef, measure: &Measure) -> String {
     // Only `count` has no column, as `validate` holds.
     let column = measure.column.as_ref();
     let column = column.map_or_else(String::new, |column| measure_column_sql(def, column));
@@ -147,8 +177,16 @@ fn where_lines(def: &BuilderDef) -> Vec<String> {
     let mut optional = Vec::new();
     for condition in &def.conditions {
         let parts = condition_parts(def, condition);
-        fixed.extend(parts.fixed);
+        if def.any_of.is_some() && !parts.fixed.is_empty() {
+            fixed.push(format!("({})", parts.fixed.join(" AND ")));
+        } else {
+            fixed.extend(parts.fixed);
+        }
         optional.extend(parts.optional);
+    }
+    if let Some(count) = def.any_of {
+        let alternatives: Vec<_> = fixed.drain(..usize::from(count)).collect();
+        fixed.insert(0, format!("({})", alternatives.join(" OR ")));
     }
     if fixed.is_empty() && optional.is_empty() {
         return Vec::new();

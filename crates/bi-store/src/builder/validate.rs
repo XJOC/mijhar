@@ -67,6 +67,7 @@ fn results(def: &BuilderDef) -> impl Iterator<Item = &str> {
 /// The schema and the dashboard's filters are not looked at: both change
 /// after saving.
 pub fn validate(def: &BuilderDef) -> Result<(), BuilderIssue> {
+    super::stages::check(def)?;
     if def.version != 1 {
         return Err(issue("version".to_owned(), Rule::Version));
     }
@@ -123,12 +124,12 @@ fn check_tables(def: &BuilderDef) -> Result<HashSet<&str>, BuilderIssue> {
         if join.and.len() > 9 {
             return Err(issue(format!("{at}.and"), Rule::TooMany));
         }
-        let mut pairs = HashSet::from([(&join.column, &join.ref_column)]);
+        let mut pairs = HashSet::from([(&join.column, &join.ref_column, join.comparison)]);
         for (i, pair) in join.and.iter().enumerate() {
             let key = format!("{at}.and[{i}]");
             named(&pair.column, format!("{key}.column"))?;
             named(&pair.ref_column, format!("{key}.ref_column"))?;
-            if !pairs.insert((&pair.column, &pair.ref_column)) {
+            if !pairs.insert((&pair.column, &pair.ref_column, pair.comparison)) {
                 return Err(issue(key, Rule::Duplicate));
             }
         }

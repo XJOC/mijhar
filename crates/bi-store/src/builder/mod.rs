@@ -12,6 +12,7 @@ mod condition;
 mod condition_sql;
 mod generate;
 mod sql_text;
+mod stages;
 mod text;
 mod validate;
 
