@@ -39,7 +39,7 @@ pub(crate) struct Chart {
 
 /// The mijhar chart for a Metabase `display`, or `None` when there is no
 /// match and the card falls back to a table.
-fn chart_type(display: &str) -> Option<ChartType> {
+pub(crate) fn chart_type(display: &str) -> Option<ChartType> {
     match display {
         "scalar" | "smartscalar" => Some(ChartType::Kpi),
         "line" => Some(ChartType::Line),

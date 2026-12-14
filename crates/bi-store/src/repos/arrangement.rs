@@ -9,10 +9,12 @@
 //! * the reading order (`position`) of an arranged card is the store's: by
 //!   row, then column.
 
+pub mod snapshot;
+
 use std::collections::{HashMap, HashSet};
 use std::ops::RangeInclusive;
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use sqlx::{FromRow, SqliteConnection, SqlitePool};
 
 use crate::error::StoreError;
@@ -25,7 +27,7 @@ use crate::widget_rules::{COLUMNS, HEADING_HEIGHT, HEADING_WIDTH, HEIGHTS, WIDTH
 const ROWS: RangeInclusive<i64> = 1..=10_000;
 
 /// Where one card goes and how big it is, as the arrangement is saved.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Placement {
     pub id: i64,
@@ -51,17 +53,29 @@ pub async fn save(
     cards: &[Placement],
 ) -> Result<(), TabError> {
     let mut tx = widgets::begin_save(pool).await?;
+    save_in(&mut tx, dashboard_id, tab_id, cards).await?;
+    tx.commit().await?;
+    Ok(())
+}
+
+/// Keep the same membership, overlap and ordering checks in a batch.
+pub async fn save_in(
+    conn: &mut SqliteConnection,
+    dashboard_id: i64,
+    tab_id: Option<i64>,
+    cards: &[Placement],
+) -> Result<(), TabError> {
     let found: Option<i64> = sqlx::query_scalar("SELECT id FROM dashboards WHERE id = ?")
         .bind(dashboard_id)
-        .fetch_optional(&mut *tx)
+        .fetch_optional(&mut *conn)
         .await?;
     found.ok_or(StoreError::NotFound)?;
-    tabs::check_card_tab(&mut tx, dashboard_id, tab_id).await?;
+    tabs::check_card_tab(conn, dashboard_id, tab_id).await?;
     let stored: Vec<(i64, ChartType)> =
         sqlx::query_as("SELECT id, chart_type FROM cards WHERE dashboard_id = ? AND tab_id IS ?")
             .bind(dashboard_id)
             .bind(tab_id)
-            .fetch_all(&mut *tx)
+            .fetch_all(&mut *conn)
             .await?;
     judge(cards, &stored.into_iter().collect())?;
     let mut order = cards.to_vec();
@@ -77,10 +91,9 @@ pub async fn save(
         .bind(card.height)
         .bind(position)
         .bind(card.id)
-        .execute(&mut *tx)
+        .execute(&mut *conn)
         .await?;
     }
-    tx.commit().await?;
     Ok(())
 }
 

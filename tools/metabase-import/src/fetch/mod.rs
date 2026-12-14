@@ -4,6 +4,7 @@
 
 mod client;
 mod filter;
+pub mod layouts;
 mod limits;
 mod mail;
 mod output;
