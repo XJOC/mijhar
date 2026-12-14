@@ -1,6 +1,6 @@
 import type { Dispatch, SetStateAction } from 'react';
 
-import type { BuilderBreakdown, BuilderDef, BuilderJoin, ColumnMeasure } from '../../api/builder';
+import type { BuilderBreakdown, BuilderDef, BuilderJoin, ColumnMeasure, ComputedColumn } from '../../api/builder';
 import { t } from '../../i18n';
 import { BreakdownPanel } from './BreakdownPanel';
 import { BuilderEnvProvider, useBuilderEnv, type BuilderEnv } from './BuilderContext';
@@ -80,6 +80,16 @@ function ColumnPickers(props: RouterProps) {
   return null;
 }
 
+function saveCalculation(env: BuilderEnv, index: number | null, column: ComputedColumn) {
+  const next = ops.saveComputed(env.def, index, column);
+  if (index !== null || ops.hasSummary(next)) return next;
+  const base = env.schema.tables.find((t) => t.name === next.table);
+  const columns = next.columns.length ? next.columns : base?.columns.map(({ name }) => ({ table: next.table, name }));
+  if (!columns || columns.length >= 200) return next;
+  const expanded = { ...next, columns: [...columns, { computed: column.name }] };
+  return validateBuilderDef(expanded).length ? next : expanded;
+}
+
 /** Only add unambiguous fields to a new projection. Keep an explicit selection intact. */
 function addTable(env: BuilderEnv, join: BuilderJoin) {
   const next = ops.saveJoin(env.def, null, join);
@@ -117,7 +127,7 @@ function DataPanels(props: RouterProps) {
         <ComputedPanel
           anchor={anchor}
           index={index}
-          onSave={(column) => done(ops.saveComputed(def, index, column))}
+          onSave={(column) => done(saveCalculation(env, index, column))}
           {...(index === null ? {} : { onRemove: () => done(ops.removeComputed(def, index)) })}
           onClose={close}
         />

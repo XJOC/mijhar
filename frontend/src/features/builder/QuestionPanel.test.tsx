@@ -7,6 +7,7 @@ import { ApiError } from '../../api/client';
 import type { BuilderDef } from '../../api/builder';
 import type { DashboardFilter, Schema } from '../../api/types';
 import { t } from '../../i18n';
+import { formula } from './ComputedPanel';
 import { emptyDef } from './defOps';
 import { buildLabelIndex } from './labels';
 import { findMissing } from './missing';
@@ -151,4 +152,11 @@ test('advanced controls appear with the corresponding conditions and grouped tot
   expect(html).toContain(t('builder.filter_note'));
   expect(html).toContain(t('builder.cumulative'));
   expect(render({ ...def, conditions: [], breakdowns: [] })).not.toContain(t('builder.advanced_summary'));
+});
+
+test('quick calculations reject invalid operands and protect division', () => {
+  expect(formula('amount', 'divide', '0', true)).toBe('');
+  expect(formula('amount', 'plus', '1 + 10', true)).toBe('');
+  expect(formula('amount', 'divide', 'units', false)).toBe('amount / NULLIF(units, 0)');
+  expect(formula('amount', 'discount', '15', true)).toBe('amount * (1 - 15 / 100)');
 });
