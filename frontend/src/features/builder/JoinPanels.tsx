@@ -1,19 +1,20 @@
 import { useState } from 'react';
 
 import type { BuilderJoin } from '../../api/builder';
+import type { Schema } from '../../api/types';
 import { Button } from '../../components/Button';
+import { Icon } from '../../components/icons';
 import { t } from '../../i18n';
 import { useBuilderEnv } from './BuilderContext';
 import { joinDirection } from './joinDirection';
 import { JoinSentence } from './JoinSentence';
-import { suggestJoins } from './joinSuggestions';
+import { suggestJoins, type JoinSuggestion } from './joinSuggestions';
 import { JoinGlyph, JoinKeys, validKeys } from './JoinKeys';
 import { tableLabel } from './labels';
-import { GroupHeading, NameSelect, OptionRow, RadioRow, SearchField } from './Options';
+import { GroupHeading, NameSelect, NoMatches, OptionRow, RadioRow, SearchField } from './Options';
 import { Panel, PanelBody, PanelFooter } from './Panel';
 import { Id, Hint, TableName } from './ui';
 import { questionTables } from './validateRefs';
-import { Icon } from '../../components/icons';
 
 interface JoinAddProps {
   anchor: HTMLElement | null;
@@ -21,23 +22,18 @@ interface JoinAddProps {
   onClose: () => void;
 }
 
-function columnsOf(schema: { tables: { name: string; columns: { name: string }[] }[] }, table: string): string[] {
+function columnsOf(schema: Schema, table: string): string[] {
   return schema.tables.find((item) => item.name === table)?.columns.map((column) => column.name) ?? [];
 }
 
-/** "ربط يدوي": a table, a column of a table in the question, and the matching column of the other table. */
-function ManualJoin({ onAdd, search }: { onAdd: (join: BuilderJoin) => void; search: string }) {
-  const { def, schema, labels } = useBuilderEnv();
-  const inQuestion = questionTables(def);
-  const others = schema.tables.filter((table) => !inQuestion.includes(table.name) &&
-    [table.name, tableLabel(labels, table.name)].some((value) => value?.toLowerCase().includes(search.toLowerCase())));
-  const [table, setTable] = useState(others[0]?.name ?? '');
+type ManualProps = JoinAddProps & { initial: string; tables: string[]; back: () => void };
+
+function ManualJoin({ anchor, initial, tables, back, onAdd, onClose }: ManualProps) {
+  const { def, schema } = useBuilderEnv();
+  const [table, setTable] = useState(initial);
   const [from, setFrom] = useState(def.table);
   const [column, setColumn] = useState(columnsOf(schema, def.table)[0] ?? '');
-  const [refColumn, setRefColumn] = useState(columnsOf(schema, others[0]?.name ?? '')[0] ?? '');
-  if (others.length === 0) {
-    return null;
-  }
+  const [refColumn, setRefColumn] = useState(columnsOf(schema, initial)[0] ?? '');
   const pickTable = (next: string) => {
     setTable(next);
     setRefColumn(columnsOf(schema, next)[0] ?? '');
@@ -46,57 +42,127 @@ function ManualJoin({ onAdd, search }: { onAdd: (join: BuilderJoin) => void; sea
     setFrom(next);
     setColumn(columnsOf(schema, next)[0] ?? '');
   };
+  const ready = table !== '' && column !== '' && refColumn !== '';
+  const done = () => {
+    if (ready) onAdd({ table, kind: 'left', from, column, ref_column: refColumn });
+  };
+  return (
+    <Panel title={t('builder.join_manual_title')} anchor={anchor} onBack={back} onClose={onClose}>
+      <PanelBody>
+        <NameSelect label={t('builder.join_from_table')} value={from} names={questionTables(def)} onChange={pickFrom} />
+        <NameSelect label={t('builder.join_from_column')} value={column} names={columnsOf(schema, from)} onChange={setColumn} />
+        <div className="mt-1 border-t border-seam pt-1">
+          <NameSelect label={t('builder.join_table')} value={table} names={tables} placeholder={t('builder.pick_table')} onChange={pickTable} />
+          {table && <NameSelect label={t('builder.join_ref_column')} value={refColumn} names={columnsOf(schema, table)} onChange={setRefColumn} />}
+        </div>
+      </PanelBody>
+      <div className="flex shrink-0 items-center justify-between gap-3 border-t border-seam px-3 py-2.5">
+        <bdi dir="ltr" className="min-w-0 truncate font-mono text-mono-small text-ink-2">
+          {ready && `${column} = ${refColumn}`}
+        </bdi>
+        <Button variant="primary" onClick={done} disabled={!ready} className="max-phone:h-11">{t('builder.join_manual_add')}</Button>
+      </div>
+    </Panel>
+  );
+}
+
+function SuggestedJoin({ suggestion, onAdd }: { suggestion: JoinSuggestion; onAdd: JoinAddProps['onAdd'] }) {
+  const { join, direction } = suggestion;
+  const reverse = direction === 'one_to_many';
+  return (
+    <OptionRow onPick={() => onAdd(join)}>
+      <Icon name="table" className="text-accent-text" />
+      <span className="flex min-w-0 flex-1 flex-col items-start gap-0.5 py-1.5">
+        <span className="max-w-full font-medium text-ink [&>bdi]:text-code"><TableName table={join.table} /></span>
+        <bdi dir="ltr" className="flex max-w-full items-center gap-2 text-muted">
+          <Id className={reverse ? 'max-w-[45%] shrink-0' : ''}>{join.column}</Id>
+          <Icon name="arrowUp" size={16} className={`text-accent-text ${reverse ? '-rotate-90' : 'rotate-90'}`} />
+          <span className="sr-only"> = </span>
+          <Id className={reverse ? '' : 'max-w-[45%] shrink-0'}>{join.ref_column}</Id>
+        </bdi>
+        {reverse && <span className="text-label-small text-warn">{t('builder.join_repeat')}</span>}
+      </span>
+      <Icon name="plus" className="text-accent-text" />
+    </OptionRow>
+  );
+}
+
+interface ChoicesProps {
+  suggestions: JoinSuggestion[];
+  manual: string[];
+  searching: boolean;
+  onAdd: JoinAddProps['onAdd'];
+  onManual: (table: string) => void;
+}
+
+function JoinChoices({ suggestions, manual, searching, onAdd, onManual }: ChoicesProps) {
+  const { def } = useBuilderEnv();
+  if (!suggestions.length && !manual.length) {
+    return searching ? <NoMatches /> : (
+      <p className="px-3 py-2 text-label text-muted">
+        {t('builder.join_none_before')} <TableName table={def.table} /> {t('builder.join_none_after')}
+      </p>
+    );
+  }
   return (
     <>
-      <GroupHeading>{t('builder.join_manual_title')}</GroupHeading>
-      <NameSelect label={t('builder.join_table')} value={table} names={others.map((item) => item.name)} onChange={pickTable} />
-      <NameSelect label={t('builder.join_from_table')} value={from} names={inQuestion} onChange={pickFrom} />
-      <NameSelect label={t('builder.join_from_column')} value={column} names={columnsOf(schema, from)} onChange={setColumn} />
-      <NameSelect label={t('builder.join_ref_column')} value={refColumn} names={columnsOf(schema, table)} onChange={setRefColumn} />
-      <div className="flex justify-end px-3 pt-1 pb-2">
-        <Button onClick={() => onAdd({ table, kind: 'left', from, column, ref_column: refColumn })} disabled={column === '' || refColumn === ''}>
-          {t('builder.join_manual_add')}
-        </Button>
-      </div>
+      {questionTables(def).map((from) => {
+        const rows = suggestions.filter(({ join }) => join.from === from);
+        return rows.length > 0 && (
+          <div key={from}>
+            <GroupHeading>{t('builder.join_suggested')} <TableName table={from} /></GroupHeading>
+            <div className="divide-y divide-seam">
+              {rows.map((row) => <SuggestedJoin key={row.join.table} suggestion={row} onAdd={onAdd} />)}
+            </div>
+          </div>
+        );
+      })}
+      {manual.length > 0 && (
+        <div>
+          <GroupHeading>{t('builder.join_manual_title')}</GroupHeading>
+          {manual.map((name) => (
+            <OptionRow key={name} onPick={() => onManual(name)}>
+              <Icon name="table" size={16} className="text-muted" />
+              <span className="min-w-0 flex-1"><TableName table={name} /></span>
+              <Icon name="chevronForward" size={16} className="text-muted rtl:rotate-180" />
+            </OptionRow>
+          ))}
+        </div>
+      )}
     </>
   );
 }
 
-/** "ربط جدول": the foreign-key suggestions, each with a sentence, then a manual join. */
 export function JoinAddPanel({ anchor, onAdd, onClose }: JoinAddProps) {
   const { def, schema, labels } = useBuilderEnv();
   const [text, setText] = useState('');
-  const suggestions = suggestJoins(def, schema).filter(({ join }) =>
-    [join.table, join.column, join.ref_column, tableLabel(labels, join.table)].some((value) => value?.toLowerCase().includes(text.trim().toLowerCase())),
-  );
+  const [manual, setManual] = useState<string | null>(null);
+  const used = new Set(questionTables(def));
+  const tables = schema.tables.map((table) => table.name).filter((name) => !used.has(name));
+  if (manual !== null) {
+    return <ManualJoin anchor={anchor} initial={manual} tables={tables} onAdd={onAdd} onClose={onClose} back={() => setManual(null)} />;
+  }
+  const needle = text.trim().toLowerCase();
+  const match = (name: string) => name.toLowerCase().includes(needle);
+  const byTable = (name: string) => match(name) || match(tableLabel(labels, name) ?? '');
+  const all = suggestJoins(def, schema);
+  const suggestions = all.filter(({ join }) => byTable(join.table) || match(join.column) || match(join.ref_column));
+  const linked = new Set(all.map(({ join }) => join.table));
+  const others = needle ? tables.filter((name) => !linked.has(name) && byTable(name)) : [];
   return (
     <Panel title={t('builder.join_add')} anchor={anchor} onClose={onClose}>
-      <SearchField value={text} onChange={setText} label={t('builder.join_search')} />
+      {tables.length > 0 && <SearchField value={text} onChange={setText} label={t('builder.join_search')} />}
       <PanelBody>
-        {suggestions.length > 0 ? (
-          <>
-            <GroupHeading>{t('builder.join_suggested')}</GroupHeading>
-            {suggestions.map(({ direction, join }) => (
-              <OptionRow key={join.table} onPick={() => onAdd(join)}>
-                <span className="flex min-w-0 flex-col gap-0.5">
-                  <span className="flex items-center gap-2">
-                    <Icon name="link" size={16} className="text-muted" />
-                    <TableName table={join.table} />
-                  </span>
-                  <span className="text-label text-ink-2 text-pretty">
-                    <JoinSentence join={join} direction={direction} />
-                  </span>
-                </span>
-              </OptionRow>
-            ))}
-          </>
-        ) : (
-          <p className="px-3 text-label text-muted text-pretty">
-            {t('builder.join_none_before')} <Id>{def.table}</Id> {t('builder.join_none_after')}
-          </p>
-        )}
-        <ManualJoin key={text} search={text.trim()} onAdd={onAdd} />
+        {tables.length === 0
+          ? <p className="px-3 py-2 text-label text-muted">{t('builder.join_no_tables')}</p>
+          : <JoinChoices suggestions={suggestions} manual={others} searching={!!needle} onAdd={onAdd} onManual={setManual} />}
       </PanelBody>
+      {tables.length > 0 && (
+        <button type="button" onClick={() => setManual('')}
+          className="flex min-h-12 shrink-0 items-center justify-between gap-2 border-t border-seam-strong px-3 text-control font-medium text-accent-text hover:bg-panel-2">
+          {t('builder.join_manual_title')} <Icon name="chevronForward" className="rtl:rotate-180" />
+        </button>
+      )}
     </Panel>
   );
 }

@@ -1,4 +1,5 @@
 import { COMPARISONS, type Comparison, type BuilderJoin, type JoinKind } from '../../api/builder';
+import { Icon } from '../../components/icons';
 import { Button } from '../../components/Button';
 import { t } from '../../i18n';
 import { useBuilderEnv } from './BuilderContext';
@@ -36,24 +37,28 @@ export function JoinKeys({ join, change }: { join: BuilderJoin; change: (join: B
     else change({ ...join, and: pairs.map((p, i) => i === index - 1 ? { ...p, ...patch } : p) });
   }
   return (
-    <fieldset className="flex min-w-0 shrink-0 flex-col gap-2 pb-2">
+    <fieldset className="join-keys flex min-w-0 shrink-0 flex-col gap-2 pb-2">
       <legend className="px-3 py-2 text-control font-medium">{t('builder.join_keys')}</legend>
       <NameSelect names={sources} label={t('builder.join_from_table')} value={join.from}
         onChange={(from) => change({ ...join, from, column: names(from)[0] ?? '', and: [] })} />
       {[join, ...pairs].map(({ column, ref_column, comparison }, index) => (
-        <div key={index} dir="ltr" className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-end gap-x-1 px-2 [&>div]:min-w-0 [&>div]:px-0 [&>div_select]:text-mono-small [&>div_select]:ps-1.5 [&>div_select]:pe-5">
+        <div key={index} className="grid gap-x-1.5 px-3 phone:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] phone:[direction:ltr] [&>div]:px-0 phone:[&>div]:row-span-2 phone:[&>div]:grid phone:[&>div]:grid-rows-subgrid">
           <NameSelect names={left} value={column} label={join.from} onChange={(next) => update(index, { column: next })} />
-          <select dir="ltr" className="mb-1 h-field w-13 rounded-md border border-seam bg-bg px-1 text-center font-medium" aria-label={t('builder.compare')}
-            value={comparison ?? 'eq'} onChange={(event) => update(index, { comparison: event.target.value as Comparison })}>
-            {Object.entries(signs).map(([key, op]) => <option key={key} value={key}>{op}</option>)}
-          </select>
+          <span dir="ltr" className="relative self-center justify-self-center phone:col-start-2 phone:row-start-2 phone:mb-1.5">
+            <select className="h-field w-15 cursor-pointer appearance-none rounded-md border border-seam bg-bg ps-2 pe-6 text-center font-medium text-ink max-phone:h-11"
+              aria-label={t('builder.compare')} value={comparison ?? 'eq'}
+              onChange={(event) => update(index, { comparison: event.target.value as Comparison })}>
+              {Object.entries(signs).map(([key, op]) => <option key={key} value={key}>{op}</option>)}
+            </select>
+            <Icon name="chevronDown" size={16} className="pointer-events-none absolute end-1.5 top-1/2 -translate-y-1/2 text-ink-2" />
+          </span>
           <NameSelect names={right} value={ref_column} label={join.table} onChange={(next) => update(index, { ref_column: next })} />
-          {index > 0 && <button type="button" className="px-3 text-start text-label text-down"
+          {index > 0 && <button type="button" className="col-span-full justify-self-start text-label text-down"
             onClick={() => change({ ...join, and: pairs.filter((_, i) => i !== index - 1) })}>{t('builder.remove')}</button>}
         </div>
       ))}
       {!validKeys(join) && <p role="alert" className="px-3 text-label text-down">{t('builder.join_duplicate')}</p>}
-      <Button className="mx-3" disabled={pairs.length >= 9} onClick={() =>
+      <Button className="mx-3 max-phone:h-11" disabled={pairs.length >= 9} onClick={() =>
         change({ ...join, and: [...pairs, { column: left[0] ?? '', ref_column: right[0] ?? '' }] })}>
         {t('builder.join_pair')}
       </Button>

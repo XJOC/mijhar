@@ -143,16 +143,19 @@ export function NoMatches() {
 }
 
 /** A field that picks one raw name from a list: left to right, in mono. */
-export function NameSelect({ label, value, names, onChange }: { label: string; value: string; names: readonly string[]; onChange: (name: string) => void }) {
+export function NameSelect({ label, value, names, placeholder, onChange }: { label: string; placeholder?: string; value: string; names: readonly string[]; onChange: (name: string) => void }) {
   return (
     <Field label={label}>
       {(id) => (
         <span className="relative flex min-h-field items-center gap-2 rounded-md border border-seam bg-bg px-2.5 py-1 hover:border-seam-strong focus-within:border-accent max-phone:min-h-11">
           {/* Native selects clip long identifiers. Mirror the value so it can wrap without hiding the arrow. */}
-          <span aria-hidden="true" className="min-w-0 flex-1 font-mono text-code wrap-anywhere"><bdi dir="ltr">{value}</bdi></span>
+          <span aria-hidden="true" className="min-w-0 flex-1 font-mono text-code wrap-anywhere">
+            {value ? <bdi dir="ltr">{value}</bdi> : <span className="font-ui text-control text-muted">{placeholder}</span>}
+          </span>
           <Icon name="chevronDown" size={18} className="text-ink-2" />
           <select id={id} value={value} onChange={(event) => onChange(event.target.value)} dir="ltr"
             className="absolute inset-0 h-full w-full cursor-pointer bg-panel font-mono text-ink opacity-0">
+            {placeholder && <option value="" disabled>{placeholder}</option>}
             {names.map((name) => <option key={name}>{name}</option>)}
           </select>
         </span>
