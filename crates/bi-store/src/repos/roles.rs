@@ -35,6 +35,9 @@ pub struct RoleFolder {
 #[derive(Debug, Clone, PartialEq, Eq, FromRow, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RoleDatabase {
+    /// Absent on the original wire format, which includes SQL access.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub builder_only: bool,
     pub project_id: i64,
 }
 
@@ -300,8 +303,8 @@ async fn write_grants(
     .await
     .map_err(invalid_reference)?;
     sqlx::query(
-        "INSERT INTO role_projects (role_id, project_id) \
-         SELECT ?1, value ->> 'project_id' FROM json_each(?2)",
+        "INSERT INTO role_projects (role_id, project_id, builder_only) \
+         SELECT ?1, value ->> 'project_id', coalesce(value ->> 'builder_only', 0) FROM json_each(?2)",
     )
     .bind(role_id)
     .bind(json_fields::encode(&grants.databases)?)

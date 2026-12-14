@@ -21,7 +21,7 @@ pub async fn for_user(pool: &SqlitePool, user_id: i64) -> Result<UserPermissions
     .fetch_all(pool)
     .await?;
     let databases: Vec<DatabaseGrant> = sqlx::query_as(
-        "SELECT rp.project_id, p.is_active FROM user_roles ur \
+        "SELECT rp.project_id, rp.builder_only, p.is_active FROM user_roles ur \
          JOIN role_projects rp ON rp.role_id = ur.role_id \
          JOIN projects p ON p.id = rp.project_id \
          WHERE ur.user_id = ? ORDER BY rp.project_id",

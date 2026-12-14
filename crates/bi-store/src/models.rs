@@ -144,6 +144,7 @@ pub struct Folder {
 /// A database the user's role grants, and whether it is on.
 #[derive(Debug, Clone, PartialEq, Eq, FromRow)]
 pub struct DatabaseGrant {
+    pub builder_only: bool,
     pub project_id: i64,
     pub is_active: bool,
 }

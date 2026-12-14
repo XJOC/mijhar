@@ -61,6 +61,7 @@ impl World {
             databases: databases
                 .iter()
                 .map(|&project_id| DatabaseGrant {
+                    builder_only: false,
                     project_id,
                     is_active: true,
                 })
@@ -156,6 +157,7 @@ async fn a_grant_says_whether_its_database_is_on() {
     assert_eq!(
         w.effective().await.unwrap().databases,
         [DatabaseGrant {
+            builder_only: false,
             project_id: w.store_db,
             is_active: false,
         }]
@@ -171,4 +173,23 @@ async fn deleting_a_folder_or_a_database_takes_it_from_its_holders() {
     folders::delete(&w.pool, w.hr).await.unwrap();
     projects::delete(&w.pool, w.people_db).await.unwrap();
     assert_eq!(w.effective().await.unwrap(), w.granted(&[], &[], &[]));
+}
+
+#[tokio::test]
+async fn the_authoring_level_is_independent_per_database_and_changes_with_the_role() {
+    let w = world().await.unwrap();
+    let mut input = role("Analysis", vec![build(w.sales)], &[w.store_db, w.people_db]);
+    input.grants.databases[0].builder_only = true;
+    let id = roles::create(&w.pool, &input).await.unwrap().id;
+    w.assign(id).await.unwrap();
+    assert_eq!(roles::get(&w.pool, id).await.unwrap().grants, input.grants);
+    let mut expected = w.granted(&[w.sales], &[w.store_db, w.people_db], &[w.sales]);
+    expected.databases[0].builder_only = true;
+    assert_eq!(w.effective().await.unwrap(), expected);
+    input.grants.databases[0].builder_only = false;
+    roles::update(&w.pool, id, &input).await.unwrap();
+    assert_eq!(
+        w.effective().await.unwrap(),
+        w.granted(&[w.sales], &[w.store_db, w.people_db], &[w.sales])
+    );
 }

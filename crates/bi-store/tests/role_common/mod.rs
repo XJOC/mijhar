@@ -14,7 +14,10 @@ pub fn role(name: &str, folders: Vec<RoleFolder>, databases: &[i64]) -> RoleInpu
 pub fn grants(folders: Vec<RoleFolder>, databases: &[i64]) -> RoleGrants {
     let databases = databases
         .iter()
-        .map(|&project_id| RoleDatabase { project_id })
+        .map(|&project_id| RoleDatabase {
+            builder_only: false,
+            project_id,
+        })
         .collect();
     RoleGrants { folders, databases }
 }
