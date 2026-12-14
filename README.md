@@ -6,7 +6,7 @@
 
 **Lightweight, self-hosted business intelligence.**
 
-A read-only alternative to Metabase with native Arabic and English dashboards.<br />
+A read-only alternative to Metabase that speaks your language, right-to-left included.<br />
 [Mijhar 2.5.0 for Linux](https://github.com/XJOC/mijhar/releases/tag/v2.5.0) starts at **12.25&nbsp;MB** compressed.
 
 [![Release](https://img.shields.io/github/v/release/XJOC/mijhar?style=flat-square&color=4cb5d5)](https://github.com/XJOC/mijhar/releases)
@@ -72,7 +72,7 @@ Only this computer can reach Mijhar with these settings. The `mijhar-data` volum
 
 - **Build one dashboard from several databases.** Write SQL for any supported database or use the visual builder for MySQL and MariaDB. Save questions, choose from 15 visualizations and arrange cards across tabs.
 - **Explore a number.** Click a chart to filter the dashboard or inspect its rows. Follow relationships in the table explorer, then send a link with your filters intact.
-- **Work in Arabic or English.** Arabic layouts run right to left, with localized dates and an optional Saudi riyal symbol. SQL stays left to right.
+- **Use it in any language.** The interface ships complete in English and Arabic, and a new language is one translation file. Right-to-left layouts are first class, and dates follow the chosen language. The optional Saudi riyal symbol is one of the details. SQL stays left to right.
 - **Keep the team informed.** Set email alerts, schedule reports, share a public link or export to Excel, PDF and CSV.
 - **Run a single executable.** Mijhar stores settings in SQLite. Customize your name, logo and colors, then use the query log to investigate slow dashboards.
 - **Control access.** Each person has one role with folder and database permissions. Mijhar opens read-only sessions, checks queries and limits rows, bytes, runtime and concurrency.
@@ -206,6 +206,10 @@ just mem          # memory check
 The plan is in [PROJECT_PLAN.md](PROJECT_PLAN.md), the coding rules in [AGENTS.md](AGENTS.md), and build progress in [docs/progress.md](docs/progress.md). These are in Arabic.
 
 </details>
+
+## Translate Mijhar
+
+The interface ships complete in English and Arabic, and a browser language Mijhar does not list falls back to English. Adding a language takes one JSON file and one line, with no code change. Partial translations are welcome. See [Translating Mijhar](docs/translating.md).
 
 ## Contributing
 
