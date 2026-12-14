@@ -8,8 +8,8 @@
 //! Reading the cache comes after the folder check, so a user only ever gets
 //! a result they could have run.
 
-use std::sync::Arc;
-use std::time::Duration;
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::{Duration, Instant};
 
 use axum::body::Bytes;
 use bi_engine::limits::Output;
@@ -66,7 +66,11 @@ struct Entry {
 }
 
 #[derive(Clone)]
-pub struct ResultCache(Cache<Key, Entry>);
+pub struct ResultCache {
+    entries: Cache<Key, Entry>,
+    // One deadline for the tail of a burst, shared by all request handlers.
+    last_expiry: Arc<Mutex<Option<Instant>>>,
+}
 
 impl ResultCache {
     pub fn new() -> Self {
@@ -74,21 +78,31 @@ impl ResultCache {
     }
 
     fn with_ttl(ttl: Duration) -> Self {
-        Self(
-            Cache::builder()
+        Self {
+            entries: Cache::builder()
                 .max_capacity(MAX_BYTES)
                 .weigher(|key: &Key, entry: &Entry| weight(key, entry))
                 .time_to_live(ttl)
                 .support_invalidation_closures()
                 .build(),
-        )
+            last_expiry: Arc::default(),
+        }
     }
 
-    /// Frees expired and forgotten entries now. `moka` does this only while
-    /// the cache is in use, so without a sweep the last results of a busy
-    /// minute stay in memory through a quiet hour.
-    pub fn sweep(&self) {
-        self.0.run_pending_tasks();
+    /// Keep sweeping during traffic, then wake at the last entry's expiry
+    /// even if it falls between ticks. Moka alone decides what has expired.
+    pub(crate) fn sweep(&self, interval: Duration) -> Duration {
+        let delay = self
+            .last_expiry
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .and_then(|deadline| deadline.checked_duration_since(Instant::now()))
+            .map_or(interval, |left| left.min(interval));
+        self.entries.run_pending_tasks();
+        // Eviction can drop the logical weight to zero while a deferred
+        // reference still holds all the chunks until another maintenance pass.
+        self.entries.run_pending_tasks();
+        delay
     }
 
     pub fn get(&self, widget_id: i64, filters: &FilterValues) -> Option<Vec<Bytes>> {
@@ -108,7 +122,7 @@ impl ResultCache {
     }
 
     fn chunks(&self, key: &Key) -> Option<Vec<Bytes>> {
-        self.0.get(key).map(|entry| entry.chunks.to_vec())
+        self.entries.get(key).map(|entry| entry.chunks.to_vec())
     }
 
     /// Turns a run's output into body chunks, keeping a copy when it is a
@@ -159,7 +173,16 @@ impl ResultCache {
             })
             .collect();
         let body = chunks.to_vec();
-        self.0.insert(key, Entry { scope, chunks });
+        self.entries.insert(key, Entry { scope, chunks });
+        let mut expiry = self
+            .last_expiry
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        *expiry = self
+            .entries
+            .policy()
+            .time_to_live()
+            .map(|ttl| Instant::now() + ttl);
         body
     }
 
@@ -191,13 +214,13 @@ impl ResultCache {
     /// freed by the cache's next maintenance pass.
     fn forget(&self, matches: impl Fn(&Scope) -> bool + Send + Sync + 'static) {
         if let Err(error) = self
-            .0
+            .entries
             .invalidate_entries_if(move |_, entry| matches(&entry.scope))
         {
             // Only possible if the builder above lost
             // `support_invalidation_closures`; clear rather than serve stale.
             tracing::error!(%error, "cache invalidation failed; clearing the cache");
-            self.0.invalidate_all();
+            self.entries.invalidate_all();
         }
     }
 }
@@ -394,16 +417,31 @@ mod tests {
     }
 
     #[test]
+    fn a_sweep_tracks_the_last_cacheable_write_across_handles() {
+        let cache = ResultCache::with_ttl(Duration::from_secs(2));
+        let interval = Duration::from_secs(10);
+        assert_eq!(cache.sweep(interval), interval);
+        cache.keep(OWNER, filters("a"), output(1024, true));
+        assert_eq!(cache.sweep(interval), interval);
+
+        let other = cache.clone();
+        let body = other.keep(OWNER, filters("a"), output(1024, false));
+        assert!(cache.sweep(interval) <= Duration::from_secs(2));
+        assert_eq!(cache.get(1, &filters("a")), Some(body));
+        assert_eq!(cache.sweep(Duration::ZERO), Duration::ZERO);
+    }
+
+    #[test]
     fn an_expired_entry_is_freed_by_a_sweep_without_any_request() {
         let cache = ResultCache::with_ttl(Duration::from_millis(50));
         cache.keep(OWNER, filters("a"), output(1000, false));
-        cache.0.run_pending_tasks();
-        assert!(cache.0.weighted_size() >= 1000);
+        cache.entries.run_pending_tasks();
+        assert!(cache.entries.weighted_size() >= 1000);
 
         std::thread::sleep(Duration::from_millis(150));
-        cache.sweep();
-        assert_eq!(cache.0.weighted_size(), 0);
-        assert_eq!(cache.0.entry_count(), 0);
+        cache.sweep(Duration::from_secs(10));
+        assert_eq!(cache.entries.weighted_size(), 0);
+        assert_eq!(cache.entries.entry_count(), 0);
     }
 
     #[test]
@@ -413,10 +451,10 @@ mod tests {
         for i in 0..40 {
             cache.keep(OWNER, filters(&i.to_string()), output(entry, false));
         }
-        cache.0.run_pending_tasks();
-        assert!(cache.0.weighted_size() <= MAX_BYTES);
+        cache.entries.run_pending_tasks();
+        assert!(cache.entries.weighted_size() <= MAX_BYTES);
         // Thirteen entries of 600 KB fit in 8 MB; fourteen do not.
-        assert!(cache.0.entry_count() <= 13);
-        assert!(cache.0.entry_count() > 0);
+        assert!(cache.entries.entry_count() <= 13);
+        assert!(cache.entries.entry_count() > 0);
     }
 }

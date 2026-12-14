@@ -32,11 +32,8 @@ pub fn spawn(pool: SqlitePool) {
 /// A task on the existing runtime, like `spawn`.
 pub fn spawn_cache_sweep(cache: ResultCache) {
     tokio::spawn(async move {
-        let mut ticker = tokio::time::interval(CACHE_INTERVAL);
-        ticker.set_missed_tick_behavior(MissedTickBehavior::Delay);
         loop {
-            ticker.tick().await;
-            cache.sweep();
+            tokio::time::sleep(cache.sweep(CACHE_INTERVAL)).await;
         }
     });
 }
