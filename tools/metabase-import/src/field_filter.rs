@@ -18,6 +18,7 @@ pub(crate) use self::condition::{Conversion, Widget};
 /// Why a Field Filter was not rewritten. Rendered in Arabic by `report.rs`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum FieldFilterSkip {
+    Destination(&'static str),
     /// A widget other than the three the owner's Metabase uses; holds it.
     Widget(String),
     /// An export from before the script kept `widget-type`.

@@ -155,6 +155,11 @@ pub(crate) fn classify<'a>(card: &'a Card, targets: &'a Targets) -> Result<Nativ
     let (sql, tags) = native(query)?;
     let rewritten = field_filter::rewrite(sql, tags)?;
     let (database, target) = mapped_database(card, targets)?;
+    if rewritten.field_filters > 0
+        && let Some(destination) = target.unsupported_translation_target()
+    {
+        return Err(Skip::FieldFilter(FieldFilterSkip::Destination(destination)));
+    }
     check_sql(&rewritten.sql, &rewritten.variables, target)?;
     Ok(NativeCard {
         card,
