@@ -190,6 +190,7 @@ function keepDefaults(draft: FilterDraft, next: DashboardFilter) {
   const defaults = original?.default_values;
   if (!original || !defaults?.length || original.name !== next.name || original.kind !== next.kind) return;
   if (sourceOf(original) !== draft.source || (!next.multiple && defaults.length > 1)) return;
+  if (draft.source === 'typed' && next.multiple && defaults.some((value) => /[,،]/.test(value))) return;
   if (next.allowed_values.length && !defaults.every((value) => next.allowed_values.includes(value))) return;
   if (original.values_query?.project_id !== next.values_query?.project_id || original.values_query?.sql !== next.values_query?.sql) return;
   next.default_values = defaults;

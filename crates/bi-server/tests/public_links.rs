@@ -417,7 +417,9 @@ async fn marked_board(pool: &SqlitePool) -> R<(i64, i64, i64)> {
         project_id: beta,
         sql: format!("SELECT 1 /* {MARKER} */"),
     };
-    let filters = vec![text_filter("mijhar_var_city", Some(values))];
+    let mut city = text_filter("mijhar_var_city", Some(values));
+    city.default_values = vec!["MIJHAR_INITIAL_CITY".into()];
+    let filters = vec![city];
     let dashboard = dashboard(pool, folder, "Board", filters).await?;
     let mut with_rows = card(
         alpha,
@@ -454,6 +456,7 @@ async fn the_page_and_the_runs_show_no_sql_no_project_and_no_filter_name() {
             MARKER,
             "MIJHAR_PROJECT_",
             "MIJHAR_FOLDER_NAME",
+            "MIJHAR_INITIAL_CITY",
             "mijhar_var_city",
         ] {
             assert!(!text.contains(secret), "{secret} in {text}");
@@ -465,6 +468,7 @@ async fn the_page_and_the_runs_show_no_sql_no_project_and_no_filter_name() {
         "sql_query",
         "rows_sql",
         "values_query",
+        "default_values",
         "project_id",
         "name",
         "dashboard_id",
@@ -633,7 +637,9 @@ async fn a_body_cannot_change_the_saved_filters() {
     let pool = &server.pool;
     let project = project(pool, "alpha", "alpha", 10_000).await.unwrap();
     let folder = folder(pool, None, "Folder").await.unwrap();
-    let filters = vec![text_filter("city", None), text_filter("other", None)];
+    let mut city = text_filter("city", None);
+    city.default_values = vec!["Initial".into()];
+    let filters = vec![city, text_filter("other", None)];
     let dashboard = dashboard(pool, folder, "Board", filters).await.unwrap();
     let sql = "SELECT {{city}} AS city";
     let run_card = widget(pool, dashboard, &card(project, ChartType::Table, sql))

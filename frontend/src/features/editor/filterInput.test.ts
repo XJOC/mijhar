@@ -212,6 +212,15 @@ describe('a period of two date filters', () => {
 describe('editing a filter with imported defaults', () => {
   const filter = { name: 'tier', label: 'Tier', kind: 'text' as const, multiple: false, allowed_values: ['a', 'b'], default_values: ['a'] };
 
+  it('drops a literal comma when changing a single text box into a comma-separated list', () => {
+    for (const text of ['one,two', 'one،two']) {
+      const [original] = toDrafts([{ ...filter, allowed_values: [], default_values: [text] }]);
+      if (!original) throw new Error('Expected a filter draft');
+      expect(toFilters([original])[0]?.default_values).toEqual([text]);
+      expect(toFilters([{ ...original, multiple: true }])[0]).not.toHaveProperty('default_values');
+    }
+  });
+
   it('preserves a default when renaming the label and removes it if the value no longer fits', () => {
     const [original] = toDrafts([filter]);
     if (!original) throw new Error('Expected a filter draft');
