@@ -1,6 +1,8 @@
 //! The built web UI, served by the binary itself. `/api/*` belongs to the
 //! API alone: an unknown API path gets the JSON 404, never the page.
 
+mod encoding;
+
 use std::borrow::Cow;
 use std::fmt::Write as _;
 
@@ -16,12 +18,12 @@ use crate::error::AppError;
 use crate::identity::{self, page};
 use crate::state::AppState;
 
-/// Release builds embed the folder at compile time; debug builds read it from
-/// disk on each request. `allow_missing` lets clippy and the tests compile on
+/// The web build packs one copy of each asset into dist/embedded.
+/// Debug builds read it from disk on each request. `allow_missing` lets clippy and the tests compile on
 /// a checkout where the UI was never built: such a binary answers UI paths
 /// with 404.
 #[derive(RustEmbed)]
-#[cfg_attr(not(test), folder = "../../frontend/dist/")]
+#[cfg_attr(not(test), folder = "../../frontend/dist/embedded/")]
 #[cfg_attr(test, folder = "tests/fixtures/dist/")]
 #[allow_missing = true]
 struct Dist;
@@ -62,6 +64,17 @@ pub(crate) async fn serve(
     if is_api || !(method == Method::GET || method == Method::HEAD) {
         return not_found();
     }
+    let asset = path.trim_start_matches('/');
+    if asset.starts_with(HASHED_DIR) {
+        // The .gz suffix is private to the embedded tree. Only expose the
+        // URL referenced by the page, including to clients using identity.
+        if asset.ends_with(".gz") {
+            return not_found();
+        }
+        if let Some(file) = Dist::get(&format!("{asset}.gz")) {
+            return encoding::serve(asset, file.data, &file.metadata.sha256_hash(), &request).await;
+        }
+    }
     let Some((name, file)) = lookup(path) else {
         return not_found();
     };
@@ -73,7 +86,7 @@ pub(crate) async fn serve(
         hash = Sha256::digest(page.as_bytes()).into();
         data = Cow::Owned(page.into_bytes());
     }
-    respond(name, data, &etag(&hash), &request)
+    respond(name, data, &etag(&hash, false), &request)
 }
 
 /// `index.html` under the organization's identity, read on every load; `None`
@@ -150,9 +163,12 @@ fn respond(name: &str, data: Cow<'static, [u8]>, etag: &str, request: &HeaderMap
 
 /// The first half of the SHA-256 that `rust-embed` computes at build time:
 /// enough to tell two versions of a file apart.
-fn etag(hash: &[u8; 32]) -> String {
-    let mut tag = String::with_capacity(34);
+fn etag(hash: &[u8; 32], gzip: bool) -> String {
+    let mut tag = String::with_capacity(39);
     tag.push('"');
+    if gzip {
+        tag.push_str("gzip-");
+    }
     for byte in &hash[..16] {
         // Writing to a `String` cannot fail.
         let _ = write!(tag, "{byte:02x}");
