@@ -26,6 +26,15 @@ function checkJoins(def: BuilderDef, report: Report): void {
     report(`${at}.from`, seen.includes(join.from) ? null : 'unknown_ref');
     report(`${at}.column`, nameRule(join.column));
     report(`${at}.ref_column`, nameRule(join.ref_column));
+    const pairs = join.and ?? [];
+    if (pairs.length > 9) report(`${at}.and`, 'too_many');
+    const prior = [join, ...pairs];
+    pairs.forEach((pair, i) => {
+      const key = `${at}.and[${String(i)}]`;
+      report(`${key}.column`, nameRule(pair.column));
+      report(`${key}.ref_column`, nameRule(pair.ref_column));
+      if (prior.slice(0, i + 1).some((p) => p.column === pair.column && p.ref_column === pair.ref_column)) report(key, 'duplicate');
+    });
     seen.push(join.table);
   });
 }

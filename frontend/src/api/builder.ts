@@ -31,6 +31,7 @@ export interface BuilderJoin {
   column: string;
   /** A column of `table`. */
   ref_column: string;
+  and?: { column: string; ref_column: string }[];
 }
 
 export type ComputedType = 'number' | 'text' | 'date';

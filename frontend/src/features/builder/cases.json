@@ -6,6 +6,11 @@
     "sql": "SELECT CAST(DATE_FORMAT(`orders`.`created_at`, '%Y-%m-01') AS DATE) AS `month`,\n       SUM(`orders`.`total` - `orders`.`discount`) AS `revenue`,\n       COUNT(*) AS `orders_count`\nFROM `orders`\nLEFT JOIN `customers` ON `customers`.`id` = `orders`.`customer_id`\nWHERE `orders`.`status` = 'completed'\n  AND `orders`.`created_at` >= CAST(DATE_FORMAT(CURDATE(), '%Y-%m-01') AS DATE) - INTERVAL 11 MONTH\n  AND `orders`.`created_at` < CAST(DATE_FORMAT(CURDATE(), '%Y-%m-01') AS DATE) + INTERVAL 1 MONTH\n  [[AND `customers`.`city` IN ({{city}})]]\nGROUP BY CAST(DATE_FORMAT(`orders`.`created_at`, '%Y-%m-01') AS DATE)\nORDER BY `month` ASC"
   },
   {
+    "name": "two keys on the same joined table",
+    "def": {"version": 1, "table": "orders", "joins": [{"table": "customers", "kind": "left", "from": "orders", "column": "customer_id", "ref_column": "id", "and": [{"column":"shop", "ref_column":"store"}]}], "computed": [], "conditions": [], "measures": [], "breakdowns": [], "columns": [], "sort": [], "limit": null},
+    "sql": "SELECT `orders`.*\nFROM `orders`\nLEFT JOIN `customers` ON `customers`.`id` = `orders`.`customer_id` AND `customers`.`store` = `orders`.`shop`"
+  },
+  {
     "name": "a table alone",
     "def": {"version": 1, "table": "orders", "joins": [], "computed": [], "conditions": [], "measures": [], "breakdowns": [], "columns": [], "sort": [], "limit": null},
     "sql": "SELECT `orders`.*\nFROM `orders`"

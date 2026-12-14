@@ -3,6 +3,18 @@ import { describe, expect, it } from 'vitest';
 import { generateSql, type SqlSource } from './generate';
 import { bareDef, contractDef } from './testDefs';
 
+import { validateBuilderDef } from './validate';
+
+it('rejects duplicate or unwanted additional keys before the preview', () => {
+  const def = contractDef();
+  const join = def.joins[0];
+  if (join === undefined) throw new Error('missing fixture');
+  join.and = [{ column: join.column, ref_column: join.ref_column }];
+  expect(validateBuilderDef(def)).toContainEqual({ path: 'joins[0].and[0]', rule: 'duplicate' });
+  join.and = [{ column: 'shop', ref_column: 'bad`name' }];
+  expect(validateBuilderDef(def)).toContainEqual({ path: 'joins[0].and[0].ref_column', rule: 'forbidden_text' });
+});
+
 function sources(sql: ReturnType<typeof generateSql>): (SqlSource | null)[] {
   return sql.lines.map((line) => line.source);
 }

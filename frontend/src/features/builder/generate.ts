@@ -84,7 +84,9 @@ function selectItems(def: BuilderDef): Item[] {
 function joinLines(def: BuilderDef): SqlLine[] {
   return def.joins.map((join, index) => {
     const kind = join.kind === 'inner' ? 'INNER' : 'LEFT';
-    const on = `${quoteName(join.table)}.${quoteName(join.ref_column)} = ${quoteName(join.from)}.${quoteName(join.column)}`;
+    const on = [join, ...(join.and ?? [])]
+      .map((pair) => `${quoteName(join.table)}.${quoteName(pair.ref_column)} = ${quoteName(join.from)}.${quoteName(pair.column)}`)
+      .join(' AND ');
     return { text: `${kind} JOIN ${quoteName(join.table)} ON ${on}`, source: { kind: 'join', index } };
   });
 }

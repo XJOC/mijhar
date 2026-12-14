@@ -48,6 +48,11 @@ function columnMissing(def: BuilderDef, schema: Schema): Missing[] {
       found.push({ source, what: 'column', table: join.table, column: join.ref_column });
     } else if (schema.tables.some((t) => t.name === join.from) && !hasColumn(schema, join.from, join.column)) {
       found.push({ source, what: 'column', table: join.from, column: join.column });
+    } else {
+      for (const pair of join.and ?? []) {
+        if (!hasColumn(schema, join.table, pair.ref_column)) found.push({ source, what: 'column', table: join.table, column: pair.ref_column });
+        if (!hasColumn(schema, join.from, pair.column)) found.push({ source, what: 'column', table: join.from, column: pair.column });
+      }
     }
   });
   def.conditions.forEach((c, index) => check({ kind: 'condition', index }, c.column));
