@@ -6,14 +6,12 @@ import { MarkButton, markRowClass } from '../MarkButton';
 import { moveMarkFocus } from '../drill';
 import { useMarks, type Marks } from '../drillContext';
 import { resolveAxes } from './axes';
-import { barStyle } from './BarList';
+import { barStyle, BarValue } from './BarList';
 import { ChartLegend } from './ChartLegend';
 import { ChartProblemView } from './ChartProblemView';
-import type { ChartData, Series } from './chartData';
-import { figureText } from './figure';
 import { formatNumber } from './format';
-import { computeHBar, type HBar } from './hbar';
-import { Figure, Value } from './kpiParts';
+import { barFigure, computeHBar, type HBar } from './hbar';
+import { Figure } from './kpiParts';
 import { CSS_PALETTE, plotColors } from './palette';
 import { hbarText } from './readerText';
 import { useFittingRows } from './useFit';
@@ -30,21 +28,10 @@ interface HBarChartProps {
   stamp?: ReactNode;
 }
 
-function BarValue({ series, index, className }: { series: Series; index: number; className: string }) {
-  const value = series.values[index] ?? null;
-  return (
-    <span dir="ltr" className={`font-mono whitespace-nowrap ${className}`}>
-      {value === null ? t('value.null') : <Value value={value} money={series.money} decimals={series.decimals} />}
-    </span>
-  );
-}
-
 interface RowProps {
-  data: ChartData;
+  hbar: HBar;
   index: number;
-  largest: number;
   colors: readonly string[];
-  comparison: readonly boolean[];
   marks: Marks;
 }
 
@@ -53,7 +40,9 @@ interface RowProps {
  * track's start. One series is a 16px bar with its value at its end; several
  * are 8px bars, each with its own value. In a narrow cell the row stacks.
  */
-function Row({ data, index, largest, colors, comparison, marks }: RowProps) {
+function Row({ hbar, index, colors, marks }: RowProps) {
+  const { result, data, largest, comparison } = hbar;
+  const text = barFigure(result, data, index);
   const multi = data.series.length > 1;
   const label = data.shown[index] ?? '';
   const [first] = data.series;
@@ -62,12 +51,16 @@ function Row({ data, index, largest, colors, comparison, marks }: RowProps) {
       data-row
       className={`${markRowClass(marks, index)} col-span-2 grid grid-cols-subgrid @max-[292px]:col-span-1 @max-[292px]:flex @max-[292px]:flex-col @max-[292px]:gap-1 @max-[292px]:py-1.25`}
     >
-      <MarkButton marks={marks} index={index} name={label} figure={figureText(first, index)} />
+      <MarkButton marks={marks} index={index} name={label} figure={text} />
       <span className="flex min-w-0 max-w-[40cqi] items-baseline gap-2.5 self-center py-1.25 @max-[292px]:max-w-none @max-[292px]:justify-between @max-[292px]:py-0">
         <span className="truncate" title={label}>
           {label}
         </span>
-        {!multi && first !== undefined && <BarValue series={first} index={index} className="hidden text-figure text-ink-2 @max-[292px]:inline" />}
+        {!multi && first !== undefined && (
+          <span dir="ltr" className="hidden font-mono text-figure whitespace-nowrap text-ink-2 @max-[292px]:inline">
+            <BarValue text={text} money={first.money} />
+          </span>
+        )}
       </span>
       <span className="flex flex-col justify-center gap-0.5 border-s border-seam-strong py-1.25 @max-[292px]:border-s-0 @max-[292px]:py-0">
         {data.series.map((series, k) => (
@@ -77,11 +70,12 @@ function Row({ data, index, largest, colors, comparison, marks }: RowProps) {
               className={`block min-w-px rounded-e-[3px] ${multi ? 'h-2' : 'h-4 @max-[292px]:h-2'} w-(--bar-inline) @max-[292px]:w-(--bar-stacked)`}
               style={{ ...barStyle(series.values[index] ?? null, largest), backgroundColor: colors[k] } as CSSProperties}
             />
-            <BarValue
-              series={series}
-              index={index}
-              className={`${multi ? 'text-mono-small' : 'text-figure @max-[292px]:hidden'} ${comparison[k] === true ? 'text-muted' : 'text-ink-2'}`}
-            />
+            <span
+              dir="ltr"
+              className={`font-mono whitespace-nowrap ${multi ? 'text-mono-small' : 'text-figure @max-[292px]:hidden'} ${comparison[k] === true ? 'text-muted' : 'text-ink-2'}`}
+            >
+              <BarValue text={k === 0 ? text : barFigure(result, data, index, k)} money={series.money} />
+            </span>
           </span>
         ))}
       </span>
@@ -121,7 +115,7 @@ function Body({ hbar, title, rows, stamp, marks }: { hbar: HBar; title: string; 
         className="grid min-h-0 flex-1 grid-cols-[minmax(56px,max-content)_minmax(0,1fr)] content-start gap-x-2.5 overflow-hidden pt-0.5 text-control @max-[292px]:grid-cols-1"
       >
         {data.labels.slice(0, shown).map((label, index) => (
-          <Row key={`${String(index)}-${label}`} data={data} index={index} largest={hbar.largest} colors={colors} comparison={hbar.comparison} marks={marks} />
+          <Row key={`${String(index)}-${label}`} hbar={hbar} index={index} colors={colors} marks={marks} />
         ))}
         {dropped > 0 && <li className="col-span-full pt-1.5 text-label-small text-muted">{plural('hbar.more', dropped, formatNumber(dropped))}</li>}
       </ul>

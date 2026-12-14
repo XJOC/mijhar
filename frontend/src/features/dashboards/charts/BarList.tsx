@@ -1,15 +1,15 @@
 import type { CSSProperties, ReactNode } from 'react';
 
 import type { QueryResult } from '../../../api/types';
+import { Amount } from '../../../components/Riyal';
 import { t } from '../../../i18n';
 import { MarkButton, markRowClass } from '../MarkButton';
 import { moveMarkFocus } from '../drill';
 import type { Marks } from '../drillContext';
 import { barWidth } from './barLayout';
 import type { ChartData } from './chartData';
-import { figureText } from './figure';
-import { barTotal } from './hbar';
-import { Figure, Value } from './kpiParts';
+import { barFigure, barTotal } from './hbar';
+import { Figure } from './kpiParts';
 
 /** Both widths, so the cell's container query picks one without a re-render. */
 export function barStyle(value: number | null, largest: number): CSSProperties {
@@ -17,6 +17,13 @@ export function barStyle(value: number | null, largest: number): CSSProperties {
     '--bar-inline': `${barWidth(value, largest, 'inline').toFixed(1)}%`,
     '--bar-stacked': `${barWidth(value, largest, 'stacked').toFixed(1)}%`,
   } as CSSProperties;
+}
+
+export function BarValue({ text, money }: { text: string | null; money: boolean }) {
+  if (text === null) {
+    return <>{t('value.null')}</>;
+  }
+  return money ? <Amount>{text}</Amount> : <>{text}</>;
 }
 
 interface BarListProps {
@@ -36,7 +43,6 @@ interface BarListProps {
 export function BarList({ result, data, marks, stamp }: BarListProps) {
   const values = data.series[0]?.values ?? [];
   const money = data.series[0]?.money === true;
-  const decimals = data.series[0]?.decimals ?? null;
   const largest = Math.max(0, ...values.map((value) => value ?? 0));
   const total = barTotal(result, data);
   // The rows scroll and the footer stays: in a short cell the total and its time remain in view.
@@ -48,12 +54,13 @@ export function BarList({ result, data, marks, stamp }: BarListProps) {
       >
         {data.labels.map((label, index) => {
           const value = values[index] ?? null;
+          const text = barFigure(result, data, index);
           return (
             <li
               key={`${String(index)}-${label}`}
               className={`${marks.active && marks.target(index) !== null ? 'col-span-2 grid grid-cols-subgrid items-center' : 'contents'} ${markRowClass(marks, index)} @max-[292px]:col-span-1 @max-[292px]:grid @max-[292px]:grid-cols-[minmax(0,1fr)_auto] @max-[292px]:items-center @max-[292px]:gap-x-2.5 @max-[292px]:gap-y-1`}
             >
-              <MarkButton marks={marks} index={index} name={label} figure={figureText(data.series[0], index)} />
+              <MarkButton marks={marks} index={index} name={label} figure={text} />
               <span className="max-w-40 truncate @max-[292px]:max-w-none" title={label}>
                 {label}
               </span>
@@ -67,7 +74,7 @@ export function BarList({ result, data, marks, stamp }: BarListProps) {
                   dir="ltr"
                   className="font-mono text-figure whitespace-nowrap text-ink-2 @max-[292px]:col-start-2 @max-[292px]:row-start-1"
                 >
-                  {value === null ? t('value.null') : <Value value={value} money={money} decimals={decimals} />}
+                  <BarValue text={text} money={money} />
                 </span>
               </span>
             </li>

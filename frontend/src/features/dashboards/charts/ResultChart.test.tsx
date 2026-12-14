@@ -20,7 +20,11 @@ test.each([
   const list = <ResultChart result={result} visual={visual} type="bar" label="n" cols={2} rows={2} />;
   const horizontal = <HBarChart result={result} visual={visual} title="n" rows={2} />;
   for (const chart of [list, horizontal]) {
-    const footer = renderToStaticMarkup(chart).split(t('chart.total'))[1];
+    const [body, footer] = renderToStaticMarkup(chart).split(t('chart.total'));
+    if (total === '1.10') {
+      expect(body).toContain('9,007,199,254,740,993.20');
+      expect(body).toContain('−9,007,199,254,740,992.10');
+    }
     expect(footer).toContain(`>${total}<`);
   }
 });

@@ -98,3 +98,11 @@ test('funnel: the first step, the last, its share of the first, and the biggest 
   const one = ok(computeFunnel(result(['step', 'sessions'], [['زيارة', 10]]), { x: 'step', y: ['sessions'], money: [] })).funnel;
   expect(funnelText(one)).toBe('قمع من مرحلة واحدة: زيارة 10.');
 });
+
+test('horizontal bars read the original decimal labels at the extremes', () => {
+  const source = result(['city', 'n'], [['a', '9007199254740993.20'], ['b', '-9007199254740992.10']]);
+  const bars = ok(computeHBar(source, { x: 'city', y: ['n'], money: [] })).hbar;
+  const spoken = hbarText('Sales', bars);
+  expect(spoken).toContain('9,007,199,254,740,993.20');
+  expect(spoken).toContain('−9,007,199,254,740,992.10');
+});

@@ -5,7 +5,7 @@ import type { Combo } from './combo';
 import { formatCell, formatFixed, formatNumber, formatShare } from './format';
 import type { Funnel } from './funnel';
 import type { Gauge } from './gauge';
-import type { HBar } from './hbar';
+import { barFigure, type HBar } from './hbar';
 import { changeTone, type ChangeTone } from './kpi';
 import type { KpiSeries } from './kpiSeries';
 import type { Progress } from './progress';
@@ -101,10 +101,6 @@ function extremes(values: readonly (number | null)[]): { high: number; low: numb
   return { high: high.index, low: low.index };
 }
 
-function labelled(label: string | undefined, value: number | null | undefined, money: boolean, decimals: number | null): string {
-  return `${label ?? ''} ${amount(value === null || value === undefined ? t('value.null') : formatFixed(value, decimals), money)}`;
-}
-
 export function hbarText(title: string, hbar: HBar): string {
   const { data } = hbar;
   const first = data.series[0];
@@ -122,7 +118,10 @@ export function hbarText(title: string, hbar: HBar): string {
   if (first === undefined || ends === null) {
     return head;
   }
-  const at = (index: number) => labelled(data.labels[index], first.values[index], first.money, first.decimals);
+  const at = (index: number) => {
+    const text = barFigure(hbar.result, data, index) ?? t('value.null');
+    return `${data.labels[index] ?? ''} ${amount(text, first.money)}`;
+  };
   return `${head} ${say('reader.hbar_range', { high: at(ends.high), low: at(ends.low) })}`;
 }
 

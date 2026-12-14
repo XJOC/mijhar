@@ -1,10 +1,13 @@
 import type { QueryResult, VisualConfig } from '../../../api/types';
 import { toChartData, type ChartData } from './chartData';
+import { figureText } from './figure';
+import { formatNumber, isDecimalText } from './format';
 import { isComparison } from './palette';
 import { addValue, decimalText, pivotValue, type Decimal } from './pivotTotals';
 import type { ChartProblem } from './problem';
 
 export interface HBar {
+  result: QueryResult;
   /** The label column and one series per value column, as the chart types share them. */
   data: ChartData;
   /** The longest bar's value over every series: the scale all bars share. */
@@ -16,6 +19,21 @@ export interface HBar {
 }
 
 export type HBarResult = { ok: true; hbar: HBar } | { ok: false; problem: ChartProblem };
+
+/** Only use source cells for real series. The folded "Other" series has no source column. */
+export function barFigure(result: QueryResult, data: ChartData, row: number, at = 0): string | null {
+  const series = data.series[at];
+  if (series === undefined || series.values[row] === null || series.values[row] === undefined) {
+    return null;
+  }
+  if (!data.other || at !== data.series.length - 1) {
+    const cell = result.rows[row]?.[result.columns.indexOf(series.name)];
+    if (typeof cell === 'string' && isDecimalText(cell)) {
+      return formatNumber(cell);
+    }
+  }
+  return figureText(series, row);
+}
 
 /** Bar lengths may be rounded to doubles, but the footer needs the original cells. */
 export function barTotal(result: QueryResult, data: ChartData): number | string {
@@ -50,6 +68,7 @@ export function computeHBar(result: QueryResult, visual: VisualConfig): HBarResu
   return {
     ok: true,
     hbar: {
+      result,
       data,
       largest: Math.max(0, ...data.series.flatMap((series) => series.values.map((value) => value ?? 0))),
       total: barTotal(result, data),
