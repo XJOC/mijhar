@@ -165,9 +165,9 @@ export function ExportPanel({ busy, ...rest }: ExportPanelProps) {
 
   return (
     <div ref={root} className="relative">
-      <button ref={button} type="button" aria-haspopup="dialog" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(!open)} className={buttonClass()}>
+      <button ref={button} type="button" title={t('export.open')} aria-haspopup="dialog" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(!open)} className={buttonClass()}>
         <Icon name="download" />
-        {t('export.open')}
+        <span className="max-phone:sr-only">{t('export.open')}</span>
         <Icon name="chevronDown" size={16} className="max-phone:hidden" />
       </button>
       {open && <Sheet id={panelId} disabled={busy} onClose={close} {...rest} />}

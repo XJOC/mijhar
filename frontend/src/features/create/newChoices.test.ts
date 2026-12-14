@@ -106,6 +106,15 @@ describe('the new question’s address', () => {
     expect(newQuestionAddress(4, { sql: true, databaseId: 7 })).toBe('/questions/new?folder=4&sql=1&database=7');
   });
 
+  it('keeps the active database for both editors and scopes the open table to the builder', () => {
+    const choices = newChoices(TREE(true), false, { dashboardId: null, folderId: 4 }, true) as NewChoices;
+    const here = { pathname: '/data/7/order%20items', search: '' };
+    const source = { databaseId: 7, table: 'order items' };
+    expect(newItemAddress({ key: 'question', disabled: false }, choices, here, source)).toBe('/questions/new?folder=4&database=7&table=order+items');
+    expect(newItemAddress({ key: 'sql', disabled: false }, choices, here, source)).toBe('/questions/new?folder=4&sql=1&database=7');
+    expect(newQuestionAddress(4, { table: 'order items' })).toBe('/questions/new?folder=4');
+  });
+
   it('routes "جديد › سؤال" and "جديد › استعلام SQL" with the suggested folder and no database override', () => {
     const choices = newChoices(TREE(true), false, { dashboardId: null, folderId: 4 }, true) as NewChoices;
     const items = newItems(choices, true);

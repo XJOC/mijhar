@@ -9,7 +9,7 @@ import type { RoutePlace } from './currentProject';
 import { FilterField } from './FilterField';
 import { BuildMark, FolderBranch, FolderContents, type TreeContext } from './FolderBranch';
 import { groupHeadClass } from './navStyles';
-import { filterProjects, FILTER_PROJECTS_OVER, folderKey, openPath } from './treeModel';
+import { filterProjects, folderKey, needsTreeFilter, openPath } from './treeModel';
 import { useOpen } from './useOpen';
 
 /** "مشروع جديد": the home page opens the strip that makes one. */
@@ -37,7 +37,7 @@ interface ProjectsTreeProps {
 /**
  * The projects the person may see, each with its folders nested as deep as
  * they go. With one project its level is skipped: its name heads the group and
- * what is in it sits under it. Past eight projects a filter field heads the
+ * what is in it sits under it. Past eight items a filter field heads the
  * group. The folders on the way to the open dashboard start open, and on a
  * folder page those above it: that folder's content is the page itself.
  */
@@ -47,14 +47,14 @@ export function ProjectsTree({ projects, place, canCreate }: ProjectsTreeProps) 
   const shown = filterProjects(projects, text);
   const way = openPath(projects, place);
   const open = useOpen(new Set([...way].filter((id) => id !== place.folderId).map(folderKey)), filtering);
-  const context: TreeContext = { place, way, open, marks: !canCreate };
+  const context: TreeContext = { place, way, open, filtering, marks: !canCreate };
   const only = projects.length === 1 ? projects[0] : undefined;
 
-  if (only !== undefined) {
-    return (
-      <section aria-label={only.name}>
-        <div className={groupHeadClass}>
-          <h2 className="min-w-0 truncate">
+  return (
+    <section aria-label={only?.name ?? t('tree.projects')}>
+      <div className={groupHeadClass}>
+        <h2 className="min-w-0 truncate">
+          {only === undefined ? t('tree.projects') : (
             <Link
               to={`/folders/${String(only.id)}`}
               aria-current={place.folderId === only.id ? 'page' : undefined}
@@ -62,30 +62,25 @@ export function ProjectsTree({ projects, place, canCreate }: ProjectsTreeProps) 
             >
               {only.name}
             </Link>
-          </h2>
-          {canCreate && <NewProject />}
-          {context.marks && only.can_build === true && <span className="ms-auto"><BuildMark /></span>}
-        </div>
-        <FolderContents folder={only} context={context} hung={false} />
-      </section>
-    );
-  }
-  return (
-    <section aria-label={t('tree.projects')}>
-      <div className={groupHeadClass}>
-        <h2>{t('tree.projects')}</h2>
+          )}
+        </h2>
         {canCreate && <NewProject />}
+        {context.marks && only?.can_build === true && <span className="ms-auto"><BuildMark /></span>}
       </div>
       {projects.length === 0 && <p className="px-2.5 text-label text-muted">{t('workspace.empty')}</p>}
-      {projects.length > FILTER_PROJECTS_OVER && <FilterField label={t('tree.filter_projects')} value={text} onChange={setText} />}
+      {(filtering || needsTreeFilter(projects)) && <FilterField label={t('tree.filter_projects')} value={text} onChange={setText} />}
       {filtering && shown.length === 0 && <p className="px-2.5 py-2 text-label text-muted">{t('tree.no_match')}</p>}
-      <ul>
-        {shown.map((project) => (
-          <li key={project.id}>
-            <FolderBranch folder={project} context={context} top />
-          </li>
-        ))}
-      </ul>
+      {only && shown[0] ? (
+        <FolderContents folder={shown[0]} context={context} hung={false} />
+      ) : (
+        <ul>
+          {shown.map((project) => (
+            <li key={project.id}>
+              <FolderBranch folder={project} context={context} top />
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }

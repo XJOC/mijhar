@@ -131,13 +131,18 @@ interface HeaderProps {
 function QuestionEditorHeader({ question, folders, state, leads }: HeaderProps) {
   const words = useSubjectText();
   const { draft, filters, folderId, setFolderId, looks, backTo } = state;
+  const { note } = draft.status;
+  const needsName = draft.form.title.trim() === '' && (
+    (note === 'builder.note_blank' && draft.builder.runnable) ||
+    (note === 'editor.note_blank' && draft.form.sql_query.trim() !== '')
+  );
   return (
     <EditorHeader
       crumbs={crumbsOf(folders, folderId, question)}
       cancelTo={backTo}
       title={draft.form.title}
       onTitle={(title) => draft.setForm({ ...draft.form, title })}
-      note={filters.refused ? t('question.note_filters') : words(draft.status.note)}
+      note={filters.refused ? t('question.note_filters') : words(needsName ? 'build.note_blank_title' : note)}
       noteWarn={filters.refused || draft.status.noteWarn}
       savePrimary={draft.status.primary === 'save' && !leads}
       saveDisabled={draft.status.saveDisabled}
@@ -175,7 +180,7 @@ export function QuestionEditor(props: QuestionEditorProps) {
       preview={{
         size: questionSize(draft.form.chart_type),
         bare: true,
-        render: (card, runButton) => <QuestionPreview card={card} runButton={runButton} layout={layout} />,
+        render: (card) => <QuestionPreview card={card} layout={layout} />,
       }}
     />
   );

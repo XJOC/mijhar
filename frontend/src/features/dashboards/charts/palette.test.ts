@@ -46,3 +46,11 @@ test('a comparison column is named like the KPI previous value', () => {
   expect(isComparison('value')).toBe(false);
   expect(isComparison('total_previous')).toBe(false);
 });
+
+test('the extended pie palette keeps the original slots and reserves grey for Other', () => {
+  const labels = Array.from({ length: 13 }, (_, i) => String(i));
+  const colors = plotColors(palette, { ...chart(['n'], true), labels }, 'pie');
+  expect(colors.slice(0, 5)).toEqual(palette.slots);
+  expect(new Set(colors).size).toBe(13);
+  expect(colors.at(-1)).toBe(palette.prev);
+});

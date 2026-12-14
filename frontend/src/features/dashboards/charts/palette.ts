@@ -1,3 +1,4 @@
+import { fromLch, lch, normalizeHex } from '../../identity/colorMath';
 import type { ChartData, PlotType } from './chartData';
 
 /**
@@ -31,6 +32,19 @@ export function isComparison(name: string): boolean {
   return COMPARISON.test(name);
 }
 
+/** Continue a pie's palette from the current theme. Rotate each new group by the golden angle. */
+function sliceColor(palette: Palette, index: number): string {
+  const source = palette.slots[index % palette.slots.length] ?? palette.accent;
+  const hex = normalizeHex(source);
+  if (hex === null) {
+    return source;
+  }
+  const group = Math.floor(index / palette.slots.length);
+  const [light, chroma, hue] = lch(hex);
+  const shade = light + (group % 2 === 1 ? -0.08 : 0.08);
+  return fromLch(Math.max(0.35, Math.min(0.85, shade)), chroma, hue + group * Math.PI * (3 - Math.sqrt(5)));
+}
+
 /**
  * One colour per entry. `fixed` entries (comparison or "أخرى") are prev; a
  * single other entry is the accent; several take the slots in order.
@@ -45,7 +59,7 @@ function colorsFor(palette: Palette, fixed: readonly boolean[]): string[] {
     if (plotted === 1) {
       return palette.accent;
     }
-    const color = palette.slots[slot] ?? palette.prev;
+    const color = palette.slots[slot] ?? sliceColor(palette, slot);
     slot += 1;
     return color;
   });

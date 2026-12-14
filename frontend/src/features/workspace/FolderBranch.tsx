@@ -16,6 +16,7 @@ export interface TreeContext {
   /** The folders on the way to the open dashboard or folder: their rows are on the location trace. */
   way: ReadonlySet<number>;
   open: Open;
+  filtering: boolean;
   /** Mark the folder where building starts; an admin builds everywhere, so theirs are not marked. */
   marks: boolean;
 }
@@ -37,7 +38,7 @@ function DashboardLeaf({ dashboard, current }: { dashboard: WorkspaceDashboard; 
 export function FolderContents({ folder, context, hung }: { folder: WorkspaceFolder; context: TreeContext; hung: boolean }) {
   const { place, way } = context;
   const under = folder.can_build === true;
-  const dashboards = !hung && place.folderId === folder.id ? [] : folder.dashboards;
+  const dashboards = !context.filtering && !hung && place.folderId === folder.id ? [] : folder.dashboards;
   const rows: { key: string; onWay: boolean; node: ReactNode }[] = [
     ...folder.folders.map((inner) => ({
       key: folderKey(inner.id),
@@ -112,7 +113,7 @@ export function FolderBranch({ folder, context, top = false, parentBuilds = fals
             {dashboardCount(folder)}
           </span>
         </Link>
-        {expandable && (
+        {expandable && !context.filtering && (
           <button
             type="button"
             aria-expanded={expanded}

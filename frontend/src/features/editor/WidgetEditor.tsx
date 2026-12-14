@@ -1,11 +1,12 @@
 import { useState, type ReactNode } from 'react';
 
-import type { Schema, WorkspaceDatabase } from '../../api/types';
+import type { WorkspaceDatabase } from '../../api/types';
 import { LinkProvider } from '../builder/BuilderContext';
 import { useSchema } from '../explorer/schema';
 import { BuilderQueryPanel } from './BuilderQueryPanel';
 import { PreviewArea, type PreviewFrame } from './PreviewArea';
 import { QueryPanel } from './QueryPanel';
+import { SqlTables } from './SqlTables';
 import { LooksRunBar } from './RunBar';
 import { SettingsColumn } from './SettingsColumn';
 import { SourceTabs, type SourceExtra, type SourceTab } from './SourceTabs';
@@ -69,7 +70,7 @@ function Workbench({ onSubmit, header, settings, children }: WorkbenchProps) {
 
 interface QueryAreaProps {
   draft: CardDraft;
-  schema: Schema | undefined;
+  schema: ReturnType<typeof useSchema>;
   runPrimary: boolean;
 }
 
@@ -91,7 +92,8 @@ function CardQuery({ draft, schema, runPrimary, looksReason, directSql = false }
       startOpen={directSql}
       onSql={(sql_query) => setForm((current) => ({ ...current, sql_query }))}
       filterNames={filters.map((filter) => filter.name)}
-      schema={schema}
+      schema={schema.data}
+      tables={<SqlTables key={form.project_id} query={schema} />}
       preview={preview}
       onRun={draft.run}
       runPrimary={runPrimary}
@@ -106,8 +108,7 @@ export function WidgetEditor({ draft, databases, directSql = false, looksReason,
   const { form, setForm, builder, access } = draft;
   // The choice lit in the question and the lines it wrote light together, so both sides read one state.
   const [lit, setLit] = useState<string | null>(null);
-  // Only the SQL editor completes names. A failure here (such as catalog_too_large) only costs that, so it is not
-  // shown.
+  // Completion and the table browser use the same schema request.
   const schema = useSchema(form.project_id, access !== 'looks');
   const runPrimary = draft.status.primary === 'run';
 
@@ -131,7 +132,7 @@ export function WidgetEditor({ draft, databases, directSql = false, looksReason,
       footer={settings.footer}
     />
   );
-  const query = <CardQuery draft={draft} schema={schema.data} runPrimary={runPrimary} looksReason={looksReason} directSql={directSql} />;
+  const query = <CardQuery draft={draft} schema={schema} runPrimary={runPrimary} looksReason={looksReason} directSql={directSql} />;
   const source = access === 'looks' ? query : <SourceTabs draft={draft} schema={schema.data} sql={query} tab={tab} onTab={onTab} extra={extra} />;
   return (
     <LinkProvider value={{ lit, setLit }}>

@@ -7,6 +7,7 @@ import type { Me, Project, WorkspaceDatabase, WorkspaceTree } from '../../api/ty
 import { t } from '../../i18n';
 import { adminKeys } from '../admin/adminQueries';
 import { ME_QUERY_KEY } from '../auth/useMe';
+import { schemaQueryKey } from '../explorer/schema';
 import { WORKSPACE_TREE_KEY } from '../workspace/useWorkspaceTree';
 import { NewQuestionPage } from './QuestionEditorPage';
 
@@ -37,6 +38,7 @@ function render(path: string, role: Me['role'] = 'admin', projects: WorkspaceTre
   const client = new QueryClient();
   client.setQueryData(ME_QUERY_KEY, { id: 1, email: 'a@example.com', name: '', role } satisfies Me);
   client.setQueryData(WORKSPACE_TREE_KEY, { ...TREE, projects });
+  client.setQueryData(schemaQueryKey(3), { tables: [{ name: 'order items', columns: [], approx_rows: null, relations: [] }] });
   if (role === 'admin') {
     client.setQueryData(adminKeys.projects, PROJECTS);
   }
@@ -123,6 +125,19 @@ describe('NewQuestionPage SQL entry', () => {
       const direct = render(path);
       expect(direct).toContain(t('editor.hide_query'));
       expect(direct).not.toContain(t('editor.show_query'));
+    }
+  });
+
+  it('starts from the current MySQL table and never carries it to a fallback database or SQL', () => {
+    const address = '/questions/new?folder=2&table=order+items&database=';
+    // Only the chosen view (with an unknown row count) requires a manual preview.
+    const ready = render(address + '3');
+    expect(ready).toContain(t('builder.wait_view'));
+    expect(ready).toContain(t('question.note_blank_title'));
+    expect(ready).not.toContain(t('question.builder_note_blank'));
+    expect(render(address + '999')).toContain(t('builder.pick_table'));
+    for (const suffix of ['999', '3&sql=1', '4']) {
+      expect(render(address + suffix)).not.toContain(t('builder.wait_view'));
     }
   });
 

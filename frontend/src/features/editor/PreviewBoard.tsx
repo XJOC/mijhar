@@ -69,8 +69,6 @@ interface PreviewBoardProps {
   widgetId: number | null;
   form: WidgetForm;
   card: ReactNode;
-  /** Beside the size line on phones, where the run bar is folded away. */
-  runButton: ReactNode;
   /** The card is on no dashboard yet. */
   needsDashboard?: boolean;
 }
@@ -86,7 +84,7 @@ function useEditedRow(dashboard: DashboardView, widgetId: number | null, width: 
 }
 
 /** The card inside a ghost of its dashboard row, at the board's proportions. */
-export function PreviewBoard({ dashboard, widgetId, form, card, runButton, needsDashboard = false }: PreviewBoardProps) {
+export function PreviewBoard({ dashboard, widgetId, form, card, needsDashboard = false }: PreviewBoardProps) {
   const { board, unit } = useRowUnit();
   const layout = useBoardLayout();
   const row = useEditedRow(dashboard, widgetId, form.width);
@@ -94,9 +92,8 @@ export function PreviewBoard({ dashboard, widgetId, form, card, runButton, needs
   const style = { '--board-row': `${String(unit)}px` } as CSSProperties;
   return (
     <>
-      <div className="flex min-h-control items-center justify-between gap-3 text-label text-muted">
+      <div className="flex min-h-control items-center text-label text-muted">
         <WhereLine form={form} neighbours={neighbours} needsDashboard={needsDashboard} />
-        {runButton}
       </div>
       <div ref={board} style={style} className={boardClass(layout)}>
         {row.map((cell, index) => {

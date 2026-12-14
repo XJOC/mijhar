@@ -10,7 +10,7 @@ import type { CardDraft } from './useCardDraft';
 
 /** Where the previewed card stands: in its board row, or alone for a question. */
 export interface PreviewFrame {
-  render: (card: ReactNode, runButton: ReactNode) => ReactNode;
+  render: (card: ReactNode) => ReactNode;
   /** A size of the frame's own, in place of the card's: a question has none saved. */
   size?: { width: number; height: number };
   /** Without the board's card tools, which a question's page does not have. */
@@ -63,7 +63,8 @@ export function PreviewArea({ draft, runPrimary, frame }: PreviewAreaProps) {
   return (
     <PreviewTabs
       rowCount={preview.result?.rows.length ?? null}
-      card={frame.render(card, runButton)}
+      card={frame.render(card)}
+      runButton={runButton}
       rows={
         preview.result === null ? (
           <p className="text-control text-muted">{t('editor.rows_not_run')}</p>

@@ -165,24 +165,50 @@ test('five series stay as they are', () => {
   expect(built.ok && built.data.series).toHaveLength(5);
 });
 
-test('a pie with more than five slices folds the rest into one "other" slice', () => {
+test('a pie shows all seven names past the five palette slots', () => {
   const cities = result(
     ['city', 'n'],
     ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((city, index) => [city, index + 1]),
   );
   const built = toChartData(cities, { x: 'city', y: ['n'], money: [] }, 'pie');
   expect(built.ok && built.data).toEqual({
-    labels: ['a', 'b', 'c', 'd', 'e', t('chart.other')],
-    shown: ['a', 'b', 'c', 'd', 'e', t('chart.other')],
-    series: [{ name: 'n', values: [1, 2, 3, 4, 5, 13], money: false, decimals: null }],
-    other: true,
+    labels: ['a', 'b', 'c', 'd', 'e', 'f', 'g'],
+    shown: ['a', 'b', 'c', 'd', 'e', 'f', 'g'],
+    series: [{ name: 'n', values: [1, 2, 3, 4, 5, 6, 7], money: false, decimals: null }],
+    other: false,
   });
+});
+
+function pie(numbers: (number | null)[]) {
+  const cities = result(['city', 'n'], numbers.map((number, i) => [`city${String(i)}`, number]));
+  const built = toChartData(cities, { x: 'city', y: ['n'], money: [] }, 'pie');
+  if (!built.ok) throw new Error(built.problem.kind);
+  return built.data;
+}
+
+test('a pie folds only small slices beyond twelve and retains the row of each selectable slice', () => {
+  const first = Array.from({ length: 12 }, (_, index) => index);
+  const data = pie([...first.map(() => 1), 2, 10, 3, 973]);
+  expect(data.sliceRows).toEqual([...first, 13, 15]);
+  expect(data.labels.slice(-3)).toEqual(['city13', 'city15', t('chart.other')]);
+  expect(data.shown).toEqual(data.labels);
+  expect(data.series[0]?.values).toEqual([...first.map(() => 1), 10, 973, 5]);
+  expect(data.other).toBe(true);
+});
+
+test('a single small slice keeps its name, and zero totals and NULL tails stay bounded', () => {
+  const first = Array.from({ length: 12 }, () => 100);
+  expect(pie([...first, 1]).labels.at(-1)).toBe('city12');
+  expect(pie([...first, null, null]).series[0]?.values.at(-1)).toBeNull();
+  const zeros = pie(Array.from({ length: 5000 }, () => 0));
+  expect(zeros.labels).toHaveLength(13);
+  expect(zeros.series[0]?.values.at(-1)).toBe(0);
 });
 
 test('a pie refuses a refund even when it would be hidden in a positive other slice', () => {
   const sales: QueryResult = {
     columns: ['city', 'n'],
-    rows: [['a', 100], ['b', 3], ['c', null], ['d', 0], ['e', 4], ['f', 50], ['g', '-20.00']],
+    rows: [['a', 100], ['b', 3], ['c', null], ['d', 0], ['e', 4], ...Array.from({ length: 7 }, () => ['h', 1000]), ['f', 50], ['g', '-20.00']],
     truncated: false,
   };
   const visual = { x: 'city', y: ['n'], money: [] };
