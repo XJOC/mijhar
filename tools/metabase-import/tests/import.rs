@@ -212,7 +212,7 @@ async fn a_dry_run_writes_nothing_and_reports_everything() {
         "«Stock levels» في لوحة «Warehouse»: قاعدتها في Metabase رقم 9",
         "«Status funnel» صارت جدولاً، ونوعها في Metabase هو sankey",
         "* بطاقة بلا سؤال لم تُنقل: نوع غير معروف",
-        "* الفلتر «Status» له قيمة افتراضية في Metabase، ولا تُنقل",
+        "* الفلتر «Status» تُنقل قيمته الافتراضية للوحة الجديدة",
         "فلاتر Metabase غير مربوطة بمتغير SQL ولم تُنقل: Region",
         "لا يملؤها فلتر في Metabase: min",
     ] {
@@ -239,7 +239,10 @@ async fn apply_writes_the_dashboard_and_a_second_run_adds_nothing() {
     assert_eq!(
         dashboard.filters,
         [
-            filter("status", "Status", FilterKind::Text),
+            DashboardFilter {
+                default_values: vec!["paid".into()],
+                ..filter("status", "Status", FilterKind::Text)
+            },
             filter("since", "Since", FilterKind::Date),
             filter("min", "Minimum", FilterKind::Number),
         ]
@@ -421,6 +424,7 @@ async fn apply_rewrites_field_filters_into_sql_the_engine_accepts() {
     let orders = dashboard_id(&pool, "Orders").await.unwrap();
     let dashboard = dashboards::get(&pool, orders).await.unwrap();
     let status = DashboardFilter {
+        default_values: vec!["paid".into()],
         multiple: true,
         ..filter("status", "Status", FilterKind::Text)
     };
