@@ -13,26 +13,48 @@ function endOfBucket(value: string, bucket: Bucket): string | null {
   return end.toISOString().slice(0, 10);
 }
 
-function condition(def: BuilderDef, schema: Schema, value: string): BuilderCondition | null {
+function shiftDay(value: string, days: number) {
+  const date = new Date(value + 'T00:00:00Z');
+  date.setUTCDate(date.getUTCDate() + days);
+  return Number.isFinite(date.valueOf()) ? date.toISOString().slice(0, 10) : '';
+}
+
+function conditions(def: BuilderDef, schema: Schema, value: string): BuilderCondition[] {
   const group = def.breakdowns[0];
-  if (!group) return null;
+  if (!group) return [];
   const { column, bucket } = group;
   const kind = columnInfo(def, schema, column)?.kind;
-  if (bucket && bucket !== 'day') {
-    const end = endOfBucket(value, bucket);
-    return end ? { column, op: 'between', values: [value, end] } : null;
+  const desc = def.sort.some(({ by, dir }) => 'result' in by && by.result === group.as && dir === 'desc');
+  if (kind === 'date') {
+    const start = value.slice(0, 10);
+    const end = bucket && bucket !== 'day' ? endOfBucket(start, bucket) : start;
+    if (!end) return [];
+    if (def.running) return [{ column, op: desc ? 'after' : 'before', values: [desc ? shiftDay(start, -1) : shiftDay(end, 1)] }];
+    return start === end ? [{ column, op: 'on', values: [start] }] : [{ column, op: 'between', values: [start, end] }];
   }
-  if (kind === 'date') return { column, op: 'on', values: [value] };
-  if (kind === 'text' || kind === 'number') return { column, op: kind === 'number' ? 'eq' : 'is', values: [value] };
-  return null;
+  if (kind === 'number' && def.bin_width) {
+    const low = Number(value);
+    const high = low + def.bin_width;
+    if (!Number.isSafeInteger(low) || !Number.isSafeInteger(high)) return [];
+    const bounds: BuilderCondition[] = [
+      { column, op: 'gte', values: [String(low)] },
+      { column, op: 'lt', values: [String(high)] },
+    ];
+    return def.running ? (desc ? bounds.slice(0, 1) : bounds.slice(1)) : bounds;
+  }
+  if (kind === 'number' && def.running) return [{ column, op: desc ? 'gte' : 'lte', values: [value] }];
+  if (kind === 'text' || kind === 'number') return [{ column, op: kind === 'number' ? 'eq' : 'is', values: [value] }];
+  return [];
 }
 
 /** A subtotal has a different grain and order than the rows composing it. */
 export function drillQuestion(def: BuilderDef, schema: Schema, name: string, value: string): BuilderDef | null {
   if (def.breakdowns.length !== 1 || def.breakdowns[0]?.as !== name) return null;
-  const selected = condition(def, schema, value);
-  if (!selected) return null;
-  const detail: BuilderDef = { ...def, conditions: [...def.conditions, selected], measures: [], breakdowns: [], sort: [], limit: null };
+  const selected = conditions(def, schema, value);
+  if (!selected.length) return null;
+  const detail: BuilderDef = { ...def, conditions: [...def.conditions, ...selected], measures: [], breakdowns: [], sort: [], limit: null };
+  delete detail.running;
+  delete detail.bin_width;
   return validateBuilderDef(detail).length ? null : detail;
 }
 

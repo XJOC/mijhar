@@ -90,7 +90,7 @@ export function prune(def: BuilderDef): BuilderDef {
   const summary = measures.length + breakdowns.length > 0;
   const results = new Set([...measures.map((m) => m.as), ...breakdowns.map((b) => b.as)]);
   const sort = def.sort.filter((s) => (isResultRef(s.by) ? results.has(s.by.result) : !summary && alive(s.by)));
-  return {
+  const next: BuilderDef = {
     ...base,
     conditions: def.conditions.filter((c) => alive(c.column)),
     measures,
@@ -98,6 +98,17 @@ export function prune(def: BuilderDef): BuilderDef {
     columns: summary ? [] : def.columns.filter(alive),
     sort,
   };
+  if (breakdowns.length !== 1 || breakdowns[0]?.bucket !== null) delete next.bin_width;
+  if (breakdowns.length !== 1 || !measures.some((m) => m.fn === 'count' || m.fn === 'sum')) delete next.running;
+  return next.any_of ? withAlternatives(next, true) : next;
+}
+
+export function withAlternatives(def: BuilderDef, enabled: boolean): BuilderDef {
+  const count = def.conditions.filter((c) => !c.op.startsWith('filter')).length;
+  const next = { ...def };
+  if (enabled && count >= 2) next.any_of = count;
+  else delete next.any_of;
+  return next;
 }
 
 export function saveJoin(def: BuilderDef, index: number | null, join: BuilderJoin): BuilderDef {
@@ -117,11 +128,11 @@ export function removeComputed(def: BuilderDef, index: number): BuilderDef {
 }
 
 export function saveCondition(def: BuilderDef, index: number | null, condition: BuilderCondition): BuilderDef {
-  return { ...def, conditions: replaceAt(def.conditions, index, condition) };
+  return withAlternatives({ ...def, conditions: replaceAt(def.conditions, index, condition) }, !!def.any_of);
 }
 
 export function removeCondition(def: BuilderDef, index: number): BuilderDef {
-  return { ...def, conditions: removeAt(def.conditions, index) };
+  return withAlternatives({ ...def, conditions: removeAt(def.conditions, index) }, !!def.any_of);
 }
 
 /** A result name that changed takes its sorts with it: they follow the new name. */

@@ -143,3 +143,12 @@ test('selected column count includes every joined table in the denominator', () 
   def.columns = [{ table: 'orders', name: 'id' }, { table: 'customers', name: 'city' }];
   expect(text(render(def))).toContain(t('builder.columns_some').replace('{count}', '2').replace('{all}', '10'));
 });
+
+test('advanced controls appear with the corresponding conditions and grouped totals', () => {
+  const def = contractDef();
+  const html = render({ ...def, any_of: 2, running: true });
+  expect(html).toContain(t('builder.conditions_any'));
+  expect(html).toContain(t('builder.filter_note'));
+  expect(html).toContain(t('builder.cumulative'));
+  expect(render({ ...def, conditions: [], breakdowns: [] })).not.toContain(t('builder.advanced_summary'));
+});

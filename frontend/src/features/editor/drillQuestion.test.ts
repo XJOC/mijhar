@@ -35,3 +35,19 @@ test('a cell uses the original text, keeps joins and targets the right table', (
   expect(textColumn(contractDef(), schema, 'city')).toBeNull();
   expect(def.conditions).toEqual([]);
 });
+
+test('a running month includes previous months and a numeric bin excludes its upper bound', () => {
+  const def = contractDef();
+  def.running = true;
+  const detail = drillQuestion(def, shopSchema(), 'month', '2024-02-01');
+  expect(detail?.conditions.at(-1)).toMatchObject({ op: 'before', values: ['2024-03-01'] });
+  expect(detail?.running).toBeUndefined();
+  delete def.running;
+  def.breakdowns = [{ column: { table: 'orders', name: 'total' }, bucket: null, as: 'low' }];
+  def.bin_width = 10;
+  def.any_of = 2;
+  const bin = drillQuestion(def, shopSchema(), 'low', '-10');
+  expect(bin?.conditions.slice(-2)).toMatchObject([{ op: 'gte', values: ['-10'] }, { op: 'lt', values: ['0'] }]);
+  expect(bin?.any_of).toBe(2);
+  expect(bin?.bin_width).toBeUndefined();
+});

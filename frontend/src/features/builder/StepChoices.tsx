@@ -1,3 +1,8 @@
+import { useState } from 'react';
+import { Button } from '../../components/Button';
+import { columnInfo } from './columnInfo';
+import { withAlternatives } from './defOps';
+import { SELECT_CLASS } from './Options';
 import { t } from '../../i18n';
 import { useBuilderEnv } from './BuilderContext';
 import type { Missing } from './missing';
@@ -15,7 +20,20 @@ interface StepProps {
   missing: Missing[];
 }
 
-/** "الشروط": one pill per condition. They hold together, so a hint says so from the second one on. */
+function ConditionsMode() {
+  const { def, onDef } = useBuilderEnv();
+  const fixed = def.conditions.filter((c) => !c.op.startsWith('filter')).length;
+  if (fixed < 2) return def.conditions.length > 1 ? <Hint>{t('builder.conditions_all')}</Hint> : null;
+  return <>
+    <select className={SELECT_CLASS + ' max-w-full sm:max-w-64'} aria-label={t('builder.conditions_mode')}
+      value={def.any_of ? 'any' : 'all'} onChange={(event) => onDef?.(withAlternatives(def, event.target.value === 'any'))}>
+      <option value="all">{t('builder.conditions_all')}</option>
+      <option value="any">{t('builder.conditions_any')}</option>
+    </select>
+    {fixed < def.conditions.length && <Hint>{t('builder.filter_note')}</Hint>}
+  </>;
+}
+
 export function StepConditions({ openKey, onOpen, missing }: StepProps) {
   const { def } = useBuilderEnv();
   const gone = new Set(missing.map((item) => sourceKey(item.source)));
@@ -41,9 +59,55 @@ export function StepConditions({ openKey, onOpen, missing }: StepProps) {
         </AddButton>
       </Pills>
       <MissingNotes missing={missing} kinds={['condition']} />
-      {def.conditions.length > 1 && <Hint>{t('builder.conditions_all')}</Hint>}
+      <ConditionsMode />
     </StepSection>
   );
+}
+
+function Ranges() {
+  const { def, onDef } = useBuilderEnv();
+  const [width, setWidth] = useState(String(def.bin_width ?? 10));
+  const valid = /^\d+$/.test(width) && Number(width) >= 1 && Number(width) <= 1e9;
+  const save = () => { if (valid) onDef?.({ ...def, bin_width: Number(width) }); };
+  return <div className="flex flex-wrap items-center gap-2">
+    <label className="flex items-center gap-2">{t('builder.bin_size')}
+      <input className="h-field w-24 rounded-sm border border-seam bg-bg px-2" dir="ltr" value={width} inputMode="numeric"
+        aria-invalid={!valid} onChange={(event) => setWidth(event.target.value)}
+        onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); save(); } }} />
+    </label>
+    <Button disabled={!valid || def.bin_width === Number(width)} onClick={save}>{t('builder.done')}</Button>
+    {def.bin_width && <Button onClick={() => { const next = { ...def }; delete next.bin_width; onDef?.(next); }}>{t('builder.remove')}</Button>}
+    <Hint>{t('builder.bin_hint')}</Hint>
+  </div>;
+}
+
+function SummaryOptions() {
+  const { def, schema, onDef } = useBuilderEnv();
+  const group = def.breakdowns[0];
+  if (!group || def.breakdowns.length !== 1) return null;
+  const kind = columnInfo(def, schema, group.column)?.kind;
+  const running = def.measures.some((m) => m.fn === 'sum' || m.fn === 'count');
+  if (kind !== 'number' && !(kind === 'date' && running)) return null;
+  return <details className="rounded-sm border border-seam bg-panel px-2.5 py-2 text-label">
+    <summary className="cursor-pointer text-control font-medium">
+      {t('builder.advanced_summary')}{def.bin_width && ` · ${t('builder.bin_by')} ${String(def.bin_width)}`}
+      {def.running && ` · ${t('builder.cumulative')}`}
+    </summary>
+    <div className="mt-2 flex flex-col gap-2">
+      {kind === 'number' && <Ranges key={JSON.stringify([group, def.bin_width])} />}
+      {running && <>
+        <label className="flex min-h-9 items-center gap-2">
+          <input type="checkbox" checked={!!def.running} onChange={(event) => {
+            const next = { ...def };
+            if (event.target.checked) next.running = true;
+            else delete next.running;
+            onDef?.(next);
+          }} /> {t('builder.cumulative')}
+        </label>
+        <Hint>{t('builder.running_hint')}</Hint>
+      </>}
+    </div>
+  </details>;
 }
 
 /** "التلخيص": what to calculate and what to break it down by. With neither, the card shows rows as they are. */
@@ -79,6 +143,7 @@ export function StepSummary({ openKey, onOpen, missing }: StepProps) {
           {def.breakdowns.length > 0 ? t('builder.breakdown_another') : t('builder.breakdown_add')}
         </AddButton>
       </Pills>
+      <SummaryOptions />
       <MissingNotes missing={missing} kinds={['measure', 'breakdown']} />
     </StepSection>
   );
