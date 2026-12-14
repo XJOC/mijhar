@@ -21,7 +21,7 @@ const question = object({
     enum: ['kpi', 'progress', 'gauge', 'line', 'area', 'bar', 'hbar', 'combo', 'funnel', 'waterfall', 'sankey', 'map', 'pie', 'table', 'pivot'],
   },
   visual_config: { type: 'object', description: 'Use output aliases. Example: {"x":"city","y":["total"],"money":[]}. Use money only for Saudi riyals.' },
-  filters: { type: 'array', items: text, maxItems: 24, description: 'Names of dashboard filters used by this question.' },
+  filters: { type: 'array', items: text, maxItems: 24, uniqueItems: true, description: 'Names of dashboard filters used by this question.' },
   width: { ...id, maximum: 24 },
   height: { ...id, maximum: 3 },
 }, ['title', 'sql_query', 'chart_type']);
@@ -65,6 +65,7 @@ function validate(schema, value) {
     }
   } else if (schema.type === 'array') {
     check(Array.isArray(value) && value.length >= (schema.minItems ?? 0) && value.length <= schema.maxItems);
+    if (schema.uniqueItems) check(new Set(value).size === value.length);
     for (const item of value) validate(schema.items, item);
   } else if (schema.type === 'integer') {
     check(Number.isSafeInteger(value) && value >= schema.minimum && value <= (schema.maximum ?? Number.MAX_SAFE_INTEGER));
@@ -105,6 +106,10 @@ async function schema(client, args) {
   return { table: table.name, ...page([...columns, ...relations], args.offset) };
 }
 
+function requireSize(bytes) {
+  if (bytes > MAX_DRAFT) throw new ToolError('The Mijhar draft exceeds 256 KiB.');
+}
+
 function buildDraft(args, engine) {
   const filters = (args.filters ?? []).map(f => ({ multiple: false, allowed_values: [], ...f }));
   const dashboard = { ref: 'board', title: args.title, description: args.description ?? '', filters };
@@ -118,6 +123,13 @@ function buildDraft(args, engine) {
       return filter;
     }),
   }));
+  // A filter with a long list can appear on every card. Reject the
+  // expansion before serializing a large repeated value into one string.
+  let bytes = 0;
+  for (const item of questions) {
+    bytes += Buffer.byteLength(JSON.stringify(item));
+    requireSize(bytes);
+  }
   const placements = args.questions.map((q, position) => ({
     dashboard_ref: dashboard.ref, question_ref: questions[position].ref, position, tab_id: null,
     width: q.width ?? (questions.length === 1 ? 24 : 12), height: q.height ?? 2,
@@ -138,7 +150,7 @@ async function preview(client, args, targets) {
     dashboard: { ...draft.dashboard, folder_id },
     questions: draft.questions.map(q => ({ ...q, folder_id, project_id })),
   });
-  if (Buffer.byteLength(body) > MAX_DRAFT) throw new ToolError('The Mijhar draft exceeds 256 KiB.');
+  requireSize(Buffer.byteLength(body));
   const { folder_name, project_name } = await client.preview(body);
   return { folder_name, project_name, draft };
 }

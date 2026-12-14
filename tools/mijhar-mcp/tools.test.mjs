@@ -101,3 +101,15 @@ test('unsupported settings, disallowed destinations and oversized drafts never r
   await assert.rejects(callTool(client, 'mijhar_schema', { project_id: 4, table: 'absent' }), /exact table/);
   assert.deepEqual(requests, [4]);
 });
+
+test('a small input with repeated filter values is checked at its final expanded size', async () => {
+  const { client, requests } = fixture();
+  const input = {
+    ...draft, filters: [{ name: 'city', label: 'City', kind: 'text', allowed_values: ['A'.repeat(12000)] }],
+    questions: Array(24).fill({ ...question, filters: ['city'] }),
+  };
+  await assert.rejects(callTool(client, 'mijhar_preview', input), /256 KiB/);
+  input.questions = [{ ...question, filters: ['city', 'city'] }];
+  await assert.rejects(callTool(client, 'mijhar_preview', input), /schema/);
+  assert.equal(requests.length, 0);
+});
