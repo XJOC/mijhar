@@ -95,7 +95,7 @@ function selectItems(def: BuilderDef): Item[] {
 
 function joinLines(def: BuilderDef): SqlLine[] {
   return def.joins.map((join, index) => {
-    const kind = join.kind.toUpperCase();
+    const kind = join.kind === 'right_outer' ? 'RIGHT OUTER' : join.kind.toUpperCase();
     const on = [join, ...(join.and ?? [])]
       .map((pair) => {
         const left = `${quoteName(join.from)}.${quoteName(pair.column)}`;

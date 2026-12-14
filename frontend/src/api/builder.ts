@@ -20,7 +20,7 @@ export interface ResultRef {
   result: string;
 }
 
-export type JoinKind = 'left' | 'inner' | 'right';
+export type JoinKind = 'left' | 'inner' | 'right_outer';
 export const COMPARISONS = { eq: '=', ne: '<>', gt: '>', gte: '>=', lt: '<', lte: '<=' } as const;
 export type Comparison = keyof typeof COMPARISONS;
 

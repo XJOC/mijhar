@@ -33,10 +33,10 @@ fn alternatives_keep_date_bounds_together_and_filters_mandatory() {
 fn each_join_operator_compares_the_displayed_left_field_to_the_right() {
     let mut value = plain();
     value["joins"] = json!([{
-        "table":"bands","from":"orders","kind":"right","column":"total","ref_column":"low","comparison":"gte",
+        "table":"bands","from":"orders","kind":"right_outer","column":"total","ref_column":"low","comparison":"gte",
         "and":[{"column":"total","ref_column":"high","comparison":"lt"}]
     }]);
-    assert!(sql(value).ends_with("RIGHT JOIN `bands` ON `orders`.`total` >= `bands`.`low` AND `orders`.`total` < `bands`.`high`"));
+    assert!(sql(value).ends_with("RIGHT OUTER JOIN `bands` ON `orders`.`total` >= `bands`.`low` AND `orders`.`total` < `bands`.`high`"));
 }
 
 #[test]

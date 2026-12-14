@@ -139,7 +139,7 @@ fn join_lines(def: &BuilderDef) -> impl Iterator<Item = String> {
         let kind = match join.kind {
             JoinKind::Inner => "INNER",
             JoinKind::Left => "LEFT",
-            JoinKind::Right => "RIGHT",
+            JoinKind::RightOuter => "RIGHT OUTER",
         };
         let table = quote_name(&join.table);
         let from = quote_name(&join.from);

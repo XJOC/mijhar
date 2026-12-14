@@ -23,7 +23,7 @@ function checkJoins(def: BuilderDef, report: Report): void {
   def.joins.forEach((join, index) => {
     const at = `joins[${String(index)}]`;
     report(`${at}.table`, nameRule(join.table) ?? (seen.includes(join.table) ? 'duplicate' : null));
-    report(`${at}.kind`, join.kind === 'left' || join.kind === 'inner' || join.kind === 'right' ? null : 'bad_enum');
+    report(`${at}.kind`, join.kind === 'left' || join.kind === 'inner' || join.kind === 'right_outer' ? null : 'bad_enum');
     report(`${at}.from`, seen.includes(join.from) ? null : 'unknown_ref');
     report(`${at}.column`, nameRule(join.column));
     report(`${at}.ref_column`, nameRule(join.ref_column));

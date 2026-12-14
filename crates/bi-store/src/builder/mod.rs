@@ -55,7 +55,8 @@ pub struct BuilderDef {
 pub enum JoinKind {
     Left,
     Inner,
-    Right,
+    #[serde(rename = "right_outer")]
+    RightOuter,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
