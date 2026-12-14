@@ -140,17 +140,21 @@ export function StepData({ openKey, onOpen, missing }: StepProps) {
   const tables = new Set([def.table, ...def.joins.map((join) => join.table)]);
   const available = schema.tables.reduce((sum, table) => sum + (tables.has(table.name) ? table.columns.length : 0), def.computed.length);
   const badKeys = new Set(missing.map((item) => sourceKey(item.source)));
-  const noKeys = !def.source && suggestions.length === 0 && def.joins.length === 0;
+  const canJoin = schema.tables.some((table) => !tables.has(table.name));
+  const noKeys = canJoin && !def.source && suggestions.length === 0 && def.joins.length === 0;
   return (
     <>
       <StepSection title="builder.step.data" stage="source">
         <BaseTable openKey={openKey} onOpen={onOpen} bad={badKeys.has('table')} />
-        <Pills>
-          <AddButton icon="link" onOpen={(anchor) => onOpen({ kind: 'join-add' }, anchor)}>
-            {t('builder.join_add')}
-            {suggestions.length > 0 && <span className="text-muted">({t('builder.join_count').replace('{count}', String(suggestions.length))})</span>}
-          </AddButton>
-        </Pills>
+        {canJoin && (
+          <Pills>
+            <AddButton icon="link" onOpen={(anchor) => onOpen({ kind: 'join-add' }, anchor)}>
+              {t('builder.join_add')}
+              {suggestions.length > 0 && <span className="text-muted">({t('builder.join_count').replace('{count}', String(suggestions.length))})</span>}
+              <Icon name="chevronDown" size={16} />
+            </AddButton>
+          </Pills>
+        )}
         {!limited && <ComputedColumns openKey={openKey} onOpen={onOpen} />}
         {noKeys && (
           <Hint>

@@ -160,3 +160,18 @@ test('quick calculations reject invalid operands and protect division', () => {
   expect(formula('amount', 'divide', 'units', false)).toBe('amount / NULLIF(units, 0)');
   expect(formula('amount', 'discount', '15', true)).toBe('amount * (1 - 15 / 100)');
 });
+
+test('the data step offers joins only while another table is available', () => {
+  const schema = shopSchema();
+  schema.tables = schema.tables.filter((item) => item.name === 'daily_sales');
+  const html = renderToStaticMarkup(
+    <MemoryRouter>
+      <QuestionPanel def={bareDef('daily_sales')} onDef={() => undefined} projectId={1} filters={[]}
+        schema={query('ready', schema)} labels={new Map()} missing={[]} admin />
+    </MemoryRouter>,
+  );
+  expect(html).not.toContain(t('builder.join_add'));
+  expect(html).not.toContain(t('builder.no_fk_before'));
+  expect(html).toContain(t('builder.columns_title'));
+  expect(render(bareDef())).toContain(t('builder.join_add'));
+});

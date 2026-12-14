@@ -22,7 +22,7 @@ export function StepSection({ title, stage, children }: StepProps) {
     : <BuilderIcon name={tone === 'filter' ? 'funnel' : tone === 'summary' ? 'sum' : 'sort'} size={16} />;
   return (
     <section aria-label={t(title)} data-step={tone}
-      className="question-step grid grid-cols-[7rem_minmax(0,1fr)_auto] items-center gap-2 border-b border-seam px-6 py-3 max-sheet:px-4 max-phone:grid-cols-[minmax(0,1fr)_auto] max-phone:px-3.5 max-phone:py-2">
+      className="question-step grid grid-cols-[8.5rem_minmax(0,1fr)_auto] items-center gap-2 border-b border-seam px-6 py-3 max-sheet:px-4 max-phone:grid-cols-[minmax(0,1fr)_auto] max-phone:px-3.5 max-phone:py-2">
       <h2 className="flex items-center gap-2 text-control font-semibold">{icon}{t(title)}</h2>
       <div className="flex min-w-0 flex-wrap items-center gap-2 max-phone:col-span-2 max-phone:row-start-2">{children}</div>
       {stage !== undefined && <StagePreview key={JSON.stringify([def, values])} query={stageQuery(def, stage)} />}
@@ -32,7 +32,7 @@ export function StepSection({ title, stage, children }: StepProps) {
 
 /** A group of pills that wrap. */
 export function Pills({ children }: { children: ReactNode }) {
-  return <div className="flex flex-wrap items-center gap-1.5">{children}</div>;
+  return <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1.5">{children}</div>;
 }
 
 /** A small label over a row of pills, such as "احسب". */

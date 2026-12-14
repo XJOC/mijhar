@@ -7,7 +7,8 @@ import { inputClass } from '../../components/form';
 import { Icon } from '../../components/icons';
 import { isIdColumn } from '../dashboards/charts/format';
 import { t } from '../../i18n';
-import { Panel } from '../builder/Panel';
+import { NameSelect } from '../builder/Options';
+import { Panel, PanelBody } from '../builder/Panel';
 import { cellChoices, textColumn } from './drillQuestion';
 import type { CardDraft } from './useCardDraft';
 
@@ -133,11 +134,13 @@ function useCellMenu(draft: CardDraft, edit: (name: string) => void) {
   const close = () => pick(null);
   const label = draft.form.visual_config.table_columns?.find((item) => item.name === picked.name)?.label ?? picked.name;
   const panel = <Panel title={<bdi className="truncate">{picked.title}</bdi>} anchor={picked.anchor} onClose={close}>
-    <div className="flex flex-col gap-2 p-3">
-      <Button data-first disabled={!filter} onClick={() => { if (filter) setDef(filter); close(); }}>{t('builder.drill_condition')}</Button>
-      <Button disabled={!group} onClick={() => { if (group) setDef(group); close(); }}>{t('builder.starter_count').replace('{field}', label)}</Button>
-      <Button onClick={() => { edit(picked.name); close(); }}>{t('builder.column_edit')}</Button>
-    </div>
+    <PanelBody>
+      <div className="flex flex-col gap-2 px-3">
+        <Button data-first disabled={!filter} onClick={() => { if (filter) setDef(filter); close(); }}>{t('builder.drill_condition')}</Button>
+        <Button disabled={!group} onClick={() => { if (group) setDef(group); close(); }}>{t('builder.starter_count').replace('{field}', label)}</Button>
+        <Button onClick={() => { edit(picked.name); close(); }}>{t('builder.column_edit')}</Button>
+      </div>
+    </PanelBody>
   </Panel>;
   return { cell, panel };
 }
@@ -168,8 +171,11 @@ export function TableDisplay({ draft, children }: DisplayProps) {
     return next;
   }));
   const header = (name: string) => (
-    <button type="button" className="flex w-full items-center justify-between gap-1 text-start hover:text-accent-text" onClick={() => edit(name)}>
-      <bdi className="truncate">{original ? name : columns.find((c) => c.name === name)?.label ?? name}</bdi><Icon name="chevronDown" size={14} />
+    <button type="button" aria-expanded={selected === name} onClick={() => edit(selected === name ? null : name)}
+      className="flex h-field w-full min-w-0 items-center gap-1 text-start hover:text-accent-text aria-expanded:text-accent-text">
+      <bdi className="truncate">{original ? name : columns.find((c) => c.name === name)?.label ?? name}</bdi>
+      <Icon name="chevronDown" size={16} className={selected === name ? 'rotate-180' : ''} />
+      <span className="sr-only">{t('builder.column_edit')}</span>
     </button>
   );
   const controls = <div className="flex flex-wrap items-center gap-2">
@@ -181,9 +187,7 @@ export function TableDisplay({ draft, children }: DisplayProps) {
     {panel}
     {limit && <p role="alert" className="px-4 text-down">{t('builder.column_limit')}</p>}
     {item && <div className="fixed end-5 bottom-5 z-30 flex max-h-[80dvh] w-85 flex-col gap-2 overflow-y-auto rounded-md border border-seam-strong bg-panel p-2 max-phone:inset-x-0 max-phone:bottom-0 max-phone:w-auto" onKeyDown={(event) => { if (event.key === 'Escape') edit(null); if (event.key === 'Enter' && event.target instanceof HTMLInputElement) { event.preventDefault(); edit(null); } }}>
-      <select className={inputClass} aria-label={t('builder.columns_title')} value={item.name} onChange={(event) => edit(event.target.value)}>
-        {columns.map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}
-      </select>
+      <NameSelect label={t('builder.columns_title')} names={columns.map((c) => c.name)} value={item.name} onChange={edit} />
       <ColumnEditor result={result} columns={columns} item={item} apply={apply} close={() => edit(null)} />
     </div>}
   </TableEditing.Provider>;

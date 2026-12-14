@@ -105,6 +105,9 @@
     inset-block-end: -6px;
     border-width: 0 1px 1px 0;
   }
+  .builder-panel:has(.join-keys) {
+    inline-size: min(34rem, 90vw);
+  }
   .builder-panel:has(.stage-sample) {
     inline-size: min(52rem, 90vw);
   }
