@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 
 import { Skeleton } from '../../../components/Skeleton';
@@ -9,6 +9,7 @@ import { AdminSection } from '../AdminPage';
 import { FailedBox } from '../roles/FailedBox';
 import { useRoleData, type RoleData } from '../roles/useRoleData';
 import { NewUserForm } from './NewUserForm';
+import { PersonAccess } from './PersonAccess';
 import { roleSentences } from './roleSentences';
 import { UserRow } from './UserRow';
 
@@ -42,6 +43,9 @@ function People({ data }: { data: RoleData }) {
 
 function UsersTable({ data, sentences }: { data: RoleData; sentences: ReadonlyMap<number, string> }) {
   const me = useMe();
+  const [selected, setSelected] = useState<number | null>(null);
+  const person = selected === null ? undefined : data.users.find((user) => user.id === selected);
+  const role = person && data.roles.find((item) => item.id === person.role_id);
   const [params] = useSearchParams();
   // `user` is what the removed per-person screen took; its old links land on the person's row.
   const focus = params.get('focus') ?? params.get('user');
@@ -67,10 +71,17 @@ function UsersTable({ data, sentences }: { data: RoleData; sentences: ReadonlyMa
         </thead>
         <tbody className="max-phone:block">
           {data.users.map((user) => (
-            <UserRow key={user.id} user={user} isSelf={user.id === me.data?.id} roles={data.roles} gives={sentences.get(user.role_id)} focused={String(user.id) === focus} />
+            <UserRow
+              key={user.id} user={user} isSelf={user.id === me.data?.id} roles={data.roles}
+              gives={sentences.get(user.role_id)} focused={String(user.id) === focus}
+              showAccess={() => setSelected(user.id)}
+            />
           ))}
         </tbody>
       </table>
+      {person && role && (
+        <PersonAccess user={person} role={role} index={data.index} databases={data.databases} onClose={() => setSelected(null)} />
+      )}
     </div>
   );
 }

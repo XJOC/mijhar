@@ -118,9 +118,10 @@ interface UserRowProps {
   /** What their role gives, in one line. */
   gives: string | undefined;
   focused: boolean;
+  showAccess: () => void;
 }
 
-export function UserRow({ user, isSelf, roles, gives, focused }: UserRowProps) {
+export function UserRow({ user, isSelf, roles, gives, focused, showAccess }: UserRowProps) {
   const update = useUserUpdate(user);
   const locked = isSelf || update.isPending;
   const lockHint = isSelf ? t('users.self_locked') : undefined;
@@ -139,7 +140,7 @@ export function UserRow({ user, isSelf, roles, gives, focused }: UserRowProps) {
         </bdi>
       </td>
       <td className={`${CELL} max-phone:col-span-2 max-phone:row-start-3`}>
-        <RoleCell user={user} roles={roles} gives={gives} locked={locked} hint={lockHint} focused={focused} save={(body, done) => update.mutate(body, { onSuccess: done })} />
+        <RoleCell user={user} showAccess={showAccess} roles={roles} gives={gives} locked={locked} hint={lockHint} focused={focused} save={(body, done) => update.mutate(body, { onSuccess: done })} />
       </td>
       <td className={`${CELL} max-phone:col-start-2 max-phone:row-start-1`}>
         <ActiveStatus active={user.is_active} />
