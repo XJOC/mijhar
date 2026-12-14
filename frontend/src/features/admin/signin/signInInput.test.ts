@@ -3,7 +3,10 @@ import { describe, expect, it } from 'vitest';
 import type { SignInSettings } from '../../../api/types';
 import { draftOf, isChanged, isDomainName, parseDomains, toUpdate, validateSignIn } from './signInInput';
 
-const SAVED: SignInSettings = { auto_create: false, domains: ['a.org', 'x.com'], domains_from_env: false, oidc_configured: true };
+const SAVED: SignInSettings = { auto_create: false, domains: ['a.org', 'x.com'], domains_from_env: false, oidc_configured: true, oidc_google: true, password_enabled: true,
+  provider_from_env: true, google_verified: false, has_password: true,
+  callback_url: 'https://bi.example.com/api/v1/auth/oidc/callback',
+};
 const FROM_ENV: SignInSettings = { ...SAVED, domains: ['env.com'], domains_from_env: true };
 
 describe('parseDomains', () => {
@@ -80,4 +83,9 @@ describe('isChanged', () => {
     expect(isChanged({ text: 'other.com', autoCreate: false }, FROM_ENV)).toBe(false);
     expect(isChanged({ text: 'env.com', autoCreate: true }, FROM_ENV)).toBe(true);
   });
+});
+
+it('never sends the read-only provider or local sign-in policy on save', () => {
+  const only = { ...SAVED, password_enabled: false };
+  expect(toUpdate({ text: 'x.com', autoCreate: true }, only)).toEqual({ auto_create: true, domains: ['x.com'] });
 });
