@@ -111,3 +111,15 @@ test('a taller figure card, and every other type, keep the full states with the 
   const filtered = render(<CardEmpty kind="funnel" rows={1} actions={{ onClearFilters: () => undefined }} />);
   expect(filtered).toContain(t('widget.empty_filtered'));
 });
+
+test('a cut before the first row never suggests that clearing filters will reveal matches', () => {
+  const actions = { editTo: EDITOR, onClearFilters: () => undefined };
+  const cut = render(<CardEmpty kind="table" actions={actions} truncated />);
+  expect(cut).toContain(t('result.first_row_too_large'));
+  expect(cut).not.toContain(t('widget.empty_filtered'));
+  expect(cut).not.toContain(t('filters.clear'));
+  expect(cut).toContain(t('widget.open_editor'));
+  const empty = render(<CardEmpty kind="table" actions={actions} truncated={false} />);
+  expect(empty).toContain(t('widget.empty_filtered'));
+  expect(empty).toContain(t('filters.clear'));
+});
