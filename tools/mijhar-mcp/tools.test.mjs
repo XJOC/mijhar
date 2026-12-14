@@ -1,0 +1,103 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { callTool } from './tools.mjs';
+
+const folder = { id: 2, name: 'المتجر', can_build: true, folders: [], dashboards: [{ title: 'Private title' }] };
+const parent = { id: 1, name: 'أ', path_only: true, can_build: false, folders: [folder] };
+const database = { id: 4, name: 'Sales', kind: 'sqlite', is_active: true };
+const archive = { ...database, id: 7, name: 'Archive', is_active: false };
+const column = { name: 'city', type: 'text', primary_key: false };
+const relation = { column: 'city', ref_table: 'cities', ref_column: 'id' };
+const question = { title: 'عدد الطلبات', chart_type: 'kpi', sql_query: 'SELECT count(*) AS n FROM orders' };
+const draft = { folder_id: 2, project_id: 4, title: 'المبيعات', questions: [question] };
+
+function fixture() {
+  const tree = { projects: [parent], databases: [database, archive] };
+  const requests = [];
+  const client = {
+    workspace: async () => tree,
+    async schema(id) {
+      requests.push(id);
+      return { tables: [{ name: 'orders', columns: [column], relations: [relation], approx_rows: 8 }] };
+    },
+    async preview(body) {
+      requests.push(JSON.parse(body));
+      return { folder_name: folder.name, project_name: database.name, fingerprint: 'not for the model' };
+    },
+  };
+  return { client, tree, requests };
+}
+
+test('only active databases and buildable paths are listed, without dashboard contents', async () => {
+  const { client } = fixture();
+  assert.deepEqual(await callTool(client, 'mijhar_workspace', {}), {
+    items: [
+      { project_id: 4, name: 'Sales', engine: 'sqlite', sql: true },
+      { folder_id: 2, path: ['أ', 'المتجر'] },
+    ],
+    next_offset: null,
+  });
+});
+
+test('destinations page in a stable order and the final page ends', async () => {
+  const { client, tree } = fixture();
+  tree.databases = Array.from({ length: 50 }, (_, i) => ({ ...database, id: i + 1 }));
+  const first = await callTool(client, 'mijhar_workspace', {});
+  assert.equal(first.next_offset, 50);
+  const last = await callTool(client, 'mijhar_workspace', { offset: first.next_offset });
+  assert.equal(last.next_offset, null);
+  assert.deepEqual(last.items, [{ folder_id: 2, path: ['أ', 'المتجر'] }]);
+});
+
+test('a role may describe a table without SQL privileges and loses access on the next request', async () => {
+  const { client, tree, requests } = fixture();
+  tree.databases = [{ ...database, builder_only: true }];
+  const args = { project_id: 4, table: 'orders' };
+  assert.deepEqual((await callTool(client, 'mijhar_schema', { project_id: 4 })).items, ['orders']);
+  assert.deepEqual(await callTool(client, 'mijhar_schema', args), { table: 'orders', items: [column, relation], next_offset: null });
+  await assert.rejects(callTool(client, 'mijhar_preview', draft), /SQL access/);
+  tree.databases = [];
+  await assert.rejects(callTool(client, 'mijhar_schema', args), /available database/);
+  await assert.rejects(callTool(client, 'mijhar_preview', draft), /available database/);
+  assert.deepEqual(requests, [4, 4]);
+});
+
+test('a single question occupies one row, with destination IDs only on the actual preview', async () => {
+  const { client, requests } = fixture();
+  const result = await callTool(client, 'mijhar_preview', draft);
+  assert.deepEqual(Object.keys(result), ['folder_name', 'project_name', 'draft']);
+  assert.equal(result.draft.placements[0].width, 24);
+  assert.equal(result.draft.grid, 24);
+  assert.equal(result.draft.engine, 'sqlite');
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].dashboard.folder_id, 2);
+  assert.equal(requests[0].questions[0].project_id, 4);
+  assert.equal(requests[0].questions[0].folder_id, 2);
+  assert.doesNotMatch(JSON.stringify(result), /folder_id|project_id|fingerprint/);
+});
+
+test('repeated titles have distinct references, filters are attached only to requested questions', async () => {
+  const { client } = fixture();
+  const filter = { name: 'city', kind: 'text', label: 'المدينة' };
+  const second = { ...question, sql_query: question.sql_query + ' [[WHERE city = {{city}}]]', filters: ['city'], height: 3 };
+  const result = await callTool(client, 'mijhar_preview', { ...draft, filters: [filter], questions: [question, second] });
+  const { placements, questions, dashboard } = result.draft;
+  assert.deepEqual(placements.map(p => p.question_ref), questions.map(q => q.ref));
+  assert.notEqual(questions[0].ref, questions[1].ref);
+  assert.deepEqual(placements.map(p => [p.width, p.height, p.position]), [[12, 2, 0], [12, 3, 1]]);
+  assert.deepEqual(questions[0].filters, []);
+  assert.deepEqual(questions[1].filters, dashboard.filters);
+  assert.deepEqual(dashboard.filters, [{ ...filter, multiple: false, allowed_values: [] }]);
+});
+
+test('unsupported settings, disallowed destinations and oversized drafts never reach preview', async () => {
+  const { client, requests } = fixture();
+  for (const patch of [
+    { folder_id: 1 }, { project_id: 7 }, { project_id: '4' }, { folder_id: null }, { questions: [] },
+    { questions: Array(25).fill(question) }, { questions: [{ ...question, width: 25 }] },
+    { questions: [{ ...question, filters: ['unknown'] }] }, { questions: [{ ...question, rows_sql: 'SELECT 1' }] },
+    { title: 'أ'.repeat(132000) }, { origin: 'invalid' }, { save: true },
+  ]) await assert.rejects(callTool(client, 'mijhar_preview', { ...draft, ...patch }));
+  await assert.rejects(callTool(client, 'mijhar_schema', { project_id: 4, table: 'absent' }), /exact table/);
+  assert.deepEqual(requests, [4]);
+});
