@@ -12,6 +12,9 @@ use crate::log_capture::Capture;
 use crate::state::AppState;
 use crate::test_support::{self, Sent, call, signed_in};
 
+mod google;
+mod methods;
+
 const PATH: &str = "/api/v1/admin/sign-in";
 
 async fn admin(state: &AppState) -> (i64, String) {
@@ -37,6 +40,12 @@ fn shape(auto_create: bool, domains: &[&str], from_env: bool, oidc: bool) -> Val
         "domains": domains,
         "domains_from_env": from_env,
         "oidc_configured": oidc,
+        "oidc_google": oidc,
+        "password_enabled": true,
+        "provider_from_env": oidc,
+        "google_verified": false,
+        "has_password": false,
+        "callback_url": "https://bi.example.com/api/v1/auth/oidc/callback",
     })
 }
 
@@ -49,22 +58,6 @@ fn claims(sub: &str, email: &str) -> Identity {
         hosted_domain: Some("x.com".to_owned()),
         name: Some("Ana".to_owned()),
     }
-}
-
-#[tokio::test]
-async fn it_starts_closed_and_says_whether_the_provider_is_set_up() {
-    let (_dir, state) = test_support::state().await.unwrap();
-    let (_id, cookie) = admin(&state).await;
-    let sent = get(&state, &cookie).await;
-    assert_eq!(sent.status, StatusCode::OK);
-    assert_eq!(sent.body, shape(false, &[], false, false));
-
-    let (_dir, state) = test_support::state_with_sign_in(&[], true).await.unwrap();
-    let (_id, cookie) = admin(&state).await;
-    assert_eq!(
-        get(&state, &cookie).await.body,
-        shape(false, &[], false, true)
-    );
 }
 
 #[tokio::test]
@@ -236,27 +229,6 @@ async fn the_list_in_the_environment_wins_and_is_not_overwritten() {
     )
     .await;
     assert_eq!(sent.body, json!({ "code": "invalid_input" }));
-}
-
-#[tokio::test]
-async fn only_the_admin_reads_or_changes_it() {
-    let (_dir, state) = test_support::state().await.unwrap();
-    let (_viewer, cookie) = signed_in(&state.pool, "v@x.com", Role::Viewer, 3600)
-        .await
-        .unwrap();
-    let body = json!({ "auto_create": false, "domains": [] });
-    assert_eq!(get(&state, &cookie).await.status, StatusCode::FORBIDDEN);
-    assert_eq!(
-        put(&state, &cookie, body).await.status,
-        StatusCode::FORBIDDEN
-    );
-    let sent = test_support::send(
-        &state,
-        test_support::api_request(Method::GET, PATH, None, None),
-    )
-    .await
-    .unwrap();
-    assert_eq!(sent.status, StatusCode::UNAUTHORIZED);
 }
 
 #[tokio::test]
