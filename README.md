@@ -135,7 +135,7 @@ Review the report before adding `--apply`. Mijhar understands `{{variable}}` and
 
 ## Roadmap
 
-**Planned** · [Model Context Protocol (MCP)](PROJECT_PLAN.md#mcp) support will let your assistant draft questions and dashboards within your Mijhar permissions. This integration is not yet available.
+**AI assistants** · [Connect a local MCP server](docs/deploy/mcp.md#english) to describe permitted tables and preview a dashboard with one or more SQL questions. You review and save it in Mijhar. Requires Node.js 22+ and password sign-in. You can also share the [manual drafting guide](frontend/public/llms.txt).
 
 <div align="center">
 <picture>
