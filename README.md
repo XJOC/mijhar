@@ -59,17 +59,20 @@ Mijhar is [open source](LICENSE) with **no per-user fees**. To estimate savings,
 
 ## Quick start
 
-Mijhar supports **MySQL, MariaDB, PostgreSQL and SQLite**. To try it locally, start [Docker Desktop](https://www.docker.com/products/docker-desktop/) and run the following command.
+Start [Docker Desktop](https://www.docker.com/products/docker-desktop/). For **MySQL or MariaDB**, run the command below. For [SQLite](docs/deploy/install.md#11-sqlite-databases), use the guide’s command to mount your file and pass its location at startup. For [PostgreSQL](docs/deploy/install.md#3-settings-file), set the connection URL in `SALES_DB_URL` and add `-e SALES_DB_URL` before the image name.
 
 ```sh
 docker run -d --name mijhar --restart unless-stopped -p 127.0.0.1:8080:8080 -v mijhar-data:/var/lib/mijhar ghcr.io/xjoc/mijhar:latest
 ```
 
 1. Open <http://localhost:8080> using that exact address. Create the admin account with your name, email and a password of 10 to 128 characters.
-2. Open [Database connections](http://localhost:8080/settings/databases) and choose **Add database**. For MySQL or MariaDB, save the connection details and choose **Test connection**. If the database runs on this computer, use `host.docker.internal` as its host.
-3. Create a question, run it and add the result to a dashboard. Share the dashboard with your team once you [deploy Mijhar on a server](docs/deploy/install.md#2-on-a-server-docker-with-a-settings-file).
+2. In [Database connections](http://localhost:8080/settings/databases), enter a display name and an identifier such as `shop-1` using lowercase English letters, digits and hyphens. Choose the database type, fill in the connection fields and select **Add database**. For MySQL or MariaDB on this computer, use `host.docker.internal` as the host. For SQLite or PostgreSQL, enter the environment variable’s name.
+3. Open the database by name under **All databases**. Select **Test connection** and wait for **Connection succeeded**.
+4. On **Home**, select **New project** and give it a name. In the project, choose **New → New dashboard**. On mobile, **+** opens the New menu.
+5. Choose **New → SQL query**. Name your question, select the database and enter a read-only query. Choose **Run**, then **Save question**. With MySQL or MariaDB, **New → Question** also offers a visual builder.
+6. On the saved question page, select **Add to a dashboard**, choose the dashboard and confirm with **Add to dashboard**.
 
-Only this computer can reach Mijhar with these settings. The `mijhar-data` volume keeps its SQLite database and encryption key across restarts. For [PostgreSQL](docs/deploy/install.md#3-settings-file) or [SQLite](docs/deploy/install.md#11-sqlite-databases), pass the connection environment variable to the container at startup, then enter its name in Mijhar.
+Only this computer can reach Mijhar with these settings. The `mijhar-data` volume keeps its SQLite database and encryption key across restarts. To share your dashboard with your team, [deploy Mijhar on a server](docs/deploy/install.md#2-on-a-server-docker-with-a-settings-file).
 
 ## What you can do
 
