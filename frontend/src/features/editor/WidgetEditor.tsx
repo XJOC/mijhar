@@ -61,7 +61,7 @@ function Workbench({ onSubmit, header, settings, children, tools }: WorkbenchPro
       }}
       className="grid h-full grid-rows-[auto_minmax(0,1fr)] max-phone:flex max-phone:h-auto max-phone:flex-col"
     >
-      <div>{header}{tools}</div>
+      <div className="max-phone:contents">{header}{tools}</div>
       <div className={settings === null ? 'min-h-0 min-w-0 overflow-auto max-phone:overflow-visible' : 'grid min-h-0 grid-cols-[320px_minmax(0,1fr)] max-sheet:grid-cols-[280px_minmax(0,1fr)] max-phone:flex max-phone:flex-col'}>
         {settings}
         <div className={tools ? 'flex min-h-0 min-w-0 flex-col overflow-auto max-phone:overflow-visible' : 'flex min-h-0 min-w-0 flex-col overflow-auto max-phone:contents'}>{children}</div>
@@ -119,7 +119,7 @@ export function WidgetEditor({ draft, databases, directSql = false, looksReason,
   const tools = builder.active ? (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-seam bg-panel px-6 py-2 max-phone:px-3.5">
       <BuilderSwitch side={side} onSide={setSide} />
-      <div className="min-w-0 flex-1 basis-60 [&>section]:flex-row [&>section]:flex-wrap [&>section]:items-center [&>section]:border-0 [&>section]:p-0 [&_select]:w-auto [&_select]:max-w-full">
+      <div className="min-w-0 flex-1 basis-40 [&>section]:flex-row [&>section]:flex-wrap [&>section]:items-center [&>section]:border-0 [&>section]:p-0 [&_select]:w-auto [&_select]:max-w-full">
         <DatabaseGroup value={form.project_id} databases={databases} onChange={draft.setDatabase} usedOnly={access !== 'admin'} />
       </div>
     </div>

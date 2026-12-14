@@ -4,6 +4,7 @@ import { DataTable } from '../../components/DataTable';
 import { t } from '../../i18n';
 import { useBoardLayout } from '../dashboards/useBoardLayout';
 import { PreviewCard, type BuilderCardState } from './PreviewCard';
+import { PreviewDrill } from './PreviewDrill';
 import { TableDisplay } from './TableDisplay';
 import { PreviewTabs } from './PreviewTabs';
 import { RunButton } from './RunButton';
@@ -64,7 +65,7 @@ export function PreviewArea({ draft, runPrimary, frame }: PreviewAreaProps) {
   return (
     <TableDisplay key={form.project_id} draft={draft}>{(controls) => <PreviewTabs
       rowCount={preview.result?.rows.length ?? null}
-      card={frame.render(card)}
+      card={<PreviewDrill key={JSON.stringify([form.project_id, form.builder, draft.values])} draft={draft}>{frame.render(card)}</PreviewDrill>}
       runButton={<div className="flex flex-wrap items-center gap-2 py-1">{controls}{runButton}</div>}
       rows={
         preview.result === null ? (

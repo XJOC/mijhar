@@ -19,7 +19,7 @@ export function layoutColumns(names: string[], wide: boolean[], keys: boolean[],
   let spacing = 0;
   let count = 0;
   const columns = tableColumns(names, settings).map(({ name, index, pref }) => {
-    const width = pref?.width ?? (keys[index] === true ? (name.length > 3 ? 120 : 80) : undefined);
+    const width = pref?.width ?? (keys[index] === true ? (name.length > 3 ? Math.min(200, 64 + name.length * 8) : 80) : undefined);
     const units = wide[index] === true ? 48 : 40;
     if (width === undefined) {
       spacing += units;
