@@ -103,8 +103,9 @@ test('a date-time column is set wider than the rest, so its value shows whole', 
   };
   const html = renderToStaticMarkup(<DataTable result={result} />);
   const widths = [...html.matchAll(/<th [^>]*class="h-field (w-\d+) /g)].map(([, width]) => width);
-  expect(widths).toEqual(['w-40', 'w-48', 'w-40']);
-  expect(html).toContain('width:calc(var(--spacing) * 128)');
+  expect(widths).toEqual(['w-20', 'w-48', 'w-40']);
+  expect(html).toContain('calc(var(--spacing) * 88 + 80px)');
+  expect(html).toContain('select-all');
 });
 
 test('a table that starts at zero height draws its rows once it grows', () => {
@@ -174,4 +175,17 @@ describe('columnHeader draws the header content; the stored name stays on title,
     expect(html).not.toContain('<em');
     expect(html).toContain('>total</th>');
   });
+});
+
+test('table settings change text, order and widths while keeping the raw result', () => {
+  const result = { columns: ['id', 'status', 'note'], rows: [[12345, 'active', 'internal']], truncated: false };
+  const html = renderToStaticMarkup(<DataTable result={result} columns={[
+    { name: 'status', hidden: false, label: 'State', values: { active: 'Enabled' }, width: 130 },
+    { name: 'note', hidden: true },
+  ]} />);
+  expect(html).toContain('width:130px');
+  expect(html.indexOf('State')).toBeLessThan(html.indexOf('title="id"'));
+  expect(html).toContain('Enabled');
+  expect(html).not.toContain('internal');
+  expect(result.rows[0]?.[1]).toBe('active');
 });

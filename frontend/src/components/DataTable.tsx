@@ -1,6 +1,8 @@
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
 
-import type { Cell, QueryResult } from '../api/types';
+import { ColumnResize, type ResizeColumn } from './ColumnResize';
+import { displayedCell, layoutColumns } from './tableColumns';
+import type { Cell, QueryResult, TableColumn } from '../api/types';
 import {
   formatCell,
   formatDateTime,
@@ -21,13 +23,12 @@ const FIRST_GUESS: Viewport = { offset: 0, height: 384, rowHeight: 44 };
 const FIRST_GUESS_HEAD = 40;
 // Rows drawn beyond each edge of the view, so fast scrolling shows no blank rows.
 const OVERSCAN_ROWS = 10;
-// Every column gets the width of w-40, so widths stay put as rows scroll in and out;
-// a date-time column gets w-48, which holds "2024-01-01 09:30:00" whole.
-const COLUMN_SPACING = 40;
-const DATE_TIME_SPACING = 48;
+type Layout = ReturnType<typeof layoutColumns>;
 
 interface DataTableProps {
   result: QueryResult;
+  columns?: readonly TableColumn[] | undefined;
+  resize?: ResizeColumn | undefined;
   /** Given with `onSort`, the headers become buttons that change the sort. */
   sort?: ColumnSort | null;
   onSort?: (column: string) => void;
@@ -142,12 +143,6 @@ function dateTimeColumns({ columns, rows }: QueryResult): boolean[] {
   );
 }
 
-/** The table's width: each column's fixed width, so the browser shares any spare room between them. */
-function tableWidth(wide: boolean[]): string {
-  const spacing = wide.reduce((sum, isWide) => sum + (isWide ? DATE_TIME_SPACING : COLUMN_SPACING), 0);
-  return `calc(var(--spacing) * ${String(spacing)})`;
-}
-
 /** Per column: whether its numbers read as stored, and whether they are amounts. */
 function columnKinds(columns: string[], keyColumns?: ReadonlySet<string>, money?: readonly string[]) {
   return {
@@ -182,7 +177,8 @@ function TableFooter({ result, variant }: Pick<DataTableProps, 'result' | 'varia
 }
 
 interface TableHeadProps {
-  columns: string[];
+  layout: Layout;
+  resize?: ResizeColumn | undefined;
   /** Number columns put their header at the end, over their values. */
   numeric?: boolean[];
   /** Date-time columns, set wider. */
@@ -192,21 +188,24 @@ interface TableHeadProps {
   columnHeader?: DataTableProps['columnHeader'];
 }
 
-function TableHead({ columns, numeric = [], wide = [], rowRef, sorting, columnHeader }: TableHeadProps) {
+function TableHead({ layout, resize, numeric = [], wide = [], rowRef, sorting, columnHeader }: TableHeadProps) {
   return (
     <thead className="sticky top-0 z-1 bg-panel">
       <tr ref={rowRef}>
-        {columns.map((name, index) => {
-          const header = columnHeader === undefined ? name : columnHeader(name);
+        {layout.columns.map(({ name, index, width, pref, units }) => {
+          const header = columnHeader === undefined ? (pref?.label ?? name) : columnHeader(name);
+          const fluid = `calc(var(--spacing) * ${String(units)} + (100% - ${layout.minimum}) / ${String(layout.count)})`;
           return (
             <th
               key={index}
               scope="col"
               title={name}
               aria-sort={sorting === null ? undefined : ariaSort(sorting.sort, name)}
-              className={`h-field ${wide[index] === true ? 'w-48' : 'w-40'} truncate border-b border-seam px-3.5 text-label font-medium text-muted ${columnAlign(numeric[index] === true).text}`}
+              style={{ width: width ?? fluid }}
+              className={`h-field ${width === 80 ? 'w-20' : wide[index] === true ? 'w-48' : 'w-40'} relative truncate border-b border-seam px-3.5 text-label font-medium text-muted ${columnAlign(numeric[index] === true).text}`}
             >
               {sorting === null ? header : <SortButton name={name} header={header} numeric={numeric[index] === true} {...sorting} />}
+              {resize && <ColumnResize name={name} width={width ?? units * 4} change={resize} />}
             </th>
           );
         })}
@@ -216,8 +215,8 @@ function TableHead({ columns, numeric = [], wide = [], rowRef, sorting, columnHe
 }
 
 interface EmptyTableProps {
-  columns: string[];
-  width: string;
+  layout: Layout;
+  resize?: ResizeColumn | undefined;
   sorting: SortProps | null;
   message: MessageKey;
   frame: string;
@@ -225,15 +224,15 @@ interface EmptyTableProps {
 }
 
 /** The header stays when there are columns, so a search with no match keeps its sort in view and undoable. */
-function EmptyTable({ columns, width, sorting, message, frame, columnHeader }: EmptyTableProps) {
-  if (columns.length === 0) {
+function EmptyTable({ layout, resize, sorting, message, frame, columnHeader }: EmptyTableProps) {
+  if (layout.columns.length === 0) {
     return <EmptyState message={t(message)} />;
   }
   return (
     <div className="flex flex-col gap-2">
       <div className={`overflow-auto ${frame}`}>
-        <table className="min-w-full table-fixed border-separate border-spacing-0 text-control" style={{ width }}>
-          <TableHead columns={columns} rowRef={null} sorting={sorting} columnHeader={columnHeader} />
+        <table className="table-fixed border-separate border-spacing-0 text-control" style={{ width: layout.width }}>
+          <TableHead layout={layout} resize={resize} rowRef={null} sorting={sorting} columnHeader={columnHeader} />
         </table>
       </div>
       <EmptyState message={t(message)} />
@@ -242,6 +241,7 @@ function EmptyTable({ columns, width, sorting, message, frame, columnHeader }: E
 }
 
 interface TableRowsProps {
+  layout: Layout;
   result: QueryResult;
   numeric: boolean[];
   kinds: ReturnType<typeof columnKinds>;
@@ -251,10 +251,10 @@ interface TableRowsProps {
   renderCell: DataTableProps['renderCell'];
 }
 
-function TableRows({ result, numeric, kinds, first, last, rowRef, renderCell }: TableRowsProps) {
+function TableRows({ layout, result, numeric, kinds, first, last, rowRef, renderCell }: TableRowsProps) {
   return result.rows.slice(first, last).map((row, offset) => (
     <tr key={first + offset} ref={offset === 0 ? rowRef : undefined} className="hover:bg-panel-2">
-      {result.columns.map((name, index) => (
+      {layout.columns.map(({ name, index, pref }) => (
         <td
           key={index}
           className={`h-11 truncate border-b border-grid px-3.5 ${columnAlign(numeric[index] === true).text}`}
@@ -262,8 +262,8 @@ function TableRows({ result, numeric, kinds, first, last, rowRef, renderCell }: 
           {/* A value such as a DATETIME reads left to right inside a right-to-left cell, which
               would cut its start (the year). Its own box in its own direction cuts its end,
               while the cell still places the box at start, or at end for numbers. */}
-          <span dir="auto" className="inline-block max-w-full truncate align-middle">
-            {renderCell === undefined ? (
+          <span dir="auto" className={`inline-block max-w-full truncate align-middle${kinds.raw[index] === true ? ' cursor-text select-all' : ''}`}>
+            {renderCell === undefined ? displayedCell(pref, row[index] ?? null) ?? (
               <CellText cell={row[index] ?? null} raw={kinds.raw[index]} money={kinds.money[index]} />
             ) : (
               renderCell(name, row[index] ?? null, kinds.raw[index] === true)
@@ -298,7 +298,7 @@ export function watchSize(view: Element, measure: () => void): () => void {
 
 /** A query result as a table that draws only the rows in view, so 5,000 rows cost what 30 do. */
 export function DataTable({
-  result,
+  result, columns, resize,
   sort = null,
   onSort,
   renderCell,
@@ -317,7 +317,7 @@ export function DataTable({
   const wide = useMemo(() => dateTimeColumns(result), [result]);
   const kinds = useMemo(() => columnKinds(result.columns, keyColumns, money), [result.columns, keyColumns, money]);
   const sorting = onSort === undefined ? null : { sort, onSort };
-  const width = tableWidth(wide);
+  const layout = useMemo(() => layoutColumns(result.columns, wide, kinds.raw, columns), [result.columns, wide, kinds, columns]);
 
   // The first guess is a 24rem view; a taller one, on a page or in a tall card, is
   // measured before the first paint so its lower rows are not blank until a scroll.
@@ -330,7 +330,7 @@ export function DataTable({
   }, [result]);
 
   if (result.rows.length === 0) {
-    return <EmptyTable columns={result.columns} width={width} sorting={sorting} message={emptyMessage} frame={FRAME[variant]} columnHeader={columnHeader} />;
+    return <EmptyTable layout={layout} resize={resize} sorting={sorting} message={emptyMessage} frame={FRAME[variant]} columnHeader={columnHeader} />;
   }
 
   const visible = rowWindow(viewport, result.rows.length, OVERSCAN_ROWS);
@@ -342,11 +342,11 @@ export function DataTable({
         onScroll={(event) => setViewport(measureView(event.currentTarget, headRef.current, rowRef.current))}
         className={`overflow-auto ${VIEW[variant]} ${FRAME[variant]}`}
       >
-        <table className="min-w-full table-fixed border-separate border-spacing-0 text-control" style={{ width }}>
-          <TableHead columns={result.columns} numeric={numeric} wide={wide} rowRef={headRef} sorting={sorting} columnHeader={columnHeader} />
+        <table className="table-fixed border-separate border-spacing-0 text-control" style={{ width: layout.width }}>
+          <TableHead layout={layout} resize={resize} numeric={numeric} wide={wide} rowRef={headRef} sorting={sorting} columnHeader={columnHeader} />
           <tbody>
             {visible.before > 0 && <tr aria-hidden="true" style={{ height: visible.before }} />}
-            <TableRows result={result} numeric={numeric} kinds={kinds} first={visible.first} last={visible.last} rowRef={rowRef} renderCell={renderCell} />
+            <TableRows layout={layout} result={result} numeric={numeric} kinds={kinds} first={visible.first} last={visible.last} rowRef={rowRef} renderCell={renderCell} />
             {visible.after > 0 && <tr aria-hidden="true" style={{ height: visible.after }} />}
           </tbody>
         </table>
