@@ -2,13 +2,18 @@
 //! provider, and whether a first sign-in makes the account. The screen is the
 //! source; a list in `ALLOWED_EMAIL_DOMAINS` wins and is shown, not changed.
 
+pub(super) mod google;
+
 use std::collections::BTreeSet;
 
 use axum::Json;
 use axum::extract::State;
+use axum_extra::extract::cookie::CookieJar;
+use bi_store::models::User;
 use bi_store::repos::settings::{self, SignInSettings};
 use serde::{Deserialize, Serialize};
 
+use crate::auth::provider::{CALLBACK_PATH, Confirmations, Provider};
 use crate::auth::{AdminUser, SignInRules};
 use crate::config::normalize_domain;
 use crate::error::AppError;
@@ -26,26 +31,53 @@ pub struct SignInBody {
     /// The list in force: the environment's when it is set, else the saved one.
     domains: Vec<String>,
     domains_from_env: bool,
-    /// Whether the server has the provider's client id and secret. Shown, and
-    /// it does not stop a save.
     oidc_configured: bool,
+    oidc_google: bool,
+    password_enabled: bool,
+    provider_from_env: bool,
+    google_verified: bool,
+    has_password: bool,
+    callback_url: String,
 }
 
-fn body(state: &AppState, rules: SignInRules) -> SignInBody {
+fn body(
+    state: &AppState,
+    rules: SignInRules,
+    provider: &Provider<'_>,
+    confirmations: &Confirmations,
+    jar: &CookieJar,
+    me: &User,
+) -> SignInBody {
     SignInBody {
+        google_verified: confirmations.verified(jar, &rules.domains),
         auto_create: rules.auto_create,
         domains: rules.domains,
         domains_from_env: rules.from_env,
-        oidc_configured: state.config.oidc.is_some(),
+        oidc_configured: provider.configured(),
+        oidc_google: provider.google(),
+        password_enabled: provider.password_enabled(),
+        provider_from_env: matches!(provider, Provider::Server(_)),
+        has_password: me.password_hash.is_some(),
+        callback_url: format!("{}{CALLBACK_PATH}", state.config.public_origin()),
     }
 }
 
 pub async fn get(
-    _admin: AdminUser,
+    AdminUser(me): AdminUser,
     State(state): State<AppState>,
+    jar: CookieJar,
 ) -> Result<Json<SignInBody>, AppError> {
+    let confirmations = state.confirmations.lock().await;
+    let provider = Provider::load(&state).await?;
     let rules = SignInRules::load(&state.pool, &state.config.allowed_email_domains).await?;
-    Ok(Json(body(&state, rules)))
+    Ok(Json(body(
+        &state,
+        rules,
+        &provider,
+        &confirmations,
+        &jar,
+        &me,
+    )))
 }
 
 #[derive(Debug, Deserialize)]
@@ -58,15 +90,26 @@ pub struct SignInUpdate {
 pub async fn update(
     AdminUser(me): AdminUser,
     State(state): State<AppState>,
+    jar: CookieJar,
     JsonBody(input): JsonBody<SignInUpdate>,
 ) -> Result<Json<SignInBody>, AppError> {
     let domains = clean(&input.domains)?;
+    let confirmations = state.confirmations.lock().await;
+    let provider = Provider::load(&state).await?;
     let env = &state.config.allowed_email_domains;
+    let existing = settings::sign_in(&state.pool).await?;
+    if env.is_empty()
+        && domains != existing.domains
+        && matches!(&provider, Provider::Google(saved) if saved.only)
+        && !confirmations.verified(&jar, &domains)
+    {
+        return Err(AppError::GoogleSignInRequired);
+    }
     // With the environment's list in force the screen's is left as it was.
     let kept = if env.is_empty() {
         domains
     } else {
-        settings::sign_in(&state.pool).await?.domains
+        existing.domains
     };
     let saved = SignInSettings {
         domains: kept,
@@ -84,7 +127,14 @@ pub async fn update(
         domains = ?rules.domains,
         "sign-in settings changed"
     );
-    Ok(Json(body(&state, rules)))
+    Ok(Json(body(
+        &state,
+        rules,
+        &provider,
+        &confirmations,
+        &jar,
+        &me,
+    )))
 }
 
 /// The domains as stored: each trimmed and lowercase, sorted, once. One that is

@@ -50,6 +50,7 @@ pub fn router() -> Router<AppState> {
         .route("/users/{id}/password", put(users::set_password))
         .route("/users/{id}/unlink", post(users::unlink))
         .route("/sign-in", get(sign_in::get).put(sign_in::update))
+        .route("/sign-in/google", put(sign_in::google::update))
         .route("/projects", get(projects::list).post(projects::create))
         .route(
             "/projects/{id}",
@@ -151,6 +152,7 @@ mod tests {
         (Method::POST, "/api/v1/admin/users/1/unlink"),
         (Method::GET, "/api/v1/admin/sign-in"),
         (Method::PUT, "/api/v1/admin/sign-in"),
+        (Method::PUT, "/api/v1/admin/sign-in/google"),
         (Method::GET, "/api/v1/admin/roles"),
         (Method::POST, "/api/v1/admin/roles"),
         (Method::PUT, "/api/v1/admin/roles/1"),

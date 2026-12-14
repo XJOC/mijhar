@@ -32,6 +32,8 @@ pub enum AppError {
     /// domain taken out, and no domain would be left to bound who may sign in.
     #[error("creating accounts at sign-in needs at least one allowed domain")]
     AutoCreateNeedsDomains,
+    #[error("a recent Google sign-in is required")]
+    GoogleSignInRequired,
     /// A query on a project whose `is_active` is off.
     #[error("project is inactive")]
     ProjectInactive,
@@ -135,6 +137,7 @@ impl AppError {
             Self::EditLocked => (StatusCode::FORBIDDEN, "edit_locked"),
             Self::InvalidInput => (StatusCode::UNPROCESSABLE_ENTITY, "invalid_input"),
             Self::Conflict => (StatusCode::CONFLICT, "conflict"),
+            Self::GoogleSignInRequired => (StatusCode::CONFLICT, "google_sign_in_required"),
             Self::AutoCreateNeedsDomains => (
                 StatusCode::UNPROCESSABLE_ENTITY,
                 "auto_create_needs_domains",
