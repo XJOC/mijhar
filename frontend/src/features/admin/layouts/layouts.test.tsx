@@ -7,7 +7,7 @@ import { t } from '../../../i18n';
 import { SETTINGS_MENU } from '../../workspace/settingsPages';
 import { LayoutReview } from './LayoutReview';
 import MetabaseLayoutsPage from './MetabaseLayoutsPage';
-import { selection, type Review } from './layouts';
+import { number, selection, type Review } from './layouts';
 
 function render(search = '') {
   return renderToStaticMarkup(
@@ -40,6 +40,7 @@ test('a dashboard shortcut scopes the review and offers a deliberate switch to a
 function item(id: number, status: Review['status']): Review {
   return {
     id, title: 'Report ' + String(id), status, labels: [], tab_names: [],
+    coverage: { matched: 0, source_only: [], local_only: [] },
     plan: status === 'ready' ? {
       id, fingerprint: 'hash' + String(id),
       tabs: [{ tab_id: null, widgets: [{ id: id + 1, col: 1, row: 1, width: 12, height: 2 }] }],
@@ -62,4 +63,23 @@ test('only ready dashboards offer a selection and expandable review', () => {
   expect(html).toContain(t('layouts.missing'));
   expect(html).toContain(t('layouts.ambiguous'));
   expect(html).not.toContain('hash1');
+});
+
+test('partial previews disclose counts before expansion and only offer safe changes', () => {
+  const reviews = (['ready', 'unchanged', 'collision'] as const).map((status, i) => ({
+    ...item(i + 1, status),
+    coverage: {
+      matched: 17,
+      source_only: [{ tab_id: null, name: 'Extra' }],
+      local_only: [{ tab_id: null, name: 'Local' }],
+    },
+  }));
+  const html = renderToStaticMarkup(<LayoutReview items={reviews} saving={false} onApply={() => undefined} onReset={() => undefined} />);
+  expect(html.match(/<details/g)).toHaveLength(3);
+  expect(html.match(/type="checkbox"/g)).toHaveLength(1);
+  expect(html).toContain(t('layouts.matched') + ' · ' + number(17));
+  expect(html).toContain(t('layouts.source_only'));
+  expect(html).toContain(t('layouts.local_only'));
+  expect(html).toContain(t('layouts.collision'));
+  expect(selection(reviews, new Set())).toEqual([reviews[0]?.plan]);
 });

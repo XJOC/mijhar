@@ -21,10 +21,16 @@ export interface Label {
   height: number;
 }
 
+interface Omitted {
+  tab_id: number | null;
+  name: string | null;
+}
+
 export interface Review {
   id: number;
   title: string;
-  status: 'ready' | 'unchanged' | 'missing' | 'ambiguous' | 'tabs' | 'cards' | 'unsupported' | 'unavailable' | 'empty';
+  status: 'ready' | 'unchanged' | 'missing' | 'ambiguous' | 'tabs' | 'cards' | 'collision' | 'unsupported' | 'unavailable' | 'empty';
+  coverage: { matched: number; source_only: Omitted[]; local_only: Omitted[] };
   plan: Plan | null;
   labels: Label[];
   tab_names: [number, string][];

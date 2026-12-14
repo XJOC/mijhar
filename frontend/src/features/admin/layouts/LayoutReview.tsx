@@ -43,13 +43,51 @@ function Grid({ widgets, labels }: { widgets: ArrangedWidget[]; labels: Map<numb
   );
 }
 
+function partial({ coverage }: Review) {
+  return coverage.source_only.length > 0 || coverage.local_only.length > 0;
+}
+
+function Counts({ coverage }: Pick<Review, 'coverage'>) {
+  return (
+    <span className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-label text-muted">
+      <span>{t('layouts.matched')} · {number(coverage.matched)}</span>
+      {coverage.source_only.length > 0 && <span>{t('layouts.source_only')} · {number(coverage.source_only.length)}</span>}
+      {coverage.local_only.length > 0 && <span>{t('layouts.local_only')} · {number(coverage.local_only.length)}</span>}
+    </span>
+  );
+}
+
+function Omissions({ item, names }: { item: Review; names: Map<number, string> }) {
+  return (['source_only', 'local_only'] as const).map((group) => {
+    const cards = item.coverage[group];
+    if (!cards.length) return null;
+    return (
+      <div key={group} className="mt-3 rounded-md bg-panel-2 p-3 text-label">
+        <h4 className="font-semibold">{t(`layouts.${group}`)}</h4>
+        <ul className="mt-1 max-h-64 list-inside list-disc overflow-auto">
+          {cards.map((card, index) => (
+            <li key={index} className="wrap-anywhere">
+              {card.tab_id !== null && <><bdi>{names.get(card.tab_id)}</bdi> · </>}
+              <bdi>{card.name ?? t('layouts.unnamed')}</bdi>
+            </li>
+          ))}
+        </ul>
+      </div>
+    );
+  });
+}
+
 function Details({ item }: { item: Review }) {
   const [open, setOpen] = useState(false);
   const labels = open ? new Map(item.labels.map((label) => [label.id, label])) : null;
   const names = open ? new Map(item.tab_names) : null;
   return (
     <details className="min-w-0 flex-1" onToggle={(event) => setOpen(event.currentTarget.open)}>
-      <summary className="cursor-pointer wrap-anywhere text-control font-medium hover:text-accent-text">{item.title}</summary>
+      <summary className="cursor-pointer wrap-anywhere text-control font-medium hover:text-accent-text">
+        {item.title}
+        {partial(item) && <Counts coverage={item.coverage} />}
+      </summary>
+      {names && partial(item) && <Omissions item={item} names={names} />}
       {labels && item.plan?.tabs.map((tab) => (
         <div key={tab.tab_id ?? 'board'} className="mt-3 flex flex-col gap-2">
           {tab.tab_id !== null && <h4 className="wrap-anywhere text-label font-semibold">{names?.get(tab.tab_id)}</h4>}
@@ -112,7 +150,7 @@ export function LayoutReview({ items, saving, onApply, onReset }: Props) {
         ))}
         {items.filter((item) => item.plan === null).map((item) => (
           <li key={item.id} className="flex flex-wrap justify-between gap-2 py-3 text-control">
-            <span className="wrap-anywhere">{item.title}</span>
+            {partial(item) ? <Details item={item} /> : <span className="wrap-anywhere">{item.title}</span>}
             <span className="text-muted">{t(`layouts.${item.status}`)}</span>
           </li>
         ))}
