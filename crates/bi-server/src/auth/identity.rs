@@ -69,6 +69,7 @@ pub struct Identity {
     pub subject: String,
     pub email: Option<String>,
     pub email_verified: Option<bool>,
+    pub hosted_domain: Option<String>,
     pub name: Option<String>,
 }
 
@@ -99,8 +100,31 @@ pub fn check_nonce(expected: &Nonce, received: Option<&Nonce>) -> Result<(), Log
         .map_err(|_| LoginError::InvalidNonce)
 }
 
-/// Returns the email the rules accept: present, verified by the provider,
-/// and inside `ALLOWED_EMAIL_DOMAINS` when that list is set.
+impl Identity {
+    fn is_google(&self) -> bool {
+        matches!(
+            self.issuer.as_str(),
+            "https://accounts.google.com" | "https://accounts.google.com/" | "accounts.google.com"
+        )
+    }
+
+    fn workspace_domain(&self) -> Option<&str> {
+        self.hosted_domain.as_deref().filter(|domain| {
+            !domain.is_empty() && domain.is_ascii() && !domain.contains(char::is_whitespace)
+        })
+    }
+
+    // An external mailbox may have changed owner since Google verified it.
+    fn can_link_by_email(&self, email: &str) -> bool {
+        !self.is_google()
+            || self.workspace_domain().is_some()
+            || email
+                .rsplit_once('@')
+                .is_some_and(|(_, domain)| domain.eq_ignore_ascii_case("gmail.com"))
+    }
+}
+
+/// A Workspace domain and a mail alias can differ. Both must be approved.
 fn check_identity<'a>(
     identity: &'a Identity,
     allowed_domains: &[String],
@@ -115,17 +139,20 @@ fn check_identity<'a>(
     if allowed_domains.is_empty() {
         return Ok(email);
     }
-    let domain = email
+    let allowed = |domain: &str| {
+        domain.is_ascii()
+            && allowed_domains
+                .iter()
+                .any(|d| d.eq_ignore_ascii_case(domain))
+    };
+    if !email
         .rsplit_once('@')
-        // Not `to_lowercase`: in Unicode the Kelvin sign lowercases to a
-        // plain k, which would read a look-alike as the listed domain.
-        .map(|(_, domain)| domain.to_ascii_lowercase())
-        .ok_or(LoginError::DomainNotAllowed)?;
-    if allowed_domains.contains(&domain) {
-        Ok(email)
-    } else {
-        Err(LoginError::DomainNotAllowed)
+        .is_some_and(|(_, domain)| allowed(domain))
+        || (identity.is_google() && !identity.workspace_domain().is_some_and(allowed))
+    {
+        return Err(LoginError::DomainNotAllowed);
     }
+    Ok(email)
 }
 
 /// The account-linking rules of section 7, item 10:
@@ -159,6 +186,9 @@ async fn known_user(
 ) -> Result<Option<User>, LoginError> {
     if let Some(user) = users::find_by_oidc(pool, &identity.issuer, &identity.subject).await? {
         return active(user).map(Some);
+    }
+    if !identity.can_link_by_email(email) {
+        return Err(LoginError::UserNotAllowed);
     }
     let Some(user) = users::find_by_email(pool, email).await? else {
         return Ok(None);
@@ -281,216 +311,4 @@ fn active(user: User) -> Result<User, LoginError> {
 mod auto_create_tests;
 
 #[cfg(test)]
-mod tests {
-    use bi_store::models::Role;
-
-    use super::*;
-    use crate::test_support;
-    use crate::test_support::fixtures;
-
-    const ISSUER: &str = "https://accounts.google.com";
-
-    fn identity(sub: &str, email: &str) -> Identity {
-        Identity {
-            issuer: ISSUER.to_owned(),
-            subject: sub.to_owned(),
-            email: Some(email.to_owned()),
-            email_verified: Some(true),
-            name: None,
-        }
-    }
-
-    #[test]
-    fn wrong_state_is_rejected() {
-        assert!(check_state("abc", Some("abc")).is_ok());
-        assert!(matches!(
-            check_state("abc", Some("abd")),
-            Err(LoginError::InvalidState)
-        ));
-        assert!(matches!(
-            check_state("abc", None),
-            Err(LoginError::InvalidState)
-        ));
-    }
-
-    #[test]
-    fn wrong_nonce_is_rejected() {
-        let expected = Nonce::new("n-1".to_owned());
-        assert!(check_nonce(&expected, Some(&Nonce::new("n-1".to_owned()))).is_ok());
-        assert!(matches!(
-            check_nonce(&expected, Some(&Nonce::new("n-2".to_owned()))),
-            Err(LoginError::InvalidNonce)
-        ));
-        assert!(matches!(
-            check_nonce(&expected, None),
-            Err(LoginError::InvalidNonce)
-        ));
-    }
-
-    #[test]
-    fn unverified_email_is_rejected() {
-        for verified in [Some(false), None] {
-            let unverified = Identity {
-                email_verified: verified,
-                ..identity("s", "a@x.com")
-            };
-            assert!(matches!(
-                check_identity(&unverified, &[]),
-                Err(LoginError::EmailNotVerified)
-            ));
-        }
-    }
-
-    #[test]
-    fn domain_outside_the_allowed_list_is_rejected() {
-        let allowed = ["x.com".to_owned()];
-        assert_eq!(
-            check_identity(&identity("s", "a@X.com"), &allowed).unwrap(),
-            "a@X.com"
-        );
-        assert!(matches!(
-            check_identity(&identity("s", "a@evil.com"), &allowed),
-            Err(LoginError::DomainNotAllowed)
-        ));
-        assert!(matches!(
-            check_identity(&identity("s", "a@sub.x.com"), &allowed),
-            Err(LoginError::DomainNotAllowed)
-        ));
-    }
-
-    #[tokio::test]
-    async fn unknown_email_is_rejected() {
-        let (_dir, state) = test_support::state().await.unwrap();
-        let result = sign_in(
-            &state.pool,
-            &identity("s", "nobody@x.com"),
-            &SignInRules::default(),
-        )
-        .await;
-        assert!(matches!(result, Err(LoginError::UserNotAllowed)));
-    }
-
-    #[tokio::test]
-    async fn inactive_user_is_rejected() {
-        let (_dir, state) = test_support::state().await.unwrap();
-        let user = fixtures::user(&state.pool, "a@x.com", "", Role::Viewer)
-            .await
-            .unwrap();
-        fixtures::deactivate(&state.pool, user.id).await.unwrap();
-        let result = sign_in(
-            &state.pool,
-            &identity("s", "a@x.com"),
-            &SignInRules::default(),
-        )
-        .await;
-        assert!(matches!(result, Err(LoginError::UserNotAllowed)));
-    }
-
-    #[tokio::test]
-    async fn first_sign_in_links_the_identity() {
-        let (_dir, state) = test_support::state().await.unwrap();
-        let user = fixtures::user(&state.pool, "a@x.com", "", Role::Viewer)
-            .await
-            .unwrap();
-        let signed_in = sign_in(
-            &state.pool,
-            &identity("sub-1", "A@X.com"),
-            &SignInRules::default(),
-        )
-        .await
-        .unwrap();
-        assert_eq!(signed_in.id, user.id);
-        assert_eq!(signed_in.oidc_issuer.as_deref(), Some(ISSUER));
-        assert_eq!(signed_in.oidc_sub.as_deref(), Some("sub-1"));
-    }
-
-    #[tokio::test]
-    async fn email_linked_to_another_sub_is_rejected() {
-        let (_dir, state) = test_support::state().await.unwrap();
-        fixtures::user(&state.pool, "a@x.com", "", Role::Viewer)
-            .await
-            .unwrap();
-        sign_in(
-            &state.pool,
-            &identity("sub-1", "a@x.com"),
-            &SignInRules::default(),
-        )
-        .await
-        .unwrap();
-        let result = sign_in(
-            &state.pool,
-            &identity("sub-2", "a@x.com"),
-            &SignInRules::default(),
-        )
-        .await;
-        assert!(matches!(result, Err(LoginError::AccountLinkedElsewhere)));
-        assert_eq!(
-            LoginError::AccountLinkedElsewhere.code(),
-            "account_linked_elsewhere"
-        );
-    }
-
-    #[tokio::test]
-    async fn later_sign_in_finds_the_user_by_sub_even_after_an_email_change() {
-        let (_dir, state) = test_support::state().await.unwrap();
-        let user = fixtures::user(&state.pool, "a@x.com", "", Role::Viewer)
-            .await
-            .unwrap();
-        sign_in(
-            &state.pool,
-            &identity("sub-1", "a@x.com"),
-            &SignInRules::default(),
-        )
-        .await
-        .unwrap();
-        let again = sign_in(
-            &state.pool,
-            &identity("sub-1", "renamed@x.com"),
-            &SignInRules::default(),
-        )
-        .await
-        .unwrap();
-        assert_eq!(again.id, user.id);
-    }
-
-    #[tokio::test]
-    async fn a_missing_or_empty_name_claim_keeps_the_stored_name() {
-        let (_dir, state) = test_support::state().await.unwrap();
-        fixtures::user(&state.pool, "a@x.com", "Kept", Role::Viewer)
-            .await
-            .unwrap();
-        for name in [None, Some(String::new())] {
-            let claims = Identity {
-                name,
-                ..identity("sub-1", "a@x.com")
-            };
-            let user = sign_in(&state.pool, &claims, &SignInRules::default())
-                .await
-                .unwrap();
-            assert_eq!(user.name, "Kept");
-        }
-    }
-
-    #[tokio::test]
-    async fn deactivated_linked_user_is_rejected() {
-        let (_dir, state) = test_support::state().await.unwrap();
-        let user = fixtures::user(&state.pool, "a@x.com", "", Role::Viewer)
-            .await
-            .unwrap();
-        sign_in(
-            &state.pool,
-            &identity("sub-1", "a@x.com"),
-            &SignInRules::default(),
-        )
-        .await
-        .unwrap();
-        fixtures::deactivate(&state.pool, user.id).await.unwrap();
-        let result = sign_in(
-            &state.pool,
-            &identity("sub-1", "a@x.com"),
-            &SignInRules::default(),
-        )
-        .await;
-        assert!(matches!(result, Err(LoginError::UserNotAllowed)));
-    }
-}
+mod tests;

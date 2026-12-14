@@ -2,21 +2,23 @@
 //! flow with PKCE, state and nonce. Both are browser navigations, so failures
 //! redirect to the login page with an error code instead of returning JSON.
 
+mod claims;
+
 use std::time::Duration;
 
 use axum::extract::rejection::QueryRejection;
 use axum::extract::{Query, State};
 use axum::response::Redirect;
 use axum_extra::extract::cookie::{Cookie, CookieJar};
-use openidconnect::core::{CoreAuthenticationFlow, CoreClient, CoreProviderMetadata};
+use openidconnect::core::{CoreAuthenticationFlow, CoreProviderMetadata};
 use openidconnect::url::Url;
 use openidconnect::{
-    AuthorizationCode, ClaimsVerificationError, CsrfToken, EndpointMaybeSet, EndpointNotSet,
-    EndpointSet, Nonce, PkceCodeChallenge, PkceCodeVerifier, RedirectUrl, Scope, TokenResponse,
-    reqwest,
+    AuthorizationCode, ClaimsVerificationError, CsrfToken, Nonce, PkceCodeChallenge,
+    PkceCodeVerifier, RedirectUrl, Scope, TokenResponse, reqwest,
 };
 use serde::Deserialize;
 
+use self::claims::Client;
 use crate::auth::admission::SignInRules;
 use crate::auth::flow::{PendingLogin, login_error_target, safe_return_to};
 use crate::auth::identity::{Identity, LoginError, check_nonce, check_state, sign_in};
@@ -31,15 +33,6 @@ const FLOW_PATH: &str = "/api/v1/auth/oidc";
 const FLOW_TTL: Duration = Duration::from_secs(10 * 60);
 const CALLBACK_PATH: &str = "/api/v1/auth/oidc/callback";
 const HTTP_TIMEOUT: Duration = Duration::from_secs(10);
-
-type Client = CoreClient<
-    EndpointSet,
-    EndpointNotSet,
-    EndpointNotSet,
-    EndpointNotSet,
-    EndpointMaybeSet,
-    EndpointMaybeSet,
->;
 
 struct Provider {
     http: reqwest::Client,
@@ -173,16 +166,16 @@ async fn provider(config: &Config) -> Result<Provider, LoginError> {
         .redirect(reqwest::redirect::Policy::none())
         .timeout(HTTP_TIMEOUT)
         .build()
-        .map_err(|err| provider_error("http client", &err))?;
+        .map_err(|_| provider_error("http client"))?;
     let metadata = CoreProviderMetadata::discover_async(oidc.issuer.clone(), &http)
         .await
-        .map_err(|err| provider_error("discovery", &err))?;
+        .map_err(|_| provider_error("discovery"))?;
     let redirect = config
         .public_url
         .join(CALLBACK_PATH)
         .map(RedirectUrl::from_url)
-        .map_err(|err| provider_error("redirect url", &err))?;
-    let client = CoreClient::from_provider_metadata(
+        .map_err(|_| provider_error("redirect url"))?;
+    let client = Client::from_provider_metadata(
         metadata,
         oidc.client_id.clone(),
         Some(oidc.client_secret.clone()),
@@ -200,11 +193,11 @@ async fn exchange(
     let response = provider
         .client
         .exchange_code(AuthorizationCode::new(code))
-        .map_err(|err| provider_error("token endpoint", &err))?
+        .map_err(|_| provider_error("token endpoint"))?
         .set_pkce_verifier(verifier)
         .request_async(&provider.http)
         .await
-        .map_err(|err| provider_error("code exchange", &err))?;
+        .map_err(|_| provider_error("code exchange"))?;
     let id_token = response.id_token().ok_or_else(|| {
         tracing::warn!("token response has no ID token");
         LoginError::Provider
@@ -216,23 +209,14 @@ async fn exchange(
         )
         .map_err(|err| match err {
             ClaimsVerificationError::InvalidNonce(_) => LoginError::InvalidNonce,
-            other => provider_error("ID token", &other),
+            _ => provider_error("ID token"),
         })?;
-    Ok(Identity {
-        issuer: claims.issuer().to_string(),
-        subject: claims.subject().to_string(),
-        email: claims.email().map(|email| email.to_string()),
-        email_verified: claims.email_verified(),
-        name: claims
-            .name()
-            .and_then(|name| name.get(None))
-            .map(|name| name.as_str().to_owned()),
-    })
+    Ok(claims::identity(claims))
 }
 
-/// Logs only the error's own message: no token, code or secret reaches it.
-fn provider_error(step: &'static str, err: &dyn std::error::Error) -> LoginError {
-    tracing::warn!(step, error = %err, "OIDC provider step failed");
+// Provider errors can contain response data. Record the stage alone.
+fn provider_error(step: &'static str) -> LoginError {
+    tracing::warn!(step, "OIDC provider step failed");
     LoginError::Provider
 }
 

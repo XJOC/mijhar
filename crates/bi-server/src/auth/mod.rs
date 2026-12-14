@@ -223,6 +223,7 @@ mod tests {
             subject: "sub-1".to_owned(),
             email: Some("a@x.com".to_owned()),
             email_verified: Some(true),
+            hosted_domain: Some("x.com".to_owned()),
             name: Some("New Name".to_owned()),
         };
         let user = sign_in(&state.pool, &claims, &SignInRules::default())
@@ -249,6 +250,7 @@ mod tests {
             subject: sub.to_owned(),
             email: Some("a@x.com".to_owned()),
             email_verified: Some(true),
+            hosted_domain: Some("x.com".to_owned()),
             name: None,
         };
         sign_in(&state.pool, &claims("sub-1"), &SignInRules::default())
