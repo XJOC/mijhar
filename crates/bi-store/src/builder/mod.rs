@@ -26,6 +26,16 @@ pub struct BuilderDef {
     /// Always 1. A later change in how SQL is generated gets a new number, so
     /// a saved card is never reinterpreted.
     pub version: u32,
+    /// A frozen source definition. Its result is addressed by the outer table alias.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<Box<BuilderDef>>,
+    /// Group the first N fixed conditions with OR. Later predicates and filter bindings remain mandatory.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub any_of: Option<u8>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bin_width: Option<u32>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub running: bool,
     pub table: String,
     pub joins: Vec<Join>,
     pub computed: Vec<Computed>,
@@ -44,11 +54,32 @@ pub struct BuilderDef {
 pub enum JoinKind {
     Left,
     Inner,
+    Right,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Comparison {
+    #[default]
+    Eq,
+    Ne,
+    Gt,
+    Gte,
+    Lt,
+    Lte,
+}
+
+impl Comparison {
+    fn equality(&self) -> bool {
+        *self == Self::Eq
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Join {
+    #[serde(default, skip_serializing_if = "Comparison::equality")]
+    pub comparison: Comparison,
     pub table: String,
     pub kind: JoinKind,
     /// The base table, or a table joined before this one.
@@ -64,6 +95,8 @@ pub struct Join {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct JoinKey {
+    #[serde(default, skip_serializing_if = "Comparison::equality")]
+    pub comparison: Comparison,
     pub column: String,
     pub ref_column: String,
 }
@@ -176,6 +209,7 @@ pub enum MeasureFn {
     Distinct,
     Sum,
     Avg,
+    Stddev,
     Min,
     Max,
 }

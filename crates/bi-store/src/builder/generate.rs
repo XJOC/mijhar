@@ -66,6 +66,7 @@ fn measure_sql(def: &BuilderDef, measure: &Measure) -> String {
         MeasureFn::Distinct => return format!("COUNT(DISTINCT {column})"),
         MeasureFn::Sum => "SUM",
         MeasureFn::Avg => "AVG",
+        MeasureFn::Stddev => "STDDEV",
         MeasureFn::Min => "MIN",
         MeasureFn::Max => "MAX",
     };
@@ -108,23 +109,32 @@ fn join_lines(def: &BuilderDef) -> impl Iterator<Item = String> {
         let kind = match join.kind {
             JoinKind::Inner => "INNER",
             JoinKind::Left => "LEFT",
+            JoinKind::Right => "RIGHT",
         };
         let table = quote_name(&join.table);
         let from = quote_name(&join.from);
-        let equality = |column: &str, other: &str| {
-            format!(
-                "{table}.{} = {from}.{}",
-                quote_name(other),
-                quote_name(column)
-            )
+        let predicate = |column: &str, other: &str, comparison: super::Comparison| {
+            use super::Comparison;
+            let left = format!("{from}.{}", quote_name(column));
+            let right = format!("{table}.{}", quote_name(other));
+            let op = match comparison {
+                // The order of the original equality matters for saved SQL.
+                Comparison::Eq => return format!("{right} = {left}"),
+                Comparison::Ne => "<>",
+                Comparison::Lt => "<",
+                Comparison::Lte => "<=",
+                Comparison::Gt => ">",
+                Comparison::Gte => ">=",
+            };
+            format!("{left} {op} {right}")
         };
         let mut text = format!(
             "{kind} JOIN {table} ON {}",
-            equality(&join.column, &join.ref_column)
+            predicate(&join.column, &join.ref_column, join.comparison)
         );
         for pair in &join.and {
             text.push_str(" AND ");
-            text.push_str(&equality(&pair.column, &pair.ref_column));
+            text.push_str(&predicate(&pair.column, &pair.ref_column, pair.comparison));
         }
         text
     })

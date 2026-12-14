@@ -110,6 +110,10 @@ pub(super) fn of(scope: &mut Scope<'_>, parts: &Parts<'_>) -> Result<BuilderDef,
     let computed = draft.ordered_computed();
     let def = BuilderDef {
         version: 1,
+        source: None,
+        any_of: None,
+        bin_width: None,
+        running: false,
         table: draft.base.clone(),
         joins: draft.joins,
         computed,

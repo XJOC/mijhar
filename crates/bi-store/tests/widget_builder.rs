@@ -16,6 +16,10 @@ use sqlx::SqlitePool;
 fn definition() -> BuilderDef {
     BuilderDef {
         version: 1,
+        source: None,
+        any_of: None,
+        bin_width: None,
+        running: false,
         table: "orders".to_owned(),
         joins: Vec::new(),
         computed: Vec::new(),
