@@ -1,3 +1,4 @@
+import { COMPARISONS } from '../../api/builder';
 import type { BuilderDef, ColumnRef, ResultRef } from '../../api/builder';
 import type { Report } from './issues';
 import { isComputedRef, isResultRef } from './refs';
@@ -22,18 +23,23 @@ function checkJoins(def: BuilderDef, report: Report): void {
   def.joins.forEach((join, index) => {
     const at = `joins[${String(index)}]`;
     report(`${at}.table`, nameRule(join.table) ?? (seen.includes(join.table) ? 'duplicate' : null));
-    report(`${at}.kind`, join.kind === 'left' || join.kind === 'inner' ? null : 'bad_enum');
+    report(`${at}.kind`, join.kind === 'left' || join.kind === 'inner' || join.kind === 'right' ? null : 'bad_enum');
     report(`${at}.from`, seen.includes(join.from) ? null : 'unknown_ref');
     report(`${at}.column`, nameRule(join.column));
     report(`${at}.ref_column`, nameRule(join.ref_column));
     const pairs = join.and ?? [];
     if (pairs.length > 9) report(`${at}.and`, 'too_many');
     const prior = [join, ...pairs];
+    prior.forEach((pair, i) => {
+      if (pair.comparison && !Object.hasOwn(COMPARISONS, pair.comparison)) {
+        report(`${i ? `${at}.and[${String(i - 1)}]` : at}.comparison`, 'bad_enum');
+      }
+    });
     pairs.forEach((pair, i) => {
       const key = `${at}.and[${String(i)}]`;
       report(`${key}.column`, nameRule(pair.column));
       report(`${key}.ref_column`, nameRule(pair.ref_column));
-      if (prior.slice(0, i + 1).some((p) => p.column === pair.column && p.ref_column === pair.ref_column)) report(key, 'duplicate');
+      if (prior.slice(0, i + 1).some((p) => p.column === pair.column && p.ref_column === pair.ref_column && (p.comparison ?? 'eq') === (pair.comparison ?? 'eq'))) report(key, 'duplicate');
     });
     seen.push(join.table);
   });

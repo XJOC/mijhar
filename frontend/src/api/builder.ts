@@ -20,7 +20,9 @@ export interface ResultRef {
   result: string;
 }
 
-export type JoinKind = 'left' | 'inner';
+export type JoinKind = 'left' | 'inner' | 'right';
+export const COMPARISONS = { eq: '=', ne: '<>', gt: '>', gte: '>=', lt: '<', lte: '<=' } as const;
+export type Comparison = keyof typeof COMPARISONS;
 
 export interface BuilderJoin {
   table: string;
@@ -31,7 +33,8 @@ export interface BuilderJoin {
   column: string;
   /** A column of `table`. */
   ref_column: string;
-  and?: { column: string; ref_column: string }[];
+  comparison?: Comparison;
+  and?: { column: string; ref_column: string; comparison?: Comparison }[];
 }
 
 export type ComputedType = 'number' | 'text' | 'date';
@@ -119,7 +122,7 @@ export interface CountMeasure {
 }
 
 export interface ColumnMeasure {
-  fn: 'distinct' | 'sum' | 'avg' | 'min' | 'max';
+  fn: 'distinct' | 'sum' | 'avg' | 'min' | 'max' | 'stddev';
   column: ColumnRef;
   as: string;
 }
@@ -142,6 +145,10 @@ export interface BuilderSort {
 
 export interface BuilderDef {
   version: 1;
+  source?: BuilderDef;
+  any_of?: number;
+  running?: boolean;
+  bin_width?: number;
   table: string;
   joins: BuilderJoin[];
   computed: ComputedColumn[];

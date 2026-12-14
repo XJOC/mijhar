@@ -1,3 +1,4 @@
+import { COMPARISONS } from '../../api/builder';
 import type { BuilderBreakdown, BuilderDef, BuilderMeasure } from '../../api/builder';
 import { conditionParts } from './conditionSql';
 import { isResultRef } from './refs';
@@ -44,10 +45,21 @@ function listLines(keyword: string, items: Item[]): SqlLine[] {
 
 function breakdownSql(def: BuilderDef, breakdown: BuilderBreakdown): string {
   const column = columnSql(def, breakdown.column);
+  if (def.bin_width) return `FLOOR(${column} / ${String(def.bin_width)}) * ${String(def.bin_width)}`;
   return breakdown.bucket === null ? column : bucketSql(breakdown.bucket, column);
 }
 
 function measureSql(def: BuilderDef, measure: BuilderMeasure): string {
+  const group = def.breakdowns[0];
+  const value = aggregateSql(def, measure);
+  if (def.running && group && (measure.fn === 'sum' || measure.fn === 'count')) {
+    const desc = def.sort.some((s) => isResultRef(s.by) && s.by.result === group.as && s.dir === 'desc');
+    return `SUM(${value}) OVER (ORDER BY ${breakdownSql(def, group)} ${desc ? 'DESC' : 'ASC'} ROWS UNBOUNDED PRECEDING)`;
+  }
+  return value;
+}
+
+function aggregateSql(def: BuilderDef, measure: BuilderMeasure): string {
   if (measure.fn === 'count') {
     return 'COUNT(*)';
   }
@@ -83,9 +95,13 @@ function selectItems(def: BuilderDef): Item[] {
 
 function joinLines(def: BuilderDef): SqlLine[] {
   return def.joins.map((join, index) => {
-    const kind = join.kind === 'inner' ? 'INNER' : 'LEFT';
+    const kind = join.kind.toUpperCase();
     const on = [join, ...(join.and ?? [])]
-      .map((pair) => `${quoteName(join.table)}.${quoteName(pair.ref_column)} = ${quoteName(join.from)}.${quoteName(pair.column)}`)
+      .map((pair) => {
+        const left = `${quoteName(join.from)}.${quoteName(pair.column)}`;
+        const right = `${quoteName(join.table)}.${quoteName(pair.ref_column)}`;
+        return !pair.comparison || pair.comparison === 'eq' ? `${right} = ${left}` : `${left} ${COMPARISONS[pair.comparison]} ${right}`;
+      })
       .join(' AND ');
     return { text: `${kind} JOIN ${quoteName(join.table)} ON ${on}`, source: { kind: 'join', index } };
   });
@@ -98,9 +114,15 @@ function whereLines(def: BuilderDef): SqlLine[] {
   def.conditions.forEach((condition, index) => {
     const parts = conditionParts(def, condition);
     const source: SqlSource = { kind: 'condition', index };
-    fixed.push(...parts.fixed.map((text) => ({ text, source })));
+    if (def.any_of && parts.fixed.length) fixed.push({ text: `(${parts.fixed.join(' AND ')})`, source });
+    else fixed.push(...parts.fixed.map((text) => ({ text, source })));
     optional.push(...parts.optional.map((text) => ({ text, source })));
   });
+  if (def.any_of && fixed[0]) {
+    const source = fixed[0].source;
+    const group = fixed.splice(0, def.any_of);
+    fixed.unshift({ text: `(${group.map((item) => item.text).join(' OR ')})`, source });
+  }
   if (fixed.length + optional.length === 0) {
     return [];
   }
@@ -119,12 +141,23 @@ function orderItems(def: BuilderDef): Item[] {
   });
 }
 
+function sourceLines(def: BuilderDef): SqlLine[] {
+  const table = quoteName(def.table);
+  const source = { kind: 'table' } as const;
+  if (!def.source) return [{ text: `FROM ${table}`, source }];
+  return [
+    { text: 'FROM (', source },
+    ...generateSql(def.source).lines.map(({ text }) => ({ text: `  ${text}`, source })),
+    { text: `) AS ${table}`, source },
+  ];
+}
+
 /** SQL for MySQL and MariaDB from a question, one clause per line in a fixed order (PROJECT_PLAN section 8). */
 export function generateSql(def: BuilderDef): GeneratedSql {
   const groups = def.breakdowns.map((b, index): Item => ({ text: breakdownSql(def, b), source: { kind: 'breakdown', index } }));
   const lines: SqlLine[] = [
     ...listLines('SELECT', selectItems(def)),
-    { text: `FROM ${quoteName(def.table)}`, source: { kind: 'table' } },
+    ...sourceLines(def),
     ...joinLines(def),
     ...whereLines(def),
     ...listLines('GROUP BY', groups),

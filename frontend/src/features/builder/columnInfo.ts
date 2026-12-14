@@ -38,6 +38,7 @@ export type ColumnPurpose = 'condition' | 'measure' | 'breakdown' | 'column' | '
 
 const MEASURE_KINDS: Record<ColumnMeasure['fn'], ColumnKind[]> = {
   sum: ['number'],
+  stddev: ['number'],
   avg: ['number'],
   min: ['number', 'date'],
   max: ['number', 'date'],

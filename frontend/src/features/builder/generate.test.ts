@@ -95,3 +95,40 @@ describe('generateSql is a pure function of the definition', () => {
     expect(JSON.stringify(def)).toBe(before);
   });
 });
+
+it('generates a nested numeric grouping and an ordered running total', () => {
+  const inner = bareDef();
+  const column = { table: 'orders', name: 'total' };
+  inner.measures = [{ fn: 'count', as: 'n' }, { fn: 'stddev', column, as: 'spread' }];
+  inner.running = true;
+  expect(validateBuilderDef(inner)).toContainEqual({ path: 'running', rule: 'not_allowed' });
+  inner.breakdowns = [{ column, bucket: null, as: 'low' }];
+  inner.bin_width = 10;
+  const outer = { ...bareDef('step_1'), source: inner, limit: 5 };
+  expect(validateBuilderDef(outer)).toEqual([]);
+  const sql = generateSql(outer).sql;
+  expect(sql).toContain('SELECT `step_1`.*\nFROM (\n  SELECT FLOOR(`orders`.`total` / 10) * 10 AS `low`,');
+  expect(sql).toContain('SUM(COUNT(*)) OVER (ORDER BY FLOOR(`orders`.`total` / 10) * 10 ASC ROWS UNBOUNDED PRECEDING)');
+  expect(sql).toContain('STDDEV(`orders`.`total`)');
+  expect(sql.endsWith(') AS `step_1`\nLIMIT 5')).toBe(true);
+  inner.bin_width = 0;
+  expect(validateBuilderDef(outer)).toContainEqual({ path: 'source.bin_width', rule: 'bad_value' });
+});
+
+it('joins on a range and groups both bounds of a day before OR', () => {
+  const def = bareDef();
+  def.joins.push({ table: 'bands', from: 'orders', kind: 'right', column: 'total', ref_column: 'low', comparison: 'gte',
+    and: [{ column: 'total', ref_column: 'high', comparison: 'lt' }] });
+  def.conditions = [
+    { column: { table: 'orders', name: 'created_at' }, op: 'on', values: ['2026-01-01'] },
+    { column: { table: 'orders', name: 'status' }, op: 'is', values: ['paid'] },
+    { column: { table: 'orders', name: 'city' }, op: 'filter', filter: 'city' },
+    { column: { table: 'orders', name: 'id' }, op: 'gt', values: ['10'] },
+  ];
+  def.any_of = 2;
+  expect(validateBuilderDef(def)).toEqual([]);
+  const sql = generateSql(def).sql;
+  expect(sql).toContain('RIGHT JOIN `bands` ON `orders`.`total` >= `bands`.`low` AND `orders`.`total` < `bands`.`high`');
+  expect(sql).toContain("WHERE ((`orders`.`created_at` >= '2026-01-01' AND `orders`.`created_at` < ");
+  expect(sql).toContain(") OR (`orders`.`status` = 'paid'))\n  AND (`orders`.`id` > 10)\n  [[AND `orders`.`city`");
+});
