@@ -24,32 +24,89 @@ function sameValues(a: FilterValues, b: FilterValues, filters: DashboardFilter[]
   return filters.every((filter) => (a[filter.name] ?? []).join('\u0000') === (b[filter.name] ?? []).join('\u0000'));
 }
 
-/**
- * Edits a draft of the filter values; only "apply" hands them on, so typing
- * does not run every widget on each key press. A list filter applies from its
- * own panel instead, together with whatever the draft already holds, so the
- * bar's remount on the new link does not drop what was typed.
- */
-export function FilterBar({ owner, filters, applied, onApply }: FilterBarProps) {
-  const words = useSubjectText();
+function singleChoice(filter: DashboardFilter) {
+  return !filter.multiple && filter.allowed_values.length > 0;
+}
+
+// Keep controls mounted across immediate selections so keyboard focus stays on the field.
+// A tab change keeps the draft, while Back and Forward restore the address's values.
+function useDraft({ filters, applied, onApply }: FilterBarProps) {
+  const [base, setBase] = useState(applied);
   const [draft, setDraft] = useState(applied);
+  if (!sameValues(base, applied, filters)) {
+    setBase(applied);
+    setDraft(applied);
+  }
   const changed = !sameValues(draft, applied, filters);
-  // Two paired date filters show as one chip, first in the bar, and apply at once.
-  const period = findPeriod(filters);
-  const inPeriod = (filter: DashboardFilter) => period !== null && (filter === period.from || filter === period.to);
-  const hasTyped = filters.some((filter) => !isListFilter(filter) && !inPeriod(filter));
+
+  function change(filter: DashboardFilter, value: string[]) {
+    const next = { ...draft, [filter.name]: value };
+    // A single selection must not submit an unfinished field alongside it.
+    if (singleChoice(filter) && !changed) {
+      onApply(next);
+    } else {
+      setDraft(next);
+    }
+  }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    onApply(draft);
+    if (changed) {
+      onApply(draft);
+    }
   }
+
+  return { draft, changed, change, handleSubmit };
+}
+
+interface FilterActionsProps {
+  canBatch: boolean;
+  changed: boolean;
+  filtered: boolean;
+  onClear: () => void;
+}
+
+function FilterActions({ canBatch, changed, filtered, onClear }: FilterActionsProps) {
+  return (
+    <div className="flex items-center gap-2 max-phone:w-full max-phone:justify-end" hidden={!changed && !filtered}>
+      {canBatch && (
+        <Button type="submit" variant="primary" hidden={!changed} disabled={!changed}>
+          {t('filters.apply')}
+        </Button>
+      )}
+      {filtered && (
+        <button
+          type="button"
+          className="h-field rounded-sm px-2 text-control font-medium text-accent-text hover:bg-panel-2"
+          onClick={(event) => {
+            event.currentTarget.form?.querySelector<HTMLElement>('input, select, button')?.focus();
+            onClear();
+          }}
+        >
+          {t('filters.clear')}
+        </button>
+      )}
+    </div>
+  );
+}
+
+export function FilterBar(props: FilterBarProps) {
+  const { owner, filters, applied, onApply } = props;
+  const words = useSubjectText();
+  const { draft, changed, change, handleSubmit } = useDraft(props);
+  // Two paired date filters show as one chip, first in the bar, and apply at once.
+  const period = findPeriod(filters);
+  const inPeriod = (filter: DashboardFilter) => period !== null && (filter === period.from || filter === period.to);
+  const fields = filters.filter((filter) => !inPeriod(filter));
+  const canBatch = fields.some((filter) => !isListFilter(filter) && !singleChoice(filter));
+  const filtered = filters.some((filter) => applied[filter.name]?.length);
 
   return (
     <form
       onSubmit={handleSubmit}
       aria-label={words('filters.title')}
       noValidate
-      className="mt-4 mb-3 flex flex-wrap items-center gap-2 max-phone:gap-1.5"
+      className="mt-4 mb-3 flex min-w-0 max-w-full flex-wrap items-center gap-2 max-phone:gap-1.5 max-phone:[&>label]:basis-auto max-phone:[&>label>span]:truncate"
     >
       {period !== null && (
         <PeriodChip
@@ -60,9 +117,7 @@ export function FilterBar({ owner, filters, applied, onApply }: FilterBarProps) 
           }
         />
       )}
-      {filters
-        .filter((filter) => !inPeriod(filter))
-        .map((filter) =>
+      {fields.map((filter) =>
         isListFilter(filter) ? (
           <ValueListFilter
             key={filter.name}
@@ -73,17 +128,15 @@ export function FilterBar({ owner, filters, applied, onApply }: FilterBarProps) 
           />
         ) : (
           <FilterField
-            key={filter.name}
+            key={filter.multiple && filter.allowed_values.length === 0 ? JSON.stringify([filter.name, applied[filter.name]]) : filter.name}
             filter={filter}
             value={draft[filter.name] ?? []}
-            onChange={(value) => setDraft((current) => ({ ...current, [filter.name]: value }))}
+            onChange={(value) => change(filter, value)}
           />
         ),
       )}
-      {hasTyped && (
-        <Button type="submit" variant="primary" hidden={!changed} disabled={!changed}>
-          {t('filters.apply')}
-        </Button>
+      {(canBatch || filtered) && (
+        <FilterActions canBatch={canBatch} changed={changed} filtered={filtered} onClear={() => onApply({})} />
       )}
     </form>
   );
