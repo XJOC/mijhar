@@ -26,6 +26,27 @@ interface Omitted {
   name: string | null;
 }
 
+interface CardIdentity {
+  tab_id: number | null;
+  kind: 'question' | 'heading' | 'text';
+  name: string;
+}
+
+export interface Source extends CardIdentity {
+  row: number;
+  col: number;
+  size_x: number;
+  size_y: number;
+}
+
+export interface Manual {
+  fingerprint: string;
+  sources: Source[];
+  targets: (CardIdentity & { id: number })[];
+  /** Local card IDs in source order. Null deliberately skips this source. */
+  matches: (number | null)[];
+}
+
 export interface Review {
   id: number;
   title: string;
@@ -34,12 +55,17 @@ export interface Review {
   plan: Plan | null;
   labels: Label[];
   tab_names: [number, string][];
+  manual?: Manual;
 }
 
 type Preview = { items: Review[] } | { error: 'input' | 'link' | 'access' | 'connection' | 'limit' };
 
 export function preview(url: string, key: string, dashboardId: number | null) {
   return apiSend<Preview>('POST', PATH + '/preview', { url, api_key: key, dashboard_id: dashboardId });
+}
+
+export function previewMatches(id: number, { fingerprint, sources }: Manual, matches: Manual['matches']) {
+  return apiSend<Review>('POST', PATH + '/manual', { id, fingerprint, sources, matches });
 }
 
 export function apply(boards: Plan[]) {
