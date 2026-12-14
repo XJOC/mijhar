@@ -9,7 +9,7 @@ use bi_store::widget_rules::{COLUMNS, WIDTHS};
 use metabase_import::fetch::layouts::{Board, Card as Remote, Kind};
 
 use super::{
-    AppError, Label, Plan, Review, Status, Tab, fingerprint,
+    AppError, Label, Plan, Review, Status, Tab, fingerprint, manual,
     partial::{self, Coverage},
 };
 
@@ -56,12 +56,82 @@ pub(super) fn label(card: &Card) -> (Kind, &str) {
 
 pub(super) fn review(board: Snapshot, remote: Board) -> Result<Review, AppError> {
     let mut coverage = Coverage::default();
-    let tabs = match match_tabs(&board, &remote, &mut coverage) {
-        Ok(tabs) => tabs,
-        Err(reason) => return Ok(Review::without_plan(board, reason, coverage)),
+    let ids = match match_tabs(&board, &remote) {
+        Ok(ids) => ids,
+        Err(reason) => return Ok(Review::skipped(board.id, board.title, reason)),
     };
+    let matched = match partial::sources(&board, &remote, &ids, &mut coverage) {
+        Ok(matched) => matched,
+        Err(Status::Ambiguous) => {
+            let manual = manual::choices(&board, &remote, &ids, &partial::Matched::new())?;
+            return finish(board, Coverage::default(), Err(Status::Ambiguous), manual);
+        }
+        Err(reason) => return Ok(Review::skipped(board.id, board.title, reason)),
+    };
+    let plan = partial::arrange(&board, &remote.dashcards, &matched, &mut coverage);
+    let manual = if coverage.omitted() > 0 {
+        manual::choices(&board, &remote, &ids, &matched)?
+    } else {
+        None
+    };
+    finish(board, coverage, plan, manual)
+}
+
+pub(super) fn finish(
+    board: Snapshot,
+    coverage: Coverage,
+    result: Result<Vec<Tab>, Status>,
+    manual: Option<manual::Choices>,
+) -> Result<Review, AppError> {
+    let (status, plan) = match result {
+        Err(status) => (status, None),
+        Ok(tabs) if unchanged(&board, &tabs) => (Status::Unchanged, None),
+        Ok(tabs) => (
+            Status::Ready,
+            Some(Plan {
+                id: board.id,
+                fingerprint: fingerprint(&board, &tabs)?,
+                tabs,
+            }),
+        ),
+    };
+    let show = manual.is_some() || plan.is_some();
+    let tab_names = if show || coverage.omitted() > 0 {
+        board.tabs
+    } else {
+        vec![]
+    };
+    let labels = if show {
+        board
+            .cards
+            .iter()
+            .map(|card| Label {
+                id: card.id,
+                name: label(card).1.chars().take(120).collect(),
+                col: card.grid_col,
+                row: card.grid_row,
+                width: card.width,
+                height: card.height,
+            })
+            .collect()
+    } else {
+        vec![]
+    };
+    Ok(Review {
+        id: board.id,
+        title: board.title,
+        status,
+        coverage,
+        plan,
+        manual,
+        labels,
+        tab_names,
+    })
+}
+
+fn unchanged(board: &Snapshot, tabs: &[Tab]) -> bool {
     let stored: HashMap<_, _> = board.cards.iter().map(|card| (card.id, card)).collect();
-    let unchanged = tabs.iter().all(|tab| {
+    tabs.iter().all(|tab| {
         tab.widgets.iter().enumerate().all(|(pos, p)| {
             stored.get(&p.id).is_some_and(|c| {
                 c.grid_col == Some(p.col)
@@ -71,35 +141,6 @@ pub(super) fn review(board: Snapshot, remote: Board) -> Result<Review, AppError>
                     && c.position == pos as i64
             })
         })
-    });
-    if unchanged {
-        return Ok(Review::without_plan(board, Status::Unchanged, coverage));
-    }
-    let plan = Plan {
-        id: board.id,
-        fingerprint: fingerprint(&board, &tabs)?,
-        tabs,
-    };
-    let labels = board
-        .cards
-        .iter()
-        .map(|card| Label {
-            id: card.id,
-            name: label(card).1.chars().take(120).collect(),
-            col: card.grid_col,
-            row: card.grid_row,
-            width: card.width,
-            height: card.height,
-        })
-        .collect();
-    Ok(Review {
-        id: board.id,
-        title: board.title,
-        status: Status::Ready,
-        coverage,
-        plan: Some(plan),
-        labels,
-        tab_names: board.tabs,
     })
 }
 
@@ -131,8 +172,7 @@ fn tab_ids(board: &Snapshot, remote: &Board) -> Result<HashMap<Option<i64>, Opti
 fn match_tabs(
     board: &Snapshot,
     remote: &Board,
-    coverage: &mut Coverage,
-) -> Result<Vec<Tab>, Status> {
+) -> Result<HashMap<Option<i64>, Option<i64>>, Status> {
     if board.title.trim() != remote.name.trim() {
         return Err(Status::Missing);
     }
@@ -142,8 +182,7 @@ fn match_tabs(
     if board.cards.len() > CARD_LIMIT || remote.dashcards.len() > CARD_LIMIT {
         return Err(Status::Cards);
     }
-    let ids = tab_ids(board, remote)?;
-    partial::match_cards(board, remote, &ids, coverage)
+    tab_ids(board, remote)
 }
 
 // A Metabase row is shorter. Keep cards that start together aligned and

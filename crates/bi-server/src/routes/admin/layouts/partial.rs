@@ -45,6 +45,10 @@ impl Omitted {
 }
 
 impl Coverage {
+    pub(super) fn skip_source(&mut self, tab_id: Option<i64>, name: &str) {
+        self.source_only.push(Omitted::new(tab_id, Some(name)));
+    }
+
     pub(super) fn omitted(&self) -> usize {
         self.source_only.len() + self.local_only.len()
     }
@@ -77,12 +81,14 @@ impl Group<'_> {
     }
 }
 
-fn sources<'a>(
+pub(super) type Matched = HashMap<i64, (usize, Kind)>;
+
+pub(super) fn sources(
     board: &Snapshot,
-    remote: &'a Board,
+    remote: &Board,
     ids: &HashMap<Option<i64>, Option<i64>>,
     coverage: &mut Coverage,
-) -> Result<HashMap<i64, (&'a Remote, Kind)>, Status> {
+) -> Result<Matched, Status> {
     let mut matched = HashMap::new();
     let mut seen = HashSet::new();
     let mut repeated = HashSet::new();
@@ -102,7 +108,7 @@ fn sources<'a>(
             return Err(Status::Ambiguous);
         }
     }
-    for source in &remote.dashcards {
+    for (index, source) in remote.dashcards.iter().enumerate() {
         let tab = *ids.get(&source.dashboard_tab_id).ok_or(Status::Tabs)?;
         let Some(tag) = source.label().filter(|(_, name)| !name.is_empty()) else {
             coverage.source_only.push(Omitted::new(tab, None));
@@ -120,24 +126,24 @@ fn sources<'a>(
         };
         // Never resolve a duplicate by taking whichever source card came first.
         let card = lookup.remove(&(key, chart)).ok_or(Status::Ambiguous)?;
-        matched.insert(card.id, (source, tag.0));
+        matched.insert(card.id, (index, tag.0));
     }
     Ok(matched)
 }
 
-pub(super) fn match_cards(
+pub(super) fn arrange(
     board: &Snapshot,
-    remote: &Board,
-    ids: &HashMap<Option<i64>, Option<i64>>,
+    remote: &[Remote],
+    matched: &Matched,
     coverage: &mut Coverage,
 ) -> Result<Vec<Tab>, Status> {
-    let matched = sources(board, remote, ids, coverage)?;
     coverage.matched = matched.len();
     let mut groups: HashMap<_, Group<'_>> = HashMap::new();
     for card in &board.cards {
         let group = groups.entry(card.tab_id).or_default();
         group.stored.insert(card.id, card.chart_type);
-        if let Some(&(source, kind)) = matched.get(&card.id) {
+        if let Some(&(index, kind)) = matched.get(&card.id) {
+            let source = remote.get(index).ok_or(Status::Cards)?;
             group.matched.push((source, card.id, kind));
         } else {
             group.fixed.push(card);

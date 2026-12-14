@@ -135,7 +135,8 @@ struct Virtual {
     display: Option<String>,
 }
 
-#[derive(Clone, Copy, Eq, PartialEq, Hash)]
+#[derive(Clone, Copy, Eq, PartialEq, Hash, Deserialize, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Kind {
     Question,
     Heading,
@@ -143,6 +144,19 @@ pub enum Kind {
 }
 
 impl Card {
+    pub fn from_grid(row: i64, col: i64, size_x: i64, size_y: i64) -> Self {
+        Self {
+            dashboard_tab_id: None,
+            row,
+            col,
+            size_x,
+            size_y,
+            card_id: None,
+            card: None,
+            visualization_settings: None,
+        }
+    }
+
     pub fn label(&self) -> Option<(Kind, &str)> {
         if self.card_id.is_some() {
             return Some((Kind::Question, self.card.as_ref()?.name.as_deref()?.trim()));

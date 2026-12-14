@@ -2,6 +2,7 @@
 //! credentials and commits every selected board in one local transaction.
 
 mod file;
+mod manual;
 mod matching;
 mod partial;
 #[cfg(test)]
@@ -41,6 +42,10 @@ pub(super) fn router() -> Router<AppState> {
         .route(
             "/metabase-layouts/preview",
             post(preview).layer(DefaultBodyLimit::max(8192)),
+        )
+        .route(
+            "/metabase-layouts/manual",
+            post(manual::preview).layer(DefaultBodyLimit::max(1024 * 1024)),
         )
         .route(
             "/metabase-layouts",
@@ -85,6 +90,8 @@ struct Review {
     status: Status,
     coverage: partial::Coverage,
     plan: Option<Plan>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    manual: Option<manual::Choices>,
     labels: Vec<Label>,
     tab_names: Vec<(i64, String)>,
 }
@@ -115,17 +122,11 @@ struct Tab {
 }
 
 impl Review {
-    fn without_plan(board: Snapshot, status: Status, coverage: partial::Coverage) -> Self {
-        let mut item = Self::skipped(board.id, board.title, status);
-        if coverage.omitted() > 0 && !matches!(item.status, Status::Ambiguous | Status::Tabs) {
-            item.tab_names = board.tabs;
-            item.coverage = coverage;
-        }
-        item
-    }
-
     fn size(&self) -> usize {
-        self.labels.len() + self.tab_names.len() + self.coverage.omitted()
+        self.labels.len()
+            + self.tab_names.len()
+            + self.coverage.omitted()
+            + self.manual.as_ref().map_or(0, manual::Choices::size)
     }
 
     fn skipped(id: i64, title: String, status: Status) -> Self {
@@ -135,13 +136,14 @@ impl Review {
             status,
             coverage: partial::Coverage::default(),
             plan: None,
+            manual: None,
             labels: vec![],
             tab_names: vec![],
         }
     }
 }
 
-fn fingerprint(board: &Snapshot, tabs: &[Tab]) -> Result<String, AppError> {
+fn fingerprint<T: Serialize + ?Sized>(board: &Snapshot, tabs: &T) -> Result<String, AppError> {
     let input =
         serde_json::to_vec(&(board, tabs)).map_err(|_| AppError::Internal("layout encoding"))?;
     Ok(hex::encode(&Sha256::digest(input)))
