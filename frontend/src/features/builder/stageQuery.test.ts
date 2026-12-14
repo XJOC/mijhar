@@ -28,3 +28,15 @@ test('join counts compare matching output rows and left rows even for an inner j
   expect(builderSql(counts.misses)).toContain('IS NULL');
   for (const value of Object.values(counts)) expect(validateBuilderDef(value)).toEqual([]);
 });
+
+test('a right join counts and samples the added table', () => {
+  const def = contractDef();
+  const join = def.joins[0];
+  if (!join) throw new Error('missing fixture');
+  join.kind = 'right_outer';
+  const counts = joinCounts(def, 0);
+  expect(counts.before.table).toBe('customers');
+  expect(builderSql(counts.all)).toContain('RIGHT OUTER JOIN');
+  expect(builderSql(counts.misses)).toContain('WHERE `orders`.`customer_id` IS NULL');
+  expect(counts.misses.columns).toEqual([{ table: 'customers', name: 'id' }]);
+});

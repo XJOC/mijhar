@@ -109,7 +109,7 @@ interface JoinEditProps {
   onClose: () => void;
 }
 
-/** A join's two kinds, each named by what it keeps (docs/design/builder.md, Joins). */
+/** Join kinds, each named by what it keeps (docs/design/builder.md, Joins). */
 export function JoinEditPanel({ anchor, join: initial, onChange, onRemove, onClose }: JoinEditProps) {
   const { schema } = useBuilderEnv();
   const [join, change] = useState(initial);
@@ -157,6 +157,9 @@ export function JoinEditPanel({ anchor, join: initial, onChange, onRemove, onClo
             </>
           }
         />
+        <RadioRow name="join-kind" checked={join.kind === 'right_outer'} onChange={() => change({ ...join, kind: 'right_outer' })}
+          title={<><JoinGlyph kind="right_outer" /> {t('builder.join_keeps')} <Id>{join.table}</Id></>}
+          note={t('builder.right_note')} />
         <JoinKeys join={join} change={change} />
       </PanelBody>
       <PanelFooter onRemove={onRemove} onDone={done} doneDisabled={!validKeys(join)} />

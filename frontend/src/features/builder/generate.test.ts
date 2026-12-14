@@ -117,7 +117,7 @@ it('generates a nested numeric grouping and an ordered running total', () => {
 
 it('joins on a range and groups both bounds of a day before OR', () => {
   const def = bareDef();
-  def.joins.push({ table: 'bands', from: 'orders', kind: 'right', column: 'total', ref_column: 'low', comparison: 'gte',
+  def.joins.push({ table: 'bands', from: 'orders', kind: 'right_outer', column: 'total', ref_column: 'low', comparison: 'gte',
     and: [{ column: 'total', ref_column: 'high', comparison: 'lt' }] });
   def.conditions = [
     { column: { table: 'orders', name: 'created_at' }, op: 'on', values: ['2026-01-01'] },
@@ -128,7 +128,7 @@ it('joins on a range and groups both bounds of a day before OR', () => {
   def.any_of = 2;
   expect(validateBuilderDef(def)).toEqual([]);
   const sql = generateSql(def).sql;
-  expect(sql).toContain('RIGHT JOIN `bands` ON `orders`.`total` >= `bands`.`low` AND `orders`.`total` < `bands`.`high`');
+  expect(sql).toContain('RIGHT OUTER JOIN `bands` ON `orders`.`total` >= `bands`.`low` AND `orders`.`total` < `bands`.`high`');
   expect(sql).toContain("WHERE ((`orders`.`created_at` >= '2026-01-01' AND `orders`.`created_at` < ");
   expect(sql).toContain(") OR (`orders`.`status` = 'paid'))\n  AND (`orders`.`id` > 10)\n  [[AND `orders`.`city`");
 });

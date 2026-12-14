@@ -1,3 +1,4 @@
+import { COMPARISONS } from '../../api/builder';
 import { Icon } from '../../components/icons';
 import { t } from '../../i18n';
 import { formatNumber } from '../dashboards/charts/format';
@@ -67,15 +68,16 @@ function RepeatWarning({ index }: { index: number }) {
   const { def, schema, onDef } = useBuilderEnv();
   const join = def.joins[index];
   if (!join || joinDirection(join, schema) === 'many_to_one') return null;
-  const keys = schema.tables.find((item) => item.name === def.table)?.columns.filter((c) => c.primary_key);
+  const source = join.kind === 'right_outer' ? join.table : def.table;
+  const keys = schema.tables.find((item) => item.name === source)?.columns.filter((c) => c.primary_key);
   const key = keys?.length === 1 ? keys[0] : undefined;
-  const already = def.measures.some((m) => m.fn === 'distinct' && 'table' in m.column && m.column.table === def.table && m.column.name === key?.name);
+  const already = def.measures.some((m) => m.fn === 'distinct' && 'table' in m.column && m.column.table === source && m.column.name === key?.name);
   return <div className="flex flex-wrap items-center gap-2 text-label text-ink-2">
     <Icon name="warn" size={16} className="text-warn" />{t('builder.join_repeat')}
     {key && onDef && !already && def.measures.length < 20 && (
       <button type="button" className="text-accent-text underline underline-offset-2"
-        onClick={() => onDef(saveMeasure(def, null, { fn: 'distinct', column: { table: def.table, name: key.name }, as: uniqueName('distinct_count', takenResultNames(def)) }))}>
-        {t('builder.join_distinct')} <Id>{`${def.table}.${key.name}`}</Id>
+        onClick={() => onDef(saveMeasure(def, null, { fn: 'distinct', column: { table: source, name: key.name }, as: uniqueName('distinct_count', takenResultNames(def)) }))}>
+        {t('builder.join_distinct')} <Id>{`${source}.${key.name}`}</Id>
       </button>
     )}
   </div>;
@@ -92,11 +94,11 @@ function JoinRow({ index, openKey, onOpen, bad }: Pick<StepProps, 'openKey' | 'o
     <StepSection title="builder.join_keys" stage={bad ? undefined : index}>
       <Pill linkKey={linkKey} bad={bad} open={openKey === linkKey} onOpen={edit}>
         <TableName table={join.table} struck={bad} />
-        <JoinGlyph kind={join.kind} />{t(join.kind === 'inner' ? 'builder.join_hits' : 'builder.join_all')}
+        <JoinGlyph kind={join.kind} />{t(join.kind === 'inner' ? 'builder.join_hits' : join.kind === 'right_outer' ? 'builder.keep_right' : 'builder.join_all')}
       </Pill>
       {[join, ...(join.and ?? [])].map((key, i) => (
         <Pill key={i} linkKey={linkKey} bad={bad} open={openKey === linkKey} onOpen={edit}>
-          <TableColumnName table={join.from} name={key.column} qualified /> = <TableColumnName table={join.table} name={key.ref_column} qualified />
+          <bdi dir="ltr"><TableColumnName table={join.from} name={key.column} qualified /> {COMPARISONS[key.comparison ?? 'eq']} <TableColumnName table={join.table} name={key.ref_column} qualified /></bdi>
         </Pill>
       ))}
       {!hasSummary(def) && <Pill linkKey={null} onOpen={(anchor) => onOpen({ kind: 'columns' }, anchor)}>
