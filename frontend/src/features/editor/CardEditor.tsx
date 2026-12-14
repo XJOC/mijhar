@@ -79,8 +79,8 @@ export function CardEditor({ dashboard, widget, databaseId, databases, access, l
       tab={tab}
       onTab={setTab}
       preview={{
-        render: (card, runButton) => (
-          <PreviewBoard dashboard={dashboard} widgetId={widget?.id ?? null} form={draft.form} card={card} runButton={runButton} needsDashboard={entry.needsDashboard} />
+        render: (card) => (
+          <PreviewBoard dashboard={dashboard} widgetId={widget?.id ?? null} form={draft.form} card={card} needsDashboard={entry.needsDashboard} />
         ),
       }}
     />
