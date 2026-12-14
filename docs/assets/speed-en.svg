@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 472 383" width="472" height="383" role="img" aria-labelledby="title desc" lang="en">
+  <title id="title">Mijhar and Metabase: startup, image and memory</title>
+  <desc id="desc">Ready in 6 s versus 227 s. Local images of 51 MB versus 1.94 GB. Memory at rest of 49 MiB versus about 1.6 GB.</desc>
+  <style>
+    .panel { fill: #fff; stroke: #cfd4da; }
+    text { font: 500 19px -apple-system, BlinkMacSystemFont, 'Segoe UI', Tahoma, Arial, sans-serif; fill: #3a414b; }
+    .heading, .value { fill: #15181d; font-weight: 650; }
+    .heading { font-size: 21px; }
+    .value { font-variant-numeric: tabular-nums; }
+    .mijhar { fill: #0b6f8f; font-weight: 700; }
+    rect.other { fill: #a1acb8; }
+    @media (prefers-color-scheme: dark) {
+      .panel { fill: #16191e; stroke: #343943; }
+      text { fill: #b9bfc8; }
+      .heading, .value { fill: #e8eaed; }
+      .mijhar { fill: #6cc6e2; }
+      rect.other { fill: #6b727d; }
+    }
+  </style>
+  <rect class="panel" x=".5" y=".5" width="471" height="382" rx="12" />
+  <text class="heading" x="18" y="34">Startup time</text>
+  <text class="mijhar" x="18" y="68">Mijhar</text>
+  <rect class="mijhar" x="122" y="55" width="7" height="12" rx="3" />
+  <text class="value" x="454" y="68" text-anchor="end">6 s</text>
+  <text class="other" x="18" y="100">Metabase</text>
+  <rect class="other" x="122" y="87" width="250" height="12" rx="3" />
+  <text class="value" x="454" y="100" text-anchor="end">227 s</text>
+  <path class="panel" d="M18 127H454" />
+  <text class="heading" x="18" y="161">Local Docker image</text>
+  <text class="mijhar" x="18" y="195">Mijhar</text>
+  <rect class="mijhar" x="122" y="182" width="7" height="12" rx="3" />
+  <text class="value" x="454" y="195" text-anchor="end">51 MB</text>
+  <text class="other" x="18" y="227">Metabase</text>
+  <rect class="other" x="122" y="214" width="250" height="12" rx="3" />
+  <text class="value" x="454" y="227" text-anchor="end">1.94 GB</text>
+  <path class="panel" d="M18 254H454" />
+  <text class="heading" x="18" y="288">Memory at rest</text>
+  <text class="mijhar" x="18" y="322">Mijhar</text>
+  <rect class="mijhar" x="122" y="309" width="8" height="12" rx="3" />
+  <text class="value" x="454" y="322" text-anchor="end">49 MiB</text>
+  <text class="other" x="18" y="354">Metabase</text>
+  <rect class="other" x="122" y="341" width="250" height="12" rx="3" />
+  <text class="value" x="454" y="354" text-anchor="end">1.6 GB</text>
+</svg>

@@ -208,6 +208,21 @@ test('a DATETIME keeps its time after the date', () => {
   expect(formatDateLabels(['2026-11-06 14:30:00', '2026-11-06T09:05:12'])).toEqual(['6 نوفمبر 14:30', '6 نوفمبر 09:05:12']);
 });
 
+test('a month and its first day stay distinct when adjacent timestamps reuse a day', () => {
+  const labels = ['2024-02', '2024-02-01', '2024-02', '2024-02-29T03:01', '2024-02-29 03:02:09', '2025-02-29'];
+  expect(formatDateLabels(labels)).toEqual([
+    'فبراير 2024', '1 فبراير', 'فبراير 2024', '29 فبراير 03:01', '29 فبراير 03:02:09', '2025-02-29',
+  ]);
+});
+
+test('the year decision belongs to one axis, including a later month without a day', () => {
+  expect(formatDateLabels(['2025-12-31', '2025-12-31 12:00', '2026-01'])).toEqual([
+    '31 ديسمبر 2025', '31 ديسمبر 2025 12:00', 'يناير 2026',
+  ]);
+  expect(formatDateLabels(['2025-12-31'])).toEqual(['31 ديسمبر']);
+  expect(formatDateLabels([])).toEqual([]);
+});
+
 test('values that are not dates stay as they are', () => {
   const labels = ['الرياض', '2026', '14:30', '0000-00-00', '2026-02-30', t('value.null')];
   expect(formatDateLabels(labels)).toEqual(labels);
