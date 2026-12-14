@@ -1,7 +1,7 @@
 import type { Dashboard, DashboardFilter, DashboardUpdate, FilterKind } from '../../api/types';
 import type { MessageKey } from '../../i18n';
 import { isBlank } from '../admin/validate';
-import { filtersToSend, isListFilter } from '../dashboards/filters';
+import { filtersToSend, isListFilter, splitValues } from '../dashboards/filters';
 
 /** Where the viewer's values come from: typed by them, a fixed list, or a query. */
 export type ValuesSource = 'typed' | 'fixed' | 'query';
@@ -190,7 +190,7 @@ function keepDefaults(draft: FilterDraft, next: DashboardFilter) {
   const defaults = original?.default_values;
   if (!original || !defaults?.length || original.name !== next.name || original.kind !== next.kind) return;
   if (sourceOf(original) !== draft.source || (!next.multiple && defaults.length > 1)) return;
-  if (draft.source === 'typed' && next.multiple && defaults.some((value) => /[,،]/.test(value))) return;
+  if (draft.source === 'typed' && next.multiple && defaults.some((value) => splitValues(value)[0] !== value)) return;
   if (next.allowed_values.length && !defaults.every((value) => next.allowed_values.includes(value))) return;
   if (original.values_query?.project_id !== next.values_query?.project_id || original.values_query?.sql !== next.values_query?.sql) return;
   next.default_values = defaults;
