@@ -1,6 +1,7 @@
 import { Link } from 'react-router';
 
 import type { WorkspaceDashboard } from '../../api/types';
+import { Icon } from '../../components/icons';
 import { t } from '../../i18n';
 import { useBoardLayout } from '../dashboards/useBoardLayout';
 import { useGridShape } from '../workspace/data/grids';
@@ -14,10 +15,23 @@ import { tileMeta } from './when';
 
 interface DashboardTileProps {
   dashboard: WorkspaceDashboard;
-  /** The muted lines under the name; the card count and the change time when left out. */
-  lines?: readonly string[];
+  recent?: { folderId: number; place: string; when: string };
   /** The user builds in the dashboard's folder, so the tile has its "…" menu. The home page's tiles only star. */
   builds?: boolean;
+}
+
+/** A sibling of the stretched tile link so keyboard and pointer users can reach both destinations. */
+export function TilePlace({ to, name, icon }: { to: string; name: string; icon: 'folder' | 'database' }) {
+  return (
+    <Link
+      to={to}
+      title={name}
+      className="relative z-10 flex max-w-full items-center gap-1 self-start py-1 text-label text-muted no-underline underline-offset-2 hover:text-accent-text hover:underline focus-visible:underline"
+    >
+      <Icon name={icon} size={14} className="shrink-0" />
+      <span className="truncate">{name}</span>
+    </Link>
+  );
 }
 
 /** The inline rename: the tile keeps its miniature and swaps the name for the field. */
@@ -49,7 +63,7 @@ function RenameTile({ dashboard }: { dashboard: WorkspaceDashboard }) {
  * link and its box covers the whole tile, so the star and the menu sit above it.
  * Phones draw it as a row: the miniature 96px wide, then the name.
  */
-export function DashboardTile({ dashboard, lines, builds = false }: DashboardTileProps) {
+export function DashboardTile({ dashboard, recent, builds = false }: DashboardTileProps) {
   const { editing } = useEditing();
   const layout = useBoardLayout();
   const { cell } = useGridShape();
@@ -71,11 +85,10 @@ export function DashboardTile({ dashboard, lines, builds = false }: DashboardTil
           >
             {dashboard.title}
           </Link>
-          {(lines ?? [tileMeta(dashboard)]).map((line) => (
-            <small key={line} className="text-label text-muted text-pretty">
-              {line}
-            </small>
-          ))}
+          {recent && <TilePlace to={`/folders/${String(recent.folderId)}`} name={recent.place} icon="folder" />}
+          <small className="text-label text-muted text-pretty">
+            {recent ? t('home.opened').replace('{when}', recent.when) : tileMeta(dashboard)}
+          </small>
         </span>
         <StarButton id={dashboard.id} title={dashboard.title} favorite={dashboard.favorite} className="relative z-10" />
         {builds && <TileMenu dashboard={dashboard} />}

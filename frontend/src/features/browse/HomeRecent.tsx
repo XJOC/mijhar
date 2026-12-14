@@ -4,11 +4,12 @@ import type { RecentView } from '../../api/navigation';
 import type { WorkspaceDashboard, WorkspaceTree } from '../../api/types';
 import { Icon } from '../../components/icons';
 import { t } from '../../i18n';
+import { tablesPath } from '../explorer/schema';
 import { useGridShape } from '../workspace/data/grids';
 import { Monogram } from '../workspace/Monogram';
-import { allDashboards } from '../workspace/treeModel';
+import { allDashboards, folderOf } from '../workspace/treeModel';
 import { placeLine } from './browseModel';
-import { DashboardTile } from './DashboardTile';
+import { DashboardTile, TilePlace } from './DashboardTile';
 import { agoWords } from './when';
 
 /** Three across, two at 1240px and below, one on phones. */
@@ -18,7 +19,7 @@ export const RECENT_COLUMNS = 'grid-cols-3 max-sheet:grid-cols-2 max-phone:grid-
 const START_PROJECTS = 3;
 
 export type RecentCard =
-  | { kind: 'dashboard'; key: string; dashboard: WorkspaceDashboard; place: string; when: string }
+  | { kind: 'dashboard'; key: string; dashboard: WorkspaceDashboard; folderId: number; place: string; when: string }
   | { kind: 'table'; key: string; table: string; projectId: number; place: string; when: string };
 
 /** The recent list as cards. What the tree no longer holds is left out. */
@@ -31,7 +32,7 @@ export function recentCards(recent: readonly RecentView[], tree: WorkspaceTree):
       if (found === undefined) {
         return [];
       }
-      return [{ kind: 'dashboard', key: `d${String(view.id)}`, dashboard: found.dashboard, place: placeLine(found.path, single), when: agoWords(view.viewed_at) }];
+      return [{ kind: 'dashboard', key: `d${String(view.id)}`, dashboard: found.dashboard, folderId: folderOf(found.path).id, place: placeLine(found.path, single), when: agoWords(view.viewed_at) }];
     }
     const database = tree.databases.find((item) => item.id === view.project_id);
     if (database === undefined) {
@@ -60,7 +61,7 @@ function TableTile({ card }: { card: Extract<RecentCard, { kind: 'table' }> }) {
             {card.table}
           </bdi>
         </Link>
-        <small className="truncate text-label text-muted">{card.place}</small>
+        <TilePlace to={tablesPath(card.projectId)} name={card.place} icon="database" />
         <small className="text-label text-muted">{t('home.opened').replace('{when}', card.when)}</small>
       </span>
     </li>
@@ -103,7 +104,7 @@ export function HomeRecent({ recent, tree }: { recent: readonly RecentView[]; tr
     <ul className={`${grid} ${RECENT_COLUMNS}`}>
       {cards.map((card) =>
         card.kind === 'dashboard' ? (
-          <DashboardTile key={card.key} dashboard={card.dashboard} lines={[card.place, t('home.opened').replace('{when}', card.when)]} />
+          <DashboardTile key={card.key} dashboard={card.dashboard} recent={card} />
         ) : (
           <TableTile key={card.key} card={card} />
         ),

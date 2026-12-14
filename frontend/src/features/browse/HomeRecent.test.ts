@@ -21,7 +21,7 @@ const at = '2026-12-09 10:00:00';
 const views: RecentView[] = [
   { kind: 'dashboard', id: 101, title: 'Starred', folder_id: 10, viewed_at: at },
   { kind: 'table', project_id: 1, table: 'orders', viewed_at: at },
-  { kind: 'dashboard', id: 100, title: 'Monthly', folder_id: 10, viewed_at: at },
+  { kind: 'dashboard', id: 100, title: 'Monthly', folder_id: 1, viewed_at: at },
   { kind: 'dashboard', id: 999, title: 'Gone', folder_id: 10, viewed_at: at },
   { kind: 'table', project_id: 7, table: 'x', viewed_at: at },
 ];
@@ -39,5 +39,6 @@ describe('recentCards', () => {
   it('puts the folder without the project as the place of a dashboard when there is one project', () => {
     const [card] = recentCards([views[2] as RecentView], tree);
     expect(card?.place).toBe('Sales');
+    expect(card).toMatchObject({ folderId: 10 });
   });
 });

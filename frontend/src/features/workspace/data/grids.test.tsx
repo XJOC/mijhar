@@ -55,3 +55,10 @@ test.each(Object.keys(SCREENS))('the %s grid follows the organization\'s card sh
   expect(spaced).toContain('rounded-md');
   expect(spaced).not.toContain('-ms-px');
 });
+
+test('a recent tile links separately to its content and its current parent', () => {
+  const html = render('spaced', SCREENS.home);
+  for (const path of ['/dashboards/9', '/folders/1', '/data/3/orders', '/data/3']) {
+    expect(html).toContain(`href="${path}"`);
+  }
+});
