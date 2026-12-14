@@ -21,7 +21,7 @@ export function previewLeads(draft: FilterDraft | undefined, ranSql: string | nu
 export function FiltersSection({ dashboard, admin }: { dashboard: DashboardView; admin: boolean }) {
   const work = useFilterDrafts(dashboard, admin);
   // A values query is SQL on a database, so it takes using one.
-  const usesDatabase = useWorkspaceTree().data?.databases.length !== 0;
+  const usesDatabase = useWorkspaceTree().data?.databases.some((db) => !db.builder_only) === true;
   const writesSql = admin || usesDatabase;
   const { drafts, selected, preview, update } = work;
   const current = drafts[selected];

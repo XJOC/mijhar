@@ -16,10 +16,11 @@ interface QuestionFiltersProps {
   /** The question's database, where a new values query starts. */
   projectId: number;
   previewPrimary: boolean;
+  queryLocked: boolean;
 }
 
 /** "فلاتر السؤال": the dashboard editor's workbench over the question's own list, saved with the question. */
-export function QuestionFilters({ filters, projectId, previewPrimary }: QuestionFiltersProps) {
+export function QuestionFilters({ filters, projectId, previewPrimary, queryLocked }: QuestionFiltersProps) {
   const { drafts, selected } = filters;
   return (
     <div onKeyDown={keepEnter} className="flex flex-col gap-3 border-b border-seam px-6 py-3 max-sheet:px-4.5 max-phone:px-3.5">
@@ -32,8 +33,7 @@ export function QuestionFilters({ filters, projectId, previewPrimary }: Question
         defaultProjectId={projectId}
         preview={filters.preview}
         previewPrimary={previewPrimary}
-        // The tab is only there for whoever writes the question's SQL.
-        queryLocked={false}
+        queryLocked={queryLocked}
         onSelect={filters.select}
         onAdd={filters.add}
         onChange={(next) => filters.change(drafts.map((item, at) => (at === selected ? next : item)))}

@@ -175,7 +175,7 @@ export function QuestionEditor(props: QuestionEditorProps) {
       extra={{
         label: t('question.filters_tab'),
         count: filters.drafts.length,
-        panel: <QuestionFilters filters={filters} projectId={draft.form.project_id} previewPrimary={leads} />,
+        panel: <QuestionFilters filters={filters} projectId={draft.form.project_id} previewPrimary={leads} queryLocked={draft.builder.limited} />,
       }}
       preview={{
         size: questionSize(draft.form.chart_type),

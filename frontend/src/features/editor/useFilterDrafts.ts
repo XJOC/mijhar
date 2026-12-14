@@ -14,7 +14,7 @@ import { useSaveDashboard } from './useSaveDashboard';
  * who is not the admin, among those their role uses.
  */
 function useDefaultDatabase(dashboard: DashboardView, admin: boolean): number | null {
-  const databases = useWorkspaceTree().data?.databases ?? [];
+  const databases = useWorkspaceTree().data?.databases.filter((db) => !db.builder_only) ?? [];
   const first = databasesRead(dashboard.widgets).find((id) => admin || databases.some((database) => database.id === id));
   return first ?? startingDatabase(databases, readLastDatabase());
 }

@@ -127,7 +127,7 @@ export function ValuesQueryEditor(props: ValuesQueryEditorProps) {
   const { query, databases } = useCardDatabases(useMe().data?.role === 'admin');
   return (
     <QueryView query={query} loading={<Skeleton lines={4} />}>
-      {() => <QueryForm {...props} databases={databases ?? []} />}
+      {() => <QueryForm {...props} databases={databases?.filter((db) => !db.builder_only) ?? []} />}
     </QueryView>
   );
 }
