@@ -25,6 +25,7 @@ export interface QuestionPanelProps {
   labels: LabelIndex;
   missing: Missing[];
   admin: boolean;
+  limited?: boolean;
   values?: FilterValues | undefined;
 }
 
@@ -55,10 +56,10 @@ function Steps({ env, missing, onDef }: { env: BuilderEnv; missing: Missing[]; o
  * "السؤال": the question steps over the result. The tables come from the schema
  * query, so the steps show skeleton bars while it loads and an error with a retry when it fails.
  */
-export default function QuestionPanel({ def, onDef, projectId, filters, schema, labels, missing, admin, values }: QuestionPanelProps) {
+export default function QuestionPanel({ def, onDef, projectId, filters, schema, labels, missing, admin, limited = false, values }: QuestionPanelProps) {
   return (
     <QueryView query={schema} loading={<StepsLoading />}>
-      {(tables) => <Steps env={{ def, schema: tables, labels, filters, projectId, admin, values, onDef }} missing={missing} onDef={onDef} />}
+      {(tables) => <Steps env={{ def, schema: tables, labels, filters, projectId, admin, limited, values, onDef }} missing={missing} onDef={onDef} />}
     </QueryView>
   );
 }

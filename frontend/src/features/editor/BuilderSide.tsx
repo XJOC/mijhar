@@ -57,6 +57,7 @@ export function QuestionSide({ builder, filters, projectId }: QuestionSideProps)
         labels={builder.labels}
         missing={builder.missing}
         admin={builder.admin}
+        limited={builder.limited}
         values={builder.values}
       />
     </Suspense>

@@ -13,6 +13,7 @@ export interface BuilderEnv {
   projectId: number;
   /** The admin suggests values with SQL; anyone else with a question. */
   admin: boolean;
+  limited?: boolean;
   values?: FilterValues | undefined;
   onDef?: (next: BuilderDef) => void;
 }

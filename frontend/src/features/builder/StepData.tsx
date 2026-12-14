@@ -135,7 +135,7 @@ function ComputedColumns({ openKey, onOpen }: Pick<StepProps, 'openKey' | 'onOpe
 
 /** "البيانات": the table, its joins, the computed columns, and the columns shown when there is no summary. */
 export function StepData({ openKey, onOpen, missing }: StepProps) {
-  const { def, schema } = useBuilderEnv();
+  const { def, schema, limited } = useBuilderEnv();
   const suggestions = suggestJoins(def, schema);
   const tables = new Set([def.table, ...def.joins.map((join) => join.table)]);
   const available = schema.tables.reduce((sum, table) => sum + (tables.has(table.name) ? table.columns.length : 0), def.computed.length);
@@ -151,7 +151,7 @@ export function StepData({ openKey, onOpen, missing }: StepProps) {
             {suggestions.length > 0 && <span className="text-muted">({t('builder.join_count').replace('{count}', String(suggestions.length))})</span>}
           </AddButton>
         </Pills>
-        <ComputedColumns openKey={openKey} onOpen={onOpen} />
+        {!limited && <ComputedColumns openKey={openKey} onOpen={onOpen} />}
         {noKeys && (
           <Hint>
             {t('builder.no_fk_before')} <Id>{def.table}</Id> {t('builder.no_fk_after')}

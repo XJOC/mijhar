@@ -11,6 +11,7 @@ import { findMissing } from '../builder/missing';
 import { previewQuestion, previewText } from '../builder/previewSql';
 import { suggestVisual, type VisualSuggestion } from '../builder/suggestVisual';
 import { useBuilderSchema, useLabelIndex } from '../builder/useBuilderData';
+import { useWorkspaceTree } from '../workspace/useWorkspaceTree';
 import { initialHistory, record, travel } from './builderHistory';
 import { useBuilderPreview } from './useBuilderPreview';
 import type { Preview } from './usePreview';
@@ -156,6 +157,8 @@ function useHistory(def: BuilderDef | null, project: number, write: (next: Build
  */
 export function useBuilderCard({ form, setForm, isNew, preview, filters, values, access }: BuilderCardInput) {
   // A card whose looks alone are theirs keeps its question as saved, and the builder stays shut.
+  const tree = useWorkspaceTree();
+  const limited = access !== 'admin' && tree.data?.databases.some((db) => db.id === form.project_id && db.builder_only) === true;
   const def = access === 'looks' ? null : form.builder;
   const physical = useBuilderSchema(form.project_id, def !== null);
   const derived = useMemo(() => def?.source && physical.data ? stageSchema(def, physical.data) : null, [def, physical.data]);
@@ -188,6 +191,7 @@ export function useBuilderCard({ form, setForm, isNew, preview, filters, values,
   };
   return {
     ...useDetach(def, setForm),
+    limited,
     /** The admin suggests values with SQL; anyone else with a question, as the contract has it. */
     admin: access === 'admin',
     active: def !== null,
