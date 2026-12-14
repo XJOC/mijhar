@@ -119,6 +119,7 @@ export interface GaugeRange {
  * absent means the default.
  */
 export interface VisualConfig {
+  table_columns?: TableColumn[];
   /** A pivot's row dimension and a flow's source are x. Both use y[0] as their measure. */
   col_col?: string;
   target?: string;
@@ -143,6 +144,14 @@ export interface VisualConfig {
   second_axis?: boolean;
   /** Every chart type. Absent means "auto"; "off" turns off both the board filter and the rows page for the card. */
   click?: ClickMode;
+}
+
+export interface TableColumn {
+  name: string;
+  label?: string;
+  width?: number;
+  hidden: boolean;
+  values?: Record<string, string>;
 }
 
 /** Matches `Click` in bi-store. */
