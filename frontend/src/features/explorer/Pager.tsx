@@ -1,4 +1,5 @@
 import { Button } from '../../components/Button';
+import { inputClass } from '../../components/form';
 import { t } from '../../i18n';
 import { PER_PAGE_OPTIONS, type TableState } from './tableState';
 
@@ -31,7 +32,7 @@ export function Pager({ state, hasNext, busy, onChange }: PagerProps) {
         <select
           value={state.perPage}
           onChange={(event) => onChange({ ...state, page: 1, perPage: Number(event.target.value) })}
-          className="rounded-sm border border-seam bg-panel px-2 py-1 tabular-nums"
+          className={`${inputClass} w-max tabular-nums`}
         >
           {PER_PAGE_OPTIONS.map((size) => (
             <option key={size} value={size}>

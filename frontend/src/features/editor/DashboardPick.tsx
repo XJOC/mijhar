@@ -19,15 +19,15 @@ export function DashboardPick({ tree, value, onChange }: DashboardPickProps) {
   return (
     <label
       htmlFor={id}
-      className={`mt-1 inline-flex h-field items-center gap-2 rounded-md border bg-panel px-2.5 text-control ${value === null ? 'border-warn' : 'border-seam'}`}
+      className={`mt-1 inline-flex h-field max-w-full items-center gap-2 rounded-md border bg-panel ps-2.5 text-control focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent ${value === null ? 'border-warn' : 'border-seam'}`}
     >
-      <span className="text-muted">{t('builder.dashboard')}</span>
+      <span className="shrink-0 text-muted">{t('builder.dashboard')}</span>
       <select
         id={id}
         value={value ?? ''}
         onChange={(event) => onChange(event.target.value === '' ? null : Number(event.target.value))}
         aria-label={t('builder.dashboard_label')}
-        className="bg-transparent text-ink outline-none"
+        className="h-full min-w-0 cursor-pointer bg-transparent text-ink outline-none"
       >
         <option value="">{t('builder.dashboard_pick')}</option>
         {folderPaths(tree.projects)

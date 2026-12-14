@@ -30,7 +30,7 @@ export function SearchBar({ columns, columnText = (column) => column, applied, o
         value={column}
         onChange={(event) => setColumn(event.target.value)}
         aria-label={t('explorer.search_column')}
-        className="max-w-48 rounded-sm border border-seam bg-panel px-2 py-1"
+        className={`${inputClass} max-w-48 max-phone:max-w-none`}
       >
         {columns.map((name) => (
           <option key={name} value={name}>
@@ -44,7 +44,7 @@ export function SearchBar({ columns, columnText = (column) => column, applied, o
         onChange={(event) => setText(event.target.value)}
         aria-label={t('explorer.search_text')}
         placeholder={t('explorer.search_text')}
-        className={`${inputClass} max-w-xs flex-1`}
+        className={`${inputClass} min-w-0 max-w-xs flex-1 max-phone:max-w-none`}
       />
       <Button type="submit" variant="primary">
         {t('explorer.search')}
