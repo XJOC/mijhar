@@ -159,6 +159,7 @@ fn same_filter(
         kind,
         multiple,
         allowed_values,
+        default_values,
         values_query,
         range_to,
     } = sent;
@@ -172,6 +173,7 @@ fn same_filter(
         }
     };
     query_stays
+        && default_values == &saved.default_values
         && (name, label, kind, multiple, allowed_values, range_to)
             == (
                 &saved.name,
@@ -337,6 +339,7 @@ mod tests {
             kind: FilterKind::Text,
             multiple: true,
             allowed_values: Vec::new(),
+            default_values: Vec::new(),
             values_query: None,
             range_to: None,
         }

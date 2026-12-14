@@ -90,7 +90,8 @@ pub(super) fn validated_fields(
 ) -> Result<QuestionInput, AppError> {
     require(!content.chart_type.is_text())?;
     let card = content.validate()?;
-    require(filters_fit(&filters))?;
+    // An opening selection belongs to the dashboard, not its shared question.
+    require(filters_fit(&filters) && filters.iter().all(|f| f.default_values.is_empty()))?;
     let project_id = card.project_id.ok_or(AppError::InvalidInput)?;
     Ok(QuestionInput {
         folder_id,
