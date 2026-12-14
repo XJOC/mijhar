@@ -110,12 +110,23 @@ fn join_lines(def: &BuilderDef) -> impl Iterator<Item = String> {
             JoinKind::Left => "LEFT",
         };
         let table = quote_name(&join.table);
-        format!(
-            "{kind} JOIN {table} ON {table}.{} = {}.{}",
-            quote_name(&join.ref_column),
-            quote_name(&join.from),
-            quote_name(&join.column)
-        )
+        let from = quote_name(&join.from);
+        let equality = |column: &str, other: &str| {
+            format!(
+                "{table}.{} = {from}.{}",
+                quote_name(other),
+                quote_name(column)
+            )
+        };
+        let mut text = format!(
+            "{kind} JOIN {table} ON {}",
+            equality(&join.column, &join.ref_column)
+        );
+        for pair in &join.and {
+            text.push_str(" AND ");
+            text.push_str(&equality(&pair.column, &pair.ref_column));
+        }
+        text
     })
 }
 

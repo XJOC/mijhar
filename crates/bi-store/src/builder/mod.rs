@@ -57,6 +57,15 @@ pub struct Join {
     pub column: String,
     /// A column of `table`.
     pub ref_column: String,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub and: Vec<JoinKey>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct JoinKey {
+    pub column: String,
+    pub ref_column: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

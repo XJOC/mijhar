@@ -81,6 +81,7 @@ impl Draft<'_, '_> {
             from,
             column: other_column.name.clone(),
             ref_column: this_column.name.clone(),
+            and: Vec::new(),
         })
     }
 
@@ -148,6 +149,7 @@ impl Draft<'_, '_> {
             from,
             column: key.name.clone(),
             ref_column: target.name.clone(),
+            and: Vec::new(),
         };
         match self.joins.iter().find(|j| j.table == table) {
             Some(same) if *same == join => {}

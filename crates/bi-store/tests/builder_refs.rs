@@ -245,3 +245,15 @@ fn a_condition_filter_name_is_not_looked_up_in_the_dashboard() {
         json!({ "filter": "no such filter on any dashboard" }),
     )));
 }
+
+#[test]
+fn join_keys_share_the_same_tables_and_have_bounded_unique_pairs() {
+    let mut def = set("joins", json!([join("customers", "orders")]));
+    let pair = json!({"column":"shop","ref_column":"store"});
+    def["joins"][0]["and"] = json!([pair]);
+    accepted(def.clone());
+    def["joins"][0]["and"] = json!([pair, pair]);
+    assert_eq!(refused(def.clone()), at("joins[0].and[1]", Rule::Duplicate));
+    def["joins"][0]["and"] = json!(vec![pair; 10]);
+    assert_eq!(refused(def), at("joins[0].and", Rule::TooMany));
+}

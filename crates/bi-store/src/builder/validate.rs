@@ -120,6 +120,18 @@ fn check_tables(def: &BuilderDef) -> Result<HashSet<&str>, BuilderIssue> {
         }
         named(&join.column, format!("{at}.column"))?;
         named(&join.ref_column, format!("{at}.ref_column"))?;
+        if join.and.len() > 9 {
+            return Err(issue(format!("{at}.and"), Rule::TooMany));
+        }
+        let mut pairs = HashSet::from([(&join.column, &join.ref_column)]);
+        for (i, pair) in join.and.iter().enumerate() {
+            let key = format!("{at}.and[{i}]");
+            named(&pair.column, format!("{key}.column"))?;
+            named(&pair.ref_column, format!("{key}.ref_column"))?;
+            if !pairs.insert((&pair.column, &pair.ref_column)) {
+                return Err(issue(key, Rule::Duplicate));
+            }
+        }
         seen.insert(join.table.as_str());
     }
     Ok(seen)
