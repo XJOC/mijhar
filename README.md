@@ -75,7 +75,7 @@ Only this computer can reach Mijhar with these settings. The `mijhar-data` volum
 - **Use it in any language.** The interface ships complete in English and Arabic, and a new language is one translation file. Right-to-left layouts are first class, and dates follow the chosen language. The optional Saudi riyal symbol is one of the details. SQL stays left to right.
 - **Keep the team informed.** Set email alerts, schedule reports, share a public link or export to Excel, PDF and CSV.
 - **Run a single executable.** Mijhar stores settings in SQLite. Customize your name, logo and colors, then use the query log to investigate slow dashboards.
-- **Control access.** Each person has one role with folder and database permissions. Mijhar opens read-only sessions, checks queries and limits rows, bytes, runtime and concurrency.
+- **Control access.** Each person has one role with folder and database permissions. Grant **Build** on a folder and **Builder** on a MySQL or MariaDB database to let people save visual questions without writing SQL. Choose **With SQL** to allow handwritten queries. The middle level on PostgreSQL and SQLite allows browsing. Mijhar opens read-only sessions, checks queries and limits rows, bytes, runtime and concurrency.
 
 <details>
 <summary>See the dashboard on a phone</summary>

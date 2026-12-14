@@ -1138,7 +1138,7 @@ A scheduled report emails one dashboard's cards on a fixed rhythm, with the filt
 - **Stop page** (`/schedules/<id>/leave`): the alerts' stop page with the report's words.
 
 ### Roles
-One role per person holds every permission (PROJECT_PLAN 2.32): folder grants ("يشاهد" or "يبني", covering everything under the folder) and, apart from them, the databases the role uses (browsing, the builder and SQL). People, roles and folders are three views of one settings page, "الأشخاص والصلاحيات". The visual reference is `docs/design/roles-comp.html`; its personal grants and its separate pages are superseded.
+One role per person holds every permission (PROJECT_PLAN 2.32): folder grants ("يشاهد" or "يبني", covering everything under the folder) and, apart from them, the databases the role uses (browse or build visually, optionally with SQL). People, roles and folders are three views of one settings page, "الأشخاص والصلاحيات". The visual reference is `docs/design/roles-comp.html`; its personal grants and its separate pages are superseded.
 
 **View access.** The action below each person's role opens a read-only dialog. Show the person's name, email and role. A disabled account carries a notice that the list only applies when active. Search matches names along a folder path or a database name. Mark ancestors that only provide a path as “Name only” and name the source of inherited access. Show allowed actions next to each active database, keeping the role’s build scope even when a search hides its folders. Disabled databases show their status. The role editor remains the only place to change grants.
 
@@ -1149,11 +1149,11 @@ One role per person holds every permission (PROJECT_PLAN 2.32): folder grants ("
 **The Role Sentence Rule.** What a role can do is one sentence in three parts, views, builds and uses, naming one or two folders or databases and counting from three. It is a seamed three-cell strip in the editor, and one line in lists and under a role select.
 
 - **Folder tree.** One nested tree with a level control per row: "لا | يشاهد | يبني" where nothing above is granted, "يشاهد | يبني" under a view, a still "يبني" under a build. Projects are tinted rows with a monogram; each level indents by one guide line (22px, 12px on phones). A switch "ما يمنحه | كل المجلدات" filters to the granted branches without changing any control, and a search shows matches with the folders above them.
-- **Databases.** One "لا شيء | يستخدمها" control each, beside the tree, never nested in it.
+- **Databases.** One “لا وصول | المنشئ | مع SQL” control per database beside the folder tree. PostgreSQL and SQLite use “تصفّح” for the middle choice. A downgrade from SQL names the affected databases before saving.
 - **Role editor.** The name is a 26px field in the header. The header, the sentence and the loss warning stick to the top on desktop; on phones a sticky bottom bar carries save, cancel and the loss. A save that takes something from holders says how many lose what. Leaving with a draft asks first.
 - **Roles list.** Two-line rows (name, role sentence), holders by count and first name, the admin role locked ("كل شيء"). Delete confirms in a strip under the row; with holders the same strip refuses and lists them.
-- **Builders.** Create and edit controls appear only where they build, folders under theirs included. On a database their role uses they have the SQL editor; on one it does not, the card offers display, size, title and delete, with one sentence saying why.
-- **Locks** (public link, alert, scheduled report, SQL on a database the role does not use) are always a lock glyph and one sentence in the place of the control, never a missing button and never a machine code.
+- **Builders.** Create and edit controls appear only where they build, folders under theirs included. The middle level on MySQL and MariaDB opens the visual builder. SQL text, free expressions, row sources and handwritten filter queries require the highest level. A saved query outside the grant keeps its query and row source when its title or display changes.
+- **Locks** (public link, alert, scheduled report, SQL outside the role’s SQL grants) are always a lock glyph and one sentence in the place of the control, never a missing button and never a machine code.
 - **States.** Every screen has skeleton, empty that teaches, error with retry (nothing partial is shown for permissions) and data.
 
 ### Query log
