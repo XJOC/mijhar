@@ -56,7 +56,13 @@ pub(crate) async fn insert(
     input: &QuestionInput,
 ) -> Result<i64, StoreError> {
     room_for_one(conn).await?;
-    content::insert(conn, Some(input.folder_id), &input.filters, &input.content()).await
+    content::insert(
+        conn,
+        Some(input.folder_id),
+        &input.filters,
+        &input.content(),
+    )
+    .await
 }
 
 /// Writes the question and returns it with the ids of the cards that show it.
