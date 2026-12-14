@@ -4,7 +4,7 @@ import { folderOf, type FolderPath } from '../workspace/treeModel';
 import { newCardAddress, newQuestionAddress, type CardChoice, type NewChoices } from './newChoices';
 
 export interface NewItem {
-  key: 'dashboard' | 'question' | 'sql' | 'card' | 'folder';
+  key: 'dashboard' | 'question' | 'sql' | 'draft' | 'card' | 'folder';
   icon: IconName;
   label: string;
   /** The second line: where the new thing will land, or why it cannot be made here. */
@@ -39,7 +39,7 @@ function questionItems(question: NewChoices['question']): NewItem[] {
   ];
 }
 
-export function newItems(choices: NewChoices): NewItem[] {
+export function newItems(choices: NewChoices, hasActiveDatabase: boolean): NewItem[] {
   const { dashboardFolder, folder } = choices;
   const dashboard: NewItem = {
     key: 'dashboard',
@@ -49,8 +49,14 @@ export function newItems(choices: NewChoices): NewItem[] {
     disabled: dashboardFolder === undefined,
   };
   // With no folder yet, the first one is a project, which only the admin gets this far without.
+  const label = t(folder.parents.length === 0 ? 'browse.new_project' : 'browse.new_folder');
   const line = folder.preset === undefined ? t('new.folder_top') : intoFolder(folder.preset);
-  return [dashboard, ...questionItems(choices.question), cardItem(choices.card), { key: 'folder', icon: 'folder', label: t('browse.new_folder'), line, disabled: false }];
+  const items = [dashboard, ...questionItems(choices.question)];
+  if (choices.question !== null && hasActiveDatabase) {
+    const disabled = choices.question.folder === undefined;
+    items.push({ key: 'draft', icon: 'upload', label: t('draft.title'), line: t(disabled ? 'new.no_folder' : 'draft.menu'), disabled });
+  }
+  return [...items, cardItem(choices.card), { key: 'folder', icon: 'folder', label, line, disabled: false }];
 }
 
 /** The address a navigation item opens, or null for items that open a dialog or cannot run. */

@@ -2,6 +2,7 @@
 import { lazy, Suspense, useEffect, useId, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 
+import type { WorkspaceDatabase } from '../../api/types';
 import { buttonClass } from '../../components/Button';
 import { ChunkFailed } from '../../components/ChunkFailed';
 import { Icon } from '../../components/icons';
@@ -17,6 +18,10 @@ import { newItemAddress, newItems, type NewItem } from './newItems';
 import { newChoices, type NewChoices } from './newChoices';
 
 const CreateDialog = lazy(() => import('./CreateDialog').then((module) => ({ default: module.CreateDialog })));
+
+const DraftPreview = lazy(() => import('../questions/DraftPreview').then((module) => ({ default: module.DraftPreview })));
+
+type Creation = CreateKind | 'draft';
 
 const TRIGGER = `${buttonClass()} max-phone:size-10 max-phone:border-0 max-phone:p-0 max-phone:text-ink-2`;
 
@@ -101,11 +106,20 @@ function NewMenu({ items, onChoose, buttonRef }: { items: NewItem[]; onChoose: (
   );
 }
 
-function Creating({ kind, choices, onClose }: { kind: CreateKind; choices: NewChoices; onClose: (opened: string | null) => void }) {
+interface CreatingProps {
+  kind: Creation;
+  choices: NewChoices;
+  databases: WorkspaceDatabase[];
+  onClose: (opened: string | null) => void;
+}
+
+function Creating({ kind, choices, databases, onClose }: CreatingProps) {
   return (
     <ErrorBoundary fallback={() => <ChunkFailed message="create.load_failed" onClose={() => onClose(null)} />}>
       <Suspense fallback={null}>
-        <CreateDialog kind={kind} choices={choices} onClose={onClose} />
+        {kind === 'draft'
+          ? <DraftPreview folders={choices.buildable} databases={databases} onClose={onClose} />
+          : <CreateDialog kind={kind} choices={choices} onClose={onClose} />}
       </Suspense>
     </ErrorBoundary>
   );
@@ -117,7 +131,7 @@ export function NewButton() {
   const location = useLocation();
   const navigate = useNavigate();
   const button = useRef<HTMLButtonElement>(null);
-  const [creating, setCreating] = useState<CreateKind | 'closed' | 'dismissed'>('closed');
+  const [creating, setCreating] = useState<Creation | 'closed' | 'dismissed'>('closed');
   // After the dialog has left the page: while it is modal, nothing behind it takes focus.
   useEffect(() => {
     if (creating === 'dismissed') {
@@ -131,22 +145,25 @@ export function NewButton() {
     return null;
   }
 
+  const databases = tree.data?.databases.filter((database) => database.is_active) ?? [];
+
   function choose(item: NewItem) {
     const address = choices === null ? null : newItemAddress(item, choices, location);
     if (address !== null) {
       void navigate(address);
-    } else if (item.key === 'dashboard' || item.key === 'folder') {
+    } else if (item.key === 'dashboard' || item.key === 'folder' || item.key === 'draft') {
       setCreating(item.key);
     }
   }
 
   return (
     <>
-      <NewMenu items={newItems(choices)} onChoose={choose} buttonRef={button} />
-      {(creating === 'dashboard' || creating === 'folder') && (
+      <NewMenu items={newItems(choices, databases.length > 0)} onChoose={choose} buttonRef={button} />
+      {(creating === 'dashboard' || creating === 'folder' || creating === 'draft') && (
         <Creating
           kind={creating}
           choices={choices}
+          databases={databases}
           onClose={(opened) => {
             setCreating(opened === null ? 'dismissed' : 'closed');
             if (opened !== null) {

@@ -38,6 +38,8 @@ describe('NewButton', () => {
     for (const html of [render('admin', [folder(2, 'المبيعات', false)], [DB]), render('viewer', [folder(2, 'المبيعات', true)], [DB])]) {
       expect(html).toContain(t('question.new'));
       expect(html).toContain(t('new.sql'));
+      expect(html).toContain(t('draft.title'));
+      expect(html).toContain(t('browse.new_folder'));
       expect(html).toContain(t('new.in_project').replace('{name}', 'المبيعات'));
     }
   });
@@ -47,14 +49,27 @@ describe('NewButton', () => {
     expect(builderNoDb).toContain(t('browse.new_dashboard'));
     expect(builderNoDb).not.toContain(t('question.new'));
     expect(builderNoDb).not.toContain(t('new.sql'));
+    expect(builderNoDb).not.toContain(t('draft.title'));
 
     const adminNoDb = render('admin', [folder(2, 'المبيعات', true)], []);
     expect(adminNoDb).not.toContain(t('question.new'));
     expect(adminNoDb).not.toContain(t('new.sql'));
+    expect(adminNoDb).not.toContain(t('draft.title'));
   });
 
   it('shows nothing to a viewer who builds nowhere even when they use a database', () => {
     expect(render('viewer', [folder(2, 'المبيعات', false)], [DB])).toBe('');
+  });
+
+  it('offers the first project by the same name as the dialog', () => {
+    const html = render('admin', [], []);
+    expect(html).toContain(t('browse.new_project'));
+    expect(html).not.toContain(t('browse.new_folder'));
+  });
+
+  it('hides draft import when no database is active', () => {
+    const html = render('admin', [folder(2, 'Store', true)], [{ ...DB, is_active: false }]);
+    expect(html).not.toContain(t('draft.title'));
   });
 
   it('disables "استعلام SQL" when an admin has no project yet', () => {
