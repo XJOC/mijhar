@@ -2,14 +2,15 @@
  * Arrange mode, loaded when someone who builds there enters it. It draws its own title row, toolbar and end column, and tells
  * the board, which stays as it was, where each card now goes (see store.ts).
  */
-import { useCallback, useLayoutEffect, useState } from 'react';
+import { useCallback, useLayoutEffect, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 
 import type { DashboardView, Layout, Tab, Widget } from '../../../api/types';
-import { ArrangeTitle, ArrangeToolbar, BottomBar, EmptyArrange, SaveBanner, type ChromeProps } from './ArrangeChrome';
+import { t } from '../../../i18n';
+import { ArrangeTitle, ArrangeToolbar, BottomBar, EmptyArrange, InlineToolbar, SaveBanner, type ChromeProps } from './ArrangeChrome';
 import { ArrangePanel } from './ArrangePanel';
-import { buildLook } from './boardLook';
-import { boxesOf, changedCount } from './placement';
+import { buildLook, KEYS_ID } from './boardLook';
+import { boxesOf, changedCount, type Cell } from './placement';
 import type { LookStore } from './store';
 import { useAnnounce } from './useAnnounce';
 import { useCardKeys } from './useCardKeys';
@@ -28,9 +29,15 @@ export interface ArrangeModeProps {
   store: LookStore;
   /** The end column, where the map and the card list go. */
   asideHost: HTMLElement | null;
+  inline: boolean;
   onLeave: (saved: boolean) => void;
   /** Starts the visit over on the dashboard as it is now. */
   onReload: () => void;
+}
+
+// Board and map slots also carry a hit-target width. Only the coordinates belong to the move.
+export function slotPosition({ col, row }: Cell): Cell {
+  return { col, row };
 }
 
 /** The session, the pointer and the keys, and the board they redraw. */
@@ -42,7 +49,12 @@ function useArrangement({ widgets, layout, store, plan, locked }: Pick<ArrangeMo
   const { settled, keepFocus } = useFrames(dragged);
   const gestures = useGestures(speaker, session, locked);
   const keyDown = useCardKeys(speaker, keepFocus, locked);
-  const actions = { ...gestures, keyDown, chooseCell: speaker.moveTo, chooseBlock: speaker.choose };
+  const actions = {
+    ...gestures,
+    keyDown,
+    chooseCell: (cell: Cell) => speaker.moveTo(slotPosition(cell)),
+    chooseBlock: speaker.choose,
+  };
 
   // After every render: the actions close over this render, and the board must call the newest ones.
   useLayoutEffect(() => store.set(buildLook({ session, widgets, plan, layout, actions, settled })));
@@ -51,8 +63,19 @@ function useArrangement({ widgets, layout, store, plan, locked }: Pick<ArrangeMo
   return { session, speaker, actions, message };
 }
 
-export default function ArrangeMode({ dashboard, tab, widgets, layout, store, asideHost, onLeave, onReload }: ArrangeModeProps) {
+// A hidden map would lay out a second copy of every card on each pointer move.
+const PHONE = '(width < 761px)';
+
+function watchPhone(notify: () => void) {
+  const query = window.matchMedia(PHONE);
+  query.addEventListener('change', notify);
+  return () => query.removeEventListener('change', notify);
+}
+
+export default function ArrangeMode({ dashboard, tab, widgets, layout, store, asideHost, inline, onLeave, onReload }: ArrangeModeProps) {
   const [plan, setPlan] = useState(false);
+  const phone = useSyncExternalStore(watchPhone, () => window.matchMedia(PHONE).matches, () => false);
+  const showMap = !inline || phone;
   const saver = useSaveArrangement(dashboard.id, tab?.id ?? null, onReload);
   const locked = saver.pending;
   const { session, speaker, actions, message } = useArrangement({ widgets, layout, store, plan, locked });
@@ -71,15 +94,28 @@ export default function ArrangeMode({ dashboard, tab, widgets, layout, store, as
 
   return (
     <>
-      <ArrangeTitle dashboard={dashboard} tab={tab} {...chrome} />
-      <ArrangeToolbar plan={plan} onPlan={setPlan} canUndo={chrome.canUndo} onUndo={speaker.undo} />
-      <SaveBanner save={state} onRetry={save} />
+      <div className={inline ? 'sticky top-0 z-10 flow-root bg-bg max-phone:static' : 'contents'}>
+        <ArrangeTitle dashboard={dashboard} tab={tab} {...chrome} />
+        {!showMap ? (
+          <InlineToolbar
+            selected={session.boxes.find((box) => box.id === session.selected)}
+            onSize={speaker.size}
+            locked={locked}
+            canUndo={chrome.canUndo}
+            onUndo={speaker.undo}
+          />
+        ) : (
+          <ArrangeToolbar plan={plan} onPlan={setPlan} canUndo={chrome.canUndo} onUndo={speaker.undo} />
+        )}
+        <SaveBanner save={state} onRetry={save} />
+      </div>
       {widgets.length === 0 && <EmptyArrange dashboard={dashboard} tab={tab} />}
       <p aria-live="assertive" className="sr-only">
         <span key={message.count}>{message.text}</span>
       </p>
       <BottomBar {...chrome} />
-      {asideHost !== null &&
+      {!showMap && <span className="sr-only" id={KEYS_ID}>{t('arrange.announce_enter')}</span>}
+      {showMap && asideHost !== null &&
         createPortal(
           <ArrangePanel
             widgets={widgets}

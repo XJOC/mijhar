@@ -87,17 +87,17 @@ function Grip({ on }: { on: boolean }) {
   );
 }
 
-/** The 10px L at the block end of the inline end, in a 26px area to catch. */
+/** The resize grip stays at the trailing corner in either reading direction. */
 function Corner({ on, onPointerDown }: { on: boolean; onPointerDown: PointerEventHandler<HTMLSpanElement> }) {
   return (
     <span
       data-corner=""
       aria-hidden="true"
       onPointerDown={onPointerDown}
-      className={`absolute end-0 bottom-0 grid size-tool cursor-nesw-resize touch-none place-items-center hover:text-ink ltr:cursor-nwse-resize ${on ? 'text-accent-text' : 'text-muted'}`}
+      className={`absolute end-0 bottom-0 grid size-control cursor-nesw-resize touch-none place-items-center rounded-sm hover:bg-accent/10 hover:text-accent-text ltr:cursor-nwse-resize ${on ? 'text-accent-text' : 'text-muted'}`}
     >
-      <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" className="ltr:-scale-x-100">
-        <path d="M1 0V7a2 2 0 0 0 2 2h7" fill="none" stroke="currentColor" strokeWidth="2" />
+      <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" className="ltr:-scale-x-100">
+        <path d="M2 3v9h9M6 3v5h5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
     </span>
   );
@@ -113,7 +113,7 @@ export function CardOverlay({ widget, title, box, state, resizing, spaced, plan,
       <Grip on={chosen} />
       {!box.heading && <Corner on={chosen} onPointerDown={onCorner} />}
       {resizing && (
-        <span className="pointer-events-none absolute end-7.5 bottom-2 rounded-sm border border-seam-strong bg-panel-2 px-1.75 text-label-small font-medium text-ink">
+        <span className="pointer-events-none absolute end-8 bottom-2 rounded-sm border border-seam-strong bg-panel-2 px-1.75 text-label-small font-medium text-ink">
           {widthLabel(box.width)} × {box.height}
         </span>
       )}

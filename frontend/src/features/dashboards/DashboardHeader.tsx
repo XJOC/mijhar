@@ -1,10 +1,10 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 
 import type { DashboardView, FilterValues, Tab } from '../../api/types';
 import { Breadcrumbs } from '../../components/Breadcrumbs';
-import { buttonClass, IconButton } from '../../components/Button';
+import { Button, buttonClass, IconButton } from '../../components/Button';
 import { Icon } from '../../components/icons';
 import { t } from '../../i18n';
 import { ExportPanel } from '../export/ExportPanel';
@@ -14,6 +14,7 @@ import { useDashboardExport } from '../export/useDashboardExport';
 import { DashboardMenu, DashboardStar } from '../browse/DashboardTitleControls';
 import { MenuRow } from '../browse/RowMenu';
 import { useDashboardCrumbs } from '../workspace/useDashboardCrumbs';
+import type { ArrangeTarget } from './arrange/useArrangeEntry';
 import { downloadDashboardYaml } from './exportYaml';
 import { LockButton, LockLine } from './Lock';
 import { ReportsMenuItem } from './ReportsMenuItem';
@@ -79,7 +80,7 @@ interface HeaderProps {
   /** An arrangement was just saved, so the row says so. */
   saved: boolean;
   /** Opens arrange mode. */
-  onArrange: () => void;
+  onArrange: (target: ArrangeTarget) => void;
 }
 
 interface ActionsProps extends HeaderProps {
@@ -92,6 +93,8 @@ interface ActionsProps extends HeaderProps {
 function HeaderActions({ dashboard, admin, tab, canRefresh, applied, saved, onArrange, exporter, shareOpen, onShareOpen }: ActionsProps) {
   const queryClient = useQueryClient();
   const copy = useCopyLink(tab);
+  const navigate = useNavigate();
+  const matchLayouts = () => void navigate(`/settings/metabase-layouts?dashboard=${String(dashboard.id)}`);
   return (
     <div role="group" aria-label={t('dashboard.actions')} className="flex flex-wrap items-center gap-1.5 max-phone:gap-1 [&>div>button[aria-haspopup=dialog]]:border-transparent [&>div>button[aria-haspopup=dialog]]:text-ink-2">
       <span role="status" className="self-center text-label text-up empty:absolute">
@@ -99,6 +102,12 @@ function HeaderActions({ dashboard, admin, tab, canRefresh, applied, saved, onAr
       </span>
       {copy.notice}
       {dashboard.can_build && <EditAction dashboard={dashboard} tab={tab} />}
+      {dashboard.can_build && dashboard.lock === null && (
+        <Button aria-label={t('arrange.menu')} title={t('arrange.menu')} onClick={() => onArrange('board')}>
+          <Icon name="grid" />
+          {t('arrange.quick')}
+        </Button>
+      )}
       {canRefresh && (
         // Only the open tab's cards are mounted, so only they refetch; the other tabs' results
         // are marked old and run again when their tab is next opened.
@@ -125,13 +134,14 @@ function HeaderActions({ dashboard, admin, tab, canRefresh, applied, saved, onAr
               <MenuRow close={close} item={copy.item} />
               {admin && (
                 <>
+                  <MenuRow close={close} item={{ label: t('layouts.title'), icon: 'grid', run: matchLayouts }} />
                   <ReportsMenuItem dashboard={dashboard} applied={applied} close={close} />
                   <MenuRow close={close} item={{ label: t('dashboard.download_yaml'), icon: 'download', run: () => downloadDashboardYaml(dashboard) }} />
                 </>
               )}
             </>
           )}
-          onArrange={onArrange}
+          onArrange={() => onArrange('map')}
         />
       )}
     </div>
