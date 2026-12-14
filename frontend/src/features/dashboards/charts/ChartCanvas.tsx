@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 
+import { Button } from '../../../components/Button';
+import { t } from '../../../i18n';
+import { useSubjectText } from '../../questions/words';
 import type { PlotConfig } from './chartConfig';
 import type { Chart } from './register';
 
@@ -13,20 +16,32 @@ interface ChartCanvasProps {
 
 type Runtime = typeof import('./register');
 
+// Browsers can remember a rejected module import for the rest of the document.
+// Leave the rest of the board usable and let the user choose when to reload.
+function PlotLoadFailure() {
+  const words = useSubjectText();
+  return (
+    <div role="alert" className="flex flex-wrap items-center gap-3 py-4">
+      <span className="text-control text-ink-2">{words('widget.render_failed')}</span>
+      <Button onClick={() => window.location.reload()}>{t('arrange.reload')}</Button>
+    </div>
+  );
+}
+
 export function ChartCanvas(props: ChartCanvasProps) {
-  const [runtime, setRuntime] = useState<Runtime | Error | null>(null);
+  const [runtime, setRuntime] = useState<Runtime | 'failed' | null>(null);
 
   useEffect(() => {
     let active = true;
     void import('./register').then(
       (module) => { if (active) setRuntime(module); },
-      (error: unknown) => { if (active) setRuntime(error instanceof Error ? error : new Error(String(error))); },
+      () => { if (active) setRuntime('failed'); },
     );
     return () => { active = false; };
   }, []);
 
-  if (runtime instanceof Error) {
-    throw runtime;
+  if (runtime === 'failed') {
+    return <PlotLoadFailure />;
   }
   if (runtime === null) {
     return <div role="img" aria-label={props.label} aria-busy="true" className="h-full w-full animate-pulse bg-skel" />;
