@@ -110,11 +110,7 @@ pub(crate) fn resolve(export: &Export, mapped: &Targets, existing: &[Project]) -
             }
         };
         if let Some(project) = existing.iter().find(|p| fields.matches(p)) {
-            let target = Target {
-                project_id: project.id,
-                slug: project.slug.clone(),
-                db_name: project.db_name.clone(),
-            };
+            let target = Target::mysql(project.id, project.slug.clone(), project.db_name.clone());
             out.reused.push(ReusedProject {
                 database: database.id,
                 database_name: name,
@@ -143,11 +139,11 @@ impl Resolved {
     /// so the rest of the plan does not change with the dry run.
     pub(crate) fn targets(&self) -> Targets {
         let created = self.created.iter().flat_map(|project| {
-            let target = Target {
-                project_id: project.project_id,
-                slug: project.slug.clone(),
-                db_name: project.db_name.clone(),
-            };
+            let target = Target::mysql(
+                project.project_id,
+                project.slug.clone(),
+                project.db_name.clone(),
+            );
             project
                 .databases
                 .iter()
@@ -299,14 +295,7 @@ mod tests {
             database(3, "Crm", "b", "crm"),
             database(4, "Idle", "c", "idle")
         ]);
-        let mapped = Targets::from([(
-            2,
-            Target {
-                project_id: 1,
-                slug: "shop".to_owned(),
-                db_name: "shop".to_owned(),
-            },
-        )]);
+        let mapped = Targets::from([(2, Target::mysql(1, "shop".to_owned(), "shop".to_owned()))]);
         let out = resolve(&export(Some(databases), &[2, 3]), &mapped, &[]);
         let slugs: Vec<_> = out.created.iter().map(|p| p.slug.as_str()).collect();
         assert_eq!(slugs, ["crm"]);

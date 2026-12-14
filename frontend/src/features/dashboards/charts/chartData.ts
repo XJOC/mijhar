@@ -79,6 +79,10 @@ export function toChartData(result: QueryResult, visual: VisualConfig, type: Plo
       decimals: columnDecimals(cells),
     };
   });
+  // Chart.js sizes slices by magnitude, so a negative slice would contradict its share.
+  if (type === 'pie' && series[0]?.values.some((value) => value !== null && value < 0)) {
+    return { ok: false, problem: { kind: 'pie_negative' } };
+  }
   const data = { labels, series, other: false };
   const folded = type === 'pie' ? foldSlices(data) : foldSeries(data);
   return { ok: true, data: { ...folded, shown: formatDateLabels(folded.labels) } };

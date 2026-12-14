@@ -4,7 +4,7 @@ Mijhar is one executable, `mijhar`, that serves the web UI and the API together.
 
 ## 1. On your own computer: one command
 
-You need [Docker Desktop](https://www.docker.com/products/docker-desktop/) and a browser. No settings file.
+You need [Docker Desktop](https://www.docker.com/products/docker-desktop/) and a browser. Use the command below for MySQL or MariaDB. For **SQLite**, use the [command in section 11](#11-sqlite-databases) to mount your file and pass its location at startup. For **PostgreSQL**, export the [connection URL](#3-settings-file) as `SALES_DB_URL` and insert `-e SALES_DB_URL` before the image name.
 
 ```sh
 docker run -d --name mijhar --restart unless-stopped \
@@ -15,9 +15,13 @@ docker run -d --name mijhar --restart unless-stopped \
 
 1. Open <http://localhost:8080>. Type the address exactly like this: Mijhar accepts changes only from the address it was started with, which is `http://localhost:8080` unless `PUBLIC_URL` says otherwise. `127.0.0.1` is another address to the browser.
 2. The setup page asks for your email, your name and a password (10 to 128 characters). It creates the admin and signs you in (section 6).
-3. Add your database at <http://localhost:8080/settings/databases>: **Add database**, then the host, port, user, password and database name. **Test connection** checks it.
+3. Open [Database connections](http://localhost:8080/settings/databases). Enter a display name and an identifier such as `shop-1` using lowercase English letters, digits and hyphens. Select the database type.
+   - For MySQL or MariaDB, enter the host, port, user, password and database name. On Docker Desktop, use `host.docker.internal` to reach a database on this computer.
+   - For PostgreSQL, enter the environment variable name (for example `SALES_DB_URL`) and schema name (for example `public`).
+   - For SQLite, enter the environment variable name (for example `SALES_DB_FILE`).
+4. Select **Add database**. Under **All databases**, open the database by name and select **Test connection**. Once you see **Connection succeeded**, [create your first dashboard](#your-first-dashboard).
 
-**A database on the same computer** is reached as `host.docker.internal`, not `localhost`: inside the container, `localhost` is Mijhar itself. Docker Desktop provides that name. On Linux without Docker Desktop, add `--add-host=host.docker.internal:host-gateway` to the command, and let the database listen on an address the container can reach, not only `127.0.0.1`.
+Inside the container, `localhost` refers to Mijhar itself. On Linux without Docker Desktop, add `--add-host=host.docker.internal:host-gateway` to the command and let the database listen on an address the container can reach.
 
 `-p 127.0.0.1:8080:8080` opens the port to this computer only. Everything Mijhar keeps is in the `mijhar-data` volume: the database `mijhar.db` and the key file `secret.key`, which Mijhar makes on its first start. Both survive restarting, removing the container and updating the image (section 10).
 
@@ -173,6 +177,14 @@ docker exec -i mijhar mijhar set-password you@example.com
 
 Type or pipe the password on one line. The answer is `password set: you@example.com`; an unknown email fails with a message and a non-zero exit code.
 
+### Your first dashboard
+
+After signing in as admin and [testing the database connection](#1-on-your-own-computer-one-command), create a project to hold your work. Adding a database leaves the project list unchanged.
+
+1. On **Home**, choose **New project** and give it a name. In that project, choose **New → New dashboard**. On mobile, tap **+** to open the New menu.
+2. Choose **New → SQL query**, name your question, select your database and enter a read-only query. Choose **Run**, then **Save question**. MySQL and MariaDB also support **New → Question** for the visual builder.
+3. Open the saved question, select **Add to a dashboard**, choose your dashboard and confirm with **Add to dashboard**.
+
 ## 7. HTTPS
 
 The reverse proxy (nginx, Caddy or another) serves HTTPS on `PUBLIC_URL` and forwards every path to `127.0.0.1:8080`, passing the `Host` header unchanged. The server does not compress files, so turn on gzip or brotli in the proxy for `text/javascript`, `text/css` and `application/json`. See `docs/deploy/https.md`.
@@ -252,8 +264,9 @@ Database migrations run at startup. Open pages pick up the new version when they
 A project can read a SQLite file. Mijhar opens it **read-only** and never creates it: a path that does not exist, or that is not a regular file (a folder, a pipe), is refused.
 
 1. Put the file's address in the server's environment, like any other database URL (section 3). It starts with `sqlite://` and an **absolute** path, so there are three slashes: `SALES_DB_FILE=sqlite:///data/sales.db`. The path is taken exactly as written: a space is a space, `%20` is not decoded, and a `?` with options is refused (`sqlite:///data/sales.db?mode=rwc` is an error, not a way to open the file for writing).
-2. In the admin screen add a database, choose **SQLite** as its type, and type the variable's name (`SALES_DB_FILE`). There is nothing else to type: the one database of a file is called `main`, and the screen sends that. **Test connection** checks the file.
-3. The user the server runs as must be able to read the file.
+2. Make sure the user running Mijhar can read the file. For Docker, mount it using the command below when starting the container.
+3. In **Settings → Database connections**, enter a display name and an identifier such as `sales` using lowercase English letters, digits and hyphens. Select **SQLite**, enter the variable name (`SALES_DB_FILE`) and select **Add database**. Mijhar supplies the database name `main`.
+4. Under **All databases**, open the database by name and select **Test connection**. Wait for **Connection succeeded**, then [create your first dashboard](#your-first-dashboard).
 
 Do not point a project at Mijhar's own database (`mijhar.db`): it holds every person's password hash and every query that was run, and whoever may run SQL on that project could read them.
 

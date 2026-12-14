@@ -187,7 +187,7 @@ pub(super) fn keep_values_queries(
     Ok(())
 }
 
-fn validate(
+pub(super) fn validate(
     title: String,
     description: String,
     filters: Vec<DashboardFilter>,

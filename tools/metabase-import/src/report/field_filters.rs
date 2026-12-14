@@ -70,6 +70,10 @@ pub(super) fn reason(reason: &FieldFilterSkip) -> String {
 /// owner can do, if anything.
 fn describe(reason: &FieldFilterSkip) -> (String, &'static str) {
     match reason {
+        FieldFilterSkip::Destination(destination) => (
+            format!("وجهة النقل {destination}، وتحويل فلاتر الحقول متاح لـ MySQL وMariaDB فقط"),
+            "",
+        ),
         FieldFilterSkip::Widget(widget) => (format!("أداة الإدخال {widget}"), ""),
         FieldFilterSkip::NoWidget => ("تصدير قديم بلا widget-type".to_owned(), EXPORT_AGAIN),
         FieldFilterSkip::NamedColumn => {

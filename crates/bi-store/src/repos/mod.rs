@@ -5,6 +5,7 @@ pub mod alerts;
 pub mod arrangement;
 pub mod cleanup;
 pub mod dashboards;
+pub mod draft_import;
 pub mod favorites;
 pub mod folders;
 pub mod locks;

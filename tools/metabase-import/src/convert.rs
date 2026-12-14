@@ -100,11 +100,7 @@ mod tests {
     use crate::charts;
     use crate::classify::Target;
 
-    static SHOP: Target = Target {
-        project_id: 1,
-        slug: String::new(),
-        db_name: String::new(),
-    };
+    static SHOP: Target = Target::mysql(1, String::new(), String::new());
 
     fn card(display: &str, settings: serde_json::Value) -> Card {
         serde_json::from_value(json!({

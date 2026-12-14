@@ -1,6 +1,8 @@
 import { expect, test } from 'vitest';
 
-import { printsTable } from './cards';
+import type { Widget } from '../../../api/types';
+import { t } from '../../../i18n';
+import { cardInside, printsTable, type CardContext } from './cards';
 
 test('single-card PDFs paginate the same source tables that dashboard PDFs preview', () => {
   for (const type of ['table', 'pivot', 'map', 'waterfall', 'sankey'] as const) {
@@ -9,4 +11,38 @@ test('single-card PDFs paginate the same source tables that dashboard PDFs previ
   for (const type of ['line', 'area', 'bar', 'kpi', 'combo', 'funnel', 'hbar', 'progress', 'gauge', 'pie'] as const) {
     expect(printsTable(type)).toBe(false);
   }
+});
+
+const widget: Widget = {
+  id: 7, dashboard_id: 1, tab_id: null, title: 'Total', chart_type: 'table', body: null,
+  visual_config: { x: 'city', y: ['total'], money: [] }, position: 0, width: 12, height: 2, col: null, row: null, project_id: 1,
+};
+
+const ctx: CardContext = {
+  layout: 'seamed',
+  theme: { accent: '', prev: '', slots: [], panel: '', text: '', grid: '', baseline: '', font: '', fontSize: 13 },
+  paint: { colors: { panel: '', panel2: '', ink: '', ink2: '', muted: '', seam: '', seamStrong: '', up: '', down: '', warn: '', accent: '', prev: '', chart: [] } },
+};
+
+test('the PDF distinguishes a first row above the size limit from a truly empty result', () => {
+  function table(truncated: boolean) {
+    const result = { columns: ['city', 'total'], rows: [], truncated };
+    return cardInside({ widget, run: { status: 'ok', result, ranAt: 0 } }, ctx);
+  }
+  expect(table(true)).toContain(t('result.first_row_too_large'));
+  expect(table(true)).not.toContain(t('result.empty'));
+  expect(table(false)).toContain(t('result.empty'));
+});
+
+test('a pie with a negative slice explains the issue in the PDF before drawing a canvas', () => {
+  const result = { columns: ['city', 'total'], rows: [['a', 100], ['b', -20]], truncated: false };
+  const html = cardInside({ widget: { ...widget, chart_type: 'pie' }, run: { status: 'ok', result, ranAt: 0 } }, ctx);
+  expect(html).toContain(t('chart.pie_negative'));
+});
+
+test.each(['bar', 'hbar'] as const)('PDF %s labels preserve large decimal cells', (chart_type) => {
+  const result = { columns: ['city', 'total'], rows: [['a', '9007199254740993.20'], ['b', '-9007199254740992.10']], truncated: false };
+  const html = cardInside({ widget: { ...widget, chart_type }, run: { status: 'ok', result, ranAt: 0 } }, ctx);
+  expect(html).toContain('9,007,199,254,740,993.20');
+  expect(html).toContain('−9,007,199,254,740,992.10');
 });

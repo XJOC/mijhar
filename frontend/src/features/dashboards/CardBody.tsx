@@ -29,7 +29,7 @@ export function CardBody({ widget, run, actions, stamped = true }: CardBodyProps
     return <CardError kind={kind} rows={widget.height} error={run.error} onRetry={() => void run.refetch()} actions={actions} />;
   }
   if (run.data.rows.length === 0) {
-    return <CardEmpty kind={kind} rows={widget.height} actions={actions} />;
+    return <CardEmpty truncated={run.data.truncated} kind={kind} rows={widget.height} actions={actions} />;
   }
   return (
     <ErrorBoundary fallback={(reset) => <CardRenderFailed kind={kind} onRetry={reset} />}>

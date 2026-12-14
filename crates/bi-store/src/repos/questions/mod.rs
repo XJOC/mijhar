@@ -16,6 +16,7 @@ use crate::json_fields;
 use crate::models::{ChartType, Question, QuestionRow};
 
 pub use place::add_to_dashboard;
+pub(super) use write::insert;
 pub use write::{MAX_SAVED, QuestionInput, create, save_card, update};
 
 /// A saved question as a list shows it.

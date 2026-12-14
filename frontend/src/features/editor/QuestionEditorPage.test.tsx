@@ -33,10 +33,10 @@ const TREE: WorkspaceTree = {
   databases: DATABASES,
 };
 
-function render(path: string, role: Me['role'] = 'admin'): string {
+function render(path: string, role: Me['role'] = 'admin', projects: WorkspaceTree['projects'] = TREE.projects): string {
   const client = new QueryClient();
   client.setQueryData(ME_QUERY_KEY, { id: 1, email: 'a@example.com', name: '', role } satisfies Me);
-  client.setQueryData(WORKSPACE_TREE_KEY, TREE);
+  client.setQueryData(WORKSPACE_TREE_KEY, { ...TREE, projects });
   if (role === 'admin') {
     client.setQueryData(adminKeys.projects, PROJECTS);
   }
@@ -64,6 +64,27 @@ function stubLastDatabase(id: string | null) {
     writable: true,
   });
 }
+
+describe('NewQuestionPage without a project to save in', () => {
+  it('offers an admin a link to create the first project on Home', () => {
+    const html = render('/questions/new', 'admin', []);
+    expect(html).toContain(t('question.no_project'));
+    expect(html).toContain('href="/"');
+    expect(html).toContain(t('browse.new_project'));
+    expect(html).not.toContain(t('build.forbidden'));
+  });
+
+  it('keeps the permission message for viewers without a writable project', () => {
+    const readOnly = TREE.projects.map((project) => ({ ...project, can_build: false }));
+    for (const projects of [[], readOnly]) {
+      const html = render('/questions/new?sql=1', 'viewer', projects);
+      expect(html).toContain(t('build.forbidden'));
+      expect(html).not.toContain(t('question.no_project'));
+      expect(html).not.toContain(t('browse.new_project'));
+      expect(html).not.toContain(t('editor.sql_label'));
+    }
+  });
+});
 
 describe('NewQuestionPage SQL entry', () => {
   it('starts a MySQL question in the builder by default', () => {

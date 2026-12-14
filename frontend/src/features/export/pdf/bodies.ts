@@ -5,7 +5,7 @@ import { changeTone, computeKpi, type ChangeTone } from '../../dashboards/charts
 import { computeKpiSeries } from '../../dashboards/charts/kpiSeries';
 import { computeFunnel } from '../../dashboards/charts/funnel';
 import { computeGauge } from '../../dashboards/charts/gauge';
-import { computeHBar } from '../../dashboards/charts/hbar';
+import { barFigure, computeHBar } from '../../dashboards/charts/hbar';
 import { problemMessage, type ChartProblem } from '../../dashboards/charts/problem';
 import { computeProgress } from '../../dashboards/charts/progress';
 import { FONT_MONO } from './fonts';
@@ -142,7 +142,7 @@ export function barsBody(result: QueryResult, visual: VisualConfig, box: Box, pa
       bar(largest === 0 ? 0 : (value ?? 0) / largest, colors.accent, colors.panel2, second === null ? 12 : 8),
       second === null ? null : bar(largest === 0 ? 0 : second / largest, colors.prev, colors.panel2, 4),
     ]);
-    const text = value === null ? formatCell(null) : formatFixed(value, series?.decimals ?? null);
+    const text = barFigure(result, data, index) ?? formatCell(null);
     return rowLine(label, track, isolate(txt(text)), colors, labelWidth);
   });
   return div('display:flex;flex-direction:column', [...rows, moreLine(data.labels.length - shown, colors)]);

@@ -80,7 +80,7 @@ pub async fn create_with_tabs(
     Ok(dashboard)
 }
 
-async fn insert<'e>(
+pub(super) async fn insert<'e>(
     executor: impl SqliteExecutor<'e>,
     folder_id: i64,
     input: &DashboardInput,

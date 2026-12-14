@@ -45,12 +45,24 @@ impl QuestionInput {
 /// `MAX_SAVED` is `Conflict`.
 pub async fn create(pool: &SqlitePool, input: &QuestionInput) -> Result<Question, StoreError> {
     let mut tx = begin_save(pool).await?;
-    room_for_one(&mut tx).await?;
-    let folder = Some(input.folder_id);
-    let id = content::insert(&mut tx, folder, &input.filters, &input.content()).await?;
+    let id = insert(&mut tx, input).await?;
     let question = read(&mut tx, id).await?;
     tx.commit().await?;
     Ok(question)
+}
+
+pub(crate) async fn insert(
+    conn: &mut SqliteConnection,
+    input: &QuestionInput,
+) -> Result<i64, StoreError> {
+    room_for_one(conn).await?;
+    content::insert(
+        conn,
+        Some(input.folder_id),
+        &input.filters,
+        &input.content(),
+    )
+    .await
 }
 
 /// Writes the question and returns it with the ids of the cards that show it.

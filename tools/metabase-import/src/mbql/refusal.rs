@@ -3,6 +3,8 @@
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub(crate) enum Refusal {
+    #[error("وجهة النقل {0}، وترجمة أسئلة المنشئ متاحة لـ MySQL وMariaDB فقط")]
+    Destination(&'static str),
     /// The older `query` shape; only MBQL 5 stages are read.
     #[error("the old query shape (`query`)")]
     LegacyQuery,

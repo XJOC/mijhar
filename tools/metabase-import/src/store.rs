@@ -5,6 +5,7 @@
 
 use std::collections::HashMap;
 
+use bi_engine::source::SourceKind;
 use bi_store::StoreError;
 use bi_store::folder_tree::FolderTree;
 use bi_store::repos::folders::{self, FolderError, FolderInput};
@@ -24,6 +25,8 @@ use crate::projects::Resolved;
 pub enum StoreStepError {
     #[error("no mijhar database has the slug {0:?}")]
     UnknownProject(String),
+    #[error("unsupported engine for the mapped mijhar database")]
+    UnsupportedEngine,
     #[error(transparent)]
     Store(#[from] StoreError),
     #[error(transparent)]
@@ -51,6 +54,8 @@ pub(crate) async fn targets(
             project_id: project.id,
             slug: project.slug,
             db_name: project.db_name,
+            kind: SourceKind::from_name(&project.kind)
+                .map_err(|_| StoreStepError::UnsupportedEngine)?,
         };
         targets.insert(*database, target);
     }

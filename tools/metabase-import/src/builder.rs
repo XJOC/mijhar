@@ -45,8 +45,11 @@ pub(crate) fn translate<'a>(
     targets: &'a Targets,
 ) -> Result<NativeCard<'a>, Skip> {
     let (database, target) = classify::mapped_database(card, targets)?;
+    if let Some(destination) = target.unsupported_translation_target() {
+        return Err(Skip::Builder(Refusal::Destination(destination)));
+    }
     let translated = mbql::translate(ctx, card, params).map_err(Skip::Builder)?;
-    classify::check_sql(&translated.sql, &translated.variables, &target.db_name)?;
+    classify::check_sql(&translated.sql, &translated.variables, target)?;
     let columns = translated
         .columns
         .map(|columns| columns.into_iter().map(|c| c.name).collect())

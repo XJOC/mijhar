@@ -4,6 +4,7 @@
 use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap};
 
+use bi_engine::source::SourceKind;
 use bi_engine::template::{self, VarKind, Variable};
 use bi_engine::{EngineError, guard};
 use bi_store::json_fields::FilterKind;
@@ -21,6 +22,27 @@ pub(crate) struct Target {
     pub(crate) project_id: i64,
     pub(crate) slug: String,
     pub(crate) db_name: String,
+    pub(crate) kind: SourceKind,
+}
+
+impl Target {
+    pub(crate) const fn mysql(project_id: i64, slug: String, db_name: String) -> Self {
+        Self {
+            project_id,
+            slug,
+            db_name,
+            kind: SourceKind::MySql,
+        }
+    }
+
+    /// Both the builder and Field Filter translators emit MySQL syntax.
+    pub(crate) fn unsupported_translation_target(&self) -> Option<&'static str> {
+        match self.kind {
+            SourceKind::MySql => None,
+            SourceKind::Postgres => Some("PostgreSQL"),
+            SourceKind::Sqlite => Some("SQLite"),
+        }
+    }
 }
 
 /// Metabase database id to the project its questions move into.
@@ -44,7 +66,7 @@ pub(crate) enum Skip {
     VariableInString,
     /// The card's database has no `--map`; holds the Metabase database id.
     UnmappedDatabase(Option<i64>),
-    /// `template::render` or `guard::check` refused it; holds the engine code.
+    /// `template::render_for` or `guard::check_for` refused it; holds the engine code.
     Rejected(&'static str),
     /// Its collection is not moved, and no moved dashboard holds it.
     LeftOut(LeftOut),
@@ -133,7 +155,12 @@ pub(crate) fn classify<'a>(card: &'a Card, targets: &'a Targets) -> Result<Nativ
     let (sql, tags) = native(query)?;
     let rewritten = field_filter::rewrite(sql, tags)?;
     let (database, target) = mapped_database(card, targets)?;
-    check_sql(&rewritten.sql, &rewritten.variables, &target.db_name)?;
+    if rewritten.field_filters > 0
+        && let Some(destination) = target.unsupported_translation_target()
+    {
+        return Err(Skip::FieldFilter(FieldFilterSkip::Destination(destination)));
+    }
+    check_sql(&rewritten.sql, &rewritten.variables, target)?;
     Ok(NativeCard {
         card,
         sql: rewritten.sql,
@@ -227,7 +254,11 @@ pub(crate) fn label(name: &str, tag: &Tag) -> String {
 
 /// Renders with a sample value for every variable, and two for a list, so
 /// optional blocks stay in and the guard sees the largest form of the SQL.
-pub(crate) fn check_sql(sql: &str, variables: &[CardVariable], db_name: &str) -> Result<(), Skip> {
+pub(crate) fn check_sql(
+    sql: &str,
+    variables: &[CardVariable],
+    target: &Target,
+) -> Result<(), Skip> {
     let text = ["x".to_owned(), "y".to_owned()];
     let number = ["1".to_owned()];
     let date = ["2024-01-01".to_owned()];
@@ -248,11 +279,12 @@ pub(crate) fn check_sql(sql: &str, variables: &[CardVariable], db_name: &str) ->
             }
         })
         .collect();
-    let rendered = template::render(sql, &vars).map_err(|e| match e {
+    let rendered = template::render_for(sql, &vars, target.kind).map_err(|e| match e {
         EngineError::TemplateVariableInString => Skip::VariableInString,
         other => Skip::Rejected(other.code()),
     })?;
-    guard::check(&rendered.sql, db_name).map_err(|e| Skip::Rejected(e.code()))
+    guard::check_for(&rendered.sql, &target.db_name, target.kind)
+        .map_err(|e| Skip::Rejected(e.code()))
 }
 
 #[cfg(test)]
@@ -260,11 +292,7 @@ mod tests {
     use super::*;
 
     fn targets() -> Targets {
-        let shop = Target {
-            project_id: 1,
-            slug: "shop".to_owned(),
-            db_name: "shop".to_owned(),
-        };
+        let shop = Target::mysql(1, "shop".to_owned(), "shop".to_owned());
         HashMap::from([(2, shop)])
     }
 

@@ -95,16 +95,20 @@ function StateMessage({ short, children, actions }: { short: boolean; children: 
 }
 
 /** Why there is nothing to show, and the next step (DESIGN.md: an empty state teaches). */
-export function CardEmpty({ kind, rows = 3, actions }: { kind: ChartType; rows?: number; actions: CardActions }) {
-  const filtered = actions.onClearFilters !== undefined;
+export function CardEmpty({
+  kind, rows = 3, actions, truncated = false,
+}: { kind: ChartType; rows?: number; actions: CardActions; truncated?: boolean }) {
+  const short = isShort(kind, rows);
+  const filtered = !truncated && actions.onClearFilters !== undefined;
+  const empty = filtered ? t(short ? 'widget.empty_filtered_short' : 'widget.empty_filtered') : t('widget.empty');
   return (
     <StateMessage
-      short={isShort(kind, rows)}
+      short={short}
       actions={
         filtered ? <Button onClick={actions.onClearFilters}>{t('filters.clear')}</Button> : <OpenInEditor kind={kind} rows={rows} actions={actions} />
       }
     >
-      {filtered ? t(isShort(kind, rows) ? 'widget.empty_filtered_short' : 'widget.empty_filtered') : t('widget.empty')}
+      {truncated ? t('result.first_row_too_large') : empty}
     </StateMessage>
   );
 }

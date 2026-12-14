@@ -130,7 +130,7 @@ function List({ applied }: { applied: FilterValues }) {
   const chart = toChartData(result, { x: 'city', y: ['n'], money: [] }, 'bar');
   return chart.ok ? (
     <DrillContext value={{ filters, applied, pick: () => undefined }}>
-      <BarList data={chart.data} marks={marks} />
+      <BarList result={result} data={chart.data} marks={marks} />
     </DrillContext>
   ) : null;
 }
@@ -176,7 +176,7 @@ function Card({ rows, off, applied = {} }: { rows: boolean; off: boolean; applie
 function Plain() {
   const marks = useMarks(result, 'city');
   const chart = toChartData(result, { x: 'city', y: ['n'], money: [] }, 'bar');
-  return chart.ok ? <BarList data={chart.data} marks={marks} /> : null;
+  return chart.ok ? <BarList result={result} data={chart.data} marks={marks} /> : null;
 }
 
 describe('a card with a rows source and no filter of its column name', () => {

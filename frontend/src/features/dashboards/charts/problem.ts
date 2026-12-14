@@ -8,6 +8,7 @@ export type ChartProblem =
   | { kind: 'no_value' }
   | { kind: 'missing_column'; column: string }
   | { kind: 'pie_multiple_values' }
+  | { kind: 'pie_negative' }
   | { kind: 'kpi_columns' }
   | { kind: 'kpi_series_columns' }
   | { kind: 'progress_goal' }
@@ -29,6 +30,8 @@ export function problemMessage(problem: ChartProblem): MessageKey {
       return 'chart.missing_column';
     case 'pie_multiple_values':
       return 'chart.pie_multiple_values';
+    case 'pie_negative':
+      return 'chart.pie_negative';
     case 'kpi_columns':
       return 'kpi.columns';
     case 'kpi_series_columns':

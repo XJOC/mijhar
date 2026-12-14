@@ -77,11 +77,11 @@ describe('what "جديد" offers', () => {
 });
 
 describe('who is offered "جديد › سؤال" and "جديد › استعلام SQL"', () => {
-  const keys = (choices: NewChoices | null) => choices && newItems(choices).map((item) => item.key);
+  const keys = (choices: NewChoices | null) => choices && newItems(choices, true).map((item) => item.key);
 
   it('is a person who builds somewhere and uses a database, with the open folder suggested', () => {
     const choices = newChoices(TREE(true), false, { dashboardId: null, folderId: 4 }, true);
-    expect(keys(choices)).toEqual(['dashboard', 'question', 'sql', 'card', 'folder']);
+    expect(keys(choices)).toEqual(['dashboard', 'question', 'sql', 'draft', 'card', 'folder']);
     const suggested = choices?.question?.folder;
     expect(suggested && folderOf(suggested).name).toBe('الرياض');
   });
@@ -92,8 +92,9 @@ describe('who is offered "جديد › سؤال" and "جديد › استعلا�
   });
 
   it('is shut for an admin with nowhere to save yet', () => {
-    const [, question, sql] = newItems(newChoices([], true, NOWHERE, true) as NewChoices);
+    const [, question, sql, draft] = newItems(newChoices([], true, NOWHERE, true) as NewChoices, true);
     expect(question).toMatchObject({ key: 'question', disabled: true });
+    expect(draft).toMatchObject({ key: 'draft', disabled: true });
     expect(sql).toMatchObject({ key: 'sql', disabled: true });
   });
 });
@@ -107,11 +108,12 @@ describe('the new question’s address', () => {
 
   it('routes "جديد › سؤال" and "جديد › استعلام SQL" with the suggested folder and no database override', () => {
     const choices = newChoices(TREE(true), false, { dashboardId: null, folderId: 4 }, true) as NewChoices;
-    const items = newItems(choices);
+    const items = newItems(choices, true);
     const addressOf = (key: string) => {
       const item = items.find((entry) => entry.key === key);
       return item === undefined ? null : newItemAddress(item, choices, { pathname: '/data/7', search: '' });
     };
+    expect(addressOf('draft')).toBeNull();
     expect(addressOf('question')).toBe('/questions/new?folder=4');
     expect(addressOf('sql')).toBe('/questions/new?folder=4&sql=1');
   });

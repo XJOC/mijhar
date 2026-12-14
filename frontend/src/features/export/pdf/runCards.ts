@@ -24,12 +24,13 @@ function aborted(signal: AbortSignal): Promise<never> {
  */
 async function runCard(client: QueryClient, widget: Widget, filters: FilterValues, signal: AbortSignal): Promise<CardRun> {
   const key = widgetRunKey(widget.id, filters);
-  const cached = client.getQueryData<QueryResult>(key);
-  if (cached !== undefined) {
-    return { status: 'ok', result: cached, ranAt: client.getQueryState(key)?.dataUpdatedAt ?? Date.now() };
+  // A refetch keeps the previous rows even if the new request fails.
+  const cached = client.getQueryState<QueryResult>(key);
+  if (cached?.status === 'success' && cached.fetchStatus === 'idle' && !cached.isInvalidated && cached.data !== undefined) {
+    return { status: 'ok', result: cached.data, ranAt: cached.dataUpdatedAt };
   }
   try {
-    const result = await Promise.race([client.fetchQuery(widgetRunQuery(widget.id, filters)), aborted(signal)]);
+    const result = await Promise.race([client.fetchQuery({ ...widgetRunQuery(widget.id, filters), staleTime: 0 }), aborted(signal)]);
     return { status: 'ok', result, ranAt: client.getQueryState(key)?.dataUpdatedAt ?? Date.now() };
   } catch (error) {
     if (signal.aborted) {

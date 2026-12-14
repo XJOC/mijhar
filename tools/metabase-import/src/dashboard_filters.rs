@@ -166,11 +166,7 @@ mod tests {
     use crate::classify::{CardVariable, Target};
     use crate::export::Card;
 
-    static SHOP: Target = Target {
-        project_id: 1,
-        slug: String::new(),
-        db_name: String::new(),
-    };
+    static SHOP: Target = Target::mysql(1, String::new(), String::new());
 
     static BLANK: LazyLock<Card> =
         LazyLock::new(|| serde_json::from_value(json!({"id": 1, "name": "c"})).unwrap());
