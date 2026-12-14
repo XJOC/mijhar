@@ -87,6 +87,10 @@ describe('the title row and the cards', () => {
     for (const part of [SHARE, EDIT_LINK, MENU, 'href="/cards/1/edit?dashboard=3"', 'href="/cards/2/edit?dashboard=3"']) {
       expect(html).toContain(part);
     }
+    const actions = [EDIT_LINK, t('dashboard.refresh_all'), t('export.open'), SHARE, MENU];
+    const positions = actions.map((action) => html.indexOf(action));
+    expect(positions).not.toContain(-1);
+    expect(positions).toEqual([...positions].sort((a, b) => a - b));
     expect(html).not.toContain(t('lock.dashboard'));
     expect(html).not.toContain(t('lock.card'));
   });

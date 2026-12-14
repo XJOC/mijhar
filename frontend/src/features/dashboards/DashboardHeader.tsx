@@ -88,7 +88,7 @@ interface ActionsProps extends HeaderProps {
   onShareOpen: (open: boolean) => void;
 }
 
-/** The title row's actions: copy, export, share, edit, refresh, and "…". */
+/** Keep actions on the current board ahead of export and public sharing. */
 function HeaderActions({ dashboard, admin, tab, canRefresh, applied, saved, onArrange, exporter, shareOpen, onShareOpen }: ActionsProps) {
   const queryClient = useQueryClient();
   const copy = useCopyLink(tab);
@@ -98,14 +98,6 @@ function HeaderActions({ dashboard, admin, tab, canRefresh, applied, saved, onAr
         {saved ? t('arrange.saved') : ''}
       </span>
       {copy.notice}
-      {!dashboard.can_build && (
-        <button type="button" onClick={copy.item.run} className={`${buttonClass()} border-transparent`}>
-          <Icon name="link" />
-          <span className="max-phone:sr-only">{copy.item.label}</span>
-        </button>
-      )}
-      <ExportPanel dashboard={dashboard} openTab={tab} applied={applied} busy={exporter.state.phase === 'running'} onStart={exporter.start} />
-      {admin && <SharePanel dashboard={dashboard} applied={applied} open={shareOpen} onOpenChange={onShareOpen} />}
       {dashboard.can_build && <EditAction dashboard={dashboard} tab={tab} />}
       {canRefresh && (
         // Only the open tab's cards are mounted, so only they refetch; the other tabs' results
@@ -117,6 +109,14 @@ function HeaderActions({ dashboard, admin, tab, canRefresh, applied, saved, onAr
           <Icon name="refresh" />
         </IconButton>
       )}
+      {!dashboard.can_build && (
+        <button type="button" onClick={copy.item.run} className={`${buttonClass()} border-transparent`}>
+          <Icon name="link" />
+          <span className="max-phone:sr-only">{copy.item.label}</span>
+        </button>
+      )}
+      <ExportPanel dashboard={dashboard} openTab={tab} applied={applied} busy={exporter.state.phase === 'running'} onStart={exporter.start} />
+      {admin && <SharePanel dashboard={dashboard} applied={applied} open={shareOpen} onOpenChange={onShareOpen} />}
       {dashboard.can_build && (
         <DashboardMenu
           dashboard={dashboard}
@@ -148,9 +148,9 @@ export function DashboardHeader(props: HeaderProps) {
     <>
       <Breadcrumbs items={crumbs} />
       <div className="mt-2 flex flex-wrap items-start justify-between gap-x-5 gap-y-3">
-        <div>
+        <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <h1 className="text-board-title font-semibold text-balance max-phone:text-headline">{dashboard.title}</h1>
+            <h1 className="min-w-0 text-board-title font-semibold text-balance wrap-anywhere max-phone:text-headline">{dashboard.title}</h1>
             <DashboardStar dashboard={dashboard} />
             {admin && <PublicTag dashboardId={dashboard.id} onOpen={() => setShareOpen(true)} />}
           </div>
