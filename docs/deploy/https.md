@@ -18,6 +18,12 @@ sudo systemctl restart mijhar
 * **رابط العودة من OIDC** يُبنى من `PUBLIC_URL`. سجّله عند المزود: `https://bi.example.com/api/v1/auth/oidc/callback`.
 * لا يحتاج الـproxy ترويسات خاصة: مِجهَر لا يقرأ `X-Forwarded-*`.
 
+## النقل وسجل الوصول
+
+اعتمد شهادة موثوقة على اسم الموقع الرسمي وتابع تجديدها. فضّل TLS 1.3 واسمح بـTLS 1.2 عند الحاجة للتوافق. تخص هذه الشهادة اتصال المتصفح بالوكيل. تحقّق أيضًا من تشفير الاتصالات البعيدة بالقواعد والبريد كما في [دليل التثبيت](install.md#3-settings-file).
+
+احفظ حالة الاستجابة وزمنها بما يكفي للتشغيل. استبعد عناوين الطلب الكاملة ومسارات روابط المشاركة ومعاملات العودة من Google والكوكيز وترويسات التفويض وأجسام الطلبات والردود. طبّق السياسة على الوكيل وسجل الأخطاء وأدوات المراقبة وموازن الحمل. افحص عيّنة ببيانات مصطنعة وقيّد قراءة السجلات وحدّد موعد حذفها. حذف سجل الاستعلامات في التطبيق بعد 90 يومًا لا ينظف مخازن السجلات الأخرى. [مرجع حماية السجلات](https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html).
+
 ## Caddy
 `/etc/caddy/Caddyfile`:
 ```
@@ -31,16 +37,22 @@ sudo systemctl reload caddy
 Caddy يجلب الشهادة ويجددها وحده، ويحوّل `http://` إلى `https://`. يلزمه أن يشير النطاق إلى الخادم، وأن يكون المنفذان 80 و443 مفتوحين.
 
 ## nginx
+
+يُدرج المثال من داخل سياق `http` في nginx. عرّف [تنسيق سجل الوصول](https://nginx.org/en/docs/http/ngx_http_log_module.html) مرة واحدة قبل كتل الخادم. إذا كانت الجهة تجمع السجلات مركزيًا، اضبط وجهة التجميع لتستخدم الحقول المحددة نفسها.
 `/etc/nginx/sites-available/mijhar`:
 ```nginx
+log_format mijhar_minimal '$time_iso8601 $request_method $status $request_time';
+
 server {
     listen 80;
+    access_log /var/log/nginx/mijhar-access.log mijhar_minimal;
     server_name bi.example.com;
     return 301 https://bi.example.com$request_uri;
 }
 
 server {
     listen 443 ssl;
+    access_log /var/log/nginx/mijhar-access.log mijhar_minimal;
     http2 on;
     server_name bi.example.com;
 

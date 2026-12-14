@@ -69,6 +69,7 @@ Copy `.env.example` from the repository and fill in what you need. Every variabl
 | --- | --- |
 | `PUBLIC_URL` | The address users open, with no path (for example `https://bi.example.com`). Default `http://localhost:8080`. Requests that change data are rejected from any other origin. |
 | `OIDC_ISSUER_URL`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | Optional: a sign-in provider, next to email and password. Register `<PUBLIC_URL>/api/v1/auth/oidc/callback` as the redirect URL with it. |
+| `OIDC_ONLY` | Defaults to `false`. Set to `true` for provider-only sign-in. This closes both local web sign-in and web setup. See sections 6 and 8 before changing it. |
 | `ALLOWED_EMAIL_DOMAINS` | Optional: the email domains whose people may sign in with the provider, such as `example.com,example.org`. When it is set it wins over **Settings › Sign-in** in the app, which then shows the list read-only. Leave it out to manage the list on that screen (section 8). |
 | `MAX_CONCURRENT_QUERIES` | Optional: how many queries run at once on the whole server. Default 4. |
 | `SECRET_KEY` | Optional: the key that encrypts the database passwords you type in the admin screen, exactly 64 hexadecimal characters (`openssl rand -hex 32`). Without it, Mijhar makes the key itself on its first start and keeps it in `secret.key` next to the database (mode `0600`); the log names the file at every start. When set, `SECRET_KEY` is used and the file is neither read nor made. Either way the key is not in `mijhar backup`, so a copy of the data alone opens no project database: back the key up separately (section 9). A different key makes every saved password unreadable until you enter it again in the admin screen, so set `SECRET_KEY` before the first password is saved, or not at all. |
@@ -89,6 +90,15 @@ SALES_DB_URL=mysql://reader:password@db.internal:3306/sales
 Give the `reader` user `SELECT` on the project's database only.
 
 **PostgreSQL projects** use a URL that starts with `postgres://` and names the database: `SALES_DB_URL=postgres://reader:password@db.internal:5432/sales`. Choose "PostgreSQL" as the project's type, and type the **schema** in the "schema name" field (for example `public`). Queries read only that schema, and the session is read-only. Give the user `CONNECT` on the database, `USAGE` on the schema and `SELECT` on its tables (`GRANT USAGE ON SCHEMA public TO reader; GRANT SELECT ON ALL TABLES IN SCHEMA public TO reader;`). A table the user cannot select does not appear in the table browser.
+
+For customer data, require TLS on the database server and configure a URL with certificate and host name verification. Use the host name on the certificate. Supply the CA file where the service can read it, including inside a container if used. These are SQLx query options to append to a database URL, with example CA paths.
+
+| Remote source | URL options |
+| --- | --- |
+| [MySQL or MariaDB](https://docs.rs/sqlx/latest/sqlx/mysql/enum.MySqlSslMode.html) | `?ssl-mode=VERIFY_IDENTITY&ssl-ca=/etc/mijhar/db-ca.pem` |
+| [PostgreSQL](https://docs.rs/sqlx/latest/sqlx/postgres/enum.PgSslMode.html) | `?sslmode=verify-full&sslrootcert=/etc/mijhar/db-ca.pem` |
+
+The MySQL connection form uses the driver's preferred mode. Use the URL option for enforced verification. Confirm encrypted connections on the database side before enabling reports. Use TLS for SMTP as well. Store the environment file and credentials with restricted access, outside source control and support bundles. Keep a record of credential owners and rotation dates. Plan a separate recovery procedure for the encryption key in section 9.
 
 After any change to the settings file, restart the server.
 
@@ -150,11 +160,11 @@ built without frontend/dist: only /api is served
 
 ## 6. First admin
 
-Open `<PUBLIC_URL>` in a browser on a new install. While no user exists, the setup page asks for the first admin's email, name and a password (10 to 128 characters). It creates the admin and signs them in. After that the page is closed for good, and the admin adds the other users in the admin screen.
+With `OIDC_ONLY=true`, use `mijhar create-admin` below with the administrator's approved provider email before opening the service. Web setup is closed even on an empty database. For the default configuration, open `<PUBLIC_URL>` in a browser on a new install. While no user exists, the setup page asks for the first admin's email, name and a password (10 to 128 characters). It creates the admin and signs them in. After that the page is closed for good, and the admin adds the other users in the admin screen.
 
 Anyone who can reach the address before you do can take the first admin account, so do this right after the first start, before you publish the address.
 
-Sign-in is by email and password, plus the OIDC provider when it is configured. Five failed attempts for one email block that email for 15 minutes.
+By default, sign-in is by email and password, plus the OIDC provider when it is configured. Five failed attempts for one email block that email for 15 minutes.
 
 **Command-line alternatives.** Add an admin with the email they will use at the OIDC provider:
 
@@ -191,7 +201,7 @@ The reverse proxy (nginx, Caddy or another) serves HTTPS on `PUBLIC_URL` and for
 
 ## 8. Sign-in with OIDC
 
-When the OIDC variables are set, the sign-in page also shows the provider's button.
+When the OIDC variables are set, the sign-in page shows the provider's button.
 
 1. Open `PUBLIC_URL` in the browser and press the provider's button.
 2. Sign in at the provider with an email the admin added in the admin screen (or with `create-admin`, section 6), or, when account creation is on (below), with any account in an allowed domain.
@@ -203,7 +213,7 @@ If sign-in is refused: the email is not added and account creation is off or doe
 
 1. In the Google Cloud console, open **APIs & Services › Credentials** and create an **OAuth client ID** of type **Web application**.
 2. Add this authorized redirect URI, with your own `PUBLIC_URL`: `https://bi.example.com/api/v1/auth/oidc/callback`.
-3. On the **OAuth consent screen** choose the user type **Internal** if your organization uses Google Workspace: only accounts of your organization can then sign in at all.
+3. For Workspace, choose [Internal](https://support.google.com/cloud/answer/15549945?hl=en) under **Google Auth Platform › Audience** in a project owned by the organization. Enforce [2-Step Verification](https://knowledge.workspace.google.com/admin/security/deploy-2-step-verification) and [limit the OAuth client](https://knowledge.workspace.google.com/admin/apps/control-which-apps-access-google-workspace-data) to the intended organizational units and required sign-in scopes. These policies apply to sign-in through Google.
 4. Put the client in the settings file and restart Mijhar:
 
    ```sh
@@ -212,13 +222,30 @@ If sign-in is refused: the email is not added and account creation is off or doe
    OIDC_CLIENT_SECRET=<the client secret>
    ```
 
-   `OIDC_ISSUER_URL` already defaults to Google. Any OpenID Connect provider works the same way, with its own issuer address, but only one that sends `email_verified` can create accounts (below).
+   `OIDC_ISSUER_URL` already defaults to Google. Any OpenID Connect provider works the same way, with its own issuer address, but the provider must send a verified email on each sign-in.
+
+### Restrict sign-in to approved staff
+
+Set the allowed domains to your own domains and leave account creation off. Add each approved person in **People and permissions** with their work email and role. Review existing accounts, including people marked **Joined by sign-in**. Turning creation off keeps those accounts. A subsequent sign-in keeps the role assigned in Mijhar.
+
+For Google, a nonempty list requires both the verified email domain and the [hosted domain claim](https://developers.google.com/identity/openid-connect/reference) (`hd`) from the verified ID token to be on that list, even for existing users. Include both if the mail domain differs from the Workspace domain. A missing hosted domain is refused. A personal Gmail account cannot satisfy a Workspace restriction. Other providers continue to use their verified email domain.
+
+With no domain list, Mijhar keeps previously linked identities and never creates an account on sign-in. To link an existing account by email for the first time, Google must be [authoritative for the mailbox](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token). This requires a verified Gmail address or a verified address with a hosted domain. An external address without either requires separate identity verification before migration.
+
+### Switch to provider-only sign-in
+
+1. Confirm the administrator can sign in through the intended provider in a separate browser before changing an existing deployment. For a fresh installation, use the command in section 6.
+2. Set `OIDC_ONLY=true` in the server environment and restart. The client ID and secret must be configured. An invalid flag, missing provider or a build with `dev-login` stops startup. The flag controls local login independently of the domain list.
+3. Confirm the login page offers only the provider and that an approved administrator can sign in. Local password sign-in and first-run setup return 404. Stored passwords and existing sessions are unchanged. Include a session review in the rollout.
+4. If recovery is needed, restrict site access to administrators, restore the previous known-good settings, restart and use the recovery steps in section 6. Restore the intended policy and verify sign-in before reopening access.
+
+When someone leaves, deactivate them in Mijhar and suspend their organization account. Saving deactivation ends their Mijhar sessions. Reactivation requires a new sign-in. Review scheduled recipients and revoke public links that are no longer needed. A link belongs to the dashboard and remains valid after the creator leaves.
 
 ### Letting people create their own account
 
 As an admin, open **Settings › Sign-in** in the app. Nothing here needs a restart: the next sign-in obeys what you saved.
 
-* **Allowed email domains:** one domain per line, such as `example.com`. Write only domains your organization owns. Never list a public mail domain such as `gmail.com`: every person who has an account there would be let in. The domain must match exactly, so `example.com` does not cover `mail.example.com`. Left empty, every person who already has an account may sign in from any domain.
+* **Allowed email domains** accepts one domain per line. Enter only domains your organization owns. Exact matching excludes subdomains, so `example.com` does not cover `mail.example.com`. An empty list removes the domain restriction and disables account creation.
 * **Create the account when a person signs in for the first time:** off by default. When it is on, a person with no account whose email the provider has verified and whose domain is on the list gets an account and is signed in.
 
 What the account is and is not:
