@@ -39,7 +39,7 @@ function describe(index: FolderIndex, role: WrittenRole, databases: readonly Wor
   return {
     folders,
     builds: role.is_admin || folders.some((folder) => folder.level === 'build'),
-    databases: databases.filter((db) => role.is_admin || grants.databases.has(db.id)),
+    databases: databases.filter((db) => role.is_admin || grants.databases.has(db.id)).map((db) => ({ ...db, builder_only: !role.is_admin && grants.builderOnly.has(db.id) })),
   };
 }
 
@@ -72,6 +72,12 @@ function Folders({ folders }: Pick<Summary, 'folders'>) {
   );
 }
 
+function databaseActions(db: WorkspaceDatabase, builds: boolean) {
+  if (!builds) return t('users.access_tables');
+  if (db.builder_only) return t(db.kind === 'mysql' ? 'users.access_builder' : 'users.access_tables');
+  return t(db.kind === 'mysql' ? 'users.access_mysql' : 'users.access_sql');
+}
+
 function Databases({ databases, builds }: Pick<Summary, 'databases' | 'builds'>) {
   return (
     <section>
@@ -82,7 +88,7 @@ function Databases({ databases, builds }: Pick<Summary, 'databases' | 'builds'>)
             <DatabaseName database={db} />
             {db.is_active && (
               <span className="text-label text-ink-2">
-                {t(!builds ? 'users.access_tables' : db.kind === 'mysql' ? 'users.access_mysql' : 'users.access_sql')}
+                {databaseActions(db, builds)}
               </span>
             )}
           </li>

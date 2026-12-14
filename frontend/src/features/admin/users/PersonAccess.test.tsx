@@ -78,3 +78,14 @@ test('an administrator still manages an empty workspace', () => {
   expect(html).not.toContain(t('users.access_empty'));
   expect(html).toContain(user.email);
 });
+
+test('a limited grant means visual questions for MySQL and browsing for other engines', () => {
+  const html = show({
+    folders: [{ folder_id: 1, can_build: true }],
+    databases: [{ project_id: 1, builder_only: true }, { project_id: 2, builder_only: true }],
+  });
+  expect(html).toContain(t('users.access_builder'));
+  expect(html).toContain(t('users.access_tables'));
+  expect(html).not.toContain(t('users.access_mysql'));
+  expect(html).not.toContain(t('users.access_sql'));
+});

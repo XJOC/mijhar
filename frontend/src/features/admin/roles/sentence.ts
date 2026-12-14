@@ -68,11 +68,13 @@ function browsePart(databases: readonly WorkspaceDatabase[]): string {
 export function sentenceOf(index: FolderIndex, databases: readonly WorkspaceDatabase[], grants: Grants): Sentence {
   const kept = normalized(index, grants);
   const access = accessMap(index, kept.folders);
+  const limited = databases.filter((db) => kept.builderOnly.has(db.id)).map((db) => db.name);
+  const uses = browsePart(databases.filter((db) => kept.databases.has(db.id)));
   const granted = index.ids.flatMap((id) => (kept.folders.has(id) ? (index.nodes.get(id) ?? []) : []));
   return {
     views: viewPart(granted.filter((node) => accessOf(access, node.id).above === 'no')),
     builds: buildPart(granted.filter((node) => kept.folders.get(node.id) === 'build')),
-    browses: browsePart(databases.filter((database) => kept.databases.has(database.id))),
+    browses: limited.length ? [uses, fill(t('roles.no_sql_on'), { names: limited.length > 2 ? String(limited.length) : quotedList(limited) })].join(t('roles.say.joiner')) : uses,
   };
 }
 
