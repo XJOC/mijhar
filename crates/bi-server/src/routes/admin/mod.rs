@@ -9,6 +9,7 @@ pub(super) mod dashboards;
 mod draft_import;
 mod folders;
 mod labels;
+mod layouts;
 mod mail;
 #[cfg(test)]
 mod project_address_tests;
@@ -65,6 +66,7 @@ pub fn router() -> Router<AppState> {
         .route("/roles", get(roles::list).post(roles::create))
         .route("/roles/{id}", put(roles::update).delete(roles::delete))
         .merge(draft_import::router())
+        .merge(layouts::router())
         .route("/dashboards", post(dashboards::create))
         .route("/dashboards/{id}/arrangement", put(arrangement::save))
         .route("/dashboards/{id}/tabs", post(tabs::create))
@@ -160,6 +162,9 @@ mod tests {
         (Method::POST, "/api/v1/admin/projects/1/test"),
         (Method::PUT, "/api/v1/admin/projects/1/labels/orders"),
         (Method::GET, "/api/v1/admin/folders/1/viewers"),
+        (Method::POST, "/api/v1/admin/metabase-layouts/preview"),
+        (Method::POST, "/api/v1/admin/metabase-layouts/file"),
+        (Method::PUT, "/api/v1/admin/metabase-layouts"),
         (Method::GET, "/api/v1/admin/mail"),
         (Method::GET, "/api/v1/admin/alerts"),
         (Method::POST, "/api/v1/admin/alerts"),
