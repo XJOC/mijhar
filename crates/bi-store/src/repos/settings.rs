@@ -13,6 +13,7 @@ enum SettingKey {
     PrimaryColor,
     SecondColor,
     ChartMode,
+    SignInGoogle,
     SignInDomains,
     SignInAutoCreate,
 }
@@ -25,6 +26,7 @@ impl SettingKey {
             Self::PrimaryColor => "primary_color",
             Self::SecondColor => "second_color",
             Self::ChartMode => "chart_mode",
+            Self::SignInGoogle => "signin_google",
             Self::SignInDomains => "signin_domains",
             Self::SignInAutoCreate => "signin_auto_create",
         }
@@ -166,5 +168,37 @@ pub async fn set_sign_in(pool: &SqlitePool, settings: &SignInSettings) -> Result
         query.execute(&mut *tx).await?;
     }
     tx.commit().await?;
+    Ok(())
+}
+
+/// A single row keeps the local login policy and its encrypted client together.
+#[derive(serde::Serialize, serde::Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct GoogleSettings {
+    pub sealed_client: String,
+    pub only: bool,
+}
+
+pub async fn google(pool: &SqlitePool) -> Result<Option<GoogleSettings>, StoreError> {
+    let row: Option<String> = sqlx::query_scalar("SELECT value FROM app_settings WHERE key = ?")
+        .bind(SettingKey::SignInGoogle.as_str())
+        .fetch_optional(pool)
+        .await?;
+    row.map(|text| serde_json::from_str(&text).map_err(|_| StoreError::InvalidInput))
+        .transpose()
+}
+
+pub async fn set_google(
+    pool: &SqlitePool,
+    client: Option<&GoogleSettings>,
+) -> Result<(), StoreError> {
+    let key = SettingKey::SignInGoogle.as_str();
+    let query = match client {
+        Some(value) => sqlx::query(UPSERT)
+            .bind(key)
+            .bind(serde_json::to_string(value).map_err(|_| StoreError::InvalidInput)?),
+        None => sqlx::query("DELETE FROM app_settings WHERE key = ?").bind(key),
+    };
+    query.execute(pool).await?;
     Ok(())
 }

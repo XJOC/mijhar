@@ -25,7 +25,7 @@ const UTC_OFFSET_VAR: &str = "REPORTS_UTC_OFFSET";
 const DEFAULT_BIND_ADDR: &str = "127.0.0.1:8080";
 const DEFAULT_DATABASE_PATH: &str = "mijhar.db";
 const DEFAULT_PUBLIC_URL: &str = "http://localhost:8080";
-const DEFAULT_OIDC_ISSUER: &str = "https://accounts.google.com";
+pub(crate) const DEFAULT_OIDC_ISSUER: &str = "https://accounts.google.com";
 /// Each running query holds up to its project's `max_bytes` of output, so
 /// this times 8 MB is the peak the default settings allow.
 const DEFAULT_MAX_QUERIES: usize = 4;
@@ -212,6 +212,14 @@ fn parse_oidc(
         client_id: ClientId::new(client_id),
         client_secret: ClientSecret::new(client_secret),
     }))
+}
+
+/// The settings page and the verified identity must recognize the same issuer.
+pub(crate) fn is_google_issuer(issuer: &str) -> bool {
+    matches!(
+        issuer,
+        "https://accounts.google.com" | "https://accounts.google.com/" | "accounts.google.com"
+    )
 }
 
 /// How a domain is written in a list: no spaces, no leading `@`, lowercase.

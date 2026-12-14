@@ -11,6 +11,7 @@ mod identity;
 mod oidc;
 mod origin;
 pub(crate) mod password;
+pub(crate) mod provider;
 mod session;
 mod signin;
 
