@@ -1,6 +1,6 @@
-import { useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
+import { useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
 
-import { ColumnResize, type ResizeColumn } from './ColumnResize';
+import { TableEditing, ColumnResize, type ResizeColumn } from './ColumnResize';
 import { displayedCell, layoutColumns } from './tableColumns';
 import type { Cell, QueryResult, TableColumn } from '../api/types';
 import {
@@ -298,17 +298,21 @@ export function watchSize(view: Element, measure: () => void): () => void {
 
 /** A query result as a table that draws only the rows in view, so 5,000 rows cost what 30 do. */
 export function DataTable({
-  result, columns, resize,
+  result, columns: preferences, resize: onResize,
   sort = null,
   onSort,
   renderCell,
   keyColumns,
   money,
-  columnHeader,
+  columnHeader: header,
   emptyMessage = 'result.empty',
   variant = 'framed',
   footer = true,
 }: DataTableProps) {
+  const editing = useContext(TableEditing);
+  const resize = onResize ?? editing?.resize;
+  const columnHeader = header ?? editing?.header;
+  const columns = editing?.original === true ? undefined : preferences;
   const viewRef = useRef<HTMLDivElement>(null);
   const headRef = useRef<HTMLTableRowElement>(null);
   const rowRef = useRef<HTMLTableRowElement>(null);

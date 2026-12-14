@@ -63,7 +63,7 @@ export function WidgetBody({ widget, result, stamp }: WidgetBodyProps) {
       );
     }
     case 'table':
-      return <MarkTable result={result} money={visual.money} category={visual.x} />;
+      return <MarkTable result={result} columns={visual.table_columns} money={visual.money} category={visual.x} />;
     case 'progress':
       return (
         <Loaded kind={type}>

@@ -1,9 +1,15 @@
-import { useRef } from 'react';
+import { createContext, useRef, type ReactNode } from 'react';
 
 import { language, t } from '../i18n';
 import { columnSize } from './tableColumns';
 
 export type ResizeColumn = (name: string, width: number | undefined) => void;
+
+export const TableEditing = createContext<{
+  resize: ResizeColumn;
+  header: (name: string) => ReactNode;
+  original: boolean;
+} | null>(null);
 
 export function ColumnResize({ name, width, change }: { name: string; width: number; change: ResizeColumn }) {
   const start = useRef<{ x: number; width: number } | null>(null);

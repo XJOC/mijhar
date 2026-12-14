@@ -24,6 +24,7 @@ function present<T>(value: T | null | undefined): value is T {
  */
 export function visualFor(type: ChartType, visual: VisualConfig): VisualConfig {
   const out: VisualConfig = { x: visual.x, y: visual.y, money: visual.money };
+  if (visual.table_columns?.length) out.table_columns = visual.table_columns;
   const better = type === 'kpi' || type === 'progress' || type === 'gauge' || type === 'waterfall';
   if (type === 'kpi' && present(visual.kpi_mode)) {
     out.kpi_mode = visual.kpi_mode;
@@ -109,6 +110,7 @@ export function setKpiMode(visual: VisualConfig, mode: KpiMode): VisualConfig {
     return { ...visual, kpi_mode: 'series', y: visual.y.slice(0, 1) };
   }
   const single: VisualConfig = { x: null, y: [], money: visual.money };
+  if (visual.table_columns?.length) single.table_columns = visual.table_columns;
   if (present(visual.better)) {
     single.better = visual.better;
   }

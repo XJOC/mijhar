@@ -1,7 +1,8 @@
 import { useCallback, useContext, useRef } from 'react';
 
-import type { Cell, DashboardFilter, QueryResult } from '../../api/types';
+import type { Cell, DashboardFilter, QueryResult, TableColumn } from '../../api/types';
 import { CellText, DataTable } from '../../components/DataTable';
+import { displayedCell } from '../../components/tableColumns';
 import { t } from '../../i18n';
 import { drillTarget, moveMarkFocus, isLit, pointOf } from './drill';
 import { CardContext, cardRows, DrillContext, hintKey } from './drillContext';
@@ -12,6 +13,7 @@ const NO_FILTERS: readonly DashboardFilter[] = [];
 interface MarkTableProps {
   result: QueryResult;
   money: readonly string[];
+  columns?: readonly TableColumn[] | undefined;
   /** The card's category column, when it sets one: its cells can open rows even if no filter has its name. */
   category: string | null;
 }
@@ -22,7 +24,7 @@ interface MarkTableProps {
  * columns and rows in the table's window exist, so the one tab stop is kept
  * on the DOM, where it survives rows scrolling in and out.
  */
-export function MarkTable({ result, money, category }: MarkTableProps) {
+export function MarkTable({ result, money, category, columns }: MarkTableProps) {
   const drill = useContext(DrillContext);
   const card = useContext(CardContext);
   const { applied, pick } = drill;
@@ -45,12 +47,13 @@ export function MarkTable({ result, money, category }: MarkTableProps) {
   }, []);
 
   if (!connected) {
-    return <DataTable result={result} money={money} variant="card" />;
+    return <DataTable result={result} columns={columns} money={money} variant="card" />;
   }
 
+  const labels = new Map(columns?.map((option) => [option.name, option]));
   function renderCell(column: string, cell: Cell, raw: boolean) {
     const target = drillTarget(column, cell, filters, opensRows(column));
-    const text = <CellText cell={cell} raw={raw} money={money.includes(column)} />;
+    const text = displayedCell(labels.get(column), cell) ?? <CellText cell={cell} raw={raw} money={money.includes(column)} />;
     if (target === null || card.id === null) {
       return text;
     }
@@ -82,7 +85,7 @@ export function MarkTable({ result, money, category }: MarkTableProps) {
 
   return (
     <div onKeyDown={(event) => moveMarkFocus(event, 'grid')} className="flex min-h-0 flex-1 flex-col">
-      <DataTable result={result} money={money} variant="card" renderCell={renderCell} />
+      <DataTable result={result} columns={columns} money={money} variant="card" renderCell={renderCell} />
     </div>
   );
 }
