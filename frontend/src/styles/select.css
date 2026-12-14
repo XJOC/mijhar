@@ -1,0 +1,26 @@
+/* Native arrows can sit flush against the border regardless of text padding.
+   Keep the platform menu and leave controls with their own icon alone. */
+@media (forced-colors: none) {
+  select:not([multiple], [size]:not([size="1"]), .appearance-none, .opacity-0) {
+    --inset: calc(var(--spacing) * 3);
+    --stroke: transparent 36%, var(--color-ink-2) 40% 60%, transparent 64%;
+    appearance: none;
+    min-inline-size: 0;
+    padding-inline-end: calc(var(--spacing) * 9);
+    text-overflow: ellipsis;
+    background-image: linear-gradient(45deg, var(--stroke)), linear-gradient(-45deg, var(--stroke));
+    background-size: 5px 5px;
+    background-repeat: no-repeat;
+    background-position: calc(100% - var(--inset) - 5px) center, calc(100% - var(--inset)) center;
+
+    /* A technical identifier may read left to right inside an Arabic form. */
+    :root:dir(rtl) & {
+      background-position: var(--inset) center, calc(var(--inset) + 5px) center;
+
+      &:dir(ltr) {
+        padding-inline: calc(var(--spacing) * 9) calc(var(--spacing) * 3);
+        text-align-last: end;
+      }
+    }
+  }
+}

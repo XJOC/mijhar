@@ -1,4 +1,5 @@
 @import 'tailwindcss';
+@import './select.css';
 
 /*
  * The only place colors, fonts, sizes and radii are defined (DESIGN.md).

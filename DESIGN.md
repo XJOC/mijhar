@@ -392,6 +392,11 @@ Quiet and outlined: a button is a seam-bordered label until it is the one primar
 - **Style:** a 6px panel tray with a 1px seam border and 3px padding, holding 32px options in muted text.
 - **State:** the pressed option (`aria-pressed="true"`) takes the raised panel, ink text, weight 500, and an inset 1px strong-seam ring. On phones the tray spans the full width and its options share the space equally.
 
+### Single-choice fields
+Use the native menu and keyboard controls throughout the app, including the database and folder in the editor. Reserve 36px at the end of the field for one vertically centred chevron, inset 12px from the edge. The chevron follows the interface direction even when a column name reads left to right. Long values end in an ellipsis. Forced colours restore the platform arrow.
+
+Controls with their own chevron keep it. Multi-selects and list boxes keep their platform presentation.
+
 ### Filter select
 - **Style:** a 40px panel chip with a 6px radius and a 1px seam border. The muted field name comes first and the current value second ("المدينة كل المدن"), followed by a muted chevron at the end. On phones, filters stretch to share a row.
 
@@ -832,7 +837,6 @@ The same builder handles questions and dashboard cards on MySQL and MariaDB. Sta
   - Keep the title, search and actions accessible while the list scrolls. Rows grow to fit every line, including long identifiers. Keep the search field in place as the list filters.
   - Phones use a bottom sheet, a 10px top radius, rows at least 44px high and a scrim. Name fields wrap the displayed identifier and reserve space at the inline end for a chevron.
   - On phones the question and display switch fills one row. The database and its label share the next. Allow the query tabs to wrap their text so all three remain reachable on narrow screens.
-  - Single-choice lists throughout the editor, including database and folder, keep the native selection and keyboard behaviour. Reserve 36px at the inline end for a centred chevron inset 12px from the edge. A native arrow remains in forced-colour mode.
   - Esc and a click outside close it without changing anything, and "تم" or "إزالة" give focus back to the pill. Enter in a field confirms.
   - An editor keeps its own copy of the choice until "تم", so the SQL and the preview change only after a confirmed choice.
   - Its footer has "إزالة" (the danger button) at start and "تم" (primary) at end. A popover is its own region, so its "تم" does not compete with the header's save.
