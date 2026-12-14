@@ -56,7 +56,7 @@ function BaseTable({ openKey, onOpen, bad }: Pick<StepProps, 'openKey' | 'onOpen
         <span className="ms-auto text-label text-down">{t('builder.gone')}</span>
       ) : (
         <span dir="ltr" className="ms-auto font-mono text-mono-small text-muted">
-          {rows === null ? t('builder.view') : formatNumber(rows)}
+          {rows === null ? t('builder.view') : `≈ ${formatNumber(rows)}`}
         </span>
       )}
     </button>

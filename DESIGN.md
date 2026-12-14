@@ -811,26 +811,24 @@ The owner approved this screen in `docs/design/editor-comp.html`. It is a workbe
   Cancel, Save, and the note sit in a sticky bottom bar. The size line adds how the card renders on the phone.
 
 ### Question builder
-A person who does not know SQL builds a card's question from four steps, and the browser writes the SQL (PROJECT_PLAN 2.23). A developer reads that SQL at all times and can take it over as text. The reference comp is `docs/design/builder-comp.html`.
-- **Where:** a mode of the card editor, not a new screen. A card is either a builder card or a SQL card, and the builder is on MySQL and MariaDB databases only.
-  - A builder card's settings column opens with a segmented control spanning the column: "السؤال" and "العرض". "العرض" holds the editor's groups (database, type, columns, size, preview filter values) unchanged. "السؤال" holds the database and the four steps.
-  - A SQL card has no switch: its column is the settings column above.
-- **A new card on a MySQL database starts in the builder.** Its first step is one wide "اختر جدولاً" button, and the SQL footnote offers "اكتب SQL بنفسك". Moving from an empty builder to SQL loses nothing, so it asks nothing.
-- **Steps:** four groups in fixed order, separated by seams, each with a 14px ink-2 heading. All four always show, so a newcomer sees the whole shape of a question; an unused step shows only its add button. Before a table is chosen, the other three dim to 55% and say "بعد اختيار الجدول".
-  1. **البيانات:** the table as a full-width 40px pill (table icon, name, approximate rows in mono at inline-end, "عرض" for a view); one row per join; "ربط جدول" with the count of suggested joins; the computed columns with their add button; and, when the question has no summary, "الأعمدة" (all, or a count).
+The same builder handles questions and dashboard cards on MySQL and MariaDB. Start with the data, read the result and open SQL when needed. A saved SQL question keeps its text editor.
+- **Where** — The editor toolbar holds the database and the "السؤال / العرض" switch. Question mode gives the steps and result the full width. Display mode brings back the chart, layout and preview settings.
+- **Start** — Search the original table names or the names the admin provided. Enter picks a single match. Approximate row counts carry ≈. Up to three editable starting questions use fields and relations from this database. An empty builder offers "اكتب SQL بنفسك".
+- **Steps** — Once a table is selected, rows run across the workspace above the result. Text and icons identify each row. Data and joins use the accent, filters use the function colour, summaries use the positive colour and sorting stays neutral. Choices wrap within a row.
+  1. **البيانات** — Table, join suggestions, computed fields and column picker. The column count includes joined and computed fields. Each join gets its own row with the two sides of each key.
   2. **الشروط:** one pill per condition, then "إضافة شرط" (or "شرط آخر"). With two or more, a hint says "تتحقق الشروط كلها معاً". Conditions are always joined with AND; OR across columns stays in SQL.
   3. **التلخيص:** two labelled rows, "احسب" (measures) and "مقسّماً حسب" (breakdowns). With neither, a hint says the card shows rows as they are.
   4. **الترتيب والحد:** sort pills, "ترتيب", and the limit pill ("الحد بلا حد" or "الحد 100 صف"). With no limit, a hint says the server cuts at the database's limit.
 - **Pills:** each choice is a button, 36px tall (40px on phones), on the ground colour with a 1px seam border and a 4px radius.
   - Raw table and column names are JetBrains Mono, LTR and isolated. The joining words between them ("هو", "في", "من فلتر", "مجموع") are Arabic in muted text.
-  - **Names the admin wrote** (PROJECT_PLAN 2.23) show in the UI face with the original beside them in mono. One function picks what to show, so a pill, a picker row, and the explorer agree. SQL and results always use the original name.
+  - **Names the admin wrote** (PROJECT_PLAN 2.23) show in the UI face with the original beside them in mono. One function picks what to show, so a pill, a picker row, and the explorer agree. SQL keeps the original name. The result table can have local display names.
   - A column from a joined table carries its table ("customers.city"); a base-table column does not.
   - Hover and the linked state fill with the raised panel and a strong seam. The pill whose editor is open takes the inset accent ring.
   - A pill is removed from inside its editor ("إزالة"), never by a small "×" on the pill.
 - **Result names:** measures and breakdowns get a default result name in English snake case (`sum_total`, `month`), which the person may rename, in Arabic too.
 - **Type marks:** every column in a picker carries a 14px drawn icon and an Arabic type word: نص، رقم، تاريخ، JSON، غير ذلك. There is no "نعم أو لا" type: the schema does not tell `TINYINT(1)` from `TINYINT`, so it reads as a number. `JSON` and other types take only empty and not empty.
 - **Pickers and editors:** a panel popover with a strong-seam border and a 6px radius, 340px wide.
-  - On desktop it opens beside the settings column, level with its pill, so the steps stay readable while it is open. It rises 4px over 180ms. It is drawn in `body`, outside the card form, so Enter inside it never saves the card.
+  - On desktop it opens centred horizontally near the height of its pill. Stage samples can grow to 52rem. It rises 4px over 180ms. It is drawn in `body`, outside the card form, so Enter inside it never saves the card.
   - On phones it is a bottom sheet with a 10px top radius, 44px rows, and the scrim.
   - Esc and a click outside close it without changing anything, and "تم" or "إزالة" give focus back to the pill. Enter in a field confirms.
   - An editor keeps its own copy of the choice until "تم", so the SQL and the preview change only after a confirmed choice.
@@ -846,7 +844,14 @@ A person who does not know SQL builds a card's question from four steps, and the
   - Suggestions come from the base table and every joined table, in both directions, each table once.
   - Under them, "ربط يدوي": the new table, a table of the question and its column, and the matching column of the new table.
   - Two kinds only, each named by what it keeps: "يُبقي كل صفوف orders" (LEFT JOIN, the default) and "ما له مطابق فقط" (INNER JOIN), each with one line on what happens to unmatched rows. MySQL has no FULL JOIN, and RIGHT is LEFT from the other side.
-  - A joined table shows as a full-width row: its name and kind, then the sentence in 14px ink-2 text, the size of every explanation in the builder. Removing a join removes the joins that hang from it and the conditions, measures, breakdowns, and sorts that used its columns.
+  - Each join shows the two table names, the key pairs and a diagram of the included rows. Add up to nine further equality pairs on those two tables. All pairs must match. The first join can suggest up to three descriptive text fields when the base selection is implicit.
+  - The join check runs on demand. It compares the entering rows, all rows after a left join and matching pairs before later filters. It reports extra rows and offers a sample of unmatched rows. A potential repeat offers a distinct count when the base has a single key.
+  - Removing a join removes its dependent joins and choices.
+- **Working with results**
+  - Preview up to ten rows at a step without changing the question. Fold the steps to give the result more space. Undo and redo retain the last thirty changes to the question definition.
+  - Select a text cell in a row query to filter by the stored value, count by that field or edit its display. In a supported chart with a single grouping, select a mark to inspect up to 100 underlying rows and return to the summary.
+  - Select a header to rename, reorder or hide the field, set its width or label sampled values. Show originals for comparison. Labels belong to this question or card. SQL, filters, raw exports and click targets keep the source values.
+  - ID fields start compact. Select a key as text. Drag a separator or use its arrow keys to set a width between 64 and 420px. Double-click restores automatic sizing.
 - **Conditions by column type:**
   - *Text:* هو، ليس (several values, entered as chips with Enter)، يحتوي، يبدأ بـ، فارغ، غير فارغ. Values compare as stored; the field says so. "ليس" keeps rows where the column is empty (NULL), as Metabase does.
   - *Number:* يساوي، لا يساوي (several values)، أكبر من، أكبر من أو يساوي، أصغر من، أصغر من أو يساوي، بين، فارغ، غير فارغ.
@@ -867,8 +872,8 @@ A person who does not know SQL builds a card's question from four steps, and the
 - **Computed column:** a name, a one-row SQL expression (`` `orders`.`total` - `orders`.`discount` ``), and its type (number, text, or date), written by someone who knows SQL.
   - Everyone else sees a pill with its name and "عمود محسوب", and uses it in conditions and measures like any column, listed under "أعمدة محسوبة" in the picker. Its type decides the operations of its conditions.
   - The editor refuses `;`, `--`, `/*`, and `SELECT`; everything else is left to the guard when the query runs.
-- **Generated SQL:** the main area keeps the SQL block, read-only, titled "SQL المولَّد" with "يكتبه المنشئ، للقراءة".
-  - Its bar holds the run meta, "تحرير SQL", and "تشغيل". Its footnote reads "مرّر المؤشر على أي اختيار في السؤال ليظهر سطره هنا".
+- **Generated SQL:** the toolbar reveals a folded, read-only SQL block titled "SQL المولَّد" with "يكتبه المنشئ، للقراءة".
+  - The toolbar keeps the run status and "تشغيل" visible when SQL is folded. "تحرير SQL" sits beside the expanded title. Its footnote reads "مرّر المؤشر على أي اختيار في السؤال ليظهر سطره هنا".
   - Every name is between backticks. The block fits its lines up to 236px (resizable) on desktop, and folds behind "عرض الاستعلام" with its line count on phones, as in the editor.
 - **The pill-to-SQL link (signature):**
   - Hovering or focusing a pill washes the SQL lines it wrote with the accent wash, and hovering a SQL line lights its pill.
@@ -917,13 +922,13 @@ A person who does not know SQL builds a card's question from four steps, and the
     - The line in the SQL takes the wavy coral underline, the card says the question cannot run, and "تشغيل" and save are disabled until it is fixed. The server checks neither the schema nor the filters, since both change after saving.
 - **Phone:**
   - Building works on the phone, because the builder is the path for people without SQL, and they use phones as much as desktops.
-  - The order is the editor's: the preview, then the switch and the steps, then the folded SQL.
+  - The switch and steps come before the result. SQL starts folded and can be expanded above the result.
   - Pickers and editors are bottom sheets, and pills and rows grow to 40 and 44px. Cancel and save stay in the sticky bottom bar.
-- **Who:** whoever may edit cards; today that is the admin.
+- **Who** — Editors with permission to build on the database. Appearance-only access keeps the question closed.
 
 ### Card editor (update)
 - The SQL block in a builder card is read-only and carries the builder's title, as above. Typing in it, or "تحرير SQL", opens the warning band instead of editing.
-- The column switch "السؤال / العرض" sits above the existing groups, for builder cards only.
+- The switch "السؤال / العرض" sits in the builder toolbar for both questions and cards.
 - The "one primary at a time" rule gains a builder clause: a builder card has no stale SQL, so "حفظ البطاقة" is primary whenever there are unsaved changes and the last run did not fail. "تشغيل" is primary after a failed run, and before the first run when the preview does not run by itself. A question that cannot run holds both back and the note says why.
 
 ### Matching Metabase layouts
