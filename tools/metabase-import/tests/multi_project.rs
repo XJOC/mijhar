@@ -112,6 +112,7 @@ async fn apply_writes_a_mixed_dashboard_into_its_collections_project() {
         kind,
         multiple: false,
         allowed_values: vec![],
+        default_values: Vec::new(),
         values_query: None,
         range_to: None,
     };

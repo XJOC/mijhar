@@ -86,6 +86,7 @@ pub(crate) fn filters<'a>(
                 kind: variable.kind,
                 multiple: variable.multiple,
                 allowed_values: Vec::new(),
+                default_values: Vec::new(),
                 values_query: None,
                 range_to: None,
             });
@@ -233,6 +234,7 @@ mod tests {
             kind,
             multiple,
             allowed_values: vec![],
+            default_values: Vec::new(),
             values_query: None,
             range_to: None,
         }
@@ -257,6 +259,7 @@ mod tests {
                 kind: FilterKind::Text,
                 multiple: false,
                 allowed_values: vec![],
+                default_values: Vec::new(),
                 values_query: None,
                 range_to: None,
             }]

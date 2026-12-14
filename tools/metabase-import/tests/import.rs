@@ -167,6 +167,7 @@ fn filter(name: &str, label: &str, kind: FilterKind) -> DashboardFilter {
         kind,
         multiple: false,
         allowed_values: vec![],
+        default_values: Vec::new(),
         values_query: None,
         range_to: None,
     }
