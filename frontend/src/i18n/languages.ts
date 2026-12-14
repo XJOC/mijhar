@@ -21,4 +21,4 @@ export const LANGUAGES: readonly Language[] = [
 ];
 
 /** Used when neither the saved choice nor the browser names a listed language. */
-export const DEFAULT_LANGUAGE = 'ar';
+export const DEFAULT_LANGUAGE = 'en';

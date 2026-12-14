@@ -10,7 +10,7 @@ const STORAGE_KEY = 'mijhar.language';
 const FALLBACK_CODE = 'en';
 
 // Unreachable while the list is not empty; keeps the type total without a throw.
-const FALLBACK_LANGUAGE: Language = { code: DEFAULT_LANGUAGE, name: DEFAULT_LANGUAGE, dir: 'rtl', complete: true };
+const FALLBACK_LANGUAGE: Language = { code: DEFAULT_LANGUAGE, name: DEFAULT_LANGUAGE, dir: 'ltr', complete: true };
 
 /**
  * The saved choice, else the first browser language that is listed (by its

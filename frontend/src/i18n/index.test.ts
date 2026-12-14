@@ -20,10 +20,19 @@ describe('plural', () => {
 });
 
 describe('chooseLanguage', () => {
-  it('prefers the saved choice, then the browser, then Arabic', () => {
+  it('prefers the saved choice, then the browser, then English', () => {
     expect(chooseLanguage('ar', ['xx']).code).toBe('ar');
+    expect(chooseLanguage('ar', ['en-GB']).code).toBe('ar');
+    expect(chooseLanguage('en', ['ar-SA']).code).toBe('en');
     expect(chooseLanguage(null, ['xx-YY', 'ar-SA']).code).toBe('ar');
-    expect(chooseLanguage('zz', ['xx']).code).toBe('ar');
+    expect(chooseLanguage(null, ['en-GB', 'ar']).code).toBe('en');
+    expect(chooseLanguage('zz', ['xx']).code).toBe('en');
+    expect(chooseLanguage(null, []).code).toBe('en');
+  });
+
+  it('gives the default language its own direction', () => {
+    expect(chooseLanguage(null, ['xx']).dir).toBe('ltr');
+    expect(chooseLanguage(null, ['ar']).dir).toBe('rtl');
   });
 });
 
