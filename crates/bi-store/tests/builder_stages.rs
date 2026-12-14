@@ -2,11 +2,7 @@ mod builder_common;
 
 use bi_store::builder::{Rule, generate_sql};
 use builder_common::{at, col, plain, refused};
-use serde_json::{Value, json};
-
-fn sql(value: Value) -> String {
-    generate_sql(&serde_json::from_value(value).unwrap()).unwrap()
-}
+use serde_json::json;
 
 #[test]
 fn alternatives_keep_date_bounds_together_and_filters_mandatory() {
@@ -20,7 +16,7 @@ fn alternatives_keep_date_bounds_together_and_filters_mandatory() {
     value["any_of"] = json!(4);
     assert_eq!(refused(value.clone()), at("any_of", Rule::BadCount));
     value["any_of"] = json!(2);
-    let text = sql(value);
+    let text = generate_sql(&serde_json::from_value(value).unwrap()).unwrap();
     assert!(
         text.contains("WHERE ((`orders`.`created_at` >= '2026-01-01' AND `orders`.`created_at` < ")
     );
@@ -36,7 +32,7 @@ fn each_join_operator_compares_the_displayed_left_field_to_the_right() {
         "table":"bands","from":"orders","kind":"right_outer","column":"total","ref_column":"low","comparison":"gte",
         "and":[{"column":"total","ref_column":"high","comparison":"lt"}]
     }]);
-    assert!(sql(value).ends_with("RIGHT OUTER JOIN `bands` ON `orders`.`total` >= `bands`.`low` AND `orders`.`total` < `bands`.`high`"));
+    assert!(generate_sql(&serde_json::from_value(value).unwrap()).unwrap().ends_with("RIGHT OUTER JOIN `bands` ON `orders`.`total` >= `bands`.`low` AND `orders`.`total` < `bands`.`high`"));
 }
 
 #[test]
@@ -53,7 +49,7 @@ fn cumulative_results_can_be_queried_as_a_source() {
     outer["source"] = inner;
     outer["table"] = json!("step_1");
     outer["limit"] = json!(5);
-    let text = sql(outer);
+    let text = generate_sql(&serde_json::from_value(outer).unwrap()).unwrap();
     assert!(text.starts_with(
         "SELECT `step_1`.*\nFROM (\n  SELECT FLOOR(`orders`.`total` / 10) * 10 AS `low`,"
     ));
