@@ -19,5 +19,5 @@ export const DATABASES: WorkspaceDatabase[] = [
 ];
 
 export function grants(folders: Record<number, Level> = {}, databases: number[] = []): Grants {
-  return { folders: new Map(Object.entries(folders).map(([id, level]) => [Number(id), level])), databases: new Set(databases) };
+  return { folders: new Map(Object.entries(folders).map(([id, level]) => [Number(id), level])), databases: new Set(databases), builderOnly: new Set() };
 }

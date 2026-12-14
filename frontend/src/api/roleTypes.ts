@@ -8,8 +8,9 @@ export interface RoleFolder {
   can_build: boolean;
 }
 
-/** One database a role uses: its tables, the question builder and SQL. */
+/** Original grants include SQL. The limited level excludes handwritten sources. */
 export interface RoleDatabase {
+  builder_only?: boolean;
   project_id: number;
 }
 

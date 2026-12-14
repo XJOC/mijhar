@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 
 import type { WrittenRole } from '../../../api/types';
 import { pathTo, type FolderIndex } from './folderIndex';
-import { accessMap, accessOf, grantsOf, NO_GRANTS, sameGrants, type Access, type Grants } from './grants';
+import { accessMap, accessOf, grantsOf, NO_GRANTS, sameGrants, type Access, type DatabaseLevel, type Grants } from './grants';
 import type { TreeView } from './treeRows';
 
 export interface TreeDraft {
@@ -43,12 +43,14 @@ function withLevel(index: FolderIndex, draft: TreeDraft, id: number, value: Acce
   return { ...draft, grants: { ...draft.grants, folders }, open, touched: new Set([...draft.touched, id]) };
 }
 
-function withDatabase(draft: TreeDraft, id: number): TreeDraft {
+function withDatabase(draft: TreeDraft, id: number, level: DatabaseLevel): TreeDraft {
   const databases = new Set(draft.grants.databases);
-  if (!databases.delete(id)) {
-    databases.add(id);
-  }
-  return { ...draft, grants: { ...draft.grants, databases } };
+  const builderOnly = new Set(draft.grants.builderOnly);
+  if (level === 'no') databases.delete(id);
+  else databases.add(id);
+  if (level === 'builder') builderOnly.add(id);
+  else builderOnly.delete(id);
+  return { ...draft, grants: { ...draft.grants, databases, builderOnly } };
 }
 
 /** The role as typed and as saved. The name is held apart, so typing it redraws no folder. */
@@ -60,7 +62,7 @@ export function useRoleDraft(index: FolderIndex, role: WrittenRole | undefined) 
   const setLevel = useCallback((id: number, value: Access) => setTree((draft) => withLevel(index, draft, id, value)), [index]);
   const setOpen = useCallback((id: number, open: boolean) => setTree((draft) => ({ ...draft, open: new Map([...draft.open, [id, open]]) })), []);
   const setView = useCallback((view: TreeView) => setTree((draft) => ({ ...draft, view })), []);
-  const toggleDatabase = useCallback((id: number) => setTree((draft) => withDatabase(draft, id)), []);
+  const setDatabase = useCallback((id: number, level: DatabaseLevel) => setTree((draft) => withDatabase(draft, id, level)), []);
 
   /** The draft starts again from what was saved; what was typed while the save was on its way stays. */
   function markSaved(next: WrittenRole) {
@@ -75,5 +77,5 @@ export function useRoleDraft(index: FolderIndex, role: WrittenRole | undefined) 
     setTree(treeFrom(saved));
   }
 
-  return { saved, name, setName, tree, setLevel, setOpen, setView, toggleDatabase, markSaved, discard };
+  return { saved, name, setName, tree, setLevel, setOpen, setView, setDatabase, markSaved, discard };
 }

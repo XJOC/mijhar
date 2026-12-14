@@ -54,3 +54,11 @@ test('a role is read from the server and sent back trimmed and normalized', () =
     databases: [{ project_id: 1 }],
   });
 });
+
+test('a builder-only database survives a role edit and differs from an original full grant', () => {
+  const input = { folders: [], databases: [{ project_id: 1, builder_only: true }, { project_id: 2 }] };
+  const read = grantsOf(input);
+  expect(roleInput(INDEX, 'Staff', read)).toEqual({ name: 'Staff', ...input });
+  expect(sameGrants(INDEX, read, grants({}, [1, 2]))).toBe(false);
+  expect(sameGrants(INDEX, read, grantsOf(input))).toBe(true);
+});

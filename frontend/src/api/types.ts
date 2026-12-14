@@ -63,6 +63,7 @@ export interface WorkspaceFolder {
 }
 
 export interface WorkspaceDatabase {
+  builder_only?: boolean;
   id: number;
   name: string;
   kind: SourceKind;
