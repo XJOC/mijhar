@@ -136,3 +136,10 @@ it('reserves the full phone toggle width before project and folder links', () =>
     expect(toggle).toContain('start-0');
   }
 });
+
+it('offers search inside a single project with enough dashboards in collapsed folders', () => {
+  const boards = Array.from({ length: 7 }, (_, id): [number, string] => [id, `Board ${String(id)}`]);
+  const single = (count: number) => [folder(1, 'Shop', [folder(2, 'Sales', [], boards.slice(0, count))])];
+  expect(render(single(6))).not.toContain(t('tree.filter_projects'));
+  expect(render(single(7))).toContain(t('tree.filter_projects'));
+});

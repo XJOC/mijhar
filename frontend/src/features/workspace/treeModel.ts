@@ -1,7 +1,14 @@
 import type { WorkspaceDashboard, WorkspaceDatabase, WorkspaceFolder } from '../../api/types';
 
-/** The filter field heads the projects group past this many projects (DESIGN.md, Navigation). */
-export const FILTER_PROJECTS_OVER = 8;
+/** Include closed branches, but stop as soon as the ninth searchable item is found. */
+export function needsTreeFilter(projects: readonly WorkspaceFolder[]): boolean {
+  let remaining = 8;
+  function exceedsLimit(folder: WorkspaceFolder): boolean {
+    remaining -= 1 + folder.dashboards.length;
+    return remaining < 0 || folder.folders.some(exceedsLimit);
+  }
+  return projects.some(exceedsLimit);
+}
 
 /** Who has a way to the databases: whoever may browse one, and an admin, who adds the first. */
 export function seesDatabases(databases: readonly WorkspaceDatabase[], admin: boolean): boolean {
