@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 490" width="720" height="490" role="img" aria-labelledby="title desc" lang="en">
   <title id="title">Mijhar vs Metabase</title>
-  <desc id="desc">Startup time: 6 s versus 227 s. Docker image: 47.4 MB versus 1.94 GB. Idle memory: 36.5 MiB versus ≈1.6 GB.</desc>
+  <desc id="desc">Startup time: 6 s versus 227 s. Docker image: 48 MB versus 1.94 GB. Idle memory: 37 MiB versus ≈1.6 GB.</desc>
   <style>
     text { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif; fill: #e6edf3; }
     .ratio { font-size: 66px; font-weight: 800; letter-spacing: -2px; fill: #6cc6e2; font-variant-numeric: tabular-nums; }
@@ -24,22 +24,22 @@
   <rect x="330" y="126" width="236" height="18" rx="4" fill="#3d444d" />
   <text x="692" y="140" text-anchor="end" class="val">227 s</text>
 <line x1="24" x2="696" y1="170" y2="170" stroke="#30363d" />
-  <text x="28" y="254" text-anchor="start" direction="ltr" class="ratio">41<tspan class="times">×</tspan></text>
+  <text x="28" y="254" text-anchor="start" direction="ltr" class="ratio">40<tspan class="times">×</tspan></text>
   <text x="32" y="284" text-anchor="start" class="verb">smaller</text>
   <text x="206" y="214" text-anchor="start" class="head">Docker image</text>
   <text x="206" y="254" text-anchor="start" class="me">Mijhar</text>
   <rect x="330" y="240" width="8" height="18" rx="4" fill="#6cc6e2" />
-  <text x="692" y="254" text-anchor="end" class="val me">47.4 MB</text>
+  <text x="692" y="254" text-anchor="end" class="val me">48 MB</text>
   <text x="206" y="290" text-anchor="start" class="name">Metabase</text>
   <rect x="330" y="276" width="236" height="18" rx="4" fill="#3d444d" />
   <text x="692" y="290" text-anchor="end" class="val">1.94 GB</text>
 <line x1="24" x2="696" y1="320" y2="320" stroke="#30363d" />
-  <text x="28" y="404" text-anchor="start" direction="ltr" class="ratio">42<tspan class="times">×</tspan></text>
+  <text x="28" y="404" text-anchor="start" direction="ltr" class="ratio">41<tspan class="times">×</tspan></text>
   <text x="32" y="434" text-anchor="start" class="verb">less memory</text>
   <text x="206" y="364" text-anchor="start" class="head">Idle memory</text>
   <text x="206" y="404" text-anchor="start" class="me">Mijhar</text>
   <rect x="330" y="390" width="8" height="18" rx="4" fill="#6cc6e2" />
-  <text x="692" y="404" text-anchor="end" class="val me">36.5 MiB</text>
+  <text x="692" y="404" text-anchor="end" class="val me">37 MiB</text>
   <text x="206" y="440" text-anchor="start" class="name">Metabase</text>
   <rect x="330" y="426" width="236" height="18" rx="4" fill="#3d444d" />
   <text x="692" y="440" text-anchor="end" class="val">≈1.6 GB</text>

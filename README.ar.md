@@ -7,7 +7,7 @@
 **منصّة خفيفة لتحليل البيانات على خادمك.**
 
 بديل لـ Metabase للقراءة فقط، يتحدث لغتك، ويدعم الكتابة من اليمين إلى اليسار.<br />
-يبدأ حجم [تنزيل مِجهَر 2.5.0 على Linux](https://github.com/XJOC/mijhar/releases/tag/v2.5.0) من <strong dir="ltr">12.25&nbsp;MB</strong>.
+يبدأ حجم [تنزيل مِجهَر 2.7.1 على Linux](https://github.com/XJOC/mijhar/releases/tag/v2.7.1) من <strong dir="ltr">12.45&nbsp;MB</strong>.
 
 [![الإصدار](https://img.shields.io/github/v/release/XJOC/mijhar?style=flat-square&color=4cb5d5&label=الإصدار)](https://github.com/XJOC/mijhar/releases)
 [![الرخصة](https://img.shields.io/badge/الرخصة-MIT-4cb5d5?style=flat-square)](LICENSE)
@@ -31,21 +31,21 @@
 <p align="center">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/versus-ar-dark.svg" />
-  <img src="docs/assets/versus-ar-light.svg" width="720" alt="مِجهَر مقابل Metabase. وقت البدء: ٦ ثوانٍ مقابل ٢٢٧ ثانية، أسرع ٣٨ مرة. صورة Docker: 47.4 MB مقابل 1.94 GB، أصغر ٤١ مرة. ذاكرة الخمول: 36.5 MiB مقابل نحو 1.6 GB، أقل ٤٢ مرة." />
+  <img src="docs/assets/versus-ar-light.svg" width="720" alt="مِجهَر مقابل Metabase. وقت البدء: ٦ ثوانٍ مقابل ٢٢٧ ثانية، أسرع ٣٨ مرة. صورة Docker: 48 MB مقابل 1.94 GB، أصغر ٤٠ مرة. ذاكرة الخمول: 37 MiB مقابل نحو 1.6 GB، أقل ٤١ مرة." />
 </picture>
 </p>
 
-<p align="center" dir="rtl"><i>قِسنا وقت البدء في Docker على جهاز Mac نفسه، بمِجهَر 2.3 وصورة Metabase الموسومة <code>latest</code>.</i></p>
+<p align="center" dir="rtl"><i>قِسنا وقت البدء في Docker يوم ١٠ ديسمبر ٢٠٢٦ على جهاز Mac نفسه، بمِجهَر 2.3 وصورة Metabase الموسومة حينها بـ <code>latest</code>.</i></p>
 
-<p dir="rtl">قِسنا حجم الصورة والذاكرة في تجارب منفصلة على نسخة تطوير سبقت إصدار مِجهَر 2.5.0. أخذنا قراءة الذاكرة بعد دقيقة من انتهاء الحمل على مِجهَر، وفي الخمول بلا لوحات على Metabase. قد يختلف الفارق عند تشغيل اللوحات نفسها.</p>
+<p dir="rtl">قِسنا حجم صورة مِجهَر 2.7.1 المنشورة وذاكرة الخادم على Linux بمعمارية arm64. أخذنا قراءة الذاكرة بعد دقيقة من انتهاء الحمل على مِجهَر، وفي الخمول بلا لوحات على Metabase. قد يختلف الفارق عند تشغيل اللوحات نفسها.</p>
 
 <details dir="rtl">
 <summary>مصادر الأرقام وأحجام التنزيل</summary>
 
 - حسبنا كل مضاعف بقسمة قراءة Metabase على قراءة مِجهَر بعد توحيد الوحدات، ثم قرّبنا النتيجة.
 - في [اختبار Docker يوم ١٠ ديسمبر ٢٠٢٦](docs/reports/readme-launch.md) استخدمنا مِجهَر 2.3 وصورة Metabase الموسومة حينها بـ `latest` على جهاز Mac بمعالج Apple. من هذه التجربة أخذنا وقت البدء للبرنامجين وقياسات Metabase.
-- في [اختبار الأداء يوم ١٤ ديسمبر](docs/reports/perf-lean.md) استخدمنا نسخة التطوير `977883bd` على Linux بمعمارية arm64. أخذنا حجم الصورة المحلية من <code dir="ltr">docker&nbsp;image&nbsp;ls</code>. بلغ وسيط ذاكرة الخادم بعد دقيقة خمول <strong dir="ltr">36.5 MiB</strong> ووسيط الذروة تحت الحمل <strong dir="ltr">83.1 MiB</strong> في ثلاث جولات مع MySQL.
-- [حزم Linux المضغوطة للإصدار 2.5.0](https://github.com/XJOC/mijhar/releases/tag/v2.5.0) بحجم <strong dir="ltr">12.25 MB</strong> لمعمارية <span dir="ltr">arm64</span> و<strong dir="ltr">12.87 MB</strong> لمعمارية <span dir="ltr">amd64</span>. يبلغ حجم الملف التنفيذي بعد فك الضغط <span dir="ltr">22.77 MB</span> و<span dir="ltr">25.56 MB</span> بالترتيب.
+- في [اختبار الأداء يوم ١٤ ديسمبر](docs/reports/perf-271.md) استخدمنا الصورة `ghcr.io/xjoc/mijhar:v2.7.1` على Linux بمعمارية arm64. أخذنا حجم الصورة المحلية من <code dir="ltr">docker&nbsp;image&nbsp;ls</code>. بلغ وسيط ذاكرة الخادم بعد دقيقة خمول <strong dir="ltr">37 MiB</strong> ووسيط الذروة تحت الحمل <strong dir="ltr">85.6 MiB</strong> في ثلاث جولات مع MySQL.
+- [حزم Linux المضغوطة للإصدار 2.7.1](https://github.com/XJOC/mijhar/releases/tag/v2.7.1) بحجم <strong dir="ltr">12.45 MB</strong> لمعمارية <span dir="ltr">arm64</span> و<strong dir="ltr">13.10 MB</strong> لمعمارية <span dir="ltr">amd64</span>. يبلغ حجم الملف التنفيذي بعد فك الضغط <span dir="ltr">23.23 MB</span> و<span dir="ltr">26.04 MB</span> بالترتيب.
 
 </details>
 
