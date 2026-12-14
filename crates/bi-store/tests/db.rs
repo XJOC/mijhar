@@ -20,6 +20,7 @@ async fn creates_schema_in_empty_file() {
             "brand_logos",
             "dashboard_tabs",
             "dashboards_all",
+            "draft_imports",
             "favorites",
             "folders",
             "projects",
