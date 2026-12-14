@@ -1862,7 +1862,7 @@
   "column.hide": "Hide the menu",
   "column.show": "Show the menu",
   "tree.projects": "Projects",
-  "tree.filter_projects": "Filter projects and boards",
+  "tree.filter_projects": "Search the tree",
   "tree.no_match": "Nothing matches this filter",
   "data.filter_tables": "Filter tables",
   "data.inactive": "Disabled",

@@ -131,7 +131,10 @@ describe('NewQuestionPage SQL entry', () => {
   it('starts from the current MySQL table and never carries it to a fallback database or SQL', () => {
     const address = '/questions/new?folder=2&table=order+items&database=';
     // Only the chosen view (with an unknown row count) requires a manual preview.
-    expect(render(address + '3')).toContain(t('builder.wait_view'));
+    const ready = render(address + '3');
+    expect(ready).toContain(t('builder.wait_view'));
+    expect(ready).toContain(t('question.note_blank_title'));
+    expect(ready).not.toContain(t('question.builder_note_blank'));
     expect(render(address + '999')).toContain(t('builder.pick_table'));
     for (const suffix of ['999', '3&sql=1', '4']) {
       expect(render(address + suffix)).not.toContain(t('builder.wait_view'));

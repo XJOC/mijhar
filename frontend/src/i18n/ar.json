@@ -2062,7 +2062,7 @@
   "column.hide": "إخفاء القائمة",
   "column.show": "إظهار القائمة",
   "tree.projects": "المشاريع",
-  "tree.filter_projects": "تصفية المشاريع واللوحات",
+  "tree.filter_projects": "بحث في الشجرة",
   "tree.no_match": "لا يوجد ما يطابق هذه التصفية",
   "data.filter_tables": "تصفية الجداول",
   "data.inactive": "معطّلة",

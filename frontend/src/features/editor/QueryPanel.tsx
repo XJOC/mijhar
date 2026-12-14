@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type ReactNode } from 'react';
+import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 
 import { errorMessage } from '../../api/errors';
 import type { Schema } from '../../api/types';
@@ -92,6 +92,18 @@ export function PhoneToggle({ open, onToggle, lines, controls }: { open: boolean
   );
 }
 
+/** Searching inside the editor form must never submit a draft. */
+function tableKey(event: KeyboardEvent, close: () => void) {
+  if (event.key === 'Enter' && event.target instanceof HTMLInputElement) {
+    event.preventDefault();
+  }
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    event.stopPropagation();
+    close();
+  }
+}
+
 /** The SQL block with its run bar (DESIGN.md, Card editor: SQL editor). */
 export function QueryPanel({ sql, startOpen = false, onSql, filterNames, schema, tables, preview, onRun, runPrimary, sqlNewerThanRun, onReattach }: QueryPanelProps) {
   const labelId = useId();
@@ -135,15 +147,10 @@ export function QueryPanel({ sql, startOpen = false, onSql, filterNames, schema,
               id={tablesId}
               hidden={!browsing}
               className="flex max-h-63 w-60 shrink-0 flex-col max-sheet:w-full [&>label]:shrink-0"
-              onKeyDown={(event) => {
-                if (event.key === 'Enter' && event.target instanceof HTMLInputElement) event.preventDefault();
-                if (event.key === 'Escape') {
-                  event.preventDefault();
-                  event.stopPropagation();
-                  setBrowsing(false);
-                  trigger.current?.focus();
-                }
-              }}
+              onKeyDown={(event) => tableKey(event, () => {
+                setBrowsing(false);
+                trigger.current?.focus();
+              })}
             >
               {browsing && tables}
             </div>
