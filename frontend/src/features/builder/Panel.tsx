@@ -10,17 +10,30 @@ import './builder.css';
 const PHONE = '(max-width: 760px)';
 const GAP_PX = 8;
 const EDGE_PX = 12;
-const MIN_ROOM = 244;
+const MIN_ROOM = 320;
+const LIST_ROOM = 420;
 
 type AnchorBox = Pick<DOMRect, 'left' | 'right' | 'top' | 'bottom'>;
 
-/** Choose a side independently of result height, so filtering cannot move the search box. */
+/** Choose a side independently of result height, so filtering never flips the picker. */
 export function panelPosition(pill: AnchorBox, rtl: boolean, width: number, height: number, panelWidth: number) {
   const below = height - pill.bottom - GAP_PX - EDGE_PX;
   const above = pill.top - GAP_PX - EDGE_PX;
-  if (Math.max(above, below) < MIN_ROOM || pill.bottom <= 0 || pill.top >= height) return null;
-  const up = below < Math.min(360, above);
+  if (pill.bottom <= 0 || pill.top >= height) return null;
   const first = rtl ? width - pill.right : pill.left;
+  if (Math.max(above, below) < LIST_ROOM) {
+    const after = (rtl ? width - pill.left : pill.right) + GAP_PX;
+    const before = first - GAP_PX - panelWidth;
+    const fitsAfter = after + panelWidth <= width - EDGE_PX;
+    if (fitsAfter || before >= EDGE_PX) {
+      return {
+        start: fitsAfter ? after : before, side: fitsAfter ? 'after' : 'before',
+        tip: (pill.top + pill.bottom - height) / 2, room: height - 2 * EDGE_PX,
+      };
+    }
+    if (Math.max(above, below) < MIN_ROOM) return null;
+  }
+  const up = below < Math.min(LIST_ROOM, above);
   const start = Math.max(EDGE_PX, Math.min(first, width - panelWidth - EDGE_PX));
   const center = first + (pill.right - pill.left) / 2;
   const tip = Math.max(16, Math.min(center - start, panelWidth - 16));
@@ -59,6 +72,32 @@ function firstField(panel: HTMLElement): HTMLElement | null {
   return panel.querySelector<HTMLElement>('input:not([type=radio]):not([type=checkbox]), select, [aria-checked=true], [aria-pressed=true], button[data-first]');
 }
 
+function watchPosition(element: HTMLElement, anchor: HTMLElement | null) {
+  const update = () => place(element, anchor);
+  const size = () => {
+    element.style.removeProperty('--picker-height');
+    update();
+    // Keep the search box under the pointer when filtering down to one or zero results.
+    if (element.querySelector(':scope > label > input')) {
+      element.style.setProperty('--picker-height', `${String(element.offsetHeight)}px`);
+    }
+  };
+  size();
+  const onScroll = (event: Event) => {
+    if (!(event.target instanceof Node && element.contains(event.target))) update();
+  };
+  const observer = new ResizeObserver(update);
+  observer.observe(element);
+  if (anchor) observer.observe(anchor);
+  window.addEventListener('resize', size);
+  document.addEventListener('scroll', onScroll, true);
+  return () => {
+    observer.disconnect();
+    window.removeEventListener('resize', size);
+    document.removeEventListener('scroll', onScroll, true);
+  };
+}
+
 /** Placement, first focus, Escape and a click outside: everything a panel does besides drawing itself. */
 function usePanelBehavior(panel: RefObject<HTMLDivElement | null>, anchor: HTMLElement | null, onClose: () => void): void {
   const closing = useRef(onClose);
@@ -71,21 +110,10 @@ function usePanelBehavior(panel: RefObject<HTMLDivElement | null>, anchor: HTMLE
     if (element === null) {
       return undefined;
     }
-    place(element, anchor);
+    const stop = watchPosition(element, anchor);
     firstField(element)?.focus({ preventScroll: true });
-    const update = () => place(element, anchor);
-    const onScroll = (event: Event) => {
-      if (!(event.target instanceof Node && element.contains(event.target))) update();
-    };
-    const observer = new ResizeObserver(update);
-    observer.observe(element);
-    if (anchor) observer.observe(anchor);
-    window.addEventListener('resize', update);
-    document.addEventListener('scroll', onScroll, true);
     return () => {
-      observer.disconnect();
-      window.removeEventListener('resize', update);
-      document.removeEventListener('scroll', onScroll, true);
+      stop();
       // Closed by "تم" or "إزالة", the focus would be lost with the panel: it goes back to the pill.
       const active = document.activeElement;
       if (anchor?.isConnected === true && (active === document.body || element.contains(active))) {
@@ -137,7 +165,7 @@ export function Panel({ title, anchor, onClose, onBack, onDone, children }: Pane
         role="dialog"
         aria-labelledby={titleId}
         onKeyDown={confirmOnEnter}
-        className="builder-panel fixed z-50 flex w-102 flex-col rounded-md border border-seam-strong bg-panel max-phone:inset-x-0 max-phone:top-auto max-phone:bottom-0 max-phone:max-h-[82dvh] max-phone:w-auto max-phone:rounded-t-sheet max-phone:rounded-b-none max-phone:border-b-0"
+        className="builder-panel fixed z-50 flex w-96 sheet:w-102 flex-col rounded-md border border-seam-strong bg-panel max-phone:inset-x-0 max-phone:top-auto max-phone:bottom-0 max-phone:max-h-[82dvh] max-phone:w-auto max-phone:rounded-t-sheet max-phone:rounded-b-none max-phone:border-b-0"
       >
         <div className="flex shrink-0 items-center gap-2 border-b border-seam px-3 py-2.5">
           {onBack !== undefined && (
@@ -161,7 +189,7 @@ export function Panel({ title, anchor, onClose, onBack, onDone, children }: Pane
 
 /** The scrolling middle of a panel. */
 export function PanelBody({ children }: { children: ReactNode }) {
-  return <div className="grid min-h-0 grid-cols-[minmax(0,1fr)] auto-rows-max content-start gap-1 overflow-y-auto overscroll-contain py-2">{children}</div>;
+  return <div className="grid min-h-0 grow grid-cols-[minmax(0,1fr)] auto-rows-max content-start gap-1 overflow-y-auto overscroll-contain py-2">{children}</div>;
 }
 
 interface FooterProps {

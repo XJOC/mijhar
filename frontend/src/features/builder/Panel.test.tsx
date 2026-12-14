@@ -19,7 +19,7 @@ test('an edge picker flips above and points back to the trigger even after clamp
 });
 
 test('a very short landscape screen or an offscreen trigger uses the viewport fallback', () => {
-  const middle = { left: 500, right: 750, top: 160, bottom: 200 };
+  const middle = { left: 340, right: 560, top: 160, bottom: 200 };
   expect(panelPosition(middle, false, 900, 360, 408)).toBeNull();
   expect(panelPosition({ ...middle, top: -52, bottom: -12 }, true, 900, 540, 408)).toBeNull();
 });
@@ -32,4 +32,12 @@ test('name fields preserve the native labelled picker, with a separate wrapping 
   expect(html).toContain(`<select id="${id ?? ''}"`);
   expect(html).toContain(`<bdi dir="ltr">${name}</bdi>`);
   expect(html).toContain(`<option selected="">${name}</option>`);
+});
+
+test('when the full editor consumes vertical space, a side placement keeps all suggestions visible', () => {
+  const rtl = panelPosition({ left: 414, right: 617, top: 257, bottom: 293 }, true, 1034, 585, 384);
+  expect(rtl).toEqual({ start: 628, tip: -17.5, side: 'after', room: 561 });
+  expect(panelPosition({ left: 416, right: 647, top: 257, bottom: 293 }, false, 1034, 585, 384))
+    .toEqual({ ...rtl, start: 24, side: 'before' });
+  expect(panelPosition({ left: 417, right: 620, top: 257, bottom: 293 }, false, 1034, 585, 384)).toEqual(rtl);
 });

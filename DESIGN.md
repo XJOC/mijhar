@@ -827,9 +827,10 @@ The same builder handles questions and dashboard cards on MySQL and MariaDB. Sta
   - A pill is removed from inside its editor ("إزالة"), never by a small "×" on the pill.
 - **Result names:** measures and breakdowns get a default result name in English snake case (`sum_total`, `month`), which the person may rename, in Arabic too.
 - **Type marks:** every column in a picker carries a 14px drawn icon and an Arabic type word: نص، رقم، تاريخ، JSON، غير ذلك. There is no "نعم أو لا" type: the schema does not tell `TINYINT(1)` from `TINYINT`, so it reads as a number. `JSON` and other types take only empty and not empty.
-- **Pickers and editors:** a panel popover with a strong-seam border and a 6px radius, 340px wide.
-  - On desktop it opens centred horizontally near the height of its pill. Stage samples can grow to 52rem. It rises 4px over 180ms. It is drawn in `body`, outside the card form, so Enter inside it never saves the card.
-  - On phones it is a bottom sheet with a 10px top radius, 44px rows, and the scrim.
+- **Pickers and editors** use a strong seam, a 6px radius and a width of 24rem or 25.5rem on wide screens. Join comparisons have 34rem and stage samples can grow to 52rem.
+  - A small pointer connects the panel to its trigger. Open below or above when there is room, beside the trigger on short screens, and centred if no side fits. Reposition on resize and outside scroll. Keep the panel within the viewport. It rises 4px over 180ms and lives in `body` outside the card form.
+  - Keep the title, search and actions accessible while the list scrolls. Rows grow to fit every line, including long identifiers. Keep the search field in place as the list filters.
+  - Phones use a bottom sheet, a 10px top radius, rows at least 44px high and a scrim. Name fields wrap the displayed identifier and reserve space at the inline end for a chevron.
   - Esc and a click outside close it without changing anything, and "تم" or "إزالة" give focus back to the pill. Enter in a field confirms.
   - An editor keeps its own copy of the choice until "تم", so the SQL and the preview change only after a confirmed choice.
   - Its footer has "إزالة" (the danger button) at start and "تم" (primary) at end. A popover is its own region, so its "تم" does not compete with the header's save.
@@ -838,11 +839,9 @@ The same builder handles questions and dashboard cards on MySQL and MariaDB. Sta
   - The related group lists each table that a foreign key reaches but that is not joined yet, headed by its key ("coupons عبر coupon_id"), with its columns indented. Picking one of those columns adds the join and the condition, measure, or breakdown in one step, when its editor says "تم". This is how a person who does not know what a join is still reaches the customer's city from an order.
   - A sum or an average lists only numeric columns, a minimum or maximum numeric and date columns, and a count of different values any column. A breakdown hides JSON columns.
 - **Joins:**
-  - "ربط جدول" lists the foreign-key suggestions, each with its table name and one sentence:
-    - many to one: "كل صف من orders مع صفه في customers، عبر customer_id"
-    - one to many: "صفوف order_items لكل صف من orders، عبر order_id. قد تتكرر صفوف orders"
-  - Suggestions come from the base table and every joined table, in both directions, each table once.
-  - Under them, "ربط يدوي": the new table, a table of the question and its column, and the matching column of the new table.
+  - "ربط جدول" groups suggested tables under the source they join to. Each row shows the table, its original name if renamed, and a left-to-right key pair. The arrow points from the foreign key to the referenced column. Reverse matches warn that rows can repeat.
+  - Include both directions from all tables already in the question, each new table once. Search table names, display labels and join keys. Distinguish an empty search from a source that has no suggested joins.
+  - "ربط يدوي" opens a separate step with a back button. The user picks the additional table explicitly or starts from an unrelated search result. Pair each table with its own column and show the equality before confirmation. On phones, stack comparison fields in expression order.
   - Choose the side to keep by name and diagram. Keep the source by default, keep matches alone, or keep all rows from the added table. Each alternative explains how it treats missing rows.
   - Each pair shows the source column, comparison and added column in reading order. Equality is the default. All pairs must hold. Up to nine more pairs allow ranges and compound keys.
   - The join check runs on demand. It compares the preserved side, the outer join and matching pairs before later filters. It reports extra rows and offers a sample of unmatched rows. A potential repeat offers a distinct count when the base has a single key.
@@ -855,7 +854,7 @@ The same builder handles questions and dashboard cards on MySQL and MariaDB. Sta
 - **Working with results**
   - Preview up to ten rows at a step without changing the question. Fold the steps to give the result more space. Undo and redo retain the last thirty changes to the question definition.
   - Select a text cell in a row query to filter by the stored value, count by that field or edit its display. In a supported chart with a single grouping, select a mark to inspect up to 100 underlying rows and return to the summary.
-  - Select a header to rename, reorder or hide the field, set its width or label sampled values. Show originals for comparison. Labels belong to this question or card. SQL, filters, raw exports and click targets keep the source values.
+  - Keep the menu chevron beside the header text and leave the resize handle at the opposite edge. Select the header to rename, reorder or hide the field, set its width or label sampled values. Show originals for comparison. Labels belong to this question or card. SQL, filters, raw exports and click targets keep the source values.
   - ID fields start compact. Select a key as text. Drag a separator or use its arrow keys to set a width between 64 and 420px. Double-click restores automatic sizing.
 - **Conditions by column type:**
   - *Text:* هو، ليس (several values, entered as chips with Enter)، يحتوي، يبدأ بـ، فارغ، غير فارغ. Values compare as stored; the field says so. "ليس" keeps rows where the column is empty (NULL), as Metabase does.

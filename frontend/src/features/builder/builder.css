@@ -24,6 +24,7 @@
 }
 
 .builder-panel {
+  block-size: var(--picker-height, auto);
   animation: builder-rise 180ms var(--ease-standard);
 }
 
@@ -76,10 +77,15 @@
   .builder-panel {
     max-block-size: min(540px, calc(100dvh - 24px));
   }
-  .builder-panel:not([data-side]) {
+  .builder-panel:not([data-side]),
+  .builder-panel:is([data-side="after"], [data-side="before"]) {
     inset: 0;
-    block-size: fit-content;
+    block-size: var(--picker-height, fit-content);
     margin: auto;
+  }
+  .builder-panel:is([data-side="after"], [data-side="before"]) {
+    inset-inline-end: auto;
+    margin-inline: 0;
   }
   .builder-panel[data-side] {
     inset-inline-start: var(--panel-start);
@@ -105,6 +111,17 @@
     inset-block-end: -6px;
     border-width: 0 1px 1px 0;
   }
+  .builder-panel:is([data-side="after"], [data-side="before"])::before {
+    inset-inline-start: -6px;
+    inset-block-start: clamp(12px, calc(50% + var(--panel-tip) - 6px), calc(100% - 24px));
+    border-width: 0 0 1px 1px;
+  }
+  .builder-panel[data-side="before"]::before {
+    inset-inline-start: auto;
+    inset-inline-end: -6px;
+  }
+  .builder-panel[data-side="after"]:dir(rtl)::before,
+  .builder-panel[data-side="before"]:dir(ltr)::before { rotate: 180deg; }
   .builder-panel:has(.join-keys) {
     inline-size: min(34rem, 90vw);
   }
