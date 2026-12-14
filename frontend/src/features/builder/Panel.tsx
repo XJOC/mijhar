@@ -10,29 +10,36 @@ import './builder.css';
 const PHONE = '(max-width: 760px)';
 const GAP_PX = 8;
 const EDGE_PX = 12;
-const TOP_PX = 64;
+const MIN_ROOM = 244;
 
-/**
- * On desktop the panel opens beside the settings column, level with its pill, so the steps stay readable
- * while it is open; on phones the classes make it a bottom sheet and no position is set.
- */
+type AnchorBox = Pick<DOMRect, 'left' | 'right' | 'top' | 'bottom'>;
+
+/** Choose a side independently of result height, so filtering cannot move the search box. */
+export function panelPosition(pill: AnchorBox, rtl: boolean, width: number, height: number, panelWidth: number) {
+  const below = height - pill.bottom - GAP_PX - EDGE_PX;
+  const above = pill.top - GAP_PX - EDGE_PX;
+  if (Math.max(above, below) < MIN_ROOM || pill.bottom <= 0 || pill.top >= height) return null;
+  const up = below < Math.min(360, above);
+  const first = rtl ? width - pill.right : pill.left;
+  const start = Math.max(EDGE_PX, Math.min(first, width - panelWidth - EDGE_PX));
+  const center = first + (pill.right - pill.left) / 2;
+  const tip = Math.max(16, Math.min(center - start, panelWidth - 16));
+  return { start, tip, side: up ? 'above' : 'below', room: up ? above : below };
+}
+
 function place(panel: HTMLElement, anchor: HTMLElement | null): void {
-  panel.style.top = '';
-  panel.style.insetInlineStart = '';
-  if (anchor === null || window.matchMedia(PHONE).matches) {
+  const position = anchor?.isConnected && !window.matchMedia(PHONE).matches
+    ? panelPosition(anchor.getBoundingClientRect(), getComputedStyle(panel).direction === 'rtl',
+      document.documentElement.clientWidth, window.innerHeight, panel.offsetWidth)
+    : null;
+  if (!position) {
+    delete panel.dataset.side;
     return;
   }
-  const column = anchor.closest('aside')?.getBoundingClientRect();
-  const pill = anchor.getBoundingClientRect();
-  const rtl = getComputedStyle(panel).direction === 'rtl';
-  if (column !== undefined) {
-    const start = rtl ? window.innerWidth - column.left : column.right;
-    panel.style.insetInlineStart = `${String(start + GAP_PX)}px`;
-  } else {
-    panel.style.insetInlineStart = `${String(Math.max(EDGE_PX, rtl ? window.innerWidth - pill.right : pill.left))}px`;
-  }
-  const room = window.innerHeight - panel.offsetHeight - EDGE_PX;
-  panel.style.top = `${String(Math.max(TOP_PX, Math.min(pill.top - 10, room)))}px`;
+  panel.dataset.side = position.side;
+  panel.style.setProperty('--panel-start', `${String(position.start)}px`);
+  panel.style.setProperty('--panel-tip', `${String(position.tip)}px`);
+  panel.style.setProperty('--panel-room', `${String(position.room)}px`);
 }
 
 interface PanelProps {
@@ -52,11 +59,6 @@ function firstField(panel: HTMLElement): HTMLElement | null {
   return panel.querySelector<HTMLElement>('input:not([type=radio]):not([type=checkbox]), select, [aria-checked=true], [aria-pressed=true], button[data-first]');
 }
 
-/**
- * A popover that holds a picker or an editor (docs/design/builder.md, Pickers and editors): 340px wide on
- * desktop, a bottom sheet with its scrim on phones. Escape and a click outside close it. It is drawn in
- * `body`, outside the card form, so Enter inside it never saves the card.
- */
 /** Placement, first focus, Escape and a click outside: everything a panel does besides drawing itself. */
 function usePanelBehavior(panel: RefObject<HTMLDivElement | null>, anchor: HTMLElement | null, onClose: () => void): void {
   const closing = useRef(onClose);
@@ -71,10 +73,19 @@ function usePanelBehavior(panel: RefObject<HTMLDivElement | null>, anchor: HTMLE
     }
     place(element, anchor);
     firstField(element)?.focus({ preventScroll: true });
-    const observer = new ResizeObserver(() => place(element, anchor));
+    const update = () => place(element, anchor);
+    const onScroll = (event: Event) => {
+      if (!(event.target instanceof Node && element.contains(event.target))) update();
+    };
+    const observer = new ResizeObserver(update);
     observer.observe(element);
+    if (anchor) observer.observe(anchor);
+    window.addEventListener('resize', update);
+    document.addEventListener('scroll', onScroll, true);
     return () => {
       observer.disconnect();
+      window.removeEventListener('resize', update);
+      document.removeEventListener('scroll', onScroll, true);
       // Closed by "تم" or "إزالة", the focus would be lost with the panel: it goes back to the pill.
       const active = document.activeElement;
       if (anchor?.isConnected === true && (active === document.body || element.contains(active))) {
@@ -126,15 +137,15 @@ export function Panel({ title, anchor, onClose, onBack, onDone, children }: Pane
         role="dialog"
         aria-labelledby={titleId}
         onKeyDown={confirmOnEnter}
-        className="builder-panel fixed z-50 flex max-h-[min(540px,calc(100vh-24px))] w-85 flex-col rounded-md border border-seam-strong bg-panel max-phone:inset-x-0 max-phone:top-auto max-phone:bottom-0 max-phone:max-h-[82vh] max-phone:w-auto max-phone:rounded-t-sheet max-phone:rounded-b-none max-phone:border-b-0"
+        className="builder-panel fixed z-50 flex w-102 flex-col rounded-md border border-seam-strong bg-panel max-phone:inset-x-0 max-phone:top-auto max-phone:bottom-0 max-phone:max-h-[82dvh] max-phone:w-auto max-phone:rounded-t-sheet max-phone:rounded-b-none max-phone:border-b-0"
       >
-        <div className="flex items-center gap-2 border-b border-seam px-3 py-2.5">
+        <div className="flex shrink-0 items-center gap-2 border-b border-seam px-3 py-2.5">
           {onBack !== undefined && (
             <IconButton label={t('builder.back')} onClick={onBack} className="-ms-1.5 size-option">
               <BuilderIcon name="back" className="rtl:rotate-0 ltr:rotate-180" />
             </IconButton>
           )}
-          <h3 id={titleId} className="min-w-0 flex-1 text-control font-semibold text-pretty">
+          <h3 id={titleId} className="min-w-0 flex-1 text-control font-semibold text-pretty wrap-anywhere">
             {title}
           </h3>
           <IconButton label={t('builder.close')} onClick={onClose} className="size-option max-phone:size-10">
@@ -150,7 +161,7 @@ export function Panel({ title, anchor, onClose, onBack, onDone, children }: Pane
 
 /** The scrolling middle of a panel. */
 export function PanelBody({ children }: { children: ReactNode }) {
-  return <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-auto py-2">{children}</div>;
+  return <div className="grid min-h-0 grid-cols-[minmax(0,1fr)] auto-rows-max content-start gap-1 overflow-y-auto overscroll-contain py-2">{children}</div>;
 }
 
 interface FooterProps {
@@ -164,7 +175,7 @@ interface FooterProps {
 /** "إزالة" at start and "تم" at end. A panel is its own region, so its "تم" does not compete with the header's save. */
 export function PanelFooter({ onRemove, onDone, doneDisabled = false, doneLabel }: FooterProps) {
   return (
-    <div className="flex items-center justify-between gap-2 border-t border-seam px-3 py-2.5">
+    <div className="flex shrink-0 items-center justify-between gap-2 border-t border-seam px-3 py-2.5">
       {onRemove === undefined ? <span /> : (
         <Button variant="danger" onClick={onRemove} className="max-phone:h-10">
           {t('builder.remove')}

@@ -7,7 +7,7 @@ import { t } from '../../i18n';
 /** A search field over a list, with its mark at the end of the line. */
 export function SearchField({ value, onChange, label }: { value: string; onChange: (text: string) => void; label: string }) {
   return (
-    <label className="mx-3 mb-1.5 flex h-field items-center gap-2 rounded-md border border-seam bg-bg px-2.5 focus-within:border-accent">
+    <label className="mx-3 mb-1.5 flex h-field shrink-0 items-center gap-2 rounded-md border border-seam bg-bg px-2.5 focus-within:border-accent">
       <input
         value={value}
         onChange={(event) => onChange(event.target.value)}
@@ -24,7 +24,7 @@ export function SearchField({ value, onChange, label }: { value: string; onChang
 
 /** A heading over a group of options: 13px muted. */
 export function GroupHeading({ children }: { children: ReactNode }) {
-  return <div className="flex items-baseline gap-2 px-3 pt-2.5 pb-1 text-label text-muted">{children}</div>;
+  return <div className="flex flex-wrap items-baseline gap-x-2 px-3 pt-1.5 pb-1 text-label text-muted">{children}</div>;
 }
 
 interface OptionProps {
@@ -43,7 +43,7 @@ export function OptionRow({ onPick, children, indent = false, checked }: OptionP
       role={checked === undefined ? undefined : 'radio'}
       aria-checked={checked}
       onClick={onPick}
-      className={`flex min-h-8.5 w-full items-center gap-2.5 py-1 pe-3 text-start text-label transition-colors duration-150 ease-standard hover:bg-panel-2 focus-visible:bg-panel-2 focus-visible:outline-offset-[-2px] aria-checked:bg-accent-wash max-phone:min-h-11 ${indent ? 'ps-9' : 'ps-3'}`}
+      className={`flex min-h-8.5 w-full min-w-0 items-center gap-2.5 py-1 pe-3 text-start text-label transition-colors duration-150 ease-standard hover:bg-panel-2 focus-visible:bg-panel-2 focus-visible:outline-offset-[-2px] aria-checked:bg-accent-wash max-phone:min-h-11 ${indent ? 'ps-9' : 'ps-3'}`}
     >
       {children}
     </button>
@@ -54,8 +54,8 @@ export function OptionRow({ onPick, children, indent = false, checked }: OptionP
 export function Field({ label, children, hint }: { label: string; children: (id: string) => ReactNode; hint?: ReactNode }) {
   const id = useId();
   return (
-    <div className="flex flex-col gap-1.5 px-3 py-1.5">
-      <label htmlFor={id} className="text-label text-muted">
+    <div className="flex min-w-0 flex-col gap-1.5 px-3 py-1.5">
+      <label htmlFor={id} className="text-label wrap-anywhere text-muted">
         {label}
       </label>
       {children(id)}
@@ -147,11 +147,15 @@ export function NameSelect({ label, value, names, onChange }: { label: string; v
   return (
     <Field label={label}>
       {(id) => (
-        <select id={id} value={value} onChange={(event) => onChange(event.target.value)} dir="ltr" className={`${SELECT_CLASS} font-mono text-code`}>
-          {names.map((name) => (
-            <option key={name}>{name}</option>
-          ))}
-        </select>
+        <span className="relative flex min-h-field items-center gap-2 rounded-md border border-seam bg-bg px-2.5 py-1 hover:border-seam-strong focus-within:border-accent max-phone:min-h-11">
+          {/* Native selects clip long identifiers. Mirror the value so it can wrap without hiding the arrow. */}
+          <span aria-hidden="true" className="min-w-0 flex-1 font-mono text-code wrap-anywhere"><bdi dir="ltr">{value}</bdi></span>
+          <Icon name="chevronDown" size={18} className="text-ink-2" />
+          <select id={id} value={value} onChange={(event) => onChange(event.target.value)} dir="ltr"
+            className="absolute inset-0 h-full w-full cursor-pointer bg-panel font-mono text-ink opacity-0">
+            {names.map((name) => <option key={name}>{name}</option>)}
+          </select>
+        </span>
       )}
     </Field>
   );

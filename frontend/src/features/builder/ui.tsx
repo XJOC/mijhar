@@ -11,7 +11,7 @@ import { isComputedRef } from './refs';
 /** A raw table or column name: JetBrains Mono, left to right and isolated inside Arabic text. */
 export function Id({ children, className = '' }: { children: ReactNode; className?: string }) {
   return (
-    <bdi dir="ltr" className={`font-mono text-mono-small ${className}`}>
+    <bdi dir="ltr" className={`font-mono text-mono-small wrap-anywhere ${className}`}>
       {children}
     </bdi>
   );
@@ -25,7 +25,7 @@ export function NameView({ name, struck = false }: { name: DisplayName; struck?:
   }
   return (
     <>
-      <span className={strike}>{name.text}</span> <Id className={`text-muted ${strike}`}>{name.original}</Id>
+      <span className={`wrap-anywhere ${strike}`}>{name.text}</span> <Id className={`text-muted ${strike}`}>{name.original}</Id>
     </>
   );
 }
