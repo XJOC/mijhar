@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useMemo, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router';
 
 import type { DashboardView, FilterValues, Tab, Widget } from '../../api/types';
@@ -116,6 +116,12 @@ function useOpenTab(dashboard: DashboardView, params: URLSearchParams) {
   const widgets = useMemo(() => orderWidgets(dashboard.widgets), [dashboard.widgets]);
   const { tab, missing } = useMemo(() => resolveOpenTab(dashboard.tabs, params.get('tab')), [dashboard.tabs, params]);
   const shown = useMemo(() => tabWidgets(widgets, tab), [widgets, tab]);
+  useEffect(() => {
+    // Start the renderer alongside the queries. A failed load belongs to the card boundary.
+    if (shown.some(({ chart_type }) => ['line', 'area', 'pie', 'bar', 'combo', 'waterfall'].includes(chart_type))) {
+      void import('./charts/register').catch(() => undefined);
+    }
+  }, [shown]);
   return { tab, missing, shown };
 }
 

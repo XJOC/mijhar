@@ -10,6 +10,7 @@ mod convert;
 mod dashboard_filters;
 mod export;
 mod field_filter;
+mod filter_defaults;
 mod filter_values;
 mod labels;
 mod mailings;

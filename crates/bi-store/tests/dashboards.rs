@@ -15,6 +15,7 @@ fn filter(name: &str, kind: FilterKind) -> DashboardFilter {
         kind,
         multiple: kind == FilterKind::Text,
         allowed_values: vec!["a".to_owned(), "b".to_owned()],
+        default_values: Vec::new(),
         values_query: None,
         range_to: None,
     }

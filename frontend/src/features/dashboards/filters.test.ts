@@ -79,3 +79,26 @@ describe('isListFilter', () => {
     expect(isListFilter(filter('city'))).toBe(false);
   });
 });
+
+describe('imported dashboard defaults', () => {
+  const city = { ...CITY, default_values: ['جدة'] };
+  const period = { ...FROM, default_values: ['2025-05-22'] };
+  const filters = [city, period];
+
+  it('starts with each missing filter and respects an explicit URL value, even an empty one', () => {
+    const link = new URLSearchParams('tab=2&card=4');
+    expect(readFilterValues(filters, link)).toEqual({ city: ['جدة'], from: ['2025-05-22'] });
+    link.set('city', 'الرياض');
+    expect(readFilterValues(filters, link)).toEqual({ city: ['الرياض'], from: ['2025-05-22'] });
+    link.set('city', '');
+    expect(readFilterValues(filters, link)).toEqual({ city: [], from: ['2025-05-22'] });
+  });
+
+  it('preserves clearing through switching tabs and reloading without changing old links', () => {
+    const start = new URLSearchParams('city=جدة&tab=2&card=4&tags=old');
+    const next = writeFilterValues([...filters, TAGS], {}, start);
+    next.set('tab', '3');
+    expect(next.toString()).toBe('tab=3&card=4&city=&from=');
+    expect(readFilterValues(filters, new URLSearchParams(next.toString()))).toEqual({ city: [], from: [] });
+  });
+});

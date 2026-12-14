@@ -108,6 +108,9 @@ pub(super) fn details(f: &mut Formatter<'_>, planned: &PlannedDashboard) -> fmt:
         let what = kind.description();
         writeln!(f, "  * «{title}»: {what} لا يُنقل")?;
     }
+    for label in &planned.values.applied {
+        writeln!(f, "  * الفلتر «{label}» تُنقل قيمته الافتراضية للوحة الجديدة")?;
+    }
     for label in &planned.values.defaults {
         writeln!(
             f,

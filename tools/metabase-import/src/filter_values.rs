@@ -54,6 +54,7 @@ impl Source {
 pub(crate) struct ValueNotes {
     /// Filters whose Metabase default was not moved.
     pub(crate) defaults: Vec<String>,
+    pub(crate) applied: Vec<String>,
     pub(crate) left_out: Vec<(String, ValuesSkip)>,
 }
 
@@ -64,14 +65,6 @@ pub(crate) fn apply(
     source: &Source,
     notes: &mut ValueNotes,
 ) {
-    let has_default = match &parameter.default {
-        Value::Null => false,
-        Value::Array(items) => !items.is_empty(),
-        _ => true,
-    };
-    if has_default {
-        notes.defaults.push(filter.label.clone());
-    }
     if parameter.is_multi_select == Some(false) {
         filter.multiple = false;
     }
@@ -109,7 +102,7 @@ fn static_list(config: &Value) -> Vec<String> {
         .collect()
 }
 
-fn text(value: &Value) -> Option<String> {
+pub(crate) fn text(value: &Value) -> Option<String> {
     match value {
         Value::String(text) => Some(text.clone()),
         Value::Number(number) => Some(number.to_string()),
@@ -152,6 +145,7 @@ mod tests {
             kind,
             multiple: kind == FilterKind::Text,
             allowed_values: Vec::new(),
+            default_values: Vec::new(),
             values_query: None,
             range_to: None,
         }
@@ -179,7 +173,14 @@ mod tests {
     fn run(kind: FilterKind, extra: Value, source: Source) -> (DashboardFilter, ValueNotes) {
         let mut filter = filter(kind);
         let mut notes = ValueNotes::default();
-        apply(&mut filter, &parameter(extra), &source, &mut notes);
+        let p = parameter(extra);
+        apply(&mut filter, &p, &source, &mut notes);
+        crate::filter_defaults::apply(
+            std::slice::from_ref(&p),
+            &[crate::filter_defaults::Binding::new(Some(&p), None)],
+            std::slice::from_mut(&mut filter),
+            &mut notes,
+        );
         (filter, notes)
     }
 

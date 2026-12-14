@@ -1,7 +1,7 @@
 import type { Dashboard, DashboardFilter, DashboardUpdate, FilterKind } from '../../api/types';
 import type { MessageKey } from '../../i18n';
 import { isBlank } from '../admin/validate';
-import { filtersToSend, isListFilter } from '../dashboards/filters';
+import { filtersToSend, isListFilter, splitValues } from '../dashboards/filters';
 
 /** Where the viewer's values come from: typed by them, a fixed list, or a query. */
 export type ValuesSource = 'typed' | 'fixed' | 'query';
@@ -29,6 +29,8 @@ export interface FilterDraft {
    * form would make of it.
    */
   kept?: DashboardFilter;
+  /** Imported defaults belong to the saved variable and its values source. */
+  initial?: DashboardFilter;
 }
 
 export const FILTER_KINDS: readonly FilterKind[] = ['text', 'number', 'date'];
@@ -63,6 +65,7 @@ export function toDrafts(filters: readonly DashboardFilter[]): FilterDraft[] {
     queryProjectId: filter.values_query?.project_id ?? null,
     querySql: filter.values_query?.sql ?? '',
     rangeTo: filter.range_to ?? '',
+    ...(filter.default_values?.length ? { initial: filter } : {}),
   }));
 }
 
@@ -182,6 +185,17 @@ export function validateRange(drafts: readonly FilterDraft[]): (MessageKey | und
   });
 }
 
+function keepDefaults(draft: FilterDraft, next: DashboardFilter) {
+  const original = draft.initial;
+  const defaults = original?.default_values;
+  if (!original || !defaults?.length || original.name !== next.name || original.kind !== next.kind) return;
+  if (sourceOf(original) !== draft.source || (!next.multiple && defaults.length > 1)) return;
+  if (draft.source === 'typed' && next.multiple && defaults.some((value) => splitValues(value)[0] !== value)) return;
+  if (next.allowed_values.length && !defaults.every((value) => next.allowed_values.includes(value))) return;
+  if (original.values_query?.project_id !== next.values_query?.project_id || original.values_query?.sql !== next.values_query?.sql) return;
+  next.default_values = defaults;
+}
+
 /** A blank label falls back to the name, so the viewer never sees an unnamed filter. */
 export function toFilters(drafts: readonly FilterDraft[]): DashboardFilter[] {
   return drafts.map((draft) => {
@@ -190,7 +204,7 @@ export function toFilters(drafts: readonly FilterDraft[]): DashboardFilter[] {
     }
     const name = draft.name.trim();
     const label = draft.label.trim();
-    return {
+    const next: DashboardFilter = {
       name,
       label: label === '' ? name : label,
       kind: draft.kind,
@@ -198,6 +212,8 @@ export function toFilters(drafts: readonly FilterDraft[]): DashboardFilter[] {
       ...sourceFields(draft),
       ...rangeField(draft),
     };
+    keepDefaults(draft, next);
+    return next;
   });
 }
 

@@ -62,6 +62,15 @@ fn export(dir: &Path) -> TestResult<()> {
     Ok(())
 }
 
+// A second import must leave existing boards alone even if the source changed.
+fn change_source(dir: &Path) -> TestResult<()> {
+    let file = dir.join("dashboards/82.json");
+    let mut source: serde_json::Value = serde_json::from_slice(&fs::read(&file)?)?;
+    source["parameters"][0]["default"] = json!(["store"]);
+    fs::write(file, source.to_string())?;
+    Ok(())
+}
+
 async fn orders() -> TestResult<SqliteConnection> {
     let mut data = SqliteConnection::connect("sqlite::memory:").await?;
     sqlx::raw_sql(
@@ -108,30 +117,33 @@ async fn check_counts(
     Ok(())
 }
 
+fn import_board(app: &Mijhar, dir: &Path) -> TestResult<String> {
+    stdout(
+        Command::new(env!("CARGO_BIN_EXE_metabase-import"))
+            .arg("--export")
+            .arg(dir)
+            .arg("--db")
+            .arg(&app.db)
+            .args(["--map", "2=shop", "--apply"])
+            .output(),
+    )
+}
+
 #[tokio::test]
 async fn a_shared_distinct_count_keeps_its_groups_and_optional_filter() -> TestResult<()> {
     let app = Mijhar::new().await?;
     let dir = tempfile::tempdir()?;
     export(dir.path())?;
-    let import = || {
-        stdout(
-            Command::new(env!("CARGO_BIN_EXE_metabase-import"))
-                .arg("--export")
-                .arg(dir.path())
-                .arg("--db")
-                .arg(&app.db)
-                .args(["--map", "2=shop", "--apply"])
-                .output(),
-        )
-    };
+    let import = || import_board(&app, dir.path());
     let report = import()?;
-    assert!(report.contains("«Channel» له قيمة افتراضية في Metabase، ولا تُنقل"));
+    assert!(report.contains("«Channel» تُنقل قيمته الافتراضية"));
     let overview = &app.cards("Overview").await?[TITLE];
     let filtered = &app.cards("By channel").await?[TITLE];
     assert!(shows(overview).is_some());
     assert_eq!(shows(overview), shows(filtered));
     assert!(app.filters("Overview").await?.is_empty());
     let board = dashboards::get(&app.pool, filtered.dashboard_id).await?;
+    assert_eq!(board.filters[0].default_values, ["web"]);
     assert_eq!(filtered.chart_type, ChartType::Bar);
     assert_eq!(filtered.visual_config.x.as_deref(), Some("status"));
     assert_eq!(filtered.visual_config.y, ["count"]);
@@ -140,7 +152,16 @@ async fn a_shared_distinct_count_keeps_its_groups_and_optional_filter() -> TestR
     let all = [("A", 2), ("B", 2), ("C", 0)];
     // Widget runs declare filters absent from the dashboard as unset.
     let own = widgets::get(&app.pool, overview.id).await?.question_filters;
+    assert!(own[0].default_values.is_empty());
     check_counts(&mut data, &overview.sql_query, &own, &[], &all).await?;
+    check_counts(
+        &mut data,
+        &filtered.sql_query,
+        &board.filters,
+        &board.filters[0].default_values,
+        &[("A", 1), ("B", 1), ("C", 0)],
+    )
+    .await?;
     for (channels, expected) in [
         (vec![], all),
         (vec!["web".to_owned()], [("A", 1), ("B", 1), ("C", 0)]),
@@ -156,7 +177,10 @@ async fn a_shared_distinct_count_keeps_its_groups_and_optional_filter() -> TestR
         .await?;
     }
 
+    change_source(dir.path())?;
     import()?;
+    let again = dashboards::get(&app.pool, filtered.dashboard_id).await?;
+    assert_eq!(again.filters, board.filters);
     let saved = app.saved().await?;
     assert_eq!(saved.len(), 1);
     assert_eq!(Some(saved[0].1.id), shows(overview));

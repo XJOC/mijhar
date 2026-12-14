@@ -261,6 +261,8 @@ export interface DashboardFilter {
   kind: FilterKind;
   multiple: boolean;
   allowed_values: string[];
+  /** Used for the initial view only when the URL omits this dashboard filter. */
+  default_values?: string[];
   /**
    * Absent or null means no query. A filter has a typed box (neither list),
    * a fixed list (`allowed_values`) or a query list (`values_query`); the

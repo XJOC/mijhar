@@ -36,7 +36,9 @@ export function readFilterValues(filters: readonly DashboardFilter[], params: UR
   const values: FilterValues = {};
   for (const filter of filters) {
     const allowed = filter.allowed_values;
-    const list = [...new Set(params.getAll(filter.name))].filter(
+    // An explicit empty URL value means the viewer cleared the default.
+    const initial = params.has(filter.name) ? params.getAll(filter.name) : filter.default_values ?? [];
+    const list = [...new Set(initial)].filter(
       (value) => !isBlank(value) && (allowed.length === 0 || allowed.includes(value)),
     );
     values[filter.name] = filter.multiple ? list : list.slice(0, 1);
@@ -57,6 +59,9 @@ export function writeFilterValues(
       if (!isBlank(value)) {
         next.append(filter.name, value);
       }
+    }
+    if (filter.default_values?.length && !next.has(filter.name)) {
+      next.set(filter.name, '');
     }
   }
   return next;

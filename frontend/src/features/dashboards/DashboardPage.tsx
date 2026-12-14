@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useParams } from 'react-router';
 
 import { t } from '../../i18n';
+import { loadDashboardScreen } from '../../startup';
 import { DashboardSkeleton } from './DashboardSkeleton';
 import { ErrorBoundary, FailureNotice } from './ErrorBoundary';
 import { PagePadding } from './PagePadding';
@@ -17,7 +18,8 @@ function DashboardRoute() {
   const dashboard = useDashboard(id, valid);
   const screen = useQuery({
     queryKey: ['dashboard-screen'],
-    queryFn: async () => (await import('./DashboardScreen')).DashboardScreen,
+    queryFn: loadDashboardScreen,
+    staleTime: Infinity,
   });
   if (screen.isError) {
     throw screen.error;

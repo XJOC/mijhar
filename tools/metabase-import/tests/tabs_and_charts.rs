@@ -81,6 +81,7 @@ fn filters_hold_their_values(dashboard: &Dashboard, project_id: i64) {
     let tier = &dashboard.filters[1];
     assert_eq!(tier.allowed_values, ["gold", "silver", "bronze"]);
     assert!(!tier.multiple);
+    assert_eq!(tier.default_values, ["gold"]);
 }
 
 fn reports_what_moved_and_what_did_not(report: &str) {
@@ -94,7 +95,7 @@ fn reports_what_moved_and_what_did_not(report: &str) {
         "تبويب «Empty» لم يُنشأ",
         "«card 3» صارت kpi",
         "«card 1»: التكديس لا يُنقل",
-        "الفلتر «Tier» له قيمة افتراضية",
+        "الفلتر «Tier» تُنقل قيمته الافتراضية",
     ] {
         assert!(report.contains(line), "missing {line:?} in:\n{report}");
     }
