@@ -85,17 +85,21 @@ fn is_formula_start(b: u8) -> bool {
 /// cell, and a `\n` or `\r` inside a quoted cell can also start a new one, so
 /// the text after each of them is guarded the same way as the start.
 fn push_field(buf: &mut RowBuffer, s: &str, guard: bool) {
-    let formula = guard && s.as_bytes().first().copied().is_some_and(is_formula_start);
-    let quoted = s.contains([',', '"', '\r', '\n']);
+    let bytes = s.as_bytes();
+    let quoted = bytes
+        .iter()
+        .any(|b| matches!(b, b',' | b'"' | b'\r' | b'\n'));
     if quoted {
         buf.push(b"\"");
     }
-    if formula {
+    if guard && bytes.first().copied().is_some_and(is_formula_start) {
         buf.push(b"'");
     }
-    // Every byte that triggers a write is ASCII, so cutting the text at one
-    // never splits a multi-byte character.
-    let bytes = s.as_bytes();
+    // Unquoted text can still start a formula after Excel's list separator.
+    if !quoted && (!guard || !bytes.contains(&b';')) {
+        buf.push(bytes);
+        return;
+    }
     let mut start = 0;
     for (i, &b) in bytes.iter().enumerate() {
         if b == b'"' {
@@ -159,6 +163,8 @@ mod tests {
     fn every_formula_prefix_in_text_is_guarded() {
         let cases = [
             ("=1+2", "'=1+2"),
+            ("=نص عربي", "'=نص عربي"),
+            ("بيان;=1", "بيان;'=1"),
             ("+1", "'+1"),
             ("-1", "'-1"),
             ("@SUM(A1)", "'@SUM(A1)"),
