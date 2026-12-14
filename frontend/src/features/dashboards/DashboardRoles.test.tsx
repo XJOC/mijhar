@@ -7,6 +7,7 @@ import type { DashboardView, Me, Widget, WorkspaceTree } from '../../api/types';
 import { t } from '../../i18n';
 import { ME_QUERY_KEY } from '../auth/useMe';
 import { WORKSPACE_TREE_KEY } from '../workspace/useWorkspaceTree';
+import { DashboardPage } from './DashboardPage';
 import { DashboardScreen } from './DashboardScreen';
 import { dashboardQueryKey } from './useDashboard';
 import { widgetRunKey } from './useWidgetRun';
@@ -60,6 +61,7 @@ const tree: WorkspaceTree = {
 
 function render(me: Me, view: DashboardView): string {
   const client = new QueryClient();
+  client.setQueryData(['dashboard-screen'], () => DashboardScreen);
   client.setQueryData(ME_QUERY_KEY, me);
   client.setQueryData(dashboardQueryKey(3), view);
   client.setQueryData(WORKSPACE_TREE_KEY, tree);
@@ -70,7 +72,7 @@ function render(me: Me, view: DashboardView): string {
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={['/dashboards/3']}>
         <Routes>
-          <Route path="/dashboards/:id" element={<DashboardScreen />} />
+          <Route path="/dashboards/:id" element={<DashboardPage />} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,

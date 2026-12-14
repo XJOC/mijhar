@@ -6,6 +6,7 @@ import { expect, test } from 'vitest';
 import type { DashboardView, Me, Widget, WorkspaceTree } from '../../api/types';
 import { ME_QUERY_KEY } from '../auth/useMe';
 import { WORKSPACE_TREE_KEY } from '../workspace/useWorkspaceTree';
+import { DashboardPage } from './DashboardPage';
 import { DashboardScreen } from './DashboardScreen';
 import { dashboardQueryKey } from './useDashboard';
 import { widgetRunKey } from './useWidgetRun';
@@ -47,6 +48,7 @@ const viewer: Me = { id: 2, email: 'viewer@example.com', name: '', role: 'viewer
 
 function renderBoard(me: Me = admin, dashboard: DashboardView = dashboardFor(me)): string {
   const client = new QueryClient();
+  client.setQueryData(['dashboard-screen'], () => DashboardScreen);
   client.setQueryData(ME_QUERY_KEY, me);
   client.setQueryData(dashboardQueryKey(3), dashboard);
   client.setQueryData(WORKSPACE_TREE_KEY, tree);
@@ -56,7 +58,7 @@ function renderBoard(me: Me = admin, dashboard: DashboardView = dashboardFor(me)
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={['/dashboards/3']}>
         <Routes>
-          <Route path="/dashboards/:id" element={<DashboardScreen />} />
+          <Route path="/dashboards/:id" element={<DashboardPage />} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -99,4 +101,20 @@ test('an arranged board puts each card in its saved cell above 760px; an unarran
   expect(html).toContain('--card-col:3;--card-row:1');
   expect(html).toContain('--card-col:1;--card-row:2');
   expect(html).toContain('phone:col-start-(--card-col)');
+});
+
+test('the first render registers the dashboard definition while its screen is still loading', () => {
+  const client = new QueryClient();
+  const html = renderToStaticMarkup(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={['/dashboards/3']}>
+        <Routes>
+          <Route path="/dashboards/:id" element={<DashboardPage />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  expect(html).toContain('aria-busy="true"');
+  expect(client.getQueryState(['dashboard-screen'])?.status).toBe('pending');
+  expect(client.getQueryState(dashboardQueryKey(3))?.status).toBe('pending');
 });

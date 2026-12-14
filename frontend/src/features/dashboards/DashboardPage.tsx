@@ -5,10 +5,16 @@ import { t } from '../../i18n';
 import { DashboardSkeleton } from './DashboardSkeleton';
 import { ErrorBoundary, FailureNotice } from './ErrorBoundary';
 import { PagePadding } from './PagePadding';
+import { useDashboard } from './useDashboard';
 
 // Keep the route's loading feedback independent of React's Suspense reveal
 // delay. The browser already caches the module after its first import.
 function DashboardRoute() {
+  const id = Number(useParams().id);
+  const valid = Number.isSafeInteger(id) && id > 0;
+  // Start the definition alongside the screen. Keep a single observer so a
+  // fast failure isn't retried automatically when the screen mounts.
+  const dashboard = useDashboard(id, valid);
   const screen = useQuery({
     queryKey: ['dashboard-screen'],
     queryFn: async () => (await import('./DashboardScreen')).DashboardScreen,
@@ -17,7 +23,7 @@ function DashboardRoute() {
     throw screen.error;
   }
   const Screen = screen.data;
-  return Screen ? <Screen /> : <DashboardSkeleton />;
+  return Screen ? <Screen dashboard={valid ? dashboard : null} /> : <DashboardSkeleton />;
 }
 
 export function DashboardPage() {

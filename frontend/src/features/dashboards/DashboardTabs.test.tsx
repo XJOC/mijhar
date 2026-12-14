@@ -8,6 +8,7 @@ import type { DashboardView, Me, Tab, Widget, WorkspaceTree } from '../../api/ty
 import { t } from '../../i18n';
 import { ME_QUERY_KEY } from '../auth/useMe';
 import { WORKSPACE_TREE_KEY } from '../workspace/useWorkspaceTree';
+import { DashboardPage } from './DashboardPage';
 import { DashboardScreen } from './DashboardScreen';
 import { dashboardQueryKey } from './useDashboard';
 import { useWidgetRun, widgetRunKey } from './useWidgetRun';
@@ -73,6 +74,7 @@ interface Options {
 
 function render({ tabs = [OVERVIEW, CITIES, NOTES], widgets = THREE_TABS, me = admin, search = '' }: Options = {}): string {
   const client = new QueryClient();
+  client.setQueryData(['dashboard-screen'], () => DashboardScreen);
   const view: DashboardView = { id: 3, folder_id: 1, title: 'Sales', description: '', filters: [], tabs, widgets, can_build: me.role === 'admin', lock: null, delete_lock: null, filters_locked: false };
   client.setQueryData(ME_QUERY_KEY, me);
   client.setQueryData(dashboardQueryKey(3), view);
@@ -81,7 +83,7 @@ function render({ tabs = [OVERVIEW, CITIES, NOTES], widgets = THREE_TABS, me = a
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[`/dashboards/3${search}`]}>
         <Routes>
-          <Route path="/dashboards/:id" element={<DashboardScreen />} />
+          <Route path="/dashboards/:id" element={<DashboardPage />} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
