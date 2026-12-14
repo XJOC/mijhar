@@ -39,3 +39,10 @@ test('a pie with a negative slice explains the issue in the PDF before drawing a
   const html = cardInside({ widget: { ...widget, chart_type: 'pie' }, run: { status: 'ok', result, ranAt: 0 } }, ctx);
   expect(html).toContain(t('chart.pie_negative'));
 });
+
+test.each(['bar', 'hbar'] as const)('PDF %s labels preserve large decimal cells', (chart_type) => {
+  const result = { columns: ['city', 'total'], rows: [['a', '9007199254740993.20'], ['b', '-9007199254740992.10']], truncated: false };
+  const html = cardInside({ widget: { ...widget, chart_type }, run: { status: 'ok', result, ranAt: 0 } }, ctx);
+  expect(html).toContain('9,007,199,254,740,993.20');
+  expect(html).toContain('−9,007,199,254,740,992.10');
+});
