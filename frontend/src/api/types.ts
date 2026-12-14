@@ -62,12 +62,8 @@ export interface WorkspaceFolder {
   dashboards: WorkspaceDashboard[];
 }
 
-export interface WorkspaceDatabase {
+export interface WorkspaceDatabase extends Pick<Project, 'id' | 'name' | 'kind' | 'is_active'> {
   builder_only?: boolean;
-  id: number;
-  name: string;
-  kind: SourceKind;
-  is_active: boolean;
 }
 
 export interface WorkspaceDashboard {
