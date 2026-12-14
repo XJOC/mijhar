@@ -47,11 +47,14 @@ function render(def: BuilderDef, state: 'ready' | 'loading' | 'failed' = 'ready'
 
 const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 
-test('a new question offers a table and dims the later steps, saying why', () => {
+test('a new question searches real tables directly and offers ready questions before later steps', () => {
   const html = render(emptyDef());
   expect(html).toContain(t('builder.pick_table'));
-  expect(html.match(/aria-disabled="true"/g)).toHaveLength(3);
-  expect(text(html).split(t('builder.after_table'))).toHaveLength(4);
+  expect(html).toContain(t('builder.search_table'));
+  expect(html).toContain(t('builder.starters'));
+  expect(html).toContain('customers');
+  expect(html).not.toContain(t('builder.step.summary'));
+  expect(html).not.toContain(t('builder.step.conditions'));
   expect(html).not.toContain(t('builder.join_add'));
 });
 

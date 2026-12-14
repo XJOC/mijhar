@@ -18,7 +18,7 @@ interface PillProps {
 // docs/design/builder.md, Pills: 32px (40 on phones), the ground colour, a 1px seam, a 4px radius. Hover and
 // the linked state fill with the raised panel; the open one takes the accent ring; a gone one turns coral.
 const PILL =
-  'inline-flex min-h-control max-w-full flex-wrap items-center gap-x-1.5 gap-y-0.5 rounded-sm border bg-bg px-2.5 py-0.75 text-start text-label text-ink transition-colors duration-150 ease-standard hover:border-seam-strong hover:bg-panel-2 aria-expanded:border-accent aria-expanded:shadow-[inset_0_0_0_1px_var(--color-accent)] max-phone:min-h-10';
+  'question-pill inline-flex min-h-control max-w-full flex-wrap items-center gap-x-1.5 gap-y-0.5 rounded-sm border bg-bg px-2.5 py-0.75 text-start text-label text-ink transition-colors duration-150 ease-standard hover:border-seam-strong hover:bg-panel-2 aria-expanded:border-accent aria-expanded:shadow-[inset_0_0_0_1px_var(--color-accent)] max-phone:min-h-10';
 
 /** One choice of the question as a button that opens its editor. */
 export function Pill({ linkKey, open = false, bad = false, onOpen, children }: PillProps) {
@@ -70,7 +70,7 @@ interface AddProps {
 export function AddButton({ onOpen, children, icon = 'plus', wide = false, disabled = false }: AddProps) {
   const shape = wide
     ? 'h-field w-full justify-center border border-seam-strong text-ink'
-    : 'h-control px-2 text-ink-2 hover:bg-panel-2 hover:text-ink';
+    : 'question-add min-h-control border border-dashed px-2.5 py-1 text-ink-2 hover:bg-panel-2 hover:text-ink';
   return (
     <button
       type="button"

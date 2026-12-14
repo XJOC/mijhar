@@ -1,5 +1,4 @@
 import { t } from '../../i18n';
-import { useSubjectText } from '../questions/words';
 import { useBuilderEnv } from './BuilderContext';
 import type { Missing } from './missing';
 import { sourceKey } from './missing';
@@ -21,7 +20,7 @@ export function StepConditions({ openKey, onOpen, missing }: StepProps) {
   const { def } = useBuilderEnv();
   const gone = new Set(missing.map((item) => sourceKey(item.source)));
   return (
-    <StepSection title="builder.step.conditions">
+    <StepSection title="builder.step.conditions" stage={def.conditions.length ? 'filter' : undefined}>
       <Pills>
         {def.conditions.map((condition, index) => {
           const key = `condition:${String(index)}`;
@@ -50,11 +49,9 @@ export function StepConditions({ openKey, onOpen, missing }: StepProps) {
 /** "التلخيص": what to calculate and what to break it down by. With neither, the card shows rows as they are. */
 export function StepSummary({ openKey, onOpen, missing }: StepProps) {
   const { def } = useBuilderEnv();
-  const words = useSubjectText();
   const gone = new Set(missing.map((item) => sourceKey(item.source)));
   return (
-    <StepSection title="builder.step.summary">
-      <SubLabel>{t('builder.measure_calc')}</SubLabel>
+    <StepSection title="builder.step.summary" stage={def.breakdowns.length + def.measures.length ? 'summary' : undefined}>
       <Pills>
         {def.measures.map((measure, index) => {
           const key = `measure:${String(index)}`;
@@ -68,7 +65,7 @@ export function StepSummary({ openKey, onOpen, missing }: StepProps) {
           {def.measures.length > 0 ? t('builder.measure_another') : t('builder.measure_add')}
         </AddButton>
       </Pills>
-      <SubLabel>{t('builder.breakdown_label')}</SubLabel>
+      <SubLabel>{t('builder.group_by')}</SubLabel>
       <Pills>
         {def.breakdowns.map((breakdown, index) => {
           const key = `breakdown:${String(index)}`;
@@ -83,7 +80,6 @@ export function StepSummary({ openKey, onOpen, missing }: StepProps) {
         </AddButton>
       </Pills>
       <MissingNotes missing={missing} kinds={['measure', 'breakdown']} />
-      {def.measures.length + def.breakdowns.length === 0 && <Hint>{words('builder.no_summary')}</Hint>}
     </StepSection>
   );
 }
@@ -118,7 +114,6 @@ export function StepOrder({ openKey, onOpen, missing }: StepProps) {
         </Pill>
       </Pills>
       <MissingNotes missing={missing} kinds={['sort']} />
-      {def.limit === null && <Hint>{t('builder.limit_hint_none')}</Hint>}
     </StepSection>
   );
 }

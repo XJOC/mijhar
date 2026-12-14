@@ -2,25 +2,25 @@ import type { ReactNode } from 'react';
 
 import { t, type MessageKey } from '../../i18n';
 import { Skeleton } from '../../components/Skeleton';
-import { Hint } from './ui';
+import { useBuilderEnv } from './BuilderContext';
+import { StagePreview } from './StagePreview';
+import { stageQuery, type Stage } from './stageQuery';
 
 interface StepProps {
   title: MessageKey;
-  /** Before a table is chosen the later steps dim to 55% and say why. */
-  dim?: boolean;
+  stage?: Stage | undefined;
   children?: ReactNode;
 }
 
-/** One of the four steps: a 13px ink-2 heading over its choices, and a seam below (docs/design/builder.md, Steps). */
-export function StepSection({ title, dim = false, children }: StepProps) {
+export function StepSection({ title, stage, children }: StepProps) {
+  const { def, values } = useBuilderEnv();
+  const tone = title === 'builder.step.conditions' ? 'filter' : title === 'builder.step.summary' ? 'summary' : title === 'builder.step.order' ? 'order' : 'data';
   return (
-    <section
-      aria-label={t(title)}
-      aria-disabled={dim ? true : undefined}
-      className={`flex flex-col gap-2 border-b border-seam px-4 pt-2.5 pb-3 last:border-b-0 max-phone:px-3.5 ${dim ? 'opacity-55' : ''}`}
-    >
-      <h2 className="text-label font-medium text-ink-2">{t(title)}</h2>
-      {dim ? <Hint>{t('builder.after_table')}</Hint> : children}
+    <section aria-label={t(title)} data-step={tone}
+      className="question-step grid grid-cols-[7rem_minmax(0,1fr)_auto] items-center gap-2 border-b border-seam px-6 py-3 max-sheet:px-4 max-phone:grid-cols-[minmax(0,1fr)_auto] max-phone:px-3.5 max-phone:py-2">
+      <h2 className="text-control font-semibold">{t(title)}</h2>
+      <div className="flex min-w-0 flex-wrap items-center gap-2 max-phone:col-span-2 max-phone:row-start-2">{children}</div>
+      {stage !== undefined && <StagePreview key={JSON.stringify([def, values])} query={stageQuery(def, stage)} />}
     </section>
   );
 }
