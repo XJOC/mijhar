@@ -18,6 +18,7 @@ import { LimitPanel, SortPanel } from './OrderPanels';
 import type { PanelState } from './panelState';
 import { TablePanel } from './TablePanel';
 import type { ValueSuggestions } from './useValueSuggestions';
+import { validateBuilderDef } from './validate';
 
 /** The open panel and the pill it came from. */
 export interface OpenState {
@@ -80,6 +81,21 @@ function ColumnPickers(props: RouterProps) {
 }
 
 /** The panels of the first step: the table, the joins, the computed columns and the row columns. */
+/** Only add unambiguous fields to a new projection. Keep an explicit selection intact. */
+function addTable(env: BuilderEnv, join: BuilderJoin) {
+  const next = ops.saveJoin(env.def, null, join);
+  if (ops.hasSummary(next) || next.columns.length || next.joins.length !== 1) return next;
+  const table = env.schema.tables.find((item) => item.name === next.table);
+  const related = env.schema.tables.find((item) => item.name === join.table);
+  if (!table || !related || table.columns.length >= 200) return next;
+  const base = table.columns.map(({ name }) => ({ table: table.name, name }));
+  const extra = related.columns.filter((field) => !field.primary_key && /^(?:name|title|city|category|region|label|country|full_name|display_name)$/i.test(field.name) && !base.some((c) => c.name === field.name)
+    && ['varchar', 'char', 'enum'].includes(field.type.toLowerCase())).slice(0, Math.min(3, 200 - base.length));
+  if (!extra.length) return next;
+  const expanded = { ...next, columns: [...base, ...extra.map(({ name }) => ({ table: related.name, name }))] };
+  return validateBuilderDef(expanded).length ? next : expanded;
+}
+
 function DataPanels(props: RouterProps) {
   const { env, anchor, close, done } = useFlow(props);
   const { def } = env;
@@ -88,12 +104,12 @@ function DataPanels(props: RouterProps) {
     case 'table':
       return <TablePanel anchor={anchor} current={def.table} hasChoices={!ops.isBare(def)} onPick={(table) => done(ops.withTable(def, table))} onClose={close} />;
     case 'join-add':
-      return <JoinAddPanel anchor={anchor} onAdd={(join) => done(ops.saveJoin(def, null, join))} onClose={close} />;
+      return <JoinAddPanel anchor={anchor} onAdd={(join) => done(addTable(env, join))} onClose={close} />;
     case 'join-edit': {
       const index = state.index;
       const join = def.joins[index];
       return join === undefined ? null : (
-        <JoinEditPanel anchor={anchor} join={join} onChange={(kind) => done(ops.saveJoin(def, index, { ...join, kind }))} onRemove={() => done(ops.removeJoin(def, index))} onClose={close} />
+        <JoinEditPanel anchor={anchor} join={join} onChange={(next) => done(ops.saveJoin(def, index, next))} onRemove={() => done(ops.removeJoin(def, index))} onClose={close} />
       );
     }
     case 'computed': {

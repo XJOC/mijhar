@@ -128,3 +128,11 @@ test('while the tables are read each step is a skeleton, and a failure has its m
   expect(failed).toContain('role="alert"');
   expect(failed).toContain(t('action.retry'));
 });
+
+test('join keys, row checks and the step preview are reachable without opening SQL', () => {
+  const html = render(contractDef());
+  expect(html).toContain('customer_id');
+  expect(html).toContain(t('builder.join_effect'));
+  expect(html).toContain(t('builder.preview_step'));
+  expect(html).toContain(t('builder.group_by'));
+});

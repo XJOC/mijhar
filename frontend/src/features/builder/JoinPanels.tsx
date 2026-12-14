@@ -1,13 +1,15 @@
 import { useState } from 'react';
 
-import type { BuilderJoin, JoinKind } from '../../api/builder';
+import type { BuilderJoin } from '../../api/builder';
 import { Button } from '../../components/Button';
 import { t } from '../../i18n';
 import { useBuilderEnv } from './BuilderContext';
 import { joinDirection } from './joinDirection';
 import { JoinSentence } from './JoinSentence';
 import { suggestJoins } from './joinSuggestions';
-import { GroupHeading, NameSelect, OptionRow, RadioRow } from './Options';
+import { JoinGlyph, JoinKeys, validKeys } from './JoinKeys';
+import { tableLabel } from './labels';
+import { GroupHeading, NameSelect, OptionRow, RadioRow, SearchField } from './Options';
 import { Panel, PanelBody, PanelFooter } from './Panel';
 import { Id, Hint, TableName } from './ui';
 import { questionTables } from './validateRefs';
@@ -24,10 +26,11 @@ function columnsOf(schema: { tables: { name: string; columns: { name: string }[]
 }
 
 /** "ربط يدوي": a table, a column of a table in the question, and the matching column of the other table. */
-function ManualJoin({ onAdd }: { onAdd: (join: BuilderJoin) => void }) {
-  const { def, schema } = useBuilderEnv();
+function ManualJoin({ onAdd, search }: { onAdd: (join: BuilderJoin) => void; search: string }) {
+  const { def, schema, labels } = useBuilderEnv();
   const inQuestion = questionTables(def);
-  const others = schema.tables.filter((table) => !inQuestion.includes(table.name));
+  const others = schema.tables.filter((table) => !inQuestion.includes(table.name) &&
+    [table.name, tableLabel(labels, table.name)].some((value) => value?.toLowerCase().includes(search.toLowerCase())));
   const [table, setTable] = useState(others[0]?.name ?? '');
   const [from, setFrom] = useState(def.table);
   const [column, setColumn] = useState(columnsOf(schema, def.table)[0] ?? '');
@@ -61,10 +64,14 @@ function ManualJoin({ onAdd }: { onAdd: (join: BuilderJoin) => void }) {
 
 /** "ربط جدول": the foreign-key suggestions, each with a sentence, then a manual join. */
 export function JoinAddPanel({ anchor, onAdd, onClose }: JoinAddProps) {
-  const { def, schema } = useBuilderEnv();
-  const suggestions = suggestJoins(def, schema);
+  const { def, schema, labels } = useBuilderEnv();
+  const [text, setText] = useState('');
+  const suggestions = suggestJoins(def, schema).filter(({ join }) =>
+    [join.table, join.column, join.ref_column, tableLabel(labels, join.table)].some((value) => value?.toLowerCase().includes(text.trim().toLowerCase())),
+  );
   return (
     <Panel title={t('builder.join_add')} anchor={anchor} onClose={onClose}>
+      <SearchField value={text} onChange={setText} label={t('builder.join_search')} />
       <PanelBody>
         {suggestions.length > 0 ? (
           <>
@@ -88,7 +95,7 @@ export function JoinAddPanel({ anchor, onAdd, onClose }: JoinAddProps) {
             {t('builder.join_none_before')} <Id>{def.table}</Id> {t('builder.join_none_after')}
           </p>
         )}
-        <ManualJoin onAdd={onAdd} />
+        <ManualJoin key={text} search={text.trim()} onAdd={onAdd} />
       </PanelBody>
     </Panel>
   );
@@ -97,15 +104,16 @@ export function JoinAddPanel({ anchor, onAdd, onClose }: JoinAddProps) {
 interface JoinEditProps {
   anchor: HTMLElement | null;
   join: BuilderJoin;
-  onChange: (kind: JoinKind) => void;
+  onChange: (join: BuilderJoin) => void;
   onRemove: () => void;
   onClose: () => void;
 }
 
 /** A join's two kinds, each named by what it keeps (docs/design/builder.md, Joins). */
-export function JoinEditPanel({ anchor, join, onChange, onRemove, onClose }: JoinEditProps) {
+export function JoinEditPanel({ anchor, join: initial, onChange, onRemove, onClose }: JoinEditProps) {
   const { schema } = useBuilderEnv();
-  const [kind, setKind] = useState<JoinKind>(join.kind);
+  const [join, change] = useState(initial);
+  const done = () => { if (validKeys(join)) onChange(join); };
   return (
     <Panel
       title={
@@ -115,7 +123,7 @@ export function JoinEditPanel({ anchor, join, onChange, onRemove, onClose }: Joi
       }
       anchor={anchor}
       onClose={onClose}
-      onDone={() => onChange(kind)}
+      onDone={done}
     >
       <PanelBody>
         <Hint>
@@ -125,11 +133,11 @@ export function JoinEditPanel({ anchor, join, onChange, onRemove, onClose }: Joi
         </Hint>
         <RadioRow
           name="join-kind"
-          checked={kind === 'left'}
-          onChange={() => setKind('left')}
+          checked={join.kind === 'left'}
+          onChange={() => change({ ...join, kind: 'left' })}
           title={
             <>
-              {t('builder.join_keeps')} <Id>{join.from}</Id>
+              <JoinGlyph kind="left" /> {t('builder.join_keeps')} <Id>{join.from}</Id>
             </>
           }
           note={
@@ -140,17 +148,18 @@ export function JoinEditPanel({ anchor, join, onChange, onRemove, onClose }: Joi
         />
         <RadioRow
           name="join-kind"
-          checked={kind === 'inner'}
-          onChange={() => setKind('inner')}
-          title={t('builder.join_matching')}
+          checked={join.kind === 'inner'}
+          onChange={() => change({ ...join, kind: 'inner' })}
+          title={<><JoinGlyph kind="inner" /> {t('builder.join_matching')}</>}
           note={
             <>
               {t('builder.join_inner_note_before')} <Id>{join.from}</Id> {t('builder.join_inner_note_after')} <Id>{join.table}</Id>.
             </>
           }
         />
+        <JoinKeys join={join} change={change} />
       </PanelBody>
-      <PanelFooter onRemove={onRemove} onDone={() => onChange(kind)} />
+      <PanelFooter onRemove={onRemove} onDone={done} doneDisabled={!validKeys(join)} />
     </Panel>
   );
 }

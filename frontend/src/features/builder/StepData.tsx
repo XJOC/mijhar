@@ -3,9 +3,10 @@ import { t } from '../../i18n';
 import { formatNumber } from '../dashboards/charts/format';
 import { useBuilderEnv, useLink } from './BuilderContext';
 import { BuilderIcon } from './builderIcons';
-import { hasSummary } from './defOps';
+import { hasSummary, saveMeasure, takenResultNames, uniqueName } from './defOps';
 import { joinDirection } from './joinDirection';
-import { JoinSentence } from './JoinSentence';
+import { JoinGlyph } from './JoinKeys';
+import { JoinStats } from './JoinStats';
 import { suggestJoins } from './joinSuggestions';
 import type { Missing } from './missing';
 import { sourceKey } from './missing';
@@ -13,7 +14,7 @@ import { MissingNotes } from './MissingNotes';
 import { AddButton, Pill, Word } from './Pill';
 import type { OpenPanel } from './panelState';
 import { Pills, StepSection } from './StepSection';
-import { Hint, Id, TableName } from './ui';
+import { Hint, Id, TableColumnName, TableName } from './ui';
 
 interface StepProps {
   openKey: string | null;
@@ -47,7 +48,7 @@ function BaseTable({ openKey, onOpen, bad }: Pick<StepProps, 'openKey' | 'onOpen
       aria-expanded={openKey === 'table'}
       onClick={(event) => onOpen({ kind: 'table' }, event.currentTarget)}
       {...row.handlers}
-      className={`flex min-h-field w-full items-center gap-2 rounded-sm border bg-bg px-2.5 text-start text-control transition-colors duration-150 ease-standard hover:border-seam-strong hover:bg-panel-2 aria-expanded:border-accent aria-expanded:shadow-[inset_0_0_0_1px_var(--color-accent)] max-phone:min-h-11 ${row.frame}`}
+      className={`question-pill flex min-h-field max-w-full flex-wrap items-center gap-2 rounded-sm border bg-bg px-2.5 text-start text-control transition-colors duration-150 ease-standard hover:border-seam-strong hover:bg-panel-2 aria-expanded:border-accent aria-expanded:shadow-[inset_0_0_0_1px_var(--color-accent)] max-phone:min-h-11 ${row.frame}`}
     >
       <Icon name="table" size={16} className="text-muted" />
       <TableName table={def.table} struck={bad} />
@@ -62,33 +63,48 @@ function BaseTable({ openKey, onOpen, bad }: Pick<StepProps, 'openKey' | 'onOpen
   );
 }
 
-/** A joined table as a full-width row: its name and kind, then a sentence on what the join does. */
-function JoinRow({ index, openKey, onOpen, bad }: Pick<StepProps, 'openKey' | 'onOpen'> & { index: number; bad: boolean }) {
-  const { def, schema } = useBuilderEnv();
+function RepeatWarning({ index }: { index: number }) {
+  const { def, schema, onDef } = useBuilderEnv();
   const join = def.joins[index];
-  const row = useRowLink(`join:${String(index)}`, bad);
-  if (join === undefined) {
-    return null;
-  }
-  const kind = t(join.kind === 'inner' ? 'builder.join_matching' : 'builder.join_kept');
+  if (!join || joinDirection(join, schema) === 'many_to_one') return null;
+  const keys = schema.tables.find((item) => item.name === def.table)?.columns.filter((c) => c.primary_key);
+  const key = keys?.length === 1 ? keys[0] : undefined;
+  const already = def.measures.some((m) => m.fn === 'distinct' && 'table' in m.column && m.column.table === def.table && m.column.name === key?.name);
+  return <div className="flex flex-wrap items-center gap-2 text-label text-ink-2">
+    <Icon name="warn" size={16} className="text-warn" />{t('builder.join_repeat')}
+    {key && onDef && !already && def.measures.length < 20 && (
+      <button type="button" className="text-accent-text underline underline-offset-2"
+        onClick={() => onDef(saveMeasure(def, null, { fn: 'distinct', column: { table: def.table, name: key.name }, as: uniqueName('distinct_count', takenResultNames(def)) }))}>
+        {t('builder.join_distinct')} <Id>{`${def.table}.${key.name}`}</Id>
+      </button>
+    )}
+  </div>;
+}
+
+function JoinRow({ index, openKey, onOpen, bad }: Pick<StepProps, 'openKey' | 'onOpen'> & { index: number; bad: boolean }) {
+  const { def } = useBuilderEnv();
+  const join = def.joins[index];
+  const linkKey = `join:${String(index)}`;
+  if (!join) return null;
+  const edit = (anchor: HTMLElement) => onOpen({ kind: 'join-edit', index }, anchor);
+  const fields = def.columns.filter((c) => 'table' in c && c.table === join.table).length;
   return (
-    <button
-      type="button"
-      aria-haspopup="dialog"
-      aria-expanded={openKey === `join:${String(index)}`}
-      onClick={(event) => onOpen({ kind: 'join-edit', index }, event.currentTarget)}
-      {...row.handlers}
-      className={`flex w-full flex-col items-start gap-0.5 rounded-sm border bg-bg px-2.5 py-1.75 text-start transition-colors duration-150 ease-standard hover:border-seam-strong hover:bg-panel-2 aria-expanded:border-accent aria-expanded:shadow-[inset_0_0_0_1px_var(--color-accent)] max-phone:min-h-11 ${row.frame}`}
-    >
-      <span className="flex items-center gap-1.5 text-label">
-        <Icon name="link" size={16} className="text-muted" />
+    <StepSection title="builder.join_keys" stage={bad ? undefined : index}>
+      <Pill linkKey={linkKey} bad={bad} open={openKey === linkKey} onOpen={edit}>
         <TableName table={join.table} struck={bad} />
-        {bad ? <span className="text-down">{t('builder.gone')}</span> : <Word>{kind}</Word>}
-      </span>
-      <span className="text-label text-ink-2 text-pretty">
-        <JoinSentence join={join} direction={joinDirection(join, schema)} />
-      </span>
-    </button>
+        <JoinGlyph kind={join.kind} />{t(join.kind === 'inner' ? 'builder.join_hits' : 'builder.join_all')}
+      </Pill>
+      {[join, ...(join.and ?? [])].map((key, i) => (
+        <Pill key={i} linkKey={linkKey} bad={bad} open={openKey === linkKey} onOpen={edit}>
+          <TableColumnName table={join.from} name={key.column} qualified /> = <TableColumnName table={join.table} name={key.ref_column} qualified />
+        </Pill>
+      ))}
+      {!hasSummary(def) && <Pill linkKey={null} onOpen={(anchor) => onOpen({ kind: 'columns' }, anchor)}>
+        {t('builder.columns_title')} ({fields})
+      </Pill>}
+      {!bad && <JoinStats key={JSON.stringify([def.table, def.joins.slice(0, index + 1)])} index={index} />}
+      <RepeatWarning index={index} />
+    </StepSection>
   );
 }
 
@@ -121,31 +137,33 @@ export function StepData({ openKey, onOpen, missing }: StepProps) {
   const badKeys = new Set(missing.map((item) => sourceKey(item.source)));
   const noKeys = suggestions.length === 0 && def.joins.length === 0;
   return (
-    <StepSection title="builder.step.data">
-      <BaseTable openKey={openKey} onOpen={onOpen} bad={badKeys.has('table')} />
+    <>
+      <StepSection title="builder.step.data" stage="source">
+        <BaseTable openKey={openKey} onOpen={onOpen} bad={badKeys.has('table')} />
+        <Pills>
+          <AddButton icon="link" onOpen={(anchor) => onOpen({ kind: 'join-add' }, anchor)}>
+            {t('builder.join_add')}
+            {suggestions.length > 0 && <span className="text-muted">({t('builder.join_count').replace('{count}', String(suggestions.length))})</span>}
+          </AddButton>
+        </Pills>
+        <ComputedColumns openKey={openKey} onOpen={onOpen} />
+        {noKeys && (
+          <Hint>
+            {t('builder.no_fk_before')} <Id>{def.table}</Id> {t('builder.no_fk_after')}
+          </Hint>
+        )}
+        {!hasSummary(def) && (
+          <Pills>
+            <Pill linkKey={def.columns.length === 0 ? 'table' : 'column:0'} open={openKey === 'columns'} onOpen={(anchor) => onOpen({ kind: 'columns' }, anchor)}>
+              <Word>{t('builder.columns_title')}</Word> {rowColumnsText(def.columns.length, baseColumns)}
+            </Pill>
+          </Pills>
+        )}
+        <MissingNotes missing={missing} kinds={['table', 'join', 'column']} />
+      </StepSection>
       {def.joins.map((join, index) => (
         <JoinRow key={join.table} index={index} openKey={openKey} onOpen={onOpen} bad={badKeys.has(`join:${String(index)}`)} />
       ))}
-      <Pills>
-        <AddButton icon="link" onOpen={(anchor) => onOpen({ kind: 'join-add' }, anchor)}>
-          {t('builder.join_add')}
-          {suggestions.length > 0 && <span className="text-muted">({t('builder.join_count').replace('{count}', String(suggestions.length))})</span>}
-        </AddButton>
-      </Pills>
-      <ComputedColumns openKey={openKey} onOpen={onOpen} />
-      {noKeys && (
-        <Hint>
-          {t('builder.no_fk_before')} <Id>{def.table}</Id> {t('builder.no_fk_after')}
-        </Hint>
-      )}
-      {!hasSummary(def) && (
-        <Pills>
-          <Pill linkKey={def.columns.length === 0 ? 'table' : 'column:0'} open={openKey === 'columns'} onOpen={(anchor) => onOpen({ kind: 'columns' }, anchor)}>
-            <Word>{t('builder.columns_title')}</Word> {rowColumnsText(def.columns.length, baseColumns)}
-          </Pill>
-        </Pills>
-      )}
-      <MissingNotes missing={missing} kinds={['table', 'join', 'column']} />
-    </StepSection>
+    </>
   );
 }

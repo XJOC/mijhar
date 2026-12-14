@@ -43,3 +43,38 @@
     animation: none;
   }
 }
+
+.question-step {
+  --step: var(--color-accent-text);
+  background-color: color-mix(in oklab, var(--step) 5%, var(--color-panel));
+}
+
+.question-step[data-step="filter"] { --step: var(--color-syntax-function); }
+.question-step[data-step="summary"] { --step: var(--color-up); }
+.question-step[data-step="order"] { --step: var(--color-ink-2); background-color: var(--color-panel); }
+.question-step h2, .question-step .question-add { color: var(--step); }
+.question-step .question-add {
+  background-color: var(--color-panel);
+  border-color: color-mix(in oklab, var(--step) 55%, var(--color-panel));
+}
+
+.question-step .question-pill:not(.border-down-line) {
+  border-color: color-mix(in oklab, var(--step) 28%, var(--color-panel));
+  background-color: color-mix(in oklab, var(--step) 10%, var(--color-panel));
+  color: var(--step);
+  overflow-wrap: anywhere;
+}
+.question-step .question-pill:hover, .question-step .question-add:hover {
+  box-shadow: inset 0 0 0 1px var(--step);
+}
+
+@media (min-width: 761px) {
+  .builder-panel {
+    /* The old panel assumes a sidebar. In a wide row an edge anchor may have no inline room. */
+    inset-inline: 0 !important;
+    margin-inline: auto;
+  }
+  .builder-panel:has(.stage-sample) {
+    inline-size: min(52rem, 90vw);
+  }
+}
