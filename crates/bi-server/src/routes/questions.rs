@@ -175,6 +175,12 @@ pub(crate) async fn view(
         .into_iter()
         .partition(|dashboard| access.sees(dashboard.folder_id));
     let sql = reads_sql(Some(question.project_id));
+    let show_builder = reader != Reader::Viewer
+        && (sql
+            || crate::rbac::structured_card(
+                question.builder.as_ref(),
+                question.rows_sql.is_some(),
+            ));
     Ok(QuestionView {
         id: question.id,
         folder_id: question.folder_id,
@@ -183,7 +189,7 @@ pub(crate) async fn view(
         project_id: question.project_id,
         sql_query: sql.then_some(question.sql_query),
         rows_sql: sql.then_some(question.rows_sql),
-        builder: (reader != Reader::Viewer).then_some(question.builder),
+        builder: show_builder.then_some(question.builder),
         visual_config: question.visual_config,
         filters: question
             .filters

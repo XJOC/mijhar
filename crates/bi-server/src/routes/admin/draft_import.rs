@@ -45,6 +45,7 @@ async fn review(user: &BuildUser, state: &AppState, draft: Draft) -> Result<Revi
     let (folder_id, project_id) = draft.destination()?;
     user.require_folder(folder_id)?;
     let project = user.used_database(&state.pool, project_id).await?;
+    crate::routes::build::require_no_sql(!user.writes_sql(project_id))?;
     let folder = folders::get(&state.pool, folder_id).await?;
     require(project.is_active && project.kind == draft.engine)?;
     // Hash the typed input so whitespace and object key order do not change a retry.

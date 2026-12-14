@@ -92,6 +92,12 @@ impl WidgetBody {
         reads_sql: bool,
         sees: impl Fn(i64) -> bool,
     ) -> Self {
+        let show_builder = reader != Reader::Viewer
+            && (reads_sql
+                || crate::rbac::structured_card(
+                    widget.builder.as_ref(),
+                    widget.rows_sql.is_some(),
+                ));
         let rows = drill::rows_source(&widget).is_some();
         Self {
             id: widget.id,
@@ -110,7 +116,7 @@ impl WidgetBody {
             col: widget.place.map(|place| place.col),
             row: widget.place.map(|place| place.row),
             project_id: widget.project_id,
-            builder: (reader != Reader::Viewer).then_some(widget.builder),
+            builder: show_builder.then_some(widget.builder),
             question: widget.question.map(|question| CardQuestion {
                 id: question.id,
                 open: sees(question.folder_id),

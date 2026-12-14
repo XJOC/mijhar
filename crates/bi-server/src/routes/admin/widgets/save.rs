@@ -40,6 +40,13 @@ pub async fn save_as_question(
     if !user.is_admin() {
         if let Some(project_id) = card.project_id {
             user.used_database(&state.pool, project_id).await?;
+            crate::routes::build::require_no_sql(
+                !user.writes_sql(project_id)
+                    && !crate::rbac::structured_card(
+                        card.builder.as_ref(),
+                        card.rows_sql.is_some(),
+                    ),
+            )?;
         }
         user.require_values_databases(&named)?;
         build::require_unlocked_card(&state, &user, &found).await?;

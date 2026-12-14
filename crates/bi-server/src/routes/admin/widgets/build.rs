@@ -1,6 +1,6 @@
 //! A card or a saved question as someone who is not an admin may write it
-//! (rule 16 of section 7). On a database they use they write what an admin
-//! writes, except that the SQL of a builder question is always the server's.
+//! (rule 16 of section 7). The server generates builder SQL. Handwritten
+//! sources and expressions need full access to the individual database.
 //! Of one on any other database only the looks are theirs, and what a database
 //! would run stays as saved.
 
@@ -57,7 +57,7 @@ pub(super) async fn new_card(
     builder.dashboard(&state.pool, dashboard_id).await?;
     let database = card_database(state, builder, &fields).await?;
     builder.require_editable(&state.pool, dashboard_id).await?;
-    written_card(fields, database.as_ref(), None)
+    written_card(builder, fields, database.as_ref(), None)
 }
 
 pub(super) async fn edited_card(
@@ -77,7 +77,7 @@ pub(super) async fn edited_card(
     };
     require_unlocked_card(state, builder, saved).await?;
     if writes {
-        written_card(fields, database.as_ref(), Some(held))
+        written_card(builder, fields, database.as_ref(), Some(held))
     } else {
         kept_card(fields, held)
     }
@@ -107,8 +107,13 @@ pub(in crate::routes::admin) fn writes_query(
     fields: &WidgetUpdate,
 ) -> Result<bool, AppError> {
     let used = |database: Option<i64>| database.is_none_or(|id| builder.uses(id));
-    let writes = used(saved.project_id) && used(fields.project_id);
-    let changed = fields.builder.as_ref() != saved.builder || fields.project_id != saved.project_id;
+    let structured = crate::rbac::structured_card(saved.builder, saved.rows_sql.is_some());
+    let protects_sql = saved.project_id.is_some_and(|id| !builder.writes_sql(id)) && !structured;
+    let writes = !protects_sql && used(saved.project_id) && used(fields.project_id);
+    // Earlier clients echo the original definition. A redacted card omits it.
+    let unchanged =
+        fields.builder.as_ref() == saved.builder || (protects_sql && fields.builder.is_none());
+    let changed = !unchanged || fields.project_id != saved.project_id;
     if changed && !writes {
         return Err(AppError::Forbidden);
     }
@@ -134,6 +139,7 @@ pub(in crate::routes::admin) async fn card_database(
 /// and rows source as written, or their builder question, whose SQL the server
 /// writes unless it and its database are those `saved`.
 pub(in crate::routes::admin) fn written_card(
+    user: &BuildUser,
     mut fields: WidgetUpdate,
     database: Option<&Project>,
     saved: Option<Saved<'_>>,
@@ -148,6 +154,9 @@ pub(in crate::routes::admin) fn written_card(
         require_no_sql(sent_sql)?;
         return Err(AppError::InvalidInput);
     };
+    if !user.writes_sql(database.id) {
+        require_no_sql(sent_sql || !fields.builder.as_ref().is_some_and(crate::rbac::structured))?;
+    }
     if let Some(def) = &fields.builder {
         require_no_sql(!fields.sql_query.is_empty())?;
         let kept =
@@ -168,6 +177,9 @@ pub(in crate::routes::admin) fn kept_card(
     saved: Saved<'_>,
 ) -> Result<WidgetUpdate, AppError> {
     require_no_sql(!fields.sql_query.is_empty() || fields.rows_sql.is_some())?;
+    if fields.builder.is_none() {
+        fields.builder = saved.builder.cloned();
+    }
     saved.sql_query.clone_into(&mut fields.sql_query);
     fields.rows_sql = saved.rows_sql.map(str::to_owned);
     fields.visual_config.click = saved.click;

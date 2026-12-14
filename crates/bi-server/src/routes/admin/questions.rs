@@ -125,7 +125,7 @@ pub async fn create(
         user.require_folder(folder_id)?;
         let database = card_database(&state, &user, &content).await?;
         keep_values_queries(&user, &mut filters, &[])?;
-        content = written_card(content, database.as_ref(), None)?;
+        content = written_card(&user, content, database.as_ref(), None)?;
     }
     let input = checked(&state, folder_id, filters, content).await?;
     let question = questions::create(&state.pool, &input).await?;
@@ -181,7 +181,7 @@ async fn edited(
     ))?;
     keep_values_queries(user, &mut filters, &saved.filters)?;
     let content = if writes {
-        written_card(content, database.as_ref(), Some(held))?
+        written_card(user, content, database.as_ref(), Some(held))?
     } else {
         kept_card(content, held)?
     };
