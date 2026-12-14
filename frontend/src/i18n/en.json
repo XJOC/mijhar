@@ -2523,6 +2523,7 @@
   "question.lock_public_link": "This question is locked because it is on a dashboard with a public link: what changes in it is seen by people without an account. Only an admin edits it.",
   "question.lock_alerts": "This question is locked because a card of it has an alert: editing it changes what the recipients get. Only an admin edits it.",
   "question.back": "Back to the question",
+  "question.no_project": "Create a project on the home page so you can save your question.",
   "question.no_database": "A question reads a database, and your role uses none. Ask an admin to add one to your role.",
   "question.actions": "Question actions",
   "question.add_to_board": "Add to a dashboard",
