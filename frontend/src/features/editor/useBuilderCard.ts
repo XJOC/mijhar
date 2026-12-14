@@ -5,6 +5,7 @@ import type { DashboardFilter, FilterValues, PreviewSource } from '../../api/typ
 import { autoPreview } from '../builder/autoPreview';
 import { builderLines, builderSql } from '../builder/builderSql';
 import { hasTable } from '../builder/defOps';
+import { stageSchema } from '../builder/stages';
 import { newLines } from '../builder/linkedSqlMarks';
 import { findMissing } from '../builder/missing';
 import { previewQuestion, previewText } from '../builder/previewSql';
@@ -156,7 +157,9 @@ function useHistory(def: BuilderDef | null, project: number, write: (next: Build
 export function useBuilderCard({ form, setForm, isNew, preview, filters, values, access }: BuilderCardInput) {
   // A card whose looks alone are theirs keeps its question as saved, and the builder stays shut.
   const def = access === 'looks' ? null : form.builder;
-  const schema = useBuilderSchema(form.project_id, def !== null);
+  const physical = useBuilderSchema(form.project_id, def !== null);
+  const derived = useMemo(() => def?.source && physical.data ? stageSchema(def, physical.data) : null, [def, physical.data]);
+  const schema = physical.isSuccess && derived ? { ...physical, data: derived } : physical;
   const labels = useLabelIndex(form.project_id, schema.data, def !== null);
   const missing = useMemo(
     () => (def === null || schema.data === undefined ? [] : findMissing(def, schema.data, filters)),
@@ -181,7 +184,7 @@ export function useBuilderCard({ form, setForm, isNew, preview, filters, values,
   const type = useSuggestedType(form, setForm, isNew, suggestion);
   const write = (next: BuilderDef) => {
     if (!hasTable(next)) preview.reset();
-    type.write(next, schema.data === undefined || !hasTable(next) ? null : suggestVisual(next, schema.data));
+    type.write(next, physical.data === undefined || !hasTable(next) ? null : suggestVisual(next, stageSchema(next, physical.data)));
   };
   return {
     ...useDetach(def, setForm),

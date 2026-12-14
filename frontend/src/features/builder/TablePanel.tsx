@@ -1,4 +1,11 @@
+import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
+
+import { questionListQuery, questionQuery } from '../../api/questions';
+import { Button } from '../../components/Button';
+import { QueryView } from '../../components/QueryView';
+import { Skeleton } from '../../components/Skeleton';
+import { savedSource } from './stages';
 
 import { Icon } from '../../components/icons';
 import { t } from '../../i18n';
@@ -9,7 +16,7 @@ import { Panel, PanelBody } from './Panel';
 import { columnLabel, displayName, tableLabel } from './labels';
 import { starters } from './starters';
 import { withTable } from './defOps';
-import { NameView } from './ui';
+import { Hint, NameView } from './ui';
 
 interface TablePanelProps {
   anchor: HTMLElement | null;
@@ -70,6 +77,7 @@ export function TableStart() {
     <div className="rounded-md border border-seam bg-panel py-3">
       <TableOptions current="" hasChoices={false} onPick={(name) => onDef?.(withTable(def, name))} />
     </div>
+    <FromQuestion />
     {choices.length > 0 && <>
       <h3 className="mt-4 mb-2 text-control font-medium">{t('builder.starters')}</h3>
       <div className="divide-y divide-seam rounded-md border border-seam bg-panel">
@@ -84,4 +92,49 @@ export function TableStart() {
       </div>
     </>}
   </section>;
+}
+
+function SavedChoice({ id, close }: { id: number; close: () => void }) {
+  const { schema, projectId, onDef } = useBuilderEnv();
+  const query = useQuery(questionQuery(id));
+  return <QueryView query={query} loading={<Skeleton lines={2} />}>
+    {(question) => {
+      const next = savedSource(question, projectId, schema);
+      return <div className="flex flex-col gap-3 px-3 pb-2">
+        <h3 className="font-medium"><bdi>{question.title}</bdi></h3>
+        {next ? <>
+          <Hint>{t('builder.saved_hint')}</Hint>
+          <Button onClick={() => { onDef?.(next); close(); }}>{t('builder.next_stage')}</Button>
+        </> : <p role="alert" className="text-label text-down">{t('builder.saved_unavailable')}</p>}
+      </div>;
+    }}
+  </QueryView>;
+}
+
+function SavedList({ choose }: { choose: (id: number) => void }) {
+  const { projectId } = useBuilderEnv();
+  const [text, setText] = useState('');
+  const query = useQuery(questionListQuery(null));
+  return <QueryView query={query} loading={<Skeleton lines={3} />}>
+    {(questions) => {
+      const matches = questions.filter((q) => q.project_id === projectId && q.title.toLocaleLowerCase().includes(text.trim().toLocaleLowerCase()));
+      return <>
+        <SearchField label={t('builder.saved_search')} value={text} onChange={setText} />
+        {!matches.length && (text ? <NoMatches /> : <p className="p-3 text-label">{t('builder.no_saved')}</p>)}
+        {matches.map((q) => <OptionRow key={q.id} onPick={() => choose(q.id)}><bdi>{q.title}</bdi></OptionRow>)}
+      </>;
+    }}
+  </QueryView>;
+}
+
+function FromQuestion() {
+  const [anchor, open] = useState<HTMLElement | null>(null);
+  const [id, choose] = useState<number | null>(null);
+  const close = () => { open(null); choose(null); };
+  return <div className="mt-3">
+    <Button aria-haspopup="dialog" onClick={(event) => open(event.currentTarget)}>{t('builder.saved_from')}</Button>
+    {anchor && <Panel title={t('builder.saved_from')} anchor={anchor} onClose={close} {...(id ? { onBack: () => choose(null) } : {})}>
+      <PanelBody>{id ? <SavedChoice id={id} close={close} /> : <SavedList choose={choose} />}</PanelBody>
+    </Panel>}
+  </div>;
 }

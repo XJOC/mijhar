@@ -1,3 +1,4 @@
+import { stageSchema } from './stages';
 import type { BuilderDef, ColumnRef } from '../../api/builder';
 import type { DashboardFilter, Schema } from '../../api/types';
 import { filterProblems } from './filterCheck';
@@ -75,7 +76,10 @@ export function findMissing(def: BuilderDef, schema: Schema, filters: readonly P
   const fromFilters = filterProblems(def, [...filters]).map(
     (p): Missing => ({ source: { kind: 'condition', index: p.condition }, what: p.problem === 'missing' ? 'filter' : 'filter_kind', filter: p.name }),
   );
-  return [...columnMissing(def, schema), ...fromFilters];
+  const inner = def.source;
+  const base = inner ? { tables: schema.tables.filter((table) => table.name !== def.table) } : schema;
+  const prior = inner ? findMissing(inner, stageSchema(inner, base), filters) : [];
+  return [...columnMissing(def, schema), ...fromFilters, ...prior.map((issue): Missing => ({ ...issue, source: { kind: 'table' } }))];
 }
 
 /** The key that ties a choice to its lines of SQL and its pill. */
