@@ -105,9 +105,9 @@ Dashboard admins can download the layout as YAML. The file describes tabs, filte
 
 Share the [direct link to the Mijhar authoring guide](https://raw.githubusercontent.com/XJOC/mijhar/main/frontend/public/llms.txt) in your chat. If your assistant cannot open links, download the file and attach it. Describe the relevant tables, columns and types. Keep customer rows and connection details private.
 
-> Read the guide and draft a monthly sales dashboard with total sales, the top ten cities and a region filter. Ask about the database engine, the definition of sales and any missing fields. Give me the SQL for each question and the Mijhar request bodies in order. Stop before saving.
+> Read the guide and draft a monthly sales dashboard with total sales, the top ten cities and a region filter. Ask about the database engine, the definition of sales and any missing fields. Return one importable Mijhar JSON file with the SQL questions, dashboard and card placements. Leave the folder and database selection to me.
 
-Review each query in the editor, save the questions and add them to a dashboard, or use an authorized API client. The guide produces a draft for review. There is no automatic chat import.
+Choose **New → Import a dashboard draft**. Open the file or paste its JSON, choose the folder and database, then review each question. Preview checks the draft without running SQL. Approval saves the questions and dashboard together and opens the dashboard to run the queries. If your version lacks this option, save each question in the SQL editor and add it to a dashboard.
 
 ## Moving from Metabase
 
