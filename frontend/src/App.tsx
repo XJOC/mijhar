@@ -15,6 +15,7 @@ import { LazyIdentityPage } from './features/admin/identity/lazyRoute';
 import { LazyAccessPage, LazyFoldersPage, LazyRoleEditorPage, LazyRolesPage, LazyUsersPage } from './features/admin/access/lazyRoute';
 import { LazyAlertEditorPage, LazyAlertMessagePage, LazyAlertsPage } from './features/admin/alerts/lazyRoute';
 import { LazyPublicLinksPage } from './features/admin/links/lazyRoute';
+import { LazyMetabaseLayoutsPage } from './features/admin/layouts/lazyRoute';
 import { LazySignInPage } from './features/admin/signin/lazyRoute';
 import { LazyQueryLogPage } from './features/admin/querylog/lazyRoute';
 import { LazyReportEditorPage, LazyReportMessagePage, LazyReportsPage } from './features/admin/reports/lazyRoute';
@@ -119,6 +120,7 @@ const router = createBrowserRouter(
             <Route path="people/roles/:id" element={<LazyRoleEditorPage />} />
             <Route path="databases" element={<LazyProjectsPage />} />
             <Route path="databases/:id" element={<LazyProjectPage />} />
+            <Route path="metabase-layouts" element={<LazyMetabaseLayoutsPage />} />
             <Route path="sign-in" element={<LazySignInPage />} />
             <Route path="public-links" element={<LazyPublicLinksPage />} />
             <Route path="reports" element={<LazyReportsPage />} />

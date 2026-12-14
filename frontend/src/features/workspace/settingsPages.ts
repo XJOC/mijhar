@@ -30,7 +30,13 @@ export const SETTINGS_MENU: readonly SettingsGroup[] = [
       { to: '/settings/sign-in', label: 'signin.title', icon: 'lock' },
     ],
   },
-  { label: 'settings.group_data', items: [{ to: '/settings/databases', label: 'admin.projects', icon: 'database' }] },
+  {
+    label: 'settings.group_data',
+    items: [
+      { to: '/settings/databases', label: 'admin.projects', icon: 'database' },
+      { to: '/settings/metabase-layouts', label: 'layouts.menu', icon: 'grid' },
+    ],
+  },
   {
     label: 'settings.group_sharing',
     items: [

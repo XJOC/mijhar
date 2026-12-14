@@ -9,7 +9,7 @@ import { PageCredit } from '../workspace/PageCredit';
 import type { ArrangeModeProps } from './arrange/ArrangeMode';
 import { BoardHost } from './arrange/BoardHost';
 import { createLookStore } from './arrange/store';
-import { useArrangeEntry } from './arrange/useArrangeEntry';
+import { useArrangeEntry, type ArrangeTarget } from './arrange/useArrangeEntry';
 import { DashboardHeader } from './DashboardHeader';
 import { DrillNote } from './DrillNote';
 import { DrillProvider } from './DrillProvider';
@@ -78,7 +78,7 @@ interface ViewHeadProps {
   admin: boolean;
   /** An arrangement was just saved. */
   saved: boolean;
-  onArrange: () => void;
+  onArrange: (target: ArrangeTarget) => void;
 }
 
 /** Where the dashboard is and what is open on it, above the board. */
@@ -132,25 +132,26 @@ function useFilterChanges(dashboard: DashboardView, applied: FilterValues) {
 }
 
 /** What arrange mode needs from the page: where the board reads it, and where its end column goes. */
-function useArrangeHosts() {
+function useArrangeHosts(dashboardId: number, editable: boolean) {
+  const arrange = useArrangeEntry(dashboardId, editable);
   const [store] = useState(createLookStore);
   const [asideHost, setAsideHost] = useState<HTMLDivElement | null>(null);
   const [visit, setVisit] = useState(0);
-  return { store, asideHost, setAsideHost, visit, startOver: () => setVisit((last) => last + 1) };
+  return { arrange, store, asideHost, setAsideHost, visit, startOver: () => setVisit((last) => last + 1) };
 }
 
 export function DashboardContent({ dashboard }: { dashboard: DashboardView }) {
   // The URL holds the applied values and the open tab, so a copied link opens the dashboard as it was seen.
   const [params] = useSearchParams();
   const applied = useMemo(() => readFilterValues(dashboard.filters, params), [dashboard.filters, params]);
-  const { tab, missing, shown } = useOpenTab(dashboard, params);
+  const open = useOpenTab(dashboard, params);
+  const { tab, shown } = open;
   const admin = useMe().data?.role === 'admin';
   // The server says whether this user builds here; on a locked dashboard they change nothing.
   const editable = dashboard.can_build && dashboard.lock === null;
   const layout = useBoardLayout();
   const { databaseName, savable } = useBoardFacts(dashboard.widgets, editable, admin);
-  const arrange = useArrangeEntry(dashboard.id, editable);
-  const { store, asideHost, setAsideHost, visit, startOver } = useArrangeHosts();
+  const { arrange, store, asideHost, setAsideHost, visit, startOver } = useArrangeHosts(dashboard.id, editable);
 
   useReturnFocus(dashboard.id);
   useCardFocus(dashboard);
@@ -168,7 +169,7 @@ export function DashboardContent({ dashboard }: { dashboard: DashboardView }) {
 
   return (
     <DrillProvider dashboardId={dashboard.id} filters={dashboard.filters} applied={applied} onChange={applyFromMark}>
-      <div className={arrange.arranging ? COLUMNS : 'contents'}>
+      <div className={arrange.arranging && !arrange.inline ? COLUMNS : 'contents'}>
         <div className="h-full min-w-0 overflow-auto px-6 pt-4.5 pb-6 max-phone:h-auto max-phone:overflow-visible max-phone:px-3.5 max-phone:pt-3.5">
           {arrange.arranging ? (
             <ArrangeChunk
@@ -180,15 +181,14 @@ export function DashboardContent({ dashboard }: { dashboard: DashboardView }) {
               layout={layout}
               store={store}
               asideHost={asideHost}
+              inline={arrange.inline}
               onLeave={arrange.leave}
               onReload={startOver}
             />
           ) : (
             <ViewHead
               dashboard={dashboard}
-              shown={shown}
-              tab={tab}
-              missing={missing}
+              {...open}
               applied={applied}
               admin={admin}
               saved={arrange.saved}
@@ -202,7 +202,7 @@ export function DashboardContent({ dashboard }: { dashboard: DashboardView }) {
           </Panel>
           {!arrange.arranging && <PageCredit className="mt-3.5" />}
         </div>
-        {arrange.arranging && <div ref={setAsideHost} className={END_COLUMN} />}
+        {arrange.arranging && <div ref={setAsideHost} className={arrange.inline ? `phone:hidden ${END_COLUMN}` : END_COLUMN} />}
       </div>
     </DrillProvider>
   );
