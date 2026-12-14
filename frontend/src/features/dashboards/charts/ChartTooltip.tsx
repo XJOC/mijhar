@@ -13,6 +13,7 @@ interface ChartTooltipProps {
   /** One per series for axis charts, one per slice for a pie. */
   colors: readonly string[];
   pie: boolean;
+  shares?: readonly string[];
   dir: Direction;
   /** Per series: drawn as bars, so its swatch is a square instead of a short line. */
   squares?: readonly boolean[];
@@ -51,28 +52,24 @@ function TipValue({ row }: { row: TipRow }) {
   return row.money ? <Amount>{text}</Amount> : <>{text}</>;
 }
 
-// The plot runs left to right whatever the page direction, so the side is physical.
-// Until its width is measured the tooltip is laid out but not shown.
-function place(tip: ChartTip, width: number | null): CSSProperties {
-  return {
-    left: width === null ? 0 : tipLeft(tip, width),
-    top: tip.y,
-    transform: tip.centred ? 'translateY(-50%)' : undefined,
-    visibility: width === null ? 'hidden' : undefined,
-  };
-}
-
-/** The tooltip's own width, read after each layout and before the browser paints. */
-function useWidth(tip: ChartTip) {
+/** Keep the full tooltip inside the canvas, including slices at twelve and six o'clock. */
+function useTipPosition(tip: ChartTip) {
   const ref = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState<number | null>(null);
+  const [box, setBox] = useState<{ width: number; height: number } | null>(null);
   useLayoutEffect(() => {
     const element = ref.current;
     if (element !== null) {
-      setWidth(element.offsetWidth);
+      const { offsetWidth: width, offsetHeight: height } = element;
+      setBox((prev) => prev?.width === width && prev.height === height ? prev : { width, height });
     }
   }, [tip]);
-  return { ref, width };
+  const height = box?.height ?? 0;
+  const position: CSSProperties = {
+    left: box === null ? 0 : tipLeft(tip, box.width),
+    top: tip.centred ? `clamp(0px, ${String(tip.y - height / 2)}px, 100% - ${String(height)}px)` : tip.y,
+    visibility: box === null ? 'hidden' : undefined,
+  };
+  return { ref, position };
 }
 
 /**
@@ -82,26 +79,28 @@ function useWidth(tip: ChartTip) {
 export function ChartTooltip(props: ChartTooltipProps) {
   const { tip, data, dir } = props;
   const first = tip.points[0];
-  const { ref, width } = useWidth(tip);
+  const share = first && props.shares?.[first.index];
+  const { ref, position } = useTipPosition(tip);
   return (
     <div
       ref={ref}
       aria-hidden="true"
       dir={dir}
-      style={place(tip, width)}
-      className="pointer-events-none absolute z-10 flex flex-col gap-1 rounded-md border border-seam-strong bg-panel-2 px-2.75 py-2.25 whitespace-nowrap"
+      style={position}
+      className="pointer-events-none absolute z-10 flex max-w-full flex-col gap-1 rounded-md border border-seam-strong bg-panel-2 px-2.75 py-2.25 whitespace-nowrap"
     >
-      {first !== undefined && <p className="text-label-small text-muted">{data.shown[first.index]}</p>}
+      {first !== undefined && <p className="text-label-small whitespace-normal text-muted wrap-anywhere">{data.shown[first.index]}</p>}
       {tipRows(props).map((row, index) => (
         <p key={index} className="flex items-center gap-1.5 text-label text-ink-2">
           <span aria-hidden="true" className={`shrink-0 rounded-hair ${row.square ? 'size-2' : 'h-0.75 w-2.5'}`} style={{ backgroundColor: row.color }} />
-          <span>{row.name}</span>
+          <span className="min-w-0 truncate">{row.name}</span>
           <span dir="ltr" className="ms-auto ps-3 font-mono text-figure text-ink">
             <TipValue row={row} />
           </span>
+          {share && <span dir="ltr" className="font-mono text-muted">{share}</span>}
         </p>
       ))}
-      {props.hint !== undefined && props.hint !== null && <p className="border-t border-seam pt-1.5 text-label-small text-muted">{props.hint}</p>}
+      {props.hint !== undefined && props.hint !== null && <p className="border-t border-seam pt-1.5 text-label-small whitespace-normal text-muted wrap-anywhere">{props.hint}</p>}
     </div>
   );
 }

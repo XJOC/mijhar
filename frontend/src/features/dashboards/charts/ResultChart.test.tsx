@@ -28,3 +28,18 @@ test.each([
     expect(footer).toContain(`>${total}<`);
   }
 });
+
+test('a crowded pie keeps the total, distinct large slices and the combined share in its accessible markup', () => {
+  vi.stubGlobal('document', { documentElement: { dataset: {} } });
+  vi.stubGlobal('getComputedStyle', () => ({ getPropertyValue: () => '#888888', direction: 'rtl' }));
+  const rows = [...Array.from({ length: 12 }, (_, i) => [String(i), 1]), ['x', 2], ['y', 3], ['tail', 983]];
+  const result = { columns: ['city', 'n'], rows, truncated: false };
+  const html = renderToStaticMarkup(
+    <ResultChart result={result} visual={{ x: 'city', y: ['n'], money: [] }} type="pie" label="cities" cols={12} rows={2} />,
+  );
+  expect(html).toContain('1,000');
+  expect(html).toContain('tail');
+  expect(html).toContain('98.3%');
+  expect(html).toContain(t('chart.other'));
+  expect(html).toContain('0.5%');
+});

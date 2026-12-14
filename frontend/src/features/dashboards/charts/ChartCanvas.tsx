@@ -7,7 +7,7 @@ interface ChartCanvasProps {
   config: PlotConfig;
   /** Read by screen readers in place of the drawing; the widget title. */
   label: string;
-  /** A row the keyboard is on: its tooltip and highlight show as under a pointer. Absent leaves the pointer in charge. */
+  /** The row being inspected via the keyboard or legend. */
   activeIndex?: number | null;
 }
 
@@ -45,7 +45,10 @@ export function ChartCanvas({ config, label, activeIndex }: ChartCanvasProps) {
     if (chart === undefined || activeIndex === undefined) {
       return;
     }
-    const elements = activeIndex === null ? [] : chart.data.datasets.map((_, datasetIndex) => ({ datasetIndex, index: activeIndex }));
+    // A filter may remove the hovered row before the pointer leaves its name.
+    const elements = activeIndex === null ? [] : chart.data.datasets.flatMap((set, datasetIndex) =>
+      activeIndex < set.data.length ? [{ datasetIndex, index: activeIndex }] : [],
+    );
     chart.setActiveElements(elements);
     chart.tooltip?.setActiveElements(elements, { x: 0, y: 0 });
     chart.update('none');

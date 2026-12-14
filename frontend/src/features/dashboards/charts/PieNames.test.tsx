@@ -43,3 +43,24 @@ test('a one-column card shows the names only on a phone', () => {
   expect(html).toContain('hidden');
   expect(html).toContain('max-phone:flex');
 });
+
+test('an inspected row presents its figure and percentage without adding a filter action for Other', () => {
+  const html = renderToStaticMarkup(
+    <PieNames names={['Riyadh', 'Other']} colors={colors} shares={shares} figures={['3,000', '1,000']} other current={1} place="side" dir="ltr" marks={inert} />,
+  );
+  expect(html).toContain('3,000');
+  expect(html).toContain('1,000');
+  expect(html).toContain('25.0%');
+  expect(html).toContain('data-inspected="true"');
+  expect(html).toContain('phone:sticky');
+  expect(html).not.toContain('<button');
+});
+
+test('long amounts leave room for the category and share', () => {
+  const html = renderToStaticMarkup(
+    <PieNames names={names} colors={colors} shares={shares} figures={['33,333,333,333.20', '1,000']} place="side" dir="rtl" marks={inert} />,
+  );
+  expect(html).toContain('الرياض');
+  expect(html).toContain('75.0%');
+  expect(html).not.toContain('33,333,333,333.20');
+});
