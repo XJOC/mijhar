@@ -10,7 +10,7 @@ use bi_store::repos::locks::{DashboardLocks, QuestionLocks};
 use serde::Serialize;
 
 use crate::error::AppError;
-use crate::rbac::{is_admin, uses_database};
+use crate::rbac::{is_admin, writes_sql};
 
 /// Why a builder may not change or delete a dashboard.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -67,7 +67,7 @@ pub fn question_filters_locked(
     if writes {
         return filter_change_locked(role, perms, &DashboardLocks::default(), saved, sent, &[]);
     }
-    let uses = |id| uses_database(role, perms, id);
+    let uses = |id| writes_sql(role, perms, id);
     saved.len() != sent.len()
         || saved
             .iter()
@@ -78,7 +78,7 @@ pub fn question_filters_locked(
 pub fn foreign_sql(role: Role, perms: &UserPermissions, set: &DashboardLocks) -> bool {
     set.sql_databases
         .iter()
-        .any(|&id| !uses_database(role, perms, id))
+        .any(|&id| !writes_sql(role, perms, id))
 }
 
 /// A dashboard that cannot be deleted does not move either: its recipients
@@ -122,7 +122,7 @@ pub fn filter_change_locked(
     if is_admin(role) {
         return false;
     }
-    let uses = |id| uses_database(role, perms, id);
+    let uses = |id| writes_sql(role, perms, id);
     let all = filters_locked(role, perms, set);
     let changed = saved
         .iter()
@@ -223,6 +223,7 @@ mod tests {
             databases: used
                 .iter()
                 .map(|&project_id| DatabaseGrant {
+                    builder_only: false,
                     project_id,
                     is_active: true,
                 })

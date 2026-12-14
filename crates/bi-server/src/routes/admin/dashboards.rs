@@ -177,12 +177,14 @@ pub(super) fn keep_values_queries(
     saved: &[DashboardFilter],
 ) -> Result<(), AppError> {
     let mut sent = filters.iter().filter_map(|f| f.values_query.as_ref());
-    require_no_sql(sent.any(|query| !builder.uses(query.project_id)))?;
+    require_no_sql(sent.any(|query| !builder.writes_sql(query.project_id)))?;
     for filter in filters {
         let before = saved.iter().find(|kept| kept.name == filter.name);
         let before = before.and_then(|kept| kept.values_query.as_ref());
-        filter.values_query =
-            kept_query(filter.values_query.as_ref(), before, |id| builder.uses(id)).cloned();
+        filter.values_query = kept_query(filter.values_query.as_ref(), before, |id| {
+            builder.writes_sql(id)
+        })
+        .cloned();
     }
     Ok(())
 }

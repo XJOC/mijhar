@@ -62,7 +62,11 @@ impl BuildUser {
         &self.perms
     }
 
-    /// Whether the user uses the database, and so may write SQL for it.
+    pub(crate) fn writes_sql(&self, project_id: i64) -> bool {
+        rbac::writes_sql(self.user.role, &self.perms, project_id)
+    }
+
+    /// A database grant by itself allows structured questions.
     pub fn uses(&self, project_id: i64) -> bool {
         rbac::uses_database(self.user.role, &self.perms, project_id)
     }
@@ -99,7 +103,7 @@ impl BuildUser {
     /// as writing it would.
     pub fn require_values_databases(&self, filters: &[DashboardFilter]) -> Result<(), AppError> {
         let mut queries = filters.iter().filter_map(|f| f.values_query.as_ref());
-        if queries.all(|query| self.uses(query.project_id)) {
+        if queries.all(|query| self.writes_sql(query.project_id)) {
             Ok(())
         } else {
             Err(AppError::Forbidden)
@@ -205,7 +209,7 @@ impl BuildUser {
         let cards = widgets::list(pool, dashboard_id).await?;
         let written = cards
             .into_iter()
-            .filter(|card| card.project_id.is_none_or(|id| !self.uses(id)))
+            .filter(|card| card.project_id.is_none_or(|id| !self.writes_sql(id)))
             .flat_map(|card| [Some(card.sql_query), card.rows_sql]);
         Ok(written.flatten().collect())
     }

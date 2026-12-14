@@ -41,8 +41,17 @@ pub async fn preview(
     let project = user.used_database(&state.pool, id).await?;
     // A filter's values query beside the preview is SQL too, of its database.
     let mut queries = body.filters.iter().filter_map(|f| f.values_query.as_ref());
-    require_no_sql(queries.any(|query| !user.uses(query.project_id)))?;
+    require_no_sql(queries.any(|query| !user.writes_sql(query.project_id)))?;
     require(filters::names_are_valid(&body.filters))?;
+    if !user.writes_sql(id) {
+        require_no_sql(
+            body.sql.is_some()
+                || body
+                    .builder
+                    .as_ref()
+                    .is_some_and(|def| !crate::rbac::structured(def)),
+        )?;
+    }
     let sql = match (body.sql, body.builder) {
         (Some(sql), None) => sql,
         (None, Some(def)) => written(&def, &project)?,

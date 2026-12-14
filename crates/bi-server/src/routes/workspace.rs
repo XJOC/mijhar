@@ -44,6 +44,8 @@ struct TreeFolder {
 
 #[derive(Debug, Serialize)]
 struct TreeDatabase {
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    builder_only: bool,
     id: i64,
     name: String,
     kind: String,
@@ -119,6 +121,7 @@ pub async fn tree(
         .await?
         .into_iter()
         .map(|database| TreeDatabase {
+            builder_only: !crate::rbac::writes_sql(user.role, &perms, database.id),
             id: database.id,
             name: database.name,
             kind: database.kind,

@@ -8,15 +8,15 @@
 //! * A card runs when its dashboard shows and its database is on. No grant on
 //!   the database is needed.
 //! * Using a database takes a grant on it, and the database on. Its tables
-//!   are browsed, asked about and queried with SQL.
+//!   are browsed and used in the builder. Writing SQL takes the full grant.
 //! * A build grant of a role holds for its folder and everything under it.
-//!   SQL on a database is written by whoever uses it, and read there by an
-//!   admin or a builder who uses it. Only an admin is never locked (`locks`).
+//!   SQL is read and written by admins and builders with the full database grant.
 
 pub(crate) mod locks;
 
 use std::collections::HashSet;
 
+use bi_store::builder::BuilderDef;
 use bi_store::folder_tree::FolderTree;
 use bi_store::models::{Project, Role, UserPermissions};
 
@@ -56,7 +56,7 @@ pub fn reads_sql(
 ) -> bool {
     match reader {
         Reader::Admin => true,
-        Reader::Builder => database.is_some_and(|id| uses_database(role, perms, id)),
+        Reader::Builder => database.is_some_and(|id| writes_sql(role, perms, id)),
         Reader::Viewer => false,
     }
 }
@@ -174,8 +174,30 @@ pub fn run_check(
     }
 }
 
+/// Browsing and structured questions share the baseline grant. Authored SQL
+/// also covers row sources, filter queries and free-form calculated columns.
+pub(crate) fn writes_sql(role: Role, perms: &UserPermissions, id: i64) -> bool {
+    is_admin(role)
+        || perms
+            .databases
+            .iter()
+            .any(|g| g.project_id == id && g.is_active && !g.builder_only)
+}
+
+/// A saved stage can contain an expression even when the outer stage has none.
+pub(crate) fn structured(def: &BuilderDef) -> bool {
+    std::iter::successors(Some(def), |stage| stage.source.as_deref())
+        .all(|stage| stage.computed.is_empty())
+}
+
+/// A builder card with an additional SQL source is edited as a whole.
+/// Keep its definition with the stored query during appearance-only saves.
+pub(crate) fn structured_card(def: Option<&BuilderDef>, has_rows: bool) -> bool {
+    !has_rows && def.is_some_and(structured)
+}
+
 /// Whether the user uses the database `id`: what every explorer route and the
-/// search of a database's tables ask, and everything that writes SQL for it.
+/// search of a database's tables ask.
 pub fn uses_database(role: Role, perms: &UserPermissions, id: i64) -> bool {
     is_admin(role)
         || perms
@@ -222,6 +244,7 @@ mod tests {
             databases: databases
                 .iter()
                 .map(|&project_id| DatabaseGrant {
+                    builder_only: false,
                     project_id,
                     is_active: true,
                 })
