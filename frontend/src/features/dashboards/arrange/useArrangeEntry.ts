@@ -4,16 +4,16 @@ import { useLocation, useMatch, useNavigate } from 'react-router';
 // How long "saved" stays in the title row after the mode closes.
 const SAVED_MS = 4000;
 
-/** The history state of a mode entered from its board, which leaving it can simply go back to. */
-const FROM_BOARD = { fromBoard: true } as const;
+export type ArrangeTarget = 'board' | 'map';
 
-/**
- * Whether the dashboard is in arrange mode, which is its own address, so Back leaves it. The page under it, with
- * its cards, stays as it was.
- */
+// Keep a separate history entry for Back, without putting editing mode in shared board links.
+const INLINE = 'arrange-on-board';
+
 export function useArrangeEntry(dashboardId: number, allowed: boolean) {
   const here = useMatch('/dashboards/:id/arrange') !== null;
   const location = useLocation();
+  const inline = !here && location.state === INLINE;
+  const editing = here || inline;
   const navigate = useNavigate();
   const [saved, setSaved] = useState(false);
   useEffect(() => {
@@ -25,18 +25,23 @@ export function useArrangeEntry(dashboardId: number, allowed: boolean) {
   }, [saved]);
   const board = { pathname: `/dashboards/${String(dashboardId)}`, search: location.search };
   // Anyone else who opens the address gets the board itself, with its sidebar.
-  const misplaced = here && !allowed;
+  const misplaced = editing && !allowed;
   useEffect(() => {
     if (misplaced) {
       void navigate({ pathname: `/dashboards/${String(dashboardId)}`, search: location.search }, { replace: true });
     }
   }, [misplaced, dashboardId, location.search, navigate]);
   return {
-    arranging: here && allowed,
+    arranging: editing && allowed,
+    inline,
     saved,
-    enter: () => {
+    enter: (target: ArrangeTarget) => {
       setSaved(false);
-      void navigate({ ...board, pathname: `${board.pathname}/arrange` }, { state: FROM_BOARD, preventScrollReset: true });
+      if (target === 'board') {
+        void navigate({ ...board, hash: location.hash }, { state: INLINE, preventScrollReset: true });
+      } else {
+        void navigate({ ...board, pathname: `${board.pathname}/arrange` }, { state: { fromBoard: true }, preventScrollReset: true });
+      }
     },
     leave: (wasSaved: boolean) => {
       setSaved(wasSaved);

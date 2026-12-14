@@ -7,7 +7,9 @@ import { Breadcrumbs } from '../../../components/Breadcrumbs';
 import { Button, buttonClass } from '../../../components/Button';
 import { Icon } from '../../../components/icons';
 import { t } from '../../../i18n';
+import { CardSizeSelects } from '../../editor/SizeSelect';
 import { useDashboardCrumbs } from '../../workspace/useDashboardCrumbs';
+import type { Box, Patch } from './placement';
 import { changeNote } from './words';
 import type { SaveState } from './useSaveArrangement';
 
@@ -72,6 +74,40 @@ function UndoIcon() {
   );
 }
 
+function UndoButton({ canUndo, onUndo }: Pick<ChromeProps, 'canUndo' | 'onUndo'>) {
+  return (
+    <Button disabled={!canUndo} onClick={onUndo}>
+      <UndoIcon />
+      {t('arrange.undo')}
+    </Button>
+  );
+}
+
+interface InlineToolbarProps extends Pick<ChromeProps, 'canUndo' | 'onUndo'> {
+  selected: Box | undefined;
+  onSize: (id: number, patch: Patch) => void;
+  locked: boolean;
+}
+
+/** The board keeps its full width. Selecting a card replaces the hint with its sizes. */
+export function InlineToolbar({ selected, onSize, locked, canUndo, onUndo }: InlineToolbarProps) {
+  return (
+    <div role="group" aria-label={t('arrange.menu')} className="mt-3.5 mb-3.5 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-md border border-seam bg-panel px-3 py-2 max-phone:hidden">
+      <UndoButton canUndo={canUndo} onUndo={onUndo} />
+      {selected === undefined || selected.heading ? (
+        <span className="text-label text-muted">{t(selected === undefined ? 'arrange.hint' : 'arrange.heading_note')}</span>
+      ) : (
+        <CardSizeSelects
+          width={selected.width}
+          height={selected.height}
+          disabled={locked}
+          onChange={(change) => onSize(selected.id, change)}
+        />
+      )}
+    </div>
+  );
+}
+
 const VIEW =
   'h-option rounded-sm px-2.5 text-label text-muted transition-colors duration-150 ease-standard hover:text-ink aria-pressed:bg-panel-2 aria-pressed:font-medium aria-pressed:text-ink aria-pressed:shadow-[inset_0_0_0_1px_var(--color-seam-strong)]';
 
@@ -87,10 +123,7 @@ export function ArrangeToolbar({ plan, onPlan, canUndo, onUndo }: { plan: boolea
           {t('arrange.view_plan')}
         </button>
       </div>
-      <Button disabled={!canUndo} onClick={onUndo}>
-        <UndoIcon />
-        {t('arrange.undo')}
-      </Button>
+      <UndoButton canUndo={canUndo} onUndo={onUndo} />
       <span className="ms-auto text-label text-muted max-sheet:hidden">{t('arrange.hint')}</span>
     </div>
   );

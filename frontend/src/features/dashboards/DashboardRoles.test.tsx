@@ -82,6 +82,16 @@ const MENU = t('browse.actions_of').replace('{name}', 'Sales');
 const SHARE = t('share.open');
 
 describe('the title row and the cards', () => {
+  test('offers direct arrangement on editable boards to both builders and admins', () => {
+    const trigger = `aria-label="${t('arrange.menu')}"`;
+    for (const me of [admin, person]) {
+      expect(render(me, board())).toContain(trigger);
+      expect(render(me, board({ widgets: [] }))).toContain(trigger);
+      expect(render(me, board({ lock: 'public_link' }))).not.toContain(trigger);
+      expect(render(me, board({ can_build: false }))).not.toContain(trigger);
+    }
+  });
+
   test('an admin shares, edits and opens each card, with nothing locked', () => {
     const html = render(admin, board());
     for (const part of [SHARE, EDIT_LINK, MENU, 'href="/cards/1/edit?dashboard=3"', 'href="/cards/2/edit?dashboard=3"']) {
