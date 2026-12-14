@@ -7,7 +7,7 @@
 **Lightweight, self-hosted business intelligence.**
 
 A read-only alternative to Metabase with native Arabic and English dashboards.<br />
-In our tests, Mijhar was ready in **6&nbsp;seconds** and used **under 50&nbsp;MiB** at rest.
+[Mijhar 2.5.0 for Linux](https://github.com/XJOC/mijhar/releases/tag/v2.5.0) starts at **12.25&nbsp;MB** compressed.
 
 [![Release](https://img.shields.io/github/v/release/XJOC/mijhar?style=flat-square&color=4cb5d5)](https://github.com/XJOC/mijhar/releases)
 [![License](https://img.shields.io/badge/license-MIT-4cb5d5?style=flat-square)](LICENSE)
@@ -28,30 +28,23 @@ Sales by channel · Sample data · Development build · [Phone&nbsp;view](docs/a
 
 ## Mijhar vs Metabase
 
-We timed startup and measured local Docker images on the same Apple silicon Mac on 10 December 2026. We used Mijhar 2.3 and the Metabase image tagged `latest` that day.
+In our Docker test on the same Mac, Metabase took about **38×** as long to start as Mijhar 2.3.
 
-<div align="center">
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/speed-en-dark.png" />
-  <img src="docs/assets/speed-en-light.png" width="540" alt="Docker startup took 6 seconds for Mijhar and 227 seconds for Metabase. Local images were 51 MB and 1.94 GB respectively. Memory at rest was 49 MiB for Mijhar and about 1.6 GB for Metabase." />
-</picture>
-</div>
+| Metric and ratio | Mijhar | Metabase |
+| --- | ---: | ---: |
+| Startup<br>**38×** | 6 s | 227 s |
+| Local Docker image<br>**41×** | 47.4 MB | 1.94 GB |
+| Idle memory<br>**42×** | 36.5 MiB | ≈1.6 GB |
 
-Memory comes from two separate tests. Mijhar 2.4.0 on Linux arm64 used **49.30&nbsp;MiB** after one minute at rest following a load test (median of three runs) and peaked at **83.58&nbsp;MiB** under load. Metabase used **about 1.6&nbsp;GB** at idle with no dashboards, in the Docker test above. The workloads differed, and Mijhar's was the heavier one.
+Image sizes and memory readings come from separate runs using a development build of Mijhar before 2.5.0. We measured Mijhar one minute after a load test and Metabase at idle with no dashboards. The memory ratio may differ under the same workload.
 
 <details>
-<summary>Memory measurements and download sizes</summary>
+<summary>Measurements and download sizes</summary>
 
-Each run used PostgreSQL, 200,000 rows and up to 100 concurrent requests. We measured only the Mijhar server process. All 483 responses passed the checks across the three runs of 2.4.0.
-
-| Metric on Linux arm64 | 2.3.3 | 2.4.0 |
-| --- | ---: | ---: |
-| Median at startup (MiB) | 12.14 | 12.07 |
-| Highest peak (MiB) | 81.08 | 83.58 |
-| Median after 60&nbsp;s idle (MiB) | 49.43 | 49.30 |
-| Compressed download (MB) | 12.00 | [12.04](https://github.com/XJOC/mijhar/releases/tag/v2.4.0) |
-
-[Run data and limits](docs/reports/readme-24.md) · [Separate MySQL test](docs/reports/perf-linux.md) · [Sources for the Docker comparison](docs/reports/readme-launch.md) (in Arabic)
+- Each ratio is the Metabase reading divided by the Mijhar reading, rounded after converting both to the same units.
+- The [10 December 2026 Docker test](docs/reports/readme-launch.md) used Mijhar 2.3 and that day's Metabase `latest` image on an Apple silicon Mac. It supplies both startup times and all Metabase readings.
+- The [14 December performance test](docs/reports/perf-lean.md) used development build `977883bd` on Linux arm64. We read local image size with `docker image ls`. Across three MySQL runs, median server memory was **36.5 MiB** after 60 seconds at rest and median peak memory was **83.1 MiB** under load.
+- [Compressed Linux downloads for 2.5.0](https://github.com/XJOC/mijhar/releases/tag/v2.5.0) are **12.25 MB** on arm64 and **12.87 MB** on amd64. The executables are 22.77 MB and 25.56 MB respectively.
 
 </details>
 
