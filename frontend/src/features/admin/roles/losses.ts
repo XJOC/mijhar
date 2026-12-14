@@ -25,10 +25,12 @@ export function lossesOf(index: FolderIndex, databases: readonly WorkspaceDataba
   const changed = (from: (access: FolderAccess) => boolean, to: (access: FolderAccess) => boolean) => highest(index, (id) => from(accessOf(before, id)) && to(accessOf(after, id)));
   const seeing = changed((access) => access.level !== 'no', (access) => access.level === 'no');
   const building = changed((access) => access.level === 'build', (access) => access.level === 'view');
+  const sql = databases.filter(({ id }) => saved.databases.has(id) && !saved.builderOnly.has(id) && draft.builderOnly.has(id)).map((db) => db.name);
   const browsing = databases.filter((database) => saved.databases.has(database.id) && !draft.databases.has(database.id)).map((database) => database.name);
   return [
     ...(seeing.length > 0 ? [fill(t('roles.lose_see'), { names: folderWords(seeing) })] : []),
     ...(building.length > 0 ? [fill(t('roles.lose_build'), { names: folderWords(building) })] : []),
+    ...(sql.length > 0 ? [fill(t('roles.lose_sql'), { names: quotedList(sql) })] : []),
     ...(browsing.length > 0 ? [fill(t('roles.lose_browse'), { names: quotedList(browsing) })] : []),
   ];
 }

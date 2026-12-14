@@ -167,7 +167,7 @@ export function RoleEditor({ data, role }: { data: RoleData; role: WrittenRole |
       </StickyHead>
       <div className="mt-1 grid grid-cols-[minmax(0,1fr)_288px] items-start gap-4 max-sheet:grid-cols-1 max-phone:mt-3.5">
         <FolderSheet index={index} draft={draft.tree} actions={actions} onView={draft.setView} />
-        <SideColumn holders={holders} databases={databases} used={grants.databases} blind={blind} onToggle={draft.toggleDatabase} />
+        <SideColumn holders={holders} databases={databases} used={grants.databases} builderOnly={grants.builderOnly} blind={blind} onChange={draft.setDatabase} />
       </div>
       <div className="sticky bottom-0 z-15 -mx-3.5 mt-3.5 hidden flex-wrap items-center gap-2 border-t border-seam bg-bg px-3.5 py-2.5 max-phone:flex">
         <span role="status" className={`basis-full text-label text-pretty ${lost === '' ? 'text-muted' : 'text-warn'}`}>

@@ -7,6 +7,7 @@ import { plural, t } from '../../../i18n';
 import { fill } from '../../dashboards/drill';
 import { Segmented } from '../../editor/Segmented';
 import { engineLabel } from '../../workspace/data/dataModel';
+import type { DatabaseLevel } from './grants';
 import { PersonMark } from './PersonMark';
 
 /** The people named beside the tree; the rest are counted, and the People page has them all. */
@@ -41,13 +42,14 @@ interface DatabasesProps {
   used: ReadonlySet<number>;
   /** Builds somewhere and uses nothing, so no query card can be made. */
   blind: boolean;
-  onToggle: (id: number) => void;
+  builderOnly: ReadonlySet<number>;
+  onChange: (id: number, level: DatabaseLevel) => void;
 }
 
-const USE = ['no', 'use'] as const;
-const USE_LABEL = { no: 'roles.use_none', use: 'roles.use_it' } as const;
+const USE = ['no', 'builder', 'sql'] as const;
+const USE_LABEL = { no: 'roles.use_none', builder: 'roles.use_builder', sql: 'roles.use_it' } as const;
 
-function Databases({ databases, used, blind, onToggle }: DatabasesProps) {
+function Databases({ databases, used, builderOnly, blind, onChange }: DatabasesProps) {
   const on = databases.filter((database) => used.has(database.id)).length;
   return (
     <Section title={t('roles.databases')} count={`${String(on)}/${String(databases.length)}`}>
@@ -59,10 +61,10 @@ function Databases({ databases, used, blind, onToggle }: DatabasesProps) {
             <Segmented
               label={fill(t('roles.use_name'), { name: database.name })}
               hideLabel
-              value={used.has(database.id) ? 'use' : 'no'}
+              value={!used.has(database.id) ? 'no' : builderOnly.has(database.id) ? 'builder' : 'sql'}
               options={USE}
-              optionLabel={(option) => t(USE_LABEL[option])}
-              onChange={(option) => (option === 'use') !== used.has(database.id) && onToggle(database.id)}
+              optionLabel={(option) => t(option === 'builder' && database.kind !== 'mysql' ? 'roles.use_browse' : USE_LABEL[option])}
+              onChange={(option) => onChange(database.id, option)}
             />
           </li>
         ))}

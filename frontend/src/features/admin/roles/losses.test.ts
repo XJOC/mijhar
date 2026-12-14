@@ -26,3 +26,10 @@ test('the sentence needs both holders and a loss', () => {
   expect(lossSentence(0, ['رؤية «Stock»'])).toBe('');
   expect(lossSentence(2, [])).toBe('');
 });
+
+test('a downgrade names the lost SQL permission without counting table access as lost', () => {
+  const full = grants({ 1: 'build' }, [1, 2]);
+  const limited = { ...full, builderOnly: new Set([1]) };
+  expect(lossesOf(INDEX, DATABASES, full, limited)).toEqual(['كتابة SQL على «Production»']);
+  expect(lossesOf(INDEX, DATABASES, limited, full)).toEqual([]);
+});
