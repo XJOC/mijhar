@@ -31,6 +31,11 @@ db="$MEM_PROJECT-mysql"
 cd "$(dirname "$0")/.."
 began=$(date +%s)
 
+if [ "$IMAGE" = "${MEM_RELEASE_IMAGE:-}" ]; then
+  echo "mem-linux: choose a different IMAGE for the measurement tools" >&2
+  exit 2
+fi
+
 if ! docker info >/dev/null 2>&1; then
   echo "mem-linux: Docker is not running" >&2
   exit 2
@@ -43,7 +48,12 @@ cleanup() {
 trap cleanup EXIT
 cleanup
 
-docker build --target memcheck -t "$IMAGE" .
+if [ -n "${MEM_RELEASE_IMAGE:-}" ]; then
+  docker build --target memcheck -t "$IMAGE" -f scripts/mem-release.Dockerfile \
+    --build-arg MEM_RELEASE_IMAGE scripts
+else
+  docker build --target memcheck -t "$IMAGE" .
+fi
 
 # Passwords exist only in this run's environment and the containers'; `-e NAME`
 # without a value forwards a variable without putting it on a command line.

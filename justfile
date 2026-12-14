@@ -44,6 +44,7 @@ mem quiet="60":
 
 # فحص الذاكرة الرسمي: 100 طلب متنوع على مسار الاستعلام داخل Docker على Linux، مع MySQL مؤقتة.
 # cases: arena2 (الصورة كما تُشحن) وglibc (بلا MALLOC_ARENA_MAX) وtrim، مفصولة بمسافة.
+# لقياس صورة منشورة دون إعادة بناء المصدر استخدم MEM_RELEASE_IMAGE=ghcr.io/xjoc/mijhar:v2.7.1 just mem-linux
 mem-linux quiet="60" cases="arena2":
     QUIET_SECONDS={{quiet}} MALLOC_CASES="{{cases}}" scripts/mem-linux.sh
 
