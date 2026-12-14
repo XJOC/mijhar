@@ -46,6 +46,7 @@ fn claims(sub: &str, email: &str) -> Identity {
         subject: sub.to_owned(),
         email: Some(email.to_owned()),
         email_verified: Some(true),
+        hosted_domain: Some("x.com".to_owned()),
         name: Some("Ana".to_owned()),
     }
 }

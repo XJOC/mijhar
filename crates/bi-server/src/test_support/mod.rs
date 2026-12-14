@@ -58,6 +58,7 @@ pub async fn state_with_sign_in(domains: &[&str], oidc: bool) -> TestResult<(Tem
     config.allowed_email_domains = domains.iter().map(|domain| (*domain).to_owned()).collect();
     if oidc {
         config.oidc = Some(crate::config::OidcConfig {
+            only: false,
             issuer: openidconnect::IssuerUrl::new("https://accounts.google.com".to_owned())?,
             client_id: openidconnect::ClientId::new("client".to_owned()),
             client_secret: openidconnect::ClientSecret::new("secret".to_owned()),

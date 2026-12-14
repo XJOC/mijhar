@@ -117,12 +117,16 @@ async fn a_missing_role_is_refused_and_changes_nothing() {
     assert!(users::is_empty(&pool).await.unwrap());
 
     let user = common::viewer(&pool, "v@x.com").await.unwrap();
+    sessions::create(&pool, "s", user.id, in_future(HOUR))
+        .await
+        .unwrap();
     let changed = users::update(&pool, user.id, 999, false).await;
     assert!(
         matches!(changed, Err(StoreError::InvalidInput)),
         "{changed:?}"
     );
     assert_eq!(users::get(&pool, user.id).await.unwrap(), user);
+    assert!(sessions::find_active(&pool, "s").await.unwrap().is_some());
 }
 
 #[tokio::test]
@@ -206,6 +210,65 @@ async fn session_of_disabled_user_is_not_returned() {
         .await
         .unwrap();
     assert!(sessions::find_active(&pool, "s1").await.unwrap().is_none());
+}
+
+#[tokio::test]
+async fn deactivation_permanently_ends_only_that_users_sessions() {
+    let (_dir, pool) = common::fresh_db().await.unwrap();
+    let user = common::viewer(&pool, "a@x.com").await.unwrap();
+    let other = common::viewer(&pool, "b@x.com").await.unwrap();
+    for (id, owner) in [("one", user.id), ("two", user.id), ("other", other.id)] {
+        sessions::create(&pool, id, owner, in_future(HOUR))
+            .await
+            .unwrap();
+    }
+
+    users::update(&pool, user.id, user.role_id, false)
+        .await
+        .unwrap();
+    let remaining: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM sessions WHERE user_id = ?")
+        .bind(user.id)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(remaining, 0);
+    assert!(
+        sessions::find_active(&pool, "other")
+            .await
+            .unwrap()
+            .is_some()
+    );
+
+    users::update(&pool, user.id, user.role_id, true)
+        .await
+        .unwrap();
+    for id in ["one", "two"] {
+        assert!(sessions::find_active(&pool, id).await.unwrap().is_none());
+    }
+}
+
+#[tokio::test]
+async fn reactivation_discards_sessions_from_before_the_upgrade() {
+    let (_dir, pool) = common::fresh_db().await.unwrap();
+    let user = common::viewer(&pool, "a@x.com").await.unwrap();
+    users::update(&pool, user.id, user.role_id, false)
+        .await
+        .unwrap();
+    // A database upgraded with an inactive account can still contain session rows.
+    sessions::create(&pool, "old", user.id, in_future(HOUR))
+        .await
+        .unwrap();
+    assert!(sessions::find_active(&pool, "old").await.unwrap().is_none());
+
+    let active = users::update(&pool, user.id, user.role_id, true)
+        .await
+        .unwrap();
+    assert!(active.is_active);
+    assert!(sessions::find_active(&pool, "old").await.unwrap().is_none());
+    sessions::create(&pool, "new", user.id, in_future(HOUR))
+        .await
+        .unwrap();
+    assert!(sessions::find_active(&pool, "new").await.unwrap().is_some());
 }
 
 #[tokio::test]

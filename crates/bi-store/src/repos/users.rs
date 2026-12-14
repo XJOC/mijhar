@@ -182,24 +182,28 @@ pub async fn list(pool: &SqlitePool) -> Result<Vec<User>, StoreError> {
     Ok(users)
 }
 
-/// Replaces the role the user holds and whether they are active, in one
-/// transaction. A role that does not exist is `InvalidInput`, and changes
-/// nothing.
+/// Updates the role and active status atomically. Deactivation ends all
+/// sessions so reactivating the account requires a fresh sign-in.
 pub async fn update(
     pool: &SqlitePool,
     id: i64,
     role_id: i64,
     is_active: bool,
 ) -> Result<User, StoreError> {
-    let mut tx = pool.begin().await?;
-    let done =
-        sqlx::query("UPDATE users SET is_active = ?, updated_at = datetime('now') WHERE id = ?")
-            .bind(is_active)
-            .bind(id)
-            .execute(&mut *tx)
-            .await?;
-    if done.rows_affected() == 0 {
-        return Err(StoreError::NotFound);
+    let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
+    let was_active: bool = sqlx::query_scalar("SELECT is_active FROM users WHERE id = ?")
+        .bind(id)
+        .fetch_optional(&mut *tx)
+        .await?
+        .ok_or(StoreError::NotFound)?;
+    sqlx::query("UPDATE users SET is_active = ?, updated_at = datetime('now') WHERE id = ?")
+        .bind(is_active)
+        .bind(id)
+        .execute(&mut *tx)
+        .await?;
+    // Older installations may still have sessions for an inactive account.
+    if !is_active || !was_active {
+        end_sessions(&mut tx, id, None).await?;
     }
     sqlx::query("DELETE FROM user_roles WHERE user_id = ?")
         .bind(id)
@@ -232,10 +236,7 @@ pub async fn unlink_oidc(pool: &SqlitePool, id: i64) -> Result<User, StoreError>
     .bind(id)
     .execute(&mut *tx)
     .await?;
-    sqlx::query("DELETE FROM sessions WHERE user_id = ?")
-        .bind(id)
-        .execute(&mut *tx)
-        .await?;
+    end_sessions(&mut tx, id, None).await?;
     let user = read(&mut *tx, id).await?;
     tx.commit().await?;
     Ok(user)
@@ -256,14 +257,23 @@ pub async fn set_password_hash(
         .bind(id)
         .execute(&mut *tx)
         .await?;
-    sqlx::query("DELETE FROM sessions WHERE user_id = ? AND id IS NOT ?")
-        .bind(id)
-        .bind(keep_session)
-        .execute(&mut *tx)
-        .await?;
+    end_sessions(&mut tx, id, keep_session).await?;
     let user = read(&mut *tx, id).await?;
     tx.commit().await?;
     Ok(user)
+}
+
+async fn end_sessions(
+    tx: &mut Transaction<'_, Sqlite>,
+    user_id: i64,
+    keep_session: Option<&str>,
+) -> Result<(), StoreError> {
+    sqlx::query("DELETE FROM sessions WHERE user_id = ?1 AND (?2 IS NULL OR id <> ?2)")
+        .bind(user_id)
+        .bind(keep_session)
+        .execute(&mut **tx)
+        .await?;
+    Ok(())
 }
 
 /// Creates the first admin, with a password, only while no user exists.
