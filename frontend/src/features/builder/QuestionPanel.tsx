@@ -2,7 +2,7 @@ import type { UseQueryResult } from '@tanstack/react-query';
 import { useState } from 'react';
 
 import type { BuilderDef } from '../../api/builder';
-import type { DashboardFilter, Schema } from '../../api/types';
+import type { DashboardFilter, FilterValues, Schema } from '../../api/types';
 import { QueryView } from '../../components/QueryView';
 import { t } from '../../i18n';
 import { BuilderEnvProvider, type BuilderEnv } from './BuilderContext';
@@ -27,6 +27,7 @@ export interface QuestionPanelProps {
   labels: LabelIndex;
   missing: Missing[];
   admin: boolean;
+  values?: FilterValues | undefined;
 }
 
 /** Before a table is chosen: one wide button, a sentence on where to start, and the later steps dimmed. */
@@ -73,10 +74,10 @@ function Steps({ env, missing, onDef }: { env: BuilderEnv; missing: Missing[]; o
  * "السؤال": the four steps of the question builder in the settings column. The tables come from the schema
  * query, so the steps show skeleton bars while it loads and an error with a retry when it fails.
  */
-export default function QuestionPanel({ def, onDef, projectId, filters, schema, labels, missing, admin }: QuestionPanelProps) {
+export default function QuestionPanel({ def, onDef, projectId, filters, schema, labels, missing, admin, values }: QuestionPanelProps) {
   return (
     <QueryView query={schema} loading={<StepsLoading />}>
-      {(tables) => <Steps env={{ def, schema: tables, labels, filters, projectId, admin }} missing={missing} onDef={onDef} />}
+      {(tables) => <Steps env={{ def, schema: tables, labels, filters, projectId, admin, values, onDef }} missing={missing} onDef={onDef} />}
     </QueryView>
   );
 }

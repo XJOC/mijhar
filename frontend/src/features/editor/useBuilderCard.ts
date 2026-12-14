@@ -123,6 +123,32 @@ function useSuggestedType(form: WidgetForm, setForm: BuilderCardInput['setForm']
   };
 }
 
+function useHistory(def: BuilderDef | null, project: number, write: (next: BuilderDef) => void) {
+  const [stack, setStack] = useState({ project, state: initialHistory });
+  const history = stack.project === project ? stack.state : initialHistory;
+  const move = (back: boolean) => {
+    const entry = def && travel(history, def, back);
+    if (entry) {
+      setFolded(false);
+      setStack({ project, state: entry.state });
+      write(entry.next);
+    }
+  };
+  const [folded, setFolded] = useState(false);
+  return {
+    folded: folded && def !== null && hasTable(def),
+    toggleSteps: () => setFolded((value) => !value),
+    undo: history.past.length ? () => move(true) : undefined,
+    redo: history.future.length ? () => move(false) : undefined,
+    setDef: (next: BuilderDef) => {
+      if (!def || def === next) return;
+      setStack({ project, state: record(history, def) });
+      setFolded(false);
+      write(next);
+    },
+  };
+}
+
 /**
  * Everything the editor knows about a builder card: the question, what is gone from it, the preview, the type
  * the question suggests, and the way out to hand-written SQL and back (PROJECT_PLAN section 8, "المحرر والمنشئ").
@@ -153,20 +179,10 @@ export function useBuilderCard({ form, setForm, isNew, preview, filters, values,
   const suggestion = def === null || schema.data === undefined || !hasTable(def) ? null : suggestVisual(def, schema.data);
   const lines = def === null ? [] : builderLines(def);
   const type = useSuggestedType(form, setForm, isNew, suggestion);
-  const [stack, setStack] = useState({ project: form.project_id, state: initialHistory });
-  const history = stack.project === form.project_id ? stack.state : initialHistory;
   const write = (next: BuilderDef) => {
     if (!hasTable(next)) preview.reset();
     type.write(next, schema.data === undefined || !hasTable(next) ? null : suggestVisual(next, schema.data));
   };
-  const move = (back: boolean) => {
-    const entry = def && travel(history, def, back);
-    if (entry) {
-      setStack({ project: form.project_id, state: entry.state });
-      write(entry.next);
-    }
-  };
-  const [folded, setFolded] = useState(false);
   return {
     ...useDetach(def, setForm),
     /** The admin suggests values with SQL; anyone else with a question, as the contract has it. */
@@ -191,16 +207,8 @@ export function useBuilderCard({ form, setForm, isNew, preview, filters, values,
     picked: type.picked,
     onUserForm: type.onUserForm,
     applySuggested: type.applySuggested,
-    folded: folded && def !== null && hasTable(def),
-    toggleSteps: () => setFolded((value) => !value),
-    undo: history.past.length ? () => move(true) : undefined,
-    redo: history.future.length ? () => move(false) : undefined,
-    setDef: (next: BuilderDef) => {
-      if (!def || def === next) return;
-      setStack({ project: form.project_id, state: record(history, def) });
-      setFolded(false);
-      write(next);
-    },
+    ...useHistory(def, form.project_id, write),
+    values,
   };
 }
 

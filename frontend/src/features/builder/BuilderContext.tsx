@@ -1,7 +1,7 @@
 import { createContext, useContext } from 'react';
 
 import type { BuilderDef } from '../../api/builder';
-import type { DashboardFilter, Schema } from '../../api/types';
+import type { DashboardFilter, FilterValues, Schema } from '../../api/types';
 import type { LabelIndex } from './labels';
 
 /** What every part of the question steps reads: the schema, the admin's names, the dashboard's filters. */
@@ -13,6 +13,8 @@ export interface BuilderEnv {
   projectId: number;
   /** The admin suggests values with SQL; anyone else with a question. */
   admin: boolean;
+  values?: FilterValues | undefined;
+  onDef?: (next: BuilderDef) => void;
 }
 
 const Env = createContext<BuilderEnv | null>(null);
