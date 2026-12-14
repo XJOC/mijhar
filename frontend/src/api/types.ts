@@ -1,7 +1,8 @@
 // Every shape here is copied from "Shared shapes" in PROJECT_PLAN.md section 8,
 // which the server follows too. Change the plan first, then this file.
 
-import type { BuilderDef } from './builder';
+import type { BuilderDef, TableColumn } from './builder';
+export type { TableColumn } from './builder';
 import type { OutlineCard } from './navigation';
 import type { CardQuestion } from './questionTypes';
 
@@ -144,14 +145,6 @@ export interface VisualConfig {
   second_axis?: boolean;
   /** Every chart type. Absent means "auto"; "off" turns off both the board filter and the rows page for the card. */
   click?: ClickMode;
-}
-
-export interface TableColumn {
-  name: string;
-  label?: string;
-  width?: number;
-  hidden: boolean;
-  values?: Record<string, string>;
 }
 
 /** Matches `Click` in bi-store. */

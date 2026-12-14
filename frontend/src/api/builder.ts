@@ -194,3 +194,11 @@ export async function saveTableLabels(
     input,
   );
 }
+
+export interface TableColumn {
+  name: string;
+  label?: string;
+  width?: number;
+  hidden: boolean;
+  values?: Record<string, string>;
+}
