@@ -7,7 +7,7 @@
 **منصّة خفيفة لتحليل البيانات على خادمك.**
 
 بديل لـ Metabase للقراءة فقط، بواجهة صُمّمت للعربية وتدعم الإنجليزية.<br />
-في اختباراتنا، أصبح مِجهَر جاهزًا خلال **6&nbsp;ثوانٍ** واستهلك أقل من <strong dir="ltr">50&nbsp;MiB</strong> بعد دقيقة خمول.
+في اختبار Docker، أصبح مِجهَر جاهزًا خلال **٦ ثوانٍ** مقابل **٢٢٧ ثانية** لـ Metabase.
 
 [![الإصدار](https://img.shields.io/github/v/release/XJOC/mijhar?style=flat-square&color=4cb5d5&label=الإصدار)](https://github.com/XJOC/mijhar/releases)
 [![الرخصة](https://img.shields.io/badge/الرخصة-MIT-4cb5d5?style=flat-square)](LICENSE)
@@ -28,30 +28,25 @@
 
 ## مِجهَر مقابل Metabase
 
-قسنا زمن الجاهزية وحجم صور Docker المحلية على جهاز Mac واحد بمعالج Apple في 10 ديسمبر 2026. استخدمنا مِجهَر 2.3 وصورة Metabase التي حملت وسم `latest` يومها.
+<p dir="rtl">استغرق Metabase نحو <strong dir="ltr">38×</strong> وقت مِجهَر حتى أصبح جاهزًا. يبيّن العمود الأخير كم مرة تتجاوز قراءة Metabase قراءة مِجهَر، بعد توحيد الوحدات والتقريب.</p>
 
-<div align="center">
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/speed-ar-dark.png" />
-  <img src="docs/assets/speed-ar-light.png" width="540" alt="بلغ زمن الجاهزية في Docker ست ثوانٍ لمِجهَر مقابل 227 ثانية لـ Metabase، وحجم الصورة المحلية 51 ميغابايت مقابل 1.94 غيغابايت، والذاكرة وقت الهدوء 49 MiB لمِجهَر مقابل نحو 1.6 GB لـ Metabase." />
-</picture>
-</div>
+<table dir="rtl">
+<thead><tr><th>القياس</th><th>مِجهَر</th><th>Metabase</th><th>الفرق</th></tr></thead>
+<tbody>
+<tr><td>وقت البدء</td><td>٦ ثوانٍ</td><td>٢٢٧ ثانية</td><td dir="ltr"><strong>38×</strong></td></tr>
+<tr><td>صورة Docker</td><td dir="ltr">47.4 MB</td><td dir="ltr">1.94 GB</td><td dir="ltr"><strong>41×</strong></td></tr>
+<tr><td>ذاكرة الخمول</td><td dir="ltr">36.5 MiB</td><td dir="ltr">≈1.6 GB</td><td dir="ltr"><strong>42×</strong></td></tr>
+</tbody>
+</table>
 
-أرقام الذاكرة من اختبارين منفصلين. على Linux arm64، بلغ وسيط استهلاك مِجهَر 2.4.0 بعد دقيقة خمول تلت اختبار حمل <strong dir="ltr">49.30&nbsp;MiB</strong> في ثلاث جولات، ووصلت الذروة أثناء الحمل إلى <strong dir="ltr">83.58&nbsp;MiB</strong>. واستهلك Metabase نحو <strong dir="ltr">1.6&nbsp;GB</strong> في الخمول بلا لوحات، في اختبار Docker نفسه أعلاه. اختلف الحمل بين الاختبارين، وكان حمل مِجهَر هو الأثقل.
+<p dir="rtl">قِسنا وقت البدء على الجهاز نفسه. أمّا الذاكرة وحجم الصورة فمن تجارب منفصلة. قِسنا ذاكرة مِجهَر بعد دقيقة من انتهاء الحمل، وذاكرة Metabase في الخمول بلا لوحات. لذلك قد يختلف فرق الذاكرة عند تشغيل اللوحات نفسها.</p>
 
-<details>
-<summary>قياسات الذاكرة وأحجام التنزيل</summary>
+<details dir="rtl">
+<summary>مصادر الأرقام وأحجام التنزيل</summary>
 
-استخدمنا PostgreSQL و200 ألف صف وما يصل إلى 100 طلب متزامن في كل جولة. قسنا ذاكرة عملية خادم مِجهَر وحدها. نجحت فحوص الاستجابات كلها وعددها 483 في جولات الإصدار 2.4.0 الثلاث.
-
-| القياس على Linux arm64 | 2.3.3 | 2.4.0 |
-| --- | ---: | ---: |
-| الوسيط عند التشغيل (MiB) | 12.14 | 12.07 |
-| أعلى ذروة (MiB) | 81.08 | 83.58 |
-| الوسيط بعد دقيقة خمول (MiB) | 49.43 | 49.30 |
-| حزمة التنزيل المضغوطة (MB) | 12.00 | [12.04](https://github.com/XJOC/mijhar/releases/tag/v2.4.0) |
-
-[نتائج الجولات وحدود القياس](docs/reports/readme-24.md) · [اختبار مستقل على MySQL](docs/reports/perf-linux.md) · [مصادر مقارنة Docker](docs/reports/readme-launch.md)
+- في [اختبار Docker يوم ١٠ ديسمبر ٢٠٢٦](docs/reports/readme-launch.md) استخدمنا مِجهَر 2.3 وصورة Metabase الموسومة حينها بـ `latest` على جهاز Mac بمعالج Apple. من هذه التجربة أخذنا وقت البدء للبرنامجين وقياسات Metabase.
+- في [اختبار الأداء يوم ١٤ ديسمبر](docs/reports/perf-lean.md) استخدمنا نسخة التطوير `977883bd` على Linux بمعمارية arm64. أخذنا حجم الصورة المحلية من `docker image ls`. بلغ وسيط ذاكرة الخادم بعد دقيقة خمول <strong dir="ltr">36.5 MiB</strong> ووسيط الذروة تحت الحمل <strong dir="ltr">83.1 MiB</strong> في ثلاث جولات مع MySQL. هذه قياسات سبقت إصدار 2.5.0.
+- [حزم Linux المضغوطة للإصدار 2.5.0](https://github.com/XJOC/mijhar/releases/tag/v2.5.0) متاحة لمعمارية arm64 وamd64. يختلف حجم التنزيل عن حجم صورة Docker المحلية.
 
 </details>
 
