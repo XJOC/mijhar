@@ -6,6 +6,8 @@ import { EmptyState } from '../../../components/EmptyState';
 import { Checkbox } from '../../../components/form';
 import { t } from '../../../i18n';
 import { number, selection, type Label, type Plan, type Review } from './layouts';
+import { ManualMatches } from './ManualMatches';
+import { replaceReview } from './manual';
 
 function size(card: Label | ArrangedWidget) {
   const place = card.col === null || card.row === null ? t('layouts.auto')
@@ -105,9 +107,41 @@ interface Props {
   onReset: () => void;
 }
 
-export function LayoutReview({ items, saving, onApply, onReset }: Props) {
+function isReady(item: Review) {
+  return item.status === 'ready' && item.plan !== null;
+}
+
+function ReviewRow({ item, checked, disabled, onCheck, onMatch }: {
+  item: Review;
+  checked: boolean;
+  disabled: boolean;
+  onCheck: (checked: boolean) => void;
+  onMatch: () => void;
+}) {
+  const ready = isReady(item);
+  return (
+    <li className="flex min-w-0 flex-wrap items-start justify-between gap-2 py-3 text-control">
+      <div className="flex min-w-0 flex-1 basis-48 items-start gap-2">
+        {ready && <Checkbox label="" name={item.title} disabled={disabled} checked={checked} onChange={onCheck} />}
+        {ready || partial(item) ? <Details item={item} /> : <span className="wrap-anywhere">{item.title}</span>}
+      </div>
+      {!ready && <span className="wrap-anywhere text-muted">{t(`layouts.${item.status}`)}</span>}
+      {item.manual && (
+        <Button disabled={disabled} onClick={onMatch} aria-haspopup="dialog" className="max-phone:w-full">
+          {t('layouts.manual')}<span className="sr-only"> · {item.title}</span>
+        </Button>
+      )}
+    </li>
+  );
+}
+
+export function LayoutReview({ items: initial, saving, onApply, onReset }: Props) {
+  // The dashboard stays in its row when a manual preview changes its readiness.
+  const [items, setItems] = useState(() => [...initial.filter(isReady), ...initial.filter((item) => !isReady(item))]);
+  const [editing, setEditing] = useState<Review>();
   const [excluded, setExcluded] = useState<ReadonlySet<number>>(new Set());
-  const ready = items.filter((item) => item.plan !== null && item.status === 'ready');
+  const disabled = saving || editing !== undefined;
+  const ready = items.filter(isReady);
   const unchanged = items.filter((item) => item.status === 'unchanged').length;
   const plans = selection(ready, excluded);
   const toggle = (id: number, checked: boolean) => {
@@ -121,9 +155,9 @@ export function LayoutReview({ items, saving, onApply, onReset }: Props) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="font-semibold">{t('layouts.review')}</h2>
         <div className="flex flex-wrap gap-2">
-          <Button disabled={saving} onClick={onReset}>{t('layouts.again')}</Button>
+          <Button disabled={disabled} onClick={onReset}>{t('layouts.again')}</Button>
           {ready.length > 0 && (
-            <Button variant="primary" disabled={saving || !plans.length} onClick={() => onApply(plans)}>
+            <Button variant="primary" disabled={disabled || !plans.length} onClick={() => onApply(plans)}>
               {saving ? t('layouts.saving') : t('layouts.apply').replace('{count}', number(plans.length))}
             </Button>
           )}
@@ -138,23 +172,22 @@ export function LayoutReview({ items, saving, onApply, onReset }: Props) {
       )}
       {ready.length > 0 && <p className="text-label text-muted">{t('layouts.height')}</p>}
       {ready.length > 1 && (
-        <Checkbox label={t('layouts.select')} checked={!excluded.size} disabled={saving}
+        <Checkbox label={t('layouts.select')} checked={plans.length === ready.length} disabled={disabled}
           onChange={(all) => setExcluded(new Set(all ? [] : ready.map((item) => item.id)))} />
       )}
       <ul className="divide-y divide-seam">
-        {ready.map((item) => (
-          <li key={item.id} className="flex items-start gap-2 py-3">
-            <Checkbox label="" name={item.title} disabled={saving} checked={!excluded.has(item.id)} onChange={(v) => toggle(item.id, v)} />
-            <Details item={item} />
-          </li>
-        ))}
-        {items.filter((item) => item.plan === null).map((item) => (
-          <li key={item.id} className="flex flex-wrap justify-between gap-2 py-3 text-control">
-            {partial(item) ? <Details item={item} /> : <span className="wrap-anywhere">{item.title}</span>}
-            <span className="text-muted">{t(`layouts.${item.status}`)}</span>
-          </li>
+        {items.map((item) => (
+          <ReviewRow key={item.id} item={item} checked={!excluded.has(item.id)} disabled={disabled}
+            onCheck={(checked) => toggle(item.id, checked)} onMatch={() => setEditing(item)} />
         ))}
       </ul>
+      {editing?.manual && (
+        <ManualMatches item={editing} manual={editing.manual} onCancel={() => setEditing(undefined)}
+          onReview={(updated, matches) => {
+            if (editing.manual) setItems(replaceReview(items, updated, editing.manual, matches));
+            setEditing(undefined);
+          }} />
+      )}
     </section>
   );
 }

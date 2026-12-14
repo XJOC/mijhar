@@ -6,8 +6,9 @@ import { expect, test } from 'vitest';
 import { t } from '../../../i18n';
 import { SETTINGS_MENU } from '../../workspace/settingsPages';
 import { LayoutReview } from './LayoutReview';
+import { ManualMatches } from './ManualMatches';
 import MetabaseLayoutsPage from './MetabaseLayoutsPage';
-import { number, selection, type Review } from './layouts';
+import { number, selection, type Manual, type Review } from './layouts';
 
 function render(search = '') {
   return renderToStaticMarkup(
@@ -82,4 +83,48 @@ test('partial previews disclose counts before expansion and only offer safe chan
   expect(html).toContain(t('layouts.local_only'));
   expect(html).toContain(t('layouts.collision'));
   expect(selection(reviews, new Set())).toEqual([reviews[0]?.plan]);
+});
+
+const manual: Manual = {
+  fingerprint: 'private-fingerprint',
+  sources: [
+    { tab_id: 3, name: 'طلبات <سنة>', kind: 'question', row: 0, col: 4, size_x: 12, size_y: 4 },
+    { tab_id: 3, name: 'Revenue', kind: 'question', row: 4, col: 0, size_x: 6, size_y: 4 },
+  ],
+  targets: [
+    { tab_id: 3, name: 'Total', id: 15, kind: 'question' },
+    { tab_id: 3, name: 'Total', id: 16, kind: 'question' },
+    { tab_id: 3, name: 'Wrong kind', id: 17, kind: 'text' },
+    { tab_id: 8, name: 'Other tab', id: 18, kind: 'question' },
+  ],
+  matches: [15, null],
+};
+
+test('only boards with a manual review offer matching, even when placement is blocked', () => {
+  const reviews = [item(1, 'missing'), { ...item(2, 'collision'), manual }];
+  const html = renderToStaticMarkup(<LayoutReview items={reviews} saving={false} onApply={() => undefined} onReset={() => undefined} />);
+  expect(html).toContain(t('layouts.manual'));
+  expect(html.match(/aria-haspopup="dialog"/g)).toHaveLength(1);
+  expect(html).not.toContain('type="checkbox"');
+  expect(html).not.toContain(manual.fingerprint);
+});
+
+test('matching shows tab names, human positions and only available local cards of the same type', () => {
+  const board: Review = {
+    ...item(1, 'cards'), manual, tab_names: [[3, 'Sales']],
+    labels: [{ id: 15, name: 'Total', col: 6, row: 2, width: 8, height: 1 }],
+  };
+  const html = renderToStaticMarkup(<ManualMatches item={board} manual={manual} onCancel={() => undefined} onReview={() => undefined} />);
+  expect(html).toContain('Sales');
+  expect(html).toContain('طلبات &lt;سنة&gt;');
+  expect(html).toContain(t('layouts.row') + ' ' + number(1));
+  expect(html).toContain(t('layouts.column') + ' ' + number(5));
+  expect(html).toContain(t('layouts.column') + ' ' + number(6));
+  expect(html.match(/value="15"/g)).toHaveLength(1);
+  expect(html.match(/value="16"/g)).toHaveLength(2);
+  expect(html).not.toContain('Other tab');
+  expect(html).not.toContain('Wrong kind');
+  expect(html).toContain(t('action.cancel'));
+  expect(html).toContain(t('layouts.match_preview'));
+  expect(html).not.toContain(manual.fingerprint);
 });
