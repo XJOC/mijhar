@@ -19,3 +19,4 @@
 
 - تكمل شريحة أسباب رفض النقل التعديل في `tools/metabase-import/src/{field_filter,report/field_filters,mbql/refusal}.rs` باستخدام الأنواع القائمة.
 - مكان كتابة السؤال الفعلي `crates/bi-store/src/repos/questions/write.rs` و`questions/mod.rs`، ونستخدم وضع البطاقة القائم دون تعديل المستودع الخاص به. يسمح اختبار الحفظ في `crates/bi-store/tests/draft_import.rs`. تُحجز الهجرة 022 لهذا المسار.
+- تكتمل دقة إجماليات الأعمدة بعرض النص في `frontend/src/features/dashboards/charts/HBarChart{,.test}.tsx`، مع الحفاظ على الحساب الأصلي في المصدر حتى العرض.
