@@ -14,13 +14,14 @@ import { isComputedRef, sameRef } from './refs';
 
 export type MeasureFn = BuilderMeasure['fn'];
 
-export const MEASURE_FNS: MeasureFn[] = ['count', 'distinct', 'sum', 'avg', 'min', 'max'];
+export const MEASURE_FNS: MeasureFn[] = ['count', 'distinct', 'sum', 'avg', 'min', 'max', 'stddev'];
 
 const FN_WORD: Record<MeasureFn, MessageKey> = {
   count: 'builder.fn.count',
   distinct: 'builder.fn.distinct',
   sum: 'builder.fn.sum',
   avg: 'builder.fn.avg',
+  stddev: 'builder.fn.stddev',
   min: 'builder.fn.min',
   max: 'builder.fn.max',
 };
@@ -29,7 +30,7 @@ export function fnWord(fn: MeasureFn): string {
   return t(FN_WORD[fn]);
 }
 
-/** "احسب": the six functions. A count needs no column, so it goes straight to its editor. */
+/** "احسب": the aggregate functions. A count needs no column, so it goes straight to its editor. */
 export function MeasureFnPanel({ anchor, onPick, onClose }: { anchor: HTMLElement | null; onPick: (fn: MeasureFn) => void; onClose: () => void }) {
   return (
     <Panel title={t('builder.measure_calc')} anchor={anchor} onClose={onClose}>
