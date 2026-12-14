@@ -10,6 +10,7 @@ import { accessMap, accessOf, grantsOf } from '../roles/grants';
 import { LevelWord } from '../roles/LevelWord';
 import { roleLabel } from '../roles/roleName';
 import { SearchField } from '../roles/SearchField';
+import { quoted } from '../roles/sentence';
 import { DatabaseName } from '../roles/SideColumn';
 import { matchesName } from '../roles/treeRows';
 
@@ -59,7 +60,7 @@ function Folders({ folders }: Pick<Summary, 'folders'>) {
                 </span>
               ))}
               {level === 'no' && <p className="text-label text-muted">{t('users.access_path_hint')}</p>}
-              {inherited !== undefined && <p className="text-label text-muted">{fill(t('access.from'), { name: inherited })}</p>}
+              {inherited !== undefined && <p className="text-label text-muted">{fill(t('access.from'), { name: quoted(inherited) })}</p>}
             </div>
             {level === 'no'
               ? <span className="shrink-0 text-label text-muted">{t('users.access_path')}</span>
@@ -116,10 +117,13 @@ export function PersonAccess({ user, role, index, databases, onClose }: Props) {
     <Dialog title={t('users.show_access')} onClose={onClose} onSubmit={() => undefined}
       actions={<Button onClick={onClose}>{t('action.close')}</Button>}>
       <div className="flex flex-col gap-3 text-control wrap-anywhere">
-        <p className="font-medium"><bdi>{user.name || user.email}</bdi> · <bdi>{roleLabel(role)}</bdi></p>
+        <div>
+          <p className="font-medium"><bdi>{user.name || user.email}</bdi> · <bdi>{roleLabel(role)}</bdi></p>
+          {user.name && <bdi dir="ltr" className="text-label text-muted">{user.email}</bdi>}
+        </div>
         {!user.is_active && <p className="text-label text-warn">{t('users.access_inactive')}</p>}
         {role.is_admin && <p>{t('users.access_admin')}</p>}
-        <Permissions summary={summary} />
+        {(!role.is_admin || summary.folders.length > 0 || summary.databases.length > 0) && <Permissions summary={summary} />}
       </div>
     </Dialog>
   );

@@ -4,6 +4,7 @@ import { expect, test } from 'vitest';
 import type { User, WorkspaceDatabase, WrittenRole } from '../../../api/types';
 import { t } from '../../../i18n';
 import { fill } from '../../dashboards/drill';
+import { quoted } from '../roles/sentence';
 import { DATABASES, INDEX } from '../roles/testTree';
 import { PersonAccess } from './PersonAccess';
 
@@ -21,7 +22,7 @@ test('names on the way to a grant give no access to their own content or sibling
   expect(html).toContain('Shop');
   expect(html).toContain(t('users.access_path_hint'));
   expect(html).toContain('Monthly');
-  expect(html).toContain(fill(t('access.from'), { name: 'Sales' }));
+  expect(html).toContain(fill(t('access.from'), { name: quoted('Sales') }));
   expect(html).not.toContain('Customers');
   expect(html).not.toContain('Stock');
   expect(html).toContain(t('roles.level.view'));
@@ -67,4 +68,13 @@ test('inactive people and empty roles are explained without offering any change'
   expect(html).toContain(t('users.access_empty'));
   expect(html).not.toContain('<select');
   expect(html).not.toContain('<input');
+});
+
+test('an administrator still manages an empty workspace', () => {
+  const html = renderToStaticMarkup(
+    <PersonAccess user={user} role={{ ...role, is_admin: true }} databases={[]} index={{ nodes: new Map(), ids: [], roots: [] }} onClose={() => undefined} />,
+  );
+  expect(html).toContain(t('users.access_admin'));
+  expect(html).not.toContain(t('users.access_empty'));
+  expect(html).toContain(user.email);
 });

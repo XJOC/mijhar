@@ -2616,7 +2616,7 @@
   "access.folders_lede": "Pick a folder to see the roles that view or build in it, and where each grant comes from.",
   "access.folder_roles": "Roles that see {name}",
   "access.here": "Granted on this folder",
-  "access.from": "Granted on {name}, above it",
+  "access.from": "Inherited from {name}",
   "access.only_admin": "No role but the admin sees it. Grant it to a role under",
   "access.no_folders": "No folders yet. Make a project from the home page, then grant it to a role.",
   "access.loading": "Loading folders",
