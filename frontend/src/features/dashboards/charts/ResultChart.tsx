@@ -81,7 +81,7 @@ export function ResultChart({ result, visual, type, label, cols, rows, stamp }: 
     return <ChartProblemView problem={built.problem} />;
   }
   if (drawsBarList(type, visual, result)) {
-    return <BarList data={built.data} marks={marks} stamp={stamp} />;
+    return <BarList result={result} data={built.data} marks={marks} stamp={stamp} />;
   }
   const { data, total, shares } = built;
   const [first] = data.series;

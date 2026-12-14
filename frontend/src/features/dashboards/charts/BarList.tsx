@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react';
 
-import { Amount } from '../../../components/Riyal';
+import type { QueryResult } from '../../../api/types';
 import { t } from '../../../i18n';
 import { MarkButton, markRowClass } from '../MarkButton';
 import { moveMarkFocus } from '../drill';
@@ -8,12 +8,8 @@ import type { Marks } from '../drillContext';
 import { barWidth } from './barLayout';
 import type { ChartData } from './chartData';
 import { figureText } from './figure';
-import { formatFixed } from './format';
-
-function Figure({ value, money, decimals }: { value: number; money: boolean; decimals: number | null }) {
-  const text = formatFixed(value, decimals);
-  return money ? <Amount>{text}</Amount> : <>{text}</>;
-}
+import { barTotal } from './hbar';
+import { Figure, Value } from './kpiParts';
 
 /** Both widths, so the cell's container query picks one without a re-render. */
 export function barStyle(value: number | null, largest: number): CSSProperties {
@@ -24,6 +20,7 @@ export function barStyle(value: number | null, largest: number): CSSProperties {
 }
 
 interface BarListProps {
+  result: QueryResult;
   data: ChartData;
   marks: Marks;
   /** When the result arrived, at the footer's end beside the total (DESIGN.md, Bar list). */
@@ -36,12 +33,12 @@ interface BarListProps {
  * padding) each row stacks: label and value on one line, the bar under them
  * across the row, so a long amount never squeezes the bar to a sliver.
  */
-export function BarList({ data, marks, stamp }: BarListProps) {
+export function BarList({ result, data, marks, stamp }: BarListProps) {
   const values = data.series[0]?.values ?? [];
   const money = data.series[0]?.money === true;
   const decimals = data.series[0]?.decimals ?? null;
   const largest = Math.max(0, ...values.map((value) => value ?? 0));
-  const total = values.reduce<number>((sum, value) => sum + (value ?? 0), 0);
+  const total = barTotal(result, data);
   // The rows scroll and the footer stays: in a short cell the total and its time remain in view.
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -70,7 +67,7 @@ export function BarList({ data, marks, stamp }: BarListProps) {
                   dir="ltr"
                   className="font-mono text-figure whitespace-nowrap text-ink-2 @max-[292px]:col-start-2 @max-[292px]:row-start-1"
                 >
-                  {value === null ? t('value.null') : <Figure value={value} money={money} decimals={decimals} />}
+                  {value === null ? t('value.null') : <Value value={value} money={money} decimals={decimals} />}
                 </span>
               </span>
             </li>
@@ -80,7 +77,7 @@ export function BarList({ data, marks, stamp }: BarListProps) {
       <div className="mt-3.5 flex shrink-0 flex-wrap items-baseline justify-between gap-x-3 border-t border-seam pt-2.5 text-label text-muted">
         <p>
           {t('chart.total')} <span dir="ltr" className="font-mono text-figure">
-            <Figure value={total} money={money} decimals={decimals} />
+            <Figure cell={total} money={money} />
           </span>
         </p>
         {stamp}

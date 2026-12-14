@@ -1,0 +1,26 @@
+import { renderToStaticMarkup } from 'react-dom/server';
+import { afterEach, expect, test, vi } from 'vitest';
+
+import { t } from '../../../i18n';
+import { HBarChart } from './HBarChart';
+import { ResultChart } from './ResultChart';
+
+afterEach(() => vi.unstubAllGlobals());
+
+test.each([
+  { values: [Number.MAX_SAFE_INTEGER, 2, -Number.MAX_SAFE_INTEGER], total: '2' },
+  { values: ['9007199254740992', 1], total: '9,007,199,254,740,993' },
+  { values: ['9007199254740993.20', '-9007199254740992.10'], total: '1.10' },
+])('both bar footers display the exact sum $total', ({ values, total }) => {
+  vi.stubGlobal('document', { documentElement: { dataset: {} } });
+  vi.stubGlobal('getComputedStyle', () => ({ getPropertyValue: () => '#888888', direction: 'rtl' }));
+  const rows = values.map((value, index) => [String(index), value]);
+  const result = { columns: ['city', 'n'], rows, truncated: false };
+  const visual = { x: 'city', y: ['n'], money: [] };
+  const list = <ResultChart result={result} visual={visual} type="bar" label="n" cols={2} rows={2} />;
+  const horizontal = <HBarChart result={result} visual={visual} title="n" rows={2} />;
+  for (const chart of [list, horizontal]) {
+    const footer = renderToStaticMarkup(chart).split(t('chart.total'))[1];
+    expect(footer).toContain(`>${total}<`);
+  }
+});
