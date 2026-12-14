@@ -3,6 +3,7 @@
 
 mod file;
 mod matching;
+mod partial;
 #[cfg(test)]
 mod tests;
 
@@ -71,6 +72,7 @@ enum Status {
     Ambiguous,
     Tabs,
     Cards,
+    Collision,
     Unsupported,
     Unavailable,
     Empty,
@@ -81,6 +83,7 @@ struct Review {
     id: i64,
     title: String,
     status: Status,
+    coverage: partial::Coverage,
     plan: Option<Plan>,
     labels: Vec<Label>,
     tab_names: Vec<(i64, String)>,
@@ -112,11 +115,25 @@ struct Tab {
 }
 
 impl Review {
+    fn without_plan(board: Snapshot, status: Status, coverage: partial::Coverage) -> Self {
+        let mut item = Self::skipped(board.id, board.title, status);
+        if coverage.omitted() > 0 && !matches!(item.status, Status::Ambiguous | Status::Tabs) {
+            item.tab_names = board.tabs;
+            item.coverage = coverage;
+        }
+        item
+    }
+
+    fn size(&self) -> usize {
+        self.labels.len() + self.tab_names.len() + self.coverage.omitted()
+    }
+
     fn skipped(id: i64, title: String, status: Status) -> Self {
         Self {
             id,
             title,
             status,
+            coverage: partial::Coverage::default(),
             plan: None,
             labels: vec![],
             tab_names: vec![],
@@ -211,7 +228,7 @@ async fn all(
     let mut count = 0;
     while let Some(item) = pending.next().await {
         let item = item?;
-        count += item.labels.len() + item.tab_names.len();
+        count += item.size();
         if count > CARD_LIMIT {
             return Ok(Preview::Failed { error: "limit" });
         }

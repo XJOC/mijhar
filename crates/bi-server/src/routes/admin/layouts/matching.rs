@@ -8,7 +8,10 @@ use bi_store::repos::arrangement::{
 use bi_store::widget_rules::{COLUMNS, WIDTHS};
 use metabase_import::fetch::layouts::{Board, Card as Remote, Kind};
 
-use super::{AppError, Label, Plan, Review, Status, Tab, fingerprint};
+use super::{
+    AppError, Label, Plan, Review, Status, Tab, fingerprint,
+    partial::{self, Coverage},
+};
 
 pub(super) fn pair(
     local: Vec<(i64, String)>,
@@ -42,7 +45,7 @@ pub(super) fn pair(
         .collect()
 }
 
-fn label(card: &Card) -> (Kind, &str) {
+pub(super) fn label(card: &Card) -> (Kind, &str) {
     let body = card.body.as_deref().unwrap_or_default().trim();
     match card.chart_type {
         ChartType::Heading => (Kind::Heading, body),
@@ -52,9 +55,10 @@ fn label(card: &Card) -> (Kind, &str) {
 }
 
 pub(super) fn review(board: Snapshot, remote: Board) -> Result<Review, AppError> {
-    let tabs = match match_tabs(&board, &remote) {
+    let mut coverage = Coverage::default();
+    let tabs = match match_tabs(&board, &remote, &mut coverage) {
         Ok(tabs) => tabs,
-        Err(reason) => return Ok(Review::skipped(board.id, board.title, reason)),
+        Err(reason) => return Ok(Review::without_plan(board, reason, coverage)),
     };
     let stored: HashMap<_, _> = board.cards.iter().map(|card| (card.id, card)).collect();
     let unchanged = tabs.iter().all(|tab| {
@@ -69,7 +73,7 @@ pub(super) fn review(board: Snapshot, remote: Board) -> Result<Review, AppError>
         })
     });
     if unchanged {
-        return Ok(Review::skipped(board.id, board.title, Status::Unchanged));
+        return Ok(Review::without_plan(board, Status::Unchanged, coverage));
     }
     let plan = Plan {
         id: board.id,
@@ -92,6 +96,7 @@ pub(super) fn review(board: Snapshot, remote: Board) -> Result<Review, AppError>
         id: board.id,
         title: board.title,
         status: Status::Ready,
+        coverage,
         plan: Some(plan),
         labels,
         tab_names: board.tabs,
@@ -123,71 +128,27 @@ fn tab_ids(board: &Snapshot, remote: &Board) -> Result<HashMap<Option<i64>, Opti
     Ok(ids)
 }
 
-fn match_tabs(board: &Snapshot, remote: &Board) -> Result<Vec<Tab>, Status> {
+fn match_tabs(
+    board: &Snapshot,
+    remote: &Board,
+    coverage: &mut Coverage,
+) -> Result<Vec<Tab>, Status> {
     if board.title.trim() != remote.name.trim() {
         return Err(Status::Missing);
     }
     if board.cards.is_empty() {
         return Err(Status::Empty);
     }
-    if board.cards.len() != remote.dashcards.len() || board.cards.len() > CARD_LIMIT {
+    if board.cards.len() > CARD_LIMIT || remote.dashcards.len() > CARD_LIMIT {
         return Err(Status::Cards);
     }
     let ids = tab_ids(board, remote)?;
-    let mut seen = HashSet::new();
-    let mut repeated = HashSet::new();
-    for card in &board.cards {
-        let key = (card.tab_id, label(card));
-        if !seen.insert(key) {
-            repeated.insert(key);
-        }
-    }
-    let mut lookup = HashMap::new();
-    for card in &board.cards {
-        let key = (card.tab_id, label(card));
-        let chart = repeated
-            .contains(&key)
-            .then_some(std::mem::discriminant(&card.chart_type));
-        if lookup.insert((key, chart), card.id).is_some() {
-            return Err(Status::Ambiguous);
-        }
-    }
-    let mut groups: HashMap<_, Vec<_>> = HashMap::new();
-    for source in &remote.dashcards {
-        let tab = *ids.get(&source.dashboard_tab_id).ok_or(Status::Tabs)?;
-        let label = source.label().ok_or(Status::Unsupported)?;
-        if label.1.is_empty() {
-            return Err(Status::Cards);
-        }
-        let key = (tab, label);
-        let chart = if repeated.contains(&key) {
-            Some(std::mem::discriminant(
-                &source.chart_type().ok_or(Status::Ambiguous)?,
-            ))
-        } else {
-            None
-        };
-        let id = lookup.remove(&(key, chart)).ok_or(Status::Cards)?;
-        groups.entry(tab).or_default().push((source, id, label.0));
-    }
-    let mut tabs = Vec::new();
-    for tab_id in board.tabs.iter().map(|(id, _)| Some(*id)).chain([None]) {
-        if let Some(cards) = groups.remove(&tab_id) {
-            tabs.push(Tab {
-                tab_id,
-                widgets: place(cards)?,
-            });
-        }
-    }
-    if !groups.is_empty() {
-        return Err(Status::Tabs);
-    }
-    Ok(tabs)
+    partial::match_cards(board, remote, &ids, coverage)
 }
 
 // A Metabase row is shorter. Keep cards that start together aligned and
 // track the next free row in both grids so rounding never covers a card.
-fn place(mut cards: Vec<(&Remote, i64, Kind)>) -> Result<Vec<Placement>, Status> {
+pub(super) fn place(mut cards: Vec<(&Remote, i64, Kind)>) -> Result<Vec<Placement>, Status> {
     cards.sort_by_key(|(card, ..)| (card.row, card.col));
     let mut ends = HashMap::new();
     let mut widgets = Vec::with_capacity(cards.len());

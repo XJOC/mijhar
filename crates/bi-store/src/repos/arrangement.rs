@@ -98,7 +98,7 @@ pub async fn save_in(
 }
 
 /// Whether `cards` may be saved over the tab's cards, `stored`.
-fn judge(cards: &[Placement], stored: &HashMap<i64, ChartType>) -> Result<(), TabError> {
+pub fn judge(cards: &[Placement], stored: &HashMap<i64, ChartType>) -> Result<(), TabError> {
     let listed: HashSet<i64> = cards.iter().map(|card| card.id).collect();
     let each_once = cards.len() == stored.len()
         && listed.len() == stored.len()

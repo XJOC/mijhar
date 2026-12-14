@@ -50,6 +50,7 @@ pub(super) async fn preview(
         return Ok(Json(Preview::Failed { error: "limit" }));
     }
     let mut items = Vec::with_capacity(local.len());
+    let mut size = 0;
     for (id, title, target) in matching::pair(local, &names) {
         let item = match target {
             Err(status) => Review::skipped(id, title, status),
@@ -58,6 +59,10 @@ pub(super) async fn preview(
                 matching::review(read(&state.pool, id).await?, source)?
             }
         };
+        size += item.size();
+        if size > CARD_LIMIT {
+            return Ok(Json(Preview::Failed { error: "limit" }));
+        }
         items.push(item);
     }
     Ok(Json(Preview::List { items }))
