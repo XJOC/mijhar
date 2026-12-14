@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import guide from '../../../public/llms.txt?raw';
 import type { WorkspaceDatabase } from '../../api/types';
 import { MAX_DRAFT_BYTES, parseDraft } from './draftValidation';
 
@@ -14,6 +15,18 @@ const place = { dashboard_ref: 'orders', question_ref: 'total', position: 2, wid
 const draft = { version: 1, grid: 24, engine: 'sqlite', questions: [question], dashboard, placements: [place] };
 
 const check = (value: unknown) => parseDraft(JSON.stringify(value), 4, database);
+
+it('imports the first JSON example in the assistant guide on the 24-unit grid', () => {
+  const example = /```json\n([\s\S]*?)\n```/.exec(guide)?.[1] ?? '';
+  const result = parseDraft(example, 4, database);
+  expect(result).toMatchObject({
+    draft: {
+      dashboard: { folder_id: 4 },
+      questions: [{ project_id: 2, folder_id: 4 }, { project_id: 2, folder_id: 4 }],
+      placements: [{ position: 0, width: 6, height: 2 }, { position: 1, width: 18, height: 2 }],
+    },
+  });
+});
 
 describe('dashboard draft', () => {
   it('uses one explicit destination, with or without source IDs, and preserves SQL exactly', () => {
