@@ -80,7 +80,6 @@ function ColumnPickers(props: RouterProps) {
   return null;
 }
 
-/** The panels of the first step: the table, the joins, the computed columns and the row columns. */
 /** Only add unambiguous fields to a new projection. Keep an explicit selection intact. */
 function addTable(env: BuilderEnv, join: BuilderJoin) {
   const next = ops.saveJoin(env.def, null, join);

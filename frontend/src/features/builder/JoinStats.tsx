@@ -39,7 +39,7 @@ export function JoinStats({ index }: { index: number }) {
       setPending(false);
     }
   }
-  return <div className="flex flex-wrap items-center gap-2 text-label" aria-live="polite">
+  return <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-label [&>span]:rounded-sm [&>span]:bg-panel [&>span]:px-2 [&>span]:py-1" aria-live="polite">
     <Button disabled={pending} onClick={() => void load()}>{t(pending ? 'state.loading' : error ? 'action.retry' : 'builder.join_effect')}</Button>
     {error && <span role="alert" className="text-down">{error}</span>}
     {!pending && !error && counts && <>
@@ -47,7 +47,7 @@ export function JoinStats({ index }: { index: number }) {
       <span>{t('builder.join_all')} {formatNumber(counts.all)}</span>
       <span>{t('builder.join_hits')} {formatNumber(counts.hits)}</span>
       {counts.all > counts.before && <span className="text-warn">{t('builder.join_more')} {formatNumber(counts.all - counts.before)}</span>}
-      {counts.all > counts.hits && <span>{formatNumber(counts.all - counts.hits)} <StagePreview query={request.misses} unmatched /></span>}
+      {counts.all > counts.hits && <span className="inline-flex items-center gap-1">{formatNumber(counts.all - counts.hits)} <StagePreview query={request.misses} unmatched /></span>}
     </>}
   </div>;
 }

@@ -136,3 +136,10 @@ test('join keys, row checks and the step preview are reachable without opening S
   expect(html).toContain(t('builder.preview_step'));
   expect(html).toContain(t('builder.group_by'));
 });
+
+test('selected column count includes every joined table in the denominator', () => {
+  const def = bareDef();
+  def.joins = [{ from: 'orders', table: 'customers', column: 'customer_id', ref_column: 'id', kind: 'left' }];
+  def.columns = [{ table: 'orders', name: 'id' }, { table: 'customers', name: 'city' }];
+  expect(text(render(def))).toContain(t('builder.columns_some').replace('{count}', '2').replace('{all}', '10'));
+});

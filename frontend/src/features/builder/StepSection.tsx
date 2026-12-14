@@ -3,6 +3,8 @@ import type { ReactNode } from 'react';
 import { t, type MessageKey } from '../../i18n';
 import { Skeleton } from '../../components/Skeleton';
 import { useBuilderEnv } from './BuilderContext';
+import { Icon } from '../../components/icons';
+import { BuilderIcon } from './builderIcons';
 import { StagePreview } from './StagePreview';
 import { stageQuery, type Stage } from './stageQuery';
 
@@ -15,10 +17,13 @@ interface StepProps {
 export function StepSection({ title, stage, children }: StepProps) {
   const { def, values } = useBuilderEnv();
   const tone = title === 'builder.step.conditions' ? 'filter' : title === 'builder.step.summary' ? 'summary' : title === 'builder.step.order' ? 'order' : 'data';
+  const icon = tone === 'data'
+    ? <Icon name={title === 'builder.join_keys' ? 'link' : 'database'} size={16} />
+    : <BuilderIcon name={tone === 'filter' ? 'funnel' : tone === 'summary' ? 'sum' : 'sort'} size={16} />;
   return (
     <section aria-label={t(title)} data-step={tone}
       className="question-step grid grid-cols-[7rem_minmax(0,1fr)_auto] items-center gap-2 border-b border-seam px-6 py-3 max-sheet:px-4 max-phone:grid-cols-[minmax(0,1fr)_auto] max-phone:px-3.5 max-phone:py-2">
-      <h2 className="text-control font-semibold">{t(title)}</h2>
+      <h2 className="flex items-center gap-2 text-control font-semibold">{icon}{t(title)}</h2>
       <div className="flex min-w-0 flex-wrap items-center gap-2 max-phone:col-span-2 max-phone:row-start-2">{children}</div>
       {stage !== undefined && <StagePreview key={JSON.stringify([def, values])} query={stageQuery(def, stage)} />}
     </section>

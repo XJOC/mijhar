@@ -133,7 +133,8 @@ function ComputedColumns({ openKey, onOpen }: Pick<StepProps, 'openKey' | 'onOpe
 export function StepData({ openKey, onOpen, missing }: StepProps) {
   const { def, schema } = useBuilderEnv();
   const suggestions = suggestJoins(def, schema);
-  const baseColumns = schema.tables.find((table) => table.name === def.table)?.columns.length ?? 0;
+  const tables = new Set([def.table, ...def.joins.map((join) => join.table)]);
+  const available = schema.tables.reduce((sum, table) => sum + (tables.has(table.name) ? table.columns.length : 0), def.computed.length);
   const badKeys = new Set(missing.map((item) => sourceKey(item.source)));
   const noKeys = suggestions.length === 0 && def.joins.length === 0;
   return (
@@ -155,7 +156,7 @@ export function StepData({ openKey, onOpen, missing }: StepProps) {
         {!hasSummary(def) && (
           <Pills>
             <Pill linkKey={def.columns.length === 0 ? 'table' : 'column:0'} open={openKey === 'columns'} onOpen={(anchor) => onOpen({ kind: 'columns' }, anchor)}>
-              <Word>{t('builder.columns_title')}</Word> {rowColumnsText(def.columns.length, baseColumns)}
+              <Word>{t('builder.columns_title')}</Word> {rowColumnsText(def.columns.length, available)}
             </Pill>
           </Pills>
         )}

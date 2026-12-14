@@ -58,7 +58,7 @@ export function PreviewArea({ draft, runPrimary, frame }: PreviewAreaProps) {
     />
   );
   const runButton = (
-    <span className="hidden max-phone:block">
+    <span className={draft.builder.active ? 'hidden' : 'hidden max-phone:block'}>
       <RunButton onRun={draft.run} pending={preview.pending} primary={runPrimary} disabled={draft.builder.active && !draft.builder.runnable} />
     </span>
   );
