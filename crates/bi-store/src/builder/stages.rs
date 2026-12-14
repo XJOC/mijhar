@@ -23,12 +23,11 @@ pub(super) fn check(def: &BuilderDef) -> Result<(), BuilderIssue> {
             return Err(issue("any_of".into(), Rule::BadCount));
         }
     }
-    if let Some(width) = def.bin_width {
-        if !(1..=1_000_000_000).contains(&width)
-            || !matches!(def.breakdowns.as_slice(), [group] if group.bucket.is_none())
-        {
-            return Err(issue("bin_width".into(), Rule::BadValue));
-        }
+    if let Some(width) = def.bin_width
+        && (!(1..=1_000_000_000).contains(&width)
+            || !matches!(def.breakdowns.as_slice(), [group] if group.bucket.is_none()))
+    {
+        return Err(issue("bin_width".into(), Rule::BadValue));
     }
     if def.running
         && (def.breakdowns.len() != 1

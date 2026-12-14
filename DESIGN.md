@@ -816,7 +816,7 @@ The same builder handles questions and dashboard cards on MySQL and MariaDB. Sta
 - **Start** — Search the original table names or the names the admin provided. Enter picks a single match. Approximate row counts carry ≈. Up to three editable starting questions use fields and relations from this database. An empty builder offers "اكتب SQL بنفسك".
 - **Steps** — Once a table is selected, rows run across the workspace above the result. Text and icons identify each row. Data and joins use the accent, filters use the function colour, summaries use the positive colour and sorting stays neutral. Choices wrap within a row.
   1. **البيانات** — Table, join suggestions, computed fields and column picker. The column count includes joined and computed fields. Each join gets its own row with the two sides of each key.
-  2. **الشروط:** one pill per condition, then "إضافة شرط" (or "شرط آخر"). With two or more, a hint says "تتحقق الشروط كلها معاً". Conditions are always joined with AND; OR across columns stays in SQL.
+  2. **الشروط** — One pill per condition and an add button. With at least two fixed conditions, choose whether all or any must match. Bound filters always apply.
   3. **التلخيص:** two labelled rows, "احسب" (measures) and "مقسّماً حسب" (breakdowns). With neither, a hint says the card shows rows as they are.
   4. **الترتيب والحد:** sort pills, "ترتيب", and the limit pill ("الحد بلا حد" or "الحد 100 صف"). With no limit, a hint says the server cuts at the database's limit.
 - **Pills:** each choice is a button, 36px tall (40px on phones), on the ground colour with a 1px seam border and a 4px radius.
@@ -843,10 +843,14 @@ The same builder handles questions and dashboard cards on MySQL and MariaDB. Sta
     - one to many: "صفوف order_items لكل صف من orders، عبر order_id. قد تتكرر صفوف orders"
   - Suggestions come from the base table and every joined table, in both directions, each table once.
   - Under them, "ربط يدوي": the new table, a table of the question and its column, and the matching column of the new table.
-  - Two kinds only, each named by what it keeps: "يُبقي كل صفوف orders" (LEFT JOIN, the default) and "ما له مطابق فقط" (INNER JOIN), each with one line on what happens to unmatched rows. MySQL has no FULL JOIN, and RIGHT is LEFT from the other side.
-  - Each join shows the two table names, the key pairs and a diagram of the included rows. Add up to nine further equality pairs on those two tables. All pairs must match. The first join can suggest up to three descriptive text fields when the base selection is implicit.
-  - The join check runs on demand. It compares the entering rows, all rows after a left join and matching pairs before later filters. It reports extra rows and offers a sample of unmatched rows. A potential repeat offers a distinct count when the base has a single key.
+  - Choose the side to keep by name and diagram. Keep the source by default, keep matches alone, or keep all rows from the added table. Each alternative explains how it treats missing rows.
+  - Each pair shows the source column, comparison and added column in reading order. Equality is the default. All pairs must hold. Up to nine more pairs allow ranges and compound keys.
+  - The join check runs on demand. It compares the preserved side, the outer join and matching pairs before later filters. It reports extra rows and offers a sample of unmatched rows. A potential repeat offers a distinct count when the base has a single key.
   - Removing a join removes its dependent joins and choices.
+- **More analysis**
+  - Start from a saved question using the table chooser. Search by title within the database, then confirm the independent copy. Only editable builder definitions without filter bindings qualify.
+  - Continue from a result for up to five stages. The next stage reads the preceding query with its joins, groups, sorting and limit. Returning to a previous stage is undoable.
+  - Standard deviation joins the numeric measures. Show summary options for a single numeric or date grouping. Numeric ranges show the lower bound. Cumulative sums and counts follow the grouping order.
 - **Working with results**
   - Preview up to ten rows at a step without changing the question. Fold the steps to give the result more space. Undo and redo retain the last thirty changes to the question definition.
   - Select a text cell in a row query to filter by the stored value, count by that field or edit its display. In a supported chart with a single grouping, select a mark to inspect up to 100 underlying rows and return to the summary.
