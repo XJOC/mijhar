@@ -225,7 +225,8 @@ latency() {
     END {
       if (!NR || !(NR in ms)) exit 1
       median = (ms[int((NR+1)/2)] + ms[int(NR/2)+1]) / 2
-      printf "  latency (%d requests): median=%.1f ms p95=%.1f ms\n", NR, median, ms[int((95*NR+99)/100)]
+      printf "  latency (%d requests): median=%.1f ms p95=%.1f ms p99=%.1f ms\n", \
+        NR, median, ms[int((95*NR+99)/100)], ms[int((99*NR+99)/100)]
     }'
 }
 
