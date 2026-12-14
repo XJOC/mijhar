@@ -13,11 +13,12 @@
     background-repeat: no-repeat;
     background-position: calc(100% - var(--inset) - 5px) center, calc(100% - var(--inset)) center;
 
-    /* A technical identifier may read left to right inside an Arabic form. */
-    :root:dir(rtl) & {
+    /* Read the attributes directly. The production CSS transform infers
+       :dir() from language, which stays Arabic for LTR column names. */
+    :root[dir="rtl"] & {
       background-position: var(--inset) center, calc(var(--inset) + 5px) center;
 
-      &:dir(ltr) {
+      &[dir="ltr"] {
         padding-inline: calc(var(--spacing) * 9) calc(var(--spacing) * 3);
         text-align-last: end;
       }
