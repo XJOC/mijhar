@@ -30,7 +30,7 @@ fn export(path: &Path, mixed: bool) -> TestResult<()> {
     let mut loose = monthly(109, 7);
     loose["dataset_query"]["stages"]
         .as_array_mut()
-        .unwrap()
+        .ok_or("monthly fixture is missing its query stages")?
         .push(json!({"lib/type":"mbql.stage/mbql","limit":5}));
     let mut cards = vec![monthly(102, 7), loose];
     let mut ids = vec![102];
