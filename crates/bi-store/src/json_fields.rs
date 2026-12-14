@@ -27,6 +27,8 @@ pub struct DashboardFilter {
     pub kind: FilterKind,
     pub multiple: bool,
     pub allowed_values: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub default_values: Vec<String>,
     /// Where the filter's list of values comes from when a query supplies it.
     /// A filter saved before plan 2.17 has none, and is written back without
     /// the key.
@@ -238,7 +240,12 @@ pub fn with_filters(base: &[DashboardFilter], added: &[DashboardFilter]) -> Vec<
     let new = added
         .iter()
         .filter(|filter| !base.iter().any(|own| own.name == filter.name));
-    all.extend(new.cloned());
+    // A dashboard's initial selection belongs to this placement, not the
+    // shared question or a different dashboard that later places it.
+    all.extend(new.cloned().map(|mut filter| {
+        filter.default_values.clear();
+        filter
+    }));
     if !pairing_is_valid(&all) {
         for filter in all.iter_mut().skip(base.len()) {
             filter.range_to = None;
@@ -279,6 +286,7 @@ mod tests {
             kind: FilterKind::Date,
             multiple: false,
             allowed_values: Vec::new(),
+            default_values: Vec::new(),
             values_query: None,
             range_to: None,
         }
@@ -296,6 +304,24 @@ mod tests {
             range_to: Some(to.to_owned()),
             ..date(name)
         }
+    }
+
+    #[test]
+    fn only_the_destination_keeps_its_initial_selection() {
+        let mut source = text("city");
+        source.default_values = vec!["north".into()];
+        let mut existing = text("category");
+        existing.default_values = vec!["all".into()];
+        let copied = with_filters(&[existing], &[source]);
+        assert_eq!(copied[0].default_values, ["all"]);
+        assert!(copied[1].default_values.is_empty());
+        assert!(
+            !serde_json::to_value(&copied[1])
+                .unwrap()
+                .as_object()
+                .unwrap()
+                .contains_key("default_values")
+        );
     }
 
     #[test]
@@ -317,6 +343,7 @@ mod tests {
         };
         let listed = DashboardFilter {
             allowed_values: vec!["2026-01-01".to_owned()],
+            default_values: Vec::new(),
             ..date("to")
         };
         let queried = DashboardFilter {
@@ -342,6 +369,7 @@ mod tests {
             vec![
                 DashboardFilter {
                     allowed_values: vec!["2026-01-01".to_owned()],
+                    default_values: Vec::new(),
                     ..paired("from", "to")
                 },
                 to.clone(),
