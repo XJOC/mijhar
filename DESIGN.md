@@ -930,6 +930,8 @@ A person who does not know SQL builds a card's question from four steps, and the
 
 Settings → Metabase layouts starts with all dashboards. A dashboard’s actions menu opens the same screen scoped to that dashboard, with a link to switch to all. Only administrators see these actions. The first option reads one layout bundle or a selection of dashboard JSON files. Selecting files starts a preview. Only names, card text, chart types, identifiers and grid fields are submitted. A disclosure opens the direct connection form and makes the scope explicit before sending the read-only key. The key field clears on submission.
 
+When card lists differ, the summary shows the matched count and counts for each side with extra cards. Expand the dashboard to see the names grouped by source, even if the dashboard is unchanged or skipped. Only shared cards take positions from Metabase. Cards found only in Mijhar keep their saved rectangles. A missing local position, a collision, ambiguous matches or no shared cards prevent selection of that dashboard.
+
 The review separates ready, unchanged and skipped dashboards. All ready dashboards start selected. Each can be excluded or expanded to inspect a 24-column miniature by tab with current and proposed positions and sizes below it. Column 1 follows the dashboard’s reading direction. Heights map to one, two or three rows. A heading must span the grid. The apply button shows the selected count. A stale review requires a fresh preview.
 
 ### Arrange mode
