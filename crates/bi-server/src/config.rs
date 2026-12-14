@@ -12,6 +12,7 @@ use crate::secret::SecretKey;
 const BIND_ADDR_VAR: &str = "BIND_ADDR";
 const DATABASE_PATH_VAR: &str = "DATABASE_PATH";
 const PUBLIC_URL_VAR: &str = "PUBLIC_URL";
+const OIDC_ONLY_VAR: &str = "OIDC_ONLY";
 const OIDC_ISSUER_VAR: &str = "OIDC_ISSUER_URL";
 const OIDC_CLIENT_ID_VAR: &str = "OIDC_CLIENT_ID";
 const OIDC_CLIENT_SECRET_VAR: &str = "OIDC_CLIENT_SECRET";
@@ -49,7 +50,7 @@ pub struct Config {
     /// The address users open in the browser, e.g. `https://bi.example.com`.
     /// It is the only accepted `Origin` and the base of the OIDC redirect.
     pub public_url: Url,
-    /// `None` leaves OIDC off; only `dev-login` can then create sessions.
+    /// Without a provider, the local sign-in form remains available.
     pub oidc: Option<OidcConfig>,
     /// Lowercase domains without `@`. Empty means every domain is allowed.
     pub allowed_email_domains: Vec<String>,
@@ -68,6 +69,7 @@ pub struct Config {
 /// `ClientSecret` redacts itself in `Debug`, so the config can be logged.
 #[derive(Debug, Clone)]
 pub struct OidcConfig {
+    pub only: bool,
     pub issuer: IssuerUrl,
     pub client_id: ClientId,
     pub client_secret: ClientSecret,
@@ -92,6 +94,7 @@ impl Config {
             .map_or_else(|| PathBuf::from(DEFAULT_DATABASE_PATH), PathBuf::from);
         let public_url = parse_public_url(var(PUBLIC_URL_VAR)?.as_deref())?;
         let oidc = parse_oidc(
+            var(OIDC_ONLY_VAR)?,
             var(OIDC_ISSUER_VAR)?,
             var(OIDC_CLIENT_ID_VAR)?,
             var(OIDC_CLIENT_SECRET_VAR)?,
@@ -134,6 +137,10 @@ impl Config {
         })
     }
 
+    pub(crate) fn password_enabled(&self) -> bool {
+        !self.oidc.as_ref().is_some_and(|provider| provider.only)
+    }
+
     /// The `Origin` header value a browser sends from `public_url`.
     pub fn public_origin(&self) -> String {
         self.public_url.origin().ascii_serialization()
@@ -173,11 +180,21 @@ fn parse_public_url(raw: Option<&str>) -> Result<Url, ConfigError> {
 }
 
 fn parse_oidc(
+    only: Option<String>,
     issuer: Option<String>,
     client_id: Option<String>,
     client_secret: Option<String>,
 ) -> Result<Option<OidcConfig>, ConfigError> {
+    let only = match only.as_deref() {
+        None | Some("false") => false,
+        Some("true") => true,
+        _ => return Err(invalid(OIDC_ONLY_VAR, "expected true or false")),
+    };
+    if only && cfg!(feature = "dev-login") {
+        return Err(invalid(OIDC_ONLY_VAR, "incompatible with dev-login"));
+    }
     let (client_id, client_secret) = match (client_id, client_secret) {
+        (None, None) if only => return Err(invalid(OIDC_ONLY_VAR, "requires an OIDC client")),
         (None, None) => return Ok(None),
         (Some(id), Some(secret)) => (id, secret),
         _ => {
@@ -190,6 +207,7 @@ fn parse_oidc(
     let issuer = IssuerUrl::new(issuer.unwrap_or_else(|| DEFAULT_OIDC_ISSUER.to_owned()))
         .map_err(|_| invalid(OIDC_ISSUER_VAR, "not a URL"))?;
     Ok(Some(OidcConfig {
+        only,
         issuer,
         client_id: ClientId::new(client_id),
         client_secret: ClientSecret::new(client_secret),
@@ -212,145 +230,4 @@ fn parse_domains(raw: Option<&str>) -> Vec<String> {
 }
 
 #[cfg(test)]
-mod tests {
-    use std::collections::HashMap;
-
-    use super::*;
-
-    fn config_from(pairs: &[(&'static str, &str)]) -> Result<Config, ConfigError> {
-        let vars: HashMap<&'static str, String> = pairs
-            .iter()
-            .map(|(name, value)| (*name, (*value).to_owned()))
-            .collect();
-        Config::from_vars(|name| Ok(vars.get(name).cloned()))
-    }
-
-    #[test]
-    fn defaults_need_no_variables() {
-        let config = config_from(&[]).unwrap();
-        assert!(config.bind_addr.ip().is_loopback());
-        assert_eq!(config.public_origin(), "http://localhost:8080");
-        assert!(config.oidc.is_none());
-        assert!(config.allowed_email_domains.is_empty());
-        assert_eq!(config.max_concurrent_queries, DEFAULT_MAX_QUERIES);
-    }
-
-    const KEY: &str = "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
-
-    #[test]
-    fn the_secret_key_is_optional_but_must_be_well_formed() {
-        assert!(config_from(&[]).unwrap().secret_key.is_none());
-        assert!(
-            config_from(&[(SECRET_KEY_VAR, KEY)])
-                .unwrap()
-                .secret_key
-                .is_some()
-        );
-        for raw in [
-            "short",
-            &KEY[1..],
-            &format!("{KEY}0"),
-            &KEY.replace('0', "z"),
-        ] {
-            let err = config_from(&[(SECRET_KEY_VAR, raw)]).unwrap_err();
-            assert!(matches!(err, ConfigError::Invalid { name, .. } if name == SECRET_KEY_VAR));
-            // The message names the variable and never what was typed.
-            assert!(err.to_string().contains(SECRET_KEY_VAR));
-            assert!(!err.to_string().contains(raw), "{raw}");
-        }
-    }
-
-    #[test]
-    fn mail_is_off_without_a_url_and_the_offset_defaults_to_utc() {
-        let config = config_from(&[]).unwrap();
-        assert!(config.mail.is_none());
-        assert_eq!(config.utc_offset.label(), "+00:00");
-    }
-
-    #[test]
-    fn the_mail_variables_make_one_group() {
-        let config = config_from(&[
-            (SMTP_URL_VAR, "smtps://mail.example.com"),
-            (SMTP_USER_VAR, "reports"),
-            (SMTP_PASSWORD_VAR, "pa55-marker"),
-            (FROM_VAR, "reports@example.com"),
-            (UTC_OFFSET_VAR, "+03:00"),
-        ])
-        .unwrap();
-        assert_eq!(config.utc_offset.label(), "+03:00");
-        let mail = config.mail.as_ref().unwrap();
-        assert_eq!(mail.host, "mail.example.com");
-        assert!(!format!("{config:?}").contains("pa55-marker"));
-
-        // The sender is required once there is a URL.
-        let err = config_from(&[(SMTP_URL_VAR, "smtps://mail.example.com")]).unwrap_err();
-        assert!(err.to_string().contains(FROM_VAR), "{err}");
-        let err = config_from(&[(UTC_OFFSET_VAR, "3")]).unwrap_err();
-        assert!(matches!(err, ConfigError::Invalid { name, .. } if name == UTC_OFFSET_VAR));
-    }
-
-    #[test]
-    fn concurrent_queries_must_be_above_zero() {
-        for raw in ["0", "-1", "four"] {
-            let err = config_from(&[(MAX_QUERIES_VAR, raw)]).unwrap_err();
-            assert!(matches!(err, ConfigError::Invalid { name, .. } if name == MAX_QUERIES_VAR));
-        }
-        let config = config_from(&[(MAX_QUERIES_VAR, "8")]).unwrap();
-        assert_eq!(config.max_concurrent_queries, 8);
-    }
-
-    #[test]
-    fn rejects_an_address_without_a_port() {
-        let err = config_from(&[(BIND_ADDR_VAR, "127.0.0.1")]).unwrap_err();
-        assert!(matches!(err, ConfigError::Invalid { name, .. } if name == BIND_ADDR_VAR));
-    }
-
-    #[test]
-    fn public_url_must_be_a_bare_origin() {
-        for raw in [
-            "https://bi.example.com/app",
-            "ftp://bi.example.com",
-            "https://bi.example.com/?a=1",
-            "not a url",
-        ] {
-            assert!(
-                config_from(&[(PUBLIC_URL_VAR, raw)]).is_err(),
-                "{raw} should be rejected"
-            );
-        }
-        let config = config_from(&[(PUBLIC_URL_VAR, "https://bi.example.com/")]).unwrap();
-        assert_eq!(config.public_origin(), "https://bi.example.com");
-    }
-
-    #[test]
-    fn oidc_needs_both_client_id_and_secret() {
-        let err = config_from(&[(OIDC_CLIENT_ID_VAR, "id")]).unwrap_err();
-        assert!(matches!(err, ConfigError::Incomplete(..)));
-
-        let config = config_from(&[
-            (OIDC_CLIENT_ID_VAR, "id"),
-            (OIDC_CLIENT_SECRET_VAR, "s3cret"),
-        ])
-        .unwrap();
-        let oidc = config.oidc.unwrap();
-        assert_eq!(oidc.issuer.as_str(), DEFAULT_OIDC_ISSUER);
-        assert!(!format!("{oidc:?}").contains("s3cret"));
-    }
-
-    #[test]
-    fn email_domains_are_normalised() {
-        let config = config_from(&[(ALLOWED_DOMAINS_VAR, " X.com, @y.org ,,")]).unwrap();
-        assert_eq!(config.allowed_email_domains, ["x.com", "y.org"]);
-    }
-
-    #[test]
-    fn a_mistyped_domain_stays_in_the_list_instead_of_emptying_it() {
-        // Dropped, it would leave an empty list, which lets every domain in.
-        let config = config_from(&[(ALLOWED_DOMAINS_VAR, "examplecom, https://x.org")]).unwrap();
-        assert_eq!(
-            config.allowed_email_domains,
-            ["examplecom", "https://x.org"]
-        );
-        assert_eq!(normalize_domain(" @X.Com "), "x.com");
-    }
-}
+mod tests;
