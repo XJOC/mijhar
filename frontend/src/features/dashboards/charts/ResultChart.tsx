@@ -36,6 +36,14 @@ interface ResultChartProps {
   stamp?: ReactNode;
 }
 
+/** Filter actions must use the original rows even when the pie folded nonadjacent categories. */
+function usePlotMarks(result: QueryResult, column: string | null, sliceRows: number[] | undefined) {
+  const source = useMemo(() => sliceRows === undefined ? result : {
+    ...result, rows: sliceRows.map((index) => result.rows[index] ?? []),
+  }, [result, sliceRows]);
+  return useMarks(source, column, sliceRows?.length);
+}
+
 /** The y axis is in riyals when every value on it is an amount; a pie has no axis. */
 function axisInRiyals(data: ChartData, type: PlotType): boolean {
   return type !== 'pie' && data.series.length > 0 && data.series.every((series) => series.money);
@@ -63,11 +71,7 @@ export function ResultChart({ result, visual, type, label, cols, rows, stamp }: 
   const onTip = useCallback((next: ChartTip | null) => setTip((shown) => (sameTip(shown, next) ? shown : next)), []);
   const [active, setActive] = useState<number | null>(null);
   const checked = useMemo(() => toChartData(result, visual, type), [result, visual, type]);
-  const sliceRows = checked.ok ? checked.data.sliceRows : undefined;
-  const source = useMemo(() => sliceRows === undefined ? result : {
-    ...result, rows: sliceRows.map((index) => result.rows[index] ?? []),
-  }, [result, sliceRows]);
-  const marks = useMarks(source, resolveAxes(result, type, visual).x, sliceRows?.length);
+  const marks = usePlotMarks(result, resolveAxes(result, type, visual).x, checked.ok ? checked.data.sliceRows : undefined);
   const firstSeries = checked.ok ? checked.data.series[0] : undefined;
   const drill = useMemo(() => (marks.active ? chartDrill(marks, firstSeries) : undefined), [marks, firstSeries]);
   const built = useMemo(() => {
