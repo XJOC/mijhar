@@ -17,10 +17,11 @@ export interface Me {
   role_name?: string;
 }
 
-/** GET /auth/methods: public. `setup` is true while no user exists; `oidc` when sign-in with a provider is configured. */
+/** GET /auth/methods. Provider-only installations also close first-run setup. */
 export interface AuthMethods {
   setup: boolean;
   oidc: boolean;
+  password: boolean;
 }
 
 /** POST /auth/setup */

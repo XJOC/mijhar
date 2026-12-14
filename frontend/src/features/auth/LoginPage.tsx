@@ -3,7 +3,8 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Navigate, useNavigate, useSearchParams } from 'react-router';
 
 import { ApiError, apiSend } from '../../api/client';
-import type { Me, PasswordLogin } from '../../api/types';
+import { codeMessage } from '../../api/errors';
+import type { AuthMethods, Me, PasswordLogin } from '../../api/types';
 import { t } from '../../i18n';
 import { AlertBlock, AuthCard, AuthCardSkeleton, AuthPage, PasswordField, SuccessLine, TextField, authButtonClass, authSecondaryButtonClass } from './authUi';
 import { LoginAlert, lockSeconds } from './LoginAlert';
@@ -67,7 +68,40 @@ function useLogin(returnTo: string | null) {
   return { form, missing, update, submit, request, signedIn, lockedFor, unlock };
 }
 
-function LoginCard({ oidc, returnTo, providerError }: { oidc: boolean; returnTo: string | null; providerError: string | null }) {
+interface LoginCardProps {
+  methods: AuthMethods;
+  returnTo: string | null;
+  providerError: string | null;
+}
+
+function LoginCard({ methods, returnTo, providerError }: LoginCardProps) {
+  const provider = methods.oidc && (
+    <a href={oidcStartUrl(returnTo)} className={methods.password ? authSecondaryButtonClass : authButtonClass}>
+      {t('login.oidc')}
+    </a>
+  );
+  if (methods.password === false) {
+    return (
+      <AuthCard title={t('login.title')} subtitle={t('login.oidc_only')}>
+        {providerError !== null && <AlertBlock title={codeMessage(providerError)} />}
+        {provider}
+      </AuthCard>
+    );
+  }
+  return (
+    <AuthCard title={t('login.title')} subtitle={t('login.sub')}>
+      <PasswordForm returnTo={returnTo} providerError={providerError} />
+      {methods.oidc && (
+        <div className="flex items-center gap-3 text-label text-muted before:h-px before:flex-1 before:bg-seam after:h-px after:flex-1 after:bg-seam">
+          {t('login.or')}
+        </div>
+      )}
+      {provider}
+    </AuthCard>
+  );
+}
+
+function PasswordForm({ returnTo, providerError }: Omit<LoginCardProps, 'methods'>) {
   const login = useLogin(returnTo);
   const { request, lockedFor } = login;
   const busy = request.error instanceof ApiError && request.error.code === 'server_busy';
@@ -75,44 +109,31 @@ function LoginCard({ oidc, returnTo, providerError }: { oidc: boolean; returnTo:
   const disabled = lockedFor !== null || request.pending || login.signedIn;
 
   return (
-    <AuthCard title={t('login.title')} subtitle={t('login.sub')}>
-      <form onSubmit={(event) => void login.submit(event)} noValidate className="flex flex-col gap-4">
-        <TextField
-          label={t('users.email')}
-          type="email"
-          latin
-          name="email"
-          autoComplete="username"
-          value={login.form.email}
-          onChange={login.update('email')}
-          error={required('email')}
-        />
-        <PasswordField
-          label={t('auth.password')}
-          name="password"
-          autoComplete="current-password"
-          value={login.form.password}
-          onChange={login.update('password')}
-          error={required('password')}
-        />
-        <LoginAlert failure={request.error} lockedFor={lockedFor} providerError={providerError} onExpire={login.unlock} />
-        {login.signedIn && <SuccessLine>{t('login.done')}</SuccessLine>}
-        <button type="submit" aria-disabled={disabled} aria-busy={request.pending} className={authButtonClass}>
-          {request.pending ? t('login.submitting') : busy ? t('auth.busy_retry') : t('login.submit')}
-        </button>
-      </form>
-      {oidc && (
-        <>
-          <div className="flex items-center gap-3 text-label text-muted before:h-px before:flex-1 before:bg-seam after:h-px after:flex-1 after:bg-seam">
-            {t('login.or')}
-          </div>
-          {/* A full-page navigation, not fetch: the OIDC flow redirects through the provider. */}
-          <a href={oidcStartUrl(returnTo)} className={authSecondaryButtonClass}>
-            {t('login.oidc')}
-          </a>
-        </>
-      )}
-    </AuthCard>
+    <form onSubmit={(event) => void login.submit(event)} noValidate className="flex flex-col gap-4">
+      <TextField
+        label={t('users.email')}
+        type="email"
+        latin
+        name="email"
+        autoComplete="username"
+        value={login.form.email}
+        onChange={login.update('email')}
+        error={required('email')}
+      />
+      <PasswordField
+        label={t('auth.password')}
+        name="password"
+        autoComplete="current-password"
+        value={login.form.password}
+        onChange={login.update('password')}
+        error={required('password')}
+      />
+      <LoginAlert failure={request.error} lockedFor={lockedFor} providerError={providerError} onExpire={login.unlock} />
+      {login.signedIn && <SuccessLine>{t('login.done')}</SuccessLine>}
+      <button type="submit" aria-disabled={disabled} aria-busy={request.pending} className={authButtonClass}>
+        {request.pending ? t('login.submitting') : busy ? t('auth.busy_retry') : t('login.submit')}
+      </button>
+    </form>
   );
 }
 
@@ -145,7 +166,7 @@ export function LoginPage() {
   }
   return (
     <AuthPage>
-      <LoginCard oidc={methods.data.oidc} returnTo={searchParams.get('return_to')} providerError={searchParams.get('error')} />
+      <LoginCard methods={methods.data} returnTo={searchParams.get('return_to')} providerError={searchParams.get('error')} />
     </AuthPage>
   );
 }
