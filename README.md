@@ -100,6 +100,7 @@ Import a dashboard and its questions from one draft, place cards on a 24-column 
 You can upgrade directly. [Back up the Mijhar database](docs/deploy/backup.md) before the first start. Save the original encryption key and configuration separately. In Docker, reuse the existing data volume and settings. Stop the old container before starting the new one.
 
 - Mijhar upgrades its SQLite database automatically. Existing cards keep their relative positions and widths. Reload open tabs and update any integrations that write grid coordinates or widths from 4 to 24 units per row.
+- Admins can [connect Google in Settings → Sign-in](docs/deploy/install.md#connect-google-from-the-dashboard). An OIDC provider configured on the server takes precedence. Keep a separate backup of your encryption key.
 - If you restrict Google sign-in by domain, both the email domain and the Google Workspace domain must be allowed, even for existing accounts. [Test administrator sign-in](docs/deploy/install.md) on a separate instance before rollout. Leave `OIDC_ONLY` off unless you intend to disable password sign-in.
 - To roll back, stop the new version and restore the pre-upgrade backup with the original settings and key before starting the old version. Changes since that backup will be lost. A YAML export cannot restore the database.
 
