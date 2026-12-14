@@ -850,6 +850,7 @@ The same builder handles questions and dashboard cards on MySQL and MariaDB. Sta
 - **More analysis**
   - Start from a saved question using the table chooser. Search by title within the database, then confirm the independent copy. Only editable builder definitions without filter bindings qualify.
   - Continue from a result for up to five stages. The next stage reads the preceding query with its joins, groups, sorting and limit. Returning to a previous stage is undoable.
+  - A new numeric field offers the four basic operations and a percentage discount, using another field or a fixed number. Leave expression editing available. A field added to ungrouped rows joins the projection when it fits.
   - Standard deviation joins the numeric measures. Show summary options for a single numeric or date grouping. Numeric ranges show the lower bound. Cumulative sums and counts follow the grouping order.
 - **Working with results**
   - Preview up to ten rows at a step without changing the question. Fold the steps to give the result more space. Undo and redo retain the last thirty changes to the question definition.

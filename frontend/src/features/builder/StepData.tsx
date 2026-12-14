@@ -52,12 +52,12 @@ function BaseTable({ openKey, onOpen, bad }: Pick<StepProps, 'openKey' | 'onOpen
       className={`question-pill flex min-h-field max-w-full flex-wrap items-center gap-2 rounded-sm border bg-bg px-2.5 text-start text-control transition-colors duration-150 ease-standard hover:border-seam-strong hover:bg-panel-2 aria-expanded:border-accent aria-expanded:shadow-[inset_0_0_0_1px_var(--color-accent)] max-phone:min-h-11 ${row.frame}`}
     >
       <Icon name="table" size={16} className="text-muted" />
-      <TableName table={def.table} struck={bad} />
+      {def.source ? <><span>{t('builder.stage_source')}</span><TableName table={def.source.table} struck={bad} /></> : <TableName table={def.table} struck={bad} />}
       {bad ? (
         <span className="ms-auto text-label text-down">{t('builder.gone')}</span>
-      ) : (
+      ) : !def.source && (
         <span dir="ltr" className="ms-auto font-mono text-mono-small text-muted">
-          {def.source ? t('builder.stage_source') : rows === null ? t('builder.view') : `≈ ${formatNumber(rows)}`}
+          {rows === null ? t('builder.view') : `≈ ${formatNumber(rows)}`}
         </span>
       )}
     </button>
@@ -140,7 +140,7 @@ export function StepData({ openKey, onOpen, missing }: StepProps) {
   const tables = new Set([def.table, ...def.joins.map((join) => join.table)]);
   const available = schema.tables.reduce((sum, table) => sum + (tables.has(table.name) ? table.columns.length : 0), def.computed.length);
   const badKeys = new Set(missing.map((item) => sourceKey(item.source)));
-  const noKeys = suggestions.length === 0 && def.joins.length === 0;
+  const noKeys = !def.source && suggestions.length === 0 && def.joins.length === 0;
   return (
     <>
       <StepSection title="builder.step.data" stage="source">

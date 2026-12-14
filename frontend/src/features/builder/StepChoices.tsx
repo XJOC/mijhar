@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Button } from '../../components/Button';
 import { columnInfo } from './columnInfo';
+import { depth, nextStage } from './stages';
 import { withAlternatives } from './defOps';
 import { SELECT_CLASS } from './Options';
 import { t } from '../../i18n';
@@ -178,6 +179,7 @@ export function StepOrder({ openKey, onOpen, missing }: StepProps) {
           {def.limit !== null && <span className="text-muted">{t('builder.limit_rows')}</span>}
         </Pill>
       </Pills>
+      {(!missing.length || def.source) && <StageActions key={def.table} blocked={!!missing.length} />}
       <MissingNotes missing={missing} kinds={['sort']} />
     </StepSection>
   );
@@ -192,4 +194,24 @@ export function StepChoices(props: StepProps) {
       <StepOrder {...props} />
     </>
   );
+}
+
+function StageActions({ blocked }: { blocked: boolean }) {
+  const { def, schema, onDef } = useBuilderEnv();
+  const [error, setError] = useState(false);
+  const previous = def.source;
+  const current = depth(def);
+  const advance = () => {
+    const next = nextStage(def, schema);
+    setError(!next);
+    if (next) onDef?.(next);
+  };
+  return <div className="ms-auto flex flex-wrap items-center gap-2 text-label max-phone:ms-0">
+    {previous && <>
+      <span className="font-medium">{t('builder.stage').replace('{n}', String(current))}</span>
+      <Button title={t('builder.previous_hint')} onClick={() => onDef?.(previous)}>{t('builder.previous_stage')}</Button>
+    </>}
+    {!blocked && current < 5 && <Button onClick={advance}>{t('builder.next_stage')}</Button>}
+    {(error || current >= 5) && <span role="status">{t(current >= 5 ? 'builder.stage_limit' : 'builder.stage_invalid')}</span>}
+  </div>;
 }
