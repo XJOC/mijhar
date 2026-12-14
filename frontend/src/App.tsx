@@ -50,6 +50,7 @@ import {
 import { Redirect } from './features/workspace/Redirect';
 import { SettingsLayout } from './features/workspace/SettingsLayout';
 import { t } from './i18n';
+import { DASHBOARD_PATH } from './startup';
 
 // Before the first render, so the page never paints in the wrong theme.
 initTheme();
@@ -81,7 +82,7 @@ const router = createBrowserRouter(
         <Route path="projects/:id" element={<Navigate to="/" replace />} />
         <Route path="folders/:id" element={<LazyFolderBrowsePage />} />
         {/* One route for the board and its arrange mode, so entering the mode keeps every card mounted. */}
-        <Route path="dashboards/:id/arrange?" element={<DashboardPage />} />
+        <Route path={DASHBOARD_PATH} element={<DashboardPage />} />
         <Route path="dashboards/:id/rows" element={<LazyRowsPage />} />
         <Route path="questions/:id" element={<LazyQuestionPage />} />
         {/* The email's "stop it for me" link: any signed-in recipient, not an admin's page. */}
