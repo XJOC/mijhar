@@ -7,6 +7,8 @@ import { inputClass } from '../../components/form';
 import { Icon } from '../../components/icons';
 import { isIdColumn } from '../dashboards/charts/format';
 import { t } from '../../i18n';
+import { Panel } from '../builder/Panel';
+import { cellChoices, textColumn } from './drillQuestion';
 import type { CardDraft } from './useCardDraft';
 
 export function availableColumns(result: QueryResult, saved: TableColumn[]) {
@@ -106,16 +108,51 @@ interface DisplayProps {
   children: (controls: ReactNode) => ReactNode;
 }
 
+interface PickedCell {
+  name: string;
+  raw: string;
+  title: string;
+  anchor: HTMLElement;
+  result: QueryResult;
+}
+
+function useCellMenu(draft: CardDraft, edit: (name: string) => void) {
+  const [picked, pick] = useState<PickedCell | null>(null);
+  const { def, schema, runnable, setDef } = draft.builder;
+  const result = draft.preview.result;
+  const data = schema.data;
+  if (!def || !data || !result || !runnable || draft.sqlNewerThanRun || draft.preview.pending) return {};
+  const columns = new Map(result.columns.map((name) => [name, textColumn(def, data, name)]));
+  const cell = (name: string, raw: string, content: ReactNode) => columns.get(name) ? (
+    <button type="button" aria-haspopup="dialog" title={raw} className="max-w-full truncate align-middle hover:text-accent-text hover:underline"
+      onClick={(event) => pick({ name, raw, result, title: event.currentTarget.textContent || raw, anchor: event.currentTarget })}>{content}</button>
+  ) : content;
+  const column = picked?.result === result ? columns.get(picked.name) : null;
+  if (!picked || !column) return { cell };
+  const { filter, group } = cellChoices(def, column, picked.raw);
+  const close = () => pick(null);
+  const label = draft.form.visual_config.table_columns?.find((item) => item.name === picked.name)?.label ?? picked.name;
+  const panel = <Panel title={<bdi className="truncate">{picked.title}</bdi>} anchor={picked.anchor} onClose={close}>
+    <div className="flex flex-col gap-2 p-3">
+      <Button data-first disabled={!filter} onClick={() => { if (filter) setDef(filter); close(); }}>{t('builder.drill_condition')}</Button>
+      <Button disabled={!group} onClick={() => { if (group) setDef(group); close(); }}>{t('builder.starter_count').replace('{field}', label)}</Button>
+      <Button onClick={() => { edit(picked.name); close(); }}>{t('builder.column_edit')}</Button>
+    </div>
+  </Panel>;
+  return { cell, panel };
+}
+
 export function TableDisplay({ draft, children }: DisplayProps) {
   const [selected, select] = useState<string | null>(null);
   const [original, showOriginal] = useState(false);
   const [limit, setLimit] = useState(false);
+  const edit = (name: string | null) => { select(name); showOriginal(false); setLimit(false); };
+  const { cell, panel } = useCellMenu(draft, edit);
   const result = draft.preview.result;
   if (result === null || !result.columns.length) return children(null);
   const saved = draft.form.visual_config.table_columns ?? [];
   const columns = availableColumns(result, saved);
   const item = columns.find((c) => c.name === selected);
-  const edit = (name: string | null) => { select(name); showOriginal(false); setLimit(false); };
   const apply = (next: TableColumn[]) => {
     const entries = [...next, ...saved.filter((c) => !result.columns.includes(c.name))];
     const exceeded = entries.length > 200 || entries.reduce((n,c) => n + Object.keys(c.values ?? {}).length, 0) > 200 ||
@@ -139,8 +176,9 @@ export function TableDisplay({ draft, children }: DisplayProps) {
     <Button onClick={() => edit(item ? null : columns[0]?.name ?? null)} aria-expanded={!!item}>{t('builder.column_edit')}</Button>
     {saved.length > 0 && <Button aria-pressed={original} className="aria-pressed:bg-accent-wash" onClick={() => { select(null); showOriginal(!original); }}>{t('builder.column_original')}</Button>}
   </div>;
-  return <TableEditing.Provider value={{ resize, header, original }}>
+  return <TableEditing.Provider value={{ resize, header, original, cell }}>
     {children(controls)}
+    {panel}
     {limit && <p role="alert" className="px-4 text-down">{t('builder.column_limit')}</p>}
     {item && <div className="fixed end-5 bottom-5 z-30 flex max-h-[80dvh] w-85 flex-col gap-2 overflow-y-auto rounded-md border border-seam-strong bg-panel p-2 max-phone:inset-x-0 max-phone:bottom-0 max-phone:w-auto" onKeyDown={(event) => { if (event.key === 'Escape') edit(null); if (event.key === 'Enter' && event.target instanceof HTMLInputElement) { event.preventDefault(); edit(null); } }}>
       <select className={inputClass} aria-label={t('builder.columns_title')} value={item.name} onChange={(event) => edit(event.target.value)}>

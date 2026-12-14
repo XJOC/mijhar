@@ -252,6 +252,15 @@ interface TableRowsProps {
 }
 
 function TableRows({ layout, result, numeric, kinds, first, last, rowRef, renderCell }: TableRowsProps) {
+  const editing = useContext(TableEditing);
+  const content = (name: string, index: number, cell: Cell, pref?: TableColumn) => {
+    const raw = kinds.raw[index] === true;
+    if (renderCell) return renderCell(name, cell, raw);
+    const shown = displayedCell(pref, cell) ?? <CellText cell={cell} raw={raw} money={kinds.money[index]} />;
+    return !raw && editing?.cell && typeof cell === 'string' && cell.length
+      ? editing.cell(name, cell, shown)
+      : shown;
+  };
   return result.rows.slice(first, last).map((row, offset) => (
     <tr key={first + offset} ref={offset === 0 ? rowRef : undefined} className="hover:bg-panel-2">
       {layout.columns.map(({ name, index, pref }) => (
@@ -263,11 +272,7 @@ function TableRows({ layout, result, numeric, kinds, first, last, rowRef, render
               would cut its start (the year). Its own box in its own direction cuts its end,
               while the cell still places the box at start, or at end for numbers. */}
           <span dir="auto" className={`inline-block max-w-full truncate align-middle${kinds.raw[index] === true ? ' cursor-text select-all' : ''}`}>
-            {renderCell === undefined ? displayedCell(pref, row[index] ?? null) ?? (
-              <CellText cell={row[index] ?? null} raw={kinds.raw[index]} money={kinds.money[index]} />
-            ) : (
-              renderCell(name, row[index] ?? null, kinds.raw[index] === true)
-            )}
+            {content(name, index, row[index] ?? null, pref)}
           </span>
         </td>
       ))}

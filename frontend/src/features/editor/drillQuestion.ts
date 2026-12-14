@@ -1,6 +1,7 @@
-import type { Bucket, BuilderCondition, BuilderDef } from '../../api/builder';
+import type { Bucket, BuilderCondition, BuilderDef, ColumnRef } from '../../api/builder';
 import type { Schema } from '../../api/types';
 import { columnInfo } from '../builder/columnInfo';
+import { hasSummary, saveBreakdown, saveCondition, saveMeasure, uniqueName } from '../builder/defOps';
 import { validateBuilderDef } from '../builder/validate';
 
 function endOfBucket(value: string, bucket: Bucket): string | null {
@@ -33,4 +34,24 @@ export function drillQuestion(def: BuilderDef, schema: Schema, name: string, val
   if (!selected) return null;
   const detail: BuilderDef = { ...def, conditions: [...def.conditions, selected], measures: [], breakdowns: [], sort: [], limit: null };
   return validateBuilderDef(detail).length ? null : detail;
+}
+
+/** A header can have an alias. Only use a unique reference from the current row projection. */
+export function textColumn(def: BuilderDef, schema: Schema, name: string): ColumnRef | null {
+  if (hasSummary(def)) return null;
+  const selected = def.columns.filter((ref) => ('computed' in ref ? ref.computed : ref.name) === name);
+  const ref = def.columns.length ? selected[0] : { table: def.table, name };
+  if (!ref || selected.length > 1 || columnInfo(def, schema, ref)?.kind !== 'text') return null;
+  return ref;
+}
+
+export function cellChoices(def: BuilderDef, column: ColumnRef, raw: string) {
+  const filter = saveCondition(def, null, { column, op: 'is', values: [raw] });
+  const as = uniqueName('row_count', ['computed' in column ? column.computed : column.name]);
+  const count = saveMeasure(def, null, { fn: 'count', as });
+  const group = saveBreakdown(count, null, { column, bucket: null, as: 'computed' in column ? column.computed : column.name });
+  return {
+    filter: validateBuilderDef(filter).length ? null : filter,
+    group: validateBuilderDef(group).length ? null : group,
+  };
 }

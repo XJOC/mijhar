@@ -6,9 +6,8 @@ import { formatNumber } from '../dashboards/charts/format';
 import { useBuilderEnv } from './BuilderContext';
 import { NoMatches, OptionRow, SearchField } from './Options';
 import { Panel, PanelBody } from './Panel';
-import { displayName, tableLabel } from './labels';
+import { columnLabel, displayName, tableLabel } from './labels';
 import { starters } from './starters';
-import { columnLabel } from './labels';
 import { withTable } from './defOps';
 import { NameView } from './ui';
 
@@ -31,7 +30,13 @@ export function TableOptions({ current, hasChoices, onPick }: Pick<TablePanelPro
   });
   return (
     <>
-      <SearchField value={text} onChange={setText} label={t('builder.search_table')} />
+      <div onKeyDown={(event) => {
+        if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
+        event.preventDefault();
+        if (shown.length === 1 && shown[0]) onPick(shown[0].name);
+      }}>
+        <SearchField value={text} onChange={setText} label={t('builder.search_table')} />
+      </div>
       <div className="max-h-60 overflow-y-auto">
         {hasChoices && <p className="px-3 pb-1 text-label text-muted text-pretty">{t('builder.table_restart')}</p>}
         {shown.length === 0 && <NoMatches />}
@@ -42,7 +47,7 @@ export function TableOptions({ current, hasChoices, onPick }: Pick<TablePanelPro
               <NameView name={displayName(tableLabel(labels, table.name), table.name)} />
             </span>
             <span dir="ltr" className="font-mono text-mono-small text-muted">
-              {table.approx_rows === null ? t('builder.view') : formatNumber(table.approx_rows)}
+              {table.approx_rows === null ? t('builder.view') : `≈ ${formatNumber(table.approx_rows)}`}
             </span>
           </OptionRow>
         ))}
