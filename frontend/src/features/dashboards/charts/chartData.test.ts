@@ -178,3 +178,16 @@ test('a pie with more than five slices folds the rest into one "other" slice', (
     other: true,
   });
 });
+
+test('a pie refuses a refund even when it would be hidden in a positive other slice', () => {
+  const sales: QueryResult = {
+    columns: ['city', 'n'],
+    rows: [['a', 100], ['b', 3], ['c', null], ['d', 0], ['e', 4], ['f', 50], ['g', '-20.00']],
+    truncated: false,
+  };
+  const visual = { x: 'city', y: ['n'], money: [] };
+  for (const rows of [[['a', 100], ['b', -20]], sales.rows]) {
+    expect(toChartData({ ...sales, rows }, visual, 'pie')).toEqual({ ok: false, problem: { kind: 'pie_negative' } });
+  }
+  expect(toChartData(sales, visual, 'bar').ok).toBe(true);
+});

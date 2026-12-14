@@ -40,6 +40,7 @@
   "result.empty": "The query returned no rows",
   "chart.no_axis": "Pick the horizontal axis column and at least one value column",
   "chart.missing_column": "The card points to a column that is not in the query result. Edit the card. Column:",
+  "chart.pie_negative": "Pie charts cannot show negative values. Choose a bar chart or table.",
   "chart.pie_multiple_values": "A pie chart shows one value column. Pick a single column",
   "kpi.columns": "A KPI card needs one column, or two columns named current_value and previous_value",
   "kpi.up": "Up",
