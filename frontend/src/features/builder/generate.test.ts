@@ -15,6 +15,17 @@ it('rejects duplicate or unwanted additional keys before the preview', () => {
   expect(validateBuilderDef(def)).toContainEqual({ path: 'joins[0].and[0].ref_column', rule: 'forbidden_text' });
 });
 
+it('generates two keys on the same joined table', () => {
+  const def = bareDef();
+  def.joins.push({
+    table: 'customers', kind: 'left', from: 'orders',
+    column: 'customer_id', ref_column: 'id',
+    and: [{ column: 'shop', ref_column: 'store' }],
+  });
+  expect(validateBuilderDef(def)).toEqual([]);
+  expect(generateSql(def).sql).toBe('SELECT `orders`.*\nFROM `orders`\nLEFT JOIN `customers` ON `customers`.`id` = `orders`.`customer_id` AND `customers`.`store` = `orders`.`shop`');
+});
+
 function sources(sql: ReturnType<typeof generateSql>): (SqlSource | null)[] {
   return sql.lines.map((line) => line.source);
 }

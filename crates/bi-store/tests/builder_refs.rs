@@ -257,3 +257,21 @@ fn join_keys_share_the_same_tables_and_have_bounded_unique_pairs() {
     def["joins"][0]["and"] = json!(vec![pair; 10]);
     assert_eq!(refused(def), at("joins[0].and", Rule::TooMany));
 }
+
+#[test]
+fn two_keys_on_the_same_joined_table() {
+    let value = set(
+        "joins",
+        json!([{
+            "table": "customers", "kind": "left", "from": "orders",
+            "column": "customer_id", "ref_column": "id",
+            "and": [{"column": "shop", "ref_column": "store"}]
+        }]),
+    );
+    let def = serde_json::from_value(value).unwrap();
+    let sql = bi_store::builder::generate_sql(&def).unwrap();
+    assert_eq!(
+        sql,
+        "SELECT `orders`.*\nFROM `orders`\nLEFT JOIN `customers` ON `customers`.`id` = `orders`.`customer_id` AND `customers`.`store` = `orders`.`shop`"
+    );
+}
