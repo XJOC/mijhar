@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 
 import { t } from '../../../i18n';
+import { toChartData } from '../../dashboards/charts/chartData';
 import { pieLayout, printedPie } from './pie';
 
 const labels = [...Array.from({ length: 14 }, (_, i) => String(i)), t('chart.other')];
@@ -38,4 +39,14 @@ test('a small reduction in ring size can avoid an entire extra page for a quarte
   expect(layout.overflow).toBe(false);
   expect(layout.side).toBeGreaterThan(130);
   expect(layout.side + layout.gap + 8 * layout.rowHeight).toBeLessThanOrEqual(308);
+});
+
+test('printed pie totals and slices use the same automatic measure as the dashboard', () => {
+  const result = { columns: ['id', 'city', 'count'], rows: [[800, 'East', 3], [900, 'West', 9]], truncated: false };
+  const chart = toChartData(result, { x: 'city', y: [], money: [] }, 'pie');
+  expect(chart.ok).toBe(true);
+  if (!chart.ok) return;
+  const printed = printedPie(chart.data, []);
+  expect(printed.total).toBe('12');
+  expect(printed.slices).toMatchObject([{ value: '3', share: '25.0%' }, { value: '9', share: '75.0%' }]);
 });

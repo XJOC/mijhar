@@ -1,5 +1,5 @@
 import type { ChartType, QueryResult, VisualConfig } from '../../../api/types';
-import { isNumericCell } from './format';
+import { isIdColumn, isNumericCell } from './format';
 
 // DESIGN.md, Chart Palette: five slots, so five value columns at most.
 const MAX_VALUES = 5;
@@ -82,15 +82,21 @@ function pickX(result: QueryResult, taken: readonly string[]): string | null {
   return (text ?? free[0])?.name ?? null;
 }
 
-/** The numeric columns in result order, up to `limit`, none of `taken`. */
-function pickY(result: QueryResult, limit: number, taken: readonly (string | null)[]): string[] {
+/** An automatic pie gets one measure. A numeric grouping key can precede
+ * the count in a grouped result, so keep that key only as a fallback. */
+function pickY(result: QueryResult, type: ChartType, limit: number, taken: readonly (string | null)[]): string[] {
   const picked: string[] = [];
-  result.columns.forEach((name, index) => {
-    if (picked.length < limit && !taken.includes(name) && !picked.includes(name) && isNumericColumn(result, index)) {
-      picked.push(name);
+  let identifier: string | undefined;
+  for (const [index, name] of result.columns.entries()) {
+    if (taken.includes(name) || picked.includes(name) || !isNumericColumn(result, index)) continue;
+    if (type === 'pie' && isIdColumn(name)) {
+      identifier ??= name;
+      continue;
     }
-  });
-  return picked;
+    picked.push(name);
+    if (picked.length === limit) break;
+  }
+  return picked.length === 0 && identifier !== undefined ? [identifier] : picked;
 }
 
 /** Whether a type reads axes under these settings: a table, and a KPI with one value, do not. */
@@ -110,6 +116,6 @@ export function resolveAxes(result: QueryResult, type: ChartType, visual: Visual
     return { x: visual.x, y: visual.y, autoX: false, autoY: false };
   }
   const x = shape.x && visual.x === null ? pickX(result, visual.y) : visual.x;
-  const y = visual.y.length === 0 ? pickY(result, shape.values, [x, ...goalColumns(type, visual)]) : visual.y;
+  const y = visual.y.length === 0 ? pickY(result, type, shape.values, [x, ...goalColumns(type, visual)]) : visual.y;
   return { x, y, autoX: visual.x === null && x !== null, autoY: visual.y.length === 0 && y.length > 0 };
 }

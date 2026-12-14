@@ -492,6 +492,9 @@ The card title is in ink-2 at weight 500. Below it come the mono figure and its 
 The current period is a 2px accent line and the previous period a 1.5px prev line, both with non-scaling strokes. Gridlines use the grid colour, and the baseline uses the strong seam. A legend sits above the chart. Hovering shows a 1px strong-seam crosshair, a 9px accent dot, and a tooltip (raised panel, strong-seam border, 6px radius) with the date and both values in mono. The tooltip flips to the other side of the crosshair past 55% of the width. Y-axis labels use abbreviated Arabic units ("45 ألف").
 
 ### Pie ring
+
+When the pie value is automatic, prefer the first available numeric column other than `id` or a name ending in `_id` (case-insensitive). Keep the first available numeric identifier as a fallback. An explicit value column always wins. The dashboard and PDF share this selection.
+
 Keep the first twelve categories in query order and any later slice with at least 1% of the total. Combine smaller remaining slices into “أخرى” only if there are at least two. Keep each named slice linked to its source row. A long legend scrolls. On phones, lists with more than five names use two columns below the ring. Long names span both columns and can wrap onto a second line. Extra slices use shades and hue rotations derived from the five theme slots. Grey remains reserved for the combined slice.
 
 The pie is a ring with a 62% hole. The sum is HTML text in mono with the riyal symbol for amounts and a muted total caption. The figure shrinks to fit. Cards narrower than 240px hide the centre figure. A one-row card keeps the ring and tooltip only. In taller cards the legend sits beside the ring and shifts below on phones or at a content width under 420px.

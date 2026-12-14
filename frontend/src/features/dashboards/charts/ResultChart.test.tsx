@@ -43,3 +43,16 @@ test('a crowded pie keeps the total, distinct large slices and the combined shar
   expect(html).toContain(t('chart.other'));
   expect(html).toContain('0.5%');
 });
+
+test('automatic pie amounts and percentages use counts even when identifiers come first', () => {
+  vi.stubGlobal('document', { documentElement: { dataset: {} } });
+  vi.stubGlobal('getComputedStyle', () => ({ getPropertyValue: () => '#888888', direction: 'rtl' }));
+  const result = { columns: ['id', 'city', 'count'], rows: [[800, 'East', 3], [900, 'West', 9]], truncated: false };
+  const html = renderToStaticMarkup(
+    <ResultChart result={result} visual={{ x: 'city', y: [], money: [] }} type="pie" label="cities" cols={12} rows={2} />,
+  );
+  expect(html).toContain('>12<');
+  expect(html).toContain('25.0%');
+  expect(html).toContain('75.0%');
+  expect(html).not.toContain('1,700');
+});

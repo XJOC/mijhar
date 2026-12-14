@@ -142,3 +142,19 @@ test('a column is scanned to its first cell that is not a number, and a result i
   picked(rows, 'pie');
   expect(reads).toBe(3);
 });
+
+test.each(['id', 'ID', 'region_id', 'group_ID'])('a pie prefers a measure to %s with saved or automatic labels', (key) => {
+  const data = result([key, 'name', 'count'], [[810, 'East', 3], [920, 'West', 9]]);
+  for (const x of ['name', null]) {
+    expect(resolveAxes(data, 'pie', { ...blank, x })).toEqual({ x: 'name', y: ['count'], autoX: x === null, autoY: true });
+  }
+  expect(picked(data, 'pie', { ...blank, y: [key] })).toEqual({ x: 'name', y: [key] });
+  expect(picked(data, 'bar').y).toEqual([key, 'count']);
+});
+
+test('a pie keeps the first available measure and falls back to the identifier only without one', () => {
+  const data = result(['id', 'group_id', 'name', 'amount', 'count'], [[14, 80, 'East', '0.00', 3]]);
+  expect(picked(data, 'pie')).toEqual({ x: 'name', y: ['amount'] });
+  expect(picked(result(['id', 'name'], [[14, 'East']]), 'pie')).toEqual({ x: 'name', y: ['id'] });
+  expect(picked(result(['id', 'name', 'count'], [[14, 'East', 'none']]), 'pie').y).toEqual(['id']);
+});
