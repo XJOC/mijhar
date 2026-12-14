@@ -127,39 +127,41 @@ export function JoinEditPanel({ anchor, join: initial, onChange, onRemove, onClo
     >
       <PanelBody>
         <Hint>
-          <span className="px-3">
+          <span className="block px-3">
             <JoinSentence join={join} direction={joinDirection(join, schema)} />
           </span>
         </Hint>
-        <RadioRow
-          name="join-kind"
-          checked={join.kind === 'left'}
-          onChange={() => change({ ...join, kind: 'left' })}
-          title={
-            <>
-              <JoinGlyph kind="left" /> {t('builder.join_keeps')} <Id>{join.from}</Id>
-            </>
-          }
-          note={
-            <>
-              {t('builder.join_left_note_before')} <Id>{join.table}</Id> {t('builder.join_left_note_after')}
-            </>
-          }
-        />
-        <RadioRow
-          name="join-kind"
-          checked={join.kind === 'inner'}
-          onChange={() => change({ ...join, kind: 'inner' })}
-          title={<><JoinGlyph kind="inner" /> {t('builder.join_matching')}</>}
-          note={
-            <>
-              {t('builder.join_inner_note_before')} <Id>{join.from}</Id> {t('builder.join_inner_note_after')} <Id>{join.table}</Id>.
-            </>
-          }
-        />
-        <RadioRow name="join-kind" checked={join.kind === 'right_outer'} onChange={() => change({ ...join, kind: 'right_outer' })}
-          title={<><JoinGlyph kind="right_outer" /> {t('builder.join_keeps')} <Id>{join.table}</Id></>}
-          note={t('builder.right_note')} />
+        <div className="grid shrink-0 gap-1">
+          <RadioRow
+            name="join-kind"
+            checked={join.kind === 'left'}
+            onChange={() => change({ ...join, kind: 'left' })}
+            title={
+              <>
+                <JoinGlyph kind="left" /> {t('builder.join_keeps')} <Id>{join.from}</Id>
+              </>
+            }
+            note={
+              <>
+                {t('builder.join_left_note_before')} <Id>{join.table}</Id> {t('builder.join_left_note_after')}
+              </>
+            }
+          />
+          <RadioRow
+            name="join-kind"
+            checked={join.kind === 'inner'}
+            onChange={() => change({ ...join, kind: 'inner' })}
+            title={<><JoinGlyph kind="inner" /> {t('builder.join_matching')}</>}
+            note={
+              <>
+                {t('builder.join_inner_note_before')} <Id>{join.from}</Id> {t('builder.join_inner_note_after')} <Id>{join.table}</Id>.
+              </>
+            }
+          />
+          <RadioRow name="join-kind" checked={join.kind === 'right_outer'} onChange={() => change({ ...join, kind: 'right_outer' })}
+            title={<><JoinGlyph kind="right_outer" /> {t('builder.join_keeps')} <Id>{join.table}</Id></>}
+            note={t('builder.right_note')} />
+        </div>
         <JoinKeys join={join} change={change} />
       </PanelBody>
       <PanelFooter onRemove={onRemove} onDone={done} doneDisabled={!validKeys(join)} />

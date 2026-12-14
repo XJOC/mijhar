@@ -15,6 +15,8 @@ export function JoinGlyph({ kind }: { kind: JoinKind }) {
   );
 }
 
+const signs = { ...COMPARISONS, gte: '≥', lte: '≤', ne: '≠' };
+
 type Pair = Pick<BuilderJoin, 'column' | 'ref_column' | 'comparison'>;
 export function validKeys(join: BuilderJoin): boolean {
   const pairs = [join, ...(join.and ?? [])];
@@ -34,16 +36,16 @@ export function JoinKeys({ join, change }: { join: BuilderJoin; change: (join: B
     else change({ ...join, and: pairs.map((p, i) => i === index - 1 ? { ...p, ...patch } : p) });
   }
   return (
-    <fieldset className="flex flex-col gap-2">
+    <fieldset className="flex min-w-0 shrink-0 flex-col gap-2 pb-2">
       <legend className="px-3 py-2 text-control font-medium">{t('builder.join_keys')}</legend>
       <NameSelect names={sources} label={t('builder.join_from_table')} value={join.from}
         onChange={(from) => change({ ...join, from, column: names(from)[0] ?? '', and: [] })} />
       {[join, ...pairs].map(({ column, ref_column, comparison }, index) => (
-        <div key={index} className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-end [&>div]:min-w-0">
+        <div key={index} dir="ltr" className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-end gap-x-1 px-2 [&>div]:min-w-0 [&>div]:px-0 [&>div_select]:text-mono-small [&>div_select]:ps-1.5 [&>div_select]:pe-5">
           <NameSelect names={left} value={column} label={join.from} onChange={(next) => update(index, { column: next })} />
-          <select dir="ltr" className="mb-1 h-field rounded-md border border-seam bg-bg text-control" aria-label={t('builder.compare')}
+          <select dir="ltr" className="mb-1 h-field w-13 rounded-md border border-seam bg-bg px-1 text-center font-medium" aria-label={t('builder.compare')}
             value={comparison ?? 'eq'} onChange={(event) => update(index, { comparison: event.target.value as Comparison })}>
-            {Object.entries(COMPARISONS).map(([key, op]) => <option key={key} value={key}>{op}</option>)}
+            {Object.entries(signs).map(([key, op]) => <option key={key} value={key}>{op}</option>)}
           </select>
           <NameSelect names={right} value={ref_column} label={join.table} onChange={(next) => update(index, { ref_column: next })} />
           {index > 0 && <button type="button" className="px-3 text-start text-label text-down"
