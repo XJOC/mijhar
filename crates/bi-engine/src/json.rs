@@ -107,6 +107,15 @@ impl JsonWriter {
 fn push_string(buf: &mut RowBuffer, s: &str) {
     buf.push(b"\"");
     let bytes = s.as_bytes();
+    // Only ASCII and the UTF-8 prefix of U+2028/U+2029 need a closer look.
+    if !bytes
+        .iter()
+        .any(|&b| b < b' ' || matches!(b, b'"' | b'\\' | 0xe2))
+    {
+        buf.push(bytes);
+        buf.push(b"\"");
+        return;
+    }
     let mut start = 0;
     for (i, ch) in s.char_indices() {
         let escape: Option<&[u8]> = match ch {
@@ -214,6 +223,8 @@ mod tests {
         let output = one_row(&[Cell::Text("مِجهَر: لوحة المبيعات")]);
         assert_eq!(parse(&output)["rows"][0][0], "مِجهَر: لوحة المبيعات");
         assert!(text(&output).contains("مِجهَر"));
+        let other = "مبلغ € — تكلفة";
+        assert!(text(&one_row(&[Cell::Text(other)])).contains(other));
     }
 
     #[test]
