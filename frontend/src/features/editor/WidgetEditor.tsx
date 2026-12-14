@@ -146,7 +146,7 @@ export function WidgetEditor({ draft, databases, directSql = false, looksReason,
   );
   const query = (
     <>
-      {showSteps && <QuestionSide key={form.project_id} builder={builder} filters={draft.filters} projectId={form.project_id} />}
+      {showSteps && !builder.folded && <QuestionSide key={form.project_id} builder={builder} filters={draft.filters} projectId={form.project_id} />}
       <CardQuery draft={draft} schema={schema} runPrimary={runPrimary} looksReason={looksReason} directSql={directSql} />
     </>
   );

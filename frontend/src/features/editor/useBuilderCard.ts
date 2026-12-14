@@ -10,6 +10,7 @@ import { findMissing } from '../builder/missing';
 import { previewQuestion, previewText } from '../builder/previewSql';
 import { suggestVisual, type VisualSuggestion } from '../builder/suggestVisual';
 import { useBuilderSchema, useLabelIndex } from '../builder/useBuilderData';
+import { initialHistory, record, travel } from './builderHistory';
 import { useBuilderPreview } from './useBuilderPreview';
 import type { Preview } from './usePreview';
 import { visualOnType } from './typeConfig';
@@ -152,6 +153,20 @@ export function useBuilderCard({ form, setForm, isNew, preview, filters, values,
   const suggestion = def === null || schema.data === undefined || !hasTable(def) ? null : suggestVisual(def, schema.data);
   const lines = def === null ? [] : builderLines(def);
   const type = useSuggestedType(form, setForm, isNew, suggestion);
+  const [stack, setStack] = useState({ project: form.project_id, state: initialHistory });
+  const history = stack.project === form.project_id ? stack.state : initialHistory;
+  const write = (next: BuilderDef) => {
+    if (!hasTable(next)) preview.reset();
+    type.write(next, schema.data === undefined || !hasTable(next) ? null : suggestVisual(next, schema.data));
+  };
+  const move = (back: boolean) => {
+    const entry = def && travel(history, def, back);
+    if (entry) {
+      setStack({ project: form.project_id, state: entry.state });
+      write(entry.next);
+    }
+  };
+  const [folded, setFolded] = useState(false);
   return {
     ...useDetach(def, setForm),
     /** The admin suggests values with SQL; anyone else with a question, as the contract has it. */
@@ -176,8 +191,16 @@ export function useBuilderCard({ form, setForm, isNew, preview, filters, values,
     picked: type.picked,
     onUserForm: type.onUserForm,
     applySuggested: type.applySuggested,
-    setDef: (next: BuilderDef) =>
-      type.write(next, schema.data === undefined || !hasTable(next) ? null : suggestVisual(next, schema.data)),
+    folded: folded && def !== null && hasTable(def),
+    toggleSteps: () => setFolded((value) => !value),
+    undo: history.past.length ? () => move(true) : undefined,
+    redo: history.future.length ? () => move(false) : undefined,
+    setDef: (next: BuilderDef) => {
+      if (!def || def === next) return;
+      setStack({ project: form.project_id, state: record(history, def) });
+      setFolded(false);
+      write(next);
+    },
   };
 }
 

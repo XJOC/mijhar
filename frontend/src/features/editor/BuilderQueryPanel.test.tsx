@@ -98,3 +98,8 @@ test('an automatic preview says it updated by itself, and a capped one says it s
   expect(html).toContain(t('builder.updated_by_itself'));
   expect(html).toContain(t('builder.first_rows'));
 });
+
+test('generated SQL starts collapsed, and detaching always exposes the warning', () => {
+  expect(render(card())).toMatch(/aria-expanded="false" aria-controls=/);
+  expect(render(card({ warning: true }))).toMatch(/aria-expanded="true" aria-controls=/);
+});

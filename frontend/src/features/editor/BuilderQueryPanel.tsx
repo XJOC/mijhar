@@ -7,7 +7,7 @@ import { t } from '../../i18n';
 import { useLink } from '../builder/BuilderContext';
 import { sourceKey } from '../builder/missing';
 import { useSubjectText } from '../questions/words';
-import { PhoneToggle, RunMeta } from './QueryPanel';
+import { RunMeta } from './QueryPanel';
 import { RunButton } from './RunButton';
 import type { BuilderCard } from './useBuilderCard';
 import type { Preview } from './usePreview';
@@ -93,10 +93,6 @@ function BuilderMeta({ builder, preview }: { builder: BuilderCard; preview: Prev
   return <RunMeta preview={preview} stale={false} label={auto ? 'builder.updated_by_itself' : 'editor.last_run'} capped={builder.capped} />;
 }
 
-/**
- * The SQL block of a builder card: read-only, titled "SQL المولَّد", tied line by line to the choices that wrote
- * it. Its bar holds the meta, "تحرير SQL" and "تشغيل" (docs/design/builder.md, Generated SQL).
- */
 export function BuilderQueryPanel({ builder, preview, onRun, runPrimary }: BuilderQueryPanelProps) {
   const labelId = useId();
   const bodyId = useId();
@@ -104,40 +100,41 @@ export function BuilderQueryPanel({ builder, preview, onRun, runPrimary }: Build
   const link = useLink();
   const goneKeys = new Set(builder.missing.map((item) => sourceKey(item.source)));
   const empty = builder.def?.table === '';
+  const expanded = open || builder.warning;
   return (
-    <section className="flex flex-col gap-2 border-b border-seam px-6 pt-3 pb-2.5 max-sheet:px-4.5 max-phone:order-4 max-phone:border-b-0 max-phone:px-3.5">
-      <div className="flex items-center justify-between gap-3">
-        <h2 id={labelId} className="text-label font-medium text-ink-2">
-          SQL {t('builder.sql_generated')} <span className="font-normal text-muted">{t('builder.sql_by_builder')}</span>
-        </h2>
-        <PhoneToggle open={open} onToggle={() => setOpen(!open)} lines={builder.lines.length} controls={bodyId} />
-        <div className="flex items-center gap-3 max-phone:hidden">
+    <section className="flex shrink-0 flex-col gap-2 border-b border-seam bg-panel px-6 py-2 max-sheet:px-4.5 max-phone:px-3.5">
+      <div className="flex flex-wrap items-center gap-2">
+        {(!empty || builder.undo) && <>
+          <Button disabled={!builder.undo} onClick={builder.undo}>{t('builder.preview_undo')}</Button>
+          <Button disabled={!builder.redo} onClick={builder.redo}>{t('builder.preview_redo')}</Button>
+        </>}
+        {!empty && <Button onClick={builder.toggleSteps} aria-expanded={!builder.folded}>
+          {t(builder.folded ? 'builder.expand' : 'builder.fold')}
+        </Button>}
+        <Button onClick={() => setOpen(!open)} aria-expanded={expanded} aria-controls={bodyId} className="border-transparent">
+          <Icon name="sql" size={16} />{t('builder.view_sql')}
+        </Button>
+        {!empty && <div className="ms-auto flex flex-wrap items-center gap-2">
           <BuilderMeta builder={builder} preview={preview} />
-          {!empty && (
-            <Button onClick={builder.askDetach} aria-expanded={builder.warning}>
-              <Icon name="edit" />
-              {t('builder.edit_sql')}
-            </Button>
-          )}
           <RunButton onRun={onRun} pending={preview.pending} primary={runPrimary} disabled={!builder.runnable} shortcut />
-        </div>
+        </div>}
       </div>
-      <div id={bodyId} className={`flex flex-col gap-2 ${open ? '' : 'max-phone:hidden'}`}>
+      {empty && <span className="sr-only"><BuilderMeta builder={builder} preview={preview} /></span>}
+      <WaitingReason builder={builder} />
+      {(empty || preview.error !== null) && <BuilderFoot builder={builder} error={preview.error} onRerun={onRun} />}
+      <div id={bodyId} hidden={!expanded} className="flex flex-col gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 id={labelId} className="text-label font-medium text-ink-2">
+            SQL {t('builder.sql_generated')} <span className="font-normal text-muted">{t('builder.sql_by_builder')}</span>
+          </h2>
+          {!empty && <Button onClick={builder.askDetach} aria-expanded={builder.warning}><Icon name="edit" />{t('builder.edit_sql')}</Button>}
+        </div>
         {builder.warning && <DetachBand onStay={builder.stay} onDetach={builder.detach} />}
-        <Suspense fallback={<div className="h-20 rounded-md border border-seam bg-bg" />}>
-          <LinkedSql
-            lines={builder.lines}
-            labelId={labelId}
-            lit={link.lit}
-            onLit={link.setLit}
-            fresh={builder.fresh}
-            goneKeys={goneKeys}
-            onEditAttempt={builder.askDetach}
-            placeholder={t('builder.sql_placeholder')}
-          />
-        </Suspense>
-        <WaitingReason builder={builder} />
-        <BuilderFoot builder={builder} error={preview.error} onRerun={onRun} />
+        {expanded && <Suspense fallback={<div className="h-20 rounded-md border border-seam bg-bg" />}>
+          <LinkedSql lines={builder.lines} labelId={labelId} lit={link.lit} onLit={link.setLit}
+            fresh={builder.fresh} goneKeys={goneKeys} onEditAttempt={builder.askDetach} placeholder={t('builder.sql_placeholder')} />
+        </Suspense>}
+        {!empty && preview.error === null && <BuilderFoot builder={builder} error={null} onRerun={onRun} />}
       </div>
     </section>
   );
