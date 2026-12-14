@@ -46,7 +46,10 @@ export function pieLayout(box: Box, pie: PrintedPie) {
   const side = Math.floor(beside ? Math.min(box.width * 0.45, box.height) : Math.min(box.width, box.height * 0.56));
   const height = Math.floor(box.height - (beside ? 0 : side + gap)) - 4;
   const { slices } = pie;
-  const overflow = slices.length * MIN_ROW > height;
+  const width = box.width - (beside ? side + gap : 0);
+  // Allow for the swatch, gaps, share and the mono value before estimating the label's room.
+  const crowded = slices.some(({ name, value }) => name.length * 7 + value.length * 6.6 + 84 > width);
+  const overflow = slices.length * MIN_ROW > height || crowded;
   const room = height - (overflow ? MIN_ROW : 0);
   const count = Math.min(slices.length, Math.floor(room / MIN_ROW));
   const rowHeight = Math.min(MAX_ROW, Math.floor(room / Math.max(count, 1)));
@@ -85,6 +88,9 @@ export function sliceLine(slice: Slice, height: number, { colors }: Paint): Html
 export function pieMarkup(src: string, pie: PrintedPie, layout: ReturnType<typeof pieLayout>, paint: Paint): Html {
   const { beside, side, shown, gap, rowHeight } = layout;
   const rows = shown.map((slice) => sliceLine(slice, rowHeight, paint));
+  if (layout.overflow) {
+    rows.push(div(`height:${String(MIN_ROW)}px;font-size:11px;color:${paint.colors.muted}`, txt(t('pdf.pie_details'))));
+  }
   const list = div(`display:flex;flex-direction:column;${beside ? 'flex:1;min-width:0' : 'width:100%'}`, rows);
   const style = `display:flex;flex-direction:${beside ? 'row' : 'column'};align-items:center;gap:${String(gap)}px;width:100%;min-width:0`;
   return div(style, [ring(src, side, pie, paint), list]);

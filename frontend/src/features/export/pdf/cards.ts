@@ -24,6 +24,8 @@ export interface CardContext {
   paint: Paint;
   theme: ChartTheme;
   layout: BoardLayout;
+  /** Collected while drawing one sheet, then placed before the next board page. */
+  details?: Html[];
 }
 
 const PAD_X = 14;
@@ -97,7 +99,7 @@ function queryBody(widget: QueryWidget, result: QueryResult, box: Box, ctx: Card
     case 'bar':
     case 'area':
     case 'pie':
-      return type === 'bar' && drawsBarList(type, visual, result) ? barsBody(result, visual, box, ctx.paint) : plotBody(type, result, visual, box, { cols: widget.width, rows }, ctx.paint, ctx.theme);
+      return type === 'bar' && drawsBarList(type, visual, result) ? barsBody(result, visual, box, ctx.paint) : plotBody(type, result, visual, box, widget, ctx);
   }
 }
 

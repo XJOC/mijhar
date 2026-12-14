@@ -74,13 +74,14 @@ function headingBlock(card: PdfCard | undefined, ctx: CardContext): Html {
   );
 }
 
-function pageHtml(page: PlannedPage, input: PdfInput, byId: ReadonlyMap<number, PdfCard>, ctx: CardContext, last: boolean): Html {
+function pageContents(page: PlannedPage, input: PdfInput, byId: ReadonlyMap<number, PdfCard>, ctx: CardContext): Html[][] {
+  const details: Html[] = [];
+  const sheet = { ...ctx, details };
   const name = input.tabs[page.tab]?.name ?? null;
   const { colors } = ctx.paint;
   const head = page.first ? fullHeader(input.meta, name, colors) : compactHeader(input.meta, name, colors);
-  const blocks = page.blocks.map((block) => (block.kind === 'heading' ? headingBlock(byId.get(block.id), ctx) : board(block, byId, ctx)));
-  const style = `display:flex;flex-direction:column;width:100%;height:${String(BODY_HEIGHT)}px;overflow:hidden;${last ? '' : 'break-after:page;'}`;
-  return div(style, [head, ...blocks]);
+  const blocks = page.blocks.map((block) => (block.kind === 'heading' ? headingBlock(byId.get(block.id), ctx) : board(block, byId, sheet)));
+  return [[head, ...blocks], ...details.map((body) => [compactHeader(input.meta, name, colors), body])];
 }
 
 export interface BuiltDocument {
@@ -93,7 +94,11 @@ export function buildDocument(input: PdfInput, paint: Paint, theme: ChartTheme):
   const ctx: CardContext = { paint, theme, layout: input.layout };
   const pages = planPages(planOf(input.tabs), input.layout);
   const byId = new Map(input.tabs.flatMap((tab) => tab.cards).map((card) => [card.widget.id, card]));
-  const html = pages.map((page, index) => pageHtml(page, input, byId, ctx, index === pages.length - 1)).join('');
+  const sheets = pages.flatMap((page) => pageContents(page, input, byId, ctx));
+  const html = sheets.map((parts, index) => {
+    const end = index === sheets.length - 1 ? '' : 'break-after:page;';
+    return div(`display:flex;flex-direction:column;width:100%;height:${String(BODY_HEIGHT)}px;overflow:hidden;${end}`, parts);
+  }).join('');
   const wrapper = raw(`<div style="display:flex;flex-direction:column;width:100%;direction:${language.dir};color:${paint.colors.ink}">${html}</div>`);
-  return { html: wrapper, pages: pages.length };
+  return { html: wrapper, pages: sheets.length };
 }

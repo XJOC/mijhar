@@ -6,8 +6,10 @@ import { comboConfig, NARROW_PLOT } from '../../dashboards/charts/comboConfig';
 import { plotColors } from '../../dashboards/charts/palette';
 import { Chart } from '../../dashboards/charts/register';
 import { problemBody, type Box, type Paint } from './bodies';
+import type { CardContext } from './cards';
 import { div, img, smart, span, type Html } from './html';
 import { pieLayout, pieMarkup, printedPie } from './pie';
+import { pieDetails } from './pieDetails';
 import { riyalMark } from './riyal';
 
 /** Charts are drawn at twice their size, so lines stay sharp on paper. */
@@ -64,15 +66,17 @@ function axisPlot(data: ChartData, type: PlotType, config: PlotConfig, box: Box,
 }
 
 /** Line, bar, area and pie cards: Chart.js draws the plot into an image, the legend is written beside it. */
-export function plotBody(type: PlotType, result: QueryResult, visual: VisualConfig, box: Box, size: { cols: number; rows: number }, paint: Paint, theme: ChartTheme): Html {
+export function plotBody(type: PlotType, result: QueryResult, visual: VisualConfig, box: Box, widget: { height: number; title: string }, ctx: CardContext): Html {
+  const { paint, theme } = ctx;
   const checked = toChartData(result, visual, type);
   if (!checked.ok) {
     return problemBody(checked.problem, paint);
   }
-  const config = chartConfig(checked.data, type, theme, () => undefined, size.rows);
-  if (type !== 'pie') return axisPlot(checked.data, type, config, box, size.rows, paint, theme);
+  const config = chartConfig(checked.data, type, theme, () => undefined, widget.height);
+  if (type !== 'pie') return axisPlot(checked.data, type, config, box, widget.height, paint, theme);
   const pie = printedPie(checked.data, plotColors(theme, checked.data, type));
   const layout = pieLayout(box, pie);
+  if (layout.overflow) ctx.details?.push(...pieDetails(widget.title, pie, paint));
   const src = drawChart(config, { width: layout.side, height: layout.side });
   return pieMarkup(src, pie, layout, paint);
 }
