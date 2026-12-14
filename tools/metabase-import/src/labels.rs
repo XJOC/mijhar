@@ -240,11 +240,7 @@ mod tests {
     use crate::classify::Target;
 
     fn targets() -> Targets {
-        let shop = Target {
-            project_id: 7,
-            slug: "shop".to_owned(),
-            db_name: "shop".to_owned(),
-        };
+        let shop = Target::mysql(7, "shop".to_owned(), "shop".to_owned());
         HashMap::from([(2, shop)])
     }
 

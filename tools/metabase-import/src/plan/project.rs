@@ -103,11 +103,7 @@ mod tests {
     fn a_tie_counts_the_lowest_metabase_database_first() {
         // The crm card comes first and crm has the lower project id and slug,
         // so only the Metabase database id picks shop.
-        let target = |id, slug: &str| Target {
-            project_id: id,
-            slug: slug.to_owned(),
-            db_name: slug.to_owned(),
-        };
+        let target = |id, slug: &str| Target::mysql(id, slug.to_owned(), slug.to_owned());
         let targets = Targets::from([(2, target(2, "shop")), (3, target(1, "crm"))]);
         let dashcards = json!([{"card_id": 3, "row": 0}, {"card_id": 1, "row": 1}]);
         let out = mixed(dashcards, &targets);

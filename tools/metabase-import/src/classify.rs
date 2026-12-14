@@ -23,6 +23,16 @@ pub(crate) struct Target {
     pub(crate) db_name: String,
 }
 
+impl Target {
+    pub(crate) const fn mysql(project_id: i64, slug: String, db_name: String) -> Self {
+        Self {
+            project_id,
+            slug,
+            db_name,
+        }
+    }
+}
+
 /// Metabase database id to the project its questions move into.
 pub(crate) type Targets = HashMap<i64, Target>;
 
@@ -260,11 +270,7 @@ mod tests {
     use super::*;
 
     fn targets() -> Targets {
-        let shop = Target {
-            project_id: 1,
-            slug: "shop".to_owned(),
-            db_name: "shop".to_owned(),
-        };
+        let shop = Target::mysql(1, "shop".to_owned(), "shop".to_owned());
         HashMap::from([(2, shop)])
     }
 
