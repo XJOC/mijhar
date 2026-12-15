@@ -168,6 +168,7 @@ mod tests {
             columns: vec!["count".to_owned()],
             breakouts: 0,
             aggregations: 1,
+            non_additive_alias: None,
             definition,
         };
         let with = NativeCard {

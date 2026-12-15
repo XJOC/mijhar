@@ -157,6 +157,7 @@ fn a_translated_pivot_requires_both_named_breakouts_and_one_named_measure() {
         columns: vec!["a".into(), "b".into(), "sum".into()],
         breakouts: 2,
         aggregations: 1,
+        non_additive_alias: None,
         definition: Err(Unfit::Shape("a test question")),
     };
     let result = chart(&pivot, Some(&output));
