@@ -139,7 +139,8 @@ mod tests {
 
     use super::*;
     use crate::test_support::fixtures;
-    use crate::test_support::{self, PUBLIC_URL, send};
+    use crate::test_support::{self, PUBLIC_URL, call, send};
+    use serde_json::json;
 
     #[test]
     fn session_ids_are_long_hex_and_distinct() {
@@ -207,5 +208,44 @@ mod tests {
         let sent = send(&state, logout).await.unwrap();
         assert_eq!(sent.status, StatusCode::NO_CONTENT);
         assert!(stored_ids(&state.pool).await.is_empty());
+    }
+
+    #[tokio::test]
+    async fn even_an_admin_connector_session_is_limited_to_the_three_read_tools() {
+        let (_dir, state) = test_support::state().await.unwrap();
+        let admin = fixtures::user(&state.pool, "admin@x.com", "Admin", Role::Admin)
+            .await
+            .unwrap();
+        let session = start_for(&state.pool, admin.id, true).await.unwrap();
+        let cookie = format!("{SESSION_COOKIE}={}", session.value());
+        for (method, path, status) in [
+            (Method::GET, "workspace/tree", StatusCode::OK),
+            (Method::GET, "projects/123/schema", StatusCode::NOT_FOUND),
+            (
+                Method::POST,
+                "admin/drafts/preview",
+                StatusCode::UNPROCESSABLE_ENTITY,
+            ),
+            (Method::POST, "admin/questions", StatusCode::FORBIDDEN),
+            (Method::GET, "questions", StatusCode::FORBIDDEN),
+            (Method::POST, "admin/drafts/import/a", StatusCode::FORBIDDEN),
+        ] {
+            let path = format!("/api/v1/{path}");
+            let sent = call(&state, method, &path, &cookie, Some(json!({})))
+                .await
+                .unwrap();
+            assert_eq!(sent.status, status, "{path}");
+        }
+        let stripped = cookie.replace("mcp.", "");
+        let read = call(
+            &state,
+            Method::GET,
+            "/api/v1/workspace/tree",
+            &stripped,
+            None,
+        )
+        .await
+        .unwrap();
+        assert_eq!(read.status, StatusCode::UNAUTHORIZED);
     }
 }
