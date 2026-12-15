@@ -233,6 +233,7 @@ async fn grant_status_is_session_local_and_only_reports_successful_catalog_use()
     w.put(w.role, w.policy()).await;
     let initial = w.options(&w.admin).await;
     assert_eq!(initial["grant"], Value::Null);
+    assert_eq!(initial["expired"], false);
     let token = w.issue(&w.admin).await;
     let status = w.options(&w.admin).await;
     let grant = &status["grant"];
@@ -264,7 +265,9 @@ async fn grant_status_is_session_local_and_only_reports_successful_catalog_use()
     call(&w.state, Method::DELETE, LINK, &w.admin, None)
         .await
         .unwrap();
-    assert_eq!(w.options(&w.admin).await["grant"], Value::Null);
+    let revoked = w.options(&w.admin).await;
+    assert_eq!(revoked["grant"], Value::Null);
+    assert_eq!(revoked["expired"], false);
 }
 
 #[tokio::test]
@@ -284,5 +287,6 @@ async fn grant_time_is_limited_by_the_browser_session_and_never_renews_on_read()
     let expired = w.options(&w.admin).await;
     assert_eq!(expired["grant"], Value::Null);
     assert_eq!(expired["linked"], false);
+    assert_eq!(expired["expired"], true);
     assert_eq!(w.catalog(&token).await.status, StatusCode::UNAUTHORIZED);
 }

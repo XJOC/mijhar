@@ -3,7 +3,7 @@ use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode, header};
 use axum_extra::extract::cookie::CookieJar;
 use bi_store::models::Project;
-use bi_store::repos::assistant::{self, Operation, Policy, Scope};
+use bi_store::repos::assistant::{self, LinkState, Operation, Policy, Scope};
 use bi_store::repos::{edit_reviews, projects};
 use serde::{Deserialize, Serialize};
 
@@ -24,6 +24,7 @@ pub(super) struct Options {
     revision: String,
     fields: Vec<Shared>,
     linked: bool,
+    expired: bool,
     grant: Option<Grant>,
 }
 
@@ -77,13 +78,20 @@ pub(super) async fn options(
     };
     let role_id = auth.user.user.role_id;
     let revision = digest(&(role_id, &p))?;
-    let grant = if let Some(active) = assistant::scope(&mut auth.tx, &auth.session).await? {
-        validate_scope(&active.scope, &p, role_id, &revision)?;
+    let state = assistant::scope(&mut auth.tx, &auth.session).await?;
+    let expired = matches!(state, LinkState::Expired);
+    let grant = if let LinkState::Active {
+        scope,
+        remaining_seconds,
+        catalog_used,
+    } = state
+    {
+        validate_scope(&scope, &p, role_id, &revision)?;
         Some(Grant {
-            generation: digest(&active.scope.link)?,
-            remaining_seconds: active.remaining_seconds,
-            catalog_used: active.catalog_used,
-            fields: active.scope.fields,
+            generation: digest(&scope.link)?,
+            remaining_seconds,
+            catalog_used,
+            fields: scope.fields,
         })
     } else {
         None
@@ -100,6 +108,7 @@ pub(super) async fn options(
         revision,
         fields,
         linked: grant.is_some(),
+        expired,
         grant,
     })))
 }
@@ -170,10 +179,10 @@ fn validate_scope(
 }
 
 pub(super) async fn bound(auth: &mut Access) -> Result<Bound, AppError> {
-    let scope = assistant::scope(&mut auth.tx, &auth.session)
-        .await?
-        .ok_or(AppError::Forbidden)?
-        .scope;
+    let LinkState::Active { scope, .. } = assistant::scope(&mut auth.tx, &auth.session).await?
+    else {
+        return Err(AppError::Forbidden);
+    };
     let (policy, db) = allowed(auth).await?.ok_or(AppError::Forbidden)?;
     let role_id = auth.user.user.role_id;
     validate_scope(&scope, &policy, role_id, &digest(&(role_id, &policy))?)?;

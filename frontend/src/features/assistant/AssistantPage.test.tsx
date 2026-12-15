@@ -7,7 +7,7 @@ import { AssistantPage } from './AssistantPage';
 import type { Grant, Options } from './api';
 
 const available: Options = {
-  fields: [{ label: 'Sales', operation: 'sum' }], revision: 'policy', linked: false, grant: null,
+  fields: [{ label: 'Sales', operation: 'sum' }], revision: 'policy', linked: false, expired: false, grant: null,
 };
 const active: Grant = { remaining_seconds: 1799, catalog_used: true, fields: [0], generation: 'generation-id' };
 
@@ -47,4 +47,12 @@ it('shows evidence of use and remaining time after reload without a reveal actio
   expect(html).not.toContain(t('assistant.waiting'));
   expect(html).not.toContain(t('assistant.show'));
   expect(html).not.toContain(active.generation);
+});
+
+it('distinguishes an expired permission from a fresh session even on initial load', () => {
+  const html = render({ ...available, expired: true });
+  expect(html).toContain(t('assistant.expired'));
+  expect(html).not.toContain(t('assistant.inactive'));
+  expect(html).not.toContain(t('assistant.revoke'));
+  expect(html).not.toContain(t('assistant.show'));
 });

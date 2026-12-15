@@ -22,13 +22,13 @@ function useLink() {
     refetchOnWindowFocus: true, refetchInterval: q => q.state.data?.grant ? 15000 : false,
   });
   const { data, dataUpdatedAt, refetch } = query;
-  const [expired, setExpired] = useState<string>();
+  const [elapsed, setElapsed] = useState<string>();
   const generation = data?.grant?.generation;
   const seconds = data?.grant?.remaining_seconds;
   useEffect(() => {
     if (!generation || !seconds) return;
     const timer = setTimeout(() => {
-      setExpired(generation);
+      setElapsed(generation);
       void refetch();
     }, dataUpdatedAt + seconds * 1000 - Date.now());
     return () => clearTimeout(timer);
@@ -39,7 +39,7 @@ function useLink() {
   const remove = useMutation({
     mutationFn: revoke, gcTime: 0, onSuccess: async () => {
       await client.cancelQueries({ queryKey: linkKey });
-      client.setQueryData<Options | null>(linkKey, old => old && { ...old, linked: false, grant: null });
+      client.setQueryData<Options | null>(linkKey, old => old && { ...old, linked: false, expired: false, grant: null });
       void refetch();
     },
   });
@@ -55,7 +55,8 @@ function useLink() {
       }
     },
   });
-  const active = expired === generation || query.isError ? null : data?.grant ?? null;
+  const expired = data?.expired || (generation !== undefined && elapsed === generation);
+  const active = expired || query.isError ? null : data?.grant ?? null;
   const delivering = !!active && active.generation === create.data;
   useEffect(() => {
     if (!delivering) return;
@@ -197,7 +198,8 @@ function Content({ link, setup, review }: { link: Link; setup?: ReactNode; revie
     <div className="grid min-w-0 divide-y divide-seam [overflow-wrap:anywhere] [&>*]:py-4 [&>*:first-child]:pt-0 [&>*:last-child]:pb-0">
       {active ? <Status link={link} grant={active} review={review} /> :
         <p className="text-control text-ink-2" role="status">
-          {t(link.remove.isSuccess ? 'assistant.revoked' : link.expired ? 'assistant.expired' : 'assistant.inactive')}
+          {t(link.expired ? 'assistant.expired' :
+            link.remove.isSuccess ? 'assistant.revoked' : 'assistant.inactive')}
         </p>}
       {setup}
       {supported ? <Selection key={data.revision + (active?.generation ?? '')} link={link} data={data} /> :

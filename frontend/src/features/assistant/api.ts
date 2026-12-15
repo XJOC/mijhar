@@ -28,6 +28,7 @@ export interface Options {
   revision: string;
   fields: Shared[];
   linked: boolean;
+  expired: boolean;
   grant: Grant | null;
 }
 
