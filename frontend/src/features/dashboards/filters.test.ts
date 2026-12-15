@@ -1,6 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it, vi } from 'vitest';
 
 import type { DashboardFilter } from '../../api/types';
+import { FilterField } from './FilterField';
 import { isListFilter, readFilterValues, splitValues, writeFilterValues } from './filters';
 
 function filter(name: string, extra: Partial<DashboardFilter> = {}): DashboardFilter {
@@ -100,5 +103,47 @@ describe('imported dashboard defaults', () => {
     next.set('tab', '3');
     expect(next.toString()).toBe('tab=3&card=4&city=&from=');
     expect(readFilterValues(filters, new URLSearchParams(next.toString()))).toEqual({ city: [], from: [] });
+  });
+});
+
+describe('imported rolling periods', () => {
+  const start = { ...FROM, default_values: ['@day:30'] };
+  const end = filter('to', { kind: 'date', default_values: ['@day:1'] });
+  const bounds = [start, end];
+
+  it('keeps the default moving and reads back an explicit period or a cleared period', () => {
+    const bare = new URLSearchParams('tab=3');
+    const moving = { from: ['@day:30'], to: ['@day:1'] };
+    expect(readFilterValues(bounds, bare)).toEqual(moving);
+
+    const explicit = { from: ['2024-02-01'], to: ['2024-02-29'] };
+    const link = writeFilterValues(bounds, explicit, bare);
+    expect(readFilterValues(bounds, new URLSearchParams(link.toString()))).toEqual(explicit);
+
+    const cleared = writeFilterValues(bounds, {}, link);
+    cleared.set('tab', '5');
+    expect(cleared.toString()).toBe('tab=5&from=&to=');
+    expect(readFilterValues(bounds, new URLSearchParams(cleared.toString()))).toEqual({ from: [], to: [] });
+    expect(readFilterValues(bounds, bare)).toEqual(moving);
+  });
+
+  it('displays the moving value as a date in an unpaired field', () => {
+    const values = readFilterValues(bounds, new URLSearchParams());
+    const markup = () => renderToStaticMarkup(createElement(FilterField, {
+      filter: end,
+      value: values.to ?? [],
+      onChange: () => undefined,
+    }));
+
+    try {
+      vi.setSystemTime(new Date(2024, 1, 29, 12));
+      expect(markup()).toContain('value="2024-02-28"');
+      vi.setSystemTime(new Date(2024, 2, 1, 12));
+      expect(markup()).toContain('value="2024-02-29"');
+      expect(markup()).not.toContain('@day:1');
+      expect(values.to).toEqual(['@day:1']);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

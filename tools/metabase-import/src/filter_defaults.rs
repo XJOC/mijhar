@@ -1,7 +1,7 @@
 //! Initial dashboard selections travel separately from the SQL. Keep one
 //! Metabase parameter atomic even when it fills both ends of a period.
 
-use bi_store::filter_defaults::MAX_DEFAULT_VALUES;
+use bi_store::filter_defaults::{MAX_DEFAULT_VALUES, MAX_RELATIVE_DAYS, MAX_RELATIVE_MONTHS};
 use bi_store::json_fields::{DashboardFilter, FilterKind};
 use serde_json::Value;
 
@@ -116,22 +116,61 @@ fn convert(
     match (kind, source, end) {
         (FilterKind::Date, "date/range", Some(side)) => {
             let [period] = raw else { return None };
-            let (from, to) = period.split_once('~').unwrap_or((period, period));
-            if from > to {
-                return None;
-            }
-            let day = if side == RangeEnd::From { from } else { to };
-            Some(vec![day.to_owned()])
+            range_end(period, side).map(|date| vec![date])
         }
         (FilterKind::Date, "date/month-year", None) => {
             let [month] = raw else { return None };
             Some(vec![format!("{month}-01")])
         }
-        (FilterKind::Date, "date/single", None)
-        | (FilterKind::Text, "category" | "string/=" | "id", None)
+        (FilterKind::Date, "date/single", None) if !raw.iter().any(|day| day.starts_with('@')) => {
+            Some(raw.to_vec())
+        }
+        (FilterKind::Text, "category" | "string/=" | "id", None)
         | (FilterKind::Number, "category" | "number/=" | "id", None) => Some(raw.to_vec()),
         _ => None,
     }
+}
+
+fn range_end(period: &str, side: RangeEnd) -> Option<String> {
+    let relative = match period {
+        "today" | "thisday" => Some(("@day:0".to_owned(), "@day:0")),
+        "yesterday" | "lastday" => Some(("@day:1".to_owned(), "@day:1")),
+        "lastmonth" => Some(("@month:1".to_owned(), "@month_end:1")),
+        // In Metabase the current month ends on its last day, which may
+        // still be in the future. Mijhar cannot express that bound.
+        value if !value.ends_with("months~") => value.strip_prefix("past").and_then(rolling),
+        _ => None,
+    };
+    if let Some((from, to)) = relative {
+        return Some(if side == RangeEnd::From {
+            from
+        } else {
+            to.to_owned()
+        });
+    }
+
+    let (from, to) = period.split_once('~').unwrap_or((period, period));
+    if from > to || from.starts_with('@') || to.starts_with('@') {
+        return None;
+    }
+    Some(if side == RangeEnd::From { from } else { to }.to_owned())
+}
+
+/// The two date values for a supported `past` period. Subscriptions have
+/// historically used today for the end of a month in progress.
+pub(crate) fn rolling(past: &str) -> Option<(String, &'static str)> {
+    let (past, current) = past
+        .strip_suffix('~')
+        .map_or((past, false), |rest| (rest, true));
+    let digits = past.find(|c: char| !c.is_ascii_digit())?;
+    let (count, unit) = past.split_at(digits);
+    let count: i64 = count.parse().ok().filter(|n| *n > 0)?;
+    let (from, to) = match unit {
+        "days" if count <= MAX_RELATIVE_DAYS => (format!("@day:{count}"), "@day:1"),
+        "months" if count <= MAX_RELATIVE_MONTHS => (format!("@month:{count}"), "@month_end:1"),
+        _ => return None,
+    };
+    Some((from, if current { "@day:0" } else { to }))
 }
 
 #[cfg(test)]
@@ -159,11 +198,25 @@ mod tests {
 
     #[test]
     fn a_period_is_imported_in_full_or_reported_once_without_either_end() {
-        for (period, valid) in [
-            ("2024-02-29~2024-03-03", true),
-            ("2023-02-29~2024-03-03", false),
-            ("2025-02-10~2025-02-09", false),
-            ("past30days", false),
+        for (period, expected) in [
+            ("2024-02-29~2024-03-03", Some(("2024-02-29", "2024-03-03"))),
+            ("past30days", Some(("@day:30", "@day:1"))),
+            ("past30days~", Some(("@day:30", "@day:0"))),
+            ("past3months", Some(("@month:3", "@month_end:1"))),
+            ("today", Some(("@day:0", "@day:0"))),
+            ("yesterday", Some(("@day:1", "@day:1"))),
+            ("lastmonth", Some(("@month:1", "@month_end:1"))),
+            ("2023-02-29~2024-03-03", None),
+            ("2025-02-10~2025-02-09", None),
+            ("past3months~", None),
+            ("thismonth", None),
+            ("past2weeks", None),
+            ("past367days", None),
+            ("past25months", None),
+            ("past0days", None),
+            ("past30days-from-2years", None),
+            ("next7days", None),
+            ("@day:30~@day:1", None),
         ] {
             let p = parameter("date/range", json!(period));
             let bindings =
@@ -171,14 +224,37 @@ mod tests {
             let mut days = [filter(FilterKind::Date), filter(FilterKind::Date)];
             let mut notes = ValueNotes::default();
             apply(std::slice::from_ref(&p), &bindings, &mut days, &mut notes);
-            if valid {
-                assert_eq!(days[0].default_values, ["2024-02-29"]);
-                assert_eq!(days[1].default_values, ["2024-03-03"]);
+            if let Some((from, to)) = expected {
+                assert_eq!(days[0].default_values, [from], "{period}");
+                assert_eq!(days[1].default_values, [to], "{period}");
                 assert_eq!(notes.applied, ["Selection"]);
             } else {
                 assert!(days.iter().all(|d| d.default_values.is_empty()));
                 assert_eq!(notes.defaults, ["Selection"]);
             }
+        }
+    }
+
+    #[test]
+    fn a_moving_period_requires_both_unrestricted_ends_with_matching_bindings() {
+        let p = parameter("date/range", json!("past30days"));
+        let ends = [RangeEnd::From, RangeEnd::To];
+        for failure in ["missing", "different", "restricted"] {
+            let mut bindings = ends.map(|end| Binding::new(Some(&p), Some(end)));
+            let mut days = [filter(FilterKind::Date), filter(FilterKind::Date)];
+            match failure {
+                "missing" => bindings[1] = Binding::new(None, Some(RangeEnd::To)),
+                "different" => bindings[1].join(None, Some(RangeEnd::To), false),
+                _ => days[1].allowed_values = vec!["@day:1".into()],
+            }
+            let mut notes = ValueNotes::default();
+            apply(std::slice::from_ref(&p), &bindings, &mut days, &mut notes);
+            assert!(
+                days.iter().all(|d| d.default_values.is_empty()),
+                "{failure}"
+            );
+            assert_eq!(notes.defaults, ["Selection"]);
+            assert!(notes.applied.is_empty());
         }
     }
 
@@ -200,6 +276,7 @@ mod tests {
                 vec!["2025-02-01"],
             ),
             (FilterKind::Date, "date/single", json!("today"), vec![]),
+            (FilterKind::Date, "date/single", json!("@day:1"), vec![]),
         ] {
             let p = parameter(source, value);
             let bindings = [Binding::new(Some(&p), None)];
