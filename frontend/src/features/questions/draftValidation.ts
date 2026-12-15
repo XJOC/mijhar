@@ -95,7 +95,7 @@ function validPlacements(placements: unknown, board: string, questions: Fields[]
   const positions = new Map<string | undefined, Set<number>>();
   for (const place of placements) {
     if (!object(place) || place.dashboard_ref !== board || !missing.delete(place.question_ref)
-      || (version === 1 && place.tab_id !== null && place.tab_id !== undefined) || !integer(place.position, 0)
+      || (place.tab_id !== null && place.tab_id !== undefined) || !integer(place.position, 0)
       || !integer(place.width, 1, COLUMNS) || !integer(place.height, 1, 3)) return false;
     const tab = place.tab;
     if (tab !== undefined && (version !== 2 || !validDraftName(tab))) return false;
@@ -123,7 +123,8 @@ function inspect(value: unknown): DraftInput | DraftError {
   const filters = dashboard.filters;
   if (!validFilters(filters) || !questions.every((q) => validFilters(q.filters, filters))) return { error: 'draft.filter' };
   if (!validPlacements(placements, dashboard.ref, questions, version)) return { error: version === 1 ? 'draft.place' : 'draft.place_v2' };
-  if (version === 2 && [value, dashboard, ...questions, ...placements].some(hasDestinationId)) return { error: 'draft.ids_v2' };
+  if (version === 2 && ([value, dashboard, ...questions].some(hasDestinationId)
+    || placements.some((place) => 'folder_id' in place || 'project_id' in place))) return { error: 'draft.ids_v2' };
   return { version, sources, value: { ...value, dashboard, questions, placements } };
 }
 
@@ -136,11 +137,6 @@ export function inspectDraft(raw: string): DraftInput | DraftError {
   } catch {
     return { error: 'draft.json' };
   }
-}
-
-export function parseDraft(raw: string, folderId: number, database: WorkspaceDatabase) {
-  const input = inspectDraft(raw);
-  return 'error' in input ? input : bindDraft(input, folderId, [database], new Map([[null, database.id]]));
 }
 
 export function bindDraft(input: DraftInput, folderId: number, databases: WorkspaceDatabase[], selected: DraftSelections): { draft: DraftBody } | DraftError {

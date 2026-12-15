@@ -104,6 +104,30 @@ describe('version 2 destinations', () => {
     expect('draft' in result && result.draft).not.toHaveProperty('engine');
   });
 
+  it('accepts a portable connector draft with a null tab ID, SQL-only questions and Arabic names', () => {
+    const portable = {
+      ...draftV2,
+      dashboard: { ...dashboard, title: 'متجر الاختبار' },
+      questions: [
+        { ...orders, title: 'عدد الطلبات', builder: null, rows_sql: null },
+        { ...inventory, engine: 'sqlite', builder: null, rows_sql: null },
+      ],
+      placements: [{ ...ordersPlace, tab: 'الملخّص', tab_id: null }, { ...stockPlace, tab_id: null }],
+    };
+    const input = inspectDraft(JSON.stringify(portable));
+    if ('error' in input) throw new Error(input.error);
+    const secondDatabase = { ...database, id: 7 };
+    const result = bindDraft(input, 4, [database, secondDatabase], new Map([['Orders', database.id], ['Stock', secondDatabase.id]]));
+    expect(result).toEqual({ draft: {
+      ...portable,
+      dashboard: { ...portable.dashboard, folder_id: 4 },
+      questions: [
+        { ...portable.questions[0], folder_id: 4, project_id: 2 },
+        { ...portable.questions[1], folder_id: 4, project_id: 7 },
+      ],
+    } });
+  });
+
   it('requires an eligible database for each source and forbids using one database twice', () => {
     const input = parseV2({ questions: [orders, { ...inventory, engine: 'sqlite' }] });
     if ('error' in input) throw new Error(input.error);
@@ -117,7 +141,9 @@ describe('version 2 destinations', () => {
     expect(bindDraft(input, 4, [database, unused], new Map([['Orders', database.id], ['Stock', database.id]])))
       .toEqual({ error: 'draft.source_database' });
   });
+});
 
+describe('version 2 names and placements', () => {
   it.each(['', ' Orders', 'Orders\u00a0', 'Orders\u0080', 'س'.repeat(61)])('rejects invalid source names %j', (source) => {
     expect(parseV2({ questions: [{ ...orders, source }, inventory] })).toEqual({ error: 'draft.source_format' });
   });
@@ -131,10 +157,12 @@ describe('version 2 destinations', () => {
   it('rejects IDs carried by the draft including null placeholders', () => {
     for (const changes of [
       { folder_id: 4 }, { dashboard: { ...dashboard, folder_id: null } },
-      { questions: [{ ...orders, project_id: 2 }, inventory] }, { placements: [{ ...ordersPlace, tab_id: null }, stockPlace] },
+      { questions: [{ ...orders, project_id: 2 }, inventory] }, { placements: [{ ...ordersPlace, folder_id: null }, stockPlace] },
     ]) {
       expect(inspectDraft(JSON.stringify({ ...draftV2, ...changes }))).toEqual({ error: 'draft.ids_v2' });
     }
+    expect(inspectDraft(JSON.stringify({ ...draftV2, placements: [{ ...ordersPlace, tab_id: 1 }, stockPlace] })))
+      .toEqual({ error: 'draft.place_v2' });
   });
 
   it('allows duplicate positions across tabs and requires at least two tabs or no tabs', () => {
