@@ -17,8 +17,8 @@ const actionClass = 'min-h-field h-auto! whitespace-normal! py-1.5 max-phone:min
 
 function useStatus() {
   const query = useQuery({
-    queryKey: linkKey, queryFn: ({ signal }) => options(signal), gcTime: 0, staleTime: 0,
-    refetchOnWindowFocus: true, refetchInterval: q => q.state.data?.grant ? 15000 : false,
+    queryKey: linkKey, queryFn: ({ signal }) => options(signal), gcTime: 0,
+    refetchOnMount: 'always', refetchInterval: q => q.state.data?.grant ? 15000 : false,
   });
   const { data, dataUpdatedAt, refetch } = query;
   const [elapsed, setElapsed] = useState<string>();
