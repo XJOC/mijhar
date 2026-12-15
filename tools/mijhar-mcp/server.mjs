@@ -40,16 +40,12 @@ async function answer(dispatch, line) {
 async function run() {
   const client = createClient();
   const dispatch = protocol(client);
-  try {
-    for await (const line of lines(process.stdin)) {
-      const reply = await answer(dispatch, line);
-      if (!reply) continue;
-      let json = JSON.stringify(reply);
-      if (Buffer.byteLength(json) > MAX_REPLY) json = JSON.stringify(failure(reply.id, -32603, 'Result exceeds 1 MiB.'));
-      if (!process.stdout.write(json + '\n')) await once(process.stdout, 'drain');
-    }
-  } finally {
-    await client.close().catch(() => {});
+  for await (const line of lines(process.stdin)) {
+    const reply = await answer(dispatch, line);
+    if (!reply) continue;
+    let json = JSON.stringify(reply);
+    if (Buffer.byteLength(json) > MAX_REPLY) json = JSON.stringify(failure(reply.id, -32603, 'Result exceeds 1 MiB.'));
+    if (!process.stdout.write(json + '\n')) await once(process.stdout, 'drain');
   }
 }
 
