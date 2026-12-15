@@ -335,3 +335,51 @@ async fn oidc_only_closes_both_local_forms_and_keeps_provider_sign_in() {
     let provider = crate::auth::admit(&state, &identity).await.unwrap();
     assert_eq!(provider.name(), "mijhar_session");
 }
+
+#[tokio::test]
+async fn connector_login_limits_even_an_admin_session_to_the_three_read_tools() {
+    let (_dir, state) = test_support::state().await.unwrap();
+    user_with_password(&state, "mcp@x.com", Role::Admin).await;
+    let mut request = api_request(
+        Method::POST,
+        "/api/v1/auth/password",
+        None,
+        Some(login("mcp@x.com", PASSWORD)),
+    );
+    request
+        .headers_mut()
+        .insert("x-mijhar-client", "mcp".parse().unwrap());
+    let response = send(&state, request).await.unwrap();
+    assert_eq!(response.status, StatusCode::OK);
+    let cookie = response.set_cookies[0].split(';').next().unwrap();
+    assert!(cookie.starts_with("mijhar_session=mcp."));
+    for (method, path, status) in [
+        (Method::GET, "workspace/tree", StatusCode::OK),
+        (Method::GET, "projects/123/schema", StatusCode::NOT_FOUND),
+        (
+            Method::POST,
+            "admin/drafts/preview",
+            StatusCode::UNPROCESSABLE_ENTITY,
+        ),
+        (Method::POST, "admin/questions", StatusCode::FORBIDDEN),
+        (Method::GET, "questions", StatusCode::FORBIDDEN),
+        (Method::POST, "admin/drafts/import/a", StatusCode::FORBIDDEN),
+    ] {
+        let path = format!("/api/v1/{path}");
+        let sent = call(&state, method, &path, cookie, Some(json!({})))
+            .await
+            .unwrap();
+        assert_eq!(sent.status, status, "{path}");
+    }
+    let stripped = cookie.replace("mcp.", "");
+    let read = call(
+        &state,
+        Method::GET,
+        "/api/v1/workspace/tree",
+        &stripped,
+        None,
+    )
+    .await
+    .unwrap();
+    assert_eq!(read.status, StatusCode::UNAUTHORIZED);
+}

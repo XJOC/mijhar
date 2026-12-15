@@ -3,7 +3,7 @@
 
 use axum::Json;
 use axum::extract::State;
-use axum::http::StatusCode;
+use axum::http::{HeaderMap, StatusCode};
 use axum_extra::extract::cookie::CookieJar;
 use bi_store::StoreError;
 use bi_store::models::User;
@@ -74,6 +74,7 @@ pub(super) struct Credentials {
 pub(super) async fn sign_in(
     State(state): State<AppState>,
     jar: CookieJar,
+    headers: HeaderMap,
     JsonBody(input): JsonBody<Credentials>,
 ) -> Result<(CookieJar, Json<MeResponse>), AppError> {
     if !Provider::load(&state).await?.password_enabled() {
@@ -91,7 +92,10 @@ pub(super) async fn sign_in(
     }
     state.attempts.succeeded(&input.email);
     tracing::info!(user_id = user.id, "signed in with a password");
-    let cookie = session::start(&state.pool, user.id).await?;
+    let connector = headers
+        .get("x-mijhar-client")
+        .is_some_and(|value| value == "mcp");
+    let cookie = session::start_for(&state.pool, user.id, connector).await?;
     let me = MeResponse::from(user);
     Ok((jar.add(cookie), Json(me)))
 }

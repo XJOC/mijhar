@@ -1,5 +1,5 @@
-use sqlx::SqlitePool;
 use sqlx::types::chrono::NaiveDateTime;
+use sqlx::{SqliteExecutor, SqlitePool};
 
 use crate::error::StoreError;
 use crate::models::ActiveSession;
@@ -21,7 +21,10 @@ pub async fn create(
 }
 
 /// Returns the session only if it has not expired and its user is active.
-pub async fn find_active(pool: &SqlitePool, id: &str) -> Result<Option<ActiveSession>, StoreError> {
+pub async fn find_active<'e>(
+    pool: impl SqliteExecutor<'e>,
+    id: &str,
+) -> Result<Option<ActiveSession>, StoreError> {
     let session = sqlx::query_as(
         "SELECT u.*, s.expires_at FROM sessions s JOIN user_accounts u ON u.id = s.user_id \
          WHERE s.id = ? AND s.expires_at > datetime('now') AND u.is_active = 1",
