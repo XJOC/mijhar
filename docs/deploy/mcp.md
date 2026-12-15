@@ -24,6 +24,25 @@
 
 يمكن لكل سؤال تحديد `project_id` خاص به، وإلا يستخدم القاعدة الافتراضية للطلب. يختار المساعد من القواعد التي تسمح بكتابة SQL. عند استخدام التبويبات يرسل اسم `tab` لكل سؤال، مع اسمين مختلفين على الأقل. يأتي ترتيبها بحسب أول ظهور في الأسئلة. عند الاستيراد اختر قاعدة مختلفة لكل مصدر مثل `Source 1` و`Source 2`، وراجع أسماء القواعد في المعاينة. عند تشابه الأسماء على نفس الخادم طابق رقم القاعدة مع قائمة `sources` المرافقة للملف. تختلف الأرقام بين الخوادم. كل سؤال يقرأ من قاعدة واحدة.
 
+## تعديل سؤال محفوظ ووصف لوحة
+
+حدّث الخادم والموصل معًا إلى نسخة تتضمن أداة `mijhar_propose_edit` وخيار «مراجعة تعديل المساعد» في قائمة السؤال. أعد تشغيل الموصل لفتح جلسة محدودة بالوجهات والمخطط ومعاينة الإنشاء. أداة الاقتراح تعمل محليًا حتى دون تسجيل الدخول. لا تعرف أسماء الأسئلة واللوحات المحفوظة ولا تقرأ محتواها. شارك فقط النصوص التي تسمح بإرسالها إلى المساعد.
+
+> استخدم mijhar_propose_edit لاقتراح عنوان «الزيارات حسب المدينة» ورسم أعمدة، ووصف اللوحة «ملخص الزيارات في المدن خلال الأسبوع الجاري». أعطني محتوى draft وحده.
+
+1. افتح السؤال المحفوظ في مجهر. من قائمة «…» اختر «مراجعة تعديل المساعد»، واختر لوحة تعرض السؤال ويمكنك تعديلها. تحتاج إلى صلاحية البناء في مجلد السؤال ومجلد اللوحة.
+2. الصق المسودة أو افتح ملف JSON حتى ٤ كيلوبايت ثم اضغط «معاينة المسودة». يقتصر الملف على الحقول في المثال أدناه. العنوان حتى ١٢٠ حرفًا والوصف حتى ٢٤٠ حرفًا، وكلاهما مطلوب. يجب أن يتوافق نوع الرسم مع إعدادات السؤال المحفوظة.
+3. قارن الفروق. يظهر تغيّر السؤال في اللوحات الأخرى أيضًا، حتى المحجوبة أو التي تُستعاد من المهملات. يتغيّر الوصف على اللوحة المختارة وحدها. عند الموافقة حدّد مربع المراجعة واضغط «موافقة وتطبيق». يمكنك رفض المسودة أو إغلاق النافذة دون تعديل الأصل.
+4. إذا تغيّر الأصل أو مواضع السؤال أو مرّت عشر دقائق، أعد المعاينة وتحقق من الفروق مرة أخرى. إن انقطع الرد تستطيع إعادة الضغط بعد الخطأ دون كتابة التغييرات مرتين. لمراجعة الأرقام استخدم صفحة السؤال، فالمعاينة نفسها لا تنفّذ الاستعلام.
+
+```json
+{
+  "version": 1,
+  "question": { "title": "الزيارات حسب المدينة", "chart_type": "bar" },
+  "dashboard": { "description": "ملخص الزيارات في المدن خلال الأسبوع الجاري." }
+}
+```
+
 ## Configuration
 
 Use a private file outside the repository. Replace the empty fields locally. Use owner-only access on your operating system. On macOS or Linux, the connector checks ownership and rejects group or public permissions.
@@ -67,6 +86,7 @@ The file omits destination IDs. Changing the folder or database in Mijhar trigge
 | `mijhar_workspace` | Optional `offset` | Active databases with engine and SQL grant, then buildable folder paths |
 | `mijhar_schema` | `project_id`, optional `table` and `offset` | Table names, or columns and foreign keys for an exact table name |
 | `mijhar_preview` | `folder_id`, `project_id`, `title`, 1–24 `questions`, optional `description` and `filters` | Destination names and a portable `draft` for review |
+| `mijhar_propose_edit` | `question.title`, `question.chart_type`, `dashboard.description` | A local version 1 edit proposal with no IDs. No sign-in or network request |
 
 For tabs or multiple databases, use the connector and server from Mijhar 2.9.0 or later. Mijhar 2.8.1 supports only version 1. The connector still produces version 1 for a single database without tabs.
 
@@ -74,6 +94,14 @@ Override the default `project_id` on individual questions to use another databas
 
 The first two tools return up to 50 items. Pass `next_offset` back as `offset` until it is null. Each question needs `title`, `sql_query` and `chart_type`. A question’s `filters` lists names declared on the dashboard. Optional `width` spans 1–24 units and `height` spans 1–3 rows. The assistant receives no sample records. It cannot execute or save questions through these tools.
 
-Each process uses one local configuration and signs in on first use. After a rejected or expired sign-in, check the private file and restart the connector. The service rechecks current permissions on each request. Closing standard input requests sign-out. The connector reads up to 8 KiB of configuration and accepts 512 KiB per protocol message, 256 KiB per generated preview and 8 MiB per Mijhar response. Each HTTP request has a 15-second timeout.
+### Edit a saved question and a dashboard
+
+Update both the server and connector to a build with the edit proposal tool and the **Review assistant edits** menu item. Restart the connector to open a session restricted to the first three tools. The proposal tool has no access to saved questions or dashboards. Share only text you are authorized to send to the assistant.
+
+Ask the assistant for a new title (up to 120 characters), a compatible chart type and a dashboard description (up to 240 characters). Open the saved question, select **… → Review assistant edits**, then choose a dashboard showing it. You need Build access in both folders. Paste the returned `draft` alone or open a JSON file up to 4 KiB, following the example above.
+
+Review the differences and affected dashboards. A shared question changes everywhere it appears, including hidden and restored dashboards. The description changes only on the selected dashboard. Check the acknowledgement and choose **Approve and apply**, or reject the draft. The preview runs no queries. Preview again after ten minutes or if the content or placement changed. Retrying after a lost response will not apply the same edit twice.
+
+Each process uses one local configuration and signs in on first network use. After a rejected or expired sign-in, check the private file and restart the connector. The service rechecks current permissions on each request. Closing standard input requests sign-out. The connector reads up to 8 KiB of configuration and accepts 512 KiB per protocol message, 256 KiB per generated preview and 8 MiB per Mijhar response. Each HTTP request has a 15-second timeout.
 
 The connector implements the [MCP initialization flow](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle), [stdio transport](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports) and [tool calls](https://modelcontextprotocol.io/specification/2025-11-25/server/tools).
