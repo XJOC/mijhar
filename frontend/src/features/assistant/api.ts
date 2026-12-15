@@ -17,10 +17,19 @@ export interface Policy {
   fields: Mapping[];
 }
 
+export interface Grant {
+  generation: string;
+  remaining_seconds: number;
+  catalog_used: boolean;
+  fields: number[];
+}
+
 export interface Options {
   revision: string;
   fields: Shared[];
   linked: boolean;
+  expired: boolean;
+  grant: Grant | null;
 }
 
 export interface Proposal {
@@ -46,8 +55,8 @@ const base = '/admin/assistant';
 const link = base + '/link';
 export const readPolicy = (role: number) => apiGet<Policy | null>(base + '/policies/' + String(role));
 export const savePolicy = (role: number, policy: Policy | null) => apiSend<never>('PUT', base + '/policies/' + String(role), { policy });
-export const options = () => apiGet<Options | null>(link);
-export const issue = (revision: string, fields: number[]) => apiPost<{ token: string }>(link, { revision, fields });
+export const options = (signal: AbortSignal) => apiGet<Options | null>(link, signal);
+export const issue = (revision: string, fields: number[]) => apiPost<{ token: string; generation: string }>(link, { revision, fields });
 export const revoke = () => apiSend<never>('DELETE', link);
 export const preview = (request: ReviewRequest) => apiPost<Preview>(base + '/review', request);
 export const publish = (request: ReviewRequest, review_id: string) =>

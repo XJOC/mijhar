@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it, vi } from 'vitest';
 import * as client from '../../api/client';
 import { t } from '../../i18n';
+import { Assistant } from './Assistant';
 import { Approval } from './Review';
 import { preview, publish, readProposal, validName, type Preview, type ReviewRequest } from './api';
 
@@ -54,4 +55,23 @@ it('publishes only the reviewed request and its approval, never generated SQL', 
   } finally {
     post.mockRestore();
   }
+});
+
+it('keeps the draft dialog available with a server grant and no recoverable credentials', () => {
+  const client = new QueryClient();
+  client.setQueryData(['assistant-link'], {
+    revision: 'policy-version', fields: [{ label: 'Monthly sales', operation: 'sum' }], linked: true,
+    grant: { generation: 'opaque-id', remaining_seconds: 65, catalog_used: false, fields: [0] },
+  });
+  const html = renderToStaticMarkup(<QueryClientProvider client={client}>
+    <Assistant back={vi.fn()} close={vi.fn()} />
+  </QueryClientProvider>);
+  for (const label of ['assistant.paste', 'assistant.revoke', 'assistant.waiting', 'builder.back'] as const) {
+    expect(html).toContain(t(label));
+  }
+  expect(html).toContain('01:05');
+  expect(html).not.toContain('opaque-id');
+  expect(html).not.toContain(t('assistant.show'));
+  expect(html).not.toContain(t('assistant.setup'));
+  client.clear();
 });

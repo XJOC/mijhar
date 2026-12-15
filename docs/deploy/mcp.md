@@ -18,17 +18,40 @@
 
 ### ربط المستخدم ومراجعة مسودة
 
-1. اختر **جديد ← استيراد مسودة لوحة ← ربط المساعد أو مراجعة اقتراحه**. اختر أقل قدر لازم من الأسماء، ثم وافق وأنشئ الربط. لكل جلسة ربط واحد حتى ٣٠ دقيقة. إنشاء بديل يلغي السابق. يظهر ملف الإعداد الخاص عند طلبه في النافذة فقط.
-2. اتبع [إعداد الموصل](#configuration). احفظ الملف خارج المستودع والمجلدات التي يستطيع المساعد قراءتها. لا تلصق الإعداد في الدردشة أو في المسودة. جرّب «استخدم المقاييس المتاحة فقط واقترح لوحة للإيراد الشهري وإجماليه».
-3. الصق محتوى `draft` بإصدار ٣ فقط في **مراجعة اقتراح لوحة** من جلسة الربط نفسها وأدخل العنوان داخل مِجهَر. الحد ٨ كيلوبايت ثنائية و٢٤ سؤالًا. تعرض المراجعة الخاصة الاستعلامات التي ولّدها الخادم والقاعدة والمجلد وعدد المشاهدين الحاليين. لا تنسخها للمساعد.
-4. **كل من يرى المجلد قد يرى النتائج حتى دون صلاحية على القاعدة**. راجع الجمهور قبل **موافقة ونشر**. تستمر أحدث مراجعة حتى عشر دقائق ضمن عمر الربط. يتطلب تغيّر المحتوى أو الجمهور مراجعة جديدة. يحفظ النشر اللوحة دون فتحها أو تشغيلها.
-5. اختر **إلغاء الربط** أو سجّل الخروج واحذف ملف الإعداد الخاص. تظل اللوحات المنشورة خاضعة لصلاحيات المجلد المعتادة بعد ذلك. لا يغيّر الربط صلاحيات استعراض الجداول والأعمدة أو استيراد SQL اليدوي.
+1. افتح **حسابك ← ربط المساعد الذكي** (`/assistant`). يبقى مدخل **جديد ← استيراد مسودة لوحة ← ربط المساعد أو مراجعة اقتراحه** متاحًا للربط والمراجعة. إذا لم تتوفر مقاييس فاطلب من المدير مراجعة سياسة الدور ومنح القاعدة والمجلد.
+2. اختر **Codex (TOML)** أو **عميل MCP محلي (JSON)**. أدخل مسارات Node.js و`server.mjs` والملف الخاص على جهاز المساعد. انسخ [إعداد العميل](#configuration) وادمجه مع إعداداتك. يحتفظ العميل بمسار الملف الخاص فقط. الصفحة لا تقرأ ملفاتك أو تعدّلها ولا تحفظ المسارات.
+3. اختر أقل قدر لازم من الأسماء، ومنها مقياس، ثم وافق وأنشئ الإذن. اختر **عرض الملف الخاص مرة واحدة** واحفظ محتواه بمحرر محلي في المسار الخاص نفسه. لا تلصقه في محادثة أو مسودة أو إعداد العميل. بعد الإخفاء أو الإغلاق أو إعادة التحميل يلزم إصدار بديل إذا فُقد الملف. لكل جلسة إذن واحد، وإصدار بديل يبطل السابق ومقترحاته غير المنشورة.
+4. أعد تشغيل العميل واطلب من المساعد استخدام `mijhar_catalog`. يقرأ مِجهَر الوقت المتبقي من الخادم حتى بعد إعادة التحميل. الحد ٣٠ دقيقة أو نهاية الجلسة، أيهما أسبق. **إذن صالح** لا يثبت أن العميل اتصل. **نجح طلب قائمة المقاييس** يثبت نجاح طلب بهذا الإذن، دون إثبات هوية العميل أو استمرار الاتصال. تتحدث الحالة كل ١٥ ثانية أثناء عرض الإذن ويمكنك اختيار **تحديث**. جرّب «استخدم المقاييس المتاحة فقط واقترح لوحة للإيراد الشهري وإجماليه».
+5. الصق محتوى `draft` بإصدار ٣ فقط في **مراجعة اقتراح لوحة** من جلسة الربط نفسها وأدخل العنوان داخل مِجهَر. الحد ٨ كيلوبايت ثنائية و٢٤ سؤالًا. تعرض المراجعة الخاصة الاستعلامات التي ولّدها الخادم والقاعدة والمجلد وعدد المشاهدين الحاليين. لا تنسخها للمساعد.
+6. **كل من يرى المجلد قد يرى النتائج حتى دون صلاحية على القاعدة**. راجع الجمهور قبل **موافقة ونشر**. تستمر أحدث مراجعة حتى عشر دقائق ضمن عمر الربط. يتطلب تغيّر المحتوى أو الجمهور مراجعة جديدة. يحفظ النشر اللوحة دون فتحها أو تشغيلها.
+7. اختر **إلغاء الربط** أو سجّل الخروج واحذف ملف الإعداد الخاص. تظل اللوحات المنشورة خاضعة لصلاحيات المجلد المعتادة بعد ذلك. لا يغيّر الربط صلاحيات استعراض الجداول والأعمدة أو استيراد SQL اليدوي.
 
 ## Configuration
 
-Use a trusted local MCP host and Node.js 22.13 or later. Keep the four runtime files from [the connector](../../tools/mijhar-mcp) together. No npm installation is required. Configure absolute paths for your machine and restart your host. The host starts a local process over standard input and output.
+استخدم عميلًا محليًا موثوقًا وNode.js بإصدار 22.13 أو أحدث. ضع ملفات [الموصل](../../tools/mijhar-mcp) الأربعة معًا في مجلد موثوق. لا تحتاج إلى حزم إضافية. يمكنك معرفة مسار Node.js بالأمر `node -p "process.execPath"` على جهاز العميل.
 
-استخدم عميلًا محليًا موثوقًا وNode.js بإصدار 22.13 أو أحدث. احتفظ بملفات التشغيل الأربعة معًا. عدّل المسارات المطلقة في المثال وأعد تشغيل العميل. لا حاجة إلى تثبيت حزم إضافية.
+Use a trusted local MCP host with Node.js 22.13 or later. Keep `server.mjs`, `client.mjs`, `protocol.mjs` and `tools.mjs` from [the connector](../../tools/mijhar-mcp) together. No npm installation is required. Run `node -p "process.execPath"` on the client machine to find the Node.js executable. The host starts the connector over stdio. Use absolute paths for your machine.
+
+### Codex (TOML)
+
+أضف القسم التالي أو حدّثه في `~/.codex/config.toml` مع الحفاظ على إعداداتك الأخرى. راجع [دليل Codex](https://developers.openai.com/codex/mcp/).
+
+Add or update just this section of `~/.codex/config.toml`. Preserve your other entries.
+
+```toml
+[mcp_servers.mijhar]
+command = "/absolute/path/to/node"
+args = ["/absolute/path/to/mijhar-mcp/server.mjs"]
+
+[mcp_servers.mijhar.env]
+MIJHAR_MCP_CONFIG = "/absolute/private/path/mijhar.json"
+```
+
+### Local MCP client (JSON)
+
+ادمج مدخل `mijhar` في `mcpServers` مع إبقاء الخوادم الأخرى. هذا المثال لعميل يقبل هذه الصيغة.
+
+For clients that support `mcpServers`, merge the `mijhar` entry into the existing map.
 
 ```json
 {
@@ -42,16 +65,11 @@ Use a trusted local MCP host and Node.js 22.13 or later. Keep the four runtime f
 }
 ```
 
-ضع فقط الحقلين التاليين في الملف الخاص من واجهة مِجهَر. على macOS وLinux يجب أن تملكه وحدك، بصلاحية `600`. احمِ مجلده أيضًا. استخدم HTTPS بلا مسار أو معاملات. يُسمح بـHTTP محليًا فقط.
+### الملف الخاص · Private file
 
-Copy the two fields shown in Mijhar into the private file using a local editor. Protect its directory. On macOS and Linux use a file you own with mode `600`. Use an HTTPS origin with no path or query. HTTP is limited to localhost and loopback. The placeholder below cannot authenticate.
+احفظ فقط محتوى **عرض الملف الخاص مرة واحدة** في ملف JSON الذي يشير إليه `MIJHAR_MCP_CONFIG`. احمِ المجلد خارج المشروع وبعيدًا عن أدوات المساعد. على macOS وLinux يجب أن تملك الملف وحدك بصلاحية `600`. استخدم HTTPS بلا مسار أو معاملات. يُسمح بـHTTP على المضيف المحلي فقط.
 
-```json
-{
-  "origin": "https://mijhar.example.org",
-  "token": "<temporary value from the Mijhar dialog>"
-}
-```
+Save only the `origin` and `token` object from **Reveal private file once** to the JSON file at `MIJHAR_MCP_CONFIG`. Keep it in a protected folder outside the workspace and beyond the reach of assistant tools. On macOS and Linux use a file you own with mode `600`. Use an HTTPS origin with no path or query. HTTP is limited to localhost and loopback.
 
 ## English
 
@@ -59,10 +77,12 @@ Copy the two fields shown in Mijhar into the private file using a local editor. 
 
 1. In **Settings → People and permissions → Roles → Assistant privacy**, select a role and choose **Manage sharing**. Every role starts off, including Admin. Select one active database, one table and one destination folder. Each user needs full SQL access there and build permission in the folder.
 2. Approve up to 24 distinct aliases, including a metric. Choose sum, average, count of non-null values, grouping by value or grouping by month. Check types, units and all combinations of metrics and groupings. Avoid identifying or very small groups. Approve only labels safe for the provider to retain. Saving or disabling a policy invalidates current links. Editing the database in Mijhar disables affected policies. Review external source changes separately.
-3. Open **New → Import a dashboard draft → Connect an assistant or review its proposal**. Select the minimum necessary items and confirm. Save the revealed private settings as shown [above](#configuration) outside the workspace and assistant-readable folders. Never paste them into chat or a proposal. Replacing a link, revoking it or signing out ends access. One link per browser session lasts at most 30 minutes.
-4. Ask for a dashboard using the selected labels. Only the selected labels, operations and a temporary selection identifier reach the assistant through the catalog. It receives no physical schema, SQL, rows, query results or destination. The provider may retain labels and conversation content even after revocation.
-5. Paste just the returned version 3 draft into **Review a dashboard proposal** in the same session. Enter the title locally. Inspect the generated queries, destination and viewer count. Folder viewers may see results even without database access. Only the latest review is valid, for up to ten minutes while the link remains valid. A change of audience or content requires a fresh review.
-6. Confirm publication explicitly. No query runs on review or save. Open the dashboard from its folder to run it. Revoke the link and remove its private file when finished. Ordinary folder permissions continue to govern published results.
+3. Open **Your account → Connect an AI assistant** (`/assistant`). **New → Import a dashboard draft → Connect an assistant or review its proposal** still offers permission and review. Select Codex or a local JSON client and enter all three paths. Merge the [client configuration](#configuration) into your settings. The page neither edits your files nor saves these paths.
+4. Select the minimum necessary items, including a metric. Confirm sharing and grant permission. Use **Reveal private file once** to save the private JSON separately. Never paste it into a chat, proposal or client settings. Closing, hiding or reloading ends access to this copy. If lost, create a replacement, which invalidates the previous permission and its unpublished proposals.
+5. Restart the client and ask it to call `mijhar_catalog`. A valid permission lasts up to 30 minutes or until the browser session ends. The countdown uses server time even on reload. A successful catalog request confirms use of this permission without identifying the client or proving an ongoing connection. Status refreshes every 15 seconds while visible with an active permission, or on **Refresh**.
+6. Ask for a dashboard using the selected labels. Only the selected labels, operations and a temporary selection identifier reach the assistant through the catalog. It receives no physical schema, SQL, rows, query results or destination. The provider may retain labels and conversation content even after revocation.
+7. Paste just the returned version 3 draft into **Review a dashboard proposal** in the same session. Enter the title locally. Inspect the generated queries, destination and viewer count. Folder viewers may see results even without database access. Only the latest review is valid, for up to ten minutes while the link remains valid. A change of audience or content requires a fresh review.
+8. Confirm publication explicitly. No query runs on review or save. Open the dashboard from its folder to run it. Revoke the link and remove its private file when finished. Ordinary folder permissions continue to govern published results.
 
 ### Tool contract
 
