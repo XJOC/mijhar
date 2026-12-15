@@ -28,7 +28,7 @@ mod sharing;
 mod tabs;
 
 pub(crate) use folder::{Folders, PlannedFolder, TreeLimit};
-pub(crate) use matching::HeldQuestion;
+pub(crate) use matching::{HeldQuestion, QuestionMatch};
 pub(crate) use project::ProjectCards;
 pub(crate) use questions::{Apart, PlannedQuestion, QuestionLimit, Questions};
 pub(crate) use share::Share;
