@@ -126,14 +126,14 @@ Review the report before adding `--apply`. Mijhar understands `{{variable}}` and
 - **Manual mapping** links a source to an existing connection. For example, `--map 2=shop` selects the connection named `shop` for database ID `2`. Mapping is required for PostgreSQL, SQLite and incomplete connection details. It does not translate SQL dialects.
 - **After import**, review permissions and enable the alerts and scheduled reports you want to send. They arrive paused.
 
-[Import steps in English](docs/deploy/install.md#12-moving-from-metabase) · [Full migration guide in Arabic](docs/deploy/metabase.md)
+[Metabase migration guide](docs/deploy/metabase-en.md) · [العربية](docs/deploy/metabase.md)
 
 ## Roadmap
 
 | Milestone | Status in 2.8.1 |
 | --- | --- |
 | Database support | MySQL and MariaDB share a driver. PostgreSQL and SQLite have dedicated drivers. [Connect a database](docs/deploy/install.md) |
-| Selected Metabase features | Dashboard tabs, visual questions, database-backed filters, chart drill-through, alerts, Excel and PDF export, and public links are available. [See what the importer supports](docs/deploy/metabase.md) |
+| Selected Metabase features | Dashboard tabs, visual questions, database-backed filters, chart drill-through, alerts, Excel and PDF export, and public links are available. [See what the importer supports](docs/deploy/metabase-en.md#1-preview-a-content-import) |
 | Installation and access | Docker and Linux binaries, browser setup, password and Google sign-in, and role-based access for folders and databases. |
 | Version 2 workspace | Drag and resize cards, customize your organization’s branding, schedule reports, inspect query history and search with ⌘K. The latest patch improves joins and phone layouts. [2.8.1 release notes](docs/releases/v2.8.1.md) |
 | Dashboard performance | Opening 32 numeric cards in 150 ms on desktop remains a target in the benchmark above. [Benchmark results](docs/reports/perf-280.md#النتائج) |
