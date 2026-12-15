@@ -86,8 +86,10 @@ pub(crate) struct PlannedDashboard {
 
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum DashboardSkip {
-    /// Same title in the same folder.
+    /// Same title in the same folder in the destination.
     Exists { folder: FolderPath },
+    /// Same title and folder as another dashboard already in this plan.
+    Duplicate { folder: FolderPath },
     /// Its collection is not moved.
     LeftOut(LeftOut),
     /// None of its cards can move.
@@ -159,11 +161,9 @@ pub(crate) fn plan(export: &Export, targets: &Targets, existing: &Existing) -> P
     let mut read = boards::read(export, &cards, &ctx, targets, &mut out);
     let shared = (targets, existing);
     questions::plan(export, (&cards, &ctx), shared, &mut read, &mut out);
-    // Titles planned in this run count as existing, so two Metabase
-    // dashboards with one title land the same way on every run.
-    let mut titles = existing.titles.clone();
+    let mut new_titles = HashSet::new();
     for board in read {
-        boards::plan(board, &mut titles, &mut out);
+        boards::plan(board, &existing.titles, &mut new_titles, &mut out);
     }
     out.folders = folder::tree(&export.collections, &out, existing);
     out.share = share::plan(export, &cards, &out.dashboards);
@@ -345,5 +345,11 @@ mod tests {
         let out = plan(&export(cards, dashboards), &targets(), &Existing::default());
         assert_eq!(out.dashboards.len(), 1);
         assert_eq!(out.skipped_dashboards[0].id, 2);
+        assert_eq!(
+            out.skipped_dashboards[0].reason,
+            DashboardSkip::Duplicate {
+                folder: out.dashboards[0].folder.clone(),
+            }
+        );
     }
 }

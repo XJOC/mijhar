@@ -192,7 +192,13 @@ fn is_existing(reason: &DashboardSkip) -> bool {
 fn dashboard_reason(reason: &DashboardSkip) -> String {
     match reason {
         DashboardSkip::Exists { folder } => {
-            format!("لوحة بالعنوان نفسه في «{}»", folder.join(" / "))
+            format!(
+                "لوحة بالعنوان نفسه في «{}» موجودة في مِجهَر",
+                folder.join(" / ")
+            )
+        }
+        DashboardSkip::Duplicate { folder } => {
+            format!("تكرر العنوان في «{}» داخل خطة النقل", folder.join(" / "))
         }
         DashboardSkip::LeftOut(LeftOut::Personal) => "في مجموعة شخصية".to_owned(),
         DashboardSkip::LeftOut(LeftOut::Archived) => "في مجموعة مؤرشفة".to_owned(),
@@ -320,7 +326,14 @@ mod tests {
 
     #[test]
     fn lists_name_each_item_and_its_reason() {
-        let plan = plan();
+        let mut plan = plan();
+        plan.skipped_dashboards.push(SkippedDashboard {
+            id: 4,
+            title: "Sales".to_owned(),
+            reason: DashboardSkip::Duplicate {
+                folder: vec!["Sales".to_owned()],
+            },
+        });
         let text = Report {
             plan: &plan,
             applied: true,
@@ -334,6 +347,9 @@ mod tests {
         assert!(text.contains("لم تُنقل: Unused"));
         assert!(text.contains("* بطاقة رقم 3 «Builder» في لوحة «Sales»: سؤال مبني بالواجهة"));
         assert!(text.contains("«Ops» (رقم 2): لوحة بالعنوان نفسه"));
+        assert!(text.contains("* لوحات موجودة من قبل (تُخطّيت): 1\n"));
+        assert!(text.contains("* لوحات لم تُنقل: 1\n"));
+        assert!(text.contains("«Sales» (رقم 4): تكرر العنوان في «Sales» داخل خطة النقل"));
     }
 
     #[test]
