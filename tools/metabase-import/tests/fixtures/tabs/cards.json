@@ -103,7 +103,7 @@
    "type": "native",
    "database": 2,
    "native": {
-    "query": "SELECT 1"
+    "query": "SELECT '2026-01-01' AS day, 1000 AS total, 1 AS rate"
    }
   },
   "visualization_settings": {
@@ -116,10 +116,12 @@
    ],
    "series_settings": {
     "rate": {
-     "display": "line"
+     "display": "line",
+     "axis": "left"
     },
     "total": {
-     "display": "bar"
+     "display": "bar",
+     "axis": "left"
     }
    }
   }
