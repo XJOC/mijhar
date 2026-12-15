@@ -5,6 +5,7 @@
 
 pub(super) mod alerts;
 mod arrangement;
+mod assistant;
 pub(super) mod dashboards;
 mod draft_import;
 mod edit_reviews;
@@ -68,6 +69,7 @@ pub fn router() -> Router<AppState> {
         .route("/roles", get(roles::list).post(roles::create))
         .route("/roles/{id}", put(roles::update).delete(roles::delete))
         .merge(draft_import::router())
+        .merge(assistant::router())
         .merge(edit_reviews::router())
         .merge(layouts::router())
         .route("/dashboards", post(dashboards::create))
