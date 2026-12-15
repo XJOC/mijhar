@@ -37,6 +37,20 @@ pub async fn save(
     dashboard: &DashboardInput,
     cards: &[DraftCard],
 ) -> Result<Imported, StoreError> {
+    let mut tx = widgets::begin_save(pool).await?;
+    let saved = save_in(&mut tx, user_id, fingerprint, dashboard, cards).await?;
+    tx.commit().await?;
+    Ok(saved)
+}
+
+/// Also used when the caller must re-check authorization in the same transaction.
+pub async fn save_in(
+    tx: &mut SqliteConnection,
+    user_id: i64,
+    fingerprint: &str,
+    dashboard: &DashboardInput,
+    cards: &[DraftCard],
+) -> Result<Imported, StoreError> {
     let first = cards.first().ok_or(StoreError::InvalidInput)?;
     let folder = first.question.folder_id;
     if cards.len() > MAX_CARDS
@@ -47,20 +61,18 @@ pub async fn save(
         return Err(StoreError::InvalidInput);
     }
 
-    let mut tx = widgets::begin_save(pool).await?;
-    if let Some(saved) = previous(&mut tx, user_id, fingerprint, folder, cards).await? {
-        tx.commit().await?;
+    if let Some(saved) = previous(tx, user_id, fingerprint, folder, cards).await? {
         return Ok(saved);
     }
     let board: Dashboard = dashboards::insert(&mut *tx, folder, dashboard)
         .await?
         .try_into()?;
-    let tabs = create_tabs(&mut tx, board.id, cards).await?;
+    let tabs = create_tabs(tx, board.id, cards).await?;
     let mut ids = Vec::with_capacity(cards.len());
     for (card, tab) in cards.iter().zip(tabs) {
-        let id = questions::insert(&mut tx, &card.question).await?;
+        let id = questions::insert(tx, &card.question).await?;
         let widget = WidgetInput::placing(id, tab, card.position, card.width, card.height);
-        widgets::insert(&mut tx, board.id, &widget, Spot::unplaced(card.position)).await?;
+        widgets::insert(tx, board.id, &widget, Spot::unplaced(card.position)).await?;
         ids.push(id);
     }
     sqlx::query(
@@ -73,7 +85,6 @@ pub async fn save(
     .bind(json_fields::encode(&ids)?)
     .execute(&mut *tx)
     .await?;
-    tx.commit().await?;
     Ok(Imported {
         dashboard_id: board.id,
         question_ids: ids,
