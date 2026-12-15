@@ -107,7 +107,7 @@ fn settings(card: &Card, chart_type: ChartType, base: VisualConfig) -> VisualCon
     match chart_type {
         ChartType::Combo => VisualConfig {
             lines: Some(lines(settings, &base.y)),
-            second_axis: right_axis(settings).then_some(true),
+            second_axis: second_axis(settings, &base.y),
             ..base
         },
         ChartType::Funnel => VisualConfig {
@@ -151,12 +151,21 @@ fn lines(settings: &VisualizationSettings, y: &[String]) -> Vec<String> {
         .collect()
 }
 
-fn right_axis(settings: &VisualizationSettings) -> bool {
-    let all = settings.series_settings.as_ref().and_then(Value::as_object);
-    all.is_some_and(|all| {
-        all.values()
-            .any(|series| series.get("axis").and_then(Value::as_str) == Some("right"))
-    })
+fn second_axis(settings: &VisualizationSettings, y: &[String]) -> Option<bool> {
+    let series = settings.series_settings.as_ref()?;
+    let mut all_left = !y.is_empty();
+    for column in y {
+        match series
+            .get(column)
+            .and_then(|value| value.get("axis"))
+            .and_then(Value::as_str)
+        {
+            Some("right") => return Some(true),
+            Some("left") => {}
+            _ => all_left = false,
+        }
+    }
+    all_left.then_some(false)
 }
 
 /// The first and last segment give the ends, and the first and last inner
@@ -306,13 +315,30 @@ mod tests {
     }
 
     #[test]
-    fn a_combo_on_the_right_axis_asks_for_a_second_axis() {
-        let settings = json!({
-            "graph.metrics": ["total", "rate"],
-            "series_settings": {"rate": {"display": "line", "axis": "right"},
-                                "total": {"display": "bar", "axis": "left"}}
-        });
-        assert_eq!(of("combo", settings).config.second_axis, Some(true));
+    fn a_combo_reads_axis_assignments_only_for_charted_series() {
+        for (bar_axis, line_axis, unused_axis, expected) in [
+            (Some("left"), Some("right"), None, Some(true)),
+            (None, Some("right"), None, Some(true)),
+            (Some("left"), Some("left"), Some("right"), Some(false)),
+            (Some("left"), None, None, None),
+            (None, None, Some("right"), None),
+            (Some("left"), Some("auto"), None, None),
+        ] {
+            let settings = json!({
+                "graph.metrics": ["total", "rate"],
+                "series_settings": {
+                    "total": {"display": "bar", "axis": bar_axis},
+                    "rate": {"display": "line", "axis": line_axis},
+                    "unused": {"axis": unused_axis}
+                }
+            });
+            let chart = of("combo", settings);
+            assert_eq!(chart.chart_type, ChartType::Combo);
+            assert_eq!(
+                chart.config.second_axis, expected,
+                "{bar_axis:?}, {line_axis:?}, {unused_axis:?}"
+            );
+        }
     }
 
     #[test]

@@ -55,6 +55,10 @@ async fn the_dashboard_moves_with_tabs_text_charts_and_filter_values() {
             (ChartType::Text, false),
         ]
     );
+    let combo = &cards[4].visual_config;
+    assert_eq!(combo.y, ["total", "rate"]);
+    assert_eq!(combo.lines, Some(vec!["rate".to_owned()]));
+    assert_eq!(combo.second_axis, Some(false));
     let progress = &cards[5];
     assert_eq!(progress.title, "card 3");
     assert_eq!(progress.visual_config.goal, None);
