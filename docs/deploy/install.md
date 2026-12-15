@@ -106,6 +106,8 @@ The file holds secrets: only root and the `mijhar` group should be able to read 
 
 ## 4. Install the binary with systemd
 
+Stable releases from 2.9.0 also attach `release-history.json` with performance samples and package sizes.
+
 Each release carries two archives, `mijhar-<version>-linux-amd64.tar.gz` and `mijhar-<version>-linux-arm64.tar.gz`, and a `SHA256SUMS` file, at <https://github.com/XJOC/mijhar/releases>. Download the one for your CPU, check it, and unpack it:
 
 ```sh
