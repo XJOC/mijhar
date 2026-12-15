@@ -86,10 +86,21 @@ jobs:
           cp target/release/mijhar deploy/mijhar.service LICENSE "$name"/
           tar -czf "$name.tar.gz" "$name"
 
+      - name: Measure the stable Linux arm64 executable
+        if: matrix.arch == 'arm64' && !contains(github.ref_name, '-')
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          node --test scripts/release-history.test.mjs
+          node scripts/release-history.mjs --check
+          node scripts/release-metrics.mjs "mijhar-${TAG}-linux-arm64/mijhar" > release-samples.json
+
       - uses: actions/upload-artifact@v4
         with:
           name: binary-${{ matrix.arch }}
-          path: mijhar-*.tar.gz
+          path: |
+            mijhar-*.tar.gz
+            release-samples.json
           if-no-files-found: error
 
   image:
@@ -172,12 +183,34 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          sparse-checkout: docs/releases
+          sparse-checkout: |
+            docs/releases
+            scripts
           persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - uses: actions/download-artifact@v4
         with:
           pattern: binary-*
           merge-multiple: true
+
+      - name: Carry forward recorded releases
+        if: needs.version.outputs.prerelease == 'false'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          previous=$(gh release view --json tagName,assets --jq 'select(any(.assets[]; .name == "release-history.json")) | .tagName')
+          if [ -n "$previous" ]; then
+            gh release download "$previous" -p release-history.json -O previous-history.json
+          fi
+
+      - name: Build the release comparison
+        if: needs.version.outputs.prerelease == 'false'
+        env:
+          TAG: ${{ github.ref_name }}
+        run: node scripts/release-history.mjs --release "$TAG"
 
       - name: Publish
         env:
@@ -186,14 +219,18 @@ jobs:
           TAG: ${{ github.ref_name }}
           PRERELEASE: ${{ needs.version.outputs.prerelease }}
         run: |
-          sha256sum mijhar-*.tar.gz > SHA256SUMS
+          files=(mijhar-*.tar.gz)
           flags=()
+          notes="docs/releases/${TAG}.md"
           if [ "$PRERELEASE" = "true" ]; then
             flags+=(--prerelease)
+          else
+            files+=(release-history.json)
+            cat history-notes.md >> "$notes"
           fi
-          notes="docs/releases/${TAG}.md"
+          sha256sum "${files[@]}" > SHA256SUMS
           if [ -f "$notes" ]; then
             flags+=(--notes-file "$notes")
           fi
-          gh release create "$TAG" mijhar-*.tar.gz SHA256SUMS \
+          gh release create "$TAG" "${files[@]}" SHA256SUMS \
             --title "$TAG" --generate-notes --verify-tag "${flags[@]}"

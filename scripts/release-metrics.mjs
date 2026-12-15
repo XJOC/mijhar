@@ -1,7 +1,7 @@
-// Run in a disposable Linux arm64 container with no network except loopback.
+// Run on a dedicated Linux arm64 runner. The server binds to loopback only.
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import { get } from 'node:http';
 import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -57,4 +57,4 @@ if (await healthy()) throw new Error('The measurement port is occupied');
 const binary = resolve(process.argv[2]);
 const samples = [];
 for (let i = 0; i < 5; i++) samples.push(await sample(binary));
-process.stdout.write(JSON.stringify(samples) + '\n');
+process.stdout.write(JSON.stringify({ executable: (await stat(binary)).size, samples }) + '\n');
