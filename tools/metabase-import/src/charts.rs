@@ -60,8 +60,8 @@ pub(crate) fn chart_type(display: &str) -> Option<ChartType> {
 /// a SQL question has none.
 pub(crate) fn chart(card: &Card, output: Option<&Output>) -> Chart {
     let mut ignored = ignored(card);
-    if let Some((chart_type, config)) = rare::chart(card, output) {
-        if rare::has_omissions(card) {
+    if let Some((chart_type, config, has_omissions)) = rare::chart(card, output) {
+        if has_omissions {
             ignored.push(Ignored::ChartOptions);
         }
         return Chart {
