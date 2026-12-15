@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 
 import type { SchemaColumn, SchemaTable } from '../../api/types';
 import type { Mapping } from './api';
-import { canShare, labelIssue, suggestedOperation } from './policyFields';
+import { canShare, labelIssue, suggestedOperation, validIdentifier } from './policyFields';
 
 const amount = { name: 'amount', type: 'decimal', primary_key: false };
 const date = { name: 'sold_at', type: 'datetime', primary_key: false };
@@ -16,11 +16,24 @@ const month: Mapping = { column: 'sold_at', operation: 'month', label: 'Month' }
 it('suggests a summary on explicit selection without grouping by raw values', () => {
   expect(suggestedOperation(table, amount)).toBe('sum');
   expect(suggestedOperation(table, date)).toBe('month');
+  expect(suggestedOperation(table, { ...amount, type: 'double precision' })).toBe('sum');
+  for (const type of ['timestamp with time zone', 'timestamp without time zone']) {
+    expect(suggestedOperation(table, { ...date, type })).toBe('month');
+  }
   const identifiers: SchemaColumn[] = [
     { ...amount, name: 'number', primary_key: true }, { ...amount, name: 'account_id' },
     { ...amount, name: 'owner' }, { ...amount, name: 'email', type: 'varchar' }, { ...amount, type: 'json' },
   ];
   for (const column of identifiers) expect(suggestedOperation(table, column)).toBe('count');
+});
+
+it('checks physical names in UTF-8 bytes before approving a table or column', () => {
+  expect(validIdentifier('مبيعات 2026')).toBe(true);
+  expect(validIdentifier('س'.repeat(31) + '_')).toBe(true);
+  for (const name of ['س'.repeat(32), 'a'.repeat(64), ' total', 'total ', 'service-fee', 'orders.total', '']) {
+    expect(canShare({ ...table, name }, [sum])).toBe(false);
+    expect(canShare({ ...table, columns: [{ ...amount, name }] }, [{ ...sum, column: name }])).toBe(false);
+  }
 });
 
 it('requires a metric, existing columns and distinct, valid sharing names', () => {

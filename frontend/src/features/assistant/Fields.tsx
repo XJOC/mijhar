@@ -7,7 +7,7 @@ import { Icon } from '../../components/icons';
 import { t } from '../../i18n';
 import { OptionRow, SearchField } from '../builder/Options';
 import { metric, operations, type Mapping, type Operation } from './api';
-import { labelIssue, MAX_FIELDS, suggestedOperation } from './policyFields';
+import { columnIssue, labelIssue, MAX_FIELDS, suggestedOperation, validIdentifier } from './policyFields';
 
 interface FieldProps {
   table: SchemaTable;
@@ -55,6 +55,7 @@ function ColumnChoices({ table, add }: { table: SchemaTable; add: (column: Schem
 export function Fields({ table, fields, onChange }: FieldProps) {
   const lastName = useRef<HTMLInputElement>(null);
   const [choosing, setChoosing] = useState(false);
+  if (!validIdentifier(table.name)) return <p role="alert" className="text-label text-down">{t('assistant.identifier')}</p>;
   function add(column: SchemaColumn) {
     if (fields.length >= MAX_FIELDS) return;
     setChoosing(false);
@@ -70,29 +71,32 @@ export function Fields({ table, fields, onChange }: FieldProps) {
   return (
     <>
       <p className="text-label text-ink-2">{t('assistant.fields_hint')}</p>
-      {fields.map((field, i) => (
-        <div key={i} className="min-w-0">
-          <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-x-1.5 [&>div]:row-span-3 [&>div]:grid [&>div]:min-w-0 [&>div]:grid-rows-subgrid [&_label]:self-end">
-            <label className="row-span-2 grid min-w-0 grid-rows-subgrid gap-1">
-              <bdi className="self-end font-mono text-mono-small wrap-anywhere rtl:text-end">{field.column}</bdi>
-              <PolicySelect aria-label={`${t('assistant.operation')} · ${field.column}`} value={field.operation} display={t(`assistant.${field.operation}`)}
-                onChange={e => edit(i, { operation: e.target.value as Operation })}>
-                {operations.map(op => <option key={op} value={op}>{t(`assistant.${op}`)}</option>)}
-              </PolicySelect>
-            </label>
-            <Field label={t('assistant.label')} error={labelIssue(fields, field.label)}>
-              {props => <input {...props} ref={i === fields.length - 1 ? lastName : undefined}
-                aria-label={`${t('assistant.label')} · ${field.column}`} dir="auto" maxLength={48} className={`${inputClass} min-w-0 self-center max-phone:min-h-11`}
-                value={field.label} onChange={e => edit(i, { label: e.target.value })} />}
-            </Field>
-            <IconButton className="col-start-3 row-start-2 self-center max-phone:size-10" label={`${t('builder.remove')} · ${field.column} · ${i + 1}`}
-              onClick={() => onChange(fields.filter((_, j) => j !== i))}>
-              <Icon name="close" size={16} />
-            </IconButton>
+      {fields.map((field, i) => {
+        const issue = columnIssue(table, field.column);
+        return (
+          <div key={i} className="min-w-0">
+            <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-x-1.5 [&>div]:row-span-3 [&>div]:grid [&>div]:min-w-0 [&>div]:grid-rows-subgrid [&_label]:self-end">
+              <label className="row-span-2 grid min-w-0 grid-rows-subgrid gap-1">
+                <bdi className="self-end font-mono text-mono-small wrap-anywhere rtl:text-end">{field.column}</bdi>
+                <PolicySelect aria-label={`${t('assistant.operation')} · ${field.column}`} value={field.operation} display={t(`assistant.${field.operation}`)}
+                  onChange={e => edit(i, { operation: e.target.value as Operation })}>
+                  {operations.map(op => <option key={op} value={op}>{t(`assistant.${op}`)}</option>)}
+                </PolicySelect>
+              </label>
+              <Field label={t('assistant.label')} error={labelIssue(fields, field.label)}>
+                {props => <input {...props} ref={i === fields.length - 1 ? lastName : undefined}
+                  aria-label={`${t('assistant.label')} · ${field.column}`} dir="auto" maxLength={48} className={`${inputClass} min-w-0 self-center max-phone:min-h-11`}
+                  value={field.label} onChange={e => edit(i, { label: e.target.value })} />}
+              </Field>
+              <IconButton className="col-start-3 row-start-2 self-center max-phone:size-10" label={`${t('builder.remove')} · ${field.column} · ${i + 1}`}
+                onClick={() => onChange(fields.filter((_, j) => j !== i))}>
+                <Icon name="close" size={16} />
+              </IconButton>
+            </div>
+            {issue && <p role="alert" className="text-label text-down">{t(issue)}</p>}
           </div>
-          {!table.columns.some(c => c.name === field.column) && <p className="text-label text-down">{t('assistant.missing_column')}</p>}
-        </div>
-      ))}
+        );
+      })}
       {fields.length > 0 && <div className="flex min-w-0 items-center justify-between gap-2">
         {fields.length < MAX_FIELDS &&
           <Button aria-expanded={choosing} className="min-h-11 min-w-0" onClick={() => setChoosing(!choosing)}>
