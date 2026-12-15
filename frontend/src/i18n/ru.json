@@ -3094,6 +3094,7 @@
   "assistant.link": "Подключить ИИ-ассистента",
   "assistant.setup": "Настройка локального клиента",
   "assistant.client": "Ассистент",
+  "assistant.codex": "Codex (TOML)",
   "assistant.local_json": "Локальный клиент MCP (JSON)",
   "assistant.paths": "Введите абсолютные пути на компьютере ассистента. Используйте Node.js 22.13 или новее и храните четыре файла коннектора вместе. Пути остаются на этой странице.",
   "assistant.node": "Исполняемый файл Node.js",

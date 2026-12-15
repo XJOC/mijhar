@@ -2887,6 +2887,7 @@
   "assistant.link": "连接 AI 助手",
   "assistant.setup": "本地客户端设置",
   "assistant.client": "助手",
+  "assistant.codex": "Codex (TOML)",
   "assistant.local_json": "本地 MCP 客户端 (JSON)",
   "assistant.paths": "输入助手所在设备上的绝对路径。请使用 Node.js 22.13 或更高版本，并将四个连接器文件放在一起。路径仅在此页面使用。",
   "assistant.node": "Node.js 可执行文件",

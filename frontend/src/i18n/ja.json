@@ -2887,6 +2887,7 @@
   "assistant.link": "AI アシスタントを接続",
   "assistant.setup": "ローカルクライアントの設定",
   "assistant.client": "アシスタント",
+  "assistant.codex": "Codex (TOML)",
   "assistant.local_json": "ローカル MCP クライアント (JSON)",
   "assistant.paths": "アシスタント側の絶対パスを入力してください。Node.js 22.13 以降を使用し、コネクターの4つのファイルは同じ場所に置きます。パスはこのページ内でのみ使用されます。",
   "assistant.node": "Node.js 実行ファイル",

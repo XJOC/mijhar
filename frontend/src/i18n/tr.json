@@ -2956,6 +2956,7 @@
   "assistant.link": "Yapay zekâ asistanını bağla",
   "assistant.setup": "Yerel istemci kurulumu",
   "assistant.client": "Asistan",
+  "assistant.codex": "Codex (TOML)",
   "assistant.local_json": "Yerel MCP istemcisi (JSON)",
   "assistant.paths": "Asistanın çalıştığı cihazdaki mutlak yolları girin. Node.js 22.13 veya üstünü kullanın ve dört bağlayıcı dosyasını birlikte tutun. Yollar bu sayfada kalır.",
   "assistant.node": "Node.js yürütülebilir dosyası",
