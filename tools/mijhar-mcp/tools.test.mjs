@@ -131,8 +131,8 @@ test('tabbed previews bind each engine and project without putting installation 
   const portable = result.draft;
   assert.equal(portable.version, 2);
   assert.deepEqual(result.sources, [
-    { source: 'Source 1', project_name: 'Sales' },
-    { source: 'Source 2', project_name: 'Reporting' },
+    { source: 'Source 1', project_name: 'Sales', project_id: 4 },
+    { source: 'Source 2', project_name: 'Reporting', project_id: 9 },
   ]);
   assert.equal(Object.hasOwn(portable, 'engine'), false);
   assert.deepEqual(portable.questions.map(q => q.engine), ['sqlite', 'postgres', 'sqlite']);
@@ -178,4 +178,14 @@ test('each explicit question destination overrides an unused default without gra
   assert.equal(requests[0].questions[0].project_id, 4);
   await assert.rejects(callTool(client, 'mijhar_schema', { project_id: 7 }), /available database/);
   assert.equal(requests.length, 1);
+});
+
+test('identically named databases are distinguishable beside the draft and portable inside it', async () => {
+  const { client, tree } = fixture();
+  tree.databases.push({ ...database, id: 9 });
+  const result = await callTool(client, 'mijhar_preview', {
+    ...draft, questions: [{ ...question, project_id: 9 }, question],
+  });
+  assert.deepEqual(result.sources.map(s => [s.project_name, s.project_id]), [['Sales', 9], ['Sales', 4]]);
+  assert.doesNotMatch(JSON.stringify(result.draft), /project_id|folder_id|Sales/);
 });

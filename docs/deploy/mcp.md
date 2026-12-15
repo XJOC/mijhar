@@ -22,7 +22,7 @@
 
 > جهّز لوحة بتبويبي «المبيعات» و«المرتجعات». استخدم قاعدة المتجر للسؤال الأول وقاعدة المحاسبة للثاني. وضّح لي خارج الملف أي قاعدة أختار لكل مصدر عند فتح المسودة.
 
-يمكن لكل سؤال تحديد `project_id` خاص به، وإلا يستخدم القاعدة الافتراضية للطلب. يختار المساعد من القواعد التي تسمح بكتابة SQL. عند استخدام التبويبات يرسل اسم `tab` لكل سؤال، مع اسمين مختلفين على الأقل. يأتي ترتيبها بحسب أول ظهور في الأسئلة. عند الاستيراد اختر قاعدة مختلفة لكل مصدر مثل `Source 1` و`Source 2`، وراجع أسماء القواعد في المعاينة. كل سؤال يقرأ من قاعدة واحدة.
+يمكن لكل سؤال تحديد `project_id` خاص به، وإلا يستخدم القاعدة الافتراضية للطلب. يختار المساعد من القواعد التي تسمح بكتابة SQL. عند استخدام التبويبات يرسل اسم `tab` لكل سؤال، مع اسمين مختلفين على الأقل. يأتي ترتيبها بحسب أول ظهور في الأسئلة. عند الاستيراد اختر قاعدة مختلفة لكل مصدر مثل `Source 1` و`Source 2`، وراجع أسماء القواعد في المعاينة. عند تشابه الأسماء على نفس الخادم طابق رقم القاعدة مع قائمة `sources` المرافقة للملف. تختلف الأرقام بين الخوادم. كل سؤال يقرأ من قاعدة واحدة.
 
 ## Configuration
 
@@ -70,7 +70,7 @@ The file omits destination IDs. Changing the folder or database in Mijhar trigge
 
 For tabs or multiple databases, use a connector and a server that both support version 2 drafts. Mijhar 2.8.1 supports only version 1. The connector still produces version 1 for a single database without tabs.
 
-Override the default `project_id` on individual questions to use another database with SQL access. Each query uses one database. For tabs, supply `tab` on every question and use at least two names. Tabs follow the first appearance of each name. Keep the returned `sources` list beside the file to match each label to a distinct database during import.
+Override the default `project_id` on individual questions to use another database with SQL access. Each query uses one database. For tabs, supply `tab` on every question and use at least two names. Tabs follow the first appearance of each name. Keep the returned `sources` list beside the file to match each label to a distinct database during import. Use the local database ID to tell identical names apart on the same installation. IDs can differ on another server.
 
 The first two tools return up to 50 items. Pass `next_offset` back as `offset` until it is null. Each question needs `title`, `sql_query` and `chart_type`. A question’s `filters` lists names declared on the dashboard. Optional `width` spans 1–24 units and `height` spans 1–3 rows. The assistant receives no sample records. It cannot execute or save questions through these tools.
 

@@ -183,7 +183,12 @@ async function preview(client, args, targets) {
   });
   requireSize(Buffer.byteLength(body));
   const { folder_name, project_name, sources: reviewed } = await client.preview(body);
-  return { folder_name, project_name, ...(version === 2 ? { sources: reviewed } : {}), draft };
+  if (version === 1) return { folder_name, project_name, draft };
+  // Two databases can have the same name. Keep the local ID beside the file
+  // so an operator importing on this installation can distinguish them.
+  const ids = new Map(sources.map(item => [item.source, item.project]));
+  const destinations = reviewed.map(({ source, project_name }) => ({ source, project_name, project_id: ids.get(source) }));
+  return { folder_name, project_name, sources: destinations, draft };
 }
 
 export async function callTool(client, name, args) {
