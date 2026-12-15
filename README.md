@@ -7,7 +7,7 @@
 **Lightweight, self-hosted business intelligence.**
 
 A read-only alternative to Metabase that speaks your language, right-to-left included.<br />
-[Download Mijhar 2.8.1 for Linux](https://github.com/XJOC/mijhar/releases/tag/v2.8.1).
+[Download Mijhar 2.9.0 for Linux](https://github.com/XJOC/mijhar/releases/tag/v2.9.0).
 
 [![Release](https://img.shields.io/github/v/release/XJOC/mijhar?style=flat-square&color=4cb5d5)](https://github.com/XJOC/mijhar/releases)
 [![License](https://img.shields.io/badge/license-MIT-4cb5d5?style=flat-square)](LICENSE)
@@ -96,9 +96,9 @@ Only this computer can reach Mijhar with these settings. The `mijhar-data` volum
 
 </details>
 
-## New in 2.8.1
+## New in 2.9.0
 
-Search by table or join column in the question builder. Suggestions show the matching columns and warn when a join may repeat rows. On phones, editor tabs wrap and long dashboard names stay inside the picker. [Release notes](docs/releases/v2.8.1.md) · [Highlights from 2.8.0](docs/releases/v2.8.0.md)
+Import dashboard drafts with named tabs and questions from multiple databases. The Metabase import report now explains question reuse. In [40 paired desktop runs](docs/reports/board-speed.md), a dashboard with 32 numeric cards finished in a median 150.3 ms, down from 182.95 ms. [Release notes](docs/releases/v2.9.0.md) · [2.8.1](docs/releases/v2.8.1.md) · [2.8.0](docs/releases/v2.8.0.md)
 
 For older upgrades, see the release notes for [2.7.1](docs/releases/v2.7.1.md), [2.7.0](docs/releases/v2.7.0.md), [2.6.0](docs/releases/v2.6.0.md) and [2.5.0](docs/releases/v2.5.0.md), including migration from 2.3.2, 2.3.3 or 2.4.0. [Back up Mijhar before upgrading](docs/deploy/backup.md).
 
@@ -110,7 +110,7 @@ To draft manually, share the [direct link to the Mijhar authoring guide](https:/
 
 > Read the guide and draft a monthly sales dashboard with total sales, the top ten cities and a region filter. Ask about the database engine, the definition of sales and any missing fields. Return one importable Mijhar JSON file with the SQL questions, dashboard and card placements. Leave the folder and database selection to me.
 
-Choose **New → Import a dashboard draft**. Open the file or paste its JSON, choose the folder and database, then review each question. Preview checks the draft without running SQL. Approval saves the questions and dashboard together and opens the dashboard to run the queries. If your version lacks this option, save each question in the SQL editor and add it to a dashboard.
+Choose **New → Import a dashboard draft**. Open the file or paste its JSON, choose one folder and a database for each source, then review each question. Preview checks the draft without running SQL. Approval saves the questions and dashboard together and opens the dashboard to run the queries. If your version lacks this option, save each question in the SQL editor and add it to a dashboard.
 
 ## Moving from Metabase
 
@@ -130,13 +130,13 @@ Review the report before adding `--apply`. Mijhar understands `{{variable}}` and
 
 ## Roadmap
 
-| Milestone | Status in 2.8.1 |
+| Milestone | Status in 2.9.0 |
 | --- | --- |
 | Database support | MySQL and MariaDB share a driver. PostgreSQL and SQLite have dedicated drivers. [Connect a database](docs/deploy/install.md) |
 | Selected Metabase features | Dashboard tabs, visual questions, database-backed filters, chart drill-through, alerts, Excel and PDF export, and public links are available. [See what the importer supports](docs/deploy/metabase-en.md#1-preview-a-content-import) |
 | Installation and access | Docker and Linux binaries, browser setup, password and Google sign-in, and role-based access for folders and databases. |
-| Version 2 workspace | Drag and resize cards, customize your organization’s branding, schedule reports, inspect query history and search with ⌘K. The latest patch improves joins and phone layouts. [2.8.1 release notes](docs/releases/v2.8.1.md) |
-| Dashboard performance | Opening 32 numeric cards in 150 ms on desktop remains a target in the benchmark above. [Benchmark results](docs/reports/perf-280.md#النتائج) |
+| Version 2 workspace | Drag and resize cards, customize your organization’s branding, schedule reports, inspect query history and search with ⌘K. Draft dashboards across databases and tabs. [2.9.0 release notes](docs/releases/v2.9.0.md) |
+| Dashboard performance | 32 numeric cards finished in a median 150.3 ms on desktop against a 150 ms target. [Benchmark results](docs/reports/board-speed.md) |
 
 Mijhar is designed for self-hosted, read-only access to your data. Row-level security and multi-tenancy are outside its scope.
 
