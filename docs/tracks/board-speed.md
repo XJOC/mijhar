@@ -6,6 +6,8 @@
 
 - `frontend/src/features/dashboards/WidgetHeader.tsx` و`frontend/src/features/dashboards/WidgetHeader.test.tsx` لتجربة عرض الأدوات الملائمة للجهاز فقط مع بقاء أدوات اللمس ولوحة المفاتيح وتغيّر العرض.
 - `frontend/src/features/dashboards/DashboardContent.tsx` و`frontend/src/features/dashboards/TabBoard.tsx` لتجربة خفض إعادة عرض البطاقات بلا تغيير البيانات.
+- `frontend/src/features/workspace/useRevealCurrent.ts` و`frontend/src/features/workspace/useRevealCurrent.test.ts` لتجربة تأجيل التمرير حتى حساب المتصفح لموضع العنصر، مع التأكد من ظهوره في القائمة الطويلة بعد التنقل وتبديل المقاس.
+- `frontend/src/startup.ts` و`frontend/src/startup.test.ts` لتجربة تقديم طلب الخط العربي مع زيارة اللوحة العربية مباشرة، دون تحميله في اللغة الأخرى بغير داعٍ.
 - `frontend/vite.config.ts` إن أظهر القياس تشتت تحميل شيفرة اللوحة.
 - `docs/tracks/board-speed.md` و`docs/reports/board-speed.md` للنطاق والتقرير.
 
