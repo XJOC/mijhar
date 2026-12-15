@@ -30,7 +30,7 @@ function destinations({ index, databases }: RoleData, role: WrittenRole) {
 
 function Editor({ role, data, initial, close }: Props & { initial: Policy | null }) {
   const { folders, sources } = destinations(data, role);
-  const [draft, setPolicy] = useState<Policy>(() => initial ?? {
+  const [draft, setDraft] = useState<Policy>(() => initial ?? {
     project_id: sources.length === 1 ? sources[0]?.id ?? 0 : 0,
     folder_id: folders.length === 1 ? folders[0] ?? 0 : 0,
     table: '', fields: [],
@@ -45,7 +45,7 @@ function Editor({ role, data, initial, close }: Props & { initial: Policy | null
   const policy = table ? { ...draft, table: table.name } : draft;
   const ready = table && !schema.isError && folders.includes(policy.folder_id) && canShare(table, policy.fields);
   function change(update: Partial<Policy>) {
-    setPolicy({ ...policy, ...update });
+    setDraft({ ...policy, ...update });
     setApproved(false);
     save.reset();
   }
@@ -60,7 +60,7 @@ function Editor({ role, data, initial, close }: Props & { initial: Policy | null
         <Button disabled={busy} onClick={close}>{t('action.cancel')}</Button>
         <Button type="submit" variant="primary" disabled={!ready || !approved || busy}>{t('action.save')}</Button>
       </>}>
-      <fieldset disabled={busy} className="grid min-w-0 gap-2.5">
+      <fieldset disabled={busy} className="grid min-w-0 grid-cols-1 gap-2.5">
         <p className="text-control text-ink-2">{t(initial ? 'assistant.enabled' : 'assistant.disabled')}</p>
         {!sources.length && <p className="text-control">{t('assistant.no_sql')}</p>}
         {!folders.length && <p className="text-control">{t('assistant.no_build')}</p>}
@@ -68,11 +68,13 @@ function Editor({ role, data, initial, close }: Props & { initial: Policy | null
           <Destinations data={data} folders={folders} sources={sources} policy={policy} change={change} />}
         {canRead && schema.isPending && <Skeleton lines={2} />}
         {canRead && schema.isError && <><RequestError error={schema.error} /><Button onClick={() => void schema.refetch()}>{t('action.retry')}</Button></>}
-        {tables && <Field label={t('assistant.table')}>{props => (
+        {tables && (tables.length === 1 && table ?
+          <Summary label={t('assistant.table')} value={table.name} /> :
+          <Field label={t('assistant.table')}>{props => (
           <select {...props} className={inputClass} value={table?.name ?? ''} onChange={e => change({ table: e.target.value, fields: [] })}>
             <option disabled value="">{t(tables.length ? 'assistant.pick' : 'assistant.empty')}</option>
             {tables.map(t => <option key={t.name} value={t.name}>{t.name}</option>)}
-          </select>)}</Field>}
+          </select>)}</Field>)}
         {table && <Fields key={JSON.stringify([policy.project_id, table.name])} table={table} fields={policy.fields}
           onChange={fields => change({ fields })} />}
         {ready && <Checkbox label={t('assistant.confirm_policy')} checked={approved} onChange={setApproved} />}
@@ -82,9 +84,30 @@ function Editor({ role, data, initial, close }: Props & { initial: Policy | null
   );
 }
 
+function Summary({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex min-w-0 items-baseline justify-between gap-2 text-label">
+      <span className="shrink-0 text-muted">{label}</span>
+      <bdi className="break-all font-medium">{value}</bdi>
+    </div>
+  );
+}
+
 function Destinations({ data, folders, sources, policy, change }: ReturnType<typeof destinations> & {
   data: RoleData; policy: Policy; change: (update: Partial<Policy>) => void;
 }) {
+  const folderName = (id: number) => pathTo(data.index, id).map(n => n.name).join(' / ');
+  const [database] = sources;
+  const [folder] = folders;
+  if (database && sources.length === 1 && database.id === policy.project_id &&
+      folder !== undefined && folders.length === 1 && folder === policy.folder_id) {
+    return (
+      <>
+        <Summary label={t('editor.database')} value={database.name} />
+        <Summary label={t('assistant.folder')} value={folderName(folder)} />
+      </>
+    );
+  }
   return (
     <div className="grid grid-cols-2 gap-2 [&>div]:min-w-0 max-phone:grid-cols-1">
       <Field label={t('editor.database')}>{props => (
@@ -97,7 +120,7 @@ function Destinations({ data, folders, sources, policy, change }: ReturnType<typ
         <select {...props} className={inputClass} value={policy.folder_id}
           onChange={e => change({ folder_id: Number(e.target.value) })}>
           <option value={0}>{t('assistant.pick')}</option>
-          {folders.map(id => <option key={id} value={id}>{pathTo(data.index, id).map(n => n.name).join(' / ')} · #{id}</option>)}
+          {folders.map(id => <option key={id} value={id}>{folderName(id)} · #{id}</option>)}
         </select>)}</Field>
     </div>
   );
