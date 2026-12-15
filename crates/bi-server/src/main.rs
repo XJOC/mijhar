@@ -58,6 +58,8 @@ enum StartupError {
     Database(#[source] StoreError),
     #[error("could not start the async runtime")]
     Runtime(#[source] std::io::Error),
+    #[error("could not register shutdown signals")]
+    Shutdown(#[source] std::io::Error),
     #[error("could not listen on {addr}")]
     Bind {
         addr: SocketAddr,
@@ -143,6 +145,7 @@ async fn open_database(config: &Config) -> Result<sqlx::SqlitePool, StartupError
 }
 
 async fn serve(mut config: Config) -> Result<(), StartupError> {
+    let shutdown = register_shutdown().map_err(StartupError::Shutdown)?;
     // Only the server seals and opens passwords, so the other commands never
     // make a key file. `SECRET_KEY` wins when both exist.
     if config.secret_key.is_none() {
@@ -168,11 +171,10 @@ async fn serve(mut config: Config) -> Result<(), StartupError> {
     let addr = listener
         .local_addr()
         .map_err(|source| StartupError::Bind { addr, source })?;
+    let server = axum::serve(listener, routes::router(state)).with_graceful_shutdown(shutdown);
     tracing::info!(%addr, "listening");
 
-    let served = axum::serve(listener, routes::router(state))
-        .with_graceful_shutdown(shutdown_signal())
-        .await;
+    let served = server.await;
     close_database(pool).await;
     served.map_err(StartupError::Serve)
 }
@@ -188,39 +190,38 @@ async fn close_database(pool: sqlx::SqlitePool) {
     }
 }
 
-/// Resolves on Ctrl-C or SIGTERM. Without a SIGTERM handler a container's
-/// PID 1 ignores `docker stop` until it is killed.
-async fn shutdown_signal() {
-    tokio::select! {
-        () = interrupt() => {}
-        () = terminate() => {}
-    }
-    tracing::info!("shutting down");
-}
-
-async fn interrupt() {
-    if let Err(err) = tokio::signal::ctrl_c().await {
-        tracing::warn!(error = %err, "Ctrl-C handler unavailable");
-        std::future::pending::<()>().await;
-    }
-}
-
-#[cfg(unix)]
-async fn terminate() {
+/// Axum first polls the shutdown future after we announce readiness. Subscribe
+/// synchronously so a signal received in that gap is already queued.
+fn register_shutdown() -> std::io::Result<impl Future<Output = ()>> {
+    #[cfg(unix)]
     use tokio::signal::unix::{SignalKind, signal};
 
-    match signal(SignalKind::terminate()) {
-        Ok(mut stream) => {
-            stream.recv().await;
+    #[cfg(unix)]
+    let mut terminate = signal(SignalKind::terminate())?;
+    #[cfg(unix)]
+    let mut interrupt = signal(SignalKind::interrupt())?;
+    #[cfg(windows)]
+    let mut interrupt = tokio::signal::windows::ctrl_c()?;
+
+    Ok(async move {
+        #[cfg(unix)]
+        tokio::select! {
+            _ = terminate.recv() => {}
+            _ = interrupt.recv() => {}
         }
-        Err(err) => {
-            tracing::warn!(error = %err, "SIGTERM handler unavailable");
-            std::future::pending::<()>().await;
-        }
-    }
+        #[cfg(windows)]
+        interrupt.recv().await;
+        tracing::info!("shutting down");
+    })
 }
 
-#[cfg(not(unix))]
-async fn terminate() {
-    std::future::pending::<()>().await;
+/// The importer also watches for a terminal hangup and can run without a console.
+async fn shutdown_signal() {
+    match register_shutdown() {
+        Ok(shutdown) => shutdown.await,
+        Err(err) => {
+            tracing::warn!(error = %err, "shutdown signals unavailable");
+            std::future::pending().await
+        }
+    }
 }
