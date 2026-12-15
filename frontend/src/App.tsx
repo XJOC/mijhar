@@ -39,6 +39,7 @@ import { LazyTrashPage } from './features/trash/lazyRoute';
 import { DataGuard } from './features/workspace/DataGuard';
 import { LEGACY_ROUTES } from './features/workspace/legacyRoutes';
 import {
+  LazyAssistantPage,
   LazyDatabasePage,
   LazyDatabasesPage,
   LazyDataTablePage,
@@ -77,6 +78,7 @@ const router = createBrowserRouter(
       <Route path="/p/:token" element={<LazyPublicPage />} />
       <Route element={<AuthGuard />}>
         <Route index element={<LazyHomePage />} />
+        <Route path="assistant" element={<LazyAssistantPage />} />
         {/* Every project is in the sidebar now, and a project is a folder. */}
         <Route path="dashboards" element={<Navigate to="/" replace />} />
         <Route path="projects/:id" element={<Navigate to="/" replace />} />

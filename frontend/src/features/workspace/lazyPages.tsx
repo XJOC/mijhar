@@ -5,6 +5,7 @@ import { useScreen } from '../../startup';
 
 // Settings, data and the browse lists load on demand, so the first bundle
 // holds the shell and the dashboard only.
+const AssistantPage = lazy(() => import('../assistant/AssistantPage').then((module) => ({ default: module.AssistantPage })));
 const ProjectsPage = lazy(() => import('../admin/projects/ProjectsPage').then((module) => ({ default: module.ProjectsPage })));
 const ProjectPage = lazy(() => import('../admin/projects/ProjectPage').then((module) => ({ default: module.ProjectPage })));
 const FolderBrowsePage = lazy(() => import('../browse/FolderMapPage').then((module) => ({ default: module.FolderMapPage })));
@@ -16,6 +17,7 @@ function Loading({ children }: { children: ReactNode }) {
   return <Suspense fallback={<Skeleton lines={8} />}>{children}</Suspense>;
 }
 
+export const LazyAssistantPage = () => <Loading><AssistantPage /></Loading>;
 export const LazyProjectsPage = () => <Loading><ProjectsPage /></Loading>;
 export const LazyProjectPage = () => <Loading><ProjectPage /></Loading>;
 export const LazyFolderBrowsePage = () => <Loading><FolderBrowsePage /></Loading>;
