@@ -297,3 +297,31 @@ async fn a_failed_second_write_rolls_back_the_receipt_and_a_race_commits_only_on
     ));
     assert_eq!(w.values().await.0, "Sales");
 }
+
+#[tokio::test]
+async fn bounds_outstanding_reviews_and_reclaims_expired_ones() {
+    let w = World::new().await;
+    for _ in 0..16 {
+        w.preview().await;
+    }
+    let full = w.post(&w.writer, "preview", &w.edit).await;
+    assert_eq!(full.status, StatusCode::CONFLICT);
+    w.change("UPDATE edit_reviews SET expires_at = datetime('now')")
+        .await;
+    w.preview().await;
+    let remaining: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM edit_reviews")
+        .fetch_one(&w.state.pool)
+        .await
+        .unwrap();
+    assert_eq!(remaining, 1);
+}
+
+#[tokio::test]
+async fn a_description_only_edit_does_not_rewrite_the_question() {
+    let mut w = World::new().await;
+    w.edit["draft"]["question"] = json!({"title":"Orders", "chart_type":"line"});
+    w.change("CREATE TRIGGER refuse BEFORE UPDATE ON questions_all BEGIN SELECT RAISE(ABORT, 'fixture'); END").await;
+    let approval = w.approval().await;
+    assert_eq!(w.apply(&approval).await, StatusCode::NO_CONTENT);
+    assert_eq!(w.values().await.3, "Monthly orders");
+}
