@@ -1,10 +1,12 @@
 //! Temporary, session-bound reviews. All decisions are made by the server
 //! while holding the same write transaction as the receipt and both edits.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
+use sqlx::types::chrono::Utc;
 use sqlx::{FromRow, Sqlite, SqliteConnection, SqlitePool, Transaction};
 
 use crate::error::StoreError;
+use crate::json_fields;
 use crate::models::ChartType;
 use crate::repos::widgets::begin_save;
 
@@ -57,10 +59,64 @@ pub struct ReviewKey<'a> {
     pub request_hash: &'a str,
 }
 
-#[derive(FromRow)]
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Receipt {
+    id_hash: String,
+    user_id: i64,
+    request_hash: String,
     pub state_hash: String,
+    expires_at: i64,
     pub applied: bool,
+}
+
+impl Receipt {
+    fn matches(&self, key: &ReviewKey<'_>) -> bool {
+        self.id_hash == key.id_hash
+            && self.user_id == key.user_id
+            && self.request_hash == key.request_hash
+            && self.expires_at > Utc::now().timestamp()
+    }
+}
+
+async fn load(conn: &mut SqliteConnection, id: &str) -> Result<Vec<Receipt>, StoreError> {
+    let json: String = sqlx::query_scalar("SELECT edit_reviews_json FROM sessions WHERE id = ?")
+        .bind(id)
+        .fetch_one(conn)
+        .await?;
+    json_fields::decode(&json)
+}
+
+async fn save(
+    conn: &mut SqliteConnection,
+    id: &str,
+    reviews: &[Receipt],
+) -> Result<(), StoreError> {
+    sqlx::query("UPDATE sessions SET edit_reviews_json = ? WHERE id = ?")
+        .bind(json_fields::encode(&reviews)?)
+        .bind(id)
+        .execute(conn)
+        .await?;
+    Ok(())
+}
+
+async fn reclaim(conn: &mut SqliteConnection, now: i64) -> Result<(), StoreError> {
+    // Only sessions with reviews participate. The global cap also bounds the
+    // number of receipts we can reclaim during one request.
+    let expired: Vec<(String, String)> = sqlx::query_as(
+        "SELECT id, edit_reviews_json FROM sessions WHERE edit_reviews_json <> '[]' \
+         AND EXISTS (SELECT 1 FROM json_each(edit_reviews_json) \
+                     WHERE json_extract(value, '$.expires_at') <= ?) LIMIT 1024",
+    )
+    .bind(now)
+    .fetch_all(&mut *conn)
+    .await?;
+    for (id, json) in expired {
+        let mut rows: Vec<Receipt> = json_fields::decode(&json)?;
+        rows.retain(|row| row.expires_at > now);
+        save(conn, &id, &rows).await?;
+    }
+    Ok(())
 }
 
 pub async fn issue(
@@ -68,51 +124,43 @@ pub async fn issue(
     key: &ReviewKey<'_>,
     state_hash: &str,
 ) -> Result<(), StoreError> {
-    sqlx::query("DELETE FROM edit_reviews WHERE expires_at <= datetime('now')")
-        .execute(&mut *conn)
-        .await?;
-    // Bound both the per-session and the installation-wide backlog. Keep
-    // successful receipts for the full retry window, even under load.
-    let inserted = sqlx::query(
-        "INSERT INTO edit_reviews(id_hash, session_id, user_id, request_hash, state_hash) \
-         SELECT ?1, ?2, ?3, ?4, ?5 WHERE \
-         (SELECT count(*) FROM edit_reviews WHERE session_id = ?2) < 16 \
-         AND (SELECT count(*) FROM edit_reviews) < 1024",
+    let now = Utc::now().timestamp();
+    reclaim(conn, now).await?;
+    let total: i64 = sqlx::query_scalar(
+        "SELECT coalesce(sum(json_array_length(edit_reviews_json)), 0) \
+         FROM sessions WHERE edit_reviews_json <> '[]'",
     )
-    .bind(key.id_hash)
-    .bind(key.session_id)
-    .bind(key.user_id)
-    .bind(key.request_hash)
-    .bind(state_hash)
-    .execute(conn)
+    .fetch_one(&mut *conn)
     .await?;
-    if inserted.rows_affected() != 1 {
+    let mut rows = load(conn, key.session_id).await?;
+    if rows.len() >= 16 || total >= 1024 {
         return Err(StoreError::Conflict);
     }
-    Ok(())
+    rows.push(Receipt {
+        id_hash: key.id_hash.to_owned(),
+        user_id: key.user_id,
+        request_hash: key.request_hash.to_owned(),
+        state_hash: state_hash.to_owned(),
+        expires_at: now + 600,
+        applied: false,
+    });
+    save(conn, key.session_id, &rows).await
 }
 
 pub async fn find(conn: &mut SqliteConnection, key: &ReviewKey<'_>) -> Result<Receipt, StoreError> {
-    sqlx::query_as(
-        "SELECT state_hash, applied FROM edit_reviews \
-         WHERE id_hash = ? AND session_id = ? AND user_id = ? AND request_hash = ? \
-         AND expires_at > datetime('now')",
-    )
-    .bind(key.id_hash)
-    .bind(key.session_id)
-    .bind(key.user_id)
-    .bind(key.request_hash)
-    .fetch_optional(conn)
-    .await?
-    .ok_or(StoreError::Conflict)
+    load(conn, key.session_id)
+        .await?
+        .into_iter()
+        .find(|row| row.matches(key))
+        .ok_or(StoreError::Conflict)
 }
 
 pub async fn discard(pool: &SqlitePool, session_id: &str, id_hash: &str) -> Result<(), StoreError> {
-    sqlx::query("DELETE FROM edit_reviews WHERE id_hash = ? AND session_id = ? AND applied = 0")
-        .bind(id_hash)
-        .bind(session_id)
-        .execute(pool)
-        .await?;
+    let mut tx = begin(pool).await?;
+    let mut rows = load(&mut tx, session_id).await?;
+    rows.retain(|row| row.applied || row.id_hash != id_hash);
+    save(&mut tx, session_id, &rows).await?;
+    tx.commit().await?;
     Ok(())
 }
 
@@ -122,16 +170,13 @@ pub async fn apply(
     question: Option<(i64, &str, ChartType)>,
     dashboard: Option<(i64, &str)>,
 ) -> Result<(), StoreError> {
-    let claimed = sqlx::query(
-        "UPDATE edit_reviews SET applied = 1 WHERE id_hash = ? AND applied = 0 \
-         AND expires_at > datetime('now')",
-    )
-    .bind(key.id_hash)
-    .execute(&mut *conn)
-    .await?;
-    if claimed.rows_affected() != 1 {
-        return Err(StoreError::Conflict);
-    }
+    let mut rows = load(conn, key.session_id).await?;
+    let receipt = rows
+        .iter_mut()
+        .find(|row| row.matches(key) && !row.applied)
+        .ok_or(StoreError::Conflict)?;
+    receipt.applied = true;
+    save(conn, key.session_id, &rows).await?;
     if let Some((id, title, chart)) = question {
         sqlx::query(
             "UPDATE questions_all SET title = ?, chart_type = ?, updated_at = datetime('now') \

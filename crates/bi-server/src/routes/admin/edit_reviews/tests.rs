@@ -100,6 +100,14 @@ impl World {
             .fetch_one(&self.state.pool).await.unwrap()
     }
 
+    async fn expire(&self) {
+        self.change(
+            "UPDATE sessions SET edit_reviews_json = (SELECT json_group_array(\
+            json_set(value, '$.expires_at', 0)) FROM json_each(edit_reviews_json))",
+        )
+        .await;
+    }
+
     async fn change(&self, sql: &'static str) {
         sqlx::query(sql).execute(&self.state.pool).await.unwrap();
     }
@@ -183,8 +191,7 @@ async fn review_is_bound_to_one_browser_session_and_exact_targets_and_content() 
     );
     assert_eq!(w.apply(&approved).await, StatusCode::CONFLICT);
     let expired = w.approval().await;
-    w.change("UPDATE edit_reviews SET expires_at = datetime('now')")
-        .await;
+    w.expire().await;
     assert_eq!(w.apply(&expired).await, StatusCode::CONFLICT);
     assert_eq!(w.values().await, original);
 }
@@ -306,13 +313,25 @@ async fn bounds_outstanding_reviews_and_reclaims_expired_ones() {
     }
     let full = w.post(&w.writer, "preview", &w.edit).await;
     assert_eq!(full.status, StatusCode::CONFLICT);
-    w.change("UPDATE edit_reviews SET expires_at = datetime('now')")
+    // Fill the global allowance in other sessions. This browser has room.
+    w.change(
+        "WITH RECURSIVE copies(n) AS (VALUES(1) UNION ALL SELECT n + 1 FROM copies WHERE n < 64) \
+        INSERT INTO sessions(id,user_id,expires_at,edit_reviews_json) \
+        SELECT 'fixture-' || n, user_id, expires_at, edit_reviews_json FROM copies, sessions \
+        WHERE edit_reviews_json <> '[]'",
+    )
+    .await;
+    w.change("UPDATE sessions SET edit_reviews_json = '[]' WHERE id NOT LIKE 'fixture-%'")
         .await;
+    let full = w.post(&w.writer, "preview", &w.edit).await;
+    assert_eq!(full.status, StatusCode::CONFLICT);
+    w.expire().await;
     w.preview().await;
-    let remaining: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM edit_reviews")
-        .fetch_one(&w.state.pool)
-        .await
-        .unwrap();
+    let remaining: i64 =
+        sqlx::query_scalar("SELECT sum(json_array_length(edit_reviews_json)) FROM sessions")
+            .fetch_one(&w.state.pool)
+            .await
+            .unwrap();
     assert_eq!(remaining, 1);
 }
 
