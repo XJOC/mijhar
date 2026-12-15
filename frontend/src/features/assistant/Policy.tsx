@@ -28,12 +28,16 @@ function destinations({ index, databases }: RoleData, role: WrittenRole) {
 }
 
 function Editor({ role, data, initial, close }: Props & { initial: Policy | null }) {
-  const [policy, setPolicy] = useState<Policy>(initial ?? { project_id: 0, folder_id: 0, table: '', fields: [] });
-  const [approved, setApproved] = useState(false);
   const { folders, sources } = destinations(data, role);
+  const [policy, setPolicy] = useState<Policy>(() => initial ?? {
+    project_id: sources.length === 1 ? sources[0]?.id ?? 0 : 0,
+    folder_id: folders.length === 1 ? folders[0] ?? 0 : 0,
+    table: '', fields: [],
+  });
+  const [approved, setApproved] = useState(false);
   const save = useMutation({ mutationFn: (p: Policy | null) => savePolicy(role.id, p), onSuccess: close, gcTime: 0 });
   const source = sources.find(db => db.id === policy.project_id);
-  const schema = useSchema(policy.project_id, source !== undefined);
+  const schema = useSchema(policy.project_id, source !== undefined && folders.length > 0);
   const table = schema.data?.tables.find(t => t.name === policy.table);
   const labels = policy.fields.map(f => f.label.toLowerCase());
   const ready = source !== undefined && folders.includes(policy.folder_id) && table && !schema.isError &&
@@ -59,14 +63,14 @@ function Editor({ role, data, initial, close }: Props & { initial: Policy | null
         <p className="text-control text-ink-2">{t(initial ? 'assistant.enabled' : 'assistant.disabled')}</p>
         {sources.length === 0 || folders.length === 0 ? <p>{t('assistant.grants')}</p> :
           <Destinations data={data} folders={folders} sources={sources} policy={policy} change={change} />}
-        {source && schema.isPending && <Skeleton lines={2} />}
+        {source && folders.length > 0 && schema.isPending && <Skeleton lines={2} />}
         {schema.isError && <><RequestError error={schema.error} /><Button onClick={() => void schema.refetch()}>{t('action.retry')}</Button></>}
-        {source && schema.data && <Field label={t('assistant.table')}>{props => (
+        {source && folders.length > 0 && schema.data && <Field label={t('assistant.table')}>{props => (
           <select {...props} className={inputClass} value={policy.table} onChange={e => change({ table: e.target.value, fields: [] })}>
             <option value="">{t(schema.data.tables.length ? 'assistant.pick' : 'assistant.empty')}</option>
             {schema.data.tables.map(t => <option key={t.name} value={t.name}>{t.name}</option>)}
           </select>)}</Field>}
-        {table && <Fields table={table} fields={policy.fields} onChange={fields => change({ fields })} />}
+        {table && source && folders.length > 0 && <Fields table={table} fields={policy.fields} onChange={fields => change({ fields })} />}
         {ready && <Checkbox label={t('assistant.confirm_policy')} checked={approved} onChange={setApproved} />}
         <RequestError error={save.error} />
       </fieldset>
@@ -108,22 +112,16 @@ function LoadPolicy({ role, data, close }: Props) {
   );
 }
 
-export function AssistantPolicy({ data }: { data: RoleData }) {
-  const [id, setId] = useState(0);
+export function AssistantPolicy({ data, role }: Omit<Props, 'close'>) {
   const [open, setOpen] = useState(false);
-  const role = data.roles.find(r => r.id === id);
   return (
-    <section className="mt-4 grid gap-2 rounded-md border border-seam bg-panel p-4">
-      <h3 className="text-control font-semibold">{t('assistant.policy')}</h3>
-      <p className="text-label text-ink-2">{t('assistant.policy_hint')}</p>
-      <div className="flex items-center gap-2 max-phone:flex-col max-phone:items-stretch">
-        <select className={`${inputClass} phone:max-w-80`} aria-label={t('assistant.role')} value={id} onChange={e => setId(Number(e.target.value))}>
-          <option value={0}>{t('assistant.role')}</option>
-          {data.roles.map(r => <option key={r.id} value={r.id}>{roleLabel(r)}</option>)}
-        </select>
-        <Button disabled={!role} onClick={() => setOpen(true)}>{t('assistant.manage')}</Button>
-      </div>
-      {open && role && <LoadPolicy role={role} data={data} close={() => setOpen(false)} />}
-    </section>
+    <>
+      <button type="button" aria-haspopup="dialog" aria-label={`${t('assistant.policy')} · ${roleLabel(role)}`}
+        className="relative z-1 mt-1 rounded-sm text-start text-label font-medium text-accent hover:underline max-phone:min-h-control"
+        onClick={() => setOpen(true)}>
+        {t('assistant.policy')}
+      </button>
+      {open && <LoadPolicy role={role} data={data} close={() => setOpen(false)} />}
+    </>
   );
 }
