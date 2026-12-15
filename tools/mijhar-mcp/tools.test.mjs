@@ -21,8 +21,13 @@ function fixture() {
       return { tables: [{ name: 'orders', columns: [column], relations: [relation], approx_rows: 8 }] };
     },
     async preview(body) {
-      requests.push(JSON.parse(body));
-      return { folder_name: folder.name, project_name: database.name, fingerprint: 'not for the model' };
+      const request = JSON.parse(body);
+      requests.push(request);
+      const names = new Map(request.questions.map(q => [
+        q.source, tree.databases.find(db => db.id === q.project_id).name,
+      ]));
+      const sources = Array.from(names, ([source, project_name]) => ({ source, project_name }));
+      return { folder_name: folder.name, project_name: sources[0].project_name, sources, fingerprint: 'not for the model' };
     },
   };
   return { client, tree, requests };
@@ -112,4 +117,54 @@ test('a small input with repeated filter values is checked at its final expanded
   input.questions = [{ ...question, filters: ['city', 'city'] }];
   await assert.rejects(callTool(client, 'mijhar_preview', input), /schema/);
   assert.equal(requests.length, 0);
+});
+
+test('tabbed previews bind each engine and project without putting installation IDs in the file', async () => {
+  const { client, tree, requests } = fixture();
+  tree.databases.push({ id: 9, name: 'Reporting', kind: 'postgres', is_active: true });
+  const args = { ...draft, questions: [
+    { ...question, tab: 'Overview' },
+    { ...question, tab: 'التفاصيل', project_id: 9 },
+    { ...question, tab: 'Overview' },
+  ] };
+  const result = await callTool(client, 'mijhar_preview', args);
+  const portable = result.draft;
+  assert.equal(portable.version, 2);
+  assert.deepEqual(result.sources, [
+    { source: 'Source 1', project_name: 'Sales' },
+    { source: 'Source 2', project_name: 'Reporting' },
+  ]);
+  assert.equal(Object.hasOwn(portable, 'engine'), false);
+  assert.deepEqual(portable.questions.map(q => q.engine), ['sqlite', 'postgres', 'sqlite']);
+  assert.deepEqual(portable.questions.map(q => q.source), ['Source 1', 'Source 2', 'Source 1']);
+  assert.deepEqual(portable.placements.map(place => place.tab), ['Overview', 'التفاصيل', 'Overview']);
+  assert.deepEqual(portable.placements.map(place => place.position), [0, 0, 1]);
+  assert.deepEqual(requests[0].questions.map(q => q.project_id), [4, 9, 4]);
+  assert.doesNotMatch(JSON.stringify(portable), /project_id|folder_id|Reporting|fingerprint/);
+  const untabbed = await callTool(client, 'mijhar_preview', {
+    ...draft, questions: [question, { ...question, project_id: 9 }],
+  });
+  assert.equal(untabbed.draft.version, 2);
+  assert.ok(untabbed.draft.placements.every(p => !Object.hasOwn(p, 'tab')));
+});
+
+test('the connector checks every destination and rejects partial or invalid tab lists', async () => {
+  const { client, tree, requests } = fixture();
+  tree.databases.push({ ...database, id: 9, builder_only: true });
+  for (const id of [7, 9, 400]) {
+    await assert.rejects(callTool(client, 'mijhar_preview', {
+      ...draft, questions: [question, { ...question, project_id: id }],
+    }), /SQL access|available database/);
+  }
+  for (const tab of [undefined, 'Only', ' two', 'x'.repeat(61), 'A\nB']) {
+    await assert.rejects(callTool(client, 'mijhar_preview', {
+      ...draft, questions: [{ ...question, tab: 'Only' }, { ...question, tab }],
+    }), /tab|schema/);
+  }
+  assert.equal(requests.length, 0);
+  const accepted = await callTool(client, 'mijhar_preview', {
+    ...draft, questions: [{ ...question, tab: 'One' }, { ...question, tab: 'Two' }],
+  });
+  assert.equal(accepted.draft.version, 2);
+  assert.equal(accepted.draft.questions[0].source, accepted.draft.questions[1].source);
 });
