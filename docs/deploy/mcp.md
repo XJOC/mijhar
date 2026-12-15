@@ -12,9 +12,17 @@
 2. ثبّت Node.js 22 أو أحدث على جهاز المساعد. احتفظ بنسخة من مجلد [الأداة](../../tools/mijhar-mcp) من المصدر مع ملفاتها الأربع `server.mjs` و`protocol.mjs` و`client.mjs` و`tools.mjs`. لا حزم إضافية. لا يلزم تثبيت شيء في حاوية مِجهَر.
 3. أنشئ ملف JSON خاصًا بك خارج المستودع ومجلدات المساعد المشتركة، واجعل قراءته مقصورة عليك. في macOS وLinux استخدم صلاحية `600`. اكتب فيه الحقول الثلاثة الموضحة أدناه باستخدام محرر محلي. يجب أن يطابق `origin` عنوان مِجهَر العام الموثوق لديك، دون مسار. يتطلب الاتصال HTTPS باستثناء عنوان الجهاز المحلي. لا تضع محتوى الملف في المحادثة أو إعدادات المساعد أو سطر الأوامر.
 4. اضبط خادم MCP المحلي حسب [المثال المشترك](#configuration)، وعدّل مسارَي الملفين إلى مسارين مطلقين على جهازك. أعد تشغيل المساعد. جرّب طلب «اعرض وجهات مجهر المتاحة فقط». يمكن أن تصل أسماء القواعد والمجلدات والجداول والأعمدة إلى مزوّد المساعد، فاستخدم عميلًا تثق به وتأكد من السماح بمشاركة هذه البيانات.
-5. عند استلام المسودة افتح **جديد ← استيراد مسودة لوحة**. ارفع محتوى `draft` وحده أو الصقه، واختر المجلد والقاعدة. راجع الوجهة ومن يشاهد اللوحة، ثم افتح كل سؤال وافحص SQL، واضغط **موافقة وحفظ** إن وافقت.
+5. عند استلام المسودة افتح **جديد ← استيراد مسودة لوحة**. ارفع محتوى `draft` وحده أو الصقه، واختر المجلد وقاعدة لكل مصدر. راجع الوجهة ومن يشاهد اللوحة، ثم افتح كل سؤال وافحص SQL، واضغط **موافقة وحفظ** إن وافقت.
 
 تحتوي المسودة على ١ إلى ٢٤ سؤال SQL على لوحة واحدة. تُحفظ الأسئلة مع اللوحة. للسؤال المستقل وحده يمكنك نسخ استعلامه إلى «جديد ← استعلام SQL». المعاينة تفحص الشكل والصلاحيات والاستعلامات دون تنفيذها. لا يعرف الملف معرّفات وجهتك. إذا غيرت المجلد أو القاعدة في مجهر، تعاد المعاينة بالوجهة الجديدة لكل الأسئلة، فتأكد من توافق المحرك والجداول وتعريف الأرقام فيها. إغلاق المعاينة يلغي الحفظ. تُشغَّل أسئلة اللوحة عندما تفتحها بعد الاعتماد.
+
+## لوحة بتبويبات أو بأكثر من قاعدة
+
+استخدم نسخة من مجهر والموصل تدعم النسخة ٢ من المسودات. يدعم إصدار مجهر ٢٫٨٫١ النسخة ١ فقط، وهي لوحة بلا تبويبات على قاعدة واحدة. يستمر الموصل بإنتاج النسخة ١ لهذا النوع من اللوحات.
+
+> جهّز لوحة بتبويبي «المبيعات» و«المرتجعات». استخدم قاعدة المتجر للسؤال الأول وقاعدة المحاسبة للثاني. وضّح لي خارج الملف أي قاعدة أختار لكل مصدر عند فتح المسودة.
+
+يمكن لكل سؤال تحديد `project_id` خاص به، وإلا يستخدم القاعدة الافتراضية للطلب. يختار المساعد من القواعد التي تسمح بكتابة SQL. عند استخدام التبويبات يرسل اسم `tab` لكل سؤال، مع اسمين مختلفين على الأقل. يأتي ترتيبها بحسب أول ظهور في الأسئلة. عند الاستيراد اختر قاعدة مختلفة لكل مصدر مثل `Source 1` و`Source 2`، وراجع أسماء القواعد في المعاينة. كل سؤال يقرأ من قاعدة واحدة.
 
 ## Configuration
 
@@ -48,7 +56,7 @@ The MCP host starts the connector over standard input and output. This example u
 2. Install Node.js 22 or later on the assistant’s machine. Keep the four runtime files from [the connector directory](../../tools/mijhar-mcp) together. No additional packages or changes to the Mijhar container are required.
 3. Follow [Configuration](#configuration) above. Use your trusted instance’s exact public HTTPS origin without a path. HTTP is accepted for loopback only. Enter your account details only in a private file using a local editor. Keep it outside shared assistant folders, chat, command arguments and source control.
 4. Set both absolute paths in the MCP host, then restart the host. Only connect an approved assistant. Your provider may receive database, folder, table and column names. Ask it to list your Mijhar destinations first.
-5. Ask for a dashboard with one or more SQL questions. Copy only the returned `draft` object into **New → Import a dashboard draft**. Choose the database and folder, confirm the audience, open every question and review its SQL before **Approve and save**. For a standalone question, copy its SQL into **New → SQL query**.
+5. Ask for a dashboard with one or more SQL questions. Copy only the returned `draft` object into **New → Import a dashboard draft**. Choose one database per source and a shared folder, confirm the audience, open every question and review its SQL before **Approve and save**. For a standalone question, copy its SQL into **New → SQL query**.
 
 The file omits destination IDs. Changing the folder or database in Mijhar triggers a new preview for the whole dashboard. Verify that the chosen database has the intended engine, tables and business definitions. Preview checks structure, permissions and SQL without executing queries. Closing it leaves no content. Approval creates the dashboard and its saved questions together. Opening the dashboard then runs its questions.
 
@@ -59,6 +67,10 @@ The file omits destination IDs. Changing the folder or database in Mijhar trigge
 | `mijhar_workspace` | Optional `offset` | Active databases with engine and SQL grant, then buildable folder paths |
 | `mijhar_schema` | `project_id`, optional `table` and `offset` | Table names, or columns and foreign keys for an exact table name |
 | `mijhar_preview` | `folder_id`, `project_id`, `title`, 1–24 `questions`, optional `description` and `filters` | Destination names and a portable `draft` for review |
+
+For tabs or multiple databases, use a connector and a server that both support version 2 drafts. Mijhar 2.8.1 supports only version 1. The connector still produces version 1 for a single database without tabs.
+
+Override the default `project_id` on individual questions to use another database with SQL access. Each query uses one database. For tabs, supply `tab` on every question and use at least two names. Tabs follow the first appearance of each name. Keep the returned `sources` list beside the file to match each label to a distinct database during import.
 
 The first two tools return up to 50 items. Pass `next_offset` back as `offset` until it is null. Each question needs `title`, `sql_query` and `chart_type`. A question’s `filters` lists names declared on the dashboard. Optional `width` spans 1–24 units and `height` spans 1–3 rows. The assistant receives no sample records. It cannot execute or save questions through these tools.
 
