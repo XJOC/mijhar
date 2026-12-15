@@ -1,8 +1,14 @@
 import { renderToStaticMarkup } from 'react-dom/server';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 
 import { t } from '../../i18n';
 import { CardHeader } from './WidgetHeader';
+
+const media = vi.hoisted(() => {
+  const query = { matches: false };
+  vi.stubGlobal('matchMedia', () => query);
+  return query;
+});
 
 function header(databaseName: string | null, period: string | null = null): string {
   return renderToStaticMarkup(
@@ -42,4 +48,22 @@ test('the period gives way when the cell is narrower than 240px, because the com
 
 test('a card with no period shows none', () => {
   expect(header(null)).not.toContain('@max-[240px]:hidden');
+});
+
+test.each([false, true])('mounts just one set of actions when the menu media query matches = %s', (menu) => {
+  media.matches = menu;
+  const html = renderToStaticMarkup(
+    <CardHeader
+      title="Visits"
+      headingId="h"
+      truncated={false}
+      compact
+      stamp={null}
+      tools={[{ id: 'refresh', label: t('widget.refresh'), icon: 'refresh', onSelect: () => undefined, disabled: false, spinning: false }]}
+    />,
+  );
+  expect(html.match(/data-card-tools=/g)).toHaveLength(1);
+  expect(html).toContain(t('widget.refresh'));
+  expect(html.includes(t('widget.menu'))).toBe(menu);
+  expect(html.includes(t('widget.actions'))).toBe(!menu);
 });
