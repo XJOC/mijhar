@@ -16,12 +16,22 @@ use crate::query::filters::without_values;
 use crate::routes::admin::{dashboards, questions, tabs};
 use crate::routes::input::require;
 
+// Version-specific text fields may be omitted. Explicit null must not
+// bypass the same version checks that the portable file goes through.
+fn optional_text<'de, D: serde::Deserializer<'de>>(de: D) -> Result<Option<String>, D::Error> {
+    String::deserialize(de).map(Some)
+}
+
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Draft {
     version: u8,
     grid: i64,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "optional_text",
+        skip_serializing_if = "Option::is_none"
+    )]
     engine: Option<String>,
     dashboard: Dashboard,
     questions: Vec<Question>,
@@ -44,9 +54,17 @@ struct Dashboard {
 struct Question {
     #[serde(rename = "ref")]
     reference: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "optional_text",
+        skip_serializing_if = "Option::is_none"
+    )]
     source: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "optional_text",
+        skip_serializing_if = "Option::is_none"
+    )]
     engine: Option<String>,
     #[serde(flatten)]
     body: questions::QuestionBody,
@@ -58,7 +76,11 @@ struct Placement {
     dashboard_ref: String,
     question_ref: String,
     tab_id: Option<i64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "optional_text",
+        skip_serializing_if = "Option::is_none"
+    )]
     tab: Option<String>,
     position: i64,
     width: i64,

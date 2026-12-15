@@ -178,3 +178,34 @@ async fn tabs_can_share_one_source_or_use_different_engines() {
     assert_eq!(duplicate.status, StatusCode::UNPROCESSABLE_ENTITY);
     assert_eq!(w.counts().await, (0, 0, 0));
 }
+
+#[tokio::test]
+async fn omitted_version_specific_fields_do_not_accept_explicit_nulls() {
+    let w = World::new().await;
+    for (pointer, field) in [
+        ("/questions/0", "source"),
+        ("/questions/0", "engine"),
+        ("/placements/0", "tab"),
+    ] {
+        let mut draft = w.draft();
+        draft.pointer_mut(pointer).unwrap()[field] = Value::Null;
+        let reply = w.post(&w.admin, PREVIEW, draft).await;
+        assert_eq!(reply.status, StatusCode::UNPROCESSABLE_ENTITY, "{field}");
+    }
+    let mut draft = w.two_sources().await;
+    draft["engine"] = Value::Null;
+    let reply = w.post(&w.admin, PREVIEW, draft.clone()).await;
+    assert_eq!(reply.status, StatusCode::UNPROCESSABLE_ENTITY);
+    draft.as_object_mut().unwrap().remove("engine");
+    for (index, place) in draft["placements"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .enumerate()
+    {
+        place["tab"] = Value::Null;
+        place["position"] = json!(index);
+    }
+    let reply = w.post(&w.admin, PREVIEW, draft).await;
+    assert_eq!(reply.status, StatusCode::UNPROCESSABLE_ENTITY);
+}
