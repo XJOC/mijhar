@@ -10,6 +10,7 @@ use bi_store::json_fields::PivotTotals;
 use bi_store::models::ChartType;
 use common::questions::Mijhar;
 use serde_json::{Value, json};
+use sqlx::{Connection, SqliteConnection};
 
 fn card(id: i64, title: &str, display: &str, settings: Value) -> Value {
     json!({
@@ -76,7 +77,7 @@ fn cards() -> Value {
     ])
 }
 
-fn export(dir: &Path) -> std::io::Result<()> {
+fn export(dir: &Path, cards: Value) -> std::io::Result<()> {
     let places: Vec<_> = (1..=5)
         .map(|id| {
             json!({
@@ -86,29 +87,30 @@ fn export(dir: &Path) -> std::io::Result<()> {
         .collect();
     let board = json!({"id":1, "name":"Charts", "collection_id":5,
         "collection":{"name":"Sales"}, "dashcards":places});
-    fs::write(dir.join("cards.json"), cards().to_string())?;
+    fs::write(dir.join("cards.json"), cards.to_string())?;
     fs::create_dir(dir.join("dashboards"))?;
     fs::write(dir.join("dashboards/1.json"), board.to_string())
+}
+
+fn import(db: &Mijhar, dir: &Path, extra: &[&str]) -> common::TestResult<String> {
+    common::stdout(
+        Command::new(env!("CARGO_BIN_EXE_metabase-import"))
+            .arg("--export")
+            .arg(dir)
+            .arg("--db")
+            .arg(&db.db)
+            .args(["--map", "2=shop"])
+            .args(extra)
+            .output(),
+    )
 }
 
 #[tokio::test]
 async fn charts_and_table_fallbacks_survive_import_and_report_omissions() {
     let dir = tempfile::tempdir().unwrap();
-    export(dir.path()).unwrap();
+    export(dir.path(), cards()).unwrap();
     let db = Mijhar::new().await.unwrap();
-    let run = |extra: &[&str]| {
-        common::stdout(
-            Command::new(env!("CARGO_BIN_EXE_metabase-import"))
-                .arg("--export")
-                .arg(dir.path())
-                .arg("--db")
-                .arg(&db.db)
-                .args(["--map", "2=shop"])
-                .args(extra)
-                .output(),
-        )
-        .unwrap()
-    };
+    let run = |extra: &[&str]| import(&db, dir.path(), extra).unwrap();
 
     let preview = run(&[]);
     assert!(db.saved().await.unwrap().is_empty());
@@ -162,5 +164,126 @@ async fn verify_cards(db: &Mijhar) -> common::TestResult<()> {
             cols: false
         })
     );
+    Ok(())
+}
+
+fn pivot_cards() -> Value {
+    let pivot = |id, title, value| {
+        card(
+            id,
+            title,
+            "pivot",
+            json!({
+                "pivot_table.column_split":{"rows":["area"],"columns":["shop"],"values":[value]}
+            }),
+        )
+    };
+    let translated = |id, title, value, measure: Value| {
+        let mut result = pivot(id, title, value);
+        result["dataset_query"] = json!({
+            "lib/type":"mbql/query", "database":2, "stages":[{
+                "lib/type":"mbql.stage/mbql", "source-table":10,
+                "fields":[["field",{},1], ["field",{},2], ["field",{},3], ["field",{},4]]
+            }, {
+                "lib/type":"mbql.stage/mbql",
+                "breakout":[["field",{},"area"], ["field",{},"shop"]],
+                "aggregation":[measure]
+            }]
+        });
+        result
+    };
+    let mut native = pivot(5, "Native", "avg");
+    native["dataset_query"]["native"]["query"] =
+        json!("SELECT area, shop, AVG(amount) AS avg FROM sales GROUP BY area, shop");
+    json!([
+        translated(
+            1,
+            "Average",
+            "avg",
+            json!(["avg", {}, ["field", {}, "amount"]])
+        ),
+        translated(
+            2,
+            "Customers",
+            "count",
+            json!(["distinct", {}, ["field", {}, "buyer"]])
+        ),
+        translated(
+            3,
+            "Revenue",
+            "sum",
+            json!(["sum", {}, ["field", {}, "amount"]])
+        ),
+        translated(4, "Orders", "count", json!(["count", {}])),
+        native
+    ])
+}
+
+fn export_pivots(dir: &Path) -> common::TestResult<()> {
+    let fields = [
+        (1, "area", "type/Text"),
+        (2, "shop", "type/Text"),
+        (3, "amount", "type/Integer"),
+        (4, "buyer", "type/Integer"),
+    ]
+    .map(|(id, name, ty)| {
+        json!({
+            "id":id, "name":name, "table_id":10, "base_type":ty, "table":{"name":"sales"}
+        })
+    });
+    fs::write(dir.join("fields.json"), serde_json::to_vec(&fields)?)?;
+    let tables = json!([{"id":10,"name":"sales","db_id":2}]);
+    fs::write(dir.join("tables.json"), tables.to_string())?;
+    export(dir, pivot_cards())?;
+    Ok(())
+}
+
+#[tokio::test]
+async fn imported_pivots_keep_the_cells_and_additive_totals() -> common::TestResult<()> {
+    let dir = tempfile::tempdir()?;
+    export_pivots(dir.path())?;
+    let db = Mijhar::new().await?;
+    let report = import(&db, dir.path(), &["--apply"])?;
+    let cards = db.cards("Charts").await?;
+    assert_eq!(cards.len(), 5, "{report}");
+    let mut data = SqliteConnection::connect("sqlite::memory:").await?;
+    sqlx::raw_sql(
+        "CREATE TABLE sales(area TEXT, shop TEXT, amount INTEGER, buyer INTEGER);
+         INSERT INTO sales VALUES
+            ('N','A',10,1), ('N','B',20,1), ('N','B',20,2), ('N','B',20,2);",
+    )
+    .execute(&mut data)
+    .await?;
+    let totals: (f64, i64, i64, i64) = sqlx::query_as(
+        "SELECT AVG(amount), COUNT(DISTINCT buyer), SUM(amount), COUNT(*) FROM sales",
+    )
+    .fetch_one(&mut data)
+    .await?;
+    assert_eq!(totals, (17.5, 2, 70, 4));
+
+    for (title, alias, expected) in [
+        ("Average", "avg", [10.0, 20.0]),
+        ("Customers", "count", [1.0, 2.0]),
+        ("Revenue", "sum", [10.0, 60.0]),
+        ("Orders", "count", [1.0, 3.0]),
+        ("Native", "avg", [10.0, 20.0]),
+    ] {
+        let saved = &cards[title];
+        assert_eq!(saved.chart_type, ChartType::Pivot);
+        assert!(saved.builder.is_none());
+        assert_eq!(saved.visual_config.y, [alias]);
+        // Only the two shops in the in-memory fixture can be returned.
+        let sql = format!(
+            "SELECT CAST(`{alias}` AS REAL) FROM ({}) ORDER BY shop",
+            saved.sql_query
+        );
+        let cells: Vec<f64> = sqlx::query_scalar(sqlx::AssertSqlSafe(sql))
+            .fetch_all(&mut data)
+            .await?;
+        assert_eq!(cells, expected, "{title}");
+        if matches!(title, "Revenue" | "Orders" | "Native") {
+            assert_eq!(saved.visual_config.totals, None, "{title}");
+        }
+    }
     Ok(())
 }
