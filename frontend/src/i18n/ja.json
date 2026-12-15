@@ -2872,7 +2872,7 @@
   "assistant.operation": "演算",
   "assistant.sum": "合計",
   "assistant.average": "平均",
-  "assistant.count": "NULL以外の値をカウント",
+  "assistant.count": "NULL以外の件数",
   "assistant.group": "値別にグループ化",
   "assistant.month": "月別にグループ化",
   "assistant.label": "アシスタントに表示する名前",
