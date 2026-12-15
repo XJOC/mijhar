@@ -2930,7 +2930,7 @@
   "editor.fit.map": "three quarters of the width and 2 rows",
   "assistant.policy": "Assistant privacy",
   "assistant.enabled": "Sharing is on. Saving changes revokes this role’s current links.",
-  "assistant.disabled": "Sharing is off for this role. Choose a source, a folder and what may be shared.",
+  "assistant.disabled": "Sharing is off. The assistant sees only the labels and operations you allow.",
   "assistant.disable": "Turn sharing off",
   "assistant.no_sql": "This role needs SQL access to an active database.",
   "assistant.no_build": "This role needs Build access to a destination folder.",

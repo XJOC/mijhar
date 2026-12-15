@@ -2930,7 +2930,7 @@
   "editor.fit.map": "Dreiviertelbreite und 2 Zeilen",
   "assistant.policy": "Datenschutz beim Assistenten",
   "assistant.enabled": "Die Freigabe ist aktiv. Wenn Sie Änderungen speichern, werden die bestehenden Verbindungen dieser Rolle aufgehoben.",
-  "assistant.disabled": "Die Freigabe ist für diese Rolle deaktiviert. Wählen Sie eine Quelle, einen Ordner und die Inhalte aus, die geteilt werden dürfen.",
+  "assistant.disabled": "Freigabe aus. Der Assistent sieht nur freigegebene Bezeichnungen und Vorgänge.",
   "assistant.disable": "Freigabe deaktivieren",
   "assistant.no_sql": "Diese Rolle benötigt SQL-Zugriff auf eine aktive Datenbank.",
   "assistant.no_build": "Diese Rolle benötigt Erstellungsrechte in einem Zielordner.",

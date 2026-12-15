@@ -2999,7 +2999,7 @@
   "editor.fit.map": "trois quarts de la largeur et 2 lignes",
   "assistant.policy": "Confidentialité de l’assistant",
   "assistant.enabled": "Le partage est activé. Si vous enregistrez des modifications, les connexions actuelles de ce rôle seront révoquées.",
-  "assistant.disabled": "Le partage est désactivé pour ce rôle. Choisissez une source, un dossier et les éléments à partager.",
+  "assistant.disabled": "Partage désactivé. Seuls les noms et les opérations autorisés sont visibles par l’assistant.",
   "assistant.disable": "Désactiver le partage",
   "assistant.no_sql": "Ce rôle doit pouvoir écrire du SQL dans une base active.",
   "assistant.no_build": "Ce rôle doit pouvoir créer du contenu dans un dossier de destination.",

@@ -2999,7 +2999,7 @@
   "editor.fit.map": "tres cuartos del ancho y 2 filas",
   "assistant.policy": "Privacidad del asistente",
   "assistant.enabled": "El uso compartido está activado. Al guardar cambios, se revocarán los vínculos actuales de este rol.",
-  "assistant.disabled": "El uso compartido está desactivado para este rol. Elija un origen de datos, una carpeta y lo que se podrá compartir.",
+  "assistant.disabled": "Uso compartido desactivado. El asistente solo ve los nombres y las operaciones que autorice.",
   "assistant.disable": "Dejar de compartir",
   "assistant.no_sql": "Este rol necesita permiso para escribir SQL en una base de datos activa.",
   "assistant.no_build": "Este rol necesita permiso para crear contenido en una carpeta de destino.",
