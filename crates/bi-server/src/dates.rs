@@ -309,18 +309,38 @@ mod tests {
     }
 
     #[test]
-    fn a_rolling_thirty_day_period_moves_both_bounds_at_local_midnight() {
-        let time_zone = off("+03:00");
-        let from = relative("@day:30").unwrap().unwrap();
-        let to = relative("@day:1").unwrap().unwrap();
-        let bounds = |now| {
-            [
-                from.resolve(at(now), time_zone),
-                to.resolve(at(now), time_zone),
-            ]
-        };
-        assert_eq!(bounds("2024-02-29 20:59:59"), ["2024-01-30", "2024-02-28"]);
-        assert_eq!(bounds("2024-02-29 21:00:00"), ["2024-01-31", "2024-02-29"]);
+    fn a_rolling_thirty_day_period_moves_its_sql_binds_at_local_midnight() {
+        use bi_engine::template::{self, BindValue};
+
+        use crate::query::filters::{FilterValues, resolve_relative, variables};
+        use crate::test_support::fixtures::date_filter;
+
+        let defined = [date_filter("from"), date_filter("to")];
+        let supplied = FilterValues::from([
+            ("from".to_owned(), vec!["@day:30".to_owned()]),
+            ("to".to_owned(), vec!["@day:1".to_owned()]),
+        ]);
+        let offset = off("+03:00");
+        let query = "SELECT day FROM orders WHERE day >= {{from}} AND day <= {{to}}";
+        for (now, from, to) in [
+            ("2024-02-29 20:59:59", "2024-01-30", "2024-02-28"),
+            ("2024-02-29 21:00:00", "2024-01-31", "2024-02-29"),
+        ] {
+            let dates = resolve_relative(&defined, &supplied, at(now), offset).unwrap();
+            let vars = variables(&defined, &dates).unwrap();
+            let rendered = template::render(query, &vars).unwrap();
+            assert_eq!(
+                rendered.sql,
+                "SELECT day FROM orders WHERE day >= ? AND day <= ?"
+            );
+            assert_eq!(
+                rendered.binds,
+                [
+                    BindValue::Date(from.to_owned()),
+                    BindValue::Date(to.to_owned())
+                ]
+            );
+        }
     }
 
     #[test]
