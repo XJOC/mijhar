@@ -337,7 +337,7 @@ async fn oidc_only_closes_both_local_forms_and_keeps_provider_sign_in() {
 }
 
 #[tokio::test]
-async fn connector_login_issues_a_restricted_session() {
+async fn retired_connector_login_cannot_issue_any_session() {
     let (_dir, state) = test_support::state().await.unwrap();
     user_with_password(&state, "mcp@x.com", Role::Admin).await;
     let mut request = api_request(
@@ -350,7 +350,6 @@ async fn connector_login_issues_a_restricted_session() {
         .headers_mut()
         .insert("x-mijhar-client", "mcp".parse().unwrap());
     let response = send(&state, request).await.unwrap();
-    assert_eq!(response.status, StatusCode::OK);
-    let cookie = response.set_cookies[0].split(';').next().unwrap();
-    assert!(cookie.starts_with("mijhar_session=mcp."));
+    assert_eq!(response.status, StatusCode::FORBIDDEN);
+    assert!(response.set_cookies.is_empty());
 }

@@ -77,6 +77,10 @@ pub(super) async fn sign_in(
     headers: HeaderMap,
     JsonBody(input): JsonBody<Credentials>,
 ) -> Result<(CookieJar, Json<MeResponse>), AppError> {
+    // Retired connector logins must never silently acquire a browser cookie.
+    if headers.contains_key("x-mijhar-client") {
+        return Err(AppError::Forbidden);
+    }
     if !Provider::load(&state).await?.password_enabled() {
         return Err(StoreError::NotFound.into());
     }
@@ -92,10 +96,7 @@ pub(super) async fn sign_in(
     }
     state.attempts.succeeded(&input.email);
     tracing::info!(user_id = user.id, "signed in with a password");
-    let connector = headers
-        .get("x-mijhar-client")
-        .is_some_and(|value| value == "mcp");
-    let cookie = session::start_for(&state.pool, user.id, connector).await?;
+    let cookie = session::start(&state.pool, user.id).await?;
     let me = MeResponse::from(user);
     Ok((jar.add(cookie), Json(me)))
 }

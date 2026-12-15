@@ -1,7 +1,6 @@
 use std::time::Duration;
 
-use axum::extract::{FromRequestParts, NestedPath};
-use axum::http::Method;
+use axum::extract::FromRequestParts;
 use axum::http::request::Parts;
 use axum_extra::extract::cookie::{Cookie, CookieJar};
 use bi_store::models::User;
@@ -22,24 +21,6 @@ const SESSION_TTL: Duration = Duration::from_secs(7 * 24 * 3600);
 const SESSION_ID_BYTES: usize = 32;
 const MCP_PREFIX: &str = "mcp.";
 
-// The prefix is part of the hashed credential. Removing it cannot upgrade
-// an integration session to a browser session.
-fn connector_route(parts: &Parts) -> bool {
-    let prefix = parts.extensions.get::<NestedPath>().map(NestedPath::as_str);
-    let path = parts.uri.path();
-    match (&parts.method, prefix) {
-        (&Method::GET, Some("/api/v1")) => {
-            path == "/workspace/tree"
-                || path
-                    .strip_prefix("/projects/")
-                    .and_then(|tail| tail.strip_suffix("/schema"))
-                    .is_some_and(|id| id.parse::<i64>().is_ok())
-        }
-        (&Method::POST, Some("/api/v1/admin")) => path == "/drafts/preview",
-        _ => false,
-    }
-}
-
 /// The user behind a valid session cookie. Extracting it fails with
 /// `401 unauthenticated` when the cookie is missing, unknown or expired, or
 /// when the user has been deactivated.
@@ -58,7 +39,7 @@ impl FromRequestParts<AppState> for CurrentUser {
         let session = sessions::find_active(&state.pool, &stored_id(id))
             .await?
             .ok_or(AppError::Unauthenticated)?;
-        if id.starts_with(MCP_PREFIX) && !connector_route(parts) {
+        if id.starts_with(MCP_PREFIX) {
             return Err(AppError::Forbidden);
         }
         Ok(Self(session.user))
@@ -82,18 +63,7 @@ impl FromRequestParts<AppState> for AdminUser {
 
 /// Stores a new session for `user_id` and returns the cookie that carries it.
 pub async fn start(pool: &SqlitePool, user_id: i64) -> Result<Cookie<'static>, AppError> {
-    start_for(pool, user_id, false).await
-}
-
-pub(super) async fn start_for(
-    pool: &SqlitePool,
-    user_id: i64,
-    connector: bool,
-) -> Result<Cookie<'static>, AppError> {
-    let mut id = new_session_id()?;
-    if connector {
-        id.insert_str(0, MCP_PREFIX);
-    }
+    let id = new_session_id()?;
     let expires_at = Utc::now().naive_utc() + SESSION_TTL;
     sessions::create(pool, &stored_id(&id), user_id, expires_at).await?;
     cookie::build(SESSION_COOKIE, id, SESSION_PATH, SESSION_TTL)
@@ -211,21 +181,21 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn even_an_admin_connector_session_is_limited_to_the_three_read_tools() {
+    async fn even_an_existing_admin_connector_session_is_retired() {
         let (_dir, state) = test_support::state().await.unwrap();
         let admin = fixtures::user(&state.pool, "admin@x.com", "Admin", Role::Admin)
             .await
             .unwrap();
-        let session = start_for(&state.pool, admin.id, true).await.unwrap();
-        let cookie = format!("{SESSION_COOKIE}={}", session.value());
+        let old = format!("{MCP_PREFIX}{}", new_session_id().unwrap());
+        let end = Utc::now().naive_utc() + SESSION_TTL;
+        sessions::create(&state.pool, &stored_id(&old), admin.id, end)
+            .await
+            .unwrap();
+        let cookie = format!("{SESSION_COOKIE}={old}");
         for (method, path, status) in [
-            (Method::GET, "workspace/tree", StatusCode::OK),
-            (Method::GET, "projects/123/schema", StatusCode::NOT_FOUND),
-            (
-                Method::POST,
-                "admin/drafts/preview",
-                StatusCode::UNPROCESSABLE_ENTITY,
-            ),
+            (Method::GET, "workspace/tree", StatusCode::FORBIDDEN),
+            (Method::GET, "projects/123/schema", StatusCode::FORBIDDEN),
+            (Method::POST, "admin/drafts/preview", StatusCode::FORBIDDEN),
             (Method::POST, "admin/questions", StatusCode::FORBIDDEN),
             (Method::GET, "questions", StatusCode::FORBIDDEN),
             (Method::POST, "admin/drafts/import/a", StatusCode::FORBIDDEN),
