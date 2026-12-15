@@ -53,9 +53,14 @@ async fn preview_and_retries_keep_question_order_and_bind_every_database_and_tab
     let retry = w.post(&w.admin, &url, draft.clone()).await;
     assert_eq!(retry.body, result.body);
     assert_eq!(w.counts().await, (2, 1, 2));
-    let rows:Vec<(String,String,i64)>=sqlx::query_as(
-        "SELECT t.name,q.title,q.project_id FROM dashboard_tabs t JOIN widgets w ON w.tab_id=t.id JOIN questions q ON q.id=w.question_id ORDER BY t.position"
-    ).fetch_all(&w.state.pool).await.unwrap();
+    let rows: Vec<(String, String, i64)> = sqlx::query_as(
+        "SELECT t.name,q.title,q.project_id FROM dashboard_tabs t \
+         JOIN widgets w ON w.tab_id=t.id JOIN questions q ON q.id=w.question_id \
+         ORDER BY t.position",
+    )
+    .fetch_all(&w.state.pool)
+    .await
+    .unwrap();
     assert_eq!(
         rows,
         vec![
@@ -136,5 +141,40 @@ async fn a_draft_cannot_confuse_aliases_engines_or_tabs() {
         w.post(&w.admin, PREVIEW, single).await.status,
         StatusCode::OK
     );
+    assert_eq!(w.counts().await, (0, 0, 0));
+}
+
+#[tokio::test]
+async fn tabs_can_share_one_source_or_use_different_engines() {
+    let w = World::new().await;
+    let mut draft = w.two_sources().await;
+    sqlx::query("UPDATE projects SET kind = 'sqlite' WHERE id = ?")
+        .bind(draft["questions"][1]["project_id"].as_i64().unwrap())
+        .execute(&w.state.pool)
+        .await
+        .unwrap();
+    draft["questions"][1]["engine"] = json!("sqlite");
+    let mixed = w.post(&w.admin, PREVIEW, draft.clone()).await;
+    assert_eq!(mixed.status, StatusCode::OK, "{mixed:?}");
+    assert_eq!(mixed.body["sources"].as_array().unwrap().len(), 2);
+
+    draft["questions"][1]["source"] = json!("Sales");
+    draft["questions"][1]["project_id"] = json!(w.project);
+    let mismatch = w.post(&w.admin, PREVIEW, draft.clone()).await;
+    assert_eq!(mismatch.status, StatusCode::UNPROCESSABLE_ENTITY);
+    draft["questions"][1]["engine"] = json!("mysql");
+    let single = w.post(&w.admin, PREVIEW, draft.clone()).await;
+    assert_eq!(single.status, StatusCode::OK, "{single:?}");
+    assert_eq!(single.body["sources"].as_array().unwrap().len(), 1);
+    assert_ne!(mixed.body["fingerprint"], single.body["fingerprint"]);
+
+    let mut extra = draft["questions"][1].clone();
+    extra["ref"] = json!("third");
+    draft["questions"].as_array_mut().unwrap().push(extra);
+    let mut place = draft["placements"][1].clone();
+    place["question_ref"] = json!("third");
+    draft["placements"].as_array_mut().unwrap().push(place);
+    let duplicate = w.post(&w.admin, PREVIEW, draft).await;
+    assert_eq!(duplicate.status, StatusCode::UNPROCESSABLE_ENTITY);
     assert_eq!(w.counts().await, (0, 0, 0));
 }
