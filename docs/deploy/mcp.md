@@ -18,7 +18,7 @@
 
 ## لوحة بتبويبات أو بأكثر من قاعدة
 
-استخدم نسخة من مجهر والموصل تدعم النسخة ٢ من المسودات. يدعم إصدار مجهر ٢٫٨٫١ النسخة ١ فقط، وهي لوحة بلا تبويبات على قاعدة واحدة. يستمر الموصل بإنتاج النسخة ١ لهذا النوع من اللوحات.
+استخدم مجهر والموصل من إصدار ٢٫٩٫٠ أو أحدث لدعم النسخة ٢ من المسودات. يدعم إصدار مجهر ٢٫٨٫١ النسخة ١ فقط، وهي لوحة بلا تبويبات على قاعدة واحدة. يستمر الموصل بإنتاج النسخة ١ لهذا النوع من اللوحات.
 
 > جهّز لوحة بتبويبي «المبيعات» و«المرتجعات». استخدم قاعدة المتجر للسؤال الأول وقاعدة المحاسبة للثاني. وضّح لي خارج الملف أي قاعدة أختار لكل مصدر عند فتح المسودة.
 
@@ -68,7 +68,7 @@ The file omits destination IDs. Changing the folder or database in Mijhar trigge
 | `mijhar_schema` | `project_id`, optional `table` and `offset` | Table names, or columns and foreign keys for an exact table name |
 | `mijhar_preview` | `folder_id`, `project_id`, `title`, 1–24 `questions`, optional `description` and `filters` | Destination names and a portable `draft` for review |
 
-For tabs or multiple databases, use a connector and a server that both support version 2 drafts. Mijhar 2.8.1 supports only version 1. The connector still produces version 1 for a single database without tabs.
+For tabs or multiple databases, use the connector and server from Mijhar 2.9.0 or later. Mijhar 2.8.1 supports only version 1. The connector still produces version 1 for a single database without tabs.
 
 Override the default `project_id` on individual questions to use another database with SQL access. Each query uses one database. For tabs, supply `tab` on every question and use at least two names. Tabs follow the first appearance of each name. Keep the returned `sources` list beside the file to match each label to a distinct database during import. Use the local database ID to tell identical names apart on the same installation. IDs can differ on another server.
 
