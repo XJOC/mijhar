@@ -71,9 +71,13 @@
   "v2.8.1": [
     ["Search by join column", "البحث باسم عمود الربط"]
   ],
-  "v2.9.0": [
+  "v2.10.0": [
     ["Multi-database dashboard drafts", "مسودة لوحة من عدة قواعد"],
     ["Tabbed dashboard drafts", "تبويبات ضمن مسودة اللوحة"],
-    ["Question reuse explanations in import reports", "تفسير إعادة استخدام الأسئلة في تقرير النقل"]
+    ["Question reuse explanations in import reports", "تفسير إعادة استخدام الأسئلة في تقرير النقل"],
+    ["Rolling date defaults on imported dashboards", "فترات افتراضية متحركة في اللوحات المنقولة"],
+    ["Role-based sharing of assistant metrics", "مشاركة مقاييس المساعد حسب الدور"],
+    ["Private review of assistant dashboard proposals", "مراجعة خاصة لمقترحات لوحات المساعد"],
+    ["Review of suggested question and dashboard edits", "مراجعة تعديلات المساعد على الأسئلة واللوحات"]
   ]
 }
