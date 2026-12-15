@@ -15,8 +15,7 @@ import { supportedOrigin } from './setup';
 const linkKey = ['assistant-link'];
 const actionClass = 'min-h-field h-auto! whitespace-normal! py-1.5 max-phone:min-h-11';
 
-function useLink() {
-  const client = useQueryClient();
+function useStatus() {
   const query = useQuery({
     queryKey: linkKey, queryFn: ({ signal }) => options(signal), gcTime: 0, staleTime: 0,
     refetchOnWindowFocus: true, refetchInterval: q => q.state.data?.grant ? 15000 : false,
@@ -34,6 +33,15 @@ function useLink() {
     return () => clearTimeout(timer);
   }, [generation, seconds, dataUpdatedAt, refetch]);
 
+  const expired = data?.expired || (generation !== undefined && elapsed === generation);
+  const active = expired || query.isError ? null : data?.grant ?? null;
+  return { query, active, expired };
+}
+
+function useLink() {
+  const client = useQueryClient();
+  const { query, active, expired } = useStatus();
+  const { data, refetch } = query;
   // Only the creation view can consume the credential. Neither query nor mutation data gets it.
   const secret = useRef<string | null>(null);
   const remove = useMutation({
@@ -55,15 +63,17 @@ function useLink() {
       }
     },
   });
-  const expired = data?.expired || (generation !== undefined && elapsed === generation);
-  const active = expired || query.isError ? null : data?.grant ?? null;
-  const delivering = !!active && active.generation === create.data;
+  const { data: issued, reset } = create;
+  const delivering = !!active && active.generation === issued;
   useEffect(() => {
-    if (!delivering) return;
-    const clear = () => { secret.current = null; };
-    window.addEventListener('pagehide', clear);
-    return () => { clear(); window.removeEventListener('pagehide', clear); };
-  }, [delivering]);
+    if (!issued) return;
+    if (!delivering) {
+      secret.current = null;
+      reset();
+      return;
+    }
+    return () => { secret.current = null; };
+  }, [delivering, issued, reset]);
   function take() {
     const token = secret.current;
     secret.current = null;
@@ -90,6 +100,9 @@ function PrivateFile({ link }: { link: Link }) {
     window.addEventListener('pagehide', leave);
     return () => { clear(); window.removeEventListener('pagehide', leave); };
   }, [reset]);
+  useEffect(() => {
+    if (visible) field.current?.focus();
+  }, [visible]);
   function reveal() {
     const token = link.take();
     if (!field.current || !token) return;
@@ -106,7 +119,7 @@ function PrivateFile({ link }: { link: Link }) {
       <p className="text-label text-muted">{t('assistant.private_file')}</p>
       {!visible && <Button variant="primary" className={actionClass} onClick={reveal}>{t('assistant.show')}</Button>}
       <textarea ref={field} hidden={!visible} dir="ltr" autoComplete="off" spellCheck={false} readOnly rows={6}
-        aria-label={t('assistant.file')} className={`${inputClass} min-h-30 font-mono text-mono-small`}
+        aria-label={t('assistant.file')} className={`${inputClass} min-h-30 field-sizing-content font-mono text-mono-small`}
         onFocus={e => e.currentTarget.select()} />
     </Dialog>
   );
@@ -189,7 +202,14 @@ function Content({ link, setup, review }: { link: Link; setup?: ReactNode; revie
     return (
       <div className="grid justify-items-start gap-3 text-control">
         {query.isError && !isForbidden(query.error) ? <RequestError error={query.error} /> : <p>{t('assistant.closed')}</p>}
-        <Button disabled={query.isFetching} onClick={() => void query.refetch()}>{t('action.retry')}</Button>
+        <div className="flex flex-wrap gap-2">
+          <Button disabled={query.isFetching} onClick={() => void query.refetch()}>{t('action.retry')}</Button>
+          {query.isError && !link.remove.isSuccess && (
+            <Button disabled={link.busy} variant="danger" onClick={() => link.remove.mutate()}>{t('assistant.revoke')}</Button>
+          )}
+        </div>
+        {link.remove.isSuccess && <p role="status">{t('assistant.revoked')}</p>}
+        <RequestError error={link.remove.error} />
       </div>
     );
   }
