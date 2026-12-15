@@ -168,3 +168,14 @@ test('the connector checks every destination and rejects partial or invalid tab 
   assert.equal(accepted.draft.version, 2);
   assert.equal(accepted.draft.questions[0].source, accepted.draft.questions[1].source);
 });
+
+test('each explicit question destination overrides an unused default without granting schema access', async () => {
+  const { client, requests } = fixture();
+  const result = await callTool(client, 'mijhar_preview', {
+    ...draft, project_id: 7, questions: [{ ...question, project_id: 4 }],
+  });
+  assert.equal(result.draft.version, 1);
+  assert.equal(requests[0].questions[0].project_id, 4);
+  await assert.rejects(callTool(client, 'mijhar_schema', { project_id: 7 }), /available database/);
+  assert.equal(requests.length, 1);
+});

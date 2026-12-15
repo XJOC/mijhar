@@ -192,7 +192,9 @@ export async function callTool(client, name, args) {
   validate(tool.inputSchema, args);
   const targets = destinations(await client.workspace());
   if (name === 'mijhar_workspace') return page(targets, args.offset);
-  if (!targets.some(item => item.project_id === args.project_id)) throw new ToolError('Choose an available database.');
-  if (name === 'mijhar_schema') return schema(client, args);
+  if (name === 'mijhar_schema') {
+    if (!targets.some(item => item.project_id === args.project_id)) throw new ToolError('Choose an available database.');
+    return schema(client, args);
+  }
   return preview(client, args, targets);
 }
