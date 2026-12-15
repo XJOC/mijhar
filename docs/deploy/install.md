@@ -106,14 +106,17 @@ The file holds secrets: only root and the `mijhar` group should be able to read 
 
 ## 4. Install the binary with systemd
 
-Stable releases from 2.9.0 also attach `release-history.json` with performance samples and package sizes.
+From the [releases page](https://github.com/XJOC/mijhar/releases), download `SHA256SUMS` and one archive for your CPU (`amd64` or `arm64`). Choose `.tar.xz` for a smaller download when offered. It requires `xz` to unpack. The `.tar.gz` archive works with gzip. Both contain the same executable, service file and license.
 
-Each release carries two archives, `mijhar-<version>-linux-amd64.tar.gz` and `mijhar-<version>-linux-arm64.tar.gz`, and a `SHA256SUMS` file, at <https://github.com/XJOC/mijhar/releases>. Download the one for your CPU, check it, and unpack it:
+When available, `release-history.json` records performance samples and the sizes of the gzip archives for comparison across releases.
+
+In a new directory containing only those two downloaded files, verify the archive before extracting it. GNU tar detects both formats automatically.
 
 ```sh
-sha256sum --check --ignore-missing SHA256SUMS
-tar -xzf mijhar-v2.0.0-linux-amd64.tar.gz
-cd mijhar-v2.0.0-linux-amd64
+sha256sum --check --ignore-missing SHA256SUMS &&
+  tar -xf mijhar-*-linux-*.tar.* &&
+  cd mijhar-*-linux-*/ &&
+  ./mijhar --version
 ```
 
 The folder holds `mijhar` and `mijhar.service`. With your `mijhar.env` in the same folder:

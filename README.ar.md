@@ -7,7 +7,7 @@
 **منصّة خفيفة لتحليل البيانات على خادمك.**
 
 بديل لـ Metabase للقراءة فقط، يتحدث لغتك، ويدعم الكتابة من اليمين إلى اليسار.<br />
-[نزّل مِجهَر ٢٫٩٫٠ لنظام Linux](https://github.com/XJOC/mijhar/releases/tag/v2.9.0).
+[نزّل آخر إصدار مستقر من مِجهَر لنظام Linux](https://github.com/XJOC/mijhar/releases/latest).
 
 [![الإصدار](https://img.shields.io/github/v/release/XJOC/mijhar?style=flat-square&color=4cb5d5&label=الإصدار)](https://github.com/XJOC/mijhar/releases)
 [![الرخصة](https://img.shields.io/badge/الرخصة-MIT-4cb5d5?style=flat-square)](LICENSE)
@@ -111,9 +111,11 @@ docker run -d --name mijhar --restart unless-stopped -p 127.0.0.1:8080:8080 -v m
 
 </details>
 
-## جديد ٢٫٩٫٠
+## قيد التطوير
 
-استورد مسودة لوحة بتبويبات وأسئلة من أكثر من قاعدة. يوضّح تقرير النقل من Metabase سبب إعادة استخدام كل سؤال مطابق. انخفض وسيط اكتمال لوحة من ٣٢ بطاقة رقمية على الحاسوب من ١٨٢٫٩٥ إلى ١٥٠٫٣ ملّي ثانية في [٤٠ مقارنة](docs/reports/board-speed.md). [تفاصيل الإصدار](docs/releases/v2.9.0.md) · [٢٫٨٫١](docs/releases/v2.8.1.md) · [٢٫٨٫٠](docs/releases/v2.8.0.md)
+يدعم [الإصدار المستقر](https://github.com/XJOC/mijhar/releases/latest) استيراد مسودة من قاعدة واحدة بلا تبويبات. تتوفر التغييرات التالية في فرع `main`.
+
+استورد مسودة لوحة بتبويبات وأسئلة من أكثر من قاعدة. يوضّح تقرير النقل من Metabase سبب إعادة استخدام كل سؤال مطابق. انخفض وسيط اكتمال لوحة من ٣٢ بطاقة رقمية على الحاسوب من ١٨٢٫٩٥ إلى ١٥٠٫٣ ملّي ثانية في [٤٠ مقارنة](docs/reports/board-speed.md). [مسودة ملاحظات الإصدار](docs/releases/v2.9.0.md) · [٢٫٨٫١](docs/releases/v2.8.1.md) · [٢٫٨٫٠](docs/releases/v2.8.0.md)
 
 للترقية من إصدار أقدم، راجع ملاحظات [٢٫٧٫١](docs/releases/v2.7.1.md) و[٢٫٧٫٠](docs/releases/v2.7.0.md) و[٢٫٦٫٠](docs/releases/v2.6.0.md) و[٢٫٥٫٠](docs/releases/v2.5.0.md)، وفيها طريقة الترقية من ٢٫٣٫٢ أو ٢٫٣٫٣ أو ٢٫٤٫٠. [انسخ قاعدة مِجهَر احتياطيًا قبل الترقية](docs/deploy/backup.md).
 
@@ -147,13 +149,13 @@ docker exec -it mijhar mijhar import-metabase --url https://metabase.example.com
 
 <table dir="rtl">
   <thead>
-    <tr><th>المجال</th><th>الحالة في ٢٫٩٫٠</th></tr>
+    <tr><th>المجال</th><th>الحالة في فرع <span dir="ltr">main</span></th></tr>
   </thead>
   <tbody>
     <tr><td>دعم قواعد البيانات</td><td>يشترك MySQL وMariaDB في محرك اتصال واحد، وإلى جانبه محرك لكلٍّ من PostgreSQL وSQLite. <a href="docs/deploy/install.md">دليل الاتصال</a></td></tr>
     <tr><td>مزايا مختارة من Metabase</td><td>تبويبات اللوحة، ومنشئ الأسئلة، وقيم الفلاتر من القاعدة، وفتح التفاصيل من الرسم، والتنبيهات، وتصدير Excel وPDF، والروابط العامة. <a href="docs/deploy/metabase.md">نطاق النقل</a></td></tr>
     <tr><td>التثبيت والوصول</td><td>صورة Docker وحزم Linux، وإعداد من المتصفح، ودخول بكلمة مرور أو عبر Google، وصلاحيات الأدوار للمجلدات والقواعد.</td></tr>
-    <tr><td>مساحة العمل في الإصدار الثاني</td><td>سحب البطاقات وتغيير حجمها، وهوية المؤسسة، والتقارير المجدولة، وسجل الاستعلامات، وبحث <span dir="ltr">⌘K</span>. يدعم الإصدار مسودات متعددة القواعد والتبويبات. <a href="docs/releases/v2.9.0.md">ملاحظات ٢٫٩٫٠</a></td></tr>
+    <tr><td>مساحة العمل في الإصدار الثاني</td><td>سحب البطاقات وتغيير حجمها، وهوية المؤسسة، والتقارير المجدولة، وسجل الاستعلامات، وبحث <span dir="ltr">⌘K</span>. يدعم الإصدار مسودات متعددة القواعد والتبويبات. <a href="docs/releases/v2.9.0.md">مسودة ملاحظات الإصدار</a></td></tr>
     <tr><td>أداء اللوحات</td><td>بلغ وسيط اكتمال عرض ٣٢ بطاقة رقمية على الحاسوب ١٥٠٫٣ ملّي ثانية والهدف ١٥٠. <a href="docs/reports/board-speed.md">نتائج القياس</a></td></tr>
   </tbody>
 </table>

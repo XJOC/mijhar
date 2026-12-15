@@ -1,11 +1,13 @@
+use bi_store::builder::MeasureFn;
 use bi_store::json_fields::PivotTotals;
 use bi_store::models::ChartType;
 use serde_json::{Value, json};
 
-use crate::builder::Output;
+use crate::builder::{self, Output};
 use crate::charts::{Change, Chart, Ignored, chart};
+use crate::classify::{Target, Targets};
 use crate::export::Card;
-use crate::mbql::Unfit;
+use crate::mbql::{Catalog, Context, Unfit};
 
 fn card(display: &str, settings: Value) -> Card {
     serde_json::from_value(json!({
@@ -168,4 +170,113 @@ fn a_translated_pivot_requires_both_named_breakouts_and_one_named_measure() {
     output.aggregations = 2;
     table(chart(&pivot, Some(&output)));
     table(chart(&card("waterfall", json!({})), Some(&output)));
+}
+
+const HIDDEN_TOTALS: PivotTotals = PivotTotals {
+    rows: false,
+    cols: false,
+};
+
+fn translated_pivot(func: &str, value: &str) -> (Card, Output) {
+    let catalog = Catalog::from_json(
+        json!([
+            {"id": 1, "name": "district", "table_id": 10, "base_type": "type/Text"},
+            {"id": 2, "name": "year", "table_id": 10, "base_type": "type/Text"},
+            {"id": 3, "name": "amount", "table_id": 10, "base_type": "type/Integer"}
+        ]),
+        json!([{"id": 10, "name": "sales", "db_id": 2}]),
+    );
+    let measure = if func == "count" {
+        json!(["count", {}])
+    } else {
+        json!([func, {}, ["field", {}, 3]])
+    };
+    let mut card = card(
+        "pivot",
+        json!({"pivot_table.column_split":{
+            "rows":["district"], "columns":["year"], "values":[value]
+        }}),
+    );
+    card.database_id = Some(2);
+    card.dataset_query = Some(
+        serde_json::from_value(json!({
+            "lib/type": "mbql/query", "database": 2, "stages": [{
+                "source-table": 10,
+                "breakout": [["field", {}, 1], ["field", {}, 2]],
+                "aggregation": [measure]
+            }]
+        }))
+        .unwrap(),
+    );
+    let target = Target::mysql(1, "shop".into(), "shop".into());
+    let ctx = Context::new(&catalog, std::slice::from_ref(&card));
+    let output = builder::translate(&card, &[], &ctx, &Targets::from([(2, target)]))
+        .unwrap()
+        .builder
+        .unwrap();
+    (card, output)
+}
+
+#[test]
+fn a_translated_pivot_only_shows_totals_that_sum_its_cells() {
+    for (func, value, kind, hides_totals) in [
+        ("avg", "avg", MeasureFn::Avg, true),
+        ("distinct", "count", MeasureFn::Distinct, true),
+        ("min", "min", MeasureFn::Min, true),
+        ("max", "max", MeasureFn::Max, true),
+        ("count", "count", MeasureFn::Count, false),
+        ("sum", "sum", MeasureFn::Sum, false),
+    ] {
+        let (card, output) = translated_pivot(func, value);
+        assert_eq!(output.definition.as_ref().unwrap().measures[0].func, kind);
+        let result = chart(&card, Some(&output));
+        assert_eq!(result.chart_type, ChartType::Pivot, "{func}");
+        assert_eq!(result.config.x.as_deref(), Some("district"));
+        assert_eq!(result.config.col_col.as_deref(), Some("year"));
+        assert_eq!(result.config.y, [value]);
+        assert_eq!(
+            result.config.totals,
+            hides_totals.then_some(HIDDEN_TOTALS),
+            "{func}"
+        );
+        assert_eq!(
+            result.ignored.as_slice(),
+            hides_totals.then_some(Ignored::ChartOptions).as_slice()
+        );
+    }
+}
+
+#[test]
+fn a_pivot_reports_omission_only_if_a_total_was_visible() {
+    let (mut card, output) = translated_pivot("avg", "avg");
+    for show_column_totals in [true, false] {
+        let settings = &mut card.visualization_settings.extra;
+        settings.insert("pivot_table.show_row_totals".into(), json!(false));
+        settings.insert(
+            "pivot_table.show_column_totals".into(),
+            json!(show_column_totals),
+        );
+        let result = chart(&card, Some(&output));
+        assert_eq!(result.config.totals, Some(HIDDEN_TOTALS));
+        assert_eq!(
+            result.ignored.as_slice(),
+            show_column_totals
+                .then_some(Ignored::ChartOptions)
+                .as_slice()
+        );
+    }
+}
+
+#[test]
+fn a_pivot_keeps_totals_without_a_matching_measure_definition() {
+    let (card, mut output) = translated_pivot("avg", "avg");
+    output.definition.as_mut().unwrap().measures[0].alias = "other".into();
+    let mismatched = chart(&card, Some(&output));
+    output.definition = Err(Unfit::Shape("a test question"));
+    let missing = chart(&card, Some(&output));
+    for result in [mismatched, missing, chart(&card, None)] {
+        assert_eq!(result.chart_type, ChartType::Pivot);
+        assert_eq!(result.config.totals, None);
+        assert!(result.ignored.is_empty());
+    }
 }

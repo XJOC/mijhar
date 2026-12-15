@@ -1,5 +1,5 @@
 # Builds the release artifacts when a version tag is pushed:
-#   - a Linux binary tarball per architecture, attached to the GitHub release
+#   - gzip and XZ Linux archives per architecture, attached to the GitHub release
 #   - a Docker image per architecture, merged into one multi-arch tag on ghcr.io
 # Each architecture builds on a native runner: Rust under QEMU emulation takes hours.
 name: release
@@ -86,6 +86,20 @@ jobs:
           cp target/release/mijhar deploy/mijhar.service LICENSE "$name"/
           tar -czf "$name.tar.gz" "$name"
 
+      - name: Build and verify the smaller download
+        shell: bash
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          node --test scripts/release-xz.test.mjs
+          name="mijhar-${TAG}-linux-${{ matrix.arch }}"
+          node scripts/release-xz.mjs "$name"
+          xz -t "$name.tar.xz"
+          xz -dc "$name.tar.xz" | cmp - <(gzip -dc "$name.tar.gz")
+          check=$(mktemp -d)
+          tar -xJf "$name.tar.xz" -C "$check"
+          "$check/$name/mijhar" --version
+
       - name: Measure the stable Linux arm64 executable
         if: matrix.arch == 'arm64' && !contains(github.ref_name, '-')
         env:
@@ -100,6 +114,7 @@ jobs:
           name: binary-${{ matrix.arch }}
           path: |
             mijhar-*.tar.gz
+            mijhar-*.tar.xz
             release-samples.json
           if-no-files-found: error
 
@@ -219,7 +234,10 @@ jobs:
           TAG: ${{ github.ref_name }}
           PRERELEASE: ${{ needs.version.outputs.prerelease }}
         run: |
-          files=(mijhar-*.tar.gz)
+          files=()
+          for arch in amd64 arm64; do
+            files+=("mijhar-${TAG}-linux-${arch}.tar.gz" "mijhar-${TAG}-linux-${arch}.tar.xz")
+          done
           flags=()
           notes="docs/releases/${TAG}.md"
           if [ "$PRERELEASE" = "true" ]; then

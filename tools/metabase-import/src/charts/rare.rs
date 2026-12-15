@@ -4,6 +4,7 @@
 #[cfg(test)]
 mod tests;
 
+use bi_store::builder::MeasureFn;
 use bi_store::json_fields::{PivotTotals, VisualConfig};
 use bi_store::models::ChartType;
 use bi_store::widget_rules::visual_config_fits;
@@ -12,10 +13,13 @@ use serde_json::Value;
 use crate::builder::Output;
 use crate::export::{Card, OMITTED, VisualizationSettings};
 
-pub(super) fn chart(card: &Card, output: Option<&Output>) -> Option<(ChartType, VisualConfig)> {
+pub(super) fn chart(
+    card: &Card,
+    output: Option<&Output>,
+) -> Option<(ChartType, VisualConfig, bool)> {
     let settings = &card.visualization_settings;
     let options = &settings.extra;
-    let (kind, config) = match card.display.as_str() {
+    let (kind, mut config) = match card.display.as_str() {
         "pivot" => (ChartType::Pivot, pivot(settings)?),
         "sankey" => (
             ChartType::Sankey,
@@ -48,7 +52,8 @@ pub(super) fn chart(card: &Card, output: Option<&Output>) -> Option<(ChartType, 
     if !visual_config_fits(kind, &config) || output.is_some_and(|o| !fits_output(&config, o)) {
         return None;
     }
-    Some((kind, config))
+    let omitted_totals = kind == ChartType::Pivot && hide_incorrect_totals(&mut config, output);
+    Some((kind, config, omitted_totals || has_omissions(card)))
 }
 
 // Unlike export::columns, never filter out an unrecognised list member.
@@ -88,6 +93,32 @@ fn pivot(settings: &VisualizationSettings) -> Option<VisualConfig> {
         totals,
         ..Default::default()
     })
+}
+
+fn hide_incorrect_totals(config: &mut VisualConfig, output: Option<&Output>) -> bool {
+    let Some(definition) = output.and_then(|output| output.definition.as_ref().ok()) else {
+        return false;
+    };
+    let [measure] = definition.measures.as_slice() else {
+        return false;
+    };
+    // The reader sums cells, which cannot reproduce these aggregates over a margin.
+    if config.y.first() == Some(&measure.alias)
+        && matches!(
+            measure.func,
+            MeasureFn::Avg | MeasureFn::Distinct | MeasureFn::Min | MeasureFn::Max
+        )
+        && config
+            .totals
+            .is_none_or(|totals| totals.rows || totals.cols)
+    {
+        config.totals = Some(PivotTotals {
+            rows: false,
+            cols: false,
+        });
+        return true;
+    }
+    false
 }
 
 fn waterfall(settings: &VisualizationSettings) -> Option<VisualConfig> {
@@ -139,7 +170,7 @@ fn fits_output(config: &VisualConfig, output: &Output) -> bool {
         .all(unique)
 }
 
-pub(super) fn has_omissions(card: &Card) -> bool {
+fn has_omissions(card: &Card) -> bool {
     let settings = &card.visualization_settings;
     let prefix = if card.display == "pivot" {
         "pivot_table"
