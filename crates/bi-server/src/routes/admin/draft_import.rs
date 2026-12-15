@@ -5,6 +5,8 @@
 mod tests;
 mod validation;
 
+use std::collections::HashMap;
+
 use axum::extract::{DefaultBodyLimit, State};
 use axum::routing::post;
 use axum::{Json, Router};
@@ -33,6 +35,14 @@ struct Preview {
     fingerprint: String,
     folder_name: String,
     project_name: String,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    sources: Vec<Source>,
+}
+
+#[derive(Serialize)]
+struct Source {
+    source: String,
+    project_name: String,
 }
 
 struct Reviewed {
@@ -42,21 +52,42 @@ struct Reviewed {
 }
 
 async fn review(user: &BuildUser, state: &AppState, draft: Draft) -> Result<Reviewed, AppError> {
-    let (folder_id, project_id) = draft.destination()?;
+    let (folder_id, bindings) = draft.destinations()?;
     user.require_folder(folder_id)?;
-    let project = user.used_database(&state.pool, project_id).await?;
-    crate::routes::build::require_no_sql(!user.writes_sql(project_id))?;
+    let mut projects = HashMap::new();
+    let mut sources = Vec::new();
+    for binding in &bindings {
+        let project = user.used_database(&state.pool, binding.project_id).await?;
+        crate::routes::build::require_no_sql(!user.writes_sql(project.id))?;
+        require(project.is_active && project.kind == binding.engine)?;
+        if let Some(source) = binding.source {
+            sources.push(Source {
+                source: source.to_owned(),
+                project_name: project.name.clone(),
+            });
+        }
+        projects.insert(project.id, project);
+    }
+    let first = bindings.first().ok_or(AppError::InvalidInput)?;
+    let project = projects
+        .get(&first.project_id)
+        .ok_or(AppError::InvalidInput)?;
     let folder = folders::get(&state.pool, folder_id).await?;
-    require(project.is_active && project.kind == draft.engine)?;
-    // Hash the typed input so whitespace and object key order do not change a retry.
-    let input = serde_json::to_vec(&(user.user.id, &folder.name, &project.name, &draft))
-        .map_err(|_| AppError::Internal("draft encoding"))?;
-    let (board, cards) = draft.validate(&project)?;
+    // Keep the v1 bytes stable for retries across upgrades. V2 binds every
+    // database name in first-use order, independent of hash map ordering.
+    let input = if sources.is_empty() {
+        serde_json::to_vec(&(user.user.id, &folder.name, &project.name, &draft))
+    } else {
+        serde_json::to_vec(&(user.user.id, &folder.name, &sources, &draft))
+    }
+    .map_err(|_| AppError::Internal("draft encoding"))?;
+    let (board, cards) = draft.validate(&projects)?;
     Ok(Reviewed {
         preview: Preview {
             fingerprint: hex::encode(&Sha256::digest(&input)),
             folder_name: folder.name,
-            project_name: project.name,
+            project_name: project.name.clone(),
+            sources,
         },
         board,
         cards,

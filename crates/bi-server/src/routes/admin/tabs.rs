@@ -74,7 +74,7 @@ pub(super) fn refused(err: TabError) -> AppError {
     }
 }
 
-fn name_is_valid(name: &str) -> bool {
+pub(super) fn name_is_valid(name: &str) -> bool {
     not_blank(name) && name.trim_matches(' ').chars().count() <= NAME_MAX_CHARS
 }
 
