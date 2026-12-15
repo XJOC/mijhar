@@ -13,6 +13,15 @@ const STOP_LIMIT: Duration = Duration::from_secs(10);
 
 #[test]
 fn sigterm_merges_the_wal_into_the_database() {
+    assert_graceful_shutdown("TERM");
+}
+
+#[test]
+fn sigint_merges_the_wal_into_the_database() {
+    assert_graceful_shutdown("INT");
+}
+
+fn assert_graceful_shutdown(signal: &str) {
     let dir = tempfile::tempdir().unwrap();
     let db = dir.path().join("mijhar.db");
     let wal = dir.path().join("mijhar.db-wal");
@@ -36,9 +45,10 @@ fn sigterm_merges_the_wal_into_the_database() {
     // a checkpoint.
     assert!(std::fs::metadata(&wal).unwrap().len() > 0);
 
+    // A supervisor can send the signal as soon as it sees "listening".
     let started = Instant::now();
     let sent = Command::new("kill")
-        .args(["-TERM", &server.id().to_string()])
+        .args([format!("-{signal}"), server.id().to_string()])
         .status()
         .unwrap();
     assert!(sent.success());
@@ -48,12 +58,17 @@ fn sigterm_merges_the_wal_into_the_database() {
         }
         if started.elapsed() > STOP_LIMIT {
             server.kill().unwrap();
-            panic!("server still running {STOP_LIMIT:?} after SIGTERM");
+            server.wait().unwrap();
+            panic!("server still running {STOP_LIMIT:?} after SIG{signal}");
         }
         std::thread::sleep(Duration::from_millis(50));
     };
 
-    assert!(status.success());
+    assert!(
+        status.success(),
+        "SIG{signal} led to {status}, WAL present: {}",
+        wal.exists()
+    );
     assert!(!wal.exists(), "WAL left after shutdown");
     assert!(std::fs::metadata(&db).unwrap().len() > 0);
 }
