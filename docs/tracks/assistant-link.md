@@ -5,7 +5,7 @@
 ## الشرائح والملفات المعتمدة
 
 - هذا الملف `docs/tracks/assistant-link.md` مع `crates/bi-store/src/repos/assistant.rs` و`crates/bi-server/src/routes/admin/assistant/{grant,tests}.rs`، و`mod.rs` عند الحاجة. إعادة استعمال جلسة الربط وسياسة الدور نفسها في طلب واحد. نحسب المدة من أقرب نهاية للإذن والجلسة وندل على نجاح طلب الكتالوج لهذا الإذن فقط. لا ترحيل ولا تشغيل لاستعلامات مصادر المشاريع.
-- ضمن `frontend/src/features/assistant/` توليد إعداد Codex وJSON واختبارات المسارات في `setup.ts` و`setup.test.ts`، ثم النموذج في `Setup.tsx`. لا تصل المسارات إلى الخادم ولا يمر السر بالمولّد.
+- ضمن `frontend/src/features/assistant/` توليد إعداد Codex وJSON واختبارات المسارات في `setup.ts` و`setup.test.ts`، والنموذج في `AssistantPage.tsx` لتفادي تعارض `Setup.tsx` مع `setup.ts` على الأنظمة التي لا تميّز حالة الأحرف. لا تصل المسارات إلى الخادم ولا يمر السر بالمولّد.
 - نصوص `frontend/src/i18n/{ar,en,de,es,fr,ja,pt,ru,tr,zh}.json` في دفعتين. لغة كل ملف على حدة.
 - ضمن مجلد المساعد نفسه ربط العقد والإذن المؤقت في `api.ts` و`Assistant.tsx` و`Assistant.test.tsx`. مدخل المسودة يبقى، ومكوّن المراجعة مشترك. العرض الخاص بطلب صريح أثناء الإنشاء ويزول بإخفائه أو مغادرة العرض. لا تسجيل أو تخزين دائم أو حفظ للسر في ذاكرة طلبات الواجهة.
 - تحميل `AssistantPage.tsx` عند الطلب واختباره في `AssistantPage.test.tsx` مع `frontend/src/App.tsx` و`frontend/src/features/workspace/{AccountMenu,lazyPages}.tsx`. الحالة قابلة للتحديث بعد إعادة الفتح، والعد التنازلي محلي بين قراءات الخادم. إلغاء مباشر بلا انتظار التحديث الدوري.
