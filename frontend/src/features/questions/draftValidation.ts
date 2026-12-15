@@ -3,6 +3,7 @@ import type { MessageKey } from '../../i18n';
 import { COLUMNS } from '../dashboards/units';
 import { CHART_TYPES } from '../editor/chartTypes';
 import type { DraftBody } from './draftApi';
+import { draftSources, selectedDatabase, validDraftName, type DraftSelections, type DraftSource } from './draftSources';
 
 export const MAX_DRAFT_BYTES = 256 * 1024;
 const MAX_QUESTIONS = 24;
@@ -10,7 +11,13 @@ const MAX_FILTERS = 24;
 const MAX_VALUES = 100;
 
 type Fields = Record<string, unknown>;
-type DraftResult = { draft: DraftBody } | { error: MessageKey };
+type DraftError = { error: MessageKey };
+
+interface DraftInput {
+  value: Fields & { dashboard: Fields; questions: Fields[]; placements: Fields[] };
+  version: 1 | 2;
+  sources: DraftSource[];
+}
 
 function object(value: unknown): value is Fields {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -50,6 +57,10 @@ function oneId(ids: unknown[]) {
   return set.size <= 1 && [...set].every((id) => integer(id, 1));
 }
 
+function hasDestinationId(item: Fields) {
+  return 'folder_id' in item || 'project_id' in item || 'tab_id' in item;
+}
+
 function validFilter(value: unknown): value is DashboardFilter {
   return object(value) && filled(value.name) && filled(value.label)
     && (value.kind === 'text' || value.kind === 'number' || value.kind === 'date')
@@ -78,56 +89,72 @@ function validQuestions(questions: Fields[]): boolean {
     && (q.builder === undefined || q.builder === null) && (q.rows_sql === undefined || q.rows_sql === null));
 }
 
-function validPlacements(placements: unknown, board: string, questions: Fields[]) {
+function validPlacements(placements: unknown, board: string, questions: Fields[], version: 1 | 2): placements is Fields[] {
   if (!Array.isArray(placements) || placements.length !== questions.length) return false;
   const missing = new Set(questions.map((q) => q.ref));
-  const positions = new Set<number>();
+  const positions = new Map<string | undefined, Set<number>>();
   for (const place of placements) {
     if (!object(place) || place.dashboard_ref !== board || !missing.delete(place.question_ref)
       || (place.tab_id !== null && place.tab_id !== undefined) || !integer(place.position, 0)
-      || positions.has(place.position) || !integer(place.width, 1, COLUMNS) || !integer(place.height, 1, 3)) return false;
-    positions.add(place.position);
+      || !integer(place.width, 1, COLUMNS) || !integer(place.height, 1, 3)) return false;
+    const tab = place.tab;
+    if (tab !== undefined && (version !== 2 || !validDraftName(tab))) return false;
+    const used = positions.get(tab) ?? new Set<number>();
+    if (used.has(place.position)) return false;
+    used.add(place.position);
+    positions.set(tab, used);
   }
-  return true;
+  return positions.has(undefined) ? positions.size === 1 : positions.size >= 2;
 }
 
 // Keep extra fields for the server to reject. It checks the complete schema, chart settings, SQL and permissions.
-function prepare(value: unknown, folderId: number, database: WorkspaceDatabase): DraftResult {
-  if (!object(value) || value.version !== 1 || value.grid !== COLUMNS) return { error: 'draft.format' };
-  const { dashboard, questions, placements } = value;
+function inspect(value: unknown): DraftInput | DraftError {
+  if (!object(value) || (value.version !== 1 && value.version !== 2) || value.grid !== COLUMNS) return { error: 'draft.format' };
+  const { version, dashboard, questions, placements } = value;
   if (!object(dashboard) || !filled(dashboard.ref) || !filled(dashboard.title) || typeof dashboard.description !== 'string'
     || !Array.isArray(questions) || questions.length < 1 || questions.length > MAX_QUESTIONS) return { error: 'draft.format' };
-  if (value.engine !== database.kind) return { error: 'draft.engine' };
   if (!questions.every(object) || !validQuestions(questions)) return { error: 'draft.question' };
+  const sources = draftSources(version, value.engine, questions);
+  if (sources === null) return { error: version === 1 ? 'draft.engine' : 'draft.source_format' };
   const references = new Set([dashboard.ref, ...questions.map((q) => q.ref)]);
   if (references.size !== questions.length + 1) return { error: 'draft.reference' };
-  if (!oneId([dashboard.folder_id, ...questions.map((q) => q.folder_id)]) || !oneId(questions.map((q) => q.project_id))) return { error: 'draft.ids' };
+  if (version === 1 && (!oneId([dashboard.folder_id, ...questions.map((q) => q.folder_id)])
+    || !oneId(questions.map((q) => q.project_id)))) return { error: 'draft.ids' };
   const filters = dashboard.filters;
   if (!validFilters(filters) || !questions.every((q) => validFilters(q.filters, filters))) return { error: 'draft.filter' };
-  if (!validPlacements(placements, dashboard.ref, questions)) return { error: 'draft.place' };
-  dashboard.folder_id = folderId;
-  for (const q of questions) {
-    q.folder_id = folderId;
-    q.project_id = database.id;
-    q.builder = null;
-    q.rows_sql = null;
-  }
-  if (Array.isArray(placements)) {
-    for (const place of placements) {
-      if (object(place)) place.tab_id = null;
-    }
-  }
-  if (tooLarge(JSON.stringify(value))) return { error: 'draft.large' };
-  return { draft: value as DraftBody };
+  if (!validPlacements(placements, dashboard.ref, questions, version)) return { error: version === 1 ? 'draft.place' : 'draft.place_v2' };
+  if (version === 2 && ([value, dashboard, ...questions].some(hasDestinationId)
+    || placements.some((place) => 'folder_id' in place || 'project_id' in place))) return { error: 'draft.ids_v2' };
+  return { version, sources, value: { ...value, dashboard, questions, placements } };
 }
 
-export function parseDraft(raw: string, folderId: number, database: WorkspaceDatabase): DraftResult {
+export function inspectDraft(raw: string): DraftInput | DraftError {
   if (tooLarge(raw)) return { error: 'draft.large' };
   try {
     const value: unknown = JSON.parse(raw);
     if (ambiguous(raw)) return { error: 'draft.json' };
-    return prepare(value, folderId, database);
+    return inspect(value);
   } catch {
     return { error: 'draft.json' };
   }
+}
+
+export function bindDraft(input: DraftInput, folderId: number, databases: WorkspaceDatabase[], selected: DraftSelections): { draft: DraftBody } | DraftError {
+  const projects = new Map<string | null, number>();
+  for (const source of input.sources) {
+    const database = selectedDatabase(source, databases, selected);
+    if (database === undefined) return { error: input.version === 1 ? 'draft.engine' : 'draft.source_database' };
+    projects.set(source.name, database.id);
+  }
+  const { value } = input;
+  const draft = {
+    ...value,
+    dashboard: { ...value.dashboard, folder_id: folderId },
+    questions: value.questions.map((q) => ({
+      ...q, folder_id: folderId, project_id: projects.get(typeof q.source === 'string' ? q.source : null), builder: null, rows_sql: null,
+    })),
+    placements: value.placements.map((place) => ({ ...place, tab_id: null })),
+  };
+  if (tooLarge(JSON.stringify(draft))) return { error: 'draft.large' };
+  return { draft: draft as DraftBody };
 }

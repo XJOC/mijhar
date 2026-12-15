@@ -26,12 +26,24 @@ export function initialScreen(path: string): keyof typeof screens | undefined {
   return path === '/' ? 'home' : undefined;
 }
 
+// Use the page's font stack and a single Arabic glyph to select the right
+// unicode-range before the browser lays out the first dashboard labels.
+export function warmDashboardFont(name: keyof typeof screens) {
+  if (name === 'dashboard' && document.documentElement.lang === 'ar') {
+    const family = getComputedStyle(document.body).fontFamily;
+    void document.fonts.load(`1em ${family}`, '\u0645').catch(() => undefined);
+  }
+}
+
 if (typeof window !== 'undefined') {
   const name = initialScreen(window.location.pathname);
   if (name) {
     // Let the current task start the language request before the route takes
     // the remaining connections. The mounted screen handles a failed import.
-    setTimeout(() => { void screens[name]().catch(() => undefined); }, 0);
+    setTimeout(() => {
+      warmDashboardFont(name);
+      void screens[name]().catch(() => undefined);
+    }, 0);
   }
 }
 

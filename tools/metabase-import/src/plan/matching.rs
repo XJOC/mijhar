@@ -18,6 +18,12 @@ pub(crate) struct HeldQuestion {
     pub(crate) trashed: bool,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum QuestionMatch {
+    SameSql,
+    UniqueTitle,
+}
+
 /// Gives each planned question mijhar has the id it has there. The ones that
 /// match in all four come first. Then a title that stands alone in its folder
 /// on both sides is the same question whatever its SQL, which the admin may
@@ -41,6 +47,7 @@ pub(super) fn assign(
             taken.insert(found.id);
             question.id = found.id;
             question.trashed = found.trashed;
+            question.matched = Some(QuestionMatch::SameSql);
         }
     }
     let mut titled: HashMap<(FolderPath, String), usize> = HashMap::new();
@@ -66,6 +73,7 @@ pub(super) fn assign(
         if Some(only.project_id) == question.content.project_id && taken.insert(only.id) {
             question.id = only.id;
             question.trashed = only.trashed;
+            question.matched = Some(QuestionMatch::UniqueTitle);
             question.content.sql_query.clone_from(&only.sql);
         }
     }
@@ -92,6 +100,7 @@ mod tests {
             filters: Vec::new(),
             id,
             trashed: false,
+            matched: None,
         }
     }
 
@@ -119,10 +128,18 @@ mod tests {
 
     #[test]
     fn the_same_sql_matches_before_a_title_alone() {
-        let questions = vec![planned(-1, "a", "SELECT 1"), planned(-2, "b", "SELECT 2")];
-        let got = run(questions, &[(7, "b", "SELECT 2"), (8, "a", "SELECT 10")]);
+        let mut questions = [planned(-1, "a", "SELECT 1"), planned(-2, "b", "SELECT 2")];
+        assign(
+            questions.iter_mut().collect(),
+            &held(&[(7, "b", "SELECT 2"), (8, "a", "SELECT 10")]),
+        );
         // `a` was edited in mijhar, and stands alone there and in Metabase.
-        assert_eq!(got, pairs(&[(8, "SELECT 10"), (7, "SELECT 2")]));
+        assert_eq!(questions[0].id, 8);
+        assert_eq!(questions[0].content.sql_query, "SELECT 10");
+        assert_eq!(questions[0].matched, Some(QuestionMatch::UniqueTitle));
+        assert_eq!(questions[1].id, 7);
+        assert_eq!(questions[1].content.sql_query, "SELECT 2");
+        assert_eq!(questions[1].matched, Some(QuestionMatch::SameSql));
     }
 
     #[test]

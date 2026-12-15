@@ -2,19 +2,26 @@ import { apiPost } from '../../api/client';
 import type { CardPlace, QuestionBody } from '../../api/questionTypes';
 import type { NewDashboard, SourceKind } from '../../api/types';
 
-export type DraftBody = {
-  version: 1;
+type DraftQuestion = Omit<QuestionBody, 'visual_config'> & { ref: string; visual_config: Record<string, unknown> };
+type DraftPlacement = Omit<CardPlace, 'question_id'> & { dashboard_ref: string; question_ref: string };
+
+type DraftDashboard = {
   grid: 24;
-  engine: SourceKind;
   dashboard: NewDashboard & { ref: string };
-  questions: (Omit<QuestionBody, 'visual_config'> & { ref: string; visual_config: Record<string, unknown> })[];
-  placements: (Omit<CardPlace, 'question_id'> & { dashboard_ref: string; question_ref: string })[];
 };
+
+export type DraftBody = DraftDashboard & (
+  | { version: 1; engine: SourceKind; questions: (DraftQuestion & { source?: never; engine?: never })[];
+    placements: (DraftPlacement & { tab?: never })[] }
+  | { version: 2; engine?: never; questions: (DraftQuestion & { source: string; engine: SourceKind })[];
+    placements: (DraftPlacement & { tab?: string })[] }
+);
 
 interface Preview {
   fingerprint: string;
   folder_name: string;
   project_name: string;
+  sources?: { source: string; project_name: string }[];
 }
 
 export type ReviewedDraft = Preview & { draft: DraftBody };

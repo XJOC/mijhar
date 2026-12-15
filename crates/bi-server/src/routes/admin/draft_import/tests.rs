@@ -174,3 +174,5 @@ async fn refuses_wrong_formats_unmatched_references_and_invalid_sql() {
     }
     assert_eq!(w.counts().await, (0, 0, 0));
 }
+
+mod multiple;

@@ -13,15 +13,26 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::AppError;
 use crate::query::filters::without_values;
-use crate::routes::admin::{dashboards, questions};
+use crate::routes::admin::{dashboards, questions, tabs};
 use crate::routes::input::require;
+
+// Version-specific text fields may be omitted. Explicit null must not
+// bypass the same version checks that the portable file goes through.
+fn optional_text<'de, D: serde::Deserializer<'de>>(de: D) -> Result<Option<String>, D::Error> {
+    String::deserialize(de).map(Some)
+}
 
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Draft {
     version: u8,
     grid: i64,
-    pub(super) engine: String,
+    #[serde(
+        default,
+        deserialize_with = "optional_text",
+        skip_serializing_if = "Option::is_none"
+    )]
+    engine: Option<String>,
     dashboard: Dashboard,
     questions: Vec<Question>,
     placements: Vec<Placement>,
@@ -43,6 +54,18 @@ struct Dashboard {
 struct Question {
     #[serde(rename = "ref")]
     reference: String,
+    #[serde(
+        default,
+        deserialize_with = "optional_text",
+        skip_serializing_if = "Option::is_none"
+    )]
+    source: Option<String>,
+    #[serde(
+        default,
+        deserialize_with = "optional_text",
+        skip_serializing_if = "Option::is_none"
+    )]
+    engine: Option<String>,
     #[serde(flatten)]
     body: questions::QuestionBody,
 }
@@ -53,28 +76,70 @@ struct Placement {
     dashboard_ref: String,
     question_ref: String,
     tab_id: Option<i64>,
+    #[serde(
+        default,
+        deserialize_with = "optional_text",
+        skip_serializing_if = "Option::is_none"
+    )]
+    tab: Option<String>,
     position: i64,
     width: i64,
     height: i64,
 }
 
+#[derive(PartialEq)]
+pub(super) struct Binding<'a> {
+    pub(super) source: Option<&'a str>,
+    pub(super) project_id: i64,
+    pub(super) engine: &'a str,
+}
+
+fn valid_name(name: &str) -> bool {
+    tabs::name_is_valid(name) && name.trim() == name && !name.contains(char::is_control)
+}
+
 impl Draft {
-    pub(super) fn destination(&self) -> Result<(i64, i64), AppError> {
-        require(self.version == 1 && self.grid == COLUMNS)?;
-        require((1..=MAX_CARDS).contains(&self.questions.len()))?;
+    pub(super) fn destinations(&self) -> Result<(i64, Vec<Binding<'_>>), AppError> {
+        require(self.grid == COLUMNS && (1..=MAX_CARDS).contains(&self.questions.len()))?;
         require(self.placements.len() == self.questions.len())?;
-        let first = self.questions.first().ok_or(AppError::InvalidInput)?;
-        Ok((self.dashboard.folder_id, first.body.project_id))
+        let mut targets: Vec<Binding<'_>> = Vec::new();
+        for question in &self.questions {
+            let source = question.source.as_deref();
+            let engine = match (
+                self.version,
+                self.engine.as_deref(),
+                source,
+                question.engine.as_deref(),
+            ) {
+                (1, Some(engine), None, None) => engine,
+                (2, None, Some(name), Some(engine)) if valid_name(name) => engine,
+                _ => return Err(AppError::InvalidInput),
+            };
+            let project_id = question.body.project_id;
+            let binding = Binding {
+                source,
+                project_id,
+                engine,
+            };
+            if let Some(previous) = targets
+                .iter()
+                .find(|b| b.source == source || b.project_id == project_id)
+            {
+                require(previous == &binding)?;
+            } else {
+                targets.push(binding);
+            }
+        }
+        Ok((self.dashboard.folder_id, targets))
     }
 
     pub(super) fn validate(
         self,
-        project: &Project,
+        projects: &HashMap<i64, Project>,
     ) -> Result<(DashboardInput, Vec<DraftCard>), AppError> {
-        let kind = SourceKind::from_name(&project.kind).map_err(|_| AppError::InvalidInput)?;
         let dashboard = self.dashboard;
         require(not_blank(&dashboard.reference))?;
-        let mut places = placements(self.placements, &dashboard.reference)?;
+        let mut places = placements(self.placements, &dashboard.reference, self.version)?;
         check_filters(&dashboard.filters)?;
         let board =
             dashboards::validate(dashboard.title, dashboard.description, dashboard.filters)?;
@@ -83,8 +148,12 @@ impl Draft {
             let place = places
                 .remove(&named.reference)
                 .ok_or(AppError::InvalidInput)?;
+            let project = projects
+                .get(&named.body.project_id)
+                .ok_or(AppError::InvalidInput)?;
+            let kind = SourceKind::from_name(&project.kind).map_err(|_| AppError::InvalidInput)?;
             let (folder, filters, content) = named.body.split();
-            require(folder == dashboard.folder_id && content.project_id == Some(project.id))?;
+            require(folder == dashboard.folder_id)?;
             require(content.rows_sql.is_none() && content.builder.is_none())?;
             check_filters(&filters)?;
             require(filters.iter().all(|filter| board.filters.contains(filter)))?;
@@ -92,6 +161,7 @@ impl Draft {
             check_sql(&question, kind, &project.db_name)?;
             cards.push(DraftCard {
                 question,
+                tab: place.tab,
                 position: place.position,
                 width: place.width,
                 height: place.height,
@@ -101,12 +171,24 @@ impl Draft {
     }
 }
 
-fn placements(items: Vec<Placement>, board: &str) -> Result<HashMap<String, Placement>, AppError> {
+fn placements(
+    items: Vec<Placement>,
+    board: &str,
+    version: u8,
+) -> Result<HashMap<String, Placement>, AppError> {
     let mut places = HashMap::with_capacity(items.len());
     let mut positions = HashSet::with_capacity(items.len());
+    let mut tabs = HashSet::new();
+    for item in &items {
+        if let Some(name) = item.tab.as_deref() {
+            require(version == 2 && valid_name(name))?;
+            tabs.insert(name);
+        }
+        require(item.position >= 0 && positions.insert((item.tab.as_deref(), item.position)))?;
+    }
+    require(tabs.is_empty() || (tabs.len() >= 2 && items.iter().all(|item| item.tab.is_some())))?;
     for item in items {
         require(item.dashboard_ref == board && item.tab_id.is_none())?;
-        require(item.position >= 0 && positions.insert(item.position))?;
         require(WIDTHS.contains(&item.width) && HEIGHTS.contains(&item.height))?;
         require(not_blank(&item.question_ref) && item.question_ref != board)?;
         require(places.insert(item.question_ref.clone(), item).is_none())?;

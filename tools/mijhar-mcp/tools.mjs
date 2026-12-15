@@ -14,6 +14,8 @@ const filter = object({
 }, ['name', 'label', 'kind']);
 
 const question = object({
+  project_id: { ...id, description: 'Optional database for this question. Defaults to the dashboard project_id.' },
+  tab: { ...text, maxLength: 60, description: 'Tab name. Use at least two different names and set one on every question, or omit on all.' },
   title: text,
   sql_query: { ...text, description: 'One read-only SELECT. Bind {{name}} without quotes. Use [[WHERE col = {{name}}]] to make a condition optional.' },
   chart_type: {
@@ -39,7 +41,7 @@ export const tools = [
   },
   {
     name: 'mijhar_preview',
-    description: 'Build and validate one dashboard with 1–24 SQL questions in display order. Needs a buildable folder and SQL access. Never runs or saves a query. Give the user the returned draft as JSON for review in Mijhar.',
+    description: 'Build and validate one dashboard with 1–24 SQL questions in display order. Set tab on each question for tabs and override project_id per question for multiple databases. Needs a buildable folder and SQL access on each database. Never runs or saves a query. Give the user the returned draft as JSON for review in Mijhar.',
     inputSchema: object({
       folder_id: id, project_id: id, title: text, description: { type: 'string' },
       filters: { type: 'array', items: filter, maxItems: 24 },
@@ -72,6 +74,7 @@ function validate(schema, value) {
   } else {
     check(typeof value === schema.type);
     if (schema.minLength) check(value.trim().length > 0);
+    if (schema.maxLength) check([...value].length <= schema.maxLength);
     if (schema.enum) check(schema.enum.includes(value));
   }
 }
@@ -110,10 +113,32 @@ function requireSize(bytes) {
   if (bytes > MAX_DRAFT) throw new ToolError('The Mijhar draft exceeds 256 KiB.');
 }
 
-function buildDraft(args, engine) {
+function questionSources(args, targets) {
+  const aliases = new Map();
+  const tabs = new Set(args.questions.map(q => q.tab));
+  const tabbed = !tabs.has(undefined);
+  if (tabbed ? tabs.size < 2 : tabs.size !== 1) {
+    throw new ToolError('Use at least two tabs and assign every question, or omit all tab names.');
+  }
+  const sources = args.questions.map(q => {
+    if (q.tab && (q.tab.trim() !== q.tab || /\p{Cc}/u.test(q.tab))) {
+      throw new ToolError('Use tab names without control characters or surrounding whitespace.');
+    }
+    const project = q.project_id ?? args.project_id;
+    const db = targets.find(item => item.project_id === project);
+    if (!db) throw new ToolError('Choose an available database.');
+    if (!db.sql) throw new ToolError('Each database needs SQL access.');
+    if (!aliases.has(project)) aliases.set(project, 'Source ' + (aliases.size + 1));
+    return { project, source: aliases.get(project), engine: db.engine };
+  });
+  return { sources, version: tabbed || aliases.size > 1 ? 2 : 1 };
+}
+
+function buildDraft(args, sources, version) {
   const filters = (args.filters ?? []).map(f => ({ multiple: false, allowed_values: [], ...f }));
   const dashboard = { ref: 'board', title: args.title, description: args.description ?? '', filters };
   const questions = args.questions.map((q, index) => ({
+    ...(version === 2 ? { source: sources[index].source, engine: sources[index].engine } : {}),
     ref: 'q' + (index + 1), title: q.title, chart_type: q.chart_type, sql_query: q.sql_query,
     visual_config: q.visual_config ?? { x: null, y: [], money: [] },
     builder: null, rows_sql: null,
@@ -130,29 +155,40 @@ function buildDraft(args, engine) {
     bytes += Buffer.byteLength(JSON.stringify(item));
     requireSize(bytes);
   }
-  const placements = args.questions.map((q, position) => ({
-    dashboard_ref: dashboard.ref, question_ref: questions[position].ref, position, tab_id: null,
-    width: q.width ?? (questions.length === 1 ? 24 : 12), height: q.height ?? 2,
-  }));
-  return { version: 1, grid: 24, engine, dashboard, questions, placements };
+  const next = new Map();
+  const placements = args.questions.map((q, index) => {
+    const position = next.get(q.tab) ?? 0;
+    next.set(q.tab, position + 1);
+    return {
+      dashboard_ref: dashboard.ref, question_ref: questions[index].ref, position, tab_id: null,
+      ...(q.tab ? { tab: q.tab } : {}),
+      width: q.width ?? (questions.length === 1 ? 24 : 12), height: q.height ?? 2,
+    };
+  });
+  return { version, grid: 24, ...(version === 1 ? { engine: sources[0].engine } : {}), dashboard, questions, placements };
 }
 
 async function preview(client, args, targets) {
-  const { project_id, folder_id } = args;
-  const db = targets.find(item => item.project_id === project_id);
-  if (!db.sql || !targets.some(item => item.folder_id === folder_id)) {
+  const { folder_id } = args;
+  if (!targets.some(item => item.folder_id === folder_id)) {
     throw new ToolError('Choose a database with SQL access and a buildable folder.');
   }
-  const draft = buildDraft(args, db.engine);
+  const { sources, version } = questionSources(args, targets);
+  const draft = buildDraft(args, sources, version);
   // The file stays portable. Destination IDs belong only to this preview request.
   const body = JSON.stringify({
     ...draft,
     dashboard: { ...draft.dashboard, folder_id },
-    questions: draft.questions.map(q => ({ ...q, folder_id, project_id })),
+    questions: draft.questions.map((q, i) => ({ ...q, folder_id, project_id: sources[i].project })),
   });
   requireSize(Buffer.byteLength(body));
-  const { folder_name, project_name } = await client.preview(body);
-  return { folder_name, project_name, draft };
+  const { folder_name, project_name, sources: reviewed } = await client.preview(body);
+  if (version === 1) return { folder_name, project_name, draft };
+  // Two databases can have the same name. Keep the local ID beside the file
+  // so an operator importing on this installation can distinguish them.
+  const ids = new Map(sources.map(item => [item.source, item.project]));
+  const destinations = reviewed.map(({ source, project_name }) => ({ source, project_name, project_id: ids.get(source) }));
+  return { folder_name, project_name, sources: destinations, draft };
 }
 
 export async function callTool(client, name, args) {
@@ -161,7 +197,9 @@ export async function callTool(client, name, args) {
   validate(tool.inputSchema, args);
   const targets = destinations(await client.workspace());
   if (name === 'mijhar_workspace') return page(targets, args.offset);
-  if (!targets.some(item => item.project_id === args.project_id)) throw new ToolError('Choose an available database.');
-  if (name === 'mijhar_schema') return schema(client, args);
+  if (name === 'mijhar_schema') {
+    if (!targets.some(item => item.project_id === args.project_id)) throw new ToolError('Choose an available database.');
+    return schema(client, args);
+  }
   return preview(client, args, targets);
 }

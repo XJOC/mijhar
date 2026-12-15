@@ -1,5 +1,5 @@
 import { useMutation } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 
 import type { WorkspaceDatabase } from '../../api/types';
 import { Button } from '../../components/Button';
@@ -8,10 +8,12 @@ import { Field, inputClass, RequestError } from '../../components/form';
 import { Icon } from '../../components/icons';
 import { Skeleton } from '../../components/Skeleton';
 import { t, type MessageKey } from '../../i18n';
-import { folderOf, pathName, type FolderPath } from '../workspace/treeModel';
+import { folderOf, type FolderPath } from '../workspace/treeModel';
 import { previewDraft } from './draftApi';
+import { DraftDestinations } from './DraftDestinations';
 import { DraftReview } from './DraftReview';
-import { MAX_DRAFT_BYTES, parseDraft } from './draftValidation';
+import { selectedDatabase, type DraftSelections } from './draftSources';
+import { bindDraft, inspectDraft, MAX_DRAFT_BYTES } from './draftValidation';
 
 interface Destinations {
   folders: FolderPath[];
@@ -20,12 +22,14 @@ interface Destinations {
 
 type PreviewProps = Destinations & { onClose: (opened: string | null) => void };
 
-function useDraftInput() {
+function useDraftInput(databases: WorkspaceDatabase[]) {
   const [raw, setRaw] = useState('');
   const [folderId, setFolder] = useState('');
-  const [projectId, setProject] = useState('');
+  const [selected, setSelected] = useState<DraftSelections>(() => new Map());
   const [error, setError] = useState<MessageKey>();
   const [reading, setReading] = useState(false);
+  const inspected = useMemo(() => raw.trim() === '' ? undefined : inspectDraft(raw), [raw]);
+  const draft = inspected !== undefined && !('error' in inspected) ? inspected : undefined;
   const preview = useMutation({ mutationFn: previewDraft, gcTime: 0 });
   const busy = reading || preview.isPending;
 
@@ -34,8 +38,24 @@ function useDraftInput() {
     preview.reset();
   }
 
+  function changeRaw(text: string) {
+    reset();
+    setRaw(text);
+    setFolder('');
+    setSelected(new Map());
+  }
+
+  function selectDatabase(source: string | null, id: string) {
+    setSelected((current) => {
+      const next = new Map(current);
+      if (id === '') next.delete(source);
+      else next.set(source, Number(id));
+      return next;
+    });
+  }
+
   async function upload(file: File) {
-    setRaw('');
+    changeRaw('');
     if (file.size > MAX_DRAFT_BYTES) {
       setError('draft.large');
       return;
@@ -52,42 +72,19 @@ function useDraftInput() {
     }
   }
 
-  function submit(database: WorkspaceDatabase) {
-    const result = parseDraft(raw, Number(folderId), database);
+  function submit(folder: number) {
+    if (draft === undefined) return;
+    const result = bindDraft(draft, folder, databases, selected);
     if ('error' in result) setError(result.error);
     else preview.mutate(result.draft);
   }
 
-  return { raw, setRaw, folderId, setFolder, projectId, setProject, error, upload, preview, reset, submit, busy };
+  const validation = inspected !== undefined && 'error' in inspected ? inspected.error : undefined;
+  return { raw, changeRaw, folderId, setFolder, selected, selectDatabase, error: error ?? validation,
+    draft, upload, preview, reset, submit, busy };
 }
 
 type DraftInput = ReturnType<typeof useDraftInput>;
-
-function Destination({ folders, databases, input }: Destinations & { input: DraftInput }) {
-  return (
-    <>
-      <div className="grid gap-2 phone:grid-cols-2">
-        <Field label={t('question.folder')}>
-          {(props) => (
-            <select {...props} value={input.folderId} disabled={input.busy} onChange={(event) => input.setFolder(event.target.value)} className={inputClass}>
-              <option value="">{t('draft.pick_folder')}</option>
-              {folders.map((path) => <option key={folderOf(path).id} value={folderOf(path).id}>{pathName(path)}</option>)}
-            </select>
-          )}
-        </Field>
-        <Field label={t('editor.database')}>
-          {(props) => (
-            <select {...props} value={input.projectId} disabled={input.busy} onChange={(event) => input.setProject(event.target.value)} className={inputClass}>
-              <option value="">{t('draft.pick_database')}</option>
-              {databases.map((database) => <option key={database.id} value={database.id}>{database.name} ({database.kind})</option>)}
-            </select>
-          )}
-        </Field>
-      </div>
-      <p className="text-label-small text-muted">{t('draft.destination')}</p>
-    </>
-  );
-}
 
 function Source({ input }: { input: DraftInput }) {
   const picker = useRef<HTMLInputElement>(null);
@@ -118,7 +115,7 @@ function Source({ input }: { input: DraftInput }) {
             {...props} dir="ltr" rows={7} spellCheck={false} maxLength={MAX_DRAFT_BYTES + 1}
             className={`${inputClass} bg-bg font-mono text-mono-small`}
             value={input.raw} disabled={input.busy}
-            onChange={(event) => input.setRaw(event.target.value)}
+            onChange={(event) => input.changeRaw(event.target.value)}
           />
         )}
       </Field>
@@ -127,11 +124,11 @@ function Source({ input }: { input: DraftInput }) {
 }
 
 export function DraftPreview({ folders, databases, onClose }: PreviewProps) {
-  const input = useDraftInput();
-  const { preview, busy, reset } = input;
-  const database = databases.find((db) => String(db.id) === input.projectId);
-  const folder = folders.find((path) => String(folderOf(path).id) === input.folderId);
-  const ready = !busy && input.raw.trim() !== '' && folder !== undefined && database !== undefined;
+  const input = useDraftInput(databases);
+  const { preview, busy, draft, reset } = input;
+  const folder = folders.map(folderOf).find((item) => String(item.id) === input.folderId);
+  const ready = !busy && folder !== undefined && draft !== undefined
+    && draft.sources.every((source) => selectedDatabase(source, databases, input.selected) !== undefined);
 
   if (preview.data !== undefined) {
     return <DraftReview preview={preview.data} onBack={reset} onClose={onClose} />;
@@ -142,7 +139,7 @@ export function DraftPreview({ folders, databases, onClose }: PreviewProps) {
       title={t('draft.title')}
       busy={busy}
       onClose={() => onClose(null)}
-      onSubmit={() => { if (ready) input.submit(database); }}
+      onSubmit={() => { if (ready) input.submit(folder.id); }}
       actions={
         <>
           <Button disabled={busy} onClick={() => onClose(null)}>{t('action.cancel')}</Button>
@@ -152,10 +149,13 @@ export function DraftPreview({ folders, databases, onClose }: PreviewProps) {
         </>
       }
     >
-      <div className="flex flex-col gap-2.5" onChangeCapture={reset}>
-        <Destination folders={folders} databases={databases} input={input} />
-        <Source input={input} />
-      </div>
+      <Source input={input} />
+      {draft !== undefined && (
+        <div onChangeCapture={reset}>
+          <DraftDestinations folders={folders} databases={databases} sources={draft.sources} folderId={input.folderId}
+            selected={input.selected} busy={busy} onFolder={input.setFolder} onDatabase={input.selectDatabase} />
+        </div>
+      )}
       {busy && <Skeleton lines={2} />}
       {input.error !== undefined && <p role="alert" className="text-control text-down">{t(input.error)}</p>}
       <RequestError error={preview.error} />
