@@ -117,14 +117,15 @@ async fn check_counts(
     Ok(())
 }
 
-fn import_board(app: &Mijhar, dir: &Path) -> TestResult<String> {
+fn import_boards(app: &Mijhar, dir: &Path, extra: &[&str]) -> TestResult<String> {
     stdout(
         Command::new(env!("CARGO_BIN_EXE_metabase-import"))
             .arg("--export")
             .arg(dir)
             .arg("--db")
             .arg(&app.db)
-            .args(["--map", "2=shop", "--apply"])
+            .args(["--map", "2=shop"])
+            .args(extra)
             .output(),
     )
 }
@@ -134,7 +135,7 @@ async fn a_shared_distinct_count_keeps_its_groups_and_optional_filter() -> TestR
     let app = Mijhar::new().await?;
     let dir = tempfile::tempdir()?;
     export(dir.path())?;
-    let import = || import_board(&app, dir.path());
+    let import = || import_boards(&app, dir.path(), &["--apply"]);
     let report = import()?;
     assert!(report.contains("«Channel» تُنقل قيمته الافتراضية"));
     let overview = &app.cards("Overview").await?[TITLE];
@@ -178,6 +179,9 @@ async fn a_shared_distinct_count_keeps_its_groups_and_optional_filter() -> TestR
     }
 
     change_source(dir.path())?;
+    let report = import_boards(&app, dir.path(), &[])?;
+    assert!(report.contains("* تطابق نص الاستعلام: 1"));
+    assert!(report.contains("تطابق النص؛ لوحات جديدة تشير إليه: 0"));
     import()?;
     let again = dashboards::get(&app.pool, filtered.dashboard_id).await?;
     assert_eq!(again.filters, board.filters);
@@ -189,4 +193,79 @@ async fn a_shared_distinct_count_keeps_its_groups_and_optional_filter() -> TestR
         shows(overview)
     );
     Ok(())
+}
+
+fn add_filtered_board(dir: &Path) -> TestResult<()> {
+    let boards = dir.join("dashboards");
+    let mut board: serde_json::Value = serde_json::from_slice(&fs::read(boards.join("82.json"))?)?;
+    board["id"] = json!(83);
+    board["name"] = json!("Extra channel board");
+    board["parameters"][0]["default"] = json!(["fixture_filter_literal"]);
+    fs::write(boards.join("83.json"), board.to_string())?;
+    board["id"] = json!(84);
+    board["dashcards"][0]["parameter_mappings"][0]["target"][1][1] = json!(3);
+    fs::write(boards.join("84.json"), board.to_string())?;
+    Ok(())
+}
+
+fn check_review(report: &str, saved_id: i64) {
+    assert!(report.contains("* تطابق العنوان الفريد مع اختلاف نص الاستعلام: 1"));
+    assert!(report.contains(&format!("سؤال Metabase رقم 73 ← سؤال مِجهَر رقم {saved_id}")));
+    assert!(report.contains("أُبقي النص المحلي؛ لوحات جديدة تشير إليه: 1"));
+    assert!(report.contains("«Extra channel board»: السؤال الموجود في مِجهَر لا يأخذ ربط فلاترها"));
+    assert!(report.contains("(سؤال Metabase رقم 73، لوحة رقم 83)"));
+    assert!(report.contains("«By channel» (رقم 82): لوحة بالعنوان نفسه"));
+    assert!(report.contains("«Extra channel board» (رقم 84): تكرر العنوان"));
+    assert!(report.contains("* بطاقات على اللوحات بقيت خاصة: 1"));
+    assert!(!report.contains("لوحة رقم 84)"));
+    assert!(!report.contains("fixture_query_literal"));
+    assert!(!report.contains("fixture_filter_literal"));
+}
+
+#[tokio::test]
+async fn preview_explains_an_edited_shared_question_and_preserves_it_on_apply() -> TestResult<()> {
+    let app = Mijhar::new().await?;
+    let dir = tempfile::tempdir()?;
+    export(dir.path())?;
+    import_boards(&app, dir.path(), &["--apply"])?;
+    let saved_id = app.saved().await?[0].1.id;
+    app.rename("Overview", "Kept overview").await?;
+    let edited_sql = "SELECT status, COUNT(*) AS count FROM orders
+        WHERE status <> 'fixture_query_literal' GROUP BY status ORDER BY status";
+    app.set_sql(TITLE, edited_sql).await?;
+    add_filtered_board(dir.path())?;
+
+    let preview = import_boards(&app, dir.path(), &[])?;
+    let saved = app.saved().await?;
+    assert_eq!(saved.len(), 1);
+    assert_eq!(
+        (saved[0].1.id, saved[0].1.sql_query.as_str()),
+        (saved_id, edited_sql)
+    );
+    assert!(app.cards("Overview").await.is_err());
+    assert!(app.cards("Extra channel board").await.is_err());
+
+    let applied = import_boards(&app, dir.path(), &["--apply"])?;
+    for report in [&preview, &applied] {
+        check_review(report, saved_id);
+    }
+
+    let overview = &app.cards("Overview").await?[TITLE];
+    assert_eq!(shows(overview), Some(saved_id));
+    assert_eq!(overview.sql_query, edited_sql);
+    let channel = &app.cards("Extra channel board").await?[TITLE];
+    assert_eq!(shows(channel), None);
+    let held = &app.cards("By channel").await?[TITLE];
+    assert_eq!(shows(held), Some(saved_id));
+    assert_eq!(app.saved().await?.len(), 1);
+    let options = dashboards::get(&app.pool, channel.dashboard_id).await?;
+    let mut data = orders().await?;
+    check_counts(
+        &mut data,
+        &channel.sql_query,
+        &options.filters,
+        &["web".to_owned()],
+        &[("A", 1), ("B", 1), ("C", 0)],
+    )
+    .await
 }

@@ -13,7 +13,7 @@ use bi_store::widget_rules::{content_fits, not_blank, visual_config_fits};
 
 use super::boards::{self, ReadBoard};
 use super::sharing::{self, Ground, Shared, Spot};
-use super::{Existing, Plan, folder, matching, skipped_card};
+use super::{Existing, Plan, QuestionMatch, folder, matching, skipped_card};
 use crate::charts::{self, Change, Ignored};
 use crate::classify::{self, NativeCard, Skip, Targets};
 use crate::collections::FolderPath;
@@ -34,6 +34,8 @@ pub(crate) struct PlannedQuestion {
     pub(crate) id: i64,
     /// mijhar has it in the trash.
     pub(crate) trashed: bool,
+    /// Why an existing question was chosen, before its local SQL is copied.
+    pub(crate) matched: Option<QuestionMatch>,
 }
 
 /// Why a dashboard card keeps a question of its own.
@@ -55,9 +57,23 @@ pub(crate) enum Apart {
 
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) struct PrivateCard {
+    pub(crate) card_id: i64,
+    pub(crate) dashboard_id: i64,
     pub(crate) card: String,
     pub(crate) dashboard: String,
     pub(crate) reason: Apart,
+}
+
+impl PrivateCard {
+    fn new(card: &Card, dashboard: &Dashboard, reason: Apart) -> Self {
+        Self {
+            card_id: card.id,
+            dashboard_id: dashboard.id,
+            card: card.name.clone(),
+            dashboard: dashboard.name.clone(),
+            reason,
+        }
+    }
 }
 
 /// What the chart of a question on no dashboard lost, which no dashboard's
@@ -190,6 +206,7 @@ fn candidate<'a>(
             filters,
             id: 0,
             trashed: false,
+            matched: None,
         },
         native: shared.native,
         members: shared.members,
@@ -250,7 +267,6 @@ fn place(
         let Some(read) = boards.get_mut(board) else {
             continue;
         };
-        let dashboard = &read.dashboard.name;
         let Some((_, own)) = read.moved.get_mut(at) else {
             continue;
         };
@@ -266,11 +282,9 @@ fn place(
         };
         let written = old.get(board) != Some(&true);
         if let Some(reason) = apart.as_ref().filter(|_| written) {
-            out.questions.apart.push(PrivateCard {
-                card: card.name.clone(),
-                dashboard: dashboard.clone(),
-                reason: reason.clone(),
-            });
+            out.questions
+                .apart
+                .push(PrivateCard::new(card, read.dashboard, reason.clone()));
         }
         // A card on a question in the trash keeps what Metabase has, and so
         // does one the question does not fit.
@@ -329,11 +343,8 @@ fn private<'a>(
     boards: &'a [ReadBoard<'_>],
 ) -> impl Iterator<Item = PrivateCard> + 'a {
     apart.iter().filter_map(|((board, _), reason)| {
-        Some(PrivateCard {
-            card: card.name.clone(),
-            dashboard: boards.get(*board)?.dashboard.name.clone(),
-            reason: reason.clone(),
-        })
+        let dashboard = boards.get(*board)?.dashboard;
+        Some(PrivateCard::new(card, dashboard, reason.clone()))
     })
 }
 

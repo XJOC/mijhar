@@ -7,7 +7,7 @@
 **Lightweight, self-hosted business intelligence.**
 
 A read-only alternative to Metabase that speaks your language, right-to-left included.<br />
-[Mijhar 2.7.1 for Linux](https://github.com/XJOC/mijhar/releases/tag/v2.7.1) starts at **12.45&nbsp;MB** compressed.
+[Download Mijhar 2.8.1 for Linux](https://github.com/XJOC/mijhar/releases/tag/v2.8.1).
 
 [![Release](https://img.shields.io/github/v/release/XJOC/mijhar?style=flat-square&color=4cb5d5)](https://github.com/XJOC/mijhar/releases)
 [![License](https://img.shields.io/badge/license-MIT-4cb5d5?style=flat-square)](LICENSE)
@@ -28,28 +28,37 @@ Sales by channel · Sample data · Development build · [Phone&nbsp;view](docs/a
 
 ## Mijhar vs Metabase
 
-<p align="center">
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/versus-en-dark.svg" />
-  <img src="docs/assets/versus-en-light.svg" width="720" alt="Mijhar against Metabase. Startup: 6 s versus 227 s, 38 times faster. Docker image: 48 MB versus 1.94 GB, 40 times smaller. Idle memory: 37 MiB versus about 1.6 GB, 41 times less." />
-</picture>
-</p>
+| Metric | Mijhar | Metabase | Ratio |
+| --- | ---: | ---: | ---: |
+| Server startup | 6 s (2.3) | 227 s | ≈38× |
+| Local Docker image | 48.2 MB (2.8.1) | 1.94 GB | ≈40× |
+| Server memory | 38.1 MiB (2.8.1, after load) | ≈1.6 GB (idle, no dashboards) | ≈40× |
 
-<p align="center"><i>Startup times come from a 10 December 2026 test on one Mac with Mijhar 2.3 and the Metabase image then tagged <code>latest</code>.</i></p>
+Both startup times and all Metabase readings come from the 10 December 2026 Docker test on an Apple silicon Mac with the Metabase image then tagged `latest`. The ratios divide the reported Metabase reading by the Mijhar reading in the same units. Only the startup row comes from a single side-by-side test. [Docker test report](docs/reports/readme-launch.md)
 
-Image size and memory for Mijhar come from the published 2.7.1 image on Linux arm64. We measured Mijhar one minute after a load test and Metabase at idle with no dashboards. The memory ratio may differ under the same workload.
+The Mijhar 2.8.1 image size is the local size shown by `docker image ls` on Linux arm64. MB and GB use decimal units. One MiB is 1,048,576 bytes. [2.8.1 measurement method](docs/reports/readme-281.md)
 
-<details>
-<summary>Measurements and download sizes</summary>
+Mijhar memory is median server RSS on Linux arm64 after 60 seconds of rest following a MySQL load test. The median peak was **88.6 MiB** across three runs. The earlier 2.7.1 test recorded 37.0 MiB after rest. [2.8.1 memory test](docs/reports/readme-281.md) · [2.7.1 memory test](docs/reports/perf-271.md#الذاكرة-وزمن-الاستجابة)
 
-- Each ratio is the Metabase reading divided by the Mijhar reading, rounded after converting both to the same units.
-- The [10 December 2026 Docker test](docs/reports/readme-launch.md) used Mijhar 2.3 and that day's Metabase `latest` image on an Apple silicon Mac. It supplies both startup times and all Metabase readings.
-- The [14 December performance test](docs/reports/perf-271.md) used `ghcr.io/xjoc/mijhar:v2.7.1` on Linux arm64. We read local image size with `docker image ls`. Across three MySQL runs, median server memory was **37 MiB** after 60 seconds at rest and median peak memory was **85.6 MiB** under load.
-- [Compressed Linux downloads for 2.7.1](https://github.com/XJOC/mijhar/releases/tag/v2.7.1) are **12.45 MB** on arm64 and **13.10 MB** on amd64. The executables are 23.23 MB and 26.04 MB respectively.
+### Linux downloads
 
-</details>
+| Architecture | 2.8.1 compressed archive | 2.8.1 extracted executable |
+| --- | ---: | ---: |
+| arm64 | 12.50 MB | 23.36 MB |
+| amd64 | 13.16 MB | 26.18 MB |
 
-Mijhar is [open source](LICENSE) with **no per-user fees**. To estimate savings, compare hosting costs on both sides and include any [Metabase subscription](https://www.metabase.com/pricing.md) you pay for.
+Archive sizes are for the `.tar.gz` release assets. Extracted sizes are for the executable alone. [Exact sizes and verification](docs/reports/readme-281.md)
+
+### Dashboard opening time
+
+The 2.8.0 frontend candidate was compared with its baseline in Chromium on the same machine, using the same 2.7.1 server and SQLite test data. These medians run from opening a direct link with the browser cache disabled to all visible numbers being drawn. Each cell shows the time in milliseconds before the changes and with the candidate. Mobile results come from simulation. [Benchmark and test conditions](docs/reports/perf-280.md#النتائج)
+
+| Numeric cards | Desktop | Simulated mobile |
+| --- | ---: | ---: |
+| 4 | 160.6 → 147.15 | 1,529.7 → 1,206.15 |
+| 32 | 194.75 → 188.75 | 1,783.45 → 1,454.45 |
+
+Mijhar is [open source](LICENSE) with **no per-user fees**.
 
 ## Quick start
 
@@ -91,32 +100,13 @@ Only this computer can reach Mijhar with these settings. The `mijhar-data` volum
 
 Search by table or join column in the question builder. Suggestions show the matching columns and warn when a join may repeat rows. On phones, editor tabs wrap and long dashboard names stay inside the picker. [Release notes](docs/releases/v2.8.1.md) · [Highlights from 2.8.0](docs/releases/v2.8.0.md)
 
-## New in 2.6
-
-Arrange cards directly on a dashboard. Administrators can also open **Settings → Metabase layouts** and choose a layout JSON file or several dashboard JSON files. Review the proposed positions and sizes, then apply all selected dashboards together. File preview requires no API key. A direct connection is available for live layouts.
-
-## New in 2.5
-
-Import a dashboard and its questions from one draft, place cards on a 24-column grid and read pie chart values in the dashboard and PDF. Long legends continue on detail pages.
-
-### Upgrading from 2.3.2, 2.3.3 or 2.4.0
-
-You can upgrade directly. [Back up the Mijhar database](docs/deploy/backup.md) before the first start. Save the original encryption key and configuration separately. In Docker, reuse the existing data volume and settings. Stop the old container before starting the new one.
-
-- Mijhar upgrades its SQLite database automatically. Existing cards keep their relative positions and widths. Reload open tabs and update any integrations that write grid coordinates or widths from 4 to 24 units per row.
-- Admins can [connect Google in Settings → Sign-in](docs/deploy/install.md#connect-google-from-the-dashboard). An OIDC provider configured on the server takes precedence. Keep a separate backup of your encryption key.
-- If you restrict Google sign-in by domain, both the email domain and the Google Workspace domain must be allowed, even for existing accounts. [Test administrator sign-in](docs/deploy/install.md) on a separate instance before rollout. Leave `OIDC_ONLY` off unless you intend to disable password sign-in.
-- To roll back, stop the new version and restore the pre-upgrade backup with the original settings and key before starting the old version. Changes since that backup will be lost. A YAML export cannot restore the database.
-
-## New in 2.4
-
-Pick a pivot table, Sankey diagram, waterfall chart or Saudi region map after running a query. Pivots support up to 500 distinct row names and 24 column names. Totals are sums, so switch them off for averages or ratios. The map matches Arabic region names in either interface language. The [Metabase importer](#moving-from-metabase) preserves supported settings when the axes are explicit and reports ambiguous mappings.
-
-Dashboard admins can download the layout as YAML. The file describes tabs, filters, card positions and available question references. It omits queries, results and credentials. Review titles and labels before sharing it.
+For older upgrades, see the release notes for [2.7.1](docs/releases/v2.7.1.md), [2.7.0](docs/releases/v2.7.0.md), [2.6.0](docs/releases/v2.6.0.md) and [2.5.0](docs/releases/v2.5.0.md), including migration from 2.3.2, 2.3.3 or 2.4.0. [Back up Mijhar before upgrading](docs/deploy/backup.md).
 
 ## Draft questions and dashboards with your assistant
 
-Share the [direct link to the Mijhar authoring guide](https://raw.githubusercontent.com/XJOC/mijhar/main/frontend/public/llms.txt) in your chat. If your assistant cannot open links, download the file and attach it. Describe the relevant tables, columns and types. Keep customer rows and connection details private.
+A [local MCP connector](docs/deploy/mcp.md#english) can describe permitted tables and preview a dashboard draft for you to review and save in Mijhar. Use Node.js 22+ and password sign-in.
+
+To draft manually, share the [direct link to the Mijhar authoring guide](https://raw.githubusercontent.com/XJOC/mijhar/main/frontend/public/llms.txt) in your chat. If your assistant cannot open links, download the file and attach it. Describe the relevant tables, columns and types. Keep customer rows and connection details private.
 
 > Read the guide and draft a monthly sales dashboard with total sales, the top ten cities and a region filter. Ask about the database engine, the definition of sales and any missing fields. Return one importable Mijhar JSON file with the SQL questions, dashboard and card placements. Leave the folder and database selection to me.
 
@@ -140,60 +130,15 @@ Review the report before adding `--apply`. Mijhar understands `{{variable}}` and
 
 ## Roadmap
 
-**AI assistants** · [Connect a local MCP server](docs/deploy/mcp.md#english) to describe permitted tables and preview a dashboard with one or more SQL questions. You review and save it in Mijhar. Requires Node.js 22+ and password sign-in. You can also share the [manual drafting guide](frontend/public/llms.txt).
+| Milestone | Status in 2.8.1 |
+| --- | --- |
+| Database support | MySQL and MariaDB share a driver. PostgreSQL and SQLite have dedicated drivers. [Connect a database](docs/deploy/install.md) |
+| Selected Metabase features | Dashboard tabs, visual questions, database-backed filters, chart drill-through, alerts, Excel and PDF export, and public links are available. [See what the importer supports](docs/deploy/metabase.md) |
+| Installation and access | Docker and Linux binaries, browser setup, password and Google sign-in, and role-based access for folders and databases. |
+| Version 2 workspace | Drag and resize cards, customize your organization’s branding, schedule reports, inspect query history and search with ⌘K. The latest patch improves joins and phone layouts. [2.8.1 release notes](docs/releases/v2.8.1.md) |
+| Dashboard performance | Opening 32 numeric cards in 150 ms on desktop remains a target in the benchmark above. [Benchmark results](docs/reports/perf-280.md#النتائج) |
 
-<div align="center">
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/progress-en-dark.png" />
-  <img src="docs/assets/progress-en-light.png" width="576" alt="Mijhar 2.4.0. Version 1 shipped. All 9 selected Metabase features, 3 database drivers, 6 installation and language items, and 8 other version 2 items are complete." />
-</picture>
-</div>
-
-As of 13 December 2026, Mijhar supports all three planned database drivers. MySQL and MariaDB share one driver, alongside PostgreSQL and SQLite. The percentages cover the listed milestones. [Connect a database](docs/deploy/install.md) or check [Metabase import support](#moving-from-metabase).
-
-<details>
-<summary><b>Selected Metabase features</b> (9 of 9)</summary>
-
-<br />
-
-- [x] Dashboard tabs, text and heading cards
-- [x] Five more chart types (horizontal bar, combo, funnel, gauge, progress) and a number with comparison
-- [x] Filter value lists read from the database
-- [x] Conversion of supported visual questions into SQL cards
-- [x] A question builder inside Mijhar
-- [x] Click a chart to filter the dashboard or open the detail rows
-- [x] Alerts when a number crosses a limit
-- [x] Excel and PDF export, and a public share link for a dashboard
-- [x] Pivot table, Sankey diagram, waterfall chart and Saudi region map
-
-</details>
-
-<details>
-<summary><b>Other version 2 features (8 of 8)</b></summary>
-
-<br />
-
-- [x] One-command install with Docker and a ready binary with every release
-- [x] First-run setup in the browser, and password sign-in
-- [x] Add a project database from the admin screen
-- [x] English interface, and languages added by the community
-- [x] Drag and resize cards on the dashboard
-- [x] Organization identity: name, logo and colour
-- [x] Scheduled reports and a query log
-- [x] ⌘K search, a "New" button and a ready date-range filter
-
-</details>
-
-<details>
-<summary><b>What Mijhar does not do</b></summary>
-
-<br />
-
-- It never writes to your databases.
-- Row-level security and multi-tenancy are outside the scope of Mijhar.
-- You host your own instance.
-
-</details>
+Mijhar is designed for self-hosted, read-only access to your data. Row-level security and multi-tenancy are outside its scope.
 
 <details>
 <summary><b>For developers</b></summary>
