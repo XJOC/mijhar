@@ -189,3 +189,18 @@ test('identically named databases are distinguishable beside the draft and porta
   assert.deepEqual(result.sources.map(s => [s.project_name, s.project_id]), [['Sales', 9], ['Sales', 4]]);
   assert.doesNotMatch(JSON.stringify(result.draft), /project_id|folder_id|Sales/);
 });
+
+test('edit proposals work offline, without credentials, IDs or a save path', async () => {
+  const edit = { question: { title: 'الزيارات', chart_type: 'bar' }, dashboard: { description: 'حسب اليوم' } };
+  const propose = args => callTool({}, 'mijhar_propose_edit', args);
+  assert.deepEqual(await propose(edit), { draft: { version: 1, ...edit } });
+  for (const change of [
+    { apply: true }, { version: 2 }, { filters: [] }, { dashboard: { ...edit.dashboard, id: 10 } },
+    { dashboard: { description: ' '.repeat(20) } }, { dashboard: { description: 'a'.repeat(241) } },
+    ...[{ title: 'a'.repeat(121) }, { title: 'x\nx' }, { chart_type: 'text' }, { sql_query: 'SELECT 1' },
+      { id: 1 }, { title: ' x' }].map(fields => ({ question: { ...edit.question, ...fields } })),
+  ]) {
+    await assert.rejects(propose({ ...edit, ...change }), /schema/);
+  }
+  await assert.rejects(callTool({}, 'mijhar_apply_edit', edit), /Unknown tool/);
+});

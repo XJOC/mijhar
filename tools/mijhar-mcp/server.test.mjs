@@ -21,7 +21,7 @@ test('initialize chooses a supported version and waits for the ready notificatio
   assert.equal((await dispatch(list)).error.code, -32600);
   assert.equal(await dispatch(ready), undefined);
   assert.equal((await dispatch(initialize)).error.code, -32600);
-  assert.equal((await dispatch(list)).result.tools.length, 3);
+  assert.equal((await dispatch(list)).result.tools.length, 4);
 });
 
 test('unknown methods and tools do not reach Mijhar, tool failures expose no runtime details', async () => {
@@ -68,7 +68,7 @@ test('the stdio process recovers at the next newline and can list tools before s
   assert.equal(messages[0].error.code, -32700);
   assert.equal(messages[1].error.code, -32600);
   const names = messages[3].result.tools.map(t => t.name);
-  assert.deepEqual(names, ['mijhar_workspace', 'mijhar_schema', 'mijhar_preview']);
+  assert.deepEqual(names, ['mijhar_workspace', 'mijhar_schema', 'mijhar_preview', 'mijhar_propose_edit']);
   assert.equal(messages[4].result.isError, true);
   assert.match(messages[4].result.content[0].text, /MIJHAR_MCP_CONFIG/);
   assert.deepEqual(messages[5].result, {});

@@ -40,6 +40,7 @@ async function boundedJson(response) {
 
 async function request(origin, path, cookie, body) {
   const headers = { Origin: origin };
+  if (path === '/auth/password') headers['X-Mijhar-Client'] = 'mcp';
   if (cookie) headers.Cookie = cookie;
   if (body) headers['Content-Type'] = 'application/json';
   const response = await fetch(origin + '/api/v1' + path, {

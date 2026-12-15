@@ -28,6 +28,11 @@ const question = object({
   height: { ...id, maximum: 3 },
 }, ['title', 'sql_query', 'chart_type']);
 
+const edit = object({
+  question: object({ title: { ...text, maxLength: 120 }, chart_type: question.properties.chart_type }, ['title', 'chart_type']),
+  dashboard: object({ description: { ...text, maxLength: 240 } }, ['description']),
+}, ['question', 'dashboard']);
+
 export const tools = [
   {
     name: 'mijhar_workspace',
@@ -47,6 +52,11 @@ export const tools = [
       filters: { type: 'array', items: filter, maxItems: 24 },
       questions: { type: 'array', items: question, minItems: 1, maxItems: 24 },
     }, ['folder_id', 'project_id', 'title', 'questions']),
+  },
+  {
+    name: 'mijhar_propose_edit',
+    description: 'Prepare a local JSON proposal for a saved question and a dashboard showing it. Ask for the desired text and chart. Does not read, preview or save targets. Give the user only the draft object to review on the saved question page in Mijhar.',
+    inputSchema: edit,
   },
 ];
 
@@ -195,6 +205,12 @@ export async function callTool(client, name, args) {
   const tool = tools.find(tool => tool.name === name);
   if (!tool) throw new ToolError('Unknown tool.');
   validate(tool.inputSchema, args);
+  if (name === 'mijhar_propose_edit') {
+    for (const value of [args.question.title, args.dashboard.description]) {
+      check(value === value.trim() && !/\p{Cc}/u.test(value));
+    }
+    return { draft: { version: 1, question: args.question, dashboard: args.dashboard } };
+  }
   const targets = destinations(await client.workspace());
   if (name === 'mijhar_workspace') return page(targets, args.offset);
   if (name === 'mijhar_schema') {
