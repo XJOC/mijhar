@@ -10,7 +10,7 @@ const initialize = {
 };
 const ready = { jsonrpc: '2.0', method: 'notifications/initialized' };
 const list = { jsonrpc: '2.0', id: 'list', method: 'tools/list' };
-const call = { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'mijhar_workspace' } };
+const call = { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'mijhar_catalog' } };
 
 test('initialize chooses a supported version and waits for the ready notification', async () => {
   const dispatch = protocol({});
@@ -21,13 +21,13 @@ test('initialize chooses a supported version and waits for the ready notificatio
   assert.equal((await dispatch(list)).error.code, -32600);
   assert.equal(await dispatch(ready), undefined);
   assert.equal((await dispatch(initialize)).error.code, -32600);
-  assert.equal((await dispatch(list)).result.tools.length, 4);
+  assert.equal((await dispatch(list)).result.tools.length, 3);
 });
 
 test('unknown methods and tools do not reach Mijhar, tool failures expose no runtime details', async () => {
   let calls = 0;
   const dispatch = protocol({
-    workspace() {
+    catalog() {
       calls++;
       throw new Error('internal details');
     },
@@ -43,16 +43,16 @@ test('unknown methods and tools do not reach Mijhar, tool failures expose no run
   assert.doesNotMatch(JSON.stringify(result), /internal details/);
 });
 
-test('tool responses preserve Arabic names and quoted newlines as text inside JSON', async () => {
-  const name = 'طلب\n"منتج"';
-  const dispatch = protocol({ workspace: async () => ({
-    projects: [], databases: [{ id: 1, name, is_active: true, kind: 'sqlite' }],
-  }) });
+test('tool responses preserve Arabic names and refuse quoted newlines in catalog labels', async () => {
+  const field = { label: 'عدد الطلبات', operation: 'count' };
+  const dispatch = protocol({ catalog: async () => ({ link: 'a'.repeat(64), fields: [field] }) });
   await dispatch(initialize);
   await dispatch(ready);
   const response = await dispatch(call);
   assert.equal(response.id, call.id);
-  assert.equal(JSON.parse(response.result.content[0].text).items[0].name, name);
+  assert.equal(JSON.parse(response.result.content[0].text).fields[0].label, field.label);
+  field.label = 'طلب\n"منتج"';
+  assert.equal((await dispatch(call)).result.isError, true);
 });
 
 test('the stdio process recovers at the next newline and can list tools before sign-in', () => {
@@ -68,7 +68,7 @@ test('the stdio process recovers at the next newline and can list tools before s
   assert.equal(messages[0].error.code, -32700);
   assert.equal(messages[1].error.code, -32600);
   const names = messages[3].result.tools.map(t => t.name);
-  assert.deepEqual(names, ['mijhar_workspace', 'mijhar_schema', 'mijhar_preview', 'mijhar_propose_edit']);
+  assert.deepEqual(names, ['mijhar_catalog', 'mijhar_propose', 'mijhar_propose_edit']);
   assert.equal(messages[4].result.isError, true);
   assert.match(messages[4].result.content[0].text, /MIJHAR_MCP_CONFIG/);
   assert.deepEqual(messages[5].result, {});

@@ -4,6 +4,7 @@
 #[cfg(test)]
 mod tests;
 mod validation;
+pub(super) use validation::check_sql;
 
 use std::collections::HashMap;
 

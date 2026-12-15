@@ -9,6 +9,7 @@ import { Icon } from '../../../components/icons';
 import { SkeletonBar } from '../../../components/Skeleton';
 import { t } from '../../../i18n';
 import { fill } from '../../dashboards/drill';
+import { AssistantPolicy } from '../../assistant/Policy';
 import { adminKeys, useAdminMutation } from '../adminQueries';
 import { ConfirmDelete, HeldStrip } from './DeleteStrip';
 import { FailedBox } from './FailedBox';
@@ -175,7 +176,7 @@ export function RolesPage() {
       <Header count={loaded.status === 'ready' ? loaded.data.roles.length : null} />
       {loaded.status === 'loading' && <Loading />}
       {loaded.status === 'error' && <FailedBox title={t('roles.failed_title')} error={loaded.error} onRetry={loaded.retry} />}
-      {loaded.status === 'ready' && <Lists data={loaded.data} />}
+      {loaded.status === 'ready' && <><AssistantPolicy data={loaded.data} /><Lists data={loaded.data} /></>}
     </div>
   );
 }
