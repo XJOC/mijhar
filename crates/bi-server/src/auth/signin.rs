@@ -78,7 +78,11 @@ pub(super) async fn sign_in(
     JsonBody(input): JsonBody<Credentials>,
 ) -> Result<(CookieJar, Json<MeResponse>), AppError> {
     // Retired connector logins must never silently acquire a browser cookie.
-    if headers.contains_key("x-mijhar-client") {
+    if headers
+        .get_all("x-mijhar-client")
+        .iter()
+        .any(|value| value.as_bytes().eq_ignore_ascii_case(b"mcp"))
+    {
         return Err(AppError::Forbidden);
     }
     if !Provider::load(&state).await?.password_enabled() {

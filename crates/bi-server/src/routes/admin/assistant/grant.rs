@@ -120,18 +120,19 @@ pub(super) async fn issue(
 }
 
 pub(super) async fn revoke(
-    _user: CurrentUser,
+    user: CurrentUser,
     State(state): State<AppState>,
     jar: CookieJar,
 ) -> Result<StatusCode, AppError> {
+    super::audit(&user.0);
     assistant::revoke(&state.pool, &session(&jar)?).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
 pub(super) struct Bound {
-    pub scope: Scope,
-    pub policy: Policy,
-    pub db: Project,
+    pub(super) scope: Scope,
+    pub(super) policy: Policy,
+    pub(super) db: Project,
 }
 
 pub(super) async fn bound(auth: &mut Access) -> Result<Bound, AppError> {

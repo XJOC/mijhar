@@ -19,6 +19,16 @@ it('separates metric proposals from legacy SQL or connector settings', () => {
   expect(readProposal(JSON.stringify(request.draft))).toEqual(request.draft);
   for (const raw of ['null', '{', JSON.stringify({ token: 'secret' }), JSON.stringify({ ...request.draft, version: 2 }),
     JSON.stringify({ ...request.draft, link: 'a'.repeat(8192) })]) expect(readProposal(raw)).toBeNull();
+  const draft = request.draft;
+  const kpi = draft.questions[0];
+  for (const extra of [{ token: 'private' }, { sql: 'SELECT 1' }, { folder_id: 3 }]) {
+    expect(readProposal(JSON.stringify({ ...draft, ...extra }))).toBeNull();
+    expect(readProposal(JSON.stringify({ ...draft, questions: [{ ...kpi, ...extra }] }))).toBeNull();
+  }
+  for (const questions of [[], Array(25).fill(kpi), [null], [{ ...kpi, metric: 24 }],
+    [{ ...kpi, chart_type: 'bar' }], [{ ...kpi, dimension: 1 }]]) {
+    expect(readProposal(JSON.stringify({ ...draft, questions }))).toBeNull();
+  }
   expect(validName('Revenue 2026')).toBe(true);
   for (const invalid of [' ', 'x\n', 'abc\u202ex', 'a'.repeat(49)]) expect(validName(invalid)).toBe(false);
 });

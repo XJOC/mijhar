@@ -10,15 +10,15 @@ const CATALOG: &str = "/api/v1/admin/assistant/catalog";
 
 pub(super) struct World {
     _dir: tempfile::TempDir,
-    pub state: AppState,
-    pub admin: String,
-    pub role: i64,
-    pub folder: i64,
-    pub db: i64,
+    pub(super) state: AppState,
+    pub(super) admin: String,
+    pub(super) role: i64,
+    pub(super) folder: i64,
+    pub(super) db: i64,
 }
 
 impl World {
-    pub async fn new() -> Self {
+    pub(super) async fn new() -> Self {
         let (dir, state) = test_support::state().await.unwrap();
         let pool = &state.pool;
         let (user, admin) = signed_in(pool, "private@x.com", Role::Admin, 3600)
@@ -36,14 +36,14 @@ impl World {
         }
     }
 
-    pub fn policy(&self) -> Value {
+    pub(super) fn policy(&self) -> Value {
         json!({"project_id":self.db,"folder_id":self.folder,"table":"private_orders","fields":[
           {"label":"Sales","column":"private_total","operation":"sum"},
           {"label":"By month","column":"private_date","operation":"month"},
           {"label":"Region","column":"private_region","operation":"group"}
         ]})
     }
-    pub async fn put(&self, role: i64, policy: Value) -> Sent {
+    pub(super) async fn put(&self, role: i64, policy: Value) -> Sent {
         let url = format!("/api/v1/admin/assistant/policies/{role}");
         call(
             &self.state,
@@ -55,13 +55,14 @@ impl World {
         .await
         .unwrap()
     }
-    pub async fn options(&self, cookie: &str) -> Value {
-        call(&self.state, Method::GET, LINK, cookie, None)
+    pub(super) async fn options(&self, cookie: &str) -> Value {
+        let response = call(&self.state, Method::GET, LINK, cookie, None)
             .await
-            .unwrap()
-            .body
+            .unwrap();
+        assert_eq!(response.status, StatusCode::OK);
+        response.body
     }
-    pub async fn issue(&self, cookie: &str) -> String {
+    pub(super) async fn issue(&self, cookie: &str) -> String {
         let options = self.options(cookie).await;
         let body = json!({"revision":options["revision"],"fields":[0,1]});
         let sent = call(&self.state, Method::POST, LINK, cookie, Some(body))
@@ -70,7 +71,7 @@ impl World {
         assert_eq!(sent.status, StatusCode::OK);
         sent.body["token"].as_str().unwrap().to_owned()
     }
-    pub async fn catalog(&self, token: &str) -> Sent {
+    pub(super) async fn catalog(&self, token: &str) -> Sent {
         let mut req = api_request(Method::POST, CATALOG, None, None);
         req.headers_mut().insert(
             header::AUTHORIZATION,
@@ -78,7 +79,7 @@ impl World {
         );
         send(&self.state, req).await.unwrap()
     }
-    pub async fn link(&self) -> (String, Value) {
+    pub(super) async fn link(&self) -> (String, Value) {
         assert_eq!(
             self.put(self.role, self.policy()).await.status,
             StatusCode::NO_CONTENT
@@ -193,5 +194,35 @@ async fn the_current_role_and_grants_are_required_on_each_request() {
         .execute(pool)
         .await
         .unwrap();
-    assert_eq!(w.catalog(&token).await.status, StatusCode::FORBIDDEN);
+    assert_eq!(w.catalog(&token).await.status, StatusCode::UNAUTHORIZED);
+    assert!(w.options(&writer).await.is_null());
+    sqlx::query("UPDATE role_projects SET builder_only=0")
+        .execute(pool)
+        .await
+        .unwrap();
+    assert_eq!(w.catalog(&token).await.status, StatusCode::UNAUTHORIZED);
+    let next = w.issue(&writer).await;
+    sqlx::query("DELETE FROM role_folders WHERE role_id=?")
+        .bind(role)
+        .execute(pool)
+        .await
+        .unwrap();
+    assert_eq!(w.catalog(&next).await.status, StatusCode::UNAUTHORIZED);
+    let response = call(&w.state, Method::GET, LINK, &writer, None)
+        .await
+        .unwrap();
+    assert_eq!(response.status, StatusCode::FORBIDDEN);
+}
+
+#[tokio::test]
+async fn changing_the_source_disables_the_policy_and_its_existing_link() {
+    let w = World::new().await;
+    let (token, _) = w.link().await;
+    sqlx::query("UPDATE projects SET name='Replacement' WHERE id=?")
+        .bind(w.db)
+        .execute(&w.state.pool)
+        .await
+        .unwrap();
+    assert_eq!(w.catalog(&token).await.status, StatusCode::UNAUTHORIZED);
+    assert!(w.options(&w.admin).await.is_null());
 }

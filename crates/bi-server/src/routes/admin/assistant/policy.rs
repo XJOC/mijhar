@@ -14,10 +14,11 @@ use crate::routes::input::{JsonBody, PathParams, require};
 use crate::state::AppState;
 
 pub(super) async fn read(
-    _admin: AdminUser,
+    admin: AdminUser,
     State(state): State<AppState>,
     PathParams(id): PathParams<i64>,
 ) -> Result<Json<Option<Policy>>, AppError> {
+    super::audit(&admin.0);
     Ok(Json(assistant::policy(&state.pool, id).await?))
 }
 
@@ -56,7 +57,7 @@ pub(super) async fn update(
     assistant::replace(&mut auth.tx, id, change.policy.as_ref()).await?;
     auth.commit().await?;
     tracing::info!(
-        role_id = id,
+        target_role_id = id,
         enabled = change.policy.is_some(),
         "assistant policy updated"
     );

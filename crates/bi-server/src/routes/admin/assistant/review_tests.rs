@@ -105,3 +105,57 @@ async fn approval_binds_actual_viewers_authorization_and_request_then_saves_only
         StatusCode::FORBIDDEN
     );
 }
+
+#[tokio::test]
+async fn same_size_different_audience_and_expired_or_replaced_review_require_a_fresh_preview() {
+    let w = World::new().await;
+    let (_, catalog) = w.link().await;
+    let body = request(&catalog);
+    let pool = &w.state.pool;
+    let (first, _) = signed_in(pool, "former@example.com", Role::Admin, 3600)
+        .await
+        .unwrap();
+    let approval = async || {
+        let res = post(&w, PREVIEW, &body).await;
+        assert_eq!(res.body["viewers"], 2);
+        json!({"request":body,"review_id":res.body["review_id"]})
+    };
+    let original = approval().await;
+    sqlx::query("UPDATE users SET is_active=0 WHERE id=?")
+        .bind(first.id)
+        .execute(pool)
+        .await
+        .unwrap();
+    signed_in(pool, "new@example.com", Role::Admin, 3600)
+        .await
+        .unwrap();
+    assert_eq!(
+        post(&w, PUBLISH, &original).await.status,
+        StatusCode::CONFLICT
+    );
+    let outdated = approval().await;
+    let latest = approval().await;
+    assert_eq!(
+        post(&w, PUBLISH, &outdated).await.status,
+        StatusCode::CONFLICT
+    );
+    sqlx::query("UPDATE sessions SET assistant_review_until=unixepoch()")
+        .execute(pool)
+        .await
+        .unwrap();
+    assert_eq!(
+        post(&w, PUBLISH, &latest).await.status,
+        StatusCode::CONFLICT
+    );
+    let replaced = approval().await;
+    w.issue(&w.admin).await;
+    assert_eq!(
+        post(&w, PUBLISH, &replaced).await.status,
+        StatusCode::FORBIDDEN
+    );
+    let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM dashboards")
+        .fetch_one(pool)
+        .await
+        .unwrap();
+    assert_eq!(count, 0);
+}

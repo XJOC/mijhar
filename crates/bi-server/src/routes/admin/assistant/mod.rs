@@ -18,6 +18,7 @@ use axum_extra::extract::cookie::CookieJar;
 use bi_store::repos::{edit_reviews, sessions};
 use serde::Serialize;
 use sqlx::{Sqlite, Transaction};
+use tracing::{Instrument, Span, field};
 
 use crate::auth::{current_stored_id, stored_id};
 use crate::error::AppError;
@@ -56,12 +57,19 @@ async fn private(request: Request, next: Next) -> Response {
         })
         .unwrap_or("policy");
     let method = request.method().clone();
-    let mut response = next.run(request).await;
+    let span = tracing::info_span!("assistant", action, %method, user_id = field::Empty, role_id = field::Empty);
+    let mut response = next.run(request).instrument(span.clone()).await;
     response
         .headers_mut()
         .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
-    tracing::info!(action, %method, status = response.status().as_u16(), "assistant request");
+    tracing::info!(parent: &span, status = response.status().as_u16(), "assistant request");
     response
+}
+
+fn audit(user: &bi_store::models::User) {
+    Span::current()
+        .record("user_id", user.id)
+        .record("role_id", user.role_id);
 }
 
 fn digest(value: &impl Serialize) -> Result<String, AppError> {
@@ -90,11 +98,7 @@ impl Access {
             .await?
             .ok_or(AppError::Unauthenticated)?;
         let user = BuildUser::load(&mut tx, current.user).await?;
-        tracing::info!(
-            user_id = user.user.id,
-            role_id = user.user.role_id,
-            "assistant authorization"
-        );
+        audit(&user.user);
         Ok(Self { tx, session, user })
     }
 

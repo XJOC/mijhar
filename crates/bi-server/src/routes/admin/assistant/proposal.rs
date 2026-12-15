@@ -127,3 +127,38 @@ fn query(
         "SELECT {bucket} AS bucket, {value} GROUP BY 1 ORDER BY 1"
     ))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_generated_template_passes_its_engine_guard() {
+        let field = |column: &str, operation| Field {
+            column: column.to_owned(),
+            label: "Shared".to_owned(),
+            operation,
+        };
+        for (kind, month) in [
+            (SourceKind::Postgres, "TO_CHAR"),
+            (SourceKind::MySql, "DATE_FORMAT"),
+            (SourceKind::Sqlite, "strftime"),
+        ] {
+            for op in [Operation::Sum, Operation::Average, Operation::Count] {
+                let metric = field("total amount", op);
+                for dim in [
+                    None,
+                    Some(field("group", Operation::Group)),
+                    Some(field("date", Operation::Month)),
+                ] {
+                    let sql = query(kind, "order", &metric, dim.as_ref()).unwrap();
+                    assert_eq!(
+                        sql.contains(month),
+                        dim.is_some_and(|f| f.operation == Operation::Month)
+                    );
+                    bi_engine::guard::check_for(&sql, "main", kind).unwrap();
+                }
+            }
+        }
+    }
+}

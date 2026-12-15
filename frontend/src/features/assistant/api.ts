@@ -62,11 +62,28 @@ export function validName(label: string) {
     && /^[\p{L}\p{N} _()%\u002D\u066A]+$/u.test(label);
 }
 
+function position(id: unknown): id is number {
+  return typeof id === 'number' && Number.isInteger(id) && id >= 0 && id < 24;
+}
+
+function validQuestion(value: unknown): boolean {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const { metric, chart_type, dimension } = value as Partial<Proposal['questions'][number]>;
+  if (!position(metric)) return false;
+  const keys = Object.keys(value).length;
+  if (chart_type === 'kpi') return keys === 2;
+  return keys === 3 && position(dimension) && dimension !== metric
+    && (chart_type === 'bar' || chart_type === 'line' || chart_type === 'pie');
+}
+
 export function readProposal(raw: string): Proposal | null {
   if (new TextEncoder().encode(raw).length > 8192) return null;
   try {
     const draft = JSON.parse(raw) as Partial<Proposal> | null;
-    if (draft?.version !== 3 || typeof draft.link !== 'string' || !Array.isArray(draft.questions)) return null;
+    if (draft?.version !== 3 || Object.keys(draft).length !== 3 ||
+      typeof draft.link !== 'string' || !/^[a-f0-9]{64}$/u.test(draft.link) ||
+      !Array.isArray(draft.questions) || draft.questions.length < 1 || draft.questions.length > 24 ||
+      !draft.questions.every(validQuestion)) return null;
     return draft as Proposal;
   } catch {
     return null;
