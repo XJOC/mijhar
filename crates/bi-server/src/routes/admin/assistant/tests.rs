@@ -226,3 +226,63 @@ async fn changing_the_source_disables_the_policy_and_its_existing_link() {
     assert_eq!(w.catalog(&token).await.status, StatusCode::UNAUTHORIZED);
     assert!(w.options(&w.admin).await.is_null());
 }
+
+#[tokio::test]
+async fn grant_status_is_session_local_and_only_reports_successful_catalog_use() {
+    let w = World::new().await;
+    w.put(w.role, w.policy()).await;
+    let initial = w.options(&w.admin).await;
+    assert_eq!(initial["grant"], Value::Null);
+    let token = w.issue(&w.admin).await;
+    let status = w.options(&w.admin).await;
+    let grant = &status["grant"];
+    assert_eq!(grant["fields"], json!([0, 1]));
+    assert_eq!(grant["catalog_used"], false);
+    assert!((1..=1800).contains(&grant["remaining_seconds"].as_i64().unwrap()));
+    assert!(!status.to_string().contains(&token));
+    assert!(!status.to_string().contains("private_"));
+    assert_eq!(w.catalog("invalid").await.status, StatusCode::UNAUTHORIZED);
+    assert_eq!(w.options(&w.admin).await["grant"]["catalog_used"], false);
+    let catalog = w.catalog(&token).await;
+    assert_eq!(catalog.status, StatusCode::OK);
+    let used = w.options(&w.admin).await;
+    assert_eq!(used["grant"]["catalog_used"], true);
+    assert_eq!(used["grant"]["generation"], grant["generation"]);
+    assert!(
+        !used
+            .to_string()
+            .contains(catalog.body["link"].as_str().unwrap())
+    );
+    let (_, other) = signed_in(&w.state.pool, "second@x.com", Role::Admin, 3600)
+        .await
+        .unwrap();
+    assert_eq!(w.options(&other).await["grant"], Value::Null);
+    w.issue(&w.admin).await;
+    let replaced = w.options(&w.admin).await;
+    assert_ne!(replaced["grant"]["generation"], grant["generation"]);
+    assert_eq!(replaced["grant"]["catalog_used"], false);
+    call(&w.state, Method::DELETE, LINK, &w.admin, None)
+        .await
+        .unwrap();
+    assert_eq!(w.options(&w.admin).await["grant"], Value::Null);
+}
+
+#[tokio::test]
+async fn grant_time_is_limited_by_the_browser_session_and_never_renews_on_read() {
+    let w = World::new().await;
+    let (token, _) = w.link().await;
+    sqlx::query("UPDATE sessions SET expires_at=datetime('now', '+90 seconds')")
+        .execute(&w.state.pool)
+        .await
+        .unwrap();
+    let status = w.options(&w.admin).await;
+    assert!((1..=90).contains(&status["grant"]["remaining_seconds"].as_i64().unwrap()));
+    sqlx::query("UPDATE sessions SET assistant_until=unixepoch()")
+        .execute(&w.state.pool)
+        .await
+        .unwrap();
+    let expired = w.options(&w.admin).await;
+    assert_eq!(expired["grant"], Value::Null);
+    assert_eq!(expired["linked"], false);
+    assert_eq!(w.catalog(&token).await.status, StatusCode::UNAUTHORIZED);
+}

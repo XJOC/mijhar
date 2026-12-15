@@ -24,6 +24,15 @@ pub(super) struct Options {
     revision: String,
     fields: Vec<Shared>,
     linked: bool,
+    grant: Option<Grant>,
+}
+
+#[derive(Serialize)]
+struct Grant {
+    generation: String,
+    remaining_seconds: i64,
+    catalog_used: bool,
+    fields: Vec<usize>,
 }
 
 #[derive(Serialize)]
@@ -42,6 +51,7 @@ pub(super) struct Selection {
 #[derive(Serialize)]
 pub(super) struct Issued {
     token: String,
+    generation: String,
 }
 
 async fn allowed(auth: &mut Access) -> Result<Option<(Policy, Project)>, AppError> {
@@ -65,10 +75,19 @@ pub(super) async fn options(
     let Some((p, _)) = allowed(&mut auth).await? else {
         return Ok(Json(None));
     };
-    let linked = assistant::scope(&mut auth.tx, &auth.session)
-        .await?
-        .is_some();
-    let revision = digest(&(auth.user.user.role_id, &p))?;
+    let role_id = auth.user.user.role_id;
+    let revision = digest(&(role_id, &p))?;
+    let grant = if let Some(active) = assistant::scope(&mut auth.tx, &auth.session).await? {
+        validate_scope(&active.scope, &p, role_id, &revision)?;
+        Some(Grant {
+            generation: digest(&active.scope.link)?,
+            remaining_seconds: active.remaining_seconds,
+            catalog_used: active.catalog_used,
+            fields: active.scope.fields,
+        })
+    } else {
+        None
+    };
     let fields = p
         .fields
         .into_iter()
@@ -80,7 +99,8 @@ pub(super) async fn options(
     Ok(Json(Some(Options {
         revision,
         fields,
-        linked,
+        linked: grant.is_some(),
+        grant,
     })))
 }
 
@@ -113,10 +133,12 @@ pub(super) async fn issue(
         policy_hash: input.revision,
         fields: input.fields,
     };
+    // Let the browser discard a replaced grant without exposing its proposal link on reload.
+    let generation = digest(&scope.link)?;
     let token = format!("mja_{}", new_session_id()?);
     assistant::issue(&mut auth.tx, &auth.session, &stored_id(&token), &scope).await?;
     auth.commit().await?;
-    Ok(Json(Issued { token }))
+    Ok(Json(Issued { token, generation }))
 }
 
 pub(super) async fn revoke(
@@ -135,17 +157,26 @@ pub(super) struct Bound {
     pub(super) db: Project,
 }
 
+fn validate_scope(
+    scope: &Scope,
+    policy: &Policy,
+    role_id: i64,
+    revision: &str,
+) -> Result<(), AppError> {
+    if scope.role_id != role_id || revision != scope.policy_hash {
+        return Err(AppError::Forbidden);
+    }
+    selected(policy, &scope.fields)
+}
+
 pub(super) async fn bound(auth: &mut Access) -> Result<Bound, AppError> {
     let scope = assistant::scope(&mut auth.tx, &auth.session)
         .await?
-        .ok_or(AppError::Forbidden)?;
+        .ok_or(AppError::Forbidden)?
+        .scope;
     let (policy, db) = allowed(auth).await?.ok_or(AppError::Forbidden)?;
-    if scope.role_id != auth.user.user.role_id
-        || digest(&(scope.role_id, &policy))? != scope.policy_hash
-    {
-        return Err(AppError::Forbidden);
-    }
-    selected(&policy, &scope.fields)?;
+    let role_id = auth.user.user.role_id;
+    validate_scope(&scope, &policy, role_id, &digest(&(role_id, &policy))?)?;
     Ok(Bound { scope, policy, db })
 }
 

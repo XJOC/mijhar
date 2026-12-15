@@ -100,18 +100,33 @@ pub async fn revoke<'e>(conn: impl SqliteExecutor<'e>, session: &str) -> Result<
     Ok(())
 }
 
+pub struct ActiveScope {
+    pub scope: Scope,
+    pub remaining_seconds: i64,
+    pub catalog_used: bool,
+}
+
 pub async fn scope(
     conn: &mut SqliteConnection,
     session: &str,
-) -> Result<Option<Scope>, StoreError> {
-    let text: Option<String> = sqlx::query_scalar(
-        "SELECT assistant_scope FROM sessions WHERE id = ? AND assistant_hash IS NOT NULL \
-         AND assistant_until > unixepoch()",
+) -> Result<Option<ActiveScope>, StoreError> {
+    // A catalog charge commits only after the credential and permissions pass.
+    let row: Option<(String, i64, bool)> = sqlx::query_as(
+        "SELECT assistant_scope, min(assistant_until, unixepoch(expires_at)) - unixepoch(), \
+         assistant_calls > 0 FROM sessions WHERE id = ? AND assistant_hash IS NOT NULL \
+         AND assistant_until > unixepoch() AND unixepoch(expires_at) > unixepoch()",
     )
     .bind(session)
     .fetch_optional(conn)
     .await?;
-    text.as_deref().map(json_fields::decode).transpose()
+    row.map(|(text, remaining_seconds, catalog_used)| {
+        Ok(ActiveScope {
+            scope: json_fields::decode(&text)?,
+            remaining_seconds,
+            catalog_used,
+        })
+    })
+    .transpose()
 }
 
 /// The counter is shared by every process using this credential.
