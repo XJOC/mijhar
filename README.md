@@ -106,9 +106,9 @@ For older upgrades, see the release notes for [2.7.1](docs/releases/v2.7.1.md), 
 
 ## Draft questions and dashboards with your assistant
 
-A [local MCP connector](docs/deploy/mcp.md#english) can describe permitted tables and preview a dashboard draft for you to review and save in Mijhar. Use Node.js 22+ and password sign-in.
+The [local MCP connector](docs/deploy/mcp.md#english) shares only selected labels and operations under a 30-minute link. Access starts disabled for every role. Review the generated SQL, destination and audience in Mijhar before publishing. Upgrade both ends together and retire any password-based connector settings.
 
-To draft manually, share the [direct link to the Mijhar authoring guide](https://raw.githubusercontent.com/XJOC/mijhar/main/frontend/public/llms.txt) in your chat. If your assistant cannot open links, download the file and attach it. Describe the relevant tables, columns and types. Keep customer rows and connection details private.
+For separate manual drafting, the [authoring guide](frontend/public/llms.txt) includes a synthetic example. Only disclose information approved for the assistant provider. Keep credentials, private rows, results and connection details out of chat.
 
 > Read the guide and draft a monthly sales dashboard with total sales, the top ten cities and a region filter. Ask about the database engine, the definition of sales and any missing fields. Return one importable Mijhar JSON file with the SQL questions, dashboard and card placements. Leave the folder and database selection to me.
 

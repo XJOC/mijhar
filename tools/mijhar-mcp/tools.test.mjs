@@ -2,194 +2,6 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { callTool } from './tools.mjs';
 
-const folder = { id: 2, name: 'المتجر', can_build: true, folders: [], dashboards: [{ title: 'Private title' }] };
-const parent = { id: 1, name: 'أ', path_only: true, can_build: false, folders: [folder] };
-const database = { id: 4, name: 'Sales', kind: 'sqlite', is_active: true };
-const archive = { ...database, id: 7, name: 'Archive', is_active: false };
-const column = { name: 'city', type: 'text', primary_key: false };
-const relation = { column: 'city', ref_table: 'cities', ref_column: 'id' };
-const question = { title: 'عدد الطلبات', chart_type: 'kpi', sql_query: 'SELECT count(*) AS n FROM orders' };
-const draft = { folder_id: 2, project_id: 4, title: 'المبيعات', questions: [question] };
-
-function fixture() {
-  const tree = { projects: [parent], databases: [database, archive] };
-  const requests = [];
-  const client = {
-    workspace: async () => tree,
-    async schema(id) {
-      requests.push(id);
-      return { tables: [{ name: 'orders', columns: [column], relations: [relation], approx_rows: 8 }] };
-    },
-    async preview(body) {
-      const request = JSON.parse(body);
-      requests.push(request);
-      const names = new Map(request.questions.map(q => [
-        q.source, tree.databases.find(db => db.id === q.project_id).name,
-      ]));
-      const sources = Array.from(names, ([source, project_name]) => ({ source, project_name }));
-      return { folder_name: folder.name, project_name: sources[0].project_name, sources, fingerprint: 'not for the model' };
-    },
-  };
-  return { client, tree, requests };
-}
-
-test('only active databases and buildable paths are listed, without dashboard contents', async () => {
-  const { client } = fixture();
-  assert.deepEqual(await callTool(client, 'mijhar_workspace', {}), {
-    items: [
-      { project_id: 4, name: 'Sales', engine: 'sqlite', sql: true },
-      { folder_id: 2, path: ['أ', 'المتجر'] },
-    ],
-    next_offset: null,
-  });
-});
-
-test('destinations page in a stable order and the final page ends', async () => {
-  const { client, tree } = fixture();
-  tree.databases = Array.from({ length: 50 }, (_, i) => ({ ...database, id: i + 1 }));
-  const first = await callTool(client, 'mijhar_workspace', {});
-  assert.equal(first.next_offset, 50);
-  const last = await callTool(client, 'mijhar_workspace', { offset: first.next_offset });
-  assert.equal(last.next_offset, null);
-  assert.deepEqual(last.items, [{ folder_id: 2, path: ['أ', 'المتجر'] }]);
-});
-
-test('a role may describe a table without SQL privileges and loses access on the next request', async () => {
-  const { client, tree, requests } = fixture();
-  tree.databases = [{ ...database, builder_only: true }];
-  const args = { project_id: 4, table: 'orders' };
-  assert.deepEqual((await callTool(client, 'mijhar_schema', { project_id: 4 })).items, ['orders']);
-  assert.deepEqual(await callTool(client, 'mijhar_schema', args), { table: 'orders', items: [column, relation], next_offset: null });
-  await assert.rejects(callTool(client, 'mijhar_preview', draft), /SQL access/);
-  tree.databases = [];
-  await assert.rejects(callTool(client, 'mijhar_schema', args), /available database/);
-  await assert.rejects(callTool(client, 'mijhar_preview', draft), /available database/);
-  assert.deepEqual(requests, [4, 4]);
-});
-
-test('a single question occupies one row, with destination IDs only on the actual preview', async () => {
-  const { client, requests } = fixture();
-  const result = await callTool(client, 'mijhar_preview', draft);
-  assert.deepEqual(Object.keys(result), ['folder_name', 'project_name', 'draft']);
-  assert.equal(result.draft.placements[0].width, 24);
-  assert.equal(result.draft.grid, 24);
-  assert.equal(result.draft.engine, 'sqlite');
-  assert.equal(requests.length, 1);
-  assert.equal(requests[0].dashboard.folder_id, 2);
-  assert.equal(requests[0].questions[0].project_id, 4);
-  assert.equal(requests[0].questions[0].folder_id, 2);
-  assert.doesNotMatch(JSON.stringify(result), /folder_id|project_id|fingerprint/);
-});
-
-test('repeated titles have distinct references, filters are attached only to requested questions', async () => {
-  const { client } = fixture();
-  const filter = { name: 'city', kind: 'text', label: 'المدينة' };
-  const second = { ...question, sql_query: question.sql_query + ' [[WHERE city = {{city}}]]', filters: ['city'], height: 3 };
-  const result = await callTool(client, 'mijhar_preview', { ...draft, filters: [filter], questions: [question, second] });
-  const { placements, questions, dashboard } = result.draft;
-  assert.deepEqual(placements.map(p => p.question_ref), questions.map(q => q.ref));
-  assert.notEqual(questions[0].ref, questions[1].ref);
-  assert.deepEqual(placements.map(p => [p.width, p.height, p.position]), [[12, 2, 0], [12, 3, 1]]);
-  assert.deepEqual(questions[0].filters, []);
-  assert.deepEqual(questions[1].filters, dashboard.filters);
-  assert.deepEqual(dashboard.filters, [{ ...filter, multiple: false, allowed_values: [] }]);
-});
-
-test('unsupported settings, disallowed destinations and oversized drafts never reach preview', async () => {
-  const { client, requests } = fixture();
-  for (const patch of [
-    { folder_id: 1 }, { project_id: 7 }, { project_id: '4' }, { folder_id: null }, { questions: [] },
-    { questions: Array(25).fill(question) }, { questions: [{ ...question, width: 25 }] },
-    { questions: [{ ...question, filters: ['unknown'] }] }, { questions: [{ ...question, rows_sql: 'SELECT 1' }] },
-    { title: 'أ'.repeat(132000) }, { origin: 'invalid' }, { save: true },
-  ]) await assert.rejects(callTool(client, 'mijhar_preview', { ...draft, ...patch }));
-  await assert.rejects(callTool(client, 'mijhar_schema', { project_id: 4, table: 'absent' }), /exact table/);
-  assert.deepEqual(requests, [4]);
-});
-
-test('a small input with repeated filter values is checked at its final expanded size', async () => {
-  const { client, requests } = fixture();
-  const input = {
-    ...draft, filters: [{ name: 'city', label: 'City', kind: 'text', allowed_values: ['A'.repeat(12000)] }],
-    questions: Array(24).fill({ ...question, filters: ['city'] }),
-  };
-  await assert.rejects(callTool(client, 'mijhar_preview', input), /256 KiB/);
-  input.questions = [{ ...question, filters: ['city', 'city'] }];
-  await assert.rejects(callTool(client, 'mijhar_preview', input), /schema/);
-  assert.equal(requests.length, 0);
-});
-
-test('tabbed previews bind each engine and project without putting installation IDs in the file', async () => {
-  const { client, tree, requests } = fixture();
-  tree.databases.push({ id: 9, name: 'Reporting', kind: 'postgres', is_active: true });
-  const args = { ...draft, questions: [
-    { ...question, tab: 'Overview' },
-    { ...question, tab: 'التفاصيل', project_id: 9 },
-    { ...question, tab: 'Overview' },
-  ] };
-  const result = await callTool(client, 'mijhar_preview', args);
-  const portable = result.draft;
-  assert.equal(portable.version, 2);
-  assert.deepEqual(result.sources, [
-    { source: 'Source 1', project_name: 'Sales', project_id: 4 },
-    { source: 'Source 2', project_name: 'Reporting', project_id: 9 },
-  ]);
-  assert.equal(Object.hasOwn(portable, 'engine'), false);
-  assert.deepEqual(portable.questions.map(q => q.engine), ['sqlite', 'postgres', 'sqlite']);
-  assert.deepEqual(portable.questions.map(q => q.source), ['Source 1', 'Source 2', 'Source 1']);
-  assert.deepEqual(portable.placements.map(place => place.tab), ['Overview', 'التفاصيل', 'Overview']);
-  assert.deepEqual(portable.placements.map(place => place.position), [0, 0, 1]);
-  assert.deepEqual(requests[0].questions.map(q => q.project_id), [4, 9, 4]);
-  assert.doesNotMatch(JSON.stringify(portable), /project_id|folder_id|Reporting|fingerprint/);
-  const untabbed = await callTool(client, 'mijhar_preview', {
-    ...draft, questions: [question, { ...question, project_id: 9 }],
-  });
-  assert.equal(untabbed.draft.version, 2);
-  assert.ok(untabbed.draft.placements.every(p => !Object.hasOwn(p, 'tab')));
-});
-
-test('the connector checks every destination and rejects partial or invalid tab lists', async () => {
-  const { client, tree, requests } = fixture();
-  tree.databases.push({ ...database, id: 9, builder_only: true });
-  for (const id of [7, 9, 400]) {
-    await assert.rejects(callTool(client, 'mijhar_preview', {
-      ...draft, questions: [question, { ...question, project_id: id }],
-    }), /SQL access|available database/);
-  }
-  for (const tab of [undefined, 'Only', ' two', 'x'.repeat(61), 'A\nB']) {
-    await assert.rejects(callTool(client, 'mijhar_preview', {
-      ...draft, questions: [{ ...question, tab: 'Only' }, { ...question, tab }],
-    }), /tab|schema/);
-  }
-  assert.equal(requests.length, 0);
-  const accepted = await callTool(client, 'mijhar_preview', {
-    ...draft, questions: [{ ...question, tab: 'One' }, { ...question, tab: 'Two' }],
-  });
-  assert.equal(accepted.draft.version, 2);
-  assert.equal(accepted.draft.questions[0].source, accepted.draft.questions[1].source);
-});
-
-test('each explicit question destination overrides an unused default without granting schema access', async () => {
-  const { client, requests } = fixture();
-  const result = await callTool(client, 'mijhar_preview', {
-    ...draft, project_id: 7, questions: [{ ...question, project_id: 4 }],
-  });
-  assert.equal(result.draft.version, 1);
-  assert.equal(requests[0].questions[0].project_id, 4);
-  await assert.rejects(callTool(client, 'mijhar_schema', { project_id: 7 }), /available database/);
-  assert.equal(requests.length, 1);
-});
-
-test('identically named databases are distinguishable beside the draft and portable inside it', async () => {
-  const { client, tree } = fixture();
-  tree.databases.push({ ...database, id: 9 });
-  const result = await callTool(client, 'mijhar_preview', {
-    ...draft, questions: [{ ...question, project_id: 9 }, question],
-  });
-  assert.deepEqual(result.sources.map(s => [s.project_name, s.project_id]), [['Sales', 9], ['Sales', 4]]);
-  assert.doesNotMatch(JSON.stringify(result.draft), /project_id|folder_id|Sales/);
-});
-
 test('edit proposals work offline, without credentials, IDs or a save path', async () => {
   const edit = { question: { title: 'الزيارات', chart_type: 'bar' }, dashboard: { description: 'حسب اليوم' } };
   const propose = args => callTool({}, 'mijhar_propose_edit', args);
@@ -203,4 +15,115 @@ test('edit proposals work offline, without credentials, IDs or a save path', asy
     await assert.rejects(propose({ ...edit, ...change }), /schema/);
   }
   await assert.rejects(callTool({}, 'mijhar_apply_edit', edit), /Unknown tool/);
+});
+
+const link = 'c'.repeat(64);
+const question = { metric: 0, chart_type: 'kpi' };
+const draft = { link, questions: [question] };
+const legacy = { folder_id: 2, project_id: 4, title: 'المبيعات', questions: [{ title: 'عدد الطلبات', sql_query: 'SELECT count(*) FROM orders', chart_type: 'kpi' }] };
+
+function fixture() {
+  const catalog = { link, fields: [{ label: 'Sales', operation: 'sum' }, { label: 'الشهر', operation: 'month' }] };
+  const requests = [];
+  const client = { async catalog(...args) { requests.push(args); return catalog; } };
+  return { catalog, client, requests, propose: args => callTool(client, 'mijhar_propose', args) };
+}
+
+test('no database, path or dashboard content is listed even if the response includes one', async () => {
+  const { client, catalog, requests } = fixture();
+  await assert.rejects(callTool(client, 'mijhar_workspace', {}), /Unknown tool/);
+  assert.equal(requests.length, 0);
+  assert.deepEqual(await callTool(client, 'mijhar_catalog', {}), catalog);
+  for (const key of ['databases', 'folders', 'dashboards', 'rows', 'projects', 'schema']) {
+    catalog[key] = [];
+    await assert.rejects(callTool(client, 'mijhar_catalog', {}), /schema/);
+    delete catalog[key];
+  }
+});
+
+test('one bounded catalog has stable order and no destination pagination', async () => {
+  const { client, catalog } = fixture();
+  const read = () => callTool(client, 'mijhar_catalog', {});
+  assert.deepEqual((await read()).fields.map(f => f.label), ['Sales', 'الشهر']);
+  await assert.rejects(callTool(client, 'mijhar_catalog', { offset: 50 }), /schema/);
+  catalog.fields = Array(25).fill(catalog.fields[0]);
+  await assert.rejects(read(), /schema/);
+});
+
+test('even holders with SQL never get schema and revocation affects the next request', async () => {
+  const { client, propose, requests } = fixture();
+  await assert.rejects(callTool(client, 'mijhar_schema', { project_id: 4, table: 'orders' }), /Unknown tool/);
+  await assert.rejects(callTool(client, 'mijhar_preview', legacy), /Unknown tool/);
+  await propose(draft);
+  assert.deepEqual(requests, [[]]);
+  client.catalog = async () => { throw new Error('Revoked'); };
+  await assert.rejects(callTool(client, 'mijhar_catalog', {}), /Revoked/);
+  await assert.rejects(propose(draft), /Revoked/);
+});
+
+test('a single question never sends a draft or destination IDs over the network', async () => {
+  const { propose, requests } = fixture();
+  const result = await propose(draft);
+  assert.deepEqual(result, { draft: { version: 3, ...draft } });
+  assert.deepEqual(requests, [[]]);
+  assert.doesNotMatch(JSON.stringify(result), /folder_id|project_id|fingerprint|Sales|sql/);
+});
+
+test('repeated metrics preserve order and dimensions without accepting filters', async () => {
+  const { propose } = fixture();
+  const second = { ...question, dimension: 1, chart_type: 'bar' };
+  const questions = [question, second, question];
+  assert.deepEqual((await propose({ link, questions })).draft.questions, questions);
+  await assert.rejects(propose({ link, questions, filters: [] }), /schema/);
+  await assert.rejects(propose({ link, questions: [{ ...second, filters: ['city'] }] }), /schema/);
+});
+
+test('unsupported settings, disallowed destinations and oversized drafts never reach preview', async () => {
+  const { propose, requests } = fixture();
+  for (const patch of [
+    { folder_id: 1 }, { project_id: 7 }, { project_id: '4' }, { folder_id: null }, { questions: [] },
+    { questions: Array(25).fill(question) }, { questions: [{ ...question, width: 25 }] },
+    { questions: [{ ...question, filters: ['unknown'] }] }, { questions: [{ ...question, rows_sql: 'SELECT 1' }] },
+    { title: 'أ'.repeat(132000) }, { origin: 'invalid' }, { save: true }, { link: 'x' },
+    { questions: [{ ...question, sql_query: 'SELECT 1' }] }, { questions: [{ ...question, metric: -1 }] },
+  ]) await assert.rejects(propose({ ...draft, ...patch }), /schema/);
+  assert.equal(requests.length, 0);
+});
+
+test('a small input with repeated filter values is refused before expansion', async () => {
+  const { propose, requests } = fixture();
+  const filter = { name: 'x', allowed_values: Array(100).fill('x'.repeat(2000)) };
+  await assert.rejects(propose({ ...draft, filters: [filter], questions: Array(24).fill(question) }), /schema/);
+  assert.equal(requests.length, 0);
+});
+
+test('tabbed and multi-source previews cannot cross the single approved projection', async () => {
+  const { propose, requests } = fixture();
+  for (const entry of [{ tab: 'One' }, { project_id: 9 }, { engine: 'mysql' }, { source: 'A' }]) {
+    await assert.rejects(propose({ link, questions: [question, { ...question, ...entry }] }), /schema/);
+  }
+  assert.equal(requests.length, 0);
+});
+
+test('the connector checks every reference and rejects partial or invalid chart combinations', async () => {
+  const { propose } = fixture();
+  for (const change of [{ metric: 1 }, { metric: 2 }, { dimension: 1 }, { chart_type: 'line' },
+    { dimension: 0, chart_type: 'bar' }, { dimension: 4, chart_type: 'pie' }]) {
+    await assert.rejects(propose({ link, questions: [question, { ...question, ...change }] }), /schema/);
+  }
+});
+
+test('neither default nor explicit destinations grant schema access', async () => {
+  const { client, requests, propose } = fixture();
+  await assert.rejects(propose({ ...draft, project_id: 7, questions: [{ ...question, project_id: 4 }] }), /schema/);
+  await assert.rejects(callTool(client, 'mijhar_schema', { project_id: 7 }), /Unknown tool/);
+  assert.equal(requests.length, 0);
+});
+
+test('identically named catalogs cannot be substituted across links', async () => {
+  const { propose, catalog } = fixture();
+  const result = await propose(draft);
+  catalog.link = 'd'.repeat(64);
+  await assert.rejects(propose(draft), /schema/);
+  assert.doesNotMatch(JSON.stringify(result.draft), /project_id|folder_id|Sales/);
 });

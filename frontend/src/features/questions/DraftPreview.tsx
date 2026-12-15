@@ -8,6 +8,7 @@ import { Field, inputClass, RequestError } from '../../components/form';
 import { Icon } from '../../components/icons';
 import { Skeleton } from '../../components/Skeleton';
 import { t, type MessageKey } from '../../i18n';
+import { Assistant } from '../assistant/Assistant';
 import { folderOf, type FolderPath } from '../workspace/treeModel';
 import { previewDraft } from './draftApi';
 import { DraftDestinations } from './DraftDestinations';
@@ -124,7 +125,9 @@ function Source({ input }: { input: DraftInput }) {
 }
 
 export function DraftPreview({ folders, databases, onClose }: PreviewProps) {
+  const [assistant, setAssistant] = useState(false);
   const input = useDraftInput(databases);
+  if (assistant) return <Assistant back={() => setAssistant(false)} close={() => onClose(null)} />;
   const { preview, busy, draft, reset } = input;
   const folder = folders.map(folderOf).find((item) => String(item.id) === input.folderId);
   const ready = !busy && folder !== undefined && draft !== undefined
@@ -149,6 +152,7 @@ export function DraftPreview({ folders, databases, onClose }: PreviewProps) {
         </>
       }
     >
+      <Button disabled={busy} className="min-h-field" onClick={() => setAssistant(true)}>{t('assistant.entry')}</Button>
       <Source input={input} />
       {draft !== undefined && (
         <div onChangeCapture={reset}>

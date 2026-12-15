@@ -53,8 +53,8 @@ pub async fn for_user_in(
 
 /// Every active user, by id, with whether their role grants one of
 /// `folder_ids`. One query however many users there are.
-pub async fn active_users_holding(
-    pool: &SqlitePool,
+pub async fn active_users_holding<'e>(
+    pool: impl sqlx::SqliteExecutor<'e>,
     folder_ids: &[i64],
 ) -> Result<Vec<(i64, Role, bool)>, StoreError> {
     let users = sqlx::query_as(
