@@ -1,0 +1,74 @@
+{
+  "v1.0.0": [
+    ["Read-only MySQL and MariaDB queries", "استعلامات MySQL وMariaDB للقراءة فقط"],
+    ["SQL dashboards", "لوحات من بطاقات SQL"],
+    ["Multiple databases per dashboard", "جمع أكثر من قاعدة في لوحة"],
+    ["Dashboard filters", "فلاتر اللوحة"],
+    ["Table browsing and relationship navigation", "تصفح الجداول والتنقل عبر العلاقات"],
+    ["CSV export", "تصدير CSV"],
+    ["Metabase SQL import", "نقل لوحات وأسئلة SQL من Metabase"],
+    ["Google and OIDC sign-in", "الدخول عبر Google وOIDC"],
+    ["Folder access control", "تحديد صلاحيات المجلدات"],
+    ["Arabic RTL interface", "واجهة عربية من اليمين إلى اليسار"],
+    ["Dark mode", "الوضع الداكن"]
+  ],
+  "v2.0.0": [
+    ["Browser setup", "الإعداد من المتصفح"],
+    ["Password sign-in", "الدخول بكلمة مرور"],
+    ["Visual question builder", "منشئ الأسئلة المرئي"],
+    ["Drill-through to rows", "فتح الصفوف من الرسم"],
+    ["Chart click filters", "تصفية اللوحة بالنقر على الرسم"],
+    ["Excel export", "تصدير Excel"],
+    ["PDF export", "تصدير PDF"],
+    ["Public dashboard links", "روابط اللوحات العامة"],
+    ["Alerts", "التنبيهات"],
+    ["Scheduled reports", "التقارير المجدولة"],
+    ["Custom roles", "الأدوار المخصصة"],
+    ["Drag and resize cards", "سحب البطاقات وتغيير أحجامها"],
+    ["Dashboard tabs", "تبويبات اللوحات"],
+    ["Workspace search", "البحث في مساحة العمل"],
+    ["Organization branding", "هوية المؤسسة"],
+    ["Query log", "سجل الاستعلامات"],
+    ["PostgreSQL data sources", "قواعد PostgreSQL"],
+    ["English interface", "الواجهة الإنجليزية"]
+  ],
+  "v2.1.0": [
+    ["SQL access for non-admin roles", "منح كتابة SQL لغير المديرين"]
+  ],
+  "v2.2.0": [
+    ["Reusable saved questions", "إعادة استخدام الأسئلة المحفوظة"],
+    ["SQLite data sources", "قواعد SQLite"],
+    ["Built-in Metabase import command", "أمر نقل Metabase المدمج"],
+    ["Account creation on first OIDC sign-in", "إنشاء الحساب عند أول دخول عبر OIDC"]
+  ],
+  "v2.3.0": [
+    ["Trash and restore", "المهملات والاستعادة"]
+  ],
+  "v2.4.0": [
+    ["Pivot tables", "الجداول المحورية"],
+    ["Sankey charts", "مخططات التدفق"],
+    ["Waterfall charts", "مخططات الشلال"]
+  ],
+  "v2.5.0": [
+    ["Dashboard draft file import", "استيراد مسودة لوحة من ملف"],
+    ["24-unit dashboard grid", "شبكة لوحات من ٢٤ وحدة"]
+  ],
+  "v2.6.0": [
+    ["Batch Metabase layout matching in the browser", "مطابقة تخطيطات Metabase دفعة واحدة من المتصفح"]
+  ],
+  "v2.7.0": [
+    ["Builder access without SQL", "منح المنشئ دون SQL"],
+    ["Per-person access summary", "ملخص صلاحيات الشخص"],
+    ["Continue analysis from a result", "متابعة التحليل من نتيجة سابقة"],
+    ["Grouped builder filters", "تجميع شروط التصفية في المنشئ"]
+  ],
+  "v2.8.0": [
+    ["Manual card matching", "مطابقة البطاقات يدويًا"],
+    ["Dashboard filter defaults", "قيم الفلاتر الافتراضية للوحة"],
+    ["Google configuration from settings", "إعداد Google من الواجهة"],
+    ["Local MCP connector", "موصل MCP محلي"]
+  ],
+  "v2.8.1": [
+    ["Search by join column", "البحث باسم عمود الربط"]
+  ]
+}
