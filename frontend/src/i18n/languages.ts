@@ -18,6 +18,14 @@ export interface Language {
 export const LANGUAGES: readonly Language[] = [
   { code: 'ar', name: 'العربية', dir: 'rtl', complete: true },
   { code: 'en', name: 'English', dir: 'ltr', complete: true },
+  { code: 'de', name: 'Deutsch', dir: 'ltr', complete: false },
+  { code: 'es', name: 'Español', dir: 'ltr', complete: false },
+  { code: 'fr', name: 'Français', dir: 'ltr', complete: false },
+  { code: 'pt', name: 'Português', dir: 'ltr', complete: false },
+  { code: 'tr', name: 'Türkçe', dir: 'ltr', complete: false },
+  { code: 'ru', name: 'Русский', dir: 'ltr', complete: false },
+  { code: 'ja', name: '日本語', dir: 'ltr', complete: false },
+  { code: 'zh', name: '简体中文', dir: 'ltr', complete: false },
   { code: 'fr', name: 'Français', dir: 'ltr', complete: false },
 ];
 

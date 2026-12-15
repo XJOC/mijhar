@@ -81,7 +81,7 @@ Only this computer can reach Mijhar with these settings. The `mijhar-data` volum
 
 - **Build one dashboard from several databases.** Write SQL for any supported database or use the visual builder for MySQL and MariaDB. Save questions, choose from 15 visualizations and arrange cards across tabs.
 - **Explore a number.** Click a chart to filter the dashboard or inspect its rows. Follow relationships in the table explorer, then send a link with your filters intact.
-- **Use it in any language.** The interface ships complete in English and Arabic, and a new language is one translation file. Right-to-left layouts are first class, and dates follow the chosen language. The optional Saudi riyal symbol is one of the details. SQL stays left to right.
+- **Use it in any language.** The interface ships complete in English and Arabic, with machine translations in German, Spanish, French, Portuguese, Turkish, Russian, Japanese and Simplified Chinese. A new language is one translation file. Right-to-left layouts are first class, and dates follow the chosen language. The optional Saudi riyal symbol is one of the details. SQL stays left to right.
 - **Keep the team informed.** Set email alerts, schedule reports, share a public link or export to Excel, PDF and CSV.
 - **Run a single executable.** Mijhar stores settings in SQLite. Customize your name, logo and colors, then use the query log to investigate slow dashboards.
 - **Control access.** Each person has one role with folder and database permissions. Grant **Build** on a folder and **Builder** on a MySQL or MariaDB database to let people save visual questions without writing SQL. Choose **With SQL** to allow handwritten queries. The middle level on PostgreSQL and SQLite allows browsing. Mijhar opens read-only sessions, checks queries and limits rows, bytes, runtime and concurrency.
@@ -161,7 +161,7 @@ The plan is in [PROJECT_PLAN.md](PROJECT_PLAN.md), the coding rules in [AGENTS.m
 
 ## Translate Mijhar
 
-The interface ships complete in English and Arabic, and a browser language Mijhar does not list falls back to English. Adding a language takes one JSON file and one line, with no code change. Partial translations are welcome. See [Translating Mijhar](docs/translating.md).
+The interface ships complete in English and Arabic. German, Spanish, French, Portuguese, Turkish, Russian, Japanese and Simplified Chinese are machine translations that await review by native speakers, so corrections are welcome. A browser language Mijhar does not list falls back to English. Adding a language takes one JSON file and one line, with no code change. Partial translations are welcome. See [Translating Mijhar](docs/translating.md).
 
 ## Contributing
 

@@ -1,6 +1,6 @@
 # Translating Mijhar
 
-The interface ships complete in English and Arabic, and any language can be added: one file and one line, with no change to the code. English is the fallback: a browser language that Mijhar does not list opens in English, and a key a language leaves out shows in English.
+The interface ships complete in English and Arabic. German, Spanish, French, Portuguese, Turkish, Russian, Japanese and Simplified Chinese were machine-translated with a fixed glossary and await review by native speakers: a correction is a pull request that changes the value in that language's file. Any language can be added: one file and one line, with no change to the code. English is the fallback: a browser language that Mijhar does not list opens in English, and a key a language leaves out shows in English.
 
 ## Add a language
 
