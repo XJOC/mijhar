@@ -39,7 +39,7 @@ const draftV2: DraftBody = {
   grid: 24, version: 2, dashboard: draft.dashboard,
   questions: [
     { ...question, ref: 'subtotal', source: 'Orders', engine: 'sqlite', title: 'Order subtotal', sql_query: 'SELECT 2' },
-    { ...question, project_id: 7, ref: 'stock', source: 'Warehouse', engine: 'postgres', title: 'Stock remaining', sql_query: 'SELECT 3' },
+    { ...question, project_id: 7, ref: 'stock', source: 'Warehouse', engine: 'sqlite', title: 'Stock remaining', sql_query: 'SELECT 3' },
     { ...question, ref: 'total', source: 'Orders', engine: 'sqlite', title: 'Order count', sql_query: 'SELECT 1' },
   ],
   placements: [
@@ -50,7 +50,7 @@ const draftV2: DraftBody = {
 };
 const previewV2 = {
   ...preview,
-  sources: [{ source: 'Orders', project_name: 'قاعدة الطلبات' }, { source: 'Warehouse', project_name: 'Local Warehouse' }],
+  sources: [{ source: 'Orders', project_name: 'قاعدة الطلبات' }, { source: 'Warehouse', project_name: 'قاعدة الطلبات' }],
 };
 
 describe('draft import', () => {
@@ -67,7 +67,7 @@ describe('draft import', () => {
   it('shows server destination, audience and SQL in placement order before allowing approval', () => {
     const html = render(<DraftReview preview={{ ...preview, draft }} onClose={vi.fn()} onBack={vi.fn()} />);
     expect(html).toContain(preview.folder_name);
-    expect(html).toContain(preview.project_name);
+    expect(html).toContain('<bdi>Sales</bdi> · <bdi dir="ltr">#6</bdi>');
     expect(html).toContain(t('draft.visibility'));
     expect(html).toContain(t('draft.open_all'));
     expect(html.match(/<details/g)).toHaveLength(2);
@@ -101,7 +101,7 @@ describe('draft import', () => {
 describe('draft destinations and tabs', () => {
   it('leaves each choice explicit and only offers unassigned databases with the matching engine and SQL access', () => {
     const sources = [{ name: 'الطلبات', engine: 'sqlite' as const }, { name: 'Warehouse', engine: 'sqlite' as const }];
-    const databases = [database, { ...database, id: 7, name: 'Stock' },
+    const databases = [database, { ...database, id: 7 },
       { ...database, id: 8, name: 'Other engine', kind: 'mysql' as const },
       { ...database, id: 9, name: 'Disabled', is_active: false }, { ...database, id: 10, name: 'Requires builder', builder_only: true }];
     const html = render(<DraftDestinations folders={[[folder]]} databases={databases} sources={sources}
@@ -110,10 +110,11 @@ describe('draft destinations and tabs', () => {
     expect(selects).toHaveLength(3);
     expect(selects[0]).toContain(folder.name);
     expect(selects[0]).toContain('<option value="" selected="">');
-    expect(selects[1]).toContain('<option value="6" selected="">Sales</option>');
+    expect(selects[1]).toContain('<option value="6" selected="">\u2068Sales\u2069 · \u2066#6\u2069</option>');
+    expect(selects[1]).toContain('<option value="7">\u2068Sales\u2069 · \u2066#7\u2069</option>');
     expect(selects[2]).toContain('<option value="" selected="">');
-    expect(selects[2]).toContain('Stock');
-    expect(selects[2]).not.toContain('Sales');
+    expect(selects[2]).toContain('<option value="7">\u2068Sales\u2069 · \u2066#7\u2069</option>');
+    expect(selects[2]).not.toContain('#6');
     expect(html).not.toMatch(/Other engine|Disabled|Requires builder/);
   });
 
@@ -124,10 +125,10 @@ describe('draft destinations and tabs', () => {
     expect(tabs[0]).toContain('<bdi>ملخص الطلبات</bdi>');
     expect(tabs[0]).toMatch(/Order count.*Order subtotal/s);
     expect(tabs[0]).toMatch(/col-span-6.*col-span-18/);
-    expect(tabs[0]?.match(/<bdi>قاعدة الطلبات<\/bdi>/g)).toHaveLength(2);
+    expect(tabs[0]?.match(/<bdi>قاعدة الطلبات<\/bdi> · <bdi dir="ltr">#6<\/bdi>/g)).toHaveLength(2);
     expect(tabs[1]).toContain('<bdi>Inventory</bdi>');
     expect(tabs[1]).toContain('Stock remaining');
-    expect(tabs[1]).toContain('<bdi>Local Warehouse</bdi>');
+    expect(tabs[1]).toContain('<bdi>قاعدة الطلبات</bdi> · <bdi dir="ltr">#7</bdi>');
     expect(tabs[1]).toContain('col-span-24');
     expect(html).toMatch(/<button[^>]*type="submit"[^>]*disabled/);
   });

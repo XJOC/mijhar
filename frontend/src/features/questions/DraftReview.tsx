@@ -76,7 +76,7 @@ function Question({ place, question, database, number, seen, onRead }: QuestionP
         <span className="block text-label-small text-muted">{t(CHART_TYPE_LABEL[question.chart_type])} · {size}</span>
         {question.source !== undefined && (
           <span className="block text-label-small text-muted">
-            {t('draft.source')} · <bdi>{question.source}</bdi> · {t('editor.database')} · <bdi>{database}</bdi>
+            {t('draft.source')} · <bdi>{question.source}</bdi> · {t('editor.database')} · <bdi>{database}</bdi> · <bdi dir="ltr">#{question.project_id}</bdi>
           </span>
         )}
       </summary>
@@ -134,6 +134,7 @@ interface ReviewProps {
 export function DraftReview({ preview, onBack, onClose }: ReviewProps) {
   const { draft, project_name, folder_name } = preview;
   const { dashboard, questions } = draft;
+  const firstQuestion = questions[0];
   const groups = useMemo(() => groupCards(draft), [draft]);
   const sources = new Map(preview.sources?.map(({ source, project_name: name }) => [source, name]));
   const [seen, setSeen] = useState(() => new Set<string>());
@@ -162,8 +163,10 @@ export function DraftReview({ preview, onBack, onClose }: ReviewProps) {
           <h3 dir="auto" className="font-semibold">{dashboard.title}</h3>
           {dashboard.description && <p dir="auto" className="text-control text-ink-2">{dashboard.description}</p>}
           <p className="mt-1 text-label">{t('question.folder')} · <bdi>{folder_name}</bdi></p>
-          {draft.version === 1 && (
-            <p className="text-label">{t('editor.database')} · <bdi>{project_name}</bdi> · {t(`projects.kind_${draft.engine}`)}</p>
+          {draft.version === 1 && firstQuestion !== undefined && (
+            <p className="text-label">
+              {t('editor.database')} · <bdi>{project_name}</bdi> · <bdi dir="ltr">#{firstQuestion.project_id}</bdi> · {t(`projects.kind_${draft.engine}`)}
+            </p>
           )}
         </div>
         <p className="rounded-sm bg-panel-2 p-2.5 text-control">{t('draft.visibility')}</p>

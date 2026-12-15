@@ -29,7 +29,7 @@ function DatabaseField({ source, databases, selected, busy, onDatabase }: Pick<D
         <select {...props} value={chosen?.id ?? ''} disabled={busy || choices.length === 0}
           onChange={(event) => onDatabase(source.name, event.target.value)} className={inputClass}>
           <option value="">{t('draft.pick_database')}</option>
-          {choices.map((db) => <option key={db.id} value={db.id}>{db.name}</option>)}
+          {choices.map((db) => <option key={db.id} value={db.id}>{`\u2068${db.name}\u2069 · \u2066#${db.id}\u2069`}</option>)}
         </select>
       )}
     </Field>
