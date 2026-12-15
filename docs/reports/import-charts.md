@@ -12,7 +12,7 @@
 
 ## نتائج الفحوص
 
-نجح `just check` على `0fafc3aa` بعد دمج `main` عند `4bb5c3a5`. ثُبِّتت حزم الواجهة بـ`npm ci --prefer-offline --no-fund --no-audit` على Node.js ‏22.23.5.
+نجح `just check` على `0fafc3aa` بعد دمج `main` عند `4bb5c3a5`. ثُبِّتت حزم الواجهة بـ`npm ci --prefer-offline --no-fund --no-audit` على Node.js 22.23.5.
 
 | الفحص | النتيجة |
 | --- | --- |
