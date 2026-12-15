@@ -2964,7 +2964,7 @@
   "assistant.file": "Private JSON-Datei",
   "assistant.invalid_path": "Absoluten Pfad und Dateinamen prüfen.",
   "assistant.private_file": "Private Datei außerhalb des Projekts und der Reichweite von Assistentenwerkzeugen speichern. Unter macOS und Linux die Rechte auf 600 setzen.",
-  "assistant.codex_hint": "Diesen Abschnitt in ~/.codex/config.toml ergänzen oder aktualisieren und übrige Einstellungen behalten.",
+  "assistant.codex_hint": "Diesen Abschnitt in {path} ergänzen oder aktualisieren und übrige Einstellungen behalten.",
   "assistant.json_hint": "Den Eintrag mijhar unter mcpServers in den Clienteinstellungen einfügen und andere Server behalten.",
   "assistant.copy_failed": "Text markieren und manuell kopieren.",
   "assistant.scope": "Freigabefähige Kennzahlen",

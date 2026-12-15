@@ -4,6 +4,7 @@ import { Button } from '../../components/Button';
 import { Field, inputClass } from '../../components/form';
 import { ShowColumnButton } from '../../components/ShowColumnButton';
 import { t } from '../../i18n';
+import { fillLtr } from '../mail/fillLtr';
 import { Assistant } from './Assistant';
 import { clientConfig, validPath, type Client, type Paths } from './setup';
 
@@ -29,7 +30,9 @@ function Snippet({ text, client }: { text: string; client: Client }) {
   return (
     <div className="grid min-w-0 gap-2 border-t border-seam pt-3">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-control text-ink-2">{t(client === 'codex' ? 'assistant.codex_hint' : 'assistant.json_hint')}</p>
+        <p className="min-w-0 text-control text-ink-2">
+          {client === 'codex' ? fillLtr(t('assistant.codex_hint'), { path: '~/.codex/config.toml' }) : t('assistant.json_hint')}
+        </p>
         <Button className="shrink-0 max-phone:min-h-11" onClick={() => void copyText()}>
           {t(copy === 'done' ? 'pwdialog.copied' : 'pwdialog.copy')}
         </Button>
@@ -61,7 +64,7 @@ function Setup() {
     <section className="grid min-w-0 gap-3">
       <h2 className="text-title font-semibold">{t('assistant.setup')}</h2>
       <div className="grid min-w-0 gap-1">
-        <p className="text-control text-ink-2">{t('assistant.paths')}</p>
+        <p className="text-control text-ink-2">{fillLtr(t('assistant.paths'), { node: 'Node.js 22.13' })}</p>
         <p className="text-label text-muted"><bdi dir="ltr" className="font-mono text-mono-small">
           {['server.mjs', 'client.mjs', 'protocol.mjs', 'tools.mjs'].join(' · ')}
         </bdi></p>
