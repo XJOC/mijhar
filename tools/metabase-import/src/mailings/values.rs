@@ -7,13 +7,10 @@ use serde_json::Value;
 
 use crate::classify::RangeEnd;
 use crate::export::Parameter;
+use crate::filter_defaults::rolling;
 
 use super::board::Link;
 use super::export::ParameterValue;
-
-/// The furthest back a relative date may reach: `@day:N` and `@month:N`.
-const MAX_DAYS: u32 = 366;
-const MAX_MONTHS: u32 = 24;
 
 /// The values of every Metabase filter the subscription sets, or that has a
 /// default Metabase would send with it, and the names of those that cannot
@@ -158,28 +155,9 @@ fn range(text: &str) -> Option<Ends> {
         return Some((end(from)?, end(to)?)).filter(|ends| *ends != (None, None));
     }
     if let Some(past) = text.strip_prefix("past") {
-        return rolling(past);
+        return rolling(past).map(|(from, to)| (Some(from), Some(to.to_owned())));
     }
     is_date(text).then(|| (Some(text.to_owned()), Some(text.to_owned())))
-}
-
-/// `7days` or `7days~` and the same in months: the whole units before this
-/// one, and with `~` this one too.
-fn rolling(past: &str) -> Option<Ends> {
-    let (past, current) = match past.strip_suffix('~') {
-        Some(rest) => (rest, true),
-        None => (past, false),
-    };
-    let digits = past.find(|c: char| !c.is_ascii_digit())?;
-    let (count, unit) = past.split_at(digits);
-    let count: u32 = count.parse().ok().filter(|n| *n > 0)?;
-    let (from, to) = match unit {
-        "days" if count <= MAX_DAYS => (format!("@day:{count}"), "@day:1"),
-        "months" if count <= MAX_MONTHS => (format!("@month:{count}"), "@month_end:1"),
-        _ => return None,
-    };
-    let to = if current { "@day:0" } else { to };
-    Some((Some(from), Some(to.to_owned())))
 }
 
 /// `YYYY-MM-DD` with a month and a day that could exist.

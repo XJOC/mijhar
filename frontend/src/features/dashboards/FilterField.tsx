@@ -8,6 +8,7 @@ import { plural, t } from '../../i18n';
 import { formatNumber } from './charts/format';
 import { CHIP } from './filterChip';
 import { splitValues } from './filters';
+import { resolveDate } from './period';
 
 interface FilterFieldProps {
   filter: DashboardFilter;
@@ -113,12 +114,14 @@ function ListInput({ filter, value, onChange }: FilterFieldProps) {
 }
 
 function SingleInput({ filter, value, onChange }: FilterFieldProps) {
+  const first = value[0] ?? '';
+  const shown = filter.kind === 'date' && first.startsWith('@') ? resolveDate(first, new Date()) ?? '' : first;
   return (
     <Chip label={filter.label}>
       <input
         type={filter.kind}
         dir={inputDir(filter)}
-        value={value[0] ?? ''}
+        value={shown}
         onChange={(event) => onChange([event.target.value])}
         className={`${BARE_CONTROL} w-36 ${filter.kind === 'text' ? '' : 'font-mono text-figure'}`}
       />

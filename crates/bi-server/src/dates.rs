@@ -8,6 +8,7 @@
 
 mod report;
 
+use bi_store::filter_defaults::{BadRelative, RelativeUnit, parse_relative};
 use bi_store::repos::alerts::Frequency;
 use sqlx::types::chrono::{DateTime, NaiveDateTime, Utc};
 
@@ -79,32 +80,14 @@ pub enum Relative {
     MonthEnd(i64),
 }
 
-const MAX_DAYS: i64 = 366;
-const MAX_MONTHS: i64 = 24;
-
-/// A value that starts with `@` is relative and must be well formed; any
-/// other value is not relative, and is `Ok(None)`.
+/// Parses the same date values accepted in stored dashboard defaults.
 pub fn relative(value: &str) -> Result<Option<Relative>, BadRelative> {
-    let Some(rest) = value.strip_prefix('@') else {
-        return Ok(None);
-    };
-    let (unit, count) = rest.split_once(':').ok_or(BadRelative)?;
-    if count.is_empty() || !count.bytes().all(|b| b.is_ascii_digit()) {
-        return Err(BadRelative);
-    }
-    let count: i64 = count.parse().map_err(|_| BadRelative)?;
-    match unit {
-        "day" if count <= MAX_DAYS => Ok(Some(Relative::Day(count))),
-        "month" if count <= MAX_MONTHS => Ok(Some(Relative::Month(count))),
-        "month_end" if (1..=MAX_MONTHS).contains(&count) => Ok(Some(Relative::MonthEnd(count))),
-        _ => Err(BadRelative),
-    }
+    Ok(parse_relative(value)?.map(|(unit, count)| match unit {
+        RelativeUnit::Day => Relative::Day(count),
+        RelativeUnit::Month => Relative::Month(count),
+        RelativeUnit::MonthEnd => Relative::MonthEnd(count),
+    }))
 }
-
-/// An `@` value that is not `@day:N`, `@month:N` or `@month_end:N` within
-/// its limits.
-#[derive(Debug, PartialEq, Eq)]
-pub struct BadRelative;
 
 impl Relative {
     /// The date as `YYYY-MM-DD`, in the zone `offset` gives, on the day
@@ -323,6 +306,41 @@ mod tests {
         assert_eq!(day(0, "2026-12-09 21:00:00", "+03:00"), "2026-12-10");
         assert_eq!(day(0, "2026-12-09 18:29:59", "+05:30"), "2026-12-09");
         assert_eq!(day(0, "2026-12-09 18:30:00", "+05:30"), "2026-12-10");
+    }
+
+    #[test]
+    fn a_rolling_thirty_day_period_moves_its_sql_binds_at_local_midnight() {
+        use bi_engine::template::{self, BindValue};
+
+        use crate::query::filters::{FilterValues, resolve_relative, variables};
+        use crate::test_support::fixtures::date_filter;
+
+        let defined = [date_filter("from"), date_filter("to")];
+        let supplied = FilterValues::from([
+            ("from".to_owned(), vec!["@day:30".to_owned()]),
+            ("to".to_owned(), vec!["@day:1".to_owned()]),
+        ]);
+        let offset = off("+03:00");
+        let query = "SELECT day FROM orders WHERE day >= {{from}} AND day <= {{to}}";
+        for (now, from, to) in [
+            ("2024-02-29 20:59:59", "2024-01-30", "2024-02-28"),
+            ("2024-02-29 21:00:00", "2024-01-31", "2024-02-29"),
+        ] {
+            let dates = resolve_relative(&defined, &supplied, at(now), offset).unwrap();
+            let vars = variables(&defined, &dates).unwrap();
+            let rendered = template::render(query, &vars).unwrap();
+            assert_eq!(
+                rendered.sql,
+                "SELECT day FROM orders WHERE day >= ? AND day <= ?"
+            );
+            assert_eq!(
+                rendered.binds,
+                [
+                    BindValue::Date(from.to_owned()),
+                    BindValue::Date(to.to_owned())
+                ]
+            );
+        }
     }
 
     #[test]

@@ -213,6 +213,7 @@ async fn a_dry_run_writes_nothing_and_reports_everything() {
         "«Status funnel» صارت جدولاً، ونوعها في Metabase هو sankey",
         "* بطاقة بلا سؤال لم تُنقل: نوع غير معروف",
         "* الفلتر «Status» تُنقل قيمته الافتراضية للوحة الجديدة",
+        "* الفلتر «Created» تُنقل قيمته الافتراضية للوحة الجديدة",
         "فلاتر Metabase غير مربوطة بمتغير SQL ولم تُنقل: Region",
         "لا يملؤها فلتر في Metabase: min",
     ] {
@@ -222,7 +223,7 @@ async fn a_dry_run_writes_nothing_and_reports_everything() {
 
 #[tokio::test]
 async fn apply_writes_the_dashboard_and_a_second_run_adds_nothing() {
-    let (_dir, db, pool, _) = setup().await.unwrap();
+    let (dir, db, pool, _) = setup().await.unwrap();
     let first = stdout(import(&db, &["--apply"])).unwrap();
     assert!(first.contains("الوضع: كتابة"));
     assert!(first.contains("  * sankey: 1\n"));
@@ -265,7 +266,19 @@ async fn apply_writes_the_dashboard_and_a_second_run_adds_nothing() {
             .contains("[[AND created_at >= {{since}}]]")
     );
 
-    let second = stdout(import(&db, &["--apply"])).unwrap();
+    let export = copy_export(dir.path()).unwrap();
+    let orders_file = export.join("dashboards/3.json");
+    let orders_source = std::fs::read_to_string(&orders_file).unwrap();
+    let changed = orders_source.replace("past30days", "past7days");
+    assert_ne!(orders_source, changed);
+    std::fs::write(orders_file, changed).unwrap();
+    let second = stdout(import_from(&export, &db, &["--apply"])).unwrap();
+    let orders = dashboard_id(&pool, "Orders").await.unwrap();
+    let filters = dashboards::get(&pool, orders).await.unwrap().filters;
+    assert_eq!(filters[0].name, "created_from");
+    assert_eq!(filters[0].default_values, ["@day:30"]);
+    assert_eq!(filters[1].name, "created_to");
+    assert_eq!(filters[1].default_values, ["@day:1"]);
     assert_eq!(dashboard_count(&pool).await.unwrap(), 2);
     assert_eq!(roots(&pool).await.unwrap().len(), 2);
     assert_eq!(widgets::list(&pool, dashboard.id).await.unwrap().len(), 4);
@@ -433,9 +446,13 @@ async fn apply_rewrites_field_filters_into_sql_the_engine_accepts() {
         [
             DashboardFilter {
                 range_to: Some("created_to".to_owned()),
+                default_values: vec!["@day:30".into()],
                 ..filter("created_from", "Created (من)", FilterKind::Date)
             },
-            filter("created_to", "Created (إلى)", FilterKind::Date),
+            DashboardFilter {
+                default_values: vec!["@day:1".into()],
+                ..filter("created_to", "Created (إلى)", FilterKind::Date)
+            },
             status,
             filter("month", "Month", FilterKind::Date),
         ]
