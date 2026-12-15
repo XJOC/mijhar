@@ -46,6 +46,13 @@ it('identifies a missing column, a repeated name and an absent metric at the poi
   expect(form([total])).not.toContain(t('assistant.metric_needed'));
 });
 
+it('shows the full operation outside the native option and keeps the selected value editable', () => {
+  const html = form([{ ...total, operation: 'count' }]);
+  expect(html.split('<select')[0]).toContain(t('assistant.count'));
+  expect(html).toContain(`${t('assistant.operation')} · private_total`);
+  expect(html).toContain('value="count" selected=""');
+});
+
 it('removes the add action at the limit but keeps the selected names editable', () => {
   const html = form(Array.from({ length: 24 }, (_, i) => ({ ...total, label: 'Measure ' + String(i) })));
   expect(html).not.toContain(t('assistant.add'));

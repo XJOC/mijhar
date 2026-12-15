@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type ComponentProps } from 'react';
 
 import type { SchemaColumn, SchemaTable } from '../../api/types';
 import { Button, IconButton } from '../../components/Button';
@@ -13,6 +13,17 @@ interface FieldProps {
   table: SchemaTable;
   fields: Mapping[];
   onChange: (fields: Mapping[]) => void;
+}
+
+// A clipped operation or destination makes it impossible to review the choice on a phone.
+export function PolicySelect({ display, ...props }: ComponentProps<'select'> & { display: string }) {
+  return (
+    <span className="relative flex min-h-field min-w-0 items-center gap-1 rounded-md border border-seam bg-panel px-2 py-1 text-control focus-within:border-accent focus-within:outline-2 focus-within:outline-accent max-phone:min-h-11">
+      <span aria-hidden="true" className="min-w-0 flex-1 wrap-anywhere">{display}</span>
+      <Icon name="chevronDown" size={16} className="shrink-0 text-ink-2" />
+      <select {...props} className="absolute inset-0 h-full w-full cursor-pointer bg-panel text-ink opacity-0" />
+    </span>
+  );
 }
 
 function ColumnChoices({ table, add }: { table: SchemaTable; add: (column: SchemaColumn) => void }) {
@@ -31,9 +42,9 @@ function ColumnChoices({ table, add }: { table: SchemaTable; add: (column: Schem
         {columns.map(c => (
           <OptionRow key={c.name} onPick={() => add(c)}>
             <Icon name="plus" className="shrink-0 text-accent" size={16} />
-            <bdi className="min-w-0 flex-1 truncate font-mono text-mono-small rtl:text-end" title={c.name}>{c.name}</bdi>
-            <span dir="ltr" className="text-muted">{c.type}</span>
-            <span className="max-w-1/2 text-ink-2">{t(`assistant.${suggestedOperation(table, c)}`)}</span>
+            <bdi className="min-w-0 flex-1 font-mono text-mono-small wrap-anywhere rtl:text-end">{c.name}</bdi>
+            <span dir="ltr" className="max-w-1/4 wrap-anywhere text-muted">{c.type}</span>
+            <span className="max-w-2/5 wrap-anywhere text-ink-2">{t(`assistant.${suggestedOperation(table, c)}`)}</span>
           </OptionRow>
         ))}
       </div>
@@ -61,20 +72,20 @@ export function Fields({ table, fields, onChange }: FieldProps) {
       <p className="text-label text-ink-2">{t('assistant.fields_hint')}</p>
       {fields.map((field, i) => (
         <div key={i} className="min-w-0">
-          <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-end gap-1.5 [&>div]:min-w-0">
-            <label className="grid min-w-0 gap-1">
-              <bdi className="truncate font-mono text-mono-small rtl:text-end" title={field.column}>{field.column}</bdi>
-              <select aria-label={`${t('assistant.operation')} · ${field.column}`} value={field.operation} className={inputClass}
+          <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-x-1.5 [&>div]:row-span-3 [&>div]:grid [&>div]:min-w-0 [&>div]:grid-rows-subgrid [&_label]:self-end">
+            <label className="row-span-2 grid min-w-0 grid-rows-subgrid gap-1">
+              <bdi className="self-end font-mono text-mono-small wrap-anywhere rtl:text-end">{field.column}</bdi>
+              <PolicySelect aria-label={`${t('assistant.operation')} · ${field.column}`} value={field.operation} display={t(`assistant.${field.operation}`)}
                 onChange={e => edit(i, { operation: e.target.value as Operation })}>
                 {operations.map(op => <option key={op} value={op}>{t(`assistant.${op}`)}</option>)}
-              </select>
+              </PolicySelect>
             </label>
             <Field label={t('assistant.label')} error={labelIssue(fields, field.label)}>
               {props => <input {...props} ref={i === fields.length - 1 ? lastName : undefined}
-                aria-label={`${t('assistant.label')} · ${field.column}`} dir="auto" maxLength={48} className={inputClass}
+                aria-label={`${t('assistant.label')} · ${field.column}`} dir="auto" maxLength={48} className={`${inputClass} min-w-0 self-center max-phone:min-h-11`}
                 value={field.label} onChange={e => edit(i, { label: e.target.value })} />}
             </Field>
-            <IconButton label={`${t('builder.remove')} · ${field.column} · ${i + 1}`}
+            <IconButton className="col-start-3 row-start-2 self-center max-phone:size-10" label={`${t('builder.remove')} · ${field.column} · ${i + 1}`}
               onClick={() => onChange(fields.filter((_, j) => j !== i))}>
               <Icon name="close" size={16} />
             </IconButton>
