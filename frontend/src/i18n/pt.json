@@ -2999,7 +2999,7 @@
   "editor.fit.map": "três quartos da largura e 2 linhas",
   "assistant.policy": "Privacidade do assistente",
   "assistant.enabled": "O compartilhamento está ativado. Salvar alterações revoga os vínculos atuais desta função.",
-  "assistant.disabled": "O compartilhamento está desativado para esta função. Escolha uma origem, uma pasta e o que pode ser compartilhado.",
+  "assistant.disabled": "Compartilhamento desativado. O assistente vê apenas os nomes e as operações que você permite.",
   "assistant.disable": "Desativar compartilhamento",
   "assistant.no_sql": "Esta função precisa de permissão para escrever SQL em um banco de dados ativo.",
   "assistant.no_build": "Esta função precisa de permissão para criar conteúdo em uma pasta de destino.",

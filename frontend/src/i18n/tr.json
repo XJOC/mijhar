@@ -2930,7 +2930,7 @@
   "editor.fit.map": "üç çeyrek genişlik ve 2 satır",
   "assistant.policy": "Asistan gizliliği",
   "assistant.enabled": "Paylaşım açık. Değişiklikleri kaydettiğinizde bu rolün mevcut bağlantıları iptal edilir.",
-  "assistant.disabled": "Bu rol için paylaşım kapalı. Bir kaynak ve klasör seçip nelerin paylaşılabileceğini belirleyin.",
+  "assistant.disabled": "Paylaşım kapalı. Asistan yalnızca izin verdiğiniz adları ve işlemleri görür.",
   "assistant.disable": "Paylaşımı kapat",
   "assistant.no_sql": "Bu rolün etkin bir veritabanında SQL yazma izni olmalıdır.",
   "assistant.no_build": "Bu rolün hedef klasörde içerik oluşturma izni olmalıdır.",

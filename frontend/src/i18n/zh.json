@@ -2861,7 +2861,7 @@
   "editor.fit.map": "3/4 宽、2 行",
   "assistant.policy": "助手隐私设置",
   "assistant.enabled": "已开启共享。保存更改将撤销此角色的所有现有连接。",
-  "assistant.disabled": "此角色的共享已关闭。请选择数据源、文件夹以及允许共享的内容。",
+  "assistant.disabled": "共享已关闭。助手只能看到允许共享的名称和操作。",
   "assistant.disable": "关闭共享",
   "assistant.no_sql": "此角色需要在已启用的数据库中编写 SQL 的权限。",
   "assistant.no_build": "此角色需要在目标文件夹中创建内容的权限。",

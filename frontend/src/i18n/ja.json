@@ -2861,7 +2861,7 @@
   "editor.fit.map": "3/4幅・2行",
   "assistant.policy": "アシスタントのプライバシー設定",
   "assistant.enabled": "共有は有効です。変更を保存すると、このロールの既存の連携は解除されます。",
-  "assistant.disabled": "このロールの共有は無効です。ソース、フォルダー、共有を許可する項目を選択してください。",
+  "assistant.disabled": "共有はオフです。アシスタントに表示されるのは許可した共有名と操作だけです。",
   "assistant.disable": "共有を無効にする",
   "assistant.no_sql": "このロールには有効なデータベースで SQL を書く権限が必要です。",
   "assistant.no_build": "このロールには公開先フォルダーでの作成権限が必要です。",
