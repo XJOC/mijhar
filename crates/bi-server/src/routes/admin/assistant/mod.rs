@@ -1,6 +1,10 @@
 //! The one bearer endpoint returns a projection. All other operations require a browser.
 mod grant;
 mod policy;
+mod proposal;
+mod review;
+#[cfg(test)]
+mod review_tests;
 #[cfg(test)]
 mod tests;
 
@@ -31,6 +35,8 @@ pub(super) fn router() -> Router<AppState> {
             get(grant::options).post(grant::issue).delete(grant::revoke),
         )
         .route("/assistant/catalog", post(grant::catalog))
+        .route("/assistant/review", post(review::preview))
+        .route("/assistant/publish", post(review::publish))
         .layer(DefaultBodyLimit::max(16384))
         .layer(from_fn(private))
 }

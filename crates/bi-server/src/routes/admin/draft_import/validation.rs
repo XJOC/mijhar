@@ -209,7 +209,11 @@ fn check_filters(filters: &[DashboardFilter]) -> Result<(), AppError> {
 
 // Check both the initial dashboard and the SQL with its optional blocks present.
 // A required variable can legitimately make the initial render wait for input.
-fn check_sql(question: &QuestionInput, kind: SourceKind, db: &str) -> Result<(), AppError> {
+pub(in crate::routes::admin) fn check_sql(
+    question: &QuestionInput,
+    kind: SourceKind,
+    db: &str,
+) -> Result<(), AppError> {
     let mut vars: Vec<_> = without_values(&question.filters).collect();
     let check =
         |sql: &str| bi_engine::guard::check_for(sql, db, kind).map_err(|_| AppError::InvalidInput);

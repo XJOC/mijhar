@@ -1,0 +1,107 @@
+use super::tests::World;
+use crate::test_support::{self, call, fixtures, signed_in};
+use axum::http::{Method, StatusCode};
+use bi_store::models::Role;
+use serde_json::{Value, json};
+
+const PREVIEW: &str = "/api/v1/admin/assistant/review";
+const PUBLISH: &str = "/api/v1/admin/assistant/publish";
+
+fn request(catalog: &Value) -> Value {
+    json!({"title":"Local board","draft":{"version":3,"link":catalog["link"],
+    "questions":[{"metric":0,"dimension":1,"chart_type":"bar"},{"metric":0,"chart_type":"kpi"}]}})
+}
+async fn post(w: &World, path: &str, body: &Value) -> test_support::Sent {
+    call(&w.state, Method::POST, path, &w.admin, Some(body.clone()))
+        .await
+        .unwrap()
+}
+
+#[tokio::test]
+async fn no_raw_sql_wrong_kinds_hidden_references_or_cross_session_replay() {
+    let w = World::new().await;
+    let (_, cat) = w.link().await;
+    let mut body = request(&cat);
+    for (key, value) in [
+        ("metric", json!(1)),
+        ("metric", json!(2)),
+        ("dimension", json!(0)),
+        ("dimension", json!(2)),
+        ("chart_type", json!("table")),
+        ("sql_query", json!("SELECT 1")),
+        ("project_id", json!(w.db)),
+    ] {
+        let mut bad = body.clone();
+        bad["draft"]["questions"][0][key] = value;
+        assert_eq!(
+            post(&w, PREVIEW, &bad).await.status,
+            StatusCode::UNPROCESSABLE_ENTITY
+        );
+    }
+    let (_, other) = signed_in(&w.state.pool, "other@example.com", Role::Admin, 3600)
+        .await
+        .unwrap();
+    let _ = w.issue(&other).await;
+    let sent = call(&w.state, Method::POST, PREVIEW, &other, Some(body.clone()))
+        .await
+        .unwrap();
+    assert_eq!(sent.status, StatusCode::FORBIDDEN);
+    body["draft"]["version"] = json!(2);
+    assert_eq!(
+        post(&w, PREVIEW, &body).await.status,
+        StatusCode::UNPROCESSABLE_ENTITY
+    );
+}
+
+#[tokio::test]
+async fn approval_binds_actual_viewers_authorization_and_request_then_saves_only_once() {
+    let w = World::new().await;
+    let (_, cat) = w.link().await;
+    let body = request(&cat);
+    let review = post(&w, PREVIEW, &body).await;
+    assert_eq!(review.status, StatusCode::OK, "{review:?}");
+    assert_eq!(review.body["viewers"], 1);
+    assert_eq!(
+        review.body["cards"][0]["sql"],
+        "SELECT DATE_FORMAT(`private_date`, '%Y-%m') AS bucket, SUM(`private_total`) AS total FROM `private_orders` GROUP BY 1 ORDER BY 1"
+    );
+    let mut approved = json!({"request":body,"review_id":review.body["review_id"]});
+    let mut changed = approved.clone();
+    changed["request"]["title"] = json!("New board");
+    assert_eq!(
+        post(&w, PUBLISH, &changed).await.status,
+        StatusCode::CONFLICT
+    );
+    let (user, _) = signed_in(&w.state.pool, "reader@x.com", Role::Viewer, 3600)
+        .await
+        .unwrap();
+    fixtures::grant_folder(&w.state.pool, user.id, w.folder).await;
+    assert_eq!(
+        post(&w, PUBLISH, &approved).await.status,
+        StatusCode::CONFLICT
+    );
+    let total = async || {
+        sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM dashboards")
+            .fetch_one(&w.state.pool)
+            .await
+            .unwrap()
+    };
+    assert_eq!(total().await, 0);
+    let preview = post(&w, PREVIEW, &body).await;
+    assert_eq!(preview.body["viewers"], 2);
+    approved["review_id"] = preview.body["review_id"].clone();
+    let result = post(&w, PUBLISH, &approved).await;
+    assert_eq!(result.status, StatusCode::OK, "{result:?}");
+    assert_eq!(post(&w, PUBLISH, &approved).await.body, result.body);
+    assert_eq!(total().await, 1);
+    let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM query_logs")
+        .fetch_one(&w.state.pool)
+        .await
+        .unwrap();
+    assert_eq!(count, 0);
+    w.put(w.role, Value::Null).await;
+    assert_eq!(
+        post(&w, PUBLISH, &approved).await.status,
+        StatusCode::FORBIDDEN
+    );
+}
