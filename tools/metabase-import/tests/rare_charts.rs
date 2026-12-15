@@ -287,3 +287,32 @@ async fn imported_pivots_keep_the_cells_and_additive_totals() -> common::TestRes
     }
     Ok(())
 }
+
+#[tokio::test]
+async fn preview_and_apply_report_only_pivots_that_lose_totals() -> common::TestResult<()> {
+    let dir = tempfile::tempdir()?;
+    export_pivots(dir.path())?;
+    let db = Mijhar::new().await?;
+    let preview = import(&db, dir.path(), &[])?;
+    assert!(db.saved().await?.is_empty());
+    let report = import(&db, dir.path(), &["--apply"])?;
+    let cards = db.cards("Charts").await?;
+    for text in [&preview, &report] {
+        assert_eq!(text.matches("جزء من إعدادات الرسم الإضافية").count(), 2);
+    }
+    for title in ["Average", "Customers"] {
+        let omission = format!("«{title}»: جزء من إعدادات الرسم الإضافية");
+        for text in [&preview, &report] {
+            assert_eq!(text.matches(&omission).count(), 1, "{title}");
+        }
+        assert_eq!(
+            cards[title].visual_config.totals,
+            Some(PivotTotals {
+                rows: false,
+                cols: false
+            }),
+            "{title}"
+        );
+    }
+    Ok(())
+}
