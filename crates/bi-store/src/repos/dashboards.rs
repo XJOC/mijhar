@@ -124,7 +124,7 @@ pub async fn update(
 }
 
 /// Stored filters that no longer match `DashboardFilter` are an error.
-pub async fn get(pool: &SqlitePool, id: i64) -> Result<Dashboard, StoreError> {
+pub async fn get<'e>(pool: impl SqliteExecutor<'e>, id: i64) -> Result<Dashboard, StoreError> {
     let row: Option<DashboardRow> = sqlx::query_as("SELECT * FROM dashboards WHERE id = ?")
         .bind(id)
         .fetch_optional(pool)

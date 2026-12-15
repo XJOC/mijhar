@@ -2,7 +2,7 @@
 //! and databases. What they open is decided by the caller (`rbac.rs` in
 //! `bi-server`).
 
-use sqlx::SqlitePool;
+use sqlx::{SqliteConnection, SqlitePool};
 
 use crate::error::StoreError;
 use crate::json_fields;
@@ -12,13 +12,20 @@ use crate::models::{DatabaseGrant, Role, UserPermissions};
 /// it stays two queries. What a folder grant reaches is worked out by the
 /// caller.
 pub async fn for_user(pool: &SqlitePool, user_id: i64) -> Result<UserPermissions, StoreError> {
+    for_user_in(&mut *pool.acquire().await?, user_id).await
+}
+
+pub async fn for_user_in(
+    conn: &mut SqliteConnection,
+    user_id: i64,
+) -> Result<UserPermissions, StoreError> {
     let folders: Vec<(i64, bool)> = sqlx::query_as(
         "SELECT rf.folder_id, rf.can_build FROM user_roles ur \
          JOIN role_folders rf ON rf.role_id = ur.role_id \
          WHERE ur.user_id = ? ORDER BY rf.folder_id",
     )
     .bind(user_id)
-    .fetch_all(pool)
+    .fetch_all(&mut *conn)
     .await?;
     let databases: Vec<DatabaseGrant> = sqlx::query_as(
         "SELECT rp.project_id, rp.builder_only, p.is_active FROM user_roles ur \
@@ -27,7 +34,7 @@ pub async fn for_user(pool: &SqlitePool, user_id: i64) -> Result<UserPermissions
          WHERE ur.user_id = ? ORDER BY rp.project_id",
     )
     .bind(user_id)
-    .fetch_all(pool)
+    .fetch_all(&mut *conn)
     .await?;
     let build_folders = folders
         .iter()

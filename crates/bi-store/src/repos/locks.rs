@@ -3,7 +3,7 @@
 //! card, SQL in a card or a question. These are the facts only; what they hold
 //! against whom is decided by the caller (`rbac.rs` in `bi-server`).
 
-use sqlx::{FromRow, SqlitePool};
+use sqlx::{FromRow, SqliteConnection, SqliteExecutor, SqlitePool};
 
 use crate::error::StoreError;
 use crate::json_fields;
@@ -37,7 +37,10 @@ pub struct QuestionLocks {
     pub alerts: bool,
 }
 
-pub async fn of_question(pool: &SqlitePool, id: i64) -> Result<QuestionLocks, StoreError> {
+pub async fn of_question<'e>(
+    pool: impl SqliteExecutor<'e>,
+    id: i64,
+) -> Result<QuestionLocks, StoreError> {
     let found = sqlx::query_as(
         "SELECT EXISTS (SELECT 1 FROM widgets w \
                  JOIN public_links p ON p.dashboard_id = w.dashboard_id \
@@ -56,7 +59,14 @@ pub async fn of_dashboard(
     pool: &SqlitePool,
     dashboard_id: i64,
 ) -> Result<DashboardLocks, StoreError> {
-    of(pool, &[dashboard_id]).await
+    of_dashboard_in(&mut *pool.acquire().await?, dashboard_id).await
+}
+
+pub async fn of_dashboard_in(
+    conn: &mut SqliteConnection,
+    dashboard_id: i64,
+) -> Result<DashboardLocks, StoreError> {
+    of(conn, &[dashboard_id]).await
 }
 
 /// Everything set on any dashboard in these folders, taken together with the
@@ -73,7 +83,7 @@ pub async fn in_folders(
     .bind(json_fields::encode(&folder_ids)?)
     .fetch_all(pool)
     .await?;
-    let mut set = of(pool, &dashboards).await?;
+    let mut set = of(&mut *pool.acquire().await?, &dashboards).await?;
     // Moving a question widens who may run it, as moving a card does.
     let questions: Vec<i64> = sqlx::query_scalar(
         "SELECT DISTINCT project_id FROM questions_all \
@@ -89,7 +99,10 @@ pub async fn in_folders(
     Ok(set)
 }
 
-async fn of(pool: &SqlitePool, dashboard_ids: &[i64]) -> Result<DashboardLocks, StoreError> {
+async fn of(
+    conn: &mut SqliteConnection,
+    dashboard_ids: &[i64],
+) -> Result<DashboardLocks, StoreError> {
     let ids = json_fields::encode(&dashboard_ids)?;
     let (public_link, schedule, databases): (bool, bool, String) = sqlx::query_as(
         "SELECT EXISTS (SELECT 1 FROM public_links \
@@ -102,7 +115,7 @@ async fn of(pool: &SqlitePool, dashboard_ids: &[i64]) -> Result<DashboardLocks, 
           AND (builder_json IS NULL OR rows_sql IS NOT NULL))",
     )
     .bind(&ids)
-    .fetch_one(pool)
+    .fetch_one(&mut *conn)
     .await?;
     let alert_cards = sqlx::query_as(
         "SELECT DISTINCT w.id AS widget_id, w.tab_id FROM widgets w \
@@ -110,7 +123,7 @@ async fn of(pool: &SqlitePool, dashboard_ids: &[i64]) -> Result<DashboardLocks, 
          WHERE w.dashboard_id IN (SELECT value FROM json_each(?)) ORDER BY w.id",
     )
     .bind(&ids)
-    .fetch_all(pool)
+    .fetch_all(conn)
     .await?;
     let mut sql_databases: Vec<i64> = json_fields::decode(&databases)?;
     sql_databases.sort_unstable();

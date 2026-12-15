@@ -124,7 +124,7 @@ pub async fn list(pool: &SqlitePool) -> Result<Vec<Folder>, StoreError> {
 }
 
 /// The whole tree, in one query. At most `MAX_FOLDERS` rows exist.
-pub async fn tree(pool: &SqlitePool) -> Result<FolderTree, StoreError> {
+pub async fn tree<'e>(pool: impl SqliteExecutor<'e>) -> Result<FolderTree, StoreError> {
     Ok(read_tree(pool).await?)
 }
 

@@ -14,7 +14,7 @@ use bi_store::json_fields::DashboardFilter;
 use bi_store::models::{Dashboard, Folder, Project, User, UserPermissions};
 use bi_store::repos::locks::{self, DashboardLocks};
 use bi_store::repos::{dashboards, folders, permissions, widgets};
-use sqlx::SqlitePool;
+use sqlx::{SqliteConnection, SqlitePool};
 
 use crate::auth::CurrentUser;
 use crate::error::AppError;
@@ -38,8 +38,15 @@ impl FromRequestParts<AppState> for BuildUser {
 
     async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, AppError> {
         let CurrentUser(user) = CurrentUser::from_request_parts(parts, state).await?;
-        let perms = permissions::for_user(&state.pool, user.id).await?;
-        let tree = folders::tree(&state.pool).await?;
+        let mut conn = state.pool.acquire().await.map_err(StoreError::from)?;
+        Self::load(&mut conn, user).await
+    }
+}
+
+impl BuildUser {
+    pub(crate) async fn load(conn: &mut SqliteConnection, user: User) -> Result<Self, AppError> {
+        let perms = permissions::for_user_in(conn, user.id).await?;
+        let tree = folders::tree(conn).await?;
         let access = FolderAccess::new(user.role, &perms, &tree);
         if !access.builds_somewhere() {
             return Err(AppError::Forbidden);
@@ -51,9 +58,7 @@ impl FromRequestParts<AppState> for BuildUser {
             access,
         })
     }
-}
 
-impl BuildUser {
     pub fn is_admin(&self) -> bool {
         rbac::is_admin(self.user.role)
     }

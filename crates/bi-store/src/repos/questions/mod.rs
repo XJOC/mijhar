@@ -9,7 +9,7 @@ mod place;
 mod write;
 
 use sqlx::types::chrono::NaiveDateTime;
-use sqlx::{FromRow, SqlitePool};
+use sqlx::{FromRow, SqliteExecutor, SqlitePool};
 
 use crate::error::StoreError;
 use crate::json_fields;
@@ -41,7 +41,7 @@ pub struct QuestionDashboard {
 }
 
 /// A missing question, and a card's own, are `NotFound`.
-pub async fn get(pool: &SqlitePool, id: i64) -> Result<Question, StoreError> {
+pub async fn get<'e>(pool: impl SqliteExecutor<'e>, id: i64) -> Result<Question, StoreError> {
     let row: Option<QuestionRow> =
         sqlx::query_as("SELECT * FROM questions WHERE id = ? AND folder_id IS NOT NULL")
             .bind(id)
