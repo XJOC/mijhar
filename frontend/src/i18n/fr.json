@@ -3017,7 +3017,7 @@
   "assistant.label": "Libellé visible par l’assistant",
   "assistant.invalid": "Utilisez des lettres, des chiffres et des espaces entre les mots, dans la limite de 48 caractères.",
   "assistant.fields_hint": "Choisissez les colonnes et donnez-leur des noms sans données personnelles. Chaque indicateur peut être associé à chaque regroupement sélectionné.",
-  "assistant.add": "Ajouter un indicateur ou un regroupement",
+  "assistant.add": "Ajouter une colonne",
   "assistant.confirm_policy": "J’ai vérifié les libellés partagés, les opérations et le public autorisé à voir les résultats.",
   "assistant.table": "Table dans Mijhar",
   "assistant.folder": "Dossier de destination après approbation",

@@ -2948,7 +2948,7 @@
   "assistant.label": "Bezeichnung für den Assistenten",
   "assistant.invalid": "Verwenden Sie bis zu 48 Zeichen aus Buchstaben, Ziffern und Leerzeichen. Vermeiden Sie Leerzeichen am Anfang und Ende.",
   "assistant.fields_hint": "Wähle Spalten und Bezeichnungen ohne persönliche Daten. Jede Kennzahl kann mit jeder gewählten Gruppierung kombiniert werden.",
-  "assistant.add": "Kennzahl oder Gruppierung hinzufügen",
+  "assistant.add": "Spalte hinzufügen",
   "assistant.confirm_policy": "Ich habe die freigegebenen Bezeichnungen, die Operationen und den vorgesehenen Personenkreis geprüft.",
   "assistant.table": "Tabelle in Mijhar",
   "assistant.folder": "Zielordner nach Genehmigung",

@@ -84,9 +84,9 @@ export function Fields({ table, fields, onChange }: FieldProps) {
       ))}
       {fields.length > 0 && <div className="flex min-w-0 items-center justify-between gap-2">
         {fields.length < MAX_FIELDS &&
-          <Button aria-expanded={choosing} className="max-phone:min-h-11" onClick={() => setChoosing(!choosing)}>
+          <Button aria-expanded={choosing} className="min-h-11 min-w-0" onClick={() => setChoosing(!choosing)}>
             <Icon name={choosing ? 'close' : 'plus'} size={16} />
-            {t('assistant.add')}
+            <span className="whitespace-normal">{t('assistant.add')}</span>
           </Button>}
         <span dir="ltr" className="ms-auto shrink-0 font-mono text-mono-small text-muted">{fields.length} / {MAX_FIELDS}</span>
       </div>}
