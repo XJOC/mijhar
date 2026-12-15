@@ -27,8 +27,8 @@
 ## الفحوص
 
 - فشل فحصا المعاينة في اختبارَي العد المميز قبل إضافة طريقة المطابقة إلى التقرير. بعد التغيير نجح `cargo test -q -p metabase-import` في ٣٢٨ اختبار وحدة و٩٤ اختبار تكامل، بما فيها حالة تكرار عنوان لوحة ذات ربط مختلف.
-- نجح الاختبار الذاتي لقواعد المشروع و`scripts/check-rules.sh` و`git diff --check`.
-- بانتظار دور المسار لتشغيل `just check` بعد دمج `main`. لم تُشغّل بعد بوابة التنسيق وClippy و`cargo test --workspace` وفحوص الواجهة `npm run typecheck` و`npm run lint` و`npm run test` و`npm run build` مجتمعة. اكتمل `npm ci` على Node 22.23.5.
+- نجح `just check` كاملًا على `447175d5` بعد دمج `main` عند `ebbd6183`. نجح الاختبار الذاتي لقواعد المشروع و`scripts/check-rules.sh` و`cargo fmt --all -- --check` و`cargo clippy --workspace --all-targets -- -D warnings`. نجح `cargo test --workspace` بعدد ١٩٩٠ اختبارًا.
+- نجح `npm run typecheck` و`npm run lint` و`npm run test` بعدد ٢٢٨٣ اختبارًا في ٢٩٧ ملفًا، ونجح `npm run build`. استُخدم Node 22.23.5 مع `npm ci`. نجح `git diff --check`.
 - لم يُشغّل `just mem` لأن التغيير يخص تخطيط أداة النقل وتقاريرها. أُجريت اختبارات الأرقام على SQLite في الذاكرة بجملة صالحة للهجتين. استُخدمت ملفات مصطنعة واختبارات HTTP محلية من مجموعة المستورد دون تشغيل خدمة Metabase حية أو قراءة بيانات المالك.
 
 ## حدود القراءة
