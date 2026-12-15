@@ -7,7 +7,7 @@
 | Bring over questions, dashboards and related content | [Preview a content import](#1-preview-a-content-import) in the terminal. |
 | Copy card positions and sizes onto dashboards you already have in Mijhar | [Match an existing dashboard’s layout](#4-match-an-existing-dashboards-layout) in the browser. |
 
-Both workflows are available in **v2.8.1**. The expanded [repeat-import report](#reading-a-repeat-import) is available from **v2.9.0**.
+Both workflows are available in **v2.8.1**. The expanded [repeat-import report](#reading-a-repeat-import) is available from **v2.10.0**.
 
 ## 1. Preview a content import
 
@@ -34,7 +34,7 @@ The Metabase question ID and the Mijhar question ID are local to their respectiv
 
 In **v2.8.1**, a repeat import skips an existing dashboard with the same title in the same folder, including one in the trash. Moving or renaming the dashboard or its folder can lead to a second copy. A saved question with the same title, folder, database and query text can be reused. If the title is unique in the folder on both sides and the database matches, the importer can also reuse the saved question with its current local SQL. A card can keep its own query when sharing would change its filter bindings or the matching question is in the trash.
 
-**From v2.9.0**, the report distinguishes a match on query text from reuse based on a unique title and matching database. It lists up to 30 matched questions, starting with ones whose text differs, and shows both IDs and how many new dashboards will use each question. It also identifies source question and dashboard IDs for cards that keep their own query, and distinguishes a repeat title in the same import from a dashboard already in the destination. When the query text differs, run both questions with equivalent filter values to check the results.
+**From v2.10.0**, the report distinguishes a match on query text from reuse based on a unique title and matching database. It lists up to 30 matched questions, starting with ones whose text differs, and shows both IDs and how many new dashboards will use each question. It also identifies source question and dashboard IDs for cards that keep their own query, and distinguishes a repeat title in the same import from a dashboard already in the destination. When the query text differs, run both questions with equivalent filter values to check the results.
 
 ## 2. Apply the import
 

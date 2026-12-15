@@ -96,11 +96,11 @@ Only this computer can reach Mijhar with these settings. The `mijhar-data` volum
 
 </details>
 
-## In development
+## What’s new in 2.10.0
 
-The [stable release](https://github.com/XJOC/mijhar/releases/latest) supports drafts with one database and no tabs. The following changes are available on `main`.
+Share selected metrics through a temporary assistant link and review each proposal in Mijhar. Replace older password-based connectors when upgrading. The interface now includes ten languages.
 
-Import dashboard drafts with named tabs and questions from multiple databases. The Metabase import report now explains question reuse. In [40 paired desktop runs](docs/reports/board-speed.md), a dashboard with 32 numeric cards finished in a median 150.3 ms, down from 182.95 ms. [Draft release notes](docs/releases/v2.9.0.md) · [2.8.1](docs/releases/v2.8.1.md) · [2.8.0](docs/releases/v2.8.0.md)
+Import dashboard drafts with named tabs and questions from multiple databases. The Metabase import report now explains question reuse. In [40 paired desktop runs](docs/reports/board-speed.md), a dashboard with 32 numeric cards finished in a median 150.3 ms, down from 182.95 ms. [2.10.0 release notes](docs/releases/v2.10.0.md) · [2.8.1](docs/releases/v2.8.1.md) · [2.8.0](docs/releases/v2.8.0.md)
 
 For older upgrades, see the release notes for [2.7.1](docs/releases/v2.7.1.md), [2.7.0](docs/releases/v2.7.0.md), [2.6.0](docs/releases/v2.6.0.md) and [2.5.0](docs/releases/v2.5.0.md), including migration from 2.3.2, 2.3.3 or 2.4.0. [Back up Mijhar before upgrading](docs/deploy/backup.md).
 
@@ -137,7 +137,7 @@ Review the report before adding `--apply`. Mijhar understands `{{variable}}` and
 | Database support | MySQL and MariaDB share a driver. PostgreSQL and SQLite have dedicated drivers. [Connect a database](docs/deploy/install.md) |
 | Selected Metabase features | Dashboard tabs, visual questions, database-backed filters, chart drill-through, alerts, Excel and PDF export, and public links are available. [See what the importer supports](docs/deploy/metabase-en.md#1-preview-a-content-import) |
 | Installation and access | Docker and Linux binaries, browser setup, password and Google sign-in, and role-based access for folders and databases. |
-| Version 2 workspace | Drag and resize cards, customize your organization’s branding, schedule reports, inspect query history and search with ⌘K. Draft dashboards across databases and tabs. [Draft release notes](docs/releases/v2.9.0.md) |
+| Version 2 workspace | Drag and resize cards, customize your organization’s branding, schedule reports, inspect query history and search with ⌘K. Draft dashboards across databases and tabs. [2.10.0 release notes](docs/releases/v2.10.0.md) |
 | Dashboard performance | 32 numeric cards finished in a median 150.3 ms on desktop against a 150 ms target. [Benchmark results](docs/reports/board-speed.md) |
 
 Mijhar is designed for self-hosted, read-only access to your data. Row-level security and multi-tenancy are outside its scope.
