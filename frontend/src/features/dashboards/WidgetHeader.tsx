@@ -1,5 +1,5 @@
 import type { UseQueryResult } from '@tanstack/react-query';
-import type { ReactNode } from 'react';
+import { useSyncExternalStore, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
 import { isForbidden } from '../../api/errors';
@@ -68,8 +68,17 @@ export function Freshness({ run, inHeader = false }: { run: UseQueryResult<Query
 // Tailwind finds every class in the source.
 const FLOATING =
   'absolute end-2.5 top-3 bg-panel ps-1.5 opacity-0 has-[[aria-expanded=true]]:opacity-100 transition-opacity duration-150 ease-standard group-hover:bg-cell-hover group-hover:opacity-100 group-focus-within:opacity-100';
-const ROW_HIDDEN = '[@media(hover:none)]:hidden max-phone:hidden';
-const MENU_SHOWN = 'ms-auto hidden [@media(hover:none)]:flex max-phone:flex';
+
+// A second, hidden set of actions would mount links and popovers on every card.
+const menuMedia = globalThis.matchMedia?.('(hover: none), (width < 761px)');
+
+function watchMenu(notify: () => void) {
+  menuMedia?.addEventListener('change', notify);
+  return () => menuMedia?.removeEventListener('change', notify);
+}
+
+const showsMenu = () => menuMedia?.matches ?? false;
+
 interface ToolsProps {
   tools: CardTool[];
   /** The editor's preview draws the tools as the board would, but they do nothing there. */
@@ -108,6 +117,17 @@ function ToolButton({ tool, inert }: { tool: CardTool; inert: boolean }) {
 }
 
 function Tools({ tools, inert }: ToolsProps) {
+  const menu = useSyncExternalStore(watchMenu, showsMenu, showsMenu);
+  if (tools.length === 0) {
+    return null;
+  }
+  if (menu) {
+    return (
+      <div data-card-tools="" inert={inert} className="ms-auto flex">
+        <CardMenu tools={tools} />
+      </div>
+    );
+  }
   // A running download keeps the tools on show, even on a card that hides them until hover.
   const busy = tools.some((tool) => tool.id === 'download' && tool.disabled);
   // A card that has alerts shows its bell always (docs/design/alerts.md), so on a card whose tools fade in on
@@ -117,23 +137,17 @@ function Tools({ tools, inert }: ToolsProps) {
   const shown = pinned ? tools.filter((tool) => tool.id !== 'alert') : tools;
   const faded = busy ? FLOATING.replace('opacity-0', 'opacity-100') : FLOATING;
   const floating = pinned ? faded.replace('end-2.5', 'end-10') : faded;
-  if (tools.length === 0) {
-    return null;
-  }
   return (
     <>
       {pinned && (
-        <div data-card-tools="" inert={inert} className={`absolute end-2.5 top-3 ${ROW_HIDDEN}`}>
+        <div data-card-tools="" inert={inert} className="absolute end-2.5 top-3">
           <AlertBell tool={bell} />
         </div>
       )}
-      <div data-card-tools="" role="group" aria-label={t('widget.actions')} inert={inert} className={`flex items-center gap-px ${floating} ${ROW_HIDDEN}`}>
+      <div data-card-tools="" role="group" aria-label={t('widget.actions')} inert={inert} className={`flex items-center gap-px ${floating}`}>
         {shown.map((tool) => (
           <ToolButton key={tool.id} tool={tool} inert={inert} />
         ))}
-      </div>
-      <div data-card-tools="" inert={inert} className={MENU_SHOWN}>
-        <CardMenu tools={tools} />
       </div>
     </>
   );
