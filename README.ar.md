@@ -13,7 +13,7 @@
 [![الرخصة](https://img.shields.io/badge/الرخصة-MIT-4cb5d5?style=flat-square)](LICENSE)
 ![Rust](https://img.shields.io/badge/Rust-000000?style=flat-square&logo=rust&logoColor=white)
 
-[البدء السريع](#البدء-السريع) · [النقل](#النقل-من-metabase) · [التثبيت](docs/deploy/install.md) · [English](README.md)
+[البدء السريع](#البدء-السريع) · [النقل](#النقل-من-metabase) · [التثبيت](docs/deploy/install.md) · [أداء الإصدارات ومميزاتها](docs/releases/history.md) · [English](README.md)
 
 <picture>
   <source media="(prefers-reduced-motion: no-preference) and (prefers-color-scheme: dark)" type="image/webp" srcset="docs/assets/dashboard-ar-dark.webp" />

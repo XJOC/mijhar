@@ -13,7 +13,7 @@ A read-only alternative to Metabase that speaks your language, right-to-left inc
 [![License](https://img.shields.io/badge/license-MIT-4cb5d5?style=flat-square)](LICENSE)
 ![Rust](https://img.shields.io/badge/Rust-000000?style=flat-square&logo=rust&logoColor=white)
 
-[Quick start](#quick-start) · [Migration](#moving-from-metabase) · [Install guide](docs/deploy/install.md) · [العربية](README.ar.md)
+[Quick start](#quick-start) · [Migration](#moving-from-metabase) · [Install guide](docs/deploy/install.md) · [Performance and features by release](docs/releases/history.md) · [العربية](README.ar.md)
 
 <picture>
   <source media="(prefers-reduced-motion: no-preference) and (prefers-color-scheme: dark)" type="image/webp" srcset="docs/assets/dashboard-dark.webp" />
