@@ -28,6 +28,12 @@ Without `--apply`, the importer writes no changes to Mijhar. It checks definitio
 - Treat the report and any export files as private. Reports can contain internal names and recipient email addresses. Exports can also include SQL, literal filter values and card text. Paste the key at the prompt to keep it out of the command line and shell history. The importer uses a temporary directory for filtered metadata and removes it when the run finishes. It excludes database passwords, SSH keys and SSL certificates.
 - Read the skip reasons. Personal and archived collections are excluded. Supported visual questions and SQL field filters can be converted for MySQL or MariaDB sources labeled `mysql`. Visual questions and SQL questions that need field-filter conversion are skipped when mapped to PostgreSQL or SQLite. Unsupported expressions can also cause skips, and some visualizations fall back to tables. Existing Metabase public links are excluded. [Detailed conversion rules in Arabic](metabase.md)
 
+### Pivot table totals
+
+Mijhar calculates totals by adding the cells. When the final MBQL stage identifies the single value column as an average, distinct count, minimum or maximum, the importer keeps the cells and hides row and column totals. This includes multi-stage questions and other visual questions converted to SQL without an editable builder definition. If any total would have been visible, the preview and import reports flag the card with “جزء من إعدادات الرسم الإضافية” (some chart settings omitted).
+
+Sums and regular counts keep their total settings. The importer also preserves these settings for native SQL and when it cannot establish the aggregate or match it to the value column. Review those totals manually. The importer never infers the aggregate from a column name or SQL text. Repeating an import leaves existing dashboards unchanged.
+
 ### Reading a repeat import
 
 The Metabase question ID and the Mijhar question ID are local to their respective apps. For example, Metabase question `42` might be saved as Mijhar question `17`. Compare the folder, title, database and query text before deciding whether a question represents the same result.

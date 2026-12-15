@@ -10,11 +10,12 @@
 
 ### إعداد المدير
 
-1. افتح الإعدادات ← الأشخاص والصلاحيات ← الأدوار ← **خصوصية المساعد**. اختر الدور ثم **ضبط المشاركة**. يبدأ كل دور بما فيه المدير دون مشاركة.
-2. اختر قاعدة نشطة وجدولًا واحدًا ومجلد نشر واحدًا. يتطلب الربط صلاحية كتابة SQL في القاعدة والبناء في المجلد. صلاحية المنشئ وحدها لا تكفي للقاعدة.
-3. عيّن حتى ٢٤ عنصرًا، بينها مقياس واحد على الأقل. العمليات هي المجموع والمتوسط وعدّ القيم غير الفارغة والتجميع بالقيمة أو بالشهر. يمكن الجمع بين كل مقياس وكل تجميع تختاره. راجع احتمال أن تكشف مجموعة صغيرة أو فريدة عن شخص. يفضَّل مصدر مُعدّ للتقارير دون حقول شخصية.
+1. افتح الإعدادات ← الأشخاص والصلاحيات ← الأدوار، واضغط **خصوصية المساعد** بجانب الدور المطلوب. يبدأ كل دور بما فيه المدير دون مشاركة.
+2. راجع القاعدة والجدول ومجلد النشر. عند إعداد المشاركة لأول مرة يحدّد مِجهَر الخيار الوحيد المتاح لكل منها. إن تعدّدت الخيارات فاختر من القائمة. يتطلب الربط صلاحية كتابة SQL في القاعدة والبناء في المجلد. صلاحية المنشئ وحدها لا تكفي للقاعدة.
+3. اضغط على اسم العمود لإضافته. في الجداول الطويلة ابحث بجزء من الاسم. راجع العملية المقترحة وغيّرها عند الحاجة، ثم اكتب اسم المشاركة. اختر **إضافة مقياس أو تجميع** لإضافة عنصر آخر ولو من العمود نفسه. الحد ٢٤ عنصرًا بينها مقياس واحد على الأقل. العمليات هي المجموع والمتوسط وعدّ القيم غير الفارغة والتجميع بالقيمة أو بالشهر. يمكن الجمع بين كل مقياس وكل تجميع تختاره. راجع احتمال أن تكشف مجموعة صغيرة أو فريدة عن شخص. يفضَّل مصدر مُعدّ للتقارير دون حقول شخصية.
 4. اختر أسماء مشاركة فريدة حتى ٤٨ محرفًا. لا تكرر اسم عمود حساس أو بيانات شخص فيها. يقتصر اسم الجدول أو العمود على حروف وأرقام ومسافات وشرطة سفلية حتى ٦٣ بايتًا. راجع الأنواع ودلالة القيم لأن المعاينة لا تختبر النتائج. أكّد واحفظ.
-5. حفظ السياسة أو إيقافها يبطل الروابط القائمة للدور. تحديث القاعدة داخل مِجهَر يعطّل السياسات المرتبطة بها. أعد مراجعتها أيضًا عند أي تغيير خارجي للمصدر أو لمعنى الحقول.
+5. عند التعديل، إذا فقد الدور صلاحية القاعدة أو المجلد المحفوظ، يوضح مِجهَر ما ينقصه ويترك اختيار البديل لك. تغيير القاعدة أو الجدول يمسح اختيارات الأعمدة وأسماءها من المسودة. تغيير المجلد وحده يُبقيها. راجع أي تغيير من جديد قبل الحفظ، أو ألغِ التعديل للإبقاء على الإعداد المحفوظ.
+6. حفظ السياسة أو إيقافها يبطل الروابط القائمة للدور. تحديث القاعدة داخل مِجهَر يعطّل السياسات المرتبطة بها. أعد مراجعتها أيضًا عند أي تغيير خارجي للمصدر أو لمعنى الحقول.
 
 ### ربط المستخدم ومراجعة مسودة
 
@@ -75,8 +76,11 @@ Save only the `origin` and `token` object from **Reveal private file once** to t
 
 **Upgrade both ends together.** Stop old clients, remove password configurations and end their sessions. Sign out all sessions for an affected account if the old sessions cannot be identified. Rotate credentials that escaped approved storage. Older password clients without a connector marker look like normal browser sign-ins. Disregard older setup instructions asking for a password or offering schema access.
 
-1. In **Settings → People and permissions → Roles → Assistant privacy**, select a role and choose **Manage sharing**. Every role starts off, including Admin. Select one active database, one table and one destination folder. Each user needs full SQL access there and build permission in the folder.
-2. Approve up to 24 distinct aliases, including a metric. Choose sum, average, count of non-null values, grouping by value or grouping by month. Check types, units and all combinations of metrics and groupings. Avoid identifying or very small groups. Approve only labels safe for the provider to retain. Saving or disabling a policy invalidates current links. Editing the database in Mijhar disables affected policies. Review external source changes separately.
+1. In **Settings → People and permissions → Roles**, choose **Assistant privacy** next to the role. Every role starts off, including Admin. Check the active database, table and destination folder. For a new policy, Mijhar preselects a sole eligible option. Choose explicitly when several are available. Each user needs full SQL access there and build permission in the folder.
+2. Pick a column by name. Use search on longer lists. Review or change the suggested operation and enter a sharing label. You can add another measure or grouping for the same column. Approve up to 24 distinct aliases, including a metric. Choose sum, average, count of non-null values, grouping by value or grouping by month. Check types, units and all combinations of metrics and groupings. Avoid identifying or very small groups. Approve only labels safe for the provider to retain. Saving or disabling a policy invalidates current links. Editing the database in Mijhar disables affected policies. Review external source changes separately.
+
+   When a role loses access to a saved database or folder, Mijhar explains which permission is missing and leaves the replacement for you to choose. Changing the database or table clears the draft’s columns and labels. Changing only the folder keeps them. Review changes again before saving, or cancel to keep the saved policy.
+
 3. Open **Your account → Connect an AI assistant** (`/assistant`). **New → Import a dashboard draft → Connect an assistant or review its proposal** still offers permission and review. Select Codex or a local JSON client and enter all three paths. Merge the [client configuration](#configuration) into your settings. The page neither edits your files nor saves these paths.
 4. Select the minimum necessary items, including a metric. Confirm sharing and grant permission. Use **Reveal private file once** to save the private JSON separately. Never paste it into a chat, proposal or client settings. Closing, hiding or reloading ends access to this copy. If lost, create a replacement, which invalidates the previous permission and its unpublished proposals.
 5. Restart the client and ask it to call `mijhar_catalog`. A valid permission lasts up to 30 minutes or until the browser session ends. The countdown uses server time even on reload. A successful catalog request confirms use of this permission without identifying the client or proving an ongoing connection. Status refreshes every 15 seconds while visible with an active permission, or on **Refresh**.

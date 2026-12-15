@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 
 import type { User } from '../../../api/types';
@@ -19,8 +20,14 @@ function Holders({ holders }: { holders: readonly User[] }) {
   );
 }
 
-/** A written role's two lines: its name and sentence, then who holds it. The whole row opens the editor. */
-export function RoleListRow({ id, name, gives, holders, deleting, onDelete }: { id: number; name: string; gives: string; holders: readonly User[]; deleting: boolean; onDelete: () => void }) {
+interface RowProps {
+  name: string;
+  gives: string;
+  holders: readonly User[];
+  sharing: ReactNode;
+}
+
+export function RoleListRow({ id, name, gives, holders, sharing, deleting, onDelete }: RowProps & { id: number; deleting: boolean; onDelete: () => void }) {
   const to = `/settings/people/roles/${String(id)}`;
   return (
     <div className={`${ROW} hover:bg-panel-2 has-[[data-row-link]:focus-visible]:outline-2 has-[[data-row-link]:focus-visible]:-outline-offset-2 has-[[data-row-link]:focus-visible]:outline-accent`}>
@@ -29,6 +36,7 @@ export function RoleListRow({ id, name, gives, holders, deleting, onDelete }: { 
           {name}
         </Link>
         <p className="mt-px text-label text-ink-2 text-pretty">{gives}</p>
+        {sharing}
       </div>
       <Holders holders={holders} />
       <div className="relative z-1 flex justify-end gap-0.5 max-phone:col-start-2 max-phone:row-span-2 max-phone:row-start-1 max-phone:flex-col max-phone:justify-center">
@@ -44,7 +52,7 @@ export function RoleListRow({ id, name, gives, holders, deleting, onDelete }: { 
 }
 
 /** The admin role: ready-made, locked, with who holds it. */
-export function ReadyRow({ name, gives, holders }: { name: string; gives: string; holders: readonly User[] }) {
+export function ReadyRow({ name, gives, holders, sharing }: RowProps) {
   return (
     <div className={ROW}>
       <div className="min-w-0">
@@ -53,6 +61,7 @@ export function ReadyRow({ name, gives, holders }: { name: string; gives: string
           <Icon name="lock" size={16} className="text-muted" />
         </p>
         <p className="mt-px text-label text-ink-2 text-pretty">{gives}</p>
+        {sharing}
       </div>
       <Holders holders={holders} />
     </div>

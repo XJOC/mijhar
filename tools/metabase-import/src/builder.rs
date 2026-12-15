@@ -18,6 +18,8 @@ pub(crate) struct Output {
     /// How many of the first columns group the rows; the summaries follow.
     pub(crate) breakouts: usize,
     pub(crate) aggregations: usize,
+    /// Fallback for translations that could not produce a builder definition.
+    pub(crate) non_additive_alias: Option<String>,
     /// The question as the builder writes it, or why it cannot. The card's
     /// SQL is the translator's either way.
     pub(crate) definition: Result<BuilderDef, Unfit>,
@@ -67,6 +69,11 @@ pub(crate) fn translate<'a>(
             columns,
             breakouts: translated.breakouts,
             aggregations: translated.aggregations,
+            non_additive_alias: if translated.definition.is_err() {
+                translated.non_additive_alias
+            } else {
+                None
+            },
             definition: translated.definition,
         }),
         question: None,
@@ -158,6 +165,7 @@ mod tests {
             columns: columns.iter().map(|c| (*c).to_owned()).collect(),
             breakouts,
             aggregations,
+            non_additive_alias: None,
             definition: Err(Unfit::Shape("a test question")),
         }
     }
