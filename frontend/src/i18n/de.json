@@ -2958,7 +2958,7 @@
   "assistant.client": "Assistent",
   "assistant.codex": "Codex (TOML)",
   "assistant.local_json": "Lokaler MCP-Client (JSON)",
-  "assistant.paths": "Absolute Pfade auf dem Gerät des Assistenten eingeben. Node.js ab 22.13 verwenden und die vier Konnektordateien zusammenhalten. Pfade bleiben auf dieser Seite.",
+  "assistant.paths": "Absolute Pfade auf dem Gerät des Assistenten eingeben. {node} oder neuer verwenden und die vier Konnektordateien zusammenhalten. Pfade bleiben auf dieser Seite.",
   "assistant.node": "Ausführbare Node.js-Datei",
   "assistant.server": "Konnektorskript (server.mjs)",
   "assistant.file": "Private JSON-Datei",
