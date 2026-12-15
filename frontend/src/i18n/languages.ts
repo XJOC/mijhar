@@ -26,7 +26,6 @@ export const LANGUAGES: readonly Language[] = [
   { code: 'ru', name: 'Русский', dir: 'ltr', complete: false },
   { code: 'ja', name: '日本語', dir: 'ltr', complete: false },
   { code: 'zh', name: '简体中文', dir: 'ltr', complete: false },
-  { code: 'fr', name: 'Français', dir: 'ltr', complete: false },
 ];
 
 /** Used when neither the saved choice nor the browser names a listed language. */
