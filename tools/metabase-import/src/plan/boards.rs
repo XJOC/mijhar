@@ -14,7 +14,7 @@ use crate::builder;
 use crate::classify::{self, NativeCard, Skip, Targets};
 use crate::collections::{FolderPath, LeftOut};
 use crate::export::{Card, DashCard, Dashboard, Export};
-use crate::mailings::ExportBoard;
+use crate::mailings::{ExportBoard, Key};
 use crate::{convert, dashboard_filters, mbql};
 
 /// A dashboard as read: where it goes, and each of its questions that can
@@ -83,11 +83,11 @@ fn classified<'a>(
     moved
 }
 
-/// Plans one dashboard, or says why it is not written. `titles` holds those
-/// mijhar has and those planned before it.
+/// Plans one dashboard, or says why it is not written.
 pub(super) fn plan(
     read: ReadBoard<'_>,
-    titles: &mut HashSet<(FolderPath, String)>,
+    existing_titles: &HashSet<Key>,
+    new_titles: &mut HashSet<Key>,
     out: &mut Plan,
 ) {
     let ReadBoard {
@@ -113,10 +113,16 @@ pub(super) fn plan(
     let key = (folder.clone(), dashboard.name.clone());
     let board = ExportBoard::new(dashboard, key.clone(), &moved);
     out.boards.push(board);
-    if !titles.insert(key) {
-        let reason = DashboardSkip::Exists { folder };
-        let skipped = skipped_dashboard(dashboard, reason);
-        return out.skipped_dashboards.push(skipped);
+    let held = existing_titles.contains(&key);
+    if held || !new_titles.insert(key) {
+        let reason = if held {
+            DashboardSkip::Exists { folder }
+        } else {
+            DashboardSkip::Duplicate { folder }
+        };
+        return out
+            .skipped_dashboards
+            .push(skipped_dashboard(dashboard, reason));
     }
     for (_, native) in &moved {
         count(native, out);
