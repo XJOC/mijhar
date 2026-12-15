@@ -16,6 +16,7 @@ import { buildsSomewhere, findFolder } from '../workspace/treeModel';
 import { usesDatabase } from './access';
 import { RemoveQuestion } from './RemoveQuestion';
 
+const EditReview = lazy(() => import('./EditReview').then((module) => ({ default: module.EditReview })));
 const AddToDashboardDialog = lazy(() => import('./AddToDashboardDialog').then((module) => ({ default: module.AddToDashboardDialog })));
 
 /** Home, then the folders down to the question's own. */
@@ -57,9 +58,10 @@ interface ActionsProps {
   refreshing: boolean;
   onAdd: () => void;
   onRemove: () => void;
+  onReview: () => void;
 }
 
-function Actions({ question, onRefresh, refreshing, onAdd, onRemove }: ActionsProps) {
+function Actions({ question, onRefresh, refreshing, onAdd, onRemove, onReview }: ActionsProps) {
   const mayAdd = useMayAdd(question);
   return (
     <div role="group" aria-label={t('question.actions')} className="flex flex-wrap items-center gap-2 max-phone:gap-1.5">
@@ -76,7 +78,11 @@ function Actions({ question, onRefresh, refreshing, onAdd, onRemove }: ActionsPr
       {question.can_build && (
         <RowMenu
           label={t('browse.actions_of').replace('{name}', question.title)}
-          groups={[[{ label: t('action.move_to_trash'), icon: 'trash', danger: true, run: onRemove }]]}
+          groups={[[
+            { label: t('edit_review.title'), icon: 'upload', run: onReview,
+              lockedBy: question.lock === null ? undefined : lockReason(question) },
+            { label: t('action.move_to_trash'), icon: 'trash', danger: true, run: onRemove },
+          ]]}
           className="[&>button]:size-control"
         />
       )}
@@ -87,7 +93,8 @@ function Actions({ question, onRefresh, refreshing, onAdd, onRemove }: ActionsPr
 /** Where the question is, its name, and what can be done with it. */
 export function QuestionHeader({ question, onRefresh, refreshing }: Pick<ActionsProps, 'question' | 'onRefresh' | 'refreshing'>) {
   const crumbs = useCrumbs(question);
-  const [adding, setAdding] = useState(false);
+  const [active, setActive] = useState<'add' | 'review' | null>(null);
+  const dismiss = () => setActive(null);
   const [removing, setRemoving] = useState(false);
   return (
     <>
@@ -100,14 +107,17 @@ export function QuestionHeader({ question, onRefresh, refreshing }: Pick<Actions
             {t('question.saved')}
           </span>
         </div>
-        <Actions question={question} onRefresh={onRefresh} refreshing={refreshing} onAdd={() => setAdding(true)} onRemove={() => setRemoving(true)} />
+        <Actions question={question} onRefresh={onRefresh} refreshing={refreshing} onAdd={() => setActive('add')}
+          onReview={() => setActive('review')} onRemove={() => setRemoving(true)} />
       </div>
       {question.lock !== null && <LockLine className="mt-3">{lockReason(question)}</LockLine>}
       {removing && <RemoveQuestion question={question} onDismiss={() => setRemoving(false)} />}
-      {adding && (
-        <ErrorBoundary fallback={() => <ChunkFailed message="create.load_failed" onClose={() => setAdding(false)} />}>
+      {active !== null && (
+        <ErrorBoundary fallback={() => <ChunkFailed message="create.load_failed" onClose={dismiss} />}>
           <Suspense fallback={null}>
-            <AddToDashboardDialog question={question} onClose={() => setAdding(false)} />
+            {active === 'add'
+              ? <AddToDashboardDialog question={question} onClose={dismiss} />
+              : <EditReview question={question} onClose={dismiss} />}
           </Suspense>
         </ErrorBoundary>
       )}
