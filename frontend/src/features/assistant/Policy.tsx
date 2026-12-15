@@ -12,8 +12,9 @@ import { accessMap, grantsOf } from '../admin/roles/grants';
 import { roleLabel } from '../admin/roles/roleName';
 import type { RoleData } from '../admin/roles/useRoleData';
 import { useSchema } from '../explorer/schema';
-import { metric, readPolicy, savePolicy, validName, type Policy } from './api';
+import { readPolicy, savePolicy, type Policy } from './api';
 import { Fields } from './Fields';
+import { canShare } from './policyFields';
 
 type Props = { data: RoleData; role: WrittenRole; close: () => void };
 
@@ -29,20 +30,20 @@ function destinations({ index, databases }: RoleData, role: WrittenRole) {
 
 function Editor({ role, data, initial, close }: Props & { initial: Policy | null }) {
   const { folders, sources } = destinations(data, role);
-  const [policy, setPolicy] = useState<Policy>(() => initial ?? {
+  const [draft, setPolicy] = useState<Policy>(() => initial ?? {
     project_id: sources.length === 1 ? sources[0]?.id ?? 0 : 0,
     folder_id: folders.length === 1 ? folders[0] ?? 0 : 0,
     table: '', fields: [],
   });
   const [approved, setApproved] = useState(false);
   const save = useMutation({ mutationFn: (p: Policy | null) => savePolicy(role.id, p), onSuccess: close, gcTime: 0 });
-  const source = sources.find(db => db.id === policy.project_id);
-  const schema = useSchema(policy.project_id, source !== undefined && folders.length > 0);
-  const table = schema.data?.tables.find(t => t.name === policy.table);
-  const labels = policy.fields.map(f => f.label.toLowerCase());
-  const ready = source !== undefined && folders.includes(policy.folder_id) && table && !schema.isError &&
-    policy.fields.some(metric) && new Set(labels).size === labels.length &&
-    policy.fields.every(f => validName(f.label) && table.columns.some(c => c.name === f.column));
+  const source = sources.find(db => db.id === draft.project_id);
+  const canRead = source !== undefined && folders.length > 0;
+  const schema = useSchema(draft.project_id, canRead);
+  const tables = canRead ? schema.data?.tables : undefined;
+  const table = !draft.table && tables?.length === 1 ? tables[0] : tables?.find(t => t.name === draft.table);
+  const policy = table ? { ...draft, table: table.name } : draft;
+  const ready = table && !schema.isError && folders.includes(policy.folder_id) && canShare(table, policy.fields);
   function change(update: Partial<Policy>) {
     setPolicy({ ...policy, ...update });
     setApproved(false);
@@ -61,16 +62,19 @@ function Editor({ role, data, initial, close }: Props & { initial: Policy | null
       </>}>
       <fieldset disabled={busy} className="grid min-w-0 gap-2.5">
         <p className="text-control text-ink-2">{t(initial ? 'assistant.enabled' : 'assistant.disabled')}</p>
-        {sources.length === 0 || folders.length === 0 ? <p>{t('assistant.grants')}</p> :
+        {!sources.length && <p className="text-control">{t('assistant.no_sql')}</p>}
+        {!folders.length && <p className="text-control">{t('assistant.no_build')}</p>}
+        {sources.length > 0 && folders.length > 0 &&
           <Destinations data={data} folders={folders} sources={sources} policy={policy} change={change} />}
-        {source && folders.length > 0 && schema.isPending && <Skeleton lines={2} />}
-        {schema.isError && <><RequestError error={schema.error} /><Button onClick={() => void schema.refetch()}>{t('action.retry')}</Button></>}
-        {source && folders.length > 0 && schema.data && <Field label={t('assistant.table')}>{props => (
-          <select {...props} className={inputClass} value={policy.table} onChange={e => change({ table: e.target.value, fields: [] })}>
-            <option value="">{t(schema.data.tables.length ? 'assistant.pick' : 'assistant.empty')}</option>
-            {schema.data.tables.map(t => <option key={t.name} value={t.name}>{t.name}</option>)}
+        {canRead && schema.isPending && <Skeleton lines={2} />}
+        {canRead && schema.isError && <><RequestError error={schema.error} /><Button onClick={() => void schema.refetch()}>{t('action.retry')}</Button></>}
+        {tables && <Field label={t('assistant.table')}>{props => (
+          <select {...props} className={inputClass} value={table?.name ?? ''} onChange={e => change({ table: e.target.value, fields: [] })}>
+            <option disabled value="">{t(tables.length ? 'assistant.pick' : 'assistant.empty')}</option>
+            {tables.map(t => <option key={t.name} value={t.name}>{t.name}</option>)}
           </select>)}</Field>}
-        {table && source && folders.length > 0 && <Fields table={table} fields={policy.fields} onChange={fields => change({ fields })} />}
+        {table && <Fields key={JSON.stringify([policy.project_id, table.name])} table={table} fields={policy.fields}
+          onChange={fields => change({ fields })} />}
         {ready && <Checkbox label={t('assistant.confirm_policy')} checked={approved} onChange={setApproved} />}
         <RequestError error={save.error} />
       </fieldset>
@@ -82,7 +86,7 @@ function Destinations({ data, folders, sources, policy, change }: ReturnType<typ
   data: RoleData; policy: Policy; change: (update: Partial<Policy>) => void;
 }) {
   return (
-    <>
+    <div className="grid grid-cols-2 gap-2 [&>div]:min-w-0 max-phone:grid-cols-1">
       <Field label={t('editor.database')}>{props => (
         <select {...props} className={inputClass} value={policy.project_id}
           onChange={e => change({ project_id: Number(e.target.value), table: '', fields: [] })}>
@@ -95,7 +99,7 @@ function Destinations({ data, folders, sources, policy, change }: ReturnType<typ
           <option value={0}>{t('assistant.pick')}</option>
           {folders.map(id => <option key={id} value={id}>{pathTo(data.index, id).map(n => n.name).join(' / ')} · #{id}</option>)}
         </select>)}</Field>
-    </>
+    </div>
   );
 }
 
