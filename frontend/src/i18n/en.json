@@ -2956,6 +2956,7 @@
   "assistant.link": "Connect an AI assistant",
   "assistant.setup": "Local client setup",
   "assistant.client": "Assistant",
+  "assistant.codex": "Codex (TOML)",
   "assistant.local_json": "Local MCP client (JSON)",
   "assistant.paths": "Enter absolute paths on the assistant’s machine. Use Node.js 22.13 or later and keep the four connector files together. Paths stay on this page.",
   "assistant.node": "Node.js executable",

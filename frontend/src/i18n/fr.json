@@ -3025,6 +3025,7 @@
   "assistant.link": "Connecter un assistant IA",
   "assistant.setup": "Configuration du client local",
   "assistant.client": "Assistant",
+  "assistant.codex": "Codex (TOML)",
   "assistant.local_json": "Client MCP local (JSON)",
   "assistant.paths": "Saisissez les chemins absolus sur la machine de l’assistant. Utilisez Node.js 22.13 ou plus récent et gardez les quatre fichiers du connecteur ensemble. Les chemins restent sur cette page.",
   "assistant.node": "Exécutable Node.js",

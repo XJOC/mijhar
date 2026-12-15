@@ -3232,6 +3232,7 @@
   "assistant.link": "ربط المساعد الذكي",
   "assistant.setup": "إعداد العميل المحلي",
   "assistant.client": "المساعد",
+  "assistant.codex": "Codex (TOML)",
   "assistant.local_json": "عميل MCP محلي (JSON)",
   "assistant.paths": "أدخل المسارات الكاملة على جهاز المساعد. استخدم Node.js ‏22.13 أو أحدث، وأبقِ ملفات الموصل الأربعة معًا. تبقى المسارات في هذه الصفحة فقط.",
   "assistant.node": "ملف تشغيل Node.js",

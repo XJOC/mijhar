@@ -2956,6 +2956,7 @@
   "assistant.link": "KI-Assistenten verbinden",
   "assistant.setup": "Lokalen Client einrichten",
   "assistant.client": "Assistent",
+  "assistant.codex": "Codex (TOML)",
   "assistant.local_json": "Lokaler MCP-Client (JSON)",
   "assistant.paths": "Absolute Pfade auf dem Gerät des Assistenten eingeben. Node.js ab 22.13 verwenden und die vier Konnektordateien zusammenhalten. Pfade bleiben auf dieser Seite.",
   "assistant.node": "Ausführbare Node.js-Datei",
