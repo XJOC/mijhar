@@ -2,6 +2,8 @@
 //! particular, builder::axes can infer names but cannot infer their roles.
 
 #[cfg(test)]
+mod pivot_tests;
+#[cfg(test)]
 mod tests;
 
 use bi_store::builder::MeasureFn;
@@ -95,19 +97,26 @@ fn pivot(settings: &VisualizationSettings) -> Option<VisualConfig> {
     })
 }
 
-fn hide_incorrect_totals(config: &mut VisualConfig, output: Option<&Output>) -> bool {
-    let Some(definition) = output.and_then(|output| output.definition.as_ref().ok()) else {
-        return false;
+fn non_additive_alias(output: &Output) -> Option<&String> {
+    let Ok(definition) = &output.definition else {
+        return output.non_additive_alias.as_ref();
     };
     let [measure] = definition.measures.as_slice() else {
+        return None;
+    };
+    matches!(
+        measure.func,
+        MeasureFn::Avg | MeasureFn::Distinct | MeasureFn::Min | MeasureFn::Max
+    )
+    .then_some(&measure.alias)
+}
+
+fn hide_incorrect_totals(config: &mut VisualConfig, output: Option<&Output>) -> bool {
+    let Some(alias) = output.and_then(non_additive_alias) else {
         return false;
     };
     // The reader sums cells, which cannot reproduce these aggregates over a margin.
-    if config.y.first() == Some(&measure.alias)
-        && matches!(
-            measure.func,
-            MeasureFn::Avg | MeasureFn::Distinct | MeasureFn::Min | MeasureFn::Max
-        )
+    if config.y.first() == Some(alias)
         && config
             .totals
             .is_none_or(|totals| totals.rows || totals.cols)

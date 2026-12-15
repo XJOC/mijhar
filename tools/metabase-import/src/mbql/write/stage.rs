@@ -6,7 +6,7 @@ use super::ident::quote;
 use super::scope::{Base, ImplicitJoin, OutCol, Scope};
 use super::select::{self, Column};
 use super::summary;
-use crate::mbql::ast::{Join, OrderTarget, Stage, Strategy};
+use crate::mbql::ast::{AggKind, Join, OrderTarget, Stage, Strategy};
 use crate::mbql::catalog::Catalog;
 use crate::mbql::params::Param;
 use crate::mbql::refusal::Refusal;
@@ -55,15 +55,13 @@ pub(super) fn build(
     lines.extend(scope.implicit.iter().map(implicit_line));
     // After the SQL's own joins are written, so that nothing the definition
     // looks at again can add one.
-    let definition = definition::of(
-        &mut scope,
-        &Parts {
-            stage,
-            names: columns.iter().map(|c| c.out.name.clone()).collect(),
-            params: &by_param,
-            variables: &variables,
-        },
-    );
+    let parts = Parts {
+        stage,
+        names: columns.iter().map(|c| c.out.name.clone()).collect(),
+        params: &by_param,
+        variables: &variables,
+    };
+    let definition = definition::of(&mut scope, &parts);
     lines.extend(where_line(&wheres, &blocks));
     lines.extend(closing_lines(&groups, &orders, stage.limit));
     Ok(Translated {
@@ -71,9 +69,22 @@ pub(super) fn build(
         columns: Some(columns.into_iter().map(|c| c.out).collect::<Vec<OutCol>>()),
         breakouts: stage.breakouts.len(),
         aggregations: stage.aggregations.len(),
+        non_additive_alias: non_additive_alias(parts),
         variables,
         definition,
     })
+}
+
+fn non_additive_alias(mut parts: Parts<'_>) -> Option<String> {
+    let [measure] = parts.stage.aggregations.as_slice() else {
+        return None;
+    };
+    // Summaries follow the breakouts. Reuse the name after select::unique
+    // has resolved any collision with a breakout.
+    match measure.kind {
+        AggKind::Avg | AggKind::Distinct | AggKind::Min | AggKind::Max => parts.names.pop(),
+        AggKind::Sum | AggKind::Count => None,
+    }
 }
 
 /// `GROUP BY`, `ORDER BY` and `LIMIT`, each only when the stage has it.

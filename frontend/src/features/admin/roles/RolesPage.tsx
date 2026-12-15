@@ -93,7 +93,7 @@ function Written({ data, deletion }: { data: RoleData; deletion: ReturnType<type
     const open = deletion.open === role.id;
     return (
       <div key={role.id} className="border-b border-grid last:border-b-0">
-        <RoleListRow id={role.id} name={role.name} gives={oneLine(data.index, data.databases, grantsOf(role))} holders={holders} deleting={open} onDelete={() => deletion.toggle(role.id)} />
+        <RoleListRow sharing={<AssistantPolicy data={data} role={role} />} id={role.id} name={role.name} gives={oneLine(data.index, data.databases, grantsOf(role))} holders={holders} deleting={open} onDelete={() => deletion.toggle(role.id)} />
         {open && holders.length > 0 && <HeldStrip role={role} holders={holders} onClose={() => deletion.close(role.id)} />}
         {open && holders.length === 0 && (
           <ConfirmDelete role={role} pending={deletion.remove.isPending} error={deletion.remove.error} onDelete={() => deletion.run(role)} onClose={() => deletion.close(role.id)} />
@@ -120,7 +120,7 @@ function Lists({ data }: { data: RoleData }) {
       </Group>
       <Group title={t('roles.ready_group')} label={t('roles.ready_group')} note={t('roles.ready_note')}>
         {admins.map((role) => (
-          <ReadyRow key={role.id} name={roleLabel(role)} gives={t('roles.ready.admin')} holders={data.users.filter((user) => user.role_id === role.id)} />
+          <ReadyRow key={role.id} sharing={<AssistantPolicy data={data} role={role} />} name={roleLabel(role)} gives={t('roles.ready.admin')} holders={data.users.filter((user) => user.role_id === role.id)} />
         ))}
       </Group>
     </>
@@ -176,7 +176,7 @@ export function RolesPage() {
       <Header count={loaded.status === 'ready' ? loaded.data.roles.length : null} />
       {loaded.status === 'loading' && <Loading />}
       {loaded.status === 'error' && <FailedBox title={t('roles.failed_title')} error={loaded.error} onRetry={loaded.retry} />}
-      {loaded.status === 'ready' && <><AssistantPolicy data={loaded.data} /><Lists data={loaded.data} /></>}
+      {loaded.status === 'ready' && <Lists data={loaded.data} />}
     </div>
   );
 }

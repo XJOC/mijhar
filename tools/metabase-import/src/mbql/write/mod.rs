@@ -47,6 +47,8 @@ pub(crate) struct Translated {
     /// How many of the first columns are breakouts; the summaries follow.
     pub(crate) breakouts: usize,
     pub(crate) aggregations: usize,
+    /// The final stage's sole measure, if adding its cells would give invalid totals.
+    pub(crate) non_additive_alias: Option<String>,
     /// The variables of the dashboard filters mapped to the question.
     pub(crate) variables: Vec<CardVariable>,
     /// The question as the builder writes it, or why it does not fit. The
@@ -76,6 +78,7 @@ pub(super) fn translate_card(
             columns: None,
             breakouts: 0,
             aggregations: 0,
+            non_additive_alias: None,
             variables: Vec::new(),
             definition: Err(Unfit::Shape("a SQL question")),
         }),

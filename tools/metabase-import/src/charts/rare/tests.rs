@@ -157,6 +157,7 @@ fn a_translated_pivot_requires_both_named_breakouts_and_one_named_measure() {
         columns: vec!["a".into(), "b".into(), "sum".into()],
         breakouts: 2,
         aggregations: 1,
+        non_additive_alias: None,
         definition: Err(Unfit::Shape("a test question")),
     };
     let result = chart(&pivot, Some(&output));
@@ -172,39 +173,45 @@ fn a_translated_pivot_requires_both_named_breakouts_and_one_named_measure() {
     table(chart(&card("waterfall", json!({})), Some(&output)));
 }
 
-const HIDDEN_TOTALS: PivotTotals = PivotTotals {
+pub(super) const HIDDEN_TOTALS: PivotTotals = PivotTotals {
     rows: false,
     cols: false,
 };
 
 fn translated_pivot(func: &str, value: &str) -> (Card, Output) {
-    let catalog = Catalog::from_json(
-        json!([
-            {"id": 1, "name": "district", "table_id": 10, "base_type": "type/Text"},
-            {"id": 2, "name": "year", "table_id": 10, "base_type": "type/Text"},
-            {"id": 3, "name": "amount", "table_id": 10, "base_type": "type/Integer"}
-        ]),
-        json!([{"id": 10, "name": "sales", "db_id": 2}]),
-    );
     let measure = if func == "count" {
         json!(["count", {}])
     } else {
         json!([func, {}, ["field", {}, 3]])
     };
+    let stages = json!([{
+        "source-table": 10,
+        "breakout": [["field", {}, 1], ["field", {}, 2]],
+        "aggregation": [measure]
+    }]);
+    translate_pivot(stages, "district", value)
+}
+
+pub(super) fn translate_pivot(stages: Value, row: &str, value: &str) -> (Card, Output) {
+    let catalog = Catalog::from_json(
+        json!([
+            {"id": 1, "name": "district", "table_id": 10, "base_type": "type/Text"},
+            {"id": 2, "name": "year", "table_id": 10, "base_type": "type/Text"},
+            {"id": 3, "name": "amount", "table_id": 10, "base_type": "type/Integer"},
+            {"id": 4, "name": "count", "table_id": 10, "base_type": "type/Text"}
+        ]),
+        json!([{"id": 10, "name": "sales", "db_id": 2}]),
+    );
     let mut card = card(
         "pivot",
         json!({"pivot_table.column_split":{
-            "rows":["district"], "columns":["year"], "values":[value]
+            "rows":[row], "columns":["year"], "values":[value]
         }}),
     );
     card.database_id = Some(2);
     card.dataset_query = Some(
         serde_json::from_value(json!({
-            "lib/type": "mbql/query", "database": 2, "stages": [{
-                "source-table": 10,
-                "breakout": [["field", {}, 1], ["field", {}, 2]],
-                "aggregation": [measure]
-            }]
+            "lib/type": "mbql/query", "database": 2, "stages": stages
         }))
         .unwrap(),
     );
