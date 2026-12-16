@@ -6,6 +6,7 @@ use sqlx::{Sqlite, SqliteExecutor, SqlitePool, Transaction};
 
 use crate::error::{StoreError, invalid_reference};
 use crate::models::User;
+use crate::repos::permissions::advance_revision;
 use crate::repos::roles;
 
 /// Creates a user holding `role_id`. The email is stored lowercased; the
@@ -20,9 +21,7 @@ pub async fn create(
     let mut tx = pool.begin().await?;
     let id = insert(&mut tx, email, name, None).await?;
     assign(&mut tx, id, role_id).await?;
-    let user = read(&mut *tx, id).await?;
-    tx.commit().await?;
-    Ok(user)
+    commit_new_user(tx, id).await
 }
 
 /// `create` on the admin role, for the recovery command.
@@ -30,9 +29,7 @@ pub async fn create_admin(pool: &SqlitePool, email: &str, name: &str) -> Result<
     let mut tx = pool.begin().await?;
     let id = insert(&mut tx, email, name, None).await?;
     assign_admin(&mut tx, id).await?;
-    let user = read(&mut *tx, id).await?;
-    tx.commit().await?;
-    Ok(user)
+    commit_new_user(tx, id).await
 }
 
 /// Creates the account of a person who signed in with an identity provider and
@@ -64,9 +61,14 @@ pub async fn create_from_sign_in(
     .fetch_one(&mut *tx)
     .await?;
     assign(&mut tx, id, role_id).await?;
+    commit_new_user(tx, id).await.map(Some)
+}
+
+async fn commit_new_user(mut tx: Transaction<'_, Sqlite>, id: i64) -> Result<User, StoreError> {
+    advance_revision(&mut tx).await?;
     let user = read(&mut *tx, id).await?;
     tx.commit().await?;
-    Ok(Some(user))
+    Ok(user)
 }
 
 async fn insert(
@@ -191,11 +193,12 @@ pub async fn update(
     is_active: bool,
 ) -> Result<User, StoreError> {
     let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
-    let was_active: bool = sqlx::query_scalar("SELECT is_active FROM users WHERE id = ?")
-        .bind(id)
-        .fetch_optional(&mut *tx)
-        .await?
-        .ok_or(StoreError::NotFound)?;
+    let (was_active, previous_role): (bool, i64) =
+        sqlx::query_as("SELECT is_active, role_id FROM user_accounts WHERE id = ?")
+            .bind(id)
+            .fetch_optional(&mut *tx)
+            .await?
+            .ok_or(StoreError::NotFound)?;
     sqlx::query("UPDATE users SET is_active = ?, updated_at = datetime('now') WHERE id = ?")
         .bind(is_active)
         .bind(id)
@@ -210,6 +213,9 @@ pub async fn update(
         .execute(&mut *tx)
         .await?;
     assign(&mut tx, id, role_id).await?;
+    if previous_role != role_id || was_active != is_active {
+        advance_revision(&mut tx).await?;
+    }
     let user = read(&mut *tx, id).await?;
     tx.commit().await?;
     Ok(user)
@@ -294,9 +300,7 @@ pub async fn create_first_admin(
     }
     let id = insert(&mut tx, email, name, Some(hash)).await?;
     assign_admin(&mut tx, id).await?;
-    let user = read(&mut *tx, id).await?;
-    tx.commit().await?;
-    Ok(Some(user))
+    commit_new_user(tx, id).await.map(Some)
 }
 
 /// Whether no user exists yet: the state in which first-run setup is open.

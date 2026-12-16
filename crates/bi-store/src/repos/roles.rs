@@ -10,6 +10,8 @@ use serde::{Deserialize, Serialize};
 use sqlx::{FromRow, Sqlite, SqliteExecutor, SqlitePool, Transaction};
 
 use crate::error::{StoreError, restricted};
+use crate::repos::permissions::advance_revision;
+
 mod field_grants;
 
 const MAX_ROLES: i64 = 500;
@@ -167,7 +169,7 @@ pub async fn create(pool: &SqlitePool, input: &RoleInput) -> Result<WrittenRole,
     .await?;
     let id = id.ok_or(StoreError::InvalidInput)?;
     field_grants::save(&mut tx, id, &RoleGrants::default(), &input.grants).await?;
-    field_grants::advance_revision(&mut tx).await?;
+    advance_revision(&mut tx).await?;
     tx.commit().await?;
     get(pool, id).await
 }
@@ -194,7 +196,7 @@ pub async fn update(
         .remove(&id)
         .unwrap_or_default();
     if field_grants::save(&mut tx, id, &current, &input.grants).await? {
-        field_grants::advance_revision(&mut tx).await?;
+        advance_revision(&mut tx).await?;
     }
     tx.commit().await?;
     get(pool, id).await
@@ -215,7 +217,7 @@ pub async fn delete(pool: &SqlitePool, id: i64) -> Result<(), StoreError> {
     if done.rows_affected() == 0 {
         return Err(unchanged(&mut *tx, id).await?);
     }
-    field_grants::advance_revision(&mut tx).await?;
+    advance_revision(&mut tx).await?;
     tx.commit().await?;
     Ok(())
 }
@@ -238,7 +240,7 @@ pub(crate) async fn sign_in_role(
             .bind(VIEWER_NAME)
             .fetch_one(&mut **tx)
             .await?;
-        field_grants::advance_revision(tx).await?;
+        // Account creation advances the revision for both writes in this transaction.
         return Ok(Some(made));
     };
     let grants: bool = sqlx::query_scalar(
