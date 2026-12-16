@@ -32,18 +32,45 @@ impl FromRequestParts<AppState> for CurrentUser {
 
     async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, AppError> {
         let jar = CookieJar::from_headers(&parts.headers);
-        let id = jar
-            .get(SESSION_COOKIE)
-            .map(Cookie::value)
-            .ok_or(AppError::Unauthenticated)?;
-        let session = sessions::find_active(&state.pool, &stored_id(id))
-            .await?
-            .ok_or(AppError::Unauthenticated)?;
-        if id.starts_with(MCP_PREFIX) {
-            return Err(AppError::Forbidden);
-        }
-        Ok(Self(session.user))
+        let id = session_id(&jar)?;
+        let session = sessions::find_active(&state.pool, &stored_id(id)).await?;
+        Ok(Self(browser_session(id, session)?.user))
     }
+}
+
+fn session_id(jar: &CookieJar) -> Result<&str, AppError> {
+    jar.get(SESSION_COOKIE)
+        .map(Cookie::value)
+        .ok_or(AppError::Unauthenticated)
+}
+
+fn browser_session<T>(id: &str, session: Option<T>) -> Result<T, AppError> {
+    let session = session.ok_or(AppError::Unauthenticated)?;
+    if id.starts_with(MCP_PREFIX) {
+        return Err(AppError::Forbidden);
+    }
+    Ok(session)
+}
+
+pub(super) async fn current_access(
+    pool: &SqlitePool,
+    jar: &CookieJar,
+) -> Result<(User, String), AppError> {
+    let id = session_id(jar)?;
+    let stored = stored_id(id);
+    let access = browser_session(id, sessions::find_active_access(pool, &stored).await?)?;
+    let user = access.session.user;
+    // Fixed-width inputs and a separate domain keep this comparison value
+    // distinct from the credential and its database lookup key.
+    let digest = Sha256::new()
+        .chain_update(b"mijhar/access-revision/v1")
+        .chain_update(stored)
+        .chain_update(user.id.to_be_bytes())
+        .chain_update(user.role_id.to_be_bytes())
+        .chain_update([u8::from(matches!(user.role, bi_store::models::Role::Admin))])
+        .chain_update(access.revision.to_be_bytes())
+        .finalize();
+    Ok((user, hex::encode(&digest)))
 }
 
 /// A signed-in admin. Every `/admin/*` handler takes it first, so a viewer is
@@ -193,6 +220,7 @@ mod tests {
             .unwrap();
         let cookie = format!("{SESSION_COOKIE}={old}");
         for (method, path, status) in [
+            (Method::GET, "auth/me", StatusCode::FORBIDDEN),
             (Method::GET, "workspace/tree", StatusCode::FORBIDDEN),
             (Method::GET, "projects/123/schema", StatusCode::FORBIDDEN),
             (Method::POST, "admin/drafts/preview", StatusCode::FORBIDDEN),

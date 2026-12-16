@@ -12,11 +12,14 @@ mod oidc;
 mod origin;
 pub(crate) mod password;
 pub(crate) mod provider;
+#[cfg(test)]
+mod revision_tests;
 mod session;
 mod signin;
 
 use axum::extract::State;
-use axum::http::StatusCode;
+use axum::http::{StatusCode, header};
+use axum::response::IntoResponse;
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use axum_extra::extract::cookie::CookieJar;
@@ -75,8 +78,23 @@ impl From<User> for MeResponse {
     }
 }
 
-async fn me(CurrentUser(user): CurrentUser) -> Json<MeResponse> {
-    Json(user.into())
+#[derive(Serialize)]
+struct SessionResponse {
+    #[serde(flatten)]
+    account: MeResponse,
+    access_revision: String,
+}
+
+async fn me(State(state): State<AppState>, jar: CookieJar) -> impl IntoResponse {
+    let body = session::current_access(&state.pool, &jar)
+        .await
+        .map(|(user, access_revision)| {
+            Json(SessionResponse {
+                account: user.into(),
+                access_revision,
+            })
+        });
+    ([(header::CACHE_CONTROL, "private, no-store")], body)
 }
 
 async fn logout(
@@ -176,9 +194,13 @@ mod tests {
             .unwrap();
         let sent = send(&state, me_request(Some(&cookie))).await.unwrap();
         assert_eq!(sent.status, StatusCode::OK);
+        let revision = sent.body["access_revision"].as_str().unwrap();
+        assert_eq!(revision.len(), 64);
+        assert!(revision.bytes().all(|b| b.is_ascii_hexdigit()));
         assert_eq!(
             sent.body,
             serde_json::json!({
+                "access_revision": revision,
                 "id": user.id,
                 "email": "omar@x.com",
                 "name": "Test",
@@ -201,7 +223,10 @@ mod tests {
             "role_id": role, "role_name": "المبيعات"
         });
         let sent = send(&state, me_request(Some(&cookie))).await.unwrap();
-        assert_eq!((sent.status, &sent.body), (StatusCode::OK, &expected));
+        let mut current = expected.clone();
+        assert!(sent.body["access_revision"].is_string());
+        current["access_revision"] = sent.body["access_revision"].clone();
+        assert_eq!((sent.status, sent.body), (StatusCode::OK, current));
 
         let hash = state.hasher.hash("correct horse".to_owned()).await.unwrap();
         users::set_password_hash(&state.pool, viewer.id, &hash, None)
