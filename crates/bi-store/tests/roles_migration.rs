@@ -71,6 +71,7 @@ async fn upgraded() -> common::TestResult<(TempDir, SqlitePool)> {
 fn granted(folders: &[i64], databases: &[i64]) -> UserPermissions {
     UserPermissions {
         folders: folders.to_vec(),
+        field_sources: Default::default(),
         databases: databases
             .iter()
             .map(|&project_id| DatabaseGrant {

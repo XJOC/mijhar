@@ -3,6 +3,8 @@
 //! Timestamps are UTC, stored as SQLite text (`YYYY-MM-DD HH:MM:SS`) so they
 //! compare correctly against `datetime('now')`.
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 use sqlx::FromRow;
 use sqlx::types::chrono::NaiveDateTime;
@@ -149,6 +151,12 @@ pub struct DatabaseGrant {
     pub is_active: bool,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FieldSourceState {
+    Ready,
+    Blocked,
+}
+
 /// What a user's role grants, as `repos::permissions` reads it. What a grant
 /// reaches is the caller's to say.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -156,6 +164,8 @@ pub struct UserPermissions {
     /// The folders granted, each with everything under it.
     pub folders: Vec<i64>,
     pub databases: Vec<DatabaseGrant>,
+    /// One entry per protected source, independent of role membership.
+    pub field_sources: BTreeMap<i64, FieldSourceState>,
     /// The folders of `folders` where the user also builds.
     pub build_folders: Vec<i64>,
 }

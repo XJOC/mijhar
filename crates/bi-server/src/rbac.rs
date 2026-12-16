@@ -1,7 +1,6 @@
-//! Rules 16 and 17 of section 7 of the plan, and the only place they are
-//! written. Pure functions over what `bi-store` returns:
+//! Access decisions over the permission snapshot returned by `bi-store`.
 //!
-//! * An `admin` sees, runs and uses everything.
+//! * A blocked source denies database use and SQL access even to admins.
 //! * A grant on a folder shows it and everything under it, dashboards
 //!   included. The folders above a granted one show their names only, as the
 //!   way to it.
@@ -18,7 +17,7 @@ use std::collections::HashSet;
 
 use bi_store::builder::BuilderDef;
 use bi_store::folder_tree::FolderTree;
-use bi_store::models::{Project, Role, UserPermissions};
+use bi_store::models::{FieldSourceState, Project, Role, UserPermissions};
 
 use crate::error::AppError;
 
@@ -46,7 +45,7 @@ pub fn reader(role: Role, access: &FolderAccess, folder_id: i64) -> Reader {
 }
 
 /// Whether the SQL written on `database` is part of what `reader` is
-/// answered: the admin's always, a builder's of the dashboard when they use
+/// answered: the admin's unless blocked, a builder's of the dashboard when they use
 /// the database. `database` is `None` for a card that reads none.
 pub fn reads_sql(
     role: Role,
@@ -55,7 +54,7 @@ pub fn reads_sql(
     database: Option<i64>,
 ) -> bool {
     match reader {
-        Reader::Admin => true,
+        Reader::Admin => database.is_none_or(|id| !source_blocked(perms, id)),
         Reader::Builder => database.is_some_and(|id| writes_sql(role, perms, id)),
         Reader::Viewer => false,
     }
@@ -174,9 +173,16 @@ pub fn run_check(
     }
 }
 
+fn source_blocked(perms: &UserPermissions, id: i64) -> bool {
+    perms.field_sources.get(&id) == Some(&FieldSourceState::Blocked)
+}
+
 /// Browsing and structured questions share the baseline grant. Authored SQL
 /// also covers row sources, filter queries and free-form calculated columns.
 pub(crate) fn writes_sql(role: Role, perms: &UserPermissions, id: i64) -> bool {
+    if source_blocked(perms, id) {
+        return false;
+    }
     is_admin(role)
         || perms
             .databases
@@ -199,6 +205,9 @@ pub(crate) fn structured_card(def: Option<&BuilderDef>, has_rows: bool) -> bool 
 /// Whether the user uses the database `id`: what every explorer route and the
 /// search of a database's tables ask.
 pub fn uses_database(role: Role, perms: &UserPermissions, id: i64) -> bool {
+    if source_blocked(perms, id) {
+        return false;
+    }
     is_admin(role)
         || perms
             .databases
@@ -241,6 +250,7 @@ mod tests {
     fn perms(folders: &[i64], databases: &[i64]) -> UserPermissions {
         UserPermissions {
             folders: folders.to_vec(),
+            field_sources: Default::default(),
             databases: databases
                 .iter()
                 .map(|&project_id| DatabaseGrant {
@@ -250,6 +260,42 @@ mod tests {
                 })
                 .collect(),
             build_folders: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn blocked_source_overrides_admin_and_full_grants_until_reviewed() {
+        use bi_store::models::FieldSourceState::{Blocked, Ready};
+
+        let mut user = perms(&[], &[1, 2]);
+        for (state, allowed) in [(Ready, true), (Blocked, false), (Ready, true)] {
+            user.field_sources.insert(1, state);
+            for (role, reader) in [
+                (Role::Admin, Reader::Admin),
+                (Role::Viewer, Reader::Builder),
+            ] {
+                assert_eq!(uses_database(role, &user, 1), allowed);
+                assert_eq!(writes_sql(role, &user, 1), allowed);
+                assert_eq!(reads_sql(role, &user, reader, Some(1)), allowed);
+                assert!(reads_sql(role, &user, reader, Some(2)));
+            }
+        }
+        user.databases[0].builder_only = true;
+        assert!(uses_database(Role::Viewer, &user, 1));
+        assert!(!writes_sql(Role::Viewer, &user, 1));
+        assert!(!reads_sql(Role::Viewer, &user, Reader::Builder, Some(1)));
+        user.databases.clear();
+        for (state, allowed) in [(Ready, true), (Blocked, false)] {
+            user.field_sources.insert(1, state);
+            assert_eq!(uses_database(Role::Admin, &user, 1), allowed);
+            assert_eq!(writes_sql(Role::Admin, &user, 1), allowed);
+            assert_eq!(
+                reads_sql(Role::Admin, &user, Reader::Admin, Some(1)),
+                allowed
+            );
+            assert!(reads_sql(Role::Admin, &user, Reader::Admin, None));
+            assert!(!uses_database(Role::Viewer, &user, 1));
+            assert!(!writes_sql(Role::Viewer, &user, 1));
         }
     }
 

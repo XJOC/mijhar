@@ -1,5 +1,6 @@
 use sqlx::SqlitePool;
 
+use super::permissions;
 use crate::error::{StoreError, restricted};
 use crate::models::{Project, SealedPassword};
 
@@ -104,7 +105,9 @@ pub async fn update(
     input: &ProjectInput,
 ) -> Result<Project, StoreError> {
     let c = input.connection.columns();
-    sqlx::query_as(
+    let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
+    let old = get(&mut *tx, id).await?;
+    let updated: Project = sqlx::query_as(
         "UPDATE projects SET name = ?1, slug = ?2, kind = ?3, env_url_key = ?4, db_host = ?5, \
          db_port = ?6, db_user = ?7, \
          db_password_enc = CASE WHEN ?5 IS NULL THEN NULL ELSE COALESCE(?8, db_password_enc) END, \
@@ -126,9 +129,33 @@ pub async fn update(
     .bind(input.query_timeout_ms)
     .bind(input.is_active)
     .bind(id)
-    .fetch_optional(pool)
+    .fetch_optional(&mut *tx)
     .await?
-    .ok_or(StoreError::NotFound)
+    .ok_or(StoreError::NotFound)?;
+
+    // A supplied password may change the effective database principal.
+    let changed = old.kind != updated.kind
+        || old.db_name != updated.db_name
+        || old.env_url_key != updated.env_url_key
+        || old.db_host != updated.db_host
+        || old.db_port != updated.db_port
+        || old.db_user != updated.db_user
+        || c.password.is_some();
+    let suspended = changed
+        && sqlx::query(
+            "UPDATE field_sources SET suspended = 1, source_revision = source_revision + 1 \
+             WHERE project_id = ?",
+        )
+        .bind(id)
+        .execute(&mut *tx)
+        .await?
+        .rows_affected()
+            > 0;
+    if suspended || old.is_active != updated.is_active {
+        permissions::advance_revision(&mut tx).await?;
+    }
+    tx.commit().await?;
+    Ok(updated)
 }
 
 pub async fn get<'e>(pool: impl sqlx::SqliteExecutor<'e>, id: i64) -> Result<Project, StoreError> {
@@ -157,13 +184,16 @@ pub async fn list(pool: &SqlitePool) -> Result<Vec<Project>, StoreError> {
 /// A database that cards read from is `NotEmpty`. Its grants and query logs
 /// go with it (`ON DELETE CASCADE`).
 pub async fn delete(pool: &SqlitePool, id: i64) -> Result<(), StoreError> {
+    let mut tx = pool.begin().await?;
     let done = sqlx::query("DELETE FROM projects WHERE id = ?")
         .bind(id)
-        .execute(pool)
+        .execute(&mut *tx)
         .await
         .map_err(restricted)?;
     if done.rows_affected() == 0 {
         return Err(StoreError::NotFound);
     }
+    permissions::advance_revision(&mut tx).await?;
+    tx.commit().await?;
     Ok(())
 }

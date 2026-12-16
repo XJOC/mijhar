@@ -58,6 +58,7 @@ impl World {
     fn granted(&self, folders: &[i64], databases: &[i64], build: &[i64]) -> UserPermissions {
         UserPermissions {
             folders: folders.to_vec(),
+            field_sources: Default::default(),
             databases: databases
                 .iter()
                 .map(|&project_id| DatabaseGrant {
