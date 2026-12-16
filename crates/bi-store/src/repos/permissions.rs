@@ -8,9 +8,7 @@ use crate::error::StoreError;
 use crate::json_fields;
 use crate::models::{DatabaseGrant, Role, UserPermissions};
 
-/// What the role the user holds grants. Every permission check reads this, so
-/// it stays two queries. What a folder grant reaches is worked out by the
-/// caller.
+/// General grants only. An absent grant says nothing about source protection.
 pub async fn for_user(pool: &SqlitePool, user_id: i64) -> Result<UserPermissions, StoreError> {
     for_user_in(&mut *pool.acquire().await?, user_id).await
 }
@@ -19,36 +17,54 @@ pub async fn for_user_in(
     conn: &mut SqliteConnection,
     user_id: i64,
 ) -> Result<UserPermissions, StoreError> {
-    let folders: Vec<(i64, bool)> = sqlx::query_as(
-        "SELECT rf.folder_id, rf.can_build FROM user_roles ur \
-         JOIN role_folders rf ON rf.role_id = ur.role_id \
-         WHERE ur.user_id = ? ORDER BY rf.folder_id",
+    // One statement pins both kinds of grant to the same SQLite snapshot,
+    // including when the caller already owns a transaction.
+    let rows = sqlx::query_as::<_, GrantRow>(
+        "WITH current_role AS (SELECT role_id FROM user_roles WHERE user_id = ?)
+         SELECT rf.folder_id AS id, 1 AS is_folder, rf.can_build, 0 AS builder_only, 0 AS is_active
+         FROM current_role JOIN role_folders rf USING (role_id)
+         UNION ALL
+         SELECT rp.project_id, 0, 0, rp.builder_only, p.is_active
+         FROM current_role JOIN role_projects rp USING (role_id)
+         JOIN projects p ON p.id = rp.project_id
+         LEFT JOIN field_sources fs ON fs.project_id = rp.project_id
+         LEFT JOIN role_field_scopes sc ON sc.role_id = rp.role_id
+                                       AND sc.project_id = rp.project_id
+         WHERE (fs.project_id IS NULL AND sc.project_id IS NULL)
+            OR (fs.suspended = 0 AND fs.source_revision > 0
+                AND sc.mode = 'all' AND sc.selection_json IS NULL
+                AND rp.builder_only IN (0, 1))
+         ORDER BY id",
     )
     .bind(user_id)
-    .fetch_all(&mut *conn)
+    .fetch_all(conn)
     .await?;
-    let databases: Vec<DatabaseGrant> = sqlx::query_as(
-        "SELECT rp.project_id, rp.builder_only, p.is_active FROM user_roles ur \
-         JOIN role_projects rp ON rp.role_id = ur.role_id \
-         JOIN projects p ON p.id = rp.project_id \
-         WHERE ur.user_id = ? ORDER BY rp.project_id",
-    )
-    .bind(user_id)
-    .fetch_all(&mut *conn)
-    .await?;
-    let build_folders = folders
-        .iter()
-        .filter(|(_, can_build)| *can_build)
-        .map(|&(folder_id, _)| folder_id)
-        .collect();
-    Ok(UserPermissions {
-        folders: folders
-            .into_iter()
-            .map(|(folder_id, _)| folder_id)
-            .collect(),
-        databases,
-        build_folders,
-    })
+
+    let mut grants = UserPermissions::default();
+    for row in rows {
+        if row.is_folder {
+            grants.folders.push(row.id);
+            if row.can_build {
+                grants.build_folders.push(row.id);
+            }
+        } else {
+            grants.databases.push(DatabaseGrant {
+                project_id: row.id,
+                builder_only: row.builder_only,
+                is_active: row.is_active,
+            });
+        }
+    }
+    Ok(grants)
+}
+
+#[derive(sqlx::FromRow)]
+struct GrantRow {
+    id: i64,
+    is_folder: bool,
+    can_build: bool,
+    builder_only: bool,
+    is_active: bool,
 }
 
 /// Every active user, by id, with whether their role grants one of
