@@ -32,7 +32,9 @@ Without `--apply`, the importer writes no changes to Mijhar. It checks definitio
 
 Mijhar calculates totals by adding the cells. When the final MBQL stage identifies the single value column as an average, distinct count, minimum or maximum, the importer keeps the cells and hides row and column totals. This includes multi-stage questions and other visual questions converted to SQL without an editable builder definition. If any total would have been visible, the preview and import reports flag the card with “جزء من إعدادات الرسم الإضافية” (some chart settings omitted).
 
-Sums and regular counts keep their total settings. The importer also preserves these settings for native SQL and when it cannot establish the aggregate or match it to the value column. Review those totals manually. The importer never infers the aggregate from a column name or SQL text. Repeating an import leaves existing dashboards unchanged.
+For new imports identified as native SQL in legacy or MBQL5 exports, each axis defaults to hidden totals. An explicit show or hide setting applies independently to that axis. If the importer hides one or both default totals, it flags the card once in preview and once on import. Review explicitly enabled totals manually. The importer never infers the aggregate from a column name or SQL text.
+
+MBQL sums and regular counts keep their total settings. The importer also preserves the settings when it cannot match the aggregate to the value column or when evidence of the question type is missing or conflicting. Repeating an import leaves existing dashboards unchanged.
 
 ### Reading a repeat import
 
