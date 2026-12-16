@@ -60,6 +60,7 @@ async fn setup_creates_the_admin_and_opens_a_session() {
     let body = json!({ "email": "Boss@X.com", "name": "Boss", "password": PASSWORD });
     let sent = post(&state, "setup", body.clone()).await;
     assert_eq!(sent.status, StatusCode::CREATED);
+    assert!(sent.body.get("access_revision").is_none());
     assert_eq!(sent.body["email"], "boss@x.com");
     assert_eq!(sent.body["role"], "admin");
     assert!(

@@ -86,8 +86,8 @@ footer{font-size:14.5px;color:var(--dim);padding-block:2px 28px;flex-wrap:wrap}f
 </header>
 <main>
 <div class="lead">
-<div><h1>خارطة الطريق</h1><p>بسّطنا ربط المساعد. الخطوة التالية تحديد الجداول والأعمدة التي يراها كل دور.</p></div>
-<div class="stat"><div><strong>57</strong><span>ميزة موثّقة</span></div><div><strong>10</strong><span>لغات للواجهة</span></div><div><strong>4,361</strong><span>اختبارًا ناجحًا محليًا</span></div></div>
+<div><h1>خارطة الطريق</h1><p>نحفظ اختيارات الأعمدة لكل دور. نعمل الآن على تطبيقها في الخادم قبل إتاحة التفعيل.</p></div>
+<div class="stat"><div><strong>57</strong><span>ميزة موثّقة</span></div><div><strong>10</strong><span>لغات للواجهة</span></div><div><strong>5</strong><span>بطاقات تجريبية</span></div></div>
 </div>
 <section class="route" aria-label="مراحل المشروع من اليمين إلى اليسار">
 <figure class="scene" aria-label="وصلنا إلى النسخة المحلية بين الإصدار المنشور وإصدار الصلاحيات">
@@ -167,20 +167,20 @@ footer{font-size:14.5px;color:var(--dim);padding-block:2px 28px;flex-wrap:wrap}f
 <ul class="entries">
 <li><span class="medal"><svg class="icon" aria-hidden="true"><use href="#i-link"/></svg></span><div><h3>ربط المساعد من الحساب</h3><p>صفحة واحدة لتجهيز إعدادات MCP ومتابعة مدة الإذن وإلغاء الربط.</p></div></li>
 <li><span class="medal"><svg class="icon" aria-hidden="true"><use href="#i-controls"/></svg></span><div><h3>إعداد المشاركة في ٧ خطوات بدل ١٣</h3><p>في مثال «المبيعات حسب الشهر» بقاعدة وجدول ومجلد واحد، حتى تأكيد المراجعة.</p></div></li>
-<li><span class="medal"><svg class="icon" aria-hidden="true"><use href="#i-table"/></svg></span><div><h3>تصحيح مجاميع Metabase</h3><p>نحتفظ بالخلايا ونخفي الإجمالي المضلّل عند ثبوت نوع التجميع، مثل المتوسط.</p></div></li>
+<li><span class="medal"><svg class="icon" aria-hidden="true"><use href="#i-table"/></svg></span><div><h3>تصحيح مجاميع Metabase</h3><p>اختبرنا خمس بطاقات تجريبية. عند نقل SQL أصلي نُخفي المجاميع التي لم يطلبها المصدر.</p></div></li>
 </ul></div>
 <aside class="next"><div class="kicker"><svg class="icon" aria-hidden="true"><use href="#i-flag"/></svg> الأولوية التالية</div><h2>صلاحيات الجداول والأعمدة</h2>
-<p>اكتملت الخطة وفيها ١٦ حالة قبول. يبدأ التنفيذ بتخزين اختيارات الأدوار، ثم تطبيقها على الخادم قبل إتاحة التفعيل للمدير.</p>
-<div class="links"><button class="more" data-to="2">استعرض خطة ٢٫١١ <svg class="icon" aria-hidden="true"><use href="#i-go"/></svg></button><a class="sub" href="design/field-access.md">وثيقة الصلاحيات</a></div></aside>
+<p>اكتمل التخزين وحماية اختيارات الأعمدة عند حفظ الدور. لا تزال الصلاحيات الجديدة مغلقة حتى تجتاز ١٦ حالة قبول.</p>
+<div class="links"><button class="more" data-to="2">استعرض خطة ٢٫١١ <svg class="icon" aria-hidden="true"><use href="#i-go"/></svg></button><a class="sub" href="design/field-preview-comp.html">جرّب المعاينة</a></div></aside>
 </section>
 <section class="stage" role="tabpanel" id="stage2" aria-labelledby="access" hidden>
 <div class="outline"><span class="printhead">الهدف التالي · ٢٫١١</span><h2>كيف نصل إلى إصدار الصلاحيات؟</h2>
 <ul class="entries">
-<li><span class="medal"><svg class="icon" aria-hidden="true"><use href="#i-box"/></svg></span><div><h3>تخزين الاختيارات وسحب الوصول</h3><p>نختبر الترقية بلا تغيير للمنح، ونتأكد أن سحب آخر منحة لا يعيد فتح القاعدة.</p></div></li>
+<li><span class="medal"><svg class="icon" aria-hidden="true"><use href="#i-box"/></svg></span><div><h3>تخزين الاختيارات وسحب الوصول</h3><p>نجحت اختبارات الترقية وحفظ الدور وسحب آخر منحة دون إعادة فتح القاعدة.</p></div></li>
 <li><span class="medal"><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg></span><div><h3>تطبيق القيود على الخادم</h3><p>نحمي البحث واللوحات والتصدير، ثم نفتح تصفح الأعمدة المسموحة في بيئة الاختبار.</p></div></li>
-<li><span class="medal"><svg class="icon" aria-hidden="true"><use href="#i-flask"/></svg></span><div><h3>معاينة الأثر والتحقق من النقل</h3><p>نختبر حالات الصلاحيات الـ١٦ ونطابق أرقام خمس بطاقات مع Metabase بعينة مخوّلة.</p></div></li>
+<li><span class="medal"><svg class="icon" aria-hidden="true"><use href="#i-flask"/></svg></span><div><h3>معاينة الأثر والتحقق من النقل</h3><p>اختبرنا النقل بأربع عمليات تجريبية. بقي التحقق من أثر الصلاحيات على كل طرق عرض البيانات.</p></div></li>
 </ul></div>
-<aside class="next"><div class="kicker"><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg> شرط التفعيل المقترح</div><h2>المدير يرى الأثر قبل التأكيد</h2>
+<aside class="next"><div class="kicker"><svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg> نموذج تجريبي</div><h2>المدير يرى الأثر قبل التأكيد</h2>
 <p>تبدأ الحماية اختياريًا لكل قاعدة MySQL أو MariaDB. قد يفقد الدور المقيّد لوحة كاملة تعتمد عليها، لذلك تعرض المعاينة ما سيُحجب قبل الحفظ.</p>
 <div class="links"><button class="more" data-to="3">إلى هدف ٢٫١٢ <svg class="icon" aria-hidden="true"><use href="#i-go"/></svg></button><a class="sub" href="design/field-access.md#acceptance">حالات القبول</a></div></aside>
 </section>
@@ -197,7 +197,7 @@ footer{font-size:14.5px;color:var(--dim);padding-block:2px 28px;flex-wrap:wrap}f
 </section>
 </div>
 </main>
-<footer><span>٢٫١١ و٢٫١٢ هدفان للتخطيط. لم تُحدّد مواعيد النشر.</span><div class="links"><a href="../PROJECT_PLAN.md">خطة المشروع</a><a href="reports/assistant-policy.md">قياس الخطوات</a><a href="reports/import-pivot-totals.md">نتائج النقل</a></div></footer>
+<footer><span>٢٫١١ و٢٫١٢ هدفان للتخطيط. لم تُحدّد مواعيد النشر.</span><div class="links"><a href="../PROJECT_PLAN.md">خطة المشروع</a><a href="reports/assistant-policy.md">قياس الخطوات</a><a href="deploy/metabase-card-check.md">اختبار النقل</a></div></footer>
 <script>
 const tabs = [...document.querySelectorAll('[role=tab]')];
 const pins = [...document.querySelectorAll('.pin')];

@@ -8,6 +8,8 @@ import type { CardQuestion } from './questionTypes';
 
 /** GET /auth/me */
 export interface Me {
+  /** Comparison only. Absent on older servers and during setup or sign-in. */
+  access_revision?: string;
   id: number;
   email: string;
   name: string;
