@@ -2,11 +2,19 @@
 //! and databases. What they open is decided by the caller (`rbac.rs` in
 //! `bi-server`).
 
-use sqlx::{SqliteConnection, SqlitePool};
+use sqlx::{Sqlite, SqliteConnection, SqlitePool, Transaction};
 
 use crate::error::StoreError;
 use crate::json_fields;
 use crate::models::{DatabaseGrant, Role, UserPermissions};
+
+// Reviews cover roles (even empty ones), their grants and their membership.
+pub(crate) async fn advance_revision(tx: &mut Transaction<'_, Sqlite>) -> Result<(), StoreError> {
+    sqlx::query("UPDATE field_state SET revision = revision + 1 WHERE id = 1")
+        .execute(&mut **tx)
+        .await?;
+    Ok(())
+}
 
 /// General grants only. An absent grant says nothing about source protection.
 pub async fn for_user(pool: &SqlitePool, user_id: i64) -> Result<UserPermissions, StoreError> {

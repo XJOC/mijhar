@@ -7,14 +7,6 @@ use super::{RoleDatabase, RoleFolder, RoleGrants};
 use crate::error::{StoreError, invalid_reference};
 use crate::json_fields;
 
-// Reviews cover the set of roles as well as their access, even for empty roles.
-pub(super) async fn advance_revision(tx: &mut Transaction<'_, Sqlite>) -> Result<(), StoreError> {
-    sqlx::query("UPDATE field_state SET revision = revision + 1 WHERE id = 1")
-        .execute(&mut **tx)
-        .await?;
-    Ok(())
-}
-
 // Compare complete grants, so a level change removes the old pair and adds the new one.
 // Rewriting identical rows would cascade scopes and revoke assistant bindings.
 fn changes<'a, T: Eq + Hash>(old: &'a [T], new: &'a [T]) -> (Vec<&'a T>, Vec<&'a T>) {
