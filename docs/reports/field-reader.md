@@ -23,3 +23,12 @@
 - نجح التشغيل النهائي `cargo test -p bi-store --test field_permissions --test role_permissions` على بيانات اصطناعية فقط، ٤ اختبارات للحقول و٨ للأدوار بلا إخفاق.
 - نجح `cargo clippy -p bi-store --lib --test field_permissions --test role_permissions -- -D warnings`.
 - لم أشغّل `cargo fmt --all -- --check` أو Clippy الشامل أو `cargo test --workspace` أو `npm run typecheck` أو `npm run lint` أو `npm run build` أو `just check` أو `just mem`. يتولى المدير الفحص الشامل بعد المزامنة. لم أكتب في Git أو أدمج أو أنظّف الهدف.
+
+## مراجعة المدير بعد التسليم
+
+في ١٦ ديسمبر ٢٠٢٦ راجعتُ ملفات المسار وسجّلتها، ثم زامنت الفرع مع `main` عند `eb997a07`. نجح `just --no-dotenv check` كاملًا على `687e46ed` قبل إضافة هذه النتيجة. يخص وصف الفحوص وحالة Git أعلاه وقت تسليم المحادثة.
+
+- نجح فحص قواعد المشروع واختباره الذاتي و`cargo fmt --all -- --check` و`cargo clippy --workspace --all-targets -- -D warnings`.
+- نجح `cargo test --workspace` بواقع 2041 اختبارًا دون فشل أو تجاهل.
+- نجح كل من `npm run typecheck` و`npm run lint` و`npm run test` و`npm run build`. نجح 2336 اختبارًا للواجهة في 305 ملفات، ليبلغ مجموع اختبارات المشروع 4377.
+- نجح `git diff --check`. أُعيد استخدام نسخة معزولة من تبعيات الواجهة الموجودة في المشروع بعد التحقق من مطابقتها لملف القفل. لم يتغير مسار تنفيذ الاستعلام في المحرك. لم تُشغّل قياسات الذاكرة أو فحوص القواعد الخارجية. لم تُفعّل الصلاحيات ولم تُجرَ مطابقة حيّة مع Metabase.
