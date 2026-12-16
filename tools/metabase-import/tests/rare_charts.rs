@@ -160,12 +160,14 @@ async fn verify_cards(db: &Mijhar) -> common::TestResult<()> {
     assert_eq!(
         pivot.totals,
         Some(PivotTotals {
-            rows: true,
+            rows: false,
             cols: false
         })
     );
     Ok(())
 }
+
+const NATIVE_SQL: &str = "SELECT area, shop, AVG(amount) AS avg FROM sales GROUP BY area, shop";
 
 fn pivot_cards() -> Value {
     let pivot = |id, title, value| {
@@ -193,8 +195,7 @@ fn pivot_cards() -> Value {
         result
     };
     let mut native = pivot(5, "Native", "avg");
-    native["dataset_query"]["native"]["query"] =
-        json!("SELECT area, shop, AVG(amount) AS avg FROM sales GROUP BY area, shop");
+    native["dataset_query"]["native"]["query"] = json!(NATIVE_SQL);
     json!([
         translated(
             1,
@@ -281,7 +282,17 @@ async fn imported_pivots_keep_the_cells_and_additive_totals() -> common::TestRes
             .fetch_all(&mut data)
             .await?;
         assert_eq!(cells, expected, "{title}");
-        if matches!(title, "Revenue" | "Orders" | "Native") {
+        if title == "Native" {
+            assert_eq!(saved.sql_query, NATIVE_SQL);
+            assert_eq!(
+                saved.visual_config.totals,
+                Some(PivotTotals {
+                    rows: false,
+                    cols: false
+                })
+            );
+        }
+        if matches!(title, "Revenue" | "Orders") {
             assert_eq!(saved.visual_config.totals, None, "{title}");
         }
     }
@@ -298,9 +309,9 @@ async fn preview_and_apply_report_only_pivots_that_lose_totals() -> common::Test
     let report = import(&db, dir.path(), &["--apply"])?;
     let cards = db.cards("Charts").await?;
     for text in [&preview, &report] {
-        assert_eq!(text.matches("جزء من إعدادات الرسم الإضافية").count(), 2);
+        assert_eq!(text.matches("جزء من إعدادات الرسم الإضافية").count(), 3);
     }
-    for title in ["Average", "Customers"] {
+    for title in ["Average", "Customers", "Native"] {
         let omission = format!("«{title}»: جزء من إعدادات الرسم الإضافية");
         for text in [&preview, &report] {
             assert_eq!(text.matches(&omission).count(), 1, "{title}");

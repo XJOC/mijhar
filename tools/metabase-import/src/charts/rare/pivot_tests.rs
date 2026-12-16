@@ -114,3 +114,68 @@ fn a_single_uneditable_stage_uses_the_disambiguated_measure_alias() {
         );
     }
 }
+
+fn pivot_card(query: Value) -> crate::export::Card {
+    let mut card = super::tests::card(
+        "pivot",
+        json!({
+            "pivot_table.column_split":{"rows":["district"],"columns":["year"],"values":["sum"]}
+        }),
+    );
+    card.dataset_query = serde_json::from_value(query).unwrap();
+    card
+}
+
+#[test]
+fn native_totals_require_an_explicit_choice_on_each_axis() {
+    for query in [
+        json!({"type":"native","native":{"query":"SELECT 1"}}),
+        json!({"lib/type":"mbql/query","stages":[{"lib/type":"mbql.stage/native","native":"SELECT 1"}]}),
+    ] {
+        let choices = [None, Some(false), Some(true)];
+        for rows in choices {
+            for cols in choices {
+                let mut card = pivot_card(query.clone());
+                let options = &mut card.visualization_settings.extra;
+                if let Some(show) = rows {
+                    options.insert("pivot_table.show_row_totals".into(), json!(show));
+                }
+                if let Some(show) = cols {
+                    options.insert("pivot_table.show_column_totals".into(), json!(show));
+                }
+                let result = chart(&card, None);
+                assert_eq!(result.chart_type, ChartType::Pivot);
+                assert_eq!(
+                    result.config.totals,
+                    Some(PivotTotals {
+                        rows: rows == Some(true),
+                        cols: cols == Some(true)
+                    })
+                );
+                assert_eq!(
+                    result.ignored.as_slice(),
+                    (rows.is_none() || cols.is_none())
+                        .then_some(Ignored::ChartOptions)
+                        .as_slice()
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn missing_or_conflicting_native_evidence_keeps_the_default() {
+    for query in [
+        Value::Null,
+        json!({"type":"native"}),
+        json!({"native":{"query":"SELECT 1"}}),
+        json!({"type":"query","stages":[{"lib/type":"mbql.stage/native","native":"SELECT 1"}]}),
+        json!({"type":"native","native":{"query":"SELECT 1"},"stages":[{"lib/type":"mbql.stage/mbql"}]}),
+        json!({"stages":[{"lib/type":"mbql.stage/native","native":"SELECT 1"},{"limit":10}]}),
+    ] {
+        let result = chart(&pivot_card(query), None);
+        assert_eq!(result.chart_type, ChartType::Pivot);
+        assert_eq!(result.config.totals, None);
+        assert!(result.ignored.is_empty());
+    }
+}
