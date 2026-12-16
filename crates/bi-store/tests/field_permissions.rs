@@ -1,6 +1,7 @@
 mod common;
 
 use bi_store::models::DatabaseGrant;
+use bi_store::models::FieldSourceState::{Blocked, Ready};
 use bi_store::repos::permissions::{for_user, for_user_in};
 use common::TestResult;
 use sqlx::Executor;
@@ -38,6 +39,11 @@ async fn selected_keeps_folder_and_legacy_only() -> TestResult<()> {
     )
     .await?;
     let grants = for_user(&pool, 1).await?;
+    assert_eq!(grants.field_sources.get(&1), Some(&Ready));
+    let debug = format!("{grants:?}");
+    for secret in ["orders", "total", "selected", "columns"] {
+        assert!(!debug.contains(secret));
+    }
     assert_eq!(grants.folders, [1]);
     assert!(grants.build_folders.is_empty());
     assert_eq!(grants.databases, [legacy()]);
@@ -105,6 +111,7 @@ async fn all_respects_builder_level_suspension_and_last_revocation() -> TestResu
     let viewer = for_user(&pool, 1).await?;
     assert_eq!(viewer.folders, [1]);
     assert!(viewer.databases.is_empty());
+    assert_eq!(viewer.field_sources.get(&1), Some(&Ready));
     pool.execute("INSERT INTO role_projects (role_id, project_id) VALUES (10, 1)")
         .await?;
     assert_eq!(for_user(&pool, 1).await?, viewer);
@@ -131,6 +138,50 @@ async fn inconsistent_all_and_unknown_mode_are_denied() -> TestResult<()> {
     )
     .await?;
     assert_eq!(for_user_in(&mut tx, 1).await?.databases, [legacy()]);
+    tx.rollback().await?;
+    Ok(())
+}
+
+#[tokio::test]
+async fn protection_without_a_grant_tracks_the_transaction() -> TestResult<()> {
+    let (_dir, pool) = common::fresh_db().await?;
+    pool.execute(SETUP).await?;
+    pool.execute("DELETE FROM user_roles").await?;
+    let ready = for_user(&pool, 1).await?;
+    assert!(ready.databases.is_empty());
+    let mut tx = pool.begin().await?;
+    tx.execute("UPDATE field_sources SET suspended = 1").await?;
+    let blocked = for_user_in(&mut tx, 1).await?;
+    assert_ne!(blocked, ready);
+    assert_eq!(ready.field_sources.get(&1), Some(&Ready));
+    assert_eq!(blocked.field_sources.get(&1), Some(&Blocked));
+    assert!(!blocked.field_sources.contains_key(&2));
+    assert!(blocked.databases.is_empty());
+    tx.rollback().await?;
+    assert_eq!(for_user(&pool, 1).await?, ready);
+    Ok(())
+}
+
+#[tokio::test]
+async fn invalid_revision_blocks_even_a_full_grant() -> TestResult<()> {
+    let (_dir, pool) = common::fresh_db().await?;
+    pool.execute(SETUP).await?;
+    let mut tx = pool.begin().await?;
+    tx.execute("UPDATE user_roles SET role_id = 11").await?;
+    let ready = for_user_in(&mut tx, 1).await?;
+    assert_eq!(ready.databases[0].project_id, 1);
+    tx.execute(
+        "PRAGMA ignore_check_constraints = ON;
+         UPDATE field_sources SET source_revision = 0;
+         PRAGMA ignore_check_constraints = OFF;",
+    )
+    .await?;
+    let damaged = for_user_in(&mut tx, 1).await?;
+    assert_eq!(damaged.field_sources.get(&1), Some(&Blocked));
+    assert!(damaged.databases.is_empty());
+    tx.execute("UPDATE field_sources SET source_revision = 2")
+        .await?;
+    assert_eq!(for_user_in(&mut tx, 1).await?, ready);
     tx.rollback().await?;
     Ok(())
 }
