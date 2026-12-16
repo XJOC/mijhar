@@ -9,8 +9,8 @@ use std::ops::RangeInclusive;
 use serde::{Deserialize, Serialize};
 use sqlx::{FromRow, Sqlite, SqliteExecutor, SqlitePool, Transaction};
 
-use crate::error::{StoreError, invalid_reference, restricted};
-use crate::json_fields;
+use crate::error::{StoreError, restricted};
+mod field_grants;
 
 const MAX_ROLES: i64 = 500;
 const MAX_FOLDERS: usize = 2000;
@@ -24,7 +24,7 @@ const ADMIN_NAME: &str = "admin";
 const VIEWER_NAME: &str = "مشاهد";
 
 /// One folder a role grants, with everything under it.
-#[derive(Debug, Clone, PartialEq, Eq, FromRow, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, FromRow, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RoleFolder {
     pub folder_id: i64,
@@ -32,7 +32,7 @@ pub struct RoleFolder {
 }
 
 /// One database a role may use.
-#[derive(Debug, Clone, PartialEq, Eq, FromRow, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, FromRow, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RoleDatabase {
     /// Absent on the original wire format, which includes SQL access.
@@ -166,12 +166,13 @@ pub async fn create(pool: &SqlitePool, input: &RoleInput) -> Result<WrittenRole,
     .fetch_optional(&mut *tx)
     .await?;
     let id = id.ok_or(StoreError::InvalidInput)?;
-    write_grants(&mut tx, id, &input.grants).await?;
+    field_grants::save(&mut tx, id, &RoleGrants::default(), &input.grants).await?;
+    field_grants::advance_revision(&mut tx).await?;
     tx.commit().await?;
     get(pool, id).await
 }
 
-/// Renames the role and replaces all of its grants, in one transaction.
+/// Renames the role and updates its unprotected grants, in one transaction.
 /// Refuses what `create` refuses; the admin role is a `Conflict`.
 pub async fn update(
     pool: &SqlitePool,
@@ -188,15 +189,13 @@ pub async fn update(
     if done.rows_affected() == 0 {
         return Err(unchanged(&mut *tx, id).await?);
     }
-    sqlx::query("DELETE FROM role_folders WHERE role_id = ?")
-        .bind(id)
-        .execute(&mut *tx)
-        .await?;
-    sqlx::query("DELETE FROM role_projects WHERE role_id = ?")
-        .bind(id)
-        .execute(&mut *tx)
-        .await?;
-    write_grants(&mut tx, id, &input.grants).await?;
+    let current = grants_of(&mut tx, id..=id)
+        .await?
+        .remove(&id)
+        .unwrap_or_default();
+    if field_grants::save(&mut tx, id, &current, &input.grants).await? {
+        field_grants::advance_revision(&mut tx).await?;
+    }
     tx.commit().await?;
     get(pool, id).await
 }
@@ -204,17 +203,20 @@ pub async fn update(
 /// Its grants go with it. The admin role is a `Conflict`, and a role that any
 /// user holds, active or not, is `RoleInUse`.
 pub async fn delete(pool: &SqlitePool, id: i64) -> Result<(), StoreError> {
+    let mut tx = pool.begin().await?;
     let done = sqlx::query("DELETE FROM roles WHERE id = ? AND is_admin = 0")
         .bind(id)
-        .execute(pool)
+        .execute(&mut *tx)
         .await
         .map_err(|err| match restricted(err) {
             StoreError::NotEmpty => StoreError::RoleInUse,
             other => other,
         })?;
     if done.rows_affected() == 0 {
-        return Err(unchanged(pool, id).await?);
+        return Err(unchanged(&mut *tx, id).await?);
     }
+    field_grants::advance_revision(&mut tx).await?;
+    tx.commit().await?;
     Ok(())
 }
 
@@ -236,6 +238,7 @@ pub(crate) async fn sign_in_role(
             .bind(VIEWER_NAME)
             .fetch_one(&mut **tx)
             .await?;
+        field_grants::advance_revision(tx).await?;
         return Ok(Some(made));
     };
     let grants: bool = sqlx::query_scalar(
@@ -283,33 +286,4 @@ fn check(input: &RoleInput) -> Result<&str, StoreError> {
     } else {
         Err(StoreError::InvalidInput)
     }
-}
-
-/// Stores the grants of a role that has none, one statement for each table
-/// whatever the number of rows. A folder or database that does not exist is
-/// `InvalidInput`.
-async fn write_grants(
-    tx: &mut Transaction<'_, Sqlite>,
-    role_id: i64,
-    grants: &RoleGrants,
-) -> Result<(), StoreError> {
-    sqlx::query(
-        "INSERT INTO role_folders (role_id, folder_id, can_build) \
-         SELECT ?1, value ->> 'folder_id', value ->> 'can_build' FROM json_each(?2)",
-    )
-    .bind(role_id)
-    .bind(json_fields::encode(&grants.folders)?)
-    .execute(&mut **tx)
-    .await
-    .map_err(invalid_reference)?;
-    sqlx::query(
-        "INSERT INTO role_projects (role_id, project_id, builder_only) \
-         SELECT ?1, value ->> 'project_id', coalesce(value ->> 'builder_only', 0) FROM json_each(?2)",
-    )
-    .bind(role_id)
-    .bind(json_fields::encode(&grants.databases)?)
-    .execute(&mut **tx)
-    .await
-    .map_err(invalid_reference)?;
-    Ok(())
 }
