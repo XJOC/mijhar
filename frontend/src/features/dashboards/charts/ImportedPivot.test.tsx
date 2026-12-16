@@ -6,7 +6,7 @@ import { t } from '../../../i18n';
 import { PivotChart } from './PivotChart';
 
 // Mirror the saved settings and grouped results in tools/metabase-import/tests/rare_charts.rs.
-// A missing totals field is the serialized default for Revenue, Orders and Native.
+// A missing totals field is the serialized default for Revenue, Orders and older imports.
 const axes = { x: 'area', col_col: 'shop', money: [] };
 const hidden = { rows: false, cols: false };
 const total = t('pivot.total');
@@ -72,7 +72,16 @@ test('Orders keeps additive totals even though Customers has the same count alia
   });
 });
 
-test('Native SQL needs review because the default sum is 30 and the four-order mean is 17.5', () => {
+test('Native keeps only the two means without displaying 30 or inferring 17.5', () => {
+  const visual = { ...axes, y: ['avg'], totals: hidden };
+  expect(render('Native', visual, shops('avg', 10, 20))).toEqual({
+    header: [['area', 'shop'], ['A', 'B']],
+    body: [['N', '10', '20']],
+    footer: null,
+  });
+});
+
+test('Older saved pivots without totals settings still sum the cells', () => {
   const visual = { ...axes, y: ['avg'] };
   expect(render('Native', visual, shops('avg', 10, 20))).toEqual({
     header: [['area', 'shop', total], ['A', 'B']],

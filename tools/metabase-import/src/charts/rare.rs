@@ -21,8 +21,14 @@ pub(super) fn chart(
 ) -> Option<(ChartType, VisualConfig, bool)> {
     let settings = &card.visualization_settings;
     let options = &settings.extra;
-    let (kind, mut config) = match card.display.as_str() {
-        "pivot" => (ChartType::Pivot, pivot(settings)?),
+    let mut omitted_totals = false;
+    let (kind, config) = match card.display.as_str() {
+        "pivot" => {
+            let native = output.is_none() && is_native(card);
+            let (mut config, omitted) = pivot(settings, native)?;
+            omitted_totals = omitted || hide_incorrect_totals(&mut config, output);
+            (ChartType::Pivot, config)
+        }
         "sankey" => (
             ChartType::Sankey,
             VisualConfig {
@@ -54,7 +60,6 @@ pub(super) fn chart(
     if !visual_config_fits(kind, &config) || output.is_some_and(|o| !fits_output(&config, o)) {
         return None;
     }
-    let omitted_totals = kind == ChartType::Pivot && hide_incorrect_totals(&mut config, output);
     Some((kind, config, omitted_totals || has_omissions(card)))
 }
 
@@ -71,7 +76,7 @@ fn column(value: &Value) -> Option<String> {
     Some(name.to_owned())
 }
 
-fn pivot(settings: &VisualizationSettings) -> Option<VisualConfig> {
+fn pivot(settings: &VisualizationSettings, native: bool) -> Option<(VisualConfig, bool)> {
     let options = &settings.extra;
     let split = options.get("pivot_table.column_split")?.as_object()?;
     if split.len() != 3 {
@@ -80,13 +85,13 @@ fn pivot(settings: &VisualizationSettings) -> Option<VisualConfig> {
     let rows = options.get("pivot_table.show_row_totals");
     let cols = options.get("pivot_table.show_column_totals");
     let totals = match (rows, cols) {
-        (None, None) => None,
+        (None, None) if !native => None,
         _ => Some(PivotTotals {
-            rows: rows.map_or(Some(true), Value::as_bool)?,
-            cols: cols.map_or(Some(true), Value::as_bool)?,
+            rows: rows.map_or(Some(!native), Value::as_bool)?,
+            cols: cols.map_or(Some(!native), Value::as_bool)?,
         }),
     };
-    Some(VisualConfig {
+    let config = VisualConfig {
         x: Some(column(split.get("rows")?)?),
         col_col: Some(column(split.get("columns")?)?),
         y: vec![column(
@@ -94,7 +99,8 @@ fn pivot(settings: &VisualizationSettings) -> Option<VisualConfig> {
         )?],
         totals,
         ..Default::default()
-    })
+    };
+    Some((config, native && (rows.is_none() || cols.is_none())))
 }
 
 fn non_additive_alias(output: &Output) -> Option<&String> {
@@ -109,6 +115,19 @@ fn non_additive_alias(output: &Output) -> Option<&String> {
         MeasureFn::Avg | MeasureFn::Distinct | MeasureFn::Min | MeasureFn::Max
     )
     .then_some(&measure.alias)
+}
+
+fn is_native(card: &Card) -> bool {
+    let Some(query) = &card.dataset_query else {
+        return false;
+    };
+    match (query.kind.as_deref(), query.stages.as_slice()) {
+        (Some("native"), []) => query.native.as_ref().is_some_and(|n| n.query.is_some()),
+        (None | Some("native"), [stage]) => {
+            stage.kind.as_deref() == Some("mbql.stage/native") && stage.native.is_some()
+        }
+        _ => false,
+    }
 }
 
 fn hide_incorrect_totals(config: &mut VisualConfig, output: Option<&Output>) -> bool {

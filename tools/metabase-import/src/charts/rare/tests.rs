@@ -9,7 +9,7 @@ use crate::classify::{Target, Targets};
 use crate::export::Card;
 use crate::mbql::{Catalog, Context, Unfit};
 
-fn card(display: &str, settings: Value) -> Card {
+pub(super) fn card(display: &str, settings: Value) -> Card {
     serde_json::from_value(json!({
         "id": 10, "name": "example", "display": display, "visualization_settings": settings
     }))
@@ -286,4 +286,19 @@ fn a_pivot_keeps_totals_without_a_matching_measure_definition() {
         assert_eq!(result.config.totals, None);
         assert!(result.ignored.is_empty());
     }
+}
+
+#[test]
+fn native_metadata_does_not_override_translated_output() {
+    let (mut card, output) = translated_pivot("sum", "sum");
+    card.dataset_query = Some(
+        serde_json::from_value(json!({
+            "type":"native","native":{"query":"SELECT 1"}
+        }))
+        .unwrap(),
+    );
+    let result = chart(&card, Some(&output));
+    assert_eq!(result.chart_type, ChartType::Pivot);
+    assert_eq!(result.config.totals, None);
+    assert!(result.ignored.is_empty());
 }
