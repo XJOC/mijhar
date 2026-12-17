@@ -79,5 +79,12 @@
     ["Role-based sharing of assistant metrics", "مشاركة مقاييس المساعد حسب الدور"],
     ["Private review of assistant dashboard proposals", "مراجعة خاصة لمقترحات لوحات المساعد"],
     ["Review of suggested question and dashboard edits", "مراجعة تعديلات المساعد على الأسئلة واللوحات"]
+  ],
+  "v2.11.0": [
+    ["Role-based table and column selection for browsing", "تحديد جداول التصفح وأعمدته حسب الدور"],
+    ["Field permission impact preview", "معاينة أثر تغيير صلاحيات الحقول"],
+    ["Local access suspension and revocation without a source catalog", "تعليق الوصول وسحبه محليًا عند تعذّر قراءة فهرس المصدر"],
+    ["MCP client configuration generator", "توليد إعداد عميل MCP"],
+    ["Assistant permission status and catalog use", "متابعة صلاحية إذن المساعد واستخدام الفهرس"]
   ]
 }

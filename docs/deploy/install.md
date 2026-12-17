@@ -299,6 +299,10 @@ With systemd it is `/var/lib/mijhar/secret.key`.
 
 ## 10. Updating
 
+Back up the application database before startup migrations. Never open a migrated store with an older server. For rollback, restore a compatible pre-upgrade backup in isolation from users, outbound mail and live sources. Invalidate old sessions, public links and assistant grants. Reapply later revocations and verify source destinations, permissions and scheduled deliveries before reopening.
+
+In the v2.11.0 release candidate, upgrading alone leaves field protection off. Admins can open **Settings → Data → Database connections → Field permissions** for MySQL and MariaDB. Suspend a protected source before DDL or a change to the connection or its destination, including an environment variable change. Reapprove every scope before reopening. See [field permissions](fields-en.md) · [العربية](fields.md).
+
 * **Docker:** pull the new image, remove the container, and run the command from section 1 or 2 again. The volume keeps the database and the key:
   ```sh
   docker pull ghcr.io/xjoc/mijhar:latest
@@ -306,7 +310,7 @@ With systemd it is `/var/lib/mijhar/secret.key`.
   ```
 * **systemd:** unpack the new archive, install the new `mijhar` over the old one, and run `sudo systemctl restart mijhar`.
 
-Database migrations run at startup. Open pages pick up the new version when they are reloaded. To back up and restore, see `docs/deploy/backup.md`.
+Database migrations run at startup. Open pages pick up the new version when they are reloaded. See the [backup and restore procedure in Arabic](backup.md).
 
 ## 11. SQLite databases
 

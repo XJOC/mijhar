@@ -26,6 +26,14 @@ Sales by channel · Sample data · Development build · [Phone&nbsp;view](docs/a
 
 </div>
 
+## Table and column permissions in the 2.11 source build
+
+**Under verification. The stable release is v2.10.0.** Upgrading leaves permissions unchanged. Only an administrator can enable protection for a MySQL or MariaDB connection. Open **Field permissions** on the connection. For first activation, keep or reduce each non-admin role’s existing grant, review every page of the impact preview and confirm. Roles without a grant keep no access. PostgreSQL and SQLite are excluded.
+
+- **Browse selected columns** on supported MySQL 8 and MariaDB 11 configurations lets people search, sort, filter and export CSV from one base table at a time. They see **all rows** and the full contents of each selected cell. New columns stay excluded. This scope grants no relationships, query builder or SQL access.
+- **Saved questions and dashboards** require folder access and all fields on every protected source they use. One card or filter on a second source can hide the entire dashboard, even a page showing only totals. Protected dashboards lose public links, alerts and scheduled reports.
+- **All fields** includes future additions. Suspend the source before changing its schema or connection target, then review all roles before resuming. [Administrator’s guide](docs/deploy/fields-en.md) · [العربية](docs/deploy/fields.md)
+
 ## Mijhar vs Metabase
 
 | Metric | Mijhar | Metabase | Ratio |
@@ -106,7 +114,9 @@ For older upgrades, see the release notes for [2.7.1](docs/releases/v2.7.1.md), 
 
 ## Draft questions and dashboards with your assistant
 
-The [local MCP connector](docs/deploy/mcp.md#english) shares only selected labels and operations under a 30-minute link. Access starts disabled for every role. Review the generated SQL, destination and audience in Mijhar before publishing. Upgrade both ends together and retire any password-based connector settings.
+The [local MCP connector](docs/deploy/mcp.md#english) shares only selected labels and operations under a 30-minute link. Access starts disabled for every role. Review the generated SQL, destination and audience in Mijhar before publishing. Upgrade both ends together and retire any password-based connector settings. Use Node.js 22.13 or later.
+
+**2.11 source build under verification.** Open **Connect an AI assistant** from your account menu. Set up the local client, then separately approve the names to share. Keep the one-time private file out of chat and client configuration. Linking requires a role sharing policy, folder Build permission, SQL access and all fields on a protected source. Losing eligibility revokes the link. Publishing checks every viewer’s access to protected sources again, even when the audience size stays the same.
 
 For separate manual drafting, the [authoring guide](frontend/public/llms.txt) includes a synthetic example. Only disclose information approved for the assistant provider. Keep credentials, private rows, results and connection details out of chat.
 
@@ -126,7 +136,7 @@ Review the report before adding `--apply`. Mijhar understands `{{variable}}` and
 
 - **Automatic setup** works for sources labeled `mysql` with valid connection details. Mijhar reuses a matching host, port and database, or creates a connection without a password. Enter missing passwords after import.
 - **Manual mapping** links a source to an existing connection. For example, `--map 2=shop` selects the connection named `shop` for database ID `2`. Mapping is required for PostgreSQL, SQLite and incomplete connection details. It does not translate SQL dialects.
-- **After import**, review permissions and enable the alerts and scheduled reports you want to send. They arrive paused.
+- **After import**, review permissions. Alerts and scheduled reports arrive paused. In the 2.11 source build under verification, keep them paused for protected dashboards and [review pivot totals](docs/deploy/metabase-en.md#pivot-table-totals) on new imports.
 
 [Metabase migration guide](docs/deploy/metabase-en.md) · [العربية](docs/deploy/metabase.md)
 

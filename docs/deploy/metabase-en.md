@@ -9,6 +9,12 @@
 
 Both workflows are available in **v2.8.1**. The expanded [repeat-import report](#reading-a-repeat-import) is available from **v2.10.0**.
 
+## Protected sources in the 2.11 source build
+
+**Under verification. The stable release is v2.10.0.** Neither upgrading nor mapping a Metabase database enables protection. For MySQL or MariaDB, an administrator must [review every role and confirm protection on the connection](fields-en.md). Metabase field filters are query inputs and grant no access.
+
+Check the mapped connections for reused questions, detail queries and filter values. A viewer needs folder access and all fields on every protected source. A single filter on a second source can hide the whole dashboard from someone who can browse selected columns. Public links, alerts and scheduled reports are unavailable for protected dashboards. Layout matching also checks access at preview and application. A suspended source can block a match even for an administrator.
+
 ## 1. Preview a content import
 
 Start with a test instance of each app. For a rehearsal, imagine a Metabase collection named **Sample shop** with a **Monthly sales** dashboard, a **Total sales** question and a **Region** filter. Use a test data source with sales of 120 for North and 80 for South. In the question, use a text variable named `region` and bind it to the dashboard’s **Region** filter. For this example, assume the Metabase **database ID** is `2` and you have added a Mijhar database connection with slug `shop` that reads the same data.
@@ -29,6 +35,8 @@ Without `--apply`, the importer writes no changes to Mijhar. It checks definitio
 - Read the skip reasons. Personal and archived collections are excluded. Supported visual questions and SQL field filters can be converted for MySQL or MariaDB sources labeled `mysql`. Visual questions and SQL questions that need field-filter conversion are skipped when mapped to PostgreSQL or SQLite. Unsupported expressions can also cause skips, and some visualizations fall back to tables. Existing Metabase public links are excluded. [Detailed conversion rules in Arabic](metabase.md)
 
 ### Pivot table totals
+
+**The following import rules describe the 2.11 source build under verification.** [Five sample cards with generated data (Arabic)](metabase-card-check.md)
 
 Mijhar calculates totals by adding the cells. When the final MBQL stage identifies the single value column as an average, distinct count, minimum or maximum, the importer keeps the cells and hides row and column totals. This includes multi-stage questions and other visual questions converted to SQL without an editable builder definition. If any total would have been visible, the preview and import reports flag the card with “جزء من إعدادات الرسم الإضافية” (some chart settings omitted).
 
@@ -53,13 +61,13 @@ docker exec -it mijhar mijhar import-metabase \
   --url https://metabase.example.com --map 2=shop --apply
 ```
 
-Enter any missing database passwords under **Settings → Databases** and test the connections. Review folder and database permissions before giving people access. Alerts and dashboard subscriptions arrive paused as alerts and scheduled reports. Review recipients, filters and schedules before enabling them. Revoke the temporary Metabase key when the import and any repeat previews are complete.
+Enter any missing database passwords under **Settings → Databases** and test the connections. Review folder and database permissions before giving people access. Alerts and dashboard subscriptions arrive paused as alerts and scheduled reports. Review recipients, filters and schedules before enabling them on eligible dashboards. Revoke the temporary Metabase key when the import and any repeat previews are complete.
 
 ## 3. Check results and customize filters
 
 1. Open **Monthly sales** in both apps. The sample should show 200 with the filter cleared and 120 with **North** selected. Compare against the same data and time zone, especially when filtering timestamps or comparing the last day of a date range. The import preview checks definitions, so do this comparison after import.
 2. In Mijhar, open the dashboard on desktop and choose **Edit → Dashboard filters** to review filter labels, value types, single or multiple selection and allowed values. For a SQL-backed card, keep the filter’s **Name in SQL** aligned with the template variable, such as `{{region}}`. Change the displayed title independently via **Title shown to the viewer**. Review both the question and the dashboard when several cards share a question.
-3. For a newly imported dashboard, supported fixed defaults carry over when the type, allowed values and card bindings agree. Relative defaults such as “last 30 days” need review. For a converted date-range field filter, look for separate `_from` and `_to` inputs. If Metabase put the filter inside one optional SQL block, test both endpoints together. Open the dashboard URL without filter parameters to check imported defaults.
+3. For a newly imported dashboard, supported fixed defaults carry over when the type, allowed values and card bindings agree. Supported relative defaults such as “last 30 days” also carry over for compatible date ranges. Check whether today is included and match the source time zone to `REPORTS_UTC_OFFSET`. Review any defaults flagged in the report. For a converted date-range field filter, look for separate `_from` and `_to` inputs. If Metabase put the filter inside one optional SQL block, test both endpoints together. Open the dashboard URL without filter parameters to check imported defaults.
 
 ## 4. Match an existing dashboard’s layout
 

@@ -95,6 +95,11 @@ DATABASE_PATH=/var/lib/mijhar/mijhar.db
 علامة `%` في سطر cron تعني سطراً جديداً، لذلك تُكتب `\%`.
 
 ## الاستعادة
+
+**قبل التشغيل في systemd أو Docker** اعزل الخدمة عن المستخدمين والبريد والمصادر الحية. لا تفتح مخزنًا رُقّي بخادم أقدم. للرجوع استخدم نسخة ما قبل الترقية مع إصدارها المتوافق.
+
+**قبل إعادة الخدمة** أبطل الجلسات والروابط العامة وأذونات المساعد القديمة، وأعد تطبيق التعطيلات والسحوبات اللاحقة للنسخة. تحقّق من [حماية الحقول والوجهات والنطاقات](fields.md) والتقارير والتنبيهات، خصوصًا إذا سبقت النسخة التفعيل.
+
 1. اختر النسخة:
    ```sh
    sudo ls -l /var/backups/mijhar
@@ -125,7 +130,7 @@ DATABASE_PATH=/var/lib/mijhar/mijhar.db
    sudo systemctl start mijhar
    curl -sS --retry 5 --retry-connrefused http://127.0.0.1:8080/api/v1/health
    ```
-7. ادخل من المتصفح. ما تغيّر بعد وقت النسخة ضاع، ومن دخل بعدها يدخل من جديد.
+7. ادخل كمدير في العزل وأكمل فحوص ما قبل إعادة الخدمة أعلاه.
 8. بعد التأكد احذف القاعدة القديمة:
    ```sh
    sudo rm -r /var/lib/mijhar/old
@@ -152,6 +157,8 @@ docker exec mijhar rm /var/lib/mijhar/manual.db
 * الثالث يحذفها من الـvolume، فلا تبقى نسخ على قرص القاعدة نفسه، ولا يرفض الأمر الأول النسخة التالية لأن الملف موجود.
 
 ### الاستعادة
+طبّق [شروط العزل والإبطال](#الاستعادة) قبل التشغيل وإعادة الخدمة.
+
 1. أوقف الحاوية:
    ```sh
    docker stop mijhar
@@ -176,7 +183,7 @@ docker exec mijhar rm /var/lib/mijhar/manual.db
    docker start mijhar
    curl -sS --retry 5 --retry-connrefused http://127.0.0.1:8080/api/v1/health
    ```
-5. ادخل من المتصفح، ثم احذف القاعدة القديمة:
+5. ادخل كمدير في العزل وأكمل فحوص ما قبل إعادة الخدمة. بعد اعتماد النتيجة احذف القاعدة القديمة:
    ```sh
    docker run --rm --user root -v mijhar-data:/var/lib/mijhar --entrypoint rm ghcr.io/xjoc/mijhar:latest -r /var/lib/mijhar/old
    ```

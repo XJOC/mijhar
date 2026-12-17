@@ -10,6 +10,8 @@
 
 ### إعداد المدير
 
+في النسخة المرشحة v2.11.0 يتطلب [المصدر المحمي](fields.md) **كل الحقول وكتابة SQL** مع البناء في مجلد النشر وسياسة مشاركة مستقلة واختيار المستخدم. لا ربط للتصفح المحدّد. يشترك مدخلا الربط في إذن الجلسة نفسه. قد يسحب تغيير المنح الربط كاملًا حتى لاختيارات من مصدر آخر، ويبطل المراجعات المتأثرة. راجع السياسة وأصدر إذنًا جديدًا بعد عودة الأهلية.
+
 1. افتح الإعدادات ← الأشخاص والصلاحيات ← الأدوار، واضغط **خصوصية المساعد** بجانب الدور المطلوب. يبدأ كل دور بما فيه المدير دون مشاركة.
 2. راجع القاعدة والجدول ومجلد النشر. عند إعداد المشاركة لأول مرة يحدّد مِجهَر الخيار الوحيد المتاح لكل منها. إن تعدّدت الخيارات فاختر من القائمة. يتطلب الربط صلاحية كتابة SQL في القاعدة والبناء في المجلد. صلاحية المنشئ وحدها لا تكفي للقاعدة.
 3. اضغط على اسم العمود لإضافته. في الجداول الطويلة ابحث بجزء من الاسم. راجع العملية المقترحة وغيّرها عند الحاجة، ثم اكتب اسم المشاركة. اختر **إضافة مقياس أو تجميع** لإضافة عنصر آخر ولو من العمود نفسه. الحد ٢٤ عنصرًا بينها مقياس واحد على الأقل. العمليات هي المجموع والمتوسط وعدّ القيم غير الفارغة والتجميع بالقيمة أو بالشهر. يمكن الجمع بين كل مقياس وكل تجميع تختاره. راجع احتمال أن تكشف مجموعة صغيرة أو فريدة عن شخص. يفضَّل مصدر مُعدّ للتقارير دون حقول شخصية.
@@ -24,8 +26,8 @@
 3. اختر أقل قدر لازم من الأسماء، ومنها مقياس، ثم وافق وأنشئ الإذن. اختر **عرض الملف الخاص مرة واحدة** واحفظ محتواه بمحرر محلي في المسار الخاص نفسه. لا تلصقه في محادثة أو مسودة أو إعداد العميل. بعد الإخفاء أو الإغلاق أو إعادة التحميل يلزم إصدار بديل إذا فُقد الملف. لكل جلسة إذن واحد، وإصدار بديل يبطل السابق ومقترحاته غير المنشورة.
 4. أعد تشغيل العميل واطلب من المساعد استخدام `mijhar_catalog`. يقرأ مِجهَر الوقت المتبقي من الخادم حتى بعد إعادة التحميل. الحد ٣٠ دقيقة أو نهاية الجلسة، أيهما أسبق. **إذن صالح** لا يثبت أن العميل اتصل. **نجح طلب قائمة المقاييس** يثبت نجاح طلب بهذا الإذن، دون إثبات هوية العميل أو استمرار الاتصال. تتحدث الحالة كل ١٥ ثانية أثناء عرض الإذن ويمكنك اختيار **تحديث**. جرّب «استخدم المقاييس المتاحة فقط واقترح لوحة للإيراد الشهري وإجماليه».
 5. الصق محتوى `draft` بإصدار ٣ فقط في **مراجعة اقتراح لوحة** من جلسة الربط نفسها وأدخل العنوان داخل مِجهَر. الحد ٨ كيلوبايت ثنائية و٢٤ سؤالًا. تعرض المراجعة الخاصة الاستعلامات التي ولّدها الخادم والقاعدة والمجلد وعدد المشاهدين الحاليين. لا تنسخها للمساعد.
-6. **كل من يرى المجلد قد يرى النتائج حتى دون صلاحية على القاعدة**. راجع الجمهور قبل **موافقة ونشر**. تستمر أحدث مراجعة حتى عشر دقائق ضمن عمر الربط. يتطلب تغيّر المحتوى أو الجمهور مراجعة جديدة. يحفظ النشر اللوحة دون فتحها أو تشغيلها.
-7. اختر **إلغاء الربط** أو سجّل الخروج واحذف ملف الإعداد الخاص. تظل اللوحات المنشورة خاضعة لصلاحيات المجلد المعتادة بعد ذلك. لا يغيّر الربط صلاحيات استعراض الجداول والأعمدة أو استيراد SQL اليدوي.
+6. في المصدر غير المحمي قد يرى مشاهد المجلد النتائج دون منحة قاعدة. عند الحماية يلزم أن يكون كل مشاهد مؤهّلًا لكل مصدر محمي في المقترح. تغيّر صلاحية مشاهد يستلزم مراجعة جديدة حتى إن بقي الأشخاص أنفسهم. راجع الجمهور قبل **موافقة ونشر**. تستمر أحدث مراجعة حتى عشر دقائق ضمن عمر الربط. يتطلب تغيّر المحتوى أو الجمهور مراجعة جديدة. يحفظ النشر اللوحة دون فتحها أو تشغيلها.
+7. اختر **إلغاء الربط** أو سجّل الخروج واحذف ملف الإعداد الخاص. تظل اللوحات المنشورة خاضعة لصلاحيات المجلد والمصادر المحمية بعد ذلك. لا يغيّر الربط صلاحيات استعراض الجداول والأعمدة أو استيراد SQL اليدوي.
 
 ## Configuration
 
@@ -76,6 +78,8 @@ Save only the `origin` and `token` object from **Reveal private file once** to t
 
 **Upgrade both ends together.** Stop old clients, remove password configurations and end their sessions. Sign out all sessions for an affected account if the old sessions cannot be identified. Rotate credentials that escaped approved storage. Older password clients without a connector marker look like normal browser sign-ins. Disregard older setup instructions asking for a password or offering schema access.
 
+In the v2.11.0 release candidate, a [protected source](fields-en.md) requires **all fields and SQL editing**, build access in the destination folder, a separate sharing policy and a user selection. Selected browsing cannot authorize a connection. Both entry points share one session permission. Grant changes can revoke the entire connection across sources and invalidate affected reviews. Check the policy and issue a new permission once eligible again.
+
 1. In **Settings → People and permissions → Roles**, choose **Assistant privacy** next to the role. Every role starts off, including Admin. Check the active database, table and destination folder. For a new policy, Mijhar preselects a sole eligible option. Choose explicitly when several are available. Each user needs full SQL access there and build permission in the folder.
 2. Pick a column by name. Use search on longer lists. Review or change the suggested operation and enter a sharing label. You can add another measure or grouping for the same column. Approve up to 24 distinct aliases, including a metric. Choose sum, average, count of non-null values, grouping by value or grouping by month. Check types, units and all combinations of metrics and groupings. Avoid identifying or very small groups. Approve only labels safe for the provider to retain. Saving or disabling a policy invalidates current links. Editing the database in Mijhar disables affected policies. Review external source changes separately.
 
@@ -85,8 +89,8 @@ Save only the `origin` and `token` object from **Reveal private file once** to t
 4. Select the minimum necessary items, including a metric. Confirm sharing and grant permission. Use **Reveal private file once** to save the private JSON separately. Never paste it into a chat, proposal or client settings. Closing, hiding or reloading ends access to this copy. If lost, create a replacement, which invalidates the previous permission and its unpublished proposals.
 5. Restart the client and ask it to call `mijhar_catalog`. A valid permission lasts up to 30 minutes or until the browser session ends. The countdown uses server time even on reload. A successful catalog request confirms use of this permission without identifying the client or proving an ongoing connection. Status refreshes every 15 seconds while visible with an active permission, or on **Refresh**.
 6. Ask for a dashboard using the selected labels. Only the selected labels, operations and a temporary selection identifier reach the assistant through the catalog. It receives no physical schema, SQL, rows, query results or destination. The provider may retain labels and conversation content even after revocation.
-7. Paste just the returned version 3 draft into **Review a dashboard proposal** in the same session. Enter the title locally. Inspect the generated queries, destination and viewer count. Folder viewers may see results even without database access. Only the latest review is valid, for up to ten minutes while the link remains valid. A change of audience or content requires a fresh review.
-8. Confirm publication explicitly. No query runs on review or save. Open the dashboard from its folder to run it. Revoke the link and remove its private file when finished. Ordinary folder permissions continue to govern published results.
+7. Paste just the returned version 3 draft into **Review a dashboard proposal** in the same session. Enter the title locally. Inspect the generated queries, destination and viewer count. Folder viewers may see results without a database grant on unprotected sources. Every viewer must qualify for every protected source in a proposal. Review again if a viewer’s rights change, even if the people stay the same. Only the latest review is valid, for up to ten minutes while the link remains valid. A change of audience or content requires a fresh review.
+8. Confirm publication explicitly. No query runs on review or save. Open the dashboard from its folder to run it. Revoke the link and remove its private file when finished. Folder and protected source permissions continue to govern published results.
 
 ### Tool contract
 
