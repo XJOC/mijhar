@@ -4,9 +4,10 @@ use bi_store::StoreError;
 use bi_store::models::ChartType;
 use bi_store::repos::permissions::content::dependencies;
 use bi_store::repos::questions::{self, QuestionInput};
+use bi_store::repos::trash::access_revision;
 use bi_store::repos::widgets;
 use common::TestResult;
-use sqlx::{Executor, SqlitePool};
+use sqlx::Executor;
 
 const SETUP: &str = "
 INSERT INTO projects(id,name,slug,db_name,env_url_key) VALUES
@@ -17,14 +18,6 @@ INSERT INTO field_sources VALUES(1,1,0);
 INSERT INTO role_projects(role_id,project_id) SELECT id,1 FROM roles WHERE is_admin=0;
 INSERT INTO role_field_scopes SELECT role_id,1,'all',NULL FROM role_projects WHERE project_id=1;
 ";
-
-async fn revision(pool: &SqlitePool) -> TestResult<i64> {
-    Ok(
-        sqlx::query_scalar("SELECT revision FROM field_state WHERE id=1")
-            .fetch_one(pool)
-            .await?,
-    )
-}
 
 fn input() -> QuestionInput {
     QuestionInput {
@@ -44,7 +37,7 @@ fn input() -> QuestionInput {
 async fn waiting_create_rejects_revoked_and_restored_scope() -> TestResult<()> {
     let (_dir, pool) = common::fresh_db().await?;
     pool.execute(SETUP).await?;
-    let stamp = revision(&pool).await?;
+    let stamp = access_revision(&pool).await?;
     let mut writer = pool.begin_with("BEGIN IMMEDIATE").await?;
     writer.execute("DELETE FROM role_field_scopes WHERE project_id=1;
         INSERT INTO role_field_scopes SELECT role_id,1,'all',NULL FROM role_projects WHERE project_id=1;").await?;
@@ -57,7 +50,7 @@ async fn waiting_create_rejects_revoked_and_restored_scope() -> TestResult<()> {
     committed?;
     assert!(matches!(created, Err(StoreError::Conflict)));
     assert!(questions::list(&pool, &[1]).await?.is_empty());
-    questions::create_at(&pool, &draft, revision(&pool).await?).await?;
+    questions::create_at(&pool, &draft, access_revision(&pool).await?).await?;
     Ok(())
 }
 
@@ -70,9 +63,9 @@ async fn a_new_placement_prevents_a_stale_edit_from_widening_access() -> TestRes
     let place = "INSERT INTO widgets(dashboard_id,question_id) VALUES(?,?)";
     sqlx::query(place).bind(1).bind(id).execute(&pool).await?;
     draft.title = "Reviewed".into();
-    let (_, cards) = questions::update_at(&pool, id, &draft, revision(&pool).await?).await?;
+    let (_, cards) = questions::update_at(&pool, id, &draft, access_revision(&pool).await?).await?;
     assert_eq!(cards.len(), 1);
-    let stamp = revision(&pool).await?;
+    let stamp = access_revision(&pool).await?;
     sqlx::query(place).bind(2).bind(id).execute(&pool).await?;
     draft.project_id = 2;
     draft.folder_id = 2;
@@ -104,7 +97,7 @@ async fn new_public_lock_keeps_a_private_card_out_of_the_destination_folder() ->
     pool.execute("INSERT INTO users(id,email) VALUES(1,'test@example.test')")
         .await?;
     let card = common::card(&pool, 1, None, 2).await?;
-    let stamp = revision(&pool).await?;
+    let stamp = access_revision(&pool).await?;
     pool.execute(
         "INSERT INTO public_links(dashboard_id,token_hash,created_by)
         VALUES(1,printf('%064d',1),1)",
@@ -118,7 +111,7 @@ async fn new_public_lock_keeps_a_private_card_out_of_the_destination_folder() ->
     assert!(questions::list(&pool, &[2]).await?.is_empty());
     pool.execute("DELETE FROM public_links WHERE dashboard_id=1")
         .await?;
-    questions::save_card_at(&pool, card, 2, &[], revision(&pool).await?).await?;
+    questions::save_card_at(&pool, card, 2, &[], access_revision(&pool).await?).await?;
     assert_eq!(questions::list(&pool, &[2]).await?.len(), 1);
     Ok(())
 }

@@ -8,15 +8,9 @@ use bi_store::models::ChartType;
 use bi_store::repos::dashboards;
 use bi_store::repos::questions::{self, QuestionInput};
 use bi_store::repos::tabs::TabError;
+use bi_store::repos::trash::access_revision;
 use bi_store::repos::widgets::{self, WidgetInput};
 use common::TestResult;
-use sqlx::SqlitePool;
-
-async fn revision(pool: &SqlitePool) -> Result<i64, sqlx::Error> {
-    sqlx::query_scalar("SELECT revision FROM field_state WHERE id = 1")
-        .fetch_one(pool)
-        .await
-}
 
 fn private_card(project: i64) -> WidgetInput {
     WidgetInput {
@@ -43,7 +37,7 @@ async fn private_card_checks_after_waiting_for_the_writer() -> TestResult<()> {
     let board = common::dashboard(&pool, folder.id).await?;
     let project = common::project(&pool, "sales").await?;
     let mut input = private_card(project.id);
-    let old = revision(&pool).await?;
+    let old = access_revision(&pool).await?;
     let mut writer = pool.begin_with("BEGIN IMMEDIATE").await?;
     sqlx::query("INSERT INTO field_sources (project_id, source_revision) VALUES (?, 1)")
         .bind(project.id)
@@ -61,7 +55,7 @@ async fn private_card_checks_after_waiting_for_the_writer() -> TestResult<()> {
         .await?;
     assert_eq!(count, 0);
 
-    let card = widgets::create_at(&pool, board, &input, revision(&pool).await?).await?;
+    let card = widgets::create_at(&pool, board, &input, access_revision(&pool).await?).await?;
     input.sql_query = "SELECT 2".into();
     input.width = 6;
     assert!(matches!(
@@ -77,9 +71,9 @@ async fn private_card_checks_after_waiting_for_the_writer() -> TestResult<()> {
         (unchanged.sql_query.as_str(), unchanged.width),
         ("SELECT 1", 3)
     );
-    let updated = widgets::update_at(&pool, card.id, &input, revision(&pool).await?).await?;
+    let updated = widgets::update_at(&pool, card.id, &input, access_revision(&pool).await?).await?;
     assert_eq!((updated.sql_query.as_str(), updated.width), ("SELECT 2", 6));
-    widgets::delete_at(&pool, card.id, revision(&pool).await?).await?;
+    widgets::delete_at(&pool, card.id, access_revision(&pool).await?).await?;
     assert!(widgets::list(&pool, board).await?.is_empty());
     Ok(())
 }
@@ -111,7 +105,7 @@ async fn placement_checks_before_copying_filters_or_moving_the_card() -> TestRes
     };
     let question = questions::create(&pool, &input).await?;
     let mut place = WidgetInput::placing(question.id, None, 0, 3, 1);
-    let old = revision(&pool).await?;
+    let old = access_revision(&pool).await?;
     sqlx::query("INSERT INTO field_sources (project_id, source_revision) VALUES (?, 1)")
         .bind(question.project_id)
         .execute(&pool)
@@ -123,7 +117,7 @@ async fn placement_checks_before_copying_filters_or_moving_the_card() -> TestRes
     assert!(widgets::list(&pool, board).await?.is_empty());
     assert!(dashboards::get(&pool, board).await?.filters.is_empty());
 
-    let fresh = revision(&pool).await?;
+    let fresh = access_revision(&pool).await?;
     let card =
         questions::add_to_dashboard_at(&pool, board, &place, &question.filters, fresh).await?;
     assert_eq!(
@@ -136,9 +130,9 @@ async fn placement_checks_before_copying_filters_or_moving_the_card() -> TestRes
         Err(TabError::Store(StoreError::Conflict))
     ));
     assert_eq!(widgets::get(&pool, card.id).await?.widget.width, 3);
-    let moved = widgets::update_at(&pool, card.id, &place, revision(&pool).await?).await?;
+    let moved = widgets::update_at(&pool, card.id, &place, access_revision(&pool).await?).await?;
     assert_eq!(moved.width, 6);
-    widgets::delete_at(&pool, card.id, revision(&pool).await?).await?;
+    widgets::delete_at(&pool, card.id, access_revision(&pool).await?).await?;
     assert_eq!(questions::get(&pool, question.id).await?.title, "Sales");
     Ok(())
 }
