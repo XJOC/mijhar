@@ -232,7 +232,7 @@ async fn restoring_a_database_grant_while_waiting_does_not_allow_a_catalog_read(
     for _ in 0..state.config.max_concurrent_queries {
         held.push(state.limiter.acquire().await.unwrap());
     }
-    let read = super::tables::read_all(&state, &browser, vec![database]);
+    let read = super::tables::read_all(&state, &browser, vec![(database, false)]);
     tokio::pin!(read);
     tokio::select! {
         biased;

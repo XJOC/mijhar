@@ -58,7 +58,17 @@ pub async fn record_visible(
     target: &str,
     visible: impl Fn(&Candidate) -> bool,
 ) -> Result<(), StoreError> {
-    let mut tx = pool.begin().await?;
+    record_visible_in(pool.begin().await?, user_id, kind, target, visible).await
+}
+
+/// Keep the authorization snapshot and the pruning decision under one writer lock.
+pub async fn record_visible_in(
+    mut tx: sqlx::Transaction<'_, sqlx::Sqlite>,
+    user_id: i64,
+    kind: Kind,
+    target: &str,
+    visible: impl Fn(&Candidate) -> bool,
+) -> Result<(), StoreError> {
     // Milliseconds, because two openings in one second would otherwise tie.
     let newest: i64 = sqlx::query_scalar(
         "INSERT INTO recent_views (user_id, kind, target, viewed_at) \
@@ -144,5 +154,42 @@ async fn candidates(
             return Ok(result);
         }
         offset += MAX_PER_USER;
+    }
+}
+
+/// Only selected sources need name verification. Return the complete set or
+/// fail closed on oversized imported history. Normal history has eight rows.
+pub async fn table_targets(
+    conn: &mut sqlx::SqliteConnection,
+    user_id: i64,
+) -> Result<Vec<String>, StoreError> {
+    const MAX_TARGETS: usize = 65_536;
+    let mut targets = Vec::new();
+    let mut after = None::<i64>;
+    loop {
+        let page = sqlx::query_as::<_, (i64, String)>(
+            "SELECT r.rowid, r.target FROM recent_views r
+             JOIN user_roles u ON u.user_id = r.user_id
+             JOIN role_field_scopes sc ON sc.role_id = u.role_id AND sc.mode = 'selected'
+                AND sc.project_id = substr(r.target, 1, instr(r.target, '/') - 1)
+             JOIN projects p ON p.id = sc.project_id AND p.is_active = 1
+             WHERE r.user_id = ?1 AND r.kind = 'table' AND (?2 IS NULL OR r.rowid > ?2)
+             ORDER BY r.rowid LIMIT 64",
+        )
+        .bind(user_id)
+        .bind(after)
+        .fetch_all(&mut *conn)
+        .await?;
+        let last = page.len() < 64;
+        if targets.len() + page.len() > MAX_TARGETS {
+            return Err(StoreError::InvalidInput);
+        }
+        for (id, target) in page {
+            after = Some(id);
+            targets.push(target);
+        }
+        if last {
+            return Ok(targets);
+        }
     }
 }

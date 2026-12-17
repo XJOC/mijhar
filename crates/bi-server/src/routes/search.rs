@@ -135,9 +135,9 @@ pub async fn index(
     // At most `questions::MAX_SAVED` exist, so none is left out.
     let mut questions = search::questions_in(pool, &seen).await?;
     questions.retain(|q| content.question(q.id));
-    let mut databases = access::used_databases(pool, user.role, &perms).await?;
+    let mut databases = access::discovery_databases(pool, user, &perms).await?;
     // Browsing needs the database on, for an admin too.
-    databases.retain(|database| database.is_active);
+    databases.retain(|(database, _)| database.is_active);
     let response = Json(Index {
         folders: listed.into_iter().map(IndexFolder::from).collect(),
         dashboards: dashboards.into_iter().map(IndexDashboard::from).collect(),
@@ -158,5 +158,7 @@ mod limit_tests;
 #[cfg(test)]
 #[cfg(feature = "live-db")]
 mod live_tests;
+#[cfg(test)]
+mod selection_tests;
 #[cfg(test)]
 mod tests;

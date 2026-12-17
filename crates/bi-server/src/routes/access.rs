@@ -3,7 +3,7 @@
 
 use bi_store::StoreError;
 use bi_store::folder_tree::FolderTree;
-use bi_store::models::{Dashboard, Folder, Project, Role, UserPermissions};
+use bi_store::models::{Dashboard, FieldSourceState, Folder, Project, Role, User, UserPermissions};
 use bi_store::repos::{dashboards, folders, permissions, projects};
 use sqlx::SqlitePool;
 
@@ -40,16 +40,33 @@ pub fn listed_folders<'a>(tree: &'a FolderTree, access: &FolderAccess) -> Vec<&'
     listed
 }
 
-/// The databases the user uses, by name. An admin's include those that are
-/// off.
-pub async fn used_databases(
+/// Discovery only. Keep the project list's display order and never promote a
+/// selected grant to a general database permission.
+pub(crate) async fn discovery_databases(
     pool: &SqlitePool,
-    role: Role,
+    user: &User,
     perms: &UserPermissions,
-) -> Result<Vec<Project>, AppError> {
-    let mut databases = projects::list(pool).await?;
-    databases.retain(|database| rbac::uses_database(role, perms, database.id));
-    Ok(databases)
+) -> Result<Vec<(Project, bool)>, AppError> {
+    let selected = if perms.field_sources.is_empty() || rbac::is_admin(user.role) {
+        Vec::new()
+    } else {
+        rbac::browse::selected_projects(pool, user).await?
+    };
+    Ok(projects::list(pool)
+        .await?
+        .into_iter()
+        .filter_map(|project| {
+            let limited = selected.binary_search(&project.id).is_ok();
+            let visible = if limited {
+                project.is_active
+                    && project.kind == "mysql"
+                    && perms.field_sources.get(&project.id) == Some(&FieldSourceState::Ready)
+            } else {
+                rbac::uses_database(user.role, perms, project.id)
+            };
+            visible.then_some((project, limited))
+        })
+        .collect())
 }
 
 /// A dashboard that does not exist is `404`; one in a folder the user does
@@ -64,21 +81,6 @@ pub async fn open_dashboard(
         return Err(AppError::Forbidden);
     }
     Ok(dashboard)
-}
-
-/// A database the user uses. One they do not is `403` whether or not it
-/// exists, so a viewer cannot tell which ids are taken; only an admin sees
-/// `404`.
-pub async fn used_project(
-    pool: &SqlitePool,
-    role: Role,
-    perms: &UserPermissions,
-    project_id: i64,
-) -> Result<Project, AppError> {
-    permitted_project(pool, role, project_id, |id| {
-        rbac::uses_database(role, perms, id)
-    })
-    .await
 }
 
 pub(super) async fn permitted_project(

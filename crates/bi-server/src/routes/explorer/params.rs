@@ -1,6 +1,6 @@
 //! The query string of a table's rows and export, and how it becomes the
-//! engine's `TableQuery`. Names are passed on as given: the engine matches
-//! them against the catalog, and that check is the only one.
+//! engine's `TableQuery`. Names are passed on as given: selected grants and
+//! catalog entries both require exact matches.
 
 use bi_engine::explorer::{Filter, PageRequest, Search, Sort, SortDirection, TableQuery};
 use serde::Deserialize;

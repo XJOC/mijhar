@@ -1,5 +1,7 @@
 //! Favorites and recent views are scoped to the signed-in user.
 
+mod selected;
+
 use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
@@ -9,6 +11,7 @@ use bi_store::repos::favorites::{self, FavoriteError};
 use bi_store::repos::recent_views::{self, Candidate, Kind};
 use bi_store::repos::users;
 use serde::Serialize;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::auth::BrowserAccess;
 use crate::dates::timestamp;
@@ -84,7 +87,8 @@ pub async fn recent(
     State(state): State<AppState>,
 ) -> Result<Response, AppError> {
     let user = &browser.user;
-    let access = RecentAccess::load(&state, user).await?;
+    let mut access = RecentAccess::load(&state, user).await?;
+    access.verify_history(&state, &browser).await?;
     let rows = recent_views::list_visible(&state.pool, user.id, |row| access.allows(row)).await?;
     let items: Vec<_> = rows.into_iter().filter_map(body).collect();
     browser
@@ -97,6 +101,7 @@ struct RecentAccess {
     perms: UserPermissions,
     folders: FolderAccess,
     content: ContentAccess,
+    selected: BTreeMap<i64, BTreeSet<String>>,
 }
 
 impl RecentAccess {
@@ -108,6 +113,7 @@ impl RecentAccess {
             perms,
             folders,
             content,
+            selected: BTreeMap::new(),
         })
     }
 
@@ -115,8 +121,13 @@ impl RecentAccess {
         match kind {
             Kind::Dashboard => target.parse().ok().filter(|&id| self.content.dashboard(id)),
             Kind::Table => {
-                let (id, _) = table_target(target)?;
-                rbac::uses_database(self.role, &self.perms, id).then_some(id)
+                let (id, table) = table_target(target)?;
+                (rbac::uses_database(self.role, &self.perms, id)
+                    || self
+                        .selected
+                        .get(&id)
+                        .is_some_and(|names| names.contains(table)))
+                .then_some(id)
             }
         }
     }
@@ -167,31 +178,58 @@ fn table_target(project_id_and_table: &str) -> Option<(i64, &str)> {
 /// note that fails is logged and nothing more: what was asked for still
 /// answers.
 pub async fn note_view(state: &AppState, user_id: i64, kind: Kind, target: &str) {
-    if let Err(error) = record_open(state, user_id, kind, target).await {
-        tracing::warn!(user_id, %error, "recent view not noted");
+    let result = async {
+        let revision = crate::query::cache::generation(&state.pool).await?;
+        record_open(state, user_id, kind, target, revision).await
+    }
+    .await;
+    if result.is_err() {
+        tracing::warn!(user_id, "recent view not noted");
     }
 }
 
-async fn record_open(
+pub(super) async fn record_open(
     state: &AppState,
     user_id: i64,
     kind: Kind,
     target: &str,
+    revision: i64,
 ) -> Result<(), AppError> {
     let user = users::get(&state.pool, user_id).await?;
     if !user.is_active {
         return Ok(());
     }
-    let access = RecentAccess::load(state, &user).await?;
+    let mut access = RecentAccess::load(state, &user).await?;
+    let mut tx = state
+        .pool
+        .begin_with("BEGIN IMMEDIATE")
+        .await
+        .map_err(bi_store::StoreError::from)?;
+    let current: Option<i64> = sqlx::query_scalar(
+        "SELECT f.revision FROM field_state f JOIN user_accounts u ON u.id = ?
+         WHERE f.id = 1 AND u.is_active = 1 AND u.role_id = ?",
+    )
+    .bind(user_id)
+    .bind(user.role_id)
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(bi_store::StoreError::from)?;
+    if current != Some(revision)
+        || bi_store::repos::permissions::for_user_in(&mut tx, user_id).await? != access.perms
+    {
+        return Ok(());
+    }
+    access.local_history(&mut tx, user_id, kind, target).await?;
     if access.permitted_id(kind, target).is_none() {
         return Ok(());
     }
-    recent_views::record_visible(&state.pool, user_id, kind, target, |row| access.allows(row))
-        .await?;
+    recent_views::record_visible_in(tx, user_id, kind, target, |row| access.allows(row)).await?;
     Ok(())
 }
 
 #[cfg(test)]
 mod field_tests;
+#[cfg(test)]
+mod selected_tests;
 #[cfg(test)]
 mod tests;

@@ -3,9 +3,11 @@
 //! the grant on the database through `rbac`, the database being on, then the
 //! engine. Nothing here is cached; the engine keeps the catalog itself.
 
+pub(crate) mod discovery;
 mod names;
 mod params;
 mod schema;
+mod selected;
 
 use axum::Json;
 use axum::extract::State;
@@ -13,8 +15,7 @@ use axum::http::{HeaderName, HeaderValue};
 use axum::response::{IntoResponse, Response};
 use bi_engine::explorer;
 use bi_engine::source::ProjectSource;
-use bi_store::models::{Project, QuerySource, User};
-use bi_store::repos::permissions;
+use bi_store::models::{QuerySource, User};
 use bi_store::repos::recent_views::Kind;
 
 use crate::auth::BrowserAccess;
@@ -22,7 +23,7 @@ use crate::error::AppError;
 use crate::query::log::RunContext;
 use crate::query::slot::hold;
 use crate::query::{self, json_response};
-use crate::routes::access;
+use crate::rbac::browse::{self, BrowseScope};
 use crate::routes::input::{PathParams, QueryParams};
 use crate::routes::me;
 use crate::state::AppState;
@@ -39,16 +40,21 @@ pub async fn schema(
     State(state): State<AppState>,
     PathParams(id): PathParams<i64>,
 ) -> Result<Response, AppError> {
-    let source = used_source(&state, &access.user, id).await?;
-    access.recheck(&state.pool).await?;
-    let catalog = explorer::schema(&state.sources, &state.limiter, &source).await?;
-    deliver(
-        state,
-        access,
-        Json(SchemaBody::from(&*catalog)).into_response(),
-        None,
-    )
-    .await
+    let (project, scope) = browse::load(&state.pool, &access.user, id).await?;
+    let response = match scope {
+        BrowseScope::Full => {
+            let source = query::runnable_source(&state, &project)?;
+            access.recheck(&state.pool).await?;
+            let catalog = explorer::schema(&state.sources, &state.limiter, &source).await?;
+            Json(SchemaBody::from(&*catalog)).into_response()
+        }
+        BrowseScope::Selected(selection) => {
+            let catalog =
+                discovery::selected_catalog(&state, &access, &project, &selection).await?;
+            Json(SchemaBody::from(&catalog)).into_response()
+        }
+    };
+    deliver(state, access, response, None).await
 }
 
 /// One page of the table: the engine's JSON as it is, and `X-Has-Next`
@@ -59,17 +65,33 @@ pub async fn rows(
     PathParams((id, table)): PathParams<(i64, String)>,
     QueryParams(params): QueryParams<TableParams>,
 ) -> Result<Response, AppError> {
-    let source = used_source(&state, &access.user, id).await?;
-    let query = params.query(&table)?;
-    let page = params.page()?;
-    let slot = execution_slot(&state, &access).await?;
-    let page = explorer::browse(&state.sources, &state.limiter, &source, &query, page).await;
-    let has_next = page.has_next;
-    let run = run_context(&access.user, &source, QuerySource::Explorer);
-    let output = query::logged(&state, run, page.execution).await?;
-    let visit = params
-        .opens_the_table()
-        .then(|| format!("{}/{table}", source.id));
+    let (project, scope) = browse::load(&state.pool, &access.user, id).await?;
+    let (output, has_next, slot) = match scope {
+        BrowseScope::Selected(selection) => {
+            let query = params.query(&table)?;
+            selected::execute(
+                &state,
+                &access,
+                &project,
+                &selection,
+                &query,
+                Some(params.page()?),
+            )
+            .await?
+        }
+        BrowseScope::Full => {
+            let source = query::runnable_source(&state, &project)?;
+            let query = params.query(&table)?;
+            let page = params.page()?;
+            let slot = execution_slot(&state, &access).await?;
+            let page =
+                explorer::browse(&state.sources, &state.limiter, &source, &query, page).await;
+            let run = run_context(&access.user, &source, QuerySource::Explorer);
+            let output = query::logged(&state, run, page.execution).await?;
+            (output, page.has_next, slot)
+        }
+    };
+    let visit = params.opens_the_table().then(|| format!("{id}/{table}"));
     let mut response = json_response(output.chunks.into_iter().map(Into::into).collect());
     let has_next = HeaderValue::from_static(if has_next { "true" } else { "false" });
     response.headers_mut().insert(HAS_NEXT, has_next);
@@ -85,12 +107,23 @@ pub async fn export(
     PathParams((id, table)): PathParams<(i64, String)>,
     QueryParams(params): QueryParams<TableParams>,
 ) -> Result<Response, AppError> {
-    let source = used_source(&state, &access.user, id).await?;
-    let query = params.query(&table)?;
-    let slot = execution_slot(&state, &access).await?;
-    let execution = explorer::export(&state.sources, &state.limiter, &source, &query).await;
-    let run = run_context(&access.user, &source, QuerySource::Export);
-    let output = query::logged(&state, run, execution).await?;
+    let (project, scope) = browse::load(&state.pool, &access.user, id).await?;
+    let (output, slot) = match scope {
+        BrowseScope::Selected(selection) => {
+            let query = params.query(&table)?;
+            let (output, _, slot) =
+                selected::execute(&state, &access, &project, &selection, &query, None).await?;
+            (output, slot)
+        }
+        BrowseScope::Full => {
+            let source = query::runnable_source(&state, &project)?;
+            let query = params.query(&table)?;
+            let slot = execution_slot(&state, &access).await?;
+            let execution = explorer::export(&state.sources, &state.limiter, &source, &query).await;
+            let run = run_context(&access.user, &source, QuerySource::Export);
+            (query::logged(&state, run, execution).await?, slot)
+        }
+    };
     let response = query::csv_response(&disposition(&table), output)?;
     deliver(state, access, hold(response, slot), None).await
 }
@@ -115,14 +148,33 @@ async fn deliver(
     let Some(target) = visit else {
         return access.deliver(&state.pool, response).await;
     };
-    let user_id = access.user.id;
     let pool = state.pool.clone();
-    let record = async move {
-        me::note_view(&state, user_id, Kind::Table, &target).await;
-    };
+    let record = pending_visit(state, access.user.id, target).await;
+    // The delivery guard rechecks access after the snapshot and again at EOF.
     access
-        .deliver_with_completion(&pool, response, Some(record))
+        .deliver_with_completion(&pool, response, record)
         .await
+}
+
+async fn pending_visit(
+    state: AppState,
+    user_id: i64,
+    target: String,
+) -> Option<impl Future<Output = ()> + Send + 'static> {
+    // A new revision between the last delivery check and the write must
+    // invalidate this visit, even if the same grant was restored.
+    let Ok(revision) = query::cache::generation(&state.pool).await else {
+        tracing::warn!(user_id, "recent view not noted");
+        return None;
+    };
+    Some(async move {
+        if me::record_open(&state, user_id, Kind::Table, &target, revision)
+            .await
+            .is_err()
+        {
+            tracing::warn!(user_id, "recent view not noted");
+        }
+    })
 }
 
 /// RFC 6266 `filename*`: a table name may hold any character, so every byte
@@ -147,22 +199,6 @@ fn run_context(user: &User, source: &ProjectSource, kind: QuerySource) -> RunCon
         widget_id: None,
         source: kind,
     }
-}
-
-/// `access::used_project` with the user's grants read for it.
-async fn used_project(state: &AppState, user: &User, project_id: i64) -> Result<Project, AppError> {
-    let perms = permissions::for_user(&state.pool, user.id).await?;
-    access::used_project(&state.pool, user.role, &perms, project_id).await
-}
-
-/// The source of a project the user uses, and that may run queries.
-async fn used_source(
-    state: &AppState,
-    user: &User,
-    project_id: i64,
-) -> Result<ProjectSource, AppError> {
-    let project = used_project(state, user, project_id).await?;
-    query::runnable_source(state, &project)
 }
 
 #[cfg(test)]

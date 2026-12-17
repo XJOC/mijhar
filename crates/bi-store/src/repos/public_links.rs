@@ -264,7 +264,7 @@ pub async fn delete_authorized(
     Ok(())
 }
 
-async fn remove(conn: &mut sqlx::SqliteConnection, id: i64) {
+async fn remove(conn: &mut sqlx::SqliteConnection, id: i64) -> Result<(), StoreError> {
     let done = sqlx::query("DELETE FROM public_links WHERE id = ?")
         .bind(id)
         .execute(conn)

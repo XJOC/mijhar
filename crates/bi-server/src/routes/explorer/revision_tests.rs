@@ -203,6 +203,37 @@ async fn only_complete_pages_count_as_visits() {
 }
 
 #[tokio::test]
+async fn a_delayed_completion_cannot_record_a_visit_under_a_new_revision() {
+    use bi_store::repos::recent_views;
+
+    let (_dir, state) = test_support::state().await.unwrap();
+    let project = fixtures::project(&state.pool, "orders", true).await;
+    let readers = role(&state.pool, "Readers", &[], &[project.id]).await;
+    let (user, _) = holder(&state.pool, "reader@example.com", readers).await;
+    let target = format!("{}/orders", project.id);
+
+    let pending = super::pending_visit(state.clone(), user.id, target.clone())
+        .await
+        .unwrap();
+    advance(&state).await;
+    pending.await;
+    assert!(
+        recent_views::list(&state.pool, user.id)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+
+    let current = super::pending_visit(state.clone(), user.id, target.clone())
+        .await
+        .unwrap();
+    current.await;
+    let visits = recent_views::list(&state.pool, user.id).await.unwrap();
+    assert_eq!(visits.len(), 1);
+    assert_eq!(visits[0].target, target);
+}
+
+#[tokio::test]
 async fn missing_and_forbidden_projects_leave_no_visit() {
     use crate::routes::me::note_view;
     use bi_store::repos::recent_views::{self, Kind};

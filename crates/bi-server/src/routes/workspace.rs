@@ -46,8 +46,10 @@ struct TreeFolder {
 
 #[derive(Debug, Serialize)]
 struct TreeDatabase {
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
-    builder_only: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    field_scope: Option<&'static str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    builder_only: Option<bool>,
     id: i64,
     name: String,
     kind: String,
@@ -130,15 +132,20 @@ pub async fn tree(
     let pool = &state.pool;
     let perms = permissions::for_user(pool, user.id).await?;
     let content = ContentAccess::load(pool, user.role, &perms).await?;
-    let databases = access::used_databases(pool, user.role, &perms)
+    let databases = access::discovery_databases(pool, user, &perms)
         .await?
         .into_iter()
-        .map(|database| TreeDatabase {
-            builder_only: !crate::rbac::writes_sql(user.role, &perms, database.id),
-            id: database.id,
-            name: database.name,
-            kind: database.kind,
-            is_active: database.is_active,
+        .map(|(database, selected)| {
+            let protected = perms.field_sources.contains_key(&database.id);
+            let builder_only = selected || !crate::rbac::writes_sql(user.role, &perms, database.id);
+            TreeDatabase {
+                field_scope: protected.then_some(if selected { "selected" } else { "all" }),
+                builder_only: (protected || builder_only).then_some(builder_only),
+                id: database.id,
+                name: database.name,
+                kind: database.kind,
+                is_active: database.is_active,
+            }
         })
         .collect();
     let folders = folders::tree(pool).await?;
@@ -201,6 +208,9 @@ impl Walk<'_> {
 
 #[cfg(test)]
 mod nav_tests;
+
+#[cfg(test)]
+mod selection_tests;
 
 #[cfg(test)]
 mod upgrade_tests;

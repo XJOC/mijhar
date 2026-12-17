@@ -33,6 +33,7 @@ async fn check_account(conn: &mut SqliteConnection, user: &User) -> Result<(), A
 }
 
 /// The caller holds a read transaction for the entire decision.
+#[cfg(test)]
 pub(crate) async fn resolve(
     conn: &mut SqliteConnection,
     user: &User,
