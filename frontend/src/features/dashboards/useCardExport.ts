@@ -38,7 +38,7 @@ function rowsOutcome(widget: Widget, summary: ExportSummary, fileName: string, s
 }
 
 function csvOutcome(widget: Widget, filters: FilterValues): Job {
-  return async () => rowsOutcome(widget, await exportWidgetCsv(widget, filters), csvFileName(widget.title, widget.id), 0);
+  return async (signal) => rowsOutcome(widget, await exportWidgetCsv(widget, filters, signal), csvFileName(widget.title, widget.id), 0);
 }
 
 function xlsxOutcome(widget: Widget, filters: FilterValues): Job {

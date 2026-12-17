@@ -1,5 +1,8 @@
-import { apiDownload } from '../../api/client';
-import type { FilterValues, RowsBy, RowsRequest, RunRequest, Widget } from '../../api/types';
+import { apiDownload, apiGet } from '../../api/client';
+import { queryClient } from '../../api/queryClient';
+import { accessDenied, accessKey, currentAccessKey, subscribeAccess } from '../../api/session';
+import type { FilterValues, Me, RowsBy, RowsRequest, RunRequest, Widget } from '../../api/types';
+import { ME_QUERY_KEY } from '../auth/useMe';
 
 // Refused in file names on Windows or macOS.
 const UNSAFE_FILE_CHARS = '\\/:*?"<>|';
@@ -46,22 +49,58 @@ export function saveBlob(blob: Blob, fileName: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
-/**
- * Fetched rather than linked, so the page can read the cut headers; the file
- * itself holds nothing but the data.
- */
-export async function exportWidgetCsv(widget: Widget, filters: FilterValues): Promise<ExportSummary> {
-  const { blob, headers } = await apiDownload(
-    `/widgets/${String(widget.id)}/export.csv`,
-    { filters } satisfies RunRequest,
-  );
-  saveBlob(blob, csvFileName(widget.title, widget.id));
-  return readExportHeaders(headers);
+type CsvRequest = (signal: AbortSignal) => Promise<{ blob: Blob; headers: Headers }>;
+
+export async function downloadCsv(name: string, request: CsvRequest, cancel?: AbortSignal): Promise<ExportSummary> {
+  const user = queryClient.getQueryData<Me>(ME_QUERY_KEY);
+  if (!user?.access_revision || accessDenied()) throw new DOMException('Session unavailable', 'AbortError');
+  const original = accessKey(user);
+
+  // A change and reversal between two awaits must still invalidate the file.
+  const session = new AbortController();
+  const signal = cancel ? AbortSignal.any([session.signal, cancel]) : session.signal;
+  const check = () => {
+    if (accessDenied() || currentAccessKey(queryClient) !== original) session.abort();
+  };
+  const unsubscribe = queryClient.getQueryCache().subscribe(check);
+  const stopWatching = subscribeAccess(check);
+  try {
+    signal.throwIfAborted();
+    const { blob, headers } = await request(signal);
+    signal.throwIfAborted();
+    const fresh = await apiGet<Me>('/auth/me', signal);
+    signal.throwIfAborted();
+    if (accessKey(fresh) !== original) {
+      queryClient.setQueryData(ME_QUERY_KEY, fresh);
+      throw new DOMException('Session changed', 'AbortError');
+    }
+    saveBlob(blob, name);
+    return readExportHeaders(headers);
+  } catch (error) {
+    // A late authorization error must not affect a replacement session.
+    signal.throwIfAborted();
+    throw error;
+  } finally {
+    unsubscribe();
+    stopWatching();
+  }
 }
 
-/** The rows behind a clicked mark as a file: every row up to the project's limit, not only the ones the page loaded. */
-export async function exportRowsCsv(widget: Pick<Widget, 'id' | 'title'>, filters: FilterValues, by: RowsBy): Promise<ExportSummary> {
-  const { blob, headers } = await apiDownload(`/widgets/${String(widget.id)}/rows.csv`, { filters, by } satisfies RowsRequest);
-  saveBlob(blob, csvFileName(`${widget.title} ${by.value}`, widget.id));
-  return readExportHeaders(headers);
+type CsvCard = Pick<Widget, 'id' | 'title'>;
+
+export function exportWidgetCsv(widget: CsvCard, filters: FilterValues, signal: AbortSignal): Promise<ExportSummary> {
+  return downloadCsv(
+    csvFileName(widget.title, widget.id),
+    (active) => apiDownload(`/widgets/${String(widget.id)}/export.csv`, { filters } satisfies RunRequest, active),
+    signal,
+  );
+}
+
+/** The rows behind a clicked mark up to the project limit, including rows beyond the current page. */
+export function exportRowsCsv(widget: CsvCard, filters: FilterValues, by: RowsBy, signal: AbortSignal): Promise<ExportSummary> {
+  return downloadCsv(
+    csvFileName(`${widget.title} ${by.value}`, widget.id),
+    (active) => apiDownload(`/widgets/${String(widget.id)}/rows.csv`, { filters, by } satisfies RowsRequest, active),
+    signal,
+  );
 }

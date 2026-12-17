@@ -1,5 +1,5 @@
 import { useMutation } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 
 import type { DashboardView, FilterValues, RowsBy, Widget } from '../../../api/types';
@@ -72,11 +72,22 @@ interface RowsHeaderProps {
 export function RowsHeader({ dashboard, card, value, by, applied, hasRows, refreshing, onRefresh }: RowsHeaderProps) {
   const crumbs = useDashboardCrumbs(dashboard.id);
   const board = boardPath(dashboard.id, dashboard.filters, applied);
-  const state: unknown = useLocation().state;
+  const location = useLocation();
+  const state: unknown = location.state;
   const figure = cameFromBoard(state) ? state.figure : null;
+  const download = useRef<AbortController | null>(null);
+  useLayoutEffect(() => () => download.current?.abort(), [location.key]);
   const csv = useMutation({
-    mutationFn: () => (card === null || by === null ? Promise.reject(new Error('no card')) : exportRowsCsv(card, applied, by)),
+    mutationFn: async () => {
+      if (!card || !by || !download.current) throw new Error('no card');
+      return exportRowsCsv(card, applied, by, download.current.signal);
+    },
   });
+  function startCsv() {
+    download.current?.abort();
+    download.current = new AbortController();
+    csv.mutate();
+  }
   const source = card === null ? '' : fill(t(figure === null ? 'rows.source' : 'rows.source_figure'), { card: card.title, figure: figure ?? '' });
 
   return (
@@ -95,7 +106,7 @@ export function RowsHeader({ dashboard, card, value, by, applied, hasRows, refre
           <IconButton label={t('rows.refresh')} onClick={onRefresh} disabled={refreshing || card === null}>
             <Icon name="refresh" />
           </IconButton>
-          <button type="button" onClick={() => csv.mutate()} disabled={!hasRows || csv.isPending} className={buttonClass()}>
+          <button type="button" onClick={startCsv} disabled={!hasRows || csv.isPending} className={buttonClass()}>
             <Icon name="download" />
             {t('rows.csv')}
           </button>

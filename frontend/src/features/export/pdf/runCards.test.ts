@@ -1,6 +1,11 @@
-import { QueryClient } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, expect, test, vi } from 'vitest';
 
+import { ApiError } from '../../../api/client';
+import { accessDenied, trackAccess } from '../../../api/session';
+import { useExportJob } from '../useExportJob';
 import type { DashboardView, Me, QueryResult, Widget } from '../../../api/types';
 import { t } from '../../../i18n';
 import { widgetRunQuery } from '../../dashboards/useWidgetRun';
@@ -31,7 +36,11 @@ async function exportCard(client: QueryClient) {
   return runs.get(widget.id);
 }
 
+let fileClient: QueryClient | undefined;
+
 afterEach(() => {
+  fileClient?.clear();
+  fileClient = undefined;
   vi.unstubAllGlobals();
 });
 
@@ -80,8 +89,12 @@ const dashboard: DashboardView = {
 function files() {
   vi.clearAllMocks();
   vi.stubGlobal('document', { fonts: { ready: Promise.resolve() } });
-  const client = board();
+  const client = new QueryClient({ defaultOptions: { queries: { staleTime: 240_000, retry: false } } });
+  fileClient = client;
+  trackAccess(client);
   client.setQueryData(ME_QUERY_KEY, user);
+  client.setQueryData(query.queryKey, previous);
+  client.setQueryData(['dashboards', dashboard.id], dashboard);
   const current = { user, dashboard };
   const fetcher = vi.fn((url: string) => {
     if (url === '/api/v1/auth/me') return Promise.resolve(Response.json(current.user));
@@ -205,5 +218,102 @@ test.each(['pdf', 'card'] as const)('%s keeps the original revision when both se
   });
   await expect(f[kind]()).rejects.toThrow();
   expect(renderPdf).toHaveBeenCalledOnce();
+  expect(saveBlob).not.toHaveBeenCalled();
+});
+
+function pendingValues(client: QueryClient) {
+  const abort = vi.fn();
+  void client.fetchQuery({
+    queryKey: ['dashboards', dashboard.id, 'values'],
+    queryFn: ({ signal }) => new Promise<string>(() => signal.addEventListener('abort', () => abort())),
+  }).catch(() => undefined);
+  return abort;
+}
+
+test.each(['pdf', 'card', 'yaml'] as const)('%s denial hides the board and aborts live queries', async (kind) => {
+  const f = files();
+  const abort = pendingValues(f.client);
+  f.fetcher.mockResolvedValueOnce(Response.json(dashboard))
+    .mockResolvedValueOnce(Response.json({ code: 'forbidden' }, { status: 403 }));
+  await expect(f[kind]()).rejects.toMatchObject({ status: 403 });
+  expect(accessDenied()).toBe(true);
+  expect(f.client.getQueryData(ME_QUERY_KEY)).toEqual(user);
+  expect(f.client.getQueryData(['dashboards', dashboard.id])).toBeUndefined();
+  expect(f.client.getQueryData(query.queryKey)).toBeUndefined();
+  expect(abort).toHaveBeenCalledOnce();
+  expect(saveBlob).not.toHaveBeenCalled();
+});
+
+test.each([{ id: 2 }, { access_revision: 'two' }])('a new session at delivery replaces the old view %o', async (change) => {
+  const f = files();
+  const abort = pendingValues(f.client);
+  const next = { ...user, ...change };
+  vi.mocked(renderPdf).mockImplementationOnce(async () => {
+    f.current.user = next;
+    return new Uint8Array(1);
+  });
+  await expect(f.pdf()).rejects.toThrow();
+  expect(f.client.getQueryData(ME_QUERY_KEY)).toEqual(next);
+  expect(f.client.getQueryData(query.queryKey)).toBeUndefined();
+  expect(abort).toHaveBeenCalledOnce();
+  expect(accessDenied()).toBe(false);
+  expect(saveBlob).not.toHaveBeenCalled();
+});
+
+function exportRunner(client: QueryClient) {
+  let run: ReturnType<typeof useExportJob>['run'] | undefined;
+  function Capture() {
+    run = useExportJob().run;
+    return null;
+  }
+  renderToStaticMarkup(createElement(QueryClientProvider, { client }, createElement(Capture)));
+  if (!run) throw new Error('Missing export runner');
+  return run;
+}
+
+test('direct export jobs route a forbidden response to the session guard', async () => {
+  const f = files();
+  const run = exportRunner(f.client);
+  await run(async () => { throw new ApiError(403, 'forbidden'); });
+  expect(accessDenied()).toBe(true);
+  expect(f.client.getQueryData(query.queryKey)).toBeUndefined();
+});
+
+test('a late rejection cannot block a newer account', async () => {
+  const f = files();
+  const run = exportRunner(f.client);
+  await run(async () => {
+    f.client.setQueryData(ME_QUERY_KEY, { ...user, id: 2 });
+    f.client.setQueryData(query.queryKey, latest);
+    throw new ApiError(403, 'forbidden');
+  });
+  expect(accessDenied()).toBe(false);
+  expect(f.client.getQueryData(query.queryKey)).toEqual(latest);
+});
+
+test('a direct 401 clears the session and returns to sign-in only once', async () => {
+  const f = files();
+  const replace = vi.fn();
+  vi.stubGlobal('window', { location: { pathname: '/dashboards/1', search: '?tab=2', replace } });
+  f.fetcher.mockResolvedValueOnce(Response.json({}, { status: 401 }));
+  await exportRunner(f.client)(() => f.pdf());
+  expect(f.client.getQueryData(ME_QUERY_KEY)).toBeUndefined();
+  expect(f.client.getQueryData(query.queryKey)).toBeUndefined();
+  expect(replace).toHaveBeenCalledOnce();
+  expect(replace).toHaveBeenCalledWith('/login?return_to=%2Fdashboards%2F1%3Ftab%3D2');
+  expect(saveBlob).not.toHaveBeenCalled();
+});
+
+test('a stale identity response cannot undo a newer sign-in', async () => {
+  const f = files();
+  const next = { ...user, id: 3 };
+  f.fetcher.mockResolvedValueOnce(Response.json(dashboard)).mockImplementationOnce(async () => {
+    f.client.setQueryData(ME_QUERY_KEY, next);
+    f.client.setQueryData(query.queryKey, latest);
+    return Response.json({ ...user, access_revision: 'two' });
+  });
+  await expect(f.yaml()).rejects.toThrow();
+  expect(f.client.getQueryData(ME_QUERY_KEY)).toEqual(next);
+  expect(f.client.getQueryData(query.queryKey)).toEqual(latest);
   expect(saveBlob).not.toHaveBeenCalled();
 });

@@ -109,7 +109,7 @@ export async function apiGetWithHeaders<T>(path: string, signal?: AbortSignal): 
 }
 
 /** A GET whose reply is a file: the body as a Blob, and the headers that describe it. */
-export async function apiGetFile(path: string): Promise<{ blob: Blob; headers: Headers }> {
-  const response = await request(path, {});
+export async function apiGetFile(path: string, signal?: AbortSignal): Promise<{ blob: Blob; headers: Headers }> {
+  const response = await request(path, { signal: signal ?? null });
   return { blob: await response.blob(), headers: response.headers };
 }

@@ -1,7 +1,7 @@
 import { hashKey, type QueryClient } from '@tanstack/react-query';
 
 import { apiGet } from '../../../api/client';
-import { accessDenied, accessKey } from '../../../api/session';
+import { accessDenied, accessKey, currentAccessKey, handleDirectAccessError } from '../../../api/session';
 import { errorMessage, isForbidden, isUnauthenticated } from '../../../api/errors';
 import type { DashboardView, FilterValues, Me, QueryResult, Widget } from '../../../api/types';
 import { t } from '../../../i18n';
@@ -83,9 +83,22 @@ export function fileAccess(client: QueryClient, source: Board | Widget, signal?:
   const key = accessKey(original);
   const id = 'widgets' in source ? source.id : source.dashboard_id;
 
+  const reject = (error: unknown): never => {
+    handleDirectAccessError(client, key, error);
+    throw error;
+  };
   return async () => {
     signal?.throwIfAborted();
-    const fresh = await peekDashboard(id, signal);
+    const fresh = await peekDashboard(id, signal).catch(reject);
+    const me = await apiGet<Me>('/auth/me', signal).catch(reject);
+    signal?.throwIfAborted();
+    if (currentAccessKey(client) !== key) throw denied;
+    if (accessKey(me) !== key) {
+      // The session tracker drops cached results and remounts the view under the new key.
+      client.setQueryData(ME_QUERY_KEY, me);
+      throw denied;
+    }
+    if (accessDenied()) throw denied;
     if (fresh.id !== id) throw denied;
     if ('widgets' in source) {
       const { title, filters, tabs, widgets } = fresh;
@@ -96,10 +109,6 @@ export function fileAccess(client: QueryClient, source: Board | Widget, signal?:
       const card = fresh.widgets.find((item) => item.id === source.id);
       if (!card || hashKey([card]) !== hashKey([source])) throw denied;
     }
-    const me = await apiGet<Me>('/auth/me', signal);
-    const local = client.getQueryData<Me>(ME_QUERY_KEY);
-    signal?.throwIfAborted();
-    if (accessDenied() || !local || accessKey(local) !== key || accessKey(me) !== key) throw denied;
     return fresh;
   };
 }

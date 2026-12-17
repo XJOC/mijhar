@@ -1,5 +1,6 @@
 import { hashKey, type QueryClient } from '@tanstack/react-query';
 
+import { isForbidden, isUnauthenticated } from './errors';
 import type { Me } from './types';
 import { ME_QUERY_KEY } from '../features/auth/useMe';
 import { loginPageUrl } from '../features/auth/loginUrls';
@@ -51,6 +52,21 @@ export function denyAccess(client: QueryClient) {
 
 export function accessKey(user: Me) {
   return JSON.stringify([user.id, user.role, user.role_id, user.access_revision]);
+}
+
+export function currentAccessKey(client: QueryClient) {
+  const user = client.getQueryData<Me>(ME_QUERY_KEY);
+  return user && accessKey(user);
+}
+
+// Direct downloads bypass the query cache. An old request must not close a newer session.
+export function handleDirectAccessError(client: QueryClient, key: string | undefined, error: unknown) {
+  if (!key || currentAccessKey(client) !== key) return;
+  if (isUnauthenticated(error)) {
+    endSession(client, window.location.pathname + window.location.search);
+  } else if (isForbidden(error) && !accessDenied()) {
+    denyAccess(client);
+  }
 }
 
 /** Includes direct cache writes from password sign-in and setup. */
