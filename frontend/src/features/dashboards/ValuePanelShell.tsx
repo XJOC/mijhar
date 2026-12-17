@@ -3,6 +3,7 @@ import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { IconButton } from '../../components/Button';
 import { Icon } from '../../components/icons';
 import { t } from '../../i18n';
+import { positionValuePanel } from './valuePanelPosition';
 
 export type PanelShape = 'multi' | 'single' | 'short';
 
@@ -22,24 +23,29 @@ interface ValuePanelShellProps {
 /** The frame of the panel: a non-modal dialog under its chip, or a sheet over a scrim on phones. */
 export function ValuePanelShell({ id, label, shape, onClose, children }: ValuePanelShellProps) {
   const shell = useRef<HTMLDivElement>(null);
-  // A panel that would cross the filter bar's end edge moves inward by the
-  // overflow; only the bar's own width counts, so it never leaves its row.
   useLayoutEffect(() => {
     const panel = shell.current;
     const bar = panel?.closest('form');
-    // The positioned ancestor is the chip's wrapper, whose edge the panel lines up with.
-    const chip = panel?.offsetParent;
-    if (!panel || !bar || !chip || window.matchMedia('(max-width: 760px)').matches) {
-      return;
-    }
-    const rtl = getComputedStyle(panel).direction === 'rtl';
-    const edge = bar.getBoundingClientRect();
-    const anchor = chip.getBoundingClientRect();
-    const overflow = rtl ? edge.left - (anchor.right - panel.offsetWidth) : anchor.left + panel.offsetWidth - edge.right;
-    if (overflow > 0) {
-      panel.style.insetInlineStart = `${String(-overflow)}px`;
-    }
-  }, []);
+    // The form shares a flex row with the tabs and can be narrower than the panel.
+    const row = bar?.parentElement;
+    // A fixed sheet has no offsetParent when opened on a phone.
+    const chip = panel?.parentElement;
+    if (!panel || !bar || !row || !chip) return;
+
+    const place = () => positionValuePanel(panel, row, chip);
+    place();
+    const observer = new ResizeObserver(place);
+    observer.observe(row);
+    observer.observe(bar);
+    observer.observe(panel);
+    // A preceding filter's label may move this chip without resizing the row.
+    for (const field of bar.children) observer.observe(field);
+    window.addEventListener('resize', place);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', place);
+    };
+  }, [shape]);
   return (
     <>
       <div aria-hidden="true" onClick={onClose} className="fixed inset-0 z-30 hidden bg-scrim max-phone:block" />
