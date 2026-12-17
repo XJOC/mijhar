@@ -169,3 +169,6 @@
 - builder مهمة ثانية في routes/build_tests/{questions/suspended.rs,field_access.rs,question_writes.rs}. أبق الاختبار الإيجابي بكل عملياته على لوحة مستقلة فعلًا. غيّر توقعات اللوحة المرتبطة بفلتر متوقف إلى المنع مع إثبات عدم الكتابة وفق عقد المرحلة الثالثة. لا حذف ولا إضعاف لفحص.
 - alerts-api مهمة ثانية في crates/bi-store/src/repos/{alerts/mod.rs,reports/mod.rs,public_links.rs} وcrates/bi-store/tests/field_channel_writes.rs. امنع إنشاء أو تغيير قناة عند حدوث حماية بين فحص المسار والكتابة بالتحقق الذري. حافظ على الحذف والانسحاب وتجنّب التكرار واستعمل dependencies_in في المعاملة إذا لزم. اختبر الفشل الذري على القنوات الثلاث. اختبارات تُحاكي قناة قديمة تجهّزها قبل الحماية.
 - decision وtrash تصحيح الربط داخل الملفات السابقة فقط. لا تعطيل للتحذيرات.
+
+## browser-cache مراجعة أزرار الاسترداد
+ملفات التعديل frontend/src/features/auth/{AuthGuard.tsx,AuthGuard.test.tsx} وfrontend/src/components/{ErrorState.tsx,ErrorState.test.tsx} وfrontend/src/features/dashboards/ValueNotes.tsx. تطبيق ملاحظات المراجع بخصوص مساحة اللمس، لا تغيير عام لبقية الأزرار.
