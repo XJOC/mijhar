@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>مِجهَر · نموذج التنقّل بين لوحتين</title>
+<style>
+:root {
+  color-scheme:dark;
+  --bg:#101216; --panel:#16191e; --raised:#1c2026; --line:#262a31; --edge:#343943;
+  --ink:#e8eaed; --soft:#b9bfc8; --muted:#9aa1ab; --accent:#4cb5d5; --link:#6cc6e2;
+  --on:#08161b; --warn:#e3b341; --skel:#22262d;
+  --mono:"JetBrains Mono",ui-monospace,monospace;
+  --s:8px; --m:12px; --l:16px; --xl:24px;
+}
+* {box-sizing:border-box}
+body {margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Alyamama,"IBM Plex Sans Arabic",system-ui,sans-serif}
+main {max-inline-size:1120px;margin:auto;padding:var(--xl)}
+header,.row,label {display:flex;align-items:center;flex-wrap:wrap;gap:var(--s)}
+header {background:var(--panel);border-block-end:1px solid var(--line);padding:var(--m) var(--xl);gap:var(--l)}
+strong {font-size:18px}
+label,p,small {font-size:14px;color:var(--muted)}
+p,h1,h2,h3 {margin:0}
+h1 {font-family:inherit;font-size:26px;line-height:1.35;font-weight:600}
+h2,h3 {font-size:16px;font-weight:600}
+button,select {font-weight:500;font-family:inherit;font-size:15px;line-height:1.6;
+  color:var(--ink);background:var(--raised);border:1px solid var(--edge);border-radius:4px;
+  padding:6px var(--m);min-block-size:40px;max-inline-size:100%;cursor:pointer}
+button:hover,select:hover {border-color:var(--accent)}
+:focus-visible {outline:2px solid var(--link);outline-offset:2px}
+.primary {background:var(--accent);border-color:var(--accent);color:var(--on);font-weight:600}
+.primary:hover {background:var(--link)}
+.end {margin-inline-start:auto}
+.stack {display:grid;gap:var(--l);align-content:start;min-inline-size:0}
+.board {display:grid;grid-template-columns:minmax(0,2fr) minmax(300px,1fr);background:var(--line);
+  gap:1px;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+article,aside {background:var(--panel);padding:var(--xl);min-inline-size:0}
+aside label {display:grid;gap:4px}
+bdi {font:500 16px/1.6 var(--mono);font-variant-numeric:tabular-nums}
+.total {font-size:32px}
+.chart {display:grid;gap:4px}
+.mark {display:grid;grid-template-columns:5em 1fr 6ch;gap:var(--m);align-items:center;
+  text-align:start;background:transparent;border-color:transparent;min-block-size:48px;padding:var(--s)}
+.mark bdi {text-align:end}
+.track {background:var(--line);block-size:18px}
+.fill {display:block;background:var(--accent);block-size:100%;border-end-end-radius:3px;border-start-end-radius:3px}
+.mark[aria-pressed=true] {background:var(--raised);box-shadow:inset 0 0 0 1px var(--accent)}
+.rule {border-block-start:1px solid var(--line);padding-block-start:var(--l)}
+.note {color:var(--link)}
+.warn {color:var(--warn)}
+table {border-collapse:collapse;inline-size:100%}
+th,td {text-align:start;padding:var(--m);border-block-end:1px solid var(--line)}
+th {font-size:14px;font-weight:500;color:var(--muted)}
+td:last-child,th:last-child {text-align:end}
+.skeleton {background:var(--skel);block-size:32px;border-radius:4px}
+@media(max-width:760px){
+  main,header {padding:var(--m)}
+  article,aside {padding:var(--l)}
+  .board {grid-template-columns:minmax(0,1fr)}
+  button,select {min-block-size:44px}
+  .mark {gap:4px;padding:4px;grid-template-columns:4em 1fr 6ch}
+  header .end {margin-inline-start:0}
+}
+</style>
+<header>
+  <strong>مِجهَر</strong><small>نموذج تفاعلي · بيانات تجريبية</small>
+  <label class="end">الدور<select id="role"><option value="author">مؤلف</option><option value="reader">قارئ</option></select></label>
+  <label>وصول الوجهة<select id="access"><option value="yes">متاح</option><option value="no">مسحوب</option></select></label>
+  <label>حالة العرض<select id="state">
+    <option value="data">بيانات</option><option value="loading">تحميل</option>
+    <option value="empty">فارغ</option><option value="error">خطأ</option>
+  </select></label>
+</header>
+<div id="announcement" role="status" style="position:absolute;clip-path:inset(50%)"></div>
+<main id="view" class="stack"></main>
+<script>
+'use strict';
+const byId = id => document.getElementById(id);
+const view = byId('view');
+const cities = ['الرياض','جدة','الدمام','أبها'];
+const months = ['أكتوبر','نوفمبر'];
+// Each month contains delivered and pending orders, in city order.
+const counts = [
+  [[960,120],[720,80],[540,60],[360,40]],
+  [[1080,120],[810,90],[630,70],[450,50]]
+];
+const sum = values => values.reduce((a,b) => a+b,0);
+const number = (value,style='') => '<bdi dir="ltr" class="'+style+'">'+value.toLocaleString('en-US')+'</bdi>';
+let city = 0, month = 1, filtered = false, linked = true, carryMonth = true, detail = false;
+const allowed = () => byId('access').value === 'yes';
+const author = () => byId('role').value === 'author';
+function options(items,selected) {
+  return items.map((item,i) => `<option value="${i}" ${i===selected?'selected':''}>${item}</option>`).join('');
+}
+function statusPanel() {
+  switch (byId('state').value) {
+    case 'loading': return '<p role="status">جارٍ تحميل الطلبات…</p><div class="skeleton"></div><div class="skeleton"></div>';
+    case 'empty': return '<p>لا توجد طلبات ضمن هذه الفلاتر.</p><button id="retry">استعادة بيانات المثال</button>';
+    case 'error': return '<p role="alert" class="warn">تعذّر تحميل الطلبات.</p><button id="retry">إعادة المحاولة</button>';
+    default: return '';
+  }
+}
+function chart() {
+  const totals = counts[month].map(sum);
+  const bars = totals.map((value,i) => filtered && i!==city ? '' :
+    `<button class="mark" id="bar${i}" data-city="${i}" aria-pressed="${city===i}">
+      ${cities[i]}<span class="track"><span class="fill" style="inline-size:${100*value/Math.max(...totals)}%"></span></span>
+      ${number(value)}</button>`).join('');
+  return `<div><p>إجمالي الطلبات</p>${number(filtered?totals[city]:sum(totals),'total')}</div>
+    <h2>الطلبات حسب المدينة</h2>
+    <div class="chart" role="group" aria-label="اختر عمود المدينة">${bars}</div>
+    <div class="stack rule">
+      <h3>إجراءات عمود ${cities[city]}</h3>
+      <div class="row">
+        <button id="local">${filtered?'إلغاء فلتر المدينة':'تصفية هذه اللوحة'}</button>
+        ${allowed() && linked ? '<button class="primary" id="open">فتح لوحة متابعة الشحن</button>':''}
+      </div>
+      <p>اختيار العمود يعرض إجراءاته. تبقى فلاتر هذه اللوحة كما هي عند الانتقال.</p>
+    </div>`;
+}
+function mapping() {
+  if (!allowed()) return `<h2 class="warn" role="alert">الوجهة غير متاحة</h2>
+    <p>يمكنك متابعة العمل في هذه اللوحة. لن تُمرّر أي قيم.</p>`;
+  const pick = author() ? `<h2>إعداد النقر على العمود</h2>
+    <label>الوجهة داخل المشروع<select id="target">${options(['بلا انتقال','متابعة الشحن'],Number(linked))}</select></label>` : '';
+  if (!linked) return pick+'<p>التصفية متاحة داخل اللوحة فقط.</p>';
+  const period = carryMonth ? months[month] : 'كل الأشهر';
+  return pick + (author() ? `
+    <div><h3>ربط الفلاتر</h3><p>مدينة العمود ← مدينة التسليم (مطلوب)</p></div>
+    <label>شهر الطلب<select id="carry">${options(['عدم التمرير','شهر الشراء'],Number(carryMonth))}</select></label>
+    <p>لن تُمرّر «القناة» لأن الوجهة لا تحتوي على فلتر مطابق.</p>` : '') +
+    `<div class="stack rule" role="status">
+      <h2>معاينة الانتقال إلى متابعة الشحن</h2>
+      <p>مدينة التسليم · ${cities[city]}<br>شهر الشراء · ${period}</p>
+      <div class="row note">الطلبات المتوقعة ${number(sum(shipment()))}</div>
+      ${carryMonth?'':'<p class="warn">تشمل الوجهة الشهرين في هذا المثال.</p>'}
+    </div>`;
+}
+function shipment() {
+  const periods = carryMonth ? [counts[month]] : counts;
+  return [0,1].map(status => sum(periods.map(rows => rows[city][status])));
+}
+function source() {
+  const status = statusPanel();
+  return `<p>العمليات / الطلبات</p><h1 id="heading" tabindex="-1">نظرة عامة على الطلبات</h1>
+    <div class="row">
+      <label>شهر الطلب<select id="month">${options(months,month)}</select></label>
+      <small>المدينة · ${filtered?cities[city]:'كل المدن'}</small><small>القناة · كل القنوات</small>
+    </div>
+    <div class="board"><article class="stack">${status || chart()}</article>
+    <aside class="stack">${status && allowed()?'<p>تظهر معاينة الربط مع بيانات الرسم.</p>':mapping()}</aside></div>`;
+}
+function destination() {
+  const status = statusPanel();
+  const [done,pending] = shipment();
+  return `<div class="row"><button id="back">→ رجوع إلى نظرة عامة على الطلبات</button></div>
+    <h1 id="heading" tabindex="-1">متابعة الشحن</h1>
+    <p>مدينة التسليم · ${cities[city]}　 شهر الشراء · ${carryMonth?months[month]:'كل الأشهر'}</p>
+    <article class="stack">${status || `
+      <div><p>إجمالي الطلبات</p>${number(done+pending,'total')}</div>
+      <table><thead><tr><th>حالة الشحنة</th><th>الطلبات</th></tr></thead>
+      <tbody><tr><td>تم التسليم</td><td>${number(done)}</td></tr>
+      <tr><td>قيد الشحن</td><td>${number(pending)}</td></tr></tbody></table>`}</article>`;
+}
+function render(focus) {
+  if (!allowed()) detail = false;
+  view.innerHTML = detail ? destination() : source();
+  byId('announcement').textContent = view.querySelector('aside [role="status"], aside [role="alert"], article p')?.textContent || '';
+  if (focus) (byId(focus) || byId('heading')).focus();
+}
+view.addEventListener('click',event => {
+  const button = event.target.closest('button');
+  if (!button) return;
+  if (button.dataset.city !== undefined) {
+    city = Number(button.dataset.city);
+    render(button.id);
+  } else if (button.id === 'local') {
+    filtered = !filtered;
+    render('local');
+  } else if (button.id === 'open' && allowed() && linked) {
+    detail = true;
+    render('heading');
+  } else if (button.id === 'back') {
+    detail = false;
+    render('bar'+city);
+  } else if (button.id === 'retry') {
+    byId('state').value = 'data';
+    render('heading');
+  }
+});
+view.addEventListener('keydown',event => {
+  if (event.key === 'Escape' && ['local','open'].includes(event.target.id)) {
+    byId('bar'+city).focus();
+    return;
+  }
+  if (!event.target.matches('.mark')) return;
+  if (event.key === 'Enter' || event.key === ' ') {
+    event.preventDefault();
+    city = Number(event.target.dataset.city);
+    render('local');
+    return;
+  }
+  const bars = [...view.querySelectorAll('.mark')];
+  const i = bars.indexOf(event.target);
+  const next = {ArrowDown:i+1,ArrowUp:i-1,Home:0,End:bars.length-1}[event.key];
+  if (typeof next === 'number') {
+    event.preventDefault();
+    bars[next]?.focus();
+  }
+});
+view.addEventListener('change',({target}) => {
+  if (target.id === 'month') month = target.selectedIndex;
+  if (author() && allowed()) {
+    if (target.id === 'target') linked = target.value === '1';
+    if (target.id === 'carry') carryMonth = target.value === '1';
+  }
+  render(target.id);
+});
+document.querySelector('header').addEventListener('change',() => render());
+render();
+</script>
+</html>
