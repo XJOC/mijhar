@@ -14,7 +14,7 @@ use bi_store::repos::{dashboards, projects};
 
 use crate::auth::BrowserAccess;
 use crate::error::AppError;
-use crate::query::cache::ValuesOwner;
+use crate::query::cache::{self, ValuesOwner};
 use crate::query::log::RunContext;
 use crate::query::slot::hold;
 use crate::query::{self, json_response};
@@ -33,7 +33,10 @@ pub async fn values(
     access.recheck(&state.pool).await?;
     let target = target?;
     if !target.protected
-        && let Some(chunks) = state.cache.get_values(id, &name)
+        && let Some(chunks) =
+            state
+                .cache
+                .get_values_at(target.revision, target.definition, id, &name)
     {
         return access.deliver(&state.pool, json_response(chunks)).await;
     }
@@ -44,6 +47,8 @@ pub async fn values(
 struct Target {
     dashboard_id: i64,
     protected: bool,
+    revision: i64,
+    definition: [u8; 32],
     /// The database the query reads from.
     project_id: i64,
     source: ProjectSource,
@@ -55,6 +60,7 @@ impl Target {
     /// database is off is `project_inactive`.
     async fn open(state: &AppState, user: &User, id: i64, name: &str) -> Result<Self, AppError> {
         let pool = &state.pool;
+        let revision = cache::generation(pool).await?;
         let (perms, access) = grants_and_folders(pool, user.role, user.id).await?;
         let content = ContentAccess::load(pool, user.role, &perms).await?;
         if !content.dashboard(id) {
@@ -66,18 +72,20 @@ impl Target {
         rbac::run_check(user.role, &access, dashboard.folder_id, None)?;
         let query = dashboard
             .filters
-            .into_iter()
+            .iter()
             .find(|filter| filter.name == name)
-            .and_then(|filter| filter.values_query)
+            .and_then(|filter| filter.values_query.as_ref())
             .ok_or(StoreError::NotFound)?;
         let database = projects::get(pool, query.project_id).await?;
         rbac::run_check(user.role, &access, dashboard.folder_id, Some(&database))?;
         Ok(Self {
             dashboard_id: id,
+            revision,
+            definition: cache::definition(&database, &dashboard.filters)?,
             protected: content.protected_dashboard(id),
             project_id: database.id,
             source: query::values_source(state, &database)?,
-            sql: query.sql,
+            sql: query.sql.clone(),
         })
     }
 
@@ -114,7 +122,9 @@ impl Target {
         if self.protected {
             output.chunks.into_iter().map(Into::into).collect()
         } else {
-            state.cache.keep_values(self.owner(), name, output)
+            state
+                .cache
+                .keep_values_at(self.revision, self.definition, self.owner(), name, output)
         }
     }
 }

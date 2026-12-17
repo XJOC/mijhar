@@ -6,6 +6,7 @@
 //! sites' logs and out of search engines (`headers`), and nothing here logs
 //! the path, which holds the token.
 
+mod delivery;
 mod headers;
 mod page;
 mod run;
@@ -16,8 +17,8 @@ use bi_store::repos::public_links;
 
 use crate::auth::stored_id;
 use crate::error::AppError;
-use crate::rbac::content::unprotected_dashboard;
 use crate::state::AppState;
+use delivery::Delivery;
 
 pub(crate) use headers::{is_public_path, public_headers};
 
@@ -43,30 +44,25 @@ fn has_token_shape(token: &str) -> bool {
 /// cancelled link stops at the next one. A token that is malformed, unknown
 /// or cancelled is the same `PublicLinkNotFound`. The link's minute counter
 /// is charged here, so the page and the runs share the 120.
-async fn open_link(state: &AppState, token: &str) -> Result<public_links::PublicLink, AppError> {
+async fn open_link(state: &AppState, token: &str) -> Result<Delivery, AppError> {
     if !has_token_shape(token) {
         return Err(AppError::PublicLinkNotFound);
     }
-    let link = checked_link(state, &stored_id(token)).await?;
-    state
-        .link_rates
-        .begin(link.id)
-        .map_err(|retry_after| AppError::RateLimited { retry_after })?;
-    Ok(link)
-}
-
-// A second lookup also catches a token revoked while the request was waiting.
-// Only open_link charges the rate limit.
-async fn checked_link(state: &AppState, hash: &str) -> Result<public_links::PublicLink, AppError> {
-    let link = public_links::find_by_hash(&state.pool, hash)
+    let revision = crate::query::cache::generation(&state.pool).await?;
+    let link = public_links::find_by_hash(&state.pool, &stored_id(token))
         .await?
         .ok_or(AppError::PublicLinkNotFound)?;
-    if !unprotected_dashboard(&state.pool, link.dashboard_id).await? {
-        return Err(AppError::PublicLinkNotFound);
-    }
-    Ok(link)
+    let access = Delivery { link, revision };
+    access.recheck(&state.pool).await?;
+    state
+        .link_rates
+        .begin(access.link.id)
+        .map_err(|retry_after| AppError::RateLimited { retry_after })?;
+    Ok(access)
 }
 
+#[cfg(test)]
+mod field_tests;
 #[cfg(test)]
 mod relative_tests;
 #[cfg(test)]

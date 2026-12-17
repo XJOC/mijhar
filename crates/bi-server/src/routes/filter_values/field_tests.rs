@@ -1,4 +1,4 @@
-use super::super::{BrowserAccess, Target};
+use super::super::BrowserAccess;
 use super::*;
 use crate::query::slot::Slots;
 use crate::test_support::api_request;
@@ -28,7 +28,7 @@ async fn protected_second_database_hides_filter_names_and_warm_values() {
     let board = board(pool, "SELECT 1", true).await;
     fixtures::sql_widget(pool, board.dashboard, board.alpha, "SELECT 2").await;
     fixtures::grant_folder(pool, viewer.id, board.folder).await;
-    prefill(&state, board.dashboard, board.beta, "city");
+    prefill(&state, &viewer, board.dashboard, "city").await;
     assert_eq!(
         values(&state, &cookie, board.dashboard, "city")
             .await
@@ -52,19 +52,20 @@ async fn protected_widget_blocks_an_ordinary_list_and_admin_bypasses_cache() {
     let (viewer, cookie) = signed_in(pool, "viewer@example.com", Role::Viewer, 3600)
         .await
         .unwrap();
-    let (_, admin) = signed_in(pool, "admin@example.com", Role::Admin, 3600)
+    let (admin, admin_cookie) = signed_in(pool, "admin@example.com", Role::Admin, 3600)
         .await
         .unwrap();
     let board = board(pool, "SELECT 1", false).await;
     fixtures::grant_folder(pool, viewer.id, board.folder).await;
     fixtures::sql_widget(pool, board.dashboard, board.beta, "SELECT 2").await;
-    prefill(&state, board.dashboard, board.alpha, "city");
+    prefill(&state, &viewer, board.dashboard, "city").await;
     protect(pool, board.beta).await;
 
     let denied = values(&state, &cookie, board.dashboard, "city").await;
     assert_eq!(denied.status, StatusCode::FORBIDDEN);
     assert!(fixtures::query_logs(pool).await.is_empty());
-    let allowed = values(&state, &admin, board.dashboard, "city").await;
+    prefill(&state, &admin, board.dashboard, "city").await;
+    let allowed = values(&state, &admin_cookie, board.dashboard, "city").await;
     assert_eq!(allowed.status, REACHED_THE_ENGINE);
     assert_eq!(allowed.body, json!({"code":"source_not_configured"}));
 }
@@ -110,7 +111,7 @@ async fn protection_after_headers_stops_a_pending_cached_body() {
         .unwrap();
     let board = board(pool, "SELECT 1", true).await;
     fixtures::grant_folder(pool, viewer.id, board.folder).await;
-    prefill(&state, board.dashboard, board.beta, "city");
+    prefill(&state, &viewer, board.dashboard, "city").await;
     let uri = format!("/api/v1/dashboards/{}/filters/city/values", board.dashboard);
     let request = api_request(Method::GET, &uri, Some(&cookie), None);
     let response = crate::routes::router(state.clone())
@@ -149,5 +150,58 @@ async fn authorized_protected_result_is_not_saved() {
     };
     let chunks = target.chunks(&state, "city", output);
     assert_eq!(chunks.concat(), b"[[1]]");
-    assert!(state.cache.get_values(board.dashboard, "city").is_none());
+    assert!(!cached(&state, &target, "city"));
+}
+
+#[tokio::test]
+async fn late_lists_cannot_cross_source_sql_or_protection_changes() {
+    let (_dir, state) = test_support::state().await.unwrap();
+    let pool = &state.pool;
+    let (admin, cookie) = signed_in(pool, "admin@example.com", Role::Admin, 3600)
+        .await
+        .unwrap();
+    let board = board(pool, "SELECT 1", false).await;
+    let open = || Target::open(&state, &admin, board.dashboard, "city");
+    let late = |target: &Target| {
+        target.chunks(
+            &state,
+            "city",
+            Output {
+                chunks: vec![br#"{"rows":[["old"]]}"#.to_vec()],
+                rows: 1,
+                truncated: false,
+            },
+        )
+    };
+    let read = || values(&state, &cookie, board.dashboard, "city");
+    let mut previous = open().await.unwrap();
+    late(&previous);
+    for sql in ["SELECT 1", "SELECT 2"] {
+        assert!(cached(&state, &previous, "city"));
+        dashboards::update(
+            pool,
+            board.dashboard,
+            board.folder,
+            &dashboards::DashboardInput {
+                title: "D".into(),
+                description: String::new(),
+                filters: vec![
+                    fixtures::values_filter("city", board.beta, sql),
+                    fixtures::text_filter("day"),
+                ],
+            },
+        )
+        .await
+        .unwrap();
+        state.cache.forget_dashboard(board.dashboard);
+        assert!(!cached(&state, &previous, "city"));
+        late(&previous);
+        assert_eq!(read().await.status, REACHED_THE_ENGINE);
+        previous = open().await.unwrap();
+        late(&previous);
+        assert_eq!(read().await.body["rows"], json!([["old"]]));
+    }
+    protect(pool, board.alpha).await;
+    late(&previous);
+    assert_eq!(read().await.status, REACHED_THE_ENGINE);
 }

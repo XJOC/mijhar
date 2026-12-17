@@ -21,7 +21,7 @@ use serde::Deserialize;
 
 use crate::auth::BrowserAccess;
 use crate::error::AppError;
-use crate::query::cache::Owner;
+use crate::query::cache::{self, Owner};
 use crate::query::filters::{self, FilterValues};
 use crate::query::log::RunContext;
 use crate::query::slot::hold;
@@ -45,11 +45,13 @@ pub async fn run(
     PathParams(id): PathParams<i64>,
     JsonBody(body): JsonBody<RunBody>,
 ) -> Result<Response, AppError> {
+    let revision = cache::generation(&state.pool).await?;
     let target = Target::open(&state, &access.user, id).await?;
     let values = target.resolve(&state, &body.filters)?;
+    let key = target.cache_values(&values)?;
     access.recheck(&state.pool).await?;
     if !target.protected
-        && let Some(chunks) = state.cache.get(id, &values)
+        && let Some(chunks) = state.cache.get_at(revision, id, &key)
     {
         return access.deliver(&state.pool, json_response(chunks)).await;
     }
@@ -61,7 +63,7 @@ pub async fn run(
         query::json_output(output)
     } else {
         access.recheck(&state.pool).await?;
-        json_response(state.cache.keep(target.owner(), values, output))
+        json_response(state.cache.keep_at(revision, target.owner(), key, output))
     };
     access.deliver(&state.pool, hold(response, slot)).await
 }
@@ -107,6 +109,8 @@ pub(crate) struct Target {
     /// does not break the dashboards that show it.
     unset: Vec<DashboardFilter>,
     protected: bool,
+    definition: [u8; 32],
+    public: bool,
 }
 
 impl Target {
@@ -151,29 +155,46 @@ impl Target {
         let database = card.database()?;
         let source = query::runnable_source(state, database)?;
         let filters = card.dashboard.filters.clone();
-        Ok(Self::new(&card.found, database.id, source, filters))
+        Self::new(&card.found, database, source, filters)
     }
 
     fn new(
         found: &WidgetInFolder,
-        project_id: i64,
+        project: &bi_store::models::Project,
         source: ProjectSource,
         filters: Vec<DashboardFilter>,
-    ) -> Self {
+    ) -> Result<Self, AppError> {
+        let widget = &found.widget;
+        let definition = cache::definition(
+            project,
+            (
+                widget.dashboard_id,
+                widget.question.as_ref().map(|q| q.id),
+                &widget.sql_query,
+                &filters,
+                &found.question_filters,
+            ),
+        )?;
         let unset = found
             .question_filters
             .iter()
             .filter(|own| !filters.iter().any(|filter| filter.name == own.name))
             .cloned()
             .collect();
-        Self {
+        Ok(Self {
             widget: found.widget.clone(),
-            project_id,
+            definition,
+            project_id: project.id,
             source,
             filters,
             unset,
             protected: false,
-        }
+            public: false,
+        })
+    }
+
+    pub(crate) fn cache_values(&self, values: &FilterValues) -> Result<FilterValues, AppError> {
+        cache::widget_key(values, &self.definition)
     }
 
     /// The variables of the card's SQL: the one way every run of a card builds
@@ -216,7 +237,9 @@ impl Target {
             other => other?,
         };
         let dashboard = dashboards::get(pool, dashboard_id).await?;
-        Ok(Self::new(&found, project.id, source, dashboard.filters))
+        let mut target = Self::new(&found, &project, source, dashboard.filters)?;
+        target.public = true;
+        Ok(target)
     }
 
     /// `values` with the relative dates turned into dates, for the run and
@@ -227,7 +250,13 @@ impl Target {
         state: &AppState,
         values: &FilterValues,
     ) -> Result<FilterValues, AppError> {
-        filters::resolve_today(state, &self.filters, values)
+        let resolved = filters::resolve_today(state, &self.filters, values)?;
+        // Public runs carry one map through both cache probes and the write.
+        if self.public {
+            self.cache_values(&resolved)
+        } else {
+            Ok(resolved)
+        }
     }
 
     pub(crate) fn owner(&self) -> Owner {
@@ -264,6 +293,13 @@ impl Target {
         values: &FilterValues,
         format: Format,
     ) -> Result<Output, AppError> {
+        let public_values;
+        let values = if self.public {
+            public_values = cache::execution_values(values, &self.definition)?;
+            &public_values
+        } else {
+            values
+        };
         let vars = self.variables(values)?;
         let query = Query {
             sql: &self.widget.sql_query,
@@ -332,14 +368,21 @@ mod tests {
     use crate::test_support::{self, Sent, call, fixtures, signed_in};
 
     /// A widget running `sql` on a dashboard with a `city` text filter, in
-    /// folder "A" of project "alpha". Returns (project id, folder id, widget id).
-    async fn seed(pool: &SqlitePool, sql: &str, active: bool) -> (i64, i64, i64) {
+    /// folder "A" of project "alpha". Returns the cache owner and folder id.
+    async fn seed(pool: &SqlitePool, sql: &str, active: bool) -> (Owner, i64) {
         let project = fixtures::project(pool, "alpha", active).await;
         let folder = fixtures::folder(pool, "A", 0).await;
         let filters = vec![fixtures::text_filter("city")];
         let dashboard = fixtures::dashboard_with_filters(pool, folder.id, filters).await;
         let widget = fixtures::sql_widget(pool, dashboard.id, project.id, sql).await;
-        (project.id, folder.id, widget.id)
+        (
+            Owner {
+                widget_id: widget.id,
+                dashboard_id: dashboard.id,
+                project_id: project.id,
+            },
+            folder.id,
+        )
     }
 
     async fn run(state: &crate::state::AppState, cookie: &str, widget: i64, body: Value) -> Sent {
@@ -359,7 +402,8 @@ mod tests {
         let (_viewer, cookie) = signed_in(&state.pool, "v@x.com", Role::Viewer, 3600)
             .await
             .unwrap();
-        let (_project, _folder, widget) = seed(&state.pool, "SELECT 1", true).await;
+        let (owner, _folder) = seed(&state.pool, "SELECT 1", true).await;
+        let widget = owner.widget_id;
         let sent = run(&state, &cookie, widget, no_filters()).await;
         assert_eq!(sent.status, StatusCode::FORBIDDEN);
         assert_eq!(sent.body, json!({ "code": "forbidden" }));
@@ -375,7 +419,8 @@ mod tests {
         let (_me, cookie) = signed_in(&state.pool, "a@x.com", Role::Admin, 3600)
             .await
             .unwrap();
-        let (_project, _folder, widget) = seed(&state.pool, "SELECT 1", true).await;
+        let (owner, _folder) = seed(&state.pool, "SELECT 1", true).await;
+        let widget = owner.widget_id;
         for body in [
             json!({ "filters": { "country": ["SA"] } }),
             json!({ "filters": {}, "extra": 1 }),
@@ -394,7 +439,8 @@ mod tests {
         let (viewer, cookie) = signed_in(&state.pool, "v@x.com", Role::Viewer, 3600)
             .await
             .unwrap();
-        let (project, folder, widget) = seed(&state.pool, "DELETE FROM orders", true).await;
+        let (owner, folder) = seed(&state.pool, "DELETE FROM orders", true).await;
+        let widget = owner.widget_id;
         fixtures::grant_folder(&state.pool, viewer.id, folder).await;
         let sent = run(&state, &cookie, widget, no_filters()).await;
         assert_eq!(sent.status, StatusCode::UNPROCESSABLE_ENTITY);
@@ -404,7 +450,7 @@ mod tests {
             logs,
             [fixtures::LogRow {
                 user_id: Some(viewer.id),
-                project_id: project,
+                project_id: owner.project_id,
                 widget_id: Some(widget),
                 source: "dashboard".to_owned(),
                 status: "blocked".to_owned(),
@@ -421,7 +467,8 @@ mod tests {
             .await
             .unwrap();
         let sql = "SELECT 1 [[WHERE city = {{city}}]]";
-        let (_project, _folder, widget) = seed(&state.pool, sql, true).await;
+        let (owner, _folder) = seed(&state.pool, sql, true).await;
+        let widget = owner.widget_id;
         let sent = run(
             &state,
             &cookie,
@@ -448,7 +495,8 @@ mod tests {
         let (_admin, admin_cookie) = signed_in(&state.pool, "a@x.com", Role::Admin, 3600)
             .await
             .unwrap();
-        let (_project, folder, widget) = seed(&state.pool, "SELECT 1", false).await;
+        let (owner, folder) = seed(&state.pool, "SELECT 1", false).await;
+        let widget = owner.widget_id;
         fixtures::grant_folder(&state.pool, viewer.id, folder).await;
 
         for cookie in [&viewer_cookie, &admin_cookie] {
@@ -518,7 +566,8 @@ mod tests {
         let (viewer, cookie) = signed_in(&state.pool, "v@x.com", Role::Viewer, 3600)
             .await
             .unwrap();
-        let (_project, folder, widget) = seed(&state.pool, "SELECT 1", true).await;
+        let (owner, folder) = seed(&state.pool, "SELECT 1", true).await;
+        let widget = owner.widget_id;
         let uri = format!("/api/v1/widgets/{widget}/export.csv");
         let sent = call(&state, Method::POST, &uri, &cookie, Some(no_filters()))
             .await
@@ -537,28 +586,26 @@ mod tests {
     /// Puts a result in the cache as if `widget` had run with `city`. The
     /// project's URL is never set, so a request that reaches the engine
     /// answers `source_not_configured` instead.
-    fn prefill(state: &crate::state::AppState, project: i64, widget: i64, city: &str) {
+    async fn prefill(
+        state: &crate::state::AppState,
+        owner: Owner,
+        city: &str,
+    ) -> (i64, FilterValues) {
         let filters = FilterValues::from([("city".to_owned(), vec![city.to_owned()])]);
-        prefill_values(state, project, widget, filters);
+        prefill_values(state, owner, filters).await
     }
 
-    fn prefill_values(
+    async fn prefill_values(
         state: &crate::state::AppState,
-        project: i64,
-        widget: i64,
+        owner: Owner,
         filters: FilterValues,
-    ) {
-        let owner = Owner {
-            widget_id: widget,
-            dashboard_id: 1,
-            project_id: project,
-        };
+    ) -> (i64, FilterValues) {
         let output = bi_engine::limits::Output {
             chunks: vec![br#"{"columns":["c"],"rows":[["cached"]],"truncated":false}"#.to_vec()],
             rows: 1,
             truncated: false,
         };
-        state.cache.keep(owner, filters, output);
+        test_support::warm_widget(state, owner, filters, output).await
     }
 
     fn city(value: &str) -> Value {
@@ -571,8 +618,9 @@ mod tests {
         let (_me, cookie) = signed_in(&state.pool, "a@x.com", Role::Admin, 3600)
             .await
             .unwrap();
-        let (project, _folder, widget) = seed(&state.pool, "SELECT 1", true).await;
-        prefill(&state, project, widget, "a");
+        let (owner, _folder) = seed(&state.pool, "SELECT 1", true).await;
+        let widget = owner.widget_id;
+        prefill(&state, owner, "a").await;
         let sent = run(&state, &cookie, widget, city("a")).await;
         assert_eq!(sent.status, StatusCode::OK);
         assert_eq!(sent.body["rows"], json!([["cached"]]));
@@ -601,10 +649,14 @@ mod tests {
         let key = |day: String| FilterValues::from([("day".to_owned(), vec![day])]);
         prefill_values(
             &state,
-            project.id,
-            widget.id,
+            Owner {
+                widget_id: widget.id,
+                dashboard_id: dashboard.id,
+                project_id: project.id,
+            },
             key(on(crate::dates::Relative::Day(0))),
-        );
+        )
+        .await;
 
         let sent = |value: &str| json!({ "filters": { "day": [value] } });
         let hit = run(&state, &cookie, widget.id, sent("@day:0")).await;
@@ -641,8 +693,9 @@ mod tests {
         let (_viewer, cookie) = signed_in(&state.pool, "v@x.com", Role::Viewer, 3600)
             .await
             .unwrap();
-        let (project, _folder, widget) = seed(&state.pool, "SELECT 1", true).await;
-        prefill(&state, project, widget, "a");
+        let (owner, _folder) = seed(&state.pool, "SELECT 1", true).await;
+        let widget = owner.widget_id;
+        prefill(&state, owner, "a").await;
         let sent = run(&state, &cookie, widget, city("a")).await;
         assert_eq!(sent.status, StatusCode::FORBIDDEN);
     }
@@ -653,18 +706,21 @@ mod tests {
         let (_me, cookie) = signed_in(&state.pool, "a@x.com", Role::Admin, 3600)
             .await
             .unwrap();
-        let (project, _folder, widget) = seed(&state.pool, "SELECT 1", true).await;
-        prefill(&state, project, widget, "a");
+        let (owner, _folder) = seed(&state.pool, "SELECT 1", true).await;
+        let widget = owner.widget_id;
+        let (revision, key) = prefill(&state, owner, "a").await;
+        assert!(state.cache.get_at(revision, widget, &key).is_some());
         let edit = json!({
             "title": "Query", "chart_type": "table", "sql_query": "SELECT 2",
             "visual_config": { "x": null, "y": [] }, "position": 0, "width": 2, "height": 2,
-            "project_id": project
+            "project_id": owner.project_id
         });
         let uri = format!("/api/v1/admin/widgets/{widget}");
         let sent = call(&state, Method::PUT, &uri, &cookie, Some(edit))
             .await
             .unwrap();
         assert_eq!(sent.status, StatusCode::OK);
+        assert!(state.cache.get_at(revision, widget, &key).is_none());
         let sent = run(&state, &cookie, widget, city("a")).await;
         assert_eq!(sent.body, json!({ "code": "source_not_configured" }));
     }

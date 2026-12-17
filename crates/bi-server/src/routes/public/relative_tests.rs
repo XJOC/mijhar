@@ -59,7 +59,8 @@ async fn a_link_with_a_relative_date_moves_with_the_days() {
         owner,
         FilterValues::from([("day".to_owned(), vec![today])]),
         &state,
-    );
+    )
+    .await;
     let sent = run(&state, &token, widget.id).await;
     assert_eq!(sent.status, StatusCode::OK);
     assert_eq!(sent.body["rows"], json!([[7]]));

@@ -175,7 +175,7 @@ async fn a_saved_card_runs_with_the_queries_of_any_card() {
             rows: 0,
             truncated: false,
         };
-        world.state.cache.keep(owner, FilterValues::new(), output);
+        crate::test_support::warm_widget(&world.state, owner, FilterValues::new(), output).await;
     }
     let counted = Counted::new(&world.state, "run-count").await;
     let count = async |card: i64| {

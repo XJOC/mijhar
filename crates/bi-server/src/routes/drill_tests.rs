@@ -273,7 +273,11 @@ async fn a_cached_run_of_the_card_never_answers_for_its_rows() {
     let (project, _folder, widget) = seed(&state.pool, "SELECT 1 AS city", true).await;
     let owner = Owner {
         widget_id: widget,
-        dashboard_id: 1,
+        dashboard_id: widgets::get(&state.pool, widget)
+            .await
+            .unwrap()
+            .widget
+            .dashboard_id,
         project_id: project,
     };
     let cached = bi_engine::limits::Output {
@@ -281,7 +285,9 @@ async fn a_cached_run_of_the_card_never_answers_for_its_rows() {
         rows: 1,
         truncated: false,
     };
-    state.cache.keep(owner, FilterValues::new(), cached);
+    let (revision, key) =
+        test_support::warm_widget(&state, owner, FilterValues::new(), cached).await;
+    assert!(state.cache.get_at(revision, widget, &key).is_some());
     let sent = post(&state, &cookie, "rows", widget, body()).await;
     assert_eq!(sent.body, json!({ "code": "source_not_configured" }));
 }

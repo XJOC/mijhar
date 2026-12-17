@@ -3,12 +3,12 @@
 
 use axum::http::{Method, StatusCode};
 use bi_engine::limits::Output;
-use bi_store::models::Role;
+use bi_store::models::{Role, User};
 use bi_store::repos::dashboards;
 use serde_json::json;
 use sqlx::SqlitePool;
 
-use crate::query::cache::ValuesOwner;
+use super::Target;
 use crate::state::AppState;
 use crate::test_support::{self, Sent, call, fixtures, signed_in};
 
@@ -50,17 +50,34 @@ async fn values(state: &AppState, cookie: &str, dashboard: i64, filter: &str) ->
 /// Puts a list in the cache as if the filter had been asked for. The
 /// projects' URLs are never set, so a request that reaches the engine
 /// answers `source_not_configured` instead.
-fn prefill(state: &AppState, dashboard: i64, project: i64, filter: &str) {
+async fn prefill(state: &AppState, user: &User, dashboard: i64, filter: &str) -> Target {
+    let target = Target::open(state, user, dashboard, filter).await.unwrap();
     let output = Output {
         chunks: vec![br#"{"columns":["c"],"rows":[["cached"]],"truncated":false}"#.to_vec()],
         rows: 1,
         truncated: false,
     };
-    let owner = ValuesOwner {
-        dashboard_id: dashboard,
-        project_id: project,
-    };
-    state.cache.keep_values(owner, filter, output);
+    state.cache.keep_values_at(
+        target.revision,
+        target.definition,
+        target.owner(),
+        filter,
+        output,
+    );
+    assert!(cached(state, &target, filter));
+    target
+}
+
+fn cached(state: &AppState, target: &Target, filter: &str) -> bool {
+    state
+        .cache
+        .get_values_at(
+            target.revision,
+            target.definition,
+            target.dashboard_id,
+            filter,
+        )
+        .is_some()
 }
 
 const REACHED_THE_ENGINE: StatusCode = StatusCode::SERVICE_UNAVAILABLE;
@@ -72,7 +89,10 @@ async fn a_viewer_without_the_folder_is_forbidden_and_nothing_runs() {
         .await
         .unwrap();
     let board = board(&state.pool, "SELECT 1", false).await;
-    prefill(&state, board.dashboard, board.alpha, "city");
+    let admin = fixtures::user(&state.pool, "admin@example.com", "Test", Role::Admin)
+        .await
+        .unwrap();
+    prefill(&state, &admin, board.dashboard, "city").await;
 
     // The folder is checked before the cache is read, and before the filter
     // is looked up: a name that does not exist answers the same.
@@ -93,7 +113,7 @@ async fn a_list_from_any_database_reads_for_whoever_sees_the_board() {
         .unwrap();
     let board = board(pool, "SELECT 1", true).await;
     fixtures::grant_folder(pool, viewer.id, board.folder).await;
-    prefill(&state, board.dashboard, board.beta, "city");
+    prefill(&state, &viewer, board.dashboard, "city").await;
 
     let sent = values(&state, &cookie, board.dashboard, "city").await;
     assert_eq!(sent.status, StatusCode::OK);
@@ -122,7 +142,7 @@ async fn a_filter_that_is_missing_or_has_no_query_is_not_found() {
 #[tokio::test]
 async fn a_name_with_spaces_and_arabic_letters_is_found() {
     let (_dir, state) = test_support::state().await.unwrap();
-    let (_me, cookie) = signed_in(&state.pool, "a@x.com", Role::Admin, 3600)
+    let (admin, cookie) = signed_in(&state.pool, "a@x.com", Role::Admin, 3600)
         .await
         .unwrap();
     let alpha = fixtures::project(&state.pool, "alpha", true).await;
@@ -130,7 +150,7 @@ async fn a_name_with_spaces_and_arabic_letters_is_found() {
     let name = "مدينة العميل";
     let filters = vec![fixtures::values_filter(name, alpha.id, "SELECT 1")];
     let dashboard = fixtures::dashboard_with_filters(&state.pool, folder.id, filters).await;
-    prefill(&state, dashboard.id, alpha.id, name);
+    prefill(&state, &admin, dashboard.id, name).await;
 
     let encoded = "%D9%85%D8%AF%D9%8A%D9%86%D8%A9%20%D8%A7%D9%84%D8%B9%D9%85%D9%8A%D9%84";
     let sent = values(&state, &cookie, dashboard.id, encoded).await;
@@ -141,11 +161,11 @@ async fn a_name_with_spaces_and_arabic_letters_is_found() {
 #[tokio::test]
 async fn a_cached_list_does_not_reach_the_engine_and_is_not_logged() {
     let (_dir, state) = test_support::state().await.unwrap();
-    let (_me, cookie) = signed_in(&state.pool, "a@x.com", Role::Admin, 3600)
+    let (admin, cookie) = signed_in(&state.pool, "a@x.com", Role::Admin, 3600)
         .await
         .unwrap();
     let board = board(&state.pool, "SELECT 1", false).await;
-    prefill(&state, board.dashboard, board.alpha, "city");
+    prefill(&state, &admin, board.dashboard, "city").await;
 
     for _ in 0..2 {
         let sent = values(&state, &cookie, board.dashboard, "city").await;
@@ -186,11 +206,11 @@ async fn a_list_that_is_not_cached_runs_on_the_query_project_and_is_logged_witho
 #[tokio::test]
 async fn saving_the_dashboard_or_its_project_drops_the_cached_list() {
     let (_dir, state) = test_support::state().await.unwrap();
-    let (_me, cookie) = signed_in(&state.pool, "a@x.com", Role::Admin, 3600)
+    let (admin, cookie) = signed_in(&state.pool, "a@x.com", Role::Admin, 3600)
         .await
         .unwrap();
     let board = board(&state.pool, "SELECT 1", false).await;
-    prefill(&state, board.dashboard, board.alpha, "city");
+    let previous = prefill(&state, &admin, board.dashboard, "city").await;
     let sent = values(&state, &cookie, board.dashboard, "city").await;
     assert_eq!(sent.status, StatusCode::OK);
 
@@ -209,10 +229,11 @@ async fn saving_the_dashboard_or_its_project_drops_the_cached_list() {
         .await
         .unwrap();
     assert_eq!(sent.status, StatusCode::OK);
+    assert!(!cached(&state, &previous, "city"));
     let sent = values(&state, &cookie, board.dashboard, "city").await;
     assert_eq!(sent.status, REACHED_THE_ENGINE);
 
-    prefill(&state, board.dashboard, board.alpha, "city");
+    let previous = prefill(&state, &admin, board.dashboard, "city").await;
     let project = json!({
         "name": "alpha", "slug": "alpha", "kind": "mysql", "env_url_key": "ALPHA_URL", "connection": null,
         "db_name": "alpha", "max_connections": 3, "max_rows": 10, "max_bytes": 8_388_608,
@@ -223,6 +244,7 @@ async fn saving_the_dashboard_or_its_project_drops_the_cached_list() {
         .await
         .unwrap();
     assert_eq!(sent.status, StatusCode::OK);
+    assert!(!cached(&state, &previous, "city"));
     let sent = values(&state, &cookie, board.dashboard, "city").await;
     assert_eq!(sent.status, REACHED_THE_ENGINE);
 }

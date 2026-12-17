@@ -6,6 +6,7 @@
 
 use axum::Json;
 use axum::extract::State;
+use axum::response::{IntoResponse, Response};
 use bi_store::StoreError;
 use bi_store::json_fields::{DashboardFilter, VisualConfig};
 use bi_store::models::{ChartType, Dashboard, Layout, Tab, Widget};
@@ -13,7 +14,7 @@ use bi_store::repos::public_links;
 use bi_store::repos::{dashboards, settings, tabs, widgets};
 use serde::Serialize;
 
-use super::{checked_link, open_link};
+use super::open_link;
 use crate::error::AppError;
 use crate::query::filters::{self, FilterValues};
 use crate::routes::input::PathParams;
@@ -125,8 +126,9 @@ fn shown_filters(saved: &FilterValues, defined: &[DashboardFilter]) -> Vec<Publi
 pub async fn get(
     State(state): State<AppState>,
     PathParams(token): PathParams<String>,
-) -> Result<Json<PublicDashboard>, AppError> {
-    let link = open_link(&state, &token).await?;
+) -> Result<Response, AppError> {
+    let access = open_link(&state, &token).await?;
+    let link = &access.link;
     let pool = &state.pool;
     // The link has a dashboard because deleting it deletes the link, but a
     // delete between the two reads still answers as a cancelled link.
@@ -147,9 +149,8 @@ pub async fn get(
     let shown = filters::resolve_today(
         &state,
         &dashboard.filters,
-        &saved_filters(&link, &dashboard.filters),
+        &saved_filters(link, &dashboard.filters),
     )?;
     let page = PublicDashboard::new(&shown, layout, dashboard, tabs, widgets);
-    checked_link(&state, &link.token_hash).await?;
-    Ok(Json(page))
+    access.deliver(pool, Json(page).into_response()).await
 }

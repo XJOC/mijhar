@@ -22,11 +22,30 @@ use tempfile::TempDir;
 use tower::ServiceExt;
 
 use crate::config::Config;
+use crate::query::cache::{Owner, generation};
+use crate::query::filters::FilterValues;
+use crate::routes::card::Card;
+use crate::routes::widgets::Target;
 use crate::state::AppState;
 
 pub type TestResult<T> = Result<T, Box<dyn Error>>;
 
 pub const PUBLIC_URL: &str = "https://bi.example.com";
+
+/// Return the original lookup key so edits can be checked against the entry they invalidate.
+pub(crate) async fn warm_widget(
+    state: &AppState,
+    owner: Owner,
+    values: FilterValues,
+    output: bi_engine::limits::Output,
+) -> (i64, FilterValues) {
+    let revision = generation(&state.pool).await.unwrap();
+    let card = Card::load(&state.pool, owner.widget_id).await.unwrap();
+    let target = Target::of(state, &card).await.unwrap();
+    let key = target.cache_values(&values).unwrap();
+    state.cache.keep_at(revision, owner, key.clone(), output);
+    (revision, key)
+}
 
 pub fn config(dir: &TempDir) -> TestResult<Config> {
     Ok(Config {

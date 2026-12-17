@@ -38,6 +38,7 @@ async fn one_question_on_two_dashboards_changes_both_and_drops_their_cache() {
         (world.a, world.place(world.a, id).await),
         (world.b, world.place(world.b, id).await),
     ];
+    let mut warmed = Vec::with_capacity(cards.len());
     for (dashboard, card) in cards {
         let owner = Owner {
             widget_id: card,
@@ -49,14 +50,20 @@ async fn one_question_on_two_dashboards_changes_both_and_drops_their_cache() {
             rows: 0,
             truncated: false,
         };
-        world.state.cache.keep(owner, FilterValues::new(), output);
+        let (revision, key) =
+            crate::test_support::warm_widget(&world.state, owner, FilterValues::new(), output)
+                .await;
+        warmed.push((dashboard, card, revision, key));
+    }
+    for (_, card, revision, key) in &warmed {
+        assert!(world.state.cache.get_at(*revision, *card, key).is_some());
     }
 
     body["title"] = json!("All orders");
     body["sql_query"] = json!("SELECT 2");
     world.change(id, body).await;
-    for (dashboard, card) in cards {
-        assert!(world.state.cache.get(card, &FilterValues::new()).is_none());
+    for (dashboard, card, revision, key) in warmed {
+        assert!(world.state.cache.get_at(revision, card, &key).is_none());
         let read = world.get(&format!("/api/v1/dashboards/{dashboard}")).await;
         let shown = &read["widgets"][0];
         assert_eq!(

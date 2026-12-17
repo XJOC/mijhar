@@ -166,7 +166,7 @@ mod tests {
             rows: 1,
             truncated: false,
         };
-        state.cache.keep(owner, FilterValues::new(), cached);
+        test_support::warm_widget(&state, owner, FilterValues::new(), cached).await;
         let _taken = all_taken(&state.slots, 4).await;
 
         let uri = format!("/api/v1/widgets/{}/run", widget.id);

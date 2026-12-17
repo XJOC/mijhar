@@ -13,9 +13,69 @@ use std::time::{Duration, Instant};
 
 use axum::body::Bytes;
 use bi_engine::limits::Output;
+use bi_store::models::Project;
 use moka::sync::Cache;
+use sha2::{Digest, Sha256};
+use sqlx::SqlitePool;
 
+use crate::error::AppError;
 use crate::query::filters::FilterValues;
+
+pub(crate) async fn generation(pool: &SqlitePool) -> Result<i64, AppError> {
+    Ok(bi_store::repos::trash::access_revision(pool).await?)
+}
+
+// Connection edits on an unprotected project need not advance field_state.
+// Keep only a digest, never connection fields or SQL, in the shared cache.
+pub(crate) fn definition(
+    project: &Project,
+    query: impl serde::Serialize,
+) -> Result<[u8; 32], AppError> {
+    let identity = (
+        project.id,
+        &project.kind,
+        &project.env_url_key,
+        &project.db_host,
+        project.db_port,
+        &project.db_user,
+        &project.db_name,
+        project.max_rows,
+        project.max_bytes,
+        project
+            .db_password_enc
+            .as_ref()
+            .map(|sealed| sealed.as_bytes()),
+        query,
+    );
+    let bytes =
+        serde_json::to_vec(&identity).map_err(|_| AppError::Internal("cache definition"))?;
+    Ok(Sha256::digest(bytes).into())
+}
+
+const DEFINITION: &str = "\0definition";
+
+pub(crate) fn widget_key(
+    values: &FilterValues,
+    digest: &[u8; 32],
+) -> Result<FilterValues, AppError> {
+    if values.contains_key(DEFINITION) {
+        return Err(AppError::InvalidInput);
+    }
+    let mut key = values.clone();
+    key.insert(DEFINITION.into(), vec![crate::auth::hex::encode(digest)]);
+    Ok(key)
+}
+
+pub(crate) fn execution_values(
+    key: &FilterValues,
+    digest: &[u8; 32],
+) -> Result<FilterValues, AppError> {
+    let mut values = key.clone();
+    if values.remove(DEFINITION) != Some(vec![crate::auth::hex::encode(digest)]) {
+        return Err(AppError::PublicLinkNotFound);
+    }
+    Ok(values)
+}
 
 const TTL: Duration = Duration::from_secs(60);
 const MAX_BYTES: u64 = 8 * 1024 * 1024;
@@ -27,11 +87,17 @@ const MAX_ENTRY_BYTES: usize = 1024 * 1024;
 enum Key {
     /// A widget and the filter values it ran with.
     Widget {
+        revision: i64,
         widget_id: i64,
         filters: FilterValues,
     },
     /// The list of values of one filter of a dashboard.
-    Values { dashboard_id: i64, filter: String },
+    Values {
+        revision: i64,
+        definition: [u8; 32],
+        dashboard_id: i64,
+        filter: String,
+    },
 }
 
 /// Where a widget lives, so a change to its dashboard or project drops it.
@@ -105,20 +171,33 @@ impl ResultCache {
         delay
     }
 
-    pub fn get(&self, widget_id: i64, filters: &FilterValues) -> Option<Vec<Bytes>> {
+    pub(crate) fn get_at(
+        &self,
+        revision: i64,
+        widget_id: i64,
+        filters: &FilterValues,
+    ) -> Option<Vec<Bytes>> {
         let key = Key::Widget {
+            revision,
             widget_id,
             filters: filters.clone(),
         };
         self.chunks(&key)
     }
 
-    pub fn get_values(&self, dashboard_id: i64, filter: &str) -> Option<Vec<Bytes>> {
-        let key = Key::Values {
+    pub(crate) fn get_values_at(
+        &self,
+        revision: i64,
+        definition: [u8; 32],
+        dashboard_id: i64,
+        filter: &str,
+    ) -> Option<Vec<Bytes>> {
+        self.chunks(&Key::Values {
+            revision,
+            definition,
             dashboard_id,
             filter: filter.to_owned(),
-        };
-        self.chunks(&key)
+        })
     }
 
     fn chunks(&self, key: &Key) -> Option<Vec<Bytes>> {
@@ -127,8 +206,15 @@ impl ResultCache {
 
     /// Turns a run's output into body chunks, keeping a copy when it is a
     /// full result small enough to cache.
-    pub fn keep(&self, owner: Owner, filters: FilterValues, output: Output) -> Vec<Bytes> {
+    pub(crate) fn keep_at(
+        &self,
+        revision: i64,
+        owner: Owner,
+        filters: FilterValues,
+        output: Output,
+    ) -> Vec<Bytes> {
         let key = Key::Widget {
+            revision,
             widget_id: owner.widget_id,
             filters,
         };
@@ -140,10 +226,19 @@ impl ResultCache {
         self.keep_as(key, scope, output, false)
     }
 
-    /// `keep` for the value list of `filter`. A list cut at its limit is kept
+    /// `keep_at` for the value list of `filter`. A list cut at its limit is kept
     /// as well: the same query cut the same way gives the same list.
-    pub fn keep_values(&self, owner: ValuesOwner, filter: &str, output: Output) -> Vec<Bytes> {
+    pub(crate) fn keep_values_at(
+        &self,
+        revision: i64,
+        definition: [u8; 32],
+        owner: ValuesOwner,
+        filter: &str,
+        output: Output,
+    ) -> Vec<Bytes> {
         let key = Key::Values {
+            revision,
+            definition,
             dashboard_id: owner.dashboard_id,
             filter: filter.to_owned(),
         };
@@ -239,222 +334,4 @@ fn weight(key: &Key, entry: &Entry) -> u32 {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    const OWNER: Owner = Owner {
-        widget_id: 1,
-        dashboard_id: 10,
-        project_id: 100,
-    };
-
-    fn output(bytes: usize, truncated: bool) -> Output {
-        Output {
-            chunks: vec![vec![b'x'; bytes]],
-            rows: 1,
-            truncated,
-        }
-    }
-
-    fn filters(city: &str) -> FilterValues {
-        FilterValues::from([("city".to_owned(), vec![city.to_owned()])])
-    }
-
-    #[test]
-    fn a_kept_result_comes_back_for_the_same_values_only() {
-        let cache = ResultCache::new();
-        let body = cache.keep(OWNER, filters("Riyadh"), output(10, false));
-        assert_eq!(body.concat(), vec![b'x'; 10]);
-        assert_eq!(
-            cache.get(1, &filters("Riyadh")).unwrap().concat(),
-            body.concat()
-        );
-        assert!(cache.get(1, &filters("Jeddah")).is_none());
-        assert!(cache.get(2, &filters("Riyadh")).is_none());
-        assert!(cache.get(1, &FilterValues::new()).is_none());
-    }
-
-    #[test]
-    fn today_and_tomorrow_are_two_keys_for_the_same_relative_value() {
-        use crate::dates::{self, UtcOffset};
-        use crate::query::filters::resolve_relative;
-
-        let defined = [crate::test_support::fixtures::date_filter("day")];
-        let sent = FilterValues::from([("day".to_owned(), vec!["@day:0".to_owned()])]);
-        let time = |text: &str| {
-            sqlx::types::chrono::NaiveDateTime::parse_from_str(text, "%Y-%m-%d %H:%M:%S").unwrap()
-        };
-        let today = time("2026-12-09 10:00:00");
-        let key = |now| resolve_relative(&defined, &sent, now, UtcOffset::UTC).unwrap();
-
-        let cache = ResultCache::new();
-        cache.keep(OWNER, key(today), output(10, false));
-        assert!(cache.get(1, &key(today)).is_some());
-        assert!(
-            cache
-                .get(1, &key(dates::plus_seconds(today, 86_400)))
-                .is_none()
-        );
-    }
-
-    #[test]
-    fn cut_and_large_results_are_sent_but_not_kept() {
-        let cache = ResultCache::new();
-        let body = cache.keep(OWNER, filters("a"), output(10, true));
-        assert_eq!(body.concat().len(), 10);
-        cache.keep(OWNER, filters("b"), output(MAX_ENTRY_BYTES + 1, false));
-        assert!(cache.get(1, &filters("a")).is_none());
-        assert!(cache.get(1, &filters("b")).is_none());
-        assert!(
-            cache
-                .keep(OWNER, filters("c"), output(MAX_ENTRY_BYTES, false))
-                .len()
-                == 1
-        );
-        assert!(cache.get(1, &filters("c")).is_some());
-    }
-
-    #[test]
-    fn a_change_drops_the_entries_below_it() {
-        let cache = ResultCache::new();
-        let other = Owner {
-            widget_id: 2,
-            dashboard_id: 20,
-            project_id: 100,
-        };
-        let keep_both = |cache: &ResultCache| {
-            cache.keep(OWNER, filters("a"), output(1, false));
-            cache.keep(other, filters("a"), output(1, false));
-        };
-        keep_both(&cache);
-        cache.forget_widget(1);
-        assert!(cache.get(1, &filters("a")).is_none());
-        assert!(cache.get(2, &filters("a")).is_some());
-
-        keep_both(&cache);
-        cache.forget_dashboard(20);
-        assert!(cache.get(1, &filters("a")).is_some());
-        assert!(cache.get(2, &filters("a")).is_none());
-
-        keep_both(&cache);
-        cache.forget_project(100);
-        assert!(cache.get(1, &filters("a")).is_none());
-        assert!(cache.get(2, &filters("a")).is_none());
-    }
-
-    const LIST_OWNER: ValuesOwner = ValuesOwner {
-        dashboard_id: 10,
-        project_id: 100,
-    };
-
-    #[test]
-    fn a_value_list_and_a_widget_result_never_share_an_entry() {
-        let cache = ResultCache::new();
-        // A widget whose id is the dashboard's, with no filter values: the
-        // nearest thing to the key of the list.
-        let widget = Owner {
-            widget_id: 10,
-            dashboard_id: 10,
-            project_id: 100,
-        };
-        cache.keep(widget, FilterValues::new(), output(1, false));
-        assert!(cache.get_values(10, "city").is_none());
-
-        let body = cache.keep_values(LIST_OWNER, "city", output(7, false));
-        assert_eq!(body.concat().len(), 7);
-        assert_eq!(cache.get_values(10, "city").unwrap().concat().len(), 7);
-        assert_eq!(
-            cache.get(10, &FilterValues::new()).unwrap().concat().len(),
-            1
-        );
-        assert!(cache.get_values(10, "day").is_none());
-        assert!(cache.get_values(11, "city").is_none());
-    }
-
-    #[test]
-    fn a_change_drops_the_value_lists_below_it() {
-        let cache = ResultCache::new();
-        let other = ValuesOwner {
-            dashboard_id: 20,
-            project_id: 200,
-        };
-        let keep_both = |cache: &ResultCache| {
-            cache.keep_values(LIST_OWNER, "city", output(1, false));
-            cache.keep_values(other, "city", output(1, false));
-        };
-        keep_both(&cache);
-        // A widget's own id is not a list's.
-        cache.forget_widget(10);
-        assert!(cache.get_values(10, "city").is_some());
-
-        cache.forget_dashboard(10);
-        assert!(cache.get_values(10, "city").is_none());
-        assert!(cache.get_values(20, "city").is_some());
-
-        keep_both(&cache);
-        cache.forget_project(200);
-        assert!(cache.get_values(10, "city").is_some());
-        assert!(cache.get_values(20, "city").is_none());
-    }
-
-    #[test]
-    fn a_cut_value_list_is_kept_like_a_whole_one() {
-        let cache = ResultCache::new();
-        let body = cache.keep_values(LIST_OWNER, "a", output(10, true));
-        assert_eq!(body.concat().len(), 10);
-        assert_eq!(cache.get_values(10, "a").unwrap().concat().len(), 10);
-    }
-
-    #[test]
-    fn a_large_value_list_is_sent_but_not_kept() {
-        let cache = ResultCache::new();
-        let body = cache.keep_values(LIST_OWNER, "b", output(MAX_ENTRY_BYTES + 1, false));
-        assert_eq!(body.concat().len(), MAX_ENTRY_BYTES + 1);
-        assert!(cache.get_values(10, "b").is_none());
-        let cut = cache.keep_values(LIST_OWNER, "c", output(MAX_ENTRY_BYTES + 1, true));
-        assert_eq!(cut.concat().len(), MAX_ENTRY_BYTES + 1);
-        assert!(cache.get_values(10, "c").is_none());
-    }
-
-    #[test]
-    fn a_sweep_tracks_the_last_cacheable_write_across_handles() {
-        let cache = ResultCache::with_ttl(Duration::from_secs(2));
-        let interval = Duration::from_secs(10);
-        assert_eq!(cache.sweep(interval), interval);
-        cache.keep(OWNER, filters("a"), output(1024, true));
-        assert_eq!(cache.sweep(interval), interval);
-
-        let other = cache.clone();
-        let body = other.keep(OWNER, filters("a"), output(1024, false));
-        assert!(cache.sweep(interval) <= Duration::from_secs(2));
-        assert_eq!(cache.get(1, &filters("a")), Some(body));
-        assert_eq!(cache.sweep(Duration::ZERO), Duration::ZERO);
-    }
-
-    #[test]
-    fn an_expired_entry_is_freed_by_a_sweep_without_any_request() {
-        let cache = ResultCache::with_ttl(Duration::from_millis(50));
-        cache.keep(OWNER, filters("a"), output(1000, false));
-        cache.entries.run_pending_tasks();
-        assert!(cache.entries.weighted_size() >= 1000);
-
-        std::thread::sleep(Duration::from_millis(150));
-        cache.sweep(Duration::from_secs(10));
-        assert_eq!(cache.entries.weighted_size(), 0);
-        assert_eq!(cache.entries.entry_count(), 0);
-    }
-
-    #[test]
-    fn the_byte_limit_holds() {
-        let cache = ResultCache::new();
-        let entry = 600 * 1024;
-        for i in 0..40 {
-            cache.keep(OWNER, filters(&i.to_string()), output(entry, false));
-        }
-        cache.entries.run_pending_tasks();
-        assert!(cache.entries.weighted_size() <= MAX_BYTES);
-        // Thirteen entries of 600 KB fit in 8 MB; fourteen do not.
-        assert!(cache.entries.entry_count() <= 13);
-        assert!(cache.entries.entry_count() > 0);
-    }
-}
+mod revision_tests;

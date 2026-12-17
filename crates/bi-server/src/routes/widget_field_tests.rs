@@ -27,13 +27,19 @@ async fn warm(state: &AppState, user_id: i64) -> (Owner, i64) {
         dashboard_id: board.id,
         widget_id: widget.id,
     };
+    cache_result(state, owner).await;
+    (owner, other.id)
+}
+
+async fn cache_result(state: &AppState, owner: Owner) {
     let output = Output {
         chunks: vec![br#"{"rows":[["cached"]]}"#.to_vec()],
         rows: 1,
         truncated: false,
     };
-    state.cache.keep(owner, Default::default(), output);
-    (owner, other.id)
+    let (revision, key) = test_support::warm_widget(state, owner, Default::default(), output).await;
+    let hit = state.cache.get_at(revision, owner.widget_id, &key).unwrap();
+    assert_eq!(hit.concat(), br#"{"rows":[["cached"]]}"#);
 }
 
 async fn protect_sibling(
@@ -76,6 +82,8 @@ async fn protected_sibling_blocks_direct_requests_and_bypasses_even_an_admin_cac
     assert_eq!(hit.body["rows"], json!([["cached"]]));
 
     let (access, content) = protect_sibling(pool, other, &viewer).await;
+    // Exercise the protected bypass even with a hit at the new revision.
+    cache_result(&state, owner).await;
     assert!(matches!(
         Target::open_with(
             &state,
@@ -222,4 +230,120 @@ async fn selected_cannot_open_a_sibling_but_all_can_without_cache() {
         .await
         .unwrap();
     assert!(target.protected);
+}
+
+#[tokio::test]
+async fn late_widget_results_do_not_cross_definitions_at_the_same_revision() {
+    use crate::query::cache::generation;
+    let (_dir, state) = test_support::state().await.unwrap();
+    let pool = &state.pool;
+    let (admin, cookie) = signed_in(pool, "admin@example.test", Role::Admin, 3600)
+        .await
+        .unwrap();
+    let project = fixtures::project(pool, "alpha", true).await;
+    let other = fixtures::project(pool, "beta", true).await;
+    let folder = fixtures::folder(pool, "A", 0).await;
+    let board = fixtures::dashboard(pool, folder.id, "D").await;
+    let card = fixtures::sql_widget(pool, board.id, project.id, "SELECT 1").await;
+    let id = card.id;
+    let uri = format!("/api/v1/widgets/{id}/run");
+    let read = || {
+        call(
+            &state,
+            Method::POST,
+            &uri,
+            &cookie,
+            Some(json!({"filters":{}})),
+        )
+    };
+    let revision = generation(pool).await.unwrap();
+    let output = || Output {
+        chunks: vec![br#"{"rows":[[1]]}"#.to_vec()],
+        rows: 1,
+        truncated: false,
+    };
+    let mut input = fixtures::input_of(card);
+    for (source, sql) in [(other.id, "SELECT 1"), (other.id, "SELECT 2")] {
+        let previous = Target::open(&state, &admin, id).await.unwrap();
+        input.project_id = Some(source);
+        input.sql_query = sql.into();
+        bi_store::repos::widgets::update(pool, id, &input)
+            .await
+            .unwrap();
+        assert_eq!(generation(pool).await.unwrap(), revision);
+        state.cache.forget_widget(id);
+        state.cache.keep_at(
+            revision,
+            previous.owner(),
+            previous.cache_values(&Default::default()).unwrap(),
+            output(),
+        );
+        assert_eq!(
+            read().await.unwrap().body,
+            json!({"code":"source_not_configured"})
+        );
+        let current = Target::open(&state, &admin, id).await.unwrap();
+        test_support::warm_widget(&state, current.owner(), Default::default(), output()).await;
+        assert_eq!(read().await.unwrap().body["rows"], json!([[1]]));
+    }
+}
+
+#[tokio::test]
+async fn removing_a_protected_sibling_does_not_revive_a_shared_hit() {
+    use crate::query::cache::{execution_values, generation};
+    let (_dir, state) = test_support::state().await.unwrap();
+    let pool = &state.pool;
+    let (admin, cookie) = signed_in(pool, "admin@example.test", Role::Admin, 3600)
+        .await
+        .unwrap();
+    let alpha = fixtures::project(pool, "alpha", true).await;
+    let beta = fixtures::project(pool, "beta", true).await;
+    let folder = fixtures::folder(pool, "A", 0).await;
+    let board = fixtures::dashboard(pool, folder.id, "D").await;
+    let card = fixtures::sql_widget(pool, board.id, alpha.id, "SELECT 1").await;
+    protect_sibling(pool, beta.id, &admin).await;
+    let revision = generation(pool).await.unwrap();
+    let public = Target::open_public(&state, board.id, card.id)
+        .await
+        .unwrap();
+    let values = public.resolve(&state, &Default::default()).unwrap();
+    assert!(
+        execution_values(&values, &public.definition)
+            .unwrap()
+            .is_empty()
+    );
+    let write = || {
+        state.cache.keep_at(
+            revision,
+            public.owner(),
+            values.clone(),
+            Output {
+                chunks: vec![br#"{"rows":[[5]]}"#.to_vec()],
+                rows: 1,
+                truncated: false,
+            },
+        )
+    };
+    let uri = format!("/api/v1/widgets/{}/run", card.id);
+    let read = || {
+        call(
+            &state,
+            Method::POST,
+            &uri,
+            &cookie,
+            Some(json!({"filters":{}})),
+        )
+    };
+    write();
+    assert_eq!(read().await.unwrap().body["rows"], json!([[5]]));
+    let sibling = fixtures::widget(pool, board.id, beta.id, "Other", 1).await;
+    bi_store::repos::widgets::delete(pool, sibling.id)
+        .await
+        .unwrap();
+    state.cache.forget_widget(sibling.id);
+    write();
+    assert_eq!(
+        read().await.unwrap().body,
+        json!({"code":"source_not_configured"})
+    );
 }

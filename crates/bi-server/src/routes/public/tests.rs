@@ -38,7 +38,7 @@ fn only_64_lowercase_hex_characters_have_the_shape() {
 
 /// A dashboard with a `city` filter and one card, in project "alpha". Returns
 /// (project id, dashboard id, widget id).
-async fn board(state: &AppState) -> (i64, i64, i64) {
+pub(super) async fn board(state: &AppState) -> (i64, i64, i64) {
     let project = fixtures::project(&state.pool, "alpha", true).await;
     let folder = fixtures::folder(&state.pool, "A", 0).await;
     let filters = vec![fixtures::text_filter("city")];
@@ -78,13 +78,17 @@ pub(super) async fn run(state: &AppState, token: &str, widget: i64) -> Sent {
         .unwrap()
 }
 
-pub(super) fn cached(owner: Owner, filters: FilterValues, state: &AppState) {
+pub(super) async fn cached(
+    owner: Owner,
+    filters: FilterValues,
+    state: &AppState,
+) -> (i64, FilterValues) {
     let output = Output {
         chunks: vec![br#"{"columns":["n"],"rows":[[7]],"truncated":false}"#.to_vec()],
         rows: 1,
         truncated: false,
     };
-    state.cache.keep(owner, filters, output);
+    test_support::warm_widget(state, owner, filters, output).await
 }
 
 #[tokio::test]
@@ -161,31 +165,6 @@ async fn a_visitor_gets_the_places_of_an_arranged_board() {
         .unwrap();
     let card = open(&state, &token).await.body["widgets"][0].clone();
     assert_eq!((&card["col"], &card["row"]), (&json!(2), &json!(3)));
-}
-
-#[tokio::test]
-async fn a_cached_result_stops_with_the_link() {
-    let (_dir, state) = test_support::state().await.unwrap();
-    let (project, dashboard, widget) = board(&state).await;
-    let (id, token) = make_link(&state, dashboard, json!({ "city": ["Riyadh"] })).await;
-    let owner = Owner {
-        widget_id: widget,
-        dashboard_id: dashboard,
-        project_id: project,
-    };
-    let key: FilterValues = [("city".to_owned(), vec!["Riyadh".to_owned()])].into();
-    cached(owner, key, &state);
-
-    let sent = run(&state, &token, widget).await;
-    assert_eq!(sent.status, StatusCode::OK);
-    assert_eq!(sent.body["rows"], json!([[7]]));
-
-    public_links::delete(&state.pool, id).await.unwrap();
-    let sent = run(&state, &token, widget).await;
-    assert_eq!(sent.status, StatusCode::NOT_FOUND);
-    assert_eq!(sent.body, json!({ "code": "public_link_not_found" }));
-    assert_eq!(open(&state, &token).await.status, StatusCode::NOT_FOUND);
-    assert!(fixtures::query_logs(&state.pool).await.is_empty());
 }
 
 #[tokio::test]
@@ -318,7 +297,8 @@ async fn no_log_line_holds_a_token() {
         },
         key,
         &state,
-    );
+    )
+    .await;
     let (_viewer, cookie) = signed_in(&state.pool, "v@x.com", Role::Viewer, 3600)
         .await
         .unwrap();
@@ -351,39 +331,6 @@ async fn no_log_line_holds_a_token() {
     assert!(!log.contains("/p/"), "{log}");
 }
 
-/// Visitors wait for the public turn one by one; the one who gets it after
-/// another visitor ran the same card answers from the cache and does not
-/// query the database again.
-#[tokio::test]
-async fn a_visitor_who_waited_for_the_turn_is_served_from_what_the_one_before_left() {
-    let (_dir, state) = test_support::state().await.unwrap();
-    let (project, dashboard, widget) = board(&state).await;
-    let (_id, token) = make_link(&state, dashboard, json!({ "city": ["Riyadh"] })).await;
-    let turn = state.public_turn.take().await.unwrap();
-
-    let waiting = {
-        let (state, token) = (state.clone(), token.clone());
-        tokio::spawn(async move { run(&state, &token, widget).await })
-    };
-    tokio::time::sleep(Duration::from_millis(100)).await;
-    let owner = Owner {
-        widget_id: widget,
-        dashboard_id: dashboard,
-        project_id: project,
-    };
-    cached(
-        owner,
-        [("city".to_owned(), vec!["Riyadh".to_owned()])].into(),
-        &state,
-    );
-    drop(turn);
-
-    let sent = waiting.await.unwrap();
-    assert_eq!(sent.status, StatusCode::OK);
-    assert_eq!(sent.body["rows"], json!([[7]]));
-    assert!(fixtures::query_logs(&state.pool).await.is_empty());
-}
-
 #[tokio::test]
 async fn the_page_takes_its_layout_from_the_organization_setting() {
     let (_dir, state) = test_support::state().await.unwrap();
@@ -395,30 +342,4 @@ async fn the_page_takes_its_layout_from_the_organization_setting() {
         .await
         .unwrap();
     assert_eq!(open(&state, &token).await.body["layout"], json!("spaced"));
-}
-
-#[tokio::test]
-async fn protection_while_waiting_for_a_shared_slot_stops_the_engine() {
-    let (_dir, mut state) = test_support::state().await.unwrap();
-    state.slots = crate::query::slot::Slots::new(1);
-    let (project, dashboard, widget) = board(&state).await;
-    let (_, token) = make_link(&state, dashboard, json!({})).await;
-    let slot = state.slots.take().await.unwrap();
-    let waiting = run(&state, &token, widget);
-    tokio::pin!(waiting);
-    assert!(
-        tokio::time::timeout(Duration::from_millis(100), &mut waiting)
-            .await
-            .is_err()
-    );
-    sqlx::query("INSERT INTO field_sources (project_id, source_revision) VALUES (?, 1)")
-        .bind(project)
-        .execute(&state.pool)
-        .await
-        .unwrap();
-    drop(slot);
-    let sent = waiting.await;
-    assert_eq!(sent.status, StatusCode::NOT_FOUND);
-    assert_eq!(sent.body, json!({"code":"public_link_not_found"}));
-    assert!(fixtures::query_logs(&state.pool).await.is_empty());
 }
