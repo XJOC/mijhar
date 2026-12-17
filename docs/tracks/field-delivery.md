@@ -456,3 +456,20 @@
 
 تخطيط وقراءة فقط، عيّن مصادر أثر الحماية في المخزن والتبعيات ومشغلات سحب الربط في المرحلة الخامسة بما فيها السحب الزائد وفقد مجلد فقط، وما يعطي بصمة تكفي لتغير أي عنصر ولو نفس العدد. اقترح API وتواقيع تنفيذ مبسطة لإدارة موافقة وحيدة مقيدة بالجلسة والصفحات. لا تنفيذ المرحلة الخامسة الآن.
 
+## إثبات المصدر أثناء التصفح
+اقرأ docs/reports/field-origin-map.md. واجهات المخزن في bi_store::repos::projects::origin عامة مطابقة لتواقيع التقرير وأسماء suspend_in وsuspend وrecord_origin_in مع فرق واحد أن tag: &[u8; 28]. لن نضيف مكتبات. tag هو nonce عشوائي 12 مع 16 بايت إثبات تشفير ChaCha20Poly1305 من secret.rs باستعمال رسالة فارغة وبيانات مرتبطة AAD مفصولة بمجال جديد تتضمن الحقول المؤطرة كلها. لا تخزن رابط الاتصال أو تشفيره القابل للاستعادة. اختبر بمُدخل مولد فقط. في crate::secret أتح pub(crate) struct OriginInput<'a> {pub(crate) project_id:i64, pub(crate) source_revision:i64,pub(crate) kind:&'a str,pub(crate) db_name:&'a str,pub(crate) env_url_key:&'a str,pub(crate) value:&'a str} وSecretKey::origin_tag(&self,input:&OriginInput<'_>)->Result<[u8;28],SecretError> وSecretKey::verify_origin(&self,input:&OriginInput<'_>,tag:&[u8])->bool. إعادة الإقرار وإنشاء الدليل في مرحلة التفعيل لاحقًا. origin-boot يوفر pub(crate) async fn reconcile(pool:&SqlitePool,key:&SecretKey,resolve:impl Fn(&str)->Option<String>)->Result<(),StoreError> قبل بدء أي خدمة. الاختبارات المعزولة فقط مع بديل resolution. لا cargo ولا قراءة بيئة أو أدلة خارج المشروع. كل S داخل crates/bi-server/src وE داخل crates/bi-engine/src.
+## origin-store — تعليق المصدر وتثبيت دليل الاتصال
+الملفات المعتمدة فقط crates/bi-store/{migrations/029_field_origins.sql,tests/db.rs,tests/field_origin.rs,src/repos/projects.rs,src/repos/projects/origin.rs}
+
+نفذ واجهات التخزين الواردة في اتفاق إثبات المصدر مع اختبارات. لا تعدّل 026-028. الترقية لا تفعّل شيئاً. انتبه لعدم تكرار رفع مراجعة الصلاحيات ولتعليق المساعد وسحب الوصول، وفشل مغلق عند اختلاف المراجعة.
+
+## origin-tag — التأكد من ثبات وجهة الاتصال
+الملفات المعتمدة فقط S secret.rs وsecret/origin.rs وsecret/origin_tests.rs
+
+نفذ OriginInput وSecretKey بالاتفاق أدناه بالاعتماد المرخص الموجود فقط. وسوم لا تحتوي أي نص سري أو قابل للاستعادة، واختبارات تغيير كل حقل وعبث ونقل بين مصادر وعشوائية وحدود الأطوال وفصل الاستخدام.
+
+## origin-boot — التحقق قبل تشغيل الخدمة
+الملفات المعتمدة فقط S main.rs وorigin.rs وorigin/tests.rs وE source.rs
+
+نفذ reconcile واختبار التعليق وقت الإقلاع، ولا تقرأ بيئة حقيقية. حضور الدليل وإثباته مطلوبان للمحمي البيئي. وحّد حل العنوان في المحرك وفق التقرير، لا تغيير سلوك القديم أو تفاصيل الخطأ. لا logging لأسماء أو قيم أو مفاتيح.
+
