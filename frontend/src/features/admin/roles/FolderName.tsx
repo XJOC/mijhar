@@ -24,7 +24,7 @@ function Twist({ name, open, onFold }: { name: string; open: boolean; onFold: ()
       aria-expanded={open}
       aria-label={fill(t(open ? 'tree.collapse' : 'tree.expand'), { name })}
       onClick={onFold}
-      className="relative z-1 grid size-tool shrink-0 place-items-center rounded-sm text-muted hover:bg-panel-2 hover:text-ink @max-[480px]:h-10 @max-[480px]:w-8"
+      className="relative z-1 grid size-tool shrink-0 place-items-center rounded-sm text-muted hover:bg-panel-2 hover:text-ink @max-[480px]:h-10 @max-[480px]:w-8 @max-[360px]/editor:size-11"
     >
       <Icon name="chevronDown" size={16} className={`transition-transform duration-150 ease-standard ${open ? '' : 'rtl:rotate-90 ltr:-rotate-90'}`} />
     </button>
@@ -36,12 +36,12 @@ export function FolderName({ name, depth, fold, seen, select, children }: Folder
   const project = depth === 0;
   return (
     <div className="flex min-w-0 items-center gap-2 self-stretch text-control leading-snug @max-[480px]:gap-1">
-      <span aria-hidden="true" className="-my-1 -me-2 flex shrink-0 self-stretch @max-[480px]:-me-1">
+      <span aria-hidden="true" className="-my-1 -me-2 flex shrink-0 self-stretch @max-[480px]:-me-1 @max-[360px]/editor:max-w-5">
         {Array.from({ length: depth }, (_, level) => (
           <i key={level} className="w-5.5 before:ms-3 before:block before:h-full before:w-px before:bg-seam-strong @max-[480px]:w-3 @max-[480px]:before:ms-1.5" />
         ))}
       </span>
-      {fold === null && <span className="size-tool shrink-0 @max-[480px]:w-8" />}
+      {fold === null && <span className="size-tool shrink-0 @max-[480px]:w-8 @max-[360px]/editor:hidden" />}
       {fold != null && <Twist name={name} {...fold} />}
       {project ? <Monogram name={name} /> : <Icon name="folder" size={16} className="text-muted @max-[480px]:hidden" />}
       <span className={`min-w-0 wrap-anywhere ${project ? 'font-semibold' : ''} ${seen ? '' : 'font-normal text-ink-2'}`}>

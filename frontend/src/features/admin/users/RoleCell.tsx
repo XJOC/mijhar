@@ -44,15 +44,16 @@ export function RoleCell({ user, roles, gives, showAccess, locked, hint, focused
       <span className="w-47 max-sheet:w-full max-phone:w-full">
         <RoleSelect ref={select} aria-label={fill(t('users.role_of'), { name })} value={user.role_id} roles={roles} disabled={locked} title={hint} onChange={(roleId) => set(roleId, user.role_id)} />
       </span>
+      {role && <bdi className="hidden font-medium wrap-anywhere max-[320px]:block">{roleLabel(role)}</bdi>}
       <p className="text-label-small text-muted text-pretty">{gives}</p>
       {role !== undefined && (
         <div className="flex flex-wrap items-center gap-x-3 text-label">
           <button type="button" aria-haspopup="dialog" aria-label={fill(t('users.access_of'), { name })}
-            className="text-accent-text hover:underline max-phone:py-2" onClick={showAccess}>
+            className="text-accent-text hover:underline max-phone:min-h-11 max-phone:py-2" onClick={showAccess}>
             {t('users.show_access')}
           </button>
           {!role.is_admin && (
-            <Link to={`/settings/people/roles/${String(role.id)}`} className="text-ink-2 hover:underline max-phone:py-2">
+            <Link to={`/settings/people/roles/${String(role.id)}`} className="text-ink-2 hover:underline max-phone:min-h-11 max-phone:py-2">
               {t('users.open_role')}
             </Link>
           )}
@@ -61,7 +62,7 @@ export function RoleCell({ user, roles, gives, showAccess, locked, hint, focused
       {was !== null && role !== undefined && (
         <p role="status" className="flex flex-wrap items-center gap-x-2 text-label text-up">
           {fill(t('users.role_changed'), { name: quoted(roleLabel(role)) })}
-          <button type="button" disabled={locked} onClick={() => set(was, null)} className="rounded-sm px-2 py-0.5 text-ink-2 hover:bg-panel-2 hover:text-ink max-phone:py-2">
+          <button type="button" disabled={locked} onClick={() => set(was, null)} className="rounded-sm px-2 py-0.5 text-ink-2 hover:bg-panel-2 hover:text-ink max-phone:min-h-11 max-phone:py-2">
             {t('users.undo')}
           </button>
         </p>

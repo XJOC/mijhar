@@ -70,7 +70,7 @@ export function ConnectionFields({ form, setForm, errors, hasPassword, passwordN
     <fieldset className="m-0 flex min-w-0 flex-col gap-3 border-0 p-0">
       <legend className="mb-1 p-0 text-label font-medium text-ink-2">{t('projects.connection')}</legend>
       <MethodChoice form={form} setForm={setForm} screenAllowed={kind === 'mysql'} kind={kind} />
-      <div className="grid gap-3 sm:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
         {onScreen ? (
           <>
             <div className="sm:col-span-3">
@@ -150,7 +150,7 @@ function PasswordField({
 function MethodChoice({ form, setForm, screenAllowed, kind }: Binding & { screenAllowed: boolean; kind: SourceKind }) {
   const groupName = useId();
   return (
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         {METHODS.map((option) => {
           const disabled = option.value === 'screen' && !screenAllowed;
           return (
@@ -162,7 +162,7 @@ function MethodChoice({ form, setForm, screenAllowed, kind }: Binding & { screen
                 checked={form.method === option.value}
                 disabled={disabled}
                 onChange={() => setForm((current) => ({ ...current, method: option.value }))}
-                className="mt-1 size-4 accent-accent"
+                className="mt-1 size-4 shrink-0 accent-accent"
               />
               <span className="flex flex-col">
                 {t(option.label)}

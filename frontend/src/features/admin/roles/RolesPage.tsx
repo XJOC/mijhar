@@ -21,11 +21,12 @@ import { useRoleData, type RoleData } from './useRoleData';
 
 /** The server's limit on roles, the admin role among them. */
 const MAX_ROLES = 500;
+const CREATE_SIZE = 'max-phone:h-auto max-phone:min-h-11 max-phone:max-w-full max-phone:whitespace-normal';
 
 function Group({ title, note, label, children }: { title: string; note: ReactNode; label: string; children: ReactNode }) {
   return (
-    <section aria-label={label} className="mt-4 overflow-hidden rounded-md border border-seam bg-panel">
-      <div className="flex min-h-field items-center gap-2 border-b border-seam bg-bg/50 px-4 text-label text-muted max-phone:px-3">
+    <section aria-label={label} className="mt-4 rounded-md border border-seam bg-panel">
+      <div className="flex min-h-field flex-wrap items-center gap-x-2 rounded-t-md border-b border-seam bg-bg/50 px-4 text-label text-muted max-phone:px-3">
         <b className="font-semibold text-ink">{title}</b>
         <span className="ms-auto">{note}</span>
       </div>
@@ -39,7 +40,7 @@ function Empty() {
     <div className="flex flex-col items-start gap-2 px-4 py-7">
       <h3 className="text-control font-semibold">{t('roles.empty_title')}</h3>
       <p className="max-w-[56ch] text-control text-ink-2 text-pretty">{t('roles.empty_text')}</p>
-      <Link to="/settings/people/roles/new" className={`${buttonClass()} no-underline`}>
+      <Link to="/settings/people/roles/new" className={`${buttonClass()} ${CREATE_SIZE} no-underline`}>
         <Icon name="plus" />
         {t('roles.first')}
       </Link>
@@ -143,12 +144,12 @@ function Header({ count }: { count: number | null }) {
             </span>
           )}
           {full ? (
-            <Button disabled aria-describedby="roles-full">
+            <Button className={CREATE_SIZE} disabled aria-describedby="roles-full">
               <Icon name="plus" />
               {t('roles.new')}
             </Button>
           ) : (
-            <Link to="/settings/people/roles/new" className={`${buttonClass('primary')} no-underline max-phone:h-10`}>
+            <Link to="/settings/people/roles/new" className={`${buttonClass('primary')} ${CREATE_SIZE} no-underline`}>
               <Icon name="plus" />
               {t('roles.new')}
             </Link>
@@ -174,7 +175,7 @@ function Loading() {
 export function RolesPage() {
   const loaded = useRoleData();
   return (
-    <div>
+    <div className="wrap-anywhere">
       <h2 className="sr-only">{t('admin.roles')}</h2>
       <Header count={loaded.status === 'ready' ? loaded.data.roles.length : null} />
       {loaded.status === 'loading' && <Loading />}

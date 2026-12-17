@@ -14,7 +14,7 @@ const WORDS: Record<Access, { label: MessageKey; icon: IconName | null }> = {
 };
 
 const OPTION =
-  'inline-flex min-h-option items-center justify-center gap-1.25 whitespace-nowrap rounded-sm text-label text-muted transition-colors duration-150 ease-standard hover:text-ink aria-checked:font-medium @max-[480px]:min-h-10';
+  'inline-flex min-h-option items-center justify-center gap-1.25 whitespace-nowrap rounded-sm text-label text-muted transition-colors duration-150 ease-standard hover:text-ink aria-checked:font-medium @max-[480px]:min-h-11';
 
 function checkedClass(value: Access, inherited: boolean): string {
   if (inherited) {
@@ -76,7 +76,7 @@ export function LevelControl({ name, own, above, from, onChange }: LevelControlP
       aria-label={name}
       title={under && from !== null ? fill(t('roles.level.view_from'), { name: quoted(from) }) : undefined}
       onKeyDown={onKeyDown}
-      className={`grid w-max gap-0.5 rounded-md border border-seam bg-bg p-0.5 ${under ? 'ms-12.5 grid-cols-[80px_80px] @max-[480px]:ms-0 @max-[480px]:grid-cols-[62px_56px]' : 'grid-cols-[48px_80px_80px] @max-[480px]:grid-cols-[38px_62px_56px]'}`}
+      className={`grid w-max gap-0.5 @max-[360px]:w-full @max-[220px]:grid-cols-1 rounded-md border border-seam bg-bg p-0.5 ${under ? 'ms-12.5 grid-cols-[80px_80px] @max-[480px]:ms-0 @max-[480px]:grid-cols-[62px_56px] @max-[360px]:grid-cols-2' : 'grid-cols-[48px_80px_80px] @max-[480px]:grid-cols-[38px_62px_56px] @max-[360px]:grid-cols-3'}`}
     >
       {options.map((option) => {
         const checked = option === value;

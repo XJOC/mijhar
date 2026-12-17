@@ -17,7 +17,8 @@ import { UserRow } from './UserRow';
 export function UsersPage() {
   const loaded = useRoleData();
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex min-w-0 flex-col gap-4 wrap-anywhere max-phone:[&_:focus-visible:not(dialog_*)]:scroll-mt-28
+      max-phone:[&_button:not(dialog_button)]:min-h-11 max-phone:[&_button:not(dialog_button)]:h-auto max-phone:[&_button:not(dialog_button)]:whitespace-normal">
       <h2 className="sr-only">{t('admin.users')}</h2>
       <p className="text-control text-muted text-pretty">{t('users.lede')}</p>
       {loaded.status === 'loading' && <Skeleton lines={8} />}
@@ -55,7 +56,7 @@ function UsersTable({ data, sentences }: { data: RoleData; sentences: ReadonlyMa
   return (
     // Inside its section the table bleeds to the edges, so it is not a frame within a frame.
     // `relative` holds the header's sr-only text inside the scrolling box; outside it, it would widen the page on a phone.
-    <div className="relative -mx-4 -mb-4 overflow-x-auto">
+    <div role="region" aria-label={t('users.list')} tabIndex={0} className="relative -mx-4 -mb-4 overflow-x-auto">
       <table className="w-full border-separate border-spacing-0 text-control max-phone:block">
         <thead className="max-phone:hidden">
           <tr>

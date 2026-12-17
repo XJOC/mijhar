@@ -43,7 +43,7 @@ export function RoleHeader({ name, error, inputRef, onName, note, ...actions }: 
   return (
     <>
       <div className="flex flex-wrap items-end justify-between gap-x-5 gap-y-3">
-        <div className="flex min-w-0 flex-[1_1_280px] items-center gap-2.5 max-phone:basis-full">
+        <div className="flex min-w-0 flex-[1_1_280px] items-center gap-2.5 max-phone:basis-full max-[320px]:flex-col max-[320px]:items-end max-[320px]:gap-1">
           <label htmlFor={id} className="sr-only">
             {t('roles.name')}
           </label>
@@ -57,7 +57,7 @@ export function RoleHeader({ name, error, inputRef, onName, note, ...actions }: 
             aria-invalid={error !== null}
             aria-describedby={error === null ? undefined : errorId}
             onChange={(event) => onName(event.target.value)}
-            className="h-10.5 min-w-0 flex-[0_1_380px] rounded-md border border-seam bg-panel px-2.5 text-headline font-semibold text-ellipsis text-ink outline-none placeholder:font-medium placeholder:text-muted hover:border-seam-strong focus:border-accent focus:bg-bg aria-[invalid=true]:border-down max-phone:h-11 max-phone:flex-auto"
+            className="h-10.5 min-w-0 flex-[0_1_380px] rounded-md border border-seam bg-panel px-2.5 text-headline font-semibold text-ellipsis text-ink outline-none placeholder:font-medium placeholder:text-muted hover:border-seam-strong focus:border-accent focus:bg-bg aria-[invalid=true]:border-down max-phone:h-11 max-phone:flex-auto max-[320px]:w-full"
           />
           <span className="font-mono text-mono-small text-muted">
             <bdi dir="ltr">{`${String(name.length)}/${String(MAX_ROLE_NAME)}`}</bdi>

@@ -8,6 +8,7 @@ import { t } from '../../../i18n';
 import { WORKSPACE_TREE_KEY } from '../../workspace/useWorkspaceTree';
 import { AdminPage, AdminSection } from '../AdminPage';
 import { adminKeys, useAdminMutation, useProjects } from '../adminQueries';
+import { revealSourceLink } from '../roles/ProtectedDatabase';
 import { ProjectForm } from './ProjectForm';
 import { EMPTY_PROJECT } from './projectInput';
 
@@ -43,12 +44,18 @@ export function ProjectsPage() {
   );
 }
 
+const sourceLink = 'scroll-mt-16 scroll-mb-2 font-medium text-accent-text max-[320px]:scroll-mt-28';
+
 function ProjectsTable({ projects }: { projects: Project[] }) {
   return (
     <ul className="flex flex-col divide-y divide-seam">
       {projects.map((project) => (
         <li key={project.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 wrap-anywhere">
-          <Link to={`/settings/databases/${String(project.id)}`} className="font-medium text-accent-text">
+          <Link
+            to={`/settings/databases/${String(project.id)}`}
+            onFocus={(event) => revealSourceLink(event.currentTarget)}
+            className={sourceLink}
+          >
             {project.name}
           </Link>
           <code dir="ltr" className="text-control text-muted">
@@ -61,7 +68,8 @@ function ProjectsTable({ projects }: { projects: Project[] }) {
           {project.kind === 'mysql' && (
             <Link
               to={`/settings/databases/${String(project.id)}/fields`}
-              className="ms-auto inline-flex min-h-11 items-center text-control font-medium text-accent-text"
+              onFocus={(event) => revealSourceLink(event.currentTarget)}
+              className={`${sourceLink} ms-auto inline-flex min-h-11 items-center text-control`}
             >
               {t('fieldNav.title')}
               <span className="sr-only"> {project.name}</span>

@@ -96,3 +96,12 @@ test('secret key failures tell the admin what to do', () => {
     t('errors.source_unavailable'),
   );
 });
+
+test('narrow source forms constrain every field grid and give submit a phone touch target', () => {
+  for (const html of [render(), render({ ...EMPTY_PROJECT, method: 'env' })]) {
+    expect(html.match(/grid-cols-1\b/g)).toHaveLength(4);
+    expect(html).toContain('wrap-anywhere');
+    expect(html).toContain('max-phone:[&amp;_button]:min-h-11');
+    expect(html).toContain('max-phone:[&amp;_button]:whitespace-normal');
+  }
+});

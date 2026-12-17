@@ -57,7 +57,7 @@ function Folders({ folders }: Pick<Summary, 'folders'>) {
       <p className="mt-1 text-label text-muted">{t('users.access_view')}</p>
       <ul className="mt-1 divide-y divide-seam">
         {folders.map(({ id, path, inherited, level }) => (
-          <li key={id} className="flex items-start justify-between gap-3 py-2">
+          <li key={id} className="flex items-start justify-between gap-3 py-2 max-[320px]:flex-col max-[320px]:gap-1">
             <div className="min-w-0 wrap-anywhere">
               {path.map((node) => (
                 <span key={node.id} className={id === node.id ? 'font-medium' : 'text-muted'}>
@@ -129,7 +129,8 @@ export function PersonAccess({ user, role, index, databases, onClose }: Props) {
   return (
     <Dialog title={t('users.show_access')} onClose={onClose} onSubmit={() => undefined}
       actions={<Button onClick={onClose}>{t('action.close')}</Button>}>
-      <div className="flex flex-col gap-3 text-control wrap-anywhere">
+      <div role="region" aria-label={t('users.show_access')} tabIndex={0}
+        className="flex min-h-0 flex-col gap-3 overflow-y-auto text-control wrap-anywhere focus-visible:-outline-offset-2">
         <div>
           <p className="font-medium"><bdi>{user.name || user.email}</bdi> · <bdi>{roleLabel(role)}</bdi></p>
           {user.name && <bdi dir="ltr" className="text-label text-muted">{user.email}</bdi>}

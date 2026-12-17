@@ -7,7 +7,7 @@ import { Icon } from '../../../components/icons';
 import { plural, t } from '../../../i18n';
 import { fill } from '../../dashboards/drill';
 
-const ROW = 'relative grid grid-cols-[minmax(0,1fr)_220px_76px] items-center gap-4 border-b border-grid px-4 py-2.75 last:border-b-0 max-phone:grid-cols-[minmax(0,1fr)_auto] max-phone:gap-x-2.5 max-phone:gap-y-1 max-phone:px-3';
+const ROW = 'relative grid grid-cols-[minmax(0,1fr)_220px_76px] items-center gap-4 border-b border-grid px-4 py-2.75 last:border-b-0 max-phone:grid-cols-[minmax(0,1fr)_auto] max-phone:gap-x-2.5 max-phone:gap-y-1 max-phone:px-3 max-[320px]:grid-cols-1';
 
 const firstNames = (holders: readonly User[]) => holders.map((user) => (user.name === '' ? user.email : (user.name.split(' ')[0] ?? user.name))).join(t('roles.name_separator'));
 
@@ -15,7 +15,7 @@ function Holders({ holders }: { holders: readonly User[] }) {
   return (
     <div className="min-w-0 text-label text-muted max-phone:col-start-1">
       <b className="block font-medium text-ink-2">{plural('roles.people', holders.length, String(holders.length))}</b>
-      {holders.length > 0 && <span className="block truncate">{firstNames(holders)}</span>}
+      {holders.length > 0 && <span className="block">{firstNames(holders)}</span>}
     </div>
   );
 }
@@ -39,11 +39,11 @@ export function RoleListRow({ id, name, gives, holders, sharing, deleting, onDel
         {sharing}
       </div>
       <Holders holders={holders} />
-      <div className="relative z-1 flex justify-end gap-0.5 max-phone:col-start-2 max-phone:row-span-2 max-phone:row-start-1 max-phone:flex-col max-phone:justify-center">
-        <Link to={to} aria-label={fill(t('roles.edit'), { name })} title={t('action.edit')} className="grid size-control place-items-center rounded-sm text-ink-2 transition-colors duration-150 ease-standard hover:bg-panel hover:text-ink max-phone:size-10">
+      <div className="relative z-1 flex justify-end gap-0.5 min-[320px]:max-phone:col-start-2 min-[320px]:max-phone:row-span-2 min-[320px]:max-phone:row-start-1 min-[320px]:max-phone:flex-col min-[320px]:max-phone:justify-center">
+        <Link to={to} aria-label={fill(t('roles.edit'), { name })} title={t('action.edit')} className="grid size-control place-items-center rounded-sm text-ink-2 transition-colors duration-150 ease-standard hover:bg-panel hover:text-ink max-phone:size-11">
           <Icon name="build" />
         </Link>
-        <IconButton label={fill(t('roles.delete'), { name })} aria-expanded={deleting} data-delete-role={id} className="max-phone:size-10" onClick={onDelete}>
+        <IconButton label={fill(t('roles.delete'), { name })} aria-expanded={deleting} data-delete-role={id} className="max-phone:size-11" onClick={onDelete}>
           <Icon name="trash" />
         </IconButton>
       </div>
@@ -56,7 +56,7 @@ export function ReadyRow({ name, gives, holders, sharing }: RowProps) {
   return (
     <div className={ROW}>
       <div className="min-w-0">
-        <p className="flex items-center gap-2 text-body font-semibold">
+        <p className="flex flex-wrap items-center gap-2 text-body font-semibold">
           {name}
           <Icon name="lock" size={16} className="text-muted" />
         </p>

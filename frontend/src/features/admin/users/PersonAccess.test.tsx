@@ -110,3 +110,10 @@ test('suspension stops database actions even for an administrator', () => {
   expect(html).not.toContain(t('users.access_mysql'));
   expect(html).not.toContain(t('users.access_sql'));
 });
+
+test('the access summary can be scrolled by keyboard and narrow paths stack above their level', () => {
+  const html = show({ folders: [{ folder_id: 11, can_build: false }] });
+  expect(html).toMatch(/<div[^>]*role="region"[^>]*tabindex="0"/i);
+  expect(html).toContain(`aria-label="${t('users.show_access')}"`);
+  expect(html).toMatch(/<li[^>]*max-\[320px\]:flex-col/);
+});

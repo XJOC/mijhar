@@ -20,7 +20,7 @@ export function ViewSwitch({ view, onView }: { view: TreeView; onView: (view: Tr
   }
 
   return (
-    <div role="radiogroup" aria-label={t('roles.view_label')} onKeyDown={onKeyDown} className="inline-flex gap-0.5 rounded-md border border-seam bg-panel p-0.75">
+    <div role="radiogroup" aria-label={t('roles.view_label')} onKeyDown={onKeyDown} className="inline-flex gap-0.5 rounded-md border border-seam bg-panel p-0.75 @max-[260px]:w-full @max-[260px]:flex-col">
       {VIEWS.map((option) => (
         <button
           key={option}
@@ -29,7 +29,7 @@ export function ViewSwitch({ view, onView }: { view: TreeView; onView: (view: Tr
           aria-checked={option === view}
           tabIndex={option === view ? 0 : -1}
           onClick={() => onView(option)}
-          className="min-h-option whitespace-nowrap rounded-sm px-2.75 text-label text-muted transition-colors duration-150 ease-standard hover:text-ink aria-checked:bg-panel-2 aria-checked:font-medium aria-checked:text-ink aria-checked:shadow-[inset_0_0_0_1px_var(--color-seam-strong)] max-phone:min-h-9.5"
+          className="min-h-option whitespace-nowrap rounded-sm px-2.75 text-label text-muted transition-colors duration-150 ease-standard hover:text-ink aria-checked:bg-panel-2 aria-checked:font-medium aria-checked:text-ink aria-checked:shadow-[inset_0_0_0_1px_var(--color-seam-strong)] max-phone:min-h-11 @max-[260px]:whitespace-normal"
         >
           {t(option === 'granted' ? 'roles.view_granted' : 'roles.view_all')}
         </button>

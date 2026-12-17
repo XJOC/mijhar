@@ -16,7 +16,7 @@ function Loading() {
     <div className="max-w-290">
       <RoleTrail />
       <div role="status" aria-busy="true" aria-label={t('roles.editor_loading')} className="mt-3">
-        <SkeletonBar className="h-6 w-60" />
+        <SkeletonBar className="h-6 w-60 max-w-full" />
         <div className="mt-3.5 grid grid-cols-3 gap-px rounded-md border border-seam bg-seam max-phone:grid-cols-1">
           {['w-7/10', 'w-1/2', 'w-3/5'].map((width) => (
             <div key={width} className="bg-panel px-3.5 py-4">

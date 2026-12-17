@@ -52,11 +52,12 @@ export const FolderSheet = memo(function FolderSheet({ index, draft, actions, on
   }
 
   return (
-    <section aria-label={t('permissions.folders')} className="@container rounded-md border border-seam bg-panel">
+    <section aria-label={t('permissions.folders')} className="@container/editor wrap-anywhere rounded-md border border-seam bg-panel">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-seam px-3 py-2">
         <h2 className="me-auto text-control font-semibold">{t('permissions.folders')}</h2>
         <ViewSwitch view={draft.view} onView={show} />
-        <SearchField label={t('roles.find_folder')} placeholder={t('roles.find_folder')} value={search} onChange={setSearch} className="max-w-80 flex-[1_1_200px] @max-[480px]:max-w-none @max-[480px]:basis-full" />
+        <span aria-hidden="true" className="hidden text-label text-muted @max-[260px]:block">{t('roles.find_folder')}</span>
+        <SearchField label={t('roles.find_folder')} placeholder={t('roles.find_folder')} value={search} onChange={setSearch} className="min-w-0 max-w-80 flex-[1_1_200px] @max-[480px]:max-w-none @max-[480px]:basis-full" />
       </div>
       {rows.length > 0 ? (
         <FolderRows rows={rows} actions={actions} />
@@ -66,7 +67,7 @@ export const FolderSheet = memo(function FolderSheet({ index, draft, actions, on
             {searching ? fill(t('roles.no_folder_named'), { name: quoted(typed.trim()) }) : index.roots.length === 0 ? t('roles.no_folders_yet') : t('roles.grants_no_folder')}
           </p>
           {!searching && index.roots.length > 0 && (
-            <Button className="mt-2" onClick={() => show('all')}>
+            <Button className="mt-2 @max-[260px]:h-auto @max-[260px]:min-h-11 @max-[260px]:w-full @max-[260px]:whitespace-normal" onClick={() => show('all')}>
               {t('roles.show_all')}
             </Button>
           )}

@@ -169,7 +169,7 @@ export function RoleEditor({ data, role }: { data: RoleData; role: WrittenRole |
   };
 
   return (
-    <div className="max-w-290">
+    <div className="max-w-290 wrap-anywhere">
       <RoleTrail name={role === undefined ? t('roles.new') : draft.saved.name} />
       <StickyHead>
         <RoleHeader {...saving} name={draft.name} error={error} inputRef={nameInput} onName={draft.setName} />
@@ -186,12 +186,12 @@ export function RoleEditor({ data, role }: { data: RoleData; role: WrittenRole |
         <FolderSheet index={index} draft={draft.tree} actions={actions} onView={draft.setView} />
         <SideColumn holders={holders} databases={databases} grants={grants} blind={blind} onChange={draft.setDatabase} />
       </div>
-      <div className="sticky bottom-0 z-15 -mx-3.5 mt-3.5 hidden flex-wrap items-center gap-2 border-t border-seam bg-bg px-3.5 py-2.5 max-phone:flex">
-        <span role="status" className={`basis-full text-label text-pretty ${lost === '' ? 'text-muted' : 'text-warn'}`}>
+      <footer className="mt-3.5 hidden grid-cols-2 gap-2 border-t border-seam py-2.5 max-phone:grid max-[320px]:grid-cols-1">
+        <span role="status" className={`col-span-full text-label text-pretty ${lost === '' ? 'text-muted' : 'text-warn'}`}>
           {lost === '' ? saving.note : lost}
         </span>
-        <SaveButtons {...saving} className="min-h-11 flex-1" />
-      </div>
+        <SaveButtons {...saving} className="min-h-11" />
+      </footer>
       {blocker.state === 'blocked' && <LeaveDialog onLeave={blocker.proceed} onStay={blocker.reset} />}
     </div>
   );

@@ -84,38 +84,40 @@ export function ProjectForm({ initial, hasPassword, submitLabel, pending, error,
   }
 
   return (
-    <Form onSubmit={submit} submitLabel={submitLabel} pending={pending} error={null} actions={<ProjectRequestError error={error} />}>
-      <div className="grid gap-3 sm:grid-cols-3">
-        <Field label={t('projects.name')} hint={t('projects.name_hint')} error={errors.name}>
-          {textInput(binding, 'name', false)}
-        </Field>
-        <Field label={t('projects.slug')} hint={t('projects.slug_hint')} error={errors.slug}>
-          {textInput(binding, 'slug', true)}
-        </Field>
-        <KindField
-          value={form.kind}
-          onChange={(kind) => setForm((current) => ({ ...current, kind, method: kind === 'mysql' ? current.method : 'env' }))}
-        />
-      </div>
-      <ConnectionFields
-        {...binding}
-        errors={errors}
-        hasPassword={hasPassword}
-        passwordNeeded={passwordRequired(form, savedAddress)}
-        kind={form.kind}
-      />
-      <div className="grid gap-3 sm:grid-cols-4">
-        {LIMIT_KEYS.map((key) => (
-          <Field key={key} label={t(LIMIT_LABELS[key])} error={errors[key]}>
-            {textInput(binding, key, true)}
+    <div className="min-w-0 wrap-anywhere max-phone:[&_button]:h-auto max-phone:[&_button]:min-h-11 max-phone:[&_button]:whitespace-normal">
+      <Form onSubmit={submit} submitLabel={submitLabel} pending={pending} error={null} actions={<ProjectRequestError error={error} />}>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <Field label={t('projects.name')} hint={t('projects.name_hint')} error={errors.name}>
+            {textInput(binding, 'name', false)}
           </Field>
-        ))}
-      </div>
-      <Checkbox
-        label={t('projects.is_active')}
-        checked={form.is_active}
-        onChange={(checked) => setForm((current) => ({ ...current, is_active: checked }))}
-      />
-    </Form>
+          <Field label={t('projects.slug')} hint={t('projects.slug_hint')} error={errors.slug}>
+            {textInput(binding, 'slug', true)}
+          </Field>
+          <KindField
+            value={form.kind}
+            onChange={(kind) => setForm((current) => ({ ...current, kind, method: kind === 'mysql' ? current.method : 'env' }))}
+          />
+        </div>
+        <ConnectionFields
+          {...binding}
+          errors={errors}
+          hasPassword={hasPassword}
+          passwordNeeded={passwordRequired(form, savedAddress)}
+          kind={form.kind}
+        />
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
+          {LIMIT_KEYS.map((key) => (
+            <Field key={key} label={t(LIMIT_LABELS[key])} error={errors[key]}>
+              {textInput(binding, key, true)}
+            </Field>
+          ))}
+        </div>
+        <Checkbox
+          label={t('projects.is_active')}
+          checked={form.is_active}
+          onChange={(checked) => setForm((current) => ({ ...current, is_active: checked }))}
+        />
+      </Form>
+    </div>
   );
 }

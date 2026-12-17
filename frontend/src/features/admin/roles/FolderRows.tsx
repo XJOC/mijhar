@@ -31,7 +31,7 @@ const FolderRow = memo(function FolderRow({ id, name, depth, own, level, above, 
   const project = depth === 0;
   return (
     <div
-      className={`grid grid-cols-[minmax(0,1fr)_214px] items-center gap-x-3 border-t border-grid py-1 ps-2 pe-3 @max-[480px]:grid-cols-[minmax(0,1fr)_auto] @max-[480px]:gap-x-1.5 @max-[480px]:ps-1 @max-[480px]:pe-2 ${project ? 'min-h-12' : 'min-h-10.5'} ${matched ? 'bg-accent-wash' : project ? 'bg-bg/50' : ''}`}
+      className={`grid grid-cols-[minmax(0,1fr)_214px] items-center gap-x-3 border-t border-grid py-1 ps-2 pe-3 @max-[480px]:grid-cols-[minmax(0,1fr)_auto] @max-[480px]:gap-x-1.5 @max-[480px]:ps-1 @max-[480px]:pe-2 @max-[360px]:grid-cols-1 @max-[360px]:gap-y-2 @max-[360px]:p-2 ${project ? 'min-h-12' : 'min-h-10.5'} ${matched ? 'bg-accent-wash' : project ? 'bg-bg/50' : ''}`}
     >
       <FolderName name={name} depth={depth} seen={level !== 'no'} fold={expandable ? { open, onFold: () => onFold(id, !open) } : null}>
         {note !== '' && (

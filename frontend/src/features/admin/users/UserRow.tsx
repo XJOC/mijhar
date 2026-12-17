@@ -90,7 +90,7 @@ function RowActions({ user, isSelf, update }: RowActionsProps) {
   const locked = isSelf || update.isPending;
   const lockHint = isSelf ? t('users.self_locked') : undefined;
   return (
-    <div className="flex flex-col items-start gap-1">
+    <div className="flex flex-col items-start gap-1 max-phone:[&>div]:max-w-full">
       <div className="flex flex-wrap items-center gap-1.5">
         <PasswordAction user={user} isSelf={isSelf} />
         <Button
@@ -128,9 +128,9 @@ export function UserRow({ user, isSelf, roles, gives, focused, showAccess }: Use
 
   return (
     // At 760px and below a row is a card: name and state, then the email, the role and the actions.
-    <tr className={`${bodyRowClass} align-top max-phone:grid max-phone:grid-cols-[minmax(0,1fr)_auto] max-phone:border-b max-phone:border-grid max-phone:px-3 max-phone:py-2.5 max-phone:last:border-b-0`}>
+    <tr className={`${bodyRowClass} align-top max-phone:grid max-phone:grid-cols-[minmax(0,1fr)_auto] max-[320px]:flex max-[320px]:flex-col max-phone:border-b max-phone:border-grid max-phone:px-3 max-phone:py-2.5 max-phone:last:border-b-0`}>
       <td className={`${CELL} max-phone:col-start-1 max-phone:row-start-1`}>
-        {user.name}
+        <bdi className="wrap-anywhere">{user.name}</bdi>
         {isSelf && <span className="ms-2 text-label-small text-muted">({t('users.self')})</span>}
         {user.joined_by_sign_in && <span className="block text-label-small text-muted">{t('users.joined_by_sign_in')}</span>}
       </td>
@@ -142,7 +142,7 @@ export function UserRow({ user, isSelf, roles, gives, focused, showAccess }: Use
       <td className={`${CELL} max-phone:col-span-2 max-phone:row-start-3`}>
         <RoleCell user={user} showAccess={showAccess} roles={roles} gives={gives} locked={locked} hint={lockHint} focused={focused} save={(body, done) => update.mutate(body, { onSuccess: done })} />
       </td>
-      <td className={`${CELL} max-phone:col-start-2 max-phone:row-start-1`}>
+      <td className={`${CELL} max-phone:col-start-2 max-phone:row-start-1 max-[320px]:order-first`}>
         <ActiveStatus active={user.is_active} />
       </td>
       <td className={`${CELL} max-sheet:hidden max-phone:hidden`}>

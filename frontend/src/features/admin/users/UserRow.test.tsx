@@ -1,10 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 
 import type { User, WrittenRole } from '../../../api/types';
 import { t } from '../../../i18n';
+import { UsersPage } from './UsersPage';
 import { UserRow } from './UserRow';
 
 const USER: User = { id: 2, email: 'a@x.com', name: 'Ana', role: 'viewer', role_id: 4, is_active: true, is_linked: true, has_password: false, joined_by_sign_in: false };
@@ -40,4 +41,30 @@ test('access can be inspected for both locked administrator roles and ordinary r
   expect(admin).toContain('aria-haspopup="dialog"');
   expect(admin).not.toContain(t('users.open_role'));
   expect(render(USER)).not.toContain(t('users.show_access'));
+});
+
+vi.mock('../roles/useRoleData', () => ({
+  useRoleData: () => ({
+    status: 'ready',
+    data: { roles: [], users: [USER], databases: [], index: { nodes: new Map(), roots: [], ids: [] } },
+  }),
+}));
+
+test('the phone add action has a touch target and the table can scroll by keyboard', () => {
+  const html = renderToStaticMarkup(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter><UsersPage /></MemoryRouter>
+    </QueryClientProvider>,
+  );
+  expect(html).toContain('max-phone:[&amp;_button:not(dialog_button)]:min-h-11');
+  expect(html).toMatch(/<button[^>]*type="submit"/);
+  expect(html).toContain(`aria-label="${t('users.list')}"`);
+  expect(html).toMatch(/<div[^>]*tabindex="0"[^>]*overflow-x-auto/i);
+});
+
+test('a long person name is isolated and can wrap independently of the status', () => {
+  const name = 'Example'.repeat(12);
+  const html = render({ ...USER, name });
+  expect(html).toContain(`<bdi class="wrap-anywhere">${name}</bdi>`);
+  expect(html).toContain('max-[320px]:flex-col');
 });

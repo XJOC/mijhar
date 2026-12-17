@@ -17,13 +17,22 @@ function grantLabel(id: number, grants: Grants) {
   return t('fieldRow.review');
 }
 
+// Native tab scrolling can leave an in-view link underneath a sticky header.
+export function revealSourceLink(link: Pick<HTMLElement, 'matches' | 'scrollIntoView'>) {
+  if (link.matches(':focus-visible')) link.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+
 export function ProtectedDatabase({ database, grants }: { database: RoleDatabaseView; grants: Grants }) {
   return (
-    <div className="basis-full text-control">
+    <div className="min-w-0 basis-full text-control wrap-anywhere">
       {database.field_suspended && <p className="font-medium text-warn">{t('fieldRow.unavailable')}</p>}
       <p>{grantLabel(database.id, grants)}</p>
       {database.kind === 'mysql' && (
-        <Link className="inline-flex min-h-11 items-center font-medium text-accent-text hover:underline" to={`/settings/databases/${String(database.id)}/fields`}>
+        <Link
+          to={`/settings/databases/${String(database.id)}/fields`}
+          onFocus={(event) => revealSourceLink(event.currentTarget)}
+          className="inline-flex min-h-11 max-w-full scroll-mt-[50vh] scroll-mb-2 items-center font-medium text-accent-text hover:underline max-phone:scroll-mt-16 max-phone:scroll-mb-28 max-[320px]:scroll-mt-28"
+        >
           {t('fieldRow.manage')}
           <span className="sr-only"> {database.name}</span>
         </Link>

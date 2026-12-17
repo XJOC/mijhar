@@ -1,9 +1,12 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { MemoryRouter } from 'react-router';
+import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router';
 import { expect, test, vi } from 'vitest';
 
 import { t } from '../../../i18n';
+import { indexFolders } from './folderIndex';
 import { NO_GRANTS, type Grants } from './grants';
+import { RoleEditor } from './RoleEditor';
 import { SideColumn } from './SideColumn';
 import type { RoleDatabaseView } from './useRoleData';
 
@@ -58,4 +61,40 @@ test('a role scope alone locks the row while ordinary databases keep their contr
   const html = show(source, NO_GRANTS);
   expect(html).toContain('aria-pressed="true"');
   expect(html).not.toContain('/settings/databases/7/fields');
+});
+
+function editor(name: string) {
+  const folder = { id: 2, name, path_only: false, folders: [], dashboards: [] };
+  const index = indexFolders([{ ...folder, id: 1, name: 'Project', folders: [folder] }]);
+  const role = { id: 3, name: 'Readers', is_admin: false, users: 0, folders: [{ folder_id: 2, can_build: false }], databases: [] };
+  const data = { index, roles: [role], users: [], databases: [] };
+  const router = createMemoryRouter([{ path: '/', element: <RoleEditor data={data} role={role} /> }]);
+  return renderToStaticMarkup(
+    <QueryClientProvider client={new QueryClient()}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
+}
+
+test.each(['تقارير المبيعات', 'QuarterlySalesReports'])('narrow rows give %s its own line before the permission buttons', (name) => {
+  const html = editor(name);
+  const row = html.slice(html.lastIndexOf('<li', html.indexOf('</li>')), html.indexOf('</li>'));
+  expect(row).toContain(`>${name}</span>`);
+  expect(row).toContain('wrap-anywhere');
+  expect(row).toContain('@max-[360px]:grid-cols-1');
+  expect(row).toContain(`role="radiogroup" aria-label="${name}"`);
+  expect(row).toContain('@max-[220px]:grid-cols-1');
+  expect(row.match(/role="radio"/g)).toHaveLength(3);
+  expect(html).toMatch(/<label class="[^"]*min-w-0[^"]*">.*?type="search"/);
+  expect(html).toContain('@max-[260px]:flex-col');
+});
+
+test('narrow save actions stack after the content without a sticky overlay', () => {
+  const html = editor('Orders');
+  const footer = html.slice(html.lastIndexOf('<footer'));
+  expect(footer).toContain('max-[320px]:grid-cols-1');
+  expect(footer).not.toMatch(/sticky|fixed|absolute/);
+  expect(footer.match(/min-h-11/g)).toHaveLength(2);
+  expect(footer).toContain(t('action.cancel'));
+  expect(footer).toContain(t('roles.save'));
 });
