@@ -581,3 +581,6 @@ F ضمن frontend/src/features. اقرأ docs/reports/field-discovery-map.md. ت
 ## تصحيح المراجعة المستقلة للمحرك
 - pin يملك E mysql/projection.rs وmysql/projection/{lock.rs,metadata/columns.rs,pin_tests.rs,live_locks.rs,descriptor/tests.rs}. أضف مواضع الحقول إلى Projection وحظر تغير موضع عمود مختار بين العينتين حتى لو وافق الاسم والنوع. اختبار حالة نقل اسم بين عمودين بنفس النوع من مراجعة field-engine-verification. تعديل descriptor/tests.rs مقتصر على إضافة حقل المواضع لمساعد تجهيز الاختبار. لا تعتبر هذا دليلاً على أصل مطابق، يبقى شرط ضبط تغييرات البنية والتعليق المسبق.
 - descriptor يملك E mysql/projection/{descriptor.rs,metadata.rs,metadata/tests.rs} وcrates/bi-engine/tests/{live_projection/types.rs,projection_drift/special.rs}. عالج اختلاف أنواع المخطط مع وصف البيانات وبخاصة DECIMAL UNSIGNED في التقرير واجعل كل نوع لم تثبت إمكان قراءته ممنوعاً في المخطط كما في القراءة. وفّر دالة pub(crate) fn selectable(data:&str,physical:&str)->bool في descriptor.rs يستعملها فحص metadata::inspect في النهاية ومهمة فهرس المدير. لا تلمس metadata/columns.rs أو descriptor/tests.rs، يملكها pin مؤقتاً.
+
+## browse-find — اختبار حدود البحث
+أُضيف S routes/search/limit_tests.rs ضمن المهمة نفسها لتحديث vec![database] إلى vec![(database,false)] حسب العقد السابق، بلا أي تغيير لتوقعات الاختبار.
