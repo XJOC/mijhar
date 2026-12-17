@@ -360,3 +360,6 @@
 
 ## cache-revision — اتساق مراجعة الكاش والرابط بعد الفصل
 ملكيتك فقط query/cache.rs وquery/cache/revision_tests.rs وroutes/public/field_tests.rs ضمن خادم bi-server/src. أصبح trash::access_revision يعيد write_revision للكتابة بما فيها الأقفال. اجعل generation تقرأ field_state.revision المحضة للتسليم، تماماً كما في public/delivery.rs. اختبر رابطًا بعد وجود جلسة وتغيّر قفل مستقل، ينجح ثم يُمنع عند سحبه أو تغير الأهلية؛ اختبار الانحدار أولاً.
+
+## stamp-questions — اختبارات عدّاد الكتابة
+حصتك الجديدة فقط crates/bi-store/tests/field_{question,widget,tab}_revision.rs. استعمل trash::access_revision للكتابة الذي يجمع مراجعة الحقوق والأقفال بدلا من SELECT revision لقراءات شروط الكتابة فقط، ولا تضعف أي اختبار. فشل new_public_lock_keeps_a_private_card_out_of_the_destination_folder بConflict لأن اختبار النجاح الأخير يرسل عداد التسليم عوضًا عن عداد الكتابة. لا cargo.
