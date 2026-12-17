@@ -14,6 +14,7 @@ use crate::test_support::smtp::Received;
 
 mod delivery;
 mod filters;
+mod protected;
 
 pub(super) const DUE: &str = "2026-12-13 08:00:00";
 

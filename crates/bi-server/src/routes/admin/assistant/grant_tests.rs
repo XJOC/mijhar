@@ -278,3 +278,5 @@ async fn catalog_forbids_a_retained_credential_after_loss_of_inherited_build_acc
     assert_sessions(&w, role, 1, 0, 0).await;
     assert_eq!(w.catalog(&token).await.status, StatusCode::UNAUTHORIZED);
 }
+
+mod stale;

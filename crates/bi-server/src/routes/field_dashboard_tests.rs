@@ -328,3 +328,7 @@ async fn check_original(state: &AppState, cookie: &str, q: i64, visible: i64, fo
     );
     assert!(!page.body.to_string().contains("Filtered"));
 }
+
+#[cfg(feature = "live-db")]
+#[path = "field_dashboard_tests/aggregate.rs"]
+mod aggregate;

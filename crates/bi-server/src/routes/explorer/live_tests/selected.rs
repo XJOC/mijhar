@@ -1,6 +1,7 @@
 //! The same live database, with a full catalog and two narrower grants.
 
 mod hidden;
+mod narrow;
 mod revoke;
 mod views;
 
@@ -146,7 +147,7 @@ async fn setup() -> Live {
         .execute(pool)
         .await
         .unwrap();
-    let integer = integer_type().await;
+    let integer = integer_type("projection_race", TABLE, "amount").await;
     for viewer in [&sales, &matching] {
         sqlx::query(
             "INSERT INTO role_field_scopes(role_id,project_id,mode,selection_json)
@@ -229,7 +230,7 @@ fn selection(names: &[&str], integer: &str) -> String {
     .unwrap()
 }
 
-async fn integer_type() -> String {
+async fn integer_type(database: &str, table: &str, column: &str) -> String {
     let url = std::env::var("MIJHAR_TEST_URL")
         .map_err(|_| ())
         .expect("test reader URL required");
@@ -239,8 +240,14 @@ async fn integer_type() -> String {
         .expect("test reader connection failed");
     let ty: String = sqlx::query_scalar(
         "SELECT COLUMN_TYPE FROM information_schema.COLUMNS
-         WHERE TABLE_SCHEMA='projection_race' AND TABLE_NAME='sales_orders' AND COLUMN_NAME='amount'"
-    ).fetch_one(&mut conn).await.unwrap();
+         WHERE TABLE_SCHEMA=? AND TABLE_NAME=? AND COLUMN_NAME=?",
+    )
+    .bind(database)
+    .bind(table)
+    .bind(column)
+    .fetch_one(&mut conn)
+    .await
+    .unwrap();
     assert!(matches!(ty.as_str(), "int" | "int(11)"));
     ty
 }

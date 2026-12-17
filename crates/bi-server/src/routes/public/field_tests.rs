@@ -319,3 +319,5 @@ async fn visitor_uses_the_user_key_only_at_the_current_revision() {
     assert_eq!(sent.body["rows"], json!([[8]]));
     assert!(fixtures::query_logs(&state.pool).await.is_empty());
 }
+
+mod removal;

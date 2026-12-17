@@ -166,6 +166,7 @@ async fn counting(world: &World) -> Widget {
         .await
 }
 
+mod protected;
 mod readings;
 mod scheduled;
 mod states;

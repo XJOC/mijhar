@@ -1,7 +1,15 @@
-import { describe, expect, it } from 'vitest';
+import { autocompletion, CompletionContext } from '@codemirror/autocomplete';
+import { EditorState } from '@codemirror/state';
+import { describe, expect, it, vi } from 'vitest';
 
 import type { Schema } from '../../api/types';
 import { schemaNamespace, variableCompletion } from './completion';
+import { sqlEditorExtensions } from './sqlEditorSetup';
+
+vi.mock(import('@codemirror/autocomplete'), async (original) => {
+  const actual = await original();
+  return { ...actual, autocompletion: vi.fn(actual.autocompletion) };
+});
 
 const names = ['city', 'category', 'from'];
 
@@ -59,4 +67,60 @@ describe('schemaNamespace', () => {
   it('gives no tables for an empty database', () => {
     expect(schemaNamespace({ tables: [] })).toEqual({});
   });
+});
+
+function table(name: string, ...columns: string[]): Schema['tables'][number] {
+  return {
+    name,
+    columns: columns.map((column) => ({ name: column, type: 'int', primary_key: false })),
+    approx_rows: null,
+    relations: [],
+  };
+}
+
+function editorSuggestions(schema: () => Schema | undefined) {
+  const extensions = sqlEditorExtensions('sql', { schema, filterNames: () => [], run: () => {} });
+  // The schema source follows the filter and SQL keyword sources.
+  const source = vi.mocked(autocompletion).mock.lastCall?.[0]?.override?.at(-1);
+  if (!source) throw new Error('Missing editor completion source');
+  let state = EditorState.create({ extensions });
+
+  return async (doc: string) => {
+    state = state.update({ changes: { from: 0, to: state.doc.length, insert: doc } }).state;
+    const result = await source(new CompletionContext(state, doc.length, true));
+    return result?.options.map((option) => option.label) ?? [];
+  };
+}
+
+it('drops earlier quoted and similar suggestions when the same editor loses access', async () => {
+  const allowed = table('orders', 'customer_id', 'مدينة');
+  const independent = table('orders_archive', 'archive_id');
+  let current: Schema | undefined = {
+    tables: [
+      table('orders', 'customer_id', 'مدينة', 'مدينة قديمة', 'customer_id_old', 'odd`col'),
+      table('Orders', 'legacy_id'),
+      table('customers', 'id'),
+      table('odd`name', 'odd`col'),
+    ],
+  };
+  const suggest = editorSuggestions(() => current);
+  expect(await suggest('SELECT * FROM ')).toEqual(['orders', 'Orders', 'customers', 'odd`name']);
+  expect(await suggest('SELECT `orders`.')).toEqual([
+    'customer_id', 'مدينة', 'مدينة قديمة', 'customer_id_old', 'odd`col',
+  ]);
+  expect(await suggest('SELECT customers.')).toEqual(['id']);
+  expect(await suggest('SELECT Orders.')).toEqual(['legacy_id']);
+
+  current = { tables: [allowed] };
+  expect(await suggest('SELECT * FROM ')).toEqual(['orders']);
+  expect(await suggest('SELECT `orders`.')).toEqual(['customer_id', 'مدينة']);
+  expect(await suggest('SELECT customers.')).toEqual([]);
+  expect(await suggest('SELECT Orders.')).toEqual([]);
+
+  current = undefined;
+  expect(await suggest('SELECT * FROM ')).toEqual([]);
+  current = { tables: [independent] };
+  expect(await suggest('SELECT * FROM ')).toEqual(['orders_archive']);
+  expect(await suggest('SELECT orders.')).toEqual([]);
+  expect(await suggest('SELECT orders_archive.')).toEqual(['archive_id']);
 });
